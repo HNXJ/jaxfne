@@ -329,10 +329,10 @@ commits behind), the broad gate on the merge SHA, review ACCEPT, and the P-066 r
 | A2 (3) | open (2026-11-25): `NEURONAL_TENSOR_SCHEMA_VERSION` and `to_dict` exist; the S4 writer (`supplement.py`, `write_s4`) and six tests exist (94d54e25; the tests in `test_supplement_generators.py` since 898137c0); signs by `test_explicit_tensor_preserves_identity_geometry_sign_and_receptor`; scored 3 on 2026-11-26 | lead | none | S4 from the schema; identity, topology, signs, positions kept, each by a test | R29 |
 | B2 (3) | open, CPU only (2026-11-25): the GPU half moves with task-gpunondet. Harness fixed 2026-11-22; no manifest writer and no 20% validity check yet | lead | manifest writer and validity check (lead); `budget_files` raise for the cell receipts (ruled 2026-11-23, §10.3 item 13) | hash-pinned CPU receipts under signed B1 with item 14 ruled | R31 |
 | B3 (4) | open (2026-11-25): Jaxley imports in `~/.venvs/jaxfne`; brian2 and NEST do not. Install ruled 2026-11-23 (§10.3 item 17a) | lead | install of brian2 and NEST | receipt per baseline or a recorded class mismatch | R33 |
-| B5 (2) | met 2026-11-23 (receipt 8414e390, counts only at the candidate SHA). Whether the 2026-11-25 GPU ruling moves it is not ruled (O-B5) | lead | Hamm's ruling (O-B5) | GPU equals CPU within the declared tolerance | `tests/test_lif_cpu_gpu_b5.py` on WSL cuda:0 at the candidate; receipt `artifacts/runs/benchmark/b5_0510/b5_cpu_gpu_receipt.json` |
+| B5 (2) | met 2026-11-23 (receipt 8414e390, counts only at the candidate SHA). Moved to 0.5.11 by the 2026-11-25 CPU-scoped ruling (applied 2026-11-28, Hamm): GPU-specific acceptance moves; weight and closing check kept; not counted as passed | Hamm | none | GPU equals CPU within the declared tolerance | `tests/test_lif_cpu_gpu_b5.py` on WSL cuda:0 at the candidate; receipt `artifacts/runs/benchmark/b5_0510/b5_cpu_gpu_receipt.json` |
 | C1 (4) | moved to 0.5.11 (Hamm 2026-11-23; T-C1) | Hamm | none | S7 from pinned receipts | 0.5.11 |
 | D3 (2) | moved to 0.5.11 (Hamm 2026-11-23; T-D3) | Hamm | none | G6 scored | 0.5.11 |
-| F5 (1.5) | open: AdEx and LIF batching; the `Model.tune` half moved 2026-11-23. The 1.5 split is not ruled (O-F5SPLIT) | lead | Hamm's split (O-F5SPLIT) | each with its test | R39 / T-F5 |
+| F5 (1.5) | open: AdEx and LIF batching; the `Model.tune` half moved 2026-11-23. The 1.5 split is not ruled (O-F5SPLIT). Proposed by the lead 2026-11-28, not authorized: 0.75 each for AdEx and LIF, `Model.tune` to 0.5.11, conditional on separate passing equivalence tests for each | lead | Hamm's split (O-F5SPLIT) | each with its test | R39 / T-F5 |
 | F6 (1.5) | moved to 0.5.11 (Hamm 2026-11-23; S11 open: the P1/P2 text is unrecovered) | Hamm | none | each with commit and receipt | 0.5.11 |
 | G2 (2) | met 2026-11-23; re-verified 2026-11-25 (broad gate at daa17386: findings 28, known 28, unlisted 0) | Hamm and lead | none: 28 known violations (`scripts/replication_known_violations.json`); 13 carried Hamm exceptions of 2026-10-28 or 2026-11-03 (the earlier "none Hamm-authorized" was wrong), 15 got the §10.3 item 4 exception 2026-11-23 (each needs source content, a frozen-folder split or a scored-code change) | no violation without Hamm's exception | `check_replications.py --check`: findings 28, known 28, unlisted 0 |
 | Gate 1 (6) | not started | Hamm | every package closed or moved | dated rulings | after the above |
@@ -532,7 +532,8 @@ Interpretations to confirm with Hamm (not stated in the ruling):
 - P-069 needs a scope decision the ruling does not give: refuse only the `noise_scale`-free case, or refuse all
   `hdp_params` and migrate the 16 callers. Until then the xfail stays and P-069 is open.
 - B5 moves because its frozen check is GPU equals CPU, which the ruling excludes from acceptance. Its points are
-  reported as moved, not earned.
+  reported as moved, not earned. Confirmed by Hamm in chat 2026-11-28 (instruction to apply the 2026-11-25 ruling): GPU-specific acceptance moves to 0.5.11; weight 2 and
+  the closing check are kept; B5 is not counted as passed.
 
 Budget: `budget_files` stays 2825 unless the closure record needs a new file. Removal candidates are checked before any
 raise. Score: reported as moved items, never remapped to 100.
