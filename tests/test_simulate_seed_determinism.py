@@ -703,3 +703,24 @@ def test_f5_lif_negative_controls(lif_f5):
 
 def test_f5_lif_boundary_control(lif_f5):
     _f5_boundary(*lif_f5)
+
+
+# Route-level planted defects: the real batch route, run with the seed list reversed (a defect
+# at its caller), must be caught by the checker against the references in the original order.
+# The route's own code is not changed; the batch output is its real output for the wrong input.
+
+
+def test_f5_adex_route_planted_defect_fails(adex_model, adex_f5):
+    _, refs = adex_f5
+    rev = simulate_adex_seed_batch(adex_model, _r39_adex_sim(), ADEX_F5_SEEDS[::-1])
+    _f5_preconditions(np.asarray(rev["spikes"]), refs)
+    assert _f5_violations(rev["spikes"], rev["V_m"], refs), \
+        "a route run with reversed seeds must fail the checker"
+
+
+def test_f5_lif_route_planted_defect_fails(lif_model, lif_f5):
+    _, refs = lif_f5
+    rev = simulate_lif_seed_batch(lif_model, _r39_lif_sim(), LIF_F5_SEEDS[::-1])
+    _f5_preconditions(np.asarray(rev["spikes"]), refs)
+    assert _f5_violations(rev["spikes"], rev["V_m"], refs), \
+        "a route run with reversed seeds must fail the checker"
