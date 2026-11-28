@@ -6,6 +6,8 @@ Overwritten each session. Where this file and git or a gate disagree, git and th
 
 ## Works (with evidence)
 
+- Rulings 2026-11-28 (Hamm, voice; open rows deleted from `open_stack.md`): O-F5G = AdEx `g` bitwise on CPU, provisional, re-run in the candidate environment (T-F5-adex); O-F5H = add a LIF `H_final` rule with dH != 0 and planted controls (T-F5-lif; reading taken: a test-side rule, no shipped public rule); O-RCPT = receipts as text in this file, no `budget_files` change; O-PY311 = Hamm installs Python 3.15 with sudo; 3.15 is in the test matrix alongside 3.11–3.13 (open until the interpreter exists).
+- Hosted CI on dev 5a31ebdc (public GitHub API, 2026-11-28): `CI (Fast)` run 46191901779 completed success; ruleset required checks `fast-test (3.11)`, `fast-test (3.14)`, `fast-build` all success; 10 check runs success. The push of 2026-11-28 was accepted through a bypass of these checks before they reported. Docs gate rc 0 (293 passed) and report gate rc 0 (versions 0.5.9; report hygiene CLEAN) on 5a31ebdc, clone `gate_5a31ebdc`, receipts in the session scratchpad.
 - 0.5.9 published 2026-11-04 (`v0.5.9` on `main` e0160dfc).
 - 2026-11-20 to 2026-11-23: Solmind plan rows R01, R02, R03, R10, R11, R17, R70, R71, R72, P-058, S16 done; cleanup swarm wave 1; the 2026-11-23 rulings batch. Records: plan §8-§10, `ISSUE_LOG.md` ("Moved to 0.5.11"), closed batches, and those commits' messages.
 - WSL `~/venv_jaxfne` (Python 3.12.3, jax 0.10.1, CUDA): brian2 2.10.1 and NEST 3.10.0 import (B3 baselines, 2026-11-23).
