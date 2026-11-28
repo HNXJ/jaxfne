@@ -154,16 +154,19 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # Coverage is deliberately the two ends of the supported range rather
-        # than every minor version: 3.11 as the oldest line the pinned extras
-        # resolve on, 3.14 as the newest and the interpreter the local
-        # release-candidate gate runs, so the gate no longer certifies on a
-        # version CI never exercises. 3.10 does not resolve at all (the dev/viz
-        # extras pin scipy==1.17.1, which ships no cp310 wheels).
-        # Wheel availability for both lines was checked against the index:
-        # scipy 1.17.1, matplotlib 3.10.9 and jaxlib 0.10.2 all publish cp311
-        # and cp314 manylinux wheels.
-        python-version: ["3.11", "3.14"]
+        # Coverage is the two ends of the supported range plus 3.14, not every
+        # minor version (Hamm ruling 2026-11-28): 3.11 as the oldest line the
+        # pinned extras resolve on, 3.15 as the newest. 3.12 and 3.13 wait for a
+        # major release such as 0.6. 3.14 stays because the ruleset requires its
+        # check ("fast-test (3.14)") and the local release-candidate gate runs on
+        # it. 3.10 does not resolve at all (the dev/viz extras pin scipy==1.17.1,
+        # which ships no cp310 wheels).
+        # Wheels checked against the index: scipy 1.17.1, matplotlib 3.10.9 and
+        # jaxlib 0.10.2 publish cp311 and cp314 manylinux wheels. On 3.15 the
+        # pins lift (scipy>=1.18.1, matplotlib>=3.11) and jaxlib 0.10.2 has no
+        # cp315 wheel, so that leg resolves jaxlib 0.11.x (scipy 1.18.1 and
+        # jaxlib 0.11.2 were installed on a local 3.15 venv).
+        python-version: ["3.11", "3.14", "3.15"]
 
     steps:
       - uses: actions/checkout@v7
