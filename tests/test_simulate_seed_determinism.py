@@ -724,3 +724,63 @@ def test_f5_lif_route_planted_defect_fails(lif_model, lif_f5):
     _f5_preconditions(np.asarray(rev["spikes"]), refs)
     assert _f5_violations(rev["spikes"], rev["V_m"], refs), \
         "a route run with reversed seeds must fail the checker"
+
+
+# ---- F5 AdEx output scope: final V, w, ref, g (T-F5-adex) ----
+# The batch returns final V, w, ref and g per member. Each member is compared with the raw
+# kernel simulate_adex run with the same drive seed, as in tests/test_adex_route.py
+# test_adex_seed_batch_final_state_contract: V within V_ATOL_MV; w bitwise (that contract's
+# standard); ref and g bitwise too, since no tolerance is stated for them (inferred from w).
+
+
+def _f5_adex_final_violations(final, k, kernel):
+    """Member k's final state against the raw kernel output; an empty list means equivalent."""
+    bad = []
+    if not np.allclose(np.asarray(final["V"][k]), np.asarray(kernel["V"]),
+                       rtol=V_RTOL, atol=V_ATOL_MV):
+        bad.append(f"final V outside the contract at row {k}")
+    for key in ("w", "ref", "g"):
+        if not np.array_equal(np.asarray(final[key][k]), np.asarray(kernel[key])):
+            bad.append(f"final {key} differs at row {k}")
+    return bad
+
+
+@pytest.fixture(scope="module")
+def adex_f5_kernel(adex_model):
+    """Raw kernel outputs, one per F5 drive seed, built with the drive kwargs the batch uses."""
+    from jaxfne._construct_adex import adex_external_drive_kwargs, adex_kernel_args
+    from jaxfne.emitters_adex import simulate_adex
+    kw = adex_kernel_args(adex_model, ADEX_DT_MS)
+    kernels = []
+    for s in ADEX_F5_SEEDS:
+        sim = _r39_adex_sim(drive_seed=s)
+        kernels.append(simulate_adex(**kw, **adex_external_drive_kwargs(adex_model, sim),
+                                     n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True))
+    return kernels
+
+
+def test_f5_adex_final_state_positive_control(adex_f5, adex_f5_kernel):
+    out, _ = adex_f5
+    for k, s in enumerate(ADEX_F5_SEEDS):
+        kern = adex_f5_kernel[k]
+        # Preconditions: the fixture must adapt, and ref and g must be live. ref is a 50-step
+        # countdown, so it is zero unless a spike falls in the last 5 ms of the run; g is the
+        # conductance the same spikes drive.
+        assert float(np.max(np.abs(np.asarray(kern["w"])))) > 0.0, f"fixture must adapt at seed {s}"
+        assert float(np.max(np.abs(np.asarray(kern["ref"])))) > 0.0, f"ref must be live at seed {s}"
+        assert float(np.max(np.abs(np.asarray(kern["g"])))) > 0.0, f"g must be live at seed {s}"
+        assert _f5_adex_final_violations(out["final"], k, kern) == []
+
+
+def test_f5_adex_final_state_negative_and_boundary_controls(adex_f5, adex_f5_kernel):
+    out, _ = adex_f5
+    final = out["final"]
+    for key, delta in (("g", 1.0), ("ref", 1.0), ("V", 2 * V_ATOL_MV), ("w", 1.0)):
+        planted = {name: np.array(arr, copy=True) for name, arr in final.items()}
+        planted[key][1] = planted[key][1] + delta
+        assert _f5_adex_final_violations(planted, 1, adex_f5_kernel[1]), \
+            f"planted final {key} defect must fail"
+    v_ok = np.array(final["V"], copy=True)
+    v_ok[1] = v_ok[1] + 0.5 * V_ATOL_MV
+    assert _f5_adex_final_violations({**final, "V": v_ok}, 1, adex_f5_kernel[1]) == [], \
+        "a final V shift under the bound must pass"
