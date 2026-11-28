@@ -766,31 +766,37 @@ def adex_f5_kernel(adex_model):
     return kernels
 
 
-def test_f5_adex_final_state_positive_control(adex_f5, adex_f5_kernel):
-    out, _ = adex_f5
+def _f5_adex_preconditions(out, kernels):
+    """The AdEx final-state comparison is vacuous unless the fixture is live: the declared keys and
+    seeds, finite output, distinct final V rows across seeds, an adapting w, a live ref (a 50-step
+    countdown, zero unless a spike falls in the last 5 ms), and every g channel live per seed."""
     final = out["final"]
     assert set(final) == {"V", "w", "ref", "g"}, "the batch must return exactly the declared final state"
     assert [int(s) for s in out["metadata"]["seeds"]] == ADEX_F5_SEEDS, "metadata must echo the seeds"
     for key in ("V", "w", "ref", "g"):
         assert np.all(np.isfinite(np.asarray(final[key], dtype=float))), f"final {key} must be finite"
-    # Rows must differ across seeds, or the comparison is vacuous.
     assert len({np.asarray(final["V"][k]).tobytes() for k in range(len(ADEX_F5_SEEDS))}) \
         == len(ADEX_F5_SEEDS), "final V rows must be distinct across seeds"
     for k, s in enumerate(ADEX_F5_SEEDS):
-        kern = adex_f5_kernel[k]
-        # Preconditions: the fixture must adapt, and ref and g must be live. ref is a 50-step
-        # countdown, so it is zero unless a spike falls in the last 5 ms of the run.
+        kern = kernels[k]
         assert float(np.max(np.abs(np.asarray(kern["w"])))) > 0.0, f"fixture must adapt at seed {s}"
         assert float(np.max(np.abs(np.asarray(kern["ref"])))) > 0.0, f"ref must be live at seed {s}"
         g = np.asarray(kern["g"])
         assert g.ndim == 2, f"g must carry a receptor axis, got shape {g.shape}"
         for r in range(g.shape[1]):
             assert float(np.max(np.abs(g[:, r]))) > 0.0, f"g channel {r} must be live at seed {s}"
-        assert _f5_adex_final_violations(final, k, kern) == []
+
+
+def test_f5_adex_final_state_positive_control(adex_f5, adex_f5_kernel):
+    out, _ = adex_f5
+    _f5_adex_preconditions(out, adex_f5_kernel)
+    for k in range(len(ADEX_F5_SEEDS)):
+        assert _f5_adex_final_violations(out["final"], k, adex_f5_kernel[k]) == []
 
 
 def test_f5_adex_final_state_negative_and_boundary_controls(adex_f5, adex_f5_kernel):
     out, _ = adex_f5
+    _f5_adex_preconditions(out, adex_f5_kernel)
     final = out["final"]
     kern = adex_f5_kernel[1]
     # Planted defects in one cell of member 1, each the checker must catch.
@@ -806,6 +812,11 @@ def test_f5_adex_final_state_negative_and_boundary_controls(adex_f5, adex_f5_ker
         planted[key][cell] = np.nextafter(planted[key][cell], np.inf)
         assert _f5_adex_final_violations(planted, 1, kern), \
             f"a one-ulp final {key} defect must fail"
+    # A dtype defect alone (V stored as float64, values unchanged) must be caught by the dtype check.
+    planted = {name: np.array(arr, copy=True) for name, arr in final.items()}
+    planted["V"] = planted["V"].astype(np.float64)
+    bad = _f5_adex_final_violations(planted, 1, kern)
+    assert any("dtype" in b for b in bad), "a float64 final V must fail the dtype check"
     # A V shift at half the bound passes.
     v_ok = np.array(final["V"], copy=True)
     v_ok[_f5_cell(final["V"], 1, 0)] += 0.5 * V_ATOL_MV
