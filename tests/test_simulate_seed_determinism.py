@@ -711,7 +711,8 @@ def test_f5_lif_boundary_control(lif_f5):
 
 
 def test_f5_adex_route_planted_defect_fails(adex_model, adex_f5, adex_f5_kernel):
-    _, refs = adex_f5
+    out, refs = adex_f5
+    _f5_adex_preconditions(out, adex_f5_kernel)
     rev = simulate_adex_seed_batch(adex_model, _r39_adex_sim(), ADEX_F5_SEEDS[::-1])
     _f5_preconditions(np.asarray(rev["spikes"]), refs)
     assert _f5_violations(rev["spikes"], rev["V_m"], refs), \
