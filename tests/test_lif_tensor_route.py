@@ -798,6 +798,112 @@ def test_lif_seed_batch_hdp_contract_states_close():
     assert worst_v <= V_ATOL_MV and worst_h <= HW_ATOL and worst_w <= HW_ATOL
 
 
+# ---- O-F5H: LIF H_final under a rule with dH != 0 (Hamm ruling 2026-11-28, option b) ----
+# pcl_stdp leaves H at its initial value (dH = 0), so the contract above cannot see an H-update
+# error. Two test-only rules, registered for this module and removed at teardown (nothing shipped):
+# the drift rule moves H by a rate term toward 1 and a jump per spike; the pass-through rule (all
+# updates zero) gives the initial-H reference.
+H_DRIFT_RULE = "test_h_drift_spike_jump"
+H_PASS_RULE = "test_h_passthrough"
+H_DRIFT_DECAY = 0.5   # 1/ms, rate term toward H = 1
+H_DRIFT_JUMP = 0.2    # per spike
+H_SEEDS = [11, 12, 13]
+
+
+def _h_step_drift(ctx):
+    from jaxfne.hdp_rule import HDPRuleUpdate
+
+    spk = jnp.asarray(ctx.spikes, dtype=ctx.H.dtype)
+    return HDPRuleUpdate(dH=-H_DRIFT_DECAY * (ctx.H - 1.0), jH=H_DRIFT_JUMP * spk)
+
+
+def _h_step_pass(ctx):
+    from jaxfne.hdp_rule import HDPRuleUpdate
+
+    return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H))
+
+
+@pytest.fixture(scope="module")
+def h_rules():
+    from jaxfne import hdp_rule as hr
+
+    for name in (H_DRIFT_RULE, H_PASS_RULE):
+        assert name not in hr.list_registered_hdp_rules(), f"{name} must not pre-exist"
+    for name, step in ((H_DRIFT_RULE, _h_step_drift), (H_PASS_RULE, _h_step_pass)):
+        hr.register_hdp_rule(hr.HDPRuleDescriptor(name=name, h_coords=("H",), theta_targets=()), step)
+    yield
+    for name in (H_DRIFT_RULE, H_PASS_RULE):
+        hr._REGISTRY.pop(name, None)
+
+
+def _h_runtime(rule_name):
+    return jtfne.RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True,
+                               hdp_params={"hdp_rule": rule_name})
+
+
+def _h_final_violations(batch_h, serial_h):
+    """Members whose batch H_final leaves the serial H_final beyond HW_ATOL (empty = equivalent)."""
+    return [k for k in range(len(serial_h))
+            if not np.allclose(np.asarray(batch_h[k], dtype=float), serial_h[k],
+                               rtol=0.0, atol=HW_ATOL)]
+
+
+@pytest.fixture(scope="module")
+def h_f5(h_rules):
+    """Batch and serial results under the drift rule, plus the pass-through reference H0."""
+    model = _spiking_lif_model()
+    drift, passthru = _h_runtime(H_DRIFT_RULE), _h_runtime(H_PASS_RULE)
+    out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(runtime=drift), H_SEEDS)
+    serial, spk, h0 = [], [], []
+    for s in H_SEEDS:
+        ref = model.simulate(_lif_seed_batch_sim(seed=s, runtime=drift))
+        serial.append(np.asarray(model.last_hdp_diagnostics()["H_final"], dtype=float))
+        spk.append(np.asarray(ref.spikes))
+        model.simulate(_lif_seed_batch_sim(seed=s, runtime=passthru))
+        h0.append(np.asarray(model.last_hdp_diagnostics()["H_final"], dtype=float))
+    return {"model": model, "out": out, "serial": serial, "spk": spk, "h0": h0}
+
+
+def test_lif_h_drift_fixture_is_live(h_f5):
+    """Non-vacuity: the fixture spikes, H_final moves off the pass-through H0 for every seed, and
+    the H_final rows differ across seeds, so a seed-order defect can change them."""
+    assert sum(int(np.sum(s)) for s in h_f5["spk"]) > 0, "fixture must spike"
+    for s, h, h0 in zip(H_SEEDS, h_f5["serial"], h_f5["h0"]):
+        assert float(np.max(np.abs(h - h0))) > 0.01, f"H_final must move under the drift rule at seed {s}"
+    rows = {np.asarray(h_f5["out"]["H_final"][k], dtype=float).tobytes() for k in range(len(H_SEEDS))}
+    assert len(rows) == len(H_SEEDS), "H_final rows must differ across seeds"
+
+
+def test_lif_h_drift_batch_matches_serial(h_f5):
+    """CONTRACT under a dH != 0 rule: spikes exact per member; H_final within HW_ATOL."""
+    for k in range(len(H_SEEDS)):
+        assert np.array_equal(np.asarray(h_f5["out"]["spikes"][k]), h_f5["spk"][k])
+    assert _h_final_violations(h_f5["out"]["H_final"], h_f5["serial"]) == []
+
+
+def test_lif_h_drift_planted_controls_fail(h_f5):
+    """Planted defects are flagged; a shift at half the bound passes (boundary)."""
+    serial = h_f5["serial"]
+    base = np.asarray(h_f5["out"]["H_final"], dtype=float)
+    shifted = base.copy()
+    shifted[1, 0] += 10 * HW_ATOL
+    assert _h_final_violations(shifted, serial) == [1], "a cell shifted past HW_ATOL must flag its member"
+    constant_h = np.stack(h_f5["h0"])
+    assert _h_final_violations(constant_h, serial) == list(range(len(H_SEEDS))), \
+        "constant-H pass-through must fail the check for every member"
+    half = base.copy()
+    half[1, 0] += 0.5 * HW_ATOL
+    assert _h_final_violations(half, serial) == [], "a shift of half the bound must pass"
+
+
+def test_lif_h_drift_route_planted_defect_fails(h_f5):
+    """A route run with reversed seeds must fail the H_final check."""
+    rev = simulate_lif_seed_batch(h_f5["model"], _lif_seed_batch_sim(runtime=_h_runtime(H_DRIFT_RULE)),
+                                  H_SEEDS[::-1])
+    assert _h_final_violations(rev["H_final"], h_f5["serial"]), \
+        "a route run with reversed seeds must fail the H_final check"
+
+
 def test_lif_seed_batch_repeated_compiled_runs_are_bit_identical():
     """Batched side self-deterministic: two compiled calls agree bitwise."""
     model = _spiking_lif_model()
