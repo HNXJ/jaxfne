@@ -108,9 +108,10 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 - task-receipts (T-106) [A] Receipt durability: copy or hash-anchor each scored lane's receipts in a tracked location (Brunel's
   are on C:). Closes when: each scored G3 record names a tracked receipt path or sha256 that resolves.
 
-14. T-F5 [A] (`Model.tune` half moved to 0.5.11, Hamm 2026-11-23) Candidate batching for AdEx, LIF and `Model.tune` (checklist F5, 1.5 pts). Candidates stay serial
-    (`CANDIDATE_BATCH_STATUS`, `jaxfne/_model_tune.py:150`) until a test proves batched results equal serial ones,
-    including order dependence and reproducibility across seeds. Closes when: that equivalence test passes.
+14. T-F5 [A] (checklist F5, 1.5 pts; split authorized by Hamm 2026-11-28, O-F5SPLIT: AdEx 0.75 and LIF 0.75, each scored only on its own pass; `Model.tune` deferred to 0.5.11, see Deferred). A failure in one sub-row is not compensated by the other.
+    - T-F5-adex (0.75) [A]: candidate batching for AdEx against serial (`test_adex_route.py`). Closes when: an independent AdEx equivalence test PASSES under all five conditions: (1) matched initial conditions, inputs, configuration, seed and precision; (2) trajectories, spike events and outputs equal under the frozen numerical policy, read as the T-32c contract (spikes bitwise, V_m `atol` 1e-4 mV, `rtol` 0; `tests/test_adex_route.py:1043`; inferred mapping, Hamm to confirm); (3) positive and negative controls, including planted defects that fail; (4) SHA-bound receipt and non-writer review; (5) no regression in supported AdEx behavior.
+    - T-F5-lif (0.75) [A]: the same five conditions for LIF (`test_lif_tensor_route.py`). Closes when: an independent LIF equivalence test PASSES under all five.
+    The existing seed-parity tests (`tests/test_simulate_seed_determinism.py`) are inputs to these, not equivalence tests.
 17. T-90 [A] P-056 kernel-LFP deep-layer power. Closes when: a settled column shows deep alpha-beta power or the
     cause is named. 2026-11-15 step 1 done: the pilot's estimator, band, layer map, rates and N are not retained
     (only the diff at tag `archive/kernel-lfp`), so the deficit is unreproduced as measured; the chain
@@ -217,6 +218,8 @@ Done (results in contract §13.8 registry): Lane A (F2, F2b, F4 vs F1, not F0), 
 - EX-14 [A] Scale the best one or two strategies to S2. Closes when: n ≥ 20 start-level results per cell. Blocked by: EX-11, EX-12.
 
 ## Deferred, each with its trigger
+
+T-F5-tune (0.5.11; deferred by Hamm's F5 split 2026-11-28, O-F5SPLIT): `Model.tune` candidate batching stays serial (`CANDIDATE_BATCH_STATUS`, a string beginning `serial_only`, at `jaxfne/_model_tune.py:150-157`); no equivalence is implied for 0.5.10. Trigger: the 0.5.11 lane opens. Closes when: a test proves batched `Model.tune` results equal serial ones, including order dependence, reproducibility across seeds and the gradient tests (R39).
 
 experiment_a b0/b1/b3 receipts (P-066 review minor, z now in mm), trigger: their next regeneration; re-record them then.
 
