@@ -579,3 +579,127 @@ def test_lif_seed_batch_refuses_non_whole_step_inhibition():
     model = _r39_lif_model(_lif_tensor({"rounds": 1, "resolution": "event_order"}))
     with pytest.raises(ValueError, match="not realized for local_inhibition resolution"):
         simulate_lif_seed_batch(model, _r39_lif_sim(), [11, 12])
+
+
+# ---- F5 equivalence: T-F5-adex (0.75) and T-F5-lif (0.75); split ruled 2026-11-28 ----
+# One checker judges each route under the T-32c contract (tests/test_adex_route.py:1043): spikes
+# bitwise, V_m rtol 0 and atol 1e-4 mV. Per route: a positive control (the real batch matches its
+# serial references, and the fixture spikes and differs row to row), negative controls (defects
+# injected at the batch output or at its caller, each the checker must catch), and a boundary
+# control (a V_m shift under the bound passes, so the bound is the criterion). The defects are
+# injected into arrays after the route runs; the route's own code is not changed. A failure in
+# one route is not compensated by the other.
+
+ADEX_F5_SEEDS = [7, 9, 8]
+LIF_F5_SEEDS = [11, 13, 12]
+
+
+def _f5_violations(spikes, v_m, refs):
+    """Batch rows against serial references; ``refs[k]`` is ``(spikes, V_m)`` of the serial run
+    for row k. Returns the violations; an empty list means equivalent under the contract."""
+    spikes = np.asarray(spikes)
+    v_m = np.asarray(v_m)
+    if spikes.shape[0] != len(refs) or v_m.shape[0] != len(refs):
+        return [f"row count: batch {spikes.shape[0]} vs {len(refs)} serial references"]
+    bad = []
+    for k, (r_spk, r_v) in enumerate(refs):
+        if not np.array_equal(spikes[k], r_spk):
+            bad.append(f"spikes differ at row {k}")
+        if not np.allclose(v_m[k], r_v, rtol=V_RTOL, atol=V_ATOL_MV):
+            bad.append(f"V_m outside the contract at row {k}")
+    return bad
+
+
+def _f5_cell(arr, row, flat):
+    """Index tuple of element ``flat`` (row-major within the row) of batch row ``row``."""
+    return (row,) + np.unravel_index(flat, np.asarray(arr)[row].shape)
+
+
+def _f5_preconditions(spikes, refs):
+    """The check is vacuous unless every serial run spikes and the rows differ from each other."""
+    assert all(int(r_spk.sum()) > 0 for r_spk, _ in refs), "fixture must spike in every serial run"
+    assert len({r_spk.tobytes() for r_spk, _ in refs}) == len(refs), \
+        "serial runs must have distinct spike trains"
+    assert len({np.asarray(spikes[k]).tobytes() for k in range(len(refs))}) == len(refs), \
+        "batch rows must have distinct spike trains"
+
+
+def _f5_positive(out, refs):
+    spk, v = np.asarray(out["spikes"]), np.asarray(out["V_m"])
+    _f5_preconditions(spk, refs)
+    assert v.dtype == refs[0][1].dtype, "batch and serial V_m must share a precision"
+    assert _f5_violations(spk, v, refs) == []
+
+
+def _f5_negative(out, refs):
+    spk, v = np.asarray(out["spikes"]), np.asarray(out["V_m"])
+    _f5_preconditions(spk, refs)
+    # caller defect: rows reversed against the seed order
+    assert _f5_violations(spk[::-1], v[::-1], refs), "reversed rows must fail"
+    # caller defect: row k compared with the serial reference of the next seed
+    assert _f5_violations(spk, v, refs[1:] + refs[:1]), "seed misassignment must fail"
+    # output defect: V_m shifted just over the bound in one row
+    v_hi = v.copy()
+    v_hi[_f5_cell(v, 1, 0)] += 2 * V_ATOL_MV
+    assert _f5_violations(spk, v_hi, refs), "V_m shift over the bound must fail"
+    # output defect: one spike flipped in one row (removed at the first spike of row 0)
+    spk_x = spk.copy()
+    cell = _f5_cell(spk, 0, int(np.flatnonzero(spk[0])[0]))
+    spk_x[cell] = 0 if spk_x[cell] else 1
+    assert _f5_violations(spk_x, v, refs), "a flipped spike must fail"
+
+
+def _f5_boundary(out, refs):
+    spk, v = np.asarray(out["spikes"]), np.asarray(out["V_m"])
+    _f5_preconditions(spk, refs)
+    v_lo = v.copy()
+    v_lo[_f5_cell(v, 1, 0)] += 0.5 * V_ATOL_MV
+    assert _f5_violations(spk, v_lo, refs) == [], "a V_m shift under the bound must pass"
+
+
+@pytest.fixture(scope="module")
+def adex_f5(adex_model):
+    """Batch output and serial references for T-F5-adex: one model, one Simulation template,
+    the drive seed the only difference between the serial runs."""
+    out = simulate_adex_seed_batch(adex_model, _r39_adex_sim(), ADEX_F5_SEEDS)
+    refs = []
+    for s in ADEX_F5_SEEDS:
+        sig = adex_model.simulate(_r39_adex_sim(drive_seed=s))
+        refs.append((np.asarray(sig.spikes), np.asarray(sig.V_m)))
+    return out, refs
+
+
+@pytest.fixture(scope="module")
+def lif_f5(lif_model):
+    """Batch output and serial references for T-F5-lif: one model, the Simulation seed the only
+    difference between the serial runs."""
+    out = simulate_lif_seed_batch(lif_model, _r39_lif_sim(), LIF_F5_SEEDS)
+    refs = []
+    for s in LIF_F5_SEEDS:
+        sig = lif_model.simulate(_r39_lif_sim(seed=s))
+        refs.append((np.asarray(sig.spikes), np.asarray(sig.V_m)))
+    return out, refs
+
+
+def test_f5_adex_positive_control(adex_f5):
+    _f5_positive(*adex_f5)
+
+
+def test_f5_adex_negative_controls(adex_f5):
+    _f5_negative(*adex_f5)
+
+
+def test_f5_adex_boundary_control(adex_f5):
+    _f5_boundary(*adex_f5)
+
+
+def test_f5_lif_positive_control(lif_f5):
+    _f5_positive(*lif_f5)
+
+
+def test_f5_lif_negative_controls(lif_f5):
+    _f5_negative(*lif_f5)
+
+
+def test_f5_lif_boundary_control(lif_f5):
+    _f5_boundary(*lif_f5)
