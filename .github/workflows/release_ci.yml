@@ -82,7 +82,7 @@ jobs:
             pull_request) base="$PR_BASE_SHA" ;;
             push) base="$PUSH_BEFORE_SHA" ;;
             # A release candidate: every commit since the last release tag.
-            *) base="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)" ;;
+            *) base="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)" || base="" ;;
           esac
           if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             python scripts/check_fidelity_fix.py --range "$base..$GITHUB_SHA"

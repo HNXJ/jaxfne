@@ -16,6 +16,8 @@ import copy
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -568,6 +570,8 @@ def _workflow_problems(texts: dict[str, str]) -> list[str]:
     gate = jobs["release-gate"]
     if gate.get("if") != "always()" or set(gate.get("needs", [])) != set(jobs) - {"release-gate"}:
         problems.append("release-gate does not always run on every other job")
+    if jobs["static-docs"]["steps"][0].get("with", {}).get("fetch-depth") != 0:
+        problems.append("static-docs checkout lacks fetch-depth 0; F3 would find no base")
     if jobs["release-test"]["strategy"].get("fail-fast") is not False:
         problems.append("release-test fail-fast is not false")
     for job_id in ("paper-lanes", "publication"):
@@ -625,6 +629,23 @@ def test_hosted_ci_check_catches_planted_defects(name, old, new):
     assert texts[name].count(old) == 1, f"planted-defect anchor must match once in {name}: {old!r}"
     texts[name] = texts[name].replace(old, new)
     assert _workflow_problems(texts), f"planted defect passed: {old!r} -> {new!r}"
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the step script")
+def test_release_gate_script_fails_unless_every_release_job_passed():
+    import yaml
+
+    jobs = yaml.safe_load(_workflow_texts()["release_ci.yml"])["jobs"]
+    script = jobs["release-gate"]["steps"][0]["run"]
+    keys = ("STATIC", "TEST", "LANES", "BUILD", "PUBLICATION")
+    for event in ("push", "workflow_dispatch", "pull_request"):
+        for key in keys:
+            for result in ("success", "failure", "skipped", "cancelled"):
+                env = {k: "success" for k in keys} | {key: result, "EVENT_NAME": event}
+                may_skip = event == "pull_request" and key in ("LANES", "PUBLICATION")
+                want = result == "success" or (may_skip and result == "skipped")
+                rc = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True).returncode
+                assert (rc == 0) == want, f"{event}: {key}={result} gave rc {rc}"
 
 
 def test_hosted_ci_check_catches_a_second_test_workflow():
