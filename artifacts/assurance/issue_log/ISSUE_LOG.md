@@ -205,7 +205,10 @@ possible future change.
   Review 1 (REVISE): NaN dropped out of the G6 max and NaN integrals/means/conductivity passed (NaN comparisons
   are False); an empty array passed vacuously. Fixed: nonfinite evidence fails its gate, an empty array is not
   evaluated (`test_empty_arrays` flipped, a sixth), G6 excess is inf on any nonfinite value, and G6 runs at
-  float32 matmul precision (the bound fails under TF32).
+  float32 matmul precision (the bound fails under TF32). Review 2: ACCEPT; G6 precision set to "highest" (the host's
+  verified setting; GPU run not done). Residual, not changed (outside the ruling): `validate_poisson_spd_conductivity`
+  passes a zero matrix (min eigenvalue 0 ≥ −tol, semidefinite) and false-fails a batched (k,2,2) input (`.T` swaps
+  the wrong axes).
 - Expected: closes when the broad gate passes and the review accepts.
 
 ### P-070

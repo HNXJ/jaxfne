@@ -529,6 +529,8 @@ def test_driver_runs_ascending_n_and_defers_above_max_n(tmp_path, monkeypatch, c
     ("rc=1 boom", None, "nonzero exit"),
     ("rc=0 ok", None, "no receipt"),
     ("rc=0 ok", '{"status": "FAILED"}', "receipt status FAILED"),
+    ("rc=0 ok", '{"cell": "x"}', "receipt status None"),
+    ("rc=0 ok", '[1, 2]', "receipt status None"),
 ])
 def test_driver_stops_on_a_failed_cell(tmp_path, monkeypatch, capsys, result, receipt, reason):
     cells = _cpu_cells({("M3", 1), ("M3", 10)})
@@ -546,6 +548,20 @@ def test_driver_stops_on_a_failed_cell(tmp_path, monkeypatch, capsys, result, re
     assert H.main() == 1
     assert len(launched) == 1
     assert f"driver stopped at {cells[0]['cell_id']}: {reason}" in capsys.readouterr().out
+
+
+def test_driver_resume_stops_on_an_existing_failed_receipt(tmp_path, monkeypatch, capsys):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in cells])
+    (tmp_path / (cells[0]["cell_id"] + ".json")).write_text('{"status": "FAILED"}', encoding="utf-8")
+    (tmp_path / (cells[1]["cell_id"] + ".json")).write_text('{"status": "MEASURED"}', encoding="utf-8")
+    monkeypatch.setattr(H, "_run_cell_process", lambda cmd, t: pytest.fail(f"launched {cmd}"))
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--receipt-dir", str(tmp_path)])
+    assert H.main() == 1
+    assert f"driver stopped at {cells[0]['cell_id']}: existing receipt status FAILED" in capsys.readouterr().out
+    (tmp_path / (cells[0]["cell_id"] + ".json")).write_text('{"status": "MEASURED"}', encoding="utf-8")
+    assert H.main() == 0
+    assert "ran=0 skipped=2" in capsys.readouterr().out
 
 
 def test_baseline_plan_cells():

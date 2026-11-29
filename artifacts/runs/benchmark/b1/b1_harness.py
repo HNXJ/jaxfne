@@ -162,13 +162,19 @@ def _cell_failure(result: str, receipt: Path) -> str:
         return result
     if not result.startswith("rc=0 "):
         return f"nonzero exit ({result[:60]})"
+    return _receipt_failure(receipt)
+
+
+def _receipt_failure(receipt: Path) -> str:
+    """'' when the receipt exists and reads MEASURED (every tool writes MEASURED or FAILED), else why not."""
     if not receipt.exists():
         return "no receipt"
     try:
-        status = json.loads(receipt.read_text(encoding="utf-8")).get("status")
+        rec = json.loads(receipt.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return f"unreadable receipt ({type(e).__name__})"
-    return f"receipt status {status}" if status == "FAILED" else ""
+    status = rec.get("status") if isinstance(rec, dict) else None
+    return "" if status == "MEASURED" else f"receipt status {status}"
 
 
 def _block_signals(sig) -> None:
@@ -883,7 +889,15 @@ def main() -> int:
             if args.max_n and c["n"] > args.max_n:
                 deferred += 1
                 continue
-            if Path(c["receipt"]).exists() or (args.only_device and c["device"] != args.only_device):
+            if args.only_device and c["device"] != args.only_device:
+                skipped += 1
+                continue
+            if Path(c["receipt"]).exists():  # resume: a kept receipt must be MEASURED, else stop, never count it done
+                failure = _receipt_failure(Path(c["receipt"]))
+                if failure:
+                    print(f"driver stopped at {c['cell_id']}: existing {failure}; delete the receipt to rerun it",
+                          flush=True)
+                    return 1
                 skipped += 1
                 continue
             result = _run_cell_process(_cell_cmd(c, args.b3_python), args.cell_timeout_s)

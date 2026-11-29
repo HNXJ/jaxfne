@@ -407,7 +407,7 @@ def verify_field_linearity(
     corr = float(np.corrcoef(np.ravel(Q), np.ravel(Q2))[0, 1])
     op = lambda q: project_laminar_sources(q, pos, **params)  # noqa: E731
     # The bounds assume IEEE float32 products; a GPU default of TF32 (unit roundoff 2^-11) would false-fail.
-    with jax.default_matmul_precision("float32"):
+    with jax.default_matmul_precision("highest"):
         add = _additivity_excess(op, Q, Q2)
         hom = _homogeneity_excess(op, Q, LINEARITY_SCALE)
     independent = bool(np.isfinite(corr) and abs(corr) < 0.1)
