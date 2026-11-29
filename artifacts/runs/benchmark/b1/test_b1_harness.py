@@ -597,9 +597,11 @@ def test_driver_stops_after_a_cell_over_twice_its_estimate(tmp_path, monkeypatch
     launched = _timed_driver(tmp_path, monkeypatch, cells, [20.5, 1.0], {c["cell_id"]: 10.0 for c in cells})
     assert H.main() == 1
     assert len(launched) == 1
-    assert f"driver stopped at {cells[0]['cell_id']}: over 2x estimate (20.5 s vs 10 s)" in capsys.readouterr().out
+    assert (f"driver stopped at {cells[0]['cell_id']}: over stop threshold (20.5 s > 20 s; estimate 10 s)"
+            in capsys.readouterr().out)
     rec = json.loads((tmp_path / "r" / (cells[0]["cell_id"] + ".json")).read_text())
     assert rec["status"] == "MEASURED" and rec["driver"]["wall_s"] == 20.5 and rec["driver"]["estimate_s"] == 10.0
+    assert rec["driver"]["stop_threshold_s"] == 20.0
     assert len(rec["driver"]["loadavg_before"]) == 3 and len(rec["driver"]["loadavg_after"]) == 3
 
 
@@ -610,7 +612,8 @@ def test_driver_resume_stays_stopped_on_an_over_estimate_receipt_until_re_costed
     capsys.readouterr()
     assert H.main() == 1  # plain rerun: the kept receipt still reads over 2x the unchanged estimate
     assert len(launched) == 1
-    assert f"{cells[0]['cell_id']}: existing over 2x estimate (20.5 s vs 10 s)" in capsys.readouterr().out
+    assert (f"{cells[0]['cell_id']}: existing over stop threshold (20.5 s > 20 s; estimate 10 s)"
+            in capsys.readouterr().out)
     est = tmp_path / "estimates.json"
     est.write_text(json.dumps({c["cell_id"]: 10.25 for c in cells}), encoding="utf-8")  # re-costed
     assert H.main() == 0
@@ -623,6 +626,34 @@ def test_driver_refuses_an_estimates_file_with_a_bad_value(tmp_path, monkeypatch
     launched = _timed_driver(tmp_path, monkeypatch, cells, [1.0], {cells[0]["cell_id"]: value})
     assert H.main() == 2
     assert not launched and "estimates refused" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("est,wall,stops", [
+    (0.6, 9.99, False), (0.6, 10.0, False), (0.6, 10.01, True),     # short cell: the 10 s floor (Hamm 2026-11-29)
+    (4.0, 9.0, False), (5.0, 10.0, False), (5.0, 10.01, True),      # 2x and the floor meet at 5 s
+    (3600.0, 7200.0, False), (3600.0, 7200.5, True),                # long cell keeps 2x
+])
+def test_driver_stop_threshold_is_twice_the_estimate_with_a_10_s_floor(tmp_path, monkeypatch, capsys, est, wall, stops):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [wall, 1.0], {c["cell_id"]: est for c in cells})
+    assert H.main() == (1 if stops else 0)
+    assert len(launched) == (1 if stops else 2)
+    rec = json.loads((tmp_path / "r" / (cells[0]["cell_id"] + ".json")).read_text())
+    assert rec["driver"]["wall_s"] == wall  # the measured timing is reported unchanged
+    assert rec["driver"]["estimate_s"] == est and rec["driver"]["stop_threshold_s"] == max(2 * est, 10.0)
+    assert H.CELL_TIMEOUT_S == 72 * 3600
+
+
+@pytest.mark.parametrize("wall,stops", [(8.0, False), (10.0, False), (10.5, True)])
+def test_driver_resume_applies_the_10_s_floor_to_a_kept_receipt(tmp_path, monkeypatch, capsys, wall, stops):
+    cells = _cpu_cells({("M3", 1)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [1.0], {cells[0]["cell_id"]: 0.6})
+    (tmp_path / "r").mkdir()
+    (tmp_path / "r" / (cells[0]["cell_id"] + ".json")).write_text(
+        json.dumps({"status": "MEASURED", "driver": {"wall_s": wall, "estimate_s": 0.6}}), encoding="utf-8")
+    assert H.main() == (1 if stops else 0)
+    assert not launched
+    assert ("existing over stop threshold" in capsys.readouterr().out) == stops
 
 
 def test_driver_continues_at_twice_the_estimate(tmp_path, monkeypatch, capsys):

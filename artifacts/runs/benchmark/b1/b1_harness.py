@@ -18,7 +18,7 @@ Usage:
 one receipt JSON. ``--driver`` writes the prereg grid to a plan JSON and runs
 each missing cell in a subprocess (resumable: receipts that exist are kept), in ascending N; ``--max-n`` defers
 larger cells. A timeout, nonzero exit, missing receipt, FAILED receipt, nonfinite number in a receipt, in-cell
-validity false, or (with ``--estimates``) a cell over 2x its estimate stops the driver with exit 1; with
+validity false, or (with ``--estimates``) a cell over max(2x its estimate, 10 s) stops the driver with exit 1; with
 ``--estimates`` a cell that has none is not run.
 """
 
@@ -230,12 +230,21 @@ def _receipt_failure(receipt: Path) -> str:
 _clock = time.perf_counter  # the driver's cell wall clock (tests replace it)
 
 
+STOP_FLOOR_S = 10.0  # run control only: a cell stops the run above max(2x estimate, 10 s) (Hamm 2026-11-29)
+
+
+def _stop_threshold(est: float) -> float:
+    return max(2 * est, STOP_FLOOR_S)
+
+
 def _over_estimate(rec: dict, est) -> str:
-    """'' unless the receipt's driver wall exceeds 2x `est`; on resume `est` is the current (re-costed) estimate."""
+    """'' unless the receipt's driver wall exceeds the stop threshold of `est`; on resume `est` is the current
+    (re-costed) estimate. Decides whether the run continues; the receipt's timings are never changed."""
     wall = (rec.get("driver") or {}).get("wall_s")
     if est is None or not isinstance(wall, (int, float)):
         return ""
-    return f"over 2x estimate ({wall:g} s vs {est:g} s)" if wall > 2 * est else ""
+    limit = _stop_threshold(est)
+    return f"over stop threshold ({wall:g} s > {limit:g} s; estimate {est:g} s)" if wall > limit else ""
 
 
 def _loadavg() -> list[float] | None:
@@ -905,7 +914,8 @@ def main() -> int:
     ap.add_argument("--cell-timeout-s", type=float, default=CELL_TIMEOUT_S)
     ap.add_argument("--max-n", type=int, default=0, help="driver: defer cells with N above this (0: run all)")
     ap.add_argument("--estimates", default="",
-                    help="driver: JSON {cell_id: seconds}; a cell without one is not run, one over 2x stops the run")
+                    help="driver: JSON {cell_id: seconds}; a cell without one is not run, one over "
+                         "max(2x, 10 s) stops the run")
     args = ap.parse_args()
 
     if args.check_validity:
@@ -973,7 +983,7 @@ def main() -> int:
                 continue
             if Path(c["receipt"]).exists():  # resume: a kept receipt must be MEASURED, else stop, never count it done
                 failure = _receipt_failure(Path(c["receipt"]))
-                if not failure and estimates is not None:  # an over-2x cell stays stopped until it is re-costed
+                if not failure and estimates is not None:  # a cell over its threshold stays stopped until re-costed
                     failure = _over_estimate(json.loads(Path(c["receipt"]).read_text(encoding="utf-8")),
                                              estimates.get(c["cell_id"]))
                 if failure:
@@ -994,8 +1004,10 @@ def main() -> int:
             ran += 1
             failure = _cell_failure(result, Path(c["receipt"]))
             if not failure:
-                _stamp_host(Path(c["receipt"]), host, {"wall_s": wall, "estimate_s": est, "loadavg_before": load0,
-                                                       "loadavg_after": _loadavg()})
+                _stamp_host(Path(c["receipt"]), host, {
+                    "wall_s": wall, "estimate_s": est,
+                    "stop_threshold_s": _stop_threshold(est) if est is not None else None,
+                    "loadavg_before": load0, "loadavg_after": _loadavg()})
                 failure = _over_estimate({"driver": {"wall_s": wall}}, est)  # receipt kept; resumes once re-costed
             if failure:
                 print(f"driver stopped at {c['cell_id']}: {failure}; ran={ran} skipped={skipped} "
