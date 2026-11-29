@@ -39,13 +39,18 @@ def check_receipt(rec):
         assert set(entry) >= {"field", "reason"}, entry
         assert entry["reason"], entry
     assert rec["wall_s"] > 0
+    # One E rate per timed seed; the last equals the agreement block's E rate (same run, own code path).
+    val = rec["validity"]
+    assert len(val["seed_E_rates_hz"]) == len(rec["seeds"])
+    assert val["seed_E_rates_hz"][-1] == pytest.approx(val["mean_E_rate_hz"], rel=1e-12)
+    assert val["mean_E_rate_seeds_hz"] == pytest.approx(sum(val["seed_E_rates_hz"]) / len(rec["seeds"]), rel=1e-12)
 
 
 def test_brian2_m1():
     pytest.importorskip("brian2")
     from b1_brian2 import run_cell
     rec = run_cell({"model": "M1", "n": 100, "dtype": "float32",
-                    "target": "numpy", "recording": "off", "seeds": [7],
+                    "target": "numpy", "recording": "off", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.1})
     check_receipt(rec)
 
@@ -54,7 +59,7 @@ def test_brian2_m2():
     pytest.importorskip("brian2")
     from b1_brian2 import run_cell
     rec = run_cell({"model": "M2", "n": 100, "dtype": "float32",
-                    "target": "numpy", "recording": "off", "seeds": [7],
+                    "target": "numpy", "recording": "off", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.1})
     check_receipt(rec)
 
@@ -63,7 +68,7 @@ def test_nest_m1():
     pytest.importorskip("nest")
     from b1_nest import run_cell
     rec = run_cell({"model": "M1", "n": 100, "dtype": "float64",
-                    "recording": "off", "seeds": [7],
+                    "recording": "off", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.1})
     check_receipt(rec)
 
@@ -72,7 +77,7 @@ def test_nest_m2():
     pytest.importorskip("nest")
     from b1_nest import run_cell
     rec = run_cell({"model": "M2", "n": 100, "dtype": "float64",
-                    "recording": "off", "seeds": [7],
+                    "recording": "off", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.1})
     check_receipt(rec)
 
@@ -81,6 +86,6 @@ def test_jaxley_m3():
     pytest.importorskip("jaxley")
     from b1_jaxley import run_cell
     rec = run_cell({"model": "M3", "n": 1, "dtype": "float32",
-                    "recording": "off", "seeds": [7],
+                    "recording": "off", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.025})
     check_receipt(rec)

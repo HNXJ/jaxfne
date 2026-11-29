@@ -127,6 +127,20 @@ def test_reference_validity_applies_the_20_percent_bound(rate, status):
     assert got["status"] == status, got
 
 
+def test_reference_validity_holds_at_the_bound_despite_rounding():
+    # 8.4 vs 7.0 is 20% exactly; in floats |8.4 - 7.0| / 7.0 = 0.20000000000000004.
+    assert H.reference_validity(_vrec("jaxfne", 8.4), _vrec("brian2", 7.0))["status"] == "VALID"
+    assert H.reference_validity(_vrec("jaxfne", 8.41), _vrec("brian2", 7.0))["status"] == "INVALID"
+
+
+def test_check_validity_pairs_on_the_seed_list(tmp_path):
+    _write(tmp_path, _vrec("jaxfne", 10.0, seeds=(1, 2)))
+    _write(tmp_path, _vrec("brian2", 10.0, seeds=(1, 3)))
+    rows = {r["cell"]: r for r in H.check_validity([tmp_path])}
+    assert rows["M1_N100_jaxfne_full"]["status"] == "UNKNOWN", rows
+    assert "0 brian2" in rows["M1_N100_jaxfne_full"]["reason"]
+
+
 def test_reference_validity_needs_spikes_on_both_sides_and_a_rate():
     assert H.reference_validity(_vrec("jaxfne", 10.0, spikes=False), _vrec("brian2", 10.0))["status"] == "INVALID"
     assert H.reference_validity(_vrec("jaxfne", 10.0), _vrec("brian2", 10.0, spikes=False))["status"] == "INVALID"

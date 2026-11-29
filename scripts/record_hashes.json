@@ -5,7 +5,7 @@
     "dated": 35,
     "frozen": 28,
     "legacy": 32,
-    "prereg": 137,
+    "prereg": 138,
     "receipts": 11
   },
   "paths": {
@@ -259,6 +259,7 @@
     "artifacts/runs/benchmark/prereg/PREREG_B1_0510_amendment1.md": "21e80916faa4f7e8ffd2ef5cc0420147c0cf424585551f43a13c579e8463b74d",
     "artifacts/runs/benchmark/prereg/PREREG_B1_0510_amendment1_erratum1.md": "45391b39fcf0483d6d5c7a213c42c5478c3224b743e7ebb527b82cc0bcec410d",
     "artifacts/runs/benchmark/prereg/PREREG_B1_0510_amendment2.md": "fa408bd0d18f4f25806ae193fae01411eb57c885d95837e8998153323fdd4328",
-    "artifacts/runs/benchmark/prereg/PREREG_B1_0510_amendment3.md": "a3e0f111ebbc7001fece1d01482c30810ff7229173ed69f9c8254f96a291147d"
+    "artifacts/runs/benchmark/prereg/PREREG_B1_0510_amendment3.md": "a3e0f111ebbc7001fece1d01482c30810ff7229173ed69f9c8254f96a291147d",
+    "artifacts/runs/benchmark/prereg/PREREG_B1_0510_amendment3_erratum1.md": "3d9c69f43e51c2c3a6c37c57be1b00862ad2d7460b09013de2a0104bfeced214"
   }
 }

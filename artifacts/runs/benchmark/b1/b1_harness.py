@@ -677,7 +677,7 @@ def reference_validity(rec: dict, ref: dict, tol: float = VALIDITY_RATE_TOL) -> 
     """Prereg validity of `rec` against the reference receipt `ref` (same model, N, seed list).
 
     Valid when both have spikes > 0 and a positive seed-mean E rate, and
-    |rate - rate_ref| <= tol * rate_ref.
+    |rate - rate_ref| <= tol * rate_ref (relative slack 1e-12 for float rounding at the bound).
     """
     for key in ("model", "n", "seeds"):
         if rec.get(key) != ref.get(key):
@@ -687,7 +687,7 @@ def reference_validity(rec: dict, ref: dict, tol: float = VALIDITY_RATE_TOL) -> 
     if rate is None or rate_ref is None:
         return {"status": "UNKNOWN", "reason": "no seed-mean E rate", "reference": ref.get("cell")}
     rel = abs(rate - rate_ref) / rate_ref if rate_ref > 0 else float("inf")
-    ok = spikes and rate > 0 and rate_ref > 0 and rel <= tol
+    ok = spikes and rate > 0 and rate_ref > 0 and abs(rate - rate_ref) <= tol * rate_ref * (1 + 1e-12)
     return {"status": "VALID" if ok else "INVALID", "reference": ref.get("cell"),
             "rate_hz": rate, "reference_rate_hz": rate_ref, "rel_diff": rel, "tol": tol}
 
