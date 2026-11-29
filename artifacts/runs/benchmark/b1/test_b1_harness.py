@@ -487,3 +487,49 @@ def test_driver_skips_not_run_cells(tmp_path, monkeypatch, capsys):
     assert "driver done: ran=0 skipped=0 not_run=1" in capsys.readouterr().out
     plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
     assert plan["cells"][0]["not_run"].startswith("amendment 4")
+
+
+def test_baseline_plan_cells():
+    cells = H.baseline_cells()
+    by_tool = {t: [c for c in cells if c["tool"] == t] for t in H.BASELINE_TOOLS}
+    assert len(by_tool["brian2"]) == 24 and len(by_tool["nest"]) == 8 and len(by_tool["jaxley"]) == 3
+    assert len({c["cell_id"] for c in cells}) == len(cells) == 35
+    assert {c["recording"] for c in by_tool["brian2"]} == set(H.GRID_RECORDING)
+    assert all(c["dtype"] == "float64" and c["device"] == "cpu" and c["seeds"] == H.GRID_SEEDS for c in cells)
+    marked = [c for c in cells if c.get("not_run")]
+    assert len(marked) == 8 and {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000)}
+
+
+def test_cell_cmd_routes_each_tool(tmp_path):
+    b3 = "/venv/b3/python"
+    seen = {}
+    for c in H.baseline_cells() + H.grid_cells()[:1]:
+        c["receipt"] = str(tmp_path / (c["cell_id"] + ".json"))
+        cmd = H._cell_cmd(c, b3)
+        assert cmd[cmd.index("--out") + 1] == c["receipt"]
+        assert cmd[cmd.index("--seeds") + 1] == "1,2,3,4,5"
+        seen[c.get("tool", "jaxfne")] = cmd
+    assert seen["brian2"][0] == b3 and seen["brian2"][1].endswith("b1_brian2.py")
+    assert seen["brian2"][seen["brian2"].index("--dtype") + 1] == "float64"
+    assert seen["brian2"][seen["brian2"].index("--target") + 1] == "numpy"
+    assert seen["nest"][0] == b3 and seen["nest"][1].endswith("b1_nest.py")
+    assert seen["jaxley"][0] == sys.executable and seen["jaxley"][1].endswith("b1_jaxley.py")
+    assert seen["jaxfne"][1].endswith("b1_harness.py") and "--batch" in seen["jaxfne"]
+
+
+def test_driver_only_device_and_baselines_need_b3(tmp_path, monkeypatch, capsys):
+    grid = [c for c in H.grid_cells() if c["model"] == "M3" and c["n"] == 1 and c["batch"] == 1
+            and c["recording"] == "off" and c["dtype"] == "float32"]
+    assert {c["device"] for c in grid} == {"cpu", "gpu"}
+    monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in grid])
+    launched = []
+    monkeypatch.setattr(H, "_run_cell_process", lambda cmd, t: launched.append((cmd, t)) or "rc=0")
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--only-device", "cpu",
+                                      "--receipt-dir", str(tmp_path)])
+    assert H.main() == 0
+    assert len(launched) == 1 and launched[0][0][launched[0][0].index("--device") + 1] == "cpu"
+    assert launched[0][1] == H.CELL_TIMEOUT_S >= 51 * 3600
+    assert "ran=1 skipped=1 not_run=0" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--baselines", "--receipt-dir", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        H.main()

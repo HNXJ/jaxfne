@@ -141,7 +141,8 @@ class _PeakSampler:
         return max(vals) if vals else None
 
 
-CELL_TIMEOUT_S = 3600
+# Longest cells estimated 2026-11-29 (one 100 ms sample each, x10): NEST M2 N1e4 ~51 h, jaxfne M2 N1e4 float64 B32 ~24 h.
+CELL_TIMEOUT_S = 72 * 3600
 
 
 def _run_cell_process(cmd: list, timeout_s: float) -> str:
@@ -580,6 +581,46 @@ def grid_cells() -> list[dict]:
     return cells
 
 
+# Baselines (B3): CPU, each tool's default precision (prereg); Brian2 numpy target at every recording level so each
+# jaxfne recording pairs with a Brian2 reference of the same recording; NEST and Jaxley record spikes only.
+BASELINE_TOOLS = {"brian2": ("M1", "M2"), "nest": ("M1", "M2"), "jaxley": ("M3",)}
+BASELINE_SCRIPT = {"brian2": "b1_brian2.py", "nest": "b1_nest.py", "jaxley": "b1_jaxley.py"}
+
+
+def baseline_cells() -> list[dict]:
+    cells = []
+    for tool, models in BASELINE_TOOLS.items():
+        for model in models:
+            for n in GRID_MODELS[model]:
+                for recording in (GRID_RECORDING if tool == "brian2" else ["spikes"]):
+                    c = {"cell_id": f"{tool}_{model}_N{n}" + (f"_{recording}" if tool == "brian2" else ""),
+                         "tool": tool, "model": model, "n": n, "dtype": "float64", "device": "cpu",
+                         "recording": recording, "seeds": list(GRID_SEEDS),
+                         "duration_ms": GRID_DURATION_MS, "dt_ms": GRID_DT_MS}
+                    if (model, n) in GRID_NOT_RUN:
+                        c["not_run"] = GRID_NOT_RUN[(model, n)]
+                    cells.append(c)
+    return cells
+
+
+def _cell_cmd(c: dict, b3_python: str) -> list:
+    """Subprocess command for one plan cell: jaxfne grid cells run here; brian2/NEST in `b3_python`."""
+    common = ["--seeds", ",".join(str(s) for s in c["seeds"]), "--duration-ms", str(c["duration_ms"]),
+              "--dt-ms", str(c["dt_ms"]), "--out", c["receipt"]]
+    tool = c.get("tool")
+    if tool is None:
+        return [sys.executable, str(Path(__file__).resolve()), "--cell", "--model", c["model"], "--n", str(c["n"]),
+                "--dtype", c["dtype"], "--device", c["device"], "--batch", str(c["batch"]),
+                "--recording", c["recording"], *common]
+    script = str(Path(__file__).with_name(BASELINE_SCRIPT[tool]))
+    if tool == "brian2":
+        return [b3_python, script, "--cell", "--model", c["model"], "--n", str(c["n"]), "--dtype", c["dtype"],
+                "--target", "numpy", "--recording", c["recording"], *common]
+    if tool == "nest":
+        return [b3_python, script, "--model", c["model"], "--n", str(c["n"]), *common]
+    return [sys.executable, script, "--n", str(c["n"]), *common]
+
+
 MANIFEST = "manifest.json"
 PLAN = "plan.json"
 
@@ -763,6 +804,10 @@ def main() -> int:
     ap.add_argument("--check-manifest", action="store_true")
     ap.add_argument("--check-validity", action="store_true")
     ap.add_argument("--baseline-dir", action="append", default=[])
+    ap.add_argument("--baselines", action="store_true", help="driver: the B3 baseline plan, not the jaxfne grid")
+    ap.add_argument("--b3-python", default="", help="interpreter with brian2 and NEST (baseline driver)")
+    ap.add_argument("--only-device", default="", choices=["", "cpu", "gpu"], help="driver: run only this device")
+    ap.add_argument("--cell-timeout-s", type=float, default=CELL_TIMEOUT_S)
     args = ap.parse_args()
 
     if args.check_validity:
@@ -797,7 +842,9 @@ def main() -> int:
         receipt_dir = Path(args.receipt_dir)
         receipt_dir.mkdir(parents=True, exist_ok=True)
         plan_out = Path(args.plan_out) if args.plan_out else receipt_dir / "plan.json"
-        cells = grid_cells()
+        cells = baseline_cells() if args.baselines else grid_cells()
+        if args.baselines and not args.b3_python:
+            ap.error("--baselines needs --b3-python (the interpreter with brian2 and NEST)")
         for c in cells:
             c["receipt"] = str(receipt_dir / (c["cell_id"] + ".json"))
         plan_out.write_text(json.dumps({"prereg_sha256": _prereg_sha256(),
@@ -810,17 +857,11 @@ def main() -> int:
             if c.get("not_run"):
                 not_run += 1
                 continue
-            if Path(c["receipt"]).exists():
+            if Path(c["receipt"]).exists() or (args.only_device and c["device"] != args.only_device):
                 skipped += 1
                 continue
-            cmd = [sys.executable, str(Path(__file__).resolve()), "--cell",
-                   "--model", c["model"], "--n", str(c["n"]),
-                   "--dtype", c["dtype"], "--device", c["device"],
-                   "--batch", str(c["batch"]), "--recording", c["recording"],
-                   "--seeds", ",".join(str(s) for s in c["seeds"]),
-                   "--duration-ms", str(c["duration_ms"]),
-                   "--dt-ms", str(c["dt_ms"]), "--out", c["receipt"]]
-            print(f"{c['cell_id']}: {_run_cell_process(cmd, CELL_TIMEOUT_S)}", flush=True)
+            print(f"{c['cell_id']}: {_run_cell_process(_cell_cmd(c, args.b3_python), args.cell_timeout_s)}",
+                  flush=True)
             ran += 1
         print(f"driver done: ran={ran} skipped={skipped} not_run={not_run}")
         return 0
