@@ -463,6 +463,15 @@ def test_manifest_lists_not_run_cells_and_refuses_their_receipts(tmp_path):
         H.write_manifest(tmp_path, plan)
 
 
+def test_cell_cli_refuses_not_run_cells(tmp_path):
+    out = tmp_path / "r.json"
+    r = subprocess.run([sys.executable, str(Path(__file__).with_name("b1_harness.py")), "--cell",
+                        "--model", "M2", "--n", "100000", "--out", str(out)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "amendment 4" in r.stderr, r.stdout + r.stderr
+    assert not out.exists()
+
+
 def test_driver_skips_not_run_cells(tmp_path, monkeypatch, capsys):
     grid = H.grid_cells()
     cells = [next(c for c in grid if c.get("not_run"))]

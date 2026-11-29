@@ -826,6 +826,10 @@ def main() -> int:
         return 0
 
     if args.cell:
+        if (args.model, args.n) in GRID_NOT_RUN:
+            print(f"refused: {args.model} N={args.n} is not run ({GRID_NOT_RUN[(args.model, args.n)]})",
+                  file=sys.stderr)
+            return 2
         spec = {"model": args.model, "n": args.n, "dtype": args.dtype,
                 "device": args.device, "batch": args.batch,
                 "recording": args.recording,
