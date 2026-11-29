@@ -218,7 +218,15 @@ possible future change.
   `jaxfne/neuronal_tensor.py:143-148`), while `project_laminar_sources` reads depth from `positions[:, 2]`
   (`jaxfne/fields/proxy.py`). An area posed in xz or yz would project its depth from the wrong axis.
 - Expected: the proxy reads depth along the area's posed depth axis, or refuses a non-"xy" pose.
-- Next: a red test that projects an "xz"-posed laminar area and compares against the same area posed "xy".
+- Measured 2026-11-29 (one area, three layers, 30 neurons, 50 ms, seed 0): spikes equal across xy/xz/yz; field
+  max |xz - xy| 255 and |yz - xy| 230 against an xy peak of 188. The defect holds.
+- Resolution 2026-11-29: `536761d6`, `c42d7d73`. `simulate` with `record_fields=True` refuses an "xz"/"yz" pose on
+  the routes that project the field (Izhikevich, homeostatic E/I) before any compute; AdEx, HH, LIF and rate record
+  no field and are not refused. Refusal over a posed-axis proxy: the issue's second expected option and the
+  refuse-or-realize rule; the posed-axis proxy is a 0.5.11 idea. Tests in `tests/test_neuronal_tensor_geometry.py`
+  (refusal red on HEAD before; xz LIF/rate run; xy 45-degree rotation control). Reviews: REVISE on `536761d6`, ACCEPT
+  on `c42d7d73`. Untested: homeostatic E/I (no tensor path constructs it) and xz AdEx/HH (they return before the check). Closed; the move to a dated closed batch
+  waits on the file budget (O-BUDGET).
 
 ## Moved to 0.5.11 (Hamm 2026-11-23, plan §10.3 item 2)
 

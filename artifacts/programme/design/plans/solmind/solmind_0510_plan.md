@@ -461,7 +461,7 @@ Already moved by the 2026-11-23 ruling (item 3, option a): C1, D3, F6 to 0.5.11.
 
 | Entry | Question | Proposed route |
 |---|---|---|
-| P-067 | Pose3D `xz`/`yz` depth axis, unmeasured | write the red test (`NeuronalTensor` xz-posed area vs xy) and decide; or dated move |
+| P-067 | Pose3D `xz`/`yz` depth axis | closed 2026-11-29: measured, field routes refuse (`c42d7d73`, review ACCEPT); closed batch waits on O-BUDGET |
 | P-069 | `enable_hdp=False` with `hdp_params` (O-P069) | Hamm picks refuse (recommended) or document |
 | P-070 | `boundary`/`gauge` unsupported values silently accepted; two strict xfails on dev | production change awaits Hamm's ruling (refuse, recommended) |
 | P-071 | D4/D5 tests on dev; `verify_field_linearity` and gauge gate semantics unchanged | production change awaits Hamm's ruling; or dated move |
