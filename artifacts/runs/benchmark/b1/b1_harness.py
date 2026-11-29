@@ -9,7 +9,7 @@ it). Pattern: ``scripts/benchmark_055_matrix.py`` (fresh process per cell,
 Usage:
     python b1_harness.py --cell --model M1 --n 100 --dtype float32 \\
         --device cpu --batch 1 --recording full --seeds 1,2 --out receipt.json
-    python b1_harness.py --driver [--receipt-dir DIR] [--plan-only] [--max-n N]
+    python b1_harness.py --driver [--receipt-dir DIR] [--plan-only] [--max-n N] [--estimates EST.json]
     python b1_harness.py --manifest [--receipt-dir DIR] [--plan-out PLAN]
     python b1_harness.py --check-manifest [--receipt-dir DIR] [--plan-out PLAN]
     python b1_harness.py --check-validity [--receipt-dir DIR] [--baseline-dir DIR ...]
@@ -17,7 +17,9 @@ Usage:
 ``--cell`` runs one warm-up then the timed seeds in this process and writes
 one receipt JSON. ``--driver`` writes the prereg grid to a plan JSON and runs
 each missing cell in a subprocess (resumable: receipts that exist are kept), in ascending N; ``--max-n`` defers
-larger cells. A timeout, nonzero exit, missing receipt or FAILED receipt stops the driver with exit 1.
+larger cells. A timeout, nonzero exit, missing receipt, FAILED receipt, nonfinite number in a receipt, in-cell
+validity false, or (with ``--estimates``) a cell over 2x its estimate stops the driver with exit 1; with
+``--estimates`` a cell that has none is not run.
 """
 
 from __future__ import annotations
@@ -183,17 +185,31 @@ def _host_info() -> dict:
             "driver_python": platform.python_version(), "machine": platform.machine()}
 
 
-def _stamp_host(receipt: Path, host: dict) -> None:
-    """Add the driver's host block to a cell receipt (every tool's receipt passes through the driver)."""
+def _stamp_host(receipt: Path, host: dict, driver: dict) -> None:
+    """Add the driver's host block and this cell's driver timing and load to a cell receipt (every tool's
+    receipt passes through the driver)."""
     rec = json.loads(receipt.read_text(encoding="utf-8"))
     rec["host"] = host
+    rec["driver"] = driver
     tmp = receipt.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     os.replace(tmp, receipt)  # atomic: a crash leaves the old receipt, never a partial one
 
 
+def _nonfinite_paths(obj, path: str = "") -> list[str]:
+    """Paths of every NaN or infinite number in a parsed receipt."""
+    if isinstance(obj, float):
+        return [] if math.isfinite(obj) else [path]
+    if isinstance(obj, dict):
+        return [p for k, v in obj.items() for p in _nonfinite_paths(v, f"{path}.{k}" if path else str(k))]
+    if isinstance(obj, list):
+        return [p for i, v in enumerate(obj) for p in _nonfinite_paths(v, f"{path}[{i}]")]
+    return []
+
+
 def _receipt_failure(receipt: Path) -> str:
-    """'' when the receipt exists and reads MEASURED (every tool writes MEASURED or FAILED), else why not."""
+    """'' when the receipt reads MEASURED, every number in it is finite and its in-cell validity holds
+    (run plan stopping rules), else why not. Every tool writes MEASURED or FAILED and a `validity.valid` flag."""
     if not receipt.exists():
         return "no receipt"
     try:
@@ -201,7 +217,32 @@ def _receipt_failure(receipt: Path) -> str:
     except (OSError, ValueError) as e:
         return f"unreadable receipt ({type(e).__name__})"
     status = rec.get("status") if isinstance(rec, dict) else None
-    return "" if status == "MEASURED" else f"receipt status {status}"
+    if status != "MEASURED":
+        return f"receipt status {status}"
+    bad = _nonfinite_paths(rec)
+    if bad:
+        return f"nonfinite metric {', '.join(bad[:3])}"
+    if isinstance(rec.get("validity"), dict) and rec["validity"].get("valid") is False:
+        return "in-cell validity failed"
+    return ""
+
+
+_clock = time.perf_counter  # the driver's cell wall clock (tests replace it)
+
+
+def _over_estimate(rec: dict, est) -> str:
+    """'' unless the receipt's driver wall exceeds 2x `est`; on resume `est` is the current (re-costed) estimate."""
+    wall = (rec.get("driver") or {}).get("wall_s")
+    if est is None or not isinstance(wall, (int, float)):
+        return ""
+    return f"over 2x estimate ({wall:g} s vs {est:g} s)" if wall > 2 * est else ""
+
+
+def _loadavg() -> list[float] | None:
+    try:
+        return [float(x) for x in Path("/proc/loadavg").read_text(encoding="utf-8").split()[:3]]
+    except (OSError, ValueError):
+        return None
 
 
 def _block_signals(sig) -> None:
@@ -863,6 +904,8 @@ def main() -> int:
     ap.add_argument("--only-device", default="", choices=["", "cpu", "gpu"], help="driver: run only this device")
     ap.add_argument("--cell-timeout-s", type=float, default=CELL_TIMEOUT_S)
     ap.add_argument("--max-n", type=int, default=0, help="driver: defer cells with N above this (0: run all)")
+    ap.add_argument("--estimates", default="",
+                    help="driver: JSON {cell_id: seconds}; a cell without one is not run, one over 2x stops the run")
     args = ap.parse_args()
 
     if args.check_validity:
@@ -908,6 +951,14 @@ def main() -> int:
         if args.plan_only:
             return 0
         ran, skipped, not_run, deferred = 0, 0, 0, 0
+        estimates = (json.loads(Path(args.estimates).read_text(encoding="utf-8"))
+                     if args.estimates else None)
+        if estimates is not None:
+            bad = ([k for k, v in estimates.items() if isinstance(v, bool) or not isinstance(v, (int, float))
+                    or not math.isfinite(v) or v <= 0] if isinstance(estimates, dict) else ["<not an object>"])
+            if bad:
+                print(f"estimates refused: values must be finite seconds > 0 ({bad[:3]})", file=sys.stderr)
+                return 2
         host = _host_info()
         # Small N first (stable), so the whole small-N grid is checked before the long cells (Hamm 2026-11-29).
         for c in sorted(cells, key=lambda c: c["n"]):
@@ -922,18 +973,30 @@ def main() -> int:
                 continue
             if Path(c["receipt"]).exists():  # resume: a kept receipt must be MEASURED, else stop, never count it done
                 failure = _receipt_failure(Path(c["receipt"]))
+                if not failure and estimates is not None:  # an over-2x cell stays stopped until it is re-costed
+                    failure = _over_estimate(json.loads(Path(c["receipt"]).read_text(encoding="utf-8")),
+                                             estimates.get(c["cell_id"]))
                 if failure:
-                    print(f"driver stopped at {c['cell_id']}: existing {failure}; delete the receipt to rerun it",
-                          flush=True)
+                    print(f"driver stopped at {c['cell_id']}: existing {failure}; re-cost its estimate or delete the "
+                          f"receipt to rerun it", flush=True)
                     return 1
                 skipped += 1
                 continue
+            est = estimates.get(c["cell_id"]) if estimates is not None else None
+            if estimates is not None and not isinstance(est, (int, float)):
+                print(f"driver stopped at {c['cell_id']}: no estimate; ran={ran} skipped={skipped} "
+                      f"not_run={not_run} deferred={deferred}", flush=True)
+                return 1
+            load0, t0 = _loadavg(), _clock()
             result = _run_cell_process(_cell_cmd(c, args.b3_python), args.cell_timeout_s)
+            wall = _clock() - t0
             print(f"{c['cell_id']}: {result}", flush=True)
             ran += 1
             failure = _cell_failure(result, Path(c["receipt"]))
             if not failure:
-                _stamp_host(Path(c["receipt"]), host)
+                _stamp_host(Path(c["receipt"]), host, {"wall_s": wall, "estimate_s": est, "loadavg_before": load0,
+                                                       "loadavg_after": _loadavg()})
+                failure = _over_estimate({"driver": {"wall_s": wall}}, est)  # receipt kept; resumes once re-costed
             if failure:
                 print(f"driver stopped at {c['cell_id']}: {failure}; ran={ran} skipped={skipped} "
                       f"not_run={not_run} deferred={deferred}", flush=True)

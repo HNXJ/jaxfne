@@ -144,8 +144,13 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     plus plans and manifests) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Ruled (Hamm 2026-11-29): N-first serial; stage 1 (N ≤ 1e3) authorized, then re-cost and review before N = 1e4;
-    no concurrent cells; the full campaign not authorized. Driver change in (f9f91973..e7946910); stage 1 launched at
-    e7946910 (state.md). Run plan 2026-11-29 (costs above, inferred). Mandatory: every prereg cell except
+    no concurrent cells; the full campaign not authorized. Driver change in (f9f91973..e7946910). The stage-1 launch at
+    e7946910 was stopped before any cell (2026-11-29): the driver enforced only timeout and receipt status. The driver
+    now also stops on a nonfinite number in a receipt, an in-cell `validity.valid` false, and a cell over 2x its
+    estimate (`--estimates`, per-cell JSON from the smokes; a cell without one is not run; a kept over-2x receipt
+    stops every rerun until its estimate is re-costed above half its wall); each receipt gets a
+    `driver` block (wall, estimate, loadavg before and after). The cross-tool 20% check stays `--check-validity` after
+    each stage. Run plan 2026-11-29 (costs above, inferred). Mandatory: every prereg cell except
     `GRID_NOT_RUN` (jaxfne CPU 162, baselines 27); no optional cells. Smokes: done (21 + 15); one more 100 ms
     smoke per driver at the candidate SHA before the full run. Order: N ≤ 1e3 cells first (jaxfne ≈ 3 h, baselines
     < 1 h, so the whole small-N grid is checked inside a day), then N = 1e4 (jaxfne M1 24 h, M2 188 h; NEST M2 51 h

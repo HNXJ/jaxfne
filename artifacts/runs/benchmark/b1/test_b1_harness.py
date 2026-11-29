@@ -535,6 +535,10 @@ def test_driver_runs_ascending_n_and_defers_above_max_n(tmp_path, monkeypatch, c
     ("rc=0 ok", '{"status": "FAILED"}', "receipt status FAILED"),
     ("rc=0 ok", '{"cell": "x"}', "receipt status None"),
     ("rc=0 ok", '[1, 2]', "receipt status None"),
+    ("rc=0 ok", '{"status": "MEASURED", "run_s": [1.0, NaN]}', "nonfinite metric run_s[1]"),
+    ("rc=0 ok", '{"status": "MEASURED", "validity": {"mean_E_rate_hz": Infinity}}',
+     "nonfinite metric validity.mean_E_rate_hz"),
+    ("rc=0 ok", '{"status": "MEASURED", "validity": {"valid": false}}', "in-cell validity failed"),
 ])
 def test_driver_stops_on_a_failed_cell(tmp_path, monkeypatch, capsys, result, receipt, reason):
     cells = _cpu_cells({("M3", 1), ("M3", 10)})
@@ -566,6 +570,74 @@ def test_driver_resume_stops_on_an_existing_failed_receipt(tmp_path, monkeypatch
     (tmp_path / (cells[0]["cell_id"] + ".json")).write_text('{"status": "MEASURED"}', encoding="utf-8")
     assert H.main() == 0
     assert "ran=0 skipped=2" in capsys.readouterr().out
+
+
+def _timed_driver(tmp_path, monkeypatch, cells, walls, estimates):
+    """Driver over `cells` whose cells take `walls` seconds on a fake clock, with an estimates file."""
+    monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in cells])
+    ticks = iter([t for w in walls for t in (0.0, w)])
+    monkeypatch.setattr(H, "_clock", lambda: next(ticks))
+    launched = []
+
+    def fake(cmd, t):
+        launched.append(cmd)
+        Path(cmd[cmd.index("--out") + 1]).write_text('{"status": "MEASURED"}', encoding="utf-8")
+        return "rc=0 ok"
+
+    monkeypatch.setattr(H, "_run_cell_process", fake)
+    est = tmp_path / "estimates.json"
+    est.write_text(json.dumps(estimates), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--estimates", str(est),
+                                      "--receipt-dir", str(tmp_path / "r")])
+    return launched
+
+
+def test_driver_stops_after_a_cell_over_twice_its_estimate(tmp_path, monkeypatch, capsys):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [20.5, 1.0], {c["cell_id"]: 10.0 for c in cells})
+    assert H.main() == 1
+    assert len(launched) == 1
+    assert f"driver stopped at {cells[0]['cell_id']}: over 2x estimate (20.5 s vs 10 s)" in capsys.readouterr().out
+    rec = json.loads((tmp_path / "r" / (cells[0]["cell_id"] + ".json")).read_text())
+    assert rec["status"] == "MEASURED" and rec["driver"]["wall_s"] == 20.5 and rec["driver"]["estimate_s"] == 10.0
+    assert len(rec["driver"]["loadavg_before"]) == 3 and len(rec["driver"]["loadavg_after"]) == 3
+
+
+def test_driver_resume_stays_stopped_on_an_over_estimate_receipt_until_re_costed(tmp_path, monkeypatch, capsys):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [20.5, 1.0, 1.0], {c["cell_id"]: 10.0 for c in cells})
+    assert H.main() == 1
+    capsys.readouterr()
+    assert H.main() == 1  # plain rerun: the kept receipt still reads over 2x the unchanged estimate
+    assert len(launched) == 1
+    assert f"{cells[0]['cell_id']}: existing over 2x estimate (20.5 s vs 10 s)" in capsys.readouterr().out
+    est = tmp_path / "estimates.json"
+    est.write_text(json.dumps({c["cell_id"]: 10.25 for c in cells}), encoding="utf-8")  # re-costed
+    assert H.main() == 0
+    assert len(launched) == 2 and "ran=1 skipped=1" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", [0, -1.0, True, "10", None, float("nan")])
+def test_driver_refuses_an_estimates_file_with_a_bad_value(tmp_path, monkeypatch, capsys, value):
+    cells = _cpu_cells({("M3", 1)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [1.0], {cells[0]["cell_id"]: value})
+    assert H.main() == 2
+    assert not launched and "estimates refused" in capsys.readouterr().err
+
+
+def test_driver_continues_at_twice_the_estimate(tmp_path, monkeypatch, capsys):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [20.0, 19.9], {c["cell_id"]: 10.0 for c in cells})
+    assert H.main() == 0
+    assert len(launched) == 2 and "ran=2" in capsys.readouterr().out
+
+
+def test_driver_refuses_a_cell_without_an_estimate(tmp_path, monkeypatch, capsys):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    launched = _timed_driver(tmp_path, monkeypatch, cells, [1.0, 1.0], {cells[0]["cell_id"]: 10.0})
+    assert H.main() == 1
+    assert len(launched) == 1
+    assert f"driver stopped at {cells[1]['cell_id']}: no estimate" in capsys.readouterr().out
 
 
 def test_baseline_plan_cells():

@@ -17,6 +17,24 @@ possible future change.
 
 ## Open
 
+### P-077
+
+- Date: 2026-11-29. Type: BUG (semantic, inferred). Area: `build_poisson_admissibility_report`
+  (`jaxfne/validation.py:1036`). Severity: low (no production caller). Split from P-070's residual (Hamm 2026-11-29:
+  track it; do not change the default silently).
+- Observation: `boundary_condition` defaults to `"dirichlet"` and is copied verbatim into
+  `solver_metadata.boundary_condition` (`validation.py:1127`); no gate reads or checks it. The report is the
+  contract "what a Poisson solver must output" (docstring), so the field describes the boundary condition the
+  reported solver implemented, not a request. The only implemented solver, `experimental_poisson_1d`, implements
+  only `mean_zero_neumann` and refuses any other (P-070); `jaxfne/_config.py:72`, `jaxfne/io.py:176`, `jaxfne/fields/proxy.py:555` all default to
+  `mean_zero_neumann`. A caller that omits the argument gets a report asserting a Dirichlet solve. The default
+  `gauge="mean_zero"` agrees with the solver. Callers: tests (`test_poisson_admissibility_v0215.py:331` passes
+  `"dirichlet"` explicitly) and the internal guide's example (`docs/guides/internal/poisson_admissibility.md:185, 228`).
+- Expected (Hamm's call; public signature): ranked: (1) no default, the caller declares it (`TypeError` when
+  omitted); a report never asserts a condition nobody declared; (2) default `"mean_zero_neumann"`, the implemented
+  one; (3) default None, recorded as undeclared. Each needs a red-first test and review.
+- Closes when: a ruling is recorded and its test passes.
+
 ### P-076
 
 - Date: 2026-11-28. Type: FRICTION. Area: `simulate(..., return_state=True)` (`jaxfne/_model_simulate.py`, the
@@ -153,8 +171,8 @@ possible future change.
   `orientation_convention` other than `"declared"`; this follows plan §10.8 and is to be confirmed. D3 and D7 docstrings
   corrected in `16dc1b96` (D7's constant is named, not declared as a parameter). D8 docstring in `5f00da8d`. D6: deferred
   2026-11-25 with labels unchanged; its release note is not yet written. Closes when the gate passes and that note exists.
-- 2026-11-29: the gate condition is met (review ACCEPT on `16dc1b96` and `5f00da8d`; broad gate at `f9f91973` 0
-  failed). Open only on the D6 note, a new changelog fragment (with the D2 refusal) under task-changelogfrag, which
+- 2026-11-29: the gate condition is met (review ACCEPT on `16dc1b96` and `5f00da8d`, recorded in the state commit
+  `fef81762`; broad gate at `f9f91973` 0 failed). Open only on the D6 note, a new changelog fragment (with the D2 refusal) under task-changelogfrag, which
   waits on the file budget (O-BUDGET).
 - Residual, not changed (no label change in this batch): the CSD report still carries `stencil`
   `negative_second_difference_edge_padded` and `identity` `laminar_second_derivative` (`probes.py`, observation block
@@ -236,8 +254,9 @@ possible future change.
 - Resolution 2026-11-29: closed. Review ACCEPT on `5f00da8d`; the broad gate at its descendant `f9f91973` reads 0
   failed. The refusal reading stands on the refuse-or-realize invariant (`artifacts/AGENTS.md`) and the like ruling
   on P-069 (Hamm 2026-11-28); reversible if Hamm rules otherwise. No changelog entry yet: one fragment under
-  task-changelogfrag. Residual, not changed: `build_poisson_admissibility_report` still defaults
-  `boundary_condition="dirichlet"` (`validation.py:1036`). Closed-batch move waits on the file budget (O-BUDGET).
+  task-changelogfrag. Residual: the report's `boundary_condition="dirichlet"` default, now P-077. Review receipt: the
+  state record at `fef81762` ("independent ACCEPT on 16dc1b96, 5f00da8d, …"). Closed-batch move waits on the
+  file budget (O-BUDGET).
 
 ### P-069
 
