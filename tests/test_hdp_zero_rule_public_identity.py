@@ -260,7 +260,9 @@ def test_auto_rule_free_return_state_runs_edge_list():
     model = _small_model()
     sig, state = jtfne.simulate(model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED,
                                 return_state=True, runtime=jtfne.RuntimeConfig())
-    edge = _run(model, recurrent_backend="edge_list")
+    # Both sides return state: on jax 0.11.2 return_state alone moves one V_m value by 1 ulp (another XLA graph).
+    edge, _ = jtfne.simulate(model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED, return_state=True,
+                             runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
     assert sig.metadata["recurrent_backend"] == "edge_list"
     _assert_same_run(sig, edge)
 
