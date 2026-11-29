@@ -165,6 +165,31 @@ def _cell_failure(result: str, receipt: Path) -> str:
     return _receipt_failure(receipt)
 
 
+def _host_info() -> dict:
+    """Hardware and interpreter of the driver's host (no hostname: receipts are published)."""
+    cpu, mem_kb = "unknown", None
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("model name"):
+                cpu = line.split(":", 1)[1].strip()
+                break
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                mem_kb = int(line.split()[1])
+                break
+    except OSError:
+        pass
+    return {"cpu_model": cpu, "logical_cpus": os.cpu_count(), "mem_total_kb": mem_kb,
+            "driver_python": platform.python_version(), "machine": platform.machine()}
+
+
+def _stamp_host(receipt: Path, host: dict) -> None:
+    """Add the driver's host block to a cell receipt (every tool's receipt passes through the driver)."""
+    rec = json.loads(receipt.read_text(encoding="utf-8"))
+    rec["host"] = host
+    receipt.write_text(json.dumps(rec, indent=1), encoding="utf-8")
+
+
 def _receipt_failure(receipt: Path) -> str:
     """'' when the receipt exists and reads MEASURED (every tool writes MEASURED or FAILED), else why not."""
     if not receipt.exists():
@@ -881,6 +906,7 @@ def main() -> int:
         if args.plan_only:
             return 0
         ran, skipped, not_run, deferred = 0, 0, 0, 0
+        host = _host_info()
         # Small N first (stable), so the whole small-N grid is checked before the long cells (Hamm 2026-11-29).
         for c in sorted(cells, key=lambda c: c["n"]):
             if c.get("not_run"):
@@ -904,6 +930,8 @@ def main() -> int:
             print(f"{c['cell_id']}: {result}", flush=True)
             ran += 1
             failure = _cell_failure(result, Path(c["receipt"]))
+            if not failure:
+                _stamp_host(Path(c["receipt"]), host)
             if failure:
                 print(f"driver stopped at {c['cell_id']}: {failure}; ran={ran} skipped={skipped} "
                       f"not_run={not_run} deferred={deferred}", flush=True)

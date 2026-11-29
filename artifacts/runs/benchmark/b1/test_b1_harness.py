@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -520,6 +521,9 @@ def test_driver_runs_ascending_n_and_defers_above_max_n(tmp_path, monkeypatch, c
     assert H.main() == 0
     assert order == [1, 100, 1000]
     assert "ran=3 skipped=0 not_run=0 deferred=1" in capsys.readouterr().out
+    rec = json.loads((tmp_path / (next(c for c in cells if c["n"] == 1)["cell_id"] + ".json")).read_text())
+    assert rec["status"] == "MEASURED" and rec["host"]["logical_cpus"] == os.cpu_count()
+    assert set(rec["host"]) == {"cpu_model", "logical_cpus", "mem_total_kb", "driver_python", "machine"}
     plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
     assert len(plan["cells"]) == 4  # the plan keeps deferred cells
 
