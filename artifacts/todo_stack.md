@@ -75,6 +75,9 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
   UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
 - T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the
   integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA.
+- task-ciconsol [A] after Hamm sets the rulesets (O-CIRULES), dispatch `release_ci.yml` once on dev (3.11 and 3.15
+  legs, paper lanes, publication) and fix any failure. Closes when: `release-gate` reads success on that run.
+  Blocked by: O-CIRULES.
 ## Tier 2: 1 to 2 hours each
 
 2. T-D3 [A then H] (moved to 0.5.11, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a
