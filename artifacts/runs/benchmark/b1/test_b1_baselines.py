@@ -82,14 +82,20 @@ def test_nest_m2():
     check_receipt(rec)
 
 
-def test_baselines_refuse_recording_they_do_not_run():
+def test_baselines_refuse_recording_they_do_not_run(capsys):
     from b1_nest import run_cell as nest_cell
     with pytest.raises(ValueError, match="spikes only"):
         nest_cell({"model": "M1", "n": 100, "recording": "full", "seeds": [7]})
-    pytest.importorskip("jaxley")
     from b1_jaxley import run_cell as jaxley_cell
     with pytest.raises(ValueError, match="V of every cell"):
         jaxley_cell({"model": "M3", "n": 1, "recording": "off", "seeds": [7]})
+    import b1_jaxley
+    import b1_nest
+    for mod, other in ((b1_nest, "full"), (b1_jaxley, "off")):  # the CLI refuses too (argparse exits 2)
+        with pytest.raises(SystemExit) as e:
+            mod.main(["--recording", other])
+        assert e.value.code == 2
+        assert "invalid choice" in capsys.readouterr().err  # the flag exists and limits the value
 
 
 def test_jaxley_m3():

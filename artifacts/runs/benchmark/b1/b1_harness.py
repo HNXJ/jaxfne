@@ -584,7 +584,8 @@ def grid_cells() -> list[dict]:
 # Baselines (B3): CPU, each tool's default precision (prereg: Brian2 and NEST float64, Jaxley solves float32);
 # Brian2 numpy target at every recording level so each
 # jaxfne recording pairs with a Brian2 reference of the same recording. Fixed per tool (the scripts refuse
-# others): NEST "off" (spikes only, as Brian2 "off"), Jaxley "full" (V of every cell, spikes read from it).
+# others): NEST "off" (spikes only, as Brian2 "off"), Jaxley "full" (V of every cell, spikes read from it; no
+# field, unlike jaxfne "full"). jaxfne M3 receipts at other levels pair with it, row `recording_match` False.
 BASELINE_RECORDING = {"nest": "off", "jaxley": "full"}
 BASELINE_TOOLS = {"brian2": ("M1", "M2"), "nest": ("M1", "M2"), "jaxley": ("M3",)}
 BASELINE_SCRIPT = {"brian2": "b1_brian2.py", "nest": "b1_nest.py", "jaxley": "b1_jaxley.py"}
@@ -621,8 +622,8 @@ def _cell_cmd(c: dict, b3_python: str) -> list:
         return [b3_python, script, "--cell", "--model", c["model"], "--n", str(c["n"]), "--dtype", c["dtype"],
                 "--target", "numpy", "--recording", c["recording"], *common]
     if tool == "nest":
-        return [b3_python, script, "--model", c["model"], "--n", str(c["n"]), *common]
-    return [sys.executable, script, "--n", str(c["n"]), *common]
+        return [b3_python, script, "--model", c["model"], "--n", str(c["n"]), "--recording", c["recording"], *common]
+    return [sys.executable, script, "--n", str(c["n"]), "--recording", c["recording"], *common]
 
 
 MANIFEST = "manifest.json"
@@ -781,7 +782,7 @@ def check_validity(receipt_dirs: list[Path]) -> list[dict]:
             if len(refs) != 1:
                 row.update(status="UNKNOWN", reason=f"{len(refs)} {ref_tool} reference receipts")
             else:
-                row.update(reference_validity(rec, refs[0]))
+                row.update(reference_validity(rec, refs[0]), recording_match=bool(same_rec))
         rows.append(row)
     return rows
 

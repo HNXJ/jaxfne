@@ -160,7 +160,7 @@ def test_check_validity_pairs_each_receipt_with_its_reference_tool(tmp_path):
     _write(base, _vrec("jaxfne", 14.0, recording="off"))                # falls back to the one ref; 40% off
     _write(base, _vrec("jaxfne", 3.0, n=1000))                          # no brian2 at N=1000
     _write(ref, _vrec("brian2", 10.0))
-    _write(ref, _vrec("nest", 9.0))                                     # NEST is checked against brian2 too
+    _write(ref, _vrec("nest", 9.0, recording="off"))                    # NEST is checked against brian2 too
     _write(ref, _vrec("jaxley", 4.0, model="M3", n=1))
     _write(base, _vrec("jaxfne", 4.4, model="M3", n=1))
     (base / "plan.json").write_text("{}", encoding="utf-8")
@@ -170,10 +170,20 @@ def test_check_validity_pairs_each_receipt_with_its_reference_tool(tmp_path):
     assert rows["M1_N100_jaxfne_full"]["status"] == "VALID"
     assert rows["M1_N100_jaxfne_off"]["status"] == "INVALID"
     assert rows["M1_N1000_jaxfne_full"]["status"] == "UNKNOWN"
-    assert rows["M1_N100_nest_full"]["status"] == "VALID"
+    assert rows["M1_N100_nest_off"]["status"] == "VALID"
+    assert rows["M1_N100_nest_off"]["recording_match"] is False      # one brian2 ref, at "full"
+    assert rows["M1_N100_jaxfne_full"]["recording_match"] is True
     assert rows["M1_N100_brian2_full"]["reference"] == "self"
     assert rows["M3_N1_jaxfne_full"]["status"] == "VALID"
     assert rows["M3_N1_jaxfne_full"]["reference"] == "M3_N1_jaxley_full"
+
+
+def test_check_validity_nest_off_pairs_exactly_with_brian2_off(tmp_path):
+    for rec_level in ("full", "reduced", "off"):
+        _write(tmp_path, _vrec("brian2", 10.0, recording=rec_level))
+    _write(tmp_path, _vrec("nest", 9.0, recording="off"))
+    row = {r["cell"]: r for r in H.check_validity([tmp_path])}["M1_N100_nest_off"]
+    assert row["status"] == "VALID" and row["reference"] == "M1_N100_brian2_off" and row["recording_match"] is True
 
 
 def test_check_validity_two_references_is_unknown_not_a_guess(tmp_path):
@@ -512,6 +522,7 @@ def test_cell_cmd_routes_each_tool(tmp_path):
         cmd = H._cell_cmd(c, b3)
         assert cmd[cmd.index("--out") + 1] == c["receipt"]
         assert cmd[cmd.index("--seeds") + 1] == "1,2,3,4,5"
+        assert cmd[cmd.index("--recording") + 1] == c["recording"]  # every tool receives the plan's level
         seen[c.get("tool", "jaxfne")] = cmd
     assert seen["brian2"][0] == b3 and seen["brian2"][1].endswith("b1_brian2.py")
     assert seen["brian2"][seen["brian2"].index("--dtype") + 1] == "float64"

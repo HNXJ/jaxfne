@@ -270,15 +270,15 @@ def run_cell(spec: dict) -> dict:
     """Run one benchmark cell in this process; returns the receipt dict."""
     import numpy as np
 
+    recording = spec.get("recording", "off")  # spikes only, no V: Brian2's "off" level
+    if recording != "off":
+        raise ValueError(f"NEST records spikes only (recording 'off'), got {recording!r}")
     t_cell = time.time()
     sampler = _PeakRSS()
     sampler.start()
     model_id = spec["model"]
     n = int(spec["n"])
     dtype = spec.get("dtype", "float64")
-    recording = spec.get("recording", "off")  # spikes only, no V: Brian2's "off" level
-    if recording != "off":
-        raise ValueError(f"NEST records spikes only (recording 'off'), got {recording!r}")
     seeds = [int(s) for s in spec["seeds"]]
     duration_ms = float(spec.get("duration_ms", GRID_DURATION_MS))
     dt_ms = float(spec.get("dt_ms", GRID_DT_MS))
@@ -456,6 +456,7 @@ def main(argv=None) -> int:
     ap.add_argument("--smoke", action="store_true", help="Run smoke verification")
     ap.add_argument("--model", default="M1")
     ap.add_argument("--n", type=int, default=100)
+    ap.add_argument("--recording", default="off", choices=["off"])
     ap.add_argument("--seeds", default="7")
     ap.add_argument("--duration-ms", type=float, default=100.0)
     ap.add_argument("--dt-ms", type=float, default=0.1)
@@ -478,7 +479,7 @@ def main(argv=None) -> int:
         except ImportError:
             print("Simulator: nest not installed in this environment (smoke parameters verified)")
         return 0
-    rec = run_cell({"model": args.model, "n": args.n,
+    rec = run_cell({"model": args.model, "n": args.n, "recording": args.recording,
                     "seeds": [int(s) for s in args.seeds.split(",")],
                     "duration_ms": args.duration_ms, "dt_ms": args.dt_ms})
     if args.out:

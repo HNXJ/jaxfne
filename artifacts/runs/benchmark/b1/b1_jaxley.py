@@ -150,6 +150,9 @@ def _run_single(seed: int, steps: int, dt_ms: float, duration_ms: float):
 
 def run_cell(spec: dict) -> dict:
     """Run one benchmark cell in this process; returns the receipt dict."""
+    recording = spec.get("recording", "full")  # V of every cell is recorded; spikes are read from it
+    if recording != "full":
+        raise ValueError(f"Jaxley records V of every cell (recording 'full'), got {recording!r}")
     import jaxley as jx
 
     t_cell = time.time()
@@ -160,9 +163,6 @@ def run_cell(spec: dict) -> dict:
         raise ValueError(f"unknown model {model_id!r} (want M3)")
     n = int(spec["n"])
     dtype = spec.get("dtype", "float32")
-    recording = spec.get("recording", "full")  # V of every cell is recorded; spikes are read from it
-    if recording != "full":
-        raise ValueError(f"Jaxley records V of every cell (recording 'full'), got {recording!r}")
     seeds = [int(s) for s in spec["seeds"]]
     duration_ms = float(spec.get("duration_ms", GRID_DURATION_MS))
     dt_ms = float(spec.get("dt_ms", GRID_DT_MS))
@@ -329,6 +329,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true", help="Run smoke verification")
     ap.add_argument("--n", type=int, default=1)
+    ap.add_argument("--recording", default="full", choices=["full"])
     ap.add_argument("--seeds", default="7")
     ap.add_argument("--duration-ms", type=float, default=GRID_DURATION_MS)
     ap.add_argument("--dt-ms", type=float, default=GRID_DT_MS)
@@ -346,7 +347,7 @@ def main(argv=None) -> int:
         print(f"Simulator: jaxley {rec.get('simulator_version')}, status={rec['status']}")
         print(json.dumps({k: rec.get(k) for k in ("cell", "status", "validity", "numerical_agreement")}, indent=2))
         return 0
-    rec = run_cell({"model": "M3", "n": args.n,
+    rec = run_cell({"model": "M3", "n": args.n, "recording": args.recording,
                     "seeds": [int(s) for s in args.seeds.split(",")],
                     "duration_ms": args.duration_ms, "dt_ms": args.dt_ms})
     if args.out:
