@@ -185,6 +185,11 @@ possible future change.
   plain tests that pass (todo T-P069).
 - 2026-11-23: `simulate_adex_seed_batch` and homeostatic E/I now refuse (two xfails are plain tests, red on the
   old code). Left: the Izhikevich case, on Hamm's call (O-P069).
+- Resolution 2026-11-28: O-P069 ruled refuse (Hamm 2026-11-28). `4c21c2aa` refuses non-default `hdp_params` with
+  the flag off on the plain, homeostasis and continuation `simulate` routes and on `simulate_batch`; `noise_scale`
+  stays accepted where the route consumes it. The last xfail is a plain test, red on the old code; 48 hdp-related
+  test files 992 passed, 0 failed (CPU); independent review ACCEPT on 823d41ec (pre-amend, unreachable), then the test `match` tightened at 4c21c2aa.
+  Closed; the move to a dated closed batch waits on the file budget (O-BUDGET).
 - Corrections to the pinned R12 table (outside review, 2026-11-23): row 1's `v_rest` refusal is at
   `hdp_rules_ephaptic.py:106-107` (tree after the R13 docstring change), not 103-104; row 5's `drive_bias` update
   (`emitters_lif.py:3217-3223`) is drift and jump clipped to `b_min`, `b_max` (unbounded for this rule), not "jump
