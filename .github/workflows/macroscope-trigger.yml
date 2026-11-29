@@ -8,6 +8,7 @@ name: Trigger Macroscope Review
 on:
   pull_request:
     types: [opened, reopened]
+    branches: [main]  # hosted runs only toward a release (Hamm 2026-11-28)
 
 permissions:
   pull-requests: write

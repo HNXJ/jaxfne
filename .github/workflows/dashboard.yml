@@ -5,9 +5,10 @@ name: Dashboard
 # The data file is never regenerated here: the job fails if it is stale.
 # The figures job builds every docs figure as HTML plus a PNG still into gh-pages:/figures/ (Hamm 2026-10-21).
 
+# Auto-run on main only (Hamm 2026-11-28: hosted CI/CD only toward a release).
 on:
   push:
-    branches: [dev]
+    branches: [main]
     paths:
       - "dashboard/**"
       - "scripts/build_dashboard_data.py"
@@ -71,7 +72,7 @@ jobs:
             exit 0
           fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Publish dashboard from dev ${GITHUB_SHA}"
+            commit -m "Publish dashboard from main ${GITHUB_SHA}"
           git push origin HEAD:gh-pages
 
   figures:
@@ -114,7 +115,7 @@ jobs:
             exit 0
           fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Publish figures from dev ${GITHUB_SHA}"
+            commit -m "Publish figures from main ${GITHUB_SHA}"
           git push origin HEAD:gh-pages
 
       - name: Fail when the site build reported errors or problems

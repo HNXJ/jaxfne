@@ -77,35 +77,34 @@ def test_every_gate_family_is_a_known_check_family():
 
 
 def test_release_ci_workflows_match_family_inventory():
-    """Verify that every step in main/release CI maps to a recognized check family."""
-    ci_fast_path = ROOT / ".github" / "workflows" / "ci.yml"
+    """release_ci.yml, the one hosted workflow, carries every release check family."""
     release_ci_path = ROOT / ".github" / "workflows" / "release_ci.yml"
-
-    assert ci_fast_path.exists(), f"Missing {ci_fast_path}"
     assert release_ci_path.exists(), f"Missing {release_ci_path}"
+    assert sorted(p.name for p in WORKFLOWS.glob("*.yml") if p.read_text(encoding="utf-8").count("pytest")) == [
+        "release_ci.yml"
+    ], "a second workflow runs pytest; hosted CI is release_ci.yml only (Hamm 2026-11-28)"
 
-    def _extract_steps(text: str) -> list[str]:
-        return [m.group(1).strip().strip("'\"") for m in re.finditer(r"^\s*-\s*name:\s*(.+)$", text, re.MULTILINE)]
-
-    ci_fast_steps = _extract_steps(ci_fast_path.read_text(encoding="utf-8"))
-    release_ci_steps = _extract_steps(release_ci_path.read_text(encoding="utf-8"))
-
-    # Both must run compileall
-    assert any("Compileall" in s for s in ci_fast_steps)
-    assert any("Compileall" in s for s in release_ci_steps)
-
-    # Fast CI on main must run broad tests, docs language, ruff, orphan check
-    assert any("Lint (ruff)" in s for s in ci_fast_steps)
-    assert any("Audit public docs language" in s for s in ci_fast_steps)
-    assert any("Docs build (strict)" in s for s in ci_fast_steps)
-    assert any("Run all tests (broad gate" in s for s in ci_fast_steps)
-
-    # Release CI on main must run all tests including slow
-    assert any("Run all tests (including slow)" in s for s in release_ci_steps)
-
-    # Both must run examples and build wheel
-    assert any("Run examples" in s for s in ci_fast_steps)
-    assert any("Run examples" in s for s in release_ci_steps)
+    release_ci_steps = [
+        m.group(1).strip().strip("'\"")
+        for m in re.finditer(r"^\s*-\s*name:\s*(.+)$", release_ci_path.read_text(encoding="utf-8"), re.MULTILINE)
+    ]
+    for step in (
+        "Compileall",
+        "Lint (ruff)",
+        "Audit public docs language",
+        "Tracked tree-size gate",
+        "Docs build (strict)",
+        "Docs orphan-page check",
+        "Docs↔code integrity audit",
+        "Fidelity fixes carry a test",
+        "Run all tests (including slow)",
+        "Run examples",
+        "Paper lanes",
+        "Build wheel and sdist",
+        "Wheel install smoke",
+        "Publication gate",
+    ):
+        assert any(step in s for s in release_ci_steps), f"release_ci.yml has no {step!r} step"
 
 
 def test_ci_pytest_sweeps_carry_no_undeclared_ignores():
@@ -116,7 +115,7 @@ def test_ci_pytest_sweeps_carry_no_undeclared_ignores():
     ``--ignore`` must go through BROAD_PYTEST_IGNORE where it is visible to the
     gate hierarchy, not be hidden in a workflow command line.
     """
-    for name in ("ci.yml", "release_ci.yml"):
+    for name in ("release_ci.yml",):
         text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
         assert "--ignore=tests/" not in text, (
             f"{name} hides a pytest exclusion; declare it in "
@@ -394,24 +393,21 @@ def _release_ci_steps(text: str) -> list[dict]:
     return rows
 
 
-# Triggers the unfiltered sweep must run on: pushes to main, the nightly schedule (its ref is
-# main) and manual dispatch. Pull requests get the filtered fast sweep by design.
+# Triggers the unfiltered sweep must run on: pushes to main and manual dispatch (a release
+# candidate on any ref). Pull requests get the filtered fast sweep by design.
 RC_SWEEP_TRIGGERS = (
     {"event_name": "push", "ref": "refs/heads/main"},
-    {"event_name": "schedule", "ref": "refs/heads/main"},
     {"event_name": "workflow_dispatch", "ref": "refs/heads/main"},
+    {"event_name": "workflow_dispatch", "ref": "refs/heads/dev"},
 )
 
 
 def _gh_if_holds(expr: str, trigger: dict) -> bool:
     """Evaluate a workflow `if:` for one trigger, over the operators these workflows use.
 
-    `needs.<job>.outputs.<name>` is read as not skipped; the nightly tree-equality skip is
-    checked by `test_nightly_tree_skip_fails_open`. An unsupported token raises, so the check
-    fails closed.
+    An unsupported token raises, so the check fails closed.
     """
-    py = re.sub(r"needs\.[\w-]+\.outputs\.[\w-]+", "'false'", expr)
-    py = re.sub(r"github\.event_name", "EVENT", py)
+    py = re.sub(r"github\.event_name", "EVENT", expr)
     py = re.sub(r"github\.ref\b", "REF", py)
     py = py.replace("||", " or ").replace("&&", " and ")
     return bool(eval(py, {"__builtins__": {}}, {"EVENT": trigger["event_name"], "REF": trigger["ref"]}))
@@ -452,60 +448,6 @@ def test_release_ci_pytest_sweep_is_unfiltered():
                 )
 
 
-TREE_SKIP_GATE = "needs.tree-check.outputs.skip != 'true'"
-TREES_EQUAL = 'if [ -n "$tree_now" ] && [ -n "$tree_prev" ] && [ "$tree_now" = "$tree_prev" ]; then'
-
-
-def _tree_skip_problems(text: str) -> list[str]:
-    """Ways the nightly tree-equality skip could skip a run it must not."""
-    problems: list[str] = []
-    lines = [ln.strip() for ln in text.splitlines()]
-    if "skip: ${{ steps.decide.outputs.skip || 'false' }}" not in lines:
-        problems.append("tree-check output does not default to 'false' when the decide step is skipped")
-    decide_if = next(
-        (lines[i + 1][len("if: "):] for i, ln in enumerate(lines[:-1])
-         if ln == "id: decide" and lines[i + 1].startswith("if: ")),
-        None,
-    )
-    if decide_if is None:
-        problems.append("the decide step has no `if:` and runs on every trigger")
-    else:
-        for trig in RC_SWEEP_TRIGGERS:
-            if trig["event_name"] != "schedule" and _gh_if_holds(decide_if, trig):
-                problems.append(f"the decide step runs on {trig['event_name']}")
-    sets_true = [i for i, ln in enumerate(lines) if ln == "skip=true"]
-    if len(sets_true) != 1 or lines[sets_true[0] - 1] != TREES_EQUAL:
-        problems.append("skip=true is set outside the branch where both trees are read and equal")
-    if "skip=false" not in lines or (sets_true and lines.index("skip=false") > sets_true[0]):
-        problems.append("skip does not start false")
-    for s in _release_ci_steps(text):
-        if s["job"] != "tree-check" and s["job_if"] != TREE_SKIP_GATE:
-            problems.append(f"job {s['job']} is gated by {s['job_if']!r}")
-    return sorted(set(problems))
-
-
-def test_nightly_tree_skip_fails_open():
-    """Only a nightly run whose tree equals the last successful run's tree skips; any doubt runs."""
-    text = (ROOT / ".github" / "workflows" / "release_ci.yml").read_text(encoding="utf-8")
-    assert _tree_skip_problems(text) == []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("        if: github.event_name == 'schedule'\n", ""),
-        ("steps.decide.outputs.skip || 'false'", "steps.decide.outputs.skip"),
-        (TREES_EQUAL, 'if [ "$tree_now" = "$tree_prev" ]; then'),
-        ("          skip=false\n", "          skip=true\n"),
-        ("    if: needs.tree-check.outputs.skip != 'true'\n    strategy:", "    strategy:"),
-    ],
-)
-def test_nightly_tree_skip_check_catches_planted_defects(old, new):
-    text = (ROOT / ".github" / "workflows" / "release_ci.yml").read_text(encoding="utf-8")
-    assert text.count(old) == 1, f"planted-defect anchor must match once: {old!r}"
-    assert _tree_skip_problems(text.replace(old, new)), f"planted defect passed: {old!r} -> {new!r}"
-
-
 def test_pytest_notebook_is_a_required_family():
     """Release CI executes the notebook set, so it is release-blocking."""
     assert "pytest_notebook" in RELEASE_CI_GATE_FAMILIES
@@ -532,7 +474,7 @@ def _workflow_job_names(filename: str) -> list[str]:
     return names
 
 
-SUPPORTED_CI_PYTHONS = {"3.11", "3.14"}
+SUPPORTED_CI_PYTHONS = {"3.11", "3.15"}
 
 # Parsed with regex, not yaml.safe_load: release_ci.yml installs only
 # ".[dev,jaxley]" and pyyaml is declared in the `io` extra, so importing yaml
@@ -575,11 +517,10 @@ def test_ci_python_coverage_is_the_declared_two_versions():
     """CI exercises exactly the two declared interpreter lines, and no others.
 
     Coverage is deliberately the ends of the supported range rather than every
-    minor version. 3.14 is included specifically because the local
-    release-candidate gate runs on it: without it the gate would certify a
-    release on an interpreter CI never exercises.
+    minor version (Hamm 2026-11-28: 3.11 and 3.15). 3.14, the local gate's
+    interpreter, lies inside the range.
     """
-    for name in ("ci.yml", "release_ci.yml"):
+    for name in ("release_ci.yml",):
         matrices = _matrix_pythons(name)
         assert matrices, f"{name}: no python-version matrix found"
         for versions in matrices:
@@ -605,24 +546,13 @@ def test_no_test_workflow_pins_a_retired_interpreter():
     assert checked, "no workflow installing the dev extras was found"
 
 
-def test_ci_job_names_are_unique_across_workflows():
-    """Required status checks are keyed by job name, so names must not collide.
-
-    `test (3.12)`, `test (3.13)` and `build` were previously emitted by both
-    workflows, so a required context could be satisfied by whichever run
-    reported last -- enforcement weaker than it appeared.
-    """
-    fast = _workflow_job_names("ci.yml")
-    release = _workflow_job_names("release_ci.yml")
-    assert fast and release, f"failed to parse job names: fast={fast} release={release}"
-    collisions = set(fast) & set(release)
-    assert not collisions, (
-        f"job names shared by ci.yml and release_ci.yml: {sorted(collisions)}; "
-        "branch protection cannot require one workflow's job specifically"
-    )
+def test_release_ci_jobs_are_the_required_checks():
+    """Required status checks are keyed by job name; protect-main requires release-test (3.11) and (3.15)."""
+    jobs = _workflow_job_names("release_ci.yml")
+    assert jobs == ["static-docs", "release-test", "paper-lanes", "release-build", "publication"], jobs
 
 
-SUPPORTED_PYTHONS = {"3.11", "3.12", "3.13", "3.14"}
+SUPPORTED_PYTHONS = {"3.11", "3.12", "3.13", "3.14", "3.15"}
 PYTHON_FLOOR = "3.11"
 PUBLISH_PYTHON = "3.11"
 
@@ -630,9 +560,9 @@ PUBLISH_PYTHON = "3.11"
 def test_python_support_policy():
     """Metadata, classifiers, CI endpoints, publish pins, and docs must agree.
 
-    JaxFNE supports Python 3.11-3.14; blocking CI validates the range at its
-    3.11 and 3.14 endpoints. 3.12/3.13 are supported but not independently
-    CI-tested; 3.10 is unsupported (the jax line itself floors at >=3.11).
+    JaxFNE supports Python 3.11-3.15; blocking CI validates the range at its
+    3.11 and 3.15 endpoints. 3.12-3.14 are supported but not independently
+    CI-tested (3.14 runs the local gate); 3.10 is unsupported (the jax line itself floors at >=3.11).
     """
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     m = re.search(r"""^requires-python\s*=\s*["']>=(\d+\.\d+)["']""", text, re.M)
@@ -656,14 +586,14 @@ def test_python_support_policy():
             "(inside the tested set)"
         )
     policy = (ROOT / "docs" / "reference" / "project" / "ci_policy.md").read_text(encoding="utf-8")
-    assert "JaxFNE supports Python 3.11-3.14." in policy
-    assert "at its 3.11 and 3.14 endpoints" in policy
+    assert "JaxFNE supports Python 3.11-3.15." in policy
+    assert "at its 3.11 and 3.15 endpoints" in policy
     assert "not independently exercised by the full CI matrix" in policy
     faq = (ROOT / "docs" / "start" / "faq.md").read_text(encoding="utf-8")
     assert "requires Python 3.11 or later" in faq
     assert "3.10 or later" not in faq
     contrib = (ROOT / "docs" / "reference" / "contributing.md").read_text(encoding="utf-8")
-    assert "(3.11 and 3.14 tested)" in contrib
+    assert "(3.11 and 3.15 tested)" in contrib
 
 
 # --------------------------------------------------------------------------

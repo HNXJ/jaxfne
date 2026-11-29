@@ -67,17 +67,20 @@ coverage argument depends on release CI selecting everything.
 
 ## CI workflows
 
-GitHub Actions should converge on the same gate names over time:
+Hosted CI runs only on the path to a PyPI release. `.github/workflows/release_ci.yml`
+is the one test workflow; it triggers on a push or pull request to `main` and on manual
+dispatch, never on a schedule. `dev` passes `scripts/run_test_gate.py broad` locally instead.
 
-| Workflow | Branch | Current mapping |
-|----------|--------|-----------------|
-| `.github/workflows/ci.yml` | `dev` | Fast PR checks; moving toward **dev** + docs build |
-| `.github/workflows/release_ci.yml` | `main` | **broad** / **release** on main and nightly; installs `.[dev,viz,jaxley]` for parity with the RC gate (reportlab required) and uploads per-node JUnit (`-rs --junitxml`) via `scripts/compare_pytest_junit.py` |
+| Job | Interpreter | Runs |
+|-----|-------------|------|
+| `static-docs` | 3.11 | compileall, ruff, docs-language, atlas, notebook-grammar and tree-size audits, strict docs build, orphan and doc-code checks, F3 fidelity fixes |
+| `release-test` | 3.11, 3.15 | the full pytest sweep (`-m "not slow"` on a pull request), per-node JUnit (`-rs --junitxml`); examples on 3.11 |
+| `paper-lanes` | 3.11 | `run_test_gate.py paper-lanes`; push and dispatch only |
+| `release-build` | 3.11 | one build, manifest, twine check, wheel smoke, `release-dist` artifact; needs `static-docs` and `release-test` |
+| `publication` | 3.11 | figure lock and the publication gate; push and dispatch only |
 
-`.github/workflows/notebook_execution.yml` handles `notebook`-marked tests separately
-(long-running notebook execution).
-
-On a nightly run, `release_ci.yml` skips its jobs when main's tree equals the tree of the last successful run; the `tree-check` job then cancels its own run. A cancelled run concludes `cancelled`, so the `--status success` lookups that select release evidence (`scripts/check_junit_parity.py`, `scripts/fetch_release_artifacts.sh`) never pick a skipped run that has no artifacts.
+Every job installs `.[dev,viz,jaxley,jnwb]` (paper lanes: without `viz`) for parity with the
+RC gate.
 
 ## Truth gates on outputs
 
@@ -94,7 +97,7 @@ These cannot be escalated without explicit calibration evidence.
 
 ## Extended validation (manual)
 
-Large tutorial sweeps and figure regeneration remain manual or nightly:
+Large tutorial sweeps and figure regeneration remain manual:
 
 ```bash
 python scripts/run_all_tutorials.py --smoke --write-figures --out-root outputs/
@@ -169,24 +172,24 @@ the attestation design exists to prevent.
 
 ## Interpreter coverage
 
-JaxFNE supports Python 3.11-3.14. Blocking CI validates the supported range
-at its 3.11 and 3.14 endpoints rather than every minor version: `3.11` is the
-oldest line the pinned extras resolve on, `3.14` the newest and the
-interpreter the local release-candidate gate runs on (without it the gate
-would certify releases on an interpreter CI never exercises). `3.12` and
-`3.13` are supported but not independently exercised by the full CI matrix;
-do not describe them as independently CI-tested.
+JaxFNE supports Python 3.11-3.15. Blocking CI validates the supported range
+at its 3.11 and 3.15 endpoints rather than every minor version: `3.11` is the
+oldest line the pinned extras resolve on, `3.15` the newest. On 3.15 the
+scipy and matplotlib pins lift, jaxlib 0.10.2 has no cp315 wheel so that leg
+resolves jaxlib 0.11.x, and h5py builds from source. `3.14` is the
+interpreter the local gates run on. `3.12`-`3.14` are supported but
+not independently exercised by the full CI matrix; do not describe them as
+independently CI-tested.
 
 `3.10` is not supported: the `dev`/`viz` extras pin `scipy==1.17.1`, which
 publishes no cp310 wheels, and the `jax`/`jaxlib` line the package resolves
 against already floors at `>=3.11`. Dropping nominal 3.10 support is evidence
 alignment, and no validated configuration is removed.
 
-Wheel availability for both endpoints was checked against the package index
-rather than assumed -- `scipy 1.17.1`, `matplotlib 3.10.9` and `jaxlib 0.10.2`
-all publish cp311 and cp314 manylinux wheels (and the pinned 3.14
-release-candidate environment installs cleanly, which further evidences
-cp314 availability).
+Wheel availability was checked against the package index rather than
+assumed: `scipy 1.17.1`, `matplotlib 3.10.9` and `jaxlib 0.10.2` publish
+cp311 and cp314 manylinux wheels; the 3.15 leg's resolution is recorded in
+its CI install log.
 
 A regression test (`test_python_support_policy`) pins `requires-python`,
 the `Programming Language :: Python` classifiers, the CI matrices, the
@@ -244,22 +247,11 @@ comparison and cannot compare against itself.
 
 ## Branch protection
 
-`main` requires status checks. Job names are unique across workflows
-(`fast-test` / `fast-build` in `ci.yml`, `release-test` / `release-build` in
-`release_ci.yml`) because required checks are keyed by job name: while both
-workflows exposed `test (3.12)`, `test (3.13)` and `build`, a required context
-could be satisfied by whichever run reported last, making enforcement weaker
-than it looked. A regression test rejects reintroduced collisions.
+`main` requires the status checks `release-test (3.11)` and `release-test (3.15)`. Required
+checks are keyed by job name, so one workflow owning every test job leaves no name a second
+run could satisfy; a regression test pins the job list.
 
-`ci.yml` runs one job per failure class: `static` (compile, lint, audits, tree size), `docs` (strict
-build, orphans, doc-code integrity), `fast-test` (the dev gate on 3.11 and 3.14), `canary` (3.11) and `examples` (both
-interpreters). `fast-build` needs all five, always runs, and fails first when any of them did not pass,
-so the required `fast-build` check covers `static`, `docs`, `canary` and `examples`. A sixth job,
-`paper-lanes` (both interpreters), runs the paper-lane tests through `run_test_gate.py paper-lanes`, the
-broad gate's lane list, on dev pushes and pull requests that change `artifacts/etudes/papers/` or
-`jaxfne/`; `fast-build` does not need it.
-
-The `canary` job runs `tests/test_canary_chains.py`: six seeded data-path chains whose spike counts, raster hashes and summaries are frozen in `tests/canary_register.json`, so a red canary means one data path changed its output and the unit tests then localise it.
+`release-test` selects `tests/test_canary_chains.py`: six seeded data-path chains whose spike counts, raster hashes and summaries are frozen in `tests/canary_register.json`, so a red canary means one data path changed its output and the unit tests then localise it.
 
 `enforce_admins` is deliberately **off**. Turning it on would also enforce the
 existing `required_pull_request_reviews` against repository admins, which is a

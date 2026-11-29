@@ -32,7 +32,7 @@ STACK_PATHS = (
     "artifacts/goal_stack.md",
     "artifacts/fact_stack.md",
 )
-LEGS = ("3.11", "3.14")
+LEGS = ("3.11", "3.15")
 
 TREE_FILES = {
     "jaxfne/__init__.py": "VALUE = 1\n",
@@ -472,7 +472,7 @@ def test_same_tree_passing_run_reuses_the_three_pytest_sweeps(repo, gates, relea
     reuse = att["release_ci_reuse"]
     assert (reuse["run_id"], reuse["tree_sha"], reuse["head_sha"]) == ("12345", tree, head)
     assert reuse["families"] == sorted(rtg.RELEASE_CI_REUSABLE_FAMILIES)
-    assert reuse["junit"] == ["pytest-results-3.11.xml", "pytest-results-3.14.xml"]
+    assert reuse["junit"] == ["pytest-results-3.11.xml", "pytest-results-3.15.xml"]
     assert reuse["skipped_locally"] == ["junit_parity"]
     by_family = {rec["family"]: rec for rec in att["families"]}
     for family in rtg.RELEASE_CI_REUSABLE_FAMILIES:
@@ -533,7 +533,7 @@ def test_gh_unavailable_falls_back_to_the_full_rc(repo, gates, release_ci, capsy
     "event, branch, expected",
     [
         ("push", "main", True),
-        ("schedule", "main", True),
+        ("schedule", "main", False),
         ("workflow_dispatch", "feature", True),
         ("pull_request", "main", False),
         ("push", "dev", False),

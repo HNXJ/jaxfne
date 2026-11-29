@@ -218,9 +218,8 @@ GATE_CHECK_FAMILIES = {
         "pytest_dev",
         "docs_language_audit",
         "vocabulary_audit",
-        # CI on dev runs `scripts/run_test_gate.py dev` only (ci.yml), so the
-        # audit families below must run in the dev gate too, or nothing
-        # executes them before the broad gate on main.
+        # The dev gate is the quick local check between broad runs, so the
+        # audit families below run in it too.
         "record_integrity",
         "replication_audit",
         "etude_no_resim",
@@ -537,8 +536,7 @@ def _run(
 # --- Shared CI-owned checks ----------------------------------------------------
 #
 # RELEASE_EXAMPLES and the isolated-wheel smoke body below are owned here.
-# .github/workflows/ci.yml, .github/workflows/release_ci.yml and
-# scripts/release_rehearsal.sh must call the ``examples`` / ``wheel-smoke``
+# .github/workflows/release_ci.yml and scripts/release_rehearsal.sh must call the ``examples`` / ``wheel-smoke``
 # gates instead of carrying their own copies.
 
 
@@ -657,8 +655,7 @@ def gate_dev() -> None:
         family="docs_language_audit",
     )
     _run([sys.executable, "scripts/audit_vocabulary.py", "--check"], family="vocabulary_audit")
-    # CI on dev runs this gate only (ci.yml), so the audit families in the dev
-    # set run here, from AUDIT_STEPS (the commands' one owner).
+    # The audit families in the dev set run here, from AUDIT_STEPS (the commands' one owner).
     for family, cmd in AUDIT_STEPS:
         if family in DEV_AUDIT_FAMILIES:
             _run(cmd, family=family)
@@ -1100,14 +1097,14 @@ def gate_release(*, reuse: dict | None = None) -> None:
 
 # --- Release CI evidence for the rc gate (pytest family reuse) ------------------
 #
-# release_ci.yml runs the unfiltered pytest sweep on main, on its schedule and on dispatch.
+# release_ci.yml runs the unfiltered pytest sweep on a push to main and on dispatch.
 # When the run for HEAD passed on this exact tree, its JUnit stands in for the three pytest
-# families below and the rc gate does not rerun them. Lanes stay local: Release CI runs no
-# paper lanes. Any doubt runs the full rc, and the reason is printed.
+# families below and the rc gate does not rerun them. The rc gate still runs the paper lanes
+# locally. Any doubt runs the full rc, and the reason is printed.
 
 RELEASE_CI_WORKFLOW = "release_ci.yml"
 # The release-test matrix legs in release_ci.yml (tests/test_run_test_gate_stamp_reuse.py pins them).
-RELEASE_CI_LEGS = ("3.11", "3.14")
+RELEASE_CI_LEGS = ("3.11", "3.15")
 RELEASE_CI_REUSABLE_FAMILIES = ("pytest_broad", "pytest_slow", "pytest_notebook")
 RELEASE_CI_RUN_FIELDS = "databaseId,headSha,headBranch,event,status,conclusion,createdAt,updatedAt"
 
@@ -1131,11 +1128,9 @@ def _gh_json(*args: str) -> tuple[object | None, str]:
 
 
 def _runs_unfiltered_sweep(run: dict) -> bool:
-    """Mirror release_ci.yml: the unfiltered sweep runs on any dispatch, and on push or schedule on main."""
+    """Mirror release_ci.yml: the unfiltered sweep runs on any dispatch, and on a push to main."""
     event = run.get("event")
-    return event == "workflow_dispatch" or (
-        event in ("push", "schedule") and run.get("headBranch") == "main"
-    )
+    return event == "workflow_dispatch" or (event == "push" and run.get("headBranch") == "main")
 
 
 def _download_release_ci_junit(run_id: str, sha: str) -> list[Path]:

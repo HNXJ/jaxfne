@@ -23,7 +23,7 @@ tests/test_memory_brief.py; keep SHAs, versions, counts and status out; CI run i
 | `artifacts/` | Project state, evidence, programme records (§7) |
 | `docs/` | Published docs (mkdocs strict); `docs/theory/doctrine/` holds canonical math |
 | `examples/` | Release-smoked scripts |
-| `.github/workflows/` | `ci.yml` (Fast) and `dashboard.yml` (publishes to gh-pages on dev push; re-enabled 2026-11-19, Hamm) active; `macroscope-trigger.yml`, `notebook_execution.yml`, `publish.yml`, `release_ci.yml` disabled since 2026-11-14 (`gh api repos/HNXJ/jaxfne/actions/workflows`) |
+| `.github/workflows/` | Hosted CI only toward a PyPI release (Hamm 2026-11-28): `release_ci.yml`, the one test workflow (main push/PR, dispatch); `dashboard.yml` (gh-pages, main push); `macroscope-trigger.yml` (main PRs); `publish.yml`. Enabled state: `gh api repos/HNXJ/jaxfne/actions/workflows` |
 | `artifacts/programme/`, `artifacts/atlas/` | Receipts, `atlas_coverage.json`, `claim_ledger_055.md`; Atlas assays `at*.py`, results in `artifacts/atlas/results/` |
 | `artifacts/control/skills/`, `artifacts/release/` | Canonical `jaxfne-*` skills; release receipts, `current_release_authorities.json` |
 | `scripts/run_test_gate.py` | Source of truth for gates `dev`, `broad`, `release`, `rc`, `publication` |
@@ -79,7 +79,7 @@ signals = jtfne.simulate(model)  # inherits duration/dt/seed from runtime
 ## 6. Verification
 
 - Gates: `dev` (curated architecture), `broad` (`-m "not slow"`), `release` (broad + slow + notebook + strict docs + examples), `rc` (release + parity, build, twine, isolated smoke, attestation). Run them with `python scripts/run_test_gate.py <gate>` (aliases in `Makefile`).
-- CI Fast (`ci.yml`, Ubuntu, py 3.11 and 3.14): compileall → ruff → docs audits → atlas firewall and coverage → docs strict build → doc↔code integrity → `run_test_gate.py dev` (dev) or `broad` (main) → examples → wheel smoke.
+- Release CI (`release_ci.yml`, Ubuntu): `static-docs` (3.11) → `release-test` (3.11, 3.15; examples on 3.11) → `release-build`; `paper-lanes` and `publication` on push and dispatch. `dev` passes `run_test_gate.py broad` locally; no hosted run on dev.
 - Run environment (Hamm 2026-10-13: every agent, every jaxfne run): WSL Ubuntu, venv `~/venv_jaxfne` (Python 3.12, jax CUDA, pytest). From a Windows clone, in Git Bash: `wsl --cd "$(pwd -W)" -- bash -lc 'PYTHONPATH=. ~/venv_jaxfne/bin/python -m pytest -q -p no:cacheprovider <tests>'`; scripts the same way with `python <script>`. Tests and small runs set `JAX_PLATFORMS=cpu`; GPU only for a run claimed in jchat (B5), float32, backend and dtype in its manifest. PCL's numba port and the broad pre-push gate keep their Windows interpreters until a Linux gate run is recorded.
 - Attestations and JUnit land gitignored in `artifacts/attestations/`; a tracked attestation changes the attested SHA. Docs policy: `docs/reference/project/ci_policy.md`.
 
@@ -175,3 +175,4 @@ Each entry: trigger → repair, then cause, evidence (by ID; SHAs and counts are
 - Worker packets asked for a findings file `report_*.md` (2026-11-25, twice) → the jarness `worker` definition says "write no findings file", so one worker stopped and one skipped the file → a worker packet asks for the table in the reply (raise the word cap) and for raw outputs as data files; never a findings .md. [agents]
 - A CPU-pinned hash or exact value failed on GPU (task-gpunondet, 2026-11-25) → the pin records XLA:CPU jit codegen (CPU jit differs from sequential float32 in 7/8 Izhikevich cells) and jit constant folding of exp/sqrt, so it is a regression pin for its backend, not a reference value → state the recording backend beside a new pin; check cross-backend agreement at a measured bound. [numerics]
 - A commit chained after a failed Write of its message file (2026-11-25, the `_noise_coef` state commit) → `git commit -F` read the previous commit's message, and the push went out under the wrong subject → one message file per commit with a fresh name, written in its own call, and the commit only after that call succeeds; a state or memory edit runs `scripts/harness/check_memory_hygiene.py` too (the docs gate does not, and short SHAs here fail the broad gate). [git]
+- A workflow matrix edit (3.15 leg, 2026-11-28) pushed after a hosted run alone → two workflow-pinning tests failed that hosted CI on dev never ran (paper-lanes matrix equality, the declared-versions test) → after any `.github/` edit run `tests/test_release_gate_hierarchy.py` and `tests/test_run_test_gate_stamp_reuse.py` locally before the push. [ci]

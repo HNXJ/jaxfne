@@ -7,7 +7,7 @@ Hands-on examples: [Quickstart](quickstart.md); API detail: [API reference](../r
 
 **Q: What Python version does jaxfne require?**
 
-A: jaxfne requires Python 3.11 or later (supports 3.11-3.14). Blocking CI validates the supported range at its 3.11 and 3.14 endpoints; 3.12 and 3.13 are supported but not independently exercised by the full CI matrix.
+A: jaxfne requires Python 3.11 or later (supports 3.11-3.15). Blocking CI validates the supported range at its 3.11 and 3.15 endpoints; 3.12-3.14 are supported but not independently exercised by the full CI matrix.
 
 **Q: Can I run jaxfne on GPU?**
 
