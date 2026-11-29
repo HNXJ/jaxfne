@@ -803,7 +803,8 @@ class Pose3D:
     the in-plane (x, y) spread by that many degrees around the depth axis
     (e.g. 45.0 for a 45-degree tilt). ``translation`` shifts the whole area.
     The laminar field proxy reads depth from global z, so ``simulate`` with
-    ``record_fields=True`` refuses an "xz" or "yz" pose.
+    ``record_fields=True`` refuses an "xz" or "yz" pose on the routes that
+    project a field (Izhikevich, homeostatic E/I).
     """
 
     plane: Plane = "xy"

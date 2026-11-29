@@ -554,15 +554,25 @@ def _laminar_posed_tensor(plane, rotation_deg=0.0):
     return nt.NeuronalTensor(areas=[area], name=f"p067_{plane}")
 
 
-@pytest.mark.parametrize("plane, depth_axis", [("xz", 1), ("yz", 1)])
-def test_field_refuses_area_posed_off_the_proxy_depth_axis(plane, depth_axis):
-    """P-067: the laminar proxy reads depth from global z; an xz/yz pose puts depth on y."""
+@pytest.mark.parametrize("plane", ["xz", "yz"])
+def test_field_refuses_area_posed_off_the_proxy_depth_axis(plane):
+    """P-067: the laminar proxy reads depth from global z; an xz/yz pose puts depth on global y."""
     model = nt.construct_neuronal_tensor(_laminar_posed_tensor(plane), seed=0, duration_ms=DUR_MS, dt_ms=DT_MS)
     pos = np.asarray(model.params["positions"])
-    assert np.ptp(pos[:, depth_axis]) > 0.5 > np.ptp(pos[:, 2])  # the case: layers stack along y, not z
+    assert np.ptp(pos[:, 1]) > 0.5 > np.ptp(pos[:, 2])  # the case: layers stack along y, not z
     with pytest.raises(ValueError, match=r"V1.*'" + plane + r"'.*depth"):
         jtfne.simulate(model, duration_ms=DUR_MS, dt_ms=DT_MS, seed=0, record_fields=True)
     sig = jtfne.simulate(model, duration_ms=DUR_MS, dt_ms=DT_MS, seed=0, record_fields=False)  # spikes need no depth
+    assert sig.field is None
+
+
+@pytest.mark.parametrize("emitter", ["lif", "rate"])
+def test_off_axis_pose_runs_on_routes_that_record_no_field(emitter):
+    """LIF and rate build no field, so an xz pose with the default record_fields=True is not refused."""
+    model = jtfne.construct(_laminar_posed_tensor("xz"),
+                            nt.RuntimeConfiguration(seed=0, dt_ms=DT_MS, duration_ms=DUR_MS, emitter=emitter))
+    assert model.cfg.metadata["tensor_pose"]["poses"]["V1"]["plane"] == "xz"  # the posed case reaches simulate
+    sig = jtfne.simulate(model, duration_ms=DUR_MS, dt_ms=DT_MS, seed=0)
     assert sig.field is None
 
 

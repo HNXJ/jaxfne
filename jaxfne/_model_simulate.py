@@ -1670,8 +1670,6 @@ def simulate(
     _refuse_silence_family(self, sim)
     _refuse_replace_family(self, sim)
     _refuse_edge_gain_family(self, sim)
-    if sim.record_fields:
-        _refuse_off_axis_laminar_depth(self)
     if type(self.params["emitter"]) is not IzhikevichParams:
         _refuse_surrogate(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
     if continuation is not None or return_state:
@@ -1714,6 +1712,9 @@ def simulate(
         _require_backend_available(runtime_cfg.selected_backend)
         return _simulate_rate(self, sim, runtime_cfg)
 
+    # The two routes left (homeostatic_ei, izhikevich) project the laminar field; the ones above record none.
+    if sim.record_fields:
+        _refuse_off_axis_laminar_depth(self)
     # An absent gpu/tpu device fails fast instead of silently downgrading.
     _require_backend_available(runtime_cfg.selected_backend)
     for _row in (self.cfg.metadata.get("circuit", {}) or {}).get("connections", []):
