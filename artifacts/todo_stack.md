@@ -75,10 +75,6 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
   UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
 - T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the
   integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA.
-- task-ciconsol [A] `release_ci.yml` on dev (3.11 and 3.15 legs, paper lanes, publication): run 46220025840 failed
-  3.15 (P-076 open; the test adjusted in b0d762a4); local 3.15 mirror passes at aed1343e; re-dispatched run
-  46239139501, release-gate pending. Closes when:
-  `release-gate` reads success on that run.
 ## Tier 2: 1 to 2 hours each
 
 - task-crlfwriters [A] generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
