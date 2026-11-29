@@ -75,9 +75,10 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
   UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
 - T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the
   integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA.
-- task-ciconsol [A] after Hamm sets the rulesets (O-CIRULES), dispatch `release_ci.yml` once on dev (3.11 and 3.15
-  legs, paper lanes, publication) and fix any failure. Closes when: `release-gate` reads success on that run.
-  Blocked by: O-CIRULES.
+- task-ciconsol [A] `release_ci.yml` on dev (3.11 and 3.15 legs, paper lanes, publication): run 46220025840 failed
+  3.15 (P-076 open; the test adjusted in b0d762a4); local 3.15 mirror passes at aed1343e; re-dispatched run
+  46239139501, release-gate pending. Closes when:
+  `release-gate` reads success on that run.
 ## Tier 2: 1 to 2 hours each
 
 - task-crlfwriters [A] generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
@@ -131,8 +132,12 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 18. T-87 [A] F4 scored benchmark across N, CPU only (checklist B2 and B3, 7 pts; the GPU half moved with task-gpunondet
     2026-11-25). Status 2026-11-28: manifest writer (`b1_harness.py --manifest`), the 20% reference check
     (`--check-validity`, amendment 3), seed-mean E rates in all four tools, the M1 timed-seed fix and the baseline venv
-    `~/.venvs/b3` (brian2 2.11.0, NEST 3.10.0, pytest) are in (eeb1fd34). Left: a cost estimate from timed smokes per
-    tool and model, the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
+    `~/.venvs/b3` (brian2 2.11.0, NEST 3.10.0, pytest) are in (eeb1fd34); float64 cells run in x64 (aed1343e).
+    jaxfne cost estimate 2026-11-29 (21 smokes, one sample each, 100 ms, seed 1, x10 to the 1000 ms grid, inferred linear; cell =
+    construct + compile + (6 + B·[B>1]) runs; f64 ÷ f32 1.34 M1, 1.40 M2; full ≈ off): CPU h per 18 cells M1 1e2/1e3/1e4
+    0.05/0.5/24.4, M2 0.05/1.9/188.4 (RSS 16 GB), M3 all 0.55; total 216 h serial. N = 1e5 inferred infeasible
+    (M2 RSS and run ~N² 1e3→1e4, so ~1.6 TB; M1 run grew 48× 1e3→1e4, so 17 h (b1, ×48) to 225 h (b32, ×100) per cell). Blocked by: Hamm's grid ruling (null-with-reason for 1e5, or drop b32 at
+    N = 1e4). Left: the baseline tools' cost, the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
     item 13) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
