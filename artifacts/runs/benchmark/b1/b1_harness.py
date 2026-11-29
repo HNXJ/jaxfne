@@ -9,14 +9,15 @@ it). Pattern: ``scripts/benchmark_055_matrix.py`` (fresh process per cell,
 Usage:
     python b1_harness.py --cell --model M1 --n 100 --dtype float32 \\
         --device cpu --batch 1 --recording full --seeds 1,2 --out receipt.json
-    python b1_harness.py --driver [--receipt-dir DIR] [--plan-only]
+    python b1_harness.py --driver [--receipt-dir DIR] [--plan-only] [--max-n N]
     python b1_harness.py --manifest [--receipt-dir DIR] [--plan-out PLAN]
     python b1_harness.py --check-manifest [--receipt-dir DIR] [--plan-out PLAN]
     python b1_harness.py --check-validity [--receipt-dir DIR] [--baseline-dir DIR ...]
 
 ``--cell`` runs one warm-up then the timed seeds in this process and writes
 one receipt JSON. ``--driver`` writes the prereg grid to a plan JSON and runs
-each missing cell in a subprocess (resumable: receipts that exist are kept).
+each missing cell in a subprocess (resumable: receipts that exist are kept), in ascending N; ``--max-n`` defers
+larger cells. A timeout, nonzero exit, missing receipt or FAILED receipt stops the driver with exit 1.
 """
 
 from __future__ import annotations
@@ -146,13 +147,28 @@ CELL_TIMEOUT_S = 72 * 3600
 
 
 def _run_cell_process(cmd: list, timeout_s: float) -> str:
-    """One cell subprocess; a timeout is reported and the driver moves on (no receipt, rerun resumes it)."""
+    """One cell subprocess; a timeout is reported (no receipt; the driver stops, a rerun resumes it)."""
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         return f"TIMEOUT after {timeout_s:g} s (no receipt)"
     return (f"rc={r.returncode} {(r.stdout or '').strip()[-200:]} "
             f"{(r.stderr or '').strip()[-200:]}")
+
+
+def _cell_failure(result: str, receipt: Path) -> str:
+    """Why a finished cell stops the driver (run plan stopping rules), or '' when it produced a usable receipt."""
+    if result.startswith("TIMEOUT"):
+        return result
+    if not result.startswith("rc=0 "):
+        return f"nonzero exit ({result[:60]})"
+    if not receipt.exists():
+        return "no receipt"
+    try:
+        status = json.loads(receipt.read_text(encoding="utf-8")).get("status")
+    except (OSError, ValueError) as e:
+        return f"unreadable receipt ({type(e).__name__})"
+    return f"receipt status {status}" if status == "FAILED" else ""
 
 
 def _block_signals(sig) -> None:
@@ -813,6 +829,7 @@ def main() -> int:
     ap.add_argument("--b3-python", default="", help="interpreter with brian2 and NEST (baseline driver)")
     ap.add_argument("--only-device", default="", choices=["", "cpu", "gpu"], help="driver: run only this device")
     ap.add_argument("--cell-timeout-s", type=float, default=CELL_TIMEOUT_S)
+    ap.add_argument("--max-n", type=int, default=0, help="driver: defer cells with N above this (0: run all)")
     args = ap.parse_args()
 
     if args.check_validity:
@@ -857,18 +874,27 @@ def main() -> int:
         print(f"wrote plan {plan_out} ({len(cells)} cells)")
         if args.plan_only:
             return 0
-        ran, skipped, not_run = 0, 0, 0
-        for c in cells:
+        ran, skipped, not_run, deferred = 0, 0, 0, 0
+        # Small N first (stable), so the whole small-N grid is checked before the long cells (Hamm 2026-11-29).
+        for c in sorted(cells, key=lambda c: c["n"]):
             if c.get("not_run"):
                 not_run += 1
+                continue
+            if args.max_n and c["n"] > args.max_n:
+                deferred += 1
                 continue
             if Path(c["receipt"]).exists() or (args.only_device and c["device"] != args.only_device):
                 skipped += 1
                 continue
-            print(f"{c['cell_id']}: {_run_cell_process(_cell_cmd(c, args.b3_python), args.cell_timeout_s)}",
-                  flush=True)
+            result = _run_cell_process(_cell_cmd(c, args.b3_python), args.cell_timeout_s)
+            print(f"{c['cell_id']}: {result}", flush=True)
             ran += 1
-        print(f"driver done: ran={ran} skipped={skipped} not_run={not_run}")
+            failure = _cell_failure(result, Path(c["receipt"]))
+            if failure:
+                print(f"driver stopped at {c['cell_id']}: {failure}; ran={ran} skipped={skipped} "
+                      f"not_run={not_run} deferred={deferred}", flush=True)
+                return 1
+        print(f"driver done: ran={ran} skipped={skipped} not_run={not_run} deferred={deferred}")
         return 0
 
     if args.cell:

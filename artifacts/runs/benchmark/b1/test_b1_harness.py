@@ -499,6 +499,55 @@ def test_driver_skips_not_run_cells(tmp_path, monkeypatch, capsys):
     assert plan["cells"][0]["not_run"].startswith("amendment 4")
 
 
+def _cpu_cells(model_ns):
+    return [c for c in H.grid_cells() if (c["model"], c["n"]) in model_ns and c["device"] == "cpu"
+            and c["batch"] == 1 and c["recording"] == "off" and c["dtype"] == "float32"]
+
+
+def test_driver_runs_ascending_n_and_defers_above_max_n(tmp_path, monkeypatch, capsys):
+    cells = _cpu_cells({("M2", 1000), ("M1", 10000), ("M1", 100), ("M3", 1)})
+    assert [c["n"] for c in cells] != sorted(c["n"] for c in cells), "fixture: plan order must not be N-ascending"
+    monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in cells])
+    order = []
+
+    def fake(cmd, t):
+        order.append(int(cmd[cmd.index("--n") + 1]))
+        Path(cmd[cmd.index("--out") + 1]).write_text('{"status": "MEASURED"}', encoding="utf-8")
+        return "rc=0 ok"
+
+    monkeypatch.setattr(H, "_run_cell_process", fake)
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--max-n", "1000", "--receipt-dir", str(tmp_path)])
+    assert H.main() == 0
+    assert order == [1, 100, 1000]
+    assert "ran=3 skipped=0 not_run=0 deferred=1" in capsys.readouterr().out
+    plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
+    assert len(plan["cells"]) == 4  # the plan keeps deferred cells
+
+
+@pytest.mark.parametrize("result,receipt,reason", [
+    ("TIMEOUT after 5 s (no receipt)", None, "TIMEOUT"),
+    ("rc=1 boom", None, "nonzero exit"),
+    ("rc=0 ok", None, "no receipt"),
+    ("rc=0 ok", '{"status": "FAILED"}', "receipt status FAILED"),
+])
+def test_driver_stops_on_a_failed_cell(tmp_path, monkeypatch, capsys, result, receipt, reason):
+    cells = _cpu_cells({("M3", 1), ("M3", 10)})
+    monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in cells])
+    launched = []
+
+    def fake(cmd, t):
+        launched.append(cmd)
+        if receipt is not None:
+            Path(cmd[cmd.index("--out") + 1]).write_text(receipt, encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(H, "_run_cell_process", fake)
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--receipt-dir", str(tmp_path)])
+    assert H.main() == 1
+    assert len(launched) == 1
+    assert f"driver stopped at {cells[0]['cell_id']}: {reason}" in capsys.readouterr().out
+
+
 def test_baseline_plan_cells():
     cells = H.baseline_cells()
     by_tool = {t: [c for c in cells if c["tool"] == t] for t in H.BASELINE_TOOLS}
@@ -538,7 +587,12 @@ def test_driver_only_device_and_baselines_need_b3(tmp_path, monkeypatch, capsys)
     assert {c["device"] for c in grid} == {"cpu", "gpu"}
     monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in grid])
     launched = []
-    monkeypatch.setattr(H, "_run_cell_process", lambda cmd, t: launched.append((cmd, t)) or "rc=0")
+    def fake(cmd, t):
+        launched.append((cmd, t))
+        Path(cmd[cmd.index("--out") + 1]).write_text('{"status": "MEASURED"}', encoding="utf-8")
+        return "rc=0 ok"
+
+    monkeypatch.setattr(H, "_run_cell_process", fake)
     monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--only-device", "cpu",
                                       "--receipt-dir", str(tmp_path)])
     assert H.main() == 0
