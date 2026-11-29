@@ -68,9 +68,11 @@ possible future change.
   to 15, 10, 15; `null.rate_hz` 8.8564 to 8.7568; `null.threshold_hz` 2.7245 to 3.6327. The row-level SUPPORTED
   criterion is in neither the runner, the results file, nor the atlas, plan, fact or todo files searched, so whether the
   row verdict changes is unknown.
-- Expected: AT-10-N20 regenerated at the frozen candidate SHA into a new bundle path (the generator refuses an existing
+- Expected (superseded by the ruling below): AT-10-N20 regenerated at the frozen candidate SHA into a new bundle path (the generator refuses an existing
   AT directory), with the default change and the row criterion stated, and F2 rendered to a new file. Or Hamm rules
   that the atlas pins the pre-P-048 default, which is a runner change. Closes when one is recorded with its numbers.
+- Ruling (Hamm 2026-11-29): regenerate at the P-048 default (the first option). Closes when the new bundle at the
+  candidate SHA records its numbers, the default change and the row criterion.
 - Evidence: `artifacts/_temp/p075_evidence/` (gitignored: `cpu_a.json`, `cpu_b.json`, `cpu_base_cd4453bd.json`,
   `gpu_head_run1.json`, `gpu_head_run2.json`, and the three bisect result files). The bisect driver is outside the repo.
 
