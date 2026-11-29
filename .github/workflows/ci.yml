@@ -153,6 +153,9 @@ jobs:
   fast-test:
     runs-on: ubuntu-latest
     strategy:
+      # Without this, one failing leg (3.15 before its h5py wheel exists) cancels the
+      # required legs 3.11 and 3.14 (2026-11-28 run 46198078479). Each leg reports alone.
+      fail-fast: false
       matrix:
         # Coverage is the two ends of the supported range plus 3.14, not every
         # minor version (Hamm ruling 2026-11-28): 3.11 as the oldest line the
@@ -175,6 +178,14 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+
+      # No h5py wheel exists for cp315 (3.16.0 and 3.15.1 checked on PyPI), so the 3.15 leg
+      # builds h5py from source via jnwb and needs the HDF5 development library.
+      - name: Install HDF5 headers (3.15 leg only; h5py builds from source)
+        if: matrix.python-version == '3.15'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libhdf5-dev
 
       - name: Install package and dev deps (dev — no viz/reportlab)
         if: github.ref != 'refs/heads/main'
