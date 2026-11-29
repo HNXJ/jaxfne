@@ -177,8 +177,9 @@ possible future change.
     homogeneity at a = −0.7, which alone fails F(|q|) (derived: |−0.7q| = 0.7|q|). G6 passes iff both pass. Caller:
     `run_e4_observation_composition` only (`e4_execution.py:478`). Expected verdicts: real operator stays passed (additivity
     excess 2.8e-2); F(|q|) flips to failed. The G6 receipt keys change (`max_abs_superposition_error` → two
-    excesses), so `artifacts/protocol_e_integration/e4_execution_receipt.json` (not frozen; read by
-    `e4_protocol.py`, `fig07_evidence.py`) keeps its old G6 until E4 is re-run.
+    excesses), so `artifacts/protocol_e_integration/e4_execution_receipt.json` (not frozen; loaded by
+    `e4_protocol.py`, `fig07_evidence.py`; eight evidence/ledger JSONs cite it by path, one by
+    `#execution_parent_sha`; nothing outside the producer reads the G6 keys) keeps its old G6 until E4 is re-run.
   - D5 options, ranked: (1) a gate with missing evidence reports `passed: None`, `evaluated: False`;
     `admissibility_status` is `admissible` only when every gate is True, `incomplete` when none is False and one is
     None; validators keep `(bool, msg)` but return False on None. (2) Missing evidence fails the gate (`passed:
