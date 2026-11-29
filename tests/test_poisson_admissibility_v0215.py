@@ -436,10 +436,31 @@ class TestPoissonEdgeCases:
     """Edge cases and boundary conditions."""
 
     def test_empty_arrays(self):
-        """Empty arrays are technically finite."""
+        """An empty array carries no evidence: not evaluated (P-071; before 2026-11-29 it passed vacuously)."""
         phi_empty = jnp.array([])
         results = validate_poisson_field_arrays(phi_e=phi_empty)
-        assert results["finite_phi_e"]  # No elements, so all are finite vacuously
+        assert results["finite_phi_e"] is None
+
+    @pytest.mark.parametrize("kw,gate", [
+        (dict(conductivity=np.array([[1.0, 0.0], [0.0, np.nan]])), "conductivity_spd"),
+        (dict(integrated_source=np.nan, integrated_boundary_flux=-1.0), "source_conservation"),
+        (dict(integrated_source=1.0, integrated_boundary_flux=np.inf), "source_conservation"),
+        (dict(mean_potential=np.nan), "gauge_condition"),
+    ])
+    def test_nonfinite_evidence_fails_its_gate(self, kw, gate):
+        """P-071 review: a nonfinite value is an evaluated failure, never a pass (NaN comparisons are False)."""
+        report = build_poisson_admissibility_report(**kw)
+        assert report["gates"][gate]["verdict"] == "FAIL"
+        assert report["admissibility_status"] == "not_admissible"
+
+    def test_nan_and_empty_evidence_is_not_admissible(self):
+        """The review's probe: NaN source and mean with empty arrays read admissible before the fix."""
+        report = build_poisson_admissibility_report(
+            conductivity=jnp.eye(3), integrated_source=np.nan, integrated_boundary_flux=-1.0,
+            mean_potential=np.nan, phi_e=jnp.array([]), J_e=jnp.array([]), CSD=jnp.array([]),
+        )
+        assert report["admissibility_status"] == "not_admissible"
+        assert report["gates"]["field_finiteness"]["verdict"] == "NOT_EVALUATED"
 
     def test_very_small_conductivity(self):
         """Very small but positive conductivity is still SPD."""

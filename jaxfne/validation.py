@@ -844,6 +844,8 @@ def validate_poisson_spd_conductivity(
         return None, "conductivity SPD: not evaluated (data not available)"
     try:
         cond_np = _to_numpy(conductivity)
+        if not np.all(np.isfinite(cond_np)):
+            return False, "conductivity has nonfinite entries"
         if cond_np.ndim == 0:
             return False, "conductivity is scalar; requires matrix/tensor"
 
@@ -900,6 +902,8 @@ def validate_poisson_source_conservation(
     try:
         src_val = float(integrated_source)
         flux_val = float(integrated_boundary_flux)
+        if not (math.isfinite(src_val) and math.isfinite(flux_val)):
+            return False, f"source conservation: nonfinite integral (source {src_val}, flux {flux_val})", None
         # Conservation: source + flux = 0 (flux already includes the negative)
         residual = abs(src_val + flux_val)
 
@@ -943,6 +947,8 @@ def validate_poisson_gauge_condition(
 
     try:
         mean_val = float(mean_potential)
+        if not math.isfinite(mean_val):
+            return False, f"gauge {gauge}: nonfinite mean(phi_e) {mean_val}"
 
         if gauge == "mean_zero":
             if abs(mean_val) > tolerance:
@@ -980,25 +986,28 @@ def validate_poisson_field_arrays(
     Returns
     -------
     dict[str, bool or None]
-        Finiteness status for each array; None for an array not given (not evaluated).
+        Finiteness status for each array; None for an array not given or empty (not evaluated).
     """
     results = {}
 
     if phi_e is not None:
         phi_np = _to_numpy(phi_e)
-        results["finite_phi_e"] = bool(np.all(np.isfinite(phi_np)))
+        # an empty array carries no evidence (np.all of nothing is True)
+        results["finite_phi_e"] = bool(np.all(np.isfinite(phi_np))) if phi_np.size else None
     else:
         results["finite_phi_e"] = None  # not evaluated
 
     if J_e is not None:
         J_np = _to_numpy(J_e)
-        results["finite_J_e"] = bool(np.all(np.isfinite(J_np)))
+        # an empty array carries no evidence (np.all of nothing is True)
+        results["finite_J_e"] = bool(np.all(np.isfinite(J_np))) if J_np.size else None
     else:
         results["finite_J_e"] = None  # not evaluated
 
     if CSD is not None:
         csd_np = _to_numpy(CSD)
-        results["finite_CSD"] = bool(np.all(np.isfinite(csd_np)))
+        # an empty array carries no evidence (np.all of nothing is True)
+        results["finite_CSD"] = bool(np.all(np.isfinite(csd_np))) if csd_np.size else None
     else:
         results["finite_CSD"] = None  # not evaluated
 

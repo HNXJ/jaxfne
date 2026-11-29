@@ -202,6 +202,10 @@ possible future change.
   Planted controls: F(|q|) fails both checks; a 1e-3 relative error on F(q1+q2) fails additivity. The committed
   `e4_execution_receipt.json` G6 (`tolerance: float32_superposition`) is the pre-P-071 homogeneity-only predicate
   and stays as recorded until E4 is re-run. Changelog fragment waits on the file budget (task-changelogfrag).
+  Review 1 (REVISE): NaN dropped out of the G6 max and NaN integrals/means/conductivity passed (NaN comparisons
+  are False); an empty array passed vacuously. Fixed: nonfinite evidence fails its gate, an empty array is not
+  evaluated (`test_empty_arrays` flipped, a sixth), G6 excess is inf on any nonfinite value, and G6 runs at
+  float32 matmul precision (the bound fails under TF32).
 - Expected: closes when the broad gate passes and the review accepts.
 
 ### P-070

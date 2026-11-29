@@ -190,6 +190,16 @@ def test_additivity_check_fails_on_a_homogeneous_nonlinearity(e4_null):
     assert e4x._additivity_excess(lambda q: project_laminar_sources(jnp.abs(q), pos, **params), q1, q2) > 1e3
 
 
+def test_bound_excess_fails_on_a_nan_source(e4_null):
+    """P-071 review: a NaN must not drop out of the max (NaN > 0 is False) and read as a pass."""
+    _, _, pos, params, q1, q2 = e4_null
+    op = lambda q: project_laminar_sources(q, pos, **params)
+    q_nan = q1.at[3, 5].set(jnp.nan)
+    assert e4x._additivity_excess(op, q1, q2) <= 1.0, "fixture: the clean source must pass"
+    assert e4x._additivity_excess(op, q_nan, q2) == float("inf")
+    assert e4x._homogeneity_excess(op, q_nan, e4x.LINEARITY_SCALE) == float("inf")
+
+
 def test_e4_field_operator_is_homogeneous_at_a_negative_scale(e4_null):
     _, _, pos, params, q1, _ = e4_null
     op = lambda q: project_laminar_sources(q, pos, **params)

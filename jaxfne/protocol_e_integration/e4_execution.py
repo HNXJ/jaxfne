@@ -7,6 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -339,8 +340,9 @@ def _f64(x) -> np.ndarray:
 
 
 def _excess(diff: np.ndarray, bound: np.ndarray) -> float:
-    """max diff / bound over elements with bound > 0; inf if diff is nonzero where bound is zero."""
-    if np.any(diff[bound == 0] != 0):
+    """max diff / bound over elements with bound > 0; inf if any value is nonfinite or diff is nonzero where
+    bound is zero (a NaN must not drop out of the max)."""
+    if not (np.all(np.isfinite(diff)) and np.all(np.isfinite(bound))) or np.any(diff[bound == 0] != 0):
         return float("inf")
     pos = bound > 0
     return float(np.max(diff[pos] / bound[pos])) if pos.any() else float("inf")
@@ -404,8 +406,10 @@ def verify_field_linearity(
     Q2 = jnp.asarray(rng.standard_normal(Q.shape) * float(jnp.std(Q)), dtype=jnp.float32)
     corr = float(np.corrcoef(np.ravel(Q), np.ravel(Q2))[0, 1])
     op = lambda q: project_laminar_sources(q, pos, **params)  # noqa: E731
-    add = _additivity_excess(op, Q, Q2)
-    hom = _homogeneity_excess(op, Q, LINEARITY_SCALE)
+    # The bounds assume IEEE float32 products; a GPU default of TF32 (unit roundoff 2^-11) would false-fail.
+    with jax.default_matmul_precision("float32"):
+        add = _additivity_excess(op, Q, Q2)
+        hom = _homogeneity_excess(op, Q, LINEARITY_SCALE)
     independent = bool(np.isfinite(corr) and abs(corr) < 0.1)
     return {
         "passed": bool(independent and add <= 1.0 and hom <= 1.0),
