@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2564 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2565 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -480,6 +480,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Simulation.gaussian_drive is refused together with homeostasis_params['noise_scale']: both set the s` |
 | `ValueError` | `Simulation.gaussian_drive std_by_cell_type misses model cell type(s) {...}; the model's cell types a` |
 | `ValueError` | `Simulation.gaussian_drive std_by_cell_type names unknown cell type(s) {...}; the model's cell types ` |
+| `ValueError` | `hdp_params keys {...} given without enable_hdp=True are not realized on the {...} route: they would ` |
 | `ValueError` | `edge delay_steps must be >= 0` |
 | `ValueError` | `recurrent_backend='dense' has no finite-delay path; edge delay_steps must be all zero (use recurrent` |
 | `ValueError` | `SpikeTrainInput is realized only by the Izhikevich edge-list registered-rule HDP kernel (RuntimeConf` |

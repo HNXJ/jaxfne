@@ -69,7 +69,7 @@ coverage argument depends on release CI selecting everything.
 
 Hosted CI runs only on the path to a PyPI release. `.github/workflows/release_ci.yml`
 is the one test workflow; it triggers on a push or pull request to `main` and on manual
-dispatch, never on a schedule. `dev` passes `scripts/run_test_gate.py broad` locally instead.
+dispatch. `dev` passes `scripts/run_test_gate.py broad` locally.
 
 | Job | Interpreter | Runs |
 |-----|-------------|------|
@@ -83,8 +83,7 @@ dispatch, never on a schedule. `dev` passes `scripts/run_test_gate.py broad` loc
 Test jobs install `.[dev,viz,jaxley,jnwb]` (paper lanes: without `viz`) for parity with the
 RC gate. On dispatch, F3 checks every commit since the last `v*` tag. The repository audit
 families (record integrity, replication, claim ledger, memory and report hygiene, release
-metadata and freeze, vocabulary) run in the local `dev`, `broad` and `rc` gates, not in
-hosted CI.
+metadata and freeze, vocabulary) run only in the local `dev`, `broad` and `rc` gates.
 
 ## Truth gates on outputs
 
