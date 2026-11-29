@@ -101,17 +101,17 @@ class TestPoissonSourceConservation:
         assert "not conserved" in msg
 
     def test_conservation_none_source(self):
-        """Missing source data is OK (not tested)."""
+        """Missing source data is not evaluated (P-071; before 2026-11-29 it passed)."""
         is_conserved, msg, residual = validate_poisson_source_conservation(None, -1.0)
-        assert is_conserved
+        assert is_conserved is None
         assert residual is None
-        assert "not tested" in msg or "not available" in msg
+        assert "not evaluated" in msg
 
     def test_conservation_none_flux(self):
-        """Missing flux data is OK."""
+        """Missing flux data is not evaluated (P-071; before 2026-11-29 it passed)."""
         is_conserved, msg, residual = validate_poisson_source_conservation(1.0, None)
-        assert is_conserved
-        assert "not tested" in msg or "not available" in msg
+        assert is_conserved is None
+        assert "not evaluated" in msg
 
     def test_conservation_zero_source(self):
         """Zero source and zero flux conserves."""
@@ -119,9 +119,9 @@ class TestPoissonSourceConservation:
         assert is_conserved
 
     def test_conservation_both_none(self):
-        """Both data missing is OK."""
+        """Both integrals missing is not evaluated (P-071; before 2026-11-29 it passed)."""
         is_conserved, msg, residual = validate_poisson_source_conservation(None, None)
-        assert is_conserved
+        assert is_conserved is None
         assert residual is None
 
 
@@ -155,35 +155,28 @@ class TestPoissonGaugeCondition:
         assert "violated" in msg
 
     def test_gauge_none_data(self):
-        """Missing mean potential is OK (not tested)."""
+        """Missing mean potential is not evaluated (P-071; before 2026-11-29 it passed)."""
         is_satisfied, msg = validate_poisson_gauge_condition(None)
-        assert is_satisfied
-        assert "not tested" in msg or "not available" in msg
+        assert is_satisfied is None
+        assert "not evaluated" in msg
 
     def test_gauge_missing_mean_is_told_apart_from_a_satisfied_gauge(self):
         """D5: the message separates missing evidence from a verified zero mean."""
         _, msg_missing = validate_poisson_gauge_condition(None)
         _, msg_zero = validate_poisson_gauge_condition(0.0)
-        assert "not tested" in msg_missing and "satisfied" not in msg_missing
-        assert "satisfied" in msg_zero and "not tested" not in msg_zero
+        assert "not evaluated" in msg_missing and "satisfied" not in msg_missing
+        assert "satisfied" in msg_zero and "not evaluated" not in msg_zero
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="D5 (2026-11-25): the gauge gate passes with no mean, so its pass flag cannot tell missing "
-        "evidence from a satisfied gauge; the production change awaits a ruling",
-    )
     def test_gauge_gate_flag_differs_for_missing_and_satisfied_mean(self):
+        """P-071 D5 regression: missing evidence is NOT_EVALUATED, a zero mean is PASS."""
         missing = build_poisson_admissibility_report(mean_potential=None)["gates"]["gauge_condition"]
         zero = build_poisson_admissibility_report(mean_potential=0.0)["gates"]["gauge_condition"]
-        assert zero["passed"] is True, "fixture: a zero mean must satisfy the gauge"
-        assert missing["passed"] != zero["passed"]
+        assert zero["passed"] is True and zero["verdict"] == "PASS", "fixture: a zero mean must satisfy the gauge"
+        assert missing["passed"] is None and missing["evaluated"] is False
+        assert missing["verdict"] == "NOT_EVALUATED"
 
-    @pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="P-071 (2026-11-29): conservation, gauge and finiteness pass with no data, so a report given only "
-        "a conductivity reads admissible like one given full evidence; the production change awaits a ruling",
-    )
     def test_report_without_solution_evidence_is_not_admissible(self):
+        """P-071 regression: a conductivity alone reads incomplete, not admissible."""
         full = build_poisson_admissibility_report(
             conductivity=jnp.eye(3), integrated_source=1.0, integrated_boundary_flux=-1.0, mean_potential=0.0,
             phi_e=jnp.zeros((4, 4)), J_e=jnp.zeros((4, 4, 3)), CSD=jnp.zeros((4, 4)),
@@ -191,7 +184,21 @@ class TestPoissonGaugeCondition:
         assert full["admissibility_status"] == "admissible", "fixture: full evidence must be admissible"
         bare = build_poisson_admissibility_report(conductivity=jnp.eye(3))
         assert bare["gates"]["conductivity_spd"]["passed"] is True, "fixture: the conductivity must be SPD"
-        assert bare["admissibility_status"] != "admissible"
+        assert bare["admissibility_status"] == "incomplete"
+
+    def test_report_failure_wins_over_missing_evidence(self):
+        """P-071: a demonstrated violation reads not_admissible even with other gates not evaluated."""
+        report = build_poisson_admissibility_report(conductivity=jnp.eye(3), mean_potential=0.5)
+        gates = report["gates"]
+        assert gates["gauge_condition"]["verdict"] == "FAIL"
+        assert gates["source_conservation"]["verdict"] == "NOT_EVALUATED"
+        assert report["admissibility_status"] == "not_admissible"
+
+    def test_report_without_any_evidence_is_incomplete(self):
+        """P-071: no conductivity is NOT_EVALUATED (before 2026-11-29 it failed the SPD gate)."""
+        report = build_poisson_admissibility_report()
+        assert report["gates"]["conductivity_spd"]["verdict"] == "NOT_EVALUATED"
+        assert report["admissibility_status"] == "incomplete"
 
     def test_gauge_other_type(self):
         """Unsupported gauge types raise until an implementation exists."""
@@ -229,9 +236,9 @@ class TestPoissonFieldArrays:
         assert not results["finite_CSD"]
 
     def test_field_none_arrays(self):
-        """None values are OK (not provided)."""
+        """Arrays not given are not evaluated (P-071; before 2026-11-29 they passed)."""
         results = validate_poisson_field_arrays(phi_e=None, J_e=None, CSD=None)
-        assert all(results.values())  # All True when data missing
+        assert all(v is None for v in results.values())
 
     def test_field_sparse_arrays(self):
         """Test with different array types (numpy, jax)."""

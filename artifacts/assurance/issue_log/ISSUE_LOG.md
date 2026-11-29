@@ -192,7 +192,17 @@ possible future change.
     (`test_gauge_none_data`, `test_conservation_none_*`, `test_conservation_both_none`, `test_field_none_arrays`) flip
     from True; full-evidence reports stay `admissible`; the three xfails pass (D4 in `tests/test_protocol_e_e4_implementation.py`, D5 and the sibling in
     `tests/test_poisson_admissibility_v0215.py`).
-- Expected: closes when a ruled production change turns the three xfails into passing tests.
+- Ruling (Hamm 2026-11-29): option 1 and the G6 change, production repair authorized; a failed gate wins over a
+  missing one; the five flipped tests updated explicitly; historical E4 receipts not reinterpreted.
+- Applied 2026-11-29 (pending broad gate and independent review): each validator returns None for missing evidence
+  (conductivity too: before, a missing conductivity failed SPD); gates carry `passed`/`evaluated`/`verdict`
+  (PASS/FAIL/NOT_EVALUATED); status `admissible`/`not_admissible`/`incomplete` (the existing lowercase tokens kept,
+  `incomplete` added). G6: additivity on Q and seeded Q2 plus homogeneity at a = −0.75 (exact in binary, so the
+  bound needs no rounding of a), both against the analytic float32 bound; `coeff_a`/`coeff_b` removed (no caller).
+  Planted controls: F(|q|) fails both checks; a 1e-3 relative error on F(q1+q2) fails additivity. The committed
+  `e4_execution_receipt.json` G6 (`tolerance: float32_superposition`) is the pre-P-071 homogeneity-only predicate
+  and stays as recorded until E4 is re-run. Changelog fragment waits on the file budget (task-changelogfrag).
+- Expected: closes when the broad gate passes and the review accepts.
 
 ### P-070
 

@@ -37,7 +37,9 @@ where:
 
 ## Admissibility Gates
 
-An elliptic field solver output is admissible if and only if **all five gates pass**:
+An elliptic field solver output is admissible if and only if **all five gates pass**. A gate whose evidence is
+missing is not evaluated (`passed` is `None`, `verdict` is `NOT_EVALUATED`); the report then reads `incomplete`,
+unless another gate failed, which reads `not_admissible`.
 
 ### Gate 1: Conductivity Symmetric Positive Definite (SPD)
 

@@ -250,7 +250,9 @@ solver that now exists, `jaxfne.fields.experimental_poisson_1d`, is documented i
 - `validate_poisson_gauge_condition(...)` (`:898`): only `gauge="mean_zero"` is implemented;
   any other value raises `NotImplementedError`.
 - `validate_poisson_field_arrays(...)` (`:942`)
-- `build_poisson_admissibility_report(...) -> dict` (`:988`): assembles the above into one report.
+- `build_poisson_admissibility_report(...) -> dict` (`:988`): assembles the above into one report. Each
+  validator returns `None` for missing evidence (not evaluated); `admissibility_status` is `admissible` only when
+  every gate passed, `not_admissible` when any failed, else `incomplete`.
 
 ## Basis Spec Validation
 

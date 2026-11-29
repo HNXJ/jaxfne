@@ -837,9 +837,11 @@ def validate_poisson_spd_conductivity(
 
     Returns
     -------
-    tuple[bool, str]
-        (is_spd, diagnostic_message)
+    tuple[bool or None, str]
+        (is_spd, diagnostic_message); is_spd is None when no conductivity is given (not evaluated).
     """
+    if conductivity is None:
+        return None, "conductivity SPD: not evaluated (data not available)"
     try:
         cond_np = _to_numpy(conductivity)
         if cond_np.ndim == 0:
@@ -888,11 +890,12 @@ def validate_poisson_source_conservation(
 
     Returns
     -------
-    tuple[bool, str, float or None]
-        (is_conserved, diagnostic_message, residual)
+    tuple[bool or None, str, float or None]
+        (is_conserved, diagnostic_message, residual); is_conserved is None when either integral is missing
+        (not evaluated).
     """
     if integrated_source is None or integrated_boundary_flux is None:
-        return True, "source conservation: not tested (data not available)", None
+        return None, "source conservation: not evaluated (data not available)", None
 
     try:
         src_val = float(integrated_source)
@@ -932,11 +935,11 @@ def validate_poisson_gauge_condition(
 
     Returns
     -------
-    tuple[bool, str]
-        (gauge_satisfied, diagnostic_message)
+    tuple[bool or None, str]
+        (gauge_satisfied, diagnostic_message); gauge_satisfied is None when no mean is given (not evaluated).
     """
     if mean_potential is None:
-        return True, f"gauge ({gauge}): not tested (data not available)"
+        return None, f"gauge ({gauge}): not evaluated (data not available)"
 
     try:
         mean_val = float(mean_potential)
@@ -960,7 +963,7 @@ def validate_poisson_field_arrays(
     phi_e: Optional[Any] = None,
     J_e: Optional[Any] = None,
     CSD: Optional[Any] = None,
-) -> dict[str, bool]:
+) -> dict[str, Optional[bool]]:
     """Validate finiteness of Poisson field solution arrays.
 
     All outputs must be finite (no NaN, no Inf) for valid solver output.
@@ -976,8 +979,8 @@ def validate_poisson_field_arrays(
 
     Returns
     -------
-    dict[str, bool]
-        Finiteness status for each array.
+    dict[str, bool or None]
+        Finiteness status for each array; None for an array not given (not evaluated).
     """
     results = {}
 
@@ -985,21 +988,27 @@ def validate_poisson_field_arrays(
         phi_np = _to_numpy(phi_e)
         results["finite_phi_e"] = bool(np.all(np.isfinite(phi_np)))
     else:
-        results["finite_phi_e"] = True  # Not provided
+        results["finite_phi_e"] = None  # not evaluated
 
     if J_e is not None:
         J_np = _to_numpy(J_e)
         results["finite_J_e"] = bool(np.all(np.isfinite(J_np)))
     else:
-        results["finite_J_e"] = True  # Not provided
+        results["finite_J_e"] = None  # not evaluated
 
     if CSD is not None:
         csd_np = _to_numpy(CSD)
         results["finite_CSD"] = bool(np.all(np.isfinite(csd_np)))
     else:
-        results["finite_CSD"] = True  # Not provided
+        results["finite_CSD"] = None  # not evaluated
 
     return results
+
+
+def _gate_verdict(passed: Optional[bool]) -> dict[str, Any]:
+    """Gate fields: passed True/False/None, with None meaning the evidence was missing (P-071)."""
+    verdict = "NOT_EVALUATED" if passed is None else ("PASS" if passed else "FAIL")
+    return {"passed": passed, "evaluated": passed is not None, "verdict": verdict}
 
 
 def build_poisson_admissibility_report(
@@ -1060,7 +1069,10 @@ def build_poisson_admissibility_report(
     Returns
     -------
     dict
-        JSON-safe Poisson admissibility report with validation results.
+        JSON-safe Poisson admissibility report. Each gate carries ``passed`` (True, False, or None when its
+        evidence is missing), ``evaluated`` and ``verdict`` (PASS, FAIL, NOT_EVALUATED).
+        ``admissibility_status`` is ``admissible`` iff every gate passed, ``not_admissible`` if any gate
+        failed, else ``incomplete``.
     """
     cond_spd, cond_msg = validate_poisson_spd_conductivity(conductivity)
 
@@ -1076,34 +1088,29 @@ def build_poisson_admissibility_report(
     # Check field arrays finiteness
     field_finite = validate_poisson_field_arrays(phi_e=phi_e, J_e=J_e, CSD=CSD)
 
-    # All gates passed?
-    all_gates_pass = cond_spd and cons_ok and gauge_ok and all(field_finite.values())
+    # P-071: a missing array leaves the gate not evaluated unless a given array is nonfinite.
+    finite_vals = list(field_finite.values())
+    finite_ok = False if False in finite_vals else (None if None in finite_vals else True)
+    gates = {
+        "conductivity_spd": {**_gate_verdict(cond_spd), "message": cond_msg},
+        "source_conservation": {**_gate_verdict(cons_ok), "message": cons_msg, "residual": cons_residual},
+        "gauge_condition": {**_gate_verdict(gauge_ok), "message": gauge_msg, "gauge": gauge},
+        "field_finiteness": {
+            **_gate_verdict(finite_ok),
+            "phi_e_finite": field_finite["finite_phi_e"],
+            "J_e_finite": field_finite["finite_J_e"],
+            "CSD_finite": field_finite["finite_CSD"],
+        },
+    }
+    # P-071 (Hamm 2026-11-29): admissible iff every gate was evaluated and passed; a failed gate wins over a
+    # missing one.
+    passed = [g["passed"] for g in gates.values()]
+    status = "not_admissible" if False in passed else ("incomplete" if None in passed else "admissible")
 
     return {
         "diagnostic_kind": "poisson_admissibility",
-        "admissibility_status": "admissible" if all_gates_pass else "not_admissible",
-        "gates": {
-            "conductivity_spd": {
-                "passed": cond_spd,
-                "message": cond_msg,
-            },
-            "source_conservation": {
-                "passed": cons_ok,
-                "message": cons_msg,
-                "residual": cons_residual,
-            },
-            "gauge_condition": {
-                "passed": gauge_ok,
-                "message": gauge_msg,
-                "gauge": gauge,
-            },
-            "field_finiteness": {
-                "passed": all(field_finite.values()),
-                "phi_e_finite": field_finite.get("finite_phi_e", True),
-                "J_e_finite": field_finite.get("finite_J_e", True),
-                "CSD_finite": field_finite.get("finite_CSD", True),
-            },
-        },
+        "admissibility_status": status,
+        "gates": gates,
         "solver_metadata": {
             "solver_residual_l2_relative": solver_residual_l2,
             "n_iterations": n_iterations,

@@ -169,8 +169,9 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 
     task-changelogfrag [A] R52 prerequisite: `scripts/assemble_changelog.py --dry-run` refuses because
     `docs/reference/changelog.md` `## [Unreleased]` holds 3 hand-written bullets (P-073 refinement, dashboard
-    Notebooks tab, `BackgroundNoise`; found 2026-11-29). Move each into an `artifacts/changelog.d/` fragment; 3 new
-    files, so after the 474c4065 bundle deletion (O-BUDGET; tree at 2825 of `budget_files` 2825). Closes when: the
+    Notebooks tab, `BackgroundNoise`; found 2026-11-29). Move each into an `artifacts/changelog.d/` fragment, and
+    add the P-071 fragment (missing Poisson evidence reads not evaluated / `incomplete`; G6 additivity on independent
+    sources and negative-scale homogeneity); 4 new files, so after the 474c4065 bundle deletion (O-BUDGET; tree at 2825 of `budget_files` 2825). Closes when: the
     dry-run prints the section.
 
 23. T-R28 [A] Hamm's 2026-10-28 rulings left: dashboard P1 then P2 (moved to 0.5.11 with F6, Hamm 2026-11-23; ruling text not in the repo,
