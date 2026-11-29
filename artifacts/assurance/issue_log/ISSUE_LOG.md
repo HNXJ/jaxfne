@@ -17,6 +17,18 @@ possible future change.
 
 ## Open
 
+### P-076
+
+- Date: 2026-11-28. Type: FRICTION. Area: `simulate(..., return_state=True)` (`jaxfne/_model_simulate.py`, the
+  continuation path) on jax/jaxlib 0.11.2, CPU, float32. Severity: low (1 ulp; output-only parity is not bitwise).
+- Observation: on the `_small_model` fixture of `tests/test_hdp_zero_rule_public_identity.py` (n 40, 20 ms, dt 0.5,
+  seed 0, `recurrent_backend="edge_list"`), `return_state=True` moves 1 of 1600 V_m values by 1 ulp (-68.7956314 vs
+  -68.7956390) against the same run without it; 0 differ on jax 0.10.2. Hosted 3.15 leg of release_ci 46220025840;
+  reproduced in `~/.venvs/py315`. Cause inferred: `return_state` opts into the continuation path, another compiled
+  graph, and XLA 0.11 reassociates it.
+- Applied: the backend-selection test now compares two `return_state=True` runs (b0d762a4).
+- Possible change: a bounded parity test (`return_state` vs none, rtol about 1e-6) if parity is a public promise.
+
 ### P-074
 
 - Date: 2026-11-25. Type: BUG. Area: `with_rule_local_inhibition` (`jaxfne/connectivity.py:1746`) under

@@ -394,8 +394,8 @@ def run_cell(spec: dict) -> dict:
     if device == "cpu" and "jax" not in sys.modules:
         os.environ.setdefault("JAX_PLATFORMS", "cpu")
     import jax
-    if dtype == "float64":
-        jax.config.update("jax_enable_x64", True)  # before any array; --cell runs one cell per process
+    # Before any array. Global: --cell and the driver run one cell per process.
+    jax.config.update("jax_enable_x64", dtype == "float64")
     import jaxfne as J
 
     have = {d.platform for d in jax.devices()}
@@ -425,6 +425,7 @@ def run_cell(spec: dict) -> dict:
                 seed_rates.append(_e_rate(last[0], pops["cell"], duration_ms))
             t0 = time.perf_counter()
             spikes_np = np.asarray(last[0])
+            state_dtype = str(last[1].dtype) if last[1] is not None else None
             v_np = (np.asarray(last[1]) if last[1] is not None
                     else np.zeros((n_steps, n)))
             get_s = time.perf_counter() - t0
@@ -457,6 +458,7 @@ def run_cell(spec: dict) -> dict:
                 last_signals = sig
                 seed_rates.append(_e_rate(sig.spikes, pops.get("E", []), duration_ms))
             spikes_np, v_np, sources_np, get_s = _host_signals(last_signals)
+            state_dtype = str(last_signals.V_m.dtype) if recording != "off" else None
             notes.append("construct covers lane build_spec + construct; timed sims "
                          "share the one model (wiring seed fixed)")
 
@@ -524,6 +526,7 @@ def run_cell(spec: dict) -> dict:
                     "jaxfne_version": J.__version__,
                     "device_string": str([str(d) for d in jax.devices()]),
                     "dtype": dtype, "jax_enable_x64": bool(jax.config.read("jax_enable_x64")),
+                    "state_dtype": state_dtype,  # dtype of the recorded V_m; None with recording off
                     "threads": _thread_env(), "seed_list": seeds,
                     "platform": platform.platform(),
                     "nvidia_smi_before": (smi_before if device == "gpu"

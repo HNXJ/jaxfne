@@ -190,13 +190,14 @@ def test_float64_cell_runs_in_x64(tmp_path, model, n):
     # Half the grid is float64: M1/M2 refused it without x64 and M3 ran float32 under a float64 label.
     out = tmp_path / "cell.json"
     cmd = [sys.executable, str(Path(__file__).with_name("b1_harness.py")), "--cell", "--model", model,
-           "--n", str(n), "--dtype", "float64", "--recording", "off", "--seeds", "1",
+           "--n", str(n), "--dtype", "float64", "--recording", "full", "--seeds", "1",
            "--duration-ms", "20", "--out", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600,
                        env={**__import__("os").environ, "JAX_PLATFORMS": "cpu"})
     rec = json.loads(out.read_text(encoding="utf-8"))
     assert rec["status"] == "MEASURED", (rec.get("error"), r.stderr[-400:])
     assert rec["env"]["jax_enable_x64"] is True
+    assert rec["env"]["state_dtype"] == "float64"
 
 
 def test_check_validity_cli_exit_codes(tmp_path):
