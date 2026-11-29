@@ -90,7 +90,9 @@ RT_CASES = {
     "homeostasis_params": ({"enable_homeostasis": True},
                            {"enable_homeostasis": True, "homeostasis_params": {**_HOMEO, "r_star": 0.5}},
                            "output"),
-    "enable_hdp": ({"hdp_params": _HDP_ON}, {"enable_hdp": True, "hdp_params": _HDP_ON}, "output"),
+    # Base is the default (flag off, inert params): non-default params with the flag off are
+    # refused on the izhikevich route (P-069, O-P069 ruled 2026-11-28).
+    "enable_hdp": ({}, {"enable_hdp": True, "hdp_params": _HDP_ON}, "output"),
     "hdp_params": ({"enable_hdp": True, "hdp_params": _HDP_ON},
                    {"enable_hdp": True, "hdp_params": {**_HDP_ON, "K_ctrl": 0.0, "alpha": 0.0}},
                    "output"),

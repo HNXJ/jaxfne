@@ -521,15 +521,59 @@ def test_homeostatic_ei_refuses_ephaptic_request():
         model.simulate(sim)
 
 
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception,
-                   reason="P-069: izhikevich ignores the HDP params silently when enable_hdp is False")
 def test_izhikevich_refuses_hdp_params_without_enable_hdp():
+    # P-069 (O-P069 ruled 2026-11-28: refuse). A given rule with the flag off is a mistake.
     model = _izh_model()
     n = int(np.asarray(model.params["emitter"].a).shape[0])
     sim = jaxfne.Simulation(duration_ms=10.0, dt_ms=0.1, seed=0, runtime=RuntimeConfig(
         enable_hdp=False, hdp_params=_eph_request(n)))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="without enable_hdp"):
         model.simulate(sim)
+
+
+def test_izhikevich_noise_scale_without_enable_hdp_is_still_consumed():
+    # noise_scale is the one hdp_params key the plain route realizes with the flag off (kept).
+    model = _izh_model()
+    sim = jaxfne.Simulation(duration_ms=10.0, dt_ms=0.1, seed=0, runtime=RuntimeConfig(
+        enable_hdp=False, hdp_params={"noise_scale": 0.0}))
+    out = model.simulate(sim)
+    assert np.all(np.isfinite(np.asarray(out.V_m)))
+
+
+def _run_route(route, hdp_params):
+    """Run the izhikevich model on one simulate route with enable_hdp off."""
+    model = _izh_model()
+    kw = {"enable_hdp": False}
+    if hdp_params is not None:
+        kw["hdp_params"] = hdp_params
+    if route == "homeostasis":
+        kw["enable_homeostasis"] = True
+    if route == "continuation":
+        kw["recurrent_backend"] = "edge_list"
+    sim = jaxfne.Simulation(duration_ms=5.0, dt_ms=0.1, seed=0, runtime=RuntimeConfig(**kw))
+    if route == "continuation":
+        return model.simulate(sim, return_state=True)
+    if route == "batch":
+        return model.simulate_batch(sim, n_seeds=2)
+    return model.simulate(sim)
+
+
+_DEFAULT_HDP = RuntimeConfig.__dataclass_fields__["hdp_params"].default_factory()
+
+
+@pytest.mark.parametrize("route", ["homeostasis", "continuation", "batch"])
+def test_sibling_routes_refuse_hdp_params_without_enable_hdp(route):
+    # P-069 on every route that ignores hdp_params with the flag off (review of ee2fd058).
+    _run_route(route, dict(_DEFAULT_HDP))  # precondition: the unchanged default block runs
+    name = {"batch": "simulate_batch"}.get(route, route)
+    with pytest.raises(ValueError, match=rf"without enable_hdp=True are not realized on the {name} route"):
+        _run_route(route, {**_DEFAULT_HDP, "alpha": 0.1})
+
+
+def test_homeostasis_route_refuses_hdp_noise_scale():
+    # The homeostasis kernel takes noise_scale from homeostasis_params, never from hdp_params.
+    with pytest.raises(ValueError, match=r"\['noise_scale'\]"):
+        _run_route("homeostasis", {"noise_scale": 0.5})
 
 
 # R14 (Solmind plan), Izhikevich half: what alpha means across dt on the registered-HDP route.

@@ -445,6 +445,38 @@ def _gaussian_cache_suffix(gauss) -> tuple:
     return (("gaussian_drive", tuple(float(x) for x in gauss)),)
 
 
+def _matches_hdp_default(value, default) -> bool:
+    """True when an ``hdp_params`` value equals RuntimeConfig's inert default for that key."""
+    if default is None:
+        return value is None
+    try:
+        return _np_host.ndim(value) == 0 and float(value) == float(default)
+    except (TypeError, ValueError):
+        return False
+
+
+def _refuse_unrealized_hdp_params(runtime_cfg, *, consumed: tuple, route: str) -> None:
+    """P-069 (O-P069 ruled 2026-11-28: refuse): with enable_hdp off, refuse hdp_params keys
+    the route does not realize. RuntimeConfig fills hdp_params with an inert default block,
+    so only keys outside it, or default keys set to another value, were given by the caller.
+    ``consumed`` names the keys the route reads with the flag off."""
+    hp = dict(runtime_cfg.hdp_params or {})
+    if getattr(runtime_cfg, "enable_hdp", False) or not hp:
+        return
+    default_hp = RuntimeConfig.__dataclass_fields__["hdp_params"].default_factory()
+    unrealized = sorted(
+        k for k, v in hp.items()
+        if k not in consumed
+        and not (k in default_hp and _matches_hdp_default(v, default_hp[k]))
+    )
+    if unrealized:
+        raise ValueError(
+            f"hdp_params keys {unrealized} given without enable_hdp=True are not realized "
+            f"on the {route} route: they would be silently ignored; pass "
+            "RuntimeConfig(enable_hdp=True) or drop them"
+        )
+
+
 def _noise_scale_cache_suffix(hdp_params) -> tuple:
     """Compile-cache key part for ``hdp_params['noise_scale']`` on the plain routes (empty if undeclared)."""
     if not hdp_params or "noise_scale" not in hdp_params:
@@ -591,7 +623,15 @@ def _simulate_arrays(
                 "not take that path"
             )
 
-    if getattr(runtime_cfg, "enable_homeostasis", False):
+    _homeo = bool(getattr(runtime_cfg, "enable_homeostasis", False))
+    # The homeostasis kernel reads no hdp_params key (its noise_scale is homeostasis_params');
+    # the plain izhikevich route reads noise_scale.
+    _refuse_unrealized_hdp_params(
+        runtime_cfg,
+        consumed=() if _homeo else ("noise_scale",),
+        route="homeostasis" if _homeo else "izhikevich",
+    )
+    if _homeo:
         if runtime_cfg.synaptic_kernel == "receptor_exponential":
             raise ValueError(
                 "enable_homeostasis is not supported with "
@@ -1284,6 +1324,7 @@ def _simulate_continuation_arrays(
             "full-state continuation currently supports recurrent and HDP "
             "edge-list kernels, not the homeostasis dispatch"
         )
+    _refuse_unrealized_hdp_params(runtime_cfg, consumed=("noise_scale",), route="continuation")
     ablation_mode = getattr(sim, "ablation", None)
     if ablation_mode is not None:
         raise ValueError(
@@ -3517,6 +3558,12 @@ def simulate_batch(
         )
     if homeo_on:
         _refuse_homeostasis_delays(self)
+    # Batch homeostasis reads no hdp_params key; the plain kernels read noise_scale (P-069).
+    _refuse_unrealized_hdp_params(
+        runtime_cfg,
+        consumed=() if homeo_on else ("noise_scale",),
+        route="simulate_batch homeostasis" if homeo_on else "simulate_batch",
+    )
     if hdp_on and runtime_cfg.synaptic_kernel == "receptor_exponential":
         raise ValueError(
             "enable_hdp is not supported with "
