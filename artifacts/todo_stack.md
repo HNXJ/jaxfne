@@ -138,8 +138,10 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     which ran M2 N1e3 in 0.29 s against 23.6 s for cython, one sample each): run per 1 s sim at N 1e2/1e3/1e4 brian2
     M1 1.5/2.1/7.7 s, M2 1.7/2.9/2496 s; NEST M1 0.05/0.5/16.5 s, M2 0.05/11.2/30684 s; Jaxley M3 N 1/10/100
     3.5/33/329 s. Total ~56 h serial, NEST M2 1e4 ~51 h. B2 + B3 ~272 h serial (cells timed one at a time).
-    Left: the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
-    item 13) and the run at the candidate SHA.
+    Baseline plan and driver in (584b1deb + fix): `--driver --baselines --b3-python ~/.venvs/b3/bin/python
+    --receipt-dir <b2_0510>/baselines`, 35 cells (8 not run); jaxfne half `--driver --only-device cpu`; cell timeout
+    72 h. Left: the `budget_files` raise for the cell receipts (§10.3 item 13; jaxfne CPU 162 run cells + baselines 27,
+    plus plans and manifests) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
 20. T-C1 [A] (moved to 0.5.11, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when:

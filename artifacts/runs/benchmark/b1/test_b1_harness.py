@@ -495,7 +495,10 @@ def test_baseline_plan_cells():
     assert len(by_tool["brian2"]) == 24 and len(by_tool["nest"]) == 8 and len(by_tool["jaxley"]) == 3
     assert len({c["cell_id"] for c in cells}) == len(cells) == 35
     assert {c["recording"] for c in by_tool["brian2"]} == set(H.GRID_RECORDING)
-    assert all(c["dtype"] == "float64" and c["device"] == "cpu" and c["seeds"] == H.GRID_SEEDS for c in cells)
+    assert all(c["device"] == "cpu" and c["seeds"] == H.GRID_SEEDS for c in cells)
+    assert {c["dtype"] for c in cells if c["tool"] != "jaxley"} == {"float64"}
+    assert {c["dtype"] for c in by_tool["jaxley"]} == {"float32"}  # Jaxley solves float32 (b1_jaxley.py)
+    assert {c["recording"] for c in by_tool["nest"] + by_tool["jaxley"]} == {"off"}  # as their receipts record
     marked = [c for c in cells if c.get("not_run")]
     assert len(marked) == 8 and {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000)}
 
@@ -530,6 +533,11 @@ def test_driver_only_device_and_baselines_need_b3(tmp_path, monkeypatch, capsys)
     assert len(launched) == 1 and launched[0][0][launched[0][0].index("--device") + 1] == "cpu"
     assert launched[0][1] == H.CELL_TIMEOUT_S >= 51 * 3600
     assert "ran=1 skipped=1 not_run=0" in capsys.readouterr().out
+    launched.clear()
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--only-device", "cpu", "--cell-timeout-s", "123",
+                                      "--receipt-dir", str(tmp_path / "t")])
+    assert H.main() == 0
+    assert [t for _, t in launched] == [123.0]
     monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--baselines", "--receipt-dir", str(tmp_path)])
     with pytest.raises(SystemExit):
         H.main()
