@@ -1,0 +1,1 @@
+- Fixed `simulate` with `record_fields=True` to refuse a `NeuronalTensor` area posed `Pose3D(plane="xz")` or `"yz"` with a `ValueError` naming the area; the laminar field proxy reads depth from global z, so the field of such an area was computed from its in-plane spread before. `record_fields=False` runs as before; `"xy"` poses, with any rotation or translation, are unchanged.

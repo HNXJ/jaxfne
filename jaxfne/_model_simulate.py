@@ -112,6 +112,17 @@ def _refuse_homeostasis_delays(model) -> None:
         )
 
 
+def _refuse_off_axis_laminar_depth(model) -> None:
+    """P-067: the laminar proxy reads depth from global z; refuse areas posed with depth on another axis."""
+    poses = ((getattr(model.cfg, "metadata", None) or {}).get("tensor_pose") or {}).get("poses") or {}
+    off = {name: p["plane"] for name, p in poses.items() if p.get("plane", "xy") != "xy"}
+    if off:
+        raise ValueError(
+            f"record_fields: the laminar field proxy reads depth from global z, but area pose(s) {off} "
+            "put the area's depth on another axis; pose them plane='xy' or simulate with record_fields=False"
+        )
+
+
 def _resolve_recurrent_backend(
     model, runtime_cfg: RuntimeConfig, controller: Optional[str], *, continuation: bool = False,
 ) -> RuntimeConfig:
@@ -1659,6 +1670,8 @@ def simulate(
     _refuse_silence_family(self, sim)
     _refuse_replace_family(self, sim)
     _refuse_edge_gain_family(self, sim)
+    if sim.record_fields:
+        _refuse_off_axis_laminar_depth(self)
     if type(self.params["emitter"]) is not IzhikevichParams:
         _refuse_surrogate(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
     if continuation is not None or return_state:

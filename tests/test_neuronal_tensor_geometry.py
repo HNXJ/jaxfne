@@ -543,3 +543,36 @@ def test_standalone_adex_bridge_matches_construct_path():
         )
     assert [r["cell_type"] for r in m_standalone.static["neuron_metadata"]] == \
         [r["cell_type"] for r in rows]
+
+
+def _laminar_posed_tensor(plane, rotation_deg=0.0):
+    """One area, three layers stacked in depth, posed on `plane` (P-067)."""
+    layers = [nt.Layer(name=n, n_neurons=10, neuron_types=[nt.NeuronType.make("E", fraction=0.8),
+                                                           nt.NeuronType.make("PV", fraction=0.2)])
+              for n in ("L2", "L4", "L5")]
+    area = nt.Area(name="V1", layers=layers, pose=nt.Pose3D(plane=plane, rotation_deg=rotation_deg))
+    return nt.NeuronalTensor(areas=[area], name=f"p067_{plane}")
+
+
+@pytest.mark.parametrize("plane, depth_axis", [("xz", 1), ("yz", 1)])
+def test_field_refuses_area_posed_off_the_proxy_depth_axis(plane, depth_axis):
+    """P-067: the laminar proxy reads depth from global z; an xz/yz pose puts depth on y."""
+    model = nt.construct_neuronal_tensor(_laminar_posed_tensor(plane), seed=0, duration_ms=DUR_MS, dt_ms=DT_MS)
+    pos = np.asarray(model.params["positions"])
+    assert np.ptp(pos[:, depth_axis]) > 0.5 > np.ptp(pos[:, 2])  # the case: layers stack along y, not z
+    with pytest.raises(ValueError, match=r"V1.*'" + plane + r"'.*depth"):
+        jtfne.simulate(model, duration_ms=DUR_MS, dt_ms=DT_MS, seed=0, record_fields=True)
+    sig = jtfne.simulate(model, duration_ms=DUR_MS, dt_ms=DT_MS, seed=0, record_fields=False)  # spikes need no depth
+    assert sig.field is None
+
+
+def test_field_admits_xy_pose_with_in_plane_rotation():
+    """Rotation about the depth axis keeps z as depth: the field is recorded and equals the unrotated one."""
+    fields = []
+    for rot in (0.0, 45.0):
+        model = nt.construct_neuronal_tensor(_laminar_posed_tensor("xy", rot), seed=0,
+                                             duration_ms=DUR_MS, dt_ms=DT_MS)
+        sig = jtfne.simulate(model, duration_ms=DUR_MS, dt_ms=DT_MS, seed=0, record_fields=True)
+        assert np.abs(np.asarray(sig.field.lfp)).max() > 0
+        fields.append(np.asarray(sig.field.lfp))
+    np.testing.assert_allclose(fields[1], fields[0], rtol=1e-5, atol=1e-6)
