@@ -421,9 +421,60 @@ def test_manifest_cli_exit_codes(tmp_path):
     assert w.returncode == 0, w.stderr
     ok = subprocess.run(base + ["--check-manifest"], capture_output=True, text=True, timeout=60)
     assert ok.returncode == 0, ok.stdout + ok.stderr
-    assert "manifest: cells=3 present=2 missing=1 problems=0" in ok.stdout, ok.stdout
+    assert "manifest: cells=3 present=2 missing=1 not_run=0 problems=0" in ok.stdout, ok.stdout
     p = tmp_path / (cells[0]["cell_id"] + ".json")
     p.write_bytes(p.read_bytes() + b"\n")
     bad = subprocess.run(base + ["--check-manifest"], capture_output=True, text=True, timeout=60)
     assert bad.returncode == 1, bad.stdout + bad.stderr
-    assert "manifest: cells=3 present=2 missing=1 problems=1" in bad.stdout, bad.stdout
+    assert "manifest: cells=3 present=2 missing=1 not_run=0 problems=1" in bad.stdout, bad.stdout
+
+
+def test_grid_marks_only_n1e5_m1_m2_not_run():
+    cells = H.grid_cells()
+    marked = [c for c in cells if c.get("not_run")]
+    assert len(cells) == 396 and len(marked) == 72  # 2 models x 2 dtype x 2 device x 3 batch x 3 recording
+    assert {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000)}
+    assert all("amendment 4" in c["not_run"] for c in marked)
+    assert all(c["n"] <= 10000 for c in cells if not c.get("not_run"))
+
+
+def _not_run_plan(tmp_path):
+    """Two run cells and one not-run cell (M1 N1e5) in the driver's plan format."""
+    grid = H.grid_cells()
+    cells = [grid[0], grid[1], next(c for c in grid if c.get("not_run"))]
+    for c in cells:
+        c["receipt"] = str(tmp_path / (c["cell_id"] + ".json"))
+    plan = tmp_path / "plan.json"
+    plan.write_bytes(json.dumps({"prereg_sha256": H._prereg_sha256(), "cells": cells},
+                                indent=1).encode("utf-8"))
+    return plan, cells
+
+
+def test_manifest_lists_not_run_cells_and_refuses_their_receipts(tmp_path):
+    plan, cells = _not_run_plan(tmp_path)
+    _receipt(tmp_path, cells[0])
+    m = H.write_manifest(tmp_path, plan)
+    assert m["not_run"] == [cells[2]["cell_id"]]
+    assert m["missing"] == [cells[1]["cell_id"]]
+    assert m["n_cells"] == 3 and m["n_present"] == 1
+    assert H.check_manifest(tmp_path) == []
+    _receipt(tmp_path, cells[2])
+    with pytest.raises(ValueError, match="not-run cell"):
+        H.write_manifest(tmp_path, plan)
+
+
+def test_driver_skips_not_run_cells(tmp_path, monkeypatch, capsys):
+    grid = H.grid_cells()
+    cells = [next(c for c in grid if c.get("not_run"))]
+    assert cells[0]["n"] == 100000
+    monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in cells])
+
+    def boom(cmd, timeout_s):
+        raise AssertionError(f"driver launched a not-run cell: {cmd}")
+
+    monkeypatch.setattr(H, "_run_cell_process", boom)
+    monkeypatch.setattr(sys, "argv", ["b1_harness.py", "--driver", "--receipt-dir", str(tmp_path)])
+    assert H.main() == 0
+    assert "driver done: ran=0 skipped=0 not_run=1" in capsys.readouterr().out
+    plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
+    assert plan["cells"][0]["not_run"].startswith("amendment 4")

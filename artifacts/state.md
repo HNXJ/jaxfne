@@ -19,7 +19,7 @@ Overwritten each session. Where this file and git or a gate disagree, git and th
 
 - T-MATCH (S21 host: Linux, Python 3.11, jax 0.10.2): WSL has no Python 3.11; sudo needs Hamm's password and a hook blocks installing uv. Needs Hamm.
 - T-FIG05 re-freeze needs the macOS freeze platform; vmac unreachable 2026-11-23 (T-MAC).
-- B2 scored run: item 18 taken (amendment 3); cost estimate done (T-87): 216 CPU h serial at N ≤ 1e4, N = 1e5 infeasible on this host (inferred). Waits on Hamm's grid ruling, the candidate SHA and the `budget_files` raise when it lands.
+- B2 scored run: item 18 taken (amendment 3); cost estimate done (T-87): 216 CPU h serial at N ≤ 1e4, N = 1e5 not run (amendment 4, Hamm 2026-11-29, option 1). Waits on the baseline tools' cost, the candidate SHA and the `budget_files` raise when it lands.
 - Solmind execution: R57 (P-047) moved; SCIENCE rows on Hamm; S06, S17 (R20, R21) open; S01 proceeds under the frozen score.
 - Audit items held for Hamm (2026-11-21): `jit="auto"` always-jit; `int(ms / dt)` truncation at 56 sites; compact receipt JSON; atlas `lfp.html` time axis; results_reconstruction drafts.
 - P-067 (Pose3D xz/yz depth axis vs proxy) open, unmeasured. CAMINOS E1 not equivalent (oracle kept).

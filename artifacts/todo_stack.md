@@ -136,8 +136,8 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     jaxfne cost estimate 2026-11-29 (21 smokes, one sample each, 100 ms, seed 1, x10 to the 1000 ms grid, inferred linear; cell =
     construct + compile + (6 + B·[B>1]) runs; f64 ÷ f32 1.34 M1, 1.40 M2; full ≈ off): CPU h per 18 cells M1 1e2/1e3/1e4
     0.05/0.5/24.4, M2 0.05/1.9/188.4 (RSS 16 GB), M3 all 0.55; total 216 h serial. N = 1e5 inferred infeasible
-    (M2 RSS and run ~N² 1e3→1e4, so ~1.6 TB; M1 run grew 48× 1e3→1e4, so 17 h (b1, ×48) to 225 h (b32, ×100) per cell). Blocked by: Hamm's grid ruling (null-with-reason for 1e5, or drop b32 at
-    N = 1e4). Left: the baseline tools' cost, the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
+    (M2 RSS and run ~N² 1e3→1e4, so ~1.6 TB; M1 run grew 48× 1e3→1e4, so 17 h (b1, ×48) to 225 h (b32, ×100) per cell). Ruled (Hamm 2026-11-29, option 1): N = 1e5 not run,
+    the rest unchanged (amendment 4; `GRID_NOT_RUN`). Left: the baseline tools' cost, the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
     item 13) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.

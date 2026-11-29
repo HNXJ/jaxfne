@@ -52,6 +52,10 @@ GRID_RECORDING = ["full", "reduced", "off"]
 GRID_SEEDS = [1, 2, 3, 4, 5]
 GRID_DURATION_MS = 1000.0
 GRID_DT_MS = 0.1
+# Amendment 4 (Hamm 2026-11-29): cells planned but not run, with the reason recorded in the plan and manifest.
+_N1E5_REASON = ("amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell "
+                "at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell")
+GRID_NOT_RUN = {("M1", 100000): _N1E5_REASON, ("M2", 100000): _N1E5_REASON}
 
 M1_SCALE_RULE = ("CE=round(0.1*NE), CI=round(0.1*NI) at each N (lane paper default, "
                  "in_degree=None); w=J*sqrt(N) with kernel 1/sqrt(N) normalization; "
@@ -571,6 +575,8 @@ def grid_cells() -> list[dict]:
                                 "recording": recording, "seeds": list(GRID_SEEDS),
                                 "duration_ms": GRID_DURATION_MS, "dt_ms": GRID_DT_MS,
                             })
+                            if (model, n) in GRID_NOT_RUN:
+                                cells[-1]["not_run"] = GRID_NOT_RUN[(model, n)]
     return cells
 
 
@@ -590,7 +596,7 @@ def _receipt_files(receipt_dir: Path, plan_path: Path) -> list[str]:
     return sorted(p.name for p in receipt_dir.glob("*.json") if p.name not in skip)
 
 
-_MANIFEST_KEYS = ("prereg_sha256", "plan_sha256", "cells", "missing", "n_cells", "n_present")
+_MANIFEST_KEYS = ("prereg_sha256", "plan_sha256", "cells", "missing", "not_run", "n_cells", "n_present")
 _CELL_KEYS = ("cell_id", "receipt", "sha256")
 
 
@@ -613,14 +619,20 @@ def write_manifest(receipt_dir: Path, plan_path: Path) -> dict:
     plan = json.loads(plan_bytes)
     plan_cells = plan["cells"]
     receipt_of = {c["cell_id"]: Path(c["receipt"]).name for c in plan_cells}
+    not_run_ids = {c["cell_id"] for c in plan_cells if c.get("not_run")}
     strays = sorted(set(_receipt_files(receipt_dir, plan_path))
                     - set(receipt_of.values()))
     if strays:
         raise ValueError(f"stray receipt(s) not in plan {plan_path.name}: {', '.join(strays)}")
-    cells, missing = [], []
+    cells, missing, not_run = [], [], []
     for cid in sorted(receipt_of):
         name = receipt_of[cid]
         path = receipt_dir / name
+        if cid in not_run_ids:
+            if path.is_file():
+                raise ValueError(f"receipt for a not-run cell: {name}")
+            not_run.append(cid)
+            continue
         if not path.is_file():
             missing.append(cid)
             continue
@@ -632,7 +644,7 @@ def write_manifest(receipt_dir: Path, plan_path: Path) -> dict:
                       "bytes": len(data), "status": rec.get("status")})
     # The prereg the grid was planned under (recorded in the plan), not the file as it is now.
     manifest = {"prereg_sha256": plan["prereg_sha256"], "plan_sha256": _sha256_bytes(plan_bytes),
-                "git_sha": _git_sha(), "cells": cells, "missing": missing,
+                "git_sha": _git_sha(), "cells": cells, "missing": missing, "not_run": not_run,
                 "n_cells": len(receipt_of), "n_present": len(cells)}
     text = json.dumps(manifest, indent=1, sort_keys=True) + "\n"
     (receipt_dir / MANIFEST).write_bytes(text.encode("utf-8"))
@@ -777,7 +789,8 @@ def main() -> int:
             print(p)
         m = _load_manifest(receipt_dir) or {}
         print(f"manifest: cells={m.get('n_cells', 0)} present={m.get('n_present', 0)} "
-              f"missing={len(m.get('missing', []))} problems={len(problems)}")
+              f"missing={len(m.get('missing', []))} not_run={len(m.get('not_run', []))} "
+              f"problems={len(problems)}")
         return 1 if problems else 0
 
     if args.driver:
@@ -792,8 +805,11 @@ def main() -> int:
         print(f"wrote plan {plan_out} ({len(cells)} cells)")
         if args.plan_only:
             return 0
-        ran, skipped = 0, 0
+        ran, skipped, not_run = 0, 0, 0
         for c in cells:
+            if c.get("not_run"):
+                not_run += 1
+                continue
             if Path(c["receipt"]).exists():
                 skipped += 1
                 continue
@@ -806,7 +822,7 @@ def main() -> int:
                    "--dt-ms", str(c["dt_ms"]), "--out", c["receipt"]]
             print(f"{c['cell_id']}: {_run_cell_process(cmd, CELL_TIMEOUT_S)}", flush=True)
             ran += 1
-        print(f"driver done: ran={ran} skipped={skipped}")
+        print(f"driver done: ran={ran} skipped={skipped} not_run={not_run}")
         return 0
 
     if args.cell:
