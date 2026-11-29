@@ -133,7 +133,12 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     construct + compile + (6 + B·[B>1]) runs; f64 ÷ f32 1.34 M1, 1.40 M2; full ≈ off): CPU h per 18 cells M1 1e2/1e3/1e4
     0.05/0.5/24.4, M2 0.05/1.9/188.4 (RSS 16 GB), M3 all 0.55; total 216 h serial. N = 1e5 inferred infeasible
     (M2 RSS and run ~N² 1e3→1e4, so ~1.6 TB; M1 run grew 48× 1e3→1e4, so 17 h (b1, ×48) to 225 h (b32, ×100) per cell). Ruled (Hamm 2026-11-29, option 1): N = 1e5 not run,
-    the rest unchanged (amendment 4; `GRID_NOT_RUN`). Left: the baseline tools' cost, the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
+    the rest unchanged (amendment 4; `GRID_NOT_RUN`). Baseline cost 2026-11-29, inferred (15 smokes, one sample each,
+    100 ms, seed 1; assumed: x10 linear to 1 s, 1 warm-up + 5 seeds, one cell per tool, model and N, Brian2 numpy target (`b1_brian2.py --target` default),
+    which ran M2 N1e3 in 0.29 s against 23.6 s for cython, one sample each): run per 1 s sim at N 1e2/1e3/1e4 brian2
+    M1 1.5/2.1/7.7 s, M2 1.7/2.9/2496 s; NEST M1 0.05/0.5/16.5 s, M2 0.05/11.2/30684 s; Jaxley M3 N 1/10/100
+    3.5/33/329 s. Total ~56 h serial, NEST M2 1e4 ~51 h. B2 + B3 ~272 h serial (cells timed one at a time).
+    Left: the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
     item 13) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
