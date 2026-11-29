@@ -187,7 +187,9 @@ def _stamp_host(receipt: Path, host: dict) -> None:
     """Add the driver's host block to a cell receipt (every tool's receipt passes through the driver)."""
     rec = json.loads(receipt.read_text(encoding="utf-8"))
     rec["host"] = host
-    receipt.write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    tmp = receipt.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    os.replace(tmp, receipt)  # atomic: a crash leaves the old receipt, never a partial one
 
 
 def _receipt_failure(receipt: Path) -> str:
