@@ -80,9 +80,6 @@ def test_release_ci_workflows_match_family_inventory():
     """release_ci.yml, the one hosted workflow, carries every release check family."""
     release_ci_path = ROOT / ".github" / "workflows" / "release_ci.yml"
     assert release_ci_path.exists(), f"Missing {release_ci_path}"
-    assert sorted(p.name for p in WORKFLOWS.glob("*.yml") if p.read_text(encoding="utf-8").count("pytest")) == [
-        "release_ci.yml"
-    ], "a second workflow runs pytest; hosted CI is release_ci.yml only (Hamm 2026-11-28)"
 
     release_ci_steps = [
         m.group(1).strip().strip("'\"")
@@ -476,11 +473,7 @@ def _workflow_job_names(filename: str) -> list[str]:
 
 SUPPORTED_CI_PYTHONS = {"3.11", "3.15"}
 
-# Parsed with regex, not yaml.safe_load: release_ci.yml installs only
-# ".[dev,jaxley]" and pyyaml is declared in the `io` extra, so importing yaml
-# here fails on that runner. Guarding the import with skipif would be worse --
-# a test that disappears when a dependency is absent is the exact defect
-# scripts/check_environment_parity.py exists to catch.
+# Matrix and pin helpers read the raw text; trigger and job wiring checks use yaml (the dev extra carries pyyaml).
 _PY_MATRIX_RE = re.compile(r"^[ 	]*python-version:[ 	]*\[([^\]]*)\][ 	]*$", re.M)
 _PY_PIN_RE = re.compile(r"""^[ 	]*python-version:[ 	]*['"]?(\d+\.\d+)['"]?[ 	]*$""", re.M)
 
@@ -547,9 +540,97 @@ def test_no_test_workflow_pins_a_retired_interpreter():
 
 
 def test_release_ci_jobs_are_the_required_checks():
-    """Required status checks are keyed by job name; protect-main requires release-test (3.11) and (3.15)."""
+    """Required status checks are keyed by job name; protect-main requires release-gate."""
     jobs = _workflow_job_names("release_ci.yml")
-    assert jobs == ["static-docs", "release-test", "paper-lanes", "release-build", "publication"], jobs
+    assert jobs == ["static-docs", "release-test", "paper-lanes", "release-build", "publication", "release-gate"], jobs
+
+
+def _workflow_problems(texts: dict[str, str]) -> list[str]:
+    """Breaks of the hosted-CI ruling (Hamm 2026-11-28) and of release_ci.yml's job wiring."""
+    import yaml
+
+    problems: list[str] = []
+    for name, text in texts.items():
+        doc = yaml.safe_load(text)
+        on = doc.get("on", doc.get(True))  # YAML 1.1 reads a bare `on` key as True
+        on = {on: None} if isinstance(on, str) else dict(on or {})
+        for event in on:
+            if event not in ("push", "pull_request", "workflow_dispatch", "workflow_run", "release"):
+                problems.append(f"{name}: trigger {event!r}")
+        for event in ("push", "pull_request"):
+            if event in on and (on[event] or {}).get("branches") != ["main"]:
+                problems.append(f"{name}: {event} branches {(on[event] or {}).get('branches')!r}, not ['main']")
+        if name != "release_ci.yml" and ("pytest" in text or "run_test_gate.py" in text):
+            problems.append(f"{name}: runs tests; hosted tests live in release_ci.yml only")
+    jobs = yaml.safe_load(texts["release_ci.yml"])["jobs"]
+    if jobs["release-build"].get("needs") != ["static-docs", "release-test"]:
+        problems.append(f"release-build needs {jobs['release-build'].get('needs')!r}")
+    gate = jobs["release-gate"]
+    if gate.get("if") != "always()" or set(gate.get("needs", [])) != set(jobs) - {"release-gate"}:
+        problems.append("release-gate does not always run on every other job")
+    if jobs["release-test"]["strategy"].get("fail-fast") is not False:
+        problems.append("release-test fail-fast is not false")
+    for job_id in ("paper-lanes", "publication"):
+        if jobs[job_id].get("if") != "github.event_name != 'pull_request'":
+            problems.append(f"{job_id} if: {jobs[job_id].get('if')!r}")
+    runs = {
+        step.get("name", ""): str(step.get("run", ""))
+        for job in jobs.values() for step in job["steps"]
+    }
+    for step, command in (
+        ("Lint (ruff)", "ruff check jaxfne/"),
+        ("Docs build (strict)", "mkdocs build --strict"),
+        ("Docs↔code integrity audit", "audit_doc_code_integrity.py --check"),
+        ("Tracked tree-size gate", "check_tree_size.py --check"),
+        ("Fidelity fixes carry a test", "check_fidelity_fix.py --range"),
+        ("Paper lanes", "run_test_gate.py paper-lanes"),
+        ("Publication gate", "run_test_gate.py publication"),
+        ("Every release job passed", '[ "$r" = success ] || exit 1'),
+    ):
+        hits = [run for name, run in runs.items() if name.startswith(step)]
+        if not hits or command not in hits[0]:
+            problems.append(f"step {step!r} does not run {command!r}")
+    return problems
+
+
+def _workflow_texts() -> dict[str, str]:
+    return {p.name: p.read_text(encoding="utf-8") for p in sorted(WORKFLOWS.glob("*.yml"))}
+
+
+def test_hosted_ci_runs_only_toward_a_release():
+    assert _workflow_problems(_workflow_texts()) == []
+
+
+@pytest.mark.parametrize(
+    "name, old, new",
+    [
+        ("release_ci.yml", "  workflow_dispatch:\n", "  workflow_dispatch:\n  schedule:\n    - cron: '0 0 * * *'\n"),
+        ("release_ci.yml", "  push:\n    branches: [main]", "  push:\n    branches: [dev, main]"),
+        ("release_ci.yml", "  pull_request:\n    branches: [main]", "  pull_request:\n    branches: [dev]"),
+        ("dashboard.yml", "    branches: [main]", "    branches: [dev]"),
+        ("release_ci.yml", "    needs: [static-docs, release-test]\n", "    needs: [release-test]\n"),
+        ("release_ci.yml", "fail-fast: false", "fail-fast: true"),
+        ("release_ci.yml", "run: python -m ruff check jaxfne/", "run: true"),
+        ("release_ci.yml", "run: python -m mkdocs build --strict", "run: true"),
+        ("release_ci.yml", "    if: always()\n    needs: [static-docs, release-test, paper-lanes",
+         "    needs: [static-docs, release-test, paper-lanes"),
+        ("release_ci.yml", "    needs: [static-docs, release-test, paper-lanes, release-build, publication]",
+         "    needs: [static-docs, release-test, release-build]"),
+        ("release_ci.yml", "  paper-lanes:\n    runs-on: ubuntu-latest\n    if: github.event_name != 'pull_request'\n",
+         "  paper-lanes:\n    runs-on: ubuntu-latest\n"),
+    ],
+)
+def test_hosted_ci_check_catches_planted_defects(name, old, new):
+    texts = _workflow_texts()
+    assert texts[name].count(old) == 1, f"planted-defect anchor must match once in {name}: {old!r}"
+    texts[name] = texts[name].replace(old, new)
+    assert _workflow_problems(texts), f"planted defect passed: {old!r} -> {new!r}"
+
+
+def test_hosted_ci_check_catches_a_second_test_workflow():
+    texts = _workflow_texts()
+    texts["extra.yml"] = "on:\n  push:\n    branches: [main]\njobs: {}\n# python scripts/run_test_gate.py broad\n"
+    assert _workflow_problems(texts)
 
 
 SUPPORTED_PYTHONS = {"3.11", "3.12", "3.13", "3.14", "3.15"}

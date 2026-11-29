@@ -78,9 +78,13 @@ dispatch, never on a schedule. `dev` passes `scripts/run_test_gate.py broad` loc
 | `paper-lanes` | 3.11 | `run_test_gate.py paper-lanes`; push and dispatch only |
 | `release-build` | 3.11 | one build, manifest, twine check, wheel smoke, `release-dist` artifact; needs `static-docs` and `release-test` |
 | `publication` | 3.11 | figure lock and the publication gate; push and dispatch only |
+| `release-gate` | none | always runs; fails unless every job above passed (paper lanes and publication may skip on a pull request) |
 
-Every job installs `.[dev,viz,jaxley,jnwb]` (paper lanes: without `viz`) for parity with the
-RC gate.
+Test jobs install `.[dev,viz,jaxley,jnwb]` (paper lanes: without `viz`) for parity with the
+RC gate. On dispatch, F3 checks every commit since the last `v*` tag. The repository audit
+families (record integrity, replication, claim ledger, memory and report hygiene, release
+metadata and freeze, vocabulary) run in the local `dev`, `broad` and `rc` gates, not in
+hosted CI.
 
 ## Truth gates on outputs
 
@@ -247,9 +251,9 @@ comparison and cannot compare against itself.
 
 ## Branch protection
 
-`main` requires the status checks `release-test (3.11)` and `release-test (3.15)`. Required
+`main` requires the status check `release-gate`, which covers every release job. Required
 checks are keyed by job name, so one workflow owning every test job leaves no name a second
-run could satisfy; a regression test pins the job list.
+run could satisfy; regression tests pin the job list, the triggers and the job wiring.
 
 `release-test` selects `tests/test_canary_chains.py`: six seeded data-path chains whose spike counts, raster hashes and summaries are frozen in `tests/canary_register.json`, so a red canary means one data path changed its output and the unit tests then localise it.
 

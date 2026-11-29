@@ -79,7 +79,7 @@ signals = jtfne.simulate(model)  # inherits duration/dt/seed from runtime
 ## 6. Verification
 
 - Gates: `dev` (curated architecture), `broad` (`-m "not slow"`), `release` (broad + slow + notebook + strict docs + examples), `rc` (release + parity, build, twine, isolated smoke, attestation). Run them with `python scripts/run_test_gate.py <gate>` (aliases in `Makefile`).
-- Release CI (`release_ci.yml`, Ubuntu): `static-docs` (3.11) → `release-test` (3.11, 3.15; examples on 3.11) → `release-build`; `paper-lanes` and `publication` on push and dispatch. `dev` passes `run_test_gate.py broad` locally; no hosted run on dev.
+- Release CI (`release_ci.yml`, Ubuntu): `static-docs` (3.11) → `release-test` (3.11, 3.15; examples on 3.11) → `release-build`; `paper-lanes` and `publication` on push and dispatch; `release-gate` (always runs, needs all five) is the one required check. `dev` passes `run_test_gate.py broad` locally; no hosted run on dev.
 - Run environment (Hamm 2026-10-13: every agent, every jaxfne run): WSL Ubuntu, venv `~/venv_jaxfne` (Python 3.12, jax CUDA, pytest). From a Windows clone, in Git Bash: `wsl --cd "$(pwd -W)" -- bash -lc 'PYTHONPATH=. ~/venv_jaxfne/bin/python -m pytest -q -p no:cacheprovider <tests>'`; scripts the same way with `python <script>`. Tests and small runs set `JAX_PLATFORMS=cpu`; GPU only for a run claimed in jchat (B5), float32, backend and dtype in its manifest. PCL's numba port and the broad pre-push gate keep their Windows interpreters until a Linux gate run is recorded.
 - Attestations and JUnit land gitignored in `artifacts/attestations/`; a tracked attestation changes the attested SHA. Docs policy: `docs/reference/project/ci_policy.md`.
 

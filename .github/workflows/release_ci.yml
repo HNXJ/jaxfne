@@ -78,11 +78,19 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then base="$PR_BASE_SHA"; else base="$PUSH_BEFORE_SHA"; fi
+          case "$EVENT_NAME" in
+            pull_request) base="$PR_BASE_SHA" ;;
+            push) base="$PUSH_BEFORE_SHA" ;;
+            # A release candidate: every commit since the last release tag.
+            *) base="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null)" ;;
+          esac
           if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             python scripts/check_fidelity_fix.py --range "$base..$GITHUB_SHA"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "dispatch: no release tag to diff from; F3 cannot run" >&2
+            exit 1
           else
-            echo "no base commit in the clone (dispatch or first push): F3 not run"
+            echo "no base commit in the clone (first push): F3 not run"
           fi
 
   release-test:
@@ -261,3 +269,25 @@ jobs:
           name: figure-env-freeze
           path: figure_env_freeze.txt
           if-no-files-found: error
+
+  # The one required check for main: it always runs and fails unless every release job
+  # passed. paper-lanes and publication may skip only on a pull request, where they do not run.
+  release-gate:
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [static-docs, release-test, paper-lanes, release-build, publication]
+    steps:
+      - name: Every release job passed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          STATIC: ${{ needs.static-docs.result }}
+          TEST: ${{ needs.release-test.result }}
+          LANES: ${{ needs.paper-lanes.result }}
+          BUILD: ${{ needs.release-build.result }}
+          PUBLICATION: ${{ needs.publication.result }}
+        run: |
+          echo "static-docs=$STATIC release-test=$TEST paper-lanes=$LANES release-build=$BUILD publication=$PUBLICATION"
+          for r in "$STATIC" "$TEST" "$BUILD"; do [ "$r" = success ] || exit 1; done
+          for r in "$LANES" "$PUBLICATION"; do
+            [ "$r" = success ] || { [ "$EVENT_NAME" = pull_request ] && [ "$r" = skipped ]; } || exit 1
+          done

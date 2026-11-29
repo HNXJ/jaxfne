@@ -553,7 +553,7 @@ def test_reused_legs_are_the_release_ci_matrix():
 
 def test_reusable_families_are_release_ci_pytest_sweeps_only():
     assert set(rtg.RELEASE_CI_REUSABLE_FAMILIES) <= rtg.RELEASE_CI_GATE_FAMILIES
-    assert "pytest_lanes" not in rtg.RELEASE_CI_REUSABLE_FAMILIES, "Release CI runs no paper lanes"
+    assert "pytest_lanes" not in rtg.RELEASE_CI_REUSABLE_FAMILIES, "paper lanes produce no JUnit for reuse"
     assert "junit_parity" not in rtg.RELEASE_CI_REUSABLE_FAMILIES
 
 
