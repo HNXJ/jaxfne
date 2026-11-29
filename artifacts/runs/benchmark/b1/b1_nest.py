@@ -276,7 +276,9 @@ def run_cell(spec: dict) -> dict:
     model_id = spec["model"]
     n = int(spec["n"])
     dtype = spec.get("dtype", "float64")
-    recording = spec.get("recording", "off")
+    recording = spec.get("recording", "off")  # spikes only, no V: Brian2's "off" level
+    if recording != "off":
+        raise ValueError(f"NEST records spikes only (recording 'off'), got {recording!r}")
     seeds = [int(s) for s in spec["seeds"]]
     duration_ms = float(spec.get("duration_ms", GRID_DURATION_MS))
     dt_ms = float(spec.get("dt_ms", GRID_DT_MS))

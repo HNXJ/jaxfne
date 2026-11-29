@@ -160,7 +160,9 @@ def run_cell(spec: dict) -> dict:
         raise ValueError(f"unknown model {model_id!r} (want M3)")
     n = int(spec["n"])
     dtype = spec.get("dtype", "float32")
-    recording = spec.get("recording", "off")
+    recording = spec.get("recording", "full")  # V of every cell is recorded; spikes are read from it
+    if recording != "full":
+        raise ValueError(f"Jaxley records V of every cell (recording 'full'), got {recording!r}")
     seeds = [int(s) for s in spec["seeds"]]
     duration_ms = float(spec.get("duration_ms", GRID_DURATION_MS))
     dt_ms = float(spec.get("dt_ms", GRID_DT_MS))

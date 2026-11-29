@@ -498,7 +498,8 @@ def test_baseline_plan_cells():
     assert all(c["device"] == "cpu" and c["seeds"] == H.GRID_SEEDS for c in cells)
     assert {c["dtype"] for c in cells if c["tool"] != "jaxley"} == {"float64"}
     assert {c["dtype"] for c in by_tool["jaxley"]} == {"float32"}  # Jaxley solves float32 (b1_jaxley.py)
-    assert {c["recording"] for c in by_tool["nest"] + by_tool["jaxley"]} == {"off"}  # as their receipts record
+    assert {c["recording"] for c in by_tool["nest"]} == {"off"}  # spikes only (b1_nest.py)
+    assert {c["recording"] for c in by_tool["jaxley"]} == {"full"}  # V of every cell (b1_jaxley.py)
     marked = [c for c in cells if c.get("not_run")]
     assert len(marked) == 8 and {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000)}
 

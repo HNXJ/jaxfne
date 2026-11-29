@@ -82,11 +82,21 @@ def test_nest_m2():
     check_receipt(rec)
 
 
+def test_baselines_refuse_recording_they_do_not_run():
+    from b1_nest import run_cell as nest_cell
+    with pytest.raises(ValueError, match="spikes only"):
+        nest_cell({"model": "M1", "n": 100, "recording": "full", "seeds": [7]})
+    pytest.importorskip("jaxley")
+    from b1_jaxley import run_cell as jaxley_cell
+    with pytest.raises(ValueError, match="V of every cell"):
+        jaxley_cell({"model": "M3", "n": 1, "recording": "off", "seeds": [7]})
+
+
 def test_jaxley_m3():
     pytest.importorskip("jaxley")
     from b1_jaxley import run_cell
     rec = run_cell({"model": "M3", "n": 1, "dtype": "float32",
-                    "recording": "off", "seeds": [7, 8],
+                    "recording": "full", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.025})
     check_receipt(rec)
     # Jaxley's agreement rate shares the per-seed formula; check against spikes / (n * t) from the receipt.

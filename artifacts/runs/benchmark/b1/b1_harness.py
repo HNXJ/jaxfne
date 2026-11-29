@@ -583,7 +583,9 @@ def grid_cells() -> list[dict]:
 
 # Baselines (B3): CPU, each tool's default precision (prereg: Brian2 and NEST float64, Jaxley solves float32);
 # Brian2 numpy target at every recording level so each
-# jaxfne recording pairs with a Brian2 reference of the same recording; NEST and Jaxley record spikes only.
+# jaxfne recording pairs with a Brian2 reference of the same recording. Fixed per tool (the scripts refuse
+# others): NEST "off" (spikes only, as Brian2 "off"), Jaxley "full" (V of every cell, spikes read from it).
+BASELINE_RECORDING = {"nest": "off", "jaxley": "full"}
 BASELINE_TOOLS = {"brian2": ("M1", "M2"), "nest": ("M1", "M2"), "jaxley": ("M3",)}
 BASELINE_SCRIPT = {"brian2": "b1_brian2.py", "nest": "b1_nest.py", "jaxley": "b1_jaxley.py"}
 
@@ -593,7 +595,7 @@ def baseline_cells() -> list[dict]:
     for tool, models in BASELINE_TOOLS.items():
         for model in models:
             for n in GRID_MODELS[model]:
-                for recording in (GRID_RECORDING if tool == "brian2" else ["off"]):  # NEST, Jaxley receipts: "off"
+                for recording in (GRID_RECORDING if tool == "brian2" else [BASELINE_RECORDING[tool]]):
                     c = {"cell_id": f"{tool}_{model}_N{n}" + (f"_{recording}" if tool == "brian2" else ""),
                          "tool": tool, "model": model, "n": n,
                          "dtype": "float32" if tool == "jaxley" else "float64", "device": "cpu",
