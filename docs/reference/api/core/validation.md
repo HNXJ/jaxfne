@@ -252,7 +252,9 @@ solver that now exists, `jaxfne.fields.experimental_poisson_1d`, is documented i
 - `validate_poisson_field_arrays(...)` (`:942`)
 - `build_poisson_admissibility_report(...) -> dict` (`:988`): assembles the above into one report. Each
   validator returns `None` for missing evidence (not evaluated); `admissibility_status` is `admissible` only when
-  every gate passed, `not_admissible` when any failed, else `incomplete`.
+  every gate passed, `not_admissible` when any failed, else `incomplete`. `boundary_condition` and
+  `solver_manifest` (the manifest `experimental_poisson_1d` returns) are required: the declared condition must be
+  in `SUPPORTED_POISSON_BOUNDARY_CONDITIONS` (`mean_zero_neumann`) and equal the manifest's, else `ValueError`.
 
 ## Basis Spec Validation
 

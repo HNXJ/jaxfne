@@ -34,6 +34,20 @@ possible future change.
   omitted); a report never asserts a condition nobody declared; (2) default `"mean_zero_neumann"`, the implemented
   one; (3) default None, recorded as undeclared. Each needs a red-first test and review.
 - Closes when: a ruling is recorded and its test passes.
+- Ruling (Hamm 2026-11-29): option 1, production repair authorized. Missing, `dirichlet` (no verified solver),
+  unknown, and a declaration that disagrees with the solver are refused; the declaration is validated against the
+  solver's configuration or a verified solver receipt, never inferred from a caller's free-form string.
+- Applied 2026-11-29 (pending broad gate and review): `boundary_condition` and a new `solver_manifest` (the
+  manifest `experimental_poisson_1d` returns) are required keyword arguments (`TypeError` when omitted). The
+  declared condition must be in `SUPPORTED_POISSON_BOUNDARY_CONDITIONS` (`mean_zero_neumann`), the manifest must
+  carry `field_solver_status == "experimental_pde_solver"`, and its `boundary_condition` must equal the
+  declaration (`ValueError` otherwise). The manifest is the solver's own output; nothing signs it, so a
+  hand-written manifest with those two keys passes (inferred limit). Callers: 19 report calls in
+  `tests/test_poisson_admissibility_v0215.py` now report on a real solve (`_report` helper);
+  `test_report_metadata_fields` passed `"dirichlet"` and now passes `"mean_zero_neumann"`; 13 new refusal and
+  acceptance tests, red before the change. Docs: the internal guide's example and `validation.md`. No production
+  caller; no stored receipt holds a report (none found by grep), so no historical receipt changes. Gauge not in
+  scope (default `mean_zero` already matches the solver). Changelog fragment: task-changelogfrag.
 
 ### P-076
 

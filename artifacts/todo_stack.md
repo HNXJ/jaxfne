@@ -181,7 +181,8 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     sources and negative-scale homogeneity), the P-070 fragment (`experimental_poisson_1d` refuses a `boundary` other
     than `mean_zero_neumann` and a `gauge` other than `mean_zero`) and the P-072 fragment (`meg_proxy_probe` refuses an
     `orientation_convention` other than `"declared"`; D6 note: `run_observation_suite`'s `meg_relative` channel is the
-    EEG leadfield with random sign flips, label unchanged); 6 new files, so after the 474c4065 bundle deletion
+    EEG leadfield with random sign flips, label unchanged) and the P-077 fragment (`build_poisson_admissibility_report`
+    requires `boundary_condition` and `solver_manifest`; the `"dirichlet"` default is gone); 7 new files, so after the 474c4065 bundle deletion
     (O-BUDGET; tree at 2825 of `budget_files` 2825). Closes when: the dry-run prints the section; P-072 closes with it.
 
 23. T-R28 [A] Hamm's 2026-10-28 rulings left: dashboard P1 then P2 (moved to 0.5.11 with F6, Hamm 2026-11-23; ruling text not in the repo,

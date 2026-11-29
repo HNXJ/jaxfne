@@ -10,7 +10,7 @@ source conservation, gauge/boundary metadata, and JSON-safe field admissibility 
 from __future__ import annotations
 
 import math
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 import jax.numpy as jnp
 import numpy as np
@@ -1020,6 +1020,30 @@ def _gate_verdict(passed: Optional[bool]) -> dict[str, Any]:
     return {"passed": passed, "evaluated": passed is not None, "verdict": verdict}
 
 
+# P-077 (Hamm 2026-11-29): the boundary conditions a solver implements; experimental_poisson_1d refuses all others.
+SUPPORTED_POISSON_BOUNDARY_CONDITIONS = ("mean_zero_neumann",)
+
+
+def _checked_boundary_condition(boundary_condition: Any, solver_manifest: Any) -> str:
+    """The declared boundary condition, refused unless supported and equal to the one the solver's manifest records."""
+    if boundary_condition not in SUPPORTED_POISSON_BOUNDARY_CONDITIONS:
+        raise ValueError(
+            f"boundary_condition must be one of {SUPPORTED_POISSON_BOUNDARY_CONDITIONS} (the conditions a solver "
+            f"implements), got {boundary_condition!r}"
+        )
+    if not isinstance(solver_manifest, Mapping) or solver_manifest.get("field_solver_status") != "experimental_pde_solver":
+        raise ValueError(
+            "solver_manifest must be the manifest returned by experimental_poisson_1d "
+            "(field_solver_status 'experimental_pde_solver')"
+        )
+    if solver_manifest.get("boundary_condition") != boundary_condition:
+        raise ValueError(
+            f"declared boundary_condition {boundary_condition!r} disagrees with the solver manifest's "
+            f"{solver_manifest.get('boundary_condition')!r}"
+        )
+    return boundary_condition
+
+
 def build_poisson_admissibility_report(
     *,
     conductivity: Optional[Any] = None,
@@ -1033,7 +1057,8 @@ def build_poisson_admissibility_report(
     n_iterations: Optional[int] = None,
     converged: bool = False,
     gauge: str = "mean_zero",
-    boundary_condition: str = "dirichlet",
+    boundary_condition: str,
+    solver_manifest: Mapping[str, Any],
     csd_sign_convention: str = "positive_equals_extracellular_source",
 ) -> dict[str, Any]:
     """Build a Poisson solver admissibility report for v0.2.15+.
@@ -1070,8 +1095,12 @@ def build_poisson_admissibility_report(
         Whether solver converged (default False).
     gauge : str, optional
         Gauge condition applied (default 'mean_zero').
-    boundary_condition : str, optional
-        Boundary condition type (default 'dirichlet').
+    boundary_condition : str
+        Boundary condition the solver implemented; required, no default. Must be in
+        ``SUPPORTED_POISSON_BOUNDARY_CONDITIONS`` and equal ``solver_manifest["boundary_condition"]``, else
+        ``ValueError``.
+    solver_manifest : Mapping
+        Manifest returned by ``experimental_poisson_1d`` for the solve this report describes; required.
     csd_sign_convention : str, optional
         CSD sign convention (default 'positive_equals_extracellular_source').
 
@@ -1083,6 +1112,7 @@ def build_poisson_admissibility_report(
         ``admissibility_status`` is ``admissible`` iff every gate passed, ``not_admissible`` if any gate
         failed, else ``incomplete``.
     """
+    boundary_condition = _checked_boundary_condition(boundary_condition, solver_manifest)
     cond_spd, cond_msg = validate_poisson_spd_conductivity(conductivity)
 
     cons_ok, cons_msg, cons_residual = validate_poisson_source_conservation(

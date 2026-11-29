@@ -8,6 +8,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from jaxfne.fields.solvers import experimental_poisson_1d
 from jaxfne.validation import (
     build_poisson_admissibility_report,
     validate_poisson_field_arrays,
@@ -15,6 +16,17 @@ from jaxfne.validation import (
     validate_poisson_source_conservation,
     validate_poisson_spd_conductivity,
 )
+
+
+# P-077 (Hamm 2026-11-29): the report needs the declared boundary condition and the manifest of the solve it
+# describes; these tests report on a real experimental_poisson_1d solve.
+_, _, _SOLVER_MANIFEST = experimental_poisson_1d(jnp.array([1.0, -1.0, 0.0, 0.0, 0.0]), 1.0, 0.1)
+
+
+def _report(**kw):
+    kw.setdefault("boundary_condition", "mean_zero_neumann")
+    kw.setdefault("solver_manifest", _SOLVER_MANIFEST)
+    return build_poisson_admissibility_report(**kw)
 
 
 class TestPoissonSPDConductivity:
@@ -169,26 +181,26 @@ class TestPoissonGaugeCondition:
 
     def test_gauge_gate_flag_differs_for_missing_and_satisfied_mean(self):
         """P-071 D5 regression: missing evidence is NOT_EVALUATED, a zero mean is PASS."""
-        missing = build_poisson_admissibility_report(mean_potential=None)["gates"]["gauge_condition"]
-        zero = build_poisson_admissibility_report(mean_potential=0.0)["gates"]["gauge_condition"]
+        missing = _report(mean_potential=None)["gates"]["gauge_condition"]
+        zero = _report(mean_potential=0.0)["gates"]["gauge_condition"]
         assert zero["passed"] is True and zero["verdict"] == "PASS", "fixture: a zero mean must satisfy the gauge"
         assert missing["passed"] is None and missing["evaluated"] is False
         assert missing["verdict"] == "NOT_EVALUATED"
 
     def test_report_without_solution_evidence_is_not_admissible(self):
         """P-071 regression: a conductivity alone reads incomplete, not admissible."""
-        full = build_poisson_admissibility_report(
+        full = _report(
             conductivity=jnp.eye(3), integrated_source=1.0, integrated_boundary_flux=-1.0, mean_potential=0.0,
             phi_e=jnp.zeros((4, 4)), J_e=jnp.zeros((4, 4, 3)), CSD=jnp.zeros((4, 4)),
         )
         assert full["admissibility_status"] == "admissible", "fixture: full evidence must be admissible"
-        bare = build_poisson_admissibility_report(conductivity=jnp.eye(3))
+        bare = _report(conductivity=jnp.eye(3))
         assert bare["gates"]["conductivity_spd"]["passed"] is True, "fixture: the conductivity must be SPD"
         assert bare["admissibility_status"] == "incomplete"
 
     def test_report_failure_wins_over_missing_evidence(self):
         """P-071: a demonstrated violation reads not_admissible even with other gates not evaluated."""
-        report = build_poisson_admissibility_report(conductivity=jnp.eye(3), mean_potential=0.5)
+        report = _report(conductivity=jnp.eye(3), mean_potential=0.5)
         gates = report["gates"]
         assert gates["gauge_condition"]["verdict"] == "FAIL"
         assert gates["source_conservation"]["verdict"] == "NOT_EVALUATED"
@@ -196,7 +208,7 @@ class TestPoissonGaugeCondition:
 
     def test_report_without_any_evidence_is_incomplete(self):
         """P-071: no conductivity is NOT_EVALUATED (before 2026-11-29 it failed the SPD gate)."""
-        report = build_poisson_admissibility_report()
+        report = _report()
         assert report["gates"]["conductivity_spd"]["verdict"] == "NOT_EVALUATED"
         assert report["admissibility_status"] == "incomplete"
 
@@ -255,7 +267,7 @@ class TestPoissonAdmissibilityReport:
     def test_report_all_gates_pass(self):
         """All gates pass → admissible, but v0.2.15 never allows physical amplitude claims."""
         sigma = jnp.eye(3)
-        report = build_poisson_admissibility_report(
+        report = _report(
             conductivity=sigma,
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
@@ -276,7 +288,7 @@ class TestPoissonAdmissibilityReport:
     def test_report_one_gate_fails(self):
         """One gate fails → not admissible."""
         sigma_bad = jnp.array([[1.0, 0.0], [0.0, -0.1]])
-        report = build_poisson_admissibility_report(
+        report = _report(
             conductivity=sigma_bad,
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
@@ -288,7 +300,7 @@ class TestPoissonAdmissibilityReport:
 
     def test_report_json_safe(self):
         """Report is JSON-serializable."""
-        report = build_poisson_admissibility_report(
+        report = _report(
             conductivity=jnp.eye(3),
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
@@ -299,7 +311,7 @@ class TestPoissonAdmissibilityReport:
 
     def test_report_required_fields(self):
         """Report has all required fields."""
-        report = build_poisson_admissibility_report()
+        report = _report()
         assert "diagnostic_kind" in report
         assert "admissibility_status" in report
         assert "gates" in report
@@ -309,7 +321,7 @@ class TestPoissonAdmissibilityReport:
 
     def test_report_gates_subfields(self):
         """Each gate has required subfields."""
-        report = build_poisson_admissibility_report(
+        report = _report(
             conductivity=jnp.eye(3),
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
@@ -324,11 +336,11 @@ class TestPoissonAdmissibilityReport:
 
     def test_report_metadata_fields(self):
         """Solver metadata is complete."""
-        report = build_poisson_admissibility_report(
+        report = _report(
             solver_residual_l2=1e-7,
             n_iterations=200,
             converged=True,
-            boundary_condition="dirichlet",
+            boundary_condition="mean_zero_neumann",  # was "dirichlet": now refused (P-077)
             gauge="mean_zero",
             csd_sign_convention="positive_equals_extracellular_source",
         )
@@ -342,7 +354,7 @@ class TestPoissonAdmissibilityReport:
 
     def test_report_v0215_note(self):
         """Report includes v0.2.15 note about specification."""
-        report = build_poisson_admissibility_report()
+        report = _report()
         assert "v0215_note" in report
         assert "specification" in report["v0215_note"]
 
@@ -354,7 +366,7 @@ class TestPoissonAdmissibilityReport:
         Only v0.2.16+ (with actual solver + calibration) may allow this.
         """
         # Even with perfect gates, still false
-        report_perfect = build_poisson_admissibility_report(
+        report_perfect = _report(
             conductivity=jnp.eye(2),
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
@@ -369,7 +381,7 @@ class TestPoissonAdmissibilityReport:
             "v0.2.15: must never allow physical amplitude claims (no solver yet)"
 
         # With failed gates, also false
-        report_failed = build_poisson_admissibility_report(
+        report_failed = _report(
             conductivity=jnp.array([[1.0, 0.0], [0.0, -0.1]]),
         )
         assert report_failed["admissibility_status"] == "not_admissible"
@@ -398,7 +410,7 @@ class TestPoissonIntegration:
         src_integral = 0.5
         flux_integral = -0.5
 
-        report = build_poisson_admissibility_report(
+        report = _report(
             conductivity=sigma,
             integrated_source=src_integral,
             integrated_boundary_flux=flux_integral,
@@ -428,7 +440,7 @@ class TestPoissonIntegration:
         results = validate_poisson_field_arrays(phi_e=phi_nan)
         assert not results["finite_phi_e"]
         # Report reflects this
-        report = build_poisson_admissibility_report(phi_e=phi_nan)
+        report = _report(phi_e=phi_nan)
         assert not report["gates"]["field_finiteness"]["passed"]
 
 
@@ -449,13 +461,13 @@ class TestPoissonEdgeCases:
     ])
     def test_nonfinite_evidence_fails_its_gate(self, kw, gate):
         """P-071 review: a nonfinite value is an evaluated failure, never a pass (NaN comparisons are False)."""
-        report = build_poisson_admissibility_report(**kw)
+        report = _report(**kw)
         assert report["gates"][gate]["verdict"] == "FAIL"
         assert report["admissibility_status"] == "not_admissible"
 
     def test_nan_and_empty_evidence_is_not_admissible(self):
         """The review's probe: NaN source and mean with empty arrays read admissible before the fix."""
-        report = build_poisson_admissibility_report(
+        report = _report(
             conductivity=jnp.eye(3), integrated_source=np.nan, integrated_boundary_flux=-1.0,
             mean_potential=np.nan, phi_e=jnp.array([]), J_e=jnp.array([]), CSD=jnp.array([]),
         )
@@ -502,3 +514,38 @@ class TestPoissonEdgeCases:
         is_conserved, msg, residual = validate_poisson_source_conservation(src, flux)
         assert not is_conserved
         assert residual > 0.99
+
+
+class TestPoissonReportBoundaryCondition:
+    """P-077 (Hamm 2026-11-29): the report states the boundary condition the solver implemented, checked
+    against the solver's manifest; it never defaults one."""
+
+    def test_declared_boundary_matching_the_solver_is_recorded(self):
+        report = build_poisson_admissibility_report(boundary_condition="mean_zero_neumann",
+                                                    solver_manifest=_SOLVER_MANIFEST)
+        assert report["solver_metadata"]["boundary_condition"] == "mean_zero_neumann"
+
+    @pytest.mark.parametrize("missing", ["boundary_condition", "solver_manifest"])
+    def test_missing_declaration_or_manifest_is_refused(self, missing):
+        kw = {"boundary_condition": "mean_zero_neumann", "solver_manifest": _SOLVER_MANIFEST}
+        del kw[missing]
+        with pytest.raises(TypeError, match=missing):
+            build_poisson_admissibility_report(**kw)
+
+    @pytest.mark.parametrize("bc", ["dirichlet", "neumann", "", "MEAN_ZERO_NEUMANN"])
+    def test_unimplemented_or_unknown_boundary_is_refused(self, bc):
+        with pytest.raises(ValueError, match="boundary_condition"):
+            build_poisson_admissibility_report(boundary_condition=bc, solver_manifest=_SOLVER_MANIFEST)
+
+    def test_declaration_disagreeing_with_the_solver_is_refused(self):
+        other = {**_SOLVER_MANIFEST, "boundary_condition": "dirichlet"}
+        with pytest.raises(ValueError, match="disagrees"):
+            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann", solver_manifest=other)
+
+    @pytest.mark.parametrize("manifest", [
+        {}, {"boundary_condition": "mean_zero_neumann"}, "mean_zero_neumann", None,
+        {"field_solver_status": "declared_metadata_only", "boundary_condition": "mean_zero_neumann"},
+    ])
+    def test_manifest_not_from_the_solver_is_refused(self, manifest):
+        with pytest.raises(ValueError, match="solver_manifest"):
+            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann", solver_manifest=manifest)
