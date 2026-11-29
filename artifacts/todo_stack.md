@@ -131,7 +131,8 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 18. T-87 [A] F4 scored benchmark across N, CPU only (checklist B2 and B3, 7 pts; the GPU half moved with task-gpunondet
     2026-11-25). Status 2026-11-28: manifest writer (`b1_harness.py --manifest`), the 20% reference check
     (`--check-validity`, amendment 3), seed-mean E rates in all four tools, the M1 timed-seed fix and the baseline venv
-    `~/.venvs/b3` (brian2 2.11.0, NEST 3.10.0) are in. Left: the `budget_files` raise for the cell receipts (§10.3
+    `~/.venvs/b3` (brian2 2.11.0, NEST 3.10.0, pytest) are in (eeb1fd34). Left: a cost estimate from timed smokes per
+    tool and model, the baseline cells in the plan/manifest, the `budget_files` raise for the cell receipts (§10.3
     item 13) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
