@@ -209,7 +209,8 @@ possible future change.
   verified setting; GPU run not done). Residual, not changed (outside the ruling): `validate_poisson_spd_conductivity`
   passes a zero matrix (min eigenvalue 0 ≥ −tol, semidefinite) and false-fails a batched (k,2,2) input (`.T` swaps
   the wrong axes).
-- Expected: closes when the broad gate passes and the review accepts.
+- Resolution 2026-11-29: closed at e7946910 (broad gate at f9f91973 0 failed, affected tests after it pass; reviews
+  ACCEPT). Closed-batch move waits on the file budget (O-BUDGET ruling, `state.md`).
 
 ### P-070
 

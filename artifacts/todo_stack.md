@@ -143,11 +143,13 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     72 h. Left: the `budget_files` raise for the cell receipts (§10.3 item 13; jaxfne CPU 162 run cells + baselines 27,
     plus plans and manifests) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
-    Run plan 2026-11-29 (costs above, inferred; not authorized to start). Mandatory: every prereg cell except
+    Ruled (Hamm 2026-11-29): N-first serial; stage 1 (N ≤ 1e3) authorized, then re-cost and review before N = 1e4;
+    no concurrent cells; the full campaign not authorized. Driver change in (f9f91973..e7946910); stage 1 launched at
+    e7946910 (state.md). Run plan 2026-11-29 (costs above, inferred). Mandatory: every prereg cell except
     `GRID_NOT_RUN` (jaxfne CPU 162, baselines 27); no optional cells. Smokes: done (21 + 15); one more 100 ms
     smoke per driver at the candidate SHA before the full run. Order: N ≤ 1e3 cells first (jaxfne ≈ 3 h, baselines
     < 1 h, so the whole small-N grid is checked inside a day), then N = 1e4 (jaxfne M1 24 h, M2 188 h; NEST M2 51 h
-    in one cell). The driver runs plan order, so this needs an N-ascending run order (harness change, reviewed).
+    in one cell).
     Checkpoint: one receipt per cell; a rerun skips cells with receipts; per-cell timeout 72 h. Stopping rules: a
     cell over 2x its estimate, a validity failure (`--check-validity`) or a nonfinite metric stops the run for
     re-costing; a timeout is recorded, not retried silently. Parallelism: the prereg names no concurrency rule and the
