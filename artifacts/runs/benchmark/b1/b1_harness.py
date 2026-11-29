@@ -12,6 +12,7 @@ Usage:
     python b1_harness.py --driver [--receipt-dir DIR] [--plan-only]
     python b1_harness.py --manifest [--receipt-dir DIR] [--plan-out PLAN]
     python b1_harness.py --check-manifest [--receipt-dir DIR] [--plan-out PLAN]
+    python b1_harness.py --check-validity [--receipt-dir DIR] [--baseline-dir DIR ...]
 
 ``--cell`` runs one warm-up then the timed seeds in this process and writes
 one receipt JSON. ``--driver`` writes the prereg grid to a plan JSON and runs
@@ -25,6 +26,7 @@ import dataclasses
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import platform
 import subprocess
@@ -217,6 +219,26 @@ def _agreement(spikes, pops: dict, duration_ms: float) -> dict:
             "total_spikes": int(arr.sum()), "n_steps": int(arr.shape[0])}
 
 
+def _e_rate(spikes, cols, duration_ms: float) -> float:
+    """Mean rate (Hz) of the columns `cols` of a (steps, N) spike raster; 0.0 when cols is empty."""
+    import numpy as np
+
+    t_s = float(duration_ms) / 1000.0
+    if not len(cols) or t_s <= 0:
+        return 0.0
+    return float(np.asarray(spikes)[:, cols].sum() / (len(cols) * t_s))
+
+
+def _validity_block(agreement: dict, e_rate: float, valid: bool, seed_rates: list) -> dict:
+    """Receipt validity: the in-cell check plus the per-seed E rates the reference check reads."""
+    return {"spikes_gt_zero": bool(agreement["total_spikes"] > 0),
+            "mean_E_rate_hz": e_rate, "valid": valid,
+            "seed_E_rates_hz": [float(r) for r in seed_rates],
+            "mean_E_rate_seeds_hz": float(sum(seed_rates) / len(seed_rates)) if seed_rates else 0.0,
+            "note": "valid = in-cell check (last seed); the 20%-vs-reference check "
+                    "(amendment 3) reads mean_E_rate_seeds_hz through --check-validity"}
+
+
 def _build_M1(n: int, dtype: str, build_seed: int, duration_ms: float, dt_ms: float):
     """Brunel 2000 SI-regime network from the frozen lane builder (point D)."""
     import jaxfne as J
@@ -242,8 +264,9 @@ def _build_M1(n: int, dtype: str, build_seed: int, duration_ms: float, dt_ms: fl
 
     def make_sim(seed: int, recording: str):
         rec_s, rec_f = RECORD_FLAGS[recording]
-        return dataclasses.replace(base, seed=int(seed), record_sources=rec_s,
-                                   record_fields=rec_f)
+        # The drive dict carries its own seed (the build seed); each timed seed must reach it.
+        return dataclasses.replace(base, seed=int(seed), record_sources=rec_s, record_fields=rec_f,
+                                   poisson_drive={**base.poisson_drive, "seed": int(seed)})
 
     return model, make_sim, M1_SCALE_RULE
 
@@ -391,18 +414,19 @@ def run_cell(spec: dict) -> dict:
             _run_M3(n, dtype, warmup_seed, n_steps, dt_ms, recording)
             t_warm = time.perf_counter() - t0
             construct_s = 0.0
-            run_s, last = [], None
+            pops = {"cell": list(range(n))}
+            run_s, last, seed_rates = [], None, []
             for s in seeds:
                 t0 = time.perf_counter()
                 last = _run_M3(n, dtype, s, n_steps, dt_ms, recording)
                 run_s.append(time.perf_counter() - t0)
+                seed_rates.append(_e_rate(last[0], pops["cell"], duration_ms))
             t0 = time.perf_counter()
             spikes_np = np.asarray(last[0])
             v_np = (np.asarray(last[1]) if last[1] is not None
                     else np.zeros((n_steps, n)))
             get_s = time.perf_counter() - t0
             sources_np = None
-            pops = {"cell": list(range(n))}
             notes.append("M3 OU noise (tau 20 ms, sigma 0.05 unscaled nominal; "
                          "realized std ~0.05 uA/cm2, unscaled vs 1000x scaled 50 uA/cm2) keyed per seed; "
                          "warm-up doubles as the compile probe (eager kernel)")
@@ -420,7 +444,8 @@ def run_cell(spec: dict) -> dict:
             wsignals = model.simulate(warm_sim)
             _block_signals(wsignals)
             t_warm = time.perf_counter() - t0
-            run_s, last_signals = [], None
+            pops = _pop_ids(model, model_id, n)
+            run_s, last_signals, seed_rates = [], None, []
             for s in seeds:
                 sim = make_sim(s, recording)
                 t0 = time.perf_counter()
@@ -428,8 +453,8 @@ def run_cell(spec: dict) -> dict:
                 _block_signals(sig)
                 run_s.append(time.perf_counter() - t0)
                 last_signals = sig
+                seed_rates.append(_e_rate(sig.spikes, pops.get("E", []), duration_ms))
             spikes_np, v_np, sources_np, get_s = _host_signals(last_signals)
-            pops = _pop_ids(model, model_id, n)
             notes.append("construct covers lane build_spec + construct; timed sims "
                          "share the one model (wiring seed fixed)")
 
@@ -491,10 +516,7 @@ def run_cell(spec: dict) -> dict:
                            "note": "device_put of a zeros (steps,N) probe + "
                                    "host copy of the last timed run's outputs"},
             "numerical_agreement": agreement,
-            "validity": {"spikes_gt_zero": bool(agreement["total_spikes"] > 0),
-                         "mean_E_rate_hz": e_rate, "valid": valid,
-                         "note": "in-harness check only; the prereg 20%-vs-reference "
-                                 "comparison needs the baseline tools"},
+            "validity": _validity_block(agreement, e_rate, valid, seed_rates),
             "env": {"sha": _git_sha(), "prereg_sha256": _prereg_sha256(),
                     "jax": jax.__version__, "jaxlib": jaxlib_v,
                     "jaxfne_version": J.__version__,
@@ -638,6 +660,69 @@ def check_manifest(receipt_dir: Path, plan_path: Path | None = None) -> list[str
     return problems
 
 
+VALIDITY_RATE_TOL = 0.20
+REFERENCE_TOOL = {"M1": "brian2", "M2": "brian2", "M3": "jaxley"}  # amendment 3
+
+
+def _tool(rec: dict) -> str:
+    return str(rec.get("simulator", "jaxfne"))
+
+
+def _seed_rate(rec: dict):
+    rate = rec.get("validity", {}).get("mean_E_rate_seeds_hz")
+    return float(rate) if isinstance(rate, (int, float)) and math.isfinite(rate) else None
+
+
+def reference_validity(rec: dict, ref: dict, tol: float = VALIDITY_RATE_TOL) -> dict:
+    """Prereg validity of `rec` against the reference receipt `ref` (same model, N, seed list).
+
+    Valid when both have spikes > 0 and a positive seed-mean E rate, and
+    |rate - rate_ref| <= tol * rate_ref.
+    """
+    for key in ("model", "n", "seeds"):
+        if rec.get(key) != ref.get(key):
+            raise ValueError(f"{key} differs: {rec.get(key)!r} vs reference {ref.get(key)!r}")
+    rate, rate_ref = _seed_rate(rec), _seed_rate(ref)
+    spikes = bool(rec["validity"].get("spikes_gt_zero")) and bool(ref["validity"].get("spikes_gt_zero"))
+    if rate is None or rate_ref is None:
+        return {"status": "UNKNOWN", "reason": "no seed-mean E rate", "reference": ref.get("cell")}
+    rel = abs(rate - rate_ref) / rate_ref if rate_ref > 0 else float("inf")
+    ok = spikes and rate > 0 and rate_ref > 0 and rel <= tol
+    return {"status": "VALID" if ok else "INVALID", "reference": ref.get("cell"),
+            "rate_hz": rate, "reference_rate_hz": rate_ref, "rel_diff": rel, "tol": tol}
+
+
+def check_validity(receipt_dirs: list[Path]) -> list[dict]:
+    """One verdict per MEASURED receipt in `receipt_dirs`, against its model's reference tool."""
+    recs = []
+    for d in receipt_dirs:
+        for name in sorted(p.name for p in d.glob("*.json") if p.name not in (PLAN, MANIFEST)):
+            rec = json.loads((d / name).read_text(encoding="utf-8"))
+            if isinstance(rec, dict) and rec.get("status") == "MEASURED":
+                recs.append(rec)
+    rows = []
+    for rec in recs:
+        model, tool = rec.get("model"), _tool(rec)
+        row = {"cell": rec.get("cell"), "tool": tool, "model": model, "n": rec.get("n")}
+        ref_tool = REFERENCE_TOOL.get(model)
+        if tool == ref_tool:
+            rate = _seed_rate(rec)
+            ok = bool(rec["validity"].get("spikes_gt_zero")) and rate is not None and rate > 0
+            row.update(status="VALID" if ok else ("UNKNOWN" if rate is None else "INVALID"),
+                       reference="self", rate_hz=rate)
+        else:
+            refs = [r for r in recs if _tool(r) == ref_tool and r.get("model") == model
+                    and r.get("n") == rec.get("n") and r.get("seeds") == rec.get("seeds")]
+            same_rec = [r for r in refs if r.get("recording") == rec.get("recording")]
+            refs = same_rec or refs
+            if len(refs) != 1:
+                row.update(status="UNKNOWN", reason=f"{len(refs)} {ref_tool} reference receipts")
+            else:
+                row.update(reference_validity(rec, refs[0]))
+        rows.append(row)
+    return rows
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cell", action="store_true")
@@ -658,7 +743,17 @@ def main() -> int:
     ap.add_argument("--plan-only", action="store_true")
     ap.add_argument("--manifest", action="store_true")
     ap.add_argument("--check-manifest", action="store_true")
+    ap.add_argument("--check-validity", action="store_true")
+    ap.add_argument("--baseline-dir", action="append", default=[])
     args = ap.parse_args()
+
+    if args.check_validity:
+        rows = check_validity([Path(args.receipt_dir), *map(Path, args.baseline_dir)])
+        for r in rows:
+            print(json.dumps(r, sort_keys=True))
+        counts = {s: sum(r["status"] == s for r in rows) for s in ("VALID", "INVALID", "UNKNOWN")}
+        print(f"validity: receipts={len(rows)} " + " ".join(f"{k}={v}" for k, v in counts.items()))
+        return 1 if counts["UNKNOWN"] or not rows else 0
 
     if args.manifest or args.check_manifest:
         receipt_dir = Path(args.receipt_dir)
@@ -724,7 +819,7 @@ def main() -> int:
                               ("cell", "status", "run_s_median", "validity")}, indent=1))
         return 0
 
-    ap.error("pass --cell, --driver, --manifest or --check-manifest")
+    ap.error("pass --cell, --driver, --manifest, --check-manifest or --check-validity")
     return 2
 
 

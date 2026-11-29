@@ -429,11 +429,13 @@ def run_cell(spec: dict) -> dict:
         t_warm = time.perf_counter() - t0
         del net
 
-        run_s, last_idx = [], None
+        run_s, last_idx, seed_rates = [], None, []
+        t_s = duration_ms / 1000.0
         for s in seeds:
             dt_run, idx, _ = run_once(s)
             run_s.append(dt_run)
             last_idx = idx
+            seed_rates.append(float((np.asarray(idx) < p["n_E"]).sum() / (p["n_E"] * t_s)))
 
         import numpy as _np
 
@@ -475,8 +477,10 @@ def run_cell(spec: dict) -> dict:
             "numerical_agreement": agreement,
             "validity": {"spikes_gt_zero": bool(agreement["total_spikes"] > 0),
                          "mean_E_rate_hz": e_rate, "valid": valid,
-                         "note": "in-harness check only; the prereg 20%-vs-"
-                                 "reference comparison needs the timed grid"},
+                         "seed_E_rates_hz": seed_rates,
+                         "mean_E_rate_seeds_hz": float(np.mean(seed_rates)),
+                         "note": "valid = in-cell check (last seed); the 20%-vs-reference "
+                                 "check (amendment 3) reads mean_E_rate_seeds_hz"},
             "env": {"sha": _git_sha(), "prereg_sha256": _prereg_sha256(),
                     "jax": None, "jaxlib": None, "jaxfne_version": None,
                     "device_string": "cpu", "dtype": dtype,

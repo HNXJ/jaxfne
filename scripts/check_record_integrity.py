@@ -478,10 +478,9 @@ def add_paths(rels: list[str], repo_root: Path = ROOT, hashes_path: Path = HASHE
     if refusals:
         print(f"record-integrity: refused={len(refusals)} pinned=0 (nothing written)")
         return 1
-    hashes_path.write_text(
-        json.dumps(merged, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    eol = b"\r\n" if hashes_path.exists() and b"\r\n" in hashes_path.read_bytes() else b"\n"
+    text = json.dumps(merged, indent=2, sort_keys=True) + "\n"
+    hashes_path.write_bytes(text.encode("utf-8").replace(b"\n", eol))
     for line in ok:
         print(line)
     print(f"record-integrity: added-paths={len(rels)} pinned-paths={len(merged['paths'])}")

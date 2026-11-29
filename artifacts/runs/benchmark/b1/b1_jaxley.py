@@ -4,7 +4,7 @@
 Mirrors b1_brian2.run_cell receipt fields; engine differences are explicit in
 ``mismatch``/``unavailable``. Lane sources: jaxfne/emitters_hh.py (:42-55 HH
 densities gNa=120/gK=36/gL=0.3 mS/cm2, E_Na=50/E_K=-77/E_L=-54.3 mV in lane
-vs Jaxley native HHChannel eLeak=-54.378 mV; comp area 62.83 um2; :300-317 OU
+set on the Jaxley HHChannel as HH_eLeak (amendment 3); comp area 62.83 um2; :300-317 OU
 update theta=1/tau formulation, sigma*sqrt(2*theta); :72 spike readout at
 -20 mV crossings).
 
@@ -49,7 +49,7 @@ GRID_DT_MS = 0.1
 
 HH = {"C_m_uF_cm2": 1.0, "gNa_mS_cm2": 120.0, "gK_mS_cm2": 36.0,
       "gL_mS_cm2": 0.3, "E_Na_mV": 50.0, "E_K_mV": -77.0,
-      "E_L_mV": -54.378, "E_L_mV_lane": -54.3, "area_um2": 62.83}
+      "E_L_mV": -54.3, "area_um2": 62.83}  # E_L set on the cell: the lane value (amendment 3)
 OU = {"mu": 10.0, "sigma": 0.05, "theta": 0.05,
       "tau_ms": 20.0, "sigma_unscaled": 0.05, "sigma_scaled_1000x": 50.0}
 M3_SCALE_RULE = ("N independent classic-HH single compartments; OU drive "
@@ -114,8 +114,8 @@ class _PeakRSS:
         return max(vals) if vals else None
 
 
-def ou_current(rng, steps: int, dt_ms: float, mu=10.0, sigma=5.0,
-               theta=1.0) -> np.ndarray:
+def ou_current(rng, steps: int, dt_ms: float, mu=OU["mu"], sigma=OU["sigma"],
+               theta=OU["theta"]) -> np.ndarray:
     """OU series matching the lane theta/dt update (emitters_hh.py:300-317)."""
     x = np.zeros(steps)
     lam = math.exp(-theta * dt_ms)
@@ -135,6 +135,7 @@ def _run_single(seed: int, steps: int, dt_ms: float, duration_ms: float):
     stim_nA = ou * area_cm2 * 1e3
     cell = jx.Cell()
     cell.branch(0).comp(0).insert(HHChannel())
+    cell.set("HH_eLeak", HH["E_L_mV"])
     cell.branch(0).comp(0).record("v")
     cell.init_states()
     data_stim = cell.data_stimulate(stim_nA)
@@ -181,8 +182,8 @@ def run_cell(spec: dict) -> dict:
          "action": "unified with harness: both use I_ext/mu=10, tau=20 ms, sigma=0.05 (realized std ~0.05 uA/cm2; unscaled vs 1000x scaled 50 uA/cm2 documented)"},
         {"item": "channel kinetics and leak reversal E_L vs lane",
          "lane": "jaxfne hand HH (emitters_hh.py:42-55, EL_mV=-54.3)",
-         "here": f"Jaxley built-in HHChannel() (Sterratt et al.; same densities, eLeak={HH['E_L_mV']} vs lane {HH['E_L_mV_lane']})",
-         "action": "declared class difference: Jaxley uses its native channel library model class per prereg ('Jaxley\\'s model class')"},
+         "here": f"Jaxley built-in HHChannel() (Sterratt et al.; same densities; HH_eLeak set to {HH['E_L_mV']}, the lane value)",
+         "action": "E_L matched (amendment 3); channel kinetics stay Jaxley's native model class per prereg ('Jaxley\\'s model class')"},
         {"item": "grid time step and duration vs prereg",
          "lane": "prereg grid dt=0.1 ms, duration=1000 ms (10,000 steps)",
          "here": f"dt={dt_ms} ms, duration={duration_ms} ms (default matches prereg 0.1/1000; pilot was 0.025/500)",
@@ -218,11 +219,12 @@ def run_cell(spec: dict) -> dict:
 
     try:
         run_once(warmup_seed)
-        run_s, last_total = [], 0
+        run_s, last_total, seed_rates = [], 0, []
         for s in seeds:
             dt_run, _counts, total = run_once(s)
             run_s.append(dt_run)
             last_total = total
+            seed_rates.append(float(total / (n * duration_ms / 1000.0)))
         import numpy as _np
 
         q1, med, q3 = [float(x) for x in
@@ -257,8 +259,10 @@ def run_cell(spec: dict) -> dict:
             "numerical_agreement": agreement,
             "validity": {"spikes_gt_zero": bool(last_total > 0),
                          "mean_E_rate_hz": e_rate, "valid": valid,
-                         "note": "in-harness check only; the prereg 20%-vs-"
-                                 "reference comparison needs the timed grid"},
+                         "seed_E_rates_hz": seed_rates,
+                         "mean_E_rate_seeds_hz": float(np.mean(seed_rates)),
+                         "note": "valid = in-cell check (last seed); the 20%-vs-reference "
+                                 "check (amendment 3) reads mean_E_rate_seeds_hz"},
             "env": {"sha": _git_sha(), "prereg_sha256": _prereg_sha256(),
                     "jax": None, "jaxlib": None, "jaxfne_version": None,
                     "device_string": "cpu", "dtype": dtype,
@@ -329,7 +333,7 @@ def main(argv=None) -> int:
         print(f"Model: M3, N: {args.n}, dt_ms: {args.dt_ms}, duration_ms: {args.duration_ms}")
         print(f"Drive: OU mu={OU['mu']} uA/cm2, tau={OU['tau_ms']} ms (theta={OU['theta']} ms^-1), "
               f"sigma={OU['sigma']} uA/cm2 (unscaled nominal; 1000x scaled is {OU['sigma_scaled_1000x']} uA/cm2)")
-        print(f"Parameters: E_L={HH['E_L_mV']} mV (Jaxley default) vs lane {HH['E_L_mV_lane']} mV; native HHChannel kinetics")
+        print(f"Parameters: E_L={HH['E_L_mV']} mV (lane value, set on the cell); native HHChannel kinetics")
         spec = {"model": "M3", "n": args.n, "seeds": [1],
                 "duration_ms": min(args.duration_ms, 10.0), "dt_ms": args.dt_ms}
         rec = run_cell(spec)

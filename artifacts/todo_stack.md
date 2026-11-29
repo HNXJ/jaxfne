@@ -80,6 +80,11 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
   Blocked by: O-CIRULES.
 ## Tier 2: 1 to 2 hours each
 
+- task-crlfwriters [A] generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
+  the index; fixed in `check_record_integrity.py --add` 2026-11-28). Sibling: `scripts/harness/sync_skills.py:131`
+  (`HARNESS_MANIFEST.json`, CRLF). Closes when: each generator that writes a tracked file keeps its line endings,
+  each with a CRLF test, and the harness manifest is rebuilt through its change flow.
+
 2. T-D3 [A then H] (moved to 0.5.11, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a
    dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights,
    noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and
@@ -124,8 +129,10 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
   circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed.
 
 18. T-87 [A] F4 scored benchmark across N, CPU only (checklist B2 and B3, 7 pts; the GPU half moved with task-gpunondet
-    2026-11-25). Status 2026-11-25: needs the B1 manifest writer, the 20% validity check against the reference tool, the
-    `budget_files` raise for the cell receipts (§10.3 item 13), and brian2 and NEST installed (§10.3 item 17a).
+    2026-11-25). Status 2026-11-28: manifest writer (`b1_harness.py --manifest`), the 20% reference check
+    (`--check-validity`, amendment 3), seed-mean E rates in all four tools, the M1 timed-seed fix and the baseline venv
+    `~/.venvs/b3` (brian2 2.11.0, NEST 3.10.0) are in. Left: the `budget_files` raise for the cell receipts (§10.3
+    item 13) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
 20. T-C1 [A] (moved to 0.5.11, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when:

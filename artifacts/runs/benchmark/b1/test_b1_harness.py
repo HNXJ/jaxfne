@@ -85,6 +85,105 @@ def test_m3_tiny_cell_receipt_fields():
     assert rec["validity"]["mean_E_rate_hz"] > 0
 
 
+@pytest.mark.parametrize("model,n", [("M1", 100), ("M3", 2)])
+def test_receipt_records_one_e_rate_per_timed_seed(model, n):
+    """Amendment 3 reads the seed-mean E rate; the last entry is the last seed's in-cell rate."""
+    spec = {"model": model, "n": n, "dtype": "float32", "device": "cpu", "batch": 1,
+            "recording": "off", "seeds": [1, 2, 3], "duration_ms": 200.0, "dt_ms": 0.1}
+    rec = H.run_cell(spec)
+    assert rec["status"] == "MEASURED", rec.get("error")
+    v = rec["validity"]
+    assert v["mean_E_rate_hz"] > 0, "precondition: the last seed's E population spikes"
+    assert len(v["seed_E_rates_hz"]) == 3 and all(_finite(r) for r in v["seed_E_rates_hz"])
+    assert v["seed_E_rates_hz"][-1] == pytest.approx(v["mean_E_rate_hz"], rel=1e-12)
+    assert v["mean_E_rate_seeds_hz"] == pytest.approx(sum(v["seed_E_rates_hz"]) / 3, rel=1e-12)
+
+
+@pytest.mark.parametrize("builder", ["_build_M1", "_build_M2"])
+def test_timed_seed_reaches_the_drive(builder):
+    """Prereg: 5 timed runs on seeds 1-5, each used once; a drive keyed by build_seed makes them one run."""
+    import numpy as np
+
+    model, make_sim, _ = getattr(H, builder)(100, "float32", 1, 200.0, 0.1)
+    a, b = (np.asarray(model.simulate(make_sim(s, "off")).spikes) for s in (1, 2))
+    assert a.sum() > 0 and b.sum() > 0, "precondition: both runs spike"
+    assert not np.array_equal(a, b), "seeds 1 and 2 gave the same raster"
+
+
+def _vrec(tool, rate, model="M1", n=100, seeds=(1, 2), recording="full", spikes=True, cell=None):
+    rec = {"status": "MEASURED", "model": model, "n": n, "seeds": list(seeds), "recording": recording,
+           "cell": cell or f"{model}_N{n}_{tool}_{recording}",
+           "validity": {"spikes_gt_zero": spikes, "mean_E_rate_seeds_hz": rate}}
+    if tool != "jaxfne":
+        rec["simulator"] = tool
+    return rec
+
+
+@pytest.mark.parametrize("rate,status", [(10.0, "VALID"), (11.9, "VALID"), (12.0, "VALID"),
+                                         (8.0, "VALID"), (12.5, "INVALID"), (7.9, "INVALID"),
+                                         (0.0, "INVALID")])
+def test_reference_validity_applies_the_20_percent_bound(rate, status):
+    got = H.reference_validity(_vrec("jaxfne", rate), _vrec("brian2", 10.0))
+    assert got["status"] == status, got
+
+
+def test_reference_validity_needs_spikes_on_both_sides_and_a_rate():
+    assert H.reference_validity(_vrec("jaxfne", 10.0, spikes=False), _vrec("brian2", 10.0))["status"] == "INVALID"
+    assert H.reference_validity(_vrec("jaxfne", 10.0), _vrec("brian2", 10.0, spikes=False))["status"] == "INVALID"
+    assert H.reference_validity(_vrec("jaxfne", None), _vrec("brian2", 10.0))["status"] == "UNKNOWN"
+    with pytest.raises(ValueError, match="seeds differs"):
+        H.reference_validity(_vrec("jaxfne", 10.0, seeds=(1, 2)), _vrec("brian2", 10.0, seeds=(1, 3)))
+
+
+def _write(d, rec):
+    (d / (rec["cell"] + ".json")).write_text(json.dumps(rec), encoding="utf-8")
+
+
+def test_check_validity_pairs_each_receipt_with_its_reference_tool(tmp_path):
+    base, ref = tmp_path / "b2", tmp_path / "ref"
+    base.mkdir(), ref.mkdir()
+    _write(base, _vrec("jaxfne", 10.5))                                # within 20% of brian2
+    _write(base, _vrec("jaxfne", 14.0, recording="off"))                # falls back to the one ref; 40% off
+    _write(base, _vrec("jaxfne", 3.0, n=1000))                          # no brian2 at N=1000
+    _write(ref, _vrec("brian2", 10.0))
+    _write(ref, _vrec("nest", 9.0))                                     # NEST is checked against brian2 too
+    _write(ref, _vrec("jaxley", 4.0, model="M3", n=1))
+    _write(base, _vrec("jaxfne", 4.4, model="M3", n=1))
+    (base / "plan.json").write_text("{}", encoding="utf-8")
+    (base / "manifest.json").write_text("{}", encoding="utf-8")
+    rows = {r["cell"]: r for r in H.check_validity([base, ref])}
+    assert len(rows) == 7, sorted(rows)
+    assert rows["M1_N100_jaxfne_full"]["status"] == "VALID"
+    assert rows["M1_N100_jaxfne_off"]["status"] == "INVALID"
+    assert rows["M1_N1000_jaxfne_full"]["status"] == "UNKNOWN"
+    assert rows["M1_N100_nest_full"]["status"] == "VALID"
+    assert rows["M1_N100_brian2_full"]["reference"] == "self"
+    assert rows["M3_N1_jaxfne_full"]["status"] == "VALID"
+    assert rows["M3_N1_jaxfne_full"]["reference"] == "M3_N1_jaxley_full"
+
+
+def test_check_validity_two_references_is_unknown_not_a_guess(tmp_path):
+    _write(tmp_path, _vrec("jaxfne", 10.0, recording="off"))
+    _write(tmp_path, _vrec("brian2", 10.0, recording="full"))
+    _write(tmp_path, _vrec("brian2", 10.0, recording="reduced"))
+    rows = {r["cell"]: r for r in H.check_validity([tmp_path])}
+    assert rows["M1_N100_jaxfne_off"]["status"] == "UNKNOWN"
+    assert "2 brian2" in rows["M1_N100_jaxfne_off"]["reason"]
+
+
+def test_check_validity_cli_exit_codes(tmp_path):
+    script = Path(__file__).with_name("b1_harness.py")
+    base = [sys.executable, str(script), "--check-validity", "--receipt-dir", str(tmp_path)]
+    _write(tmp_path, _vrec("jaxfne", 10.0))
+    _write(tmp_path, _vrec("brian2", 10.0))
+    ok = subprocess.run(base, capture_output=True, text=True, timeout=60)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert "validity: receipts=2 VALID=2 INVALID=0 UNKNOWN=0" in ok.stdout, ok.stdout
+    _write(tmp_path, _vrec("jaxfne", 10.0, n=1000))
+    bad = subprocess.run(base, capture_output=True, text=True, timeout=60)
+    assert bad.returncode == 1 and "UNKNOWN=1" in bad.stdout, bad.stdout
+
+
 class _DeviceLeaf:
     """Stands in for a device array: waitable, and refuses a host copy."""
 

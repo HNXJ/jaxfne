@@ -517,6 +517,23 @@ def test_add_pins_new_record_and_prints_it(tmp_path, capsys):
     assert saved["counts"]["archive"] == 1
 
 
+@pytest.mark.parametrize("eol", [b"\r\n", b"\n"])
+def test_add_keeps_the_hash_file_line_endings(tmp_path, eol):
+    """The committed hash file is CRLF; ``--add`` on Linux rewrote every line as LF."""
+    repo = tmp_path / "repo"
+    old, new = "artifacts/archive/old.md", "artifacts/archive/new.md"
+    (repo / old).parent.mkdir(parents=True, exist_ok=True)
+    (repo / old).write_bytes(b"old record\n")
+    hashes_path = tmp_path / "hashes.json"
+    assert add_paths([old], repo_root=repo, hashes_path=hashes_path) == 0
+    hashes_path.write_bytes(hashes_path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", eol))
+    (repo / new).write_bytes(b"new record\n")
+    assert add_paths([new], repo_root=repo, hashes_path=hashes_path) == 0
+    data = hashes_path.read_bytes()
+    assert data.count(eol) == data.count(b"\n") > 3, data[:80]
+    assert new in json.loads(data)["paths"]
+
+
 def test_add_move_then_edit_is_refused_and_writes_nothing(tmp_path):
     """``mv a b``, edit b, ``--add b`` is refused; the hashes file is untouched."""
     repo = tmp_path / "repo"
