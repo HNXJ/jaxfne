@@ -143,6 +143,17 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     72 h. Left: the `budget_files` raise for the cell receipts (§10.3 item 13; jaxfne CPU 162 run cells + baselines 27,
     plus plans and manifests) and the run at the candidate SHA.
     The run is pinned to the candidate SHA, so it starts after the code work.
+    Run plan 2026-11-29 (costs above, inferred; not authorized to start). Mandatory: every prereg cell except
+    `GRID_NOT_RUN` (jaxfne CPU 162, baselines 27); no optional cells. Smokes: done (21 + 15); one more 100 ms
+    smoke per driver at the candidate SHA before the full run. Order: N ≤ 1e3 cells first (jaxfne ≈ 3 h, baselines
+    < 1 h, so the whole small-N grid is checked inside a day), then N = 1e4 (jaxfne M1 24 h, M2 188 h; NEST M2 51 h
+    in one cell). The driver runs plan order, so this needs an N-ascending run order (harness change, reviewed).
+    Checkpoint: one receipt per cell; a rerun skips cells with receipts; per-cell timeout 72 h. Stopping rules: a
+    cell over 2x its estimate, a validity failure (`--check-validity`) or a nonfinite metric stops the run for
+    re-costing; a timeout is recorded, not retried silently. Parallelism: the prereg names no concurrency rule and the
+    metrics include wall time, so concurrent cells on one host change the measurement; serial wall time ≈ 272 h
+    (≈ 11.3 d). Concurrency (k cells on disjoint pinned cores, RSS ≤ 16 GB each against 184 GB) would need a prereg
+    amendment and a contention control (selected cells re-timed alone): Hamm's call.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
 20. T-C1 [A] (moved to 0.5.11, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when:
     Fig. S7 renders from pinned receipts. Blocked by: S17.

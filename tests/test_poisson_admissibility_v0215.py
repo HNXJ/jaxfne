@@ -178,6 +178,21 @@ class TestPoissonGaugeCondition:
         assert zero["passed"] is True, "fixture: a zero mean must satisfy the gauge"
         assert missing["passed"] != zero["passed"]
 
+    @pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="P-071 (2026-11-29): conservation, gauge and finiteness pass with no data, so a report given only "
+        "a conductivity reads admissible like one given full evidence; the production change awaits a ruling",
+    )
+    def test_report_without_solution_evidence_is_not_admissible(self):
+        full = build_poisson_admissibility_report(
+            conductivity=jnp.eye(3), integrated_source=1.0, integrated_boundary_flux=-1.0, mean_potential=0.0,
+            phi_e=jnp.zeros((4, 4)), J_e=jnp.zeros((4, 4, 3)), CSD=jnp.zeros((4, 4)),
+        )
+        assert full["admissibility_status"] == "admissible", "fixture: full evidence must be admissible"
+        bare = build_poisson_admissibility_report(conductivity=jnp.eye(3))
+        assert bare["gates"]["conductivity_spd"]["passed"] is True, "fixture: the conductivity must be SPD"
+        assert bare["admissibility_status"] != "admissible"
+
     def test_gauge_other_type(self):
         """Unsupported gauge types raise until an implementation exists."""
         with pytest.raises(NotImplementedError):

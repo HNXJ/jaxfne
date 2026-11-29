@@ -167,7 +167,31 @@ possible future change.
   parameters holds within a rigorous float32 bound (excess 2.8e-2); F(|q|) exceeds it 7.0e4x; strict xfails
   `test_e4_linearity_gate_detects_a_homogeneous_nonlinearity` and
   `test_gauge_gate_flag_differs_for_missing_and_satisfied_mean`.
-- Expected: closes when a ruled production change turns both xfails into passing tests.
+- D5 siblings (2026-11-29): `validate_poisson_source_conservation` and `validate_poisson_field_arrays` also pass on
+  None, so `build_poisson_admissibility_report(conductivity=eye(3))` reads `admissible` with every gate passed, the
+  same verdict as full evidence (measured); strict xfail `test_report_without_solution_evidence_is_not_admissible`.
+- Decision packet (2026-11-29; production unchanged until ruled):
+  - D4 current: G6 passes iff max|F(0.6·0.7Q + 0.4·0.3Q) − 0.6F(0.7Q) − 0.4F(0.3Q)| < 1e-4 (absolute); receipt
+    value 4.6e-5. Proposed: (i) additivity on Q and a seeded independent Q2 (|corr| < 0.1), excess against the
+    rigorous float32 bound ≤ 1 (the helper already in `tests/test_protocol_e_e4_implementation.py`); (ii)
+    homogeneity at a = −0.7, which alone fails F(|q|) (derived: |−0.7q| = 0.7|q|). G6 passes iff both pass. Caller:
+    `run_e4_observation_composition` only (`e4_execution.py:478`). Expected verdicts: real operator stays passed (additivity
+    excess 2.8e-2); F(|q|) flips to failed. The G6 receipt keys change (`max_abs_superposition_error` → two
+    excesses), so `artifacts/protocol_e_integration/e4_execution_receipt.json` (not frozen; read by
+    `e4_protocol.py`, `fig07_evidence.py`) keeps its old G6 until E4 is re-run.
+  - D5 options, ranked: (1) a gate with missing evidence reports `passed: None`, `evaluated: False`;
+    `admissibility_status` is `admissible` only when every gate is True, `incomplete` when none is False and one is
+    None; validators keep `(bool, msg)` but return False on None. (2) Missing evidence fails the gate (`passed:
+    False`, status `not_admissible`): one fewer state, but "not run" reads as "violated". (3) Leave the flags and add
+    an `evaluated` key only: no verdict changes, the report still reads `admissible` on a conductivity alone.
+    Callers: `build_poisson_admissibility_report` only in tests and `docs/guides/internal/poisson_admissibility.md`;
+    no production caller (the 1D solver is not wired to it); the validators also in
+    `docs/reference/api/core/validation.md` and `tests/test_optim_jax_native_audit.py:76` (unsupported-gauge
+    refusal, unchanged by either option). Verdict changes under (1) or (2): the None cases
+    (`test_gauge_none_data`, `test_conservation_none_*`, `test_conservation_both_none`, `test_field_none_arrays`) flip
+    from True; full-evidence reports stay `admissible`; the three xfails pass (D4 in `tests/test_protocol_e_e4_implementation.py`, D5 and the sibling in
+    `tests/test_poisson_admissibility_v0215.py`).
+- Expected: closes when a ruled production change turns the three xfails into passing tests.
 
 ### P-070
 
