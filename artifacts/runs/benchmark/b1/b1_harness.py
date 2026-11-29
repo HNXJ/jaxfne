@@ -394,6 +394,8 @@ def run_cell(spec: dict) -> dict:
     if device == "cpu" and "jax" not in sys.modules:
         os.environ.setdefault("JAX_PLATFORMS", "cpu")
     import jax
+    if dtype == "float64":
+        jax.config.update("jax_enable_x64", True)  # before any array; --cell runs one cell per process
     import jaxfne as J
 
     have = {d.platform for d in jax.devices()}
@@ -521,7 +523,8 @@ def run_cell(spec: dict) -> dict:
                     "jax": jax.__version__, "jaxlib": jaxlib_v,
                     "jaxfne_version": J.__version__,
                     "device_string": str([str(d) for d in jax.devices()]),
-                    "dtype": dtype, "threads": _thread_env(), "seed_list": seeds,
+                    "dtype": dtype, "jax_enable_x64": bool(jax.config.read("jax_enable_x64")),
+                    "threads": _thread_env(), "seed_list": seeds,
                     "platform": platform.platform(),
                     "nvidia_smi_before": (smi_before if device == "gpu"
                                           else "not_requested"),
