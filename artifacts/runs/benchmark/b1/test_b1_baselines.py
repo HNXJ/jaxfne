@@ -89,3 +89,6 @@ def test_jaxley_m3():
                     "recording": "off", "seeds": [7, 8],
                     "duration_ms": 100.0, "dt_ms": 0.025})
     check_receipt(rec)
+    # Jaxley's agreement rate shares the per-seed formula; check against spikes / (n * t) from the receipt.
+    expect = rec["numerical_agreement"]["total_spikes"] / (rec["n"] * rec["duration_ms"] / 1000.0)
+    assert rec["validity"]["seed_E_rates_hz"][-1] == pytest.approx(expect, rel=1e-12)
