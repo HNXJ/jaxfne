@@ -133,6 +133,9 @@ possible future change.
   `daa17386`, so no full pytest run is repeated; the dev push follows review and the state record.
 - Expected: closes when the candidate gate passes and the dev push lands; then a resolution line and a move to a dated
   closed batch (the budget decision is pending, see the Solmind plan §10.8).
+- Resolution 2026-11-29: closed. Review ACCEPT on 93e0257c; candidate `d5ae605f` is on dev; the broad gate at its
+  descendant `f9f91973` reads 0 failed. Changelog bullet in `[Unreleased]` (to a fragment under task-changelogfrag).
+  Closed-batch move waits on the file budget (O-BUDGET).
 
 ### P-072
 
@@ -150,6 +153,9 @@ possible future change.
   `orientation_convention` other than `"declared"`; this follows plan §10.8 and is to be confirmed. D3 and D7 docstrings
   corrected in `16dc1b96` (D7's constant is named, not declared as a parameter). D8 docstring in `5f00da8d`. D6: deferred
   2026-11-25 with labels unchanged; its release note is not yet written. Closes when the gate passes and that note exists.
+- 2026-11-29: the gate condition is met (review ACCEPT on `16dc1b96` and `5f00da8d`; broad gate at `f9f91973` 0
+  failed). Open only on the D6 note, a new changelog fragment (with the D2 refusal) under task-changelogfrag, which
+  waits on the file budget (O-BUDGET).
 - Residual, not changed (no label change in this batch): the CSD report still carries `stencil`
   `negative_second_difference_edge_padded` and `identity` `laminar_second_derivative` (`probes.py`, observation block
   ~649-655), which describe a second difference the function does not apply. `contact_depths_m` keeps a `_m` suffix
@@ -227,6 +233,11 @@ possible future change.
 - Applied: `5f00da8d` (pending broad gate and independent review). The refusal follows plan §10.8 (a public parameter is
   refused, not deferred). Hamm's ruling text does not name P-070; the reading is to be confirmed. Closes when the
   candidate gate passes and the review accepts `5f00da8d`.
+- Resolution 2026-11-29: closed. Review ACCEPT on `5f00da8d`; the broad gate at its descendant `f9f91973` reads 0
+  failed. The refusal reading stands on the refuse-or-realize invariant (`artifacts/AGENTS.md`) and the like ruling
+  on P-069 (Hamm 2026-11-28); reversible if Hamm rules otherwise. No changelog entry yet: one fragment under
+  task-changelogfrag. Residual, not changed: `build_poisson_admissibility_report` still defaults
+  `boundary_condition="dirichlet"` (`validation.py:1036`). Closed-batch move waits on the file budget (O-BUDGET).
 
 ### P-069
 

@@ -173,8 +173,11 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     `docs/reference/changelog.md` `## [Unreleased]` holds 3 hand-written bullets (P-073 refinement, dashboard
     Notebooks tab, `BackgroundNoise`; found 2026-11-29). Move each into an `artifacts/changelog.d/` fragment, and
     add the P-071 fragment (missing Poisson evidence reads not evaluated / `incomplete`; G6 additivity on independent
-    sources and negative-scale homogeneity); 4 new files, so after the 474c4065 bundle deletion (O-BUDGET; tree at 2825 of `budget_files` 2825). Closes when: the
-    dry-run prints the section.
+    sources and negative-scale homogeneity), the P-070 fragment (`experimental_poisson_1d` refuses a `boundary` other
+    than `mean_zero_neumann` and a `gauge` other than `mean_zero`) and the P-072 fragment (`meg_proxy_probe` refuses an
+    `orientation_convention` other than `"declared"`; D6 note: `run_observation_suite`'s `meg_relative` channel is the
+    EEG leadfield with random sign flips, label unchanged); 6 new files, so after the 474c4065 bundle deletion
+    (O-BUDGET; tree at 2825 of `budget_files` 2825). Closes when: the dry-run prints the section; P-072 closes with it.
 
 23. T-R28 [A] Hamm's 2026-10-28 rulings left: dashboard P1 then P2 (moved to 0.5.11 with F6, Hamm 2026-11-23; ruling text not in the repo,
     `programme/design/plans/solmind/solmind_0510_plan.md:315`); the jitter reader on larger sets; C4's arbitrary-angle S3 panel; C6
