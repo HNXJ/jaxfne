@@ -209,10 +209,27 @@ possible future change.
 - 2026-11-29: the gate condition is met (review ACCEPT on `16dc1b96` and `5f00da8d`, recorded in the state commit
   `fef81762`; broad gate at `f9f91973` 0 failed). Open only on the D6 note, a new changelog fragment (with the D2 refusal) under task-changelogfrag, which
   waits on the file budget (O-BUDGET).
+- Changelog exception (Hamm 2026-11-30):
+  - Scope: append seven entries to existing same-category fragments, adding no file. The one-file-per-change
+    convention is excepted for these seven only; O-BUDGET and `budget_files` are unchanged.
+  - Conditions: exact meaning kept; no unrelated changes merged into one bullet; each entry exactly once in the
+    assembled output; non-writer review.
+  - Entries: P-070, P-071, P-072 (D2 refusal and the D6 label note), P-073, P-077, the dashboard Notebooks tab
+    and `BackgroundNoise`. The three hand-written `[Unreleased]` bullets were moved byte for byte.
+  - Placement: `hei_etude_digest_xbounds.changed` (P-073), `recurrent_backend_auto.changed` (P-077),
+    `kernel_lfp.added` (Notebooks tab, `BackgroundNoise`), `p069_hdp_refusals.fixed` (P-070, P-071, P-072).
+  - Noted also in `artifacts/changelog.d/README.md`.
 - Residual, not changed (no label change in this batch): the CSD report still carries `stencil`
   `negative_second_difference_edge_padded` and `identity` `laminar_second_derivative` (`probes.py`, observation block
   ~649-655), which describe a second difference the function does not apply. `contact_depths_m` keeps a `_m` suffix
   while its docstring says the values are not metres.
+- Resolution 2026-11-30: closed with the D6 note integrated in the commit that records this; the residual above
+  stays recorded, not fixed. Verification:
+  - `assemble_changelog.py --dry-run` prints each entry exactly once.
+  - The tree-size gate passes at 2825 of 2825 files.
+  - Changelog-reading tests pass (session runs).
+  - Non-writer review ACCEPT on 2026-11-30 (session message; it reran the dry-run, the tree-size gate and 3 of
+    the test files, 35 passed). Its minors are fixed in this entry and in the state stamp.
 
 ### P-071
 

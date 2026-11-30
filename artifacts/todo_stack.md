@@ -174,24 +174,6 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 
 ## 0.5.10 rows still open, carried with their checks
 
-    task-changelogfrag [A] R52 prerequisite: `scripts/assemble_changelog.py --dry-run` refuses because
-    `docs/reference/changelog.md` `## [Unreleased]` holds 3 hand-written bullets (P-073 refinement, dashboard
-    Notebooks tab, `BackgroundNoise`; found 2026-11-29). Move each into an `artifacts/changelog.d/` fragment, and
-    add the P-071 fragment (missing Poisson evidence reads not evaluated / `incomplete`; G6 additivity on independent
-    sources and negative-scale homogeneity), the P-070 fragment (`experimental_poisson_1d` refuses a `boundary` other
-    than `mean_zero_neumann` and a `gauge` other than `mean_zero`) and the P-072 fragment (`meg_proxy_probe` refuses an
-    `orientation_convention` other than `"declared"`; D6 note: `run_observation_suite`'s `meg_relative` channel is the
-    EEG leadfield with random sign flips, label unchanged) and the P-077 fragment (`build_poisson_admissibility_report`
-    requires `boundary_condition`, `solver_manifest` and `converged`; the `"dirichlet"` default is gone; the manifest
-    carries a process-local receipt; new `solver_convergence` and `solver_provenance` gates); 7 new files, so after
-    the 474c4065 bundle deletion (O-BUDGET; tree at 2825 of `budget_files` 2825; Hamm 2026-11-29: keep blocked, do
-    not relax the budget, evaluate consolidation first).
-    - Consolidation evaluation (2026-11-30): `render_section` prints only the category and the bullet text, never a
-      file name. Appending the 7 bullets to existing same-category fragments would therefore add 0 files and
-      change only the order within a category. It breaks `artifacts/changelog.d/README.md` "one file per change",
-      so it needs Hamm's word.
-    - Closes when: the dry-run prints the section; P-072 closes with it.
-
 23. T-R28 [A] Hamm's 2026-10-28 rulings left: dashboard P1 then P2 (moved to 0.5.11 with F6, Hamm 2026-11-23; ruling text not in the repo,
     `programme/design/plans/solmind/solmind_0510_plan.md:315`); the jitter reader on larger sets; C4's arbitrary-angle S3 panel; C6
     `geometry="laminar"` with Brian2 and Jaxley baselines. Closes when: each has a commit with its test or receipt.

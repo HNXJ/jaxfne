@@ -1,6 +1,17 @@
 # state
 
-Stamp: jaxfne@dev@9731a0bb · 2026-11-30 (code; state commit on top). Packet 98406465..9731a0bb (ruling Hamm 2026-11-29: P-077 gauge and convergence checks and fail-closed manifest provenance, engineering integrity only):
+Stamp: jaxfne@dev@9731a0bb · 2026-11-30 (code; state commits on top).
+- Changelog commit (Hamm 2026-11-30: scoped exception to one-file-per-change):
+  - Seven entries appended to 4 existing same-category fragments, adding no file: 2825 files, `budget_files` unchanged. The 3 hand-written `[Unreleased]` bullets were moved byte for byte.
+  - `assemble_changelog.py --dry-run` prints 26 bullets: the 19 from HEAD unchanged plus the 7, each exactly once.
+  - Gates (session runs):
+    - tree-size gate 0 violations;
+    - the 10 test files that read the changelog: 436 passed;
+    - docs gate 293 passed (log `~/.cache/claude-tmp/docs_gate_cl.log`, session-local);
+    - non-writer review ACCEPT (reran 3 of those files: 35 passed).
+  - P-072 closed; task-changelogfrag done.
+
+Packet 98406465..9731a0bb (ruling Hamm 2026-11-29: P-077 gauge and convergence checks and fail-closed manifest provenance, engineering integrity only):
 - Changes:
   - The report requires `converged`. A gauge or convergence that disagrees with the manifest is refused.
   - The solver manifest carries a process-local HMAC receipt binding the producer, the configuration, and hashes of the inputs and outputs.
