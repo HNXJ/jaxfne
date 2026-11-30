@@ -95,6 +95,8 @@ possible future change.
     are all killed. `artifacts/.lab/bundle.json` is untouched.
 - Limit (by design): no authenticity is claimed across processes. A manifest saved and reloaded reads `UNKNOWN`.
 - Review: REVISE on 722efc82 (a failed solve read admissible), fixed in 9731a0bb.
+- Resolution 2026-11-30: closed. Ruling recorded (Hamm 2026-11-29, option 1); its tests pass: review ACCEPT on
+  9731a0bb, broad gate at 9731a0bb 8567 passed, 0 failed, rc 0 (`state.md`); same suite at 1d712842, 0 failed.
 
 ### P-076
 

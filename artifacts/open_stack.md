@@ -13,6 +13,7 @@ Each line has its todo row, named in the line.
 - O-PY311 Ruling (Hamm 2026-11-28, corrected the same day): the test matrix is Python 3.11 and 3.15 only; 3.12–3.13 wait for a major release such as 0.6. Matrix green on 58252265 (CI (Fast) run 46205124198: fast-test 3.11, 3.14, 3.15 and fast-build success; 3.15 builds h5py from source with libhdf5-dev). Left: B3 baselines (brian2 has cp314 wheels; NEST 3.10.0 is sdist only) and R04 on the gate venv (Linux, jax 0.10.2, Python 3.14) | agent | since 2026-11-28 | closes when B3 and R04 have receipts or recorded gaps
 
 - O-B2AMEND prereg amendment for a scored rerun of the 19 B2 baseline cells plus `--check-validity` with the P-078 port fixes (reference changes after the outcome was seen); recommended: declare it; then N = 1e4 authorization (re-cost 78–88 h) | Hamm | since 2026-11-30 | closes when Hamm rules (T-87, P-078)
+- O-P076 P-076 (jax 0.11: `return_state=True` moves 1 of 1600 V_m by 1 ulp; no doc promises parity; test compares two `return_state` runs since b0d762a4) sits in the issue-log Open section, which READY needs empty (plan §10.7); options (agent's): dated move to 0.5.11 with a bounded-parity closing check (recommended), or the entry's bounded parity test now (rtol about 1e-6) with its rtol ruled | Hamm | since 2026-11-30 | closes when Hamm rules (P-076)
 
 ## Crazy Sailor exploration (2026-11-19)
 

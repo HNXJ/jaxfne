@@ -1,6 +1,9 @@
 # state
 
-Stamp: jaxfne@dev@0977aec4 · 2026-11-30 (code 9731a0bb, changelog 0977aec4; state commits on top).
+Stamp: jaxfne@dev@07c760a8 · 2026-11-30 (code 07c760a8; state commits on top).
+- 1d712842 (P-078 baseline ports): broad gate (clone, CPU; log `~/.cache/claude-tmp/broad_launch_1d712842.log`, session-local) 8567 passed, 53 skipped, 0 failed, 9 lanes PASS, rc 0; review ACCEPT. 07c760a8 (task-crlfwriters part): `sync_skills` manifest and `generate_operator_inventory.py` keep CRLF; public operator inventory regenerated (was 190 of 209 exports; `RuntimeConfig` jit default read `False`, live `'auto'`) with a freshness test; 3 tests red first; harness integrity PASS; docs gate 293 passed; review REVISE on scope only (more LF writers, listed in the row).
+- Release todo rows moved by the 2026-11-25 ruling (plan §10.8) now carry the move: T-R49-FIX visual half, task-gpunondet, T-32, T-54, T-94, T-11, T-RG.
+- Release path now waits on owner items only: O-B2AMEND then N = 1e4 (B2, B3), the candidate freeze with the 0.5.10 bump (Gate 3), P-076 (tracked; needs a dated move or a ruling to empty the issue-log Open list). After those: A1 regenerate at the candidate, delete the 474c4065 bundle, closed batch for P-067, P-069 to P-074, P-077, R04, R53, Gate 4 review.
 - O-CIRULES closed: the three corrections diagnosed in 5c559af4 are live (Hamm 2026-11-30: "Saved again"). The diagnosis and the bypass evidence (266 dev pushes bypassed `required_status_checks` under the `always` actor) are in that commit's open stack. GitHub API 2026-11-30T03:40Z: protect-main requires only `release-gate` (integration_id 15368), updated 2026-11-29T21:38:44-06:00; protect-dev keeps `deletion` and `non_fast_forward` with no required checks, updated 2026-11-29T21:39:25-06:00, admin bypass `always` kept (the optional tightening not taken); classic main protection has no required status checks.
 - Changelog commit 0977aec4 (Hamm 2026-11-30: scoped exception to one-file-per-change):
   - Seven entries appended to 4 existing same-category fragments, adding no file: 2825 files, `budget_files` unchanged. The 3 hand-written `[Unreleased]` bullets were moved byte for byte.

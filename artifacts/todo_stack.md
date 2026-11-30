@@ -19,7 +19,7 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 
 ## Tier 0: Solmind 0.5.10 execution (Hamm's go 2026-11-21, S19)
 
-0. T-R49-FIX [A] Repair the caption findings of `artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md` (text only;
+0. T-R49-FIX [A] (visual half moved to 0.5.11, Hamm 2026-11-25, plan §10.8; text half closed) Repair the caption findings of `artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md` (text only;
    generated captions through `scripts/generate_gallery.py`). Then the visual half of R49 (print-size render).
    Closes when: every listed page:line is fixed or answered in the "R49 caption follow-up (2026-11-24)" of `solmind_0510_plan.md` (section 8), the docs gate and
    `mkdocs build --strict` pass, and an outside reviewer accepts. Blocked by: none.
@@ -27,7 +27,7 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
    V1/V4/PFC expansions, construct 03 "mm", MVC#1 placement, `tutorials/index.md` cards) are listed for Hamm in
    `artifacts/programme/design/plans/solmind/solmind_0510_plan.md`, "R49 caption follow-up (2026-11-24)". Left: the visual half (print-size render of the 78 figures).
 
-0. task-gpunondet [A] GPU run-to-run nondeterminism: the mechanism is `jax.ops.segment_sum` scatter-add
+0. task-gpunondet [A] (moved to 0.5.11, Hamm 2026-11-25, plan §10.8: 0.5.10 acceptance is CPU) GPU run-to-run nondeterminism: the mechanism is `jax.ops.segment_sum` scatter-add
    (`jaxfne/emitters.py` `_segment_sum`); `XLA_FLAGS=--xla_gpu_deterministic_ops=true` removes it at about 2.8x per
    simulate. Measured on RTX A4000, jax 0.10.2: fresh processes differ in `sources` by up to 1.19e-6 (12 processes,
    HDP off, 60 steps x 20 neurons); V_m and spikes bitwise; CPU bitwise. Left: check whether the same cause makes
@@ -80,9 +80,10 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 - task-crlfwriters [A] generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
   the index). Fixed with CRLF tests: `check_record_integrity.py --add` (2026-11-28), `sync_skills.py` manifest and
   `generate_operator_inventory.py` (2026-11-30; inventory freshness test added, it was 190 of 209 exports). Left (review
-  2026-11-30, by grep, not run): `emit_atlas_results_055.py:68`, `measure_hdp_presets.py:100`, `hdp_v2_rho_sweep.py:221,314`,
-  `build_docs_assets.py:874`, `generate_release_gallery.py:381`, `generate_atlas_figures.py:92`,
-  `promote_atlas_state.py:66`, `_score_common.py:90` (forces LF on CRLF `score_p3.json`), `gen_methods_055.py:113`,
+  2026-11-30, candidates by grep, each target's EOL unverified; `build_docs_assets.py:874` and `_score_common.py:90`
+  checked and write no CRLF tracked file): `emit_atlas_results_055.py:68`, `measure_hdp_presets.py:100`, `hdp_v2_rho_sweep.py:221,314`,
+  `generate_release_gallery.py:381`, `generate_atlas_figures.py:92`,
+  `promote_atlas_state.py:66`, `gen_methods_055.py:113`,
   `generate_public_surface_contract.py:72`, `write_mcc3_seedfix_digest.py:114`, and the `run_*_etude.py`,
   `consolidate_hdp_controllability_etude.py`, `publication_figures/supplement.py`, `plot_frozen_etude_panels.py`
   writers. Closes when: each of these keeps its target's line endings (one shared helper), each with a CRLF test.
@@ -185,13 +186,13 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 23. T-R28 [A] Hamm's 2026-10-28 rulings left: dashboard P1 then P2 (moved to 0.5.11 with F6, Hamm 2026-11-23; ruling text not in the repo,
     `programme/design/plans/solmind/solmind_0510_plan.md:315`); the jitter reader on larger sets; C4's arbitrary-angle S3 panel; C6
     `geometry="laminar"` with Brian2 and Jaxley baselines. Closes when: each has a commit with its test or receipt.
-25. T-32 [A] 0.5.11 lanes picked 2026-11-08 (O-87; `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6
+25. T-32 [A] (moved to 0.5.11, Hamm 2026-11-25, plan §10.8) 0.5.11 lanes picked 2026-11-08 (O-87; `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6
     and Mazzoni 2015 Fig 5 RWS proxy. Closes when: each has a signed P3 prereg.
-26. T-54 [A then H] awesome-jax PR after 0.5.10 and 7 replicated papers. Closes when: the PR is open with Hamm's go.
-27. T-11 [A] CAMINOS NWB excerpt for jnwb `tests/`. Closes when: `git -C D:/repos/jnwb grep -n caminos -- tests/`
+26. T-54 [A then H] (moved to 0.5.11, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated papers. Closes when: the PR is open with Hamm's go.
+27. T-11 [A] (moved to jnwb, Hamm 2026-11-25, plan §10.8) CAMINOS NWB excerpt for jnwb `tests/`. Closes when: `git -C D:/repos/jnwb grep -n caminos -- tests/`
     returns its test.
-    T-RG [A] komposer `run_guard.py stop` cwd fallback. Closes when: that test passes from a foreign cwd.
-27. T-94 [A] Ephaptic coupling (Hamm 2026-11-17 spec; placement ruled: membrane via `drive_bias`): rule
+    T-RG [A] (moved to komposer, Hamm 2026-11-25, plan §10.8) komposer `run_guard.py stop` cwd fallback. Closes when: that test passes from a foreign cwd.
+27. T-94 [A] (moved to 0.5.11, Hamm 2026-11-25, plan §10.8) Ephaptic coupling (Hamm 2026-11-17 spec; placement ruled: membrane via `drive_bias`): rule
     `ephaptic_field` and `ephaptic_kernel` (`jaxfne/hdp_rules_ephaptic.py`, `tests/test_hdp_rules_ephaptic.py`),
     outside review ACCEPT 2026-11-17, on dev since c25182ea (broad gate 0 failed in a regular clone). Left: the
     exogenous-field contrast (imposed field through the drive schedule vs the rule, same kernel); the poster's
