@@ -259,6 +259,8 @@ Done (results in contract §13.8 registry): Lane A (F2, F2b, F4 vs F1, not F0), 
 
 T-F5-tune (0.5.11; deferred by Hamm's F5 split 2026-11-28, O-F5SPLIT): `Model.tune` candidate batching stays serial (`CANDIDATE_BATCH_STATUS`, a string beginning `serial_only`, at `jaxfne/_model_tune.py:150-157`); no equivalence is implied for 0.5.10. Trigger: the 0.5.11 lane opens. Closes when: a test proves batched `Model.tune` results equal serial ones, including order dependence, reproducibility across seeds and the gradient tests (R39).
 
+task-m1prof (0.5.11; amendment 6 assessment, Hamm 2026-11-30): profile M1 LIF's synaptic path before any optimization. Observed (CPU, f32, B 1, full): median 5.3 s per 1 s run at N = 1e3 (range 5.0-7.8 s, scored receipt `M1_N1000_float32_cpu_B1_full.json`); 22.4 s per 100 ms run at N = 1e4, mean E rate 2.93 Hz, compile 49 s (unscored cell, `/mnt/e/benchmarks/jaxfne_b2_0510_diag_28c8f4d1/`), extrapolated to ~224 s per 1 s (assumed linear in steps), ~42x for 10x N; dense O(N^2) work per step is inferred, not shown. Falsifier: per-step time follows synapse count (N^2) while spike count stays sparse; if it tracks spike count instead, the dense-path hypothesis is rejected. Closes when a profile receipt (per-op time at N = 1e3 and 1e4) names the dominant op. 0.5.10 stays frozen. Trigger: 0.5.11 work starts.
+
 experiment_a b0/b1/b3 receipts (P-066 review minor, z now in mm), trigger: their next regeneration; re-record them then.
 
 P-053 follow-up, trigger: a new hypothesis or coverage requirement. T-83 (2026-11-15, `artifacts/etudes/papers/pcl/port/P053_sparse_fixture_result.md`)
