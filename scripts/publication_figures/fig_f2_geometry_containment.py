@@ -72,7 +72,7 @@ RC = {
     "axes.spines.right": False,
     "pdf.fonttype": 42,
 }
-FIG_W_IN, FIG_H_IN = 7.0, 5.8
+FIG_W_IN, FIG_H_IN = 7.0, 6.6
 DPI = 300
 
 
@@ -374,15 +374,15 @@ def draw_panel_d(ax: Any, checks: dict[str, dict[str, Any]]) -> None:
         "identity": "40 E + 10 PV per area, layer L",
         "positions": "inside declared per-area box",
         "signs": "E edges > 0 (AMPA), PV < 0 (GABA_A)",
-        "topology": "edges per class: all pairs within an area,\nround(p·n·n′) between areas",
+        "topology": "edges per class: all pairs within an area, round(p·n·n′) between areas",
     }
     ax.set_axis_off()
     _panel_title(ax, "Flattening checks: tensor declaration vs realized Model")
-    cols = ((0.0, "left"), (0.15, "left"), (0.80, "right"), (1.0, "right"))
+    cols = ((0.0, "left"), (0.10, "left"), (0.72, "right"), (0.86, "right"))
     header = ("check", "expectation from the declaration", "examined", "mismatches")
     for (x, ha), text in zip(cols, header):
         ax.text(x, 0.90, text, transform=ax.transAxes, fontsize=6.5, fontweight="bold", ha=ha, va="top")
-    ax.plot([0.0, 1.0], [0.76, 0.76], transform=ax.transAxes, lw=0.5, color="#888888")
+    ax.plot([0.0, 0.86], [0.76, 0.76], transform=ax.transAxes, lw=0.5, color="#888888")
     for i, name in enumerate(("identity", "positions", "signs", "topology")):
         y = 0.70 - i * 0.17
         c = checks[name]
@@ -400,12 +400,13 @@ def build_figure(expected: dict, realized: dict, checks: dict, footer: str) -> t
     neuron_id = e_ids[0]
     with plt.rc_context(RC):
         fig = plt.figure(figsize=(FIG_W_IN, FIG_H_IN))
-        gs = fig.add_gridspec(3, 2, width_ratios=(1.55, 1.0), height_ratios=(1.0, 1.0, 1.2),
-                              left=0.04, right=0.98, top=0.95, bottom=0.11, hspace=0.32, wspace=0.12)
+        # Reading order follows containment: A neuron, B area (top row), C 20 areas, D checks.
+        gs = fig.add_gridspec(3, 2, width_ratios=(1.55, 1.0), height_ratios=(1.45, 1.2, 0.62),
+                              left=0.04, right=0.98, top=0.96, bottom=0.05, hspace=0.32, wspace=0.12)
         ax_a = fig.add_subplot(gs[0, 0])
-        ax_b = fig.add_subplot(gs[0:2, 1])
-        ax_d = fig.add_subplot(gs[1, 0])
-        ax_c = fig.add_subplot(gs[2, :])
+        ax_b = fig.add_subplot(gs[0, 1])
+        ax_c = fig.add_subplot(gs[1, :])
+        ax_d = fig.add_subplot(gs[2, :])
         draw_panel_a(ax_a, expected, realized, neuron_id)
         sampling_b = draw_panel_b(ax_b, expected, realized, neuron_id)
         sampling_c = draw_panel_c(ax_c, expected, realized)
