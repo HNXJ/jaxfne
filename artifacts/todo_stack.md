@@ -152,7 +152,7 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     re-costed); each receipt gets a `driver` block (wall, estimate, stop threshold, loadavg before and after). The
     cross-tool 20% check stays `--check-validity` after each stage. Run plan 2026-11-29 (costs above, inferred). Mandatory: every prereg cell except
     `GRID_NOT_RUN` (jaxfne CPU 162, baselines 27); no optional cells. Smokes: done (21 + 15); one more 100 ms
-    smoke per driver at the candidate SHA before the full run. Order: N ≤ 1e3 cells first (jaxfne ≈ 3 h, baselines
+    smoke per driver at the candidate SHA before the full run. Order (N ≤ 1e3 done as Stage 1, below; N = 1e4 gated): N ≤ 1e3 cells first (jaxfne ≈ 3 h, baselines
     < 1 h, so the whole small-N grid is checked inside a day), then N = 1e4 (jaxfne M1 24 h, M2 188 h; NEST M2 51 h
     in one cell).
     Checkpoint: one receipt per cell; a rerun skips cells with receipts; per-cell timeout 72 h. Stopping rules: a
@@ -161,6 +161,8 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     metrics include wall time, so concurrent cells on one host change the measurement; serial wall time ≈ 272 h
     (≈ 11.3 d). Concurrency (k cells on disjoint pinned cores, RSS ≤ 16 GB each against 184 GB) would need a prereg
     amendment and a contention control (selected cells re-timed alone): Hamm's call.
+    Stage 1 done 2026-11-30 at f9db7575 (result and re-cost in `state.md`): the validity stopping rule fired (M1 jaxfne
+    and NEST vs Brian2; NEST M2 N1000 runaway). Next: Hamm's call on the M1 reference disagreement, then N = 1e4 authorization.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
 20. T-C1 [A] (moved to 0.5.11, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when:
     Fig. S7 renders from pinned receipts. Blocked by: S17.
