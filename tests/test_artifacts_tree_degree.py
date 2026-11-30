@@ -92,7 +92,7 @@ EXEMPT_FOLDERS = {
     "programme/receipts/engine_053_054": "0.5.3-0.5.4 engine receipt series",
     "runs/perf/matrices_055/rerun": "matrix 0.5.5 rerun cell series",
     "runs/benchmark/prereg": "B1 prereg and its amendments and errata: pinned write-once records "
-                             "(scripts/record_hashes.json) that cite each other by path",
+                             "(scripts/record_hashes.json); moving one breaks its pin",
     "tutorials/etudes": "lane notebook series",
     "tutorials/versioned": "versioned notebook series",
 }

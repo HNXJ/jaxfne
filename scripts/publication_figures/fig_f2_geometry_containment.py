@@ -160,6 +160,21 @@ def expected_from_tensor(tensor: Any) -> dict[str, Any]:
             "sign_by_type": sign_by_type, "classes": classes}
 
 
+def caption_claims_broken(expected: dict[str, Any]) -> list[str]:
+    """Fixed caption text in panels C and D that the declaration no longer supports (empty: all hold)."""
+    broken = []
+    if expected["areas"] != [f"H{i:02d}" for i in range(1, 21)]:
+        broken.append("C: areas H01 to H20 in hierarchy order")
+    cross = {(s, t) for (sa, s, ta, t) in expected["classes"] if sa != ta}
+    if cross != {("E", "E"), ("E", "PV")}:
+        broken.append(f"C: cross-area edges are E to E and E to PV (declared {sorted(cross)})")
+    if expected["counts"] != {(a, "L", t): n for a in expected["areas"] for t, n in (("E", 40), ("PV", 10))}:
+        broken.append("D: 40 E + 10 PV per area, layer L")
+    if expected["sign_by_type"] != {"E": 1, "PV": -1}:
+        broken.append(f"D: E > 0, PV < 0 (declared {expected['sign_by_type']})")
+    return broken
+
+
 def realized_from_model(model: Any) -> dict[str, Any]:
     """Flattened arrays of the realized Model: rows, positions, edges, signed weights."""
     from jaxfne.emitters import resolve_edge_weight
@@ -449,6 +464,9 @@ def main(argv: list[str] | None = None) -> int:
     from artifacts.atlas import g20_genome as genome
 
     expected = expected_from_tensor(genome.develop_n20())
+    broken = caption_claims_broken(expected)
+    if broken:
+        _refuse("caption text no longer matches the declaration: " + "; ".join(broken))
     realized = realized_from_model(runner.build_model())
     checks = containment_checks(expected, realized)
     receipt_sha = sha256_file(args.receipt)

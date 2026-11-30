@@ -49,6 +49,19 @@ def test_real_n20_has_zero_mismatches(f2, n20):
     assert result["signs"]["examined"] == len(realized["pre"]) == 68620
 
 
+def test_caption_claims_hold_on_n20_and_break_on_a_changed_declaration(f2, n20):
+    expected, _ = n20
+    assert f2.caption_claims_broken(expected) == []
+    counts = dict(expected["counts"])
+    counts[("H05", "L", "E")] = 39
+    classes = dict(expected["classes"])
+    classes[("H01", "PV", "H02", "E")] = 1
+    changed = {**expected, "counts": counts, "classes": classes,
+               "sign_by_type": {"E": 1, "PV": 1}, "areas": expected["areas"][::-1]}
+    broken = f2.caption_claims_broken(changed)
+    assert len(broken) == 4, broken
+
+
 def _plant(realized: dict, defect: str) -> dict:
     planted = {**realized, "rows": copy.deepcopy(realized["rows"])}
     cell_type = np.asarray([row["cell_type"] for row in realized["rows"]])
@@ -60,6 +73,10 @@ def _plant(realized: dict, defect: str) -> dict:
         positions = np.array(realized["positions"], copy=True)
         positions[3, 0] += 1.0  # 1 mm in x: outside the 0.5 mm column
         planted["positions"] = positions
+    elif defect == "depth":
+        positions = np.array(realized["positions"], copy=True)
+        positions[3, 2] += 2.0  # 2 mm in z only: below the 1.6 mm column
+        planted["positions"] = positions
     elif defect == "relabel":
         first_e = int(np.nonzero(cell_type == "E")[0][0])
         planted["rows"][first_e]["cell_type"] = "PV"
@@ -68,14 +85,14 @@ def _plant(realized: dict, defect: str) -> dict:
 
 @pytest.mark.parametrize(
     ("defect", "check"),
-    [("sign", "signs"), ("position", "positions"), ("relabel", "identity")],
+    [("sign", "signs"), ("position", "positions"), ("depth", "positions"), ("relabel", "identity")],
 )
 def test_planted_defect_is_counted(f2, n20, defect, check):
     expected, realized = n20
     assert f2.containment_checks(expected, realized)[check]["mismatches"] == 0
     result = f2.containment_checks(expected, _plant(realized, defect))
     assert result[check]["mismatches"] == 1, result
-    if defect in ("sign", "position"):
+    if defect in ("sign", "position", "depth"):
         others = [name for name in CHECKS if name != check]
         assert all(result[name]["mismatches"] == 0 for name in others), result
 
