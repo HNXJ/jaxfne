@@ -78,9 +78,14 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 ## Tier 2: 1 to 2 hours each
 
 - task-crlfwriters [A] generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
-  the index; fixed in `check_record_integrity.py --add` 2026-11-28). Sibling: `scripts/harness/sync_skills.py:131`
-  (`HARNESS_MANIFEST.json`, CRLF). Closes when: each generator that writes a tracked file keeps its line endings,
-  each with a CRLF test, and the harness manifest is rebuilt through its change flow.
+  the index). Fixed with CRLF tests: `check_record_integrity.py --add` (2026-11-28), `sync_skills.py` manifest and
+  `generate_operator_inventory.py` (2026-11-30; inventory freshness test added, it was 190 of 209 exports). Left (review
+  2026-11-30, by grep, not run): `emit_atlas_results_055.py:68`, `measure_hdp_presets.py:100`, `hdp_v2_rho_sweep.py:221,314`,
+  `build_docs_assets.py:874`, `generate_release_gallery.py:381`, `generate_atlas_figures.py:92`,
+  `promote_atlas_state.py:66`, `_score_common.py:90` (forces LF on CRLF `score_p3.json`), `gen_methods_055.py:113`,
+  `generate_public_surface_contract.py:72`, `write_mcc3_seedfix_digest.py:114`, and the `run_*_etude.py`,
+  `consolidate_hdp_controllability_etude.py`, `publication_figures/supplement.py`, `plot_frozen_etude_panels.py`
+  writers. Closes when: each of these keeps its target's line endings (one shared helper), each with a CRLF test.
 
 2. T-D3 [A then H] (moved to 0.5.11, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a
    dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights,

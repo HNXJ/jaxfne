@@ -117,7 +117,9 @@ def build_lines() -> list[str]:
 def main() -> None:
     lines = build_lines()
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    text = "\n".join(lines) + "\n"
+    eol = b"\r\n" if OUTPUT_PATH.exists() and b"\r\n" in OUTPUT_PATH.read_bytes() else b"\n"  # keep CRLF on Linux
+    OUTPUT_PATH.write_bytes(text.encode("utf-8").replace(b"\n", eol))
     print(f"Wrote {OUTPUT_PATH.relative_to(ROOT_DIR)} ({len(jtfne.__all__)} exports)")
 
 

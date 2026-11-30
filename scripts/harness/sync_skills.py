@@ -31,6 +31,12 @@ def sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def write_keep_eol(p: Path, text: str) -> None:
+    """Write text with the line endings the file already has (CRLF stays CRLF on Linux)."""
+    eol = b"\r\n" if p.exists() and b"\r\n" in p.read_bytes() else b"\n"
+    p.write_bytes(text.encode("utf-8").replace(b"\n", eol))
+
+
 def canonical_skills() -> list[Path]:
     return sorted(CANONICAL.glob("*/SKILL.md"))
 
@@ -128,7 +134,7 @@ def update(refresh_manifest: bool) -> int:
                 for name in comp["harness_scripts"]
             }
         m["generated_at"] = __import__("datetime").datetime.now().isoformat(timespec="seconds")
-        MANIFEST.write_text(json.dumps(m, indent=2) + "\n")
+        write_keep_eol(MANIFEST, json.dumps(m, indent=2) + "\n")
         print("manifest refreshed:", MANIFEST)
     return 0
 

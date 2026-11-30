@@ -71,3 +71,31 @@ def test_harness_integrity_names_the_absent_global_manifest(monkeypatch, capsys,
     monkeypatch.setattr(sys, "argv", ["check_harness_integrity.py"])
     assert hi.main() == 0
     assert "global absent" in capsys.readouterr().out
+
+
+def test_manifest_refresh_keeps_line_endings(tmp_path):
+    crlf, lf = tmp_path / "crlf.json", tmp_path / "lf.json"
+    crlf.write_bytes(b'{\r\n  "a": 1\r\n}\r\n')
+    lf.write_bytes(b'{\n  "a": 1\n}\n')
+    for p in (crlf, lf):
+        ss.write_keep_eol(p, '{\n  "a": 2\n}\n')
+    assert crlf.read_bytes() == b'{\r\n  "a": 2\r\n}\r\n'
+    assert lf.read_bytes() == b'{\n  "a": 2\n}\n'
+
+
+def test_operator_inventory_keeps_crlf(monkeypatch, tmp_path):
+    inv = _load("inv", "generate_operator_inventory.py")
+    out = tmp_path / "operator_inventory.md"
+    out.write_bytes(b"old\r\n")
+    monkeypatch.setattr(inv, "OUTPUT_PATH", out)
+    monkeypatch.setattr(inv, "ROOT_DIR", tmp_path)
+    inv.main()
+    data = out.read_bytes()
+    assert data.count(b"\n") > 10 and data.count(b"\n") == data.count(b"\r\n")
+
+
+def test_operator_inventory_is_current():
+    """The published inventory equals a fresh render of jaxfne.__all__ (stale at 190 of 209 exports, 2026-11-30)."""
+    inv = _load("inv", "generate_operator_inventory.py")
+    on_disk = inv.OUTPUT_PATH.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+    assert on_disk == "\n".join(inv.build_lines()) + "\n", "run scripts/generate_operator_inventory.py"
