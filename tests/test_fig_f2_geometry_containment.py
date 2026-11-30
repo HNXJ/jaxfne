@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "scripts" / "publication_figures" / "fig_f2_geometry_containment.py"
-RECEIPT = ROOT / "artifacts" / "publication" / "atlas" / "AT-10-N20" / "atlas_run.json"
+RECEIPT = ROOT / "artifacts" / "publication" / "atlas" / "v0.5.10" / "AT-10-N20" / "atlas_run.json"
 CHECKS = ("identity", "positions", "signs", "topology")
 
 

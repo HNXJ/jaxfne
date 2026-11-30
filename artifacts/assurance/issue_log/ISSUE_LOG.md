@@ -72,6 +72,16 @@ possible future change.
   that the atlas pins the pre-P-048 default, which is a runner change. Closes when one is recorded with its numbers.
 - Ruling (Hamm 2026-11-29): regenerate at the P-048 default (the first option). Closes when the new bundle at the
   candidate SHA records its numbers, the default change and the row criterion.
+- Resolution 2026-11-30: rerun at `6a267096` (package `jaxfne/` identical to the 0.5.10 candidate `f6dff59f`; the
+  only runner change is `bc882ad0`, the manifest's jaxfne version) into `artifacts/publication/atlas/v0.5.10/AT-10-N20/`;
+  the superseded 474c4065 bundle is deleted (git keeps it). Numbers: the rates, `n_significant`, vs-null counts and null
+  block above (Observation, HEAD values) reproduce exactly; panel shas `4074457f`, `1f4cb9f2`, `98cfef4d`; environment
+  jaxfne 0.5.10, jax 0.10.2. Default change: `b1d9dfe1` (P-048 `u0 = b * v0`, instantaneous receptor). Row criterion:
+  `artifacts/publication/publication_claim_ledger.json` CL-22 (spec, seed, threshold, verdict consistency; config_hash
+  `d6b789521dbf3ad6`, 1000 neurons, 68620 edges, spec_digest `b4e6945a`) and CL-26 (declared assay verdicts: H0 arms
+  NO_LASTING_EFFECT, kicks STABILIZED) both hold, SUPPORTED unchanged; CL-26 null numbers updated (8.757, 3.633).
+  F2 rendered from the new receipt to `artifacts/publication/atlas/v0.5.10/F2/` (0 mismatches over 1000 neurons,
+  1000 positions, 68620 edges, 576 classes).
 - Evidence: `artifacts/_temp/p075_evidence/` (gitignored: `cpu_a.json`, `cpu_b.json`, `cpu_base_cd4453bd.json`,
   `gpu_head_run1.json`, `gpu_head_run2.json`, and the three bisect result files). The bisect driver is outside the repo.
 

@@ -1,0 +1,57 @@
+{
+  "figure": "F2 geometry and containment",
+  "figure_path": "artifacts/publication/atlas/v0.5.10/F2/f2_geometry_containment.png",
+  "figure_sha256": "ecd18b94dfde60592249a5b70a7a0da3148f2327da39d952754aa0d5a6366a2c",
+  "atlas_receipt": {
+    "path": "artifacts/publication/atlas/v0.5.10/AT-10-N20/atlas_run.json",
+    "sha256": "c76ade54daf9205d0f2329aa9778d7cf24f846795767a2d4743144c2589e9280"
+  },
+  "at_id": "AT-10-N20",
+  "spec_digest": "b4e6945a3da1da9cba87df52ff578b1fbb73bf76fa3d267db440c87674e54295",
+  "receipt_git_sha": "6a26709675200438ed044a6fca63cfe0ee7bf931",
+  "generator_git_head": "309ef6575d6c432c0586efcb21d0dfabafa2dfbe",
+  "generator_sha256": "edc2fc9b9c0a583460dde417bb60b74650ffd5b7dadd8a8e11c3bd9cae851d21",
+  "mismatches": {
+    "identity": {
+      "examined": 1000,
+      "unit": "neurons",
+      "mismatches": 0
+    },
+    "positions": {
+      "examined": 1000,
+      "unit": "neurons",
+      "mismatches": 0
+    },
+    "signs": {
+      "examined": 68620,
+      "unit": "edges",
+      "mismatches": 0
+    },
+    "topology": {
+      "examined": 576,
+      "unit": "classes",
+      "mismatches": 0
+    }
+  },
+  "panel_sampling": {
+    "panel_a": {
+      "neuron_id": 0,
+      "choice": "first E neuron of H01"
+    },
+    "panel_b": {
+      "area": "H01",
+      "projection": "x-z",
+      "edges_total": 2450,
+      "edges_drawn": 120,
+      "sampling": "uniform without replacement",
+      "rng": "numpy.random.default_rng",
+      "seed": 0
+    },
+    "panel_c": {
+      "area_pairs": 248,
+      "max_pair_edges": 154,
+      "drawn": "all"
+    }
+  },
+  "generated_utc": "2026-11-30T15:34:18Z"
+}
