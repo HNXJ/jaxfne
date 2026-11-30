@@ -1,8 +1,8 @@
 {
   "counts": {
-    "archive": 22,
+    "archive": 23,
     "benchmark": 1,
-    "dated": 35,
+    "dated": 36,
     "frozen": 28,
     "legacy": 32,
     "prereg": 140,
@@ -18,6 +18,7 @@
     "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-11-21.md": "397e430be184731276bec65934a75ccbd12a67c7365989daab73c57074c670c4",
     "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-11-22.md": "4bd632de3fae54dd90e58422050b08351553fdb0e86a7c7c9fad6957f8320369",
     "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-11-23.md": "59770ea45284126baf72f34fd73e36328a443658e80a170062d813a53286306c",
+    "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-11-30.md": "fab2756402648a1ef1211c18a4c9a5a7d97d668cf001977e506194d0191122ed",
     "artifacts/archive/0.5.x/issues_closed_2026-10-20.md": "d4e89b68acb505f1f49232856e085f232d343b1e86de45c416fd85516418a385",
     "artifacts/archive/0.5.x/issues_closed_2026-10-25.md": "c0cd95128633b1e76a842a2aff3628644e51b3378e85a52efdcebd68eebabd08",
     "artifacts/archive/0.5.x/refreeze_2026-09-30/artifacts/etudes/hdp_controllability_reachability/metrics.json": "60941daca1c27df2fe72803345f35572c7a2fc7cd6795f9a057e530fa70e5eb4",
