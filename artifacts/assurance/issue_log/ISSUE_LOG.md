@@ -46,8 +46,11 @@ possible future change.
   `tests/test_poisson_admissibility_v0215.py` now report on a real solve (`_report` helper);
   `test_report_metadata_fields` passed `"dirichlet"` and now passes `"mean_zero_neumann"`; 13 new refusal and
   acceptance tests, red before the change. Docs: the internal guide's example and `validation.md`. No production
-  caller; no stored receipt holds a report (none found by grep), so no historical receipt changes. Gauge not in
-  scope (default `mean_zero` already matches the solver). Changelog fragment: task-changelogfrag.
+  caller; no stored receipt holds a report (grep finds only `artifacts/.lab/bundle.json`, a generated docs/source
+  snapshot that embeds the old signature, left as recorded), so no historical receipt changes. Limits, outside the
+  ruling (boundary only): the report does not check `gauge` against the manifest's `gauge_choice` (a real manifest
+  with `gauge="foo"` passes) nor `converged` against `convergence_status`; each would be a further refusal for
+  Hamm. Review: ACCEPT on de3b9e91 (minors recorded here). Changelog fragment: task-changelogfrag.
 
 ### P-076
 
