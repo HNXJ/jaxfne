@@ -516,7 +516,9 @@ establish forward accuracy.
   `field_solver_status="experimental_pde_solver"`, `boundary_condition`,
   `gauge_choice`, `residual_norm`, `convergence_status`
   (`"converged"` if `residual_norm < 1e-3` else `"failed"`),
-  `physical_amplitude_calibrated=False`.
+  `physical_amplitude_calibrated=False`; `producer`, `producer_version`, `dx`, `n_nodes`, sha256 hashes of
+  sources, conductivity, `phi` and `residual`, and `receipt`, an HMAC under a key local to this process that
+  signs every other field (`jaxfne.fields.solvers.poisson_manifest_provenance` checks it).
 
 **Example:**
 ```python

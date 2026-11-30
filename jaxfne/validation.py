@@ -1024,8 +1024,9 @@ def _gate_verdict(passed: Optional[bool]) -> dict[str, Any]:
 SUPPORTED_POISSON_BOUNDARY_CONDITIONS = ("mean_zero_neumann",)
 
 
-def _checked_boundary_condition(boundary_condition: Any, solver_manifest: Any) -> str:
-    """The declared boundary condition, refused unless supported and equal to the one the solver's manifest records."""
+def _checked_solver_declarations(boundary_condition: Any, gauge: Any, converged: Any, solver_manifest: Any) -> str:
+    """The declared boundary condition, refused unless supported; boundary condition, gauge and convergence refused
+    unless equal to what the solver's manifest records."""
     if boundary_condition not in SUPPORTED_POISSON_BOUNDARY_CONDITIONS:
         raise ValueError(
             f"boundary_condition must be one of {SUPPORTED_POISSON_BOUNDARY_CONDITIONS} (the conditions a solver "
@@ -1041,6 +1042,17 @@ def _checked_boundary_condition(boundary_condition: Any, solver_manifest: Any) -
             f"declared boundary_condition {boundary_condition!r} disagrees with the solver manifest's "
             f"{solver_manifest.get('boundary_condition')!r}"
         )
+    if solver_manifest.get("gauge_choice") != gauge:
+        raise ValueError(
+            f"declared gauge {gauge!r} disagrees with the solver manifest's {solver_manifest.get('gauge_choice')!r}"
+        )
+    status = solver_manifest.get("convergence_status")
+    if status not in ("converged", "failed"):
+        raise ValueError(f"solver_manifest convergence_status must be 'converged' or 'failed', got {status!r}")
+    if not isinstance(converged, bool) or converged != (status == "converged"):
+        raise ValueError(
+            f"declared converged {converged!r} disagrees with the solver manifest's convergence_status {status!r}"
+        )
     return boundary_condition
 
 
@@ -1055,7 +1067,7 @@ def build_poisson_admissibility_report(
     CSD: Optional[Any] = None,
     solver_residual_l2: Optional[float] = None,
     n_iterations: Optional[int] = None,
-    converged: bool = False,
+    converged: bool,
     gauge: str = "mean_zero",
     boundary_condition: str,
     solver_manifest: Mapping[str, Any],
@@ -1091,16 +1103,21 @@ def build_poisson_admissibility_report(
         Relative L2 residual of solution.
     n_iterations : int, optional
         Number of solver iterations.
-    converged : bool, optional
-        Whether solver converged (default False).
+    converged : bool
+        Whether the solver converged; required. Must equal ``solver_manifest["convergence_status"] ==
+        "converged"``, else ``ValueError``.
     gauge : str, optional
-        Gauge condition applied (default 'mean_zero').
+        Gauge condition applied (default 'mean_zero'). Must equal ``solver_manifest["gauge_choice"]``, else
+        ``ValueError``.
     boundary_condition : str
         Boundary condition the solver implemented; required, no default. Must be in
         ``SUPPORTED_POISSON_BOUNDARY_CONDITIONS`` and equal ``solver_manifest["boundary_condition"]``, else
         ``ValueError``.
     solver_manifest : Mapping
-        Manifest returned by ``experimental_poisson_1d`` for the solve this report describes; required.
+        Manifest returned by ``experimental_poisson_1d`` for the solve this report describes; required. The
+        ``solver_provenance`` gate passes only when the manifest carries that solver's receipt from this process,
+        unedited, and ``phi_e`` is the potential it binds (``poisson_manifest_provenance``); otherwise provenance
+        is ``UNKNOWN``, the gate is not evaluated and the report cannot read ``admissible``.
     csd_sign_convention : str, optional
         CSD sign convention (default 'positive_equals_extracellular_source').
 
@@ -1112,7 +1129,10 @@ def build_poisson_admissibility_report(
         ``admissibility_status`` is ``admissible`` iff every gate passed, ``not_admissible`` if any gate
         failed, else ``incomplete``.
     """
-    boundary_condition = _checked_boundary_condition(boundary_condition, solver_manifest)
+    from .fields.solvers import poisson_manifest_provenance
+
+    boundary_condition = _checked_solver_declarations(boundary_condition, gauge, converged, solver_manifest)
+    provenance = poisson_manifest_provenance(solver_manifest, phi_e)
     cond_spd, cond_msg = validate_poisson_spd_conductivity(conductivity)
 
     cons_ok, cons_msg, cons_residual = validate_poisson_source_conservation(
@@ -1140,6 +1160,8 @@ def build_poisson_admissibility_report(
             "J_e_finite": field_finite["finite_J_e"],
             "CSD_finite": field_finite["finite_CSD"],
         },
+        # P-077 (Hamm 2026-11-29): an unverified manifest is not evidence; the gate stays not evaluated (fail closed).
+        "solver_provenance": {**_gate_verdict(True if provenance == "VERIFIED" else None), "provenance": provenance},
     }
     # P-071 (Hamm 2026-11-29): admissible iff every gate was evaluated and passed; a failed gate wins over a
     # missing one.
@@ -1157,6 +1179,7 @@ def build_poisson_admissibility_report(
             "boundary_condition": boundary_condition,
             "gauge": gauge,
             "csd_sign_convention": csd_sign_convention,
+            "solver_provenance": provenance,
         },
         "physical_amplitude_calibrated": False,  # v0.2.15: specification-only, no solver yet
         "v0215_note": (

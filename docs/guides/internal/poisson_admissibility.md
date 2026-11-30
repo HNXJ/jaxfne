@@ -165,6 +165,13 @@ $$\frac{\|\nabla \cdot (\sigma \nabla \phi_e^{\mathrm{iter}}) + I_{\mathrm{src}}
 
 ## Admissibility Report
 
+The report also requires the solver's manifest. The declared boundary condition, gauge and `converged` must
+equal the manifest's `boundary_condition`, `gauge_choice` and `convergence_status`, else `ValueError`. The
+`solver_provenance` gate passes only when the manifest carries the receipt `experimental_poisson_1d` signed in
+this process, unedited, and `phi_e` is the potential that receipt binds. Otherwise provenance is `UNKNOWN`, the
+gate is not evaluated and the report cannot read `admissible`. The receipt key lives in one process, so a
+manifest reloaded in another process reads `UNKNOWN`.
+
 When all five gates pass, the solver emits an admissibility report:
 
 ```python
@@ -222,6 +229,10 @@ assert "specification-only" in report.get("v0215_note", "").lower()
       "phi_e_finite": true,
       "J_e_finite": true,
       "CSD_finite": true
+    },
+    "solver_provenance": {
+      "passed": true,
+      "provenance": "VERIFIED"
     }
   },
   "solver_metadata": {
@@ -230,7 +241,8 @@ assert "specification-only" in report.get("v0215_note", "").lower()
     "converged": true,
     "boundary_condition": "mean_zero_neumann",
     "gauge": "mean_zero",
-    "csd_sign_convention": "positive_equals_extracellular_source"
+    "csd_sign_convention": "positive_equals_extracellular_source",
+    "solver_provenance": "VERIFIED"
   },
   "amplitude_status": false,
   "note": "Specification of admissibility conditions. amplitude_status is always false; proxy amplitudes stay relative under physical_amplitude_calibrated=false."

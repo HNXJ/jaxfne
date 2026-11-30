@@ -19,13 +19,16 @@ from jaxfne.validation import (
 
 
 # P-077 (Hamm 2026-11-29): the report needs the declared boundary condition and the manifest of the solve it
-# describes; these tests report on a real experimental_poisson_1d solve.
-_, _, _SOLVER_MANIFEST = experimental_poisson_1d(jnp.array([1.0, -1.0, 0.0, 0.0, 0.0]), 1.0, 0.1)
+# describes; these tests report on a real experimental_poisson_1d solve. A report is admissible only with that
+# solve's potential as phi_e (provenance gate).
+_SOLVER_PHI, _, _SOLVER_MANIFEST = experimental_poisson_1d(jnp.array([1.0, -1.0, 0.0, 0.0, 0.0]), 1.0, 0.1)
+assert _SOLVER_MANIFEST["convergence_status"] == "converged", "fixture: the solve must converge"
 
 
 def _report(**kw):
     kw.setdefault("boundary_condition", "mean_zero_neumann")
     kw.setdefault("solver_manifest", _SOLVER_MANIFEST)
+    kw.setdefault("converged", True)
     return build_poisson_admissibility_report(**kw)
 
 
@@ -191,7 +194,7 @@ class TestPoissonGaugeCondition:
         """P-071 regression: a conductivity alone reads incomplete, not admissible."""
         full = _report(
             conductivity=jnp.eye(3), integrated_source=1.0, integrated_boundary_flux=-1.0, mean_potential=0.0,
-            phi_e=jnp.zeros((4, 4)), J_e=jnp.zeros((4, 4, 3)), CSD=jnp.zeros((4, 4)),
+            phi_e=_SOLVER_PHI, J_e=jnp.zeros((4, 4, 3)), CSD=jnp.zeros((4, 4)),
         )
         assert full["admissibility_status"] == "admissible", "fixture: full evidence must be admissible"
         bare = _report(conductivity=jnp.eye(3))
@@ -272,7 +275,7 @@ class TestPoissonAdmissibilityReport:
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
             mean_potential=0.0,
-            phi_e=jnp.ones((10, 10)),
+            phi_e=_SOLVER_PHI,
             J_e=jnp.ones((10, 10, 3)),
             CSD=jnp.ones((10, 10)),
             solver_residual_l2=1e-7,
@@ -371,7 +374,7 @@ class TestPoissonAdmissibilityReport:
             integrated_source=1.0,
             integrated_boundary_flux=-1.0,
             mean_potential=0.0,
-            phi_e=jnp.ones((5, 5)),
+            phi_e=_SOLVER_PHI,
             J_e=jnp.ones((5, 5, 2)),
             CSD=jnp.ones((5, 5)),
             converged=True,
@@ -400,9 +403,8 @@ class TestPoissonIntegration:
         # Mock conductivity
         sigma = jnp.eye(3) * 0.3
 
-        # Mock solution
-        phi_e = jnp.ones((10, 20)) * 5.0
-        phi_e = phi_e - phi_e.mean()  # Enforce mean-zero
+        # The solver's potential (min-norm, mean-zero gauge)
+        phi_e = _SOLVER_PHI
         J_e = jnp.ones((10, 20, 3)) * -0.1
         CSD = jnp.ones((10, 20)) * 0.5
 
@@ -522,12 +524,12 @@ class TestPoissonReportBoundaryCondition:
 
     def test_declared_boundary_matching_the_solver_is_recorded(self):
         report = build_poisson_admissibility_report(boundary_condition="mean_zero_neumann",
-                                                    solver_manifest=_SOLVER_MANIFEST)
+                                                    solver_manifest=_SOLVER_MANIFEST, converged=True)
         assert report["solver_metadata"]["boundary_condition"] == "mean_zero_neumann"
 
     @pytest.mark.parametrize("missing", ["boundary_condition", "solver_manifest"])
     def test_missing_declaration_or_manifest_is_refused(self, missing):
-        kw = {"boundary_condition": "mean_zero_neumann", "solver_manifest": _SOLVER_MANIFEST}
+        kw = {"boundary_condition": "mean_zero_neumann", "solver_manifest": _SOLVER_MANIFEST, "converged": True}
         del kw[missing]
         with pytest.raises(TypeError, match=missing):
             build_poisson_admissibility_report(**kw)
@@ -535,12 +537,14 @@ class TestPoissonReportBoundaryCondition:
     @pytest.mark.parametrize("bc", ["dirichlet", "neumann", "", "MEAN_ZERO_NEUMANN"])
     def test_unimplemented_or_unknown_boundary_is_refused(self, bc):
         with pytest.raises(ValueError, match="boundary_condition"):
-            build_poisson_admissibility_report(boundary_condition=bc, solver_manifest=_SOLVER_MANIFEST)
+            build_poisson_admissibility_report(boundary_condition=bc, solver_manifest=_SOLVER_MANIFEST,
+                                               converged=True)
 
     def test_declaration_disagreeing_with_the_solver_is_refused(self):
         other = {**_SOLVER_MANIFEST, "boundary_condition": "dirichlet"}
         with pytest.raises(ValueError, match="disagrees"):
-            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann", solver_manifest=other)
+            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann", solver_manifest=other,
+                                               converged=True)
 
     @pytest.mark.parametrize("manifest", [
         {}, {"boundary_condition": "mean_zero_neumann"}, "mean_zero_neumann", None,
@@ -548,4 +552,108 @@ class TestPoissonReportBoundaryCondition:
     ])
     def test_manifest_not_from_the_solver_is_refused(self, manifest):
         with pytest.raises(ValueError, match="solver_manifest"):
-            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann", solver_manifest=manifest)
+            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann", solver_manifest=manifest,
+                                               converged=True)
+
+
+def _full_evidence(**kw):
+    """Every numerical gate passes; only the provenance gate varies."""
+    base = dict(conductivity=jnp.eye(3), integrated_source=1.0, integrated_boundary_flux=-1.0,
+                mean_potential=0.0, phi_e=_SOLVER_PHI, J_e=jnp.zeros((4, 4, 3)), CSD=jnp.zeros((4, 4)))
+    return _report(**{**base, **kw})
+
+
+class TestPoissonReportSolverEvidence:
+    """P-077 integrity checks (Hamm 2026-11-29): declared gauge and convergence must equal the solver's manifest;
+    the manifest must carry the solver's producer-bound receipt and bind phi_e, else provenance is UNKNOWN and
+    the report is not admissible."""
+
+    def test_converged_is_required(self):
+        with pytest.raises(TypeError, match="converged"):
+            build_poisson_admissibility_report(boundary_condition="mean_zero_neumann",
+                                               solver_manifest=_SOLVER_MANIFEST)
+
+    def test_gauge_disagreeing_with_the_solver_is_refused(self):
+        with pytest.raises(ValueError, match="gauge"):
+            _report(gauge="other")
+
+    @pytest.mark.parametrize("declared,status", [(True, "failed"), (False, "converged")])
+    def test_convergence_disagreeing_with_the_solver_is_refused(self, declared, status):
+        manifest = {**_SOLVER_MANIFEST, "convergence_status": status}
+        with pytest.raises(ValueError, match="converged"):
+            _report(converged=declared, solver_manifest=manifest)
+
+    def test_failed_solve_declared_failed_is_recorded(self):
+        phi, _, manifest = experimental_poisson_1d(jnp.linspace(-1.0, 1.0, 321), jnp.ones(320), 0.1)
+        assert manifest["convergence_status"] == "failed", "fixture: the N=321 float32 solve must fail"
+        report = _full_evidence(phi_e=phi, solver_manifest=manifest, converged=False)
+        assert report["solver_metadata"]["converged"] is False
+        assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"
+
+    def test_solver_output_with_its_manifest_is_verified_and_admissible(self):
+        report = _full_evidence()
+        assert report["gates"]["solver_provenance"]["verdict"] == "PASS"
+        assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"
+        assert report["admissibility_status"] == "admissible"
+
+    def test_float64_copy_of_the_solver_output_verifies(self):
+        report = _full_evidence(phi_e=np.asarray(_SOLVER_PHI, dtype=np.float64))
+        assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"
+
+    def test_hand_written_manifest_is_unknown(self):
+        hand = {k: v for k, v in _SOLVER_MANIFEST.items() if k != "receipt"}
+        assert hand["boundary_condition"] == "mean_zero_neumann", "fixture: schema-valid copy"
+        report = _full_evidence(solver_manifest=hand)
+        assert report["solver_metadata"]["solver_provenance"] == "UNKNOWN"
+        assert report["gates"]["solver_provenance"]["verdict"] == "NOT_EVALUATED"
+        assert report["admissibility_status"] == "incomplete"
+
+    @pytest.mark.parametrize("field,value", [("residual_norm", 0.0), ("precision", "float64"),
+                                             ("phi_sha256", "0" * 64), ("producer", "hand")])
+    def test_manifest_edited_after_the_solve_is_unknown(self, field, value):
+        assert _SOLVER_MANIFEST[field] != value, "fixture: the edit must change the field"
+        report = _full_evidence(solver_manifest={**_SOLVER_MANIFEST, field: value})
+        assert report["solver_metadata"]["solver_provenance"] == "UNKNOWN"
+        assert report["admissibility_status"] == "incomplete"
+
+    def test_receipt_signing_too_few_fields_is_unknown(self):
+        from jaxfne.fields.solvers import _receipt_digest
+        keys = ["phi_sha256", "producer"]
+        partial = {**_SOLVER_MANIFEST, "receipt": {**_SOLVER_MANIFEST["receipt"], "signed_keys": keys,
+                                                   "digest": _receipt_digest(_SOLVER_MANIFEST, keys)}}
+        assert _full_evidence(solver_manifest=partial)["solver_metadata"]["solver_provenance"] == "UNKNOWN"
+
+    def test_forged_receipt_is_unknown(self):
+        forged = {**_SOLVER_MANIFEST, "receipt": {**_SOLVER_MANIFEST["receipt"], "digest": "0" * 64}}
+        assert _full_evidence(solver_manifest=forged)["solver_metadata"]["solver_provenance"] == "UNKNOWN"
+
+    @pytest.mark.parametrize("phi", [None, _SOLVER_PHI + 1e-3, _SOLVER_PHI[:-1], jnp.ones((10, 10))])
+    def test_phi_e_not_bound_to_the_manifest_is_unknown(self, phi):
+        report = _full_evidence(phi_e=phi)
+        assert report["solver_metadata"]["solver_provenance"] == "UNKNOWN"
+        assert report["admissibility_status"] == "incomplete"
+
+    def test_manifest_from_another_solve_is_unknown(self):
+        _, _, other = experimental_poisson_1d(jnp.array([0.0, 1.0, -1.0, 0.0, 0.0]), 1.0, 0.1)
+        assert other["convergence_status"] == "converged"
+        report = _full_evidence(solver_manifest=other)
+        assert report["solver_metadata"]["solver_provenance"] == "UNKNOWN"
+
+    def test_receipt_binds_producer_configuration_and_outputs(self):
+        m = _SOLVER_MANIFEST
+        signed = set(m["receipt"]["signed_keys"])
+        assert {"producer", "producer_version", "dx", "n_nodes", "sources_sha256", "conductivity_sha256",
+                "phi_sha256", "residual_sha256", "boundary_condition", "gauge_choice", "convergence_status",
+                "residual_norm", "precision"} <= signed
+        assert m["producer"] == "jaxfne.fields.solvers.experimental_poisson_1d"
+        json.dumps(m, allow_nan=False)
+
+    def test_neuron_table_bridge_manifest_verifies(self):
+        from jaxfne.fields.solvers import experimental_poisson_1d_from_neuron_table
+        table = [{"z": z} for z in (0.0, 0.3, 0.6, 0.9)]
+        phi, _, manifest = experimental_poisson_1d_from_neuron_table(
+            table, jnp.array([1.0, -1.0, 0.5, -0.5]), 1.0, n_bins=5)
+        assert "bin_edges" in manifest and "bin_edges" not in manifest["receipt"]["signed_keys"]
+        report = _full_evidence(phi_e=phi, solver_manifest=manifest,
+                                converged=manifest["convergence_status"] == "converged")
+        assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2569 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2572 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -3044,6 +3044,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `boundary_condition must be one of {...} (the conditions a solver implements), got {...}` |
 | `ValueError` | `solver_manifest must be the manifest returned by experimental_poisson_1d (field_solver_status 'exper` |
 | `ValueError` | `declared boundary_condition {...} disagrees with the solver manifest's {...}` |
+| `ValueError` | `declared gauge {...} disagrees with the solver manifest's {...}` |
+| `ValueError` | `solver_manifest convergence_status must be 'converged' or 'failed', got {...}` |
+| `ValueError` | `declared converged {...} disagrees with the solver manifest's convergence_status {...}` |
 | `ValueError` | `recompilation_guard mode must be 'warning', 'exception', or 'off'; got {...}` |
 
 **`jaxfne/vis/atlas_suite.py`**

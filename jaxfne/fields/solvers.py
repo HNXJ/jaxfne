@@ -1,5 +1,10 @@
 """Experimental PDE field solvers for jaxfne."""
 
+import hashlib
+import hmac
+import json
+import os
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -9,6 +14,65 @@ from typing import Any, Mapping, Sequence, Tuple, Dict
 # Scale-blind by construction (relative proxy fields have no absolute scale);
 # revisit with a relative tolerance if a calibrated solver ever lands.
 RESIDUAL_NORM_TOL = 1e-3
+
+# P-077 (Hamm 2026-11-29): each manifest experimental_poisson_1d returns carries an HMAC receipt under a key that
+# lives only in this process. It binds the producer, configuration, input and output hashes and the reported
+# status. A hand-written manifest, one edited after the solve, or one from another process does not verify.
+_RECEIPT_KEY = os.urandom(32)
+_RECEIPT_KIND = "hmac-sha256/process-local"
+_RECEIPT_REQUIRED = ("producer", "producer_version", "dx", "n_nodes", "sources_sha256", "conductivity_sha256",
+                     "phi_sha256", "residual_sha256", "field_solver_status", "boundary_condition", "gauge_choice",
+                     "residual_norm", "convergence_status", "precision")
+
+
+def _array_sha256(x: Any) -> str:
+    """sha256 of an array's shape and float64 values (float32 -> float64 is exact, so either copy hashes alike)."""
+    a = np.ascontiguousarray(np.asarray(x, dtype=np.float64))
+    return hashlib.sha256(repr(a.shape).encode() + a.tobytes()).hexdigest()
+
+
+def _receipt_digest(manifest: Mapping[str, Any], keys: Sequence[str]) -> str:
+    payload = json.dumps({k: manifest.get(k) for k in keys}, sort_keys=True)
+    return hmac.new(_RECEIPT_KEY, payload.encode(), hashlib.sha256).hexdigest()
+
+
+def _sign_manifest(manifest: Dict[str, Any], *, dx: float, sources: Any, conductivity: Any, phi: Any,
+                   residual: Any) -> None:
+    from .._model import _JAXFNE_VERSION
+
+    manifest.update({
+        "producer": "jaxfne.fields.solvers.experimental_poisson_1d",
+        "producer_version": _JAXFNE_VERSION,
+        "dx": float(dx),
+        "n_nodes": int(np.shape(sources)[0]),
+        "sources_sha256": _array_sha256(sources),
+        "conductivity_sha256": _array_sha256(conductivity),
+        "phi_sha256": _array_sha256(phi),
+        "residual_sha256": _array_sha256(residual),
+    })
+    keys = sorted(manifest)
+    manifest["receipt"] = {"kind": _RECEIPT_KIND, "signed_keys": keys, "digest": _receipt_digest(manifest, keys)}
+
+
+def poisson_manifest_provenance(manifest: Any, phi: Any) -> str:
+    """``"VERIFIED"`` iff ``manifest`` carries this process's experimental_poisson_1d receipt, its signed fields
+    are unchanged, and ``phi`` has the values and shape the receipt binds; else ``"UNKNOWN"``. Keys added after
+    the solve (the neuron-table bridge's bins) are not signed."""
+    receipt = manifest.get("receipt") if isinstance(manifest, Mapping) else None
+    if not isinstance(receipt, Mapping) or receipt.get("kind") != _RECEIPT_KIND:
+        return "UNKNOWN"
+    keys = receipt.get("signed_keys")
+    if not isinstance(keys, list) or not set(_RECEIPT_REQUIRED) <= set(keys) or "receipt" in keys:
+        return "UNKNOWN"
+    if not hmac.compare_digest(str(receipt.get("digest")), _receipt_digest(manifest, keys)):
+        return "UNKNOWN"
+    if phi is None:
+        return "UNKNOWN"
+    try:
+        phi_hash = _array_sha256(phi)
+    except (TypeError, ValueError):
+        return "UNKNOWN"
+    return "VERIFIED" if phi_hash == manifest.get("phi_sha256") else "UNKNOWN"
 
 def experimental_poisson_1d(
     sources: jax.Array,
@@ -179,6 +243,7 @@ def experimental_poisson_1d(
         "layered_conductivity": bool(layered),
         "precision": precision,
     }
+    _sign_manifest(manifest, dx=dx, sources=sources_jnp, conductivity=cond_arr, phi=phi, residual=residual)
 
     return phi, residual, manifest
 
