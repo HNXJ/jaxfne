@@ -51,6 +51,24 @@ possible future change.
   ruling (boundary only): the report does not check `gauge` against the manifest's `gauge_choice` (a real manifest
   with `gauge="foo"` passes) nor `converged` against `convergence_status`; each would be a further refusal for
   Hamm. Review: ACCEPT on de3b9e91 (minors recorded here). Changelog fragment: task-changelogfrag.
+- Ruling 2 (Hamm 2026-11-29): approve validating the declared gauge and convergence against solver evidence, and
+  fail-closed manifest verification: bind the manifest to producer, configuration, execution receipt and output
+  hashes, and report provenance UNKNOWN where that cannot be established. Engineering integrity only: no change to
+  solver numerics or tolerances.
+- Applied (722efc82, 9731a0bb):
+  - `converged` is a required keyword. A declared `gauge` or `converged` that disagrees with the manifest's
+    `gauge_choice` or `convergence_status` is refused.
+  - `experimental_poisson_1d` signs its manifest with an HMAC under a key local to the process. The receipt
+    covers the producer and version, `dx`, `n_nodes`, sha256 of sources, conductivity, `phi` and residual, and
+    the reported status.
+  - A `solver_provenance` gate passes only when the receipt verifies and `phi_e` is the bound potential.
+    Otherwise provenance is `UNKNOWN`, the gate is not evaluated and the report reads `incomplete`.
+  - A `solver_convergence` gate (Gate 5 of the internal guide, which the code had never built) fails a failed
+    solve. `RESIDUAL_NORM_TOL` is unchanged.
+  - Tests: 22 new; red first except one added after its mutant survived. Six mutants, each removing one check,
+    are all killed. `artifacts/.lab/bundle.json` is untouched.
+- Limit (by design): no authenticity is claimed across processes. A manifest saved and reloaded reads `UNKNOWN`.
+- Review: REVISE on 722efc82 (a failed solve read admissible), fixed in 9731a0bb.
 
 ### P-076
 

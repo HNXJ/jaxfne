@@ -168,7 +168,7 @@ $$\frac{\|\nabla \cdot (\sigma \nabla \phi_e^{\mathrm{iter}}) + I_{\mathrm{src}}
 The report also requires the solver's manifest. The declared boundary condition, gauge and `converged` must
 equal the manifest's `boundary_condition`, `gauge_choice` and `convergence_status`, else `ValueError`. The
 `solver_provenance` gate passes only when the manifest carries the receipt `experimental_poisson_1d` signed in
-this process, unedited, and `phi_e` is the potential that receipt binds. Otherwise provenance is `UNKNOWN`, the
+this process, with its signed (solve-time) fields unedited, and `phi_e` is the potential that receipt binds. Otherwise provenance is `UNKNOWN`, the
 gate is not evaluated and the report cannot read `admissible`. The receipt key lives in one process: a manifest
 saved and reloaded, or sent to another process, reads `UNKNOWN`, and no authenticity is claimed across processes.
 Gate 5 is the `solver_convergence` gate: it passes when the solve converged and fails when it did not.

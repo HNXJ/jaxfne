@@ -518,7 +518,8 @@ establish forward accuracy.
   (`"converged"` if `residual_norm < 1e-3` else `"failed"`),
   `physical_amplitude_calibrated=False`; `producer`, `producer_version`, `dx`, `n_nodes`, sha256 hashes of
   sources, conductivity, `phi` and `residual`, and `receipt`, an HMAC under a key local to this process that
-  signs every other field (`jaxfne.fields.solvers.poisson_manifest_provenance` checks it).
+  signs every field present at solve time; keys added later, such as the neuron-table bridge's bins, are unsigned
+  (`jaxfne.fields.solvers.poisson_manifest_provenance` checks it).
 
 **Example:**
 ```python
