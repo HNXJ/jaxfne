@@ -17,6 +17,32 @@ possible future change.
 
 ## Open
 
+### P-078
+
+- Date: 2026-11-30. Type: BUG (two baseline ports). Area: `artifacts/runs/benchmark/b1/b1_brian2.py` `_build_M1`,
+  `b1_nest.py` `_build_M2`. Severity: high for T-87 (the Stage 1 validity stop at f9db7575: 39 INVALID).
+- Observation: (1) Brian2 M1 checked the threshold before the step's input (`synapses` slot) with forward Euler, so each
+  input was decayed once before comparison: effective threshold θ + θ·dt/τ = θ + J. (2) NEST `izhikevich` adds a spike
+  weight to V; the lane and Brian2 jump by w·dt, so NEST M2 coupling was 10x.
+- Evidence (session runs, seeds 1-5 unless noted; scripts not kept):
+  - Independent references: Siegert rate, external drive only, 3.226 Hz; self-consistent N 100/1000 3.28/3.82 Hz.
+    Numpy model of the discrete process, external only: decay-input-threshold with exact decay 3.39 Hz; Brian2's order
+    with Euler 2.75 Hz, against Brian2 measured 2.72 Hz (steady state).
+  - Brian2 fixed (exact, input `before_thresholds`): external only 3.36 Hz; recurrent, the validity window [0, 1 s],
+    N 100/1000 3.11±0.22/3.63±0.04 Hz. Against these, jaxfne 3.23/3.35 (+3.9%/−7.6%) and NEST 3.14/3.55 (+1.0%/−2.1%)
+    are within tol 0.2. Moving the input to `before_groups` changes nothing (input is still decayed before the check).
+  - NEST M2 with weights x dt, seeds 1-3: N 100/1000 5.96/6.60 Hz against Brian2 6.00/6.51 Hz; unscaled 6.75/512 Hz.
+  - jaxfne: decay, input, threshold (`jaxfne/emitters_lif.py:353-358`). Residual: jaxfne M1 N1000 3.35 Hz is 12% below
+    the Siegert self-consistent 3.82 Hz (diffusion limit) and 7.6% below fixed Brian2. A known difference, not a bug
+    (read from code, not run): during refractoriness jaxfne keeps integrating V and suppresses only the spike
+    (`emitters_lif.py:361-371`), Brian2 freezes v but adds input, NEST discards input.
+  - Independent review ACCEPT (session message): reproduced Siegert, fixed Brian2 M1 3.107/3.625 Hz, fixed NEST M2
+    6.10/6.49 Hz (seeds 1-3, `run_cell`), and red-first on both tests.
+- Fix: both builds corrected, red-first tests in `test_b1_baselines.py`. The Stage 1 receipts stay as recorded.
+- Open (Hamm): a scored rerun of the 19 baseline cells and `--check-validity` with the fixed ports changes the
+  reference after the outcome was seen, so it needs a declared prereg amendment. Closes when: that rerun reads VALID or
+  its failures are explained.
+
 ### P-077
 
 - Date: 2026-11-29. Type: BUG (semantic, inferred). Area: `build_poisson_admissibility_report`

@@ -82,6 +82,44 @@ def test_nest_m2():
     check_receipt(rec)
 
 
+def test_brian2_m1_input_reaches_threshold_check_undecayed():
+    """Delta-jump LIF order is decay, input, threshold (jaxfne emitters_lif, NEST iaf_psc_delta).
+
+    Brian2's default schedule checks the threshold before the step's input and
+    decays it first, which raises the effective threshold by theta*dt/tau = J;
+    with forward Euler the external-only M1 rate read 2.72 Hz against 3.36 Hz fixed (P-078).
+    """
+    brian2 = pytest.importorskip("brian2")
+    import b1_brian2 as h
+
+    p, _ = h._m1_params(100)
+    net, G, _ = h._build_M1(brian2, 100, p, 0, 0.1)
+    inputs = [o for o in net.objects if isinstance(o, brian2.PoissonInput)]
+    inputs += [c for o in net.objects if isinstance(o, brian2.Synapses) for c in o.contained_objects
+               if isinstance(c, brian2.synapses.synapses.SynapticPathway)]
+    assert len(inputs) == 3, inputs
+    assert {o.when for o in inputs} == {"before_thresholds"}
+    assert G["g"].state_updater.method_choice == "exact"
+
+
+def test_nest_m2_recurrent_jump_is_weight_times_dt():
+    """NEST izhikevich adds a spike weight to V directly; the lane and Brian2 jump by w*dt."""
+    nest = pytest.importorskip("nest")
+    import numpy as np
+
+    import b1_nest as h
+
+    nest.set_verbosity("M_ERROR")
+    nest.ResetKernel()
+    nest.SetKernelStatus({"resolution": 0.1})
+    p, _ = h._m2_params(100)
+    nodes, _ = h._build_M2(nest, 100, p, 0.1, np.random.default_rng(0))
+    w = np.asarray(nest.GetConnections(nodes, nodes).get("weight"))
+    assert w.size == 100 * 100
+    assert w.max() <= 0.1 and w.min() >= -0.2
+    assert w.max() > 0.09 and w.min() < -0.18  # scaled ranges are realized, not clipped
+
+
 def test_baselines_refuse_recording_they_do_not_run(capsys):
     from b1_nest import run_cell as nest_cell
     with pytest.raises(ValueError, match="spikes only"):

@@ -49,7 +49,7 @@ M1_SCALE_RULE = ("CE=round(0.1*NE), CI=round(0.1*NI) at each N; w_E=J=0.1mV, "
                  "(Cext=1000 independent nuext=9Hz trains per cell); delay "
                  "1.5ms recurrent, one-step floor on drive")
 M2_SCALE_RULE = ("4:1 E:I resample of the lane Fig.3 draw at each N (same "
-                 "a/b/c/d formulas, E w~U[0,1) I w~-U[0,2) all-to-all incl "
+                 "a/b/c/d formulas, E w~U[0,1)*dt I w~-U[0,2)*dt all-to-all incl "
                  "self, noise std E/I 5.0/2.0 as white-current proxy for the "
                  "lane OU-FIR input); recurrent delay one-step floor")
 
@@ -220,12 +220,15 @@ def _build_M2(nest, n: int, p: dict, dt_ms: float, rng):
     nest.Connect(e_pool, nodes, conn_spec={"rule": "all_to_all"},
                  syn_spec={"weight": 1.0, "delay": dt_ms})
     conns_e = nest.GetConnections(e_pool, nodes)
-    conns_e.set(weight=rng.uniform(0.0, 1.0, len(conns_e)))
+    # izhikevich adds a spike weight to V directly; the lane's one-step current
+    # (forward Euler) and Brian2 jump by w*dt, so weights carry the dt factor
+    # (unscaled, M2 N1000 ran away at 497 Hz; 2026-11-30 diagnosis).
+    conns_e.set(weight=rng.uniform(0.0, 1.0, len(conns_e)) * dt_ms)
     if n - n_e:
         nest.Connect(i_pool, nodes, conn_spec={"rule": "all_to_all"},
                      syn_spec={"weight": -1.0, "delay": dt_ms})
         conns_i = nest.GetConnections(i_pool, nodes)
-        conns_i.set(weight=-rng.uniform(0.0, 2.0, len(conns_i)))
+        conns_i.set(weight=-rng.uniform(0.0, 2.0, len(conns_i)) * dt_ms)
     ng_e = nest.Create("noise_generator",
                        params={"mean": 0.0,
                                "std": 5.0 / math.sqrt(dt_ms),
@@ -317,8 +320,9 @@ def run_cell(spec: dict) -> dict:
         scale_rule = M2_SCALE_RULE
         equations = {"M2": ("izhikevich a/b/c/d per cell (lane Fig.3 "
                             "formulas), V_th=30, I_e=0, v0=-65, u0=b*v0; "
-                            "recurrent all-to-all incl self, E w~U[0,1) "
-                            "I w~-U[0,2), one-step delay; noise_generator "
+                            "recurrent all-to-all incl self, E w~U[0,1)*dt "
+                            "I w~-U[0,2)*dt (V jump, as the lane's one-step "
+                            "current), one-step delay; noise_generator "
                             "white current with per-step std sigma/sqrt(dt) "
                             "(E 5, I 2) as the lane OU-FIR SDE Euler step; "
                             "resolution 0.1ms.")}

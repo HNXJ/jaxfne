@@ -195,8 +195,13 @@ def _build_M1(brian2, n: int, p: dict, build_seed: int, dt_ms: float):
     eqs = "dv/dt = -v/tau : volt (unless refractory)"
     ns = {"tau": p["tau_ms"] * ms, "V_th": p["theta_mV"] * mV,
           "V_reset": p["v_reset_mV"] * mV}
+    # Delta-jump LIF order is decay, input, threshold (jaxfne emitters_lif, NEST
+    # iaf_psc_delta): exact decay, and every input scheduled before_thresholds.
+    # Brian2's default (input in the synapses slot, after the threshold check)
+    # decays each input once before it is compared, which raises the effective
+    # threshold by theta*dt/tau = J (2026-11-30 diagnosis).
     g = NeuronGroup(n, model=eqs, threshold="v > V_th", reset="v = V_reset",
-                    refractory=p["t_ref_ms"] * ms, method="euler", namespace=ns)
+                    refractory=p["t_ref_ms"] * ms, method="exact", namespace=ns)
     g.v = 0 * mV
     # Lane drive (PORT_SPEC.md row 12): Cext independent trains per cell at
     # nuext Hz each. PoissonInput draws Binomial(Cext, nuext*dt) per cell per
@@ -205,7 +210,7 @@ def _build_M1(brian2, n: int, p: dict, build_seed: int, dt_ms: float):
     # (variance 0.09 vs the lane's 0.9), which silenced M1 in testing.
     cext_ref = int(p["cext_ref"])
     ext = PoissonInput(g, "v", N=cext_ref, rate=p["nuext_hz"] * Hz,
-                       weight=p["w_E_mV"] * mV)
+                       weight=p["w_E_mV"] * mV, when="before_thresholds")
     e_idx = list(range(ne))
     i_idx = list(range(ne, n))
     tgt = list(range(n))
@@ -219,6 +224,7 @@ def _build_M1(brian2, n: int, p: dict, build_seed: int, dt_ms: float):
         s.connect(i=pre, j=post)
         s.W = w * mV
         s.delay = p["delay_ms"] * ms
+        s.pre.when = "before_thresholds"
         blocks.append(s)
     spk = SpikeMonitor(g)
     objs = [g, ext, *blocks, spk]
@@ -353,7 +359,8 @@ def run_cell(spec: dict) -> dict:
                        "external: 1000 independent 9 Hz Poisson trains per cell "
                        "(the lane per-train Bernoulli, PORT_SPEC row 12; "
                        "Binomial(1000, nuext*dt) per cell per step), "
-                       "v_post += 0.1 mV, delay 0; forward Euler, dt 0.1 ms.")}
+                       "v_post += 0.1 mV, delay 0; exact decay, all input "
+                       "before the threshold check, dt 0.1 ms.")}
             mismatch.append({
                 "item": "recurrent sampling replacement rule",
                 "lane": "jaxfne fixed_indegree sampler (replacement "
