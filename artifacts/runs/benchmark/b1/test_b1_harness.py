@@ -440,19 +440,45 @@ def test_manifest_cli_exit_codes(tmp_path):
     assert "manifest: cells=3 present=2 missing=1 not_run=0 problems=1" in bad.stdout, bad.stdout
 
 
-def test_grid_marks_only_n1e5_m1_m2_not_run():
+def test_grid_marks_amendment_4_and_6_cells_not_run():
     cells = H.grid_cells()
     marked = [c for c in cells if c.get("not_run")]
-    assert len(cells) == 396 and len(marked) == 72  # 2 models x 2 dtype x 2 device x 3 batch x 3 recording
-    assert {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000)}
-    assert all("amendment 4" in c["not_run"] for c in marked)
-    assert all(c["n"] <= 10000 for c in cells if not c.get("not_run"))
+    a4 = [c for c in marked if "amendment 4" in c["not_run"]]
+    a6_m2 = [c for c in marked if c["not_run"].startswith("amendment 6") and c["model"] == "M2"]
+    a6_e3 = [c for c in marked if c["not_run"].startswith("amendment 6") and c["model"] == "M1"]
+    # 2 dtype x 2 device x 3 batch x 3 recording = 36 per (model, N); M1 N1e4 E3: 2 dtype x 2 device x 2 batch x 3 rec
+    assert len(cells) == 396 and len(a4) == 72 and len(a6_m2) == 36 and len(a6_e3) == 24
+    assert len(marked) == 72 + 36 + 24
+    assert {(c["model"], c["n"]) for c in a4} == {("M1", 100000), ("M2", 100000)}
+    assert {(c["model"], c["n"]) for c in a6_m2} == {("M2", 10000)}
+    assert {(c["n"], c["batch"]) for c in a6_e3} == {(10000, 8), (10000, 32)}
+    run = [c for c in cells if not c.get("not_run")]
+    assert all(c["n"] < 10000 or (c["model"] == "M1" and c["batch"] == 1) for c in run)
+    assert sum(1 for c in run if c["n"] == 10000) == 12  # M1 N1e4 B1: 2 dtype x 2 device x 3 recording
+
+
+def test_baselines_mark_m2_n1e4_not_run():
+    cells = H.baseline_cells()
+    a6 = [c for c in cells if c.get("not_run", "").startswith("amendment 6")]
+    assert {c["cell_id"] for c in a6} == {"brian2_M2_N10000_full", "brian2_M2_N10000_reduced",
+                                          "brian2_M2_N10000_off", "nest_M2_N10000"}
+    assert not any(c.get("not_run") for c in cells if c["model"] == "M1" and c["n"] == 10000)
+
+
+@pytest.mark.parametrize(("model", "batch"), [("M2", "1"), ("M1", "8"), ("M1", "32")])
+def test_cell_cli_refuses_amendment_6_cells(tmp_path, model, batch):
+    out = tmp_path / "r.json"
+    r = subprocess.run([sys.executable, str(Path(__file__).with_name("b1_harness.py")), "--cell",
+                        "--model", model, "--n", "10000", "--batch", batch, "--out", str(out)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "amendment 6" in r.stderr, r.stdout + r.stderr
+    assert not out.exists()
 
 
 def _not_run_plan(tmp_path):
     """Two run cells and one not-run cell (M1 N1e5) in the driver's plan format."""
     grid = H.grid_cells()
-    cells = [grid[0], grid[1], next(c for c in grid if c.get("not_run"))]
+    cells = [grid[0], grid[1], next(c for c in grid if c.get("not_run") and c["n"] == 100000)]
     for c in cells:
         c["receipt"] = str(tmp_path / (c["cell_id"] + ".json"))
     plan = tmp_path / "plan.json"
@@ -485,8 +511,7 @@ def test_cell_cli_refuses_not_run_cells(tmp_path):
 
 def test_driver_skips_not_run_cells(tmp_path, monkeypatch, capsys):
     grid = H.grid_cells()
-    cells = [next(c for c in grid if c.get("not_run"))]
-    assert cells[0]["n"] == 100000
+    cells = [next(c for c in grid if c.get("not_run") and c["n"] == 100000)]
     monkeypatch.setattr(H, "grid_cells", lambda: [dict(c) for c in cells])
 
     def boom(cmd, timeout_s):
@@ -683,7 +708,8 @@ def test_baseline_plan_cells():
     assert {c["recording"] for c in by_tool["nest"]} == {"off"}  # spikes only (b1_nest.py)
     assert {c["recording"] for c in by_tool["jaxley"]} == {"full"}  # V of every cell (b1_jaxley.py)
     marked = [c for c in cells if c.get("not_run")]
-    assert len(marked) == 8 and {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000)}
+    assert len(marked) == 8 + 4  # amendment 4 (N1e5) + amendment 6 (M2 N1e4: Brian2 x3 recordings, NEST)
+    assert {(c["model"], c["n"]) for c in marked} == {("M1", 100000), ("M2", 100000), ("M2", 10000)}
 
 
 def test_cell_cmd_routes_each_tool(tmp_path):

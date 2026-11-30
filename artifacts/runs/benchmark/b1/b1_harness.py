@@ -58,7 +58,19 @@ GRID_DT_MS = 0.1
 # Amendment 4 (Hamm 2026-11-29): cells planned but not run, with the reason recorded in the plan and manifest.
 _N1E5_REASON = ("amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell "
                 "at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell")
-GRID_NOT_RUN = {("M1", 100000): _N1E5_REASON, ("M2", 100000): _N1E5_REASON}
+_M2N1E4_REASON = ("amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away "
+                  "(mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)")
+_E3N1E4_REASON = ("amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop "
+                  "costs B runs of E1, ~69% of the N=1e4 time")
+GRID_NOT_RUN = {("M1", 100000): _N1E5_REASON, ("M2", 100000): _N1E5_REASON, ("M2", 10000): _M2N1E4_REASON}
+GRID_NOT_RUN_BATCH = {10000: _E3N1E4_REASON}  # N -> reason for every B > 1 cell at that N
+
+
+def _not_run_reason(model: str, n: int, batch: int = 1) -> str:
+    """Why a planned cell is not run ('' when it runs): (model, N) first, then B > 1 at N."""
+    if (model, n) in GRID_NOT_RUN:
+        return GRID_NOT_RUN[(model, n)]
+    return GRID_NOT_RUN_BATCH.get(n, "") if batch > 1 else ""
 
 M1_SCALE_RULE = ("CE=round(0.1*NE), CI=round(0.1*NI) at each N (lane paper default, "
                  "in_degree=None); w=J*sqrt(N) with kernel 1/sqrt(N) normalization; "
@@ -675,8 +687,9 @@ def grid_cells() -> list[dict]:
                                 "recording": recording, "seeds": list(GRID_SEEDS),
                                 "duration_ms": GRID_DURATION_MS, "dt_ms": GRID_DT_MS,
                             })
-                            if (model, n) in GRID_NOT_RUN:
-                                cells[-1]["not_run"] = GRID_NOT_RUN[(model, n)]
+                            reason = _not_run_reason(model, n, batch)
+                            if reason:
+                                cells[-1]["not_run"] = reason
     return cells
 
 
@@ -1017,9 +1030,9 @@ def main() -> int:
         return 0
 
     if args.cell:
-        if (args.model, args.n) in GRID_NOT_RUN:
-            print(f"refused: {args.model} N={args.n} is not run ({GRID_NOT_RUN[(args.model, args.n)]})",
-                  file=sys.stderr)
+        reason = _not_run_reason(args.model, args.n, args.batch)
+        if reason:
+            print(f"refused: {args.model} N={args.n} B={args.batch} is not run ({reason})", file=sys.stderr)
             return 2
         spec = {"model": args.model, "n": args.n, "dtype": args.dtype,
                 "device": args.device, "batch": args.batch,
