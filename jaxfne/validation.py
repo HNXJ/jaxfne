@@ -1160,6 +1160,8 @@ def build_poisson_admissibility_report(
             "J_e_finite": field_finite["finite_J_e"],
             "CSD_finite": field_finite["finite_CSD"],
         },
+        # Gate 5 of docs/guides/internal/poisson_admissibility.md; `converged` already equals the manifest's status.
+        "solver_convergence": {**_gate_verdict(converged), "convergence_status": solver_manifest["convergence_status"]},
         # P-077 (Hamm 2026-11-29): an unverified manifest is not evidence; the gate stays not evaluated (fail closed).
         "solver_provenance": {**_gate_verdict(True if provenance == "VERIFIED" else None), "provenance": provenance},
     }

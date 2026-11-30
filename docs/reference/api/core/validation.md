@@ -256,8 +256,9 @@ solver that now exists, `jaxfne.fields.experimental_poisson_1d`, is documented i
   `solver_manifest` (the manifest `experimental_poisson_1d` returns) are required: the declared condition must be
   in `SUPPORTED_POISSON_BOUNDARY_CONDITIONS` (`mean_zero_neumann`) and equal the manifest's, else `ValueError`.
   `converged` is required, and it and `gauge` must equal the manifest's `convergence_status` and `gauge_choice`,
-  else `ValueError`. The `solver_provenance` gate passes only for an unedited manifest signed in this process
-  whose receipt binds `phi_e`; otherwise provenance is `UNKNOWN` and the report is not `admissible`.
+  else `ValueError`. The `solver_convergence` gate passes iff the solve converged. The `solver_provenance` gate
+  passes only for an unedited manifest signed in this process whose receipt binds `phi_e`; otherwise provenance
+  is `UNKNOWN` and the report is not `admissible`.
 
 ## Basis Spec Validation
 

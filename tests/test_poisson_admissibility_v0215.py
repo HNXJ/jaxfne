@@ -583,12 +583,21 @@ class TestPoissonReportSolverEvidence:
         with pytest.raises(ValueError, match="converged"):
             _report(converged=declared, solver_manifest=manifest)
 
-    def test_failed_solve_declared_failed_is_recorded(self):
+    def test_failed_solve_is_not_admissible(self):
+        """Gate 5 (solver convergence, docs/guides/internal/poisson_admissibility.md): a verified failed solve
+        fails the gate even when every other gate passes."""
         phi, _, manifest = experimental_poisson_1d(jnp.linspace(-1.0, 1.0, 321), jnp.ones(320), 0.1)
         assert manifest["convergence_status"] == "failed", "fixture: the N=321 float32 solve must fail"
         report = _full_evidence(phi_e=phi, solver_manifest=manifest, converged=False)
         assert report["solver_metadata"]["converged"] is False
         assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"
+        assert report["gates"]["solver_convergence"]["verdict"] == "FAIL"
+        assert all(g["passed"] for k, g in report["gates"].items() if k != "solver_convergence"), \
+            "fixture: every other gate must pass"
+        assert report["admissibility_status"] == "not_admissible"
+
+    def test_converged_solve_passes_the_convergence_gate(self):
+        assert _full_evidence()["gates"]["solver_convergence"]["verdict"] == "PASS"
 
     def test_solver_output_with_its_manifest_is_verified_and_admissible(self):
         report = _full_evidence()
