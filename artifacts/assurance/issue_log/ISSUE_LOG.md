@@ -42,6 +42,8 @@ possible future change.
 - Open (Hamm): a scored rerun of the 19 baseline cells and `--check-validity` with the fixed ports changes the
   reference after the outcome was seen, so it needs a declared prereg amendment. Closes when: that rerun reads VALID or
   its failures are explained.
+- Ruled 2026-11-30 (Hamm: "proceed with recommendations until the full release gate"): declared as
+  `PREREG_B1_0510_amendment5.md`; N = 1e4 authorized; scored run at the 0.5.10 candidate SHA.
 
 ### P-077
 
@@ -97,18 +99,6 @@ possible future change.
 - Review: REVISE on 722efc82 (a failed solve read admissible), fixed in 9731a0bb.
 - Resolution 2026-11-30: closed. Ruling recorded (Hamm 2026-11-29, option 1); its tests pass: review ACCEPT on
   9731a0bb, broad gate at 9731a0bb 8567 passed, 0 failed, rc 0 (`state.md`); same suite at 1d712842, 0 failed.
-
-### P-076
-
-- Date: 2026-11-28. Type: FRICTION. Area: `simulate(..., return_state=True)` (`jaxfne/_model_simulate.py`, the
-  continuation path) on jax/jaxlib 0.11.2, CPU, float32. Severity: low (1 ulp; output-only parity is not bitwise).
-- Observation: on the `_small_model` fixture of `tests/test_hdp_zero_rule_public_identity.py` (n 40, 20 ms, dt 0.5,
-  seed 0, `recurrent_backend="edge_list"`), `return_state=True` moves 1 of 1600 V_m values by 1 ulp (-68.7956314 vs
-  -68.7956390) against the same run without it; 0 differ on jax 0.10.2. Hosted 3.15 leg of release_ci 46220025840;
-  reproduced in `~/.venvs/py315`. Cause inferred: `return_state` opts into the continuation path, another compiled
-  graph, and XLA 0.11 reassociates it.
-- Applied: the backend-selection test now compares two `return_state=True` runs (b0d762a4).
-- Possible change: a bounded parity test (`return_state` vs none, rtol about 1e-6) if parity is a public promise.
 
 ### P-074
 
@@ -384,6 +374,22 @@ possible future change.
 ## Moved to 0.5.11 (Hamm 2026-11-23, plan §10.3 item 2)
 
 Not open for 0.5.10. Each entry keeps its closing check; it returns to Open when 0.5.11 starts.
+
+### P-076
+
+- 2026-11-30 (Hamm: "proceed with recommendations until the full release gate"; O-P076 recommendation): moved
+  to 0.5.11. Closes when: a bounded parity test (`return_state=True` vs none, V_m rtol stated with its measured
+  ulp bound) passes on jax 0.10.2 and jax 0.11.x.
+
+- Date: 2026-11-28. Type: FRICTION. Area: `simulate(..., return_state=True)` (`jaxfne/_model_simulate.py`, the
+  continuation path) on jax/jaxlib 0.11.2, CPU, float32. Severity: low (1 ulp; output-only parity is not bitwise).
+- Observation: on the `_small_model` fixture of `tests/test_hdp_zero_rule_public_identity.py` (n 40, 20 ms, dt 0.5,
+  seed 0, `recurrent_backend="edge_list"`), `return_state=True` moves 1 of 1600 V_m values by 1 ulp (-68.7956314 vs
+  -68.7956390) against the same run without it; 0 differ on jax 0.10.2. Hosted 3.15 leg of release_ci 46220025840;
+  reproduced in `~/.venvs/py315`. Cause inferred: `return_state` opts into the continuation path, another compiled
+  graph, and XLA 0.11 reassociates it.
+- Applied: the backend-selection test now compares two `return_state=True` runs (b0d762a4).
+- Possible change: a bounded parity test (`return_state` vs none, rtol about 1e-6) if parity is a public promise.
 
 ### P-047
 

@@ -9,6 +9,76 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.10 (2026-11-30)
+
+### Added
+
+- Added per-parameter log-scale AGSDR bounds: a bound may be `(lo, hi, "log")` to sweep in `ln(theta)`, with linear `(lo, hi)` unchanged.
+- Added `isi_ratio` to `jaxfne.analysis`: last ISI over first ISI of one spike-step sequence (None below 2 ISIs), moved from the Izhikevich 2003 lane, which imports it in place of its copy.
+- `jaxfne.billeh2020`: the Billeh et al. (2020) mouse V1 recurrent connectivity of 17 populations (literature probabilities, Gaussian widths, orientation ratios, synapses per connection), transcribed by script from the release's `v1_conn_props.json` (SHA-256 recorded), and `connection_probability(pre, post, r_um)` for the lateral distance rule.
+- Registered HDP rule `ephaptic_field` (`jaxfne.hdp_rules_ephaptic`): endogenous ephaptic coupling \(\Phi_i=\alpha\sum_j M_{ij}(v_j-v_{\mathrm{rest}})\) on the Izhikevich and LIF routes, entering the membrane through `drive_bias` at the next step (from post-step voltages on LIF, pre-step voltages on Izhikevich). `ephaptic_kernel` builds a sparse Gaussian kernel \(M\) from positions (cutoff, optional row normalization; coincident positions give zero pairs, and a row whose weights all underflow stays 0); cost scales with kernel pairs instead of \(N^2\). \(\alpha=0\) reproduces the uncoupled run on the same backend (through `simulate()`, the rule-free run with `recurrent_backend="edge_list"`; an engaged rule always runs the edge-list kernel, ISSUE_LOG P-062). Runs that leave the rule off are unchanged.
+- `fields.kernel_lfp`: hybrid kernel LFP (Hagen et al. 2016). Vertical passive cable cells (`cable_cell`, and `profile_cell` from depth profiles of membrane area and axial-equivalent diameter, with a per-compartment `area_factor`), area-weighted synapse placement by depth, exact passive cable response and transmembrane currents, line-source potentials averaged over lateral cell distances, per-synapse laminar kernels in mV, and their convolution with network spike counts. Every biophysical value is a required argument; values that fail validation are refused.
+- `fields.hagen2016_cells`: the Hagen et al. (2016) hybrid-LFP morphologies reduced to 10 µm depth profiles (SHA-256 of each source file recorded), and `hagen2016_cell(population, target_bounds_um)` placing a population's cell in a column with given layer boundaries.
+- The dashboard has a Notebooks tab: each paper replication as one notebook that remakes the paper's figures
+  (CAMINOS Cell Reports and PLoS Comput Biol 2026 first), exported by `scripts/export_dashboard_notebook.py`
+  with the code shown. Each CAMINOS notebook opens with its network built and run live in jaxfne
+  (`Configuration`, `construct`, `Model.simulate`); PLoS Fig 1E reads the P6 jaxfne runs.
+- `BackgroundNoise` (Poisson event current: `rate_hz`, `amplitude`, required `seed`, `target`) and the
+  `NeuronalTensor` fields `baseline_drive` and `background_noise`, realized on the Izhikevich route and
+  recorded as `realized_drive` and `realized_noise` in the metadata and manifest. A caller's
+  `Simulation(background_noise=)` or `poisson_drive` replaces the preset's noise; both together,
+  continuation, `SpikeTrainInput` and every other emitter family refuse it. New preset
+  `canonical-v1-column-1000n-balanced` meets the P-BALANCED bounds on seeds 0-4 (E rate 8.9-9.1 Hz,
+  CV_ISI 0.74-0.76, |r_sc| <= 0.08, inhibition x2 shift 0.24-0.26).
+
+### Changed
+
+- Re-recorded the heterogeneous-emitters etude digest (`metrics_post_p048.json`) under the stable-mode `x` bounds of ±10: the HEI `P_Q` centroid moves from 35.467 to 35.702 Hz, `x` stays below 2.2 in magnitude, and rates, F–I and gates are unchanged.
+- `experimental_poisson_1d` float32 solves take one iterative-refinement step on the same `lstsq` (P-073). Float32
+  outputs change at float32 scale; the residual gate passes at more grids, including uniform-conductivity N=241 (layered
+  forward error stays level or falls for N<=201; uniform GPU N=41 forward error rises 6%). Float64 and the layered rank cut above
+  N~240 are unchanged. `score.json` Poisson receipt values move accordingly.
+- `RuntimeConfig.recurrent_backend` (and `jtfne.runtime()`, `suite2_simulation()`, `default_cortical_column_config()`) now defaults to `"auto"`, which selects the backend the run needs: edge_list under homeostasis, an engaged HDP rule (any `enable_hdp` in `simulate_batch()`), a model whose edges all live in `params["edge_list"]`, the receptor kernel, `connections()` rule edges, finite edge delays and full-state continuation, and on the lif, rate and adex routes; dense otherwise. Any value other than `"auto"`, `"dense"` or `"edge_list"` is rejected by `RuntimeConfig` and wherever a `Configuration` is built (`Configuration(metadata=...)`, `runtime()`, `update_metadata()`, `dataclasses.replace`); a direct in-place write to `cfg.metadata` goes unchecked. Default runs that succeeded before give the same spikes, voltages and state. Runs that refused the old default now run. An explicit `RuntimeConfig(recurrent_backend="dense")` under homeostasis, HDP or a model whose edges all live in `params["edge_list"]`, which used to switch to edge_list unreported, is now refused; an explicit `RuntimeConfig(recurrent_backend="edge_list")` now runs where a model-level `runtime(recurrent_backend="dense")` used to refuse it. The lif, rate and adex routes now record `recurrent_backend: "edge_list"` in their run metadata. The runtime report records the requested `"auto"`, so receipt IDs of default runs change (ISSUE_LOG P-062).
+- `build_poisson_admissibility_report` requires `boundary_condition`, `solver_manifest` (the manifest
+  `experimental_poisson_1d` returns) and `converged`; the `"dirichlet"` default is gone (P-077). A boundary
+  condition other than `"mean_zero_neumann"`, or a boundary condition, gauge or `converged` that disagrees with
+  the manifest, raises `ValueError`. `experimental_poisson_1d` manifests carry a receipt signed with a key local
+  to the process, binding the producer, configuration and input and output hashes. New gates:
+  `solver_convergence` fails a failed solve; `solver_provenance` passes for a manifest signed in the same
+  process whose receipt binds `phi_e`; for any other manifest provenance is `UNKNOWN` and the report reads `incomplete`. The
+  receipt binds integrity within one process; cross-process authenticity is outside its scope.
+
+### Removed
+
+- `population_rates` takes `counts` as its one positional argument; `dt_ms`, `sizes`, `pops` and `discard_ms` are keywords. The seconds forms `dt` and `discard_s`, deprecated in 0.5.9, are removed and raise TypeError naming `dt_ms`: a positional `0.1` meant as ms used to read as 0.1 s and gave rates 1000x low.
+
+### Fixed
+
+- Fixed `construct()` on the homeostatic_ei route dropping the `x` soft-bound range, so `bound_mode="stable"` clamped `x` at the dataclass default of ±1e6; the canonical range is now from -10 to 10 (the `make_minimal_ei_params` values), settable by `set_emitter(x_min=, x_max=)`, and refused under `bound_mode="minimal"`, where `x` is unbounded. "minimal" output is unchanged.
+- Fixed the `in_degree` refusal to name `sampling="multinomial"` for a non-integer mean in-degree, and the changelog dry run to write UTF-8.
+- Fixed `simulate` with `record_fields=True` on the Izhikevich and homeostatic E/I routes, the routes that project the laminar field, to refuse a `NeuronalTensor` area posed `Pose3D(plane="xz")` or `"yz"` with a `ValueError` naming the area; the proxy reads depth from global z, so the field of such an area was computed from its in-plane spread before. `record_fields=False` runs as before; field-free routes (AdEx, HH, LIF, rate) and `"xy"` poses are unchanged.
+- Fixed `simulate_adex_seed_batch` and the homeostatic E/I `simulate` route to refuse `enable_hdp=True` with a `ValueError`; before, both ignored the flag unreported.
+- Fixed the Izhikevich `simulate` (plain, homeostasis and continuation) and `simulate_batch` routes to refuse `hdp_params` given while `enable_hdp` is False with a `ValueError` naming the keys; before, they ignored them unreported. The unchanged `RuntimeConfig` default parameters are still accepted, as is `noise_scale` on the plain, continuation and batch routes, which consume it with the flag off; the homeostasis routes take `noise_scale` from `homeostasis_params` and refuse it in `hdp_params`.
+- Fixed `experimental_poisson_1d` accepting any `boundary` and `gauge` and recording them, inert, in the
+  manifest: it always assembles the Neumann system and takes the min-norm (mean-zero) solution, so
+  `boundary="dirichlet"` returned the Neumann solution labelled Dirichlet. A `boundary` other than
+  `"mean_zero_neumann"` or a `gauge` other than `"mean_zero"` now raises `ValueError` (P-070).
+- Fixed two checks weaker than advertised (P-071). `build_poisson_admissibility_report` read `admissible` on a
+  conductivity alone, because its validators passed on absent evidence; a gate with absent evidence now reads
+  `passed: None`, `evaluated: False`, verdict `NOT_EVALUATED`, and the report reads `incomplete` (a failed gate
+  wins: `not_admissible`). The E4 linearity gate G6 tested homogeneity alone; it now requires additivity on Q
+  and a seeded independent source and homogeneity at the negative scale -0.75, each within the float32 rounding
+  bound, so a positively homogeneous nonlinearity fails it. G6 records `additivity_excess` and
+  `homogeneity_excess`.
+- Fixed `meg_proxy_probe` accepting and discarding `orientation_convention`: any value other than
+  `"declared"` now raises `ValueError` (P-072). Known label, unchanged: `run_observation_suite` records as
+  `meg_relative` the EEG leadfield with random sign flips.
+- Fixed `sdr_transform`, `gsdr_transform`, `agsdr_transform` and `gsdr_mcdp_transform` drawing one noise sample for every parameter leaf: each leaf now draws from its own split key, as in the GSDR source, so equal-shape leaves get independent noise. Fixed-seed outputs change for multi-leaf parameter trees; a single-array parameter draws as before (tested in float32).
+- Fixed `simulate()` and `simulate_batch()` recording `recurrent_backend: "dense"` in the run metadata and manifest when the edge-list kernel ran (homeostasis, HDP, or a model whose edges all live in `params["edge_list"]`); the metadata now records the backend that ran, and the runtime report keeps the requested value. An explicit model-level `recurrent_backend="dense"` is now refused instead of replaced under homeostasis, under an engaged HDP rule in `simulate()`, and under any `enable_hdp=True` in `simulate_batch()` (which always runs the HDP edge kernel). Spikes, voltages and HDP and homeostasis state are unchanged (ISSUE_LOG P-062).
+- Fixed `simulate_batch()` running a model with nonzero edge `delay_steps` on the dense backend and dropping the delays; an explicit `recurrent_backend="dense"` is now refused there, as in `simulate()`, and `"auto"` runs edge_list. Batch outputs of such models change (ISSUE_LOG P-063).
+- Fixed `simulate_batch()` ignoring `hdp_rule_params` for a registered HDP rule (it ran the rule at its zero-gain defaults, and `ephaptic_field` was refused); the parameters now reach the kernel as in `simulate()`, and so does `plasticity_mask`, which the same call also dropped. Batch outputs of registered rules with parameters or a mask change (ISSUE_LOG P-064).
+- Fixed `simulate()` and `simulate_batch()` with `enable_homeostasis=True` running a model whose edges carry nonzero `delay_steps` and dropping the delays; the homeostasis kernel lacks a delay path, so these runs now raise "enable_homeostasis has no finite-delay path". Runs with zero delays are unchanged (ISSUE_LOG P-065).
+
 ## v0.5.9 (2026-11-03)
 
 ### Added

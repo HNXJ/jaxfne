@@ -169,7 +169,8 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
     amendment and a contention control (selected cells re-timed alone): Hamm's call.
     Stage 1 done 2026-11-30 at f9db7575 (result and re-cost in `state.md`): the validity stopping rule fired (M1 jaxfne
     and NEST vs Brian2; NEST M2 N1000 runaway). Cause: two baseline-port bugs, fixed (P-078); jaxfne is within tol of
-    the fixed references. Next: Hamm's prereg amendment for the scored baseline rerun, then N = 1e4 authorization.
+    the fixed references. Ruled 2026-11-30 (Hamm's go on the recommendations): amendment 5 declared, N = 1e4
+    authorized; next: the scored run at the 0.5.10 candidate SHA.
     Closes when: the receipt records all 6 metrics and is evaluated against the purchase gate.
 20. T-C1 [A] (moved to 0.5.11, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when:
     Fig. S7 renders from pinned receipts. Blocked by: S17.
