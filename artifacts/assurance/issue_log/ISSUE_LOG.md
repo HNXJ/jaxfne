@@ -21,6 +21,25 @@ possible future change.
 Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) and returned to Open on
 2026-12-01, when 0.5.10 was published. Each entry keeps its closing check.
 
+### P-079
+
+- Date: 2026-12-01. Type: BUG (contract divergence). Area: selector matching of `Configuration.connections` on
+  the two rule compilers: sign-only `_connection_selector_mask` (`jaxfne/_construct_connectivity.py:115-147`) and
+  mechanism-aware `_select_indices` (`jaxfne/connectivity.py:417-466`). Severity: medium (a rule can compile to
+  every cell on one compiler and to no cell on the other; which compiler runs depends on whether every rule
+  names a declared mechanism). Found by the plan review of 2026-12-01, reproduced here.
+- Observation (probe on the `tests/test_connections_compiler.py` two-area fixture, source V1 E, probability 1,
+  CPU, jax 0.10.2; sign-only | mechanism-aware):
+  - unknown key `{"bogus": 1}`: compiled, 9751 edges (the key is ignored) | `compiled_no_matching_edges`, 0;
+  - merged layer `{"area": "V2", "layers": ["L2/3"]}`: 2205 edges | 0 (split `["L2", "L3"]`: 2205 | 2205);
+  - list under a singular key `{"cell_type": ["E", "PV"]}`: 6223 edges | 0;
+  - singular with plural `{"layer": "L4", "layers": ["L5"]}`: 1957 edges (`layers` wins silently) | ValueError.
+- Expected: one contract on both compilers. The sign-only handling of an unknown key also contradicts the fact
+  "declared fields a route would ignore are refused at construct".
+- Possible change: one shared normalizer and validator; refuse an unknown key and a singular-with-plural pair on
+  both; keep the merged-layer tolerance on both. The contract is Hamm's call (O-0511). Closes when a
+  paired-compiler test over these forms passes (task-selectors).
+
 ### P-076
 
 - 2026-11-30 (Hamm: "proceed with recommendations until the full release gate"; O-P076 recommendation): moved
