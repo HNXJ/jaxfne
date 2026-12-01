@@ -60,17 +60,17 @@ Paradigm, Objective, optimization/training utilities, visualization, and export 
 | `artifacts/todo_stack.md` | Remaining work only; done items are deleted (git and receipts keep history). Sealed stacks are archived byte-for-byte under `artifacts/archive/`. |
 | `artifacts/assurance/issue_log/ISSUE_LOG.md` | Open issues (P-NNN). |
 
-## Default workflow: PREE+GDSS (Hamm 2026-12-01)
-
-Goal-directed work on jaxfne runs in adaptive blocks; no `formation` command is needed. `PREE` (Plan -> Review -> Execute -> Evaluate) advances a goal; `GDSS` (Ground -> Diagnose -> Simplify -> Strengthen) corrects how the work is done. Homes, not restated here: OCMA `formations/` (`ocma-pree`, `ocma-gdss`, the shared block transition contract) for the definitions; jarness `rules/commands.md`, `formation`, for roles and integration. jaxfne specifics:
-
-- **Block.** `(formation, effort, focus)` with a baseline SHA and closing checks; its rows live in `todo_stack.md`, never in a second tracker. Trivial work is one block with no decomposition.
-- **Review and Evaluate** belong to a non-writer: the plan is challenged before execution, the evidence after it (`reviewer` agent; a second model family through `delegate-cli` at a checkpoint). Science, statistics and release verdicts stay with the lead.
-- **Execute.** Bounded packets, at most 3 lanes including reviewers, one writer per file set in its own clone; inside a block the commit loop is `P (R G)^N S` below.
-- **Block boundary.** Reviewer verdict, stacks reconciled, one block receipt in `state.md` (block id, formation, effort, focus, baseline and result SHA, verified delta, cost if measured, evidence, failures and blockers, stack changes, next block or terminal state; unknown stays unknown), then the next formation is chosen. Score only independently verified criteria of the existing checklist.
-- **GDSS** starts from an evidenced nomination on an open or todo row (a repeated gate failure, drift between plan, code and receipts, a duplicated rule, measured waste) and stops with a no-op receipt when no material correction remains.
-- **Unchanged:** the gates (`scripts/run_test_gate.py`), frozen evidence, H1–H14 and Hamm's reserved acts.
-
 Work loop `P (R G)^N S`: prepare from the todo stack → review the last result → do the next item → test → commit + push `dev` → repeat; stop only for a human decision that blocks all remaining work. After each feature, run an adversarial review with a separate agent (opencode muse, `review` tier; packet template `artifacts/control/harness/review_packet_template.md`) and fix or record every finding.
 
 Full rules (work loop, H1–H14 review and evidence discipline, step completion): `artifacts/control/harness/evidence_and_workflow_rules.md`.
+
+## Default workflow: PREE+GDSS (Hamm 2026-12-01)
+
+Use it: all goal-directed work on jaxfne runs in adaptive blocks unless Hamm explicitly excludes a task; no `formation` command is needed, and this section holds whichever jarness branch is installed. `PREE` (Plan -> Review -> Execute -> Evaluate) advances a goal; `GDSS` (Ground -> Diagnose -> Simplify -> Strengthen) corrects how the work is done. Homes, read at session start and not restated here: the definitions, the block transition contract, the receipt fields and the GDSS triggers in `hnxj/ocma` `formations/README.md`, `formations/ocma-pree/README.md` and `formations/ocma-gdss/README.md`; roles and integration in `hnxj/jarness` `rules/commands.md`, `## formation`. After the check-in, open a block. jaxfne specifics:
+
+- **Block.** `(formation, effort, focus)` with a baseline SHA and closing checks; its rows live in `todo_stack.md`, never in a second tracker. Trivial work is one block with no decomposition.
+- **Review and Evaluate** belong to a non-writer. Evaluate is the work loop's adversarial review after each feature: one separate agent with the packet template (the `reviewer` agent or the opencode `review` tier); Review is the same kind of agent on the plan, before a consequential block. At a checkpoint (a feature closed, a release gate, a plan milestone) a second model family gives the deep review through `delegate-cli`. Scientific and statistical verdicts stay with the lead; release, tag, `main` and acceptance changes stay with Hamm.
+- **Execute.** Bounded packets, at most 3 lanes including reviewers, one writer per file set in its own clone; inside a block the commit loop is `P (R G)^N S` above.
+- **Block boundary.** The reviewer checks the verified progress; the keeper reconciles the stacks and writes the block receipt (fields: the OCMA home); the orchestrator picks the next formation, the lowest sufficient effort and the focus with its reason, or a terminal state (`COMPLETE`, `BLOCKED`, `DEFERRED_TO_OWNER`). One session may hold the three roles in turn; the reviewer is never the writer. `state.md` holds the latest receipt only, earlier ones are in its git history. Score only independently verified criteria of the existing checklist.
+- **GDSS** starts from an evidenced nomination recorded on its open or todo row (any agent may nominate; triggers: the OCMA home) and ends with a no-op receipt when no material correction remains, then `PREE` or a terminal state.
+- **Unchanged:** the gates (`scripts/run_test_gate.py`), frozen evidence, H1–H14 and Hamm's reserved acts.
