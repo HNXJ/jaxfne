@@ -22,7 +22,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 - B-2026-12-01-3 · PREE, plan and review only · effort high · focus: the 0.5.11 goal list, a route for every
   open item, and an `artifacts/` survey. Baseline 8892c96a, result 9ff1232d. Verified delta: release plan section
-  "0.5.11 packages (proposed)" with packages 11A-11O (every todo, open and issue row assigned), proposed goal
+  "0.5.11 packages (proposed)" with packages 11A-11O (every row assigned but three bookkeeping rows), proposed goal
   edits and the survey (2987 files, 84.9 MB; `artifacts/` 1610 files, 59.8 MB; cuts 1-3 about 333 files and 24.7
   MB); no file moved. Evidence: inventory scripts (session scratch); plan review by a second model family at
   fff85cd9 (REVISE; points run or read here before adoption) and a non-writer recount (REVISE: page counts and a
