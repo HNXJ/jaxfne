@@ -1,0 +1,185 @@
+{
+ "cells": [
+  {
+   "bytes": 7233,
+   "cell_id": "brian2_M1_N10000_full",
+   "receipt": "brian2_M1_N10000_full.json",
+   "sha256": "ccaf661654caf1ff50aeef011c3096e276120b08df9c4a284ecd6f0df4e79da1",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7170,
+   "cell_id": "brian2_M1_N10000_off",
+   "receipt": "brian2_M1_N10000_off.json",
+   "sha256": "55aaf2f2b5c33fa4f646430cb85f8ed9262c1e587fbb1343160eff5603bcc306",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7175,
+   "cell_id": "brian2_M1_N10000_reduced",
+   "receipt": "brian2_M1_N10000_reduced.json",
+   "sha256": "0a33378a6d968fed8efca9bbcac2a098fa1e456220d724dd6618e1aeeee6a3f0",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7178,
+   "cell_id": "brian2_M1_N1000_full",
+   "receipt": "brian2_M1_N1000_full.json",
+   "sha256": "3db2936e0cd08a2cfd43f8cbb1f6b6cfab2eec09fd0ca2ee9ab80a40d1b566ab",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7171,
+   "cell_id": "brian2_M1_N1000_off",
+   "receipt": "brian2_M1_N1000_off.json",
+   "sha256": "f358779e19bf5cc92d6b678ec6c3303bb190e2a5c5e258ba4fd433e0d81a3b39",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7181,
+   "cell_id": "brian2_M1_N1000_reduced",
+   "receipt": "brian2_M1_N1000_reduced.json",
+   "sha256": "81bf259a524acf7c12ba15363c91b5cd97fb68a940f5c3bd097f1eef0bfb2c82",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7161,
+   "cell_id": "brian2_M1_N100_full",
+   "receipt": "brian2_M1_N100_full.json",
+   "sha256": "23e1623ffbf3a83ca9b4331ce0c2da83b38be5433410a6fec873c203229d8245",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7154,
+   "cell_id": "brian2_M1_N100_off",
+   "receipt": "brian2_M1_N100_off.json",
+   "sha256": "aa20a3be1f9e9bc53234228142b0693d95d129764d8338248a3440886b2b75c2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 7148,
+   "cell_id": "brian2_M1_N100_reduced",
+   "receipt": "brian2_M1_N100_reduced.json",
+   "sha256": "1f0b97f25baaf0231dc7a1c13c4ee8e4ca84d89724dabb3f26bcd0bd3d432f7d",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6291,
+   "cell_id": "brian2_M2_N1000_full",
+   "receipt": "brian2_M2_N1000_full.json",
+   "sha256": "b028d44d919af793f65064bb54ff5a88db010d74291c18cb60f0b99ecc100f4e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6284,
+   "cell_id": "brian2_M2_N1000_off",
+   "receipt": "brian2_M2_N1000_off.json",
+   "sha256": "a2d9b5fc16cf5f725b63ab8ea04557cfad7aad096532de877dd40169afd0d396",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6301,
+   "cell_id": "brian2_M2_N1000_reduced",
+   "receipt": "brian2_M2_N1000_reduced.json",
+   "sha256": "dd6ef3b82053186a7f994fc604e330e93449f2468e8f03a9e673c51c1035e6a8",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6253,
+   "cell_id": "brian2_M2_N100_full",
+   "receipt": "brian2_M2_N100_full.json",
+   "sha256": "e4660816d651b1b9040d6f673c83b6d34097cc4bf233b4d177ad81d5687ca7e8",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6251,
+   "cell_id": "brian2_M2_N100_off",
+   "receipt": "brian2_M2_N100_off.json",
+   "sha256": "ba3fc52dbd7ed71f78894f4ff4e64765ae80c0d7e589f6e18be5ef99e9978efd",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6258,
+   "cell_id": "brian2_M2_N100_reduced",
+   "receipt": "brian2_M2_N100_reduced.json",
+   "sha256": "54d265c084dbca7fced37a1da61d52a315baea2a1011a013ef49e615a6fe8cfc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6384,
+   "cell_id": "jaxley_M3_N1",
+   "receipt": "jaxley_M3_N1.json",
+   "sha256": "bb5772881913a4dc59bf6a340a91dad993c3b7062be5ff7447d51e5464231265",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6378,
+   "cell_id": "jaxley_M3_N10",
+   "receipt": "jaxley_M3_N10.json",
+   "sha256": "6bfd5de344d7a329b6b40434390a369f2005b3fc926b8c56384c21cc6d9e2092",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6397,
+   "cell_id": "jaxley_M3_N100",
+   "receipt": "jaxley_M3_N100.json",
+   "sha256": "14236323bb8663e2de8bce7c4fa251385f2c593bb78cd0c2602f8d7ed8d5c34e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6723,
+   "cell_id": "nest_M1_N100",
+   "receipt": "nest_M1_N100.json",
+   "sha256": "9815852e4c73a4f6f2d688895a775565cd72c007a2870607a8e8781c9200613e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6735,
+   "cell_id": "nest_M1_N1000",
+   "receipt": "nest_M1_N1000.json",
+   "sha256": "e8afbf58954ad4bbd006caf9080f6c8406eafe5a93cc5080256a7d0efab397d6",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6743,
+   "cell_id": "nest_M1_N10000",
+   "receipt": "nest_M1_N10000.json",
+   "sha256": "a9eba5e5aa2ac51277f7410775a2771081c249e19d230f35391194a581772b42",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6460,
+   "cell_id": "nest_M2_N100",
+   "receipt": "nest_M2_N100.json",
+   "sha256": "1c6bfffe3e5ac86086dece755e542747cd1d8ba230b4fa26ff33d8c24ded5b7c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 6485,
+   "cell_id": "nest_M2_N1000",
+   "receipt": "nest_M2_N1000.json",
+   "sha256": "199c3b09ea5d7fab776eca281144b60568a68c5fabece3758404c1ef1142b45e",
+   "status": "MEASURED"
+  }
+ ],
+ "git_sha": "1f095c886fbc493adf5ee5238a9183a1eb296e52",
+ "missing": [],
+ "n_cells": 35,
+ "n_present": 23,
+ "not_run": [
+  "brian2_M1_N100000_full",
+  "brian2_M1_N100000_off",
+  "brian2_M1_N100000_reduced",
+  "brian2_M2_N100000_full",
+  "brian2_M2_N100000_off",
+  "brian2_M2_N100000_reduced",
+  "brian2_M2_N10000_full",
+  "brian2_M2_N10000_off",
+  "brian2_M2_N10000_reduced",
+  "nest_M1_N100000",
+  "nest_M2_N10000",
+  "nest_M2_N100000"
+ ],
+ "plan_sha256": "67fd326f55b2e1c376c78d355767a71dd43e530aae1132dae825c501bbb708dd",
+ "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba"
+}

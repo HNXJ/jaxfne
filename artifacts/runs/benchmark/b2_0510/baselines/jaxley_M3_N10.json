@@ -1,0 +1,250 @@
+{
+ "cell": "M3_N10_float32_jaxley_full",
+ "status": "MEASURED",
+ "model": "M3",
+ "n": 10,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float32",
+ "device_requested": "cpu",
+ "device_used": "cpu-float32",
+ "backend": "jaxley",
+ "batch": 1,
+ "recording": "full",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 0.0,
+ "construct_s": 0.0,
+ "warmup_s": 0.0,
+ "run_s": [
+  8.621742246905342,
+  8.26200584101025,
+  9.321230025030673,
+  8.762559170951135,
+  7.187232494005002
+ ],
+ "run_s_median": 8.621742246905342,
+ "run_s_q1": 8.26200584101025,
+ "run_s_q3": 8.762559170951135,
+ "run_s_iqr": 0.5005533299408853,
+ "throughput_neuron_steps_s": 11598.58380548243,
+ "ensemble_s": null,
+ "ensemble_mode": "not_run",
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "CPU-only Jaxley runs; no device memory"
+ },
+ "peak_host_rss_mb": 1018.248,
+ "transfer_s": null,
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 670
+  },
+  "mean_rate_hz": {
+   "E": 67.0
+  },
+  "total_spikes": 670,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 67.0,
+  "valid": true,
+  "seed_E_rates_hz": [
+   67.0,
+   67.0,
+   67.0,
+   67.0,
+   67.0
+  ],
+  "mean_E_rate_seeds_hz": 67.0,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz"
+ },
+ "env": {
+  "sha": "bba23e67d9af7fb7169272765927237d2f3226d1",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": null,
+  "jaxlib": null,
+  "jaxfne_version": null,
+  "device_string": "cpu",
+  "dtype": "float32",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "N independent classic-HH single compartments; OU drive mu=10 uA/cm2, tau=20 ms (theta=0.05 ms^-1), sigma=0.05 uA/cm2 (matching harness unscaled HH_OU_SIGMA_CLIP; lane SDE)",
+ "lane_refs": {
+  "M1": "n/a",
+  "M2": "n/a",
+  "M3": "jaxfne/emitters_hh.py"
+ },
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [],
+ "simulator": "jaxley",
+ "simulator_version": "0.14.0",
+ "codegen_target": "jax-jit (jx.integrate)",
+ "parameters": [
+  {
+   "name": "hh",
+   "value": {
+    "C_m_uF_cm2": 1.0,
+    "gNa_mS_cm2": 120.0,
+    "gK_mS_cm2": 36.0,
+    "gL_mS_cm2": 0.3,
+    "E_Na_mV": 50.0,
+    "E_K_mV": -77.0,
+    "E_L_mV": -54.3,
+    "area_um2": 62.83
+   },
+   "source": "jaxfne/emitters_hh.py:42-55"
+  },
+  {
+   "name": "ou",
+   "value": {
+    "mu": 10.0,
+    "sigma": 0.05,
+    "theta": 0.05,
+    "tau_ms": 20.0,
+    "sigma_unscaled": 0.05,
+    "sigma_scaled_1000x": 50.0
+   },
+   "source": "jaxfne/emitters_hh.py:300-317"
+  },
+  {
+   "name": "v_init_mV",
+   "value": -70.0,
+   "source": "baseline default"
+  },
+  {
+   "name": "threshold_mV",
+   "value": -20.0,
+   "source": "jaxfne/emitters_hh.py:72"
+  }
+ ],
+ "equations": {
+  "M3": "N independent jx.Cell single-comp HH (gNa=120.0,gK=36.0,gL=0.3 mS/cm2); OU drive mu=10.0 sigma=0.05 tau=20.0ms; readout -20mV crossings; delta_t=0.1ms."
+ },
+ "mismatch": [
+  {
+   "item": "drive waveform",
+   "lane": "I_ext=10 uA/cm2 constant + OU noise (tau=20 ms, sigma=0.05)",
+   "here": "OU mu=10.0 uA/cm2, sigma=0.05, tau=20.0 ms (theta=0.05 ms^-1) per cell",
+   "action": "unified with harness: both use I_ext/mu=10, tau=20 ms, sigma=0.05 (realized std ~0.05 uA/cm2; unscaled vs 1000x scaled 50 uA/cm2 documented)"
+  },
+  {
+   "item": "channel kinetics and leak reversal E_L vs lane",
+   "lane": "jaxfne hand HH (emitters_hh.py:42-55, EL_mV=-54.3)",
+   "here": "Jaxley built-in HHChannel() (Sterratt et al.; same densities; HH_eLeak set to -54.3, the lane value)",
+   "action": "E_L matched (amendment 3); channel kinetics stay Jaxley's native model class per prereg ('Jaxley\\'s model class')"
+  },
+  {
+   "item": "grid time step and duration vs prereg",
+   "lane": "prereg grid dt=0.1 ms, duration=1000 ms (10,000 steps)",
+   "here": "dt=0.1 ms, duration=1000.0 ms (default matches prereg 0.1/1000; pilot was 0.025/500)",
+   "action": "matched: default grid settings match PREREG_B1_0510"
+  },
+  {
+   "item": "solver dtype",
+   "lane": "grid dtype float32",
+   "here": "Jaxley solves in float32 (x64 not enabled); device_used cpu-float32",
+   "action": "declared; float64 cells compare a float32 reference"
+  },
+  {
+   "item": "stimulus unit mapping",
+   "lane": "current density uA/cm2",
+   "here": "density->nA via default-comp area 62.83 um2",
+   "action": "none; exact unit conversion for this geometry"
+  }
+ ],
+ "unavailable": [
+  {
+   "field": "ensemble_s",
+   "reason": "baselines run batch=1 only; no ensemble path"
+  },
+  {
+   "field": "peak_gpu_mem.peak_bytes_in_use",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_reserved",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_limit",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.raw",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "transfer_s",
+   "reason": "Jaxley runs keep arrays host-side; no host-device transfer exists"
+  },
+  {
+   "field": "env.jax",
+   "reason": "baseline process imports no jaxfne code"
+  },
+  {
+   "field": "env.jaxlib",
+   "reason": "baseline process imports no jaxfne code"
+  },
+  {
+   "field": "env.jaxfne_version",
+   "reason": "baseline process imports no jaxfne code"
+  },
+  {
+   "field": "compile_s/construct_s/warmup_s",
+   "reason": "single-process loop; not separated for M3"
+  }
+ ],
+ "wall_s": 55.97114014625549,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 60.40653218701482,
+  "estimate_s": 200.94355065138544,
+  "stop_threshold_s": 401.8871013027709,
+  "loadavg_before": [
+   34.44,
+   25.37,
+   14.21
+  ],
+  "loadavg_after": [
+   33.46,
+   26.75,
+   15.39
+  ]
+ }
+}

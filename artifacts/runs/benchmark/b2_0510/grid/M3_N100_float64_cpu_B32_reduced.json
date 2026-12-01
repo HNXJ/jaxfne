@@ -1,0 +1,143 @@
+{
+ "cell": "M3_N100_float64_cpu_B32_reduced",
+ "status": "MEASURED",
+ "model": "M3",
+ "n": 100,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "cpu",
+ "device_used": "cpu",
+ "backend": "cpu",
+ "batch": 32,
+ "recording": "reduced",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 0.9023844879702665,
+ "construct_s": 0.0,
+ "warmup_s": 1.258692996983882,
+ "run_s": [
+  0.4156985729932785,
+  0.3490640270174481,
+  0.39978037698892877,
+  0.35630850901361555,
+  0.34903407498495653
+ ],
+ "run_s_median": 0.35630850901361555,
+ "run_s_q1": 0.3490640270174481,
+ "run_s_q3": 0.39978037698892877,
+ "run_s_iqr": 0.05071634997148067,
+ "throughput_neuron_steps_s": 2806556.606712379,
+ "ensemble_s": 11.340431727003306,
+ "ensemble_mode": "sequential_loop",
+ "ensemble_throughput_neuron_steps_s": 2821762.060769088,
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "memory_stats unavailable: TypeError: 'NoneType' object is not iterable"
+ },
+ "peak_host_rss_mb": 1057.251328,
+ "transfer_s": {
+  "put_s": 0.0026784189976751804,
+  "get_s": 6.21870276518166e-05,
+  "array_shape": [
+   10000,
+   100
+  ],
+  "array_dtype": "float32",
+  "note": "device_put of a zeros (steps,N) probe + host copy of the last timed run's outputs"
+ },
+ "numerical_agreement": {
+  "spike_counts": {
+   "cell": 6700
+  },
+  "mean_rate_hz": {
+   "cell": 67.0
+  },
+  "total_spikes": 6700,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 67.0,
+  "valid": true,
+  "seed_E_rates_hz": [
+   67.0,
+   67.01,
+   67.01,
+   67.01,
+   67.0
+  ],
+  "mean_E_rate_seeds_hz": 67.006,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz through --check-validity"
+ },
+ "env": {
+  "sha": "28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": "0.10.2",
+  "jaxlib": "0.10.2",
+  "jaxfne_version": "0.5.10",
+  "device_string": "['cpu:0']",
+  "dtype": "float64",
+  "jax_enable_x64": true,
+  "state_dtype": "float64",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "N independent classic-HH single compartments, I_ext=10 uA/cm2 with OU noise (tau=20 ms, sigma=0.05 unscaled, realized std ~0.05 uA/cm2)",
+ "lane_refs": "jaxfne/emitters_hh.py",
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "M3 OU noise (tau 20 ms, sigma 0.05 unscaled nominal; realized std ~0.05 uA/cm2, unscaled vs 1000x scaled 50 uA/cm2) keyed per seed; warm-up doubles as the compile probe (eager kernel)",
+  "batch>1 runs a sequential per-seed loop; simulate_batch refuses the lane drives (poisson/gaussian), so no vmap path applies to lane-faithful M1/M2"
+ ],
+ "wall_s": 15.904064655303955,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 16.63624887901824,
+  "estimate_s": 83.6073418043321,
+  "stop_threshold_s": 167.2146836086642,
+  "loadavg_before": [
+   3.7,
+   2.79,
+   3.02
+  ],
+  "loadavg_after": [
+   3.73,
+   2.84,
+   3.03
+  ]
+ }
+}

@@ -1,0 +1,244 @@
+{
+ "cell": "M2_N1000_float64_brian2-numpy_off",
+ "status": "MEASURED",
+ "model": "M2",
+ "n": 1000,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "cpu",
+ "device_used": "cpu",
+ "backend": "brian2-numpy",
+ "batch": 1,
+ "recording": "off",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 0.02823340008035302,
+ "construct_s": 0.0653832919197157,
+ "warmup_s": 1.508799187024124,
+ "run_s": [
+  1.461413283017464,
+  1.480565786943771,
+  1.477923622005619,
+  1.4907837150385603,
+  1.5056796659482643
+ ],
+ "run_s_median": 1.480565786943771,
+ "run_s_q1": 1.477923622005619,
+ "run_s_q3": 1.4907837150385603,
+ "run_s_iqr": 0.012860093032941222,
+ "throughput_neuron_steps_s": 6754174.713602092,
+ "ensemble_s": null,
+ "ensemble_mode": "not_run",
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "CPU-only Brian2 runs; no device memory"
+ },
+ "peak_host_rss_mb": 287.624,
+ "transfer_s": null,
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 5205,
+   "I": 699
+  },
+  "mean_rate_hz": {
+   "E": 6.50625,
+   "I": 3.495
+  },
+  "total_spikes": 5904,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 6.50625,
+  "valid": true,
+  "seed_E_rates_hz": [
+   6.50625,
+   6.50625,
+   6.50625,
+   6.50625,
+   6.50625
+  ],
+  "mean_E_rate_seeds_hz": 6.50625,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz"
+ },
+ "env": {
+  "sha": "bba23e67d9af7fb7169272765927237d2f3226d1",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": null,
+  "jaxlib": null,
+  "jaxfne_version": null,
+  "device_string": "cpu",
+  "dtype": "float64",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "4:1 E:I resample of the lane Fig.3 draw at each N (same a/b/c/d formulas, W=2S rule via the lane all-to-all weight ranges, same noise stds); lane scores N=1000 only",
+ "lane_refs": {
+  "M1": "artifacts/etudes/papers/brunel2000/brunel2000_api.py",
+  "M2": "artifacts/etudes/papers/izhikevich2003/run_izh.py",
+  "M3": "n/a"
+ },
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "recurrent coupling is a one-step current expressed as the exactly equivalent v jump under forward Euler; noise stream differs from the lane JAX keys by construction (same distribution).",
+  "compile_s = warm-up minus median timed run (Brian2 codegen+compile on first run)."
+ ],
+ "simulator": "brian2",
+ "simulator_version": "2.11.0",
+ "codegen_target": "numpy",
+ "parameters": [
+  {
+   "name": "E a/b/c/d formulas",
+   "value": null,
+   "source": "artifacts/etudes/papers/izhikevich2003/run_izh.py:235-238"
+  },
+  {
+   "name": "W=2S, E|w|~U[0,1) I|w|~U[0,2)",
+   "value": null,
+   "source": "artifacts/etudes/papers/izhikevich2003/run_izh.py:239-242"
+  },
+  {
+   "name": "per-cell noise_scale E/I (paper (5.0, 2.0), lane param paper*sqrt(2))",
+   "value": {
+    "paper_sigma": [
+     5.0,
+     2.0
+    ],
+    "noise_scale_param": [
+     7.0711,
+     2.8284
+    ],
+    "realized_sigma_dt01": [
+     15.8114,
+     6.3246
+    ]
+   },
+   "source": "artifacts/etudes/papers/izhikevich2003/run_izh.py:245-246"
+  },
+  {
+   "name": "W_RANGE",
+   "value": null,
+   "source": "artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py:58"
+  },
+  {
+   "name": "NOISE_STD (lane param = paper*sqrt(2))",
+   "value": {
+    "E": 7.0711,
+    "I": 2.8284
+   },
+   "source": "artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py:57"
+  },
+  {
+   "name": "INSTANTANEOUS_TAU_MS",
+   "value": 0.0,
+   "source": "artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py:61"
+  },
+  {
+   "name": "v0/u0/drive",
+   "value": [
+    -65.0,
+    "b*-65",
+    0.0
+   ],
+   "source": "artifacts/runs/benchmark/b1/b1_harness.py:246-249"
+  },
+  {
+   "name": "B1 4:1 resample rule",
+   "value": null,
+   "source": "artifacts/runs/benchmark/b1/b1_harness.py:58-59"
+  }
+ ],
+ "equations": {
+  "M2": "dv/dt = (0.04 v^2 + 5 v + 140 - u + I_syn + I_noise)/ms; du/dt = a (b v - u)/ms; threshold v >= 30; reset v = c, u += d; recurrent: v_post += w*(dt/ms) on spike (E w~U[0,1), I w~-U[0,2), all-to-all incl self, delay 0 = prev-spike coupling under the thresholds->synapses->resets schedule); I_noise = sigma*sqrt(0.5/dt)*N(0,1) per step via network_operation (numpy PCG64 stream, not the lane JAX key stream; same SDE). Per-cell a/b/c/d, v0=-65, u0=b*v0, drive 0; forward Euler, dt 0.1 ms."
+ },
+ "mismatch": [],
+ "unavailable": [
+  {
+   "field": "ensemble_s",
+   "reason": "baselines run batch=1 only; no ensemble path"
+  },
+  {
+   "field": "peak_gpu_mem.peak_bytes_in_use",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_reserved",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_limit",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.raw",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "transfer_s",
+   "reason": "runtime/codegen runs keep arrays host-side; no host-device transfer exists"
+  },
+  {
+   "field": "env.jax",
+   "reason": "Brian2 baseline does not use JAX"
+  },
+  {
+   "field": "env.jaxlib",
+   "reason": "Brian2 baseline does not use JAX"
+  },
+  {
+   "field": "env.jaxfne_version",
+   "reason": "baseline process imports no jaxfne code"
+  }
+ ],
+ "wall_s": 9.884822845458984,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 10.254633052973077,
+  "estimate_s": 18.439236749392002,
+  "stop_threshold_s": 36.878473498784004,
+  "loadavg_before": [
+   10.72,
+   23.1,
+   20.1
+  ],
+  "loadavg_after": [
+   9.22,
+   22.37,
+   19.9
+  ]
+ }
+}

@@ -1,0 +1,272 @@
+{
+ "cell": "M1_N1000_float64_brian2-numpy_off",
+ "status": "MEASURED",
+ "model": "M1",
+ "n": 1000,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "cpu",
+ "device_used": "cpu",
+ "backend": "brian2-numpy",
+ "batch": 1,
+ "recording": "off",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 0.07238509389571846,
+ "construct_s": 0.03965741000138223,
+ "warmup_s": 1.4596221699612215,
+ "run_s": [
+  1.3973502760054544,
+  1.387237076065503,
+  1.382276755059138,
+  1.3833575629396364,
+  1.4289987509837374
+ ],
+ "run_s_median": 1.387237076065503,
+ "run_s_q1": 1.3833575629396364,
+ "run_s_q3": 1.3973502760054544,
+ "run_s_iqr": 0.013992713065817952,
+ "throughput_neuron_steps_s": 7208573.193820706,
+ "ensemble_s": null,
+ "ensemble_mode": "not_run",
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "CPU-only Brian2 runs; no device memory"
+ },
+ "peak_host_rss_mb": 156.464,
+ "transfer_s": null,
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 3042,
+   "PV": 712
+  },
+  "mean_rate_hz": {
+   "E": 3.8025,
+   "PV": 3.56
+  },
+  "total_spikes": 3754,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 3.8025,
+  "valid": true,
+  "seed_E_rates_hz": [
+   3.34125,
+   3.6125,
+   3.6625,
+   3.45375,
+   3.8025
+  ],
+  "mean_E_rate_seeds_hz": 3.5744999999999996,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz"
+ },
+ "env": {
+  "sha": "bba23e67d9af7fb7169272765927237d2f3226d1",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": null,
+  "jaxlib": null,
+  "jaxfne_version": null,
+  "device_string": "cpu",
+  "dtype": "float64",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "CE=round(0.1*NE), CI=round(0.1*NI) at each N (lane paper default, in_degree=None); w=J*sqrt(N) with kernel 1/sqrt(N) normalization; external Poisson drive pinned at the lane N_REF=12500 rate (Cext=1000 trains at nuext, point D eta=0.9; lane S1 finite-size convention: the N-scaled Cext silences N=100)",
+ "lane_refs": {
+  "M1": "artifacts/etudes/papers/brunel2000/brunel2000_api.py",
+  "M2": "artifacts/etudes/papers/izhikevich2003/run_izh.py",
+  "M3": "n/a"
+ },
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "external drive uses 1000 independent 9 Hz trains per cell (the lane per-train Bernoulli); V frozen during refractory ((unless refractory)).",
+  "compile_s = warm-up minus median timed run (Brian2 codegen+compile on first run)."
+ ],
+ "simulator": "brian2",
+ "simulator_version": "2.11.0",
+ "codegen_target": "numpy",
+ "parameters": [
+  {
+   "name": "J_mV",
+   "value": 0.1,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:32"
+  },
+  {
+   "name": "g,eta point D",
+   "value": [
+    4.5,
+    0.9
+   ],
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:48"
+  },
+  {
+   "name": "tau_ms",
+   "value": 20.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:35"
+  },
+  {
+   "name": "theta_mV",
+   "value": 20.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:36"
+  },
+  {
+   "name": "v_reset_mV",
+   "value": 10.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:37"
+  },
+  {
+   "name": "t_ref_ms",
+   "value": 2.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:63"
+  },
+  {
+   "name": "delay_ms",
+   "value": 1.5,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:33,151"
+  },
+  {
+   "name": "connectivity_p",
+   "value": 0.1,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:38"
+  },
+  {
+   "name": "nuthr_hz",
+   "value": 10.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:39"
+  },
+  {
+   "name": "E_FRACTION",
+   "value": 0.8,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:41"
+  },
+  {
+   "name": "N_REF",
+   "value": 12500,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:82"
+  },
+  {
+   "name": "w=J*sqrt(N)",
+   "value": null,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:121"
+  },
+  {
+   "name": "CE/CI fan-in",
+   "value": [
+    80,
+    20
+   ],
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:124-125"
+  },
+  {
+   "name": "external nuext/cext",
+   "value": null,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:165-166,179"
+  },
+  {
+   "name": "B1 Cext pin / scale rule",
+   "value": null,
+   "source": "artifacts/runs/benchmark/b1/b1_harness.py:52-56"
+  }
+ ],
+ "equations": {
+  "M1": "dv/dt = -v/tau (unless refractory 2 ms); threshold v > 20 mV; reset v = 10 mV; recurrent: v_post += w on spike (w_E=+0.1 mV, w_I=-0.45 mV), delay 1.5 ms, fixed in-degree (CE, CI) drawn with replacement via numpy PCG64; external: 1000 independent 9 Hz Poisson trains per cell (the lane per-train Bernoulli, PORT_SPEC row 12; Binomial(1000, nuext*dt) per cell per step), v_post += 0.1 mV, delay 0; exact decay, all input before the threshold check, dt 0.1 ms."
+ },
+ "mismatch": [
+  {
+   "item": "recurrent sampling replacement rule",
+   "lane": "jaxfne fixed_indegree sampler (replacement convention not pinned for this path)",
+   "here": "numpy choice with replacement per target cell",
+   "action": "verify against the lane sampler before scored use"
+  }
+ ],
+ "unavailable": [
+  {
+   "field": "ensemble_s",
+   "reason": "baselines run batch=1 only; no ensemble path"
+  },
+  {
+   "field": "peak_gpu_mem.peak_bytes_in_use",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_reserved",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_limit",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.raw",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "transfer_s",
+   "reason": "runtime/codegen runs keep arrays host-side; no host-device transfer exists"
+  },
+  {
+   "field": "env.jax",
+   "reason": "Brian2 baseline does not use JAX"
+  },
+  {
+   "field": "env.jaxlib",
+   "reason": "Brian2 baseline does not use JAX"
+  },
+  {
+   "field": "env.jaxfne_version",
+   "reason": "baseline process imports no jaxfne code"
+  }
+ ],
+ "wall_s": 9.57140588760376,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 10.400190194020979,
+  "estimate_s": 13.549873981578276,
+  "stop_threshold_s": 27.099747963156553,
+  "loadavg_before": [
+   12.86,
+   24.95,
+   20.56
+  ],
+  "loadavg_after": [
+   12.26,
+   24.42,
+   20.43
+  ]
+ }
+}
