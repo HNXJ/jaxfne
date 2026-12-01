@@ -109,6 +109,25 @@ def test_connections_no_match_marked_compiled_no_edges():
     assert rule["compiled_n_edges"] == 0
 
 
+def test_connections_all_is_a_name_not_a_wildcard():
+    """P-047: a selector value is matched as a name; "all" names no cell type, and {} selects every cell."""
+    def rule(target):
+        cfg = _two_area_base().connections(
+            name="r", source={"area": "V1", "cell_type": "E"}, target=target, probability=1.0)
+        model, pre, post, w, area, layer, cell = _build(cfg)
+        return model.cfg.metadata["circuit"]["connections"][-1], area, cell
+
+    literal, _, cell = rule({"cell_type": "all"})
+    assert "all" not in set(cell), "fixture: no cell type is named 'all'"
+    assert literal["status"] == "compiled_no_matching_edges"
+    assert literal["compiled_n_edges"] == 0
+    every, area, cell = rule({})
+    assert every["status"] == "compiled"
+    n_src = int(((area == "V1") & (cell == "E")).sum())
+    # every other cell of both areas is a target: n_src * (N - 1), the self-pair left out
+    assert every["compiled_n_edges"] == n_src * (len(area) - 1), "{} must select every cell as a target"
+
+
 def test_connections_layer_merged_scheme_tolerant():
     # selector "L2/3" must match split L2/L3 columns (and vice versa)
     cfg = _two_area_base().connections(

@@ -32,11 +32,6 @@ place in the tiers.
   The plan goes to a non-writer for review before any row runs. No new plan file. Closes when: every open
   checklist item and figure names a todo row here and `artifacts_check.py` reads no major. Blocked by: none.
 
-- task-p047doc [A] P-047 (issue log, kept as designed, Hamm 2026-11-23): the selector docs state that
-  `"all"` is not a wildcard (`{}` selects every cell). Closes when: the docs line exists and
-  `pytest tests/test_connections_compiler.py::test_connections_no_match_marked_compiled_no_edges` passes.
-  Blocked by: none.
-
 - task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
   stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and
   jax 0.11.x (`~/.venvs/py315`). Blocked by: none.
