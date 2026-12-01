@@ -143,6 +143,67 @@ def test_connections_all_is_a_name_not_a_wildcard(compiler):
     assert every["compiled_n_edges"] == n_src * (len(area) - 1), "{} must select every cell as a target"
 
 
+COMPILERS = ["sign_only", "mechanism_aware"]
+
+
+def _compile_rule(compiler, source, target):
+    """Compile one probability-1 rule on the named compiler; return its metadata row and the fired edges."""
+    cfg, kw = _two_area_base(), {}
+    if compiler == "mechanism_aware":
+        cfg = cfg.mechanisms(name="ampa", kind="AMPA", tau_ms=2.0, sign="excitatory")
+        kw = {"mechanism": "ampa", "weight": 0.5, "sign": "excitatory"}
+    cfg = cfg.connections(name="r", source=source, target=target, probability=1.0, **kw)
+    model, pre, post, w, area, layer, cell = _build(cfg)
+    circuit = model.cfg.metadata["circuit"]
+    took_mechanism_path = _all_connection_rules_declare_resolvable_mechanism(
+        circuit["connections"], circuit.get("mechanisms", []))
+    assert took_mechanism_path == (compiler == "mechanism_aware"), "fixture must reach the named compiler"
+    return circuit["connections"][-1]
+
+
+# P-079: one selector contract on both rule compilers. Each valid form names the edge count that both
+# compilers must realize on the two-area fixture (source: the E cells of V1).
+_SRC = {"area": "V1", "cell_type": "E"}
+_VALID_SELECTORS = {
+    "any": {},
+    "area": {"area": "V2"},
+    "layer_singular": {"area": "V2", "layer": "L4"},
+    "layers_plural": {"area": "V2", "layers": ["L2", "L3"]},
+    "cell_type_singular": {"area": "V2", "cell_type": "E"},
+    "cell_types_plural": {"area": "V2", "cell_types": ["E", "PV"]},
+    "cell_types_plural_name": {"area": "V2", "cell_types": "E"},
+}
+
+
+@pytest.mark.parametrize("form", sorted(_VALID_SELECTORS))
+def test_valid_selectors_realize_the_same_rule_on_both_compilers(form):
+    rows = {c: _compile_rule(c, _SRC, _VALID_SELECTORS[form]) for c in COMPILERS}
+    counts = {c: r["compiled_n_edges"] for c, r in rows.items()}
+    assert counts["sign_only"] > 0, "fixture: the form must select cells"
+    assert counts["sign_only"] == counts["mechanism_aware"], counts
+    assert {r["status"] for r in rows.values()} == {"compiled"}
+
+
+_INVALID_SELECTORS = {
+    "unknown_key": ({"bogus": 1}, "unknown"),
+    "misspelled_key": ({"cell_typ": "E"}, "unknown"),
+    "singular_with_plural_layer": ({"layer": "L4", "layers": ["L5"]}, "both"),
+    "singular_with_plural_cell_type": ({"cell_type": "E", "cell_types": ["PV"]}, "both"),
+}
+
+
+@pytest.mark.parametrize("compiler", COMPILERS)
+@pytest.mark.parametrize("form", sorted(_INVALID_SELECTORS))
+@pytest.mark.parametrize("side", ["source", "target"])
+def test_invalid_selectors_are_refused_on_both_compilers(compiler, form, side):
+    """A selector key no compiler reads, or one key declared twice, is refused, never dropped."""
+    bad, word = _INVALID_SELECTORS[form]
+    source, target = (bad, {"area": "V2"}) if side == "source" else (_SRC, bad)
+    with pytest.raises(ValueError, match=word) as err:
+        _compile_rule(compiler, source, target)
+    assert f"r.{side}" in str(err.value), "the message must name the rule and the side"
+
+
 def test_connections_layer_merged_scheme_tolerant():
     # selector "L2/3" must match split L2/L3 columns (and vice versa)
     cfg = _two_area_base().connections(

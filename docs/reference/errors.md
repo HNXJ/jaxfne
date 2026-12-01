@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2572 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2575 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -181,6 +181,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `{...} selector declares unknown key(s) {...}; the keys this population can be selected by are {...}` |
+| `ValueError` | `{...} selector declares both {...} and {...}; declare one` |
 | `ValueError` | `connection rule {...} declares delay_ms but no dt_ms is known at construction; a delay cannot be rea` |
 | `ValueError` | `connection rule {...} sampling must be 'density' or 'bernoulli'; got {...}` |
 | `ValueError` | `connection rule {...} declares a per-edge spread (weight_std={...}, delay_std_ms={...}, weight_range` |
@@ -965,6 +967,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} in_degree with sampling='multinomial' must be a finite positive number (the mean in-degree); g` |
 | `ValueError` | `{...} selector must be a mapping; got {...}` |
 | `ValueError` | `{...} selector declares both {...} and {...}; declare one` |
+| `ValueError` | `{...} selector declares unknown key(s) {...}; the keys this population can be selected by are {...}` |
 | `ValueError` | `selector {...} ({...}) matched zero neurons` |
 | `ValueError` | `selector {...} ({...}) matched zero neurons` |
 | `ValueError` | `connection {...} has no mechanism; declare one and reference it` |

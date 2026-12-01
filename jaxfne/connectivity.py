@@ -426,7 +426,8 @@ def _select_indices(
 
     The plural keys ``layers``/``cell_types`` take a name or a list and match
     any listed value of the row field ``layer``/``cell_type``; declaring a key
-    in both forms is refused.
+    in both forms is refused. A key that is no field of the neuron rows is
+    refused too (P-079): it would match no neuron and compile no edge.
     """
     if not isinstance(selector, Mapping):
         raise ValueError(f"{label} selector must be a mapping; got {type(selector).__name__}")
@@ -439,6 +440,15 @@ def _select_indices(
             raise ValueError(f"{label} selector declares both {single!r} and {plural!r}; declare one")
         value = keys.pop(plural)
         member[single] = {str(v) for v in ([value] if isinstance(value, str) else value)}
+    if neurons:
+        fields = set(neurons[0])
+        unknown = sorted(str(k) for k in (*keys, *member) if k not in fields)
+        if unknown:
+            allowed = sorted(fields | set(_PLURAL_SELECTOR_KEYS) | {"ids"})
+            raise ValueError(
+                f"{label} selector declares unknown key(s) {unknown}; the keys this "
+                f"population can be selected by are {allowed}"
+            )
     ids_filter = selector.get("ids")
     ids_set = set(int(i) for i in ids_filter) if ids_filter is not None else None
     if _index is not None:

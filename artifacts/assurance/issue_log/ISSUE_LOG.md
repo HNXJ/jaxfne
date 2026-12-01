@@ -36,9 +36,19 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   - singular with plural `{"layer": "L4", "layers": ["L5"]}`: 1957 edges (`layers` wins silently) | ValueError.
 - Expected: one contract on both compilers. The sign-only handling of an unknown key also contradicts the fact
   "declared fields a route would ignore are refused at construct".
-- Possible change: one shared normalizer and validator; refuse an unknown key and a singular-with-plural pair on
-  both; keep the merged-layer tolerance on both. The contract is Hamm's call (O-0511). Closes when a
-  paired-compiler test over these forms passes (task-selectors).
+- Ruled 2026-12-01 (open stack O-0511): an unknown selector key is refused on both compilers, with consistent
+  fail-fast semantics and valid behaviour preserved.
+- Part 1 done 2026-12-01: `_connection_selector_mask` and `_select_indices` refuse an unknown key (the
+  mechanism-aware one checks the key against the fields of the neuron rows) and a key given in both forms,
+  naming the rule and the side. Tests in `tests/test_connections_compiler.py`: 16 refusal cases over both
+  compilers and both sides (12 failed on the code before), and 7 valid forms that realize the same edge count
+  on both. The 62 test files that build connection rules: 1693 passed, 0 failed.
+- Open, a compatibility call for Hamm: the two forms where both compilers accept the selector and realize
+  different edges. A merged layer name (`"L2/3"`) and a list under a singular key (`{"cell_type": ["E",
+  "PV"]}`) select cells on the sign-only compiler and none on the mechanism-aware one. Making them agree turns
+  zero-edge rules into matching ones on the mechanism-aware compiler (or refuses forms the sign-only one
+  accepts today). Closes when Hamm picks: tolerate both forms on both (recommended: it is what the
+  `connections` docstring promises), or refuse both forms on both; then a paired test over them passes.
 
 ### P-076
 

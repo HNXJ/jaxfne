@@ -112,7 +112,9 @@ def _interarea_W(
 _CONNECTIONS_EXACT_PRODUCT_CAP = 4_000_000
 
 
-def _connection_selector_mask(selector, area_labels, layer_labels, cell_labels, model_labels=None):
+def _connection_selector_mask(
+    selector, area_labels, layer_labels, cell_labels, model_labels=None, *, label="connection"
+):
     """Boolean neuron mask for a ``.connections()`` source/target selector.
 
     Recognized keys: ``area`` (exact), ``layer``/``layers`` (tolerant of merged
@@ -120,8 +122,26 @@ def _connection_selector_mask(selector, area_labels, layer_labels, cell_labels, 
     ``cell_type``/``cell_types``. A missing key means "any" (no constraint). When
     ``model_labels`` is supplied (the :func:`connect` ensemble path), a ``model``
     key additionally restricts the selection to one member model by integer index.
+
+    Any other key is refused, as is a key declared in both its singular and its
+    plural form (P-079: the same contract as the mechanism-aware
+    ``connectivity._select_indices``); ``label`` names the rule and side in the message.
     """
     import numpy as _np
+
+    declared = {k for k, v in selector.items() if v is not None}
+    allowed = {"area", "layer", "layers", "cell_type", "cell_types"}
+    if model_labels is not None:
+        allowed = allowed | {"model"}
+    unknown = sorted(str(k) for k in declared - allowed)
+    if unknown:
+        raise ValueError(
+            f"{label} selector declares unknown key(s) {unknown}; the keys this "
+            f"population can be selected by are {sorted(allowed)}"
+        )
+    for single, plural in (("layer", "layers"), ("cell_type", "cell_types")):
+        if single in declared and plural in declared:
+            raise ValueError(f"{label} selector declares both {single!r} and {plural!r}; declare one")
 
     n = len(cell_labels)
     mask = _np.ones(n, dtype=bool)
@@ -252,10 +272,14 @@ def _compile_connection_rules(
                 "compiler draws the spread"
             )
         pre_idx = _np.where(
-            _connection_selector_mask(src, area_labels, layer_labels, cell_labels, model_labels)
+            _connection_selector_mask(
+                src, area_labels, layer_labels, cell_labels, model_labels,
+                label=f"{rule.get('name')}.source")
         )[0]
         post_idx = _np.where(
-            _connection_selector_mask(tgt, area_labels, layer_labels, cell_labels, model_labels)
+            _connection_selector_mask(
+                tgt, area_labels, layer_labels, cell_labels, model_labels,
+                label=f"{rule.get('name')}.target")
         )[0]
         p = rule.get("probability")
         p = 1.0 if p is None else float(p)
