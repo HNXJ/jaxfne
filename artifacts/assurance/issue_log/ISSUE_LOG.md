@@ -47,6 +47,9 @@ possible future change.
   its failures are explained.
 - Ruled 2026-11-30 (Hamm: "proceed with recommendations until the full release gate"): declared as
   `PREREG_B1_0510_amendment5.md`; N = 1e4 authorized; scored run at the 0.5.10 candidate SHA.
+- Resolved 2026-12-01: the scored baselines at the fixed ports read VALID; `--check-validity` 155 VALID, 0 INVALID,
+  0 UNKNOWN (`artifacts/runs/benchmark/b2_0510/validity.txt`, receipts a57b714f, validation 2364fb64). The jaxfne
+  M1 residual against Siegert moves to task-m1siegert. Moves with the next closed batch.
 
 ### P-075
 
