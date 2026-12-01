@@ -32,10 +32,10 @@ place in the tiers.
   The plan goes to a non-writer for review before any row runs. No new plan file. Closes when: every open
   checklist item and figure names a todo row here and `artifacts_check.py` reads no major. Blocked by: none.
   2026-12-01: packages 11A-11H, the proposed goal edits and the `artifacts/` survey (cuts 1-6) are drafted in the
-  release plan, "0.5.11 packages (proposed)"; they wait on the plan review and on Hamm (O-0511). Until ruled,
-  only 11A runs. Left: the per-item rows for C1, C2, C9, F8, S15 (package 11C).
+  release plan, "0.5.11 packages (proposed)"; reviewed and ruled 2026-12-01 (O-0511) except the goal edits. Order: 11A and cut 1 first; cut 3;
+  the jomission transfer once its destination confirms; cut 2 after its preconditions. Left: the per-item rows for C1, C2, C9, F8, S15 (package 11C).
 
-- task-selectors [A then H] P-079 (issue log): the two `.connections()` rule compilers apply two selector contracts (unknown keys, merged layer names, list values, singular with plural). Closes when: one shared normalizer serves both, with a paired-compiler test over those forms, under the contract Hamm picks (refuse an unknown key on both is recommended: the fact "declared fields a route would ignore are refused"; the call is in the open stack, row O-0511). The paired test can be written now and fails on the code at 9ff1232d. Blocked by: none.
+- task-selectors [A then H] P-079 (issue log): the two `.connections()` rule compilers apply two selector contracts (unknown keys, merged layer names, list values, singular with plural). Closes when: one shared normalizer serves both, with a paired-compiler test over those forms, under the ruled contract (2026-12-01, open stack O-0511: an unknown key is refused on both, valid selectors keep their behaviour). The paired test can be written now and fails on the code at 9ff1232d. Blocked by: none.
 
 - task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
   stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and

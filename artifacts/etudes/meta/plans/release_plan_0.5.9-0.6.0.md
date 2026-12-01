@@ -128,11 +128,17 @@ T-31 half credit; with items enumerated, T-31 splits into two items, one done.
 One Haiku 5.5 subagent per lane in its own clone; the dispatcher keeps science, verdicts and pushes.
 Heavy runs on Colab. Main figures carry no negative results. Missed work moves on with its reason.
 
-## 0.5.11 packages (proposed 2026-12-01; nothing here is ruled)
+## 0.5.11 packages (proposed 2026-12-01; ruled the same day except the goal edits)
 
 Plan stage of block B-2026-12-01-3 (PREE). Written at dev fe3540e0 after the 0.5.10 publication, revised the same
 day after the plan review by a second model family (verdict REVISE; each adopted point below was checked against
-the code or run), and after a non-writer's recount of the survey. Hamm's rulings are asked in `open_stack.md` (O-0511); until then only 11A runs.
+the code or run), and after a non-writer's recount of the survey. Ruling 2026-12-01 (open stack, O-0511): the set is approved as one decision: scope option 1, cuts 1-3 within
+their reviewed scope, the jomission transfer, unknown selector keys refused on both compilers. Conditions: the
+broad gate complete and every failure classified before integration; 97 files is an upper bound, exact counts
+come from the survey; destination ownership confirmed before a transferred row is removed here; both compilers
+tested on valid and invalid selectors with valid behaviour preserved; the candidate verified independently,
+integrated into `dev`, the temporary branch retired. Not ruled: the goal-stack edits (ratification pending),
+cut 2's preconditions, the `Net`/`Config` text. No release is authorized by it.
 
 ### Scope question (O-0511 a)
 
