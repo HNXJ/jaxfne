@@ -47,7 +47,10 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   different edges. A merged layer name (`"L2/3"`) and a list under a singular key (`{"cell_type": ["E",
   "PV"]}`) select cells on the sign-only compiler and none on the mechanism-aware one. Making them agree turns
   zero-edge rules into matching ones on the mechanism-aware compiler (or refuses forms the sign-only one
-  accepts today). Closes when Hamm picks: tolerate both forms on both (recommended: it is what the
+  accepts today). Two more forms belong to the same call (batch review 2026-12-01): `ids` is read by the
+  mechanism-aware compiler and refused by the sign-only one (it ignored it before), and `{"layer": "L4",
+  "layers": None}` drops `layer` on the sign-only compiler while the mechanism-aware one honours it (read in
+  the code, not run). Closes when Hamm picks: tolerate both forms on both (recommended: it is what the
   `connections` docstring promises), or refuse both forms on both; then a paired test over them passes.
 
 ### P-076

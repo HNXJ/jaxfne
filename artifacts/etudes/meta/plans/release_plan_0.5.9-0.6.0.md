@@ -128,7 +128,7 @@ T-31 half credit; with items enumerated, T-31 splits into two items, one done.
 One Haiku 5.5 subagent per lane in its own clone; the dispatcher keeps science, verdicts and pushes.
 Heavy runs on Colab. Main figures carry no negative results. Missed work moves on with its reason.
 
-## 0.5.11 packages (proposed 2026-12-01; ruled the same day except the goal edits)
+## 0.5.11 packages (proposed 2026-12-01; ruled in part the same day, see the ruling paragraph)
 
 Plan stage of block B-2026-12-01-3 (PREE). Written at dev fe3540e0 after the 0.5.10 publication, revised the same
 day after the plan review by a second model family (verdict REVISE; each adopted point below was checked against

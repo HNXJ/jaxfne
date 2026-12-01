@@ -204,6 +204,20 @@ def test_invalid_selectors_are_refused_on_both_compilers(compiler, form, side):
     assert f"r.{side}" in str(err.value), "the message must name the rule and the side"
 
 
+@pytest.mark.parametrize("compiler", COMPILERS)
+def test_model_key_outside_an_ensemble_is_refused(compiler):
+    """``model`` selects a member of a ``connect`` ensemble; on a single model no compiler reads it."""
+    with pytest.raises(ValueError, match="unknown"):
+        _compile_rule(compiler, {"model": 0, "area": "V1"}, {"area": "V2"})
+
+
+def test_ids_key_is_refused_on_the_sign_only_compiler():
+    """``ids`` is read by the mechanism-aware compiler only; the sign-only one refuses it (it used to
+    ignore it and reach every cell). P-079 part 2 holds the choice between the two behaviours."""
+    with pytest.raises(ValueError, match="unknown"):
+        _compile_rule("sign_only", {"ids": [0, 1]}, {"area": "V2"})
+
+
 def test_connections_layer_merged_scheme_tolerant():
     # selector "L2/3" must match split L2/L3 columns (and vice versa)
     cfg = _two_area_base().connections(
