@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@4de5255f · 2026-12-01
+Stamp: jaxfne@dev@9ff1232d · 2026-12-01
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,26 +10,27 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: d318b1de (clone, CPU, Python 3.14, jax 0.10.2; `~/.cache/claude-tmp/broad_launch_d318b1de.log`,
-  session-local): 8616 passed, 50 skipped, 0 failed, 9 lanes PASS, rc 0. `git diff d318b1de 4de5255f -- jaxfne/` is
-  empty; the two test files changed after it read 39 and 18 passed with their neighbours; docs gate 293 passed.
-- B2/B3 scored run: `artifacts/runs/benchmark/b2_0510/` (`validity.txt`: 155 VALID, 0 INVALID, 0 UNKNOWN; limits of
-  the controls in `VALIDATION.md`). CPU only; GPU half: task-b2gpu.
-- Hosted CI: `release_ci.yml` only (main push/PR and dispatch; Python 3.11 and 3.15); `publish.yml` stays
-  disabled_manually and is enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
+- Last broad gate: d318b1de (clone, CPU, Python 3.14, jax 0.10.2): 8616 passed, 50 skipped, 0 failed, 9 lanes
+  PASS, rc 0. `git diff d318b1de 9ff1232d -- jaxfne/` is one comment (3aadb391, `neuronal_tensor.py`); remote `dev`
+  was pushed at 8892c96a after reviews ACCEPT.
+- B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
+- Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
+  enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
 - Workflow: PREE+GDSS is the default (Hamm 2026-12-01; `AGENTS.md`; jarness `dev` d6b854f, `main` ca42be7 installed).
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-2 · PREE · effort medium · focus: task-reviewfu (g) and (j), P-047. Baseline 749cd6e2, result
-  4de5255f. Verified delta: `hdp_rule_params` keyed whole and the drive argument keyed on the four Izhikevich
-  routes (f3de72da); P-047 resolved (d318b1de, 4de5255f); PREE+GDSS section revised (50b7a38a, 6e3f1dff). Evidence:
-  the broad gate above; red first (5 failed, 19 passed on the old `_model_simulate.py`; 24 passed fixed); one
-  mutant per cache key fails only its own case; reviewer REVISE on f3de72da and 50b7a38a, then ACCEPT on d318b1de
-  and 6e3f1dff (minors applied in 4de5255f). Cost: not measured. Failures: the first gate launch never ran (a
-  mistyped SHA); relaunched. Plan review skipped (two listed defects). Stack changes: (g), (j) and
-  task-p047doc deleted; task-filebudget and O-BUDGET added. Next: PREE, effort high, focus task-0511plan, the top
-  row and the one that serves G-0; its plan goes to a non-writer before any row runs.
+- B-2026-12-01-3 · PREE, plan and review only · effort high · focus: the 0.5.11 goal list, a route for every
+  open item, and an `artifacts/` survey. Baseline 8892c96a, result 9ff1232d. Verified delta: release plan section
+  "0.5.11 packages (proposed)" with packages 11A-11O (every todo, open and issue row assigned), proposed goal
+  edits and the survey (2987 files, 84.9 MB; `artifacts/` 1610 files, 59.8 MB; cuts 1-3 about 333 files and 24
+  MB); no file moved. Evidence: inventory scripts (session scratch); plan review by a second model family at
+  fff85cd9, REVISE, read-only, tree unchanged; its points were run or read here before adoption (probe: selector
+  forms, drive dtype, fingerprint). Cost: review 577k tokens in, 59k out, 603 s. Failures: the first plan put
+  paper mechanics in 0.5.11 and proposed a receipt format the signed prereg forbids; both corrected. Stack
+  changes: O-0511; P-079; task-selectors; task-reviewfu (m)-(r); task-m1siegert hypothesis. Next: PREE, effort
+  medium, focus 11A items (m), (n), (o) with (p): verified defects in the cache keys, no ruling needed.
+  Terminal for the plan itself: DEFERRED_TO_OWNER (O-0511).
 
 ## Broken or in flight
 
@@ -45,15 +46,15 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Open decisions for the owner
 
-Canonical rows: `open_stack.md` (O-FIG05, O-AIDOC, O-GPU, O-BUDGET, O-1 to O-4, O-6, O-8, O-9). Also the todo owner
-queue (OCMA round 4, T-72, T-25), task-reviewfu (b) and (f), and
-`artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9 gates S01, S06, S17 with §10.3 items 12 and 18.
+Canonical rows: `open_stack.md` (O-0511 first: scope, goals, jomission rows, cuts 1-3, selector contract; then
+O-FIG05, O-AIDOC, O-GPU, O-BUDGET, O-1 to O-4, O-6, O-8, O-9). Also the todo owner queue, task-reviewfu (b) and
+(f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9 gates S01, S06, S17, §10.3 items 12, 18.
 
 ## Next
 
-1. 0.5.11 section of `todo_stack.md`, top first: task-0511plan, task-p076parity, task-reviewfu (code items (a),
-   (c), (d), (h), (i), (k), (l) are unblocked), task-annrecurse, task-m1siegert, task-m1prof, T-F5-tune, task-filebudget.
-   Issue log Open: P-076, P-052, P-053, P-055, P-056; P-047 resolved, moves with the next closed batch.
+1. Package 11A of the release plan ("0.5.11 packages"), in `todo_stack.md`: task-reviewfu (m), (n), (o), (p) first,
+   then (a), (d), (h), (i), (k), (l), task-p076parity, task-annrecurse, task-selectors (test now, contract on
+   Hamm). Everything else waits on O-0511. Issue log Open: P-079, P-076, P-052, P-053, P-055, P-056; P-047 resolved.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
    min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 

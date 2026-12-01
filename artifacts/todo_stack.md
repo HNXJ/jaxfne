@@ -35,7 +35,7 @@ place in the tiers.
   release plan, "0.5.11 packages (proposed)"; they wait on the plan review and on Hamm (O-0511). Until ruled,
   only 11A runs. Left: the per-item rows for C1, C2, C9, F8, S15 (package 11C).
 
-- task-selectors [A then H] P-079 (issue log): the two `.connections()` rule compilers apply two selector contracts (unknown keys, merged layer names, list values, singular with plural). Closes when: one shared normalizer serves both, with a paired-compiler test over those forms, under the contract Hamm picks (refuse an unknown key on both is recommended: the fact "declared fields a route would ignore are refused"; the call is in the open stack, row O-0511). The paired test can be written now and fails on today's code. Blocked by: none.
+- task-selectors [A then H] P-079 (issue log): the two `.connections()` rule compilers apply two selector contracts (unknown keys, merged layer names, list values, singular with plural). Closes when: one shared normalizer serves both, with a paired-compiler test over those forms, under the contract Hamm picks (refuse an unknown key on both is recommended: the fact "declared fields a route would ignore are refused"; the call is in the open stack, row O-0511). The paired test can be written now and fails on the code at 9ff1232d. Blocked by: none.
 
 - task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
   stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and
