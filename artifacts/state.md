@@ -23,10 +23,10 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - B-2026-12-01-3 · PREE, plan and review only · effort high · focus: the 0.5.11 goal list, a route for every
   open item, and an `artifacts/` survey. Baseline 8892c96a, result 9ff1232d. Verified delta: release plan section
   "0.5.11 packages (proposed)" with packages 11A-11O (every todo, open and issue row assigned), proposed goal
-  edits and the survey (2987 files, 84.9 MB; `artifacts/` 1610 files, 59.8 MB; cuts 1-3 about 333 files and 24
+  edits and the survey (2987 files, 84.9 MB; `artifacts/` 1610 files, 59.8 MB; cuts 1-3 about 333 files and 24.7
   MB); no file moved. Evidence: inventory scripts (session scratch); plan review by a second model family at
-  fff85cd9, REVISE, read-only, tree unchanged; its points were run or read here before adoption (probe: selector
-  forms, drive dtype, fingerprint). Cost: review 577k tokens in, 59k out, 603 s. Failures: the first plan put
+  fff85cd9 (REVISE; points run or read here before adoption) and a non-writer recount (REVISE: page counts and a
+  double count, corrected). Cost: review 577k tokens in, 59k out, 603 s. Failures: the first plan put
   paper mechanics in 0.5.11 and proposed a receipt format the signed prereg forbids; both corrected. Stack
   changes: O-0511; P-079; task-selectors; task-reviewfu (m)-(r); task-m1siegert hypothesis. Next: PREE, effort
   medium, focus 11A items (m), (n), (o) with (p): verified defects in the cache keys, no ruling needed.
@@ -38,9 +38,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - T-FIG05, T-MAC: the fig05 re-freeze and macOS validation need the Mac; vmac unreachable 2026-11-23.
 - task-gpunondet: GPU broad pytest at 29db4b15 read 116 failed, all pass on CPU; matrix in the todo row; WIP
   `_temp_pincontract` 6015b92c (CPU-scoped pins); 3 calls left in O-GPU. Gates run on CPU.
-- Worktrees (`git worktree list`): `_wt/jaxfne/_temp_pincontract`, `_wt/jaxfne/_temp_gpures` (detached 06a1b807),
-  and the partial admin entry `_temp_jaxfne_bd37s` (prunable; repair from Windows or Hamm decides). Never
-  `git worktree prune` here.
+- Worktrees: `_wt/jaxfne/_temp_pincontract`, `_wt/jaxfne/_temp_gpures` (detached 06a1b807), and the partial admin
+  entry `_temp_jaxfne_bd37s` (prunable; repair from Windows or Hamm decides). Never `git worktree prune` here.
 - Held for Hamm (audit 2026-11-21): `jit="auto"` always-jit; compact receipt JSON; atlas `lfp.html` time axis;
   results_reconstruction drafts. CAMINOS E1 not equivalent (oracle kept).
 
@@ -53,8 +52,8 @@ O-FIG05, O-AIDOC, O-GPU, O-BUDGET, O-1 to O-4, O-6, O-8, O-9). Also the todo own
 ## Next
 
 1. Package 11A of the release plan ("0.5.11 packages"), in `todo_stack.md`: task-reviewfu (m), (n), (o), (p) first,
-   then (a), (d), (h), (i), (k), (l), task-p076parity, task-annrecurse, task-selectors (test now, contract on
-   Hamm). Everything else waits on O-0511. Issue log Open: P-079, P-076, P-052, P-053, P-055, P-056; P-047 resolved.
+   then (a), (d), (h), (i), (k), (l), task-p076parity, task-annrecurse, task-crlfwriters, task-selectors (test
+   now, contract on Hamm). Everything else waits on O-0511. Issue log Open: P-079, P-076, P-052, P-053, P-055, P-056; P-047 resolved.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
    min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 

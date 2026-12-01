@@ -132,7 +132,7 @@ Heavy runs on Colab. Main figures carry no negative results. Missed work moves o
 
 Plan stage of block B-2026-12-01-3 (PREE). Written at dev fe3540e0 after the 0.5.10 publication, revised the same
 day after the plan review by a second model family (verdict REVISE; each adopted point below was checked against
-the code or run). Hamm's rulings are asked in `open_stack.md` (O-0511); until then only 11A runs.
+the code or run), and after a non-writer's recount of the survey. Hamm's rulings are asked in `open_stack.md` (O-0511); until then only 11A runs.
 
 ### Scope question (O-0511 a)
 
@@ -145,12 +145,12 @@ dozen owner decisions. The stacks also hold 0.5.11 engineering rows that need no
 
 ### Packages
 
-Every row of `todo_stack.md`, `open_stack.md` and the issue log's Open section is in one package.
+Every row of `todo_stack.md`, `open_stack.md` and the issue log's Open section is in one package, except three bookkeeping rows: O-0511 and task-0511plan (this proposal) and P-047 (resolved, moves with the next closed batch).
 
 | Id | Package | Rows | Done when | Needs Hamm |
 |---|---|---|---|---|
 | 11A | Correctness: a public parameter is realized or refused | task-reviewfu (a), (c), (d), (h), (i), (k), (l), (m)-(r); task-selectors (P-079); task-p076parity (P-076); task-annrecurse; task-crlfwriters | each item has a red-first test or its grep check; broad gate 0 failed; outside review | (c): `Net`/`Config` text; P-079: which contract |
-| 11B | Evidence hygiene: shrink and order `artifacts/` | task-filebudget; the cuts below; todo and open stacks regrouped by version | tracked files at most `budget_files` - 160; record integrity 0 violations; every reader of a moved path resolves | yes: cuts 1-3 |
+| 11B | Evidence hygiene: shrink and order `artifacts/` | task-filebudget (O-BUDGET); the cuts below; todo and open stacks regrouped by version | tracked files at most `budget_files` - 160; record integrity 0 violations; every reader of a moved path resolves | yes: cuts 1-3 |
 | 11C | Paper mechanics | task-0511plan rows for C1 (0 orphan claims), C2 (one command per figure, fresh-clone build), C9 (lock file, licence, data and code statement), F8 and S15 from the dashboard data; task-receipts; task-reviewfu (b), (f) | each checklist item's registered check runs and is recorded with its SHA | (b), (f) |
 | 11D | Theory scope (stage 2 gaps) | task-ephaptic, T-94, task-source-scope, task-hinv, task-dmap, task-n2-plant, task-repl-tfne, task-mixfam | each row's test or reviewed text | S06 (ephaptic claims) |
 | 11E | Model fidelity, speed, benchmark claims | task-m1siegert, task-m1prof, T-F5-tune, T-90 (P-056), task-reviewfu (e) | each row's receipt or test | T-90 inputs |
@@ -163,7 +163,7 @@ Every row of `todo_stack.md`, `open_stack.md` and the issue log's Open section i
 
 - G-0 stays the focus; its check stays C1-C12 = 100. Its text says "at most 80 references"; the paper plan says
   no cap (Hamm 2026-10-28, `programme/design/plans/arxiv_paper_plan.md:4`): one of the two is stale.
-- G-1: "script not yet ported" is stale; `release_body.py --tag v0.5.10 --check` passed at Gate 3. Reword the
+- G-1: "script not yet ported" is stale; `release_body.py --tag v0.5.10 --check` passed at Gate 3 (its row above; the release receipt records the command without `--check`). Reword the
   "Held by" line to that command for the next tag.
 - G-2: its check reads PASS in the paper plan's replication inventory (CAMINOS P6 PASS, registry "mixed",
   `arxiv_paper_plan.md:350`); not re-run at this SHA.
@@ -184,15 +184,15 @@ Baseline at fe3540e0: 2987 tracked files, 84.9 MB; `artifacts/` 1610 files (54%)
 
 | # | Class | Measured | Cut | Saving | Guard and risk |
 |---|---|---|---|---|---|
-| 1 | Atlas view pages, bundles AT-01 to AT-10 (generated 2026-09-25 by `scripts/generate_atlas_figures.py`) | 281 files, 10.7 MB, 0 pinned; no file named by path outside the folder | drop the 237 HTML pages; keep each `atlas_run.json` and arm `manifest.json` (it lists each panel with its byte count and one short digest, no per-page hash; its page names then point at the tag), add one pinned sha256 list of the dropped pages, point to tag v0.5.10 | 236 files, about 10.3 MB | fact "Atlas manuscript, write-once": Hamm. First cut. Planted defects: each listed hash equals `git show v0.5.10:<path>`; one altered hash fails the verifier; one altered byte of the list fails `check_record_integrity.py --check`; then tree size, tree degree and the claim-ledger tests |
-| 2 | Atlas view pages, v0.5.10 AT-10-N20 | 27 HTML, 13.8 MB; CL-22 and CL-26 cite `atlas_run.json`, not the pages | same cut, with the three `lfp.html` entries removed from `scripts/tree_size_allowlist.json` in the same commit (else `stale-allowlist-entry`) | 27 files, 13.8 MB | current paper evidence (F2): Hamm; the `lfp.html` time-axis audit item (held for Hamm since 2026-11-21) is settled first |
+| 1 | Atlas view pages, bundles AT-01 to AT-10 (generated 2026-09-25 by `scripts/generate_atlas_figures.py`) | 281 files, 10.7 MB, 0 pinned; no file named by path outside the folder | drop the 240 HTML pages (10.6 MB); keep each `atlas_run.json` and arm `manifest.json` (it lists each panel with its byte count and one short digest, no per-page hash; its page names then point at the tag), add one pinned sha256 list of the dropped pages, point to tag v0.5.10 | 239 files, about 10.6 MB | fact "Atlas manuscript, write-once": Hamm. First cut. Planted defects: each listed hash equals `git show v0.5.10:<path>`; one altered hash fails the verifier; one altered byte of the list fails `check_record_integrity.py --check`; then tree size, tree degree and the claim-ledger tests |
+| 2 | Atlas view pages, v0.5.10 AT-10-N20 | 24 HTML, 13.8 MB, in a bundle of 30 files; CL-22 and CL-26 cite `atlas_run.json`, not the pages | same cut, with the three `lfp.html` entries removed from `scripts/tree_size_allowlist.json` in the same commit (else `stale-allowlist-entry`) | 24 files, 13.8 MB | current paper evidence (F2): Hamm. It reverses O-66 (Hamm 2026-10-25, `release/budget_amendment_2026-10-23.md:79`: the three AT-10-N20 `lfp.html` stay); the `lfp.html` time-axis audit item (held for Hamm since 2026-11-21) is settled first |
 | 3 | `programme/receipts/` series (0.4.23, 0.4.24, tfne, engine 0.5.3-0.5.4, investigations) | 74 files, 0.24 MB, 0 pinned; 9 files named by 10 readers | one batch file per series; a dated name enters the `dated` record class, so each batch is pinned when written | about 70 files; 4 tree-degree exemptions retire | "past records keep their paths" (`artifacts/README.md`): Hamm; 9 pointers to repoint |
 | 4 | B2/B3 receipts, one JSON per cell | 159 files, 0.9 MB; the GPU half adds 132 | none as a live format: the signed prereg says "receipt JSON per cell, hash-pinned in a manifest" (`runs/benchmark/prereg/PREREG_B1_0510.md:71`) and `b1_harness.py` resumes, checks and validates per file. A one-file archive is possible only after task-b2gpu, with an amendment | - | the 132 GPU receipts need room in the budget (goal above) |
 | 5 | E2 replicate files tracked twice (E2b `v2_runs`, E2d `runs`) | 24 redundant files, 0.28 MB, both copies pinned | none proposed | - | pinned preregistered records cite their own paths |
 | 6 | Old-paper figure renders `figures/publication/final/` | 29 files, 7.2 MB, each cited by a publication receipt | none before the C2 refreeze | - | fact "Figure 1-7 snapshot stays untouched" |
-| 7 | Not yet surveyed for readers by folder or glob (exact-path match only): `etudes/bundles/` 54 files, 3.2 MB, 39 not named elsewhere; `runs/perf/` 39, 0.6 MB, 30; `publication/polish/` 22, 0.03 MB, 21; `.gz` files 22, 1.5 MB, 19; `viewers/` 7 HTML, 1.6 MB, 5 (default output paths of `jaxfne.vis`) | 144 files, 6.9 MB, 0 pinned | each needs its reader search before a cut is proposed | up to 114 files | task-filebudget |
+| 7 | Not yet surveyed for readers by folder or glob (exact-path match only): `etudes/bundles/` 54 files, 3.2 MB, 39 not named elsewhere (20 of the tree's 22 `.gz` files are here); `runs/perf/` 39, 0.6 MB, 30; `publication/polish/` 22, 0.03 MB, 21; the 2 other `.gz` files, 0.35 MB (`etudes/papers/pcl/port/`); `viewers/` 7 HTML, 1.6 MB, 5 (default output paths of `jaxfne.vis`) | 124 files, 5.8 MB, 0 pinned | each needs its reader search before a cut is proposed | up to 97 files | task-filebudget |
 
-Cuts 1-3 together: about 333 files (11% of the tree) and 24 MB (28%). Not candidates: `legacy/` and `archive/`
+Cuts 1-3 together: about 333 files (11% of the tree) and 24.7 MB (29%). Not candidates: `legacy/` and `archive/`
 (pinned), `tutorials/` (docs and tests read them), `protocol_*` (package runtime paths), open replication lanes.
 The root layout stays: 16 of the extra root folders are addressed by frozen records or the package, so a move
 costs more than it returns. Each accepted cut runs as one class with its coverage map and a gate between classes.
