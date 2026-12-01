@@ -456,6 +456,15 @@ def _gaussian_cache_suffix(gauss) -> tuple:
     return (("gaussian_drive", tuple(float(x) for x in gauss)),)
 
 
+def _drive_cache_suffix(sched) -> tuple:
+    """Compile-cache key part for the drive argument of a compiled closure.
+
+    The closures take the drive schedule as an argument: ``None`` and an array are two traces of
+    one jitted function, so they are two cache entries (the recompilation guard counts per key).
+    """
+    return (("drive", sched is not None),)
+
+
 def _tree_fingerprint(tree) -> tuple:
     """Hashable content fingerprint of a pytree: its structure plus each leaf by value."""
     leaves, treedef = jax.tree_util.tree_flatten(tree)
@@ -480,7 +489,9 @@ def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
     without them replays a closure built for other values. Every ``seed`` entry is left out, at any
     depth (``Simulation.seed``, a ``poisson_drive`` or ``background_noise`` seed): seeds reach the
     kernels through the traced PRNG key or through host-built drive arrays passed as traced
-    arguments, so calls that differ only by seeds compile once.
+    arguments, so calls that differ only by seeds compile once. ``hdp_rule_params`` is keyed whole:
+    its keys belong to the registered rule, the closure captures every one of them, and a rule
+    parameter named ``seed`` is a value like any other.
     """
     sim_values = {k: v for k, v in _without_seeds(sim).items() if k != "runtime"}
     return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(_without_seeds(runtime_cfg)),
@@ -488,13 +499,17 @@ def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
 
 
 def _without_seeds(value):
-    """``value`` with every ``seed`` key or dataclass field removed, recursively (dataclasses become dicts)."""
+    """``value`` with every ``seed`` key or dataclass field removed, recursively (dataclasses become dicts).
+
+    The value under ``hdp_rule_params`` is kept as given (see :func:`_call_cache_suffix`).
+    """
     from dataclasses import fields as _fields, is_dataclass
 
     if is_dataclass(value) and not isinstance(value, type):
         value = {f.name: getattr(value, f.name) for f in _fields(value)}
     if isinstance(value, Mapping):
-        return {k: _without_seeds(v) for k, v in value.items() if k != "seed"}
+        return {k: (v if k == "hdp_rule_params" else _without_seeds(v))
+                for k, v in value.items() if k != "seed"}
     if isinstance(value, (list, tuple)) and not hasattr(value, "_fields"):
         return type(value)(_without_seeds(v) for v in value)
     return value
@@ -767,7 +782,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _plastic_active,
                 _homeostasis_params_cache_fingerprint(hp),
-            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -982,7 +997,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _homeostasis_params_cache_fingerprint(hp),
                 _forced_key,
-            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1103,7 +1118,7 @@ def _simulate_arrays(
                 runtime_cfg.synaptic_kernel,
                 ablation_mode,
                 runtime_cfg.selected_backend,
-            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1230,7 +1245,7 @@ def _simulate_arrays(
             runtime_cfg.selected_backend,
             update_order,
             surrogate_beta,
-        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 import time

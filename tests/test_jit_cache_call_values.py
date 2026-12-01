@@ -6,6 +6,7 @@ Neon review 2026-11-30, reproduced: LIF max |dV| 23.5 mV across dt_ms, 15.5 mV a
 Each case runs call A then call B on one Model and compares B with B on a fresh Model.
 """
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -94,6 +95,43 @@ def test_lif_hdp_rule_params_change_the_result():
                 poisson_drive=DRIVE))
     b = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_hdp(L._spiking_lif_model(), 0.5),
                 poisson_drive=DRIVE))
+    assert not np.array_equal(a, b)
+
+
+SEED_RULE = "test_cache_seed_rule"
+
+
+def _lif_seed_rule(seed):
+    """A registered rule whose own ``seed`` parameter sets a constant edge-weight drift."""
+    from jaxfne.hdp_rule import HDPRuleDescriptor, HDPRuleUpdate, list_registered_hdp_rules, register_hdp_rule
+
+    if SEED_RULE not in list_registered_hdp_rules():
+        def _step(ctx):
+            drift = jnp.asarray(ctx.rule_params["seed"], ctx.w.dtype)
+            return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), d_theta={"edge_weight": jnp.ones_like(ctx.w) * drift})
+
+        register_hdp_rule(
+            HDPRuleDescriptor(name=SEED_RULE, h_coords=("H",), theta_targets=("edge_weight",), scope="node",
+                              default_params={"seed": 0}),
+            _step,
+        )
+    return jtfne.RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, jit=True,
+                               hdp_params={"hdp_rule": SEED_RULE, "hdp_rule_params": {"seed": seed}})
+
+
+def test_lif_rule_param_named_seed_not_replayed():
+    """``hdp_rule_params`` belongs to the rule: a key named ``seed`` there is a captured value, not a PRNG seed."""
+    _reuse_vs_fresh(
+        L._spiking_lif_model,
+        lambda m: _sim(m, 20.0, 0.5, runtime=_lif_seed_rule(0), poisson_drive=DRIVE),
+        lambda m: _sim(m, 20.0, 0.5, runtime=_lif_seed_rule(3), poisson_drive=DRIVE),
+    )
+
+
+def test_lif_rule_param_named_seed_changes_the_result():
+    """Control: the two rule ``seed`` values give different runs on fresh Models, so the test above has teeth."""
+    a = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_seed_rule(0), poisson_drive=DRIVE))
+    b = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_seed_rule(3), poisson_drive=DRIVE))
     assert not np.array_equal(a, b)
 
 

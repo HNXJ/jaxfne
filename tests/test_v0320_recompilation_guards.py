@@ -87,6 +87,42 @@ def test_reused_model_with_new_homeostasis_params_does_not_alert():
     assert compilation_registry.traced_signatures[("simulate_homeostatic", (1, 16, 4, 10))] == 2
 
 
+def _guarded(**runtime_kw):
+    return jtfne.simulation(duration_ms=10.0, dt_ms=1.0, seed=42, runtime=RuntimeConfig(
+        jit=True, recompilation_guard="exception", **runtime_kw))
+
+
+_PARADIGM_ROUTES = {
+    "simulate": {},
+    "simulate_edge_list": {"recurrent_backend": "edge_list"},
+    "simulate_homeostatic": {"enable_homeostasis": True, "homeostasis_params": {"k_gain": 1.0}},
+    "simulate_hdp": {"enable_hdp": True},
+}
+
+
+@pytest.mark.parametrize("route", sorted(_PARADIGM_ROUTES))
+def test_paradigm_switch_is_two_expected_compiles(route):
+    """A reused Model run without a paradigm, then with one: the drive argument goes from None to an
+    array, which is a second trace; the cache key must tell the two apart, or the guard alerts."""
+    import numpy as np
+
+    sim = _guarded(**_PARADIGM_ROUTES[route])
+    sched = jtfne.stimulus_schedule(
+        [{"onset_ms": 0.0, "duration_ms": 10.0, "amplitude": 8.0, "target_indices": [0, 1]}], 4)
+    # Reference: the paradigm run on its own Model. The registry counts per process, so it is reset
+    # before the reused Model runs.
+    driven_fresh = np.asarray(_base_model().simulate(sim, paradigm=sched).V_m)
+    compilation_registry.reset()
+    model = _base_model()
+    plain = np.asarray(model.simulate(sim).V_m)
+    n_plain = len(model._compiled_cache)
+    driven = np.asarray(model.simulate(sim, paradigm=sched).V_m)
+    assert len(model._compiled_cache) == n_plain + 1, "the paradigm run must take its own cache entry"
+    assert not np.array_equal(plain, driven), "fixture: the paradigm must change V_m"
+    np.testing.assert_array_equal(driven, driven_fresh)
+    np.testing.assert_array_equal(plain, np.asarray(model.simulate(sim).V_m))
+
+
 def test_dynamic_shape_regression_exception():
     """Verify that shape mutations raise ValueError under exception mode."""
     compilation_registry.reset()
