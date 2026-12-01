@@ -17,6 +17,36 @@ Done items are deleted; history is in git.
 Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-B8:
 `control/harness/evidence_and_workflow_rules.md`; paper goal G-0: `programme/design/plans/arxiv_paper_plan.md`.
 
+## 0.5.11 (opened 2026-12-01: 0.5.10 published)
+
+Submission release (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`): F8, S15, manuscript, refreeze, review,
+arXiv; C1, C2, C9-C12. Rows below are executable now, smallest first; the rows carried from 0.5.10 keep their
+place in the tiers.
+
+- task-0511plan [A] Translate the 0.5.11 scope into rows with closing checks: one row per open checklist item
+  (C1, C2, C9-C12) and figure (F8, S15) of `programme/design/plans/arxiv_paper_plan.md`, each naming its
+  script or gate, plus the Stage 2 gap rows still open there. No new plan file. Closes when: every open
+  checklist item and figure names a todo row here and `artifacts_check.py` reads no major. Blocked by: none.
+
+- task-p047doc [A] P-047 (issue log, kept as designed, Hamm 2026-11-23): the selector docs state that
+  `"all"` is not a wildcard (`{}` selects every cell). Closes when: the docs line exists and
+  `pytest tests/test_connections_compiler.py::test_connections_no_match_marked_compiled_no_edges` passes.
+  Blocked by: none.
+
+- task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
+  stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and
+  jax 0.11.x (`~/.venvs/py315`). Blocked by: none.
+
+task-reviewfu (0.5.11; deep reviews 2026-11-30, Opus fallback and Gemini Neon, at 3d06e116; findings checked against the code before recording; fixed in 0.5.10 by Hamm's ruling: the stale compile cache and the `int(ms / dt)` step truncation). Open, each with its closing check: (a) LIF `_cascade_step` (`jaxfne/emitters_lif.py:210-300`) never reads `t_ref_ms` and nothing refuses `t_ref_ms > 0` under `event_order` (grep, not run): refuse or implement, red test first; (b) claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05 stale; CL-09 M_X values all below its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0; CL-22/CL-26 on one realized network with the P-048 default flip; CL-24 against P-BALANCED passing: qualify or re-status each (Hamm's call), closes when a check lists 0 SUPPORTED rows without a reproduced-at SHA; (c) stale text: the comment at `jaxfne/neuronal_tensor.py:89-92` says `lif` is refused at bridge time while `ROUTABLE_TENSOR_EMITTER_FAMILIES` (:94) routes it; `artifacts/publication/REVIEW_NAVIGATION.md:119-122` names 0.4.16/0.4.17 as current; `Net`/`Config` still exported (`jaxfne/public_surface.py:114-115`): closes when each text matches the code (grep shows none left); (d) `key=None` becomes `PRNGKey(0)` silently (`jaxfne/emitters_lif.py:3106-3107`): closes when a test shows `key=None` is refused or documented as seed 0; (e) B1 claim discipline: Brian2 runs its `numpy` target (`artifacts/runs/benchmark/b1/b1_brian2.py:321`) and the prereg names none, so no 'faster than Brian2' text without a declared target; report CV_ISI and synchrony beside the 20% rate check: closes when the B1 report states the target and both statistics; (f) digest: claim ledger schema v2 (paper_section, reproduced_at, at_head, controls, verdict_history) with one generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Gate 4 review of b936ebbc (Gemini Neon, NON-BLOCKING; receipt `/mnt/f/warehouse/jaxfne/rc_b936ebbc/`), held for 0.5.11 by the 0.5.10 freeze: (g) `_without_seeds` drops every `seed` key, so two calls differing only in a user-registered rule's `hdp_rule_params["seed"]` share one LIF closure (inferred; no built-in rule reads one, grep of `jaxfne/hdp_rules*.py`, `istdp_vogels2011.py`): key `hdp_rule_params` whole, red test first; (h) `_config.py:199` and `neuronal_tensor.py:565` in_degree refusals omit the `sampling="multinomial"` hint that `connectivity.py:192-206` gives: closes when all three name it; (i) `jaxfne.billeh2020` and `fields.hagen2016_cells` need an explicit submodule import: import them in the package `__init__`s or document it; (j) `_simulate_arrays` cache keys omit `sched is None` (`_model_simulate.py:770`) while `_forced_key` keys it: a test that a paradigm switch compiles a new closure; (k) log bounds `(lo, hi, "log")` lose `"log"` when exported (`optim/core.py:227`, `_model_tune.py:117`): a round-trip test; (l) release-SHA delta review (Neon 2026-12-01, note): the v0.5.10 cache bullet's known gap applies to the LIF HDP closures only (Izhikevich HDP keys keep nested seeds via `_homeostasis_params_cache_fingerprint`), and "differ in seed alone ... compile once" does not restate the ensemble `sim.seed` case (`_model_simulate.py:595`): closes when the 0.5.11 changelog states both. Blocked by: (b) and (f) on Hamm; the rest none. Source reports were session scratch (not kept); this row is the record.
+
+task-annrecurse (0.5.11; review of 3e8af3bb): `_ann` in `scripts/generate_operator_inventory.py` renders a top-level ForwardRef or Union but not one nested in a generic (`dict[str, Optional[int]]` prints differently on Python 3.11 and 3.14); no `jaxfne.__all__` annotation has that form at 3e8af3bb (reviewer walk of 1,156 annotations). Closes when `_ann` recurses through generic args with a test case.
+
+task-m1siegert (0.5.11; carried from P-078, resolved 2026-12-01): jaxfne M1 N = 1e3 (3.35 Hz) sits 12% below the Siegert self-consistent rate (3.82 Hz) and 7.6% below fixed Brian2; cause unknown (refractory handling ruled out, `jaxfne/emitters_lif.py:340-344`). Closes when the external-drive-only jaxfne rate is compared with the numpy discrete-process model (3.39 Hz) and a one-neuron refractory-duration parity check against NEST and Brian2 names the cause or records it unknown.
+
+task-m1prof (0.5.11; amendment 6 assessment, Hamm 2026-11-30): profile M1 LIF's synaptic path before any optimization. Observed (CPU, f32, B 1, full): median 5.3 s per 1 s run at N = 1e3 (range 5.0-7.8 s, scored receipt `M1_N1000_float32_cpu_B1_full.json`); 22.4 s per 100 ms run at N = 1e4, mean E rate 2.93 Hz, compile 49 s (unscored cell, `/mnt/e/benchmarks/jaxfne_b2_0510_diag_28c8f4d1/`), extrapolated to ~224 s per 1 s (assumed linear in steps), ~42x for 10x N; dense O(N^2) work per step is inferred, not shown. Falsifier (corrected 2026-11-30 after the Opus review: at fixed p, synapse count and spikes x fan-out both scale as N^2, so N alone cannot separate them): at fixed N = 1e3, sweep in-degree (x0.5, x2) and rate (eta); per-step time that follows edge count and not rate supports the all-edges path, time that follows rate rejects it. Candidate repair (both reviews): spike-driven delivery, e.g. the AdEx tiered CSR `_event_delivery` (`jaxfne/emitters_adex.py:746-829`), and skipping the `n_net` segment sum when `eta_rp_mV == delta_sra_mV == 0` (`jaxfne/emitters_lif.py:3127-3130`). Closes when a profile receipt (per-op time at N = 1e3 and 1e4) names the dominant op.
+
+T-F5-tune (0.5.11; deferred by Hamm's F5 split 2026-11-28, O-F5SPLIT): `Model.tune` candidate batching stays serial (`CANDIDATE_BATCH_STATUS`, a string beginning `serial_only`, at `jaxfne/_model_tune.py:150-157`); no equivalence is implied for 0.5.10. Closes when: a test proves batched `Model.tune` results equal serial ones, including order dependence, reproducibility across seeds and the gradient tests (R39).
+
 ## Tier 0: Solmind 0.5.10 execution (Hamm's go 2026-11-21, S19)
 
 0. T-R49-FIX [A] (visual half moved to 0.5.11, Hamm 2026-11-25, plan §10.8; text half closed) Repair the caption findings of `artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md` (text only;
@@ -54,14 +84,6 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
    when: each of the 116 either runs deterministic, states its tolerance with the measured bound, or is marked
    CPU-only. Deterministic GPU ops stay off by default (Hamm 2026-11-25) pending this row.
 
-1. T-PLAN-EXECUTE [A] Work the tasks of `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` (R01-R72,
-   gates S01-S23; reviewed, audit 3 ACCEPT) at most 3 lanes including reviewers; a row runs only when its own gates
-   are clear; recompute the frozen checklist only from exact-SHA receipts; stop at READY_FOR_OWNER_GO for Gate 5.
-   R01, R03, R70, R72 done 2026-11-21; R02 and R11 done 2026-11-22 (O-7 ruled, plan amendment 2026-11-22; O-77 closed); R10 done 2026-11-22 (O-76 and O-NUM closed). Next: rows whose gates clear (plan §8 status names each
-   hold). Closes when: prepublication readiness reported on one candidate SHA with Gates 1-4 green, issue-log Open
-   empty and the release todo section drained (R51-R54). Blocked by: R04 by S21, R17 by S23, R57 by P-047; other
-   rows by their S gate.
-
 ## Tier 1: blocked on a ruling
 
 - T-FIG05 [A] re-freeze equivalence-gate fig05 and its C3 receipt under change control (Hamm 2026-11-23, plan §10.3
@@ -74,7 +96,10 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
   Mac, and record per-test maxima with the environment and SHA in `o_num_ruling_packet.md`. Until then macOS stays
   UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
 - T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the
-  integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA.
+  integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA. 0.5.10: R04 met by acceptance
+  exception (Hamm 2026-12-01; release receipt `rulings.R04`), the broad gate ran on Python 3.14. The test matrix is
+  Python 3.11 and 3.15 (Hamm 2026-11-28); a broad-gate receipt on Python 3.11 needs a local 3.11 (sudo or uv): Hamm.
+
 ## Tier 2: 1 to 2 hours each
 
 - task-crlfwriters [A] generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
@@ -133,13 +158,6 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 
 20. T-C1 [A] (moved to 0.5.11, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when:
     Fig. S7 renders from pinned receipts. Blocked by: S17.
-21. T-92 [A] 0.5.10 exit gates 1-5 (30 pts): broad gate, CI, replications audit and dashboard fresh on one SHA;
-    version and changelog; second review receipt; then Hamm's tag and publish. Closes when:
-    `python scripts/run_test_gate.py broad` and `python scripts/check_replications.py --check` exit 0 on one SHA
-    and the review receipt is committed.
-    Status 2026-12-01: Gates 1-4 met on the release SHA 3e8af3bb (plan rows; Gate 4 receipt in the warehouse, path and
-    sha256 in its row). Left: Gate 5, Hamm's go on 3e8af3bb (tag v0.5.10, main, Release, PyPI).
-
 ## 0.5.10 rows still open, carried with their checks
 
 23. T-R28 [A] Hamm's 2026-10-28 rulings left: dashboard P1 then P2 (moved to 0.5.11 with F6, Hamm 2026-11-23; ruling text not in the repo,
@@ -215,17 +233,7 @@ Done (results in contract §13.8 registry): Lane A (F2, F2b, F4 vs F1, not F0), 
 
 ## Deferred, each with its trigger
 
-T-F5-tune (0.5.11; deferred by Hamm's F5 split 2026-11-28, O-F5SPLIT): `Model.tune` candidate batching stays serial (`CANDIDATE_BATCH_STATUS`, a string beginning `serial_only`, at `jaxfne/_model_tune.py:150-157`); no equivalence is implied for 0.5.10. Trigger: the 0.5.11 lane opens. Closes when: a test proves batched `Model.tune` results equal serial ones, including order dependence, reproducibility across seeds and the gradient tests (R39).
-
-task-m1prof (0.5.11; amendment 6 assessment, Hamm 2026-11-30): profile M1 LIF's synaptic path before any optimization. Observed (CPU, f32, B 1, full): median 5.3 s per 1 s run at N = 1e3 (range 5.0-7.8 s, scored receipt `M1_N1000_float32_cpu_B1_full.json`); 22.4 s per 100 ms run at N = 1e4, mean E rate 2.93 Hz, compile 49 s (unscored cell, `/mnt/e/benchmarks/jaxfne_b2_0510_diag_28c8f4d1/`), extrapolated to ~224 s per 1 s (assumed linear in steps), ~42x for 10x N; dense O(N^2) work per step is inferred, not shown. Falsifier (corrected 2026-11-30 after the Opus review: at fixed p, synapse count and spikes x fan-out both scale as N^2, so N alone cannot separate them): at fixed N = 1e3, sweep in-degree (x0.5, x2) and rate (eta); per-step time that follows edge count and not rate supports the all-edges path, time that follows rate rejects it. Candidate repair (both reviews): spike-driven delivery, e.g. the AdEx tiered CSR `_event_delivery` (`jaxfne/emitters_adex.py:746-829`), and skipping the `n_net` segment sum when `eta_rp_mV == delta_sra_mV == 0` (`jaxfne/emitters_lif.py:3127-3130`). Closes when a profile receipt (per-op time at N = 1e3 and 1e4) names the dominant op. 0.5.10 stays frozen. Trigger: 0.5.11 work starts.
-
-task-m1siegert (0.5.11; carried from P-078, resolved 2026-12-01): jaxfne M1 N = 1e3 (3.35 Hz) sits 12% below the Siegert self-consistent rate (3.82 Hz) and 7.6% below fixed Brian2; cause unknown (refractory handling ruled out, `jaxfne/emitters_lif.py:340-344`). Closes when the external-drive-only jaxfne rate is compared with the numpy discrete-process model (3.39 Hz) and a one-neuron refractory-duration parity check against NEST and Brian2 names the cause or records it unknown. Trigger: 0.5.11 work starts.
-
 task-b2gpu (0.5.11; the GPU half of T-87, moved by the CPU-scoped ruling Hamm 2026-11-25): the 132 GPU cells of `artifacts/runs/benchmark/b2_0510/grid/plan.json` (`--check-manifest` lists them missing) and the three purchase-gate branches the CPU receipts cannot evaluate (peak VRAM near 16 GB; GPU execution dominating; CPU/GPU numerical agreement), per `artifacts/runs/benchmark/prereg/PREREG_B1_0510.md`. Blocked by: task-gpunondet (GPU nondeterminism classified first). Closes when the GPU receipts are pinned in that manifest (missing 0) and each branch has a stated outcome. Trigger: task-gpunondet closes.
-
-task-annrecurse (0.5.11; review of 3e8af3bb): `_ann` in `scripts/generate_operator_inventory.py` renders a top-level ForwardRef or Union but not one nested in a generic (`dict[str, Optional[int]]` prints differently on Python 3.11 and 3.14); no `jaxfne.__all__` annotation has that form today (reviewer walk of 1,156 annotations). Closes when `_ann` recurses through generic args with a test case. Trigger: a non-string nested annotation enters `__all__`, or 0.5.11 starts.
-
-task-reviewfu (0.5.11; deep reviews 2026-11-30, Opus fallback and Gemini Neon, at 3d06e116; findings checked against the code before recording; fixed in 0.5.10 by Hamm's ruling: the stale compile cache and the `int(ms / dt)` step truncation). Open, each with its closing check: (a) LIF `_cascade_step` (`jaxfne/emitters_lif.py:210-300`) never reads `t_ref_ms` and nothing refuses `t_ref_ms > 0` under `event_order` (grep, not run): refuse or implement, red test first; (b) claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05 stale; CL-09 M_X values all below its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0; CL-22/CL-26 on one realized network with the P-048 default flip; CL-24 against P-BALANCED passing: qualify or re-status each (Hamm's call), closes when a check lists 0 SUPPORTED rows without a reproduced-at SHA; (c) stale text: the comment at `jaxfne/neuronal_tensor.py:89-92` says `lif` is refused at bridge time while `ROUTABLE_TENSOR_EMITTER_FAMILIES` (:94) routes it; `artifacts/publication/REVIEW_NAVIGATION.md:119-122` names 0.4.16/0.4.17 as current; `Net`/`Config` still exported (`jaxfne/public_surface.py:114-115`): closes when each text matches the code (grep shows none left); (d) `key=None` becomes `PRNGKey(0)` silently (`jaxfne/emitters_lif.py:3106-3107`): closes when a test shows `key=None` is refused or documented as seed 0; (e) B1 claim discipline: Brian2 runs its `numpy` target (`artifacts/runs/benchmark/b1/b1_brian2.py:321`) and the prereg names none, so no 'faster than Brian2' text without a declared target; report CV_ISI and synchrony beside the 20% rate check: closes when the B1 report states the target and both statistics; (f) digest: claim ledger schema v2 (paper_section, reproduced_at, at_head, controls, verdict_history) with one generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Gate 4 review of b936ebbc (Gemini Neon, NON-BLOCKING; receipt `/mnt/f/warehouse/jaxfne/rc_b936ebbc/`), held for 0.5.11 by the 0.5.10 freeze: (g) `_without_seeds` drops every `seed` key, so two calls differing only in a user-registered rule's `hdp_rule_params["seed"]` share one LIF closure (inferred; no built-in rule reads one, grep of `jaxfne/hdp_rules*.py`, `istdp_vogels2011.py`): key `hdp_rule_params` whole, red test first; (h) `_config.py:199` and `neuronal_tensor.py:565` in_degree refusals omit the `sampling="multinomial"` hint that `connectivity.py:192-206` gives: closes when all three name it; (i) `jaxfne.billeh2020` and `fields.hagen2016_cells` need an explicit submodule import: import them in the package `__init__`s or document it; (j) `_simulate_arrays` cache keys omit `sched is None` (`_model_simulate.py:770`) while `_forced_key` keys it: a test that a paradigm switch compiles a new closure; (k) log bounds `(lo, hi, "log")` lose `"log"` when exported (`optim/core.py:227`, `_model_tune.py:117`): a round-trip test; (l) release-SHA delta review (Neon 2026-12-01, note): the v0.5.10 cache bullet's known gap applies to the LIF HDP closures only (Izhikevich HDP keys keep nested seeds via `_homeostasis_params_cache_fingerprint`), and "differ in seed alone ... compile once" does not restate the ensemble `sim.seed` case (`_model_simulate.py:595`): closes when the 0.5.11 changelog states both. Blocked by: (b) and (f) on Hamm; the rest none. Source reports were session scratch (not kept); this row is the record.
 
 experiment_a b0/b1/b3 receipts (P-066 review minor, z now in mm), trigger: their next regeneration; re-record them then.
 
@@ -251,4 +259,4 @@ The unified scope, evidence gates, thinning protocol and proposed milestones 0.5
 
 ## OCMA cross-project assessment routing (planning only)
 
-Dated scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores). The top executable JaxFNE task is T-PLAN-EXECUTE. OCMA owns its local HOLD and paused R4-1; this JaxFNE planning note changes no OCMA file or gate. On completion of 0.5.10, use the unified plan to propose the next smallest checked todo rows; do not alter existing release acceptance or owner goal/fact stacks.
+Dated scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores). The top executable JaxFNE task is task-0511plan (0.5.10 published 2026-12-01). OCMA owns its local HOLD and paused R4-1; this JaxFNE planning note changes no OCMA file or gate. On completion of 0.5.10, use the unified plan to propose the next smallest checked todo rows; do not alter existing release acceptance or owner goal/fact stacks.
