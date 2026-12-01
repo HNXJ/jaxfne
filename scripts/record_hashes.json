@@ -2,7 +2,7 @@
   "counts": {
     "archive": 24,
     "benchmark": 1,
-    "dated": 37,
+    "dated": 38,
     "frozen": 28,
     "legacy": 32,
     "prereg": 141,
@@ -222,6 +222,7 @@
     "artifacts/programme/handout_opencode_2026-09-29.md": "34d7b4e14520d975c30fc18a575d4a55b7c4241136dab8e14d63ebdafce33e6f",
     "artifacts/programme/metrics_definitions_2026-10-13.md": "164ad840b0aa43cadd73306bee66626383b201b404bebd43b1bc0ab5d3e6e752",
     "artifacts/programme/refreeze_p016_p020_2026-09-30.md": "a9526e10a524ca1b8127663ab52299d5488007f93bed915828df9d3e22fa9c23",
+    "artifacts/publication/atlas/view_pages_removed_2026-12-01.sha256.txt": "363d0562f4ddfd19bb3d5120703e8edfade6835d69e9aa1026b8331bef7fe4d9",
     "artifacts/publication/fig01_generation_receipt.json": "1f5891ab4ed10f9a1dc413c2b5bf1a6536a61ab4fe562d957ffe1b9a146ccfc4",
     "artifacts/publication/fig01_grammar_spec.json": "0bc77b2e3859d5f2ae18758bdea1dff681f98963397abee56a969b9d71b8c873",
     "artifacts/publication/fig01_semantic_audit.json": "59abe772ce76fdec371f1ed0bc121f070ac1800b4c5daa20ef86df7d4db17641",

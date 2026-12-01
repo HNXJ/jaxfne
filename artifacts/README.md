@@ -42,6 +42,8 @@ registry, `assurance/issue_log/ISSUE_LOG.md` (high severity is the problem view;
 | `legacy/` | pre-0.4.x notebooks and docs (kept by Hamm 2026-10-11) | |
 | `.lab/` | Labyrinth API graph nodes in `bundle.json`, read by `scripts/lab_balance.py` | |
 
+The HTML view pages of atlas bundles AT-01 to AT-10 (including AT-04-R2) were removed on 2026-12-01; they are listed with their sha256 in `publication/atlas/view_pages_removed_2026-12-01.sha256.txt`, and each is read with `git show v0.5.10:<path>`.
+
 Untracked: `attestations/` (gitignored test XML), `developer/` (local notes).
 
 Tree degree (Hamm 2026-10-15): at most 7 direct folders and 7 direct files per folder, dot
