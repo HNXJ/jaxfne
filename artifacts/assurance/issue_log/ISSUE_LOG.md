@@ -43,7 +43,7 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   not a wildcard and `test_connections_no_match_marked_compiled_no_edges` still passes.
 - Resolved 2026-12-01: `docs/guides/grammar/configuration_grammar.md` ("Selectors") states it;
   `test_connections_all_is_a_name_not_a_wildcard` pins `{"cell_type": "all"}` to zero edges and `{}` to every
-  cell (sign-only compiler); `tests/test_connections_compiler.py` 10 passed. Moves with the next closed batch.
+  cell on both rule compilers (d318b1de, 4de5255f). Moves with the next closed batch.
 
 - Date: 2026-10-26. Type: FRICTION. Area: `Configuration.connections` selectors. Severity: low.
 - A rule with `target={"cell_type": "all"}` compiles 0 edges on both compilers (`{}` selects every

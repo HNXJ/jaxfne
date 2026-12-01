@@ -52,7 +52,7 @@ queue (OCMA round 4, T-72, T-25), task-reviewfu (b) and (f), and
 ## Next
 
 1. 0.5.11 section of `todo_stack.md`, top first: task-0511plan, task-p076parity, task-reviewfu (code items (a),
-   (c), (d), (h), (i), (k) are unblocked), task-annrecurse, task-m1siegert, task-m1prof, T-F5-tune, task-filebudget.
+   (c), (d), (h), (i), (k), (l) are unblocked), task-annrecurse, task-m1siegert, task-m1prof, T-F5-tune, task-filebudget.
    Issue log Open: P-076, P-052, P-053, P-055, P-056; P-047 resolved, moves with the next closed batch.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
    min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
