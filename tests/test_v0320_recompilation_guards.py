@@ -92,11 +92,12 @@ def _guarded(**runtime_kw):
         jit=True, recompilation_guard="exception", **runtime_kw))
 
 
+# Cache-key name of the route -> runtime settings that reach it (the name is asserted below).
 _PARADIGM_ROUTES = {
-    "simulate": {},
-    "simulate_edge_list": {"recurrent_backend": "edge_list"},
+    "simulate_dense": {},
+    "simulate_recurrent": {"recurrent_backend": "edge_list"},
     "simulate_homeostatic": {"enable_homeostasis": True, "homeostasis_params": {"k_gain": 1.0}},
-    "simulate_hdp": {"enable_hdp": True},
+    "simulate_hdp": {"enable_hdp": True, "hdp_params": {"alpha": 0.05, "gamma": 0.5, "K_ctrl": 0.15}},
 }
 
 
@@ -118,6 +119,7 @@ def test_paradigm_switch_is_two_expected_compiles(route):
     n_plain = len(model._compiled_cache)
     driven = np.asarray(model.simulate(sim, paradigm=sched).V_m)
     assert len(model._compiled_cache) == n_plain + 1, "the paradigm run must take its own cache entry"
+    assert {k[0] for k in model._compiled_cache} == {route}, "fixture must run the named route"
     assert not np.array_equal(plain, driven), "fixture: the paradigm must change V_m"
     np.testing.assert_array_equal(driven, driven_fresh)
     np.testing.assert_array_equal(plain, np.asarray(model.simulate(sim).V_m))
