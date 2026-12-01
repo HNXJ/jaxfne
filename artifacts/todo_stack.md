@@ -37,6 +37,8 @@ place in the tiers.
 
 - task-selectors [H then A] P-079 (issue log), second part: a merged layer name and a list under a singular key select cells on the sign-only rule compiler and none on the mechanism-aware one. The refusals (unknown key, a key in both forms) are done on both, 2026-12-01. Closes when: Hamm picks tolerate-on-both (recommended) or refuse-on-both, and a paired-compiler test over the two forms passes. Blocked by: none for the test; the choice is in the issue entry.
 
+- task-pbtransfer [A] Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9, EX-9 to EX-31 without EX-29) and the open rows O-1 to O-9 to jomission (ruled 2026-12-01, O-0511). Staged 2026-12-01 as one additive file, rows byte for byte from dev 28e7f152, on jomission branch `_temp_pb_stack_transfer_20261201` at 84ae3144 (`_temp_plasticity_boat/artifacts/programme/design/plans/plasticity_boat/JAXFNE_STACK_TRANSFER_2026-12-01.md`); acceptance asked on the fleet bus (`p-jomission`, message fa5a88af, queued: no agent online). The rows stay here until jomission's Plasticity Boat holder or Hamm accepts that branch. Closes when: the branch is merged into jomission `_temp_plasticity_boat` (`git ls-remote` shows the file's commit as its ancestor) and the rows are deleted here with a pointer. Blocked by: none.
+
 - task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
   stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and
   jax 0.11.x (`~/.venvs/py315`). Blocked by: none.
