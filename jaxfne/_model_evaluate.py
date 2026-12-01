@@ -233,11 +233,13 @@ def _evaluate_group_rate_targets(
     window_end_ms = rate_meta.get("window_end_ms")
     epsilon = float(rate_meta.get("epsilon", 1e-6))
     n_steps = int(signals.spikes.shape[0])
-    start_idx = int(math.ceil(burn_in_ms / dt_ms))
+    from ._signals import _grid_step_index
+
+    start_idx = _grid_step_index(burn_in_ms, dt_ms)
     end_idx = (
         n_steps
         if window_end_ms is None
-        else min(n_steps, int(math.ceil(float(window_end_ms) / dt_ms)))
+        else min(n_steps, _grid_step_index(float(window_end_ms), dt_ms))
     )
     invalid_status = None
     if start_idx < 0 or start_idx >= n_steps or end_idx <= start_idx:

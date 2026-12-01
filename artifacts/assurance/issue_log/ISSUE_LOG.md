@@ -33,9 +33,12 @@ possible future change.
     are within tol 0.2. Moving the input to `before_groups` changes nothing (input is still decayed before the check).
   - NEST M2 with weights x dt, seeds 1-3: N 100/1000 5.96/6.60 Hz against Brian2 6.00/6.51 Hz; unscaled 6.75/512 Hz.
   - jaxfne: decay, input, threshold (`jaxfne/emitters_lif.py:353-358`). Residual: jaxfne M1 N1000 3.35 Hz is 12% below
-    the Siegert self-consistent 3.82 Hz (diffusion limit) and 7.6% below fixed Brian2. A known difference, not a bug
-    (read from code, not run): during refractoriness jaxfne keeps integrating V and suppresses only the spike
-    (`emitters_lif.py:361-371`), Brian2 freezes v but adds input, NEST discards input.
+    the Siegert self-consistent 3.82 Hz (diffusion limit) and 7.6% below fixed Brian2. Cause unknown. Correction
+    2026-11-30 (Opus and Gemini Neon reviews, checked against the code): the earlier text said jaxfne keeps
+    integrating V during refractoriness; it holds V at `v_reset_mV` and discards input in the window
+    (`emitters_lif.py:340-344, 364, 396`), as NEST does, so it does not explain the residual. Open check: the
+    external-drive-only jaxfne rate against the numpy discrete-process model (3.39 Hz), then a one-neuron
+    refractory-duration parity check against NEST and Brian2.
   - Independent review ACCEPT (session message): reproduced Siegert, fixed Brian2 M1 3.107/3.625 Hz, fixed NEST M2
     6.10/6.49 Hz (seeds 1-3, `run_cell`), and red-first on both tests.
 - Fix: both builds corrected, red-first tests in `test_b1_baselines.py`. The Stage 1 receipts stay as recorded.

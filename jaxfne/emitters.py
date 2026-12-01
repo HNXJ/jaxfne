@@ -4968,7 +4968,9 @@ def simulate_multi_area_izhikevich(
             n_steps = source_tensor.shape[0]
         elif cfg is not None and hasattr(cfg, "metadata") and "duration_ms" in cfg.metadata:
             duration_ms = cfg.metadata["duration_ms"]
-            n_steps = int(duration_ms / dt_ms)
+            from ._signals import _grid_step_index
+
+            n_steps = _grid_step_index(duration_ms, dt_ms)
         else:
             n_steps = 1000  # Default fallback
 

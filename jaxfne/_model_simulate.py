@@ -456,6 +456,50 @@ def _gaussian_cache_suffix(gauss) -> tuple:
     return (("gaussian_drive", tuple(float(x) for x in gauss)),)
 
 
+def _tree_fingerprint(tree) -> tuple:
+    """Hashable content fingerprint of a pytree: its structure plus each leaf by value."""
+    leaves, treedef = jax.tree_util.tree_flatten(tree)
+    out: list[Any] = [str(treedef)]
+    for v in leaves:
+        if isinstance(v, (bool, int, float, str)) or v is None:
+            out.append(v)
+            continue
+        arr = _np_host.asarray(v)
+        if arr.dtype == object:
+            out.append(("object", type(v).__qualname__, repr(v)))
+        else:
+            out.append(("array", arr.shape, str(arr.dtype), hash(arr.tobytes())))
+    return tuple(out)
+
+
+def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
+    """Compile-cache key part for the per-call values a compiled closure reads untraced.
+
+    The closures capture ``Simulation`` and ``RuntimeConfig`` fields (``dt_ms``, drives, hdp and
+    homeostasis parameters, plasticity masks) and, for ensemble models, the member base seed; a key
+    without them replays a closure built for other values. Every ``seed`` entry is left out, at any
+    depth (``Simulation.seed``, a ``poisson_drive`` or ``background_noise`` seed): seeds reach the
+    kernels through the traced PRNG key or through host-built drive arrays passed as traced
+    arguments, so calls that differ only by seeds compile once.
+    """
+    sim_values = {k: v for k, v in _without_seeds(sim).items() if k != "runtime"}
+    return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(_without_seeds(runtime_cfg)),
+             member_base_seed),)
+
+
+def _without_seeds(value):
+    """``value`` with every ``seed`` key or dataclass field removed, recursively (dataclasses become dicts)."""
+    from dataclasses import fields as _fields, is_dataclass
+
+    if is_dataclass(value) and not isinstance(value, type):
+        value = {f.name: getattr(value, f.name) for f in _fields(value)}
+    if isinstance(value, Mapping):
+        return {k: _without_seeds(v) for k, v in value.items() if k != "seed"}
+    if isinstance(value, (list, tuple)) and not hasattr(value, "_fields"):
+        return type(value)(_without_seeds(v) for v in value)
+    return value
+
+
 def _matches_hdp_default(value, default) -> bool:
     """True when an ``hdp_params`` value equals RuntimeConfig's inert default for that key."""
     if default is None:
@@ -723,7 +767,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _plastic_active,
                 _homeostasis_params_cache_fingerprint(hp),
-            ) + _gaussian_cache_suffix(gauss)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -938,7 +982,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _homeostasis_params_cache_fingerprint(hp),
                 _forced_key,
-            ) + _gaussian_cache_suffix(gauss)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1059,7 +1103,7 @@ def _simulate_arrays(
                 runtime_cfg.synaptic_kernel,
                 ablation_mode,
                 runtime_cfg.selected_backend,
-            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params)
+            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1186,7 +1230,7 @@ def _simulate_arrays(
             runtime_cfg.selected_backend,
             update_order,
             surrogate_beta,
-        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params)
+        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 import time
@@ -3196,7 +3240,7 @@ def _simulate_lif(
             runtime_cfg.actual_dtype,
             runtime_cfg.selected_backend,
             hdp_rule_name,
-        )
+        ) + _call_cache_suffix(sim, runtime_cfg)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 target_fn = make_recompilation_guard(
@@ -3733,7 +3777,7 @@ def simulate_batch(
             _homeostasis_params_cache_fingerprint(_hp) if homeo_on else (),
             _homeostasis_params_cache_fingerprint(_hdp) if hdp_on else (),
             _batch_surrogate_beta,
-        ) + _noise_scale_cache_suffix(_hdp)
+        ) + _noise_scale_cache_suffix(_hdp) + _call_cache_suffix(sim, runtime_cfg)
         with _device_scope(runtime_cfg.selected_backend):
             effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons, batch=B)
             if effective_jit:
@@ -3901,7 +3945,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
         "simulate_adex_seed_batch", len(seed_list), int(sim.n_steps),
         runtime_cfg.actual_dtype, kernel_kwargs["decay"], kernel_kwargs["step_order"],
         runtime_cfg.selected_backend, drive_fp,
-    )
+    ) + _call_cache_suffix(sim, runtime_cfg)
     with _device_scope(runtime_cfg.selected_backend):
         if cache_key not in self._compiled_cache:
             self._compiled_cache[cache_key] = jax.jit(lambda ks: jax.lax.map(one, ks))
@@ -4058,7 +4102,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         int(edge_pre.shape[0]), runtime_cfg.actual_dtype, runtime_cfg.selected_backend,
         hdp_rule_name, None if inhibition_spec is None else (
             inhibition_spec.get("rounds"), inhibition_spec["order"]),
-    )
+    ) + _call_cache_suffix(sim, runtime_cfg)
     with _device_scope(runtime_cfg.selected_backend):
         if cache_key not in self._compiled_cache:
             self._compiled_cache[cache_key] = jax.jit(lambda args: jax.lax.map(one, args))

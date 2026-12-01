@@ -66,6 +66,22 @@ def _n_steps_from_grid(duration_ms: float, dt_ms: float, *, owner: str) -> int:
     return int(nearest)
 
 
+def _grid_step_index(t_ms: float, dt_ms: float) -> int:
+    """First grid step at or after ``t_ms`` on the grid ``k * dt_ms``.
+
+    An on-grid time (within 1e-6 relative) maps to its own step, so float error in
+    ``t_ms / dt_ms`` (``int(0.7 / 0.1) == 6``; a float32 ``dt_ms`` of 0.1 makes
+    ``100 / dt_ms`` 999.99998) never drops a step; an off-grid time maps to the next
+    step. A half-open window ``[t0, t1)`` covers steps ``[_grid_step_index(t0),
+    _grid_step_index(t1))``.
+    """
+    quotient = float(t_ms) / float(dt_ms)
+    nearest = round(quotient)
+    if abs(quotient - nearest) <= min(1e-6 * max(1.0, abs(quotient)), 1e-3):
+        return int(nearest)
+    return int(math.ceil(quotient))
+
+
 def _validate_gaussian_drive(value: Any) -> None:
     """Refuse a malformed ``Simulation.gaussian_drive`` declaration.
 

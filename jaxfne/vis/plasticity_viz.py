@@ -45,7 +45,9 @@ def plot_stdp_adaptation_suite(
     # 2. Population rate
     fig, ax = plt.subplots(figsize=(11, 6))
     bin_size_ms = 100.0
-    bin_steps = int(bin_size_ms / dt_ms)
+    from .._signals import _grid_step_index
+
+    bin_steps = _grid_step_index(bin_size_ms, dt_ms)
     rates = []
     for i in range(0, spk.shape[0], bin_steps):
         rates.append(np.mean(spk[i:i + bin_steps]) * 1000.0 / dt_ms)

@@ -234,7 +234,9 @@ def compute_synchrony_metric(
         return 0.0
 
     # Bin spikes
-    bin_steps = int(np.ceil(bin_ms / dt_ms))
+    from ._signals import _grid_step_index
+
+    bin_steps = _grid_step_index(bin_ms, dt_ms)
     n_bins = spikes.shape[0] // bin_steps
 
     if n_bins < 2:
