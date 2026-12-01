@@ -504,18 +504,20 @@ def _homeostasis_params_cache_fingerprint(hp: Mapping[str, Any]) -> tuple:
     """Build a hashable fingerprint of ``homeostasis_params`` for a JIT
     cache key, so a reused ``Model`` that varies any homeostasis parameter
     (``r_star``, ``k_gain``, ``eta``, ...) at identical shapes never replays a
-    stale compiled closure built for different parameter values. Scalars pass
-    through as-is; array-valued params (e.g. a directly-supplied per-neuron
-    ``k_gain``) are reduced to (shape, dtype, content-hash) since arrays
-    aren't hashable.
+    stale compiled closure built for different parameter values. Scalars are
+    keyed with their type (NaN with a fixed token); array-valued params (e.g. a
+    directly-supplied per-neuron ``k_gain``) are reduced to (shape, dtype,
+    content-hash) since arrays aren't hashable.
     """
     import numpy as _np
 
     items: list[tuple] = []
     for k in sorted(hp.keys()):
         v = hp[k]
-        if isinstance(v, (bool, int, float, str)) or v is None:
-            items.append((k, v))
+        if isinstance(v, float) and v != v:
+            items.append((k, ("float", "nan")))  # NaN never equals itself; keep the key equal to itself
+        elif isinstance(v, (bool, int, float, str)) or v is None:
+            items.append((k, (type(v).__name__, v)))  # typed: 1, True and 1.0 are different keys
         elif isinstance(v, Mapping):
             items.append((k, _homeostasis_params_cache_fingerprint(v)))
         else:

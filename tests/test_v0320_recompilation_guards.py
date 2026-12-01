@@ -123,6 +123,28 @@ def test_paradigm_switch_is_two_expected_compiles(route):
     assert not np.array_equal(plain, driven), "fixture: the paradigm must change V_m"
     np.testing.assert_array_equal(driven, driven_fresh)
     np.testing.assert_array_equal(plain, np.asarray(model.simulate(sim).V_m))
+    assert compilation_registry.traced_cache_keys, "fixture: the registry must record the traces"
+    assert max(compilation_registry.traced_cache_keys.values()) == 1, "a cache key was traced more than once"
+
+
+@pytest.mark.x64
+def test_float64_drive_dtype_is_a_cache_key():
+    """On a float64 run a poisson drive with a paradigm is a float64 drive array, and the poisson drive
+    alone is float32: two dtypes are two traces, so they need two cache keys or the guard alerts."""
+    import numpy as np
+
+    rt = RuntimeConfig(jit=True, recompilation_guard="exception", dtype="float64")
+    sim = jtfne.simulation(duration_ms=10.0, dt_ms=1.0, seed=42, runtime=rt,
+                           poisson_drive={"rate_hz": 50.0, "amplitude": 5.0})
+    sched = jtfne.stimulus_schedule(
+        [{"onset_ms": 0.0, "duration_ms": 10.0, "amplitude": 8.0, "target_indices": [0, 1]}], 4)
+    plain_fresh = np.asarray(_base_model().simulate(sim).V_m)
+    compilation_registry.reset()
+    model = _base_model()
+    model.simulate(sim, paradigm=sched)
+    plain = np.asarray(model.simulate(sim).V_m)
+    assert len(model._compiled_cache) == 2, "the paradigm run and the plain run are two cache entries"
+    np.testing.assert_array_equal(plain, plain_fresh)
 
 
 def test_dynamic_shape_regression_exception():

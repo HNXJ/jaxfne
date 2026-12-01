@@ -459,10 +459,13 @@ def _gaussian_cache_suffix(gauss) -> tuple:
 def _drive_cache_suffix(sched) -> tuple:
     """Compile-cache key part for the drive argument of a compiled closure.
 
-    The closures take the drive schedule as an argument: ``None`` and an array are two traces of
-    one jitted function, so they are two cache entries (the recompilation guard counts per key).
+    The closures take the drive schedule as an argument: ``None``, a float32 array and a float64
+    array are separate traces of one jitted function, so each is its own cache entry (the
+    recompilation guard counts per key).
     """
-    return (("drive", sched is not None),)
+    if sched is None:
+        return (("drive", None),)
+    return (("drive", tuple(int(d) for d in sched.shape), str(sched.dtype)),)
 
 
 def _tree_fingerprint(tree) -> tuple:
@@ -470,8 +473,11 @@ def _tree_fingerprint(tree) -> tuple:
     leaves, treedef = jax.tree_util.tree_flatten(tree)
     out: list[Any] = [str(treedef)]
     for v in leaves:
+        if isinstance(v, float) and v != v:
+            out.append(("float", "nan"))  # NaN never equals itself; keep the key equal to itself
+            continue
         if isinstance(v, (bool, int, float, str)) or v is None:
-            out.append(v)
+            out.append((type(v).__name__, v))  # typed: 1, True and 1.0 are different keys
             continue
         arr = _np_host.asarray(v)
         if arr.dtype == object:
