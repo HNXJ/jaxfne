@@ -87,8 +87,8 @@ INHIBITORY_MECHANISMS = frozenset({"GABA_A", "GABA_B"})
 #: Emitter families the NeuronalTensor bridge routes to a constructor today.
 #: Any other registered name is declaration-valid (see
 #: :mod:`jaxfne.emitter_registry`) but refused at bridge time as unroutable:
-#: ``lif``/``glif`` have no kernel in ``construct``/``simulate``, so a tensor
-#: resolving to them is refused here rather than failing late inside
+#: ``glif``, for one, has no kernel in ``construct``/``simulate``, so a tensor
+#: resolving to it is refused here rather than failing late inside
 #: construct with an explicitly-declared-but-unbuilt emitter. Declared
 #: dynamics always equal executed dynamics ((h, y) = f(x, h')).
 ROUTABLE_TENSOR_EMITTER_FAMILIES = frozenset({"izhikevich", "lif", "adex", "rate"})
