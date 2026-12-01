@@ -6,8 +6,10 @@ selectors, probability, weight, and sign.
 """
 import numpy as np
 import pandas as pd
+import pytest
 
 import jaxfne as jtfne
+from jaxfne._construct_connectivity import _all_connection_rules_declare_resolvable_mechanism
 
 
 def _two_area_base():
@@ -109,13 +111,26 @@ def test_connections_no_match_marked_compiled_no_edges():
     assert rule["compiled_n_edges"] == 0
 
 
-def test_connections_all_is_a_name_not_a_wildcard():
-    """P-047: a selector value is matched as a name; "all" names no cell type, and {} selects every cell."""
+@pytest.mark.parametrize("compiler", ["sign_only", "mechanism_aware"])
+def test_connections_all_is_a_name_not_a_wildcard(compiler):
+    """P-047: a selector value is matched as a name; "all" names no cell type, and {} selects every cell.
+
+    Runs on both rule compilers: construct() takes the mechanism-aware one when every rule names a
+    declared mechanism, else the sign-only one.
+    """
     def rule(target):
-        cfg = _two_area_base().connections(
-            name="r", source={"area": "V1", "cell_type": "E"}, target=target, probability=1.0)
+        cfg, kw = _two_area_base(), {}
+        if compiler == "mechanism_aware":
+            cfg = cfg.mechanisms(name="ampa", kind="AMPA", tau_ms=2.0, sign="excitatory")
+            kw = {"mechanism": "ampa", "weight": 0.5, "sign": "excitatory"}
+        cfg = cfg.connections(
+            name="r", source={"area": "V1", "cell_type": "E"}, target=target, probability=1.0, **kw)
         model, pre, post, w, area, layer, cell = _build(cfg)
-        return model.cfg.metadata["circuit"]["connections"][-1], area, cell
+        circuit = model.cfg.metadata["circuit"]
+        took_mechanism_path = _all_connection_rules_declare_resolvable_mechanism(
+            circuit["connections"], circuit.get("mechanisms", []))
+        assert took_mechanism_path == (compiler == "mechanism_aware"), "fixture must reach the named compiler"
+        return circuit["connections"][-1], area, cell
 
     literal, _, cell = rule({"cell_type": "all"})
     assert "all" not in set(cell), "fixture: no cell type is named 'all'"
