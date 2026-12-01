@@ -36,7 +36,6 @@ Function-level only. Configuration, construct and simulate wiring is not here.
 from __future__ import annotations
 
 import math
-import numbers
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
@@ -45,6 +44,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .emitters import CELL_TYPE_SIGN
 
 NEVER = -1.0e30  # no spike yet; spiked state is t_last > HAS_SPIKED
@@ -95,7 +95,7 @@ def _check_t_ref_ms(value: float, *, label: str) -> float:
     Bools, strings and other non-reals are refused, never coerced (mirrors
     the triple-drive and in-degree validators).
     """
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    if not is_real_scalar(value):
         raise ValueError(
             f"{label} t_ref_ms must be a finite number >= 0 in ms; got {value!r}"
         )
@@ -114,7 +114,7 @@ def _check_tau_syn_ms(value: float, *, label: str) -> float:
     ``tau_syn_ms`` must clear zero: non-positive, non-finite and non-real
     values are refused, never coerced (mirrors the t_ref_ms validator).
     """
-    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+    if not is_real_scalar(value):
         raise ValueError(
             f"{label} tau_syn_ms must be a finite number > 0 in ms; got {value!r}"
         )
@@ -442,12 +442,7 @@ LIF_DEFAULT_DRIVE_MV = 3.0
 
 def _lif_dtype(dtype: str):
     """float32 default; float64 only with x64 enabled (same refusal as the rest of the package)."""
-    if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-        raise ValueError(
-            "dtype='float64' requested but JAX x64 is not enabled -- call "
-            'jax.config.update("jax_enable_x64", True) before creating any array '
-            "in this process; refusing to silently build float32"
-        )
+    refuse_float64_without_x64(dtype)
     return jnp.float64 if dtype == "float64" else jnp.float32
 
 

@@ -15,7 +15,6 @@ hooks:
 
 exclude_docs: |
   _generated/version.md
-  reference/project/for_ai_agents.md
   theory/notes/BASELINE_DRIVE_REFERENCE.md
   theory/notes/CORTEX_CALIBRATION_CHECKLIST.md
   theory/notes/NEURON_IO_CHARACTERIZATION.md
@@ -231,7 +230,7 @@ nav:
           - RBD State Memory: theory/memory/protocol_h_rbd_memory.md
           - HDP Parameter Memory: theory/memory/protocol_w_hdp_parameter_memory.md
 extra:
-  jaxfne_version: "0.5.9"
+  jaxfne_version: "0.5.10"
   redirect_maps:
     api/augment.md: reference/api/core/augment.md
     api/core.md: reference/api/core/core.md

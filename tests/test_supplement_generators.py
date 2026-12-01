@@ -13,11 +13,13 @@ from types import ModuleType
 
 import numpy as np
 import pytest
+import jaxfne as jtfne
+
+from _shared_fixtures import PNG_MAGIC
 
 REPO = Path(__file__).resolve().parents[1]
 GENERATOR = REPO / "scripts/publication_figures/supplement.py"
 DEFINITION_MAP = REPO / "docs/theory/doctrine/definition_map.md"
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 def _load_generator() -> ModuleType:
@@ -85,9 +87,25 @@ def s5_payload(s5_out: Path) -> dict:
 
 def test_s5_covers_the_live_registry(s5_payload: dict) -> None:
     # The core-rule filter is owned by the identity test module, which S5 itself calls.
-    live = set(supplement.load_identity_module()._core_rule_names())
+    mod = supplement.load_identity_module()
+    live = {n for n in mod._core_rule_names() if mod._case(n).moves_weights}
     assert live, "the registry snapshot is empty"
     assert {row["rule"] for row in s5_payload["rules"]} == live
+
+
+def test_s5_states_its_scope_and_excluded_rules(s5_out: Path, s5_payload: dict) -> None:
+    # Hamm 2026-11-17: S5 covers weight-changing rules; the excluded ones are named.
+    from jaxfne.hdp_rule import get_hdp_rule
+
+    mod = supplement.load_identity_module()
+    no_weight = {n for n in mod._core_rule_names()
+                 if "edge_weight" not in get_hdp_rule(n)[0].theta_targets}
+    assert no_weight, "fixture must hold a rule without an edge_weight target"
+    assert set(s5_payload["excluded_rules"]) == no_weight
+    assert s5_payload["scope"] == supplement.S5_SCOPE
+    md = (s5_out / "S5_reduction_identity.md").read_text(encoding="utf-8")
+    assert supplement.S5_SCOPE in md
+    assert all(f"`{n}`" in md for n in no_weight)
 
 
 def test_s5_identity_numbers_are_zero(s5_payload: dict) -> None:
@@ -244,6 +262,26 @@ def test_s13_r5_verdict_is_recomputed_void_and_mismatch_refused(tmp_path: Path) 
         supplement.write_s13(tmp_path / "b", r5_path=bad)
 
 
+def test_s13_fifteen_of_sixteen_equal_with_differing_control_is_fail(
+    tmp_path: Path,
+) -> None:
+    r5 = _s13_r5()
+    assert len(r5["rows"]) == 16, "fixture: R5-exact scored 16 files"
+    assert all(row["ctl_differs"] for row in r5["rows"]), "fixture: the control differs everywhere"
+    rows = [dict(row, core_equal=True) for row in r5["rows"][:15]]
+    rows.append(dict(r5["rows"][15], core_equal=False))
+    synth = dict(r5, rows=rows, verdict="FAIL")
+    path = tmp_path / "fifteen.json"
+    path.write_text(json.dumps(synth), encoding="utf-8")
+    (tmp_path / "out").mkdir()
+
+    counts = supplement.write_s13(tmp_path / "out", r5_path=path)
+
+    assert counts == {"files": 16, "core_equal": 15, "verdict": "FAIL"}
+    payload = json.loads((tmp_path / "out" / "S13_pcl_fig3.json").read_text(encoding="utf-8"))
+    assert payload["r5_exact"]["verdict"] == "FAIL"
+
+
 # --- S12: the scored Vogels P3 v4 (segment B) -----------------------------------
 
 
@@ -321,3 +359,152 @@ def test_s2_perturbed_transform_fails_and_main_returns_1(
     monkeypatch.setattr(supplement, "write_s5", lambda out: [])
     assert supplement.main(["--out", str(tmp_path)]) == 1
     assert f"S2 rows={counts['rows']}" in capsys.readouterr().out
+
+
+# --- S16: the scored Destexhe 2009 P3 replication ------------------------------
+
+
+def _s16_score() -> dict:
+    return json.loads(
+        (REPO / "artifacts" / "etudes" / "papers" / "destexhe2009" / "run" / "p3_v3_verdict.json")
+        .read_text(encoding="utf-8")
+    )
+
+
+def test_s16_lists_five_seeds_and_recomputes_the_json_verdict(tmp_path: Path) -> None:
+    score = _s16_score()
+    assert len(score["rows"]) == 5, "the scored Destexhe P3 ran 5 seeds"
+    assert score["verdict"] == "FAIL", "fixture: the signed result is FAIL"
+
+    counts = supplement.write_s16(tmp_path)
+
+    assert counts["seeds"] == 5 and counts["passing"] == 0 and counts["verdict"] == "FAIL"
+    payload = json.loads((tmp_path / "S16_destexhe2009.json").read_text(encoding="utf-8"))
+    assert payload["verdict"] == "FAIL"
+    assert payload["seeds_passing"] == 0
+    assert payload["pass_needs"] == 4
+    assert payload["C1"] is True
+    assert [row["seed"] for row in payload["rows"]] == [row["seed"] for row in score["rows"]]
+    for want, got in zip(score["rows"], payload["rows"]):
+        assert got["seed"] == want["seed"]
+        assert got["alive"] == want["alive"]
+        assert got["E1"] == want["E1"]
+        assert got["E2"] == want["E2"]
+        assert got["E3"] == want["E3"]
+        assert got["pass"] == want["pass"]
+
+    md_lines = (tmp_path / "S16_destexhe2009.md").read_text(encoding="utf-8").splitlines()
+    assert md_lines[0].startswith("# S16.")
+    assert "**Verdict: FAIL**" in "\n".join(md_lines)
+    table = [
+        line
+        for line in md_lines
+        if line.startswith("| ") and line.split("|")[1].strip().isdigit()
+    ]
+    assert len(table) == len(payload["rows"]), "one row per seed"
+    for row in score["rows"]:
+        assert any(line.startswith(f"| {row['seed']} |") for line in table), row["seed"]
+
+
+def test_s16_synthetic_passing_score_and_mismatch_refused(tmp_path: Path) -> None:
+    score = _s16_score()
+    rows = []
+    for i, r in enumerate(score["rows"]):
+        if i < 4:
+            rows.append(dict(r, alive=True, e2=0.03, e3=0.005, rate_hz_all=25.0))
+        else:
+            rows.append(dict(r, alive=False, e2=0.08, e3=0.02, rate_hz_all=5.0))
+    passing_data = dict(score, rows=rows, verdict="PASS", seeds_passing=4)
+    pass_path = tmp_path / "synthetic_pass.json"
+    pass_path.write_text(json.dumps(passing_data), encoding="utf-8")
+    (tmp_path / "out_pass").mkdir()
+
+    counts = supplement.write_s16(tmp_path / "out_pass", score_path=pass_path)
+    assert counts["seeds"] == 5
+    assert counts["passing"] == 4
+    assert counts["verdict"] == "PASS"
+
+    payload = json.loads(
+        (tmp_path / "out_pass" / "S16_destexhe2009.json").read_text(encoding="utf-8")
+    )
+    assert payload["verdict"] == "PASS"
+    assert "**Verdict: PASS**" in (tmp_path / "out_pass" / "S16_destexhe2009.md").read_text(
+        encoding="utf-8"
+    )
+
+    mismatch_data = dict(passing_data, verdict="FAIL")
+    mismatch_path = tmp_path / "mismatch.json"
+    mismatch_path.write_text(json.dumps(mismatch_data), encoding="utf-8")
+    (tmp_path / "out_mismatch").mkdir()
+    with pytest.raises(ValueError, match="disagrees"):
+        supplement.write_s16(tmp_path / "out_mismatch", score_path=mismatch_path)
+
+
+# ---- S4 (checklist A2): NeuronalTensor flattening against the declaration ----
+# Moved here from tests/test_s4_neuronal_tensor_flattening.py (tree-size budget).
+#
+# The checks live in scripts/publication_figures/supplement.py and are shared with the S4
+# writer. Expectations come from the declared layer boxes, the pose translation and the
+# in-degree rule, never from another compiled array. Known negatives: a cross-layer position
+# swap and a dropped edge must each be detected. Not claimed: within-layer relabelling
+# (``S4_RESIDUAL``).
+RUNTIME = jtfne.RuntimeConfiguration(seed=0, duration_ms=2.0, dt_ms=0.5)
+
+
+@pytest.fixture(scope="module")
+def s4_model():
+    return jtfne.construct(supplement.s4_example_tensor(), RUNTIME)
+
+
+def test_fixture_has_nonempty_expectations(s4_model):
+    rows = s4_model.neuron_table()
+    assert len(rows) == 12, "two layers of six neurons"
+    assert len(supplement.s4_expected_pairs(rows)) == 9, "fixture must hold 3 E and 3 PV in L4"
+    assert len(supplement.s4_actual_pairs(s4_model)) > 0, "fixture must compile edges"
+
+
+def test_positions_lie_in_their_own_layer_box(s4_model):
+    own_outside, in_other = supplement.s4_position_check(
+        s4_model.neuron_table(), s4_model.params["positions"], float(s4_model.params["column_height_mm"])
+    )
+    assert own_outside == [], f"neurons outside their own layer's box: {own_outside}"
+    assert in_other == [], f"neurons inside another layer's box: {in_other}"
+
+
+def test_edges_equal_the_declared_in_degree_rule(s4_model):
+    rows = s4_model.neuron_table()
+    diff = supplement.s4_pair_difference(
+        supplement.s4_actual_pairs(s4_model), supplement.s4_expected_pairs(rows)
+    )
+    assert diff == {"missing": [], "extra": []}, f"edge set differs from the declared rule: {diff}"
+
+
+def test_position_check_detects_a_cross_layer_swap(s4_model):
+    rows = s4_model.neuron_table()
+    positions = np.asarray(s4_model.params["positions"]).copy()
+    l23 = next(i for i, r in enumerate(rows) if r["layer"] == "L23")
+    l4 = next(i for i, r in enumerate(rows) if r["layer"] == "L4")
+    positions[[l23, l4]] = positions[[l4, l23]]
+    own_outside, _ = supplement.s4_position_check(
+        rows, positions, float(s4_model.params["column_height_mm"])
+    )
+    assert own_outside, "a cross-layer position swap must be detected"
+
+
+def test_edge_check_detects_a_dropped_edge(s4_model):
+    actual = supplement.s4_actual_pairs(s4_model)
+    expected = supplement.s4_expected_pairs(s4_model.neuron_table())
+    assert actual, "precondition: the fixture compiles edges"
+    dropped = set(actual)
+    dropped.discard(sorted(dropped)[0])
+    diff = supplement.s4_pair_difference(dropped, expected)
+    assert diff["missing"], "a dropped edge must be detected"
+
+
+def test_s4_writer_passes_and_identity_holds(tmp_path):
+    result = supplement.write_s4(tmp_path)
+    assert result["verdict"] == "PASS"
+    payload = json.loads((tmp_path / "S4_neuronal_tensor.json").read_text(encoding="utf-8"))
+    assert payload["identity"] == {"to_dict_equal": True, "positions_equal": True, "edges_equal": True}
+    assert payload["residual"] == supplement.S4_RESIDUAL
+    assert payload["schema_version"] == "neuronal_tensor_v1"

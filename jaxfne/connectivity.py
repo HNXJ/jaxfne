@@ -33,6 +33,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .pcl_topology import footprint_pairs, validate_footprint, validate_local_inhibition, validate_rounds, validate_weight_sharing
 
 __all__ = [
@@ -149,8 +150,7 @@ def _validate_weight_range(
     bounds: list[float] = []
     for end in value:
         if (
-            isinstance(end, bool)
-            or not isinstance(end, numbers.Real)
+            not is_real_scalar(end)
             or not math.isfinite(float(end))
         ):
             raise ValueError(
@@ -190,10 +190,20 @@ def _validate_in_degree(rule_name: str, in_degree: Any) -> "int | None":
     if in_degree is None:
         return None
     if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        raise ValueError(
+        message = (
             f"connection {rule_name!r} in_degree must be a positive integer; "
             f"got {in_degree!r}"
         )
+        if (
+            is_real_scalar(in_degree)
+            and math.isfinite(float(in_degree))
+            and float(in_degree) > 0.0
+            and not float(in_degree).is_integer()
+        ):
+            message += (
+                '; a non-integer mean in-degree needs sampling="multinomial"'
+            )
+        raise ValueError(message)
     degree = int(in_degree)
     if degree < 1:
         raise ValueError(
@@ -213,7 +223,7 @@ def _validate_multinomial_in_degree(label: str, in_degree: Any) -> "float | None
     """
     if in_degree is None:
         return None
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Real):
+    if not is_real_scalar(in_degree):
         raise ValueError(
             f"{label} in_degree with sampling='multinomial' must be a finite "
             f"positive number (the mean in-degree); got {in_degree!r}"
@@ -268,12 +278,7 @@ class ConnectionCompileResult:
         """
         from .emitters import EdgeList
 
-        if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-            raise ValueError(
-                "dtype='float64' requested but JAX x64 is not enabled -- call "
-                'jax.config.update("jax_enable_x64", True) before creating any array '
-                "in this process; refusing to silently build float32"
-            )
+        refuse_float64_without_x64(dtype)
         jdtype = (
             jnp.float64
             if (dtype == "float64" and bool(jax.config.read("jax_enable_x64")))
@@ -1138,12 +1143,7 @@ def compile_connection_rules(
     (a positive int) and carried on the rule for the kernel.
     """
     artifacts = dict(artifacts or {})
-    if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-        raise ValueError(
-            "dtype='float64' requested but JAX x64 is not enabled -- call "
-            'jax.config.update("jax_enable_x64", True) before creating any array '
-            "in this process; refusing to silently build float32"
-        )
+    refuse_float64_without_x64(dtype)
     jdtype = (
         jnp.float64
         if (dtype == "float64" and bool(jax.config.read("jax_enable_x64")))
@@ -1463,8 +1463,7 @@ def compile_connection_rules(
                 # and a direct compile_connection_rules call bypasses the builder.
                 p_rule = rule.get("probability")
                 if p_rule is not None and (
-                    isinstance(p_rule, bool)
-                    or not isinstance(p_rule, numbers.Real)
+                    not is_real_scalar(p_rule)
                     or not math.isfinite(float(p_rule))
                     or not (0.0 <= float(p_rule) <= 1.0)
                 ):
@@ -1724,10 +1723,12 @@ def with_rule_local_inhibition(cfg: Any, rule_name: str, spec: Any) -> Any:
 
     Same idiom as :func:`with_rule_allow_self_connections` (:meth:
     `Configuration.connections` has no ``local_inhibition`` kwarg): the
-    named rule entry is copied with ``local_inhibition={"rounds", "order"}``
-    (plus ``"resolution"`` when explicitly declared, so default specs stay
-    byte-identical) and everything else byte-identical. ``spec`` is revalidated here
-    (fail-closed); :func:`compile_connection_rules` echoes it onto the
+    named rule entry is copied with ``local_inhibition`` set to the validated
+    spec, ``{"rounds", "order"}`` (plus ``"resolution"`` when explicitly
+    declared, so default specs stay byte-identical), or ``{"order",
+    "resolution"}`` under ``"event_scan"``, which has no ``rounds``. Everything
+    else is byte-identical. ``spec`` is revalidated here (fail-closed);
+    :func:`compile_connection_rules` echoes it onto the
     connection-table row so the declared intra-step fixed point rides the
     manifest. The rule must exist exactly once.
     """
@@ -1744,11 +1745,7 @@ def with_rule_local_inhibition(cfg: Any, rule_name: str, spec: Any) -> Any:
         )
     patched = dict(
         rules[hits[0]],
-        local_inhibition={
-            "rounds": normalized["rounds"], "order": normalized["order"],
-            **({"resolution": normalized["resolution"]}
-               if "resolution" in normalized else {}),
-        },
+        local_inhibition=dict(normalized),
     )
     rules[hits[0]] = patched
     circuit["connections"] = rules

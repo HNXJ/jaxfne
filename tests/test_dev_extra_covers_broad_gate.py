@@ -1,6 +1,6 @@
 """The dev extra installs what the broad gate's scripts import.
 
-CI (Fast) on a push to main installs ``.[dev,viz,jaxley,jnwb]`` and runs the broad gate, which runs
+The local broad gate runs in an environment with ``.[dev,viz,jaxley,jnwb]`` and runs
 ``scripts/check_docs_orphans.py``; that script imports ``yaml``, so the dev extra must carry PyYAML.
 """
 

@@ -1,9 +1,7 @@
 # Contributing to jaxfne
 
 This guide covers setup, validation, and
-expectations for human contributors. If you are an AI agent, read
-`artifacts/AGENTS.md` in the repository checkout (repository file, outside
-this documentation build).
+expectations for human contributors.
 
 ## Quick links
 
@@ -22,7 +20,7 @@ cd jaxfne
 pip install -e ".[dev,viz]"
 ```
 
-Use **`python3`** (3.11 and 3.14 tested). Canonical import: `import jaxfne as jtfne`.
+Use **`python3`** (3.11 and 3.15 tested). Canonical import: `import jaxfne as jtfne`.
 
 ## Before you open a PR
 

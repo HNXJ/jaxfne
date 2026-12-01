@@ -14,6 +14,8 @@ import jax
 import jax.numpy as jnp
 from typing import Any, Dict, List, Tuple
 
+from ._signals import _grid_step_index
+
 def _build_v_coefs(n_neurons: int) -> Tuple[jnp.ndarray, jnp.ndarray]:
     """Per-cell v-equation (v_lin, v_const) for the 5-area setup: the VIP cells (offset 92-99 of
     each area) carry the class-1 4.1 and 108 of their a,b,c,d (P-054), the rest the standard 5 and 140."""
@@ -76,8 +78,8 @@ def _build_stimulus_drive(n_steps: int, n_neurons: int, dt_ms: float, segments: 
     """Builds and returns the stimulus drive schedule matrix."""
     stim_drive = np.zeros((n_steps, n_neurons))
     for seg in segments:
-        start_step = int(seg["start_ms"] / dt_ms)
-        end_step = int(seg["end_ms"] / dt_ms)
+        start_step = _grid_step_index(seg["start_ms"], dt_ms)
+        end_step = _grid_step_index(seg["end_ms"], dt_ms)
         start_step = min(start_step, n_steps)
         end_step = min(end_step, n_steps)
         if start_step >= end_step:
@@ -291,7 +293,7 @@ def _compare_backup_resume(episode: Any, resumed: Any, step_idx: int, from_segme
 
 def _make_probe_metrics(signals_dict: Dict[str, jnp.ndarray]) -> Dict[str, Any]:
     """Generates the metadata schema mapping for probe signals."""
-    proxy_safe = all("_like" not in k for k in signals_dict.keys())
+    proxy_safe = all("_like" not in k for k in signals_dict)
     shapes = {k: list(v.shape) for k, v in signals_dict.items()}
     finites = {k: bool(jnp.all(jnp.isfinite(v))) for k, v in signals_dict.items()}
     return {

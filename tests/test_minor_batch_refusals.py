@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import jaxfne as jtfne
+from jaxfne._runtime_config import is_real_scalar, refuse_float64_without_x64
 from jaxfne.emitters import _dtype_from_policy
 from jaxfne.fields.proxy import project_laminar_sources
 
@@ -180,6 +181,41 @@ class TestD3Float64Refusal:
         rt = jtfne.RuntimeConfig(dtype="float64")
         with pytest.raises(ValueError, match="jax_enable_x64"):
             _ = rt.actual_dtype
+
+
+_F64_NO_X64_MSG = (
+    "dtype='float64' requested but JAX x64 is not enabled -- call "
+    'jax.config.update("jax_enable_x64", True) before creating any array '
+    "in this process; refusing to silently build float32"
+)
+
+
+class TestRefuseFloat64Helper:
+    def test_helper_raises_exact_message_without_x64(self, x64_off):
+        assert not bool(jax.config.read("jax_enable_x64")), "fixture must disable x64"
+        with pytest.raises(ValueError) as excinfo:
+            refuse_float64_without_x64("float64")
+        assert str(excinfo.value) == _F64_NO_X64_MSG
+
+    def test_helper_passes_float32_without_x64(self, x64_off):
+        assert not bool(jax.config.read("jax_enable_x64")), "fixture must disable x64"
+        assert refuse_float64_without_x64("float32") is None
+
+    def test_connectivity_public_path_exact_message_without_x64(self, x64_off):
+        assert not bool(jax.config.read("jax_enable_x64")), "fixture must disable x64"
+        with pytest.raises(ValueError) as excinfo:
+            jtfne.compile_connection_rules(_NEURONS, [_RULE], _MECHS, seed=0, dtype="float64")
+        assert str(excinfo.value) == _F64_NO_X64_MSG
+
+
+class TestIsRealScalar:
+    @pytest.mark.parametrize("value", [1, 1.5, np.float32(2.0), np.int64(3)])
+    def test_real_non_bool_passes(self, value):
+        assert is_real_scalar(value) is True
+
+    @pytest.mark.parametrize("value", [True, False, "1", None, 1 + 2j])
+    def test_bool_and_non_real_refused(self, value):
+        assert is_real_scalar(value) is False
 
 
 class TestD4OffGridDuration:

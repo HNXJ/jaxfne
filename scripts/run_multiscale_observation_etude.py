@@ -20,6 +20,7 @@ import numpy as np
 
 import jaxfne as jtfne
 from jaxfne.analysis.spectral import spectrolaminar_psd_jax
+from jaxfne.experiment_a.receipt import gaussian_leadfield
 from jaxfne.fields import LinearReadout, eeg_proxy_transform, meg_proxy_transform, project_laminar_sources
 from jaxfne.io import json_safe
 from jaxfne.vis.evidence_export import save_matplotlib_evidence_figure
@@ -146,13 +147,6 @@ def build_config() -> Any:
     )
 
 
-def gaussian_leadfield(z: np.ndarray, centers: np.ndarray, widths: np.ndarray) -> np.ndarray:
-    z = np.asarray(z, dtype=np.float32)
-    centers = np.asarray(centers, dtype=np.float32)
-    widths = np.asarray(widths, dtype=np.float32)
-    return np.exp(-0.5 * ((centers[:, None] - z[None, :]) / widths[:, None]) ** 2).astype(np.float32)
-
-
 def contact_row(z: np.ndarray, center: float, width: float) -> np.ndarray:
     z = np.asarray(z, dtype=np.float32)
     return np.exp(-0.5 * ((z - np.float32(center)) / np.float32(width)) ** 2).astype(np.float32)
@@ -183,7 +177,9 @@ def main() -> int:
     V = np.asarray(signals.V_m)
     spikes = np.asarray(signals.spikes)
     positions = np.asarray(model.params["positions"])
-    z = positions[:, 2]
+    column_height_mm = float(model.params["column_height_mm"])
+    # P-066: positions are mm z; the contacts and leadfields are relative depth.
+    z = positions[:, 2] / column_height_mm
     t = np.arange(Q.shape[0], dtype=np.float32) * np.float32(DT_MS)
     burn = int(round(BURN_IN_MS / DT_MS))
     Q_spec = Q[burn:]
@@ -203,7 +199,9 @@ def main() -> int:
     }
     fields: dict[str, Any] = {}
     for name, kw in laminar.items():
-        fields[name] = project_laminar_sources(jnp.asarray(Q), jnp.asarray(positions), **kw)
+        fields[name] = project_laminar_sources(
+            jnp.asarray(Q), jnp.asarray(positions), column_height_mm=column_height_mm, **kw
+        )
         if array_sha256(Q) != cause_hashes["Q"]:
             raise RuntimeError("Q mutated during observation")
 

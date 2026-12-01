@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
+import jaxfne.protocol_e_integration.e4_execution as e4x
+from jaxfne.fields.proxy import project_laminar_sources
 from jaxfne.protocol_e_integration.e2_execution import build_e2_model
 from jaxfne.protocol_e_integration.e3_execution import run_e3_kernel
 from jaxfne.protocol_e_integration.e4_execution import (
@@ -21,7 +25,6 @@ from jaxfne.protocol_e_integration.e4_execution import (
     write_e4_execution_receipt,
 )
 from jaxfne.protocol_e_integration.e4_protocol import (
-    E4_EXECUTION_RECEIPT_PATH,
     load_e4_spec,
     validate_e4_spec,
 )
@@ -144,10 +147,6 @@ def test_e4_run_gates_and_write_receipt(tmp_path, monkeypatch):
     assert len(receipt["semantic_status_table"]) == 9
 
 
-@pytest.mark.skipif(
-    not E4_EXECUTION_RECEIPT_PATH.exists(),
-    reason="frozen E4 execution receipt not present",
-)
 def test_e4_frozen_execution_receipt_on_disk():
     from jaxfne.protocol_e_integration.e4_execution import load_e4_execution_receipt
 
@@ -155,3 +154,88 @@ def test_e4_frozen_execution_receipt_on_disk():
     validate_e4_spec()
     assert receipt["status"] == "FROZEN"
     assert all(receipt["gates"][g]["passed"] for g in receipt["gates"])
+
+
+# P-071 D4: G6 tests additivity on independent, non-proportional sources and homogeneity at a negative scale,
+# each against the float32 rounding bound (excess <= 1). Before 2026-11-29 it combined 0.7 Q and 0.3 Q, a
+# homogeneity-only check that a positively homogeneous nonlinearity passed.
+
+
+@pytest.fixture(scope="module")
+def e4_null():
+    spec = load_e4_spec()
+    sim = spec["simulation_policy"]
+    traj = freeze_e3_trajectory(
+        build_e2_model(zero_delays=False), seed=11, mode="E3-null",
+        n_steps=int(sim["n_steps"]), dt_ms=float(sim["dt_ms"]),
+    )
+    params = {**e4x._field_params(spec, "lfp_ref"), "column_height_mm": traj.column_height_mm}
+    q1 = jnp.asarray(traj.Q, dtype=jnp.float32)
+    assert q1.ndim == 2 and float(jnp.max(jnp.abs(q1))) > 0, "fixture: Q must be a nonzero [T, N] trace"
+    rng = np.random.default_rng(20261125)
+    q2 = jnp.asarray(rng.standard_normal(q1.shape) * float(jnp.std(q1)), dtype=jnp.float32)
+    corr = np.corrcoef(np.ravel(q1), np.ravel(q2))[0, 1]
+    assert abs(corr) < 0.1, f"fixture: q2 must not be proportional to Q (corr {corr:.3f})"
+    return spec, traj, jnp.asarray(traj.positions, dtype=jnp.float32), params, q1, q2
+
+
+def test_e4_field_operator_is_additive_on_independent_sources(e4_null):
+    _, _, pos, params, q1, q2 = e4_null
+    assert e4x._additivity_excess(lambda q: project_laminar_sources(q, pos, **params), q1, q2) <= 1.0
+
+
+def test_additivity_check_fails_on_a_homogeneous_nonlinearity(e4_null):
+    """Known negative: q -> F(|q|) is positively homogeneous, not additive on mixed-sign sources."""
+    _, _, pos, params, q1, q2 = e4_null
+    assert e4x._additivity_excess(lambda q: project_laminar_sources(jnp.abs(q), pos, **params), q1, q2) > 1e3
+
+
+def test_bound_excess_fails_on_a_nan_source(e4_null):
+    """P-071 review: a NaN must not drop out of the max (NaN > 0 is False) and read as a pass."""
+    _, _, pos, params, q1, q2 = e4_null
+    op = lambda q: project_laminar_sources(q, pos, **params)
+    q_nan = q1.at[3, 5].set(jnp.nan)
+    assert e4x._additivity_excess(op, q1, q2) <= 1.0, "fixture: the clean source must pass"
+    assert e4x._additivity_excess(op, q_nan, q2) == float("inf")
+    assert e4x._homogeneity_excess(op, q_nan, e4x.LINEARITY_SCALE) == float("inf")
+
+
+def test_e4_field_operator_is_homogeneous_at_a_negative_scale(e4_null):
+    _, _, pos, params, q1, _ = e4_null
+    op = lambda q: project_laminar_sources(q, pos, **params)
+    assert e4x._homogeneity_excess(op, q1, e4x.LINEARITY_SCALE) <= 1.0
+
+
+def test_homogeneity_check_fails_on_a_homogeneous_nonlinearity(e4_null):
+    """Known negative: F(|q|) at a = -0.75 gives 0.75 F(|q|) against -0.75 F(|q|)."""
+    _, _, pos, params, q1, _ = e4_null
+    op = lambda q: project_laminar_sources(jnp.abs(q), pos, **params)
+    assert e4x._homogeneity_excess(op, q1, e4x.LINEARITY_SCALE) > 1e3
+
+
+def test_bound_excess_rejects_a_planted_relative_error_above_rounding(e4_null):
+    """Known negative near the bound: a 1e-3 relative perturbation of op(q1 + q2) exceeds float32 rounding."""
+    _, _, pos, params, q1, q2 = e4_null
+    real = lambda q: project_laminar_sources(q, pos, **params)
+    def op(q):  # perturbs only the call on the sum q1 + q2
+        f = real(q)
+        perturbed = q is not q1 and q is not q2
+        return dataclasses.replace(f, phi_e_proxy=f.phi_e_proxy * (1 + 1e-3)) if perturbed else f
+    assert e4x._additivity_excess(real, q1, q2) <= 1.0, "fixture: the unperturbed operator must pass"
+    assert e4x._additivity_excess(op, q1, q2) > 1.0
+
+
+def test_e4_linearity_gate_detects_a_homogeneous_nonlinearity(e4_null, monkeypatch):
+    spec, traj, *_ = e4_null
+    real = e4x.project_laminar_sources
+    monkeypatch.setattr(e4x, "project_laminar_sources", lambda q, p, **kw: real(jnp.abs(q), p, **kw))
+    g6 = verify_field_linearity(traj, spec=spec)
+    assert g6["additivity_excess"] > 1.0 and g6["homogeneity_excess"] > 1.0
+    assert not g6["passed"]
+
+
+def test_e4_linearity_gate_passes_the_real_operator(e4_null):
+    spec, traj, *_ = e4_null
+    g6 = verify_field_linearity(traj, spec=spec)
+    assert abs(g6["independent_source_correlation"]) < 0.1, "fixture: the second source must be independent"
+    assert g6["passed"] and g6["additivity_excess"] <= 1.0 and g6["homogeneity_excess"] <= 1.0

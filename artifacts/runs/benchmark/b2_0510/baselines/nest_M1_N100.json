@@ -1,0 +1,275 @@
+{
+ "cell": "M1_N100_float64_nest_off",
+ "status": "MEASURED",
+ "model": "M1",
+ "n": 100,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "cpu",
+ "device_used": "cpu-float64",
+ "backend": "nest",
+ "batch": 1,
+ "recording": "off",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 0.0,
+ "construct_s": 0.002790683996863663,
+ "warmup_s": 0.0,
+ "run_s": [
+  0.08092145691625774,
+  0.10198979498818517,
+  0.08110990608111024,
+  0.10123450600076467,
+  0.08158822194673121
+ ],
+ "run_s_median": 0.08158822194673121,
+ "run_s_q1": 0.08110990608111024,
+ "run_s_q3": 0.10123450600076467,
+ "run_s_iqr": 0.02012459991965443,
+ "throughput_neuron_steps_s": 12256671.07505907,
+ "ensemble_s": null,
+ "ensemble_mode": "not_run",
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "CPU-only NEST runs; no device memory"
+ },
+ "peak_host_rss_mb": 85.456,
+ "transfer_s": null,
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 257,
+   "I": 70
+  },
+  "mean_rate_hz": {
+   "E": 3.2125,
+   "I": 3.5
+  },
+  "total_spikes": 327,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 3.2125,
+  "valid": true,
+  "seed_E_rates_hz": [
+   2.9,
+   3.2125,
+   3.25,
+   3.1,
+   3.2125
+  ],
+  "mean_E_rate_seeds_hz": 3.1350000000000002,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz"
+ },
+ "env": {
+  "sha": "bba23e67d9af7fb7169272765927237d2f3226d1",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": null,
+  "jaxlib": null,
+  "jaxfne_version": null,
+  "device_string": "cpu",
+  "dtype": "float64",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "CE=round(0.1*NE), CI=round(0.1*NI) at each N; w_E=J=0.1mV, w_I=-gJ (g=4.5 point D); external drive pinned at N_REF rate (Cext=1000 independent nuext=9Hz trains per cell); delay 1.5ms recurrent, one-step floor on drive",
+ "lane_refs": {
+  "M1": "artifacts/etudes/papers/brunel2000/brunel2000_api.py",
+  "M2": "artifacts/etudes/papers/izhikevich2003/run_izh.py",
+  "M3": "n/a"
+ },
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "NEST kernel is float64; dtype records the request, device_used records the actual precision."
+ ],
+ "simulator": "nest",
+ "simulator_version": "3.10.0",
+ "codegen_target": "n/a (NEST exact C++ kernel)",
+ "parameters": [
+  {
+   "name": "J_mV",
+   "value": 0.1,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:32"
+  },
+  {
+   "name": "g,eta point D",
+   "value": [
+    4.5,
+    0.9
+   ],
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:48"
+  },
+  {
+   "name": "tau_ms",
+   "value": 20.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:35"
+  },
+  {
+   "name": "theta_mV",
+   "value": 20.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:36"
+  },
+  {
+   "name": "v_reset_mV",
+   "value": 10.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:37"
+  },
+  {
+   "name": "t_ref_ms",
+   "value": 2.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:63"
+  },
+  {
+   "name": "delay_ms",
+   "value": 1.5,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:33,151"
+  },
+  {
+   "name": "connectivity_p",
+   "value": 0.1,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:38"
+  },
+  {
+   "name": "nuthr_hz",
+   "value": 10.0,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:39"
+  },
+  {
+   "name": "E_FRACTION",
+   "value": 0.8,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:41"
+  },
+  {
+   "name": "N_REF",
+   "value": 12500,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:82"
+  },
+  {
+   "name": "w=J",
+   "value": null,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:121"
+  },
+  {
+   "name": "CE/CI fan-in",
+   "value": [
+    8,
+    2
+   ],
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:124-125"
+  },
+  {
+   "name": "external nuext",
+   "value": null,
+   "source": "artifacts/etudes/papers/brunel2000/brunel2000_api.py:165-166,179"
+  },
+  {
+   "name": "B1 Cext pin / scale rule",
+   "value": null,
+   "source": "artifacts/runs/benchmark/b1/b1_harness.py:52-56"
+  }
+ ],
+ "equations": {
+  "M1": "iaf_psc_delta C_m=250pF tau_m=20ms t_ref=2ms V_th=20mV V_reset=10mV E_L=0mV; recurrent fixed in-degree (CE, CI) weights w_E=+0.1mV w_I=-0.45mV delay 1.5ms; external 1000 independent 9 Hz poisson trains per cell (lane per-train Bernoulli), weight 0.1mV, delay one step; resolution 0.1ms."
+ },
+ "mismatch": [
+  {
+   "item": "drive delay floor",
+   "lane": "delay 0 on the external projection",
+   "here": "one-step delay (0.1 ms, NEST minimum)",
+   "action": "none; sub-step timing below resolution"
+  }
+ ],
+ "unavailable": [
+  {
+   "field": "ensemble_s",
+   "reason": "baselines run batch=1 only; no ensemble path"
+  },
+  {
+   "field": "peak_gpu_mem.peak_bytes_in_use",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_reserved",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.bytes_limit",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "peak_gpu_mem.raw",
+   "reason": "CPU-only runs; no device memory to report"
+  },
+  {
+   "field": "transfer_s",
+   "reason": "NEST runs keep arrays host-side; no host-device transfer exists"
+  },
+  {
+   "field": "env.jax",
+   "reason": "NEST baseline does not use JAX"
+  },
+  {
+   "field": "env.jaxlib",
+   "reason": "NEST baseline does not use JAX"
+  },
+  {
+   "field": "env.jaxfne_version",
+   "reason": "baseline process imports no jaxfne code"
+  },
+  {
+   "field": "compile_s",
+   "reason": "NEST has no codegen compile step; set to 0.0"
+  }
+ ],
+ "wall_s": 1.0187084674835205,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 1.4408578720176592,
+  "estimate_s": 0.6202907432196663,
+  "stop_threshold_s": 10.0,
+  "loadavg_before": [
+   32.66,
+   28.15,
+   16.93
+  ],
+  "loadavg_after": [
+   32.66,
+   28.15,
+   16.93
+  ]
+ }
+}

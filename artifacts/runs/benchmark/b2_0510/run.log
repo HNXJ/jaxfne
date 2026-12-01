@@ -1,0 +1,276 @@
+2026-11-30T15:46:16Z sha 28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05 estimates sha256 76565ddcae97f0fbd41b581cec6396635352de965fcd5531a9dd580eda13ae7b
+/home/hamm/.venvs/jaxfne/lib/python3.14/site-packages/jax/_src/numpy/array_methods.py:125: UserWarning: Explicitly requested dtype float64 requested in astype is not available, and will be truncated to dtype float32. To enable more dtypes, set the jax_enable_x64 configuration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return lax_numpy.astype(self, dtype, copy=copy, device=device)
+/home/hamm/.cache/claude-tmp/cl-scored-28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/jaxfne/emitters.py:1094: UserWarning: Explicitly requested dtype float64 requested in asarray is not available, and will be truncated to dtype float32. To enable more dtypes, set the jax_enable_x64 configuration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/smoke_jaxfne_M1_n100.json status=MEASURED
+2026-11-30T15:46:22Z smoke jaxfne rc=0
+........s                                                                [100%]WARNING    The object 'neurongroup' is getting deleted, but was never included in a network. This probably means that you did not store the object reference in a variable, or that the variable was not used to construct the network.
+The object was created here (most recent call only):
+  File '/home/hamm/.cache/claude-tmp/cl-scored-28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/artifacts/runs/benchmark/b1/b1_brian2.py', line 203, in _build_M1
+    g = NeuronGroup(n, model=eqs, threshold="v > V_th", reset="v = V_reset", [brian2.core.base.unused_brian_object]
+WARNING    The object 'synapses' is getting deleted, but was never included in a network. This probably means that you did not store the object reference in a variable, or that the variable was not used to construct the network.
+The object was created here (most recent call only):
+  File '/home/hamm/.cache/claude-tmp/cl-scored-28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/artifacts/runs/benchmark/b1/b1_brian2.py', line 223, in _build_M1
+    s = Synapses(g, g, model="W : volt", on_pre="v_post += W") [brian2.core.base.unused_brian_object]
+WARNING    The object 'synapses_1' is getting deleted, but was never included in a network. This probably means that you did not store the object reference in a variable, or that the variable was not used to construct the network.
+The object was created here (most recent call only):
+  File '/home/hamm/.cache/claude-tmp/cl-scored-28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/artifacts/runs/benchmark/b1/b1_brian2.py', line 223, in _build_M1
+    s = Synapses(g, g, model="W : volt", on_pre="v_post += W") [brian2.core.base.unused_brian_object]
+
+=============================== warnings summary ===============================
+artifacts/runs/benchmark/b1/test_b1_baselines.py::test_brian2_m1
+artifacts/runs/benchmark/b1/test_b1_baselines.py::test_brian2_m2
+  /home/hamm/.venvs/b3/lib/python3.14/site-packages/brian2/groups/group.py:1330: RuntimeWarning: overflow encountered in cast
+    if np.isnan(v).any() or (np.abs(v) > 1e50).any():
+
+artifacts/runs/benchmark/b1/test_b1_baselines.py::test_nest_m1
+  /home/hamm/.venvs/b3/lib/python3.14/site-packages/nest/lib/hl_api_helper.py:111: UserWarning:
+  GetStatus() is deprecated and will be removed in a future version of NEST. Instead of GetStatus(nrns|conns, args), use nrns|conns.get(args).
+
+artifacts/runs/benchmark/b1/test_b1_baselines.py::test_nest_m2
+  /home/hamm/.venvs/b3/lib/python3.14/site-packages/nest/lib/hl_api_helper.py:111: UserWarning:
+  SetStatus() is deprecated and will be removed in a future version of NEST. Instead of SetStatus(nrns|conns, args), use nrns|conns.set(args).
+
+artifacts/runs/benchmark/b1/test_b1_baselines.py::test_nest_m2_recurrent_jump_is_weight_times_dt
+  /home/hamm/.venvs/b3/lib/python3.14/site-packages/nest/lib/hl_api_helper.py:111: UserWarning:
+  Provided for backward compatibility only. Set `nest.verbosity = nest.VerbosityLevel.XYZ` instead.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+8 passed, 1 skipped, 5 warnings in 4.00s
+2026-11-30T15:46:28Z smoke baselines rc=0 (8 passed, 1 skipped, 5 warnings in 4.00s)
+2026-11-30T15:46:28Z waiting for idle host (load1 < 1.0 for 10 min); load1=9.81
+2026-11-30T20:21:32Z idle; jaxfne grid start; load=0.07 0.28 3.37 1/2228 2860639
+wrote plan /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/plan.json (396 cells)
+M3_N1_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_full.json status=MEASURED 
+M3_N1_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_reduced.json status=MEASURED 
+M3_N1_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_off.json status=MEASURED 
+M3_N1_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_full.json status=MEASURED 
+M3_N1_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_reduced.json status=MEASURED 
+M3_N1_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_off.json status=MEASURED 
+M3_N1_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_full.json status=MEASURED 
+M3_N1_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_reduced.json status=MEASURED 
+M3_N1_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_off.json status=MEASURED 
+M3_N1_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_full.json status=MEASURED 
+M3_N1_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_reduced.json status=MEASURED 
+M3_N1_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_off.json status=MEASURED 
+M3_N1_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_full.json status=MEASURED 
+M3_N1_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_reduced.json status=MEASURED 
+M3_N1_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_off.json status=MEASURED 
+M3_N1_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_full.json status=MEASURED 
+M3_N1_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_reduced.json status=MEASURED 
+M3_N1_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_off.json status=MEASURED 
+M3_N10_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_full.json status=MEASURED 
+M3_N10_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_reduced.json status=MEASURED 
+M3_N10_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_off.json status=MEASURED 
+M3_N10_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_full.json status=MEASURED 
+M3_N10_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_reduced.json status=MEASURED 
+M3_N10_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_off.json status=MEASURED 
+M3_N10_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_full.json status=MEASURED 
+M3_N10_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_reduced.json status=MEASURED 
+M3_N10_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_off.json status=MEASURED 
+M3_N10_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_full.json status=MEASURED 
+M3_N10_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_reduced.json status=MEASURED 
+M3_N10_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_off.json status=MEASURED 
+M3_N10_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_full.json status=MEASURED 
+M3_N10_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_reduced.json status=MEASURED 
+M3_N10_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_off.json status=MEASURED 
+M3_N10_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_full.json status=MEASURED 
+M3_N10_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_reduced.json status=MEASURED 
+M3_N10_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_off.json status=MEASURED 
+M1_N100_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N100_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_full.json status=MEASURED 
+M1_N100_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_reduced.json status=MEASURED 
+M1_N100_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_off.json status=MEASURED 
+M1_N100_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_full.json status=MEASURED 
+M1_N100_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_reduced.json status=MEASURED 
+M1_N100_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_off.json status=MEASURED 
+M1_N100_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_full.json status=MEASURED 
+M1_N100_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_reduced.json status=MEASURED 
+M1_N100_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_off.json status=MEASURED 
+M2_N100_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N100_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_full.json status=MEASURED 
+M2_N100_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_reduced.json status=MEASURED 
+M2_N100_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_off.json status=MEASURED 
+M2_N100_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_full.json status=MEASURED 
+M2_N100_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_reduced.json status=MEASURED 
+M2_N100_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_off.json status=MEASURED 
+M2_N100_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_full.json status=MEASURED 
+M2_N100_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_reduced.json status=MEASURED 
+M2_N100_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_off.json status=MEASURED 
+M3_N100_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_full.json status=MEASURED 
+M3_N100_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_reduced.json status=MEASURED 
+M3_N100_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_off.json status=MEASURED 
+M3_N100_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_full.json status=MEASURED 
+M3_N100_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_reduced.json status=MEASURED 
+M3_N100_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_off.json status=MEASURED 
+M3_N100_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_full.json status=MEASURED 
+M3_N100_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_reduced.json status=MEASURED 
+M3_N100_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_off.json status=MEASURED 
+M3_N100_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_full.json status=MEASURED 
+M3_N100_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_reduced.json status=MEASURED 
+M3_N100_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_off.json status=MEASURED 
+M3_N100_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_full.json status=MEASURED 
+M3_N100_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_reduced.json status=MEASURED 
+M3_N100_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_off.json status=MEASURED 
+M3_N100_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_full.json status=MEASURED 
+M3_N100_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_reduced.json status=MEASURED 
+M3_N100_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_off.json status=MEASURED 
+M1_N1000_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+driver stopped at M1_N1000_float32_cpu_B1_reduced: over stop threshold (65.3169 s > 60.3415 s; estimate 30.1707 s); ran=92 skipped=90 not_run=0 deferred=0
+2026-11-30T20:36:07Z jaxfne grid rc=1; load=20.89 9.45 5.39 14/3110 2906507
+stopped by a stopping rule
+2026-11-30T20:38:58Z resume (Hamm 2026-11-30, O-B2STOP); stopped receipt M1_N1000_float32_cpu_B1_reduced moved to stopped/ (not scored)
+2026-11-30T20:38:58Z waiting for idle host (load1 < 1.0 for 10 min); load1=25.10
+2026-11-30T20:49:19Z resume launcher stopped before the grid started (performance audit first)
+2026-11-30T21:09:52Z resume under amendment 6 at bba23e67d9af7fb7169272765927237d2f3226d1 (run dir of 28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05); waiting for idle host (load1 < 1.0 for 10 min); load1=1.58
+2026-11-30T22:22:36Z idle; jaxfne grid resume; load=0.26 0.52 6.01 1/962 3127256
+wrote plan /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/plan.json (396 cells)
+M1_N1000_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M1_N1000_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_full.json status=MEASURED 
+M1_N1000_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_reduced.json status=MEASURED 
+M1_N1000_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_off.json status=MEASURED 
+M1_N1000_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_full.json status=MEASURED 
+M1_N1000_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_reduced.json status=MEASURED 
+M1_N1000_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_off.json status=MEASURED 
+M1_N1000_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_full.json status=MEASURED 
+M1_N1000_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_reduced.json status=MEASURED 
+M1_N1000_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_off.json status=MEASURED 
+M2_N1000_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_full.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_reduced.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float32_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_off.json status=MEASURED onfiguration option or the JAX_ENABLE_X64 shell environment variable. See https://github.com/jax-ml/jax#current-gotchas for more.
+  return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+M2_N1000_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_full.json status=MEASURED 
+M2_N1000_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_reduced.json status=MEASURED 
+M2_N1000_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_off.json status=MEASURED 
+M2_N1000_float64_cpu_B8_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_full.json status=MEASURED 
+M2_N1000_float64_cpu_B8_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_reduced.json status=MEASURED 
+M2_N1000_float64_cpu_B8_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_off.json status=MEASURED 
+M2_N1000_float64_cpu_B32_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_full.json status=MEASURED 
+M2_N1000_float64_cpu_B32_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_reduced.json status=MEASURED 
+M2_N1000_float64_cpu_B32_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_off.json status=MEASURED 
+M1_N10000_float32_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_full.json status=MEASURED  but fundamentally you'll always be able to come up with an input program that takes a long time.
+
+If you'd like to file a bug, run with envvar XLA_FLAGS=--xla_dump_to=/tmp/foo and attach the results.
+M1_N10000_float32_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_reduced.json status=MEASURED  but fundamentally you'll always be able to come up with an input program that takes a long time.
+
+If you'd like to file a bug, run with envvar XLA_FLAGS=--xla_dump_to=/tmp/foo and attach the results.
+M1_N10000_float32_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_off.json status=MEASURED  but fundamentally you'll always be able to come up with an input program that takes a long time.
+
+If you'd like to file a bug, run with envvar XLA_FLAGS=--xla_dump_to=/tmp/foo and attach the results.
+M1_N10000_float64_cpu_B1_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_full.json status=MEASURED  but fundamentally you'll always be able to come up with an input program that takes a long time.
+
+If you'd like to file a bug, run with envvar XLA_FLAGS=--xla_dump_to=/tmp/foo and attach the results.
+M1_N10000_float64_cpu_B1_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_reduced.json status=MEASURED  but fundamentally you'll always be able to come up with an input program that takes a long time.
+
+If you'd like to file a bug, run with envvar XLA_FLAGS=--xla_dump_to=/tmp/foo and attach the results.
+M1_N10000_float64_cpu_B1_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_off.json status=MEASURED  but fundamentally you'll always be able to come up with an input program that takes a long time.
+
+If you'd like to file a bug, run with envvar XLA_FLAGS=--xla_dump_to=/tmp/foo and attach the results.
+driver done: ran=41 skipped=223 not_run=132 deferred=0
+2026-12-01T03:24:19Z jaxfne grid rc=0; load=35.03 25.01 13.92 33/1802 3438847
+2026-12-01T03:24:19Z baselines start; load=35.03 25.01 13.92 34/1802 3438851
+wrote plan /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/plan.json (35 cells)
+jaxley_M3_N1: rc=0 y_full", "status": "MEASURED", "simulator": "jaxley", "numerical_agreement": {"spike_counts": {"E": 67}, "mean_rate_hz": {"E": 67.0}, "total_spikes": 67, "n_steps": 10000}, "wall_s": 9.39367151260376} 
+jaxley_M3_N10: rc=0 ull", "status": "MEASURED", "simulator": "jaxley", "numerical_agreement": {"spike_counts": {"E": 670}, "mean_rate_hz": {"E": 67.0}, "total_spikes": 670, "n_steps": 10000}, "wall_s": 55.97114014625549} 
+brian2_M1_N100_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N100_full.json status=MEASURED 
+brian2_M1_N100_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N100_reduced.json status=MEASURED 
+brian2_M1_N100_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N100_off.json status=MEASURED 
+brian2_M2_N100_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M2_N100_full.json status=MEASURED e array([6.42823175, 2.57971257, 7.87530804, ..., 2.        , 2.        ,
+       2.        ], shape=(100,)). The internal variable will be used. [brian2.groups.group.Group.resolve.resolution_conflict]
+brian2_M2_N100_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M2_N100_reduced.json status=MEASURED e array([6.42823175, 2.57971257, 7.87530804, ..., 2.        , 2.        ,
+       2.        ], shape=(100,)). The internal variable will be used. [brian2.groups.group.Group.resolve.resolution_conflict]
+brian2_M2_N100_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M2_N100_off.json status=MEASURED e array([6.42823175, 2.57971257, 7.87530804, ..., 2.        , 2.        ,
+       2.        ], shape=(100,)). The internal variable will be used. [brian2.groups.group.Group.resolve.resolution_conflict]
+nest_M1_N100: rc=0 SURED", "simulator": "nest", "numerical_agreement": {"spike_counts": {"E": 257, "I": 70}, "mean_rate_hz": {"E": 3.2125, "I": 3.5}, "total_spikes": 327, "n_steps": 10000}, "wall_s": 1.0187084674835205} 4/site-packages/nest/lib/hl_api_helper.py:111: UserWarning:
+GetStatus() is deprecated and will be removed in a future version of NEST. Instead of GetStatus(nrns|conns, args), use nrns|conns.get(args).
+nest_M2_N100: rc=0 EASURED", "simulator": "nest", "numerical_agreement": {"spike_counts": {"E": 494, "I": 68}, "mean_rate_hz": {"E": 6.175, "I": 3.4}, "total_spikes": 562, "n_steps": 10000}, "wall_s": 1.359391450881958}  previously obtained using 'GetConnections' are now invalid.
+[WARNING] [2026-11-30 21:27:05] New connections created, connection descriptors previously obtained using 'GetConnections' are now invalid.
+jaxley_M3_N100: rc=0 , "status": "MEASURED", "simulator": "jaxley", "numerical_agreement": {"spike_counts": {"E": 6701}, "mean_rate_hz": {"E": 67.01}, "total_spikes": 6701, "n_steps": 10000}, "wall_s": 411.98746967315674} 
+brian2_M1_N1000_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N1000_full.json status=MEASURED 
+brian2_M1_N1000_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N1000_reduced.json status=MEASURED 
+brian2_M1_N1000_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N1000_off.json status=MEASURED 
+brian2_M2_N1000_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M2_N1000_full.json status=MEASURED  array([6.42823175, 2.57971257, 7.87530804, ..., 2.        , 2.        ,
+       2.        ], shape=(1000,)). The internal variable will be used. [brian2.groups.group.Group.resolve.resolution_conflict]
+brian2_M2_N1000_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M2_N1000_reduced.json status=MEASURED  array([6.42823175, 2.57971257, 7.87530804, ..., 2.        , 2.        ,
+       2.        ], shape=(1000,)). The internal variable will be used. [brian2.groups.group.Group.resolve.resolution_conflict]
+brian2_M2_N1000_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M2_N1000_off.json status=MEASURED  array([6.42823175, 2.57971257, 7.87530804, ..., 2.        , 2.        ,
+       2.        ], shape=(1000,)). The internal variable will be used. [brian2.groups.group.Group.resolve.resolution_conflict]
+nest_M1_N1000: rc=0 ", "simulator": "nest", "numerical_agreement": {"spike_counts": {"E": 2851, "I": 715}, "mean_rate_hz": {"E": 3.56375, "I": 3.575}, "total_spikes": 3566, "n_steps": 10000}, "wall_s": 2.928541898727417} 4/site-packages/nest/lib/hl_api_helper.py:111: UserWarning:
+GetStatus() is deprecated and will be removed in a future version of NEST. Instead of GetStatus(nrns|conns, args), use nrns|conns.get(args).
+nest_M2_N1000: rc=0 ED", "simulator": "nest", "numerical_agreement": {"spike_counts": {"E": 5244, "I": 718}, "mean_rate_hz": {"E": 6.555, "I": 3.59}, "total_spikes": 5962, "n_steps": 10000}, "wall_s": 11.535789489746094}  previously obtained using 'GetConnections' are now invalid.
+[WARNING] [2026-11-30 21:35:28] New connections created, connection descriptors previously obtained using 'GetConnections' are now invalid.
+brian2_M1_N10000_full: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N10000_full.json status=MEASURED 
+brian2_M1_N10000_reduced: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N10000_reduced.json status=MEASURED 
+brian2_M1_N10000_off: rc=0 wrote /mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/baselines/brian2_M1_N10000_off.json status=MEASURED 
+nest_M1_N10000: rc=0 imulator": "nest", "numerical_agreement": {"spike_counts": {"E": 42539, "I": 10762}, "mean_rate_hz": {"E": 5.317375, "I": 5.381}, "total_spikes": 53301, "n_steps": 10000}, "wall_s": 67.35254311561584} 4/site-packages/nest/lib/hl_api_helper.py:111: UserWarning:
+GetStatus() is deprecated and will be removed in a future version of NEST. Instead of GetStatus(nrns|conns, args), use nrns|conns.get(args).
+driver done: ran=23 skipped=0 not_run=12 deferred=0
+2026-12-01T03:39:03Z baselines rc=0; load=1.23 10.96 15.77 1/1721 3443761
+2026-12-01T03:39:03Z validity rc=0 (validity: receipts=155 VALID=155 INVALID=0 UNKNOWN=0)

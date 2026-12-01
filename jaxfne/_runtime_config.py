@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+import numbers
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -17,6 +18,13 @@ import jax
 import jax.numpy as jnp
 
 _ALLOWED_SYNAPTIC_KERNELS = ("exponential", "receptor_exponential")
+# auto: simulate selects the backend the engaged model rules need (ISSUE_LOG P-062).
+ALLOWED_RECURRENT_BACKENDS = ("auto", "dense", "edge_list")
+
+
+def check_recurrent_backend(value: object) -> None:
+    if value not in ALLOWED_RECURRENT_BACKENDS:
+        raise ValueError(f"recurrent_backend must be one of {ALLOWED_RECURRENT_BACKENDS}; got {value!r}")
 _ALLOWED_DTYPES = ("float32", "float64", "bfloat16")
 
 
@@ -79,7 +87,10 @@ class RuntimeConfig:
     precision: str = "default"  # "default" | "high"
     seed: int = 0
     n_steps: int = 0
-    recurrent_backend: str = "dense"  # "dense" | "edge_list"
+    recurrent_backend: str = "auto"  # "auto" | "dense" | "edge_list"
+    # "all_edges" | "event": AdEx delayed-edge delivery (jaxfne.emitters_adex.simulate_adex);
+    # "event" sums only the spiking sources' out-edges and is refused on every other route.
+    edge_delivery: str = "all_edges"
     synaptic_kernel: str = "exponential"  # "exponential" | "receptor_exponential"
     recompilation_guard: str = "warning"  # "warning" | "exception" | "off"
     enable_homeostasis: bool = False  # Enable per-neuron homeostatic resource
@@ -102,8 +113,13 @@ class RuntimeConfig:
         "gamma": 0.0, "delta": 0.0, "C_spike": 0.0, "K_ctrl": 0.0,
         "barrier_c": 0.0, "barrier_d": 0.0,
         "h_state_dim": 1, "h_state_readout": None, "h_state_coupling": None,
-    })  # All income/spending/control gains default to 0.0 -- the documented
-    # null control (H_i pinned at 1.0, weight term identically zero).
+    })  # K_HDP=1.0 scales the weight term only; it does not drive H. The
+    # income/spending/control gains default to 0.0, so H_i holds its seed (1.0
+    # unless with_hdp_initial_state(H0=...) sets it; see
+    # test_null_controller_gains_hold_h_at_its_seed_under_rbd in
+    # tests/test_hdp_dispatch.py).
+    # With H uniform at 1.0 the signed_linear basis H_post - H_pre is 0, so the
+    # weight term is zero for any K_HDP.
     # P-052: spike-threshold surrogate gradient; realized on the dense Izhikevich
     # default-order route only (sigmoid_beta), refused on every other route.
     surrogate: Optional["SurrogateConfig"] = None
@@ -113,10 +129,15 @@ class RuntimeConfig:
     x64_enabled: Optional[bool] = None
 
     def __post_init__(self) -> None:
+        check_recurrent_backend(self.recurrent_backend)
         if self.synaptic_kernel not in _ALLOWED_SYNAPTIC_KERNELS:
             raise ValueError(
                 f"synaptic_kernel must be one of {_ALLOWED_SYNAPTIC_KERNELS}; "
                 f"got {self.synaptic_kernel!r}"
+            )
+        if self.edge_delivery not in ("all_edges", "event"):
+            raise ValueError(
+                f"edge_delivery must be 'all_edges' or 'event'; got {self.edge_delivery!r}"
             )
         if self.recompilation_guard not in {"warning", "exception", "off"}:
             raise ValueError(
@@ -391,6 +412,21 @@ def _require_backend_available(backend: Optional[str]) -> None:
             "Use backend='auto' or backend='cpu', or run where the "
             f"{backend!r} device exists"
         )
+
+
+def refuse_float64_without_x64(dtype) -> None:
+    """Raise when ``dtype`` is ``"float64"`` and JAX x64 is not enabled."""
+    if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
+        raise ValueError(
+            "dtype='float64' requested but JAX x64 is not enabled -- call "
+            'jax.config.update("jax_enable_x64", True) before creating any array '
+            "in this process; refusing to silently build float32"
+        )
+
+
+def is_real_scalar(value) -> bool:
+    """True for a real number that is not a bool."""
+    return isinstance(value, numbers.Real) and not isinstance(value, bool)
 
 
 def _jaxlib_version() -> str:

@@ -7,6 +7,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -68,6 +69,8 @@ class FrozenE4Trajectory:
     identity_map: list[dict[str, Any]]
     time_ms: np.ndarray
     cause_hashes: dict[str, str]
+    # P-066: column height for mm positions; None for legacy fraction positions.
+    column_height_mm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +142,9 @@ def freeze_e3_trajectory(
         identity_map=identity_map,
         time_ms=time_ms,
         cause_hashes=cause_hashes,
+        column_height_mm=(
+            float(model.params["column_height_mm"]) if "column_height_mm" in model.params else None
+        ),
     )
 
 
@@ -156,7 +162,7 @@ def run_e4_neural_only(
 
 def materialize_phi_ref(traj: FrozenE4Trajectory, spec: dict[str, Any] | None = None):
     spec = spec or load_e4_spec()
-    params = _field_params(spec, "lfp_ref")
+    params = {**_field_params(spec, "lfp_ref"), "column_height_mm": traj.column_height_mm}
     return project_laminar_sources(
         jnp.asarray(traj.Q, dtype=jnp.float32),
         jnp.asarray(traj.positions, dtype=jnp.float32),
@@ -302,7 +308,7 @@ def verify_zero_source_operators(
     spec: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     spec = spec or load_e4_spec()
-    params = _field_params(spec, "lfp_ref")
+    params = {**_field_params(spec, "lfp_ref"), "column_height_mm": traj.column_height_mm}
     zero_field = project_laminar_sources(
         jnp.zeros_like(jnp.asarray(traj.Q, dtype=jnp.float32)),
         jnp.asarray(traj.positions, dtype=jnp.float32),
@@ -323,31 +329,97 @@ def verify_zero_source_operators(
     return {"passed": passed, "checks": checks}
 
 
+_U32 = 2.0**-24  # float32 unit roundoff
+_U64 = 2.0**-53  # float64 unit roundoff
+LINEARITY_SOURCE_SEED = 20261125
+LINEARITY_SCALE = -0.75  # negative, so F(|q|) fails; exact in binary, so a*q rounds once and a*F is exact in float64
+
+
+def _f64(x) -> np.ndarray:
+    return np.asarray(x).astype(np.float64)  # float32 -> float64 is exact
+
+
+def _excess(diff: np.ndarray, bound: np.ndarray) -> float:
+    """max diff / bound over elements with bound > 0; inf if any value is nonfinite or diff is nonzero where
+    bound is zero (a NaN must not drop out of the max)."""
+    if not (np.all(np.isfinite(diff)) and np.all(np.isfinite(bound))) or np.any(diff[bound == 0] != 0):
+        return float("inf")
+    pos = bound > 0
+    return float(np.max(diff[pos] / bound[pos])) if pos.any() else float("inf")
+
+
+def _additivity_excess(op, q1, q2) -> float:
+    """max |op(q1 + q2) - op(q1) - op(q2)| / B for op(q) = q @ K.T run in float32; <= 1 is additive to rounding.
+
+    B = gamma_N (|q12| + |q1| + |q2|) |K|^T + u |q1 + q2| |K|^T + 2 u64 (|f12| + |f1| + |f2|), q12 the float32
+    sum: three length-N dot products (Higham, Accuracy and Stability, Lemma 3.1), one rounded sum, and the
+    float64 differences. Derived from the operator form, not from observed errors.
+    """
+    q12 = q1 + q2
+    f12, f1, f2 = op(q12), op(q1), op(q2)
+    if not all(np.array_equal(np.asarray(f.kernel), np.asarray(f1.kernel)) for f in (f12, f2)):
+        return float("inf")  # a kernel that depends on q is not a linear operator
+    k = np.abs(_f64(f1.kernel))
+    gamma = k.shape[1] * _U32 / (1 - k.shape[1] * _U32)
+    a1, a2, a12 = _f64(q1), _f64(q2), _f64(q12)
+    p12, p1, p2 = _f64(f12.phi_e_proxy), _f64(f1.phi_e_proxy), _f64(f2.phi_e_proxy)
+    bound = (gamma * (np.abs(a12) + np.abs(a1) + np.abs(a2)) @ k.T + _U32 * np.abs(a1 + a2) @ k.T
+             + 2 * _U64 * (np.abs(p12) + np.abs(p1) + np.abs(p2)))
+    return _excess(np.abs(p12 - p1 - p2), bound)
+
+
+def _homogeneity_excess(op, q, a: float) -> float:
+    """max |op(a q) - a op(q)| / B for op(q) = q @ K.T run in float32, a exact in binary; <= 1 is homogeneous.
+
+    B = u |a q| |K|^T + gamma_N (|fl(a q)| + |a| |q|) |K|^T + 2 u64 (|f_a| + |a f|): one rounded scaling, two
+    length-N dot products (Higham Lemma 3.1), and the float64 difference.
+    """
+    qa = jnp.asarray(a, dtype=q.dtype) * q
+    fa, f = op(qa), op(q)
+    if not np.array_equal(np.asarray(fa.kernel), np.asarray(f.kernel)):
+        return float("inf")
+    k = np.abs(_f64(f.kernel))
+    gamma = k.shape[1] * _U32 / (1 - k.shape[1] * _U32)
+    aq, aqa = np.abs(a * _f64(q)), np.abs(_f64(qa))
+    pa, pf = _f64(fa.phi_e_proxy), a * _f64(f.phi_e_proxy)
+    bound = (_U32 * aq @ k.T + gamma * (aqa + abs(a) * np.abs(_f64(q))) @ k.T
+             + 2 * _U64 * (np.abs(pa) + np.abs(pf)))
+    return _excess(np.abs(pa - pf), bound)
+
+
 def verify_field_linearity(
     traj: FrozenE4Trajectory,
     *,
     spec: dict[str, Any] | None = None,
-    coeff_a: float = 0.6,
-    coeff_b: float = 0.4,
 ) -> dict[str, Any]:
+    """G6: additivity on Q and a seeded independent source, and homogeneity at a negative scale (P-071).
+
+    Each check passes when its excess over the float32 rounding bound is <= 1. Homogeneity alone with a
+    positive scale passes a positively homogeneous nonlinearity such as F(|q|); the negative scale and the
+    independent source each reject it.
+    """
     spec = spec or load_e4_spec()
-    params = _field_params(spec, "lfp_ref")
+    params = {**_field_params(spec, "lfp_ref"), "column_height_mm": traj.column_height_mm}
     Q = jnp.asarray(traj.Q, dtype=jnp.float32)
     pos = jnp.asarray(traj.positions, dtype=jnp.float32)
-    Q1 = 0.7 * Q
-    Q2 = 0.3 * Q
-    combo = coeff_a * Q1 + coeff_b * Q2
-    F_combo = project_laminar_sources(combo, pos, **params)
-    F1 = project_laminar_sources(Q1, pos, **params)
-    F2 = project_laminar_sources(Q2, pos, **params)
-    lhs = np.asarray(F_combo.phi_e_proxy)
-    rhs = coeff_a * np.asarray(F1.phi_e_proxy) + coeff_b * np.asarray(F2.phi_e_proxy)
-    err = float(np.max(np.abs(lhs - rhs)))
+    rng = np.random.default_rng(LINEARITY_SOURCE_SEED)
+    Q2 = jnp.asarray(rng.standard_normal(Q.shape) * float(jnp.std(Q)), dtype=jnp.float32)
+    corr = float(np.corrcoef(np.ravel(Q), np.ravel(Q2))[0, 1])
+    op = lambda q: project_laminar_sources(q, pos, **params)  # noqa: E731
+    # The bounds assume IEEE float32 products; a GPU default of TF32 (unit roundoff 2^-11) would false-fail.
+    with jax.default_matmul_precision("highest"):
+        add = _additivity_excess(op, Q, Q2)
+        hom = _homogeneity_excess(op, Q, LINEARITY_SCALE)
+    independent = bool(np.isfinite(corr) and abs(corr) < 0.1)
     return {
-        "passed": err < 1e-4,
-        "max_abs_superposition_error": err,
+        "passed": bool(independent and add <= 1.0 and hom <= 1.0),
+        "additivity_excess": add,
+        "homogeneity_excess": hom,
+        "homogeneity_scale": LINEARITY_SCALE,
+        "independent_source_seed": LINEARITY_SOURCE_SEED,
+        "independent_source_correlation": corr,
         "operator": "project_laminar_sources",
-        "tolerance": "float32_superposition",
+        "tolerance": "float32_rounding_bound_excess_le_1",
     }
 
 

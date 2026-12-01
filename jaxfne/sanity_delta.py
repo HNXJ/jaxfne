@@ -28,6 +28,7 @@ import jax.numpy as jnp
 import jax.random as jr
 import numpy as np
 from . import sanity_runtime
+from ._signals import _grid_step_index
 from ._config import clamp_truth_gate_metadata
 
 _CANONICAL_HIERARCHY = (("V1a", "V4"), ("V1b", "V4"), ("V4", "MT"), ("MT", "PFC"))
@@ -144,7 +145,7 @@ class SanityDeltaConfig:
 
         Returns: SanityDeltaModel wrapping compiled network state.
         """
-        n_steps = int(self.duration_ms / self.dt_ms)
+        n_steps = _grid_step_index(self.duration_ms, self.dt_ms)
         n_neurons = len(self.areas) * self.neurons_per_area
 
         W = sanity_runtime._build_weight_matrix(n_neurons)
@@ -226,7 +227,7 @@ class SanityDeltaModel:
         history_ms: float = 1000.0,
     ) -> BackupState:
         """Initialize resumable backup state with ring buffer."""
-        history_steps = int(history_ms / self.config.dt_ms)
+        history_steps = _grid_step_index(history_ms, self.config.dt_ms)
         return BackupState(
             paradigm=paradigm,
             time_ms=0.0,
@@ -300,7 +301,7 @@ class SanityDeltaModel:
             synapse_out = np.zeros((n_steps, n_neurons))
 
             v, u, s, W, start_ms = sanity_runtime._restore_runtime_state(backup)
-            start_step = int(start_ms / dt_ms)
+            start_step = _grid_step_index(start_ms, dt_ms)
             if start_step > 0:
                 history_steps = min(start_step, backup.history_buffer.shape[0])
                 if history_steps > 0:
@@ -317,8 +318,8 @@ class SanityDeltaModel:
             inhibitory_modified = False
 
             for seg in schedule["segments"]:
-                seg_start = int(seg["start_ms"] / dt_ms)
-                seg_end = int(seg["end_ms"] / dt_ms)
+                seg_start = _grid_step_index(seg["start_ms"], dt_ms)
+                seg_end = _grid_step_index(seg["end_ms"], dt_ms)
                 seg_start = min(seg_start, n_steps)
                 seg_end = min(seg_end, n_steps)
                 
@@ -545,7 +546,7 @@ class BehaviorGate:
 
         Returns: (gate_pass, report_dict)
         """
-        window_steps = int(self.window_ms / dt_ms)
+        window_steps = _grid_step_index(self.window_ms, dt_ms)
         if spikes.shape[0] < window_steps:
             return False, {"status": "window_too_short"}
 
@@ -664,7 +665,7 @@ class TaskEpisode:
                 start_ms = seg["start_ms"]
                 break
 
-        step_idx = int(start_ms / self.config.dt_ms)
+        step_idx = _grid_step_index(start_ms, self.config.dt_ms)
         history = self.vm[:step_idx]
 
         # Extract exact carry-in state at step_idx - 1
@@ -769,9 +770,9 @@ class TaskEpisode:
                         break
             if start_ms is None:
                 # No segment qualified (e.g. a very short custom duration) --
-                # fall back to 0.0 rather than crash on int(None / dt_ms).
+                # fall back to 0.0 rather than crash on a None start time.
                 start_ms = 0.0
-            step_idx = int(start_ms / self.config.dt_ms)
+            step_idx = _grid_step_index(start_ms, self.config.dt_ms)
             if step_idx < len(self.vm):
                 resumed = self.resume(from_segment=seg_id)
                 backup_resume_report = sanity_runtime._compare_backup_resume(self, resumed, step_idx, seg_id)
@@ -882,9 +883,9 @@ class TaskEpisode:
                                 break
                     if start_ms is None:
                         # No segment qualified (e.g. a very short custom duration) --
-                        # fall back to 0.0 rather than crash on int(None / dt_ms).
+                        # fall back to 0.0 rather than crash on a None start time.
                         start_ms = 0.0
-                    step_idx = int(start_ms / self.config.dt_ms)
+                    step_idx = _grid_step_index(start_ms, self.config.dt_ms)
                     if step_idx < len(self.vm):
                         resumed = self.resume(from_segment=seg_id)
                         diff = float(jnp.mean(jnp.abs(self.vm[step_idx:] - resumed.vm[step_idx:])))
@@ -895,7 +896,7 @@ class TaskEpisode:
                     results[check] = True
             elif check == "proxy_safe_readout_names":
                 # Ensure readouts do not contain forbidden '_like' name
-                results[check] = all("_like" not in k for k in self.source_terms.keys())
+                results[check] = all("_like" not in k for k in self.source_terms)
             elif check == "truth_gates_preserved":
                 results[check] = (
                     self.config.claim_level == "computational_scaffold"

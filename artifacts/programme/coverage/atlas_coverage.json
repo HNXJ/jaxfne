@@ -439,7 +439,7 @@
    "capability": "JDNA development at 20-area scale",
    "release": "0.5.5",
    "candidate": false,
-   "evidence": "artifacts/publication/atlas/AT-10-N20/baseline/manifest.json",
+   "evidence": "artifacts/publication/atlas/v0.5.10/AT-10-N20/baseline/manifest.json",
    "state": "VALIDATED"
   },
   {

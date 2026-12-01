@@ -1,5 +1,10 @@
 """Experimental PDE field solvers for jaxfne."""
 
+import hashlib
+import hmac
+import json
+import os
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -9,6 +14,65 @@ from typing import Any, Mapping, Sequence, Tuple, Dict
 # Scale-blind by construction (relative proxy fields have no absolute scale);
 # revisit with a relative tolerance if a calibrated solver ever lands.
 RESIDUAL_NORM_TOL = 1e-3
+
+# P-077 (Hamm 2026-11-29): each manifest experimental_poisson_1d returns carries an HMAC receipt under a key that
+# lives only in this process. It binds the producer, configuration, input and output hashes and the reported
+# status. A hand-written manifest, one edited after the solve, or one from another process does not verify.
+_RECEIPT_KEY = os.urandom(32)
+_RECEIPT_KIND = "hmac-sha256/process-local"
+_RECEIPT_REQUIRED = ("producer", "producer_version", "dx", "n_nodes", "sources_sha256", "conductivity_sha256",
+                     "phi_sha256", "residual_sha256", "field_solver_status", "boundary_condition", "gauge_choice",
+                     "residual_norm", "convergence_status", "precision")
+
+
+def _array_sha256(x: Any) -> str:
+    """sha256 of an array's shape and float64 values (float32 -> float64 is exact, so either copy hashes alike)."""
+    a = np.ascontiguousarray(np.asarray(x, dtype=np.float64))
+    return hashlib.sha256(repr(a.shape).encode() + a.tobytes()).hexdigest()
+
+
+def _receipt_digest(manifest: Mapping[str, Any], keys: Sequence[str]) -> str:
+    payload = json.dumps({k: manifest.get(k) for k in keys}, sort_keys=True)
+    return hmac.new(_RECEIPT_KEY, payload.encode(), hashlib.sha256).hexdigest()
+
+
+def _sign_manifest(manifest: Dict[str, Any], *, dx: float, sources: Any, conductivity: Any, phi: Any,
+                   residual: Any) -> None:
+    from .._model import _JAXFNE_VERSION
+
+    manifest.update({
+        "producer": "jaxfne.fields.solvers.experimental_poisson_1d",
+        "producer_version": _JAXFNE_VERSION,
+        "dx": float(dx),
+        "n_nodes": int(np.shape(sources)[0]),
+        "sources_sha256": _array_sha256(sources),
+        "conductivity_sha256": _array_sha256(conductivity),
+        "phi_sha256": _array_sha256(phi),
+        "residual_sha256": _array_sha256(residual),
+    })
+    keys = sorted(manifest)
+    manifest["receipt"] = {"kind": _RECEIPT_KIND, "signed_keys": keys, "digest": _receipt_digest(manifest, keys)}
+
+
+def poisson_manifest_provenance(manifest: Any, phi: Any) -> str:
+    """``"VERIFIED"`` iff ``manifest`` carries this process's experimental_poisson_1d receipt, its signed fields
+    are unchanged, and ``phi`` has the values and shape the receipt binds; else ``"UNKNOWN"``. Keys added after
+    the solve (the neuron-table bridge's bins) are not signed."""
+    receipt = manifest.get("receipt") if isinstance(manifest, Mapping) else None
+    if not isinstance(receipt, Mapping) or receipt.get("kind") != _RECEIPT_KIND:
+        return "UNKNOWN"
+    keys = receipt.get("signed_keys")
+    if not isinstance(keys, list) or not set(_RECEIPT_REQUIRED) <= set(keys) or "receipt" in keys:
+        return "UNKNOWN"
+    if not hmac.compare_digest(str(receipt.get("digest")), _receipt_digest(manifest, keys)):
+        return "UNKNOWN"
+    if phi is None:
+        return "UNKNOWN"
+    try:
+        phi_hash = _array_sha256(phi)
+    except (TypeError, ValueError):
+        return "UNKNOWN"
+    return "VERIFIED" if phi_hash == manifest.get("phi_sha256") else "UNKNOWN"
 
 def experimental_poisson_1d(
     sources: jax.Array,
@@ -31,13 +95,16 @@ def experimental_poisson_1d(
     ``d/dx(sigma(x) dphi/dx)``, not a per-node conductivity, which would be
     ambiguous at a node sitting exactly on a layer boundary):
     ``[sigma_{i+1/2}(phi_{i+1}-phi_i) - sigma_{i-1/2}(phi_i-phi_{i-1})] / dx**2``.
-    Passing a scalar reduces to exactly the original uniform-conductivity
-    matrix (verified in tests/test_experimental_poisson_1d_layered.py) --
-    zero behavior change for every existing caller.
+    Passing a scalar gives the same matrix as the uniform-conductivity
+    formulation, up to rounding (the two branches build it in a different
+    order); the solutions agree within atol 1e-4 (verified in
+    tests/test_experimental_poisson_1d_layered.py). The float32 refinement
+    step (P-073) applies to both forms and changes float32 outputs for every
+    caller.
 
     KNOWN LIMITATION (float32 dense ``lstsq``, both conductivity paths): an
     observed conditioning failure, not a universal grid-size law. The
-    2026-07-18 sweep recorded in
+    2026-07-18 sweep (before the P-073 refinement) recorded in
     ``tests/test_experimental_poisson_1d_convergence.py`` has residual_norm
     about 1e-3 at N=161 and a failed solve at N=321; the live test still
     requires N=321 to report ``convergence_status="failed"`` with
@@ -46,6 +113,16 @@ def experimental_poisson_1d(
     check in that file. ``precision="float64"`` with x64 enabled converges
     at N=300 there, so the failure is this float32 dense solve, not every
     solve of this size.
+
+    float32 refinement (P-073): the float32 solve takes one iterative-refinement
+    step on the same min-norm ``lstsq``. On the layered fixture, for N<=201 it
+    lowers the residual on both CPU and GPU, and it does not increase the
+    forward error against the exact discrete solution (it lowers it at N=81 on
+    both). On the layered fixture, above N~240 it changes nothing: the rank
+    truncation remains and the solve still reports ``"failed"``. On the uniform
+    branch it does change results: GPU forward error at N=41 rises from 3.9e-6
+    to 4.2e-6, and the N=241 status flips to converged. Status is a residual
+    gate: it does not by itself establish forward accuracy.
 
     Parameters
     ----------
@@ -62,9 +139,9 @@ def experimental_poisson_1d(
         Gauge choice.
     precision : str, default "float32"
         Numerical dtype for the assembly + solve. The default ``"float32"``
-        is the original, unchanged behavior (bit-identical to every prior
-        caller -- see tests/test_experimental_poisson_1d_layered.py's
-        ``test_original_smoke_case_unchanged``). Pass ``"float64"`` to opt
+        applies one iterative-refinement step (P-073), so its outputs differ
+        from the pre-P-073 solve at float32 rounding and refinement scale.
+        Pass ``"float64"`` to opt
         into the real double-precision solve path that resolves the
         float32 convergence ceiling documented above (float64 converges
         cleanly at every N up to 500 with the identical dense-Laplacian +
@@ -92,6 +169,15 @@ def experimental_poisson_1d(
     if precision not in ("float32", "float64"):
         raise ValueError(
             f"precision must be 'float32' or 'float64', got {precision!r}"
+        )
+    # P-070: boundary and gauge are not consumed by the assembly or the lstsq gauge; refuse, do not record only.
+    if boundary != "mean_zero_neumann":
+        raise ValueError(
+            f"boundary must be 'mean_zero_neumann' (the only supported boundary), got {boundary!r}"
+        )
+    if gauge != "mean_zero":
+        raise ValueError(
+            f"gauge must be 'mean_zero' (the only supported gauge), got {gauge!r}"
         )
     if precision == "float64" and not jax.config.jax_enable_x64:
         raise ValueError(
@@ -133,6 +219,10 @@ def experimental_poisson_1d(
 
     # Solve minimal norm (which satisfies mean-zero gauge)
     phi, _, _, _ = jnp.linalg.lstsq(A, b)
+    if solve_dtype == jnp.float32:
+        # One float32 iterative-refinement step on the same min-norm lstsq (P-073):
+        # the correction solves A dphi = b - A phi, so the gauge and rank cut are unchanged.
+        phi = phi + jnp.linalg.lstsq(A, b - A @ phi)[0]
 
     residual = A @ phi - b
     residual_norm = float(jnp.linalg.norm(residual))
@@ -153,6 +243,7 @@ def experimental_poisson_1d(
         "layered_conductivity": bool(layered),
         "precision": precision,
     }
+    _sign_manifest(manifest, dx=dx, sources=sources_jnp, conductivity=cond_arr, phi=phi, residual=residual)
 
     return phi, residual, manifest
 

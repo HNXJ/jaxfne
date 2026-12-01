@@ -13,8 +13,8 @@ The runtime module provides configuration objects for controlling JAX execution 
 ```python
 jaxfne.RuntimeConfig(
     backend="auto", dtype="float32", jit=False, vmap=False,
-    precision="default", seed=0, n_steps=0, recurrent_backend="dense",
-    synaptic_kernel="exponential", recompilation_guard="warning",
+    precision="default", seed=0, n_steps=0, recurrent_backend="auto",
+    edge_delivery="all_edges", synaptic_kernel="exponential", recompilation_guard="warning",
     enable_homeostasis=False, homeostasis_params={...},
     enable_hdp=False, hdp_params={...},
     device_type=None, dtype_primary=None, x64_enabled=None,
@@ -38,9 +38,23 @@ requested and actual dtype policy.
   `Simulation.with_seed(s)` reseeds both.
 - `n_steps` (int): default `0`; nested in a `Simulation`, `0` or the
   Simulation's step count, otherwise it raises
-- `recurrent_backend` (str): `"dense"` | `"edge_list"`
+- `recurrent_backend` (str): `"auto"` (default) | `"dense"` | `"edge_list"`; any other value
+  raises. `"auto"` runs edge_list under homeostasis, an engaged HDP rule, edges held only in
+  `params["edge_list"]`, the receptor kernel, `connections()` rule edges, finite edge delays and
+  full-state continuation, and dense otherwise; an explicit value the run cannot honour raises.
+  An explicit `"auto"` is the default: it defers to a model-level
+  `runtime(recurrent_backend="dense")`, which raises under homeostasis or an HDP rule; request
+  `"edge_list"` to override that model-level choice.
+  Run metadata `recurrent_backend` records the backend that ran; the runtime report keeps the
+  requested value.
+- `edge_delivery` (str): `"all_edges"` (default) | `"event"`; AdEx `Model.simulate` only, refused
+  elsewhere. `"event"` sums each step's delayed-edge arrivals over the out-edges of the cells that
+  spiked one delay earlier (capacity tiers, the all-edges sum when a step overflows them), so a step
+  costs about (spiking sources) x (max out-degree) instead of the edge count. When the edge list is
+  sorted by presynaptic cell within each target (`metadata["edge_delivery"]["order_exact"]`), the
+  run is bit-identical to `"all_edges"` on CPU; otherwise per-target sums may differ by rounding.
 - `synaptic_kernel` (str): `"exponential"` | `"receptor_exponential"`
-  (`"receptor_exponential"` requires `recurrent_backend="edge_list"`)
+  (`"receptor_exponential"` runs on edge_list; an explicit `"dense"` with it raises)
 - `recompilation_guard` (str): `"warning"` | `"exception"` | `"off"`
 - `enable_homeostasis` (bool): per-neuron activity-trace feedback, default `False`
 - `homeostasis_params` (dict): `{r_star, tau_r_ms, alpha, k_gain, g_min, g_max, r_max}`; `k_gain=0` disables
@@ -139,7 +153,7 @@ model = jtfne.construct(cfg)
 signals = jtfne.simulate(model, seed=7)
 ```
 
-**Property:** With same seed and configuration, simulations produce identical outputs (bitwise reproducible on same hardware/JAX version).
+**Property (CPU, the 0.5.10 acceptance backend):** With same seed and configuration, simulations produce identical outputs, bitwise, on the same hardware and JAX version. GPU reproducibility is not a release guarantee; see GPU findings below.
 
 ### Deterministic Simulation
 
@@ -160,6 +174,10 @@ signals_2 = jtfne.simulate(model, duration_ms=1000.0, dt_ms=0.1, seed=42)
 
 assert (signals_1.V_m == signals_2.V_m).all()  # Bitwise identical
 ```
+
+### GPU findings (not a release guarantee)
+
+0.5.10 acceptance is CPU only. The following are measured findings; GPU equivalence and deterministic behaviour are outside the 0.5.10 acceptance. On GPU, `jax.ops.segment_sum` uses scatter-add, so float32 `sources` differed across processes by about 1e-6 (measured 1.2e-6 absolute on an RTX A4000, JAX 0.10.2); V_m and spikes were bitwise equal in the same runs. Setting `XLA_FLAGS=--xla_gpu_deterministic_ops=true` before importing JAX removed that variation in the measured runs. It costs time: 0.77 s per simulate against 0.27 s by default (about 2.8x) for an HDP-off run of 60 steps x 20 neurons. GPU numerical acceptance moves to 0.5.11.
 
 ### Varying Trials with Different Seeds
 
@@ -197,6 +215,42 @@ Unsupported synaptic kernels and ablation modes are rejected explicitly.
 `Model.with_hdp_initial_state(H0=..., w0=...)` remains partial initialization
 of homeostatic/plastic variables. It does not restore membrane, previous-spike,
 or synaptic state. No exact recurrent continuation contract is provided.
+
+### `compile_step_fn(model, *, dt_ms, kernel="hdp", ...) -> (step_fn, state)`
+
+```python
+step_fn, state = jtfne.compile_step_fn(model, dt_ms=0.5)
+```
+
+`jaxfne/_pipeline.py`. Builds a JIT-compiled single-step function over the
+edge-list carry for one model and timestep, returning the step function with
+its initial `ContinuationState`. `kernel="hdp"` runs the adaptive HDP kernel;
+`kernel="baseline"` runs the recurrent Izhikevich kernel while carrying the H
+and weight slots unchanged. HDP hyperparameters arrive as keyword arguments
+captured at compile time; per-step drive and PRNG keys enter through
+`scan_network`.
+
+### `scan_network(step_fn, init, drive_schedule, keys, noise_rows=None) -> (final_state, outputs)`
+
+```python
+final_state, outputs = jtfne.scan_network(step_fn, state, drive_schedule, keys)
+```
+
+`jaxfne/_pipeline.py`. Advances a compiled step function over a full drive
+schedule with `jax.lax.scan`, threading one per-step PRNG key through each
+step. The carry accepts a `DynamicState` or a `ContinuationState`; the return
+pairs the final state with the stacked per-step outputs.
+
+### `run_continuation(step_fn, state, drive_schedule, noise_rows=None) -> (state, outputs)`
+
+```python
+state, outputs = jtfne.run_continuation(step_fn, state, drive_schedule)
+```
+
+`jaxfne/_pipeline.py`. Runs one continuation segment from a
+`ContinuationState`, deriving the segment PRNG sequence from the carried key
+and advancing the step index past the segment. An optional `noise_rows` array
+carries precomputed per-step unit noise for ensemble member streams.
 
 ---
 

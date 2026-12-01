@@ -603,7 +603,7 @@ var CLASSES = [
     def: "Analytic checks of a core method against closed-form references, scored by a script; not a paper replication." }
 ];
 var SCORED_CLASSES = ["reproduced", "reproduced (conditional)", "mixed", "pending"];
-var TABS = ["overview", "models", "validation", "figures", "roadmap", "method"];
+var TABS = ["overview", "models", "validation", "figures", "notebooks", "roadmap", "method"];
 
 function classInfo(id) {
   var hit = null;
@@ -1034,7 +1034,8 @@ function renderValidation(view, data) {
 
 function renderRoadmap(view, data) {
   view.appendChild(el("h2", "Roadmap"));
-  view.appendChild(el("p", "Planned models by release. None has a scored run yet.")).className = "small";
+  view.appendChild(el("p", "Planned models by release; none has a scored run yet. Released results are under " +
+    "Models and Validation; unscheduled rows wait for a named target figure or a release slot.")).className = "small";
   var table = el("table");
   table.className = "criteria";
   var hr = el("tr");
@@ -1099,6 +1100,68 @@ function renderRoadmap(view, data) {
   }
   select.addEventListener("change", fillStudies);
   fillStudies();
+  if (data.audit) renderAudit(view, data.audit);
+}
+
+/* Reference audit (OCMA-J24.1): each audited reference with its three factor scores, -1 to +1. */
+function scoreText(v) {
+  return v === null || v === undefined ? "–" : Number(v).toFixed(2);
+}
+
+function renderAudit(view, audit) {
+  var rows = audit.rows || [];
+  var agree = audit.agreement || {};
+  view.appendChild(el("h3", "Reference audit (OCMA)"));
+  var pairs = ["H1", "H2", "H3"].map(function (g) {
+    var a = agree[g] || {};
+    return g + " " + scoreText(a.alpha) + " (" + scoreText(a.shuffle_p95) + ")";
+  });
+  view.appendChild(el("p", "H1 mechanism realized in the core, H2 reproduction evidence, H3 dashboard readiness; " +
+    "each is scored -1 to +1 by a three-model council, and round-1 agreement (alpha, with the shuffled-baseline " +
+    "p95 in brackets) is " + pairs.join(", ") + ".")).className = "small";
+  var label = el("label", "Show ");
+  var select = el("select");
+  var actions = [];
+  rows.forEach(function (r) { if (actions.indexOf(r.action) < 0) actions.push(r.action); });
+  ["all"].concat(actions).forEach(function (v) {
+    var o = el("option", v);
+    o.value = v;
+    select.appendChild(o);
+  });
+  label.appendChild(select);
+  view.appendChild(label);
+  var table = el("table");
+  table.className = "criteria";
+  var head = el("thead");
+  var hr = el("tr");
+  var auditLabels = ["Reference", "Section", "H1", "H2", "H3", "Action"];
+  auditLabels.forEach(function (h) { hr.appendChild(el("th", h)); });
+  head.appendChild(hr);
+  table.appendChild(head);
+  var body = el("tbody");
+  table.appendChild(body);
+  view.appendChild(table);
+  function fillAudit() {
+    clear(body);
+    rows.forEach(function (r) {
+      if (select.value !== "all" && r.action !== select.value) return;
+      var row = el("tr");
+      row.appendChild(el("td", r.reference || ""));
+      row.appendChild(el("td", r.section || ""));
+      row.appendChild(el("td", scoreText(r.H1)));
+      row.appendChild(el("td", scoreText(r.H2)));
+      row.appendChild(el("td", scoreText(r.H3)));
+      row.appendChild(el("td", r.action || ""));
+      Array.prototype.forEach.call(row.children, function (td, i) {
+        var lab = el("span", auditLabels[i] + ": ");
+        lab.className = "cell-label";
+        td.insertBefore(lab, td.firstChild);
+      });
+      body.appendChild(row);
+    });
+  }
+  select.addEventListener("change", fillAudit);
+  fillAudit();
 }
 
 function renderMethod(view) {
@@ -1252,6 +1315,77 @@ function renderFigures(view) {
   });
 }
 
+/* ---- Notebooks tab: one executed notebook per paper replication, remaking the paper's figures ---- */
+
+var NB_INDEX_URL = "notebooks/index.json";
+
+function nbCard(nb) {
+  var card = el("article");
+  card.className = "card nb-card";
+  card.appendChild(el("h3", nb.title));
+  if (nb.paper) card.appendChild(el("p", nb.paper));
+  var meta = el("p", (nb.panels != null ? nb.panels + " panels · " : "") +
+    "build " + String(nb.build_sha || "unknown").slice(0, 12));
+  meta.className = "sub";
+  card.appendChild(meta);
+  if (nb.data) {
+    var data = el("p", "Data: " + nb.data);
+    data.className = "sub";
+    card.appendChild(data);
+  }
+  var open = el("p");
+  open.appendChild(link("notebooks/" + nb.html, "Open the full notebook"));
+  card.appendChild(open);
+  var box = document.createElement("details");
+  box.appendChild(el("summary", "Show inline"));
+  box.addEventListener("toggle", function () {
+    if (!box.open || box.querySelector("iframe")) return;
+    var frame = document.createElement("iframe");
+    frame.src = "notebooks/" + nb.html;
+    frame.title = nb.title;
+    frame.loading = "lazy";
+    frame.className = "nb-frame";
+    box.appendChild(frame);
+  });
+  card.appendChild(box);
+  return card;
+}
+
+function renderNbTab(view, index) {
+  view.appendChild(el("h2", "Notebooks"));
+  var lead = el("p", "Each paper replication as one notebook that remakes the paper's figures from the replication runs. " +
+    "Scores and receipts are under Models and Validation.");
+  lead.className = "small";
+  view.appendChild(lead);
+  var list = index.notebooks || [];
+  if (!list.length) view.appendChild(el("p", "No notebooks published yet."));
+  list.forEach(function (nb) { view.appendChild(nbCard(nb)); });
+}
+
+function renderNotebooks(view) {
+  if (window.__nbindex) {
+    renderNbTab(view, window.__nbindex);
+    return;
+  }
+  view.appendChild(el("p", "Loading the notebook index…"));
+  fetch(NB_INDEX_URL).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (index) {
+    window.__nbindex = index;
+    if (route().tab !== "notebooks") return;
+    var fresh = document.getElementById("view");
+    clear(fresh);
+    renderNbTab(fresh, index);
+  }).catch(function (err) {
+    if (route().tab !== "notebooks") return;
+    var fresh = document.getElementById("view");
+    clear(fresh);
+    fresh.appendChild(el("h2", "Notebooks"));
+    fresh.appendChild(el("p", "Could not load " + NB_INDEX_URL + ": " + (err && err.message ? err.message : err)));
+  });
+}
+
 function route() {
   var h = location.hash ? decodeURIComponent(location.hash.slice(1)) : "overview";
   if (h.indexOf("model/") === 0) return { tab: "models", id: h.slice(6) };
@@ -1280,6 +1414,7 @@ function render(data) {
   } else if (r.tab === "models") renderModels(view, data);
   else if (r.tab === "validation") renderValidation(view, data);
   else if (r.tab === "figures") renderFigures(view);
+  else if (r.tab === "notebooks") renderNotebooks(view);
   else if (r.tab === "roadmap") renderRoadmap(view, data);
   else if (r.tab === "method") renderMethod(view);
   else renderOverview(view, data);

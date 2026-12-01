@@ -27,6 +27,7 @@ from jaxfne._hdp_registrable_kernel import (
 from jaxfne.emitters import EdgeList, IzhikevichParams, simulate_edge_recurrent_izhikevich
 from jaxfne.emitters_adex import make_adex_params, simulate_adex, simulate_adex_hdp_registered
 from jaxfne.hdp_rule import get_hdp_rule, list_registered_hdp_rules
+from jaxfne.hdp_rules_ephaptic import EPHAPTIC_RULE_NAME, ephaptic_kernel, ephaptic_rule_params
 from jaxfne.istdp_vogels2011 import ISTDP_RULE_NAME
 
 assert "site-packages" not in jaxfne.__file__, (
@@ -76,6 +77,8 @@ PCL_W_MAX = 5.0
 PCL_F = 1.0
 PCL_LAM = 1.5
 PCL_ETA = 0.1
+EPHAPTIC_SPACING = 10.0  # cell spacing on a line, kernel length unit
+EPHAPTIC_ALPHA = 0.05  # 1/ms on the Izhikevich route
 
 @dataclass(frozen=True)
 class Net:
@@ -89,7 +92,8 @@ class Net:
     run_base: Callable[[], np.ndarray]  # -> spikes (T, N) bool, HDP-free kernel
     run_rule: Callable[
         [str, Mapping[str, Any] | None, np.ndarray | None], dict[str, np.ndarray]
-    ]  # -> {"spikes": (T, N) bool, "w": (n_edges,), "H": (N,) or (N, d_H)}
+    ]  # -> {"spikes": (T, N) bool, "w": (n_edges,), "H": (N,) or (N, d_H)}, plus "V" (T, N) where recorded
+    run_base_v: Callable[[], np.ndarray] | None = None  # -> V_mV (T, N), HDP-free kernel; None if not recorded
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,11 @@ class Case:
     zero: Callable[[Net], dict[str, Any]]  # zero weight-drive setting
     nonzero: Callable[[Net], dict[str, Any] | None]  # None = descriptor defaults
     h_moves_at_zero: bool  # expected: H changes at zero weight drive
+    # False for a rule that declares no edge_weight target (e.g. a drive_bias-only
+    # field rule): its nonzero setting must leave every weight fixed and change spikes.
+    moves_weights: bool = True
+    # Nonzero setting that must move V_m; the V_m identity fails if it does not.
+    mutant: Callable[[Net], dict[str, Any]] | None = None
 
 
 def _izh_edges() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -149,18 +158,24 @@ def _izh_net() -> Net:
     )
     key = jax.random.PRNGKey(IZH_KEY_SEED)
 
-    def run_base() -> np.ndarray:
-        _, spikes, _, _ = simulate_edge_recurrent_izhikevich(
+    def run_base_full() -> tuple[np.ndarray, np.ndarray]:
+        V, spikes, _, _ = simulate_edge_recurrent_izhikevich(
             params, edges, IZH_N_STEPS, IZH_DT_MS, key, noise_scale=0.0
         )
-        return np.asarray(spikes) > 0.5
+        return np.asarray(V), np.asarray(spikes) > 0.5
+
+    def run_base() -> np.ndarray:
+        return run_base_full()[1]
+
+    def run_base_v() -> np.ndarray:
+        return run_base_full()[0]
 
     def run_rule(
         name: str,
         rule_params: Mapping[str, Any] | None,
         mask: np.ndarray | None,
     ) -> dict[str, np.ndarray]:
-        _, spikes, _, diag = simulate_edge_recurrent_izhikevich_hdp_registered(
+        V, spikes, _, diag = simulate_edge_recurrent_izhikevich_hdp_registered(
             params,
             edges,
             IZH_N_STEPS,
@@ -173,6 +188,7 @@ def _izh_net() -> Net:
         )
         return {
             "spikes": np.asarray(spikes) > 0.5,
+            "V": np.asarray(V),
             "w": np.asarray(diag["w_final"]),
             "H": np.asarray(diag["H_final"]),
         }
@@ -185,6 +201,7 @@ def _izh_net() -> Net:
         w0=w0,
         run_base=run_base,
         run_rule=run_rule,
+        run_base_v=run_base_v,
     )
 
 
@@ -291,6 +308,14 @@ def _pcl_params(net: Net, *, eta: float, norm: float) -> dict[str, Any]:
     )
 
 
+def _ephaptic_params(net: Net, *, alpha: float) -> dict[str, Any]:
+    """ephaptic_field on cells spaced EPHAPTIC_SPACING apart on a line."""
+    pos = np.zeros((net.n_neurons, 3))
+    pos[:, 0] = np.arange(net.n_neurons) * EPHAPTIC_SPACING
+    k = ephaptic_kernel(pos, sigma=EPHAPTIC_SPACING, cutoff=2.5 * EPHAPTIC_SPACING)
+    return ephaptic_rule_params(k, alpha=alpha, v_rest=RS_C_MV)
+
+
 # Every entry of the core registry. A rule added to the package without an entry
 # fails test_case_table_covers_live_registry.
 CASES: dict[str, Case] = {
@@ -335,6 +360,15 @@ CASES: dict[str, Case] = {
         zero=lambda net: {"eta": 0.0},
         nonzero=lambda net: None,
         h_moves_at_zero=False,
+    ),
+    EPHAPTIC_RULE_NAME: Case(
+        family="izhikevich",
+        zero=lambda net: _ephaptic_params(net, alpha=0.0),
+        nonzero=lambda net: _ephaptic_params(net, alpha=EPHAPTIC_ALPHA),
+        h_moves_at_zero=False,
+        moves_weights=False,
+        # Probe (scratch, 2026-11-23): alpha 0.05 moves Izhikevich V_m by 101.7 mV; 1e-6 moves it by 1.6e-2 mV.
+        mutant=lambda net: _ephaptic_params(net, alpha=EPHAPTIC_ALPHA),
     ),
 }
 
@@ -385,6 +419,17 @@ def test_zero_drive_reduces_to_base_model(name: str) -> None:
         base.astype(np.int64),
         err_msg="spikes differ from the HDP-free kernel at zero weight drive",
     )
+    if net.run_base_v is not None:
+        base_v = net.run_base_v()
+        np.testing.assert_array_equal(
+            out["V"], base_v, err_msg="V_mV differs from the HDP-free kernel at zero weight drive"
+        )
+    if case.mutant is not None:
+        assert net.run_base_v is not None, "mutant check needs the V_m reference"
+        mutant_v = net.run_rule(name, case.mutant(net), None)["V"]
+        assert not np.array_equal(mutant_v, base_v), (
+            "mutant alpha left V_mV unchanged; the V_m identity cannot fail"
+        )
     np.testing.assert_array_equal(
         out["w"], net.w0, err_msg="weights moved at zero weight drive"
     )
@@ -397,6 +442,9 @@ def test_zero_drive_reduces_to_base_model(name: str) -> None:
 @pytest.mark.parametrize("name", _LIVE_RULES)
 def test_all_false_mask_freezes_weights(name: str) -> None:
     case = _case(name)
+    if not case.moves_weights:
+        assert "edge_weight" not in get_hdp_rule(name)[0].theta_targets
+        pytest.skip("rule declares no edge_weight target; weights are checked fixed below")
     net = _net(case.family)
     _assert_cells_active(net.run_base(), net)
     free = net.run_rule(name, case.nonzero(net), None)
@@ -413,8 +461,13 @@ def test_all_false_mask_freezes_weights(name: str) -> None:
 def test_nonzero_parameters_change_a_weight(name: str) -> None:
     case = _case(name)
     net = _net(case.family)
-    _assert_cells_active(net.run_base(), net)
+    base = net.run_base()
+    _assert_cells_active(base, net)
     out = net.run_rule(name, case.nonzero(net), None)
+    if not case.moves_weights:
+        np.testing.assert_array_equal(out["w"], net.w0, err_msg="non-weight rule moved a weight")
+        assert not np.array_equal(out["spikes"], base), "nonzero setting left spikes unchanged"
+        return
     change = float(np.max(np.abs(out["w"] - net.w0)))
     assert change > 0.0, f"no weight changed at nonzero parameters: max |dw| = {change!r}"
 

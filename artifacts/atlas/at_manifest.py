@@ -529,6 +529,14 @@ def _pkg_version(dist: str) -> str:
         return "UNKNOWN"
 
 
+def _imported_jaxfne_version() -> str:
+    """Version of the jaxfne module that runs (the repo tree), not of an installed distribution."""
+    try:
+        return str(importlib.import_module("jaxfne").__version__)
+    except Exception:
+        return "UNKNOWN"
+
+
 def _git_sha() -> str:
     try:
         root = Path(__file__).resolve().parents[2]
@@ -557,7 +565,7 @@ def manifest(at_id: str) -> dict[str, Any]:
             "jax": _pkg_version("jax"),
             "jaxlib": _pkg_version("jaxlib"),
             "numpy": _pkg_version("numpy"),
-            "jaxfne": _pkg_version("jaxfne"),
+            "jaxfne": _imported_jaxfne_version(),
             "git_sha": _git_sha(),
         },
     }

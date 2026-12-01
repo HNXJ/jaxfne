@@ -1,0 +1,144 @@
+{
+ "cell": "M1_N10000_float64_cpu_B1_reduced",
+ "status": "MEASURED",
+ "model": "M1",
+ "n": 10000,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "cpu",
+ "device_used": "cpu",
+ "backend": "cpu",
+ "batch": 1,
+ "recording": "reduced",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 36.705942032975145,
+ "construct_s": 81.99220898002386,
+ "warmup_s": 335.72424465289805,
+ "run_s": [
+  304.47458956507035,
+  302.8704349179752,
+  299.0183026199229,
+  292.6247002999298,
+  294.76526711089537
+ ],
+ "run_s_median": 299.0183026199229,
+ "run_s_q1": 294.76526711089537,
+ "run_s_q3": 302.8704349179752,
+ "run_s_iqr": 8.105167807079852,
+ "throughput_neuron_steps_s": 334427.68928799755,
+ "ensemble_s": null,
+ "ensemble_mode": "not_run",
+ "ensemble_throughput_neuron_steps_s": null,
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "memory_stats unavailable: TypeError: 'NoneType' object is not iterable"
+ },
+ "peak_host_rss_mb": 25725.1328,
+ "transfer_s": {
+  "put_s": 0.1858477289788425,
+  "get_s": 3.096694126725197e-05,
+  "array_shape": [
+   10000,
+   10000
+  ],
+  "array_dtype": "float32",
+  "note": "device_put of a zeros (steps,N) probe + host copy of the last timed run's outputs"
+ },
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 34604,
+   "PV": 8898
+  },
+  "mean_rate_hz": {
+   "E": 4.3255,
+   "PV": 4.449
+  },
+  "total_spikes": 43502,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 4.3255,
+  "valid": true,
+  "seed_E_rates_hz": [
+   5.063875,
+   5.559375,
+   5.514625,
+   5.254625,
+   4.3255
+  ],
+  "mean_E_rate_seeds_hz": 5.1436,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz through --check-validity"
+ },
+ "env": {
+  "sha": "bba23e67d9af7fb7169272765927237d2f3226d1",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": "0.10.2",
+  "jaxlib": "0.10.2",
+  "jaxfne_version": "0.5.10",
+  "device_string": "['cpu:0']",
+  "dtype": "float64",
+  "jax_enable_x64": true,
+  "state_dtype": "float64",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "CE=round(0.1*NE), CI=round(0.1*NI) at each N (lane paper default, in_degree=None); w=J*sqrt(N) with kernel 1/sqrt(N) normalization; external Poisson drive pinned at the lane N_REF=12500 rate (Cext=1000 trains at nuext, point D eta=0.9; lane S1 finite-size convention: the N-scaled Cext silences N=100)",
+ "lane_refs": "artifacts/etudes/papers/brunel2000/brunel2000_api.py",
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "construct covers lane build_spec + construct; timed sims share the one model (wiring seed fixed)"
+ ],
+ "wall_s": 1916.8676438331604,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 1917.7583116820315,
+  "estimate_s": 1785.9223651384655,
+  "stop_threshold_s": 3571.844730276931,
+  "loadavg_before": [
+   21.84,
+   17.01,
+   11.26
+  ],
+  "loadavg_after": [
+   3.74,
+   4.89,
+   6.36
+  ]
+ }
+}

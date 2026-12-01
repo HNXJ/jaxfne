@@ -1,6 +1,6 @@
 """Detectors and estimators for the Izhikevich 2003 P3 study.
 
-Spec: ``artifacts/etudes/izhikevich2003/PREREG_P3.md`` ("Fig. 2" time and window
+Spec: ``artifacts/etudes/papers/izhikevich2003/PREREG_P3.md`` ("Fig. 2" time and window
 rules, "Fig. 3", "Peak excess", "Detector calibration").
 
 Times are integer kernel rows. Row k is stamped (k + 1) dt, the input of row k
@@ -14,10 +14,22 @@ The aperiodic model and its bounded fit are imported from CAMINOS, not copied.
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.signal import welch
+
+# P-025 repo-root guard: pull jaxfne from this checkout, never site-packages.
+_ROOT = str(Path(__file__).resolve().parents[4])
+if sys.path[:1] != [_ROOT]:
+    sys.path.insert(0, _ROOT)
+
+import jaxfne as jtfne  # noqa: E402
+
+assert "site-packages" not in jtfne.__file__, "izh_analysis must run the checkout's jaxfne"
+
+from jaxfne.analysis import isi_ratio  # noqa: E402, F401  (re-exported for the lane's callers)
 
 _CAMINOS = Path(__file__).resolve().parents[1] / "caminos" / "caminos_analysis.py"
 _spec = importlib.util.spec_from_file_location("caminos_analysis", _CAMINOS)
@@ -77,14 +89,6 @@ def rate_hz(window):
 
 def _isis(window):
     return np.diff(np.asarray(window, dtype=np.int64))
-
-
-def isi_ratio(window):
-    """Last ISI / first ISI, in rows. None with fewer than 2 ISIs (3 spikes)."""
-    isi = _isis(window)
-    if isi.size < 2:
-        return None
-    return float(isi[-1] / isi[0])
 
 
 def isi_cv(window):

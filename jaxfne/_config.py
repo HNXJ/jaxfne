@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Optional, Sequence
 
 from .io import config_hash
-from ._runtime_config import RuntimeConfig
+from ._runtime_config import RuntimeConfig, is_real_scalar
 
 
 def _default_operator_status() -> dict[str, str]:
@@ -133,7 +133,7 @@ def _counts_from_fractions(total: int, fractions: Mapping[str, float]) -> dict[s
     if total < 0:
         raise ValueError("total must be non-negative")
     if total == 0:
-        return {str(k): 0 for k in fractions.keys()}
+        return {str(k): 0 for k in fractions}
     items = [(str(k), float(v)) for k, v in fractions.items()]
     if not items:
         raise ValueError("fractions must not be empty")
@@ -218,7 +218,7 @@ def _check_field_kwargs(kwargs: Mapping[str, Any]) -> None:
         _refuse_unrealized("field", "solver", solver, ("experimental_poisson_1d",))
         # simulate() swallows solver errors (opt-in diagnostic), so bad inputs are refused here.
         cond = kwargs.get("conductivity", 1.0)
-        if isinstance(cond, bool) or not isinstance(cond, numbers.Real) or not (math.isfinite(cond) and cond > 0):
+        if not is_real_scalar(cond) or not (math.isfinite(cond) and cond > 0):
             raise ValueError(f"field(conductivity={cond!r}): the Poisson diagnostic needs a finite conductivity > 0")
         n_bins = kwargs.get("n_bins", 2)
         if isinstance(n_bins, bool) or not isinstance(n_bins, numbers.Integral) or n_bins < 2:
@@ -239,7 +239,7 @@ def poisson_signature(spec: Mapping[str, Any], n_contacts: int) -> tuple[Any, fl
 
 
 def _real_baseline(method: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value):
+    if not is_real_scalar(value) or not math.isfinite(value):
         raise ValueError(f"{method}(relative_baseline={value!r}) is not realized: it takes a finite real number")
     return float(value)
 
@@ -288,7 +288,7 @@ def _check_cell_type_fractions(fractions: Mapping[str, Any]) -> dict[str, float]
         raise ValueError("cell type fractions must not be empty")
     clean: dict[str, float] = {}
     for key, value in fractions.items():
-        if (isinstance(value, bool) or not isinstance(value, numbers.Real)
+        if (not is_real_scalar(value)
                 or not math.isfinite(value) or value < 0.0):
             raise ValueError(
                 f"cell type fraction for {key!r} must be finite and non-negative; got {value!r}"
@@ -323,6 +323,7 @@ def _check_probe_kwargs(kwargs: Mapping[str, Any]) -> None:
 
 _EMITTER_KEYS = (
     "family", "preset", "homeostatic_ei_rules", "homeostatic_ei_bound_mode",
+    "homeostatic_ei_x_min", "homeostatic_ei_x_max",
     "adex_decay", "adex_step_order", "izhikevich_update_order",
 )
 _ADEX_DECAYS = ("exp", "euler")
@@ -463,6 +464,10 @@ class Configuration:
         object.__setattr__(self, "emitters", [dict(v) for v in self.emitters])
         object.__setattr__(self, "fields", [dict(v) for v in self.fields])
         object.__setattr__(self, "metadata", dict(self.metadata))
+        if self.metadata.get("recurrent_backend") is not None:
+            from ._runtime_config import check_recurrent_backend
+
+            check_recurrent_backend(self.metadata["recurrent_backend"])
         probe_decls = self.probes
         if not isinstance(probe_decls, _ProbeDeclarations) or probe_decls._owner is not self:
             object.__setattr__(self, "probes", _ProbeDeclarations(probe_decls, owner=self))
@@ -600,7 +605,8 @@ class Configuration:
 
         Use for administrative tags. Keys are stored without the checks that
         ``runtime()`` and the declaration methods apply; a key nothing reads
-        stays a tag. Truth-gate fields
+        stays a tag. ``recurrent_backend`` is checked on every configuration
+        (``"auto"``, ``"dense"`` or ``"edge_list"``). Truth-gate fields
         (``claim_level``, ``field_claim_level``, ``field_solver_status``,
         ``physical_amplitude_calibrated``) are clamped after merge so callers
         cannot escalate claim surfaces via this API.
@@ -633,7 +639,7 @@ class Configuration:
         unknown = sorted(set(kwargs) - set(_RUNTIME_KEYS))
         if unknown:
             raise ValueError(f"runtime({unknown[0]}=...) has no consumer; supported keys: {sorted(_RUNTIME_KEYS)}")
-        return self.update_metadata(**kwargs)
+        return self.update_metadata(**kwargs)  # __post_init__ validates recurrent_backend
 
     def set_runtime(self, **kwargs: Any) -> "Configuration":
         """Backward-compatible alias for :meth:`runtime`."""
@@ -733,10 +739,10 @@ class Configuration:
                 "L5": 0.30,
                 "L6": 0.20,
             }
-        layers = [str(k) for k in layer_thickness.keys()]
+        layers = [str(k) for k in layer_thickness]
         if not layers:
             raise ValueError("layer_thickness must not be empty")
-        values = [float(layer_thickness[k]) for k in layer_thickness.keys()]
+        values = [float(layer_thickness[k]) for k in layer_thickness]
         if any((not math.isfinite(v)) or v <= 0.0 for v in values):
             raise ValueError("layer thicknesses must be finite and positive")
         total = sum(values)
@@ -1463,6 +1469,8 @@ class Configuration:
         conductance_rule: str = "hebbian",
         homeostasis_rule: str = "linear",
         bound_mode: str = "minimal",
+        x_min: float | None = None,
+        x_max: float | None = None,
     ) -> "Configuration":
         """Chainable config method to set/wrap emitter family and presets.
 
@@ -1481,9 +1489,16 @@ class Configuration:
         zero behavior change from before this kwarg existed) selects
         ``simulate_homeostatic_ei``'s bound_mode; see that function's
         docstring for what "stable" (smooth tanh soft-bound on x/G/H) buys
-        over the default hard-clip.
+        over the default hard-clip. ``x_min``/``x_max`` (default None, i.e.
+        the construct path's canonical -10.0/10.0) set the ``x`` soft-bound
+        range read under ``bound_mode="stable"`` (inert under "minimal").
         """
         if family == "homeostatic_ei":
+            extra: dict[str, Any] = {}
+            if x_min is not None:
+                extra["homeostatic_ei_x_min"] = float(x_min)
+            if x_max is not None:
+                extra["homeostatic_ei_x_max"] = float(x_max)
             return self.emitter(
                 family=family,
                 homeostatic_ei_rules={
@@ -1492,9 +1507,11 @@ class Configuration:
                     "homeostasis_rule": str(homeostasis_rule),
                 },
                 homeostatic_ei_bound_mode=str(bound_mode),
+                **extra,
             )
         rules = {"activation_rule": (activation_rule, "cubic"), "conductance_rule": (conductance_rule, "hebbian"),
-                 "homeostasis_rule": (homeostasis_rule, "linear"), "bound_mode": (bound_mode, "minimal")}
+                 "homeostasis_rule": (homeostasis_rule, "linear"), "bound_mode": (bound_mode, "minimal"),
+                 "x_min": (x_min, None), "x_max": (x_max, None)}
         changed = sorted(k for k, (v, default) in rules.items() if v != default)
         if changed:
             raise ValueError(f"set_emitter: {changed} apply only to family='homeostatic_ei'; got family={family!r}")
@@ -1879,7 +1896,7 @@ class Configuration:
                 for name in ("E", "PV", "SST", "VIP")
             }
         for cell_type, value in dict(baseline_drive_by_cell_type).items():
-            if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value):
+            if not is_real_scalar(value) or not math.isfinite(value):
                 raise ValueError(
                     f"drive(baseline_drive_by_cell_type={{{cell_type!r}: {value!r}}}) is not realized: "
                     "it takes a finite real number"

@@ -10,7 +10,6 @@ an explicit calibration bridge is supplied later.
 
 from __future__ import annotations
 
-import numbers
 from collections import Counter
 from dataclasses import dataclass, replace as dataclass_replace
 from functools import lru_cache
@@ -30,6 +29,7 @@ from ._hdp_adaptive import (
     resolve_h_state_locality,
     theta_bounds,
 )
+from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
 
 
@@ -105,9 +105,21 @@ def _noise_coef(
         if noise_scale is None
         else jnp.asarray(noise_scale, dtype=dtype)
     )
-    dt = jnp.asarray(dt_ms, dtype=dtype)
-    ref = jnp.asarray(DT_REF_MS, dtype=dtype)
-    return jnp.where(dt == ref, base, base * jnp.sqrt(ref / dt))
+    try:
+        dt_host = np.asarray(dt_ms, dtype=np.dtype(base.dtype))  # realized dtype (x64 off: float32)
+    except jax.errors.TracerArrayConversionError:
+        dt = jnp.asarray(dt_ms, dtype=dtype)
+        ref = jnp.asarray(DT_REF_MS, dtype=dtype)
+        return jnp.where(dt == ref, base, base * jnp.sqrt(ref / dt))
+    # Concrete dt: the factor sqrt(ref / dt) is computed on the host in the run dtype (IEEE,
+    # correctly rounded). GPU eager sqrt is not (sqrt(5.0) was 1 ulp low), so eager and jitted
+    # runs differed on GPU; on CPU the value is unchanged bit for bit.
+    ref_host = np.asarray(DT_REF_MS, dtype=dt_host.dtype)
+    if dt_host.ndim == 0 and dt_host == ref_host:
+        return base
+    # dt == ref entries get factor 1, so base * 1 keeps them exact (as the device jnp.where did).
+    factor = np.where(dt_host == ref_host, np.ones_like(dt_host), np.sqrt(ref_host / dt_host))
+    return base * jnp.asarray(factor, dtype=dtype)
 
 
 # Canonical Izhikevich cell-type parameter defaults.
@@ -354,12 +366,7 @@ class EIGNetwork:
 
 
 def _dtype_from_policy(dtype: str) -> jnp.dtype:
-    if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-        raise ValueError(
-            "dtype='float64' requested but JAX x64 is not enabled -- call "
-            'jax.config.update("jax_enable_x64", True) before creating any array '
-            "in this process; refusing to silently build float32"
-        )
+    refuse_float64_without_x64(dtype)
     if dtype == "float64":
         return jnp.float64
     return jnp.float32
@@ -371,7 +378,7 @@ def _cell_labels(n: int, cell_type_fractions: Mapping[str, float]) -> tuple[str,
     items = list(cell_type_fractions.items()) or [("E", 1.0)]
     values: list[tuple[str, float]] = []
     for name, frac in items:
-        if isinstance(frac, bool) or not isinstance(frac, numbers.Real) or not np.isfinite(frac) or frac < 0.0:
+        if not is_real_scalar(frac) or not np.isfinite(frac) or frac < 0.0:
             raise ValueError(
                 f"cell_type_fractions[{str(name)!r}] must be finite and non-negative; got {frac!r}"
             )
@@ -4961,7 +4968,9 @@ def simulate_multi_area_izhikevich(
             n_steps = source_tensor.shape[0]
         elif cfg is not None and hasattr(cfg, "metadata") and "duration_ms" in cfg.metadata:
             duration_ms = cfg.metadata["duration_ms"]
-            n_steps = int(duration_ms / dt_ms)
+            from ._signals import _grid_step_index
+
+            n_steps = _grid_step_index(duration_ms, dt_ms)
         else:
             n_steps = 1000  # Default fallback
 
@@ -5009,7 +5018,7 @@ def simulate_multi_area_izhikevich(
         key=key,
         dtype=dtype,
         drive_schedule=source_tensor,
-        noise_scale=control_params.get("noise_scale", None),
+        noise_scale=control_params.get("noise_scale"),
     )
 
     return spikes, voltages

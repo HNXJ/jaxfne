@@ -37,7 +37,9 @@ where:
 
 ## Admissibility Gates
 
-An elliptic field solver output is admissible if and only if **all five gates pass**:
+An elliptic field solver output is admissible if and only if **all five gates pass**. A gate whose evidence is
+missing is not evaluated (`passed` is `None`, `verdict` is `NOT_EVALUATED`); the report then reads `incomplete`,
+unless another gate failed, which reads `not_admissible`.
 
 ### Gate 1: Conductivity Symmetric Positive Definite (SPD)
 
@@ -163,11 +165,21 @@ $$\frac{\|\nabla \cdot (\sigma \nabla \phi_e^{\mathrm{iter}}) + I_{\mathrm{src}}
 
 ## Admissibility Report
 
+The report also requires the solver's manifest. The declared boundary condition, gauge and `converged` must
+equal the manifest's `boundary_condition`, `gauge_choice` and `convergence_status`, else `ValueError`. The
+`solver_provenance` gate passes only when the manifest carries the receipt `experimental_poisson_1d` signed in
+this process, with its signed (solve-time) fields unedited, and `phi_e` is the potential that receipt binds. Otherwise provenance is `UNKNOWN`, the
+gate is not evaluated and the report cannot read `admissible`. The receipt key lives in one process: a manifest
+saved and reloaded, or sent to another process, reads `UNKNOWN`, and no authenticity is claimed across processes.
+Gate 5 is the `solver_convergence` gate: it passes when the solve converged and fails when it did not.
+
 When all five gates pass, the solver emits an admissibility report:
 
 ```python
+from jaxfne.fields.solvers import experimental_poisson_1d
 from jaxfne.validation import build_poisson_admissibility_report
 
+potential_field, residual, solver_manifest = experimental_poisson_1d(sources, sigma, dx)
 report = build_poisson_admissibility_report(
     conductivity=sigma_tensor,
     integrated_source=sum_of_sources,
@@ -180,7 +192,8 @@ report = build_poisson_admissibility_report(
     n_iterations=200,
     converged=True,
     gauge="mean_zero",
-    boundary_condition="dirichlet",
+    boundary_condition="mean_zero_neumann",
+    solver_manifest=solver_manifest,
     csd_sign_convention="positive_equals_extracellular_source"
 )
 
@@ -217,15 +230,24 @@ assert "specification-only" in report.get("v0215_note", "").lower()
       "phi_e_finite": true,
       "J_e_finite": true,
       "CSD_finite": true
+    },
+    "solver_convergence": {
+      "passed": true,
+      "convergence_status": "converged"
+    },
+    "solver_provenance": {
+      "passed": true,
+      "provenance": "VERIFIED"
     }
   },
   "solver_metadata": {
     "solver_residual_l2_relative": 5.3e-07,
     "n_iterations": 187,
     "converged": true,
-    "boundary_condition": "dirichlet",
+    "boundary_condition": "mean_zero_neumann",
     "gauge": "mean_zero",
-    "csd_sign_convention": "positive_equals_extracellular_source"
+    "csd_sign_convention": "positive_equals_extracellular_source",
+    "solver_provenance": "VERIFIED"
   },
   "amplitude_status": false,
   "note": "Specification of admissibility conditions. amplitude_status is always false; proxy amplitudes stay relative under physical_amplitude_calibrated=false."

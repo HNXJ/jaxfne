@@ -12,8 +12,8 @@ without slowing down the push-to-push fast lane (``pytest -m "not slow"``).
 
 Requires nbclient/nbformat/jupyter_client (the whole module is skipped if
 unavailable) and can take from under a minute to several minutes per
-notebook depending on simulation size -- this is why it lives in a separate
-nightly/manual CI lane rather than the push-triggered lane.
+notebook depending on simulation size -- this is why it is marked slow: the
+full release CI sweep (main push, dispatch) runs it, the pull-request sweep does not.
 """
 
 from __future__ import annotations

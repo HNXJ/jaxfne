@@ -275,10 +275,16 @@ def test_jit_default_accepted_and_other_values_refused_at_both_stages():
         model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit=False)))
 
 
-def test_default_runtime_config_is_refused_for_its_dense_recurrence():
+def test_default_runtime_config_runs_edge_list_and_explicit_dense_is_refused():
+    # P-062 step 2: the default "auto" selects the edge-list kernel this route runs.
     model = jtfne.construct(_base())
+    auto = model.simulate(_sim(runtime=RuntimeConfig()))
+    edge = model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list")))
+    np.testing.assert_array_equal(np.asarray(auto.V_m), np.asarray(edge.V_m))
+    np.testing.assert_array_equal(np.asarray(auto.spikes), np.asarray(edge.spikes))
+    assert auto.metadata["recurrent_backend"] == "edge_list"
     with pytest.raises(ValueError, match="recurrent_backend"):
-        model.simulate(_sim(runtime=RuntimeConfig()))
+        model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="dense")))
 
 
 def _non_default(name, default):
@@ -291,6 +297,7 @@ def _non_default(name, default):
         "x64_enabled": True,
         "synaptic_kernel": "receptor_exponential",
         "gaussian_drive": {"std_by_cell_type": {"E": 1.0}},
+        "background_noise": {"rate_hz": 2.0, "amplitude": 1.0, "seed": 1},
         "surrogate": jtfne.SurrogateConfig(method="sigmoid_beta"),
     }
     if name in table:
@@ -1035,8 +1042,8 @@ def test_gsc_subset_drive_refuses_grouped_base():
 
 # T-32c numerical contract (Hamm ruling 2026-10-23, option a): spikes bitwise
 # exact; V_m allclose rtol=0, atol=1e-4 mV (provisional, ~2x the largest WSL
-# discrepancy observed; do NOT raise on a future failure). Bitwise-voltage
-# tests are retained as platform diagnostics (marked bitwise_diagnostic).
+# discrepancy observed; do NOT raise on a future failure). The bitwise
+# diagnostics were retired into these contracts (O-76; Hamm 2026-11-22).
 V_RTOL = 0.0
 V_ATOL_MV = 1e-4
 EVIDENCE = {
@@ -1049,23 +1056,6 @@ EVIDENCE = {
 }
 
 
-@pytest.mark.bitwise_diagnostic
-@pytest.mark.xfail(strict=False, reason="bitwise V_m is platform/run-dependent; diagnostic evidence only")
-def test_adex_seed_batch_matches_serial_per_member():
-    """DIAGNOSTIC (bitwise_diagnostic): bitwise V_m holds on Windows CPU and some
-    WSL runs; other WSL runs show ulp-scale V_m differences (max ~5e-5 mV).
-    Spike assertions are contract; V_m bitwise here is evidence, not gate."""
-    model = jtfne.construct(_base())
-    seeds = [7, 8, 9]
-    out = simulate_adex_seed_batch(model, _drive_sim(), seeds)
-    assert [int(s) for s in out["metadata"]["seeds"]] == seeds
-    for k, s in enumerate(seeds):
-        ref = model.simulate(_drive_sim(seed=s))
-        assert int(np.sum(np.asarray(ref.spikes))) > 0, "fixture must spike"
-        assert np.array_equal(np.asarray(out["spikes"][k]), np.asarray(ref.spikes))
-        assert np.array_equal(np.asarray(out["V_m"][k]), np.asarray(ref.V_m))
-
-
 def test_adex_seed_batch_members_are_independent():
     model = jtfne.construct(_base())
     out = simulate_adex_seed_batch(model, _drive_sim(), [7, 8, 9])
@@ -1075,14 +1065,14 @@ def test_adex_seed_batch_members_are_independent():
     assert np.array_equal(np.asarray(same["spikes"][0]), np.asarray(same["spikes"][1]))
 
 
-@pytest.mark.bitwise_diagnostic
-@pytest.mark.xfail(strict=False, reason="bitwise V_m is platform/run-dependent; diagnostic evidence only")
 def test_adex_seed_batch_without_drive_repeats_the_serial_run():
-    """DIAGNOSTIC (bitwise_diagnostic): same platform note as the serial-parity
-    diagnostic above; no-drive runs are bit-identical where observed."""
+    """Without a drive every member repeats the serial run bitwise (R10, O-76: 0 difference on
+    Windows, WSL jax 0.10.1 and WSL jax 0.11.2). The fixture does not spike, so V_m is the oracle;
+    a drive leaking into the batch moves V_m by about 25 mV."""
     model = jtfne.construct(_base())
     out = simulate_adex_seed_batch(model, _sim(), [3, 4])
     ref = model.simulate(_sim())
+    assert float(np.ptp(np.asarray(ref.V_m))) > 0.0, "fixture V_m must move"
     for k in range(2):
         assert np.array_equal(np.asarray(out["spikes"][k]), np.asarray(ref.spikes))
         assert np.array_equal(np.asarray(out["V_m"][k]), np.asarray(ref.V_m))
@@ -1114,11 +1104,11 @@ def test_adex_seed_batch_is_permutation_and_batch_size_invariant():
         assert np.array_equal(np.asarray(wide["V_m"][k]), np.asarray(slim["V_m"][k]))
 
 
-@pytest.mark.bitwise_diagnostic
-@pytest.mark.xfail(strict=False, reason="bitwise final V/w is platform/run-dependent; diagnostic evidence only")
-def test_adex_seed_batch_final_state_matches_the_serial_kernel():
-    """DIAGNOSTIC (bitwise_diagnostic): bitwise final V/w holds on Windows CPU;
-    cross-form float32 codegen may differ at ulp scale elsewhere."""
+def test_adex_seed_batch_final_state_contract():
+    """CONTRACT, the strict replacement for the retired bitwise final-state diagnostic (O-76): final V
+    within V_ATOL_MV (jax 0.11.2 Linux: up to 3.8e-6 mV; 0 elsewhere); final w exact (0 on Windows,
+    WSL jax 0.10.1 and 0.11.2). A member keyed with its neighbour's seed moves final V by >= 21 mV
+    and final w by >= 49."""
     from jaxfne._construct_adex import adex_external_drive_kwargs, adex_kernel_args
     from jaxfne.emitters_adex import simulate_adex
 
@@ -1128,20 +1118,27 @@ def test_adex_seed_batch_final_state_matches_the_serial_kernel():
     for k, s in enumerate([7, 8, 9]):
         ref = simulate_adex(**kw, **adex_external_drive_kwargs(model, _drive_sim(seed=s)),
                             n_steps=N_STEPS, dt_ms=DT_MS, record_v=True)
-        assert np.array_equal(np.asarray(out["final"]["V"][k]), np.asarray(ref["V"]))
+        assert float(np.max(np.abs(np.asarray(ref["w"])))) > 0.0, "fixture must adapt"
+        np.testing.assert_allclose(np.asarray(out["final"]["V"][k]), np.asarray(ref["V"]),
+                                   rtol=V_RTOL, atol=V_ATOL_MV)
         assert np.array_equal(np.asarray(out["final"]["w"][k]), np.asarray(ref["w"]))
 
 
 def test_adex_seed_batch_contract_spikes_exact_voltage_close():
-    """CONTRACT: spikes bitwise at every timestep; V_m allclose rtol=0, atol=1e-4."""
+    """CONTRACT: spikes bitwise at every timestep; V_m allclose rtol=0, atol=1e-4.
+
+    Replaces the bitwise diagnostic (R10, O-76): under jax 0.11.2 on Linux, V_m differs by
+    up to 5.3e-5 mV with spikes equal; Windows and WSL jax 0.10.1 give 0."""
     model = jtfne.construct(_base())
     seeds = [7, 8, 9]
     out = simulate_adex_seed_batch(model, _drive_sim(), seeds)
+    assert [int(s) for s in out["metadata"]["seeds"]] == seeds
     worst = 0.0
     for k, s in enumerate(seeds):
         ref = model.simulate(_drive_sim(seed=s))
         b_spk = np.asarray(out["spikes"][k])
         r_spk = np.asarray(ref.spikes)
+        assert int(r_spk.sum()) > 0, "fixture must spike"
         assert b_spk.shape == r_spk.shape
         for t in range(b_spk.shape[0]):
             assert np.array_equal(b_spk[t], r_spk[t]), f"spike mismatch seed {s} step {t}"

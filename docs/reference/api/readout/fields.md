@@ -475,8 +475,8 @@ from the fenced multi-dimensional placeholder below.
   constant "layered" medium, e.g. distinct cortical-layer conductivities).
   The layered case discretizes the variable-coefficient flux divergence at
   cell faces, the standard finite-difference treatment for `d/dx(sigma(x) dphi/dx)`.
-  Passing a scalar is bit-identical to the uniform conductivity formulation
-  (verified in `tests/test_experimental_poisson_1d_layered.py`).
+  Passing a scalar gives the same matrix as the uniform conductivity
+  formulation (verified in `tests/test_experimental_poisson_1d_layered.py`).
 - `dx` (float): grid spacing.
 - `boundary` (str, default `"mean_zero_neumann"`): boundary condition declaration.
 - `gauge` (str, default `"mean_zero"`): gauge choice; the returned `phi` is the
@@ -495,10 +495,19 @@ against the solver's own output in `tests/test_experimental_poisson_1d_convergen
 
 **Known limitation:** an observed float32 conditioning failure of the dense
 `jnp.linalg.lstsq` solve; no universal grid-size law is established. The recorded sweep
-has residual_norm about 1e-3 at N=161 and a failed solve at N=321; the live
+has residual_norm about 1e-3 at N=161 and a failed solve at N=321 (before the P-073 refinement; the sweep is the reference for the pre-P-073 behavior); the live
 test requires N=321 to report `convergence_status="failed"` with residual_norm
 > 1e-3. `precision="float64"` with x64 enabled converges at N=300 in that
 test file.
+
+**float32 refinement (P-073):** the float32 solve takes one iterative-refinement
+step on the same `lstsq`, so float32 outputs differ from the pre-P-073 solve.
+For N<=201 on the layered fixture it lowers the residual on CPU and GPU and
+does not increase the forward error (it lowers it at N=81 on both). It does
+not remove the rank truncation above N~240 on the layered fixture. The uniform
+branch takes the same step: its GPU forward error at N=41 rises from 3.9e-6 to
+4.2e-6, and its N=241 status flips to converged on both backends. `convergence_status` is a residual gate and does not by itself
+establish forward accuracy.
 
 **Returns:** `(phi, residual, manifest)`:
 - `phi` (`jax.Array`): solved potential array.
@@ -507,7 +516,10 @@ test file.
   `field_solver_status="experimental_pde_solver"`, `boundary_condition`,
   `gauge_choice`, `residual_norm`, `convergence_status`
   (`"converged"` if `residual_norm < 1e-3` else `"failed"`),
-  `physical_amplitude_calibrated=False`.
+  `physical_amplitude_calibrated=False`; `producer`, `producer_version`, `dx`, `n_nodes`, sha256 hashes of
+  sources, conductivity, `phi` and `residual`, and `receipt`, an HMAC under a key local to this process that
+  signs every field present at solve time; keys added later, such as the neuron-table bridge's bins, are unsigned
+  (`jaxfne.fields.solvers.poisson_manifest_provenance` checks it).
 
 **Example:**
 ```python
@@ -545,8 +557,9 @@ fully independent of `project_laminar_sources` and the default
   `(n_bins-1,)`, always caller-supplied. Jaxfne treats every conductivity
   value as uncalibrated, so this is a required input here too, the same as
   every other field-projection entry point.
-- `n_bins` (int): depth-grid resolution. Keep below ~150 per
-  `experimental_poisson_1d`'s documented convergence ceiling.
+- `n_bins` (int): depth-grid resolution. Keep below ~240: the layered rank
+  truncation in `experimental_poisson_1d` (P-073); the residual status was
+  checked through N=201.
 - `z_min`, `z_max` (float, optional): depth range; default to the actual
   min/max `z` in `neuron_table`.
 
@@ -625,6 +638,77 @@ pos = model.params["positions"]
 is_e = jnp.array([r["cell_type"] == "E" for r in model.neuron_table()])
 length = jnp.where(is_e, -pos[:, 2], 0.0)          # apical dendrites reach z = 0; interneurons closed
 lfp = line_source_lfp(signals.sources, pos, jnp.linspace(0, 1, 16), length, min_distance=0.02)
+```
+
+### Hybrid kernel LFP
+
+`jaxfne.fields.kernel_lfp` computes the laminar LFP of a point-neuron network from passive
+multicompartment cells (the hybrid scheme of Hagen et al. 2016). A cell is a vertical cable,
+`cable_cell(sections)`, with compartments at depths $z$ (µm below the pia). A synapse injects
+$I(t) = e^{-t/\tau_s}$ nA, split over compartments by membrane area within a depth range
+(`synapse_weights_in_depth_range`), and the cable
+
+$$
+C_i \dot V_i = -g_{L,i} V_i + \sum_j g_{ij}(V_j - V_i) + w_i I(t)
+$$
+
+is solved exactly on the time grid (`passive_membrane_currents`). The transmembrane current of each
+compartment is $i_{m,i} = \sum_j g_{ij}(V_j - V_i)$; it sums to zero over the cell. Spread along its
+segment, it gives the potential at contact depth $z_c$ (`line_source_matrix`)
+
+$$
+\phi_c = \frac{1}{4\pi\sigma}\sum_k \frac{i_{m,k}}{L_k}
+\left[\operatorname{asinh}\frac{z_{k,1} - z_c}{\rho} - \operatorname{asinh}\frac{z_{k,0} - z_c}{\rho}\right],
+$$
+
+averaged with equal weight over the lateral distances $\rho$ of the cells (for cells uniform in a
+disk of radius $R$, the equal-area radii $\rho_k = R\sqrt{(k + 1/2)/n}$). `synapse_kernel` returns $H(z_c, t)$ in mV
+for one synapse. With $\nu_X(t)$ the spike count of connection class $X$ scaled by its synapse
+count and signed peak current, `kernel_lfp` returns $\phi(z_c, t) = \sum_X (\nu_X * H_X)(z_c, t)$.
+Units are µm, ms, nA, µF/cm², Ω·cm², Ω·cm and S/m; every biophysical value is an argument.
+
+```python
+import numpy as np
+from jaxfne.fields import cable_cell, kernel_lfp, synapse_kernel, synapse_weights_in_depth_range
+
+cell = cable_cell([dict(z0=900, z1=880, diam=20, n=1, parent=-1),     # soma
+                   dict(z0=880, z1=50, diam=3, n=16, parent=0)])      # apical dendrite to L1
+w = synapse_weights_in_depth_range(cell, 50, 300)                     # synapses in L1-L2/3
+h = synapse_kernel(cell, w, np.linspace(0, 1000, 16), tau_syn_ms=2.0, dt_ms=0.1, n_steps=300,
+                   cm_uF_cm2=1.0, rm_ohm_cm2=20000.0, ra_ohm_cm=150.0,
+                   radii_um=300 * np.sqrt((np.arange(30) + 0.5) / 30), sigma_S_m=0.3, min_distance_um=1.0)
+counts = np.random.default_rng(0).poisson(2.0, size=(2000, 1)) * 0.5   # [T, 1] spikes x synapses x nA
+lfp = kernel_lfp(counts.astype(np.float32), h[None].astype(np.float32))   # [T, 16] mV
+```
+
+The passive and geometric values in the example are illustrative.
+
+Sources sum in phase within a coherence radius $R_c$ and with independent random phase between
+patches. `coherence_patches(positions_um, coherence_radius_um)` assigns each source (one column of the
+spike counts, at a lateral position) to a square patch of side $2R_c$, and
+`coherence_limited_lfp_power(spike_counts, kernels, positions_um, coherence_radius_um)` returns the
+expected power spectrum $\sum_q |\hat\phi_q(f)|^2$, with $\phi_q$ the `kernel_lfp` of patch $q$. $R_c$ at
+the sheet's half span gives $|\hat\phi(f)|^2$ of the whole sheet; $R_c$ below half the source spacing
+gives the sum of per-source powers.
+
+A compartment's `area_factor` multiplies its membrane area while its diameter alone sets the axial
+resistance, so one compartment can stand for every branch at its depth. `profile_cell(soma_z_um,
+soma_diam_um, soma_length_um, branches)` builds such a cell from depth profiles: per bin, the membrane
+area and an axial-equivalent diameter, for example Rall's $(\sum d^{3/2})^{2/3}$ over the branches
+crossing the bin.
+
+`jaxfne.fields.hagen2016_cells` holds these profiles for the morphologies of the Hagen et al. (2016)
+hybrid-LFP model, reduced in 10 µm bins from the soma, and `hagen2016_cell(population,
+target_bounds_um, merge=1)` returns the cell of one population (`L23E L23I L4E L4I L5E L5I L6E L6I`) in
+a column with the given layer boundaries (pia, L1|L2/3, L2/3|L4, L4|L5, L5|L6, white matter, in µm).
+Depth is mapped piecewise-linearly from Hagen's column, so the soma sits at its layer's midpoint and a
+tuft that reaches L1 there reaches L1 in the target. The cell keeps the membrane area per depth and
+the axial-equivalent diameter; the branching is dropped.
+
+```python
+from jaxfne.fields.hagen2016_cells import hagen2016_cell
+
+cell = hagen2016_cell("L5E", [0, 130, 1200, 1470, 1700, 2000], merge=5)   # 50 µm compartments
 ```
 
 ## Boundary Conditions & Constraints

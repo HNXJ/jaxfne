@@ -11,13 +11,12 @@ from __future__ import annotations
 
 import math
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping, Optional, Sequence
 
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy import signal
 
 # Canonical source for these field diagnostics/validation helpers is
 # diagnostics.py. They are imported (not redefined) here so that
@@ -227,6 +226,7 @@ def project_laminar_sources(
     width: float = 0.10,
     mode: str = "density_preserving",
     dtype: str | None = None,
+    column_height_mm: float | None = None,
 ) -> FieldOutput:
     """Project source traces to laminar proxy contacts.
 
@@ -236,7 +236,12 @@ def project_laminar_sources(
         Source-proxy traces with shape [T, N].
     positions:
         Emitter positions with shape [N, 3]. The third coordinate is
-        interpreted as relative laminar depth in [0, 1].
+        laminar depth: relative in [0, 1] when ``column_height_mm`` is None,
+        in mm when it is given (P-066).
+    column_height_mm:
+        Column height in mm. When given, depth is ``positions[:, 2] /
+        column_height_mm``, so mm positions from the laminar construct map
+        onto the contact span. None keeps the relative-depth reading.
     n_contacts:
         Number of laminar contacts.
     width:
@@ -263,6 +268,8 @@ def project_laminar_sources(
     sources = jnp.asarray(sources, dtype=jdtype)
     positions = jnp.asarray(positions, dtype=jdtype)
     depth = positions[:, 2]
+    if column_height_mm is not None:
+        depth = depth / jnp.asarray(float(column_height_mm), dtype=jdtype)
     contacts = jnp.linspace(0.0, 1.0, int(n_contacts), dtype=jdtype)
     width_value = jnp.asarray(width, dtype=jdtype)
     raw_kernel = jnp.exp(-0.5 * ((contacts[:, None] - depth[None, :]) / width_value) ** 2)
@@ -338,31 +345,23 @@ def project_laminar_sources(
         source_conservation_claim_allowed=False,
     )
 
-    _traced = isinstance(sources, jax.core.Tracer) or isinstance(positions, jax.core.Tracer)
-    if _traced:
-        # JAX jit output validation permits array leaves only; the diagnostics
-        # dict (including observation provenance) cannot be a traced return
-        # value. Under jit the arrays are unchanged and diagnostics is empty;
-        # the full S→F→P receipt stays on the eager/evidence path.
-        diagnostics = {}
-    else:
-        diagnostics.update(field_solution_report)
-        diagnostics.update(
-            {
-                "field_solver": "linear_solver",
-                "source_projection_status": f"laminar_{mode}_projection",
-                "source_calibration_status": "uncalibrated_izhikevich_native_current",
-                "source_decomposition": "proxy_reduced_emitter",
-                "observation": laminar_projection_observation_receipt(
-                    n_sources=int(sources.shape[1]),
-                    n_contacts=int(n_contacts),
-                    width=float(width),
-                    normalization_mode=str(mode),
-                    contact_z_min=float(contacts[0]),
-                    contact_z_max=float(contacts[-1]),
-                ),
-            }
-        )
+    diagnostics.update(field_solution_report)
+    diagnostics.update(
+        {
+            "field_solver": "linear_solver",
+            "source_projection_status": f"laminar_{mode}_projection",
+            "source_calibration_status": "uncalibrated_izhikevich_native_current",
+            "source_decomposition": "proxy_reduced_emitter",
+            "observation": laminar_projection_observation_receipt(
+                n_sources=int(sources.shape[1]),
+                n_contacts=int(n_contacts),
+                width=float(width),
+                normalization_mode=str(mode),
+                contact_z_min=float(contacts[0]),
+                contact_z_max=float(contacts[-1]),
+            ),
+        }
+    )
 
     return FieldOutput(
         source_proxy=source_proxy,
@@ -382,6 +381,7 @@ def project_sources_to_laminar_field(
     *,
     mode: str = "density_preserving",
     dtype: str | None = None,
+    column_height_mm: float | None = None,
 ) -> FieldOutput:
     """Project sources onto ``n_contacts`` laminar contacts (proxy field).
 
@@ -389,7 +389,7 @@ def project_sources_to_laminar_field(
     ``positions`` to a :class:`FieldOutput` via the Gaussian-leadfield laminar
     proxy. This is not a PDE/volume-conductor solve
     (``field_solver_status = "linear_solver"``); outputs are relative-unit
-    proxies.
+    proxies. Pass ``column_height_mm`` when ``positions`` carry mm z (P-066).
     """
     return project_laminar_sources(
         sources,
@@ -397,6 +397,7 @@ def project_sources_to_laminar_field(
         n_contacts=n_contacts,
         mode=mode,
         dtype=dtype,
+        column_height_mm=column_height_mm,
     )
 
 
@@ -467,6 +468,7 @@ def project_model_sources(
         width=width,
         mode=mode,
         dtype=dtype,
+        column_height_mm=model.params.get("column_height_mm"),
     )
     if isinstance(sources, jax.core.Tracer) or isinstance(use_positions, jax.core.Tracer):
         return out
@@ -478,17 +480,7 @@ def project_model_sources(
         diagnostics["positions_match_model"] = bool(
             np.array_equal(np.asarray(use_positions), np.asarray(model_positions))
         )
-    return FieldOutput(
-        source_proxy=out.source_proxy,
-        phi_e_proxy=out.phi_e_proxy,
-        csd_proxy=out.csd_proxy,
-        lfp_proxy=out.lfp_proxy,
-        kernel=out.kernel,
-        contact_depths=out.contact_depths,
-        diagnostics=diagnostics,
-        epistemic_level=out.epistemic_level,
-        calibration=out.calibration,
-    )
+    return replace(out, diagnostics=diagnostics)
 
 
 def validate_source_field_status(
@@ -873,27 +865,18 @@ def exponential_synaptic_trace(
     alpha = jnp.exp(-dt_ms / tau_ms)
     spikes_arr = jnp.asarray(spikes, dtype=jnp.float32)
 
+    def body_fun(carry, step_spikes):
+        """Documented public function `body_fun`."""
+        next_carry = alpha * carry + step_spikes
+        return next_carry, next_carry
+
     if spikes_arr.ndim == 1:
-
-        def body_fun(carry, spike):
-            """Documented public function `body_fun`."""
-            next_carry = alpha * carry + spike
-            return next_carry, next_carry
-
         init_carry = jnp.zeros((), dtype=jnp.float32)
-        _, trace = jax.lax.scan(body_fun, init_carry, spikes_arr)
-        return trace
     else:
-
-        def body_fun(carry, step_spikes):
-            """Documented public function `body_fun`."""
-            next_carry = alpha * carry + step_spikes
-            return next_carry, next_carry
-
-        T, N = spikes_arr.shape
+        T, N = spikes_arr.shape  # 2D only: other ranks are refused by the unpack
         init_carry = jnp.zeros(N, dtype=jnp.float32)
-        _, trace = jax.lax.scan(body_fun, init_carry, spikes_arr)
-        return trace
+    _, trace = jax.lax.scan(body_fun, init_carry, spikes_arr)
+    return trace
 
 
 def synaptic_current(
@@ -1115,7 +1098,12 @@ def spectrolaminar_readout(
     n_contacts: int | None = None,
     dt_ms: float = 0.1,
 ) -> dict[str, Any]:
-    """Documented public function `spectrolaminar_readout`."""
+    """Documented public function `spectrolaminar_readout`.
+
+    ``contact_depths_m`` is ``pos_from_l4`` at the selected contacts times 0.5:
+    a stated factor of 0.5 that halves the layer-4-relative position. The factor is not calibrated, so the
+    depths are not physical distances in metres.
+    """
     signal_arr = np.asarray(signal_arr, dtype=np.float32)
     T, N = signal_arr.shape
 

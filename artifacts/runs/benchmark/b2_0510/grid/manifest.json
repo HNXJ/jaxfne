@@ -1,0 +1,1201 @@
+{
+ "cells": [
+  {
+   "bytes": 3640,
+   "cell_id": "M1_N10000_float32_cpu_B1_full",
+   "receipt": "M1_N10000_float32_cpu_B1_full.json",
+   "sha256": "a4c3caa3b4796867c044cda8a137bf75f26a26e006b2fcd363de3ee64095ed72",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3632,
+   "cell_id": "M1_N10000_float32_cpu_B1_off",
+   "receipt": "M1_N10000_float32_cpu_B1_off.json",
+   "sha256": "2321e59f3acf5a7f3d347023c8de6ad877d50ef7bf669db4e4a41dba95a4c417",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3644,
+   "cell_id": "M1_N10000_float32_cpu_B1_reduced",
+   "receipt": "M1_N10000_float32_cpu_B1_reduced.json",
+   "sha256": "aba8dd3122d01205447ebf60e845fecc77020a7b6de9d26ba3287c886264d2d0",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3614,
+   "cell_id": "M1_N10000_float64_cpu_B1_full",
+   "receipt": "M1_N10000_float64_cpu_B1_full.json",
+   "sha256": "f2e57242f937c2ba1d4fc35076dee3c2f2da6c1c9648e45481d38b25cc99fc63",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3614,
+   "cell_id": "M1_N10000_float64_cpu_B1_off",
+   "receipt": "M1_N10000_float64_cpu_B1_off.json",
+   "sha256": "92356badcea4ba2976dca51024d7c7127e8e6df901016c49cdeb308c07ce762b",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3630,
+   "cell_id": "M1_N10000_float64_cpu_B1_reduced",
+   "receipt": "M1_N10000_float64_cpu_B1_reduced.json",
+   "sha256": "c307b2a64731eb6f6477f6d62b2b9ece17546a918f08ffc8fdcce0bbe470d0ad",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3602,
+   "cell_id": "M1_N1000_float32_cpu_B1_full",
+   "receipt": "M1_N1000_float32_cpu_B1_full.json",
+   "sha256": "6ddaa6006c67237b2d9643b31cde6bbe48ccec509007bf6a98eb29950dc34dbb",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3594,
+   "cell_id": "M1_N1000_float32_cpu_B1_off",
+   "receipt": "M1_N1000_float32_cpu_B1_off.json",
+   "sha256": "8bed1be70015a7c042af6841409ae197280d312731da849448072effcc9c379a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3605,
+   "cell_id": "M1_N1000_float32_cpu_B1_reduced",
+   "receipt": "M1_N1000_float32_cpu_B1_reduced.json",
+   "sha256": "f8a4669d8b867efd13f10f4dab3ef7dd4c3737184aa779c7fc6b7a511da9fec3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3792,
+   "cell_id": "M1_N1000_float32_cpu_B32_full",
+   "receipt": "M1_N1000_float32_cpu_B32_full.json",
+   "sha256": "6b431ad79f3ca83611d75759b59e83c38c99d85e101b45cd839b8a98fc610a2c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3786,
+   "cell_id": "M1_N1000_float32_cpu_B32_off",
+   "receipt": "M1_N1000_float32_cpu_B32_off.json",
+   "sha256": "3528c074620436cddd10a1145b68223330cb056f8643473f075dd9f4e8d6886a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3799,
+   "cell_id": "M1_N1000_float32_cpu_B32_reduced",
+   "receipt": "M1_N1000_float32_cpu_B32_reduced.json",
+   "sha256": "610113072a6fffd3b8e7cf3766be258517f84d289bae0b920701be422b1c10d5",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3788,
+   "cell_id": "M1_N1000_float32_cpu_B8_full",
+   "receipt": "M1_N1000_float32_cpu_B8_full.json",
+   "sha256": "53138c00eac657660c2af71ae9ec2a8beaea996784a7ddc336b653f900ad550b",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3780,
+   "cell_id": "M1_N1000_float32_cpu_B8_off",
+   "receipt": "M1_N1000_float32_cpu_B8_off.json",
+   "sha256": "20f8871feb70abef0b5a31aea4c6195025548c7e79f0b1f7a3c40e4f5f7054ad",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3796,
+   "cell_id": "M1_N1000_float32_cpu_B8_reduced",
+   "receipt": "M1_N1000_float32_cpu_B8_reduced.json",
+   "sha256": "248a8a15cf3d38571451e327b78a13f387f6cada3aaeb41428bf23b2afb78c4a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3606,
+   "cell_id": "M1_N1000_float64_cpu_B1_full",
+   "receipt": "M1_N1000_float64_cpu_B1_full.json",
+   "sha256": "3d4e0bb49943907c282267eb23d93ac038a09f77fdc45f481fae7477c40e7c6e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3602,
+   "cell_id": "M1_N1000_float64_cpu_B1_off",
+   "receipt": "M1_N1000_float64_cpu_B1_off.json",
+   "sha256": "c5515b632d8017cffc6d19a7f5a0e6817a02124afd39f00c4cdfc7f24ff5baf2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3616,
+   "cell_id": "M1_N1000_float64_cpu_B1_reduced",
+   "receipt": "M1_N1000_float64_cpu_B1_reduced.json",
+   "sha256": "c09c2cbbfc27e843f9dc48e4e30827c013c5b1f967ee79ef4fab9c6a85973c23",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3797,
+   "cell_id": "M1_N1000_float64_cpu_B32_full",
+   "receipt": "M1_N1000_float64_cpu_B32_full.json",
+   "sha256": "4421476051ee34423d6e65237cbfe79a0f1c703c9690f8b066a8ab42b566af68",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3790,
+   "cell_id": "M1_N1000_float64_cpu_B32_off",
+   "receipt": "M1_N1000_float64_cpu_B32_off.json",
+   "sha256": "2ef361164f551eec48a1db8e358dc9ceb1491f00503b5acc44b83b429ed18563",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3804,
+   "cell_id": "M1_N1000_float64_cpu_B32_reduced",
+   "receipt": "M1_N1000_float64_cpu_B32_reduced.json",
+   "sha256": "1c04b5d063341a6b956cb145efe592596ac64e777f5c4014ed2d108f914aceb2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3791,
+   "cell_id": "M1_N1000_float64_cpu_B8_full",
+   "receipt": "M1_N1000_float64_cpu_B8_full.json",
+   "sha256": "3b088a7fff218eb527cba72390f5b37500be125196707d3d99d7f4a4a885e2a4",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3790,
+   "cell_id": "M1_N1000_float64_cpu_B8_off",
+   "receipt": "M1_N1000_float64_cpu_B8_off.json",
+   "sha256": "84d6a353243fc8e006eb6211d06c6f89538d0bc35fd9dac9febb288b07e97346",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3801,
+   "cell_id": "M1_N1000_float64_cpu_B8_reduced",
+   "receipt": "M1_N1000_float64_cpu_B8_reduced.json",
+   "sha256": "74dd1bb5776c278a47ffae067b63009ed05064830accae13d4ca6ab419fdb6e3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3603,
+   "cell_id": "M1_N100_float32_cpu_B1_full",
+   "receipt": "M1_N100_float32_cpu_B1_full.json",
+   "sha256": "518da1d6051bc1143fb41e8341121d113c9969ecdd3db6ffd2c5d5cabd584afa",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3591,
+   "cell_id": "M1_N100_float32_cpu_B1_off",
+   "receipt": "M1_N100_float32_cpu_B1_off.json",
+   "sha256": "881402248099ee62736fe1ceba954b45adfc42f8d752a259f1ed68ff6931fd8b",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3600,
+   "cell_id": "M1_N100_float32_cpu_B1_reduced",
+   "receipt": "M1_N100_float32_cpu_B1_reduced.json",
+   "sha256": "db4cdbe3a7ab9fed0eb84fb9c767320aaed6a809cf15c3e6fb19577f63353547",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3788,
+   "cell_id": "M1_N100_float32_cpu_B32_full",
+   "receipt": "M1_N100_float32_cpu_B32_full.json",
+   "sha256": "7770fe2ec794f5a4d1d82262ab10aca1d1b196aa1e5e5aa58b174999258e5ca4",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3780,
+   "cell_id": "M1_N100_float32_cpu_B32_off",
+   "receipt": "M1_N100_float32_cpu_B32_off.json",
+   "sha256": "f0c2031a6ada426a375d1409df1a618d516a2b9e05b7b0fc96bfd3b32afa0537",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3797,
+   "cell_id": "M1_N100_float32_cpu_B32_reduced",
+   "receipt": "M1_N100_float32_cpu_B32_reduced.json",
+   "sha256": "b27942e320e562df7a25e4e806c1571ad213db294ed3d7ae8d917c97382da4b5",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3784,
+   "cell_id": "M1_N100_float32_cpu_B8_full",
+   "receipt": "M1_N100_float32_cpu_B8_full.json",
+   "sha256": "254c3f924a92d52f7a408a0567e95c5f833fd01bb74b25a311ce4d6791d1c0b4",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3775,
+   "cell_id": "M1_N100_float32_cpu_B8_off",
+   "receipt": "M1_N100_float32_cpu_B8_off.json",
+   "sha256": "65c9eef4c03cbb0428eb0424ab566ea0e58898f8462970f04e9d705285d66e43",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3792,
+   "cell_id": "M1_N100_float32_cpu_B8_reduced",
+   "receipt": "M1_N100_float32_cpu_B8_reduced.json",
+   "sha256": "a69d3bdb369c8be023b58d408bbea9e22878e1dfdf675c31951d6e60f85b3a03",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3611,
+   "cell_id": "M1_N100_float64_cpu_B1_full",
+   "receipt": "M1_N100_float64_cpu_B1_full.json",
+   "sha256": "06617953044d23089c92be304f31f9febf037847a0480ef37e90549314d4f638",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3606,
+   "cell_id": "M1_N100_float64_cpu_B1_off",
+   "receipt": "M1_N100_float64_cpu_B1_off.json",
+   "sha256": "785ce2ca5365c5d6fc5e53b3006fe8e067d10ef15fd868b7c1d68c9193bb41ca",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3621,
+   "cell_id": "M1_N100_float64_cpu_B1_reduced",
+   "receipt": "M1_N100_float64_cpu_B1_reduced.json",
+   "sha256": "b445c7c6b241b715f7b5ff255077a99cf0c9a8ad0d9db3904c985ed5210c12f1",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3803,
+   "cell_id": "M1_N100_float64_cpu_B32_full",
+   "receipt": "M1_N100_float64_cpu_B32_full.json",
+   "sha256": "7e043878094f1d1d0e975789e8766ec72d9642c52bc59981fa62d86286d09ac0",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3792,
+   "cell_id": "M1_N100_float64_cpu_B32_off",
+   "receipt": "M1_N100_float64_cpu_B32_off.json",
+   "sha256": "3a04a1090ae41c4fbe773a82fff8e10c12e2803a1a44aad50ffae05dcc34d55f",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3808,
+   "cell_id": "M1_N100_float64_cpu_B32_reduced",
+   "receipt": "M1_N100_float64_cpu_B32_reduced.json",
+   "sha256": "9b8dc612af8c89ffec92855767d545c648928ed159fbb8137b22be74d7f754fb",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3800,
+   "cell_id": "M1_N100_float64_cpu_B8_full",
+   "receipt": "M1_N100_float64_cpu_B8_full.json",
+   "sha256": "00144c4f78f71278e83d767374efa6821f2a90e57a0c411132a9914820099961",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3788,
+   "cell_id": "M1_N100_float64_cpu_B8_off",
+   "receipt": "M1_N100_float64_cpu_B8_off.json",
+   "sha256": "7e2b5f36f8670a40d71ecdb64b0c6d63575f541e5d0e1c9a7d52c381b9979ac9",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3804,
+   "cell_id": "M1_N100_float64_cpu_B8_reduced",
+   "receipt": "M1_N100_float64_cpu_B8_reduced.json",
+   "sha256": "4f4ecbbb5b4592ca2e0b833b856d53fa6a95b137cfe84870156ec21cb2f3ea95",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3528,
+   "cell_id": "M2_N1000_float32_cpu_B1_full",
+   "receipt": "M2_N1000_float32_cpu_B1_full.json",
+   "sha256": "8b01ebd07c1545c6b886189ec11440d5a7c44f6e8c9340bb745f9ce5cfbfb639",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3521,
+   "cell_id": "M2_N1000_float32_cpu_B1_off",
+   "receipt": "M2_N1000_float32_cpu_B1_off.json",
+   "sha256": "86d5ee106b2238b6d08b9a503720d2f1a3eb1e6fe67bdaf15b4a4117ba5bfc6c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3534,
+   "cell_id": "M2_N1000_float32_cpu_B1_reduced",
+   "receipt": "M2_N1000_float32_cpu_B1_reduced.json",
+   "sha256": "5df63cfa19c5b3fc90566bf6fbe517d91ca34a13d7f4b122178e6c419d32e8f3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3717,
+   "cell_id": "M2_N1000_float32_cpu_B32_full",
+   "receipt": "M2_N1000_float32_cpu_B32_full.json",
+   "sha256": "1993a5235fae720600fbbc1b479df87b1d0437cf9c1235bd5a566f3fd6db7f04",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3714,
+   "cell_id": "M2_N1000_float32_cpu_B32_off",
+   "receipt": "M2_N1000_float32_cpu_B32_off.json",
+   "sha256": "b875fdb06c5c67cc552619de39a8358f1aca67bb800555fed9dba12d01d0e8bc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3727,
+   "cell_id": "M2_N1000_float32_cpu_B32_reduced",
+   "receipt": "M2_N1000_float32_cpu_B32_reduced.json",
+   "sha256": "ab5152f316ff4896524ab10f697378d6ecee5727f1d864b0170e0ed27cb8b869",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3714,
+   "cell_id": "M2_N1000_float32_cpu_B8_full",
+   "receipt": "M2_N1000_float32_cpu_B8_full.json",
+   "sha256": "d49e636fa0b89bcb14db9bf5f6a88abce5bf6140fd9f1412a1f038a30d5e3f1e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3703,
+   "cell_id": "M2_N1000_float32_cpu_B8_off",
+   "receipt": "M2_N1000_float32_cpu_B8_off.json",
+   "sha256": "4be1b70ffb840bba18595a1edd2886d3552d724ba7f0c13c957cbec664f05dac",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3728,
+   "cell_id": "M2_N1000_float32_cpu_B8_reduced",
+   "receipt": "M2_N1000_float32_cpu_B8_reduced.json",
+   "sha256": "fde88a0152705cfa8ce461efff59b099e20a193b17b5dc025e3ab0037e73bd87",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3484,
+   "cell_id": "M2_N1000_float64_cpu_B1_full",
+   "receipt": "M2_N1000_float64_cpu_B1_full.json",
+   "sha256": "9b55c1c390fe13b0c9667bfb3e8b12d8d52feb5f6bfde9d064baf0ed4b534350",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3480,
+   "cell_id": "M2_N1000_float64_cpu_B1_off",
+   "receipt": "M2_N1000_float64_cpu_B1_off.json",
+   "sha256": "e80268d4a792b133e83d186b4847785023d811ee068abb758a4e68da61b7da1c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3487,
+   "cell_id": "M2_N1000_float64_cpu_B1_reduced",
+   "receipt": "M2_N1000_float64_cpu_B1_reduced.json",
+   "sha256": "f7622a54ed7c9011f8e37a523bc2e80c8c86a493b38ac5b40bfcc6114c27066e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3672,
+   "cell_id": "M2_N1000_float64_cpu_B32_full",
+   "receipt": "M2_N1000_float64_cpu_B32_full.json",
+   "sha256": "82cd811a87cee390940b57aee192703ae63f0559eba2bf66037da2d5e7859332",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3665,
+   "cell_id": "M2_N1000_float64_cpu_B32_off",
+   "receipt": "M2_N1000_float64_cpu_B32_off.json",
+   "sha256": "1fc15e386195cb1054580b6d7392ac12f8e9299e40f30244082421c34a397c9b",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3676,
+   "cell_id": "M2_N1000_float64_cpu_B32_reduced",
+   "receipt": "M2_N1000_float64_cpu_B32_reduced.json",
+   "sha256": "8d481b888ee73d58dcf3b8174700d3d429b9f7db3f422896b36cd0a6d74bb788",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3671,
+   "cell_id": "M2_N1000_float64_cpu_B8_full",
+   "receipt": "M2_N1000_float64_cpu_B8_full.json",
+   "sha256": "44f1d13b5c3a7cb99e6c5565622be24965141beed038aab641d7cbf8b0b77568",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3662,
+   "cell_id": "M2_N1000_float64_cpu_B8_off",
+   "receipt": "M2_N1000_float64_cpu_B8_off.json",
+   "sha256": "97b4dbdb157cf8bbda22ae88bc8ba1db92b8e2e1a90a9c01c4e181d42dbab8e3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3676,
+   "cell_id": "M2_N1000_float64_cpu_B8_reduced",
+   "receipt": "M2_N1000_float64_cpu_B8_reduced.json",
+   "sha256": "a829f9f00191699a9273dd0df1fb2928792794c390310be8c99a66a401f02f1f",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3524,
+   "cell_id": "M2_N100_float32_cpu_B1_full",
+   "receipt": "M2_N100_float32_cpu_B1_full.json",
+   "sha256": "491987c46f3b1c4e0a20c9c2677cded0b9d5bb297897f876c6e08183c17952b2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3517,
+   "cell_id": "M2_N100_float32_cpu_B1_off",
+   "receipt": "M2_N100_float32_cpu_B1_off.json",
+   "sha256": "3ddb0fd8db253a969e569f0f3c3f1d18a5a8fe72a216706427c479862d54b16a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3527,
+   "cell_id": "M2_N100_float32_cpu_B1_reduced",
+   "receipt": "M2_N100_float32_cpu_B1_reduced.json",
+   "sha256": "348357c339b238b4eb14a6a532cbcc83fb81fc82c0dd71c08881b54a15659e7d",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3717,
+   "cell_id": "M2_N100_float32_cpu_B32_full",
+   "receipt": "M2_N100_float32_cpu_B32_full.json",
+   "sha256": "f85f6fdb964f19c0ed419172a8b8300d717eba92604d320d2fb741afe2a3c542",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3708,
+   "cell_id": "M2_N100_float32_cpu_B32_off",
+   "receipt": "M2_N100_float32_cpu_B32_off.json",
+   "sha256": "c0dac5c820486379b3f4764be69514f739efb99e84b464c2b1b841ded47e56a3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3723,
+   "cell_id": "M2_N100_float32_cpu_B32_reduced",
+   "receipt": "M2_N100_float32_cpu_B32_reduced.json",
+   "sha256": "26bc911679994ef150378bfca15ddf4a6ea2c1eed50a262efdd6497fe3d30fcb",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3711,
+   "cell_id": "M2_N100_float32_cpu_B8_full",
+   "receipt": "M2_N100_float32_cpu_B8_full.json",
+   "sha256": "109068fa4ea07469954bad499681be4cf044175cfdddc02c780e9642ac5f5281",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3704,
+   "cell_id": "M2_N100_float32_cpu_B8_off",
+   "receipt": "M2_N100_float32_cpu_B8_off.json",
+   "sha256": "5d3024cc344e81fe2851276095061c1d1261c73888e15d03c18980ed9ccad818",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3721,
+   "cell_id": "M2_N100_float32_cpu_B8_reduced",
+   "receipt": "M2_N100_float32_cpu_B8_reduced.json",
+   "sha256": "630ef87f5fb74f71023f2381af937c8c70f4341d71903513dba1509c552d9748",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3458,
+   "cell_id": "M2_N100_float64_cpu_B1_full",
+   "receipt": "M2_N100_float64_cpu_B1_full.json",
+   "sha256": "57cbc774eea1f7992a26d3c4127cda1c2cd298ff60e903d479a91dc3be39b54a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3458,
+   "cell_id": "M2_N100_float64_cpu_B1_off",
+   "receipt": "M2_N100_float64_cpu_B1_off.json",
+   "sha256": "1ebcb9727bef34a06d4d9f3d336bb1b86fdf5c61793faabf3c46588f74585694",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3476,
+   "cell_id": "M2_N100_float64_cpu_B1_reduced",
+   "receipt": "M2_N100_float64_cpu_B1_reduced.json",
+   "sha256": "8b62d826e834b631d869924e72c4a82085021fb0d3b417540a693c2fb0beac60",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3655,
+   "cell_id": "M2_N100_float64_cpu_B32_full",
+   "receipt": "M2_N100_float64_cpu_B32_full.json",
+   "sha256": "015954b2dc34cf4301be3971aab3d5a27b598bad03b6a93f9d8fa44ab2d2cee2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3651,
+   "cell_id": "M2_N100_float64_cpu_B32_off",
+   "receipt": "M2_N100_float64_cpu_B32_off.json",
+   "sha256": "cbbe097f2a1c1dee17545047a2e0cfd99079249a63fad8f3bcd39f92c751e9b5",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3666,
+   "cell_id": "M2_N100_float64_cpu_B32_reduced",
+   "receipt": "M2_N100_float64_cpu_B32_reduced.json",
+   "sha256": "cccb0bf9d7fddc191bee8999b43c4cd15fed9a448787ac56185ef132ca4a9db7",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3651,
+   "cell_id": "M2_N100_float64_cpu_B8_full",
+   "receipt": "M2_N100_float64_cpu_B8_full.json",
+   "sha256": "404515c9e9177f41e29e183f592234ae12e09b6f5df38a75ca9bc0a823e2491e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3647,
+   "cell_id": "M2_N100_float64_cpu_B8_off",
+   "receipt": "M2_N100_float64_cpu_B8_off.json",
+   "sha256": "72ecfd01e83c3209ef47572025cdcd274e0313989e244424891443957487a110",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3660,
+   "cell_id": "M2_N100_float64_cpu_B8_reduced",
+   "receipt": "M2_N100_float64_cpu_B8_reduced.json",
+   "sha256": "47d4ebac9fb3e1410c413444e9b4d35d5b8af816d296f93d7f4e005ce80f0d9f",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3455,
+   "cell_id": "M3_N100_float32_cpu_B1_full",
+   "receipt": "M3_N100_float32_cpu_B1_full.json",
+   "sha256": "23b80f5d3d5366b0fbe21e4c732060de3b1578e9ccc393edf71237b2cdd2c098",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3440,
+   "cell_id": "M3_N100_float32_cpu_B1_off",
+   "receipt": "M3_N100_float32_cpu_B1_off.json",
+   "sha256": "f863339f77d1209e7cf197a109a7d754649e0e4d144ae62f6619a04348e7c179",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3457,
+   "cell_id": "M3_N100_float32_cpu_B1_reduced",
+   "receipt": "M3_N100_float32_cpu_B1_reduced.json",
+   "sha256": "7777bc5a70423dacc2bdd214f4aa7d03cd4c62e2186ab9856401b87b0a2f3c13",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3646,
+   "cell_id": "M3_N100_float32_cpu_B32_full",
+   "receipt": "M3_N100_float32_cpu_B32_full.json",
+   "sha256": "bc228f55b8b708919c8a469a396273c17082b7d222803740bafe3bb44245c670",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3638,
+   "cell_id": "M3_N100_float32_cpu_B32_off",
+   "receipt": "M3_N100_float32_cpu_B32_off.json",
+   "sha256": "1d69594590c3dbcf4b437aa99addc28adf1878f9cf1143fb88f603bfdfd5ea80",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3650,
+   "cell_id": "M3_N100_float32_cpu_B32_reduced",
+   "receipt": "M3_N100_float32_cpu_B32_reduced.json",
+   "sha256": "4ce5c80cc8549e16d40baf5b0c1709360b9b7633b0778463dc2f3d4350919bcd",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3639,
+   "cell_id": "M3_N100_float32_cpu_B8_full",
+   "receipt": "M3_N100_float32_cpu_B8_full.json",
+   "sha256": "8b8da77d93418e99dc11fd3f28a8876161c190fc561b9bfb8bf26306cf445015",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3632,
+   "cell_id": "M3_N100_float32_cpu_B8_off",
+   "receipt": "M3_N100_float32_cpu_B8_off.json",
+   "sha256": "e37f8c3ddee6bf002b8a17685ab3db4ecef3f7ca713e3bc0c8047dab87eee3ac",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3646,
+   "cell_id": "M3_N100_float32_cpu_B8_reduced",
+   "receipt": "M3_N100_float32_cpu_B8_reduced.json",
+   "sha256": "3dc2e491315c704d9f9b9bd6c09d61819cea5a85ab5efa1071de3a62cddbafe3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3458,
+   "cell_id": "M3_N100_float64_cpu_B1_full",
+   "receipt": "M3_N100_float64_cpu_B1_full.json",
+   "sha256": "9a38185a58cf0e7bf24ff17fd8fbe04311dedcbe30d3546c1756ad2b69ec6573",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3447,
+   "cell_id": "M3_N100_float64_cpu_B1_off",
+   "receipt": "M3_N100_float64_cpu_B1_off.json",
+   "sha256": "9ba7b09448ca9a5ebf250162c0c44bc91fae59337a66ee055822719111d9db67",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3463,
+   "cell_id": "M3_N100_float64_cpu_B1_reduced",
+   "receipt": "M3_N100_float64_cpu_B1_reduced.json",
+   "sha256": "996b32a6f42eba86b305ab1b2f10befc6be7b38e27f4b4e16e40f5f078978842",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3644,
+   "cell_id": "M3_N100_float64_cpu_B32_full",
+   "receipt": "M3_N100_float64_cpu_B32_full.json",
+   "sha256": "ed8db01269e7dc84deedd2af6911319bd5f384d143ce0d9ba089bd1e083beccc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3637,
+   "cell_id": "M3_N100_float64_cpu_B32_off",
+   "receipt": "M3_N100_float64_cpu_B32_off.json",
+   "sha256": "b0e32d0edc359e867d4be04367975731d96c11c11a61ec0878d3e58687c57edb",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3649,
+   "cell_id": "M3_N100_float64_cpu_B32_reduced",
+   "receipt": "M3_N100_float64_cpu_B32_reduced.json",
+   "sha256": "0a0a75c8cef20e96d506282f73b005e4d360a0c3284bc2d3bfe29e4b332fc712",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3642,
+   "cell_id": "M3_N100_float64_cpu_B8_full",
+   "receipt": "M3_N100_float64_cpu_B8_full.json",
+   "sha256": "a8584ba5ea70ee790a179868531d012507892d149a355b22626b17df57d96560",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3637,
+   "cell_id": "M3_N100_float64_cpu_B8_off",
+   "receipt": "M3_N100_float64_cpu_B8_off.json",
+   "sha256": "81c5190795962e07b0f89ee7fa26a05e682be6f6997f923b86029e6eb66f55c7",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3647,
+   "cell_id": "M3_N100_float64_cpu_B8_reduced",
+   "receipt": "M3_N100_float64_cpu_B8_reduced.json",
+   "sha256": "a608d7267ee2d508716a5ca7cd0fca2fbb6f9098ba07a982dbd97ef57ad07de4",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3451,
+   "cell_id": "M3_N10_float32_cpu_B1_full",
+   "receipt": "M3_N10_float32_cpu_B1_full.json",
+   "sha256": "8c598d6e56493f277e0038e58216f5238c41a6559b595d1c20324b96e49176e2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3442,
+   "cell_id": "M3_N10_float32_cpu_B1_off",
+   "receipt": "M3_N10_float32_cpu_B1_off.json",
+   "sha256": "ca6557298959e6ba3e834176503e55a8e481937a8ed00a8687d88ee92303b85c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3456,
+   "cell_id": "M3_N10_float32_cpu_B1_reduced",
+   "receipt": "M3_N10_float32_cpu_B1_reduced.json",
+   "sha256": "1fddd713f82f0c134eddeaec2a83a28ac5b0d6e134488765959c5e9575f1e2d4",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3643,
+   "cell_id": "M3_N10_float32_cpu_B32_full",
+   "receipt": "M3_N10_float32_cpu_B32_full.json",
+   "sha256": "a242160cd8179754e1ceb02d39dc9df4fdf8077b7dcac818d23429b76df81e02",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3633,
+   "cell_id": "M3_N10_float32_cpu_B32_off",
+   "receipt": "M3_N10_float32_cpu_B32_off.json",
+   "sha256": "092336c8ac2b4e3dc17202b060947895e6d743b58f78b622fba28e2eec50f27c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3648,
+   "cell_id": "M3_N10_float32_cpu_B32_reduced",
+   "receipt": "M3_N10_float32_cpu_B32_reduced.json",
+   "sha256": "86f4606b23d536f40dfca3dd6f5a6f93b8463d5868ebdc3708a5270c4bb1d8bc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3637,
+   "cell_id": "M3_N10_float32_cpu_B8_full",
+   "receipt": "M3_N10_float32_cpu_B8_full.json",
+   "sha256": "b34c073d97b51c9b8c0fabc25c2f2963febe5e1f4321e2b3576ae401b998545e",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3629,
+   "cell_id": "M3_N10_float32_cpu_B8_off",
+   "receipt": "M3_N10_float32_cpu_B8_off.json",
+   "sha256": "5ed2c8300c96b32a6af970ce3adf94ec99caafb4b830a0e681789b6fc8d1885a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3642,
+   "cell_id": "M3_N10_float32_cpu_B8_reduced",
+   "receipt": "M3_N10_float32_cpu_B8_reduced.json",
+   "sha256": "af4d3bf55efd437341179b7713b9efa16a63ac9d0d1fe5c0fd9faf4ae76a3c8c",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3452,
+   "cell_id": "M3_N10_float64_cpu_B1_full",
+   "receipt": "M3_N10_float64_cpu_B1_full.json",
+   "sha256": "05be5ec764aca0552fae3db794a9e65ac4bd852ea8cf806d059e35cc056ec072",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3439,
+   "cell_id": "M3_N10_float64_cpu_B1_off",
+   "receipt": "M3_N10_float64_cpu_B1_off.json",
+   "sha256": "d55b1d38bc8f89f36418d205c2d146f2f764ad444ac82fcc451735a66eac1610",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3451,
+   "cell_id": "M3_N10_float64_cpu_B1_reduced",
+   "receipt": "M3_N10_float64_cpu_B1_reduced.json",
+   "sha256": "83051e708de419ff01b2cd6712189762f311be69e52546914aeb16d4abf5f0fe",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3637,
+   "cell_id": "M3_N10_float64_cpu_B32_full",
+   "receipt": "M3_N10_float64_cpu_B32_full.json",
+   "sha256": "0dcb9f78e91016579291954a4987526dde6aee8fe4fddaf05944d5e9e38a64b1",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3631,
+   "cell_id": "M3_N10_float64_cpu_B32_off",
+   "receipt": "M3_N10_float64_cpu_B32_off.json",
+   "sha256": "b0b263bd03ebd806341a06e587914ca4ed27696baa78a56e6610c122ede7da39",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3639,
+   "cell_id": "M3_N10_float64_cpu_B32_reduced",
+   "receipt": "M3_N10_float64_cpu_B32_reduced.json",
+   "sha256": "895bbb9d99e99713b9dc1be4ae47615761b3d22aeb9d28478b9d1f18fbe5f818",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3634,
+   "cell_id": "M3_N10_float64_cpu_B8_full",
+   "receipt": "M3_N10_float64_cpu_B8_full.json",
+   "sha256": "dcf65015e42cec4e9da0cc5809f0b215e0f0545c8e505130cc8cea5bb4406d69",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3624,
+   "cell_id": "M3_N10_float64_cpu_B8_off",
+   "receipt": "M3_N10_float64_cpu_B8_off.json",
+   "sha256": "0e5a133012912e86edcaae376bddd546504cd244a7fc20b91410fd0a7f9ca9e2",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3632,
+   "cell_id": "M3_N10_float64_cpu_B8_reduced",
+   "receipt": "M3_N10_float64_cpu_B8_reduced.json",
+   "sha256": "400f98be3b675d688ba7771945d3319cda60d0a8ea46125dbc371cbea9d165cd",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3445,
+   "cell_id": "M3_N1_float32_cpu_B1_full",
+   "receipt": "M3_N1_float32_cpu_B1_full.json",
+   "sha256": "de53070c2e42a2c8e225b30d71ecb51d8c82400487c900ecf0e363acdaec32d3",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3435,
+   "cell_id": "M3_N1_float32_cpu_B1_off",
+   "receipt": "M3_N1_float32_cpu_B1_off.json",
+   "sha256": "2e2385953518801f35e6fe610158a8ac13de48dadd5546b76bbe5b400209273a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3452,
+   "cell_id": "M3_N1_float32_cpu_B1_reduced",
+   "receipt": "M3_N1_float32_cpu_B1_reduced.json",
+   "sha256": "1b1a1d3e69d38c2074219b86fb0d3c8874c63ef913df41b03c52e9b86bdd2173",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3632,
+   "cell_id": "M3_N1_float32_cpu_B32_full",
+   "receipt": "M3_N1_float32_cpu_B32_full.json",
+   "sha256": "a46b008b9a82855770b715dcc1e6a80d2b17df829861dc348abb5a3e8fc9cb5a",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3627,
+   "cell_id": "M3_N1_float32_cpu_B32_off",
+   "receipt": "M3_N1_float32_cpu_B32_off.json",
+   "sha256": "9cc9998f8e32b483a986defdfae9a524901f82a925e02bfddc46b981311b1af0",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3640,
+   "cell_id": "M3_N1_float32_cpu_B32_reduced",
+   "receipt": "M3_N1_float32_cpu_B32_reduced.json",
+   "sha256": "c104bd7fe2e4e6887ce8e5387d18343e7b55273925981d02f9fdc17ce5f30da7",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3628,
+   "cell_id": "M3_N1_float32_cpu_B8_full",
+   "receipt": "M3_N1_float32_cpu_B8_full.json",
+   "sha256": "394499b07b08f301b9d391e92d1b8ba41e6756d3a9d62cc1760b24d9c2bb0c81",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3625,
+   "cell_id": "M3_N1_float32_cpu_B8_off",
+   "receipt": "M3_N1_float32_cpu_B8_off.json",
+   "sha256": "a1fa7f78f24b08bba0a8bcbc4899e7d2f863df5ce334e113507c83a6ef7202dc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3636,
+   "cell_id": "M3_N1_float32_cpu_B8_reduced",
+   "receipt": "M3_N1_float32_cpu_B8_reduced.json",
+   "sha256": "75edaa02477d97219aa62bb3ea7b51fc59a43fe03bcfe5fa71c026fbffa7abbc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3438,
+   "cell_id": "M3_N1_float64_cpu_B1_full",
+   "receipt": "M3_N1_float64_cpu_B1_full.json",
+   "sha256": "d4c9648fc4ac97f9d94305094fba51f79b709242d8a8fe054ad38ecf11e20c3b",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3437,
+   "cell_id": "M3_N1_float64_cpu_B1_off",
+   "receipt": "M3_N1_float64_cpu_B1_off.json",
+   "sha256": "a88c01f046f6647aeb8f1830c0215996a428fc597d382a09f6baebe5886e7363",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3452,
+   "cell_id": "M3_N1_float64_cpu_B1_reduced",
+   "receipt": "M3_N1_float64_cpu_B1_reduced.json",
+   "sha256": "8c2523fe9226073235a23a955f5f5d2a93aa9f601ba9318b1acb42b7ab4bc819",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3632,
+   "cell_id": "M3_N1_float64_cpu_B32_full",
+   "receipt": "M3_N1_float64_cpu_B32_full.json",
+   "sha256": "395f673b9e9d8a03ba409ee5cfaa77e463c673285a54ef060a49c2bfa502074f",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3627,
+   "cell_id": "M3_N1_float64_cpu_B32_off",
+   "receipt": "M3_N1_float64_cpu_B32_off.json",
+   "sha256": "63d3c1dcb9bbad7477857eb55e8e1a91a2bcb7a77e4cf75123c641de88ec22a9",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3644,
+   "cell_id": "M3_N1_float64_cpu_B32_reduced",
+   "receipt": "M3_N1_float64_cpu_B32_reduced.json",
+   "sha256": "654ef03574237e5da39b87071bdb5394b5290f8a3483e93478a0266c6aadf338",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3628,
+   "cell_id": "M3_N1_float64_cpu_B8_full",
+   "receipt": "M3_N1_float64_cpu_B8_full.json",
+   "sha256": "d368cd58fb711c03b0431d02e4a106a83a2c89dfd9377deb204c351968c2c440",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3624,
+   "cell_id": "M3_N1_float64_cpu_B8_off",
+   "receipt": "M3_N1_float64_cpu_B8_off.json",
+   "sha256": "17aadafad2371ceea3401e8b8759fd64cffeee5f9cdb712f41e6aab703c2f7fc",
+   "status": "MEASURED"
+  },
+  {
+   "bytes": 3638,
+   "cell_id": "M3_N1_float64_cpu_B8_reduced",
+   "receipt": "M3_N1_float64_cpu_B8_reduced.json",
+   "sha256": "470bf9a61660c817e69c98deb59ff567340859a99267685a8b09c022ec4b99e3",
+   "status": "MEASURED"
+  }
+ ],
+ "git_sha": "1f095c886fbc493adf5ee5238a9183a1eb296e52",
+ "missing": [
+  "M1_N10000_float32_gpu_B1_full",
+  "M1_N10000_float32_gpu_B1_off",
+  "M1_N10000_float32_gpu_B1_reduced",
+  "M1_N10000_float64_gpu_B1_full",
+  "M1_N10000_float64_gpu_B1_off",
+  "M1_N10000_float64_gpu_B1_reduced",
+  "M1_N1000_float32_gpu_B1_full",
+  "M1_N1000_float32_gpu_B1_off",
+  "M1_N1000_float32_gpu_B1_reduced",
+  "M1_N1000_float32_gpu_B32_full",
+  "M1_N1000_float32_gpu_B32_off",
+  "M1_N1000_float32_gpu_B32_reduced",
+  "M1_N1000_float32_gpu_B8_full",
+  "M1_N1000_float32_gpu_B8_off",
+  "M1_N1000_float32_gpu_B8_reduced",
+  "M1_N1000_float64_gpu_B1_full",
+  "M1_N1000_float64_gpu_B1_off",
+  "M1_N1000_float64_gpu_B1_reduced",
+  "M1_N1000_float64_gpu_B32_full",
+  "M1_N1000_float64_gpu_B32_off",
+  "M1_N1000_float64_gpu_B32_reduced",
+  "M1_N1000_float64_gpu_B8_full",
+  "M1_N1000_float64_gpu_B8_off",
+  "M1_N1000_float64_gpu_B8_reduced",
+  "M1_N100_float32_gpu_B1_full",
+  "M1_N100_float32_gpu_B1_off",
+  "M1_N100_float32_gpu_B1_reduced",
+  "M1_N100_float32_gpu_B32_full",
+  "M1_N100_float32_gpu_B32_off",
+  "M1_N100_float32_gpu_B32_reduced",
+  "M1_N100_float32_gpu_B8_full",
+  "M1_N100_float32_gpu_B8_off",
+  "M1_N100_float32_gpu_B8_reduced",
+  "M1_N100_float64_gpu_B1_full",
+  "M1_N100_float64_gpu_B1_off",
+  "M1_N100_float64_gpu_B1_reduced",
+  "M1_N100_float64_gpu_B32_full",
+  "M1_N100_float64_gpu_B32_off",
+  "M1_N100_float64_gpu_B32_reduced",
+  "M1_N100_float64_gpu_B8_full",
+  "M1_N100_float64_gpu_B8_off",
+  "M1_N100_float64_gpu_B8_reduced",
+  "M2_N1000_float32_gpu_B1_full",
+  "M2_N1000_float32_gpu_B1_off",
+  "M2_N1000_float32_gpu_B1_reduced",
+  "M2_N1000_float32_gpu_B32_full",
+  "M2_N1000_float32_gpu_B32_off",
+  "M2_N1000_float32_gpu_B32_reduced",
+  "M2_N1000_float32_gpu_B8_full",
+  "M2_N1000_float32_gpu_B8_off",
+  "M2_N1000_float32_gpu_B8_reduced",
+  "M2_N1000_float64_gpu_B1_full",
+  "M2_N1000_float64_gpu_B1_off",
+  "M2_N1000_float64_gpu_B1_reduced",
+  "M2_N1000_float64_gpu_B32_full",
+  "M2_N1000_float64_gpu_B32_off",
+  "M2_N1000_float64_gpu_B32_reduced",
+  "M2_N1000_float64_gpu_B8_full",
+  "M2_N1000_float64_gpu_B8_off",
+  "M2_N1000_float64_gpu_B8_reduced",
+  "M2_N100_float32_gpu_B1_full",
+  "M2_N100_float32_gpu_B1_off",
+  "M2_N100_float32_gpu_B1_reduced",
+  "M2_N100_float32_gpu_B32_full",
+  "M2_N100_float32_gpu_B32_off",
+  "M2_N100_float32_gpu_B32_reduced",
+  "M2_N100_float32_gpu_B8_full",
+  "M2_N100_float32_gpu_B8_off",
+  "M2_N100_float32_gpu_B8_reduced",
+  "M2_N100_float64_gpu_B1_full",
+  "M2_N100_float64_gpu_B1_off",
+  "M2_N100_float64_gpu_B1_reduced",
+  "M2_N100_float64_gpu_B32_full",
+  "M2_N100_float64_gpu_B32_off",
+  "M2_N100_float64_gpu_B32_reduced",
+  "M2_N100_float64_gpu_B8_full",
+  "M2_N100_float64_gpu_B8_off",
+  "M2_N100_float64_gpu_B8_reduced",
+  "M3_N100_float32_gpu_B1_full",
+  "M3_N100_float32_gpu_B1_off",
+  "M3_N100_float32_gpu_B1_reduced",
+  "M3_N100_float32_gpu_B32_full",
+  "M3_N100_float32_gpu_B32_off",
+  "M3_N100_float32_gpu_B32_reduced",
+  "M3_N100_float32_gpu_B8_full",
+  "M3_N100_float32_gpu_B8_off",
+  "M3_N100_float32_gpu_B8_reduced",
+  "M3_N100_float64_gpu_B1_full",
+  "M3_N100_float64_gpu_B1_off",
+  "M3_N100_float64_gpu_B1_reduced",
+  "M3_N100_float64_gpu_B32_full",
+  "M3_N100_float64_gpu_B32_off",
+  "M3_N100_float64_gpu_B32_reduced",
+  "M3_N100_float64_gpu_B8_full",
+  "M3_N100_float64_gpu_B8_off",
+  "M3_N100_float64_gpu_B8_reduced",
+  "M3_N10_float32_gpu_B1_full",
+  "M3_N10_float32_gpu_B1_off",
+  "M3_N10_float32_gpu_B1_reduced",
+  "M3_N10_float32_gpu_B32_full",
+  "M3_N10_float32_gpu_B32_off",
+  "M3_N10_float32_gpu_B32_reduced",
+  "M3_N10_float32_gpu_B8_full",
+  "M3_N10_float32_gpu_B8_off",
+  "M3_N10_float32_gpu_B8_reduced",
+  "M3_N10_float64_gpu_B1_full",
+  "M3_N10_float64_gpu_B1_off",
+  "M3_N10_float64_gpu_B1_reduced",
+  "M3_N10_float64_gpu_B32_full",
+  "M3_N10_float64_gpu_B32_off",
+  "M3_N10_float64_gpu_B32_reduced",
+  "M3_N10_float64_gpu_B8_full",
+  "M3_N10_float64_gpu_B8_off",
+  "M3_N10_float64_gpu_B8_reduced",
+  "M3_N1_float32_gpu_B1_full",
+  "M3_N1_float32_gpu_B1_off",
+  "M3_N1_float32_gpu_B1_reduced",
+  "M3_N1_float32_gpu_B32_full",
+  "M3_N1_float32_gpu_B32_off",
+  "M3_N1_float32_gpu_B32_reduced",
+  "M3_N1_float32_gpu_B8_full",
+  "M3_N1_float32_gpu_B8_off",
+  "M3_N1_float32_gpu_B8_reduced",
+  "M3_N1_float64_gpu_B1_full",
+  "M3_N1_float64_gpu_B1_off",
+  "M3_N1_float64_gpu_B1_reduced",
+  "M3_N1_float64_gpu_B32_full",
+  "M3_N1_float64_gpu_B32_off",
+  "M3_N1_float64_gpu_B32_reduced",
+  "M3_N1_float64_gpu_B8_full",
+  "M3_N1_float64_gpu_B8_off",
+  "M3_N1_float64_gpu_B8_reduced"
+ ],
+ "n_cells": 396,
+ "n_present": 132,
+ "not_run": [
+  "M1_N100000_float32_cpu_B1_full",
+  "M1_N100000_float32_cpu_B1_off",
+  "M1_N100000_float32_cpu_B1_reduced",
+  "M1_N100000_float32_cpu_B32_full",
+  "M1_N100000_float32_cpu_B32_off",
+  "M1_N100000_float32_cpu_B32_reduced",
+  "M1_N100000_float32_cpu_B8_full",
+  "M1_N100000_float32_cpu_B8_off",
+  "M1_N100000_float32_cpu_B8_reduced",
+  "M1_N100000_float32_gpu_B1_full",
+  "M1_N100000_float32_gpu_B1_off",
+  "M1_N100000_float32_gpu_B1_reduced",
+  "M1_N100000_float32_gpu_B32_full",
+  "M1_N100000_float32_gpu_B32_off",
+  "M1_N100000_float32_gpu_B32_reduced",
+  "M1_N100000_float32_gpu_B8_full",
+  "M1_N100000_float32_gpu_B8_off",
+  "M1_N100000_float32_gpu_B8_reduced",
+  "M1_N100000_float64_cpu_B1_full",
+  "M1_N100000_float64_cpu_B1_off",
+  "M1_N100000_float64_cpu_B1_reduced",
+  "M1_N100000_float64_cpu_B32_full",
+  "M1_N100000_float64_cpu_B32_off",
+  "M1_N100000_float64_cpu_B32_reduced",
+  "M1_N100000_float64_cpu_B8_full",
+  "M1_N100000_float64_cpu_B8_off",
+  "M1_N100000_float64_cpu_B8_reduced",
+  "M1_N100000_float64_gpu_B1_full",
+  "M1_N100000_float64_gpu_B1_off",
+  "M1_N100000_float64_gpu_B1_reduced",
+  "M1_N100000_float64_gpu_B32_full",
+  "M1_N100000_float64_gpu_B32_off",
+  "M1_N100000_float64_gpu_B32_reduced",
+  "M1_N100000_float64_gpu_B8_full",
+  "M1_N100000_float64_gpu_B8_off",
+  "M1_N100000_float64_gpu_B8_reduced",
+  "M1_N10000_float32_cpu_B32_full",
+  "M1_N10000_float32_cpu_B32_off",
+  "M1_N10000_float32_cpu_B32_reduced",
+  "M1_N10000_float32_cpu_B8_full",
+  "M1_N10000_float32_cpu_B8_off",
+  "M1_N10000_float32_cpu_B8_reduced",
+  "M1_N10000_float32_gpu_B32_full",
+  "M1_N10000_float32_gpu_B32_off",
+  "M1_N10000_float32_gpu_B32_reduced",
+  "M1_N10000_float32_gpu_B8_full",
+  "M1_N10000_float32_gpu_B8_off",
+  "M1_N10000_float32_gpu_B8_reduced",
+  "M1_N10000_float64_cpu_B32_full",
+  "M1_N10000_float64_cpu_B32_off",
+  "M1_N10000_float64_cpu_B32_reduced",
+  "M1_N10000_float64_cpu_B8_full",
+  "M1_N10000_float64_cpu_B8_off",
+  "M1_N10000_float64_cpu_B8_reduced",
+  "M1_N10000_float64_gpu_B32_full",
+  "M1_N10000_float64_gpu_B32_off",
+  "M1_N10000_float64_gpu_B32_reduced",
+  "M1_N10000_float64_gpu_B8_full",
+  "M1_N10000_float64_gpu_B8_off",
+  "M1_N10000_float64_gpu_B8_reduced",
+  "M2_N100000_float32_cpu_B1_full",
+  "M2_N100000_float32_cpu_B1_off",
+  "M2_N100000_float32_cpu_B1_reduced",
+  "M2_N100000_float32_cpu_B32_full",
+  "M2_N100000_float32_cpu_B32_off",
+  "M2_N100000_float32_cpu_B32_reduced",
+  "M2_N100000_float32_cpu_B8_full",
+  "M2_N100000_float32_cpu_B8_off",
+  "M2_N100000_float32_cpu_B8_reduced",
+  "M2_N100000_float32_gpu_B1_full",
+  "M2_N100000_float32_gpu_B1_off",
+  "M2_N100000_float32_gpu_B1_reduced",
+  "M2_N100000_float32_gpu_B32_full",
+  "M2_N100000_float32_gpu_B32_off",
+  "M2_N100000_float32_gpu_B32_reduced",
+  "M2_N100000_float32_gpu_B8_full",
+  "M2_N100000_float32_gpu_B8_off",
+  "M2_N100000_float32_gpu_B8_reduced",
+  "M2_N100000_float64_cpu_B1_full",
+  "M2_N100000_float64_cpu_B1_off",
+  "M2_N100000_float64_cpu_B1_reduced",
+  "M2_N100000_float64_cpu_B32_full",
+  "M2_N100000_float64_cpu_B32_off",
+  "M2_N100000_float64_cpu_B32_reduced",
+  "M2_N100000_float64_cpu_B8_full",
+  "M2_N100000_float64_cpu_B8_off",
+  "M2_N100000_float64_cpu_B8_reduced",
+  "M2_N100000_float64_gpu_B1_full",
+  "M2_N100000_float64_gpu_B1_off",
+  "M2_N100000_float64_gpu_B1_reduced",
+  "M2_N100000_float64_gpu_B32_full",
+  "M2_N100000_float64_gpu_B32_off",
+  "M2_N100000_float64_gpu_B32_reduced",
+  "M2_N100000_float64_gpu_B8_full",
+  "M2_N100000_float64_gpu_B8_off",
+  "M2_N100000_float64_gpu_B8_reduced",
+  "M2_N10000_float32_cpu_B1_full",
+  "M2_N10000_float32_cpu_B1_off",
+  "M2_N10000_float32_cpu_B1_reduced",
+  "M2_N10000_float32_cpu_B32_full",
+  "M2_N10000_float32_cpu_B32_off",
+  "M2_N10000_float32_cpu_B32_reduced",
+  "M2_N10000_float32_cpu_B8_full",
+  "M2_N10000_float32_cpu_B8_off",
+  "M2_N10000_float32_cpu_B8_reduced",
+  "M2_N10000_float32_gpu_B1_full",
+  "M2_N10000_float32_gpu_B1_off",
+  "M2_N10000_float32_gpu_B1_reduced",
+  "M2_N10000_float32_gpu_B32_full",
+  "M2_N10000_float32_gpu_B32_off",
+  "M2_N10000_float32_gpu_B32_reduced",
+  "M2_N10000_float32_gpu_B8_full",
+  "M2_N10000_float32_gpu_B8_off",
+  "M2_N10000_float32_gpu_B8_reduced",
+  "M2_N10000_float64_cpu_B1_full",
+  "M2_N10000_float64_cpu_B1_off",
+  "M2_N10000_float64_cpu_B1_reduced",
+  "M2_N10000_float64_cpu_B32_full",
+  "M2_N10000_float64_cpu_B32_off",
+  "M2_N10000_float64_cpu_B32_reduced",
+  "M2_N10000_float64_cpu_B8_full",
+  "M2_N10000_float64_cpu_B8_off",
+  "M2_N10000_float64_cpu_B8_reduced",
+  "M2_N10000_float64_gpu_B1_full",
+  "M2_N10000_float64_gpu_B1_off",
+  "M2_N10000_float64_gpu_B1_reduced",
+  "M2_N10000_float64_gpu_B32_full",
+  "M2_N10000_float64_gpu_B32_off",
+  "M2_N10000_float64_gpu_B32_reduced",
+  "M2_N10000_float64_gpu_B8_full",
+  "M2_N10000_float64_gpu_B8_off",
+  "M2_N10000_float64_gpu_B8_reduced"
+ ],
+ "plan_sha256": "5e3122951ee97b8a4cb574f3dcb708bb04d0c8e34c27e1a758149dcb80aa733e",
+ "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba"
+}

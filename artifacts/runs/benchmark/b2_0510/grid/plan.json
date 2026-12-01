@@ -1,0 +1,7661 @@
+{
+ "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+ "cells": [
+  {
+   "cell_id": "M1_N100_float32_cpu_B1_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B1_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B1_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B8_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B8_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B8_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B32_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B32_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_cpu_B32_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B1_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B1_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B1_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B8_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B8_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B8_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B32_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B32_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float32_gpu_B32_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B1_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B1_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B1_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B8_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B8_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B8_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B32_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B32_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_cpu_B32_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B1_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B1_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B1_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B8_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B8_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B8_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B32_full",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B32_reduced",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100_float64_gpu_B32_off",
+   "model": "M1",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B1_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B1_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B1_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B8_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B8_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B8_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B32_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B32_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_cpu_B32_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B1_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B1_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B1_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B8_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B8_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B8_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B32_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B32_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float32_gpu_B32_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B1_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B1_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B1_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B8_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B8_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B8_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B32_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B32_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_cpu_B32_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B1_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B1_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B1_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B8_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B8_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B8_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B32_full",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B32_reduced",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N1000_float64_gpu_B32_off",
+   "model": "M1",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B1_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B1_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B1_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B8_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B8_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B8_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B32_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B32_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_cpu_B32_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B1_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B1_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B1_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B8_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B8_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B8_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B32_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B32_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float32_gpu_B32_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B1_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B1_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B1_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B8_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B8_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B8_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B32_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B32_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_cpu_B32_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B1_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B1_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B1_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B8_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B8_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B8_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B32_full",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B32_reduced",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N10000_float64_gpu_B32_off",
+   "model": "M1",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B1_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B1_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B1_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B8_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B8_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B8_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B32_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B32_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_cpu_B32_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B1_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B1_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B1_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B8_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B8_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B8_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B32_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B32_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float32_gpu_B32_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B1_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B1_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B1_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B8_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B8_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B8_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B32_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B32_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_cpu_B32_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B1_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B1_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B1_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B8_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B8_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B8_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B32_full",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B32_reduced",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M1_N100000_float64_gpu_B32_off",
+   "model": "M1",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B1_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B1_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B1_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B8_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B8_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B8_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B32_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B32_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_cpu_B32_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B1_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B1_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B1_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B8_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B8_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B8_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B32_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B32_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float32_gpu_B32_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B1_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B1_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B1_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B8_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B8_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B8_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B32_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B32_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_cpu_B32_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B1_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B1_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B1_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B8_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B8_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B8_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B32_full",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B32_reduced",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100_float64_gpu_B32_off",
+   "model": "M2",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B1_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B1_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B1_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B8_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B8_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B8_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B32_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B32_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_cpu_B32_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B1_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B1_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B1_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B8_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B8_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B8_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B32_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B32_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float32_gpu_B32_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B1_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B1_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B1_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B8_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B8_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B8_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B32_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B32_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_cpu_B32_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B1_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B1_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B1_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B8_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B8_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B8_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B32_full",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B32_reduced",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N1000_float64_gpu_B32_off",
+   "model": "M2",
+   "n": 1000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B1_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B1_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B1_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B8_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B8_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B8_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B32_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B32_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_cpu_B32_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B1_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B1_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B1_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B8_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B8_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B8_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B32_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B32_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float32_gpu_B32_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B1_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B1_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B1_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B8_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B8_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B8_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B32_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B32_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_cpu_B32_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B1_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B1_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B1_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B8_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B8_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B8_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B32_full",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B32_reduced",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N10000_float64_gpu_B32_off",
+   "model": "M2",
+   "n": 10000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B1_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B1_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B1_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B8_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B8_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B8_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B32_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B32_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_cpu_B32_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B1_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B1_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B1_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B8_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B8_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B8_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B32_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B32_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float32_gpu_B32_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B1_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B1_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B1_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B8_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B8_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B8_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B32_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B32_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_cpu_B32_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B1_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B1_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B1_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B8_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B8_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B8_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B32_full",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B32_reduced",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M2_N100000_float64_gpu_B32_off",
+   "model": "M2",
+   "n": 100000,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B1_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B1_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B1_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B8_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B8_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B8_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B32_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B32_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_cpu_B32_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B1_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B1_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B1_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B8_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B8_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B8_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B32_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B32_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float32_gpu_B32_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B1_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B1_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B1_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B8_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B8_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B8_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B32_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B32_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_cpu_B32_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B1_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B1_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B1_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B8_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B8_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B8_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B32_full",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B32_reduced",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N1_float64_gpu_B32_off",
+   "model": "M3",
+   "n": 1,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B1_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B1_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B1_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B8_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B8_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B8_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B32_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B32_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_cpu_B32_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B1_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B1_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B1_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B8_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B8_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B8_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B32_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B32_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float32_gpu_B32_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B1_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B1_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B1_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B8_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B8_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B8_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B32_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B32_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_cpu_B32_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B1_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B1_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B1_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B8_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B8_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B8_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B32_full",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B32_reduced",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N10_float64_gpu_B32_off",
+   "model": "M3",
+   "n": 10,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B1_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B1_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B1_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B8_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B8_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B8_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B32_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B32_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_cpu_B32_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B1_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B1_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B1_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B8_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B8_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B8_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B32_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B32_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float32_gpu_B32_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float32",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B1_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B1_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B1_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B8_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B8_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B8_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B32_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B32_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_cpu_B32_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "cpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B1_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B1_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B1_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B1_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B1_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 1,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B1_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B8_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B8_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B8_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B8_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B8_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 8,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B8_off.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B32_full",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "full",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B32_full.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B32_reduced",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "reduced",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B32_reduced.json"
+  },
+  {
+   "cell_id": "M3_N100_float64_gpu_B32_off",
+   "model": "M3",
+   "n": 100,
+   "dtype": "float64",
+   "device": "gpu",
+   "batch": 32,
+   "recording": "off",
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "duration_ms": 1000.0,
+   "dt_ms": 0.1,
+   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B32_off.json"
+  }
+ ]
+}

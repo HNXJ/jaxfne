@@ -81,6 +81,17 @@ def test_probe_operators_has_latex_math():
     assert has_inline or has_block, "No LaTeX math delimiters found in probe_operators.md"
 
 
+def test_csd_formulas_carry_the_code_sign():
+    """Every one-line ``CSD ... = \\frac|\\partial ... \\phi`` formula on a live page has the minus of
+    ``csd_tensor`` (positive = source). Narrow by design: prose, table and multi-line forms are not scanned."""
+    pages = [p for p in Path("docs").rglob("*.md") if "archive" not in p.parts]
+    # formulas in the potential phi; the divergence definition CSD = d_i J^i carries no phi
+    pattern = re.compile(r"CSD[^$\n]{0,40}(?:\\approx|=)\s*(-?)\s*\\(?:frac|partial)[^$\n]{0,30}\\phi")
+    found = [(p.as_posix(), m.group(1)) for p in pages for m in pattern.finditer(p.read_text(encoding="utf-8"))]
+    assert len(found) >= 3, f"the scan must see the CSD formulas: {found}"
+    assert [f for f in found if f[1] != "-"] == []
+
+
 # ─── Tensor-Field Workflow Equations Tests ───────────────────────────────────
 
 
@@ -161,13 +172,19 @@ def test_probes_api_is_not_placeholder():
 
 
 def test_probes_api_has_report_contract():
-    """docs/reference/api/readout/probes.md must document ProbeReport contract."""
+    """probes.md must document the current per-call report, ReadoutResult (ProbeReport is removed)."""
     doc_path = Path("docs/reference/api/readout/probes.md")
     with open(doc_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    assert "ProbeReport" in content, "ProbeReport not documented"
-    assert "kind" in content.lower(), "Probe kind field not documented"
+    match = re.search(r"`ReadoutResult` fields.*?(?=\n\n)", content, re.S)
+    assert match, "ReadoutResult field contract section not found in probes.md"
+    contract = match.group(0)
+    for field in ("spec_name", "metric", "value", "status", "claim_level",
+                  "physical_amplitude_calibrated", "metadata"):
+        assert f"`{field}`" in contract, f"ReadoutResult field {field} not documented"
+    for status in ("computed", "no_field", "missing_sources", "empty_time_window", "unknown_metric"):
+        assert f'"{status}"' in contract, f"ReadoutResult status {status} not documented"
 
 
 # ─── Plotly Visualization Guide Tests ────────────────────────────────────────

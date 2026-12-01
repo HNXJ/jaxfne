@@ -12,7 +12,6 @@ split acyclic.
 
 from __future__ import annotations
 
-import numbers
 from dataclasses import replace
 from typing import Any, Mapping, Optional
 
@@ -45,7 +44,7 @@ from ._config import (
     edge_seed_from_metadata,
     poisson_signature,
 )
-from ._runtime_config import RuntimeConfig, _require_backend_available
+from ._runtime_config import RuntimeConfig, _require_backend_available, is_real_scalar
 from ._signals import Simulation, Signals, LaminarSourceGeometry
 from ._model import Model
 from ._construct_connectivity import (
@@ -289,7 +288,12 @@ def _apply_canonical_edge_strengthening(emitter, positions, edge_list, cfg):
     pv_e = ((pc == "PV") & (qc == "E")) | ((pc == "E") & (qc == "PV"))
     if pv_e.any():
         w = _np.asarray(edge_list.weight, dtype=float).copy()
-        gate = _np.exp(-((_np.abs(Z[pre] - Z[post]) / 0.15) ** 2))
+        # The 0.15 width is in relative depth. Layered z is mm since P-066, so divide by the
+        # height; uniform_3d z was already mm before P-066 and keeps its pre-change units.
+        Zg = Z
+        if not all(str(x) == "uniform_3d" for x in emitter.layer_labels):
+            Zg = Z / float(cfg.metadata.get("column_height_mm", 1.60))
+        gate = _np.exp(-((_np.abs(Zg[pre] - Zg[post]) / 0.15) ** 2))
         w[pv_e] = w[pv_e] * (1.0 + 2.0 * gate[pv_e])
         edge_list = replace(edge_list, weight=jnp.asarray(w, dtype=jdtype))
 
@@ -590,7 +594,7 @@ def _construct_build_network(
     _p_declared = (("connectivity", _p_meta), ("network", net.get("p_connect")))
     for _src, _p in _p_declared:
         # A value outside [0, 1] builds dense connectivity on either route.
-        if _p is not None and (isinstance(_p, bool) or not isinstance(_p, numbers.Real) or not 0.0 <= _p <= 1.0):
+        if _p is not None and (not is_real_scalar(_p) or not 0.0 <= _p <= 1.0):
             raise ValueError(f"{_src}(p_connect={_p!r}) is not realized: it takes a probability in [0, 1]")
     if (
         cfg.metadata.get("columns")
@@ -716,7 +720,7 @@ def _require_edge_list_backend(cfg: "Configuration", reason: str) -> "Configurat
     raises. Never silently reinterpreted.
     """
     requested = cfg.metadata.get("recurrent_backend")
-    if requested is not None and requested != "edge_list":
+    if requested not in (None, "auto", "edge_list"):
         raise ValueError(
             f"recurrent_backend={requested!r} cannot be realized: {reason}. The "
             "dense kernel runs on emitter.W, which does not carry these edges, so "
@@ -1169,6 +1173,8 @@ _HOMEOSTATIC_EI_CANONICAL_DEFAULTS: dict[str, Any] = {
     "G_max": 5.0,
     "H_min": 0.1,
     "H_max": 10.0,
+    "x_min": -10.0,
+    "x_max": 10.0,
     "source_scale_value": 1.0,
     "activation_rule": "cubic",
     "conductance_rule": "hebbian",
@@ -1194,7 +1200,8 @@ def _refuse_homeostatic_ei_dropped_declarations(cfg: Configuration) -> None:
     """Refuse every declaration the homeostatic_ei route drops.
 
     The builder below reads only ``networks[0]["n"]``, the emitter's
-    ``homeostatic_ei_rules``/``homeostatic_ei_bound_mode``, ``metadata["dtype"]``,
+    ``homeostatic_ei_rules``/``homeostatic_ei_bound_mode``/``homeostatic_ei_x_min``/
+    ``homeostatic_ei_x_max``, ``metadata["dtype"]``,
     and the fields/probes consumed by ``_construct_build_static``. A value that
     equals what the route builds anyway (``p_connect=1.0``, ``random_v0=False``,
     disabled kernels) and label-only keys (network name/kind, connectivity
@@ -1210,7 +1217,7 @@ def _refuse_homeostatic_ei_dropped_declarations(cfg: Configuration) -> None:
     # other routes run, then anything but the neutral dense value is refused.
     for _src, _p in (("connectivity", conn.get("p_connect")), ("network", net.get("p_connect"))):
         if _p is not None and (
-            isinstance(_p, bool) or not isinstance(_p, numbers.Real) or not 0.0 <= _p <= 1.0
+            not is_real_scalar(_p) or not 0.0 <= _p <= 1.0
         ):
             raise ValueError(f"{_src}(p_connect={_p!r}) is not realized: it takes a probability in [0, 1]")
         if _p is not None and float(_p) != 1.0:
@@ -1330,12 +1337,12 @@ def _refuse_homeostatic_ei_dropped_declarations(cfg: Configuration) -> None:
             "per-neuron overrides are never applied here"
         )
     # Emitter preset selects no parameters on any route, and this route
-    # realizes no preset at all; the rules/bound_mode it does read stay.
+    # realizes no preset at all; the rules/bound_mode/x-bounds it does read stay.
     _emitter = cfg.emitters[0] if cfg.emitters else {}
     if _emitter.get("preset") is not None:
         raise ValueError(
             f"emitter(preset={_emitter['preset']!r}) is not realized on the homeostatic_ei route: "
-            "only homeostatic_ei_rules/homeostatic_ei_bound_mode are read"
+            "only homeostatic_ei_rules/homeostatic_ei_bound_mode/homeostatic_ei_x_min/homeostatic_ei_x_max are read"
         )
     # Runtime keys read on the Izhikevich route only: construct-time
     # biophysics (canonical_biophysics/random_v0), kernel selection
@@ -1353,7 +1360,7 @@ def _refuse_homeostatic_ei_dropped_declarations(cfg: Configuration) -> None:
             "runtime(random_v0=True) is not realized on the homeostatic_ei route: "
             "initial states are fixed by the canonical circuit"
         )
-    if meta.get("recurrent_backend") is not None:
+    if meta.get("recurrent_backend") not in (None, "auto"):
         raise ValueError(
             f"runtime(recurrent_backend={meta['recurrent_backend']!r}) is not realized on the "
             "homeostatic_ei route: it runs its own kernel, not the dense/edge_list choice"
@@ -1470,6 +1477,20 @@ def _construct_homeostatic_ei_model(cfg: Configuration) -> Model:
         jnp.asarray(d["G0_i_value"], dtype=jdtype) / max(n_i, 1),
     )
     G0 = jnp.broadcast_to(col_value[None, :], (n, n))
+    # x soft-bound range: inert under bound_mode="minimal" (x stays unbounded
+    # there), active under "stable". An explicit declaration wins, else the
+    # canonical default (matching make_minimal_ei_params' x_min/x_max).
+    _x_min_raw = cfg.emitters[0].get("homeostatic_ei_x_min") if cfg.emitters else None
+    _x_max_raw = cfg.emitters[0].get("homeostatic_ei_x_max") if cfg.emitters else None
+    x_min = float(_x_min_raw) if _x_min_raw is not None else float(d["x_min"])
+    x_max = float(_x_max_raw) if _x_max_raw is not None else float(d["x_max"])
+    if bound_mode == "minimal" and (_x_min_raw is not None or _x_max_raw is not None):
+        raise ValueError(
+            "homeostatic_ei x_min/x_max are read only under bound_mode='stable'; "
+            "bound_mode='minimal' leaves x unbounded, so the declared bounds would be dropped"
+        )
+    if not x_min < x_max:
+        raise ValueError(f"homeostatic_ei needs x_min < x_max; got x_min={x_min}, x_max={x_max}")
 
     emitter_params = HomeostaticEIParams(
         x0=x0,
@@ -1484,6 +1505,8 @@ def _construct_homeostatic_ei_model(cfg: Configuration) -> Model:
         H_min=jnp.asarray(d["H_min"], dtype=jdtype),
         H_max=jnp.asarray(d["H_max"], dtype=jdtype),
         source_scale=source_scale,
+        x_min=jnp.asarray(x_min, dtype=jdtype),
+        x_max=jnp.asarray(x_max, dtype=jdtype),
         labels=labels,
         activation_rule_name=activation_rule,
         conductance_rule_name=conductance_rule,
@@ -1616,8 +1639,9 @@ def _construct_from_configuration(
         "edge_list_role": ("authoritative" if _placeholder_w else "execution_layout_derived"),
     }
 
-    return Model(
-        cfg=cfg,
-        params={"emitter": network.params, "positions": positions, "edge_list": edge_list},
-        static=static,
-    )
+    model_params = {"emitter": network.params, "positions": positions, "edge_list": edge_list}
+    if geometry_meta is not None and geometry is None:
+        # P-066: population z is in mm (fraction * column_height_mm); the model carries the
+        # height so project_model_sources can read depth in the same unit.
+        model_params["column_height_mm"] = float(cfg.metadata.get("column_height_mm", 1.60))
+    return Model(cfg=cfg, params=model_params, static=static)

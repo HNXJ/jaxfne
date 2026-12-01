@@ -9,6 +9,8 @@ See [RBS/RBD/HDP doctrine](../../theory/doctrine/rbs_rbd_hdp.md) for the canonic
 - **HDP defines parameter dynamics such as $W$ and may depend on $H$**: Hidden-state Dependent Plasticity governs parameter updates ($\dot{W} = F_W(x, H, W)$).
 - **$H$ may exist and evolve while parameter plasticity is absent**: When $\dot{W} = 0$, $H$ still provides state memory, recovery, and dynamic excitability control under pure RBD.
 
+Implemented: `H` has dynamics only on the HDP route (`enable_hdp=True`), through its controller gains. With `K_HDP=K_w_ctrl=0` and `K_ctrl=5` it evolves and the weights stay fixed. `H` is frozen only when all controller gains are 0 (the `RuntimeConfig` default); the `DEFAULT_HDP` preset (`K_ctrl=5`) moves it ([tutorial 06](../../tutorials/extend/06_add_state.md)).
+
 Full Markov continuation requires the complete dynamical state
 \(\mathcal X_t=(\mathbf x_t,\mathbf H_t,\mathbf W_t,\mathcal B_t,\ldots)\),
 including delay history \(\mathcal B_t\) when finite edge delays are enabled
@@ -313,12 +315,50 @@ descriptor declares coordinates (`h_coords`, `h_shape`), plastic targets
 (subset of `edge_weight`, `drive_bias`), auxiliary layout (`none`,
 `scalar`, `per_neuron`, `per_edge`, widened for multiple coordinates),
 bounds, and defaults; the step function maps per-step context
-(`H`, `aux`, spikes, delayed arrivals, rule key) to infinitesimal updates.
+(`H`, `aux`, spikes, delayed arrivals, rule key) to an `HDPRuleUpdate`. Its rates
+`dH`, `d_aux`, `d_theta` are added as `dt * d`; since 0.5.9 its per-event jumps
+`jH`, `j_aux`, `j_theta` are added once, with no `dt` factor, after the rate term
+and before the clip (0.5.8 has only the rates, where a jump `j` is written as the
+rate `j / dt`). On the Izhikevich route the input current
+`drive + schedule + drive_bias + syn + noise` enters $\dot v$ directly, so
+`drive_bias` is in mV/ms (the Izhikevich equation's current unit) and
+`edge_weight` is that current per unit of the edge's synaptic trace.
+The AdEx route accepts `edge_weight` rules only.
 Select it with `hdp_params={"hdp_rule": name, "hdp_rule_params": {...}}`.
 Registration and run-time checks reject bad input:
 
 - at registration: unknown layouts, targets, and inverted bounds;
 - at run time: undeclared update keys.
+
+## Ephaptic lateral voltage coupling (`ephaptic_field`)
+
+`ephaptic_field` (module `jaxfne.hdp_rules_ephaptic`; the registry name is historical) is a
+distance-weighted lateral voltage coupling. It uses the HDP registry as a carrier only: it is
+neither RBD nor HDP dynamics and is not derived from the source-field chain. Each neuron
+receives a coupling term from its neighbours' membrane potentials:
+
+$$\Phi_i=\alpha\sum_j M_{ij}\,(v_j-v_{\mathrm{rest}}).$$
+
+\(\Phi\) enters the membrane through `drive_bias` (Izhikevich and LIF routes): set
+during step \(t\) and applied at step \(t+1\), from the voltages after step \(t\) on LIF
+and the voltages entering step \(t\) on Izhikevich. \(\alpha\) carries the route's
+input unit per mV: 1/ms on Izhikevich; per step on the PCL LIF, where the input is a
+per-step voltage increment, so the coupling scales with `dt_ms`. `v_rest` has no
+default. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
+\(M_{ij}=e^{-d_{ij}^2/2\sigma^2}\) for \(0<d_{ij}\le\) cutoff (coincident positions give no
+pair), rows normalized to 1 by default (a row whose weights all underflow stays 0;
+`normalize="none"` keeps the raw Gaussian). \(\alpha=0\) leaves `drive_bias` at 0 and
+reproduces the rule-free run on the same backend: through `simulate()`, the rule-free run with
+`recurrent_backend="edge_list"`, since an engaged rule always runs the edge-list kernel (ISSUE_LOG P-057,
+P-062). An imposed (exogenous) field enters as a drive schedule.
+
+```python
+from jaxfne.hdp_rules_ephaptic import ephaptic_kernel, ephaptic_rule_params
+
+k = ephaptic_kernel(positions, sigma=15.0, cutoff=40.0)
+hdp_params = {"hdp_rule": "ephaptic_field",
+              "hdp_rule_params": ephaptic_rule_params(k, alpha=0.02, v_rest=0.0)}
+```
 
 ## Stability
 

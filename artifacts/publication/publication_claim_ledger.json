@@ -466,7 +466,7 @@
       "claim_id": "CL-22",
       "evidence_artifacts": [
         "artifacts/atlas/results/at10_n20_055.json",
-        "artifacts/publication/atlas/AT-10-N20/atlas_run.json",
+        "artifacts/publication/atlas/v0.5.10/AT-10-N20/atlas_run.json",
         "tests/test_atlas_at10_n20_055.py"
       ],
       "evidence_regime": "deterministic_numerical_property",
@@ -488,7 +488,7 @@
       "claim": "No W(t) trajectory exists for any AT-10-N20 arm (hdp.html OMITTED in baseline, hebbian and noisy arms by recording budget)",
       "claim_id": "CL-23",
       "evidence_artifacts": [
-        "artifacts/publication/atlas/AT-10-N20/atlas_run.json",
+        "artifacts/publication/atlas/v0.5.10/AT-10-N20/atlas_run.json",
         "artifacts/atlas/results/at10_n20_055.json"
       ],
       "evidence_regime": "method_boundary_statement",
@@ -547,11 +547,11 @@
       "figure_or_table_destination": "Atlas AT-10-N20 caveats",
       "forbidden_overclaim": "Do not report evoked/return verdicts without the null block beside them",
       "manuscript_destination": "Results (every AT-10 claim)",
-      "null_or_control": "null rate_hz 8.856 with threshold 2.724; H0 arms NO_LASTING_EFFECT; kicks STABILIZED",
-      "provenance": "results null block lines 153-177; fact_stack AT-10-N20 caveats",
+      "null_or_control": "null rate_hz 8.757 with threshold 3.633; H0 arms NO_LASTING_EFFECT; kicks STABILIZED",
+      "provenance": "results null block lines 297-321; fact_stack AT-10-N20 caveats",
       "quantitative_result": {
-        "null_rate_hz": 8.856399536132812,
-        "null_threshold_hz": 2.7244895696640015
+        "null_rate_hz": 8.75679874420166,
+        "null_threshold_hz": 3.632652759552002
       },
       "statistical_validation": "declared assay verdicts (no bootstrap CIs)",
       "status": "SUPPORTED"

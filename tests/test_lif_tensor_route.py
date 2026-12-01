@@ -363,6 +363,17 @@ def test_lif_refuses_homeostasis_kernel_and_backend():
         _lif_sim(model, runtime=jtfne.RuntimeConfig(recurrent_backend="dense"))
 
 
+def test_lif_default_runtime_runs_edge_list():
+    """P-062 step 2: the default "auto" selects the edge-list kernel this route runs."""
+    model = _lif_model()
+    auto = _lif_sim(model, runtime=jtfne.RuntimeConfig())
+    edge = _lif_sim(model)
+    assert auto.metadata["recurrent_backend"] == "edge_list"
+    assert auto.metadata["runtime"]["recurrent_backend"] == "auto"
+    np.testing.assert_array_equal(np.asarray(auto.V_m), np.asarray(edge.V_m))
+    np.testing.assert_array_equal(np.asarray(auto.spikes), np.asarray(edge.spikes))
+
+
 def test_lif_has_no_configuration_route():
     """The direct current-based bridge refuses lif, naming the tensor route."""
     with pytest.raises(ValueError, match="construct_neuronal_tensor"):
@@ -676,7 +687,7 @@ def _lif_seed_batch_sim(**kwargs):
 # exact; V_m allclose rtol=0, atol=1e-4 mV (provisional, ~2x the largest WSL
 # discrepancy observed; do NOT raise on a future failure). H_final/w_final use
 # the same atol: they share the float32 codegen origin as V_m and were exact
-# where observed. Bitwise tests stay as platform diagnostics (bitwise_diagnostic).
+# where observed. The bitwise diagnostics were retired into these contracts (O-76, R10 2026-11-22).
 V_RTOL = 0.0
 V_ATOL_MV = 1e-4
 HW_ATOL = 1e-4
@@ -690,22 +701,6 @@ EVIDENCE = {
 }
 
 
-@pytest.mark.bitwise_diagnostic
-@pytest.mark.xfail(strict=False, reason="bitwise V_m is platform/run-dependent; diagnostic evidence only")
-def test_lif_seed_batch_matches_serial_per_member():
-    """DIAGNOSTIC (bitwise_diagnostic): bitwise V_m holds on Windows CPU and some
-    WSL runs; other WSL runs show ulp-scale V_m differences (max ~5e-5 mV).
-    Spike assertions are contract; V_m bitwise here is evidence, not gate."""
-    model = _spiking_lif_model()
-    seeds = [11, 12, 13]
-    out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(), seeds)
-    assert [int(s) for s in out["metadata"]["seeds"]] == seeds
-    for k, s in enumerate(seeds):
-        ref = model.simulate(_lif_seed_batch_sim(seed=s))
-        assert np.array_equal(np.asarray(out["spikes"][k]), np.asarray(ref.spikes))
-        assert np.array_equal(np.asarray(out["V_m"][k]), np.asarray(ref.V_m))
-
-
 def test_lif_seed_batch_members_are_independent():
     model = _spiking_lif_model()
     out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(), [11, 12, 13])
@@ -714,22 +709,6 @@ def test_lif_seed_batch_members_are_independent():
     assert not (np.array_equal(spk[0], spk[1]) and np.array_equal(spk[1], spk[2]))
     same = simulate_lif_seed_batch(model, _lif_seed_batch_sim(), [7, 7])
     assert np.array_equal(np.asarray(same["spikes"][0]), np.asarray(same["spikes"][1]))
-
-
-@pytest.mark.bitwise_diagnostic
-@pytest.mark.xfail(strict=False, reason="bitwise V_m is platform/run-dependent; diagnostic evidence only")
-def test_lif_seed_batch_matches_serial_under_hdp_rule():
-    """DIAGNOSTIC (bitwise_diagnostic): same platform note as the serial-parity
-    diagnostic above, under the pcl_stdp rule."""
-    model = _spiking_lif_model()
-    n_edges = int(_edge_arrays(model)[0].shape[0])
-    runtime = _lif_hdp_runtime(_pcl_rule_params(n_edges, eta=0.5))
-    seeds = [11, 12, 13]
-    out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(runtime=runtime), seeds)
-    for k, s in enumerate(seeds):
-        ref = model.simulate(_lif_seed_batch_sim(seed=s, runtime=runtime))
-        assert np.array_equal(np.asarray(out["spikes"][k]), np.asarray(ref.spikes))
-        assert np.array_equal(np.asarray(out["V_m"][k]), np.asarray(ref.V_m))
 
 
 def test_lif_seed_batch_states_the_continuation_refusal():
@@ -761,34 +740,22 @@ def test_lif_seed_batch_final_weights_match_the_edge_list():
         assert np.allclose(np.asarray(out["w_final"][k], dtype=float), want)
 
 
-@pytest.mark.bitwise_diagnostic
-@pytest.mark.xfail(strict=False, reason="bitwise H_final/w_final is platform/run-dependent; diagnostic evidence only")
-def test_lif_seed_batch_hdp_final_state_matches_serial_diagnostics():
-    """DIAGNOSTIC (bitwise_diagnostic): bitwise H_final/w_final holds on Windows
-    CPU; cross-form float32 codegen may differ at ulp scale elsewhere."""
-    model = _spiking_lif_model()
-    n_edges = int(_edge_arrays(model)[0].shape[0])
-    runtime = _lif_hdp_runtime(_pcl_rule_params(n_edges, eta=0.5))
-    seeds = [11, 12, 13]
-    out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(runtime=runtime), seeds)
-    assert "H_final" in out
-    for k, s in enumerate(seeds):
-        model.simulate(_lif_seed_batch_sim(seed=s, runtime=runtime))
-        diag = model.last_hdp_diagnostics()
-        assert np.array_equal(np.asarray(out["H_final"][k]), np.asarray(diag["H_final"]))
-        assert np.array_equal(np.asarray(out["w_final"][k]), np.asarray(diag["w_final"]))
-
-
 def test_lif_seed_batch_contract_spikes_exact_voltage_close():
-    """CONTRACT: spikes bitwise at every timestep; V_m allclose rtol=0, atol=1e-4."""
+    """CONTRACT: spikes bitwise at every timestep; V_m allclose rtol=0, atol=1e-4.
+
+    With the hdp contract below, replaces the three bitwise diagnostics (R10, O-76): V_m, H_final
+    and w_final differ by at most 2.4e-7 (w_final, jax 0.11.2 Linux), 0 on Windows and jax 0.10.1."""
     model = _spiking_lif_model()
     seeds = [11, 12, 13]
     out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(), seeds)
+    assert [int(s) for s in out["metadata"]["seeds"]] == seeds
     worst = 0.0
+    n_spikes = 0
     for k, s in enumerate(seeds):
         ref = model.simulate(_lif_seed_batch_sim(seed=s))
         b_spk = np.asarray(out["spikes"][k])
         r_spk = np.asarray(ref.spikes)
+        n_spikes += int(r_spk.sum())
         assert b_spk.shape == r_spk.shape
         for t in range(b_spk.shape[0]):
             assert np.array_equal(b_spk[t], r_spk[t]), f"spike mismatch seed {s} step {t}"
@@ -797,6 +764,7 @@ def test_lif_seed_batch_contract_spikes_exact_voltage_close():
         worst = max(worst, float(np.max(np.abs(
             np.asarray(out["V_m"][k], dtype=float) - np.asarray(ref.V_m, dtype=float)))))
     print(f"lif contract max |dV| mV: {worst:.3e} evidence: {EVIDENCE}")
+    assert n_spikes > 0, "fixture must spike"
     assert worst <= V_ATOL_MV
 
 
@@ -828,6 +796,112 @@ def test_lif_seed_batch_hdp_contract_states_close():
             - np.asarray(diag["w_final"], dtype=float)))))
     print(f"lif hdp max |dV|={worst_v:.3e} |dH|={worst_h:.3e} |dw|={worst_w:.3e} {EVIDENCE}")
     assert worst_v <= V_ATOL_MV and worst_h <= HW_ATOL and worst_w <= HW_ATOL
+
+
+# ---- O-F5H: LIF H_final under a rule with dH != 0 (Hamm ruling 2026-11-28, option b) ----
+# pcl_stdp leaves H at its initial value (dH = 0), so the contract above cannot see an H-update
+# error. Two test-only rules, registered for this module and removed at teardown (nothing shipped):
+# the drift rule moves H by a rate term toward 1 and a jump per spike; the pass-through rule (all
+# updates zero) gives the initial-H reference.
+H_DRIFT_RULE = "test_h_drift_spike_jump"
+H_PASS_RULE = "test_h_passthrough"
+H_DRIFT_DECAY = 0.5   # 1/ms, rate term toward H = 1
+H_DRIFT_JUMP = 0.2    # per spike
+H_SEEDS = [11, 12, 13]
+
+
+def _h_step_drift(ctx):
+    from jaxfne.hdp_rule import HDPRuleUpdate
+
+    spk = jnp.asarray(ctx.spikes, dtype=ctx.H.dtype)
+    return HDPRuleUpdate(dH=-H_DRIFT_DECAY * (ctx.H - 1.0), jH=H_DRIFT_JUMP * spk)
+
+
+def _h_step_pass(ctx):
+    from jaxfne.hdp_rule import HDPRuleUpdate
+
+    return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H))
+
+
+@pytest.fixture(scope="module")
+def h_rules():
+    from jaxfne import hdp_rule as hr
+
+    for name in (H_DRIFT_RULE, H_PASS_RULE):
+        assert name not in hr.list_registered_hdp_rules(), f"{name} must not pre-exist"
+    for name, step in ((H_DRIFT_RULE, _h_step_drift), (H_PASS_RULE, _h_step_pass)):
+        hr.register_hdp_rule(hr.HDPRuleDescriptor(name=name, h_coords=("H",), theta_targets=()), step)
+    yield
+    for name in (H_DRIFT_RULE, H_PASS_RULE):
+        hr._REGISTRY.pop(name, None)
+
+
+def _h_runtime(rule_name):
+    return jtfne.RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True,
+                               hdp_params={"hdp_rule": rule_name})
+
+
+def _h_final_violations(batch_h, serial_h):
+    """Members whose batch H_final leaves the serial H_final beyond HW_ATOL (empty = equivalent)."""
+    return [k for k in range(len(serial_h))
+            if not np.allclose(np.asarray(batch_h[k], dtype=float), serial_h[k],
+                               rtol=0.0, atol=HW_ATOL)]
+
+
+@pytest.fixture(scope="module")
+def h_f5(h_rules):
+    """Batch and serial results under the drift rule, plus the pass-through reference H0."""
+    model = _spiking_lif_model()
+    drift, passthru = _h_runtime(H_DRIFT_RULE), _h_runtime(H_PASS_RULE)
+    out = simulate_lif_seed_batch(model, _lif_seed_batch_sim(runtime=drift), H_SEEDS)
+    serial, spk, h0 = [], [], []
+    for s in H_SEEDS:
+        ref = model.simulate(_lif_seed_batch_sim(seed=s, runtime=drift))
+        serial.append(np.asarray(model.last_hdp_diagnostics()["H_final"], dtype=float))
+        spk.append(np.asarray(ref.spikes))
+        model.simulate(_lif_seed_batch_sim(seed=s, runtime=passthru))
+        h0.append(np.asarray(model.last_hdp_diagnostics()["H_final"], dtype=float))
+    return {"model": model, "out": out, "serial": serial, "spk": spk, "h0": h0}
+
+
+def test_lif_h_drift_fixture_is_live(h_f5):
+    """Non-vacuity: the fixture spikes, H_final moves off the pass-through H0 for every seed, and
+    the H_final rows differ across seeds, so a seed-order defect can change them."""
+    assert sum(int(np.sum(s)) for s in h_f5["spk"]) > 0, "fixture must spike"
+    for s, h, h0 in zip(H_SEEDS, h_f5["serial"], h_f5["h0"]):
+        assert float(np.max(np.abs(h - h0))) > 0.01, f"H_final must move under the drift rule at seed {s}"
+    rows = {np.asarray(h_f5["out"]["H_final"][k], dtype=float).tobytes() for k in range(len(H_SEEDS))}
+    assert len(rows) == len(H_SEEDS), "H_final rows must differ across seeds"
+
+
+def test_lif_h_drift_batch_matches_serial(h_f5):
+    """CONTRACT under a dH != 0 rule: spikes exact per member; H_final within HW_ATOL."""
+    for k in range(len(H_SEEDS)):
+        assert np.array_equal(np.asarray(h_f5["out"]["spikes"][k]), h_f5["spk"][k])
+    assert _h_final_violations(h_f5["out"]["H_final"], h_f5["serial"]) == []
+
+
+def test_lif_h_drift_planted_controls_fail(h_f5):
+    """Planted defects are flagged; a shift at half the bound passes (boundary)."""
+    serial = h_f5["serial"]
+    base = np.asarray(h_f5["out"]["H_final"], dtype=float)
+    shifted = base.copy()
+    shifted[1, 0] += 10 * HW_ATOL
+    assert _h_final_violations(shifted, serial) == [1], "a cell shifted past HW_ATOL must flag its member"
+    constant_h = np.stack(h_f5["h0"])
+    assert _h_final_violations(constant_h, serial) == list(range(len(H_SEEDS))), \
+        "constant-H pass-through must fail the check for every member"
+    half = base.copy()
+    half[1, 0] += 0.5 * HW_ATOL
+    assert _h_final_violations(half, serial) == [], "a shift of half the bound must pass"
+
+
+def test_lif_h_drift_route_planted_defect_fails(h_f5):
+    """A route run with reversed seeds must fail the H_final check."""
+    rev = simulate_lif_seed_batch(h_f5["model"], _lif_seed_batch_sim(runtime=_h_runtime(H_DRIFT_RULE)),
+                                  H_SEEDS[::-1])
+    assert _h_final_violations(rev["H_final"], h_f5["serial"]), \
+        "a route run with reversed seeds must fail the H_final check"
 
 
 def test_lif_seed_batch_repeated_compiled_runs_are_bit_identical():

@@ -14,7 +14,7 @@ import jax.numpy as jnp
 
 from .fields import probe_laminar_modes
 from .io import config_hash, json_safe
-from ._signals import ReadoutResult, ReadoutSpec, RunReceipt, Signals
+from ._signals import ReadoutResult, ReadoutSpec, RunReceipt, Signals, _grid_step_index
 from ._model import _JAXFNE_VERSION, _KNOWN_READOUT_METRICS, _RECEIPT_SCHEMA_VERSION
 
 
@@ -176,8 +176,8 @@ def compute_readout(
         # Time slice (optional); negative start is treated as empty window.
         if spec.time_window_ms is not None:
             start_ms, end_ms = spec.time_window_ms
-            t0 = max(0, int(start_ms / dt_ms))
-            t1 = min(int(signals.time_ms.shape[0]), int(end_ms / dt_ms))
+            t0 = max(0, _grid_step_index(start_ms, dt_ms))
+            t1 = min(int(signals.time_ms.shape[0]), _grid_step_index(end_ms, dt_ms))
             if t0 >= t1:
                 results.append(ReadoutResult(
                     spec_name=spec.name,

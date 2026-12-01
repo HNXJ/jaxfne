@@ -1,0 +1,144 @@
+{
+ "cell": "M2_N100_float64_cpu_B1_full",
+ "status": "MEASURED",
+ "model": "M2",
+ "n": 100,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "cpu",
+ "device_used": "cpu",
+ "backend": "cpu",
+ "batch": 1,
+ "recording": "full",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 1.186553598032333,
+ "construct_s": 2.097729945962783,
+ "warmup_s": 1.562772217032034,
+ "run_s": [
+  0.376218618999701,
+  0.36809009400894865,
+  0.4067785929655656,
+  0.3825294330017641,
+  0.3728795179631561
+ ],
+ "run_s_median": 0.376218618999701,
+ "run_s_q1": 0.3728795179631561,
+ "run_s_q3": 0.3825294330017641,
+ "run_s_iqr": 0.009649915038608015,
+ "throughput_neuron_steps_s": 2658029.0009538173,
+ "ensemble_s": null,
+ "ensemble_mode": "not_run",
+ "ensemble_throughput_neuron_steps_s": null,
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": null,
+  "bytes_reserved": null,
+  "bytes_limit": null,
+  "raw": null,
+  "note": "memory_stats unavailable: TypeError: 'NoneType' object is not iterable"
+ },
+ "peak_host_rss_mb": 1062.76864,
+ "transfer_s": {
+  "put_s": 0.000413860019762069,
+  "get_s": 1.4170014765113592e-05,
+  "array_shape": [
+   10000,
+   100
+  ],
+  "array_dtype": "float32",
+  "note": "device_put of a zeros (steps,N) probe + host copy of the last timed run's outputs"
+ },
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 493,
+   "I": 66
+  },
+  "mean_rate_hz": {
+   "E": 6.1625,
+   "I": 3.3
+  },
+  "total_spikes": 559,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 6.1625,
+  "valid": true,
+  "seed_E_rates_hz": [
+   5.925,
+   6.2625,
+   6.1625,
+   6.4125,
+   6.1625
+  ],
+  "mean_E_rate_seeds_hz": 6.185,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz through --check-validity"
+ },
+ "env": {
+  "sha": "28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": "0.10.2",
+  "jaxlib": "0.10.2",
+  "jaxfne_version": "0.5.10",
+  "device_string": "['cpu:0']",
+  "dtype": "float64",
+  "jax_enable_x64": true,
+  "state_dtype": "float64",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "cpu",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "not_requested",
+  "nvidia_smi_after": "not_requested"
+ },
+ "scaling_rule": "4:1 E:I resample of the lane Fig.3 draw at each N (same a/b/c/d formulas, W=2S rule via the lane all-to-all weight ranges, same noise stds); lane scores N=1000 only",
+ "lane_refs": "artifacts/etudes/papers/izhikevich2003/run_izh.py",
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "construct covers lane build_spec + construct; timed sims share the one model (wiring seed fixed)"
+ ],
+ "wall_s": 7.00035834312439,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193075092,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 7.596296528005041,
+  "estimate_s": 6.368693131150337,
+  "stop_threshold_s": 12.737386262300674,
+  "loadavg_before": [
+   2.5,
+   2.11,
+   2.96
+  ],
+  "loadavg_after": [
+   2.38,
+   2.1,
+   2.95
+  ]
+ }
+}

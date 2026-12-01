@@ -59,18 +59,123 @@ from .inputs import check_current_route_poisson_drive, refuse_poisson_drive_list
 from ._model import _SOURCE_PROXY_METADATA, stimulus_schedule
 
 
-def _refuse_contradicted_dense_backend(model, reason: str) -> None:
+def _edge_only_controller(model, runtime_cfg: RuntimeConfig, *, batch: bool = False) -> Optional[str]:
+    """Name the controller that runs the edge-list kernel whatever ``recurrent_backend``
+    says, or None (ISSUE_LOG P-062). Same gates as the dispatch: homeostasis always; HDP in
+    ``simulate`` when a rule is engaged (``_simulate_arrays``), in ``simulate_batch`` always."""
+    if getattr(runtime_cfg, "enable_homeostasis", False):
+        return "homeostasis"
+    if getattr(runtime_cfg, "enable_hdp", False):
+        if batch:
+            return "HDP"
+        from .hdp_rule import hdp_is_engaged
+
+        if hdp_is_engaged(dict(runtime_cfg.hdp_params or {}), model.params, enable_hdp=True):
+            return "an engaged HDP rule"
+    return None
+
+
+def _has_placeholder_w(model) -> bool:
+    """Edges live only in ``params["edge_list"]``; ``emitter.W`` is a placeholder."""
+    emitter = model.params.get("emitter")
+    return (
+        emitter is not None
+        and hasattr(emitter, "W")
+        and hasattr(emitter, "v0")
+        and emitter.W.shape[0] != emitter.v0.shape[0]
+        and "edge_list" in model.params
+    )
+
+
+def _n_rule_edges(model) -> int:
+    metadata = getattr(getattr(model, "cfg", None), "metadata", None) or {}
+    rules = (metadata.get("circuit", {}) or {}).get("connections", []) or []
+    return sum(int(rule.get("compiled_n_edges", 0) or 0) for rule in rules if isinstance(rule, Mapping))
+
+
+def _has_finite_delays(model) -> bool:
+    edges = model.params.get("edge_list")
+    if edges is None:
+        return False
+    from .emitters import _edge_delay_steps_numpy
+
+    host = _edge_delay_steps_numpy(edges)
+    return host is not None and bool(host.size) and int(host.sum()) != 0
+
+
+def _refuse_homeostasis_delays(model) -> None:
+    """P-065: the homeostasis kernel has no delay path; refuse instead of dropping delays."""
+    if _has_finite_delays(model):
+        raise ValueError(
+            "enable_homeostasis has no finite-delay path; edge delay_steps must be all zero "
+            "(the homeostasis kernel would ignore the delays)"
+        )
+
+
+def _refuse_off_axis_laminar_depth(model) -> None:
+    """P-067: the laminar proxy reads depth from global z; refuse areas posed with depth on another axis."""
+    poses = ((getattr(model.cfg, "metadata", None) or {}).get("tensor_pose") or {}).get("poses") or {}
+    off = {name: p["plane"] for name, p in poses.items() if p.get("plane", "xy") != "xy"}
+    if off:
+        raise ValueError(
+            f"record_fields: the laminar field proxy reads depth from global z, but area pose(s) {off} "
+            "put the area's depth on another axis; pose them plane='xy' or simulate with record_fields=False"
+        )
+
+
+def _resolve_recurrent_backend(
+    model, runtime_cfg: RuntimeConfig, controller: Optional[str], *, continuation: bool = False,
+) -> RuntimeConfig:
+    """Return ``runtime_cfg`` with a concrete backend (ISSUE_LOG P-062 step 2).
+
+    ``auto`` selects edge_list when the run needs the edge-list kernel (an edge-only
+    controller, a placeholder W, the receptor kernel, rule edges, finite delays,
+    full-state continuation) and dense otherwise. A ``dense`` request under an
+    edge-only controller or a placeholder W is refused: the RuntimeConfig's own, or, when
+    that is ``auto``, the model-level ``cfg.metadata`` one (which never selects a backend
+    for an ``auto`` RuntimeConfig, as before step 2). The other edge-only conditions keep
+    their own refusals downstream. ``edge_list`` passes through.
+    """
+    requested = runtime_cfg.recurrent_backend
+    dense_request = requested if requested != "auto" else model.cfg.metadata.get("recurrent_backend")
+    if dense_request == "dense":
+        if controller is not None:
+            _refuse_contradicted_dense_backend(dense_request, f"{controller} runs only on the edge-list kernel")
+        if _has_placeholder_w(model):
+            _refuse_contradicted_dense_backend(
+                dense_request,
+                "this model carries a placeholder dense W and its edges live only in params['edge_list']",
+            )
+    if requested == "auto":
+        needs_edge = (
+            controller is not None
+            or _has_placeholder_w(model)
+            or runtime_cfg.synaptic_kernel == "receptor_exponential"
+            or _n_rule_edges(model) > 0
+            or _has_finite_delays(model)
+            or continuation
+        )
+        requested = "edge_list" if needs_edge else "dense"
+    return replace(runtime_cfg, recurrent_backend=requested)
+
+
+def resolved_recurrent_backend(model, runtime_cfg: RuntimeConfig) -> str:
+    """The backend a plain ``simulate(model)`` call with ``runtime_cfg`` runs (or raises)."""
+    return _resolve_recurrent_backend(model, runtime_cfg, _edge_only_controller(model, runtime_cfg)).recurrent_backend
+
+
+def _refuse_contradicted_dense_backend(requested: Optional[str], reason: str) -> None:
     """Raise if the caller explicitly asked for a backend this model cannot run.
 
     Mirrors ``_construct_core._require_edge_list_backend`` on the simulate side.
-    An absent ``recurrent_backend`` in ``cfg.metadata`` is resolved silently, as
-    before; an explicit incompatible one is a contradiction, not a preference.
+    An absent or ``auto`` request is resolved; an explicit incompatible one is a
+    contradiction, not a preference.
     """
-    requested = model.cfg.metadata.get("recurrent_backend")
-    if requested is not None and requested != "edge_list":
+    if requested not in (None, "auto", "edge_list"):
         raise ValueError(
             f"recurrent_backend={requested!r} cannot be realized: {reason}. Drop the "
-            "explicit recurrent_backend, or set recurrent_backend='edge_list'."
+            "explicit recurrent_backend (auto then selects edge_list), or set "
+            "recurrent_backend='edge_list'."
         )
 
 
@@ -95,6 +200,16 @@ def _refuse_surrogate(runtime_cfg: RuntimeConfig, route: str) -> None:
         )
 
 
+def _refuse_event_delivery(runtime_cfg: RuntimeConfig, route: str) -> None:
+    """``edge_delivery='event'`` is realized on the serial AdEx ``simulate`` route only."""
+    if runtime_cfg.edge_delivery != "all_edges":
+        raise ValueError(
+            f"RuntimeConfig(edge_delivery={runtime_cfg.edge_delivery!r}) is realized on the serial "
+            f"AdEx simulate route only; this run takes {route}. Drop edge_delivery or run "
+            "Model.simulate on emitter family 'adex'"
+        )
+
+
 def _refuse_dense_connection_rules(model: Any, runtime_cfg: RuntimeConfig) -> None:
     """Refuse a dense run when compiled ``connections()`` rules exist.
 
@@ -108,13 +223,7 @@ def _refuse_dense_connection_rules(model: Any, runtime_cfg: RuntimeConfig) -> No
     """
     if runtime_cfg.recurrent_backend == "edge_list":
         return
-    metadata = getattr(getattr(model, "cfg", None), "metadata", None) or {}
-    rules = (metadata.get("circuit", {}) or {}).get("connections", []) or []
-    n_rule_edges = sum(
-        int(rule.get("compiled_n_edges", 0) or 0)
-        for rule in rules
-        if isinstance(rule, Mapping)
-    )
+    n_rule_edges = _n_rule_edges(model)
     if n_rule_edges > 0:
         raise ValueError(
             f"{n_rule_edges} edge(s) compiled from connections() rules are not "
@@ -278,6 +387,23 @@ def _refuse_gaussian_drive_family(self: "Model", sim: Simulation) -> None:
     )
 
 
+def _refuse_background_noise_family(self: "Model", sim: Simulation) -> None:
+    """Refuse ``background_noise`` (caller or preset) on every emitter family but Izhikevich."""
+    declared = (
+        "Simulation.background_noise"
+        if getattr(sim, "background_noise", None) is not None
+        else "the preset's background_noise"
+        if (getattr(self.cfg, "metadata", None) or {}).get("background_noise") is not None
+        else None
+    )
+    if declared is None or isinstance(self.params["emitter"], IzhikevichParams):
+        return
+    raise ValueError(
+        f"{declared} is realized only on the Izhikevich construct routes; emitter "
+        f"{type(self.params['emitter']).__name__} takes no event-current drive"
+    )
+
+
 def _gaussian_noise_for_route(
     self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig
 ) -> "Optional[_np_host.ndarray]":
@@ -330,6 +456,82 @@ def _gaussian_cache_suffix(gauss) -> tuple:
     return (("gaussian_drive", tuple(float(x) for x in gauss)),)
 
 
+def _tree_fingerprint(tree) -> tuple:
+    """Hashable content fingerprint of a pytree: its structure plus each leaf by value."""
+    leaves, treedef = jax.tree_util.tree_flatten(tree)
+    out: list[Any] = [str(treedef)]
+    for v in leaves:
+        if isinstance(v, (bool, int, float, str)) or v is None:
+            out.append(v)
+            continue
+        arr = _np_host.asarray(v)
+        if arr.dtype == object:
+            out.append(("object", type(v).__qualname__, repr(v)))
+        else:
+            out.append(("array", arr.shape, str(arr.dtype), hash(arr.tobytes())))
+    return tuple(out)
+
+
+def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
+    """Compile-cache key part for the per-call values a compiled closure reads untraced.
+
+    The closures capture ``Simulation`` and ``RuntimeConfig`` fields (``dt_ms``, drives, hdp and
+    homeostasis parameters, plasticity masks) and, for ensemble models, the member base seed; a key
+    without them replays a closure built for other values. Every ``seed`` entry is left out, at any
+    depth (``Simulation.seed``, a ``poisson_drive`` or ``background_noise`` seed): seeds reach the
+    kernels through the traced PRNG key or through host-built drive arrays passed as traced
+    arguments, so calls that differ only by seeds compile once.
+    """
+    sim_values = {k: v for k, v in _without_seeds(sim).items() if k != "runtime"}
+    return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(_without_seeds(runtime_cfg)),
+             member_base_seed),)
+
+
+def _without_seeds(value):
+    """``value`` with every ``seed`` key or dataclass field removed, recursively (dataclasses become dicts)."""
+    from dataclasses import fields as _fields, is_dataclass
+
+    if is_dataclass(value) and not isinstance(value, type):
+        value = {f.name: getattr(value, f.name) for f in _fields(value)}
+    if isinstance(value, Mapping):
+        return {k: _without_seeds(v) for k, v in value.items() if k != "seed"}
+    if isinstance(value, (list, tuple)) and not hasattr(value, "_fields"):
+        return type(value)(_without_seeds(v) for v in value)
+    return value
+
+
+def _matches_hdp_default(value, default) -> bool:
+    """True when an ``hdp_params`` value equals RuntimeConfig's inert default for that key."""
+    if default is None:
+        return value is None
+    try:
+        return _np_host.ndim(value) == 0 and float(value) == float(default)
+    except (TypeError, ValueError):
+        return False
+
+
+def _refuse_unrealized_hdp_params(runtime_cfg, *, consumed: tuple, route: str) -> None:
+    """P-069 (O-P069 ruled 2026-11-28: refuse): with enable_hdp off, refuse hdp_params keys
+    the route does not realize. RuntimeConfig fills hdp_params with an inert default block,
+    so only keys outside it, or default keys set to another value, were given by the caller.
+    ``consumed`` names the keys the route reads with the flag off."""
+    hp = dict(runtime_cfg.hdp_params or {})
+    if getattr(runtime_cfg, "enable_hdp", False) or not hp:
+        return
+    default_hp = RuntimeConfig.__dataclass_fields__["hdp_params"].default_factory()
+    unrealized = sorted(
+        k for k, v in hp.items()
+        if k not in consumed
+        and not (k in default_hp and _matches_hdp_default(v, default_hp[k]))
+    )
+    if unrealized:
+        raise ValueError(
+            f"hdp_params keys {unrealized} given without enable_hdp=True are not realized "
+            f"on the {route} route: they would be silently ignored; pass "
+            "RuntimeConfig(enable_hdp=True) or drop them"
+        )
+
+
 def _noise_scale_cache_suffix(hdp_params) -> tuple:
     """Compile-cache key part for ``hdp_params['noise_scale']`` on the plain routes (empty if undeclared)."""
     if not hdp_params or "noise_scale" not in hdp_params:
@@ -376,6 +578,8 @@ def _simulate_arrays(
     """
     from .emitters import _dtype_from_policy
 
+    guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
+
     # Local import: _resolve_homeostasis_k_gain/_homeostasis_params_cache_fingerprint
     # stay in core.py (group-6 construct-pipeline territory); Model is their only
     # caller, so deferring the import here (rather than at module top) avoids a
@@ -397,17 +601,8 @@ def _simulate_arrays(
     # Per-cell gaussian noise_scale (None when gaussian_drive is undeclared).
     gauss = _gaussian_noise_for_route(self, sim, runtime_cfg)
 
-    # Sparse-direct models carry a placeholder dense W (edges live only in
-    # params["edge_list"]); force the edge_list backend so the dense kernel is
-    # never handed the empty W.
-    if emitter.W.shape[0] != n_neurons and "edge_list" in self.params:
-        _refuse_contradicted_dense_backend(
-            self,
-            "this model carries a placeholder dense W and its edges live only "
-            "in params['edge_list']",
-        )
-        runtime_cfg = replace(runtime_cfg, recurrent_backend="edge_list")
-
+    # simulate() resolved the backend (_resolve_recurrent_backend): a placeholder dense W
+    # (edges only in params["edge_list"]) already runs edge_list or was refused.
     if runtime_cfg.recurrent_backend == "edge_list":
         _refuse_surrogate(runtime_cfg, "the edge_list backend")
     if runtime_cfg.enable_homeostasis or runtime_cfg.enable_hdp:
@@ -483,13 +678,22 @@ def _simulate_arrays(
                 "not take that path"
             )
 
-    if getattr(runtime_cfg, "enable_homeostasis", False):
+    _homeo = bool(getattr(runtime_cfg, "enable_homeostasis", False))
+    # The homeostasis kernel reads no hdp_params key (its noise_scale is homeostasis_params');
+    # the plain izhikevich route reads noise_scale.
+    _refuse_unrealized_hdp_params(
+        runtime_cfg,
+        consumed=() if _homeo else ("noise_scale",),
+        route="homeostasis" if _homeo else "izhikevich",
+    )
+    if _homeo:
         if runtime_cfg.synaptic_kernel == "receptor_exponential":
             raise ValueError(
                 "enable_homeostasis is not supported with "
                 "synaptic_kernel='receptor_exponential'; use the default "
                 "exponential synaptic kernel."
             )
+        _refuse_homeostasis_delays(self)
         # Homeostasis is sparse-edge based; edge_list always exists from construct().
         edges: EdgeList = self.params["edge_list"]
         if ablation_mode == "disconnected_null":
@@ -552,7 +756,6 @@ def _simulate_arrays(
             Z = int(self.static.get("n_contacts", 16))
             C = int(emitter.n_neurons)
             T = int(sim.n_steps)
-            guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
             cache_key = (
                 "simulate_homeostatic",
                 B,
@@ -564,7 +767,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _plastic_active,
                 _homeostasis_params_cache_fingerprint(hp),
-            ) + _gaussian_cache_suffix(gauss)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -761,7 +964,6 @@ def _simulate_arrays(
             Z = int(self.static.get("n_contacts", 16))
             C = int(emitter.n_neurons)
             T = int(sim.n_steps)
-            guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
             if forced_spikes is None:
                 _forced_key = None
             else:
@@ -780,7 +982,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _homeostasis_params_cache_fingerprint(hp),
                 _forced_key,
-            ) + _gaussian_cache_suffix(gauss)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -891,8 +1093,6 @@ def _simulate_arrays(
             Z = int(self.static.get("n_contacts", 16))
             C = int(emitter.n_neurons)
             T = int(sim.n_steps)
-            guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
-
             cache_key = (
                 "simulate_recurrent",
                 B,
@@ -903,7 +1103,7 @@ def _simulate_arrays(
                 runtime_cfg.synaptic_kernel,
                 ablation_mode,
                 runtime_cfg.selected_backend,
-            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params)
+            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1019,8 +1219,6 @@ def _simulate_arrays(
         Z = int(self.static.get("n_contacts", 16))
         C = int(emitter.n_neurons)
         T = int(sim.n_steps)
-        guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
-
         cache_key = (
             "simulate_dense",
             B,
@@ -1032,7 +1230,7 @@ def _simulate_arrays(
             runtime_cfg.selected_backend,
             update_order,
             surrogate_beta,
-        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params)
+        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 import time
@@ -1181,6 +1379,7 @@ def _simulate_continuation_arrays(
             "full-state continuation currently supports recurrent and HDP "
             "edge-list kernels, not the homeostasis dispatch"
         )
+    _refuse_unrealized_hdp_params(runtime_cfg, consumed=("noise_scale",), route="continuation")
     ablation_mode = getattr(sim, "ablation", None)
     if ablation_mode is not None:
         raise ValueError(
@@ -1511,6 +1710,7 @@ def simulate(
     object.__setattr__(self, "_last_hdp_diag", None)
     object.__setattr__(self, "_last_homeostasis_diag", None)
     _refuse_gaussian_drive_family(self, sim)
+    _refuse_background_noise_family(self, sim)
     _refuse_silence_family(self, sim)
     _refuse_replace_family(self, sim)
     _refuse_edge_gain_family(self, sim)
@@ -1522,6 +1722,7 @@ def simulate(
     if isinstance(self.params["emitter"], AdExParams):
         _refuse_adex_inputs(self, sim, paradigm, continuation, return_state)
         return _simulate_adex(self, sim, runtime_cfg)
+    _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
 
     if isinstance(self.params["emitter"], HHParams):
         if continuation is not None or return_state:
@@ -1555,6 +1756,9 @@ def simulate(
         _require_backend_available(runtime_cfg.selected_backend)
         return _simulate_rate(self, sim, runtime_cfg)
 
+    # The two routes left (homeostatic_ei, izhikevich) project the laminar field; the ones above record none.
+    if sim.record_fields:
+        _refuse_off_axis_laminar_depth(self)
     # An absent gpu/tpu device fails fast instead of silently downgrading.
     _require_backend_available(runtime_cfg.selected_backend)
     for _row in (self.cfg.metadata.get("circuit", {}) or {}).get("connections", []):
@@ -1585,6 +1789,12 @@ def simulate(
             raise ValueError(
                 "homeostatic_ei does not consume paradigm/poisson_drive/ablation; "
                 "drive it via the emitter's own schedule or use the Izhikevich path"
+            )
+        if runtime_cfg.enable_hdp:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) is not realized on the homeostatic_ei route: "
+                "enable_hdp would be silently ignored; plasticity is intrinsic to the circuit, "
+                "not a RuntimeConfig kernel"
             )
         return self._simulate_homeostatic_ei(sim, key, runtime_cfg)
 
@@ -1643,6 +1853,42 @@ def simulate(
         )
         drive_array = _poisson_arr if drive_array is None else drive_array + _poisson_arr
 
+    # P-BALANCED background noise: Poisson event current. A caller's
+    # Simulation.background_noise or poisson_drive replaces the preset's
+    # cfg.metadata["background_noise"]; the two caller declarations together are refused.
+    effective_noise = sim.background_noise
+    if effective_noise is not None and sim.poisson_drive is not None:
+        raise ValueError(
+            "Simulation.background_noise cannot be combined with sim.poisson_drive; "
+            "pass one declared noise drive"
+        )
+    if effective_noise is None and sim.poisson_drive is None:
+        from .neuronal_tensor import preset_background_noise
+
+        effective_noise = preset_background_noise(self.cfg)
+    if effective_noise is not None:
+        if spike_train_input is not None:
+            raise ValueError(
+                "SpikeTrainInput cannot be combined with background_noise; "
+                "pass one declared input"
+            )
+        if continuation is not None or return_state:
+            raise ValueError(
+                "full-state continuation does not support background_noise: its draws "
+                "are not chunk-seeded; use poisson_drive, which continues by chunk seed"
+            )
+        _noise_emitter: IzhikevichParams = self.params["emitter"]
+        _noise_arr = _make_poisson_drive(
+            n_steps=sim.n_steps,
+            n_neurons=_noise_emitter.n_neurons,
+            rate_hz=float(effective_noise.rate_hz),
+            amplitude=float(effective_noise.amplitude),
+            dt_ms=sim.dt_ms,
+            seed=int(effective_noise.seed),
+            target=str(effective_noise.target),
+        )
+        drive_array = _noise_arr if drive_array is None else drive_array + _noise_arr
+
     # shuffled_timing ablation: shuffle drive_array along time axis (axis 0) independently for each neuron
     ablation_mode = getattr(sim, "ablation", None)
     if ablation_mode == "shuffled_timing" and drive_array is None:
@@ -1658,6 +1904,13 @@ def simulate(
         shuffled = jax.vmap(lambda arr, k: jax.random.permutation(k, arr))(drive_array.T, keys)
         drive_array = shuffled.T
 
+    # P-062: metadata records the backend that ran; the runtime report keeps the request.
+    requested_backend = runtime_cfg.recurrent_backend
+    runtime_cfg = _resolve_recurrent_backend(
+        self, runtime_cfg, _edge_only_controller(self, runtime_cfg),
+        continuation=continuation is not None or return_state,
+    )
+    executed_backend = runtime_cfg.recurrent_backend
     if continuation is not None or return_state:
         voltages, spikes, sources, continuation_out = _simulate_continuation_arrays(
             self,
@@ -1688,6 +1941,7 @@ def simulate(
             positions=positions,
             n_contacts=self.static.get("n_contacts", 16),
             dtype=runtime_cfg.compute_dtype,
+            column_height_mm=self.params.get("column_height_mm"),
         )
         poisson_final_step = _maybe_poisson_final_step(self, sources)
 
@@ -1716,8 +1970,9 @@ def simulate(
         "record_sources": bool(sim.record_sources),
         "record_fields": bool(sim.record_fields),
         "plasticity_gain": sim.plasticity,
-        "runtime": runtime_cfg.runtime_report(effective_jit=segment_jit),
-        "recurrent_backend": runtime_cfg.recurrent_backend,
+        "runtime": {**runtime_cfg.runtime_report(effective_jit=segment_jit),
+                    "recurrent_backend": requested_backend},
+        "recurrent_backend": executed_backend,
         "synaptic_kernel": runtime_cfg.synaptic_kernel,
         "source_model": _SOURCE_PROXY_METADATA,
         "neuron_metadata": self.static.get("neuron_metadata"),
@@ -1764,6 +2019,16 @@ def simulate(
         if isinstance(paradigm, ParadigmCondition):
             metadata["condition_name"] = paradigm.name
             metadata["has_omission"] = paradigm.has_omission()
+    if effective_noise is not None:
+        metadata["realized_noise"] = {
+            "rate_hz": float(effective_noise.rate_hz),
+            "amplitude": float(effective_noise.amplitude),
+            "seed": int(effective_noise.seed),
+            "target": str(effective_noise.target),
+        }
+    _drive_spec = (self.cfg.metadata or {}).get("drive")
+    if isinstance(_drive_spec, dict) and "baseline_drive_by_cell_type" in _drive_spec:
+        metadata["realized_drive"] = dict(_drive_spec["baseline_drive_by_cell_type"])
     if sim.poisson_drive is not None:
         _poisson_receipt: dict[str, object] = {
             "rate_hz": float(sim.poisson_drive.get("rate_hz", 2.0)),
@@ -1851,6 +2116,7 @@ def _simulate_homeostatic_ei(
             positions=positions,
             n_contacts=self.static.get("n_contacts", 16),
             dtype=runtime_cfg.compute_dtype,
+            column_height_mm=self.params.get("column_height_mm"),
         )
         field_output = replace(
             field_output,
@@ -2072,6 +2338,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         spike_out_mask=silence_mask, spike_out_onset_step=int(silence_onset),
         spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
         spike_replace_key=replace_key,
+        edge_delivery=runtime_cfg.edge_delivery,
         **gain_call,
     )
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
@@ -2087,6 +2354,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         "dt_ms": float(sim.dt_ms),
         "n_steps": int(sim.n_steps),
         "runtime": runtime_cfg.runtime_report(effective_jit=False),
+        "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
         "network": static["network"],
         "receptors": list(static["receptor_names"]),
@@ -2094,6 +2362,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         # The route records no sources and no field; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
     }
+    if "event_delivery" in out:
+        metadata["edge_delivery"] = {"mode": "event", **out["event_delivery"]}
     if "edge0_pre" in kwargs:
         import numpy as _np_fp
 
@@ -2410,6 +2680,7 @@ def _simulate_rate(
         "dt_ms": float(sim.dt_ms),
         "n_steps": int(sim.n_steps),
         "runtime": runtime_cfg.runtime_report(effective_jit=False),
+        "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
         # The route emits no spikes: the rate traces ride V_m and the spikes
         # array is all-False. No sources and no field are recorded either.
@@ -2969,7 +3240,7 @@ def _simulate_lif(
             runtime_cfg.actual_dtype,
             runtime_cfg.selected_backend,
             hdp_rule_name,
-        )
+        ) + _call_cache_suffix(sim, runtime_cfg)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 target_fn = make_recompilation_guard(
@@ -3003,6 +3274,7 @@ def _simulate_lif(
         "n_steps": int(sim.n_steps),
         "paradigm": paradigm_meta,
         "runtime": runtime_cfg.runtime_report(effective_jit=effective_jit),
+        "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
         # The route records no sources and no field; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
@@ -3179,6 +3451,7 @@ def _simulate_lif_scan(
         "paradigm": drive.to_dict(),
         # The event-scan replay compiles _JIT_EVENT_SCAN unconditionally.
         "runtime": runtime_cfg.runtime_report(effective_jit=True),
+        "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
         # The replay returns finals only; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
@@ -3305,16 +3578,21 @@ def simulate_batch(
     base_seed = sim.seed if seed is None else int(seed)
     keys = jax.random.split(jax.random.PRNGKey(base_seed), int(n_seeds))
     emitter = self._require_izhikevich_emitter("simulate_batch")
+    _refuse_event_delivery(runtime_cfg, "simulate_batch (Izhikevich)")
     _require_backend_available(runtime_cfg.selected_backend)
 
-    # Sparse-direct models (placeholder dense W) must use the edge_list backend.
-    if emitter.W.shape[0] != int(emitter.v0.shape[0]) and "edge_list" in self.params:
-        _refuse_contradicted_dense_backend(
-            self,
-            "this model carries a placeholder dense W and its edges live only "
-            "in params['edge_list']",
+    # P-062: metadata records the backend that runs; the runtime report keeps the request.
+    requested_backend = runtime_cfg.recurrent_backend
+    runtime_cfg = _resolve_recurrent_backend(
+        self, runtime_cfg, _edge_only_controller(self, runtime_cfg, batch=True),
+    )
+    # P-063: the dense batch kernel has no delay path either; refuse instead of dropping delays.
+    if runtime_cfg.recurrent_backend != "edge_list" and _has_finite_delays(self):
+        raise ValueError(
+            "recurrent_backend='dense' has no finite-delay path; edge delay_steps must be all "
+            "zero (use recurrent_backend='edge_list' for delayed runs)"
         )
-        runtime_cfg = replace(runtime_cfg, recurrent_backend="edge_list")
+    batch_executed_backend = runtime_cfg.recurrent_backend
     # The batch kernel draws no Poisson drive, applies no ablation, always
     # returns sources and never builds a field.
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_batch")
@@ -3336,6 +3614,14 @@ def simulate_batch(
         raise ValueError(
             "enable_homeostasis is not supported with synaptic_kernel='receptor_exponential'."
         )
+    if homeo_on:
+        _refuse_homeostasis_delays(self)
+    # Batch homeostasis reads no hdp_params key; the plain kernels read noise_scale (P-069).
+    _refuse_unrealized_hdp_params(
+        runtime_cfg,
+        consumed=() if homeo_on else ("noise_scale",),
+        route="simulate_batch homeostasis" if homeo_on else "simulate_batch",
+    )
     if hdp_on and runtime_cfg.synaptic_kernel == "receptor_exponential":
         raise ValueError(
             "enable_hdp is not supported with "
@@ -3402,9 +3688,12 @@ def simulate_batch(
                     k,
                     dtype=runtime_cfg.compute_dtype,
                     hdp_rule=str(kernel_kwargs["hdp_rule"]),
-                    hdp_rule_params=kernel_kwargs.get("hdp_rule_params", {}),
+                    # P-064: read from the runtime params, as simulate() does;
+                    # _hdp_kernel_kwargs never carries this key.
+                    hdp_rule_params=_hdp.get("hdp_rule_params", {}),
+                    plasticity_mask=kernel_kwargs.get("plasticity_mask"),
                     record_weight_trace=False,
-                    noise_scale=_hdp.get("noise_scale", None),
+                    noise_scale=_hdp.get("noise_scale"),
                 )[:3]
             return simulate_edge_recurrent_izhikevich_hdp(
                 emitter,
@@ -3444,7 +3733,7 @@ def simulate_batch(
                 v_ceiling=_hp.get("v_ceiling", 100.0),
                 u_abs_max=_hp.get("u_abs_max", 2000.0),
                 syn_abs_max=_hp.get("syn_abs_max", 1.0e4),
-                noise_scale=_hp.get("noise_scale", None),
+                noise_scale=_hp.get("noise_scale"),
             )[:3]
         if runtime_cfg.recurrent_backend == "edge_list":
             return edge_kernel_fn(
@@ -3454,11 +3743,11 @@ def simulate_batch(
                 sim.dt_ms,
                 k,
                 dtype=runtime_cfg.compute_dtype,
-                noise_scale=_hdp.get("noise_scale", None),
+                noise_scale=_hdp.get("noise_scale"),
             )[:3]
         return simulate_eig_izhikevich(
             emitter, sim.n_steps, sim.dt_ms, k, dtype=runtime_cfg.compute_dtype,
-            noise_scale=_hdp.get("noise_scale", None),
+            noise_scale=_hdp.get("noise_scale"),
             surrogate_beta=_batch_surrogate_beta,
         )
 
@@ -3488,7 +3777,7 @@ def simulate_batch(
             _homeostasis_params_cache_fingerprint(_hp) if homeo_on else (),
             _homeostasis_params_cache_fingerprint(_hdp) if hdp_on else (),
             _batch_surrogate_beta,
-        ) + _noise_scale_cache_suffix(_hdp)
+        ) + _noise_scale_cache_suffix(_hdp) + _call_cache_suffix(sim, runtime_cfg)
         with _device_scope(runtime_cfg.selected_backend):
             effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons, batch=B)
             if effective_jit:
@@ -3555,10 +3844,11 @@ def simulate_batch(
                 "batch_execution_mode": batch_execution_mode,
                 "n_seeds": int(n_seeds),
                 "seed": base_seed,
-                "runtime": runtime_cfg.runtime_report(effective_jit=batch_jit),
+                "runtime": {**runtime_cfg.runtime_report(effective_jit=batch_jit),
+                            "recurrent_backend": requested_backend},
                 "field_claim_level": "proxy_readout",
                 "physical_amplitude_calibrated": False,
-                "recurrent_backend": runtime_cfg.recurrent_backend,
+                "recurrent_backend": batch_executed_backend,
                 "synaptic_kernel": runtime_cfg.synaptic_kernel,
                 "enable_homeostasis": homeo_on,
                 "homeostasis_params": _hp if homeo_on else None,
@@ -3606,6 +3896,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
         )
     seed_list = _checked_batch_seeds(seeds)
     _refuse_gaussian_drive_family(self, sim)
+    _refuse_background_noise_family(self, sim)
     if int(sim.seed) != 0:
         raise ValueError(
             f"simulate_adex_seed_batch does not consume Simulation.seed (got {int(sim.seed)}); "
@@ -3613,6 +3904,12 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
         )
     runtime_cfg = sim.resolved_runtime
     _refuse_surrogate(runtime_cfg, "simulate_adex_seed_batch")
+    _refuse_event_delivery(runtime_cfg, "simulate_adex_seed_batch")
+    if runtime_cfg.enable_hdp:
+        raise ValueError(
+            "simulate_adex_seed_batch is not realized for plasticity on the adex family: "
+            "enable_hdp would be silently ignored; leave enable_hdp False"
+        )
     kernel_kwargs = adex_kernel_args(self, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_adex_seed_batch (emitter family 'adex')")
     has_drive = sim.poisson_drive is not None
@@ -3648,7 +3945,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
         "simulate_adex_seed_batch", len(seed_list), int(sim.n_steps),
         runtime_cfg.actual_dtype, kernel_kwargs["decay"], kernel_kwargs["step_order"],
         runtime_cfg.selected_backend, drive_fp,
-    )
+    ) + _call_cache_suffix(sim, runtime_cfg)
     with _device_scope(runtime_cfg.selected_backend):
         if cache_key not in self._compiled_cache:
             self._compiled_cache[cache_key] = jax.jit(lambda ks: jax.lax.map(one, ks))
@@ -3666,6 +3963,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
                 "continuation": "not_realized_use_serial_simulate",
                 # The batch is one jax.jit-compiled lax.map (cache miss builds it).
                 "runtime": runtime_cfg.runtime_report(effective_jit=True),
+                "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
                 "physical_amplitude_calibrated": False,
             }
         ),
@@ -3698,6 +3996,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         )
     seed_list = _checked_batch_seeds(seeds)
     _refuse_gaussian_drive_family(self, sim)
+    _refuse_background_noise_family(self, sim)
     if int(sim.seed) != 0:
         raise ValueError(
             f"simulate_lif_seed_batch does not consume Simulation.seed (got {int(sim.seed)}); "
@@ -3705,6 +4004,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         )
     runtime_cfg = sim.resolved_runtime
     _refuse_surrogate(runtime_cfg, "simulate_lif_seed_batch")
+    _refuse_event_delivery(runtime_cfg, "simulate_lif_seed_batch")
     dtype = runtime_cfg.jnp_compute_dtype
     emitter: LIFNetworkParams = self.params["emitter"]
     edges = lif_edge_arrays(self)
@@ -3802,7 +4102,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         int(edge_pre.shape[0]), runtime_cfg.actual_dtype, runtime_cfg.selected_backend,
         hdp_rule_name, None if inhibition_spec is None else (
             inhibition_spec.get("rounds"), inhibition_spec["order"]),
-    )
+    ) + _call_cache_suffix(sim, runtime_cfg)
     with _device_scope(runtime_cfg.selected_backend):
         if cache_key not in self._compiled_cache:
             self._compiled_cache[cache_key] = jax.jit(lambda args: jax.lax.map(one, args))
@@ -3820,6 +4120,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
                 "continuation": "not_realized_use_serial_simulate",
                 # The batch is one jax.jit-compiled lax.map (cache miss builds it).
                 "runtime": runtime_cfg.runtime_report(effective_jit=True),
+                "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
                 "physical_amplitude_calibrated": False,
             }
         ),

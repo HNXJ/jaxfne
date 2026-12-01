@@ -114,7 +114,7 @@ $$W_{cn} = \frac{\exp\left(-\frac{\|z_c - z_n\|^2}{2\sigma^2}\right)}{\sum_{k=1}
 
 ### Field-to-probe readout (generic operator form)
 
-$$Y_j(t) = \mathcal{O}_j[\phi_{\mathrm{proxy}}, \mathbf{S}, \ldots](../t)$$
+$$Y_j(t) = \mathcal{O}_j[\phi_{\mathrm{proxy}}, \mathbf{S}, \ldots](t)$$
 
 Generic probe operator $\mathcal{O}_j$ applies to field potential, source, or both.
 
@@ -137,7 +137,7 @@ Laminar proxy operators map source tensors to contacts without solving a PDE:
 - **Source-balance:** Deferred to physical solver path (proxy mode omits PDE validation)
 - **Gauge:** Declared metadata only
 - **Boundary condition:** Declared metadata only
-- **Physical amplitude statuss:** False by default
+- **Physical amplitude status:** False by default
 
 ### Physical solver path
 

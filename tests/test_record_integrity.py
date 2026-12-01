@@ -447,6 +447,25 @@ def test_nonfinal_receipt_is_not_a_record(tmp_path):
     assert discover_records_by_class(tmp_path)["receipts"] == []
 
 
+@pytest.mark.parametrize("bad", [b"{not json", b'{"v": 1}'])
+def test_corrupt_receipt_unpinned_is_not_a_record_but_pinned_is_caught(tmp_path, bad):
+    """AUD-02: a new unparseable or status-less receipt is no record; a pinned one still fails closed."""
+    rel = CLASS_FILES["receipts"]
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True)
+    empty = {"paths": {}, "counts": {name: 0 for name in CLASSES}}
+    path.write_bytes(bad)
+    assert discover_records_by_class(tmp_path)["receipts"] == []
+    assert check_tree(tmp_path, empty) == []
+    good = json.dumps({"status": "published"}).encode("utf-8")
+    path.write_bytes(good)
+    pinned = {"paths": {rel: sha256_bytes(good)}, "counts": {**empty["counts"], "receipts": 1}}
+    assert check_tree(tmp_path, pinned) == []
+    path.write_bytes(bad)
+    violations = check_tree(tmp_path, pinned)
+    assert any(v.startswith(f"changed-record: {rel}") for v in violations), violations
+
+
 def test_allowlist_is_exactly_the_three_live_scripts():
     """Every allowlisted path exists, is a live script, and matches prereg."""
     assert NON_RECORD_PATHS == EXPECTED_ALLOWLIST, (
@@ -496,6 +515,23 @@ def test_add_pins_new_record_and_prints_it(tmp_path, capsys):
     saved = json.loads(hashes_path.read_text(encoding="utf-8"))
     assert saved["paths"][rel] == digest
     assert saved["counts"]["archive"] == 1
+
+
+@pytest.mark.parametrize("eol", [b"\r\n", b"\n"])
+def test_add_keeps_the_hash_file_line_endings(tmp_path, eol):
+    """The committed hash file is CRLF; ``--add`` on Linux rewrote every line as LF."""
+    repo = tmp_path / "repo"
+    old, new = "artifacts/archive/old.md", "artifacts/archive/new.md"
+    (repo / old).parent.mkdir(parents=True, exist_ok=True)
+    (repo / old).write_bytes(b"old record\n")
+    hashes_path = tmp_path / "hashes.json"
+    assert add_paths([old], repo_root=repo, hashes_path=hashes_path) == 0
+    hashes_path.write_bytes(hashes_path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", eol))
+    (repo / new).write_bytes(b"new record\n")
+    assert add_paths([new], repo_root=repo, hashes_path=hashes_path) == 0
+    data = hashes_path.read_bytes()
+    assert data.count(eol) == data.count(b"\n") > 3, data[:80]
+    assert new in json.loads(data)["paths"]
 
 
 def test_add_move_then_edit_is_refused_and_writes_nothing(tmp_path):
@@ -614,3 +650,32 @@ def test_add_duplicate_bytes_outside_class_is_refused(tmp_path):
 
     assert add_paths([dup], repo_root=repo, hashes_path=hashes_path) == 1
     assert hashes_path.read_bytes() == before, "refused --add must write nothing"
+
+
+def test_scratch_temp_files_are_not_records(tmp_path):
+    """Gitignored ``artifacts/_temp/`` scratch is outside the record classes.
+
+    A local draft named like a prereg or a dated note there is not a record:
+    CI never sees it, so it must not fail the local check.
+    """
+    _build_tree(tmp_path)
+    pinned = _pin_all(tmp_path)
+    scratch = tmp_path / "artifacts" / "_temp" / "PREREG_draft_2026-11-07.md"
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    scratch.write_bytes(b"draft\n")
+    found = {p.relative_to(tmp_path).as_posix() for ps in discover_records_by_class(tmp_path).values() for p in ps}
+    assert "artifacts/_temp/PREREG_draft_2026-11-07.md" not in found
+    assert check_tree(tmp_path, pinned) == []
+
+
+def test_record_moved_into_scratch_temp_fails(tmp_path):
+    """A pinned record moved into the gitignored ``_temp/`` leaves git: never a valid move."""
+    _build_tree(tmp_path)
+    pinned = _pin_all(tmp_path)
+    src = tmp_path / CLASS_FILES["prereg"]
+    dst = tmp_path / "artifacts" / "_temp" / "prereg_fixture" / "note.md"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src.rename(dst)
+    violations = check_tree(tmp_path, pinned)
+    assert violations, "a move into _temp must fail"
+    assert any(CLASS_FILES["prereg"] in v for v in violations)

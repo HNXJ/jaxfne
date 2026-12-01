@@ -110,7 +110,9 @@ def run_stdp_stream(
                 "(1 - dt/tau) would go negative."
             )
     total_steps = stim_drive.shape[0]
-    chunk_steps = int(chunk_size_ms / dt_ms)
+    from ._signals import _grid_step_index
+
+    chunk_steps = _grid_step_index(chunk_size_ms, dt_ms)
     n_chunks = int(np.ceil(total_steps / chunk_steps))
     
     v, u, s = v_init, u_init, s_init

@@ -3,10 +3,9 @@ conductivity) mode, added toward plans.json's
 novelty::tfne-differentiable-field-solver / tfne-analytic-ground-truth-
 validation initiative.
 
-Two things verified: (1) the scalar-conductivity path is bit-identical to
-the original implementation (backward compatibility -- every existing
-caller, including tests/test_solver_smoke_v0401.py, sees zero behavior
-change); (2) the new layered path matches a real, independently-derived
+Two things verified: (1) the scalar-conductivity path and a constant
+per-face array agree within atol 1e-4 (test_layered_reduces_to_scalar_path_when_uniform);
+(2) the new layered path matches a real, independently-derived
 closed-form analytic solution -- the classical "two half-space" point-
 source volume-conductor result -- at both physically-meaningful limiting
 cases (equal conductivities reduces to uniform; large conductivity ratio
@@ -19,6 +18,33 @@ import numpy as np
 import jax.numpy as jnp
 
 from jaxfne.fields.solvers import experimental_poisson_1d
+
+
+def _neutral_sources(n=8):
+    rng = np.random.default_rng(1)
+    s = rng.normal(size=n)
+    return jnp.asarray(s - s.mean(), dtype=jnp.float32)
+
+
+def _refused(**kwargs):
+    try:
+        experimental_poisson_1d(_neutral_sources(), 1.0, 0.1, **kwargs)
+    except ValueError:
+        return True
+    return False
+
+
+def test_unsupported_boundary_is_refused():
+    assert _refused(boundary="dirichlet")
+
+
+def test_unsupported_gauge_is_refused():
+    assert _refused(gauge="pinned_node")
+
+
+def test_supported_boundary_and_gauge_are_not_refused():
+    """Known negative for the two refusal checks above: the defaults must still solve."""
+    assert not _refused(boundary="mean_zero_neumann", gauge="mean_zero")
 
 
 def test_layered_reduces_to_scalar_path_when_uniform():

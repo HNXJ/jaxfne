@@ -1,6 +1,6 @@
 """Fig. 3 analysis: preregistered simple/complex tuning tests T1-T4.
 
-Implements exactly the estimands of ``artifacts/etudes/pcl/prereg/P3_fig3.md``
+Implements exactly the estimands of ``artifacts/etudes/papers/pcl/prereg/P3_fig3.md``
 (draft v4, cited per function as P3 sections). Synthetic data only: nothing
 here may be run on the scored outputs until the preregistration is signed; the
 CLI refuses ``F:/warehouse/pcl/runs/*`` unless ``--signed`` is passed.
@@ -9,7 +9,6 @@ CLI refuses ``F:/warehouse/pcl/runs/*`` unless ``--signed`` is passed.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -756,10 +755,6 @@ def main(argv=None):
     Path(args.out).write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {args.out} all_pass={res['all_pass']}")
     return 0
-
-
-def _sha256_of_this_file():
-    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 if __name__ == "__main__":

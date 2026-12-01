@@ -11,7 +11,6 @@ working on this split itself.
 from __future__ import annotations
 
 import math
-import numbers
 from dataclasses import replace
 from typing import Any, Mapping, Sequence
 
@@ -27,6 +26,7 @@ from .emitters import (
 )
 from ._config import Configuration, _counts_from_fractions, edge_seed_from_metadata
 from ._construct_connectivity import _empty_edge_list, _interarea_W
+from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 
 
 # P-029: the _SUITE2_* tables below are versioned suite-2 experiment presets,
@@ -178,7 +178,7 @@ def _refuse_unmatched_baseline_drive(
     the entry is a count artifact, not a dropped declaration."""
     present = set(labels)
     for cell_type, value in (baseline or {}).items():
-        if isinstance(value, bool) or not isinstance(value, numbers.Real) or not math.isfinite(value):
+        if not is_real_scalar(value) or not math.isfinite(value):
             raise ValueError(
                 f"drive(baseline_drive_by_cell_type={{{cell_type!r}: {value!r}}}) is not realized: "
                 "it takes a finite real number"
@@ -431,12 +431,7 @@ def _neuron_population_from_config(cfg: "Configuration", *, dtype: str = "float3
     area_labels: list[str] = []
     neuron_rows: list[dict[str, Any]] = []
     position_chunks: list[jax.Array] = []
-    if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-        raise ValueError(
-            "dtype='float64' requested but JAX x64 is not enabled -- call "
-            'jax.config.update("jax_enable_x64", True) before creating any array '
-            "in this process; refusing to silently build float32"
-        )
+    refuse_float64_without_x64(dtype)
     jdtype = jnp.float64 if dtype == "float64" and bool(jax.config.read("jax_enable_x64")) else jnp.float32
     neuron_id = 0
 
@@ -524,6 +519,9 @@ def _neuron_population_from_config(cfg: "Configuration", *, dtype: str = "float3
                         y_lo, y_hi = blo, bhi
                     else:
                         z_lo, z_hi = blo, bhi
+            # P-066: z is declared as a fraction of the column; realize it in mm like x and y.
+            height_mm = float(metadata.get("column_height_mm", 1.60))
+            z_lo, z_hi = z_lo * height_mm, z_hi * height_mm
             x = jax.random.uniform(x_key, (n_layer,), minval=x_lo, maxval=x_hi, dtype=jdtype) + jnp.asarray(area_idx * AREA_X_SPACING_MM, dtype=jdtype)
             y = jax.random.uniform(y_key, (n_layer,), minval=y_lo, maxval=y_hi, dtype=jdtype)
             z = jax.random.uniform(z_key, (n_layer,), minval=z_lo, maxval=z_hi, dtype=jdtype)
@@ -650,12 +648,7 @@ def _apply_connectivity(params: IzhikevichParams, area_labels: Sequence[str], la
     n = len(cell_labels)
     if n == 0:
         return params, None
-    if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-        raise ValueError(
-            "dtype='float64' requested but JAX x64 is not enabled -- call "
-            'jax.config.update("jax_enable_x64", True) before creating any array '
-            "in this process; refusing to silently build float32"
-        )
+    refuse_float64_without_x64(dtype)
     jdtype = jnp.float64 if dtype == "float64" and bool(jax.config.read("jax_enable_x64")) else jnp.float32
     connectivity_mode = metadata.get("connectivity_mode")
     if connectivity_mode == "explicit":

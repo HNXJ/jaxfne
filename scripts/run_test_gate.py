@@ -33,9 +33,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -48,6 +50,13 @@ PYTEST_ENV = {
     "PYTHONIOENCODING": "utf-8",
     "PYTHONUTF8": "1",
 }
+# xdist workers each preallocate 75% of GPU memory: 12 workers hung the suite (2026-11-25).
+PYTEST_ENV.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
+# CPU is the CI and exact-equality contract: test_hdp_dispatch fails on GPU, passes on CPU.
+PYTEST_ENV.setdefault("JAX_PLATFORMS", "cpu")
+# Wall-clock cap per gate step; a step past it fails with 124, the coreutils timeout code.
+GATE_STEP_TIMEOUT_S = float(os.environ.get("JAXFNE_GATE_STEP_TIMEOUT_S", "3600"))
+TIMEOUT_RC = 124
 
 # Curated dev gate — owned here, not in docs/reference/project/ci_policy.md prose.
 DEV_PYTEST_TARGETS = [
@@ -209,9 +218,8 @@ GATE_CHECK_FAMILIES = {
         "pytest_dev",
         "docs_language_audit",
         "vocabulary_audit",
-        # CI on dev runs `scripts/run_test_gate.py dev` only (ci.yml), so the
-        # audit families below must run in the dev gate too, or nothing
-        # executes them before the broad gate on main.
+        # The dev gate is the quick local check between broad runs, so the
+        # audit families below run in it too.
         "record_integrity",
         "replication_audit",
         "etude_no_resim",
@@ -274,6 +282,7 @@ GATE_CHECK_FAMILIES = {
         "vocabulary_audit",
         "docs_orphans_check",
         "doc_code_integrity_audit",
+        "tree_size_audit",
     },
     "release": {
         "compileall",
@@ -444,6 +453,67 @@ def observed_pass_families() -> set[str]:
     }
 
 
+def _kill_group(proc: subprocess.Popen) -> None:
+    """Stop the step's process group (SIGTERM, then SIGKILL) and reap the child.
+
+    The group holds pytest-xdist workers, which a kill of the direct child leaves running.
+    """
+    if os.name != "posix":
+        proc.kill()
+        proc.wait()
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=10)
+    except (ProcessLookupError, subprocess.TimeoutExpired):
+        pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    proc.wait()
+
+
+def _run_capped(cmd: list[str], *, cwd: Path, env: dict[str, str]) -> int:
+    """Run ``cmd`` in its own process group; return its exit code, or 124 past the cap.
+
+    On POSIX, SIGTERM and SIGHUP to the gate stop the group before the gate exits, so a
+    task stop or a closed terminal leaves no pytest tree behind.
+    """
+    children: list[subprocess.Popen] = []
+
+    def _stop(signum, frame):
+        for child in children:
+            _kill_group(child)
+        raise SystemExit(128 + signum)
+
+    previous: dict[int, object] = {}
+    if os.name == "posix" and threading.current_thread() is threading.main_thread():
+        for name in ("SIGTERM", "SIGHUP"):
+            sig = getattr(signal, name)
+            previous[sig] = signal.signal(sig, _stop)
+    try:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True)
+        children.append(proc)
+        try:
+            return proc.wait(timeout=GATE_STEP_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            print(
+                f"TIMEOUT: {' '.join(cmd)} ran past {GATE_STEP_TIMEOUT_S:g} s "
+                "(JAXFNE_GATE_STEP_TIMEOUT_S); killed its process group",
+                flush=True,
+            )
+            _kill_group(proc)
+            return TIMEOUT_RC
+        except BaseException:
+            _kill_group(proc)
+            raise
+    finally:
+        for sig, handler in previous.items():
+            if handler is not None:  # signal.signal(sig, None) raises TypeError
+                signal.signal(sig, handler)
+
+
 def _run(
     cmd: list[str],
     *,
@@ -453,21 +523,20 @@ def _run(
 ) -> None:
     print("+", " ".join(cmd), flush=True)
     started = _utcnow()
-    proc = subprocess.run(cmd, cwd=cwd or ROOT, check=False, env=env or PYTEST_ENV)
+    returncode = _run_capped(cmd, cwd=cwd or ROOT, env=env or PYTEST_ENV)
     completed = _utcnow()
     if family is not None:
         if family not in CHECK_FAMILIES:
             raise RuntimeError(f"Unknown check family {family!r}; add it to CHECK_FAMILIES")
-        record_execution(family, cmd, started, completed, proc.returncode)
-    if proc.returncode != 0:
-        raise subprocess.CalledProcessError(proc.returncode, cmd)
+        record_execution(family, cmd, started, completed, returncode)
+    if returncode != 0:
+        raise subprocess.CalledProcessError(returncode, cmd)
 
 
 # --- Shared CI-owned checks ----------------------------------------------------
 #
 # RELEASE_EXAMPLES and the isolated-wheel smoke body below are owned here.
-# .github/workflows/ci.yml, .github/workflows/release_ci.yml and
-# scripts/release_rehearsal.sh must call the ``examples`` / ``wheel-smoke``
+# .github/workflows/release_ci.yml and scripts/release_rehearsal.sh must call the ``examples`` / ``wheel-smoke``
 # gates instead of carrying their own copies.
 
 
@@ -534,6 +603,9 @@ def run_isolated_wheel_smoke(
     isolated_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     isolated_env["PYTHONIOENCODING"] = "utf-8"
     isolated_env["PYTHONUTF8"] = "1"
+    # The PYTEST_ENV defaults: CPU and no GPU preallocation unless the caller sets them.
+    isolated_env.setdefault("JAX_PLATFORMS", "cpu")
+    isolated_env.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
     print("+ Running isolated wheel smoke simulation...", flush=True)
     _run(
         [str(venv_python), "-c", wheel_smoke_code(expected_version)],
@@ -583,8 +655,7 @@ def gate_dev() -> None:
         family="docs_language_audit",
     )
     _run([sys.executable, "scripts/audit_vocabulary.py", "--check"], family="vocabulary_audit")
-    # CI on dev runs this gate only (ci.yml), so the audit families in the dev
-    # set run here, from AUDIT_STEPS (the commands' one owner).
+    # The audit families in the dev set run here, from AUDIT_STEPS (the commands' one owner).
     for family, cmd in AUDIT_STEPS:
         if family in DEV_AUDIT_FAMILIES:
             _run(cmd, family=family)
@@ -685,6 +756,7 @@ DOCS_AUDIT_FAMILIES = {
     "docs_orphans_check",
     "doc_code_integrity_audit",
     "docs_figures_check",
+    "tree_size_audit",
 }
 
 
@@ -754,7 +826,7 @@ def _run_lane(lane: str) -> int:
     """Run one lane in its own pytest process; return its exit code."""
     cmd = _lane_argv(lane)
     print("+", " ".join(cmd), flush=True)
-    return subprocess.run(cmd, cwd=ROOT, check=False, env=PYTEST_ENV).returncode
+    return _run_capped(cmd, cwd=ROOT, env=PYTEST_ENV)
 
 
 def gate_pytest_lanes(lanes: list[str] | None = None) -> None:
@@ -1025,14 +1097,14 @@ def gate_release(*, reuse: dict | None = None) -> None:
 
 # --- Release CI evidence for the rc gate (pytest family reuse) ------------------
 #
-# release_ci.yml runs the unfiltered pytest sweep on main, on its schedule and on dispatch.
+# release_ci.yml runs the unfiltered pytest sweep on a push to main and on dispatch.
 # When the run for HEAD passed on this exact tree, its JUnit stands in for the three pytest
-# families below and the rc gate does not rerun them. Lanes stay local: Release CI runs no
-# paper lanes. Any doubt runs the full rc, and the reason is printed.
+# families below and the rc gate does not rerun them. The rc gate still runs the paper lanes
+# locally. Any doubt runs the full rc, and the reason is printed.
 
 RELEASE_CI_WORKFLOW = "release_ci.yml"
 # The release-test matrix legs in release_ci.yml (tests/test_run_test_gate_stamp_reuse.py pins them).
-RELEASE_CI_LEGS = ("3.11", "3.14")
+RELEASE_CI_LEGS = ("3.11", "3.15")
 RELEASE_CI_REUSABLE_FAMILIES = ("pytest_broad", "pytest_slow", "pytest_notebook")
 RELEASE_CI_RUN_FIELDS = "databaseId,headSha,headBranch,event,status,conclusion,createdAt,updatedAt"
 
@@ -1056,11 +1128,9 @@ def _gh_json(*args: str) -> tuple[object | None, str]:
 
 
 def _runs_unfiltered_sweep(run: dict) -> bool:
-    """Mirror release_ci.yml: the unfiltered sweep runs on any dispatch, and on push or schedule on main."""
+    """Mirror release_ci.yml: the unfiltered sweep runs on any dispatch, and on a push to main."""
     event = run.get("event")
-    return event == "workflow_dispatch" or (
-        event in ("push", "schedule") and run.get("headBranch") == "main"
-    )
+    return event == "workflow_dispatch" or (event == "push" and run.get("headBranch") == "main")
 
 
 def _download_release_ci_junit(run_id: str, sha: str) -> list[Path]:
@@ -1090,11 +1160,20 @@ def _test_modules() -> dict[str, str]:
 
 
 def _slow_node_ids() -> frozenset[str]:
-    """Node ids of the slow-marked tests, from collection only (no test runs). RuntimeError when collection fails."""
-    res = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests", "--collect-only", "-q", "-m", "slow", "-p", "no:cacheprovider"],
-        cwd=ROOT, capture_output=True, text=True, check=False,
-    )
+    """Node ids of the slow-marked tests, from collection only (no test runs).
+
+    RuntimeError when collection fails or runs past the step cap (rc 124).
+    """
+    try:
+        res = subprocess.run(
+            [sys.executable, "-m", "pytest", "tests", "--collect-only", "-q", "-m", "slow", "-p", "no:cacheprovider"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+            env=PYTEST_ENV, timeout=GATE_STEP_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(
+            f"slow-test collection ran past {GATE_STEP_TIMEOUT_S:g} s (rc {TIMEOUT_RC})"
+        ) from e
     if res.returncode != 0:
         raise RuntimeError(f"slow-test collection exited {res.returncode}")
     ids = frozenset(

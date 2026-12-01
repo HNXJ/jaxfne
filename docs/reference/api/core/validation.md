@@ -250,7 +250,15 @@ solver that now exists, `jaxfne.fields.experimental_poisson_1d`, is documented i
 - `validate_poisson_gauge_condition(...)` (`:898`): only `gauge="mean_zero"` is implemented;
   any other value raises `NotImplementedError`.
 - `validate_poisson_field_arrays(...)` (`:942`)
-- `build_poisson_admissibility_report(...) -> dict` (`:988`): assembles the above into one report.
+- `build_poisson_admissibility_report(...) -> dict` (`:988`): assembles the above into one report. Each
+  validator returns `None` for missing evidence (not evaluated); `admissibility_status` is `admissible` only when
+  every gate passed, `not_admissible` when any failed, else `incomplete`. `boundary_condition` and
+  `solver_manifest` (the manifest `experimental_poisson_1d` returns) are required: the declared condition must be
+  in `SUPPORTED_POISSON_BOUNDARY_CONDITIONS` (`mean_zero_neumann`) and equal the manifest's, else `ValueError`.
+  `converged` is required, and it and `gauge` must equal the manifest's `convergence_status` and `gauge_choice`,
+  else `ValueError`. The `solver_convergence` gate passes iff the solve converged. The `solver_provenance` gate
+  passes only for an unedited manifest signed in this process whose receipt binds `phi_e`; otherwise provenance
+  is `UNKNOWN` and the report is not `admissible`.
 
 ## Basis Spec Validation
 

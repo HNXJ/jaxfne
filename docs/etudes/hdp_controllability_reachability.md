@@ -77,7 +77,7 @@ At the scientific operating point (`scientific_agsdr_theta_star`), the synaptic-
 so \(\mathrm{rank}(J_W B)\le 1\) for all actuator maps \(B\). Scalar per-neuron H-state adds at most one additional adaptive direction, insufficient for independent 2D E/I regulation.
 
 **Receipt:** `artifacts/etudes/bundles/hdp_controllability_reachability/metrics.json` (`mvc2_recovery.scalar`)  
-**MVC #2 scalar-H control:** \(R_{EI}^{\mathrm{scalar}}=0.434\), terminal weighted error \(0.525\) — marginal improvement over HDP-off.
+**MVC (minimal vector-H controller) #2 scalar-H control:** \(R_{EI}^{\mathrm{scalar}}=0.434\), terminal weighted error \(0.525\) — marginal improvement over HDP-off.
 
 ---
 
@@ -191,7 +191,11 @@ Package-native operators used: `Signals` field proxy (`phi_e_proxy`, `csd_proxy`
 *The Interactive tab shows the spike-raster panel; every panel is linked under Interactive panels below.*
 
 
-Panels A–L (panel E = OFF | scalar | vector rasters; MVC #1 inset in D).
+Panels A–L, titles as printed on the plate (`artifacts/etudes/bundles/hdp_controllability_reachability/figure.png`):
+A MCC-3 E/PV (5+5) network; B rank(J_W)=1, rank(J_Theta)=2; C frozen vector-H (tau_H=0.2 s, tau_Theta=2.0 s); D authority R(U,C) (parameter box, rate plane, adaptation envelope);
+E spike rasters, OFF | scalar | vector; F r_E, OFF | scalar | vector; G vector H / Theta_S; H native V (Izh; relative);
+I Q mean source (relative); J Phi(z,t) proxy, vector late; K PSD epochs, vector (f in Hz); L recovery summary, R_EI and R_P for OFF | scalar | vector.
+The annotation "MVC#1 inset (1.5 U0)" sits beside I; the D titles carry no MVC#1 label.
 
 ---
 

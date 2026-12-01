@@ -96,3 +96,12 @@ def test_spec_reads_runner_constants_not_retyped(monkeypatch):
     after = M.at_spec("AT-07")
     assert after["seeds"]["run"] == 999
     assert after != before
+
+
+def test_manifest_records_the_imported_jaxfne_version(monkeypatch):
+    # The receipt names the code that ran, not an installed distribution's metadata
+    # (a stale wheel in the venv recorded 0.5.9 for a 0.5.10 run, 2026-11-30).
+    import jaxfne
+
+    monkeypatch.setattr(jaxfne, "__version__", "9.9.9-imported")
+    assert M.manifest("AT-07")["environment"]["jaxfne"] == "9.9.9-imported"

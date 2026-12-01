@@ -148,7 +148,19 @@ PARAMS = {
         "PV": (-0.06, 0.01, 0.004, 0.006, 0.5, 1.0),  # lines 269-274
         "SOM": (-0.05, 0.01, 0.004, 0.006, 0.5, 1.0),  # lines 276-281
     },
+    # T_v weight of the inhibitory inputs (see moments): "printed" (U_I tau_I)^2, line 204 (default), or
+    # "code" (Q_I U_I)^2, the authors' notebook. O-93 (Hamm 2026-11-07): code form is a declared variant.
+    "tv_form": "printed",
 }
+TV_FORMS = ("printed", "code")
+
+
+def _tv_form(params):
+    """params["tv_form"] (default "printed"); anything outside TV_FORMS is refused."""
+    tv_form = params.get("tv_form", "printed")
+    if tv_form not in TV_FORMS:
+        raise ValueError("tv_form must be one of %r, got %r" % (TV_FORMS, tv_form))
+    return tv_form
 
 
 def moments(ctype, nu_E, nu_PV, nu_SOM, w, params=PARAMS):
@@ -158,9 +170,16 @@ def moments(ctype, nu_E, nu_PV, nu_SOM, w, params=PARAMS):
     fixed-point search). mu_V uses the true rates. sigma_V and T_vN weight each input by at least
     F_FLOOR, so sigma_V stays positive when an input vanishes: the transfer then takes its limit.
     Example: SOM with nu_E = 0 has no other input (Q_PV->SOM = Q_SOM->SOM = 0, no drive to SOM).
+    params["tv_form"] (default "printed") sets the T_v weight of the PV and SOM inputs: "printed"
+    f_I (U_I tau_I)^2 as line 204, "code" f_I (Q_I U_I)^2 as the authors' notebook. The code form adds
+    A^2/s terms to V^2 s terms (dimensional mismatch, derived); sigma_V is the printed form in both.
     """
+    tv_form = _tv_form(params)
     N, p = params["N"], params["p"]
     nu = {"E": max(nu_E, 0.0), "PV": max(nu_PV, 0.0), "SOM": max(nu_SOM, 0.0)}
+    # Randomized fraction (simulate_meanfield): those cells fire as Poisson units at a constant rate.
+    for X, (frac, rate) in params.get("poisson", {}).items():
+        nu[X] = (1.0 - frac) * nu[X] + frac * rate
     f = {X: nu[X] * p * N[X] for X in TYPES}  # line 192: f_X = nu_X p N_X
     f["ext"] = params["nu_ext"] * p * N["E"]  # line 192: f_ext = nu_ext p N_E
     # Each input's tau: E and drive are excitatory (tau_E), PV and SOM inhibitory (tau_I).
@@ -176,6 +195,8 @@ def moments(ctype, nu_E, nu_PV, nu_SOM, w, params=PARAMS):
     U = {X: Q[X] / muG * (rev[X] - muV) for X in PRE}  # line 200
     g = {X: max(f[X], F_FLOOR) * (U[X] * tau[X]) ** 2 for X in PRE}  # f_X (U_X tau_X)^2, floored
     sigma = np.sqrt(sum(g[X] / (2.0 * (tau[X] + T_m)) for X in PRE))  # line 202
+    if tv_form == "code":
+        g = {X: max(f[X], F_FLOOR) * (Q[X] * U[X]) ** 2 if X in ("PV", "SOM") else g[X] for X in PRE}
     Tv = sum(g.values()) / sum(g[X] / (tau[X] + T_m) for X in PRE)  # line 204
     return muV, sigma, g_L * Tv / C_m  # line 204: T_vN = g_L T_v / C_m
 
@@ -233,21 +254,35 @@ def _rhs(nu, w, nu_del, params):
     return dnu, dw
 
 
-def simulate_meanfield(T_s, dt_s=1e-4, params=PARAMS, nu0=None, pv_silence=0.0, som_silence=0.0):
+def simulate_meanfield(T_s, dt_s=1e-4, params=PARAMS, nu0=None, w0=None,
+                      pv_silence=0.0, som_silence=0.0, pv_random=0.0, som_random=0.0,
+                      random_rates_hz=None):
     """Euler integration of Eq. 1 with the tau_d delay in a ring buffer.
 
     Silencing a fraction f scales that population's N by (1 - f) in every input term; the silenced
-    rate still obeys Eq. 1 but sends no input. Rates start at nu0 (default DEFAULT_START), nu(t < 0)
-    equals nu0 and w starts at 0. Returns (t, nu, w): t in s; nu and w have shape (n + 1, 3), columns
-    E, PV, SOM. The PV column of w is 0 (a = b = 0).
+    rate still obeys Eq. 1 but sends no input. Randomizing a fraction f (Fig. 3; the paper replaces
+    those cells by Poisson units at the reference model's mean rate of the type) feeds every input
+    term (1 - f) nu_X + f r_X, r_X = random_rates_hz[X] (Hz, required when f > 0, e.g. from
+    reference_mean_rates); the returned rate is that of the non-replaced cells. Rates start at nu0 (default DEFAULT_START), nu(t < 0)
+    equals nu0 and w starts at w0 (default zeros, columns E, PV, SOM). Returns (t, nu, w): t in s;
+    nu and w have shape (n + 1, 3), columns E, PV, SOM. The PV column of w stays at its start value
+    (0 by default; a = b = 0 for PV).
     """
     if not (0.0 <= pv_silence <= 1.0 and 0.0 <= som_silence <= 1.0):
         raise ValueError("silenced fractions must lie in [0, 1]")
+    if not (0.0 <= pv_random <= 1.0 and 0.0 <= som_random <= 1.0):
+        raise ValueError("randomized fractions must lie in [0, 1]")
+    _tv_form(params)  # refuse before any step (a zero-length run never reaches moments)
     p = dict(params)
     p["N"] = {"E": params["N"]["E"], "PV": params["N"]["PV"] * (1.0 - pv_silence),
               "SOM": params["N"]["SOM"] * (1.0 - som_silence)}
+    random = {X: f for X, f in (("PV", pv_random), ("SOM", som_random)) if f > 0.0}
+    if random:
+        if random_rates_hz is None:
+            raise ValueError("randomizing needs random_rates_hz (Hz per type)")
+        p["poisson"] = {X: (f, float(random_rates_hz[X])) for X, f in random.items()}
     nu = np.array(DEFAULT_START[:3] if nu0 is None else nu0, dtype=float)
-    w = np.zeros(3)
+    w = np.zeros(3) if w0 is None else np.asarray(w0, dtype=float)
     n = int(round(T_s / dt_s))
     line = DelayLine(int(round(TAU_D / dt_s)), nu)
     t = np.arange(n + 1) * dt_s
@@ -259,6 +294,17 @@ def simulate_meanfield(T_s, dt_s=1e-4, params=PARAMS, nu0=None, pv_silence=0.0, 
         nu, w = nu + dt_s * dnu, w + dt_s * dw
         NU[k + 1], W[k + 1] = nu, w
     return t, NU, W
+
+
+def reference_mean_rates(T_s=12.0, discard_s=2.0, dt_s=1e-4, params=PARAMS):
+    """Mean PV and SOM rates (Hz) of the reference mean field over [discard_s, T_s].
+
+    The Fig. 3 Poisson rate: the network runs use the paired-baseline mean rate over the kept window
+    (run_plos_rasters, 2 s discarded); this is the mean field's own reference over the same window.
+    """
+    t, nu, _ = simulate_meanfield(T_s, dt_s, params)
+    m = nu[t >= discard_s].mean(axis=0)
+    return {"PV": float(m[1]), "SOM": float(m[2])}
 
 
 def fixed_point(params=PARAMS, x0=None):
@@ -291,6 +337,124 @@ def fixed_point(params=PARAMS, x0=None):
     z = sol.x
     x = np.array([z[0], z[1], z[2], z[3] * W_SCALE, z[4] * W_SCALE])
     return x, resid(z)
+
+
+# ---------------------------------------------------------------------------
+# Fig. 5A sweeps: the added PV->SOM and SOM->SOM couplings (Results, Fig. 5 paragraph).
+# Each is a sparse random projection like the other connections: connection probability p,
+# conductance-based, delay tau_d. In the mean field it enters exactly like the existing
+# connections: the quantal conductance Q[(pre, post)] in S with in-degree K = p N_pre inside
+# moments (f_X = nu_X p N_X, muG_X = Q_X tau_X f_X), inhibitory tau_I and reversal E_I, and
+# the global TAU_D delay. The reference model has both at 0 nS; the sweep holds one at 0.
+# ---------------------------------------------------------------------------
+FIG5A_COUPLINGS = {"PVSOM": ("PV", "SOM"), "SOMSOM": ("SOM", "SOM")}
+# Oscillation = a sustained cycle after the perturbation: E-rate peak-to-peak in the last quarter of the
+# stability run above the floor and at least SUSTAIN of the previous quarter's (a decaying focus shrinks).
+FIG5A_PTP_FLOOR_HZ = 1e-3
+FIG5A_SUSTAIN = 0.9
+
+
+def params_with_coupling(coupling, g_ns, params=PARAMS):
+    """Copy of params with the Fig. 5A coupling set to g_ns nS (S = nS * 1e-9).
+
+    coupling is "PVSOM" or "SOMSOM". Unknown names and negative conductances are refused.
+    """
+    if coupling not in FIG5A_COUPLINGS:
+        raise ValueError("unknown Fig. 5A coupling %r" % (coupling,))
+    if not float(g_ns) >= 0.0:
+        raise ValueError("conductance must be >= 0 nS")
+    p = dict(params)
+    p["Q"] = dict(params["Q"])
+    p["Q"][FIG5A_COUPLINGS[coupling]] = float(g_ns) * 1e-9
+    return p
+
+
+def _spectrum_peak(e, dt_s):
+    """Peak frequency (Hz) of the mean-removed trace e sampled at dt_s."""
+    amp = np.abs(np.fft.rfft(e - e.mean()))
+    freq = np.fft.rfftfreq(e.size, dt_s)
+    return float(freq[1 + int(np.argmax(amp[1:]))])
+
+
+def fig5a_point(coupling, g_ns, T_s=4.0, dt_s=1e-4, T_stab_s=8.0, params=PARAMS):
+    """One Fig. 5A sweep point at g_ns nS: {"g_ns": g_ns} followed by sweep_point_metrics."""
+    p = params_with_coupling(coupling, g_ns, params)
+    return {"g_ns": float(g_ns), **sweep_point_metrics(p, T_s, dt_s, T_stab_s)}
+
+
+def sweep_point_metrics(p, T_s=4.0, dt_s=1e-4, T_stab_s=8.0):
+    """Fixed point, stability and limit cycle of the mean field with parameters p (Figs. 4A and 5A).
+
+    Fixed point from fixed_point (scipy root, Methods "Fixed point computation and stability").
+    The main run starts at DEFAULT_START; frequency is the spectral peak of the E rate over the
+    late half, amplitude is half its peak-to-peak there, min/max are the limit-cycle bounds
+    (max/min of nu_E(t)). Stability perturbs the fixed point (+5% on the rates, w at its fixed
+    point) and simulates T_stab_s: oscillating when the cycle is sustained (FIG5A_PTP_FLOOR_HZ,
+    FIG5A_SUSTAIN on the last two quarters); stable when not oscillating and the mean of the last
+    quarter is within max(0.5 Hz, 20%) of the fixed point. Non-oscillating points report frequency 0.0;
+    amplitude and min/max always come from the main run, so a stable point reports its residual transient.
+    Resolution: a focus decaying slower than 10% per quarter counts as oscillating; on SOM->SOM a 16 s probe
+    decayed about 12% per 2 s at 1.32 nS and to zero by 1.34 nS.
+    """
+    x, res = fixed_point(p)
+    t, nu, _ = simulate_meanfield(T_s, dt_s, p)
+    e = nu[t >= T_s / 2.0, 0]
+    ptp = float(e.max() - e.min())
+    nu_fp = x[:3] * 1.05
+    w_fp = np.array([x[3], 0.0, x[4]])
+    ts, nus, _ = simulate_meanfield(T_stab_s, dt_s, p, nu0=nu_fp, w0=w_fp)
+    q3 = nus[(ts >= T_stab_s / 2.0) & (ts < 0.75 * T_stab_s), 0]
+    q4 = nus[ts >= 0.75 * T_stab_s, 0]
+    ptp3, ptp4 = float(np.ptp(q3)), float(np.ptp(q4))
+    oscillating = ptp4 > FIG5A_PTP_FLOOR_HZ and ptp4 >= FIG5A_SUSTAIN * ptp3
+    stable = (not oscillating
+              and abs(float(q4.mean()) - float(x[0])) <= max(0.5, 0.2 * abs(float(x[0]))))
+    return {"freq_hz": _spectrum_peak(e, dt_s) if oscillating else 0.0,
+            "amplitude_hz": ptp / 2.0, "fixed_E_hz": float(x[0]), "stable": bool(stable),
+            "min_E_hz": float(e.min()), "max_E_hz": float(e.max()),
+            "fixed_nu_hz": [float(v) for v in x[:3]],
+            "fixed_point_residual_max": float(np.max(np.abs(res)))}
+
+
+def fig5a_sweep(coupling, g_values_ns, T_s=4.0, dt_s=1e-4, T_stab_s=8.0, params=PARAMS):
+    """Sweep one Fig. 5A coupling over g_values_ns (nS, the other held at 0).
+
+    Returns {"coupling":, "g_values_ns": [...], "results": [fig5a_point ...]}.
+    """
+    if coupling not in FIG5A_COUPLINGS:
+        raise ValueError("unknown Fig. 5A coupling %r" % (coupling,))
+    g_list = [float(g) for g in g_values_ns]
+    return {"coupling": coupling, "g_values_ns": g_list,
+            "results": [fig5a_point(coupling, g, T_s, dt_s, T_stab_s, params) for g in g_list]}
+
+
+# ---------------------------------------------------------------------------
+# Fig. 4A bottom: SOM/PV density ratio at a fixed interneuron total N_PV + N_SOM (1500 in the reference,
+# line 183). The split is the network sweep's (cellrep_figures.fig6a_sweep): N_PV = round(total / (1 + r)),
+# N_SOM = total - N_PV. The ratio enters the mean field only through N in f_X = nu_X p N_X (moments).
+# ---------------------------------------------------------------------------
+def params_with_ratio(ratio, params=PARAMS):
+    """Copy of params with SOM/PV = ratio at the same N_PV + N_SOM. Ratios that are not > 0 are refused."""
+    if not float(ratio) > 0.0:
+        raise ValueError("SOM/PV ratio must be > 0")
+    total = params["N"]["PV"] + params["N"]["SOM"]
+    n_pv = int(round(total / (1.0 + float(ratio))))
+    p = dict(params)
+    p["N"] = {"E": params["N"]["E"], "PV": n_pv, "SOM": total - n_pv}
+    return p
+
+
+def fig4a_point(ratio, T_s=4.0, dt_s=1e-4, T_stab_s=8.0, params=PARAMS):
+    """One Fig. 4A point: {"ratio", "N_PV", "N_SOM"} followed by sweep_point_metrics."""
+    p = params_with_ratio(ratio, params)
+    return {"ratio": float(ratio), "N_PV": p["N"]["PV"], "N_SOM": p["N"]["SOM"],
+            **sweep_point_metrics(p, T_s, dt_s, T_stab_s)}
+
+
+def fig4a_sweep(ratios, T_s=4.0, dt_s=1e-4, T_stab_s=8.0, params=PARAMS):
+    """Sweep the SOM/PV ratio. Returns {"ratios": [...], "results": [fig4a_point ...]}."""
+    r_list = [float(r) for r in ratios]
+    return {"ratios": r_list, "results": [fig4a_point(r, T_s, dt_s, T_stab_s, params) for r in r_list]}
 
 
 def main_meanfield():

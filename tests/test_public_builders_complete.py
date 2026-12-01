@@ -124,10 +124,11 @@ class TestDefaultConfigs:
     def test_default_cortical_column_config_synaptic_kernel_choice(self):
         """synaptic_kernel is the one real behavioral choice in the native
         pipeline (preset= is metadata-only, never read back); defaults to
-        'exponential'/dense, 'receptor_exponential' requires+sets edge_list."""
+        'exponential'/auto (dense unless a rule needs edge_list, P-062),
+        'receptor_exponential' requires+sets edge_list."""
         cfg_default = jtfne.default_cortical_column_config(n=20, seed=0)
         assert cfg_default.metadata["synaptic_kernel"] == "exponential"
-        assert cfg_default.metadata["recurrent_backend"] == "dense"
+        assert cfg_default.metadata["recurrent_backend"] == "auto"
 
         cfg_re = jtfne.default_cortical_column_config(n=20, seed=0, synaptic_kernel="receptor_exponential")
         assert cfg_re.metadata["synaptic_kernel"] == "receptor_exponential"
@@ -535,8 +536,9 @@ suite2_v1_v4_config validate_neuronal_tensor
 
 
 def test_every_exported_name_is_documented_or_exempt():
-    # errors.md indexes refusal messages; a name inside a message is not its documentation.
-    pages = [p for p in REFERENCE.rglob("*.md") if p.name != "errors.md"]
+    # errors.md indexes refusal messages, and changelog.md records history;
+    # a name inside a message or a changelog entry is not its documentation.
+    pages = [p for p in REFERENCE.rglob("*.md") if p.name not in ("errors.md", "changelog.md")]
     text = "\n".join(p.read_text(encoding="utf-8") for p in pages)
     assert text, "docs/reference holds no pages"
     missing = sorted(n for n in jtfne.__all__ if n not in text and n not in EXEMPT)

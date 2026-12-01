@@ -43,6 +43,9 @@ SIM_CASES = {
     "record_sources": ({}, {"record_sources": False}, "output"),
     "record_fields": ({}, {"record_fields": False}, "output"),
     "poisson_drive": ({}, {"poisson_drive": _POIS}, "output"),
+    "background_noise": (
+        {}, {"background_noise": {"rate_hz": 200.0, "amplitude": 4.0, "seed": 11}}, "output",
+    ),
     "ablation": ({}, {"ablation": "disconnected_null"}, "output"),
     "gaussian_drive": (
         {}, {"gaussian_drive": {"std_by_cell_type": {"E": 3.0, "PV": 0.0, "SST": 0.0}}},
@@ -75,6 +78,9 @@ RT_CASES = {
     "seed": ({}, {"seed": 5}, "refuse"),
     "n_steps": ({}, {"n_steps": 7}, "refuse"),
     "recurrent_backend": ({}, {"recurrent_backend": "edge_list"}, "output"),
+    # consumer: emitters_adex.simulate_adex on the AdEx route (tests/test_adex_event_delivery.py);
+    # this Izhikevich model refuses it
+    "edge_delivery": ({}, {"edge_delivery": "event"}, "refuse"),
     "synaptic_kernel": ({"recurrent_backend": "edge_list"},
                         {"recurrent_backend": "edge_list", "synaptic_kernel": "receptor_exponential"},
                         "output"),
@@ -84,7 +90,9 @@ RT_CASES = {
     "homeostasis_params": ({"enable_homeostasis": True},
                            {"enable_homeostasis": True, "homeostasis_params": {**_HOMEO, "r_star": 0.5}},
                            "output"),
-    "enable_hdp": ({"hdp_params": _HDP_ON}, {"enable_hdp": True, "hdp_params": _HDP_ON}, "output"),
+    # Base is the default (flag off, inert params): non-default params with the flag off are
+    # refused on the izhikevich route (P-069, O-P069 ruled 2026-11-28).
+    "enable_hdp": ({}, {"enable_hdp": True, "hdp_params": _HDP_ON}, "output"),
     "hdp_params": ({"enable_hdp": True, "hdp_params": _HDP_ON},
                    {"enable_hdp": True, "hdp_params": {**_HDP_ON, "K_ctrl": 0.0, "alpha": 0.0}},
                    "output"),
@@ -178,7 +186,7 @@ def test_runtime_field_is_consumed_or_refused(model, field):
     [
         ({"ablation": "no_recurrence"}, "ablation must be"),
         ({"ablation": "shuffled_timing"}, "shuffles a time-varying drive"),
-        (_rt(synaptic_kernel="receptor_exponential"), "runs only on"),
+        (_rt(synaptic_kernel="receptor_exponential", recurrent_backend="dense"), "runs only on"),
     ],
 )
 def test_unconsumed_values_are_refused(model, sim_kwargs, match):

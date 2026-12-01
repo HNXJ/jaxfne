@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import dataclasses
 import math
-import numbers
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -25,6 +24,7 @@ import numpy as np
 
 from ._config import Configuration, _counts_from_fractions, edge_seed_from_metadata
 from ._model import Model
+from ._runtime_config import is_real_scalar
 from .connectivity import compile_connection_rules, delay_steps_from_ms
 from .emitters_adex import AdExParams, make_adex_params
 from .emitters_adex import _PARAM_FIELDS as _ADEX_PARAM_FIELDS
@@ -46,6 +46,8 @@ ADEX_CONSUMED = (
     # Simulation.__post_init__ refuses a conflicting value).
     ("RuntimeConfig", "seed"),
     ("RuntimeConfig", "n_steps"),
+    # edge_delivery selects the kernel's delayed-edge sum (simulate_adex(edge_delivery=)).
+    ("RuntimeConfig", "edge_delivery"),
     # network(): name labels the run (signals.metadata["network"]); n and cell_types set the
     # population; connectivity(edge_seed=) is copied onto the first network.
     ("Configuration", "networks", "*", "name"),
@@ -111,16 +113,23 @@ ADEX_UNSET_IS_DEFAULT = (
 _BUILDER_FLAGS = (("circuit_declared", True), ("circuit_compiled", False))
 
 # Route defaults that differ from RuntimeConfig's. The adex route runs an edge-list kernel, so
-# RuntimeConfig's default "dense" would describe a run it does not make; a RuntimeConfig passed
-# to simulate() must set recurrent_backend="edge_list".
+# recurrent_backend is "edge_list" here; "auto" (RuntimeConfig's default) selects it (P-062), and
+# "dense" is refused as a run the route does not make.
 ADEX_DEFAULT_OVERRIDES = {"recurrent_backend": "edge_list"}
+
+
+def _auto_as_edge_list(values: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(values)
+    if out.get("recurrent_backend") == "auto":
+        out["recurrent_backend"] = "edge_list"
+    return out
 
 _ABSENT = object()  # the default of a field that the default configuration does not carry
 _MAX_SHOWN = 120
 
 
 def _finite_real(value: Any) -> bool:
-    return isinstance(value, numbers.Real) and not isinstance(value, bool) and math.isfinite(value)
+    return is_real_scalar(value) and math.isfinite(value)
 
 
 def _matches(pattern: tuple, path: tuple) -> bool:
@@ -211,7 +220,8 @@ def refuse_adex_configuration(cfg: Configuration) -> None:
     found: list[tuple[tuple, Any]] = []
     for f in dataclasses.fields(Configuration):
         default = metadata_default if f.name == "metadata" else getattr(defaults, f.name)
-        _unconsumed(getattr(cfg, f.name), default, ("Configuration", f.name), found)
+        value = _auto_as_edge_list(cfg.metadata) if f.name == "metadata" else getattr(cfg, f.name)
+        _unconsumed(value, default, ("Configuration", f.name), found)
     if found:
         _refuse(*found[0])
 
@@ -274,8 +284,7 @@ def _refuse_adex_cell_params(cfg: Configuration) -> None:
             )
         for field, value in params.items():
             if (
-                isinstance(value, bool)
-                or not isinstance(value, numbers.Real)
+                not is_real_scalar(value)
                 or not math.isfinite(value)
             ):
                 raise ValueError(
@@ -541,10 +550,9 @@ def refuse_adex_simulation(sim: Any, cfg: Configuration) -> None:
         _unconsumed(getattr(sim, f.name), getattr(defaults, f.name), ("Simulation", f.name), found)
     if sim.runtime is not None:
         runtime_defaults = _runtime_defaults()
+        runtime_values = _auto_as_edge_list({f.name: getattr(sim.runtime, f.name) for f in dataclasses.fields(RuntimeConfig)})
         for f in dataclasses.fields(RuntimeConfig):
-            _unconsumed(
-                getattr(sim.runtime, f.name), runtime_defaults[f.name], ("RuntimeConfig", f.name), found
-            )
+            _unconsumed(runtime_values[f.name], runtime_defaults[f.name], ("RuntimeConfig", f.name), found)
     if found:
         _refuse(*found[0])
     for key, want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
@@ -736,8 +744,7 @@ def _apply_triple_param_overrides(
                     f"{field!r}; expected one of {list(_ADEX_PARAM_FIELDS)}"
                 )
             if (
-                isinstance(value, bool)
-                or not isinstance(value, numbers.Real)
+                not is_real_scalar(value)
                 or not math.isfinite(value)
             ):
                 raise ValueError(

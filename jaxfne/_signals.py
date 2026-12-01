@@ -26,7 +26,7 @@ import jax.numpy as jnp
 from .fields import FieldOutput
 from .io import config_hash, json_safe
 from .experimental_hpc.contracts import SelectorSpec
-from ._runtime_config import RuntimeConfig
+from ._runtime_config import RuntimeConfig, is_real_scalar, refuse_float64_without_x64
 from .paradigm import (
     ParadigmEvent,
     ParadigmCondition,
@@ -66,6 +66,22 @@ def _n_steps_from_grid(duration_ms: float, dt_ms: float, *, owner: str) -> int:
     return int(nearest)
 
 
+def _grid_step_index(t_ms: float, dt_ms: float) -> int:
+    """First grid step at or after ``t_ms`` on the grid ``k * dt_ms``.
+
+    An on-grid time (within 1e-6 relative) maps to its own step, so float error in
+    ``t_ms / dt_ms`` (``int(0.7 / 0.1) == 6``; a float32 ``dt_ms`` of 0.1 makes
+    ``100 / dt_ms`` 999.99998) never drops a step; an off-grid time maps to the next
+    step. A half-open window ``[t0, t1)`` covers steps ``[_grid_step_index(t0),
+    _grid_step_index(t1))``.
+    """
+    quotient = float(t_ms) / float(dt_ms)
+    nearest = round(quotient)
+    if abs(quotient - nearest) <= min(1e-6 * max(1.0, abs(quotient)), 1e-3):
+        return int(nearest)
+    return int(math.ceil(quotient))
+
+
 def _validate_gaussian_drive(value: Any) -> None:
     """Refuse a malformed ``Simulation.gaussian_drive`` declaration.
 
@@ -95,8 +111,7 @@ def _validate_gaussian_drive(value: Any) -> None:
         )
     for cell_type, std in stds.items():
         if (
-            isinstance(std, bool)
-            or not isinstance(std, numbers.Real)
+            not is_real_scalar(std)
             or not math.isfinite(float(std))
             or float(std) < 0.0
         ):
@@ -233,8 +248,7 @@ def _validate_silence(value: Any) -> None:
         )
     for cell_type, fraction in fractions.items():
         if (
-            isinstance(fraction, bool)
-            or not isinstance(fraction, numbers.Real)
+            not is_real_scalar(fraction)
             or not math.isfinite(float(fraction))
             or not 0.0 <= float(fraction) <= 1.0
         ):
@@ -249,8 +263,7 @@ def _validate_silence(value: Any) -> None:
         raise ValueError(f"Simulation.silence seed must be an int; got {seed!r}")
     onset_ms = value.get("onset_ms", 0.0)
     if (
-        isinstance(onset_ms, bool)
-        or not isinstance(onset_ms, numbers.Real)
+        not is_real_scalar(onset_ms)
         or not math.isfinite(float(onset_ms))
         or float(onset_ms) < 0.0
     ):
@@ -293,8 +306,7 @@ def _validate_replace(value: Any) -> None:
         )
     for cell_type, fraction in fractions.items():
         if (
-            isinstance(fraction, bool)
-            or not isinstance(fraction, numbers.Real)
+            not is_real_scalar(fraction)
             or not math.isfinite(float(fraction))
             or not 0.0 <= float(fraction) <= 1.0
         ):
@@ -317,8 +329,7 @@ def _validate_replace(value: Any) -> None:
                 f"from fractions {sorted(fractions)}"
             )
         if (
-            isinstance(rate, bool)
-            or not isinstance(rate, numbers.Real)
+            not is_real_scalar(rate)
             or not math.isfinite(float(rate))
             or float(rate) < 0.0
         ):
@@ -410,6 +421,7 @@ class Simulation:
     record_sources: bool = True
     record_fields: bool = True
     poisson_drive: Optional[Union[dict, list]] = None
+    background_noise: Optional[Any] = None
     runtime: RuntimeConfig | None = None
     ablation: Optional[str] = None
     gaussian_drive: Optional[dict] = None
@@ -418,6 +430,17 @@ class Simulation:
     edge_gain: Optional[dict] = None
 
     def __post_init__(self) -> None:
+        if self.background_noise is not None:
+            from .neuronal_tensor import BackgroundNoise
+
+            if isinstance(self.background_noise, dict):
+                object.__setattr__(
+                    self, "background_noise", BackgroundNoise(**self.background_noise)
+                )
+            elif not isinstance(self.background_noise, BackgroundNoise):
+                raise TypeError(
+                    f"Simulation.background_noise must be a BackgroundNoise or dict; got {type(self.background_noise).__name__}"
+                )
         if not (math.isfinite(self.duration_ms) and self.duration_ms > 0):
             raise ValueError(
                 f"Simulation.duration_ms must be positive and finite; got {self.duration_ms!r}"
@@ -1282,12 +1305,7 @@ class StimulusSchedule:
 
         Supports optional target_indices in event to apply amplitude only to selected neurons.
         """
-        if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-            raise ValueError(
-                "dtype='float64' requested but JAX x64 is not enabled -- call "
-                'jax.config.update("jax_enable_x64", True) before creating any array '
-                "in this process; refusing to silently build float32"
-            )
+        refuse_float64_without_x64(dtype)
         schedule = _np.zeros((int(n_steps), int(self.n_neurons)), dtype=_np.float32)
         for ev in self.events:
             if not ev.get("is_drive_event", True):
@@ -1344,12 +1362,7 @@ class StimulusSchedule:
         optional ``frequency_hz`` sinusoidal-drive key (flat amplitude only).
         ``Model.simulate`` calls :meth:`to_array`, not this method.
         """
-        if dtype == "float64" and not bool(jax.config.read("jax_enable_x64")):
-            raise ValueError(
-                "dtype='float64' requested but JAX x64 is not enabled -- call "
-                'jax.config.update("jax_enable_x64", True) before creating any array '
-                "in this process; refusing to silently build float32"
-            )
+        refuse_float64_without_x64(dtype)
         jdtype = jnp.float64 if (dtype == "float64" and bool(jax.config.read("jax_enable_x64"))) else jnp.float32
         time_ms = jnp.arange(n_steps, dtype=jdtype) * dt_ms
         
@@ -1447,7 +1460,7 @@ class SpikeTrainInput:
                     f"of spike times in ms; got {type(times).__name__}"
                 )
             for t in times:
-                if isinstance(t, bool) or not isinstance(t, numbers.Real):
+                if not is_real_scalar(t):
                     raise ValueError(
                         f"SpikeTrainInput neuron {int(neuron)} has non-numeric "
                         f"spike time {t!r}; times must be finite ms values"

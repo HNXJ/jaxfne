@@ -138,3 +138,138 @@ def test_silencing_all_pv_changes_the_trajectory():
     _, nu_pv0, _ = mf.simulate_meanfield(0.5, pv_silence=1.0)
     assert np.all(np.isfinite(nu_ctl)) and np.all(np.isfinite(nu_pv0))  # precondition
     assert np.max(np.abs(nu_pv0 - nu_ctl)) > 1e-6, "silencing all PV must change the trajectory"
+
+
+@pytest.mark.parametrize("coupling", ["PVSOM", "SOMSOM"])
+def test_fig5a_zero_coupling_equals_reference_run(coupling):
+    """At 0 nS the sweep point equals the reference run (no added coupling)."""
+    out = mf.fig5a_sweep(coupling, [0.0], T_s=1.0)
+    assert out["coupling"] == coupling and out["g_values_ns"] == [0.0]
+    r = out["results"][0]
+    t, nu, _ = mf.simulate_meanfield(1.0)
+    e = nu[t >= 0.5, 0]
+    assert r["min_E_hz"] == e.min() and r["max_E_hz"] == e.max()
+    assert r["fixed_E_hz"] == pytest.approx(mf.fixed_point(mf.PARAMS)[0][0])
+
+
+@pytest.mark.parametrize("coupling", ["PVSOM", "SOMSOM"])
+def test_fig5a_nonzero_coupling_changes_e_trajectory(coupling):
+    """A nonzero added coupling is consumed: the E-rate trace differs from the reference."""
+    p = mf.params_with_coupling(coupling, 3.0)
+    assert p["Q"][mf.FIG5A_COUPLINGS[coupling]] == pytest.approx(3e-9)
+    _, nu_mod, _ = mf.simulate_meanfield(0.5, params=p)
+    _, nu_ref, _ = mf.simulate_meanfield(0.5)
+    assert np.all(np.isfinite(nu_mod))  # precondition
+    assert np.max(np.abs(nu_mod[:, 0] - nu_ref[:, 0])) > 1e-6
+
+
+@pytest.mark.parametrize("coupling, g_cycle, g_decay", [("SOMSOM", 1.1, 1.6), ("PVSOM", 0.7, 1.0)])
+def test_fig5a_small_sustained_cycle_counts_as_oscillation(coupling, g_cycle, g_decay):
+    """SOM->SOM at 1.1 nS and PV->SOM at 0.7 nS keep a constant small cycle (a 16 s run from the +5% perturbed
+    fixed point held E peak-to-peak at 0.36 and 0.28 Hz in every 2 s window from 4 s on, under the old 0.5 Hz
+    threshold); at g_decay the perturbation decays. First unstable, second stable."""
+    lo = mf.fig5a_point(coupling, g_cycle)
+    assert 0.0 < 2.0 * lo["amplitude_hz"] < 0.5, "fixture: cycle must sit under the old 0.5 Hz threshold"
+    assert lo["stable"] is False and lo["freq_hz"] > 0.0
+    hi = mf.fig5a_point(coupling, g_decay)
+    assert hi["stable"] is True and hi["freq_hz"] == 0.0
+
+
+def test_tv_form_code_matches_transcription_and_printed_stays_default():
+    """O-93 variant: the code form of T_v gives the transcription's 35.00 Hz (RESULT_MEANFIELD Fig 1D table);
+    the default stays the printed form at 33.50 Hz."""
+    p = dict(mf.PARAMS, tv_form="code")
+    peaks = []
+    for params in (mf.PARAMS, p):
+        t, nu, _ = mf.simulate_meanfield(4.0, params=params)
+        e = nu[t >= 2.0, 0]
+        assert np.ptp(e) > 0.5, "fixture must oscillate"
+        peaks.append(mf._spectrum_peak(e, t[1] - t[0]))
+    assert peaks == [pytest.approx(33.5, abs=0.25), pytest.approx(35.0, abs=0.25)], peaks  # bin 0.5 Hz
+
+
+def test_tv_form_default_printed_and_unknown_refused():
+    assert mf.PARAMS["tv_form"] == "printed"
+    bad = dict(mf.PARAMS, tv_form="tau")
+    with pytest.raises(ValueError):
+        mf.moments("E", 1.0, 1.0, 1.0, 0.0, bad)
+    with pytest.raises(ValueError):
+        mf.simulate_meanfield(0.0, params=bad)
+
+
+def test_tv_form_code_moves_som_som_transition():
+    """Code form: SOM->SOM still oscillates at 1.5 nS and is stable at 1.7 nS; printed is stable at 1.5."""
+    p = dict(mf.PARAMS, tv_form="code")
+    assert mf.fig5a_point("SOMSOM", 1.5, params=p)["stable"] is False
+    assert mf.fig5a_point("SOMSOM", 1.7, params=p)["stable"] is True
+    assert mf.fig5a_point("SOMSOM", 1.5)["stable"] is True
+
+
+def test_fig5a_unknown_coupling_is_refused():
+    with pytest.raises(ValueError):
+        mf.fig5a_sweep("SOMXX", [0.0])
+    with pytest.raises(ValueError):
+        mf.params_with_coupling("SOMXX", 1.0)
+    with pytest.raises(ValueError):
+        mf.params_with_coupling("PVSOM", -1.0)
+
+
+def test_fig4a_ratio_split_holds_the_interneuron_total():
+    """SOM/PV ratio r at fixed N_PV + N_SOM (1500): r = 1 is the reference split, r = 4 gives 300 / 1200."""
+    assert mf.params_with_ratio(1.0)["N"] == mf.PARAMS["N"]
+    p = mf.params_with_ratio(4.0)
+    assert (p["N"]["PV"], p["N"]["SOM"], p["N"]["E"]) == (300, 1200, mf.PARAMS["N"]["E"])
+    assert mf.PARAMS["N"] == {"E": 8000, "PV": 750, "SOM": 750}  # the copy left PARAMS alone
+    for bad in (0.0, -1.0, float("nan")):
+        with pytest.raises(ValueError):
+            mf.params_with_ratio(bad)
+
+
+def test_fig4a_reference_ratio_equals_fig5a_reference_point():
+    """At r = 1 the Fig. 4A point carries the Fig. 5A 0 nS metrics exactly; the sweep echoes its ratios."""
+    kw = dict(T_s=1.0, T_stab_s=1.0)
+    out = mf.fig4a_sweep([1.0], **kw)
+    assert out["ratios"] == [1.0]
+    r = out["results"][0]
+    ref = mf.fig5a_point("PVSOM", 0.0, **kw)
+    assert (r["ratio"], r["N_PV"], r["N_SOM"]) == (1.0, 750, 750)
+    assert {k: v for k, v in r.items() if k not in ("ratio", "N_PV", "N_SOM")} == \
+        {k: v for k, v in ref.items() if k != "g_ns"}
+
+
+def test_randomized_zero_fraction_is_the_reference_run():
+    _, nu_ref, _ = mf.simulate_meanfield(0.3)
+    _, nu_r, _ = mf.simulate_meanfield(0.3, pv_random=0.0, som_random=0.0,
+                                      random_rates_hz={"PV": 50.0, "SOM": 50.0})
+    assert np.array_equal(nu_r, nu_ref)
+
+
+@pytest.mark.parametrize("pop", ["PV", "SOM"])
+def test_randomizing_all_at_zero_hz_equals_silencing_all(pop):
+    """Known positive: Poisson units at 0 Hz send what silenced cells send, nothing."""
+    rnd = {"pv_random": 1.0} if pop == "PV" else {"som_random": 1.0}
+    sil = {"pv_silence": 1.0} if pop == "PV" else {"som_silence": 1.0}
+    _, nu_r, _ = mf.simulate_meanfield(0.3, random_rates_hz={"PV": 0.0, "SOM": 0.0}, **rnd)
+    _, nu_s, _ = mf.simulate_meanfield(0.3, **sil)
+    assert np.max(np.abs(nu_s[:, 0] - mf.simulate_meanfield(0.3)[1][:, 0])) > 1e-6  # fixture: silencing acts
+    np.testing.assert_allclose(nu_r, nu_s, rtol=1e-12, atol=0.0)
+
+
+def test_randomized_fraction_changes_trajectory_and_bad_input_is_refused():
+    rates = mf.reference_mean_rates(T_s=1.0, discard_s=0.5)
+    assert set(rates) == {"PV", "SOM"} and min(rates.values()) > 0.0
+    _, nu_r, _ = mf.simulate_meanfield(0.3, pv_random=0.9, random_rates_hz=rates)
+    _, nu_ref, _ = mf.simulate_meanfield(0.3)
+    assert np.max(np.abs(nu_r[:, 0] - nu_ref[:, 0])) > 1e-6
+    with pytest.raises(ValueError):
+        mf.simulate_meanfield(0.1, pv_random=0.4)  # no rates given
+    with pytest.raises(ValueError):
+        mf.simulate_meanfield(0.1, som_random=1.5, random_rates_hz=rates)
+
+
+def test_fig4a_ratio_changes_e_trajectory():
+    """A ratio other than 1 is consumed: the E-rate trace differs from the reference."""
+    _, nu_mod, _ = mf.simulate_meanfield(0.5, params=mf.params_with_ratio(4.0))
+    _, nu_ref, _ = mf.simulate_meanfield(0.5)
+    assert np.all(np.isfinite(nu_mod))  # precondition
+    assert np.max(np.abs(nu_mod[:, 0] - nu_ref[:, 0])) > 1e-6
