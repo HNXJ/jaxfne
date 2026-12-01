@@ -25,7 +25,11 @@ place in the tiers.
 
 - task-0511plan [A] Translate the 0.5.11 scope into rows with closing checks: one row per open checklist item
   (C1, C2, C9-C12) and figure (F8, S15) of `programme/design/plans/arxiv_paper_plan.md`, each naming its
-  script or gate, plus the Stage 2 gap rows still open there. C1 already has T-C1 (Tier 4). No new plan file. Closes when: every open
+  script or gate, plus the Stage 2 gap rows still open there. The fifteen-stage table of that plan is the
+  authoritative manuscript workflow (Hamm 2026-11-22): each row maps to its open stage. The paper checklist ids
+  are not the release-plan package ids: T-C1 is package C1, the augmentation study (paper checklist C7). Existing
+  checkers to start from: `scripts/check_manuscript_claims.py`, `check_claim_ledger_055.py`, `build_manuscript.py`.
+  The plan goes to a non-writer for review before any row runs. No new plan file. Closes when: every open
   checklist item and figure names a todo row here and `artifacts_check.py` reads no major. Blocked by: none.
 
 - task-p047doc [A] P-047 (issue log, kept as designed, Hamm 2026-11-23): the selector docs state that
