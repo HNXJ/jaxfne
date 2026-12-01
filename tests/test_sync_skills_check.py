@@ -94,6 +94,30 @@ def test_operator_inventory_keeps_crlf(monkeypatch, tmp_path):
     assert data.count(b"\n") > 10 and data.count(b"\n") == data.count(b"\r\n")
 
 
+def test_operator_inventory_signature_is_python_version_independent():
+    """Python 3.11 keeps ForwardRef and Union[...] reprs that 3.14 prints as X and A | B (release CI 46585946381)."""
+    import typing
+
+    import numpy as np
+
+    inv = _load("inv", "generate_operator_inventory.py")
+
+    def f(spikes, kept_window, state, n=0):
+        return 0.0
+
+    f.__annotations__ = {
+        "spikes": typing.Union[np.ndarray, typing.ForwardRef("jax.Array")],
+        "kept_window": typing.Union[tuple, list, None],
+        "state": typing.ForwardRef("DynamicState"),
+        "n": typing.ForwardRef("int"),
+        "return": typing.Optional[typing.ForwardRef("jax.Array")],
+    }
+    assert inv._signature(f) == (
+        "(spikes: numpy.ndarray | jax.Array, kept_window: tuple | list | None, state: DynamicState, n: int = 0)"
+        " -> jax.Array | None"
+    )
+
+
 def test_operator_inventory_is_current():
     """The published inventory equals a fresh render of jaxfne.__all__ (stale at 190 of 209 exports, 2026-11-30)."""
     inv = _load("inv", "generate_operator_inventory.py")

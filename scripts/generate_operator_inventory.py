@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import inspect
 import json
+import types
+import typing
 
 import jaxfne as jtfne
 
@@ -39,6 +41,33 @@ def _load_public_tiers() -> tuple[set[str], set[str]]:
         return set(), set()
 
 
+class _Ann:
+    """An annotation already rendered; `inspect.formatannotation` prints its repr."""
+
+    def __init__(self, text: str):
+        self.text = text
+
+    def __repr__(self) -> str:
+        return self.text
+
+
+def _ann(a) -> str:
+    """Render one annotation the same on every Python: ForwardRef('X') -> X, Union[A, None] -> A | None."""
+    if isinstance(a, typing.ForwardRef):
+        return a.__forward_arg__
+    if typing.get_origin(a) in (typing.Union, types.UnionType):
+        return " | ".join("None" if x is type(None) else _ann(x) for x in typing.get_args(a))
+    return inspect.formatannotation(a)
+
+
+def _signature(obj) -> str:
+    sig = inspect.signature(obj)
+    empty = inspect.Signature.empty
+    params = [p if p.annotation is empty else p.replace(annotation=_Ann(_ann(p.annotation))) for p in sig.parameters.values()]
+    ret = sig.return_annotation
+    return str(sig.replace(parameters=params, return_annotation=ret if ret is empty else _Ann(_ann(ret))))
+
+
 def describe(name: str) -> tuple[str, str, str]:
     obj = getattr(jtfne, name, None)
     module = getattr(obj, "__module__", None) or "jaxfne (unresolved)"
@@ -49,7 +78,7 @@ def describe(name: str) -> tuple[str, str, str]:
     else:
         kind = "value"
     try:
-        signature = str(inspect.signature(obj)) if callable(obj) else ""
+        signature = _signature(obj) if callable(obj) else ""
     except (TypeError, ValueError):
         signature = ""
     return module, kind, signature

@@ -86,8 +86,8 @@ Generated from the live `jaxfne.__all__` export surface (209 entries) by `script
 | `TrialSpec` | `(trial_id: 'str', condition: 'Optional[ParadigmCondition]' = None, seed: 'int' = 0, metadata: 'dict[str, Any]' = <fa...` | `None` | constructs | CANONICAL |
 | `TuneResult` | `(best_parameters: 'dict[str, float]', best_score: 'float', history: 'list[dict[str, Any]]', summary: 'dict[str, Any]...` | `None` | constructs | CANONICAL |
 | `W0` | `(factor: 'float' = 1.0, jitter: 'float' = 0.0, targets: 'tuple[str, ...]' = ())` | `None` | constructs | CANONICAL |
-| `activity_regime` | `(spikes: numpy.ndarray | ForwardRef('jax.Array'), dt_ms: float, *, kept_window: tuple | list | None = None, threshol...` | `dict` | pure | CANONICAL |
-| `activity_regimes` | `(spikes: numpy.ndarray | ForwardRef('jax.Array'), dt_ms: float, populations: dict, *, kept_window: tuple | list | No...` | `dict` | pure | CANONICAL |
+| `activity_regime` | `(spikes: numpy.ndarray | jax.Array, dt_ms: float, *, kept_window: tuple | list | None = None, thresholds: dict | Non...` | `dict` | pure | CANONICAL |
+| `activity_regimes` | `(spikes: numpy.ndarray | jax.Array, dt_ms: float, populations: dict, *, kept_window: tuple | list | None = None, thr...` | `dict` | pure | CANONICAL |
 | `agsdr` | `(alpha: 'float' = 0.7, exploration: 'float' = 0.05, deselect_factor: 'float' = 2.0, metadata: 'Optional[dict[str, An...` | `'Any'` | pure | CANONICAL |
 | `agsdr_transform` | `(inner_optimizer: 'Optional[Any]' = None, stochastic_scale: 'float' = 0.1, global_scale: 'float' = 1.0, checkpoint_n...` | `'Any'` | pure | COMPATIBILITY |
 | `asset_hashes` | `(assets: 'dict[str, str | Path]')` | `'dict[str, str]'` | pure | CANONICAL |
@@ -211,6 +211,6 @@ Generated from the live `jaxfne.__all__` export surface (209 entries) by `script
 | `validate_source_field_status` | `(field_output: 'FieldOutput | None' = None, cfg_metadata: 'Mapping[str, Any] | None' = None, *, requested_modes: 'Se...` | `'dict[str, Any]'` | pure | CANONICAL |
 | `validation_report` | `(config_valid: 'bool', issues: 'list[str] | None' = None, metadata: 'dict[str, Any] | None' = None)` | `'dict[str, Any]'` | pure | CANONICAL |
 | `vis` | — | — | — | CANONICAL |
-| `wang_buzsaki_kappa` | `(spikes: numpy.ndarray | ForwardRef('jax.Array'), dt_ms: float, bin_ms: float = 5.0)` | `float` | pure | CANONICAL |
+| `wang_buzsaki_kappa` | `(spikes: numpy.ndarray | jax.Array, dt_ms: float, bin_ms: float = 5.0)` | `float` | pure | CANONICAL |
 | `with_emitter_parameters` | `(model: 'Model', *, a: "'float | None'" = None, b: "'float | None'" = None, c: "'float | None'" = None, d: "'float |...` | `'Model'` | pure | CANONICAL |
 
