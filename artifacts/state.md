@@ -1,33 +1,35 @@
 # state
 
-Stamp: jaxfne@dev@0f3abf61 · 2026-12-01
+Stamp: jaxfne@dev@4de5255f · 2026-12-01
 Version: 0.5.11
 
-Overwritten each session. Where this file and git or a gate disagree, git and the gate win. History:
-`git log -p -- artifacts/state.md`; the 0.5.10 release record is this file at c6e68603.
+Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
 
 ## Works (with evidence)
 
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: 3e8af3bb (clone, CPU, Python 3.14, jax 0.10.2): 8610 passed, 49 skipped, 0 failed, 9 lanes PASS,
-  rc 0. `git diff 3e8af3bb 0f3abf61 -- jaxfne/ tests/` is empty apart from the version constants of c6e68603.
+- Last broad gate: d318b1de (clone, CPU, Python 3.14, jax 0.10.2; `~/.cache/claude-tmp/broad_launch_d318b1de.log`,
+  session-local): 8616 passed, 50 skipped, 0 failed, 9 lanes PASS, rc 0. `git diff d318b1de 4de5255f -- jaxfne/` is
+  empty; the two test files changed after it read 39 and 18 passed with their neighbours; docs gate 293 passed.
 - B2/B3 scored run: `artifacts/runs/benchmark/b2_0510/` (`validity.txt`: 155 VALID, 0 INVALID, 0 UNKNOWN; limits of
   the controls in `VALIDATION.md`). CPU only; GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR and dispatch; Python 3.11 and 3.15); `publish.yml` stays
   disabled_manually and is enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
 - Workflow: PREE+GDSS is the default (Hamm 2026-12-01; `AGENTS.md`; jarness `dev` d6b854f, `main` ca42be7 installed).
 
-## Block receipts
+## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-1 · PREE · effort medium · focus: stacks after the 0.5.10 release, 0.5.11 opened. Baseline c6e68603,
-  result 0f3abf61. Verified delta: `artifacts_check.py` REVISE (2 major) to ACCEPT (0 major); P-075 and P-078 in a
-  pinned closed batch; T-PLAN-EXECUTE, T-92 and O-PY311 closed; `state.md` 31281 to under 6000 bytes; PREE+GDSS
-  section in `AGENTS.md`. Evidence: record integrity 275 pinned, 0 violations; tree size 2986 of 2988 files; 6
-  stack-reading test files 182 passed; harness integrity PASS; reviewer ACCEPT on c6e68603..4fff9bf3 (5 minors,
-  fixed in 0f3abf61 and here). Cost: not measured. Failures: none. Next: PREE, effort medium, focus task-reviewfu
-  (g) and (j), the compile-cache keys (red test for (g) written, not committed).
+- B-2026-12-01-2 · PREE · effort medium · focus: task-reviewfu (g) and (j), P-047. Baseline 749cd6e2, result
+  4de5255f. Verified delta: `hdp_rule_params` keyed whole and the drive argument keyed on the four Izhikevich
+  routes (f3de72da); P-047 resolved (d318b1de, 4de5255f); PREE+GDSS section revised (50b7a38a, 6e3f1dff). Evidence:
+  the broad gate above; red first (5 failed, 19 passed on the old `_model_simulate.py`; 24 passed fixed); one
+  mutant per cache key fails only its own case; reviewer REVISE on f3de72da and 50b7a38a, then ACCEPT on d318b1de
+  and 6e3f1dff (minors applied in 4de5255f). Cost: not measured. Failures: the first gate launch never ran (a
+  mistyped SHA); relaunched. Plan review skipped (two listed defects). Stack changes: (g), (j) and
+  task-p047doc deleted; task-filebudget and O-BUDGET added. Next: PREE, effort high, focus task-0511plan, the top
+  row and the one that serves G-0; its plan goes to a non-writer before any row runs.
 
 ## Broken or in flight
 
@@ -39,23 +41,21 @@ Overwritten each session. Where this file and git or a gate disagree, git and th
   and the partial admin entry `_temp_jaxfne_bd37s` (prunable; repair from Windows or Hamm decides). Never
   `git worktree prune` here.
 - Held for Hamm (audit 2026-11-21): `jit="auto"` always-jit; compact receipt JSON; atlas `lfp.html` time axis;
-  results_reconstruction drafts. CAMINOS E1 not equivalent (oracle kept). jarness `selfcheck.py` (2026-12-01): retired
-  agent names in 6 dated records (owner queue T-25).
+  results_reconstruction drafts. CAMINOS E1 not equivalent (oracle kept).
 
 ## Open decisions for the owner
 
-Canonical rows: `open_stack.md` (O-FIG05, O-AIDOC, O-GPU, O-1 to O-4, O-6, O-8, O-9). Also the todo owner queue (OCMA
-round 4, T-72, T-25), task-reviewfu (b) and (f), and `programme/design/plans/solmind/solmind_0510_plan.md` §9 gates
-S01, S06, S17 with §10.3 items 12 and 18.
+Canonical rows: `open_stack.md` (O-FIG05, O-AIDOC, O-GPU, O-BUDGET, O-1 to O-4, O-6, O-8, O-9). Also the todo owner
+queue (OCMA round 4, T-72, T-25), task-reviewfu (b) and (f), and
+`artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9 gates S01, S06, S17 with §10.3 items 12 and 18.
 
 ## Next
 
-1. 0.5.11 section of `todo_stack.md`, top first: task-0511plan, task-p047doc, task-p076parity, task-reviewfu (code
-   items (a), (c), (d), (g)-(k) are unblocked), task-annrecurse, task-m1siegert, task-m1prof, T-F5-tune. Issue log
-   Open: P-076, P-047, P-052, P-053, P-055, P-056.
-2. Code pushes to `dev` need `python scripts/run_test_gate.py broad` (in a `git clone --shared` at HEAD, CPU) at 0
-   failed and an outside review. At most 3 lanes including reviewers.
-3. No tag, `main` or PyPI without Hamm's exact-SHA go.
+1. 0.5.11 section of `todo_stack.md`, top first: task-0511plan, task-p076parity, task-reviewfu (code items (a),
+   (c), (d), (h), (i), (k) are unblocked), task-annrecurse, task-m1siegert, task-m1prof, T-F5-tune, task-filebudget.
+   Issue log Open: P-076, P-052, P-053, P-055, P-056; P-047 resolved, moves with the next closed batch.
+2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
+   min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
 
@@ -74,8 +74,6 @@ S01, S06, S17 with §10.3 items 12 and 18.
 
 - vlix, checkout `/mnt/e/repos/jaxfne`: `~/.venvs/jaxfne` (Python 3.14.4, jax 0.10.2 GPU, jaxfne editable),
   `~/.venvs/py315` (Python 3.15.0, jax 0.11.2), `~/.venvs/b3` (baselines). Run suites with `JAX_PLATFORMS=cpu` and
-  `TMPDIR` off `/tmp`. No Chrome (kaleido export tests skip). `origin` is HTTPS with no credential: push via
-  `git@github.com:HNXJ/jaxfne.git`.
-- Other hosts: Windows side (Python 3.14), WSL `~/venv_jaxfne` (jax 0.10.1, brian2, NEST), macOS arm64 (unreachable
-  2026-11-23); warehouse `/mnt/f/warehouse/jaxfne` (RC and review receipts).
+  `TMPDIR` off `/tmp`. No Chrome (kaleido tests skip). `origin` is HTTPS: push via `git@github.com:HNXJ/jaxfne.git`.
+- Other hosts: Windows side, WSL `~/venv_jaxfne` (brian2, NEST), macOS (unreachable); warehouse `/mnt/f/warehouse/jaxfne`.
 - Remote: 8 `_temp_*` branches (`git ls-remote`, 2026-12-01), merged state not checked: debt to resolve.
