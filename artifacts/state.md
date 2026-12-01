@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@9ff1232d · 2026-12-01
+Stamp: jaxfne@dev@1dad8833 · 2026-12-01
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,9 +10,9 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: d318b1de (clone, CPU, Python 3.14, jax 0.10.2): 8616 passed, 50 skipped, 0 failed, 9 lanes
-  PASS, rc 0. `git diff d318b1de 9ff1232d -- jaxfne/` is one comment (3aadb391, `neuronal_tensor.py`); remote `dev`
-  was pushed at 8892c96a after reviews ACCEPT.
+- Last broad gate: bbb0b0d5 (clone, CPU, Python 3.14, jax 0.10.2): 8617 passed, 50 skipped, 0 failed, 9 lanes
+  PASS, rc 0; remote `dev` 28e7f152. Package code changed after it (selectors, cache keys): the gate at 1dad8833
+  is launched, not complete, when this stamp is written.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -20,17 +20,16 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-3 · PREE, plan and review only · effort high · focus: the 0.5.11 goal list, a route for every
-  open item, and an `artifacts/` survey. Baseline 8892c96a, result 9ff1232d. Verified delta: release plan section
-  "0.5.11 packages (proposed)" with packages 11A-11O (every row assigned but three bookkeeping rows), proposed goal
-  edits and the survey (2987 files, 84.9 MB; `artifacts/` 1610 files, 59.8 MB; cuts 1-3 about 333 files and 24.7
-  MB); no file moved. Evidence: inventory scripts (session scratch); plan review by a second model family at
-  fff85cd9 (REVISE; points run or read here before adoption) and a non-writer recount (REVISE: page counts and a
-  double count, corrected). Cost: review 577k tokens in, 59k out, 603 s. Failures: the first plan put
-  paper mechanics in 0.5.11 and proposed a receipt format the signed prereg forbids; both corrected. Stack
-  changes: O-0511; P-079; task-selectors; task-reviewfu (m)-(r); task-m1siegert hypothesis. Next: PREE, effort
-  medium, focus 11A items (m), (n), (o) with (p): verified defects in the cache keys, no ruling needed.
-  Terminal for the plan itself: DEFERRED_TO_OWNER (O-0511).
+- B-2026-12-01-4 · PREE, execute · effort medium · focus: the ruled O-0511 set, first batch (ruling 2026-12-01;
+  plan review done in block 3). Baseline 28e7f152, result 1dad8833. Verified delta: selector refusals on both rule
+  compilers (P-079 part 1, 5f178fe1); atlas cut 1, 240 pages out with a pinned sha256 list (b73ad674; tree 2987
+  to 2749 files, 84.9 to 74.3 MB); drive dtype and typed scalars in the cache keys (81a86283); jomission transfer
+  staged on its branch `_temp_pb_stack_transfer_20261201` 84ae3144, not accepted. Evidence: red first (12 selector
+  cases, 4 cache-key tests); mutants killed; 62 rule-building test files 1693 passed; lane checks re-run by the
+  dispatcher (89 and 280 passed); all 240 hashes equal tag v0.5.10. Cost: not measured. Failures: jomission quick
+  project check FAIL on its editable-install path (environment); the review's mask-dtype item had no failing case
+  and was not changed. Stack changes: O-BUDGET closed (room in the tree); task-reviewfu (m)-(p) deleted;
+  task-pbtransfer, task-selectors part 2. Next: review and broad gate of this batch, then cut 3 (PREE, medium).
 
 ## Broken or in flight
 
@@ -45,15 +44,15 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Open decisions for the owner
 
-Canonical rows: `open_stack.md` (O-0511 first: scope, goals, jomission rows, cuts 1-3, selector contract; then
-O-FIG05, O-AIDOC, O-GPU, O-BUDGET, O-1 to O-4, O-6, O-8, O-9). Also the todo owner queue, task-reviewfu (b) and
-(f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9 gates S01, S06, S17, §10.3 items 12, 18.
+Canonical rows: `open_stack.md` (O-0511: goal-text ratification, cut 2's preconditions, `Net`/`Config` text;
+O-FIG05, O-AIDOC, O-GPU, O-1 to O-4, O-6, O-8, O-9 until jomission accepts them). Also P-079 part 2 (issue log), the
+todo owner queue, task-reviewfu (b), (f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9, §10.3.
 
 ## Next
 
-1. Package 11A of the release plan ("0.5.11 packages"), in `todo_stack.md`: task-reviewfu (m), (n), (o), (p) first,
-   then (a), (d), (h), (i), (k), (l), task-p076parity, task-annrecurse, task-crlfwriters, task-selectors (test
-   now, contract on Hamm). Everything else waits on O-0511. Issue log Open: P-079, P-076, P-052, P-053, P-055, P-056; P-047 resolved.
+1. Release plan "0.5.11 packages": cut 3 and the class 7 reader survey (task-filebudget); 11A: task-reviewfu (a),
+   (d), (h), (i), (k), (l), (q), (r), task-p076parity, task-annrecurse, task-crlfwriters; task-pbtransfer on
+   jomission's reply. Issue log Open: P-079 (part 2), P-076, P-052, P-053, P-055, P-056; P-047 resolved.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
    min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
