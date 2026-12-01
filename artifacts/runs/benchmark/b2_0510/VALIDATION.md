@@ -15,7 +15,7 @@ Receipts: this directory at a57b714f. Run of 28c8f4d1, resumed at bba23e67 under
 
 ## Limits of the controls (state these with any B2/B3 claim)
 
-1. **M3 vs Jaxley is a rate check at constant drive, not a kinetics check.** Every M3 seed fires at 67.0 Hz (N = 100 f64: 67.01) in jaxfne and in Jaxley: tonic firing with zero seed variance, so the 20% test passes for any kinetics near that rate. A spike-time or voltage-trace comparison would test kinetics; none was preregistered.
+1. **M3 vs Jaxley is a rate check at constant drive, not a kinetics check.** Every M3 seed fires at 67.0-67.01 Hz in jaxfne (N = 100 f64 mean 67.006) and Jaxley (float32, 67.0-67.01): tonic firing with near-zero seed variance, so the 20% test passes for any kinetics near that rate. A spike-time or voltage-trace comparison would test kinetics; none was preregistered.
 2. **Port deviations recorded in baseline receipts, not closed by a separate check.**
    - Brian2 M1 draws fixed in-degree partners with replacement (`b1_brian2.py:358-368`); jaxfne draws without (`jaxfne/connectivity.py:680-700`). With CE/NE = 0.1 at every N, the expected duplicate fraction is 1 - (1 - e^-0.1)/0.1 = 4.8% (derived); mean recurrent input is equal, recurrent input variance is about 10% higher in Brian2 (inferred: sum of squared multiplicities ~ CE(1 + CE/NE)). Observed jaxfne vs Brian2 M1 rate rel_diff at most 0.065.
    - NEST M2 uses a white `noise_generator` current where the lane uses OU-FIR noise (`b1_nest.py:329-333`); spectra not compared. Observed NEST vs Brian2 M2 rel_diff at most 0.016.
