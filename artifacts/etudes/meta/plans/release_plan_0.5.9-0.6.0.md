@@ -128,6 +128,63 @@ T-31 half credit; with items enumerated, T-31 splits into two items, one done.
 One Haiku 5.5 subagent per lane in its own clone; the dispatcher keeps science, verdicts and pushes.
 Heavy runs on Colab. Main figures carry no negative results. Missed work moves on with its reason.
 
+## 0.5.11 packages (proposed 2026-12-01; nothing here is ruled)
+
+Plan stage of block B-2026-12-01-3 (PREE). Written at dev fe3540e0 after the 0.5.10 publication. Hamm's
+rulings are asked in `open_stack.md` (O-0511); until then only 11A runs.
+
+### Scope question (O-0511 a)
+
+The scope line above makes 0.5.11 the submission release: fifteen manuscript stages, C1-C12 at 100, about a
+dozen owner decisions. The stacks also hold 0.5.11 engineering rows that need no decision. Options:
+1. Split (recommended): 0.5.11 = correctness, evidence hygiene and paper mechanics (11A-11C), shippable without
+   an open owner decision; submission (manuscript, review, arXiv: C10-C12, stages 13-15) = the release after.
+2. Keep 0.5.11 = submission and carry 11A-11B inside it; the release then waits for every owner decision.
+
+### Packages
+
+| Id | Package | Rows | Done when | Needs Hamm |
+|---|---|---|---|---|
+| 11A | Correctness: a public parameter is realized or refused | task-reviewfu (a), (c), (d), (h), (i), (k), (l); task-p076parity; task-annrecurse; task-crlfwriters | each item has a red-first test or its grep check; broad gate 0 failed; outside review | no |
+| 11B | Evidence hygiene: shrink and order `artifacts/` | task-filebudget; the cuts below; todo and open stacks regrouped by version | `check_tree_size.py` leaves room for the 0.5.11 records; record integrity 0 violations; every reader of a moved path resolves | yes: cuts 1-4 |
+| 11C | Paper mechanics | task-0511plan rows for C1 (0 orphan claims), C2 (one command per figure, fresh-clone build), C9 (lock file, licence, data and code statement), F8 and S15 from the dashboard data; task-receipts | each checklist item's registered check runs and is recorded with its SHA | (b), (f) of task-reviewfu |
+| 11D | Theory scope (stage 2 gaps) | task-ephaptic, task-source-scope, task-hinv, task-dmap, task-n2-plant, task-repl-tfne | each row's test or reviewed text | S06 (ephaptic claims) |
+| 11E | Model fidelity and speed | task-m1siegert, task-m1prof, T-F5-tune, T-90 | each row's receipt or test | T-90 inputs |
+| 11F | GPU acceptance | task-gpunondet, then task-b2gpu | the 116 GPU failures classified; GPU receipts pinned | O-GPU (4), the live-check bound |
+| 11G | Submission | stages 13-15; C10-C12; T-AI-DOC; T-C1, T-D3, T-R28, T-32, T-94; T-FIG05 and T-MAC (Mac); T-MATCH (Python 3.11) | C1-C12 = 100; Hamm authorizes submission | yes, throughout |
+| 11H | Not jaxfne's | CS-3 to CS-9, EX-9 to EX-31 (25 todo rows) and O-1 to O-9 (7 of 11 open rows): Crazy Sailor and Plasticity Boat, whose files moved to jomission `_temp_plasticity_boat` (2026-11-19); T-11 (jnwb) and T-RG (komposer), moved by ruling 2026-11-25 | the rows live in the owning repo's stacks and are deleted here | yes: O-0511 (c) |
+
+### Goal stack, proposed edits (O-0511 b; the stack is Hamm's)
+
+- G-0 stays the focus. Its check stays C1-C12 = 100.
+- G-1: "script not yet ported" is stale; `release_body.py --tag v0.5.10 --check` passed at Gate 3. Reword the
+  "Held by" line to that command for the next tag.
+- G-2: state not re-read at this SHA (UNKNOWN): probe `artifacts/etudes/papers/caminos/RESULT_P6.md` and its scorer.
+- G-3: the fixture work moved to jnwb (T-11, 2026-11-25). Retire it here or point its check at jnwb.
+- G-4: "published on dev push" no longer holds; `dashboard.yml` publishes on a `main` push (Hamm 2026-11-28).
+- New, if 11A and 11B are accepted as goals: "be able to rely on every public parameter of a reused Model
+  (realized or refused)", held by the 11A tests; "be able to add a release's records without a budget ruling",
+  held by `check_tree_size.py` with stated headroom.
+
+### `artifacts/` survey (match-consolidation, survey mode; no edit made)
+
+Baseline at fe3540e0: 2987 tracked files, 84.9 MB; `artifacts/` 1610 files (54%), 59.8 MB (70%);
+`budget_files` 2988. 265 records are pinned in `scripts/record_hashes.json`, 258 of them here.
+
+| # | Class | Measured | Cut | Saving | Guard and risk |
+|---|---|---|---|---|---|
+| 1 | Atlas view pages, bundles AT-01 to AT-10 (generated 2026-09-25 by `scripts/generate_atlas_figures.py`) | 281 files, 10.7 MB, 0 pinned; no file named by path outside the folder | drop the 237 HTML pages; keep each `atlas_run.json` and arm `manifest.json` (it lists each panel with its byte count and carries one short digest, no per-page hash), add one pinned sha256 list of the dropped pages, and point to tag v0.5.10 | 236 files, about 10.3 MB | fact "Atlas manuscript, write-once": Hamm. Before the cut: `atlas_coverage.json` evidence paths still resolve |
+| 2 | Atlas view pages, v0.5.10 AT-10-N20 | 27 HTML, 13.8 MB (three `lfp.html` of 3.5 MB on the size allowlist); CL-22 and CL-26 cite `atlas_run.json`, not the pages | same cut | 27 files, 13.8 MB | current paper evidence (F2): Hamm |
+| 3 | `programme/receipts/` series (0.4.23, 0.4.24, tfne, engine 0.5.3-0.5.4, investigations) | 74 files, 0.24 MB, 0 pinned; 9 files named by 10 readers | one dated batch file per series | about 70 files; 4 tree-degree exemptions retire | "past records keep their paths" (`artifacts/README.md`): Hamm; 9 pointers to repoint |
+| 4 | B2/B3 receipts, one JSON per cell | 159 files, 0.9 MB; the GPU half adds 132 | one JSONL per receipt folder, the manifest hashing each line; `b1_harness.py` readers and tests follow | 157 files now, 132 avoided | scored prereg evidence, format only: Hamm; planted defects against `--check-manifest` and `--check-validity` |
+| 5 | E2 replicate files tracked twice (E2b `v2_runs`, E2d `runs`) | 24 redundant files, 0.28 MB, both copies pinned | none proposed | - | pinned preregistered records cite their own paths |
+| 6 | Old-paper figure renders `figures/publication/final/` | 29 files, 7.2 MB, each cited by a publication receipt | none before the C2 refreeze | - | fact "Figure 1-7 snapshot stays untouched" |
+
+Cuts 1-4 together: about 490 files (16% of the tree) and 24 MB (28%). Not candidates: `legacy/` and `archive/`
+(pinned), `tutorials/` (docs and tests read them), `protocol_*` (package runtime paths), open replication lanes.
+The root layout stays: 16 of the extra root folders are addressed by frozen records or the package, so a move
+costs more than it returns. Each accepted cut runs as one class with its coverage map and a gate between classes.
+
 ## Proposed OCMA / quality continuation through 0.5.15 (2026-11-12)
 
 Planning note: `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md`. Its 0.5.12–0.5.15 milestones are proposed, not approved release gates. This release plan's existing 0.5.10 and 0.5.11 checklists and 0.6.0 post-review acceptance authority remain unchanged. OCMA agreement is evidence-classification consistency, not biological or numerical validation. Release-sequence changes require Hamm's decision.

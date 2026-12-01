@@ -31,6 +31,9 @@ place in the tiers.
   checkers to start from: `scripts/check_manuscript_claims.py`, `check_claim_ledger_055.py`, `build_manuscript.py`.
   The plan goes to a non-writer for review before any row runs. No new plan file. Closes when: every open
   checklist item and figure names a todo row here and `artifacts_check.py` reads no major. Blocked by: none.
+  2026-12-01: packages 11A-11H, the proposed goal edits and the `artifacts/` survey (cuts 1-6) are drafted in the
+  release plan, "0.5.11 packages (proposed)"; they wait on the plan review and on Hamm (O-0511). Until ruled,
+  only 11A runs. Left: the per-item rows for C1, C2, C9, F8, S15 (package 11C).
 
 - task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
   stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and
