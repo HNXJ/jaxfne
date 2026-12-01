@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@1dad8833 · 2026-12-01
+Stamp: jaxfne@dev@f7ff6c75 · 2026-12-01
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,9 +10,9 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: bbb0b0d5 (clone, CPU, Python 3.14, jax 0.10.2): 8617 passed, 50 skipped, 0 failed, 9 lanes
-  PASS, rc 0; remote `dev` 28e7f152. Package code changed after it (selectors, cache keys): the gate at 1dad8833
-  is launched, not complete, when this stamp is written.
+- Last broad gate: 3bea5e44 (clone, CPU, Python 3.14, jax 0.10.2; log `~/.cache/claude-tmp/broad_launch_3bea5e44.log`,
+  session-local): 8652 passed, 50 skipped, 0 failed, 9 lanes PASS, rc 0. `git diff 3bea5e44 f7ff6c75 -- jaxfne/` is
+  empty; the one test file changed after it reads 37 passed.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -29,7 +29,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
   dispatcher (89 and 280 passed); all 240 hashes equal tag v0.5.10. Cost: not measured. Failures: jomission quick
   project check FAIL on its editable-install path (environment); the review's mask-dtype item had no failing case
   and was not changed. Stack changes: O-BUDGET closed (room in the tree); task-reviewfu (m)-(p) deleted;
-  task-pbtransfer, task-selectors part 2. Next: review and broad gate of this batch, then cut 3 (PREE, medium).
+  task-pbtransfer, task-selectors part 2. Batch review 28e7f152..3bea5e44: ACCEPT, every mutant killed, minors applied in f7ff6c75. Next: cut 3 (PREE, medium).
 
 ## Broken or in flight
 
