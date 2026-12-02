@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@db200530 · 2026-12-02 · Block B-2026-12-02-5 closed (GDSS class-7 26-file cut & P1 LIF skip unused n_net; broad PASS at `db200530`)
+Stamp: jaxfne@dev@1c1f0f9d · 2026-12-02 · Block B-2026-12-02-6 closed (P2 JIT Poisson drive, 11D source/H-invariance scope, errors index & TestProbeReadoutMetadata; broad PASS at `1c1f0f9d`)
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,7 +10,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: db200530 (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8746 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (1399.49s main). Code/tests/docs/scripts current at `db200530`.
+- Last broad gate: 1c1f0f9d (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8755 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (996.06s main). Code/tests/docs/scripts current at `1c1f0f9d`.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -18,8 +18,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-02-4 · PREE · Numerical & `11C` planning (`artifacts/runs/benchmark/b2_0510/M1_DIAGNOSTICS_2026-12-02.md`, `284` pinned). Closed `task-reviewfu (e)` (`brian2-numpy` target, M1/M2 `CV_ISI` `~0.40–0.43` & `chi` `~0.04–0.06` in `VALIDATION.md`), `task-m1siegert` (zero refractory bug: `jaxfne`/`brian2` `20` steps `2.0 ms`, NEST `21` steps `2.1 ms`; `12%` M1 gap = `~6–8%` `[0,200] ms` burn-in + `~1–3%` replacement + discrete-dt/sampling variance), `task-m1prof` (`O(E)` confirmed: `0.00->58.90 Hz` kernel flat `2.64->2.62 s`; `99.1%`/`99.9%` in `ring`+`_seg_sum`; skipping `n_net` saves `54.4%` at `1e3` / `21.1%` at `1e4`), and `task-0511plan` (`8` `11C` rows).
-- B-2026-12-02-5 · PREE+GDSS · `db200530`. Executed Hamm-approved `O-0511` class-7 cut (`26` unreferenced files, `775,822` bytes; provenance manifest `artifacts/release/class7_cut_provenance_2026-12-02.md` referencing `b22c470b`, `285` pinned); implemented P1 unused-`n_net` guard in `jaxfne/emitters_lif.py` (`47` CPU & GPU unit tests pass, identical CPU `float32` hashes, `simulate_lif_edge` `-25.7%` at `N=1e3` / `-24.6%` at `N=1e4`; `artifacts/changelog.d/lif_skip_unused_nnet.changed.md`); non-writer `ACCEPT`; broad CPU `db200530` PASS (`8746` + `538` across `9/9` lanes, `0` failed).
+- B-2026-12-02-5 · PREE+GDSS · `db200530`. Executed `O-0511` class-7 cut (`26` unreferenced files, `775,822` bytes; provenance `artifacts/release/class7_cut_provenance_2026-12-02.md` @ `b22c470b`, `285` pinned); P1 unused-`n_net` guard in `jaxfne/emitters_lif.py` (`47` CPU & GPU pass, `simulate_lif_edge` `-25.7%` at `N=1e3` / `-24.6%` at `N=1e4`); broad `db200530` PASS (`8746` + `538`).
+- B-2026-12-02-6 · PREE+GDSS (Hydrogen lanes) · `1c1f0f9d`. Landed P2 JIT Poisson drive (`jaxfne/_signals.py` `_poisson_drive_jit`/`_poisson_drive_masked_jit` with static `counts`/`prob`: CPU `counts=1000` `-74.05%` / `-77.63%`, M1 `N=1e3` `-46.12%`, `37` CPU & GPU `test_poisson_drive_list.py` bit-exact, `artifacts/changelog.d/poisson_drive_jit.changed.md`); closed `task-source-scope` & `task-hinv` (`methods.md`, `source_field_equations.md`, `hdp.md`); renamed `TestProbeReadoutMetadata`; audited `task-receipts` (`9` external dirs SHA-256 verified); regenerated `errors.md` (`2582` sites); non-writer `ACCEPT`; broad CPU `1c1f0f9d` PASS (`8755` + `538`, `0` failed).
 
 ## Broken or in flight
 
@@ -40,7 +40,7 @@ Also the todo owner queue, `task-reviewfu` (b), (f), and `artifacts/programme/de
 
 ## Next
 
-1. P2 host Poisson optimization & `task-pbtransfer` on jomission reply; `0.5.12`/`0.5.13` `11C`/`11D`/`11F` rows; Hamm queue: `O-0511` cut 2 / goal / `Net`/`Config` text, `O-GPU`.
+1. `11C` `task-receipts` (hash-anchor missing score JSONs & fix `caminos` `replications.json` path), `11D` (`task-dmap`, `task-ephaptic`, `T-94`, `task-n2-plant`), `task-pbtransfer` on jomission reply; `0.5.12`/`0.5.13`; Hamm queue: `O-0511` cut 2 / goal / `Net`/`Config` text, `O-GPU`.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (`PYTEST_XDIST_AUTO_NUM_WORKERS=6` under 96 GB RAM cap, CPU) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
