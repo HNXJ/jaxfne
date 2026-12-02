@@ -80,8 +80,8 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   `column_viewer_multi_V1V4.html`, `pseudogenome_development_findings.md`, `pseudogenome_development_summary.json`; only
   `column_viewer_canonical_1000n.html` & `pseudogenome_development_viewer.html` are imported/named by
   `jaxfne/vis/column_viewer.py` & `pseudogenome_viewer.py`, dir token also in `model_contract_gaps.md`).
-  Left: cut 2 after its preconditions (O-0511) and Hamm's ruling on class 7 (`26` unreferenced files). Closes when:
-  cut 2 is done or declined and class 7 is ruled. Blocked by: Hamm (O-0511 cut 2 preconditions & class 7 ruling).
+  Left: cut 2 after its O-0511 preconditions and Hamm's ruling on class 7 (`26` unreferenced files). Closes when:
+  cut 2 is done or declined and class 7 is ruled. Blocked by: Hamm (cut 2 preconditions & class 7 ruling).
 
 - task-pbtransfer [A] (11H cleanup) Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9,
   EX-9 to EX-31 without EX-29) and the open rows O-1 to O-9 to jomission (ruled 2026-12-01, O-0511). Staged

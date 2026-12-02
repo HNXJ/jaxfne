@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@101555a7 · 2026-12-02 · Package 11A B-2026-12-02-2 closed (broad PASS at 101555a7)
+Stamp: jaxfne@dev@54d1e672 · 2026-12-02 · Block B-2026-12-02-3 closed (`task-adexbatchallow`, 11A receipt, class-7 audit; broad PASS)
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,7 +10,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: 101555a7 (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8723 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (689.97s main). Code/tests/docs/scripts current at `101555a7`.
+- Last broad gate: 54d1e672 (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8745 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (1183.42s main). Code/tests/docs/scripts current at `54d1e672`.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -18,9 +18,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-12 · Branch debt elimination (9 -> 0). Deleted 7 superseded remote + 5 superseded local branches; cherry-picked `_temp_pincontract` (`6738caf3`) and Dependabot PR #137 patch bumps (`2bf53075`) onto `dev` before `826a1789` broad gate; `_temp_pincontract` & PR #137 closed.
-- B-2026-12-02-1 · Workspace hygiene verification (`artifacts/release/workspace_hygiene_receipt_2026-12-02.md`). Relocated 5 + renamed 9 clones under `/mnt/*/repos/`, reconciled `jarness@c090512` `info/workspaces.toml` (`ws.py` `0` err, `942` passed), verified venvs/configs/processes/worktrees & unbounded pruned `.git` scan (`0` live clones outside `/repos/`).
-- B-2026-12-02-2 · PREE+GDSS · worker (`ca8bf8ab`) + coordinator (`268f343c`, `101555a7`). Closed `task-crlfwriters` (`scripts/_eol.py`, 14 scripts, 53 pass in 5 CRLF/script files), `task-reviewfu` `(a),(d),(i),(l),(q),(r)` + `REVIEW_NAVIGATION` (`268f343c`), and `simulate_adex_seed_batch` refusal precedence/scope (`101555a7`, 5/5 `ca8bf8ab`-failure regressions pass); `(r)` compile-cache (`1abcb8b0`->`101555a7`): compiles `5->1`, calls 2-5 `2.97s->1.17s`, total `3.52s->1.72s`, tracemalloc peak `1.90->1.42 MiB`, RSS `945.9->848.8 MiB`; `errors.md` 2575 sites; non-writer ACCEPT; broad `101555a7` PASS.
+- B-2026-12-02-2 · PREE+GDSS · worker (`ca8bf8ab`) + coordinator (`268f343c`, `101555a7`). Closed `task-crlfwriters` (`scripts/_eol.py`, 14 scripts, 53 pass in 5 CRLF/script files), `task-reviewfu` `(a),(d),(i),(l),(q),(r)` + `REVIEW_NAVIGATION` (`268f343c`), and `simulate_adex_seed_batch` refusal precedence/scope (`101555a7`, 5/5 `ca8bf8ab`-failure regressions pass); `(r)` compile-cache (`1abcb8b0`->`101555a7`): compiles `5->1`, calls 2-5 `2.97s->1.17s`, total `3.52s->1.72s`, tracemalloc peak `1.90->1.42 MiB`, RSS `945.9->848.8 MiB`; `errors.md` 2575 sites; broad `101555a7` PASS (`artifacts/release/p11a_closeout_receipt_2026-12-02.md`).
+- B-2026-12-02-3 · PREE+GDSS · `54d1e672`. Pinned `artifacts/release/p11a_closeout_receipt_2026-12-02.md` (`283` pinned, `(r)` cache & `64`-skip CPU audit); closed `task-adexbatchallow` (`_refuse_seed_batch_runtime`, AdEx `cfg.metadata`, LIF interventions & `refuse_lif_simulation`, `22` red-first -> `484` target pass, `errors.md` `2582` sites); completed `task-filebudget` class-7 audit (`21/23` `matrices_055`, `5/7` `viewers` unreferenced); non-writer ACCEPT; broad `54d1e672` PASS.
 
 ## Broken or in flight
 
@@ -41,7 +40,7 @@ Also the todo owner queue, `task-reviewfu` (b), (f), and `artifacts/programme/de
 
 ## Next
 
-1. Ready Package 11A / 0.5.11: `task-reviewfu` `(e)`, `task-adexbatchallow`, `task-m1siegert`, `task-m1prof`; `task-0511plan`; `task-filebudget`; `task-pbtransfer` on jomission's reply.
+1. Ready 0.5.11: `task-reviewfu` `(e)`, `task-m1siegert`, `task-m1prof`, `task-0511plan` (C1/C2/C9/F8/S15 rows), `task-pbtransfer` on jomission's reply; Hamm queue: `O-0511` (`task-filebudget` cut 2 / class 7), `task-reviewfu` `(c)` `Net`/`Config`.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (`PYTEST_XDIST_AUTO_NUM_WORKERS=6` under 96 GB RAM cap, CPU) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
