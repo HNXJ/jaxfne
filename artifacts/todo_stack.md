@@ -44,6 +44,15 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   (c) passes after O-0511 ruling, (e) closes in 11E, and (b),(f) close in 0.5.13. Blocked by: (b), (c), (f) on Hamm;
   (e) none. Source reports were session scratch (not kept); this row is the record.
 
+- task-adexbatchallow [A] (11A follow-up; pre-existing gap carried from `1abcb8b0`, recorded at `101555a7`):
+  `simulate_adex_seed_batch` (`jaxfne/_model_simulate.py:3920-3948`, and sibling `simulate_lif_seed_batch`) do not yet
+  refuse unconsumed `RuntimeConfig` fields (`recurrent_backend="dense"`, `enable_homeostasis`, `synaptic_kernel`, `vmap`,
+  `jit=False`) or `cfg.metadata["dt_ms"/"duration_ms"]` conflicts that serial `_simulate_adex` refuses via
+  `refuse_adex_simulation` (`_construct_adex.py:541-565`, omitted there because it also rejected `RuntimeConfig(dtype="bfloat16")`
+  and preempted `sim.seed`/`enable_hdp` error contracts). Closes when: a dedicated batch allowlist/check enforces those
+  refusals without breaking `dtype="bfloat16"` or existing `Simulation.seed`/`enable_hdp` regexes, backed by red-first
+  tests. Blocked by: none.
+
 - task-m1siegert [A] (fast 11E diagnostic; carried from P-078, resolved 2026-12-01): jaxfne M1 N = 1e3 (3.35 Hz)
   sits 12% below the Siegert self-consistent rate (3.82 Hz) and 7.6% below fixed Brian2; cause unknown (refractory
   handling ruled out, `jaxfne/emitters_lif.py:340-344`). Wiring differs between the tools (read 2026-12-01):
