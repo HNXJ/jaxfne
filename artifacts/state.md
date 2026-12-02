@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@826a1789 · 2026-12-01 · Package 11A batch + zero remote branch debt landed
+Stamp: jaxfne@dev@ad2521e5 · 2026-12-02 · Workspace hygiene verified + `jarness@c090512` reconciled (`jaxfne/`/`tests/` at `826a1789`)
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -19,7 +19,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 ## Latest block receipt (earlier ones: this file's git history)
 
 - B-2026-12-01-11 · PREE+GDSS · worker (`99c178b0`) + coordinator (`826a1789`). Closed `task-annrecurse` (recursive `_ann`, 11 pass py314 / 2 pass py315), `task-p076parity` (0 ULP 0.10.2 / 1 ULP 0.11.2, `<=2` ULP test pass both venvs), `task-reviewfu` `(s),(h),(k)` (shared `_parse_selector_ids`, `_validate_fixed_in_degree_value`, `_serialize_bound`); `errors.md` 2573 sites; non-writer ACCEPT; broad `826a1789` PASS.
-- B-2026-12-01-12 · Branch debt elimination (9 -> 0). Deleted 7 superseded remote + 5 superseded local branches; cherry-picked `_temp_pincontract` (`6738caf3`) and Dependabot PR #137 patch bumps (`2bf53075`) onto `dev` before `826a1789` broad gate; remove `_temp_pincontract` + close PR #137 on push.
+- B-2026-12-01-12 · Branch debt elimination (9 -> 0). Deleted 7 superseded remote + 5 superseded local branches; cherry-picked `_temp_pincontract` (`6738caf3`) and Dependabot PR #137 patch bumps (`2bf53075`) onto `dev` before `826a1789` broad gate; `_temp_pincontract` & PR #137 closed.
+- B-2026-12-02-1 · Workspace hygiene verification (`artifacts/release/workspace_hygiene_receipt_2026-12-02.md`). Relocated 5 + renamed 9 clones under `/mnt/*/repos/`, reconciled `jarness@c090512` `info/workspaces.toml` (`ws.py` `0` err, `942` passed), verified venvs/configs/processes/worktrees & unbounded pruned `.git` scan (`0` live clones outside `/repos/`).
 
 ## Broken or in flight
 
@@ -27,8 +28,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - T-FIG05, T-MAC: the fig05 re-freeze and macOS validation need the Mac; vmac unreachable 2026-11-23.
 - task-gpunondet: GPU broad pytest at 29db4b15 read 116 failed, all pass on CPU; matrix in the todo row;
   `recorded_on("cpu")` marker landed in `6738caf3`; 3 calls left in O-GPU. Gates run on CPU.
-- Worktrees: `_wt/jaxfne/_temp_gpures` (detached 06a1b807), and the partial admin entry `_temp_jaxfne_bd37s`
-  (prunable; repair from Windows or Hamm decides). Never `git worktree prune` here.
+- Worktrees: `_wt/jaxfne/_temp_gpures` (detached 06a1b807), and `_temp_jaxfne_bd37s` admin entry (relocated working copy
+  `D:/repos/_jaxfne_bd37s`; repair from Windows or Hamm decides). Never `git worktree prune` here.
 - Held for Hamm (audit 2026-11-21): `jit="auto"` always-jit; compact receipt JSON; atlas `lfp.html` time axis;
   results_reconstruction drafts. CAMINOS E1 not equivalent (oracle kept).
 

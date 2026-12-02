@@ -2,7 +2,7 @@
   "counts": {
     "archive": 24,
     "benchmark": 1,
-    "dated": 43,
+    "dated": 44,
     "frozen": 28,
     "legacy": 32,
     "prereg": 141,
@@ -262,6 +262,7 @@
     "artifacts/release/v0_5_7_release_receipt.json": "6cee1c8075918a2aeb0478d2a9acf26dea944082600d91f7479f35157535d96c",
     "artifacts/release/v0_5_8_release_receipt.json": "558fc2a36301ffa554ed2f1e85e0aad378ece13eaa0f15e61cac768edaa41a1d",
     "artifacts/release/v0_5_9_release_receipt.json": "91e076b9578e21edfc4f9ccfc28c5f528fd4dcac6a3e5ac6b20d7a3cd07b2919",
+    "artifacts/release/workspace_hygiene_receipt_2026-12-02.md": "c63d3c0847687d5ceafe5b43c924ef5bcbd617582eab7520c8d664989468ee5b",
     "artifacts/runs/benchmark/agent_tasks_055.json": "91dd839b4f8dd0828e3f44218199f6bbcd62fbe64e66f6dead9d266f02a4860c",
     "artifacts/runs/benchmark/b1/M3_REMOTE_AUDIT_2026-11-12.md": "e50efd40d955bc99967f3298daf867e2b38dfa1a41895dd66461e8dd019037d3",
     "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
