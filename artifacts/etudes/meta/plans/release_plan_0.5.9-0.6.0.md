@@ -115,13 +115,15 @@ T-31 half credit; with items enumerated, T-31 splits into two items, one done.
 
 ## Later releases
 
-- 0.5.10: F2 with AT-10-N20 and the C4 turn-invariance wording; F4 with the benchmark prereg, Brian2,
-  NEST and Jaxley baselines, the `build_config` repair, the LIF GPU kernel; the augmentation study;
-  S16 (Mejias, Destexhe, kernel LFP, Jansen-Rit). Packages written at the 0.5.9 seal.
-- 0.5.11: F8 and S15 against the dashboard data; manuscript with at most 80 DOI references and
-  audited figures; refreeze and fresh-clone figure build; second reviewer, then an external reader;
-  arXiv build. Submission on Hamm's word.
-- 0.6.0 exit gate (proposed, Hamm amends): every review point answered; C1–C12 rechecked on the
+Unified roadmap through `0.5.15` (synchronized `2026-12-01` with `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md`; prerequisites before dependents, minimizing rework). `0.5.11` follows Hamm's `O-0511` split ruling (`2026-12-01`); `0.5.12–0.5.15` are **proposed pre-0.6.0 milestones** subject to Hamm's release-sequence authority (`0.6.0` remains post-review acceptance):
+
+- `0.5.10` (published `2026-12-01` at `3e8af3bb` / PyPI, `main` `e44462f8`, `90.5/90.5`, Gate 2 R04 by acceptance exception): F2 with AT-10-N20 and C4 turn-invariance wording; F4 with B1/B2/B3 CPU receipts (155 VALID), `build_config` repair; S16 (Destexhe, kernel LFP, Jansen-Rit); PCL R5-approximate FAIL + P-055 attribution; CAMINOS PLoS panels; conformance and dashboard freshness (`B5`, `C1`, `D3`, `F6` moved out).
+- `0.5.11` — **Correctness, Semantics & Evidence Hygiene** (ruled `O-0511` option 1): Package 11A (`O-LAYERS` `1a/2a/3a` approved `2026-12-01` in parallel Lane 1, `task-reviewfu` (a),(c),(d),(h),(i),(k),(l),(q),(r),(s), `task-p076parity`, `task-annrecurse`, `task-crlfwriters`), Package 11B (`task-filebudget` class 7 name search + cut 2 after preconditions, stack organization), fast independent 11E diagnostics (`task-m1siegert`, `task-m1prof`, `task-reviewfu` (e)), and `task-pbtransfer` cleanup on jomission acceptance.
+- `0.5.12` *(proposed)* — **Core Theory Scope, GPU Qualification & Model Fidelity**: Package 11F (`task-gpunondet` -> `task-b2gpu`), Package 11D Stage-2 theory gaps (`task-ephaptic`, `T-94`, `task-source-scope`, `task-hinv`, `task-dmap`, `task-n2-plant`, `task-repl-tfne`), and remaining 11E (`T-F5-tune`, `T-90`/P-056 pending owner inputs, `T-R28` core checks). Closes theory/GPU evidence before manuscript freeze.
+- `0.5.13` *(proposed)* — **Paper Mechanics, OCMA Refresh & arXiv Submission**: Package 11C (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-receipts`, `task-reviewfu` (b),(f) claim-ledger v2), OCMA 24-factor refresh + second-model-family sensitivity, Package 11G (`T-C1` S7 augmentation, `T-R49-FIX` visual audit, `T-AI-DOC`, `T-FIG05`/`T-MAC`/`T-MATCH`, stages 13–15, arXiv submission on Hamm's go).
+- `0.5.14` *(proposed)* — **Thinning, Slop Removal & New Replication Lanes**: Deduplicate pathways/stored-only params/dead shims, `T-D3` Mejias 2016 G6, `T-32` Lee 2025 Fig 6 & Mazzoni 2015 Fig 5, PCL Fig 4–6, `task-mixfam`, P-052 surrogate training prereg, `T-54` awesome-jax PR.
+- `0.5.15` *(proposed)* — **Integration, Observation-Specific Reduction & Pre-0.6.0 Qualification**: Full Atlas observation-specific reduction matrix, source-field approximation validation, cross-backend performance, fresh-clone reproducibility, dashboard/OCMA evidence closure ahead of `0.6.0` post-review acceptance.
+- `0.6.0` exit gate (proposed, Hamm amends): every review point answered; C1–C12 rechecked on the
   accepted text; 0 open issues; no replication finding outside Hamm's exceptions; every skip and
   xfail with a reason; rc gate end to end; figures, docs and dashboard rebuilt from a clean tag.
 
@@ -203,6 +205,6 @@ Cuts 1-3 together: 306 files (239 + 24 + 43; 10% of the 2987) and 24.6 MB (29%).
 The root layout stays: 16 of the extra root folders are addressed by frozen records or the package, so a move
 costs more than it returns. Each accepted cut runs as one class with its coverage map and a gate between classes.
 
-## Proposed OCMA / quality continuation through 0.5.15 (2026-11-12)
+## Proposed OCMA / quality continuation through 0.5.15 (refreshed 2026-12-01)
 
-Planning note: `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md`. Its 0.5.12–0.5.15 milestones are proposed, not approved release gates. This release plan's existing 0.5.10 and 0.5.11 checklists and 0.6.0 post-review acceptance authority remain unchanged. OCMA agreement is evidence-classification consistency, not biological or numerical validation. Release-sequence changes require Hamm's decision.
+Planning note: `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` (synchronized `2026-12-01` with `## Later releases` above). Its `0.5.12–0.5.15` milestones are proposed pre-0.6.0 development milestones, not approved release gates, and remain subject to Hamm's release-sequence authority. This release plan's historical `0.5.9`/`0.5.10` checklists, `0.5.11` `O-0511` rulings, and `0.6.0` post-review acceptance authority remain unchanged. OCMA agreement is evidence-classification consistency, not biological or numerical validation. Release-sequence changes require Hamm's decision.

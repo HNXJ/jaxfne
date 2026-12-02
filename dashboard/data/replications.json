@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-11-26T01:20:18Z",
-    "dev_sha": "49c1ae2c76e4f38a8d8ffde99c6665b398bdf82c",
-    "data_revision": "09f545eadcd2c7bb5983489f24230db8478582f3fe789fba67885067025eef3b"
+    "utc": "2026-12-02T03:16:40Z",
+    "dev_sha": "b29d68b5e8645e7fbdf501ad7b7023df61d12b4f",
+    "data_revision": "d1b3fe20a911da47fa23ee6ca23594959fcb9614f90abc3038fa31699c425ca7"
   },
   "papers": [
     {
@@ -7904,27 +7904,27 @@
   },
   "roadmap": [
     {
-      "release": "0.5.11",
+      "release": "0.5.14 (proposed)",
       "model": "Lee, Pennartz and Mejias, PLoS Comput Biol 2025: Fig. 6 interneuron silencing",
       "needs": "a ReLU rate transfer and Hebbian training; Fig. 7 motif search first (lee2025/NOTES.md)"
     },
     {
-      "release": "0.5.11",
+      "release": "0.5.14 (proposed)",
       "model": "Mazzoni et al. 2015: Fig. 5 reference weighted-sum LFP proxy",
       "needs": "a multicompartment reference LFP (Dryad deposit, or jaxfne kernel LFP declared as substitute); Fig. 7C first (mazzoni2015/NOTES.md)"
     },
     {
-      "release": "after 0.5.10",
+      "release": "0.5.14 (proposed)",
       "model": "PCL Fig. 4: suppression effects",
-      "needs": "PCL Fig. 3 scored (R5-approximate, 0.5.10)"
+      "needs": "PCL suppression data and Fig. 4 prereg (PCL Fig. 3 R5-approximate scored FAIL in 0.5.10)"
     },
     {
-      "release": "after 0.5.10",
+      "release": "0.5.14 (proposed)",
       "model": "PCL Figs. 5–6",
-      "needs": "the PCL suppression data and N-MNIST/DVS sets"
+      "needs": "the PCL suppression data (Fig. 4) and N-MNIST/DVS sets"
     },
     {
-      "release": "after 0.5.10",
+      "release": "unscheduled",
       "model": "Calcium-regulated synaptic homeostasis (bioRxiv 2025)",
       "needs": "methods read; calcium state as an HDP coordinate"
     },

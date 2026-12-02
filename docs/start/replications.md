@@ -39,11 +39,11 @@ fail or not run 0); 100 is a full replica. A dash means no panel inventory yet.
 
 | Release | Model | Needs |
 |---|---|---|
-| 0.5.11 | Lee, Pennartz and Mejias, PLoS Comput Biol 2025: Fig. 6 interneuron silencing | a ReLU rate transfer and Hebbian training; Fig. 7 motif search first (lee2025/NOTES.md) |
-| 0.5.11 | Mazzoni et al. 2015: Fig. 5 reference weighted-sum LFP proxy | a multicompartment reference LFP (Dryad deposit, or jaxfne kernel LFP declared as substitute); Fig. 7C first (mazzoni2015/NOTES.md) |
-| after 0.5.10 | PCL Fig. 4: suppression effects | PCL Fig. 3 scored (R5-approximate, 0.5.10) |
-| after 0.5.10 | PCL Figs. 5–6 | the PCL suppression data and N-MNIST/DVS sets |
-| after 0.5.10 | Calcium-regulated synaptic homeostasis (bioRxiv 2025) | methods read; calcium state as an HDP coordinate |
+| 0.5.14 (proposed) | Lee, Pennartz and Mejias, PLoS Comput Biol 2025: Fig. 6 interneuron silencing | a ReLU rate transfer and Hebbian training; Fig. 7 motif search first (lee2025/NOTES.md) |
+| 0.5.14 (proposed) | Mazzoni et al. 2015: Fig. 5 reference weighted-sum LFP proxy | a multicompartment reference LFP (Dryad deposit, or jaxfne kernel LFP declared as substitute); Fig. 7C first (mazzoni2015/NOTES.md) |
+| 0.5.14 (proposed) | PCL Fig. 4: suppression effects | PCL suppression data and Fig. 4 prereg (PCL Fig. 3 R5-approximate scored FAIL in 0.5.10) |
+| 0.5.14 (proposed) | PCL Figs. 5–6 | the PCL suppression data (Fig. 4) and N-MNIST/DVS sets |
+| unscheduled | Calcium-regulated synaptic homeostasis (bioRxiv 2025) | methods read; calcium state as an HDP coordinate |
 | unscheduled | Spectrolaminar motif (Nat Neurosci 2023 and the 2025 reply) | the laminar networks |
 
 ## Reference audit (OCMA)
