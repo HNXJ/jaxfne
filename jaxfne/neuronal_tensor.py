@@ -560,18 +560,9 @@ def _check_connection_in_degree(
         from .connectivity import _validate_multinomial_in_degree
 
         return _validate_multinomial_in_degree(label, in_degree)
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        raise ValueError(
-            f"{label} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    degree = int(in_degree)
-    if degree < 1:
-        raise ValueError(
-            f"{label} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    return degree
+    from ._runtime_config import _validate_fixed_in_degree_value
+
+    return _validate_fixed_in_degree_value(label, in_degree)
 
 
 def _check_triple_drive(drive: "float | None", *, label: str) -> "float | None":

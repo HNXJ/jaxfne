@@ -27,16 +27,6 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   through `0.5.15` across both roadmap docs, dashboard, and stacks (`B-2026-12-01-10`). Left: per-item rows for
   C1, C2, C9, F8, S15 (`11C` in `0.5.13`).
 
-- task-p076parity [A] P-076 (issue log): bounded parity test, `return_state=True` against none, V_m rtol
-  stated with its measured ulp bound. Closes when: the test passes on jax 0.10.2 (`~/.venvs/jaxfne`) and
-  jax 0.11.x (`~/.venvs/py315`). Blocked by: none.
-
-- task-annrecurse [A] (11A; review of 3e8af3bb): `_ann` in `scripts/generate_operator_inventory.py` renders a
-  top-level ForwardRef or Union but not one nested in a generic (`dict[str, Optional[int]]` prints differently
-  on Python 3.11 and 3.14); no `jaxfne.__all__` annotation has that form at 3e8af3bb (reviewer walk of 1,156
-  annotations). Closes when: `_ann` recurses through generic args with a test case. Due at once if a non-string
-  nested annotation enters `__all__`. Blocked by: none.
-
 - task-crlfwriters [A] (11A) generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
   the index). Fixed with CRLF tests: `check_record_integrity.py --add` (2026-11-28), `sync_skills.py` manifest and
   `generate_operator_inventory.py` (2026-11-30; inventory freshness test added, it was 190 of 209 exports). Left (review
@@ -48,7 +38,7 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   `consolidate_hdp_controllability_etude.py`, `publication_figures/supplement.py`, `plot_frozen_etude_panels.py`
   writers. Closes when: each of these keeps its target's line endings (one shared helper), each with a CRLF test. Blocked by: none.
 
-- task-reviewfu [A] (11A for (a),(c),(d),(h),(i),(k),(l),(q),(r),(s); fast 11E for (e); 11C / 0.5.13 for (b),(f);
+- task-reviewfu [A] (11A for (a),(c),(d),(i),(l),(q),(r); fast 11E for (e); 11C / 0.5.13 for (b),(f); closed 2026-12-01: (h),(k),(s);
   deep reviews 2026-11-30, Opus fallback and Gemini Neon, at 3d06e116; findings checked against the code before
   recording; fixed in 0.5.10 by Hamm's ruling: the stale compile cache and the `int(ms / dt)` step truncation).
   Open, each with its closing check: (a) LIF `_cascade_step` (`jaxfne/emitters_lif.py:210-300`) never reads
@@ -68,23 +58,19 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   digest: claim ledger schema v2 (paper_section, reproduced_at, at_head, controls, verdict_history) with one
   generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Gate 4 review
   of b936ebbc (Gemini Neon, NON-BLOCKING; receipt `/mnt/f/warehouse/jaxfne/rc_b936ebbc/`), held for 0.5.11 by the
-  0.5.10 freeze: (h) `_config.py:199` and `neuronal_tensor.py:565` in_degree refusals omit the
-  `sampling="multinomial"` hint that `connectivity.py:192-206` gives: closes when all three name it;
+  0.5.10 freeze:
   (i) `jaxfne.billeh2020` and `fields.hagen2016_cells` need an explicit submodule import: import them in the
-  package `__init__`s or document it; (k) log bounds `(lo, hi, "log")` lose `"log"` when exported
-  (`optim/core.py:227`, `_model_tune.py:117`): a round-trip test; (l) release-SHA delta review (Neon 2026-12-01,
+  package `__init__`s or document it; (l) release-SHA delta review (Neon 2026-12-01,
   note): the v0.5.10 cache bullet's known gap (closed 2026-12-01 with (g), fragment `compile_cache_keys.fixed`)
   applied to the LIF HDP closures only (Izhikevich HDP keys keep nested seeds via
   `_homeostasis_params_cache_fingerprint`), and "differ in seed alone ... compile once" does not restate the
   ensemble `sim.seed` case (`_model_simulate.py:595`): closes when the 0.5.11 changelog states both. Plan review
-  2026-12-01 (second model family, at fff85cd9; each item checked here before recording): (s) `ids` in a
-  `.connections()` selector is coerced with `int()` on both rule compilers (`ids: [100.7]` selects neuron 100; a
-  string is read per character; probed in the parity review): refuse a non-integer id on both, red test first
-  (P-079); (q) unverified: `simulate_adex_seed_batch` may skip the `_refuse_adex_inputs` checks on `silence`,
+  2026-12-01 (second model family, at fff85cd9; each item checked here before recording):
+  (q) unverified: `simulate_adex_seed_batch` may skip the `_refuse_adex_inputs` checks on `silence`,
   `replace`, `edge_gain` and `ablation` (`_model_simulate.py:2291-2311` against `:3907-3930`): read, then refuse
   or test; (r) unverified: `_call_cache_suffix` keys host-only fields (`record_sources`, `record_fields`,
   `recompilation_guard`, `jit`), which forces compiles that change nothing: measure before any change. Closes when:
-  each 0.5.11 sub-item ((a),(c)-(e),(h),(i),(k),(l),(q),(r),(s)) passes its named check (sub-items (b),(f) close
+  each 0.5.11 sub-item ((a),(c)-(e),(i),(l),(q),(r)) passes its named check (sub-items (b),(f) close
   in 0.5.13). Blocked by: (b) and (f) on Hamm (0.5.13); the rest none. Source reports were session scratch (not
   kept); this row is the record.
 

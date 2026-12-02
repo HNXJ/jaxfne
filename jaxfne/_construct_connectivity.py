@@ -19,7 +19,11 @@ from typing import Any, Mapping, Sequence
 import jax
 import jax.numpy as jnp
 
-from .connectivity import _filter_positions_by_area_layers, _resolve_area_layer_names
+from .connectivity import (
+    _filter_positions_by_area_layers,
+    _parse_selector_ids,
+    _resolve_area_layer_names,
+)
 from .emitters import EdgeList, IzhikevichParams, make_edge_list_from_dense
 from ._config import (
     Configuration,
@@ -161,7 +165,7 @@ def _connection_selector_mask(
         mask &= _np.isin(_np.asarray(cell_labels), [str(c) for c in cts])
     ids = selector.get("ids")
     if ids is not None:
-        mask &= _np.isin(_np.arange(n), [int(i) for i in ids])
+        mask &= _np.isin(_np.arange(n), _parse_selector_ids(ids, label=label))
     mdl = selector.get("model")
     if mdl is not None and model_labels is not None:
         mask &= _np.asarray(model_labels) == int(mdl)

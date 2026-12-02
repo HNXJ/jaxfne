@@ -22,6 +22,8 @@ from typing import Any, Callable, Optional
 import jax
 import jax.numpy as jnp
 
+from .._runtime_config import _serialize_bound
+
 _BLACKBOX_OPTIMIZERS: frozenset[str] = frozenset({"GSDR", "AGSDR", "random_search"})
 _DIFFERENTIABLE_OPTIMIZERS: frozenset[str] = frozenset({"optax_adam", "optax_sgd", "GSGD"})
 _ALL_KNOWN_OPTIMIZERS: frozenset[str] = _BLACKBOX_OPTIMIZERS | _DIFFERENTIABLE_OPTIMIZERS
@@ -219,12 +221,12 @@ class AGSDROptimizerSpec:
                     params_serial[k] = {
                         "type": "MatrixParameterSpec",
                         "mask": str(v.mask),
-                        "bounds": [float(v.bounds[0]), float(v.bounds[1])],
+                        "bounds": _serialize_bound(v.bounds),
                         "init": str(v.init),
                         "trainable": bool(v.trainable),
                     }
                 else:
-                    params_serial[k] = [float(v[0]), float(v[1])]
+                    params_serial[k] = _serialize_bound(v)
             except (AttributeError, IndexError, TypeError, ValueError):
                 params_serial[k] = str(v)
 
@@ -432,9 +434,9 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
                         v.to_dict()
                         if hasattr(v, "to_dict")
                         else (
-                            {"type": "MatrixParameterSpec", "mask": v.mask, "bounds": list(v.bounds)}
+                            {"type": "MatrixParameterSpec", "mask": v.mask, "bounds": _serialize_bound(v.bounds)}
                             if hasattr(v, "mask")
-                            else [float(v[0]), float(v[1])]
+                            else _serialize_bound(v)
                         )
                     )
                     for k, v in optimizer.parameters.items()

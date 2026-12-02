@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2574 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2573 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -38,8 +38,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `fractions must have positive mass` |
 | `ValueError` | `{...}: n_contacts must be >= 2 and an int; got {...}` |
 | `ValueError` | `{...}({...}={...}) is not realized: the implementation realizes {...} in {...} only` |
-| `ValueError` | `connection {...} in_degree must be a positive integer; got {...}` |
-| `ValueError` | `connection {...} in_degree must be a positive integer; got {...}` |
 | `ValueError` | `field(conductivity={...}): the Poisson diagnostic needs a finite conductivity > 0` |
 | `ValueError` | `field(n_bins={...}): the Poisson diagnostic needs an int n_bins >= 2` |
 | `ValueError` | `field({...}=...) has no consumer; supported keys: {...}` |
@@ -680,6 +678,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `dtype='float64' requested but JAX x64 is not enabled -- call jax.config.update("jax_enable_x64", Tru` |
 | `ValueError` | `Unknown surrogate method: {...} (P-031). Use "none", "straight_through", or "sigmoid_beta".` |
 | `ValueError` | `beta must be finite, got {...} (P-031).` |
+| `ValueError` | `{...} in_degree must be a positive integer; got {...}` |
 
 **`jaxfne/_signals.py`**
 
@@ -962,7 +961,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} declares weight_range={...} with weight_std={...}; the range and the Gaussian sprea` |
 | `ValueError` | `connection {...} weight_range lo must be >= 0; got {...}` |
 | `ValueError` | `connection {...} weight_range must satisfy lo < hi; got {...}` |
-| `ValueError` | `connection {...} in_degree must be a positive integer; got {...}` |
+| `ValueError` | `{...} selector 'ids' must be a sequence of integer IDs; got {...}` |
+| `ValueError` | `{...} selector 'ids' must be an iterable of integer IDs; got {...}` |
+| `ValueError` | `{...} selector 'ids' entries must be integers (never floats, bools, or strings); got {...}` |
 | `ValueError` | `{...} in_degree with sampling='multinomial' must be a finite positive number (the mean in-degree); g` |
 | `ValueError` | `{...} in_degree with sampling='multinomial' must be a finite positive number (the mean in-degree); g` |
 | `ValueError` | `{...} selector must be a mapping; got {...}` |
@@ -2108,8 +2109,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} sampling must be one of {...}; got {...}` |
 | `ValueError` | `{...} max_in_degree must be a positive integer; got {...}` |
 | `ValueError` | `{...} max_in_degree must be a positive integer; got {...}` |
-| `ValueError` | `{...} in_degree must be a positive integer; got {...}` |
-| `ValueError` | `{...} in_degree must be a positive integer; got {...}` |
 | `ValueError` | `{...} drive must be a finite real number; got {...}` |
 | `ValueError` | `{...} drive must be finite; got {...}` |
 | `ValueError` | `InterConnection delay_ms must be a number in ms; got {...}` |

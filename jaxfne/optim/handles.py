@@ -41,6 +41,7 @@ from .._param_handles import (
     parse_handle,
     set_parameter,
 )
+from .._runtime_config import _serialize_bound
 from .._signals import Simulation, _finite_or_none
 from ..io import json_safe
 from .core import (
@@ -177,7 +178,7 @@ def _base_handles_report(
     return {
         "same_model_unchanged": True,
         "seed": int(seed),
-        "parameters": {k: [float(v[0]), float(v[1])] for k, v in bounds.items()},
+        "parameters": {k: _serialize_bound(v) for k, v in bounds.items()},
         "handle_scheme": HANDLE_SCHEME_VERSION,
         "simulation_seed": int(simulation.seed),
         "optimizer_seed": int(seed),

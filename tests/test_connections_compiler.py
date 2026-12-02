@@ -300,9 +300,10 @@ def test_empty_ids_select_no_cell(compiler):
 
 
 @pytest.mark.parametrize("compiler", COMPILERS)
-def test_malformed_ids_are_refused(compiler):
+@pytest.mark.parametrize("bad_ids", [["not-an-id"], [100.7], ["100"], "100", [True], 100])
+def test_malformed_ids_are_refused(compiler, bad_ids):
     with pytest.raises((ValueError, TypeError)):
-        _compile_rule(compiler, {"ids": ["not-an-id"]}, {"area": "V2"})
+        _compile_rule(compiler, {"ids": bad_ids}, {"area": "V2"})
 
 
 @pytest.mark.parametrize("name", ["L2", "L3", "L2/3", "L23"])

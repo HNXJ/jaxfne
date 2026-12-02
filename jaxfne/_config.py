@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Optional, Sequence
 
 from .io import config_hash
-from ._runtime_config import RuntimeConfig, is_real_scalar
+from ._runtime_config import RuntimeConfig, _validate_fixed_in_degree_value, is_real_scalar
 
 
 def _default_operator_status() -> dict[str, str]:
@@ -196,20 +196,7 @@ def _validate_config_in_degree(name: str, in_degree: Any) -> "int | None":
     positive integer (bools, non-integral numbers and values < 1 are
     refused, never coerced).
     """
-    if in_degree is None:
-        return None
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        raise ValueError(
-            f"connection {name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    degree = int(in_degree)
-    if degree < 1:
-        raise ValueError(
-            f"connection {name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    return degree
+    return _validate_fixed_in_degree_value(f"connection {name!r}", in_degree)
 
 
 def _check_field_kwargs(kwargs: Mapping[str, Any]) -> None:

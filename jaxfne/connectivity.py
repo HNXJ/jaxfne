@@ -33,7 +33,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ._runtime_config import is_real_scalar, refuse_float64_without_x64
+from ._runtime_config import _validate_fixed_in_degree_value, is_real_scalar, refuse_float64_without_x64
 from .pcl_topology import footprint_pairs, validate_footprint, validate_local_inhibition, validate_rounds, validate_weight_sharing
 
 __all__ = [
@@ -187,30 +187,27 @@ def _validate_in_degree(rule_name: str, in_degree: Any) -> "int | None":
     exact fixed-indegree sampler instead of the ``probability`` density
     path, so the two are mutually exclusive.
     """
-    if in_degree is None:
-        return None
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        message = (
-            f"connection {rule_name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-        if (
-            is_real_scalar(in_degree)
-            and math.isfinite(float(in_degree))
-            and float(in_degree) > 0.0
-            and not float(in_degree).is_integer()
-        ):
-            message += (
-                '; a non-integer mean in-degree needs sampling="multinomial"'
-            )
-        raise ValueError(message)
-    degree = int(in_degree)
-    if degree < 1:
+    return _validate_fixed_in_degree_value(f"connection {rule_name!r}", in_degree)
+
+
+def _parse_selector_ids(ids_value: Any, *, label: str = "selector") -> list[int]:
+    """Validate and convert a selector's ``ids`` collection to ``int`` without coercing floats, bools, or strings."""
+    if isinstance(ids_value, (str, bytes, bytearray)):
+        raise ValueError(f"{label} selector 'ids' must be a sequence of integer IDs; got {ids_value!r}")
+    try:
+        items = list(ids_value)
+    except TypeError as exc:
         raise ValueError(
-            f"connection {rule_name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    return degree
+            f"{label} selector 'ids' must be an iterable of integer IDs; got {ids_value!r}"
+        ) from exc
+    out: list[int] = []
+    for item in items:
+        if isinstance(item, bool) or not isinstance(item, numbers.Integral):
+            raise ValueError(
+                f"{label} selector 'ids' entries must be integers (never floats, bools, or strings); got {item!r}"
+            )
+        out.append(int(item))
+    return out
 
 
 def _validate_multinomial_in_degree(label: str, in_degree: Any) -> "float | None":
@@ -509,7 +506,7 @@ def _select_indices(
                 f"population can be selected by are {allowed}"
             )
     ids_filter = selector.get("ids")
-    ids_set = set(int(i) for i in ids_filter) if ids_filter is not None else None
+    ids_set = set(_parse_selector_ids(ids_filter, label=label)) if ids_filter is not None else None
 
     requested_layers: list[str] | None = None
     if "layer" in member:
