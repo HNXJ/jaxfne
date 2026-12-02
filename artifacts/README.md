@@ -5,7 +5,7 @@ Every tracked folder is listed here (`tests/test_artifacts_root_layout.py`). Fro
 `publication/frozen_manifest.json`, `scripts/harness/HARNESS_MANIFEST.json` or
 `release/current_release_authorities.json`. Each folder holds at most 7 direct entries where it
 can (Hamm 2026-10-15); new work goes into the folder of its kind. Past records (old release
-receipts, dated audits, `archive/`, `legacy/`) keep the paths they were written with.
+receipts, dated audits, `archive/`, `legacy/`) keep the paths they were written with. On 2026-12-01 the 46 receipts of the series `v0_4_23`, `v0_4_24` and `engine_053_054` under `programme/receipts/` that no tracked file names were merged into one pinned `<series>_receipts_batch_2026-12-01.json` per series (each member's text, sha256 and original path; the `tfne` and `investigations` series stay whole because archive records name their members); read the originals with `git show v0.5.10:<path>`.
 
 ## State (root files)
 

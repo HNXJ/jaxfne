@@ -2,7 +2,7 @@
   "counts": {
     "archive": 24,
     "benchmark": 1,
-    "dated": 38,
+    "dated": 41,
     "frozen": 28,
     "legacy": 32,
     "prereg": 141,
@@ -221,6 +221,9 @@
     "artifacts/programme/design/plans/solmind/ephaptic_routes_r12_2026-11-23.md": "1c813ab7a5459886a94beaad47048e4d56996e982c88404da1e10aabc439d7be",
     "artifacts/programme/handout_opencode_2026-09-29.md": "34d7b4e14520d975c30fc18a575d4a55b7c4241136dab8e14d63ebdafce33e6f",
     "artifacts/programme/metrics_definitions_2026-10-13.md": "164ad840b0aa43cadd73306bee66626383b201b404bebd43b1bc0ab5d3e6e752",
+    "artifacts/programme/receipts/engine_053_054/engine_053_054_receipts_batch_2026-12-01.json": "78faf172ce2c0feaa6d3267f05e2e55485d6cea611fedebeb6ab1c14cb2e165a",
+    "artifacts/programme/receipts/v0_4_23/v0_4_23_receipts_batch_2026-12-01.json": "4e784e37ddd4dbdddcb66e03c52c3dc08388f99aa855840f46174aa33c97c2b3",
+    "artifacts/programme/receipts/v0_4_24/v0_4_24_receipts_batch_2026-12-01.json": "60d4f1d946f28c3c89f25f744ce35f293193bcb83f079976346886b2c5928f17",
     "artifacts/programme/refreeze_p016_p020_2026-09-30.md": "a9526e10a524ca1b8127663ab52299d5488007f93bed915828df9d3e22fa9c23",
     "artifacts/publication/atlas/view_pages_removed_2026-12-01.sha256.txt": "363d0562f4ddfd19bb3d5120703e8edfade6835d69e9aa1026b8331bef7fe4d9",
     "artifacts/publication/fig01_generation_receipt.json": "1f5891ab4ed10f9a1dc413c2b5bf1a6536a61ab4fe562d957ffe1b9a146ccfc4",

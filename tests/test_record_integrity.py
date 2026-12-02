@@ -718,3 +718,53 @@ def test_removed_atlas_view_pages_match_the_release_tag():
         )
         assert blob.returncode == 0, f"git show failed for {rel}: {blob.stderr!r}"
         assert sha256_bytes(blob.stdout) == digest, f"{rel} differs from v0.5.10"
+
+
+def test_receipt_batches_hold_the_tagged_receipts():
+    """The 46 receipts merged on 2026-12-01 sit in three pinned batch files; each text is its tagged bytes."""
+    import os
+
+    batch_files = sorted((ROOT / "artifacts" / "programme" / "receipts").glob("*/*_receipts_batch_2026-12-01.json"))
+    assert len(batch_files) == 3, f"expected 3 batch files, found {len(batch_files)}"
+    members = []
+    for path in batch_files:
+        obj = json.loads(path.read_bytes().decode("utf-8"))
+        assert obj["schema"] == "jaxfne.receipt_batch.v1", f"{path.name}: unexpected schema"
+        members.extend(obj["files"])
+    assert len(members) == 46, f"batches hold {len(members)} members, not 46"
+    paths = [item["path"] for item in members]
+    assert len(set(paths)) == 46, "member paths are not unique"
+    tracked = set(
+        subprocess.run(
+            ["git", "ls-files"], capture_output=True, text=True, cwd=str(ROOT), check=True
+        ).stdout.splitlines()
+    )
+    still = [p for p in paths if p in tracked]
+    assert still == [], f"batched receipts still tracked: {still[:5]}"
+    for item in members:
+        raw = item["text"].encode("utf-8")
+        assert sha256_bytes(raw) == item["sha256"], f"{item['path']}: text does not match its sha256"
+        assert len(raw) == item["bytes"], f"{item['path']}: bytes {item['bytes']} != {len(raw)}"
+    tag = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "refs/tags/v0.5.10"],
+        capture_output=True,
+        cwd=str(ROOT),
+    )
+    if tag.returncode != 0:
+        pytest.skip("tag v0.5.10 is absent from this clone")
+    if os.environ.get("JAXFNE_FULL_RECORD_CHECK"):
+        sample = members
+    else:
+        # The first member of every series, plus every 6th member in path order (members are sorted).
+        first_index = {}
+        for i, item in enumerate(members):
+            first_index.setdefault(item["path"].split("/")[3], i)
+        sample = [members[i] for i in sorted({*first_index.values(), *range(0, len(members), 6)})]
+    assert len({item["path"].split("/")[3] for item in sample}) == 3, "sample misses a series"
+    assert len(sample) >= 9, f"sample too small: {len(sample)}"
+    for item in sample:
+        blob = subprocess.run(
+            ["git", "show", f"v0.5.10:{item['path']}"], capture_output=True, cwd=str(ROOT)
+        )
+        assert blob.returncode == 0, f"git show failed for {item['path']}: {blob.stderr!r}"
+        assert sha256_bytes(blob.stdout) == item["sha256"], f"{item['path']} differs from v0.5.10"
