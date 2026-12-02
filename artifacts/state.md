@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@62d61c57 · 2026-12-01
+Stamp: jaxfne@dev@d2bdf1f9 · 2026-12-01
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,9 +10,9 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: 3bea5e44 (clone, CPU, Python 3.14, jax 0.10.2): 8652 passed, 50 skipped, 0 failed, 9 lanes
-  PASS, rc 0; remote `dev` 5ebcbe8c. `git diff 3bea5e44 62d61c57 -- jaxfne/` is empty; cut 3 changed two test files
-  (5 record and layout test files: 90 passed). The gate at 62d61c57 is launched, not complete, at this stamp.
+- Last broad gate: 76fd945c (clone, CPU, Python 3.14, jax 0.10.2; cut 3): 8656 passed, 50 skipped, 0 failed, 9
+  lanes PASS, rc 0; remote `dev` 5341cfff. Package code changed after it (selector parity): the gate at d2bdf1f9 is
+  launched, not complete, when this stamp is written.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -20,16 +20,16 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-5 · PREE · effort medium · focus: cut 3 (`programme/receipts/`) and the reader survey of the
-  further folders. Baseline 5ebcbe8c, result 62d61c57. Verified delta: 46 receipts of three series in three pinned
-  batch files (62d61c57); tree 2749 to 2706 files; 3 tree-degree exemptions retired; exact reader counts for
-  class 7 in the release plan. Evidence: all 46 equal their blobs at tag v0.5.10; three planted defects caught;
-  no tracked file outside the folder names a removed receipt; lane checks re-run by the dispatcher (90 passed,
-  record integrity 279 pinned, 0 violations). Cost: not measured. Failures: the first cut (60 receipts, 5
-  batches) stopped on its name search: 10 members were named by archive records the survey had missed; the cut
-  was narrowed, `tfne` and `investigations` stay whole. Plan review skipped: a ruled cut with stated checks.
-  Stack changes: task-filebudget restated. Next: review and gate of this cut; then 11A (PREE, medium) unless
-  Hamm rules P-079 part 2, the goal text or cut 2 first.
+- B-2026-12-01-6 · PREE · effort medium · focus: selector parity (P-079 part 2), ruled 2026-12-01 with five
+  acceptance conditions. Baseline 5341cfff, result d2bdf1f9. Verified delta: a list under a singular key, `ids` and
+  `None` as absent read alike on both rule compilers (ac0847e6, d2bdf1f9); record tests compare every member with
+  the tag (8431040e); cut 3 pushed after its gate. Evidence: red first (5 of 7 parity cases); parity on edge
+  sets; 62 rule-building test files with docs and surface tests 2049 passed, 0 failed; reviewer REVISE (one
+  surviving mutant), fixed: four mutants each fail their own cases, 49 passed, 4 xfailed. Cost: not measured.
+  Failures: none in code. Escalated, not changed: layer names select different cells on the two compilers
+  (O-LAYERS; strict xfail). Plan review: the ruling's conditions served as the plan check. Stack changes:
+  O-LAYERS; task-selectors narrowed; task-reviewfu (s); two lessons in `memory.md`. Next: re-read and gate of
+  this block; then 11A (PREE, medium).
 
 ## Broken or in flight
 
@@ -44,15 +44,15 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Open decisions for the owner
 
-Canonical rows: `open_stack.md` (O-0511: goal-text ratification, cut 2's preconditions, `Net`/`Config` text;
-O-FIG05, O-AIDOC, O-GPU, O-1 to O-4, O-6, O-8, O-9 until jomission accepts them). Also P-079 part 2 (issue log), the
-todo owner queue, task-reviewfu (b), (f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9, §10.3.
+Canonical rows: `open_stack.md` (O-LAYERS: the layer-name rule; O-0511: goal-text ratification, cut 2's
+preconditions, `Net`/`Config` text; O-FIG05, O-AIDOC, O-GPU, O-1 to O-4, O-6, O-8, O-9 until jomission accepts).
+Also the todo owner queue, task-reviewfu (b), (f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9, §10.3.
 
 ## Next
 
-1. Release plan "0.5.11 packages": cut 3 and the class 7 reader survey (task-filebudget); 11A: task-reviewfu (a),
-   (d), (h), (i), (k), (l), (q), (r), task-p076parity, task-annrecurse, task-crlfwriters; task-pbtransfer on
-   jomission's reply. Issue log Open: P-079 (part 2), P-076, P-052, P-053, P-055, P-056; P-047 resolved.
+1. Release plan "0.5.11 packages", 11A: task-reviewfu (a), (d), (h), (i), (k), (l), (q), (r), (s),
+   task-p076parity, task-annrecurse, task-crlfwriters; task-filebudget (name search for class 7);
+   task-pbtransfer on jomission's reply. Issue log Open: P-079 (layer names), P-076, P-052, P-053, P-055, P-056.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
    min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
