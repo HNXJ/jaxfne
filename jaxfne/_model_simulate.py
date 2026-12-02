@@ -3917,7 +3917,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
     not realized here (no chunk cursor, no
     delay-in-flight carry): continue segments through serial ``simulate``.
     """
-    from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args, refuse_adex_simulation
+    from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args
 
     if not isinstance(self.params["emitter"], AdExParams):
         raise ValueError(
@@ -3925,13 +3925,6 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             f"{type(self.params['emitter']).__name__}"
         )
     seed_list = _checked_batch_seeds(seeds)
-    refuse_adex_simulation(sim, self.cfg)
-    for _unconsumed_field in ("silence", "replace", "edge_gain"):
-        if getattr(sim, _unconsumed_field) is not None:
-            raise ValueError(
-                f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
-                "run serial simulate() instead"
-            )
     _refuse_gaussian_drive_family(self, sim)
     _refuse_background_noise_family(self, sim)
     if int(sim.seed) != 0:
@@ -3947,6 +3940,12 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             "simulate_adex_seed_batch is not realized for plasticity on the adex family: "
             "enable_hdp would be silently ignored; leave enable_hdp False"
         )
+    for _unconsumed_field in ("silence", "replace", "edge_gain", "ablation"):
+        if getattr(sim, _unconsumed_field) is not None:
+            raise ValueError(
+                f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
+                "run serial simulate() instead"
+            )
     kernel_kwargs = adex_kernel_args(self, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_adex_seed_batch (emitter family 'adex')")
     has_drive = sim.poisson_drive is not None

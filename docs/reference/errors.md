@@ -564,9 +564,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `seeds must be a non-empty sequence of int seeds; got {...}` |
 | `ValueError` | `seeds must be a non-empty sequence of int seeds; got {...}` |
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
-| `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `simulate_adex_seed_batch does not consume Simulation.seed (got {...}); per-member seeds ride poisson` |
 | `ValueError` | `simulate_adex_seed_batch is not realized for plasticity on the adex family: enable_hdp would be sile` |
+| `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `simulate_lif_seed_batch is only realized for emitter family 'lif'; got {...}` |
 | `ValueError` | `simulate_lif_seed_batch does not consume Simulation.seed (got {...}); per-member seeds are the seeds` |
 | `ValueError` | `simulate_lif_seed_batch is not realized for local_inhibition resolution {...}; run event replay thro` |
