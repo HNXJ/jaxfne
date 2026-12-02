@@ -27,52 +27,22 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   through `0.5.15` across both roadmap docs, dashboard, and stacks (`B-2026-12-01-10`). Left: per-item rows for
   C1, C2, C9, F8, S15 (`11C` in `0.5.13`).
 
-- task-crlfwriters [A] (11A) generators that rewrite a CRLF tracked file write LF on Linux (604 tracked files are CRLF in
-  the index). Fixed with CRLF tests: `check_record_integrity.py --add` (2026-11-28), `sync_skills.py` manifest and
-  `generate_operator_inventory.py` (2026-11-30; inventory freshness test added, it was 190 of 209 exports). Left (review
-  2026-11-30, candidates by grep, each target's EOL unverified; `build_docs_assets.py:874` and `_score_common.py:90`
-  checked and write no CRLF tracked file): `emit_atlas_results_055.py:68`, `measure_hdp_presets.py:100`, `hdp_v2_rho_sweep.py:221,314`,
-  `generate_release_gallery.py:381`, `generate_atlas_figures.py:92`,
-  `promote_atlas_state.py:66`, `gen_methods_055.py:113`,
-  `generate_public_surface_contract.py:72`, `write_mcc3_seedfix_digest.py:114`, and the `run_*_etude.py`,
-  `consolidate_hdp_controllability_etude.py`, `publication_figures/supplement.py`, `plot_frozen_etude_panels.py`
-  writers. Closes when: each of these keeps its target's line endings (one shared helper), each with a CRLF test. Blocked by: none.
-
-- task-reviewfu [A] (11A for (a),(c),(d),(i),(l),(q),(r); fast 11E for (e); 11C / 0.5.13 for (b),(f); closed 2026-12-01: (h),(k),(s);
+- task-reviewfu [A] (11A for (c) Net/Config; fast 11E for (e); 11C / 0.5.13 for (b),(f); closed 2026-12-01: (h),(k),(s);
+  closed 2026-12-02: (a),(d),(i),(l),(q),(r), plus REVIEW_NAVIGATION in (c), while neuronal_tensor.py:89-94 already routes `lif`;
   deep reviews 2026-11-30, Opus fallback and Gemini Neon, at 3d06e116; findings checked against the code before
   recording; fixed in 0.5.10 by Hamm's ruling: the stale compile cache and the `int(ms / dt)` step truncation).
-  Open, each with its closing check: (a) LIF `_cascade_step` (`jaxfne/emitters_lif.py:210-300`) never reads
-  `t_ref_ms` and nothing refuses `t_ref_ms > 0` under `event_order` (grep, not run): refuse or implement, red
-  test first; (b) [0.5.13 / 11C] claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05
+  Open, each with its closing check: (b) [0.5.13 / 11C] claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05
   stale; CL-09 M_X values all below its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0;
   CL-22/CL-26 on one realized network with the P-048 default flip; CL-24 against P-BALANCED passing: qualify or
   re-status each (Hamm's call), closes when a check lists 0 SUPPORTED rows without a reproduced-at SHA; (c) stale
-  text: the comment at `jaxfne/neuronal_tensor.py:89-92` says `lif` is refused at bridge time while
-  `ROUTABLE_TENSOR_EMITTER_FAMILIES` (:94) routes it; `artifacts/publication/REVIEW_NAVIGATION.md:119-122` names
-  0.4.16/0.4.17 as current; `Net`/`Config` still exported (`jaxfne/public_surface.py:114-115`): closes when each
-  text matches the code (grep shows none left); (d) `key=None` becomes `PRNGKey(0)` silently
-  (`jaxfne/emitters_lif.py:3106-3107`): closes when a test shows `key=None` is refused or documented as seed 0;
+  text: `Net`/`Config` still exported (`jaxfne/public_surface.py:114-115`), closes on Hamm's O-0511 deprecation wording;
   (e) [fast 11E] B1 claim discipline: Brian2 runs its `numpy` target (`artifacts/runs/benchmark/b1/b1_brian2.py:321`)
   and the prereg names none, so no 'faster than Brian2' text without a declared target; report CV_ISI and synchrony
   beside the 20% rate check: closes when the B1 report states the target and both statistics; (f) [0.5.13 / 11C]
   digest: claim ledger schema v2 (paper_section, reproduced_at, at_head, controls, verdict_history) with one
-  generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Gate 4 review
-  of b936ebbc (Gemini Neon, NON-BLOCKING; receipt `/mnt/f/warehouse/jaxfne/rc_b936ebbc/`), held for 0.5.11 by the
-  0.5.10 freeze:
-  (i) `jaxfne.billeh2020` and `fields.hagen2016_cells` need an explicit submodule import: import them in the
-  package `__init__`s or document it; (l) release-SHA delta review (Neon 2026-12-01,
-  note): the v0.5.10 cache bullet's known gap (closed 2026-12-01 with (g), fragment `compile_cache_keys.fixed`)
-  applied to the LIF HDP closures only (Izhikevich HDP keys keep nested seeds via
-  `_homeostasis_params_cache_fingerprint`), and "differ in seed alone ... compile once" does not restate the
-  ensemble `sim.seed` case (`_model_simulate.py:595`): closes when the 0.5.11 changelog states both. Plan review
-  2026-12-01 (second model family, at fff85cd9; each item checked here before recording):
-  (q) unverified: `simulate_adex_seed_batch` may skip the `_refuse_adex_inputs` checks on `silence`,
-  `replace`, `edge_gain` and `ablation` (`_model_simulate.py:2291-2311` against `:3907-3930`): read, then refuse
-  or test; (r) unverified: `_call_cache_suffix` keys host-only fields (`record_sources`, `record_fields`,
-  `recompilation_guard`, `jit`), which forces compiles that change nothing: measure before any change. Closes when:
-  each 0.5.11 sub-item ((a),(c)-(e),(i),(l),(q),(r)) passes its named check (sub-items (b),(f) close
-  in 0.5.13). Blocked by: (b) and (f) on Hamm (0.5.13); the rest none. Source reports were session scratch (not
-  kept); this row is the record.
+  generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Closes when:
+  (c) passes after O-0511 ruling, (e) closes in 11E, and (b),(f) close in 0.5.13. Blocked by: (b), (c), (f) on Hamm;
+  (e) none. Source reports were session scratch (not kept); this row is the record.
 
 - task-m1siegert [A] (fast 11E diagnostic; carried from P-078, resolved 2026-12-01): jaxfne M1 N = 1e3 (3.35 Hz)
   sits 12% below the Siegert self-consistent rate (3.82 Hz) and 7.6% below fixed Brian2; cause unknown (refractory

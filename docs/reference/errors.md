@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2573 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2575 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -564,6 +564,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `seeds must be a non-empty sequence of int seeds; got {...}` |
 | `ValueError` | `seeds must be a non-empty sequence of int seeds; got {...}` |
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
+| `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `simulate_adex_seed_batch does not consume Simulation.seed (got {...}); per-member seeds ride poisson` |
 | `ValueError` | `simulate_adex_seed_batch is not realized for plasticity on the adex family: enable_hdp would be sile` |
 | `ValueError` | `simulate_lif_seed_batch is only realized for emitter family 'lif'; got {...}` |
@@ -1576,6 +1577,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `event_scan_w_update is set but resolution is {...}; the buffer plasticity only runs under local_inhi` |
 | `ValueError` | `event_scan_events/event_scan_tables are set but resolution is {...}; the event replay only runs unde` |
 | `ValueError` | `local_inhibition_resolution is set but local_inhibition_rounds is None; the resolution only resolves` |
+| `ValueError` | `local_inhibition_resolution='event_order' does not realize t_ref_ms > 0; set t_ref_ms=0.0 or use ano` |
 | `ValueError` | `local_inhibition_order={...} with resolution 'event_order' is refused; the visit order already encod` |
 | `ValueError` | `local_inhibition_resolution='event_order' needs local_inhibition_groups; without positions there is ` |
 | `ValueError` | `local_inhibition_blocks is set but resolution is 'whole_step'; the cap resolves without per-position` |

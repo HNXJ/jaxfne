@@ -2910,6 +2910,11 @@ def simulate_lif_edge(
         )
     use_cascade = _resolution == "event_order"
     if use_cascade:
+        if bool(np.any(np.asarray(params.t_ref_ms) > 0.0)):
+            raise ValueError(
+                "local_inhibition_resolution='event_order' does not realize "
+                "t_ref_ms > 0; set t_ref_ms=0.0 or use another resolution"
+            )
         if local_inhibition_order != "ascending":
             raise ValueError(
                 f"local_inhibition_order={local_inhibition_order!r} with resolution "

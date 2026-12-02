@@ -487,6 +487,10 @@ def _tree_fingerprint(tree) -> tuple:
     return tuple(out)
 
 
+_HOST_ONLY_SIM_FIELDS = frozenset({"runtime", "record_sources", "record_fields"})
+_HOST_ONLY_RUNTIME_FIELDS = frozenset({"recompilation_guard", "jit"})
+
+
 def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
     """Compile-cache key part for the per-call values a compiled closure reads untraced.
 
@@ -495,12 +499,17 @@ def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
     without them replays a closure built for other values. Every ``seed`` entry is left out, at any
     depth (``Simulation.seed``, a ``poisson_drive`` or ``background_noise`` seed): seeds reach the
     kernels through the traced PRNG key or through host-built drive arrays passed as traced
-    arguments, so calls that differ only by seeds compile once. ``hdp_rule_params`` is keyed whole:
+    arguments, so calls that differ only by seeds compile once. Host-only flags (``record_sources``,
+    ``record_fields``, ``recompilation_guard``, ``jit``) are also omitted because they are consumed
+    outside the compiled closure. ``hdp_rule_params`` is keyed whole:
     its keys belong to the registered rule, the closure captures every one of them, and a rule
     parameter named ``seed`` is a value like any other.
     """
-    sim_values = {k: v for k, v in _without_seeds(sim).items() if k != "runtime"}
-    return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(_without_seeds(runtime_cfg)),
+    sim_values = {k: v for k, v in _without_seeds(sim).items() if k not in _HOST_ONLY_SIM_FIELDS}
+    runtime_values = {
+        k: v for k, v in _without_seeds(runtime_cfg).items() if k not in _HOST_ONLY_RUNTIME_FIELDS
+    }
+    return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(runtime_values),
              member_base_seed),)
 
 
@@ -3908,7 +3917,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
     not realized here (no chunk cursor, no
     delay-in-flight carry): continue segments through serial ``simulate``.
     """
-    from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args
+    from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args, refuse_adex_simulation
 
     if not isinstance(self.params["emitter"], AdExParams):
         raise ValueError(
@@ -3916,6 +3925,13 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             f"{type(self.params['emitter']).__name__}"
         )
     seed_list = _checked_batch_seeds(seeds)
+    refuse_adex_simulation(sim, self.cfg)
+    for _unconsumed_field in ("silence", "replace", "edge_gain"):
+        if getattr(sim, _unconsumed_field) is not None:
+            raise ValueError(
+                f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
+                "run serial simulate() instead"
+            )
     _refuse_gaussian_drive_family(self, sim)
     _refuse_background_noise_family(self, sim)
     if int(sim.seed) != 0:

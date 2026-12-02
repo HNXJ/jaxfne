@@ -293,3 +293,51 @@ def test_float32_run_after_a_float64_run_matches_a_fresh_model(ablation):
     assert fresh.dtype == np.float32, "fixture: the reference run is float32"
     assert reused.dtype == fresh.dtype
     np.testing.assert_array_equal(reused, fresh)
+
+
+def test_host_only_call_fields_compile_once():
+    """Host-only Simulation/RuntimeConfig knobs (record_sources, record_fields, recompilation_guard,
+    and jit='auto' vs jit=True when effective_jit is True) must not force duplicate XLA compiles."""
+    cfg = (
+        jtfne.Configuration()
+        .runtime(duration_ms=500.0, dt_ms=0.5, seed=0)
+        .column("V1", layers=["L2/3", "L4"], n=60)
+        .cell_types({"E": 0.8, "PV": 0.2})
+        .connectivity()
+        .set_emitter(family="izhikevich")
+        .probes(["spikes", "V_m"])
+        .field(domain="laminar_column", conductivity="proxy")
+    )
+    model = jtfne.construct(cfg)
+    base = model.simulate(
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="warning"),
+        )
+    )
+    assert len(model._compiled_cache) == 1
+    variants = [
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=False, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="warning"),
+        ),
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=True,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="warning"),
+        ),
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit="auto", recompilation_guard="warning"),
+        ),
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="off"),
+        ),
+    ]
+    ref_v = np.asarray(base.V_m)
+    ref_s = np.asarray(base.spikes)
+    for sim_var in variants:
+        out = model.simulate(sim_var)
+        assert len(model._compiled_cache) == 1
+        np.testing.assert_array_equal(np.asarray(out.V_m), ref_v)
+        np.testing.assert_array_equal(np.asarray(out.spikes), ref_s)

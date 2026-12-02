@@ -1844,3 +1844,70 @@ def test_event_scan_boundary_refuses_unknown_and_missing_names():
         simulate_lif_edge(
             p, **dict(kw, event_scan_state=first["event_scan_state"],
                       event_scan_boundary=bad_name))
+
+
+def test_event_order_refuses_positive_t_ref_ms():
+    """``event_order`` cascade does not read ``t_ref_ms``; positive values must be refused explicitly."""
+    from jaxfne.pcl_topology import local_inhibition_blocks
+
+    p_bad = _as_f32(make_lif_params(("simple", "simple"), {"simple": {"t_ref_ms": 2.0}}))
+    p_bad = p_bad._replace(t_ref_ms=jnp.asarray(p_bad.t_ref_ms, jnp.float32))
+    groups = jnp.asarray(np.array([0, 0]))
+    blocks = local_inhibition_blocks(
+        np.array([0, 0]),
+        li_pre=np.array([1]), li_post=np.array([0]),
+        li_weight=np.array([8.0]),
+    )
+    visit = jnp.asarray(np.array([[[1, 0]]], dtype=np.int32))
+    with pytest.raises(ValueError, match="t_ref_ms") as excinfo:
+        simulate_lif_edge(
+            p_bad, n_steps=1, dt_ms=0.5,
+            feed_current=jnp.zeros((1, 2), jnp.float32),
+            feed_arrivals=jnp.zeros((1, 2), jnp.float32),
+            local_inhibition_rounds=1, local_inhibition_groups=groups,
+            local_inhibition_resolution="event_order",
+            local_inhibition_blocks=blocks,
+            local_inhibition_visit_order=visit,
+        )
+    assert "event_order" in str(excinfo.value)
+
+
+def test_lif_key_none_matches_prng_key_zero(monkeypatch):
+    """Docstring documents ``key=None -> PRNGKey(0)`` and behavior matches bitwise with active noise."""
+    import jax
+
+    from jaxfne import hdp_rule as hr
+
+    assert "PRNGKey(0)" in simulate_lif_edge.__doc__
+    rule_name = "_test_stochastic_key_rule"
+    desc = hr.HDPRuleDescriptor(
+        name=rule_name,
+        h_bounds=(0.1, 10.0),
+        w_bounds=(0.01, 20.0),
+        aux_layout="none",
+        theta_targets=("edge_weight",),
+    )
+
+    def _step(ctx):
+        dw = 0.2 * jax.random.normal(ctx.key, ctx.w.shape, dtype=ctx.w.dtype)
+        return hr.HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), d_theta={"edge_weight": dw})
+
+    monkeypatch.setitem(hr._REGISTRY, rule_name, (desc, _step))
+    p = _as_f32(make_lif_params(("simple", "simple")))
+    common = dict(
+        n_steps=20, dt_ms=0.5,
+        edge_pre=jnp.asarray([0], jnp.int32),
+        edge_post=jnp.asarray([1], jnp.int32),
+        edge_weight=jnp.asarray([2.0], jnp.float32),
+        edge_delay_steps=jnp.asarray([1], jnp.int32),
+        I_ext_pA=jnp.asarray([12.0, 12.0], jnp.float32),
+        record_v=True,
+        hdp_rule=rule_name,
+    )
+    out_none = simulate_lif_edge(p, key=None, **common)
+    out_zero = simulate_lif_edge(p, key=jax.random.PRNGKey(0), **common)
+    out_one = simulate_lif_edge(p, key=jax.random.PRNGKey(1), **common)
+    assert np.array_equal(np.asarray(out_none["spikes"]), np.asarray(out_zero["spikes"]))
+    assert np.array_equal(np.asarray(out_none["V_mV"]), np.asarray(out_zero["V_mV"]))
+    assert np.array_equal(np.asarray(out_none["w_final"]), np.asarray(out_zero["w_final"]))
+    assert not np.array_equal(np.asarray(out_none["w_final"]), np.asarray(out_one["w_final"]))

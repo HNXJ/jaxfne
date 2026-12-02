@@ -1,0 +1,1 @@
+- Refused positive `t_ref_ms` under `local_inhibition_resolution='event_order'` (`jaxfne/emitters_lif.py`) and enforced unconsumed `Simulation`/`RuntimeConfig` input refusals (including `silence`, `replace`, `edge_gain`, and `ablation`) in `simulate_adex_seed_batch` (`jaxfne/_model_simulate.py`), with pinned `key=None` -> `PRNGKey(0)` LIF determinism coverage (`task-reviewfu`).

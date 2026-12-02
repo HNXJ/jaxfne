@@ -116,10 +116,10 @@ Provenance semantics of the tracked evidence:
   supersedes it for status questions — see
   `publication_claim_ledger.json` (schema `jaxfne.publication.claim_ledger.v1`,
   status `ACTIVE`).
-- Version axes: the package version (`0.4.16` in `pyproject.toml` /
-  `jaxfne._model.py`) and the publication milestone (`0.4.17` in
-  `artifacts/programme/paper/publication/evidence_consolidation.md`) are distinct identifiers with
-  no ambiguity; both are current in their own axis.
+- Version axes at snapshot creation (`2026-08`): the package version (`0.4.16` in that snapshot's
+  `pyproject.toml` / `jaxfne._model.py`) and the publication milestone (`0.4.17` in
+  `artifacts/programme/paper/publication/evidence_consolidation.md`) were distinct historical
+  identifiers for that archived bundle rather than the active package version.
 
 ## 5. Excluded from this snapshot
 
