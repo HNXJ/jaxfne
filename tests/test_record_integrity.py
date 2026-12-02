@@ -682,9 +682,9 @@ def test_record_moved_into_scratch_temp_fails(tmp_path):
 
 
 def test_removed_atlas_view_pages_match_the_release_tag():
-    """The 240 removed atlas view pages stay out of the tree; their listed sha256 holds at v0.5.10."""
-    import os
+    """The 240 removed atlas view pages stay out of the tree; every listed sha256 holds at v0.5.10.
 
+    Every entry is compared wherever the tag exists (the broad gate's clone has it)."""
     list_rel = "artifacts/publication/atlas/view_pages_removed_2026-12-01.sha256.txt"
     lines = (ROOT / list_rel).read_bytes().decode("utf-8").splitlines()
     entries = [tuple(line.split("  ", 1)) for line in lines if line and not line.startswith("# ")]
@@ -703,16 +703,7 @@ def test_removed_atlas_view_pages_match_the_release_tag():
     )
     if tag.returncode != 0:
         pytest.skip("tag v0.5.10 is absent from this clone")
-    if os.environ.get("JAXFNE_FULL_RECORD_CHECK"):
-        sample = entries
-    else:
-        # The first entry of every bundle, plus every 20th entry in path order.
-        first_of_bundle = {}
-        for digest, rel in entries:
-            first_of_bundle.setdefault(rel.split("/")[3], (digest, rel))
-        sample = list(dict.fromkeys([*first_of_bundle.values(), *entries[::20]]))
-    assert len(sample) >= 12, f"sample too small: {len(sample)}"
-    for digest, rel in sample:
+    for digest, rel in entries:
         blob = subprocess.run(
             ["git", "show", f"v0.5.10:{rel}"], capture_output=True, cwd=str(ROOT)
         )
@@ -721,9 +712,9 @@ def test_removed_atlas_view_pages_match_the_release_tag():
 
 
 def test_receipt_batches_hold_the_tagged_receipts():
-    """The 46 receipts merged on 2026-12-01 sit in three pinned batch files; each text is its tagged bytes."""
-    import os
+    """The 46 receipts merged on 2026-12-01 sit in three pinned batch files; each text is its tagged bytes.
 
+    Every member is compared with the tag wherever the tag exists (the broad gate's clone has it)."""
     batch_files = sorted((ROOT / "artifacts" / "programme" / "receipts").glob("*/*_receipts_batch_2026-12-01.json"))
     assert len(batch_files) == 3, f"expected 3 batch files, found {len(batch_files)}"
     members = []
@@ -752,17 +743,7 @@ def test_receipt_batches_hold_the_tagged_receipts():
     )
     if tag.returncode != 0:
         pytest.skip("tag v0.5.10 is absent from this clone")
-    if os.environ.get("JAXFNE_FULL_RECORD_CHECK"):
-        sample = members
-    else:
-        # The first member of every series, plus every 6th member in path order (members are sorted).
-        first_index = {}
-        for i, item in enumerate(members):
-            first_index.setdefault(item["path"].split("/")[3], i)
-        sample = [members[i] for i in sorted({*first_index.values(), *range(0, len(members), 6)})]
-    assert len({item["path"].split("/")[3] for item in sample}) == 3, "sample misses a series"
-    assert len(sample) >= 9, f"sample too small: {len(sample)}"
-    for item in sample:
+    for item in members:
         blob = subprocess.run(
             ["git", "show", f"v0.5.10:{item['path']}"], capture_output=True, cwd=str(ROOT)
         )
