@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@f7ff6c75 · 2026-12-01
+Stamp: jaxfne@dev@62d61c57 · 2026-12-01
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,9 +10,9 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: 3bea5e44 (clone, CPU, Python 3.14, jax 0.10.2; log `~/.cache/claude-tmp/broad_launch_3bea5e44.log`,
-  session-local): 8652 passed, 50 skipped, 0 failed, 9 lanes PASS, rc 0. `git diff 3bea5e44 f7ff6c75 -- jaxfne/` is
-  empty; the one test file changed after it reads 37 passed.
+- Last broad gate: 3bea5e44 (clone, CPU, Python 3.14, jax 0.10.2): 8652 passed, 50 skipped, 0 failed, 9 lanes
+  PASS, rc 0; remote `dev` 5ebcbe8c. `git diff 3bea5e44 62d61c57 -- jaxfne/` is empty; cut 3 changed two test files
+  (5 record and layout test files: 90 passed). The gate at 62d61c57 is launched, not complete, at this stamp.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -20,16 +20,16 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-4 · PREE, execute · effort medium · focus: the ruled O-0511 set, first batch (ruling 2026-12-01;
-  plan review done in block 3). Baseline 28e7f152, result 1dad8833. Verified delta: selector refusals on both rule
-  compilers (P-079 part 1, 5f178fe1); atlas cut 1, 240 pages out with a pinned sha256 list (b73ad674; tree 2987
-  to 2749 files, 84.9 to 74.3 MB); drive dtype and typed scalars in the cache keys (81a86283); jomission transfer
-  staged on its branch `_temp_pb_stack_transfer_20261201` 84ae3144, not accepted. Evidence: red first (12 selector
-  cases, 4 cache-key tests); mutants killed; 62 rule-building test files 1693 passed; lane checks re-run by the
-  dispatcher (89 and 280 passed); all 240 hashes equal tag v0.5.10. Cost: not measured. Failures: jomission quick
-  project check FAIL on its editable-install path (environment); the review's mask-dtype item had no failing case
-  and was not changed. Stack changes: O-BUDGET closed (room in the tree); task-reviewfu (m)-(p) deleted;
-  task-pbtransfer, task-selectors part 2. Batch review 28e7f152..3bea5e44: ACCEPT, every mutant killed, minors applied in f7ff6c75. Next: cut 3 (PREE, medium).
+- B-2026-12-01-5 · PREE · effort medium · focus: cut 3 (`programme/receipts/`) and the reader survey of the
+  further folders. Baseline 5ebcbe8c, result 62d61c57. Verified delta: 46 receipts of three series in three pinned
+  batch files (62d61c57); tree 2749 to 2706 files; 3 tree-degree exemptions retired; exact reader counts for
+  class 7 in the release plan. Evidence: all 46 equal their blobs at tag v0.5.10; three planted defects caught;
+  no tracked file outside the folder names a removed receipt; lane checks re-run by the dispatcher (90 passed,
+  record integrity 279 pinned, 0 violations). Cost: not measured. Failures: the first cut (60 receipts, 5
+  batches) stopped on its name search: 10 members were named by archive records the survey had missed; the cut
+  was narrowed, `tfne` and `investigations` stay whole. Plan review skipped: a ruled cut with stated checks.
+  Stack changes: task-filebudget restated. Next: review and gate of this cut; then 11A (PREE, medium) unless
+  Hamm rules P-079 part 2, the goal text or cut 2 first.
 
 ## Broken or in flight
 

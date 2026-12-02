@@ -250,7 +250,7 @@ repeated addresses, ties, zero vs epsilon weights) are in `artifacts/assurance/i
 unparseable or status-less receipt is not a record by design (`_is_final_receipt`); no bypass, pinned by
 `tests/test_record_integrity.py::test_corrupt_receipt_unpinned_is_not_a_record_but_pinned_is_caught`.
 
-- task-filebudget [A] File-count budget: `budget_files` 2988, tree 2749 files after cut 1 (`scripts/check_tree_size.py`, 2026-12-01), `budget_bytes` 96.4 MB. Goal proposed for 0.5.11: at most `budget_files` - 160 (2828), met with 79 to spare. Left: cut 3 (`programme/receipts/`, about 70 files, ruled), cut 2 after its preconditions (O-0511), and the reader survey of the five folders of class 7 in the release plan (97 files is an upper bound; exact counts come from that survey). Closes when: cut 3 is done and class 7 has its reader counts. Blocked by: none.
+- task-filebudget [A then H] File-count budget: `budget_files` 2988, tree 2706 files after cuts 1 and 3 (`scripts/check_tree_size.py`, 2026-12-01), `budget_bytes` 96.4 MB. Goal proposed for 0.5.11: at most `budget_files` - 160 (2828), met with 122 to spare. Left: cut 2 after its preconditions (O-0511); a ruling on the class 7 candidates of the release plan (the 21 `runs/perf/matrices_055` cells and 5 viewer pages), after a name search like the one that corrected class 3 (its survey counts are upper bounds). Closes when: cut 2 is done or declined and class 7 is ruled. Blocked by: none for the name search.
 
 AT-10-R6 RSS growth before any run over 100 s; A8 gh-pages policy; architecture split on a measured bottleneck;
 C5-C7 zero/NaN contract; the UNTESTED-exact refusal tail and O-67 skips; S27 population family; agent transport
