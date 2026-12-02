@@ -30,18 +30,12 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   (c) passes after O-0511 ruling and (b),(f) close in 0.5.13. Blocked by: Hamm (b, c, f). Source reports were session
   scratch (not kept); this row is the record.
 
-- task-filebudget [H] (11B) File-count budget: `budget_files` 2988, tree 2706 files after cuts 1 and 3
-  (`scripts/check_tree_size.py`, 2026-12-01), `budget_bytes` 96.4 MB; goal proposed for 0.5.11: at most
-  `budget_files` - 160 (2828). Class 7 tracked-file reader search completed `2026-12-02` (`git ls-files` across all
-  other tracked files): `artifacts/runs/perf/matrices_055/` has `21/23` unreferenced (`6` `quiet/`, `15` `rerun/`;
-  only `matrix_055.json` & `matrix_055_spec.json` are referenced, with dir token in `scripts/benchmark_055_matrix.py`,
-  `tests/test_artifacts_root_layout.py`, `tests/test_artifacts_tree_degree.py`, and plan/stack/handout docs);
-  `artifacts/viewers/` has `5/7` unreferenced (`column_viewer_H_ownership.html`, `column_viewer_canonical_1000n_summary.json`,
-  `column_viewer_multi_V1V4.html`, `pseudogenome_development_findings.md`, `pseudogenome_development_summary.json`; only
-  `column_viewer_canonical_1000n.html` & `pseudogenome_development_viewer.html` are imported/named by
-  `jaxfne/vis/column_viewer.py` & `pseudogenome_viewer.py`, dir token also in `model_contract_gaps.md`).
-  Left: cut 2 after its O-0511 preconditions and Hamm's ruling on class 7 (`26` unreferenced files). Closes when:
-  cut 2 is done or declined and class 7 is ruled. Blocked by: Hamm (cut 2 preconditions & class 7 ruling).
+- task-filebudget [H] (11B) File-count budget: `budget_files` 2988, `budget_bytes` 96.4 MB; goal proposed for 0.5.11: at most
+  `budget_files` - 160 (2828). Cuts 1 and 3 done `2026-12-01` (`2706` files); class 7 (`26` unreferenced files: `21` in
+  `runs/perf/matrices_055/{quiet,rerun}` + `5` in `viewers/`, `0` external consumers) removed `2026-12-02` under O-0511
+  with pinned SHA-256 provenance `artifacts/release/class7_cut_provenance_2026-12-02.md` (`b22c470b` recovery,
+  `775,822` bytes freed, `2696` tracked files immediately post-cut). Left: cut 2 after its O-0511 preconditions
+  (`lfp.html` time-axis audit, reversing O-66). Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
 
 - task-pbtransfer [A] (11H cleanup) Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9,
   EX-9 to EX-31 without EX-29) and the open rows O-1 to O-9 to jomission (ruled 2026-12-01, O-0511). Staged

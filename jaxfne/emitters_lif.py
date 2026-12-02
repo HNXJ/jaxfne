@@ -3124,6 +3124,15 @@ def simulate_lif_edge(
     )
 
     dt = jnp.asarray(dt_ms, dtype=dtype)
+    try:
+        _need_n_net = (
+            use_cascade
+            or bool((np.asarray(jax.device_get(params.eta_rp_mV)) != 0.0).any())
+            or bool((np.asarray(jax.device_get(params.delta_sra_mV)) != 0.0).any())
+            or (_lif_init is not None and bool((np.asarray(jax.device_get(_lif_init["A"])) != 0.0).any()))
+        )
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+        _need_n_net = True
 
     def body(carry, I_t):
         V, A, t_last, w, H, aux, bias, ring, prev_spk, t_idx, g = carry
@@ -3132,7 +3141,7 @@ def simulate_lif_edge(
         if E:
             arrived = ring[(t_idx - lag_j) % L, pre_j]
             I_net = _seg_sum(jnp.where(arrived, w, 0.0), post_j, N)
-            n_net = _seg_sum(arrived.astype(dtype), post_j, N)
+            n_net = _seg_sum(arrived.astype(dtype), post_j, N) if _need_n_net else jnp.zeros((N,), dtype)
         else:
             arrived = jnp.zeros((0,), bool)
             I_net = jnp.zeros((N,), dtype)

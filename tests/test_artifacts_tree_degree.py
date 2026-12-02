@@ -91,7 +91,6 @@ EXEMPT_FOLDERS = {
                                         "name in its receipt dir (b1_harness.py write_manifest, check_manifest)",
     # O-18: release- or script-generated series kept whole so each set stays addressable
     "programme/receipts/tfne": "TFNE receipt series",
-    "runs/perf/matrices_055/rerun": "matrix 0.5.5 rerun cell series",
     "runs/benchmark/prereg": "B1 prereg and its amendments and errata: pinned write-once records "
                              "(scripts/record_hashes.json); moving one breaks its pin",
     "tutorials/etudes": "lane notebook series",
