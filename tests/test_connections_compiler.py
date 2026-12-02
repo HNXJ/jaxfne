@@ -211,11 +211,85 @@ def test_model_key_outside_an_ensemble_is_refused(compiler):
         _compile_rule(compiler, {"model": 0, "area": "V1"}, {"area": "V2"})
 
 
-def test_ids_key_is_refused_on_the_sign_only_compiler():
-    """``ids`` is read by the mechanism-aware compiler only; the sign-only one refuses it (it used to
-    ignore it and reach every cell). P-079 part 2 holds the choice between the two behaviours."""
-    with pytest.raises(ValueError, match="unknown"):
-        _compile_rule("sign_only", {"ids": [0, 1]}, {"area": "V2"})
+def _rule_pairs(compiler, source, target):
+    """The V1 -> V2 edges one probability-1 rule realizes on the named compiler, as (pre, post) pairs.
+
+    The fixture has no other V1 -> V2 edge (``test_connections_probability_zero_no_edges``)."""
+    cfg, kw = _two_area_base(), {}
+    if compiler == "mechanism_aware":
+        cfg = cfg.mechanisms(name="ampa", kind="AMPA", tau_ms=2.0, sign="excitatory")
+        kw = {"mechanism": "ampa", "weight": 0.5, "sign": "excitatory"}
+    cfg = cfg.connections(name="r", source=source, target=target, probability=1.0, **kw)
+    model, pre, post, w, area, layer, cell = _build(cfg)
+    circuit = model.cfg.metadata["circuit"]
+    took_mechanism_path = _all_connection_rules_declare_resolvable_mechanism(
+        circuit["connections"], circuit.get("mechanisms", []))
+    assert took_mechanism_path == (compiler == "mechanism_aware"), "fixture must reach the named compiler"
+    cross = (area[pre] == "V1") & (area[post] == "V2")
+    return frozenset(zip(pre[cross].tolist(), post[cross].tolist()))
+
+
+# P-079 part 2 (ruled 2026-12-01: tolerate on both where the form is syntax for a selector that is
+# already valid). Each entry pairs a form with its canonical selector; both must realize the same
+# edges, on both compilers.
+_EQUIVALENT_FORMS = {
+    "list_under_singular_cell_type": ({"area": "V2", "cell_type": ["E", "PV"]},
+                                      {"area": "V2", "cell_types": ["E", "PV"]}),
+    "list_under_singular_layer": ({"area": "V2", "layer": ["L4", "L5"]},
+                                  {"area": "V2", "layers": ["L4", "L5"]}),
+    "plural_none_beside_singular_layer": ({"area": "V2", "layer": "L4", "layers": None},
+                                          {"area": "V2", "layer": "L4"}),
+    "plural_none_beside_singular_cell_type": ({"area": "V2", "cell_type": "E", "cell_types": None},
+                                              {"area": "V2", "cell_type": "E"}),
+    "singular_none_beside_plural": ({"area": "V2", "layer": None, "layers": ["L4"]},
+                                    {"area": "V2", "layers": ["L4"]}),
+}
+
+
+@pytest.mark.parametrize("form", sorted(_EQUIVALENT_FORMS))
+def test_equivalent_selector_forms_realize_the_same_edges_on_both_compilers(form):
+    variant, canonical = _EQUIVALENT_FORMS[form]
+    edges = {(c, name): _rule_pairs(c, _SRC, sel)
+             for c in COMPILERS for name, sel in (("variant", variant), ("canonical", canonical))}
+    reference = edges[("sign_only", "canonical")]
+    assert reference, "fixture: the canonical selector must realize edges"
+    assert all(e == reference for e in edges.values()), {k: len(v) for k, v in edges.items()}
+
+
+def _v2_l4_ids():
+    model, pre, post, w, area, layer, cell = _build(_two_area_base())
+    ids = np.flatnonzero((area == "V2") & (layer == "L4")).tolist()
+    assert ids, "fixture: V2 has L4 cells"
+    return ids
+
+
+@pytest.mark.parametrize("extra, canonical", [
+    ({}, {"area": "V2", "layer": "L4"}),
+    ({"cell_type": "E"}, {"area": "V2", "layer": "L4", "cell_type": "E"}),
+], ids=["ids_alone", "ids_and_cell_type"])
+def test_ids_select_the_same_cells_on_both_compilers(extra, canonical):
+    """``ids`` lists neuron ids (the row index of ``neuron_table()``); other keys narrow it (AND)."""
+    variant = {"ids": _v2_l4_ids(), **extra}
+    edges = {(c, name): _rule_pairs(c, _SRC, sel)
+             for c in COMPILERS for name, sel in (("ids", variant), ("canonical", canonical))}
+    reference = edges[("sign_only", "canonical")]
+    assert reference, "fixture: the canonical selector must realize edges"
+    assert all(e == reference for e in edges.values()), {k: len(v) for k, v in edges.items()}
+
+
+@pytest.mark.parametrize("compiler", COMPILERS)
+def test_malformed_ids_are_refused(compiler):
+    with pytest.raises((ValueError, TypeError)):
+        _compile_rule(compiler, {"ids": ["not-an-id"]}, {"area": "V2"})
+
+
+@pytest.mark.xfail(strict=True, reason="P-079 part 2, layer names: on the sign-only compiler any superficial "
+                   "name (L2, L3, L2/3, L23) selects every superficial layer, on the mechanism-aware one a name "
+                   "selects only itself; which rule holds is Hamm's call (it changes the selected cells)")
+@pytest.mark.parametrize("name", ["L2", "L3", "L2/3"])
+def test_superficial_layer_names_select_the_same_cells_on_both_compilers(name):
+    target = {"area": "V2", "layers": [name]}
+    assert _rule_pairs("sign_only", _SRC, target) == _rule_pairs("mechanism_aware", _SRC, target)
 
 
 def test_connections_layer_merged_scheme_tolerant():

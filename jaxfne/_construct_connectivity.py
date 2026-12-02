@@ -123,6 +123,9 @@ def _connection_selector_mask(
     ``model_labels`` is supplied (the :func:`connect` ensemble path), a ``model``
     key additionally restricts the selection to one member model by integer index.
 
+    ``ids`` lists neuron ids (the row index); it combines with the other keys by AND.
+    A key whose value is ``None`` counts as absent.
+
     Any other key is refused, as is a key declared in both its singular and its
     plural form (P-079: the same contract as the mechanism-aware
     ``connectivity._select_indices``); ``label`` names the rule and side in the message.
@@ -130,7 +133,7 @@ def _connection_selector_mask(
     import numpy as _np
 
     declared = {k for k, v in selector.items() if v is not None}
-    allowed = {"area", "layer", "layers", "cell_type", "cell_types"}
+    allowed = {"area", "layer", "layers", "cell_type", "cell_types", "ids"}
     if model_labels is not None:
         allowed = allowed | {"model"}
     unknown = sorted(str(k) for k in declared - allowed)
@@ -148,17 +151,21 @@ def _connection_selector_mask(
     area = selector.get("area")
     if area is not None:
         mask &= _np.asarray(area_labels) == str(area)
-    layers = selector.get("layers", selector.get("layer"))
+    # At most one of each singular/plural pair is declared here (checked above); a None value is absent.
+    layers = selector.get("layers") if "layers" in declared else selector.get("layer")
     if layers is not None:
         layers = [layers] if isinstance(layers, str) else list(layers)
-        allowed: set[str] = set()
+        layer_names: set[str] = set()
         for lyr in layers:
-            allowed |= _interarea_layer_set(str(lyr))
-        mask &= _np.isin(_np.asarray(layer_labels), list(allowed))
-    cts = selector.get("cell_type", selector.get("cell_types"))
+            layer_names |= _interarea_layer_set(str(lyr))
+        mask &= _np.isin(_np.asarray(layer_labels), list(layer_names))
+    cts = selector.get("cell_types") if "cell_types" in declared else selector.get("cell_type")
     if cts is not None:
         cts = [cts] if isinstance(cts, str) else list(cts)
         mask &= _np.isin(_np.asarray(cell_labels), [str(c) for c in cts])
+    ids = selector.get("ids")
+    if ids is not None:
+        mask &= _np.isin(_np.arange(n), [int(i) for i in ids])
     mdl = selector.get("model")
     if mdl is not None and model_labels is not None:
         mask &= _np.asarray(model_labels) == int(mdl)

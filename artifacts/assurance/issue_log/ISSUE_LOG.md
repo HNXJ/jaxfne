@@ -43,15 +43,27 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   naming the rule and the side. Tests in `tests/test_connections_compiler.py`: 16 refusal cases over both
   compilers and both sides (12 failed on the code before), and 7 valid forms that realize the same edge count
   on both. The 62 test files that build connection rules: 1693 passed, 0 failed.
-- Open, a compatibility call for Hamm: the two forms where both compilers accept the selector and realize
-  different edges. A merged layer name (`"L2/3"`) and a list under a singular key (`{"cell_type": ["E",
-  "PV"]}`) select cells on the sign-only compiler and none on the mechanism-aware one. Making them agree turns
-  zero-edge rules into matching ones on the mechanism-aware compiler (or refuses forms the sign-only one
-  accepts today). Two more forms belong to the same call (batch review 2026-12-01): `ids` is read by the
-  mechanism-aware compiler and refused by the sign-only one (it ignored it before), and `{"layer": "L4",
-  "layers": None}` drops `layer` on the sign-only compiler while the mechanism-aware one honours it (read in
-  the code, not run). Closes when Hamm picks: tolerate both forms on both (recommended: it is what the
-  `connections` docstring promises), or refuse both forms on both; then a paired test over them passes.
+- Ruled 2026-12-01 (reply in the session, taken as Hamm's): tolerate the forms on both compilers where they are
+  unambiguous and give identical selector semantics; "if any form changes selection semantics rather than
+  merely syntax, escalate that specific form"; add parameterized cross-compiler parity tests.
+- Part 2 done 2026-12-01 for the three syntax forms: a list under a singular key (the mechanism-aware compiler
+  matched no cell), `ids` (the sign-only compiler now reads it; neuron id = row index), and a `None` value as
+  absent (the sign-only compiler dropped `layer` beside `layers=None`). Tests in
+  `tests/test_connections_compiler.py`: each form against its canonical selector, the same V1 to V2 edge set on
+  both compilers (5 of the 7 parity cases failed before); malformed `ids` refused on both.
+- Open, escalated: layer names. This form changes which cells are selected, not syntax. Probe (same fixture,
+  49 V1 E sources; V2 has L2 25, L3 20, L4 10 cells; sign-only | mechanism-aware): `layers: ["L2"]` 2205 | 1225
+  edges; `["L3"]` 2205 | 980; `["L2/3"]` or `["L23"]` 2205 | 0; `["L2", "L3"]` 2205 | 2205; `["L4"]` 490 | 490.
+  The sign-only compiler maps any superficial name to every superficial layer (`_interarea_layer_set`,
+  `_construct_connectivity.py:29-38`), so `L2` also selects L3 cells; the mechanism-aware one matches a name
+  exactly. Options: (1) recommended: an alias only where the exact label is absent: a merged name selects the
+  split layers of a column that has no merged label, and a split name selects a merged layer only where the
+  column has no split label; a label that exists is matched exactly. It changes the sign-only result for `L2`
+  or `L3` on split columns (today all superficial cells) and the mechanism-aware result for a merged name
+  (today none). (2) the sign-only rule on both: changes mechanism-aware results for `L2` and `L3`. (3) exact
+  names on both: breaks the documented merged-name tolerance. Any option changes realized edges for some
+  existing configuration. Pinned as a strict expected failure in the test file until ruled. Closes when Hamm
+  picks and the parity test passes.
 
 ### P-076
 

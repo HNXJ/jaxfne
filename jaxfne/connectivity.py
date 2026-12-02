@@ -425,8 +425,9 @@ def _select_indices(
     """Resolve a quartet/id selector to neuron_id indices (strict AND).
 
     The plural keys ``layers``/``cell_types`` take a name or a list and match
-    any listed value of the row field ``layer``/``cell_type``; declaring a key
-    in both forms is refused. A key that is no field of the neuron rows is
+    any listed value of the row field ``layer``/``cell_type``; a list under the
+    singular key means the same; declaring a key in both forms is refused. A key
+    whose value is ``None`` counts as absent. A key that is no field of the neuron rows is
     refused too (P-079): it would match no neuron and compile no edge.
     """
     if not isinstance(selector, Mapping):
@@ -440,6 +441,10 @@ def _select_indices(
             raise ValueError(f"{label} selector declares both {single!r} and {plural!r}; declare one")
         value = keys.pop(plural)
         member[single] = {str(v) for v in ([value] if isinstance(value, str) else value)}
+    # A list under the singular key is the plural form (P-079 part 2): match any listed value.
+    for single in _PLURAL_SELECTOR_KEYS.values():
+        if isinstance(keys.get(single), (list, tuple, set, frozenset)):
+            member[single] = {str(v) for v in keys.pop(single)}
     if neurons:
         fields = set(neurons[0])
         unknown = sorted(str(k) for k in (*keys, *member) if k not in fields)

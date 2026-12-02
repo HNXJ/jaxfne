@@ -122,8 +122,11 @@ runs entirely on the unchanged sign-only path. See
 divergence checks.
 
 **Selectors.** `source` and `target` map `area`, `layer`/`layers` and
-`cell_type`/`cell_types` to names; a missing key matches any value, so `{}`
-selects every cell. An `area` or `cell_type` value is matched as a name and
+`cell_type`/`cell_types` to names; a missing key, or one set to `None`, matches
+any value, so `{}` selects every cell. `layer` and `cell_type` take a name or a
+list of names, like their plural forms. `ids` lists neuron ids (the row index of
+`neuron_table()`) and narrows the other keys.
+An `area` or `cell_type` value is matched as a name and
 `"all"` is not a wildcard: `{"cell_type": "all"}` selects no cell unless a cell
 type has that name. A key the population cannot be selected by, such as a
 misspelled one, is refused at `construct` with the rule name and the valid keys,

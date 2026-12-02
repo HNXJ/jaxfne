@@ -1074,9 +1074,12 @@ class Configuration:
         time the rule is compiled into real edges in the model's EdgeList (and the
         rule's ``status`` flips from ``"declared_not_compiled"`` to ``"compiled"``,
         with ``compiled_n_edges``). ``source``/``target`` are selector mappings over
-        ``area``, ``layer``/``layers`` (tolerant of merged ``"L2/3"`` vs split
-        ``"L2"``/``"L3"``), and ``cell_type``/``cell_types``; a missing key means
-        "any". ``probability`` is the target edge fraction (1.0 = full, 0.0 = none;
+        ``area``, ``layer``/``layers``, ``cell_type``/``cell_types`` and ``ids``
+        (neuron ids); a missing key, or one set to ``None``, means "any", a singular
+        key takes a name or a list, and any other key is refused. On rules without a
+        mechanism a superficial layer name (``"L2"``, ``"L3"``, ``"L2/3"``) selects
+        every superficial layer; on rules whose mechanisms all resolve a layer name
+        selects only itself. ``probability`` is the target edge fraction (1.0 = full, 0.0 = none;
         default 1.0), and ``sampling`` selects how it is realized. ``"density"``
         (default) keeps each compiler's existing draw: with mechanisms, an exact edge
         count ``round(p*n_pre*n_post)``; without, per-pair Bernoulli up to 4M candidate
