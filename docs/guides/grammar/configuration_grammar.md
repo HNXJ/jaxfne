@@ -125,7 +125,10 @@ divergence checks.
 `cell_type`/`cell_types` to names; a missing key, or one set to `None`, matches
 any value, so `{}` selects every cell. `layer` and `cell_type` take a name or a
 list of names, like their plural forms. `ids` lists neuron ids (the row index of
-`neuron_table()`) and narrows the other keys.
+`neuron_table()`) and narrows the other keys. Layer names differ between the
+two rule compilers: on rules without a mechanism a superficial name (`"L2"`,
+`"L3"`, `"L2/3"`) selects every superficial layer, and on rules whose mechanisms
+all resolve a layer name selects only itself.
 An `area` or `cell_type` value is matched as a name and
 `"all"` is not a wildcard: `{"cell_type": "all"}` selects no cell unless a cell
 type has that name. A key the population cannot be selected by, such as a

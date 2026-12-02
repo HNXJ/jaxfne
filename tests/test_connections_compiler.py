@@ -241,8 +241,10 @@ _EQUIVALENT_FORMS = {
                                           {"area": "V2", "layer": "L4"}),
     "plural_none_beside_singular_cell_type": ({"area": "V2", "cell_type": "E", "cell_types": None},
                                               {"area": "V2", "cell_type": "E"}),
-    "singular_none_beside_plural": ({"area": "V2", "layer": None, "layers": ["L4"]},
-                                    {"area": "V2", "layers": ["L4"]}),
+    "singular_none_beside_plural_layer": ({"area": "V2", "layer": None, "layers": ["L4"]},
+                                          {"area": "V2", "layers": ["L4"]}),
+    "singular_none_beside_plural_cell_type": ({"area": "V2", "cell_type": None, "cell_types": ["E"]},
+                                              {"area": "V2", "cell_types": ["E"]}),
 }
 
 
@@ -277,6 +279,24 @@ def test_ids_select_the_same_cells_on_both_compilers(extra, canonical):
     assert all(e == reference for e in edges.values()), {k: len(v) for k, v in edges.items()}
 
 
+def test_ids_on_the_source_side_select_the_same_cells_on_both_compilers():
+    model, pre, post, w, area, layer, cell = _build(_two_area_base())
+    src_ids = np.flatnonzero((area == "V1") & (layer == "L4")).tolist()
+    target = {"area": "V2", "layer": "L5"}
+    edges = {(c, name): _rule_pairs(c, sel, target)
+             for c in COMPILERS for name, sel in (("ids", {"ids": src_ids}), ("canonical", {"area": "V1", "layer": "L4"}))}
+    reference = edges[("sign_only", "canonical")]
+    assert reference, "fixture: the canonical selector must realize edges"
+    assert all(e == reference for e in edges.values()), {k: len(v) for k, v in edges.items()}
+
+
+@pytest.mark.parametrize("compiler", COMPILERS)
+def test_empty_ids_select_no_cell(compiler):
+    """An empty ``ids`` list is a declared, empty selection: no cell, not every cell."""
+    row = _compile_rule(compiler, _SRC, {"ids": []})
+    assert (row["status"], row["compiled_n_edges"]) == ("compiled_no_matching_edges", 0)
+
+
 @pytest.mark.parametrize("compiler", COMPILERS)
 def test_malformed_ids_are_refused(compiler):
     with pytest.raises((ValueError, TypeError)):
@@ -286,7 +306,7 @@ def test_malformed_ids_are_refused(compiler):
 @pytest.mark.xfail(strict=True, reason="P-079 part 2, layer names: on the sign-only compiler any superficial "
                    "name (L2, L3, L2/3, L23) selects every superficial layer, on the mechanism-aware one a name "
                    "selects only itself; which rule holds is Hamm's call (it changes the selected cells)")
-@pytest.mark.parametrize("name", ["L2", "L3", "L2/3"])
+@pytest.mark.parametrize("name", ["L2", "L3", "L2/3", "L23"])
 def test_superficial_layer_names_select_the_same_cells_on_both_compilers(name):
     target = {"area": "V2", "layers": [name]}
     assert _rule_pairs("sign_only", _SRC, target) == _rule_pairs("mechanism_aware", _SRC, target)

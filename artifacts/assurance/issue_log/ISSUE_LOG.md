@@ -64,6 +64,10 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   names on both: breaks the documented merged-name tolerance. Any option changes realized edges for some
   existing configuration. Pinned as a strict expected failure in the test file until ruled. Closes when Hamm
   picks and the parity test passes.
+- Open, no ruling needed (parity review 2026-12-01, probed there): `ids` is coerced with `int()` on both
+  compilers, so `ids: [100.7]` selects neuron 100 and `ids: "12"` is read per character; refuse a value that is
+  not an integer, red test first (task-reviewfu (s)). Not probed, read in the code: the mechanism-aware compiler
+  accepts any field of the neuron rows as a key (`x`, `neuron_id`), the sign-only one refuses them.
 
 ### P-076
 
