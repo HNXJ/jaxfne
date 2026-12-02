@@ -26,6 +26,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts._eol import write_text_keep_eol  # noqa: E402
+
 DARK = dict(
     template="plotly_dark",
     paper_bgcolor="#0d1117",
@@ -41,7 +43,7 @@ def _dark(fig, title: str):  # type: ignore[no-untyped-def]
 
 def _write(fig, out_dir: pathlib.Path, name: str) -> int:  # type: ignore[no-untyped-def]
     p = out_dir / name
-    p.write_text(fig.to_html(include_plotlyjs="cdn", full_html=False), encoding="utf-8")
+    write_text_keep_eol(p, fig.to_html(include_plotlyjs="cdn", full_html=False))
     return p.stat().st_size
 
 
@@ -203,7 +205,7 @@ def finalize(out_dir: pathlib.Path, etude: str, title: str, panels: list, extra:
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     manifest.update(extra)
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    write_text_keep_eol(out_dir / "manifest.json", json.dumps(manifest, indent=2))
     # Index page (dark).
     cards = "".join(
         f'<article class="card"><div class="card-header"><h2>{p["panel"]}</h2></div>'
@@ -211,7 +213,8 @@ def finalize(out_dir: pathlib.Path, etude: str, title: str, panels: list, extra:
         f'<a class="btn" href="{p["file"]}" target="_blank" rel="noopener">Open</a></div></article>'
         for p in panels
     )
-    (out_dir / "index.html").write_text(
+    write_text_keep_eol(
+        out_dir / "index.html",
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
         f"<title>{title}</title>"
         "<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:sans-serif;"
@@ -224,7 +227,6 @@ def finalize(out_dir: pathlib.Path, etude: str, title: str, panels: list, extra:
         "text-decoration:none;border-radius:6px}</style></head><body>"
         f"<h1>{title}</h1>"
         f"<div class='grid'>{cards}</div></div></body></html>",
-        encoding="utf-8",
     )
     return manifest
 

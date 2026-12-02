@@ -34,7 +34,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse
 import csv
+import io
 import time
+
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 import numpy as np
 import jax
@@ -218,10 +221,11 @@ def sweep_preset(preset_key: str, overrides: dict, out_csv: Path) -> list[dict]:
 
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     if rows:
-        with open(out_csv, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-            w.writeheader()
-            w.writerows(rows)
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+        write_text_keep_eol(out_csv, buf.getvalue())
         print(f"\n  CSV written: {out_csv}")
 
     return rows
@@ -311,7 +315,7 @@ def write_summary(
         "     grep -n rho_passive jaxfne/hdp_network.py as evidence.",
     ]
 
-    out_path.write_text("\n".join(lines) + "\n")
+    write_text_keep_eol(out_path, "\n".join(lines) + "\n")
     print(f"\nSummary written: {out_path}")
 
 

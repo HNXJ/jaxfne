@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import jaxfne  # noqa: E402
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -65,7 +66,7 @@ def main() -> int:
         res = _plain(res)
         res["_meta"] = {"runner": runner, "jaxfne_version": jaxfne.__version__,
                         "wall_s": round(time.time() - t0, 1)}
-        (OUT / name).write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+        write_text_keep_eol(OUT / name, json.dumps(res, indent=1) + "\n")
         print(key, "->", name, f"{res['_meta']['wall_s']} s", flush=True)
     return 0
 

@@ -20,6 +20,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts._eol import write_text_keep_eol  # noqa: E402
+
 CANONICAL = ROOT / "artifacts" / "control" / "skills"
 # Mirrors are now tool-local outside the repository (e.g., ~/.config/opencode/skills).
 # Keeping the list empty satisfies the "project authority not in tool-specific hidden directory" invariant.
@@ -33,8 +38,7 @@ def sha(p: Path) -> str:
 
 def write_keep_eol(p: Path, text: str) -> None:
     """Write text with the line endings the file already has (CRLF stays CRLF on Linux)."""
-    eol = b"\r\n" if p.exists() and b"\r\n" in p.read_bytes() else b"\n"
-    p.write_bytes(text.encode("utf-8").replace(b"\n", eol))
+    write_text_keep_eol(p, text)
 
 
 def canonical_skills() -> list[Path]:

@@ -17,6 +17,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts._eol import write_text_keep_eol  # noqa: E402
+
 SCRIPTS = Path(__file__).resolve().parent
 DIAG = ROOT / "artifacts/msvc_hdp_diagnostic"
 ETUDE_DIR = ROOT / "artifacts/etudes/bundles/hdp_controllability_reachability"
@@ -267,10 +272,10 @@ def main() -> int:
     metrics = compact_metrics(etude, spec, auth)
     manifest = build_manifest(etude)
 
-    (ETUDE_DIR / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
-    (ETUDE_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    write_text_keep_eol(ETUDE_DIR / "metrics.json", json.dumps(metrics, indent=2) + "\n")
+    write_text_keep_eol(ETUDE_DIR / "manifest.json", json.dumps(manifest, indent=2) + "\n")
     readme = write_readme(manifest)
-    (ETUDE_DIR / "README.md").write_text(readme, encoding="utf-8")
+    write_text_keep_eol(ETUDE_DIR / "README.md", readme)
 
     src_fig = DIAG / "hdp_mvc_etude.png"
     if not src_fig.exists():

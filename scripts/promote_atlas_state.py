@@ -17,7 +17,14 @@ import datetime
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 VALID = ("validated", "canonical")
 
@@ -31,7 +38,6 @@ def _git_head(root: Path) -> str:
 
 
 def promote(d: Path, to: str, reason: str) -> dict:
-    root = Path(__file__).resolve().parents[1]
     manifest_path = d / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     order = {"generated": 0, "validated": 1, "canonical": 2}
@@ -60,10 +66,10 @@ def promote(d: Path, to: str, reason: str) -> dict:
         "to": to,
         "reason": reason.strip(),
         "promoter": "promote_atlas_state.py",
-        "git_head": _git_head(root),
+        "git_head": _git_head(ROOT),
         "utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     })
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    write_text_keep_eol(manifest_path, json.dumps(manifest, indent=2))
     return {"dir": str(d), "state": to, "panels": len(panels)}
 
 

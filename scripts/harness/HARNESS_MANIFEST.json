@@ -3,7 +3,7 @@
   "harness_version": "2.1.0",
   "task_schema_version": 1,
   "scope": "project",
-  "generated_at": "2026-12-01T15:02:56",
+  "generated_at": "2026-12-02T11:27:34",
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
@@ -39,7 +39,7 @@
     "harness_scripts": {
       "sync_skills": {
         "file": "scripts/harness/sync_skills.py",
-        "sha256": "c17aa3a693625e780b8287897a3289f36430e558dd79c634cb327762d8a1e0dc"
+        "sha256": "4fcbde9309f682487bf4a93c2d9ed7a325fab0f707703980ff8d31d51538b80a"
       },
       "check_harness_integrity": {
         "file": "scripts/harness/check_harness_integrity.py",
