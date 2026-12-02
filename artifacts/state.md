@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@191cee26 · 2026-12-01 · O-LAYERS packet complete; handout `artifacts/release/handout_2026-12-01.md`
+Stamp: jaxfne@dev@5573cb12 · 2026-12-01 · O-LAYERS 1a/2a/3a + roadmap/dashboard/stacks landed
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,8 +10,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: 3702887f (clone, CPU, Python 3.14, jax 0.10.2): 8668 passed, 50 skipped, 4 xfailed (the
-  pinned layer-name cases), 0 failed, 9 lanes PASS, rc 0. `git diff 3702887f 191cee26 -- jaxfne/ tests/` is empty.
+- Last broad gate: 5573cb12 (clone, CPU, Python 3.14, jax 0.10.2, xdist=6): 8686 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS, rc 0. `jaxfne/`+`tests/`+`docs/`+`scripts/` current at `5573cb12`.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -19,15 +18,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-8 · PREE · medium · focus: O-LAYERS packet (`task-selectors`). Base `61d2c424`, result `191cee26`.
-  Delta: 9 paper lanes (`observe`, `rc=0`: 538 passed, 14 skipped, 3,030 calls, 528 superficial in
-  `mejias2016`/`potjans2014`, 0 diffs); Pass 2 (`observe` vs `apply`, `capture=1`) on 25 test files (522 passed; 4
-  `[XPASS(strict)]` in `apply`; 339 + serial E4 8 paired) + `mejias2016` (7 paired) + `potjans2014` (21 paired) —
-  edge deltas only in the 4 pinned cases (`+2,205` `L2/3`/`L23`, `-980` `L2`, `-1,225` `L3`; `apply` parity
-  `equal=True`); static out-of-coverage inventory + ranked options (rule + `_interarea_W` + ensemble area).
-  Evidence: `O_LAYERS_DECISION_PACKET_2026-12-01.md`, non-writer review `ACCEPT`, `docs` gate PASS. Failures: none
-  (16 uncaptured IDs `differs=0`). Stacks: packet pinned, `ISSUE_LOG`, `open_stack`, `todo_stack`. Next:
-  `DEFERRED_TO_OWNER` for O-LAYERS; then PREE, medium, Package 11A.
+- B-2026-12-01-9 · PREE · medium · O-LAYERS 1a, 2a, 3a (`33223424`, errors+P-025 `5573cb12`). Shared `_resolve_area_layer_names` / `_filter_positions_by_area_layers` in `connectivity.py` for `_select_indices`, `_interarea_W`, `connect()` `(model_idx, orig_area)`. Red-first 14 fail->293 pass (17 files); 3/3 mutants killed; probe selftest OK + 11 files 182 pass/569 calls/0 diffs; non-writer ACCEPT; broad `5573cb12` PASS.
+- B-2026-12-01-10 · GDSS+PREE · Hydrogen worker (`6b8523f7`). Unified roadmap `0.5.11-0.5.15` (`ocma_jaxfne_0.5.10-0.5.15.md`, `release_plan_0.5.9-0.6.0.md`); updated dashboard `sources.json` (roadmap), `replications.json`, `docs/start/replications.md`; sorted `todo_stack`/`open_stack`; dashboard 105 pass/2 skip, record integrity 281 pinned/0 violations, non-writer ACCEPT.
 
 ## Broken or in flight
 
@@ -42,18 +34,14 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Open decisions for the owner
 
-Canonical rows: `open_stack.md` (O-LAYERS: the layer-name rule; O-0511: goal-text ratification, cut 2's
-preconditions, `Net`/`Config` text; O-FIG05, O-AIDOC, O-GPU, O-1 to O-4, O-6, O-8, O-9 until jomission accepts).
-Also the todo owner queue, task-reviewfu (b), (f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9, §10.3.
+Canonical rows: `open_stack.md` (O-0511: goal-text ratification, cut 2's preconditions, `Net`/`Config` text;
+O-FIG05, O-AIDOC, O-GPU, O-1 to O-4, O-6, O-8, O-9 until jomission accepts).
+Also the todo owner queue, `task-reviewfu` (b), (f), and `artifacts/programme/design/plans/solmind/solmind_0510_plan.md` §9, §10.3.
 
 ## Next
 
-1. O-LAYERS awaits Hamm's ruling (`artifacts/assurance/issue_log/p079_layer_probe/O_LAYERS_DECISION_PACKET_2026-12-01.md`;
-   no selector code before authorization). Ready next: release plan "0.5.11 packages", 11A: `task-reviewfu` (a),
-   (d), (h), (i), (k), (l), (q), (r), (s), `task-p076parity`, `task-annrecurse`, `task-crlfwriters`; `task-filebudget`;
-   `task-pbtransfer` on jomission's reply.
-2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
-   min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
+1. Ready Package 11A (0.5.11): `task-annrecurse`, `task-p076parity`, `task-reviewfu` (s),(h),(k),(a),(c-text),(d),(i),(l),(q),(r), `task-crlfwriters`; `task-0511plan`; `task-filebudget`; `task-pbtransfer` on jomission's reply.
+2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (`PYTEST_XDIST_AUTO_NUM_WORKERS=6` under 96 GB RAM cap, CPU) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
 
