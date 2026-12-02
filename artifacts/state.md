@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@77c2a380 · 2026-12-01 · sealed; handout `artifacts/release/handout_2026-12-01.md`
+Stamp: jaxfne@dev@191cee26 · 2026-12-01 · O-LAYERS packet complete; handout `artifacts/release/handout_2026-12-01.md`
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -11,7 +11,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
 - Last broad gate: 3702887f (clone, CPU, Python 3.14, jax 0.10.2): 8668 passed, 50 skipped, 4 xfailed (the
-  pinned layer-name cases), 0 failed, 9 lanes PASS, rc 0. `git diff 3702887f 77c2a380 -- jaxfne/ tests/` is empty.
+  pinned layer-name cases), 0 failed, 9 lanes PASS, rc 0. `git diff 3702887f 191cee26 -- jaxfne/ tests/` is empty.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -19,16 +19,15 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-01-7 · PREE, ended by the seal · effort medium · focus: impact assessment for O-LAYERS (owner-decision
-  packet). Baseline b4c2a041, result 77c2a380. Verified delta: read-only probe tooling in
-  `artifacts/assurance/issue_log/p079_layer_probe/` (its rule reproduces Hamm's six-row table and the mixed-area
-  case); pass 1 over the whole test tree at 026247e7 (8731 passed, 53 skipped, 4 xfailed): of 1,740 selector calls
-  with a superficial layer name in 25 test files the proposal changes the selected cells in 4, all the pinned
-  cases. Evidence: issue log P-079; logs session-local. Cost: pass 1 took 29 min under load. Failures: the paper
-  lanes were not covered (run stopped at the seal); pass 2 (realized edges) not run; the packet not written.
-  Stack changes: O-LAYERS, P-079 and task-selectors carry the area-local contract and the evidence; handout
-  added. Terminal state: DEFERRED_TO_OWNER for the rule; next team: PREE, medium, finish the packet
-  (task-selectors), then package 11A.
+- B-2026-12-01-8 · PREE · medium · focus: O-LAYERS packet (`task-selectors`). Base `61d2c424`, result `191cee26`.
+  Delta: 9 paper lanes (`observe`, `rc=0`: 538 passed, 14 skipped, 3,030 calls, 528 superficial in
+  `mejias2016`/`potjans2014`, 0 diffs); Pass 2 (`observe` vs `apply`, `capture=1`) on 25 test files (522 passed; 4
+  `[XPASS(strict)]` in `apply`; 339 + serial E4 8 paired) + `mejias2016` (7 paired) + `potjans2014` (21 paired) —
+  edge deltas only in the 4 pinned cases (`+2,205` `L2/3`/`L23`, `-980` `L2`, `-1,225` `L3`; `apply` parity
+  `equal=True`); static out-of-coverage inventory + ranked options (rule + `_interarea_W` + ensemble area).
+  Evidence: `O_LAYERS_DECISION_PACKET_2026-12-01.md`, non-writer review `ACCEPT`, `docs` gate PASS. Failures: none
+  (16 uncaptured IDs `differs=0`). Stacks: packet pinned, `ISSUE_LOG`, `open_stack`, `todo_stack`. Next:
+  `DEFERRED_TO_OWNER` for O-LAYERS; then PREE, medium, Package 11A.
 
 ## Broken or in flight
 
@@ -49,9 +48,10 @@ Also the todo owner queue, task-reviewfu (b), (f), and `artifacts/programme/desi
 
 ## Next
 
-1. Start from the handout. Then task-selectors (the O-LAYERS packet; no selector code before Hamm's
-   authorization); release plan "0.5.11 packages", 11A: task-reviewfu (a), (d), (h), (i), (k), (l), (q), (r),
-   (s), task-p076parity, task-annrecurse, task-crlfwriters; task-filebudget; task-pbtransfer on jomission's reply.
+1. O-LAYERS awaits Hamm's ruling (`artifacts/assurance/issue_log/p079_layer_probe/O_LAYERS_DECISION_PACKET_2026-12-01.md`;
+   no selector code before authorization). Ready next: release plan "0.5.11 packages", 11A: `task-reviewfu` (a),
+   (d), (h), (i), (k), (l), (q), (r), (s), `task-p076parity`, `task-annrecurse`, `task-crlfwriters`; `task-filebudget`;
+   `task-pbtransfer` on jomission's reply.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (CPU, about 15
    min here) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
