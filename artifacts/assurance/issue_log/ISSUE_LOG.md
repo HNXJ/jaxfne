@@ -64,6 +64,21 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   names on both: breaks the documented merged-name tolerance. Any option changes realized edges for some
   existing configuration. Pinned as a strict expected failure in the test file until ruled. Closes when Hamm
   picks and the parity test passes.
+- Layer names, state at the seal of 2026-12-01: recommended Option 1 refined by Hamm's reply to resolve area
+  by area (after the selector's other keys, each anatomical area on its own: a label that exists there selects
+  only itself; an absent superficial name falls back to the superficial labels present there; any other
+  absent name selects nothing). Table given in the reply (labels in the area, selector, match): L2 L3, L2, L2;
+  L2 L3, L2/3, L2 and L3; L2/3, L2, L2/3; L2/3, L3, L2/3; L2 L3 L2/3, L2, L2; L2 L3 L2/3, L2/3, L2/3. Not
+  authorized: the reply asks for an owner-decision packet first. Read-only probe tooling:
+  `p079_layer_probe/` beside this file; its rule reproduces the table and a mixed-area case
+  (`layer_rule_selftest.py`). Measured, observe mode, the whole `tests/` tree at 026247e7 (8731 passed, 53
+  skipped, 4 xfailed): 18,289 selector calls, 14,206 with a layer key, 1,740 with a superficial name in 25
+  test files; the selected cells differ in 4 calls, all the pinned test cases (mechanism-aware `L2/3` and
+  `L23`: 45 cells added in V2 each; sign-only `L2`: 20 removed, `L3`: 25 removed). Apply mode on
+  `tests/test_connections_compiler.py`: the four pinned cases agree across the compilers, the other 49 pass.
+  Not measured: the paper lanes (run stopped at the seal), realized edges (pass 2), configurations no test
+  compiles. Not covered by the contract: inter-column layer maps (`_interarea_W`), which use the same alias
+  function.
 - Open, no ruling needed (parity review 2026-12-01, probed there): `ids` is coerced with `int()` on both
   compilers, so `ids: [100.7]` selects neuron 100 and `ids: "12"` is read per character; refuse a value that is
   not an integer, red test first (task-reviewfu (s)). Not probed, read in the code: the mechanism-aware compiler
