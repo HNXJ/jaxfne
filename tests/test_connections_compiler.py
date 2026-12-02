@@ -4,6 +4,8 @@
 compiles each rule into real edges in the EdgeList, honoring area/layer/cell_type
 selectors, probability, weight, and sign.
 """
+from collections import Counter
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -303,13 +305,104 @@ def test_malformed_ids_are_refused(compiler):
         _compile_rule(compiler, {"ids": ["not-an-id"]}, {"area": "V2"})
 
 
-@pytest.mark.xfail(strict=True, reason="P-079 part 2, layer names: on the sign-only compiler any superficial "
-                   "name (L2, L3, L2/3, L23) selects every superficial layer, on the mechanism-aware one a name "
-                   "selects only itself; which rule holds is Hamm's call (it changes the selected cells)")
 @pytest.mark.parametrize("name", ["L2", "L3", "L2/3", "L23"])
 def test_superficial_layer_names_select_the_same_cells_on_both_compilers(name):
     target = {"area": "V2", "layers": [name]}
     assert _rule_pairs("sign_only", _SRC, target) == _rule_pairs("mechanism_aware", _SRC, target)
+
+
+def _custom_two_area(v2_layers, v1_layers=None):
+    v1_l = v1_layers or {"L1": 10, "L2": 25, "L3": 20, "L4": 10, "L5": 20, "L6": 15}
+    return (
+        jtfne.Configuration()
+        .areas(["V1", "V2"])
+        .population(N=sum(v1_l.values()), neurons=dict(v1_l), name="V1")
+        .population(N=sum(v2_layers.values()), neurons=dict(v2_layers), name="V2")
+    )
+
+
+def _compile_on(compiler, cfg, source, target, *, probability=1.0):
+    c, kw = cfg, {}
+    if compiler == "mechanism_aware":
+        c = c.mechanisms(name="ampa", kind="AMPA", tau_ms=2.0, sign="excitatory")
+        kw = {"mechanism": "ampa", "weight": 0.5, "sign": "excitatory"}
+    c = c.connections(name="r", source=source, target=target, probability=probability, **kw)
+    model, pre, post, w, area, layer, cell = _build(c)
+    circuit = model.cfg.metadata["circuit"]
+    took_mech = _all_connection_rules_declare_resolvable_mechanism(
+        circuit["connections"], circuit.get("mechanisms", [])
+    )
+    assert took_mech == (compiler == "mechanism_aware")
+    return model, pre, post, area, layer, cell
+
+
+@pytest.mark.parametrize("v2_layers, sel_layer, expected_layers", [
+    ({"L2": 12, "L3": 10, "L4": 8}, "L2", {"L2"}),
+    ({"L2": 12, "L3": 10, "L4": 8}, "L2/3", {"L2", "L3"}),
+    ({"L2/3": 18, "L4": 8}, "L2", {"L2/3"}),
+    ({"L2/3": 18, "L4": 8}, "L3", {"L2/3"}),
+    ({"L2": 10, "L3": 10, "L2/3": 10, "L4": 8}, "L2", {"L2"}),
+    ({"L2": 10, "L3": 10, "L2/3": 10, "L4": 8}, "L2/3", {"L2/3"}),
+    ({"L2": 12, "L3": 10, "L4": 8}, "L9", set()),
+    ({"L4": 12, "L5": 10}, "L2/3", set()),
+], ids=[
+    "split_L2_exact", "split_L23_fallback",
+    "merged_L2_fallback", "merged_L3_fallback",
+    "mixed_repr_L2_exact", "mixed_repr_L23_exact",
+    "absent_nonsuperficial_empty", "no_superficial_empty",
+])
+def test_area_local_layer_resolution_table_both_compilers(v2_layers, sel_layer, expected_layers):
+    """Hamm's 6-row table + absent-label contract on both rule compilers (O-LAYERS 1a)."""
+    cfg = _custom_two_area(v2_layers)
+    edges_by_compiler = {}
+    for comp in COMPILERS:
+        _, pre, post, area, layer, _ = _compile_on(comp, cfg, _SRC, {"area": "V2", "layers": [sel_layer]})
+        cross = (area[pre] == "V1") & (area[post] == "V2")
+        assert set(layer[post[cross]]) == expected_layers
+        edges_by_compiler[comp] = Counter(zip(pre[cross].tolist(), post[cross].tolist()))
+    assert edges_by_compiler["sign_only"] == edges_by_compiler["mechanism_aware"]
+
+
+def test_area_local_mixed_areas_without_area_filter_both_compilers():
+    """Mixed areas (split V1 + merged V2) with no ``area`` key resolve area-by-area (O-LAYERS 1a)."""
+    cfg = (
+        jtfne.Configuration()
+        .areas(["V1", "V2"])
+        .population(N=40, neurons={"L2": 15, "L3": 15, "L4": 10}, name="V1")
+        .population(N=30, neurons={"L2/3": 20, "L4": 10}, name="V2")
+        .connectivity(p_connect=0.0)
+    )
+    src = {"area": "V1", "layer": "L4", "cell_type": "E"}
+    tgt = {"layers": ["L2"]}  # spans both V1 (split) and V2 (merged)
+    edges_by_compiler = {}
+    for comp in COMPILERS:
+        _, pre, post, area, layer, _ = _compile_on(comp, cfg, src, tgt)
+        # V1 L4 E -> V1 (split) must hit L2 only (not L3); -> V2 (merged) must hit L2/3.
+        rule_edges = (area[pre] == "V1") & (layer[pre] == "L4")
+        v1_post = rule_edges & (area[post] == "V1")
+        v2_post = rule_edges & (area[post] == "V2")
+        assert set(layer[post[v1_post]]) == {"L2"}
+        assert set(layer[post[v2_post]]) == {"L2/3"}
+        edges_by_compiler[comp] = Counter(zip(pre[rule_edges].tolist(), post[rule_edges].tolist()))
+    assert edges_by_compiler["sign_only"] == edges_by_compiler["mechanism_aware"]
+
+
+@pytest.mark.parametrize("compiler", COMPILERS)
+def test_identical_seed_realized_edge_multiset_parity_on_merged_vs_split_alias(compiler):
+    """Under identical seeds, ``L2/3`` and ``['L2', 'L3']`` realize the exact same edge multiset."""
+    cfg_base = _two_area_base().runtime(seed=7)
+    _, pre_a, post_a, area_a, _, _ = _compile_on(
+        compiler, cfg_base, _SRC, {"area": "V2", "layers": ["L2/3"]}, probability=0.5,
+    )
+    _, pre_b, post_b, area_b, _, _ = _compile_on(
+        compiler, cfg_base, _SRC, {"area": "V2", "layers": ["L2", "L3"]}, probability=0.5,
+    )
+    ca = (area_a[pre_a] == "V1") & (area_a[post_a] == "V2")
+    cb = (area_b[pre_b] == "V1") & (area_b[post_b] == "V2")
+    assert int(ca.sum()) > 0
+    assert Counter(zip(pre_a[ca].tolist(), post_a[ca].tolist())) == Counter(
+        zip(pre_b[cb].tolist(), post_b[cb].tolist())
+    )
 
 
 def test_connections_layer_merged_scheme_tolerant():

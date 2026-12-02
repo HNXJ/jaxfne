@@ -19,6 +19,7 @@ from typing import Any, Mapping, Sequence
 import jax
 import jax.numpy as jnp
 
+from .connectivity import _filter_positions_by_area_layers, _resolve_area_layer_names
 from .emitters import EdgeList, IzhikevichParams, make_edge_list_from_dense
 from ._config import (
     Configuration,
@@ -27,12 +28,10 @@ from ._model import Model
 
 
 def _interarea_layer_set(name: str) -> set[str]:
-    """Resolve a routing layer name to the actual labels it should match.
+    """Legacy unconditional superficial-layer alias set (kept for re-export only).
 
-    Tolerant of the merged 5-layer scheme (``"L2/3"``) and split columns
-    (``"L2"``, ``"L3"``): any superficial name matches all superficial variants,
-    so inter-area feedforward (source L2/3 -> target L4) wires regardless of
-    whether a column declares ``"L2/3"`` or separate ``"L2"``/``"L3"`` layers.
+    Internal callers in ``_interarea_W`` and ``_connection_selector_mask`` now
+    use the shared area-local primitive :func:`jaxfne.connectivity._resolve_area_layer_names`.
     """
     superficial = {"L2", "L3", "L2/3", "L23"}
     return set(superficial) if name in superficial else {name}
@@ -63,8 +62,8 @@ def _interarea_W(
     if l2l:
         pairs = [(str(s), str(t)) for s, t in dict(l2l).items()]
     else:
-        # Anatomical routing. "L2/3" matches both merged and split schemes
-        # (see _interarea_layer_set), so one feedforward pair suffices.
+        # Anatomical routing. "L2/3" resolves area-locally to "L2/3" on merged
+        # columns and "L2"+"L3" on split columns, so one feedforward pair suffices.
         pairs = [("L2/3", "L4"), ("L6", "L1"), ("L6", "L5")]
     p_ff = spec.get("p_feedforward")
     p_ff = 0.3 if p_ff is None else float(p_ff)
@@ -77,9 +76,11 @@ def _interarea_W(
     key = jax.random.PRNGKey(seed + 7777)
     inv_sqrt = 1.0 / jnp.sqrt(jnp.asarray(max(n, 1), dtype=jdtype))
     Wadd = jnp.zeros((n, n), dtype=jdtype)
+    src_present = {str(layer_labels[j]) for j in range(n) if area_labels[j] == src_area}
+    dst_present = {str(layer_labels[i]) for i in range(n) if area_labels[i] == dst_area}
     for src_layer, dst_layer in pairs:
-        src_layers = _interarea_layer_set(src_layer)
-        dst_layers = _interarea_layer_set(dst_layer)
+        src_layers = _resolve_area_layer_names((src_layer,), src_present)
+        dst_layers = _resolve_area_layer_names((dst_layer,), dst_present)
         is_ff = bool(dst_layers & {"L4"})
         p = p_ff if is_ff else p_fb
         if p <= 0.0:
@@ -117,11 +118,14 @@ def _connection_selector_mask(
 ):
     """Boolean neuron mask for a ``.connections()`` source/target selector.
 
-    Recognized keys: ``area`` (exact), ``layer``/``layers`` (tolerant of merged
-    ``"L2/3"`` vs split ``"L2"``/``"L3"`` via :func:`_interarea_layer_set`),
+    Recognized keys: ``area`` (exact), ``layer``/``layers`` (area-local
+    resolution via :func:`jaxfne.connectivity._filter_positions_by_area_layers`:
+    an exact match in an area selects only itself; an absent superficial name
+    falls back to the superficial labels present in that area),
     ``cell_type``/``cell_types``. A missing key means "any" (no constraint). When
     ``model_labels`` is supplied (the :func:`connect` ensemble path), a ``model``
-    key additionally restricts the selection to one member model by integer index.
+    key additionally restricts the selection to one member model by integer index,
+    and area-local layer resolution keys each area by ``(model_idx, area)``.
 
     ``ids`` lists neuron ids (the row index); it combines with the other keys by AND.
     A key whose value is ``None`` counts as absent.
@@ -151,14 +155,6 @@ def _connection_selector_mask(
     area = selector.get("area")
     if area is not None:
         mask &= _np.asarray(area_labels) == str(area)
-    # At most one of each singular/plural pair is declared here (checked above); a None value is absent.
-    layers = selector.get("layers") if "layers" in declared else selector.get("layer")
-    if layers is not None:
-        layers = [layers] if isinstance(layers, str) else list(layers)
-        layer_names: set[str] = set()
-        for lyr in layers:
-            layer_names |= _interarea_layer_set(str(lyr))
-        mask &= _np.isin(_np.asarray(layer_labels), list(layer_names))
     cts = selector.get("cell_types") if "cell_types" in declared else selector.get("cell_type")
     if cts is not None:
         cts = [cts] if isinstance(cts, str) else list(cts)
@@ -169,6 +165,23 @@ def _connection_selector_mask(
     mdl = selector.get("model")
     if mdl is not None and model_labels is not None:
         mask &= _np.asarray(model_labels) == int(mdl)
+
+    # At most one of layer/layers is declared here (checked above); a None value is absent.
+    layers = selector.get("layers") if "layers" in declared else selector.get("layer")
+    if layers is not None:
+        req_layers = [str(layers)] if isinstance(layers, str) else [str(v) for v in layers]
+        cand_pos = _np.flatnonzero(mask).tolist()
+        if cand_pos:
+            cand_areas = (
+                [(int(model_labels[p]), str(area_labels[p])) for p in cand_pos]
+                if model_labels is not None
+                else [str(area_labels[p]) for p in cand_pos]
+            )
+            cand_layers = [str(layer_labels[p]) for p in cand_pos]
+            kept = _filter_positions_by_area_layers(cand_pos, req_layers, cand_areas, cand_layers)
+            mask = _np.zeros(n, dtype=bool)
+            if kept:
+                mask[kept] = True
     return mask
 
 

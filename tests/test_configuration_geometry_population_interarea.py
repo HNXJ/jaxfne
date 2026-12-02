@@ -218,3 +218,69 @@ def test_interarea_probabilities_none_take_the_default_not_zero():
     assert absent.sum() > 0, "fixture must wire at least one feedforward edge"
     assert np.array_equal(none, absent)
     assert zero.sum() == 0.0
+
+
+def test_interarea_w_area_local_split_columns_exact():
+    """O-LAYERS 2a: split V1 -> split V4 with layer_to_layer_map={'L2': 'L3'} matches exact L2 -> L3."""
+    import jax.numpy as jnp
+    from jaxfne._construct_connectivity import _interarea_W
+
+    area = ["V1"] * 30 + ["V4"] * 30
+    layer = (["L2"] * 10 + ["L3"] * 10 + ["L4"] * 10) * 2
+    cell = ["E"] * 60
+    spec = {
+        "source_area": "V1", "target_area": "V4",
+        "layer_to_layer_map": {"L2": "L3"},
+        "p_feedforward": 1.0, "p_feedback": 1.0, "seed": 0,
+    }
+    W = np.asarray(_interarea_W(spec, area, layer, cell, 60, jnp.float32, 0))
+    # post=0..59 (rows), pre=0..59 (cols): V1 L2 is cols 0..9, V4 L3 is rows 40..49
+    nz_post, nz_pre = np.nonzero(W)
+    assert nz_post.size > 0
+    assert set(np.asarray(layer)[nz_pre].tolist()) == {"L2"}
+    assert set(np.asarray(layer)[nz_post].tolist()) == {"L3"}
+
+
+def test_interarea_w_independent_src_dst_fallback_and_mixed_repr():
+    """O-LAYERS 2a: source and destination resolve area-locally and independently."""
+    import jax.numpy as jnp
+    from jaxfne._construct_connectivity import _interarea_W
+
+    # 1. Split V1 (L2, L3, L4) -> Merged V4 (L2/3, L4) with {"L2": "L3"}
+    area1 = ["V1"] * 30 + ["V4"] * 20
+    layer1 = ["L2"] * 10 + ["L3"] * 10 + ["L4"] * 10 + ["L2/3"] * 10 + ["L4"] * 10
+    W1 = np.asarray(_interarea_W(
+        {"source_area": "V1", "target_area": "V4", "layer_to_layer_map": {"L2": "L3"},
+         "p_feedforward": 1.0, "p_feedback": 1.0, "seed": 0},
+        area1, layer1, ["E"] * 50, 50, jnp.float32, 0,
+    ))
+    p1, q1 = np.nonzero(W1)
+    assert p1.size > 0
+    assert set(np.asarray(layer1)[q1].tolist()) == {"L2"}
+    assert set(np.asarray(layer1)[p1].tolist()) == {"L2/3"}
+
+    # 2. Merged V1 (L2/3, L4) -> Split V4 (L2, L3, L4) with {"L2": "L3"}
+    area2 = ["V1"] * 20 + ["V4"] * 30
+    layer2 = ["L2/3"] * 10 + ["L4"] * 10 + ["L2"] * 10 + ["L3"] * 10 + ["L4"] * 10
+    W2 = np.asarray(_interarea_W(
+        {"source_area": "V1", "target_area": "V4", "layer_to_layer_map": {"L2": "L3"},
+         "p_feedforward": 1.0, "p_feedback": 1.0, "seed": 0},
+        area2, layer2, ["E"] * 50, 50, jnp.float32, 0,
+    ))
+    p2, q2 = np.nonzero(W2)
+    assert p2.size > 0
+    assert set(np.asarray(layer2)[q2].tolist()) == {"L2/3"}
+    assert set(np.asarray(layer2)[p2].tolist()) == {"L3"}
+
+    # 3. Mixed representation in both areas: {"L2/3": "L2"} selects exact L2/3 -> exact L2
+    area3 = ["V1"] * 30 + ["V4"] * 30
+    layer3 = (["L2"] * 10 + ["L3"] * 10 + ["L2/3"] * 10) * 2
+    W3 = np.asarray(_interarea_W(
+        {"source_area": "V1", "target_area": "V4", "layer_to_layer_map": {"L2/3": "L2"},
+         "p_feedforward": 1.0, "p_feedback": 1.0, "seed": 0},
+        area3, layer3, ["E"] * 60, 60, jnp.float32, 0,
+    ))
+    p3, q3 = np.nonzero(W3)
+    assert p3.size > 0
+    assert set(np.asarray(layer3)[q3].tolist()) == {"L2/3"}
+    assert set(np.asarray(layer3)[p3].tolist()) == {"L2"}

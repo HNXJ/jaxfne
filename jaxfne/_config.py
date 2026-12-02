@@ -1076,10 +1076,13 @@ class Configuration:
         with ``compiled_n_edges``). ``source``/``target`` are selector mappings over
         ``area``, ``layer``/``layers``, ``cell_type``/``cell_types`` and ``ids``
         (neuron ids); a missing key, or one set to ``None``, means "any", a singular
-        key takes a name or a list, and any other key is refused. On rules without a
-        mechanism a superficial layer name (``"L2"``, ``"L3"``, ``"L2/3"``) selects
-        every superficial layer; on rules whose mechanisms all resolve a layer name
-        selects only itself. ``probability`` is the target edge fraction (1.0 = full, 0.0 = none;
+        key takes a name or a list, and any other key is refused. Both compilers
+        resolve layer names area-locally after the other keys (in ``connect()``
+        ensembles, per ``(model_idx, area)``): a requested label that exists in an
+        area selects only itself there; an absent superficial name (``"L2"``,
+        ``"L3"``, ``"L2/3"``, ``"L23"``) falls back to the superficial labels
+        present there; any other absent name selects nothing. ``probability`` is
+        the target edge fraction (1.0 = full, 0.0 = none;
         default 1.0), and ``sampling`` selects how it is realized. ``"density"``
         (default) keeps each compiler's existing draw: with mechanisms, an exact edge
         count ``round(p*n_pre*n_post)``; without, per-pair Bernoulli up to 4M candidate

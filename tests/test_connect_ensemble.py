@@ -223,3 +223,50 @@ def test_connect_ensemble_metadata_recorded():
     assert meta["n_neurons_total"] == 25
     assert meta["name"] == "vis_hierarchy"
     assert meta["layout"] == "offset_x"
+
+
+def test_connect_mixed_model_area_local_keyed_by_model_and_orig_area():
+    """O-LAYERS 3a: same orig_area 'V1' across two member models resolves independently."""
+    def _col_no_base(name, n, seed, layers):
+        cfg = (
+            jtfne.Configuration()
+            .runtime(duration_ms=40, dt_ms=0.5, seed=seed)
+            .column(name, layers=list(layers), n=n)
+            .cell_types({"E": 0.8, "PV": 0.2})
+            .connectivity(p_connect=0.0)
+            .set_emitter(family="izhikevich")
+            .probes(["spikes", "V_m"])
+        )
+        return jtfne.construct(cfg)
+
+    m0 = _col_no_base("V1", 30, 0, ("L2", "L3", "L4"))
+    m1 = _col_no_base("V1", 20, 1, ("L2/3", "L4"))
+
+    # Target omits "model" and matches orig_area "V1" across both members.
+    ens_l2 = jtfne.connect(
+        m0, m1, namespace=("A", "B"),
+        edges=[dict(source={"model": 0, "area": "V1", "layer": "L4", "cell_type": "E"},
+                    target={"area": "V1", "layers": ["L2"]},
+                    probability=1.0, weight=0.5, sign="excitatory")],
+    )
+    _, _, pre, post, _, model, nt = _unpack(ens_l2)
+    layer = np.asarray([r["layer"] for r in nt])
+    cross_m0 = (model[pre] == 0) & (layer[pre] == "L4") & (model[post] == 0)
+    cross_m1 = (model[pre] == 0) & (layer[pre] == "L4") & (model[post] == 1)
+    assert int(cross_m0.sum()) > 0 and int(cross_m1.sum()) > 0
+    assert set(layer[post[cross_m0]]) == {"L2"}       # m0 split V1: L2 only (not L3)
+    assert set(layer[post[cross_m1]]) == {"L2/3"}     # m1 merged V1: L2/3 fallback
+
+    # Requesting L2/3 hits L2+L3 on m0 and exact L2/3 on m1.
+    ens_l23 = jtfne.connect(
+        m0, m1, namespace=("A", "B"),
+        edges=[dict(source={"model": 0, "area": "V1", "layer": "L4", "cell_type": "E"},
+                    target={"area": "V1", "layers": ["L2/3"]},
+                    probability=1.0, weight=0.5, sign="excitatory")],
+    )
+    _, _, pre2, post2, _, model2, nt2 = _unpack(ens_l23)
+    layer2 = np.asarray([r["layer"] for r in nt2])
+    m0_l23 = (model2[pre2] == 0) & (layer2[pre2] == "L4") & (model2[post2] == 0)
+    m1_l23 = (model2[pre2] == 0) & (layer2[pre2] == "L4") & (model2[post2] == 1)
+    assert set(layer2[post2[m0_l23]]) == {"L2", "L3"}
+    assert set(layer2[post2[m1_l23]]) == {"L2/3"}

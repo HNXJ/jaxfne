@@ -147,7 +147,14 @@ def pytest_configure(config):
             requested = requested_names(selector) if hasattr(selector, "items") else None
             if requested is not None and neurons:
                 base = orig_select(neurons, _without_layer(dict(selector)), allow_empty=True, label=label, _index=_index)
-                area_of = {int(r["neuron_id"]): str(r.get("area")) for r in neurons}
+                area_of = {
+                    int(r["neuron_id"]): (
+                        f"model{int(r['model'])}:{r.get('area')}"
+                        if r.get("model") is not None
+                        else str(r.get("area"))
+                    )
+                    for r in neurons
+                }
                 layer_of = {int(r["neuron_id"]): str(r.get("layer")) for r in neurons}
                 proposed, breakdown = proposed_selection(requested, [int(i) for i in base], area_of, layer_of)
                 try:
@@ -164,8 +171,51 @@ def pytest_configure(config):
             return proposed_ids
         return orig_select(neurons, selector, allow_empty=allow_empty, label=label, _index=_index)
 
+    orig_interarea = cc._interarea_W
+
+    def interarea_w(spec, area_labels, layer_labels, cell_labels, n, jdtype, default_seed):
+        result = orig_interarea(spec, area_labels, layer_labels, cell_labels, n, jdtype, default_seed)
+        try:
+            src_area = str(spec.get("source_area", "V1"))
+            dst_area = str(spec.get("target_area", "V4"))
+            l2l = spec.get("layer_to_layer_map")
+            pairs = (
+                [(str(s), str(t)) for s, t in dict(l2l).items()]
+                if l2l
+                else [("L2/3", "L4"), ("L6", "L1"), ("L6", "L5")]
+            )
+            src_present = {str(layer_labels[j]) for j in range(n) if area_labels[j] == src_area}
+            dst_present = {str(layer_labels[i]) for i in range(n) if area_labels[i] == dst_area}
+            for src_layer, dst_layer in pairs:
+                _STATS["calls"] += 1
+                _STATS["with_layer_key"] += 1
+                if src_layer not in SUPERFICIAL and dst_layer not in SUPERFICIAL:
+                    continue
+                _STATS["with_superficial_name"] += 1
+                src_prop = resolve_in_area([src_layer], src_present)
+                dst_prop = resolve_in_area([dst_layer], dst_present)
+                src_cur = set(SUPERFICIAL) if src_layer in SUPERFICIAL else {src_layer}
+                dst_cur = set(SUPERFICIAL) if dst_layer in SUPERFICIAL else {dst_layer}
+                cur_pre = {j for j in range(n) if area_labels[j] == src_area and layer_labels[j] in src_cur and cell_labels[j] == "E"}
+                prop_pre = {j for j in range(n) if area_labels[j] == src_area and layer_labels[j] in src_prop and cell_labels[j] == "E"}
+                cur_post = {i for i in range(n) if area_labels[i] == dst_area and layer_labels[i] in dst_cur}
+                prop_post = {i for i in range(n) if area_labels[i] == dst_area and layer_labels[i] in dst_prop}
+                # Post-implementation, orig_interarea already implements Option 1; compare against legacy alias.
+                differ = (cur_pre != prop_pre) or (cur_post != prop_post)
+                _write({
+                    "compiler": "interarea_W", "label": f"{src_area}->{dst_area}",
+                    "requested": [src_layer, dst_layer], "mode": _MODE,
+                    "legacy_differs_from_option1": differ,
+                    "differs": False,
+                    "test": _test_id(),
+                })
+        except Exception as exc:
+            _write({"probe_error": repr(exc), "compiler": "interarea_W", "test": _test_id()})
+        return result
+
     cc._connection_selector_mask = mask
     cn._select_indices = select
+    cc._interarea_W = interarea_w
 
     if _CAPTURE:
         def capture(fn_name):
