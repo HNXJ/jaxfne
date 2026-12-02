@@ -118,6 +118,37 @@ def test_operator_inventory_signature_is_python_version_independent():
     )
 
 
+def test_operator_inventory_signature_recurses_into_nested_generics():
+    """Nested generics normalize ForwardRef, Optional/Union, and typing aliases identically across Python versions."""
+    import collections.abc
+    import typing
+
+    inv = _load("inv", "generate_operator_inventory.py")
+
+    def f(mapping, states, dims, arrays):
+        return None
+
+    f.__annotations__ = {
+        "mapping": dict[str, typing.Optional[int]],
+        "states": list[typing.ForwardRef("DynamicState")],
+        "dims": tuple[typing.ForwardRef("int"), ...],
+        "arrays": typing.Dict[str, typing.Optional[typing.ForwardRef("jax.Array")]],
+        "return": typing.Callable[[int, typing.ForwardRef("State")], typing.Optional[typing.ForwardRef("jax.Array")]],
+    }
+    expected = (
+        "(mapping: dict[str, int | None], states: list[DynamicState], dims: tuple[int, ...], "
+        "arrays: dict[str, jax.Array | None]) -> collections.abc.Callable[[int, State], jax.Array | None]"
+    )
+    assert inv._signature(f) == expected
+
+    f.__annotations__["return"] = collections.abc.Callable[
+        [int, typing.ForwardRef("State")], typing.Optional[typing.ForwardRef("jax.Array")]
+    ]
+    assert inv._signature(f) == expected
+    assert inv._ann(typing.Callable[..., typing.Optional[int]]) == "collections.abc.Callable[..., int | None]"
+    assert inv._ann(typing.Annotated[typing.Optional[typing.ForwardRef("State")], "meta"]) == "Annotated[State | None, 'meta']"
+
+
 def test_operator_inventory_is_current():
     """The published inventory equals a fresh render of jaxfne.__all__ (stale at 190 of 209 exports, 2026-11-30)."""
     inv = _load("inv", "generate_operator_inventory.py")
