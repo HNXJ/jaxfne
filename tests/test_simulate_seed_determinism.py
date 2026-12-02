@@ -477,6 +477,62 @@ def test_adex_seed_batch_refuses_plasticity(adex_model):
         simulate_adex_seed_batch(adex_model, sim, [7, 8])
 
 
+_BATCH_UNCONSUMED_RUNTIME_CASES = [
+    ("recurrent_backend", {"recurrent_backend": "dense"}),
+    ("enable_homeostasis", {"enable_homeostasis": True}),
+    (
+        "homeostasis_params",
+        {"homeostasis_params": {**jtfne.RuntimeConfig().homeostasis_params, "k_gain": 2.0}},
+    ),
+    ("synaptic_kernel", {"synaptic_kernel": "receptor_exponential"}),
+    ("vmap", {"vmap": True}),
+    ("vmap", {"vmap": "auto"}),
+    ("jit", {"jit": False}),
+    (
+        "hdp_params",
+        {"enable_hdp": False, "hdp_params": {**jtfne.RuntimeConfig().hdp_params, "alpha": 0.1}},
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "field,rt_kw",
+    _BATCH_UNCONSUMED_RUNTIME_CASES,
+    ids=[f"{f}-{k}" if k != {"vmap": "auto"} else "vmap-auto" for f, k in _BATCH_UNCONSUMED_RUNTIME_CASES],
+)
+def test_adex_seed_batch_refuses_unconsumed_runtime_fields(adex_model, field, rt_kw):
+    rt = {"recurrent_backend": "edge_list", **rt_kw}
+    sim = _r39_adex_sim(runtime=jtfne.RuntimeConfig(**rt))
+    with pytest.raises(ValueError, match=field):
+        simulate_adex_seed_batch(adex_model, sim, [7, 8])
+
+
+@pytest.mark.parametrize(
+    "key,sim_dt,sim_dur",
+    [("dt_ms", 0.2, 10.0), ("duration_ms", 0.1, 20.0)],
+)
+def test_adex_seed_batch_refuses_conflicting_cfg_metadata(key, sim_dt, sim_dur):
+    cfg = (
+        jtfne.Configuration()
+        .runtime(dt_ms=0.1, duration_ms=10.0)
+        .network(name="adex_meta", n=20, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="adex", adex_decay="exp", adex_step_order="default")
+        .mechanisms(name="ampa", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+        .connections(
+            name="e_e", source={"cell_type": "E"}, target={"cell_type": "E"},
+            probability=0.2, weight=0.5, mechanism="ampa", delay_ms=1.0, sampling="bernoulli",
+        )
+        .connectivity(edge_seed=11)
+    )
+    model = jtfne.construct(cfg)
+    sim = jtfne.Simulation(
+        duration_ms=sim_dur, dt_ms=sim_dt,
+        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+    )
+    with pytest.raises(ValueError, match=key):
+        simulate_adex_seed_batch(model, sim, [7, 8])
+
+
 # --- LIF: seed parity ----------------------------------------------------------------------
 
 def test_lif_seed_batch_rows_match_serial_runs(lif_model):
@@ -579,6 +635,35 @@ def test_lif_seed_batch_refuses_non_whole_step_inhibition():
     model = _r39_lif_model(_lif_tensor({"rounds": 1, "resolution": "event_order"}))
     with pytest.raises(ValueError, match="not realized for local_inhibition resolution"):
         simulate_lif_seed_batch(model, _r39_lif_sim(), [11, 12])
+
+
+@pytest.mark.parametrize(
+    "field,rt_kw",
+    _BATCH_UNCONSUMED_RUNTIME_CASES,
+    ids=[f"{f}-{k}" if k != {"vmap": "auto"} else "vmap-auto" for f, k in _BATCH_UNCONSUMED_RUNTIME_CASES],
+)
+def test_lif_seed_batch_refuses_unconsumed_runtime_fields(lif_model, field, rt_kw):
+    rt = {"recurrent_backend": "edge_list", **rt_kw}
+    sim = _r39_lif_sim(runtime=jtfne.RuntimeConfig(**rt))
+    with pytest.raises(ValueError, match=field):
+        simulate_lif_seed_batch(lif_model, sim, [11, 12])
+
+
+@pytest.mark.parametrize(
+    "field,kw",
+    [
+        ("silence", {"silence": {"fractions": {"E": 0.5}, "seed": 0}}),
+        ("replace", {"replace": {"fractions": {"E": 0.5}, "rate_hz": {"E": 5.0}, "seed": 0}}),
+        (
+            "edge_gain",
+            {"edge_gain": {"pre": "E", "post": "E", "schedule": np.ones(int(round(LIF_DUR_MS / LIF_DT_MS))) * 0.5}},
+        ),
+        ("ablation", {"ablation": "E_silence"}),
+    ],
+)
+def test_lif_seed_batch_refuses_unconsumed_simulation_interventions(lif_model, field, kw):
+    with pytest.raises(ValueError, match=field):
+        simulate_lif_seed_batch(lif_model, _r39_lif_sim(**kw), [11, 12])
 
 
 # ---- F5 equivalence: T-F5-adex (0.75) and T-F5-lif (0.75); split ruled 2026-11-28 ----

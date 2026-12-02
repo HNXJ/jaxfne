@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2575 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2582 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -563,10 +563,17 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_batch runs the default Izhikevich update order; izhikevich_update_order={...} is realized b` |
 | `ValueError` | `seeds must be a non-empty sequence of int seeds; got {...}` |
 | `ValueError` | `seeds must be a non-empty sequence of int seeds; got {...}` |
+| `ValueError` | `RuntimeConfig(recurrent_backend={...}) is not realized on {...}: seed-batch routes execute edge_list` |
+| `ValueError` | `RuntimeConfig(enable_homeostasis=True) is not realized on {...}: leave enable_homeostasis False` |
+| `ValueError` | `RuntimeConfig(homeostasis_params=...) is not realized on {...}: leave homeostasis_params at its defa` |
+| `ValueError` | `RuntimeConfig(synaptic_kernel={...}) is not realized on {...}: leave synaptic_kernel='exponential'` |
+| `ValueError` | `RuntimeConfig(vmap={...}) is not realized on {...}: seed-batch routes compile one lax.map batch dire` |
+| `ValueError` | `RuntimeConfig(jit=False) is not realized on {...}: seed-batch routes execute compiled jax.jit(lax.ma` |
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
 | `ValueError` | `simulate_adex_seed_batch does not consume Simulation.seed (got {...}); per-member seeds ride poisson` |
 | `ValueError` | `simulate_adex_seed_batch is not realized for plasticity on the adex family: enable_hdp would be sile` |
 | `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
+| `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
 | `ValueError` | `simulate_lif_seed_batch is only realized for emitter family 'lif'; got {...}` |
 | `ValueError` | `simulate_lif_seed_batch does not consume Simulation.seed (got {...}); per-member seeds are the seeds` |
 | `ValueError` | `simulate_lif_seed_batch is not realized for local_inhibition resolution {...}; run event replay thro` |

@@ -3901,6 +3901,41 @@ def _checked_batch_seeds(seeds: Any) -> list[int]:
     return [int(s) for s in raw]
 
 
+def _refuse_seed_batch_runtime(runtime_cfg: RuntimeConfig, route: str) -> None:
+    """Refuse RuntimeConfig fields not realized on the seed-batch routes, while preserving bfloat16/seed/hdp contracts."""
+    requested_backend = getattr(runtime_cfg, "recurrent_backend", None)
+    if requested_backend not in (None, "auto", "edge_list"):
+        raise ValueError(
+            f"RuntimeConfig(recurrent_backend={requested_backend!r}) is not realized on {route}: "
+            "seed-batch routes execute edge_list kernels only"
+        )
+    if bool(getattr(runtime_cfg, "enable_homeostasis", False)):
+        raise ValueError(
+            f"RuntimeConfig(enable_homeostasis=True) is not realized on {route}: leave enable_homeostasis False"
+        )
+    default_hom = RuntimeConfig.__dataclass_fields__["homeostasis_params"].default_factory()
+    if dict(getattr(runtime_cfg, "homeostasis_params", None) or {}) != default_hom:
+        raise ValueError(
+            f"RuntimeConfig(homeostasis_params=...) is not realized on {route}: leave homeostasis_params at its default"
+        )
+    syn_kernel = str(getattr(runtime_cfg, "synaptic_kernel", "exponential"))
+    if syn_kernel != "exponential":
+        raise ValueError(
+            f"RuntimeConfig(synaptic_kernel={syn_kernel!r}) is not realized on {route}: leave synaptic_kernel='exponential'"
+        )
+    vmap_val = getattr(runtime_cfg, "vmap", False)
+    if str(vmap_val).lower() not in {"false", "0"}:
+        raise ValueError(
+            f"RuntimeConfig(vmap={vmap_val!r}) is not realized on {route}: seed-batch routes compile one lax.map batch directly; leave vmap=False"
+        )
+    jit_val = getattr(runtime_cfg, "jit", "auto")
+    if str(jit_val).lower() in {"false", "0"}:
+        raise ValueError(
+            f"RuntimeConfig(jit=False) is not realized on {route}: seed-batch routes execute compiled jax.jit(lax.map); leave jit='auto' or True"
+        )
+    _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route=route)
+
+
 def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[str, Any]:
     """Run one compiled AdEx seed batch; member i is keyed PRNGKey(seeds[i]).
 
@@ -3945,6 +3980,14 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             raise ValueError(
                 f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
                 "run serial simulate() instead"
+            )
+    _refuse_seed_batch_runtime(runtime_cfg, "simulate_adex_seed_batch")
+    for _meta_key, _want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
+        _have = self.cfg.metadata.get(_meta_key)
+        if _have is not None and float(_have) != float(_want):
+            raise ValueError(
+                f"runtime({_meta_key}={_have!r}) conflicts with Simulation({_meta_key}={_want!r}): "
+                f"set {_meta_key} on Simulation only"
             )
     kernel_kwargs = adex_kernel_args(self, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_adex_seed_batch (emitter family 'adex')")
@@ -4022,7 +4065,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     ride this output. continuation is not realized here either: continue through
     serial ``simulate``.
     """
-    from ._construct_lif import lif_edge_arrays
+    from ._construct_lif import lif_edge_arrays, refuse_lif_simulation
     from .emitters_lif import simulate_lif_edge
 
     if not isinstance(self.params["emitter"], LIFNetworkParams):
@@ -4041,6 +4084,11 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     runtime_cfg = sim.resolved_runtime
     _refuse_surrogate(runtime_cfg, "simulate_lif_seed_batch")
     _refuse_event_delivery(runtime_cfg, "simulate_lif_seed_batch")
+    _refuse_silence_family(self, sim)
+    _refuse_replace_family(self, sim)
+    _refuse_edge_gain_family(self, sim)
+    _refuse_seed_batch_runtime(runtime_cfg, "simulate_lif_seed_batch")
+    refuse_lif_simulation(sim, runtime_cfg)
     dtype = runtime_cfg.jnp_compute_dtype
     emitter: LIFNetworkParams = self.params["emitter"]
     edges = lif_edge_arrays(self)
