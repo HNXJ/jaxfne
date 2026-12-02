@@ -750,6 +750,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson_drive target {...} resolves to no neurons (area={...}, layer={...}, cell_type={...}); refusi` |
 | `ValueError` | `poisson_drive target {...} resolves to no neurons (area={...}, layer={...}, cell_type={...}); refusi` |
 | `ValueError` | `poisson_drive target {...} is not implemented; only 'all' (every neuron) is supported` |
+| `ValueError` | `poisson_drive target_indices={...} must be a sequence of integer neuron indices` |
+| `ValueError` | `poisson_drive target_indices holds {...}: entries must be integer neuron indices` |
+| `ValueError` | `poisson_drive target_indices holds {...}: entries must be integer neuron indices` |
+| `ValueError` | `poisson_drive target_indices holds {...}: entries must be integer neuron indices` |
+| `ValueError` | `poisson_drive target_indices holds {...}: index out of range for n_neurons={...}` |
+| `ValueError` | `poisson_drive target_indices is empty; refusing a targeted drive that would reach no neuron` |
 | `ValueError` | `poisson_drive target {...} must be 'all' or an (area, layer, cell_type) triple of strings` |
 | `ValueError` | `poisson_drive target {...} is an (area, layer, cell_type) triple: pass target_indices resolved from ` |
 | `ValueError` | `poisson_drive target {...} is not implemented; only 'all' (every neuron) is supported` |
@@ -757,12 +763,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson_drive counts={...} must be a positive integer` |
 | `ValueError` | `poisson_drive rate_hz={...} must be >= 0` |
 | `ValueError` | `poisson_drive rate_hz * dt_ms / 1000 exceeds 1, one event per step at most; lower dt_ms or rate_hz` |
-| `ValueError` | `poisson_drive target_indices={...} must be a sequence of integer neuron indices` |
-| `ValueError` | `poisson_drive target_indices holds {...}: entries must be integer neuron indices` |
-| `ValueError` | `poisson_drive target_indices holds {...}: entries must be integer neuron indices` |
-| `ValueError` | `poisson_drive target_indices holds {...}: entries must be integer neuron indices` |
-| `ValueError` | `poisson_drive target_indices holds {...}: index out of range for n_neurons={...}` |
-| `ValueError` | `poisson_drive target_indices is empty; refusing a targeted drive that would reach no neuron` |
 | `ValueError` | `target_indices out of bounds: min={...}, max={...}, n_neurons={...}` |
 | `ValueError` | `SpikeTrainInput n_neurons={...} must be a positive integer` |
 | `ValueError` | `SpikeTrainInput n_neurons={...} must be a positive integer` |
