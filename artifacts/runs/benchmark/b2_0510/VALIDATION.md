@@ -26,3 +26,11 @@ Receipts: this directory at a57b714f. Run of 28c8f4d1, resumed at bba23e67 under
 6. **The stopped cell was rerun.** `stopped/M1_N1000_float32_cpu_B1_reduced.json` stopped at 65.3 s against 60.3 s under load 14.5-20.9 (`run.log`); Hamm's O-B2STOP ruling (2026-11-30) resumed at that cell; the scored copy ran 36.0 s at load 0.26. The rerun was conditional on the stop; the stopped receipt is kept, not scored, outside both manifests.
 
 Throughput falls with N (M1 f32: 4.6e6, 1.9e6, 4.7e5 neuron-steps/s at N = 1e2, 1e3, 1e4); f32 and f64 rates differ by about 7% at most among the rows checked (M1 N1e4 5.51 vs 5.14 Hz).
+
+## B1 Claim Discipline: Target Declaration, `CV_ISI` & Synchrony (2026-12-02)
+
+- **Baseline Brian2 codegen target:** `brian2-numpy` (`brian2.prefs.codegen.target = "numpy"`, `b1_brian2.py:321,334`; `0` unqualified `"faster than Brian2"` claims in `docs/`, `README.md`, or `artifacts/runs/benchmark/`).
+- **Spiking statistics beside the 20% rate check (`N = 1000`, `seeds 1..5`, `[200, 1000] ms` steady window, `M1_DIAGNOSTICS_2026-12-02.md`):**
+  - **M1:** `jaxfne` (`f32`) `rate = 3.585 Hz`, `CV_ISI = 0.400`, `FF(1/5 ms) = 1.155 / 2.039`, `chi = 0.0507`; `brian2-numpy` (`f64`) `rate = 3.809 Hz`, `CV_ISI = 0.396`, `FF = 1.170 / 2.108`, `chi = 0.0517`; `nest 3.10.0` (`f64`) `rate = 3.768 Hz`, `CV_ISI = 0.405`, `FF = 1.278 / 2.230`, `chi = 0.0533`.
+  - **M2:** `jaxfne` (`f32`) `rate = 6.363 Hz`, `CV_ISI = 0.409`, `FF = 0.990 / 1.192`, `chi = 0.0382`; `brian2-numpy` (`f64`, build-seed noise replay `b1_brian2.py:287`) `rate = 6.463 Hz`, `CV_ISI = 0.426`, `FF = 1.076 / 1.322`, `chi = 0.0401`; `nest 3.10.0` (`f64`) `rate = 6.455 Hz`, `CV_ISI = 0.419`, `FF = 1.016 / 1.265`, `chi = 0.0393`.
+- **Full diagnostics & Siegert/LIF profiling:** `artifacts/runs/benchmark/b2_0510/M1_DIAGNOSTICS_2026-12-02.md`.

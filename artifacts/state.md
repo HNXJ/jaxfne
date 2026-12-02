@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@54d1e672 · 2026-12-02 · Block B-2026-12-02-3 closed (`task-adexbatchallow`, 11A receipt, class-7 audit; broad PASS)
+Stamp: jaxfne@dev@54d1e672 · 2026-12-02 · Block B-2026-12-02-4 closed (`(e)`, `task-m1siegert`, `task-m1prof`, `task-0511plan`; code/test broad PASS at `54d1e672`)
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -18,8 +18,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-02-2 · PREE+GDSS · worker (`ca8bf8ab`) + coordinator (`268f343c`, `101555a7`). Closed `task-crlfwriters` (`scripts/_eol.py`, 14 scripts, 53 pass in 5 CRLF/script files), `task-reviewfu` `(a),(d),(i),(l),(q),(r)` + `REVIEW_NAVIGATION` (`268f343c`), and `simulate_adex_seed_batch` refusal precedence/scope (`101555a7`, 5/5 `ca8bf8ab`-failure regressions pass); `(r)` compile-cache (`1abcb8b0`->`101555a7`): compiles `5->1`, calls 2-5 `2.97s->1.17s`, total `3.52s->1.72s`, tracemalloc peak `1.90->1.42 MiB`, RSS `945.9->848.8 MiB`; `errors.md` 2575 sites; broad `101555a7` PASS (`artifacts/release/p11a_closeout_receipt_2026-12-02.md`).
-- B-2026-12-02-3 · PREE+GDSS · `54d1e672`. Pinned `artifacts/release/p11a_closeout_receipt_2026-12-02.md` (`283` pinned, `(r)` cache & `64`-skip CPU audit); closed `task-adexbatchallow` (`_refuse_seed_batch_runtime`, AdEx `cfg.metadata`, LIF interventions & `refuse_lif_simulation`, `22` red-first -> `484` target pass, `errors.md` `2582` sites); completed `task-filebudget` class-7 audit (`21/23` `matrices_055`, `5/7` `viewers` unreferenced); non-writer ACCEPT; broad `54d1e672` PASS.
+- B-2026-12-02-3 · PREE+GDSS · `54d1e672`. Pinned `artifacts/release/p11a_closeout_receipt_2026-12-02.md` (`283` pinned, 11A `101555a7` broad PASS, `(r)` cache & `64`-skip CPU audit); closed `task-adexbatchallow` (`22` red-first -> `484` target pass, `errors.md` `2582` sites); completed `task-filebudget` class-7 audit (`21/23` `matrices_055`, `5/7` `viewers` unreferenced); broad `54d1e672` PASS.
+- B-2026-12-02-4 · PREE · Numerical & `11C` planning (`artifacts/runs/benchmark/b2_0510/M1_DIAGNOSTICS_2026-12-02.md`, `284` pinned). Closed `task-reviewfu (e)` (`brian2-numpy` target, M1/M2 `CV_ISI` `~0.40–0.43` & `chi` `~0.04–0.06` in `VALIDATION.md`), `task-m1siegert` (zero refractory bug: `jaxfne`/`brian2` `20` steps `2.0 ms`, NEST `21` steps `2.1 ms`; `12%` M1 gap = `~6–8%` `[0,200] ms` burn-in + `~1–3%` replacement + discrete-dt/sampling variance), `task-m1prof` (`O(E)` confirmed: `0.00->58.90 Hz` kernel flat `2.64->2.62 s`; `99.1%`/`99.9%` in `ring`+`_seg_sum`; skipping `n_net` saves `54.4%` at `1e3` / `21.1%` at `1e4`), and `task-0511plan` (`8` `11C` rows).
 
 ## Broken or in flight
 
@@ -40,7 +40,7 @@ Also the todo owner queue, `task-reviewfu` (b), (f), and `artifacts/programme/de
 
 ## Next
 
-1. Ready 0.5.11: `task-reviewfu` `(e)`, `task-m1siegert`, `task-m1prof`, `task-0511plan` (C1/C2/C9/F8/S15 rows), `task-pbtransfer` on jomission's reply; Hamm queue: `O-0511` (`task-filebudget` cut 2 / class 7), `task-reviewfu` `(c)` `Net`/`Config`.
+1. GDSS file-budget cleanup (`O-0511` class 7 `26` unreferenced files after provenance/external-consumer check) & `task-pbtransfer` on jomission reply; `0.5.12`/`0.5.13` `11C`/`11D`/`11F` rows; Hamm queue: `O-0511` cut 2 / goal / `Net`/`Config` text, `O-GPU`.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` at HEAD (`PYTEST_XDIST_AUTO_NUM_WORKERS=6` under 96 GB RAM cap, CPU) at 0 failed, and an outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

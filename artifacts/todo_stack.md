@@ -14,21 +14,9 @@ long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_
 
 Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling (`11A`, `11B`, fast `11E` diagnostics, and `task-pbtransfer` cleanup).
 
-- task-0511plan [A] Translate the 0.5.11+ scope into rows with closing checks: one row per open checklist item
-  (C1, C2, C9-C12) and figure (F8, S15) of `programme/design/plans/arxiv_paper_plan.md`, each naming its
-  script or gate, plus the Stage 2 gap rows still open there. The fifteen-stage table of that plan is the
-  authoritative manuscript workflow (Hamm 2026-11-22): each row maps to its open stage. The paper checklist ids
-  are not the release-plan package ids: T-C1 is package C1, the augmentation study (paper checklist C7). Existing
-  checkers to start from: `scripts/check_manuscript_claims.py`, `check_claim_ledger_055.py`, `build_manuscript.py`.
-  The plan goes to a non-writer for review before any row runs. No new plan file. Closes when: every open
-  checklist item and figure names a todo row here and `artifacts_check.py` reads no major. Blocked by: none.
-  2026-12-01: packages 11A-11H, proposed goal edits, and `artifacts/` survey (cuts 1-6) drafted in
-  `release_plan_0.5.9-0.6.0.md` and ruled in `O-0511` (except goal edits); cuts 1 and 3 done; roadmap unified
-  through `0.5.15` across both roadmap docs, dashboard, and stacks (`B-2026-12-01-10`). Left: per-item rows for
-  C1, C2, C9, F8, S15 (`11C` in `0.5.13`).
-
-- task-reviewfu [A] (11A for (c) Net/Config; fast 11E for (e); 11C / 0.5.13 for (b),(f); closed 2026-12-01: (h),(k),(s);
-  closed 2026-12-02: (a),(d),(i),(l),(q),(r), plus REVIEW_NAVIGATION in (c), while neuronal_tensor.py:89-94 already routes `lif`;
+- task-reviewfu [A] (11A for (c) Net/Config; 11C / 0.5.13 for (b),(f); closed 2026-12-01: (h),(k),(s);
+  closed 2026-12-02: (a),(d),(e),(i),(l),(q),(r), plus REVIEW_NAVIGATION in (c); `(e)` closed with `brian2-numpy`
+  target declaration + M1/M2 `CV_ISI` & synchrony table in `VALIDATION.md` & `M1_DIAGNOSTICS_2026-12-02.md`;
   deep reviews 2026-11-30, Opus fallback and Gemini Neon, at 3d06e116; findings checked against the code before
   recording; fixed in 0.5.10 by Hamm's ruling: the stale compile cache and the `int(ms / dt)` step truncation).
   Open, each with its closing check: (b) [0.5.13 / 11C] claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05
@@ -36,39 +24,11 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   CL-22/CL-26 on one realized network with the P-048 default flip; CL-24 against P-BALANCED passing: qualify or
   re-status each (Hamm's call), closes when a check lists 0 SUPPORTED rows without a reproduced-at SHA; (c) stale
   text: `Net`/`Config` still exported (`jaxfne/public_surface.py:114-115`), closes on Hamm's O-0511 deprecation wording;
-  (e) [fast 11E] B1 claim discipline: Brian2 runs its `numpy` target (`artifacts/runs/benchmark/b1/b1_brian2.py:321`)
-  and the prereg names none, so no 'faster than Brian2' text without a declared target; report CV_ISI and synchrony
-  beside the 20% rate check: closes when the B1 report states the target and both statistics; (f) [0.5.13 / 11C]
+  (f) [0.5.13 / 11C]
   digest: claim ledger schema v2 (paper_section, reproduced_at, at_head, controls, verdict_history) with one
   generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Closes when:
-  (c) passes after O-0511 ruling, (e) closes in 11E, and (b),(f) close in 0.5.13. Blocked by: (b), (c), (f) on Hamm;
-  (e) none. Source reports were session scratch (not kept); this row is the record.
-
-- task-m1siegert [A] (fast 11E diagnostic; carried from P-078, resolved 2026-12-01): jaxfne M1 N = 1e3 (3.35 Hz)
-  sits 12% below the Siegert self-consistent rate (3.82 Hz) and 7.6% below fixed Brian2; cause unknown (refractory
-  handling ruled out, `jaxfne/emitters_lif.py:340-344`). Wiring differs between the tools (read 2026-12-01):
-  jaxfne's `fixed_indegree` draws distinct partners without replacement (`jaxfne/connectivity.py:680-694`;
-  `brunel2000_api.py:152`), the Brian2 port draws with replacement (`b1_brian2.py:221`, `rng.choice`) and the
-  NEST port allows multapses and autapses (`b1_nest.py:174-187`). Hypothesis from the plan review, effect not
-  measured: duplicate edges raise the recurrent input variance by about C/N = 10% and with it the rate; a second
-  candidate is the 1 s window from V = 0 with no burn-in. Discriminating run: one exported edge list, without and
-  then with replacement, 5 build seeds, the same list in jaxfne and Brian2, rate on [200, 1000] ms, plus a w = 0
-  drive-only run. Closes when: the external-drive-only jaxfne rate is compared with the numpy discrete-process
-  model (3.39 Hz) and a one-neuron refractory-duration parity check against NEST and Brian2 names the cause or
-  records it unknown. Blocked by: none.
-
-- task-m1prof [A] (fast 11E diagnostic; amendment 6 assessment, Hamm 2026-11-30): profile M1 LIF's synaptic path
-  before any optimization. Observed (CPU, f32, B 1, full): median 5.3 s per 1 s run at N = 1e3 (range 5.0-7.8 s,
-  scored receipt `M1_N1000_float32_cpu_B1_full.json`); 22.4 s per 100 ms run at N = 1e4, mean E rate 2.93 Hz,
-  compile 49 s (unscored cell, `/mnt/e/benchmarks/jaxfne_b2_0510_diag_28c8f4d1/`), extrapolated to ~224 s per 1 s
-  (assumed linear in steps), ~42x for 10x N; dense O(N^2) work per step is inferred, not shown. Falsifier
-  (corrected 2026-11-30 after the Opus review: at fixed p, synapse count and spikes x fan-out both scale as N^2,
-  so N alone cannot separate them): at fixed N = 1e3, sweep in-degree (x0.5, x2) and rate (eta); per-step time
-  that follows edge count and not rate supports the all-edges path, time that follows rate rejects it. Candidate
-  repair (both reviews): spike-driven delivery, e.g. the AdEx tiered CSR `_event_delivery`
-  (`jaxfne/emitters_adex.py:746-829`), and skipping the `n_net` segment sum when `eta_rp_mV == delta_sra_mV == 0`
-  (`jaxfne/emitters_lif.py:3127-3130`). Closes when: a profile receipt (per-op time at N = 1e3 and 1e4) names the
-  dominant op. Blocked by: none.
+  (c) passes after O-0511 ruling and (b),(f) close in 0.5.13. Blocked by: Hamm (b, c, f). Source reports were session
+  scratch (not kept); this row is the record.
 
 - task-filebudget [H] (11B) File-count budget: `budget_files` 2988, tree 2706 files after cuts 1 and 3
   (`scripts/check_tree_size.py`, 2026-12-01), `budget_bytes` 96.4 MB; goal proposed for 0.5.11: at most
@@ -195,6 +155,42 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): Pac
 - task-receipts [A] (11C; T-106) Receipt durability: copy or hash-anchor each scored lane's receipts in a tracked
   location (Brunel's are on C:). Closes when: each scored G3 record names a tracked receipt path or sha256 that
   resolves. Blocked by: none.
+
+- task-c1-claims [A then H] (11C; checklist C1, Stage 1) Alignment: reconcile every manuscript claim and status tier
+  in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py` and
+  `scripts/check_claim_ledger_055.py` report `0` orphan or unsupported SUPPORTED rows at a pinned SHA (with
+  `task-reviewfu` `(b)`/`(f)` resolved). Blocked by: none (schema/re-status calls on Hamm).
+
+- task-c2-refreeze [A] (11C; checklist C2, Stage 12) Refreeze manuscript figures at the paper tag so every figure
+  regenerates from a clean checkout via one command. Closes when: frozen figure manifest regenerates cleanly via
+  `scripts/build_manuscript.py` / per-figure build scripts and `scripts/check_record_integrity.py --check` passes
+  with `0` violations. Blocked by: none.
+
+- task-c9-repro [A] (11C; checklist C9, Stage 3) Reproducibility package: verify lock file, Zenodo DOI, licence, and
+  data/code availability statement alongside fresh-clone regeneration. Closes when: all reproducibility artifacts
+  exist and clean-clone figure build passes. Blocked by: task-c2-refreeze.
+
+- task-c10-manuscript [A] (11C; checklist C10, Stage 13) Manuscript currency, Crossref DOIs in
+  `docs/reference/references.md`, and print-size visual-style figure audit. Closes when: `scripts/build_manuscript.py`,
+  `scripts/jdna_visual_review.py`, and DOI/docs gates pass (`0` violations). Blocked by: task-c1-claims, task-c2-refreeze.
+
+- task-c11-review [A then H] (11C; checklist C11, Stage 14) Independent science review: second reviewer then external
+  reader on frozen manuscript/figures. Closes when: all findings fixed or recorded with non-writer `VERDICT: ACCEPT`.
+  Blocked by: task-c10-manuscript.
+
+- task-c12-arxiv [A then H] (11C; checklist C12, Stage 15) arXiv mechanics: build on arXiv TeX Live, verify category,
+  endorsement, and ancillary files. Closes when: `scripts/build_manuscript.py` preview builds cleanly for arXiv
+  with `C1-C12 = 100` and Hamm authorizes submission. Blocked by: task-c9-repro, task-c11-review.
+
+- task-f8-alignment [A] (11C; main figure F8 / checklist C8, Stage 10) Build Figure F8 (claim coverage by status
+  tier and fit-to-data summary across the replication set) directly from the claim ledger and
+  `dashboard/data/replications.json`. Closes when: `scripts/build_dashboard_data.py --check` and
+  `scripts/build_dashboard_figures.py --check` pass and F8 matches dashboard data. Blocked by: task-c1-claims.
+
+- task-s15-negatives [A] (11C; supp figure S15 / checklist C8, Stage 10) Build Supplementary Figure S15 (negative
+  and unresolved registered results: traveling waves, `NO_ADAPTATION`, closed loop) aligned with F8 and dashboard
+  data. Closes when: S15 regenerates cleanly from pinned records and `scripts/check_replications.py --check` passes.
+  Blocked by: task-f8-alignment.
 
 ### Package 11G — Manuscript, figures & submission
 
