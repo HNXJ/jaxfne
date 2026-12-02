@@ -1139,6 +1139,100 @@ def resolve_poisson_drive_target(model, target) -> Optional[list[int]]:
     )
 
 
+def _poisson_drive_core(
+    key: jax.Array,
+    amplitude: Any,
+    *,
+    n_steps: int,
+    n_neurons: int,
+    counts: int,
+    prob: float,
+) -> jax.Array:
+    """Draw Bernoulli/Binomial Poisson drive and scale to float32 current."""
+    if counts == 1:
+        events = jax.random.bernoulli(key, p=prob, shape=(n_steps, n_neurons))
+    else:
+        events = jax.random.binomial(key, n=counts, p=prob, shape=(n_steps, n_neurons))
+    return jnp.asarray(events, dtype=jnp.float32) * amplitude
+
+
+def _poisson_drive_masked_core(
+    key: jax.Array,
+    amplitude: Any,
+    idx: jax.Array,
+    *,
+    n_steps: int,
+    n_neurons: int,
+    counts: int,
+    prob: float,
+) -> jax.Array:
+    """Draw Poisson drive and zero columns outside ``idx``."""
+    full = _poisson_drive_core(
+        key,
+        amplitude,
+        n_steps=n_steps,
+        n_neurons=n_neurons,
+        counts=counts,
+        prob=prob,
+    )
+    keep = jnp.zeros((n_neurons,), dtype=jnp.float32).at[idx].set(1.0)
+    return full * keep[None, :]
+
+
+# Keep prob and counts static so JAX's inline _binomial constant-folds its
+# inversion-vs-BTRS branch selection instead of evaluating both branches.
+_poisson_drive_jit = jax.jit(
+    _poisson_drive_core,
+    static_argnames=("n_steps", "n_neurons", "counts", "prob"),
+)
+_poisson_drive_masked_jit = jax.jit(
+    _poisson_drive_masked_core,
+    static_argnames=("n_steps", "n_neurons", "counts", "prob"),
+)
+
+
+def _validate_poisson_target_indices(target_indices: Any, n_neurons: int) -> list[int]:
+    """Validate and normalize integer neuron indices for targeted Poisson drive."""
+    try:
+        entries = list(target_indices)
+    except TypeError:
+        raise ValueError(
+            f"poisson_drive target_indices={target_indices!r} must be a "
+            "sequence of integer neuron indices"
+        ) from None
+    idx: list[int] = []
+    for entry in entries:
+        if isinstance(entry, bool):
+            raise ValueError(
+                f"poisson_drive target_indices holds {entry!r}: entries must "
+                "be integer neuron indices"
+            )
+        try:
+            as_int = int(entry)
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"poisson_drive target_indices holds {entry!r}: entries must "
+                "be integer neuron indices"
+            ) from None
+        if bool(entry != as_int):
+            raise ValueError(
+                f"poisson_drive target_indices holds {entry!r}: entries must "
+                "be integer neuron indices"
+            )
+        if as_int < 0 or as_int >= n_neurons:
+            raise ValueError(
+                f"poisson_drive target_indices holds {entry!r}: index out of "
+                f"range for n_neurons={n_neurons}"
+            )
+        idx.append(as_int)
+    if not idx:
+        raise ValueError(
+            "poisson_drive target_indices is empty; refusing a targeted "
+            "drive that would reach no neuron"
+        )
+    return idx
+
+
 def _make_poisson_drive(
     n_steps: int,
     n_neurons: int,
@@ -1209,55 +1303,34 @@ def _make_poisson_drive(
             "poisson_drive rate_hz * dt_ms / 1000 exceeds 1, "
             "one event per step at most; lower dt_ms or rate_hz"
         )
+    n_steps_i = int(n_steps)
+    n_neurons_i = int(n_neurons)
+    prob_s = 0.0 if prob == 0.0 else prob
+    idx = (
+        None
+        if target_indices is None
+        else _validate_poisson_target_indices(target_indices, n_neurons_i)
+    )
     key = jax.random.PRNGKey(int(seed))
-    if counts == 1:
-        noise = jax.random.bernoulli(key, p=prob, shape=(int(n_steps), int(n_neurons)))
-        full = (jnp.asarray(noise, dtype=jnp.float32) * float(amplitude))
-    else:
-        events = jax.random.binomial(key, n=counts, p=prob, shape=(int(n_steps), int(n_neurons)))
-        full = (jnp.asarray(events, dtype=jnp.float32) * float(amplitude))
-    if target_indices is None:
-        return full
-    try:
-        entries = list(target_indices)
-    except TypeError:
-        raise ValueError(
-            f"poisson_drive target_indices={target_indices!r} must be a "
-            "sequence of integer neuron indices"
-        ) from None
-    idx: list[int] = []
-    for entry in entries:
-        if isinstance(entry, bool):
-            raise ValueError(
-                f"poisson_drive target_indices holds {entry!r}: entries must "
-                "be integer neuron indices"
-            )
-        try:
-            as_int = int(entry)
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"poisson_drive target_indices holds {entry!r}: entries must "
-                "be integer neuron indices"
-            ) from None
-        if bool(entry != as_int):
-            raise ValueError(
-                f"poisson_drive target_indices holds {entry!r}: entries must "
-                "be integer neuron indices"
-            )
-        if as_int < 0 or as_int >= int(n_neurons):
-            raise ValueError(
-                f"poisson_drive target_indices holds {entry!r}: index out of "
-                f"range for n_neurons={int(n_neurons)}"
-            )
-        idx.append(as_int)
-    if not idx:
-        raise ValueError(
-            "poisson_drive target_indices is empty; refusing a targeted "
-            "drive that would reach no neuron"
+    amp_f = float(amplitude)
+    if idx is None:
+        return _poisson_drive_jit(
+            key,
+            amp_f,
+            n_steps=n_steps_i,
+            n_neurons=n_neurons_i,
+            counts=counts,
+            prob=prob_s,
         )
-    keep = jnp.zeros((int(n_neurons),), dtype=jnp.float32)
-    keep = keep.at[jnp.asarray(idx, dtype=jnp.int32)].set(1.0)
-    return full * keep[None, :]
+    return _poisson_drive_masked_jit(
+        key,
+        amp_f,
+        jnp.asarray(idx, dtype=jnp.int32),
+        n_steps=n_steps_i,
+        n_neurons=n_neurons_i,
+        counts=counts,
+        prob=prob_s,
+    )
 
 
 def poisson_chunk_seed(poisson_seed: int, chunk_index: int) -> int:

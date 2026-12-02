@@ -270,6 +270,13 @@ Solving for the minimum to sit exactly at the target equilibrium `H* = 1`
 requires ratio \(100\) at canonical `H_min=0.1`, `H_max=10.0`. See
 `tests/test_hdp_barrier_equilibrium.py`.
 
+### Forward invariance, discrete clamping, stability, and scope
+
+- **Continuous-time forward invariance:** In the continuous-time ODE (with unfloored denominators and `barrier_c > 0`, `barrier_d > 0`), the barrier term `-dC/dH = barrier_c/(H - H_min)**2 - barrier_d/(H_max - H)**2` diverges at `H_min` and `H_max`, making the open interval `(H_min, H_max)` forward-invariant (`tests/test_hdp_barrier_equilibrium.py`).
+- **Discrete explicit-Euler clamping:** The simulator integrates `dH/dt` with explicit forward Euler and floors barrier denominators at `barrier_eps = 1e-3`, so a finite step can overshoot `(H_min, H_max)`. The per-step `[H_min, H_max]` clamp (`jnp.clip` in `jaxfne/emitters.py`) guards explicit-Euler overshoot and is distinct from continuous-time forward invariance.
+- **Boundedness vs stability:** Boundedness under the `[H_min, H_max]` clamp and dynamical stability are separate claims. On the frozen W3b parameter-domain lattice (`2187` cells), `243` cells classify `D` (dormant), `0` classify `S` (robustly stable active HDP), `0` classify `C`, `0` classify `U`, and `1944` classify `X` (active, stability-unresolved), leaving HDP stability unresolved.
+- **Scope:** Hidden-state `H` coordinates are outside the core claim.
+
 ## Tensor-first: enabling HDP on a NeuronalTensor-built Model
 
 The recipe above builds the `Model` via `Configuration`. HDP works identically

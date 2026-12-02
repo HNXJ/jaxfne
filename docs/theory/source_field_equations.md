@@ -39,13 +39,18 @@ source_calibration_status = "uncalibrated_izhikevich_native_current"
 ```
 
 **What this means:**
-- $q$ is computed as: emitter model current (Izhikevich $I_k$) + spike impulse proxy (20× gain)
+- $q$ is computed as `Q_t = s_scale * (I_native + g_spk * s)` (`g_spk = 20.0`, `jaxfne.emitters._source_proxy_from_components`), where `I_native` sums external drive, recurrent synaptic current, and stochastic noise and `g_spk * s` adds the scaled spike impulse, so `S` maps `(X, input) -> Q` with no transmembrane current balance
 - $q$ lacks validation against empirical synaptic or ionic current (calibration status: uncalibrated)
 - $q$ is spatial proxy: neuron position (in laminar_source_geometry) → spatial contact coupling
 - Field computation is deferred (field_solver_status = "linear_solver")
 - The CSD proxy is the negative second depth derivative of the potential proxy, $-\partial^2 \phi_e/\partial z^2$
   (three-point stencil, no conductivity; `jaxfne.fields.proxy.csd_tensor`). Under the declared field equation
   with uniform $\sigma_e$ the true CSD equals $q$, so the proxy estimates $q/\sigma_e$ along depth
+
+### Uncalibrated Readouts from Q vs Separate Kernel LFP
+
+- **LFP, CSD, and EEG/MEG readouts from $Q$:** LFP (`jaxfne.fields.proxy`), CSD, and EEG/MEG readouts computed from $Q$ are uncalibrated proxies. In `jaxfne/fields/head.py`, `column_dipole` and `signals_dipole` reduce $Q$ along the column axis, and `meg_sphere_leadfield` (Sarvas 1987) and `eeg_sphere_leadfield` (homogeneous sphere, Frank 1952) apply textbook sphere leadfields to $Q$ (`SphereForward.report()` sets `physical_amplitude_calibrated = False`).
+- **Kernel LFP (`jaxfne/fields/kernel_lfp.py`):** `kernel_lfp` and `synapse_kernel` implement a separate `spikes -> kernel` factorization outside `S -> Q -> F`. Presynaptic spike counts convolve with causal line-source LFP kernels built from passive-cable transmembrane currents that sum to zero over the cell (`passive_membrane_currents`, verified in `tests/test_kernel_lfp.py`), bypassing $Q$.
 
 **Code example:**
 ```python

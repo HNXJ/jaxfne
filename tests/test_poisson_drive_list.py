@@ -281,3 +281,50 @@ def test_compile_recorded_list_round_trips_from_the_receipts():
     entries = compile_poisson_sources_from_signals_metadata(metadata)
     assert [e.targets for e in entries] == [TRIPLE_E, TRIPLE_PV]
     assert [dict(e.schedule)["counts"] for e in entries] == [4, 2]
+
+
+# --- JIT bit-identity & cache stability ---
+
+
+@pytest.mark.parametrize(
+    ("rate_hz", "dt_ms", "amplitude", "counts", "masked"),
+    [
+        (200.0, 0.5, 4.0, 1, False),
+        (200.0, 0.5, 4.0, 1, True),
+        (9.0, 0.1, 0.1, 1000, False),
+        (9.0, 0.1, 0.1, 1000, True),
+        (1000.0, 0.5, 2.5, 40, False),
+        (1000.0, 0.5, 2.5, 40, True),
+        (0.0, 0.5, 1.0, 10, False),
+        (2000.0, 0.5, 1.5, 1, False),
+        (200.0, 0.5, 0.0, 1, False),
+    ],
+)
+def test_make_poisson_drive_jit_matches_eager_bit_for_bit(
+    rate_hz, dt_ms, amplitude, counts, masked
+):
+    import jax
+    import jaxfne._signals as sig_mod
+
+    kw = dict(
+        n_steps=20,
+        n_neurons=N,
+        rate_hz=rate_hz,
+        amplitude=amplitude,
+        dt_ms=dt_ms,
+        seed=11,
+        target=TRIPLE_E if masked else "all",
+        counts=counts,
+        target_indices=[0, 2, 3] if masked else None,
+    )
+    jit_fn = sig_mod._poisson_drive_masked_jit if masked else sig_mod._poisson_drive_jit
+    got = np.asarray(_make_poisson_drive(**kw))
+    cache_after_first = jit_fn._cache_size()
+    got_second = np.asarray(_make_poisson_drive(**dict(kw, seed=12, amplitude=amplitude + 1.0)))
+    assert jit_fn._cache_size() == cache_after_first, (
+        "varying seed/amplitude must reuse the compiled poisson_drive kernel"
+    )
+    assert got_second.shape == (20, N)
+    with jax.disable_jit():
+        ref = np.asarray(_make_poisson_drive(**kw))
+    assert np.array_equal(got, ref), "JIT poisson drive must be bit-identical to eager"

@@ -76,8 +76,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   taken 2026-11-28 (ulp-bounded check on GPU); O-GPU (3) P-073 closed 2026-11-29; O-GPU (4) Izh2003 awaits Hamm;
   isolate the eager-vs-jit sites of `test_balanced_preset_acceptance`, composition, hdp_zero_rule, mcc2,
   hdp_delayed. `test_consumption_gate_055` tensor `[jit]` fails only at highest precision (exp fold,
-  `emitters.py:1614`). The gates run tests on CPU (`JAX_PLATFORMS=cpu`, the CI backend). Also: the class name
-  `TestProbeReportMetadata` (`tests/test_probe_operators_eeg_meg_emm.py:262`) still names `ProbeReport`. Closes
+  `emitters.py:1614`). The gates run tests on CPU (`JAX_PLATFORMS=cpu`, the CI backend). Closes
   when: each of the 116 either runs deterministic, states its tolerance with the measured bound, or is marked
   CPU-only. Deterministic GPU ops stay off by default (Hamm 2026-11-25) pending this row. Blocked by: none.
 
@@ -99,14 +98,6 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   the drive schedule vs the rule, same kernel); the poster's hypotheses (shared variability, decoding) as a signed
   prereg. P-057 closed 2026-11-18 (backend mismatch; P-062). Closes when: the contrast test passes (plan R19).
   Blocked by: none.
-
-- task-source-scope [A] (11D; T-99) Source scope: write S's domain as (X, input) and the observation-claim scope of
-  LFP, CSD, EEG/MEG from Q; name kernel LFP a separate factorization. Closes when: the scope text is reviewed.
-  Blocked by: none.
-
-- task-hinv [A] (11D; T-100) H invariance: separate continuous-time invariance (barrier, `methods.md` Eq. 7) from
-  discrete clamping and from stability. Outside the core claim. Closes when: the text states each with its
-  evidence. Blocked by: none.
 
 - task-dmap [A] (11D; T-103) Discrete-map semantics: the discrete map defines the system; each claimed rule gets a
   stated consistency order and a dt-refinement test. Closes when: the tests pass for the core rules. Blocked by: none.
@@ -147,8 +138,13 @@ T-R28 [A] (11E / 11G; Hamm's 2026-10-28 rulings left): dashboard P1 then P2 (mov
 Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): Package `11C` (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-0511plan` per-item rows, `task-reviewfu` (b),(f) claim-ledger v2), OCMA 24-factor refresh + second-model-family sensitivity, and Package `11G` (stages 13–15, arXiv submission on Hamm's go).
 
 - task-receipts [A] (11C; T-106) Receipt durability: copy or hash-anchor each scored lane's receipts in a tracked
-  location (Brunel's are on C:). Closes when: each scored G3 record names a tracked receipt path or sha256 that
-  resolves. Blocked by: none.
+  location. Audited `2026-12-02` against local drives: external receipts exist and SHA-256 match under
+  `/mnt/d/from_c_2026-11-11/workspace/jaxfne_receipts/` (`brunel2000`, 7 dirs) and `/mnt/f/warehouse/`
+  (`caminos`, `izh2003`, `potjans2014`, `vogels2011`, `pcl`, `gsdr`, `destexhe2009`, `jansen_rit1995`). Left:
+  hash-anchor missing raw manifest/receipt SHA-256s in `score_p3.json` (`brunel2000`), P3/P6 score JSONs
+  (`caminos`, `izhikevich2003`), and `fig3_v4_full.json`/`fig3_r5_approx.json` (`pcl`), and fix `caminos`
+  stale `artifacts/etudes/caminos/...` paths in `dashboard/data/replications.json` and `sources.json`. Closes when:
+  each scored G3 record names a tracked receipt path or sha256 that resolves. Blocked by: none.
 
 - task-c1-claims [A then H] (11C; checklist C1, Stage 1) Alignment: reconcile every manuscript claim and status tier
   in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py` and
@@ -218,7 +214,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ded
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
   `jaxfne/neuronal_tensor.py:2953-2959`). Starts after the core's stage 2 gaps close. Closes when: a two-family
   circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed. Blocked by:
-  task-ephaptic, task-source-scope, task-hinv, task-dmap, task-n2-plant, task-repl-tfne.
+  task-ephaptic, task-dmap, task-n2-plant, task-repl-tfne.
 
 - T-54 [A then H] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated
   papers. Closes when: the PR is open with Hamm's go. Blocked by: none.

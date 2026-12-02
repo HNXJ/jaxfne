@@ -10,7 +10,7 @@ All simulations follow a single frozen causal architecture (Experiment A lineage
 
 where X are neural state trajectories (including membrane potential v, recovery variable u, spikes and synaptic state; u ∈ X is the emitter-state recovery coordinate with du/dt = a(bv−u) and spike reset v→c, u→u+d, distinct from RBS), H hidden (Relative Biophysical State, RBS) coordinates (finite-dimensional container H ∈ R^{d_H} whose influence on E,S,F,P requires typed coupling maps Γ_H; RBS is not intrinsically homeostasis and u is not an H coordinate), S the source operator, Q the canonical relative source, F the field operator, Φ the field-time proxy, P the probe operator, and Y the final readout. In operator terms:
 
-- **S_ψ**: `x_t ↦ q_t` — the source operator maps the emitter state to the canonical relative source Q at each time step (layer 3, Eq. 4).
+- **S_ψ**: `(x_t, input_t) ↦ q_t` — the source operator maps the emitter state and inputs (drive and noise entering `I_native`) to the canonical relative source Q at each time step (layer 3, Eq. 5).
 - **E_θ**: `(x_t, u_t, ξ_t) ↦ x_{t+1}` — the evolution operator (with u_t ∈ x_t as the recovery coordinate within X: x_t = (v_t, u_t, synaptic_state_t, s_t)); for HDP runs the hidden coordinate H becomes part of the carried state (layer 5).
 - **F_γ**: `q_t ↦ φ_t` — the field operator maps the stacked source to field-coordinate proxies Φ (layer 6).
 - **P_η**: `φ_t ↦ y_t` — the probe operator maps field quantities to readout Y (layer 6).
@@ -69,7 +69,7 @@ A silence mask (when active) replaces v with c for masked neurons and suppresses
 Q_t = s_scale · (I_native,t + g_spk·s_t),   g_spk = 20.0 (Relative)   (5)
 ```
 
-with s_t the binary spike vector, I_native the summed drive + recurrent + stochastic current, and s_scale a per-population relative scale. Q is the substrate consumed by all field operators; Q is **Relative**.
+with s_t the binary spike vector, I_native the summed drive + recurrent + stochastic current, and s_scale a per-population relative scale. Q is the substrate consumed by all field operators; Q is **Relative**. Because I_native sums external drive (I_drive) and stochastic noise (σ_n ξ) together with recurrent synaptic current (I_syn), S_ψ maps (X, input) → Q; it enforces no transmembrane current balance (uncalibrated point-neuron proxy).
 
 ## 4. Finite conduction-delay coupling
 
@@ -99,6 +99,13 @@ Protocols D, E, and W operate on typed hidden coordinates H (per-neuron, Relativ
 ```
 
 with r_i the previous-step spike indicator, W_i = Σ_e: pre(e)=i |w_e| the outgoing weight burden, and the asymmetric safety barrier potential C(H) = barrier_c/(H − H_min) + barrier_d/(H_max − H); the drive term entering I_native is additionally multiplied per neuron by the activity boost 1 + H_boost_gain·max(0, 1 − H_i) (H_boost_gain = 4.0 in both shipped presets; the boost is ≈ 1 wherever H_i ≈ 1, and it scales only drive + scheduled current); barrier denominators are floored at barrier_eps = 1e-3. On the neuron's own spike, H is additionally drained discretely by C_spike (C_spike = 0.0 in every shipped preset, hence inert in all runs reported here).
+
+**Invariance, clamping, stability, and scope (H outside core claim):**
+
+- **Continuous-time forward invariance:** in the unfloored continuous-time ODE (Eq. 7 with barrier_c > 0, barrier_d > 0), −dC/dH = barrier_c/(H − H_min)² − barrier_d/(H_max − H)² diverges at both endpoints, making the open interval (H_min, H_max) forward-invariant (`tests/test_hdp_barrier_equilibrium.py` verifies the pure-barrier fixed point, where C's minimum sits at H* = 1 iff barrier_d/barrier_c = ((H_max − 1)/(1 − H_min))² = 100, whereas the shipped ratio 1 gives H = 5.05).
+- **Discrete explicit-Euler clamping:** the kernel integrates Eq. 7 by explicit forward Euler and floors barrier denominators at barrier_eps = 1e-3, so a finite step can overshoot (H_min, H_max); the per-step `[H_min, H_max]` clamp (`jnp.clip` in `jaxfne/emitters.py`) guards explicit-Euler overshoot and is distinct from continuous-time forward invariance.
+- **Boundedness vs stability:** per-step clamping enforces float32 finiteness (implementation-boundedness), which is separate from dynamical stability; on the executed W3b lattice (2187 cells, §12), S = 0 and X = 1944 active cells remain stability-unresolved, so HDP stability is unresolved.
+- **Core-claim scope:** H (both static/autonomous H_K and HDP H_i) is outside the core claim.
 
 ### 5.2 HDP weight plasticity
 
@@ -143,8 +150,9 @@ All field operators are **linear projection/proxy operators**. No field operator
 - **Laminar field proxy (F, Fig. 2–4 lineage):** sources Q_t (T, N) at positions with relative laminar depth z ∈ [0, 1] are projected onto n_contacts = 16 Gaussian contacts of width 0.10 (relative depth): `Φ_c(t) = Σ_i Q_i(t)·exp(−(z_c − z_i)²/(2·0.10²))` with density-preserving normalization (the default; the alternative row-normalize mode erases source density and is not used in any recorded protocol). Outputs: phi_e_proxy (LFP-like), csd_proxy (second-derivative/divergence-style spatial operator on phi_e, sign convention positive = extracellular source), kernel, contact depths.
 - **LFP-proxy probe (P):** samples phi_e at probe contact depths by interpolation (`depth_interpolation_on_phi_e_proxy`).
 - **CSD-proxy probe:** reports the precomputed csd_proxy field; `second_derivative_or_divergence_proxy`.
-- **EEG/MEG-proxy probes:** linear leadfield projections `Y = Q @ Lᵀ` with a fixed [C, K] leadfield supplied per protocol; pure linear instantiations of the observation operator. MEG uses `source_oriented` data by convention.
+- **EEG/MEG-proxy probes:** linear leadfield projections `Y = Q @ Lᵀ` with a fixed [C, K] leadfield supplied per protocol; pure linear instantiations of the observation operator. MEG uses `source_oriented` data by convention. In `jaxfne/fields/head.py`, `column_dipole` and `signals_dipole` reduce Q along the column axis and `meg_sphere_leadfield` (Sarvas 1987) and `eeg_sphere_leadfield` (homogeneous sphere, Frank 1952) apply textbook sphere leadfields to Q; LFP, CSD, and EEG/MEG readouts from Q are uncalibrated proxies (`SphereForward.report()` sets `physical_amplitude_calibrated = False`).
 - **EMM-proxy:** a normalized activity/source/field cost readout with unit weights λ = 1.0 (analysis-only; not promoted to a physical claim).
+- **Kernel LFP (separate factorization):** `jaxfne/fields/kernel_lfp.py` (`kernel_lfp`, `synapse_kernel`) maps presynaptic spike counts through causal passive-cable line-source kernels whose transmembrane currents sum to zero over the cell (`passive_membrane_currents`, verified in `tests/test_kernel_lfp.py`); this is a separate `spikes → kernel` factorization that bypasses Q and does not instantiate `S → Q → F`.
 
 All probe outputs carry semantic status: native (direct simulate output), relative_proxy (computational proxy, amplitude_semantics = relative), calibrated_proxy (none in this study), calibrated_physical (excluded), analysis_only (comparison only). The canonical source Q and all derived readouts are **Relative**; spectral summaries (e.g., PSD normalizations) are computed on relative units and reported as relative power.
 
