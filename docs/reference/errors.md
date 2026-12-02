@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2575 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2574 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -968,7 +968,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} selector must be a mapping; got {...}` |
 | `ValueError` | `{...} selector declares both {...} and {...}; declare one` |
 | `ValueError` | `{...} selector declares unknown key(s) {...}; the keys this population can be selected by are {...}` |
-| `ValueError` | `selector {...} ({...}) matched zero neurons` |
 | `ValueError` | `selector {...} ({...}) matched zero neurons` |
 | `ValueError` | `connection {...} has no mechanism; declare one and reference it` |
 | `ValueError` | `connection {...} references unknown mechanism {...}; declared mechanisms: {...}` |

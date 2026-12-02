@@ -20,6 +20,12 @@ Load with `-p layer_probe_plugin` and PYTHONPATH on this file's folder.
 import hashlib
 import json
 import os
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 import numpy as np
 

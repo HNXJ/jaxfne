@@ -4,6 +4,11 @@ plus the mixed-area case that separates area-local from selector-wide resolution
 Usage: layer_rule_selftest.py   (run with PYTHONPATH on the plugin's folder)
 """
 import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 from layer_probe_plugin import SUPERFICIAL, proposed_selection, resolve_in_area
 
