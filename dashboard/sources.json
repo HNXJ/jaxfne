@@ -146,7 +146,8 @@
       "open": [
         "R4v7 rests on the drive scaling as p·NE across the sweep; the paper does not state it.",
         "With the drive fixed at 560 sources (v6), every p oscillates; the onset needs the drive to scale with p. Shared-drive variant dropped (Hamm 2026-10-12).",
-        "The PV→SOM lag stays a finding that needs X; true zero delay runs once core gap G12 closes (CALIBRATION §10-11)."
+        "The PV→SOM lag stays a finding that needs X; core gap G12 closed on dev in T-22 (intra-step fixed point with ZERO_DELAY_ROUNDS = 64 and same-step Poisson drive), and the scored 0 ms sensitivity (seeds 1–8 at code 1764f4b0) gives ref. 42 lag 7.18 ms (seeds 1–3) / 7.11 ms (seeds 4–8) at f_pk 43–46 Hz while leaving the primary 2 ms verdict unchanged (CALIBRATION §10-11).",
+        "TFNE-2 AdEx parity (emitter='adex', 2 ms delay, explicit 7-rule and S14 exclusion forms at p = 1.0 and N = 950 p = 0.05) is verified against the core CAMINOS configuration in tests/test_tfne_replication_lanes.py (artifacts/programme/receipts/tfne/tfne_replication_lanes_receipt.md)."
       ]
     },
     {
@@ -669,7 +670,10 @@
       ],
       "sensitivity": [],
       "charts": [],
-      "open": ["Rebase the lane onto the artifacts reorganization and integrate on dev (T-21).", "Report the authors' Vpeak beside the VT + 5Δ sensitivity (Hamm 2026-10-14)."]
+      "open": [
+        "Report the authors' Vpeak beside the VT + 5Δ sensitivity (Hamm 2026-10-14).",
+        "TFNE-2 AdEx parity (emitter='adex', n_rs = 160, n_fs = 40, p = 0.02, seed = 1; 511 edges, bit-exact compiled edges and (spikes, V_m) over 50 ms against destexhe_api.build_spec) is verified in tests/test_tfne_replication_lanes.py (artifacts/programme/receipts/tfne/tfne_replication_lanes_receipt.md); external Poisson drives and apply_destexhe_params emitter overrides remain outside tfne/2."
+      ]
     },
     {
       "id": "brunel2000",
@@ -1548,7 +1552,7 @@
       "charts": [],
       "open": [
         "No paper values beside the stated iSTDP constant: hand-value agreements of a core method, not a replication.",
-        "The iSTDP checks use out-degree 1; the per-synapse trace fix lives in the kernel LFP lane (todo section 2), not yet on dev.",
+        "The iSTDP checks use out-degree 1; the per-synapse trace fix landed on dev at 85199ade with multi-target coverage in tests/test_istdp_vogels2011.py.",
         "Stochastic inputs are pinned to seed 0."
       ]
     },

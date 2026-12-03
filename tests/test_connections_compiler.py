@@ -7,7 +7,6 @@ selectors, probability, weight, and sign.
 from collections import Counter
 
 import numpy as np
-import pandas as pd
 import pytest
 
 import jaxfne as jtfne
@@ -30,8 +29,16 @@ def _build(cfg):
     model = jtfne.construct(cfg)
     el = model.params["edge_list"]
     pre = np.asarray(el.pre); post = np.asarray(el.post); w = np.asarray(el.weight)
-    nt = pd.DataFrame(model.neuron_table())
-    return model, pre, post, w, nt["area"].values, nt["layer"].values, nt["cell_type"].values
+    rows = model.neuron_table()
+    return (
+        model,
+        pre,
+        post,
+        w,
+        np.asarray([row["area"] for row in rows]),
+        np.asarray([row["layer"] for row in rows]),
+        np.asarray([row["cell_type"] for row in rows]),
+    )
 
 
 def _ff_rule(cfg, *, probability=1.0, weight=0.5, sign="excitatory"):
