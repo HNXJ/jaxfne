@@ -1,7 +1,7 @@
 # state
 
-Stamp: jaxfne@dev@fc8a679a · 2026-12-03 · Block B-2026-12-02-10 closed (dashboard, roadmaps, changelog fragments, ISSUE_LOG drain, release-gate pre-qual; broad PASS at `fc8a679a`)
-Version: 0.5.11
+Stamp: jaxfne@dev@29a59d94 · 2026-12-03 · Block B-2026-12-03-1 closed (0.5.11 campaign frozen, figure_env_lock ruff==0.17.6 fix, Neon+Sonnet audits, owner packet; broad PASS at `29a59d94`)
+Target milestone: 0.5.11 (source version: 0.5.10; unbumped until Gate 5 / RC go)
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
 
@@ -10,7 +10,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: fc8a679a (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8836 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (704.79s main). Release-gate pre-qual (`B-2026-12-02-10`): `slow` 63/3, `notebook` 30, `examples` 18/18, `mkdocs --strict`, `build`/`twine`/wheel+sdist smoke, `py315` (`jax 0.11.2`) 986 passed across 21 suites, rc 0. Code/tests/docs/scripts current at `fc8a679a`.
+- Last broad gate (`29a59d94`, clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): `8836` passed, `50` skipped, `0` failed, `9` lanes PASS (`538` passed, `14` skipped), `mkdocs --strict` rc `0` (`/mnt/f/warehouse/jaxfne/rc_29a59d94/`). Earlier-SHA/pre-qual (`b56230ad` / `fc8a679a`, `jaxfne/` identical `b56230ad..29a59d94`): `slow` `63/3`, `notebook` `30`, `examples` `18/18`, `py315` (`jax 0.11.2`, 21 suites) `986` passed, `0.5.10` build/twine/smoke `0`. Final `0.5.11` RC qualification waits on bumped RC commit + `release_ci.yml`.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -18,8 +18,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-02-9 · `b37a5c36` (stamped `b56230ad`). Closed `task-repl-tfne` (`tfne.py`, `destexhe2009`/`caminos` parity), `T-94` R19 contrast (`34` pass), isolated GPU `#11–#18`; `errors.md` (`2623`); broad CPU PASS (`8836` + `538`).
-- B-2026-12-02-10 · PREE+GDSS · `fc8a679a` (`2709` files <= `2828`). Updated `dashboard/sources.json` (G12 closed, `destexhe2009`, `plasticity-hand-values`, TFNE-2 parity) & `replications.json` (`--check` 0); added `tfne_adex_replication_lanes.added.md` & tightened `0.5.11` fragments (simulated `v0.5.11` `assemble_changelog` & `release_body --check` 0 hits); synchronized `release_plan_0.5.9-0.6.0.md` (`0.5.11` checklist) & `ocma_jaxfne_0.5.10-0.5.15.md`; drained `P-047`, `P-076`, `P-079` -> `2026-12/issues_closed_2026-12-02.md` (`288/288` pinned, `0` violations; `P-055` kept open on non-writer `REJECT`); dropped `pandas` in `test_connections_compiler.py` (`py315` `986` pass); non-writer `ACCEPT`; broad CPU `fc8a679a` PASS (`8836` + `538`, `0` failed), `mkdocs --strict` rc 0.
+- B-2026-12-03-1 · PREE+GDSS · `29a59d94` (`2710` files <= `2988`/`2828` goal). Froze `0.5.11` scope (`jaxfne/` unchanged `b56230ad..29a59d94`); archived Neon adversarial review (`HOLD`, findings resolved/escalated) & Sonnet evidence eval (`/mnt/f/warehouse/jaxfne/rc_fc8a679a/`); fixed `.github/figure_env_lock.txt` (`ruff==0.17.6`, `pip --dry-run` rc 0), `ISSUE_LOG.md:104`, `tfne_replication_lanes_receipt.md` (`b37a5c36`/`9f19c339`), `dashboard/sources.json` (`jansenrit1995.verdict`, `vogels2011`, `mejias2016`), & `replications.md`; reconciled `release_plan_0.5.9-0.6.0.md` + `ocma`; queued `jchat` ask `316e63e6...` (`p-jomission,fixationboat`); wrote `artifacts/release/v0_5_11_owner_decision_packet.md`; non-writer `ACCEPT`; `29a59d94` `broad` PASS (`8836`+`538`) & `mkdocs --strict` rc 0.
 
 ## Broken or in flight
 
