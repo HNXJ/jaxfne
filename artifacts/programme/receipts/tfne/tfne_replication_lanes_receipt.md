@@ -1,6 +1,6 @@
 # `task-repl-tfne` (`11D`, T-105) — TFNE-2 AdEx Replication Lanes. CLOSED.
 
-**Clone HEAD:** `fe505a37606627d33ce610e0606de10f78ba3356` (isolated clone `/home/hamm/.cache/claude-tmp/cl-b9-l1`, uncommitted working tree)
+**Committed SHA:** `b37a5c3603cf2ba3afbd9a955e0395786afd2139` (`jaxfne/` unchanged through `fc8a679a` / `9f19c339`; `tests/test_tfne_replication_lanes.py` re-verified `4 passed in 5.35s` on CPU at `9f19c339`)
 **Scope:** `jaxfne/tfne.py`, `tests/test_tfne_replication_lanes.py`, `artifacts/programme/receipts/tfne/tfne_replication_lanes_receipt.md`, `artifacts/programme/design/plans/arxiv_paper_plan.md`, and regenerated `docs/reference/errors.md`. No changes to `jaxfne.__all__`, `jaxfne.tfne.__all__`, `jaxfne/_construct_adex.py` (`ADEX_CONSUMED` / `ADEX_UNSET_IS_DEFAULT`), or etude sources.
 
 ## Delivered
@@ -32,10 +32,10 @@
        - Provenance: `Net.E == (0, 800)`, `Net.Inh.PV == (800, 875)`, `Net.Inh.SOM == (875, 950)`, zero `PV->SOM` / `SOM->SOM` edges, bit-exact `caminos_api.spikes_to_counts` and `V_m` (`spikes.sum() == 2604`).
    - Boundary note: external Poisson drives and emitter-parameter overrides (`apply_destexhe_params`) remain outside `tfne/2`, and the other 7 scored replication lanes remain simulator validation on the public API.
 
-## Verification
+## Historical pre-commit verification command (`b37a5c36` clone; re-verified at `9f19c339` above)
 
 ```
-PYTHONPATH=/home/hamm/.cache/claude-tmp/cl-b9-l1 \
+# Original B-2026-12-02-9 clone run (superseded by clean-dev 9f19c339 rerun above):
 JAX_PLATFORMS=cpu XLA_PYTHON_CLIENT_PREALLOCATE=false TMPDIR=/home/hamm/.cache/claude-tmp \
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
 /home/hamm/.venvs/jaxfne/bin/pytest -q \
@@ -44,7 +44,6 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   tests/test_artifacts_root_layout.py tests/test_artifacts_tree_degree.py
 -> 443 passed, 36 warnings in 90.29s
 
-PYTHONPATH=/home/hamm/.cache/claude-tmp/cl-b9-l1 \
 /home/hamm/.venvs/jaxfne/bin/python scripts/generate_errors_index.py --write
 -> errors index rewritten: 2623 raise sites in 121 modules
 ```

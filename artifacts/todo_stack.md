@@ -42,10 +42,13 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   2026-12-01 as one additive file, rows byte for byte from dev 28e7f152, on jomission branch
   `_temp_pb_stack_transfer_20261201` at 84ae3144
   (`_temp_plasticity_boat/artifacts/programme/design/plans/plasticity_boat/JAXFNE_STACK_TRANSFER_2026-12-01.md`);
-  acceptance asked on the fleet bus (`p-jomission`, message fa5a88af, queued: no agent online). The rows stay here
-  until jomission's Plasticity Boat holder or Hamm accepts that branch. Closes when: the branch is merged into
-  jomission `_temp_plasticity_boat` (`git ls-remote` shows the file's commit as its ancestor) and the rows are
-  deleted here with a pointer. Blocked by: none.
+  acceptance asked on the fleet bus (`p-jomission`, message fa5a88af, queued: no agent online). Re-checked 2026-12-03
+  at `9f19c339`: `HNXJ/jomission` remote holds only `dev` (`31d546b1`) and `main` (`baeda246`); neither
+  `_temp_pb_stack_transfer_20261201` nor `_temp_plasticity_boat` exists on remote `origin`, and `84ae3144` exists only
+  as an unmerged local commit in `/mnt/d/repos/_jomission_clone_2`. Follow-up ask queued on `jchat` (`316e63e6e64048d18438935b77cea4cf`
+  to `p-jomission,fixationboat`; `online=[]`). Source rows stay preserved here until destination acceptance is
+  verified (`0.5.11` release recommended decoupled from this transfer). Closes when: `git ls-remote` confirms the
+  transfer commit is merged into destination `HNXJ/jomission` and the rows are deleted here with a pointer. Blocked by: none.
 
 ## 0.5.12 (Core Theory Scope, GPU Qualification & Model Fidelity — proposed)
 

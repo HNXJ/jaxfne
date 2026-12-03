@@ -19,7 +19,7 @@ possible future change.
 ## Open
 
 Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) and returned to Open on
-2026-12-01, when 0.5.10 was published. Each entry keeps its closing check.
+2026-12-01, when 0.5.10 was published. Each entry keeps its closing check (milestone routing per `release_plan_0.5.9-0.6.0.md`: `P-056`/`T-90` -> `0.5.12`, `P-052` -> `0.5.14`, `P-053` / `P-055` open on trigger / replay).
 
 ### P-052
 
@@ -101,7 +101,7 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   spike by ~1 ms (to 154989 us). On low-drive files the simple layer stays exact and complex counts stay identical;
   on high-drive files matching cell receptive fields (`0/9`, `135/9`, `23/0`), the delayed complex spike delays
   top-down inhibition (`td_on=True`), allowing a simple cell to cross threshold and triggering an avalanche.
-  Scoring both arms under signed R4b yields identical test verdicts (`P3_fig3_r5_approx_result.md`). Closed.
+  Scoring both arms under signed R4b yields identical test verdicts (`P3_fig3_r5_approx_result.md`). Attribution unverified (see 2026-12-02 non-writer REJECT below).
 - 2026-11-23 (Hamm): moved to 0.5.11. Closes when: the attribution is reviewed by a non-writer and the entry moves
   to a closed batch, or a complex-layer exp matched between arms makes the 16 files event-exact.
 - Independent review 2026-12-02 (non-writer): REJECT. Verified 16-file R5-exact breakdown (`diff_exact.log`: 4 equal, 6 equal-count/time-order, 3 off by 1-2 complex, 3 avalanche) and signed R4b verdict equivalence (`P3_fig3_r5_approx_result.md`), but (1) `4 x 4 x 64 = 1024` simple fan-in (`64` is `ND`, `network_config.json:42-87`, `pcl_topology.py:1122-1128`), not 64-fold; (2) cell `797`, `154989 us`, and `V = 2.9788 vs 3.1950 mV` (`0.2162 mV` gap) have no receipt or replay script on disk (`diff_exact.log:5` has `first_div.complex = {idx: 2262, t_us: 153986}` only; noted in `4849592e:artifacts/state.md`); (3) float64 libm vs XLA `exp` ULP drift (~`O(1e-13..1e-12) mV` under contractive decay) cannot explain a `0.2162 mV` gap. Stays open pending a committed/receipted replay on `135/0/0/0.npz` to `153986 us` measuring `V_core` vs `V_numba` and first-diverging cell ID.

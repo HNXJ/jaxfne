@@ -829,6 +829,7 @@
                {"label": "result", "path": "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md"},
                {"label": "scores", "path": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json"}]
       },
+      "verdict": "reproduced (conditional)",
       "verdict_note": "Conditional: owner decision 2 of the signed prereg (ruled as drafted) replaces the paper's unstated noise hold and RKF45 with a 2 ms hold and RK4 at dt 0.1 ms. The pass holds under that declared hold and integrator only.",
       "summary": "P3 v1 scored PASS on 5 of 5 seeds (10 to 14) against the signed prereg, rule at least 4 of 5. Under the declared 2 ms noise hold and RK4 at dt 0.1 ms, the standard set reproduces the regime class, dominant frequency and EEG level of Fig. 3. The paper's waveform, hold and integrator are not scored.",
       "preregs": [
@@ -914,7 +915,7 @@
       ],
       "sensitivity": [],
       "charts": [],
-      "open": ["Fig. 4 panels stay unmapped to the P3 rows (R-E, O-DROP); the mapping waits on the accepted manuscript's legends.", "Accepted manuscript readable (local copy F:/warehouse/vogels/Vogels2011_Science_AM.pdf); it states the Fig. 4B AI state at 3-15 Hz.","Conductance synapses vs the current-based core LIF is a P2 fidelity question.", "No plastic-I-to-E rule in the core (core STDP kernel updates excitatory-presynaptic weights only)."]
+      "open": ["Fig. 4 panels stay unmapped to the P3 rows (R-E, O-DROP); the mapping waits on the accepted manuscript's legends.", "Accepted manuscript readable (local copy F:/warehouse/vogels/Vogels2011_Science_AM.pdf); it states the Fig. 4B AI state at 3-15 Hz.","Conductance synapses vs the current-based core LIF is a P2 fidelity question.", "Inhibitory STDP (`istdp_vogels2011` in 0.5.7) and per-synapse traces (`85199ade` in 0.5.8) are on dev; Fig. 4 P3 stays at signed P3 v4 pending conductance-vs-current fidelity ruling."]
     },
     {
       "id": "mejias2016",
@@ -953,7 +954,7 @@
       "criteria": [],
       "sensitivity": [],
       "charts": [],
-      "open": ["Supplementary Methods PDF unreachable with this run's tools; time constants, weights, noise, delays and GC settings stay unknown.", "No Wilson-Cowan rate emitter and no spectral Granger-causality estimator in the core; P2 must build or declare deviations.", "Anatomy files named on core-nets.org, which served a login wall on 2026-10-19."]
+      "open": ["Supplementary Methods PDF unreachable with this run's tools; time constants, weights, noise, delays and GC settings stay unknown.", "Core rate emitter (`emitter='rate'`) and `jaxfne.analysis.granger_spectral` landed in v0.5.7; Mejias P2 parameterization awaits Supplementary Methods parameters.", "Anatomy files named on core-nets.org, which served a login wall on 2026-10-19."]
     },
     {
       "id": "head-forward",
