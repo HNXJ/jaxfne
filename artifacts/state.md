@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@b37a5c36 · 2026-12-02 · Block B-2026-12-02-9 closed (11D task-repl-tfne, T-94 R19 contrast, 11F GPU #11–#18 isolation; broad PASS at `b37a5c36`)
+Stamp: jaxfne@dev@fc8a679a · 2026-12-03 · Block B-2026-12-02-10 closed (dashboard, roadmaps, changelog fragments, ISSUE_LOG drain, release-gate pre-qual; broad PASS at `fc8a679a`)
 Version: 0.5.11
 
 Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
@@ -10,7 +10,7 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 - 0.5.10 published 2026-12-01: tag v0.5.10 on 3e8af3bb, GitHub Release, PyPI, `main` e44462f8 (PR #136 merge, the
   tagged tree). Receipt `artifacts/release/v0_5_10_release_receipt.json`: Gates 1-5, R04 by acceptance exception
   (Hamm 2026-12-01). Checklist 90.5/90.5 (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`).
-- Last broad gate: b37a5c36 (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8836 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (936.49s main). Code/tests/docs/scripts current at `b37a5c36`.
+- Last broad gate: fc8a679a (clone, CPU, Python 3.14.4, jax 0.10.2, xdist=6): 8836 passed, 50 skipped, 0 xfailed, 0 failed, 9 lanes PASS (538 passed, 14 skipped), rc 0 (704.79s main). Release-gate pre-qual (`B-2026-12-02-10`): `slow` 63/3, `notebook` 30, `examples` 18/18, `mkdocs --strict`, `build`/`twine`/wheel+sdist smoke, `py315` (`jax 0.11.2`) 986 passed across 21 suites, rc 0. Code/tests/docs/scripts current at `fc8a679a`.
 - B2/B3 scored run, CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID, 0 UNKNOWN); GPU half: task-b2gpu.
 - Hosted CI: `release_ci.yml` only (main push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually,
   enabled for one Release event. `dev` is gated locally (Hamm 2026-11-28).
@@ -18,8 +18,8 @@ Overwritten each session; git and the gates win over this file. The 0.5.10 relea
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-02-8 · `41beee6a` (stamped `fe505a37`). Closed `task-dmap`, `task-n2-plant`, `0.5.11` `task-adex-source-feedback` (`27` CPU/GPU pass); roadmap & `errors.md` (`2608`); broad CPU PASS (`8829` + `538`).
-- B-2026-12-02-9 · PREE+GDSS (Hydrogen lanes) · `b37a5c36`. Closed `task-repl-tfne` (`tfne.py` `emitter="adex"` & stmt options, `destexhe2009` & `caminos` parity in `test_tfne_replication_lanes.py`, `tfne_replication_lanes_receipt.md`, `arxiv_paper_plan.md`); closed `T-94` R19 contrast (`test_hdp_rules_ephaptic.py`, `34` CPU pass); isolated `11F` `task-gpunondet` on RTX A4000 (`15/15` det CUDA, `#11–#18` isolated; `adex_source_feedback` `27` GPU pass); `errors.md` (`2623`); non-writer `ACCEPT`; broad CPU `b37a5c36` PASS (`8836` + `538`, `0` failed).
+- B-2026-12-02-9 · `b37a5c36` (stamped `b56230ad`). Closed `task-repl-tfne` (`tfne.py`, `destexhe2009`/`caminos` parity), `T-94` R19 contrast (`34` pass), isolated GPU `#11–#18`; `errors.md` (`2623`); broad CPU PASS (`8836` + `538`).
+- B-2026-12-02-10 · PREE+GDSS · `fc8a679a` (`2709` files <= `2828`). Updated `dashboard/sources.json` (G12 closed, `destexhe2009`, `plasticity-hand-values`, TFNE-2 parity) & `replications.json` (`--check` 0); added `tfne_adex_replication_lanes.added.md` & tightened `0.5.11` fragments (simulated `v0.5.11` `assemble_changelog` & `release_body --check` 0 hits); synchronized `release_plan_0.5.9-0.6.0.md` (`0.5.11` checklist) & `ocma_jaxfne_0.5.10-0.5.15.md`; drained `P-047`, `P-076`, `P-079` -> `2026-12/issues_closed_2026-12-02.md` (`288/288` pinned, `0` violations; `P-055` kept open on non-writer `REJECT`); dropped `pandas` in `test_connections_compiler.py` (`py315` `986` pass); non-writer `ACCEPT`; broad CPU `fc8a679a` PASS (`8836` + `538`, `0` failed), `mkdocs --strict` rc 0.
 
 ## Broken or in flight
 
