@@ -75,6 +75,20 @@ def test_lif_dt_ms_not_replayed():
                     lambda m: _sim(m, db, tb, runtime=rt, poisson_drive=DRIVE))
 
 
+def test_lif_poisson_rate_hz_not_replayed():
+    rt = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True)
+    drive_a = {"rate_hz": 50.0, "amplitude": 100.0}
+    drive_b = {"rate_hz": 400.0, "amplitude": 100.0}
+    _reuse_vs_fresh(
+        L._lif_model,
+        lambda m: _sim(m, 20.0, 0.5, runtime=rt, poisson_drive=drive_a),
+        lambda m: _sim(m, 20.0, 0.5, runtime=rt, poisson_drive=drive_b),
+    )
+    a = _v(_sim(L._lif_model(), 20.0, 0.5, runtime=rt, poisson_drive=drive_a))
+    b = _v(_sim(L._lif_model(), 20.0, 0.5, runtime=rt, poisson_drive=drive_b))
+    assert not np.array_equal(a, b)
+
+
 def _lif_hdp(model, eta):
     n_edges = int(L._edge_arrays(model)[0].shape[0])
     hp = L._lif_hdp_runtime(L._pcl_rule_params(n_edges, eta)).hdp_params

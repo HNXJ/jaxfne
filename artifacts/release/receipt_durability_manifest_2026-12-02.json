@@ -1,0 +1,3233 @@
+{
+  "caminos_sources_mapping": {
+    "dashboard_sources_kept_untouched": true,
+    "path_mappings": [
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "fca1ae1e492a225d4eeaca1f0b688bd9398a6d563154a231cba71e9a190f15dc",
+        "reorg_c7cbdfe1_sha256": "fca1ae1e492a225d4eeaca1f0b688bd9398a6d563154a231cba71e9a190f15dc",
+        "sources_path": "artifacts/etudes/caminos/CALIBRATION.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/CALIBRATION.md",
+        "working_tree_sha256": "7598c6de6e005185250994b38fa12d24d5b5465357c0b4d40b24f4acd87748b1"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "26c953e5f8cc654ebf99991a25ec5681e0f4639a2884cb920e2999956143cfe0",
+        "reorg_c7cbdfe1_sha256": "26c953e5f8cc654ebf99991a25ec5681e0f4639a2884cb920e2999956143cfe0",
+        "sources_path": "artifacts/etudes/caminos/LEDGER.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/LEDGER.md",
+        "working_tree_sha256": "7b0d359c7e2a5ffe1fe8311a94b2145721ad2b8a3a790d8a5dae45e47b6c0481"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "24271aa44d97bcac34341ede5d8c660f3027987dd46c20015f9dec923575469f",
+        "reorg_c7cbdfe1_sha256": "24271aa44d97bcac34341ede5d8c660f3027987dd46c20015f9dec923575469f",
+        "sources_path": "artifacts/etudes/caminos/PORT_SPEC.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/PORT_SPEC.md",
+        "working_tree_sha256": "24271aa44d97bcac34341ede5d8c660f3027987dd46c20015f9dec923575469f"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "c7e551b10d98eedb5d265a1a0385e20b6d62d547e1be4ab7be0f1e1dcb9d3215",
+        "reorg_c7cbdfe1_sha256": "c7e551b10d98eedb5d265a1a0385e20b6d62d547e1be4ab7be0f1e1dcb9d3215",
+        "sources_path": "artifacts/etudes/caminos/PREREG_P3.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/PREREG_P3.md",
+        "working_tree_sha256": "c7e551b10d98eedb5d265a1a0385e20b6d62d547e1be4ab7be0f1e1dcb9d3215"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "308e821020a5fc50fd0c4b525558c9345544483f119955def77288398ba606fa",
+        "reorg_c7cbdfe1_sha256": "308e821020a5fc50fd0c4b525558c9345544483f119955def77288398ba606fa",
+        "sources_path": "artifacts/etudes/caminos/PREREG_P3_v7_R4.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/PREREG_P3_v7_R4.md",
+        "working_tree_sha256": "308e821020a5fc50fd0c4b525558c9345544483f119955def77288398ba606fa"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "38bf47c206a573ebaa433f9f896a4f9fc66179c181b1caf18f1d546421ab7b8b",
+        "reorg_c7cbdfe1_sha256": "38bf47c206a573ebaa433f9f896a4f9fc66179c181b1caf18f1d546421ab7b8b",
+        "sources_path": "artifacts/etudes/caminos/PREREG_P6.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/PREREG_P6.md",
+        "working_tree_sha256": "38bf47c206a573ebaa433f9f896a4f9fc66179c181b1caf18f1d546421ab7b8b"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "932a0b1f904ec69489c6c0db4598c288bec8f6ae654ba801faebfbeae207bb29",
+        "reorg_c7cbdfe1_sha256": "932a0b1f904ec69489c6c0db4598c288bec8f6ae654ba801faebfbeae207bb29",
+        "sources_path": "artifacts/etudes/caminos/RESULT_P3.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/RESULT_P3.md",
+        "working_tree_sha256": "5176489ce5591126d2a546efacf3b8f1622f6c048b7db1662a0a804882c2aceb"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "9dc50cf87fa9be82da703f518ccb6a6f40720adda2f524805194b2edcb210dc9",
+        "reorg_c7cbdfe1_sha256": "9dc50cf87fa9be82da703f518ccb6a6f40720adda2f524805194b2edcb210dc9",
+        "sources_path": "artifacts/etudes/caminos/RESULT_P6.md",
+        "working_tree_path": "artifacts/etudes/papers/caminos/RESULT_P6.md",
+        "working_tree_sha256": "9dc50cf87fa9be82da703f518ccb6a6f40720adda2f524805194b2edcb210dc9"
+      },
+      {
+        "a4f13020_equals_reorg": false,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "3cdca4e52f2723a28de94bb8208a46ecd992a6a0e70cd74bc49ea44db954545c",
+        "reorg_c7cbdfe1_sha256": "4624dba67cc54a7b8bee46b0a0b8f7c18bc8af6309b929271931055d8ea162a6",
+        "sources_path": "artifacts/etudes/caminos/caminos_api.py",
+        "working_tree_path": "artifacts/etudes/papers/caminos/caminos_api.py",
+        "working_tree_sha256": "41bb3bf31cb16c5e6aa0e1e6df8e245093ec2ba6f5ffc49d17feb743eb6c0264"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "74083052cca8300cabf6a17627581ff6a7955a580a57c127128d6d414433328b",
+        "reorg_c7cbdfe1_sha256": "74083052cca8300cabf6a17627581ff6a7955a580a57c127128d6d414433328b",
+        "sources_path": "artifacts/etudes/caminos/caminos_jax.py",
+        "working_tree_path": "artifacts/etudes/papers/caminos/caminos_jax.py",
+        "working_tree_sha256": "8dd3b4b82ee53e520bbcda57d1886a211d28f1b1fc431dc5a0a497f8a791d78c"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "c9c7f884f86891f09d8d9adcb850319dbc3bed239eb0f778f1f3f04d718e7333",
+        "reorg_c7cbdfe1_sha256": "c9c7f884f86891f09d8d9adcb850319dbc3bed239eb0f778f1f3f04d718e7333",
+        "sources_path": "artifacts/etudes/caminos/run_caminos.py",
+        "working_tree_path": "artifacts/etudes/papers/caminos/run_caminos.py",
+        "working_tree_sha256": "606fdbf22c127ba294d6b88abb618606e434bb5fa46b6beede678137893680c6"
+      },
+      {
+        "a4f13020_equals_reorg": false,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "58f27a3c6e3921b43be7544d635adde36e2b463de97d1e3251c7fffc37299d51",
+        "reorg_c7cbdfe1_sha256": "ae47d84bc90d82fc1a56d75a84dbba43e1155237feb567d7c5421ec51ccf5b9d",
+        "sources_path": "artifacts/etudes/caminos/score_delay_sensitivity.py",
+        "working_tree_path": "artifacts/etudes/papers/caminos/score_delay_sensitivity.py",
+        "working_tree_sha256": "a9b5ffffb88f678887093f9a8deb72d7c9e86f5aba09b3bec3020e16ad2a85ab"
+      },
+      {
+        "a4f13020_equals_reorg": false,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "da31de190c7fdf7bab1a7597da7de98dc70e3ce8d06368fdf054853641d98c75",
+        "reorg_c7cbdfe1_sha256": "504bb022bc684f8b70f56ff3f91259618922b9992acd81820c7b4ae4df92618f",
+        "sources_path": "artifacts/etudes/caminos/score_lag_ref42.py",
+        "working_tree_path": "artifacts/etudes/papers/caminos/score_lag_ref42.py",
+        "working_tree_sha256": "fd59379cbf0c3c6f5a842f9efb1d2d15f182f8b00dc4a1203a87650b70cf7f13"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "26965e3d42d15a72f6df8ee331deddaf01fc99ad909e6a09da7e83d57debf271",
+        "reorg_c7cbdfe1_sha256": "26965e3d42d15a72f6df8ee331deddaf01fc99ad909e6a09da7e83d57debf271",
+        "sources_path": "artifacts/etudes/caminos/scores/p6_v2_score.json",
+        "working_tree_path": "artifacts/etudes/papers/caminos/scores/p6_v2_score.json",
+        "working_tree_sha256": "26965e3d42d15a72f6df8ee331deddaf01fc99ad909e6a09da7e83d57debf271"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "705e9350c0509ff6ed300ed9873e96e92ba0004582ce6414ee8854204fe49c3b",
+        "reorg_c7cbdfe1_sha256": "705e9350c0509ff6ed300ed9873e96e92ba0004582ce6414ee8854204fe49c3b",
+        "sources_path": "artifacts/etudes/caminos/scores/score.json",
+        "working_tree_path": "artifacts/etudes/papers/caminos/scores/score.json",
+        "working_tree_sha256": "705e9350c0509ff6ed300ed9873e96e92ba0004582ce6414ee8854204fe49c3b"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "833a8db305334bff8cc4d1334afdce83eecf809aefe36bc6bd6daf85d810d7f1",
+        "reorg_c7cbdfe1_sha256": "833a8db305334bff8cc4d1334afdce83eecf809aefe36bc6bd6daf85d810d7f1",
+        "sources_path": "artifacts/etudes/caminos/scores/score_v7.json",
+        "working_tree_path": "artifacts/etudes/papers/caminos/scores/score_v7.json",
+        "working_tree_sha256": "833a8db305334bff8cc4d1334afdce83eecf809aefe36bc6bd6daf85d810d7f1"
+      },
+      {
+        "a4f13020_equals_reorg": true,
+        "a4f13020_equals_working_tree": true,
+        "a4f13020_sha256": "3bec21ae1cb49ac905d231a94010d0caa414af8764e65d5377a66d36c7cec7e0",
+        "reorg_c7cbdfe1_sha256": "3bec21ae1cb49ac905d231a94010d0caa414af8764e65d5377a66d36c7cec7e0",
+        "sources_path": "artifacts/etudes/caminos/scores/sensitivity_S1_S5.json",
+        "working_tree_path": "artifacts/etudes/papers/caminos/scores/sensitivity_S1_S5.json",
+        "working_tree_sha256": "3bec21ae1cb49ac905d231a94010d0caa414af8764e65d5377a66d36c7cec7e0"
+      },
+      {
+        "a4f13020_equals_reorg": false,
+        "a4f13020_equals_working_tree": false,
+        "a4f13020_sha256": "8eea39e8e4c2dd6e882099a38ceac0abc660cb38aee482aa0481fe74855c6913",
+        "reorg_c7cbdfe1_sha256": "feda0ac57df625b2bae18a40bc75c9ad5452e51996c579eef5dc2a07892cb3d1",
+        "sources_path": "artifacts/etudes/caminos/test_caminos_api.py",
+        "working_tree_path": "artifacts/etudes/papers/caminos/test_caminos_api.py",
+        "working_tree_sha256": "1ccc5d9d5cfbfa2a2f37772955ab33f009a2449ad21ae034e2d2b2c3128b08f3"
+      }
+    ],
+    "reason": "scripts/build_dashboard_figures.py chart_hash hashes chart.evidence.path and chart.evidence.url (stripping only sha256), so updating caminos lane.sha/paths in dashboard/sources.json and regenerating dashboard/data/replications.json would fail scripts/build_dashboard_figures.py --check without re-rendering PNG figures.",
+    "reorg_commit": "c7cbdfe17c973c82a3840a5daf07b1c1369b29ca",
+    "sources_lane_sha": "a4f13020d370491aad122977b4cc50b232cced0f",
+    "sources_prefix": "artifacts/etudes/caminos/",
+    "working_tree_prefix": "artifacts/etudes/papers/caminos/"
+  },
+  "created_date": "2026-12-02",
+  "manifest_policy": {
+    "path": "artifacts/release/receipt_durability_manifest_2026-12-02.json",
+    "reason": "artifacts/etudes/meta/ is at the 7-entry limit enforced by tests/test_artifacts_root_layout.py and is not a record class in scripts/check_record_integrity.py; artifacts/release/ with a 20YY-MM-DD filename satisfies both layout tests and the 'dated' record class."
+  },
+  "repo_head_at_build": "4ed2ba6e1b7366458c859de3745bf573620a7bea",
+  "schema": "jaxfne.receipt_durability_manifest.v1",
+  "scored_lanes": {
+    "brunel2000": {
+      "class": "reproduced (conditional)",
+      "external_receipts": [
+        {
+          "archive_relpath": "brunel2000_fig8_dt01/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 3537,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/CALIBRATION.md:89-90"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_fig8_dt01/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_fig8_dt01/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "f322460cfe1e5c9e",
+              "source": "artifacts/etudes/papers/brunel2000/CALIBRATION.md:90",
+              "verified": true
+            }
+          ],
+          "sha256": "f322460cfe1e5c9e1084be5ebecf2a3fe1a2056a6d59a05e6b6c8142fc3b3b2d"
+        },
+        {
+          "archive_relpath": "brunel2000_fig8_full/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 3494,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/CALIBRATION.md:59"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_fig8_full/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_fig8_full/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "7079b4e3eb9d9495",
+              "source": "artifacts/etudes/papers/brunel2000/CALIBRATION.md:59",
+              "verified": true
+            }
+          ],
+          "sha256": "7079b4e3eb9d9495c0000b58df1d897e0446c0cbbca4289046ba2e1ec0ba7a65"
+        },
+        {
+          "archive_relpath": "brunel2000_p3v4/scored/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 17011,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/RESULT_P3.md:8-9"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_p3v4/scored/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_p3v4/scored/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "4526d456736b5e25",
+              "source": "artifacts/etudes/papers/brunel2000/RESULT_P3.md:9",
+              "verified": true
+            }
+          ],
+          "sha256": "4526d456736b5e25bc4a3ea293db16dd27e695910aeef91b9847d058ea916b35"
+        },
+        {
+          "archive_relpath": "brunel2000_p3v4/unscored_S1/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 20089,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/RESULT_P3.md:49-50"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_p3v4/unscored_S1/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_p3v4/unscored_S1/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "e9982b5fbdd5d25843d5a1c7b0f47fa91cecab4785854046d75643301fc097ae",
+              "source": "artifacts/etudes/papers/brunel2000/RESULT_P3.md:50",
+              "verified": true
+            }
+          ],
+          "sha256": "e9982b5fbdd5d25843d5a1c7b0f47fa91cecab4785854046d75643301fc097ae"
+        },
+        {
+          "archive_relpath": "brunel2000_p3v4/unscored_S2/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 6998,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/RESULT_P3.md:40-41"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_p3v4/unscored_S2/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_p3v4/unscored_S2/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "5d32bdcc3d9a21a650d969b3e711666c052d53f48042020fe1e5037749742300",
+              "source": "artifacts/etudes/papers/brunel2000/RESULT_P3.md:41",
+              "verified": true
+            }
+          ],
+          "sha256": "5d32bdcc3d9a21a650d969b3e711666c052d53f48042020fe1e5037749742300"
+        },
+        {
+          "archive_relpath": "brunel2000_p3v4/unscored_S3/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 6951,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/RESULT_P3.md:40-42"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_p3v4/unscored_S3/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_p3v4/unscored_S3/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "1adea95b6f832a8f73fc094e7be8547e4037548fd25b9747e348dea6ddec1a49",
+              "source": "artifacts/etudes/papers/brunel2000/RESULT_P3.md:42",
+              "verified": true
+            }
+          ],
+          "sha256": "1adea95b6f832a8f73fc094e7be8547e4037548fd25b9747e348dea6ddec1a49"
+        },
+        {
+          "archive_relpath": "brunel2000_p3v4/unscored_f64/manifest.json",
+          "archive_root": "jaxfne_receipts",
+          "bytes": 1123,
+          "cited_in": [
+            "artifacts/etudes/papers/brunel2000/RESULT_P3.md:35"
+          ],
+          "external_id": "jaxfne_receipts/brunel2000_p3v4/unscored_f64/manifest.json",
+          "original_host_path": "C:/workspace/jaxfne_receipts/brunel2000_p3v4/unscored_f64/manifest.json",
+          "published_hashes": [
+            {
+              "discrepancy_note": "Unscored float64 check: actual sha256 starts with cf233ec05737188f (first 15 hex chars match RESULT_P3.md:35 cf233ec057371888; 16th char typo in prose).",
+              "match_kind": "prefix",
+              "published_hash": "cf233ec057371888",
+              "source": "artifacts/etudes/papers/brunel2000/RESULT_P3.md:35",
+              "verified": false
+            }
+          ],
+          "sha256": "cf233ec05737188f24d55f0ef89d304c4e62e7f84ba2fc79a99debc6ef1d841f"
+        }
+      ],
+      "id": "brunel2000",
+      "kind": "external_paper",
+      "release": "0.5.7",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/brunel2000/score_p3.json",
+          "sources_path": "artifacts/etudes/papers/brunel2000/score_p3.json"
+        }
+      },
+      "sources_lane_sha": "3ae6ee2f4850666a04970a1e5dcc8fe919bebd5b",
+      "tracked_score_jsons": [
+        {
+          "bytes": 5523,
+          "path": "artifacts/etudes/papers/brunel2000/score_p3.json",
+          "sha256": "9f367e6e161e1145c9bee1c497da8a0e19f5d601606ca394c804e75234d17c35"
+        }
+      ]
+    },
+    "caminos": {
+      "class": "mixed",
+      "external_receipts": [
+        {
+          "archive_relpath": "caminos/calib/heldout_p007/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 3279,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:58"
+          ],
+          "external_id": "warehouse/caminos/calib/heldout_p007/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/calib/heldout_p007/manifest.json",
+          "published_hashes": [],
+          "sha256": "699cec0ad9e19a5914a6c5f533e8d06266045fb081317721e729b4a3f66b59e7"
+        },
+        {
+          "archive_relpath": "caminos/calib/identity_p007/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 809,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:138"
+          ],
+          "external_id": "warehouse/caminos/calib/identity_p007/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/calib/identity_p007/manifest.json",
+          "published_hashes": [],
+          "sha256": "d599f1d09c5beaa97a007e0cc93dcca4464ee9516a362238ea59408d99009325"
+        },
+        {
+          "archive_relpath": "caminos/calib/lag_ref42_p007.json",
+          "archive_root": "warehouse",
+          "bytes": 4410,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:85"
+          ],
+          "external_id": "warehouse/caminos/calib/lag_ref42_p007.json",
+          "original_host_path": "F:/warehouse/caminos/calib/lag_ref42_p007.json",
+          "published_hashes": [],
+          "sha256": "de35247cd1d83691de68ba0df9ce2e5aad6e00fd96be08ff9a79f2819eae04c7"
+        },
+        {
+          "archive_relpath": "caminos/calib/sens_delay0_p007/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 5554,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:241"
+          ],
+          "external_id": "warehouse/caminos/calib/sens_delay0_p007/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/calib/sens_delay0_p007/manifest.json",
+          "published_hashes": [],
+          "sha256": "5399ba22ec1ac8988da00e6ec122d35787227e68fe8a532f84d81b4734ad0cd0"
+        },
+        {
+          "archive_relpath": "caminos/calib/sens_delay0_quies_p007/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 5789,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:247"
+          ],
+          "external_id": "warehouse/caminos/calib/sens_delay0_quies_p007/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/calib/sens_delay0_quies_p007/manifest.json",
+          "published_hashes": [],
+          "sha256": "ce082e4544972019c51e74ebae83159a3b6901fea5ae2baa940f033b706a9229"
+        },
+        {
+          "archive_relpath": "caminos/calib/sens_delay0_quies_score.json",
+          "archive_root": "warehouse",
+          "bytes": 17276,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:251"
+          ],
+          "external_id": "warehouse/caminos/calib/sens_delay0_quies_score.json",
+          "original_host_path": "F:/warehouse/caminos/calib/sens_delay0_quies_score.json",
+          "published_hashes": [],
+          "sha256": "d995d829e22d16bccfc8d5085c23e3b222b63fc2467eef68ab9931681ea054ea"
+        },
+        {
+          "archive_relpath": "caminos/calib/sens_delay0p1_p007/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 5317,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:181"
+          ],
+          "external_id": "warehouse/caminos/calib/sens_delay0p1_p007/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/calib/sens_delay0p1_p007/manifest.json",
+          "published_hashes": [],
+          "sha256": "793a9769bfa40d1a07b40adaaf84a211924a6b094256729aa5965dd1c9075586"
+        },
+        {
+          "archive_relpath": "caminos/calib/sens_delay0p1_score.json",
+          "archive_root": "warehouse",
+          "bytes": 17265,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:164"
+          ],
+          "external_id": "warehouse/caminos/calib/sens_delay0p1_score.json",
+          "original_host_path": "F:/warehouse/caminos/calib/sens_delay0p1_score.json",
+          "published_hashes": [],
+          "sha256": "a8fca30ed917c8db626da054a36757c0f1ddf5b5f17151d83a5439ab90e70f55"
+        },
+        {
+          "archive_relpath": "caminos/o83_bafa4797/o83.json",
+          "archive_root": "warehouse",
+          "bytes": 5321,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:119"
+          ],
+          "external_id": "warehouse/caminos/o83_bafa4797/o83.json",
+          "original_host_path": "F:/warehouse/caminos/o83_bafa4797/o83.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "a8a8008e",
+              "source": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:119",
+              "verified": true
+            }
+          ],
+          "sha256": "a8a8008eba9045a5e04f5cbd5b445b12ce13d78e949c0ffa510052e6f952795b"
+        },
+        {
+          "archive_relpath": "caminos/o83_seeds_8ed3f29b/o83_seeds.json",
+          "archive_root": "warehouse",
+          "bytes": 5760,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:131"
+          ],
+          "external_id": "warehouse/caminos/o83_seeds_8ed3f29b/o83_seeds.json",
+          "original_host_path": "F:/warehouse/caminos/o83_seeds_8ed3f29b/o83_seeds.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "9ae770d2",
+              "source": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:131",
+              "verified": true
+            }
+          ],
+          "sha256": "9ae770d273269aacc023ca909d47ef29f50d2de47237c2f6b344253b054d5398"
+        },
+        {
+          "archive_relpath": "caminos/p6_scored_v2/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 18090,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P6.md:6",
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:57"
+          ],
+          "external_id": "warehouse/caminos/p6_scored_v2/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/p6_scored_v2/manifest.json",
+          "published_hashes": [],
+          "sha256": "6853e702a77be0abaa3dd3806b2ecf0c71890c36a10e2e08d0aa57a97164f7fb"
+        },
+        {
+          "archive_relpath": "caminos/p6_scored_v2/score.json",
+          "archive_root": "warehouse",
+          "bytes": 27987,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P6.md:6"
+          ],
+          "external_id": "warehouse/caminos/p6_scored_v2/score.json",
+          "original_host_path": "F:/warehouse/caminos/p6_scored_v2/score.json",
+          "published_hashes": [],
+          "sha256": "e604a4a9d80b26d2948e909011f9de8ae90ce8a1eaaac777f3fc4dd4fd1fa5f2"
+        },
+        {
+          "archive_relpath": "caminos/p6_scored_v2_c1/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 810,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P6.md:6",
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:140"
+          ],
+          "external_id": "warehouse/caminos/p6_scored_v2_c1/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/p6_scored_v2_c1/manifest.json",
+          "published_hashes": [],
+          "sha256": "e0ef17b87ce92d59d640cf59713c0c8eefe304f340e5bb2a49a2fee44fda9b7a"
+        },
+        {
+          "archive_relpath": "caminos/p6_scored_v2_c1/score.json",
+          "archive_root": "warehouse",
+          "bytes": 2313,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P6.md:6"
+          ],
+          "external_id": "warehouse/caminos/p6_scored_v2_c1/score.json",
+          "original_host_path": "F:/warehouse/caminos/p6_scored_v2_c1/score.json",
+          "published_hashes": [],
+          "sha256": "2092d4fa833355f479b0d9333a73e0865643526d7d3fe29d75b930458cc396d6"
+        },
+        {
+          "archive_relpath": "caminos/plos_text/fig4a_sweep_b0ea3f66.json",
+          "archive_root": "warehouse",
+          "bytes": 13884,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md:82"
+          ],
+          "external_id": "warehouse/caminos/plos_text/fig4a_sweep_b0ea3f66.json",
+          "original_host_path": "F:/warehouse/caminos/plos_text/fig4a_sweep_b0ea3f66.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "7edb56f6",
+              "source": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md:82",
+              "verified": true
+            }
+          ],
+          "sha256": "7edb56f6ed99fdc19923f7a97dd34083e827430359aee3d451032e5c6be6d232"
+        },
+        {
+          "archive_relpath": "caminos/plos_text/fig5a_sweep_8516c721.json",
+          "archive_root": "warehouse",
+          "bytes": 25423,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md:58"
+          ],
+          "external_id": "warehouse/caminos/plos_text/fig5a_sweep_8516c721.json",
+          "original_host_path": "F:/warehouse/caminos/plos_text/fig5a_sweep_8516c721.json",
+          "published_hashes": [],
+          "sha256": "ecb6d8d24ca0f8492533f4ee76aea4dfc05a73dae858f69aa7ebb5c18c17d67a"
+        },
+        {
+          "archive_relpath": "caminos/plos_text/fig5a_sweep_tvcode_8a6ccfc4.json",
+          "archive_root": "warehouse",
+          "bytes": 25547,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md:64"
+          ],
+          "external_id": "warehouse/caminos/plos_text/fig5a_sweep_tvcode_8a6ccfc4.json",
+          "original_host_path": "F:/warehouse/caminos/plos_text/fig5a_sweep_tvcode_8a6ccfc4.json",
+          "published_hashes": [],
+          "sha256": "aeb5bd6445b467a57f140521ed3d61440a662db25966b9e98cbd6c7ef13c275a"
+        },
+        {
+          "archive_relpath": "caminos/plosr_7f7a660e/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 5868,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:57-58",
+            "artifacts/etudes/papers/caminos/scores/plos/plos_rasters_2_3.json:40"
+          ],
+          "external_id": "warehouse/caminos/plosr_7f7a660e/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/plosr_7f7a660e/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "800ede5f",
+              "source": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:58",
+              "verified": true
+            },
+            {
+              "match_kind": "exact",
+              "published_hash": "800ede5f19fc61d1cc9b6a8f825337afbc4155f76f09753b1431d282c9712eb5",
+              "source": "artifacts/etudes/papers/caminos/scores/plos/plos_rasters_2_3.json:40",
+              "verified": true
+            }
+          ],
+          "sha256": "800ede5f19fc61d1cc9b6a8f825337afbc4155f76f09753b1431d282c9712eb5"
+        },
+        {
+          "archive_relpath": "caminos/plosr_mf_e7a2ab7c/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 976,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:151-152"
+          ],
+          "external_id": "warehouse/caminos/plosr_mf_e7a2ab7c/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/plosr_mf_e7a2ab7c/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "7896ae1e",
+              "source": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md:152",
+              "verified": true
+            }
+          ],
+          "sha256": "7896ae1ecdf09beb65303591fa090a8055a601d9a73541aed4ef4a14c83bb33e"
+        },
+        {
+          "archive_relpath": "caminos/route_08780699/equivalence_silence_pv.json",
+          "archive_root": "warehouse",
+          "bytes": 8493,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:130"
+          ],
+          "external_id": "warehouse/caminos/route_08780699/equivalence_silence_pv.json",
+          "original_host_path": "F:/warehouse/caminos/route_08780699/equivalence_silence_pv.json",
+          "published_hashes": [],
+          "sha256": "755e21abdab85ee44e979eb91d7c633c607137d6c767342628d8bf97462f2f3e"
+        },
+        {
+          "archive_relpath": "caminos/route_08780699/equivalence_silence_pv_a1.json",
+          "archive_root": "warehouse",
+          "bytes": 13050,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:151"
+          ],
+          "external_id": "warehouse/caminos/route_08780699/equivalence_silence_pv_a1.json",
+          "original_host_path": "F:/warehouse/caminos/route_08780699/equivalence_silence_pv_a1.json",
+          "published_hashes": [],
+          "sha256": "450f162c5ae41363d6bfc03877d28a889ac718c8c7c145cfe80112ecdb61f10a"
+        },
+        {
+          "archive_relpath": "caminos/route_08780699/equivalence_silence_pv_e1_n12.json",
+          "archive_root": "warehouse",
+          "bytes": 30489,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:180-181"
+          ],
+          "external_id": "warehouse/caminos/route_08780699/equivalence_silence_pv_e1_n12.json",
+          "original_host_path": "F:/warehouse/caminos/route_08780699/equivalence_silence_pv_e1_n12.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "6c1e9689",
+              "source": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:181",
+              "verified": true
+            }
+          ],
+          "sha256": "6c1e9689e1294e72fc9d39ccfbe03d77d6653257d178bf922cc1fbea2807da06"
+        },
+        {
+          "archive_relpath": "caminos/route_08780699/equivalence_silence_pv_e1_n6.json",
+          "archive_root": "warehouse",
+          "bytes": 29722,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:172"
+          ],
+          "external_id": "warehouse/caminos/route_08780699/equivalence_silence_pv_e1_n6.json",
+          "original_host_path": "F:/warehouse/caminos/route_08780699/equivalence_silence_pv_e1_n6.json",
+          "published_hashes": [],
+          "sha256": "2f87ff54091f941e02c3606ae3552aacaa81e1e31c8cb688d81a63bf40e2b9a0"
+        },
+        {
+          "archive_relpath": "caminos/route_08780699/n12_core_silence_pv.json",
+          "archive_root": "warehouse",
+          "bytes": 1862893,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:181"
+          ],
+          "external_id": "warehouse/caminos/route_08780699/n12_core_silence_pv.json",
+          "original_host_path": "F:/warehouse/caminos/route_08780699/n12_core_silence_pv.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "ae2d16df",
+              "source": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:181",
+              "verified": true
+            }
+          ],
+          "sha256": "ae2d16dfa8d8aa7e84c55bc2ec1566612db0fc2ef6d500188000a732dfe9561f"
+        },
+        {
+          "archive_relpath": "caminos/route_08780699/n12_oracle_silence_pv.json",
+          "archive_root": "warehouse",
+          "bytes": 1862911,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:181"
+          ],
+          "external_id": "warehouse/caminos/route_08780699/n12_oracle_silence_pv.json",
+          "original_host_path": "F:/warehouse/caminos/route_08780699/n12_oracle_silence_pv.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "79591ce4",
+              "source": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:181",
+              "verified": true
+            }
+          ],
+          "sha256": "79591ce4272fce304b7fa29a1bd324375debcc02cbacd8176830857e07c80bcb"
+        },
+        {
+          "archive_relpath": "caminos/s1_95d2161b/s1.json",
+          "archive_root": "warehouse",
+          "bytes": 642897,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:96"
+          ],
+          "external_id": "warehouse/caminos/s1_95d2161b/s1.json",
+          "original_host_path": "F:/warehouse/caminos/s1_95d2161b/s1.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix_suffix",
+              "published_hash": "7dc1b25f...afc7",
+              "source": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md:96",
+              "verified": true
+            }
+          ],
+          "sha256": "7dc1b25f198be39e0a5993ca6cbbaee917e01c2393844a5a1ca144349326afc7"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S1_float64/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 1089,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:101"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S1_float64/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S1_float64/manifest.json",
+          "published_hashes": [],
+          "sha256": "2e02679b33e4d8a922a1565290090e4cf33ba1c8216db53f37e155bf58d245ce"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S1_float64/score.json",
+          "archive_root": "warehouse",
+          "bytes": 1704,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:101"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S1_float64/score.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S1_float64/score.json",
+          "published_hashes": [],
+          "sha256": "ccc928b3b056567c6dda1f9209b049cf2508cb7f1a01cdb0bbb05ee710dc6081"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S2_dt05/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 1086,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:102"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S2_dt05/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S2_dt05/manifest.json",
+          "published_hashes": [],
+          "sha256": "d60cafe940482eef765d5ad474c90786c3ab8592e3a895e9facc26eaf2d4d6c9"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S2_dt05/score.json",
+          "archive_root": "warehouse",
+          "bytes": 1704,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:102"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S2_dt05/score.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S2_dt05/score.json",
+          "published_hashes": [],
+          "sha256": "78fc9edb5436f16e651fb28fa3b9494473c906fdf1d07db122d1c134f5fc6c9e"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S3_indeg/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 1373,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:108"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S3_indeg/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S3_indeg/manifest.json",
+          "published_hashes": [],
+          "sha256": "516f4e45d52bbe0362e772ab28caede6fe695329aaa8ee007a52dfbd798c71c5"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S4_shared/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 1376,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:109"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S4_shared/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S4_shared/manifest.json",
+          "published_hashes": [],
+          "sha256": "c4f0825dd7ca430413c8e310e2c4b1dc18072df4c687d7f2d410548053a6f4b4"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_S5_brian2/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 1380,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:110"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_S5_brian2/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_S5_brian2/manifest.json",
+          "published_hashes": [],
+          "sha256": "96e1810bc966a7f38aadc3cbb8dff8d2b1ca2355b14b3697da04694713524961"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_scored/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 18252,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:55"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_scored/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_scored/manifest.json",
+          "published_hashes": [],
+          "sha256": "b06c08b1c9a26dd9a5cbcd53107158d4c79f1186160c5328dcedef274795d9aa"
+        },
+        {
+          "archive_relpath": "caminos/scored/caminos_scored/score.json",
+          "archive_root": "warehouse",
+          "bytes": 27827,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:55"
+          ],
+          "external_id": "warehouse/caminos/scored/caminos_scored/score.json",
+          "original_host_path": "F:/warehouse/caminos/scored/caminos_scored/score.json",
+          "published_hashes": [],
+          "sha256": "705e9350c0509ff6ed300ed9873e96e92ba0004582ce6414ee8854204fe49c3b"
+        },
+        {
+          "archive_relpath": "caminos/scored/v7_20261012/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 22594,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:24",
+            "artifacts/etudes/papers/caminos/CALIBRATION.md:140"
+          ],
+          "external_id": "warehouse/caminos/scored/v7_20261012/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/v7_20261012/manifest.json",
+          "published_hashes": [],
+          "sha256": "ed3366fa94dbf8c7449cb6b382e9cce332562b3f0b7ba5f8bf925ac3797df2fe"
+        },
+        {
+          "archive_relpath": "caminos/scored/v7_20261012/score.json",
+          "archive_root": "warehouse",
+          "bytes": 26464,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:24"
+          ],
+          "external_id": "warehouse/caminos/scored/v7_20261012/score.json",
+          "original_host_path": "F:/warehouse/caminos/scored/v7_20261012/score.json",
+          "published_hashes": [],
+          "sha256": "833a8db305334bff8cc4d1334afdce83eecf809aefe36bc6bd6daf85d810d7f1"
+        },
+        {
+          "archive_relpath": "caminos/scored/v7_id45_20261012/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 2036,
+          "cited_in": [
+            "artifacts/etudes/papers/caminos/RESULT_P3.md:20"
+          ],
+          "external_id": "warehouse/caminos/scored/v7_id45_20261012/manifest.json",
+          "original_host_path": "F:/warehouse/caminos/scored/v7_id45_20261012/manifest.json",
+          "published_hashes": [],
+          "sha256": "bf9c09aebde6de6b1b2a7bf96deadce9d1f424c43934d79cce7513e94c571824"
+        }
+      ],
+      "id": "caminos",
+      "kind": "external_paper",
+      "release": "0.5.7",
+      "repo_vs_warehouse_diffs": [
+        {
+          "identical": false,
+          "note": "Repo file wraps the P6 v2 metrics with prereg metadata ('prereg', 'p6') and extra Q/C1 summary keys around the raw warehouse score.json.",
+          "repo_bytes": 28430,
+          "repo_path": "artifacts/etudes/papers/caminos/scores/p6_v2_score.json",
+          "repo_sha256": "26965e3d42d15a72f6df8ee331deddaf01fc99ad909e6a09da7e83d57debf271",
+          "warehouse_bytes": 27987,
+          "warehouse_relpath": "caminos/p6_scored_v2/score.json",
+          "warehouse_sha256": "e604a4a9d80b26d2948e909011f9de8ae90ce8a1eaaac777f3fc4dd4fd1fa5f2"
+        }
+      ],
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/caminos/scores/score.json",
+          "sources_path": "artifacts/etudes/caminos/scores/score.json"
+        },
+        "p6": {
+          "repo_path": "artifacts/etudes/papers/caminos/scores/p6_v2_score.json",
+          "sources_path": "artifacts/etudes/caminos/scores/p6_v2_score.json"
+        },
+        "sens": {
+          "repo_path": "artifacts/etudes/papers/caminos/scores/sensitivity_S1_S5.json",
+          "sources_path": "artifacts/etudes/caminos/scores/sensitivity_S1_S5.json"
+        },
+        "v7": {
+          "repo_path": "artifacts/etudes/papers/caminos/scores/score_v7.json",
+          "sources_path": "artifacts/etudes/caminos/scores/score_v7.json"
+        }
+      },
+      "sources_lane_sha": "a4f13020d370491aad122977b4cc50b232cced0f",
+      "tracked_score_jsons": [
+        {
+          "bytes": 28430,
+          "path": "artifacts/etudes/papers/caminos/scores/p6_v2_score.json",
+          "sha256": "26965e3d42d15a72f6df8ee331deddaf01fc99ad909e6a09da7e83d57debf271"
+        },
+        {
+          "bytes": 7720,
+          "path": "artifacts/etudes/papers/caminos/scores/plos/plos_figs_2_4.json",
+          "sha256": "ebb49aa1a4b86f4ef5519c129c229369f5f47180ccb0f585addd3bd390076a1a"
+        },
+        {
+          "bytes": 28926,
+          "path": "artifacts/etudes/papers/caminos/scores/plos/plos_rasters_2_3.json",
+          "sha256": "822603032593f6dacb5ddaeafaccc00c359e6b483e38ac0cac3530bce0c70a9b"
+        },
+        {
+          "bytes": 27827,
+          "path": "artifacts/etudes/papers/caminos/scores/score.json",
+          "sha256": "705e9350c0509ff6ed300ed9873e96e92ba0004582ce6414ee8854204fe49c3b"
+        },
+        {
+          "bytes": 1704,
+          "path": "artifacts/etudes/papers/caminos/scores/score_S1_float64.json",
+          "sha256": "ccc928b3b056567c6dda1f9209b049cf2508cb7f1a01cdb0bbb05ee710dc6081"
+        },
+        {
+          "bytes": 1704,
+          "path": "artifacts/etudes/papers/caminos/scores/score_S2_dt05.json",
+          "sha256": "78fc9edb5436f16e651fb28fa3b9494473c906fdf1d07db122d1c134f5fc6c9e"
+        },
+        {
+          "bytes": 26464,
+          "path": "artifacts/etudes/papers/caminos/scores/score_v7.json",
+          "sha256": "833a8db305334bff8cc4d1334afdce83eecf809aefe36bc6bd6daf85d810d7f1"
+        },
+        {
+          "bytes": 4731,
+          "path": "artifacts/etudes/papers/caminos/scores/sensitivity_S1_S5.json",
+          "sha256": "3bec21ae1cb49ac905d231a94010d0caa414af8764e65d5377a66d36c7cec7e0"
+        }
+      ]
+    },
+    "destexhe2009": {
+      "class": "pending",
+      "external_receipts": [
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/p3_v3_verdict.json",
+          "archive_root": "warehouse",
+          "bytes": 2603,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11-12"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/p3_v3_verdict.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/p3_v3_verdict.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "9a17e59e",
+              "source": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11-12",
+              "verified": true
+            }
+          ],
+          "sha256": "9a17e59e4a31d25d236927be00b4bae6de4d93ba04ae8c7ce86f80db904051d6"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 4301,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:10-11"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/manifest.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "cbd71c87",
+              "source": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+              "verified": true
+            }
+          ],
+          "sha256": "cbd71c87c67fb50ad392e7b393b2f1bf6df708c1e0c45d42ee702d992a2673d3"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed10_6a.json",
+          "archive_root": "warehouse",
+          "bytes": 1247,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed10_6a.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed10_6a.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "62b0668a7012265be23d25d5e34724ccd0e1d09a3f54e3cd5cf5efbcfcec9d14",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "62b0668a7012265be23d25d5e34724ccd0e1d09a3f54e3cd5cf5efbcfcec9d14"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed10_6b.json",
+          "archive_root": "warehouse",
+          "bytes": 1258,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed10_6b.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed10_6b.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "7dd381ddc7eb36ed50f5e2c61d09b473653ce5758602744eecc7f9c962f7031a",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "7dd381ddc7eb36ed50f5e2c61d09b473653ce5758602744eecc7f9c962f7031a"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed11_6b.json",
+          "archive_root": "warehouse",
+          "bytes": 1262,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed11_6b.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed11_6b.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "9ff1de3b9f198358e886ac7e9b4c47815d728a207d704da3a989d3d80ddfadf1",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "9ff1de3b9f198358e886ac7e9b4c47815d728a207d704da3a989d3d80ddfadf1"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed12_6b.json",
+          "archive_root": "warehouse",
+          "bytes": 1249,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed12_6b.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed12_6b.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "c74a314dc3cc08663ca99509f4ba6463b762929c46c8ffa5f5b5e43c7099d4fc",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "c74a314dc3cc08663ca99509f4ba6463b762929c46c8ffa5f5b5e43c7099d4fc"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed13_6b.json",
+          "archive_root": "warehouse",
+          "bytes": 1243,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed13_6b.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed13_6b.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "a956c659e068ca3ad89b5241e7108d2eff626136f6588249cd747ee13c39acf1",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "a956c659e068ca3ad89b5241e7108d2eff626136f6588249cd747ee13c39acf1"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed9_6a.json",
+          "archive_root": "warehouse",
+          "bytes": 1244,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed9_6a.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed9_6a.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "d442eacadb9afced8fde42354b715871503ae5be07728c9850dbd5b35f238cd8",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "d442eacadb9afced8fde42354b715871503ae5be07728c9850dbd5b35f238cd8"
+        },
+        {
+          "archive_relpath": "destexhe2009/P3v3_signed_2d17488b/scored/score_seed9_6b.json",
+          "archive_root": "warehouse",
+          "bytes": 1245,
+          "cited_in": [
+            "artifacts/etudes/papers/destexhe2009/RESULT_P3.md:11",
+            "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json:86-94"
+          ],
+          "external_id": "warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed9_6b.json",
+          "original_host_path": "F:/warehouse/destexhe2009/P3v3_signed_2d17488b/scored/score_seed9_6b.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "25a7ba5d8218f477b34d51350d4e172dd7f466662326741fc1796f3ae18da4f1",
+              "source": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+              "verified": true
+            }
+          ],
+          "sha256": "25a7ba5d8218f477b34d51350d4e172dd7f466662326741fc1796f3ae18da4f1"
+        }
+      ],
+      "id": "destexhe2009",
+      "kind": "external_paper",
+      "release": "0.5.9",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+          "sources_path": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json"
+        }
+      },
+      "sources_lane_sha": "1537f01d8c413f20a8b71dff57089b1f4573c6d5",
+      "tracked_score_jsons": [
+        {
+          "bytes": 2603,
+          "path": "artifacts/etudes/papers/destexhe2009/run/p3_v3_verdict.json",
+          "sha256": "9a17e59e4a31d25d236927be00b4bae6de4d93ba04ae8c7ce86f80db904051d6"
+        }
+      ]
+    },
+    "emitter-closed-form": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "emitter-closed-form",
+      "kind": "core_check",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/emitters/score.json",
+          "sources_path": "artifacts/etudes/core_checks/emitters/score.json"
+        }
+      },
+      "sources_lane_sha": "a13884f58b908a711bd747e34c99327d41bd036c",
+      "tracked_score_jsons": [
+        {
+          "bytes": 1393,
+          "path": "artifacts/etudes/core_checks/emitters/score.json",
+          "sha256": "7ddcc400097bf03ae42b898ee1d8f5c595e1dcc4fa642f705151378133bc887f"
+        }
+      ]
+    },
+    "field-invariants": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "field-invariants",
+      "kind": "core_check",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/fields/score.json",
+          "sources_path": "artifacts/etudes/core_checks/fields/score.json"
+        }
+      },
+      "sources_lane_sha": "93e0257c06b0e95453e191cb78609f5f18ac1ebd",
+      "tracked_score_jsons": [
+        {
+          "bytes": 1453,
+          "path": "artifacts/etudes/core_checks/fields/score.json",
+          "sha256": "2846b3851c07308deccc0b3330b46002db702aa7f309f9ee3e627f247c045f22"
+        }
+      ]
+    },
+    "granger-geweke": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "granger-geweke",
+      "kind": "core_check",
+      "release": "0.5.10",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/probes/granger/score.json",
+          "sources_path": "artifacts/etudes/core_checks/probes/granger/score.json"
+        }
+      },
+      "sources_lane_sha": "c2722a22ad5d491ea3ad7ab20d2600e33b7dd8a3",
+      "tracked_score_jsons": [
+        {
+          "bytes": 561,
+          "path": "artifacts/etudes/core_checks/probes/granger/score.json",
+          "sha256": "9a811e676dcf2f9d0d26c4405a557aa3f3ecc69987a0c19e7604ec5d99837e92"
+        }
+      ]
+    },
+    "gsdr2026": {
+      "class": "pending",
+      "external_receipts": [
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed10_trial14.json",
+          "archive_root": "warehouse",
+          "bytes": 1212,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial14.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial14.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "52017869656a14a6a1068d9998ebfa4d451c7584f71c8764927a528c0a89f9f7",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "52017869656a14a6a1068d9998ebfa4d451c7584f71c8764927a528c0a89f9f7"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed10_trial15.json",
+          "archive_root": "warehouse",
+          "bytes": 1212,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial15.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial15.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "56f7c03d3ae9011b2697b9e530e5aa94ec965069ebde961009720b7ac877790c",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "56f7c03d3ae9011b2697b9e530e5aa94ec965069ebde961009720b7ac877790c"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed10_trial16.json",
+          "archive_root": "warehouse",
+          "bytes": 1204,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial16.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial16.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "04fc7ca3ddd7e445e9ab14d92aaeb8a5a2c38d8838b66b54812dee95f468fa5e",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "04fc7ca3ddd7e445e9ab14d92aaeb8a5a2c38d8838b66b54812dee95f468fa5e"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed10_trial17.json",
+          "archive_root": "warehouse",
+          "bytes": 1213,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial17.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial17.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "7d46f670ec8f6c10d6e98216d1d38748069caf7b313e5c13da5e8c938bdc9f5d",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "7d46f670ec8f6c10d6e98216d1d38748069caf7b313e5c13da5e8c938bdc9f5d"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed10_trial18.json",
+          "archive_root": "warehouse",
+          "bytes": 1191,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial18.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed10_trial18.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "2cb3c5e3222bfe07caff2fc3f899ba017dfdcbe83bc8d47e9652a617603c146c",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "2cb3c5e3222bfe07caff2fc3f899ba017dfdcbe83bc8d47e9652a617603c146c"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed11_trial14.json",
+          "archive_root": "warehouse",
+          "bytes": 1196,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial14.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial14.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "76caa81016f2732226a1e0e27ee8331c3bff9af2e4e895e35bd3a40972839a8f",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "76caa81016f2732226a1e0e27ee8331c3bff9af2e4e895e35bd3a40972839a8f"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed11_trial15.json",
+          "archive_root": "warehouse",
+          "bytes": 1211,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial15.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial15.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "9be2ebb33cc7f35d554a34916fc74121f80c5a3b098126854bbaa16b5b5ebd79",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "9be2ebb33cc7f35d554a34916fc74121f80c5a3b098126854bbaa16b5b5ebd79"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed11_trial16.json",
+          "archive_root": "warehouse",
+          "bytes": 1203,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial16.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial16.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "98cc5a5e06c02b010f8d2aca4bc91857a3a8986943806d8bedc7bad8d3d9cd37",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "98cc5a5e06c02b010f8d2aca4bc91857a3a8986943806d8bedc7bad8d3d9cd37"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed11_trial17.json",
+          "archive_root": "warehouse",
+          "bytes": 1212,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial17.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial17.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "b880b755cda3d83b6f78c34c8081a43d6a5c6ba168f7a83b73415cd4f34cc7d7",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "b880b755cda3d83b6f78c34c8081a43d6a5c6ba168f7a83b73415cd4f34cc7d7"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed11_trial18.json",
+          "archive_root": "warehouse",
+          "bytes": 1203,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial18.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed11_trial18.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "3d0312e445cc91b36804865c713230e2117e0b882aef353c3e51036b25fe8ea6",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "3d0312e445cc91b36804865c713230e2117e0b882aef353c3e51036b25fe8ea6"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed12_trial14.json",
+          "archive_root": "warehouse",
+          "bytes": 1213,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial14.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial14.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "34020115704e05400e6313f36f682124591a334749c14c8ec06eb6a7d9c12c64",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "34020115704e05400e6313f36f682124591a334749c14c8ec06eb6a7d9c12c64"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed12_trial15.json",
+          "archive_root": "warehouse",
+          "bytes": 1213,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial15.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial15.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "1804d46b58e6dca84b7e35762c938a12166156dd2a55bee1ddb6e3034abba0c4",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "1804d46b58e6dca84b7e35762c938a12166156dd2a55bee1ddb6e3034abba0c4"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed12_trial16.json",
+          "archive_root": "warehouse",
+          "bytes": 1203,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial16.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial16.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "1da71b7bd56dea52071c57e17910fee9c5adc53b157eb124539071245a5eda95",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "1da71b7bd56dea52071c57e17910fee9c5adc53b157eb124539071245a5eda95"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed12_trial17.json",
+          "archive_root": "warehouse",
+          "bytes": 1199,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial17.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial17.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "76f245fd2a0cb769461d65246cc588993528f28b8d89c304f9fac2860484e091",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "76f245fd2a0cb769461d65246cc588993528f28b8d89c304f9fac2860484e091"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed12_trial18.json",
+          "archive_root": "warehouse",
+          "bytes": 1203,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial18.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed12_trial18.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "56310ddf4141664714be1aa3db67aa50e548ecdd4ae3a4c23d3f62084a80068f",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "56310ddf4141664714be1aa3db67aa50e548ecdd4ae3a4c23d3f62084a80068f"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed13_trial14.json",
+          "archive_root": "warehouse",
+          "bytes": 1213,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial14.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial14.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "3b1e078bb94c3d4a0d3509aed22677619c782c8aee115f3637fbcdd50cd70a50",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "3b1e078bb94c3d4a0d3509aed22677619c782c8aee115f3637fbcdd50cd70a50"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed13_trial15.json",
+          "archive_root": "warehouse",
+          "bytes": 1201,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial15.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial15.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "cabed0ef5a2998939574fa6f91ade1a152b77e3aa0690dc52370604bbaa78c07",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "cabed0ef5a2998939574fa6f91ade1a152b77e3aa0690dc52370604bbaa78c07"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed13_trial16.json",
+          "archive_root": "warehouse",
+          "bytes": 1203,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial16.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial16.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "ee679a09872e7f373467587a943eb2e92d890f58c50beb1738cd4aa743e83da5",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "ee679a09872e7f373467587a943eb2e92d890f58c50beb1738cd4aa743e83da5"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed13_trial17.json",
+          "archive_root": "warehouse",
+          "bytes": 1213,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial17.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial17.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "fec76e846180e9149e12b1504612cf03eb804d075c62013c3c5f131b3be74495",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "fec76e846180e9149e12b1504612cf03eb804d075c62013c3c5f131b3be74495"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed13_trial18.json",
+          "archive_root": "warehouse",
+          "bytes": 1203,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial18.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed13_trial18.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "7bae36f03c740c23f5259a55cda3d2b7f0eea45a08bec8664bf2e659c8c71f54",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "7bae36f03c740c23f5259a55cda3d2b7f0eea45a08bec8664bf2e659c8c71f54"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed9_trial14.json",
+          "archive_root": "warehouse",
+          "bytes": 1204,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial14.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial14.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "6d0b0a40bfd3e623d739f1015272063547c33cf05bced908d179c8c634e83043",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "6d0b0a40bfd3e623d739f1015272063547c33cf05bced908d179c8c634e83043"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed9_trial15.json",
+          "archive_root": "warehouse",
+          "bytes": 1211,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial15.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial15.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "b88d25982e646f7a6a0ef47c92490bdebe91f5bc41026a242ba025188c5884e9",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "b88d25982e646f7a6a0ef47c92490bdebe91f5bc41026a242ba025188c5884e9"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed9_trial16.json",
+          "archive_root": "warehouse",
+          "bytes": 1201,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial16.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial16.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "c703d94ef11078debfffbd53be0cca65c56252f6a1be804e702cb3275bbaa253",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "c703d94ef11078debfffbd53be0cca65c56252f6a1be804e702cb3275bbaa253"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed9_trial17.json",
+          "archive_root": "warehouse",
+          "bytes": 1198,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial17.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial17.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "ba80b777988003921ca145b25e0b31959ee50f9a9b04c40dab49cfa2c2553780",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "ba80b777988003921ca145b25e0b31959ee50f9a9b04c40dab49cfa2c2553780"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/eval_seed9_trial18.json",
+          "archive_root": "warehouse",
+          "bytes": 1202,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial18.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/eval_seed9_trial18.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "0e8d7acb7b99332092b6b60ce158bb4eefdc9cc569caa71b820511534665e308",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "0e8d7acb7b99332092b6b60ce158bb4eefdc9cc569caa71b820511534665e308"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed10/g_star_uS_float32.npy",
+          "archive_root": "warehouse",
+          "bytes": 9048,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed10/g_star_uS_float32.npy",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed10/g_star_uS_float32.npy",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "8361657ff44ded041b9001e74a85bbf74271b0de02ad833c4b98f65ea2fba962",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "8361657ff44ded041b9001e74a85bbf74271b0de02ad833c4b98f65ea2fba962"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed10/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 40374,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md:7",
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed10/manifest.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed10/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "47d7627c5490ec1638d02375412deacee643658bccb448a02b6a473dcc2c6f85",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "47d7627c5490ec1638d02375412deacee643658bccb448a02b6a473dcc2c6f85"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed11/g_star_uS_float32.npy",
+          "archive_root": "warehouse",
+          "bytes": 9048,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed11/g_star_uS_float32.npy",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed11/g_star_uS_float32.npy",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "293c5a04ab470559cf4e7a5774113618561e79ae077b51a994151602ff1562df",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "293c5a04ab470559cf4e7a5774113618561e79ae077b51a994151602ff1562df"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed11/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 39993,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md:7",
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed11/manifest.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed11/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "b27744d87c765b03096467c61fa68ce0b44f85f65ec2e069572124cf39883892",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "b27744d87c765b03096467c61fa68ce0b44f85f65ec2e069572124cf39883892"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed12/g_star_uS_float32.npy",
+          "archive_root": "warehouse",
+          "bytes": 9048,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed12/g_star_uS_float32.npy",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed12/g_star_uS_float32.npy",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "19694f5737dfc8f778f0a9bb700beee6c016adc3f664e3c4c187761cb7096202",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "19694f5737dfc8f778f0a9bb700beee6c016adc3f664e3c4c187761cb7096202"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed12/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 39894,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md:7",
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed12/manifest.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed12/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "03b543ddad85f1f9192af46028d7611bf622633f0b9dada44b79a1733c5f3cc8",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "03b543ddad85f1f9192af46028d7611bf622633f0b9dada44b79a1733c5f3cc8"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed13/g_star_uS_float32.npy",
+          "archive_root": "warehouse",
+          "bytes": 9048,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed13/g_star_uS_float32.npy",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed13/g_star_uS_float32.npy",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "2711c2e77062c67f1a4d0b93948205174ff544cdc310fcdf2ba639a446f81b67",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "2711c2e77062c67f1a4d0b93948205174ff544cdc310fcdf2ba639a446f81b67"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed13/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 40509,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md:7",
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed13/manifest.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed13/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "f74748138947e17a372072f40ac8a32309e5b451b8ac3276302544b852172ab0",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "f74748138947e17a372072f40ac8a32309e5b451b8ac3276302544b852172ab0"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed9/g_star_uS_float32.npy",
+          "archive_root": "warehouse",
+          "bytes": 9048,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed9/g_star_uS_float32.npy",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed9/g_star_uS_float32.npy",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "c44f525e5917fe9035bb808cfded9859a6e5328e8861b1ebbfe939b6342db6e5",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "c44f525e5917fe9035bb808cfded9859a6e5328e8861b1ebbfe939b6342db6e5"
+        },
+        {
+          "archive_relpath": "gsdr/P3_fit_8516a005/seed9/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 39969,
+          "cited_in": [
+            "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md:7",
+            "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json:89-125"
+          ],
+          "external_id": "warehouse/gsdr/P3_fit_8516a005/seed9/manifest.json",
+          "original_host_path": "F:/warehouse/gsdr/P3_fit_8516a005/seed9/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "46f3e423842fdd6df4baa40b4ba0a29d0f01ca3f179de6aa9f69dbeba9b63030",
+              "source": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "46f3e423842fdd6df4baa40b4ba0a29d0f01ca3f179de6aa9f69dbeba9b63030"
+        }
+      ],
+      "id": "gsdr2026",
+      "kind": "external_paper",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+          "sources_path": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json"
+        }
+      },
+      "sources_lane_sha": "1537f01d8c413f20a8b71dff57089b1f4573c6d5",
+      "tracked_score_jsons": [
+        {
+          "bytes": 5772,
+          "path": "artifacts/etudes/papers/gsdr2026/run/p3_fit_score.json",
+          "sha256": "e77216f94ef897234ea3fb09137bc2faaae2fd6ec7edb6d259c936ae361eff9f"
+        }
+      ]
+    },
+    "head-forward": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "head-forward",
+      "kind": "core_check",
+      "release": "0.5.7",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/probes/head_forward/score.json",
+          "sources_path": "artifacts/etudes/core_checks/probes/head_forward/score.json"
+        }
+      },
+      "sources_lane_sha": "c2722a22ad5d491ea3ad7ab20d2600e33b7dd8a3",
+      "tracked_score_jsons": [
+        {
+          "bytes": 1706,
+          "path": "artifacts/etudes/core_checks/probes/head_forward/score.json",
+          "sha256": "4d89a8d23d00f205d4519c9e74dee8e34cc038e6249b0a8c9f21f62c450fca00"
+        }
+      ]
+    },
+    "hh-at01": {
+      "class": "in progress",
+      "external_receipts": [],
+      "id": "hh-at01",
+      "kind": "reference_bridge",
+      "release": "0.5.5",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/atlas/results/at01_055.json",
+          "sources_path": "artifacts/atlas/results/at01_055.json"
+        }
+      },
+      "sources_lane_sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7",
+      "tracked_score_jsons": [
+        {
+          "bytes": 2091,
+          "path": "artifacts/atlas/results/at01_055.json",
+          "sha256": "fa8dd987764531e780eeaaba7ee713714de49a9336646e2158b3f40db43fb11b"
+        }
+      ]
+    },
+    "izhikevich2003": {
+      "class": "pending",
+      "external_receipts": [
+        {
+          "archive_relpath": "izh2003/p6_v2_scored/p6_score.json",
+          "archive_root": "warehouse",
+          "bytes": 16435,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P6.md:3-4"
+          ],
+          "external_id": "warehouse/izh2003/p6_v2_scored/p6_score.json",
+          "original_host_path": "F:/warehouse/izh2003/p6_v2_scored/p6_score.json",
+          "published_hashes": [],
+          "sha256": "18380afb6e4ab7073c0ce6366b07aa477220e80b65d41cc5afb792fa42ced603"
+        },
+        {
+          "archive_relpath": "izh2003/scored_v7/fig2/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 3457,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:5-6"
+          ],
+          "external_id": "warehouse/izh2003/scored_v7/fig2/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/scored_v7/fig2/manifest.json",
+          "published_hashes": [],
+          "sha256": "ecdbc0687090320a88e1053c492f7483794fab5ed2358ebdf97199066b031ada"
+        },
+        {
+          "archive_relpath": "izh2003/scored_v7/fig3/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 2104,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:5-6"
+          ],
+          "external_id": "warehouse/izh2003/scored_v7/fig3/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/scored_v7/fig3/manifest.json",
+          "published_hashes": [],
+          "sha256": "a4e2177bd038e0477c950c3061699529f65f584c8c372336c24f388eacd7e4c2"
+        },
+        {
+          "archive_relpath": "izh2003/scored_v7/score.json",
+          "archive_root": "warehouse",
+          "bytes": 5334,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:5-6",
+            "artifacts/etudes/papers/izhikevich2003/scores/p3_v8_score.json:7"
+          ],
+          "external_id": "warehouse/izh2003/scored_v7/score.json",
+          "original_host_path": "F:/warehouse/izh2003/scored_v7/score.json",
+          "published_hashes": [],
+          "sha256": "7a0490414c8b6e7377b2035760727cc5b2a1358a8a9b10e7ea26025bbc669aab"
+        },
+        {
+          "archive_relpath": "izh2003/sensitivity_v7/S2/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 863,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:56"
+          ],
+          "external_id": "warehouse/izh2003/sensitivity_v7/S2/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/sensitivity_v7/S2/manifest.json",
+          "published_hashes": [],
+          "sha256": "d7377c8fb9efa2d8da6037f521b27d362f7b63ab1c3b2dcc6c15f7a49fd4cf0c"
+        },
+        {
+          "archive_relpath": "izh2003/sensitivity_v7/S3/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 870,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:56"
+          ],
+          "external_id": "warehouse/izh2003/sensitivity_v7/S3/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/sensitivity_v7/S3/manifest.json",
+          "published_hashes": [],
+          "sha256": "0afbab483e2ae4e5fb2f51225d866ea1028b4d21ede8ba0e43d781ddedb24c02"
+        },
+        {
+          "archive_relpath": "izh2003/sensitivity_v7/S4/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 678,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:56"
+          ],
+          "external_id": "warehouse/izh2003/sensitivity_v7/S4/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/sensitivity_v7/S4/manifest.json",
+          "published_hashes": [],
+          "sha256": "94067d867512f94ffe6fb1e5462e6bef82ecc35792673c57ea186e5a7f257cef"
+        },
+        {
+          "archive_relpath": "izh2003/sensitivity_v7/s1_reference/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 1028,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:36-43"
+          ],
+          "external_id": "warehouse/izh2003/sensitivity_v7/s1_reference/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/sensitivity_v7/s1_reference/manifest.json",
+          "published_hashes": [],
+          "sha256": "d0b7733569e3ea1bf3b5939d1d6a404d8eb5f27574b99c21492cfc6282cf9766"
+        },
+        {
+          "archive_relpath": "izh2003/v8/fig2/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 699,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:73"
+          ],
+          "external_id": "warehouse/izh2003/v8/fig2/manifest.json",
+          "original_host_path": "F:/warehouse/izh2003/v8/fig2/manifest.json",
+          "published_hashes": [],
+          "sha256": "13aef9b468597b07c764b112ea0b2c75e8b11297c2cd25af8ad48dc0ade15696"
+        },
+        {
+          "archive_relpath": "izh2003/v8/score_v8.json",
+          "archive_root": "warehouse",
+          "bytes": 5423,
+          "cited_in": [
+            "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md:73"
+          ],
+          "external_id": "warehouse/izh2003/v8/score_v8.json",
+          "original_host_path": "F:/warehouse/izh2003/v8/score_v8.json",
+          "published_hashes": [],
+          "sha256": "21c64b3a9492f255ce539ba912b14930a89ba2125865bf7bf2179e1b1c69524b"
+        }
+      ],
+      "id": "izhikevich2003",
+      "kind": "external_paper",
+      "release": "0.5.7",
+      "sources_files": {
+        "S1": {
+          "repo_path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_s1_report.json",
+          "sources_path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_s1_report.json"
+        },
+        "main": {
+          "repo_path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
+          "sources_path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json"
+        },
+        "p6": {
+          "repo_path": "artifacts/etudes/papers/izhikevich2003/core/p6_v2_score.json",
+          "sources_path": "artifacts/etudes/papers/izhikevich2003/core/p6_v2_score.json"
+        }
+      },
+      "sources_lane_sha": "b5048bebb2950eb6da18a6e1f4f64616737aab2a",
+      "tracked_score_jsons": [
+        {
+          "bytes": 16435,
+          "path": "artifacts/etudes/papers/izhikevich2003/core/p6_v2_score.json",
+          "sha256": "18380afb6e4ab7073c0ce6366b07aa477220e80b65d41cc5afb792fa42ced603"
+        },
+        {
+          "bytes": 6452,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_s1_report.json",
+          "sha256": "8ea57e71b024cf2ee568a2ebb9784c08a9dee6d17a763109fdad51efea716564"
+        },
+        {
+          "bytes": 6745,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_s1_report_dtfix.json",
+          "sha256": "dffdd21f0ad1d590b568e00aec95c85053c2291a5f2a0197c77276cb51b051b0"
+        },
+        {
+          "bytes": 5334,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
+          "sha256": "7a0490414c8b6e7377b2035760727cc5b2a1358a8a9b10e7ea26025bbc669aab"
+        },
+        {
+          "bytes": 4568,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_sens_S2_S4.json",
+          "sha256": "244cca4c1b99f8c08f0313b1e9bb0618fd816ea109deab893731d8dc5b21a14f"
+        },
+        {
+          "bytes": 5423,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3_v8_score.json",
+          "sha256": "21c64b3a9492f255ce539ba912b14930a89ba2125865bf7bf2179e1b1c69524b"
+        },
+        {
+          "bytes": 1178,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3b_gate_v4.json",
+          "sha256": "fefb7d3cc2e9418764223b77cd880cb34d688b7bd6dc46cfd2b777d434a00a7b"
+        },
+        {
+          "bytes": 1305,
+          "path": "artifacts/etudes/papers/izhikevich2003/scores/p3b_gate_v5.json",
+          "sha256": "dac83fd831409a27826bac344ed84e24fd20e3cb52353499d6c1ae4949adf046"
+        }
+      ]
+    },
+    "jansenrit1995": {
+      "class": "reproduced (conditional)",
+      "external_receipts": [
+        {
+          "archive_relpath": "jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed10.json",
+          "archive_root": "warehouse",
+          "bytes": 1833,
+          "cited_in": [
+            "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:5",
+            "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json:103-109"
+          ],
+          "external_id": "warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed10.json",
+          "original_host_path": "F:/warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed10.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "9138fcb950ffa58acb12b9a5ff35aa1d04f11b9b4231dad84ce43f68974c60bf",
+              "source": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "9138fcb950ffa58acb12b9a5ff35aa1d04f11b9b4231dad84ce43f68974c60bf"
+        },
+        {
+          "archive_relpath": "jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed11.json",
+          "archive_root": "warehouse",
+          "bytes": 1837,
+          "cited_in": [
+            "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:5",
+            "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json:103-109"
+          ],
+          "external_id": "warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed11.json",
+          "original_host_path": "F:/warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed11.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "c1b85a997fdc11621ada947a6c045138c47a5152880272306e5b83e88edf3fd4",
+              "source": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "c1b85a997fdc11621ada947a6c045138c47a5152880272306e5b83e88edf3fd4"
+        },
+        {
+          "archive_relpath": "jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed12.json",
+          "archive_root": "warehouse",
+          "bytes": 1831,
+          "cited_in": [
+            "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:5",
+            "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json:103-109"
+          ],
+          "external_id": "warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed12.json",
+          "original_host_path": "F:/warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed12.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "2db10afb84c1b2e8c8180725cb2dcfbd0f67b39a4994e0f21c735116733285ef",
+              "source": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "2db10afb84c1b2e8c8180725cb2dcfbd0f67b39a4994e0f21c735116733285ef"
+        },
+        {
+          "archive_relpath": "jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed13.json",
+          "archive_root": "warehouse",
+          "bytes": 1835,
+          "cited_in": [
+            "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:5",
+            "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json:103-109"
+          ],
+          "external_id": "warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed13.json",
+          "original_host_path": "F:/warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed13.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "ca70f8a868849f4f43979b3543390f4d7268c4585f8ebc97557be8b3ae372517",
+              "source": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "ca70f8a868849f4f43979b3543390f4d7268c4585f8ebc97557be8b3ae372517"
+        },
+        {
+          "archive_relpath": "jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed14.json",
+          "archive_root": "warehouse",
+          "bytes": 1836,
+          "cited_in": [
+            "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:5",
+            "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json:103-109"
+          ],
+          "external_id": "warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed14.json",
+          "original_host_path": "F:/warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/fig3_seed14.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "1c12b398e44246d63512d3f144ac51df8f3472fbaeb7cad33a9917500daa1076",
+              "source": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+              "verified": true
+            }
+          ],
+          "sha256": "1c12b398e44246d63512d3f144ac51df8f3472fbaeb7cad33a9917500daa1076"
+        },
+        {
+          "archive_relpath": "jansen_rit1995/p3_v1_scored_7ef8ff99/score.json",
+          "archive_root": "warehouse",
+          "bytes": 2185,
+          "cited_in": [
+            "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:6"
+          ],
+          "external_id": "warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/score.json",
+          "original_host_path": "F:/warehouse/jansen_rit1995/p3_v1_scored_7ef8ff99/score.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "ca0c9d75",
+              "source": "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md:6",
+              "verified": true
+            }
+          ],
+          "sha256": "ca0c9d750aceaed68d6d251fb715c77cf82bacb45193ad7ba7d586e066e5640b"
+        }
+      ],
+      "id": "jansenrit1995",
+      "kind": "external_paper",
+      "release": "0.5.10",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+          "sources_path": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json"
+        }
+      },
+      "sources_lane_sha": "6b2a9fd3fd9e10cc3eb9186c1aaf2b54ff9bbbcd",
+      "tracked_score_jsons": [
+        {
+          "bytes": 2185,
+          "path": "artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json",
+          "sha256": "ca0c9d750aceaed68d6d251fb715c77cf82bacb45193ad7ba7d586e066e5640b"
+        }
+      ]
+    },
+    "numerics-references": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "numerics-references",
+      "kind": "core_check",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/numerics/score.json",
+          "sources_path": "artifacts/etudes/core_checks/numerics/score.json"
+        }
+      },
+      "sources_lane_sha": "a13884f58b908a711bd747e34c99327d41bd036c",
+      "tracked_score_jsons": [
+        {
+          "bytes": 610,
+          "path": "artifacts/etudes/core_checks/numerics/score.json",
+          "sha256": "c41f6146bd04ce7714667607f8964b711f84a99f1c3ad150c77850af6d9ecae3"
+        }
+      ]
+    },
+    "objective-optimizer-references": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "objective-optimizer-references",
+      "kind": "core_check",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/objectives/score.json",
+          "sources_path": "artifacts/etudes/core_checks/objectives/score.json"
+        }
+      },
+      "sources_lane_sha": "a13884f58b908a711bd747e34c99327d41bd036c",
+      "tracked_score_jsons": [
+        {
+          "bytes": 3723,
+          "path": "artifacts/etudes/core_checks/objectives/score.json",
+          "sha256": "b90f35378d8057e1c2e0e04d5b83277a8b9abc73f00f44860e571e50af40557b"
+        }
+      ]
+    },
+    "pcl-fig3": {
+      "class": "pending",
+      "external_receipts": [
+        {
+          "archive_relpath": "pcl/diag_runs/fig3_cSTDP3_nolocal/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 2504,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_attribution_addendum.md:61"
+          ],
+          "external_id": "warehouse/pcl/diag_runs/fig3_cSTDP3_nolocal/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/diag_runs/fig3_cSTDP3_nolocal/manifest.json",
+          "published_hashes": [],
+          "sha256": "37477ce0475d98b5a86082e95e7aa1a5e6afb69e4caeefe845ed4336aff28b30"
+        },
+        {
+          "archive_relpath": "pcl/diag_runs/fig3_cSTDP3_nolocal_simple/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 2582,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_diagnostic.md:190"
+          ],
+          "external_id": "warehouse/pcl/diag_runs/fig3_cSTDP3_nolocal_simple/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/diag_runs/fig3_cSTDP3_nolocal_simple/manifest.json",
+          "published_hashes": [],
+          "sha256": "0fa7658fb494139eac2a2c19d81025a0a061cc38b170f9df4609ee9016e23dd7"
+        },
+        {
+          "archive_relpath": "pcl/orc_receipt_bafa4797/oracle_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 941,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:350"
+          ],
+          "external_id": "warehouse/pcl/orc_receipt_bafa4797/oracle_receipt.json",
+          "original_host_path": "F:/warehouse/pcl/orc_receipt_bafa4797/oracle_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "c21ca867",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:350",
+              "verified": true
+            }
+          ],
+          "sha256": "c21ca867af13d215c367a7abc73a55785cb487109270608b9afbd50611949225"
+        },
+        {
+          "archive_relpath": "pcl/r3_cpp_f0_4/cpp0_vs_cpp1.json",
+          "archive_root": "warehouse",
+          "bytes": 1219,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:372"
+          ],
+          "external_id": "warehouse/pcl/r3_cpp_f0_4/cpp0_vs_cpp1.json",
+          "original_host_path": "F:/warehouse/pcl/r3_cpp_f0_4/cpp0_vs_cpp1.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "144a75f4",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:372",
+              "verified": true
+            }
+          ],
+          "sha256": "144a75f4e59c685efaa5db934f400ae1e0efa4532eb35956a2f2dd7117f9c024"
+        },
+        {
+          "archive_relpath": "pcl/r3_cpp_f0_4/init_vs_cpp4.json",
+          "archive_root": "warehouse",
+          "bytes": 1228,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:372"
+          ],
+          "external_id": "warehouse/pcl/r3_cpp_f0_4/init_vs_cpp4.json",
+          "original_host_path": "F:/warehouse/pcl/r3_cpp_f0_4/init_vs_cpp4.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "4db7e761",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:372",
+              "verified": true
+            }
+          ],
+          "sha256": "4db7e76108817741a59172140d472d779c04a2443401924d556de63894b65094"
+        },
+        {
+          "archive_relpath": "pcl/r3_cpp_f0_4/null_cpp4.json",
+          "archive_root": "warehouse",
+          "bytes": 1164,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:371"
+          ],
+          "external_id": "warehouse/pcl/r3_cpp_f0_4/null_cpp4.json",
+          "original_host_path": "F:/warehouse/pcl/r3_cpp_f0_4/null_cpp4.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "ed088e34",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:371",
+              "verified": true
+            }
+          ],
+          "sha256": "ed088e34947da3a2ac4c895a7a0ae8f3bf00fbc449eba7f5b0693cb7122fc227"
+        },
+        {
+          "archive_relpath": "pcl/r3_smoke_core_f0b/0_0.json",
+          "archive_root": "warehouse",
+          "bytes": 502,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:374"
+          ],
+          "external_id": "warehouse/pcl/r3_smoke_core_f0b/0_0.json",
+          "original_host_path": "F:/warehouse/pcl/r3_smoke_core_f0b/0_0.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "004aa304",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:374",
+              "verified": true
+            }
+          ],
+          "sha256": "004aa304f5b07768109510b7410230411c44e274a0fb8fe96ba2e10ae2b1fd99"
+        },
+        {
+          "archive_relpath": "pcl/r3_smoke_core_f0b/cmp_core_vs_cpp_0.json",
+          "archive_root": "warehouse",
+          "bytes": 1336,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:374"
+          ],
+          "external_id": "warehouse/pcl/r3_smoke_core_f0b/cmp_core_vs_cpp_0.json",
+          "original_host_path": "F:/warehouse/pcl/r3_smoke_core_f0b/cmp_core_vs_cpp_0.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "94e1fb69",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:374",
+              "verified": true
+            }
+          ],
+          "sha256": "94e1fb69d35b04a5f1d067ed34356143290c6aebff69a4cb02eab99e419965a5"
+        },
+        {
+          "archive_relpath": "pcl/r5/approx_core/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 4307,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_approx_result.md:5"
+          ],
+          "external_id": "warehouse/pcl/r5/approx_core/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/r5/approx_core/manifest.json",
+          "published_hashes": [],
+          "sha256": "dc0f03d36523347c119155d868283a38326f5cb131d50cdcea688b194456cce0"
+        },
+        {
+          "archive_relpath": "pcl/r5/approx_numba/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 3839,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_approx_result.md:7"
+          ],
+          "external_id": "warehouse/pcl/r5/approx_numba/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/r5/approx_numba/manifest.json",
+          "published_hashes": [],
+          "sha256": "15108a973b1bcc238efdd88ba2edd81f0f44357ab9237271a7a29ad2450d303d"
+        },
+        {
+          "archive_relpath": "pcl/r5/diff_exact.log",
+          "archive_root": "warehouse",
+          "bytes": 2730,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:21"
+          ],
+          "external_id": "warehouse/pcl/r5/diff_exact.log",
+          "original_host_path": "F:/warehouse/pcl/r5/diff_exact.log",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "b2eb62ee",
+              "source": "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:21",
+              "verified": true
+            }
+          ],
+          "sha256": "b2eb62ee9efa05533c2497bd7118dd5f359263697aae579091534fa2c22f54d0"
+        },
+        {
+          "archive_relpath": "pcl/r5/diff_exact.py",
+          "archive_root": "warehouse",
+          "bytes": 1371,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:21"
+          ],
+          "external_id": "warehouse/pcl/r5/diff_exact.py",
+          "original_host_path": "F:/warehouse/pcl/r5/diff_exact.py",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "d4d6b2a9",
+              "source": "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:21",
+              "verified": true
+            }
+          ],
+          "sha256": "d4d6b2a93c7be5029a6b19461282b369cc3b72dd84a568e59c89a8590b1cd234"
+        },
+        {
+          "archive_relpath": "pcl/r5/exact_core/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 4300,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:5"
+          ],
+          "external_id": "warehouse/pcl/r5/exact_core/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/r5/exact_core/manifest.json",
+          "published_hashes": [],
+          "sha256": "1430ad4539e6cd7930f930f297f7dd233fd821b12c0814b13fd977fdd999f4a7"
+        },
+        {
+          "archive_relpath": "pcl/r5/exact_numba/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 4325,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:5"
+          ],
+          "external_id": "warehouse/pcl/r5/exact_numba/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/r5/exact_numba/manifest.json",
+          "published_hashes": [],
+          "sha256": "bb79d6ffe00b5c3367754374456dae706e9affbdd66d8f203bdd1ef5cf38b673"
+        },
+        {
+          "archive_relpath": "pcl/r5/fig3_r5_approx.json",
+          "archive_root": "warehouse",
+          "bytes": 108805,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_approx_result.md:61"
+          ],
+          "external_id": "warehouse/pcl/r5/fig3_r5_approx.json",
+          "original_host_path": "F:/warehouse/pcl/r5/fig3_r5_approx.json",
+          "published_hashes": [],
+          "sha256": "d7e4bfbb8443dc8b643498a2068f8754efbee939563bc755bf512ce7602e1ca9"
+        },
+        {
+          "archive_relpath": "pcl/r5/fig3_r5_exact.json",
+          "archive_root": "warehouse",
+          "bytes": 4171,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:6"
+          ],
+          "external_id": "warehouse/pcl/r5/fig3_r5_exact.json",
+          "original_host_path": "F:/warehouse/pcl/r5/fig3_r5_exact.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "6bff3936",
+              "source": "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:6",
+              "verified": true
+            }
+          ],
+          "sha256": "6bff3936cf171c8a281577ba9b04e4f1279549aab54a963ee2f4e2fb48ed17f8"
+        },
+        {
+          "archive_relpath": "pcl/r5/negctl_core_full/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 4320,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:5"
+          ],
+          "external_id": "warehouse/pcl/r5/negctl_core_full/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/r5/negctl_core_full/manifest.json",
+          "published_hashes": [],
+          "sha256": "b3e48d1790d3ff3c1956eaf62be1084d184a42a520974c0e72a1e1c6b5573527"
+        },
+        {
+          "archive_relpath": "pcl/r5/run_r5.sh",
+          "archive_root": "warehouse",
+          "bytes": 1230,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:5"
+          ],
+          "external_id": "warehouse/pcl/r5/run_r5.sh",
+          "original_host_path": "F:/warehouse/pcl/r5/run_r5.sh",
+          "published_hashes": [
+            {
+              "discrepancy_note": "Driver script on warehouse was edited on 2026-11-12 for approx_core resume after P3_fig3_r5_exact_result.md (pinned prereg record) recorded 116d99cf on 2026-11-03.",
+              "match_kind": "prefix",
+              "published_hash": "116d99cf",
+              "source": "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:5",
+              "verified": false
+            }
+          ],
+          "sha256": "561c413ee9ee6b9e30b39ed3748954be74777eaa0b09e83fad894cfbcdb82e27"
+        },
+        {
+          "archive_relpath": "pcl/r5/score_exact.log",
+          "archive_root": "warehouse",
+          "bytes": 2003,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:6"
+          ],
+          "external_id": "warehouse/pcl/r5/score_exact.log",
+          "original_host_path": "F:/warehouse/pcl/r5/score_exact.log",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "2791751f",
+              "source": "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:6",
+              "verified": true
+            }
+          ],
+          "sha256": "2791751f9253d3aa173ee3c4eb06663f6a201d0deafc0edb885ca50f94d2a910"
+        },
+        {
+          "archive_relpath": "pcl/r5/score_exact.py",
+          "archive_root": "warehouse",
+          "bytes": 2773,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:6"
+          ],
+          "external_id": "warehouse/pcl/r5/score_exact.py",
+          "original_host_path": "F:/warehouse/pcl/r5/score_exact.py",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "d7016444",
+              "source": "artifacts/etudes/papers/pcl/prereg/P3_fig3_r5_exact_result.md:6",
+              "verified": true
+            }
+          ],
+          "sha256": "d701644467bfa507a4a32a86d7e24ad93db9031721f1c6d516d6a8ab454096f9"
+        },
+        {
+          "archive_relpath": "pcl/r5_pilot/r5_pilot.py",
+          "archive_root": "warehouse",
+          "bytes": 2075,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:380"
+          ],
+          "external_id": "warehouse/pcl/r5_pilot/r5_pilot.py",
+          "original_host_path": "F:/warehouse/pcl/r5_pilot/r5_pilot.py",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "0bd77920",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:380",
+              "verified": true
+            }
+          ],
+          "sha256": "0bd77920d6615d9b71934291d789d0ccd5e26fc4385748c9e830f76af62898fe"
+        },
+        {
+          "archive_relpath": "pcl/r5_scaling/r5_scaling.py",
+          "archive_root": "warehouse",
+          "bytes": 2500,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/CALIBRATION.md:386"
+          ],
+          "external_id": "warehouse/pcl/r5_scaling/r5_scaling.py",
+          "original_host_path": "F:/warehouse/pcl/r5_scaling/r5_scaling.py",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "cf601442",
+              "source": "artifacts/etudes/papers/pcl/CALIBRATION.md:386",
+              "verified": true
+            }
+          ],
+          "sha256": "cf6014426162fc6a73d45012230b346b63f8c314f8dc5f832f59b2ba413d37da"
+        },
+        {
+          "archive_relpath": "pcl/runs/fig3_cSTDP3/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 3077,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md:7",
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md:7"
+          ],
+          "external_id": "warehouse/pcl/runs/fig3_cSTDP3/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/runs/fig3_cSTDP3/manifest.json",
+          "published_hashes": [],
+          "sha256": "5d4b99c11be71c68ea5e203999ae40af3e92dfd9ce4d0d2f3f257a32dc584d3b"
+        },
+        {
+          "archive_relpath": "pcl/runs/fig3_cSTDP3_S1/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 2518,
+          "cited_in": [
+            "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md:7"
+          ],
+          "external_id": "warehouse/pcl/runs/fig3_cSTDP3_S1/manifest.json",
+          "original_host_path": "F:/warehouse/pcl/runs/fig3_cSTDP3_S1/manifest.json",
+          "published_hashes": [],
+          "sha256": "d132bdbabff55fa982c7f2e79d1706b247541c6c7fa5eb9ba32af034bec606f7"
+        }
+      ],
+      "id": "pcl-fig3",
+      "kind": "external_paper",
+      "release": "0.5.6",
+      "repo_vs_warehouse_diffs": [
+        {
+          "identical": false,
+          "note": "Repo file (pinned in scripts/record_hashes.json) holds the 103-line core_v4_metrics summary extracted from the 4290-line warehouse fig3_r5_approx.json.",
+          "repo_bytes": 2036,
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_approx.json",
+          "repo_sha256": "1b33c718db1d8a4df9fb7e4245a0423c0d6a1e07e4f7f35ec96943273fc05767",
+          "warehouse_bytes": 108805,
+          "warehouse_relpath": "pcl/r5/fig3_r5_approx.json",
+          "warehouse_sha256": "d7e4bfbb8443dc8b643498a2068f8754efbee939563bc755bf512ce7602e1ca9"
+        }
+      ],
+      "sources_files": {
+        "S1": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S1.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S1.json"
+        },
+        "S2": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S2.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S2.json"
+        },
+        "S3_33": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_3_3.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_3_3.json"
+        },
+        "S3_34": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_3_4.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_3_4.json"
+        },
+        "S3_43": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_4_3.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_4_3.json"
+        },
+        "main": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_full.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_full.json"
+        },
+        "r5_approx": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_approx.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_approx.json"
+        },
+        "v5": {
+          "repo_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v5_t2_even.json",
+          "sources_path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v5_t2_even.json"
+        }
+      },
+      "sources_lane_sha": "d30e74188e33feca2e3337dfe2a74a109f9a366a",
+      "tracked_score_jsons": [
+        {
+          "bytes": 2036,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_approx.json",
+          "sha256": "1b33c718db1d8a4df9fb7e4245a0423c0d6a1e07e4f7f35ec96943273fc05767"
+        },
+        {
+          "bytes": 413532,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_approx_armcheck.json",
+          "sha256": "c593273c3d6d138f8868d158134d2b8574ead3d28ba0c1f3c4e9d1f3446e7328"
+        },
+        {
+          "bytes": 2048,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_approx_oracle.json",
+          "sha256": "16a3cc8ac8955b5fbcd5d8b54fbaa560e8750016ea3e0833d8638c4924ff012f"
+        },
+        {
+          "bytes": 4171,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_r5_exact.json",
+          "sha256": "6bff3936cf171c8a281577ba9b04e4f1279549aab54a963ee2f4e2fb48ed17f8"
+        },
+        {
+          "bytes": 2066,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S1.json",
+          "sha256": "c0ae27fcc9ab3b4d2b5bf45154501261278faa0682b7576a1eff0d2ef7262460"
+        },
+        {
+          "bytes": 3439,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S2.json",
+          "sha256": "6e89fe5eb3f7c009790b8d7006c38573ff27fb8f83a37d1ed767dac7c61703a1"
+        },
+        {
+          "bytes": 2094,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_3_3.json",
+          "sha256": "6dbc2e8b89af1262e2256cc0e6c410c9b94f03d7f4c70de0a901a11543f8b50f"
+        },
+        {
+          "bytes": 2093,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_3_4.json",
+          "sha256": "84573c8b354d2159b8a9a81bc1317b653dbde41a1602ed284a85f4496c184930"
+        },
+        {
+          "bytes": 2093,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_S3_4_3.json",
+          "sha256": "53752e90fc7c7c50d1389213afab680177abb63c00df2060b4735a3e472cab44"
+        },
+        {
+          "bytes": 2064,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4_full.json",
+          "sha256": "6afb88bb734e9cbba9df496e0f5d964b15d1592277a644cc13ca7c4f8f36a54f"
+        },
+        {
+          "bytes": 2048,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v4tree_nolocal.json",
+          "sha256": "16a3cc8ac8955b5fbcd5d8b54fbaa560e8750016ea3e0833d8638c4924ff012f"
+        },
+        {
+          "bytes": 30079,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v5_t2_0-4.json",
+          "sha256": "bf2edaa1be10fbd6dc8ee75fff4750b5429570898a895c0149d22a69c5fa62cf"
+        },
+        {
+          "bytes": 30064,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v5_t2_all.json",
+          "sha256": "8ea47e45772ec61206f7a04eb498b1a670b926205bd830c51892e71646a234f8"
+        },
+        {
+          "bytes": 30018,
+          "path": "artifacts/etudes/papers/pcl/prereg/scores/fig3_v5_t2_even.json",
+          "sha256": "394367aec79ac12a4b556c9c878ae9233d360d7c9aa701e32e132d9944797b47"
+        }
+      ]
+    },
+    "plasticity-hand-values": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "plasticity-hand-values",
+      "kind": "core_check",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/plasticity/score.json",
+          "sources_path": "artifacts/etudes/core_checks/plasticity/score.json"
+        }
+      },
+      "sources_lane_sha": "a13884f58b908a711bd747e34c99327d41bd036c",
+      "tracked_score_jsons": [
+        {
+          "bytes": 1291,
+          "path": "artifacts/etudes/core_checks/plasticity/score.json",
+          "sha256": "304600e05b7bdc88949cdac03f955897bf39b158ea6ae43e09816b644192848e"
+        }
+      ]
+    },
+    "port-oracle-parity": {
+      "class": "core method",
+      "external_receipts": [],
+      "id": "port-oracle-parity",
+      "kind": "core_check",
+      "release": "0.5.8",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/core_checks/ports/score.json",
+          "sources_path": "artifacts/etudes/core_checks/ports/score.json"
+        }
+      },
+      "sources_lane_sha": "a13884f58b908a711bd747e34c99327d41bd036c",
+      "tracked_score_jsons": [
+        {
+          "bytes": 1547,
+          "path": "artifacts/etudes/core_checks/ports/score.json",
+          "sha256": "846f7863b26ea09e0e5af0abf2ecb18e7fa291d8fc9632d333ba60c877bb2ce2"
+        }
+      ]
+    },
+    "potjans2014": {
+      "class": "pending",
+      "external_receipts": [
+        {
+          "archive_relpath": "potjans2014/pilot_T10_acab8e66/base_T10/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36135,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/CALIBRATION.md:34-35"
+          ],
+          "external_id": "warehouse/potjans2014/pilot_T10_acab8e66/base_T10/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/pilot_T10_acab8e66/base_T10/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "4a42d2d0",
+              "source": "artifacts/etudes/papers/potjans2014/CALIBRATION.md:35",
+              "verified": true
+            }
+          ],
+          "sha256": "4a42d2d0cf3503235a45f49e55928fec5aabb3b73bcd1f75184e5da1c1b378ea"
+        },
+        {
+          "archive_relpath": "potjans2014/pilot_T10_acab8e66/lesion_T10/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36179,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/CALIBRATION.md:34-35"
+          ],
+          "external_id": "warehouse/potjans2014/pilot_T10_acab8e66/lesion_T10/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/pilot_T10_acab8e66/lesion_T10/manifest.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "d739092e",
+              "source": "artifacts/etudes/papers/potjans2014/CALIBRATION.md:35",
+              "verified": true
+            }
+          ],
+          "sha256": "d739092e32cb7cea7c399e109efc4f5bf80f3b161963b30989e54e481904f00d"
+        },
+        {
+          "archive_relpath": "potjans2014/scored_P3v2_b23c9b49/score_p3.json",
+          "archive_root": "warehouse",
+          "bytes": 2475,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/RESULT_P3.md:10-11"
+          ],
+          "external_id": "warehouse/potjans2014/scored_P3v2_b23c9b49/score_p3.json",
+          "original_host_path": "F:/warehouse/potjans2014/scored_P3v2_b23c9b49/score_p3.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "bf82fc66af567d39",
+              "source": "artifacts/etudes/papers/potjans2014/RESULT_P3.md:11",
+              "verified": true
+            }
+          ],
+          "sha256": "bf82fc66af567d392ba4c8ac241c630a0c048a05ff004687e5547561f584d54c"
+        },
+        {
+          "archive_relpath": "potjans2014/scored_P3v2_b23c9b49/scored/seed4/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36307,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/RESULT_P3.md:10",
+            "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json:4"
+          ],
+          "external_id": "warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed4/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed4/manifest.json",
+          "published_hashes": [],
+          "sha256": "13d9d4f1ebc1a4f02b6d9086fcc0c28c88a5d6f9503824d9092fb9b1fbc1edf0"
+        },
+        {
+          "archive_relpath": "potjans2014/scored_P3v2_b23c9b49/scored/seed5/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36304,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/RESULT_P3.md:10",
+            "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json:5"
+          ],
+          "external_id": "warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed5/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed5/manifest.json",
+          "published_hashes": [],
+          "sha256": "50a5b0d074059fb683f757d9f3bbe770384c97d642c05f815ac0f7a3ac4c3722"
+        },
+        {
+          "archive_relpath": "potjans2014/scored_P3v2_b23c9b49/scored/seed6/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36303,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/RESULT_P3.md:10",
+            "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json:6"
+          ],
+          "external_id": "warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed6/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed6/manifest.json",
+          "published_hashes": [],
+          "sha256": "64f4d4047729685bea01cfbaa448cd3dd62d7a743143697a4fedc0eeb46ddaec"
+        },
+        {
+          "archive_relpath": "potjans2014/scored_P3v2_b23c9b49/scored/seed7/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36301,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/RESULT_P3.md:10",
+            "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json:7"
+          ],
+          "external_id": "warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed7/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed7/manifest.json",
+          "published_hashes": [],
+          "sha256": "c1aaac1dfa0e5eac81ce6c4cf9af54a69a039e4b66cde60c4b83638cf7bb7e50"
+        },
+        {
+          "archive_relpath": "potjans2014/scored_P3v2_b23c9b49/scored/seed8/manifest.json",
+          "archive_root": "warehouse",
+          "bytes": 36284,
+          "cited_in": [
+            "artifacts/etudes/papers/potjans2014/RESULT_P3.md:10",
+            "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json:8"
+          ],
+          "external_id": "warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed8/manifest.json",
+          "original_host_path": "F:/warehouse/potjans2014/scored_P3v2_b23c9b49/scored/seed8/manifest.json",
+          "published_hashes": [],
+          "sha256": "612f343ab1b10a99fb9b2d0b7a9b70131beeb65078da288baf3e86b25a6fa7ac"
+        }
+      ],
+      "id": "potjans2014",
+      "kind": "external_paper",
+      "release": "0.5.9",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json",
+          "sources_path": "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json"
+        }
+      },
+      "sources_lane_sha": "1537f01d8c413f20a8b71dff57089b1f4573c6d5",
+      "tracked_score_jsons": [
+        {
+          "bytes": 2475,
+          "path": "artifacts/etudes/papers/potjans2014/run/p3_v2_score.json",
+          "sha256": "bf82fc66af567d392ba4c8ac241c630a0c048a05ff004687e5547561f584d54c"
+        }
+      ]
+    },
+    "vogels2011": {
+      "class": "pending",
+      "external_receipts": [
+        {
+          "archive_relpath": "vogels2011/T150_bafa4797/vog_base_T150/pilot_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3174,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/CALIBRATION.md:53-54"
+          ],
+          "external_id": "warehouse/vogels2011/T150_bafa4797/vog_base_T150/pilot_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/T150_bafa4797/vog_base_T150/pilot_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "522df0cd",
+              "source": "artifacts/etudes/papers/vogels2011/CALIBRATION.md:54",
+              "verified": true
+            }
+          ],
+          "sha256": "522df0cdb6e17fc36d1a382218068b01d06d20fc564d7f7d0db53e908d192911"
+        },
+        {
+          "archive_relpath": "vogels2011/T150_bafa4797/vog_eta0_T150/pilot_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3499,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/CALIBRATION.md:53-54"
+          ],
+          "external_id": "warehouse/vogels2011/T150_bafa4797/vog_eta0_T150/pilot_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/T150_bafa4797/vog_eta0_T150/pilot_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "0cdd5dcc",
+              "source": "artifacts/etudes/papers/vogels2011/CALIBRATION.md:54",
+              "verified": true
+            }
+          ],
+          "sha256": "0cdd5dcce56bed0eb44c2867c48a3e9a2052da7cfa3dbdb7d71cd05e7f78a524"
+        },
+        {
+          "archive_relpath": "vogels2011/T150_bafa4797/vog_rho6_T150/pilot_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3177,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/CALIBRATION.md:53-54"
+          ],
+          "external_id": "warehouse/vogels2011/T150_bafa4797/vog_rho6_T150/pilot_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/T150_bafa4797/vog_rho6_T150/pilot_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "9918063c",
+              "source": "artifacts/etudes/papers/vogels2011/CALIBRATION.md:54",
+              "verified": true
+            }
+          ],
+          "sha256": "9918063c8e55751ceb2b46b2b89f427c7c785d58398e1a167c754fc1ed498d10"
+        },
+        {
+          "archive_relpath": "vogels2011/conv_dceb49b0/s0_T120/pilot_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 2760,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/CALIBRATION.md:40-41"
+          ],
+          "external_id": "warehouse/vogels2011/conv_dceb49b0/s0_T120/pilot_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/conv_dceb49b0/s0_T120/pilot_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix_suffix",
+              "published_hash": "9eb55150...242784",
+              "source": "artifacts/etudes/papers/vogels2011/CALIBRATION.md:41",
+              "verified": true
+            }
+          ],
+          "sha256": "9eb55150d1bf332bf3158329ae132b13e38a368e6c22cb6a75ed24b5cf242784"
+        },
+        {
+          "archive_relpath": "vogels2011/scored_P3v4_b23c9b49/score_p3.json",
+          "archive_root": "warehouse",
+          "bytes": 3837,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/RESULT_P3.md:12-13"
+          ],
+          "external_id": "warehouse/vogels2011/scored_P3v4_b23c9b49/score_p3.json",
+          "original_host_path": "F:/warehouse/vogels2011/scored_P3v4_b23c9b49/score_p3.json",
+          "published_hashes": [
+            {
+              "match_kind": "prefix",
+              "published_hash": "a427a6122a0fe610",
+              "source": "artifacts/etudes/papers/vogels2011/RESULT_P3.md:13",
+              "verified": true
+            }
+          ],
+          "sha256": "a427a6122a0fe610491be32e5b86bd03cef88a26ea1f0af446814411539b8286"
+        },
+        {
+          "archive_relpath": "vogels2011/scored_P3v4_b23c9b49/scored/seed4/score_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3880,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/RESULT_P3.md:12",
+            "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:118"
+          ],
+          "external_id": "warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed4/score_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed4/score_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "f2f1dd3ee16dea7000e4723a8a83611565635e18966c9108a290b56caa5658d0",
+              "source": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:118",
+              "verified": true
+            }
+          ],
+          "sha256": "f2f1dd3ee16dea7000e4723a8a83611565635e18966c9108a290b56caa5658d0"
+        },
+        {
+          "archive_relpath": "vogels2011/scored_P3v4_b23c9b49/scored/seed5/score_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3888,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/RESULT_P3.md:12",
+            "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:119"
+          ],
+          "external_id": "warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed5/score_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed5/score_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "3b57104b66c03fb98b98ab76056ddc24bb78fce8522a9f436c886e2e0ba5645f",
+              "source": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:119",
+              "verified": true
+            }
+          ],
+          "sha256": "3b57104b66c03fb98b98ab76056ddc24bb78fce8522a9f436c886e2e0ba5645f"
+        },
+        {
+          "archive_relpath": "vogels2011/scored_P3v4_b23c9b49/scored/seed6/score_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3910,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/RESULT_P3.md:12",
+            "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:120"
+          ],
+          "external_id": "warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed6/score_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed6/score_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "95bd8aeaa98b3a143d9f1f417d0e7f2a07fcb8b0f7d67d466c95e2f928716018",
+              "source": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:120",
+              "verified": true
+            }
+          ],
+          "sha256": "95bd8aeaa98b3a143d9f1f417d0e7f2a07fcb8b0f7d67d466c95e2f928716018"
+        },
+        {
+          "archive_relpath": "vogels2011/scored_P3v4_b23c9b49/scored/seed7/score_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3892,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/RESULT_P3.md:12",
+            "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:121"
+          ],
+          "external_id": "warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed7/score_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed7/score_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "2e38fee6bf07f3834f3c0b3fbcc85d8ea15e5bf530383004ababb83acbf724d6",
+              "source": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:121",
+              "verified": true
+            }
+          ],
+          "sha256": "2e38fee6bf07f3834f3c0b3fbcc85d8ea15e5bf530383004ababb83acbf724d6"
+        },
+        {
+          "archive_relpath": "vogels2011/scored_P3v4_b23c9b49/scored/seed8/score_receipt.json",
+          "archive_root": "warehouse",
+          "bytes": 3885,
+          "cited_in": [
+            "artifacts/etudes/papers/vogels2011/RESULT_P3.md:12",
+            "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:122"
+          ],
+          "external_id": "warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed8/score_receipt.json",
+          "original_host_path": "F:/warehouse/vogels2011/scored_P3v4_b23c9b49/scored/seed8/score_receipt.json",
+          "published_hashes": [
+            {
+              "match_kind": "exact",
+              "published_hash": "e86b8a03b5bdb05b11c976016d4a53517388bd2b702505cf8e0b844a2aefaa9a",
+              "source": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json:122",
+              "verified": true
+            }
+          ],
+          "sha256": "e86b8a03b5bdb05b11c976016d4a53517388bd2b702505cf8e0b844a2aefaa9a"
+        }
+      ],
+      "id": "vogels2011",
+      "kind": "external_paper",
+      "release": "0.5.9",
+      "sources_files": {
+        "main": {
+          "repo_path": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json",
+          "sources_path": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json"
+        }
+      },
+      "sources_lane_sha": "1537f01d8c413f20a8b71dff57089b1f4573c6d5",
+      "tracked_score_jsons": [
+        {
+          "bytes": 3837,
+          "path": "artifacts/etudes/papers/vogels2011/run/p3_v4_score.json",
+          "sha256": "a427a6122a0fe610491be32e5b86bd03cef88a26ea1f0af446814411539b8286"
+        }
+      ]
+    }
+  }
+}

@@ -88,8 +88,11 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   Blocked by: task-gpunondet.
 
 - task-ephaptic [A] (11D; T-98) Ephaptic operator: rename it a distance-weighted lateral voltage coupling, take it
-  out of HDP semantics, fix alpha's units and lag per route. Closes when: a test pins the same alpha meaning on LIF
-  and Izhikevich. Blocked by: none.
+  out of HDP semantics, fix alpha's units and lag per route. Audit `2026-12-02`: Izhikevich enters `dv/dt` (1/ms,
+  2-step lag), LIF enters `Vd` directly (per-step, 1-step lag; unify via `dt * bias`), AdEx refuses `drive_bias`
+  (`_hdp_family_kernel.py:67`; enable for EPH-1 feedback pending `pA` vs `mV/ms` and `Model.simulate` scope, plus
+  `solmind_0510_plan.md:216` unit/name ruling). Closes when: a test pins the same alpha meaning on LIF and
+  Izhikevich (and AdEx once enabled). Blocked by: none (owner sign-off on unit/AdEx boundary).
 
 - T-94 [A] (11D; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) Ephaptic coupling (Hamm 2026-11-17 spec;
   placement ruled: membrane via `drive_bias`): rule `ephaptic_field` and `ephaptic_kernel`
@@ -100,7 +103,10 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   Blocked by: none.
 
 - task-dmap [A] (11D; T-103) Discrete-map semantics: the discrete map defines the system; each claimed rule gets a
-  stated consistency order and a dt-refinement test. Closes when: the tests pass for the core rules. Blocked by: none.
+  stated consistency order and a dt-refinement test (audit `2026-12-02`: 8 core registered rules mapped —
+  `O(dt)` Euler/lag on `synthetic_presyn_gain` gamma>0, `eligibility_trace_gain`, `istdp_vogels2011`,
+  `ephaptic_field`; exact discrete exp/jump on `trace_ltp`/`trace_ltd`/`trace_stdp`/`pcl_stdp`). Closes when: the
+  tests pass for the core rules. Blocked by: none.
 
 - task-n2-plant [A] (11D; T-104) N2 extension table: each extension with its same-backend identity test and a
   planted break that fails it. Closes when: every planted break turns its test red. Blocked by: none.
@@ -136,15 +142,6 @@ T-R28 [A] (11E / 11G; Hamm's 2026-10-28 rulings left): dashboard P1 then P2 (mov
 ## 0.5.13 (Paper Mechanics, OCMA Refresh & arXiv Submission — proposed)
 
 Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): Package `11C` (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-0511plan` per-item rows, `task-reviewfu` (b),(f) claim-ledger v2), OCMA 24-factor refresh + second-model-family sensitivity, and Package `11G` (stages 13–15, arXiv submission on Hamm's go).
-
-- task-receipts [A] (11C; T-106) Receipt durability: copy or hash-anchor each scored lane's receipts in a tracked
-  location. Audited `2026-12-02` against local drives: external receipts exist and SHA-256 match under
-  `/mnt/d/from_c_2026-11-11/workspace/jaxfne_receipts/` (`brunel2000`, 7 dirs) and `/mnt/f/warehouse/`
-  (`caminos`, `izh2003`, `potjans2014`, `vogels2011`, `pcl`, `gsdr`, `destexhe2009`, `jansen_rit1995`). Left:
-  hash-anchor missing raw manifest/receipt SHA-256s in `score_p3.json` (`brunel2000`), P3/P6 score JSONs
-  (`caminos`, `izhikevich2003`), and `fig3_v4_full.json`/`fig3_r5_approx.json` (`pcl`), and fix `caminos`
-  stale `artifacts/etudes/caminos/...` paths in `dashboard/data/replications.json` and `sources.json`. Closes when:
-  each scored G3 record names a tracked receipt path or sha256 that resolves. Blocked by: none.
 
 - task-c1-claims [A then H] (11C; checklist C1, Stage 1) Alignment: reconcile every manuscript claim and status tier
   in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py` and

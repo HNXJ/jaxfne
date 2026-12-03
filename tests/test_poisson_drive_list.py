@@ -328,3 +328,35 @@ def test_make_poisson_drive_jit_matches_eager_bit_for_bit(
     with jax.disable_jit():
         ref = np.asarray(_make_poisson_drive(**kw))
     assert np.array_equal(got, ref), "JIT poisson drive must be bit-identical to eager"
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_make_poisson_drive_recompiles_when_rate_hz_changes(masked):
+    import jax
+    import jaxfne._signals as sig_mod
+
+    base = dict(
+        n_steps=20,
+        n_neurons=N,
+        amplitude=4.0,
+        dt_ms=0.5,
+        seed=11,
+        target=TRIPLE_E if masked else "all",
+        counts=1,
+        target_indices=[0, 2, 3] if masked else None,
+    )
+    jit_fn = sig_mod._poisson_drive_masked_jit if masked else sig_mod._poisson_drive_jit
+    kw_a = dict(base, rate_hz=137.0)
+    kw_b = dict(base, rate_hz=313.0)
+    got_a = np.asarray(_make_poisson_drive(**kw_a))
+    cache_after_a = jit_fn._cache_size()
+    got_b = np.asarray(_make_poisson_drive(**kw_b))
+    assert jit_fn._cache_size() == cache_after_a + 1, (
+        "varying rate_hz (static prob) must specialize a new compiled kernel"
+    )
+    assert not np.array_equal(got_a, got_b), "fixture must produce distinct draws across rates"
+    with jax.disable_jit():
+        ref_a = np.asarray(_make_poisson_drive(**kw_a))
+        ref_b = np.asarray(_make_poisson_drive(**kw_b))
+    assert np.array_equal(got_a, ref_a)
+    assert np.array_equal(got_b, ref_b)

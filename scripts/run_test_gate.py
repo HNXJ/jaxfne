@@ -163,6 +163,7 @@ CHECK_FAMILIES = {
     "vocabulary_audit",
     "docs_orphans_check",
     "doc_code_integrity_audit",
+    "errors_index",
     "docs_figures_check",
     "record_integrity",
     "replication_audit",
@@ -225,6 +226,7 @@ GATE_CHECK_FAMILIES = {
         "etude_no_resim",
         "harness_integrity",
         "agent_refs",
+        "errors_index",
     },
     "broad": {
         "compileall",
@@ -234,6 +236,7 @@ GATE_CHECK_FAMILIES = {
         "vocabulary_audit",
         "docs_orphans_check",
         "doc_code_integrity_audit",
+        "errors_index",
         "docs_figures_check",
         "record_integrity",
         "replication_audit",
@@ -259,6 +262,7 @@ GATE_CHECK_FAMILIES = {
         "vocabulary_audit",
         "docs_orphans_check",
         "doc_code_integrity_audit",
+        "errors_index",
         "docs_figures_check",
         "record_integrity",
         "replication_audit",
@@ -292,6 +296,7 @@ GATE_CHECK_FAMILIES = {
         "vocabulary_audit",
         "docs_orphans_check",
         "doc_code_integrity_audit",
+        "errors_index",
         "docs_figures_check",
         "record_integrity",
         "replication_audit",
@@ -324,6 +329,7 @@ GATE_CHECK_FAMILIES = {
         "vocabulary_audit",
         "docs_orphans_check",
         "doc_code_integrity_audit",
+        "errors_index",
         "docs_figures_check",
         "record_integrity",
         "replication_audit",
@@ -669,6 +675,7 @@ DEV_AUDIT_FAMILIES = (
     "etude_no_resim",
     "harness_integrity",
     "agent_refs",
+    "errors_index",
 )
 
 
@@ -704,6 +711,7 @@ AUDIT_STEPS: list[tuple[str, list[str]]] = [
         "doc_code_integrity_audit",
         [sys.executable, "scripts/audit_doc_code_integrity.py", "--check"],
     ),
+    ("errors_index", [sys.executable, "scripts/generate_errors_index.py", "--check"]),
     (
         "docs_figures_check",
         [sys.executable, "scripts/build_docs_assets.py", "--docs-figures-check"],

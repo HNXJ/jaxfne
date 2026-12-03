@@ -2,7 +2,7 @@
   "counts": {
     "archive": 24,
     "benchmark": 1,
-    "dated": 47,
+    "dated": 48,
     "frozen": 28,
     "legacy": 32,
     "prereg": 141,
@@ -252,6 +252,7 @@
     "artifacts/release/class7_cut_provenance_2026-12-02.md": "1aae66a9a2f434bfcd54ec077aa3cc8927608e94e79d61b8b835d9bf2b083a96",
     "artifacts/release/handout_2026-12-01.md": "a5f71b45034ac3db188a364b99db6cdab2f59680af533a2ab940290bfd61501c",
     "artifacts/release/p11a_closeout_receipt_2026-12-02.md": "8d98ffc9a0d9c02d02235d00b06213a90ee335eb3e3c7bd4acf9ed5a2d784760",
+    "artifacts/release/receipt_durability_manifest_2026-12-02.json": "fa4db42b332f20b6d78c6a867d118040842cfbf22f872b35261d22e971cfe7c7",
     "artifacts/release/v0_4_16_release_receipt.json": "a6119f61d0f65aee1a92566703ea0d918482dab0e192c07f134f1150d762bc38",
     "artifacts/release/v0_4_22_release_receipt.json": "f385e285d094b5b50c7f51dae2fd6e123d2ddb3b46d02ba456c8f606800b42e2",
     "artifacts/release/v0_4_23_release_receipt.json": "c4d690cd7039020c66834d5f6534aa8f676fd3f2d3344b653d9bdf402d082fa9",
