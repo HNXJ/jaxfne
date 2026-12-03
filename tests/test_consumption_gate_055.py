@@ -63,6 +63,10 @@ SIM_CASES = {
         {}, {"edge_gain": {"pre": "E", "post": "E", "schedule": [1.0] * 200}},
         "refuse",
     ),
+    "source_feedback": (
+        {}, {"source_feedback": {"R": np.ones((1, 12, 1), dtype=np.float32)}},
+        "refuse",
+    ),
     "runtime": ({}, _rt(recurrent_backend="edge_list"), "output"),
 }
 # A "policy" case names its consumer; a field with no consumer is not policy.
@@ -198,7 +202,8 @@ def test_unconsumed_values_are_refused(model, sim_kwargs, match):
     "sim_kwargs",
     [{"poisson_drive": _POIS}, {"ablation": "E_silence"},
      {"record_sources": False},
-     {"gaussian_drive": {"std_by_cell_type": {"E": 1.0}}}],
+     {"gaussian_drive": {"std_by_cell_type": {"E": 1.0}}},
+     {"source_feedback": {"R": np.ones((1, 12, 1), dtype=np.float32)}}],
 )
 def test_simulate_batch_refuses_fields_it_does_not_consume(model, sim_kwargs):
     with pytest.raises(ValueError, match="simulate_batch does not consume"):

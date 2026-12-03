@@ -1744,6 +1744,7 @@ def simulate(
     _refuse_silence_family(self, sim)
     _refuse_replace_family(self, sim)
     _refuse_edge_gain_family(self, sim)
+    _refuse_source_feedback_family(self, sim)
     if type(self.params["emitter"]) is not IzhikevichParams:
         _refuse_surrogate(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
     if continuation is not None or return_state:
@@ -2292,6 +2293,32 @@ def _refuse_edge_gain_family(model: "Model", sim: Simulation) -> None:
     )
 
 
+def _refuse_source_feedback_family(model: "Model", sim: Simulation) -> None:
+    """Refuse ``Simulation(source_feedback=...)`` outside the adex route, naming the family."""
+    if sim.source_feedback is None:
+        return
+    emitter = model.params["emitter"]
+    if isinstance(emitter, AdExParams):
+        return
+    if isinstance(emitter, IzhikevichParams):
+        family = "izhikevich"
+    elif isinstance(emitter, HHParams):
+        family = "hh"
+    elif isinstance(emitter, LIFNetworkParams):
+        family = "lif"
+    elif isinstance(emitter, RateNetworkParams):
+        family = "rate"
+    elif isinstance(emitter, HomeostaticEIParams):
+        family = "homeostatic_ei"
+    else:
+        family = type(emitter).__name__
+    raise ValueError(
+        "Simulation(source_feedback=...) is not realized for emitter family "
+        f"'{family}': source_feedback records or feeds back source currents on the "
+        f"AdEx route; the '{family}' route has no source_feedback path"
+    )
+
+
 def _schedule_summary(entry) -> dict:
     """``{n_steps, min, max, mean}`` of a declared ``rate_schedule_hz`` in Hz."""
     arr = _np_host.asarray(entry["rate_schedule_hz"], dtype=_np_host.float64)
@@ -2349,6 +2376,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         adex_kernel_args,
         adex_replace_kwargs,
         adex_silence_kwargs,
+        adex_source_feedback_kwargs,
     )
 
     dtype = runtime_cfg.jnp_compute_dtype
@@ -2357,6 +2385,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
     silence_mask, silence_onset, silence_record = adex_silence_kwargs(self, sim)
     replace_mask, replace_lam, replace_key, replace_record = adex_replace_kwargs(self, sim)
     gain_mask, gain_sched, gain0_mask, gain_record = adex_edge_gain_kwargs(self, sim)
+    sf_arg, sf_record = adex_source_feedback_kwargs(self, sim)
     gain_call: dict[str, Any] = {}
     if gain_mask is not None:
         gain_call["edge_gain_mask"] = gain_mask
@@ -2369,6 +2398,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
         spike_replace_key=replace_key,
         edge_delivery=runtime_cfg.edge_delivery,
+        source_feedback=sf_arg,
         **gain_call,
     )
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
@@ -2539,6 +2569,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         metadata["replace"] = replace_record
     if gain_record is not None:
         metadata["edge_gain"] = gain_record
+    if sf_record is not None:
+        metadata["source_feedback"] = sf_record
     return Signals(
         time_ms=time_ms,
         V_m=out["V_mV"].astype(runtime_cfg.jnp_dtype),
@@ -2546,6 +2578,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         sources=None,
         field=None,
         metadata=metadata,
+        q=out.get("q"),
     )
 
 
@@ -3626,7 +3659,7 @@ def simulate_batch(
     # The batch kernel draws no Poisson drive, applies no ablation, always
     # returns sources and never builds a field.
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_batch")
-    for _name in ("poisson_drive", "ablation", "gaussian_drive"):
+    for _name in ("poisson_drive", "ablation", "gaussian_drive", "source_feedback"):
         if getattr(sim, _name) is not None:
             raise ValueError(
                 f"simulate_batch does not consume Simulation.{_name}; use simulate() "
@@ -3975,7 +4008,7 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             "simulate_adex_seed_batch is not realized for plasticity on the adex family: "
             "enable_hdp would be silently ignored; leave enable_hdp False"
         )
-    for _unconsumed_field in ("silence", "replace", "edge_gain", "ablation"):
+    for _unconsumed_field in ("silence", "replace", "edge_gain", "source_feedback", "ablation"):
         if getattr(sim, _unconsumed_field) is not None:
             raise ValueError(
                 f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
@@ -4087,6 +4120,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     _refuse_silence_family(self, sim)
     _refuse_replace_family(self, sim)
     _refuse_edge_gain_family(self, sim)
+    _refuse_source_feedback_family(self, sim)
     _refuse_seed_batch_runtime(runtime_cfg, "simulate_lif_seed_batch")
     refuse_lif_simulation(sim, runtime_cfg)
     dtype = runtime_cfg.jnp_compute_dtype

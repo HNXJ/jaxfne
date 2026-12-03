@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2582 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2608 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -515,6 +515,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Simulation(silence=...) is not realized for emitter family '{...}': silence masks emitted AdEx spike` |
 | `ValueError` | `Simulation(replace=...) is not realized for emitter family '{...}': replace swaps emitted AdEx spike` |
 | `ValueError` | `Simulation(edge_gain=...) is not realized for emitter family '{...}': edge_gain scales masked AdEx E` |
+| `ValueError` | `Simulation(source_feedback=...) is not realized for emitter family '{...}': source_feedback records ` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized for emitter family 'adex': the route ha` |
 | `ValueError` | `simulate(paradigm=...) is not realized for emitter family 'adex': the route has no input current, so` |
 | `ValueError` | `intra-step fixed point reached its cap intra_step_rounds={...} with {...} undelivered same-step spik` |
@@ -739,6 +740,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `runtime.n_steps={...} conflicts with the Simulation's n_steps={...}; set duration_ms/dt_ms on Simula` |
 | `ValueError` | `Pass either selector=SelectorSpec(...) or the area/layer/cell_type/ids fields, not both.` |
 | `ValueError` | `sources not recorded (run with record_sources=True)` |
+| `ValueError` | `q not recorded (run with Simulation(source_feedback=...))` |
 | `ValueError` | `field not recorded; {...} unavailable (record_fields=True)` |
 | `ValueError` | `field output has no attribute {...}` |
 | `ValueError` | `Selector cannot be applied to signal {...}: {...} is a laminar field readout with no declared neuron` |
@@ -1212,6 +1214,29 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `edge0_post must index cells in [0, {...}); got min {...}, max {...}` |
 | `ValueError` | `edge0_receptor must index receptors in [0, {...}); got min {...}, max {...}` |
 | `ValueError` | `edge0_weight_nS must hold finite values` |
+| `ValueError` | `source_feedback must be a mapping with keys in {...}; got {...}` |
+| `ValueError` | `source_feedback must not be empty; pass one of record_only ({R}), closed_loop ({R, C}), or replay ({` |
+| `ValueError` | `source_feedback has unknown key(s) {...}; allowed keys are {...}` |
+| `ValueError` | `source_feedback must select exactly one mode: record_only (R only), closed_loop (R and C), or replay` |
+| `ValueError` | `source_feedback['lag_steps'] must be an integer >= 1; got {...}` |
+| `ValueError` | `source_feedback[{...}] must be a numeric array, not bool` |
+| `ValueError` | `source_feedback[{...}] must be a numeric array; got {...}` |
+| `ValueError` | `source_feedback[{...}] must be a numeric array, not bool` |
+| `ValueError` | `source_feedback[{...}] could not be cast to {...}` |
+| `ValueError` | `source_feedback[{...}] must have ndim == {...}; got shape {...}` |
+| `ValueError` | `source_feedback[{...}] must be numeric; got dtype {...}` |
+| `ValueError` | `source_feedback[{...}] must hold finite entries` |
+| `ValueError` | `source_feedback requires N >= 1; got N={...}` |
+| `ValueError` | `source_feedback['R'] must have shape (M >= 1, N >= 1, n_r >= 1); got {...}` |
+| `ValueError` | `source_feedback['R'] axis 1 must match N={...}; got shape {...}` |
+| `ValueError` | `source_feedback['R'] axis 2 must match n_r={...} (>= 1); got shape {...}` |
+| `ValueError` | `source_feedback['C'] must have shape (N >= 1, M >= 1); got {...}` |
+| `ValueError` | `source_feedback['C'] axis 0 must match N={...}; got shape {...}` |
+| `ValueError` | `source_feedback['C'] N={...} does not match R N={...}` |
+| `ValueError` | `source_feedback['C'] M={...} does not match R M={...}` |
+| `ValueError` | `source_feedback['q_replay'] must have shape (n_steps >= 1, M >= 1); got {...}` |
+| `ValueError` | `source_feedback['q_replay'] axis 0 must match n_steps={...}; got shape {...}` |
+| `ValueError` | `source_feedback['q_replay'] M={...} does not match C M={...}` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
 | `ValueError` | `decay must be 'exp' or 'euler', got {...}` |
 | `ValueError` | `n_steps must be a positive integer, got {...}` |
@@ -1263,6 +1288,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `dt_ms must be > 0, got {...}` |
 | `ValueError` | `spike_out_mask/spike_replace_mask is not realized for the HDP kernel simulate_adex_hdp_registered: s` |
 | `ValueError` | `edge_gain_mask/edge_gain_schedule is not realized for the HDP kernel simulate_adex_hdp_registered: g` |
+| `ValueError` | `source_feedback is not realized for the HDP kernel simulate_adex_hdp_registered: pass source_feedbac` |
 | `ValueError` | `N * n_receptors must be < 2**31 (int32 segment ids); N = {...}` |
 | `ValueError` | `receptor_reversal_mV and receptor_tau_ms must have the same length; got {...} and {...}` |
 | `ValueError` | `receptor_tau_ms must be > 0 for every receptor; got {...}` |

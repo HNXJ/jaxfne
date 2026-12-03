@@ -407,6 +407,14 @@ class Simulation:
     edge from a ``pre``-type cell to a ``post``-type cell by the per-step factor
     ``schedule[t]`` (finite, >= 0). It is realized on the AdEx route only;
     every other emitter family refuses a non-None value.
+
+    ``source_feedback`` (None = undeclared) is a mapping selecting one of three
+    source-current feedback modes on the AdEx route only: ``record_only``
+    (``{"R": [M, N, n_r]}``), ``closed_loop`` (``{"R": [M, N, n_r], "C": [N, M]}``),
+    or ``replay`` (``{"C": [N, M], "q_replay": [n_steps, M]}``), with optional
+    ``lag_steps >= 1`` (default 1). Records ``Signals.q`` of shape ``(n_steps, M)``
+    and feeds causal delayed source feedback into step 4 (subtracting self-coupling
+    in ``closed_loop``; omitted in ``replay``). Refused on all other families.
     """
 
     duration_ms: float = 1000.0
@@ -428,6 +436,7 @@ class Simulation:
     silence: Optional[dict] = None
     replace: Optional[dict] = None
     edge_gain: Optional[dict] = None
+    source_feedback: Optional[dict] = None
 
     def __post_init__(self) -> None:
         if self.background_noise is not None:
@@ -468,6 +477,10 @@ class Simulation:
             _validate_replace(self.replace)
         if self.edge_gain is not None:
             _validate_edge_gain(self.edge_gain, n)
+        if self.source_feedback is not None:
+            from .emitters_adex import _validate_source_feedback
+
+            _validate_source_feedback(self.source_feedback, n_steps=n)
         if self.poisson_drive is not None:
             _validate_poisson_drive_container(self.poisson_drive)
         if self.plasticity != 0:
@@ -545,6 +558,7 @@ _SIGNALS_GET_KEY_ALIASES: dict[str, str] = {
     "eeg": "eeg_proxy", "eeg_proxy": "eeg_proxy",
     "meg": "meg_proxy", "meg_proxy": "meg_proxy",
     "emm": "emm_proxy", "emm_proxy": "emm_proxy",
+    "q": "q",
 }
 # Signals whose neuron axis is the trailing axis (length == n_units).
 _SIGNALS_GET_NEURON_AXIS_KEYS = frozenset({"V_m", "spikes", "sources"})
@@ -562,6 +576,7 @@ class Signals:
     sources: Optional[jax.Array]
     field: Optional[FieldOutput]
     metadata: dict[str, Any]
+    q: Optional[jax.Array] = None
 
     def summary(self) -> dict[str, Any]:
         """Return compact JSON-safe signal diagnostics for notebooks."""
@@ -646,6 +661,10 @@ class Signals:
             if self.sources is None:
                 raise ValueError("sources not recorded (run with record_sources=True)")
             arr = self.sources
+        elif attr == "q":
+            if self.q is None:
+                raise ValueError("q not recorded (run with Simulation(source_feedback=...))")
+            arr = self.q
         elif attr in _SIGNALS_GET_FIELD_KEYS:
             if self.field is None:
                 raise ValueError(f"field not recorded; {attr!r} unavailable (record_fields=True)")

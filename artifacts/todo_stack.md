@@ -88,11 +88,11 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   Blocked by: task-gpunondet.
 
 - task-ephaptic [A] (11D; T-98) Ephaptic operator: rename it a distance-weighted lateral voltage coupling, take it
-  out of HDP semantics, fix alpha's units and lag per route. Audit `2026-12-02`: Izhikevich enters `dv/dt` (1/ms,
-  2-step lag), LIF enters `Vd` directly (per-step, 1-step lag; unify via `dt * bias`), AdEx refuses `drive_bias`
-  (`_hdp_family_kernel.py:67`; enable for EPH-1 feedback pending `pA` vs `mV/ms` and `Model.simulate` scope, plus
-  `solmind_0510_plan.md:216` unit/name ruling). Closes when: a test pins the same alpha meaning on LIF and
-  Izhikevich (and AdEx once enabled). Blocked by: none (owner sign-off on unit/AdEx boundary).
+  out of HDP semantics, fix alpha's units and lag per route (exact LIF exponential integration + unified `mV/ms`
+  + 1-step causal lag + `b = alpha * kappa * F` + `solmind_0510_plan.md:216` unit/name ruling pending owner
+  authorization). Distinct from `0.5.11` `task-adex-source-feedback` (`source_feedback` in `emitters_adex.py`);
+  AdEx HDP `drive_bias` refusal (`_hdp_family_kernel.py:67`) stays intact. Closes when: a test pins the same
+  alpha meaning across LIF and Izhikevich. Blocked by: Hamm (unit/lag authorization).
 
 - T-94 [A] (11D; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) Ephaptic coupling (Hamm 2026-11-17 spec;
   placement ruled: membrane via `drive_bias`): rule `ephaptic_field` and `ephaptic_kernel`
@@ -101,15 +101,6 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   the drive schedule vs the rule, same kernel); the poster's hypotheses (shared variability, decoding) as a signed
   prereg. P-057 closed 2026-11-18 (backend mismatch; P-062). Closes when: the contrast test passes (plan R19).
   Blocked by: none.
-
-- task-dmap [A] (11D; T-103) Discrete-map semantics: the discrete map defines the system; each claimed rule gets a
-  stated consistency order and a dt-refinement test (audit `2026-12-02`: 8 core registered rules mapped —
-  `O(dt)` Euler/lag on `synthetic_presyn_gain` gamma>0, `eligibility_trace_gain`, `istdp_vogels2011`,
-  `ephaptic_field`; exact discrete exp/jump on `trace_ltp`/`trace_ltd`/`trace_stdp`/`pcl_stdp`). Closes when: the
-  tests pass for the core rules. Blocked by: none.
-
-- task-n2-plant [A] (11D; T-104) N2 extension table: each extension with its same-backend identity test and a
-  planted break that fails it. Closes when: every planted break turns its test red. Blocked by: none.
 
 - task-repl-tfne [A] (11D; T-105) The replication record is scoped as simulator validation until at least two
   replication lanes run through `jaxfne.tfne` and the provenance map with verified receipts (2026-11-21). Closes
@@ -211,7 +202,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ded
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
   `jaxfne/neuronal_tensor.py:2953-2959`). Starts after the core's stage 2 gaps close. Closes when: a two-family
   circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed. Blocked by:
-  task-ephaptic, task-dmap, task-n2-plant, task-repl-tfne.
+  task-ephaptic, task-repl-tfne.
 
 - T-54 [A then H] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated
   papers. Closes when: the PR is open with Hamm's go. Blocked by: none.
