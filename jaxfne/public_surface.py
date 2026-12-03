@@ -111,8 +111,8 @@ KNOWN_HDP_PARAM_KEYS: Final[frozenset[str]] = frozenset().union(*HDP_PARAM_GROUP
 PUBLIC_H_STATE_LOCALITIES: Final[frozenset[str]] = frozenset({"node", "population"})
 
 COMPATIBILITY_DEPRECATIONS: Final[dict[str, str]] = {
-    "Net": "Use Model instead; Net is a compatibility alias removed after 0.4.14.",
-    "Config": "Use Configuration instead; Config is a compatibility alias removed after 0.4.14.",
+    "Net": "Use Model instead; Net is a deprecated compatibility alias (retained; removal unscheduled).",
+    "Config": "Use Configuration instead; Config is a deprecated compatibility alias (retained; removal unscheduled).",
     "AGSDR": "Use agsdr() instead; AGSDR is a legacy adapter.",
     "construct_neuronal_tensor": "Use construct(tensor, RuntimeConfiguration(...)) instead.",
     "load_neuronal_tensor": "Use load(path) instead.",

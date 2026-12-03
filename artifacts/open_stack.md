@@ -5,10 +5,6 @@ Anything open right now. Read first at session start, before `todo_stack.md`. On
 it closes; at most 30 lines; a line older than 3 days moves to todo or the issue log, or is dropped.
 Each line has its todo row, named in the line.
 
-## 0.5.11 (active / ruling follow-up)
-
-- O-0511 the 0.5.11 proposal (`etudes/meta/plans/release_plan_0.5.9-0.6.0.md`, "0.5.11 packages"). Ruled 2026-12-01 (one coordinated decision, no release authorization): scope split (option 1), cuts 1-3 within reviewed scope, transfer of 24 jomission todo rows and O-1 to O-9 (confirm destination ownership first), unknown selector keys refused on both compilers. Left open: (b) goal-stack edits pending Hamm ratification; cut 2's two preconditions (`lfp.html` time-axis audit, reversing O-66); `Net`/`Config` deprecation text | Hamm | since 2026-12-01 | closes when Hamm ratifies goal text and rules left items (task-0511plan, task-filebudget)
-
 ## 0.5.12 (GPU qualification)
 
 - O-GPU three GPU-acceptance calls from residual-36 matrix (`/mnt/e/repos/_wt/jaxfne/_temp_gpu_out/decision_matrix.md`): (1) ruled 2026-11-25 (`recorded_on("cpu")` pins + live check); (2) taken 2026-11-28 (ulp-bounded check on GPU, not a 0.5.10 gate); (3) Poisson P-073 closed 2026-11-29; (4) Izh2003 on GPU: peak metrics shift up to 2.46 seed-SD, N3 flips in 2/80 pairs — accept as backend-scoped oracle or require distributional check | Hamm | since 2026-11-25 | closes when Hamm rules (4) and live-check bound (task-gpunondet)

@@ -488,7 +488,7 @@ class _RuntimeModuleWrapper(_ModuleType):
             import warnings
 
             warnings.warn(
-                "Use Model instead; Net is a compatibility alias removed after 0.4.14.",
+                "Use Model instead; Net is a deprecated compatibility alias (retained; removal unscheduled).",
                 DeprecationWarning,
                 stacklevel=2,
             )

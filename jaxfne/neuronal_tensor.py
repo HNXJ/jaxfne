@@ -1602,7 +1602,7 @@ def load(path: str | Path, *, strict: bool = False) -> NeuronalTensor:
 def load_neuronal_tensor(path: str | Path) -> NeuronalTensor:
     """Compatibility wrapper. Prefer :func:`load`.
 
-    Deprecated for 0.4.14 removal; see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
+    Deprecated compatibility wrapper (retained; removal unscheduled); see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
     """
     return load(path)
 
@@ -2001,7 +2001,7 @@ def construct_neuronal_tensor(
     Prefer ``jtfne.construct(tensor, RuntimeConfiguration(seed=..., ...))``
     for new code -- this kwarg-style call remains supported unchanged.
 
-    Deprecated for 0.4.14 removal; see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
+    Deprecated compatibility wrapper (retained; removal unscheduled); see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
     """
     runtime = RuntimeConfiguration(
         seed=seed, duration_ms=duration_ms, dt_ms=dt_ms, emitter=emitter,

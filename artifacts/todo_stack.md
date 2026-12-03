@@ -10,34 +10,11 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and
 `etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
 
-## 0.5.11 (Correctness, Semantics & Evidence Hygiene — O-0511 scope option 1)
+## 0.5.11 (Correctness, Semantics & Evidence Hygiene — Stage A RC qualification)
 
-Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling (`11A`, `11B`, fast `11E` diagnostics, and `task-pbtransfer` cleanup).
+Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling. Feature scope closed and frozen `2026-12-03` (Hamm Stage A rulings D1–D5): `task-reviewfu (c)` (`Net`/`Config` retained-alias deprecation wording) landed in `0.5.11`; `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 moved to `0.5.13`; `task-pbtransfer` decoupled from `0.5.11` release (`O-0511` closed); `O-R04` Python `3.11` local exception accepted while hosted `release_ci.yml` (`3.11`/`3.15`) and local `rc` gate stay mandatory. Stage B publication remains held pending Hamm's per-SHA go.
 
-- task-reviewfu [A] (11A for (c) Net/Config; 11C / 0.5.13 for (b),(f); closed 2026-12-01: (h),(k),(s);
-  closed 2026-12-02: (a),(d),(e),(i),(l),(q),(r), plus REVIEW_NAVIGATION in (c); `(e)` closed with `brian2-numpy`
-  target declaration + M1/M2 `CV_ISI` & synchrony table in `VALIDATION.md` & `M1_DIAGNOSTICS_2026-12-02.md`;
-  deep reviews 2026-11-30, Opus fallback and Gemini Neon, at 3d06e116; findings checked against the code before
-  recording; fixed in 0.5.10 by Hamm's ruling: the stale compile cache and the `int(ms / dt)` step truncation).
-  Open, each with its closing check: (b) [0.5.13 / 11C] claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05
-  stale; CL-09 M_X values all below its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0;
-  CL-22/CL-26 on one realized network with the P-048 default flip; CL-24 against P-BALANCED passing: qualify or
-  re-status each (Hamm's call), closes when a check lists 0 SUPPORTED rows without a reproduced-at SHA; (c) stale
-  text: `Net`/`Config` still exported (`jaxfne/public_surface.py:114-115`), closes on Hamm's O-0511 deprecation wording;
-  (f) [0.5.13 / 11C]
-  digest: claim ledger schema v2 (paper_section, reproduced_at, at_head, controls, verdict_history) with one
-  generated view; both reviews propose it: closes on Hamm's schema ruling and a generator check. Closes when:
-  (c) passes after O-0511 ruling and (b),(f) close in 0.5.13. Blocked by: Hamm (b, c, f). Source reports were session
-  scratch (not kept); this row is the record.
-
-- task-filebudget [H] (11B) File-count budget: `budget_files` 2988, `budget_bytes` 96.4 MB; goal proposed for 0.5.11: at most
-  `budget_files` - 160 (2828). Cuts 1 and 3 done `2026-12-01` (`2706` files); class 7 (`26` unreferenced files: `21` in
-  `runs/perf/matrices_055/{quiet,rerun}` + `5` in `viewers/`, `0` external consumers) removed `2026-12-02` under O-0511
-  with pinned SHA-256 provenance `artifacts/release/class7_cut_provenance_2026-12-02.md` (`b22c470b` recovery,
-  `775,822` bytes freed, `2696` tracked files immediately post-cut). Left: cut 2 after its O-0511 preconditions
-  (`lfp.html` time-axis audit, reversing O-66). Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
-
-- task-pbtransfer [A] (11H cleanup) Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9,
+- task-pbtransfer [A] (11H cleanup; decoupled from `0.5.11` release acceptance per D4, Hamm 2026-12-03) Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9,
   EX-9 to EX-31 without EX-29) and the open rows O-1 to O-9 to jomission (ruled 2026-12-01, O-0511). Staged
   2026-12-01 as one additive file, rows byte for byte from dev 28e7f152, on jomission branch
   `_temp_pb_stack_transfer_20261201` at 84ae3144
@@ -46,9 +23,9 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   at `9f19c339`: `HNXJ/jomission` remote holds only `dev` (`31d546b1`) and `main` (`baeda246`); neither
   `_temp_pb_stack_transfer_20261201` nor `_temp_plasticity_boat` exists on remote `origin`, and `84ae3144` exists only
   as an unmerged local commit in `/mnt/d/repos/_jomission_clone_2`. Follow-up ask queued on `jchat` (`316e63e6e64048d18438935b77cea4cf`
-  to `p-jomission,fixationboat`; `online=[]`). Source rows stay preserved here until destination acceptance is
-  verified (`0.5.11` release recommended decoupled from this transfer). Closes when: `git ls-remote` confirms the
-  transfer commit is merged into destination `HNXJ/jomission` and the rows are deleted here with a pointer. Blocked by: none.
+  to `p-jomission,fixationboat`; `online=[]`). Source rows stay preserved verbatim here until destination acceptance is
+  verified. Closes when: `git ls-remote` confirms the transfer commit is merged into destination `HNXJ/jomission` and
+  the rows are deleted here with a pointer. Blocked by: none (decoupled from `0.5.11`).
 
 ## 0.5.12 (Core Theory Scope, GPU Qualification & Model Fidelity — proposed)
 
@@ -133,7 +110,17 @@ T-R28 [A] (11E / 11G; Hamm's 2026-10-28 rulings left): dashboard P1 then P2 (mov
 
 ## 0.5.13 (Paper Mechanics, OCMA Refresh & arXiv Submission — proposed)
 
-Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): Package `11C` (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-0511plan` per-item rows, `task-reviewfu` (b),(f) claim-ledger v2), OCMA 24-factor refresh + second-model-family sensitivity, and Package `11G` (stages 13–15, arXiv submission on Hamm's go).
+Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): Package `11C` (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-0511plan` per-item rows, `task-reviewfu` (b),(f) claim-ledger v2, `task-filebudget` Cut 2 deferred from `0.5.11`), OCMA 24-factor refresh + second-model-family sensitivity, and Package `11G` (stages 13–15, arXiv submission on Hamm's go).
+
+- task-reviewfu [A] (11C; `(c)` `Net`/`Config` closed in `0.5.11`) Open claim-ledger items from 2026-11-30 deep reviews (`3d06e116`):
+  (b) claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05 stale; CL-09 M_X values all below
+  its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0; CL-22/CL-26 on one realized network
+  with the P-048 default flip; CL-24 against P-BALANCED passing — qualify or re-status each (Hamm's call), closes
+  when a check lists 0 SUPPORTED rows without a reproduced-at SHA;
+  (f) digest: claim ledger schema v2 (`paper_section`, `reproduced_at`, `at_head`, `controls`, `verdict_history`) with
+  one generated view, closes on Hamm's schema ruling and a generator check. Blocked by: Hamm (b, f).
+
+- task-filebudget [H] (Cut 2 deferred from `0.5.11` to `0.5.13`, Hamm 2026-12-03 D3; cuts 1, 3, and class 7 closed in `0.5.11` under the `2828` budget) Remaining Cut 2 (`AT-10-N20` 24 HTML / `13.8 MB`) waits on its O-0511 preconditions (`lfp.html` time-axis audit, reversing O-66) ahead of manuscript/atlas refreeze. Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
 
 - task-c1-claims [A then H] (11C; checklist C1, Stage 1) Alignment: reconcile every manuscript claim and status tier
   in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py` and
@@ -177,7 +164,7 @@ T-C1 [A] (moved from 0.5.10, Hamm 2026-11-23) Augmentation ensemble study with p
 
 T-R49-FIX [A] (visual half moved from 0.5.10, Hamm 2026-11-25, plan §10.8; text half closed) Repair the caption findings of `artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md` (text only; generated captions through `scripts/generate_gallery.py`). Then the visual half of R49 (print-size render). Closes when: every listed page:line is fixed or answered in the "R49 caption follow-up (2026-11-24)" of `solmind_0510_plan.md` (section 8), the docs gate and `mkdocs build --strict` pass, and an outside reviewer accepts. 2026-11-24: text half closed (20ef57cf, e1a1cbe5; outside reviews ACCEPT). Rows with no repo source (EPSP, V1/V4/PFC expansions, construct 03 "mm", MVC#1 placement, `tutorials/index.md` cards) are listed for Hamm in `artifacts/programme/design/plans/solmind/solmind_0510_plan.md`, "R49 caption follow-up (2026-11-24)". Left: the visual half (print-size render of the 78 figures). Blocked by: none.
 
-T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA. 0.5.10: R04 met by acceptance exception (Hamm 2026-12-01; release receipt `gates.R04`), the broad gate ran on Python 3.14. The test matrix is Python 3.11 and 3.15 (Hamm 2026-11-28); a broad-gate receipt on Python 3.11 needs a local 3.11 (sudo or uv): Hamm. Blocked by: local Python 3.11 setup.
+T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA. 0.5.10: R04 met by acceptance exception (Hamm 2026-12-01; release receipt `gates.R04`), the broad gate ran on Python 3.14. 0.5.11: O-R04 scoped local exception accepted (Hamm 2026-12-03 D5; local vlix Python 3.14 broad gate + mandatory hosted `release_ci.yml` 3.11/3.15 + local `rc` gate). The test matrix is Python 3.11 and 3.15 (Hamm 2026-11-28); a broad-gate receipt on Python 3.11 needs a local 3.11 (sudo or uv): Hamm. Blocked by: local Python 3.11 setup.
 
 T-MAC [nonblocking; O-NUM closed 2026-11-22] macOS validation. Run `scripts/internal/onum_measure.py`, the five darwin-skipped tests (forced to run) and `tests/test_adex_route.py` / `tests/test_lif_tensor_route.py` on a Mac, and record per-test maxima with the environment and SHA in `o_num_ruling_packet.md`. Until then macOS stays UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
 
