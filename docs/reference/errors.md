@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2608 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2623 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2970,8 +2970,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `TFNEError` | `only one system expression per program` |
 | `TFNEError` | `rule kind must be O or X; got {...}` |
 | `TFNEError` | `rule {...}[{...}] body statements need an explicit direction ('>', '<', '<>'); got {...}` |
-| `TFNEError` | `rule {...}[{...}] statement options support only mech=NAME and delay=MS; got {...}` |
+| `TFNEError` | `rule {...}[{...}] statement options support only mech=NAME, delay=MS, weight=W, tau_ms=TAU, reversal` |
 | `TFNEError` | `rule {...}[{...}] duplicate statement option {...}` |
+| `TFNEError` | `rule {...}[{...}] statement option {...} must be numeric; got {...}` |
+| `TFNEError` | `rule {...}[{...}] statement option {...} must be finite; got {...}` |
 | `TFNEError` | `rule metavariables are $L and $R; got ${...}` |
 | `TFNEError` | `interface selection on ${...} supports only .out / .in; got .{...}` |
 | `TFNEError` | `expected a rule endpoint; got {...}` |
@@ -3021,14 +3023,27 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `TFNEError` | `invalid direction {...}` |
 | `TFNEError` | `mechanism must be a name` |
 | `TFNEError` | `probability {...} outside [0,1]` |
-| `TFNEError` | `weight maps are not supported; use a scalar` |
+| `TFNEError` | `weight must be a finite scalar` |
 | `TFNEError` | `rule weight must be finite` |
+| `TFNEError` | `E_SAMPLING_UNSUPPORTED: rule {...} sampling must be 'bernoulli', 'capped_bernoulli', or 'density'; g` |
 | `TFNEError` | `E_DELAY_ROUNDS_TO_ZERO: rule {...} declares delay_ms={...} at dt_ms={...}, which rounds to 0 steps; ` |
 | `TFNEError` | `E_DELAY_OUT_OF_RANGE: rule {...}: {...}` |
 | `TFNEError` | `relation scope {...} matches no realized neurons` |
 | `TFNEError` | `relation {...} has unresolved direction {...}` |
 | `TFNEError` | `neuron {...} outside member blocks of {...}` |
 | `TFNEError` | `E_GEOMETRY_AMBIGUOUS: leaves in layer {...}/{...} declare different {...} domains ({...}); one sampl` |
+| `TFNEError` | `realization carries no explicit model to construct from` |
+| `TFNEError` | `emitter='adex' requires adex_decay in {...}; got {...}` |
+| `TFNEError` | `emitter='adex' requires adex_step_order in {...}; got {...}` |
+| `TFNEError` | `emitter='adex' requires at least one realized neuron` |
+| `TFNEError` | `invalid member_slices range {...}: {...}` |
+| `TFNEError` | `overlapping member_slices at neuron {...}` |
+| `TFNEError` | `realization.I['member_slices'] does not cover all realized neurons` |
+| `TFNEError` | `emitter='adex' requires each cell type to form a single contiguous block; cell type {...} appears in` |
+| `TFNEError` | `emitter='adex' cell type counts {...} do not match _counts_from_fractions({...}, {...})={...}` |
+| `TFNEError` | `E_DELAY_MISSING: emitter='adex' requires an explicit delay on connection {...}` |
+| `TFNEError` | `E_SAMPLING_UNSUPPORTED: sampling must be 'bernoulli', 'capped_bernoulli', or 'density'; got {...}` |
+| `TFNEError` | `adex_decay and adex_step_order are valid only with emitter='adex'; got emitter={...}` |
 | `TFNEError` | `realization carries no explicit model to construct from` |
 | `TFNEError` | `E_DELAY_COMPOSITION_AMBIGUOUS: composed areas share delay rule(s) {...}; one composed record cannot ` |
 | `TFNEError` | `E_DELAY_COMPOSITION_AMBIGUOUS: composed delay blocks disagree on dt_ms ({...}); steps realized at di` |

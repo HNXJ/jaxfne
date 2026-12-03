@@ -277,8 +277,10 @@ NARROWED. The defensible core:
 1. A specification language with fail-closed realization and a recorded path/slice/rule/edge provenance map
    (N1, narrowed; modest novelty, pending a feature comparison with NeuroML/LEMS, NineML, PyNN, NetPyNE).
 2. Per-extension reduction identities as verification contracts (N2; a verification property, not a novelty).
-3. A preregistered replication record with negatives kept (simulator validation; no lane routes through
-   `jaxfne.tfne`, so it does not evidence N1).
+3. A preregistered replication record with negatives kept: `caminos` and `destexhe2009` have verified
+   `jaxfne.tfne` parity (`tests/test_tfne_replication_lanes.py`; external Poisson drives and emitter-parameter
+   overrides remain outside `tfne/2`), while the other 7 scored lanes remain simulator validation on the
+   public API.
 
 Dropped from the core claim: N3, N4, H-state, EEG/MEG, ephaptic coupling, and the headline "unified framework
 composing models of different resolution", which the code refuses (`jaxfne/neuronal_tensor.py:2953-2959`:
@@ -317,7 +319,9 @@ Candidate distinguishing properties, each with the test that would falsify it:
 | N4 | Dropped: `QuantityKind` is vocabulary only (`jaxfne/hdp_rule.py:34-45`), enforced by a prose lint; Brian2, BrainUnit and LEMS check dimensions | | falsifier fired; kept as a reporting convention |
 
 Feasibility reading after review: the paper is a methods paper on N1 (narrowed), with N2 as its verification
-discipline and the replication record as simulator validation. It expands toward a framework paper as mixed-family
+discipline and the replication record as simulator validation (with `caminos` and `destexhe2009` verified
+through `jaxfne.tfne`, while the other 7 scored lanes remain on the public API and external Poisson drives
+and emitter-parameter overrides remain outside `tfne/2`). It expands toward a framework paper as mixed-family
 circuits run through one factorization (owner ruling above).
 
 ### G2 Evidence matrix (2026-11-19, at 022da7a0; inventory `D:/tmp/_temp_ms/inventory.md`, not tracked)
@@ -368,6 +372,8 @@ Caveats added by task-feas-review (each must appear beside its record in the pap
 - Izhikevich: the paper's N2 claim stays failed (`izhikevich2003/RESULT_P6.md:10-11`).
 - GSDR: fits ran on the `single` morphology, evaluation on `reference`.
 - Vogels: manifests label the backend `cpu`; the GPU ran.
-- No lane imports `jaxfne.tfne`: the record validates the simulator kernels, not N1 (task-repl-tfne).
+- Seven of the 9 scored lanes run on the public API without `jaxfne.tfne` (simulator validation); `caminos`
+  and `destexhe2009` have verified `jaxfne.tfne` parity (`tests/test_tfne_replication_lanes.py`), with
+  external Poisson drives and emitter-parameter overrides remaining outside `tfne/2` (task-repl-tfne).
 - Receipts live off-repo (Brunel on C:, which host policy may wipe; others on F:). A record counts as auditable
   only once its receipts are copied or hash-anchored in a durable tracked location (task-receipts).

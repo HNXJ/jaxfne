@@ -55,30 +55,29 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
   run-to-run nondeterminism: the mechanism is `jax.ops.segment_sum` scatter-add (`jaxfne/emitters.py`
   `_segment_sum`); `XLA_FLAGS=--xla_gpu_deterministic_ops=true` removes it at about 2.8x per simulate. Measured on
   RTX A4000, jax 0.10.2: fresh processes differ in `sources` by up to 1.19e-6 (12 processes, HDP off, 60 steps x
-  20 neurons); V_m and spikes bitwise; CPU bitwise. Left: check whether the same cause makes
-  `tests/test_paradigm.py::test_m2_chunked_rollout_equals_one_continuous_simulate` (exact V_m equality) fail on GPU
-  (2 of 11 runs paired with a second test, 0 of 12 alone). Siblings fail on GPU and pass on CPU at fa62fb73
-  (2026-11-25): `tests/test_hdp_dispatch.py::test_record_weight_trace_false_drops_w_trace_but_keeps_dynamics_identical`,
-  `::test_simulate_batch_engages_hdp_and_default_is_unaffected`. GPU broad pytest at 29db4b15 (2026-11-25, `-n 4`,
-  no preallocation): 116 failed, 8339 passed; all 116 pass on CPU. Reruns (flag x2, default x2, CPU, then
-  `JAX_DEFAULT_MATMUL_PRECISION=highest` with and without the flag): 60 pass only with the flag (scatter-add); 17
-  pass with highest precision (TF32 matmul), 1 needs both; 36 fail under both, mostly CPU-pinned hashes and
+  20 neurons); V_m and spikes bitwise; CPU bitwise. Repeat check at `fe505a37` (CUDA `JAX_PLATFORMS=cuda`, 5x alone
+  & 5x paired): `--xla_gpu_deterministic_ops=true` passes `15/15` alone and `5/5` paired (`0` failed vs `11/15` alone
+  and `5/5` paired fail default) across `test_m2_chunked_rollout_equals_one_continuous_simulate` (`emitters_lif.py:607,3143`),
+  `test_record_weight_trace_false_drops_w_trace_but_keeps_dynamics_identical` (`emitters.py:304,4260,4262`), and
+  `test_simulate_batch_engages_hdp_and_default_is_unaffected` (`emitters.py:304,1706`). GPU broad pytest at 29db4b15
+  (2026-11-25, `-n 4`, no preallocation): 116 failed, 8339 passed; all 116 pass on CPU. Reruns (flag x2, default x2,
+  CPU, then `JAX_DEFAULT_MATMUL_PRECISION=highest` with and without the flag): 60 pass only with the flag (scatter-add);
+  17 pass with highest precision (TF32 matmul), 1 needs both; 36 fail under both, mostly CPU-pinned hashes and
   bit-exact pins (`test_inputs_xsource_t24` pins, canary chains, lane6b digest, q-oracle), plus pinned values off by
   up to abs 2.9e-4 (consolidation emitters), rel 5.6e-3 (izh2003 known answer), the experimental 1D Poisson solver
   not converging at N=81 (residual 1.21e-3 vs 1e-3) and jit vs non-jit numerics (`test_consumption_gate_055`); 2
   are CPU-backend tests. Tables: `/mnt/e/repos/_wt/jaxfne/_temp_gpu_out/gpu_classification.md`, `gpu_h1.md` (vlix,
-  not in git). Residual 36 diagnosed 2026-11-25 (`decision_matrix.md`, same folder): causes are CPU-jit codegen
-  rounding recorded in the pins (CPU jit != sequential float32 in 7/8 Izhikevich cells; GPU matches), jit constant
-  folding of exp/sqrt (correctly rounded) vs GPU device kernels (35.6% of float32 exp off by up to 2 ulp),
-  summation order, `jax.random.normal` (4.7% of draws, <=3 ulp), and Poisson float32 conditioning. 1 fixed
-  (`_noise_coef` host sqrt, merged 68956a75); O-GPU (1) ruled: `recorded_on("cpu")` on 21 pins (`_temp_pincontract`)
-  plus a live CPU-vs-GPU check whose bound derivation (`live_check_bound.md`, same folder) awaits Hamm; O-GPU (2)
-  taken 2026-11-28 (ulp-bounded check on GPU); O-GPU (3) P-073 closed 2026-11-29; O-GPU (4) Izh2003 awaits Hamm;
-  isolate the eager-vs-jit sites of `test_balanced_preset_acceptance`, composition, hdp_zero_rule, mcc2,
-  hdp_delayed. `test_consumption_gate_055` tensor `[jit]` fails only at highest precision (exp fold,
-  `emitters.py:1614`). The gates run tests on CPU (`JAX_PLATFORMS=cpu`, the CI backend). Closes
-  when: each of the 116 either runs deterministic, states its tolerance with the measured bound, or is marked
-  CPU-only. Deterministic GPU ops stay off by default (Hamm 2026-11-25) pending this row. Blocked by: none.
+  not in git). Residual 36 diagnosed (`decision_matrix.md`): O-GPU (1) ruled (`recorded_on("cpu")` on 21 pins;
+  `live_check_bound.md` awaits Hamm); O-GPU (2) taken 2026-11-28 (ulp-bounded check on GPU); O-GPU (3) P-073
+  closed 2026-11-29; O-GPU (4) Izh2003 awaits Hamm. Rows `#11–#18` isolated on live CUDA (`fe505a37`): `#11`
+  `test_linear_only_matches_baseline_bit_for_bit` is `R-CODEGEN` FMA contraction (`jaxfne/optim/core.py:95`); `#14`
+  `hdp_zero_rule` already closed (`b0d762a4`, `32` pass HF CUDA); `#12` (`balanced_preset_acceptance`), `#13`
+  (`composition_aspects_054`), `#15` (`mcc2`), and `#16–#18` (`hdp_delayed_registrable` forced-spike x3) are `R-FOLD`
+  eager-vs-jit `jnp.exp` (`emitters.py:1616,3763`, `hdp_rule.py:547` via `_model_simulate.py:1987-1990` /
+  `_construct_core.py:129`). All code-side diagnostics isolated. The gates run tests on CPU (`JAX_PLATFORMS=cpu`, the
+  CI backend). Closes when: each of the 116 either runs deterministic, states its tolerance with the measured bound, or
+  is marked CPU-only. Deterministic GPU ops stay off by default (Hamm 2026-11-25) pending this row. Blocked by:
+  Hamm (O-GPU (4), live_check_bound.md).
 
 - task-b2gpu [A] (11F; the GPU half of T-87, moved by the CPU-scoped ruling Hamm 2026-11-25): the 132 GPU cells of
   `artifacts/runs/benchmark/b2_0510/grid/plan.json` (`--check-manifest` lists them missing) and the three
@@ -97,15 +96,14 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): clo
 - T-94 [A] (11D; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) Ephaptic coupling (Hamm 2026-11-17 spec;
   placement ruled: membrane via `drive_bias`): rule `ephaptic_field` and `ephaptic_kernel`
   (`jaxfne/hdp_rules_ephaptic.py`, `tests/test_hdp_rules_ephaptic.py`), outside review ACCEPT 2026-11-17, on dev
-  since c25182ea (broad gate 0 failed in a regular clone). Left: the exogenous-field contrast (imposed field through
-  the drive schedule vs the rule, same kernel); the poster's hypotheses (shared variability, decoding) as a signed
-  prereg. P-057 closed 2026-11-18 (backend mismatch; P-062). Closes when: the contrast test passes (plan R19).
-  Blocked by: none.
-
-- task-repl-tfne [A] (11D; T-105) The replication record is scoped as simulator validation until at least two
-  replication lanes run through `jaxfne.tfne` and the provenance map with verified receipts (2026-11-21). Closes
-  when: two lanes' `jaxfne.tfne` receipts are verified and the plan's scope line is updated, or the plan states
-  simulator validation as final. Blocked by: none.
+  since c25182ea (broad gate 0 failed in a regular clone). Plan R19 exogenous-field contrast CLOSED (`34` passed
+  in `tests/test_hdp_rules_ephaptic.py`: `test_r19_lif_exogenous_replay_matches_endogenous`,
+  `test_r19_lif_endogenous_vs_exogenous_perturbation_contrast`, and
+  `test_r19_izhikevich_exogenous_replay_and_perturbation_contrast` prove 1-step LIF & 2-step Izhikevich replay
+  parity, Group B bitwise exogenous invariance `0.0 mV` vs opposite-sign endogenous shifts under `+/- alpha`, and
+  `alpha=0` / cutoff null controls). Left: the poster's hypotheses (shared variability, decoding) as a signed
+  prereg (plan R20/R21). P-057 closed 2026-11-18 (backend mismatch; P-062). Closes when: the R20/R21 prereg is
+  signed and scored. Blocked by: Hamm (S17 signed prereg).
 
 - T-90 [A] (11E) P-056 kernel-LFP deep-layer power. Closes when: a settled column shows deep alpha-beta power or
   the cause is named. 2026-11-15 step 1 done: the pilot's estimator, band, layer map, rates and N are not
@@ -202,7 +200,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ded
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
   `jaxfne/neuronal_tensor.py:2953-2959`). Starts after the core's stage 2 gaps close. Closes when: a two-family
   circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed. Blocked by:
-  task-ephaptic, task-repl-tfne.
+  task-ephaptic.
 
 - T-54 [A then H] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated
   papers. Closes when: the PR is open with Hamm's go. Blocked by: none.
