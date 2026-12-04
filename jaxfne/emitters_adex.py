@@ -13,6 +13,7 @@ Function-level only. Configuration, construct and simulate wiring is not here.
 from __future__ import annotations
 
 import math
+import numbers
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
@@ -829,6 +830,179 @@ def _event_delivery(src, n_src, seg, absw, gain_mask, n_out, dtype):
     return deliver, info
 
 
+_SF_KEYS = frozenset({"R", "C", "lag_steps", "q_replay"})
+
+
+def _validate_source_feedback(
+    source_feedback: Any,
+    *,
+    N: int | None = None,
+    n_r: int | None = None,
+    n_steps: int | None = None,
+    dtype: Any = None,
+) -> dict[str, Any]:
+    """Validate and normalize ``source_feedback`` for ``simulate_adex``.
+
+    Admits three modes: ``record_only`` (``R``), ``closed_loop`` (``R`` + ``C``),
+    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1).
+    """
+    if not isinstance(source_feedback, Mapping):
+        raise ValueError(
+            "source_feedback must be a mapping with keys in "
+            f"{sorted(_SF_KEYS)}; got {type(source_feedback).__name__}"
+        )
+    if not source_feedback:
+        raise ValueError(
+            "source_feedback must not be empty; pass one of "
+            "record_only ({R}), closed_loop ({R, C}), or replay ({C, q_replay})"
+        )
+    unknown = sorted(str(k) for k in source_feedback if k not in _SF_KEYS)
+    if unknown:
+        raise ValueError(
+            f"source_feedback has unknown key(s) {unknown}; "
+            f"allowed keys are {sorted(_SF_KEYS)}"
+        )
+
+    R_raw = source_feedback.get("R", None)
+    C_raw = source_feedback.get("C", None)
+    q_raw = source_feedback.get("q_replay", None)
+    has_R = R_raw is not None
+    has_C = C_raw is not None
+    has_q = q_raw is not None
+    if has_R and not has_C and not has_q:
+        mode = "record_only"
+    elif has_R and has_C and not has_q:
+        mode = "closed_loop"
+    elif not has_R and has_C and has_q:
+        mode = "replay"
+    else:
+        raise ValueError(
+            "source_feedback must select exactly one mode: "
+            "record_only (R only), closed_loop (R and C), or replay (C and q_replay); "
+            f"got R={has_R}, C={has_C}, q_replay={has_q}"
+        )
+
+    if "lag_steps" in source_feedback:
+        lag_raw = source_feedback["lag_steps"]
+        if (
+            isinstance(lag_raw, bool)
+            or not isinstance(lag_raw, numbers.Integral)
+            or int(lag_raw) < 1
+        ):
+            raise ValueError(
+                f"source_feedback['lag_steps'] must be an integer >= 1; got {lag_raw!r}"
+            )
+        lag_steps = int(lag_raw)
+    else:
+        lag_steps = 1
+
+    def _checked_array(raw: Any, name: str, ndim: int) -> jax.Array:
+        if isinstance(raw, bool):
+            raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
+        try:
+            raw_j = jnp.asarray(raw)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"source_feedback[{name!r}] must be a numeric array; got {raw!r}"
+            ) from exc
+        if raw_j.dtype == jnp.bool_:
+            raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
+        if dtype is not None:
+            try:
+                arr_j = jnp.asarray(raw_j, dtype)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"source_feedback[{name!r}] could not be cast to {dtype}"
+                ) from exc
+        else:
+            arr_j = raw_j
+        if arr_j.ndim != ndim:
+            raise ValueError(
+                f"source_feedback[{name!r}] must have ndim == {ndim}; got shape {arr_j.shape}"
+            )
+        if not isinstance(arr_j, jax.core.Tracer):
+            arr_np = np.asarray(arr_j)
+            if not np.issubdtype(arr_np.dtype, np.number):
+                raise ValueError(
+                    f"source_feedback[{name!r}] must be numeric; got dtype {arr_np.dtype}"
+                )
+            if not bool(np.all(np.isfinite(arr_np))):
+                raise ValueError(f"source_feedback[{name!r}] must hold finite entries")
+        return arr_j
+
+    if N is not None and N < 1:
+        raise ValueError(f"source_feedback requires N >= 1; got N={N}")
+
+    sf_M: int | None = None
+    R_j: jax.Array | None = None
+    C_j: jax.Array | None = None
+    q_rep_j: jax.Array | None = None
+
+    if has_R:
+        R_j = _checked_array(R_raw, "R", 3)
+        if int(R_j.shape[0]) < 1 or int(R_j.shape[1]) < 1 or int(R_j.shape[2]) < 1:
+            raise ValueError(
+                "source_feedback['R'] must have shape (M >= 1, N >= 1, n_r >= 1); "
+                f"got {R_j.shape}"
+            )
+        if N is not None and int(R_j.shape[1]) != int(N):
+            raise ValueError(
+                f"source_feedback['R'] axis 1 must match N={N}; got shape {R_j.shape}"
+            )
+        if n_r is not None and (int(n_r) < 1 or int(R_j.shape[2]) != int(n_r)):
+            raise ValueError(
+                f"source_feedback['R'] axis 2 must match n_r={n_r} (>= 1); got shape {R_j.shape}"
+            )
+        sf_M = int(R_j.shape[0])
+
+    if has_C:
+        C_j = _checked_array(C_raw, "C", 2)
+        if int(C_j.shape[0]) < 1 or int(C_j.shape[1]) < 1:
+            raise ValueError(
+                f"source_feedback['C'] must have shape (N >= 1, M >= 1); got {C_j.shape}"
+            )
+        if N is not None and int(C_j.shape[0]) != int(N):
+            raise ValueError(
+                f"source_feedback['C'] axis 0 must match N={N}; got shape {C_j.shape}"
+            )
+        if R_j is not None and int(C_j.shape[0]) != int(R_j.shape[1]):
+            raise ValueError(
+                f"source_feedback['C'] N={C_j.shape[0]} does not match R N={R_j.shape[1]}"
+            )
+        if sf_M is not None and int(C_j.shape[1]) != sf_M:
+            raise ValueError(
+                f"source_feedback['C'] M={C_j.shape[1]} does not match R M={sf_M}"
+            )
+        sf_M = int(C_j.shape[1])
+
+    if has_q:
+        q_rep_j = _checked_array(q_raw, "q_replay", 2)
+        if int(q_rep_j.shape[0]) < 1 or int(q_rep_j.shape[1]) < 1:
+            raise ValueError(
+                "source_feedback['q_replay'] must have shape (n_steps >= 1, M >= 1); "
+                f"got {q_rep_j.shape}"
+            )
+        if n_steps is not None and int(q_rep_j.shape[0]) != int(n_steps):
+            raise ValueError(
+                f"source_feedback['q_replay'] axis 0 must match n_steps={n_steps}; "
+                f"got shape {q_rep_j.shape}"
+            )
+        if sf_M is not None and int(q_rep_j.shape[1]) != sf_M:
+            raise ValueError(
+                f"source_feedback['q_replay'] M={q_rep_j.shape[1]} does not match C M={sf_M}"
+            )
+
+    assert sf_M is not None
+    return {
+        "mode": mode,
+        "R": R_j,
+        "C": C_j,
+        "q_replay": q_rep_j,
+        "lag_steps": lag_steps,
+        "M": sf_M,
+    }
+
+
 def simulate_adex(
     params: AdExParams,
     *,
@@ -875,6 +1049,7 @@ def simulate_adex(
     edge_gain_schedule=None,
     edge0_gain_mask=None,
     edge_delivery: str = "all_edges",
+    source_feedback: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Simulate conductance-based AdEx cells on a sparse edge list.
 
@@ -1521,21 +1696,34 @@ def simulate_adex(
         if V0.shape != (N,):
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0.shape}")
 
-    def body(carry, I_t):
-        V, w, ref, g, ring, ering, t, rkey = carry
-        if ext is not None:
-            rkey, ks = jax.random.split(rkey)
-        if rep_j is not None:
-            rep_po = jax.random.poisson(
-                jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
-        I_t = I_const if I_t is None else I_t
-        g = g * decay_j[None, :] + _arrivals(ring, t)
-        if ext is not None:
-            earr = ering[(t - d_ext) % L]
-            g = g.at[targets_j, rec_ext].add(w_ext_j * earr.astype(dtype))
+    sf = (
+        None
+        if source_feedback is None
+        else _validate_source_feedback(
+            source_feedback, N=N, n_r=R, n_steps=int(n_steps), dtype=dtype
+        )
+    )
+    sf_mode = None if sf is None else sf["mode"]
+    sf_R_j = None if sf is None else sf["R"]
+    sf_C_j = None if sf is None else sf["C"]
+    sf_q_rep_j = None if sf is None else sf["q_replay"]
+    sf_lag = 0 if sf is None else int(sf["lag_steps"])
+    sf_M = 0 if sf is None else int(sf["M"])
+    sf_D_j = (
+        jnp.einsum("nm,mnr->nr", sf_C_j, sf_R_j)
+        if sf_mode == "closed_loop"
+        else None
+    )
+
+    def _step_conductance_and_adex(V, w, ref, g, I_t, t, rep_po, I_fb):
+        """Step 4-5: synaptic current (plus optional ``I_fb`` last) and AdEx update."""
         if not has_zero:
+            V_step4 = V
             I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
+            if I_fb is not None:
+                I_tot = I_tot + I_fb
             (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
+            n_unres = n_done = None
         else:
             # Declared intra-step fixed point: round 0 is the step above, then
             # further rounds re-step every not-yet-spiked cell from the same
@@ -1544,6 +1732,8 @@ def simulate_adex(
             # rounds have run. A round with no such cell adds no conductance, so
             # stopping there changes nothing.
             I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
+            if I_fb is not None:
+                I_tot = I_tot + I_fb
             (V1, w1, ref1), spk0 = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
             if rep_j is not None:
                 spk0 = jnp.where(rep_j, rep_po, spk0)
@@ -1576,6 +1766,8 @@ def simulate_adex(
                     ).reshape(N, R)
                 gc = gc + add0
                 I_2 = jnp.sum(gc * (rev_j[None, :] - V_pre[:, None]), axis=1) + I_t
+                if I_fb is not None:
+                    I_2 = I_2 + I_fb
                 (Vn, wn, refn), spkn = adex_step(
                     (V_pre, w_pre, ref_pre), I_2, params, dt_ms, step_order
                 )
@@ -1593,6 +1785,7 @@ def simulate_adex(
                 _fp_cond, _fp_round, (spk0, V1, w1, ref1, g, spk0, jnp.int32(0))
             )
             spk = spk_acc
+            V_step4 = V_pre
             # Cells that newly spiked in the final round and own delay-0
             # out-edges: their same-step outputs were never delivered.
             n_unres = jnp.sum(_prev & has_out0_j).astype(jnp.int32)
@@ -1600,6 +1793,30 @@ def simulate_adex(
             spk = jnp.where(rep_j, rep_po, spk)
         if mask_j is not None:
             spk = spk & ~(mask_j & (t >= onset_j))
+        return V, w, ref, g, spk, V_step4, n_unres, n_done
+
+    def _pack_out(spk, V, n_unres, n_done):
+        if has_zero:
+            return (spk, V, n_unres, n_done) if record_v else (spk, n_unres, n_done)
+        return (spk, V) if record_v else spk
+
+    def _body_impl(carry, I_t, I_fb):
+        V, w, ref, g, ring, ering, t, rkey = carry
+        if ext is not None:
+            rkey, ks = jax.random.split(rkey)
+        rep_po = (
+            jax.random.poisson(jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
+            if rep_j is not None
+            else None
+        )
+        I_t = I_const if I_t is None else I_t
+        g = g * decay_j[None, :] + _arrivals(ring, t)
+        if ext is not None:
+            earr = ering[(t - d_ext) % L]
+            g = g.at[targets_j, rec_ext].add(w_ext_j * earr.astype(dtype))
+        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
+            V, w, ref, g, I_t, t, rep_po, I_fb
+        )
         ring = ring.at[t % L].set(spk)
         if ext is not None:
             if grouped is not None:
@@ -1627,25 +1844,19 @@ def simulate_adex(
                 t0, t1 = window
                 extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
             ering = ering.at[t % L].set(extc)
-        if has_zero:
-            out = (spk, V, n_unres, n_done) if record_v else (spk, n_unres, n_done)
-        else:
-            out = (spk, V) if record_v else spk
-        return (V, w, ref, g, ring, ering, t + 1, rkey), out
+        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
+            spk, V, n_unres, n_done
+        )
 
-    def body0(carry, I_t):
-        """Same-step external drive (``d_ext == 0``): the count drawn for step t acts at t.
-
-        Same one-split-per-step key stream as :func:`body` above, so the drawn counts
-        are the delayed run's counts shifted by one step; the draw happens first and
-        the fresh counts join ``g`` before the current is computed. The external ring
-        is unused (carried only so the scan signature matches).
-        """
+    def _body0_impl(carry, I_t, I_fb):
+        """Same-step external drive (``d_ext == 0``): the count drawn for step t acts at t."""
         V, w, ref, g, ring, ering, t, rkey = carry
         rkey, ks = jax.random.split(rkey)
-        if rep_j is not None:
-            rep_po = jax.random.poisson(
-                jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
+        rep_po = (
+            jax.random.poisson(jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
+            if rep_j is not None
+            else None
+        )
         I_t = I_const if I_t is None else I_t
         g = g * decay_j[None, :] + _arrivals(ring, t)
         if grouped is not None:
@@ -1673,159 +1884,32 @@ def simulate_adex(
             t0, t1 = window
             extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
         g = g.at[targets_j, rec_ext].add(w_ext_j * extc.astype(dtype))
-        if not has_zero:
-            I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-            (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-        else:
-            # Declared intra-step fixed point, round 0 as above (g already holds
-            # the same-step arrivals); further rounds re-step as in body, until
-            # quiescence or R rounds.
-            I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-            (V1, w1, ref1), spk0 = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-            if rep_j is not None:
-                spk0 = jnp.where(rep_j, rep_po, spk0)
-            if mask_j is not None:
-                # Silencing acts before the fixed point: a masked cell never
-                # enters spk_acc, so its spike reaches no delay-0 target.
-                spk0 = spk0 & ~(mask_j & (t >= onset_j))
-            V_pre, w_pre, ref_pre = V, w, ref
-
-            def _fp_cond(fp_carry):
-                _, _, _, _, _, prev_new, done = fp_carry
-                return (done < n_rounds) & jnp.any(prev_new & has_out0_j)
-
-            def _fp_round(fp_carry):
-                spk_acc, Vc, wc, refc, gc, prev_new, done = fp_carry
-                if gain0_j is None:
-                    add0 = jax.ops.segment_sum(
-                        jnp.where(prev_new[pre0_j], absw0_j, 0.0),
-                        seg0_j,
-                        num_segments=N * R,
-                    ).reshape(N, R)
-                else:
-                    g_t0 = gain_sched_j[t]
-                    w0_eff = absw0_j * jnp.where(
-                        gain0_j, g_t0, jnp.asarray(1.0, dtype))
-                    add0 = jax.ops.segment_sum(
-                        jnp.where(prev_new[pre0_j], w0_eff, 0.0),
-                        seg0_j,
-                        num_segments=N * R,
-                    ).reshape(N, R)
-                gc = gc + add0
-                I_2 = jnp.sum(gc * (rev_j[None, :] - V_pre[:, None]), axis=1) + I_t
-                (Vn, wn, refn), spkn = adex_step(
-                    (V_pre, w_pre, ref_pre), I_2, params, dt_ms, step_order
-                )
-                if rep_j is not None:
-                    spkn = jnp.where(rep_j, rep_po, spkn)
-                if mask_j is not None:
-                    spkn = spkn & ~(mask_j & (t >= onset_j))
-                take = ~spk_acc
-                Vc = jnp.where(take, Vn, Vc)
-                wc = jnp.where(take, wn, wc)
-                refc = jnp.where(take, refn, refc)
-                return (spk_acc | spkn, Vc, wc, refc, gc, spkn & ~spk_acc, done + 1)
-
-            spk_acc, V, w, ref, g, _prev, n_done = jax.lax.while_loop(
-                _fp_cond, _fp_round, (spk0, V1, w1, ref1, g, spk0, jnp.int32(0))
-            )
-            spk = spk_acc
-            # As in body: final-round newly spiked cells with delay-0 out-edges.
-            n_unres = jnp.sum(_prev & has_out0_j).astype(jnp.int32)
-        if rep_j is not None:
-            spk = jnp.where(rep_j, rep_po, spk)
-        if mask_j is not None:
-            spk = spk & ~(mask_j & (t >= onset_j))
+        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
+            V, w, ref, g, I_t, t, rep_po, I_fb
+        )
         ring = ring.at[t % L].set(spk)
-        if has_zero:
-            out = (spk, V, n_unres, n_done) if record_v else (spk, n_unres, n_done)
-        else:
-            out = (spk, V) if record_v else spk
-        return (V, w, ref, g, ring, ering, t + 1, rkey), out
+        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
+            spk, V, n_unres, n_done
+        )
 
-    def bodyM(carry, I_t):
-        """Delayed multi-target drive: one Poisson stream per entry.
-
-        Each entry key splits once per step (the mapping path's one-split
-        key stream, one per entry), and entry ``e`` draws its own segment
-        under its own stream, so one entry's seed leaves every other
-        entry's counts unchanged and entry order changes nothing. Each
-        target ``m`` reads the count drawn ``md_j[m]`` steps earlier from
-        the ``(L, M)`` external ring and adds ``mw_j[m] * count`` at
-        ``[mt_j[m], mr_j[m]]``; per-target delays ride the same ring with
-        one column per target. The intra-step fixed-point branches below
-        match :func:`body` round for round.
-        """
+    def _bodyM_impl(carry, I_t, I_fb):
+        """Delayed multi-target drive: one Poisson stream per entry."""
         V, w, ref, g, ring, ering, t, rkey = carry
         split_all = jax.vmap(jax.random.split)(rkey)
-        if rep_j is not None:
-            rep_po = jax.random.poisson(
-                jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
+        rep_po = (
+            jax.random.poisson(jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
+            if rep_j is not None
+            else None
+        )
         rkey, kss = split_all[:, 0], split_all[:, 1]
         I_t = I_const if I_t is None else I_t
         g = g * decay_j[None, :] + _arrivals(ring, t)
         rows_m = (t - md_j) % L
         earr = ering[rows_m, jnp.arange(M)]
         g = g.at[mt_j, mr_j].add(mw_j * earr.astype(dtype))
-        if not has_zero:
-            I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-            (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-        else:
-            I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-            (V1, w1, ref1), spk0 = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-            if rep_j is not None:
-                spk0 = jnp.where(rep_j, rep_po, spk0)
-            if mask_j is not None:
-                # Silencing acts before the fixed point: a masked cell never
-                # enters spk_acc, so its spike reaches no delay-0 target.
-                spk0 = spk0 & ~(mask_j & (t >= onset_j))
-            V_pre, w_pre, ref_pre = V, w, ref
-
-            def _fp_cond(fp_carry):
-                _, _, _, _, _, prev_new, done = fp_carry
-                return (done < n_rounds) & jnp.any(prev_new & has_out0_j)
-
-            def _fp_round(fp_carry):
-                spk_acc, Vc, wc, refc, gc, prev_new, done = fp_carry
-                if gain0_j is None:
-                    add0 = jax.ops.segment_sum(
-                        jnp.where(prev_new[pre0_j], absw0_j, 0.0),
-                        seg0_j,
-                        num_segments=N * R,
-                    ).reshape(N, R)
-                else:
-                    g_t0 = gain_sched_j[t]
-                    w0_eff = absw0_j * jnp.where(
-                        gain0_j, g_t0, jnp.asarray(1.0, dtype))
-                    add0 = jax.ops.segment_sum(
-                        jnp.where(prev_new[pre0_j], w0_eff, 0.0),
-                        seg0_j,
-                        num_segments=N * R,
-                    ).reshape(N, R)
-                gc = gc + add0
-                I_2 = jnp.sum(gc * (rev_j[None, :] - V_pre[:, None]), axis=1) + I_t
-                (Vn, wn, refn), spkn = adex_step(
-                    (V_pre, w_pre, ref_pre), I_2, params, dt_ms, step_order
-                )
-                if rep_j is not None:
-                    spkn = jnp.where(rep_j, rep_po, spkn)
-                if mask_j is not None:
-                    spkn = spkn & ~(mask_j & (t >= onset_j))
-                take = ~spk_acc
-                Vc = jnp.where(take, Vn, Vc)
-                wc = jnp.where(take, wn, wc)
-                refc = jnp.where(take, refn, refc)
-                return (spk_acc | spkn, Vc, wc, refc, gc, spkn & ~spk_acc, done + 1)
-
-            spk_acc, V, w, ref, g, _prev, n_done = jax.lax.while_loop(
-                _fp_cond, _fp_round, (spk0, V1, w1, ref1, g, spk0, jnp.int32(0))
-            )
-            spk = spk_acc
-            n_unres = jnp.sum(_prev & has_out0_j).astype(jnp.int32)
-        if rep_j is not None:
-            spk = jnp.where(rep_j, rep_po, spk)
-        if mask_j is not None:
-            spk = spk & ~(mask_j & (t >= onset_j))
+        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
+            V, w, ref, g, I_t, t, rep_po, I_fb
+        )
         ring = ring.at[t % L].set(spk)
         segs = []
         for _e, _size in enumerate(mentry_sizes):
@@ -1844,11 +1928,9 @@ def simulate_adex(
             t0, t1 = window
             extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
         ering = ering.at[t % L].set(extc)
-        if has_zero:
-            out = (spk, V, n_unres, n_done) if record_v else (spk, n_unres, n_done)
-        else:
-            out = (spk, V) if record_v else spk
-        return (V, w, ref, g, ring, ering, t + 1, rkey), out
+        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
+            spk, V, n_unres, n_done
+        )
 
     if ext is not None:
         rkey0 = ext["key"]
@@ -1859,7 +1941,7 @@ def simulate_adex(
     else:
         rkey0 = jnp.zeros((), jnp.int32)
         ering0 = jnp.zeros((0,), jnp.int32)
-    carry0 = (
+    base_carry0 = (
         V0,
         jnp.zeros((N,), dtype),
         jnp.zeros((N,), jnp.int32),
@@ -1869,8 +1951,70 @@ def simulate_adex(
         jnp.int32(0),
         rkey0,
     )
-    scan_body = body0 if (ext is not None and d_ext == 0) else (bodyM if use_multi else body)
-    (V, w, ref, g, _, _, _, _), ys = jax.lax.scan(scan_body, carry0, I_all, length=n_steps)
+    step_impl = (
+        _body0_impl if (ext is not None and d_ext == 0)
+        else (_bodyM_impl if use_multi else _body_impl)
+    )
+    if sf_mode is None:
+        def scan_body(carry, I_t):
+            next_carry, _, _, out = step_impl(carry, I_t, None)
+            return next_carry, out
+
+        (V, w, ref, g, _, _, _, _), ys = jax.lax.scan(
+            scan_body, base_carry0, I_all, length=n_steps
+        )
+        q_trace = None
+    elif sf_mode == "record_only":
+        assert sf_R_j is not None
+
+        def scan_body(carry, I_t):
+            next_carry, V_step4, g_step4, out = step_impl(carry, I_t, None)
+            I_jr = g_step4 * (rev_j[None, :] - V_step4[:, None])
+            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr)
+            return next_carry, (out, q_t)
+
+        (V, w, ref, g, _, _, _, _), (ys, q_trace) = jax.lax.scan(
+            scan_body, base_carry0, I_all, length=n_steps
+        )
+    elif sf_mode == "closed_loop":
+        assert sf_R_j is not None and sf_C_j is not None and sf_D_j is not None
+        q_ring0 = jnp.zeros((sf_lag, sf_M), dtype)
+        self_ring0 = jnp.zeros((sf_lag, N), dtype)
+
+        def scan_body(carry, I_t):
+            base_carry, q_ring, self_ring = carry
+            t = base_carry[6]
+            slot = t % sf_lag
+            I_fb = (sf_C_j @ q_ring[slot]) - self_ring[slot]
+            next_base, V_step4, g_step4, out = step_impl(base_carry, I_t, I_fb)
+            I_jr = g_step4 * (rev_j[None, :] - V_step4[:, None])
+            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr)
+            self_t = jnp.sum(sf_D_j * I_jr, axis=1)
+            q_ring = q_ring.at[slot].set(q_t)
+            self_ring = self_ring.at[slot].set(self_t)
+            return (next_base, q_ring, self_ring), (out, q_t)
+
+        ((V, w, ref, g, _, _, _, _), _, _), (ys, q_trace) = jax.lax.scan(
+            scan_body, (base_carry0, q_ring0, self_ring0), I_all, length=n_steps
+        )
+    else:
+        assert sf_mode == "replay" and sf_C_j is not None and sf_q_rep_j is not None
+        q_ring0 = jnp.zeros((sf_lag, sf_M), dtype)
+
+        def scan_body(carry, I_t):
+            base_carry, q_ring = carry
+            t = base_carry[6]
+            slot = t % sf_lag
+            I_fb = sf_C_j @ q_ring[slot]
+            next_base, _, _, out = step_impl(base_carry, I_t, I_fb)
+            q_ring = q_ring.at[slot].set(sf_q_rep_j[t])
+            return (next_base, q_ring), out
+
+        ((V, w, ref, g, _, _, _, _), _), ys = jax.lax.scan(
+            scan_body, (base_carry0, q_ring0), I_all, length=n_steps
+        )
+        q_trace = sf_q_rep_j
+
     result = {
         "spikes": ys[0] if (record_v or has_zero) else ys,
         "V": V,
@@ -1880,6 +2024,8 @@ def simulate_adex(
     }
     if record_v:
         result["V_mV"] = ys[1]
+    if q_trace is not None:
+        result["q"] = q_trace
     if event_info is not None:
         result["event_delivery"] = event_info
     if has_zero:
@@ -1939,6 +2085,7 @@ def simulate_adex_hdp_registered(
     edge_gain_mask=None,
     edge_gain_schedule=None,
     edge0_gain_mask=None,
+    source_feedback=None,
 ) -> dict[str, Any]:
     """AdEx conductance network with a registered HDP rule (lane 7, gap G3).
 
@@ -2033,6 +2180,11 @@ def simulate_adex_hdp_registered(
             "edge_gain_mask/edge_gain_schedule is not realized for the HDP kernel "
             "simulate_adex_hdp_registered: gain there would need its own "
             "rule-gated scaling; pass the gain to simulate_adex only"
+        )
+    if source_feedback is not None:
+        raise ValueError(
+            "source_feedback is not realized for the HDP kernel "
+            "simulate_adex_hdp_registered: pass source_feedback to simulate_adex only"
         )
     dtype = jnp.asarray(params.C_pF).dtype
     if N * max(len(np.reshape(receptor_tau_ms, -1)), 1) >= 2**31:

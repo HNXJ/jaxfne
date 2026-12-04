@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import jaxfne  # noqa: E402
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -110,7 +111,7 @@ def main() -> int:
         ok = OUT.exists() and OUT.read_text(encoding="utf-8") == text
         print("methods_055 current" if ok else "methods_055 STALE")
         return 0 if ok else 1
-    OUT.write_text(text, encoding="utf-8", newline="\n")
+    write_text_keep_eol(OUT, text)
     print("wrote", OUT.relative_to(ROOT))
     return 0
 

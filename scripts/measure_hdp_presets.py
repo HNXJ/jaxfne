@@ -34,6 +34,7 @@ from jaxfne.hdp_network import (  # noqa: E402
     build_model,
     run,
 )
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in jaxfne.__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -97,7 +98,7 @@ def main(argv=None) -> int:
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    write_text_keep_eol(out, json.dumps(result, indent=2) + "\n")
     return 0
 
 

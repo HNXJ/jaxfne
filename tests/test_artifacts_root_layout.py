@@ -86,8 +86,6 @@ P2_FOLDERS = {
     "runs/perf/baselines",
     "runs/perf/matrices_051",
     "runs/perf/matrices_055",
-    "runs/perf/matrices_055/quiet",
-    "runs/perf/matrices_055/rerun",
     "runs/perf/profiles",
     "runs/perf/scaling",
     "runs/perf/workflow",

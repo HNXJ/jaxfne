@@ -679,3 +679,73 @@ def test_record_moved_into_scratch_temp_fails(tmp_path):
     violations = check_tree(tmp_path, pinned)
     assert violations, "a move into _temp must fail"
     assert any(CLASS_FILES["prereg"] in v for v in violations)
+
+
+def test_removed_atlas_view_pages_match_the_release_tag():
+    """The 240 removed atlas view pages stay out of the tree; every listed sha256 holds at v0.5.10.
+
+    Every entry is compared wherever the tag exists (the broad gate's clone has it)."""
+    list_rel = "artifacts/publication/atlas/view_pages_removed_2026-12-01.sha256.txt"
+    lines = (ROOT / list_rel).read_bytes().decode("utf-8").splitlines()
+    entries = [tuple(line.split("  ", 1)) for line in lines if line and not line.startswith("# ")]
+    assert len(entries) == 240, f"list holds {len(entries)} entries, not 240"
+    tracked = set(
+        subprocess.run(
+            ["git", "ls-files"], capture_output=True, text=True, cwd=str(ROOT), check=True
+        ).stdout.splitlines()
+    )
+    still = [rel for _, rel in entries if rel in tracked]
+    assert still == [], f"removed view pages still tracked: {still[:5]}"
+    tag = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "refs/tags/v0.5.10"],
+        capture_output=True,
+        cwd=str(ROOT),
+    )
+    if tag.returncode != 0:
+        pytest.skip("tag v0.5.10 is absent from this clone")
+    for digest, rel in entries:
+        blob = subprocess.run(
+            ["git", "show", f"v0.5.10:{rel}"], capture_output=True, cwd=str(ROOT)
+        )
+        assert blob.returncode == 0, f"git show failed for {rel}: {blob.stderr!r}"
+        assert sha256_bytes(blob.stdout) == digest, f"{rel} differs from v0.5.10"
+
+
+def test_receipt_batches_hold_the_tagged_receipts():
+    """The 46 receipts merged on 2026-12-01 sit in three pinned batch files; each text is its tagged bytes.
+
+    Every member is compared with the tag wherever the tag exists (the broad gate's clone has it)."""
+    batch_files = sorted((ROOT / "artifacts" / "programme" / "receipts").glob("*/*_receipts_batch_2026-12-01.json"))
+    assert len(batch_files) == 3, f"expected 3 batch files, found {len(batch_files)}"
+    members = []
+    for path in batch_files:
+        obj = json.loads(path.read_bytes().decode("utf-8"))
+        assert obj["schema"] == "jaxfne.receipt_batch.v1", f"{path.name}: unexpected schema"
+        members.extend(obj["files"])
+    assert len(members) == 46, f"batches hold {len(members)} members, not 46"
+    paths = [item["path"] for item in members]
+    assert len(set(paths)) == 46, "member paths are not unique"
+    tracked = set(
+        subprocess.run(
+            ["git", "ls-files"], capture_output=True, text=True, cwd=str(ROOT), check=True
+        ).stdout.splitlines()
+    )
+    still = [p for p in paths if p in tracked]
+    assert still == [], f"batched receipts still tracked: {still[:5]}"
+    for item in members:
+        raw = item["text"].encode("utf-8")
+        assert sha256_bytes(raw) == item["sha256"], f"{item['path']}: text does not match its sha256"
+        assert len(raw) == item["bytes"], f"{item['path']}: bytes {item['bytes']} != {len(raw)}"
+    tag = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "refs/tags/v0.5.10"],
+        capture_output=True,
+        cwd=str(ROOT),
+    )
+    if tag.returncode != 0:
+        pytest.skip("tag v0.5.10 is absent from this clone")
+    for item in members:
+        blob = subprocess.run(
+            ["git", "show", f"v0.5.10:{item['path']}"], capture_output=True, cwd=str(ROOT)
+        )
+        assert blob.returncode == 0, f"git show failed for {item['path']}: {blob.stderr!r}"
+        assert sha256_bytes(blob.stdout) == item["sha256"], f"{item['path']} differs from v0.5.10"

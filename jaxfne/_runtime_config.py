@@ -481,3 +481,31 @@ class SurrogateConfig:
             "gradient_path_status": self.gradient_path_status(),
             "mechanism_claim_status": "not_claimed",
         })
+
+
+def _validate_fixed_in_degree_value(subject: str, in_degree: Any) -> "int | None":
+    """Validate an exact positive-integer ``in_degree`` with a multinomial hint for finite positive floats."""
+    if in_degree is None:
+        return None
+    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
+        message = f"{subject} in_degree must be a positive integer; got {in_degree!r}"
+        if (
+            is_real_scalar(in_degree)
+            and math.isfinite(float(in_degree))
+            and float(in_degree) > 0.0
+            and not float(in_degree).is_integer()
+        ):
+            message += '; a non-integer mean in-degree needs sampling="multinomial"'
+        raise ValueError(message)
+    degree = int(in_degree)
+    if degree < 1:
+        raise ValueError(f"{subject} in_degree must be a positive integer; got {in_degree!r}")
+    return degree
+
+
+def _serialize_bound(bound: Any) -> list[Any]:
+    """Serialize a ``(lo, hi)`` or ``(lo, hi, 'log')`` bound tuple preserving its scale tag."""
+    out: list[Any] = [float(bound[0]), float(bound[1])]
+    if len(bound) > 2:
+        out.append(bound[2])
+    return out

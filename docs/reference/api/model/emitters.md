@@ -892,3 +892,5 @@ from jaxfne.billeh2020 import connection_probability
 
 connection_probability("i5S", "e5", [0.0, 100.0])   # Sst -> E in L5
 ```
+
+`jaxfne.billeh2020` is loaded on explicit submodule import to keep top-level `import jaxfne` lightweight.

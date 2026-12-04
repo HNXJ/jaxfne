@@ -281,3 +281,107 @@ def test_compile_recorded_list_round_trips_from_the_receipts():
     entries = compile_poisson_sources_from_signals_metadata(metadata)
     assert [e.targets for e in entries] == [TRIPLE_E, TRIPLE_PV]
     assert [dict(e.schedule)["counts"] for e in entries] == [4, 2]
+
+
+# --- JIT bit-identity & cache stability ---
+
+
+def _patch_poisson_trace_counter(monkeypatch, sig_mod, masked: bool) -> list[int]:
+    """Count Python traces of the Poisson JIT kernel independent of global C++ cache eviction."""
+    import jax
+
+    attr = "_poisson_drive_masked_jit" if masked else "_poisson_drive_jit"
+    real_jit = getattr(sig_mod, attr)
+    expected_static = ("n_steps", "n_neurons", "counts", "prob")
+    assert real_jit._jit_info.static_argnames == expected_static, (
+        f"{attr} must keep static_argnames={expected_static}, got {real_jit._jit_info.static_argnames}"
+    )
+    trace_calls = [0]
+    orig_fun = real_jit._fun
+
+    def _traced(*args, **kwargs):
+        trace_calls[0] += 1
+        return orig_fun(*args, **kwargs)
+
+    spy_jit = jax.jit(_traced, static_argnames=expected_static)
+    monkeypatch.setattr(sig_mod, attr, spy_jit)
+    return trace_calls
+
+
+@pytest.mark.parametrize(
+    ("rate_hz", "dt_ms", "amplitude", "counts", "masked"),
+    [
+        (200.0, 0.5, 4.0, 1, False),
+        (200.0, 0.5, 4.0, 1, True),
+        (9.0, 0.1, 0.1, 1000, False),
+        (9.0, 0.1, 0.1, 1000, True),
+        (1000.0, 0.5, 2.5, 40, False),
+        (1000.0, 0.5, 2.5, 40, True),
+        (0.0, 0.5, 1.0, 10, False),
+        (2000.0, 0.5, 1.5, 1, False),
+        (200.0, 0.5, 0.0, 1, False),
+    ],
+)
+def test_make_poisson_drive_jit_matches_eager_bit_for_bit(
+    rate_hz, dt_ms, amplitude, counts, masked, monkeypatch
+):
+    import jax
+    import jaxfne._signals as sig_mod
+
+    kw = dict(
+        n_steps=20,
+        n_neurons=N,
+        rate_hz=rate_hz,
+        amplitude=amplitude,
+        dt_ms=dt_ms,
+        seed=11,
+        target=TRIPLE_E if masked else "all",
+        counts=counts,
+        target_indices=[0, 2, 3] if masked else None,
+    )
+    got = np.asarray(_make_poisson_drive(**kw))
+    with jax.disable_jit():
+        ref = np.asarray(_make_poisson_drive(**kw))
+    assert np.array_equal(got, ref), "JIT poisson drive must be bit-identical to eager"
+
+    trace_calls = _patch_poisson_trace_counter(monkeypatch, sig_mod, masked)
+    got_first = np.asarray(_make_poisson_drive(**kw))
+    assert trace_calls[0] == 1, "first JIT call must trace once"
+    assert np.array_equal(got_first, ref)
+    got_second = np.asarray(_make_poisson_drive(**dict(kw, seed=12, amplitude=amplitude + 1.0)))
+    assert trace_calls[0] == 1, (
+        "varying seed/amplitude must reuse the compiled poisson_drive kernel"
+    )
+    assert got_second.shape == (20, N)
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_make_poisson_drive_recompiles_when_rate_hz_changes(masked, monkeypatch):
+    import jax
+    import jaxfne._signals as sig_mod
+
+    base = dict(
+        n_steps=20,
+        n_neurons=N,
+        amplitude=4.0,
+        dt_ms=0.5,
+        seed=11,
+        target=TRIPLE_E if masked else "all",
+        counts=1,
+        target_indices=[0, 2, 3] if masked else None,
+    )
+    kw_a = dict(base, rate_hz=137.0)
+    kw_b = dict(base, rate_hz=313.0)
+    trace_calls = _patch_poisson_trace_counter(monkeypatch, sig_mod, masked)
+    got_a = np.asarray(_make_poisson_drive(**kw_a))
+    assert trace_calls[0] == 1, "initial rate_hz must trace once"
+    got_b = np.asarray(_make_poisson_drive(**kw_b))
+    assert trace_calls[0] == 2, (
+        "varying rate_hz (static prob) must specialize a new compiled kernel"
+    )
+    assert not np.array_equal(got_a, got_b), "fixture must produce distinct draws across rates"
+    with jax.disable_jit():
+        ref_a = np.asarray(_make_poisson_drive(**kw_a))
+        ref_b = np.asarray(_make_poisson_drive(**kw_b))
+    assert np.array_equal(got_a, ref_a)
+    assert np.array_equal(got_b, ref_b)

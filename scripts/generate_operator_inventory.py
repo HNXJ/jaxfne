@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import collections.abc
 import inspect
 import json
 import types
@@ -52,11 +53,32 @@ class _Ann:
 
 
 def _ann(a) -> str:
-    """Render one annotation the same on every Python: ForwardRef('X') -> X, Union[A, None] -> A | None."""
+    """Render one annotation the same on every Python: recursive ForwardRef, Union, and generic normalization."""
+    if a is None or a is type(None):
+        return "None"
+    if a is Ellipsis:
+        return "..."
     if isinstance(a, typing.ForwardRef):
         return a.__forward_arg__
-    if typing.get_origin(a) in (typing.Union, types.UnionType):
-        return " | ".join("None" if x is type(None) else _ann(x) for x in typing.get_args(a))
+    origin = typing.get_origin(a)
+    if origin is not None:
+        args = typing.get_args(a)
+        if origin in (typing.Union, types.UnionType):
+            return " | ".join(_ann(x) for x in args)
+        if origin is typing.Literal:
+            return f"Literal[{', '.join(inspect.formatannotation(x) for x in args)}]"
+        if origin is typing.Annotated:
+            head = _ann(args[0])
+            meta = ", ".join(repr(m) for m in args[1:])
+            return f"Annotated[{head}, {meta}]"
+        origin_str = inspect.formatannotation(origin)
+        if not args:
+            return f"{origin_str}[()]" if repr(a).endswith("[()]") else origin_str
+        if origin is collections.abc.Callable and len(args) == 2:
+            params, ret = args
+            params_str = f"[{', '.join(_ann(p) for p in params)}]" if isinstance(params, list) else _ann(params)
+            return f"{origin_str}[{params_str}, {_ann(ret)}]"
+        return f"{origin_str}[{', '.join(_ann(x) for x in args)}]"
     return inspect.formatannotation(a)
 
 

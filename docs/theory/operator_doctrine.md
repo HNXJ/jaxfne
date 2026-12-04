@@ -87,6 +87,22 @@ and the "Full electrodynamic solver" row in [Limitations and future plans](../re
 
 ---
 
+## N2 Extension Reduction-Identity Table
+
+Each N2 dynamical or plasticity extension satisfies a same-backend bitwise reduction identity under its neutral condition and has a paired planted break that turns that identity check red:
+
+| Extension | Neutral condition | Same-backend identity invariant | Planted break | Test reference |
+|---|---|---|---|---|
+| Core registered HDP rules (8 rules) | Zero weight-drive and zero coupling parameters | Bitwise match of `spikes`, `w == w0`, and `V` (where recorded) against the HDP-free kernel | Nonzero drive or coupling parameter | `tests/test_n2_extension_planted_breaks.py` (`test_core_hdp_rule_zero_drive_identity_and_planted_break`) |
+| `plasticity_mask` on weight-moving HDP rules (7 rules) | All-`False` edge `plasticity_mask` | Bitwise weight freeze `w == w0` under nonzero rule parameters | All-`True` edge `plasticity_mask` | `tests/test_n2_extension_planted_breaks.py` (`test_plasticity_mask_all_false_freezes_weights_and_planted_break`) |
+| Public `Model.simulate()` HDP (`edge_list`) | `enable_hdp=True` with zero-gain rule on `recurrent_backend="edge_list"` | Bitwise match of `spikes` and `V_m` against rule-free `edge_list` | Nonzero HDP gain (`gamma`, `k_h`, `k_w`, or `alpha`) | `tests/test_n2_extension_planted_breaks.py` (`test_public_model_simulate_zero_rule_hdp_identity_and_planted_break`) |
+| Finite conduction delays | `delay_steps = 0` (`per_edge` or `rbd_family="f0"`) | Bitwise match of `spikes`, `V_m`, and `q` against the undelayed `edge_list` run | `delay_steps > 0` on an active spiking path | `tests/test_n2_extension_planted_breaks.py` (`test_finite_conduction_delay_zero_identity_and_planted_break_public`, `test_finite_conduction_delay_zero_identity_and_planted_break_kernel`) |
+| Ephaptic lateral voltage coupling (`ephaptic_field`) | `alpha = 0.0` on Izhikevich and LIF `edge_list` | Bitwise match of `spikes` and `V_m` (`V_mV`) against the rule-free run | `alpha != 0.0` | `tests/test_n2_extension_planted_breaks.py` (`test_ephaptic_alpha_zero_identity_and_planted_break_izhikevich`, `test_ephaptic_alpha_zero_identity_and_planted_break_lif`) |
+| LIF hard refractory (`t_ref_ms`) | `t_ref_ms = 0.0` | Bitwise match of `spikes` and `V_m` against the baseline LIF run | `t_ref_ms > 0.0` with baseline ISI shorter than `t_ref_ms` | `tests/test_n2_extension_planted_breaks.py` (`test_lif_hard_refractory_zero_identity_and_planted_break`) |
+| RBS `H_K` recovery coupling | Static `H_K = 1` (Protocol D1) or `gamma_h_enabled=False` / `H_K0 = 1` (Protocol E) | Bitwise match of `V_m`, `spikes`, and `sources` against the classical emitter | `H_K != 1` with active `Gamma_H` coupling | `tests/test_n2_extension_planted_breaks.py` (`test_rbs_static_h_k_one_identity_and_planted_break`, `test_rbs_owned_gamma_h_neutral_identity_and_planted_break`) |
+
+---
+
 ## See Also
 
 - [Configuration Grammar](../guides/grammar/configuration_grammar.md): the fluent/operator grammar reconciliation

@@ -121,6 +121,25 @@ runs entirely on the unchanged sign-only path. See
 `tests/test_mechanism_aware_connection_compiler.py` for the parity and
 divergence checks.
 
+**Selectors.** `source` and `target` map `area`, `layer`/`layers` and
+`cell_type`/`cell_types` to names; a missing key, or one set to `None`, matches
+any value, so `{}` selects every cell. `layer` and `cell_type` take a name or a
+list of names, like their plural forms. `ids` lists neuron ids (the row index of
+`neuron_table()`) and narrows the other keys. Both rule compilers (and
+inter-column `layer_to_layer_map` routing) resolve layer names area-locally
+after the other keys (in `connect()` ensembles, per `(model_idx, area)`): a
+requested label that exists in an area selects only itself there; an absent
+superficial name (`"L2"`, `"L3"`, `"L2/3"`, `"L23"`) falls back to the
+superficial labels present there; any other absent name selects nothing.
+An `area` or `cell_type` value is matched as a name and
+`"all"` is not a wildcard: `{"cell_type": "all"}` selects no cell unless a cell
+type has that name. A key the population cannot be selected by, such as a
+misspelled one, is refused at `construct` with the rule name and the valid keys,
+and so is a key given in both its singular and its plural form. A rule
+whose selectors match no pair compiles zero edges and is recorded, with status
+`"compiled_no_matching_edges"` and `compiled_n_edges` 0 in
+`metadata["circuit"]["connections"]`.
+
 **Composition.** `.connections()` augments the realized graph and
 replaces no prior edges. Connectivity composes as an additive multiset union:
 baseline within-area edges (from `.connectivity(p_connect=...)`) plus each

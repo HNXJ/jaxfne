@@ -711,6 +711,8 @@ from jaxfne.fields.hagen2016_cells import hagen2016_cell
 cell = hagen2016_cell("L5E", [0, 130, 1200, 1470, 1700, 2000], merge=5)   # 50 µm compartments
 ```
 
+`jaxfne.fields.hagen2016_cells` is loaded on explicit submodule import to keep top-level `jaxfne.fields` lightweight.
+
 ## Boundary Conditions & Constraints
 
 ### Mean-Zero Constraint

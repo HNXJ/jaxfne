@@ -26,6 +26,7 @@ from jaxfne.io import json_safe
 from jaxfne.vis.evidence_export import save_matplotlib_evidence_figure
 from jaxfne.vis.script_reports import spectrolaminar_motif_heatmap
 from jaxfne.vis.tutorial_array_plots import plot_laminar_readout_array
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -351,8 +352,8 @@ def main() -> int:
         "meg_orientation_claim": provenance["meg_relative"]["observation"]["operator_chain"]["probe"]["orientation_claim"],
         "q_hash_invariant": q_hash_after == cause_hashes["Q"],
     }
-    (OUT / "metrics.json").write_text(json.dumps(json_safe(metrics), indent=2, sort_keys=True) + "\n")
-    (OUT / "provenance.json").write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n")
+    write_text_keep_eol(OUT / "metrics.json", json.dumps(json_safe(metrics), indent=2, sort_keys=True) + "\n")
+    write_text_keep_eol(OUT / "provenance.json", json.dumps(provenance, indent=2, sort_keys=True) + "\n")
 
     # Figures
     import matplotlib
@@ -441,7 +442,7 @@ def main() -> int:
         return _sha256_bytes(Path(path).read_bytes())
 
     gap = _gap_review(metrics, r90_bands)
-    (OUT / "gap_review.md").write_text(gap)
+    write_text_keep_eol(OUT / "gap_review.md", gap)
 
     manifest = {
         "etude": "multiscale_observation_v0415",
@@ -453,7 +454,7 @@ def main() -> int:
         "cause_hashes": cause_hashes,
         "representation": "relative_proxy",
     }
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    write_text_keep_eol(OUT / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"levels": metrics["levels"], "out": str(OUT), "head": head}, indent=2))
     return 0 if (level_a and level_b) else 1
 

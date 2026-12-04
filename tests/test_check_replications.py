@@ -786,13 +786,27 @@ def test_replication_audit_is_a_required_gate_family():
 def test_dev_gate_runs_off_main_audit_families(monkeypatch):
     # The dev gate is the quick local check between broad runs, so these
     # families must be in the dev set and executed by gate_dev.
-    families = ("record_integrity", "harness_integrity", "replication_audit", "etude_no_resim")
+    families = (
+        "record_integrity",
+        "harness_integrity",
+        "replication_audit",
+        "etude_no_resim",
+        "errors_index",
+    )
     for family in families:
         assert family in CHECK_FAMILIES
         assert family in GATE_CHECK_FAMILIES["dev"], (
             f"dev gate must run {family} (CI on dev runs the dev gate only)"
         )
         assert family in dict(AUDIT_STEPS)
+    for gate in ("broad", "report", "release", "rc"):
+        assert "errors_index" in GATE_CHECK_FAMILIES[gate], (
+            f"{gate} gate must run errors_index"
+        )
+    assert dict(AUDIT_STEPS)["errors_index"][-2:] == [
+        "scripts/generate_errors_index.py",
+        "--check",
+    ]
     ran = []
     monkeypatch.setattr(rtg, "_run", lambda cmd, family=None, **kw: ran.append((family, cmd)))
     rtg.gate_dev()

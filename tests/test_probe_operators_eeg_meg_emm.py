@@ -259,7 +259,7 @@ class TestEMMProxyTransform:
         assert not jnp.allclose(emm_low, emm_high)
 
 
-class TestProbeReportMetadata:
+class TestProbeReadoutMetadata:
     """Test that proxy probes include proper metadata."""
 
     def test_eeg_proxy_probe_report_has_truth_status(self):

@@ -303,3 +303,26 @@ def test_auto_hdp_equals_explicit_edge_list_including_state(rule):
     assert len(leaves_auto) == len(leaves_edge) > 0, "fixture must return state"
     for x, y in zip(leaves_auto, leaves_edge):
         np.testing.assert_array_equal(np.asarray(x), np.asarray(y))
+
+
+def test_return_state_parity_bounded_on_edge_list():
+    """P-076: ``return_state=True`` matches no-state ``simulate()`` within measured 2-ULP / rtol=1e-6 bound."""
+    model = _small_model()
+    plain = jtfne.simulate(
+        model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED,
+        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+    )
+    with_state, state = jtfne.simulate(
+        model, duration_ms=PROV_DURATION_MS, dt_ms=DT_MS, seed=SEED, return_state=True,
+        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+    )
+    assert state is not None
+    s_plain, s_state = np.asarray(plain.spikes), np.asarray(with_state.spikes)
+    assert (s_plain > 0.5).sum() > 0, "fixture must spike"
+    np.testing.assert_array_equal(s_state, s_plain)
+    v_plain = np.asarray(plain.V_m, dtype=np.float32)
+    v_state = np.asarray(with_state.V_m, dtype=np.float32)
+    # Measured P-076 difference on CPU: 0 ULPs on jax 0.10.2, 1 ULP (max_rel=1.11e-7) on jax 0.11.2.
+    np.testing.assert_allclose(v_state, v_plain, rtol=1e-6, atol=1e-5)
+    max_ulp = int(np.max(np.abs(v_state.view(np.int32).astype(np.int64) - v_plain.view(np.int32).astype(np.int64))))
+    assert max_ulp <= 2

@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts._eol import write_text_keep_eol  # noqa: E402
+
 OUT_ROOT = ROOT / "artifacts" / "publication" / "atlas"
 
 
@@ -89,8 +91,10 @@ def generate(at_id: str, out_root: Path = OUT_ROOT, bundle_fn: Any = None,
             "panels_sha256": panels["sha256"],
             "status": {p["file"]: p["status"] for p in panels["panels"]},
         }
-    with open(at_dir / "atlas_run.json", "w", encoding="utf-8") as f:
-        json.dump(record, f, indent=2, sort_keys=True, default=str)
+    write_text_keep_eol(
+        at_dir / "atlas_run.json",
+        json.dumps(record, indent=2, sort_keys=True, default=str),
+    )
     return record
 
 

@@ -40,6 +40,8 @@ S5_SCOPE = (
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from scripts._eol import write_text_keep_eol  # noqa: E402
+
 FULL_WIDTH_IN = 7.2  # full text width, match-visual-style page box
 ROW_HEIGHT_IN = 0.32  # one rule per row in the S5 panel
 DPI = 300  # final raster, match-visual-style export default
@@ -92,7 +94,7 @@ def write_s1(out_dir: Path) -> dict[str, int]:
         f"| {r['id']} | {r['definition']} | {r['symbol']} | {r['test']} | {r['status']} |"
         for r in rows
     ]
-    (out_dir / "S1_notation.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S1_notation.md", "\n".join(lines) + "\n")
     return {"rows": len(rows), "mapped": mapped, "open": open_rows}
 
 
@@ -233,8 +235,9 @@ def write_s2(out_dir: Path) -> dict[str, int]:
         "rtol": S2_Rtol,
         "rows": rows,
     }
-    (out_dir / "S2_calibration.json").write_text(
-        json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S2_calibration.json",
+        json.dumps(payload, indent=2, allow_nan=False) + "\n",
     )
     lines = [
         "# S2. Relative quantities and calibration transforms",
@@ -253,7 +256,7 @@ def write_s2(out_dir: Path) -> dict[str, int]:
         f"{'pass' if r['passed'] else 'FAIL'} |"
         for r in rows
     ]
-    (out_dir / "S2_calibration.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S2_calibration.md", "\n".join(lines) + "\n")
     return {"rows": len(rows), "checked": len(rows), "failed": failed}
 
 
@@ -315,8 +318,9 @@ def write_s5(out_dir: Path) -> list[dict[str, object]]:
         "excluded_rules": excluded,
         "rules": rows,
     }
-    (out_dir / "S5_reduction_identity.json").write_text(
-        json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S5_reduction_identity.json",
+        json.dumps(payload, indent=2, allow_nan=False) + "\n",
     )
     lines = [
         "# S5. HDP reduction identity per weight-changing registered rule",
@@ -336,7 +340,7 @@ def write_s5(out_dir: Path) -> list[dict[str, object]]:
         f"| {r['max_abs_dw_nonzero_params']:.3g} |"
         for r in rows
     ]
-    (out_dir / "S5_reduction_identity.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S5_reduction_identity.md", "\n".join(lines) + "\n")
     plot_s5(rows, out_dir / "S5_reduction_identity.png")
     return rows
 
@@ -448,8 +452,9 @@ def write_s12(out_dir: Path, score_path: Path = VOGELS_P3_SCORE) -> dict[str, ob
         "verdict": verdict,
         "rows": rows,
     }
-    (out_dir / "S12_vogels_p3.json").write_text(
-        json.dumps(out, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S12_vogels_p3.json",
+        json.dumps(out, indent=2, allow_nan=False) + "\n",
     )
     lines = [
         "# S12. Scored Vogels P3 v4, segment B",
@@ -468,7 +473,7 @@ def write_s12(out_dir: Path, score_path: Path = VOGELS_P3_SCORE) -> dict[str, ob
         f"| {'yes' if r['converged'] else 'no'} | {r['re_hz']:.3f} |"
         for r in rows
     ]
-    (out_dir / "S12_vogels_p3.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S12_vogels_p3.md", "\n".join(lines) + "\n")
     return {"rows": len(rows), "verdict": "closes" if not failed else "off"}
 
 
@@ -511,8 +516,9 @@ def write_s13(out_dir: Path, v4_path: Path = PCL_V4_SCORE, v5_path: Path = PCL_V
         "r5_exact": {"prereg": r5.get("prereg"), "code_sha": r5.get("code_sha"), "files": len(rows),
                      "core_equal": equal, "ctl_differs": ctl, "verdict": verdict, "rows": rows},
     }
-    (out_dir / "S13_pcl_fig3.json").write_text(
-        json.dumps(out, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S13_pcl_fig3.json",
+        json.dumps(out, indent=2, allow_nan=False) + "\n",
     )
     t2 = out["v5_t2"]
     lines = [
@@ -542,7 +548,7 @@ def write_s13(out_dir: Path, v4_path: Path = PCL_V4_SCORE, v5_path: Path = PCL_V
         f"| {'yes' if r['ctl_differs'] else 'no'} |"
         for r in rows
     ]
-    (out_dir / "S13_pcl_fig3.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S13_pcl_fig3.md", "\n".join(lines) + "\n")
     return {"files": len(rows), "core_equal": equal, "verdict": verdict}
 
 
@@ -599,8 +605,9 @@ def write_s14(out_dir: Path, score_path: Path = P3_FIT_SCORE) -> dict[str, objec
         "verdict": verdict,
         "rows": rows,
     }
-    (out_dir / "S14_gsdr_fit.json").write_text(
-        json.dumps(out, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S14_gsdr_fit.json",
+        json.dumps(out, indent=2, allow_nan=False) + "\n",
     )
     lines = [
         "# S14. Scored GSDR P3 fit",
@@ -620,7 +627,7 @@ def write_s14(out_dir: Path, score_path: Path = P3_FIT_SCORE) -> dict[str, objec
         f"| {'yes' if r['G3'] else 'no'} | {'yes' if r['passed'] else 'no'} |"
         for r in rows
     ]
-    (out_dir / "S14_gsdr_fit.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S14_gsdr_fit.md", "\n".join(lines) + "\n")
     return {"rows": len(rows), "passing": passing, "verdict": verdict}
 
 
@@ -694,8 +701,9 @@ def write_s16(out_dir: Path, score_path: Path = DESTEXHE_P3_VERDICT) -> dict[str
         "rows": rows,
         "controls": controls,
     }
-    (out_dir / "S16_destexhe2009.json").write_text(
-        json.dumps(out, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S16_destexhe2009.json",
+        json.dumps(out, indent=2, allow_nan=False) + "\n",
     )
     lines = [
         "# S16. Destexhe 2009 P3 replication under signed v3",
@@ -716,7 +724,7 @@ def write_s16(out_dir: Path, score_path: Path = DESTEXHE_P3_VERDICT) -> dict[str
             f"| {rate_str} | {'yes' if r['E1'] else 'no'} | {'yes' if r['E2'] else 'no'} "
             f"| {'yes' if r['E3'] else 'no'} | {'yes' if r['pass'] else 'no'} |"
         )
-    (out_dir / "S16_destexhe2009.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S16_destexhe2009.md", "\n".join(lines) + "\n")
     return {"seeds": len(rows), "rows": len(rows), "passing": passing, "verdict": verdict}
 
 
@@ -882,8 +890,9 @@ def write_s4(out_dir: Path) -> dict[str, object]:
         "residual": S4_RESIDUAL,
         "verdict": verdict,
     }
-    (out_dir / "S4_neuronal_tensor.json").write_text(
-        json.dumps(out, indent=2, allow_nan=False, default=str) + "\n", encoding="utf-8"
+    write_text_keep_eol(
+        out_dir / "S4_neuronal_tensor.json",
+        json.dumps(out, indent=2, allow_nan=False, default=str) + "\n",
     )
     lines = [
         "# S4. NeuronalTensor flattening (checklist A2)",
@@ -899,7 +908,7 @@ def write_s4(out_dir: Path) -> dict[str, object]:
         "",
         f"Residual, not claimed: {S4_RESIDUAL}",
     ]
-    (out_dir / "S4_neuronal_tensor.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_keep_eol(out_dir / "S4_neuronal_tensor.md", "\n".join(lines) + "\n")
     return {
         "neurons": check["neurons"],
         "expected_edges": check["expected_edges"],

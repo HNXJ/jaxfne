@@ -87,8 +87,8 @@ INHIBITORY_MECHANISMS = frozenset({"GABA_A", "GABA_B"})
 #: Emitter families the NeuronalTensor bridge routes to a constructor today.
 #: Any other registered name is declaration-valid (see
 #: :mod:`jaxfne.emitter_registry`) but refused at bridge time as unroutable:
-#: ``lif``/``glif`` have no kernel in ``construct``/``simulate``, so a tensor
-#: resolving to them is refused here rather than failing late inside
+#: ``glif``, for one, has no kernel in ``construct``/``simulate``, so a tensor
+#: resolving to it is refused here rather than failing late inside
 #: construct with an explicitly-declared-but-unbuilt emitter. Declared
 #: dynamics always equal executed dynamics ((h, y) = f(x, h')).
 ROUTABLE_TENSOR_EMITTER_FAMILIES = frozenset({"izhikevich", "lif", "adex", "rate"})
@@ -560,18 +560,9 @@ def _check_connection_in_degree(
         from .connectivity import _validate_multinomial_in_degree
 
         return _validate_multinomial_in_degree(label, in_degree)
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        raise ValueError(
-            f"{label} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    degree = int(in_degree)
-    if degree < 1:
-        raise ValueError(
-            f"{label} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    return degree
+    from ._runtime_config import _validate_fixed_in_degree_value
+
+    return _validate_fixed_in_degree_value(label, in_degree)
 
 
 def _check_triple_drive(drive: "float | None", *, label: str) -> "float | None":
@@ -1611,7 +1602,7 @@ def load(path: str | Path, *, strict: bool = False) -> NeuronalTensor:
 def load_neuronal_tensor(path: str | Path) -> NeuronalTensor:
     """Compatibility wrapper. Prefer :func:`load`.
 
-    Deprecated for 0.4.14 removal; see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
+    Deprecated compatibility wrapper (retained; removal unscheduled); see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
     """
     return load(path)
 
@@ -2010,7 +2001,7 @@ def construct_neuronal_tensor(
     Prefer ``jtfne.construct(tensor, RuntimeConfiguration(seed=..., ...))``
     for new code -- this kwarg-style call remains supported unchanged.
 
-    Deprecated for 0.4.14 removal; see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
+    Deprecated compatibility wrapper (retained; removal unscheduled); see ``jaxfne.public_surface.COMPATIBILITY_DEPRECATIONS``.
     """
     runtime = RuntimeConfiguration(
         seed=seed, duration_ms=duration_ms, dt_ms=dt_ms, emitter=emitter,

@@ -25,6 +25,7 @@ from jaxfne.emitters_homeostatic_ei import simulate_homeostatic_ei
 from jaxfne.fields import LinearReadout, project_laminar_sources
 from jaxfne.io import json_safe
 from jaxfne.vis.evidence_export import save_matplotlib_evidence_figure
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -349,8 +350,9 @@ def main() -> int:
         "physical_claim": "proxy_readout",
         "cross_family_physical_equivalence": False,
     }
-    (OUT / "metrics.json").write_text(json.dumps(json_safe(metrics), indent=2, sort_keys=True) + "\n")
-    (OUT / "provenance.json").write_text(
+    write_text_keep_eol(OUT / "metrics.json", json.dumps(json_safe(metrics), indent=2, sort_keys=True) + "\n")
+    write_text_keep_eol(
+        OUT / "provenance.json",
         json.dumps(
             {
                 name: {
@@ -365,7 +367,7 @@ def main() -> int:
             indent=2,
             sort_keys=True,
         )
-        + "\n"
+        + "\n",
     )
 
     import matplotlib
@@ -399,7 +401,7 @@ def main() -> int:
     save_matplotlib_evidence_figure(fig2, OUT / "figure_spectra.png", dpi=140)
 
     gap = _gap_review(metrics)
-    (OUT / "gap_review.md").write_text(gap)
+    write_text_keep_eol(OUT / "gap_review.md", gap)
     manifest = {
         "etude": "heterogeneous_emitters_v0415b",
         "package_head": head,
@@ -410,7 +412,7 @@ def main() -> int:
         "representation": "relative_proxy",
         "cross_family_physical_equivalence": False,
     }
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    write_text_keep_eol(OUT / "manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"gates": metrics["gates"], "rates_hz": rates, "head": head}, indent=2))
     return 0 if all(metrics["gates"].values()) else 1
 

@@ -270,6 +270,13 @@ Solving for the minimum to sit exactly at the target equilibrium `H* = 1`
 requires ratio \(100\) at canonical `H_min=0.1`, `H_max=10.0`. See
 `tests/test_hdp_barrier_equilibrium.py`.
 
+### Forward invariance, discrete clamping, stability, and scope
+
+- **Continuous-time forward invariance:** In the continuous-time ODE (with unfloored denominators and `barrier_c > 0`, `barrier_d > 0`), the barrier term `-dC/dH = barrier_c/(H - H_min)**2 - barrier_d/(H_max - H)**2` diverges at `H_min` and `H_max`, making the open interval `(H_min, H_max)` forward-invariant (`tests/test_hdp_barrier_equilibrium.py`).
+- **Discrete explicit-Euler clamping:** The simulator integrates `dH/dt` with explicit forward Euler and floors barrier denominators at `barrier_eps = 1e-3`, so a finite step can overshoot `(H_min, H_max)`. The per-step `[H_min, H_max]` clamp (`jnp.clip` in `jaxfne/emitters.py`) guards explicit-Euler overshoot and is distinct from continuous-time forward invariance.
+- **Boundedness vs stability:** Boundedness under the `[H_min, H_max]` clamp and dynamical stability are separate claims. On the frozen W3b parameter-domain lattice (`2187` cells), `243` cells classify `D` (dormant), `0` classify `S` (robustly stable active HDP), `0` classify `C`, `0` classify `U`, and `1944` classify `X` (active, stability-unresolved), leaving HDP stability unresolved.
+- **Scope:** Hidden-state `H` coordinates are outside the core claim.
+
 ## Tensor-first: enabling HDP on a NeuronalTensor-built Model
 
 The recipe above builds the `Model` via `Configuration`. HDP works identically
@@ -329,6 +336,21 @@ Registration and run-time checks reject bad input:
 
 - at registration: unknown layouts, targets, and inverted bounds;
 - at run time: undeclared update keys.
+
+### Discrete-map semantics and consistency order
+
+Every registered rule executes a discrete step map `(h_t, x_t; s) -> (h_{t+1}, y_t)` at step size `dt`: continuous rate terms integrate by explicit forward Euler `x + dt * dx`, while exact-exponential and per-event jump rules evaluate discrete factors `exp(-dt / tau)` and unscaled jump increments `jx`. The 8 core registered rules fall into two consistency classes (`tests/test_hdp_discrete_map_dt.py`):
+
+| Core rule | Consistency order | Discrete-map mechanism | Verified limit / invariant |
+|---|---|---|---|
+| `synthetic_presyn_gain` | `euler_O_dt` | Forward-Euler `dH = -gamma * (H - 1)` plus per-event jumps `jH`, `jw` | `O(dt)` convergence of `H(T)` to `1 + (H0 - 1) * exp(-gamma * T)` |
+| `eligibility_trace_gain` | `euler_O_dt` | Forward-Euler `dH`, `dE = -E / tau_e`, `dw = k_w * H * E * \|w\|` plus `jH`, `jE` | `O(dt)` convergence of `E(T)` and `w(T)` to analytic exponentials |
+| `trace_ltp` | `exact_discrete_exp_jump` | Jump-then-decay `H <- exp(-dt / tau_plus) * (H + spikes)` and `dw = A_plus * H_pre * sp_post / dt` | `dt`-invariant `A_plus * exp(-Delta_t / tau_plus)` on aligned grids |
+| `trace_ltd` | `exact_discrete_exp_jump` | Jump-then-decay `H <- exp(-dt / tau_minus) * (H + spikes)` and `dw = -A_minus * H_post * pre_sp / dt` | `dt`-invariant `-A_minus * exp(-Delta_t / tau_minus)` on aligned grids |
+| `trace_stdp` | `exact_discrete_exp_jump` | Joint two-coordinate exact exponential jump-then-decay traces and `dw` | `dt`-invariant combined LTP and LTD sum on aligned grids |
+| `pcl_stdp` | `exact_discrete_exp_jump` | Exact `exp(-dt / tau)` traces `(ltp, ltd, ypost)` plus discrete post-spike update and L1 group norm | `dt`-invariant match to N'dri et al. (2025) Eqs. 4-11 (`norm=0` and `norm=1`) |
+| `istdp_vogels2011` | `euler_O_dt` | Forward-Euler trace decay `dA/dt = -A / tau` (`A <- A * (1 - dt / tau) + sp`) on AdEx route | `O(dt)` convergence to `eta * (exp(-Delta_t / tau) - alpha)` |
+| `ephaptic_field` | `euler_O_dt` | One-step `drive_bias` lag (`phi(v_t)` applied at `t + 1`) plus forward-Euler Izhikevich step (`1/ms` `alpha`) | `O(dt)` convergence under fixed `alpha` (`1/ms`) on Izhikevich route |
 
 ## Ephaptic lateral voltage coupling (`ephaptic_field`)
 

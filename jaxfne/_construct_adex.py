@@ -26,7 +26,7 @@ from ._config import Configuration, _counts_from_fractions, edge_seed_from_metad
 from ._model import Model
 from ._runtime_config import is_real_scalar
 from .connectivity import compile_connection_rules, delay_steps_from_ms
-from .emitters_adex import AdExParams, make_adex_params
+from .emitters_adex import AdExParams, _validate_source_feedback, make_adex_params
 from .emitters_adex import _PARAM_FIELDS as _ADEX_PARAM_FIELDS
 
 # The allowlist. A path starts at its root (Configuration, Simulation or RuntimeConfig). "*"
@@ -42,6 +42,7 @@ ADEX_CONSUMED = (
     ("Simulation", "silence"),
     ("Simulation", "replace"),
     ("Simulation", "edge_gain"),
+    ("Simulation", "source_feedback"),
     # RuntimeConfig seed and n_steps are owned by Simulation (resolved_runtime replaces them, and
     # Simulation.__post_init__ refuses a conflicting value).
     ("RuntimeConfig", "seed"),
@@ -1653,3 +1654,32 @@ def adex_edge_gain_kwargs(
         },
     }
     return mask, sched, mask0, record
+
+
+def adex_source_feedback_kwargs(
+    model: Model, sim: Any
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Kernel dict and JSON-safe metadata record for ``Simulation(source_feedback=...)``.
+
+    Returns ``(None, None)`` when ``sim.source_feedback`` is None. Preserves JAX
+    tracers (e.g. dynamic ``C`` inside ``jax.jit``) while validating mode and
+    shapes against ``(N, n_r, sim.n_steps)``.
+    """
+    sf = sim.source_feedback
+    if sf is None:
+        return None, None
+    N = int(jnp.shape(model.params["emitter"].C_pF)[0])
+    n_r = len(model.static["adex"]["receptor_tau_ms"])
+    validated = _validate_source_feedback(
+        sf, N=N, n_r=n_r, n_steps=int(sim.n_steps), dtype=None
+    )
+    sf_arg: dict[str, Any] = {"lag_steps": int(validated["lag_steps"])}
+    for key in ("R", "C", "q_replay"):
+        if validated[key] is not None:
+            sf_arg[key] = validated[key]
+    record = {
+        "mode": str(validated["mode"]),
+        "m_sources": int(validated["M"]),
+        "lag_steps": int(validated["lag_steps"]),
+    }
+    return sf_arg, record

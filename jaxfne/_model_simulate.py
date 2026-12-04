@@ -456,13 +456,28 @@ def _gaussian_cache_suffix(gauss) -> tuple:
     return (("gaussian_drive", tuple(float(x) for x in gauss)),)
 
 
+def _drive_cache_suffix(sched) -> tuple:
+    """Compile-cache key part for the drive argument of a compiled closure.
+
+    The closures take the drive schedule as an argument: ``None``, a float32 array and a float64
+    array are separate traces of one jitted function, so each is its own cache entry (the
+    recompilation guard counts per key).
+    """
+    if sched is None:
+        return (("drive", None),)
+    return (("drive", tuple(int(d) for d in sched.shape), str(sched.dtype)),)
+
+
 def _tree_fingerprint(tree) -> tuple:
     """Hashable content fingerprint of a pytree: its structure plus each leaf by value."""
     leaves, treedef = jax.tree_util.tree_flatten(tree)
     out: list[Any] = [str(treedef)]
     for v in leaves:
+        if isinstance(v, float) and v != v:
+            out.append(("float", "nan"))  # NaN never equals itself; keep the key equal to itself
+            continue
         if isinstance(v, (bool, int, float, str)) or v is None:
-            out.append(v)
+            out.append((type(v).__name__, v))  # typed: 1, True and 1.0 are different keys
             continue
         arr = _np_host.asarray(v)
         if arr.dtype == object:
@@ -470,6 +485,10 @@ def _tree_fingerprint(tree) -> tuple:
         else:
             out.append(("array", arr.shape, str(arr.dtype), hash(arr.tobytes())))
     return tuple(out)
+
+
+_HOST_ONLY_SIM_FIELDS = frozenset({"runtime", "record_sources", "record_fields"})
+_HOST_ONLY_RUNTIME_FIELDS = frozenset({"recompilation_guard", "jit"})
 
 
 def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
@@ -480,21 +499,32 @@ def _call_cache_suffix(sim, runtime_cfg, member_base_seed=None) -> tuple:
     without them replays a closure built for other values. Every ``seed`` entry is left out, at any
     depth (``Simulation.seed``, a ``poisson_drive`` or ``background_noise`` seed): seeds reach the
     kernels through the traced PRNG key or through host-built drive arrays passed as traced
-    arguments, so calls that differ only by seeds compile once.
+    arguments, so calls that differ only by seeds compile once. Host-only flags (``record_sources``,
+    ``record_fields``, ``recompilation_guard``, ``jit``) are also omitted because they are consumed
+    outside the compiled closure. ``hdp_rule_params`` is keyed whole:
+    its keys belong to the registered rule, the closure captures every one of them, and a rule
+    parameter named ``seed`` is a value like any other.
     """
-    sim_values = {k: v for k, v in _without_seeds(sim).items() if k != "runtime"}
-    return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(_without_seeds(runtime_cfg)),
+    sim_values = {k: v for k, v in _without_seeds(sim).items() if k not in _HOST_ONLY_SIM_FIELDS}
+    runtime_values = {
+        k: v for k, v in _without_seeds(runtime_cfg).items() if k not in _HOST_ONLY_RUNTIME_FIELDS
+    }
+    return (("call", _tree_fingerprint(sim_values), _tree_fingerprint(runtime_values),
              member_base_seed),)
 
 
 def _without_seeds(value):
-    """``value`` with every ``seed`` key or dataclass field removed, recursively (dataclasses become dicts)."""
+    """``value`` with every ``seed`` key or dataclass field removed, recursively (dataclasses become dicts).
+
+    The value under ``hdp_rule_params`` is kept as given (see :func:`_call_cache_suffix`).
+    """
     from dataclasses import fields as _fields, is_dataclass
 
     if is_dataclass(value) and not isinstance(value, type):
         value = {f.name: getattr(value, f.name) for f in _fields(value)}
     if isinstance(value, Mapping):
-        return {k: _without_seeds(v) for k, v in value.items() if k != "seed"}
+        return {k: (v if k == "hdp_rule_params" else _without_seeds(v))
+                for k, v in value.items() if k != "seed"}
     if isinstance(value, (list, tuple)) and not hasattr(value, "_fields"):
         return type(value)(_without_seeds(v) for v in value)
     return value
@@ -767,7 +797,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _plastic_active,
                 _homeostasis_params_cache_fingerprint(hp),
-            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -982,7 +1012,7 @@ def _simulate_arrays(
                 runtime_cfg.selected_backend,
                 _homeostasis_params_cache_fingerprint(hp),
                 _forced_key,
-            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+            ) + _gaussian_cache_suffix(gauss) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1103,7 +1133,7 @@ def _simulate_arrays(
                 runtime_cfg.synaptic_kernel,
                 ablation_mode,
                 runtime_cfg.selected_backend,
-            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+            ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
             with _device_scope(runtime_cfg.selected_backend):
                 if cache_key not in self._compiled_cache:
                     import time
@@ -1230,7 +1260,7 @@ def _simulate_arrays(
             runtime_cfg.selected_backend,
             update_order,
             surrogate_beta,
-        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed)
+        ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 import time
@@ -1714,6 +1744,7 @@ def simulate(
     _refuse_silence_family(self, sim)
     _refuse_replace_family(self, sim)
     _refuse_edge_gain_family(self, sim)
+    _refuse_source_feedback_family(self, sim)
     if type(self.params["emitter"]) is not IzhikevichParams:
         _refuse_surrogate(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
     if continuation is not None or return_state:
@@ -2262,6 +2293,32 @@ def _refuse_edge_gain_family(model: "Model", sim: Simulation) -> None:
     )
 
 
+def _refuse_source_feedback_family(model: "Model", sim: Simulation) -> None:
+    """Refuse ``Simulation(source_feedback=...)`` outside the adex route, naming the family."""
+    if sim.source_feedback is None:
+        return
+    emitter = model.params["emitter"]
+    if isinstance(emitter, AdExParams):
+        return
+    if isinstance(emitter, IzhikevichParams):
+        family = "izhikevich"
+    elif isinstance(emitter, HHParams):
+        family = "hh"
+    elif isinstance(emitter, LIFNetworkParams):
+        family = "lif"
+    elif isinstance(emitter, RateNetworkParams):
+        family = "rate"
+    elif isinstance(emitter, HomeostaticEIParams):
+        family = "homeostatic_ei"
+    else:
+        family = type(emitter).__name__
+    raise ValueError(
+        "Simulation(source_feedback=...) is not realized for emitter family "
+        f"'{family}': source_feedback records or feeds back source currents on the "
+        f"AdEx route; the '{family}' route has no source_feedback path"
+    )
+
+
 def _schedule_summary(entry) -> dict:
     """``{n_steps, min, max, mean}`` of a declared ``rate_schedule_hz`` in Hz."""
     arr = _np_host.asarray(entry["rate_schedule_hz"], dtype=_np_host.float64)
@@ -2319,6 +2376,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         adex_kernel_args,
         adex_replace_kwargs,
         adex_silence_kwargs,
+        adex_source_feedback_kwargs,
     )
 
     dtype = runtime_cfg.jnp_compute_dtype
@@ -2327,6 +2385,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
     silence_mask, silence_onset, silence_record = adex_silence_kwargs(self, sim)
     replace_mask, replace_lam, replace_key, replace_record = adex_replace_kwargs(self, sim)
     gain_mask, gain_sched, gain0_mask, gain_record = adex_edge_gain_kwargs(self, sim)
+    sf_arg, sf_record = adex_source_feedback_kwargs(self, sim)
     gain_call: dict[str, Any] = {}
     if gain_mask is not None:
         gain_call["edge_gain_mask"] = gain_mask
@@ -2339,6 +2398,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
         spike_replace_key=replace_key,
         edge_delivery=runtime_cfg.edge_delivery,
+        source_feedback=sf_arg,
         **gain_call,
     )
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
@@ -2509,6 +2569,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         metadata["replace"] = replace_record
     if gain_record is not None:
         metadata["edge_gain"] = gain_record
+    if sf_record is not None:
+        metadata["source_feedback"] = sf_record
     return Signals(
         time_ms=time_ms,
         V_m=out["V_mV"].astype(runtime_cfg.jnp_dtype),
@@ -2516,6 +2578,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         sources=None,
         field=None,
         metadata=metadata,
+        q=out.get("q"),
     )
 
 
@@ -3596,7 +3659,7 @@ def simulate_batch(
     # The batch kernel draws no Poisson drive, applies no ablation, always
     # returns sources and never builds a field.
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_batch")
-    for _name in ("poisson_drive", "ablation", "gaussian_drive"):
+    for _name in ("poisson_drive", "ablation", "gaussian_drive", "source_feedback"):
         if getattr(sim, _name) is not None:
             raise ValueError(
                 f"simulate_batch does not consume Simulation.{_name}; use simulate() "
@@ -3871,6 +3934,41 @@ def _checked_batch_seeds(seeds: Any) -> list[int]:
     return [int(s) for s in raw]
 
 
+def _refuse_seed_batch_runtime(runtime_cfg: RuntimeConfig, route: str) -> None:
+    """Refuse RuntimeConfig fields not realized on the seed-batch routes, while preserving bfloat16/seed/hdp contracts."""
+    requested_backend = getattr(runtime_cfg, "recurrent_backend", None)
+    if requested_backend not in (None, "auto", "edge_list"):
+        raise ValueError(
+            f"RuntimeConfig(recurrent_backend={requested_backend!r}) is not realized on {route}: "
+            "seed-batch routes execute edge_list kernels only"
+        )
+    if bool(getattr(runtime_cfg, "enable_homeostasis", False)):
+        raise ValueError(
+            f"RuntimeConfig(enable_homeostasis=True) is not realized on {route}: leave enable_homeostasis False"
+        )
+    default_hom = RuntimeConfig.__dataclass_fields__["homeostasis_params"].default_factory()
+    if dict(getattr(runtime_cfg, "homeostasis_params", None) or {}) != default_hom:
+        raise ValueError(
+            f"RuntimeConfig(homeostasis_params=...) is not realized on {route}: leave homeostasis_params at its default"
+        )
+    syn_kernel = str(getattr(runtime_cfg, "synaptic_kernel", "exponential"))
+    if syn_kernel != "exponential":
+        raise ValueError(
+            f"RuntimeConfig(synaptic_kernel={syn_kernel!r}) is not realized on {route}: leave synaptic_kernel='exponential'"
+        )
+    vmap_val = getattr(runtime_cfg, "vmap", False)
+    if str(vmap_val).lower() not in {"false", "0"}:
+        raise ValueError(
+            f"RuntimeConfig(vmap={vmap_val!r}) is not realized on {route}: seed-batch routes compile one lax.map batch directly; leave vmap=False"
+        )
+    jit_val = getattr(runtime_cfg, "jit", "auto")
+    if str(jit_val).lower() in {"false", "0"}:
+        raise ValueError(
+            f"RuntimeConfig(jit=False) is not realized on {route}: seed-batch routes execute compiled jax.jit(lax.map); leave jit='auto' or True"
+        )
+    _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route=route)
+
+
 def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[str, Any]:
     """Run one compiled AdEx seed batch; member i is keyed PRNGKey(seeds[i]).
 
@@ -3910,6 +4008,20 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             "simulate_adex_seed_batch is not realized for plasticity on the adex family: "
             "enable_hdp would be silently ignored; leave enable_hdp False"
         )
+    for _unconsumed_field in ("silence", "replace", "edge_gain", "source_feedback", "ablation"):
+        if getattr(sim, _unconsumed_field) is not None:
+            raise ValueError(
+                f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
+                "run serial simulate() instead"
+            )
+    _refuse_seed_batch_runtime(runtime_cfg, "simulate_adex_seed_batch")
+    for _meta_key, _want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
+        _have = self.cfg.metadata.get(_meta_key)
+        if _have is not None and float(_have) != float(_want):
+            raise ValueError(
+                f"runtime({_meta_key}={_have!r}) conflicts with Simulation({_meta_key}={_want!r}): "
+                f"set {_meta_key} on Simulation only"
+            )
     kernel_kwargs = adex_kernel_args(self, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_adex_seed_batch (emitter family 'adex')")
     has_drive = sim.poisson_drive is not None
@@ -3986,7 +4098,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     ride this output. continuation is not realized here either: continue through
     serial ``simulate``.
     """
-    from ._construct_lif import lif_edge_arrays
+    from ._construct_lif import lif_edge_arrays, refuse_lif_simulation
     from .emitters_lif import simulate_lif_edge
 
     if not isinstance(self.params["emitter"], LIFNetworkParams):
@@ -4005,6 +4117,12 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     runtime_cfg = sim.resolved_runtime
     _refuse_surrogate(runtime_cfg, "simulate_lif_seed_batch")
     _refuse_event_delivery(runtime_cfg, "simulate_lif_seed_batch")
+    _refuse_silence_family(self, sim)
+    _refuse_replace_family(self, sim)
+    _refuse_edge_gain_family(self, sim)
+    _refuse_source_feedback_family(self, sim)
+    _refuse_seed_batch_runtime(runtime_cfg, "simulate_lif_seed_batch")
+    refuse_lif_simulation(sim, runtime_cfg)
     dtype = runtime_cfg.jnp_compute_dtype
     emitter: LIFNetworkParams = self.params["emitter"]
     edges = lif_edge_arrays(self)

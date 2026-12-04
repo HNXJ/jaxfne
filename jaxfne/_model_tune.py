@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 from .emitters import is_placeholder_dense_W, materialize_dense_W_from_edge_list
 from .io import json_safe
 from ._param_handles import is_handle_path, set_parameter
+from ._runtime_config import _serialize_bound
 from ._signals import Objective, Simulation, _finite_or_none
 from ._model import EdgeParameterSpec, MatrixParameterSpec, TuneResult
 
@@ -109,12 +110,12 @@ def _parameter_spec_to_dict(value: Any) -> Any:
         return {
             "type": "MatrixParameterSpec",
             "mask": value.mask,
-            "bounds": list(value.bounds),
+            "bounds": _serialize_bound(value.bounds),
             "init": value.init,
             "trainable": value.trainable,
             "target": value.target,
         }
-    return [float(value[0]), float(value[1])]
+    return _serialize_bound(value)
 
 
 def _array_evidence(value: Any) -> dict[str, Any] | None:

@@ -1161,6 +1161,7 @@ def test_adex_seed_batch_repeated_compiled_runs_are_bit_identical():
         assert np.array_equal(np.asarray(a["final"][key]), np.asarray(b["final"][key]))
 
 
+@pytest.mark.recorded_on("cpu")
 def test_adex_seed_batch_vmap_form_matches_contract():
     """Same seeds across scalar, vmap and compiled forms: spikes exact, V close."""
     from jaxfne._construct_adex import adex_external_drive_kwargs, adex_kernel_args
@@ -1240,3 +1241,19 @@ def test_adex_seed_batch_benchmark_compile_steady_and_memory():
           f"serial3={t_serial:.3f}s host_peak_MiB={peak / 2 ** 20:.1f} "
           f"bytes={np.asarray(out['spikes']).nbytes + np.asarray(out['V_m']).nbytes}")
     assert t_steady <= t_serial
+
+
+@pytest.mark.parametrize(
+    "field,kw",
+    [
+        ("silence", {"silence": {"fractions": {"PV": 0.5}, "seed": 0}}),
+        ("replace", {"replace": {"fractions": {"PV": 0.5}, "rate_hz": {"PV": 5.0}, "seed": 0}}),
+        ("edge_gain", {"edge_gain": {"pre": "E", "post": "E", "schedule": np.ones(N_STEPS) * 0.5}}),
+        ("ablation", {"ablation": "E_silence"}),
+    ],
+)
+def test_adex_seed_batch_refuses_silence_replace_edge_gain_and_ablation(field, kw):
+    model = jtfne.construct(_base())
+    with pytest.raises(ValueError) as excinfo:
+        simulate_adex_seed_batch(model, _sim(**kw), [7, 8])
+    assert field in str(excinfo.value)

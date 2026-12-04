@@ -1844,3 +1844,213 @@ def test_event_scan_boundary_refuses_unknown_and_missing_names():
         simulate_lif_edge(
             p, **dict(kw, event_scan_state=first["event_scan_state"],
                       event_scan_boundary=bad_name))
+
+
+def test_event_order_refuses_positive_t_ref_ms():
+    """``event_order`` cascade does not read ``t_ref_ms``; positive values must be refused explicitly."""
+    from jaxfne.pcl_topology import local_inhibition_blocks
+
+    p_bad = _as_f32(make_lif_params(("simple", "simple"), {"simple": {"t_ref_ms": 2.0}}))
+    p_bad = p_bad._replace(t_ref_ms=jnp.asarray(p_bad.t_ref_ms, jnp.float32))
+    groups = jnp.asarray(np.array([0, 0]))
+    blocks = local_inhibition_blocks(
+        np.array([0, 0]),
+        li_pre=np.array([1]), li_post=np.array([0]),
+        li_weight=np.array([8.0]),
+    )
+    visit = jnp.asarray(np.array([[[1, 0]]], dtype=np.int32))
+    with pytest.raises(ValueError, match="t_ref_ms") as excinfo:
+        simulate_lif_edge(
+            p_bad, n_steps=1, dt_ms=0.5,
+            feed_current=jnp.zeros((1, 2), jnp.float32),
+            feed_arrivals=jnp.zeros((1, 2), jnp.float32),
+            local_inhibition_rounds=1, local_inhibition_groups=groups,
+            local_inhibition_resolution="event_order",
+            local_inhibition_blocks=blocks,
+            local_inhibition_visit_order=visit,
+        )
+    assert "event_order" in str(excinfo.value)
+
+
+def test_lif_key_none_matches_prng_key_zero(monkeypatch):
+    """Docstring documents ``key=None -> PRNGKey(0)`` and behavior matches bitwise with active noise."""
+    import jax
+
+    from jaxfne import hdp_rule as hr
+
+    assert "PRNGKey(0)" in simulate_lif_edge.__doc__
+    rule_name = "_test_stochastic_key_rule"
+    desc = hr.HDPRuleDescriptor(
+        name=rule_name,
+        h_bounds=(0.1, 10.0),
+        w_bounds=(0.01, 20.0),
+        aux_layout="none",
+        theta_targets=("edge_weight",),
+    )
+
+    def _step(ctx):
+        dw = 0.2 * jax.random.normal(ctx.key, ctx.w.shape, dtype=ctx.w.dtype)
+        return hr.HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), d_theta={"edge_weight": dw})
+
+    monkeypatch.setitem(hr._REGISTRY, rule_name, (desc, _step))
+    p = _as_f32(make_lif_params(("simple", "simple")))
+    common = dict(
+        n_steps=20, dt_ms=0.5,
+        edge_pre=jnp.asarray([0], jnp.int32),
+        edge_post=jnp.asarray([1], jnp.int32),
+        edge_weight=jnp.asarray([2.0], jnp.float32),
+        edge_delay_steps=jnp.asarray([1], jnp.int32),
+        I_ext_pA=jnp.asarray([12.0, 12.0], jnp.float32),
+        record_v=True,
+        hdp_rule=rule_name,
+    )
+    out_none = simulate_lif_edge(p, key=None, **common)
+    out_zero = simulate_lif_edge(p, key=jax.random.PRNGKey(0), **common)
+    out_one = simulate_lif_edge(p, key=jax.random.PRNGKey(1), **common)
+    assert np.array_equal(np.asarray(out_none["spikes"]), np.asarray(out_zero["spikes"]))
+    assert np.array_equal(np.asarray(out_none["V_mV"]), np.asarray(out_zero["V_mV"]))
+    assert np.array_equal(np.asarray(out_none["w_final"]), np.asarray(out_zero["w_final"]))
+    assert not np.array_equal(np.asarray(out_none["w_final"]), np.asarray(out_one["w_final"]))
+
+
+def _count_scan_primitive(jaxpr_obj, prim_name: str, *, in_scan: bool = False) -> int:
+    jaxpr = getattr(jaxpr_obj, "jaxpr", jaxpr_obj)
+    total = 0
+    for eqn in jaxpr.eqns:
+        now_in_scan = in_scan or eqn.primitive.name == "scan"
+        if in_scan and eqn.primitive.name == prim_name:
+            total += 1
+        for val in eqn.params.values():
+            if hasattr(val, "eqns") or hasattr(val, "jaxpr"):
+                total += _count_scan_primitive(val, prim_name, in_scan=now_in_scan)
+    return total
+
+
+def test_unused_n_net_skips_second_segment_sum_and_preserves_semantics():
+    """Skip n_net segment_sum inside lax.scan when cascade, eta_rp_mV, delta_sra_mV, and initial A are all inactive."""
+    import jax
+
+    from jaxfne.emitters_lif import lif_step
+
+    n = 12
+    n_steps = 60
+    dt_ms = 0.1
+    labels = ("simple",) * n
+    p0 = _as_f32(
+        make_lif_params(labels, {"simple": {"eta_rp_mV": 0.0, "delta_sra_mV": 0.0, "t_ref_ms": 2.0}})
+    )
+    rng = np.random.default_rng(7)
+    pre = jnp.asarray(rng.integers(0, n, size=24, dtype=np.int32))
+    post = jnp.asarray((np.asarray(pre) + 1 + rng.integers(0, n - 1, size=24)) % n, jnp.int32)
+    w = jnp.asarray(np.where(rng.random(24) < 0.8, 1.5, -2.5), jnp.float32)
+    delay = jnp.full((24,), 3, jnp.int32)
+    I_ext = jnp.asarray(rng.uniform(3.0, 9.0, size=(n_steps, n)), jnp.float32)
+
+    common = dict(
+        n_steps=n_steps, dt_ms=dt_ms,
+        edge_pre=pre, edge_post=post, edge_weight=w, edge_delay_steps=delay,
+        record_v=True,
+    )
+    out0 = simulate_lif_edge(p0, I_ext_pA=I_ext, **common)
+    assert int(np.asarray(out0["spikes"]).sum()) > 0, "fixture must spike"
+
+    # Lowered scan body has exactly 1 scatter-add (I_net only; unused n_net segment_sum omitted).
+    jaxpr0 = jax.make_jaxpr(lambda drive: simulate_lif_edge(p0, I_ext_pA=drive, **common))(I_ext)
+    assert _count_scan_primitive(jaxpr0, "scatter-add") == 1
+
+    # Positive controls: eta_rp_mV != 0, delta_sra_mV != 0, and nonzero init_state["A"] restore 2.
+    p_eta = _as_f32(
+        make_lif_params(labels, {"simple": {"eta_rp_mV": 5.0, "delta_sra_mV": 0.0, "t_ref_ms": 2.0}})
+    )
+    jaxpr_eta = jax.make_jaxpr(lambda drive: simulate_lif_edge(p_eta, I_ext_pA=drive, **common))(I_ext)
+    assert _count_scan_primitive(jaxpr_eta, "scatter-add") == 2
+    out_eta = simulate_lif_edge(p_eta, I_ext_pA=I_ext, **common)
+    assert not np.array_equal(np.asarray(out_eta["V_mV"]), np.asarray(out0["V_mV"]))
+
+    p_sra = _as_f32(
+        make_lif_params(labels, {"simple": {"eta_rp_mV": 0.0, "delta_sra_mV": 2.0, "t_ref_ms": 2.0}})
+    )
+    jaxpr_sra = jax.make_jaxpr(lambda drive: simulate_lif_edge(p_sra, I_ext_pA=drive, **common))(I_ext)
+    assert _count_scan_primitive(jaxpr_sra, "scatter-add") == 2
+    out_sra = simulate_lif_edge(p_sra, I_ext_pA=I_ext, **common)
+    assert not np.array_equal(np.asarray(out_sra["V_mV"]), np.asarray(out0["V_mV"]))
+
+    st0 = simulate_lif_edge(p0, n_steps=1, dt_ms=dt_ms, edge_pre=pre, edge_post=post,
+                            edge_weight=w, edge_delay_steps=delay, I_ext_pA=I_ext[:1],
+                            return_state=True)["lif_state"]
+    st_nonzero_A = {**st0, "A": jnp.ones((n,), jnp.float32) * 1.5}
+    jaxpr_a = jax.make_jaxpr(
+        lambda drive: simulate_lif_edge(
+            p0, n_steps=n_steps - 1, dt_ms=dt_ms, edge_pre=pre, edge_post=post,
+            edge_weight=w, edge_delay_steps=delay, I_ext_pA=drive, record_v=True,
+            init_state=st_nonzero_A,
+        )
+    )(I_ext[1:])
+    assert _count_scan_primitive(jaxpr_a, "scatter-add") == 2
+    out_a = simulate_lif_edge(
+        p0, n_steps=n_steps - 1, dt_ms=dt_ms, edge_pre=pre, edge_post=post,
+        edge_weight=w, edge_delay_steps=delay, I_ext_pA=I_ext[1:], record_v=True,
+        init_state=st_nonzero_A,
+    )
+    assert not np.array_equal(np.asarray(out_a["V_mV"]), np.asarray(out0["V_mV"])[1:])
+
+    # Traced parameter fallback: traced eta_rp_mV forces _need_n_net = True (2 scatter-add ops).
+    jaxpr_traced = jax.make_jaxpr(
+        lambda eta, drive: simulate_lif_edge(p0._replace(eta_rp_mV=eta), I_ext_pA=drive, **common)
+    )(p0.eta_rp_mV, I_ext)
+    assert _count_scan_primitive(jaxpr_traced, "scatter-add") == 2
+
+    # Chunked continuation parity with A == 0.
+    half1 = simulate_lif_edge(
+        p0, n_steps=30, dt_ms=dt_ms, edge_pre=pre, edge_post=post,
+        edge_weight=w, edge_delay_steps=delay, I_ext_pA=I_ext[:30],
+        record_v=True, return_state=True,
+    )
+    half2 = simulate_lif_edge(
+        p0, n_steps=30, dt_ms=dt_ms, edge_pre=pre, edge_post=post,
+        edge_weight=w, edge_delay_steps=delay, I_ext_pA=I_ext[30:],
+        record_v=True, init_state=half1["lif_state"],
+    )
+    assert np.array_equal(
+        np.concatenate([np.asarray(half1["spikes"]), np.asarray(half2["spikes"])], axis=0),
+        np.asarray(out0["spikes"]),
+    )
+    assert np.array_equal(
+        np.concatenate([np.asarray(half1["V_mV"]), np.asarray(half2["V_mV"])], axis=0),
+        np.asarray(out0["V_mV"]),
+    )
+    for k in ("V", "A", "t_last", "w_final"):
+        assert np.array_equal(np.asarray(half2[k]), np.asarray(out0[k]))
+
+    # Compiled lax.scan oracle with full n_net _seg_sum (verifying bitwise match when eta_rp=delta_sra=A=0).
+    from jaxfne.emitters_lif import NEVER, _seg_sum
+
+    @jax.jit
+    def _scan_with_nnet(drive):
+        L = 3
+        init_carry = (
+            jnp.zeros((n,), jnp.float32),
+            jnp.zeros((n,), jnp.float32),
+            jnp.full((n,), NEVER, jnp.float32),
+            jnp.zeros((L, n), bool),
+            jnp.int32(0),
+        )
+
+        def _oracle_body(carry, i_t):
+            v_c, a_c, t_c, ring_c, idx_c = carry
+            arrived = ring_c[(idx_c - 3) % L, pre]
+            i_net = _seg_sum(jnp.where(arrived, w, 0.0), post, n)
+            n_net = _seg_sum(arrived.astype(jnp.float32), post, n)
+            (v_n, a_n, t_n), spk = lif_step((v_c, a_c, t_c), i_t + i_net, n_net, idx_c * dt_ms, p0, dt_ms)
+            ring_n = ring_c.at[idx_c % L].set(spk)
+            return (v_n, a_n, t_n, ring_n, idx_c + 1), (spk, v_n)
+
+        _, (spks_o, vms_o) = jax.lax.scan(_oracle_body, init_carry, drive)
+        return spks_o, vms_o
+
+    spks_ref, vms_ref = _scan_with_nnet(I_ext)
+    assert np.array_equal(np.asarray(spks_ref), np.asarray(out0["spikes"]))
+    if jax.default_backend() == "cpu":
+        assert np.array_equal(np.asarray(vms_ref), np.asarray(out0["V_mV"]))
+    else:
+        np.testing.assert_allclose(np.asarray(vms_ref), np.asarray(out0["V_mV"]), rtol=1e-6, atol=1e-6)

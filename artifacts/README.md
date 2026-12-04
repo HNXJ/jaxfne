@@ -5,7 +5,7 @@ Every tracked folder is listed here (`tests/test_artifacts_root_layout.py`). Fro
 `publication/frozen_manifest.json`, `scripts/harness/HARNESS_MANIFEST.json` or
 `release/current_release_authorities.json`. Each folder holds at most 7 direct entries where it
 can (Hamm 2026-10-15); new work goes into the folder of its kind. Past records (old release
-receipts, dated audits, `archive/`, `legacy/`) keep the paths they were written with.
+receipts, dated audits, `archive/`, `legacy/`) keep the paths they were written with. On 2026-12-01 the 46 receipts of the series `v0_4_23`, `v0_4_24` and `engine_053_054` under `programme/receipts/` that no tracked file names were merged into one pinned `<series>_receipts_batch_2026-12-01.json` per series (each member's text, sha256 and original path; the `tfne` and `investigations` series stay whole because archive records name their members); read the originals with `git show v0.5.10:<path>`.
 
 ## State (root files)
 
@@ -41,6 +41,8 @@ registry, `assurance/issue_log/ISSUE_LOG.md` (high severity is the problem view;
 | `archive/` | sealed stacks and decisions, byte-for-byte | |
 | `legacy/` | pre-0.4.x notebooks and docs (kept by Hamm 2026-10-11) | |
 | `.lab/` | Labyrinth API graph nodes in `bundle.json`, read by `scripts/lab_balance.py` | |
+
+The HTML view pages of atlas bundles AT-01 to AT-10 (including AT-04-R2) were removed on 2026-12-01; they are listed with their sha256 in `publication/atlas/view_pages_removed_2026-12-01.sha256.txt`, and each is read with `git show v0.5.10:<path>`.
 
 Untracked: `attestations/` (gitignored test XML), `developer/` (local notes).
 

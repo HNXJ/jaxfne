@@ -1,0 +1,62 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.10",
+  "version": "0.5.10",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate, rc gate and release CI pass on 3e8af3bb; R04 by acceptance exception; tag v0.5.10 on 3e8af3bb, GitHub Release and PyPI upload 2026-12-01; main reaches the same tree by merge commit e44462f8 (PR #136), since protect-main admits main updates only through a PR (Hamm 2026-12-01: \"Exception + go (Recommended)\"; route \"Tag+PyPI at 3e8af3bb, PR main (Recommended)\").",
+  "receipt_timestamp_utc": "2026-12-01T20:22:36Z",
+  "published_predecessor": "v0.5.9",
+  "supersedes": "artifacts/release/v0_5_9_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "3e8af3bbf0307d450a854ee6376d621dfcd248e9",
+  "tested_tree_sha": "76ac5c12966bdb7d6017aeec930eff2f18fb2c62",
+  "tagged_sha": "3e8af3bbf0307d450a854ee6376d621dfcd248e9",
+  "tagged_tree_sha": "76ac5c12966bdb7d6017aeec930eff2f18fb2c62",
+  "main_sha": "e44462f8acfc82895b6411c21627c68088681bcc",
+  "main_tree_sha": "76ac5c12966bdb7d6017aeec930eff2f18fb2c62",
+  "tree_identity": "tested, tagged and main trees are one tree 76ac5c12; main e0160dfc is an ancestor of 3e8af3bb, so the PR #136 merge commit carries the tagged tree",
+  "branch": "main",
+  "scope": "0.5.10 checklist (artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md), 84.5/90.5 before Gate 5.",
+  "receipt_commit_note": "The receipt commit is a new SHA and cannot contain its own hash.",
+  "gates": {
+    "broad_gate": {
+      "command": "python scripts/run_test_gate.py broad in a shared clone at 3e8af3bb (Linux, jax 0.10.2, Python 3.14)",
+      "verdict": "8610 passed, 49 skipped, 0 failed, 9 lanes PASS, rc 0",
+      "log": "F:/warehouse/jaxfne/rc_3e8af3bb (/mnt/f/warehouse/jaxfne/rc_3e8af3bb on vlix)/broad_gate.log"
+    },
+    "rc_gate": {
+      "command": "python scripts/run_test_gate.py rc in a shared clone at 3e8af3bb (Release CI 46667175374 sweeps reused)",
+      "verdict": "RC GATE PASS; release_body PASS",
+      "log": "F:/warehouse/jaxfne/rc_3e8af3bb (/mnt/f/warehouse/jaxfne/rc_3e8af3bb on vlix)/rc_gate.log"
+    },
+    "R04": "acceptance exception (Hamm 2026-12-01): broad gate on Python 3.14 plus the release CI 3.11 leg's full pytest, both Linux jax 0.10.2, in place of a broad-gate receipt on Python 3.11",
+    "second_review": "Gemini Neon, delta b936ebbc..3e8af3bb: NON-BLOCKING (F:/warehouse/jaxfne/rc_3e8af3bb (/mnt/f/warehouse/jaxfne/rc_3e8af3bb on vlix)/delta_review_neon.md)",
+    "release_body": "python scripts/release_body.py --tag v0.5.10 (PASS)"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "3e8af3bbf0307d450a854ee6376d621dfcd248e9",
+      "Release CI": {
+        "run_id": 46667175374,
+        "conclusion": "success",
+        "artifact": "release-dist (the bytes publish.yml uploads)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/136",
+      "head": "3e8af3bbf0307d450a854ee6376d621dfcd248e9",
+      "Release CI (pull_request)": {
+        "run_id": 46725999373,
+        "conclusion": "success"
+      },
+      "merge_commit": "e44462f8acfc82895b6411c21627c68088681bcc"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.10 (annotated 364e24d4, message 'jaxfne 0.5.10', tagger hnxj noreply) on 3e8af3bb",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.10 (body from scripts/release_body.py --tag v0.5.10)",
+    "publish_workflow": "publish.yml was disabled_manually; enabled for this release, the Release re-published (draft and back) to fire the release event, then disabled again",
+    "pypi": "jaxfne 0.5.10 uploaded by publish.yml run 46725870692 (release event, head 3e8af3bb); PyPI sha256 equal to the release-dist artifact of Release CI 46667175374 (manifest source_sha 3e8af3bb): wheel fa2a2a3d2627a90f8cc2a22fba033b0e671a2fe024b9c4000d9e591c9bf51b3a, sdist 000b834972aa7ebb4bdb7bd1762aec4095780feabe648cbc0b09d8dedac4b377; pip install jaxfne==0.5.10 into a fresh Python 3.14.4 venv imports 0.5.10 from site-packages, pip check clean (F:/warehouse/jaxfne/rc_3e8af3bb (/mnt/f/warehouse/jaxfne/rc_3e8af3bb on vlix)/pypi_fresh_venv.log)"
+  },
+  "blockers_to_seal": []
+}

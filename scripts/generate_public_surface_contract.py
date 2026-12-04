@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from jaxfne.public_surface import public_surface_summary  # noqa: E402
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -69,8 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(expected)
+    write_text_keep_eol(OUT, expected)
     print(f"wrote {OUT.relative_to(ROOT)}")
     return 0
 

@@ -453,14 +453,17 @@ class RuleEndpoint:
 @dataclass(frozen=True)
 class RuleStmt:
     """One projection statement inside a rule body: endpoints, direction,
-    and optional per-statement mechanism / delay overriding the rule
-    defaults (0.5.4 item 1c)."""
+    and optional per-statement mechanism / delay / weight / kinetics overriding
+    the rule defaults (0.5.4 item 1c)."""
 
     left: RuleEndpoint
     direction: str  # '>' | '<' | '<>'
     right: RuleEndpoint
     mechanism: Optional[str] = None
     delay: Optional[float] = None  # ms; None = rule default
+    weight: Optional[float] = None
+    tau_ms: Optional[float] = None
+    reversal_mV: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -719,9 +722,8 @@ class _Parser:
 
         Direction lives in the statement (bodies routinely mix `>` and `<`),
         never implicitly. A trailing option block overrides the rule level
-        for this statement's projections only: `[mech=NAME]`,
-        `[delay=MS]`, or `[mech=NAME, delay=MS]` in either order
-        (0.5.4 item 1c).
+        for this statement's projections only: `mech=NAME`, `delay=MS`,
+        `weight=W`, `tau_ms=TAU`, `reversal_mV=REV` in any order.
         """
         left = self._parse_rule_endpoint()
         tok = self.peek()
@@ -734,14 +736,20 @@ class _Parser:
         right = self._parse_rule_endpoint()
         mechanism: Optional[str] = None
         delay: Optional[float] = None
+        weight: Optional[float] = None
+        tau_ms: Optional[float] = None
+        reversal_mV: Optional[float] = None
         if self.at_sym("["):
             self.next()
             seen: set[str] = set()
+            allowed_opts = ("mech", "delay", "weight", "tau_ms", "reversal_mV")
             while True:
-                if self.peek() != ("NAME", "mech") and self.peek() != ("NAME", "delay"):
+                peek_tok = self.peek()
+                if peek_tok[0] != "NAME" or peek_tok[1] not in allowed_opts:
                     raise TFNEError(
                         f"rule {kind}[{rule}] statement options support only "
-                        f"mech=NAME and delay=MS; got {self.peek()}"
+                        f"mech=NAME, delay=MS, weight=W, tau_ms=TAU, reversal_mV=REV; "
+                        f"got {peek_tok}"
                     )
                 opt = self.next()[1]
                 if opt in seen:
@@ -750,8 +758,32 @@ class _Parser:
                 self.expect("SYM", "=")
                 if opt == "mech":
                     mechanism = self.expect("NAME")
-                else:
+                elif opt == "delay":
                     delay = _validate_tfne_delay_ms(f"{kind}[{rule}]", self._expect_number())
+                else:
+                    raw_num = self._expect_number()
+                    if isinstance(raw_num, bool):
+                        raise TFNEError(
+                            f"rule {kind}[{rule}] statement option {opt} must be numeric; "
+                            f"got {raw_num!r}"
+                        )
+                    num_f = float(raw_num)
+                    if not bool(np.isfinite(num_f)):
+                        raise TFNEError(
+                            f"rule {kind}[{rule}] statement option {opt} must be finite; "
+                            f"got {raw_num!r}"
+                        )
+                    if opt == "weight":
+                        weight = num_f
+                    elif opt == "tau_ms":
+                        if not num_f > 0.0:
+                            raise TFNEMechanismNotPermitted(
+                                f"E_MECHANISM_NOT_PERMITTED: rule {kind}[{rule}] statement "
+                                f"option tau_ms={raw_num!r} must be a finite positive number"
+                            )
+                        tau_ms = num_f
+                    else:
+                        reversal_mV = num_f
                 if self.at_sym(","):
                     self.next()
                     continue
@@ -763,6 +795,9 @@ class _Parser:
             right=right,
             mechanism=mechanism,
             delay=delay,
+            weight=weight,
+            tau_ms=tau_ms,
+            reversal_mV=reversal_mV,
         )
 
     def _parse_rule_endpoint(self) -> RuleEndpoint:
@@ -1165,6 +1200,12 @@ def _emit_rulestmt(stmt: RuleStmt) -> str:
         opts.append(f"mech={stmt.mechanism}")
     if stmt.delay is not None:
         opts.append(f"delay={stmt.delay}")
+    if stmt.weight is not None:
+        opts.append(f"weight={stmt.weight}")
+    if stmt.tau_ms is not None:
+        opts.append(f"tau_ms={stmt.tau_ms}")
+    if stmt.reversal_mV is not None:
+        opts.append(f"reversal_mV={stmt.reversal_mV}")
     if opts:
         text += " [" + ", ".join(opts) + "]"
     return text
@@ -1320,6 +1361,9 @@ class RelationRecord:
     # `[delay=...]`, overriding the rule-level delay for this relation's
     # projections only. None = rule default.
     delay: Optional[float] = None
+    weight: Optional[float] = None
+    tau_ms: Optional[float] = None
+    reversal_mV: Optional[float] = None
 
 
 @dataclass
@@ -2378,6 +2422,9 @@ class _Resolver:
                     group=group,
                     mechanism=stmt.mechanism,
                     delay=stmt.delay,
+                    weight=stmt.weight,
+                    tau_ms=stmt.tau_ms,
+                    reversal_mV=stmt.reversal_mV,
                 )
         return self.relations[-1]
 
@@ -2401,6 +2448,9 @@ class _Resolver:
         group: Optional[str] = None,
         mechanism: Optional[str] = None,
         delay: Optional[float] = None,
+        weight: Optional[float] = None,
+        tau_ms: Optional[float] = None,
+        reversal_mV: Optional[float] = None,
     ) -> RelationRecord:
         i = self.relation_counter
         self.relation_counter += 1
@@ -2419,6 +2469,9 @@ class _Resolver:
             group=group,
             mechanism=mechanism,
             delay=delay,
+            weight=weight,
+            tau_ms=tau_ms,
+            reversal_mV=reversal_mV,
         )
         if form != "exclusion":
             self.relations.append(rec)
@@ -2580,13 +2633,24 @@ def _rule_connection_params(
     if not 0.0 <= probability <= 1.0:
         raise TFNEError(f"probability {probability} outside [0,1]")
     weight = params.get("weight", 1.0)
-    if isinstance(weight, Mapping):
-        raise TFNEError("weight maps are not supported; use a scalar")
+    if isinstance(weight, Mapping) or isinstance(weight, bool):
+        raise TFNEError("weight must be a finite scalar")
     weight = float(weight)
     if not np.isfinite(weight):
         raise TFNEError("rule weight must be finite")
     allow_self = _rule_bool(rule, "allow_self", params.get("allow_self", False))
-    return {
+    sampling = params.get("sampling")
+    if sampling is not None:
+        if not isinstance(sampling, str) or sampling not in (
+            "bernoulli",
+            "capped_bernoulli",
+            "density",
+        ):
+            raise TFNEError(
+                f"E_SAMPLING_UNSUPPORTED: rule {rule!r} sampling must be "
+                f"'bernoulli', 'capped_bernoulli', or 'density'; got {sampling!r}"
+            )
+    out = {
         "direction": direction,
         "mechanism": str(mechanism),
         "probability": probability,
@@ -2595,6 +2659,9 @@ def _rule_connection_params(
         "delay": _validate_tfne_delay_ms(rule, params.get("delay")),
         "plasticity": params.get("plasticity"),
     }
+    if sampling is not None:
+        out["sampling"] = sampling
+    return out
 
 
 def _tfne_delay_steps(rule: Any, delay_ms: float, dt_ms: float) -> int:
@@ -2720,6 +2787,8 @@ def realize(
             # default for this relation's projections only (validated
             # at parse; ms, realized to steps at construction).
             params["delay"] = rel.delay
+        if rel.weight is not None:
+            params["weight"] = float(rel.weight)
         if rel.direction not in (">", "<"):
             raise TFNEError(f"relation {rel.key!r} has unresolved direction {rel.direction!r}")
         # Declared `delay` (ms) is carried, not refused (TFNE-PARAM-02,
@@ -2744,18 +2813,19 @@ def realize(
         def emit(name: str, src: Sequence[int], dst: Sequence[int]) -> None:
             if not src or not dst:
                 return
-            connections.append(
-                {
-                    "name": name,
-                    "source": {"ids": list(src)},
-                    "target": {"ids": list(dst)},
-                    "mechanism": params["mechanism"],
-                    "probability": params["probability"],
-                    "weight": params["weight"],
-                    "allow_self_connections": params["allow_self"],
-                    "delay_ms": params["delay"],
-                }
-            )
+            spec_dict: dict[str, Any] = {
+                "name": name,
+                "source": {"ids": list(src)},
+                "target": {"ids": list(dst)},
+                "mechanism": params["mechanism"],
+                "probability": params["probability"],
+                "weight": params["weight"],
+                "allow_self_connections": params["allow_self"],
+                "delay_ms": params["delay"],
+            }
+            if "sampling" in params:
+                spec_dict["sampling"] = params["sampling"]
+            connections.append(spec_dict)
 
         if not removed:
             # Whole relation survives: emit it as one connection, keeping the
@@ -2829,6 +2899,9 @@ def realize(
                 else _rule_connection_params(None),
                 **({"mechanism": rel.mechanism} if rel.mechanism is not None else {}),
                 **({"delay": rel.delay} if rel.delay is not None else {}),
+                **({"weight": rel.weight} if rel.weight is not None else {}),
+                **({"tau_ms": rel.tau_ms} if rel.tau_ms is not None else {}),
+                **({"reversal_mV": rel.reversal_mV} if rel.reversal_mV is not None else {}),
             ),
         }
         for rel in explicit.relations
@@ -3150,6 +3223,154 @@ def to_neuronal_tensor(explicit: ExplicitModel):
     return _register_tfne_minted(tensor)
 
 
+def _to_adex_configuration(
+    realization: Realization,
+    *,
+    duration_ms: float,
+    dt_ms: float,
+    dtype: str,
+    adex_decay: Optional[str],
+    adex_step_order: Optional[str],
+    sampling: Optional[str],
+):
+    """Build an AdEx-route ``Configuration`` directly from a realization.
+
+    Enforces contiguous cell-type ordering matching ``_counts_from_fractions``,
+    resolves explicit ``(tau_ms, reversal_mV)`` kinetics per connection without
+    inventing reversal potentials, validates positive step delays, and emits
+    no extra metadata outside ``ADEX_CONSUMED``.
+    """
+    from ._config import Configuration, _counts_from_fractions
+    from .connectivity import with_rule_allow_self_connections
+    from .emitters_adex import _DECAYS, _STEP_ORDERS
+
+    explicit = realization.explicit
+    if explicit is None:
+        raise TFNEError("realization carries no explicit model to construct from")
+    if adex_decay is None or not isinstance(adex_decay, str) or adex_decay not in _DECAYS:
+        raise TFNEError(
+            f"emitter='adex' requires adex_decay in {_DECAYS}; got {adex_decay!r}"
+        )
+    step_order = "default" if adex_step_order is None else adex_step_order
+    if not isinstance(step_order, str) or step_order not in _STEP_ORDERS:
+        raise TFNEError(
+            f"emitter='adex' requires adex_step_order in {_STEP_ORDERS}; got {adex_step_order!r}"
+        )
+
+    neuron_paths = list(realization.I.get("neuron_paths", ()))
+    member_slices = dict(realization.I.get("member_slices", {}))
+    n_neurons = len(neuron_paths)
+    if n_neurons <= 0:
+        raise TFNEError("emitter='adex' requires at least one realized neuron")
+    per_neuron_type: list[Optional[str]] = [None] * n_neurons
+    for mkey, (lo, hi) in member_slices.items():
+        ctype = str(mkey).rsplit(".", 1)[-1]
+        lo_i, hi_i = int(lo), int(hi)
+        if lo_i < 0 or hi_i > n_neurons or lo_i > hi_i:
+            raise TFNEError(f"invalid member_slices range {mkey!r}: {(lo, hi)}")
+        for idx in range(lo_i, hi_i):
+            if per_neuron_type[idx] is not None:
+                raise TFNEError(f"overlapping member_slices at neuron {idx}")
+            per_neuron_type[idx] = ctype
+    if any(ct is None for ct in per_neuron_type):
+        raise TFNEError("realization.I['member_slices'] does not cover all realized neurons")
+
+    runs: list[tuple[str, int]] = []
+    for ct in per_neuron_type:
+        assert ct is not None
+        if runs and runs[-1][0] == ct:
+            runs[-1] = (ct, runs[-1][1] + 1)
+        else:
+            runs.append((ct, 1))
+    seen_types: set[str] = set()
+    for ct, _ in runs:
+        if ct in seen_types:
+            raise TFNEError(
+                "emitter='adex' requires each cell type to form a single contiguous block; "
+                f"cell type {ct!r} appears in multiple non-contiguous blocks"
+            )
+        seen_types.add(ct)
+    fractions = {ct: count / n_neurons for ct, count in runs}
+    expected_counts = _counts_from_fractions(n_neurons, fractions)
+    if list(expected_counts.items()) != runs:
+        raise TFNEError(
+            f"emitter='adex' cell type counts {runs} do not match "
+            f"_counts_from_fractions({n_neurons}, {fractions})={expected_counts}"
+        )
+
+    cfg = (
+        Configuration()
+        .runtime(duration_ms=duration_ms, dt_ms=dt_ms, dtype=dtype)
+        .network(name="tfne", n=n_neurons, cell_types=fractions)
+        .emitter(family="adex", adex_decay=adex_decay, adex_step_order=step_order)
+    )
+
+    rel_by_key = {rel.key: rel for rel in explicit.relations}
+    declared_mechs: dict[tuple[str, float, float], str] = {}
+    used_mech_names: set[str] = set()
+
+    def _register_mech(spec: Mapping[str, Any]) -> str:
+        nonlocal cfg
+        base_key = str(spec["name"]).split("|", 1)[0]
+        rel = rel_by_key.get(base_key)
+        if rel is not None:
+            resolved = _resolve_relation_mechanism(explicit, rel)
+        else:
+            resolved = resolve_mechanism(str(spec["mechanism"]), {})
+        if not bool(np.isfinite(resolved.tau_ms)) or resolved.tau_ms <= 0.0:
+            raise TFNEMechanismNotPermitted(
+                f"E_MECHANISM_NOT_PERMITTED: mechanism {resolved.identity!r} requires "
+                f"finite positive tau_ms; got {resolved.tau_ms!r}"
+            )
+        if resolved.reversal_mV is None or not bool(np.isfinite(resolved.reversal_mV)):
+            raise TFNEMechanismUnresolved(
+                f"E_MECHANISM_UNRESOLVED: mechanism {resolved.identity!r} for "
+                "emitter='adex' requires a finite reversal_mV; refusing rather than "
+                "inventing kinetics"
+            )
+        tau = float(resolved.tau_ms)
+        rev = float(resolved.reversal_mV)
+        mkey = (resolved.identity, tau, rev)
+        if mkey not in declared_mechs:
+            if resolved.identity not in used_mech_names:
+                mech_name = resolved.identity
+            else:
+                mech_name = f"{resolved.identity}__tfne__{len(declared_mechs)}"
+            used_mech_names.add(mech_name)
+            declared_mechs[mkey] = mech_name
+            cfg = cfg.mechanisms(
+                name=mech_name,
+                kind="receptor",
+                params={"tau_ms": tau, "reversal_mV": rev},
+            )
+        return declared_mechs[mkey]
+
+    for spec in realization.I["connection_specs"]:
+        mech_name = _register_mech(spec)
+        spec_delay = spec.get("delay_ms")
+        if spec_delay is None:
+            raise TFNEError(
+                f"E_DELAY_MISSING: emitter='adex' requires an explicit delay on "
+                f"connection {spec['name']!r}"
+            )
+        _tfne_delay_steps(spec["name"], float(spec_delay), float(dt_ms))
+        eff_sampling = spec.get("sampling") or sampling or "bernoulli"
+        cfg = cfg.connections(
+            name=str(spec["name"]),
+            source={"ids": list(spec["source"]["ids"])},
+            target={"ids": list(spec["target"]["ids"])},
+            probability=float(spec["probability"]),
+            weight=float(spec["weight"]),
+            mechanism=mech_name,
+            delay_ms=float(spec_delay),
+            sampling=eff_sampling,
+        )
+        if bool(spec.get("allow_self_connections", False)):
+            cfg = with_rule_allow_self_connections(cfg, str(spec["name"]), True)
+
+    return cfg.connectivity(edge_seed=int(realization.s["seed"]))
+
+
 def to_configuration(
     realization: Realization,
     *,
@@ -3157,6 +3378,9 @@ def to_configuration(
     dt_ms: float = 0.1,
     emitter: str = DEFAULT_MODEL,
     dtype: str = "float32",
+    adex_decay: Optional[str] = None,
+    adex_step_order: Optional[str] = None,
+    sampling: Optional[str] = None,
 ):
     """Build an executable ``Configuration`` from a realization.
 
@@ -3204,6 +3428,30 @@ def to_configuration(
     from .neuronal_tensor import (
         neuronal_tensor_to_configuration,
     )
+
+    if sampling is not None and (
+        not isinstance(sampling, str)
+        or sampling not in ("bernoulli", "capped_bernoulli", "density")
+    ):
+        raise TFNEError(
+            f"E_SAMPLING_UNSUPPORTED: sampling must be 'bernoulli', 'capped_bernoulli', "
+            f"or 'density'; got {sampling!r}"
+        )
+    if emitter == "adex":
+        return _to_adex_configuration(
+            realization,
+            duration_ms=duration_ms,
+            dt_ms=dt_ms,
+            dtype=dtype,
+            adex_decay=adex_decay,
+            adex_step_order=adex_step_order,
+            sampling=sampling,
+        )
+    if adex_decay is not None or adex_step_order is not None:
+        raise TFNEError(
+            f"adex_decay and adex_step_order are valid only with emitter='adex'; "
+            f"got emitter={emitter!r}"
+        )
 
     explicit = realization.explicit
     if explicit is None:
@@ -3267,19 +3515,21 @@ def to_configuration(
             steps = _tfne_delay_steps(spec["name"], float(spec_delay), float(dt_ms))
             delay_declared_ms[str(spec["name"])] = float(spec_delay)
             delay_realized_steps[str(spec["name"])] = int(steps)
-        rules.append(
-            {
-                "name": spec["name"],
-                "source": {"ids": list(spec["source"]["ids"])},
-                "target": {"ids": list(spec["target"]["ids"])},
-                "probability": float(spec["probability"]),
-                "weight": abs(weight),
-                "sign": "excitatory" if weight >= 0.0 else "inhibitory",
-                "mechanism": name,
-                "delay_ms": None if spec_delay is None else float(spec_delay),
-                "status": "declared_not_compiled",
-            }
-        )
+        rule_dict: dict[str, Any] = {
+            "name": spec["name"],
+            "source": {"ids": list(spec["source"]["ids"])},
+            "target": {"ids": list(spec["target"]["ids"])},
+            "probability": float(spec["probability"]),
+            "weight": abs(weight),
+            "sign": "excitatory" if weight >= 0.0 else "inhibitory",
+            "mechanism": name,
+            "delay_ms": None if spec_delay is None else float(spec_delay),
+            "status": "declared_not_compiled",
+        }
+        eff_sampling = spec.get("sampling") or sampling
+        if eff_sampling is not None:
+            rule_dict["sampling"] = eff_sampling
+        rules.append(rule_dict)
 
     metadata = {k: v for k, v in cfg.metadata.items()}
     circuit = {k: v for k, v in metadata.get("circuit", {}).items()}
@@ -3467,6 +3717,31 @@ def _canonical_receptor_specs() -> Mapping[str, Any]:
     return standard_receptor_specs()
 
 
+def _validate_reversal_mV(name: str, rev: Any) -> float:
+    """Validate an optional mechanism ``reversal_mV`` as a finite real scalar."""
+    if isinstance(rev, bool):
+        raise TFNEMechanismNotPermitted(
+            f"E_MECHANISM_NOT_PERMITTED: mechanism {name!r} declares a "
+            f"non-numeric reversal_mV={rev!r}; an executable definition needs "
+            f"a finite real number"
+        )
+    try:
+        rev_f = float(rev)
+    except (TypeError, ValueError):
+        raise TFNEMechanismNotPermitted(
+            f"E_MECHANISM_NOT_PERMITTED: mechanism {name!r} declares a "
+            f"non-numeric reversal_mV={rev!r}; an executable definition needs "
+            f"a finite real number"
+        )
+    if not bool(np.isfinite(rev_f)):
+        raise TFNEMechanismNotPermitted(
+            f"E_MECHANISM_NOT_PERMITTED: mechanism {name!r} declares a "
+            f"non-finite reversal_mV={rev!r}; an executable definition needs "
+            f"a finite real number"
+        )
+    return rev_f
+
+
 def resolve_mechanism(
     name: Optional[str], rule_params: Optional[Mapping[str, Any]] = None
 ) -> ResolvedMechanism:
@@ -3503,6 +3778,12 @@ def resolve_mechanism(
         spec = canonical[name]
         tau = params.get("tau_ms")
         if tau is not None:
+            if isinstance(tau, bool):
+                raise TFNEMechanismNotPermitted(
+                    f"E_MECHANISM_NOT_PERMITTED: mechanism {name!r} "
+                    f"declares a non-numeric tau_ms={tau!r}; an executable "
+                    f"definition needs a finite positive number"
+                )
             try:
                 tau_f = float(tau)
             except (TypeError, ValueError):
@@ -3511,11 +3792,21 @@ def resolve_mechanism(
                     f"declares a non-numeric tau_ms={tau!r}; an executable "
                     f"definition needs a finite positive number"
                 )
-            if tau_f != float(spec.tau_ms):
+            if not bool(np.isfinite(tau_f)) or tau_f != float(spec.tau_ms):
                 raise TFNEMechanismNotPermitted(
                     f"E_MECHANISM_NOT_PERMITTED: mechanism {name!r} is "
                     f"canonical with tau_ms={spec.tau_ms}, but the rule "
                     f"declares tau_ms={tau!r}; a canonical identity with "
+                    f"non-canonical kinetics is not permitted"
+                )
+        rev = params.get("reversal_mV")
+        if rev is not None:
+            rev_f = _validate_reversal_mV(name, rev)
+            if rev_f != float(spec.reversal_mV):
+                raise TFNEMechanismNotPermitted(
+                    f"E_MECHANISM_NOT_PERMITTED: mechanism {name!r} is "
+                    f"canonical with reversal_mV={spec.reversal_mV}, but the rule "
+                    f"declares reversal_mV={rev!r}; a canonical identity with "
                     f"non-canonical kinetics is not permitted"
                 )
         return ResolvedMechanism(
@@ -3548,27 +3839,46 @@ def resolve_mechanism(
             f"inadmissible tau_ms={tau!r}; an executable definition needs "
             f"a finite positive number"
         )
+    rev = params.get("reversal_mV")
+    rev_f = None if rev is None else _validate_reversal_mV(name, rev)
     return ResolvedMechanism(
         declared=name,
         identity=name,
         status=MECHANISM_CUSTOM_DEFINED,
         tau_ms=tau_f,
-        reversal_mV=None,
+        reversal_mV=rev_f,
         sign=None,
     )
 
 
 def _resolve_relation_mechanism(explicit: ExplicitModel, rel: RelationRecord) -> ResolvedMechanism:
-    """Resolve one relation's mechanism: statement `[mech=]` wins over the
-    rule default; the rule params supply any custom definition."""
-    rule_params = explicit.rule_params.get(rel.rule) if rel.rule else None
+    """Resolve one relation's mechanism: statement `[mech=]` / kinetics win
+    over rule defaults, without leaking rule-level custom kinetics onto a
+    different per-statement mechanism."""
+    rule_params = dict(explicit.rule_params.get(rel.rule) or {}) if rel.rule else {}
     if rel.mechanism is not None:
+        rule_default = rule_params.get("mechanism")
+        if rel.mechanism != rule_default:
+            stmt_params: dict[str, Any] = {}
+            if rel.tau_ms is not None:
+                stmt_params["tau_ms"] = rel.tau_ms
+            if rel.reversal_mV is not None:
+                stmt_params["reversal_mV"] = rel.reversal_mV
+            return resolve_mechanism(rel.mechanism, stmt_params)
+        if rel.tau_ms is not None:
+            rule_params["tau_ms"] = rel.tau_ms
+        if rel.reversal_mV is not None:
+            rule_params["reversal_mV"] = rel.reversal_mV
         return resolve_mechanism(rel.mechanism, rule_params)
     if rel.rule is None:
         return resolve_mechanism(None, None)
-    mech = (rule_params or {}).get("mechanism")
+    mech = rule_params.get("mechanism")
     if isinstance(mech, Mapping):
         raise TFNEError("mechanism must be a name")
+    if rel.tau_ms is not None:
+        rule_params["tau_ms"] = rel.tau_ms
+    if rel.reversal_mV is not None:
+        rule_params["reversal_mV"] = rel.reversal_mV
     return resolve_mechanism(mech, rule_params)
 
 

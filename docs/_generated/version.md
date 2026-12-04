@@ -1,1 +1,1 @@
-Current source version: 0.5.10
+Current source version: 0.5.11

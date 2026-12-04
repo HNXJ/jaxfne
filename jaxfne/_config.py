@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Optional, Sequence
 
 from .io import config_hash
-from ._runtime_config import RuntimeConfig, is_real_scalar
+from ._runtime_config import RuntimeConfig, _validate_fixed_in_degree_value, is_real_scalar
 
 
 def _default_operator_status() -> dict[str, str]:
@@ -196,20 +196,7 @@ def _validate_config_in_degree(name: str, in_degree: Any) -> "int | None":
     positive integer (bools, non-integral numbers and values < 1 are
     refused, never coerced).
     """
-    if in_degree is None:
-        return None
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        raise ValueError(
-            f"connection {name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    degree = int(in_degree)
-    if degree < 1:
-        raise ValueError(
-            f"connection {name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    return degree
+    return _validate_fixed_in_degree_value(f"connection {name!r}", in_degree)
 
 
 def _check_field_kwargs(kwargs: Mapping[str, Any]) -> None:
@@ -1074,9 +1061,15 @@ class Configuration:
         time the rule is compiled into real edges in the model's EdgeList (and the
         rule's ``status`` flips from ``"declared_not_compiled"`` to ``"compiled"``,
         with ``compiled_n_edges``). ``source``/``target`` are selector mappings over
-        ``area``, ``layer``/``layers`` (tolerant of merged ``"L2/3"`` vs split
-        ``"L2"``/``"L3"``), and ``cell_type``/``cell_types``; a missing key means
-        "any". ``probability`` is the target edge fraction (1.0 = full, 0.0 = none;
+        ``area``, ``layer``/``layers``, ``cell_type``/``cell_types`` and ``ids``
+        (neuron ids); a missing key, or one set to ``None``, means "any", a singular
+        key takes a name or a list, and any other key is refused. Both compilers
+        resolve layer names area-locally after the other keys (in ``connect()``
+        ensembles, per ``(model_idx, area)``): a requested label that exists in an
+        area selects only itself there; an absent superficial name (``"L2"``,
+        ``"L3"``, ``"L2/3"``, ``"L23"``) falls back to the superficial labels
+        present there; any other absent name selects nothing. ``probability`` is
+        the target edge fraction (1.0 = full, 0.0 = none;
         default 1.0), and ``sampling`` selects how it is realized. ``"density"``
         (default) keeps each compiler's existing draw: with mechanisms, an exact edge
         count ``round(p*n_pre*n_post)``; without, per-pair Bernoulli up to 4M candidate

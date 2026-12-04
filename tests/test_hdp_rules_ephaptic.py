@@ -671,3 +671,200 @@ def test_izhikevich_alpha_is_rate_coupling_across_dt():
     assert all(r < 1.0 for r in ratio["neg"]), (
         f"negative-control ratios {ratio['neg']} (0.05/0.025, 0.025/0.0125) not below 1"
     )
+
+
+# R19: Exogenous-field replay and endogenous-vs-exogenous perturbation contrast.
+R19_N = 12
+R19_A = slice(0, 6)
+R19_B = slice(6, 12)
+R19_DT = 0.1
+R19_N_STEPS = 200
+R19_LIF_ALPHA = 0.04
+R19_IZH_ALPHA = 0.02
+R19_IZH_V_REST = -65.0
+
+
+def _r19_two_group_kernel(cutoff=30.0):
+    """Two-group (A=[0..5], B=[6..11]) spatial kernel separated by x=20."""
+    y = np.arange(6, dtype=np.float64) * 0.5
+    pos = np.vstack([
+        np.column_stack([np.zeros(6), y, np.zeros(6)]),
+        np.column_stack([np.full(6, 20.0), y, np.zeros(6)]),
+    ])
+    return ephaptic_kernel(pos, sigma=15.0, cutoff=cutoff)
+
+
+def _r19_lif_run(I_ext, *, hdp_rule=None, kernel=None, alpha=0.0):
+    """Run the synaptically isolated 2-group LIF circuit."""
+    none = np.zeros(0, dtype=np.int64)
+    rule_params = None if hdp_rule is None else ephaptic_rule_params(kernel, alpha=alpha, v_rest=0.0)
+    out = simulate_lif_edge(
+        make_lif_params(("simple",) * R19_N), n_steps=R19_N_STEPS, dt_ms=R19_DT,
+        edge_pre=none, edge_post=none, edge_weight=np.zeros(0), edge_delay_steps=none,
+        I_ext_pA=jnp.asarray(I_ext), record_v=True,
+        hdp_rule=hdp_rule, hdp_rule_params=rule_params,
+    )
+    return np.asarray(out["V_mV"], dtype=np.float64), np.asarray(out["spikes"])
+
+
+def _r19_lif_field(V_endog, M, alpha, v_rest=0.0):
+    """One-step-lag LIF ephaptic field Phi_lif[t] = alpha * M @ (V[t-1] - v_rest)."""
+    phi = np.zeros_like(V_endog)
+    phi[1:] = alpha * (V_endog[:-1] - v_rest) @ M.T
+    return phi
+
+
+def _r19_izh_params(v0_val=-63.0):
+    """Synaptically isolated Izhikevich parameters with zero static drive."""
+    v0 = jnp.full((R19_N,), v0_val)
+    return IzhikevichParams(
+        a=jnp.full((R19_N,), 0.02), b=jnp.full((R19_N,), 0.2), c=jnp.full((R19_N,), -65.0),
+        d=jnp.full((R19_N,), 8.0), drive=jnp.zeros((R19_N,)), sign=jnp.ones((R19_N,)),
+        W=jnp.zeros((R19_N, R19_N)), v0=v0, u0=0.2 * v0,
+        source_scale=jnp.ones((R19_N,)), labels=("E",) * R19_N, layer_labels=("L4",) * R19_N,
+        source_calibration_status="x",
+    )
+
+
+def _r19_izh_run(drive_schedule, kernel, alpha, *, v0_val=-63.0):
+    """Run the synaptically isolated 2-group Izhikevich circuit."""
+    no_edges = EdgeList(
+        pre=jnp.zeros((0,), jnp.int32), post=jnp.zeros((0,), jnp.int32),
+        weight=jnp.zeros((0,)), receptor_index=jnp.zeros((0,), jnp.int32),
+        tau_ms=jnp.zeros((0,)), source_calibration_status="x",
+    )
+    V, spikes, _, _ = simulate_edge_recurrent_izhikevich_hdp_registered(
+        _r19_izh_params(v0_val=v0_val), no_edges, R19_N_STEPS, R19_DT, jax.random.PRNGKey(0),
+        drive_schedule=jnp.asarray(drive_schedule), noise_scale=0.0,
+        hdp_rule=EPHAPTIC_RULE_NAME,
+        hdp_rule_params=ephaptic_rule_params(kernel, alpha=alpha, v_rest=R19_IZH_V_REST),
+    )
+    return np.asarray(V, dtype=np.float64), np.asarray(spikes)
+
+
+def _r19_izh_field(V_endog, v0, M, alpha, v_rest=R19_IZH_V_REST):
+    """Two-step-lag Izhikevich ephaptic field from _hdp_registrable_kernel.py:384-398."""
+    phi = np.zeros_like(V_endog)
+    phi[1] = alpha * (v0 - v_rest) @ M.T
+    phi[2:] = alpha * (V_endog[:-2] - v_rest) @ M.T
+    return phi
+
+
+def _assert_r19_perturbation_contrast(run_endog, run_exog, field_fn, I_base, I_pert, alpha):
+    """Assert frozen-field exogenous isolation, +/- alpha endogenous contrast, and null controls."""
+    kernel = _r19_two_group_kernel(cutoff=30.0)
+    M = _dense(kernel, R19_N)
+    assert np.all(M[R19_B, R19_A] > 0.0), "fixture must couple Group A to Group B"
+    assert np.array_equal(I_pert[:, R19_B], I_base[:, R19_B]), "perturbation must target Group A only"
+
+    V_base_pos, _ = run_endog(I_base, kernel, alpha)
+    Phi_base = field_fn(V_base_pos, M, alpha).astype(np.float32)
+
+    # Exogenous arm: Group A moves (> 1 mV), Group B stays bit-identical under frozen Phi_base.
+    V_exog_base, _ = run_exog(I_base + Phi_base)
+    V_exog_pert, _ = run_exog(I_pert + Phi_base)
+    assert np.max(np.abs(V_exog_pert[:, R19_A] - V_exog_base[:, R19_A])) > 1.0
+    assert float(np.max(np.abs(V_exog_pert[:, R19_B] - V_exog_base[:, R19_B]))) == 0.0
+
+    # Endogenous arm: Group B shifts with opposite mean sign for +alpha vs -alpha.
+    for sign, pred in ((+1.0, lambda x: x > 0.0), (-1.0, lambda x: x < 0.0)):
+        V_base_s, _ = (V_base_pos, None) if sign > 0 else run_endog(I_base, kernel, sign * alpha)
+        V_pert_s, spikes_pert_s = run_endog(I_pert, kernel, sign * alpha)
+        assert np.max(np.abs(V_pert_s[:, R19_A] - V_base_s[:, R19_A])) > 1.0
+        if sign > 0:
+            assert spikes_pert_s[:, R19_A].sum() > 0, "perturbed Group A must respond cleanly"
+        dV_B = V_pert_s[:, R19_B] - V_base_s[:, R19_B]
+        assert np.max(np.abs(dV_B)) > 0.1
+        assert pred(float(np.mean(dV_B)))
+
+    # Null control (i): alpha = 0.0 leaves Group B bit-identical.
+    V_base_zero, _ = run_endog(I_base, kernel, 0.0)
+    V_pert_zero, _ = run_endog(I_pert, kernel, 0.0)
+    assert float(np.max(np.abs(V_pert_zero[:, R19_B] - V_base_zero[:, R19_B]))) == 0.0
+
+    # Null control (ii): cutoff < d(A, B) eliminates inter-group coupling (M[B, A] == 0).
+    kernel_uncoupled = _r19_two_group_kernel(cutoff=5.0)
+    M_uncoupled = _dense(kernel_uncoupled, R19_N)
+    assert np.all(M_uncoupled[R19_B, R19_A] == 0.0) and np.count_nonzero(M_uncoupled) > 0
+    V_base_cut, _ = run_endog(I_base, kernel_uncoupled, alpha)
+    V_pert_cut, _ = run_endog(I_pert, kernel_uncoupled, alpha)
+    assert float(np.max(np.abs(V_pert_cut[:, R19_B] - V_base_cut[:, R19_B]))) == 0.0
+
+
+def test_r19_lif_exogenous_replay_matches_endogenous():
+    kernel = _r19_two_group_kernel(cutoff=30.0)
+    M = _dense(kernel, R19_N)
+    assert np.all(M[R19_B, R19_A] > 0.0), "fixture must couple Group A to Group B"
+
+    rng = np.random.default_rng(19)
+    I_base = rng.uniform(0.12, 0.22, size=(R19_N_STEPS, R19_N)).astype(np.float32)
+
+    V_endog, spikes_endog = _r19_lif_run(
+        I_base, hdp_rule=EPHAPTIC_RULE_NAME, kernel=kernel, alpha=R19_LIF_ALPHA,
+    )
+    assert spikes_endog.sum() > 0, "fixture must produce spikes"
+    Phi_lif = _r19_lif_field(V_endog, M, R19_LIF_ALPHA)
+    assert np.abs(Phi_lif).max() > 0.0, "fixture must produce nonzero ephaptic field"
+
+    V_exog, spikes_exog = _r19_lif_run(I_base + Phi_lif.astype(np.float32), hdp_rule=None)
+    np.testing.assert_array_equal(spikes_exog, spikes_endog)
+    np.testing.assert_allclose(V_exog, V_endog, rtol=1e-5, atol=1e-5)
+
+    # Planted break: omitting Phi_lif or permuting its neuron columns breaks V > 0.5 mV.
+    V_no_phi, _ = _r19_lif_run(I_base, hdp_rule=None)
+    assert np.max(np.abs(V_no_phi - V_endog)) > 0.5
+    perm = np.roll(np.arange(R19_N), 3)
+    V_perm_phi, _ = _r19_lif_run(I_base + Phi_lif[:, perm].astype(np.float32), hdp_rule=None)
+    assert np.max(np.abs(V_perm_phi - V_endog)) > 0.5
+
+
+def test_r19_lif_endogenous_vs_exogenous_perturbation_contrast():
+    I_base = np.full((R19_N_STEPS, R19_N), 0.04, dtype=np.float32)
+    I_pert = I_base.copy()
+    I_pert[:, R19_A] += 0.05
+    _assert_r19_perturbation_contrast(
+        lambda I_ext, kernel, alpha: _r19_lif_run(
+            I_ext, hdp_rule=EPHAPTIC_RULE_NAME, kernel=kernel, alpha=alpha,
+        ),
+        lambda I_ext: _r19_lif_run(I_ext, hdp_rule=None),
+        _r19_lif_field,
+        I_base, I_pert, R19_LIF_ALPHA,
+    )
+
+
+def test_r19_izhikevich_exogenous_replay_and_perturbation_contrast():
+    kernel = _r19_two_group_kernel(cutoff=30.0)
+    M = _dense(kernel, R19_N)
+    assert np.all(M[R19_B, R19_A] > 0.0), "fixture must couple Group A to Group B"
+
+    v0_val = -63.0
+    v0_vec = np.full(R19_N, v0_val, dtype=np.float64)
+
+    # Part 1: Exogenous replay matches endogenous 2-step-lag field.
+    rng = np.random.default_rng(19)
+    I_replay = rng.uniform(4.8, 5.8, size=(R19_N_STEPS, R19_N)).astype(np.float32)
+    V_endog, spikes_endog = _r19_izh_run(I_replay, kernel, R19_IZH_ALPHA, v0_val=v0_val)
+    assert spikes_endog.sum() > 0, "fixture must produce spikes"
+    Phi_izh = _r19_izh_field(V_endog, v0_vec, M, R19_IZH_ALPHA)
+    assert np.abs(Phi_izh).max() > 0.0 and np.abs(Phi_izh[1]).max() > 0.0
+
+    V_exog, spikes_exog = _r19_izh_run(
+        I_replay + Phi_izh.astype(np.float32), kernel, 0.0, v0_val=v0_val,
+    )
+    np.testing.assert_array_equal(spikes_exog, spikes_endog)
+    np.testing.assert_allclose(V_exog, V_endog, rtol=1e-5, atol=1e-4)
+
+    # Planted break: omitting Phi_izh breaks V > 0.5 mV.
+    V_no_phi, _ = _r19_izh_run(I_replay, kernel, 0.0, v0_val=v0_val)
+    assert np.max(np.abs(V_no_phi - V_endog)) > 0.5
+
+    # Part 2: Local drive perturbation on Group A (exogenous frozen vs endogenous +/- alpha).
+    I_base = np.full((R19_N_STEPS, R19_N), 3.0, dtype=np.float32)
+    I_pert = I_base.copy()
+    I_pert[:, R19_A] += 2.2
+    _assert_r19_perturbation_contrast(
+        lambda I_ext, kernel, alpha: _r19_izh_run(I_ext, kernel, alpha, v0_val=v0_val),
+        lambda I_ext: _r19_izh_run(I_ext, kernel, 0.0, v0_val=v0_val),
+        lambda V, M_mat, alpha: _r19_izh_field(V, v0_vec, M_mat, alpha),
+        I_base, I_pert, R19_IZH_ALPHA,
+    )

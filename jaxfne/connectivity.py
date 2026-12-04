@@ -33,7 +33,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ._runtime_config import is_real_scalar, refuse_float64_without_x64
+from ._runtime_config import _validate_fixed_in_degree_value, is_real_scalar, refuse_float64_without_x64
 from .pcl_topology import footprint_pairs, validate_footprint, validate_local_inhibition, validate_rounds, validate_weight_sharing
 
 __all__ = [
@@ -187,30 +187,27 @@ def _validate_in_degree(rule_name: str, in_degree: Any) -> "int | None":
     exact fixed-indegree sampler instead of the ``probability`` density
     path, so the two are mutually exclusive.
     """
-    if in_degree is None:
-        return None
-    if isinstance(in_degree, bool) or not isinstance(in_degree, numbers.Integral):
-        message = (
-            f"connection {rule_name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-        if (
-            is_real_scalar(in_degree)
-            and math.isfinite(float(in_degree))
-            and float(in_degree) > 0.0
-            and not float(in_degree).is_integer()
-        ):
-            message += (
-                '; a non-integer mean in-degree needs sampling="multinomial"'
-            )
-        raise ValueError(message)
-    degree = int(in_degree)
-    if degree < 1:
+    return _validate_fixed_in_degree_value(f"connection {rule_name!r}", in_degree)
+
+
+def _parse_selector_ids(ids_value: Any, *, label: str = "selector") -> list[int]:
+    """Validate and convert a selector's ``ids`` collection to ``int`` without coercing floats, bools, or strings."""
+    if isinstance(ids_value, (str, bytes, bytearray)):
+        raise ValueError(f"{label} selector 'ids' must be a sequence of integer IDs; got {ids_value!r}")
+    try:
+        items = list(ids_value)
+    except TypeError as exc:
         raise ValueError(
-            f"connection {rule_name!r} in_degree must be a positive integer; "
-            f"got {in_degree!r}"
-        )
-    return degree
+            f"{label} selector 'ids' must be an iterable of integer IDs; got {ids_value!r}"
+        ) from exc
+    out: list[int] = []
+    for item in items:
+        if isinstance(item, bool) or not isinstance(item, numbers.Integral):
+            raise ValueError(
+                f"{label} selector 'ids' entries must be integers (never floats, bools, or strings); got {item!r}"
+            )
+        out.append(int(item))
+    return out
 
 
 def _validate_multinomial_in_degree(label: str, in_degree: Any) -> "float | None":
@@ -412,6 +409,57 @@ class _SelectionIndex:
 
 
 _PLURAL_SELECTOR_KEYS = {"layers": "layer", "cell_types": "cell_type"}
+_SUPERFICIAL_LAYER_NAMES: frozenset[str] = frozenset({"L2", "L3", "L2/3", "L23"})
+
+
+def _resolve_area_layer_names(
+    requested: Sequence[str], present: "set[str] | frozenset[str]"
+) -> set[str]:
+    """Resolve requested layer names against the layer labels present in one area (O-LAYERS 1a).
+
+    A requested label that exists in ``present`` selects only itself there; an
+    absent superficial name (``L2``, ``L3``, ``L2/3``, ``L23``) falls back to the
+    superficial labels present in that area; any other absent name selects nothing.
+    """
+    out: set[str] = set()
+    for name in requested:
+        label = str(name)
+        if label in present:
+            out.add(label)
+        elif label in _SUPERFICIAL_LAYER_NAMES:
+            out |= _SUPERFICIAL_LAYER_NAMES & present
+    return out
+
+
+def _filter_positions_by_area_layers(
+    candidate_positions: Sequence[int],
+    requested_layers: Sequence[str],
+    candidate_areas: Sequence[Any],
+    candidate_layers: Sequence[str],
+) -> list[int]:
+    """Filter ``candidate_positions`` by area-local layer resolution (O-LAYERS).
+
+    ``candidate_areas`` and ``candidate_layers`` align 1:1 with
+    ``candidate_positions`` (the neurons that already passed all non-layer
+    selector keys). Each distinct area key resolves ``requested_layers``
+    independently via :func:`_resolve_area_layer_names`, preserving encounter order.
+    """
+    if not candidate_positions:
+        return []
+    present_by_area: dict[Any, set[str]] = {}
+    for area_key, lyr in zip(candidate_areas, candidate_layers, strict=True):
+        present_by_area.setdefault(area_key, set()).add(str(lyr))
+    allowed_by_area = {
+        area_key: _resolve_area_layer_names(requested_layers, present)
+        for area_key, present in present_by_area.items()
+    }
+    return [
+        pos
+        for pos, area_key, lyr in zip(
+            candidate_positions, candidate_areas, candidate_layers, strict=True
+        )
+        if str(lyr) in allowed_by_area[area_key]
+    ]
 
 
 def _select_indices(
@@ -425,8 +473,13 @@ def _select_indices(
     """Resolve a quartet/id selector to neuron_id indices (strict AND).
 
     The plural keys ``layers``/``cell_types`` take a name or a list and match
-    any listed value of the row field ``layer``/``cell_type``; declaring a key
-    in both forms is refused.
+    any listed value of the row field ``layer``/``cell_type``; a list under the
+    singular key means the same; declaring a key in both forms is refused. A key
+    whose value is ``None`` counts as absent. A key that is no field of the neuron rows is
+    refused too (P-079): it would match no neuron and compile no edge.
+
+    Superficial layer names (``L2``, ``L3``, ``L2/3``, ``L23``) resolve area-locally
+    after all other selector keys (O-LAYERS 1a/3a) via :func:`_filter_positions_by_area_layers`.
     """
     if not isinstance(selector, Mapping):
         raise ValueError(f"{label} selector must be a mapping; got {type(selector).__name__}")
@@ -439,32 +492,62 @@ def _select_indices(
             raise ValueError(f"{label} selector declares both {single!r} and {plural!r}; declare one")
         value = keys.pop(plural)
         member[single] = {str(v) for v in ([value] if isinstance(value, str) else value)}
+    # A list under the singular key is the plural form (P-079 part 2): match any listed value.
+    for single in _PLURAL_SELECTOR_KEYS.values():
+        if isinstance(keys.get(single), (list, tuple, set, frozenset)):
+            member[single] = {str(v) for v in keys.pop(single)}
+    if neurons:
+        fields = set(neurons[0])
+        unknown = sorted(str(k) for k in (*keys, *member) if k not in fields)
+        if unknown:
+            allowed = sorted(fields | set(_PLURAL_SELECTOR_KEYS) | {"ids"})
+            raise ValueError(
+                f"{label} selector declares unknown key(s) {unknown}; the keys this "
+                f"population can be selected by are {allowed}"
+            )
     ids_filter = selector.get("ids")
-    ids_set = set(int(i) for i in ids_filter) if ids_filter is not None else None
+    ids_set = set(_parse_selector_ids(ids_filter, label=label)) if ids_filter is not None else None
+
+    requested_layers: list[str] | None = None
+    if "layer" in member:
+        requested_layers = sorted(member["layer"])
+    elif "layer" in keys:
+        requested_layers = [str(keys["layer"])]
+
+    use_area_local = (
+        requested_layers is not None
+        and any(name in _SUPERFICIAL_LAYER_NAMES for name in requested_layers)
+    )
+    match_keys = {k: v for k, v in keys.items() if not (use_area_local and k == "layer")}
+    match_member = {f: s for f, s in member.items() if not (use_area_local and f == "layer")}
+
+    positions: list[int] | None = None
     if _index is not None:
-        covered, positions = _index.match(keys)
+        covered, indexed_pos = _index.match(match_keys)
         if covered:
-            out = []
-            for pos in positions:
-                if not all(str(neurons[pos].get(f)) in s for f, s in member.items()):
-                    continue
-                nid = int(neurons[pos]["neuron_id"])
-                if ids_set is not None and nid not in ids_set:
-                    continue
-                out.append(nid)
-            if not out and not allow_empty:
-                raise ValueError(f"selector {dict(selector)!r} ({label}) matched zero neurons")
-            return out
-    out: list[int] = []
-    for row in neurons:
-        if not all(str(row.get(k)) == str(v) for k, v in keys.items()):
-            continue
-        if not all(str(row.get(f)) in s for f, s in member.items()):
-            continue
-        nid = int(row["neuron_id"])
-        if ids_set is not None and nid not in ids_set:
-            continue
-        out.append(nid)
+            positions = [
+                pos
+                for pos in indexed_pos
+                if all(str(neurons[pos].get(f)) in s for f, s in match_member.items())
+                and (ids_set is None or int(neurons[pos]["neuron_id"]) in ids_set)
+            ]
+    if positions is None:
+        positions = [
+            pos
+            for pos, row in enumerate(neurons)
+            if all(str(row.get(k)) == str(v) for k, v in match_keys.items())
+            and all(str(row.get(f)) in s for f, s in match_member.items())
+            and (ids_set is None or int(row["neuron_id"]) in ids_set)
+        ]
+
+    if use_area_local and requested_layers is not None:
+        cand_areas = [(neurons[p].get("model"), str(neurons[p].get("area"))) for p in positions]
+        cand_layers = [str(neurons[p].get("layer")) for p in positions]
+        positions = _filter_positions_by_area_layers(
+            positions, requested_layers, cand_areas, cand_layers
+        )
+
+    out = [int(neurons[pos]["neuron_id"]) for pos in positions]
     if not out and not allow_empty:
         raise ValueError(f"selector {dict(selector)!r} ({label}) matched zero neurons")
     return out

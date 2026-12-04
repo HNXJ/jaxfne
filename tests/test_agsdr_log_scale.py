@@ -319,3 +319,35 @@ def test_matrix_inner_log_bounds_refused():
     with pytest.raises(ValueError) as excinfo:
         model.tune(objectives=_tiny_objective(), optimizer=opt, simulation=_tiny_sim())
     assert "gain" in str(excinfo.value)
+
+
+def test_log_bounds_round_trip_through_exports():
+    """3-element (lo, hi, 'log') bounds keep 'log' when exported from spec, tune report, and handle report."""
+    from jaxfne._model_tune import _parameter_spec_to_dict
+    from jaxfne.optim.handles import _base_handles_report
+
+    mat = jtfne.matrix_parameter(mask="all", bounds=(0.5, 3.0, "log"))
+    opt = jtfne.agsdr(
+        parameters={"source_scale": (0.5, 3.0, "log"), "gain": mat},
+        generations=1,
+        population_size=2,
+        seed=0,
+    )
+    exported = opt.to_dict()["parameters"]
+    assert exported["source_scale"] == [0.5, 3.0, "log"]
+    assert exported["gain"]["bounds"] == [0.5, 3.0, "log"]
+    assert _parameter_spec_to_dict((0.5, 3.0, "log")) == [0.5, 3.0, "log"]
+    assert _parameter_spec_to_dict(mat)["bounds"] == [0.5, 3.0, "log"]
+
+    model = jtfne.construct(_tiny_cfg())
+    result = model.tune(objectives=_tiny_objective(), optimizer=opt, simulation=_tiny_sim())
+    assert result.summary["parameters"]["source_scale"] == [0.5, 3.0, "log"]
+    assert result.summary["parameters"]["gain"]["bounds"] == [0.5, 3.0, "log"]
+    opt_meta_params = result.summary["optimizer"]["metadata"]["parameters"]
+    assert opt_meta_params["source_scale"] == [0.5, 3.0, "log"]
+    assert opt_meta_params["gain"]["bounds"] == [0.5, 3.0, "log"]
+
+    handle_report = _base_handles_report(
+        model, "rate_targets", jtfne.agsdr(), {"cells.izhikevich.a[all]": (0.005, 0.08, "log")}, 0, _tiny_sim()
+    )
+    assert handle_report["parameters"]["cells.izhikevich.a[all]"] == [0.005, 0.08, "log"]

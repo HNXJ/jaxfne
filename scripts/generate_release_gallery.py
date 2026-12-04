@@ -32,6 +32,7 @@ import numpy as np
 import jax.numpy as jnp
 import jaxfne as jtfne
 from jaxfne.emitters import EdgeList, IzhikevichParams
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -378,7 +379,7 @@ def generate_gallery(output_dir: Path) -> dict:
 
     # Save manifest
     m_path = output_dir / "gallery_manifest.json"
-    m_path.write_text(json.dumps(manifest, indent=2))
+    write_text_keep_eol(m_path, json.dumps(manifest, indent=2))
     print(f"Gallery generation complete: {len(manifest['figures'])} figures written to {output_dir}")
     return manifest
 

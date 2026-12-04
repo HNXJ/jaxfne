@@ -21,11 +21,19 @@ MECHS = [{"name": "ampa", "kind": "synapse", "params": {"tau_ms": 5.0, "sign": 1
 
 @pytest.mark.parametrize("k", [2.5, 0.5])
 def test_float_in_degree_names_multinomial_sampling(k):
-    with pytest.raises(ValueError) as excinfo:
-        _validate_in_degree("r", k)
-    message = str(excinfo.value)
-    assert "must be a positive integer" in message
-    assert 'sampling="multinomial"' in message or "sampling='multinomial'" in message
+    from jaxfne._config import _validate_config_in_degree
+    from jaxfne.neuronal_tensor import _check_connection_in_degree
+
+    for fn in (
+        lambda val: _validate_in_degree("r", val),
+        lambda val: _validate_config_in_degree("r", val),
+        lambda val: _check_connection_in_degree(val, label="r", sampling="fixed_indegree"),
+    ):
+        with pytest.raises(ValueError) as excinfo:
+            fn(k)
+        message = str(excinfo.value)
+        assert "must be a positive integer" in message
+        assert 'sampling="multinomial"' in message or "sampling='multinomial'" in message
 
 
 def test_float_in_degree_default_sampling_names_multinomial():

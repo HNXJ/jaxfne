@@ -34,6 +34,7 @@ if str(ROOT) not in sys.path:
 
 import jaxfne as J  # noqa: E402
 import scripts.mcc3_10s_scientific_checkpoint as M3  # noqa: E402
+from scripts._eol import write_text_keep_eol  # noqa: E402
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
@@ -111,7 +112,7 @@ def main() -> int:
         "abc_table_frozen_theta": post_p048["abc_table_frozen_theta"],
     }
 
-    OUT.write_text(json.dumps(digest, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    write_text_keep_eol(OUT, json.dumps(digest, indent=2, allow_nan=False) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}", flush=True)
     print(json.dumps({"theta_hat": thetah, "firing_B": digest["firing"]["B"],
                       "spikes_B": B["spike_total"]}, indent=2), flush=True)

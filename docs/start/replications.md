@@ -23,7 +23,7 @@ fail or not run 0); 100 is a full replica. A dash means no panel inventory yet.
 | [Destexhe 2009, Fig. 6B (self-sustained asynchronous irregular state in an AdEx cortical network)](https://hnxj.github.io/jaxfne/dashboard/#model/destexhe2009)<br>Destexhe, J Comput Neurosci 2009 | pending | 0.5.9 | P3 | 4/100 | — | — | — |
 | [Brunel 2000, Fig. 8 (SR, SI fast, AI and SI slow states of a sparse LIF network)](https://hnxj.github.io/jaxfne/dashboard/#model/brunel2000)<br>Brunel, J Comput Neurosci 2000 | reproduced (conditional) | 0.5.7 | P5 | — | reproduced (conditional): Every estimand in its band and Q1-Q3 pass on seeds 4-8 under signed v4. Condition: Q3 (AI at C) reads the paper's wording, stationary global activity plus CV > 0.1, chosen after the seed-0 pilot failed the classifier's asynchronous bounds (disclosed in v4); at C the cells stay more regular than those bounds (CV 0.40-0.41, kappa 0.20). | — | — |
 | [Potjans and Diesmann 2014 cortical microcircuit, Fig. 6 and Table 5](https://hnxj.github.io/jaxfne/dashboard/#model/potjans2014)<br>Potjans and Diesmann, Cereb Cortex 24(3):785-806 | pending | 0.5.9 | P3 | 2/100 | — | — | — |
-| [Jansen and Rit 1995, Fig. 3 (regime sequence of the single-column model across the C sweep)](https://hnxj.github.io/jaxfne/dashboard/#model/jansenrit1995)<br>Jansen and Rit, Biol Cybern 73(4):357-366 (1995) | reproduced (conditional) | 0.5.10 | P3 | — | —: Conditional: owner decision 2 of the signed prereg (ruled as drafted) replaces the paper's unstated noise hold and RKF45 with a 2 ms hold and RK4 at dt 0.1 ms. The pass holds under that declared hold and integrator only. | — | — |
+| [Jansen and Rit 1995, Fig. 3 (regime sequence of the single-column model across the C sweep)](https://hnxj.github.io/jaxfne/dashboard/#model/jansenrit1995)<br>Jansen and Rit, Biol Cybern 73(4):357-366 (1995) | reproduced (conditional) | 0.5.10 | P3 | — | reproduced (conditional): Conditional: owner decision 2 of the signed prereg (ruled as drafted) replaces the paper's unstated noise hold and RKF45 with a 2 ms hold and RK4 at dt 0.1 ms. The pass holds under that declared hold and integrator only. | — | — |
 | [Vogels et al. 2011, Fig. 4 (inhibitory STDP balancing a recurrent network) and Figs. 1-2 (single-cell detailed balance)](https://hnxj.github.io/jaxfne/dashboard/#model/vogels2011)<br>Vogels et al., Science 334(6062):1569-1573 | pending | 0.5.9 | P3 | 0/100 | — | — | — |
 | [Mejias et al. 2016 laminar multi-area model, Figs. 2-3 and 6-7](https://hnxj.github.io/jaxfne/dashboard/#model/mejias2016)<br>Mejias, Murray, Kennedy and Wang, Sci Adv 2(11):e1601335 | in progress | 0.5.9 | P2 | 0/100 | — | — | — |
 | [Analytic EEG/MEG forward checks of jaxfne.fields.head](https://hnxj.github.io/jaxfne/dashboard/#model/head-forward)<br>Sarvas 1987 (MEG); Frank 1952 (EEG) | core method | 0.5.7 | — | — | — | — | pass |
@@ -39,11 +39,11 @@ fail or not run 0); 100 is a full replica. A dash means no panel inventory yet.
 
 | Release | Model | Needs |
 |---|---|---|
-| 0.5.11 | Lee, Pennartz and Mejias, PLoS Comput Biol 2025: Fig. 6 interneuron silencing | a ReLU rate transfer and Hebbian training; Fig. 7 motif search first (lee2025/NOTES.md) |
-| 0.5.11 | Mazzoni et al. 2015: Fig. 5 reference weighted-sum LFP proxy | a multicompartment reference LFP (Dryad deposit, or jaxfne kernel LFP declared as substitute); Fig. 7C first (mazzoni2015/NOTES.md) |
-| after 0.5.10 | PCL Fig. 4: suppression effects | PCL Fig. 3 scored (R5-approximate, 0.5.10) |
-| after 0.5.10 | PCL Figs. 5–6 | the PCL suppression data and N-MNIST/DVS sets |
-| after 0.5.10 | Calcium-regulated synaptic homeostasis (bioRxiv 2025) | methods read; calcium state as an HDP coordinate |
+| 0.5.14 (proposed) | Lee, Pennartz and Mejias, PLoS Comput Biol 2025: Fig. 6 interneuron silencing | a ReLU rate transfer and Hebbian training; Fig. 7 motif search first (lee2025/NOTES.md) |
+| 0.5.14 (proposed) | Mazzoni et al. 2015: Fig. 5 reference weighted-sum LFP proxy | a multicompartment reference LFP (Dryad deposit, or jaxfne kernel LFP declared as substitute); Fig. 7C first (mazzoni2015/NOTES.md) |
+| 0.5.14 (proposed) | PCL Fig. 4: suppression effects | PCL suppression data and Fig. 4 prereg (PCL Fig. 3 R5-approximate scored FAIL in 0.5.10) |
+| 0.5.14 (proposed) | PCL Figs. 5–6 | the PCL suppression data (Fig. 4) and N-MNIST/DVS sets |
+| unscheduled | Calcium-regulated synaptic homeostasis (bioRxiv 2025) | methods read; calcium state as an HDP coordinate |
 | unscheduled | Spectrolaminar motif (Nat Neurosci 2023 and the 2025 reply) | the laminar networks |
 
 ## Reference audit (OCMA)

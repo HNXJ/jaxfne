@@ -6,11 +6,14 @@ Neon review 2026-11-30, reproduced: LIF max |dV| 23.5 mV across dt_ms, 15.5 mV a
 Each case runs call A then call B on one Model and compares B with B on a fresh Model.
 """
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
 import jaxfne as jtfne
 import test_lif_tensor_route as L
+from jaxfne._model_simulate import _tree_fingerprint
+from jaxfne.core import _homeostasis_params_cache_fingerprint
 
 DRIVE = {"rate_hz": 50.0, "amplitude": 100.0}
 
@@ -72,6 +75,20 @@ def test_lif_dt_ms_not_replayed():
                     lambda m: _sim(m, db, tb, runtime=rt, poisson_drive=DRIVE))
 
 
+def test_lif_poisson_rate_hz_not_replayed():
+    rt = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True)
+    drive_a = {"rate_hz": 50.0, "amplitude": 100.0}
+    drive_b = {"rate_hz": 400.0, "amplitude": 100.0}
+    _reuse_vs_fresh(
+        L._lif_model,
+        lambda m: _sim(m, 20.0, 0.5, runtime=rt, poisson_drive=drive_a),
+        lambda m: _sim(m, 20.0, 0.5, runtime=rt, poisson_drive=drive_b),
+    )
+    a = _v(_sim(L._lif_model(), 20.0, 0.5, runtime=rt, poisson_drive=drive_a))
+    b = _v(_sim(L._lif_model(), 20.0, 0.5, runtime=rt, poisson_drive=drive_b))
+    assert not np.array_equal(a, b)
+
+
 def _lif_hdp(model, eta):
     n_edges = int(L._edge_arrays(model)[0].shape[0])
     hp = L._lif_hdp_runtime(L._pcl_rule_params(n_edges, eta)).hdp_params
@@ -94,6 +111,86 @@ def test_lif_hdp_rule_params_change_the_result():
                 poisson_drive=DRIVE))
     b = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_hdp(L._spiking_lif_model(), 0.5),
                 poisson_drive=DRIVE))
+    assert not np.array_equal(a, b)
+
+
+SEED_RULE = "test_cache_seed_rule"
+
+
+def _lif_seed_rule(seed):
+    """A registered rule whose own ``seed`` parameter sets a constant edge-weight drift."""
+    from jaxfne.hdp_rule import HDPRuleDescriptor, HDPRuleUpdate, list_registered_hdp_rules, register_hdp_rule
+
+    if SEED_RULE not in list_registered_hdp_rules():
+        def _step(ctx):
+            drift = jnp.asarray(ctx.rule_params["seed"], ctx.w.dtype)
+            return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), d_theta={"edge_weight": jnp.ones_like(ctx.w) * drift})
+
+        register_hdp_rule(
+            HDPRuleDescriptor(name=SEED_RULE, h_coords=("H",), theta_targets=("edge_weight",), scope="node",
+                              default_params={"seed": 0}),
+            _step,
+        )
+    return jtfne.RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, jit=True,
+                               hdp_params={"hdp_rule": SEED_RULE, "hdp_rule_params": {"seed": seed}})
+
+
+def test_lif_rule_param_named_seed_not_replayed():
+    """``hdp_rule_params`` belongs to the rule: a key named ``seed`` there is a captured value, not a PRNG seed."""
+    model = L._spiking_lif_model()
+    before = set(getattr(model, "_compiled_cache", {}))
+    _sim(model, 20.0, 0.5, runtime=_lif_seed_rule(0), poisson_drive=DRIVE)
+    reused = _v(_sim(model, 20.0, 0.5, runtime=_lif_seed_rule(3), poisson_drive=DRIVE))
+    fresh = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_seed_rule(3), poisson_drive=DRIVE))
+    new = [k for k in model._compiled_cache if k not in before]
+    assert len(new) == 2 and all(k[0] == "simulate_lif" for k in new), "two calls, two simulate_lif entries"
+    assert np.isfinite(fresh).all()
+    np.testing.assert_array_equal(reused, fresh)
+
+
+GAIN_SEED_RULE = "test_cache_gain_seed_rule"
+
+
+def _lif_gain_seed_rule(gain, seed):
+    """A second registered rule: its step reads both ``gain`` and ``seed`` from its own rule parameters."""
+    from jaxfne.hdp_rule import HDPRuleDescriptor, HDPRuleUpdate, list_registered_hdp_rules, register_hdp_rule
+
+    if GAIN_SEED_RULE not in list_registered_hdp_rules():
+        def _step(ctx):
+            drift = jnp.asarray(ctx.rule_params["gain"] + ctx.rule_params["seed"], ctx.w.dtype)
+            return HDPRuleUpdate(dH=jnp.zeros_like(ctx.H), d_theta={"edge_weight": jnp.ones_like(ctx.w) * drift})
+
+        register_hdp_rule(
+            HDPRuleDescriptor(name=GAIN_SEED_RULE, h_coords=("H",), theta_targets=("edge_weight",), scope="node",
+                              default_params={"gain": 0.0, "seed": 0}),
+            _step,
+        )
+    return jtfne.RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, jit=True,
+                               hdp_params={"hdp_rule": GAIN_SEED_RULE,
+                                           "hdp_rule_params": {"gain": gain, "seed": seed}})
+
+
+@pytest.mark.parametrize("a, b", [({"gain": 0.0, "seed": 0}, {"gain": 0.5, "seed": 0}),
+                                  ({"gain": 0.0, "seed": 0}, {"gain": 0.0, "seed": 3})],
+                         ids=["differ_in_gain", "differ_in_seed"])
+def test_lif_rule_params_differing_in_one_key_each_compile(a, b):
+    """Calls that differ only in one rule parameter (``gain`` or ``seed``) are two closures, each
+    matching a fresh Model: neither key is dropped."""
+    model = L._spiking_lif_model()
+    before = set(getattr(model, "_compiled_cache", {}))
+    _sim(model, 20.0, 0.5, runtime=_lif_gain_seed_rule(**a), poisson_drive=DRIVE)
+    reused = _v(_sim(model, 20.0, 0.5, runtime=_lif_gain_seed_rule(**b), poisson_drive=DRIVE))
+    fresh = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_gain_seed_rule(**b), poisson_drive=DRIVE))
+    new = [k for k in model._compiled_cache if k not in before]
+    assert len(new) == 2 and all(k[0] == "simulate_lif" for k in new), "two calls, two simulate_lif entries"
+    assert np.isfinite(fresh).all()
+    np.testing.assert_array_equal(reused, fresh)
+
+
+def test_lif_rule_param_named_seed_changes_the_result():
+    """Control: the two rule ``seed`` values give different runs on fresh Models, so the test above has teeth."""
+    a = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_seed_rule(0), poisson_drive=DRIVE))
+    b = _v(_sim(L._spiking_lif_model(), 20.0, 0.5, runtime=_lif_seed_rule(3), poisson_drive=DRIVE))
     assert not np.array_equal(a, b)
 
 
@@ -165,3 +262,96 @@ def test_seed_still_compiles_once(make):
     n = len(model._compiled_cache)
     _sim(model, 20.0, 0.5, seed=2, runtime=rt, **kw)
     assert len(model._compiled_cache) == n
+
+
+def test_scalar_leaf_types_are_distinct_fingerprints():
+    """1, True and 1.0 are different values of different types: a key must tell them apart."""
+    keys = [_tree_fingerprint({"k": v}) for v in (1, True, 1.0)]
+    assert len(set(keys)) == 3
+
+
+def test_nan_scalar_leaf_fingerprint_equals_itself():
+    assert _tree_fingerprint({"k": float("nan")}) == _tree_fingerprint({"k": float("nan")})
+
+
+def test_float_scalar_leaf_fingerprint_equals_itself():
+    assert _tree_fingerprint({"k": 0.5}) == _tree_fingerprint({"k": 0.5})
+
+
+def test_nested_and_array_leaf_fingerprints_track_values():
+    nested = {"a": {"b": 1.0}, "c": np.arange(4.0)}
+    assert _tree_fingerprint(nested) == _tree_fingerprint({"a": {"b": 1.0}, "c": np.arange(4.0)})
+    assert _tree_fingerprint(nested) != _tree_fingerprint({"a": {"b": 1.0}, "c": np.array([0.0, 1.0, 2.0, 4.0])})
+
+
+def test_homeostasis_scalar_fingerprint_types_and_nan():
+    """Same typed-scalar rule for the homeostasis parameter key (``jaxfne.core``)."""
+    keys = [_homeostasis_params_cache_fingerprint({"k_gain": v}) for v in (1, True, 1.0)]
+    assert len(set(keys)) == 3
+    nan_key = _homeostasis_params_cache_fingerprint({"r_star": float("nan")})
+    assert nan_key == _homeostasis_params_cache_fingerprint({"r_star": float("nan")})
+
+
+@pytest.mark.x64
+@pytest.mark.parametrize("ablation", [None, "E_silence", "I_silence"])
+def test_float32_run_after_a_float64_run_matches_a_fresh_model(ablation):
+    """Control: a float64 run, then a float32 run, on one Model gives a fresh float32 run's V_m in dtype
+    and value. ``Model._silence_masks`` keeps the first call's dtype per ablation mode; the kernels cast
+    the mask, so it does not reach the result (this passes with the mask keyed by mode alone)."""
+    rt64 = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True, dtype="float64")
+    rt32 = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True, dtype="float32")
+    model = _col()
+    _sim(model, 20.0, 0.5, runtime=rt64, ablation=ablation, poisson_drive=DRIVE)
+    reused = _v(_sim(model, 20.0, 0.5, runtime=rt32, ablation=ablation, poisson_drive=DRIVE))
+    fresh = _v(_sim(_col(), 20.0, 0.5, runtime=rt32, ablation=ablation, poisson_drive=DRIVE))
+    assert fresh.dtype == np.float32, "fixture: the reference run is float32"
+    assert reused.dtype == fresh.dtype
+    np.testing.assert_array_equal(reused, fresh)
+
+
+def test_host_only_call_fields_compile_once():
+    """Host-only Simulation/RuntimeConfig knobs (record_sources, record_fields, recompilation_guard,
+    and jit='auto' vs jit=True when effective_jit is True) must not force duplicate XLA compiles."""
+    cfg = (
+        jtfne.Configuration()
+        .runtime(duration_ms=500.0, dt_ms=0.5, seed=0)
+        .column("V1", layers=["L2/3", "L4"], n=60)
+        .cell_types({"E": 0.8, "PV": 0.2})
+        .connectivity()
+        .set_emitter(family="izhikevich")
+        .probes(["spikes", "V_m"])
+        .field(domain="laminar_column", conductivity="proxy")
+    )
+    model = jtfne.construct(cfg)
+    base = model.simulate(
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="warning"),
+        )
+    )
+    assert len(model._compiled_cache) == 1
+    variants = [
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=False, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="warning"),
+        ),
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=True,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="warning"),
+        ),
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit="auto", recompilation_guard="warning"),
+        ),
+        jtfne.Simulation(
+            duration_ms=500.0, dt_ms=0.5, seed=0, record_sources=True, record_fields=False,
+            runtime=jtfne.RuntimeConfig(recurrent_backend="dense", jit=True, recompilation_guard="off"),
+        ),
+    ]
+    ref_v = np.asarray(base.V_m)
+    ref_s = np.asarray(base.spikes)
+    for sim_var in variants:
+        out = model.simulate(sim_var)
+        assert len(model._compiled_cache) == 1
+        np.testing.assert_array_equal(np.asarray(out.V_m), ref_v)
+        np.testing.assert_array_equal(np.asarray(out.spikes), ref_s)
