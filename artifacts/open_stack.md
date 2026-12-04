@@ -7,8 +7,7 @@ Each line has its todo row, named in the line.
 
 ## 0.5.12 (core theory, GPU qualification & model fidelity)
 
-- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `S0` Pick A & `E1–E5` Pick A executed (`B-2026-12-03-6`); remaining `G1–G4`, `S1`, `S3`, `S4` (Picks A) + owner-reserved `S2` (`T-90`/`P-056` S08) | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
-- O-GPU three GPU-acceptance calls from residual-36 matrix (`/mnt/e/repos/_wt/jaxfne/_temp_gpu_out/decision_matrix.md`): (1) ruled 2026-11-25 (`recorded_on("cpu")` pins + live check); (2) taken 2026-11-28 (ulp-bounded check on GPU, not a 0.5.10 gate); (3) Poisson P-073 closed 2026-11-29; (4) Izh2003 on GPU: peak metrics shift up to 2.46 seed-SD, N3 flips in 2/80 pairs — accept as backend-scoped oracle or require distributional check | Hamm | since 2026-11-25 | closes when Hamm rules (4) and live-check bound (task-gpunondet)
+- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `S0`/`E1–E5`/`G1–G3` executed (`B-2026-12-03-6`/`-7`); remaining `G4` (`task-b2gpu`), `S1`, `S3`, `S4` (Picks A) + owner-reserved `S2` (`T-90`/`P-056` S08) | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
 
 ## 0.5.13 (paper & Mac-blocked)
 

@@ -238,6 +238,7 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             rule_params=rule_params,
             key=rkey,
             pre_sp=pre_sp,
+            dt_ms=dt_ms,
         )
         upd = rule_step(ctx)
         undeclared = [

@@ -331,13 +331,24 @@ def test_adex_model_hdp_ten_item_refusal_matrix_and_disabled_parity():
             model.simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.1, seed=0, silence={"fractions": {"PV": 0.5}, "seed": 0},
                                             runtime=RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, hdp_params=hp_ok)))
         # 7. source_feedback
-        with pytest.raises(ValueError, match="source_feedback"):
-            model.simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.1, seed=0, source_feedback={"mode": "record"},
-                                            runtime=RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, hdp_params=hp_ok)))
-        # 8. with_hdp_initial_state
+        n_adex = len(model.params["emitter"].labels)
+        with pytest.raises(ValueError, match=r"does not realize Simulation\(source_feedback"):
+            model.simulate(jtfne.Simulation(
+                duration_ms=2.0, dt_ms=0.1, seed=0,
+                source_feedback={"C": np.zeros((n_adex, n_adex), dtype=np.float32), "R": np.zeros((n_adex, n_adex, 1), dtype=np.float32), "lag_steps": 1},
+                runtime=RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, hdp_params=hp_ok),
+            ))
+        # 8. with_hdp_initial_state (both Model method and direct params['hdp_initial_H'])
+        with pytest.raises(NotImplementedError, match="with_hdp_initial_state"):
+            model.with_hdp_initial_state(H0=np.zeros(n_adex, dtype=np.float32))
+        bad_init_model = jtfne.Model(
+            cfg=model.cfg,
+            params={**model.params, "hdp_initial_H": np.zeros(n_adex, dtype=np.float32)},
+            static=model.static,
+        )
         with pytest.raises(ValueError, match="with_hdp_initial_state"):
-            model.simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.1, seed=0,
-                                            runtime=RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, hdp_params={**hp_ok, "with_hdp_initial_state": True})))
+            bad_init_model.simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.1, seed=0,
+                                                     runtime=RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True, hdp_params=hp_ok)))
         # 9. P-069 unrealized hdp_params (both enable_hdp=False and unknown key when True)
         with pytest.raises(ValueError, match="hdp_params"):
             model.simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.1, seed=0,
@@ -401,3 +412,18 @@ def test_adex_model_hdp_ten_item_refusal_matrix_and_disabled_parity():
             assert "aux_final" in m_fam._last_hdp_diag and "b_final" in m_fam._last_hdp_diag
             assert np.isfinite(np.asarray(m_fam._last_hdp_diag["aux_final"])).all()
             assert np.isfinite(np.asarray(m_fam._last_hdp_diag["b_final"])).all()
+
+
+def test_lif_step_jit_dt_ms_tracer_safety_and_bool_refusal():
+    """Defect 3a/3b: lif_step accepts traced/0-d jax.Array dt_ms and refuses bools."""
+    p = make_lif_params(["simple", "simple"])
+    state = (jnp.zeros(2, dtype=jnp.float32), jnp.zeros(2, dtype=jnp.float32), jnp.full(2, -1e9, dtype=jnp.float32))
+    I_mV = jnp.full(2, 1.0, dtype=jnp.float32)
+    n_arr = jnp.ones(2, dtype=jnp.float32)
+    jitted = jax.jit(lambda s, imv, n, dt: lif_step(s, imv, n, 0.0, p, dt))
+    (_, spk) = jitted(state, I_mV, n_arr, jnp.float32(0.1))
+    assert spk.shape == (2,)
+    with pytest.raises(ValueError, match="dt_ms"):
+        lif_step(state, I_mV, n_arr, 0.0, p, True)
+    with pytest.raises(ValueError, match="tau_m_ms"):
+        lif_step(state, I_mV, n_arr, 0.0, p._replace(tau_m_ms=jnp.array([True, False])), 0.1)

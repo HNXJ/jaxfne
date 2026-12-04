@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2639 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2642 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -583,7 +583,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
 | `ValueError` | `simulate_adex_seed_batch does not consume Simulation.seed (got {...}); per-member seeds ride poisson` |
 | `ValueError` | `RuntimeConfig(enable_hdp=True) is not realized on simulate_adex_seed_batch: leave enable_hdp False` |
-| `ValueError` | `simulate_adex_seed_batch is not realized for plasticity on the adex family: enable_hdp would be sile` |
 | `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
 | `ValueError` | `simulate_lif_seed_batch is only realized for emitter family 'lif'; got {...}` |
@@ -1477,6 +1476,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} tau_m_ms must be a finite number > 0 in ms; got {...}` |
 | `ValueError` | `dt_ms must be a finite number > 0 in ms; got {...}` |
 | `ValueError` | `dt_ms must be > 0 and finite, got {...}` |
+| `ValueError` | `dt_ms must be a finite number > 0 in ms; got {...}` |
+| `ValueError` | `dt_ms must be a finite number > 0 in ms; got bool {...}` |
+| `ValueError` | `dt_ms must be > 0 and finite, got {...}` |
+| `ValueError` | `params tau_m_ms must be finite and > 0 in ms (got bool)` |
 | `ValueError` | `params tau_m_ms must be finite and > 0 in ms` |
 | `ValueError` | `unknown LIF cell type {...}; expected one of {...}` |
 | `ValueError` | `overrides name unknown LIF cell type {...}; expected one of {...}` |

@@ -35,6 +35,7 @@ _BASELINE_BEST = 2.815505266189575
 _BASELINE_BEST_SCORE = 0.0025445624313771343
 
 
+@pytest.mark.recorded_on("cpu")
 def test_linear_only_matches_baseline_bit_for_bit():
     result = _run_agsdr_optimization_loop(
         evaluate_fn=_log10_objective,
@@ -50,6 +51,26 @@ def test_linear_only_matches_baseline_bit_for_bit():
     )
     np.testing.assert_allclose(
         result["best_score"], _BASELINE_BEST_SCORE, rtol=1e-12, atol=0.0
+    )
+
+
+def test_linear_only_matches_baseline_within_fma_bound():
+    """Cross-backend 2-ULP Higham FMA bound (R-CODEGEN) and exact best-candidate index."""
+    result = _run_agsdr_optimization_loop(
+        evaluate_fn=_log10_objective,
+        parameter_bounds={"x": (0.1, 10.0)},
+        n_generations=2,
+        n_population=4,
+        seed=0,
+    )
+    got = [c["x"] for c in result["all_candidates"]]
+    np.testing.assert_allclose(got, _BASELINE_CANDIDATES, rtol=1e-6, atol=0.0)
+    assert int(np.argmin([_log10_objective(c) for c in result["all_candidates"]])) == 5
+    np.testing.assert_allclose(
+        result["best_parameters"]["x"], _BASELINE_BEST, rtol=1e-6, atol=0.0
+    )
+    np.testing.assert_allclose(
+        result["best_score"], _BASELINE_BEST_SCORE, rtol=5e-6, atol=0.0
     )
 
 

@@ -6,7 +6,10 @@ availability (no false placement claim on absent devices). On a single-device
 host these are no-ops, so behavior is unchanged.
 """
 
+import os
+
 import numpy as np
+import pytest
 
 import jaxfne as jtfne
 from jaxfne import RuntimeConfig
@@ -21,6 +24,9 @@ def test_auto_backend_is_enforced_and_no_device_pin():
 
 
 def test_cpu_backend_resolves_and_is_enforced():
+    platforms = [p.strip().lower() for p in os.environ.get("JAX_PLATFORMS", "").split(",") if p.strip()]
+    if platforms and "cpu" not in platforms:
+        pytest.skip(f"CPU backend excluded by JAX_PLATFORMS={os.environ.get('JAX_PLATFORMS')!r}")
     # A CPU device always exists, so cpu must resolve and report enforced.
     assert _resolve_backend_device("cpu") is not None
     rep = RuntimeConfig(backend="cpu").runtime_report()

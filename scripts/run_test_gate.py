@@ -1176,7 +1176,7 @@ def _slow_node_ids() -> frozenset[str]:
         res = subprocess.run(
             [sys.executable, "-m", "pytest", "tests", "--collect-only", "-q", "-m", "slow", "-p", "no:cacheprovider"],
             cwd=ROOT, capture_output=True, text=True, check=False,
-            env=PYTEST_ENV, timeout=GATE_STEP_TIMEOUT_S,
+            env={**PYTEST_ENV, "JAX_PLATFORMS": "cpu"}, timeout=GATE_STEP_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired as e:
         raise RuntimeError(

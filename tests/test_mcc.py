@@ -808,6 +808,7 @@ def test_mcc2_vector_h_shape_contract_rejects_incompatible_inputs(
         )
 
 
+@pytest.mark.recorded_on("cpu")
 def test_mcc2_scalar_ordinary_and_continuation_dispatch_are_identical(
     model: Any,
 ) -> None:
@@ -841,6 +842,39 @@ def test_mcc2_scalar_ordinary_and_continuation_dispatch_are_identical(
         (ordinary.sources, continuation.sources),
     ):
         assert jnp.array_equal(ordinary_arr, continuation_arr)
+
+
+def test_mcc2_scalar_ordinary_and_continuation_dispatch_within_fma_bound(
+    model: Any,
+) -> None:
+    """Cross-backend FMA bound between multi-step scan and single-step continuation HLOs."""
+    runtime = hdp_runtime(
+        noise_scale=0.2,
+        rho_passive=0.1,
+        hdp_rule="hebbian_product",
+    )
+    ordinary = jtfne.simulate(
+        model,
+        duration_ms=2.0,
+        dt_ms=0.5,
+        seed=17,
+        runtime=runtime,
+        record_sources=True,
+        record_fields=False,
+    )
+    continuation, _ = jtfne.simulate(
+        model,
+        duration_ms=2.0,
+        dt_ms=0.5,
+        seed=17,
+        runtime=runtime,
+        record_sources=True,
+        record_fields=False,
+        return_state=True,
+    )
+    assert np.array_equal(np.asarray(ordinary.spikes), np.asarray(continuation.spikes))
+    np.testing.assert_allclose(np.asarray(ordinary.V_m), np.asarray(continuation.V_m), rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(np.asarray(ordinary.sources), np.asarray(continuation.sources), rtol=1e-5, atol=1e-5)
 
 
 def test_mcc2_vector_h_batch_dispatch_forwards_configuration(

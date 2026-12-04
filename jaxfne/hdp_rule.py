@@ -16,10 +16,11 @@ from collections.abc import Mapping as _Mapping
 from collections.abc import Sequence as _Sequence
 from dataclasses import dataclass, field
 import enum
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Optional
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from ._hdp_adaptive import (
     bind_theta_to_plant as bind_theta_to_plant,
@@ -119,6 +120,7 @@ class HDPRuleContext:
     # path; rules must fall back to ``spikes[pre]`` so zero-delay
     # qualification stays bit-exact.
     pre_sp: jnp.ndarray | None = None
+    dt_ms: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -549,8 +551,24 @@ _TRACE_A_MINUS = 0.00525
 _TRACE_H_BOUNDS = (0.0, 1000000.0)
 
 
-def _trace_decay_dH(H: jnp.ndarray, spikes: jnp.ndarray, dt: jnp.ndarray, tau: float) -> jnp.ndarray:
-    decay = jnp.exp(-dt / jnp.asarray(tau, dtype=H.dtype))
+def _trace_decay_dH(
+    H: jnp.ndarray,
+    spikes: jnp.ndarray,
+    dt: jnp.ndarray,
+    tau: float,
+    dt_ms: Optional[float] = None,
+) -> jnp.ndarray:
+    if dt_ms is not None:
+        np_dtype = np.dtype(jnp.dtype(H.dtype))
+        try:
+            decay = jnp.asarray(
+                np.exp(-np.asarray(dt_ms, dtype=np_dtype) / np.asarray(tau, dtype=np_dtype)),
+                dtype=H.dtype,
+            )
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
+            decay = jnp.exp(-dt / jnp.asarray(tau, dtype=H.dtype))
+    else:
+        decay = jnp.exp(-dt / jnp.asarray(tau, dtype=H.dtype))
     return (decay * (H + spikes) - H) / jnp.maximum(dt, jnp.asarray(1e-9, dtype=H.dtype))
 
 
@@ -558,7 +576,7 @@ def _trace_ltp_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     tau = float(ctx.rule_params.get("tau_plus", _TRACE_TAU_PLUS))
     a = jnp.asarray(ctx.rule_params.get("A_plus", _TRACE_A_PLUS), dtype=ctx.H.dtype)
     dt_safe = jnp.maximum(ctx.dt, jnp.asarray(1e-9, dtype=ctx.H.dtype))
-    dH = _trace_decay_dH(ctx.H, ctx.spikes, ctx.dt, tau)
+    dH = _trace_decay_dH(ctx.H, ctx.spikes, ctx.dt, tau, dt_ms=ctx.dt_ms)
     dw = a * ctx.H[ctx.pre] * ctx.spikes[ctx.post] / dt_safe
     return HDPRuleUpdate(dH=dH, d_theta={"edge_weight": dw})
 
@@ -580,7 +598,7 @@ def _trace_ltd_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     tau = float(ctx.rule_params.get("tau_minus", _TRACE_TAU_MINUS))
     a = jnp.asarray(ctx.rule_params.get("A_minus", _TRACE_A_MINUS), dtype=ctx.H.dtype)
     dt_safe = jnp.maximum(ctx.dt, jnp.asarray(1e-9, dtype=ctx.H.dtype))
-    dH = _trace_decay_dH(ctx.H, ctx.spikes, ctx.dt, tau)
+    dH = _trace_decay_dH(ctx.H, ctx.spikes, ctx.dt, tau, dt_ms=ctx.dt_ms)
     pre_sp = ctx.pre_sp if ctx.pre_sp is not None else ctx.spikes[ctx.pre]
     dw = -a * ctx.H[ctx.post] * pre_sp / dt_safe
     return HDPRuleUpdate(dH=dH, d_theta={"edge_weight": dw})
@@ -608,8 +626,8 @@ def _trace_stdp_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     post_trace = ctx.H[..., 1]
     dH = jnp.stack(
         [
-            _trace_decay_dH(pre_trace, ctx.spikes, ctx.dt, tau_p),
-            _trace_decay_dH(post_trace, ctx.spikes, ctx.dt, tau_m),
+            _trace_decay_dH(pre_trace, ctx.spikes, ctx.dt, tau_p, dt_ms=ctx.dt_ms),
+            _trace_decay_dH(post_trace, ctx.spikes, ctx.dt, tau_m, dt_ms=ctx.dt_ms),
         ],
         axis=-1,
     )

@@ -114,6 +114,7 @@ def test_field_probes_run_finite_on_ensemble():
 
 
 @DARWIN_SKIP
+@pytest.mark.recorded_on("cpu")
 def test_continuation_matches_continuous_and_solo():
     m1, m2 = _col("V1", N1, 0), _col("V2", N2, 1)
     ens = jtfne.connect(m1, m2, namespace=("A", "B"))
@@ -124,6 +125,23 @@ def test_continuation_matches_continuous_and_solo():
     assert np.array_equal(np.asarray(full.V_m), cat)
     solo0 = _sim(m1, jtfne.ensemble_member_seed(SEED, 0, 2))
     assert np.array_equal(np.asarray(full.V_m)[:, :N1], np.asarray(solo0.V_m))
+
+
+@DARWIN_SKIP
+def test_continuation_matches_continuous_and_solo_within_fma_bound():
+    """Cross-backend FMA bound between multi-step scan and single-step continuation HLOs."""
+    m1, m2 = _col("V1", N1, 0), _col("V2", N2, 1)
+    ens = jtfne.connect(m1, m2, namespace=("A", "B"))
+    full = _sim(ens, SEED)
+    seg1, st = jtfne.simulate(ens, duration_ms=20.0, dt_ms=DT_MS, seed=SEED, return_state=True)
+    seg2 = jtfne.simulate(ens, duration_ms=20.0, dt_ms=DT_MS, seed=SEED, continuation=st)
+    cat_v = np.concatenate([np.asarray(seg1.V_m), np.asarray(seg2.V_m)], axis=0)
+    cat_s = np.concatenate([np.asarray(seg1.spikes), np.asarray(seg2.spikes)], axis=0)
+    assert np.array_equal(np.asarray(full.spikes), cat_s)
+    np.testing.assert_allclose(np.asarray(full.V_m), cat_v, rtol=1e-5, atol=1e-5)
+    solo0 = _sim(m1, jtfne.ensemble_member_seed(SEED, 0, 2))
+    assert np.array_equal(np.asarray(full.spikes)[:, :N1], np.asarray(solo0.spikes))
+    np.testing.assert_allclose(np.asarray(full.V_m)[:, :N1], np.asarray(solo0.V_m), rtol=1e-5, atol=1e-5)
 
 
 def test_hdp_engages_on_ensemble():

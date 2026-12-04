@@ -2114,8 +2114,8 @@ def simulate_adex_hdp_registered(
     AdEx notes: the family has no recovery variable, so the rule context
     carries a zero ``u`` coordinate; the current sign lives in the receptor
     reversal, so every edge updates by magnitude and ``exc_mask`` is
-    ``None``. Only ``edge_weight`` rules run here: a rule declaring any
-    other target (e.g. ``drive_bias``) is refused naming the rule. Unknown
+    ``None``. Supports ``edge_weight`` and ``drive_bias`` (``I_bias_pA = C_pF * bias``);
+    rules declaring any other target are refused naming the rule. Unknown
     ``hdp_rule`` names and unconsumed ``hdp_rule_params`` keys fail closed.
     Identity rule params (e.g. ``synthetic_presyn_gain`` defaults) leave the
     ``simulate_adex`` outputs bit-identical provided baseline ``|w|`` lies
@@ -2140,7 +2140,7 @@ def simulate_adex_hdp_registered(
     seed is refused by name.
     ``record_w_trace`` records per-step ``|w|``. Returns the
     :func:`simulate_adex` dict plus ``H_final``, ``w_final_nS``,
-    ``aux_final``, ``H_trace``, ``w_trace_nS`` (when recorded),
+    ``aux_final``, ``b_final``, ``H_trace``, ``w_trace_nS`` (when recorded),
     ``hdp_rule`` and ``hdp_rule_registered``.
 
     ``state`` resumes a run from a state ``return_state=True`` returned:

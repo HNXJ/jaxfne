@@ -1361,7 +1361,9 @@ def _simulate_edge_recurrent_izhikevich_delayed(
     record_edge_current: bool = False,
     record_current_trace: bool = False,
     record_u_trace: bool = False,
-) -> tuple[jax.Array, jax.Array, jax.Array, dict[str, jax.Array]]:
+    record_v: bool = True,
+    record_sources: bool = True,
+) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
     """Finite edge-delay recurrent kernel (Protocol D).
 
     Memory: ``O(N * D_max)`` spike-history ring per neuron plus ``O(E)`` synaptic
@@ -1458,6 +1460,10 @@ def _simulate_edge_recurrent_izhikevich_delayed(
                 int(n_steps), dtype=jnp.int32
             )
 
+    if not isinstance(record_v, bool):
+        raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
+    if not isinstance(record_sources, bool):
+        raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
     record_traces = record_edge_current or record_current_trace or record_u_trace
     has_schedule = drive_schedule is not None
     if has_schedule:
@@ -1487,19 +1493,30 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         syn_next = syn_state * decay + presyn
         slot = jnp.mod(t_idx, bufsize)
         spike_hist_next = spike_hist.at[slot].set(spikes)
-        source_proxy = _source_proxy_from_components(
-            current_native, spikes, source_scale, dtype=jdtype
-        )
-        ys = (v_reset, spikes, source_proxy, presyn)
+        ys: tuple[Any, ...] = (spikes, presyn)
+        if record_v:
+            ys = ys + (v_reset,)
+        if record_sources:
+            source_proxy = _source_proxy_from_components(
+                current_native, spikes, source_scale, dtype=jdtype
+            )
+            ys = ys + (source_proxy,)
         if record_traces:
             ys = ys + (edge_current, current_native, u_reset)
         return (v_reset, u_reset, spikes, syn_next, spike_hist_next), ys
 
     xs = (step_indices, sched, bulk_noise) if has_schedule else (step_indices, bulk_noise)
     final, ys = jax.lax.scan(step_delayed, init, xs=xs)
-    voltages, spikes, sources, presyn_trace = ys[:4]
+    spikes, presyn_trace = ys[0], ys[1]
+    _idx = 2
+    voltages = ys[_idx] if record_v else None
+    if record_v:
+        _idx += 1
+    sources = ys[_idx] if record_sources else None
+    if record_sources:
+        _idx += 1
     if record_traces:
-        edge_current_trace, current_trace, u_trace = ys[4:]
+        edge_current_trace, current_trace, u_trace = ys[_idx:]
 
     final_state = {
         "v": final[0],
@@ -1538,7 +1555,9 @@ def simulate_edge_recurrent_izhikevich(
     record_edge_current: bool = False,
     record_current_trace: bool = False,
     record_u_trace: bool = False,
-) -> tuple[jax.Array, jax.Array, jax.Array, dict[str, jax.Array]]:
+    record_v: bool = True,
+    record_sources: bool = True,
+) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
     """Simulate reduced Izhikevich emitters with sparse recurrent synapses.
 
     Cell model: Izhikevich (2003), Eqs. 1-3, doi:10.1109/TNN.2003.820440, one
@@ -1597,6 +1616,8 @@ def simulate_edge_recurrent_izhikevich(
             record_edge_current=record_edge_current,
             record_current_trace=record_current_trace,
             record_u_trace=record_u_trace,
+            record_v=record_v,
+            record_sources=record_sources,
         )
 
     jdtype = _dtype_from_policy(dtype)
@@ -1660,69 +1681,54 @@ def simulate_edge_recurrent_izhikevich(
     else:
         sched = drive_schedule.astype(jdtype)
 
-    if record_edge_current or record_current_trace or record_u_trace:
+    if not isinstance(record_v, bool):
+        raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
+    if not isinstance(record_sources, bool):
+        raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
+    record_traces = record_edge_current or record_current_trace or record_u_trace
 
-        def step(carry, xs_t):
-            """Documented public function `step`."""
-            sched_t, noise_t = xs_t
-            v, u, prev_spikes, syn_state = carry
-            edge_current = weight * syn_state
-            syn = _segment_sum(edge_current, post, n_neurons)
-            current_native = drive + sched_t + syn + noise_coef * noise_t
-            dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-            v_next = v + dt * dv
-            u_next = u + dt * du
+    def step(carry, xs_t):
+        """Documented public function `step`."""
+        sched_t, noise_t = xs_t
+        v, u, prev_spikes, syn_state = carry
+        edge_current = weight * syn_state
+        syn = _segment_sum(edge_current, post, n_neurons)
+        current_native = drive + sched_t + syn + noise_coef * noise_t
+        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
+        v_next = v + dt * dv
+        u_next = u + dt * du
 
-            # Apply silence_mask
-            v_next = jnp.where(s_mask > 0.5, v_next, c)
-            spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-            spikes = spikes_bool.astype(jdtype)
+        # Apply silence_mask
+        v_next = jnp.where(s_mask > 0.5, v_next, c)
+        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
 
-            v_reset = jnp.where(spikes_bool, c, v_next)
-            u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-            syn_next = syn_state * decay + spikes[pre]
+        v_reset = jnp.where(spikes_bool, c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+        syn_next = syn_state * decay + spikes[pre]
+        ys: tuple[Any, ...] = (spikes,)
+        if record_v:
+            ys = ys + (v_reset,)
+        if record_sources:
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
             )
-            return (v_reset, u_reset, spikes, syn_next), (
-                v_reset,
-                spikes,
-                source_proxy,
-                edge_current,
-                current_native,
-                u_reset,
-            )
+            ys = ys + (source_proxy,)
+        if record_traces:
+            ys = ys + (edge_current, current_native, u_reset)
+        return (v_reset, u_reset, spikes, syn_next), ys
 
-        final, (voltages, spikes, sources, edge_current_trace, current_trace, u_trace) = (
-            jax.lax.scan(step, init, xs=(sched, bulk_noise))
-        )
-    else:
-
-        def step(carry, xs_t):
-            """Documented public function `step`."""
-            sched_t, noise_t = xs_t
-            v, u, prev_spikes, syn_state = carry
-            edge_current = weight * syn_state
-            syn = _segment_sum(edge_current, post, n_neurons)
-            current_native = drive + sched_t + syn + noise_coef * noise_t
-            dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-            v_next = v + dt * dv
-            u_next = u + dt * du
-
-            # Apply silence_mask
-            v_next = jnp.where(s_mask > 0.5, v_next, c)
-            spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-            spikes = spikes_bool.astype(jdtype)
-
-            v_reset = jnp.where(spikes_bool, c, v_next)
-            u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-            syn_next = syn_state * decay + spikes[pre]
-            source_proxy = _source_proxy_from_components(
-                current_native, spikes, source_scale, dtype=jdtype
-            )
-            return (v_reset, u_reset, spikes, syn_next), (v_reset, spikes, source_proxy)
-
-        final, (voltages, spikes, sources) = jax.lax.scan(step, init, xs=(sched, bulk_noise))
+    final, ys = jax.lax.scan(step, init, xs=(sched, bulk_noise))
+    spikes = ys[0]
+    _idx = 1
+    voltages = ys[_idx] if record_v else None
+    if record_v:
+        _idx += 1
+    sources = ys[_idx] if record_sources else None
+    if record_sources:
+        _idx += 1
+    if record_traces:
+        edge_current_trace, current_trace, u_trace = ys[_idx:]
 
     final_state = {
         "v": final[0],

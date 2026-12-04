@@ -150,12 +150,30 @@ def _check_dt_ms(dt_ms: float) -> float:
     return v
 
 
+def _check_dt_ms_jax(dt_ms: Any) -> None:
+    """Tracer-safe dt_ms check for pure-JAX step functions (rejects bool, <=0, non-finite)."""
+    if isinstance(dt_ms, (bool, np.bool_)):
+        raise ValueError(f"dt_ms must be a finite number > 0 in ms; got {dt_ms!r}")
+    try:
+        arr = np.asarray(jax.device_get(dt_ms))
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
+        return
+    if arr.dtype == np.bool_:
+        raise ValueError(f"dt_ms must be a finite number > 0 in ms; got bool {dt_ms!r}")
+    arr_f = np.asarray(arr, dtype=np.float64)
+    if arr_f.ndim != 0 or not bool(np.isfinite(arr_f)) or float(arr_f) <= 0.0:
+        raise ValueError(f"dt_ms must be > 0 and finite, got {dt_ms!r}")
+
+
 def _check_tau_m_col(tau_m_ms: Any) -> None:
     """Validate concrete tau_m_ms array > 0 and finite (no-op under JAX trace)."""
     try:
-        arr = np.asarray(jax.device_get(tau_m_ms), dtype=np.float64)
+        raw = np.asarray(jax.device_get(tau_m_ms))
     except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
         return
+    if raw.dtype == np.bool_:
+        raise ValueError("params tau_m_ms must be finite and > 0 in ms (got bool)")
+    arr = np.asarray(raw, dtype=np.float64)
     if not bool(np.all(np.isfinite(arr))) or bool((arr <= 0.0).any()):
         raise ValueError("params tau_m_ms must be finite and > 0 in ms")
 
@@ -271,7 +289,7 @@ def _cascade_step(state, I_tot, Kn, t_ms, params: LIFParams, dt_ms: float,
     is bounded by that evidence, not universal). Pure ``jax.numpy``;
     dtype follows the inputs.
     """
-    _check_dt_ms(dt_ms)
+    _check_dt_ms_jax(dt_ms)
     V, A, t_last = state
     p = params
     _check_tau_m_col(p.tau_m_ms)
@@ -387,7 +405,7 @@ def lif_step(state, I_mV, n_arr, t_ms, params: LIFParams, dt_ms: float,
     Returns ``((V, A, t_last), spk)`` with boolean spike vector ``spk``. Pure
     ``jax.numpy``; dtype follows the inputs.
     """
-    _check_dt_ms(dt_ms)
+    _check_dt_ms_jax(dt_ms)
     V, A, t_last = state
     p = params
     _check_tau_m_col(p.tau_m_ms)

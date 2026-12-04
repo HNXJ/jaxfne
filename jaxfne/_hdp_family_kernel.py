@@ -24,8 +24,8 @@ Families and their plastic targets:
   reference implementation and is intentionally left as is.
 - ``"adex"``: conductance synapses with plastic ``|w|`` (weight magnitude
   in nS; the current sign lives in the receptor reversal, not the weight);
-  supports ``edge_weight`` only. A rule whose descriptor needs anything else
-  (e.g. ``drive_bias``) is refused by name via
+  supports ``edge_weight`` and ``drive_bias`` (``I_bias_pA = C_pF * b``).
+  A rule whose descriptor needs anything else is refused by name via
   :func:`check_rule_family_support`.
 - ``"lif"``: PCL current-based LIF on a signed edge list; supports
   ``edge_weight`` (sign-preserving magnitude, as on ``"izhikevich"``) and

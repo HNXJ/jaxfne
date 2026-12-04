@@ -2535,7 +2535,9 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
                 "Simulation(source_feedback=...)"
             )
-        if any(k in hp for k in ("with_hdp_initial_state", "hdp_initial_H", "hdp_initial_w")):
+        if any(k in self.params for k in ("hdp_initial_H", "hdp_initial_w")) or any(
+            k in hp for k in ("with_hdp_initial_state", "hdp_initial_H", "hdp_initial_w")
+        ):
             raise ValueError(
                 "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
                 "with_hdp_initial_state / hdp_initial_*"
@@ -4191,11 +4193,6 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
         )
     _refuse_surrogate(runtime_cfg, "simulate_adex_seed_batch")
     _refuse_event_delivery(runtime_cfg, "simulate_adex_seed_batch")
-    if runtime_cfg.enable_hdp:
-        raise ValueError(
-            "simulate_adex_seed_batch is not realized for plasticity on the adex family: "
-            "enable_hdp would be silently ignored; leave enable_hdp False"
-        )
     for _unconsumed_field in ("silence", "replace", "edge_gain", "source_feedback", "ablation"):
         if getattr(sim, _unconsumed_field) is not None:
             raise ValueError(
