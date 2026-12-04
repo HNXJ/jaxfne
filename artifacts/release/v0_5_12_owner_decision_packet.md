@@ -1,6 +1,6 @@
 # JaxFNE 0.5.12 — Consolidated Owner-Decision Packet
 
-Prepared after `v0.5.11` publication (`b6af88d5` / `main` `f76c9e00`), updated under Block `B-2026-12-03-4` (`dev@236ef997`, `8/100`), and refreshed after autonomous Block `B-2026-12-03-5` (`28/100` verified: `P-055` `FIXED`, `P-053` `CLOSED — NOT_REPRODUCED`, `C02`, `C03` OOM, `G01`/`G02`/`G05`, `G03` HH). All consequential rubric, unit, lag, tolerance, GPU-acceptance, confirmatory-protocol, and public-positioning rulings remain consolidated here for Hamm (`S0`, `E1–E5`, `G1–G4`, `S1–S4`). **No release authorization is requested or implied for `0.5.12`.**
+Prepared after `v0.5.11` publication (`b6af88d5` / `main` `f76c9e00`), updated under Block `B-2026-12-03-4` (`dev@236ef997`, `8/100`), Block `B-2026-12-03-5` (`e807d23e`, `28/100`), and Block `B-2026-12-03-6` (`44/100` verified: `S0` Pick A + `E1–E5` Pick A executed under Hamm's standing autonomous PREE+GDSS authorization, `broad` `9,418` passed / `0` failed). Remaining owner-reserved items: **`S2`** (`T-90`/`P-056` `S08` empirical column inputs), **`pynwb_compat.py`** disposition (`fact_stack.md:43`), and **`R8`** Stage B release actions (`main`, tag, Release, PyPI). **No release authorization is requested or implied for `0.5.12`.**
 
 Supporting campaign & technical specs (`artifacts/programme/design/plans/v0512/`):
 - [campaign_0512_plan.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/campaign_0512_plan.md) (reconciled `A–H`: `20/15/15/10/10/10/10/10 = 100`, `25%` perf+GDSS, Hard Gates `R1–R8`, ready vs owner-gated DAG)

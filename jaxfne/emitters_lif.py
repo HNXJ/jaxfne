@@ -126,6 +126,40 @@ def _check_tau_syn_ms(value: float, *, label: str) -> float:
     return v
 
 
+def _check_tau_m_ms(value: float, *, label: str) -> float:
+    """Membrane time constant in ms: finite, real (non-bool), and > 0."""
+    if not is_real_scalar(value):
+        raise ValueError(
+            f"{label} tau_m_ms must be a finite number > 0 in ms; got {value!r}"
+        )
+    v = float(value)
+    if not math.isfinite(v) or v <= 0.0:
+        raise ValueError(
+            f"{label} tau_m_ms must be a finite number > 0 in ms; got {value!r}"
+        )
+    return v
+
+
+def _check_dt_ms(dt_ms: float) -> float:
+    """Step size in ms: finite, real (non-bool), and > 0."""
+    if not is_real_scalar(dt_ms):
+        raise ValueError(f"dt_ms must be a finite number > 0 in ms; got {dt_ms!r}")
+    v = float(dt_ms)
+    if not math.isfinite(v) or v <= 0.0:
+        raise ValueError(f"dt_ms must be > 0 and finite, got {dt_ms!r}")
+    return v
+
+
+def _check_tau_m_col(tau_m_ms: Any) -> None:
+    """Validate concrete tau_m_ms array > 0 and finite (no-op under JAX trace)."""
+    try:
+        arr = np.asarray(jax.device_get(tau_m_ms), dtype=np.float64)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+        return
+    if not bool(np.all(np.isfinite(arr))) or bool((arr <= 0.0).any()):
+        raise ValueError("params tau_m_ms must be finite and > 0 in ms")
+
+
 def make_lif_params(
     labels: Sequence[str],
     overrides: Mapping[str, Mapping[str, float]] | None = None,
@@ -166,6 +200,11 @@ def make_lif_params(
         if "tau_syn_ms" in fields:
             _check_tau_syn_ms(
                 fields["tau_syn_ms"],
+                label=f"lif_overrides[{ctype!r}]",
+            )
+        if "tau_m_ms" in fields:
+            _check_tau_m_ms(
+                fields["tau_m_ms"],
                 label=f"lif_overrides[{ctype!r}]",
             )
     columns = {}
@@ -232,8 +271,10 @@ def _cascade_step(state, I_tot, Kn, t_ms, params: LIFParams, dt_ms: float,
     is bounded by that evidence, not universal). Pure ``jax.numpy``;
     dtype follows the inputs.
     """
+    _check_dt_ms(dt_ms)
     V, A, t_last = state
     p = params
+    _check_tau_m_col(p.tau_m_ms)
     G = int(members_j.shape[0])
     D = int(members_j.shape[1])
     loc = jnp.arange(D, dtype=jnp.int32)
@@ -346,10 +387,10 @@ def lif_step(state, I_mV, n_arr, t_ms, params: LIFParams, dt_ms: float,
     Returns ``((V, A, t_last), spk)`` with boolean spike vector ``spk``. Pure
     ``jax.numpy``; dtype follows the inputs.
     """
-    if not dt_ms > 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms!r}")
+    _check_dt_ms(dt_ms)
     V, A, t_last = state
     p = params
+    _check_tau_m_col(p.tau_m_ms)
     Vd = V * jnp.exp(-dt_ms / p.tau_m_ms)
     Ad = A * jnp.exp(-dt_ms / p.tau_sra_ms)
     has = t_last > HAS_SPIKED
@@ -545,6 +586,8 @@ def lif_network_params_from_labels(
             _check_t_ref_ms(fields["t_ref_ms"], label=f"lif_overrides[{lab!r}]")
         if "tau_syn_ms" in fields:
             _check_tau_syn_ms(fields["tau_syn_ms"], label=f"lif_overrides[{lab!r}]")
+        if "tau_m_ms" in fields:
+            _check_tau_m_ms(fields["tau_m_ms"], label=f"lif_overrides[{lab!r}]")
     columns: dict[str, list[float]] = {f: [] for f in _PARAM_FIELDS}
     drive: list[float] = []
     sign: list[float] = []
@@ -2748,8 +2791,8 @@ def simulate_lif_edge(
     """
     if not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
         raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
-    if not dt_ms > 0:
-        raise ValueError(f"dt_ms must be > 0, got {dt_ms!r}")
+    _check_dt_ms(dt_ms)
+    _check_tau_m_col(params.tau_m_ms)
     try:
         t0 = float(t0_ms)
     except (TypeError, ValueError):
@@ -3134,6 +3177,15 @@ def simulate_lif_edge(
     except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
         _need_n_net = True
 
+    if use_b:
+        try:
+            _tau_np = np.asarray(jax.device_get(params.tau_m_ms), dtype=np.float64)
+            _zoh_np = -_tau_np * np.expm1(-float(dt_ms) / _tau_np)
+            zoh_scale = jnp.asarray(_zoh_np, dtype=dtype)
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+            _tau_j = params.tau_m_ms.astype(dtype)
+            zoh_scale = -_tau_j * jnp.expm1(-dt / _tau_j)
+
     def body(carry, I_t):
         V, A, t_last, w, H, aux, bias, ring, prev_spk, t_idx, g = carry
         t = t0 + t_idx * float(dt_ms)
@@ -3160,7 +3212,7 @@ def simulate_lif_edge(
         if F_arr is not None:
             n_net = n_net + F_arr[li]
         if use_b:
-            I_tot = I_tot + bias
+            I_tot = I_tot + zoh_scale * bias
         if use_cascade:
             (V_n, A_n, t_n), spk = _cascade_step(
                 (V, A, t_last), I_tot, n_net, t, params, float(dt_ms),

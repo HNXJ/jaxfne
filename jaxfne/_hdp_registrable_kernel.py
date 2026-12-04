@@ -393,11 +393,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             v_next = jnp.where(s_mask > 0.5, v_next, c)
             spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
             spikes = spikes_bool.astype(jdtype)
-            H_next, w_next, aux_next, b_next = _apply_rule(
-                H, aux, bias, v, u, spikes, prev_spikes, syn_state, w, None, rkey_t
-            )
             v_reset = jnp.where(spikes_bool, c, v_next)
             u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+            H_next, w_next, aux_next, b_next = _apply_rule(
+                H, aux, bias, v_reset, u_reset, spikes, prev_spikes, syn_state, w, None, rkey_t
+            )
             syn_next = syn_state * decay + spikes[pre]
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
@@ -432,11 +432,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             v_next = jnp.where(s_mask > 0.5, v_next, c)
             spikes_bool = ((v_next >= 30.0) | forced_t) & (s_mask > 0.5)
             spikes = spikes_bool.astype(jdtype)
-            H_next, w_next, aux_next, b_next = _apply_rule(
-                H, aux, bias, v, u, spikes, prev_spikes, syn_state, w, None, rkey_t
-            )
             v_reset = jnp.where(spikes_bool, c, v_next)
             u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+            H_next, w_next, aux_next, b_next = _apply_rule(
+                H, aux, bias, v_reset, u_reset, spikes, prev_spikes, syn_state, w, None, rkey_t
+            )
             syn_next = syn_state * decay + spikes[pre]
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
@@ -572,11 +572,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
         spikes = spikes_bool.astype(jdtype)
         presyn = _delayed_presynaptic_spikes(spikes, spike_hist, t_idx, pre, delay_steps_arr)
-        H_next, w_next, aux_next, b_next = _apply_rule(
-            H, aux, bias, v, u, spikes, prev_spikes, syn_state, w, presyn, rkey_t
-        )
         v_reset = jnp.where(spikes_bool, c, v_next)
         u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+        H_next, w_next, aux_next, b_next = _apply_rule(
+            H, aux, bias, v_reset, u_reset, spikes, prev_spikes, syn_state, w, presyn, rkey_t
+        )
         syn_next = syn_state * decay + presyn
         slot = jnp.mod(t_idx, bufsize)
         spike_hist_next = spike_hist.at[slot].set(spikes)
@@ -613,11 +613,11 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         spikes_bool = ((v_next >= 30.0) | forced_t) & (s_mask > 0.5)
         spikes = spikes_bool.astype(jdtype)
         presyn = _delayed_presynaptic_spikes(spikes, spike_hist, t_idx, pre, delay_steps_arr)
-        H_next, w_next, aux_next, b_next = _apply_rule(
-            H, aux, bias, v, u, spikes, prev_spikes, syn_state, w, presyn, rkey_t
-        )
         v_reset = jnp.where(spikes_bool, c, v_next)
         u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+        H_next, w_next, aux_next, b_next = _apply_rule(
+            H, aux, bias, v_reset, u_reset, spikes, prev_spikes, syn_state, w, presyn, rkey_t
+        )
         syn_next = syn_state * decay + presyn
         slot = jnp.mod(t_idx, bufsize)
         spike_hist_next = spike_hist.at[slot].set(spikes)

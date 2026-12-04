@@ -116,6 +116,10 @@ def apply_lif_triple_param_overrides(
                 from .emitters_lif import _check_tau_syn_ms as _check_tsyn
 
                 _check_tsyn(value, label=f"param_overrides[{key!r}]")
+            if field == "tau_m_ms":
+                from .emitters_lif import _check_tau_m_ms as _check_taum
+
+                _check_taum(value, label=f"param_overrides[{key!r}]")
             if (
                 not is_real_scalar(value)
                 or not math.isfinite(value)

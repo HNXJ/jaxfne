@@ -49,6 +49,8 @@ ADEX_CONSUMED = (
     ("RuntimeConfig", "n_steps"),
     # edge_delivery selects the kernel's delayed-edge sum (simulate_adex(edge_delivery=)).
     ("RuntimeConfig", "edge_delivery"),
+    ("RuntimeConfig", "enable_hdp"),
+    ("RuntimeConfig", "hdp_params", "**"),
     # network(): name labels the run (signals.metadata["network"]); n and cell_types set the
     # population; connectivity(edge_seed=) is copied onto the first network.
     ("Configuration", "networks", "*", "name"),

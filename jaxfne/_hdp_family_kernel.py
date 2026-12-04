@@ -59,12 +59,13 @@ FAMILY_IZHIKEVICH = "izhikevich"
 FAMILY_ADEX = "adex"
 FAMILY_LIF = "lif"
 
-#: Plastic targets each family integrates. AdEx keeps magnitude semantics on
-#: conductance weights; intrinsic-excitability bias is an Izhikevich-only
-#: coordinate, so a ``drive_bias`` rule on AdEx is refused by name.
+#: Plastic/coupling targets each family integrates:
+#: - Izhikevich: ``edge_weight`` and ``drive_bias`` (mV/ms in dv/dt).
+#: - AdEx: ``edge_weight`` (nS) and ``drive_bias`` (mV/ms -> C_pF * b in pA).
+#: - LIF: ``edge_weight`` and ``drive_bias`` (mV/ms -> ZOH expm1 in mV).
 FAMILY_THETA_SUPPORT: dict[str, tuple[str, ...]] = {
     FAMILY_IZHIKEVICH: ("edge_weight", "drive_bias"),
-    FAMILY_ADEX: ("edge_weight",),
+    FAMILY_ADEX: ("edge_weight", "drive_bias"),
     FAMILY_LIF: ("edge_weight", "drive_bias"),
 }
 

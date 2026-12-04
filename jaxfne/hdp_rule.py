@@ -84,7 +84,13 @@ _KNOWN_THETA_TARGETS = ("edge_weight", "drive_bias")
 
 @dataclass(frozen=True)
 class HDPRuleContext:
-    """Per-step inputs presented to a registered rule."""
+    """Per-step inputs presented to a registered rule.
+
+    All supported emitter families (LIF, Izhikevich, AdEx) present post-step,
+    post-reset membrane/recovery state ``(v, u)`` after advancing step ``t``.
+    For jump-tracked ``drive_bias`` rules, exact 1-step causal feedback
+    ``b_t = Phi_{t-1}`` requires matching initial state ``b_init == aux_init``.
+    """
 
     H: jnp.ndarray
     aux: jnp.ndarray

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2623 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2639 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -518,6 +518,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Simulation(source_feedback=...) is not realized for emitter family '{...}': source_feedback records ` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized for emitter family 'adex': the route ha` |
 | `ValueError` | `simulate(paradigm=...) is not realized for emitter family 'adex': the route has no input current, so` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize edge_delivery='event'` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize delay-0 edges / intra_step_` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize multi-entry poisson_drive l` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize grouped poisson_drive rate_` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize same-step poisson_drive (ex` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize Simulation(silence=..., rep` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize Simulation(source_feedback=` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize with_hdp_initial_state / hd` |
+| `ValueError` | `hdp_params keys {...} are not consumed on emitter family 'adex' (consumed: {...}); leave them unset` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' needs a registered hdp_rule; got hdp_rule={.` |
 | `ValueError` | `intra-step fixed point reached its cap intra_step_rounds={...} with {...} undelivered same-step spik` |
 | `ValueError` | `simulate() is not realized for a multi-compartment hh model: run jaxfne.emitters_hh.simulate_hh with` |
 | `ValueError` | `simulate() is not realized for plasticity on the hh family: enable_hdp would be silently ignored; ru` |
@@ -572,6 +582,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `RuntimeConfig(jit=False) is not realized on {...}: seed-batch routes execute compiled jax.jit(lax.ma` |
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
 | `ValueError` | `simulate_adex_seed_batch does not consume Simulation.seed (got {...}); per-member seeds ride poisson` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) is not realized on simulate_adex_seed_batch: leave enable_hdp False` |
 | `ValueError` | `simulate_adex_seed_batch is not realized for plasticity on the adex family: enable_hdp would be sile` |
 | `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
@@ -1242,6 +1253,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `n_steps must be a positive integer, got {...}` |
 | `ValueError` | `dt_ms must be > 0, got {...}` |
 | `ValueError` | `edge_delivery must be one of {...}, got {...}` |
+| `ValueError` | `params.C_pF must be finite and > 0 with shape ({...},)` |
 | `ValueError` | `spike_out_onset_step without spike_out_mask is not realized: got onset {...} with no mask -- pass bo` |
 | `ValueError` | `spike_out_mask must be a bool array of shape ({...},); got dtype {...}` |
 | `ValueError` | `spike_out_mask must be a bool array of shape ({...},); got shape {...}` |
@@ -1286,6 +1298,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `decay must be 'exp' or 'euler', got {...}` |
 | `ValueError` | `n_steps must be a positive integer, got {...}` |
 | `ValueError` | `dt_ms must be > 0, got {...}` |
+| `ValueError` | `params.C_pF must be finite and > 0 with shape ({...},)` |
 | `ValueError` | `spike_out_mask/spike_replace_mask is not realized for the HDP kernel simulate_adex_hdp_registered: s` |
 | `ValueError` | `edge_gain_mask/edge_gain_schedule is not realized for the HDP kernel simulate_adex_hdp_registered: g` |
 | `ValueError` | `source_feedback is not realized for the HDP kernel simulate_adex_hdp_registered: pass source_feedbac` |
@@ -1460,11 +1473,15 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} t_ref_ms must be a finite number >= 0 in ms; got {...}` |
 | `ValueError` | `{...} tau_syn_ms must be a finite number > 0 in ms; got {...}` |
 | `ValueError` | `{...} tau_syn_ms must be a finite number > 0 in ms; got {...}` |
+| `ValueError` | `{...} tau_m_ms must be a finite number > 0 in ms; got {...}` |
+| `ValueError` | `{...} tau_m_ms must be a finite number > 0 in ms; got {...}` |
+| `ValueError` | `dt_ms must be a finite number > 0 in ms; got {...}` |
+| `ValueError` | `dt_ms must be > 0 and finite, got {...}` |
+| `ValueError` | `params tau_m_ms must be finite and > 0 in ms` |
 | `ValueError` | `unknown LIF cell type {...}; expected one of {...}` |
 | `ValueError` | `overrides name unknown LIF cell type {...}; expected one of {...}` |
 | `ValueError` | `overrides name cell type {...}, which is not in labels {...}` |
 | `ValueError` | `unknown LIF parameter field {...} for cell type {...}; expected one of {...}` |
-| `ValueError` | `dt_ms must be > 0, got {...}` |
 | `ValueError` | `cap_groups is set but cap_rounds is None; groups only scope a declared local-inhibition cap` |
 | `ValueError` | `local_inhibition order must be one of {...}; got {...}` |
 | `ValueError` | `cap_groups must have shape ({...},); got {...}` |
@@ -1592,7 +1609,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `dt_ms must resolve to whole microseconds under resolution 'event_scan'; got {...}` |
 | `ValueError` | `t0_ms must resolve to whole microseconds under resolution 'event_scan'; got {...}` |
 | `ValueError` | `n_steps must be a positive integer, got {...}` |
-| `ValueError` | `dt_ms must be > 0, got {...}` |
 | `ValueError` | `t0_ms must be a number, got {...}` |
 | `ValueError` | `t0_ms must be finite, got {...}` |
 | `ValueError` | `params tau_syn_ms must have shape ({...},); got {...}` |

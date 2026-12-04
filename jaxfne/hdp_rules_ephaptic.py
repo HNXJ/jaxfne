@@ -1,38 +1,32 @@
-"""Ephaptic lateral voltage coupling as a registered HDP rule (``ephaptic_field``).
+"""Distance-weighted lateral voltage coupling as a registered HDP rule (``ephaptic_field``).
 
-The registry name is historical. The rule uses the HDP registry as a carrier only: it is
-neither RBD nor HDP dynamics and is not derived from the source-field chain.
+The registry name ``ephaptic_field`` is retained for compatibility. The rule uses the HDP
+registry as a carrier only: it is neither RBD nor HDP dynamics and is not derived from the
+source-field chain or ``Simulation.source_feedback``.
 
 Each neuron receives a coupling term built from its neighbours' membrane potentials:
 
-    Phi_i = alpha * sum_j M_ij (v_j - v_rest)
+    Phi_i = alpha * sum_j M_ij (v_j - v_rest)   [mV/ms]
 
 ``M`` is a sparse spatial kernel (``src``, ``dst``, ``weight`` arrays, one entry per
 ordered pair j -> i), so memory and work scale with the number of neighbour pairs,
 never with N^2. ``Phi`` enters the membrane through the kernel's ``drive_bias``
-coordinate, which the Izhikevich and LIF routes add to the step input current;
-``alpha`` therefore carries that route's input unit per mV: on the Izhikevich route
-the input enters dv/dt, so ``alpha`` is in 1/ms; on the PCL LIF route the input is a
-voltage increment added once per step, so ``alpha`` is per step and the coupling
-it sets scales with ``dt`` (rate equivalent ``alpha/dt`` in 1/ms). ``v_rest`` has no default: it is the
-route's resting potential (0 mV for the PCL LIF, near -65 mV for Izhikevich).
-``alpha = 0`` gives ``Phi = 0`` and leaves ``drive_bias`` at 0. The run then equals the
-rule-free run on the same backend: a noise-free LIF kernel run, and through ``simulate()``
-the rule-free run with ``recurrent_backend="edge_list"`` (tested; an engaged rule always
-runs the edge-list kernel, ISSUE_LOG P-057 and P-062).
+coordinate in ``mV/ms`` with ``alpha`` in ``1/ms`` across all supported families:
+- Izhikevich integrates ``drive_bias`` inside ``dv/dt``;
+- LIF injects ZOH exact exponential contribution ``-tau_m * expm1(-dt/tau_m) * drive_bias``;
+- AdEx injects capacitance-scaled current ``C_pF * drive_bias`` (in ``pA``).
+``v_rest`` has no default: it is the route's resting potential (0 mV for PCL LIF,
+near -65 mV for Izhikevich, ``EL_mV`` for AdEx). ``alpha = 0`` gives ``Phi = 0`` and
+preserves CPU bitwise parity with rule-free runs on the same backend (engaged rules run
+edge_list, ISSUE_LOG P-057 and P-062).
 
-Timing: the coupling term set during step t is applied at step t + 1. The voltages it reads
-differ by route: the LIF kernel presents the voltages after step t (one-step lag);
-the Izhikevich registrable kernel presents the voltages entering step t, i.e. after
-step t - 1 (two-step lag).
+Timing: the coupling term set during step t is applied at step t + 1 (uniform 1-step
+post-reset lag across LIF, Izhikevich, and AdEx; requires ``b_init == aux_init``).
 
 The rule's own contribution to ``drive_bias`` is tracked in the per-neuron aux
-coordinate ``phi`` and changed by jumps ``Phi_new - phi``, so superposed rules that
-also write ``drive_bias`` add to it. ``drive_bias`` is unbounded for this rule (a clip
-would change ``Phi``).
-
-An exogenous (imposed) field is a known time series, not a function of ``v``; supply
-it through the route's drive schedule. It does not use this rule.
+coordinate ``phi`` (``aux_layout="per_neuron"``, ``b_bounds=(-inf, inf)``). Note that
+``superpose_hdp_rules`` refuses rules with ``aux_layout != "none"`` or mismatched
+``b_bounds``.
 """
 
 from __future__ import annotations

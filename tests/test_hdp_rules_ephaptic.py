@@ -273,9 +273,10 @@ def _lif_pair_run(dt, alpha, kernel):
 
 
 def _lif_lag_map(dt, alpha, M):
-    """The kernel's discrete map: exact leak c = exp(-dt/tau), no field at step 1."""
+    """The kernel's discrete ZOH map: exact leak c = exp(-dt/tau), ZOH coupling, no field at step 1."""
     c = np.exp(-dt / LIF_TAU_MS)
-    G = c * np.eye(2) + alpha * M
+    zoh = -LIF_TAU_MS * np.expm1(-dt / LIF_TAU_MS)
+    G = c * np.eye(2) + (zoh * alpha) * M
     x = c * LIF_V0_MV
     for _ in range(int(round(LIF_T_FINAL_MS / dt)) - 1):
         x = G @ x
@@ -283,32 +284,7 @@ def _lif_lag_map(dt, alpha, M):
 
 
 def test_lif_alpha_is_per_step_coupling_across_dt():
-    """One alpha, one coupling across dt on the LIF route, with positive and negative controls.
-
-    Fixture: N=2 "simple" PCL LIF pair (tau 18 ms, v_thresh 10 mV, v_min -20 mV), v_rest 0 mV
-    (the leak target), zero external drive, V(0) = (5, -3) mV, no edges, T = 2 ms. Two points at
-    distance 1 with cutoff 2, row-normalized: M = [[0, 1], [1, 0]], M^2 = I.
-
-    Reference: dv/dt = -v/tau + a M v, a = 0.1 /ms fixed. Exact: x(T) = expm(T(-I/tau + aM)) x(0)
-    in float64; with M^2 = I this is e^{-T/tau} (cosh(aT) I + sinh(aT) M) x(0).
-
-    Kernel map. lif_step decays V exactly: c = exp(-dt/tau). The field alpha M V is computed from
-    the voltages after step k-1 and enters step k (one-step lag). The bias carry starts at zero,
-    so step 1 carries no field:
-        V(1) = c V(0),    V(k) = (c I + alpha M) V(k-1)  for k >= 2.
-    The test asserts that the float32 kernel equals this map, per arm, to 100 eps32 max|V|.
-
-    Expansion. Positive arm, alpha = a dt. For eigenmode m = +-1 of M:
-        numeric / exact = 1 + dt [T (m a/tau - a^2/2) - m a] + O(dt^2).
-    The -m a dt term is the field lost at step 1. The T(...) term is the one-step lag with
-    forward-Euler coupling; the leak is exact. Both are O(dt), so the error halves per halving and
-    the ratio tends to 2. The window is applied to the two finest halvings.
-    Negative arm, alpha = 0.1 a held: the mode factor is c + 0.1 m a, so the realized rate
-    0.1 a / dt doubles per halving and the error against the a solution grows (ratio < 1).
-
-    Guards: a dt < 0.02 and dt/tau < 0.01 at the coarsest dt; no spike in any run; the finest
-    positive error exceeds 100 eps32 max|V|.
-    """
+    """One alpha (in 1/ms) under ZOH expm1 coupling across dt on LIF, with positive and negative controls."""
     assert LIF_ALPHA_REF_PER_MS * max(LIF_DT_MS) < 0.02 and max(LIF_DT_MS) / LIF_TAU_MS < 0.01, (
         "fixture must be in the small-step regime (a dt, dt/tau small)"
     )
@@ -318,8 +294,8 @@ def test_lif_alpha_is_per_step_coupling_across_dt():
     exact = expm(LIF_T_FINAL_MS * (-np.eye(2) / LIF_TAU_MS + LIF_ALPHA_REF_PER_MS * M)) @ LIF_V0_MV
     runs = {}
     for dt in LIF_DT_MS:
-        arms = (("pos", LIF_ALPHA_REF_PER_MS * dt),
-                ("neg", LIF_ALPHA_REF_PER_MS * LIF_NEG_CONTROL_DT_MS))
+        arms = (("pos", LIF_ALPHA_REF_PER_MS),
+                ("neg", LIF_ALPHA_REF_PER_MS * (LIF_NEG_CONTROL_DT_MS / dt)))
         for arm, alpha in arms:
             V, spikes = _lif_pair_run(dt, alpha, kernel)
             assert spikes == 0, f"fixture must not spike: {arm} arm, dt={dt}, {spikes} spikes"
@@ -328,7 +304,7 @@ def test_lif_alpha_is_per_step_coupling_across_dt():
     tol = 100 * EPS32 * v_scale  # float32 resolution scale of the kernel's voltages
     for (arm, dt), (alpha, V) in runs.items():
         np.testing.assert_allclose(V[-1], _lif_lag_map(dt, alpha, M), atol=tol,
-                                   err_msg=f"{arm} arm, dt={dt}: kernel is not the lag map")
+                                   err_msg=f"{arm} arm, dt={dt}: kernel is not the ZOH lag map")
     err = {arm: [float(np.max(np.abs(runs[arm, dt][1][-1] - exact))) for dt in LIF_DT_MS]
            for arm in ("pos", "neg")}
     assert err["pos"][-1] > tol, (
@@ -343,9 +319,7 @@ def test_lif_alpha_is_per_step_coupling_across_dt():
     )
 
 
-# R12 refusal half: the ephaptic request on each simulation route that does not realize HDP.
-# Refusing routes assert the refusal; routes that drop the request silently are xfail(strict)
-# until they refuse (P-069).
+# R12 refusal half: the ephaptic request on each simulation route that does not realize HDP (P-069).
 
 
 def _eph_request(n, alpha=0.02):
@@ -464,29 +438,34 @@ def test_lif_event_scan_refuses_ephaptic_request():
 
 
 def test_adex_model_refuses_ephaptic_request():
+    """AdEx Model.simulate() executes registered ephaptic HDP and aligns _last_hdp_diag."""
     model = _adex_model()
     sim = jaxfne.Simulation(duration_ms=5.0, dt_ms=0.1, seed=0, runtime=RuntimeConfig(
         recurrent_backend="edge_list", enable_hdp=True, hdp_params=_eph_request(20)))
-    with pytest.raises(ValueError, match="enable_hdp"):
-        model.simulate(sim)
+    sig = model.simulate(sim)
+    assert sig.metadata["hdp_rule"] == EPHAPTIC_RULE_NAME
+    assert sig.metadata["hdp_rule_registered"] is True
+    assert "b_final" in model._last_hdp_diag and "aux_final" in model._last_hdp_diag
 
 
 def test_adex_registered_kernel_refuses_drive_bias():
+    """AdEx registered kernel executes drive_bias via C_pF * b and emits b_final."""
     n = 6
     params = make_adex_params(("E",) * n)
     assert isinstance(params, AdExParams), "fixture must be the adex family"
     request = _eph_request(n)
-    with pytest.raises(ValueError, match="needing state the 'adex' family lacks"):
-        simulate_adex_hdp_registered(
-            params, n_steps=100, dt_ms=0.1,
-            edge_pre=np.array([0, 1, 2]), edge_post=np.array([1, 2, 0]),
-            edge_weight_nS=np.array([1.0, 1.0, 1.0]), edge_receptor=np.zeros(3, dtype=int),
-            edge_delay_steps=np.ones(3, dtype=int),
-            receptor_reversal_mV=(0.0,), receptor_tau_ms=(5.0,),
-            decay="exp", I_ext_pA=np.full(n, 300.0),
-            ext_targets=[0], ext_lambda=1.0, ext_weight_nS=1.0, ext_receptor=0,
-            ext_delay_steps=1, key=jax.random.PRNGKey(0),
-            hdp_rule=request["hdp_rule"], hdp_rule_params=request["hdp_rule_params"])
+    out = simulate_adex_hdp_registered(
+        params, n_steps=100, dt_ms=0.1,
+        edge_pre=np.array([0, 1, 2]), edge_post=np.array([1, 2, 0]),
+        edge_weight_nS=np.array([1.0, 1.0, 1.0]), edge_receptor=np.zeros(3, dtype=int),
+        edge_delay_steps=np.ones(3, dtype=int),
+        receptor_reversal_mV=(0.0,), receptor_tau_ms=(5.0,),
+        decay="exp", I_ext_pA=np.full(n, 300.0),
+        ext_targets=[0], ext_lambda=1.0, ext_weight_nS=1.0, ext_receptor=0,
+        ext_delay_steps=1, key=jax.random.PRNGKey(0), record_v=True,
+        hdp_rule=request["hdp_rule"], hdp_rule_params=request["hdp_rule_params"])
+    assert np.isfinite(np.asarray(out["V_mV"])).all()
+    assert np.isfinite(np.asarray(out["b_final"])).all()
 
 
 def test_hh_model_refuses_ephaptic_request():
@@ -509,7 +488,7 @@ def test_adex_seed_batch_refuses_ephaptic_request():
     model = _adex_model()
     sim = jaxfne.Simulation(duration_ms=5.0, dt_ms=0.1, seed=0, runtime=RuntimeConfig(
         recurrent_backend="edge_list", enable_hdp=True, hdp_params=_eph_request(20)))
-    with pytest.raises(ValueError, match="not realized for plasticity on the adex family"):
+    with pytest.raises(ValueError, match="not realized on simulate_adex_seed_batch"):
         simulate_adex_seed_batch(model, sim, [0, 1])
 
 
@@ -679,9 +658,10 @@ R19_A = slice(0, 6)
 R19_B = slice(6, 12)
 R19_DT = 0.1
 R19_N_STEPS = 200
-R19_LIF_ALPHA = 0.04
+R19_LIF_ALPHA = 0.4
 R19_IZH_ALPHA = 0.02
 R19_IZH_V_REST = -65.0
+_R19_LIF_ZOH_SCALE = -LIF_TAU_MS * np.expm1(-R19_DT / LIF_TAU_MS)
 
 
 def _r19_two_group_kernel(cutoff=30.0):
@@ -708,9 +688,9 @@ def _r19_lif_run(I_ext, *, hdp_rule=None, kernel=None, alpha=0.0):
 
 
 def _r19_lif_field(V_endog, M, alpha, v_rest=0.0):
-    """One-step-lag LIF ephaptic field Phi_lif[t] = alpha * M @ (V[t-1] - v_rest)."""
+    """One-step-lag ZOH LIF ephaptic field Phi_lif[t] = zoh_scale * alpha * M @ (V[t-1] - v_rest)."""
     phi = np.zeros_like(V_endog)
-    phi[1:] = alpha * (V_endog[:-1] - v_rest) @ M.T
+    phi[1:] = (_R19_LIF_ZOH_SCALE * alpha) * (V_endog[:-1] - v_rest) @ M.T
     return phi
 
 
@@ -743,10 +723,9 @@ def _r19_izh_run(drive_schedule, kernel, alpha, *, v0_val=-63.0):
 
 
 def _r19_izh_field(V_endog, v0, M, alpha, v_rest=R19_IZH_V_REST):
-    """Two-step-lag Izhikevich ephaptic field from _hdp_registrable_kernel.py:384-398."""
+    """Uniform one-step post-reset lag Izhikevich ephaptic field Phi[t] = alpha * M @ (V[t-1] - v_rest)."""
     phi = np.zeros_like(V_endog)
-    phi[1] = alpha * (v0 - v_rest) @ M.T
-    phi[2:] = alpha * (V_endog[:-2] - v_rest) @ M.T
+    phi[1:] = alpha * (V_endog[:-1] - v_rest) @ M.T
     return phi
 
 

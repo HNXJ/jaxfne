@@ -473,7 +473,7 @@ def test_adex_seed_batch_refuses_a_nondefault_simulation_seed(adex_model):
 
 def test_adex_seed_batch_refuses_plasticity(adex_model):
     sim = _r39_adex_sim(runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list", enable_hdp=True))
-    with pytest.raises(ValueError, match="not realized for plasticity on the adex family"):
+    with pytest.raises(ValueError, match="not realized on simulate_adex_seed_batch"):
         simulate_adex_seed_batch(adex_model, sim, [7, 8])
 
 

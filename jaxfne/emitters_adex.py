@@ -1225,6 +1225,13 @@ def simulate_adex(
         raise ValueError(f"edge_delivery must be one of {EDGE_DELIVERIES}, got {edge_delivery!r}")
 
     N = int(jnp.shape(params.C_pF)[0])
+    try:
+        _c_np = np.asarray(jax.device_get(params.C_pF), dtype=np.float64)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+        _c_np = None
+    if _c_np is not None:
+        if _c_np.shape != (N,) or not bool(np.all(np.isfinite(_c_np))) or bool((_c_np <= 0.0).any()):
+            raise ValueError(f"params.C_pF must be finite and > 0 with shape ({N},)")
     if spike_out_mask is None:
         if spike_out_onset_step != 0:
             raise ValueError(
@@ -2166,6 +2173,13 @@ def simulate_adex_hdp_registered(
         raise ValueError(f"dt_ms must be > 0, got {dt_ms!r}")
 
     N = int(jnp.shape(params.C_pF)[0])
+    try:
+        _c_np = np.asarray(jax.device_get(params.C_pF), dtype=np.float64)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+        _c_np = None
+    if _c_np is not None:
+        if _c_np.shape != (N,) or not bool(np.all(np.isfinite(_c_np))) or bool((_c_np <= 0.0).any()):
+            raise ValueError(f"params.C_pF must be finite and > 0 with shape ({N},)")
     if (spike_out_mask is not None or spike_out_onset_step != 0
             or spike_replace_mask is not None or spike_replace_lam is not None
             or spike_replace_key is not None):
@@ -2263,6 +2277,7 @@ def simulate_adex_hdp_registered(
         )
     descriptor, rule_step, rule_params = resolve_registered_rule(hdp_rule, hdp_rule_params)
     check_rule_family_support(descriptor, family="adex", rule_name=hdp_rule)
+    use_b = "drive_bias" in descriptor.theta_targets
     if plasticity_mask is not None:
         _mask_raw = np.asarray(plasticity_mask)
         if _mask_raw.ndim != 1 or _mask_raw.shape[0] != E:
@@ -2445,9 +2460,11 @@ def simulate_adex_hdp_registered(
             earr = ering[(t - d_ext) % L]
             g = g.at[targets_j, rec_ext].add(w_ext_j * earr.astype(dtype))
         I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
+        if use_b:
+            I_tot = I_tot + params.C_pF.astype(dtype) * bias
         (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
         spk_f = spk.astype(dtype)
-        H_next, wmag_next, aux_next, _ = apply_registered_rule_update(
+        H_next, wmag_next, aux_next, b_next = apply_registered_rule_update(
             descriptor=descriptor,
             rule_step=rule_step,
             H=H,
@@ -2485,7 +2502,7 @@ def simulate_adex_hdp_registered(
             ering = ering.at[t % L].set(extc)
         carry_out = (
             V, w, ref, g, ring, ering, t + 1, rkey,
-            H_next, wmag_next, aux_next, bias, spk_f,
+            H_next, wmag_next, aux_next, b_next, spk_f,
         )
         out = (spk, V, H_next, wmag_next) if record_w_trace else (spk, V, H_next)
         return carry_out, out
@@ -2526,6 +2543,7 @@ def simulate_adex_hdp_registered(
         "H_final": Hf,
         "w_final_nS": wmagf,
         "aux_final": auxf,
+        "b_final": biasf,
         "H_trace": ys[2],
         "hdp_rule": hdp_rule,
         "hdp_rule_registered": True,

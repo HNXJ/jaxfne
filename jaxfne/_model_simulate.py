@@ -2477,15 +2477,93 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         gain_call["edge_gain_schedule"] = gain_sched
         if "edge0_pre" in kwargs:
             gain_call["edge0_gain_mask"] = gain0_mask
-    out = simulate_adex(
-        **kwargs, **drive_kwargs, n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True,
-        spike_out_mask=silence_mask, spike_out_onset_step=int(silence_onset),
-        spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
-        spike_replace_key=replace_key,
-        edge_delivery=runtime_cfg.edge_delivery,
-        source_feedback=sf_arg,
-        **gain_call,
-    )
+
+    hdp_on = bool(getattr(runtime_cfg, "enable_hdp", False))
+    hp = dict(runtime_cfg.hdp_params or {})
+    hdp_rule_name: str | None = None
+    if not hdp_on:
+        _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route="adex")
+        out = simulate_adex(
+            **kwargs, **drive_kwargs, n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True,
+            spike_out_mask=silence_mask, spike_out_onset_step=int(silence_onset),
+            spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
+            spike_replace_key=replace_key,
+            edge_delivery=runtime_cfg.edge_delivery,
+            source_feedback=sf_arg,
+            **gain_call,
+        )
+    else:
+        from .emitters_adex import simulate_adex_hdp_registered
+        from .hdp_rule import is_registered_hdp_rule, list_registered_hdp_rules
+
+        if str(getattr(runtime_cfg, "edge_delivery", "ring")) == "event":
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "edge_delivery='event'"
+            )
+        if "edge0_pre" in kwargs:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "delay-0 edges / intra_step_rounds"
+            )
+        if "extm_targets" in drive_kwargs:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "multi-entry poisson_drive lists"
+            )
+        if "ext_target_groups" in drive_kwargs:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "grouped poisson_drive rate_hz lists"
+            )
+        if "ext_delay_steps" in drive_kwargs and int(drive_kwargs["ext_delay_steps"]) == 0:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "same-step poisson_drive (ext_delay_steps=0 / same_step=True)"
+            )
+        if (
+            sim.silence is not None
+            or sim.replace is not None
+            or sim.edge_gain is not None
+        ):
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "Simulation(silence=..., replace=..., edge_gain=...)"
+            )
+        if sim.source_feedback is not None:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "Simulation(source_feedback=...)"
+            )
+        if any(k in hp for k in ("with_hdp_initial_state", "hdp_initial_H", "hdp_initial_w")):
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize "
+                "with_hdp_initial_state / hdp_initial_*"
+            )
+        refused_hp = sorted(set(hp) - _ADEX_HDP_CONSUMED_KEYS, key=repr)
+        if refused_hp:
+            raise ValueError(
+                f"hdp_params keys {refused_hp} are not consumed on emitter family 'adex' "
+                f"(consumed: {sorted(_ADEX_HDP_CONSUMED_KEYS)}); leave them unset"
+            )
+        raw_rule = hp.get("hdp_rule")
+        if not is_registered_hdp_rule(raw_rule):
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex' needs a "
+                f"registered hdp_rule; got hdp_rule={raw_rule!r} (registered: "
+                f"{list(list_registered_hdp_rules())})"
+            )
+        hdp_rule_name = str(raw_rule)
+        out = simulate_adex_hdp_registered(
+            **kwargs,
+            **drive_kwargs,
+            n_steps=sim.n_steps,
+            dt_ms=sim.dt_ms,
+            record_v=True,
+            hdp_rule=hdp_rule_name,
+            hdp_rule_params=hp.get("hdp_rule_params", {}),
+            plasticity_mask=hp.get("plasticity_mask"),
+        )
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
     static = self.static["adex"]
     metadata: dict[str, Any] = {
@@ -2656,6 +2734,23 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         metadata["edge_gain"] = gain_record
     if sf_record is not None:
         metadata["source_feedback"] = sf_record
+    if hdp_rule_name is not None:
+        metadata["hdp_rule"] = hdp_rule_name
+        metadata["hdp_rule_registered"] = True
+        import numpy as _np_adex
+
+        object.__setattr__(
+            self,
+            "_last_hdp_diag",
+            {
+                "H_final": _np_adex.asarray(out["H_final"], dtype=float),
+                "w_final": _np_adex.asarray(out["w_final_nS"], dtype=float),
+                "aux_final": _np_adex.asarray(out["aux_final"], dtype=float),
+                "b_final": _np_adex.asarray(out["b_final"], dtype=float),
+                "H_trace": out.get("H_trace"),
+                "w_trace": out.get("w_trace_nS"),
+            },
+        )
     return Signals(
         time_ms=time_ms,
         V_m=out["V_mV"].astype(runtime_cfg.jnp_dtype),
@@ -2933,6 +3028,7 @@ def _refuse_lif_inputs(
 #: default ``RuntimeConfig`` carries, is refused by name: those gains drive
 #: the Izhikevich HDP kernel, which the LIF equations cannot run.
 _LIF_HDP_CONSUMED_KEYS = frozenset({"hdp_rule", "hdp_rule_params", "plasticity_mask"})
+_ADEX_HDP_CONSUMED_KEYS = frozenset({"hdp_rule", "hdp_rule_params", "plasticity_mask"})
 
 
 def _poisson_entries(poisson: Any) -> list:
@@ -3449,6 +3545,8 @@ def _simulate_lif(
         object.__setattr__(self, "_last_hdp_diag", {
             "w_final": _np.asarray(out["w_final"], dtype=float),
             "H_final": _np.asarray(out["H_final"], dtype=float),
+            **({"aux_final": _np.asarray(out["aux_final"], dtype=float)} if "aux_final" in out else {}),
+            **({"b_final": _np.asarray(out["b_final"], dtype=float)} if "b_final" in out else {}),
             "w_trace": None,
             "H_trace": None,
         })
@@ -4086,6 +4184,11 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             "per-member seeds ride poisson_drive['seed'], so leave Simulation.seed at 0"
         )
     runtime_cfg = sim.resolved_runtime
+    if bool(getattr(runtime_cfg, "enable_hdp", False)):
+        raise ValueError(
+            "RuntimeConfig(enable_hdp=True) is not realized on simulate_adex_seed_batch: "
+            "leave enable_hdp False"
+        )
     _refuse_surrogate(runtime_cfg, "simulate_adex_seed_batch")
     _refuse_event_delivery(runtime_cfg, "simulate_adex_seed_batch")
     if runtime_cfg.enable_hdp:

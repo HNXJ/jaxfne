@@ -229,8 +229,7 @@ def _bias_probe_step(ctx):
 
 
 def test_adex_hdp_fails_closed():
-    """Unknown rule, unconsumed param key, and drive_bias rules (AdEx keeps
-    magnitude-only |w|) all raise ValueError naming the cause."""
+    """Unknown rule and unconsumed param key raise ValueError; drive_bias rules execute on AdEx."""
     _I = _two_cell_drive(pre_pulse=T_PULSE)
     with pytest.raises(ValueError, match="unknown registered hdp_rule"):
         _run_hdp(_I, "l7_no_such_rule")
@@ -243,8 +242,8 @@ def test_adex_hdp_fails_closed():
             ),
             _bias_probe_step,
         )
-    with pytest.raises(ValueError, match="drive_bias"):
-        _run_hdp(_I, "l7_bias_probe")
+    out = _run_hdp(_I, "l7_bias_probe")
+    assert np.isfinite(np.asarray(out["b_final"])).all()
 
 
 def test_new_surface_is_advanced_not_public():
