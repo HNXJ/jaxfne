@@ -1,19 +1,28 @@
 # JaxFNE 0.5.12 — Consolidated Owner-Decision Packet
 
-Prepared after `v0.5.11` publication (`b6af88d5` / `main` `f76c9e00` / `dev` `ead48e54`, `100/100`) under Block `B-2026-12-03-3`. No `jaxfne/` edits have been made; all consequential unit, lag, tolerance, GPU-acceptance, and confirmatory-protocol rulings are consolidated here for Hamm before implementation. **No release authorization is requested or implied for `0.5.12`.**
+Prepared after `v0.5.11` publication (`b6af88d5` / `main` `f76c9e00`) and updated under Block `B-2026-12-03-4` (`dev@236ef997`, verified `8/100` expanded baseline post-audit). Zero edits have been made inside `jaxfne/`, `artifacts/etudes/papers/pcl/port/run_tuning.py`, or `ISSUE_LOG.md`; all consequential rubric, unit, lag, tolerance, GPU-acceptance, confirmatory-protocol, and public-positioning rulings are consolidated here for Hamm (`S0`, `E1–E5`, `G1–G4`, `S1–S4`). **No release authorization is requested or implied for `0.5.12`.**
 
-Supporting technical specs:
+Supporting campaign & technical specs (`artifacts/programme/design/plans/v0512/`):
+- [campaign_0512_plan.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/campaign_0512_plan.md) (reconciled `A–H`: `20/15/15/10/10/10/10/10 = 100`, `25%` perf+GDSS, Hard Gates `R1–R8`, ready vs owner-gated DAG)
 - [ephaptic_unified_contract.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/ephaptic_unified_contract.md) (all 9 registered rules audited; LIF/Izhikevich/AdEx derivations, 10-item `E5` refusal matrix & affected tests)
 - [gpu_qualification_audit.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/gpu_qualification_audit.md) (live RTX A4000 `ead48e54` `8,953`-test sweep: `104` genuine GPU failures classified + true recursive Higham bounds in `bound_probe_v2.json`)
+- [issues_p052_p053_p055_audit.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/issues_p052_p053_p055_audit.md) (`P-055` `run_tuning.py:230-233` group-ID collision counterfactual proof, `P-053` `10/10` `NOT_REPRODUCED`, unsigned `P-052` prereg draft `S3`)
+- [perf_gdss_baseline.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/perf_gdss_baseline.md) (`C01`/`C03` CPU vs RTX A4000 compile/warm/xfer/VRAM + `gpu_D.xml` top-5% `72.29%` Pareto baseline)
+- [arch_docs_skills_audit.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/arch_docs_skills_audit.md) (`E01–E05` consolidation backlog, `T-AI-DOC` `S4` draft + `F02–F05` parity, `17`-skill `G01–G05` audit)
 
 ---
 
-## 1. Boundary & Preserved Commitments
+## 1. Boundary, Non-Blocked Findings (`B-2026-12-03-4`) & Campaign Ratification (`S0`)
 
-- **`P-055` (`ISSUE_LOG.md`):** Preserved as **`REJECT`** (still requires committed `135/0/0/0.npz` replay to `153986 us`); all existing scientific negatives and open issues untouched.
-- **`0.5.13` deferrals:** `Cut 2` (`AT-10-N20` HTML) and `task-reviewfu (b),(f)` stay in `0.5.13`.
-- **`task-pbtransfer` (`11H`):** Decoupled; re-checked `HNXJ/jomission` remote `dev@6aab7f4e` (`git ls-remote`; `a37f1641` / `JAXFNE_STACK_TRANSFER_2026-12-01.md` still exists only locally in `_jomission_clone_2`); all `25` rows (`24` transferred `CS-3..CS-9` & `EX-9..EX-31` excl. `EX-29` + `EX-29` NeuroAI) and `O-1..O-4, O-6, O-8, O-9` stay preserved verbatim.
-- **Dual-model alternation:** Checkpoint 1 (`B-2026-12-03-3`) uses **Neon** for adversarial mathematical/numerical/architectural criticism and **Sonnet** for independent evidence evaluation; roles alternate at Checkpoint 2 (implementation closeout).
+- **`P-055` (`ISSUE_LOG.md`):** Preserved as **`REJECT`** in `B-2026-12-03-4` (`run_tuning.py` untouched). Replay & in-memory counterfactual on `135/0/0/0.npz` (`p055_replay_135_0_0_0.json`) proved the exact root cause is a singleton group-ID collision at `run_tuning.py:230-233` (`groups[797]==groups[5981]==7133`), not `exp()` ULP drift; fixing line `233` in memory yields `100%` spike parity (`138` simple, `2,537` complex to `160000 us`). Committed fix + 4-mode/`135/0/0/0.npz` test + 16-file `test7` rerun + non-writer `ACCEPT` execute in `B-2026-12-03-5` before archiving `P-055`.
+- **`P-053` (`10/10` `NOT_REPRODUCED`):** All `4` remaining sparse factors (`F1_event_order_A/B`, `F2_repeated_addresses`, `F3_timestamp_ties`, `F4_zero_vs_epsilon` $\times$ seeds `0, 1`) match `PCLEventRef` (`max_ws_rel = 9.5729e-16`, `max_wc_rel = 1.3852e-15`, `all_spikes_equal=true`, `+0.4%` planted defect `all_ctrl_detected=true`); committed regression tests + closure queued for `B-2026-12-03-5`.
+- **`C01` / `G03` / `E01–E05` / `G01–G05` ready groundwork:** Autonomous `B-2026-12-03-5` also handles `G01`/`G02`/`G05` skill alignment (`jaxfne-core`, `jaxfne-workflow`, `0.4.25`), `C02` `(1,16,1000,500)` re-compile guard fix (`validation.py:1411`), `C03` `_finite_flag` OOM fix (`diagnostics.py:19-30`), `G03` suite Pareto sharding, `E01`/`E02`/`E04` non-breaking consolidation, and `F02–F05` docs parity.
+- **`0.5.13` deferrals & `task-pbtransfer` (`11H`):** `Cut 2` (`AT-10-N20` HTML), `task-reviewfu (b),(f)`, `11C`, `11G` arXiv mechanics stay in `0.5.13`. `task-pbtransfer` (`HNXJ/jomission` remote `dev@6aab7f4e`) stays decoupled; all `25` rows and `O-1..O-4, O-6, O-8, O-9` remain verbatim until verified merged.
+- **Dual-model alternation:** Checkpoint 1 (`B-2026-12-03-3`) uses **Neon** adversarial / **Sonnet** evidence; Checkpoint 2 (`0.5.12` closeout) alternates **Sonnet** adversarial / **Neon** evidence.
+
+| ID | Question | Options (Ranked) | Pick & Consequences |
+|---|---|---|---|
+| **S0** | Ratify expanded `0.5.12` `A–H` (`20/15/15/10/10/10/10/10 = 100`, `25%` perf+GDSS) + Hard Gates `R1–R8`, moving `T-AI-DOC` (`F01`/`S4`) & `P-052` (`D03`/`S3`) into `0.5.12` | **(A — Recommended)** Ratify `v0512/campaign_0512_plan.md` (`A–H` + binary `R1–R8`, preserving all `12A–12E`/`0.5.13`/`P-055 REJECT` obligations verbatim; current verified baseline `8/100` once `B-2026-12-03-4` passes audit).<br>**(B)** Keep `0.5.12` restricted to `12A–12E` (`70`) + `Gates 1–5` (`30`) and defer `C`/`E`/`F`/`G`/`P-052`/`T-AI-DOC`. | **Pick A.** Preserves `100%` of `12A–12E` while capturing verified non-blocked fixes (`P-055`, `P-053`, OOM, compile cuts, docs/skills GDSS) behind non-compensable `R1–R8`. |
 
 ---
 
@@ -42,16 +51,18 @@ Live RTX A4000 full pytest at `ead48e54`: `8,953` collected, `8,767 passed`, `76
 
 ---
 
-## 4. Scientific Protocols Queued (`P1` `T-94` & `P2` `T-90 / P-056`)
+## 4. Scientific Protocols, `P-052` Prereg & `T-AI-DOC` Draft (`S1` to `S4`)
 
-- **`S1` (`T-94` R20/R21 preregistration, `11D` / `S17`):** Sign prospective preregistration (`R20` shared variability, `R21` neural decoding under endogenous vs frozen exogenous feedback) using the **post-`E1`/`E2` unified `mV/ms` + 1-step lag contract**, rather than freezing R20/R21 on pre-fix LIF/Izhikevich units (noting Izhikevich `source_proxy` includes `drive_bias` via `current_native`). *(Recommendation: approve draft preregistration after `task-ephaptic` lands.)*
+- **`S1` (`T-94` R20/R21 preregistration, `11D` / `S17`):** Sign prospective preregistration (`R20` shared variability, `R21` neural decoding under endogenous vs frozen exogenous feedback) using the **post-`E1`/`E2` unified `mV/ms` + 1-step lag contract**, rather than freezing R20/R21 on pre-fix LIF/Izhikevich units (noting Izhikevich `source_proxy` includes `drive_bias` via `current_native`). *(Pick A: approve draft preregistration after `task-ephaptic` lands.)*
 - **`S2` (`T-90` / `P-056` deep-layer kernel LFP power, `11E` / `S08`):** Supply frozen `S08` column inputs declared in `artifacts/programme/design/capabilities/p056_diagnostic_spec_v1.md` (`Billeh -> Hagen` population map, per-class `N`, baseline connection weights & depth placements per `p056_diagnostic_spec_v1.md:58`, external drives, and deep-power ratio threshold `R_l`) so the `iSTDP-off` vs fixed-weight causal discrimination run can execute.
+- **`S3` (`P-052` held-out surrogate-gradient training preregistration, `O-85` / `R58`):** Sign [issues_p052_p053_p055_audit.md §3](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/issues_p052_p053_p055_audit.md) (`SurrogateConfig("sigmoid_beta", beta)` with `beta in {1.0, 5.0, 10.0}` per mV, global-norm clip `1.0e3` vs hard-spike Adam, frozen baseline & shuffled-target null on `N=100` E/PV held-out rate & temporal tasks across `T in {250, 500, 1000}`, `n=10` fixed seeds, paired Wilcoxon/bootstrap CI, zero post-hoc retuning; record negative/bounded outcome if surrogate fails to outperform hard-spike or diverges at `T=1000`). *(Pick A: sign `S3` to score in `0.5.12` `D03`; Pick B: defer `P-052` back to `0.5.14`.)*
+- **`S4` (`T-AI-DOC` `(b)` public positioning draft, `arch_docs_skills_audit.md` §2.1):** Approve landing exact drafted text in `README.md:14-25` and `docs/reference/project/scope_and_status.md` (`F01`), keeping `JDNA` reduction & source-field semantics, tested chain (`assumptions & units -> simulate -> spikes/population/field proxies -> comparison, uncertainty & residuals -> constrained revision`), explicit disclaimer of no empirical self-validation or autonomous research agent, external `Jomission` note, and zero internal agent governance (`test_agent_context_hygiene.py`). *(Pick A: approve exact `S4` draft; Pick B: supply edits or defer to `0.5.13`.)*
 
 ---
 
-## 5. Checkpoint 1 Dual-Model Independent Review Receipts
+## 5. Verification Receipts & Dual-Model Audit Trail
 
-All external reviews & warehouse SHA-256 digests are sealed in `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/SHA256SUMS.txt`:
+Warehouse SHA-256 manifests: `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/SHA256SUMS.txt` (`B-2026-12-03-3`) and `/mnt/f/warehouse/jaxfne/v0512_campaign/SHA256SUMS.txt` (`B-2026-12-03-4`, verified via `sha256sum -c`).
 - **Neon** (adversarial mathematical, numerical & architectural review — `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/neon_0512_review.md`): Initial `VERDICT: BLOCKING` identified 3 critical defects (`B1` naive non-recursive Higham bounds & missing shared-noise Izhikevich probe; `B2` 7+ incompatible `ADEX_CONSUMED` features & missing `P-069` guard in `E5`; `B3` invalid `jax.lax.mul` FMA & traced `dt` `R-FOLD` mechanisms) plus `S1–S4` & `N1–N3`. **All resolved cleanly prior to owner handoff:** `bound_probe_v2.json` verified on live RTX A4000 (confirming `B1` depolarized `L_v=4.697` margin growth); 10-item fail-closed `E5` refusal matrix, LIF scan-hoisted `expm1` & `tau_m`/`dt` guards, `_last_hdp_diag` schema alignment, XLA-valid `G2` (`diagnostics.py:19-30`), pre-declared `G3` TOST/McNemar test, and matched-regime `G4` incorporated across the contract, GPU audit, and this packet.
 - **Sonnet** (independent evidence evaluation — `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/sonnet_0512_review.md`): Initial `VERDICT: REVISE` identified `HNXJ/jomission` remote `dev@6aab7f4e` (vs local `_jomission_clone_2` `a37f1641`), `76` skip breakdown (`21` CPU-pin + `55` env/artifact), `T-90` / `task-gpunondet` retained lines in `todo_stack.md`, and JSON vs analytical Higham table distinctions. **All resolved cleanly.**
 - *(Checkpoint 2 alternates roles: Sonnet takes adversarial closeout criticism and Neon takes independent evidence evaluation once authorized `0.5.12` implementation finishes.)*

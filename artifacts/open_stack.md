@@ -7,12 +7,12 @@ Each line has its todo row, named in the line.
 
 ## 0.5.12 (core theory, GPU qualification & model fidelity)
 
-- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `task-ephaptic` (standardized `mV/ms` + 1-step causal lag + LIF ZOH exponential injection + AdEx `C_pF` conversion), `O-GPU` (below), `T-94` R20/R21 prereg, `T-90`/`P-056` column inputs | Hamm | since 2026-12-03 | closes when Hamm rules each decision row (0.5.12 todo rows)
+- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `S0` (expanded `A–H` `100`-pt + `R1–R8` plan), `task-ephaptic` (`E1–E5`), `task-gpunondet`/`task-b2gpu` (`G1–G4`), `S1` (`T-94` R20/R21), `S2` (`T-90`/`P-056` S08), `S3` (`P-052` prereg), `S4` (`T-AI-DOC`) | Hamm | since 2026-12-03 | closes when Hamm rules each decision row (`campaign_0512_plan.md`)
 - O-GPU three GPU-acceptance calls from residual-36 matrix (`/mnt/e/repos/_wt/jaxfne/_temp_gpu_out/decision_matrix.md`): (1) ruled 2026-11-25 (`recorded_on("cpu")` pins + live check); (2) taken 2026-11-28 (ulp-bounded check on GPU, not a 0.5.10 gate); (3) Poisson P-073 closed 2026-11-29; (4) Izh2003 on GPU: peak metrics shift up to 2.46 seed-SD, N3 flips in 2/80 pairs — accept as backend-scoped oracle or require distributional check | Hamm | since 2026-11-25 | closes when Hamm rules (4) and live-check bound (task-gpunondet)
 
 ## 0.5.13 (paper & Mac-blocked)
 
-- O-AIDOC two T-AI-DOC calls: (a) keep OCMA reference-audit table on `docs/start/replications.md` (taken 2026-11-28); (b) positioning text for README and `scope_and_status.md` — agent drafts, Hamm approves before landing (taken 2026-11-28) | agent (draft); Hamm (approve) | since 2026-11-23 | closes when Hamm approves or rejects the (b) draft (T-AI-DOC)
+- O-AIDOC two T-AI-DOC calls: (a) keep OCMA reference-audit table on `docs/start/replications.md` (taken 2026-11-28); (b) positioning text for README and `scope_and_status.md` — drafted at `S4` in `v0_5_12_owner_decision_packet.md`, Hamm approves before landing (taken 2026-11-28) | Hamm (approve `S4`) | since 2026-11-23 | closes when Hamm approves or rejects the (b) draft (T-AI-DOC)
 - O-FIG05 equivalence-gate fig05 frozen PNG stale after disclosed noise-stream change (865e74bb, 2026-09-24); CI Linux informational; re-freeze under change control ruled 2026-11-23 (plan §10.3 item 10) | agent; blocked on Mac access | since 2026-11-15 | closes when `tests/test_equivalence_gate_v20260815.py` passes on darwin after re-freeze (T-FIG05, T-MAC)
 
 ## Staged transfer (11H — jomission `_temp_plasticity_boat`)
