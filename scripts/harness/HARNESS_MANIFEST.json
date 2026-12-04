@@ -3,7 +3,7 @@
   "harness_version": "2.1.0",
   "task_schema_version": 1,
   "scope": "project",
-  "generated_at": "2026-12-02T11:27:34",
+  "generated_at": "2026-12-04T10:16:32",
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
@@ -11,21 +11,21 @@
     },
     "canonical_skills": {
       "jaxfne-audit": "53f245b9f8adb2d9f761f22d04cc0db72791b8790eb46f361473eb7b8bf16b82",
-      "jaxfne-core": "b86fadae8df6e38eeeded487517106e3498c69f2486db172db12e5ba1e70c958",
+      "jaxfne-core": "94c91fae978672d96de9b13c45e45397ebe933e2266e2ad9e6023a0eceda13bd",
       "jaxfne-dashboard": "b464b81b7dea23e548f0b9f4d9f565b2f492d2468ce42c4caac9d360d8c4da08",
       "jaxfne-fields": "fe9cd12f9aac0e098aebd1e68c631c6ae86a1487e76689a490c5b0f2fe88fedb",
       "jaxfne-inspect": "5b3a4b2cf7bd12fd165742f58c54593e0ff4b1858615897b05bbf8d65b8d256f",
-      "jaxfne-model": "e869067c39a41866ae5ba438c9bf7f181f5e14dc35b733cef4a84cdb7915697f",
-      "jaxfne-network": "938d4ed380d3f0e481f7809d05ad7011f7b1320725ea427706bb63b5b2495b56",
+      "jaxfne-model": "37b07cefb06fb367e0eda0cc9e0b4549fa1571d6384a97ef425522c8bd103a2b",
+      "jaxfne-network": "f6350392276f33c7dbe1ec0047faf1d8a50ea8e65cb7fc57cc3ebce01694ffff",
       "jaxfne-plasticity": "7d7803385c662436481b016c80a7b304cc427758c8a87559c55ec2b90869f080",
-      "jaxfne-release": "76c26d4ab2f56615a406b924edf2f56ba7a72e9ee587b2e63ab822c42583a7de",
+      "jaxfne-release": "63d891135e7962c4c2aeb38bebdee0a59052ed4e15125d51c4b1b74d519d6df4",
       "jaxfne-repo": "94a48bd6c82c68662ecdc06042495d665cdcdc05c87131f68628e31683a95c3e",
       "jaxfne-science": "e8792501d11068986f4864b663c6025fa20483fb64847659666d8cf026e9311b",
       "jaxfne-seal": "a02332b042f9588f476a6984a3781ac73090a689436b55ce61ed049e2354ca61",
       "jaxfne-simulate": "9af733c25e9900666673396b46f5b701168e5180f12c10a415cce2db1083c968",
       "jaxfne-state": "75cc9dbdeaa013a79cf13dab4b157636b2e3cf0736a53d7edbcf7fb2e74a1ebe",
       "jaxfne-verify": "c25b4ced013a42f1a3e6f03b92bf3565bca8567b47a524b475a862d8a7e602d7",
-      "jaxfne-workflow": "c65212691a65526b4af8d4932513b6a0f607f388ae0c513d2dea0665b9bff514",
+      "jaxfne-workflow": "93697b92f2610930787a336f70eb6e5f5d7dc92f7d3e50e15634cbc7e160c72c",
       "vocabulary-audit": "58493e94cc7fbce7d9ec23e8d756df09091229b1bc2c61e0b52bf515fdeca106"
     },
     "project_config": {

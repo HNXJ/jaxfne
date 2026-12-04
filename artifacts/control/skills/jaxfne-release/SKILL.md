@@ -21,20 +21,12 @@ Release-checkpoint work: candidate identity, version consistency, test gates, pa
 - Record newly detected problems in the issue log immediately with IDs; a
   release with a non-empty Open section is blocked.
 
-## STANDING ACCEPTANCE (every jaxfne release from 0.4.25 on)
+## STANDING ACCEPTANCE (per release)
 
-- Docs: low-verbosity, simple, smooth; tables/lists/paragraphs/HTML figures
-  interleaved; theme matched; TFNE grammar + terms consistent; left menu
-  (`mkdocs.yml` nav) organized.
-- Code: low complexity, optimal operation order, canonical flattening; JAX
-  switches (float32/64, cuda/cpu/parallel-cpu/metal) via official
-  mechanisms; official-doc conformance suffices, no bespoke JAX-plumbing
-  tests.
-- Stacks empty: release todo section drained item-by-item AND issue-log
-  Open section empty with resolutions recorded (history preserved, never
-  rewritten); problems detected mid-release get IDs and drain the same way.
-- Single full release executes once, only when all acceptance verifies
-  green on the sealed commit. No partial releases.
+- Docs: low-verbosity, theme matched, TFNE grammar + `mkdocs.yml` nav consistent.
+- Code: canonical flattening; official JAX switches (`float32`/`64`, `cuda`/`cpu`).
+- Stacks & issue log clean per `artifacts/AGENTS.md` and `release_plan_0.5.9-0.6.0.md`.
+- Single full release executes once on green sealed commit; no partial releases.
 
 ## STEPS
 1. Run Gate 0 to verify branch alignment and required authorities for RELEASE mode.

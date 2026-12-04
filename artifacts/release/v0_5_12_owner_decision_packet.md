@@ -1,6 +1,6 @@
 # JaxFNE 0.5.12 — Consolidated Owner-Decision Packet
 
-Prepared after `v0.5.11` publication (`b6af88d5` / `main` `f76c9e00`) and updated under Block `B-2026-12-03-4` (`dev@236ef997`, verified `8/100` expanded baseline post-audit). Zero edits have been made inside `jaxfne/`, `artifacts/etudes/papers/pcl/port/run_tuning.py`, or `ISSUE_LOG.md`; all consequential rubric, unit, lag, tolerance, GPU-acceptance, confirmatory-protocol, and public-positioning rulings are consolidated here for Hamm (`S0`, `E1–E5`, `G1–G4`, `S1–S4`). **No release authorization is requested or implied for `0.5.12`.**
+Prepared after `v0.5.11` publication (`b6af88d5` / `main` `f76c9e00`), updated under Block `B-2026-12-03-4` (`dev@236ef997`, `8/100`), and refreshed after autonomous Block `B-2026-12-03-5` (`28/100` verified: `P-055` `FIXED`, `P-053` `CLOSED — NOT_REPRODUCED`, `C02`, `C03` OOM, `G01`/`G02`/`G05`, `G03` HH). All consequential rubric, unit, lag, tolerance, GPU-acceptance, confirmatory-protocol, and public-positioning rulings remain consolidated here for Hamm (`S0`, `E1–E5`, `G1–G4`, `S1–S4`). **No release authorization is requested or implied for `0.5.12`.**
 
 Supporting campaign & technical specs (`artifacts/programme/design/plans/v0512/`):
 - [campaign_0512_plan.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/campaign_0512_plan.md) (reconciled `A–H`: `20/15/15/10/10/10/10/10 = 100`, `25%` perf+GDSS, Hard Gates `R1–R8`, ready vs owner-gated DAG)

@@ -3013,6 +3013,7 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     v_ceiling: float = 100.0,
     u_abs_max: float = 2000.0,
     syn_abs_max: float = 1.0e4,
+    record_weight_trace: bool = True,
 ) -> tuple[jax.Array, jax.Array, jax.Array, dict[str, jax.Array]]:
     """Simulate Izhikevich emitters with sparse recurrent synapses and per-neuron homeostasis.
 
@@ -3071,6 +3072,10 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     decay = jnp.exp(-dt / tau_ms)
     n_neurons = params.v0.shape[0]
 
+    if not isinstance(record_weight_trace, bool):
+        raise TypeError(
+            f"record_weight_trace must be a bool, got {type(record_weight_trace).__name__}"
+        )
     # Homeostasis parameters (cast to dtype)
     r_star_arr = jnp.asarray(r_star, dtype=jdtype)
     tau_r = jnp.asarray(tau_r_ms, dtype=jdtype)
@@ -3192,18 +3197,20 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
             )
-            return (v_reset, u_reset, spikes, syn_next, r_next, w_next, x_next), (
-                v_reset,
-                spikes,
-                source_proxy,
-                g,
-                r_next,
-                w_next,
-            )
+            outputs = (v_reset, spikes, source_proxy, g, r_next)
+            if record_weight_trace:
+                outputs = (*outputs, w_next)
+            return (v_reset, u_reset, spikes, syn_next, r_next, w_next, x_next), outputs
 
-        final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = jax.lax.scan(
-            step_plastic, init_p, xs=(sched_p, bulk_noise)
-        )
+        if record_weight_trace:
+            final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = jax.lax.scan(
+                step_plastic, init_p, xs=(sched_p, bulk_noise)
+            )
+        else:
+            final, (voltages, spikes, sources, g_bias, r_trace) = jax.lax.scan(
+                step_plastic, init_p, xs=(sched_p, bulk_noise)
+            )
+            w_trace = None
     else:
         if drive_schedule is None:
             sched = jnp.zeros_like(bulk_noise)
@@ -3286,7 +3293,8 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     }
     if enable_plasticity:
         diagnostics_dict["w_final"] = final[5]
-        diagnostics_dict["w_trace"] = w_trace  # (n_steps, n_edges) plastic-weight trajectory
+        if record_weight_trace:
+            diagnostics_dict["w_trace"] = w_trace  # (n_steps, n_edges) plastic-weight trajectory
 
     return voltages, spikes, sources, diagnostics_dict
 

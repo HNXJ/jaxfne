@@ -1,8 +1,8 @@
 {
   "counts": {
-    "archive": 25,
+    "archive": 26,
     "benchmark": 1,
-    "dated": 49,
+    "dated": 50,
     "frozen": 28,
     "legacy": 32,
     "prereg": 141,
@@ -14,6 +14,7 @@
     "artifacts/archive/0.5.x/issues_closed.md": "22f44d9e9f052491a8fdece482225bc7bc0816f3f5f4b62269025ec172654a04",
     "artifacts/archive/0.5.x/issues_closed/2026-12/issues_closed_2026-12-01.md": "ca054ba4a00747ae18c09f252cafb08e340d60c603715739ee5b73acd16993b1",
     "artifacts/archive/0.5.x/issues_closed/2026-12/issues_closed_2026-12-02.md": "eb91f2c0b2b5eadbf41138f1ee467cfbb36305a28982ed6d128e0d55db209c6a",
+    "artifacts/archive/0.5.x/issues_closed/2026-12/issues_closed_2026-12-04.md": "34118220e1ce9d63482c5bbb5e01e35502becd11375d776a613953df522540e3",
     "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-10-26.md": "d9656ac8a370ff345978d050157da58dbb48031e70309fd63785d2a1f449f5af",
     "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-10-27.md": "38575905639042701dd227ca2aabb2a6c3b76a43e35d58da7187de10b8d87115",
     "artifacts/archive/0.5.x/issues_closed/issues_closed_2026-11-03.md": "5f30535f29bc8515ceeaa32a088dc6e5638f124b49086e5cf5d0aa81eeb97bb1",

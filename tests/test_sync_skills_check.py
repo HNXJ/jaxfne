@@ -154,3 +154,41 @@ def test_operator_inventory_is_current():
     inv = _load("inv", "generate_operator_inventory.py")
     on_disk = inv.OUTPUT_PATH.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
     assert on_disk == "\n".join(inv.build_lines()) + "\n", "run scripts/generate_operator_inventory.py"
+
+
+def _audit_skill_pack(skills_dir: pathlib.Path) -> list[str]:
+    """Return violations for workflow routing, core grammar parity, and stale 0.4.25 literals."""
+    issues: list[str] = []
+    skill_files = sorted(skills_dir.glob("*/SKILL.md"))
+    active_names = [p.parent.name for p in skill_files]
+    wf = (skills_dir / "jaxfne-workflow" / "SKILL.md").read_text(encoding="utf-8")
+    for name in active_names:
+        if name not in wf:
+            issues.append(f"jaxfne-workflow omits active skill {name}")
+    core = (skills_dir / "jaxfne-core" / "SKILL.md").read_text(encoding="utf-8")
+    if "CircuitSpec -> construct -> Model -> simulate -> Signals" not in core:
+        issues.append("jaxfne-core missing canonical execution grammar")
+    for p in skill_files:
+        txt = p.read_text(encoding="utf-8")
+        if "0.4.25" in txt:
+            issues.append(f"{p.parent.name} contains stale 0.4.25 release literal")
+    return issues
+
+
+def test_canonical_skills_routing_grammar_and_no_stale_literals(tmp_path):
+    skills_dir = REPO / "artifacts" / "control" / "skills"
+    assert _audit_skill_pack(skills_dir) == []
+
+    # Planted-defect negative control: missing route, wrong grammar, stale literal must be caught.
+    bad_dir = tmp_path / "skills"
+    for src in skills_dir.glob("*/SKILL.md"):
+        dst = bad_dir / src.parent.name / "SKILL.md"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    (bad_dir / "jaxfne-workflow" / "SKILL.md").write_text("# empty\n", encoding="utf-8")
+    (bad_dir / "jaxfne-core" / "SKILL.md").write_text("TFNE -> JDNA -> Model\n", encoding="utf-8")
+    (bad_dir / "jaxfne-release" / "SKILL.md").write_text("from 0.4.25 on\n", encoding="utf-8")
+    bad = _audit_skill_pack(bad_dir)
+    assert any("jaxfne-workflow omits active skill" in m for m in bad)
+    assert any("missing canonical execution grammar" in m for m in bad)
+    assert any("stale 0.4.25 release literal" in m for m in bad)

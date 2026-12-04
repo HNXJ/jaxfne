@@ -21,13 +21,19 @@ def _finite_flag(array: jax.Array):
 
     Returns a Python ``bool`` in eager mode (reporting stays unchanged) and a
     traced boolean under ``jax.jit``/``vmap``, where forcing a Python bool
-    would raise ``TracerBoolConversionError``. The output dtype is identical
-    in both modes; only the value's host vs. trace status differs.
+    would raise ``TracerBoolConversionError``. Large concrete arrays are
+    checked in bounded slices to avoid device-memory OOM during reductions.
     """
-    finite = jnp.all(jnp.isfinite(array))
-    if isinstance(finite, jax.core.Tracer):
-        return finite
-    return bool(finite)
+    if isinstance(array, jax.core.Tracer):
+        return jnp.all(jnp.isfinite(array))
+    if array.ndim == 0 or int(array.size) <= 4_000_000:
+        return bool(jnp.all(jnp.isfinite(array)))
+    per_row = max(1, int(array.size) // int(array.shape[0]))
+    chunk_rows = max(1, 4_000_000 // per_row)
+    for start in range(0, int(array.shape[0]), chunk_rows):
+        if not bool(jnp.all(jnp.isfinite(array[start : start + chunk_rows]))):
+            return False
+    return True
 
 
 def _test_kernel_row_normalization(kernel: jax.Array, tol: float = 1e-6) -> dict[str, Any]:

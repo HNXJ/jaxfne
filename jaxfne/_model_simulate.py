@@ -468,6 +468,27 @@ def _drive_cache_suffix(sched) -> tuple:
     return (("drive", tuple(int(d) for d in sched.shape), str(sched.dtype)),)
 
 
+_SHARED_COMPILED_CACHE: dict[tuple, Any] = {}
+
+
+def _clear_shared_compiled_cache() -> None:
+    """Clear the module-level structural JIT cache (used by CompilationRegistry.reset)."""
+    _SHARED_COMPILED_CACHE.clear()
+
+
+def _pytree_structural_sig(tree) -> tuple:
+    """Structural cache signature for a traced pytree (treedef + leaf shapes/dtypes)."""
+    leaves, treedef = jax.tree_util.tree_flatten(tree)
+    leaf_sig = tuple(
+        (
+            tuple(int(d) for d in x.shape) if hasattr(x, "shape") else None,
+            str(x.dtype) if hasattr(x, "dtype") else type(x).__name__,
+        )
+        for x in leaves
+    )
+    return (str(treedef), leaf_sig)
+
+
 def _tree_fingerprint(tree) -> tuple:
     """Hashable content fingerprint of a pytree: its structure plus each leaf by value."""
     leaves, treedef = jax.tree_util.tree_flatten(tree)
@@ -732,6 +753,11 @@ def _simulate_arrays(
             edges = edge_list_per_edge_zeros(edges, jdtype)
         hp = dict(runtime_cfg.homeostasis_params or {})
         _plastic_active = float(hp.get("eta", 0.0) or 0.0) != 0.0
+        _record_w_trace = hp.get("record_weight_trace", True)
+        if not isinstance(_record_w_trace, bool):
+            raise TypeError(
+                f"homeostasis_params['record_weight_trace'] must be bool, got {type(_record_w_trace).__name__}"
+            )
 
         _member_counts = _ensemble_member_counts(self)
         _member_base_seed = sim.seed if _member_counts else None
@@ -771,9 +797,12 @@ def _simulate_arrays(
                 v_ceiling=hp.get("v_ceiling", 100.0),
                 u_abs_max=hp.get("u_abs_max", 2000.0),
                 syn_abs_max=hp.get("syn_abs_max", 1.0e4),
+                record_weight_trace=_record_w_trace,
             )
             if _plastic_active:
-                return V, S, src, diag["g_bias"], diag["r_trace"], diag["w_final"], diag["w_trace"]
+                if _record_w_trace:
+                    return V, S, src, diag["g_bias"], diag["r_trace"], diag["w_final"], diag["w_trace"]
+                return V, S, src, diag["g_bias"], diag["r_trace"], diag["w_final"]
             return V, S, src, diag["g_bias"], diag["r_trace"]
 
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
@@ -830,12 +859,18 @@ def _simulate_arrays(
             with _device_scope(runtime_cfg.selected_backend):
                 result = _homeo_packed(key, sched)
         if _plastic_active:
-            V, S, src, g_bias, r_trace, w_final, w_trace = result
-            object.__setattr__(
-                self,
-                "_last_homeostasis_diag",
-                {"g_bias": g_bias, "r_trace": r_trace, "w_final": w_final, "w_trace": w_trace},
-            )
+            if _record_w_trace:
+                V, S, src, g_bias, r_trace, w_final, w_trace = result
+                _diag_payload = {
+                    "g_bias": g_bias,
+                    "r_trace": r_trace,
+                    "w_final": w_final,
+                    "w_trace": w_trace,
+                }
+            else:
+                V, S, src, g_bias, r_trace, w_final = result
+                _diag_payload = {"g_bias": g_bias, "r_trace": r_trace, "w_final": w_final}
+            object.__setattr__(self, "_last_homeostasis_diag", _diag_payload)
         else:
             V, S, src, g_bias, r_trace = result
             object.__setattr__(
@@ -1134,11 +1169,31 @@ def _simulate_arrays(
                 ablation_mode,
                 runtime_cfg.selected_backend,
             ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
+            _silence_sig = (
+                (tuple(int(d) for d in jnp.shape(silence_mask)), str(jnp.asarray(silence_mask).dtype))
+                if silence_mask is not None
+                else None
+            )
+            _mc_sig = tuple(int(c) for c in _member_counts) if _member_counts is not None else None
+            _has_hetero_delay = (
+                getattr(edges, "delay_steps", None) is not None
+                and getattr(edges, "delay_storage", None) not in ("uniform", "uniform_zero")
+            )
+            _hetero_delay_val = edges.delay_steps if _has_hetero_delay else None
+            shared_key = cache_key + (
+                ("emitter_sig", _pytree_structural_sig(emitter)),
+                ("edges_sig", _pytree_structural_sig(edges)),
+                ("silence_sig", _silence_sig),
+                ("member_counts", _mc_sig),
+                ("hetero_delay", _tree_fingerprint(_hetero_delay_val) if _has_hetero_delay else None),
+            )
             with _device_scope(runtime_cfg.selected_backend):
-                if cache_key not in self._compiled_cache:
+                if shared_key not in _SHARED_COMPILED_CACHE:
                     import time
 
-                    def target_fn(k, s):
+                    def target_fn(em, ed, k, s, sm):
+                        if _hetero_delay_val is not None:
+                            ed = replace(ed, delay_steps=_hetero_delay_val)
                         extra_kw: dict[str, Any] = {}
                         if kernel_fn is simulate_edge_recurrent_izhikevich:
                             # 0.5.3 item 3 (P-010): chain-consistent draws on
@@ -1148,7 +1203,7 @@ def _simulate_arrays(
                             extra_kw["noise_schedule"] = _chain_noise_schedule(
                                 k,
                                 sim.n_steps,
-                                emitter.n_neurons,
+                                em.n_neurons,
                                 runtime_cfg.jnp_compute_dtype,
                                 _member_base_seed,
                                 _member_counts,
@@ -1159,14 +1214,14 @@ def _simulate_arrays(
                         elif runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
                             extra_kw["noise_scale"] = runtime_cfg.hdp_params["noise_scale"]
                         return kernel_fn(
-                            emitter,
-                            edges,
+                            em,
+                            ed,
                             sim.n_steps,
                             sim.dt_ms,
                             k,
                             dtype=runtime_cfg.compute_dtype,
                             drive_schedule=s,
-                            silence_mask=silence_mask,
+                            silence_mask=sm,
                             **extra_kw,
                         )[:3]
 
@@ -1178,18 +1233,30 @@ def _simulate_arrays(
                         Z=Z,
                         C=C,
                         T=T,
-                        cache_key=cache_key,
+                        cache_key=shared_key,
                     )
-                    self._compiled_cache[cache_key] = jax.jit(target_fn)
+                    shared_fn = jax.jit(target_fn)
+                    _SHARED_COMPILED_CACHE[shared_key] = shared_fn
+                    self._compiled_cache[cache_key] = (
+                        lambda k, s, _em=emitter, _ed=edges, _sm=silence_mask, _fn=shared_fn: _fn(
+                            _em, _ed, k, s, _sm
+                        )
+                    )
                     t0 = time.perf_counter()
-                    res = self._compiled_cache[cache_key](key, sched)
+                    res = shared_fn(emitter, edges, key, sched, silence_mask)
                     t1 = time.perf_counter()
                     if not hasattr(self, "_warmup_times"):
                         object.__setattr__(self, "_warmup_times", [])
                     self._warmup_times.append(t1 - t0)
                     return res
-                run = self._compiled_cache[cache_key]
-                return run(key, sched)
+                shared_fn = _SHARED_COMPILED_CACHE[shared_key]
+                if cache_key not in self._compiled_cache:
+                    self._compiled_cache[cache_key] = (
+                        lambda k, s, _em=emitter, _ed=edges, _sm=silence_mask, _fn=shared_fn: _fn(
+                            _em, _ed, k, s, _sm
+                        )
+                    )
+                return shared_fn(emitter, edges, key, sched, silence_mask)
         with _device_scope(runtime_cfg.selected_backend):
             extra_kw: dict[str, Any] = {}
             if kernel_fn is simulate_edge_recurrent_izhikevich:
@@ -1261,36 +1328,54 @@ def _simulate_arrays(
             update_order,
             surrogate_beta,
         ) + _gaussian_cache_suffix(gauss) + _noise_scale_cache_suffix(runtime_cfg.hdp_params) + _call_cache_suffix(sim, runtime_cfg, _member_base_seed) + _drive_cache_suffix(sched)
+        _silence_sig = (
+            (tuple(int(d) for d in jnp.shape(silence_mask)), str(jnp.asarray(silence_mask).dtype))
+            if silence_mask is not None
+            else None
+        )
+        shared_key = cache_key + (
+            ("emitter_sig", _pytree_structural_sig(emitter)),
+            ("silence_sig", _silence_sig),
+            ("dense_kw", _tree_fingerprint(dense_kw)),
+        )
         with _device_scope(runtime_cfg.selected_backend):
-            if cache_key not in self._compiled_cache:
+            if shared_key not in _SHARED_COMPILED_CACHE:
                 import time
 
-                def target_fn(k, s):
+                def target_fn(em, k, s, sm):
                     return simulate_eig_izhikevich(
-                        emitter,
+                        em,
                         sim.n_steps,
                         sim.dt_ms,
                         k,
                         dtype=runtime_cfg.compute_dtype,
                         drive_schedule=s,
-                        silence_mask=silence_mask,
+                        silence_mask=sm,
                         **dense_kw,
                     )
 
                 target_fn = make_recompilation_guard(
                     target_fn, name="simulate", recompilation_guard=guard_mode, B=B, Z=Z, C=C, T=T,
-                    cache_key=cache_key,
+                    cache_key=shared_key,
                 )
-                self._compiled_cache[cache_key] = jax.jit(target_fn)
+                shared_fn = jax.jit(target_fn)
+                _SHARED_COMPILED_CACHE[shared_key] = shared_fn
+                self._compiled_cache[cache_key] = (
+                    lambda k, s, _em=emitter, _sm=silence_mask, _fn=shared_fn: _fn(_em, k, s, _sm)
+                )
                 t0 = time.perf_counter()
-                res = self._compiled_cache[cache_key](key, sched)
+                res = shared_fn(emitter, key, sched, silence_mask)
                 t1 = time.perf_counter()
                 if not hasattr(self, "_warmup_times"):
                     object.__setattr__(self, "_warmup_times", [])
                 self._warmup_times.append(t1 - t0)
                 return res
-            run = self._compiled_cache[cache_key]
-            return run(key, sched)
+            shared_fn = _SHARED_COMPILED_CACHE[shared_key]
+            if cache_key not in self._compiled_cache:
+                self._compiled_cache[cache_key] = (
+                    lambda k, s, _em=emitter, _sm=silence_mask, _fn=shared_fn: _fn(_em, k, s, _sm)
+                )
+            return shared_fn(emitter, key, sched, silence_mask)
     with _device_scope(runtime_cfg.selected_backend):
         return simulate_eig_izhikevich(
             emitter,
