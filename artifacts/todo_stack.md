@@ -20,87 +20,26 @@ Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O
   `_temp_pb_stack_transfer_20261201` at 84ae3144
   (`_temp_plasticity_boat/artifacts/programme/design/plans/plasticity_boat/JAXFNE_STACK_TRANSFER_2026-12-01.md`);
   acceptance asked on the fleet bus (`p-jomission`, message fa5a88af, queued: no agent online). Re-checked 2026-12-03
-  at `9f19c339`: `HNXJ/jomission` remote holds only `dev` (`31d546b1`) and `main` (`baeda246`); neither
-  `_temp_pb_stack_transfer_20261201` nor `_temp_plasticity_boat` exists on remote `origin`, and `84ae3144` exists only
+  (post-`0.5.11` at `ead48e54`): `HNXJ/jomission` remote holds only `dev` (`6aab7f4e`, checked via `git ls-remote`; local `_jomission_clone_2` holds unpushed `a37f1641`) and `main` (`baeda246`); neither
+  `_temp_pb_stack_transfer_20261201` nor `JAXFNE_STACK_TRANSFER_2026-12-01.md` exists on remote `origin`, and `84ae3144` exists only
   as an unmerged local commit in `/mnt/d/repos/_jomission_clone_2`. Follow-up ask queued on `jchat` (`316e63e6e64048d18438935b77cea4cf`
   to `p-jomission,fixationboat`; `online=[]`). Source rows stay preserved verbatim here until destination acceptance is
   verified. Closes when: `git ls-remote` confirms the transfer commit is merged into destination `HNXJ/jomission` and
   the rows are deleted here with a pointer. Blocked by: none (decoupled from `0.5.11`).
 
-## 0.5.12 (Core Theory Scope, GPU Qualification & Model Fidelity — proposed)
+## 0.5.12 (Core Theory Scope, GPU Qualification & Model Fidelity — scope frozen `2026-12-03`; no release auth)
 
-Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): closes Package `11F` (GPU), Package `11D` Stage-2 theory gaps, and remaining `11E` before manuscript freeze.
+Priority order frozen `2026-12-03` after `v0.5.11` publication (`b6af88d5` / `100/100`): **P0** `task-ephaptic` & `task-gpunondet` -> **P1** `task-b2gpu` (after `task-gpunondet` prerequisites pass) & `T-94` -> **P2** `T-90` / `P-056` + remaining `11E` (`T-F5-tune`, `T-R28`). Parallel: `task-pbtransfer` above. Dual-model reviews alternate between Neon and Sonnet across checkpoints.
 
-- task-gpunondet [A] (11F; moved from 0.5.10, Hamm 2026-11-25, plan §10.8: 0.5.10 acceptance is CPU) GPU
-  run-to-run nondeterminism: the mechanism is `jax.ops.segment_sum` scatter-add (`jaxfne/emitters.py`
-  `_segment_sum`); `XLA_FLAGS=--xla_gpu_deterministic_ops=true` removes it at about 2.8x per simulate. Measured on
-  RTX A4000, jax 0.10.2: fresh processes differ in `sources` by up to 1.19e-6 (12 processes, HDP off, 60 steps x
-  20 neurons); V_m and spikes bitwise; CPU bitwise. Repeat check at `fe505a37` (CUDA `JAX_PLATFORMS=cuda`, 5x alone
-  & 5x paired): `--xla_gpu_deterministic_ops=true` passes `15/15` alone and `5/5` paired (`0` failed vs `11/15` alone
-  and `5/5` paired fail default) across `test_m2_chunked_rollout_equals_one_continuous_simulate` (`emitters_lif.py:607,3143`),
-  `test_record_weight_trace_false_drops_w_trace_but_keeps_dynamics_identical` (`emitters.py:304,4260,4262`), and
-  `test_simulate_batch_engages_hdp_and_default_is_unaffected` (`emitters.py:304,1706`). GPU broad pytest at 29db4b15
-  (2026-11-25, `-n 4`, no preallocation): 116 failed, 8339 passed; all 116 pass on CPU. Reruns (flag x2, default x2,
-  CPU, then `JAX_DEFAULT_MATMUL_PRECISION=highest` with and without the flag): 60 pass only with the flag (scatter-add);
-  17 pass with highest precision (TF32 matmul), 1 needs both; 36 fail under both, mostly CPU-pinned hashes and
-  bit-exact pins (`test_inputs_xsource_t24` pins, canary chains, lane6b digest, q-oracle), plus pinned values off by
-  up to abs 2.9e-4 (consolidation emitters), rel 5.6e-3 (izh2003 known answer), the experimental 1D Poisson solver
-  not converging at N=81 (residual 1.21e-3 vs 1e-3) and jit vs non-jit numerics (`test_consumption_gate_055`); 2
-  are CPU-backend tests. Tables: `/mnt/e/repos/_wt/jaxfne/_temp_gpu_out/gpu_classification.md`, `gpu_h1.md` (vlix,
-  not in git). Residual 36 diagnosed (`decision_matrix.md`): O-GPU (1) ruled (`recorded_on("cpu")` on 21 pins;
-  `live_check_bound.md` awaits Hamm); O-GPU (2) taken 2026-11-28 (ulp-bounded check on GPU); O-GPU (3) P-073
-  closed 2026-11-29; O-GPU (4) Izh2003 awaits Hamm. Rows `#11–#18` isolated on live CUDA (`fe505a37`): `#11`
-  `test_linear_only_matches_baseline_bit_for_bit` is `R-CODEGEN` FMA contraction (`jaxfne/optim/core.py:95`); `#14`
-  `hdp_zero_rule` already closed (`b0d762a4`, `32` pass HF CUDA); `#12` (`balanced_preset_acceptance`), `#13`
-  (`composition_aspects_054`), `#15` (`mcc2`), and `#16–#18` (`hdp_delayed_registrable` forced-spike x3) are `R-FOLD`
-  eager-vs-jit `jnp.exp` (`emitters.py:1616,3763`, `hdp_rule.py:547` via `_model_simulate.py:1987-1990` /
-  `_construct_core.py:129`). All code-side diagnostics isolated. The gates run tests on CPU (`JAX_PLATFORMS=cpu`, the
-  CI backend). Closes when: each of the 116 either runs deterministic, states its tolerance with the measured bound, or
-  is marked CPU-only. Deterministic GPU ops stay off by default (Hamm 2026-11-25) pending this row. Blocked by:
-  Hamm (O-GPU (4), live_check_bound.md).
+- task-ephaptic [A] (P0; 11D / T-98) Ephaptic operator: rename/document as distance-weighted lateral voltage coupling outside HDP semantics; standardize `drive_bias` to `mV/ms` (`alpha` in `1/ms`, `b = alpha * M (v - v_rest)`), adopt uniform 1-step causal lag reading post-step voltage across LIF, Izhikevich, and AdEx, use exact ZOH exponential LIF injection `-tau_m * expm1(-dt/tau_m) * b` with finite positive `tau_m_ms` validation, enable AdEx `drive_bias` with capacitance conversion `I_pA = C_pF * b` (including `Model.simulate()` route parity), preserve CPU bitwise disabled-mode parity, and keep the new AdEx `source_feedback` (`emitters_adex.py`) semantically and structurally distinct. Closes when: derivation spec + owner rulings land and parity/convergence/refusal tests pass on all routes with independent review. Blocked by: Hamm (owner rulings `E1–E5` in `v0_5_12_owner_decision_packet.md`).
 
-- task-b2gpu [A] (11F; the GPU half of T-87, moved by the CPU-scoped ruling Hamm 2026-11-25): the 132 GPU cells of
-  `artifacts/runs/benchmark/b2_0510/grid/plan.json` (`--check-manifest` lists them missing) and the three
-  purchase-gate branches the CPU receipts cannot evaluate (peak VRAM near 16 GB; GPU execution dominating; CPU/GPU
-  numerical agreement), per `artifacts/runs/benchmark/prereg/PREREG_B1_0510.md`. Trigger: `task-gpunondet` closes.
-  Closes when: the GPU receipts are pinned in that manifest (missing 0) and each branch has a stated outcome.
-  Blocked by: task-gpunondet.
+- task-gpunondet [A] (P0; 11F; moved from 0.5.10, Hamm 2026-11-25) Live RTX A4000 qualification & mechanistic classification (`gpu_0512_baseline`): mechanism of GPU nondeterminism is `jax.ops.segment_sum` scatter-add (`jaxfne/emitters.py` `_segment_sum`); `XLA_FLAGS=--xla_gpu_deterministic_ops=true` removes it at ~2.8x simulate cost (`fe505a37` repeat check: `--xla_gpu_deterministic_ops=true` passes `15/15` alone and `5/5` paired vs `11/15` & `5/5` default fail). Prior 2026-11-25 baseline (`29db4b15`, `8,455` collected): `116` failed (`60` scatter-add, `17` TF32, `1` both, `36` residual, `2` CPU-only); rows `#11–#18` isolated on live CUDA (`fe505a37`: `#11` `R-CODEGEN` FMA `optim/core.py:95`; `#14` closed; `#12,#13,#15–#18` `R-FOLD` eager-vs-jit `jnp.exp`). Live `ead48e54` sweep (`Regime D`, `8,953` collected): `8,767` passed, `76` skipped, `105` failed, `5` errors (`104` genuine GPU failures + `6` clone `PYTHONPATH` artifacts; `0` fail on CPU); `HF` fixes `89/104` (`58 R-SCATTER`, `20 R-TF32`, `11 R-EITHER_OR_FLAKE`), leaving `15 R-RESIDUAL_HF`. Prior tables archived on vlix (`/mnt/e/repos/_wt/jaxfne/_temp_gpu_out/{gpu_classification.md,gpu_h1.md,decision_matrix.md,live_check_bound.md}`) and updated sweep + Higham a-priori bound check archived under `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/` and `v0512/gpu_qualification_audit.md`. Evidence-derived bounds only; no blanket tolerance relaxation. Deterministic GPU ops stay off by default (Hamm 2026-11-25) pending this row. Closes when: every GPU failure runs deterministically, uses a justified a-priori/evidence-derived bound, or is explicitly backend-scoped (`recorded_on("cpu")`), and `O-GPU` closes. Blocked by: Hamm (`O-GPU` / `G1–G4` in `v0_5_12_owner_decision_packet.md`).
 
-- task-ephaptic [A] (11D; T-98) Ephaptic operator: rename it a distance-weighted lateral voltage coupling, take it
-  out of HDP semantics, fix alpha's units and lag per route (exact LIF exponential integration + unified `mV/ms`
-  + 1-step causal lag + `b = alpha * kappa * F` + `solmind_0510_plan.md:216` unit/name ruling pending owner
-  authorization). Distinct from `0.5.11` `task-adex-source-feedback` (`source_feedback` in `emitters_adex.py`);
-  AdEx HDP `drive_bias` refusal (`_hdp_family_kernel.py:67`) stays intact. Closes when: a test pins the same
-  alpha meaning across LIF and Izhikevich. Blocked by: Hamm (unit/lag authorization).
+- task-b2gpu [A] (P1; 11F; GPU half of T-87): the 132 GPU cells of `artifacts/runs/benchmark/b2_0510/grid/plan.json` (`--check-manifest` lists them missing) and the three purchase-gate branches CPU receipts cannot evaluate (peak VRAM near 16 GB; GPU execution dominating; CPU/GPU numerical agreement), per `artifacts/runs/benchmark/prereg/PREREG_B1_0510.md`. Prerequisite: `task-gpunondet` numerical prerequisites pass. Closes when: all 132 GPU receipts are pinned in that manifest (missing 0) and each branch has a stated outcome. Blocked by: task-gpunondet.
 
-- T-94 [A] (11D; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) Ephaptic coupling (Hamm 2026-11-17 spec;
-  placement ruled: membrane via `drive_bias`): rule `ephaptic_field` and `ephaptic_kernel`
-  (`jaxfne/hdp_rules_ephaptic.py`, `tests/test_hdp_rules_ephaptic.py`), outside review ACCEPT 2026-11-17, on dev
-  since c25182ea (broad gate 0 failed in a regular clone). Plan R19 exogenous-field contrast CLOSED (`34` passed
-  in `tests/test_hdp_rules_ephaptic.py`: `test_r19_lif_exogenous_replay_matches_endogenous`,
-  `test_r19_lif_endogenous_vs_exogenous_perturbation_contrast`, and
-  `test_r19_izhikevich_exogenous_replay_and_perturbation_contrast` prove 1-step LIF & 2-step Izhikevich replay
-  parity, Group B bitwise exogenous invariance `0.0 mV` vs opposite-sign endogenous shifts under `+/- alpha`, and
-  `alpha=0` / cutoff null controls). Left: the poster's hypotheses (shared variability, decoding) as a signed
-  prereg (plan R20/R21). P-057 closed 2026-11-18 (backend mismatch; P-062). Closes when: the R20/R21 prereg is
-  signed and scored. Blocked by: Hamm (S17 signed prereg).
+- T-94 [A] (P1; 11D) Ephaptic coupling (Hamm 2026-11-17 spec; `jaxfne/hdp_rules_ephaptic.py`, `tests/test_hdp_rules_ephaptic.py`): Plan R19 exogenous-field contrast CLOSED (`34` passed in `tests/test_hdp_rules_ephaptic.py`, including `alpha=0`/cutoff nulls and Group B bitwise exogenous invariance). Remaining: prospective poster hypotheses (shared variability, decoding) under a signed prereg (`R20`/`R21`). P-057 closed 2026-11-18 (`P-062`). Closes when: `R20`/`R21` prereg is signed and scored (re-pinned after `task-ephaptic` unit/lag alignment if applicable). Blocked by: Hamm (`S17` signed prereg in `v0_5_12_owner_decision_packet.md`).
 
-- T-90 [A] (11E) P-056 kernel-LFP deep-layer power. Closes when: a settled column shows deep alpha-beta power or
-  the cause is named. 2026-11-15 step 1 done: the pilot's estimator, band, layer map, rates and N are not
-  retained (only the diff at tag `archive/kernel-lfp`), so the deficit is unreproduced as measured; the chain
-  kernel_lfp -> Welch -> 8-25 Hz power is validated on a known source (`tests/test_kernel_lfp_band_power.py`: tone
-  power = analytic, x4 for x2 drive, shuffle 0.7%, zero 1e-14; a wrong-frequency expectation would miss by 14-18%).
-  Spec draft: `programme/design/capabilities/p056_diagnostic_spec_v1.md` (estimand, controls, sizing; unsigned).
-  Resource smokes done 2026-11-15 (N 1000 reviewed ACCEPT; N 2000 within limits; receipts in spec 5b, 5d): say
-  nothing about P-056. iSTDP-off control (spec 5e, 5g): `hdp_rule_params={"eta": 0.0}` keeps I-to-E weights at 0
-  and removes the E-rate change under PV or SOM drive that default iSTDP produces (E ratio 0.876 and 0.969, 5
-  seeds, far outside spread); resource-smoke network only. Independent review of 5d to 5g: ACCEPT 2026-11-15, six
-  minor corrections applied; open: a fixed-weight control at the grown mean separates plasticity from nonzero
-  weights (unrun). Blocked on owner inputs: population map, per-class N, weights, drive, deep-power threshold; no
-  P-056 intervention until set. Next: rebuild the column pilot from the AdEx route with its metric fixed first
-  (bands, L2/3 normalization, layer map), record per-layer rates and N, then discriminate candidates (rates, deep
-  kernel amplitude, coherence radius) by single-variable interventions; keep the observed deficit as the baseline
-  row. Blocked by: owner inputs (population map, per-class N, weights, drive, deep-power threshold).
+- T-90 [A] (P2; 11E) P-056 kernel-LFP deep-layer power. Closes when: a settled column shows deep alpha-beta power or the cause is named. 2026-11-15 step 1 done: the pilot's estimator, band, layer map, rates and N are not retained (only the diff at tag `archive/kernel-lfp`), so the deficit is unreproduced as measured; the chain `kernel_lfp -> Welch -> 8-25 Hz power` is validated on a known source (`tests/test_kernel_lfp_band_power.py`: tone power = analytic, x4 for x2 drive, shuffle 0.7%, zero 1e-14). Spec draft: `programme/design/capabilities/p056_diagnostic_spec_v1.md` (unsigned). Resource smokes done 2026-11-15 (`N=1000`, `N=2000`) + iSTDP-off control (spec 5e, 5g; independent review ACCEPT): fixed-weight control at grown mean unrun. Next: rebuild the column pilot from the AdEx route with its metric fixed first (bands, L2/3 normalization, layer map), record per-layer rates and N, then discriminate candidates (rates, deep kernel amplitude, coherence radius) by single-variable interventions; keep the observed deficit as the baseline row. Blocked by: Hamm (S08 owner inputs: population map, per-class N, weights, drive, deep-power threshold).
 
 ### Remaining 11E checks (non-standard IDs)
 
