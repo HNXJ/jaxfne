@@ -1,36 +1,35 @@
 # state
 
-Stamp: jaxfne@dev@b6af88d5 (post-RC stamp on dev; exact Stage A `RC_SHA`: `b6af88d5`, tree `a94efeea`) · 2026-12-03 · Block B-2026-12-03-2 closed (`0.5.11` RC `94/100`, Gates 1–4 PASS; Gate 5 held for Hamm)
-Target milestone: 0.5.11 (source version: 0.5.11 RC; live PyPI still 0.5.10; Stage B held for Hamm)
+Stamp: jaxfne@dev@f76c9e00+sync (`v0.5.11` published `100/100` on `b6af88d5`, `main` `f76c9e00`, PyPI `0.5.11`) · 2026-12-03 · Next campaign: `0.5.12` (proposed)
+Target milestone: 0.5.12 (proposed; source & PyPI aligned at `0.5.11` per `current_release_authorities.json`)
 
-Overwritten each session; git and the gates win over this file. The 0.5.10 release record is this file at c6e68603.
+Overwritten each session; git and the gates win over this file. Exact `0.5.11` record: `artifacts/release/v0_5_11_release_receipt.json`.
 
 ## Works (with evidence)
 
-- 0.5.10 published 2026-12-01 (`3e8af3bb`, `main` `e44462f8`, `90.5/90.5`, `v0_5_10_release_receipt.json`). Stage B for `0.5.11` held until Hamm authorizes PR/tag `v0.5.11`/Release/`publish.yml` at `b6af88d5`.
-- `0.5.11` Stage A RC (`b6af88d5`, `a94efeea`): `release_ci.yml` [`47192443493`](https://github.com/HNXJ/jaxfne/actions/runs/47192443493) `success` (all 7 jobs: `3.11` `8888/8953` `0` failed, `3.15` `8900/8953` `0` failed, `paper-lanes`, `publication`, `release-build` whl `c8d064ff...`/sdist `fa88b597...`, `release-gate`); local `broad` (`3.14.4`, `jax 0.10.2`, `xdist=6`) `8837+538=9375` passed, `64` skipped, `0` failed (`514a02df...`); `mkdocs --strict` `0`; `run_test_gate.py rc` PASS (`1647c3e7...`, `pre_release_subsumes_ci=true`, `47192443493` reuse, `0.5.11` wheel smoke OK); `release_body --tag v0.5.11 --check` PASS (`c1076151...`).
-- B2/B3 CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID); GPU half: task-b2gpu. Workflow: PREE+GDSS default.
-- Hosted CI: `release_ci.yml` only (`main` push/PR, dispatch; Python 3.11, 3.15); `publish.yml` disabled_manually.
+- **`0.5.11` published `2026-12-03` (`100/100`):** Annotated tag `v0.5.11` (`d145933a`) on `b6af88d5` (`a94efeea`); GitHub Release [`v0.5.11`](https://github.com/HNXJ/jaxfne/releases/tag/v0.5.11); `publish.yml` (`279583621`) enabled -> run `47231182330` uploaded exact `47192443493` `release-dist` bytes -> immediately `disabled_manually`; PyPI `jaxfne==0.5.11` SHA-256 verified (`whl c8d064ff...`, `sdist fa88b597...`) + fresh Python 3.14.4 venv install/import/`pip check`/smoke PASS (`/mnt/f/warehouse/jaxfne/rc_b6af88d5/pypi_fresh_venv.log`); PR `#138` (`47231504795` `success`) merged to `main` `f76c9e00` (`origin/main^{tree} == a94efeea`).
+- **`0.5.11` Stage A RC qualification (`b6af88d5`):** Hosted `release_ci.yml` `47192443493` `7/7` `success` (`3.11` `8888/8953`, `3.15` `8900/8953`, `0` failed); local `broad` (`9375` passed, `64` skipped, `0` failed, `514a02df...`) + `mkdocs --strict` `0`; `run_test_gate.py rc` PASS (`1647c3e7...`); Neon (`ed4f5e3c...`) & Sonnet (`de1f0379...`) `NON-BLOCKING`.
+- B2/B3 CPU: `artifacts/runs/benchmark/b2_0510/` (155 VALID, 0 INVALID); GPU half: `task-b2gpu`. Workflow: PREE+GDSS.
+- Hosted CI: `release_ci.yml` only (`main` push/PR, dispatch; Python 3.11, 3.15); `publish.yml` `disabled_manually`.
 
 ## Latest block receipt (earlier ones: this file's git history)
 
-- B-2026-12-03-2 · PREE+GDSS · `RC_SHA = b6af88d5` (`2699` files <= `2988`/`2828` goal). Applied Hamm D1–D5: `goal_stack.md` D1 + scoped `G-5`; `Net`/`Config` `"retained; removal unscheduled"` (`public_surface.py`, `__init__.py`, `neuronal_tensor.py`, `public_surface_contract_v0413.json`, `test_net_config_deprecation_wording_unscheduled`); Cut 2 + `task-reviewfu (b),(f)` moved to `0.5.13`; `O-0511` closed; `task-pbtransfer` decoupled (`24 CS/EX` + `O-1..O-9` preserved); `O-R04` D5 recorded. Bumped `0.5.11` (`manifest.json`/`gallery.md` via `build_docs_assets`, assembled `12` fragments). Isolated `test_poisson_drive_list.py` from `jax 0.10.2` `PjitFunctionCache(8192)` saturation. Dual-model audits Neon (`ed4f5e3c...`) & Sonnet (`de1f0379...`) both `NON-BLOCKING` (`/mnt/f/warehouse/jaxfne/rc_b6af88d5/`).
+- **Gate 5 `0.5.11` publication (2026-12-03):** Published `v0.5.11` (`100/100`), merged `main` `f76c9e00` -> `dev`, updated `PUBLISHED_PYPI_VERSION = "0.5.11"`, `install.md`, `colab.md`, `v0_5_11_release_receipt.json` (pinned in `record_hashes.json`), `current_release_authorities.json` (`0.5.11`), `release_plan_0.5.9-0.6.0.md` (`100/100`), `todo_stack.md` (`task-pbtransfer` `24 CS/EX` + `O-1..O-9` preserved).
 
 ## Broken or in flight
 
-- Stage B (`0.5.11` Gate 5, `0/6`): awaits Hamm go on `b6af88d5` (`main` PR, tag `v0.5.11`, Release, `publish.yml`, post-publish sync).
-- T-MATCH: `0.5.11` `O-R04` scoped local exception accepted (Hamm D5; hosted `3.11`/`3.15` passed `47192443493`); local 3.11 needs `sudo`/`uv`: Hamm.
-- T-FIG05, T-MAC: macOS validation blocked on Mac (`vmac` unreachable). `task-gpunondet`: CPU gates; `O-GPU` in `0.5.12`.
-- Worktrees: `_wt/jaxfne/_temp_gpures` (detached 06a1b807), `_temp_jaxfne_bd37s` admin entry (never `git worktree prune`).
+- Next proposed campaign **`0.5.12`** (theory/GPU/model fidelity): `task-ephaptic`, `T-94` R20/R21, `task-gpunondet` (`O-GPU`) -> `task-b2gpu`, `T-F5-tune`, `T-90` (P-056), `T-R28`. Non-owner `task-pbtransfer` (`11H`) remains decoupled awaiting `HNXJ/jomission` destination merge.
+- T-MATCH: `0.5.11` `O-R04` closed by scoped local exception; local 3.11 needs `sudo`/`uv` (Hamm). T-FIG05, T-MAC blocked (`vmac` unreachable).
+- Worktrees: `_wt/jaxfne/_temp_gpures` (detached `06a1b807`), `_temp_jaxfne_bd37s` admin entry (never `git worktree prune`).
 
 ## Open decisions for the owner
 
-Canonical rows: `open_stack.md` (`O-FIG05`, `O-AIDOC`, `O-GPU`, `O-1..O-4`, `O-6`, `O-8`, `O-9` until jomission accepts), `task-reviewfu` `(b),(f)` (`0.5.13`), `task-filebudget` Cut 2 (`0.5.13`), and Stage B Gate 5 go for `0.5.11` at `b6af88d5`.
+Canonical rows: `open_stack.md` (`O-GPU`, `O-FIG05`, `O-AIDOC`, `T-94` S17 R20/R21 prereg, `task-ephaptic` unit/lag ruling, `O-1..O-4`, `O-6`, `O-8`, `O-9` until jomission accepts), `task-reviewfu (b),(f)` & Cut 2 (`0.5.13`).
 
 ## Next
 
-1. Stage B `0.5.11` ONLY on Hamm's per-SHA go (`b6af88d5`), then `0.5.12` (`task-ephaptic`, `T-94` R20/R21, `O-GPU` -> `task-b2gpu`) / `0.5.13` / `task-pbtransfer` cleanup.
-2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` (`PYTEST_XDIST_AUTO_NUM_WORKERS=6`, CPU) + outside review. No tag, `main` or PyPI without Hamm's exact-SHA go.
+1. Execute ready non-blocked work in `0.5.12` / `task-pbtransfer` coordination (`dev`), respecting `P-055` (`REJECT`), tolerances, and GPU bounds; present concise owner packet for `task-ephaptic` (`mV/ms` + 1-step lag) and `O-GPU`.
+2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in a `git clone --shared` (`PYTEST_XDIST_AUTO_NUM_WORKERS=6`, CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
 
@@ -47,8 +46,5 @@ Canonical rows: `open_stack.md` (`O-FIG05`, `O-AIDOC`, `O-GPU`, `O-1..O-4`, `O-6
 
 ## Environment
 
-- vlix, checkout `/mnt/e/repos/jaxfne`: `~/.venvs/jaxfne` (Python 3.14.4, jax 0.10.2 GPU, jaxfne editable),
-  `~/.venvs/py315` (Python 3.15.0, jax 0.11.2), `~/.venvs/b3` (baselines). Run suites with `JAX_PLATFORMS=cpu` and
-  `TMPDIR` off `/tmp`. No Chrome (kaleido tests skip). `origin` is HTTPS: push via `git@github.com:HNXJ/jaxfne.git`.
-- Other hosts: Windows side, WSL `~/venv_jaxfne` (brian2, NEST), macOS (unreachable); warehouse `/mnt/f/warehouse/jaxfne`.
-- Remote: 0 debt branches (`dev`, `gh-pages`, `main` only; cleaned from 9 on 2026-12-01).
+- vlix, checkout `/mnt/e/repos/jaxfne`: `~/.venvs/jaxfne` (Python 3.14.4, jax 0.10.2 GPU, jaxfne editable), `~/.venvs/py315` (Python 3.15.0, jax 0.11.2), `~/.venvs/b3` (baselines). Run suites with `JAX_PLATFORMS=cpu` and `TMPDIR` off `/tmp`. No Chrome. Push via `git@github.com:HNXJ/jaxfne.git`.
+- Remote: 0 debt branches (`dev`, `gh-pages`, `main` only).

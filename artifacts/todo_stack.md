@@ -10,9 +10,9 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and
 `etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
 
-## 0.5.11 (Correctness, Semantics & Evidence Hygiene — Stage A RC qualification)
+## 0.5.11 (Published `2026-12-03` at `b6af88d5` / PyPI, `main` `f76c9e00`, `100/100` — `task-pbtransfer` decoupled)
 
-Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling. Feature scope closed and frozen `2026-12-03` (Hamm Stage A rulings D1–D5): `task-reviewfu (c)` (`Net`/`Config` retained-alias deprecation wording) landed in `0.5.11`; `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 moved to `0.5.13`; `task-pbtransfer` decoupled from `0.5.11` release (`O-0511` closed); `O-R04` Python `3.11` local exception accepted while hosted `release_ci.yml` (`3.11`/`3.15`) and local `rc` gate stay mandatory. Stage B publication remains held pending Hamm's per-SHA go.
+Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling; feature scope frozen `2026-12-03` (`D1–D5`), qualified at `RC_SHA = b6af88d5` (tree `a94efeea`), and published `2026-12-03` (`v0.5.11` tag `d145933a`, GitHub Release, `publish.yml` `47231182330` -> PyPI `0.5.11`, PR `#138` -> `main` `f76c9e00`, receipt `artifacts/release/v0_5_11_release_receipt.json`, `current_release_authorities.json` `0.5.11`). Deferred/moved: `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 -> `0.5.13`; `task-pbtransfer` decoupled (`D4`). Active next milestone: **`0.5.12` (proposed)** below.
 
 - task-pbtransfer [A] (11H cleanup; decoupled from `0.5.11` release acceptance per D4, Hamm 2026-12-03) Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9,
   EX-9 to EX-31 without EX-29) and the open rows O-1 to O-9 to jomission (ruled 2026-12-01, O-0511). Staged
