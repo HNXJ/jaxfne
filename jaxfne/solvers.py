@@ -154,7 +154,10 @@ def solve_ode(
         )
         return solver.solve(dydt_fn, y_init, t_start, t_end)
     else:
-        raise ValueError(f"Unknown solver method: {config.method}")
+        raise ValueError(
+            f"Unknown solver method: config.method={config.method!r}; "
+            "expected 'euler' or 'diffrax'"
+        )
 
 
 # Maintain original euler helpers for backward compatibility
@@ -189,7 +192,8 @@ def solve_volume_conductor_experimental(*args, **kwargs):
         Always raises NotImplementedError. Requires boundary/gauge/residual/convergence validation.
     """
     raise NotImplementedError(
-        "experimental solver skeleton: requires boundary/gauge/residual/convergence validation"
+        "experimental solver skeleton: requires boundary/gauge/residual/convergence validation. "
+        "Fix: use jaxfne.fields.proxy or jaxfne.compute_fields(model, signals) for laminar proxy readouts."
     )
 
 

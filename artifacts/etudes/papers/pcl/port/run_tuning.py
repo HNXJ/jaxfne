@@ -230,7 +230,7 @@ def _core_tables(net, st=None, learning=False):
     if not net.local_s:
         groups[:ns] = ns + nc + np.arange(ns, dtype=np.int64)
     if not net.local_c:
-        groups[ns:] = ns + nc + np.arange(nc, dtype=np.int64)
+        groups[ns:] = ns + nc + ns + np.arange(nc, dtype=np.int64)
     # Only a learning pass moves wi: the kernel fills the state's WIS/WIC from w_update and
     # reads them for the blocks there. Without learning the state's WIS/WIC are zeros, so the
     # blocks keep the network's wi, the same blocks the carried BLK holds.

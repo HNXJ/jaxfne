@@ -18,7 +18,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B1_reduced",
@@ -37,7 +37,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B1_off",
@@ -56,7 +56,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B8_full",
@@ -75,7 +75,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B8_reduced",
@@ -94,7 +94,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B8_off",
@@ -113,7 +113,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B32_full",
@@ -132,7 +132,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B32_reduced",
@@ -151,7 +151,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100_float32_cpu_B32_off",
@@ -170,7 +170,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B1_full",
@@ -189,7 +189,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B1_reduced",
@@ -208,7 +208,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B1_off",
@@ -227,7 +227,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B8_full",
@@ -246,7 +246,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B8_reduced",
@@ -265,7 +265,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B8_off",
@@ -284,7 +284,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B32_full",
@@ -303,7 +303,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B32_reduced",
@@ -322,7 +322,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100_float32_gpu_B32_off",
@@ -341,7 +341,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B1_full",
@@ -360,7 +360,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B1_reduced",
@@ -379,7 +379,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B1_off",
@@ -398,7 +398,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B8_full",
@@ -417,7 +417,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B8_reduced",
@@ -436,7 +436,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B8_off",
@@ -455,7 +455,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B32_full",
@@ -474,7 +474,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B32_reduced",
@@ -493,7 +493,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100_float64_cpu_B32_off",
@@ -512,7 +512,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B1_full",
@@ -531,7 +531,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B1_reduced",
@@ -550,7 +550,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B1_off",
@@ -569,7 +569,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B8_full",
@@ -588,7 +588,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B8_reduced",
@@ -607,7 +607,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B8_off",
@@ -626,7 +626,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B32_full",
@@ -645,7 +645,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B32_reduced",
@@ -664,7 +664,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100_float64_gpu_B32_off",
@@ -683,7 +683,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B1_full",
@@ -702,7 +702,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B1_reduced",
@@ -721,7 +721,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B1_off",
@@ -740,7 +740,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B8_full",
@@ -759,7 +759,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B8_reduced",
@@ -778,7 +778,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B8_off",
@@ -797,7 +797,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B32_full",
@@ -816,7 +816,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B32_reduced",
@@ -835,7 +835,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float32_cpu_B32_off",
@@ -854,7 +854,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B1_full",
@@ -873,7 +873,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B1_reduced",
@@ -892,7 +892,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B1_off",
@@ -911,7 +911,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B8_full",
@@ -930,7 +930,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B8_reduced",
@@ -949,7 +949,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B8_off",
@@ -968,7 +968,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B32_full",
@@ -987,7 +987,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B32_reduced",
@@ -1006,7 +1006,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float32_gpu_B32_off",
@@ -1025,7 +1025,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B1_full",
@@ -1044,7 +1044,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B1_reduced",
@@ -1063,7 +1063,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B1_off",
@@ -1082,7 +1082,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B8_full",
@@ -1101,7 +1101,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B8_reduced",
@@ -1120,7 +1120,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B8_off",
@@ -1139,7 +1139,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B32_full",
@@ -1158,7 +1158,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B32_reduced",
@@ -1177,7 +1177,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float64_cpu_B32_off",
@@ -1196,7 +1196,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B1_full",
@@ -1215,7 +1215,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B1_reduced",
@@ -1234,7 +1234,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B1_off",
@@ -1253,7 +1253,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B8_full",
@@ -1272,7 +1272,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B8_reduced",
@@ -1291,7 +1291,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B8_off",
@@ -1310,7 +1310,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B32_full",
@@ -1329,7 +1329,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B32_reduced",
@@ -1348,7 +1348,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N1000_float64_gpu_B32_off",
@@ -1367,7 +1367,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N1000_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N1000_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B1_full",
@@ -1386,7 +1386,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B1_reduced",
@@ -1405,7 +1405,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B1_off",
@@ -1424,7 +1424,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B8_full",
@@ -1444,7 +1444,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B8_reduced",
@@ -1464,7 +1464,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B8_off",
@@ -1484,7 +1484,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B32_full",
@@ -1504,7 +1504,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B32_reduced",
@@ -1524,7 +1524,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float32_cpu_B32_off",
@@ -1544,7 +1544,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B1_full",
@@ -1563,7 +1563,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B1_reduced",
@@ -1582,7 +1582,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B1_off",
@@ -1601,7 +1601,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B8_full",
@@ -1621,7 +1621,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B8_reduced",
@@ -1641,7 +1641,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B8_off",
@@ -1661,7 +1661,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B32_full",
@@ -1681,7 +1681,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B32_reduced",
@@ -1701,7 +1701,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float32_gpu_B32_off",
@@ -1721,7 +1721,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B1_full",
@@ -1740,7 +1740,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B1_reduced",
@@ -1759,7 +1759,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B1_off",
@@ -1778,7 +1778,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B8_full",
@@ -1798,7 +1798,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B8_reduced",
@@ -1818,7 +1818,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B8_off",
@@ -1838,7 +1838,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B32_full",
@@ -1858,7 +1858,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B32_reduced",
@@ -1878,7 +1878,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float64_cpu_B32_off",
@@ -1898,7 +1898,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B1_full",
@@ -1917,7 +1917,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B1_reduced",
@@ -1936,7 +1936,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B1_off",
@@ -1955,7 +1955,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B8_full",
@@ -1975,7 +1975,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B8_reduced",
@@ -1995,7 +1995,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B8_off",
@@ -2015,7 +2015,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B32_full",
@@ -2035,7 +2035,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B32_reduced",
@@ -2055,7 +2055,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N10000_float64_gpu_B32_off",
@@ -2075,7 +2075,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): E3 (B>1) at N=1e4 not run; the amendment 2 sequential loop costs B runs of E1, ~69% of the N=1e4 time",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N10000_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N10000_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B1_full",
@@ -2095,7 +2095,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B1_reduced",
@@ -2115,7 +2115,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B1_off",
@@ -2135,7 +2135,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B8_full",
@@ -2155,7 +2155,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B8_reduced",
@@ -2175,7 +2175,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B8_off",
@@ -2195,7 +2195,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B32_full",
@@ -2215,7 +2215,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B32_reduced",
@@ -2235,7 +2235,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float32_cpu_B32_off",
@@ -2255,7 +2255,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B1_full",
@@ -2275,7 +2275,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B1_reduced",
@@ -2295,7 +2295,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B1_off",
@@ -2315,7 +2315,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B8_full",
@@ -2335,7 +2335,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B8_reduced",
@@ -2355,7 +2355,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B8_off",
@@ -2375,7 +2375,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B32_full",
@@ -2395,7 +2395,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B32_reduced",
@@ -2415,7 +2415,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float32_gpu_B32_off",
@@ -2435,7 +2435,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B1_full",
@@ -2455,7 +2455,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B1_reduced",
@@ -2475,7 +2475,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B1_off",
@@ -2495,7 +2495,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B8_full",
@@ -2515,7 +2515,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B8_reduced",
@@ -2535,7 +2535,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B8_off",
@@ -2555,7 +2555,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B32_full",
@@ -2575,7 +2575,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B32_reduced",
@@ -2595,7 +2595,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float64_cpu_B32_off",
@@ -2615,7 +2615,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B1_full",
@@ -2635,7 +2635,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B1_reduced",
@@ -2655,7 +2655,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B1_off",
@@ -2675,7 +2675,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B8_full",
@@ -2695,7 +2695,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B8_reduced",
@@ -2715,7 +2715,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B8_off",
@@ -2735,7 +2735,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B32_full",
@@ -2755,7 +2755,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B32_reduced",
@@ -2775,7 +2775,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M1_N100000_float64_gpu_B32_off",
@@ -2795,7 +2795,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M1_N100000_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M1_N100000_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B1_full",
@@ -2814,7 +2814,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B1_reduced",
@@ -2833,7 +2833,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B1_off",
@@ -2852,7 +2852,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B8_full",
@@ -2871,7 +2871,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B8_reduced",
@@ -2890,7 +2890,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B8_off",
@@ -2909,7 +2909,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B32_full",
@@ -2928,7 +2928,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B32_reduced",
@@ -2947,7 +2947,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100_float32_cpu_B32_off",
@@ -2966,7 +2966,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B1_full",
@@ -2985,7 +2985,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B1_reduced",
@@ -3004,7 +3004,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B1_off",
@@ -3023,7 +3023,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B8_full",
@@ -3042,7 +3042,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B8_reduced",
@@ -3061,7 +3061,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B8_off",
@@ -3080,7 +3080,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B32_full",
@@ -3099,7 +3099,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B32_reduced",
@@ -3118,7 +3118,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100_float32_gpu_B32_off",
@@ -3137,7 +3137,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B1_full",
@@ -3156,7 +3156,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B1_reduced",
@@ -3175,7 +3175,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B1_off",
@@ -3194,7 +3194,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B8_full",
@@ -3213,7 +3213,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B8_reduced",
@@ -3232,7 +3232,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B8_off",
@@ -3251,7 +3251,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B32_full",
@@ -3270,7 +3270,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B32_reduced",
@@ -3289,7 +3289,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100_float64_cpu_B32_off",
@@ -3308,7 +3308,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B1_full",
@@ -3327,7 +3327,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B1_reduced",
@@ -3346,7 +3346,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B1_off",
@@ -3365,7 +3365,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B8_full",
@@ -3384,7 +3384,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B8_reduced",
@@ -3403,7 +3403,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B8_off",
@@ -3422,7 +3422,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B32_full",
@@ -3441,7 +3441,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B32_reduced",
@@ -3460,7 +3460,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100_float64_gpu_B32_off",
@@ -3479,7 +3479,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B1_full",
@@ -3498,7 +3498,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B1_reduced",
@@ -3517,7 +3517,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B1_off",
@@ -3536,7 +3536,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B8_full",
@@ -3555,7 +3555,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B8_reduced",
@@ -3574,7 +3574,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B8_off",
@@ -3593,7 +3593,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B32_full",
@@ -3612,7 +3612,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B32_reduced",
@@ -3631,7 +3631,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float32_cpu_B32_off",
@@ -3650,7 +3650,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B1_full",
@@ -3669,7 +3669,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B1_reduced",
@@ -3688,7 +3688,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B1_off",
@@ -3707,7 +3707,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B8_full",
@@ -3726,7 +3726,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B8_reduced",
@@ -3745,7 +3745,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B8_off",
@@ -3764,7 +3764,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B32_full",
@@ -3783,7 +3783,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B32_reduced",
@@ -3802,7 +3802,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float32_gpu_B32_off",
@@ -3821,7 +3821,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B1_full",
@@ -3840,7 +3840,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B1_reduced",
@@ -3859,7 +3859,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B1_off",
@@ -3878,7 +3878,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B8_full",
@@ -3897,7 +3897,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B8_reduced",
@@ -3916,7 +3916,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B8_off",
@@ -3935,7 +3935,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B32_full",
@@ -3954,7 +3954,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B32_reduced",
@@ -3973,7 +3973,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float64_cpu_B32_off",
@@ -3992,7 +3992,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B1_full",
@@ -4011,7 +4011,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B1_reduced",
@@ -4030,7 +4030,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B1_off",
@@ -4049,7 +4049,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B8_full",
@@ -4068,7 +4068,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B8_reduced",
@@ -4087,7 +4087,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B8_off",
@@ -4106,7 +4106,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B32_full",
@@ -4125,7 +4125,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B32_reduced",
@@ -4144,7 +4144,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N1000_float64_gpu_B32_off",
@@ -4163,7 +4163,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N1000_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N1000_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B1_full",
@@ -4183,7 +4183,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B1_reduced",
@@ -4203,7 +4203,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B1_off",
@@ -4223,7 +4223,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B8_full",
@@ -4243,7 +4243,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B8_reduced",
@@ -4263,7 +4263,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B8_off",
@@ -4283,7 +4283,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B32_full",
@@ -4303,7 +4303,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B32_reduced",
@@ -4323,7 +4323,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float32_cpu_B32_off",
@@ -4343,7 +4343,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B1_full",
@@ -4363,7 +4363,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B1_reduced",
@@ -4383,7 +4383,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B1_off",
@@ -4403,7 +4403,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B8_full",
@@ -4423,7 +4423,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B8_reduced",
@@ -4443,7 +4443,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B8_off",
@@ -4463,7 +4463,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B32_full",
@@ -4483,7 +4483,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B32_reduced",
@@ -4503,7 +4503,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float32_gpu_B32_off",
@@ -4523,7 +4523,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B1_full",
@@ -4543,7 +4543,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B1_reduced",
@@ -4563,7 +4563,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B1_off",
@@ -4583,7 +4583,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B8_full",
@@ -4603,7 +4603,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B8_reduced",
@@ -4623,7 +4623,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B8_off",
@@ -4643,7 +4643,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B32_full",
@@ -4663,7 +4663,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B32_reduced",
@@ -4683,7 +4683,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float64_cpu_B32_off",
@@ -4703,7 +4703,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B1_full",
@@ -4723,7 +4723,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B1_reduced",
@@ -4743,7 +4743,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B1_off",
@@ -4763,7 +4763,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B8_full",
@@ -4783,7 +4783,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B8_reduced",
@@ -4803,7 +4803,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B8_off",
@@ -4823,7 +4823,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B32_full",
@@ -4843,7 +4843,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B32_reduced",
@@ -4863,7 +4863,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N10000_float64_gpu_B32_off",
@@ -4883,7 +4883,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 6 (Hamm 2026-11-30): M2 N=1e4 not run; 100 ms cell at 28c8f4d1 ran away (mean E rate 1428 Hz vs 6.0-6.4 Hz at N<=1e3; lane all-to-all weights not N-normalized)",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N10000_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N10000_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B1_full",
@@ -4903,7 +4903,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B1_reduced",
@@ -4923,7 +4923,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B1_off",
@@ -4943,7 +4943,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B8_full",
@@ -4963,7 +4963,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B8_reduced",
@@ -4983,7 +4983,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B8_off",
@@ -5003,7 +5003,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B32_full",
@@ -5023,7 +5023,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B32_reduced",
@@ -5043,7 +5043,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float32_cpu_B32_off",
@@ -5063,7 +5063,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B1_full",
@@ -5083,7 +5083,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B1_reduced",
@@ -5103,7 +5103,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B1_off",
@@ -5123,7 +5123,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B8_full",
@@ -5143,7 +5143,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B8_reduced",
@@ -5163,7 +5163,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B8_off",
@@ -5183,7 +5183,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B32_full",
@@ -5203,7 +5203,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B32_reduced",
@@ -5223,7 +5223,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float32_gpu_B32_off",
@@ -5243,7 +5243,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B1_full",
@@ -5263,7 +5263,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B1_reduced",
@@ -5283,7 +5283,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B1_off",
@@ -5303,7 +5303,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B8_full",
@@ -5323,7 +5323,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B8_reduced",
@@ -5343,7 +5343,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B8_off",
@@ -5363,7 +5363,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B32_full",
@@ -5383,7 +5383,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B32_reduced",
@@ -5403,7 +5403,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float64_cpu_B32_off",
@@ -5423,7 +5423,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B1_full",
@@ -5443,7 +5443,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B1_reduced",
@@ -5463,7 +5463,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B1_off",
@@ -5483,7 +5483,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B8_full",
@@ -5503,7 +5503,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B8_reduced",
@@ -5523,7 +5523,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B8_off",
@@ -5543,7 +5543,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B32_full",
@@ -5563,7 +5563,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B32_reduced",
@@ -5583,7 +5583,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M2_N100000_float64_gpu_B32_off",
@@ -5603,7 +5603,7 @@
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
    "not_run": "amendment 4 (Hamm 2026-11-29): N=1e5 not run; inferred from one 100 ms timing sample per cell at N<=1e4: M2 ~1.6 TB RSS > 184 GB host, M1 17-225 h per cell",
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M2_N100000_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M2_N100000_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B1_full",
@@ -5622,7 +5622,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B1_reduced",
@@ -5641,7 +5641,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B1_off",
@@ -5660,7 +5660,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B8_full",
@@ -5679,7 +5679,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B8_reduced",
@@ -5698,7 +5698,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B8_off",
@@ -5717,7 +5717,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B32_full",
@@ -5736,7 +5736,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B32_reduced",
@@ -5755,7 +5755,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N1_float32_cpu_B32_off",
@@ -5774,7 +5774,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B1_full",
@@ -5793,7 +5793,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B1_reduced",
@@ -5812,7 +5812,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B1_off",
@@ -5831,7 +5831,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B8_full",
@@ -5850,7 +5850,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B8_reduced",
@@ -5869,7 +5869,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B8_off",
@@ -5888,7 +5888,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B32_full",
@@ -5907,7 +5907,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B32_reduced",
@@ -5926,7 +5926,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N1_float32_gpu_B32_off",
@@ -5945,7 +5945,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B1_full",
@@ -5964,7 +5964,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B1_reduced",
@@ -5983,7 +5983,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B1_off",
@@ -6002,7 +6002,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B8_full",
@@ -6021,7 +6021,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B8_reduced",
@@ -6040,7 +6040,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B8_off",
@@ -6059,7 +6059,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B32_full",
@@ -6078,7 +6078,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B32_reduced",
@@ -6097,7 +6097,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N1_float64_cpu_B32_off",
@@ -6116,7 +6116,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B1_full",
@@ -6135,7 +6135,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B1_reduced",
@@ -6154,7 +6154,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B1_off",
@@ -6173,7 +6173,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B8_full",
@@ -6192,7 +6192,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B8_reduced",
@@ -6211,7 +6211,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B8_off",
@@ -6230,7 +6230,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B32_full",
@@ -6249,7 +6249,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B32_reduced",
@@ -6268,7 +6268,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N1_float64_gpu_B32_off",
@@ -6287,7 +6287,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N1_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N1_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B1_full",
@@ -6306,7 +6306,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B1_reduced",
@@ -6325,7 +6325,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B1_off",
@@ -6344,7 +6344,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B8_full",
@@ -6363,7 +6363,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B8_reduced",
@@ -6382,7 +6382,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B8_off",
@@ -6401,7 +6401,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B32_full",
@@ -6420,7 +6420,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B32_reduced",
@@ -6439,7 +6439,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N10_float32_cpu_B32_off",
@@ -6458,7 +6458,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B1_full",
@@ -6477,7 +6477,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B1_reduced",
@@ -6496,7 +6496,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B1_off",
@@ -6515,7 +6515,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B8_full",
@@ -6534,7 +6534,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B8_reduced",
@@ -6553,7 +6553,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B8_off",
@@ -6572,7 +6572,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B32_full",
@@ -6591,7 +6591,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B32_reduced",
@@ -6610,7 +6610,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N10_float32_gpu_B32_off",
@@ -6629,7 +6629,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B1_full",
@@ -6648,7 +6648,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B1_reduced",
@@ -6667,7 +6667,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B1_off",
@@ -6686,7 +6686,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B8_full",
@@ -6705,7 +6705,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B8_reduced",
@@ -6724,7 +6724,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B8_off",
@@ -6743,7 +6743,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B32_full",
@@ -6762,7 +6762,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B32_reduced",
@@ -6781,7 +6781,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N10_float64_cpu_B32_off",
@@ -6800,7 +6800,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B1_full",
@@ -6819,7 +6819,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B1_reduced",
@@ -6838,7 +6838,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B1_off",
@@ -6857,7 +6857,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B8_full",
@@ -6876,7 +6876,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B8_reduced",
@@ -6895,7 +6895,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B8_off",
@@ -6914,7 +6914,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B32_full",
@@ -6933,7 +6933,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B32_reduced",
@@ -6952,7 +6952,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N10_float64_gpu_B32_off",
@@ -6971,7 +6971,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N10_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N10_float64_gpu_B32_off.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B1_full",
@@ -6990,7 +6990,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B1_full.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B1_reduced",
@@ -7009,7 +7009,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B1_off",
@@ -7028,7 +7028,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B1_off.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B8_full",
@@ -7047,7 +7047,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B8_full.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B8_reduced",
@@ -7066,7 +7066,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B8_off",
@@ -7085,7 +7085,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B8_off.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B32_full",
@@ -7104,7 +7104,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B32_full.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B32_reduced",
@@ -7123,7 +7123,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N100_float32_cpu_B32_off",
@@ -7142,7 +7142,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_cpu_B32_off.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B1_full",
@@ -7161,7 +7161,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B1_full.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B1_reduced",
@@ -7180,7 +7180,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B1_off",
@@ -7199,7 +7199,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B1_off.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B8_full",
@@ -7218,7 +7218,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B8_full.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B8_reduced",
@@ -7237,7 +7237,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B8_off",
@@ -7256,7 +7256,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B8_off.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B32_full",
@@ -7275,7 +7275,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B32_full.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B32_reduced",
@@ -7294,7 +7294,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N100_float32_gpu_B32_off",
@@ -7313,7 +7313,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float32_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float32_gpu_B32_off.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B1_full",
@@ -7332,7 +7332,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B1_full.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B1_reduced",
@@ -7351,7 +7351,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B1_off",
@@ -7370,7 +7370,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B1_off.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B8_full",
@@ -7389,7 +7389,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B8_full.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B8_reduced",
@@ -7408,7 +7408,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B8_off",
@@ -7427,7 +7427,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B8_off.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B32_full",
@@ -7446,7 +7446,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B32_full.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B32_reduced",
@@ -7465,7 +7465,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N100_float64_cpu_B32_off",
@@ -7484,7 +7484,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_cpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_cpu_B32_off.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B1_full",
@@ -7503,7 +7503,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B1_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B1_full.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B1_reduced",
@@ -7522,7 +7522,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B1_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B1_reduced.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B1_off",
@@ -7541,7 +7541,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B1_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B1_off.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B8_full",
@@ -7560,7 +7560,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B8_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B8_full.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B8_reduced",
@@ -7579,7 +7579,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B8_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B8_reduced.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B8_off",
@@ -7598,7 +7598,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B8_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B8_off.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B32_full",
@@ -7617,7 +7617,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B32_full.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B32_full.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B32_reduced",
@@ -7636,7 +7636,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B32_reduced.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B32_reduced.json"
   },
   {
    "cell_id": "M3_N100_float64_gpu_B32_off",
@@ -7655,7 +7655,7 @@
    ],
    "duration_ms": 1000.0,
    "dt_ms": 0.1,
-   "receipt": "/mnt/e/benchmarks/jaxfne_b2_0510_scored_28c8f4d1553dc0172e233d9ffa3cb20e9ed5ed05/grid/M3_N100_float64_gpu_B32_off.json"
+   "receipt": "/mnt/e/repos/jaxfne/artifacts/runs/benchmark/b2_0510/grid/M3_N100_float64_gpu_B32_off.json"
   }
  ]
 }

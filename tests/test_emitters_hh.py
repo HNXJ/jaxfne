@@ -30,6 +30,20 @@ def _one_cell_params():
     return make_hh_params(["E"])
 
 
+def _scan_hh_v_m(state0, inj, params, n_steps: int):
+    """Run ``n_steps`` of ``hh_step`` under ``jax.lax.scan`` returning (v[:, 0], m[:, 0])."""
+    @jax.jit
+    def _run(s0, i_inj):
+        def _step(carry, _):
+            nxt = hh_step(carry, i_inj, params, DT_MS)
+            return nxt, (nxt[0][0], nxt[1][0])
+
+        _, (vs, ms) = jax.lax.scan(_step, s0, None, length=n_steps)
+        return vs, ms
+
+    return _run(state0, inj)
+
+
 def _drive_rates(i_inj, n_steps=6000):
     """Spike count of one cell under constant depolarizing current."""
     params = _one_cell_params()
@@ -38,15 +52,10 @@ def _drive_rates(i_inj, n_steps=6000):
     h = jnp.asarray([0.6], dtype=jnp.float32)
     n = jnp.asarray([0.32], dtype=jnp.float32)
     inj = jnp.asarray([float(i_inj)], dtype=jnp.float32)
-    count = 0
-    prev = float(v[0])
-    for _ in range(n_steps):
-        (v, m, h, n) = hh_step((v, m, h, n), inj, params, DT_MS)
-        cur = float(v[0])
-        if prev < -20.0 <= cur:
-            count += 1
-        prev = cur
-    return count, cur
+    vs, _ = _scan_hh_v_m((v, m, h, n), inj, params, n_steps)
+    v_seq = np.concatenate([np.array([-65.0], dtype=np.float32), np.asarray(vs)])
+    count = int(np.sum((v_seq[:-1] < -20.0) & (v_seq[1:] >= -20.0)))
+    return count, float(v_seq[-1])
 
 
 def test_hh_single_cell_spikes_under_drive():
@@ -61,10 +70,8 @@ def test_hh_spike_peak_overshoots_zero():
     h = jnp.asarray([0.6], dtype=jnp.float32)
     n = jnp.asarray([0.32], dtype=jnp.float32)
     inj = jnp.asarray([10.0], dtype=jnp.float32)
-    peak = -100.0
-    for _ in range(6000):
-        (v, m, h, n) = hh_step((v, m, h, n), inj, params, DT_MS)
-        peak = max(peak, float(v[0]))
+    vs, _ = _scan_hh_v_m((v, m, h, n), inj, params, 6000)
+    peak = max(-100.0, float(np.max(np.asarray(vs))))
     assert peak > 0.0, "HH spike peak must overshoot 0 mV, got %r" % peak
 
 
@@ -133,16 +140,26 @@ def test_graded_syn_current_sign_convention():
     assert i_gaba > 0.0, "GABAa current at rest must be outward, got %r" % i_gaba
 
 
+def _scan_ou(key, n0, *, mean: float, sigma: float, tau: float, n_steps: int):
+    @jax.jit
+    def _run(k, n_init):
+        def _step(carry, _):
+            n_cur, k_cur = carry
+            k_cur, sub = jax.random.split(k_cur)
+            n_nxt = ou_step(n_cur, sub, mean=mean, sigma=sigma, tau=tau, dt=DT_MS)
+            return (n_nxt, k_cur), n_nxt
+
+        (n_final, _), trace = jax.lax.scan(_step, (n_init, k), None, length=n_steps)
+        return n_final, trace
+
+    return _run(key, n0)
+
+
 def test_ou_stationary_moments():
     key = jax.random.PRNGKey(0)
     n = jnp.asarray(0.0)
-    vals = []
-    for t in range(60000):
-        key, sub = jax.random.split(key)
-        n = ou_step(n, sub, mean=0.0, sigma=0.05, tau=20.0, dt=DT_MS)
-        if t >= 5000:
-            vals.append(float(n))
-    arr = np.asarray(vals)
+    _, trace = _scan_ou(key, n, mean=0.0, sigma=0.05, tau=20.0, n_steps=60000)
+    arr = np.asarray(trace)[5000:]
     assert abs(arr.mean()) < 0.015, "OU mean must be ~0, got %r" % arr.mean()
     assert abs(arr.var() - 0.05 ** 2) / 0.05 ** 2 < 0.15, \
         "OU variance must be ~sigma^2, got %r" % arr.var()
@@ -151,10 +168,8 @@ def test_ou_stationary_moments():
 def test_ou_zero_sigma_relaxes_to_mean():
     key = jax.random.PRNGKey(3)
     n = jnp.asarray(1.0)
-    for _ in range(2000):
-        key, sub = jax.random.split(key)
-        n = ou_step(n, sub, mean=0.0, sigma=0.0, tau=20.0, dt=DT_MS)
-    assert abs(float(n)) < 0.01, "sigma=0 OU must relax to mean, got %r" % float(n)
+    n_final, _ = _scan_ou(key, n, mean=0.0, sigma=0.0, tau=20.0, n_steps=2000)
+    assert abs(float(n_final)) < 0.01, "sigma=0 OU must relax to mean, got %r" % float(n_final)
 
 
 def _two_cell_kwargs(**over):
@@ -252,16 +267,13 @@ def test_hh_step_stays_finite_under_drive_dt01():
     h = jnp.asarray([float(h0[0])], dtype=jnp.float32)
     n = jnp.asarray([float(n0[0])], dtype=jnp.float32)
     inj = jnp.asarray([10.0], dtype=jnp.float32)
-    count = 0
-    prev = -70.0
-    for _ in range(3000):
-        (v, m, h, n) = hh_step((v, m, h, n), inj, params, DT_MS)
-        cur = float(v[0])
-        assert np.all(np.isfinite(np.asarray(v))), "V went non-finite under drive"
-        assert np.all(np.isfinite(np.asarray(m))), "m went non-finite under drive"
-        if prev < -20.0 <= cur:
-            count += 1
-        prev = cur
+    vs, ms = _scan_hh_v_m((v, m, h, n), inj, params, 3000)
+    v_arr = np.asarray(vs)
+    m_arr = np.asarray(ms)
+    assert np.all(np.isfinite(v_arr)), "V went non-finite under drive"
+    assert np.all(np.isfinite(m_arr)), "m went non-finite under drive"
+    v_seq = np.concatenate([np.array([-70.0], dtype=np.float32), v_arr])
+    count = int(np.sum((v_seq[:-1] < -20.0) & (v_seq[1:] >= -20.0)))
     assert count > 0, "driven HH cell must spike (fixture must spike)"
 
 

@@ -1336,10 +1336,15 @@ class CompilationRegistry:
 
     def reset(self) -> None:
         """Reset the compilation counter, signature baselines, and modes."""
+        import sys
+
         self.traced_signatures: dict[tuple[str, tuple[int, int, int, int]], int] = {}
         self.traced_cache_keys: dict[tuple[str, tuple], int] = {}
         self.baselines: dict[str, tuple[int, int, int, int]] = {}
         self.mode = "warning"  # "warning" | "exception" | "off"
+        _sim_mod = sys.modules.get("jaxfne._model_simulate")
+        if _sim_mod is not None and hasattr(_sim_mod, "_clear_shared_compiled_cache"):
+            _sim_mod._clear_shared_compiled_cache()
 
     def set_mode(self, mode: str) -> None:
         """Set the guard alert behavior mode.

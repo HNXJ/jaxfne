@@ -145,6 +145,7 @@ def test_scored_out_is_refused_before_compute(tmp_path):
     core.check_out("pilot/out.json")
 
 
+@pytest.mark.recorded_on("cpu")
 def test_score_seed_known_answer_matches_p5_seed1():
     # Kernel route at the P5 settings, seed 1, through score_seed: N1-N4 must equal the signed
     # P5 scores (artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json, fig3.seeds "1") exactly; floats to rtol 1e-12, except the
@@ -191,6 +192,7 @@ def _assert_p6_numbers_equal(got, want):
                 assert real == value, (nid, key, real, value)
 
 
+@pytest.mark.recorded_on("cpu")
 def test_score_one_seed_known_answer_matches_p5_seed2():
     # Gate 2 through the calibration-reading scorer: on a kernel raster for P5 seed 2,
     # score_one_seed returns that seed's P5 numbers exactly.

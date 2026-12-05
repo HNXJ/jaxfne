@@ -488,7 +488,7 @@ def _rk4_izh_ephaptic_ref(
 
 def test_ephaptic_field_izhikevich_euler_o_dt():
     """Fixed-alpha ephaptic_field on Izhikevich 1/ms route converges at O(dt)."""
-    dts = (0.5, 0.25, 0.125)
+    dts = (0.25, 0.125, 0.0625)
     horizon_ms = 2.0
     alpha = 0.1
     v_rest = -65.0

@@ -20,12 +20,12 @@ V(claim) → evidence. This skill routes and gates; it implements nothing.
 ## ROUTING (invoke, do not reimplement)
 | Stage | Skill | Gate before advancing |
 |---|---|---|
-| Intent → TFNE/JDNA spec | jaxfne-core | question stated; TFNE/JDNA chosen with provenance |
-| Canonical entry selection | jaxfne-core | parallel paths named; chosen one justified |
-| Realization → execution | jaxfne-repo | symbols live-verified; smallest scoped delta |
-| Observation → claim | jaxfne-science | protocol + nulls declared; proxy status explicit |
-| V(claim) → evidence | jaxfne-science, jaxfne-audit | strength matches claim scope |
-| Release/seal | jaxfne-release, jaxfne-seal | authorities + gates green |
+| Intent & canonical entry | `jaxfne-core`, `jaxfne-workflow` | question stated; `CircuitSpec -> construct -> Model -> simulate -> Signals` |
+| Model & connectivity | `jaxfne-model`, `jaxfne-network`, `jaxfne-state`, `jaxfne-plasticity` | emitters, delays, RBS/HDP rules verified |
+| Fields, execution & inspect | `jaxfne-fields`, `jaxfne-simulate`, `jaxfne-inspect` | probes & readout level verified |
+| Implementation & verification | `jaxfne-repo`, `jaxfne-verify`, `jaxfne-science` | symbols live-verified; properties + nulls PASS |
+| Audit, dashboard & vocab | `jaxfne-audit`, `jaxfne-dashboard`, `vocabulary-audit` | claim strength matches evidence & glossary |
+| Release & seal | `jaxfne-release`, `jaxfne-seal` | authorities + gates green |
 
 ## RULES
 - One canonical path per capability (see jaxfne-core pinning rule).

@@ -27,7 +27,7 @@ import numpy as np
 
 from ._config import _counts_from_fractions, edge_seed_from_metadata
 from ._model import Model
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar as _finite_real
 from .connectivity import compile_connection_rules
 from .emitters_hh import (
     HH_GRADED_S0_DEFAULT,
@@ -53,10 +53,6 @@ _HH_RECEPTOR_DEFAULTS = {
     "v_th_mV": HH_GRADED_VTH_DEFAULT,
     "s0": HH_GRADED_S0_DEFAULT,
 }
-
-
-def _finite_real(value: Any) -> bool:
-    return is_real_scalar(value) and math.isfinite(value)
 
 
 def _hh_population(cfg: Any) -> tuple[int, tuple[str, ...]]:

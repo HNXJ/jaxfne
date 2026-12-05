@@ -44,17 +44,19 @@ __all__ = [
 ]
 
 
-def delay_steps_from_ms(delay_ms: float, dt_ms: float) -> int:
+def delay_steps_from_ms(
+    delay_ms: float, dt_ms: float, *, allow_zero: bool = False
+) -> int:
     """Realize a configured delay (ms) as integer simulation steps (0.5.2 decision 0b).
 
     ``delay_steps = round(delay_ms / dt_ms)`` (round half up) at the timestep
-    the model is constructed for. A positive delay that rounds to 0 steps is
-    refused rather than silently dropped; negative or non-finite delays and
-    non-positive timesteps are refused alongside. Deliberately distinct from
-    :func:`jaxfne.emitters.edge_delay_steps_from_ms` (Protocol D), which
-    rejects non-grid-aligned values instead of rounding: the TFNE/compiler
-    chain follows the authorized 0b rule, the hand-set EdgeList surface keeps
-    its grid-alignment contract.
+    the model is constructed for. Unless ``allow_zero=True``, a positive delay
+    that rounds to 0 steps is refused rather than silently dropped; negative or
+    non-finite delays and non-positive timesteps are refused alongside.
+    Deliberately distinct from :func:`jaxfne.emitters.edge_delay_steps_from_ms`
+    (Protocol D), which rejects non-grid-aligned values instead of rounding: the
+    TFNE/compiler chain follows the authorized 0b rule, the hand-set EdgeList
+    surface keeps its grid-alignment contract.
     """
     try:
         ms = float(delay_ms)
@@ -69,7 +71,7 @@ def delay_steps_from_ms(delay_ms: float, dt_ms: float) -> int:
     if not math.isfinite(ms) or ms < 0.0:
         raise ValueError(f"delay_ms must be finite and >= 0; got {delay_ms!r}")
     steps = int(math.floor(ms / dt + 0.5))
-    if ms > 0.0 and steps <= 0:
+    if not allow_zero and ms > 0.0 and steps <= 0:
         raise ValueError(
             f"delay_ms={ms} at dt_ms={dt} rounds to 0 steps; a positive delay "
             "that fits inside one timestep is refused rather than dropped"

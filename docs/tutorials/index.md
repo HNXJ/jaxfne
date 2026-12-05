@@ -86,11 +86,17 @@ Earlier stand-alone tutorials and the suites, written for 0.4.x, are in the
 
 ## Running
 
-Notebooks live under `tutorials/` (études under `tutorials/etudes/`); headless
-runners under `examples/`:
+Tutorial guides live under `docs/tutorials/construct/` and
+`docs/tutorials/extend/` (études under `docs/etudes/`); headless Python
+runners live under `examples/`:
+
+| Script group | API surface | Purpose |
+|---|---|---|
+| `examples/00_minimal_column.py` – `examples/08_neuronal_tensor_first.py` | Canonical `NeuronalTensor` + `RuntimeConfiguration` / `Configuration` + `construct` + `simulate` | Current 3D tensor, readout, edge-list, objective, tuning, and Jaxley bridge workflows |
+| `examples/v031_single_izhikevich_neuron.py` – `examples/v033_two_neuron_ei_multimodal.py` | Legacy `Configuration` presets | Maintained backward-compatibility examples for single-neuron, sweep, and two-neuron scaffolds |
 
 ```bash
-python examples/v031_single_izhikevich_neuron.py
+python examples/08_neuronal_tensor_first.py
 ```
 
 Regenerate the figures on these pages with `python scripts/generate_readme_atlas.py`,

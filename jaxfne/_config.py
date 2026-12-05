@@ -131,17 +131,26 @@ def clamp_truth_gate_metadata(metadata: Mapping[str, Any] | None) -> dict[str, A
 def _counts_from_fractions(total: int, fractions: Mapping[str, float]) -> dict[str, int]:
     total = int(total)
     if total < 0:
-        raise ValueError("total must be non-negative")
+        raise ValueError(
+            f"network(n={total!r}) must be non-negative (>= 0); pass n >= 0"
+        )
     if total == 0:
         return {str(k): 0 for k in fractions}
     items = [(str(k), float(v)) for k, v in fractions.items()]
     if not items:
-        raise ValueError("fractions must not be empty")
+        raise ValueError(
+            f"network(cell_types={fractions!r}) fractions must not be empty; "
+            "pass at least one cell-type fraction such as {'E': 1.0}"
+        )
     if any((not math.isfinite(v)) or v < 0.0 for _, v in items):
-        raise ValueError("fractions must be finite and non-negative")
+        raise ValueError(
+            f"network(cell_types={fractions!r}) fractions must be finite and non-negative (>= 0)"
+        )
     mass = sum(v for _, v in items)
     if mass <= 0.0:
-        raise ValueError("fractions must have positive mass")
+        raise ValueError(
+            f"network(cell_types={fractions!r}) fractions must have positive total mass (> 0)"
+        )
     normalized = [(k, v / mass) for k, v in items]
     counts: dict[str, int] = {}
     remaining = total

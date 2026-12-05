@@ -310,3 +310,39 @@ def test_tensor_radius_round_trips_through_save_load(tmp_path):
     plain = _probe_tensor()
     entry = plain.to_dict()["areas"][0]["inter_connections"][0]
     assert "spatial_radius" not in entry
+
+
+@pytest.mark.parametrize("angle_deg", [17.0, 37.0, 123.0, 241.0])
+def test_multi_angle_2d_rotation_keeps_radius_edge_set(angle_deg):
+    """T-R28 C4: Arbitrary-angle 2D rotation invariance under spatial_radius."""
+    pre_ids, post_ids, positions = _population()
+    assert len(pre_ids) < _LOCALIZED_CANDIDATE_POOL_CAP
+    base = _sample(pre_ids, post_ids, positions, spatial_radius=RADIUS)
+    assert len(base) > 0
+    rot = _rotation_matrix(angle_deg)
+    turned = {nid: rot @ positions[nid] for nid in positions}
+    assert _sample(pre_ids, post_ids, turned, spatial_radius=RADIUS) == base
+
+
+def test_arbitrary_3d_euler_rotation_keeps_radius_edge_set():
+    """T-R28 C4: Arbitrary 3D Euler rotation preserves radius-filtered candidate sets."""
+    rng = np.random.default_rng(29)
+    pre_ids = list(range(N_PRE))
+    post_ids = [1000 + i for i in range(N_POST)]
+    positions = {nid: rng.uniform(0.0, 8.0, size=3) for nid in pre_ids + post_ids}
+    dists = np.array([
+        float(np.linalg.norm(positions[a] - positions[b]))
+        for a in pre_ids for b in post_ids
+    ])
+    assert float(np.abs(dists - RADIUS).min()) > 1e-9
+    base = _sample(pre_ids, post_ids, positions, spatial_radius=RADIUS)
+    assert len(base) > 0
+
+    # Arbitrary Z-Y-X Euler rotation
+    a, b, g = np.deg2rad([23.5, 41.2, 67.8])
+    rz = np.array([[np.cos(a), -np.sin(a), 0.0], [np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
+    ry = np.array([[np.cos(b), 0.0, np.sin(b)], [0.0, 1.0, 0.0], [-np.sin(b), 0.0, np.cos(b)]])
+    rx = np.array([[1.0, 0.0, 0.0], [0.0, np.cos(g), -np.sin(g)], [0.0, np.sin(g), np.cos(g)]])
+    r3 = rz @ ry @ rx
+    turned = {nid: r3 @ positions[nid] for nid in positions}
+    assert _sample(pre_ids, post_ids, turned, spatial_radius=RADIUS) == base

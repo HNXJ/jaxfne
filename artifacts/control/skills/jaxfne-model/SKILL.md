@@ -22,9 +22,9 @@ Picking the single-neuron dynamics, cell-type mix or drive for a circuit.
 - A preset's defaults (probes, drives) are part of the model: read them, do not assume.
 
 ## STEPS
-1. Start from a preset or `jaxfne.Configuration()`; set `set_emitter(family, preset)`.
+1. Start from a `NeuronalTensor`, preset, or `jaxfne.Configuration()`; set `emitter`.
 2. Declare `cell_types({...})` fractions and drives.
-3. `jaxfne.construct(cfg)`; read `model.neuron_table()`.
+3. `jaxfne.construct(spec)`; read `model.neuron_table()`.
 4. Route runs to `jaxfne-simulate`, readouts to `jaxfne-inspect`.
 
 ## STOP

@@ -11,9 +11,20 @@
 
 # jaxfne
 
-JaxFNE is a Python package for biophysical source-field modeling. It couples
-neural activity and biophysical state with plasticity, geometry, and population-
-and field-scale dynamics, and each of these can be changed within one model.
+JaxFNE is a Python package for biophysical source-field modeling. It supports
+researcher-directed and AI-assisted or automated model construction,
+simulation, falsifiable comparison with neural data, and iterative revision by
+coupling neural activity and biophysical state ($H$) with plasticity, geometry,
+and population- and field-scale dynamics in one model.
+
+**Tested modeling chain:** explicit model assumptions and units $\rightarrow$
+simulation (`construct` $\rightarrow$ `simulate`) $\rightarrow$ observable
+spikes, population activity, and field proxies $\rightarrow$ data comparison,
+uncertainty, and residual structure $\rightarrow$ constrained mechanistic
+revision. JaxFNE is a simulation and modeling substrate: it does not
+independently validate an empirical hypothesis or operate as an autonomous
+research agent, and downstream scientific projects (such as `Jomission`) are
+external to the package.
 
 **Workflow:** change biology → change dynamics → simulate → measure
 

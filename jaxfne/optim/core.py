@@ -460,12 +460,10 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
             return optax_sgd()
         if name in {"GSGD"}:
             return gsgd()
-        # Unknown string: treat as blackbox / not_checked
-        return OptimizerSpec(
-            optimizer=optimizer,
-            optimizer_class="blackbox",
-            differentiability_status="not_checked",
-            surrogate_status="none",
+        raise ValueError(
+            f"Unknown optimizer={optimizer!r}; expected one of "
+            "'AGSDR', 'GSDR', 'SDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_SGD', 'GSGD', "
+            "or an OptimizerSpec/AGSDROptimizerSpec instance"
         )
     # Legacy: AGSDR dataclass from v0.0.4
     if hasattr(optimizer, "status"):
@@ -2048,6 +2046,66 @@ def _tune_source_scale_optax(
 _SCALAR_SOFT_RATE_PARAMETERS = frozenset({"drive_gain", "synaptic_gain", "gAMPA"})
 
 
+def _run_optax_clipped_loop(
+    *,
+    loss_fn: Any,
+    init_theta: jax.Array,
+    lo: Any,
+    hi: Any,
+    tx: Any,
+    n_steps: int,
+    scalar: bool = False,
+) -> tuple[Any, float, list[dict[str, Any]], int]:
+    """Shared clipped Optax value_and_grad loop for scalar and handle soft-rate tuning."""
+    import math as _math
+
+    optax = require_optax()
+    theta = init_theta
+    opt_state = tx.init(theta)
+    history: list[dict[str, Any]] = []
+    best_theta: Any = float(theta) if scalar else [float(v) for v in theta]
+    best_loss = float(loss_fn(theta))
+    fallback_count = 0
+    for step in range(int(n_steps)):
+        try:
+            loss_val, grad = jax.value_and_grad(loss_fn)(theta)
+            loss_val = float(loss_val)
+            if scalar:
+                grad_val: Any = float(grad)
+                grad_norm = grad_val
+            else:
+                grad_val = jnp.asarray(grad, dtype=jnp.float32)
+                grad_norm = float(jnp.sum(jnp.abs(grad_val)))
+        except _CANDIDATE_FAILURES:
+            fallback_count += 1
+            loss_val = float("nan")
+            grad_val = None if not scalar else 0.0
+            grad_norm = 0.0
+        if grad_val is None or grad_norm == 0.0 or not _math.isfinite(grad_norm):
+            fallback_count += 1
+        else:
+            grad_in = jnp.asarray(grad_val) if scalar else grad_val
+            updates, opt_state = tx.update(grad_in, opt_state)
+            theta = optax.apply_updates(theta, updates)
+            theta = jnp.clip(theta, lo, hi)
+        if _math.isfinite(loss_val) and loss_val < best_loss:
+            best_loss = loss_val
+            best_theta = (
+                float(theta)
+                if scalar
+                else [float(v) for v in jnp.asarray(theta).reshape(-1)]
+            )
+        history.append(
+            {
+                "step": step,
+                "theta": float(theta) if scalar else [float(v) for v in jnp.asarray(theta).reshape(-1)],
+                "loss": loss_val,
+                "grad_norm": float(grad_norm),
+            }
+        )
+    return best_theta, best_loss, history, fallback_count
+
+
 def _tune_scalar_soft_rate_optax(
     model: Any,
     simulation: Any,
@@ -2143,37 +2201,25 @@ def _tune_scalar_soft_rate_optax(
     value = jnp.asarray(init_value, dtype=jnp.float32)
     lr = _tune_learning_rate(spec)
     tx = optax.adam(lr) if spec.optimizer == "optax_adam" else optax.sgd(lr)
-    opt_state = tx.init(value)
-
     lo, hi = float(bounds[0]), float(bounds[1])
-    history = []
-    best_value = float(value)
-    best_loss = float(loss_fn(value))
-    fallback_count = 0
-    for step in range(int(n_steps)):
-        try:
-            loss_val, grad = jax.value_and_grad(loss_fn)(value)
-            loss_val = float(loss_val)
-            grad_val = float(grad)
-        except _CANDIDATE_FAILURES:
-            fallback_count += 1
-            loss_val = float("nan")
-            grad_val = 0.0
-        if grad_val == 0.0 or not _math.isfinite(grad_val):
-            fallback_count += 1
-        else:
-            updates, opt_state = tx.update(jnp.asarray(grad_val), opt_state)
-            value = optax.apply_updates(value, updates)
-            value = jnp.clip(value, lo, hi)
-        if _math.isfinite(loss_val) and loss_val < best_loss:
-            best_loss = loss_val
-            best_value = float(value)
-        history.append({
-            "step": step,
-            "value": float(value),
-            "loss": loss_val,
-            "gradient": grad_val,
-        })
+    best_value, best_loss, raw_history, fallback_count = _run_optax_clipped_loop(
+        loss_fn=loss_fn,
+        init_theta=value,
+        lo=lo,
+        hi=hi,
+        tx=tx,
+        n_steps=int(n_steps),
+        scalar=True,
+    )
+    history = [
+        {
+            "step": item["step"],
+            "value": item["theta"],
+            "loss": item["loss"],
+            "gradient": item["grad_norm"],
+        }
+        for item in raw_history
+    ]
 
     best_model = _model_with_scalar_parameter(model, parameter, best_value)
 

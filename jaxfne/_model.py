@@ -312,7 +312,7 @@ class TuneResult:
         yield self.summary
 
 
-_JAXFNE_VERSION = "0.5.11"
+_JAXFNE_VERSION = "0.5.12"
 _RECEIPT_SCHEMA_VERSION = "run_receipt_v0.0.21"
 _MANIFEST_SCHEMA_VERSION = "manifest.v0.0.21"
 
@@ -1145,7 +1145,7 @@ class Model:
     _tune_multiparameter = _tune_multiparameter_impl
     with_emitter_parameters = _with_emitter_parameters_method_impl
     with_hdp_initial_state = _adex_refused(
-        "the route runs no HDP controller, so the initial state would never be read"
+        "the adex Model.simulate() route does not realize with_hdp_initial_state / hdp_initial_*"
     )(_with_hdp_initial_state_impl)
     with_recurrent_coupling = _adex_refused(
         "the route does not read static['recurrent_coupling'], so the coupling would never be applied"

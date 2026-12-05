@@ -139,4 +139,5 @@ def solve_volume_conductor_experimental(...) -> None
 Experimental volume conductor solver skeleton.
 
 > **Always raises `NotImplementedError`.** Requires boundary/gauge/residual/
-> convergence validation before it can be used. Do not call in production.
+> convergence validation before it can be used. Use `jaxfne.fields.proxy` or
+> `jaxfne.compute_fields(model, signals)` for laminar proxy readouts.

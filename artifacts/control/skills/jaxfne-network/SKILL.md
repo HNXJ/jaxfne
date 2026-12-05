@@ -16,7 +16,7 @@ mechanisms, delays, relative geometry.
 3. Live code: `jaxfne/tfne.py` (`parse`, `resolve`, `realize`, `to_configuration`).
 
 ## RULES
-- Specify in TFNE; `Configuration().connections(...)` is the hand-built path, not the default.
+- Primary circuit specification uses `NeuronalTensor` / `Configuration`; `tfne` (`jaxfne.tfne`) is `ADVANCED` (`public_surface.py`).
 - Delay is declared in ms on the rule and realized as `round(delay_ms / dt_ms)` steps;
   a positive delay that rounds to 0 steps is refused, never dropped.
 - `GABA` is ambiguous: `realize` records it, compiling refuses it; name `GABA_A` or `GABA_B`.

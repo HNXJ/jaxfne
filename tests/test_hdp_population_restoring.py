@@ -216,6 +216,7 @@ def test_population_continuation_supported():
 
 
 @pytest.mark.slow
+@pytest.mark.recorded_on("cpu")
 def test_population_restoring_etude_regression_metrics():
     """Scientific regression against committed Etude metrics (MVC #2, alpha_U=1.2)."""
     # v0.5.9 re-baseline for all three arms (Hamm 2026-11-02; see

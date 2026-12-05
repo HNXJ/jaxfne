@@ -1,0 +1,65 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.11",
+  "version": "0.5.11",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate, rc gate and release CI pass on b6af88d5; D5 R04 scoped local exception accepted while hosted CI 3.11/3.15 & local rc stay mandatory (Hamm 2026-12-03 Stage A); Stage B GO authorized per SHA (Hamm 2026-12-03); tag v0.5.11 (d145933a) on b6af88d5, GitHub Release and PyPI upload 2026-12-04T01:14:02Z (2026-12-03 CST); main reaches the exact same tree a94efeea by merge commit f76c9e00 (PR #138), since protect-main admits main updates only through a PR.",
+  "receipt_timestamp_utc": "2026-12-04T01:14:02Z",
+  "published_predecessor": "v0.5.10",
+  "supersedes": "artifacts/release/v0_5_10_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "b6af88d558d099c2a49203e424bba3ea8d8d37a3",
+  "tested_tree_sha": "a94efeeae3aa26d4b69c3e3e7ddfdf72f266b610",
+  "tagged_sha": "b6af88d558d099c2a49203e424bba3ea8d8d37a3",
+  "tagged_tree_sha": "a94efeeae3aa26d4b69c3e3e7ddfdf72f266b610",
+  "main_sha": "f76c9e0011ff790b01e91dd5fd72f26580f7bf9",
+  "main_tree_sha": "a94efeeae3aa26d4b69c3e3e7ddfdf72f266b610",
+  "tree_identity": "tested, tagged and main trees are one exact tree a94efeeae3aa26d4b69c3e3e7ddfdf72f266b610",
+  "branch": "main",
+  "scope": "0.5.11 checklist (artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md), 100/100 (94/100 before Gate 5); O-0511 option 1 + Stage A rulings D1-D5 (Hamm 2026-12-03).",
+  "receipt_commit_note": "The receipt commit is a new SHA and cannot contain its own hash.",
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu PYTEST_XDIST_AUTO_NUM_WORKERS=6 python scripts/run_test_gate.py broad in a clean shared clone at b6af88d5 (Linux, jax 0.10.2, Python 3.14.4)",
+      "verdict": "9375 passed (8837 main + 538 across 9/9 lanes), 64 skipped, 0 failed, mkdocs --strict 0, rc 0",
+      "stamp_sha256": "514a02df3f9749279760816980ac20c126ae3ffb552194ec0c8f65c00911c43b",
+      "log": "F:/warehouse/jaxfne/rc_b6af88d5 (/mnt/f/warehouse/jaxfne/rc_b6af88d5 on vlix)/broad_gate.log"
+    },
+    "rc_gate": {
+      "command": "JAX_PLATFORMS=cpu python scripts/run_test_gate.py rc in a clean shared clone at b6af88d5 (Release CI 47192443493 sweeps reused, pre_release_subsumes_ci=true)",
+      "verdict": "RC GATE PASS; isolated wheel smoke 0.5.11 OK; release_body --tag v0.5.11 --check PASS (sha256 c1076151...)",
+      "attestation_sha256": "1647c3e7e52fa19d729b165f9361137340c96d08c60ae8803cb8059a5d7c24a2",
+      "log": "F:/warehouse/jaxfne/rc_b6af88d5 (/mnt/f/warehouse/jaxfne/rc_b6af88d5 on vlix)/rc_gate.log"
+    },
+    "R04": "D5 acceptance exception (Hamm 2026-12-03): broad gate on Linux jax 0.10.2 Python 3.14.4 plus mandatory hosted release_ci.yml 3.11 (8888/8953, 0 failed) and 3.15 (8900/8953, 0 failed) legs and local rc gate in place of a local 3.11 broad-gate receipt",
+    "second_review": "Dual-model audit on b6af88d5: Neon reviewer NON-BLOCKING (0 blocking, receipt sha256 ed4f5e3c...) & Sonnet reviewer NON-BLOCKING (0 blocking, receipt sha256 de1f0379...) archived at F:/warehouse/jaxfne/rc_b6af88d5 (/mnt/f/warehouse/jaxfne/rc_b6af88d5 on vlix)",
+    "release_body": "python scripts/release_body.py --tag v0.5.11 (PASS, sha256 c1076151a921a1ff32a50338ef6e6ce0039fdc484937fd5eff35ce8dc20a517a)"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "b6af88d558d099c2a49203e424bba3ea8d8d37a3",
+      "Release CI": {
+        "run_id": 47192443493,
+        "conclusion": "success",
+        "jobs": "7/7 (static-docs, paper-lanes, publication, release-test 3.11, release-test 3.15, release-build, release-gate)",
+        "artifact": "release-dist (the exact bytes publish.yml verified and uploaded)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/138",
+      "head": "b6af88d558d099c2a49203e424bba3ea8d8d37a3",
+      "Release CI (pull_request)": {
+        "run_id": 47231504795,
+        "conclusion": "success"
+      },
+      "merge_commit": "f76c9e0011ff790b01e91dd5fd72f26580f7bf9"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.11 (annotated d145933ae72c7e5dd92d54af7728e0303a9b0e92, message 'jaxfne 0.5.11', tagger hnxj noreply) on b6af88d558d099c2a49203e424bba3ea8d8d37a3",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.11 (body from /mnt/f/warehouse/jaxfne/rc_b6af88d5/release_body_v0_5_11.md)",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release create, triggered on initial release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.11 uploaded by publish.yml run 47231182330 (release event, head b6af88d5); PyPI sha256 verified equal to the release-dist artifact of Release CI 47192443493 (manifest source_sha b6af88d5): wheel c8d064ff94ce709822d6e50ab37a332890c404678207606de3e0d56b8c17a757 (1121163 B), sdist fa88b5976969874b2bbdad2367a12fcca091804311a3607175f28cb64fccd0b2 (38594412 B); pip install jaxfne==0.5.11 into a fresh Python 3.14.4 venv imports 0.5.11 from site-packages, pip check clean, izhikevich smoke + JSON manifest OK (F:/warehouse/jaxfne/rc_b6af88d5 (/mnt/f/warehouse/jaxfne/rc_b6af88d5 on vlix)/pypi_fresh_venv.log)"
+  },
+  "blockers_to_seal": []
+}

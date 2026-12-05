@@ -76,10 +76,23 @@ def test_tightened_tolerance_flips_a_pass_to_false(monkeypatch):
     assert scorer.check_cable_filter_transfer()["pass"] is False
 
 
+@pytest.mark.recorded_on("cpu")
 def test_recompute_matches_within_rtol_1e_9():
     from scripts import score_field_invariant_checks as scorer
 
     assert scorer.compare(load_score(SCORE), scorer.compute_all(), rtol=1e-9) == []
+
+
+def test_recompute_satisfies_physical_tolerances_and_cable_bound():
+    """Cross-backend physical check + O(1e-7) float32 cable rounding bound."""
+    from scripts import score_field_invariant_checks as scorer
+
+    want = load_score(SCORE)["checks"]
+    got = scorer.compute_all()["checks"]
+    assert set(got) == set(CHECK_IDS)
+    for cid in CHECK_IDS:
+        assert got[cid]["pass"] and got[cid]["error"] <= got[cid]["tolerance"], cid
+    assert abs(float(got["cable_filter_transfer"]["error"]) - float(want["cable_filter_transfer"]["error"])) <= 1e-7
 
 
 def test_cable_reference_has_unit_dc_gain():

@@ -1,0 +1,156 @@
+{
+ "cell": "M1_N1000_float64_gpu_B32_off",
+ "status": "MEASURED",
+ "model": "M1",
+ "n": 1000,
+ "n_steps": 10000,
+ "duration_ms": 1000.0,
+ "dt_ms": 0.1,
+ "dtype": "float64",
+ "device_requested": "gpu",
+ "device_used": "gpu",
+ "backend": "gpu",
+ "batch": 32,
+ "recording": "off",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "warmup_seed": 0,
+ "build_seed": 1,
+ "compile_s": 1.3553633079864085,
+ "construct_s": 1.7552101259934716,
+ "warmup_s": 1.8598241989966482,
+ "run_s": [
+  0.48990695201791823,
+  0.5143260250042658,
+  0.5539432249788661,
+  0.4977686670026742,
+  0.5044608910102397
+ ],
+ "run_s_median": 0.5044608910102397,
+ "run_s_q1": 0.4977686670026742,
+ "run_s_q3": 0.5143260250042658,
+ "run_s_iqr": 0.016557358001591638,
+ "throughput_neuron_steps_s": 19823142.245920938,
+ "ensemble_s": 13.446457957994426,
+ "ensemble_mode": "sequential_loop",
+ "ensemble_throughput_neuron_steps_s": 23798088.760597948,
+ "peak_gpu_mem": {
+  "peak_bytes_in_use": 828506880.0,
+  "bytes_reserved": 0.0,
+  "bytes_limit": 12561940480.0,
+  "raw": {
+   "num_allocs": 1157.0,
+   "bytes_in_use": 291634688.0,
+   "peak_bytes_in_use": 828506880.0,
+   "largest_alloc_size": 416870912.0,
+   "bytes_limit": 12561940480.0,
+   "bytes_reserved": 0.0,
+   "peak_bytes_reserved": 0.0,
+   "largest_free_block_bytes": 0.0,
+   "pool_bytes": 845152256.0,
+   "peak_pool_bytes": 845152256.0
+  },
+  "note": ""
+ },
+ "peak_host_rss_mb": 1331.572736,
+ "transfer_s": {
+  "put_s": 0.00741826300509274,
+  "get_s": 0.06793086000834592,
+  "array_shape": [
+   10000,
+   1000
+  ],
+  "array_dtype": "float32",
+  "note": "device_put of a zeros (steps,N) probe + host copy of the last timed run's outputs"
+ },
+ "numerical_agreement": {
+  "spike_counts": {
+   "E": 2523,
+   "PV": 706
+  },
+  "mean_rate_hz": {
+   "E": 3.15375,
+   "PV": 3.53
+  },
+  "total_spikes": 3229,
+  "n_steps": 10000
+ },
+ "validity": {
+  "spikes_gt_zero": true,
+  "mean_E_rate_hz": 3.15375,
+  "valid": true,
+  "seed_E_rates_hz": [
+   3.2725,
+   3.5075,
+   3.535,
+   3.24875,
+   3.15375
+  ],
+  "mean_E_rate_seeds_hz": 3.3435,
+  "note": "valid = in-cell check (last seed); the 20%-vs-reference check (amendment 3) reads mean_E_rate_seeds_hz through --check-validity"
+ },
+ "env": {
+  "sha": "00da18aae6ef488944cc9eed06601b14a9266fc3",
+  "prereg_sha256": "be70c478818d0b4029f67a44478cd6776f52f519598c9e0b67db28a9c9c177ba",
+  "jax": "0.10.2",
+  "jaxlib": "0.10.2",
+  "jaxfne_version": "0.5.11",
+  "device_string": "['cuda:0']",
+  "dtype": "float64",
+  "jax_enable_x64": true,
+  "state_dtype": null,
+  "threads": {
+   "OMP_NUM_THREADS": "unset",
+   "MKL_NUM_THREADS": "unset",
+   "OPENBLAS_NUM_THREADS": "unset",
+   "XLA_FLAGS": "unset",
+   "JAX_PLATFORMS": "unset",
+   "JAX_NUM_THREADS": "unset"
+  },
+  "seed_list": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "nvidia_smi_before": "Fri Dec  4 17:01:36 2026       \n+-----------------------------------------------------------------------------------------+\n| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |\n+-----------------------------------------+------------------------+----------------------+\n| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n|                                         |                        |               MIG M. |\n|=========================================+========================+======================|\n|   0  NVIDIA RTX A4000               Off |   00000000:65:00.0 Off |                  Off |\n| 67%   83C    P2            135W /  140W |    3461MiB /  16376MiB |    100%      Default |\n|                                         |                        |                  N/A |\n+-----------------------------------------+------------------------+----------------------+\n\n+-----------------------------------------------------------------------------------------+\n| Processes:                                                                              |\n|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n|        ID   ID                                                               Usage      |\n|=========================================================================================|\n|    0   N/A  N/A            7133      G   /usr/bin/gnome-shell                     74MiB |\n|    0   N/A  N/A            8553    C+G   ...88185955192 --disable-logging         59MiB |\n|    0   N/A  N/A            8556      G   /usr/bin/Xwayland                         3MiB |\n|    0   N/A  N/A            9708    C+G   ...rack-uuid=3190708988185955192        166MiB |\n|    0   N/A  N/A         3750276      C   ...e/hamm/.venvs/jnwb/bin/python       2600MiB |\n|    0   N/A  N/A         3832475      C   ...e/hamm/.venvs/jnwb/bin/python        246MiB |\n|    0   N/A  N/A         3850478      C   ...hamm/.venvs/jaxfne/bin/python        168MiB |\n+-----------------------------------------------------------------------------------------+\n",
+  "nvidia_smi_after": "Fri Dec  4 17:01:56 2026       \n+-----------------------------------------------------------------------------------------+\n| NVIDIA-SMI 595.112.07             Driver Version: 595.112.07     CUDA Version: 13.2     |\n+-----------------------------------------+------------------------+----------------------+\n| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n|                                         |                        |               MIG M. |\n|=========================================+========================+======================|\n|   0  NVIDIA RTX A4000               Off |   00000000:65:00.0 Off |                  Off |\n| 67%   84C    P2            106W /  140W |    1850MiB /  16376MiB |     98%      Default |\n|                                         |                        |                  N/A |\n+-----------------------------------------+------------------------+----------------------+\n\n+-----------------------------------------------------------------------------------------+\n| Processes:                                                                              |\n|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n|        ID   ID                                                               Usage      |\n|=========================================================================================|\n|    0   N/A  N/A            7133      G   /usr/bin/gnome-shell                     74MiB |\n|    0   N/A  N/A            8553    C+G   ...88185955192 --disable-logging         61MiB |\n|    0   N/A  N/A            8556      G   /usr/bin/Xwayland                         3MiB |\n|    0   N/A  N/A            9708    C+G   ...rack-uuid=3190708988185955192        166MiB |\n|    0   N/A  N/A         3750276      C   ...e/hamm/.venvs/jnwb/bin/python        172MiB |\n|    0   N/A  N/A         3832475      C   ...e/hamm/.venvs/jnwb/bin/python        246MiB |\n|    0   N/A  N/A         3850478      C   ...hamm/.venvs/jaxfne/bin/python        982MiB |\n+-----------------------------------------------------------------------------------------+\n"
+ },
+ "scaling_rule": "CE=round(0.1*NE), CI=round(0.1*NI) at each N (lane paper default, in_degree=None); w=J*sqrt(N) with kernel 1/sqrt(N) normalization; external Poisson drive pinned at the lane N_REF=12500 rate (Cext=1000 trains at nuext, point D eta=0.9; lane S1 finite-size convention: the N-scaled Cext silences N=100)",
+ "lane_refs": "artifacts/etudes/papers/brunel2000/brunel2000_api.py",
+ "prereg": "artifacts/runs/benchmark/prereg/PREREG_B1_0510.md (signed, frozen)",
+ "notes": [
+  "construct covers lane build_spec + construct; timed sims share the one model (wiring seed fixed)",
+  "batch>1 runs a sequential per-seed loop; simulate_batch refuses the lane drives (poisson/gaussian), so no vmap path applies to lane-faithful M1/M2"
+ ],
+ "wall_s": 21.186031103134155,
+ "host": {
+  "cpu_model": "Intel(R) Core(TM) i9-10920X CPU @ 3.50GHz",
+  "logical_cpus": 24,
+  "mem_total_kb": 193074824,
+  "driver_python": "3.14.4",
+  "machine": "x86_64"
+ },
+ "driver": {
+  "wall_s": 21.968505447002826,
+  "estimate_s": null,
+  "stop_threshold_s": null,
+  "loadavg_before": [
+   6.7,
+   6.18,
+   5.43
+  ],
+  "loadavg_after": [
+   6.18,
+   6.1,
+   5.42
+  ]
+ }
+}

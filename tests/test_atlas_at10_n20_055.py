@@ -51,6 +51,7 @@ def test_propagation_reads_a_known_hierarchy_wave():
 
 
 @pytest.mark.slow
+@pytest.mark.recorded_on("cpu")
 def test_primary_assay_reproduces_committed_verdicts():
     """The committed result is the 0.5.10 rerun at the P-048 default (u0 = b * v0): Hamm 2026-11-29
     (P-075) replaced the 2026-11-02 ruling that kept the pre-P-048 result."""

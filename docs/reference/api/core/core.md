@@ -33,11 +33,20 @@ not top-level dataclass fields.
 
 ### Methods
 
-Only methods verified against `core.py` are documented here; `Configuration` has many
-more (e.g. `plasticity`, `homeostasis`, `hdp`, `mechanisms`, `connections`, `lesions`,
-`trainables`, `objective_outputs`, `areas`, `layer_fractions`,
-`area_layer_cell_types`, `drive`, `objective`, `optimizer`, `validate`): see
-`jaxfne-config` / `jaxfne-modeling-optimization-schema` skills for the full list.
+All `Configuration` builder methods return a new immutable `Configuration`
+instance (`_config.py`):
+
+- **Topology & biology:** `column(name, layers, n)`, `areas(...)`,
+  `layer_fractions(...)`, `area_layer_cell_types(...)`, `cell_types(fractions)`,
+  `connectivity(...)`, `connections(...)`, `set_emitter(family, preset)`,
+  `emitter(...)`, `mechanisms(...)`, `plasticity(...)`, `homeostasis(...)`,
+  `hdp(...)`, `lesions(...)`
+- **Field, probes & runtime:** `field(...)`, `probes(...)`, `probe(...)`,
+  `runtime(...)`, `drive(...)`
+- **Optimization & validation:** `trainables(...)`, `objective(...)`,
+  `objective_outputs(...)`, `optimizer(...)`, `validate()`
+
+Key methods verified against `_config.py` and `core.py` are detailed below.
 
 #### `runtime(**kwargs) -> Configuration`
 
@@ -578,3 +587,28 @@ canonical metadata schema: the retired pre-v0.4.x amplitude key maps to
 `physical_amplitude_calibrated`, retired solver and claim values map to
 `linear_solver` and `proxy_readout`, and the retired mode key is dropped.
 Returns a new dict; the input mapping stays unchanged.
+
+---
+
+## Tuning & Parameter Handles (`Model.tune` & `tune_handles`)
+
+### `Model.tune(..., batch_candidates=False) -> TuneResult`
+
+`_model_tune.py`. Runs scalar or multi-parameter optimization (Optax gradient or
+AGSDR black-box) and returns `TuneResult(best_parameters, best_score, history, summary)`.
+
+- `batch_candidates=True` enables `jax.jit(jax.vmap(...))` evaluation over
+  candidates on eligible fixed-topology dense Izhikevich scalar sweeps
+  (`source_scale`, `drive_gain`, `synaptic_gain`, `gAMPA`); ineligible models
+  fall back cleanly to serial evaluation (`CANDIDATE_BATCH_STATUS` records
+  `"batched"` vs `"serial_fallback_ineligible"`).
+- Measured `batch_candidates=True` crossover (vs serial): `23.4–26.0x` faster
+  on CPU and `19.3–21.8x` on RTX A4000 at `N=100`, tapering to `1.63–2.99x`
+  CPU and `1.23–1.48x` GPU at `N=1000`.
+
+### `jaxfne.optim.handles.tune_handles(model, objective=None, parameters=None, optimizer=None, simulation=None, seed=0, generations=8, population_size=6, steps=0, strict=False, surrogate=None, objectives=None) -> TuneResult`
+
+`jaxfne/optim/handles.py`. Fits named parameters addressed by handle paths
+(`edges.weight[...]`, `cells.<family>.<field>[...]`, `drive.<name>.rate`)
+with `(lo, hi)` or `(lo, hi, "log")` bounds (linear-only for Optax gradient
+paths; unknown paths are refused by name).
