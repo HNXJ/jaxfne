@@ -98,8 +98,8 @@ Derived strictly from `jaxfne/billeh2020.py`, `jaxfne/fields/hagen2016_cells.py`
 
 | Hagen Pop (`8`) | Billeh Populations (`17`) | AdEx Class (`E, PV, SOM`) | Proposed `N` (`4,000`) | Soma Layer Midpoint (`um`, `hagen2016_cells.py`) |
 |---|---|---|---:|---:|
-| `L23E` | `e2` | `E` | `1,073` | `334.4` (`L2/3`: `81.6–587.1`) |
-| `L23I` | `i1H`, `i2P`, `i2S`, `i2H` | `PV` (`i2P`), `SOM` (`i1H,i2S,i2H`) | `302` | `334.4` (`i1H` merged into `L2/3I`) |
+| `L23E` | `e2` | `E` | `1,072` | `334.4` (`L2/3`: `81.6–587.1`) |
+| `L23I` | `i1H`, `i2P`, `i2S`, `i2H` | `PV` (`i2P`), `SOM` (`i1H,i2S,i2H`) | `303` | `334.4` (`i1H` merged into `L2/3I`) |
 | `L4E` | `e4` | `E` | `1,136` | `754.7` (`L4`: `587.1–922.2`) |
 | `L4I` | `i4P`, `i4S`, `i4H` | `PV` (`i4P`), `SOM` (`i4S,i4H`) | `284` | `754.7` |
 | `L5E` | `e5` | `E` | `251` | `1,046.1` (`L5`: `922.2–1,170.0`) |

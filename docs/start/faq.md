@@ -11,7 +11,7 @@ A: jaxfne requires Python 3.11 or later (supports 3.11-3.15). Blocking CI valida
 
 **Q: Can I run jaxfne on GPU?**
 
-A: JAX can place jaxfne computations on a GPU through its device configuration. Examples are CPU-first, and 0.5.11 release acceptance is CPU only. GPU numerical equivalence and deterministic behaviour are outside the 0.5.11 acceptance; see the GPU findings in the runtime reference.
+A: JAX can place jaxfne computations on a GPU through its device configuration. Examples are CPU-first, and 0.5.12 release acceptance is CPU-scoped with bounded RTX A4000 GPU qualification across Regimes `D`, `HI`, and `HF`. Unrestricted GPU numerical equivalence and deterministic behaviour remain outside release acceptance; see the GPU findings in the runtime reference.
 
 **Q: How do I install JAX with GPU support?**
 

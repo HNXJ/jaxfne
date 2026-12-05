@@ -11,7 +11,7 @@ built from commit `b6af88d5`. The previous release is **`0.5.10`**
 (tag `v0.5.10`). The
 **development** public API on `dev` is documented in
 [Public API contract](../reference/public_surface_contract.md) (209-symbol surface). The
-development tree is at **0.5.11**, the published release above. To pin
+development tree is at **0.5.12** (release candidate ahead of PyPI publication). To pin
 the published PyPI release explicitly:
 
 ```bash

@@ -48,6 +48,21 @@ def test_simulate_inherits_declared_duration_dt_and_respects_explicit_runtime_se
     )
     assert (sig_s3.V_m == sig_ref3.V_m).all()
 
+    # Non-vacuity: stochastic poisson_drive (no drive-local seed) diverges between seed=0 and seed=3.
+    sig_noise_s0 = jtfne.simulate(
+        model,
+        runtime=RuntimeConfig(jit=False, seed=0),
+        poisson_drive={"rate_hz": 200.0, "amplitude": 5.0},
+        record_fields=False,
+    )
+    sig_noise_s3 = jtfne.simulate(
+        model,
+        runtime=RuntimeConfig(jit=False, seed=3),
+        poisson_drive={"rate_hz": 200.0, "amplitude": 5.0},
+        record_fields=False,
+    )
+    assert not (sig_noise_s0.V_m == sig_noise_s3.V_m).all()
+
     # runtime=None behaves identically to omitting runtime= (no AttributeError).
     sig_none = jtfne.simulate(model, runtime=None, record_fields=False)
     assert sig_none.V_m.shape[0] == 60
@@ -57,3 +72,22 @@ def test_simulate_inherits_declared_duration_dt_and_respects_explicit_runtime_se
     assert RuntimeConfig().jit == "auto"
     assert jtfne.RuntimeConfiguration().dt_ms == 0.1
     assert jtfne.RuntimeConfiguration().jit is False
+
+
+def test_simulate_dtype_override_clears_legacy_dtype_primary():
+    cfg = (
+        jtfne.configuration()
+        .network(n=8, cell_types={"E": 0.75, "PV": 0.25})
+        .emitter(family="izhikevich", preset="cortical_eig")
+        .runtime(duration_ms=4.0, dt_ms=0.2, seed=0, jit=False)
+        .update_metadata(dtype_primary="bfloat16")
+        .field(domain="laminar_column", conductivity="proxy")
+        .probe(name="p", n_contacts=2)
+    )
+    model = jtfne.construct(cfg)
+    sig = jtfne.simulate(
+        model,
+        dtype="float32",
+        record_fields=False,
+    )
+    assert str(sig.V_m.dtype) == "float32"

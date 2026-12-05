@@ -9,6 +9,25 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.12 (2026-12-04)
+
+### Added
+
+- **Unified ephaptic voltage-rate coupling (`A01`-`A07`):** Standardized `ephaptic_field` across LIF (ZOH `-tau_m * expm1(-dt / tau_m) * b` injection with `tau_m_ms > 0` and `dt_ms > 0` guards), Izhikevich (uniform 1-step post-reset `HDPRuleContext`, `b_init == aux_init`, all 4 closures), and AdEx (`drive_bias` via `I = C_pF * b`, `source_feedback` separation, and `Model.simulate()` 10-item refusal matrix), with `O(dt)` continuous convergence and CPU bitwise disabled parity across all three families. Executed `T-94` R20/R21 preregistered controls (LIF `endog` spike correlation `+0.1689` vs controls `<= +0.0304`; LIF R21 `B_near = 0.925`, `p = 1.95e-8`, vs `C_far = 0.375` and `200`-perm label shuffle `mean = 0.514`, `p95 = 0.675`; Izhikevich subthreshold null logged) and `T-R28` laminar fidelity baselines (`geometry="laminar"`, Jaxley HH field, Brian2 `E = 34.0 / I = 42.0 Hz` vs JaxFNE `E = 32.0 / I = 40.0 Hz`).
+- **Bounded GPU qualification (`B01`-`B05`):** Resolved all `15` unexpected `R-RESIDUAL_HF` failures on RTX A4000 (`0` unexpected residual failures across `132` GPU cells in `D`, `26` in `HF`, `3` in `HI`), added recursive Higham componentwise bounds (`tests/test_gpu_qualification_g1_g3.py`) and `n = 30` paired TOST/McNemar `O-GPU (4)` qualification (`JAX_PLATFORMS=cuda,cpu`).
+- **GDSS telemetry & candidate batching (`C04`, `G04`):** Added `Model.tune(batch_candidates=...)` vectorized candidate batching (`19.3-26x` speedup at `N = 100` and `1.23-2.99x` at `N = 1000` with `R39` gradient parity) and `scripts/gdss_telemetry.py` matched-SHA receipt validator.
+- **Configuration, docs, and skills parity (`E02`-`E04`, `F01`-`F05`, `G01`-`G02`):** Added exhaustive `dataclasses.fields` consumption gates for `Configuration` and `NeuronalTensor`, `RuntimeConfig` conflicting legacy alias refusal (`device_type`/`backend`, `dtype_primary`/`dtype`), `simulate()` `runtime=`/`dtype=`/`duration_ms`/`dt_ms`/`seed` inheritance, standardized `field/value/fix` error diagnostics (`2,644` raise sites), complete API/emitter equation tables, and `T-AI-DOC` positioning.
+
+### Changed
+
+- **Probe & VRAM allocation (`C03`):** Eliminated `_finite_flag` `34.11 GiB` VRAM OOM and reduced `record_v=False, record_sources=False` output size by `66.67%` (`6 MB -> 2 MB`) and CUDA execution+transfer time by `14.77%` (`105.4 ms -> 89.8 ms`) with bit-identical spikes.
+- **Deduplication & skills compression (`E01`, `E05`, `G03`, `G05`):** Consolidated shared Optax soft-rate, seed-batch, `delay_steps`, and `is_finite_real_scalar` helpers; added `Fix:` pointer to `solve_volume_conductor_experimental` while preserving `jaxfne/pynwb_compat.py`; compressed `17` `SKILL.md` files (`< 670` lines / `< 28,606` bytes); enabled `--dist worksteal` (`-4.69%` suite wall).
+
+### Fixed
+
+- **Issue log dispositions (`D01`-`D03`):** Fixed `P-055` (`run_tuning.py` group-ID bug, 4-mode regression, `16/16` `test7` core parity -> `FIXED`), added permanent `F1-F4` sparse-STDP discriminator tests (`P-053` -> `CLOSED-NOT_REPRODUCED`), and completed held-out multi-seed surrogate evaluation (`P-052` -> `BOUNDED - HORIZON_LIMITED`, `T <= 500` `p = 0.001953`, `Holm-Bonferroni p_adj = 0.0293 < 0.05`; `T = 1000` negative).
+- **Compile-cache & metadata (`C02`, `E02`):** Fixed `(1,16,1000,500)` recompilation guard alert (`N_compile <= 1`) and `runtime_report()` `x64_enabled` reporting.
+
 ## v0.5.11 (2026-12-03)
 
 ### Added
