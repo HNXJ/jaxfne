@@ -27,3 +27,8 @@
 | Metadata & archival DOI | **PASS:** `CITATION.cff` (`0.5.12`), Zenodo DOI `10.5281/zenodo.21448155` | Bump on `0.5.13` |
 | `paper.md` (6 sections) + `paper.bib` + AI disclosure | **GAP (`E02`):** Summary, Need, State of the Field (NEURON/Brian2/Jaxley/NetPyNE/LFPy), Design, Impact, AI Usage Disclosure | Draft on `dev` (PR `#139` untouched) |
 | Claim-ledger `C1` completeness | **GAP (`E02`):** `13` uncited IDs (`CL-22..CL-34`) | Map in `G-0` manuscript |
+
+## 3. `D04` Post-`B2` Compatibility & `task-pbtransfer` Check (`2026-12-05`, `jaxfne@e6d24bff`)
+- **`jnwb` (`tests/test_jaxfne_ground_truth.py` against `jaxfne@e6d24bff`):** **`12 passed in 17.44 s`** (`0` failures).
+- **`jomission` (`/mnt/d/repos/_jomission_clone_2` at `2d5f4b51`, `tests/test_allen_v1_silence.py` + `tests/test_allen_v1_units.py` against `jaxfne@e6d24bff`):** **`12 passed in 26.20 s`** (`0` failures). Internal symbols consumed by `jomission` (`_construct_adex.{construct_adex_model, adex_external_drive_kwargs, adex_kernel_args}`, `_config._counts_from_fractions`, `_construct_population._SUITE2_LAYER_FRACTIONS`) remain intact with backward-compatible signatures.
+- **`task-pbtransfer` (`HNXJ/jomission` remote checked `2026-12-05` via `git ls-remote`):** `refs/heads/dev = 2d5f4b51fa9bcb3dbb3ec120c764f45007ddcd7f`, `refs/heads/main = 6aab7f4ebffc87d2214e0eea73b68a38ce8d3178`. No `_temp_pb_stack_transfer_20261201` branch or merged transfer exists on remote `origin`, so `24 CS/EX` + `O-1..O-9` remain preserved verbatim in `artifacts/todo_stack.md`.

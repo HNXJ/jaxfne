@@ -1,12 +1,16 @@
 # state
 
-Stamp: jaxfne@dev@7a3c4366+B-2026-12-05-2 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`45/100`** verified — `B-2026-12-05-2`: `C01`, `C02`, `A02`, `E02` complete) · 2026-12-05
+Stamp: jaxfne@dev@e6d24bff+B-2026-12-05-3 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`68/100`** verified — `B-2026-12-05-3`: `D03`, `B02`, `D04` complete; remaining items owner-gated) · 2026-12-05
 Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
 
 ## Works (with evidence)
 
+- **`0.5.13` Block `B-2026-12-05-3` (`68/100`, `jaxfne@e6d24bff` source untouched, `Sonnet` + non-writer `research` `ACCEPT`):**
+  - **`D03` (`+5`, `b05_full_hi_receipt.json`, `GPU_B05_SUMMARY.md §6`):** Executed all `132 / 132` GPU cells under `Regime HI` (`highest`, deterministic ops off): `132/132` `MEASURED` (`0 TIMEOUT/ERROR`), `155 VALID / 0 INVALID / 0 UNKNOWN` vs `b2_0510/baselines`, `max_rate_diff_vs_D_hz = 0.0`, `median(HI/D) = 0.8357`, `peak_vram = 6,257.61 MiB` (`38.2%` of `16 GiB`), `tree-size` `2,868 <= 2,988`.
+  - **`B02` (`+15`, `b02_herrera_scaled_column_receipt.json`, `herrera_b02_enablers_audit.md`, `tests/test_herrera_v1_column_enablers.py`):** 19-pop Herrera (`N=6,656`, `2,386,493` edges, `scale=0.1`) `353` active blocks (`z_max=3.1475`, `0` failed, `0` self-loops), CUDA `warm_exec_s = 3.1261 s` (`14.58x` vs CPU `45.58 s`, `690.0 MiB` VRAM), `pv_silenced_spikes=0`, `L4_Exc > L6_Exc` (`64.57 > 46.52 Hz`), `record_v=False` bitwise spike parity (`-80%` output), finite 1 ms rfft PSD (`10.0 Hz` peak); `4 passed` CPU (`83.48 s`) & live CUDA (`56.00 s`, `GPU_CLEAN_NO_JAXFNE_PROCS`).
+  - **`D04` (`+3`, `compat_and_publication_audit.md §3`):** Downstream `jnwb` `12 passed` (`17.44 s`), `jomission` `12 passed` (`26.20 s`), internal symbols `IMPORTS_OK`; `task-pbtransfer` preserved verbatim.
 - **`0.5.13` Block `B-2026-12-05-2` (`45/100`, clean-clone broad `8,961 passed / 53 skipped / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, `check_manuscript_claims.py --strict` `34/34` cited, `paper/paper.md` + `paper/paper.bib`, Neon v2 `ACCEPT`):**
   - **`C01` (`+10`) & `C02` (`+10`):** Vectorized `*_arrays` connectivity samplers in `jaxfne/connectivity.py`, vectorized `_delay_steps_from_ms_array` + LUT `_adex_edge_step_split` + compact `int32`/`float32` (`float64` `delay_ms` & `x64=True` `float64` preserved) `static["adex"]` in `jaxfne/_construct_adex.py`. At `N=20,000` (`7,038,000` edges): `edge_bytes` `-41.67%` (`337.8 -> 197.1 MB`), `construct_s` `17.36 -> 8.57 s` (CPU) / `17.86 -> 9.45 s` (CUDA), CUDA `warm_exec_s` `3.25 -> 1.12 s`, `gpu_mem` `1,407 -> 432 MiB`; at `N=66,552` (`23,419,727` edges, CUDA): quiescent `2.95 s` and driven (`238,715` spikes, `71.7 Hz`) `3.81 s` at `1,204 MiB` GPU memory (`4,209 MiB` RSS; CPU `N=66,552` `TIMEOUT_90S` preserved).
   - **`A02` (`+4`):** Added optional `target_layers` on AdEx `Simulation(poisson_drive=...)` (single dict + multi-entry list + `XSource` round-trip in `_construct_adex.py`, `inputs.py`, `_model_simulate.py`) using shared `_filter_positions_by_area_layers` and preserving `_construct_adex` signatures (`tests/test_adex_poisson_target_layers.py`, `24 passed` CUDA).
@@ -27,6 +31,7 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Latest block receipt
 
+- **`0.5.13` Block `B-2026-12-05-3` (`2026-12-05`, `132/132` `Regime HI`, `b02_herrera_scaled_column_receipt.json`, `4 passed` CPU+CUDA, `jnwb` `12` + `jomission` `12`, `Sonnet` + `research` `ACCEPT`):** `D03` (`+5`), `B02` (`+15`), `D04` (`+3`); **`68/100`**.
 - **`0.5.13` Block `B-2026-12-05-2` (`2026-12-05`, `8,961 passed / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, Neon v2 `ACCEPT`):** `C01` (`+10`), `C02` (`+10`), `A02` (`+4`), `E02` (`+6`); **`45/100`**.
 - **`0.5.13` Block `B-2026-12-05-1` (`2026-12-05`, `7a3c4366`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` added):** `A01` (`+3`), `B01` (`+5`), `D01` (`+3`), `E01` (`+4`); **`15/100`**.
 - **`v0.5.12` Gate 5 Publication (`2026-12-05`, `9acdebe6` / PyPI `0.5.12` / `main` `c818896c`, `release_ci.yml #47485007670 7/7 PASS`, `publish.yml #47495478891`, `v0_5_12_release_receipt.json`):** Published; `0.5.12` scientific campaign `99/100` (`D04=1` `S2`/`P-056` deferred to `0.5.13`).

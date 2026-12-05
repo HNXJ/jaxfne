@@ -69,3 +69,33 @@ In `Regime HF`, `--xla_gpu_deterministic_ops=true` serializes GPU scatter-add re
 - **Executed coverage:** `132 / 132` GPU cells in `Regime D` + `26` matched GPU cells in `Regime HF` (`M1/M2/M3`, `f32/f64`, `N=100..10000`, `B=1,8`) + `3` matched GPU cells in `Regime HI` (`M1 N=1000`, `M2 N=1000`, `M3 N=100`, `f32`, `B=1`).
 - **Why `HF` was bounded at `26` cells (no silent redefinition):** `--xla_gpu_deterministic_ops=true` serializes GPU scatter-add reductions (`5.29x–9.30x` slowdown); `M1_N10000_float64_gpu_B1_full` under `HF` exceeded `17 min` without completing and was aborted (`task-5723`), and `B=32` sequential loops would repeat identical per-seed kernels for hours without changing regime conclusions. Meanwhile `Regime HI` (`highest`, deterministic ops off) has zero scatter penalty (`0.36–0.92 s`) and matches `HF` seed-mean rates on tested cells.
 - **Owner ruling queued (`G4-REC`):** Hamm to confirm whether `132 D + 26 HF + 3 HI` closes `G4` (Pick A, recommended) or whether all `132` cells should also be run under fast `Regime HI` (Pick B).
+
+---
+
+## 6. `0.5.13` `D03` Closure: Full `132`-Cell `Regime HI` GPU Grid (`b05_full_hi_receipt.json`)
+
+Executed all `132 / 132` planned GPU cells on `jaxfne@e6d24bff` under `Regime HI` (`JAX_PLATFORMS=cuda JAX_DEFAULT_MATMUL_PRECISION=highest XLA_PYTHON_CLIENT_PREALLOCATE=false`, deterministic ops off) in `/mnt/f/warehouse/jaxfne/v0513_campaign/b2_gpu_hi_full/` (superseding the earlier `3`-cell `HI` / `G4-REC` Pick B note in Sections 1 and 5):
+
+- **Completion & validity:** `132 / 132` `status=MEASURED` (`0 TIMEOUT`, `0 ERROR`); `b1_harness.py --check-validity --receipt-dir .../b2_gpu_hi_full --baseline-dir artifacts/runs/benchmark/b2_0510/baselines` -> **`155 VALID`, `0 INVALID`, `0 UNKNOWN`** (`132` GPU + `23` baselines).
+- **Rate parity vs `Regime D`:** `max_rate_diff_vs_D_hz = 0.0` across all `132` cells.
+- **Timing & memory (`132` cells):** `median(HI / D run_s) = 0.8357`, `median(CPU / HI run_s) = 1.4675`, peak `peak_bytes_in_use = 6,257.61 MiB` (`M1_N10000_float64_gpu_B1_full`, `38.2%` of `16 GiB`).
+- **`G-6` file-budget headroom:** `scripts/check_tree_size.py --check` -> `files=2866 total=75558807` pre-`B02` (`files=2868 total=75570570` post-`B02`), `budget=96400000 over_cap=8 violations=0` (`120–122` files and `~20.8 MB` below `2,988` / `96.4 MB` cap).
+
+| Cell (`gpu_B1_full`) | `HI` `run_s` (s) | `D` `run_s` (s) | `CPU` `run_s` (s) | `HI` / `D` Rate (Hz) | Peak VRAM (MiB) |
+|---|---:|---:|---:|---:|---:|
+| `M1_N100_f32` | `0.1040` | `0.1045` | `0.2179` | `3.2500 / 3.2500` | `33.06` |
+| `M1_N100_f64` | `0.1246` | `0.2638` | `0.2993` | `3.2500 / 3.2500` | `68.44` |
+| `M1_N1000_f32` | `0.3576` | `0.5034` | `5.2925` | `3.4912 / 3.4912` | `408.22` |
+| `M1_N1000_f64` | `0.2394` | `0.2409` | `5.5612` | `3.1538 / 3.1538` | `663.89` |
+| `M1_N10000_f32` | `8.8804` | `9.1812` | `211.2174` | `4.9467 / 4.9467` | `3,261.88` |
+| `M1_N10000_f64` | `5.2778` | `5.3031` | `311.4867` | `4.3255 / 4.3255` | `6,257.61` |
+| `M2_N100_f32` | `0.2114` | `0.2078` | `0.2596` | `6.0125 / 6.0125` | `69.90` |
+| `M2_N100_f64` | `0.2382` | `0.2124` | `0.3762` | `6.1625 / 6.1625` | `83.81` |
+| `M2_N1000_f32` | `0.9103` | `1.3733` | `15.8676` | `6.4175 / 6.4175` | `472.06` |
+| `M2_N1000_f64` | `1.6151` | `1.7719` | `20.8952` | `6.5287 / 6.5287` | `936.63` |
+| `M3_N1_f32` | `0.4969` | `0.5725` | `0.2076` | `67.0000 / 67.0000` | `0.13` |
+| `M3_N1_f64` | `0.6696` | `0.9810` | `0.2150` | `67.0000 / 67.0000` | `0.21` |
+| `M3_N10_f32` | `0.5375` | `0.5859` | `0.2282` | `67.0000 / 67.0000` | `32.00` |
+| `M3_N10_f64` | `0.6393` | `0.9600` | `0.2551` | `67.0000 / 67.0000` | `32.00` |
+| `M3_N100_f32` | `0.9278` | `0.5339` | `0.2986` | `67.0000 / 67.0000` | `32.01` |
+| `M3_N100_f64` | `0.9669` | `1.8116` | `0.3403` | `67.0000 / 67.0000` | `32.01` |
