@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2644 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2648 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -164,6 +164,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connections(name={...}) delay_ms={...} at dt_ms={...} rounds to 0 steps; zero-delay edges are refuse` |
 | `ValueError` | `connections(name={...}) delay_ms={...} at dt_ms={...} is {...} steps; zero-delay edges are refused o` |
 | `ValueError` | `connections(name={...}) delay_ms={...} is not realized: it takes a finite number in ms >= 0` |
+| `ValueError` | `delay_ms must be 1-D; got shape {...}` |
+| `ValueError` | `dt_ms must be a positive number; got {...}` |
+| `ValueError` | `dt_ms must be finite and positive; got {...}` |
 | `ValueError` | `connections(name={...}) declares intra_step_rounds={...} but delay_ms={...} at dt_ms={...} realizes ` |
 | `ValueError` | `connections declare distinct intra_step_rounds={...}; the adex route's intra-step fixed point realiz` |
 | `ValueError` | `connections declare intra_step_rounds={...} but realize no delay-0 edge at dt_ms={...}; a declared R` |
@@ -1986,6 +1989,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `poisson_drive counts={...} must be a positive integer` |
 | `ValueError` | `poisson_drive {...} declares keys {...} the current route does not consume: it reads only {...} (no ` |
 | `ValueError` | `Simulation(poisson_drive=[...]) (a list of per-population drives) is realized only on the lif route ` |
+| `ValueError` | `poisson_drive target_layers={...} must be a non-empty list of layer names` |
 | `ValueError` | `poisson_drive rate_hz={...} must name at least one rate` |
 | `ValueError` | `poisson_drive rate_hz={...} must hold rates >= 0` |
 | `ValueError` | `poisson_drive rate_hz={...} must hold distinct rates` |

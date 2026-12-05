@@ -566,6 +566,143 @@ def _resolve_mechanism(name: Optional[str], mech_index: Mapping[str, int], rule_
     return mech_index[name]
 
 
+def _all_pairs_arrays(
+    pre_ids: list[int],
+    post_ids: list[int],
+    allow_self: bool,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return all valid (pre, post) pairs as 1-D ``int64`` arrays in Cartesian order."""
+    n_pre, n_post = len(pre_ids), len(post_ids)
+    if n_pre == 0 or n_post == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    pre_arr = np.asarray(pre_ids, dtype=np.int64)
+    post_arr = np.asarray(post_ids, dtype=np.int64)
+    all_pre = np.repeat(pre_arr, n_post)
+    all_post = np.tile(post_arr, n_pre)
+    if not allow_self:
+        keep = all_pre != all_post
+        all_pre = all_pre[keep]
+        all_post = all_post[keep]
+    return all_pre, all_post
+
+
+def _pairs_to_list(pre_arr: np.ndarray, post_arr: np.ndarray) -> list[tuple[int, int]]:
+    return list(zip(pre_arr.tolist(), post_arr.tolist()))
+
+
+def _candidate_pairs_arrays(
+    pre_ids: list[int],
+    post_ids: list[int],
+    *,
+    probability: Optional[float],
+    allow_self: bool,
+    key: jax.Array,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized array-returning core of :func:`_candidate_pairs`."""
+    n_pre, n_post = len(pre_ids), len(post_ids)
+    if n_pre == 0 or n_post == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+
+    if probability is None:
+        return _all_pairs_arrays(pre_ids, post_ids, allow_self)
+    total = n_pre * n_post
+    n_target = min(int(round(float(probability) * total)), total)
+    if n_target <= 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    if n_target >= total:
+        # p>=1: full connectivity (minus self unless allowed).
+        return _all_pairs_arrays(pre_ids, post_ids, allow_self)
+
+    pre_arr = np.asarray(pre_ids, dtype=np.int64)
+    post_arr = np.asarray(post_ids, dtype=np.int64)
+
+    if n_target * 2 <= total:
+        # Sparse regime: vectorized top-up rejection sampling to exactly n_target
+        # distinct edges, preserving exact RNG draws and encounter order.
+        pre_min = int(pre_arr.min())
+        post_min = int(post_arr.min())
+        pre_span = int(pre_arr.max()) - pre_min + 1
+        post_span = int(post_arr.max()) - post_min + 1
+        use_packed = pre_span * post_span < (1 << 62)
+        pair_dtype = np.dtype([("pre", np.int64), ("post", np.int64)])
+        seen_sorted = np.zeros((0,), dtype=np.int64 if use_packed else pair_dtype)
+        k = key
+        attempts = 0
+        max_attempts = 40 * n_target + 100
+        while int(seen_sorted.size) < n_target and attempts < max_attempts:
+            k, sub = jax.random.split(k)
+            draw = max((n_target - int(seen_sorted.size)) * 2, 16)
+            pre_pick = np.asarray(jax.random.randint(sub, (draw,), 0, n_pre))
+            post_pick = np.asarray(
+                jax.random.randint(jax.random.fold_in(sub, 1), (draw,), 0, n_post)
+            )
+            pr = pre_arr[pre_pick]
+            po = post_arr[post_pick]
+            if not allow_self:
+                keep = pr != po
+                pr = pr[keep]
+                po = po[keep]
+            if pr.size:
+                if use_packed:
+                    batch = (pr - pre_min) * post_span + (po - post_min)
+                else:
+                    batch = np.empty(pr.size, dtype=pair_dtype)
+                    batch["pre"] = pr
+                    batch["post"] = po
+                _, first_idx = np.unique(batch, return_index=True)
+                first_idx.sort()
+                uniq_in_order = batch[first_idx]
+                n_seen = int(seen_sorted.size)
+                if n_seen > 0:
+                    ins = np.searchsorted(seen_sorted, uniq_in_order)
+                    in_seen = (ins < n_seen) & (
+                        seen_sorted[np.minimum(ins, n_seen - 1)] == uniq_in_order
+                    )
+                    novel = uniq_in_order[~in_seen]
+                else:
+                    novel = uniq_in_order
+                need = n_target - n_seen
+                if novel.size > need:
+                    novel = novel[:need]
+                if novel.size:
+                    seen_sorted = (
+                        np.sort(novel)
+                        if n_seen == 0
+                        else np.sort(np.concatenate((seen_sorted, novel)))
+                    )
+            attempts += draw
+        if use_packed:
+            q, r = np.divmod(seen_sorted, post_span)
+            return q + pre_min, r + post_min
+        return seen_sorted["pre"].copy(), seen_sorted["post"].copy()
+
+    # Dense-ish regime (n_target > total/2): enumerate then subsample without
+    # replacement. The full pair list is the same O(total) we'd build for the
+    # p>=1 branch, so this stays consistent and exact.
+    all_pre, all_post = _all_pairs_arrays(pre_ids, post_ids, allow_self)
+    take = min(n_target, int(all_pre.size))
+
+    # Warn if self-connection exclusion prevents reaching the probability target
+    if take < n_target:
+        max_possible = int(all_pre.size)
+        warnings.warn(
+            f"Dense-regime edge target {n_target} exceeds non-self pairs {max_possible} "
+            f"(probability={probability:.3f} on {n_pre}→{n_post}); "
+            f"realized {take} edges instead. Use sparse populations or lower probability.",
+            UserWarning,
+            stacklevel=4,
+        )
+
+    idx = np.asarray(jax.random.choice(key, int(all_pre.size), shape=(take,), replace=False))
+    sel_pre = all_pre[idx]
+    sel_post = all_post[idx]
+    order = np.lexsort((sel_post, sel_pre))
+    return sel_pre[order], sel_post[order]
+
+
 def _candidate_pairs(
     pre_ids: list[int],
     post_ids: list[int],
@@ -588,66 +725,10 @@ def _candidate_pairs(
                         in the sparse regime. A warning is issued when self-connection
                         exclusion prevents reaching the target.
     """
-    n_pre, n_post = len(pre_ids), len(post_ids)
-    if n_pre == 0 or n_post == 0:
-        return []
-
-    def _all_pairs():
-        return [(a, b) for a in pre_ids for b in post_ids if allow_self or a != b]
-
-    if probability is None:
-        return _all_pairs()
-    total = n_pre * n_post
-    n_target = min(int(round(float(probability) * total)), total)
-    if n_target <= 0:
-        return []
-    if n_target >= total:
-        # p>=1: full connectivity (minus self unless allowed).
-        return _all_pairs()
-
-    if n_target * 2 <= total:
-        # Sparse regime: top-up rejection sampling to exactly n_target distinct
-        # edges (fixes birthday-paradox under-sampling) at O(n_target) memory.
-        seen: set[tuple[int, int]] = set()
-        k = key
-        attempts = 0
-        max_attempts = 40 * n_target + 100
-        while len(seen) < n_target and attempts < max_attempts:
-            k, sub = jax.random.split(k)
-            draw = max((n_target - len(seen)) * 2, 16)
-            pre_pick = np.asarray(jax.random.randint(sub, (draw,), 0, n_pre))
-            post_pick = np.asarray(
-                jax.random.randint(jax.random.fold_in(sub, 1), (draw,), 0, n_post)
-            )
-            for a, b in zip(pre_pick, post_pick):
-                pr, po = pre_ids[int(a)], post_ids[int(b)]
-                if not allow_self and pr == po:
-                    continue
-                seen.add((pr, po))
-                if len(seen) >= n_target:
-                    break
-            attempts += draw
-        return sorted(seen)
-
-    # Dense-ish regime (n_target > total/2): enumerate then subsample without
-    # replacement. The full pair list is the same O(total) we'd build for the
-    # p>=1 branch, so this stays consistent and exact.
-    all_pairs = _all_pairs()
-    take = min(n_target, len(all_pairs))
-
-    # Warn if self-connection exclusion prevents reaching the probability target
-    if take < n_target:
-        max_possible = len(all_pairs)
-        warnings.warn(
-            f"Dense-regime edge target {n_target} exceeds non-self pairs {max_possible} "
-            f"(probability={probability:.3f} on {n_pre}→{n_post}); "
-            f"realized {take} edges instead. Use sparse populations or lower probability.",
-            UserWarning,
-            stacklevel=4,
-        )
-
-    idx = np.asarray(jax.random.choice(key, len(all_pairs), shape=(take,), replace=False))
-    return sorted(all_pairs[int(i)] for i in idx)
+    pre_out, post_out = _candidate_pairs_arrays(
+        pre_ids, post_ids, probability=probability, allow_self=allow_self, key=key
+    )
+    return _pairs_to_list(pre_out, post_out)
 
 
 #: Tile budget (candidate pairs) for chunked Bernoulli sampling: a rule whose
@@ -655,6 +736,65 @@ def _candidate_pairs(
 #: uniform draws are taken per tile instead. Matches the sign-only compiler's
 #: ``_CONNECTIONS_EXACT_PRODUCT_CAP`` so both paths switch regime together.
 _BERNOULLI_TILE_ELEMENTS = 4_000_000
+
+
+def _candidate_pairs_bernoulli_arrays(
+    pre_ids: list[int],
+    post_ids: list[int],
+    *,
+    probability: Optional[float],
+    allow_self: bool,
+    key: jax.Array,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized array-returning core of :func:`_candidate_pairs_bernoulli`."""
+    n_pre, n_post = len(pre_ids), len(post_ids)
+    if n_pre == 0 or n_post == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+
+    if probability is None:
+        return _all_pairs_arrays(pre_ids, post_ids, allow_self)
+    p = float(probability)
+    if p <= 0.0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    if p >= 1.0:
+        return _all_pairs_arrays(pre_ids, post_ids, allow_self)
+
+    pre_arr = np.asarray(pre_ids, dtype=np.int64)
+    post_arr = np.asarray(post_ids, dtype=np.int64)
+    c_post = max(1, min(n_post, _BERNOULLI_TILE_ELEMENTS // max(n_pre, 1)))
+    c_pre = max(1, min(n_pre, _BERNOULLI_TILE_ELEMENTS // max(c_post, 1)))
+    pre_chunks: list[np.ndarray] = []
+    post_chunks: list[np.ndarray] = []
+    tile = 0
+    for js in range(0, n_post, c_post):
+        chunk_post = post_arr[js : js + c_post]
+        for i_s in range(0, n_pre, c_pre):
+            chunk_pre = pre_arr[i_s : i_s + c_pre]
+            u = np.asarray(
+                jax.random.uniform(jax.random.fold_in(key, tile), (chunk_pre.size, chunk_post.size))
+            )
+            tile += 1
+            ii, jj = np.nonzero(u < p)
+            if ii.size == 0:
+                continue
+            sp = chunk_pre[ii]
+            so = chunk_post[jj]
+            if not allow_self:
+                keep = sp != so
+                sp = sp[keep]
+                so = so[keep]
+            if sp.size:
+                pre_chunks.append(sp)
+                post_chunks.append(so)
+    if not pre_chunks:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    all_pre = np.concatenate(pre_chunks)
+    all_post = np.concatenate(post_chunks)
+    order = np.lexsort((all_post, all_pre))
+    return all_pre[order], all_post[order]
 
 
 def _candidate_pairs_bernoulli(
@@ -676,47 +816,10 @@ def _candidate_pairs_bernoulli(
     post cells (tiled over pre cells too if one column still exceeds the
     budget), so no dense n_pre x n_post array is ever materialized.
     """
-    n_pre, n_post = len(pre_ids), len(post_ids)
-    if n_pre == 0 or n_post == 0:
-        return []
-
-    def _all_pairs():
-        return [(a, b) for a in pre_ids for b in post_ids if allow_self or a != b]
-
-    if probability is None:
-        return _all_pairs()
-    p = float(probability)
-    if p <= 0.0:
-        return []
-    if p >= 1.0:
-        return _all_pairs()
-
-    pre_arr = np.asarray(pre_ids)
-    post_arr = np.asarray(post_ids)
-    c_post = max(1, min(n_post, _BERNOULLI_TILE_ELEMENTS // max(n_pre, 1)))
-    c_pre = max(1, min(n_pre, _BERNOULLI_TILE_ELEMENTS // max(c_post, 1)))
-    pairs: list[tuple[int, int]] = []
-    tile = 0
-    for js in range(0, n_post, c_post):
-        chunk_post = post_arr[js : js + c_post]
-        for i_s in range(0, n_pre, c_pre):
-            chunk_pre = pre_arr[i_s : i_s + c_pre]
-            u = np.asarray(
-                jax.random.uniform(jax.random.fold_in(key, tile), (chunk_pre.size, chunk_post.size))
-            )
-            tile += 1
-            hit = np.argwhere(u < p)
-            if hit.size == 0:
-                continue
-            sel_pre = chunk_pre[hit[:, 0]].tolist()
-            sel_post = chunk_post[hit[:, 1]].tolist()
-            if allow_self:
-                pairs.extend(zip(sel_pre, sel_post))
-            else:
-                pairs.extend(
-                    (int(a), int(b)) for a, b in zip(sel_pre, sel_post) if a != b
-                )
-    return sorted(pairs)
+    pre_out, post_out = _candidate_pairs_bernoulli_arrays(
+        pre_ids, post_ids, probability=probability, allow_self=allow_self, key=key
+    )
+    return _pairs_to_list(pre_out, post_out)
 
 
 def _candidate_pairs_capped_bernoulli(
@@ -762,30 +865,18 @@ def _candidate_pairs_capped_bernoulli(
     return kept
 
 
-def _candidate_pairs_fixed_indegree(
+def _candidate_pairs_fixed_indegree_arrays(
     pre_ids: list[int],
     post_ids: list[int],
     *,
     in_degree: int,
     allow_self: bool,
     key: jax.Array,
-) -> list[tuple[int, int]]:
-    """Return (pre, post) edge pairs with an exact per-post-cell in-degree.
-
-    Every post cell draws exactly ``in_degree`` distinct presynaptic
-    partners uniformly without replacement from the pre pool (the self
-    pair excluded first when ``allow_self`` is False, so the count holds
-    kept edges). Each post cell keeps the ``in_degree`` smallest of
-    independent uniforms over its pool, a uniform draw of a subset of that
-    size; the uniforms come from one NumPy generator seeded by ``key``, so
-    draws are deterministic given ``key`` and independent across post cells,
-    and the whole projection costs one host-side pass (no per-cell device
-    call). A post cell with fewer than ``in_degree`` available partners
-    raises ``ValueError`` rather than filling short: the exact count is the
-    contract (Brunel 2000: fixed CE/CI per cell).
-    """
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized array-returning core of :func:`_candidate_pairs_fixed_indegree`."""
     if not pre_ids or not post_ids or in_degree <= 0:
-        return []
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
     pre_arr = np.asarray(pre_ids, dtype=np.int64)
     post_arr = np.asarray(post_ids, dtype=np.int64)
     n_pre = pre_arr.size
@@ -824,7 +915,100 @@ def _candidate_pairs_fixed_indegree(
     edge_pre = np.concatenate(out_pre)
     edge_post = np.concatenate(out_post)
     order = np.lexsort((edge_post, edge_pre))
-    return list(zip(edge_pre[order].tolist(), edge_post[order].tolist()))
+    return edge_pre[order], edge_post[order]
+
+
+def _candidate_pairs_fixed_indegree(
+    pre_ids: list[int],
+    post_ids: list[int],
+    *,
+    in_degree: int,
+    allow_self: bool,
+    key: jax.Array,
+) -> list[tuple[int, int]]:
+    """Return (pre, post) edge pairs with an exact per-post-cell in-degree.
+
+    Every post cell draws exactly ``in_degree`` distinct presynaptic
+    partners uniformly without replacement from the pre pool (the self
+    pair excluded first when ``allow_self`` is False, so the count holds
+    kept edges). Each post cell keeps the ``in_degree`` smallest of
+    independent uniforms over its pool, a uniform draw of a subset of that
+    size; the uniforms come from one NumPy generator seeded by ``key``, so
+    draws are deterministic given ``key`` and independent across post cells,
+    and the whole projection costs one host-side pass (no per-cell device
+    call). A post cell with fewer than ``in_degree`` available partners
+    raises ``ValueError`` rather than filling short: the exact count is the
+    contract (Brunel 2000: fixed CE/CI per cell).
+    """
+    edge_pre, edge_post = _candidate_pairs_fixed_indegree_arrays(
+        pre_ids, post_ids, in_degree=in_degree, allow_self=allow_self, key=key
+    )
+    return _pairs_to_list(edge_pre, edge_post)
+
+
+def _candidate_pairs_multinomial_arrays(
+    pre_ids: list[int],
+    post_ids: list[int],
+    *,
+    probability: Optional[float],
+    allow_self: bool,
+    key: jax.Array,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized array-returning core of :func:`_candidate_pairs_multinomial`."""
+    n_pre, n_post = len(pre_ids), len(post_ids)
+    if n_pre == 0 or n_post == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    p = 1.0 if probability is None else float(probability)
+    if p <= 0.0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    k = int(math.floor(p * n_post + 0.5))
+    if k <= 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty
+    pre_arr = np.asarray(pre_ids, dtype=np.int64)
+    post_arr = np.asarray(post_ids, dtype=np.int64)
+    shared = set(map(int, pre_ids)) & set(map(int, post_ids))
+    if allow_self or not shared:
+        flat = np.asarray(
+            jax.random.choice(key, n_pre * n_post, shape=(k,), replace=True)
+        )
+        pre_pick, post_pick = np.divmod(flat, n_post)
+        sel_pre = pre_arr[pre_pick]
+        sel_post = post_arr[post_pick]
+        order = np.lexsort((sel_post, sel_pre))
+        return sel_pre[order], sel_post[order]
+    valid_per_post = np.asarray(
+        [n_pre - (1 if int(b) in shared else 0) for b in post_arr.tolist()],
+        dtype=np.int64,
+    )
+    total_valid = int(valid_per_post.sum())
+    if total_valid <= 0:
+        raise ValueError(
+            "multinomial sampling draws K>0 synapses but every (pre, post) pair "
+            "of the rule is a refused self pair; allow self pairs or enlarge the pools"
+        )
+    offsets = np.concatenate(([0], np.cumsum(valid_per_post)))
+    flat = np.asarray(jax.random.choice(key, total_valid, shape=(k,), replace=True))
+    post_pick = np.searchsorted(offsets, flat, side="right") - 1
+    within = flat - offsets[post_pick]
+    need = valid_per_post != n_pre
+    pre_idx = np.asarray(within, dtype=np.int64).copy()
+    if bool(np.any(need)):
+        pre_pos: dict[int, int] = {}
+        for i, a in enumerate(pre_arr.tolist()):
+            pre_pos.setdefault(int(a), i)
+        skip_of_post = np.zeros(post_arr.shape[0], dtype=np.int64)
+        need_idx = np.flatnonzero(need)
+        skip_of_post[need_idx] = np.asarray(
+            [pre_pos[int(post_arr[int(j)])] for j in need_idx], dtype=np.int64
+        )
+        pre_idx += ((within >= skip_of_post[post_pick]) & need[post_pick]).astype(np.int64)
+    sel_pre = pre_arr[pre_idx]
+    sel_post = post_arr[post_pick]
+    order = np.lexsort((sel_post, sel_pre))
+    return sel_pre[order], sel_post[order]
 
 
 def _candidate_pairs_multinomial(
@@ -850,68 +1034,10 @@ def _candidate_pairs_multinomial(
     ``K > 0`` is refused. Sampling is deterministic given ``key`` and never
     materializes a dense n_pre x n_post pair grid.
     """
-    n_pre, n_post = len(pre_ids), len(post_ids)
-    if n_pre == 0 or n_post == 0:
-        return []
-    p = 1.0 if probability is None else float(probability)
-    if p <= 0.0:
-        return []
-    k = int(math.floor(p * n_post + 0.5))
-    if k <= 0:
-        return []
-    pre_arr = np.asarray(pre_ids)
-    post_arr = np.asarray(post_ids)
-    shared = set(map(int, pre_ids)) & set(map(int, post_ids))
-    if allow_self or not shared:
-        # Every flat pair index is valid: draw K flat indices with replacement
-        # and map them arithmetically (no dense pair grid materialized).
-        flat = np.asarray(
-            jax.random.choice(key, n_pre * n_post, shape=(k,), replace=True)
-        )
-        pre_pick, post_pick = np.divmod(flat, n_post)
-        sel_pre = pre_arr[pre_pick]
-        sel_post = post_arr[post_pick]
-        # Tuple order (pre, post): lexsort with the last key primary.
-        order = np.lexsort((sel_post, sel_pre))
-        return list(zip(sel_pre[order].tolist(), sel_post[order].tolist()))
-    # Overlapping pools without self: the valid pair space drops the
-    # pre==post pairs. Draw K indices over the reduced space and map them
-    # per post cell, so exactly K kept pairs always come back (no rejection
-    # top-up that could come back short).
-    valid_per_post = np.asarray(
-        [n_pre - (1 if int(b) in shared else 0) for b in post_arr.tolist()],
-        dtype=np.int64,
+    sel_pre, sel_post = _candidate_pairs_multinomial_arrays(
+        pre_ids, post_ids, probability=probability, allow_self=allow_self, key=key
     )
-    total_valid = int(valid_per_post.sum())
-    if total_valid <= 0:
-        raise ValueError(
-            "multinomial sampling draws K>0 synapses but every (pre, post) pair "
-            "of the rule is a refused self pair; allow self pairs or enlarge the pools"
-        )
-    offsets = np.concatenate(([0], np.cumsum(valid_per_post)))
-    flat = np.asarray(jax.random.choice(key, total_valid, shape=(k,), replace=True))
-    post_pick = np.searchsorted(offsets, flat, side="right") - 1
-    within = flat - offsets[post_pick]
-    # Each shared post cell's own id sits at one position of pre_arr; pairs at
-    # or past it shift by one so the self pair stays excluded. One vectorized
-    # bump over all K draws replaces the per-post-cell loop.
-    need = valid_per_post != n_pre
-    pre_idx = np.asarray(within, dtype=np.int64).copy()
-    if bool(np.any(need)):
-        # First occurrence, as the old ``flatnonzero(...)[0]``.
-        pre_pos: dict[int, int] = {}
-        for i, a in enumerate(pre_arr.tolist()):
-            pre_pos.setdefault(int(a), i)
-        skip_of_post = np.zeros(post_arr.shape[0], dtype=np.int64)
-        need_idx = np.flatnonzero(need)
-        skip_of_post[need_idx] = np.asarray(
-            [pre_pos[int(post_arr[int(j)])] for j in need_idx], dtype=np.int64
-        )
-        pre_idx += ((within >= skip_of_post[post_pick]) & need[post_pick]).astype(np.int64)
-    sel_pre = pre_arr[pre_idx]
-    sel_post = post_arr[post_pick]
-    order = np.lexsort((sel_post, sel_pre))
-    return list(zip(sel_pre[order].tolist(), sel_post[order].tolist()))
+    return _pairs_to_list(sel_pre, sel_post)
 
 
 def _spatial_bucket_key(pos: np.ndarray, cell_size: float) -> tuple[int, int, int]:
@@ -1053,9 +1179,9 @@ def _stable_fold(seed: Any) -> int:
 
 def _edge_weights(
     weight: Any,
-    pairs: list[tuple[int, int]],
-    pre_pos: dict[int, int],
-    post_pos: dict[int, int],
+    pairs: "list[tuple[int, int]] | tuple[np.ndarray, np.ndarray]",
+    pre_pos: dict[int, int] | None,
+    post_pos: dict[int, int] | None,
     *,
     key: jax.Array,
     rule_name: str,
@@ -1067,7 +1193,12 @@ def _edge_weights(
     WeightInitSpec with ``mode`` in {scalar, random_uniform, random_normal,
     matrix, artifact_ref}.
     """
-    n = len(pairs)
+    is_array_pair = (
+        isinstance(pairs, tuple)
+        and len(pairs) == 2
+        and isinstance(pairs[0], np.ndarray)
+    )
+    n = int(pairs[0].size) if is_array_pair else len(pairs)
     if n == 0:
         return np.zeros((0,), dtype=np.float64)
 
@@ -1105,13 +1236,20 @@ def _edge_weights(
             raise ValueError(f"connection {rule_name!r} produced non-finite random weights")
         return vals
     if mode == "matrix":
+        assert pre_pos is not None and post_pos is not None
         mat = np.asarray(weight.get("array"))
         n_pre, n_post = len(pre_pos), len(post_pos)
         if mat.shape != (n_pre, n_post):
             raise ValueError(
                 f"connection {rule_name!r} matrix shape {mat.shape} != (n_pre, n_post)=({n_pre}, {n_post})"
             )
-        vals = np.array([mat[pre_pos[a], post_pos[b]] for a, b in pairs], dtype=np.float64)
+        if is_array_pair:
+            pre_arr, post_arr = pairs
+            p_idx = np.fromiter((pre_pos[int(a)] for a in pre_arr), dtype=np.int64, count=n)
+            q_idx = np.fromiter((post_pos[int(b)] for b in post_arr), dtype=np.int64, count=n)
+            vals = np.asarray(mat[p_idx, q_idx], dtype=np.float64)
+        else:
+            vals = np.array([mat[pre_pos[a], post_pos[b]] for a, b in pairs], dtype=np.float64)
         if not np.all(np.isfinite(vals)):
             raise ValueError(f"connection {rule_name!r} matrix contains non-finite weights")
         return vals
@@ -1457,6 +1595,7 @@ def compile_connection_rules(
         rkey = jax.random.fold_in(base_key, rule_id)
         max_in_degree = rule.get("max_in_degree")
         sharing_groups: list[int] | None = None
+        pair_arrays: tuple[np.ndarray, np.ndarray] | None = None
         if footprint_spec is not None:
             try:
                 xy_by_id = {
@@ -1489,11 +1628,13 @@ def compile_connection_rules(
                 _parr = np.asarray(pairs_all, dtype=np.int64).reshape(-1, 2)
                 _garr = np.asarray(groups_all, dtype=np.int64).reshape(-1)
                 _keep = _parr[:, 0] != _parr[:, 1]
-                pairs = [(int(a), int(b)) for a, b in _parr[_keep].tolist()]
+                _kept = _parr[_keep]
+                pair_arrays = (_kept[:, 0], _kept[:, 1])
                 if sharing_mode is not None:
                     sharing_groups = [int(g) for g in _garr[_keep].tolist()]
             else:
-                pairs = [(int(a), int(b)) for a, b in pairs_all]
+                _parr = np.asarray(pairs_all, dtype=np.int64).reshape(-1, 2)
+                pair_arrays = (_parr[:, 0], _parr[:, 1])
                 if sharing_mode is not None:
                     sharing_groups = [int(g) for g in groups_all]
         elif max_in_degree is not None:
@@ -1524,10 +1665,16 @@ def compile_connection_rules(
                 allow_self=rule_self,
                 key=rkey,
             )
+            if pairs:
+                _parr = np.asarray(pairs, dtype=np.int64).reshape(-1, 2)
+                pair_arrays = (_parr[:, 0], _parr[:, 1])
+            else:
+                _empty = np.zeros((0,), dtype=np.int64)
+                pair_arrays = (_empty, _empty)
         elif in_degree is not None and sampling == "multinomial":
             # The declared mean in-degree k drives the probability form's
             # with-replacement draw: K = round_half_up(k * n_post).
-            pairs = _candidate_pairs_multinomial(
+            pair_arrays = _candidate_pairs_multinomial_arrays(
                 pre_ids,
                 post_ids,
                 probability=in_degree,
@@ -1535,7 +1682,7 @@ def compile_connection_rules(
                 key=rkey,
             )
         elif in_degree is not None:
-            pairs = _candidate_pairs_fixed_indegree(
+            pair_arrays = _candidate_pairs_fixed_indegree_arrays(
                 pre_ids,
                 post_ids,
                 in_degree=in_degree,
@@ -1557,7 +1704,7 @@ def compile_connection_rules(
                         "must be a finite number in [0, 1]"
                     )
             if sampling == "bernoulli":
-                pairs = _candidate_pairs_bernoulli(
+                pair_arrays = _candidate_pairs_bernoulli_arrays(
                     pre_ids,
                     post_ids,
                     probability=rule.get("probability"),
@@ -1572,8 +1719,14 @@ def compile_connection_rules(
                     allow_self=rule_self,
                     key=rkey,
                 )
+                if pairs:
+                    _parr = np.asarray(pairs, dtype=np.int64).reshape(-1, 2)
+                    pair_arrays = (_parr[:, 0], _parr[:, 1])
+                else:
+                    _empty = np.zeros((0,), dtype=np.int64)
+                    pair_arrays = (_empty, _empty)
             elif sampling == "multinomial":
-                pairs = _candidate_pairs_multinomial(
+                pair_arrays = _candidate_pairs_multinomial_arrays(
                     pre_ids,
                     post_ids,
                     probability=rule.get("probability"),
@@ -1581,18 +1734,23 @@ def compile_connection_rules(
                     key=rkey,
                 )
             else:
-                pairs = _candidate_pairs(
+                pair_arrays = _candidate_pairs_arrays(
                     pre_ids,
                     post_ids,
                     probability=rule.get("probability"),
                     allow_self=rule_self,
                     key=rkey,
                 )
-        pre_pos = {nid: i for i, nid in enumerate(pre_ids)}
-        post_pos = {nid: i for i, nid in enumerate(post_ids)}
+        assert pair_arrays is not None
+        pair_pre, pair_post = pair_arrays
+        n_pairs = int(pair_pre.size)
+        w_spec_raw = rule.get("weight")
+        need_pos = isinstance(w_spec_raw, Mapping) and w_spec_raw.get("mode") in ("matrix", "artifact_ref")
+        pre_pos = {nid: i for i, nid in enumerate(pre_ids)} if need_pos else None
+        post_pos = {nid: i for i, nid in enumerate(post_ids)} if need_pos else None
         weights = _edge_weights(
-            rule.get("weight"),
-            pairs,
+            w_spec_raw,
+            pair_arrays,
             pre_pos,
             post_pos,
             key=jax.random.fold_in(rkey, 1),
@@ -1609,7 +1767,7 @@ def compile_connection_rules(
             # Per-edge magnitudes U[lo, hi) from the rule's own stream (fold 4).
             lo, hi = weight_range
             u = np.asarray(
-                jax.random.uniform(jax.random.fold_in(rkey, _WEIGHT_RANGE_FOLD), (len(pairs),)),
+                jax.random.uniform(jax.random.fold_in(rkey, _WEIGHT_RANGE_FOLD), (n_pairs,)),
                 dtype=np.float64,
             )
             weights = lo + (hi - lo) * u
@@ -1632,7 +1790,7 @@ def compile_connection_rules(
             mean = 0.0 if w_spec is None else float(w_spec)
             noise = np.asarray(
                 jax.random.normal(jax.random.fold_in(rkey, _WEIGHT_SPREAD_FOLD),
-                                  (len(pairs),)), dtype=np.float64)
+                                  (n_pairs,)), dtype=np.float64)
             weights = np.abs(mean + float(weight_std) * noise)
         delay_std = _validate_spread_std(
             rname, rule.get("delay_std_ms"), "delay_std_ms")
@@ -1642,14 +1800,22 @@ def compile_connection_rules(
                 "delay_ms; the spread draws around one scalar mean -- declare both"
             )
         if delay_std is None:
-            n_pairs = len(pairs)
             if n_pairs:
-                parr = np.asarray(pairs, dtype=np.int64).reshape(-1, 2)
-                pre_blocks.append(parr[:, 0])
-                post_blocks.append(parr[:, 1])
+                _pre_dt = (
+                    np.int32
+                    if int(pair_pre.max()) < 2_147_483_648 and int(pair_pre.min()) >= -2_147_483_648
+                    else np.int64
+                )
+                _post_dt = (
+                    np.int32
+                    if int(pair_post.max()) < 2_147_483_648 and int(pair_post.min()) >= -2_147_483_648
+                    else np.int64
+                )
+                pre_blocks.append(pair_pre.astype(_pre_dt, copy=False))
+                post_blocks.append(pair_post.astype(_post_dt, copy=False))
                 weight_blocks.append(np.asarray(weights, dtype=np.float64).reshape(-1))
-                mech_blocks.append(np.full((n_pairs,), int(mech_idx), dtype=np.int64))
-                rule_blocks.append(np.full((n_pairs,), int(rule_id), dtype=np.int64))
+                mech_blocks.append(np.full((n_pairs,), int(mech_idx), dtype=np.int32))
+                rule_blocks.append(np.full((n_pairs,), int(rule_id), dtype=np.int32))
                 delay_blocks.append(
                     np.full(
                         (n_pairs,),
@@ -1660,22 +1826,30 @@ def compile_connection_rules(
         else:
             dnoise = np.asarray(
                 jax.random.normal(jax.random.fold_in(rkey, _DELAY_SPREAD_FOLD),
-                                  (len(pairs),)), dtype=np.float64)
+                                  (n_pairs,)), dtype=np.float64)
             draws = np.abs(float(rule_delay_ms) + float(delay_std) * dnoise)
-            n_pairs = len(pairs)
             if n_pairs:
-                parr = np.asarray(pairs, dtype=np.int64).reshape(-1, 2)
-                pre_blocks.append(parr[:, 0])
-                post_blocks.append(parr[:, 1])
+                _pre_dt = (
+                    np.int32
+                    if int(pair_pre.max()) < 2_147_483_648 and int(pair_pre.min()) >= -2_147_483_648
+                    else np.int64
+                )
+                _post_dt = (
+                    np.int32
+                    if int(pair_post.max()) < 2_147_483_648 and int(pair_post.min()) >= -2_147_483_648
+                    else np.int64
+                )
+                pre_blocks.append(pair_pre.astype(_pre_dt, copy=False))
+                post_blocks.append(pair_post.astype(_post_dt, copy=False))
                 weight_blocks.append(np.asarray(weights, dtype=np.float64).reshape(-1))
-                mech_blocks.append(np.full((n_pairs,), int(mech_idx), dtype=np.int64))
-                rule_blocks.append(np.full((n_pairs,), int(rule_id), dtype=np.int64))
+                mech_blocks.append(np.full((n_pairs,), int(mech_idx), dtype=np.int32))
+                rule_blocks.append(np.full((n_pairs,), int(rule_id), dtype=np.int32))
                 delay_blocks.append(np.asarray(draws, dtype=np.float64).reshape(-1))
         row = {
             "name": rname,
             "n_pre": len(pre_ids),
             "n_post": len(post_ids),
-            "n_edges": len(pairs),
+            "n_edges": n_pairs,
             "mechanism": rule.get("mechanism"),
             "probability": rule.get("probability"),
             "max_in_degree": rule.get("max_in_degree"),
@@ -1727,7 +1901,7 @@ def compile_connection_rules(
         if sampling == "multinomial" and in_degree is not None:
             # The declared mean in-degree is row["in_degree"]; the realized
             # with-replacement count K is recorded beside it.
-            row["realized_k"] = len(pairs)
+            row["realized_k"] = n_pairs
         connection_table.append(row)
 
     # Blocks go through NumPy first: jnp.asarray walks a Python list element by element.

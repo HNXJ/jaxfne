@@ -1,13 +1,17 @@
 # state
 
-Stamp: jaxfne@dev@a03e2e8b+B-2026-12-05-1 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`15/100`** verified — `A01`, `B01`, `D01`, `E01` baseline audits complete) · 2026-12-05
+Stamp: jaxfne@dev@7a3c4366+B-2026-12-05-2 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`45/100`** verified — `B-2026-12-05-2`: `C01`, `C02`, `A02`, `E02` complete) · 2026-12-05
 Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
 
 ## Works (with evidence)
 
-- **`0.5.13` Block `B-2026-12-05-1` (`15/100`, `a03e2e8b`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` + `memory.md` GPU lesson added):**
+- **`0.5.13` Block `B-2026-12-05-2` (`45/100`, clean-clone broad `8,961 passed / 53 skipped / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, `check_manuscript_claims.py --strict` `34/34` cited, `paper/paper.md` + `paper/paper.bib`, Neon v2 `ACCEPT`):**
+  - **`C01` (`+10`) & `C02` (`+10`):** Vectorized `*_arrays` connectivity samplers in `jaxfne/connectivity.py`, vectorized `_delay_steps_from_ms_array` + LUT `_adex_edge_step_split` + compact `int32`/`float32` (`float64` `delay_ms` & `x64=True` `float64` preserved) `static["adex"]` in `jaxfne/_construct_adex.py`. At `N=20,000` (`7,038,000` edges): `edge_bytes` `-41.67%` (`337.8 -> 197.1 MB`), `construct_s` `17.36 -> 8.57 s` (CPU) / `17.86 -> 9.45 s` (CUDA), CUDA `warm_exec_s` `3.25 -> 1.12 s`, `gpu_mem` `1,407 -> 432 MiB`; at `N=66,552` (`23,419,727` edges, CUDA): quiescent `2.95 s` and driven (`238,715` spikes, `71.7 Hz`) `3.81 s` at `1,204 MiB` GPU memory (`4,209 MiB` RSS; CPU `N=66,552` `TIMEOUT_90S` preserved).
+  - **`A02` (`+4`):** Added optional `target_layers` on AdEx `Simulation(poisson_drive=...)` (single dict + multi-entry list + `XSource` round-trip in `_construct_adex.py`, `inputs.py`, `_model_simulate.py`) using shared `_filter_positions_by_area_layers` and preserving `_construct_adex` signatures (`tests/test_adex_poisson_target_layers.py`, `24 passed` CUDA).
+  - **`E02` (`+6`):** Mapped all `13` uncited ledger IDs (`CL-22..CL-34`) in `artifacts/programme/paper/publication/manuscript/{methods,discussion,supplement}.md` (`check_manuscript_claims.py --strict`: `34/34` cited, `0` uncited, `0` orphans; `record-integrity` `293/293`), and drafted `paper/paper.md` + `paper/paper.bib` (`Tahvili2026` verified against `PMC13286281`).
+- **`0.5.13` Block `B-2026-12-05-1` (`15/100`, `7a3c4366`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` + `memory.md` GPU lesson added):**
   - **`B01` (`+5`):** Profiled `N=1k..66.5k` CPU/CUDA (`90 s` timeout, `nvidia-smi` reclamation verified): `adex_edge_list` runs cleanly up to `N=20k` (`7.038M` edges, `3.25 s` CUDA warm exec, `1,407 MiB` = `1.37 GiB` VRAM), while `construct_s` (`17.86 s`, `5.5x` warm exec) + `int64`/`float64` arrays hit `TIMEOUT_90S` at `N=66,552` (`[inferred]` `~57–60 s` construct + compile/exec); `izhi_connections_nonsparse` appends `connections()` onto dense all-to-all `W` (`_construct_core.py:1032`, `1,031,197` edges at `N=1k`, `1.98 GiB` RSS at `N=4k`) and hits `13.8x` slower CUDA scatter execution (`25.91 s` vs `1.87 s` CPU at `N=1k`, `TIMEOUT_90S` at `N>=4k` CUDA).
   - **`A01` (`+3`):** Documented `Htr3a`/`VIP`/`L1` (`50–169 um`) & `target_layers` `poisson_drive` options for revised `S08` (`v0513/p056_s08_anatomy_reconsideration.md`).
   - **`D01` (`+3`) & `E01` (`+4`):** Confirmed `0` `pynwb_compat` callers in `jnwb` (`ad611ea3`, `12 passed`) and `jomission` (`228936e3`); verified `3,935` public commits, `13` uncited ledger IDs (`CL-22..CL-34`), JOSS criteria mapping, and added minimal `CONTRIBUTING.md` (`v0513/compat_and_publication_audit.md`).
@@ -23,7 +27,8 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Latest block receipt
 
-- **`0.5.13` Block `B-2026-12-05-1` (`2026-12-05`, `a03e2e8b`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` added):** `A01` (`+3`), `B01` (`+5`), `D01` (`+3`), `E01` (`+4`); **`15/100`**.
+- **`0.5.13` Block `B-2026-12-05-2` (`2026-12-05`, `8,961 passed / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, Neon v2 `ACCEPT`):** `C01` (`+10`), `C02` (`+10`), `A02` (`+4`), `E02` (`+6`); **`45/100`**.
+- **`0.5.13` Block `B-2026-12-05-1` (`2026-12-05`, `7a3c4366`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` added):** `A01` (`+3`), `B01` (`+5`), `D01` (`+3`), `E01` (`+4`); **`15/100`**.
 - **`v0.5.12` Gate 5 Publication (`2026-12-05`, `9acdebe6` / PyPI `0.5.12` / `main` `c818896c`, `release_ci.yml #47485007670 7/7 PASS`, `publish.yml #47495478891`, `v0_5_12_release_receipt.json`):** Published; `0.5.12` scientific campaign `99/100` (`D04=1` `S2`/`P-056` deferred to `0.5.13`).
 
 ## Broken or in flight

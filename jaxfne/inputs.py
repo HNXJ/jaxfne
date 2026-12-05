@@ -39,8 +39,9 @@ DRIVE_VOCABULARY_ORDER = ("E", "PV", "SST", "VIP")
 _POISSON_CURRENT_SCHEDULE_KEYS = ("amplitude", "counts")
 _POISSON_ADEX_SCHEDULE_KEYS = ("n_sources", "weight_nS", "mechanism", "delay_ms")
 _POISSON_WINDOW_KEYS = ("t_start_ms", "t_stop_ms")
+_POISSON_ADEX_OPT_KEYS = ("target_layers",)
 _POISSON_SCHEDULE_KEYS = frozenset(
-    (*_POISSON_CURRENT_SCHEDULE_KEYS, *_POISSON_ADEX_SCHEDULE_KEYS, *_POISSON_WINDOW_KEYS)
+    (*_POISSON_CURRENT_SCHEDULE_KEYS, *_POISSON_ADEX_SCHEDULE_KEYS, *_POISSON_WINDOW_KEYS, *_POISSON_ADEX_OPT_KEYS)
 )
 
 
@@ -419,6 +420,22 @@ def refuse_poisson_drive_list(poisson: Any, route: str) -> None:
         )
 
 
+def _validated_target_layers(poisson: Mapping[str, Any]) -> tuple[str, ...] | None:
+    raw_layers = poisson.get("target_layers")
+    if raw_layers is None:
+        return None
+    if (
+        isinstance(raw_layers, (str, bytes))
+        or not isinstance(raw_layers, (list, tuple))
+        or not raw_layers
+        or any(not isinstance(x, str) or not x.strip() for x in raw_layers)
+    ):
+        raise ValueError(
+            f"poisson_drive target_layers={raw_layers!r} must be a non-empty list of layer names"
+        )
+    return tuple(str(x) for x in raw_layers)
+
+
 def _compile_grouped_adex_sources(
     poisson: Mapping[str, Any], targets: Any, rates: list
 ) -> tuple[XSource, ...]:
@@ -462,6 +479,9 @@ def _compile_grouped_adex_sources(
                 ("t_stop_ms", float(poisson["t_stop_ms"])),
             ]
         )
+    layers = _validated_target_layers(poisson)
+    if layers is not None:
+        tail.append(("target_layers", layers))
     return tuple(
         XSource(
             kind="poisson",
@@ -577,6 +597,9 @@ def compile_poisson_sources(
                 ("t_stop_ms", float(poisson["t_stop_ms"])),
             ]
         )
+    layers = _validated_target_layers(poisson)
+    if layers is not None:
+        schedule.append(("target_layers", layers))
     entry = XSource(
         kind="poisson",
         targets=tuple(str(t) for t in targets),

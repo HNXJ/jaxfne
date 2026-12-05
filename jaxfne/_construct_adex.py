@@ -378,7 +378,7 @@ def _checked_drive_list_entries(drive: Any) -> list[dict[str, Any]] | None:
             k
             for k in entry
             if k not in _DRIVE_KEYS and k not in _DRIVE_WINDOW_KEYS
-            and k not in _DRIVE_SCHEDULE_KEYS
+            and k not in _DRIVE_SCHEDULE_KEYS and k != "target_layers"
         ]
         if unknown or "same_step" in entry:
             raise _drive_error(f"{dict(entry)!r} carries keys the list form cannot realize")
@@ -921,14 +921,19 @@ def construct_adex_model(
         "layers": layer_names,
         "cell_types": sorted(set(labels)),
     }
+    is_x64 = dtype_name == "float64" and bool(jax.config.read("jax_enable_x64"))
+    edge_float_dtype = np.float64 if is_x64 else np.float32
+    idx_dtype = np.int32 if n < 2_147_483_648 else np.int64
     static["adex"] = {
-        "pre": np.asarray(result.edge_pre, dtype=np.int64),
-        "post": np.asarray(result.edge_post, dtype=np.int64),
-        "weight_nS": np.asarray(result.edge_weight, dtype=np.float64),
-        "receptor": np.asarray(result.edge_mechanism, dtype=np.int64),
+        "pre": np.asarray(result.edge_pre, dtype=idx_dtype),
+        "post": np.asarray(result.edge_post, dtype=idx_dtype),
+        "weight_nS": np.asarray(result.edge_weight, dtype=edge_float_dtype),
+        "receptor": np.asarray(result.edge_mechanism, dtype=idx_dtype),
+        # Keep delay_ms in float64 so half-grid rounding (delay_steps_from_ms)
+        # stays bit-identical to legacy float64 regardless of compute dtype.
         "delay_ms": np.asarray(result.edge_delay_ms, dtype=np.float64),
         "rules": [(str(r.get("name")), float(r["delay_ms"])) for r in rules],
-        "rule_id": np.asarray(result.edge_rule_id, dtype=np.int64),
+        "rule_id": np.asarray(result.edge_rule_id, dtype=idx_dtype),
         "intra_step_rounds": {
             str(r.get("name")): int(r["intra_step_rounds"])
             for r in rules
@@ -995,6 +1000,35 @@ def _rule_delay_steps_allow_zero(name: str, delay_ms: float, dt_ms: float) -> in
         ) from exc
 
 
+def _delay_steps_from_ms_array(delay_ms: Any, dt_ms: float) -> "np.ndarray":
+    """Vectorized equivalent of ``[delay_steps_from_ms(float(ms), dt_ms) for ms in delay_ms]``."""
+    if delay_ms is None:
+        raise TypeError("delay_ms must be a 1-D sequence of numbers, not None")
+    arr = np.asarray(delay_ms, dtype=np.float64)
+    if arr.ndim != 1:
+        raise ValueError(f"delay_ms must be 1-D; got shape {arr.shape}")
+    if arr.size == 0:
+        return np.zeros((0,), dtype=np.int32)
+    try:
+        dt = float(dt_ms)
+    except (TypeError, ValueError):
+        raise ValueError(f"dt_ms must be a positive number; got {dt_ms!r}")
+    if not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError(f"dt_ms must be finite and positive; got {dt_ms!r}")
+    bad_nonfinite_or_neg = (~np.isfinite(arr)) | (arr < 0.0)
+    steps_f = np.floor(np.where(bad_nonfinite_or_neg, 0.0, arr) / dt + 0.5)
+    bad_zero = (~bad_nonfinite_or_neg) & (arr > 0.0) & (steps_f <= 0.0)
+    bad = bad_nonfinite_or_neg | bad_zero
+    if np.any(bad):
+        idx = int(np.flatnonzero(bad)[0])
+        delay_steps_from_ms(float(arr[idx]), dt)
+    if np.any(~np.isfinite(steps_f)) or float(steps_f.max()) >= 9_223_372_036_854_775_808.0:
+        raise OverflowError("delay_ms / dt_ms overflows integer step representation")
+    max_step = float(steps_f.max())
+    out_dtype = np.int32 if max_step < 2_147_483_648.0 else np.int64
+    return steps_f.astype(out_dtype)
+
+
 def _adex_edge_step_split(
     st: Mapping[str, Any], dt: float
 ) -> tuple["np.ndarray", int | None, "np.ndarray"]:
@@ -1010,9 +1044,7 @@ def _adex_edge_step_split(
     if not declared_rounds:
         for name, delay_ms in st["rules"]:
             _rule_delay_steps(name, delay_ms, dt)
-        steps = np.asarray(
-            [delay_steps_from_ms(float(ms), dt) for ms in st["delay_ms"]], dtype=np.int64
-        )
+        steps = _delay_steps_from_ms_array(st["delay_ms"], dt)
         return np.zeros((len(steps),), dtype=bool), None, steps
     rule_names = [name for name, _ in st["rules"]]
     rule_steps: dict[str, int] = {}
@@ -1038,8 +1070,11 @@ def _adex_edge_step_split(
             f"connections declare distinct intra_step_rounds={sorted(set(fixed_values))}; "
             "the adex route's intra-step fixed point realizes one R -- declare one"
         )
-    edge_rule = np.asarray(st["rule_id"], dtype=np.int64)
-    steps = np.asarray([rule_steps[rule_names[int(r)]] for r in edge_rule], dtype=np.int64)
+    edge_rule = np.asarray(st["rule_id"])
+    step_vals = [rule_steps[name] for name in rule_names]
+    lut_dtype = np.int32 if (not step_vals or max(step_vals) < 2_147_483_648) else np.int64
+    rule_step_lut = np.asarray(step_vals, dtype=lut_dtype)
+    steps = rule_step_lut[edge_rule] if edge_rule.size else np.zeros((0,), dtype=lut_dtype)
     zero = steps == 0
     if fixed_values and not int(zero.sum()):
         raise ValueError(
@@ -1121,10 +1156,12 @@ _DRIVE_KEYS = (
 # Optional drive-window bounds in ms (both declared or neither): the drive runs on steps
 # [t_start, t_stop) only, realized with the plain route's rule at the run's dt.
 _DRIVE_WINDOW_KEYS = ("t_start_ms", "t_stop_ms")
-# Optional same-step flag: ``"same_step": True`` admits a delay rounding to 0 steps, so the
-# count drawn for step t acts at step t (external drive has no same-step feedback, so no
-# fixed point is needed). Any other value, or ``True`` with a delay of >= 1 step, is refused.
-_DRIVE_OPT_KEYS = ("same_step",)
+# Optional same-step flag and layer filter:
+# ``"same_step": True`` admits a delay rounding to 0 steps, so the count drawn for step t
+# acts at step t (external drive has no same-step feedback, so no fixed point is needed).
+# ``"target_layers"`` restricts targets to the listed layers (area-locally via
+# ``_filter_positions_by_area_layers``).
+_DRIVE_OPT_KEYS = ("same_step", "target_layers")
 # Optional per-step rate schedule key: ``rate_schedule_hz`` takes the place of
 # ``rate_hz`` in a mapping entry or a list entry (never beside it). It rides
 # the kernel's existing per-step schedule path as
@@ -1140,9 +1177,72 @@ def _drive_error(detail: str) -> ValueError:
         "mechanism: a declared mechanism name, target_cell_types: a non-empty list of "
         "declared cell types, delay_ms, seed: int), plus optionally "
         f"{list(_DRIVE_WINDOW_KEYS)} (t_start_ms/t_stop_ms in ms, both or neither, "
-        "with t_start_ms < t_stop_ms) and 'same_step' (same_step=True admits a delay "
-        "rounding to 0 steps, so the count drawn for step t acts at step t)"
+        "with t_start_ms < t_stop_ms), 'same_step' (same_step=True admits a delay "
+        "rounding to 0 steps, so the count drawn for step t acts at step t), and "
+        "'target_layers' (optional non-empty list of layer names)"
     )
+
+
+def _adex_drive_targets(
+    model: Model,
+    labels: tuple[str, ...],
+    wanted: Sequence[str],
+    drive: Mapping[str, Any],
+) -> "np.ndarray":
+    wanted_set = set(wanted)
+    candidate_positions = [i for i, lab in enumerate(labels) if lab in wanted_set]
+    raw_layers = drive.get("target_layers")
+    if raw_layers is None:
+        return np.asarray(candidate_positions, dtype=np.int64)
+    if (
+        isinstance(raw_layers, (str, bytes))
+        or not isinstance(raw_layers, (list, tuple))
+        or not raw_layers
+        or any(not isinstance(x, str) or not x.strip() for x in raw_layers)
+    ):
+        raise _drive_error(
+            f"target_layers={raw_layers!r} must be a non-empty list of non-empty layer names"
+        )
+    rows = model.static.get("neuron_metadata") or []
+    if len(rows) != len(labels):
+        raise _drive_error(
+            "target_layers requires neuron_metadata matching population size"
+        )
+    from .connectivity import _SUPERFICIAL_LAYER_NAMES, _filter_positions_by_area_layers
+
+    requested_layers = [str(x) for x in raw_layers]
+    cand_areas = [
+        (rows[p].get("model"), str(rows[p].get("area"))) for p in candidate_positions
+    ]
+    cand_layers = [
+        "" if rows[p].get("layer") is None else str(rows[p]["layer"])
+        for p in candidate_positions
+    ]
+    present_cand_layers = set(cand_layers)
+    unknown_layers = [
+        lyr
+        for lyr in requested_layers
+        if lyr not in present_cand_layers
+        and not (
+            lyr in _SUPERFICIAL_LAYER_NAMES
+            and (_SUPERFICIAL_LAYER_NAMES & present_cand_layers)
+        )
+    ]
+    if unknown_layers:
+        raise _drive_error(
+            f"target_layers={requested_layers!r} names layer(s) {unknown_layers} absent for "
+            f"target_cell_types={list(wanted)!r} (present layers: {sorted(present_cand_layers)})"
+        )
+    filtered = _filter_positions_by_area_layers(
+        candidate_positions, requested_layers, cand_areas, cand_layers
+    )
+    if not filtered:
+        present_layers = sorted({str(row.get("layer")) for row in rows})
+        raise _drive_error(
+            f"target_layers={requested_layers!r} with target_cell_types={list(wanted)!r} "
+            f"matched zero neurons (present layers: {present_layers})"
+        )
+    return np.asarray(filtered, dtype=np.int64)
 
 
 def _checked_rate_schedule(drive: Mapping[str, Any], sim: Any, n_targets: int) -> Any:
@@ -1381,9 +1481,7 @@ def adex_external_drive_kwargs(model: Model, sim: Any) -> dict[str, Any]:
     seed = drive["seed"]
     if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)):
         raise _drive_error(f"seed={seed!r} must be an int")
-    targets = np.asarray(
-        [i for i, lab in enumerate(labels) if lab in set(wanted)], dtype=np.int64
-    )
+    targets = _adex_drive_targets(model, labels, wanted, drive)
     if grouped_rates is not None:
         out = _grouped_drive_specs(drive, grouped_rates, targets, dt, sim)
     elif has_schedule:
