@@ -124,28 +124,27 @@ def simulate(
     """
     if sim is None:
         cfg_meta = getattr(getattr(model, "cfg", None), "metadata", None) or {}
-        if "runtime" not in kwargs:
+        if kwargs.get("runtime") is None:
+            kwargs.pop("runtime", None)
             override_dtype = kwargs.pop("dtype", None)
             runtime_cfg = _runtime_config_from_metadata(cfg_meta)
             if override_dtype is not None:
-                runtime_cfg = replace(runtime_cfg, dtype=str(override_dtype))
+                runtime_cfg = replace(runtime_cfg, dtype=str(override_dtype), dtype_primary=None)
             kwargs["runtime"] = runtime_cfg
+            if "seed" not in kwargs and cfg_meta.get("seed") is not None:
+                kwargs["seed"] = cfg_meta["seed"]
         elif "dtype" in kwargs:
             raise ValueError(
                 "Specify dtype via runtime=RuntimeConfig(dtype=...), not both runtime= and dtype=."
             )
-        # Inherit the tensor/Configuration-declared duration, dt, and seed
-        # so simulate(model, ...) honors them even when an explicit runtime= is passed.
+        else:
+            if "seed" not in kwargs and kwargs["runtime"].seed != 0:
+                kwargs["seed"] = kwargs["runtime"].seed
+        # Inherit the tensor/Configuration-declared duration and dt when omitted.
         if "duration_ms" not in kwargs and cfg_meta.get("duration_ms") is not None:
             kwargs["duration_ms"] = cfg_meta["duration_ms"]
         if "dt_ms" not in kwargs and cfg_meta.get("dt_ms") is not None:
             kwargs["dt_ms"] = cfg_meta["dt_ms"]
-        if (
-            "seed" not in kwargs
-            and cfg_meta.get("seed") is not None
-            and kwargs["runtime"].seed in (0, cfg_meta["seed"])
-        ):
-            kwargs["seed"] = cfg_meta["seed"]
         sim = Simulation(**kwargs)
     elif kwargs:
         raise ValueError(

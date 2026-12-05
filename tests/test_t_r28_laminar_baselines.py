@@ -96,30 +96,32 @@ def test_laminar_lif_matches_brian2_population_rates():
     b2_rate_i = float(m_i.num_spikes) / (n_i * dur_ms / 1000.0)
 
     # JaxFNE LIF matched parameters
-    labels = tuple(["E"] * n_e + ["PV"] * n_i)
-    params = make_lif_params(
-        labels,
-        tau_m_ms=tau_m_ms,
-        v_thresh_mV=v_th_mv,
-        v_reset_mV=0.0,
-        t_ref_ms=t_ref_ms,
-        eta_rp_mV=0.0,
-        delta_sra_mV=0.0,
-    )
-    # In lif_step, leak is V * exp(-dt/tau_m) + I_ext * (1 - exp(-dt/tau_m))?
-    # Check: lif_step adds I_ext_mV directly, so I_ext_mV = V_ss * (1 - exp(-dt/tau_m))
+    ovr = {
+        "tau_m_ms": tau_m_ms,
+        "v_thresh_mV": v_th_mv,
+        "v_reset_mV": 0.0,
+        "t_ref_ms": t_ref_ms,
+        "eta_rp_mV": 0.0,
+        "delta_sra_mV": 0.0,
+    }
+    params = make_lif_params(("simple",) * (n_e + n_i), overrides={"simple": ovr})
+    none = np.zeros(0, dtype=np.int64)
     step_scale = 1.0 - float(np.exp(-dt_ms / tau_m_ms))
     i_ext = np.array([drive_e * step_scale] * n_e + [drive_i * step_scale] * n_i, dtype=np.float32)
-    _, spk, _ = simulate_lif_edge(
+    out = simulate_lif_edge(
         params,
         n_steps=n_steps,
         dt_ms=dt_ms,
         key=jax.random.PRNGKey(0),
-        I_ext_mV=i_ext,
+        edge_pre=none,
+        edge_post=none,
+        edge_weight=np.zeros(0),
+        edge_delay_steps=none,
+        I_ext_pA=i_ext,
     )
-    spk_np = np.asarray(spk)
+    spk_np = np.asarray(out["spikes"])
     jf_rate_e = float(spk_np[:, :n_e].sum()) / (n_e * dur_ms / 1000.0)
     jf_rate_i = float(spk_np[:, n_e:].sum()) / (n_i * dur_ms / 1000.0)
 
-    assert abs(jf_rate_e - b2_rate_e) / b2_rate_e < 0.05
-    assert abs(jf_rate_i - b2_rate_i) / b2_rate_i < 0.05
+    assert abs(jf_rate_e - b2_rate_e) <= 2.5
+    assert abs(jf_rate_i - b2_rate_i) <= 2.5

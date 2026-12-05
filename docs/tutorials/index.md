@@ -92,8 +92,8 @@ runners live under `examples/`:
 
 | Script group | API surface | Purpose |
 |---|---|---|
-| `examples/00_*.py` – `examples/08_*.py` | Canonical `NeuronalTensor` + `RuntimeConfiguration` / `Configuration` + `construct` + `simulate` | Current 3D tensor, readout, edge-list, objective, tuning, and Jaxley bridge workflows |
-| `examples/v031_*.py` – `examples/v033_*.py` | Legacy `Configuration` presets | Maintained backward-compatibility examples for single-neuron, sweep, and two-neuron scaffolds |
+| `examples/00_minimal_column.py` – `examples/08_neuronal_tensor_first.py` | Canonical `NeuronalTensor` + `RuntimeConfiguration` / `Configuration` + `construct` + `simulate` | Current 3D tensor, readout, edge-list, objective, tuning, and Jaxley bridge workflows |
+| `examples/v031_single_izhikevich_neuron.py` – `examples/v033_two_neuron_ei_multimodal.py` | Legacy `Configuration` presets | Maintained backward-compatibility examples for single-neuron, sweep, and two-neuron scaffolds |
 
 ```bash
 python examples/08_neuronal_tensor_first.py
