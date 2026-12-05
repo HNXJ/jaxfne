@@ -265,10 +265,10 @@ def main(argv=None):
     param_set = os.environ.get("FIGA_PARAM_SET", "default")
     if param_set != "default":
         raise SystemExit("FIGA_PARAM_SET must be default, got %r" % (param_set,))
-    cf.PARAM_SET = "default"
     out = Path(outdir)
     if out.exists() and any(out.iterdir()):
         raise SystemExit("refusing non-empty outdir %s" % outdir)
+    cf.PARAM_SET = "default"
     out.mkdir(parents=True, exist_ok=True)
     win = (t_s - 0.5, t_s)
     extra = {}

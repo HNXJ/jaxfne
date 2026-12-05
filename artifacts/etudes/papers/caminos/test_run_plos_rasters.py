@@ -174,22 +174,27 @@ def test_som_silenced_09_leaves_no_spikes_on_masked_cells(run_dir):
 
 def test_nondefault_param_set_and_nonempty_outdir_are_refused(tmp_path):
     """A non-default FIGA_PARAM_SET and an existing non-empty outdir raise SystemExit."""
+    import cellrep_figures as cf
     import run_plos_rasters as rpr
 
     old_ts = os.environ.get("FIGA_T_S")
     old_ps = os.environ.get("FIGA_PARAM_SET")
+    old_param = cf.PARAM_SET
     os.environ["FIGA_T_S"] = str(T_SMOKE)
     try:
         os.environ["FIGA_PARAM_SET"] = "cellrep"
         with pytest.raises(SystemExit):
             rpr.main([str(tmp_path / "x"), SEED_ARG] + ARGS)
+        assert cf.PARAM_SET == old_param
         os.environ["FIGA_PARAM_SET"] = "default"
         full = tmp_path / "full"
         full.mkdir()
         (full / "prior.txt").write_text("prior")
         with pytest.raises(SystemExit):
             rpr.main([str(full), SEED_ARG] + ARGS)
+        assert cf.PARAM_SET == old_param
     finally:
+        cf.PARAM_SET = old_param
         if old_ts is None:
             os.environ.pop("FIGA_T_S", None)
         else:
