@@ -7,11 +7,10 @@ Each line has its todo row, named in the line.
 
 ## 0.5.12 (core theory, GPU qualification & model fidelity)
 
-- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `S0`/`E1–E5`/`G1–G3` executed (`B-2026-12-03-6`/`-7`); remaining `G4` (`task-b2gpu`), `S1`, `S3`, `S4` (Picks A) + owner-reserved `S2` (`T-90`/`P-056` S08) | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
+- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `S0`/`E1–E5`/`G1–G4`/`S4` executed (`B-2026-12-03-6`/`-7`/`-8`); remaining `S1`, `S3` + owner-reserved `S2` (`T-90`/`P-056` S08), `pynwb_compat.py` (`fact_stack.md:43`), and `R8` | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
 
 ## 0.5.13 (paper & Mac-blocked)
 
-- O-AIDOC two T-AI-DOC calls: (a) keep OCMA reference-audit table on `docs/start/replications.md` (taken 2026-11-28); (b) positioning text for README and `scope_and_status.md` — drafted at `S4` in `v0_5_12_owner_decision_packet.md`, Hamm approves before landing (taken 2026-11-28) | Hamm (approve `S4`) | since 2026-11-23 | closes when Hamm approves or rejects the (b) draft (T-AI-DOC)
 - O-FIG05 equivalence-gate fig05 frozen PNG stale after disclosed noise-stream change (865e74bb, 2026-09-24); CI Linux informational; re-freeze under change control ruled 2026-11-23 (plan §10.3 item 10) | agent; blocked on Mac access | since 2026-11-15 | closes when `tests/test_equivalence_gate_v20260815.py` passes on darwin after re-freeze (T-FIG05, T-MAC)
 
 ## Staged transfer (11H — jomission `_temp_plasticity_boat`)
