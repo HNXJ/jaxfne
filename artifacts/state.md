@@ -1,38 +1,37 @@
 # state
 
-Stamp: jaxfne@dev@0a2f0438+B-2026-12-03-8 (`v0.5.11` `100/100`; `0.5.12` `71/100` post-audit, `S0`/`E1–E5`/`G1–G4`/`S4` executed) · 2026-12-04
+Stamp: jaxfne@dev@963d84fd+B-2026-12-03-9 (`v0.5.11` `100/100`; `0.5.12` `89/100` verified, `A–C, E–G` complete, `D` `9/10`) · 2026-12-04
 Target milestone: 0.5.12 (ratified `S0` Pick A; source & PyPI aligned at `0.5.11` per `current_release_authorities.json`)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.11` record: `artifacts/release/v0_5_11_release_receipt.json`.
 
 ## Works (with evidence)
 
-- **Block `B-2026-12-03-8` (`71/100` verified, `CODE_SHA = 0a2f0438`, non-writer `research` `ACCEPT`, `broad` `9,456` passed / `66` skipped / `0` failed in shared clone, live GPU `16` passed / `0` failed):**
-  - **GPU statistical equivalence (`tests/test_gpu_qualification_g1_g3.py`):** Added `paired_verdict_equivalence_check` (`90%/95%` paired CIs + exact Clopper-Pearson upper bound + symmetric high-flip falsifier); `5/5` pass on live RTX A4000 (`HF`).
-  - **`B05` (`+4 -> B: 15/15`, `GPU_B05_SUMMARY.md`, `b05_gpu_grid_summary.json`):** Executed all `132` `Regime D` GPU cells (`present=264, missing=0, problems=0`; `287/287 VALID`), `26` `Regime HF` cells (`49/49 VALID`, proving `9.30x` deterministic scatter penalty at `M1_N10000_f32`), and `3` `Regime HI` cells (`26/26 VALID`). Peak VRAM `6,561.58 MB` (`38.2%` of `16 GiB`), compile/construct dominates -> `$0` hardware spend now.
-  - **`C04` (`+4 -> C: 15/15`, `gdss_c04_tune_batch*_receipt.json`):** Opt-in `Model.tune(..., batch_candidates=True)` via `jax.jit(jax.vmap(...))` (`N=1000, K=16`: `-66.59%` CPU / `-18.80%` GPU; `N=100`: `23.4–26.0x` CPU / `19.3–21.8x` GPU), `11/11` CPU & GPU parity pass.
-  - **`G03` (`+1 -> 2/3, G: 9/10`, `gdss_g03_suite_tail_receipt.json`):** `PYTEST_XDIST_ARGS` `--dist worksteal` (`-4.69%` on 225 heavy tests); `simulate_laminar_trials` `lax.map` (`50/50` pass, Étude #4/#7 `207.06s->207.07s` neutral).
-  - **`E01`/`E02`/`E04`/`F01` (`+9`):** `E01` (`+3`) deduplicated `is_finite_real_scalar`, `delay_steps_from_ms(allow_zero=...)`, `_run_optax_clipped_loop`, and `_prepare_seed_batch_common`/`_run_cached_lax_map`; `E02` (`+2`) fixed `runtime_report()` `x64_enabled` & extended `test_consumption_gate_055.py` to `Configuration`/`NeuronalTensor` + 5 families; `E04` (`+2`) standardized `field/value/fix` diagnostics (`test_error_diagnostics_e04.py` `4/4`, `errors.md` `2,642` sites); `F01` (`+2`, `S4`) landed `T-AI-DOC` in `README.md` & `scope_and_status.md` (`mkdocs --strict` `0`).
-- **Prior `B-2026-12-03-7` (`53/100`, `f3079b39`):** `B03` (`+3`), `B04` (`+3`), `C03` (`+1 -> 4/4`), `G04` (`+2`), Neon `A01–A05` closures.
-- **Prior `B-2026-12-03-6` (`44/100`, `ea30f677`):** `A01–A05` (`+16`); **`B-2026-12-03-5` (`28/100`, `e807d23e`):** `P-055`/`P-053`/`C02`/`C03`/`G01`/`G02`/`G03`/`G05`; `v0.5.11` `b6af88d5` (`main` `f76c9e00`).
+- **Block `B-2026-12-03-9` (`89/100` verified, `CODE_SHA = 963d84fd`, Sonnet + Neon + `research` `ACCEPT`, `broad` `9,474` passed / `67` skipped / `0` failed in shared clone, live GPU `HF` `39` passed + `93` passed):**
+  - **`D03` (`+2 -> D: 9/10`, `p052_surrogate_heldout_receipt.json`):** Executed `N=100` E/PV (`n=10` seeds) held-out training across `T in {250, 500, 1000}` (`D`, `Regime HI` `highest`, CPU `f64` spotcheck): `T<=500` beats `hard_spike` (`p=0.001953`, `p_adj=0.0293`) & `shuffled_null`; `T=1000` fails (`gmax<=3.0674`). Logged `BOUNDED — HORIZON_LIMITED` in `ISSUE_LOG.md`.
+  - **`A06` (`+2 -> A: 18/20`, `t94_r20_r21_ephaptic_receipt.json`):** LIF R20 `endog` spike corr `+0.1689` vs `<=+0.0304` controls; LIF R21 `B_near=0.925` (`p=1.95e-8`) vs `C_far=0.375`, `exog=0.550`, `alpha0=0.500`, `shuffle=0.514`; Izhikevich subthreshold null logged (`ephaptic_unified_contract.md §5`, `test_hdp_rules_ephaptic.py`).
+  - **`A07` (`+2 -> A: 20/20`, `t_r28_fidelity_receipt.json`):** Jitter `N=240`, 2D/3D Euler rotation (`test_geometry_radius_rotation.py`), `geometry="laminar"` + Jaxley + paired Brian2 (`34.0/42.0 Hz`) vs JaxFNE (`32.0/40.0 Hz`, `rel_diff 5.88%/4.76%`).
+  - **`E03`/`E05` (`+3 -> E: 10/10`):** `_runtime_config.py` alias conflict refusal, `_construct_core.py` `runtime=None` / `seed=0` / `dtype_primary=None` fixes (`test_runtime_config_consistency_e03.py`), `solvers.py` error pointer, `pynwb_compat.py` preserved & audited (`§6.1`).
+  - **`F02–F05` (`+8 -> F: 10/10`) & `G03` (`+1 -> G: 10/10`):** `core.md`, `runtime.md`, `emitters.md`, `solvers.md`, `tutorials/index.md`, `faq.md`, `test_api_docs_parity_f02.py`, `mkdocs --strict` (`2.97s`), `351` hygiene/parity tests; `test_emitters_hh.py` CPU profile (`5.77s`), neutral Étude #4/#7 retained.
+- **Prior `B-2026-12-03-8` (`71/100`, `0a2f0438`):** `B05` (`132` GPU cells), `C04`, `G03`, `E01`/`E02`/`E04`, `F01`; **`B-2026-12-03-7` (`53/100`):** `B03`/`B04`/`C03`/`G04`; **`B-2026-12-03-6` (`44/100`):** `A01–A05`; `v0.5.11` `b6af88d5` (`main` `f76c9e00`).
 
 ## Latest block receipt
 
-- **`B-2026-12-03-8` (`2026-12-04`, `0a2f0438`, `broad` `9,456` passed / `66` skipped / `0` failed, GPU `16` passed):** `B05` (`+4`), `C04` (`+4`), `G03` (`+1`), `E01` (`+3`), `E02` (`+2`), `E04` (`+2`), `F01` (`+2`); `71/100`.
+- **`B-2026-12-03-9` (`2026-12-04`, `963d84fd`, `broad` `9,474` passed / `67` skipped / `0` failed, GPU `HF` `39+93` passed, Sonnet/Neon/`research` `ACCEPT`):** `D03` (`+2`), `A06` (`+2`), `A07` (`+2`), `E03` (`+2`), `E05` (`+1`), `F02–F05` (`+8`), `G03` (`+1`); `89/100`.
 
 ## Broken or in flight
 
-- **Next autonomous queue (`B-2026-12-03-9`):** `D03` (`P-052` `S3`), `F02–F05` docs parity, `A06` (`T-94` R20/R21 `S1`), `A07` `T-R28`, `E03`/`E05`, `G03` remaining `1` pt, `H01–H04`.
-- **Owner-reserved:** `S2` (`T-90`/`P-056` `S08`), `pynwb_compat.py` (`fact_stack.md:43`, zero-caller audit done), and `R8` Stage B release actions (`main`, tag, Release, PyPI). **Preserved:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `dev@6aab7f4e`, `24 CS/EX` + `O-1..O-9`); `Cut 2`, `(b),(f)`, `11C`, `11G` in `0.5.13`; `T-FIG05`/`T-MAC` (`vmac`).
+- **Next autonomous queue:** `H01–H04` (`10` pts: Checkpoint 2 closeout, `0.5.12` version/changelog sync, `broad` + `rc` + `release_ci.yml`, `task-pbtransfer` remote check).
+- **Owner-reserved:** `S2` (`T-90`/`P-056` `S08` proposed table), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` (`main`, tag, Release, PyPI). **Preserved:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `dev@6aab7f4e`, `24 CS/EX` + `O-1..O-9`); `Cut 2`, `(b),(f)`, `11C`, `11G` in `0.5.13`; `T-FIG05`/`T-MAC` (`vmac`).
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-0512` remaining `S1`/`S3`/`S2`/`pynwb_compat.py`/`R8`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
+Queue: `open_stack.md` (`O-0512` `S2`/`E5-NWB`/`G4-REC`/`R8`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
 
 ## Next
 
-1. Execute `D03` (`P-052`), `F02–F05`, `A06`/`A07`, `E03`/`E05`, `G03` tail, `H01–H04`, preserving `S2`/`pynwb_compat.py`/`R8` for Hamm.
-2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (`PYTEST_XDIST_AUTO_NUM_WORKERS=6`, CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
+1. Execute `H01–H04` (`0.5.12` RC qualification) once ready, stopping before `R8` Stage B release actions.
+2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
 

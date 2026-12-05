@@ -7,7 +7,7 @@ Each line has its todo row, named in the line.
 
 ## 0.5.12 (core theory, GPU qualification & model fidelity)
 
-- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `S0`/`E1–E5`/`G1–G4`/`S4` executed (`B-2026-12-03-6`/`-7`/`-8`); remaining `S1`, `S3` + owner-reserved `S2` (`T-90`/`P-056` S08), `pynwb_compat.py` (`fact_stack.md:43`), and `R8` | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
+- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): `A–C, E–G` complete (`89/100` at `963d84fd`); owner-reserved: `S2` (`T-90`/`P-056` `S08` proposed table), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
 
 ## 0.5.13 (paper & Mac-blocked)
 
