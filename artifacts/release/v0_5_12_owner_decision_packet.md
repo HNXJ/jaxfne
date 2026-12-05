@@ -114,7 +114,7 @@ Derived strictly from `jaxfne/billeh2020.py`, `jaxfne/fields/hagen2016_cells.py`
 
 ## 7. Final `0.5.12` RC Qualification & Stage B (`R8`) Owner-Authorization Packet (`99/100`)
 
-**Status:** Qualified at exact **`RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`** (tree **`ab15703ab10520ddfaf046bab67afb3fccba329e`**). **`D04` (`1` pt, `P-056`) remains `S2`-gated (`0` runs executed).** Active unmerged draft PR `#139` (`HNXJ/jaxfne#139`, `b7c9db17 -> 3c0d2817`, preprint/JOSS prep) is preserved untouched and decoupled from `0.5.12` RC acceptance.
+**Status:** **PUBLISHED (`2026-12-05`)** at exact **`RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`** (tree **`ab15703ab10520ddfaf046bab67afb3fccba329e`**, tag `v0.5.12` `1ba1ba41`, `main` PR `#140` `c818896c`, PyPI `0.5.12` via `publish.yml` `47495478891`, receipt `artifacts/release/v0_5_12_release_receipt.json`). Owner rulings (`2026-12-05`): `E5-NWB` preserve `pynwb_compat.py` (defer deprecation to `0.5.13`); `G4-REC` accept `132 D + 26 HF + 3 HI` as revised `B05` scope reduction (preserving original full-grid coverage requirement); `S2`/`P-056` (`D04`, `1` pt) deferred to `0.5.13` WITHOUT ratifying the proposed `§6.3` `S08` table (reconsider `Htr3a -> SOM` & Herrera et al., 2026); active unmerged draft PR `#139` (`b7c9db17 -> 3c0d2817`) kept separate.
 
 ### 7.1 Exact-SHA Qualification Receipts (`9acdebe6`)
 - **Hosted `CI (Release)` (`release_ci.yml`, Run [`47485007670`](https://github.com/HNXJ/jaxfne/actions/runs/47485007670)):** **7/7 PASS (`success`)** on `9acdebe6`:

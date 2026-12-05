@@ -1,0 +1,64 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.12",
+  "version": "0.5.12",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate (9,475 passed on 2223866c + caminos 300 passed on 9acdebe6), examples, wheel/sdist smokes, live RTX A4000 GPU (20 passed), and hosted release_ci.yml 7/7 PASS (47485007670) on 9acdebe6; Stage B GO authorized per SHA (Hamm 2026-12-05); tag v0.5.12 (1ba1ba41) on 9acdebe6, GitHub Release and PyPI upload 2026-12-05T07:43:38Z; main reaches exact tree ab15703a via merge commit c818896c (PR #140). Release complete; 0.5.12 scientific campaign stays 99/100 with D04/P-056 (S2), E5-NWB deprecation, and G4-REC original full-grid scope deferred/recorded to 0.5.13 per owner rulings.",
+  "receipt_timestamp_utc": "2026-12-05T07:43:38Z",
+  "published_predecessor": "v0.5.11",
+  "supersedes": "artifacts/release/v0_5_11_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "9acdebe6a605addcf45f35efb45e26f8697b01a6",
+  "tested_tree_sha": "ab15703ab10520ddfaf046bab67afb3fccba329e",
+  "tagged_sha": "9acdebe6a605addcf45f35efb45e26f8697b01a6",
+  "tagged_tree_sha": "ab15703ab10520ddfaf046bab67afb3fccba329e",
+  "main_sha": "c818896cbce6ce5015fee33e29fc8888ce8116c2",
+  "main_tree_sha": "ab15703ab10520ddfaf046bab67afb3fccba329e",
+  "tree_identity": "tested, tagged and main trees are one exact tree ab15703ab10520ddfaf046bab67afb3fccba329e",
+  "branch": "main",
+  "scope": "0.5.12 PREE+GDSS campaign (artifacts/programme/design/plans/v0512/campaign_0512_plan.md), 99/100 (A-C, E-H 100%, D 9/10 with D04=1 S2/P-056 deferred to 0.5.13); owner rulings 2026-12-05: E5-NWB preserve pynwb_compat.py (defer deprecation to 0.5.13), G4-REC accept 132 D + 26 HF + 3 HI as revised B05 scope reduction (preserving original full-grid requirement), S2/P-056 defer to 0.5.13 without ratifying proposed S08 table (reconsider Htr3a->SOM & Herrera et al. 2026), PR #139 kept separate.",
+  "receipt_commit_note": "The receipt commit is a new SHA and cannot contain its own hash.",
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/run_test_gate.py broad --no-stamp in clean shared clone at 2223866c + scripts/run_test_gate.py paper-lanes --lane caminos at 9acdebe6 (only caminos & changelog EOL changed between 2223866c and 9acdebe6)",
+      "verdict": "9475 passed (8937 main + 538 across 9/9 lanes incl. 300 caminos --dist worksteal at 9acdebe6), 67 skipped, 0 failed, mkdocs --strict 0, rc 0"
+    },
+    "examples_and_smokes": {
+      "command": "scripts/run_test_gate.py examples (2223866c); python -m build + twine check + wheel-smoke + sdist-smoke (9acdebe6)",
+      "verdict": "examples PASS (rc=0); wheel smoke OK 0.5.12; sdist smoke OK 0.5.12"
+    },
+    "gpu_qualification": {
+      "command": "JAX_PLATFORMS=cuda,cpu XLA_PYTHON_CLIENT_PREALLOCATE=false pytest -q tests/test_gpu_qualification_g1_g3.py tests/test_ephaptic_unified_0512.py tests/test_runtime_config_consistency_e03.py tests/test_p052_surrogate_heldout.py (2223866c)",
+      "verdict": "20 passed in 122.59s; plus 132 D + 26 HF + 3 HI B05 grid (G4-REC owner-accepted scope reduction)"
+    },
+    "second_review": "Neon ACCEPT (0 blocking on b7c9db17 & 9acdebe6), Cursor Agent ACCEPT (0 blocking on b7c9db17 & 9acdebe6), internal research ACCEPT (2223866c, 9acdebe6, 333b549b); Sonnet ACCEPT at Block 9 c9fe6892 (Claude CLI weekly quota limit during CP2) archived at /mnt/f/warehouse/jaxfne/v0512_campaign/",
+    "release_body": "python scripts/release_body.py --tag v0.5.12 (PASS, sha256 706a3304a057b82ac2b82012c3bfb43562b4df273bb056eda25e5e8a101e0e3d)"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "9acdebe6a605addcf45f35efb45e26f8697b01a6",
+      "Release CI": {
+        "run_id": 47485007670,
+        "conclusion": "success",
+        "jobs": "7/7 (static-docs, paper-lanes, publication, release-test 3.11, release-test 3.15, release-build, release-gate)",
+        "artifact": "release-dist (the exact bytes publish.yml verified and uploaded)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/140",
+      "head": "9acdebe6a605addcf45f35efb45e26f8697b01a6",
+      "Release CI (pull_request)": {
+        "run_id": 47495465083,
+        "conclusion": "success"
+      },
+      "merge_commit": "c818896cbce6ce5015fee33e29fc8888ce8116c2"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.12 (annotated 1ba1ba41aa7ffb0ec9dce8bd77e449ca3a5d9f4e, message 'jaxfne 0.5.12') on 9acdebe6a605addcf45f35efb45e26f8697b01a6",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.12 (body archived at /mnt/f/warehouse/jaxfne/rc_9acdebe6/release_body_v0_5_12.md)",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release create, triggered on release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.12 uploaded by publish.yml run 47495478891 (release event, head 9acdebe6); PyPI sha256 verified equal to release-dist artifact of Release CI 47485007670: wheel 6ecb593834419b9b8a2ffb9c4f3eb775c214d897bcaf918c2522106971384a93 (1126845 B), sdist 2426767b90ffb2df81a2b28879e60de966953887afa3427f1f16e9b9d69d0b36 (38758418 B); pip install jaxfne==0.5.12 into fresh Python 3.14.4 venv imports 0.5.12 from site-packages, pip check clean, izhikevich smoke + JSON manifest OK (/mnt/f/warehouse/jaxfne/rc_9acdebe6/pypi_fresh_venv.log)"
+  },
+  "blockers_to_seal": []
+}

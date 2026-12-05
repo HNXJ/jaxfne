@@ -5,11 +5,9 @@ Anything open right now. Read first at session start, before `todo_stack.md`. On
 it closes; at most 30 lines; a line older than 3 days moves to todo or the issue log, or is dropped.
 Each line has its todo row, named in the line.
 
-## 0.5.12 (core theory, GPU qualification & model fidelity)
+## 0.5.13 (P-056, Herrera et al. feasibility, compatibility & paper/Mac-blocked)
 
-- O-0512 Consolidated owner-decision packet (`artifacts/release/v0_5_12_owner_decision_packet.md`): **`99/100`** RC qualified at `9acdebe6` (tree `ab15703a`, hosted `release_ci.yml #47485007670 7/7 PASS`, Neon/Cursor/`research` `ACCEPT`); owner-reserved: `S2` (`T-90`/`P-056` `S08`), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` Stage B (`main`, tag `v0.5.12`, Release, PyPI) | Hamm | since 2026-12-03 | closes when remaining `0.5.12` decision rows close (`campaign_0512_plan.md`)
-
-## 0.5.13 (paper & Mac-blocked)
+- O-0513-S2 `P-056` / `T-90` deep kernel-LFP & `S08` parameterization (`S2` deferred from `0.5.12` by Hamm 2026-12-05; `§6.3` `Htr3a->SOM` table NOT ratified — reconsider using Herrera et al., 2026); also includes `E5-NWB` (`pynwb_compat.py` deprecation assessment) | Hamm | since 2026-12-05 | closes when defensible `S08` parameterization and `P-056` causal sweep pass (`todo_stack.md`)
 
 - O-FIG05 equivalence-gate fig05 frozen PNG stale after disclosed noise-stream change (865e74bb, 2026-09-24); CI Linux informational; re-freeze under change control ruled 2026-11-23 (plan §10.3 item 10) | agent; blocked on Mac access | since 2026-11-15 | closes when `tests/test_equivalence_gate_v20260815.py` passes on darwin after re-freeze (T-FIG05, T-MAC)
 

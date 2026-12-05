@@ -1,12 +1,14 @@
 # state
 
-Stamp: jaxfne@dev@9acdebe6+H01-H04 (`v0.5.11` `100/100`; `0.5.12` **`99/100`** RC qualified, `A–C, E–H` `100%`, `D` `9/10` with `D04=1` `S2`-gated; stopping before `R8`) · 2026-12-05
-Target milestone: 0.5.12 (RC qualified at `9acdebe6`, tree `ab15703a`; PyPI remains at `0.5.11` until Hamm `R8` Stage B go)
+Stamp: jaxfne@dev@c818896c+gate5 (`v0.5.12` **PUBLISHED** `2026-12-05`; `99/100` scientific campaign with `D04=1` `S2`/`P-056` deferred to `0.5.13`) · 2026-12-05
+Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
 
-Overwritten each session; git and the gates win over this file. Exact `0.5.11` record: `artifacts/release/v0_5_11_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
 
 ## Works (with evidence)
 
+- **`v0.5.12` Gate 5 Publication (`2026-12-05`, `RC_SHA = 9acdebe6`, tree `ab15703a`, tag `v0.5.12` `1ba1ba41`, `main` PR `#140` `c818896c`, PyPI `0.5.12` via `publish.yml` `#47495478891` then disabled):** PyPI SHA-256s verified equal to `release_ci.yml` `#47485007670` (`7/7 PASS`) `release-dist` (`whl`: `6ecb5938...`, `1,126,845` B; `sdist`: `2426767b...`, `38,758,418` B); fresh Python `3.14.4` venv `pip install jaxfne==0.5.12` + `pip check` + izhikevich manifest smoke OK (`/mnt/f/warehouse/jaxfne/rc_9acdebe6/pypi_fresh_venv.log`). Owner rulings: `E5-NWB` preserve `pynwb_compat.py` (deprecation -> `0.5.13`); `G4-REC` accept `132 D + 26 HF + 3 HI` as revised `B05` scope reduction; `S2`/`P-056` deferred to `0.5.13` without ratifying `S08` table; PR `#139` preserved separately.
+- **`H01–H04` RC Closeout (`2026-12-05`, `RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`, hosted `release_ci.yml` `#47485007670` `7/7 PASS`, `broad` `9,475` on `2223866c` + `caminos` `300` on `9acdebe6`, `examples` PASS, `wheel`/`sdist` smokes `0.5.12` OK, GPU `20` passed, Neon/Cursor/`research` `ACCEPT`):** **`99/100`** (`H01=4, H02=2, H03=2, H04=2 -> H: 10/10`; `D04=1` `S2`-gated).
 - **Block `B-2026-12-03-9` (`89/100` verified, `CODE_SHA = 963d84fd`, Sonnet + Neon + `research` `ACCEPT`, `broad` `9,474` passed / `67` skipped / `0` failed in shared clone, live GPU `HF` `39` passed + `93` passed):**
   - **`D03` (`+2 -> D: 9/10`, `p052_surrogate_heldout_receipt.json`):** Executed `N=100` E/PV (`n=10` seeds) held-out training across `T in {250, 500, 1000}` (`D`, `Regime HI` `highest`, CPU `f64` spotcheck): `T<=500` beats `hard_spike` (`p=0.001953`, `p_adj=0.0293`) & `shuffled_null`; `T=1000` fails (`gmax<=3.0674`). Logged `BOUNDED — HORIZON_LIMITED` in `ISSUE_LOG.md`.
   - **`A06` (`+2 -> A: 18/20`, `t94_r20_r21_ephaptic_receipt.json`):** LIF R20 `endog` spike corr `+0.1689` vs `<=+0.0304` controls; LIF R21 `B_near=0.925` (`p=1.95e-8`) vs `C_far=0.375`, `exog=0.550`, `alpha0=0.500`, `shuffle=0.514`; Izhikevich subthreshold null logged (`ephaptic_unified_contract.md §5`, `test_hdp_rules_ephaptic.py`).
@@ -17,21 +19,20 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.11` r
 
 ## Latest block receipt
 
-- **`H01–H04` RC Closeout (`2026-12-05`, `RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`, hosted `release_ci.yml` `#47485007670` `7/7 PASS`, `broad` `9,475` on `2223866c` + `caminos` `300` on `9acdebe6`, `examples` PASS, `wheel`/`sdist` smokes `0.5.12` OK, GPU `20` passed, Neon/Cursor/`research` `ACCEPT`):** **`99/100`** (`H01=4, H02=2, H03=2, H04=2 -> H: 10/10`; `D04=1` `S2`-gated).
-- **`B-2026-12-03-9` (`2026-12-04`, `963d84fd`, `broad` `9,474` passed / `67` skipped / `0` failed, GPU `HF` `39+93` passed, Sonnet/Neon/`research` `ACCEPT`):** `D03` (`+2`), `A06` (`+2`), `A07` (`+2`), `E03` (`+2`), `E05` (`+1`), `F02–F05` (`+8`), `G03` (`+1`); `89/100`.
+- **`v0.5.12` Gate 5 Publication (`2026-12-05`, `9acdebe6` / PyPI `0.5.12` / `main` `c818896c`, `release_ci.yml #47485007670 7/7 PASS`, `publish.yml #47495478891`, `v0_5_12_release_receipt.json`):** Published; `0.5.12` scientific campaign `99/100` (`D04=1` `S2`/`P-056` deferred to `0.5.13`).
 
 ## Broken or in flight
 
-- **Active unmerged draft PR:** `#139` (`HNXJ/jaxfne#139`, `b7c9db17 -> 3c0d2817`, fast-track preprint & JOSS preparation) — decoupled from `0.5.12` RC acceptance and left untouched.
-- **Owner-reserved (`R8` stop):** `S2` (`T-90`/`P-056` `S08` proposed table), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` Stage B (`main`, tag `v0.5.12`, GitHub Release, PyPI). **Preserved:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `HEAD=6aab7f4e`, `dev=7523b528`, unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G` in `0.5.13`; `T-FIG05`/`T-MAC` (`vmac`).
+- **Active unmerged draft PR:** `#139` (`HNXJ/jaxfne#139`, `b7c9db17 -> 3c0d2817`, fast-track preprint & JOSS preparation) — decoupled from `0.5.12` and preserved untouched.
+- **Deferred to `0.5.13` (`2026-12-05` owner rulings):** `S2` (`T-90`/`P-056` `S08` parameterization — proposed `§6.3` `Htr3a->SOM` table NOT ratified; reconsider using Herrera et al., 2026), `E5-NWB` (`pynwb_compat.py` deprecation assessment), `G4-REC` (original full-grid GPU coverage requirement preserved on record), Herrera et al. (2026) feasibility audit, `task-pbtransfer` (`11H`, `HNXJ/jomission` `HEAD=6aab7f4e`, `dev=7523b528`, unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G`, `T-FIG05`/`T-MAC` (`vmac`).
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-0512` `S2`/`E5-NWB`/`G4-REC`/`R8`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
+Queue: `open_stack.md` (`O-0513-S2`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
 
 ## Next
 
-1. Await Hamm's exact-SHA `R8` Stage B authorization (`RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`) and `S2` / `E5-NWB` / `G4-REC` rulings (`artifacts/release/v0_5_12_owner_decision_packet.md §7`).
+1. Execute `0.5.13` `P0` (`P-056` / `S08` reconsideration using Herrera et al. 2026 + `E5-NWB` deprecation assessment), `P1` (Herrera feasibility audit, large-N compile/construct optimization, `jomission`/`jnwb` compat), and `P2` (`11C`/`11G`/PR `#139` preprint & JOSS prep).
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
