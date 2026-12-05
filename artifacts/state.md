@@ -1,12 +1,16 @@
 # state
 
-Stamp: jaxfne@dev@c818896c+gate5 (`v0.5.12` **PUBLISHED** `2026-12-05`; `99/100` scientific campaign with `D04=1` `S2`/`P-056` deferred to `0.5.13`) · 2026-12-05
+Stamp: jaxfne@dev@a03e2e8b+B-2026-12-05-1 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`15/100`** verified — `A01`, `B01`, `D01`, `E01` baseline audits complete) · 2026-12-05
 Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
 
 ## Works (with evidence)
 
+- **`0.5.13` Block `B-2026-12-05-1` (`15/100`, `a03e2e8b`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` + `memory.md` GPU lesson added):**
+  - **`B01` (`+5`):** Profiled `N=1k..66.5k` CPU/CUDA (`90 s` timeout, `nvidia-smi` reclamation verified): `adex_edge_list` runs cleanly up to `N=20k` (`7.038M` edges, `3.25 s` CUDA warm exec, `1,407 MiB` = `1.37 GiB` VRAM), while `construct_s` (`17.86 s`, `5.5x` warm exec) + `int64`/`float64` arrays hit `TIMEOUT_90S` at `N=66,552` (`[inferred]` `~57–60 s` construct + compile/exec); `izhi_connections_nonsparse` appends `connections()` onto dense all-to-all `W` (`_construct_core.py:1032`, `1,031,197` edges at `N=1k`, `1.98 GiB` RSS at `N=4k`) and hits `13.8x` slower CUDA scatter execution (`25.91 s` vs `1.87 s` CPU at `N=1k`, `TIMEOUT_90S` at `N>=4k` CUDA).
+  - **`A01` (`+3`):** Documented `Htr3a`/`VIP`/`L1` (`50–169 um`) & `target_layers` `poisson_drive` options for revised `S08` (`v0513/p056_s08_anatomy_reconsideration.md`).
+  - **`D01` (`+3`) & `E01` (`+4`):** Confirmed `0` `pynwb_compat` callers in `jnwb` (`ad611ea3`, `12 passed`) and `jomission` (`228936e3`); verified `3,935` public commits, `13` uncited ledger IDs (`CL-22..CL-34`), JOSS criteria mapping, and added minimal `CONTRIBUTING.md` (`v0513/compat_and_publication_audit.md`).
 - **`v0.5.12` Gate 5 Publication (`2026-12-05`, `RC_SHA = 9acdebe6`, tree `ab15703a`, tag `v0.5.12` `1ba1ba41`, `main` PR `#140` `c818896c`, PyPI `0.5.12` via `publish.yml` `#47495478891` then disabled):** PyPI SHA-256s verified equal to `release_ci.yml` `#47485007670` (`7/7 PASS`) `release-dist` (`whl`: `6ecb5938...`, `1,126,845` B; `sdist`: `2426767b...`, `38,758,418` B); fresh Python `3.14.4` venv `pip install jaxfne==0.5.12` + `pip check` + izhikevich manifest smoke OK (`/mnt/f/warehouse/jaxfne/rc_9acdebe6/pypi_fresh_venv.log`). Owner rulings: `E5-NWB` preserve `pynwb_compat.py` (deprecation -> `0.5.13`); `G4-REC` accept `132 D + 26 HF + 3 HI` as revised `B05` scope reduction; `S2`/`P-056` deferred to `0.5.13` without ratifying `S08` table; PR `#139` preserved separately.
 - **`H01–H04` RC Closeout (`2026-12-05`, `RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`, hosted `release_ci.yml` `#47485007670` `7/7 PASS`, `broad` `9,475` on `2223866c` + `caminos` `300` on `9acdebe6`, `examples` PASS, `wheel`/`sdist` smokes `0.5.12` OK, GPU `20` passed, Neon/Cursor/`research` `ACCEPT`):** **`99/100`** (`H01=4, H02=2, H03=2, H04=2 -> H: 10/10`; `D04=1` `S2`-gated).
 - **Block `B-2026-12-03-9` (`89/100` verified, `CODE_SHA = 963d84fd`, Sonnet + Neon + `research` `ACCEPT`, `broad` `9,474` passed / `67` skipped / `0` failed in shared clone, live GPU `HF` `39` passed + `93` passed):**
@@ -19,6 +23,7 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Latest block receipt
 
+- **`0.5.13` Block `B-2026-12-05-1` (`2026-12-05`, `a03e2e8b`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` added):** `A01` (`+3`), `B01` (`+5`), `D01` (`+3`), `E01` (`+4`); **`15/100`**.
 - **`v0.5.12` Gate 5 Publication (`2026-12-05`, `9acdebe6` / PyPI `0.5.12` / `main` `c818896c`, `release_ci.yml #47485007670 7/7 PASS`, `publish.yml #47495478891`, `v0_5_12_release_receipt.json`):** Published; `0.5.12` scientific campaign `99/100` (`D04=1` `S2`/`P-056` deferred to `0.5.13`).
 
 ## Broken or in flight
