@@ -179,7 +179,12 @@ def mcnemar_symmetry_check(
     *,
     alpha: float = 0.05,
 ) -> dict[str, float | int | bool]:
-    """Exact two-sided binomial McNemar symmetry test on discordant verdict pairs."""
+    """Exact two-sided binomial McNemar symmetry test on discordant verdict pairs.
+
+    Tests asymmetry between CPU-only and GPU-only failures only; non-rejection
+    (p >= alpha) does NOT prove equivalence when discordant flips are symmetric.
+    Pair with :func:`paired_verdict_equivalence_check` for equivalence.
+    """
     g = np.asarray(gpu_pass, dtype=bool)
     c = np.asarray(cpu_pass, dtype=bool)
     if g.shape != c.shape or g.ndim != 1:
@@ -194,6 +199,94 @@ def mcnemar_symmetry_check(
         cdf = sum(math.comb(k_tot, i) * (0.5 ** k_tot) for i in range(k_min + 1))
         p_val = min(1.0, 2.0 * cdf)
     return {"b_cpu_only": b, "c_gpu_only": c_cnt, "discordant": k_tot, "p_value": float(p_val), "passed": bool(p_val >= alpha)}
+
+
+def _clopper_pearson_upper(k: int, n: int, alpha: float = 0.05) -> float:
+    """Exact one-sided (1 - alpha) Clopper-Pearson upper confidence bound for k / n."""
+    if k >= n:
+        return 1.0
+    if k == 0:
+        return float(1.0 - alpha ** (1.0 / n))
+    try:
+        from scipy import stats  # type: ignore
+
+        return float(stats.beta.ppf(1.0 - alpha, k + 1, n - k))
+    except Exception:
+        # Bisection on exact binomial lower-tail P(X <= k | p) = alpha.
+        lo, hi = 0.0, 1.0
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            tail = sum(math.comb(n, i) * (mid ** i) * ((1.0 - mid) ** (n - i)) for i in range(k + 1))
+            if tail > alpha:
+                lo = mid
+            else:
+                hi = mid
+        return float(0.5 * (lo + hi))
+
+
+def paired_verdict_equivalence_check(
+    gpu_pass: np.ndarray,
+    cpu_pass: np.ndarray,
+    *,
+    delta_p_max: float = 0.10,
+    max_discordant_rate: float = 0.15,
+    alpha: float = 0.05,
+) -> dict[str, float | int | bool]:
+    """Paired equivalence check on binary verdicts with explicit CIs on p_gpu - p_cpu
+    and an upper bound on the discordant flip fraction (k / n).
+
+    Unlike McNemar's test (which tests asymmetry only), this rejects high symmetric
+    flip rates via ``discordant_rate <= max_discordant_rate`` and requires the 90%
+    TOST confidence interval for ``d = p_gpu - p_cpu`` to lie strictly inside
+    ``(-delta_p_max, +delta_p_max)``.
+    """
+    g = np.asarray(gpu_pass, dtype=bool)
+    c = np.asarray(cpu_pass, dtype=bool)
+    if g.shape != c.shape or g.ndim != 1 or g.size < 2:
+        raise ValueError("gpu_pass and cpu_pass must be 1D boolean arrays of equal length >= 2")
+    n = int(g.size)
+    b = int(np.sum(c & (~g)))
+    c_cnt = int(np.sum((~c) & g))
+    k_tot = b + c_cnt
+    d_hat = float((c_cnt - b) / n)
+    var = max(0.0, (b + c_cnt) / (n ** 2) - ((c_cnt - b) ** 2) / (n ** 3))
+    se = math.sqrt(var)
+    try:
+        from scipy import stats  # type: ignore
+
+        z90 = float(stats.norm.ppf(1.0 - alpha))
+        z95 = float(stats.norm.ppf(1.0 - alpha / 2.0))
+    except Exception:
+        z90 = 1.6448536269514722
+        z95 = 1.959963984540054
+    ci90_lo = d_hat - z90 * se
+    ci90_hi = d_hat + z90 * se
+    ci95_lo = d_hat - z95 * se
+    ci95_hi = d_hat + z95 * se
+    discordant_rate = float(k_tot / n)
+    discordant_ci95_hi = _clopper_pearson_upper(k_tot, n, alpha=alpha)
+    passed = (
+        (ci90_lo > -delta_p_max)
+        and (ci90_hi < delta_p_max)
+        and (discordant_rate <= max_discordant_rate)
+    )
+    return {
+        "n": n,
+        "b_cpu_only": b,
+        "c_gpu_only": c_cnt,
+        "discordant": k_tot,
+        "discordant_rate": discordant_rate,
+        "discordant_ci95_hi": discordant_ci95_hi,
+        "diff": d_hat,
+        "se_diff": se,
+        "ci90_lo": ci90_lo,
+        "ci90_hi": ci90_hi,
+        "ci95_lo": ci95_lo,
+        "ci95_hi": ci95_hi,
+        "delta_p_max": float(delta_p_max),
+        "max_discordant_rate": float(max_discordant_rate),
+        "passed": bool(passed),
+    }
 
 
 def test_g1_higham_bound_helpers_and_planted_falsifiers():
@@ -280,12 +373,32 @@ def test_g3_tost_and_mcnemar_planted_falsifiers():
     res_shift = tost_equivalence_check(gpu_shift, cpu, delta_max_sigma=0.25)
     assert res_shift["passed"] is False
 
-    # Symmetric vs asymmetric McNemar flips.
+    # Symmetric vs asymmetric McNemar flips, plus explicit equivalence CI falsifiers.
     c_bool = np.array([True] * 20 + [False] * 10)
     g_sym = np.array([True] * 18 + [False, False] + [True, True] + [False] * 8)
     assert mcnemar_symmetry_check(g_sym, c_bool)["passed"] is True
     g_asym = np.array([True] * 10 + [False] * 20)
     assert mcnemar_symmetry_check(g_asym, c_bool)["passed"] is False
+
+    # 1. Zero flips (b=0, c=0, n=30): passes with tight discordant_ci95_hi < 0.10.
+    eq_zero = paired_verdict_equivalence_check(c_bool, c_bool)
+    assert eq_zero["passed"] is True
+    assert eq_zero["discordant"] == 0
+    assert eq_zero["discordant_ci95_hi"] < 0.10
+    assert math.isfinite(eq_zero["ci90_lo"]) and math.isfinite(eq_zero["ci95_hi"])
+
+    # 2. Symmetric high flip rate (b=5, c=5, n=30, discordant_rate=0.333):
+    # McNemar symmetry passes (p=1.0), but equivalence MUST FAIL.
+    g_high_sym = np.array([True] * 15 + [False] * 5 + [True] * 5 + [False] * 5)
+    assert mcnemar_symmetry_check(g_high_sym, c_bool)["passed"] is True
+    eq_high_sym = paired_verdict_equivalence_check(g_high_sym, c_bool)
+    assert eq_high_sym["passed"] is False
+    assert eq_high_sym["discordant"] == 10
+
+    # 3. Asymmetric flip rate (b=8, c=0, n=30): MUST FAIL both equivalence and McNemar.
+    g_high_asym = np.array([True] * 12 + [False] * 8 + [False] * 10)
+    assert mcnemar_symmetry_check(g_high_asym, c_bool)["passed"] is False
+    assert paired_verdict_equivalence_check(g_high_asym, c_bool)["passed"] is False
 
 
 def _require_cpu_and_gpu_devices():
@@ -389,5 +502,7 @@ def test_g3_live_gpu_izh2003_multiseed_tost_and_mcnemar():
         gpu_n3.append(sg["N3"]["verdict"] == "PASS")
     tost = tost_equivalence_check(np.asarray(gpu_rates), np.asarray(cpu_rates), delta_max_sigma=0.25)
     mcnemar = mcnemar_symmetry_check(np.asarray(gpu_n3), np.asarray(cpu_n3), alpha=0.05)
+    verdict_eq = paired_verdict_equivalence_check(np.asarray(gpu_n3), np.asarray(cpu_n3), delta_p_max=0.10, max_discordant_rate=0.15, alpha=0.05)
     assert tost["passed"] is True, tost
     assert mcnemar["passed"] is True, mcnemar
+    assert verdict_eq["passed"] is True, verdict_eq

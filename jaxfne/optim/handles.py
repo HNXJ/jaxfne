@@ -45,7 +45,6 @@ from .._runtime_config import _serialize_bound
 from .._signals import Simulation, _finite_or_none
 from ..io import json_safe
 from .core import (
-    _CANDIDATE_FAILURES,
     _SOURCE_SCALE_LINEAR_METRICS,
     _resolve_optimizer,
     _run_agsdr_optimization_loop,
@@ -458,45 +457,28 @@ def _tune_handles_soft_rate_optax(
             dt_ms=float(simulation.dt_ms),
         )
 
+    from .core import _run_optax_clipped_loop
+
     lr = _tune_learning_rate(spec)
     tx = optax.adam(lr) if spec.optimizer == "optax_adam" else optax.sgd(lr)
-    opt_state = tx.init(theta)
-
-    history = []
-    best_theta = [float(v) for v in theta]
-    best_loss = float(loss_fn(theta))
-    fallback_count = 0
-    for step in range(int(n_steps)):
-        try:
-            loss_val, grad = jax.value_and_grad(loss_fn)(theta)
-            loss_val = float(loss_val)
-            grad_arr = jnp.asarray(grad, dtype=jnp.float32)
-            grad_norm = float(jnp.sum(jnp.abs(grad_arr)))
-        except _CANDIDATE_FAILURES:
-            fallback_count += 1
-            loss_val = float("nan")
-            grad_norm = 0.0
-            grad_arr = None
-        if grad_arr is None or grad_norm == 0.0 or not math.isfinite(grad_norm):
-            fallback_count += 1
-        else:
-            updates, opt_state = tx.update(grad_arr, opt_state)
-            theta = optax.apply_updates(theta, updates)
-            theta = jnp.clip(theta, lo, hi)
-        if math.isfinite(loss_val) and loss_val < best_loss:
-            best_loss = loss_val
-            best_theta = [float(v) for v in jnp.asarray(theta).reshape(-1)]
-        history.append(
-            {
-                "step": step,
-                "parameters": {
-                    name: float(jnp.asarray(theta).reshape(-1)[dim])
-                    for dim, name in enumerate(names)
-                },
-                "loss": loss_val,
-                "gradient_norm": grad_norm,
-            }
-        )
+    best_theta, best_loss, raw_history, fallback_count = _run_optax_clipped_loop(
+        loss_fn=loss_fn,
+        init_theta=theta,
+        lo=lo,
+        hi=hi,
+        tx=tx,
+        n_steps=int(n_steps),
+        scalar=False,
+    )
+    history = [
+        {
+            "step": item["step"],
+            "parameters": dict(zip(names, item["theta"])),
+            "loss": item["loss"],
+            "gradient_norm": item["grad_norm"],
+        }
+        for item in raw_history
+    ]
 
     best_model = _apply_handle_values(
         model, {name: value for name, value in zip(names, best_theta)}

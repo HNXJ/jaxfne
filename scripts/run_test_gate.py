@@ -95,7 +95,7 @@ DEV_PYTEST_TARGETS = [
 # a dev dependency). PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 in PYTEST_ENV means the
 # plugin must be loaded explicitly with -p. The notebook sweep stays serial:
 # its scoped paths exist for Windows kernel/zmq stability under load.
-PYTEST_XDIST_ARGS = ["-p", "xdist", "-n", "auto"]
+PYTEST_XDIST_ARGS = ["-p", "xdist", "-n", "auto", "--dist", "worksteal"]
 
 # Marker selectors for the pytest sweeps.
 #

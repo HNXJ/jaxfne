@@ -44,6 +44,20 @@ population scaffold; detailed emitters and interoperability bridges are
 supported where the API defines them. JAX is the execution
 substrate, rather than a scientific claim.
 
+**Modeling scope (researcher-directed and AI-assisted workflows):** JaxFNE
+provides the execution, readout, objective, and manifest substrate for
+researcher-directed and automated or AI-assisted model construction,
+falsifiable data comparison, and constrained mechanistic revision along the
+tested chain:
+
+$$
+\text{assumptions \& units} \longrightarrow \text{simulate} \longrightarrow \text{spikes / population / field proxies} \longrightarrow \text{data comparison, uncertainty \& residuals} \longrightarrow \text{constrained revision}
+$$
+
+JaxFNE does not independently validate an empirical hypothesis and does not
+ship an autonomous research agent. Downstream scientific applications (such as
+`Jomission`) are external projects rather than built-in package workflows.
+
 ## Status fields
 
 These fields are stamped on every manifest and cannot be set to a stronger

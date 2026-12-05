@@ -154,7 +154,10 @@ def solve_ode(
         )
         return solver.solve(dydt_fn, y_init, t_start, t_end)
     else:
-        raise ValueError(f"Unknown solver method: {config.method}")
+        raise ValueError(
+            f"Unknown solver method: config.method={config.method!r}; "
+            "expected 'euler' or 'diffrax'"
+        )
 
 
 # Maintain original euler helpers for backward compatibility

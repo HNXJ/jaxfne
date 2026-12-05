@@ -4154,6 +4154,68 @@ def _refuse_seed_batch_runtime(runtime_cfg: RuntimeConfig, route: str) -> None:
     _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route=route)
 
 
+def _prepare_seed_batch_common(
+    self: "Model",
+    sim: Simulation,
+    seeds: Any,
+    *,
+    route: str,
+    allow_hdp: bool = False,
+) -> tuple[list[int], RuntimeConfig]:
+    """Shared seed, drive, and runtime validation for compiled lax.map seed-batch routes."""
+    seed_list = _checked_batch_seeds(seeds)
+    _refuse_gaussian_drive_family(self, sim)
+    _refuse_background_noise_family(self, sim)
+    if int(sim.seed) != 0:
+        detail = (
+            "per-member seeds ride poisson_drive['seed'], so leave Simulation.seed at 0"
+            if not allow_hdp
+            else "per-member seeds are the seeds argument, so leave Simulation.seed at 0"
+        )
+        raise ValueError(
+            f"{route} does not consume Simulation.seed (got {int(sim.seed)}); {detail}"
+        )
+    runtime_cfg = sim.resolved_runtime
+    if not allow_hdp and bool(getattr(runtime_cfg, "enable_hdp", False)):
+        raise ValueError(
+            f"RuntimeConfig(enable_hdp=True) is not realized on {route}: leave enable_hdp False"
+        )
+    _refuse_surrogate(runtime_cfg, route)
+    _refuse_event_delivery(runtime_cfg, route)
+    if not allow_hdp:
+        for _unconsumed_field in ("silence", "replace", "edge_gain", "source_feedback", "ablation"):
+            if getattr(sim, _unconsumed_field) is not None:
+                raise ValueError(
+                    f"{route} does not realize Simulation.{_unconsumed_field}; "
+                    "run serial simulate() instead"
+                )
+        _refuse_seed_batch_runtime(runtime_cfg, route)
+    else:
+        _refuse_silence_family(self, sim)
+        _refuse_replace_family(self, sim)
+        _refuse_edge_gain_family(self, sim)
+        _refuse_source_feedback_family(self, sim)
+        _refuse_seed_batch_runtime(runtime_cfg, route)
+    return seed_list, runtime_cfg
+
+
+def _run_cached_lax_map(
+    self: "Model",
+    cache_key: tuple[Any, ...],
+    one_fn: Any,
+    batch_arg: Any,
+    *,
+    backend: str,
+) -> Any:
+    """Compile once and execute ``jax.jit(jax.lax.map(one_fn, ...))`` under ``_device_scope``."""
+    if not hasattr(self, "_compiled_cache"):
+        object.__setattr__(self, "_compiled_cache", {})
+    with _device_scope(backend):
+        if cache_key not in self._compiled_cache:
+            self._compiled_cache[cache_key] = jax.jit(lambda xs: jax.lax.map(one_fn, xs))
+        return self._compiled_cache[cache_key](batch_arg)
+
+
 def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[str, Any]:
     """Run one compiled AdEx seed batch; member i is keyed PRNGKey(seeds[i]).
 
@@ -4177,29 +4239,9 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             "simulate_adex_seed_batch is only realized for emitter family 'adex'; got "
             f"{type(self.params['emitter']).__name__}"
         )
-    seed_list = _checked_batch_seeds(seeds)
-    _refuse_gaussian_drive_family(self, sim)
-    _refuse_background_noise_family(self, sim)
-    if int(sim.seed) != 0:
-        raise ValueError(
-            f"simulate_adex_seed_batch does not consume Simulation.seed (got {int(sim.seed)}); "
-            "per-member seeds ride poisson_drive['seed'], so leave Simulation.seed at 0"
-        )
-    runtime_cfg = sim.resolved_runtime
-    if bool(getattr(runtime_cfg, "enable_hdp", False)):
-        raise ValueError(
-            "RuntimeConfig(enable_hdp=True) is not realized on simulate_adex_seed_batch: "
-            "leave enable_hdp False"
-        )
-    _refuse_surrogate(runtime_cfg, "simulate_adex_seed_batch")
-    _refuse_event_delivery(runtime_cfg, "simulate_adex_seed_batch")
-    for _unconsumed_field in ("silence", "replace", "edge_gain", "source_feedback", "ablation"):
-        if getattr(sim, _unconsumed_field) is not None:
-            raise ValueError(
-                f"simulate_adex_seed_batch does not realize Simulation.{_unconsumed_field}; "
-                "run serial simulate() instead"
-            )
-    _refuse_seed_batch_runtime(runtime_cfg, "simulate_adex_seed_batch")
+    seed_list, runtime_cfg = _prepare_seed_batch_common(
+        self, sim, seeds, route="simulate_adex_seed_batch", allow_hdp=False
+    )
     for _meta_key, _want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
         _have = self.cfg.metadata.get(_meta_key)
         if _have is not None and float(_have) != float(_want):
@@ -4236,17 +4278,14 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
             n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True,
         )
 
-    if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
     cache_key = (
         "simulate_adex_seed_batch", len(seed_list), int(sim.n_steps),
         runtime_cfg.actual_dtype, kernel_kwargs["decay"], kernel_kwargs["step_order"],
         runtime_cfg.selected_backend, drive_fp,
     ) + _call_cache_suffix(sim, runtime_cfg)
-    with _device_scope(runtime_cfg.selected_backend):
-        if cache_key not in self._compiled_cache:
-            self._compiled_cache[cache_key] = jax.jit(lambda ks: jax.lax.map(one, ks))
-        batched = self._compiled_cache[cache_key](keys)
+    batched = _run_cached_lax_map(
+        self, cache_key, one, keys, backend=runtime_cfg.selected_backend
+    )
     return {
         "spikes": batched["spikes"],
         "V_m": _storage(batched["V_mV"], runtime_cfg),
@@ -4291,22 +4330,9 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
             "simulate_lif_seed_batch is only realized for emitter family 'lif'; got "
             f"{type(self.params['emitter']).__name__}"
         )
-    seed_list = _checked_batch_seeds(seeds)
-    _refuse_gaussian_drive_family(self, sim)
-    _refuse_background_noise_family(self, sim)
-    if int(sim.seed) != 0:
-        raise ValueError(
-            f"simulate_lif_seed_batch does not consume Simulation.seed (got {int(sim.seed)}); "
-            "per-member seeds are the seeds argument, so leave Simulation.seed at 0"
-        )
-    runtime_cfg = sim.resolved_runtime
-    _refuse_surrogate(runtime_cfg, "simulate_lif_seed_batch")
-    _refuse_event_delivery(runtime_cfg, "simulate_lif_seed_batch")
-    _refuse_silence_family(self, sim)
-    _refuse_replace_family(self, sim)
-    _refuse_edge_gain_family(self, sim)
-    _refuse_source_feedback_family(self, sim)
-    _refuse_seed_batch_runtime(runtime_cfg, "simulate_lif_seed_batch")
+    seed_list, runtime_cfg = _prepare_seed_batch_common(
+        self, sim, seeds, route="simulate_lif_seed_batch", allow_hdp=True
+    )
     refuse_lif_simulation(sim, runtime_cfg)
     dtype = runtime_cfg.jnp_compute_dtype
     emitter: LIFNetworkParams = self.params["emitter"]
@@ -4398,18 +4424,15 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         )
 
     keys = jnp.stack([jax.random.PRNGKey(s) for s in seed_list])
-    if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
     cache_key = (
         "simulate_lif_seed_batch", len(seed_list), int(n_neurons), int(n_steps),
         int(edge_pre.shape[0]), runtime_cfg.actual_dtype, runtime_cfg.selected_backend,
         hdp_rule_name, None if inhibition_spec is None else (
             inhibition_spec.get("rounds"), inhibition_spec["order"]),
     ) + _call_cache_suffix(sim, runtime_cfg)
-    with _device_scope(runtime_cfg.selected_backend):
-        if cache_key not in self._compiled_cache:
-            self._compiled_cache[cache_key] = jax.jit(lambda args: jax.lax.map(one, args))
-        batched = self._compiled_cache[cache_key]((drive_batch, keys))
+    batched = _run_cached_lax_map(
+        self, cache_key, one, (drive_batch, keys), backend=runtime_cfg.selected_backend
+    )
     out: dict[str, Any] = {
         "spikes": batched["spikes"],
         "V_m": _storage(batched["V_mV"], runtime_cfg),
@@ -4476,3 +4499,135 @@ def run_trials(
     return TrialBatchResult(
         batch_id=batch.batch_id, results=tuple(results), metadata=batch.metadata
     )
+
+
+_VMAP_SCALAR_TUNE_PARAMS = frozenset({"source_scale", "drive_gain", "synaptic_gain", "gAMPA"})
+
+
+def _simulate_scalar_candidate_batch(
+    self: "Model",
+    sim: Simulation,
+    parameter: str,
+    candidates: list[float],
+    seeds: list[int],
+) -> list[Signals] | None:
+    """Evaluate a scalar black-box candidate sweep in one compiled jax.vmap call.
+
+    Returns ``None`` when the model, parameter, or simulation uses an ineligible
+    route (edge_list, non-Izhikevich emitter, drives, ablations, HDP/homeostasis,
+    or ensemble streams), so ``Model.tune`` falls back cleanly to serial.
+    """
+    if parameter not in _VMAP_SCALAR_TUNE_PARAMS or not candidates:
+        return None
+    emitter = self.params.get("emitter")
+    if not isinstance(emitter, IzhikevichParams):
+        return None
+    from .emitters import is_placeholder_dense_W
+
+    if is_placeholder_dense_W(emitter.W, emitter.n_neurons):
+        return None
+    runtime_cfg = sim.resolved_runtime
+    if runtime_cfg.recurrent_backend not in ("auto", "dense"):
+        return None
+    if (
+        sim.poisson_drive is not None
+        or sim.gaussian_drive is not None
+        or sim.background_noise is not None
+        or sim.ablation is not None
+        or sim.silence is not None
+        or sim.replace is not None
+        or sim.edge_gain is not None
+        or sim.source_feedback is not None
+        or getattr(runtime_cfg, "enable_homeostasis", False)
+        or getattr(runtime_cfg, "enable_hdp", False)
+        or _ensemble_member_counts(self) is not None
+    ):
+        return None
+
+    beta = (
+        float(runtime_cfg.surrogate.beta)
+        if runtime_cfg.surrogate is not None and runtime_cfg.surrogate.method == "sigmoid_beta"
+        else None
+    )
+    compute_dtype = runtime_cfg.compute_dtype
+    n_steps = int(sim.n_steps)
+    dt_ms = float(sim.dt_ms)
+
+    def one_candidate(val: jax.Array, k: jax.Array):
+        if parameter == "source_scale":
+            em = replace(emitter, source_scale=jnp.asarray(val, dtype=emitter.source_scale.dtype))
+        elif parameter == "drive_gain":
+            em = replace(emitter, drive=emitter.drive * jnp.asarray(val, dtype=emitter.drive.dtype))
+        elif parameter == "synaptic_gain":
+            em = replace(emitter, W=emitter.W * jnp.asarray(val, dtype=emitter.v0.dtype))
+        else:  # gAMPA
+            w = emitter.W
+            s = jnp.asarray(val, dtype=w.dtype)
+            em = replace(emitter, W=jnp.where(w > 0, w * s, w))
+        return simulate_eig_izhikevich(
+            em,
+            n_steps,
+            dt_ms,
+            k,
+            dtype=compute_dtype,
+            surrogate_beta=beta,
+        )
+
+    vals = jnp.asarray([float(c) for c in candidates], dtype=emitter.v0.dtype)
+    keys = jnp.stack([jax.random.PRNGKey(int(s)) for s in seeds])
+    if not hasattr(self, "_compiled_cache"):
+        object.__setattr__(self, "_compiled_cache", {})
+    cache_key = (
+        "simulate_scalar_candidate_batch",
+        len(candidates),
+        n_steps,
+        dt_ms,
+        parameter,
+        runtime_cfg.actual_dtype,
+        runtime_cfg.selected_backend,
+        beta,
+    )
+    with _device_scope(runtime_cfg.selected_backend):
+        if cache_key not in self._compiled_cache:
+            self._compiled_cache[cache_key] = jax.jit(
+                jax.vmap(one_candidate, in_axes=(0, 0))
+            )
+        voltages_b, spikes_b, sources_b = self._compiled_cache[cache_key](vals, keys)
+
+    time_ms = jnp.arange(n_steps, dtype=runtime_cfg.jnp_compute_dtype) * jnp.asarray(
+        dt_ms, dtype=runtime_cfg.jnp_compute_dtype
+    )
+    positions = self.params.get("positions")
+    n_contacts = self.static.get("n_contacts", 16)
+    col_h = self.params.get("column_height_mm")
+    out: list[Signals] = []
+    for idx in range(len(candidates)):
+        src_i = sources_b[idx]
+        field_output = None
+        if sim.record_fields and positions is not None:
+            field_output = project_laminar_sources(
+                sources=src_i,
+                positions=positions,
+                n_contacts=n_contacts,
+                dtype=compute_dtype,
+                column_height_mm=col_h,
+            )
+        out.append(
+            Signals(
+                time_ms=time_ms,
+                V_m=voltages_b[idx].astype(runtime_cfg.jnp_dtype),
+                spikes=spikes_b[idx],
+                sources=src_i.astype(runtime_cfg.jnp_dtype) if sim.record_sources else None,
+                field=_store_field(field_output, runtime_cfg),
+                metadata={
+                    "batch_candidate_mode": "jax_vmap",
+                    "duration_ms": float(sim.duration_ms),
+                    "dt_ms": dt_ms,
+                    "n_steps": n_steps,
+                    "record_sources": bool(sim.record_sources),
+                    "record_fields": bool(sim.record_fields),
+                    "runtime": runtime_cfg.runtime_report(effective_jit=True),
+                },
+            )
+        )
+    return out

@@ -1217,7 +1217,10 @@ def population_rate(
     if s.shape[0] == 0 or s.shape[1] == 0:
         raise ValueError(f"spikes must be non-empty; got shape {s.shape}")
     if not bool(np.isfinite(s).all()):
-        raise ValueError("spikes must be finite")
+        raise ValueError(
+            f"spikes (shape={s.shape}, dtype={s.dtype}) must be finite; "
+            "remove NaN/Inf entries before projecting"
+        )
     return jnp.asarray(s.mean(axis=1) * (1000.0 / dt), dtype=jdtype)
 
 
@@ -1254,7 +1257,10 @@ def cross_area_coherence(
     if t < 8:
         raise ValueError(f"need at least 8 samples for spectra; got {t}")
     if not bool(np.isfinite(xa).all()) or not bool(np.isfinite(ya).all()):
-        raise ValueError("x and y must be finite")
+        raise ValueError(
+            f"cross_area_coherence inputs x and y (len={t}) must be finite; "
+            "remove NaN/Inf samples before computing coherence"
+        )
     fs = 1000.0 / dt
     freqs = np.linspace(float(freq_min), float(freq_max), int(n_freqs))
 
@@ -1590,10 +1596,14 @@ def construct_source_tensor(
     """
     if mode == "total_membrane_current_proxy":
         if total_membrane_current is None:
-            raise ValueError("total_membrane_current is required for total_membrane_current_proxy")
+            raise ValueError(
+                f"total_membrane_current={total_membrane_current!r} is required for "
+                "mode='total_membrane_current_proxy'; pass a non-None array"
+            )
         if synaptic_current is not None:
             raise ValueError(
-                "Double-counting detected: total_membrane_current_proxy already includes synaptic_current"
+                "Double-counting detected: mode='total_membrane_current_proxy' already includes "
+                "synaptic_current; omit synaptic_current or use mode='decomposed_cap_ion_plus_synaptic_proxy'"
             )
         native = jnp.asarray(total_membrane_current)
         source = native * jnp.asarray(scale, dtype=native.dtype)
@@ -1601,7 +1611,8 @@ def construct_source_tensor(
     elif mode == "decomposed_cap_ion_plus_synaptic_proxy":
         if decomposed_cap_ion is None or synaptic_current is None:
             raise ValueError(
-                "decomposed_cap_ion_plus_synaptic_proxy requires both decomposed_cap_ion and synaptic_current"
+                "mode='decomposed_cap_ion_plus_synaptic_proxy' requires both "
+                "decomposed_cap_ion and synaptic_current; pass both arrays"
             )
         cap_ion = jnp.asarray(decomposed_cap_ion)
         syn = jnp.asarray(synaptic_current)
@@ -1609,7 +1620,10 @@ def construct_source_tensor(
         source_mode = "decomposed_cap_ion_plus_synaptic_proxy"
     elif mode == "spike_proxy":
         if spike_proxy is None:
-            raise ValueError("spike_proxy is required for spike_proxy")
+            raise ValueError(
+                f"spike_proxy={spike_proxy!r} is required for mode='spike_proxy'; "
+                "pass a non-None array"
+            )
         native = jnp.asarray(spike_proxy)
         source = native * jnp.asarray(scale, dtype=native.dtype)
         source_mode = "spike_proxy"

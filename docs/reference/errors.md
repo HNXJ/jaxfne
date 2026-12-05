@@ -32,10 +32,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `non-finite value at {...}: {...}` |
 | `ValueError` | `non-JSON-safe value at {...}: {...}` |
-| `ValueError` | `total must be non-negative` |
-| `ValueError` | `fractions must not be empty` |
-| `ValueError` | `fractions must be finite and non-negative` |
-| `ValueError` | `fractions must have positive mass` |
+| `ValueError` | `network(n={...}) must be non-negative (>= 0); pass n >= 0` |
+| `ValueError` | `network(cell_types={...}) fractions must not be empty; pass at least one cell-type fraction such as ` |
+| `ValueError` | `network(cell_types={...}) fractions must be finite and non-negative (>= 0)` |
+| `ValueError` | `network(cell_types={...}) fractions must have positive total mass (> 0)` |
 | `ValueError` | `{...}: n_contacts must be >= 2 and an int; got {...}` |
 | `ValueError` | `{...}({...}={...}) is not realized: the implementation realizes {...} in {...} only` |
 | `ValueError` | `field(conductivity={...}): the Poisson diagnostic needs a finite conductivity > 0` |
@@ -580,13 +580,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `RuntimeConfig(synaptic_kernel={...}) is not realized on {...}: leave synaptic_kernel='exponential'` |
 | `ValueError` | `RuntimeConfig(vmap={...}) is not realized on {...}: seed-batch routes compile one lax.map batch dire` |
 | `ValueError` | `RuntimeConfig(jit=False) is not realized on {...}: seed-batch routes execute compiled jax.jit(lax.ma` |
+| `ValueError` | `{...} does not consume Simulation.seed (got {...}); {...}` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) is not realized on {...}: leave enable_hdp False` |
+| `ValueError` | `{...} does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `simulate_adex_seed_batch is only realized for emitter family 'adex'; got {...}` |
-| `ValueError` | `simulate_adex_seed_batch does not consume Simulation.seed (got {...}); per-member seeds ride poisson` |
-| `ValueError` | `RuntimeConfig(enable_hdp=True) is not realized on simulate_adex_seed_batch: leave enable_hdp False` |
-| `ValueError` | `simulate_adex_seed_batch does not realize Simulation.{...}; run serial simulate() instead` |
 | `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
 | `ValueError` | `simulate_lif_seed_batch is only realized for emitter family 'lif'; got {...}` |
-| `ValueError` | `simulate_lif_seed_batch does not consume Simulation.seed (got {...}); per-member seeds are the seeds` |
 | `ValueError` | `simulate_lif_seed_batch is not realized for local_inhibition resolution {...}; run event replay thro` |
 | `ValueError` | `simulate_lif_seed_batch needs a registered hdp_rule; got hdp_rule={...}` |
 | `ValueError` | `hdp_params keys {...} are not consumed on emitter family 'lif' (consumed: {...}); leave them unset` |
@@ -1063,7 +1062,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `surrogate_beta is realized in update_order='default' only; got {...}` |
 | `ValueError` | `update_order='net_m' hard-codes two 0.5 ms v half-steps per 1 ms step; dt_ms must be 1.0, got {...}` |
 | `ValueError` | `dt_ms must be positive, got {...}` |
-| `ValueError` | `edge delay_ms must be >= 0` |
+| `ValueError` | `edge delay_ms must be >= 0 (got min={...} at dt_ms={...}); pass non-negative delays in ms` |
 | `ValueError` | `edge delay_ms must be grid-aligned to dt_ms (delay_ms/dt_ms not integer within tolerance; dt_ms={...` |
 | `ValueError` | `delay_ms length {...} != n_edges {...}` |
 | `ValueError` | `unsupported EdgeList payload backend: {...}` |
@@ -1134,7 +1133,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `spikes_pre channel dim {...} != tau_ms length {...}` |
 | `ValueError` | `receptor_exponential synaptic_kernel has no finite-delay path; edges.delay_steps must be all zero (u` |
 | `ValueError` | `neurons_df is empty` |
-| `ValueError` | `n must be positive` |
+| `ValueError` | `IzhikevichEmitter(n={...}) must be positive (>= 1); pass n >= 1` |
 | `ValueError` | `W must have shape {...}, got {...}` |
 
 **`jaxfne/emitters_adex.py`**
@@ -1832,11 +1831,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `dt_ms must be finite and > 0; got {...}` |
 | `ValueError` | `spikes must be 2D [T, N]; got shape {...}` |
 | `ValueError` | `spikes must be non-empty; got shape {...}` |
-| `ValueError` | `spikes must be finite` |
+| `ValueError` | `spikes (shape={...}, dtype={...}) must be finite; remove NaN/Inf entries before projecting` |
 | `ValueError` | `dt_ms must be finite and > 0; got {...}` |
 | `ValueError` | `x and y must have equal length; got {...} vs {...}` |
 | `ValueError` | `need at least 8 samples for spectra; got {...}` |
-| `ValueError` | `x and y must be finite` |
+| `ValueError` | `cross_area_coherence inputs x and y (len={...}) must be finite; remove NaN/Inf samples before comput` |
 | `ValueError` | `cross_area_coherence needs T >= 288 samples for 8 Welch segments of at least 64 samples; got T = {..` |
 | `ValueError` | `cross_area_coherence needs the Welch estimate; it failed ({...}: {...}), and a single periodogram ca` |
 | `ValueError` | `W must be 2D [C, N], got {...}` |
@@ -1848,10 +1847,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `tau_s length {...} does not match sources width {...}` |
 | `ValueError` | `order must be a positive integer, got {...}` |
 | `ValueError` | `tau_s must be strictly positive, got range [{...}, {...}]` |
-| `ValueError` | `total_membrane_current is required for total_membrane_current_proxy` |
-| `ValueError` | `Double-counting detected: total_membrane_current_proxy already includes synaptic_current` |
-| `ValueError` | `decomposed_cap_ion_plus_synaptic_proxy requires both decomposed_cap_ion and synaptic_current` |
-| `ValueError` | `spike_proxy is required for spike_proxy` |
+| `ValueError` | `total_membrane_current={...} is required for mode='total_membrane_current_proxy'; pass a non-None ar` |
+| `ValueError` | `Double-counting detected: mode='total_membrane_current_proxy' already includes synaptic_current; omi` |
+| `ValueError` | `mode='decomposed_cap_ion_plus_synaptic_proxy' requires both decomposed_cap_ion and synaptic_current;` |
+| `ValueError` | `spike_proxy={...} is required for mode='spike_proxy'; pass a non-None array` |
 | `ValueError` | `Double-counting detected: total_membrane_current_proxy + synaptic_current_proxy` |
 | `ValueError` | `Unsupported construct_source_tensor mode {...}. Valid modes: 'total_membrane_current_proxy', 'decomp` |
 
@@ -2329,7 +2328,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
-| `ValueError` | `Unknown synchrony method: {...}` |
+| `ValueError` | `Unknown synchrony method: method={...}; expected 'mean_pairwise_correlation' or 'variance'` |
 | `ValueError` | `relative_standard_error must lie in (0, 1); got {...}` |
 | `ValueError` | `null normalization requires at least {...} valid null samples to estimate sigma; {...} of {...} surv` |
 | `ValueError` | `null distribution is degenerate (sigma = {...}) over {...} valid samples, so the z-score is undefine` |
@@ -2345,6 +2344,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `Unknown optimizer={...}; expected one of 'AGSDR', 'GSDR', 'SDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPT` |
 | `ValueError` | `parameter_bounds must be non-empty dict` |
 | `ValueError` | `n_generations and n_population must be >= 1` |
 | `ValueError` | `parameter {...} needs a (lo, hi) or (lo, hi, scale) bound; got {...}` |
@@ -2948,7 +2948,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `[{...}, {...}] is not a whole number of dt={...} steps (P-028): the kernel would run {...} steps. Ad` |
 | `ValueError` | `Unknown solver_type: {...} (P-028). Use "dopri5", "tsit5", or None (default tsit5).` |
 | `ValueError` | `rtol/atol are not consumed by method='euler' (P-028): got rtol={...}, atol={...}. Use method='diffra` |
-| `ValueError` | `Unknown solver method: {...}` |
+| `ValueError` | `Unknown solver method: config.method={...}; expected 'euler' or 'diffrax'` |
 
 **`jaxfne/stimulus.py`**
 

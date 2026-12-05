@@ -17,12 +17,11 @@ as one pA there); Poisson ``value`` is always the rate in ``"Hz"``.
 
 from __future__ import annotations
 
-import math
 import numbers
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar as _is_finite_real, is_real_scalar
 
 
 _CONSTANT_UNITS = ("native_current", "pA")
@@ -43,13 +42,6 @@ _POISSON_WINDOW_KEYS = ("t_start_ms", "t_stop_ms")
 _POISSON_SCHEDULE_KEYS = frozenset(
     (*_POISSON_CURRENT_SCHEDULE_KEYS, *_POISSON_ADEX_SCHEDULE_KEYS, *_POISSON_WINDOW_KEYS)
 )
-
-
-def _is_finite_real(value: Any) -> bool:
-    return (
-        is_real_scalar(value)
-        and math.isfinite(float(value))
-    )
 
 
 @dataclass(frozen=True)

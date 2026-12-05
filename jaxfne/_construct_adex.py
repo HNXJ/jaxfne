@@ -24,7 +24,7 @@ import numpy as np
 
 from ._config import Configuration, _counts_from_fractions, edge_seed_from_metadata
 from ._model import Model
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar as _finite_real, is_real_scalar
 from .connectivity import compile_connection_rules, delay_steps_from_ms
 from .emitters_adex import AdExParams, _validate_source_feedback, make_adex_params
 from .emitters_adex import _PARAM_FIELDS as _ADEX_PARAM_FIELDS
@@ -129,10 +129,6 @@ def _auto_as_edge_list(values: Mapping[str, Any]) -> dict[str, Any]:
 
 _ABSENT = object()  # the default of a field that the default configuration does not carry
 _MAX_SHOWN = 120
-
-
-def _finite_real(value: Any) -> bool:
-    return is_real_scalar(value) and math.isfinite(value)
 
 
 def _matches(pattern: tuple, path: tuple) -> bool:
@@ -991,18 +987,12 @@ def _rule_delay_steps_allow_zero(name: str, delay_ms: float, dt_ms: float) -> in
     raise. The caller admits 0 only on a rule declaring ``intra_step_rounds``.
     """
     try:
-        return int(delay_steps_from_ms(delay_ms, dt_ms))
+        return int(delay_steps_from_ms(delay_ms, dt_ms, allow_zero=True))
     except ValueError as exc:
-        try:
-            ms = float(delay_ms)
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"connections(name={name!r}) delay_ms={delay_ms} is not realized: "
-                "it takes a finite number in ms >= 0"
-            ) from exc
-        if math.isfinite(ms) and ms >= 0.0:
-            return 0
-        raise
+        raise ValueError(
+            f"connections(name={name!r}) delay_ms={delay_ms} is not realized: "
+            "it takes a finite number in ms >= 0"
+        ) from exc
 
 
 def _adex_edge_step_split(

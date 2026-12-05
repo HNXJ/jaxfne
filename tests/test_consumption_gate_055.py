@@ -894,3 +894,89 @@ def test_homeostatic_ei_route_accepts_unspecified_connectivity_mode():
         _hei_base().update_metadata(connectivity_mode="unspecified")).static["n_contacts"] == 16
     with pytest.raises(ValueError, match="not realized"):
         jtfne.construct(_hei_base().update_metadata(connectivity_mode="explicit"))
+
+
+def test_runtime_report_consumes_explicit_x64_enabled_flag():
+    """E02: RuntimeConfig.runtime_report() honors explicit x64_enabled=False even if x64 is active."""
+    rt_false = RuntimeConfig(x64_enabled=False)
+    assert rt_false.runtime_report()["x64_enabled"] is False
+
+
+def test_e02_configuration_and_neuronal_tensor_dataclass_field_completeness():
+    """E02: Every dataclass field on Configuration and NeuronalTensor types is accounted for."""
+    from jaxfne import neuronal_tensor as nt
+
+    assert {f.name for f in dataclasses.fields(jtfne.Configuration)} == {
+        "networks", "emitters", "fields", "probes", "metadata",
+    }
+    expected_nt_fields = {
+        nt.BackgroundNoise: {"rate_hz", "amplitude", "seed", "target"},
+        nt.Geometry3D: {"distribution", "x_range", "y_range", "z_range", "value_tag"},
+        nt.NeuronType: {"name", "relative_size", "fraction", "value_tag", "emitter", "emitter_params", "drive"},
+        nt.Layer: {"name", "neuron_types", "geometry", "n_neurons"},
+        nt.StaticParams: {"g_mech", "reversal_potentials_mV", "dT_ms", "value_tag"},
+        nt.PlasticParams: {"w_mech", "H", "value_tag", "w_std"},
+        nt.InterConnection: {
+            "source_layer", "source_neuron_type", "target_layer", "target_neuron_type",
+            "mechanism", "static", "plastic", "delay_ms", "conduction_velocity_m_per_s",
+            "length_unit", "spatial_sigma", "spatial_radius", "max_in_degree", "in_degree",
+            "allow_self", "sampling", "footprint", "weight_sharing", "local_inhibition",
+        },
+        nt.Pose3D: {"plane", "rotation_deg", "translation", "value_tag"},
+        nt.Area: {"name", "layers", "inter_connections", "pose", "connectivity_mode"},
+        nt.AreaConnection: {
+            "source_area", "source_layer", "source_neuron_type",
+            "target_area", "target_layer", "target_neuron_type",
+            "mechanism", "static", "plastic", "delay_ms", "conduction_velocity_m_per_s",
+            "length_unit", "probability", "spatial_sigma", "spatial_radius",
+            "max_in_degree", "in_degree", "allow_self", "sampling", "footprint",
+            "weight_sharing", "local_inhibition", "delay_std_ms",
+        },
+        nt.W0Provenance: {"origin", "parent_digest", "run_manifest_sha", "n_steps", "code_sha"},
+        nt.TrainedW0: {"pre", "post", "w", "dtype"},
+        nt.NeuronalTensor: {
+            "areas", "area_connections", "name", "connectivity_mode",
+            "provenance", "w0_provenance", "trained_w0", "baseline_drive", "background_noise",
+        },
+    }
+    for cls, expected in expected_nt_fields.items():
+        actual = {f.name for f in dataclasses.fields(cls)}
+        assert actual == expected, f"{cls.__name__} fields changed: {actual ^ expected}"
+
+
+@pytest.mark.parametrize("family", ["adex", "lif", "hh", "rate", "homeostatic_ei"])
+def test_e02_cross_family_duration_and_seed_consumption(family):
+    """E02: Every supported emitter family consumes duration_ms on simulate()."""
+    from jaxfne.neuronal_tensor import make_minimal_ei_tensor
+
+    if family == "adex":
+        m = jtfne.construct(
+            _C().network(name="V1", n=8, cell_types={"E": 0.8, "PV": 0.2})
+            .emitter(family="adex", adex_decay="exp", adex_step_order="brian2")
+        )
+    elif family == "hh":
+        m = jtfne.construct(
+            _C().network(name="V1", kind="cortical_column", n=6, cell_types={"E": 0.8, "Ig": 0.2})
+            .mechanisms(name="exc", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+            .connections(name="e_e", source={"cell_type": "E"}, target={"cell_type": "E"}, probability=0.5, weight=0.1, mechanism="exc")
+            .emitter(family="hh").probe(name="p")
+        )
+    elif family == "homeostatic_ei":
+        m = jtfne.construct(_hei_base())
+    else:
+        m1 = jtfne.construct(
+            make_minimal_ei_tensor(),
+            jtfne.RuntimeConfiguration(emitter=family, duration_ms=5.0, dt_ms=0.5, seed=0),
+        )
+        m2 = jtfne.construct(
+            make_minimal_ei_tensor(),
+            jtfne.RuntimeConfiguration(emitter=family, duration_ms=10.0, dt_ms=0.5, seed=0),
+        )
+        assert jtfne.simulate(m1).spikes.shape[0] != jtfne.simulate(m2).spikes.shape[0], (
+            f"{family}: duration_ms not consumed"
+        )
+        return
+    s1 = m.simulate(jtfne.Simulation(duration_ms=5.0, dt_ms=0.1, seed=0))
+    s2 = m.simulate(jtfne.Simulation(duration_ms=10.0, dt_ms=0.1, seed=0))
+    assert s1.spikes.shape[0] != s2.spikes.shape[0], f"{family}: duration_ms not consumed"
+

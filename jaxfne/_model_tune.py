@@ -149,12 +149,11 @@ def _candidate_state_evidence(model: "Model", state_diagnostics: Any) -> dict[st
 
 
 CANDIDATE_BATCH_STATUS = (
-    "serial_only: candidate evaluations stay serial. The scalar black-box loop proposes a "
-    "fixed candidate list up front, but each evaluation builds a distinct candidate model "
-    "(different compiled edges/emitter arrays) and no route exposes a vmapped multi-model "
-    "path, so batching would change serial numerics; the generational AGSDR loop is adaptive "
-    "across generations (each generation reads prior scores), so only the independent inner "
-    "evaluations within one generation could batch, and they stay serial for the same reason."
+    "opt_in_vmap_scalar: scalar black-box sweeps on eligible fixed-topology dense "
+    "Izhikevich routes (source_scale, drive_gain, synaptic_gain, gAMPA) support "
+    "batch_candidates=True via jax.vmap; default stays serial, ineligible routes "
+    "(edge_list, external drives, ablations) fall back to serial, and the generational "
+    "AGSDR loop is adaptive across generations so it stays serial."
 )
 
 
@@ -175,6 +174,7 @@ def tune(
     population_size: Optional[int] = None,
     # New plural form for public API
     objectives: Optional["Objective"] = None,
+    batch_candidates: bool = False,
 ) -> "TuneResult":
     """Run black-box tuning loop (single or multi-parameter).
 
@@ -480,6 +480,22 @@ def tune(
         seed=int(seed),
         bounds=(float(bounds[0]), float(bounds[1])),
     )
+    batched_signals = None
+    candidate_batch_mode = "serial"
+    if batch_candidates:
+        from ._model_simulate import _simulate_scalar_candidate_batch
+
+        candidate_seeds = [_candidate_sim_seed(int(seed), 0, idx) for idx in range(len(candidates))]
+        batched_signals = _simulate_scalar_candidate_batch(
+            self,
+            sim,
+            parameter,
+            [float(c) for c in candidates],
+            candidate_seeds,
+        )
+        candidate_batch_mode = (
+            "jax_vmap" if batched_signals is not None else "serial_fallback_ineligible"
+        )
     best_model: Model = self
     best_loss: Optional[float] = None
     best_value: Optional[float] = None
@@ -487,9 +503,12 @@ def tune(
     warnings: list[str] = []
     for idx, candidate_value in enumerate(candidates):
         candidate_model = _model_with_scalar_parameter(self, parameter, float(candidate_value))
-        candidate_signals = candidate_model.simulate(
-            sim.with_seed(_candidate_sim_seed(int(seed), 0, idx))
-        )
+        if batched_signals is not None:
+            candidate_signals = batched_signals[idx]
+        else:
+            candidate_signals = candidate_model.simulate(
+                sim.with_seed(_candidate_sim_seed(int(seed), 0, idx))
+            )
         candidate_report = candidate_model.evaluate(candidate_signals, objective, strict=strict)
         score = candidate_report.get("total_loss")
         gates_pass = bool(candidate_report.get("all_gates_pass", False))
@@ -546,6 +565,7 @@ def tune(
         "score_variance": score_variance,
         "n_unique_scores": n_unique_scores,
         "tuning_path": "scalar_black_box",
+        "candidate_batch_mode": candidate_batch_mode,
         "candidate_history": history,
         "warnings": warnings
         + [

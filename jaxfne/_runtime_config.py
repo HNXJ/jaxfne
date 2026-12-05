@@ -347,7 +347,11 @@ class RuntimeConfig:
             "jit_policy": policy,
             "vmap": bool(self.vmap),
             "precision": self.precision,
-            "x64_enabled": bool(jax.config.read("jax_enable_x64")),
+            "x64_enabled": (
+                bool(self.x64_enabled)
+                if self.x64_enabled is not None
+                else bool(jax.config.read("jax_enable_x64"))
+            ),
             "seed": int(self.seed),
             "n_steps": int(self.n_steps),
             "recurrent_backend": self.recurrent_backend,
@@ -427,6 +431,11 @@ def refuse_float64_without_x64(dtype) -> None:
 def is_real_scalar(value) -> bool:
     """True for a real number that is not a bool."""
     return isinstance(value, numbers.Real) and not isinstance(value, bool)
+
+
+def is_finite_real_scalar(value) -> bool:
+    """True for a finite real number that is not a bool."""
+    return is_real_scalar(value) and math.isfinite(float(value))
 
 
 def _jaxlib_version() -> str:

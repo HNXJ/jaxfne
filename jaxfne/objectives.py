@@ -272,7 +272,10 @@ def compute_synchrony_metric(
         return float(np.clip(variance_coeff, 0.0, 1.0))
 
     else:
-        raise ValueError(f"Unknown synchrony method: {method}")
+        raise ValueError(
+            f"Unknown synchrony method: method={method!r}; "
+            "expected 'mean_pairwise_correlation' or 'variance'"
+        )
 
 
 # sigma_hat is undefined below two samples; this is a mathematical floor, not a policy.

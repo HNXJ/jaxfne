@@ -795,7 +795,10 @@ def edge_delay_steps_from_ms(
         raise ValueError(f"dt_ms must be positive, got {dt_ms}")
     arr = np.asarray(delay_ms, dtype=np.float64)
     if np.any(arr < 0.0):
-        raise ValueError("edge delay_ms must be >= 0")
+        raise ValueError(
+            f"edge delay_ms must be >= 0 (got min={float(np.min(arr))!r} at dt_ms={dt_ms}); "
+            "pass non-negative delays in ms"
+        )
     steps = arr / float(dt_ms)
     rounded = np.rint(steps)
     if not np.allclose(steps, rounded, rtol=0.0, atol=1e-9):
@@ -5099,7 +5102,9 @@ class IzhikevichEmitter(Emitter):
     ):
         self.n = int(n if n is not None else (n_neurons if n_neurons is not None else 1))
         if self.n <= 0:
-            raise ValueError("n must be positive")
+            raise ValueError(
+                f"IzhikevichEmitter(n={self.n!r}) must be positive (>= 1); pass n >= 1"
+            )
         self.dtype = dtype
         self.params = izhikevich_eig_params(
             self.n,
@@ -5168,7 +5173,8 @@ class GLIFEmitter(Emitter):
     def __init__(self, *args, **kwargs):
         raise NotImplementedError(
             "GLIFEmitter is an intentional placeholder with no dynamics "
-            "implemented; it cannot be constructed"
+            "implemented; it cannot be constructed. Use NeuronalTensor with "
+            "RuntimeConfiguration(emitter='lif') instead"
         )
 
 
@@ -5183,7 +5189,8 @@ class LIFEmitter(Emitter):
     def __init__(self, *args, **kwargs):
         raise NotImplementedError(
             "LIFEmitter is an intentional placeholder with no dynamics "
-            "implemented; it cannot be constructed"
+            "implemented; it cannot be constructed. Use NeuronalTensor with "
+            "RuntimeConfiguration(emitter='lif') instead"
         )
 
 

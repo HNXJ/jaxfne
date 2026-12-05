@@ -1652,28 +1652,45 @@ def simulate_laminar_trials(
         area_positions.append(jnp.asarray(pos))
 
     field_diagnostics = None
-    for trial in range(n_trials):
-        key = jax.random.PRNGKey(int(cfg.seed) + int(seed_offset) + trial)
+    trial_keys = jnp.stack(
+        [jax.random.PRNGKey(int(cfg.seed) + int(seed_offset) + trial) for trial in range(n_trials)]
+    )
+
+    def _one_trial(key: jax.Array):
         v, spk, src, _final = simulate_edge_recurrent_izhikevich(
             params, edges, n_steps, cfg.dt_ms, key,
             dtype=cfg.dtype, drive_schedule=drive_sched_j, silence_mask=silence_j,
             noise_scale=noise_scale_j,
         )
-        voltage_mV[trial] = np.asarray(v)
-        spikes[trial] = np.asarray(spk) > 0.5
-        src = np.asarray(src)
-        source_native[trial] = src
-        for ai, idx in enumerate(area_indices):
-            if idx.size == 0:
-                continue
-            field = project_laminar_sources(
-                jnp.asarray(src[:, idx]), area_positions[ai],
+        return v, spk, src
+
+    run_trials = jax.jit(lambda ks: jax.lax.map(_one_trial, ks))
+    v_all, spk_all, src_all = run_trials(trial_keys)
+    voltage_mV[:] = np.asarray(v_all)
+    spikes[:] = np.asarray(spk_all) > 0.5
+    src_np = np.asarray(src_all)
+    source_native[:] = src_np
+
+    @jax.jit
+    def _project_area_batch(src_area_batch: jax.Array, pos: jax.Array):
+        return jax.vmap(
+            lambda s: (
+                lambda f: (f.lfp_proxy, f.csd_proxy)
+            )(project_laminar_sources(s, pos, n_contacts=cfg.n_contacts, dtype=cfg.dtype))
+        )(src_area_batch)
+
+    for ai, idx in enumerate(area_indices):
+        if idx.size == 0:
+            continue
+        src_sub = jnp.asarray(src_np[:, :, idx])
+        lfp_b, csd_b = _project_area_batch(src_sub, area_positions[ai])
+        lfp_contacts[:, ai] = np.asarray(lfp_b)
+        csd_contacts[:, ai] = np.asarray(csd_b)
+        if field_diagnostics is None:
+            field_diagnostics = project_laminar_sources(
+                jnp.asarray(src_np[0][:, idx]), area_positions[ai],
                 n_contacts=cfg.n_contacts, dtype=cfg.dtype,
-            )
-            lfp_contacts[trial, ai] = np.asarray(field.lfp_proxy)
-            csd_contacts[trial, ai] = np.asarray(field.csd_proxy)
-            if field_diagnostics is None:
-                field_diagnostics = field.diagnostics
+            ).diagnostics
 
     # Contact depths in meters (leadfield uses relative [0,1]; map for plotting).
     contact_depths_m = np.linspace(0.0, cfg.cz_m, cfg.n_contacts)
