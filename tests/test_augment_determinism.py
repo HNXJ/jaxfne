@@ -111,3 +111,63 @@ def test_record_k_v_field_follows_the_seed_and_the_digest():
     assert rec_a.k_v != rec_b.k_v
     assert rec_a.spec_digest != rec_b.spec_digest
     assert rec_a == rec_a_again
+
+
+def test_large_multi_area_jitter_determinism_and_bounds():
+    """T-R28: Jitter reader on a larger multi-area tensor (N=240, 12 connections)."""
+    areas = []
+    for area_name in ("V1", "V4", "PFC"):
+        layers = [
+            nt.Layer(
+                name=lname,
+                n_neurons=40,
+                neuron_types=[nt.NeuronType.make("E"), nt.NeuronType.make("PV")],
+            )
+            for lname in ("L2/3", "L4")
+        ]
+        conns = []
+        for src in ("L2/3", "L4"):
+            for dst in ("L2/3", "L4"):
+                conns.append(
+                    nt.InterConnection(
+                        source_layer=src,
+                        source_neuron_type="E",
+                        target_layer=dst,
+                        target_neuron_type="PV" if dst == "L4" else "E",
+                        mechanism="AMPA",
+                        static=nt.StaticParams(g_mech={"AMPA": 1.2}, dT_ms=2.0),
+                        plastic=nt.PlasticParams(w_mech=1.8, H=0.4),
+                        delay_ms=1.5,
+                    )
+                )
+        areas.append(nt.Area(name=area_name, layers=layers, inter_connections=conns))
+    big = nt.NeuronalTensor(areas=areas, name="large_jitter_probe")
+    assert sum(layer.n_neurons for area in big.areas for layer in area.layers) == 240
+    assert sum(len(area.inter_connections) for area in big.areas) == 12
+
+    spec_a = AugmentationSpec(
+        transforms=[
+            ThetaC(delay_jitter=0.15),
+            ThetaX(g_jitter=0.1, tau_jitter=0.05),
+            W0(jitter=0.2),
+            H0(jitter=0.25),
+        ],
+        k_v=101,
+    )
+    spec_b = AugmentationSpec(transforms=spec_a.transforms, k_v=102)
+    out_a1, rec_a1 = augment(big, spec_a)
+    out_a2, rec_a2 = augment(big, spec_a)
+    out_b, rec_b = augment(big, spec_b)
+
+    assert len(rec_a1.changes) >= 48  # 12 connections * 4+ jittered fields
+    assert out_a1.to_dict() == out_a2.to_dict()
+    assert rec_a1 == rec_a2
+    assert out_b.to_dict() != out_a1.to_dict()
+    assert rec_b.changes != rec_a1.changes
+    assert rec_a1.jitters == (
+        ("ThetaC.delay", 0.15),
+        ("ThetaX.g", 0.1),
+        ("ThetaX.tau", 0.05),
+        ("W0.jitter", 0.2),
+        ("H0.jitter", 0.25),
+    )

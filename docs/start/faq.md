@@ -51,6 +51,22 @@ A: Yes. Implement the emitter interface and pass outputs as JAX arrays. See [Emi
 
 A: Check JAX device availability with `jax.devices()`. jaxfne is CPU-safe by default. If using GPU, verify CUDA/GPU setup via JAX documentation.
 
+**Q: How do I enable `float64` without hitting an `x64` error?**
+
+A: Call `jtfne.enable_x64()` (or set `JAX_ENABLE_X64=1`) **before** creating any JAX arrays, then pass `dtype="float64"`. Setting `x64_enabled=True` on `RuntimeConfig` alone does not enable `x64` and raises if `jax_enable_x64` is `False`.
+
+**Q: Why does `recompilation_guard` warn or raise?**
+
+A: `RuntimeConfig(recompilation_guard="warning" | "exception" | "off")` flags repeated JIT compilations for distinct shapes or static keys. Keep `(n_steps, n_units, batch)` fixed across repeated calls or pass `jit=True` with `Model.simulate_batch` / `Model.tune(..., batch_candidates=True)`.
+
+**Q: Why did `delay_ms` fail grid alignment?**
+
+A: Edge delays must align to integer multiples of `dt_ms` (`delay_steps = round(delay_ms / dt_ms)`). Ensure `delay_ms` is an integer multiple of `dt_ms` (and note `Simulation().dt_ms` defaults to `0.05` while `RuntimeConfiguration().dt_ms` defaults to `0.1`).
+
+**Q: Which GPU regimes are qualified?**
+
+A: On RTX A4000 (JAX 0.10.2), Regime `D` (default TF32) gives `10.5x–58.7x` speedup at `N >= 1000`; Regime `HI` (`JAX_DEFAULT_MATMUL_PRECISION=highest`) preserves `0.36–0.92 s` speed; Regime `HF` (`highest` + `--xla_gpu_deterministic_ops=true`) removes scatter-add nondeterminism at `5.3x–9.3x` slowdown. See [Runtime API](../reference/api/core/runtime.md#gpu-regimes-performance-crossover).
+
 **Q: How do I reproduce results?**
 
 A: Use explicit PRNG seeds in simulations. jaxfne uses deterministic JAX operations; same seed → same trajectory.

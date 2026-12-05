@@ -66,3 +66,46 @@ Warehouse SHA-256 manifests: `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/SHA256SU
 - **Neon** (adversarial mathematical, numerical & architectural review — `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/neon_0512_review.md`): Initial `VERDICT: BLOCKING` identified 3 critical defects (`B1` naive non-recursive Higham bounds & missing shared-noise Izhikevich probe; `B2` 7+ incompatible `ADEX_CONSUMED` features & missing `P-069` guard in `E5`; `B3` invalid `jax.lax.mul` FMA & traced `dt` `R-FOLD` mechanisms) plus `S1–S4` & `N1–N3`. **All resolved cleanly prior to owner handoff:** `bound_probe_v2.json` verified on live RTX A4000 (confirming `B1` depolarized `L_v=4.697` margin growth); 10-item fail-closed `E5` refusal matrix, LIF scan-hoisted `expm1` & `tau_m`/`dt` guards, `_last_hdp_diag` schema alignment, XLA-valid `G2` (`diagnostics.py:19-30`), pre-declared `G3` TOST/McNemar test, and matched-regime `G4` incorporated across the contract, GPU audit, and this packet.
 - **Sonnet** (independent evidence evaluation — `/mnt/f/warehouse/jaxfne/gpu_0512_baseline/sonnet_0512_review.md`): Initial `VERDICT: REVISE` identified `HNXJ/jomission` remote `dev@6aab7f4e` (vs local `_jomission_clone_2` `a37f1641`), `76` skip breakdown (`21` CPU-pin + `55` env/artifact), `T-90` / `task-gpunondet` retained lines in `todo_stack.md`, and JSON vs analytical Higham table distinctions. **All resolved cleanly.**
 - *(Checkpoint 2 alternates roles: Sonnet takes adversarial closeout criticism and Neon takes independent evidence evaluation once authorized `0.5.12` implementation finishes.)*
+
+---
+
+## 6. Remaining Owner-Reserved Rulings (`B-2026-12-03-9`)
+
+### 6.1 `pynwb_compat.py` Public-API Exposure Audit (`fact_stack.md:43`)
+
+| Surface | Status (`0.5.12`) | Evidence |
+|---|---|---|
+| Root package (`jaxfne.__all__`) | **Absent & blocked** | `tests/test_public_surface_contract_v0413.py:264-279` (`_UNDECLARED_ROOT_STUBS`), `tests/test_pynwb_compat.py:51-52` |
+| Submodule import (`from jaxfne import pynwb_compat`) | **Active** | `jaxfne/pynwb_compat.py:1-97` (`write_nwb`, `read_nwb`) |
+| Optional extra (`pip install 'jaxfne[jnwb]'`) | **Documented** | `pyproject.toml:66-68` (Python 3.11 `pynwb>=3.1` fallback) & `docs/reference/references.md:107` |
+| Internal / downstream callers | **`0` callers** | `0` imports in `jaxfne/`, `jomission`, `jnwb`; only `tests/test_pynwb_compat.py`, `tests/test_jnwb_view.py:11,374,389`, `tests/test_compare_pytest_junit.py:63` |
+
+| ID | Question | Options (Ranked) | Pick & Consequences |
+|---|---|---|---|
+| **E5-NWB** | Disposition of `jaxfne/pynwb_compat.py` | **(A — Recommended)** Deprecate in `0.5.12` (emit `DeprecationWarning` pointing to `jnwb` / `jaxfne.jnwb_view`), preserve `[jnwb]` Python 3.11 tests, and remove in `0.6.0`.<br>**(B)** Delete immediately in `0.5.12` (breaks Python 3.11 `[jnwb]` shim & requires updating `pyproject.toml:67`, `references.md:107`, and 3 tests).<br>**(C)** Keep indefinitely. | **Pick A.** Respects semantic versioning on a documented `[jnwb]` submodule shim while signalling `0.6.0` removal cleanly. |
+
+### 6.2 `B05` `HF`/`HI` Coverage Contract Reconciliation (`G4-REC`)
+
+| ID | Question | Options (Ranked) | Pick & Consequences |
+|---|---|---|---|
+| **G4-REC** | Reconcile `G4` Pick A (`132` GPU cells in `D` + matched `HI`/`HF`) against executed `132 D + 26 HF + 3 HI` (`GPU_B05_SUMMARY.md §5`) | **(A — Recommended)** Accept `132 D + 26 HF + 3 HI` as closing `G4` (deterministic scatter serialization in `HF` causes `5.29x–9.30x` slowdown and `M1_N10000_f64` exceeded `17 min`).<br>**(B)** Also run all `132` cells in fast `Regime HI` (`highest`, default ops, `0.36–0.92 s` per cell). | **Pick A.** Preserves exact regime separation without multi-hour `HF` redundancy; Pick B remains fast (~15 min) if full `132`-cell `highest`-matmul coverage is desired. |
+
+### 6.3 `S2` (`T-90` / `P-056`) Proposed `S08` Column Parameter Table (**PROPOSED — ZERO RUNS EXECUTED**)
+
+Derived strictly from `jaxfne/billeh2020.py`, `jaxfne/fields/hagen2016_cells.py`, `artifacts/etudes/papers/potjans2014/potjans2014_api.py:59-68`, and `artifacts/programme/design/capabilities/p056_diagnostic_spec_v1.md`:
+
+- **Column scale & population map (`N = 4,000`, Potjans 2014 Table 5 proportions, `total = 77,169`):**
+
+| Hagen Pop (`8`) | Billeh Populations (`17`) | AdEx Class (`E, PV, SOM`) | Proposed `N` (`4,000`) | Soma Layer Midpoint (`um`, `hagen2016_cells.py`) |
+|---|---|---|---:|---:|
+| `L23E` | `e2` | `E` | `1,073` | `334.4` (`L2/3`: `81.6–587.1`) |
+| `L23I` | `i1H`, `i2P`, `i2S`, `i2H` | `PV` (`i2P`), `SOM` (`i1H,i2S,i2H`) | `302` | `334.4` (`i1H` merged into `L2/3I`) |
+| `L4E` | `e4` | `E` | `1,136` | `754.7` (`L4`: `587.1–922.2`) |
+| `L4I` | `i4P`, `i4S`, `i4H` | `PV` (`i4P`), `SOM` (`i4S,i4H`) | `284` | `754.7` |
+| `L5E` | `e5` | `E` | `251` | `1,046.1` (`L5`: `922.2–1,170.0`) |
+| `L5I` | `i5P`, `i5S`, `i5H` | `PV` (`i5P`), `SOM` (`i5S,i5H`) | `55` | `1,046.1` |
+| `L6E` | `e6` | `E` | `746` | `1,330.9` (`L6`: `1,170.0–1,491.7`) |
+| `L6I` | `i6P`, `i6S`, `i6H` | `PV` (`i6P`), `SOM` (`i6S,i6H`) | `153` | `1,330.9` |
+
+- **Synaptic depth placement (`p056_diagnostic_spec_v1.md:58` guard):** Place excitatory `E -> E` apical synapses within `[81.6, 587.1] um` (`L2/3`), basal/somatic `E -> I` and `I -> E/I` within `[layer_lo, min(layer_hi, 1491.7)] um` (explicitly clamping `L6E` below `1491.7 um` to prevent the `7.5%` white-matter overshoot cancellation defect).
+- **Proposed baseline weights, drives & criterion:** `w_E = 1.0 nS` (scaled by `billeh2020.connection_probability`), `w_I = 3.0 nS` (Vogels 2011 iSTDP plastic on `I -> E`, `|w| in [0, 100] nS`), `tau_syn = (2.0, 5.0) ms`, `E_rev = (0.0, -80.0) mV`, `I_ext = 300.0 pA` baseline (or Potjans `k_ext` Poisson equivalent), `dt = 0.1 ms`, `12.0 s` (`2.0 s` settle + `10.0 s` Welch). **Deep alpha-beta threshold:** `R_L5 >= 0.05` or `R_L6 >= 0.05` with 8–25 Hz peak prominence above the 99th percentile of the per-population spike-time shuffle null. *(Awaiting Hamm's `S2` ruling before any run.)*

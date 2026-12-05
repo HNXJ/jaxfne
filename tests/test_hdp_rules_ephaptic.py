@@ -847,3 +847,71 @@ def test_r19_izhikevich_exogenous_replay_and_perturbation_contrast():
         lambda V, M_mat, alpha: _r19_izh_field(V, v0_vec, M_mat, alpha),
         I_base, I_pert, R19_IZH_ALPHA,
     )
+
+
+def test_r20_r21_lif_shared_variability_and_decoding_controls():
+    """A06 (T-94): R20 shared-variability & R21 Group-B decoding vs exogenous/null/shuffle."""
+    pos = np.zeros((20, 3), dtype=np.float64)
+    pos[:, 0] = np.arange(20, dtype=np.float64) * 5.0
+    pos_shuf = pos[np.random.default_rng(77).permutation(20)]
+    k_endog = ephaptic_kernel(pos, sigma=15.0, cutoff=30.0)
+    k_cut = ephaptic_kernel(pos, sigma=15.0, cutoff=1.0)
+    k_shuf = ephaptic_kernel(pos_shuf, sigma=15.0, cutoff=30.0)
+    M = _dense(k_endog, 20)
+    zoh_scale = -10.0 * float(np.expm1(-0.1 / 10.0))
+    none = np.zeros(0, dtype=np.int64)
+
+    def run_lif(I_ext, kern, alpha):
+        rp = None if kern is None else ephaptic_rule_params(kern, alpha=alpha, v_rest=0.0)
+        out = simulate_lif_edge(
+            make_lif_params(("simple",) * 20), n_steps=400, dt_ms=0.1,
+            edge_pre=none, edge_post=none, edge_weight=np.zeros(0), edge_delay_steps=none,
+            I_ext_pA=jnp.asarray(I_ext, dtype=jnp.float32), record_v=True,
+            hdp_rule=None if kern is None else EPHAPTIC_RULE_NAME, hdp_rule_params=rp,
+        )
+        return np.asarray(out["V_mV"], dtype=np.float64), np.asarray(out["spikes"], dtype=np.float64)
+
+    # R20: V_m correlation contrast on 4 seeds (endogenous vs alpha=0/cutoff nulls)
+    I0 = 0.16 + np.random.default_rng(1000).normal(0.0, 0.08, size=(400, 20))
+    V0, _ = run_lif(I0, k_endog, 0.25)
+    phi_frozen = np.zeros_like(V0)
+    phi_frozen[1:] = (zoh_scale * 0.25) * V0[:-1] @ M.T
+
+    def mean_vm_corr(V):
+        C = np.corrcoef(V, rowvar=False)
+        return float(np.mean(C[np.triu_indices(20, k=1)]))
+
+    c_endog, c_null, c_cut = [], [], []
+    for s in range(4):
+        I_t = 0.16 + np.random.default_rng(1000 + s).normal(0.0, 0.08, size=(400, 20))
+        c_endog.append(mean_vm_corr(run_lif(I_t, k_endog, 0.25)[0]))
+        c_null.append(mean_vm_corr(run_lif(I_t, k_endog, 0.0)[0]))
+        c_cut.append(mean_vm_corr(run_lif(I_t, k_cut, 0.25)[0]))
+    assert np.allclose(c_null, c_cut, rtol=1e-6)
+    assert abs(float(np.mean(c_endog)) - float(np.mean(c_null))) > 0.2
+
+    # R21: Decoding stimulus from unstimulated Group B (10..19) across 10 seeds/class
+    def loo_acc(kern, alpha, add_frozen=False):
+        feats, ys = [], []
+        for cls in (0, 1):
+            for s in range(10):
+                I_t = 0.16 + np.random.default_rng(2000 + 100 * cls + s).normal(0.0, 0.04, size=(400, 20))
+                I_t[:, :10] += 0.06 if cls == 1 else -0.06
+                if add_frozen:
+                    I_t = I_t + phi_frozen
+                _, spk = run_lif(I_t, kern, alpha)
+                feats.append(spk[:, 10:].sum(axis=0))
+                ys.append(cls)
+        X, y = np.stack(feats), np.asarray(ys)
+        preds = [
+            1 if abs(X[i].mean() - X[(y == 1) & (np.arange(len(y)) != i)].mean())
+            < abs(X[i].mean() - X[(y == 0) & (np.arange(len(y)) != i)].mean()) else 0
+            for i in range(len(y))
+        ]
+        return float(np.mean(np.asarray(preds) == y))
+
+    assert loo_acc(k_endog, 0.25) > 0.6
+    assert loo_acc(k_endog, 0.0, add_frozen=True) == 0.5
+    assert loo_acc(k_endog, 0.0) == 0.5
+    assert loo_acc(k_cut, 0.25) == 0.5
+    assert loo_acc(k_shuf, 0.25) >= loo_acc(k_endog, 0.25)

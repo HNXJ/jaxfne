@@ -19,14 +19,19 @@ The Izhikevich neuron model is a phenomenological spiking model with two state v
 
 `Configuration.set_emitter(family="izhikevich", preset="cortical_eig")` is a thin chainable
 wrapper over `Configuration.emitter(**kwargs)`; it records `family`/`preset` as metadata on
-the config (`jaxfne/_config.py:860`). At build time, `"izhikevich"` and `"homeostatic_ei"`
-are the two supported families (`_SUPPORTED_EMITTER_FAMILIES`, `jaxfne/_construct_core.py:389`
-— see the `homeostatic_ei` section below for the second family); other family
-strings raise. `preset` is a
-free-form string tag; `emitters.py` has no dedicated per-preset dynamics table. Per-neuron
-behavior differences come from **reduced-class label** (`E/PV/SST/VIP/Inl/Ing`-like), rather than
-from `preset`. Treat `preset="cortical_eig"` as the conventional default tag, rather than a switch between
-named dynamical regimes.
+the config (`jaxfne/_config.py:860`). Across `Configuration` and `NeuronalTensor` (`RuntimeConfiguration`),
+six emitter families are supported:
+
+| Family | Entry route | Membrane / rate equation & units |
+|---|---|---|
+| `"izhikevich"` | `Configuration` / `NeuronalTensor` | `dv/dt = 0.04*v^2 + 5*v + 140 - u + I` (default `E`/`PV`/`SST`), or class-1 `0.04*v^2 + 4.1*v + 108 - u + I` (`VIP`/`I`, rheobase `2.25`); `du/dt = a*(b*v - u)`; uncalibrated internal units (`v >= 30 -> c, u += d`); `drive_bias` in `mV/ms` |
+| `"homeostatic_ei"` | `Configuration` | Izhikevich scaffold with homeostatic activity-trace scaling (`_construct_core.py`) |
+| `"adex"` | `Configuration(emitter="adex")` / `NeuronalTensor(emitter="adex")` | `C_pF * dV/dt = gL*(EL - V) + gL*Delta*exp((V - VT)/Delta) - w + I_pA` (`V` in `mV`, `w`/`I_pA` in `pA`, `C_pF` in `pF`; `pA/pF = mV/ms`); HDP `drive_bias` enters as `I_bias_pA = C_pF * b` |
+| `"lif"` | `NeuronalTensor(emitter="lif")` | Exponential-decay LIF (`V*exp(-dt/tau_m)`), synaptic current filter `tau_syn_ms`, ZOH HDP `drive_bias` injection `-tau_m * expm1(-dt/tau_m) * b` (`mV/ms` -> `mV`) |
+| `"hh"` | `Configuration(emitter="hh")` / `NeuronalTensor(emitter="hh")` | Hodgkin-Huxley split step: exact exponential-Euler gates `(m, h, n)` + backward-Euler voltage `(v + dt*c_tot/Cm) / (1 + dt*g_tot/Cm)` (`mV`, `mS/cm^2`, `uF/cm^2`, `EL = -54.3 mV`) |
+| `"rate"` | `NeuronalTensor(emitter="rate")` | Wilson-Cowan / Mejias rate unit `tau_ms * dr/dt = -r + phi(I_rec + I_ext) + noise`, `phi(0)=1` (`threshold_linear`, `sigmoid`, `x_over_one_minus_exp`) |
+
+`preset` is a free-form string tag on `"izhikevich"`; per-neuron behavior differences come from **reduced-class label** (`E/PV/SST/VIP/Inl/Ing`-like), rather than from `preset`. Treat `preset="cortical_eig"` as the conventional default tag, rather than a switch between named dynamical regimes.
 
 ### State Variables
 

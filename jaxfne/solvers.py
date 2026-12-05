@@ -192,7 +192,8 @@ def solve_volume_conductor_experimental(*args, **kwargs):
         Always raises NotImplementedError. Requires boundary/gauge/residual/convergence validation.
     """
     raise NotImplementedError(
-        "experimental solver skeleton: requires boundary/gauge/residual/convergence validation"
+        "experimental solver skeleton: requires boundary/gauge/residual/convergence validation. "
+        "Fix: use jaxfne.fields.proxy or jaxfne.compute_fields(model, signals) for laminar proxy readouts."
     )
 
 

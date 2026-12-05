@@ -12,11 +12,12 @@ The runtime module provides configuration objects for controlling JAX execution 
 
 ```python
 jaxfne.RuntimeConfig(
-    backend="auto", dtype="float32", jit=False, vmap=False,
+    backend="auto", dtype="float32", jit="auto", vmap=False,
     precision="default", seed=0, n_steps=0, recurrent_backend="auto",
     edge_delivery="all_edges", synaptic_kernel="exponential", recompilation_guard="warning",
     enable_homeostasis=False, homeostasis_params={...},
     enable_hdp=False, hdp_params={...},
+    surrogate=None,
     device_type=None, dtype_primary=None, x64_enabled=None,
 )
 ```
@@ -29,8 +30,8 @@ requested and actual dtype policy.
 ### Fields
 
 - `backend` (str): `"auto"` | `"cpu"` | `"gpu"` | `"tpu"`
-- `dtype` (str): `"float32"` | `"float64"`
-- `jit` (bool | str): `True`/`False`/`"auto"`
+- `dtype` (str): `"float32"` | `"float64"` | `"bfloat16"` (`"bfloat16"` is storage-only: dynamics integrate in `"float32"` while `actual_dtype` and stored outputs report `"bfloat16"`)
+- `jit` (bool | str): `"auto"` (default: enables JIT when `n_steps * n_units * batch > 50000`) | `True` | `False`
 - `vmap` (bool | str): `True`/`False`/`"auto"`; read by `simulate_batch`
 - `precision` (str): `"default"` only; any other value raises
 - `seed` (int): default `0`. `Simulation` owns the seed: a runtime nested in a
@@ -61,13 +62,19 @@ requested and actual dtype policy.
 - `enable_hdp` (bool): H-state-mediated adaptive dynamics within the HDP family, default `False`; mutually exclusive with `enable_homeostasis`
 - `hdp_params` (dict): compatibility transport for grouped H-state / H-dynamics / Theta-adaptation keys (see [Public surface contract](../../public_surface_contract.md) and `jaxfne.public_surface`). `K_HDP` nulls the weight-modulation term; `K_ctrl` restores H toward 1; population locality uses `h_state_locality="population"` (not MVC dispatch names).
 
+- `surrogate` (`SurrogateConfig | None`): default `None` (hard spike, zero off-diagonal gradient). Set `SurrogateConfig(method="sigmoid_beta", beta=...)` (`beta > 0` in `1/mV`) on the dense default-order Izhikevich route to route gradients through `W @ spikes` (forward trajectories remain bit-identical). Adds `W^T` in the backward graph (`+16%` compiled temporaries) and exhibits `10x–1000x` gradient norm growth for `T >= 1000` steps unless clipped.
 - `device_type`, `dtype_primary`, `x64_enabled`: compatibility names.
-  `device_type`/`dtype_primary` override `backend`/`dtype`; `x64_enabled=True`
-  raises unless x64 is already on (enable it with `jaxfne.enable_x64()`), and
-  `False`/`None` are accepted without effect.
+  Conflicting pairs (`device_type != backend` when `backend != "auto"`, or `dtype_primary != dtype` when `dtype != "float32"`) raise `ValueError`. `x64_enabled=True` raises unless x64 is already on (enable it with `jaxfne.enable_x64()`), and `False`/`None` are accepted without effect.
 
 To change a setting, construct a new `RuntimeConfig(...)` with the desired
 fields; there is no `with_dtype`/`with_device` mutator API.
+
+### `Simulation` vs `RuntimeConfiguration` Defaults
+
+| Class | `dt_ms` default | `jit` default | Primary use |
+|---|---:|---|---|
+| `Simulation` + `RuntimeConfig` | `0.05` | `"auto"` | Legacy `Configuration` / `simulate(model, ...)` |
+| `RuntimeConfiguration` | `0.1` | `False` | `NeuronalTensor` + `construct(tensor, runtime)` |
 
 **Example:**
 ```python
@@ -175,9 +182,14 @@ signals_2 = jtfne.simulate(model, duration_ms=1000.0, dt_ms=0.1, seed=42)
 assert (signals_1.V_m == signals_2.V_m).all()  # Bitwise identical
 ```
 
-### GPU findings (not a release guarantee)
+### GPU regimes & performance crossover
 
-0.5.11 acceptance is CPU only. The following are measured findings; GPU equivalence and deterministic behaviour are outside the 0.5.11 acceptance. On GPU, `jax.ops.segment_sum` uses scatter-add, so float32 `sources` differed across processes by about 1e-6 (measured 1.2e-6 absolute on an RTX A4000, JAX 0.10.2); V_m and spikes were bitwise equal in the same runs. Setting `XLA_FLAGS=--xla_gpu_deterministic_ops=true` before importing JAX removed that variation in the measured runs. It costs time: 0.77 s per simulate against 0.27 s by default (about 2.8x) for an HDP-off run of 60 steps x 20 neurons. GPU numerical acceptance moves to 0.5.12.
+- **Supported GPU qualification scope:** Residual/statistical GPU qualification (`B03`/`B04` on RTX A4000) and the `132`-cell B2 benchmark grid (`B05`) qualify the tested regimes below, scoped to those benchmarks and residual/statistical checks.
+- **Measured GPU regimes (RTX A4000, JAX 0.10.2):**
+  - **Regime `D` (default):** TF32 matmul, non-deterministic scatter-add (`float32` `sources` vary ~`1.2e-6` across processes; `V_m` and spikes bitwise equal in measured runs). Delivers **`10.5x–58.7x` speedup** over CPU at `N >= 1000` (`M1_N10000_f64`: `5.30 s` GPU vs `311.49 s` CPU); at `N <= 100`, kernel launch latency (`0.10–0.59 s`) makes CPU comparable or faster (`0.19x–2.09x`).
+  - **Regime `HI` (`JAX_DEFAULT_MATMUL_PRECISION=highest`, default ops):** Preserves `0.36–0.92 s` execution on tested `N=100..1000` cells without scatter serialization.
+  - **Regime `HF` (`highest` + `XLA_FLAGS=--xla_gpu_deterministic_ops=true`):** Removes scatter-add nondeterminism at **`9.30x` slowdown** on `M1 N=10000 f32` (`9.18 s -> 85.35 s`) and **`5.29x`** on `M2 N=1000 f32` (`1.37 s -> 7.27 s`).
+- **`Model.tune(batch_candidates=True)` crossover:** `23.4–26.0x` CPU and `19.3–21.8x` GPU speedup at `N=100`, tapering to `1.63–2.99x` CPU and `1.23–1.48x` GPU at `N=1000`.
 
 ### Varying Trials with Different Seeds
 

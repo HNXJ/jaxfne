@@ -35,7 +35,12 @@ Current `tests/test_consumption_gate_055.py` checks `dataclasses.fields` only fo
 
 ### `E04` & `E05` — Refusal Messages & Verified Dead/Placeholder Code
 - **`E04` missing field/value/fix diagnostics (`fact_stack.md:64`):** `objectives.py:275` (`Unknown synchrony method`), `solvers.py:157` (`Unknown solver method`), `emitters.py:5088` (`n must be positive`), `_model_simulate.py:649` / `emitters.py:798` (`edge delay_steps must be >= 0`), `_config.py:134,139,141,144` (`_counts_from_fractions`), `fields/proxy.py:1220,1257,1593,1612`, `optim/core.py:463-487` (`_resolve_optimizer` silently creating `not_checked` blackbox specs on unknown names), and `emitters.py:5146-5173` (`GLIFEmitter`/`LIFEmitter` omitting pointer to `NeuronalTensor(emitter="lif")`).
-- **`E05` verified unreferenced modules/placeholders:** `jaxfne/pynwb_compat.py:1-97` (`0` callers in `jaxfne/`; `fact_stack.md:43` awaits owner ruling), `jaxfne/experimental_hpc/physical_field_solver_v040.py:1-67`, `jaxfne/solvers.py:183-193` (`solve_volume_conductor_experimental`), `jaxfne/emitters.py:5146-5173` (`GLIFEmitter`/`LIFEmitter`), and `jaxfne/emitters_jansen_rit.py` (used only by `artifacts/etudes/papers/jansenrit1995/` & test, unreferenced in `jaxfne/`).
+- **`E05` verified unreferenced modules/placeholders & `B9` disposition:**
+  - `jaxfne/pynwb_compat.py:1-97`: **Owner-gated (`fact_stack.md:43`) — preserved untouched.** Absent from `jaxfne.__all__` (`test_public_surface_contract_v0413.py:264-279`), exposed via `from jaxfne import pynwb_compat`, `pyproject.toml:66-68` (`[jnwb]` Python 3.11 extra), `docs/reference/references.md:107`, `tests/test_pynwb_compat.py`, and `tests/test_jnwb_view.py`.
+  - `jaxfne/solvers.py:186-196` (`solve_volume_conductor_experimental`): **Preserved** (`test_v0341_kernels.py:135`); upgraded `NotImplementedError` with `Fix:` pointer to `jaxfne.fields.proxy` / `jaxfne.compute_fields`.
+  - `jaxfne/experimental_hpc/physical_field_solver_v040.py:1-67` (`PhysicalFieldSolverSpec`): **Preserved** (referenced by `docs/theory/tensor_electromagnetics_scope.md:20,44` and `docs/reference/api/readout/fields.md:463`).
+  - `jaxfne/emitters.py:5146-5173` (`GLIFEmitter`/`LIFEmitter`): **Preserved** (`E04` added pointer to `NeuronalTensor(..., RuntimeConfiguration(emitter="lif"))`).
+  - `jaxfne/emitters_jansen_rit.py`: **Preserved** (active consumer `artifacts/etudes/papers/jansenrit1995/`).
 
 ---
 

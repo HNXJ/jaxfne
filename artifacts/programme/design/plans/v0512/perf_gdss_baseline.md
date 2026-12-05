@@ -57,3 +57,11 @@ The top **`5.0%` (`447 / 8,953`)** of test cases consume **`72.29%`** of total G
 1. **`_finite_flag` OOM fix & Étude #4/#7 / `test_emitters_hh.py` JIT specialization audit:** Eliminates the `137 s` GPU OOM failure and targets the `3,100+ s` top-5% tail without skipping coverage.
 2. **Test-suite scheduler / worker-packing (`xdist --dist loadscope`/duration-aware shard) & selective gate routing (`G03`):** Packing `Etude #4` (`808 s`) + `Etude #7` (`774 s`) + `test_emitters_hh` across workers removes straggler tail latency (`9,538 s` CPU+GPU sum across `3` workers should converge closer to `~3,180 s` balanced vs `3,729 s` current).
 3. **`T-F5-tune` / `vmap` candidate batching (`C04`):** Eliminating repeated per-candidate `Model` rebuild & XLA compile targets the `3.15–4.31 s` (8-step) -> `>100 s` sweep overhead (requires `vmap` vs serial equivalence under `CANDIDATE_BATCH_STATUS`).
+
+---
+
+## 4. `G03` Bounded Closure Summary (`Block B-2026-12-03-8` & `-9`)
+
+- **`run_test_gate.py` xdist scheduling (`B8`):** Switched `PYTEST_XDIST_ARGS` to `--dist worksteal` (`-4.69%`, `67.638 s -> 64.466 s` across 225 heavy cases, identical coverage; `gdss_g03_suite_tail_receipt.json`).
+- **Étude #4/#7 (`B8`):** `simulate_laminar_trials` refactored to `jax.jit(jax.lax.map(...))` + `jax.vmap` field projection (`50/50` `test_tutorial_utils.py` passed; CPU 3-trial timing `207.06 s -> 207.07 s` neutral — retained as an honest neutral result).
+- **`test_emitters_hh.py` bounded profile (`B9`):** `JAX_PLATFORMS=cpu pytest tests/test_emitters_hh.py --durations=15 -q` completed **`32 passed in 5.77 s`** (max single test `0.87 s`), confirming that the `357.37 s` GPU `Regime D` figure in `gpu_D.xml` is per-shape XLA GPU compile overhead on small `N=1,2` cells rather than runtime step cost; no semantic or fixture rewrite is warranted.

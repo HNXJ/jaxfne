@@ -160,6 +160,16 @@ class RuntimeConfig:
                 "enable_homeostasis and enable_hdp are mutually exclusive "
                 "controllers; enable only one."
             )
+        if self.device_type is not None and self.backend != "auto" and self.device_type != self.backend:
+            raise ValueError(
+                f"Conflicting RuntimeConfig device_type={self.device_type!r} and backend={self.backend!r}. "
+                "Fix: pass only backend=... (preferred) or matching device_type."
+            )
+        if self.dtype_primary is not None and self.dtype != "float32" and self.dtype_primary != self.dtype:
+            raise ValueError(
+                f"Conflicting RuntimeConfig dtype_primary={self.dtype_primary!r} and dtype={self.dtype!r}. "
+                "Fix: pass only dtype=... (preferred) or matching dtype_primary."
+            )
         requested = self.dtype_primary or self.dtype
         if requested not in _ALLOWED_DTYPES:
             raise ValueError(

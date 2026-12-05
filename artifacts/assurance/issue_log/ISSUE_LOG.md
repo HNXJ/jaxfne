@@ -56,6 +56,9 @@ Moved to 0.5.11 by Hamm (2026-11-23, plan §10.3 item 2; P-076 on 2026-11-30) an
   (todo 24).
 - 2026-11-23 (Hamm): moved to 0.5.11. Closes when: the preregistered held-out training-loss check (O-85, R58) is
   run and scored.
+- **2026-12-04 (`0.5.12` `D03` — `RESOLVED — HORIZON_BOUNDED`, zero post-hoc retuning):** Executed `issues_p052_p053_p055_audit.md §3` (`N=100` E/PV, `dt=0.1 ms`, `lr=1e-2`, `40` Adam steps, `clip=1e3`, `seeds=[101..110]`, `heldout_seeds=[201..208]`, `float32` RTX A4000 + `float64` CPU spot-check) in `/mnt/f/warehouse/jaxfne/v0512_campaign/p052_surrogate_heldout_receipt.json` (`tests/test_p052_surrogate_heldout.py`):
+  - **`T <= 500` (`T1 T=250, 500`, `T2 T=500`):** `sigmoid_beta` (`beta in {1.0, 5.0, 10.0}`) strictly outperforms `hard_spike` (`p = 0.001953` two-sided Wilcoxon across all 9 cells, `dz = +2.23..+25.98`, `gmax <= 0.0083`) and beats `frozen_init` and `shuffled_null` (`p = 0.0039..0.027`, except `T2 T=500 beta=10.0` `p = 0.0547`). CPU `float64` spot-check (`seed=101, T=250, beta=5.0`): `frozen_soft=0.001651 -> surr_soft=0.001000`, `all_finite=True`.
+  - **`T = 1000` (`T1`, `T2`):** Surrogate gradient norm amplifies (`gmax` up to `1.7677` on `T1` and `3.0674` on `T2` at `beta=10.0`), and `sigmoid_beta` **fails to beat** `hard_spike` (`delta_mean < 0` on all 6 `T=1000` cells, `p = 0.001953..0.193`) or `shuffled_null`. **Disposition:** `sigmoid_beta` is fit for held-out training at `T <= 500` steps and **unfit / outperformed at `T >= 1000` steps** (horizon-bounded).
 
 ### P-056
 

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2642 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2644 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -686,6 +686,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `jit must be a boolean or 'auto'; got {...}` |
 | `ValueError` | `vmap must be a boolean or 'auto'; got {...}` |
 | `ValueError` | `enable_homeostasis and enable_hdp are mutually exclusive controllers; enable only one.` |
+| `ValueError` | `Conflicting RuntimeConfig device_type={...} and backend={...}. Fix: pass only backend=... (preferred` |
+| `ValueError` | `Conflicting RuntimeConfig dtype_primary={...} and dtype={...}. Fix: pass only dtype=... (preferred) ` |
 | `ValueError` | `dtype must be one of {...}; got {...}. Previously any unrecognized value silently fell back to float` |
 | `ValueError` | `backend must be one of {'auto', 'cpu', 'gpu', 'tpu'}; got {...}.` |
 | `ValueError` | `precision={...} is not consumed by any kernel; only 'default' is accepted` |

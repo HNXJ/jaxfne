@@ -60,3 +60,12 @@ In `Regime HF`, `--xla_gpu_deterministic_ops=true` serializes GPU scatter-add re
 2. **GPU execution dominance:** At `N >= 1000`, `Regime D` GPU delivers **`10.5x–58.7x` speedup** over CPU (`M1_N10000_f64`: `5.30 s` GPU vs `311.49 s` CPU); at small `N` (`M1/M2 N=100`, `M3 N<=100`), GPU launch/kernel latency (`0.10–0.59 s`) is `0.19x–2.09x` CPU. A faster GPU is not needed before optimizing compile/construction.
 3. **CPU construction or compilation dominance:** At `M1_N10000`, `construct_s` (`32.6–32.7 s`) + `compile_s_gpu` (`96.6–98.0 s`) = **`~130 s`**, dominating steady-state `run_s` (`5.3–9.2 s`, **`14x–24x`**). At `N=100..1000`, `construct_s + compile_s` (`2.3–8.6 s`) exceeds single-run `run_s` (`0.10–1.77 s`).
 4. **Recommendation:** **No material hardware bottleneck; `$0` hardware spend now.** Retain the existing workstation (`RTX A4000 16 GB` + `192 GB RAM`) and target XLA compile/construction overhead in software (`C02`–`C04`, `G03`).
+
+---
+
+## 5. Contract Reconciliation (`G4` Pick A vs Executed Coverage)
+
+- **Original `G4` Pick A obligation (`v0_5_12_owner_decision_packet.md`):** Execute all `132` GPU benchmark cells (`b2_0510/grid/plan.json`) under matched `Regime D` AND matched `Regime HI`/`HF` (`highest` matmul precision, deterministic ops off/on) without mixing speed and accuracy across regimes.
+- **Executed coverage:** `132 / 132` GPU cells in `Regime D` + `26` matched GPU cells in `Regime HF` (`M1/M2/M3`, `f32/f64`, `N=100..10000`, `B=1,8`) + `3` matched GPU cells in `Regime HI` (`M1 N=1000`, `M2 N=1000`, `M3 N=100`, `f32`, `B=1`).
+- **Why `HF` was bounded at `26` cells (no silent redefinition):** `--xla_gpu_deterministic_ops=true` serializes GPU scatter-add reductions (`5.29x–9.30x` slowdown); `M1_N10000_float64_gpu_B1_full` under `HF` exceeded `17 min` without completing and was aborted (`task-5723`), and `B=32` sequential loops would repeat identical per-seed kernels for hours without changing regime conclusions. Meanwhile `Regime HI` (`highest`, deterministic ops off) has zero scatter penalty (`0.36–0.92 s`) and matches `HF` seed-mean rates on tested cells.
+- **Owner ruling queued (`G4-REC`):** Hamm to confirm whether `132 D + 26 HF + 3 HI` closes `G4` (Pick A, recommended) or whether all `132` cells should also be run under fast `Regime HI` (Pick B).
