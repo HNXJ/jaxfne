@@ -1,7 +1,7 @@
 # state
 
-Stamp: jaxfne@dev@963d84fd+B-2026-12-03-9 (`v0.5.11` `100/100`; `0.5.12` `89/100` verified, `A–C, E–G` complete, `D` `9/10`) · 2026-12-04
-Target milestone: 0.5.12 (ratified `S0` Pick A; source & PyPI aligned at `0.5.11` per `current_release_authorities.json`)
+Stamp: jaxfne@dev@9acdebe6+H01-H04 (`v0.5.11` `100/100`; `0.5.12` **`99/100`** RC qualified, `A–C, E–H` `100%`, `D` `9/10` with `D04=1` `S2`-gated; stopping before `R8`) · 2026-12-05
+Target milestone: 0.5.12 (RC qualified at `9acdebe6`, tree `ab15703a`; PyPI remains at `0.5.11` until Hamm `R8` Stage B go)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.11` record: `artifacts/release/v0_5_11_release_receipt.json`.
 
@@ -17,12 +17,13 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.11` r
 
 ## Latest block receipt
 
+- **`H01–H04` RC Closeout (`2026-12-05`, `RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`, hosted `release_ci.yml` `#47485007670` `7/7 PASS`, `broad` `9,475` on `2223866c` + `caminos` `300` on `9acdebe6`, `examples` PASS, `wheel`/`sdist` smokes `0.5.12` OK, GPU `20` passed, Neon/Cursor/`research` `ACCEPT`):** **`99/100`** (`H01=4, H02=2, H03=2, H04=2 -> H: 10/10`; `D04=1` `S2`-gated).
 - **`B-2026-12-03-9` (`2026-12-04`, `963d84fd`, `broad` `9,474` passed / `67` skipped / `0` failed, GPU `HF` `39+93` passed, Sonnet/Neon/`research` `ACCEPT`):** `D03` (`+2`), `A06` (`+2`), `A07` (`+2`), `E03` (`+2`), `E05` (`+1`), `F02–F05` (`+8`), `G03` (`+1`); `89/100`.
 
 ## Broken or in flight
 
-- **Next autonomous queue:** `H01–H04` (`10` pts: Checkpoint 2 closeout, `0.5.12` version/changelog sync, `broad` + `rc` + `release_ci.yml`, `task-pbtransfer` remote check).
-- **Owner-reserved:** `S2` (`T-90`/`P-056` `S08` proposed table), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` (`main`, tag, Release, PyPI). **Preserved:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `dev@6aab7f4e`, `24 CS/EX` + `O-1..O-9`); `Cut 2`, `(b),(f)`, `11C`, `11G` in `0.5.13`; `T-FIG05`/`T-MAC` (`vmac`).
+- **Active unmerged draft PR:** `#139` (`HNXJ/jaxfne#139`, `b7c9db17 -> 3c0d2817`, fast-track preprint & JOSS preparation) — decoupled from `0.5.12` RC acceptance and left untouched.
+- **Owner-reserved (`R8` stop):** `S2` (`T-90`/`P-056` `S08` proposed table), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` Stage B (`main`, tag `v0.5.12`, GitHub Release, PyPI). **Preserved:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `HEAD=6aab7f4e`, `dev=7523b528`, unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G` in `0.5.13`; `T-FIG05`/`T-MAC` (`vmac`).
 
 ## Open decisions for the owner
 
@@ -30,7 +31,7 @@ Queue: `open_stack.md` (`O-0512` `S2`/`E5-NWB`/`G4-REC`/`R8`, `O-FIG05`, `O-1..O
 
 ## Next
 
-1. Execute `H01–H04` (`0.5.12` RC qualification) once ready, stopping before `R8` Stage B release actions.
+1. Await Hamm's exact-SHA `R8` Stage B authorization (`RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`) and `S2` / `E5-NWB` / `G4-REC` rulings (`artifacts/release/v0_5_12_owner_decision_packet.md §7`).
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
