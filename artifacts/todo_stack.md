@@ -39,7 +39,7 @@ Consolidated owner priorities (`2026-12-05`):
 - **P1:** Herrera et al. (2026) cortical circuit replication (**feasibility audit first**, before committing to full 67,000-neuron scale); compile-time & construction optimization at larger network sizes; downstream `jomission` (`task-pbtransfer`) & `jnwb` compatibility.
 - **P2:** Documentation & scientific publication preparation: Package `11C` (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-0511plan`, `task-reviewfu` (b),(f) claim-ledger v2, `task-filebudget` Cut 2 deferred from `0.5.11`), OCMA 24-factor refresh + second-model-family sensitivity, Package `11G` (stages 13–15, arXiv submission on Hamm's go), and draft PR `#139` preprint/JOSS consolidation.
 
-- T-90 [A] (P0; `0.5.13` `A03` — **`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`**, `p056_s08_column_receipt.json`, `v0513/p056_s08_column_study.md`) P-056 kernel-LFP deep-layer power. 2026-12-05 (`jaxfne 0.5.13`): added Pronneke et al. (2015) `VIP` defaults to `ADEX_CELL_TYPE_DEFAULTS`, executed 5-seed `N=4,000` `12 s` 4-class + explicit `L1` Billeh/Hagen column with cellular/anatomical/iSTDP-off/fixed-grown/shuffle controls: apical `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214` (cellular `VIP->SOM` `R_L6` `n=5`, `p_holm = 0.0418`), while `8–25 Hz` prominence (`1.676/1.582`) stays below the 99th-percentile shuffle null (`L5 2.322–2.522` / `L6 2.970–3.336`).
+- T-90 [A] (P0; `0.5.13` `A03` — **`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`**, `p056_s08_column_receipt.json`, `v0513/p056_s08_column_study.md`) P-056 kernel-LFP deep-layer power. 2026-12-05 (`jaxfne 0.5.13`): added Pronneke et al. (2015) `VIP` defaults to `ADEX_CELL_TYPE_DEFAULTS`, executed 5-seed `N=4,000` `12 s` 4-class + explicit `L1` Billeh/Hagen column with cellular/anatomical/iSTDP-off/fixed-grown/shuffle controls: apical `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214` (cellular `VIP->SOM` `R_L6` `n=5`, `p_holm = 0.0418`), while `8–25 Hz` prominence (`1.676/1.582`) stays below the 99th-percentile shuffle null (`L5 2.322–2.522` / `L6 2.970–3.336`). Closes when: mechanistic follow-up preregistration for deep rhythmic generation is authorized and scored. Blocked by: none.
 
 ### Remaining 11E checks (non-standard IDs)
 
@@ -48,10 +48,9 @@ T-R28 [H] (11E / 11G; Hamm's 2026-10-28 rulings left): local non-dashboard items
 - task-reviewfu [A] (11C; `(c)` `Net`/`Config` closed in `0.5.11`) Open claim-ledger items from 2026-11-30 deep reviews (`3d06e116`):
   (b) claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05 stale; CL-09 M_X values all below
   its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0; CL-22/CL-26 on one realized network
-  with the P-048 default flip; CL-24 against P-BALANCED passing — qualify or re-status each (Hamm's call), closes
-  when a check lists 0 SUPPORTED rows without a reproduced-at SHA;
+  with the P-048 default flip; CL-24 against P-BALANCED passing — qualify or re-status each (Hamm's call);
   (f) digest: claim ledger schema v2 (`paper_section`, `reproduced_at`, `at_head`, `controls`, `verdict_history`) with
-  one generated view, closes on Hamm's schema ruling and a generator check. Blocked by: Hamm (b, f).
+  one generated view. Closes when: (b) claim-ledger check lists 0 SUPPORTED rows without reproduced_at SHA and (f) claim-ledger v2 generator check passes after Hamm rulings. Blocked by: Hamm (b, f).
 
 - task-filebudget [H] (Cut 2 deferred from `0.5.11` to `0.5.13`, Hamm 2026-12-03 D3; cuts 1, 3, and class 7 closed in `0.5.11` under the `2828` budget) Remaining Cut 2 (`AT-10-N20` 24 HTML / `13.8 MB`) waits on its O-0511 preconditions (`lfp.html` time-axis audit, reversing O-66) ahead of manuscript/atlas refreeze. Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
 
@@ -122,8 +121,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ded
 - task-mixfam [A] Expansion after the core (Hamm 2026-11-19, "start narrowed core, we will expand as we go"):
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
   `jaxfne/neuronal_tensor.py:2953-2959`). Starts after the core's stage 2 gaps close. Closes when: a two-family
-  circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed. Blocked by:
-  task-ephaptic.
+  circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed. Blocked by: none (task-ephaptic closed in v0.5.12 at 9acdebe6 / v0_5_12_release_receipt.json; deferred under 2026-12-06 release-cycle stop pending evidenced downstream need).
 
 - T-54 [A then H] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated
   papers. Closes when: the PR is open with Hamm's go. Blocked by: none.
