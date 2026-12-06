@@ -1,6 +1,6 @@
 # JaxFNE `0.5.13` — Comprehensive Campaign Plan (PREE + GDSS)
 
-Status: **RC QUALIFYING (`100/100`: `A=25/25, B=20/20, C=20/20, D=15/15, E=10/10, F=10/10`; `D02`, `A03`, `Herrera: A`, `F01` complete; awaiting Hamm Stage B `R8` go for `main`/tag/PyPI).**
+Status: **PUBLISHED & CLOSED (`100/100` release-checklist completion: `A=25/25, B=20/20, C=20/20, D=15/15, E=10/10, F=10/10`; Stage B `R8` complete `2026-12-06` UTC: `RC_SHA=64531e43`, `RC_TREE=100790a8`, tag `v0.5.13` `3ecdf83f`, `main` `688268b6` PR `#141`, PyPI `0.5.13` via `publish.yml #47605799002`, receipt `artifacts/release/v0_5_13_release_receipt.json`). Preserved boundaries: `P-056` `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`, `67` CPU skips, tested GPU scope, and `jomission` Herrera simulation hold (`4dd1d101`).**
 Priorities follow Hamm's `2026-12-05` `0.5.13` rulings: **P0** `P-056` / `S08` & remaining defects (`E5-NWB`, `G4-REC`), **P1** Herrera et al. (2026) feasibility audit + large-`N` compile/construction GDSS + `jomission`/`jnwb` compatibility, **P2** `G-0` paper mechanics & PR `#139` fast-track preprint/JOSS prep.
 
 ---

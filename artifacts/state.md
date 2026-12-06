@@ -1,11 +1,13 @@
 # state
 
-Stamp: jaxfne@dev@64531e43 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`100/100` RC QUALIFIED** — `RC_SHA=64531e43`, `broad` `9,509 passed`, `release_ci.yml #47595404057` `7/7 PASS`; awaiting Stage B `R8` go) · 2026-12-05
-Target milestone: 0.5.13 (source at `0.5.13` RC `64531e43`; PyPI & `current_release_authorities.json` at `0.5.12` pending Stage B)
+Stamp: jaxfne@dev@688268b6 (`v0.5.13` **PUBLISHED** `2026-12-06` UTC; `RC_SHA=64531e43`, `RC_TREE=100790a8`, tag `v0.5.13` `3ecdf83f`, `main` `688268b6` PR `#141`, PyPI `0.5.13` via `publish.yml #47605799002`) · 2026-12-06
+Target milestone: 0.5.13 published (`current_release_authorities.json` & PyPI at `0.5.13`; `v0_5_13_release_receipt.json`)
 
-Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact `0.5.13` record: `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **`v0.5.13` Gate 5 Publication (`2026-12-06` UTC, `RC_SHA = 64531e43`, tree `100790a8`, tag `v0.5.13` `3ecdf83f`, `main` PR `#141` `688268b6`, PyPI `0.5.13` via `publish.yml #47605799002` then disabled):** PyPI SHA-256s verified equal to `release_ci.yml #47595404057` (`7/7 PASS`) `release-dist` artifact `15966707943` (`whl`: `dfa7d9f9...`, `1,129,882` B; `sdist`: `f8417681...`, `38,799,785` B); fresh Python `3.14` venv `pip install jaxfne==0.5.13` + `pip check` + `VIP C_pF=52.9` + `pynwb_compat` `DeprecationWarning` + izhikevich manifest smoke OK (`/mnt/f/warehouse/jaxfne/rc_64531e43/pypi_fresh_venv.log`). `jomission` Herrera transfer reconciled at `_temp_herrera_transfer_20261205` (`4dd1d101`) with simulation hold preserved; `P-056` preserved `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`.
 
 - **`0.5.13` Block `B-2026-12-05-4/5` (`100/100`, `RC_SHA = 64531e43`, `RC_TREE = 100790a8`, `broad` `9,509 passed / 67 skipped / 0 failed`, `examples` PASS, `release_ci.yml #47595404057` `7/7 PASS`, `twine check` + `.whl`/`.tar.gz` smokes OK):**
   - **`D02` (`+4`):** `jaxfne/pynwb_compat.py` emits `DeprecationWarning` (`0.5.13 -> 0.6.0`, guiding migration to `jaxfne.jnwb_view`), preserving 100% `0.5.x` behavior (`tests/test_pynwb_compat.py` `4 passed`, `jnwb` `12 passed`).
@@ -36,6 +38,7 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Latest block receipt
 
+- **`v0.5.13` Gate 5 Publication (`2026-12-06` UTC, `RC_SHA = 64531e43` / PyPI `0.5.13` / `main` `688268b6` PR `#141`, `release_ci.yml #47595404057 7/7 PASS`, `publish.yml #47605799002`, `v0_5_13_release_receipt.json`):** Published; `100/100` checklist complete (`P-056` `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`, `67` CPU skips, tested GPU scope, Herrera reconciled to `jomission` `_temp_herrera_transfer_20261205` `4dd1d101` with simulation hold preserved).
 - **`0.5.13` Block `B-2026-12-05-4/5` (`2026-12-05`, `RC_SHA = 64531e43`, `broad` `9,509 passed / 0 failed`, `release_ci.yml #47595404057` `7/7 PASS`, `v0_5_13_owner_decision_packet.md`):** `D02` (`+4`), `A03` (`+18`), `Herrera: A`, `F01` (`+10`); **`100/100` RC QUALIFIED**.
 - **`0.5.13` Block `B-2026-12-05-3` (`2026-12-05`, `132/132` `Regime HI`, `b02_herrera_scaled_column_receipt.json`, `4 passed` CPU+CUDA, `jnwb` `12` + `jomission` `12`, `Sonnet` + `research` `ACCEPT`):** `D03` (`+5`), `B02` (`+15`), `D04` (`+3`); **`68/100`**.
 - **`0.5.13` Block `B-2026-12-05-2` (`2026-12-05`, `8,961 passed / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, Neon v2 `ACCEPT`):** `C01` (`+10`), `C02` (`+10`), `A02` (`+4`), `E02` (`+6`); **`45/100`**.
@@ -49,11 +52,11 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-FIG05`, `O-1..O-4, O-6, O-8, O-9`) + `v0_5_13_owner_decision_packet.md` Stage B (`R8`) authorization.
+Queue: `open_stack.md` (`O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
 
 ## Next
 
-1. Await Hamm Stage B (`R8`) exact-SHA go on `RC_SHA = 64531e43` (`main` merge, tag `v0.5.13`, GitHub Release, PyPI publish, and post-publish doc alignment).
+1. Continue `dev` under Hamm's next milestone authorization (`0.5.14` / `11C` / `11G`); `v0.5.13` campaign closed.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

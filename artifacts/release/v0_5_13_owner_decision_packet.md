@@ -1,6 +1,6 @@
 # JaxFNE `v0.5.13` Release Candidate & Owner-Decision Packet (`100/100`)
 
-Status: **RC QUALIFYING / READY FOR STAGE B (`R8`) OWNER AUTHORIZATION** (`current_release_authorities.json` remains `0.5.12` until Stage B PyPI publish).
+Status: **PUBLISHED (`v0.5.13`, `100/100` release checklist)** — Stage B (`R8`) executed `2026-12-06` UTC (`RC_SHA = 64531e431037413531bc7a63cb2da4b482c87b4a`, `RC_TREE = 100790a85e92df83d63a1c7f47cfea51564e179c`, tag `v0.5.13` `3ecdf83f`, `main` `688268b6` PR `#141`, PyPI `0.5.13` via `publish.yml #47605799002`, receipt `artifacts/release/v0_5_13_release_receipt.json`). Preserved boundaries: `P-056` `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`, `67` CPU skips, tested GPU scope only, and `jomission` Herrera simulation hold (`_temp_herrera_transfer_20261205` `4dd1d101`).
 
 ---
 
