@@ -11,12 +11,18 @@ in-memory view (``jaxfne.jnwb_view.to_jnwb``).
 
 ``read_nwb`` opens a file with ``jnwb.read_nwb``. Both need the ``jnwb``
 extra (``pynwb`` for writing; jnwb needs Python >= 3.12 for reading).
+
+.. deprecated:: 0.5.13
+    ``jaxfne.pynwb_compat`` is deprecated as of ``0.5.13`` and scheduled for
+    removal in ``0.6.0``. Use :mod:`jaxfne.jnwb_view` directly
+    (``to_jnwb`` / ``to_jnwb_trials``).
 """
 
 from __future__ import annotations
 
 import json
 import uuid
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -26,6 +32,10 @@ from .jnwb_view import JnwbView, to_jnwb
 # No real session exists for a simulation; NWB requires a start time, so the
 # default is a fixed, obviously synthetic one and files are reproducible.
 _SIMULATION_START = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_DEPRECATION_MSG = (
+    "jaxfne.pynwb_compat is deprecated as of 0.5.13 and scheduled for removal "
+    "in 0.6.0; use jaxfne.jnwb_view directly (to_jnwb / to_jnwb_trials)."
+)
 
 
 def write_nwb(
@@ -42,6 +52,7 @@ def write_nwb(
         ImportError: ``pynwb`` is not installed (``pip install jaxfne[jnwb]``).
         ValueError: whatever ``to_jnwb`` refuses.
     """
+    warnings.warn(_DEPRECATION_MSG, DeprecationWarning, stacklevel=2)
     try:
         from pynwb import NWBHDF5IO, NWBFile, TimeSeries
     except ImportError as exc:  # pragma: no cover - depends on the environment
@@ -87,6 +98,7 @@ def write_nwb(
 
 def read_nwb(path: str | Path, **kwargs: Any) -> Any:
     """Read an NWB file with ``jnwb.read_nwb`` (needs the ``jnwb`` extra)."""
+    warnings.warn(_DEPRECATION_MSG, DeprecationWarning, stacklevel=2)
     try:
         import jnwb
     except ImportError as exc:  # pragma: no cover - depends on the environment

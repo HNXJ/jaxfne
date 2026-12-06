@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@e6d24bff+B-2026-12-05-3 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`68/100`** verified — `B-2026-12-05-3`: `D03`, `B02`, `D04` complete; remaining items owner-gated) · 2026-12-05
+Stamp: jaxfne@dev@RC_0513 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`100/100` RC QUALIFYING** — `D02`, `A03`, `Herrera: A`, `F01` complete; awaiting Stage B `R8` go) · 2026-12-05
 Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.

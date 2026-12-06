@@ -47,6 +47,14 @@ ADEX_CELL_TYPE_DEFAULTS: dict[str, dict[str, float]] = {
         "C_pF": 200.0, "gL_nS": 10.0, "EL_mV": -55.0, "VT_mV": -50.0, "Delta_mV": 2.0,
         "Vreset_mV": -65.0, "tauw_ms": 500.0, "a_nS": 4.0, "b_pA": 80.0, "Tref_ms": 5.0,
     },
+    # Passive & threshold values from Pronneke et al. (2015), Cereb. Cortex 25(12):4854-4868,
+    # doi:10.1093/cercor/bhv202, Table 1 L2/3 VIP (R_in=404.7 MOhm -> gL=2.47 nS, tau_m=21.4 ms
+    # -> C=52.9 pF, RMP=-66.3 mV, V_thresh=-38.2 mV); AdEx slope/adaptation conventions adapted
+    # from Tahvili, Vinck & di Volo (2026) Table 1 for mild-adapting VIP interneurons.
+    "VIP": {
+        "C_pF": 52.9, "gL_nS": 2.47, "EL_mV": -66.3, "VT_mV": -38.2, "Delta_mV": 2.0,
+        "Vreset_mV": -66.3, "tauw_ms": 500.0, "a_nS": 0.0, "b_pA": 20.0, "Tref_ms": 5.0,
+    },
 }
 
 _PARAM_FIELDS = (
@@ -78,7 +86,9 @@ def make_adex_params(
 ) -> AdExParams:
     """Build :class:`AdExParams` for one cell type per neuron.
 
-    Defaults: Tahvili, Vinck & di Volo (2026), Table 1, doi:10.1371/journal.pcbi.1014378.
+    Defaults: ``E``, ``PV``, ``SOM`` from Tahvili, Vinck & di Volo (2026), Table 1,
+    doi:10.1371/journal.pcbi.1014378; ``VIP`` passive/threshold values from
+    Pronneke et al. (2015), Table 1, doi:10.1093/cercor/bhv202.
 
     ``overrides`` maps a cell type to a dict of field overrides (field names as in
     :class:`AdExParams`). Unknown cell types, unknown fields, and overrides for a cell

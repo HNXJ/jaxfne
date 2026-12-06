@@ -28,3 +28,16 @@ Built from the 19-population Allen V1 core column (`N_full = 66,552`, `allen_v1_
 
 - **Backend note:** CPU vs CUDA `E/PV/SOM` firing-rate differences (`13.626` vs `13.206 Hz` for `E`) reflect expected floating-point / atomic scatter-add nondeterminism across backends.
 - **No unratified science commit:** Full 66,552-neuron `20 s` Herrera et al. (2026) parameter sweeps and `ADEX_CELL_TYPE_DEFAULTS` changes (`A03`/`S08`) remain gated on Hamm's owner ruling.
+
+---
+
+## 3. Full-Scale `N=66,552, 20 s` Experiment Transfer to `jomission` (`Herrera: A`, `2026-12-05`)
+
+Per Hamm's `2026-12-05` `Herrera: A` ruling, the full-scale Herrera et al. (2026) scientific experiment is transferred to `HNXJ/jomission`:
+
+- **Destination & provenance:** `HNXJ/jomission` branch `_temp_herrera_transfer_20261205` (`SHA = ee5f9a785b73d3c4d997ca4dd46cf5cb86c3c577`), file `docs/laminar_motif/HERRERA_JAXFNE_0513_TRANSFER_2026-12-05.md` (mirrored at `/mnt/f/warehouse/jaxfne/v0513_campaign/herrera_jomission_transfer_packet.md`).
+- **Transferred scope:**
+  - **Configuration:** `allen_v1_blocks.json` (`N_full = 66,552`, `~23.4M–24.0M` edges, `p_eff = pmax * g[ei]`, `W1`, `H` `353` blocks vs `A0` `361` blocks, `allow_self_connections=False`), `T = 20.0 s` (`dt = 0.1 ms`), chunked `record_v=False` carry, `target_layers` LGN drive.
+  - **Dependencies:** `jaxfne >= 0.5.13`, `jax[cuda12] >= 0.10.2`, RTX A4000 (`16 GiB`), `JAX_DEFAULT_MATMUL_PRECISION=highest`, `XLA_PYTHON_CLIENT_PREALLOCATE=false` (backed by `C02` `3.81 s / 1,204 MiB` driven `N=66,552` and `B02` `scale=0.1` `14.58x` CUDA receipts).
+  - **Acceptance criteria:** `C1` `353` blocks `|z| <= 5` (`m = npre*(npre-1)` on diagonal), `C2` PV silencing `0` spikes, `C3` laminar rates & `H`/`A0` spectrum across `>= 5` seeds, `C4` pinned SHA-256s + `nvidia-smi` clean.
+- **Pre-transfer `jomission` check:** `test_allen_v1_silence.py` + `test_allen_v1_units.py` -> **`12 passed in 23.89 s`** against local `jaxfne 0.5.13` (`D02` + `VIP` updates).

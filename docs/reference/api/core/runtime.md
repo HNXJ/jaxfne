@@ -160,7 +160,7 @@ model = jtfne.construct(cfg)
 signals = jtfne.simulate(model, seed=7)
 ```
 
-**Property (CPU, the 0.5.12 acceptance backend):** With same seed and configuration, simulations produce identical outputs, bitwise, on the same hardware and JAX version. Bounded GPU qualification on RTX A4000 (`D`, `HI`, `HF` regimes) is documented below; unrestricted GPU bit-for-bit reproducibility is outside the release guarantee.
+**Property (CPU, the 0.5.13 acceptance backend):** With same seed and configuration, simulations produce identical outputs, bitwise, on the same hardware and JAX version. Bounded GPU qualification on RTX A4000 (`D`, `HI`, `HF` regimes) is documented below; unrestricted GPU bit-for-bit reproducibility is outside the release guarantee.
 
 ### Deterministic Simulation
 
