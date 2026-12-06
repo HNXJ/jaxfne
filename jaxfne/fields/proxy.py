@@ -900,7 +900,7 @@ def filtered_spike_source(
     """Documented public function `filtered_spike_source`.
 
     ``cell_signs`` defaults to the signs of the emitter tables (Izhikevich ``sign``; the AdEx
-    types E +1, PV and SOM -1). A cell type without a sign is refused.
+    types E +1, PV, SOM, and VIP -1). A cell type without a sign is refused.
     """
     if cell_signs is None:
         from ..emitters import IZHIKEVICH_CELL_TYPE_DEFAULTS

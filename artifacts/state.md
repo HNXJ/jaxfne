@@ -1,12 +1,26 @@
 # state
 
-Stamp: jaxfne@dev@963d84fd+B-2026-12-03-9 (`v0.5.11` `100/100`; `0.5.12` `89/100` verified, `A–C, E–G` complete, `D` `9/10`) · 2026-12-04
-Target milestone: 0.5.12 (ratified `S0` Pick A; source & PyPI aligned at `0.5.11` per `current_release_authorities.json`)
+Stamp: jaxfne@dev@RC_0513 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`100/100` RC QUALIFYING** — `D02`, `A03`, `Herrera: A`, `F01` complete; awaiting Stage B `R8` go) · 2026-12-05
+Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
 
-Overwritten each session; git and the gates win over this file. Exact `0.5.11` record: `artifacts/release/v0_5_11_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
 
 ## Works (with evidence)
 
+- **`0.5.13` Block `B-2026-12-05-3` (`68/100`, `jaxfne@e6d24bff` source untouched, `Sonnet` + non-writer `research` `ACCEPT`):**
+  - **`D03` (`+5`, `b05_full_hi_receipt.json`, `GPU_B05_SUMMARY.md §6`):** Executed all `132 / 132` GPU cells under `Regime HI` (`highest`, deterministic ops off): `132/132` `MEASURED` (`0 TIMEOUT/ERROR`), `155 VALID / 0 INVALID / 0 UNKNOWN` vs `b2_0510/baselines`, `max_rate_diff_vs_D_hz = 0.0`, `median(HI/D) = 0.8357`, `peak_vram = 6,257.61 MiB` (`38.2%` of `16 GiB`), `tree-size` `2,868 <= 2,988`.
+  - **`B02` (`+15`, `b02_herrera_scaled_column_receipt.json`, `herrera_b02_enablers_audit.md`, `tests/test_herrera_v1_column_enablers.py`):** 19-pop Herrera (`N=6,656`, `2,386,493` edges, `scale=0.1`) `353` active blocks (`z_max=3.1475`, `0` failed, `0` self-loops), CUDA `warm_exec_s = 3.1261 s` (`14.58x` vs CPU `45.58 s`, `690.0 MiB` VRAM), `pv_silenced_spikes=0`, `L4_Exc > L6_Exc` (`64.57 > 46.52 Hz`), `record_v=False` bitwise spike parity (`-80%` output), finite 1 ms rfft PSD (`10.0 Hz` peak); `4 passed` CPU (`83.48 s`) & live CUDA (`56.00 s`, `GPU_CLEAN_NO_JAXFNE_PROCS`).
+  - **`D04` (`+3`, `compat_and_publication_audit.md §3`):** Downstream `jnwb` `12 passed` (`17.44 s`), `jomission` `12 passed` (`26.20 s`), internal symbols `IMPORTS_OK`; `task-pbtransfer` preserved verbatim.
+- **`0.5.13` Block `B-2026-12-05-2` (`45/100`, clean-clone broad `8,961 passed / 53 skipped / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, `check_manuscript_claims.py --strict` `34/34` cited, `paper/paper.md` + `paper/paper.bib`, Neon v2 `ACCEPT`):**
+  - **`C01` (`+10`) & `C02` (`+10`):** Vectorized `*_arrays` connectivity samplers in `jaxfne/connectivity.py`, vectorized `_delay_steps_from_ms_array` + LUT `_adex_edge_step_split` + compact `int32`/`float32` (`float64` `delay_ms` & `x64=True` `float64` preserved) `static["adex"]` in `jaxfne/_construct_adex.py`. At `N=20,000` (`7,038,000` edges): `edge_bytes` `-41.67%` (`337.8 -> 197.1 MB`), `construct_s` `17.36 -> 8.57 s` (CPU) / `17.86 -> 9.45 s` (CUDA), CUDA `warm_exec_s` `3.25 -> 1.12 s`, `gpu_mem` `1,407 -> 432 MiB`; at `N=66,552` (`23,419,727` edges, CUDA): quiescent `2.95 s` and driven (`238,715` spikes, `71.7 Hz`) `3.81 s` at `1,204 MiB` GPU memory (`4,209 MiB` RSS; CPU `N=66,552` `TIMEOUT_90S` preserved).
+  - **`A02` (`+4`):** Added optional `target_layers` on AdEx `Simulation(poisson_drive=...)` (single dict + multi-entry list + `XSource` round-trip in `_construct_adex.py`, `inputs.py`, `_model_simulate.py`) using shared `_filter_positions_by_area_layers` and preserving `_construct_adex` signatures (`tests/test_adex_poisson_target_layers.py`, `24 passed` CUDA).
+  - **`E02` (`+6`):** Mapped all `13` uncited ledger IDs (`CL-22..CL-34`) in `artifacts/programme/paper/publication/manuscript/{methods,discussion,supplement}.md` (`check_manuscript_claims.py --strict`: `34/34` cited, `0` uncited, `0` orphans; `record-integrity` `293/293`), and drafted `paper/paper.md` + `paper/paper.bib` (`Tahvili2026` verified against `PMC13286281`).
+- **`0.5.13` Block `B-2026-12-05-1` (`15/100`, `7a3c4366`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` + `memory.md` GPU lesson added):**
+  - **`B01` (`+5`):** Profiled `N=1k..66.5k` CPU/CUDA (`90 s` timeout, `nvidia-smi` reclamation verified): `adex_edge_list` runs cleanly up to `N=20k` (`7.038M` edges, `3.25 s` CUDA warm exec, `1,407 MiB` = `1.37 GiB` VRAM), while `construct_s` (`17.86 s`, `5.5x` warm exec) + `int64`/`float64` arrays hit `TIMEOUT_90S` at `N=66,552` (`[inferred]` `~57–60 s` construct + compile/exec); `izhi_connections_nonsparse` appends `connections()` onto dense all-to-all `W` (`_construct_core.py:1032`, `1,031,197` edges at `N=1k`, `1.98 GiB` RSS at `N=4k`) and hits `13.8x` slower CUDA scatter execution (`25.91 s` vs `1.87 s` CPU at `N=1k`, `TIMEOUT_90S` at `N>=4k` CUDA).
+  - **`A01` (`+3`):** Documented `Htr3a`/`VIP`/`L1` (`50–169 um`) & `target_layers` `poisson_drive` options for revised `S08` (`v0513/p056_s08_anatomy_reconsideration.md`).
+  - **`D01` (`+3`) & `E01` (`+4`):** Confirmed `0` `pynwb_compat` callers in `jnwb` (`ad611ea3`, `12 passed`) and `jomission` (`228936e3`); verified `3,935` public commits, `13` uncited ledger IDs (`CL-22..CL-34`), JOSS criteria mapping, and added minimal `CONTRIBUTING.md` (`v0513/compat_and_publication_audit.md`).
+- **`v0.5.12` Gate 5 Publication (`2026-12-05`, `RC_SHA = 9acdebe6`, tree `ab15703a`, tag `v0.5.12` `1ba1ba41`, `main` PR `#140` `c818896c`, PyPI `0.5.12` via `publish.yml` `#47495478891` then disabled):** PyPI SHA-256s verified equal to `release_ci.yml` `#47485007670` (`7/7 PASS`) `release-dist` (`whl`: `6ecb5938...`, `1,126,845` B; `sdist`: `2426767b...`, `38,758,418` B); fresh Python `3.14.4` venv `pip install jaxfne==0.5.12` + `pip check` + izhikevich manifest smoke OK (`/mnt/f/warehouse/jaxfne/rc_9acdebe6/pypi_fresh_venv.log`). Owner rulings: `E5-NWB` preserve `pynwb_compat.py` (deprecation -> `0.5.13`); `G4-REC` accept `132 D + 26 HF + 3 HI` as revised `B05` scope reduction; `S2`/`P-056` deferred to `0.5.13` without ratifying `S08` table; PR `#139` preserved separately.
+- **`H01–H04` RC Closeout (`2026-12-05`, `RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`, tree `ab15703ab10520ddfaf046bab67afb3fccba329e`, hosted `release_ci.yml` `#47485007670` `7/7 PASS`, `broad` `9,475` on `2223866c` + `caminos` `300` on `9acdebe6`, `examples` PASS, `wheel`/`sdist` smokes `0.5.12` OK, GPU `20` passed, Neon/Cursor/`research` `ACCEPT`):** **`99/100`** (`H01=4, H02=2, H03=2, H04=2 -> H: 10/10`; `D04=1` `S2`-gated).
 - **Block `B-2026-12-03-9` (`89/100` verified, `CODE_SHA = 963d84fd`, Sonnet + Neon + `research` `ACCEPT`, `broad` `9,474` passed / `67` skipped / `0` failed in shared clone, live GPU `HF` `39` passed + `93` passed):**
   - **`D03` (`+2 -> D: 9/10`, `p052_surrogate_heldout_receipt.json`):** Executed `N=100` E/PV (`n=10` seeds) held-out training across `T in {250, 500, 1000}` (`D`, `Regime HI` `highest`, CPU `f64` spotcheck): `T<=500` beats `hard_spike` (`p=0.001953`, `p_adj=0.0293`) & `shuffled_null`; `T=1000` fails (`gmax<=3.0674`). Logged `BOUNDED — HORIZON_LIMITED` in `ISSUE_LOG.md`.
   - **`A06` (`+2 -> A: 18/20`, `t94_r20_r21_ephaptic_receipt.json`):** LIF R20 `endog` spike corr `+0.1689` vs `<=+0.0304` controls; LIF R21 `B_near=0.925` (`p=1.95e-8`) vs `C_far=0.375`, `exog=0.550`, `alpha0=0.500`, `shuffle=0.514`; Izhikevich subthreshold null logged (`ephaptic_unified_contract.md §5`, `test_hdp_rules_ephaptic.py`).
@@ -17,20 +31,23 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.11` r
 
 ## Latest block receipt
 
-- **`B-2026-12-03-9` (`2026-12-04`, `963d84fd`, `broad` `9,474` passed / `67` skipped / `0` failed, GPU `HF` `39+93` passed, Sonnet/Neon/`research` `ACCEPT`):** `D03` (`+2`), `A06` (`+2`), `A07` (`+2`), `E03` (`+2`), `E05` (`+1`), `F02–F05` (`+8`), `G03` (`+1`); `89/100`.
+- **`0.5.13` Block `B-2026-12-05-3` (`2026-12-05`, `132/132` `Regime HI`, `b02_herrera_scaled_column_receipt.json`, `4 passed` CPU+CUDA, `jnwb` `12` + `jomission` `12`, `Sonnet` + `research` `ACCEPT`):** `D03` (`+5`), `B02` (`+15`), `D04` (`+3`); **`68/100`**.
+- **`0.5.13` Block `B-2026-12-05-2` (`2026-12-05`, `8,961 passed / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, Neon v2 `ACCEPT`):** `C01` (`+10`), `C02` (`+10`), `A02` (`+4`), `E02` (`+6`); **`45/100`**.
+- **`0.5.13` Block `B-2026-12-05-1` (`2026-12-05`, `7a3c4366`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` added):** `A01` (`+3`), `B01` (`+5`), `D01` (`+3`), `E01` (`+4`); **`15/100`**.
+- **`v0.5.12` Gate 5 Publication (`2026-12-05`, `9acdebe6` / PyPI `0.5.12` / `main` `c818896c`, `release_ci.yml #47485007670 7/7 PASS`, `publish.yml #47495478891`, `v0_5_12_release_receipt.json`):** Published; `0.5.12` scientific campaign `99/100` (`D04=1` `S2`/`P-056` deferred to `0.5.13`).
 
 ## Broken or in flight
 
-- **Next autonomous queue:** `H01–H04` (`10` pts: Checkpoint 2 closeout, `0.5.12` version/changelog sync, `broad` + `rc` + `release_ci.yml`, `task-pbtransfer` remote check).
-- **Owner-reserved:** `S2` (`T-90`/`P-056` `S08` proposed table), `E5-NWB` (`pynwb_compat.py`), `G4-REC` (`B05` `132 D+26 HF+3 HI`), and `R8` (`main`, tag, Release, PyPI). **Preserved:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `dev@6aab7f4e`, `24 CS/EX` + `O-1..O-9`); `Cut 2`, `(b),(f)`, `11C`, `11G` in `0.5.13`; `T-FIG05`/`T-MAC` (`vmac`).
+- **Active unmerged draft PR:** `#139` (`HNXJ/jaxfne#139`, `b7c9db17 -> 3c0d2817`, fast-track preprint & JOSS preparation) — decoupled from `0.5.12` and preserved untouched.
+- **Deferred to `0.5.13` (`2026-12-05` owner rulings):** `S2` (`T-90`/`P-056` `S08` parameterization — proposed `§6.3` `Htr3a->SOM` table NOT ratified; reconsider using Herrera et al., 2026), `E5-NWB` (`pynwb_compat.py` deprecation assessment), `G4-REC` (original full-grid GPU coverage requirement preserved on record), Herrera et al. (2026) feasibility audit, `task-pbtransfer` (`11H`, `HNXJ/jomission` `HEAD=6aab7f4e`, `dev=7523b528`, unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G`, `T-FIG05`/`T-MAC` (`vmac`).
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-0512` `S2`/`E5-NWB`/`G4-REC`/`R8`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
+Queue: `open_stack.md` (`O-0513-S2`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
 
 ## Next
 
-1. Execute `H01–H04` (`0.5.12` RC qualification) once ready, stopping before `R8` Stage B release actions.
+1. Execute `0.5.13` `P0` (`P-056` / `S08` reconsideration using Herrera et al. 2026 + `E5-NWB` deprecation assessment), `P1` (Herrera feasibility audit, large-N compile/construct optimization, `jomission`/`jnwb` compat), and `P2` (`11C`/`11G`/PR `#139` preprint & JOSS prep).
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

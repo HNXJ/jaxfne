@@ -2,11 +2,11 @@
   "counts": {
     "archive": 26,
     "benchmark": 1,
-    "dated": 50,
+    "dated": 51,
     "frozen": 28,
     "legacy": 32,
     "prereg": 141,
-    "receipts": 13
+    "receipts": 14
   },
   "paths": {
     "artifacts/archive/0.5.x/ISSUE_LOG_2026-09-27.md": "8bba084e6ba9a9cc17af8086642a57678db88f6d2c7f7fbf40c7cb145ebfb98c",
@@ -222,6 +222,7 @@
     "artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md": "c2d13131be69afb9f80665489833626826e13dd0149bc2c65bbb13d63495fb50",
     "artifacts/programme/design/plans/solmind/docs_inventory_r42_2026-11-23.md": "1d76d53527868087a021e6978c3c5b9f1d30e7b21563047d316bca60ca890e38",
     "artifacts/programme/design/plans/solmind/ephaptic_routes_r12_2026-11-23.md": "1c813ab7a5459886a94beaad47048e4d56996e982c88404da1e10aabc439d7be",
+    "artifacts/programme/design/plans/v0513/joss_fast_track_2026-12-04.md": "bcbace75665ec857a56d086a8c1b53df2644cd4ae7c3a0a01092e2d0ef73e851",
     "artifacts/programme/handout_opencode_2026-09-29.md": "34d7b4e14520d975c30fc18a575d4a55b7c4241136dab8e14d63ebdafce33e6f",
     "artifacts/programme/metrics_definitions_2026-10-13.md": "164ad840b0aa43cadd73306bee66626383b201b404bebd43b1bc0ab5d3e6e752",
     "artifacts/programme/receipts/engine_053_054/engine_053_054_receipts_batch_2026-12-01.json": "78faf172ce2c0feaa6d3267f05e2e55485d6cea611fedebeb6ab1c14cb2e165a",
@@ -263,6 +264,7 @@
     "artifacts/release/v0_5_0_release_receipt.json": "cf0e5e78a9c10bfca53b668e1d1df97eb169bcd2dbf8ee6db8eb9115f32b0742",
     "artifacts/release/v0_5_10_release_receipt.json": "55874ffdcaa77e5a1b2f61e78aea9e3c7b6eb5eec7ff998f867c4f675b3f1024",
     "artifacts/release/v0_5_11_release_receipt.json": "bde7cbf9a2b940f9e47cec66975bfa9d70dab4bc63f8e7f63f6c0044d34bb7e0",
+    "artifacts/release/v0_5_12_release_receipt.json": "88f54e08de2f5080c8b6b867141b36d48b34810e31268efdd8b80c38951cd51c",
     "artifacts/release/v0_5_5_seal_notes_draft.md": "2e53c2587b258f457771b5667e6ed8406200ce9cc827c2b69d4e387a5f1871bd",
     "artifacts/release/v0_5_6_release_receipt.json": "e55ed2ac568c0bf171c1abeb684a178ff0dca623c88951c2da26eb1bcf19ab81",
     "artifacts/release/v0_5_7_release_receipt.json": "6cee1c8075918a2aeb0478d2a9acf26dea944082600d91f7479f35157535d96c",

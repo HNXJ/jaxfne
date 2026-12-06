@@ -2634,6 +2634,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                     "seed": int(solo_drive["seed"]),
                     "status": "stochastic_drive_applied",
                 }
+                if solo_drive.get("target_layers") is not None:
+                    metadata["poisson_drive"]["target_layers"] = list(solo_drive["target_layers"])
                 if "rate_schedule_hz" in solo_drive:
                     metadata["poisson_drive"]["rate_schedule_hz"] = _schedule_summary(
                         solo_drive
@@ -2675,6 +2677,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                     for bound in ("t_start_ms", "t_stop_ms"):
                         if bound in entry:
                             recorded[bound] = float(entry[bound])
+                    if entry.get("target_layers") is not None:
+                        recorded["target_layers"] = list(entry["target_layers"])
                     recorded_entries.append(recorded)
                 metadata["poisson_drive"] = {
                     "entries": recorded_entries,
@@ -2724,10 +2728,11 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 "ext_lambda": float(drive_kwargs["ext_lambda"]),
                 "status": "stochastic_drive_applied",
             }
-        if not isinstance(sim.poisson_drive, (list, tuple)) and sim.poisson_drive.get(
-            "same_step", False
-        ) is True:
-            metadata["poisson_drive"]["same_step"] = True
+        if not isinstance(sim.poisson_drive, (list, tuple)):
+            if sim.poisson_drive.get("same_step", False) is True:
+                metadata["poisson_drive"]["same_step"] = True
+            if sim.poisson_drive.get("target_layers") is not None:
+                metadata["poisson_drive"]["target_layers"] = list(sim.poisson_drive["target_layers"])
     if silence_record is not None:
         metadata["silence"] = silence_record
     if replace_record is not None:

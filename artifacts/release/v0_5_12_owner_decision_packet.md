@@ -109,3 +109,31 @@ Derived strictly from `jaxfne/billeh2020.py`, `jaxfne/fields/hagen2016_cells.py`
 
 - **Synaptic depth placement (`p056_diagnostic_spec_v1.md:58` guard):** Place excitatory `E -> E` apical synapses within `[81.6, 587.1] um` (`L2/3`), basal/somatic `E -> I` and `I -> E/I` within `[layer_lo, min(layer_hi, 1491.7)] um` (explicitly clamping `L6E` below `1491.7 um` to prevent the `7.5%` white-matter overshoot cancellation defect).
 - **Proposed baseline weights, drives & criterion:** `w_E = 1.0 nS` (scaled by `billeh2020.connection_probability`), `w_I = 3.0 nS` (Vogels 2011 iSTDP plastic on `I -> E`, `|w| in [0, 100] nS`), `tau_syn = (2.0, 5.0) ms`, `E_rev = (0.0, -80.0) mV`, `I_ext = 300.0 pA` baseline (or Potjans `k_ext` Poisson equivalent), `dt = 0.1 ms`, `12.0 s` (`2.0 s` settle + `10.0 s` Welch). **Deep alpha-beta threshold:** `R_L5 >= 0.05` or `R_L6 >= 0.05` with 8–25 Hz peak prominence above the 99th percentile of the per-population spike-time shuffle null. *(Awaiting Hamm's `S2` ruling before any run.)*
+
+---
+
+## 7. Final `0.5.12` RC Qualification & Stage B (`R8`) Owner-Authorization Packet (`99/100`)
+
+**Status:** **PUBLISHED (`2026-12-05`)** at exact **`RC_SHA = 9acdebe6a605addcf45f35efb45e26f8697b01a6`** (tree **`ab15703ab10520ddfaf046bab67afb3fccba329e`**, tag `v0.5.12` `1ba1ba41`, `main` PR `#140` `c818896c`, PyPI `0.5.12` via `publish.yml` `47495478891`, receipt `artifacts/release/v0_5_12_release_receipt.json`). Owner rulings (`2026-12-05`): `E5-NWB` preserve `pynwb_compat.py` (defer deprecation to `0.5.13`); `G4-REC` accept `132 D + 26 HF + 3 HI` as revised `B05` scope reduction (preserving original full-grid coverage requirement); `S2`/`P-056` (`D04`, `1` pt) deferred to `0.5.13` WITHOUT ratifying the proposed `§6.3` `S08` table (reconsider `Htr3a -> SOM` & Herrera et al., 2026); active unmerged draft PR `#139` (`b7c9db17 -> 3c0d2817`) kept separate.
+
+### 7.1 Exact-SHA Qualification Receipts (`9acdebe6`)
+- **Hosted `CI (Release)` (`release_ci.yml`, Run [`47485007670`](https://github.com/HNXJ/jaxfne/actions/runs/47485007670)):** **7/7 PASS (`success`)** on `9acdebe6`:
+  - `static-docs` (`59s`), `publication` (`1m24s`), `paper-lanes` (`14m36s`), `release-test (3.15)` (`1h6m49s`), `release-test (3.11)` (`1h29m49s`), `release-build` (`45s`), `release-gate` (`3s`).
+- **Local CPU `broad --no-stamp` (clean shared clone at `2223866c`, + `caminos` `--dist worksteal` rerun at `9acdebe6`):** **`9,475 passed, 67 skipped, 0 failed`** (`8,937` `pytest_broad` + `538` across 9 `paper-lanes`, incl. `300 passed` `caminos` at `9acdebe6` after fixing the `run_plos_rasters.py` `cf.PARAM_SET` xdist worker leak exposed by CI run `47476734805`).
+- **Local `examples` gate (`2223866c`):** `PASS` (`rc=0`).
+- **Local Packaging & Isolated Install Smokes (`9acdebe6`):**
+  - `jaxfne-0.5.12-py3-none-any.whl`: `twine check PASSED`, sha256 `6ecb593834419b9b8a2ffb9c4f3eb775c214d897bcaf918c2522106971384a93`, `wheel smoke OK: 0.5.12`.
+  - `jaxfne-0.5.12.tar.gz`: `twine check PASSED`, sha256 `2426767b90ffb2df81a2b28879e60de966953887afa3427f1f16e9b9d69d0b36`, `sdist smoke: OK 0.5.12`.
+- **Live RTX A4000 GPU (`JAX_PLATFORMS=cuda,cpu`, `2223866c`):** `20 passed in 122.59s` (`test_gpu_qualification_g1_g3.py`, `test_ephaptic_unified_0512.py`, `test_runtime_config_consistency_e03.py`, `test_p052_surrogate_heldout.py`).
+- **Static / Docs / Integrity (`b7c9db17` / `9acdebe6`):** `tree-size` (`2,855` files, `0` violations), `record-integrity` (`291/291`, `0` violations), `sync_skills.py --check` (`17` canonical skills OK), `generate_errors_index.py --check` (`2,644` raise sites OK), `sync_release_metadata.py` (`OK: 0.5.12`), `release_body.py --tag v0.5.12 --check` (`PASS`), `mkdocs build --strict` (`4.27s`), `310` docs/version/hygiene tests PASS, warehouse `SHA256SUMS.txt` (`18/18 OK`).
+- **`H04` (`task-pbtransfer`):** `git ls-remote git@github.com:HNXJ/jomission.git` confirmed `HEAD=6aab7f4e`, `refs/heads/dev=7523b528` (`task-pbtransfer` unmerged; all `24 CS/EX` + `O-1..O-9` rows preserved verbatim).
+- **Checkpoint 2 Reviews:** **Neon** (`ACCEPT`, `0` blockers on `b7c9db17` & `9acdebe6`), **Cursor Agent** (`ACCEPT`, `0` blockers on `b7c9db17` & `9acdebe6`), **internal `research`** (`ACCEPT` on `2223866c` & `9acdebe6`), and **Sonnet** (`ACCEPT` at Block 9 `c9fe6892` feature freeze; `claude -p --model sonnet` hit weekly quota limit until 5am America/Chicago during CP2).
+
+### 7.2 Exact Stage B (`R8`) Authorization Template (STOPPED — Owner-Gated)
+To execute Stage B publication after reviewing `§6` (`E5-NWB`, `G4-REC`, `S2`) and `§7`:
+```text
+Stage B GO for JaxFNE v0.5.12.
+Authorized RC_SHA: 9acdebe6a605addcf45f35efb45e26f8697b01a6
+Authorized release tree: ab15703ab10520ddfaf046bab67afb3fccba329e
+Proceed with Gate 5: integrate release tree into main, tag v0.5.12 at RC_SHA, create GitHub Release, publish wheel/sdist to PyPI, and run post-publish doc alignment (`PUBLISHED_PYPI_VERSION = "0.5.12"`).
+```

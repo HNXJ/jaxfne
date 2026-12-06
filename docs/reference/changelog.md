@@ -9,6 +9,18 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.13 (2026-12-05)
+
+### Added
+
+- **Four-class AdEx defaults (`VIP`) & `P-056` matched-control resolution (`A02`, `A03`):** Added reference-grounded `"VIP"` passive and threshold parameters (Pronneke et al. 2015, Table 1, doi:10.1093/cercor/bhv202) to `ADEX_CELL_TYPE_DEFAULTS` while preserving `"E"`, `"PV"`, and `"SOM"` bit-identically (Tahvili, Vinck & di Volo 2026); added optional `target_layers` on AdEx `Simulation(poisson_drive=...)` (with `XSource` round-trip); and executed the 5-seed `N=4,000` Billeh/Hagen `P-056` matched-control study (`R_L5 = 5.399 +- 0.521`, `R_L6 = 3.231 +- 0.214`, cellular `VIP->SOM` `p_holm = 0.0418`, `8-25 Hz` prominence below 99th-percentile shuffle null).
+- **Large-`N` construction, memory & Herrera circuit enablers (`B01`, `B02`, `C01`, `C02`):** Vectorized `*_arrays` connectivity samplers and `_delay_steps_from_ms_array`, compacted `static["adex"]` (`int32`/`float32` indices/weights with `float64` `delay_ms` and `x64=True` preserved; `-41.67%` edge bytes, `N=66,552` driven CUDA `3.81 s` at `1,204 MiB` VRAM), and verified 19-pop Herrera scaled-column enablers (`N=6,656`, `353` blocks `z_max = 3.1475`, `14.58x` CUDA speedup, `record_v=False` bitwise spike parity) with full-scale sweep handoff to `jomission`.
+- **Full `132`-cell `Regime HI` GPU closure & publication prep (`D03`, `E01`, `E02`):** Completed all `132/132` GPU cells in `Regime HI` (`155 VALID`, `0 INVALID`, `max_rate_diff_vs_D_hz = 0.0`, peak VRAM `6,257.61 MiB`), added `CONTRIBUTING.md`, mapped all `34/34` manuscript claim IDs, and drafted `paper/paper.md` + `paper/paper.bib`.
+
+### Deprecated
+
+- **`jaxfne.pynwb_compat` (`D02`):** `write_nwb()` and `read_nwb()` now emit `DeprecationWarning` (`0.5.13`, scheduled for removal in `0.6.0`), preserving 100% `0.5.x` behavior while guiding migration to `jaxfne.jnwb_view`.
+
 ## v0.5.12 (2026-12-04)
 
 ### Added

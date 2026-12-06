@@ -416,11 +416,12 @@ def test_override_is_consumed_including_zero():
 
 
 def test_defaults_table():
-    assert set(ADEX_CELL_TYPE_DEFAULTS) == {"E", "PV", "SOM"}
-    p = make_adex_params(("E", "PV", "SOM"))
+    assert set(ADEX_CELL_TYPE_DEFAULTS) == {"E", "PV", "SOM", "VIP"}
+    p = make_adex_params(("E", "PV", "SOM", "VIP"))
     assert isinstance(p, AdExParams)
-    assert p.labels == ("E", "PV", "SOM")
-    np.testing.assert_array_equal(np.asarray(p.EL_mV), [-65.0, -65.0, -55.0])
+    assert p.labels == ("E", "PV", "SOM", "VIP")
+    np.testing.assert_array_equal(np.asarray(p.EL_mV), [-65.0, -65.0, -55.0, -66.3])
+    np.testing.assert_array_equal(np.asarray(p.VT_mV), [-50.0, -50.0, -50.0, -38.2])
 
 
 def test_dtype_follows_params():
