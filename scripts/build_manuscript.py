@@ -42,7 +42,7 @@ FIG_MAP = {
     6: ROOT / "artifacts/figures/publication/final/fig06_rbs_hdp_ladder.png",
     7: ROOT / "artifacts/figures/publication/final/fig07_e_integration.png",
 }
-FIXED_EPOCH = "D:20260815000000Z"
+FIXED_EPOCH = "D:20261206000000Z"
 
 # Scientific captions (Δscience=0; text from frozen specs, no audit PASSED/SHA).
 # Hashes/provenance remain in supplement and JSON receipts.
@@ -88,7 +88,7 @@ def verify_dois() -> None:
 
 
 def inject(md: str) -> str:
-    # Append figure embeds after each Fig. N textual ref, with scientific caption
+    # Insert figure + caption blocks after the first matching paragraph in Results (never mid-sentence or inside captions/tables)
     def _caption(fig_no: int) -> str:
         if fig_no in SCIENTIFIC_CAPTIONS:
             return f"*{SCIENTIFIC_CAPTIONS[fig_no]}*"
@@ -96,12 +96,44 @@ def inject(md: str) -> str:
             return f"*{SCIENTIFIC_CAPTIONS['2-4']}*"
         return f"*Figure {fig_no}*"
 
+    orig_blocks = re.split(r"\n\s*\n", md)
+    in_results = False
+    results_range: list[int] = []
+    for idx, blk in enumerate(orig_blocks):
+        st = blk.strip()
+        if st == "# Results":
+            in_results = True
+        elif st.startswith("# ") and st != "# Results" and in_results:
+            in_results = False
+        if in_results:
+            results_range.append(idx)
+    if not results_range:
+        results_range = list(range(len(orig_blocks)))
+
+    insert_after: dict[int, list[str]] = {}
     for n in range(1, 8):
-        pat = re.compile(rf"Fig\. {n}\b")
-        if pat.search(md):
-            repl = f"Fig. {n}\n\n![]({FIG_MAP[n].as_posix()})\n\n{_caption(n)}"
-            md = pat.sub(repl, md, count=1)
-    return md
+        pat = re.compile(rf"\bFig\. {n}\b")
+        placed = False
+        for idx in results_range:
+            st = orig_blocks[idx].strip()
+            if st.startswith(("#", "|", "```")):
+                continue
+            if pat.search(st):
+                insert_after.setdefault(idx, []).extend([f"![]({FIG_MAP[n].as_posix()})", _caption(n)])
+                placed = True
+                break
+        if not placed and n == 5:
+            for idx in results_range:
+                if orig_blocks[idx].strip() == "## Preregistered null coverage of ring regimes":
+                    insert_after.setdefault(idx, []).extend([f"![]({FIG_MAP[n].as_posix()})", _caption(n)])
+                    break
+
+    out_blocks: list[str] = []
+    for idx, blk in enumerate(orig_blocks):
+        out_blocks.append(blk)
+        if idx in insert_after:
+            out_blocks.extend(insert_after[idx])
+    return "\n\n".join(out_blocks)
 
 
 def _try_pandoc_pdf(tmp_md: Path, out_pdf: Path) -> bool:
@@ -266,13 +298,13 @@ def build(out: Path, backend: str = "auto") -> Path:
         # For generic/unspecified suffix fallback, use pdf_out derived above
         pass
 
-    doc = SimpleDocTemplate(str(pdf_out), pagesize=letter, title="JaxFNE Manuscript v0.4.17", author="Hamed Nejat")
+    doc = SimpleDocTemplate(str(pdf_out), pagesize=letter, title="JaxFNE Manuscript (v0.5.13)", author="Hamed Nejat")
     # When want_pdf is false but we fell through, ensure we don't overwrite a .html expectation with pdf at wrong path;
     # contract prefers pdf at pdf_out. Normalize: if out.suffix.lower() == ".html" and backend reportlab fallback requested html, we already handled.
     # For pdf contract, use pdf_out.
     target = pdf_out if want_pdf else (out if out.suffix.lower() == ".pdf" else pdf_out)
     if str(target) != str(pdf_out):
-        doc = SimpleDocTemplate(str(target), pagesize=letter, title="JaxFNE Manuscript v0.4.17", author="Hamed Nejat")
+        doc = SimpleDocTemplate(str(target), pagesize=letter, title="JaxFNE Manuscript (v0.5.13)", author="Hamed Nejat")
         pdf_out = target
     styles = getSampleStyleSheet()
     # set all styles to DejaVu to ensure embedding and Greek coverage; keep Symbol only for missing glyphs via fallback
@@ -295,7 +327,7 @@ def build(out: Path, backend: str = "auto") -> Path:
 
     story = []
     # title
-    story.append(Paragraph("JaxFNE Manuscript v0.4.17", heading1_style))
+    story.append(Paragraph("JaxFNE Manuscript (v0.5.13)", heading1_style))
     story.append(Spacer(1, 12))
 
     blocks = re.split(r"\n\s*\n", injected)
@@ -389,15 +421,38 @@ def build(out: Path, backend: str = "auto") -> Path:
                                 story.append(Spacer(1, 2))
             i += 1
             continue
-        # Tables: blocks containing '|' use Preformatted monospace 7pt, no truncation, keep Δscience=0
+        # Tables: render markdown pipe tables with wrapping Paragraph cells within page width
         if "|" in block:
-            lines = [ln for ln in block.splitlines() if "|" in ln]
+            lines = [ln.strip() for ln in block.splitlines() if "|" in ln]
             if len(lines) >= 1:
-                # Use Preformatted with mono 7pt, preserving pipes byte-identical
-                story.append(Preformatted(block.strip("\n"), mono_style))
-                story.append(Spacer(1, 6))
-                i += 1
-                continue
+                from reportlab.lib import colors
+                from reportlab.platypus import Table, TableStyle
+
+                cell_style = ParagraphStyle('TableCell7', parent=normal_style, fontName='DejaVu', fontSize=6.8, leading=8.5)
+                rows = []
+                for ln in lines:
+                    raw_cells = [c.strip() for c in ln.strip("|").split("|")]
+                    if all(re.fullmatch(r"[:\-\s]+", c or "-") for c in raw_cells):
+                        continue
+                    rows.append([Paragraph(htmlmod.escape(c), cell_style) for c in raw_cells])
+                if rows:
+                    ncols = max(len(r) for r in rows)
+                    norm_rows = [r + [Paragraph("", cell_style)] * (ncols - len(r)) for r in rows]
+                    col_w = [doc.width / ncols] * ncols
+                    tbl = Table(norm_rows, colWidths=col_w, repeatRows=1)
+                    tbl.setStyle(TableStyle([
+                        ("GRID", (0, 0), (-1, -1), 0.35, colors.grey),
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.whitesmoke),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                        ("TOPPADDING", (0, 0), (-1, -1), 2),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                    ]))
+                    story.append(tbl)
+                    story.append(Spacer(1, 6))
+                    i += 1
+                    continue
         # Bullet / ordered list handling
         if stripped.startswith("- ") or stripped.startswith("* ") or re.match(r"\d+\.\s", stripped):
             for line in block.splitlines():

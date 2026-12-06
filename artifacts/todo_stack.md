@@ -45,14 +45,9 @@ Consolidated owner priorities (`2026-12-05`):
 
 T-R28 [H] (11E / 11G; Hamm's 2026-10-28 rulings left): local non-dashboard items (jitter reader on larger sets, C4 arbitrary-angle S3, C6 `geometry="laminar"` Brian2/Jaxley baselines) closed in `B-2026-12-03-9` (`963d84fd`); remaining: dashboard P1 then P2 (moved with F6, Hamm 2026-11-23; ruling text not in the repo, `programme/design/plans/solmind/solmind_0510_plan.md:315`; ties to `0.5.13/11G`). Blocked by: Hamm (P1/P2 text).
 
-- task-reviewfu [A] (11C; `(c)` `Net`/`Config` closed in `0.5.11`) Open claim-ledger items from 2026-11-30 deep reviews (`3d06e116`):
-  (b) claim ledger: CL-20 says 7/7 decoded-pixel identical while O-FIG05 holds fig05 stale; CL-09 M_X values all below
-  its own 0.08 threshold with no frozen H1-H3 receipts; CL-18 at noise_scale 0; CL-22/CL-26 on one realized network
-  with the P-048 default flip; CL-24 against P-BALANCED passing — qualify or re-status each (Hamm's call);
-  (f) digest: claim ledger schema v2 (`paper_section`, `reproduced_at`, `at_head`, `controls`, `verdict_history`) with
-  one generated view. Closes when: (b) claim-ledger check lists 0 SUPPORTED rows without reproduced_at SHA and (f) claim-ledger v2 generator check passes after Hamm rulings. Blocked by: Hamm (b, f).
+- task-reviewfu [A] (11C; `(c)` `Net`/`Config` closed in `0.5.11`; `(b)` qualified `2026-12-06` via `D-G0-1` on `CL-09/18/20/22/24/26`) Open claim-ledger items from 2026-11-30 deep reviews (`3d06e116`): `(b)` 6 claim rows qualified with `reproduced_at`, `at_head`, `controls`, `verdict_history` in `publication_claim_ledger.json`; `(f)` single-command schema-v2 view generator remains if full ledger migration is requested. Closes when: `(f)` claim-ledger v2 generator check passes. Blocked by: none (`D-G0-1` resolved).
 
-- task-filebudget [H] (Cut 2 deferred from `0.5.11` to `0.5.13`, Hamm 2026-12-03 D3; cuts 1, 3, and class 7 closed in `0.5.11` under the `2828` budget) Remaining Cut 2 (`AT-10-N20` 24 HTML / `13.8 MB`) waits on its O-0511 preconditions (`lfp.html` time-axis audit, reversing O-66) ahead of manuscript/atlas refreeze. Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
+- task-filebudget [H] (Cut 2 deferred from `0.5.11` to `0.5.13` and held under `2026-12-06` directive unless mandatory gate requires) Remaining Cut 2 (`AT-10-N20` 24 HTML / `13.8 MB`) waits on its O-0511 preconditions (`lfp.html` time-axis audit, reversing O-66). Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
 
 - task-c1-claims [A then H] (11C; checklist C1, Stage 1) Alignment: reconcile every manuscript claim and status tier
   in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py` and

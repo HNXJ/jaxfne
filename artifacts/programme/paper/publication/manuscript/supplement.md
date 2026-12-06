@@ -821,3 +821,40 @@ All claims here are **supplement-only reuse** of already-frozen confirmatory out
 End of final Supplement assembly draft. Section-level traceability: `supplement_traceability_map.md`;
 automated re-derivation: `scripts/audit_supplement_draft.py` (every quantitative table value
 re-derived from the cited frozen receipt).
+
+---
+
+## S.19 — v0.5.13 claim qualifications, TFNE conformance boundaries, and H1 Stage-12 figure audit
+
+Added `2026-12-06` under `D-G0-1`..`D-G0-3` (`g0_h1_stage12_audit_and_qualifications_2026-12-06.md`). Frozen `fig01–fig07` bytes (`28/28` in `frozen_manifest.json`) and negative/unresolved verdicts (e.g., `CL-04`, `CL-06`, `CL-08`, `CL-10`, `CL-11`, `CL-19`, `CL-23`, `CL-24`, `CL-27`–`CL-34`) are preserved unchanged.
+
+### S.19.1 Qualified claim-ledger rows (`D-G0-1`)
+
+| Claim | Status | `reproduced_at` (`at_head`) | Qualification boundary |
+|---|---|---|---|
+| `CL-09` | `SUPPORTED` | `8f01ae7 / 90cf246` (`false`) | Certified via frozen `H4` receipt + `85/85` H-protocol tests; no standalone `H1–H3` receipts; all `H4` `M_X_area <= 0.0521 < 0.08`; `H4 P3` `NEGATIVE` |
+| `CL-18` | `SUPPORTED` | `e5_interpretation_receipt` (`false`) | Deterministic (`noise_scale = 0.0`); seeds `11/12/13` are nominal run metadata, not independent stochastic replicates |
+| `CL-20` | `SUPPORTED` | `c6f6aaf` (`false`) | `28/28` frozen provenance at `c6f6aaf` holds; frozen `fig05` PNG stale on `darwin` after `865e74bb` (`O-FIG05`); Linux-CI disposition (`D-G0-2`) |
+| `CL-22` | `SUPPORTED` | `at10_n20_055` (`false`) | Single realized `N_20` network (`seed 7`, `1,000` neurons, `68,620` edges), pre-`P-048` default flip, no `W(t)` (`CL-23`) |
+| `CL-24` | `NEGATIVE` | `v0.5.5 P-BALANCED amp-80 FAIL` (`false`) | Historical `v0.5.5` single-knob negative (pre-`P-048` `CV_ISI 0.036, r_sc 0.61`); `v0.5.10` (`1680659e`) balanced preset passes CPU acceptance (`6/6`, unbalanced `CV_ISI 0.0585`) |
+| `CL-26` | `SUPPORTED` | `at10_n20_055` (`false`) | Co-scoped with `CL-22`; `null_rate_hz = 8.757` / `null_threshold_hz = 3.633` mandatory beside evoked/return claims |
+
+### S.19.2 Preserved `tfne/2` syntactic gaps and `v0.5.13` biophysical/numerical scope
+
+- **`tfne/2` syntactic/compiler conformance gaps** (`docs/theory/doctrine/tfne_algebra.md:163-174`): `S6` (`O[k](SEG^8)` prefix), `S8` (`{A O B} O C` group sensitivity), `S9` (`in`/`out` interface frontiers), `S11` (ungrouped `X[k]` cross-associativity), `S12` (`$L`/`$R` tails), `S13` (redundant projection identity), `S14`/`S25` (`;` atomicity and `TFNEError` parser boundary).
+- **Stage-2 biophysical & factorization boundaries:** `AdEx` refuses `field`/`probe`; `Q_t` reads drive/noise without transmembrane current balance; lateral voltage coupling `alpha` (renamed from ephaptic) has route-dependent units; `HDP` continuous-time barrier vs discrete clamp (`W3b` `S=0, X=1944`).
+- **Numerical & platform scope (`v0.5.13` `RC_SHA = 64531e43`):** `P-052` (no validated `Model.tune` differentiable route); `P-056` (`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`, `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214`, `8–25 Hz` prominence `1.676/1.582` below 99th-percentile shuffle null); CPU `broad` `9,509 passed / 67 skipped / 0 failed`; live CUDA `124 passed / 0 skipped`; macOS (`darwin`) validation `T-MAC` / `T-FIG05` remains open.
+
+### S.19.3 `H1` Stage-12 figure audit (`2026-11-19` 8-figure mapping)
+
+| 8-Figure Target | Current Frozen / Dashboard Source | Stage-12 Status |
+|---|---|---|
+| Fig. 1 (TFNE theory & architecture) | `fig01_tfne_grammar.png` (`H1: F1`) | Ready (frozen) |
+| Fig. 2 (Heterogeneous emitters) | Per-family `Izh`/`AdEx`/`HH` routes (`task-mixfam` held) | Gap (no mixed-family tensor figure) |
+| Fig. 3 (Geometry & source-field) | `fig02_emitter_source.png` + `F2` containment (`P-066`) | Partial |
+| Fig. 4 (Lateral/ephaptic ablations) | `hdp_rules_ephaptic.py` (`alpha=0` identity) | Outside core |
+| Fig. 5 (H-state / RBS / RBD / HDP) | `fig06_rbs_hdp_ladder.png` (`H1: F3`) + `fig07_e_integration.png` | Ready (frozen) |
+| Fig. 6 (Multiscale observation) | `fig03_local_observation.png` + `fig04_multiscale_boundary.png` + `kernel_lfp` | Ready (frozen) |
+| Fig. 7 (Replications, failures, alignment) | `dashboard/data/replications.json` + `dashboard/figures/*.png` + ledger | Partial (`task-f8-alignment`) |
+| Fig. 8 (Scaling & validity boundaries) | `v0.5.13` `N=66,552` CUDA + `B1` scaling receipts | Partial |
+| Supp. S15 (Negatives & unresolved) | `fig05_traveling_wave_no_wave.png` (`H1: S15`) + `D3`/`H4`/`W3b`/`V1`/`V2`/`P-056` | Linux-CI qualified (`O-FIG05` open) |

@@ -187,7 +187,21 @@
         "P2_RBS_influences_neural_activity": "supported (H1c, H3 beta_H null structure)"
       },
       "statistical_validation": "H3 null-shuffle decodability gates (CHANCE_MARGIN 0.12, ABOVE_CHANCE 0.08) over 10 train/10 test seeds",
-      "status": "SUPPORTED"
+      "status": "SUPPORTED",
+      "paper_section": "Results (state memory); Discussion; Supplement S.11, S.19",
+      "reproduced_at": "8f01ae7 / 90cf246 (H4 frozen receipt; 85/85 H-protocol tests)",
+      "at_head": false,
+      "controls": [
+        "delta_H=0 near chance",
+        "F0 null near chance",
+        "label-shuffle baseline near chance",
+        "beta_H=0 -> M_H=1.0, M_X near chance"
+      ],
+      "verdict_history": [
+        "0.4.17: SUPPORTED (machinery-level P1/P2 via H4 receipt; P3 remains NEGATIVE)",
+        "2026-12-06 D-G0-1: SUPPORTED [QUALIFIED — all four H4 M_X_area values <=0.0521 < 0.08 ABOVE_CHANCE margin; no standalone frozen H1-H3 receipts]"
+      ],
+      "qualification_note": "Qualified under D-G0-1 (2026-12-06): certified via frozen H4 interpretation receipt and 85/85 H-protocol tests rather than standalone H1-H3 frozen receipts; all four H4 M_X_area endpoints (0.0, 0.0, 0.0521, 0.0) fall below the 0.08 ABOVE_CHANCE margin, and H4 P3 remains NEGATIVE."
     },
     {
       "allowed_manuscript_language": "Under the preregistered H4 regime, longer recurrent length and heterogeneous delays did not produce a positive memory-extension effect (alpha_length=0.0; short-heterogeneous +0.052 exploratory only)",
@@ -395,7 +409,19 @@
         ]
       },
       "statistical_validation": "Deterministic-by-construction numerical property: identical outcome across three nominal seed runs (noise_scale=0); evidence gates with threshold 1e-06; no inferential statistics claimed and none implied by the repeated runs.",
-      "status": "SUPPORTED"
+      "status": "SUPPORTED",
+      "paper_section": "Results (causal propagation); Discussion; Supplement S.12, S.19",
+      "reproduced_at": "e5_interpretation_receipt (frozen 0.4.17)",
+      "at_head": false,
+      "controls": [
+        "CL-17 leakage control: Gamma_H=I => N0==N1 bit-exact",
+        "D - N1 causal contrast isolates Gamma_H expression"
+      ],
+      "verdict_history": [
+        "0.4.17: SUPPORTED (HIERARCHICAL_PROPAGATION 3/3 nominal seeds)",
+        "2026-12-06 D-G0-1: SUPPORTED [QUALIFIED — deterministic by construction (noise_scale=0.0); seeds 11/12/13 are nominal metadata, not stochastic replicates]"
+      ],
+      "qualification_note": "Qualified under D-G0-1 (2026-12-06): Protocol E is deterministic by construction (noise_scale=0.0); seeds 11, 12, 13 are nominal run metadata producing identical trajectories rather than independent stochastic replicates."
     },
     {
       "allowed_manuscript_language": "The active HDP stability region remains unresolved (1944 X points of 2187); no robust-active point was demonstrated",
@@ -437,7 +463,19 @@
         "frozen_sha_preserved": "28/28 PASS"
       },
       "statistical_validation": "SHA-256 exactness + decoded-pixel equivalence",
-      "status": "SUPPORTED"
+      "status": "SUPPORTED",
+      "paper_section": "Methods / Provenance; Discussion; Supplement S.15, S.19",
+      "reproduced_at": "c6f6aaf (frozen 0.4.17; 28/28 frozen manifest)",
+      "at_head": false,
+      "controls": [
+        "scripts/publication_figures/equivalence_gate.py (7/7 decoded-pixel at freeze)",
+        "O-FIG05 / mac_gate_attribution.md platform audit"
+      ],
+      "verdict_history": [
+        "0.4.17: SUPPORTED (28/28 frozen SHA provenance, 7/7 equivalence gate)",
+        "2026-12-06 D-G0-1/D-G0-2: SUPPORTED [QUALIFIED — historical c6f6aaf provenance holds; frozen fig05 PNG stale on darwin after 865e74bb (O-FIG05); Linux-CI disposition active for G-0]"
+      ],
+      "qualification_note": "Qualified under D-G0-1 / D-G0-2 (2026-12-06): 28/28 frozen SHA provenance at c6f6aaf holds, but frozen fig05 PNG is stale on darwin after disclosed noise-stream change 865e74bb (O-FIG05, artifacts/assurance/mac_gate_attribution.md). G-0 proceeds under Linux-CI figure qualification while retaining T-FIG05/T-MAC as an explicit platform limitation."
     },
     {
       "allowed_manuscript_language": "The figure regeneration path is reproducible from a clean checkout per documented entrypoint",
@@ -481,7 +519,19 @@
         "config_hash_all_arms": "d6b789521dbf3ad6"
       },
       "statistical_validation": "spec/seed/threshold/verdict consistency test (no stochastic replication claim)",
-      "status": "SUPPORTED"
+      "status": "SUPPORTED",
+      "paper_section": "Discussion (Limitations); Supplement S.19",
+      "reproduced_at": "at10_n20_055 (2026-10-04, seed 7)",
+      "at_head": false,
+      "controls": [
+        "Fixed-W baseline arm vs Hebbian-HDP and noisy-HDP arms",
+        "Replicate noise seeds 12, 13 on same realized network"
+      ],
+      "verdict_history": [
+        "0.5.5: SUPPORTED (single realized N_20 network, seed 7)",
+        "2026-12-06 D-G0-1: SUPPORTED [QUALIFIED — single realized N_20 network (1000 neurons, 68620 edges), pre-P-048 default flip, no W(t) trajectory (CL-23)]"
+      ],
+      "qualification_note": "Qualified under D-G0-1 (2026-12-06): executed on a single realized N_20 network (seed 7, 1000 neurons, 68620 edges) without cross-network replication, prior to the P-048 default flip, and without W(t) trajectories (CL-23)."
     },
     {
       "allowed_manuscript_language": "Weight trajectories were never recorded; plasticity is evidenced by endpoint weights and assay ratios only",
@@ -516,7 +566,19 @@
       "provenance": "P-BALANCED probe amp-80 FAIL; augmentation science plan PROPOSED, unapproved",
       "quantitative_result": {},
       "statistical_validation": "none_required",
-      "status": "NEGATIVE"
+      "status": "NEGATIVE",
+      "paper_section": "Discussion (Limitations); Out of primary manuscript scope",
+      "reproduced_at": "v0.5.5 P-BALANCED probe amp-80 FAIL (pre-P-048)",
+      "at_head": false,
+      "controls": [
+        "Historical v0.5.5 canonical column synchronous-regular baseline (pre-P-048 CV_ISI 0.036, r_sc 0.61)",
+        "v0.5.10 balanced preset CPU acceptance suite (tests/test_balanced_preset_acceptance.py: 6/6 CPU pass, canonical unbalanced CV_ISI 0.0585 post-P-048)"
+      ],
+      "verdict_history": [
+        "0.5.5: NEGATIVE (single-knob P-BALANCED probe amp-80 FAIL; pre-P-048 canonical CV_ISI 0.036)",
+        "2026-12-06 D-G0-1: NEGATIVE [QUALIFIED — historical v0.5.5 claim (at_head: false); v0.5.10 (1680659e) added canonical-v1-column-1000n-balanced passing CPU acceptance bounds in tests/test_balanced_preset_acceptance.py (6/6 CPU; post-P-048 unbalanced CV_ISI=0.0585)]"
+      ],
+      "qualification_note": "Qualified under D-G0-1 (2026-12-06): historical v0.5.5 negative (at_head: false) anchored to the single-knob P-BALANCED probe (amp-80 FAIL, pre-P-048 canonical CV_ISI 0.036, r_sc 0.61). On HEAD, v0.5.10 (1680659e) implemented canonical-v1-column-1000n-balanced passing CPU acceptance bounds (tests/test_balanced_preset_acceptance.py: 6/6 CPU, E rate [1.0,10.0] Hz, CV_ISI [0.70,1.30], |r_sc|<0.10; post-P-048 unbalanced CV_ISI=0.0585), while v0.5.13 P-056 remains bounded."
     },
     {
       "allowed_manuscript_language": "Canonical V1 composition and connectivity are qualitative scaffold, not calibrated biology",
@@ -554,7 +616,19 @@
         "null_threshold_hz": 3.632652759552002
       },
       "statistical_validation": "declared assay verdicts (no bootstrap CIs)",
-      "status": "SUPPORTED"
+      "status": "SUPPORTED",
+      "paper_section": "Discussion (Limitations); Supplement S.19",
+      "reproduced_at": "at10_n20_055 (2026-10-04, seed 7)",
+      "at_head": false,
+      "controls": [
+        "No-stimulus null block (null_rate_hz 8.757, null_threshold_hz 3.633)",
+        "H0 arms NO_LASTING_EFFECT; kicks STABILIZED"
+      ],
+      "verdict_history": [
+        "0.5.5: SUPPORTED (with mandatory null block)",
+        "2026-12-06 D-G0-1: SUPPORTED [QUALIFIED — single realized N_20 network, pre-P-048 default flip; null block mandatory beside any evoked/return claim]"
+      ],
+      "qualification_note": "Qualified under D-G0-1 (2026-12-06): co-scoped with CL-22 on one realized N_20 network (pre-P-048 default flip); null_rate_hz=8.757 and null_threshold_hz=3.633 must remain attached beside any evoked/return claim."
     },
     {
       "allowed_manuscript_language": "In the preregistered confirmatory arm (V1: 7 arms x 5 seeds at theta*), networks met adequacy gates in 5/5 seeds but satisfied none of the four frozen PING-classifier criteria in any seed (verdict NEGATIVE_NOT_PING_LIKE), instead exhibiting a ~7 Hz globally synchronous population-pulse rhythm whose gamma-band spectral peaks fall below the frozen prominence gate; these results therefore support only the bounded statement that no PING-like signature was detected at theta* under the frozen criteria, carry no implication about other regions of the parameter space, and are independent of the CL-06 NO_WAVE result",
@@ -737,7 +811,7 @@
           "I_rec_all_gt_02": false,
           "rho": -0.7694183864915572,
           "gate_pass": false,
-          "interpretation": "delta_rec +4.0 Hz p<0.001 BUT rho -0.77 inverted ladder, I_rec guard fails \u2014 reported as-is, gate not passed"
+          "interpretation": "delta_rec +4.0 Hz p<0.001 BUT rho -0.77 inverted ladder, I_rec guard fails — reported as-is, gate not passed"
         },
         "S4_status": "CONFIRMATORY_DEFERRED_v3_per_spec_factor_staging",
         "per_channel_posthoc_BCa": {
@@ -751,7 +825,7 @@
             -1.68,
             -0.5
           ],
-          "note": "Both channels deviant below standard when stimulus identity held fixed, role varies \u2014 channel-specific SSA contradicted, uniform rarity-penalty pattern"
+          "note": "Both channels deviant below standard when stimulus identity held fixed, role varies — channel-specific SSA contradicted, uniform rarity-penalty pattern"
         },
         "rescored_frozen_only": {
           "pooled_SI": -0.08434,
@@ -764,7 +838,7 @@
     },
     {
       "allowed_manuscript_language": "Mechanistic attribution of SSA to the tested RBS path was not assessed in this epoch; mechanism-matrix remains deferred and no D-C contrast is reported",
-      "claim": "SSA mechanistic attribution via typed H_K->b_eff expression (D(1,Gamma,0) vs N1(1,I,0) Delta_mech SI >=0.08 with H_K>1+theta_H, leak |Delta_leak|<0.05) not demonstrated; mechanism-matrix S4 CONFIRMATORY_DEFERRED_v3 (8 cells H_write x Gamma_H x HDP) \u2014 no D vs N1 contrast executed (UNRESOLVED)",
+      "claim": "SSA mechanistic attribution via typed H_K->b_eff expression (D(1,Gamma,0) vs N1(1,I,0) Delta_mech SI >=0.08 with H_K>1+theta_H, leak |Delta_leak|<0.05) not demonstrated; mechanism-matrix S4 CONFIRMATORY_DEFERRED_v3 (8 cells H_write x Gamma_H x HDP) — no D vs N1 contrast executed (UNRESOLVED)",
       "claim_id": "CL-30",
       "evidence_artifacts": [
         "artifacts/e2/preregistration/e2_ssa_spec.v6.json#factor_staging.CONFIRMATORY_DEFERRED_v3",
@@ -788,14 +862,14 @@
     },
     {
       "allowed_manuscript_language": "Typed H-state contingency was declared but not executed on the V1/V2 ~1000-neuron carriers in this epoch; H=H* and Gamma=I invisibility remain to be demonstrated per 28 Block D",
-      "claim": "Typed H state as contingency on V1/V2 circuits: H=H* recovery => bit-exact baseline, H!=H* with Gamma_H=I causally invisible to rhythm/SSA on W (latent storage vs expression separation) \u2014 tiered gates 94/95 not executed in this epoch (UNRESOLVED)",
+      "claim": "Typed H state as contingency on V1/V2 circuits: H=H* recovery => bit-exact baseline, H!=H* with Gamma_H=I causally invisible to rhythm/SSA on W (latent storage vs expression separation) — tiered gates 94/95 not executed in this epoch (UNRESOLVED)",
       "claim_id": "CL-31",
       "evidence_artifacts": [
         "artifacts/e2/preregistration/e2_ping_prereg.json#delays",
         "artifacts/e2/preregistration/e2_ssa_spec.v6.json#masks"
       ],
       "evidence_regime": "method_boundary_statement (not executed)",
-      "figure_or_table_destination": "Fig. 6 discipline panels (tier 0/1 echo) \u2014 not rendered for V1/V2 in this epoch",
+      "figure_or_table_destination": "Fig. 6 discipline panels (tier 0/1 echo) — not rendered for V1/V2 in this epoch",
       "forbidden_overclaim": "Do not claim H-mediated modulation of V1 rhythm or V2 SSA without tier 0/1 bit-exact gates; do not claim Gamma-expression without Gamma=I leakage control (CL-17/95 pattern)",
       "manuscript_destination": "Methods (TFNE state layering) + Discussion conditional",
       "null_or_control": "Tier 0 H=H* => X bit-exact to no-H baseline; Tier 1 H!=H* Gamma=I => X bit-exact to H=H* (leakage null); Tier 2 H!=H* Gamma!=I paired Delta isolates expression through declared map; all paired per seed on window W",
@@ -806,17 +880,17 @@
     },
     {
       "allowed_manuscript_language": "Neutral HDP staging, if ever authorized, would keep W frozen during rhythm/SSA readout; closed-loop stability is not claimed and remains flagged-open",
-      "claim": "Neutral HDP ride-along on V1/V2 (W=W0*exp(omega), tau d\u03c9/dt=\u03ba\u0394H - \u03bb\u03c9, \u03c9(t)=\u03c90 exp(-\u03bbt/tau), latent disablement Gamma=I still invisible while \u03c9 logged, W frozen during readout or applied post-assay) \u2014 optional gated, not authorized in this epoch; closed-loop stability remains UNRESOLVED per W3b 0 S/1944 X/243 D discipline",
+      "claim": "Neutral HDP ride-along on V1/V2 (W=W0*exp(omega), tau dω/dt=κΔH - λω, ω(t)=ω0 exp(-λt/tau), latent disablement Gamma=I still invisible while ω logged, W frozen during readout or applied post-assay) — optional gated, not authorized in this epoch; closed-loop stability remains UNRESOLVED per W3b 0 S/1944 X/243 D discipline",
       "claim_id": "CL-32",
       "evidence_artifacts": [
         "artifacts/protocol_w/w0_mathematical_contract.json",
         "artifacts/protocol_w/w3b_parameter_domain/w3b_interpretation_receipt.json"
       ],
       "evidence_regime": "method_boundary_statement (not authorized)",
-      "figure_or_table_destination": "Fig. 6 F flagged-open echo \u2014 no new HDP panel in this epoch",
+      "figure_or_table_destination": "Fig. 6 F flagged-open echo — no new HDP panel in this epoch",
       "forbidden_overclaim": "Do not claim HDP closed-loop stability, boundedness, or persistent memory; W3b remains unresolved_not_negative with N_S=0, N_X=1944; no SURPRISE/predictive-coding or field-feedback claim",
       "manuscript_destination": "Discussion (HDP boundary) + Limitations flagged-open",
-      "null_or_control": "W lattice dormancy syn*=0 => dI_rec/d\u03c9=0; silent-rest; HDP-neutral recovery discipline; latent disablement precedes any \u03c9->W->X inference",
+      "null_or_control": "W lattice dormancy syn*=0 => dI_rec/dω=0; silent-rest; HDP-neutral recovery discipline; latent disablement precedes any ω->W->X inference",
       "provenance": "34 CL-27 + 28 goals 94-96; requires hdp_authorized:true and 94 pre-pass; not authorized in V1/V2 epoch; W3b receipt FROZEN_UNRESOLVED outcome_classification unresolved_not_negative (N_S=0,N_X=1944,X=1944,D=243,total 2187)",
       "quantitative_result": {
         "W3b_N_S": 0,
@@ -826,12 +900,12 @@
         "hdp_authorized": false,
         "omega_trace": null
       },
-      "statistical_validation": "not_authorized (when executed: boundedness |\u03c9|<1, dormancy check)",
+      "statistical_validation": "not_authorized (when executed: boundedness |ω|<1, dormancy check)",
       "status": "UNRESOLVED"
     },
     {
       "allowed_manuscript_language": "Evidence layering follows the preregistry-tolerated file lattice; manifest and audit green are to be assessed by the cross-audit generator",
-      "claim": "Evidence layering & manifests green (directory lattice prereg->exploratory->confirmatory raw->summary->figures->manifests->audits, provenance sidecar wall_clock/python/jax/platform, hash replay, decoded-pixel reproducibility) \u2014 lattice exists but manifest green not claimed until cross_e2_audit PASS in this epoch (UNRESOLVED pending audit generator)",
+      "claim": "Evidence layering & manifests green (directory lattice prereg->exploratory->confirmatory raw->summary->figures->manifests->audits, provenance sidecar wall_clock/python/jax/platform, hash replay, decoded-pixel reproducibility) — lattice exists but manifest green not claimed until cross_e2_audit PASS in this epoch (UNRESOLVED pending audit generator)",
       "claim_id": "CL-33",
       "evidence_artifacts": [
         "artifacts/e2/preregistration/e2_ping_prereg.json",
@@ -844,7 +918,7 @@
       "forbidden_overclaim": "Do not claim cross-e2 audit green before generator passes G1..G10; do not claim figures are promoted to final until decoded-pixel identical; no gitignored-artifact dependency",
       "manuscript_destination": "Methods / Supplementary inventory + Code availability",
       "null_or_control": "Explorer vs confirmatory separation by spec_hash; W window/threshold co-location check; n_total = n_NF + n_UNRES + sum n_labels arithmetic",
-      "provenance": "28 \u00a72.3/35 \u00a75.2; parent_e1 07b1c04; e1_frozen_manifest_sha aeca6d0 variant; lattice under artifacts/e2/{preregistration,confirmatory/audits}; to be checked by artifacts/e2/audit/cross_e2_audit.json when generator runs",
+      "provenance": "28 §2.3/35 §5.2; parent_e1 07b1c04; e1_frozen_manifest_sha aeca6d0 variant; lattice under artifacts/e2/{preregistration,confirmatory/audits}; to be checked by artifacts/e2/audit/cross_e2_audit.json when generator runs",
       "quantitative_result": {
         "prereg_rows_frozen": 2,
         "confirmatory_V1_runs": 35,
@@ -864,11 +938,11 @@
         "artifacts/publication/final/e2_fig09_ssa_receipt.json#files"
       ],
       "evidence_regime": "method_reproducibility (figure generation discipline)",
-      "figure_or_table_destination": "Fig. 8 V1 PING (supplement S-Pulse) + Fig. 9 V2 SSA (supplement) \u2014 to be promoted to publication/final when green",
+      "figure_or_table_destination": "Fig. 8 V1 PING (supplement S-Pulse) + Fig. 9 V2 SSA (supplement) — to be promoted to publication/final when green",
       "forbidden_overclaim": "Do not claim hand-polished Figs.8/9 data pixels; no manual retouching; decorative annotation only via code-reviewed commit and new hash; Figs.1-7 PNGs remain byte-identical to frozen hashes",
       "manuscript_destination": "Figures + Supplementary",
       "null_or_control": "Decoded-pixel reproducibility 7/7 gate pattern reused for Fig.8/9; spec-listed generation scripts fig08_e2_ping.py / fig09_e2_ssa.py reproduce PNGs decoded-pixel identical from summary+raw",
-      "provenance": "34 \u00a7\u00a72.1/3.2 + 35 \u00a75.3 (resolution notes, never tracked); parent_e1 07b1c04; existing E1 spec hashes be227d/a4c444 etc unchanged; E2 spec hashes b89a09c/0df9bfe parent; rendered 2026-08-26 at 17eab623, receipts e2_fig08_ping_receipt.json and e2_fig09_ssa_receipt.json (every listed PNG matches its sha256, tests/test_publication_claim_ledger_v20260815.py)",
+      "provenance": "34 §§2.1/3.2 + 35 §5.3 (resolution notes, never tracked); parent_e1 07b1c04; existing E1 spec hashes be227d/a4c444 etc unchanged; E2 spec hashes b89a09c/0df9bfe parent; rendered 2026-08-26 at 17eab623, receipts e2_fig08_ping_receipt.json and e2_fig09_ssa_receipt.json (every listed PNG matches its sha256, tests/test_publication_claim_ledger_v20260815.py)",
       "quantitative_result": {
         "fig08_panels": 7,
         "fig09_panels": 6,
@@ -930,5 +1004,8 @@
       "reason": "#51 resolved as permanent historical limitation: immutable-evidence rule forbids retrofitting environment provenance into sealed receipts; forward runs satisfy the improved standard.",
       "frozen_evidence_touched": false
     }
+  ],
+  "schema_extensions": [
+    "v2_qualification_fields_2026-12-06"
   ]
 }
