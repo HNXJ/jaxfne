@@ -6,7 +6,7 @@ Priorities follow Hamm's `2026-12-05` `0.5.13` rulings: **P0** `P-056` / `S08` &
 ---
 
 ## 1. Hard Gates (`R1–R8`, Preserved)
-- `R1–R8` remain non-compensable binary gates: exact-SHA local `broad` + hosted `release_ci.yml` (`3.11`/`3.15`), `SHA256SUMS.txt` warehouse receipts, numerical honesty (preserving existing numerical acceptance thresholds and CPU-scoped vs bounded RTX A4000 `D`/`HI`/`HF` GPU coverage distinctions), zero dropped obligations (`task-pbtransfer` `24 CS/EX` + `O-1..O-9`, `Cut 2`, `(b),(f)`, `11C`, `11G`, `O-FIG05`, draft PR `#139` kept separate and untouched), `tree-size` (`<= 2,988`), `record-integrity`, alternating **Neon**/**Sonnet** reviews, and Hamm owner rulings (`S08`/`P-056`, `E5-NWB` removal/deprecation, Herrera full-scale commit, `main`/tag/Release/PyPI).
+- `R1–R8` remain non-compensable binary gates: exact-SHA local `broad` + hosted `release_ci.yml` (`3.11`/`3.15`), `SHA256SUMS.txt` warehouse receipts, numerical honesty (preserving existing numerical acceptance thresholds and CPU-scoped vs bounded RTX A4000 `D`/`HI`/`HF` GPU coverage distinctions), zero dropped obligations (`task-pbtransfer` `24 CS/EX` + `O-1..O-9`, `Cut 2`, `(b),(f)`, `11C`, `11G`, `O-FIG05`; PR `#139` merged into `dev` at `b78af18b`), `tree-size` (`<= 2,988`), `record-integrity`, alternating **Neon**/**Sonnet** (plus `research`/`Pro` when external quota exhausted) reviews, and Hamm owner rulings (`S08`/`P-056`, `E5-NWB` removal/deprecation, Herrera full-scale commit, `main`/tag/Release/PyPI).
 
 ---
 
@@ -25,11 +25,11 @@ Priorities follow Hamm's `2026-12-05` `0.5.13` rulings: **P0** `P-056` / `S08` &
 | **`C02`** | 10 | Large-`N` memory & compile/exec GDSS (`int32` indices, `float32`/`x64`-preserving weights, `float64` delays, driven `N=66,552` CUDA) | `B01`, `C01` | `edge_bytes` `-41.67%` (`48->28 B/edge`), `N=20k` CUDA `warm_exec_s` `3.25->1.12 s` / `432 MiB`, `N=66,552` driven `3.81 s` / `1,204 MiB` | **10/10** |
 | **`D01`** | 3 | Downstream `jnwb` (`12` passed) & `jomission` (`0` `pynwb_compat` callers) compatibility + `E5-NWB` audit | None | `v0513/compat_and_publication_audit.md` + `jnwb` pytest receipt | **3/3** |
 | **`D02`** | 4 | Execute `E5-NWB` (`pynwb_compat.py` deprecation warning `0.5.13->0.6.0`) & `jnwb` fixture check | Hamm `E5-NWB` | `tests/test_pynwb_compat.py` (`4 passed`) + `jnwb` (`12 passed`) | **4/4** |
-| **`D03`** | 5 | `G4-REC` remaining `B05` full-grid `Regime HI` closure (`132` cells, `~15 min`) & `G-6` file-budget headroom | None | `b05_full_hi_receipt.json` (`132/132` MEASURED, `155 VALID`, `max_rate_diff=0.0`) + `GPU_B05_SUMMARY.md §6` + `tree-size` (`2,868 <= 2,988`) | **5/5** |
+| **`D03`** | 5 | `G4-REC` remaining `B05` full-grid `Regime HI` closure (`132` cells, `~15 min`) & `G-6` file-budget headroom | None | `b05_full_hi_receipt.json` (`132/132` MEASURED, `155 VALID`, `max_rate_diff=0.0`) + `GPU_B05_SUMMARY.md §6` + `tree-size` (`2,871 <= 2,988` at `64531e43`) | **5/5** |
 | **`D04`** | 3 | `task-pbtransfer` (`HNXJ/jomission`) coordination & `_construct_adex` / `G-3` downstream compatibility checks | Remote `jomission` | `jnwb` `12 passed`, `jomission` `12 passed`, `IMPORTS_OK`, `task-pbtransfer` preserved verbatim (`compat_and_publication_audit.md §3`) | **3/3** |
 | **`E01`** | 4 | `G-0` / PR `#139` Day 1 publication, claim-ledger (`13` uncited), JOSS criteria mapping, & `CONTRIBUTING.md` | None | `v0513/compat_and_publication_audit.md` + `CONTRIBUTING.md` + `check_manuscript_claims.py` | **4/4** |
-| **`E02`** | 6 | Local `dev` JOSS `paper/paper.md` + `paper/paper.bib` + AI disclosure draft & map `C1` `13` uncited claims (PR `#139` kept untouched) | `E01` | `check_manuscript_claims.py --strict` (`34/34` cited, `0` uncited) + `paper/paper.md`/`paper.bib` + `303 passed` hygiene | **6/6** |
-| **`F01`** | 10 | `0.5.13` exact-SHA local `broad`, hosted `release_ci.yml` (`3.11`/`3.15`), & dual-model (`Sonnet`/`research`) RC closeout | `A–E`, `R1–R8` | `artifacts/release/v0_5_13_owner_decision_packet.md` + `SHA256SUMS.txt` OK | **10/10** |
+| **`E02`** | 6 | Local `dev` JOSS `paper/paper.md` + `paper/paper.bib` + AI disclosure draft & map `C1` `13` uncited claims (PR `#139` later merged `b78af18b`) | `E01` | `check_manuscript_claims.py --strict` (`34/34` cited, `0` uncited) + `paper/paper.md`/`paper.bib` + `303 passed` hygiene | **6/6** |
+| **`F01`** | 10 | `0.5.13` exact-SHA local `broad`, hosted `release_ci.yml` (`3.11`/`3.15`), & independent (`research`/`Pro`) RC closeout | `A–E`, `R1–R8` | `artifacts/release/v0_5_13_owner_decision_packet.md` + `SHA256SUMS.txt` OK | **10/10** |
 
 ---
 
@@ -37,4 +37,5 @@ Priorities follow Hamm's `2026-12-05` `0.5.13` rulings: **P0** `P-056` / `S08` &
 - **Block `B-2026-12-05-1` (done):** `A01`, `B01`, `D01`, `E01` (`0 -> 15/100`).
 - **Block `B-2026-12-05-2` (done):** `C01` + `C02` + `A02` + `E02` (`15 -> 45/100`).
 - **Block `B-2026-12-05-3` (done):** `D03` (132-cell `Regime HI` GPU grid closure) + `B02` (Herrera scaled-column enablers) + `D04` (`task-pbtransfer` / `jomission` coordination) (`45 -> 68/100`).
-- **Owner-gated (`0.5.13`):** `A03` (`S08` ruling), `D02` (`E5-NWB` deprecation), Herrera full 66.5k commit, and `F01` / `0.5.13` release.
+- **Block `B-2026-12-05-4/5` (done):** `D02` + `A03` + `Herrera: A` transfer + `F01` `RC_SHA=64531e43` (`68 -> 100/100`).
+- **Owner-gated Stage B (`R8`):** `main` merge, tag `v0.5.13`, GitHub Release, and PyPI publish.

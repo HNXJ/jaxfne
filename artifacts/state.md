@@ -1,12 +1,17 @@
 # state
 
-Stamp: jaxfne@dev@RC_0513 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`100/100` RC QUALIFYING** — `D02`, `A03`, `Herrera: A`, `F01` complete; awaiting Stage B `R8` go) · 2026-12-05
-Target milestone: 0.5.13 (source & PyPI aligned at `0.5.12` per `current_release_authorities.json`)
+Stamp: jaxfne@dev@64531e43 (`v0.5.12` **PUBLISHED** `2026-12-05`; `0.5.13` **`100/100` RC QUALIFIED** — `RC_SHA=64531e43`, `broad` `9,509 passed`, `release_ci.yml #47595404057` `7/7 PASS`; awaiting Stage B `R8` go) · 2026-12-05
+Target milestone: 0.5.13 (source at `0.5.13` RC `64531e43`; PyPI & `current_release_authorities.json` at `0.5.12` pending Stage B)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.12` record: `artifacts/release/v0_5_12_release_receipt.json`.
 
 ## Works (with evidence)
 
+- **`0.5.13` Block `B-2026-12-05-4/5` (`100/100`, `RC_SHA = 64531e43`, `RC_TREE = 100790a8`, `broad` `9,509 passed / 67 skipped / 0 failed`, `examples` PASS, `release_ci.yml #47595404057` `7/7 PASS`, `twine check` + `.whl`/`.tar.gz` smokes OK):**
+  - **`D02` (`+4`):** `jaxfne/pynwb_compat.py` emits `DeprecationWarning` (`0.5.13 -> 0.6.0`, guiding migration to `jaxfne.jnwb_view`), preserving 100% `0.5.x` behavior (`tests/test_pynwb_compat.py` `4 passed`, `jnwb` `12 passed`).
+  - **`A03` (`+18`, `p056_s08_column_receipt.json`, `v0513/p056_s08_column_study.md`, `ISSUE_LOG.md`):** Added Prönneke et al. (2015) Table 1 `VIP` defaults to `ADEX_CELL_TYPE_DEFAULTS` (preserving `E/PV/SOM` bit-identically). Executed 5-seed `N=4,000` `12 s` CUDA study (`wall_s = 1840.81 s`, `nvidia-smi` clean): apical `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214`, cellular `VIP->SOM` `R_L6` `p_holm = 0.0418` (`n=5`), `8–25 Hz` prominence (`1.676/1.582`) below 99th-percentile shuffle null (`L5 2.322–2.522` / `L6 2.970–3.336`) -> `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`.
+  - **`Herrera: A` (`jomission ee5f9a78`):** Transferred full-scale `N=66,552, 20 s` configuration, dependencies, and `C1–C4` acceptance criteria to `HNXJ/jomission` branch `_temp_herrera_transfer_20261205` (`12 passed in 23.89 s`).
+  - **`F01` (`+10`):** Synced `0.5.13` metadata (`sync_release_metadata.py` OK, `references.md` Prönneke row, `install.md` RC label), passed `broad`, `examples`, hosted `release_ci.yml #47595404057` (`7/7 PASS`), and `SHA256SUMS.txt` (`6/6 OK`).
 - **`0.5.13` Block `B-2026-12-05-3` (`68/100`, `jaxfne@e6d24bff` source untouched, `Sonnet` + non-writer `research` `ACCEPT`):**
   - **`D03` (`+5`, `b05_full_hi_receipt.json`, `GPU_B05_SUMMARY.md §6`):** Executed all `132 / 132` GPU cells under `Regime HI` (`highest`, deterministic ops off): `132/132` `MEASURED` (`0 TIMEOUT/ERROR`), `155 VALID / 0 INVALID / 0 UNKNOWN` vs `b2_0510/baselines`, `max_rate_diff_vs_D_hz = 0.0`, `median(HI/D) = 0.8357`, `peak_vram = 6,257.61 MiB` (`38.2%` of `16 GiB`), `tree-size` `2,868 <= 2,988`.
   - **`B02` (`+15`, `b02_herrera_scaled_column_receipt.json`, `herrera_b02_enablers_audit.md`, `tests/test_herrera_v1_column_enablers.py`):** 19-pop Herrera (`N=6,656`, `2,386,493` edges, `scale=0.1`) `353` active blocks (`z_max=3.1475`, `0` failed, `0` self-loops), CUDA `warm_exec_s = 3.1261 s` (`14.58x` vs CPU `45.58 s`, `690.0 MiB` VRAM), `pv_silenced_spikes=0`, `L4_Exc > L6_Exc` (`64.57 > 46.52 Hz`), `record_v=False` bitwise spike parity (`-80%` output), finite 1 ms rfft PSD (`10.0 Hz` peak); `4 passed` CPU (`83.48 s`) & live CUDA (`56.00 s`, `GPU_CLEAN_NO_JAXFNE_PROCS`).
@@ -31,6 +36,7 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Latest block receipt
 
+- **`0.5.13` Block `B-2026-12-05-4/5` (`2026-12-05`, `RC_SHA = 64531e43`, `broad` `9,509 passed / 0 failed`, `release_ci.yml #47595404057` `7/7 PASS`, `v0_5_13_owner_decision_packet.md`):** `D02` (`+4`), `A03` (`+18`), `Herrera: A`, `F01` (`+10`); **`100/100` RC QUALIFIED**.
 - **`0.5.13` Block `B-2026-12-05-3` (`2026-12-05`, `132/132` `Regime HI`, `b02_herrera_scaled_column_receipt.json`, `4 passed` CPU+CUDA, `jnwb` `12` + `jomission` `12`, `Sonnet` + `research` `ACCEPT`):** `D03` (`+5`), `B02` (`+15`), `D04` (`+3`); **`68/100`**.
 - **`0.5.13` Block `B-2026-12-05-2` (`2026-12-05`, `8,961 passed / 0 failed`, live CUDA `24 passed`, `gdss_c01_c02_large_n_receipt.json`, Neon v2 `ACCEPT`):** `C01` (`+10`), `C02` (`+10`), `A02` (`+4`), `E02` (`+6`); **`45/100`**.
 - **`0.5.13` Block `B-2026-12-05-1` (`2026-12-05`, `7a3c4366`, `large_n_herrera_feasibility_a03e2e8b.json`, `jnwb` `12` passed, `CONTRIBUTING.md` added):** `A01` (`+3`), `B01` (`+5`), `D01` (`+3`), `E01` (`+4`); **`15/100`**.
@@ -38,16 +44,16 @@ Overwritten each session; git and the gates win over this file. Exact `0.5.12` r
 
 ## Broken or in flight
 
-- **Active unmerged draft PR:** `#139` (`HNXJ/jaxfne#139`, `b7c9db17 -> 3c0d2817`, fast-track preprint & JOSS preparation) — decoupled from `0.5.12` and preserved untouched.
-- **Deferred to `0.5.13` (`2026-12-05` owner rulings):** `S2` (`T-90`/`P-056` `S08` parameterization — proposed `§6.3` `Htr3a->SOM` table NOT ratified; reconsider using Herrera et al., 2026), `E5-NWB` (`pynwb_compat.py` deprecation assessment), `G4-REC` (original full-grid GPU coverage requirement preserved on record), Herrera et al. (2026) feasibility audit, `task-pbtransfer` (`11H`, `HNXJ/jomission` `HEAD=6aab7f4e`, `dev=7523b528`, unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G`, `T-FIG05`/`T-MAC` (`vmac`).
+- **PR `#139`:** Merged into `dev` at `b78af18b` (`2026-12-05`); remote branch `_temp_joss_fast_track_20261204` (`3c0d2817`) remains on `origin`.
+- **Deferred / remaining post-`0.5.13`:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `HEAD=6aab7f4e`, `dev=6daf52fe`, unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G`, `T-FIG05`/`T-MAC` (`vmac`).
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-0513-S2`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
+Queue: `open_stack.md` (`O-FIG05`, `O-1..O-4, O-6, O-8, O-9`) + `v0_5_13_owner_decision_packet.md` Stage B (`R8`) authorization.
 
 ## Next
 
-1. Execute `0.5.13` `P0` (`P-056` / `S08` reconsideration using Herrera et al. 2026 + `E5-NWB` deprecation assessment), `P1` (Herrera feasibility audit, large-N compile/construct optimization, `jomission`/`jnwb` compat), and `P2` (`11C`/`11G`/PR `#139` preprint & JOSS prep).
+1. Await Hamm Stage B (`R8`) exact-SHA go on `RC_SHA = 64531e43` (`main` merge, tag `v0.5.13`, GitHub Release, PyPI publish, and post-publish doc alignment).
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
@@ -65,4 +71,4 @@ Queue: `open_stack.md` (`O-0513-S2`, `O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
 
 ## Environment
 
-- vlix (`/mnt/e/repos/jaxfne`): `~/.venvs/jaxfne` (Py 3.14.4, jax 0.10.2 GPU), `~/.venvs/py315`, `~/.venvs/b3`. Suites: `JAX_PLATFORMS=cpu`, `TMPDIR` off `/tmp`. Remote `git@github.com:HNXJ/jaxfne.git`: 0 debt branches (`dev`, `gh-pages`, `main`).
+- vlix (`/mnt/e/repos/jaxfne`): `~/.venvs/jaxfne` (Py 3.14.4, jax 0.10.2 GPU), `~/.venvs/py315`, `~/.venvs/b3`. Suites: `JAX_PLATFORMS=cpu`, `TMPDIR` off `/tmp`. Remote `git@github.com:HNXJ/jaxfne.git`: `dev`, `gh-pages`, `main`, plus merged PR `#139` branch `_temp_joss_fast_track_20261204`.
