@@ -1,7 +1,7 @@
 # state
 
-Stamp: jaxfne@dev@688268b6 (`v0.5.13` **PUBLISHED** `2026-12-06` UTC; `RC_SHA=64531e43`, `RC_TREE=100790a8`, tag `v0.5.13` `3ecdf83f`, `main` `688268b6` PR `#141`, PyPI `0.5.13` via `publish.yml #47605799002`) · 2026-12-06
-Target milestone: 0.5.13 published (`current_release_authorities.json` & PyPI at `0.5.13`; `v0_5_13_release_receipt.json`)
+Stamp: jaxfne@dev@ba73db5f (`v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; release-cycle stopped per Hamm `2026-12-06` — handoff to LANSA/`jomission` `4dd1d101` & `ocma` operational case study) · 2026-12-06
+Target milestone: release-cycle stopped (`v0.5.13` published at `64531e43` / PyPI; `v0_5_13_release_receipt.json`; no `0.5.14` campaign without evidenced downstream requirement)
 
 Overwritten each session; git and the gates win over this file. Exact `0.5.13` record: `artifacts/release/v0_5_13_release_receipt.json`.
 
@@ -56,7 +56,7 @@ Queue: `open_stack.md` (`O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
 
 ## Next
 
-1. Continue `dev` under Hamm's next milestone authorization (`0.5.14` / `11C` / `11G`); `v0.5.13` campaign closed.
+1. **Release-cycle stopped (`2026-12-06`):** `v0.5.13` closed; initiate further JaxFNE development only on an evidenced scientific/engineering requirement (handoff to LANSA/`jomission` & `ocma`).
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
