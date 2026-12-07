@@ -1,34 +1,44 @@
 {
   "figures": {
-    "fig1_admissible_formalism.pdf": {
-      "bytes": 53585,
-      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig1_admissible_formalism.pdf",
-      "sha256": "60894ddad696c59169a8029d66cde7ccdde4cc56747695318438ac74bc7cbec4"
+    "fig1_neural_field_architecture.pdf": {
+      "bytes": 51191,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig1_neural_field_architecture.pdf",
+      "sha256": "f98ba32be31e3ba654f59013ed6a6ff2153d61839f3af715ad731fc6fb3594fe"
     },
-    "fig2_canonical_source_observation.pdf": {
-      "bytes": 222783,
-      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig2_canonical_source_observation.pdf",
-      "sha256": "1f407e08727fed5cba2b86307b14a329c70df7da2d5ce7891718042a858635b4"
+    "fig2_field_generation_observation.pdf": {
+      "bytes": 171695,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig2_field_generation_observation.pdf",
+      "sha256": "f71f8582e37d0f0dffe165dd4b3dc1928f1d03f2a7824a266a2db2a245f81d4a"
     },
-    "fig3_reduction_and_causal_propagation.pdf": {
-      "bytes": 37447,
-      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig3_reduction_and_causal_propagation.pdf",
-      "sha256": "4f7f42c135fdb4eb570dfe0efc8b4b7c51e98125b37294903184ea64a2ee98c0"
+    "fig3_composition_and_reductions.pdf": {
+      "bytes": 42234,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig3_composition_and_reductions.pdf",
+      "sha256": "bba9a744f3013e2706665f537c01152c83db204a3ab18f0fb07f78e2fa529e5f"
     },
-    "fig4_replications_and_p056_column.pdf": {
-      "bytes": 31695,
-      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig4_replications_and_p056_column.pdf",
-      "sha256": "2426fe664ad3c37f37c8546e85151d1fa8aa5daa4cbbf824b5e334a71694ca65"
+    "fig4_causal_field_network.pdf": {
+      "bytes": 39819,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig4_causal_field_network.pdf",
+      "sha256": "b9aa1b101f5559af4e6a9e855024dee2fc8d6fbba8e4c0e2e76c962af5fd9726"
     },
-    "fig5_scaling_and_boundaries.pdf": {
-      "bytes": 30368,
-      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig5_scaling_and_boundaries.pdf",
-      "sha256": "42156014757abf97da61121c6a62bb0f7defc6fd6baea2c04bb4cb2eb08462b3"
+    "fig5_laminar_cortical_column.pdf": {
+      "bytes": 47608,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig5_laminar_cortical_column.pdf",
+      "sha256": "b644d91a9000298c3c1a61c15aff9f41524204d6a60e26d77f255bc66e167957"
     },
-    "figS1_registered_negatives.pdf": {
-      "bytes": 38081,
-      "path": "artifacts/programme/paper/publication/g0_latex/figures/figS1_registered_negatives.pdf",
-      "sha256": "2d404b911a26fad600de68339a060858f165f76bc6716946646651882192ddf9"
+    "fig6_dynamical_regimes_limitations.pdf": {
+      "bytes": 43071,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig6_dynamical_regimes_limitations.pdf",
+      "sha256": "b7f1354bdefc8b41e4ec98da4b6009fef307351440951706a6f5f2d8231c903f"
+    },
+    "fig7_computational_scaling.pdf": {
+      "bytes": 27483,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig7_computational_scaling.pdf",
+      "sha256": "1e112b8c951ab14f8d26e10e28b641d7292c261c3f291819c7619eed98c8e029"
+    },
+    "figS1_verification_and_provenance.pdf": {
+      "bytes": 29044,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/figS1_verification_and_provenance.pdf",
+      "sha256": "8d1d087ff19200531d3ec819ae96374ee3de4a8715970deed91f6c1b96e18097"
     }
   },
   "generator": "scripts/publication_figures/build_g0_latex_figures.py",
@@ -48,5 +58,5 @@
     "artifacts/publication/v0513_campaign/p056_s08_column_receipt.json": "060e37b1fbab473630701601e0c5f75303ddcbbe503eac2b4d744fb880d2293a",
     "dashboard/data/replications.json": "13895a5ed9789b1a1056cce245308b94695c82fdea4604d1a0aa05117ec9cbc4"
   },
-  "schema": "jaxfne.g0_latex_figures.v1"
+  "schema": "jaxfne.g0_latex_figures.v2"
 }

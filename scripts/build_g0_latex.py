@@ -15,7 +15,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LATEX_DIR = REPO_ROOT / "artifacts" / "programme" / "paper" / "publication" / "g0_latex"
 MANIFEST_PATH = LATEX_DIR / "figures" / "g0_figure_manifest.json"
-DEFAULT_OUT = Path(tempfile.gettempdir()) / "g0_manuscript_revised_2026-12-06.pdf"
+DEFAULT_OUT = Path(tempfile.gettempdir()) / "g0_manuscript_revised_2026-12-07.pdf"
 
 
 def _sha256(path: Path) -> str:
