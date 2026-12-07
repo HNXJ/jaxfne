@@ -29,4 +29,6 @@ unreachable supplement, login-walled anatomy files).
 
 ## Status
 
-P1: source record only, no scored run. Next per rule B8: pilot, then signature, then fresh seeds.
+P2: library-path LIF stand-in + core `emitter="rate"` multi-layer two-area B8
+seed-0 pilot (`CALIBRATION.md`, `mejias2016_api.py`, `test_mejias2016_api.py`). No
+scored run; Supplementary Methods numerical weights remain open (G6).

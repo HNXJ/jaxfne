@@ -110,8 +110,7 @@ JaxFNE is the biophysical neural simulation/modeling tool for researcher-directe
 Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): deduplicate pathways/stored-only params/dead shims (`ocma_jaxfne_0.5.10-0.5.15.md`), PCL Figs. 4–6, P-052 surrogate training prereg, and the queued items below.
 
 - T-32 [A] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) lanes picked 2026-11-08 (O-87;
-  `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6 and Mazzoni 2015 Fig 5 RWS proxy. Closes when:
-  each has a signed P3 prereg. Blocked by: none.
+  `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6 and Mazzoni 2015 Fig 5 RWS proxy. `2026-12-07` (`8539adc0`): both promoted to `P2` in `dashboard/sources.json` with `SOURCE_P1.md`, `PORT_SPEC.md`, draft `PREREG_P3.md`, `CALIBRATION.md` B8/Stage-0 pilots, and unit tests (`4/4` each). Closes when: each has a signed P3 prereg. Blocked by: none.
 
 - task-mixfam [A] Expansion after the core (Hamm 2026-11-19, "start narrowed core, we will expand as we go"):
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
@@ -123,7 +122,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ded
 
 ### Additional 0.5.14 items (non-standard ID)
 
-T-D3 [A then H] (moved from 0.5.10, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights, noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and `:26`. Missing: digitized figure targets, a verdict scorer, a rate-route driver, a P4-passing manifest, receipts. Closes when: a filled P3 is signed and G6 is scored under it; the inventory is in the lane's records. Blocked by: none.
+T-D3 [A then H] (moved from 0.5.10, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights, noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and `:26`. `2026-12-07` (`8539adc0`): multi-layer two-area `emitter="rate"` driver (`run_rate_pilot`) and B8 pilot added to `mejias2016_api.py` (`11/11` tests). Missing: digitized figure targets, a verdict scorer, a signed P3, receipts. Closes when: a filled P3 is signed and G6 is scored under it; the inventory is in the lane's records. Blocked by: none.
 
 ## 0.5.15 (Integration, Observation-Specific Reduction & Pre-0.6.0 Qualification — proposed)
 

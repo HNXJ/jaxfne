@@ -36,9 +36,9 @@
       "sha256": "1e112b8c951ab14f8d26e10e28b641d7292c261c3f291819c7619eed98c8e029"
     },
     "figS1_verification_and_provenance.pdf": {
-      "bytes": 29044,
+      "bytes": 29115,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/figS1_verification_and_provenance.pdf",
-      "sha256": "8d1d087ff19200531d3ec819ae96374ee3de4a8715970deed91f6c1b96e18097"
+      "sha256": "5bd29d5a2d0c2f7f0c47f575bc797ed83ff7ca30e74c502baa9af50b88335564"
     }
   },
   "generator": "scripts/publication_figures/build_g0_latex_figures.py",
@@ -56,7 +56,7 @@
     "artifacts/publication/v0513_campaign/gdss_c01_c02_large_n_receipt.json": "5a40acaec9b922afcf10492bbd8f09016ddbeb57fafdb388f9edf4486d32a95c",
     "artifacts/publication/v0513_campaign/large_n_herrera_feasibility_a03e2e8b.json": "c63b017761535c630ea43ce099a22995b824e5b5879b11596909fe97b5be0d64",
     "artifacts/publication/v0513_campaign/p056_s08_column_receipt.json": "060e37b1fbab473630701601e0c5f75303ddcbbe503eac2b4d744fb880d2293a",
-    "dashboard/data/replications.json": "13895a5ed9789b1a1056cce245308b94695c82fdea4604d1a0aa05117ec9cbc4"
+    "dashboard/data/replications.json": "65a65b7f98b7dfbebe266cc9d3ad077c6e34e15efb2089d0b60b9cb4f0b55e00"
   },
   "schema": "jaxfne.g0_latex_figures.v2"
 }

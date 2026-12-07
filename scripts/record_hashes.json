@@ -5,7 +5,7 @@
     "dated": 58,
     "frozen": 28,
     "legacy": 32,
-    "prereg": 141,
+    "prereg": 143,
     "receipts": 15
   },
   "paths": {
@@ -142,6 +142,8 @@
     "artifacts/etudes/papers/jansenrit1995/prereg/P3_v1.md": "9e802772b51e65acadb39f56ffedb2c5a74f01738364568a11064176ad296c56",
     "artifacts/etudes/papers/jansenrit1995/prereg/P3_v1_erratum1.md": "a98b3671a64644c91c358b8f7fc41aadd06d410b72c6da56736ac231dd7f3a03",
     "artifacts/etudes/papers/jansenrit1995/prereg/P3_v1_signed.md": "06fed467d76516790203486489edfbaf574050e8b96247c256eddffd80cf3cb9",
+    "artifacts/etudes/papers/lee2025/PREREG_P3.md": "1ede550b64c2abaeb576e85ffc894a366dfc5d8e4ae96bd0f00836bef083ad9c",
+    "artifacts/etudes/papers/mazzoni2015/PREREG_P3.md": "0367e9d9350a7bdff85f81a9e3bf982a18db9bd2b27d3e6a8c27025ba51d3641",
     "artifacts/etudes/papers/mejias2016/PREREG_P3.md": "858e254a95a3947a7331a741b0a3d05e33125fdbf3f3ae41eca7a845d5c92ee0",
     "artifacts/etudes/papers/pcl/prereg/P3_fig3.md": "32edb53a16b36dfdc037b58f0075b919c1b95c5e52cae42c052aec467ba3c665",
     "artifacts/etudes/papers/pcl/prereg/P3_fig3_diagnostic.md": "5843e113a8ac7c554b0beacea3f974d2a87df4e664980a4c1ef27bd0ae310965",
