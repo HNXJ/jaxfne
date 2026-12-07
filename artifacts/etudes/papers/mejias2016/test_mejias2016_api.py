@@ -200,3 +200,28 @@ def test_manifest_records_the_realized_backend(tmp_path, monkeypatch):
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["backend"] == "gpu", "top-level backend is the realized one"
     assert manifest["runs"][0]["backend"] == "gpu", "per-run backend is the realized one"
+
+
+def test_build_rate_spec_and_pilot_smoke(tmp_path):
+    """Multi-layer rate-route spec constructs, fluctuates with sigma>0, and writes manifest."""
+    from jaxfne import neuronal_tensor as nt
+
+    model_quiet = jtfne.construct(
+        L.build_rate_spec(two_area=False, sigma=0.0),
+        nt.RuntimeConfiguration(seed=0, duration_ms=50.0, dt_ms=DT, emitter="rate"),
+    )
+    model_noisy = jtfne.construct(
+        L.build_rate_spec(two_area=False, sigma=0.3),
+        nt.RuntimeConfiguration(seed=0, duration_ms=50.0, dt_ms=DT, emitter="rate"),
+    )
+    sim = jtfne.Simulation(duration_ms=50.0, dt_ms=DT, seed=0,
+                           runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+    r_q = np.asarray(model_quiet.simulate(sim).V_m)
+    r_n = np.asarray(model_noisy.simulate(sim).V_m)
+    assert bool(np.isfinite(r_n).all())
+    assert float(np.std(r_n - r_q)) > 0.0, "sigma>0 must perturb rate trajectory"
+
+    entry = L.run_rate_pilot(seed=0, tag="smoke", out_dir=tmp_path / "rate_unscored", T_s=0.3)
+    assert (tmp_path / "rate_unscored" / "manifest.json").is_file()
+    assert entry["engine"] == "core-rate-emitter"
+    assert np.isfinite(entry["dai_10hz"]) and np.isfinite(entry["dai_40hz"])

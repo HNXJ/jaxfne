@@ -1,0 +1,78 @@
+"""Unit tests for the lee2025 Stage-0 motif search and rate microcircuit spec."""
+
+import os
+import sys
+from pathlib import Path
+
+_repo_root = Path(__file__).resolve().parents[4]
+if str(_repo_root) not in sys.path:
+    sys.path.insert(0, str(_repo_root))
+
+os.environ.setdefault("JAX_PLATFORMS", "cpu")
+
+import numpy as np
+import pytest
+
+import jaxfne as jtfne
+assert "site-packages" not in jtfne.__file__, (
+    "P-025: expected the repo jaxfne on sys.path, not site-packages"
+)
+from jaxfne import neuronal_tensor as nt
+from artifacts.etudes.papers.lee2025 import lee2025_motif_check as L
+
+
+def test_search_space_dimensions_and_constraints():
+    """Search enumerates 512 matrices x 64 inputs = 32,768 respecting all 5 constraints."""
+    W = L.enumerate_connectivity_matrices()
+    M = L.enumerate_input_patterns()
+    assert W.shape == (512, 4, 4)
+    assert M.shape == (64, 2, 4)
+    assert W.shape[0] * M.shape[0] == 32768
+    # Constraint 5: E -> all = +1
+    assert np.all(W[:, :, 0] == 1.0)
+    # Constraint 3: PV -> E = -1, SST -> E = -1
+    assert np.all(W[:, 0, 1] == -1.0)
+    assert np.all(W[:, 0, 2] == -1.0)
+    # Constraint 4: VIP -> SST = -1
+    assert np.all(W[:, 2, 3] == -1.0)
+    # Constraints 1 & 2: BU -> E = +1, TD -> VIP = +1
+    assert np.all(M[:, 0, 0] == 1.0)
+    assert np.all(M[:, 1, 3] == 1.0)
+
+
+def test_vectorized_euler_matches_scalar_reference():
+    """Vectorized batch integrator matches scalar reference on sample motifs."""
+    W = L.enumerate_connectivity_matrices()[:6]
+    M = L.enumerate_input_patterns()[:4]
+    ext = (2.0 * M[:, 0, :] + 1.0 * M[:, 1, :])[None, :, :]
+    r_vec = L.simulate_motif_euler_batch(W, ext, dt_ms=1.0, n_steps=200)
+    for c in range(6):
+        for p in range(4):
+            r_ref = L.simulate_motif_scalar_ref(W[c], ext[0, p], dt_ms=1.0, n_steps=200)
+            assert np.allclose(r_vec[c, p], r_ref, rtol=1e-12, atol=1e-12)
+
+
+def test_exhaustive_search_finds_positive_and_negative_pe_motifs():
+    """Stage-0 search runs over 32,768 combinations and finds both PE+ and PE-."""
+    res = L.run_exhaustive_motif_search(n_steps=400)
+    assert res["n_combinations"] == 32768
+    assert res["n_single_circuit_passing"] > 0
+    assert res["n_pe_plus"] > 0 and res["n_pe_minus"] > 0
+
+
+def test_microcircuit_rate_wiring_and_scored_refusal(tmp_path):
+    """4-type rate microcircuit constructs and simulates via jaxfne public API."""
+    model = jtfne.construct(
+        L.build_microcircuit_spec(),
+        nt.RuntimeConfiguration(seed=0, duration_ms=40.0, dt_ms=0.5, emitter="rate"),
+    )
+    sim = jtfne.Simulation(
+        duration_ms=40.0, dt_ms=0.5, seed=0,
+        runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"),
+    )
+    signals = model.simulate(sim)
+    assert signals.metadata["emitter_family"] == "rate"
+    assert bool(np.isfinite(np.asarray(signals.V_m)).all())
+
+    with pytest.raises(SystemExit):
+        L.run_stage0_pilot(out_dir=tmp_path / "scored")

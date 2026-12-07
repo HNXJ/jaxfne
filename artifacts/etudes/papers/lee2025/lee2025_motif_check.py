@@ -1,0 +1,264 @@
+"""Lee, Pennartz & Mejias (2025) Stage-0 motif search and rate microcircuit spec.
+
+Evaluates the Fig. 7 exhaustive combinatorial search over 512 microcircuit
+connectivity matrices x 64 input patterns = 32,768 configurations using Eq. 1
+(tau = 20 ms, ReLU) across BU = TD, BU > TD, and BU < TD.
+
+Also provides ``build_microcircuit_spec`` and ``run_stage0_pilot`` on the
+jaxfne public API (``NeuronalTensor + RuntimeConfiguration(emitter="rate")
+-> construct -> Model -> simulate``) under the declared ``threshold_linear``
+stand-in S1 (``PORT_SPEC.md`` gap G1).
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+_repo_root = Path(__file__).resolve().parents[4]
+if str(_repo_root) not in sys.path:
+    sys.path.insert(0, str(_repo_root))
+
+import numpy as np
+
+import jaxfne as J
+assert "site-packages" not in J.__file__, (
+    "P-025: expected the repo jaxfne on sys.path, not site-packages"
+)
+from jaxfne import neuronal_tensor as nt
+from scripts import lane_kit
+
+CELL_TYPES = ("E", "PV", "SST", "VIP")
+TAU_MS = 20.0
+
+# 9 variable inhibitory entries in the 4x4 matrix W[tgt, src] (src -> tgt).
+_VAR_EDGES: tuple[tuple[int, int], ...] = (
+    (1, 1), (2, 1), (3, 1),  # PV -> PV, SST, VIP
+    (1, 2), (2, 2), (3, 2),  # SST -> PV, SST, VIP
+    (0, 3), (1, 3), (3, 3),  # VIP -> E, PV, VIP
+)
+
+# 6 variable input entries in (BU -> tgt, TD -> tgt).
+_VAR_INPUTS: tuple[tuple[int, int], ...] = (
+    (0, 1), (0, 2), (0, 3),  # BU -> PV, SST, VIP
+    (1, 0), (1, 1), (1, 2),  # TD -> E, PV, SST
+)
+
+
+def enumerate_connectivity_matrices() -> np.ndarray:
+    """Return all 512 ``[512, 4, 4]`` matrices ``W[tgt, src]`` satisfying constraints 3-5."""
+    bits = ((np.arange(512)[:, None] >> np.arange(9)) & 1).astype(np.float64)
+    W = np.zeros((512, 4, 4), dtype=np.float64)
+    # Fixed E -> {E, PV, SST, VIP} = +1 (constraint 5)
+    W[:, :, 0] = 1.0
+    # Fixed PV -> E = -1, SST -> E = -1 (constraint 3), VIP -> SST = -1 (constraint 4)
+    W[:, 0, 1] = -1.0
+    W[:, 0, 2] = -1.0
+    W[:, 2, 3] = -1.0
+    for k, (tgt, src) in enumerate(_VAR_EDGES):
+        W[:, tgt, src] = -bits[:, k]
+    return W
+
+
+def enumerate_input_patterns() -> np.ndarray:
+    """Return all 64 ``[64, 2, 4]`` input masks ``M[stream, tgt]`` (stream 0=BU, 1=TD)."""
+    bits = ((np.arange(64)[:, None] >> np.arange(6)) & 1).astype(np.float64)
+    M = np.zeros((64, 2, 4), dtype=np.float64)
+    # Fixed BU -> E = +1 (constraint 1), TD -> VIP = +1 (constraint 2)
+    M[:, 0, 0] = 1.0
+    M[:, 1, 3] = 1.0
+    for k, (stream, tgt) in enumerate(_VAR_INPUTS):
+        M[:, stream, tgt] = bits[:, k]
+    return M
+
+
+def simulate_motif_euler_batch(
+    W: np.ndarray,
+    ext: np.ndarray,
+    *,
+    dt_ms: float = 1.0,
+    n_steps: int = 1000,
+    tau_ms: float = TAU_MS,
+) -> np.ndarray:
+    """Vectorized forward-Euler integration of ``tau dr/dt = -r + ReLU(W r + ext)``."""
+    r = np.zeros((W.shape[0], ext.shape[1], 4), dtype=np.float64)
+    alpha = float(dt_ms) / float(tau_ms)
+    for _ in range(int(n_steps)):
+        # W: [C, 4, 4], r: [C, P, 4], ext: [C?, P, 4]
+        rec = np.einsum("cij,cpj->cpi", W, r) + ext
+        r = r + alpha * (-r + np.maximum(0.0, rec))
+    return r
+
+
+def simulate_motif_scalar_ref(
+    w_mat: np.ndarray,
+    ext_vec: np.ndarray,
+    *,
+    dt_ms: float = 1.0,
+    n_steps: int = 1000,
+    tau_ms: float = TAU_MS,
+) -> np.ndarray:
+    """Scalar single-motif reference Euler integrator for differential testing."""
+    r = np.zeros(4, dtype=np.float64)
+    alpha = float(dt_ms) / float(tau_ms)
+    for _ in range(int(n_steps)):
+        inp = w_mat @ r + ext_vec
+        r = r + alpha * (-r + np.maximum(0.0, inp))
+    return r
+
+
+def run_exhaustive_motif_search(
+    *,
+    eq_pair: tuple[float, float] = (1.0, 1.0),
+    bu_gt_pair: tuple[float, float] = (2.0, 1.0),
+    td_gt_pair: tuple[float, float] = (1.0, 2.0),
+    zero_tol: float = 1e-4,
+    active_tol: float = 1e-3,
+    dt_ms: float = 1.0,
+    n_steps: int = 1000,
+) -> dict:
+    """Run the 512 x 64 = 32,768 combinatorial motif search (Fig. 7)."""
+    W = enumerate_connectivity_matrices()  # [512, 4, 4]
+    M = enumerate_input_patterns()         # [64, 2, 4]
+
+    def _ext(bu: float, td: float) -> np.ndarray:
+        return (bu * M[:, 0, :] + td * M[:, 1, :])[None, :, :]  # [1, 64, 4]
+
+    r_eq = simulate_motif_euler_batch(W, _ext(*eq_pair), dt_ms=dt_ms, n_steps=n_steps)[:, :, 0]
+    r_bu = simulate_motif_euler_batch(W, _ext(*bu_gt_pair), dt_ms=dt_ms, n_steps=n_steps)[:, :, 0]
+    r_td = simulate_motif_euler_batch(W, _ext(*td_gt_pair), dt_ms=dt_ms, n_steps=n_steps)[:, :, 0]
+
+    no_err_eq = np.isfinite(r_eq) & (r_eq <= zero_tol)
+    is_pe_minus = no_err_eq & np.isfinite(r_bu) & np.isfinite(r_td) & (r_bu >= active_tol) & (r_td <= zero_tol)
+    is_pe_plus = no_err_eq & np.isfinite(r_bu) & np.isfinite(r_td) & (r_td >= active_tol) & (r_bu <= zero_tol)
+
+    n_pe_minus = int(is_pe_minus.sum())
+    n_pe_plus = int(is_pe_plus.sum())
+    has_both_mask = is_pe_minus.any(axis=1) & is_pe_plus.any(axis=1)
+    n_conn_with_both = int(has_both_mask.sum())
+    n_ordered_pairs = int((is_pe_minus.sum(axis=1) * is_pe_plus.sum(axis=1)).sum())
+
+    return {
+        "n_connectivity": int(W.shape[0]),
+        "n_inputs": int(M.shape[0]),
+        "n_combinations": int(W.shape[0] * M.shape[0]),
+        "n_pe_minus": n_pe_minus,
+        "n_pe_plus": n_pe_plus,
+        "n_single_circuit_passing": n_pe_minus + n_pe_plus,
+        "n_connectivity_with_both_pe": n_conn_with_both,
+        "n_paired_combinations": n_ordered_pairs,
+        "scenarios": {
+            "eq": list(eq_pair),
+            "bu_gt": list(bu_gt_pair),
+            "td_gt": list(td_gt_pair),
+        },
+    }
+
+
+def build_microcircuit_spec(w_mat: np.ndarray | None = None):
+    """Build a 4-cell-type (E, PV, SST, VIP) rate microcircuit via ``NeuronalTensor``."""
+    if w_mat is None:
+        w_mat = enumerate_connectivity_matrices()[0]
+    rules = []
+    for j, src in enumerate(CELL_TYPES):
+        for i, tgt in enumerate(CELL_TYPES):
+            val = float(w_mat[i, j])
+            if val == 0.0:
+                continue
+            rules.append(nt.AreaConnection(
+                source_area="A1", source_layer="L23", source_neuron_type=src,
+                target_area="A1", target_layer="L23", target_neuron_type=tgt,
+                mechanism=("AMPA" if val > 0 else "GABA_A"),
+                static=nt.StaticParams(dT_ms=2.0),
+                plastic=nt.PlasticParams(w_mech=abs(val)),
+                delay_ms=0.5,
+                probability=1.0,
+            ))
+    rate_p = {"tau_ms": TAU_MS, "transfer": "threshold_linear", "gain": 1.0, "sigma": 0.0, "r0": 0.0}
+    return nt.NeuronalTensor(
+        name="lee2025-microcircuit",
+        areas=[nt.Area(name="A1", layers=[nt.Layer(
+            name="L23",
+            n_neurons=4,
+            neuron_types=[
+                nt.NeuronType.make(ct, fraction=0.25, emitter="rate",
+                                   emitter_params=dict(rate_p), drive=0.0)
+                for ct in CELL_TYPES
+            ],
+        )])],
+        area_connections=rules,
+    )
+
+
+def run_stage0_pilot(
+    seed: int = 0,
+    tag: str = "stage0_b8",
+    out_dir: str | Path = "/home/hamm/.cache/claude-tmp/track2_pilots/lee2025",
+    *,
+    signed: bool = False,
+) -> dict:
+    """Run the Stage-0 motif search + ``emitter="rate"`` wiring smoke and write ``manifest.json``."""
+    import time
+
+    import jax
+
+    lane_kit.refuse_scored_dir(out_dir, signed)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    fname = f"lee2025_seed{int(seed)}_{tag}.json"
+    sha = lane_kit.git_sha(_repo_root)
+    prior = lane_kit.refuse_existing(out, fname, sha, signed=signed)
+    entries = {e["file"]: e for e in prior["runs"]} if prior else {}
+
+    t0 = time.perf_counter()
+    search_default = run_exhaustive_motif_search()
+    search_binary = run_exhaustive_motif_search(
+        eq_pair=(0.5, 0.5), bu_gt_pair=(1.0, 0.0), td_gt_pair=(0.0, 1.0),
+    )
+    t_search = time.perf_counter() - t0
+
+    t1 = time.perf_counter()
+    model = J.construct(
+        build_microcircuit_spec(),
+        nt.RuntimeConfiguration(seed=int(seed), duration_ms=100.0, dt_ms=0.5, emitter="rate"),
+    )
+    sim = J.Simulation(
+        duration_ms=100.0,
+        dt_ms=0.5,
+        seed=int(seed),
+        runtime=J.RuntimeConfig(recurrent_backend="edge_list"),
+    )
+    signals = model.simulate(sim)
+    t_wire = time.perf_counter() - t1
+    rates = np.asarray(signals.V_m, dtype=np.float64)
+    assert bool(np.isfinite(rates).all()), "rate microcircuit must stay finite"
+
+    import json
+    (out / fname).write_text(json.dumps({
+        "search_default": search_default,
+        "search_binary": search_binary,
+        "rate_smoke_shape": list(rates.shape),
+    }, indent=2) + "\n", encoding="utf-8")
+
+    backend = jax.default_backend()
+    entry = {
+        "seed": int(seed),
+        "tag": tag,
+        "file": fname,
+        "dtype": "float32",
+        "backend": backend,
+        "wall_s": {"search": t_search, "rate_wire": t_wire},
+        "regime": {"label": "stage0_motif_search", "finite": True, "n_combinations": 32768},
+        "search_default": search_default,
+        "search_binary": search_binary,
+    }
+    entries[fname] = entry
+    manifest = {
+        "git_sha": sha,
+        "dtype": "float32",
+        "backend": backend,
+        "runs": list(entries.values()),
+    }
+    lane_kit.write_manifest(out, "manifest.json", manifest, sha=sha)
+    return entry

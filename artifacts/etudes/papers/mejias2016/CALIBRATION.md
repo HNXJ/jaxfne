@@ -32,6 +32,19 @@ ride `V_m`); `metadata["emitter_family"] == "rate"`; n_edges 2,
 n_floored_to_one_step 2 (no declared delay on the fixture rule).
 Verdict: runs (no score, no band).
 
+## Multi-layer two-area rate-route B8 pilot (seed 0, unscored)
+
+Engine: core `rate` route (`build_rate_spec(two_area=True, sigma=0.3)`,
+`transfer="x_over_one_minus_exp"`, `tau_ms=6/15` in `L23`, `30/75` in `L56`,
+`V1<->V4` FF/FB, `T=2.0 s`, `dt=0.5 ms`, `4000` steps, `cpu`, `float32`,
+raw output under `/home/hamm/.cache/claude-tmp/track2_pilots/mejias2016`).
+Wall: `construct 0.964 s`, `simulate 0.233 s`.
+
+Measured values (observed): `n=8` units, all finite; `v1_l23_mean=0.8080`,
+`v1_l56_mean=0.8171`; `l23_peak_hz=7.0 Hz`, `l56_peak_hz=3.0 Hz`;
+`dai_10hz=0.01424`, `dai_40hz=0.04851` (uncalibrated weights under `G6`;
+exact Supplementary Methods weights remain unknown). Verdict: runs (no score, no band).
+
 ## Provenance
 
 - Code SHA: (fill; one SHA per output directory, enforced by
