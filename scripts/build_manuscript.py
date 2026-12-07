@@ -59,6 +59,60 @@ def sha256(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+_TABLE_SEP_RE = re.compile(r"^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$")
+
+
+def _is_markdown_table(block: str) -> bool:
+    """Return True only for genuine Markdown pipe tables with a header + separator row."""
+    lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+    if len(lines) < 2:
+        return False
+    if "|" not in lines[0] or not _TABLE_SEP_RE.match(lines[1]):
+        return False
+    return all("|" in ln for ln in lines)
+
+
+def _inline_markup(text: str) -> str:
+    """Escape XML first, then render inline `code` and **bold** safely for ReportLab Paragraph."""
+    esc = htmlmod.escape(text)
+    esc = re.sub(r"`([^`]+)`", r'<font name="DejaVuMono">\1</font>', esc)
+    esc = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", esc)
+    return esc
+
+
+def _split_table_row(line: str) -> list[str]:
+    """Split a Markdown table row on unescaped '|' outside inline `...` code spans."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith("\\|"):
+        s = s[:-1]
+    cells: list[str] = []
+    buf: list[str] = []
+    in_code = False
+    i = 0
+    while i < len(s):
+        ch = s[i]
+        if ch == "\\" and i + 1 < len(s) and s[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if ch == "`":
+            in_code = not in_code
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "|" and not in_code:
+            cells.append("".join(buf).strip())
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
+
+
 def verify_figs() -> None:
     for i, p in FIG_MAP.items():
         receipt = ROOT / f"artifacts/publication/polish/fig{i}_polish_receipt.json"
@@ -385,7 +439,7 @@ def build(out: Path, backend: str = "auto") -> Path:
         if stripped.startswith("#"):
             level = len(stripped) - len(stripped.lstrip("#"))
             text = stripped.lstrip("#").strip()
-            esc = htmlmod.escape(text)
+            esc = _inline_markup(text)
             if level == 1:
                 story.append(Paragraph(esc, heading1_style))
             elif level == 2:
@@ -417,56 +471,64 @@ def build(out: Path, backend: str = "auto") -> Path:
                     if part.strip():
                         for line in part.splitlines():
                             if line.strip():
-                                story.append(Paragraph(htmlmod.escape(line.strip()), normal_style))
+                                story.append(Paragraph(_inline_markup(line.strip()), normal_style))
                                 story.append(Spacer(1, 2))
             i += 1
             continue
-        # Tables: render markdown pipe tables with wrapping Paragraph cells within page width
-        if "|" in block:
-            lines = [ln.strip() for ln in block.splitlines() if "|" in ln]
-            if len(lines) >= 1:
-                from reportlab.lib import colors
-                from reportlab.platypus import Table, TableStyle
+        # Tables: strict Markdown pipe-table detection (must have separator row; never split prose |...|)
+        if _is_markdown_table(block):
+            lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+            from reportlab.lib import colors
+            from reportlab.platypus import Table, TableStyle
 
-                cell_style = ParagraphStyle('TableCell7', parent=normal_style, fontName='DejaVu', fontSize=6.8, leading=8.5)
-                rows = []
-                for ln in lines:
-                    raw_cells = [c.strip() for c in ln.strip("|").split("|")]
-                    if all(re.fullmatch(r"[:\-\s]+", c or "-") for c in raw_cells):
-                        continue
-                    rows.append([Paragraph(htmlmod.escape(c), cell_style) for c in raw_cells])
-                if rows:
-                    ncols = max(len(r) for r in rows)
-                    norm_rows = [r + [Paragraph("", cell_style)] * (ncols - len(r)) for r in rows]
-                    col_w = [doc.width / ncols] * ncols
-                    tbl = Table(norm_rows, colWidths=col_w, repeatRows=1)
-                    tbl.setStyle(TableStyle([
-                        ("GRID", (0, 0), (-1, -1), 0.35, colors.grey),
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.whitesmoke),
-                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                        ("LEFTPADDING", (0, 0), (-1, -1), 3),
-                        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-                        ("TOPPADDING", (0, 0), (-1, -1), 2),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-                    ]))
-                    story.append(tbl)
-                    story.append(Spacer(1, 6))
-                    i += 1
+            cell_style = ParagraphStyle('TableCell7', parent=normal_style, fontName='DejaVu', fontSize=6.8, leading=8.5)
+            expected_cols = len(_split_table_row(lines[1]))
+            rows = []
+            for ln in lines:
+                raw_cells = _split_table_row(ln)
+                if all(re.fullmatch(r"[:\-\s]+", c or "-") for c in raw_cells):
                     continue
-        # Bullet / ordered list handling
+                if len(raw_cells) != expected_cols:
+                    raise SystemExit(
+                        f"malformed markdown table row ({len(raw_cells)} cells != {expected_cols}): {ln[:120]}"
+                    )
+                rows.append([Paragraph(_inline_markup(c), cell_style) for c in raw_cells])
+            if rows:
+                col_w = [doc.width / expected_cols] * expected_cols
+                tbl = Table(rows, colWidths=col_w, repeatRows=1)
+                tbl.setStyle(TableStyle([
+                    ("GRID", (0, 0), (-1, -1), 0.35, colors.grey),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.whitesmoke),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                    ("TOPPADDING", (0, 0), (-1, -1), 2),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                ]))
+                story.append(tbl)
+                story.append(Spacer(1, 6))
+                i += 1
+                continue
+        # Bullet / ordered list handling (join wrapped continuation lines onto previous item)
         if stripped.startswith("- ") or stripped.startswith("* ") or re.match(r"\d+\.\s", stripped):
+            items: list[str] = []
             for line in block.splitlines():
                 ls = line.strip()
                 if not ls:
                     continue
-                story.append(Paragraph(htmlmod.escape(ls), normal_style))
+                if ls.startswith("- ") or ls.startswith("* ") or re.match(r"\d+\.\s", ls) or not items:
+                    items.append(ls)
+                else:
+                    items[-1] = f"{items[-1]} {ls}"
+            for item in items:
+                story.append(Paragraph(_inline_markup(item), normal_style))
                 story.append(Spacer(1, 3))
             i += 1
             continue
         # Generic paragraph: no truncation, keep Δscience=0, replace single newlines with space for wrapping
         txt_single = re.sub(r"\s*\n\s*", " ", block.strip())
         if txt_single:
-            story.append(Paragraph(htmlmod.escape(txt_single), normal_style))
+            story.append(Paragraph(_inline_markup(txt_single), normal_style))
             story.append(Spacer(1, 6))
         i += 1
 

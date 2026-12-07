@@ -154,3 +154,59 @@ def test_verify_flag_removed(monkeypatch, capsys):
         bm.main()
     assert exc.value.code == 2
     assert "unrecognized arguments: --verify" in capsys.readouterr().err
+
+
+def test_absolute_value_pipes_in_prose_not_truncated(monkeypatch, tmp_path):
+    """Prose with |...| absolute-value bars must not be parsed as a table or drop lines."""
+    try:
+        import reportlab  # noqa: F401
+    except ImportError:
+        pytest.skip("reportlab not installed (viz extra not in dev CI)")
+
+    prose_md = (
+        "# Results\n\n"
+        "First line without pipes should survive.\n"
+        "Second line has (max |ΔV_m| = 0.0) inside prose.\n"
+        "Third line without pipes must also survive.\n"
+    )
+    parts_dir = tmp_path / "manuscript"
+    parts_dir.mkdir()
+    for name in bm.ORDER:
+        (parts_dir / f"{name}.md").write_text(prose_md if name == "results" else f"# {name.title()}\n\nOk.\n", encoding="utf-8")
+
+    monkeypatch.setattr(bm, "verify_figs", lambda: None)
+    monkeypatch.setattr(bm, "validate_doi_syntax", lambda: None)
+    orig_root = bm.ROOT
+
+    class _FakeRoot:
+        def __truediv__(self, rel):
+            if "manuscript/" in str(rel):
+                return tmp_path / "manuscript" / Path(rel).name
+            return orig_root / rel
+
+    monkeypatch.setattr(bm, "ROOT", _FakeRoot())
+    out = tmp_path / "pipe_prose.pdf"
+    bm.build(out, backend="reportlab")
+
+    extracted = subprocess.run(
+        ["pdftotext", str(out), "-"], capture_output=True, text=True, check=True
+    ).stdout
+    norm = " ".join(extracted.split())
+    assert "First line without pipes should survive" in norm
+    assert "Second line has (max |ΔV_m| = 0.0) inside prose" in norm
+    assert "Third line without pipes must also survive" in norm
+
+
+def test_markdown_table_preserves_inline_and_escaped_pipes():
+    """Table rows must not split on \\| or |...| inside inline code spans."""
+    cases = [
+        (r"| `|x|` | max\|V_m\| | `a|b` |", ["`|x|`", "max|V_m|", "`a|b`"]),
+        (r"| \|w\| bounded | implementation-bounded | pulls \|w\| toward baseline |", ["|w| bounded", "implementation-bounded", "pulls |w| toward baseline"]),
+        (r"| \|v\|, \|u\|, \|syn\| finiteness | implementation-bounded | hard-bounded |", ["|v|, |u|, |syn| finiteness", "implementation-bounded", "hard-bounded"]),
+        (r"| Phase velocity v̂ | derived mm/s from ω̂/\|k̂\| | Relative | estimator |", ["Phase velocity v̂", "derived mm/s from ω̂/|k̂|", "Relative", "estimator"]),
+        (r"| Synaptic state bound | \|syn_state\| ≤ 1e4 | Relative | emitters |", ["Synaptic state bound", "|syn_state| ≤ 1e4", "Relative", "emitters"]),
+        (r"| Seed | Classification | Q \|Δt·\| | Y \|Δt·\| |", ["Seed", "Classification", "Q |Δt·|", "Y |Δt·|"]),
+        (r"| **SI_source** (mean \|sources\| co-primary) | **0.0026** | Sign | **Fail** |", ["**SI_source** (mean |sources| co-primary)", "**0.0026**", "Sign", "**Fail**"]),
+    ]
+    for raw, want in cases:
+        assert bm._split_table_row(raw) == want

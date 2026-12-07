@@ -134,10 +134,10 @@ Clamp statements supersede all model behavior at the boundary: H, w, v, u, syn c
 | Claim | Class | Statement allowed in the manuscript |
 |---|---|---|
 | H_i bounded | implementation-bounded | H is hard-clamped to [0.1, 10.0] at every integration step regardless of parameters |
-| |w| bounded | implementation-bounded (per-step clamp; with K_w_ctrl > 0 an additional restoring term pulls |w| toward its baseline) |
+| \|w\| bounded | implementation-bounded | (per-step clamp; with K_w_ctrl > 0 an additional restoring term pulls \|w\| toward its baseline) |
 | DEFAULT_HDP (K_w_ctrl = 0.0) safe on arbitrary horizons | **not established** | with the default K_w_ctrl = 0.0 the weight magnitude has no active restoration; boundedness over untested horizons is not established |
 | Default presets' verified runs | numerically bounded over the tested domain | trajectories remained bounded over the exact tested parameter/time domain (see receipts) |
-| |v|, |u|, |syn| finiteness | implementation-bounded | hard-bounded every step, so HDP runs cannot overflow/underflow in float32 |
+| \|v\|, \|u\|, \|syn\| finiteness | implementation-bounded | hard-bounded every step, so HDP runs cannot overflow/underflow in float32 |
 
 The two shipped presets used in executed runs: DEFAULT_HDP {K_HDP = 0.01, τ_0 = 200 ms, K_ctrl = 5.0, ρ_passive = 0.0, barrier_c = barrier_d = 0.01} (K_w_ctrl at the kernel default 0.0) and DEFAULT_HDP_DESYNC {K_HDP = 0.01, τ_0 = 5 ms, K_ctrl = 0.15, α = 0.05, γ = 0.5, C_spike = 0.0, barrier 0.01/0.01}, both folded over the BASE scaffold (α = 0.01, H_boost_gain = 4.0, or explicitly overridden). τ_i scales by size³ with per-cell-type sizes from the canonical size table.
 
