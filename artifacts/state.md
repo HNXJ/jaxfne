@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@8539adc0 (`v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; `G-0` `Pro` `95/100 ACCEPT`; Track 2 replications/dashboard `24` papers) · 2026-12-07
+Stamp: jaxfne@dev@9950a8a0 (`v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; `G-0` `Pro` `95/100 ACCEPT`; Track 2 replications/dashboard `24` papers) · 2026-12-07
 Version: 0.5.13
 Target milestone: release-cycle stopped (`v0.5.13` at `64531e43` / PyPI; no `0.5.14` without evidenced downstream need)
 
