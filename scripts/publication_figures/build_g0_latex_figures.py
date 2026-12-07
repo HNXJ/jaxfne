@@ -20,7 +20,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "artifacts/programme/paper/publication/g0_latex/figures"
-WAREHOUSE = Path("/mnt/f/warehouse/jaxfne/v0513_campaign")
+V0513_RECEIPTS = ROOT / "artifacts/publication/v0513_campaign"
 
 plt.rcParams.update({
     "pdf.fonttype": 42,
@@ -164,7 +164,7 @@ def build_fig1() -> Path:
         y_pos -= 0.18
 
     out = OUT_DIR / "fig1_admissible_formalism.pdf"
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     return out
 
@@ -232,7 +232,7 @@ def build_fig2() -> Path:
     cb2.set_label("CSD proxy (Relative)")
 
     out = OUT_DIR / "fig2_canonical_source_observation.pdf"
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     return out
 
@@ -295,7 +295,7 @@ def build_fig3() -> Path:
         ax.text(val + 35, bar.get_y() + bar.get_height() / 2, str(val), va="center", ha="left", fontsize=7.8, fontweight="bold")
 
     out = OUT_DIR / "fig3_reduction_and_causal_propagation.pdf"
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     return out
 
@@ -303,7 +303,7 @@ def build_fig3() -> Path:
 def build_fig4() -> Path:
     ledger = json.loads((ROOT / "artifacts/publication/publication_claim_ledger.json").read_text(encoding="utf-8"))["ledger"]
     papers = json.loads((ROOT / "dashboard/data/replications.json").read_text(encoding="utf-8"))["papers"]
-    p056 = json.loads((WAREHOUSE / "p056_s08_column_receipt.json").read_text(encoding="utf-8"))["summary"]
+    p056 = json.loads((V0513_RECEIPTS / "p056_s08_column_receipt.json").read_text(encoding="utf-8"))["summary"]
 
     counts = Counter(r["status"] for r in ledger)
     statuses = ["SUPPORTED", "NEGATIVE", "UNRESOLVED", "METHOD_ONLY"]
@@ -374,14 +374,14 @@ def build_fig4() -> Path:
     ax.legend(loc="upper right", ncol=2, frameon=True, facecolor="white")
 
     out = OUT_DIR / "fig4_replications_and_p056_column.pdf"
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     return out
 
 
 def build_fig5() -> Path:
-    feas = json.loads((WAREHOUSE / "large_n_herrera_feasibility_a03e2e8b.json").read_text(encoding="utf-8"))["runs"]
-    c02 = json.loads((WAREHOUSE / "gdss_c01_c02_large_n_receipt.json").read_text(encoding="utf-8"))["runs"]
+    feas = json.loads((V0513_RECEIPTS / "large_n_herrera_feasibility_a03e2e8b.json").read_text(encoding="utf-8"))["runs"]
+    c02 = json.loads((V0513_RECEIPTS / "gdss_c01_c02_large_n_receipt.json").read_text(encoding="utf-8"))["runs"]
 
     adex_cuda = [r for r in feas if r.get("family") == "adex_edge_list" and r.get("backend") == "cuda" and r.get("status") == "OK"]
     adex_cpu = [r for r in feas if r.get("family") == "adex_edge_list" and r.get("backend") == "cpu" and r.get("status") == "OK"]
@@ -439,7 +439,7 @@ def build_fig5() -> Path:
     ax.legend(loc="upper left", frameon=True, facecolor="white")
 
     out = OUT_DIR / "fig5_scaling_and_boundaries.pdf"
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     return out
 
@@ -546,7 +546,7 @@ def build_figS1() -> Path:
     )
 
     out = OUT_DIR / "figS1_registered_negatives.pdf"
-    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     return out
 
@@ -573,9 +573,9 @@ def main() -> None:
         ROOT / "artifacts/e2/preregistration/E2b_confirmatory/v2_ssa_confirmatory_receipt.json",
         ROOT / "artifacts/publication/publication_claim_ledger.json",
         ROOT / "dashboard/data/replications.json",
-        WAREHOUSE / "p056_s08_column_receipt.json",
-        WAREHOUSE / "large_n_herrera_feasibility_a03e2e8b.json",
-        WAREHOUSE / "gdss_c01_c02_large_n_receipt.json",
+        V0513_RECEIPTS / "p056_s08_column_receipt.json",
+        V0513_RECEIPTS / "large_n_herrera_feasibility_a03e2e8b.json",
+        V0513_RECEIPTS / "gdss_c01_c02_large_n_receipt.json",
     ]
     manifest = {
         "schema": "jaxfne.g0_latex_figures.v1",

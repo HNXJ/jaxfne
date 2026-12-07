@@ -1,41 +1,38 @@
 {
   "figures": {
     "fig1_admissible_formalism.pdf": {
-      "bytes": 53625,
+      "bytes": 53585,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/fig1_admissible_formalism.pdf",
-      "sha256": "0dd4627e5076c9b243218eeab01e72f1097c64fa75c95f7c255a2e33ef894a62"
+      "sha256": "60894ddad696c59169a8029d66cde7ccdde4cc56747695318438ac74bc7cbec4"
     },
     "fig2_canonical_source_observation.pdf": {
-      "bytes": 222823,
+      "bytes": 222783,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/fig2_canonical_source_observation.pdf",
-      "sha256": "b604d59179ef5db19faa2ddc7682a7d73aff9ae75dc51c1dfa1aa296c842f70d"
+      "sha256": "1f407e08727fed5cba2b86307b14a329c70df7da2d5ce7891718042a858635b4"
     },
     "fig3_reduction_and_causal_propagation.pdf": {
-      "bytes": 37487,
+      "bytes": 37447,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/fig3_reduction_and_causal_propagation.pdf",
-      "sha256": "9f0b4465e83179b130315b6ce0c58d20b88a01dbdc0f75f35e24c1813d00f032"
+      "sha256": "4f7f42c135fdb4eb570dfe0efc8b4b7c51e98125b37294903184ea64a2ee98c0"
     },
     "fig4_replications_and_p056_column.pdf": {
-      "bytes": 31735,
+      "bytes": 31695,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/fig4_replications_and_p056_column.pdf",
-      "sha256": "063e71a667fd09d98b6da528a66d62b87ac00be2f94076eff97135e10656d278"
+      "sha256": "2426fe664ad3c37f37c8546e85151d1fa8aa5daa4cbbf824b5e334a71694ca65"
     },
     "fig5_scaling_and_boundaries.pdf": {
-      "bytes": 30408,
+      "bytes": 30368,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/fig5_scaling_and_boundaries.pdf",
-      "sha256": "4085851547c0362b73b7448242ebc8ea4200f634036904268dce54b5ded541b7"
+      "sha256": "42156014757abf97da61121c6a62bb0f7defc6fd6baea2c04bb4cb2eb08462b3"
     },
     "figS1_registered_negatives.pdf": {
-      "bytes": 38121,
+      "bytes": 38081,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/figS1_registered_negatives.pdf",
-      "sha256": "2f2ab992c0b71914701268ce2831b6ef352f2d1cf08d6c44b39f307602b3508b"
+      "sha256": "2d404b911a26fad600de68339a060858f165f76bc6716946646651882192ddf9"
     }
   },
   "generator": "scripts/publication_figures/build_g0_latex_figures.py",
   "inputs": {
-    "/mnt/f/warehouse/jaxfne/v0513_campaign/gdss_c01_c02_large_n_receipt.json": "5a40acaec9b922afcf10492bbd8f09016ddbeb57fafdb388f9edf4486d32a95c",
-    "/mnt/f/warehouse/jaxfne/v0513_campaign/large_n_herrera_feasibility_a03e2e8b.json": "c63b017761535c630ea43ce099a22995b824e5b5879b11596909fe97b5be0d64",
-    "/mnt/f/warehouse/jaxfne/v0513_campaign/p056_s08_column_receipt.json": "060e37b1fbab473630701601e0c5f75303ddcbbe503eac2b4d744fb880d2293a",
     "artifacts/e2/preregistration/E2b_confirmatory/v1_ping_receipt.json": "bfa7b1feabaea529e0de23e6b83cdd6014e69f50c20ea80a7ba0dd8a0efd7ac2",
     "artifacts/e2/preregistration/E2b_confirmatory/v2_ssa_confirmatory_receipt.json": "e02828e4be745681d7e3eb3ca8dfaa8a6d8bdd9eb7200cb2d36eeed879a61701",
     "artifacts/etudes/experiment_a/canonical_source.npz": "ff3800658eda183f06387afd932d34b67c58da414c508e6667c4d728d079ed2f",
@@ -46,6 +43,9 @@
     "artifacts/protocol_h_rbd/h4_matrix/h4_interpretation_receipt.json": "bde4756f5dfeaa4691e0a4cc9fe100a61ba218edc06863b4ecb19a8ff27fc033",
     "artifacts/protocol_w/w3b_parameter_domain/w3b_domain_receipt.json": "a47d66b2a116dfd5c059843dbcf9ff7fa00a5ed895f232e0ca8e7b7a9490044f",
     "artifacts/publication/publication_claim_ledger.json": "1fb007bb6945a8dae91e69e86cf879e846415d8f9e5822360c7cf017085e4328",
+    "artifacts/publication/v0513_campaign/gdss_c01_c02_large_n_receipt.json": "5a40acaec9b922afcf10492bbd8f09016ddbeb57fafdb388f9edf4486d32a95c",
+    "artifacts/publication/v0513_campaign/large_n_herrera_feasibility_a03e2e8b.json": "c63b017761535c630ea43ce099a22995b824e5b5879b11596909fe97b5be0d64",
+    "artifacts/publication/v0513_campaign/p056_s08_column_receipt.json": "060e37b1fbab473630701601e0c5f75303ddcbbe503eac2b4d744fb880d2293a",
     "dashboard/data/replications.json": "13895a5ed9789b1a1056cce245308b94695c82fdea4604d1a0aa05117ec9cbc4"
   },
   "schema": "jaxfne.g0_latex_figures.v1"

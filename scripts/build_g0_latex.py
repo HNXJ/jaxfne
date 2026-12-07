@@ -15,7 +15,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LATEX_DIR = REPO_ROOT / "artifacts" / "programme" / "paper" / "publication" / "g0_latex"
 MANIFEST_PATH = LATEX_DIR / "figures" / "g0_figure_manifest.json"
-DEFAULT_OUT = Path("/mnt/f/warehouse/jaxfne/v0513_campaign/g0_manuscript_revised_2026-12-06.pdf")
+DEFAULT_OUT = Path(tempfile.gettempdir()) / "g0_manuscript_revised_2026-12-06.pdf"
 
 
 def _sha256(path: Path) -> str:
@@ -32,14 +32,16 @@ def verify_figure_manifest(manifest_path: Path) -> None:
     inputs = data.get("inputs", {})
     if not inputs:
         raise RuntimeError(f"No inputs recorded in {manifest_path}")
-    for rel_or_abs, expected_sha in inputs.items():
-        in_path = Path(rel_or_abs) if Path(rel_or_abs).is_absolute() else (REPO_ROOT / rel_or_abs)
+    for rel_path, expected_sha in inputs.items():
+        if Path(rel_path).is_absolute():
+            raise RuntimeError(f"Manifest input must be repository-relative, got absolute path: {rel_path}")
+        in_path = REPO_ROOT / rel_path
         if not in_path.is_file():
             raise FileNotFoundError(f"Missing manifest input: {in_path}")
         actual_sha = _sha256(in_path)
         if actual_sha != expected_sha:
             raise RuntimeError(
-                f"Manifest input SHA mismatch for {rel_or_abs}: expected {expected_sha}, got {actual_sha}"
+                f"Manifest input SHA mismatch for {rel_path}: expected {expected_sha}, got {actual_sha}"
             )
 
     figures = data.get("figures", {})

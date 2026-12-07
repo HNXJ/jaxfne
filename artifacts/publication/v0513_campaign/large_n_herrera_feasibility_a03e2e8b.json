@@ -1,0 +1,207 @@
+{
+  "sha": "a03e2e8b164799b716d94ba35f9f2ce9c8836993",
+  "timeout_s": 90,
+  "environment": {
+    "host": "vlix",
+    "gpu": "NVIDIA RTX A4000 (16376 MiB)",
+    "python": "3.14.4",
+    "jax": "0.10.2",
+    "matmul_precision": "default (TF32 on CUDA float32)",
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "false"
+  },
+  "protocol": {
+    "duration_ms": 50.0,
+    "dt_ms": 0.1,
+    "n_steps": 500,
+    "seed": 0,
+    "rss_unit": "MiB (ru_maxrss/1024)",
+    "vram_unit": "MiB (nvidia-smi)"
+  },
+  "gpu_reclamation_check": "GPU_CLEAN_NO_JAXFNE_PROCS (verified via nvidia-smi after killing stalled PID 1263928 and after per-cell 90s timeout runs)",
+  "runs": [
+    {
+      "status": "OK",
+      "family": "izhi_connections_nonsparse",
+      "backend": "cpu",
+      "n": 1000,
+      "n_edges": 1031197,
+      "construct_s": 3.6183,
+      "compile_plus_first_exec_s": 2.3952,
+      "warm_exec_s": 1.8719,
+      "compile_only_est_s": 0.5233,
+      "peak_rss_mb": 847.14,
+      "gpu_mem_used_mb": null,
+      "n_spikes": 1000
+    },
+    {
+      "status": "OK",
+      "family": "izhi_connections_nonsparse",
+      "backend": "cpu",
+      "n": 4000,
+      "n_edges": 16508623,
+      "construct_s": 6.3439,
+      "compile_plus_first_exec_s": 33.7025,
+      "warm_exec_s": 24.7602,
+      "compile_only_est_s": 8.9423,
+      "peak_rss_mb": 2027.19,
+      "gpu_mem_used_mb": null,
+      "n_spikes": 5565
+    },
+    {
+      "status": "TIMEOUT_90S",
+      "family": "izhi_connections_nonsparse",
+      "backend": "cpu",
+      "n": 10000
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cpu",
+      "n": 1000,
+      "n_edges": 146625,
+      "construct_s": 0.9577,
+      "compile_plus_first_exec_s": 0.6759,
+      "warm_exec_s": 0.4628,
+      "compile_only_est_s": 0.2131,
+      "peak_rss_mb": 780.55,
+      "gpu_mem_used_mb": null,
+      "n_spikes": 7
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cpu",
+      "n": 4000,
+      "n_edges": 1407600,
+      "construct_s": 3.4384,
+      "compile_plus_first_exec_s": 2.2034,
+      "warm_exec_s": 2.0014,
+      "compile_only_est_s": 0.202,
+      "peak_rss_mb": 1019.32,
+      "gpu_mem_used_mb": null,
+      "n_spikes": 41
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cpu",
+      "n": 10000,
+      "n_edges": 3519000,
+      "construct_s": 8.1414,
+      "compile_plus_first_exec_s": 5.0851,
+      "warm_exec_s": 4.8078,
+      "compile_only_est_s": 0.2773,
+      "peak_rss_mb": 1449.12,
+      "gpu_mem_used_mb": null,
+      "n_spikes": 88
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cpu",
+      "n": 20000,
+      "n_edges": 7038000,
+      "construct_s": 17.3586,
+      "compile_plus_first_exec_s": 9.0207,
+      "warm_exec_s": 8.8482,
+      "compile_only_est_s": 0.1725,
+      "peak_rss_mb": 1836.75,
+      "gpu_mem_used_mb": null,
+      "n_spikes": 208
+    },
+    {
+      "status": "TIMEOUT_90S",
+      "family": "adex_edge_list",
+      "backend": "cpu",
+      "n": 66552
+    },
+    {
+      "status": "OK",
+      "family": "izhi_connections_nonsparse",
+      "backend": "cuda",
+      "n": 1000,
+      "n_edges": 1031197,
+      "construct_s": 2.4892,
+      "compile_plus_first_exec_s": 26.2237,
+      "warm_exec_s": 25.9057,
+      "compile_only_est_s": 0.318,
+      "peak_rss_mb": 1011.64,
+      "gpu_mem_used_mb": 703.0,
+      "n_spikes": 1000
+    },
+    {
+      "status": "TIMEOUT_90S",
+      "family": "izhi_connections_nonsparse",
+      "backend": "cuda",
+      "n": 4000
+    },
+    {
+      "status": "TIMEOUT_90S",
+      "family": "izhi_connections_nonsparse",
+      "backend": "cuda",
+      "n": 10000
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cuda",
+      "n": 1000,
+      "n_edges": 146625,
+      "construct_s": 1.6974,
+      "compile_plus_first_exec_s": 1.0264,
+      "warm_exec_s": 0.6658,
+      "compile_only_est_s": 0.3606,
+      "peak_rss_mb": 988.6,
+      "gpu_mem_used_mb": 1028.0,
+      "n_spikes": 7
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cuda",
+      "n": 4000,
+      "n_edges": 1407600,
+      "construct_s": 4.4928,
+      "compile_plus_first_exec_s": 1.4471,
+      "warm_exec_s": 1.1013,
+      "compile_only_est_s": 0.3458,
+      "peak_rss_mb": 1168.45,
+      "gpu_mem_used_mb": 1023.0,
+      "n_spikes": 41
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cuda",
+      "n": 10000,
+      "n_edges": 3519000,
+      "construct_s": 9.5524,
+      "compile_plus_first_exec_s": 2.2182,
+      "warm_exec_s": 1.9309,
+      "compile_only_est_s": 0.2872,
+      "peak_rss_mb": 1483.69,
+      "gpu_mem_used_mb": 1022.0,
+      "n_spikes": 88
+    },
+    {
+      "status": "OK",
+      "family": "adex_edge_list",
+      "backend": "cuda",
+      "n": 20000,
+      "n_edges": 7038000,
+      "construct_s": 17.8637,
+      "compile_plus_first_exec_s": 3.6031,
+      "warm_exec_s": 3.2514,
+      "compile_only_est_s": 0.3516,
+      "peak_rss_mb": 1928.73,
+      "gpu_mem_used_mb": 1407.0,
+      "n_spikes": 208
+    },
+    {
+      "status": "TIMEOUT_90S",
+      "family": "adex_edge_list",
+      "backend": "cuda",
+      "n": 66552
+    }
+  ]
+}
