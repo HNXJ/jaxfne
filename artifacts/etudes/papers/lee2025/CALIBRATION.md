@@ -33,3 +33,19 @@
 | `extreme_contrast` ($\rho = 100.0$) | `704` | `4,754` | `215 / 512` | `42.0%` |
 
 - **Structural vs dynamical boundary:** `135 / 512` (`26.4%`) are ratio-universal across all tested contrasts (`1.2..100`), verified against the exact active-set KKT fixed point $(I - W_A)^{-1} u_A$ (`test_positive_homogeneity_and_analytical_kkt_match`). The paper's `173 / 512` (`33.8%`) lies in the contrast-dependent region between `135` and `215`, reflecting unreported stimulus magnitudes and classification thresholds rather than a structural mismatch.
+
+## Feasible Contrast Set Partition ($\mathcal{C}_W = \{\rho : \mathrm{PE}^+(W,\rho) \land \mathrm{PE}^-(W,\rho)\}$)
+
+Evaluated across $\rho \in \{1.05, 1.1, 1.2, 1.5, 2.0, 3.0, 5.0, 10.0, 100.0\}$ (`characterize_feasible_contrast_sets`, partitioning all `512` connectivity matrices):
+
+| Class | Count (`/512`) | Share | Definition |
+|---|---|---|---|
+| `universal` | `135` | `26.4%` | $\mathcal{C}_W$ contains all 9 tested ratios `[1.05..100]` |
+| `threshold_gated` | `76` | `14.8%` | Empty at `1.05`, monotone above some $\rho_{\min} > 1.05$ |
+| `band_limited` | `4` | `0.8%` | Non-empty intermediate $\mathcal{C}_W$, fails at `100` (or non-monotone) |
+| `infeasible` | `297` | `58.0%` | $\mathcal{C}_W = \emptyset$ across all tested ratios |
+
+**Structural graph invariants (presence rate in `universal` vs `infeasible`):**
+- Enriched in `universal`: `VIP->VIP` (`71.9%` vs `50.5%`), `SST->VIP` (`63.0%` vs `36.7%`), `PV->VIP` (`59.3%` vs `43.8%`) — stabilizing `VIP` prevents over-disinhibition at `BU == TD`.
+- Suppressed in `universal`: `SST->PV` (`25.2%` vs `58.9%`), `PV->SST` (`26.7%` vs `57.6%`), `SST->SST` (`33.3%` vs `65.7%`), `VIP->E` (`32.6%` vs `55.9%`).
+- **Qualification:** The paper's `173/512` falling inside the contrast-dependent range `[135, 215]` does **not** establish replication because the authors' original stimulus specification remains unresolved.

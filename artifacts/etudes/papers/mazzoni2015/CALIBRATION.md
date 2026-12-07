@@ -36,3 +36,22 @@ Evaluated on a strictly disjoint held-out trajectory (`seed=99` after fitting on
 | `S-GT1b` | `M2` (causal FIR kernels) | `0.815` | `0.0111` | `0.000` | `23.35` | `0.298` | `0.865` |
 
 **Scientific takeaway:** `M0` and `M1` can match slow/in-phase amplitude envelopes (`PSD corr = 0.81–0.997`), but because passive-cable transmembrane return currents act as band-pass/high-pass temporal filters of synaptic currents, `M0`/`M1` leave `0.42–1.17` decades of spectral MAE and `25–41 deg` gamma phase error under distal electrotonic filtering (`S-GT1b`). Compartment-specific temporal transfer kernels (`M2`) reduce spectral MAE to `0.09–0.30` decades and raise held-out $R^2$ to `0.815–0.985`.
+
+## Physically Constrained Cable Modal Reduction (`M3`: $H(\omega) = L(G + i\omega C)^{-1} B$)
+
+1. **Exact modal spectrum (`cable_modal_decomposition`):**
+   - Uniform charging mode $u_0$ has residue norm `5.28e-18` (`S-GT1a`) and `1.23e-18` (`S-GT1b`), proving zero LFP for uniform synaptic density.
+   - Top 3 nonzero modes capture **`98.06%`** of $H_2$ energy in `S-GT1a` ($\tau_k = 0.477, 0.133, 0.166\text{ ms}$) and **`98.63%`** in `S-GT1b` ($\tau_k = 3.563, 1.297, 1.041\text{ ms}$).
+2. **Multi-seed held-out comparison (`seeds 99, 100, 101`, fit on `seed 0`, mean ± SD):**
+
+| Regime | Benchmark | Model (`params/depth`) | Held-out $R^2$ | Gamma phase err (deg) | $\log_{10}$ PSD MAE | PSD corr |
+|---|---|---|---|---|---|---|
+| `1.5 spikes/ms` (`drive_i=0.35`) | `S-GT1a` | `M2` (`163`) | `0.984 ± 0.0005` | `6.80 ± 0.49` | `0.092 ± 0.003` | `0.989` |
+| `1.5 spikes/ms` (`drive_i=0.35`) | `S-GT1a` | `M3_K2` (`5`) | `0.964 ± 0.0015` | **`1.03 ± 0.12`** | **`0.050 ± 0.0004`** | `0.999` |
+| `1.5 spikes/ms` (`drive_i=0.35`) | `S-GT1a` | `M3_K3` (`7`) | `0.982 ± 0.0002` | `2.48 ± 0.60` | `0.099 ± 0.001` | `0.997` |
+| `1.5 spikes/ms` (`drive_i=0.35`) | `S-GT1b` | `M2` (`163`) | `0.809 ± 0.0047` | `24.35 ± 0.71` | `0.302 ± 0.003` | `0.874` |
+| `1.5 spikes/ms` (`drive_i=0.35`) | `S-GT1b` | `M3_K3` (`7`) | `0.807 ± 0.0024` | **`21.93 ± 0.50`** | **`0.284 ± 0.007`** | `0.896` |
+| `3.0 spikes/ms` (`unbiased`) | `S-GT1b` | `M1` / `M2` | `0.622` / `0.856` | `33.13` / `22.81` | `0.706` / `0.299` | `0.692` / `0.703` |
+| `3.0 spikes/ms` (`unbiased`) | `S-GT1b` | `M3_K3` (`7`) | **`0.854 ± 0.0062`** | **`21.59 ± 3.37`** | **`0.291 ± 0.028`** | **`0.726`** |
+
+**Conclusion:** Just `K=2–3` physical cable modes (`5–7` parameters/depth vs `163` in `M2`) match or outperform empirical FIR `M2` on both amplitude $R^2$ and gamma phase/spectral fidelity across both dynamical regimes and cable morphologies. Remaining `~22 deg` distal gamma phase error in `S-GT1b` reflects synaptic-current discretization (`TAU_AMPA/GABA` vs exact spike-kernel `expm`), not FIR truncation.

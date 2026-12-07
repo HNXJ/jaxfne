@@ -107,3 +107,13 @@ def test_cone_complete_is_subset_of_contrast_sweeps():
     n_ext = cones["extreme_contrast"]["n_connectivity_with_both"]
     assert 0 < n_cone <= n_mild <= n_ext
     assert cones["n_divergent_at_eq"] >= 0
+
+
+def test_feasible_contrast_sets_partition_all_512_matrices():
+    """The 4 C_W classes partition all 512 connectivity matrices cleanly."""
+    res = L.characterize_feasible_contrast_sets(ratios=(1.05, 2.0, 100.0), n_steps=400)
+    c = res["counts"]
+    assert c["total"] == 512
+    assert c["universal"] + c["threshold_gated"] + c["band_limited"] + c["infeasible"] == 512
+    assert 0 < c["universal"] < 512 and c["infeasible"] > 0
+    assert c["universal"] <= res["counts_by_rho"]["1.05"] <= res["counts_by_rho"]["100.0"]

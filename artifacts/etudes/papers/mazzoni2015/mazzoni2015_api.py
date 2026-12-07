@@ -608,3 +608,142 @@ def evaluate_heldout_fidelity(
         "log10_psd_mae": float(np.mean(psd_maes)),
         "psd_corr": float(np.mean(psd_corrs)),
     }
+
+
+def build_cable_operators(
+    *,
+    contact_depths_um: np.ndarray | None = None,
+    ampa_max_um: float = 280.0,
+    gaba_min_um: float = 300.0,
+    cm_uF_cm2: float = 1.0,
+    rm_ohm_cm2: float = 20000.0,
+    ra_ohm_cm: float = 150.0,
+    sigma_S_m: float = 0.3,
+    min_distance_um: float = 15.0,
+) -> dict:
+    """Build exact passive cable ``(C, G, L_eff, B_syn)`` matching ``kernel_lfp.py`` units."""
+    from jaxfne.fields import line_source_matrix
+
+    if contact_depths_um is None:
+        contact_depths_um = np.linspace(60.0, 500.0, 6)
+    depths = np.asarray(contact_depths_um, dtype=np.float64)
+    cell = hagen2016_cell("L23E", SOURCE_BOUNDS_UM, merge=4)
+    w_ampa = synapse_weights_in_depth_range(cell, float(cell.mid.min()), float(ampa_max_um))
+    w_gaba = synapse_weights_in_depth_range(cell, float(gaba_min_um), float(cell.mid.max()))
+    radii = 250.0 * np.sqrt((np.arange(8) + 0.5) / 8.0)
+
+    n = cell.n_comp
+    c_nF = float(cm_uF_cm2) * cell.area_cm2 * 1e3
+    gl_uS = cell.area_cm2 / float(rm_ohm_cm2) * 1e6
+    r_half = float(ra_ohm_cm) * (cell.length * 1e-4 / 2.0) / (np.pi * (cell.diam * 1e-4 / 2.0) ** 2)
+    lap = np.zeros((n, n), dtype=np.float64)
+    for k, p in enumerate(cell.parent):
+        if p >= 0:
+            g = 1e6 / (r_half[k] + r_half[p])
+            lap[k, k] += g
+            lap[p, p] += g
+            lap[k, p] -= g
+            lap[p, k] -= g
+
+    C = np.diag(c_nF)
+    G = np.diag(gl_uS) + lap
+    L_ls = line_source_matrix(
+        cell, depths, radii_um=radii, sigma_S_m=float(sigma_S_m), min_distance_um=float(min_distance_um),
+    )
+    L_eff = -L_ls @ lap
+    B_syn = np.column_stack([w_ampa, -w_gaba])
+    return {"cell": cell, "depths": depths, "C": C, "G": G, "L_eff": L_eff, "B_syn": B_syn}
+
+
+def cable_modal_decomposition(ops: dict) -> dict:
+    """Solve ``G u_k = mu_k C u_k`` and compute modal residues ``R_k = (L_eff u_k)(u_k^T B_syn)``."""
+    import scipy.linalg
+
+    C, G = ops["C"], ops["G"]
+    L_eff, B_syn = ops["L_eff"], ops["B_syn"]
+    mu, U = scipy.linalg.eigh(G, C)  # u_j^T C u_k = delta_jk, mu in ms^-1
+    tau_ms = 1.0 / np.maximum(mu, 1e-12)
+
+    # R_k has shape [n_comp, n_contacts, 2]
+    LU = L_eff @ U          # [n_contacts, n_comp]
+    UB = U.T @ B_syn        # [n_comp, 2]
+    residues = np.einsum("ck,kr->kcr", LU, UB)
+    h2_energy = np.linalg.norm(residues.reshape(len(mu), -1), axis=1) / np.sqrt(2.0 * np.maximum(mu, 1e-12))
+    total_e2 = float(np.sum(h2_energy ** 2))
+    energy_frac = (h2_energy ** 2) / max(total_e2, 1e-24)
+
+    # Order nonzero modes by H2 energy descending (mode 0 is uniform charging mode).
+    ranked = np.argsort(-h2_energy)
+    return {
+        "mu_ms_inv": mu,
+        "tau_ms": tau_ms,
+        "U": U,
+        "residues": residues,
+        "h2_energy": h2_energy,
+        "energy_frac": energy_frac,
+        "ranked_indices": ranked,
+        "uniform_mode_residue_norm": float(np.linalg.norm(residues[0])),
+    }
+
+
+def _filter_exponential_mode(sig: np.ndarray, mu: float, dt_ms: float) -> np.ndarray:
+    """Exact ZOH exponential filter for ``dz/dt = -mu z + sig(t)``."""
+    x = np.asarray(sig, dtype=np.float64)
+    a = float(np.exp(-float(mu) * float(dt_ms)))
+    b = (1.0 - a) / float(mu)
+    z = np.empty_like(x)
+    cur = 0.0
+    for t in range(len(x)):
+        cur = a * cur + b * x[t]
+        z[t] = cur
+    return z
+
+
+def fit_m3_modal_transfer(
+    i_ampa: np.ndarray,
+    i_gaba: np.ndarray,
+    lfp: np.ndarray,
+    dt_ms: float,
+    modal: dict,
+    *,
+    n_modes: int = 2,
+    ridge: float = 1e-6,
+) -> dict:
+    """Fit physically constrained M3 reduced-order transfer on top-K cable modes."""
+    a = np.asarray(i_ampa, dtype=np.float64)
+    g = np.asarray(i_gaba, dtype=np.float64)
+    y = np.asarray(lfp, dtype=np.float64)
+    if y.ndim == 1:
+        y = y[:, None]
+    # Select top-K modes with non-negligible residue
+    nz_ranked = [int(idx) for idx in modal["ranked_indices"] if modal["h2_energy"][idx] > 1e-12]
+    sel = nz_ranked[:int(n_modes)]
+    mus = [float(modal["mu_ms_inv"][idx]) for idx in sel]
+
+    cols = [np.ones(len(a), dtype=np.float64)]
+    for mu in mus:
+        cols.append(_filter_exponential_mode(a, mu, dt_ms))
+        cols.append(_filter_exponential_mode(g, mu, dt_ms))
+    X = np.column_stack(cols)
+    scale_var = max(float(np.mean(np.var(X[:, 1:], axis=0))), 1e-12) if X.shape[1] > 1 else 1.0
+    w = _ols_fit(X, y, ridge=float(ridge) * len(a) * scale_var)
+    return {
+        "dt_ms": float(dt_ms),
+        "selected_modes": sel,
+        "mus_ms_inv": mus,
+        "taus_ms": [1.0 / mu for mu in mus],
+        "w_m3": w,
+        "n_params_per_depth": int(X.shape[1]),
+    }
+
+
+def predict_m3_modal_transfer(fitted_m3: dict, i_ampa: np.ndarray, i_gaba: np.ndarray) -> np.ndarray:
+    """Evaluate fitted M3 modal transfer on held-out receptor currents."""
+    a = np.asarray(i_ampa, dtype=np.float64)
+    g = np.asarray(i_gaba, dtype=np.float64)
+    dt_ms = float(fitted_m3["dt_ms"])
+    cols = [np.ones(len(a), dtype=np.float64)]
+    for mu in fitted_m3["mus_ms_inv"]:
+        cols.append(_filter_exponential_mode(a, mu, dt_ms))
+        cols.append(_filter_exponential_mode(g, mu, dt_ms))
+    return np.column_stack(cols) @ fitted_m3["w_m3"]

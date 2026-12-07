@@ -151,3 +151,50 @@ def test_zero_input_null_produces_finite_fidelity():
         assert np.allclose(p, 0.0)
         met = M.evaluate_heldout_fidelity(y, p, dt_ms)
         assert all(np.isfinite(v) for v in met.values()), name
+
+
+def test_cable_modal_decomposition_matches_direct_transfer():
+    """Sum of R_k/(iw + mu_k) equals L_eff(G + iwC)^-1 B_syn; uniform mode has 0 residue."""
+    ops = M.build_cable_operators()
+    mod = M.cable_modal_decomposition(ops)
+    assert mod["uniform_mode_residue_norm"] < 1e-12
+
+    C, G, L_eff, B_syn = ops["C"], ops["G"], ops["L_eff"], ops["B_syn"]
+    mu, R = mod["mu_ms_inv"], mod["residues"]
+    for f_hz in (5.0, 25.0, 60.0, 120.0):
+        w_ms = 2.0 * np.pi * f_hz / 1000.0
+        H_direct = L_eff @ np.linalg.solve(G + 1j * w_ms * C, B_syn)
+        H_modal = np.sum(R / (1j * w_ms + mu)[:, None, None], axis=0)
+        assert np.allclose(H_modal, H_direct, rtol=1e-10, atol=1e-12)
+
+
+def test_m3_reduced_order_transfer_on_cable_truth():
+    """M3(K=2) achieves >0.99 held-out R^2 with 5 params/depth and K=3 >= K=1."""
+    ops = M.build_cable_operators(ampa_max_um=120.0, cm_uF_cm2=2.0, ra_ohm_cm=600.0)
+    mod = M.cable_modal_decomposition(ops)
+    dt_ms = 0.2
+    rng = np.random.default_rng(19)
+    a_tr, g_tr = rng.standard_normal(1500), rng.standard_normal(1500)
+    a_te, g_te = rng.standard_normal(1500), rng.standard_normal(1500)
+
+    def _exact_cable_lfp(a, g):
+        y = np.zeros((len(a), len(ops["depths"])), dtype=np.float64)
+        for k in range(len(mod["mu_ms_inv"])):
+            if mod["h2_energy"][k] <= 1e-12:
+                continue
+            za = M._filter_exponential_mode(a, float(mod["mu_ms_inv"][k]), dt_ms)
+            zg = M._filter_exponential_mode(g, float(mod["mu_ms_inv"][k]), dt_ms)
+            y += za[:, None] * mod["residues"][k, :, 0][None, :]
+            y += zg[:, None] * mod["residues"][k, :, 1][None, :]
+        return y
+
+    y_tr, y_te = _exact_cable_lfp(a_tr, g_tr), _exact_cable_lfp(a_te, g_te)
+    f1 = M.fit_m3_modal_transfer(a_tr, g_tr, y_tr, dt_ms, mod, n_modes=1)
+    f2 = M.fit_m3_modal_transfer(a_tr, g_tr, y_tr, dt_ms, mod, n_modes=2)
+    f3 = M.fit_m3_modal_transfer(a_tr, g_tr, y_tr, dt_ms, mod, n_modes=3)
+    assert f2["n_params_per_depth"] == 5  # bias + 2*(AMPA, GABA)
+    r2_1 = M.evaluate_heldout_fidelity(y_te, M.predict_m3_modal_transfer(f1, a_te, g_te), dt_ms)["r2"]
+    r2_2 = M.evaluate_heldout_fidelity(y_te, M.predict_m3_modal_transfer(f2, a_te, g_te), dt_ms)["r2"]
+    r2_3 = M.evaluate_heldout_fidelity(y_te, M.predict_m3_modal_transfer(f3, a_te, g_te), dt_ms)["r2"]
+    assert r2_2 > 0.99
+    assert r2_3 >= r2_1

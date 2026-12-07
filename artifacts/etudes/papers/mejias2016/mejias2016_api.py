@@ -607,3 +607,111 @@ def build_mejias_linear_circuit(
         )
     J_mat, B_mat = linearized_rate_system(taus, W, gain_slope=gain_slope, sigma=sigma)
     return {"W": W, "taus_ms": taus, "labels": labels, "J": J_mat, "B": B_mat}
+
+
+def pole_residue_decomposition(
+    J_mat: "np.ndarray",
+    B_mat: "np.ndarray",
+    *,
+    C_obs: "np.ndarray | None" = None,
+    labels: tuple[str, ...] | None = None,
+) -> dict:
+    """Compute biorthogonal pole-residue expansion ``H(s) = sum_j (C v_j)(w_j^T B) / (s - lam_j)``."""
+    import numpy as np
+
+    J = np.asarray(J_mat, dtype=np.float64)
+    B = np.asarray(B_mat, dtype=np.float64)
+    n = J.shape[0]
+    C = np.eye(n, dtype=np.float64) if C_obs is None else np.asarray(C_obs, dtype=np.float64)
+    evals, V = np.linalg.eig(J)
+    W_left_T = np.linalg.inv(V)  # rows w_j^T satisfy w_j^T v_k = delta_jk
+
+    residues = []
+    modes = []
+    for j, lam in enumerate(evals):
+        vj = V[:, j]
+        wjT = W_left_T[j, :]
+        Rj = np.outer(C @ vj, wjT @ B)  # [n_obs, n_in]
+        residues.append(Rj)
+        dom_idx = int(np.argmax(np.abs(vj)))
+        modes.append({
+            "index": int(j),
+            "lambda": complex(lam),
+            "real_s_inv": float(lam.real),
+            "freq_hz": abs(float(lam.imag)) / (2.0 * np.pi),
+            "dominant_unit": labels[dom_idx] if labels is not None else str(dom_idx),
+            "residue_norm": float(np.linalg.norm(Rj)),
+        })
+    return {
+        "evals": evals,
+        "V": V,
+        "W_left_T": W_left_T,
+        "residues": np.stack(residues, axis=0),
+        "modes": modes,
+    }
+
+
+def pole_weight_sensitivity(
+    decomp: dict,
+    mode_idx: int,
+    taus_ms: "np.ndarray | list[float]",
+    *,
+    gain_slope: float = 0.5,
+) -> "np.ndarray":
+    """Analytical sensitivity ``d(lambda_j) / dW_{ab} = (1000 * gain_slope / tau_a) * w_{j,a} * v_{j,b}``."""
+    import numpy as np
+
+    vj = decomp["V"][:, int(mode_idx)]
+    wj = decomp["W_left_T"][int(mode_idx), :]
+    inv_tau_s = 1000.0 / np.asarray(taus_ms, dtype=np.float64)
+    return (inv_tau_s * float(gain_slope))[:, None] * np.outer(wj, vj)
+
+
+def generation_vs_expression_demo(sys_dict: dict, *, freqs_hz: "np.ndarray | None" = None) -> dict:
+    """Compare standard readout vs gamma-orthogonal readout on the exact same circuit poles."""
+    import numpy as np
+
+    if freqs_hz is None:
+        freqs_hz = np.linspace(2.0, 60.0, 59)
+    J, B = sys_dict["J"], sys_dict["B"]
+    decomp = pole_residue_decomposition(J, B, labels=sys_dict["labels"])
+
+    # Pick dominant V1_L23 gamma pole (imag > 0, freq ~30 Hz)
+    gamma_modes = [m for m in decomp["modes"] if m["lambda"].imag > 0 and m["freq_hz"] > 15.0]
+    g_mode = max(gamma_modes, key=lambda m: m["freq_hz"])
+    g_idx = g_mode["index"]
+    v_g = decomp["V"][:, g_idx]
+
+    # Standard V1_L23E readout vs orthogonalized readout C_perp with C_perp @ v_g == 0
+    c_std = np.zeros((1, J.shape[0]), dtype=np.complex128)
+    c_std[0, 0] = 1.0  # V1_L23E
+    # Construct real-valued readout orthogonal to both Re(v_g) and Im(v_g)
+    vr, vi = np.real(v_g), np.imag(v_g)
+    basis = np.column_stack([vr, vi])
+    # Project e_0 onto orthogonal complement of span(Re(v_g), Im(v_g))
+    q, _ = np.linalg.qr(basis)
+    e0 = np.zeros(J.shape[0], dtype=np.float64)
+    e0[0] = 1.0
+    c_perp_vec = e0 - q @ (q.T @ e0)
+    c_perp_vec /= max(float(np.linalg.norm(c_perp_vec)), 1e-12)
+    c_perp = c_perp_vec[None, :]
+
+    d_std = pole_residue_decomposition(J, B, C_obs=np.real(c_std), labels=sys_dict["labels"])
+    d_perp = pole_residue_decomposition(J, B, C_obs=c_perp, labels=sys_dict["labels"])
+
+    def _obs_gamma_peak(C_mat):
+        ps = []
+        eye_n = np.eye(J.shape[0], dtype=np.complex128)
+        for f in freqs_hz:
+            H = C_mat @ np.linalg.solve(1j * 2.0 * np.pi * float(f) * eye_n - J, B)
+            ps.append(float(np.real(2.0 * (H @ H.conj().T)[0, 0])))
+        return float(np.max(ps))
+
+    return {
+        "gamma_freq_hz": float(g_mode["freq_hz"]),
+        "gamma_real_s_inv": float(g_mode["real_s_inv"]),
+        "std_gamma_residue_norm": float(d_std["modes"][g_idx]["residue_norm"]),
+        "perp_gamma_residue_norm": float(d_perp["modes"][g_idx]["residue_norm"]),
+        "std_peak_psd": _obs_gamma_peak(np.real(c_std)),
+        "perp_peak_psd": _obs_gamma_peak(c_perp),
+    }

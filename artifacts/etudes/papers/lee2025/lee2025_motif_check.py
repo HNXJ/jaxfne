@@ -377,3 +377,82 @@ def analyze_feasible_input_cones(
         "cone_pe_plus_mask": cone_pe_plus,
         "cone_pe_minus_mask": cone_pe_minus,
     }
+
+
+_VAR_EDGE_NAMES: tuple[str, ...] = (
+    "PV->PV", "PV->SST", "PV->VIP",
+    "SST->PV", "SST->SST", "SST->VIP",
+    "VIP->E", "VIP->PV", "VIP->VIP",
+)
+
+
+def characterize_feasible_contrast_sets(
+    *,
+    ratios: tuple[float, ...] = (1.05, 1.1, 1.2, 1.5, 2.0, 3.0, 5.0, 10.0, 100.0),
+    zero_tol: float = 1e-4,
+    active_tol: float = 1e-3,
+    dt_ms: float = 1.0,
+    n_steps: int = 1000,
+) -> dict:
+    """Partition all 512 connectivity matrices by ``C_W = {rho : PE+(W,rho) and PE-(W,rho)}``.
+
+    Classes (pairwise disjoint, sum == 512):
+    - ``universal``: passes at every tested ratio ``rho in ratios``;
+    - ``threshold_gated``: fails at ``ratios[0]``, passes monotonically above some ``rho_min``;
+    - ``band_limited``: non-empty ``C_W`` that fails at ``ratios[-1]`` (or non-monotone);
+    - ``infeasible``: ``C_W`` is empty across all tested ratios.
+    """
+    W = enumerate_connectivity_matrices()
+    M = enumerate_input_patterns()
+
+    def _run_pair(bu: float, td: float) -> np.ndarray:
+        ext = (bu * M[:, 0, :] + td * M[:, 1, :])[None, :, :]
+        return simulate_motif_euler_batch(W, ext, dt_ms=dt_ms, n_steps=n_steps)[:, :, 0]
+
+    r_eq = _run_pair(1.0, 1.0)
+    zero_eq = np.isfinite(r_eq) & (r_eq <= zero_tol)
+
+    both_by_rho = np.zeros((W.shape[0], len(ratios)), dtype=bool)
+    for k, rho in enumerate(ratios):
+        r_td = _run_pair(1.0, float(rho))
+        r_bu = _run_pair(float(rho), 1.0)
+        pe_p = zero_eq & np.isfinite(r_td) & (r_td >= active_tol) & (r_td < 1e4) & np.isfinite(r_bu) & (r_bu <= zero_tol)
+        pe_m = zero_eq & np.isfinite(r_bu) & (r_bu >= active_tol) & (r_bu < 1e4) & np.isfinite(r_td) & (r_td <= zero_tol)
+        both_by_rho[:, k] = pe_p.any(axis=1) & pe_m.any(axis=1)
+
+    is_universal = both_by_rho.all(axis=1)
+    is_infeasible = ~both_by_rho.any(axis=1)
+    is_threshold_gated = np.zeros(W.shape[0], dtype=bool)
+    is_band_limited = np.zeros(W.shape[0], dtype=bool)
+    for c in range(W.shape[0]):
+        if is_universal[c] or is_infeasible[c]:
+            continue
+        row = both_by_rho[c]
+        first_true = int(np.argmax(row))
+        if (not row[0]) and bool(row[first_true:].all()):
+            is_threshold_gated[c] = True
+        else:
+            is_band_limited[c] = True
+
+    # Structural graph invariants over the 9 variable inhibitory edges
+    bits = ((np.arange(512)[:, None] >> np.arange(9)) & 1).astype(bool)
+    edge_rates = {}
+    for k, ename in enumerate(_VAR_EDGE_NAMES):
+        u_rate = float(bits[is_universal, k].mean()) if is_universal.any() else 0.0
+        i_rate = float(bits[is_infeasible, k].mean()) if is_infeasible.any() else 0.0
+        edge_rates[ename] = {"universal_frac": u_rate, "infeasible_frac": i_rate}
+
+    return {
+        "ratios": [float(r) for r in ratios],
+        "counts": {
+            "universal": int(is_universal.sum()),
+            "threshold_gated": int(is_threshold_gated.sum()),
+            "band_limited": int(is_band_limited.sum()),
+            "infeasible": int(is_infeasible.sum()),
+            "total": int(W.shape[0]),
+        },
+        "counts_by_rho": {str(float(r)): int(both_by_rho[:, k].sum()) for k, r in enumerate(ratios)},
+        "edge_rates": edge_rates,
+        "universal_mask": is_universal,
+        "infeasible_mask": is_infeasible,
+    }

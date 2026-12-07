@@ -21,8 +21,9 @@ ground truth S-GT1 until Dryad/LFPy 3D data is evaluated.
 
 ## Status
 
-P2: library-path runner (`mazzoni2015_api.py`), unit tests (`test_mazzoni2015_api.py`, `7/7`),
-B8 seed-0 pilot and held-out nested transfer analysis (`M0/M1/M2` under substitute cable
-benchmarks `S-GT1a`/`S-GT1b` in `CALIBRATION.md`: `M2` raises held-out $R^2$ from `0.531` to
-`0.985` on `S-GT1a` and from `0.134/0.515` to `0.815` on distal-filtered `S-GT1b`, cutting
-spectral MAE to `0.09–0.30` decades), and draft `PREREG_P3.md` (unsigned). No scored run.
+P2: library-path runner (`mazzoni2015_api.py`), unit tests (`test_mazzoni2015_api.py`, `9/9`),
+B8 seed-0 pilot, held-out `M0/M1/M2`, and physically constrained cable modal reduction
+`M3` ($H(\omega)=L(G+i\omega C)^{-1}B$, `CALIBRATION.md`: top 3 cable modes capture
+`98.1–98.6%` of $H_2$ energy; `M3_K3` with `7` params/depth matches `M2`'s `163` FIR taps
+at `R^2=0.982` on `S-GT1a` and `0.807–0.854` on distal `S-GT1b` across 3 held-out seeds),
+and draft `PREREG_P3.md` (unsigned). No scored run.

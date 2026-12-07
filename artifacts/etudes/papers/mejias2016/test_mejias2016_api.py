@@ -299,3 +299,43 @@ def test_eigenmode_gamma_alpha_and_directional_asymmetry():
     d_rev = L.directional_asymmetry_spectrum(sys_rev["J"], sys_rev["B"], f_eval, [0, 1, 2, 3], [4, 5, 6, 7])
     assert d_nom[1] > 0.0 and d_rev[0] < 0.0
     assert d_nom[1] > d_rev[1]
+
+
+def test_pole_residue_expansion_and_sensitivity_match():
+    """Pole-residue expansion equals direct H(iw) and d(lam)/dW matches finite differences."""
+    sys_nom = L.build_mejias_linear_circuit(two_area=True)
+    J, B, W, taus = sys_nom["J"], sys_nom["B"], sys_nom["W"], sys_nom["taus_ms"]
+    decomp = L.pole_residue_decomposition(J, B, labels=sys_nom["labels"])
+    evals, R = decomp["evals"], decomp["residues"]
+    eye_n = np.eye(J.shape[0], dtype=np.complex128)
+    for f_hz in (5.0, 10.0, 30.0, 60.0):
+        s = 1j * 2.0 * np.pi * f_hz
+        H_dir = np.linalg.solve(s * eye_n - J, B)
+        H_res = np.sum(R / (s - evals)[:, None, None], axis=0)
+        assert np.allclose(H_res, H_dir, rtol=1e-11, atol=1e-12)
+
+    # Analytical pole sensitivity vs central finite difference on W[0, 1] (L23I -> L23E)
+    g_mode = max([m for m in decomp["modes"] if m["lambda"].imag > 0], key=lambda m: m["freq_hz"])
+    sens = L.pole_weight_sensitivity(decomp, g_mode["index"], taus, gain_slope=0.5)
+    eps = 1e-6
+    W_p, W_m = W.copy(), W.copy()
+    W_p[0, 1] += eps
+    W_m[0, 1] -= eps
+    Jp, _ = L.linearized_rate_system(taus, W_p, gain_slope=0.5, sigma=0.02)
+    Jm, _ = L.linearized_rate_system(taus, W_m, gain_slope=0.5, sigma=0.02)
+    ev_p = np.linalg.eigvals(Jp)
+    ev_m = np.linalg.eigvals(Jm)
+    lam0 = g_mode["lambda"]
+    lp = ev_p[int(np.argmin(np.abs(ev_p - lam0)))]
+    lm = ev_m[int(np.argmin(np.abs(ev_m - lam0)))]
+    fd = (lp - lm) / (2.0 * eps)
+    assert np.isclose(sens[0, 1], fd, rtol=1e-5, atol=1e-6)
+
+
+def test_generation_vs_expression_residue_cancellation():
+    """Orthogonal observation C_perp leaves poles identical while suppressing gamma residue >1e6x."""
+    sys_nom = L.build_mejias_linear_circuit(two_area=True)
+    res = L.generation_vs_expression_demo(sys_nom)
+    assert res["std_gamma_residue_norm"] > 0.05
+    assert res["perp_gamma_residue_norm"] < 1e-12
+    assert res["std_gamma_residue_norm"] / max(res["perp_gamma_residue_norm"], 1e-24) > 1e6
