@@ -1,6 +1,6 @@
 # Forward-LFP & Intermittent-Bursting Technical Evaluation: `jaxfne.fields.kernel_lfp` vs LANSA / OCMA (`2026-12-06`)
 
-> **Disposition:** Hold `JaxFNE` `0.5.14` and Paper #4 (`Hagen et al., 2016`) with **zero `jaxfne` code changes now**. No linear forward-LFP kernel change can rescue LANSA's `A1`/`A2` intermittent-bursting transition; circuit dynamics in `jomission` (`PVE-KIN-2`) must be resolved first.
+> **Disposition:** Hold `JaxFNE` `0.5.14` and Paper #4 (`Hagen et al., 2016`) with **zero `jaxfne` code changes now**. Intermittent synchronized bursting is a strong candidate dynamical mechanism, not yet established as the sole or primary bottleneck independent of the observation operator. Under $S_X(f) \xrightarrow{H(f)} H(f) S_X(f) H(f)^*$, a passive forward operator $H(f)$ cannot eliminate bursting in underlying neural trajectories $S_X(f)$, but can substantially alter how bursting contributes to the observed spectral motif. Therefore: **Node 0** quantifies $H(f)$ first, **`PVE-KIN-2`** tests causal dynamical dependence next, and any reusable `JaxFNE` extensions follow demonstrated scientific demand.
 
 ---
 
@@ -32,10 +32,11 @@ Verified directly from `/mnt/d/repos/jynx/knowledge/collaborations/jomission_lan
 
 ## 3. Precise Requirement, Exact Gap, and Minimum Sufficient Solution
 
-1. **Precise scientific requirement:**
-   - **Primary (Circuit dynamics — `jomission` / `PVE-KIN-2`):** Eliminate/control the intermittent synchronized bursting (`fano_10ms_SE 2726/462`, `Q_eff` `1970x`) in `A1`/`A2` so `Stage2` remains in an asynchronous-irregular/linearizable regime.
-   - **Secondary (Observation model — only after circuit dynamics stabilize):** Account for `sigma_z` soma-depth dispersion, conductance-stream cross-spectral transfer `g_nS -> K S_II K^H`, and (only if empirically required beyond passive 3-compartment cables) quasi-active `I_h` / 3D morphology (`Hagen et al.` / `LFPykernels`).
-2. **Current capability vs exact gap:** `jaxfne.fields.kernel_lfp` already covers Kirchhoff-conserving asymmetric `CableCell` currents, disk-averaged line-source projections, and `R_c` spatial-coherence power scaling. Its exact gaps relative to Route A are only (a) `g_nS` frequency-domain cross-spectral transfer `K S_II K^H` and (b) pial-truncated `sigma_z` sheet averaging — neither of which explains why `0/297` Route A configs reach `r >= 0.6` or why `A1`/`A2` burst intermittently.
-3. **Minimum sufficient solution:**
-   - **Now (`v0.5.13` maintenance):** **Zero `jaxfne` code changes.** Hold `0.5.14` and Paper #4 (`Hagen et al.`).
-   - **If requested by LANSA after `PVE-KIN-2` resolves bursting:** Add a ~60–90 LOC additive helper in `jaxfne/fields/kernel_lfp.py` (`sheet_lead_field` with pial-truncated `sigma_z` + frequency-domain `K(z, f, c)` transfer), keeping `LFPykernels`/Paper #4 deferred unless active `I_h` or 3D morphology is demonstrably required.
+1. **Precise scientific requirement (Node 0 -> `PVE-KIN-2`):**
+   - **Spectral separation:** Under $S_X(f) \xrightarrow{H(f)} H(f) S_X(f) H(f)^*$, a passive forward operator $H(f)$ cannot eliminate bursting in underlying neural trajectories $S_X(f)$, but can substantially alter how bursting contributes to the observed spectral motif. Intermittent synchronized bursting (`fano_10ms_SE 2726/462`, `Q_eff` `1754x–1970x`) is a strong candidate dynamical mechanism rather than a proven exclusive bottleneck.
+   - **Stage 1 (`Node 0` — observation operator):** Quantify the $H(f)$ contribution first (`sigma_z` soma-depth dispersion, conductance-stream cross-spectral transfer `g_nS -> K S_II K^H`, and whether quasi-active `I_h` or 3D morphology is required beyond passive 3-compartment cables).
+   - **Stage 2 (`PVE-KIN-2` — causal dynamical dependence):** Test causal dynamical dependence of the bursting regime in `jomission` (`A1`/`A2` vs `Ref`) after `Node 0` characterizes $H(f)$.
+2. **Current capability vs exact gap:** `jaxfne.fields.kernel_lfp` already covers Kirchhoff-conserving asymmetric `CableCell` currents, disk-averaged line-source projections, and `R_c` spatial-coherence power scaling. Its exact gaps relative to Route A are only (a) `g_nS` frequency-domain cross-spectral transfer `K S_II K^H` and (b) pial-truncated `sigma_z` sheet averaging — neither of which can remove bursting in $S_X(f)$, though $H(f)$ determines how $S_X(f)$ maps to the observed field spectrum.
+3. **Minimum sufficient solution (demand-driven):**
+   - **Now (`v0.5.13` maintenance):** **Zero `jaxfne` code changes.** Hold `0.5.14` and Paper #4 (`Hagen et al.`), awaiting `Node 0` evidence first and `PVE-KIN-2` second.
+   - **If requested by LANSA after `Node 0` / `PVE-KIN-2`:** Add a ~60–90 LOC additive helper in `jaxfne/fields/kernel_lfp.py` (`sheet_lead_field` with pial-truncated `sigma_z` + frequency-domain `K(z, f, c)` transfer), keeping `LFPykernels`/Paper #4 deferred unless active `I_h` or 3D morphology is demonstrably required.
