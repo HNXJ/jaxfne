@@ -49,3 +49,21 @@ Evaluated across $\rho \in \{1.05, 1.1, 1.2, 1.5, 2.0, 3.0, 5.0, 10.0, 100.0\}$ 
 - Enriched in `universal`: `VIP->VIP` (`71.9%` vs `50.5%`), `SST->VIP` (`63.0%` vs `36.7%`), `PV->VIP` (`59.3%` vs `43.8%`) — stabilizing `VIP` prevents over-disinhibition at `BU == TD`.
 - Suppressed in `universal`: `SST->PV` (`25.2%` vs `58.9%`), `PV->SST` (`26.7%` vs `57.6%`), `SST->SST` (`33.3%` vs `65.7%`), `VIP->E` (`32.6%` vs `55.9%`).
 - **Qualification:** The paper's `173/512` falling inside the contrast-dependent range `[135, 215]` does **not** establish replication because the authors' original stimulus specification remains unresolved.
+
+## Matched-Edge Causal Transitions (`256` Pairs per Edge, Exploratory Closure)
+
+Comparing matched connectivity matrices `(c0, c1)` differing only in adding edge `e` (`0 -> -1`, `matched_edge_transitions`):
+
+| Edge (`0 -> -1`) | `gain_univ` | `lose_univ` | `keep_univ` | `net_univ_delta` | `net_feasible_delta` | Causal role |
+|---|---|---|---|---|---|---|
+| `VIP->VIP` | `59` | `0` | `38` | **`+59`** | `-3` | Never breaks universality (`0` losses) |
+| `SST->VIP` | `39` | `4` | `46` | **`+35`** | **`+79`** | Strongly promotes universality & feasibility |
+| `PV->VIP` | `39` | `14` | `41` | **`+25`** | **`+37`** | Net stabilizing effect on `VIP` |
+| `VIP->PV` | `15` | `28` | `46` | `-13` | `+11` | Mixed / context-dependent |
+| `PV->PV` | `4` | `37` | `47` | `-33` | `-55` | Net loss of universality |
+| `SST->SST` | `2` | `47` | `43` | `-45` | `-93` | Net loss of universality & feasibility |
+| `VIP->E` | `14` | `61` | `30` | `-47` | `-35` | Direct `VIP->E` inhibition degrades PE |
+| `PV->SST` | `0` | `63` | `36` | **`-63`** | `-45` | Never gains universality (`0` gains) |
+| `SST->PV` | `1` | `68` | `33` | **`-67`** | `-53` | Strongly breaks universality |
+
+*Exploratory Stage-0 stage closed at this causal edge characterization; Stage 1 awaits original stimulus definitions and demonstrated core demand.*

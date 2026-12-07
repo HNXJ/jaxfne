@@ -117,3 +117,9 @@ def test_feasible_contrast_sets_partition_all_512_matrices():
     assert c["universal"] + c["threshold_gated"] + c["band_limited"] + c["infeasible"] == 512
     assert 0 < c["universal"] < 512 and c["infeasible"] > 0
     assert c["universal"] <= res["counts_by_rho"]["1.05"] <= res["counts_by_rho"]["100.0"]
+
+    trans = L.matched_edge_transitions(res)
+    assert len(trans) == 9
+    for ename, row in trans.items():
+        assert row["gain_universal"] + row["lose_universal"] + row["keep_universal"] + row["neither_universal"] == 256, ename
+        assert row["net_universal_delta"] == row["gain_universal"] - row["lose_universal"], ename

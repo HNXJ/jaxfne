@@ -39,9 +39,11 @@ Evaluated on a strictly disjoint held-out trajectory (`seed=99` after fitting on
 
 ## Physically Constrained Cable Modal Reduction (`M3`: $H(\omega) = L(G + i\omega C)^{-1} B$)
 
-1. **Exact modal spectrum (`cable_modal_decomposition`):**
+1. **Exact modal spectrum & Gram-matrix $H_2$ accounting (`cable_modal_decomposition`, `exact_h2_truncation_metrics`):**
    - Uniform charging mode $u_0$ has residue norm `5.28e-18` (`S-GT1a`) and `1.23e-18` (`S-GT1b`), proving zero LFP for uniform synaptic density.
-   - Top 3 nonzero modes capture **`98.06%`** of $H_2$ energy in `S-GT1a` ($\tau_k = 0.477, 0.133, 0.166\text{ ms}$) and **`98.63%`** in `S-GT1b` ($\tau_k = 3.563, 1.297, 1.041\text{ ms}$).
+   - Because modal residues are non-orthogonal, exact $H_2$ accounting uses the full Gram matrix $\|H_S\|_{H_2}^2 = \sum_{j,k \in S} \mathrm{tr}(R_j^\top R_k)/(\mu_j + \mu_k)$ (verified `< 1%` against numerical frequency quadrature in `test_exact_h2_gram_matches_frequency_quadrature`):
+     - `S-GT1a` ($\tau_{1..3} = 0.477, 0.133, 0.166\text{ ms}$): `K=1` `74.83%` (`diag 72.84%`, $\varepsilon_{H_2}=0.502$), `K=2` `95.23%` (`diag 88.72%`, $\varepsilon_{H_2}=0.219$), `K=3` **`97.81%`** (`diag 98.06%`, $\varepsilon_{H_2}=0.148$).
+     - `S-GT1b` ($\tau_{1..3} = 3.563, 1.297, 1.041\text{ ms}$): `K=1` `60.69%` (`diag 82.34%`, destructive cross-terms, $\varepsilon_{H_2}=0.627$), `K=2` `88.71%` (`diag 90.51%`, $\varepsilon_{H_2}=0.336$), `K=3` **`97.44%`** (`diag 98.63%`, $\varepsilon_{H_2}=0.160$).
 2. **Multi-seed held-out comparison (`seeds 99, 100, 101`, fit on `seed 0`, mean ± SD):**
 
 | Regime | Benchmark | Model (`params/depth`) | Held-out $R^2$ | Gamma phase err (deg) | $\log_{10}$ PSD MAE | PSD corr |

@@ -198,3 +198,26 @@ def test_m3_reduced_order_transfer_on_cable_truth():
     r2_3 = M.evaluate_heldout_fidelity(y_te, M.predict_m3_modal_transfer(f3, a_te, g_te), dt_ms)["r2"]
     assert r2_2 > 0.99
     assert r2_3 >= r2_1
+
+
+def test_exact_h2_gram_matches_frequency_quadrature():
+    """Analytical Gram-matrix H2 truncation error matches frequency quadrature to < 1%."""
+    ops = M.build_cable_operators(ampa_max_um=120.0, cm_uF_cm2=2.0, ra_ohm_cm=600.0)
+    mod = M.cable_modal_decomposition(ops)
+    h2 = M.exact_h2_truncation_metrics(mod, k_list=(1, 2, 3))
+    mu, R = mod["mu_ms_inv"], mod["residues"]
+    nz = [int(i) for i in mod["ranked_indices"] if mod["h2_energy"][i] > 1e-12]
+
+    # Log-spaced frequency grid up to 1e4 rad/ms (exact Parseval integral is 1/pi * int_0^inf ||H||^2 dw)
+    ws = np.geomspace(1e-5, 1e4, 2500)
+    H_full = np.sum(R[:, None, :, :] / (mu[:, None, None, None] + 1j * ws[None, :, None, None]), axis=0)
+    norm_full_sq = float(np.trapezoid(np.sum(np.abs(H_full) ** 2, axis=(1, 2)), ws) / np.pi)
+    assert np.isclose(h2["total_h2_sq"], norm_full_sq, rtol=0.01)
+
+    for k in (1, 2, 3):
+        sel = nz[:k]
+        H_k = np.sum(R[sel, None, :, :] / (mu[sel, None, None, None] + 1j * ws[None, :, None, None]), axis=0)
+        err_sq = float(np.trapezoid(np.sum(np.abs(H_full - H_k) ** 2, axis=(1, 2)), ws) / np.pi)
+        quad_rel = float(np.sqrt(err_sq / norm_full_sq))
+        assert np.isclose(h2["by_k"][k]["rel_h2_err"], quad_rel, rtol=0.01, atol=1e-4)
+    assert h2["by_k"][3]["rel_h2_err"] <= h2["by_k"][2]["rel_h2_err"] <= h2["by_k"][1]["rel_h2_err"]

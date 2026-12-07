@@ -454,5 +454,42 @@ def characterize_feasible_contrast_sets(
         "counts_by_rho": {str(float(r)): int(both_by_rho[:, k].sum()) for k, r in enumerate(ratios)},
         "edge_rates": edge_rates,
         "universal_mask": is_universal,
+        "feasible_mask": ~is_infeasible,
         "infeasible_mask": is_infeasible,
     }
+
+
+def matched_edge_transitions(cw_result: dict) -> dict[str, dict]:
+    """Quantify causal single-edge transitions across all 256 matched pairs per edge.
+
+    For each of the 9 variable inhibitory edges ``e``, pairs every matrix ``c0``
+    lacking edge ``e`` with ``c1 = c0 ^ (1 << e)`` (identical on the other 8 edges).
+    """
+    is_univ = np.asarray(cw_result["universal_mask"], dtype=bool)
+    is_feas = np.asarray(cw_result["feasible_mask"], dtype=bool)
+    indices = np.arange(512)
+    out = {}
+    for k, ename in enumerate(_VAR_EDGE_NAMES):
+        m0 = (indices & (1 << k)) == 0
+        c0 = indices[m0]
+        c1 = c0 ^ (1 << k)
+        u0, u1 = is_univ[c0], is_univ[c1]
+        f0, f1 = is_feas[c0], is_feas[c1]
+        gain_u = int((~u0 & u1).sum())
+        lose_u = int((u0 & ~u1).sum())
+        keep_u = int((u0 & u1).sum())
+        neither_u = int((~u0 & ~u1).sum())
+        gain_f = int((~f0 & f1).sum())
+        lose_f = int((f0 & ~f1).sum())
+        out[ename] = {
+            "n_pairs": 256,
+            "gain_universal": gain_u,
+            "lose_universal": lose_u,
+            "keep_universal": keep_u,
+            "neither_universal": neither_u,
+            "net_universal_delta": gain_u - lose_u,
+            "gain_feasible": gain_f,
+            "lose_feasible": lose_f,
+            "net_feasible_delta": gain_f - lose_f,
+        }
+    return out

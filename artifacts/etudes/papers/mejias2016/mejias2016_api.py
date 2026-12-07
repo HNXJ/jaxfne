@@ -634,11 +634,15 @@ def pole_residue_decomposition(
         Rj = np.outer(C @ vj, wjT @ B)  # [n_obs, n_in]
         residues.append(Rj)
         dom_idx = int(np.argmax(np.abs(vj)))
+        re_lam = float(lam.real)
+        im_lam = abs(float(lam.imag))
+        q_val = im_lam / (2.0 * abs(re_lam)) if abs(re_lam) > 1e-12 else 0.0
         modes.append({
             "index": int(j),
             "lambda": complex(lam),
-            "real_s_inv": float(lam.real),
-            "freq_hz": abs(float(lam.imag)) / (2.0 * np.pi),
+            "real_s_inv": re_lam,
+            "freq_hz": im_lam / (2.0 * np.pi),
+            "quality_factor_Q": float(q_val),
             "dominant_unit": labels[dom_idx] if labels is not None else str(dom_idx),
             "residue_norm": float(np.linalg.norm(Rj)),
         })

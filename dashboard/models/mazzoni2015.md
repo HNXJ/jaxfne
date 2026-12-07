@@ -23,7 +23,9 @@ ground truth S-GT1 until Dryad/LFPy 3D data is evaluated.
 
 P2: library-path runner (`mazzoni2015_api.py`), unit tests (`test_mazzoni2015_api.py`, `9/9`),
 B8 seed-0 pilot, held-out `M0/M1/M2`, and physically constrained cable modal reduction
-`M3` ($H(\omega)=L(G+i\omega C)^{-1}B$, `CALIBRATION.md`: top 3 cable modes capture
-`98.1–98.6%` of $H_2$ energy; `M3_K3` with `7` params/depth matches `M2`'s `163` FIR taps
-at `R^2=0.982` on `S-GT1a` and `0.807–0.854` on distal `S-GT1b` across 3 held-out seeds),
-and draft `PREREG_P3.md` (unsigned). No scored run.
+`M3` ($H(\omega)=L(G+i\omega C)^{-1}B$, `CALIBRATION.md`: exact Gram-matrix $H_2$ energy
+captured by 3 modes including cross-terms is `97.81%` on `S-GT1a` and `97.44%` on
+`S-GT1b`, vs `98.06%`/`98.63%` diagonal-only; `M3_K3` with `7` params/depth matches
+`M2`'s `163` FIR taps at `R^2=0.982` on `S-GT1a` and `0.807–0.854` on distal `S-GT1b`
+across 3 held-out seeds, with remaining `~22°` distal gamma phase error), and draft
+`PREREG_P3.md` (unsigned). No scored run.

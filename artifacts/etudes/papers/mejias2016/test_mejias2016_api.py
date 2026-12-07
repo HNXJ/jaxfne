@@ -316,6 +316,9 @@ def test_pole_residue_expansion_and_sensitivity_match():
 
     # Analytical pole sensitivity vs central finite difference on W[0, 1] (L23I -> L23E)
     g_mode = max([m for m in decomp["modes"] if m["lambda"].imag > 0], key=lambda m: m["freq_hz"])
+    a_mode = max([m for m in decomp["modes"] if m["lambda"].imag > 0 and m["freq_hz"] <= 15.0], key=lambda m: m["freq_hz"])
+    assert 0.40 <= g_mode["quality_factor_Q"] < 0.50
+    assert 0.40 <= a_mode["quality_factor_Q"] < 0.50
     sens = L.pole_weight_sensitivity(decomp, g_mode["index"], taus, gain_slope=0.5)
     eps = 1e-6
     W_p, W_m = W.copy(), W.copy()

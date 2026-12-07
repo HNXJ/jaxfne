@@ -747,3 +747,37 @@ def predict_m3_modal_transfer(fitted_m3: dict, i_ampa: np.ndarray, i_gaba: np.nd
         cols.append(_filter_exponential_mode(a, mu, dt_ms))
         cols.append(_filter_exponential_mode(g, mu, dt_ms))
     return np.column_stack(cols) @ fitted_m3["w_m3"]
+
+
+def exact_h2_truncation_metrics(modal: dict, k_list: tuple[int, ...] = (1, 2, 3)) -> dict:
+    """Compute exact Gram-matrix H2 norm and truncation error including modal cross-terms.
+
+    For ``H_S(w) = sum_{k in S} R_k / (mu_k + i*w)``, Parseval's theorem gives
+    ``||H_S||_{H2}^2 = sum_{j,k in S} tr(R_j^T R_k) / (mu_j + mu_k)``.
+    """
+    mu = np.asarray(modal["mu_ms_inv"], dtype=np.float64)
+    R = np.asarray(modal["residues"], dtype=np.float64).reshape(len(mu), -1)
+    gram = (R @ R.T) / (mu[:, None] + mu[None, :])
+    total_h2_sq = float(np.sum(gram))
+    diag_total_sq = float(np.sum(np.diag(gram)))
+    nz_ranked = [int(idx) for idx in modal["ranked_indices"] if modal["h2_energy"][idx] > 1e-12]
+
+    by_k = {}
+    for k in k_list:
+        sel = nz_ranked[:int(k)]
+        rem = [i for i in range(len(mu)) if i not in sel]
+        kept_h2_sq = float(np.sum(gram[np.ix_(sel, sel)])) if sel else 0.0
+        err_h2_sq = float(np.sum(gram[np.ix_(rem, rem)])) if rem else 0.0
+        rel_h2_err = float(np.sqrt(max(err_h2_sq, 0.0) / max(total_h2_sq, 1e-24)))
+        diag_frac = float(np.sum(np.diag(gram)[sel]) / max(diag_total_sq, 1e-24)) if sel else 0.0
+        by_k[int(k)] = {
+            "rel_h2_err": rel_h2_err,
+            "exact_h2_energy_captured": float(1.0 - rel_h2_err ** 2),
+            "exact_kept_over_total": float(kept_h2_sq / max(total_h2_sq, 1e-24)),
+            "diagonal_only_frac": diag_frac,
+        }
+    return {
+        "total_h2_sq": total_h2_sq,
+        "diag_only_h2_sq": diag_total_sq,
+        "by_k": by_k,
+    }

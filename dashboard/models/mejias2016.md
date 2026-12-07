@@ -32,7 +32,8 @@ unreachable supplement, login-walled anatomy files).
 P2: library-path LIF stand-in + core `emitter="rate"` multi-layer two-area B8
 seed-0 pilot + linearized eigenmode/transfer-function & pole-residue analysis
 ($H(s)=\sum_j (C v_j w_j^\top B)/(s-\lambda_j)$ validated against `emitter="rate"` PSD
-`r=0.949`; gamma mode `31.10 Hz` has `62x` FF residue, alpha mode `7.89 Hz` has `74x` FB
-residue, and orthogonal $C_\perp$ cancels gamma residue `>5e14x` with identical poles in
-`CALIBRATION.md`; `15/15` tests in `test_mejias2016_api.py`). No scored run; Supplementary
-Methods weights remain open (G6).
+`r=0.949`; gamma mode `31.10 Hz` (`Q=0.470`) has `62x` FF residue, alpha mode `7.89 Hz`
+(`Q=0.476`) has `74x` FB residue — strongly damped noise-driven resonances ($Q<0.5$), not
+autonomous oscillations — and orthogonal $C_\perp$ cancels gamma residue `>5e14x` with
+identical poles in `CALIBRATION.md`; `15/15` tests in `test_mejias2016_api.py`). No scored
+run; Supplementary Methods weights remain open (G6).

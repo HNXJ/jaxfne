@@ -62,9 +62,10 @@ exact Supplementary Methods weights remain unknown). Verdict: runs (no score, no
 
 ## Poles vs Residues & Analytical Modal Sensitivities ($H(s) = \sum_j \frac{C v_j w_j^\top B}{s - \lambda_j}$)
 
-1. **Cross-areal modal residues (`pole_residue_decomposition`, nominal two-area circuit):**
-   - **Gamma mode (`31.10 Hz`, $\mathrm{Re}(\lambda) = -207.99\text{ s}^{-1}$):** $\|R_\gamma(\mathrm{V1}\to\mathrm{V4})\|_F = 1.439$ vs $\|R_\gamma(\mathrm{V4}\to\mathrm{V1})\|_F = 0.023$ (**62× FF-dominated**).
-   - **Alpha mode (`7.89 Hz`, $\mathrm{Re}(\lambda) = -52.09\text{ s}^{-1}$):** $\|R_\alpha(\mathrm{V4}\to\mathrm{V1})\|_F = 0.804$ vs $\|R_\alpha(\mathrm{V1}\to\mathrm{V4})\|_F = 0.011$ (**74× FB-dominated**).
+1. **Cross-areal modal residues & damping quality factors (`pole_residue_decomposition`, nominal two-area circuit):**
+   - **Gamma modes (`31.10 Hz`, $\mathrm{Re}=-207.99\text{ s}^{-1}$, $Q=0.470$; `30.06 Hz`, $\mathrm{Re}=-205.44\text{ s}^{-1}$, $Q=0.460$):** $\|R_\gamma(\mathrm{V1}\to\mathrm{V4})\|_F = 1.439$ vs $\|R_\gamma(\mathrm{V4}\to\mathrm{V1})\|_F = 0.023$ (**62× FF-dominated**).
+   - **Alpha modes (`7.89 Hz`, $\mathrm{Re}=-52.09\text{ s}^{-1}$, $Q=0.476$; `7.55 Hz`, $\mathrm{Re}=-52.34\text{ s}^{-1}$, $Q=0.453$):** $\|R_\alpha(\mathrm{V4}\to\mathrm{V1})\|_F = 0.804$ vs $\|R_\alpha(\mathrm{V1}\to\mathrm{V4})\|_F = 0.011$ (**74× FB-dominated**).
+   - **Strong-damping qualification:** All oscillatory modes have $Q = |\mathrm{Im}\,\lambda|/(2|\mathrm{Re}\,\lambda|) \approx 0.45\text{--}0.48 < 0.5$; these are strongly damped noise-driven resonances, not sustained autonomous oscillations.
 2. **Top analytical pole sensitivities ($\frac{\partial \lambda_j}{\partial W_{ab}} = \frac{1000\,g_{\mathrm{slope}}}{\tau_a} w_{j,a} v_{j,b}$, verified vs finite differences):**
    - Gamma mode (`31.10 Hz`): `V4_L23E -> V1_L23E` ($|\partial\lambda/\partial W| = 317.2$, $\partial f/\partial W = -15.71\text{ Hz}$), `V4_L23E -> V1_L23I` ($293.8$, $-34.00\text{ Hz}$), `V4_L23I -> V1_L23E` ($292.7$, $+34.00\text{ Hz}$), `V4_L23I -> V1_L23I` ($271.0$, $-40.09\text{ Hz}$).
    - Alpha mode (`7.89 Hz`): `V1_L56E -> V4_L56E` ($88.2$, $-13.80\text{ Hz}$), `V1_L56I -> V4_L56E` ($82.3$), `V1_L56E -> V4_L56I` ($80.7$), `V1_L56I -> V4_L56I` ($75.3$).
