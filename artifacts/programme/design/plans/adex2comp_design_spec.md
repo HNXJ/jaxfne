@@ -1,6 +1,6 @@
 # `AdEx2Comp` Design & Interface Specification
 
-Status: `SPECIFIED` (design-only; **0** `jaxfne/` runtime edits) · Baseline: `jaxfne@dev@1e0b092f` (`v0.5.13` published) · Date: `2026-12-07`
+Status: `PHASE_A_QUALIFIED` (isolated branch `_temp_adex2comp_phase_a` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`) · Date: `2026-12-07`
 
 ---
 
@@ -52,23 +52,20 @@ where:
 2. **Passive cable reduction ($\Delta_T = 0, a = b = 0$, subthreshold):** reduces exactly to a 2-compartment `CableCell` (`jaxfne/fields/kernel_lfp.py:55,184`) with $C = \mathrm{diag}(C_s, C_d)$ and $G = \mathrm{diag}(g_{L,s}, g_{L,d}) + g_c \begin{bmatrix}1 & -1\\ -1 & 1\end{bmatrix}$.
 3. **Exact Kirchhoff conservation & dipole moment:** defining outward transmembrane currents $i_{m,s} = C_s \dot{V}_s - g_c(V_d - V_s) - I_{\mathrm{in},s}$ and $i_{m,d} = C_d \dot{V}_d - g_c(V_s - V_d) - I_{\mathrm{in},d}$ yields $i_{m,s} + i_{m,d} \equiv 0$ identically, with soma-to-dendrite return current $I_{\mathrm{ax}} = g_c(V_d - V_s)$ and dipole moment $p_i(t) = I_{\mathrm{ax},i}(t)\, L_i$ along apical length $L_i$.
 
-### 3.4 Closed-Form Axial-Implicit Integrator (Recommended `D2`)
-Explicit Euler on $g_c(V_d - V_s)$ imposes a restrictive CFL bound $\Delta t < 2 \min(C_s, C_d)/g_c$ for strongly coupled compartments. Instead, split each step into:
+### 3.4 Cancellation-Free $2\times 2$ Semi-Implicit Integrator (`D2`, Reused from `CL1-T2` `c572d5b7`)
+Explicit Euler on $g_c(V_d - V_s)$ imposes a restrictive CFL bound $\Delta t < 2 \min(C_s, C_d)/g_c$ for strongly coupled compartments. Following the canonical `CL1-T2` solver (`jaxfne/emitters_adex2comp.py`), leak, synaptic conductances ($G_s, G_d$), and axial coupling $g_c$ are solved implicitly via the cancellation-free $2\times 2$ system:
+$$a_{11} = C_s + \Delta t(g_{L,s} + G_s), \qquad a_{22} = C_d + \Delta t(g_{L,d} + G_d), \qquad h g_c = \Delta t\, g_c,$$
+$$\det = a_{11} a_{22} + h g_c (a_{11} + a_{22}) > 0,$$
+with right-hand sides $b_s = C_s V_s^n + \Delta t(g_{L,s} E_{L,s} + S_s + I_{\mathrm{exp}}(V_s^n) - w^n + I_{\mathrm{ext},s} + I_{\mathrm{bias},s})$ and $b_d = C_d V_d^n + \Delta t(g_{L,d} E_{L,d} + S_d + I_{\mathrm{ext},d})$:
+- **Uncoupled / 1-comp ($C_d = 0$ or $g_c = 0$):** $V_s^+ = b_s / a_{11}$, $V_d^+ = b_d / a_{22}$ ($E_{L,d}$ if $C_d = 0$).
+- **Coupled active ($\mathrm{ref} \le 0$):** $V_s^+ = (a_{22} b_s + h g_c(b_s + b_d)) / \det$, $V_d^+ = (a_{11} b_d + h g_c(b_s + b_d)) / \det$.
+- **Refractory clamp ($\mathrm{ref} > 0$):** $V_s^+ = V_{\mathrm{reset}}$, $V_d^+ = (b_d + h g_c V_{\mathrm{reset}}) / (a_{22} + h g_c)$.
 
-1. **Explicit non-axial half-update** (evaluating all local currents at pre-step $(V_s^n, V_d^n, w^n)$):
-   $$\tilde{V}_s = V_s^n + \frac{\Delta t}{C_s}\Bigl(g_{L,s}(E_{L,s} - V_s^n) + I_{\mathrm{exp}}(V_s^n) - w^n + I_{\mathrm{syn},s}^n + I_{\mathrm{ext},s}^n + I_{\mathrm{bias},s}^n\Bigr),$$
-   $$\tilde{V}_d = V_d^n + \frac{\Delta t}{C_d}\Bigl(g_{L,d}(E_{L,d} - V_d^n) + I_{\mathrm{syn},d}^n + I_{\mathrm{ext},d}^n\Bigr).$$
-2. **Exact closed-form implicit axial solve** on $\alpha_s = \frac{\Delta t\, g_c}{C_s}$, $\alpha_d = \frac{\Delta t\, g_c}{C_d}$:
-   - **Active cells ($\mathrm{ref} \le 0$):** solve $(1 + \alpha_s)V_s^{n+1} - \alpha_s V_d^{n+1} = \tilde{V}_s$ and $-\alpha_d V_s^{n+1} + (1 + \alpha_d)V_d^{n+1} = \tilde{V}_d$:
-     $$D = 1 + \alpha_s + \alpha_d, \qquad \Delta V_{\mathrm{ax}} = \frac{\tilde{V}_d - \tilde{V}_s}{D}, \qquad V_s^{n+1} = \tilde{V}_s + \alpha_s \Delta V_{\mathrm{ax}}, \qquad V_d^{n+1} = \tilde{V}_d - \alpha_d \Delta V_{\mathrm{ax}}.$$
-   - **Refractory cells ($\mathrm{ref} > 0$):** soma clamped at $V_s^{n+1} = V_{\mathrm{reset}}$; dendrite solves $(1 + \alpha_d)V_d^{n+1} = \tilde{V}_d + \alpha_d V_{\mathrm{reset}}$:
-     $$V_d^{n+1} = \frac{\tilde{V}_d + \alpha_d V_{\mathrm{reset}}}{1 + \alpha_d}.$$
+**Stability qualification (D2):** The linear leak + synaptic + axial $2\times 2$ substep is unconditionally A-stable ($\det > 0$ for all $g_c, G_s, G_d \ge 0$). Complete nonlinear integrator stability still depends on explicit $I_{\mathrm{exp}}(V_s)$, explicit adaptation $w$ ($\Delta t < 2\tau_w$), spike reset, and receptor decay (`decay="euler"` requires $\Delta t < \tau_r$; `decay="exp"` is unconditionally stable).
 
-**Proven properties:**
-- **Bitwise $g_c = 0$ parity:** $\alpha_s = \alpha_d = 0 \implies D = 1,\ V_s^{n+1} = \tilde{V}_s$ identically to `adex_step`.
-- **Exact discrete charge conservation:** $C_s(V_s^{n+1} - \tilde{V}_s) + C_d(V_d^{n+1} - \tilde{V}_d) = \Delta t\, g_c \Delta V_{\mathrm{ax}} - \Delta t\, g_c \Delta V_{\mathrm{ax}} = 0$.
-- **Unconditional A-stability & stiff limit:** $D \ge 1$ for all $g_c \in [0, \infty)$; as $g_c \to \infty$, $V_s^{n+1}, V_d^{n+1} \to \frac{C_s \tilde{V}_s + C_d \tilde{V}_d}{C_s + C_d}$, recovering the exact lumped single-compartment capacitance $C_s + C_d$.
-- **First-order accuracy:** $O(\Delta t)$ global convergence to the continuous ODE, with $O(\Delta t)$ step-consistency and zero matrix inversion overhead (`3` scalar ops per neuron).
+**Matched limit & explicit parameterization (Qualifications A & C):** `make_adex2comp_matched_params` partitions $(C_{\mathrm{base}}, g_{L,\mathrm{base}})$ by $\alpha_{\mathrm{soma}} \in (0, 1]$ so $C_{\mathrm{eff}} = C_s + C_d = C_{\mathrm{base}}$ and $g_{L,\mathrm{eff}} = g_{L,s} + g_{L,d} = g_{L,\mathrm{base}}$ as $g_c \to \infty$. `make_adex2comp_explicit_params` requires all five compartment parameters explicitly with no silent defaults; `illustrative_adex2comp_defaults()` is example-only.
+
+**Physical source & spike/reset accounting (Qualification B):** `adex2comp_step` separates `I_ax_solved` (exact KCL-conserving solved axial current), `I_ax_raw` (post-reset), `I_ax_active` (excluding spike/refractory clamp), and `I_reset_pA = C_s (V_reset - V_s^+) / \Delta t`, without silently redefining `Signals.sources`.
 
 ### 3.5 Optional Tier 1 Extension: Active Dendritic $\mathrm{Ca}^{2+}$ / bAP (Naud & Sprekeler 2018)
 Staged for Phase 2 unless owner ruling `D1` requests bundled delivery:
@@ -144,16 +141,19 @@ Every gate below requires a red-first test (failing under a planted defect) befo
 
 ## 7. Phased Roadmap & Owner Rulings (`D1`–`D4`)
 
-### Execution Phases (Post-Authorization)
-1. **Phase A (Kernel & Physics):** Implement `jaxfne/emitters_adex2comp.py` (`AdEx2CompParams`, `adex2comp_step`, `simulate_adex2comp`) and pass `V1`–`V5`.
-2. **Phase B (Config, Tensor, HDP & Signals):** Implement `jaxfne/_construct_adex2comp.py`, `emitter_registry.py` + `neuronal_tensor.py` routing, `Signals.V_d` / `Signals.sources`, HDP `drive_bias`, and pass `V6`–`V7` + `broad` gate.
-3. **Phase C (Optional Tier 1):** Active dendritic $\mathrm{Ca}^{2+}$ / bAP (`Naud & Sprekeler 2018`), gated on `D1` or separate owner authorization.
+### Execution Phases & Approved Rulings (`D1`–`D4`)
+1. **Phase A (Kernel & Physics — COMPLETE on `_temp_adex2comp_phase_a`):** Implemented canonical `jaxfne/emitters_adex2comp.py` reusing Jomission `CL1-T2` (`c572d5b7`), passed `tests/test_emitters_adex2comp.py` + `adex` regressions (`129 passed`), and recorded `artifacts/programme/design/plans/adex2comp_phase_a_receipt.{json,md}`.
+2. **Phase B (Reconciled Network Integration Plan — Awaiting Authorization):**
+   - Implement `jaxfne/_construct_adex2comp.py`, register `"adex2comp"` in `emitter_registry.py` and `neuronal_tensor.py` requiring explicit compartment parameters in scientific configurations.
+   - Add `Signals.V_d` (preserving `Signals.V_m`) and explicit axial-current readout, mapping into `Signals.sources` only through a qualified, backward-compatible physical source contract.
+   - Wire HDP `drive_bias`, additively update `public_surface_contract_v0413.json`, pass `scripts/run_test_gate.py broad`, and hand off to Jomission `CL1-T2` / `OCMA-1`.
+3. **Phase C (Deferred):** Active dendritic $\mathrm{Ca}^{2+}$ / bAP (`Naud & Sprekeler 2018`), deferred until demonstrated scientific need.
 
-### Owner Rulings Required Before Implementation
+### Approved Owner Rulings (`2026-12-07`)
 
-| ID | Decision | Ranked Options | Impact |
-|---|---|---|---|
-| **`D1`** | **Scope staging** | **1. (Recommended) Tier 0 passive 2-comp first** (`Phase A+B`), Tier 1 Ca/bAP in `Phase C`; 2. Bundle Tier 0 + Tier 1 together. | Isolates cable physics & `V1`–`V5` validation before active nonlinearities. |
-| **`D2`** | **Axial integrator** | **1. (Recommended) Closed-form axial-implicit** (§3.4); 2. Explicit Euler with CFL check. | Unconditional A-stability across $g_c \in [0, \infty)$, exact $g_c=0$ & charge invariants. |
-| **`D3`** | **Emitter identity & defaults** | **1. (Recommended) Additive `"adex2comp"` family** + symmetric `E` baseline (`Cd=200 pF, gLd=10 nS, gc=10 nS`, `PV/SOM/VIP gc=0`); 2. Overload `"adex"` or require explicit `Cd/gLd/gc` with no default. | Zero risk to sealed `"adex"` / `E0`–`E1` baselines; clean mixed-population runs. |
-| **`D4`** | **`Signals` & dipole readout** | **1. (Recommended) Trailing `Signals.V_d` + `Signals.sources = I_ax_pA`**; 2. Pack `[N, 2]` into `V_m`. | Preserves `[T, N]` `V_m` compatibility while feeding `line_source_lfp` / `signals_dipole` directly. |
+| ID | Ruling | Qualification |
+|---|---|---|
+| **`D1`** | **Approved Option 1:** Passive two-compartment first | Defer $\mathrm{Ca}^{2+}$ and bAP until demonstrated scientific need. |
+| **`D2`** | **Approved Option 1:** Axial-implicit integration | Qualify stability of the complete nonlinear update, not only axial coupling. |
+| **`D3`** | **Approved Modified Option 1:** Additive `adex2comp` family | Require explicit compartment parameters in scientific configs; separate illustrative vs matched limits. |
+| **`D4`** | **Approved Modified Option 1:** Separate `Signals.V_d` | Preserve `Signals.V_m` & `Signals.sources` semantics; expose axial current explicitly. |
