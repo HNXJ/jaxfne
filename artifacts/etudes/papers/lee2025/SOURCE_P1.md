@@ -15,8 +15,8 @@
 
 ## Combinatorial Microcircuit Search (Fig. 7, L618–643)
 
-- `4 x 4` microcircuit connectivity over `(E, PV, SST, VIP)` with 7 fixed biological constraints (`E -> {E, PV, SST, VIP} = +1`, `PV -> E = -1`, `SST -> E = -1`, `VIP -> SST = -1`) and 9 variable inhibitory entries (`2^9 = 512` connectivity matrices).
-- `2 x 4` external input pattern (`BU -> {E, PV, SST, VIP}`, `TD -> {E, PV, SST, VIP}`) with 2 fixed constraints (`BU -> E = +1`, `TD -> VIP = +1`) and 6 variable entries (`2^6 = 64` input patterns), giving `512 x 64 = 32,768` combinations.
+- `4 x 4` microcircuit connectivity over `(E, PV, SST, VIP)` (visually verified from `paper.pdf` p. 19, Fig. 7A): 7 fixed white entries (`E -> {E, PV, SST, VIP} = +1`, `PV -> E = -1`, `SST -> E = -1`, `VIP -> SST = -1`) and 9 variable red entries (`PV -> {PV, SST, VIP}`, `SST -> {PV, SST, VIP}`, `VIP -> {E, PV, VIP}`, giving `2^9 = 512` connectivity matrices).
+- `2 x 4` external input pattern (visually verified from `paper.pdf` p. 19, Fig. 7B): 2 fixed white entries (`BU -> E = +1`, `TD -> VIP = +1`) and 6 variable red entries (`BU -> {PV, SST, VIP}`, `TD -> {E, PV, SST}`, giving `2^6 = 64` input patterns), for `512 x 64 = 32,768` combinations. Fig. 7C bar plots show `BU = TD -> ~0.0`, `BU > TD -> ~0.45–0.5`, `BU < TD -> ~0.5` (a.u.), without printing the exact test-input magnitudes or steady-state threshold.
 - Evaluated across three scenarios: `BU = TD` (no prediction error, $r_E = 0$), `BU > TD` (negative PE), and `BU < TD` (positive PE), yielding `173` passing motifs (L639–640).
 
 ## Target Claims and Unknowns

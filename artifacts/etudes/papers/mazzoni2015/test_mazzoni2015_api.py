@@ -91,3 +91,63 @@ def test_run_pilot_smoke_and_scored_refusal(tmp_path):
     assert (tmp_path / "unscored" / "manifest.json").is_file()
     assert "RWS" in res["r2_summary"]
     assert 0.0 <= res["r2_summary"]["RWS"]["mean_r2"] <= 1.0
+
+
+def test_nested_m1_beats_m0_on_delayed_receptor_truth():
+    """On a purely delayed receptor sum, M1 strictly beats M0 on held-out R^2 and latency."""
+    rng = np.random.default_rng(7)
+    dt_ms = 0.5
+    T = 800
+    a_tr, g_tr = rng.standard_normal(T), rng.standard_normal(T)
+    a_te, g_te = rng.standard_normal(T), rng.standard_normal(T)
+
+    def _truth(a, g):
+        return (2.0 * M._shift_causal(a, 8) - 1.5 * M._shift_causal(g, 2))[:, None]
+
+    fitted = M.fit_nested_transfer_models(a_tr, g_tr, _truth(a_tr, g_tr), dt_ms)
+    preds = M.predict_nested_transfer_models(fitted, a_te, g_te)
+    y_te = _truth(a_te, g_te)
+    m0 = M.evaluate_heldout_fidelity(y_te, preds["M0"], dt_ms)
+    m1 = M.evaluate_heldout_fidelity(y_te, preds["M1"], dt_ms)
+    assert m1["r2"] > 0.99 and m1["r2"] > m0["r2"] + 0.5
+    assert m1["latency_err_ms"] <= m0["latency_err_ms"]
+
+
+def test_nested_m2_beats_m0_and_m1_on_dispersive_filter_truth():
+    """On a multi-tap frequency-dependent cable filter, M2 strictly beats M0 and M1."""
+    rng = np.random.default_rng(11)
+    dt_ms = 0.5
+    T = 1000
+    a_tr, g_tr = rng.standard_normal(T), rng.standard_normal(T)
+    a_te, g_te = rng.standard_normal(T), rng.standard_normal(T)
+    k_a = np.where(np.arange(16) >= 4, np.exp(-(np.arange(16) - 4) / 3.5), 0.0)
+    k_g = -0.8 * np.where(np.arange(16) >= 2, np.exp(-(np.arange(16) - 2) / 5.0), 0.0)
+
+    def _truth(a, g):
+        ya = np.convolve(a, k_a)[:len(a)]
+        yg = np.convolve(g, k_g)[:len(g)]
+        return (ya + yg)[:, None]
+
+    fitted = M.fit_nested_transfer_models(a_tr, g_tr, _truth(a_tr, g_tr), dt_ms, kernel_ms=12.0)
+    preds = M.predict_nested_transfer_models(fitted, a_te, g_te)
+    y_te = _truth(a_te, g_te)
+    m0 = M.evaluate_heldout_fidelity(y_te, preds["M0"], dt_ms)
+    m1 = M.evaluate_heldout_fidelity(y_te, preds["M1"], dt_ms)
+    m2 = M.evaluate_heldout_fidelity(y_te, preds["M2"], dt_ms)
+    assert m2["r2"] > 0.98
+    assert m2["r2"] > m1["r2"] > m0["r2"]
+    assert m2["phase_err_gamma_deg"] < m1["phase_err_gamma_deg"]
+    assert m2["log10_psd_mae"] < m1["log10_psd_mae"]
+
+
+def test_zero_input_null_produces_finite_fidelity():
+    """Zero currents and zero LFP produce zero prediction and finite metrics without NaN."""
+    dt_ms = 0.5
+    z = np.zeros(200, dtype=np.float64)
+    y = np.zeros((200, 2), dtype=np.float64)
+    fitted = M.fit_nested_transfer_models(z, z, y, dt_ms)
+    preds = M.predict_nested_transfer_models(fitted, z, z)
+    for name, p in preds.items():
+        assert np.allclose(p, 0.0)
+        met = M.evaluate_heldout_fidelity(y, p, dt_ms)
+        assert all(np.isfinite(v) for v in met.values()), name

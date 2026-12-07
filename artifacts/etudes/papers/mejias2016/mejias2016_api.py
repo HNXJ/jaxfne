@@ -451,3 +451,159 @@ def run_rate_pilot(
     }
     lane_kit.write_manifest(out, "manifest.json", manifest, sha=sha)
     return entry
+
+
+def linearized_rate_system(
+    tau_ms: "np.ndarray | list[float]",
+    W: "np.ndarray",
+    *,
+    gain_slope: float = 0.5,
+    sigma: "np.ndarray | float" = 0.3,
+) -> tuple["np.ndarray", "np.ndarray"]:
+    """Build ``(J, B)`` in s^-1 for ``dx/dt = J x + B xi`` matching ``emitters_rate.py``.
+
+    For ``transfer="x_over_one_minus_exp"`` with ``gain=g``, ``phi'(0) = g / 2``.
+    For ``transfer="threshold_linear"`` with ``gain=g``, ``phi'(0) = g``.
+    """
+    import numpy as np
+
+    tau_s = np.asarray(tau_ms, dtype=np.float64) / 1000.0
+    inv_tau = 1.0 / tau_s
+    w_arr = np.asarray(W, dtype=np.float64)
+    n = len(tau_s)
+    J_mat = inv_tau[:, None] * (-np.eye(n, dtype=np.float64) + float(gain_slope) * w_arr)
+    sig_arr = np.broadcast_to(np.asarray(sigma, dtype=np.float64), (n,))
+    B_mat = np.diag(sig_arr * np.sqrt(inv_tau))
+    return J_mat, B_mat
+
+
+def eigenmode_analysis(J_mat: "np.ndarray", labels: tuple[str, ...] | None = None) -> dict:
+    """Compute eigenvalues, stability, resonant frequencies (Hz), and dominant mode weights."""
+    import numpy as np
+
+    evals, evecs = np.linalg.eig(np.asarray(J_mat, dtype=np.float64))
+    order = np.argsort(-evals.real)
+    evals = evals[order]
+    evecs = evecs[:, order]
+    modes = []
+    for k, lam in enumerate(evals):
+        freq_hz = abs(float(lam.imag)) / (2.0 * np.pi)
+        vec = np.abs(evecs[:, k])
+        dom_idx = int(np.argmax(vec))
+        modes.append({
+            "real_s_inv": float(lam.real),
+            "imag_rad_s": float(lam.imag),
+            "freq_hz": float(freq_hz),
+            "dominant_unit": labels[dom_idx] if labels is not None else str(dom_idx),
+        })
+    return {
+        "stable": bool(np.all(evals.real < 0.0)),
+        "max_real_s_inv": float(np.max(evals.real)),
+        "modes": modes,
+    }
+
+
+def transfer_psd(
+    J_mat: "np.ndarray",
+    B_mat: "np.ndarray",
+    freqs_hz: "np.ndarray",
+) -> "np.ndarray":
+    """Compute one-sided analytical PSD ``[n_freqs, n_units]`` from ``H(w) = (iwI - J)^-1 B``."""
+    import numpy as np
+
+    f_arr = np.asarray(freqs_hz, dtype=np.float64)
+    n = J_mat.shape[0]
+    eye_n = np.eye(n, dtype=np.complex128)
+    psd_out = np.empty((len(f_arr), n), dtype=np.float64)
+    for k, f in enumerate(f_arr):
+        w = 2.0 * np.pi * float(f)
+        H = np.linalg.solve(1j * w * eye_n - J_mat, B_mat)
+        S = 2.0 * (H @ H.conj().T)
+        psd_out[k] = np.real(np.diag(S))
+    return psd_out
+
+
+def directional_asymmetry_spectrum(
+    J_mat: "np.ndarray",
+    B_mat: "np.ndarray",
+    freqs_hz: "np.ndarray",
+    idx_a: "list[int] | tuple[int, ...]",
+    idx_b: "list[int] | tuple[int, ...]",
+) -> "np.ndarray":
+    """Analytical spectral directional asymmetry ``(P_{A->B} - P_{B->A}) / (P_{A->B} + P_{B->A})``.
+
+    Measures the noise-driven cross-areal power transmitted from A's intrinsic
+    noise sources to B's readout minus B's noise transmitted to A's readout
+    through ``H(iw) = (iwI - J)^-1 B``.
+    """
+    import numpy as np
+
+    f_arr = np.asarray(freqs_hz, dtype=np.float64)
+    n = J_mat.shape[0]
+    eye_n = np.eye(n, dtype=np.complex128)
+    ia = list(idx_a)
+    ib = list(idx_b)
+    asym = np.empty(len(f_arr), dtype=np.float64)
+    for k, f in enumerate(f_arr):
+        w = 2.0 * np.pi * float(f)
+        H = np.linalg.solve(1j * w * eye_n - J_mat, B_mat)
+        # Power at B driven by A's noise vs power at A driven by B's noise.
+        p_a_to_b = float(np.sum(np.abs(H[np.ix_(ib, ia)]) ** 2))
+        p_b_to_a = float(np.sum(np.abs(H[np.ix_(ia, ib)]) ** 2))
+        denom = p_a_to_b + p_b_to_a
+        asym[k] = (p_a_to_b - p_b_to_a) / denom if denom > 1e-24 else 0.0
+    return asym
+
+
+def build_mejias_linear_circuit(
+    *,
+    tau_l23_ms: tuple[float, float] = (3.5, 4.0),
+    tau_l56_ms: tuple[float, float] = (14.0, 16.0),
+    w_ei_l23: float = 1.6,
+    w_ei_l56: float = 1.6,
+    w_interlaminar: float = 0.25,
+    w_ff: float = 0.35,
+    w_fb_supra: float = 0.15,
+    w_fb_infra: float = 0.45,
+    two_area: bool = True,
+    gain_slope: float = 0.5,
+    sigma: float = 0.02,
+) -> dict:
+    """Construct analytical ``(J, B)`` for laminar L2/3 (gamma) + L5/6 (alpha) Wilson-Cowan circuits."""
+    import numpy as np
+
+    def _local_block():
+        # [L23E, L23I, L56E, L56I]
+        W = np.zeros((4, 4), dtype=np.float64)
+        W[0, 0], W[0, 1] = 1.2, -w_ei_l23
+        W[1, 0], W[1, 1] = w_ei_l23, -0.4
+        W[2, 2], W[2, 3] = 1.2, -w_ei_l56
+        W[3, 2], W[3, 3] = w_ei_l56, -0.4
+        # Fig. 3A interlaminar motif: L23E -> L56E (+), L56E -> L23I (+)
+        W[2, 0] = w_interlaminar
+        W[1, 2] = w_interlaminar
+        return W
+
+    taus_one = [tau_l23_ms[0], tau_l23_ms[1], tau_l56_ms[0], tau_l56_ms[1]]
+    if not two_area:
+        W = _local_block()
+        taus = taus_one
+        labels = ("V1_L23E", "V1_L23I", "V1_L56E", "V1_L56I")
+    else:
+        W = np.zeros((8, 8), dtype=np.float64)
+        W[:4, :4] = _local_block()
+        W[4:, 4:] = _local_block()
+        # FF: V1 L23E (0) -> V4 L23E (4)
+        W[4, 0] = w_ff
+        # FB: V4 L56E (6) -> V1 L23E/I (0,1) and L56E/I (2,3)
+        W[0, 6] = w_fb_supra
+        W[1, 6] = w_fb_supra
+        W[2, 6] = w_fb_infra
+        W[3, 6] = w_fb_infra
+        taus = taus_one + taus_one
+        labels = (
+            "V1_L23E", "V1_L23I", "V1_L56E", "V1_L56I",
+            "V4_L23E", "V4_L23I", "V4_L56E", "V4_L56I",
+        )
+    J_mat, B_mat = linearized_rate_system(taus, W, gain_slope=gain_slope, sigma=sigma)
+    return {"W": W, "taus_ms": taus, "labels": labels, "J": J_mat, "B": B_mat}

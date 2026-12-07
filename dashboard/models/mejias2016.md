@@ -30,5 +30,7 @@ unreachable supplement, login-walled anatomy files).
 ## Status
 
 P2: library-path LIF stand-in + core `emitter="rate"` multi-layer two-area B8
-seed-0 pilot (`CALIBRATION.md`, `mejias2016_api.py`, `test_mejias2016_api.py`). No
-scored run; Supplementary Methods numerical weights remain open (G6).
+seed-0 pilot + linearized eigenmode/transfer-function analysis (`H(iw)=(iwI-J)^-1 B`
+validated against `emitter="rate"` PSD `r=0.949`, showing `L23` gamma / `L56` alpha
+modes and FF gamma `+0.819` vs FB alpha `-0.692` directional asymmetry in `CALIBRATION.md`;
+`13/13` tests in `test_mejias2016_api.py`). No scored run; Supplementary Methods weights remain open (G6).

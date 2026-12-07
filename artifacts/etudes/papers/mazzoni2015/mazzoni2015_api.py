@@ -69,7 +69,15 @@ _LIF_I = dict(
 )
 
 
-def build_spec(n_e: int = 400, n_i: int = 100, *, seed: int = 0, w_scale: float = 1.0):
+def build_spec(
+    n_e: int = 400,
+    n_i: int = 100,
+    *,
+    seed: int = 0,
+    w_scale: float = 1.0,
+    drive_e_mV: float = 0.0,
+    drive_i_mV: float = 0.0,
+):
     """Build the Mazzoni et al. (2015) E/I LIF network via ``NeuronalTensor``."""
     del seed  # wiring uses RuntimeConfiguration seed at construct time
     n_e = int(n_e)
@@ -107,9 +115,9 @@ def build_spec(n_e: int = 400, n_i: int = 100, *, seed: int = 0, w_scale: float 
             n_neurons=n_total,
             neuron_types=[
                 nt.NeuronType.make("E", fraction=frac_e, emitter="lif",
-                                   emitter_params=dict(_LIF_E), drive=0.0),
+                                   emitter_params=dict(_LIF_E), drive=float(drive_e_mV)),
                 nt.NeuronType.make("I", fraction=frac_i, emitter="lif",
-                                   emitter_params=dict(_LIF_I), drive=0.0),
+                                   emitter_params=dict(_LIF_I), drive=float(drive_i_mV)),
             ],
         )])],
         area_connections=rules,
@@ -207,31 +215,36 @@ def compute_hagen_substitute_lfp(
     *,
     contact_depths_um: np.ndarray | None = None,
     kernel_steps: int = 80,
+    ampa_max_um: float = 280.0,
+    gaba_min_um: float = 300.0,
+    cm_uF_cm2: float = 1.0,
+    rm_ohm_cm2: float = 20000.0,
+    ra_ohm_cm: float = 150.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Substitute multi-depth ground truth S-GT1 via ``jaxfne.fields.kernel_lfp``.
 
-    Uses Hagen et al. (2016) ``L23E`` reduced cable with AMPA distributed across
-    the full dendritic tree and GABA restricted to the lower/somatic zone
-    (300..max um), matching Mazzoni et al. (2015) Fig. 1B asymmetric layout.
+    Uses Hagen et al. (2016) ``L23E`` reduced cable with AMPA placed on the
+    apical zone (``min..ampa_max_um``) and GABA on the somatic/basal zone
+    (``gaba_min_um..max``), matching Mazzoni et al. (2015) Fig. 1B asymmetric layout.
     """
     if contact_depths_um is None:
         contact_depths_um = np.linspace(60.0, 500.0, 6)
     depths = np.asarray(contact_depths_um, dtype=np.float64)
     cell = hagen2016_cell("L23E", SOURCE_BOUNDS_UM, merge=4)
-    w_ampa = synapse_weights_in_depth_range(cell, float(cell.mid.min()), 280.0)
-    w_gaba = synapse_weights_in_depth_range(cell, 300.0, float(cell.mid.max()))
+    w_ampa = synapse_weights_in_depth_range(cell, float(cell.mid.min()), float(ampa_max_um))
+    w_gaba = synapse_weights_in_depth_range(cell, float(gaba_min_um), float(cell.mid.max()))
     radii = 250.0 * np.sqrt((np.arange(8) + 0.5) / 8.0)
 
     k_ampa = synapse_kernel(
         cell, w_ampa, depths,
         tau_syn_ms=TAU_AMPA_MS, dt_ms=dt_ms, n_steps=kernel_steps,
-        cm_uF_cm2=1.0, rm_ohm_cm2=20000.0, ra_ohm_cm=150.0,
+        cm_uF_cm2=float(cm_uF_cm2), rm_ohm_cm2=float(rm_ohm_cm2), ra_ohm_cm=float(ra_ohm_cm),
         radii_um=radii, sigma_S_m=0.3, min_distance_um=15.0,
     )
     k_gaba = synapse_kernel(
         cell, w_gaba, depths,
         tau_syn_ms=TAU_GABA_MS, dt_ms=dt_ms, n_steps=kernel_steps,
-        cm_uF_cm2=1.0, rm_ohm_cm2=20000.0, ra_ohm_cm=150.0,
+        cm_uF_cm2=float(cm_uF_cm2), rm_ohm_cm2=float(rm_ohm_cm2), ra_ohm_cm=float(ra_ohm_cm),
         radii_um=radii, sigma_S_m=0.3, min_distance_um=15.0,
     )
     # Inward AMPA depolarizing (+1 nA), outward GABA hyperpolarizing (-1 nA).
@@ -393,3 +406,205 @@ def run_pilot(
     }
     lane_kit.write_manifest(out, "manifest.json", manifest, sha=sha)
     return entry
+
+
+def _causal_design_matrix(sig_a: np.ndarray, sig_g: np.ndarray, n_taps: int) -> np.ndarray:
+    """Build causal Toeplitz design matrix ``[T, 2 * n_taps + 1]`` with bias."""
+    T = len(sig_a)
+    cols = [np.ones(T, dtype=np.float64)]
+    for k in range(n_taps):
+        cols.append(_shift_causal(sig_a, k))
+    for k in range(n_taps):
+        cols.append(_shift_causal(sig_g, k))
+    return np.column_stack(cols)
+
+
+def _ols_fit(X: np.ndarray, y: np.ndarray, ridge: float = 0.0) -> np.ndarray:
+    """Solve ``(X^T X + ridge * I) w = X^T y`` without regularizing the bias column."""
+    p = X.shape[1]
+    reg = np.eye(p, dtype=np.float64) * float(ridge)
+    reg[0, 0] = 0.0
+    xtx = X.T @ X + reg
+    xty = X.T @ y
+    return np.linalg.solve(xtx + 1e-12 * np.eye(p), xty)
+
+
+def fit_nested_transfer_models(
+    i_ampa: np.ndarray,
+    i_gaba: np.ndarray,
+    lfp: np.ndarray,
+    dt_ms: float,
+    *,
+    max_delay_ms: float = 10.0,
+    kernel_ms: float = 16.0,
+    ridge: float = 1e-4,
+) -> dict:
+    """Fit nested current-to-field models M0, M1, M2 (and OLS-scaled RWS) on training data."""
+    a = np.asarray(i_ampa, dtype=np.float64)
+    g = np.asarray(i_gaba, dtype=np.float64)
+    y = np.asarray(lfp, dtype=np.float64)
+    if y.ndim == 1:
+        y = y[:, None]
+    n_ch = y.shape[1]
+    max_lag = max(0, int(round(float(max_delay_ms) / float(dt_ms))))
+    n_taps = max(1, int(round(float(kernel_ms) / float(dt_ms))) + 1)
+
+    # M0: instantaneous weighted sum [1, I_A(t), I_G(t)]
+    X0 = np.column_stack([np.ones(len(a)), a, g])
+    w_m0 = _ols_fit(X0, y, ridge=1e-10)
+
+    # Fixed Mazzoni RWS (tau_A=6 ms, tau_G=0, alpha=1.65) scaled per depth by OLS
+    rws_feat = _shift_causal(a, int(round(RWS_AMPA_LAG_MS / float(dt_ms)))) + RWS_ALPHA * g
+    Xr = np.column_stack([np.ones(len(a)), rws_feat])
+    w_rws = _ols_fit(Xr, y, ridge=1e-10)
+
+    # M1: receptor-specific amplitude and delay (tau_A, tau_G in 0..max_delay_ms)
+    step_inc = max(1, max_lag // 10)
+    lags = list(range(0, max_lag + 1, step_inc))
+    w_m1 = np.zeros((3, n_ch), dtype=np.float64)
+    delays_m1 = []
+    for c in range(n_ch):
+        yc = y[:, c]
+        best_err = float("inf")
+        best_w = np.zeros(3, dtype=np.float64)
+        best_pair = (0, 0)
+        for la in lags:
+            sa = _shift_causal(a, la)
+            for lg in lags:
+                X1 = np.column_stack([np.ones(len(a)), sa, _shift_causal(g, lg)])
+                wc = _ols_fit(X1, yc, ridge=1e-10)
+                err = float(np.mean((yc - X1 @ wc) ** 2))
+                if err < best_err:
+                    best_err = err
+                    best_w = wc
+                    best_pair = (la, lg)
+        w_m1[:, c] = best_w
+        delays_m1.append(best_pair)
+
+    # M2: compartment-specific causal FIR transfer kernels K_A(z, tau), K_G(z, tau)
+    X2 = _causal_design_matrix(a, g, n_taps)
+    # Scale ridge relative to signal variance so FIR regularization is scale-invariant
+    scale_var = max(float(np.mean(np.var(a) + np.var(g))), 1e-12)
+    w_m2 = _ols_fit(X2, y, ridge=float(ridge) * len(a) * scale_var)
+
+    return {
+        "dt_ms": float(dt_ms),
+        "n_taps": n_taps,
+        "w_m0": w_m0,
+        "w_rws": w_rws,
+        "w_m1": w_m1,
+        "delays_m1": delays_m1,
+        "w_m2": w_m2,
+    }
+
+
+def predict_nested_transfer_models(
+    fitted: dict,
+    i_ampa: np.ndarray,
+    i_gaba: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Evaluate fitted M0, M1, M2, and RWS on a held-out current trajectory."""
+    a = np.asarray(i_ampa, dtype=np.float64)
+    g = np.asarray(i_gaba, dtype=np.float64)
+    dt_ms = float(fitted["dt_ms"])
+    n_ch = fitted["w_m0"].shape[1]
+
+    pred_m0 = np.column_stack([np.ones(len(a)), a, g]) @ fitted["w_m0"]
+    rws_feat = _shift_causal(a, int(round(RWS_AMPA_LAG_MS / dt_ms))) + RWS_ALPHA * g
+    pred_rws = np.column_stack([np.ones(len(a)), rws_feat]) @ fitted["w_rws"]
+
+    pred_m1 = np.zeros((len(a), n_ch), dtype=np.float64)
+    for c, (la, lg) in enumerate(fitted["delays_m1"]):
+        X1 = np.column_stack([np.ones(len(a)), _shift_causal(a, la), _shift_causal(g, lg)])
+        pred_m1[:, c] = X1 @ fitted["w_m1"][:, c]
+
+    X2 = _causal_design_matrix(a, g, int(fitted["n_taps"]))
+    pred_m2 = X2 @ fitted["w_m2"]
+
+    return {"RWS": pred_rws, "M0": pred_m0, "M1": pred_m1, "M2": pred_m2}
+
+
+def evaluate_heldout_fidelity(
+    phi_true: np.ndarray,
+    phi_pred: np.ndarray,
+    dt_ms: float,
+    *,
+    discard_ms: float = 50.0,
+    max_lag_ms: float = 15.0,
+) -> dict[str, float]:
+    """Evaluate amplitude (R^2, NRMSE), phase (deg), latency (ms), and spectral fidelity."""
+    yt = np.asarray(phi_true, dtype=np.float64)
+    yp = np.asarray(phi_pred, dtype=np.float64)
+    if yt.ndim == 1:
+        yt = yt[:, None]
+    if yp.ndim == 1:
+        yp = yp[:, None]
+    start = min(int(round(float(discard_ms) / float(dt_ms))), max(0, yt.shape[0] - 16))
+    yt = yt[start:]
+    yp = yp[start:]
+
+    dt_s = float(dt_ms) / 1000.0
+    freqs = np.fft.rfftfreq(yt.shape[0], d=dt_s)
+    max_lag_steps = max(0, int(round(float(max_lag_ms) / float(dt_ms))))
+
+    r2s, nrmses, lat_ms, ph_low, ph_gam, psd_maes, psd_corrs = [], [], [], [], [], [], []
+    m_low = (freqs >= 5.0) & (freqs < 30.0)
+    m_gam = (freqs >= 30.0) & (freqs <= 80.0)
+    m_spec = (freqs >= 1.0) & (freqs <= 150.0)
+
+    for c in range(yt.shape[1]):
+        yc = yt[:, c]
+        pc = yp[:, c]
+        y_var = float(np.sum((yc - np.mean(yc)) ** 2))
+        y_norm = float(np.linalg.norm(yc))
+        if y_var <= 1e-24 or y_norm <= 1e-12:
+            r2s.append(1.0 if float(np.linalg.norm(pc - yc)) <= 1e-12 else 0.0)
+            nrmses.append(0.0 if float(np.linalg.norm(pc - yc)) <= 1e-12 else 1.0)
+            lat_ms.append(0.0)
+            ph_low.append(0.0)
+            ph_gam.append(0.0)
+            psd_maes.append(0.0)
+            psd_corrs.append(1.0)
+            continue
+
+        r2s.append(float(1.0 - np.sum((yc - pc) ** 2) / y_var))
+        nrmses.append(float(np.linalg.norm(pc - yc) / y_norm))
+
+        # Cross-correlation peak latency
+        best_r = -1.0
+        best_lag = 0
+        yc_z = _zscore(yc)
+        for lag in range(-max_lag_steps, max_lag_steps + 1):
+            pz = _zscore(_shift_causal(pc, lag))
+            r = float(np.dot(yc_z, pz) / max(len(yc_z), 1))
+            if r > best_r:
+                best_r = r
+                best_lag = lag
+        lat_ms.append(abs(float(best_lag) * float(dt_ms)))
+
+        # Spectral & phase fidelity
+        fy = np.fft.rfft(yc - np.mean(yc))
+        fp = np.fft.rfft(pc - np.mean(pc))
+        cross = fy * np.conj(fp)
+        if m_low.any():
+            ph_low.append(float(np.mean(np.abs(np.angle(cross[m_low], deg=True)))))
+        if m_gam.any():
+            ph_gam.append(float(np.mean(np.abs(np.angle(cross[m_gam], deg=True)))))
+
+        py = np.log10(np.maximum(np.abs(fy[m_spec]) ** 2, 1e-24))
+        pp = np.log10(np.maximum(np.abs(fp[m_spec]) ** 2, 1e-24))
+        psd_maes.append(float(np.mean(np.abs(py - pp))))
+        if float(np.std(py)) > 1e-12 and float(np.std(pp)) > 1e-12:
+            psd_corrs.append(float(np.corrcoef(py, pp)[0, 1]))
+        else:
+            psd_corrs.append(0.0)
+
+    return {
+        "r2": float(np.mean(r2s)),
+        "nrmse": float(np.mean(nrmses)),
+        "latency_err_ms": float(np.mean(lat_ms)),
+        "phase_err_low_deg": float(np.mean(ph_low)) if ph_low else 0.0,
+        "phase_err_gamma_deg": float(np.mean(ph_gam)) if ph_gam else 0.0,
+        "log10_psd_mae": float(np.mean(psd_maes)),
+        "psd_corr": float(np.mean(psd_corrs)),
+    }

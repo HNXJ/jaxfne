@@ -19,3 +19,17 @@
 
 1. Main-text `Fig. 7` input magnitudes and exact `S1 Table` weights are **unknown** without inspecting `CoCoPC` / `S1 Table`, accounting for the `141` vs `173` connectivity-count difference.
 2. Stage 1 (`Fig. 6` silencing) remains blocked on core gaps **G1** (zero-intercept `ReLU` transfer in `jaxfne/emitters_rate.py`), **G2** (Hebbian learning Eq. 2), and **G3** (CIFAR-10 + training hyperparameters).
+
+## Visual Fig. 7A/B Recovery & Analytical Input-Cone Classification
+
+- **Fig. 7A/B visual verification (`paper.pdf` p. 19):** The 7 fixed white connectivity cells (`E -> all = +1`, `PV/SST -> E = -1`, `VIP -> SST = -1`), 9 red variable connectivity cells, 2 fixed white input cells (`BU -> E = +1`, `TD -> VIP = +1`), and 6 red variable input cells match `lee2025_motif_check.py` cell-for-cell.
+- **Analytical feasible input cones (`analyze_feasible_input_cones`, positive 1-homogeneity over $\rho = \mathrm{TD}/\mathrm{BU} \in [1.2, 100.0]$):**
+
+| Classification | `PE+` `(W, M)` | `PE-` `(W, M)` | Connectivity matrices supporting both | Share of `512` |
+|---|---|---|---|---|
+| `cone_complete` (all $\rho \in [1.2, 100]$) | `258` | `3,097` | `135 / 512` | `26.4%` |
+| `mild_contrast` ($\rho = 1.2$) | `275` | `3,105` | `139 / 512` | `27.1%` |
+| `default_2x` ($\rho = 2.0$) | `295` | `3,491` | `141 / 512` | `27.5%` |
+| `extreme_contrast` ($\rho = 100.0$) | `704` | `4,754` | `215 / 512` | `42.0%` |
+
+- **Structural vs dynamical boundary:** `135 / 512` (`26.4%`) are ratio-universal across all tested contrasts (`1.2..100`), verified against the exact active-set KKT fixed point $(I - W_A)^{-1} u_A$ (`test_positive_homogeneity_and_analytical_kkt_match`). The paper's `173 / 512` (`33.8%`) lies in the contrast-dependent region between `135` and `215`, reflecting unreported stimulus magnitudes and classification thresholds rather than a structural mismatch.

@@ -76,3 +76,34 @@ def test_microcircuit_rate_wiring_and_scored_refusal(tmp_path):
 
     with pytest.raises(SystemExit):
         L.run_stage0_pilot(out_dir=tmp_path / "scored")
+
+
+def test_positive_homogeneity_and_analytical_kkt_match():
+    """Eq. 1 is positively 1-homogeneous and Euler steady state matches active-set KKT."""
+    W = L.enumerate_connectivity_matrices()
+    M = L.enumerate_input_patterns()
+    cones = L.analyze_feasible_input_cones(n_steps=400)
+    both = cones["cone_pe_plus_mask"].any(axis=1) & cones["cone_pe_minus_mask"].any(axis=1)
+    assert int(both.sum()) > 0
+    c_idx = int(np.where(both)[0][0])
+    p_idx = int(np.where(cones["cone_pe_plus_mask"][c_idx])[0][0])
+
+    u1 = 1.0 * M[p_idx, 0] + 2.0 * M[p_idx, 1]
+    u3 = 3.0 * u1
+    r1 = L.simulate_motif_scalar_ref(W[c_idx], u1, dt_ms=1.0, n_steps=1500)
+    r3 = L.simulate_motif_scalar_ref(W[c_idx], u3, dt_ms=1.0, n_steps=1500)
+    assert np.allclose(r3, 3.0 * r1, rtol=1e-6, atol=1e-6)
+
+    ok, r_kkt = L.solve_active_set_steady_state(W[c_idx], u1)
+    assert ok
+    assert np.allclose(r1, r_kkt, rtol=1e-5, atol=1e-5)
+
+
+def test_cone_complete_is_subset_of_contrast_sweeps():
+    """Cone-complete connectivity count <= mild contrast <= extreme contrast."""
+    cones = L.analyze_feasible_input_cones(n_steps=400)
+    n_cone = cones["cone_complete"]["n_connectivity_with_both"]
+    n_mild = cones["mild_contrast"]["n_connectivity_with_both"]
+    n_ext = cones["extreme_contrast"]["n_connectivity_with_both"]
+    assert 0 < n_cone <= n_mild <= n_ext
+    assert cones["n_divergent_at_eq"] >= 0

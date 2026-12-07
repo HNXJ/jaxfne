@@ -16,3 +16,23 @@
 1. **Silent floor at `0.5 spikes/ms`:** Matches Mazzoni et al. (2015) L1107–1118 (no usable proxy at `0.5 spikes/ms`).
 2. **Poisson drive uniformity (`G2`):** At `1.5 spikes/ms` with uniform `amplitude=0.55` and no cortical OU noise, `E` cells fire (`active_fraction=0.80`) while `I` cells remain silent (`neg_GABA=0.000`). Differentiating `J_AMPA_th` (`0.55` E vs `0.95` I) and adding OU cortical noise (`tau=16 ms, sigma=0.25 mV`) is required before P3 scoring.
 3. **S-GT1 lag difference (`G3`):** Under `hagen2016_cell("L23E")` `kernel_lfp`, optimal AMPA lag is `0–1 ms` rather than Mazzoni's `6 ms` dendritic delay, explaining why lag-optimized `AMPA` (`0.962`) and `sum_abs_I` (`0.838` at `3.0 spikes/ms`) outperform fixed-lag `RWS` (`tau_AMPA=6 ms`) on S-GT1. Full P3 evaluation requires either the Dryad/LFPy 3D reference or a dendritic-lag calibration.
+
+## Held-Out Nested Current-to-Field Transfer Analysis (`M0 / M1 / M2`)
+
+Evaluated on a strictly disjoint held-out trajectory (`seed=99` after fitting on `seed=0`, `N_E=400, N_I=100`, `T=1.2 s`, `dt=0.2 ms`, `1.5 spikes/ms`, pilot bias `drive_e=0.0, drive_i=0.35 mV` giving `E ~0.03 Hz, I ~74.2 Hz`; `100 ms` burn-in + `50 ms` edge discard) under two **substitute cable benchmarks** (explicitly distinct from Mazzoni's 3D LFPy ground truth):
+
+- **S-GT1a (Standard Hagen `L23E` cable):** `cm=1.0 uF/cm^2`, `ra=150 ohm cm`, apical AMPA `0..280 um` vs somatic/basal GABA `300..max um`.
+- **S-GT1b (Distal-filtered cable sensitivity):** `cm=2.0 uF/cm^2`, `ra=600 ohm cm`, distal apical AMPA `0..120 um`.
+
+| Benchmark | Model | Held-out $R^2$ | NRMSE | Latency err (ms) | Gamma phase err (deg) | $\log_{10}$ PSD MAE (dec) | PSD corr |
+|---|---|---|---|---|---|---|---|
+| `S-GT1a` | `RWS` ($\alpha=1.65, \tau_A=6$) | `0.529` | `0.0369` | `0.233` | `9.78` | `0.416` | `0.961` |
+| `S-GT1a` | `M0` (instantaneous sum) | `0.531` | `0.0368` | `0.233` | `9.53` | `0.418` | `0.997` |
+| `S-GT1a` | `M1` (receptor amp + delay) | `0.531` | `0.0368` | `0.233` | `11.02` | `0.424` | `0.959` |
+| `S-GT1a` | `M2` (causal FIR kernels) | `0.985` | `0.0066` | `0.000` | `6.18` | `0.092` | `0.991` |
+| `S-GT1b` | `RWS` ($\alpha=1.65, \tau_A=6$) | `0.125` | `0.0252` | `0.067` | `39.58` | `1.216` | `0.795` |
+| `S-GT1b` | `M0` (instantaneous sum) | `0.134` | `0.0250` | `0.067` | `41.38` | `1.170` | `0.813` |
+| `S-GT1b` | `M1` (receptor amp + delay) | `0.515` | `0.0186` | `0.000` | `25.12` | `0.765` | `0.776` |
+| `S-GT1b` | `M2` (causal FIR kernels) | `0.815` | `0.0111` | `0.000` | `23.35` | `0.298` | `0.865` |
+
+**Scientific takeaway:** `M0` and `M1` can match slow/in-phase amplitude envelopes (`PSD corr = 0.81–0.997`), but because passive-cable transmembrane return currents act as band-pass/high-pass temporal filters of synaptic currents, `M0`/`M1` leave `0.42–1.17` decades of spectral MAE and `25–41 deg` gamma phase error under distal electrotonic filtering (`S-GT1b`). Compartment-specific temporal transfer kernels (`M2`) reduce spectral MAE to `0.09–0.30` decades and raise held-out $R^2$ to `0.815–0.985`.

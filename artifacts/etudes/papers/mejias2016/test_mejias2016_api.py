@@ -225,3 +225,77 @@ def test_build_rate_spec_and_pilot_smoke(tmp_path):
     assert (tmp_path / "rate_unscored" / "manifest.json").is_file()
     assert entry["engine"] == "core-rate-emitter"
     assert np.isfinite(entry["dai_10hz"]) and np.isfinite(entry["dai_40hz"])
+
+
+def test_linearized_transfer_psd_matches_core_rate_simulator():
+    """Analytical H(iw) PSD matches simulated jaxfne emitter='rate' Welch PSD in linear regime."""
+    from jaxfne import neuronal_tensor as nt
+    from jaxfne.analysis import rate_welch_psd
+
+    tau_e, tau_i = 8.0, 12.0
+    w_ee, w_ei, w_ie, w_ii = 0.4, 1.5, 1.5, 0.3
+    sigma = 0.01  # small noise -> linear regime around r0=1.0
+    tensor = nt.NeuronalTensor(
+        name="mejias-lin-check",
+        areas=[nt.Area(name="V1", layers=[nt.Layer(
+            name="L23", n_neurons=2,
+            neuron_types=[
+                nt.NeuronType.make("E", fraction=0.5, emitter="rate",
+                                   emitter_params={"tau_ms": tau_e, "transfer": "x_over_one_minus_exp",
+                                                   "gain": 1.0, "sigma": sigma, "r0": 1.0}),
+                nt.NeuronType.make("I", fraction=0.5, emitter="rate",
+                                   emitter_params={"tau_ms": tau_i, "transfer": "x_over_one_minus_exp",
+                                                   "gain": 1.0, "sigma": sigma, "r0": 1.0}),
+            ],
+        )])],
+        area_connections=[
+            nt.AreaConnection("V1", "L23", "E", "V1", "L23", "E", "AMPA",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ee), delay_ms=0.25, probability=1.0),
+            nt.AreaConnection("V1", "L23", "E", "V1", "L23", "I", "AMPA",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ie), delay_ms=0.25, probability=1.0),
+            nt.AreaConnection("V1", "L23", "I", "V1", "L23", "E", "GABA_A",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ei), delay_ms=0.25, probability=1.0),
+            nt.AreaConnection("V1", "L23", "I", "V1", "L23", "I", "GABA_A",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ii), delay_ms=0.25, probability=1.0),
+        ],
+    )
+    dt_ms = 0.25
+    T_ms = 8000.0
+    model = jtfne.construct(tensor, nt.RuntimeConfiguration(seed=0, duration_ms=T_ms, dt_ms=dt_ms, emitter="rate"))
+    sim = jtfne.Simulation(duration_ms=T_ms, dt_ms=dt_ms, seed=0,
+                           runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+    rates = np.asarray(model.simulate(sim).V_m, dtype=np.float64)[400:]  # drop initial transient
+    f_sim, p_sim = rate_welch_psd(rates[:, 0], dt_ms / 1000.0, win_s=1.0)
+    mask = (f_sim >= 2.0) & (f_sim <= 80.0)
+
+    W = np.array([[w_ee, -w_ei], [w_ie, -w_ii]], dtype=np.float64)
+    J_mat, B_mat = L.linearized_rate_system([tau_e, tau_i], W, gain_slope=0.5, sigma=sigma)
+    p_ana = L.transfer_psd(J_mat, B_mat, f_sim[mask])[:, 0]
+    corr = float(np.corrcoef(np.log10(p_sim[mask]), np.log10(p_ana))[0, 1])
+    ratio = float(np.median(p_sim[mask] / p_ana))
+    assert corr > 0.92, f"PSD shape corr too low: {corr}"
+    assert 0.5 < ratio < 2.0, f"PSD scale ratio off: {ratio}"
+
+
+def test_eigenmode_gamma_alpha_and_directional_asymmetry():
+    """L23 gamma (~40 Hz) and L56 alpha (~10 Hz) modes exist and FF/FB swap reverses DAI."""
+    sys_nom = L.build_mejias_linear_circuit(two_area=True)
+    eig = L.eigenmode_analysis(sys_nom["J"], sys_nom["labels"])
+    assert eig["stable"], "nominal linearized system must be stable"
+    freqs = [m["freq_hz"] for m in eig["modes"] if m["freq_hz"] > 1.0]
+    assert any(30.0 <= f <= 55.0 for f in freqs), f"expected L23 gamma mode, got {freqs}"
+    assert any(6.0 <= f <= 15.0 for f in freqs), f"expected L56 alpha mode, got {freqs}"
+
+    # Faster L23 tau raises gamma frequency monotonically
+    sys_fast = L.build_mejias_linear_circuit(two_area=False, tau_l23_ms=(2.5, 3.0))
+    f_fast = max(m["freq_hz"] for m in L.eigenmode_analysis(sys_fast["J"])["modes"])
+    f_nom = max(m["freq_hz"] for m in eig["modes"])
+    assert f_fast > f_nom
+
+    # Directional asymmetry: FF-dominated vs FB-reversed
+    f_eval = np.array([10.0, 40.0])
+    d_nom = L.directional_asymmetry_spectrum(sys_nom["J"], sys_nom["B"], f_eval, [0, 1, 2, 3], [4, 5, 6, 7])
+    sys_rev = L.build_mejias_linear_circuit(two_area=True, w_ff=0.05, w_fb_infra=0.9)
+    d_rev = L.directional_asymmetry_spectrum(sys_rev["J"], sys_rev["B"], f_eval, [0, 1, 2, 3], [4, 5, 6, 7])
+    assert d_nom[1] > 0.0 and d_rev[0] < 0.0
+    assert d_nom[1] > d_rev[1]

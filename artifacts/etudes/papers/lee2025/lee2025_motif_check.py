@@ -262,3 +262,118 @@ def run_stage0_pilot(
     }
     lane_kit.write_manifest(out, "manifest.json", manifest, sha=sha)
     return entry
+
+
+def solve_active_set_steady_state(w_mat: np.ndarray, ext_vec: np.ndarray) -> tuple[bool, np.ndarray]:
+    """Solve ``r = ReLU(W r + ext)`` analytically via active-set KKT check over ``2^4`` subsets.
+
+    Returns ``(found_stable_kkt, r_star)``. Checks every active subset ``A subset {0..3}``
+    for ``(I - W_AA) r_A = ext_A`` with ``r_A > 0`` and ``(W r + ext)_{A^c} <= 0``,
+    requiring spectral radius / max real eigenvalue of ``(W_AA - I)`` < 0 for stability.
+    """
+    W = np.asarray(w_mat, dtype=np.float64)
+    u = np.asarray(ext_vec, dtype=np.float64)
+    for mask in range(16):
+        act = [i for i in range(4) if (mask >> i) & 1]
+        inact = [i for i in range(4) if not ((mask >> i) & 1)]
+        r = np.zeros(4, dtype=np.float64)
+        if act:
+            sub = np.eye(len(act), dtype=np.float64) - W[np.ix_(act, act)]
+            if abs(float(np.linalg.det(sub))) < 1e-12:
+                continue
+            r_act = np.linalg.solve(sub, u[act])
+            if not bool(np.all(r_act > 1e-9)):
+                continue
+            evals = np.linalg.eigvals(W[np.ix_(act, act)] - np.eye(len(act)))
+            if not bool(np.all(evals.real < -1e-9)):
+                continue
+            r[act] = r_act
+        net = W @ r + u
+        if inact and not bool(np.all(net[inact] <= 1e-9)):
+            continue
+        return True, r
+    return False, np.zeros(4, dtype=np.float64)
+
+
+def analyze_feasible_input_cones(
+    *,
+    ratios_gt: tuple[float, ...] = (1.2, 1.5, 2.0, 4.0, 100.0),
+    zero_tol: float = 1e-4,
+    active_tol: float = 1e-3,
+    dt_ms: float = 1.0,
+    n_steps: int = 1000,
+) -> dict:
+    """Characterize feasible input cones ``rho = TD / BU`` via positive 1-homogeneity.
+
+    Because ``ReLU(c z) = c ReLU(z)`` for ``c > 0``, steady-state selectivity depends
+    only on the ratio ``rho = TD / BU`` (ray angle ``theta = arctan(rho)``).
+    Classifies ``(W, M)`` pairs across mild-to-extreme contrast ratios into:
+    - ``cone_complete``: ``r_E == 0`` at ``rho=1``, active across all tested ``rho > 1`` (or ``< 1``), silent on opposite side;
+    - ``contrast_dependent``: passes at extreme contrast (``rho=100`` / ``0.01``) but fails at mild contrast (``rho=1.2`` / ``1/1.2``);
+    - ``divergent_at_eq``: ``r_E`` fails to converge / blows up at ``BU == TD``.
+    """
+    W = enumerate_connectivity_matrices()
+    M = enumerate_input_patterns()
+
+    def _run_pair(bu: float, td: float) -> np.ndarray:
+        ext = (bu * M[:, 0, :] + td * M[:, 1, :])[None, :, :]
+        return simulate_motif_euler_batch(W, ext, dt_ms=dt_ms, n_steps=n_steps)[:, :, 0]
+
+    r_eq = _run_pair(1.0, 1.0)
+    finite_eq = np.isfinite(r_eq) & (r_eq < 1e4)
+    zero_eq = finite_eq & (r_eq <= zero_tol)
+
+    # Sweep TD/BU > 1 (PE+ candidates) and BU/TD > 1 (PE- candidates)
+    r_td_list = [_run_pair(1.0, float(rho)) for rho in ratios_gt]
+    r_bu_list = [_run_pair(float(rho), 1.0) for rho in ratios_gt]
+
+    # Mildest contrast (first ratio) vs extreme contrast (last ratio)
+    mild_pe_plus = (
+        zero_eq
+        & np.isfinite(r_td_list[0]) & (r_td_list[0] >= active_tol) & (r_td_list[0] < 1e4)
+        & np.isfinite(r_bu_list[0]) & (r_bu_list[0] <= zero_tol)
+    )
+    mild_pe_minus = (
+        zero_eq
+        & np.isfinite(r_bu_list[0]) & (r_bu_list[0] >= active_tol) & (r_bu_list[0] < 1e4)
+        & np.isfinite(r_td_list[0]) & (r_td_list[0] <= zero_tol)
+    )
+    ext_pe_plus = (
+        zero_eq
+        & np.isfinite(r_td_list[-1]) & (r_td_list[-1] >= active_tol) & (r_td_list[-1] < 1e4)
+        & np.isfinite(r_bu_list[-1]) & (r_bu_list[-1] <= zero_tol)
+    )
+    ext_pe_minus = (
+        zero_eq
+        & np.isfinite(r_bu_list[-1]) & (r_bu_list[-1] >= active_tol) & (r_bu_list[-1] < 1e4)
+        & np.isfinite(r_td_list[-1]) & (r_td_list[-1] <= zero_tol)
+    )
+
+    cone_pe_plus = zero_eq.copy()
+    cone_pe_minus = zero_eq.copy()
+    for rt, rb in zip(r_td_list, r_bu_list):
+        cone_pe_plus &= np.isfinite(rt) & (rt >= active_tol) & (rt < 1e4) & np.isfinite(rb) & (rb <= zero_tol)
+        cone_pe_minus &= np.isfinite(rb) & (rb >= active_tol) & (rb < 1e4) & np.isfinite(rt) & (rt <= zero_tol)
+
+    return {
+        "n_divergent_at_eq": int((~finite_eq).sum()),
+        "cone_complete": {
+            "n_pe_plus": int(cone_pe_plus.sum()),
+            "n_pe_minus": int(cone_pe_minus.sum()),
+            "n_connectivity_with_both": int((cone_pe_plus.any(axis=1) & cone_pe_minus.any(axis=1)).sum()),
+        },
+        "mild_contrast": {
+            "ratio": float(ratios_gt[0]),
+            "n_pe_plus": int(mild_pe_plus.sum()),
+            "n_pe_minus": int(mild_pe_minus.sum()),
+            "n_connectivity_with_both": int((mild_pe_plus.any(axis=1) & mild_pe_minus.any(axis=1)).sum()),
+        },
+        "extreme_contrast": {
+            "ratio": float(ratios_gt[-1]),
+            "n_pe_plus": int(ext_pe_plus.sum()),
+            "n_pe_minus": int(ext_pe_minus.sum()),
+            "n_connectivity_with_both": int((ext_pe_plus.any(axis=1) & ext_pe_minus.any(axis=1)).sum()),
+        },
+        "cone_pe_plus_mask": cone_pe_plus,
+        "cone_pe_minus_mask": cone_pe_minus,
+    }

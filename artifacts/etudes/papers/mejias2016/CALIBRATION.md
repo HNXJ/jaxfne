@@ -45,6 +45,21 @@ Measured values (observed): `n=8` units, all finite; `v1_l23_mean=0.8080`,
 `dai_10hz=0.01424`, `dai_40hz=0.04851` (uncalibrated weights under `G6`;
 exact Supplementary Methods weights remain unknown). Verdict: runs (no score, no band).
 
+## Linearized Eigenmode & Transfer-Function Analysis (`H(iw) = (iwI - J)^-1 B`)
+
+1. **Simulator validation (`test_linearized_transfer_psd_matches_core_rate_simulator`):** At small noise (`sigma=0.01`, `dt=0.25 ms`, `8.0 s`, `x_over_one_minus_exp` with `phi'(0)=0.5`), analytical `transfer_psd` matches simulated `jaxfne` `emitter="rate"` `rate_welch_psd` over `2–80 Hz` with `log10_psd_corr = 0.9486` and `median_ratio(sim/ana) = 0.9098`.
+2. **Mechanistic sensitivity (`build_mejias_linear_circuit`, `tau_L23=(3.5,4.0) ms`, `tau_L56=(14,16) ms`):**
+
+| Case | Stable | Max Re($\lambda$) ($\mathrm{s}^{-1}$) | Oscillatory eigenmodes (Hz) | `asym_10hz` | `asym_40hz` |
+|---|---|---|---|---|---|
+| `nominal_FF_FB` | `True` | `-52.09` | `7.55, 7.89` (`L56`), `30.06, 31.10` (`L23`) | `-0.692` | `+0.819` |
+| `zero_interlaminar` | `True` | `-51.79` | `7.66, 30.65` (unsplit) | `-0.692` | `+0.831` |
+| `strong_interlaminar` | `True` | `-53.32` | `7.56, 8.25, 29.58, 31.13` | `-0.673` | `+0.806` |
+| `weak_EI_loop` (`w_ei=0.8`) | `True` | `-50.87` | `1.98, 2.52, 7.45, 8.98` | `-0.081` | `+0.792` |
+| `fb_dominated` | `True` | `-52.13` | `7.60, 7.85, 30.18, 30.97` | `-0.993` | `-0.659` |
+
+**Mechanistic conclusion:** Local E–I loop gain (`w_ei`) and `tau` set the `L23` gamma (`~30–31 Hz`) vs `L56` alpha (`~7.6–7.9 Hz`) damped-focus eigenmodes; interlaminar coupling splits area modes without flipping directional asymmetry; laminar-specific FF (`L23E->L23E`) vs infra-weighted FB (`L56E->L56/L23`) sets `asym_40hz > 0` and `asym_10hz < 0`.
+
 ## Provenance
 
 - Code SHA: (fill; one SHA per output directory, enforced by
