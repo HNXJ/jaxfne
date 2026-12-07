@@ -299,6 +299,7 @@ def _non_default(name, default):
         "gaussian_drive": {"std_by_cell_type": {"E": 1.0}},
         "background_noise": {"rate_hz": 2.0, "amplitude": 1.0, "seed": 1},
         "surrogate": jtfne.SurrogateConfig(method="sigmoid_beta"),
+        "axial_source_mode": "i_ax_solved",
     }
     if name in table:
         return table[name]
@@ -466,9 +467,9 @@ def test_simulate_refusals_name_the_argument_and_family(label, act, needle):
 def test_adex_keys_refused_for_other_families(family):
     # Match the family-specific message: the generic "has no consumer" refusal
     # for unknown keys must not satisfy this test.
-    with pytest.raises(ValueError, match="construct reads it for family='adex' only"):
+    with pytest.raises(ValueError, match="construct reads it for family='adex' or 'adex2comp' only"):
         jtfne.Configuration().emitter(family=family, adex_decay="exp")
-    with pytest.raises(ValueError, match="construct reads it for family='adex' only"):
+    with pytest.raises(ValueError, match="construct reads it for family='adex' or 'adex2comp' only"):
         jtfne.Configuration().emitter(family=family, adex_step_order="brian2")
 
 

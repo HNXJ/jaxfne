@@ -1,6 +1,6 @@
 # `AdEx2Comp` Design & Interface Specification
 
-Status: `PHASE_A_QUALIFIED` (isolated branch `_temp_adex2comp_phase_a` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`) · Date: `2026-12-07`
+Status: `PHASE_B_QUALIFIED` (isolated branch `_temp_adex2comp_phase_a` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`; Phase B receipt: [adex2comp_phase_b_receipt.md](adex2comp/adex2comp_phase_b_receipt.md)) · Date: `2026-12-07`
 
 ---
 

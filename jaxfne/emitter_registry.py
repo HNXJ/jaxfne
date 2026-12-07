@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .emitters_adex import _PARAM_FIELDS as _ADEX_PARAM_FIELDS
+from .emitters_adex2comp import _ADEX2COMP_PARAM_FIELDS
 from .emitters_lif import _PARAM_FIELDS as _LIF_PARAM_FIELDS
 from .emitters_rate import _RATE_PARAM_FIELDS as _RATE_PARAM_FIELDS
 
@@ -107,6 +108,9 @@ def _register_builtin_emitters() -> None:
     register_emitter(EmitterDescriptor(name="lif", params=tuple(_LIF_PARAM_FIELDS)))
     register_emitter(EmitterDescriptor(name="glif"))
     register_emitter(EmitterDescriptor(name="adex", params=tuple(_ADEX_PARAM_FIELDS)))
+    register_emitter(
+        EmitterDescriptor(name="adex2comp", params=tuple(_ADEX2COMP_PARAM_FIELDS))
+    )
     register_emitter(EmitterDescriptor(name="rate", params=tuple(_RATE_PARAM_FIELDS)))
 
 

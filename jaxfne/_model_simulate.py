@@ -35,6 +35,7 @@ from .emitters import (
 )
 from .emitters_homeostatic_ei import HomeostaticEIParams, simulate_homeostatic_ei
 from .emitters_adex import AdExParams, simulate_adex
+from .emitters_adex2comp import AdEx2CompParams, simulate_adex2comp, simulate_adex2comp_hdp_registered
 from .emitters_hh import HHParams
 from .emitters_lif import LIFNetworkParams
 from .emitters_rate import RateNetworkParams
@@ -375,6 +376,7 @@ def _refuse_gaussian_drive_family(self: "Model", sim: Simulation) -> None:
         return
     route = {
         AdExParams: "adex",
+        AdEx2CompParams: "adex2comp",
         HHParams: "hh",
         LIFNetworkParams: "lif",
         RateNetworkParams: "rate",
@@ -1835,9 +1837,19 @@ def simulate(
     if continuation is not None or return_state:
         _refuse_surrogate(runtime_cfg, "the continuation path")
 
+    if getattr(sim, "axial_source_mode", None) is not None and not isinstance(
+        self.params["emitter"], AdEx2CompParams
+    ):
+        raise ValueError(
+            "Simulation.axial_source_mode is realized only on emitter family 'adex2comp'; "
+            f"got {type(self.params['emitter']).__name__}"
+        )
     if isinstance(self.params["emitter"], AdExParams):
         _refuse_adex_inputs(self, sim, paradigm, continuation, return_state)
         return _simulate_adex(self, sim, runtime_cfg)
+    if isinstance(self.params["emitter"], AdEx2CompParams):
+        _refuse_adex2comp_inputs(self, sim, paradigm, continuation, return_state)
+        return _simulate_adex2comp(self, sim, runtime_cfg)
     _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
 
     if isinstance(self.params["emitter"], HHParams):
@@ -2766,6 +2778,148 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         field=None,
         metadata=metadata,
         q=out.get("q"),
+    )
+
+
+def _refuse_adex2comp_inputs(
+    self: "Model",
+    sim: Simulation,
+    paradigm: Any,
+    continuation: Any,
+    return_state: bool,
+) -> None:
+    """Refuse simulation inputs not realized on the ``adex2comp`` route."""
+    from ._construct_adex2comp import refuse_adex2comp_simulation
+
+    refuse_adex2comp_simulation(sim, self.cfg)
+    if paradigm is not None:
+        raise ValueError("Simulation(paradigm=...) is not realized on emitter family 'adex2comp'")
+    if continuation is not None or return_state:
+        raise ValueError("simulate(continuation=..., return_state=...) is not realized on emitter family 'adex2comp'")
+    if getattr(sim, "ablation", None) is not None:
+        raise ValueError("Simulation.ablation is not realized on emitter family 'adex2comp'")
+
+
+def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -> Signals:
+    """The ``adex2comp`` emitter family's ``simulate()`` path."""
+    from ._construct_adex2comp import adex2comp_external_drive_kwargs, adex2comp_kernel_args
+    from .hdp_rule import is_registered_hdp_rule, list_registered_hdp_rules
+
+    dtype = runtime_cfg.jnp_compute_dtype
+    kwargs = adex2comp_kernel_args(self, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
+    drive_kwargs = adex2comp_external_drive_kwargs(self, sim)
+
+    hdp_on = bool(getattr(runtime_cfg, "enable_hdp", False))
+    hp = dict(runtime_cfg.hdp_params or {})
+    hdp_rule_name: str | None = None
+    if not hdp_on:
+        _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route="adex2comp")
+        out = simulate_adex2comp(
+            **kwargs,
+            **drive_kwargs,
+            n_steps=sim.n_steps,
+            dt_ms=sim.dt_ms,
+            record_v=True,
+            edge_delivery=("event" if str(getattr(runtime_cfg, "edge_delivery", "ring")) == "event" else "all_edges"),
+        )
+    else:
+        if str(getattr(runtime_cfg, "edge_delivery", "ring")) == "event":
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
+                "edge_delivery='event'"
+            )
+        if "ext_delay_steps" in drive_kwargs and int(drive_kwargs["ext_delay_steps"]) == 0:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
+                "same-step poisson_drive (ext_delay_steps=0 / same_step=True)"
+            )
+        refused_hp = sorted(set(hp) - _ADEX_HDP_CONSUMED_KEYS, key=repr)
+        if refused_hp:
+            raise ValueError(
+                f"hdp_params keys {refused_hp} are not consumed on emitter family 'adex2comp' "
+                f"(consumed: {sorted(_ADEX_HDP_CONSUMED_KEYS)}); leave them unset"
+            )
+        raw_rule = hp.get("hdp_rule")
+        if not is_registered_hdp_rule(raw_rule):
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' needs a "
+                f"registered hdp_rule; got hdp_rule={raw_rule!r} (registered: "
+                f"{list(list_registered_hdp_rules())})"
+            )
+        hdp_rule_name = str(raw_rule)
+        out = simulate_adex2comp_hdp_registered(
+            **kwargs,
+            **drive_kwargs,
+            n_steps=sim.n_steps,
+            dt_ms=sim.dt_ms,
+            record_v=True,
+            hdp_rule=hdp_rule_name,
+            hdp_rule_params=hp.get("hdp_rule_params", {}),
+            plasticity_mask=hp.get("plasticity_mask"),
+            seed=sim.seed,
+        )
+
+    time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
+    static = self.static["adex2comp"]
+    axial_mode = getattr(sim, "axial_source_mode", None)
+    sources = None
+    if axial_mode == "i_ax_solved":
+        sources = out["I_ax_solved_pA"].astype(runtime_cfg.jnp_dtype)
+    elif axial_mode == "i_ax_active":
+        sources = out["I_ax_active_pA"].astype(runtime_cfg.jnp_dtype)
+
+    metadata: dict[str, Any] = {
+        "config_hash": config_hash(self.cfg),
+        "emitter_family": "adex2comp",
+        "step_order": kwargs["step_order"],
+        "decay": kwargs["decay"],
+        "n_edges": int(static["pre"].shape[0]),
+        "edge_seed": int(static["edge_seed"]),
+        "duration_ms": float(sim.duration_ms),
+        "dt_ms": float(sim.dt_ms),
+        "n_steps": int(sim.n_steps),
+        "runtime": runtime_cfg.runtime_report(effective_jit=False),
+        "recurrent_backend": "edge_list",
+        "physical_amplitude_calibrated": False,
+        "network": static["network"],
+        "receptors": list(static["receptor_names"]),
+        "rules": [name for name, _, _ in static["rules"]],
+        "neuron_metadata": static.get("neuron_metadata"),
+        "not_recorded": ["field"] if sources is not None else ["sources", "field"],
+    }
+    if axial_mode is not None:
+        metadata["source_contract"] = {
+            "mode": axial_mode,
+            "units": "pA",
+            "sign": "positive_dendrite_to_soma",
+        }
+    if hdp_rule_name is not None:
+        metadata["hdp_rule"] = hdp_rule_name
+        metadata["hdp_rule_registered"] = True
+        object.__setattr__(
+            self,
+            "_last_hdp_diag",
+            {
+                "H_final": _np_host.asarray(out["H_final"], dtype=float),
+                "w_final": _np_host.asarray(out["w_final_nS"], dtype=float),
+                "aux_final": _np_host.asarray(out["aux_final"], dtype=float),
+                "b_final": _np_host.asarray(out["b_final"], dtype=float),
+                "H_trace": out.get("H_trace"),
+                "w_trace": out.get("w_trace_nS"),
+            },
+        )
+    return Signals(
+        time_ms=time_ms,
+        V_m=out["V_s_mV"].astype(runtime_cfg.jnp_dtype),
+        spikes=out["spikes"],
+        sources=sources,
+        field=None,
+        metadata=metadata,
+        V_d=out["V_d_mV"].astype(runtime_cfg.jnp_dtype),
+        I_ax_solved=out["I_ax_solved_pA"].astype(runtime_cfg.jnp_dtype),
+        I_ax_raw=out["I_ax_raw_pA"].astype(runtime_cfg.jnp_dtype),
+        I_ax_active=out["I_ax_active_pA"].astype(runtime_cfg.jnp_dtype),
+        I_reset=out["I_reset_pA"].astype(runtime_cfg.jnp_dtype),
     )
 
 

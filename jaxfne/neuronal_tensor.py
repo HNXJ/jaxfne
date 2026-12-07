@@ -91,7 +91,7 @@ INHIBITORY_MECHANISMS = frozenset({"GABA_A", "GABA_B"})
 #: resolving to it is refused here rather than failing late inside
 #: construct with an explicitly-declared-but-unbuilt emitter. Declared
 #: dynamics always equal executed dynamics ((h, y) = f(x, h')).
-ROUTABLE_TENSOR_EMITTER_FAMILIES = frozenset({"izhikevich", "lif", "adex", "rate"})
+ROUTABLE_TENSOR_EMITTER_FAMILIES = frozenset({"izhikevich", "lif", "adex", "adex2comp", "rate"})
 
 #: Length units accepted for geometry-derived delays
 #: (:attr:`InterConnection.length_unit` / :attr:`AreaConnection.length_unit`).
@@ -665,6 +665,7 @@ class InterConnection:
     # form: R winners resolve per retinotopic position inside the step in the
     # declared depth visit order; delay 0 means "resolved inside the step".
     local_inhibition: "dict | None" = None
+    target_compartment: "str | None" = None
 
     def __post_init__(self) -> None:
         if self.delay_ms is not None:
@@ -729,6 +730,11 @@ class InterConnection:
             self, "local_inhibition",
             validate_local_inhibition(self.local_inhibition, label="InterConnection"),
         )
+        if self.target_compartment is not None and self.target_compartment not in ("soma", "dendrite"):
+            raise ValueError(
+                f"InterConnection target_compartment must be None, 'soma', or 'dendrite'; "
+                f"got {self.target_compartment!r}"
+            )
         if self.footprint is not None and self.max_in_degree is not None:
             raise ValueError(
                 "InterConnection declares both footprint="
@@ -942,6 +948,7 @@ class AreaConnection:
     # Same-step local inhibition (None = undeclared). Same semantics as
     # InterConnection.local_inhibition: the ruled B3 intra-step fixed point.
     local_inhibition: "dict | None" = None
+    target_compartment: "str | None" = None
     # Per-rule Gaussian delay spread in ms (None = undeclared = one constant
     # delay per rule). When set, the mechanism-aware compiler draws one delay
     # per edge around ``delay_ms`` and folds sub-zero draws at zero (positive
@@ -949,9 +956,16 @@ class AreaConnection:
     # ``conduction_velocity_m_per_s``. No consumer exists on the conductance
     # (adex) route, so a declared value there is refused.
     delay_std_ms: "float | None" = None
+    target_compartment: "str | None" = None
 
     def __post_init__(self) -> None:
         import math as _math
+
+        if self.target_compartment is not None and self.target_compartment not in ("soma", "dendrite"):
+            raise ValueError(
+                f"AreaConnection target_compartment must be None, 'soma', or 'dendrite'; "
+                f"got {self.target_compartment!r}"
+            )
 
         if self.delay_ms is not None:
             try:
@@ -1470,6 +1484,7 @@ _CONNECTION_DEFAULTS_056 = {
     "footprint": None,
     "weight_sharing": None,
     "local_inhibition": None,
+    "target_compartment": None,
     "delay_std_ms": None,
 }
 
@@ -2106,6 +2121,22 @@ def _construct_neuronal_tensor_impl(
             adex_step_order=adex_step_order,
             param_overrides=overrides,
         )
+    if family == "adex2comp":
+        if n_contacts != 16:
+            raise ValueError(
+                f"n_contacts={n_contacts!r} is not consumed on the adex2comp tensor route "
+                "(no laminar probe readout there); leave the default"
+            )
+        return _construct_adex2comp_tensor_impl(
+            tensor,
+            seed=seed,
+            duration_ms=duration_ms,
+            dt_ms=dt_ms,
+            dtype=dtype,
+            adex_decay=adex_decay,
+            adex_step_order=adex_step_order,
+            param_overrides=overrides,
+        )
     if family == "rate":
         from ._construct_rate import construct_rate_tensor_model
 
@@ -2713,6 +2744,61 @@ def _construct_adex_tensor_impl(
     )
     return _apply_velocity_delays_adex(model, tensor, updated_rows)
 
+
+def _construct_adex2comp_tensor_impl(
+    tensor: NeuronalTensor,
+    *,
+    seed: int = 0,
+    duration_ms: float = 1000.0,
+    dt_ms: float = 0.1,
+    dtype: str = "float32",
+    adex_decay: str = "exp",
+    adex_step_order: str = "default",
+    param_overrides: "Mapping[tuple[str, str, str], Mapping[str, float]] | None" = None,
+) -> Model:
+    """Build a two-compartment conductance (``adex2comp``) model from a tensor."""
+    from ._construct_adex2comp import construct_adex2comp_model
+    from ._construct_population import _neuron_population_from_config
+
+    harvest_tensor, restore = _adex_harvest_tensor(tensor)
+    harvest_cfg = neuronal_tensor_to_configuration(
+        harvest_tensor,
+        seed=seed,
+        duration_ms=duration_ms,
+        dt_ms=dt_ms,
+        emitter="izhikevich",
+        dtype=dtype,
+        _skip_emitter_resolution=True,
+    )
+    _, harvested_positions, geometry_meta, _ = _neuron_population_from_config(
+        harvest_cfg, dtype=dtype
+    )
+    rows = geometry_meta["neuron_rows"]
+    if restore:
+        rows = [
+            dict(row, cell_type=restore.get(str(row["cell_type"]), str(row["cell_type"])))
+            for row in rows
+        ]
+    posed, updated_rows = _pose_positions_and_rows(harvested_positions, rows, tensor)
+    adex2comp_cfg = neuronal_tensor_to_adex2comp_configuration(
+        tensor,
+        seed=seed,
+        duration_ms=duration_ms,
+        dt_ms=dt_ms,
+        dtype=dtype,
+        adex_decay=adex_decay,
+        adex_step_order=adex_step_order,
+        positions=posed,
+        rows=updated_rows,
+    )
+    model = construct_adex2comp_model(
+        adex2comp_cfg,
+        neuron_rows=updated_rows,
+        positions=posed,
+        param_overrides=param_overrides,
+    )
+    return _apply_velocity_delays_adex(model, tensor, updated_rows)
+
 def _pose_positions_and_rows(
     positions: "jax.Array", rows: Sequence[dict], tensor: NeuronalTensor
 ) -> "tuple[jax.Array, list[dict]]":
@@ -2826,7 +2912,8 @@ def _apply_velocity_delays_adex(model: Model, tensor: NeuronalTensor, rows: Sequ
     """
     import numpy as np
 
-    st = model.static.get("adex")
+    st_key = "adex" if "adex" in model.static else "adex2comp"
+    st = model.static.get(st_key)
     if st is None:
         return model
     positions = np.asarray(model.params["positions"], dtype=np.float64)
@@ -2840,7 +2927,7 @@ def _apply_velocity_delays_adex(model: Model, tensor: NeuronalTensor, rows: Sequ
         for edge_idx, ms in delays.items():
             delay_ms[edge_idx] = ms
     new_static = dict(model.static)
-    new_static["adex"] = dict(st, delay_ms=delay_ms)
+    new_static[st_key] = dict(st, delay_ms=delay_ms)
     return replace(model, static=new_static)
 
 
@@ -3280,6 +3367,7 @@ def _wire_adex_connection(
     total_n: int,
     declared_mechanisms: dict[tuple[str, float, float], str],
     velocity_delay_ms: "float | None" = None,
+    allow_target_compartment: bool = False,
 ) -> Configuration:
     """Declare one adex-route edge rule for an Inter/AreaConnection.
 
@@ -3426,6 +3514,14 @@ def _wire_adex_connection(
         # Validated at declaration; None leaves the rule without the key
         # (the compiler default).
         wire_kw["sampling"] = conn_sampling
+    tc = getattr(conn, "target_compartment", None)
+    if tc is not None:
+        if not allow_target_compartment:
+            raise ValueError(
+                f"{label} declares target_compartment={tc!r}; compartmental routing "
+                "is realized on emitter family 'adex2comp' only; leave target_compartment=None"
+            )
+        wire_kw["target_compartment"] = tc
     return_cfg = cfg.connections(
         name=rule_name,
         source={
@@ -3851,6 +3947,11 @@ def neuronal_tensor_to_configuration(
                     "consumer (only None is admitted) — local inhibition executes on "
                     "the lif route only; leave local_inhibition undeclared there"
                 )
+            if getattr(_conn, "target_compartment", None) is not None:
+                raise ValueError(
+                    f"{_lbl} declares target_compartment={getattr(_conn, 'target_compartment')!r}; "
+                    "compartmental routing is realized on emitter family 'adex2comp' only"
+                )
 
     if _skip_emitter_resolution:
         family = emitter
@@ -3866,6 +3967,12 @@ def neuronal_tensor_to_configuration(
             raise ValueError(
                 "tensor resolves to emitter 'adex'; the conductance route is "
                 "built by neuronal_tensor_to_adex_configuration, not this "
+                "current-based bridge"
+            )
+        if family == "adex2comp":
+            raise ValueError(
+                "tensor resolves to emitter 'adex2comp'; the two-compartment conductance route is "
+                "built by neuronal_tensor_to_adex2comp_configuration, not this "
                 "current-based bridge"
             )
 
@@ -4278,5 +4385,183 @@ def neuronal_tensor_to_adex_configuration(
             total_n=total_n,
             declared_mechanisms=declared_mechanisms,
             velocity_delay_ms=velocity_median.get(id(ac)),
+        )
+    return cfg
+
+
+def neuronal_tensor_to_adex2comp_configuration(
+    tensor: NeuronalTensor,
+    *,
+    seed: int = 0,
+    duration_ms: float = 1000.0,
+    dt_ms: float = 0.1,
+    dtype: str = "float32",
+    adex_decay: str = "exp",
+    adex_step_order: str = "default",
+    positions: Any = None,
+    rows: "Sequence[dict] | None" = None,
+) -> Configuration:
+    """Bridge a :class:`NeuronalTensor` into the two-compartment ``adex2comp`` route."""
+    from .emitters_adex import _DECAYS as _ADEX_DECAYS
+    from .emitters_adex import _STEP_ORDERS as _ADEX_STEP_ORDERS
+
+    if not tensor.areas:
+        raise ValueError("NeuronalTensor must declare at least one area to bridge")
+    if tensor.trained_w0 is not None:
+        raise ValueError(
+            f"tensor {tensor.name!r} carries trained W0 (origin='trained'): "
+            "neuronal_tensor_to_adex2comp_configuration builds the declared circuit only"
+        )
+    _refuse_mixed_pose_specification(tensor)
+    if tensor.connectivity_mode == "unspecified":
+        raise ValueError(
+            "tensor connectivity_mode is 'unspecified' (no declared connections); "
+            "declare inter_connections/area_connections for the adex2comp route"
+        )
+    family, _ = _resolve_tensor_emitter_family(tensor, "adex2comp")
+    if family != "adex2comp":
+        raise ValueError(f"tensor resolves to emitter {family!r}, not 'adex2comp'")
+    triple_drives: list[dict[str, object]] = []
+    for area in tensor.areas:
+        for layer in area.layers:
+            for ntype in layer.neuron_types:
+                if ntype.drive is not None:
+                    triple_drives.append(
+                        {
+                            "area": area.name,
+                            "layer": layer.name,
+                            "cell_type": ntype.name,
+                            "drive": float(ntype.drive),
+                        }
+                    )
+    if adex_decay not in _ADEX_DECAYS:
+        raise ValueError(
+            f"adex_decay must be one of {list(_ADEX_DECAYS)}; got {adex_decay!r}"
+        )
+    if adex_step_order not in _ADEX_STEP_ORDERS:
+        raise ValueError(
+            f"adex_step_order must be one of {list(_ADEX_STEP_ORDERS)}; got {adex_step_order!r}"
+        )
+    if (positions is None) != (rows is None):
+        raise ValueError(
+            "positions and rows come as a harvested pair; pass both or neither"
+        )
+    if rows is None:
+        harvest_tensor, restore = _adex_harvest_tensor(tensor)
+        harvest_cfg = neuronal_tensor_to_configuration(
+            harvest_tensor,
+            seed=seed,
+            duration_ms=duration_ms,
+            dt_ms=dt_ms,
+            emitter="izhikevich",
+            dtype=dtype,
+            _skip_emitter_resolution=True,
+        )
+        from ._construct_population import _neuron_population_from_config
+
+        _, positions, geometry_meta, _ = _neuron_population_from_config(
+            harvest_cfg, dtype=dtype
+        )
+        rows = geometry_meta["neuron_rows"]
+        if restore:
+            rows = [
+                dict(
+                    row,
+                    cell_type=restore.get(str(row["cell_type"]), str(row["cell_type"])),
+                )
+                for row in rows
+            ]
+        positions, rows = _pose_positions_and_rows(positions, rows, tensor)
+    rows = list(rows)
+    if not rows:
+        raise ValueError("adex2comp tensor bridge harvested no neurons")
+    total_n = len(rows)
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[str(row["cell_type"])] = counts.get(str(row["cell_type"]), 0) + 1
+    fractions = {name: count / total_n for name, count in counts.items()}
+
+    cfg = Configuration().runtime(
+        seed=seed, duration_ms=duration_ms, dt_ms=dt_ms, dtype=dtype
+    )
+    cfg = cfg.network(name=tensor.name, n=total_n, cell_types=fractions)
+    cfg = cfg.emitter(family="adex2comp", adex_decay=adex_decay, adex_step_order=adex_step_order)
+    if triple_drives:
+        cfg = cfg.update_metadata(tensor_triple_drive=triple_drives)
+
+    velocity_median: dict[int, float] = {}
+    velocity_conns = [
+        (conn, source_area, target_area)
+        for area in tensor.areas
+        for conn in area.inter_connections
+        for source_area, target_area in [(area.name, area.name)]
+    ] + [
+        (ac, ac.source_area, ac.target_area) for ac in tensor.area_connections
+    ]
+    velocity_conns = [(c, s, t) for c, s, t in velocity_conns
+                      if c.conduction_velocity_m_per_s is not None]
+    if velocity_conns:
+        import numpy as _np
+
+        xyz_all = _np.asarray(positions, dtype=_np.float64).reshape(total_n, 3)
+        for conn, source_area, target_area in velocity_conns:
+            pre_sel = [
+                i for i, r in enumerate(rows)
+                if str(r["area"]) == source_area
+                and str(r["layer"]) == conn.source_layer
+                and str(r["cell_type"]) == conn.source_neuron_type
+            ]
+            post_sel = [
+                i for i, r in enumerate(rows)
+                if str(r["area"]) == target_area
+                and str(r["layer"]) == conn.target_layer
+                and str(r["cell_type"]) == conn.target_neuron_type
+            ]
+            dists = [
+                float(_np.linalg.norm(xyz_all[a] - xyz_all[b]))
+                for a in pre_sel for b in post_sel
+                if rows[a]["neuron_id"] != rows[b]["neuron_id"]
+            ]
+            if not dists:
+                raise ValueError(
+                    f"{_connection_label(conn, source_area, target_area)} declares "
+                    "conduction_velocity_m_per_s="
+                    f"{float(conn.conduction_velocity_m_per_s)!r} but selects no "
+                    "compiled pair; a velocity connection needs at least one pair"
+                )
+            dists.sort()
+            median_mm = dists[len(dists) // 2] if len(dists) % 2 else (
+                0.5 * (dists[len(dists) // 2 - 1] + dists[len(dists) // 2])
+            )
+            velocity_median[id(conn)] = (
+                median_mm * _MM_PER_LENGTH_UNIT[conn.length_unit]
+                / float(conn.conduction_velocity_m_per_s)
+            )
+
+    declared_mechanisms: dict[tuple[str, float, float], str] = {}
+    for area in tensor.areas:
+        for idx, ic in enumerate(area.inter_connections):
+            cfg = _wire_adex_connection(
+                cfg,
+                ic,
+                rule_name=f"interconn_{area.name}_{idx}",
+                source_area=area.name,
+                target_area=area.name,
+                total_n=total_n,
+                declared_mechanisms=declared_mechanisms,
+                velocity_delay_ms=velocity_median.get(id(ic)),
+                allow_target_compartment=True,
+            )
+    for idx, ac in enumerate(tensor.area_connections):
+        cfg = _wire_adex_connection(
+            cfg,
+            ac,
+            rule_name=f"areaconn_{idx}",
+            source_area=ac.source_area,
+            target_area=ac.target_area,
+            total_n=total_n,
+            declared_mechanisms=declared_mechanisms,
+            velocity_delay_ms=velocity_median.get(id(ac)),
+            allow_target_compartment=True,
         )
     return cfg

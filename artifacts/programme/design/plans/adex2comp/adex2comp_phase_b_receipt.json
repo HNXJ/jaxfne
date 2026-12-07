@@ -1,0 +1,92 @@
+{
+  "schema": "jaxfne.adex2comp_phase_b_receipt.v1",
+  "status": "phase_b_qualified_isolated_branch",
+  "baseline_sha": "f2c535506ab75f845984e6860ba7460be7e79452",
+  "phase_a_sha": "db690e40ed9d711db8f0458b5a89bb02d0b42cba",
+  "branch": "_temp_adex2comp_phase_a",
+  "canonical_runtime_coordination": {
+    "supersedes_isolated_worktree": "/mnt/d/repos/_work/_temp_jaxfne_adex2comp",
+    "superseded_branch": "_temp_cl1_adex2comp",
+    "superseded_sha": "c572d5b757e073af628f590f73fae6a4616697fc",
+    "consumer_targets": ["jomission_cl1_t2", "ocma_1"],
+    "single_canonical_runtime": true,
+    "preserved_cl1_t2_entrypoints": [
+      "jaxfne.emitters_adex2comp.adex2comp_step",
+      "jaxfne.emitters_adex2comp.simulate_adex2comp",
+      "jaxfne.emitters_adex2comp.simulate_adex2comp_hdp_registered"
+    ]
+  },
+  "unit_audit": {
+    "capacitance_times_voltage": "pF * mV = pA * ms = fC = 1e-3 pC",
+    "current_times_second": "pA * s = pC"
+  },
+  "measurements_float64": {
+    "pure_axial_charge_conservation_err_fC": 0.0,
+    "kcl_sum_residual_pA": 1.858779796748422e-11,
+    "kcl_im_s_vs_i_ax_err_pA": 1.7564616427989677e-11,
+    "network_o_1_over_gc_err_mV": 0.0001983642578125,
+    "jax_grad_vs_fd_rtol": 4.5685581954197264e-08,
+    "vmap_vs_serial_max_err_mV": 7.105427357601002e-14,
+    "hdp_ephaptic_alpha0_max_err_mV": 0.0,
+    "jomission_cl1_t2_1s_smoke_n400": {
+      "wall_s": 2.244319066987373,
+      "total_spikes": 18481,
+      "v_s_mean_shape": [10000, 2],
+      "i_ax_solved_sum_shape": [10000, 2]
+    }
+  },
+  "benchmarks_n4000_e80000_t1s": {
+    "cpu": {
+      "device": "cpu:0",
+      "spikes_only_adex_median_s": 9.5439,
+      "spikes_only_adex2comp_median_s": 13.7962,
+      "spikes_only_ratio": 1.446,
+      "adex2comp_group_masks_streaming_median_s": 23.7074,
+      "record_v_adex_median_s": 24.6447,
+      "record_v_adex2comp_median_s": 29.6737,
+      "record_v_ratio": 1.204,
+      "peak_rss_mb": 7179.12
+    },
+    "gpu": {
+      "device": "cuda:0 (NVIDIA RTX A4000)",
+      "spikes_only_adex_median_s": 3.0828,
+      "spikes_only_adex2comp_median_s": 3.5081,
+      "spikes_only_ratio": 1.138,
+      "adex2comp_group_masks_streaming_median_s": 4.1383,
+      "record_v_adex_median_s": 3.4679,
+      "record_v_adex2comp_median_s": 3.8093,
+      "record_v_ratio": 1.098,
+      "peak_gpu_bytes_in_use": 1359885568,
+      "gpu_bytes_limit": 12561940480,
+      "peak_rss_mb": 7179.12
+    }
+  },
+  "verification": {
+    "targeted_adex2comp_and_adex_hdp": "263 passed (test_adex2comp_route.py, test_emitters_adex2comp.py, test_adex_route.py, test_hdp_rules_ephaptic.py)",
+    "hyx_doctrine": "44 passed (test_hyx_doctrine.py)",
+    "broad_gate": {
+      "passed": 8996,
+      "skipped": 53,
+      "fixed_hash_pin_reverification": "58 passed (test_readme_atlas_pin.py, test_balanced_preset_acceptance.py, test_w0_provenance_t25.py, test_jdna_area_rules_055.py, test_adex2comp_route.py)",
+      "preexisting_baseline_failure": "tests/test_artifacts_tree_degree.py::test_no_folder_exceeds_seven_direct_folders_or_files (verified identical on baseline dev@f2c53550: 1 failed, 2 passed)"
+    }
+  },
+  "preserved_holds": {
+    "untouched_files": [
+      "jaxfne/emitters_adex.py",
+      "jaxfne/__init__.py",
+      "jaxfne/public_surface.py",
+      "PREREG_P3.md",
+      "record_hashes.json"
+    ],
+    "programme_holds": [
+      "G-0 manuscript frozen",
+      "v0.5.14 release-cycle stop",
+      "Paper #4 hold",
+      "main branch untouched",
+      "dev@f2c53550 untouched",
+      "Tier 2 scientific execution hold",
+      "no Ca/bAP expansion"
+    ]
+  }
+}

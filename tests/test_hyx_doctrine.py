@@ -60,25 +60,48 @@ def _single_area_tensor(types, connections, n_neurons=6, name="hyx"):
     )
 
 
+def _with_adex2comp_params(tensor):
+    from dataclasses import replace
+
+    areas = []
+    for area in tensor.areas:
+        layers = []
+        for layer in area.layers:
+            nts = [
+                replace(nt_i, emitter="adex2comp", emitter_params={"alpha_soma": 0.5, "g_c_nS": 10.0})
+                if nt_i.emitter is None and nt_i.emitter_params is None
+                else nt_i
+                for nt_i in layer.neuron_types
+            ]
+            layers.append(replace(layer, neuron_types=nts))
+        area_kwargs = {"layers": layers}
+        if area.connectivity_mode == "unspecified":
+            area_kwargs["inter_connections"] = nt._UNSPECIFIED_CONNECTIONS
+        areas.append(replace(area, **area_kwargs))
+    return replace(tensor, areas=areas)
+
+
 def _construct(tensor, emitter="izhikevich"):
+    if emitter == "adex2comp":
+        tensor = _with_adex2comp_params(tensor)
     runtime = nt.RuntimeConfiguration(
-        seed=0, duration_ms=ADEX_DUR_MS if emitter == "adex" else DUR_MS,
+        seed=0, duration_ms=ADEX_DUR_MS if emitter in ("adex", "adex2comp") else DUR_MS,
         dt_ms=DT_MS, emitter=emitter)
     return jtfne.construct(tensor, runtime)
 
 
 def _simulate(model, emitter):
     """Run a tensor-built model to signals on either routed family."""
-    if emitter == "adex":
+    if emitter in ("adex", "adex2comp"):
         return jtfne.simulate(
             model, duration_ms=ADEX_DUR_MS, dt_ms=DT_MS,
             runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
     return jtfne.simulate(model)
 
 
-def _adex_poisson_drive(model, rate_hz=200.0, weight_nS=2.0):
+def _adex_poisson_drive(model, rate_hz=200.0, weight_nS=2.0, key="adex"):
     """A tensor-path poisson drive against the model's own declared receptor."""
-    (mech,) = model.static["adex"]["receptor_names"]
+    (mech,) = model.static[key]["receptor_names"]
     return {
         "n_sources": 4, "rate_hz": rate_hz, "weight_nS": weight_nS,
         "mechanism": mech, "target_cell_types": ["E"],
@@ -88,10 +111,10 @@ def _adex_poisson_drive(model, rate_hz=200.0, weight_nS=2.0):
 
 def _drive_simulate(model, emitter):
     """A spiking run on either family (drives differ; the claim does not)."""
-    if emitter == "adex":
+    if emitter in ("adex", "adex2comp"):
         return model.simulate(jtfne.Simulation(
             duration_ms=ADEX_DUR_MS, dt_ms=DT_MS,
-            poisson_drive=_adex_poisson_drive(model),
+            poisson_drive=_adex_poisson_drive(model, key=emitter),
             runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list")))
     if emitter == "lif":
         # A direct Model.simulate call carries no cfg-metadata inheritance,
@@ -129,22 +152,27 @@ def test_declared_drive_is_the_executed_drive(emitter):
     tensor = _single_area_tensor(
         [_nt("E", drive=9.0), _nt("PV")], [_ee_conn()])
     model = _construct(tensor, emitter=emitter)
-    if emitter == "adex":
+    if emitter in ("adex", "adex2comp"):
         # One declared drive unit reads as one pA of constant external
         # current on every neuron of exactly that triple; undeclared
         # triples carry none.
         rows = model.static["neuron_metadata"]
-        got = np.asarray(model.static["adex"]["triple_drive_pA"], dtype=float)
+        got = np.asarray(model.static[emitter]["triple_drive_pA"], dtype=float)
         assert got.shape == (len(rows),)
         for value, row in zip(got.tolist(), rows):
             assert value == pytest.approx(9.0 if row["cell_type"] == "E" else 0.0)
-        from jaxfne._construct_adex import adex_kernel_args
+        if emitter == "adex":
+            from jaxfne._construct_adex import adex_kernel_args as _kargs
+            _drive_key = "I_ext_pA"
+        else:
+            from jaxfne._construct_adex2comp import adex2comp_kernel_args as _kargs
+            _drive_key = "I_ext_s_pA"
 
-        assert "I_ext_pA" in adex_kernel_args(model, DT_MS)
+        assert _drive_key in _kargs(model, DT_MS)
         plain = _construct(
             _single_area_tensor([_nt("E"), _nt("PV")], [_ee_conn()]),
-            emitter="adex")
-        assert "I_ext_pA" not in adex_kernel_args(plain, DT_MS)
+            emitter=emitter)
+        assert _drive_key not in _kargs(plain, DT_MS)
         driven = _simulate(model, emitter)
         idle = _simulate(plain, emitter)
         both_finite = np.isfinite(np.asarray(driven.V_m)).all()
@@ -189,15 +217,15 @@ def test_geometry_change_moves_dynamics_only_through_delays(emitter):
             area_connections=[conn])
     near = _construct(tensor(10.0), emitter=emitter)
     far = _construct(tensor(30.0), emitter=emitter)
-    if emitter == "adex":
-        near_pre = np.asarray(near.static["adex"]["pre"])
-        far_pre = np.asarray(far.static["adex"]["pre"])
-        near_post = np.asarray(near.static["adex"]["post"])
-        far_post = np.asarray(far.static["adex"]["post"])
+    if emitter in ("adex", "adex2comp"):
+        near_pre = np.asarray(near.static[emitter]["pre"])
+        far_pre = np.asarray(far.static[emitter]["pre"])
+        near_post = np.asarray(near.static[emitter]["post"])
+        far_post = np.asarray(far.static[emitter]["post"])
         assert np.array_equal(near_pre, far_pre)
         assert np.array_equal(near_post, far_post)
-        near_ms = np.asarray(near.static["adex"]["delay_ms"], dtype=float)
-        far_ms = np.asarray(far.static["adex"]["delay_ms"], dtype=float)
+        near_ms = np.asarray(near.static[emitter]["delay_ms"], dtype=float)
+        far_ms = np.asarray(far.static[emitter]["delay_ms"], dtype=float)
         assert float(np.max(far_ms)) > float(np.max(near_ms))
     else:
         near, far = near.params["edge_list"], far.params["edge_list"]
@@ -211,16 +239,16 @@ def test_single_self_exciting_neuron_is_a_model(emitter):
     """N = 1: one area, one layer, one connection builds and simulates finite."""
     tensor = _single_area_tensor([_nt("E")], [_ee_conn()], n_neurons=1, name="hyx-n1")
     model = _construct(tensor, emitter=emitter)
-    if emitter == "adex":
-        assert len(np.asarray(model.static["adex"]["pre"])) == 0
+    if emitter in ("adex", "adex2comp"):
+        assert len(np.asarray(model.static[emitter]["pre"])) == 0
     else:
         assert len(np.asarray(model.params["edge_list"].pre)) == 0
     signals = _simulate(model, emitter)
     assert bool(np.isfinite(np.asarray(signals.V_m)).all())
-    if emitter == "adex":
+    if emitter in ("adex", "adex2comp"):
         driven = model.simulate(jtfne.Simulation(
             duration_ms=ADEX_DUR_MS, dt_ms=DT_MS,
-            poisson_drive=_adex_poisson_drive(model, rate_hz=500.0, weight_nS=5.0),
+            poisson_drive=_adex_poisson_drive(model, rate_hz=500.0, weight_nS=5.0, key=emitter),
             runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list")))
     elif emitter == "lif":
         # As in _drive_simulate: a direct Model.simulate call carries no
@@ -344,14 +372,17 @@ def test_rigid_motion_preserves_dynamics(emitter):
     dist_moved = np.linalg.norm(pos_moved[:, None, :] - pos_moved[None, :, :], axis=-1)
     # float32 pose rounding moves sub-mm pairs at the 1e-6 relative level.
     np.testing.assert_allclose(dist_base, dist_moved, rtol=1e-5, atol=1e-6)
-    if emitter == "adex":
-        from jaxfne._construct_adex import adex_kernel_args
+    if emitter in ("adex", "adex2comp"):
+        if emitter == "adex":
+            from jaxfne._construct_adex import adex_kernel_args as _kargs
+        else:
+            from jaxfne._construct_adex2comp import adex2comp_kernel_args as _kargs
 
-        delay_base = np.asarray(base.static["adex"]["delay_ms"], dtype=float)
-        delay_moved = np.asarray(moved.static["adex"]["delay_ms"], dtype=float)
+        delay_base = np.asarray(base.static[emitter]["delay_ms"], dtype=float)
+        delay_moved = np.asarray(moved.static[emitter]["delay_ms"], dtype=float)
         np.testing.assert_allclose(delay_base, delay_moved, rtol=1e-5, atol=1e-6)
-        steps_base = adex_kernel_args(base, DT_MS)["edge_delay_steps"]
-        steps_moved = adex_kernel_args(moved, DT_MS)["edge_delay_steps"]
+        steps_base = _kargs(base, DT_MS)["edge_delay_steps"]
+        steps_moved = _kargs(moved, DT_MS)["edge_delay_steps"]
         assert np.array_equal(np.asarray(steps_base), np.asarray(steps_moved))
     else:
         delay_base = np.asarray(base.params["edge_list"].delay_steps)
@@ -388,9 +419,9 @@ def test_unconsumed_space_term_refused_on_the_current_route():
 
 
 def _edge_pairs(model, emitter):
-    if emitter == "adex":
-        return (np.asarray(model.static["adex"]["pre"]),
-                np.asarray(model.static["adex"]["post"]))
+    if emitter in ("adex", "adex2comp"):
+        return (np.asarray(model.static[emitter]["pre"]),
+                np.asarray(model.static[emitter]["post"]))
     edges = model.params["edge_list"]
     return np.asarray(edges.pre), np.asarray(edges.post)
 

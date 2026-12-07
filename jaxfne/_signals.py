@@ -437,6 +437,7 @@ class Simulation:
     replace: Optional[dict] = None
     edge_gain: Optional[dict] = None
     source_feedback: Optional[dict] = None
+    axial_source_mode: Optional[str] = None
 
     def __post_init__(self) -> None:
         if self.background_noise is not None:
@@ -481,6 +482,11 @@ class Simulation:
             from .emitters_adex import _validate_source_feedback
 
             _validate_source_feedback(self.source_feedback, n_steps=n)
+        if self.axial_source_mode is not None and self.axial_source_mode not in ("i_ax_solved", "i_ax_active"):
+            raise ValueError(
+                "Simulation.axial_source_mode must be None, 'i_ax_solved', or 'i_ax_active'; "
+                f"got {self.axial_source_mode!r}"
+            )
         if self.poisson_drive is not None:
             _validate_poisson_drive_container(self.poisson_drive)
         if self.plasticity != 0:
@@ -559,9 +565,16 @@ _SIGNALS_GET_KEY_ALIASES: dict[str, str] = {
     "meg": "meg_proxy", "meg_proxy": "meg_proxy",
     "emm": "emm_proxy", "emm_proxy": "emm_proxy",
     "q": "q",
+    "vd": "V_d", "v_d": "V_d", "V_d": "V_d",
+    "i_ax_solved": "I_ax_solved", "I_ax_solved": "I_ax_solved",
+    "i_ax_raw": "I_ax_raw", "I_ax_raw": "I_ax_raw",
+    "i_ax_active": "I_ax_active", "I_ax_active": "I_ax_active",
+    "i_reset": "I_reset", "I_reset": "I_reset",
 }
 # Signals whose neuron axis is the trailing axis (length == n_units).
-_SIGNALS_GET_NEURON_AXIS_KEYS = frozenset({"V_m", "spikes", "sources"})
+_SIGNALS_GET_NEURON_AXIS_KEYS = frozenset({
+    "V_m", "V_d", "spikes", "sources", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset",
+})
 # Field readouts are laminar/contact-indexed, not neuron-indexed.
 _SIGNALS_GET_FIELD_KEYS = frozenset({"lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy"})
 
@@ -577,6 +590,11 @@ class Signals:
     field: Optional[FieldOutput]
     metadata: dict[str, Any]
     q: Optional[jax.Array] = None
+    V_d: Optional[jax.Array] = None
+    I_ax_solved: Optional[jax.Array] = None
+    I_ax_raw: Optional[jax.Array] = None
+    I_ax_active: Optional[jax.Array] = None
+    I_reset: Optional[jax.Array] = None
 
     def summary(self) -> dict[str, Any]:
         """Return compact JSON-safe signal diagnostics for notebooks."""
@@ -665,6 +683,10 @@ class Signals:
             if self.q is None:
                 raise ValueError("q not recorded (run with Simulation(source_feedback=...))")
             arr = self.q
+        elif attr in ("V_d", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset"):
+            arr = getattr(self, attr, None)
+            if arr is None:
+                raise ValueError(f"{attr} not recorded (run with emitter family 'adex2comp')")
         elif attr in _SIGNALS_GET_FIELD_KEYS:
             if self.field is None:
                 raise ValueError(f"field not recorded; {attr!r} unavailable (record_fields=True)")

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2648 raise sites in 121 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2764 raise sites in 123 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -56,7 +56,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `network({...}) is not realized: construct builds the first network {...} only; declare network() onc` |
 | `ValueError` | `emitter({...}=...) has no consumer; supported keys: {...}` |
 | `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='homeostatic_ei' ` |
-| `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='adex' only` |
+| `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='adex' or 'adex2c` |
 | `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='izhikevich' only` |
 | `ValueError` | `runtime({...}=...) has no consumer; supported keys: {...}` |
 | `ValueError` | `column name must be a non-empty string` |
@@ -101,6 +101,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} declares footprint with max_in_degree={...}; the footprint rule selects pairs deter` |
 | `ValueError` | `connection {...} declares footprint with in_degree={...}; the footprint rule selects pairs determini` |
 | `ValueError` | `connection {...} declares footprint with sampling={...}; the footprint rule selects pairs determinis` |
+| `ValueError` | `connection {...} target_compartment must be None, 'soma', or 'dendrite'; got {...}` |
 | `ValueError` | `lesion requires a non-empty name` |
 | `ValueError` | `trainable requires a non-empty name` |
 | `ValueError` | `trainable {...} bounds must have exactly 2 elements (low, high); got {...}` |
@@ -177,6 +178,41 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Simulation(edge_gain=...) names unknown cell type(s) {...}; the model declares {...}` |
 | `ValueError` | `Simulation(edge_gain=...) names cell-type pair '{...}' -> '{...}' with no edges in the model; gain n` |
 | `ValueError` | `Simulation(edge_gain=...) schedule length {...} != n_steps {...}` |
+
+**`jaxfne/_construct_adex2comp.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `cell_params entry must be a mapping; got {...}` |
+| `ValueError` | `emitter(family='adex2comp') cell_params supports selector={'cell_type': ...} only; got selector={...` |
+| `ValueError` | `cell_params cell_type must be a non-empty string; got {...}` |
+| `ValueError` | `cell_params params must be a mapping; got {...}` |
+| `ValueError` | `emitter(family='adex2comp') cell_params for {...} has unconsumed keys {...}; supported: {...}` |
+| `ValueError` | `cell_params({...}) {...}={...} must be a finite real scalar` |
+| `ValueError` | `Configuration.metadata[{...}]={...} is not realized on emitter family 'adex2comp' (expected {...})` |
+| `ValueError` | `{...}={...} is not realized on emitter family 'adex2comp'; leave it at its default` |
+| `ValueError` | `connections(name={...}) intra_step_rounds is not realized on emitter family 'adex2comp'; use delay_m` |
+| `ValueError` | `Simulation.silence is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `Simulation.replace is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `Simulation.edge_gain is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `Simulation.source_feedback is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `RuntimeConfig.recurrent_backend={...} is not realized on emitter family 'adex2comp'; use 'auto' or '` |
+| `ValueError` | `RuntimeConfig.edge_delivery={...} is not realized on 'adex2comp'` |
+| `ValueError` | `Simulation.poisson_drive multi-entry lists are not realized on 'adex2comp'; pass a single drive mapp` |
+| `ValueError` | `Simulation(axial_source_mode=...) requires record_sources=True` |
+| `ValueError` | `{...}: {...}={...} must be a finite real scalar` |
+| `ValueError` | `{...}: unknown parameter {...}` |
+| `ValueError` | `neuron {...} ({...}) mixes matched-partition keys {...} with explicit compartment keys {...}; declar` |
+| `ValueError` | `neuron {...} ({...}) matched-partition parameterization requires explicit {...}; missing {...}` |
+| `ValueError` | `neuron {...} ({...}) explicit compartment parameterization requires {...}; missing {...}` |
+| `ValueError` | `neuron {...} ({...}) declares no compartment parameters; emitter family 'adex2comp' requires explici` |
+| `ValueError` | `neuron_rows and positions come as a harvested pair; pass both or neither` |
+| `ValueError` | `param_overrides needs the harvested neuron_rows it overrides; pass both or neither` |
+| `ValueError` | `emitter(family='adex2comp') needs adex_decay ('exp' or 'euler'): the kernel has no default` |
+| `ValueError` | `neuron_rows holds {...} rows but network(n={...}); pass the harvested pair unchanged` |
+| `ValueError` | `neuron_rows cell types disagree with network(cell_types=...): {...} vs {...}` |
+| `ValueError` | `poisson_drive['target_compartment'] must be 'soma' or 'dendrite'; got {...}` |
+| `ValueError` | `poisson_drive['target_compartment'] must be 'soma' or 'dendrite'; got {...}` |
 
 **`jaxfne/_construct_connectivity.py`**
 
@@ -274,8 +310,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `homeostatic_ei x_min/x_max are read only under bound_mode='stable'; bound_mode='minimal' leaves x un` |
 | `ValueError` | `homeostatic_ei needs x_min < x_max; got x_min={...}, x_max={...}` |
 | `ValueError` | `connections(name={...}) declares intra_step_rounds={...}: the intra-step fixed point is realized on ` |
+| `ValueError` | `connections(name={...}) declares target_compartment={...}: compartmental routing is realized on emit` |
 | `ValueError` | `construct(geometry={...}) is not realized on the homeostatic_ei route: positions come from the canon` |
 | `ValueError` | `construct(geometry={...}) is not realized on the adex route: its cells sit at zero positions and no ` |
+| `ValueError` | `construct(geometry={...}) is not realized on the adex2comp route: its cells sit at zero positions an` |
 | `ValueError` | `construct(geometry={...}) is not realized on the hh route: its cells sit at zero positions and no ge` |
 
 **`jaxfne/_construct_extras.py`**
@@ -501,6 +539,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `drive schedule shape must be ({...}, {...}), got {...}` |
 | `ValueError` | `SpikeTrainInput is realized only by the Izhikevich edge-list registered-rule HDP kernel (RuntimeConf` |
 | `ValueError` | `forced_spikes must have shape ({...}, {...}), got {...}` |
+| `ValueError` | `Simulation.axial_source_mode is realized only on emitter family 'adex2comp'; got {...}` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized for emitter family 'hh': the route has ` |
 | `ValueError` | `paradigm/poisson_drive/ablation is not realized for emitter family 'hh': drive it via jaxfne.emitter` |
 | `ValueError` | `connection rule {...} declares weight_sharing={...}; the shared weights execute on the lif route onl` |
@@ -532,6 +571,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `hdp_params keys {...} are not consumed on emitter family 'adex' (consumed: {...}); leave them unset` |
 | `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' needs a registered hdp_rule; got hdp_rule={.` |
 | `ValueError` | `intra-step fixed point reached its cap intra_step_rounds={...} with {...} undelivered same-step spik` |
+| `ValueError` | `Simulation(paradigm=...) is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `simulate(continuation=..., return_state=...) is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `Simulation.ablation is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize edge_delivery='event'` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize same-step poisson_driv` |
+| `ValueError` | `hdp_params keys {...} are not consumed on emitter family 'adex2comp' (consumed: {...}); leave them u` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' needs a registered hdp_rule; got hdp_ru` |
 | `ValueError` | `simulate() is not realized for a multi-compartment hh model: run jaxfne.emitters_hh.simulate_hh with` |
 | `ValueError` | `simulate() is not realized for plasticity on the hh family: enable_hdp would be silently ignored; ru` |
 | `ValueError` | `simulate() does not consume Simulation.seed on the hh family: the run key derives from the declared ` |
@@ -749,12 +795,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Simulation.dt_ms must be positive and finite; got {...}` |
 | `ValueError` | `Simulation produces n_steps={...} <= 0 for duration_ms={...}, dt_ms={...}` |
 | `ValueError` | `Simulation.ablation must be None or one of {...}; got {...}` |
+| `ValueError` | `Simulation.axial_source_mode must be None, 'i_ax_solved', or 'i_ax_active'; got {...}` |
 | `ValueError` | `Simulation.plasticity={...} is refused: the gain label is not read by any kernel (only the admitted ` |
 | `ValueError` | `runtime.seed={...} conflicts with Simulation.seed={...}; set the seed on Simulation only` |
 | `ValueError` | `runtime.n_steps={...} conflicts with the Simulation's n_steps={...}; set duration_ms/dt_ms on Simula` |
 | `ValueError` | `Pass either selector=SelectorSpec(...) or the area/layer/cell_type/ids fields, not both.` |
 | `ValueError` | `sources not recorded (run with record_sources=True)` |
 | `ValueError` | `q not recorded (run with Simulation(source_feedback=...))` |
+| `ValueError` | `{...} not recorded (run with emitter family 'adex2comp')` |
 | `ValueError` | `field not recorded; {...} unavailable (record_fields=True)` |
 | `ValueError` | `field output has no attribute {...}` |
 | `ValueError` | `Selector cannot be applied to signal {...}: {...} is a laminar field readout with no declared neuron` |
@@ -1329,6 +1377,69 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `state['step'] must be an int step counter; got {...}` |
 | `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `state carry shape {...} does not match this network (expected {...})` |
+
+**`jaxfne/emitters_adex2comp.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `{...} must be a real number or [{...}] array, not bool` |
+| `ValueError` | `{...} must be a real number or [{...}] array; got {...}` |
+| `ValueError` | `{...} must be a real numeric array, not bool` |
+| `ValueError` | `{...} must broadcast to shape ({...},); got {...}` |
+| `ValueError` | `{...} must hold finite values` |
+| `ValueError` | `{...} must be > {...}; got min {...}` |
+| `ValueError` | `{...} must be >= {...}; got min {...}` |
+| `ValueError` | `{...} must be <= {...}; got max {...}` |
+| `ValueError` | `{...} must be a 1D integer array of shape ({...},), not bool` |
+| `ValueError` | `{...} must hold integers in {...}, not bool` |
+| `ValueError` | `{...} must have shape ({...},); got {...}` |
+| `ValueError` | `{...} must hold integers in {...}; got {...}` |
+| `ValueError` | `{...} must hold finite integer values in {...}` |
+| `ValueError` | `{...} entries must be in {...}; got {...}` |
+| `ValueError` | `{...} must be a finite float > 0, not bool` |
+| `ValueError` | `{...} must be a finite float > 0; got {...}` |
+| `ValueError` | `{...} must be finite and > 0; got {...}` |
+| `ValueError` | `cells with Cd_pF == 0.0 represent 1-compartment neurons and must have gLd_nS == 0.0 and gc_nS == 0.0` |
+| `ValueError` | `alpha_soma and g_c_nS must be None when passing AdEx2CompParams (compartment parameters are already ` |
+| `ValueError` | `explicit alpha_soma and g_c_nS are required when passing AdExParams (no silent compartment defaults)` |
+| `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
+| `ValueError` | `ext_comp must be 0 or 1, got {...}` |
+| `ValueError` | `decay must be 'exp' or 'euler', got {...}` |
+| `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
+| `ValueError` | `edge_delivery must be 'all_edges' or 'event', got {...}` |
+| `ValueError` | `ext_comp must be 0 or 1, got {...}` |
+| `ValueError` | `n_steps must be a positive integer, got {...}` |
+| `ValueError` | `receptor_reversal_mV and receptor_tau_ms must have equal length` |
+| `ValueError` | `receptor_reversal_mV must hold finite values` |
+| `ValueError` | `receptor_tau_ms must hold finite values > 0` |
+| `ValueError` | `decay='euler' requires receptor_tau_ms > dt_ms ({...}); got min tau={...}` |
+| `ValueError` | `edge_compartment and receptor_comp are mutually exclusive; pass one or the other` |
+| `ValueError` | `ext_delay_steps=0 (same-step drive) is refused under step_order='brian2'` |
+| `ValueError` | `ext_lambda 1-d schedule must have shape ({...},); got {...}` |
+| `ValueError` | `ext_lambda 2-d schedule must have shape ({...}, {...}); got {...}` |
+| `ValueError` | `{...} must be None, ({...},) or ({...}, {...}); got {...}` |
+| `ValueError` | `V0_mV must be None or shape ({...},); got {...}` |
+| `ValueError` | `V0_d_mV must be None or shape ({...},); got {...}` |
+| `ValueError` | `group_masks must be bool array of shape (G, {...}); got {...} {...}` |
+| `ValueError` | `decay must be 'exp' or 'euler', got {...}` |
+| `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
+| `ValueError` | `ext_comp must be 0 or 1, got {...}` |
+| `ValueError` | `n_steps must be a positive integer, got {...}` |
+| `ValueError` | `receptor_reversal_mV and receptor_tau_ms must have equal length` |
+| `ValueError` | `receptor_reversal_mV must hold finite values` |
+| `ValueError` | `receptor_tau_ms must hold finite values > 0` |
+| `ValueError` | `decay='euler' requires receptor_tau_ms > dt_ms ({...}); got min tau={...}` |
+| `ValueError` | `edge_compartment and receptor_comp are mutually exclusive; pass one or the other` |
+| `ValueError` | `ext_delay_steps=0 requests a same-step drive, which the registered-HDP kernel does not realize: use ` |
+| `ValueError` | `plasticity_mask must have shape ({...},), got {...}` |
+| `ValueError` | `plasticity_mask must be finite (got NaN/inf)` |
+| `ValueError` | `ext_lambda 1-d schedule must have shape ({...},); got {...}` |
+| `ValueError` | `ext_lambda 2-d schedule must have shape ({...}, {...}); got {...}` |
+| `ValueError` | `{...} must be None, ({...},) or ({...}, {...}); got {...}` |
+| `ValueError` | `V0_mV must be None or shape ({...},); got {...}` |
+| `ValueError` | `V0_d_mV must be None or shape ({...},); got {...}` |
+| `ValueError` | `hdp_key must be a JAX PRNG key; got {...}` |
+| `ValueError` | `seed must be an int or None; got {...}` |
 
 **`jaxfne/emitters_hh.py`**
 
@@ -2172,6 +2283,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} drive must be finite; got {...}` |
 | `ValueError` | `InterConnection delay_ms must be a number in ms; got {...}` |
 | `ValueError` | `InterConnection delay_ms must be finite and >= 0; got {...}` |
+| `ValueError` | `InterConnection target_compartment must be None, 'soma', or 'dendrite'; got {...}` |
 | `ValueError` | `InterConnection declares both footprint={...} and max_in_degree={...}; the footprint rule selects pa` |
 | `ValueError` | `InterConnection declares both footprint={...} and in_degree={...}; the footprint rule selects pairs ` |
 | `ValueError` | `InterConnection declares both in_degree={...} and max_in_degree={...}; exact fixed in-degree and loc` |
@@ -2183,6 +2295,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Area with a provided inter_connections sequence cannot be marked as unspecified` |
 | `ValueError` | `Area.connectivity_mode must be 'unspecified' or 'explicit'` |
 | `ValueError` | `Area with a provided inter_connections sequence cannot be marked as unspecified` |
+| `ValueError` | `AreaConnection target_compartment must be None, 'soma', or 'dendrite'; got {...}` |
 | `ValueError` | `AreaConnection delay_ms must be a number in ms; got {...}` |
 | `ValueError` | `AreaConnection delay_ms must be finite and >= 0; got {...}` |
 | `ValueError` | `AreaConnection declares delay_std_ms={...} without delay_ms; the spread draws around one scalar mean` |
@@ -2230,6 +2343,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `tensor {...} carries trained W0 but resolves to emitter family {...}; trained W0 is realized only on` |
 | `ValueError` | `n_contacts={...} is not consumed on the lif tensor route (no laminar probe readout there); leave the` |
 | `ValueError` | `n_contacts={...} is not consumed on the adex tensor route (no laminar probe readout there); leave th` |
+| `ValueError` | `n_contacts={...} is not consumed on the adex2comp tensor route (no laminar probe readout there); lea` |
 | `ValueError` | `n_contacts={...} is not consumed on the rate tensor route (no laminar probe readout there); leave th` |
 | `ValueError` | `adex_decay={...}, adex_step_order={...} are not consumed for emitter {...} on the current-based rout` |
 | `ValueError` | `with_trained_weights: {...} is not array-like ({...})` |
@@ -2305,6 +2419,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `P-023: {...} declares non-finite reversal potential {...} for mechanism {...}` |
 | `ValueError` | `{...} realizes to an edge weight of 0 nS on the conductance (adex) route (plastic.w_mech={...} scale` |
 | `ValueError` | `{...} declares neither delay_ms nor conduction_velocity_m_per_s; the adex route needs one delay per ` |
+| `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
 | `ValueError` | `geometry-delay matcher sees edge endpoints outside the neuron table: {...}` |
 | `ValueError` | `{...} declares conduction_velocity_m_per_s={...} but selects no compiled edge; a velocity connection` |
 | `ValueError` | `{...} with conduction_velocity_m_per_s selects edge {...}, already selected by {...}; overlapping ve` |
@@ -2316,8 +2431,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
 | `ValueError` | `{...} declares weight_sharing={...}; the current-based (izhikevich) route has no shared-weight consu` |
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
+| `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
 | `ValueError` | `tensor resolves to emitter 'lif'; the PCL LIF route is built by construct_neuronal_tensor, not this ` |
 | `ValueError` | `tensor resolves to emitter 'adex'; the conductance route is built by neuronal_tensor_to_adex_configu` |
+| `ValueError` | `tensor resolves to emitter 'adex2comp'; the two-compartment conductance route is built by neuronal_t` |
 | `ValueError` | `Area {...} Layer {...}: n_neurons must be positive, got {...}; a zero-neuron layer is refused, never` |
 | `ValueError` | `Unknown emitter: {...}. Choose from: {...}` |
 | `ValueError` | `NeuronalTensor must declare at least one area to bridge` |
@@ -2328,6 +2445,15 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `adex_step_order must be one of {...}; got {...}` |
 | `ValueError` | `positions and rows come as a harvested pair; pass both or neither` |
 | `ValueError` | `adex tensor bridge harvested no neurons` |
+| `ValueError` | `{...} declares conduction_velocity_m_per_s={...} but selects no compiled pair; a velocity connection` |
+| `ValueError` | `NeuronalTensor must declare at least one area to bridge` |
+| `ValueError` | `tensor {...} carries trained W0 (origin='trained'): neuronal_tensor_to_adex2comp_configuration build` |
+| `ValueError` | `tensor connectivity_mode is 'unspecified' (no declared connections); declare inter_connections/area_` |
+| `ValueError` | `tensor resolves to emitter {...}, not 'adex2comp'` |
+| `ValueError` | `adex_decay must be one of {...}; got {...}` |
+| `ValueError` | `adex_step_order must be one of {...}; got {...}` |
+| `ValueError` | `positions and rows come as a harvested pair; pass both or neither` |
+| `ValueError` | `adex2comp tensor bridge harvested no neurons` |
 | `ValueError` | `{...} declares conduction_velocity_m_per_s={...} but selects no compiled pair; a velocity connection` |
 
 **`jaxfne/objectives.py`**

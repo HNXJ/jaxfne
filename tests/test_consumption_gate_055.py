@@ -67,6 +67,7 @@ SIM_CASES = {
         {}, {"source_feedback": {"R": np.ones((1, 12, 1), dtype=np.float32)}},
         "refuse",
     ),
+    "axial_source_mode": ({}, {"axial_source_mode": "i_ax_solved"}, "refuse"),
     "runtime": ({}, _rt(recurrent_backend="edge_list"), "output"),
 }
 # A "policy" case names its consumer; a field with no consumer is not policy.
@@ -921,6 +922,7 @@ def test_e02_configuration_and_neuronal_tensor_dataclass_field_completeness():
             "mechanism", "static", "plastic", "delay_ms", "conduction_velocity_m_per_s",
             "length_unit", "spatial_sigma", "spatial_radius", "max_in_degree", "in_degree",
             "allow_self", "sampling", "footprint", "weight_sharing", "local_inhibition",
+            "target_compartment",
         },
         nt.Pose3D: {"plane", "rotation_deg", "translation", "value_tag"},
         nt.Area: {"name", "layers", "inter_connections", "pose", "connectivity_mode"},
@@ -930,7 +932,7 @@ def test_e02_configuration_and_neuronal_tensor_dataclass_field_completeness():
             "mechanism", "static", "plastic", "delay_ms", "conduction_velocity_m_per_s",
             "length_unit", "probability", "spatial_sigma", "spatial_radius",
             "max_in_degree", "in_degree", "allow_self", "sampling", "footprint",
-            "weight_sharing", "local_inhibition", "delay_std_ms",
+            "weight_sharing", "local_inhibition", "delay_std_ms", "target_compartment",
         },
         nt.W0Provenance: {"origin", "parent_digest", "run_manifest_sha", "n_steps", "code_sha"},
         nt.TrainedW0: {"pre", "post", "w", "dtype"},

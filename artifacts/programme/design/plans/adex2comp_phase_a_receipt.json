@@ -23,7 +23,7 @@
     "Q2_gc1e6_max_abs_Vs_minus_Vd_mV": 6.000614659740222e-05,
     "Q2_gc1e6_max_abs_Vs_minus_1comp_mV": 3.340511714355898e-05,
     "QualA_unadjusted_200pF_dend_diff_vs_1comp_mV": 5.907076688029008,
-    "Q4_pure_axial_charge_conservation_err_pC": 1.4551915228366852e-11,
+    "Q4_pure_axial_charge_conservation_err_fC": 1.4551915228366852e-11,
     "Q4_spiking_asymmetric_max_kcl_err_pA": 1.0237499736831523e-10,
     "QualB_max_abs_I_reset_pA": 26440.668356749688,
     "QualB_max_abs_Iax_raw_minus_solved_on_spike_pA": 528.8133671349938

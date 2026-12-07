@@ -8,7 +8,7 @@
 
 - **Q1 ($g_c=0$ decoupling):** `max |dV_s| = 0.0e+00 mV`, `max |I_ax| = 0.0e+00 pA`, `max |dV_d| = 79.996 mV`.
 - **Q2 & Qual A ($g_c = 10^6\,\mathrm{nS}$):** matched partition `max |V_s - V_d| = 6.001e-05 mV`, `max |V_s - V_1c| = 3.341e-05 mV`; unadjusted `200 pF` dendrite diverges by `5.907 mV`.
-- **Q4 (Charge & KCL, float64):** pure-axial `max |d(C_s V_s + C_d V_d)| = 1.455e-11 pC`; spiking asymmetric `max |I_m,s + I_m,d| = 1.024e-10 pA`.
+- **Q4 (Charge & KCL, float64):** pure-axial `max |d(C_s V_s + C_d V_d)| = 1.455e-11 fC` (`pF * mV`); spiking asymmetric `max |I_m,s + I_m,d| = 1.024e-10 pA`.
 - **Qual B (Spike/reset accounting):** `max |I_reset| = 26440.7 pA`, `max |I_ax_raw - I_ax_solved| = 528.8 pA`.
 - **Float32 stiffness ($g_c = 10^6\,\mathrm{nS}$):** `finite = True`, subthreshold gap `8.011e-05 mV`.
 
