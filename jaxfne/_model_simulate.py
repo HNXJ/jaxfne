@@ -2808,6 +2808,20 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
     dtype = runtime_cfg.jnp_compute_dtype
     kwargs = adex2comp_kernel_args(self, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
     drive_kwargs = adex2comp_external_drive_kwargs(self, sim)
+    if "ext_target_groups" in drive_kwargs:
+        raise ValueError(
+            "Simulation.poisson_drive grouped poisson_drive rate_hz lists are not realized on "
+            "emitter family 'adex2comp'"
+        )
+    if "ext_t_start_steps" in drive_kwargs or "ext_t_stop_steps" in drive_kwargs:
+        raise ValueError(
+            "Simulation.poisson_drive t_start_ms / t_stop_ms windows are not realized on "
+            "emitter family 'adex2comp'"
+        )
+    if "extm_targets" in drive_kwargs:
+        raise ValueError(
+            "Simulation.poisson_drive list form is not realized on emitter family 'adex2comp'"
+        )
 
     hdp_on = bool(getattr(runtime_cfg, "enable_hdp", False))
     hp = dict(runtime_cfg.hdp_params or {})
@@ -2827,11 +2841,6 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
             raise ValueError(
                 "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
                 "edge_delivery='event'"
-            )
-        if "ext_target_groups" in drive_kwargs:
-            raise ValueError(
-                "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
-                "grouped poisson_drive rate_hz lists"
             )
         if "ext_delay_steps" in drive_kwargs and int(drive_kwargs["ext_delay_steps"]) == 0:
             raise ValueError(

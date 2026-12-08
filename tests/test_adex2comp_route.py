@@ -589,11 +589,10 @@ def test_ocma_stiff_coupling_axial_current_no_cancellation():
             np.testing.assert_allclose(float(diag["I_ax_solved"][0]), want, rtol=1e-5, atol=1e-4)
 
 
+@pytest.mark.x64
 def test_ocma_stiff_coupling_near_zero_balanced_axial_current():
     """Balanced V_s == V_d with symmetric conductances/drives cancels to 0 at stiff g_c=1e6 in f32 & f64."""
     for dtype in (jnp.float32, jnp.float64):
-        if dtype == jnp.float64 and not jax.config.jax_enable_x64:
-            continue
         params = make_adex2comp_explicit_params(
             ("E",),
             Cs_pF=150.0,
@@ -743,3 +742,89 @@ def test_fail_closed_simulation_runtime_metadata_and_hdp_refusals():
                 ),
             )
         )
+
+    # P1-1: non-zero Simulation.seed with enable_hdp=False is refused
+    with pytest.raises(ValueError, match="seed"):
+        model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.1, seed=7))
+
+    # P1-2: grouped rate_hz, t_start_ms/t_stop_ms, and list poisson_drive refused (non-HDP & HDP)
+    with pytest.raises(ValueError, match="grouped poisson_drive"):
+        model.simulate(
+            jf.Simulation(
+                duration_ms=5.0,
+                dt_ms=0.1,
+                poisson_drive={
+                    "target_cell_types": ["E", "PV"],
+                    "n_sources": 10,
+                    "rate_hz": [10.0, 20.0],
+                    "weight_nS": 1.0,
+                    "mechanism": "AMPA",
+                    "delay_ms": 1.0,
+                    "seed": 0,
+                },
+            )
+        )
+    with pytest.raises(ValueError, match="t_start_ms|t_stop_ms"):
+        model.simulate(
+            jf.Simulation(
+                duration_ms=5.0,
+                dt_ms=0.1,
+                poisson_drive={
+                    "target_cell_types": ["E"],
+                    "n_sources": 10,
+                    "rate_hz": 10.0,
+                    "weight_nS": 1.0,
+                    "mechanism": "AMPA",
+                    "delay_ms": 1.0,
+                    "t_start_ms": 1.0,
+                    "seed": 0,
+                },
+            )
+        )
+    with pytest.raises(ValueError, match="poisson_drive"):
+        model.simulate(
+            jf.Simulation(
+                duration_ms=5.0,
+                dt_ms=0.1,
+                poisson_drive=[{
+                    "target_cell_types": ["E"],
+                    "n_sources": 10,
+                    "rate_hz": 0.0,
+                    "weight_nS": 1.0,
+                    "mechanism": "AMPA",
+                    "delay_ms": 1.0,
+                    "seed": 0,
+                }],
+            )
+        )
+
+    # P1-3: RuntimeConfig.dtype conflicting with constructed dtype is refused
+    with pytest.raises(ValueError, match="dtype"):
+        model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.1, runtime=RuntimeConfig(dtype="float64")))
+
+    # P1-4: NaN ELs_mV (via param_overrides), gLs_nS==0, and undeclared cell_type in cell_params are refused
+    from jaxfne._construct_adex2comp import construct_adex2comp_model
+
+    with pytest.raises(ValueError, match="finite"):
+        construct_adex2comp_model(
+            cfg,
+            neuron_rows=model.static["neuron_metadata"],
+            positions=np.zeros((6, 3)),
+            param_overrides={
+                ("adex2comp", "adex2comp", "E"): {
+                    "Cs_pF": 100.0, "Cd_pF": 100.0, "gLs_nS": 5.0, "gLd_nS": 5.0, "gc_nS": 10.0, "ELs_mV": float("nan")
+                }
+            },
+        )
+    cfg_zero_gls = _make_two_cell_cfg(with_comp_params=False, n_neurons=4, seed=0).cell_params(
+        {"cell_type": "E"},
+        {"Cs_pF": 100.0, "Cd_pF": 100.0, "gLs_nS": 0.0, "gLd_nS": 5.0, "gc_nS": 10.0},
+    )
+    with pytest.raises(ValueError, match="gLs_nS"):
+        jf.construct(cfg_zero_gls)
+    cfg_undeclared = _make_two_cell_cfg(n_neurons=4, seed=0).cell_params(
+        {"cell_type": "SOM"},
+        {"alpha_soma": 0.5, "g_c_nS": 10.0},
+    )
+    with pytest.raises(ValueError, match="declare"):
+        jf.construct(cfg_undeclared)

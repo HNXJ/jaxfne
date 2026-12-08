@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2781 raise sites in 123 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2791 raise sites in 123 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -186,17 +186,24 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `cell_params entry must be a mapping; got {...}` |
 | `ValueError` | `emitter(family='adex2comp') cell_params supports selector={'cell_type': ...} only; got selector={...` |
 | `ValueError` | `cell_params cell_type must be a non-empty string; got {...}` |
+| `ValueError` | `cell_params names cell type {...}, which network(cell_types=...) does not declare` |
 | `ValueError` | `cell_params params must be a mapping; got {...}` |
 | `ValueError` | `emitter(family='adex2comp') cell_params for {...} has unconsumed keys {...}; supported: {...}` |
 | `ValueError` | `cell_params({...}) {...}={...} must be a finite real scalar` |
+| `ValueError` | `cell_params({...}) {...}={...} must be > 0` |
+| `ValueError` | `cell_params({...}) {...}={...} must be >= 0` |
+| `ValueError` | `cell_params({...}) alpha_soma={...} must be in (0, 1]` |
+| `ValueError` | `cell_params repeats {...} for cell type {...}: one cell_params entry per (cell_type, field)` |
 | `ValueError` | `Configuration.metadata[{...}]={...} is not realized on emitter family 'adex2comp' (expected {...})` |
 | `ValueError` | `{...}={...} is not realized on emitter family 'adex2comp'; leave it at its default` |
 | `ValueError` | `connections(name={...}) intra_step_rounds is not realized on emitter family 'adex2comp'; use delay_m` |
 | `ValueError` | `{...} = {...} is set away from its default, and emitter family 'adex2comp' does not consume it; remo` |
 | `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
+| `ValueError` | `Simulation.seed is not consumed on emitter family 'adex2comp' when enable_hdp=False; set poisson_dri` |
+| `ValueError` | `RuntimeConfig(dtype={...}) conflicts with Configuration dtype={...}; set dtype at Configuration/Runt` |
 | `ValueError` | `RuntimeConfig.recurrent_backend={...} is not realized on emitter family 'adex2comp'; use 'auto' or '` |
 | `ValueError` | `RuntimeConfig.edge_delivery={...} is not realized on 'adex2comp'` |
-| `ValueError` | `Simulation.poisson_drive multi-entry lists are not realized on 'adex2comp'; pass a single drive mapp` |
+| `ValueError` | `Simulation.poisson_drive lists are not realized on 'adex2comp'; pass a single drive mapping` |
 | `ValueError` | `Simulation(axial_source_mode=...) requires record_sources=True` |
 | `ValueError` | `{...}: {...}={...} must be a finite real scalar` |
 | `ValueError` | `{...}: unknown parameter {...}` |
@@ -211,8 +218,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `neuron {...} ({...}) explicit compartment parameterization requires {...}; missing {...}` |
 | `ValueError` | `neuron {...} ({...}) Cs_pF={...} must be > 0` |
 | `ValueError` | `neuron {...} ({...}) Cd_pF={...} must be >= 0` |
-| `ValueError` | `neuron {...} ({...}) gLs_nS={...} must be >= 0` |
+| `ValueError` | `neuron {...} ({...}) gLs_nS={...} must be > 0` |
 | `ValueError` | `neuron {...} ({...}) gLd_nS={...} must be >= 0` |
+| `ValueError` | `neuron {...} ({...}) ELs_mV={...} must be finite` |
+| `ValueError` | `neuron {...} ({...}) ELd_mV={...} must be finite` |
 | `ValueError` | `neuron {...} ({...}) gc_nS={...} must be >= 0` |
 | `ValueError` | `neuron {...} ({...}) gL_exp_nS={...} must be >= 0` |
 | `ValueError` | `neuron {...} ({...}) Cd_pF == 0.0 requires gLd_nS == 0.0 and gc_nS == 0.0` |
@@ -226,7 +235,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `param_overrides key {...} is not realized: it takes an (area, layer, cell_type) triple` |
 | `ValueError` | `param_overrides[{...}] {...} is not realized: it takes a mapping of AdEx2Comp field name to value` |
 | `ValueError` | `param_overrides[{...}] is not realized: it matches no neuron of the harvested population` |
-| `ValueError` | `poisson_drive['target_compartment'] must be 'soma' or 'dendrite'; got {...}` |
 | `ValueError` | `poisson_drive['target_compartment'] must be 'soma' or 'dendrite'; got {...}` |
 
 **`jaxfne/_construct_connectivity.py`**
@@ -589,8 +597,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Simulation(paradigm=...) is not realized on emitter family 'adex2comp'` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized on emitter family 'adex2comp'` |
 | `ValueError` | `Simulation.ablation is not realized on emitter family 'adex2comp'` |
+| `ValueError` | `Simulation.poisson_drive grouped poisson_drive rate_hz lists are not realized on emitter family 'ade` |
+| `ValueError` | `Simulation.poisson_drive t_start_ms / t_stop_ms windows are not realized on emitter family 'adex2com` |
+| `ValueError` | `Simulation.poisson_drive list form is not realized on emitter family 'adex2comp'` |
 | `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize edge_delivery='event'` |
-| `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize grouped poisson_drive ` |
 | `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize same-step poisson_driv` |
 | `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize with_hdp_initial_state` |
 | `ValueError` | `hdp_params keys {...} are not consumed on emitter family 'adex2comp' (consumed: {...}); leave them u` |

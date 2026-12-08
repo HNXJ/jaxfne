@@ -62,6 +62,7 @@ ADEX2COMP_CONSUMED = tuple(
     ("Simulation", "record_sources"),
     ("Simulation", "seed"),
     ("RuntimeConfig", "dtype"),
+    ("Configuration", "metadata", "dtype"),
     ("Configuration", "metadata", "circuit", "connections", "*", "target_compartment"),
 )
 
@@ -100,6 +101,9 @@ def _unconsumed_adex2comp(
 def _refuse_adex2comp_cell_params(cfg: Configuration) -> None:
     """Validate ``cell_params()`` entries for the ``adex2comp`` route."""
     allowed = set(_ADEX2COMP_PARAM_FIELDS)
+    net = cfg.networks[0] if cfg.networks else {}
+    declared_types = set((net.get("cell_types") or {}).keys())
+    seen: set[tuple[str, str]] = set()
     for entry in (cfg.metadata.get("circuit") or {}).get("cell_params", []):
         if not isinstance(entry, Mapping):
             raise ValueError(f"cell_params entry must be a mapping; got {entry!r}")
@@ -112,6 +116,11 @@ def _refuse_adex2comp_cell_params(cfg: Configuration) -> None:
         ctype = sel.get("cell_type")
         if not isinstance(ctype, str) or not ctype:
             raise ValueError(f"cell_params cell_type must be a non-empty string; got {ctype!r}")
+        if declared_types and ctype not in declared_types:
+            raise ValueError(
+                f"cell_params names cell type {ctype!r}, which network(cell_types=...) "
+                "does not declare"
+            )
         params = entry.get("params")
         if not isinstance(params, Mapping):
             raise ValueError(f"cell_params params must be a mapping; got {params!r}")
@@ -122,10 +131,23 @@ def _refuse_adex2comp_cell_params(cfg: Configuration) -> None:
                 f"{bad_keys}; supported: {sorted(allowed)}"
             )
         for field, val in params.items():
-            if not is_real_scalar(val):
+            if not is_real_scalar(val) or not math.isfinite(float(val)):
                 raise ValueError(
                     f"cell_params({ctype!r}) {field}={val!r} must be a finite real scalar"
                 )
+            fval = float(val)
+            if field in ("C_pF", "gL_nS", "tauw_ms", "Cs_pF", "gLs_nS") and not fval > 0.0:
+                raise ValueError(f"cell_params({ctype!r}) {field}={val!r} must be > 0")
+            if field in ("Tref_ms", "Delta_mV", "Cd_pF", "gLd_nS", "gc_nS", "g_c_nS", "gL_exp_nS") and not fval >= 0.0:
+                raise ValueError(f"cell_params({ctype!r}) {field}={val!r} must be >= 0")
+            if field == "alpha_soma" and not (0.0 < fval <= 1.0):
+                raise ValueError(f"cell_params({ctype!r}) alpha_soma={val!r} must be in (0, 1]")
+            if (ctype, str(field)) in seen:
+                raise ValueError(
+                    f"cell_params repeats {field!r} for cell type {ctype!r}: "
+                    "one cell_params entry per (cell_type, field)"
+                )
+            seen.add((ctype, str(field)))
 
 
 def refuse_adex2comp_configuration(cfg: Configuration) -> None:
@@ -197,6 +219,18 @@ def refuse_adex2comp_simulation(sim: Any, cfg: Configuration) -> None:
                 f"set {key} on Simulation only"
             )
     rt = sim.resolved_runtime
+    if int(sim.seed) != 0 and not bool(getattr(rt, "enable_hdp", False)):
+        raise ValueError(
+            "Simulation.seed is not consumed on emitter family 'adex2comp' when enable_hdp=False; "
+            "set poisson_drive['seed'] for drive RNG or enable_hdp=True"
+        )
+    cfg_dtype = str(cfg.metadata.get("dtype", "float32"))
+    rt_dtype = str(getattr(rt, "dtype", "float32"))
+    if sim.runtime is not None and rt_dtype != cfg_dtype:
+        raise ValueError(
+            f"RuntimeConfig(dtype={rt_dtype!r}) conflicts with Configuration dtype={cfg_dtype!r}; "
+            "set dtype at Configuration/RuntimeConfiguration construction time"
+        )
     if str(getattr(rt, "recurrent_backend", "auto")) not in ("auto", "edge_list"):
         raise ValueError(
             f"RuntimeConfig.recurrent_backend={rt.recurrent_backend!r} is not realized on "
@@ -207,11 +241,10 @@ def refuse_adex2comp_simulation(sim: Any, cfg: Configuration) -> None:
             f"RuntimeConfig.edge_delivery={rt.edge_delivery!r} is not realized on 'adex2comp'"
         )
     if isinstance(sim.poisson_drive, (list, tuple)):
-        if len(sim.poisson_drive) != 1:
-            raise ValueError(
-                "Simulation.poisson_drive multi-entry lists are not realized on 'adex2comp'; "
-                "pass a single drive mapping"
-            )
+        raise ValueError(
+            "Simulation.poisson_drive lists are not realized on 'adex2comp'; "
+            "pass a single drive mapping"
+        )
     if getattr(sim, "axial_source_mode", None) is not None and not bool(sim.record_sources):
         raise ValueError(
             "Simulation(axial_source_mode=...) requires record_sources=True"
@@ -227,7 +260,7 @@ def _split_somatic_and_compartment_fields(
     comp_set = set(_ADEX2COMP_COMPARTMENT_FIELDS)
     soma_set = set(_ADEX_PARAM_FIELDS)
     for k, v in mapping.items():
-        if not is_real_scalar(v):
+        if not is_real_scalar(v) or not math.isfinite(float(v)):
             raise ValueError(f"{where}: {k}={v!r} must be a finite real scalar")
         if k in comp_set:
             comp[k] = float(v)
@@ -347,10 +380,14 @@ def _build_adex2comp_params_from_neuron_dicts(
                 raise ValueError(f"neuron {i} ({labels[i]!r}) Cs_pF={cs_i!r} must be > 0")
             if not math.isfinite(cd_i) or cd_i < 0.0:
                 raise ValueError(f"neuron {i} ({labels[i]!r}) Cd_pF={cd_i!r} must be >= 0")
-            if not math.isfinite(gls_i) or gls_i < 0.0:
-                raise ValueError(f"neuron {i} ({labels[i]!r}) gLs_nS={gls_i!r} must be >= 0")
+            if not math.isfinite(gls_i) or gls_i <= 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) gLs_nS={gls_i!r} must be > 0")
             if not math.isfinite(gld_i) or gld_i < 0.0:
                 raise ValueError(f"neuron {i} ({labels[i]!r}) gLd_nS={gld_i!r} must be >= 0")
+            if not math.isfinite(els_i):
+                raise ValueError(f"neuron {i} ({labels[i]!r}) ELs_mV={els_i!r} must be finite")
+            if not math.isfinite(eld_i):
+                raise ValueError(f"neuron {i} ({labels[i]!r}) ELd_mV={eld_i!r} must be finite")
             if not math.isfinite(gc_i) or gc_i < 0.0:
                 raise ValueError(f"neuron {i} ({labels[i]!r}) gc_nS={gc_i!r} must be >= 0")
             if not math.isfinite(glexp_i) or glexp_i < 0.0:
@@ -633,18 +670,6 @@ def adex2comp_external_drive_kwargs(model: Model, sim: Any) -> dict[str, Any]:
         ext_comp = 1 if tc == "dendrite" else 0
         cleaned = {k: v for k, v in raw_drive.items() if k != "target_compartment"}
         sim_proxy = dataclasses.replace(sim, poisson_drive=cleaned)
-    elif isinstance(raw_drive, (list, tuple)):
-        if len(raw_drive) == 1 and isinstance(raw_drive[0], Mapping) and "target_compartment" in raw_drive[0]:
-            tc = raw_drive[0]["target_compartment"]
-            if tc not in ("soma", "dendrite"):
-                raise ValueError(
-                    f"poisson_drive['target_compartment'] must be 'soma' or 'dendrite'; got {tc!r}"
-                )
-            ext_comp = 1 if tc == "dendrite" else 0
-            cleaned = {k: v for k, v in raw_drive[0].items() if k != "target_compartment"}
-            sim_proxy = dataclasses.replace(sim, poisson_drive=[cleaned])
-        else:
-            sim_proxy = sim
     else:
         sim_proxy = sim
 
