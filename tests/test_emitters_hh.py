@@ -409,3 +409,46 @@ def test_hh_rate_coeffs_ad_and_float32_near_singularities():
     bm64 = 4.0 * np.exp(-(np.asarray(v32, dtype=np.float64) + 65.0) / 18.0)
     m64 = am64 / (am64 + bm64)
     np.testing.assert_allclose(np.asarray(m32), m64, rtol=1e-6, atol=0.0)
+
+
+def test_x_over_expm1_accuracy_ad_continuity_and_asymptotics():
+    """Qualify _x_over_expm1 value, AD grad, boundary continuity, and asymptotics."""
+    import math
+    from jaxfne.emitters_hh import _x_over_expm1
+
+    def _ref(x: float) -> tuple[float, float]:
+        if abs(x) < 1e-12:
+            return 1.0, -0.5
+        exm1 = math.expm1(x)
+        ex = math.exp(x)
+        return x / exm1, (exm1 - x * ex) / (exm1 * exm1)
+
+    g_fn = jax.grad(lambda z: _x_over_expm1(z))
+    pts = [-20.0, -1.0, -1.01e-2, -9.9e-3, -1e-4, 0.0, 1e-4, 9.9e-3, 1.01e-2, 1.0, 15.0]
+    for x in pts:
+        rv, rg = _ref(x)
+        v32 = float(_x_over_expm1(jnp.float32(x)))
+        dv32 = float(g_fn(jnp.float32(x)))
+        assert np.isfinite(v32) and np.isfinite(dv32)
+        np.testing.assert_allclose(v32, rv, rtol=1e-6, atol=0.0, err_msg=f"f32 val x={x}")
+        np.testing.assert_allclose(dv32, rg, rtol=1e-5, atol=1e-5, err_msg=f"f32 grad x={x}")
+
+    # Continuity across |x| = 1e-2 boundary in float32
+    for sign in (-1.0, 1.0):
+        v_in = float(_x_over_expm1(jnp.float32(sign * (1e-2 - 1e-7))))
+        v_out = float(_x_over_expm1(jnp.float32(sign * (1e-2 + 1e-7))))
+        assert abs(v_out - v_in) < 1e-6
+
+    # Asymptotic monotone decay for x > 20 and linear growth for x <= -20
+    v25 = float(_x_over_expm1(jnp.float32(25.0)))
+    v50 = float(_x_over_expm1(jnp.float32(50.0)))
+    v100 = float(_x_over_expm1(jnp.float32(100.0)))
+    v1e4 = float(_x_over_expm1(jnp.float32(1e4)))
+    assert 0.0 <= v1e4 <= v100 < v50 < v25 < 1e-7
+    for x_pos in (25.0, 50.0, 100.0, 1e4):
+        dv = float(g_fn(jnp.float32(x_pos)))
+        assert np.isfinite(dv) and dv <= 0.0
+    v_neg100 = float(_x_over_expm1(jnp.float32(-100.0)))
+    dv_neg100 = float(g_fn(jnp.float32(-100.0)))
+    np.testing.assert_allclose(v_neg100, 100.0, rtol=1e-6)
+    np.testing.assert_allclose(dv_neg100, -1.0, atol=1e-6)
