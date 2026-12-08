@@ -587,3 +587,159 @@ def test_ocma_stiff_coupling_axial_current_no_cancellation():
             else:
                 want = gc * (a22 * (vd_f - float(params.Vreset_mV[0])) + h * r_d) / (a22 + h * gc)
             np.testing.assert_allclose(float(diag["I_ax_solved"][0]), want, rtol=1e-5, atol=1e-4)
+
+
+def test_ocma_stiff_coupling_near_zero_balanced_axial_current():
+    """Balanced V_s == V_d with symmetric conductances/drives cancels to 0 at stiff g_c=1e6 in f32 & f64."""
+    for dtype in (jnp.float32, jnp.float64):
+        if dtype == jnp.float64 and not jax.config.jax_enable_x64:
+            continue
+        params = make_adex2comp_explicit_params(
+            ("E",),
+            Cs_pF=150.0,
+            Cd_pF=150.0,
+            gLs_nS=7.5,
+            gLd_nS=7.5,
+            gc_nS=1e6,
+            ELs_mV=-70.0,
+            ELd_mV=-70.0,
+            gL_exp_nS=0.0,
+            overrides={"E": {"a_nS": 0.0, "Delta_mV": 0.0, "Vpeak_mV": 1e6}},
+        )
+        vs = jnp.asarray([-62.5], dtype)
+        vd = jnp.asarray([-62.5], dtype)
+        g = jnp.asarray([[4.0, 4.0]], dtype)
+        rev = jnp.asarray([0.0, 0.0], dtype)
+        comp_is_dend = jnp.asarray([False, True])
+        I_s = jnp.asarray([50.0], dtype)
+        I_d = jnp.asarray([50.0], dtype)
+        _, _, diag = adex2comp_step(
+            (vs, vd, jnp.asarray([0.0], dtype), jnp.asarray([0], jnp.int32)),
+            g_nS=g,
+            rev_mV=rev,
+            comp_is_dend=comp_is_dend,
+            I_ext_s_pA=I_s,
+            I_ext_d_pA=I_d,
+            params=params,
+            dt_ms=0.1,
+        )
+        assert abs(float(diag["I_ax_solved"][0])) < 1e-4
+
+
+def test_per_triple_somatic_param_overrides_no_clobber_and_unmatched_refused():
+    """Per-(area, layer, cell_type) somatic overrides must not clobber sibling layers; unmatched keys fail."""
+    e_l23 = nt.NeuronType(
+        name="E",
+        relative_size=1.0,
+        emitter="adex2comp",
+        emitter_params={"alpha_soma": 0.5, "g_c_nS": 10.0, "C_pF": 220.0, "VT_mV": -48.0, "b_pA": 60.0},
+    )
+    e_l5 = nt.NeuronType(
+        name="E",
+        relative_size=1.0,
+        emitter="adex2comp",
+        emitter_params={"alpha_soma": 0.6, "g_c_nS": 25.0, "C_pF": 340.0, "VT_mV": -52.0, "b_pA": 120.0},
+    )
+    conn = nt.InterConnection(
+        source_layer="L23",
+        source_neuron_type="E",
+        target_layer="L5",
+        target_neuron_type="E",
+        mechanism="AMPA",
+        static=nt.StaticParams(dT_ms=5.0, reversal_potentials_mV={"AMPA": 0.0}),
+        delay_ms=1.0,
+        target_compartment="dendrite",
+    )
+    area = nt.Area(
+        name="V1",
+        layers=[
+            nt.Layer(name="L23", n_neurons=2, neuron_types=[e_l23]),
+            nt.Layer(name="L5", n_neurons=2, neuron_types=[e_l5]),
+        ],
+        inter_connections=[conn],
+    )
+    tensor = nt.NeuronalTensor(name="multi_layer_e", areas=[area])
+    model = jf.construct(tensor, nt.RuntimeConfiguration(seed=0, duration_ms=10.0, dt_ms=0.1, emitter="adex2comp"))
+    rows = model.static["neuron_metadata"]
+    p = model.params["emitter"]
+    l23_idx = [i for i, r in enumerate(rows) if r["layer"] == "L23"]
+    l5_idx = [i for i, r in enumerate(rows) if r["layer"] == "L5"]
+    assert len(l23_idx) == 2 and len(l5_idx) == 2
+    np.testing.assert_allclose(np.asarray(p.Cs_pF)[l23_idx], 110.0, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(p.Cs_pF)[l5_idx], 204.0, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(p.VT_mV)[l23_idx], -48.0, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(p.VT_mV)[l5_idx], -52.0, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(p.b_pA)[l23_idx], 60.0, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(p.b_pA)[l5_idx], 120.0, rtol=1e-6)
+
+    # Unmatched triple in param_overrides must be refused
+    from jaxfne._construct_adex2comp import construct_adex2comp_model
+
+    with pytest.raises(ValueError, match="matches no neuron"):
+        construct_adex2comp_model(
+            model.cfg,
+            neuron_rows=rows,
+            positions=np.zeros((4, 3)),
+            param_overrides={("V1", "L4", "E"): {"alpha_soma": 0.5, "g_c_nS": 10.0}},
+        )
+
+
+def test_fail_closed_simulation_runtime_metadata_and_hdp_refusals():
+    """Unconsumed Simulation, RuntimeConfig, cfg.metadata dt/duration conflicts, and HDP gaps are refused."""
+    cfg = _make_two_cell_cfg(n_neurons=6, seed=0)
+    model = jf.construct(cfg)
+
+    with pytest.raises(ValueError, match="ablation"):
+        model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.1, ablation="lesion"))
+    with pytest.raises(ValueError, match="gaussian_drive"):
+        model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.1, gaussian_drive={"mean": 0.0, "std": 1.0}))
+    with pytest.raises(ValueError, match="enable_homeostasis"):
+        model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.1, runtime=RuntimeConfig(enable_homeostasis=True)))
+
+    cfg_dt = cfg.runtime(dt_ms=0.2)
+    m_dt = jf.construct(cfg_dt)
+    with pytest.raises(ValueError, match="conflicts with Simulation"):
+        m_dt.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.1))
+
+    pos_hdp = np.column_stack([np.linspace(0.0, 50.0, 6), np.zeros((6, 2))])
+    k_net = ephaptic_kernel(pos_hdp, sigma=20.0, cutoff=60.0)
+    with pytest.raises(ValueError, match="hdp_initial"):
+        model.simulate(
+            jf.Simulation(
+                duration_ms=5.0,
+                dt_ms=0.1,
+                runtime=RuntimeConfig(
+                    recurrent_backend="edge_list",
+                    enable_hdp=True,
+                    hdp_params={
+                        "hdp_rule": EPHAPTIC_RULE_NAME,
+                        "hdp_rule_params": ephaptic_rule_params(k_net, alpha=0.1, v_rest=-70.0),
+                        "hdp_initial_H": 1.0,
+                    },
+                ),
+            )
+        )
+    with pytest.raises(ValueError, match="grouped poisson_drive"):
+        model.simulate(
+            jf.Simulation(
+                duration_ms=5.0,
+                dt_ms=0.1,
+                poisson_drive={
+                    "target_cell_types": ["E", "PV"],
+                    "n_sources": 10,
+                    "rate_hz": [10.0, 20.0],
+                    "weight_nS": 1.0,
+                    "mechanism": "AMPA",
+                    "delay_ms": 1.0,
+                    "seed": 0,
+                },
+                runtime=RuntimeConfig(
+                    recurrent_backend="edge_list",
+                    enable_hdp=True,
+                    hdp_params={
+                        "hdp_rule": EPHAPTIC_RULE_NAME,
+                        "hdp_rule_params": ephaptic_rule_params(k_net, alpha=0.1, v_rest=-70.0),
+                    },
+                ),
+            )
+        )

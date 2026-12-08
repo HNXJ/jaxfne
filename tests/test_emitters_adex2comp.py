@@ -22,7 +22,10 @@ from jaxfne.fields.kernel_lfp import cable_cell, passive_membrane_currents
 
 _REV = (0.0, -80.0, -80.0)
 _TAU = (2.0, 8.0, 15.0)
-_DEFAULT_DTYPE = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+
+
+def _default_dtype():
+    return jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
 
 
 def _poisson_conductance_trains(
@@ -54,10 +57,12 @@ def _step_sequence(
     g_s: np.ndarray | None = None,
     g_d: np.ndarray | None = None,
     rev_mV: tuple[float, ...] = _REV,
-    dtype=_DEFAULT_DTYPE,
+    dtype=None,
     V0_s: float | None = None,
     V0_d: float | None = None,
 ) -> dict[str, np.ndarray]:
+    if dtype is None:
+        dtype = _default_dtype()
     r_cnt = len(rev_mV)
     comp_is_dend = jnp.asarray([False] * r_cnt + [True] * r_cnt, dtype=jnp.bool_)
     rev_j = jnp.asarray(list(rev_mV) + list(rev_mV), dtype=dtype)
@@ -108,6 +113,7 @@ def _step_sequence(
     return {k: np.asarray(v) for k, v in zip(keys, out)}
 
 
+@pytest.mark.x64
 def test_q1_decoupling_gc_zero_and_1comp():
     """Q1: g_c = 0 guarantees bitwise 0.0 mV somatic invariance across float64 and float32."""
     dt = 0.1
@@ -165,6 +171,7 @@ def test_q1_decoupling_gc_zero_and_1comp():
     assert np.max(np.abs(r_c["V_s_mV"] - r_q["V_s_mV"])) > 1e-3
 
 
+@pytest.mark.x64
 def test_q2_isopotential_reduction_and_qualification_a_contrast():
     """Q2 + Qual A: matched partition converges O(1/g_c) to 1-comp; unadjusted dendrite doubles load."""
     dt = 0.05
@@ -209,6 +216,35 @@ def test_q2_isopotential_reduction_and_qualification_a_contrast():
     assert float(np.max(np.abs(r_unadj["V_s"] - ref_doubled["V_s"]))) < 5e-4
 
 
+def test_q2_isopotential_reduction_f32():
+    """Q2 in default float32 (CPU/GPU): monotone O(1/g_c) reduction within float32 precision."""
+    dt = 0.05
+    n_steps = 2000
+    t_ms = np.arange(n_steps) * dt
+    I_s_sub = 40.0 + 20.0 * np.sin(2.0 * np.pi * 10.0 * t_ms * 1e-3)
+    I_d_sub = 30.0 + 15.0 * np.cos(2.0 * np.pi * 17.0 * t_ms * 1e-3)
+    base = ea.make_adex_params(["E"])
+    p_1c = ea2.make_adex2comp_matched_params(base, alpha_soma=1.0, g_c_nS=0.0)
+    ref_sub = _step_sequence(p_1c, n_steps, dt, I_ext_s=I_s_sub + I_d_sub, dtype=jnp.float32)
+    ref_spk = _step_sequence(p_1c, n_steps, dt, I_ext_s=I_s_sub + 140.0 + I_d_sub, dtype=jnp.float32)
+
+    gaps = []
+    diffs = []
+    for gc in (1.0, 100.0, 1e6):
+        p = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=gc)
+        r_sub = _step_sequence(p, n_steps, dt, I_ext_s=I_s_sub, I_ext_d=I_d_sub, dtype=jnp.float32)
+        gaps.append(float(np.max(np.abs(r_sub["V_s"] - r_sub["V_d"]))))
+        diffs.append(float(np.max(np.abs(r_sub["V_s"] - ref_sub["V_s"]))))
+
+    assert gaps[1] < gaps[0] and gaps[2] < gaps[1]
+    assert gaps[-1] < 2e-3
+    assert diffs[-1] < 2e-3
+    p_iso = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=1e6)
+    r_spk = _step_sequence(p_iso, n_steps, dt, I_ext_s=I_s_sub + 140.0, I_ext_d=I_d_sub, dtype=jnp.float32)
+    assert int(np.sum(r_spk["spikes"])) == int(np.sum(ref_spk["spikes"])) > 0
+
+
+@pytest.mark.x64
 def test_q3_analytical_impedance_reciprocity_and_kernel_lfp_crosscheck():
     """Q3: Passive impedance matches Z(omega) = [G + i*omega*C]^{-1} and kernel_lfp CableCell."""
     p = ea2.make_adex2comp_explicit_params(
@@ -292,6 +328,7 @@ def test_q3_analytical_impedance_reciprocity_and_kernel_lfp_crosscheck():
     assert float(np.max(np.abs(im_ref.sum(axis=1)))) < 1e-12
 
 
+@pytest.mark.x64
 def test_q4_capacitance_weighted_charge_conservation_and_kirchhoff():
     """Q4: Asymmetric C_s/C_d conserves C_s*V_s + C_d*V_d and Kirchhoff Im_s + Im_d == 0."""
     # Pure axial relaxation (gL_s -> eps, gL_d = 0) to test capacitance-weighted charge conservation
@@ -330,6 +367,7 @@ def test_q4_capacitance_weighted_charge_conservation_and_kirchhoff():
     assert max_kcl < kcl_tol
 
 
+@pytest.mark.x64
 def test_q5_numerical_dt_convergence_and_charge_covariance():
     """Q5: Monotone O(dt) convergence for V_s and V_d and exact realized-charge covariance."""
     T_ms = 400.0
@@ -371,6 +409,7 @@ def test_q5_numerical_dt_convergence_and_charge_covariance():
     assert all(rmse_d[i + 1] < rmse_d[i] for i in range(len(rmse_d) - 1))
 
 
+@pytest.mark.x64
 def test_q6_existing_adex_single_cell_and_network_parity():
     """Q6: Matches emitters_adex.adex_step and simulate_adex at alpha_soma=1.0 / g_c=0."""
     # Single-cell subthreshold and f-I parity against adex_step
@@ -379,10 +418,11 @@ def test_q6_existing_adex_single_cell_and_network_parity():
     p_1c = ea2.make_adex2comp_matched_params(base, alpha_soma=1.0, g_c_nS=0.0)
 
     def _run_1c(I_pA: float, n_s: int, dt_val: float):
-        V = jnp.array([-65.0], dtype=_DEFAULT_DTYPE)
-        w = jnp.array([0.0], dtype=_DEFAULT_DTYPE)
+        dt_j = _default_dtype()
+        V = jnp.array([-65.0], dtype=dt_j)
+        w = jnp.array([0.0], dtype=dt_j)
         ref = jnp.array([0], dtype=jnp.int32)
-        I_vec = jnp.array([I_pA], dtype=_DEFAULT_DTYPE)
+        I_vec = jnp.array([I_pA], dtype=dt_j)
 
         def _b(carry, _):
             nxt, spk = ea.adex_step(carry, I_vec, base, dt_val)
@@ -535,6 +575,7 @@ def test_q7_q8_targeting_sensitivity_receptor_and_edge_comp():
     assert float(np.max(np.abs(np.asarray(r_es["V_d_mV"]) - np.asarray(r_ed["V_d_mV"])))) > 1.0
 
 
+@pytest.mark.x64
 def test_spike_reset_current_accounting_qualification_b():
     """Qual B: Explicit I_ax_solved, I_ax_raw, I_ax_active, I_reset_pA separation."""
     base = ea.make_adex_params(["E"])

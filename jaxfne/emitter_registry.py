@@ -7,7 +7,7 @@ geometry driving dynamics can be specified at the tensor level. This module
 is the declaration registry: it validates names and parameter keys, mirroring
 :mod:`jaxfne.hdp_rule` (``register`` / ``get`` / ``is_registered`` / ``list``).
 Routing (which families construct today) lives in
-:mod:`jaxfne.neuronal_tensor`; ``izhikevich``, ``lif``, ``adex`` and ``rate``
+:mod:`jaxfne.neuronal_tensor`; ``izhikevich``, ``lif``, ``adex``, ``adex2comp`` and ``rate``
 route, and a uniform non-built-in family is refused at bridge time.
 """
 

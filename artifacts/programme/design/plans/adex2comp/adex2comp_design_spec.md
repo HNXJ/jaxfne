@@ -99,11 +99,11 @@ where $\sigma(z) = (1 + e^{-z})^{-1}$ and $K_{\mathrm{bAP}}$ is a somatic spike-
 ### 4.5 `Signals` & Readout Contract (`jaxfne/_signals.py:570`)
 - `Signals.V_m`: remains somatic voltage $V_s$ (`[T, N]`, $\mathrm{mV}$) so all existing spike/voltage consumers work unchanged.
 - `Signals.V_d: Optional[jax.Array] = None`: trailing optional field holding dendritic voltage $V_d$ (`[T, N]`, $\mathrm{mV}$) when `record_v=True`, accessible via `Signals.get("vd")` / `Signals.get("V_d")`.
-- `Signals.sources`: when `record_sources=True`, populated with $I_{\mathrm{ax}} = g_c (V_d - V_s)$ (`[T, N]`, $\mathrm{pA}$), directly feeding `jaxfne.fields.head.line_source_lfp`, `column_dipole`, and `signals_dipole`.
+- `Signals.sources`: `None` by default (preserving single-compartment source-field semantics); populated with $I_{\mathrm{ax,solved}}$ or $I_{\mathrm{ax,active}}$ (`[T, N]`, $\mathrm{pA}$) when `Simulation(axial_source_mode="i_ax_solved" | "i_ax_active")` is opted in with `record_sources=True` (`jaxfne/_model_simulate.py`), directly feeding `jaxfne.fields.head.line_source_lfp`, `column_dipole`, and `signals_dipole`.
 
 ### 4.6 HDP / Ephaptic (`drive_bias`) & `source_feedback`
-- **HDP / `drive_bias`:** follows [ephaptic_unified_contract.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/ephaptic_unified_contract.md): `FAMILY_THETA_SUPPORT["adex2comp"] = ("edge_weight", "drive_bias")` (`jaxfne/_hdp_family_kernel.py:66`), 1-step post-reset lag reading somatic `V_s`, somatic current conversion $I_{\mathrm{bias},s} = C_s \odot b_{\mathrm{mV/ms}}$, and the same 10-item fail-closed refusal matrix (`jaxfne/_model_simulate.py:2499-2550`, `_ADEX_HDP_CONSUMED_KEYS`).
-- **`Simulation.source_feedback`:** supports `record_only` / `closed_loop` / `replay` (`jaxfne/emitters_adex.py:846,1975-2034`) kept strictly separate from HDP (`ValueError` if combined with `enable_hdp=True`).
+- **HDP / `drive_bias`:** follows [ephaptic_unified_contract.md](file:///mnt/e/repos/jaxfne/artifacts/programme/design/plans/v0512/ephaptic_unified_contract.md): `FAMILY_THETA_SUPPORT["adex2comp"] = ("edge_weight", "drive_bias")` (`jaxfne/_hdp_family_kernel.py:66`), 1-step post-reset lag reading somatic `V_s`, somatic current conversion $I_{\mathrm{bias},s} = C_s \odot b_{\mathrm{mV/ms}}$, and the same fail-closed refusal matrix (`jaxfne/_model_simulate.py`, `_ADEX_HDP_CONSUMED_KEYS`).
+- **`Simulation.source_feedback`:** deferred in Phase B and explicitly refused on `adex2comp` (`jaxfne/_construct_adex2comp.py`).
 
 ---
 

@@ -182,7 +182,6 @@ select = ["E4", "E7", "E9", "F"]
 "jaxfne/protocol_e_integration/e1_execution.py" = ["F401"]
 "jaxfne/protocol_e_integration/e2_execution.py" = ["F401"]
 "jaxfne/protocol_e_integration/e5_execution.py" = ["F401"]
-"jaxfne/publication/fig06_evidence.py" = ["F401"]
 "jaxfne/w1a_omega_plasticity.py" = ["F401"]
 "jaxfne/w1b_shadow_plasticity.py" = ["F841"]
 "jaxfne/w3a_stability_analysis.py" = ["F841"]
@@ -201,7 +200,6 @@ packages = ["jaxfne"]
 # imported by jaxfne/__init__ and re-exported as public user features;
 # vis/ stays: legitimate lazy-loaded user functionality.
 exclude = [
-  "jaxfne/publication",
   "jaxfne/protocol_c",
   "jaxfne/protocol_d_biological_rbs",
   "jaxfne/protocol_e_integration",
@@ -247,7 +245,6 @@ exclude = [
   "artifacts/tutorials",
   "artifacts/programme/receipts",
   "scripts/hdp_mvc_*.py",
-  "jaxfne/publication",
 ]
 
 [tool.pytest.ini_options]

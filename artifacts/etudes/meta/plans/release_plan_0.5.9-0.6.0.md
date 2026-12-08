@@ -9,7 +9,7 @@ release, hard and complete. Replaces §4 of `artifacts/etudes/meta/release_plan_
 |---|---|---|
 | 0.5.9 | Language, H-state, replications | F1, F3, F5–F7; S1, S2, S5, S8–S14; C3, C5, C8 |
 | 0.5.10 | Geometry, compute, extras | F2, F4; S3, S4, S6, S7, S16; C4, C6, C7 |
-| 0.5.11 | Correctness, semantics & evidence hygiene (`O-0511` option 1) | `11A`, `task-adex-source-feedback`, `11B`, fast `11E`, early `11D`/`11C`; submission moves to `0.5.13` *(proposed)* |
+| 0.5.11 | Correctness, semantics & evidence hygiene (`O-0511` option 1) | `11A`, `task-adex-source-feedback`, `11B`, fast `11E`, early `11D`/`11C` (published `2026-12-03`, `b6af88d5` / PyPI; `0.5.12` published `9acdebe6`; `0.5.13` published `64531e43`) |
 | 0.6.0 | Acceptance | peer-review revisions; the exit gate below |
 
 Re-homed: Potjans 2014 to 0.5.9; AT-10-R6, the LIF GPU kernel and Mejias 2016 to 0.5.10. Lee,
@@ -155,7 +155,7 @@ Reconciled `2026-12-03` (`B-2026-12-03-4`, `dev@236ef997`) against the frozen `2
 
 ## Later releases
 
-Unified roadmap through `0.5.15` (synchronized `2026-12-03` with `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` after `0.5.11` publication and `0.5.12` scope freeze; prerequisites before dependents, minimizing rework). `0.5.10` and `0.5.11` are published; `0.5.12` scope is frozen on `dev`; `0.5.13–0.5.15` are **proposed pre-0.6.0 milestones** subject to Hamm's release-sequence authority (`0.6.0` remains post-review acceptance):
+Unified roadmap through `0.5.15` (synchronized with `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` after `0.5.13` publication and `2026-12-06` release-cycle stop; prerequisites before dependents, minimizing rework). `0.5.10–0.5.13` are published; `0.5.14–0.5.15` are **proposed pre-0.6.0 milestones** subject to Hamm's release-sequence authority (`0.6.0` remains post-review acceptance):
 
 - `0.5.10` (published `2026-12-01` at `3e8af3bb` / PyPI, `main` `e44462f8`, `90.5/90.5`, Gate 2 R04 by acceptance exception): F2 with AT-10-N20 and C4 turn-invariance wording; F4 with B1/B2/B3 CPU receipts (155 VALID), `build_config` repair; S16 (Destexhe, kernel LFP, Jansen-Rit); PCL R5-approximate FAIL + P-055 attribution; CAMINOS PLoS panels; conformance and dashboard freshness (`B5`, `C1`, `D3`, `F6` moved out).
 - `0.5.11` (published `2026-12-03` at `b6af88d5` / PyPI, `main` `f76c9e00`, `100/100`, Gate 2 `D5` `O-R04` scoped exception): `11A` (`O-LAYERS` `1a/2a/3a`, `P-079`, `P-076`, `task-annrecurse`, `task-crlfwriters`, `task-adexbatchallow`, `task-reviewfu` `(a),(c) Net/Config,(d),(h),(i),(k),(l),(m)-(s)`), bounded cross-project `task-adex-source-feedback` (distinct from `0.5.12` `task-ephaptic`), `11B` (`task-filebudget` cuts 1/3/class 7, `ISSUE_LOG` closed batch, stack organization, `goal_stack.md` D1), fast `11E` diagnostics (`task-m1siegert`, `task-m1prof`, `task-reviewfu` `(e)`, LIF `n_net` skip, JIT Poisson drive + `b6af88d5` cache isolation), early `11D`/`11C` closures (`task-source-scope`, `task-hinv`, `task-dmap`, `task-n2-plant`, `task-repl-tfne`, `T-94` R19 contrast, `task-receipts`), and release dashboard/changelog/lock/receipt closure (`Cut 2` & `(b),(f)` moved to `0.5.13`; `task-pbtransfer` decoupled).

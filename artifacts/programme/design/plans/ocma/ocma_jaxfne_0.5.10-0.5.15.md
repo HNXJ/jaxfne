@@ -6,7 +6,7 @@ Status: reconciled `2026-12-06` (`0.5.12` published `9acdebe6` / PyPI `99/100`, 
 
 Deliver a simpler, more reliable, scientifically defensible JaxFNE: correct semantics, reproducible execution, quantified performance, observation-specific model reduction, explicit negative results, and evidence-backed paper claims. Apply OCMA as an independent **audit and prioritization** process, not an oracle for correctness or a license to generate new features. Optimize verified defect removal and information gain per cost, not counts of commits, tests, references, or LOC.
 
-Existing authority remains: 0.5.10 (`3e8af3bb` / PyPI, `90.5/90.5`) and 0.5.11 (`b6af88d5` / PyPI, `100/100`) are published; `0.5.12` is proposed on `dev` under the reconciled `A–H` (`100` pts, `25%` perf+GDSS) + Hard Gates `R1–R8` campaign (`A`: `task-ephaptic` + `T-94` + `T-R28`; `B`: `task-gpunondet` + `O-GPU` + `task-b2gpu`; `C`: perf/GDSS + `T-F5-tune`; `D`: `P-055`/`P-053`/`P-052`/`T-90`; `E`: API consolidation; `F`: `T-AI-DOC`/docs; `G`: skills + test Pareto GDSS; `H`: release engineering + `task-pbtransfer`, with **no** `0.5.12` release authorization); `0.5.13–0.5.15` remain **proposed pre-0.6.0 development milestones** subject to Hamm's release-sequence authority; `0.6.0` remains post-review acceptance under existing human release/signature gates. Do not delay an otherwise authorized `0.6.0` acceptance solely to satisfy this roadmap. Keep the paper plan's 2026-10-28 removal of the reference cap; its older "at most 80" heading is stale. Do not rewrite G-0 without Hamm's decision.
+Existing authority remains: `0.5.10` (`3e8af3bb` / PyPI, `90.5/90.5`), `0.5.11` (`b6af88d5` / PyPI, `100/100`), `0.5.12` (`9acdebe6` / PyPI, `99/100`), and `0.5.13` (`64531e43` / PyPI, `100/100`) are published; `0.5.14–0.5.15` remain **proposed pre-0.6.0 development milestones** subject to Hamm's release-sequence authority and the `2026-12-06` release-cycle stop; `0.6.0` remains post-review acceptance under existing human release/signature gates. Do not delay an otherwise authorized `0.6.0` acceptance solely to satisfy this roadmap. Keep the paper plan's 2026-10-28 removal of the reference cap; its older "at most 80" heading is stale. Do not rewrite G-0 without Hamm's decision.
 
 ## OCMA evidence method
 
@@ -16,7 +16,7 @@ Per target: freeze question/estimand, units, source version, positive/negative/n
 
 ## Release milestones and closing gates
 
-`0.5.10` (`3e8af3bb` / PyPI, `main` `e44462f8`, `90.5/90.5`) and `0.5.11` (`b6af88d5` / PyPI, `main` `f76c9e00`, `100/100`, Gate 2 `D5` `O-R04` scoped exception) are published. `0.5.12` scope is frozen on `dev`; `0.5.13–0.5.15` are **proposed pre-0.6.0 milestones** ordered temporally (prerequisites before dependents, minimizing rework) and remain subject to Hamm's release-sequence authority.
+`0.5.10` (`3e8af3bb` / PyPI, `main` `e44462f8`, `90.5/90.5`), `0.5.11` (`b6af88d5` / PyPI, `main` `f76c9e00`, `100/100`, Gate 2 `D5` `O-R04` scoped exception), `0.5.12` (`9acdebe6` / PyPI, `main` `c818896c`, `99/100`), and `0.5.13` (`64531e43` / PyPI, `main` `688268b6`, `100/100`) are published. `0.5.14–0.5.15` are **proposed pre-0.6.0 milestones** ordered temporally (prerequisites before dependents, minimizing rework) and remain subject to Hamm's release-sequence authority (`2026-12-06` release-cycle stop).
 
 | Milestone | Work | Closing evidence |
 |---|---|---|

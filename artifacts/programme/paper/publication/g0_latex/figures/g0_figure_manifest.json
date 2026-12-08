@@ -38,7 +38,7 @@
     "figS1_verification_and_provenance.pdf": {
       "bytes": 29115,
       "path": "artifacts/programme/paper/publication/g0_latex/figures/figS1_verification_and_provenance.pdf",
-      "sha256": "5bd29d5a2d0c2f7f0c47f575bc797ed83ff7ca30e74c502baa9af50b88335564"
+      "sha256": "d10a46576b977713e4869305b446954b00a4001472833288fbb570ad9c72802f"
     }
   },
   "generator": "scripts/publication_figures/build_g0_latex_figures.py",

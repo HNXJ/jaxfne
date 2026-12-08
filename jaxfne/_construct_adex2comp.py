@@ -8,6 +8,7 @@ compartment parameters (Modified D3, Qualification C) and per-rule
 from __future__ import annotations
 
 import dataclasses
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -17,9 +18,10 @@ import numpy as np
 
 from ._config import Configuration, _counts_from_fractions, edge_seed_from_metadata
 from ._construct_adex import (
+    _ABSENT,
+    _BUILDER_FLAGS,
     ADEX_CONSUMED,
     ADEX_UNSET_IS_DEFAULT,
-    _BUILDER_FLAGS,
     _adex_mechanisms,
     _adex_population,
     _adex_rules,
@@ -28,7 +30,7 @@ from ._construct_adex import (
     _delay_steps_from_ms_array,
     _matches,
     _runtime_defaults,
-    _unconsumed,
+    _show,
     adex_external_drive_kwargs,
 )
 from ._model import Model
@@ -43,14 +45,56 @@ from .emitters_adex2comp import (
     _ADEX2COMP_OPTIONAL_COMPARTMENT_KEYS,
     _ADEX2COMP_PARAM_FIELDS,
     AdEx2CompParams,
-    make_adex2comp_explicit_params,
-    make_adex2comp_matched_params,
 )
 
-ADEX2COMP_CONSUMED = ADEX_CONSUMED + (
+_ADEX2COMP_UNSUPPORTED = frozenset({
+    ("Simulation", "silence"),
+    ("Simulation", "replace"),
+    ("Simulation", "edge_gain"),
+    ("Simulation", "source_feedback"),
+    ("Configuration", "metadata", "circuit", "connections", "*", "intra_step_rounds"),
+})
+
+ADEX2COMP_CONSUMED = tuple(
+    p for p in ADEX_CONSUMED if p not in _ADEX2COMP_UNSUPPORTED
+) + (
     ("Simulation", "axial_source_mode"),
+    ("Simulation", "record_sources"),
+    ("Simulation", "seed"),
+    ("RuntimeConfig", "dtype"),
     ("Configuration", "metadata", "circuit", "connections", "*", "target_compartment"),
 )
+
+
+def _unconsumed_adex2comp(
+    value: Any, default: Any, path: tuple, found: list[tuple[tuple, Any]], declared: bool = False
+) -> None:
+    """Collect ``(path, value)`` for each leaf set away from its default and not in ``ADEX2COMP_CONSUMED``."""
+    if default is not _ABSENT and value == default:
+        return
+    if any(_matches(pat, path) for pat in ADEX2COMP_CONSUMED):
+        return
+    if isinstance(value, Mapping):
+        if declared and not value:
+            found.append((path, value))
+            return
+        for key, sub in value.items():
+            child = default.get(key, _ABSENT) if isinstance(default, Mapping) else _ABSENT
+            _unconsumed_adex2comp(sub, child, path + (str(key),), found)
+        return
+    if isinstance(value, (list, tuple)):
+        if declared and not value:
+            found.append((path, value))
+            return
+        seq = default if isinstance(default, (list, tuple)) else ()
+        for i, sub in enumerate(value):
+            is_declared = i >= len(seq)
+            _unconsumed_adex2comp(sub, _ABSENT if is_declared else seq[i], path + (i,), found, is_declared)
+        return
+    unset_ok = any(_matches(pat, path) for pat in ADEX_UNSET_IS_DEFAULT)
+    if default is _ABSENT and value is None and unset_ok:
+        return
+    found.append((path, value))
 
 
 def _refuse_adex2comp_cell_params(cfg: Configuration) -> None:
@@ -101,16 +145,9 @@ def refuse_adex2comp_configuration(cfg: Configuration) -> None:
     for f in dataclasses.fields(Configuration):
         default = metadata_default if f.name == "metadata" else getattr(defaults, f.name)
         value = _auto_as_edge_list(cfg.metadata) if f.name == "metadata" else getattr(cfg, f.name)
-        _unconsumed(value, default, ("Configuration", f.name), found)
-    # Check against ADEX2COMP_CONSUMED (reuse _matches from _construct_adex)
-    unconsumed = [
-        (p, v)
-        for p, v in found
-        if not any(_matches(pat, p) for pat in ADEX2COMP_CONSUMED)
-        and not (v is None and any(_matches(pat, p) for pat in ADEX_UNSET_IS_DEFAULT))
-    ]
-    if unconsumed:
-        p, v = unconsumed[0]
+        _unconsumed_adex2comp(value, default, ("Configuration", f.name), found)
+    if found:
+        p, v = found[0]
         path_str = ".".join(str(x) for x in p)
         raise ValueError(
             f"{path_str}={v!r} is not realized on emitter family 'adex2comp'; leave it at its default"
@@ -124,16 +161,41 @@ def refuse_adex2comp_configuration(cfg: Configuration) -> None:
             )
 
 
+def _refuse_adex2comp(path: tuple, value: Any) -> None:
+    shown = repr(value)
+    if len(shown) > 120:
+        shown = shown[:117] + "..."
+    raise ValueError(
+        f"{_show(path)} = {shown} is set away from its default, and emitter family 'adex2comp' "
+        "does not consume it; remove it or leave it at its default"
+    )
+
+
 def refuse_adex2comp_simulation(sim: Any, cfg: Configuration) -> None:
     """Refuse any ``Simulation`` / ``RuntimeConfig`` field not consumed by ``adex2comp``."""
-    if getattr(sim, "silence", None) is not None:
-        raise ValueError("Simulation.silence is not realized on emitter family 'adex2comp'")
-    if getattr(sim, "replace", None) is not None:
-        raise ValueError("Simulation.replace is not realized on emitter family 'adex2comp'")
-    if getattr(sim, "edge_gain", None) is not None:
-        raise ValueError("Simulation.edge_gain is not realized on emitter family 'adex2comp'")
-    if getattr(sim, "source_feedback", None) is not None:
-        raise ValueError("Simulation.source_feedback is not realized on emitter family 'adex2comp'")
+    from ._runtime_config import RuntimeConfig
+    from ._signals import Simulation
+
+    defaults = Simulation()
+    found: list[tuple[tuple, Any]] = []
+    for f in dataclasses.fields(Simulation):
+        _unconsumed_adex2comp(getattr(sim, f.name), getattr(defaults, f.name), ("Simulation", f.name), found)
+    if sim.runtime is not None:
+        runtime_defaults = _runtime_defaults()
+        runtime_values = _auto_as_edge_list(
+            {f.name: getattr(sim.runtime, f.name) for f in dataclasses.fields(RuntimeConfig)}
+        )
+        for f in dataclasses.fields(RuntimeConfig):
+            _unconsumed_adex2comp(runtime_values[f.name], runtime_defaults[f.name], ("RuntimeConfig", f.name), found)
+    if found:
+        _refuse_adex2comp(*found[0])
+    for key, want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
+        have = cfg.metadata.get(key)
+        if have is not None and float(have) != float(want):
+            raise ValueError(
+                f"runtime({key}={have!r}) conflicts with Simulation({key}={want!r}): "
+                f"set {key} on Simulation only"
+            )
     rt = sim.resolved_runtime
     if str(getattr(rt, "recurrent_backend", "auto")) not in ("auto", "edge_list"):
         raise ValueError(
@@ -178,13 +240,40 @@ def _split_somatic_and_compartment_fields(
 
 def _build_adex2comp_params_from_neuron_dicts(
     labels: tuple[str, ...],
-    soma_overrides: Mapping[str, Mapping[str, float]],
-    per_neuron_comp: Sequence[dict[str, float]],
+    per_neuron_soma: Sequence[Mapping[str, float]],
+    per_neuron_comp: Sequence[Mapping[str, float]],
     dtype: Any,
 ) -> AdEx2CompParams:
-    """Build per-neuron :class:`AdEx2CompParams` requiring explicit compartment params."""
-    base = make_adex_params(labels, overrides=soma_overrides)
+    """Build per-neuron :class:`AdEx2CompParams` in vectorized NumPy arrays, requiring explicit compartment params."""
+    base = make_adex_params(labels)
     n = len(labels)
+    soma_cols: dict[str, np.ndarray] = {
+        field: np.asarray(getattr(base, field), dtype=np.float64).copy()
+        for field in _ADEX_PARAM_FIELDS
+    }
+    for i, sdict in enumerate(per_neuron_soma):
+        for field, val in sdict.items():
+            fval = float(val)
+            if not math.isfinite(fval):
+                raise ValueError(f"neuron {i} ({labels[i]!r}) {field}={val!r} must be finite")
+            if field in ("C_pF", "gL_nS", "tauw_ms") and not fval > 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) {field}={val!r} must be > 0")
+            if field in ("Tref_ms", "Delta_mV") and not fval >= 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) {field}={val!r} must be >= 0")
+            soma_cols[field][i] = fval
+
+    # Validate Vpeak_mV > EL_mV where Vpeak_mV is finite
+    el_arr = soma_cols["EL_mV"]
+    vp_arr = soma_cols["Vpeak_mV"]
+    bad_vp = np.flatnonzero(np.isfinite(vp_arr) & (vp_arr <= el_arr))
+    if bad_vp.size:
+        idx = int(bad_vp[0])
+        raise ValueError(
+            f"neuron {idx} ({labels[idx]!r}) Vpeak_mV={float(vp_arr[idx])} must be > EL_mV={float(el_arr[idx])}"
+        )
+
+    c_tot = soma_cols["C_pF"]
+    gl_tot = soma_cols["gL_nS"]
     cs = np.empty(n, dtype=np.float64)
     cd = np.empty(n, dtype=np.float64)
     gls = np.empty(n, dtype=np.float64)
@@ -217,11 +306,27 @@ def _build_adex2comp_params_from_neuron_dicts(
                     f"neuron {i} ({labels[i]!r}) matched-partition parameterization requires "
                     f"explicit {sorted(matched_set)}; missing {missing}"
                 )
-            p_i = make_adex2comp_matched_params(
-                make_adex_params([labels[i]], overrides={labels[i]: dict(soma_overrides.get(labels[i], {}))}),
-                alpha_soma=cdict["alpha_soma"],
-                g_c_nS=cdict["g_c_nS"],
-            )
+            alpha = float(cdict["alpha_soma"])
+            gc_val = float(cdict["g_c_nS"])
+            if not math.isfinite(alpha) or alpha <= 0.0 or alpha > 1.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) alpha_soma={alpha!r} must be in (0, 1]")
+            if not math.isfinite(gc_val) or gc_val < 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) g_c_nS={gc_val!r} must be >= 0")
+            if alpha >= 1.0:
+                cs[i] = c_tot[i]
+                cd[i] = 0.0
+                gls[i] = gl_tot[i]
+                gld[i] = 0.0
+                gc[i] = 0.0
+            else:
+                cs[i] = alpha * c_tot[i]
+                cd[i] = (1.0 - alpha) * c_tot[i]
+                gls[i] = alpha * gl_tot[i]
+                gld[i] = (1.0 - alpha) * gl_tot[i]
+                gc[i] = gc_val
+            els[i] = el_arr[i]
+            eld[i] = el_arr[i]
+            glexp[i] = gl_tot[i]
             modes_seen.add("matched_partition")
         elif has_explicit:
             missing = sorted(explicit_set - keys)
@@ -230,18 +335,38 @@ def _build_adex2comp_params_from_neuron_dicts(
                     f"neuron {i} ({labels[i]!r}) explicit compartment parameterization requires "
                     f"{sorted(explicit_set)}; missing {missing}"
                 )
-            p_i = make_adex2comp_explicit_params(
-                [labels[i]],
-                Cs_pF=cdict["Cs_pF"],
-                Cd_pF=cdict["Cd_pF"],
-                gLs_nS=cdict["gLs_nS"],
-                gLd_nS=cdict["gLd_nS"],
-                gc_nS=cdict["gc_nS"],
-                ELs_mV=cdict.get("ELs_mV"),
-                ELd_mV=cdict.get("ELd_mV"),
-                gL_exp_nS=cdict.get("gL_exp_nS"),
-                overrides={labels[i]: dict(soma_overrides.get(labels[i], {}))},
-            )
+            cs_i = float(cdict["Cs_pF"])
+            cd_i = float(cdict["Cd_pF"])
+            gls_i = float(cdict["gLs_nS"])
+            gld_i = float(cdict["gLd_nS"])
+            gc_i = float(cdict["gc_nS"])
+            els_i = el_arr[i] if cdict.get("ELs_mV") is None else float(cdict["ELs_mV"])
+            eld_i = el_arr[i] if cdict.get("ELd_mV") is None else float(cdict["ELd_mV"])
+            glexp_i = (gls_i + gld_i) if cdict.get("gL_exp_nS") is None else float(cdict["gL_exp_nS"])
+            if not math.isfinite(cs_i) or cs_i <= 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) Cs_pF={cs_i!r} must be > 0")
+            if not math.isfinite(cd_i) or cd_i < 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) Cd_pF={cd_i!r} must be >= 0")
+            if not math.isfinite(gls_i) or gls_i < 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) gLs_nS={gls_i!r} must be >= 0")
+            if not math.isfinite(gld_i) or gld_i < 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) gLd_nS={gld_i!r} must be >= 0")
+            if not math.isfinite(gc_i) or gc_i < 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) gc_nS={gc_i!r} must be >= 0")
+            if not math.isfinite(glexp_i) or glexp_i < 0.0:
+                raise ValueError(f"neuron {i} ({labels[i]!r}) gL_exp_nS={glexp_i!r} must be >= 0")
+            if cd_i == 0.0 and (gld_i != 0.0 or gc_i != 0.0):
+                raise ValueError(
+                    f"neuron {i} ({labels[i]!r}) Cd_pF == 0.0 requires gLd_nS == 0.0 and gc_nS == 0.0"
+                )
+            cs[i] = cs_i
+            cd[i] = cd_i
+            gls[i] = gls_i
+            gld[i] = gld_i
+            els[i] = els_i
+            eld[i] = eld_i
+            gc[i] = gc_i
+            glexp[i] = glexp_i
             modes_seen.add("explicit_compartment")
         else:
             raise ValueError(
@@ -249,14 +374,6 @@ def _build_adex2comp_params_from_neuron_dicts(
                 "emitter family 'adex2comp' requires explicit compartment parameters "
                 "(either alpha_soma + g_c_nS, or Cs_pF + Cd_pF + gLs_nS + gLd_nS + gc_nS)"
             )
-        cs[i] = float(p_i.Cs_pF[0])
-        cd[i] = float(p_i.Cd_pF[0])
-        gls[i] = float(p_i.gLs_nS[0])
-        gld[i] = float(p_i.gLd_nS[0])
-        els[i] = float(p_i.ELs_mV[0])
-        eld[i] = float(p_i.ELd_mV[0])
-        gc[i] = float(p_i.gc_nS[0])
-        glexp[i] = float(p_i.gL_exp_nS[0])
 
     mode = next(iter(modes_seen)) if len(modes_seen) == 1 else "explicit_compartment"
     return AdEx2CompParams(
@@ -268,14 +385,14 @@ def _build_adex2comp_params_from_neuron_dicts(
         ELd_mV=jnp.asarray(eld, dtype),
         gc_nS=jnp.asarray(gc, dtype),
         gL_exp_nS=jnp.asarray(glexp, dtype),
-        VT_mV=jnp.asarray(base.VT_mV, dtype),
-        Delta_mV=jnp.asarray(base.Delta_mV, dtype),
-        Vreset_mV=jnp.asarray(base.Vreset_mV, dtype),
-        tauw_ms=jnp.asarray(base.tauw_ms, dtype),
-        a_nS=jnp.asarray(base.a_nS, dtype),
-        b_pA=jnp.asarray(base.b_pA, dtype),
-        Tref_ms=jnp.asarray(base.Tref_ms, dtype),
-        Vpeak_mV=jnp.asarray(base.Vpeak_mV, dtype),
+        VT_mV=jnp.asarray(soma_cols["VT_mV"], dtype),
+        Delta_mV=jnp.asarray(soma_cols["Delta_mV"], dtype),
+        Vreset_mV=jnp.asarray(soma_cols["Vreset_mV"], dtype),
+        tauw_ms=jnp.asarray(soma_cols["tauw_ms"], dtype),
+        a_nS=jnp.asarray(soma_cols["a_nS"], dtype),
+        b_pA=jnp.asarray(soma_cols["b_pA"], dtype),
+        Tref_ms=jnp.asarray(soma_cols["Tref_ms"], dtype),
+        Vpeak_mV=jnp.asarray(soma_cols["Vpeak_mV"], dtype),
         labels=labels,
         parameterization_mode=mode,
     )
@@ -338,6 +455,7 @@ def construct_adex2comp_model(
         area_names = ["adex2comp"]
         layer_names = ["adex2comp"]
         model_positions = jnp.zeros((n, 3), dtype=jdtype)
+        per_neuron_soma = [dict(type_soma_overrides.get(labels[i], {})) for i in range(n)]
         per_neuron_comp = [dict(type_comp_overrides.get(labels[i], {})) for i in range(n)]
     else:
         rows = [dict(row) for row in neuron_rows]
@@ -359,21 +477,52 @@ def construct_adex2comp_model(
         area_names = sorted({str(row["area"]) for row in rows})
         layer_names = sorted({str(row["layer"]) for row in rows})
         model_positions = jnp.asarray(np.asarray(positions, dtype=np.float64).reshape(n, 3))
+        per_neuron_soma = [dict(type_soma_overrides.get(labels[i], {})) for i in range(n)]
         per_neuron_comp = [dict(type_comp_overrides.get(labels[i], {})) for i in range(n)]
-        if param_overrides:
+        if param_overrides is not None:
+            if not isinstance(param_overrides, Mapping):
+                raise ValueError(
+                    f"param_overrides {param_overrides!r} is not realized: it takes "
+                    "a mapping of (area, layer, cell_type) triple to {field: value}"
+                )
+            triple_index: dict[tuple[str, str, str], list[int]] = {}
             for i, row in enumerate(rows):
                 triple = (str(row["area"]), str(row["layer"]), str(row["cell_type"]))
-                if triple in param_overrides:
-                    soma_d, comp_d = _split_somatic_and_compartment_fields(
-                        param_overrides[triple], where=f"emitter_params{triple}"
+                triple_index.setdefault(triple, []).append(i)
+            for key, fields in param_overrides.items():
+                triple_k: tuple[str, str, str] | None = None
+                if isinstance(key, (tuple, list)) and len(key) == 3:
+                    try:
+                        triple_k = (str(key[0]), str(key[1]), str(key[2]))
+                    except (TypeError, ValueError):
+                        triple_k = None
+                if triple_k is None:
+                    raise ValueError(
+                        f"param_overrides key {key!r} is not realized: it takes an "
+                        "(area, layer, cell_type) triple"
                     )
+                if not isinstance(fields, Mapping):
+                    raise ValueError(
+                        f"param_overrides[{key!r}] {fields!r} is not realized: it takes "
+                        "a mapping of AdEx2Comp field name to value"
+                    )
+                matched = triple_index.get(triple_k, [])
+                if not matched:
+                    raise ValueError(
+                        f"param_overrides[{key!r}] is not realized: it matches no neuron "
+                        "of the harvested population"
+                    )
+                soma_d, comp_d = _split_somatic_and_compartment_fields(
+                    fields, where=f"emitter_params{triple_k}"
+                )
+                for idx in matched:
                     if soma_d:
-                        type_soma_overrides.setdefault(str(row["cell_type"]), {}).update(soma_d)
+                        per_neuron_soma[idx].update(soma_d)
                     if comp_d:
-                        per_neuron_comp[i].update(comp_d)
+                        per_neuron_comp[idx].update(comp_d)
 
     params = _build_adex2comp_params_from_neuron_dicts(
-        labels, type_soma_overrides, per_neuron_comp, jdtype
+        labels, per_neuron_soma, per_neuron_comp, jdtype
     )
 
     edge_seed = edge_seed_from_metadata(cfg.metadata)

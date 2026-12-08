@@ -713,7 +713,7 @@ def build_figS1() -> Path:
     ]
     ax.barh(rep_labels, rep_vals, color=[GREEN, TEAL, RED, ORANGE, SLATE])
     ax.invert_yaxis()
-    ax.set_xlabel(f"Entries (14 Studies + 8 Core = {len(papers)})")
+    ax.set_xlabel(f"Entries ({len(lit_studies)} Studies + {core_count} Core = {len(papers)})")
     ax.set_xlim(0, 10.0)
     ax.set_title("B. Dashboard Replications", loc="left")
     for idx, val in enumerate(rep_vals):

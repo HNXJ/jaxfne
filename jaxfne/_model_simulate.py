@@ -2828,10 +2828,22 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                 "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
                 "edge_delivery='event'"
             )
+        if "ext_target_groups" in drive_kwargs:
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
+                "grouped poisson_drive rate_hz lists"
+            )
         if "ext_delay_steps" in drive_kwargs and int(drive_kwargs["ext_delay_steps"]) == 0:
             raise ValueError(
                 "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
                 "same-step poisson_drive (ext_delay_steps=0 / same_step=True)"
+            )
+        if any(k in self.params for k in ("hdp_initial_H", "hdp_initial_w")) or any(
+            k in hp for k in ("with_hdp_initial_state", "hdp_initial_H", "hdp_initial_w")
+        ):
+            raise ValueError(
+                "RuntimeConfig(enable_hdp=True) on emitter family 'adex2comp' does not realize "
+                "with_hdp_initial_state / hdp_initial_*"
             )
         refused_hp = sorted(set(hp) - _ADEX_HDP_CONSUMED_KEYS, key=repr)
         if refused_hp:

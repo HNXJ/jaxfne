@@ -12,18 +12,17 @@ long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_
 
 ## 0.5.11 (Published `2026-12-03` at `b6af88d5` / PyPI, `main` `f76c9e00`, `100/100` — `task-pbtransfer` decoupled)
 
-Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling; feature scope frozen `2026-12-03` (`D1–D5`), qualified at `RC_SHA = b6af88d5` (tree `a94efeea`), and published `2026-12-03` (`v0.5.11` tag `d145933a`, GitHub Release, `publish.yml` `47231182330` -> PyPI `0.5.11`, PR `#138` -> `main` `f76c9e00`, receipt `artifacts/release/v0_5_11_release_receipt.json`, `current_release_authorities.json` `0.5.11`). Deferred/moved: `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 -> `0.5.13`; `task-pbtransfer` decoupled (`D4`). Active next milestone: **`0.5.12` (proposed)** below.
+Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling; feature scope frozen `2026-12-03` (`D1–D5`), qualified at `RC_SHA = b6af88d5` (tree `a94efeea`), and published `2026-12-03` (`v0.5.11` tag `d145933a`, GitHub Release, `publish.yml` `47231182330` -> PyPI `0.5.11`, PR `#138` -> `main` `f76c9e00`, receipt `artifacts/release/v0_5_11_release_receipt.json`, `current_release_authorities.json` `0.5.11`). Deferred/moved: `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 -> `0.5.13`; `task-pbtransfer` decoupled (`D4`). Active state: **`0.5.13` published (`64531e43`); `0.5.14` held pending owner authorization.**
 
 - task-pbtransfer [A] (11H cleanup; decoupled from `0.5.11` release acceptance per D4, Hamm 2026-12-03) Move the 24 Crazy Sailor and Plasticity Boat rows below (CS-3 to CS-9,
   EX-9 to EX-31 without EX-29) and the open rows O-1 to O-9 to jomission (ruled 2026-12-01, O-0511). Staged
   2026-12-01 as one additive file, rows byte for byte from dev 28e7f152, on jomission branch
   `_temp_pb_stack_transfer_20261201` at 84ae3144
   (`_temp_plasticity_boat/artifacts/programme/design/plans/plasticity_boat/JAXFNE_STACK_TRANSFER_2026-12-01.md`);
-  acceptance asked on the fleet bus (`p-jomission`, message fa5a88af, queued: no agent online). Re-checked 2026-12-03
-  (post-`0.5.11` at `ead48e54`): `HNXJ/jomission` remote holds only `dev` (`6aab7f4e`, checked via `git ls-remote`; local `_jomission_clone_2` holds unpushed `a37f1641`) and `main` (`baeda246`); neither
-  `_temp_pb_stack_transfer_20261201` nor `JAXFNE_STACK_TRANSFER_2026-12-01.md` exists on remote `origin`, and `84ae3144` exists only
-  as an unmerged local commit in `/mnt/d/repos/_jomission_clone_2`. Follow-up ask queued on `jchat` (`316e63e6e64048d18438935b77cea4cf`
-  to `p-jomission,fixationboat`; `online=[]`). Source rows stay preserved verbatim here until destination acceptance is
+  acceptance asked on the fleet bus (`p-jomission`, message fa5a88af, queued: no agent online). Re-checked 2026-12-07:
+  `84ae3144` rescued from dangling local commit in `/mnt/d/repos/_jomission_clone_2` and pushed to `HNXJ/jomission`
+  `origin/_temp_pb_stack_transfer_20261201` (`84ae3144e19bf8d8f92455984bc1f1c232b8eb1b`; `dev` and `main` untouched).
+  Source rows stay preserved verbatim here until destination acceptance is
   verified. Closes when: `git ls-remote` confirms the transfer commit is merged into destination `HNXJ/jomission` and
   the rows are deleted here with a pointer. Blocked by: none (decoupled from `0.5.11`).
 
@@ -33,17 +32,13 @@ Qualified at `RC_SHA = 9acdebe6` (tree `ab15703a`, hosted `release_ci.yml #47485
 
 ## 0.5.13 (Published `2026-12-06` UTC at `64531e43` / PyPI `0.5.13`, `main` `688268b6`, `100/100` checklist — `P-056` `BOUNDED`, Herrera transferred to `jomission`)
 
-Canonical plan (`artifacts/programme/design/plans/v0513/campaign_0513_plan.md`, `A–F: 25/20/20/15/10/10 = 100`). Completed `A01–A03`, `B01–B02`, `C01–C02`, `D01–D04`, `E01–E02`, `F01` and published `v0.5.13` (`RC_SHA = 64531e43`, `RC_TREE = 100790a8`, `release_ci.yml #47595404057 7/7 PASS`, `broad` `9,509 passed / 67 skipped / 0 failed`, live CUDA `124 passed / 0 skipped`, tag `v0.5.13` `3ecdf83f`, PR `#141` -> `main` `688268b6`, `publish.yml #47605799002` -> PyPI `0.5.13`, receipt `artifacts/release/v0_5_13_release_receipt.json`). Herrera full-scale `66.5k` experiment transferred & reconciled in `HNXJ/jomission` (`_temp_herrera_transfer_20261205`, `4dd1d101`) without lifting the `jomission` simulation hold. Preserved boundaries: `100/100` denotes release-checklist completion only, `67` CPU skips, tested GPU scope, and `P-056` `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK` (without claiming deep rhythmic generation is impossible).
-Consolidated owner priorities (`2026-12-05`):
-- **P0:** `P-056` (`T-90`) scientific discrimination & defensible `S08` parameterization (reconsider `Htr3a -> SOM` approximation & synaptic parameters using literature including Herrera et al., 2026; unratified `v0_5_12_owner_decision_packet.md §6.3` kept as historical draft only); remaining known numerical & architectural defects (incl. `E5-NWB` `pynwb_compat.py` deprecation assessment and `G4-REC` full-grid GPU coverage).
-- **P1:** Herrera et al. (2026) cortical circuit replication (**feasibility audit first**, before committing to full 67,000-neuron scale); compile-time & construction optimization at larger network sizes; downstream `jomission` (`task-pbtransfer`) & `jnwb` compatibility.
-- **P2:** Documentation & scientific publication preparation: Package `11C` (C1/C2/C9–C12 to 100/100, F8 & S15 from dashboard, `task-0511plan`, `task-reviewfu` (b),(f) claim-ledger v2, `task-filebudget` Cut 2 deferred from `0.5.11`), OCMA 24-factor refresh + second-model-family sensitivity, Package `11G` (stages 13–15, arXiv submission on Hamm's go), and draft PR `#139` preprint/JOSS consolidation.
+Canonical plan (`artifacts/programme/design/plans/v0513/campaign_0513_plan.md`, `A–F: 25/20/20/15/10/10 = 100`). Completed `A01–A03`, `B01–B02`, `C01–C02`, `D01–D04`, `E01–E02`, `F01` and published `v0.5.13` (`RC_SHA = 64531e43`, `RC_TREE = 100790a8`, `release_ci.yml #47595404057 7/7 PASS`, `broad` `9,509 passed / 67 skipped / 0 failed`, live CUDA `124 passed / 0 skipped`, tag `v0.5.13` `3ecdf83f`, PR `#141` -> `main` `688268b6`, `publish.yml #47605799002` -> PyPI `0.5.13`, receipt `artifacts/release/v0_5_13_release_receipt.json`). Herrera full-scale `66.5k` experiment transferred & reconciled in `HNXJ/jomission` (`_temp_herrera_transfer_20261205`, `4dd1d101`) without lifting the `jomission` simulation hold. Preserved boundaries: `100/100` denotes release-checklist completion only, `67` CPU skips, tested GPU scope, and `P-056` `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK` (without claiming deep rhythmic generation is impossible). Open follow-up priorities: `P-056` (`task-t90-p056`) rhythmic discrimination, `G4-REC` full-grid GPU coverage, Herrera 67k circuit replication (`jomission`), and `11C`/`11G` manuscript readiness.
 
-- T-90 [A] (P0; `0.5.13` `A03` — **`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`**, `p056_s08_column_receipt.json`, `v0513/p056_s08_column_study.md`) P-056 kernel-LFP deep-layer power. 2026-12-05 (`jaxfne 0.5.13`): added Pronneke et al. (2015) `VIP` defaults to `ADEX_CELL_TYPE_DEFAULTS`, executed 5-seed `N=4,000` `12 s` 4-class + explicit `L1` Billeh/Hagen column with cellular/anatomical/iSTDP-off/fixed-grown/shuffle controls: apical `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214` (cellular `VIP->SOM` `R_L6` `n=5`, `p_holm = 0.0418`), while `8–25 Hz` prominence (`1.676/1.582`) stays below the 99th-percentile shuffle null (`L5 2.322–2.522` / `L6 2.970–3.336`). Closes when: mechanistic follow-up preregistration for deep rhythmic generation is authorized and scored. Blocked by: none.
+- task-t90-p056 [A] (P0; legacy `T-90`, `0.5.13` `A03` — **`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`**, `p056_s08_column_receipt.json`, `v0513/p056_s08_column_study.md`) P-056 kernel-LFP deep-layer power. 2026-12-05 (`jaxfne 0.5.13`): added Pronneke et al. (2015) `VIP` defaults to `ADEX_CELL_TYPE_DEFAULTS`, executed 5-seed `N=4,000` `12 s` 4-class + explicit `L1` Billeh/Hagen column with cellular/anatomical/iSTDP-off/fixed-grown/shuffle controls: apical `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214` (cellular `VIP->SOM` `R_L6` `n=5`, `p_holm = 0.0418`), while `8–25 Hz` prominence (`1.676/1.582`) stays below the 99th-percentile shuffle null (`L5 2.322–2.522` / `L6 2.970–3.336`). Closes when: mechanistic follow-up preregistration for deep rhythmic generation is authorized and scored. Blocked by: none.
 
-### Remaining 11E checks (non-standard IDs)
+### Remaining 11E checks
 
-T-R28 [H] (11E / 11G; Hamm's 2026-10-28 rulings left): local non-dashboard items (jitter reader on larger sets, C4 arbitrary-angle S3, C6 `geometry="laminar"` Brian2/Jaxley baselines) closed in `B-2026-12-03-9` (`963d84fd`); remaining: dashboard P1 then P2 (moved with F6, Hamm 2026-11-23; ruling text not in the repo, `programme/design/plans/solmind/solmind_0510_plan.md:315`; ties to `0.5.13/11G`). Blocked by: Hamm (P1/P2 text).
+- task-tr28 [H] (11E / 11G; legacy `T-R28`, Hamm's 2026-10-28 rulings left): local non-dashboard items (jitter reader on larger sets, C4 arbitrary-angle S3, C6 `geometry="laminar"` Brian2/Jaxley baselines) closed in `B-2026-12-03-9` (`963d84fd`); remaining: dashboard P1 then P2 (moved with F6, Hamm 2026-11-23; ruling text not in the repo, `programme/design/plans/solmind/solmind_0510_plan.md:168,267,336`; ties to `0.5.13/11G`). Blocked by: Hamm (P1/P2 text).
 
 - task-reviewfu [A] (11C; `(c)` `Net`/`Config` closed in `0.5.11`; `(b)` qualified `2026-12-06` via `D-G0-1` on `CL-09/18/20/22/24/26`) Open claim-ledger items from 2026-11-30 deep reviews (`3d06e116`): `(b)` 6 claim rows qualified with `reproduced_at`, `at_head`, `controls`, `verdict_history` in `publication_claim_ledger.json`; `(f)` single-command schema-v2 view generator remains if full ledger migration is requested. Closes when: `(f)` claim-ledger v2 generator check passes. Blocked by: none (`D-G0-1` resolved).
 
@@ -87,42 +82,32 @@ T-R28 [H] (11E / 11G; Hamm's 2026-10-28 rulings left): local non-dashboard items
 
 ### Package 11G — Manuscript, figures & submission
 
-T-C1 [A] (moved from 0.5.10, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when: Fig. S7 renders from pinned receipts. Blocked by: S17.
+- task-c1-s7 [A] (legacy `T-C1`; moved from 0.5.10, Hamm 2026-11-23) Augmentation ensemble study with provenance and the Fig. S7 panel (checklist C1, 4 pts). Closes when: Fig. S7 renders from pinned receipts. Blocked by: S17.
 
-T-R49-FIX [A] (visual half moved from 0.5.10, Hamm 2026-11-25, plan §10.8; text half closed) Repair the caption findings of `artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md` (text only; generated captions through `scripts/generate_gallery.py`). Then the visual half of R49 (print-size render). Closes when: every listed page:line is fixed or answered in the "R49 caption follow-up (2026-11-24)" of `solmind_0510_plan.md` (section 8), the docs gate and `mkdocs build --strict` pass, and an outside reviewer accepts. 2026-11-24: text half closed (20ef57cf, e1a1cbe5; outside reviews ACCEPT). Rows with no repo source (EPSP, V1/V4/PFC expansions, construct 03 "mm", MVC#1 placement, `tutorials/index.md` cards) are listed for Hamm in `artifacts/programme/design/plans/solmind/solmind_0510_plan.md`, "R49 caption follow-up (2026-11-24)". Left: the visual half (print-size render of the 78 figures). Blocked by: none.
+- task-r49-visual [A] (legacy `T-R49-FIX`; visual half moved from 0.5.10, Hamm 2026-11-25, plan §10.8; text half closed) Repair the caption findings of `artifacts/programme/design/plans/solmind/caption_audit_r49_2026-11-23.md` (text only; generated captions through `scripts/generate_gallery.py`). Then the visual half of R49 (print-size render). Closes when: every listed page:line is fixed or answered in the "R49 caption follow-up (2026-11-24)" of `solmind_0510_plan.md` (section 8), the docs gate and `mkdocs build --strict` pass, and an outside reviewer accepts. 2026-11-24: text half closed (20ef57cf, e1a1cbe5; outside reviews ACCEPT). Rows with no repo source (EPSP, V1/V4/PFC expansions, construct 03 "mm", MVC#1 placement, `tutorials/index.md` cards) are listed for Hamm in `artifacts/programme/design/plans/solmind/solmind_0510_plan.md`, "R49 caption follow-up (2026-11-24)". Left: the visual half (print-size render of the 78 figures). Blocked by: none.
 
-T-MATCH [A] run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA. 0.5.10: R04 met by acceptance exception (Hamm 2026-12-01; release receipt `gates.R04`), the broad gate ran on Python 3.14. 0.5.11: O-R04 scoped local exception accepted (Hamm 2026-12-03 D5; local vlix Python 3.14 broad gate + mandatory hosted `release_ci.yml` 3.11/3.15 + local `rc` gate). The test matrix is Python 3.11 and 3.15 (Hamm 2026-11-28); a broad-gate receipt on Python 3.11 needs a local 3.11 (sudo or uv): Hamm. Blocked by: local Python 3.11 setup.
+- task-match-py311 [A] (legacy `T-MATCH`) run `python scripts/run_test_gate.py broad` unsandboxed on a matching host (Linux, jax 0.10.2) at the integrating SHA. Closes when: it reads 0 failed and CI is green on that SHA. 0.5.10: R04 met by acceptance exception (Hamm 2026-12-01; release receipt `gates.R04`), the broad gate ran on Python 3.14. 0.5.11: O-R04 scoped local exception accepted (Hamm 2026-12-03 D5; local vlix Python 3.14 broad gate + mandatory hosted `release_ci.yml` 3.11/3.15 + local `rc` gate). The test matrix is Python 3.11 and 3.15 (Hamm 2026-11-28); a broad-gate receipt on Python 3.11 needs a local 3.11 (sudo or uv): Hamm. Blocked by: local Python 3.11 setup.
 
-T-MAC [nonblocking; O-NUM closed 2026-11-22] macOS validation. Run `scripts/internal/onum_measure.py`, the five darwin-skipped tests (forced to run) and `tests/test_adex_route.py` / `tests/test_lif_tensor_route.py` on a Mac, and record per-test maxima with the environment and SHA in `o_num_ruling_packet.md`. Until then macOS stays UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
+- task-mac-validation [nonblocking; legacy `T-MAC`; O-NUM closed 2026-11-22] macOS validation. Run `scripts/internal/onum_measure.py`, the five darwin-skipped tests (forced to run) and `tests/test_adex_route.py` / `tests/test_lif_tensor_route.py` on a Mac, and record per-test maxima with the environment and SHA in `o_num_ruling_packet.md`. Until then macOS stays UNKNOWN in verified coverage. Closes when: that receipt exists. Blocked by: Mac access (SSH to vmac refused).
 
-T-FIG05 [A] re-freeze equivalence-gate fig05 and its C3 receipt under change control (Hamm 2026-11-23, plan §10.3 item 10); print stdout in `_run_gate` failures. The freeze platform is macOS with matplotlib 3.10.9 (`equivalence_gate.py` `byte_identity_pinned`), so a render from Windows or Linux cannot be the freeze. Closes when: `tests/test_equivalence_gate_v20260815.py` passes on darwin (O-FIG05, `assurance/mac_gate_attribution.md`). Blocked by: Mac access (T-MAC; `ssh vmac` timed out 2026-11-23).
+- task-fig05-macos [A] (legacy `T-FIG05`) re-freeze equivalence-gate fig05 and its C3 receipt under change control (Hamm 2026-11-23, plan §10.3 item 10); print stdout in `_run_gate` failures. The freeze platform is macOS with matplotlib 3.10.9 (`equivalence_gate.py` `byte_identity_pinned`), so a render from Windows or Linux cannot be the freeze. Closes when: `tests/test_equivalence_gate_v20260815.py` passes on darwin (O-FIG05, `assurance/mac_gate_attribution.md`). Blocked by: Mac access (`task-mac-validation`; `ssh vmac` timed out 2026-11-23).
 
-### T-AI-DOC — Explain AI-assisted and autonomous data-inspired modeling direction
-
-[A then H] Proposed documentation alignment, not a new scientific feature or release criterion. Writes: `README.md`, existing `docs/reference/project/scope_and_status.md` and canonical modeling/quickstart documentation only. Blocked by: owner ruling if product scope, scientific claims or public acceptance would change.
-
-2026-11-23: governance audit done (`docs/reference/project/for_ai_agents.md` removed; changelog and the RBS/RBD inventory shown to carry no governance; guard `tests/test_agent_context_hygiene.py::test_public_docs_carry_no_agent_governance`). Left: the OCMA reference-audit section and the direction text below. Blocked by: O-AIDOC.
-
-JaxFNE is the biophysical neural simulation/modeling tool for researcher-directed and AI-assisted/autonomous model construction, simulation, falsifiable comparison with neural data, and iterative discovery. Keep the tested chain explicit: model assumptions and units → simulation → observable spikes/population/fields → data comparison, uncertainty and residual structure → constrained mechanistic revision. State that JaxFNE does not independently validate an empirical hypothesis and that Jomission is a downstream scientific project rather than a built-in package workflow. Do not claim a working autonomous research agent. Check: every public capability maps to current API/docs/tests, no duplicate definition or unsupported promise, original source-field identity and JDNA reduction semantics preserved, native docs/link gates and independent reviewer PASS.
+- task-ai-doc [A then H] (legacy `T-AI-DOC`) Explain AI-assisted and autonomous data-inspired modeling direction: proposed documentation alignment, not a new scientific feature or release criterion. Writes: `README.md`, existing `docs/reference/project/scope_and_status.md` and canonical modeling/quickstart documentation only. Blocked by: owner ruling if product scope, scientific claims or public acceptance would change. 2026-11-23: governance audit done (`docs/reference/project/for_ai_agents.md` removed; changelog and the RBS/RBD inventory shown to carry no governance; guard `tests/test_agent_context_hygiene.py::test_public_docs_carry_no_agent_governance`). Left: the OCMA reference-audit section and the direction text (JaxFNE is the biophysical neural simulation/modeling tool for researcher-directed and AI-assisted/autonomous model construction, simulation, falsifiable comparison with neural data, and iterative discovery; keep tested chain explicit; Jomission is downstream; do not claim a working autonomous research agent). Blocked by: O-AIDOC.
 
 ## 0.5.14 (Thinning, Slop Removal & New Replication Lanes — proposed)
 
-Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): deduplicate pathways/stored-only params/dead shims (`ocma_jaxfne_0.5.10-0.5.15.md`), PCL Figs. 4–6, P-052 surrogate training prereg, and the queued items below.
+Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): deduplicate pathways/stored-only params/dead shims (`ocma_jaxfne_0.5.10-0.5.15.md`), PCL Figs. 4–6, and the queued items below (`P-052` closed in `0.5.12`).
 
-- T-32 [A] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) lanes picked 2026-11-08 (O-87;
-  `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6 and Mazzoni 2015 Fig 5 RWS proxy. `2026-12-07` (`8539adc0`): both promoted to `P2` in `dashboard/sources.json` with `SOURCE_P1.md`, `PORT_SPEC.md`, draft `PREREG_P3.md`, `CALIBRATION.md` B8/Stage-0 pilots, and unit tests (`4/4` each). Closes when: each has a signed P3 prereg. Blocked by: none.
+- task-lee-mazzoni-p3 [A then H] (legacy `T-32`; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) lanes picked 2026-11-08 (O-87; `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6 and Mazzoni 2015 Fig 5 RWS proxy. `2026-12-07` (`8539adc0`): both promoted to `P2` in `dashboard/sources.json` with `SOURCE_P1.md`, `PORT_SPEC.md`, draft `PREREG_P3.md`, `CALIBRATION.md` B8/Stage-0 pilots, and unit tests (`4/4` each); exploratory mechanistic closure accepted by Hamm `2026-12-07` (Lee matched-edge motifs; Mazzoni 3-mode 97.5–98% transfer). Closes when: each has a signed P3 prereg. Blocked by: owner P3 signature.
 
 - task-mixfam [A] Expansion after the core (Hamm 2026-11-19, "start narrowed core, we will expand as we go"):
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
   `jaxfne/neuronal_tensor.py:2953-2959`). Starts after the core's stage 2 gaps close. Closes when: a two-family
   circuit runs through `field()`/`probe()` with a test, and the plan's headline is re-reviewed. Blocked by: none (task-ephaptic closed in v0.5.12 at 9acdebe6 / v0_5_12_release_receipt.json; deferred under 2026-12-06 release-cycle stop pending evidenced downstream need).
 
-- T-54 [A then H] (moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated
-  papers. Closes when: the PR is open with Hamm's go. Blocked by: none.
+- task-awesome-jax [A then H] (legacy `T-54`; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated papers. Closes when: the PR is open with Hamm's go. Blocked by: none.
 
-### Additional 0.5.14 items (non-standard ID)
-
-T-D3 [A then H] (moved from 0.5.10, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights, noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and `:26`. `2026-12-07` (`8539adc0`): multi-layer two-area `emitter="rate"` driver (`run_rate_pilot`) and B8 pilot added to `mejias2016_api.py` (`11/11` tests). Missing: digitized figure targets, a verdict scorer, a signed P3, receipts. Closes when: a filled P3 is signed and G6 is scored under it; the inventory is in the lane's records. Blocked by: none.
+- task-mejias2016-g6 [A then H] (legacy `T-D3`; moved from 0.5.10, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights, noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and `:26`. `2026-12-07` (`8539adc0`): multi-layer two-area `emitter="rate"` driver (`run_rate_pilot`) and B8 pilot added to `mejias2016_api.py` (`11/11` tests); exploratory mechanistic closure accepted by Hamm `2026-12-07` (poles and directional expression distinguishable; strongly damped). Missing: digitized figure targets, a verdict scorer, a signed P3, receipts. Closes when: a filled P3 is signed and G6 is scored under it; the inventory is in the lane's records. Blocked by: owner P3 signature.
 
 ## 0.5.15 (Integration, Observation-Specific Reduction & Pre-0.6.0 Qualification — proposed)
 
@@ -132,12 +117,9 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ful
 
 Moved by Hamm's rulings (`2026-11-25` for `T-11`/`T-RG`; `2026-12-01` `O-0511` for the 24 Crazy Sailor / Plasticity Boat rows, tracked by `task-pbtransfer` in `0.5.11` until destination ownership confirms).
 
-- T-11 [A] (moved to jnwb, Hamm 2026-11-25, plan §10.8) CAMINOS NWB excerpt for jnwb `tests/`. Closes when:
-  `git -C D:/repos/jnwb grep -n caminos -- tests/` returns its test. Blocked by: none.
+- task-jnwb-caminos [A] (legacy `T-11`; moved to jnwb, Hamm 2026-11-25, plan §10.8) CAMINOS NWB excerpt for jnwb `tests/`. Closes when: `git -C D:/repos/jnwb grep -n caminos -- tests/` returns its test. Blocked by: none.
 
-### Non-standard external ID (komposer)
-
-T-RG [A] (moved to komposer, Hamm 2026-11-25, plan §10.8) komposer `run_guard.py stop` cwd fallback. Closes when: that test passes from a foreign cwd. Blocked by: none.
+- task-komposer-cwd [A] (legacy `T-RG`; moved to komposer, Hamm 2026-11-25, plan §10.8) komposer `run_guard.py stop` cwd fallback. Closes when: that test passes from a foreign cwd. Blocked by: none.
 
 ### Crazy Sailor M2 (merged to dev 2026-11-20; contract §12)
 
@@ -166,7 +148,6 @@ Done (results in contract §13.8 registry): Lane A (F2, F2b, F4 vs F1, not F0), 
   Progress 2026-11-19: spec `code/dev100_model.py`; R1, R3, R5 PASS; R2, R4 FAIL (O-8); P1 PASS 20/20, N1 0/20, T05 20/20 (`dev100_gate_record.md`). Files moved to jomission branch `_temp_plasticity_boat` (pushed at 280ebd0; the 13 files are under `_temp_plasticity_boat/artifacts/programme/`); the next step is the jomission todo `PB-DEV100-V2-VALIDATION` (BLOCKED on O-8 and the JaxFNE pin). Open: O-8 (criteria v2 or drop), O-9 (decoder sum vs mean). Not closed: the controls do not match the frozen expected values.
 - EX-26 [H] Freeze the eight-strategy list and the metric (jomission `_temp_plasticity_boat/artifacts/programme/design/plans/plasticity_boat/protocol_v0.md` §3 to §5; resolves EX-20). Blocks: all confirmatory runs. Owner decision: confirm S1 to S8, or name changes. Closes when: `protocol_v0.md` §3 to §5 are marked frozen (O-6).
 - EX-28 [A] Move every figure-source JSON from `_temp/` to a tracked path before citation. Closes when: `git ls-files` lists each source and each figure's legend cites it.
-- EX-29 [H] Permission to download the AAAI-27 Author Kit (https://aaai.org/authorkit27/; the file size and name are not yet known). Needed for the reproducibility checklist text and the style file for the build gate. Closes when: Hamm's yes or no is recorded here.
 - EX-31 [A] Plasticity Boat checks that run in jomission `_temp_plasticity_boat`, carried here so they are not lost: the 33-file tier-0 suite under `suite_lock` (not run; the sandbox denies the shared `suite.lock`), and the `release_artifacts` gate (not examined; dist absent). Closes when: each run's summary line is read and recorded in jomission `HANDOFF.md`, or the handoff marks it not run with the reason. Blocked by: none.
 - EX-17 [A] F6 rerun storing d[600] and the κ = 0 equivalence. Closes when: F6 mean is recomputed under the pinned window (errors[480:600]).
 - EX-19 [A] Decoder sweep over e in [0, 5] to check the "+x at every distance" claim (critic finding 7). Closes when: the crossover e is reported from the tonic and baseline values.
@@ -185,22 +166,20 @@ Done (results in contract §13.8 registry): Lane A (F2, F2b, F4 vs F1, not F0), 
     2026-11-12: Group Policy sets `ExecutionPolicy=AllSigned` so `cursor-agent.ps1` cannot run; the direct
     `node.exe index.js` launch gets past that but Cursor refuses `--sandbox` on Windows; agy produced no output.
     Options: a macOS/Linux host with Cursor; opencode Muse as the second family; defer the round.
-29. [H] T-72 NeuroAI 2027: deadline 2026-11-20 23:59 AoE lapsed; the repo holds no submission receipt (last
-    record a1d12c5b, 2026-11-02: draft built, three owner decisions queued). Closes when: Hamm confirms lapsed or
-    supplies the receipt.
-30. [A] T-25 retired names in dated records: history allowlist (asked in jchat, jynx keeper).
+29. [H] task-neuroai-2027 (legacy `T-72`): deadline 2026-11-20 23:59 AoE lapsed; the repo holds no submission receipt (last record a1d12c5b, 2026-11-02: draft built, three owner decisions queued). Closes when: Hamm confirms lapsed or supplies the receipt.
+30. [A] task-retired-names (legacy `T-25`) retired names in dated records: history allowlist (asked in jchat, jynx keeper).
+31. [H] task-aaai27-kit (legacy `EX-29`) Permission to download the AAAI-27 Author Kit (https://aaai.org/authorkit27/; the file size and name are not yet known). Needed for the reproducibility checklist text and the style file for the build gate. Closes when: Hamm's yes or no is recorded here.
 
 ### Beside the path (∥, at most 3 lanes)
 
-31. ∥ [A] T-8 standing: each new score updates `dashboard/sources.json`, regenerates, pushes dev.
-32. ∥ [A] T-10b jnwb proxy-claim wording gate or a dated drop; T-42 CI plan steps at the first rc; T-49 closed lane
-    folders by kind.
+32. ∥ [A] task-dashboard-sync (legacy `T-8`) standing: each new score updates `dashboard/sources.json`, regenerates, pushes dev.
+33. ∥ [A] task-misc-parallel (legacy `T-10b`, `T-42`, `T-49`) jnwb proxy-claim wording gate or a dated drop; CI plan steps at the first rc; closed lane folders by kind.
 
 ### Deferred triggers & open directions
 
 experiment_a b0/b1/b3 receipts (P-066 review minor, z now in mm), trigger: their next regeneration; re-record them then.
 
-P-053 follow-up, trigger: a new hypothesis or coverage requirement. T-83 (2026-11-15, `artifacts/etudes/papers/pcl/port/P053_sparse_fixture_result.md`)
+P-053 follow-up, trigger: a new hypothesis or coverage requirement. task-p053-fixture (legacy `T-83`; 2026-11-15, `artifacts/etudes/papers/pcl/port/P053_sparse_fixture_result.md`)
 is NOT_REPRODUCED under criteria Amendment 1 only; V1's LAT half is never consumed and V1 adds information beyond V3
 in seed 0 through TD, so no general sparse-weight equivalence is shown. Source-only discriminators (event order,
 repeated addresses, ties, zero vs epsilon weights) are in `artifacts/assurance/issue_log/p053_p056_source_audit_2026-11-13.md`. AUD-02 reproduced 2026-11-15: a pinned receipt that is corrupted, status-flipped or deleted is flagged; a new
@@ -216,4 +195,4 @@ and Lean proofs; Python 3.15 in CI once its wheels exist.
 
 ### Long-term quality and OCMA programme (planning; no new release authorization)
 
-The unified scope, evidence gates, thinning protocol and proposed milestones `0.5.12–0.5.15` live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and `artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md` (refreshed `2026-12-01`). `0.5.11` follows `O-0511` (`2026-12-01`); `0.5.12–0.5.15` remain proposed pre-0.6.0 milestones subject to Hamm's release-sequence authority. Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).
+The unified scope, evidence gates, thinning protocol and proposed milestones `0.5.14–0.5.15` live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and `artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md` (refreshed `2026-12-01`). `0.5.11–0.5.13` are published; `0.5.14–0.5.15` remain proposed pre-0.6.0 milestones subject to Hamm's release-sequence authority. Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).
