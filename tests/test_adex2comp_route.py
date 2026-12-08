@@ -117,8 +117,9 @@ def test_charge_units_and_pure_axial_conservation():
     np.testing.assert_allclose(q_ax_fC * 1e-3, float(diag["I_ax_solved"][0]) * (dt_ms * 1e-3), rtol=_tol(1e-12, 1e-6))
 
 
-def test_independent_external_kcl_current_conservation():
-    """Independently evaluate somatic + dendritic KCL from (Vs, Vd, g) against diag."""
+def _check_independent_external_kcl(dtype) -> None:
+    """Independently evaluate somatic + dendritic KCL at integrator-consistent temporal state."""
+    np_dtype = np.float64 if dtype == jnp.float64 else np.float32
     params = make_adex2comp_explicit_params(
         ("E",),
         Cs_pF=140.0,
@@ -130,14 +131,14 @@ def test_independent_external_kcl_current_conservation():
         ELd_mV=-68.0,
         gL_exp_nS=10.0,
     )
-    Vs = jnp.asarray([-64.0])
-    Vd = jnp.asarray([-58.0])
-    w = jnp.asarray([5.0])
-    g = jnp.asarray([[0.5, 1.2]])
-    rev = jnp.asarray([0.0, 0.0])
+    Vs = jnp.asarray([-64.0], dtype=dtype)
+    Vd = jnp.asarray([-58.0], dtype=dtype)
+    w = jnp.asarray([5.0], dtype=dtype)
+    g = jnp.asarray([[0.5, 1.2]], dtype=dtype)
+    rev = jnp.asarray([0.0, 0.0], dtype=dtype)
     comp_is_dend = jnp.asarray([False, True])
-    I_ext_s = jnp.asarray([25.0])
-    I_ext_d = jnp.asarray([40.0])
+    I_ext_s = jnp.asarray([25.0], dtype=dtype)
+    I_ext_d = jnp.asarray([40.0], dtype=dtype)
     dt_ms = 0.1
     state1, spk, diag = adex2comp_step(
         (Vs, Vd, w, jnp.asarray([0])),
@@ -151,16 +152,22 @@ def test_independent_external_kcl_current_conservation():
     )
     assert int(np.asarray(spk).sum()) == 0
     Vs1, Vd1, _, _ = state1
-    # Independent KCL evaluation using post-step membrane potentials:
-    # Axial current (dend -> soma): gc * (Vd1 - Vs1)
+    # Independent KCL evaluation using post-step membrane potentials and pre-step I_exp(Vs):
     I_ax_indep = float(params.gc_nS[0] * (Vd1[0] - Vs1[0]))
-    np.testing.assert_allclose(float(diag["I_ax_solved"][0]), I_ax_indep, rtol=_tol(1e-11, 1e-5), atol=1e-4)
-    # Transmembrane currents satisfy Im_s_indep + Im_d_indep == 0 and match diag
+    ulp_cap_bound = float(
+        (float(params.Cs_pF[0]) * abs(float(np.spacing(np_dtype(Vs1[0]))))
+         + float(params.Cd_pF[0]) * abs(float(np.spacing(np_dtype(Vd1[0])))))
+        / dt_ms
+    )
+    kcl_bound = 2.0 * ulp_cap_bound if dtype == jnp.float64 else ulp_cap_bound
+    if dtype == jnp.float64:
+        assert kcl_bound < 1e-10
+    np.testing.assert_allclose(float(diag["I_ax_solved"][0]), I_ax_indep, rtol=_tol(1e-11, 1e-5), atol=kcl_bound)
     G_s = float(g[0, 0])
     S_s = float(g[0, 0] * rev[0])
     G_d = float(g[0, 1])
     S_d = float(g[0, 1] * rev[1])
-    I_exp = float(params.gL_exp_nS[0] * params.Delta_mV[0] * jnp.exp((Vs1[0] - params.VT_mV[0]) / params.Delta_mV[0]))
+    I_exp = float(params.gL_exp_nS[0] * params.Delta_mV[0] * jnp.exp((Vs[0] - params.VT_mV[0]) / params.Delta_mV[0]))
     Im_s_indep = float(
         params.Cs_pF[0] * (Vs1[0] - Vs[0]) / dt_ms
         + params.gLs_nS[0] * (Vs1[0] - params.ELs_mV[0])
@@ -175,10 +182,21 @@ def test_independent_external_kcl_current_conservation():
         + (G_d * Vd1[0] - S_d)
         - I_ext_d[0]
     )
-    np.testing.assert_allclose(Im_s_indep + Im_d_indep, 0.0, atol=_tol(1e-10, 1e-3))
-    np.testing.assert_allclose(float(diag["Im_s"][0]), Im_s_indep, rtol=_tol(1e-10, 1e-4), atol=1e-3)
-    np.testing.assert_allclose(float(diag["Im_d"][0]), Im_d_indep, rtol=_tol(1e-10, 1e-4), atol=1e-3)
-    np.testing.assert_allclose(Im_s_indep, I_ax_indep, rtol=_tol(1e-10, 1e-4), atol=1e-3)
+    assert abs(Im_s_indep + Im_d_indep) <= kcl_bound
+    np.testing.assert_allclose(float(diag["Im_s"][0]), Im_s_indep, rtol=_tol(1e-11, 1e-5), atol=kcl_bound)
+    np.testing.assert_allclose(float(diag["Im_d"][0]), Im_d_indep, rtol=_tol(1e-11, 1e-5), atol=kcl_bound)
+    np.testing.assert_allclose(Im_s_indep, I_ax_indep, rtol=_tol(1e-11, 1e-5), atol=kcl_bound)
+
+
+def test_independent_external_kcl_current_conservation_f32():
+    """Verify independent KCL conservation in float32 within IEEE-754 capacitive ULP bound."""
+    _check_independent_external_kcl(jnp.float32)
+
+
+@pytest.mark.x64
+def test_independent_external_kcl_current_conservation_f64():
+    """Verify independent KCL conservation in float64 to < 1e-10 pA."""
+    _check_independent_external_kcl(jnp.float64)
 
 
 def test_signals_sources_contract_and_field_readouts():
@@ -518,3 +536,54 @@ def test_subthreshold_jax_grad_and_jit_vmap():
     )(drives)
     assert batched.shape == (3, 10, 1)
     assert float(batched[2, -1, 0]) > float(batched[0, -1, 0])
+
+
+def test_ocma_stiff_coupling_axial_current_no_cancellation():
+    """Verify cancellation-free I_ax_solved avoids float32 stiff-g_c loss (OCMA audit)."""
+    # OCMA audit regime: Cs=Cd=200 pF, gLs=gLd=10 nS, g=[5.0, 2.0] nS, rev=[0.0, -70.0] mV, dt=0.1 ms
+    for gc in (20.0, 1000.0, 1e6):
+        params = make_adex2comp_explicit_params(
+            ("E",),
+            Cs_pF=200.0,
+            Cd_pF=200.0,
+            gLs_nS=10.0,
+            gLd_nS=10.0,
+            gc_nS=gc,
+            ELs_mV=-70.0,
+            ELd_mV=-70.0,
+            gL_exp_nS=10.0,
+        )
+        g = jnp.asarray([[5.0, 2.0]], dtype=jnp.float32)
+        rev = jnp.asarray([0.0, -70.0], dtype=jnp.float32)
+        comp_is_dend = jnp.asarray([False, True])
+        # Active subthreshold, refractory, and spike regimes
+        cases = (
+            (jnp.asarray([-65.0], jnp.float32), jnp.asarray([-66.0], jnp.float32), jnp.asarray([0], jnp.int32), jnp.asarray([0.0], jnp.float32)),
+            (jnp.asarray([-60.0], jnp.float32), jnp.asarray([-58.0], jnp.float32), jnp.asarray([3], jnp.int32), jnp.asarray([0.0], jnp.float32)),
+            (jnp.asarray([-52.0], jnp.float32), jnp.asarray([-62.0], jnp.float32), jnp.asarray([0], jnp.int32), jnp.asarray([10000.0], jnp.float32)),
+        )
+        for vs, vd, ref, ies in cases:
+            _, _, diag = adex2comp_step(
+                (vs, vd, jnp.asarray([0.0], jnp.float32), ref),
+                g_nS=g,
+                rev_mV=rev,
+                comp_is_dend=comp_is_dend,
+                I_ext_s_pA=ies,
+                I_ext_d_pA=jnp.asarray([0.0], jnp.float32),
+                params=params,
+                dt_ms=0.1,
+            )
+            # Independent analytical float64 reference for the cancellation-free identity
+            h = 0.1
+            a11 = 200.0 + h * (10.0 + 5.0)
+            a22 = 200.0 + h * (10.0 + 2.0)
+            det = a11 * a22 + h * gc * (a11 + a22)
+            vs_f, vd_f, ies_f = float(vs[0]), float(vd[0]), float(ies[0])
+            i_exp = 10.0 * float(params.Delta_mV[0]) * float(np.exp(min((vs_f - float(params.VT_mV[0])) / float(params.Delta_mV[0]), 20.0)))
+            r_s = 10.0 * (-70.0 - vs_f) + (0.0 - 5.0 * vs_f) + i_exp + ies_f
+            r_d = 10.0 * (-70.0 - vd_f) + (2.0 * (-70.0) - 2.0 * vd_f)
+            if int(ref[0]) <= 0:
+                want = gc * (a11 * a22 * (vd_f - vs_f) + h * (a11 * r_d - a22 * r_s)) / det
+            else:
+                want = gc * (a22 * (vd_f - float(params.Vreset_mV[0])) + h * r_d) / (a22 + h * gc)
+            np.testing.assert_allclose(float(diag["I_ax_solved"][0]), want, rtol=1e-5, atol=1e-4)

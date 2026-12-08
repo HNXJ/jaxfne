@@ -424,6 +424,8 @@ def adex2comp_step(
     hgc = h * gc_eff
 
     I_s_drive = I_ext_s_pA if I_bias_s_pA is None else (I_ext_s_pA + I_bias_s_pA)
+    r_s = gL_s * (EL_s - V_s) + (S_s - G_s * V_s) + I_exp - w + I_s_drive
+    r_d = gL_d * (EL_d - V_d) + (S_d - G_d * V_d) + I_ext_d_pA
     b_s = C_s * V_s + h * (gL_s * EL_s + S_s + I_exp - w + I_s_drive)
     b_d = C_d * V_d + h * (gL_d * EL_d + S_d + I_ext_d_pA)
 
@@ -458,12 +460,21 @@ def adex2comp_step(
     w_new = jnp.where(active, w + dw_act + jnp.where(spk, b_pA, jnp.asarray(0.0, dtype)), w + dw_ref)
     ref_new = jnp.where(spk, n_ref, jnp.maximum(ref - 1, 0))
 
-    # Explicit KCL-consistent current accounting (Qualification B)
-    Vs_solved = jnp.where(active, Vs_cand, Vreset)
-    Vd_solved = jnp.where(active, Vd_cand, Vd_ref)
-    I_ax_solved = gc_eff * (Vd_solved - Vs_solved)
-    I_ax_raw = gc_eff * (Vd_new - Vs_new)
-    I_ax_active = jnp.where(active & (~spk), I_ax_raw, jnp.asarray(0.0, dtype))
+    # Cancellation-free KCL-consistent axial current (OCMA stiff-coupling audit):
+    # avoids g_c * (V_d - V_s) subtractive cancellation at stiff g_c in float32.
+    I_ax_act = jnp.where(
+        uncoupled,
+        jnp.asarray(0.0, dtype),
+        gc_eff * (a11_t * safe_a22 * (V_d - V_s) + h * (a11_t * r_d - safe_a22 * r_s)) / det,
+    )
+    I_ax_ref = jnp.where(
+        uncoupled,
+        jnp.asarray(0.0, dtype),
+        gc_eff * (safe_a22 * (V_d - Vreset) + h * r_d) / (safe_a22 + hgc),
+    )
+    I_ax_solved = jnp.where(active, I_ax_act, I_ax_ref)
+    I_ax_raw = jnp.where(spk, gc_eff * (Vd_new - Vs_new), I_ax_solved)
+    I_ax_active = jnp.where(active & (~spk), I_ax_solved, jnp.asarray(0.0, dtype))
     I_reset_pA = jnp.where(spk, C_s * (Vreset - Vs_cand) / h, jnp.asarray(0.0, dtype))
 
     Im_d_act = (

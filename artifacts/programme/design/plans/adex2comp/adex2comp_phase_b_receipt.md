@@ -1,37 +1,62 @@
-# `AdEx2Comp` Phase B Qualification Receipt
+# `AdEx2Comp` Phase B Qualification & Closure Receipt
 
-- **Status:** `phase_b_qualified_isolated_branch`
-- **Branch:** `_temp_adex2comp_phase_a` (Phase A base `db690e40ed9d711db8f0458b5a89bb02d0b42cba`; `dev` baseline `f2c535506ab75f845984e6860ba7460be7e79452`)
-- **Canonical runtime coordination:** Supersedes `/mnt/d/repos/_work/_temp_jaxfne_adex2comp` (`_temp_cl1_adex2comp@c572d5b757e073af628f590f73fae6a4616697fc`). One canonical runtime in `jaxfne/emitters_adex2comp.py`, `jaxfne/_construct_adex2comp.py`, `jaxfne/_model_simulate.py`, `jaxfne/_signals.py`, `jaxfne/_config.py`, `jaxfne/neuronal_tensor.py`, `jaxfne/_hdp_family_kernel.py`, and `jaxfne/emitter_registry.py` serves both `jomission` (`CL1-T2`) and `OCMA-1` with zero duplicate implementations.
+- **Status:** `phase_b_closure_qualified_isolated_branch`
+- **Branch:** `_temp_adex2comp_phase_a` (Phase A base `db690e40ed9d711db8f0458b5a89bb02d0b42cba`; Phase B initial `ddeca0a9ecc6cb43f9caa02c694d196cf9504ae8`; `dev` baseline `f2c535506ab75f845984e6860ba7460be7e79452`)
+- **Canonical runtime coordination:** Supersedes `/mnt/d/repos/_work/_temp_jaxfne_adex2comp` (`_temp_cl1_adex2comp@c572d5b757e073af628f590f73fae6a4616697fc`). One canonical runtime serves `jomission` (`CL1-T2`) and `OCMA-1` with zero duplicate implementations.
 
-## 1. Unit Audit & Float64 Qualification
+## 1. OCMA Stiff-Coupling Cancellation Audit & Canonical Repair
 
-- **Charge units:** $\mathrm{pF}\cdot\mathrm{mV} = \mathrm{pA}\cdot\mathrm{ms} = \mathrm{fC} = 10^{-3}\,\mathrm{pC}$; $\mathrm{pA}\cdot\mathrm{s} = \mathrm{pC}$.
-- **Pure axial charge conservation error:** `0.0 fC`
-- **Independent external KCL residual:** `1.859e-11 pA` (`|Im_s_indep + Im_d_indep|`); `|Im_s_indep - I_ax_solved| = 1.756e-11 pA`
-- **Network $O(1/g_c)$ reduction (`alpha=0.5, gc=1e6` vs `alpha=1.0, gc=0.0`):** `1.984e-4 mV`
-- **Subthreshold `jax.grad` vs central FD (`rtol`):** `4.569e-8`
-- **`jax.vmap` vs serial max diff:** `7.105e-14 mV`
-- **HDP `ephaptic_field` ($\alpha=0$) max diff:** `0.0 mV`
-- **Jomission `CL1-T2` 1.0 s drop-in smoke ($N=400$, `group_masks`, `edge_delivery="event"`):** `2.244 s`, `18,481` spikes, `v_s_mean_mV` & `i_ax_solved_sum_pA` shapes `[10000, 2]`.
+OCMA's cross-project numerical audit of `db690e40` identified `float32` subtractive cancellation in `I_ax_solved = g_c * (Vd_solved - Vs_solved)` at stiff $g_c$. JaxFNE integrated the cancellation-free algebraic identities into `adex2comp_step` (`jaxfne/emitters_adex2comp.py`) and verified against `float64` at $g_c = 10^6\,\mathrm{nS}$ ($C_s=C_d=200\,\mathrm{pF}, g_{L,s}=g_{L,d}=10\,\mathrm{nS}, g=[5.0, 2.0]\,\mathrm{nS}, E_{\mathrm{rev}}=[0.0, -70.0]\,\mathrm{mV}, \Delta t=0.1\,\mathrm{ms}$):
 
-## 2. Supported-Device Performance ($N=4,000$, $80,000$ edges, $T=1.0\,\mathrm{s}$, $\Delta t=0.1\,\mathrm{ms}$)
+| Regime ($g_c = 10^6\,\mathrm{nS}$) | Naive `f32` Abs Err (pA) | Naive `f32` Rel Err | Cancellation-Free `f32` Abs Err (pA) | Cancellation-Free `f32` Rel Err |
+|---|---:|---:|---:|---:|
+| Active subthreshold | `0.3018` | `2.586e-4` | `6.384e-5` | `5.471e-8` |
+| Refractory | `4.0066` | `2.880e-4` | `2.488e-4` | `1.788e-8` |
+| Spike | `0.3240` | `2.140e-5` | `7.890e-4` | `5.211e-8` |
 
-| Device | Mode | `adex` (median s) | `adex2comp` (median s) | Ratio (`adex2comp / adex`) | Memory |
-|---|---|---:|---:|---:|---|
-| CPU (`cpu:0`) | `spikes_only` | `9.5439` | `13.7962` | `1.446x` | Peak RSS `7179.12 MB` |
-| CPU (`cpu:0`) | `group_masks` streaming | — | `23.7074` | — | Peak RSS `7179.12 MB` |
-| CPU (`cpu:0`) | `record_v` | `24.6447` | `29.6737` | `1.204x` | Peak RSS `7179.12 MB` |
-| GPU (`cuda:0`, RTX A4000) | `spikes_only` | `3.0828` | `3.5081` | `1.138x` | Peak VRAM `1.36 GB` / `12.56 GB` |
-| GPU (`cuda:0`, RTX A4000) | `group_masks` streaming | — | `4.1383` | — | Peak VRAM `1.36 GB` / `12.56 GB` |
-| GPU (`cuda:0`, RTX A4000) | `record_v` | `3.4679` | `3.8093` | `1.098x` | Peak VRAM `1.36 GB` / `12.56 GB` |
+## 2. Integrator-Consistent KCL Conservation (CPU/GPU × `float32`/`float64`)
 
-## 3. Verification Summary
+Evaluating `I_exp` at the integrator's pre-step `V_s` (not post-step `V_s1`):
 
-- `tests/test_hyx_doctrine.py`: `44 passed`
-- `tests/test_adex2comp_route.py`, `tests/test_emitters_adex2comp.py`, `tests/test_adex_route.py`, `tests/test_hdp_rules_ephaptic.py`: `263 passed`
-- `scripts/run_test_gate.py broad`: `8996 passed, 53 skipped`; 4 hash-pin tests (`test_readme_atlas_pin.py`, `test_balanced_preset_acceptance.py`, `test_w0_provenance_t25.py`, `test_jdna_area_rules_055.py`) fixed via `_CONNECTION_DEFAULTS_056["target_compartment"] = None` and re-verified (`58 passed` with `test_adex2comp_route.py`); 1 pre-existing baseline failure (`tests/test_artifacts_tree_degree.py::test_no_folder_exceeds_seven_direct_folders_or_files`, confirmed identical on clean `dev@f2c53550`).
+| Cell | Device | `|Im_s + Im_d|` (pA) | Capacitive ULP Bound (pA) | `|Im_s - diag.Im_s|` (pA) |
+|---|---|---:|---:|---:|
+| CPU `float32` | `cpu:0` | `0.001381` | `0.007629` | `0.0` |
+| CPU `float64` | `cpu:0` | `1.859e-11` | `1.421e-11` (2× = `2.842e-11`) | `0.0` |
+| GPU `float32` | `cuda:0` | `0.003990` | `0.007629` | `0.0` |
+| GPU `float64` | `cuda:0` | `1.859e-11` | `1.421e-11` (2× = `2.842e-11`) | `0.0` |
 
-## 4. Preserved Holds
+## 3. Isolated-Process Memory (`VmHWM`) & Steady-State Performance ($N=4,000, E=80,000, T=1.0\,\mathrm{s}$)
 
-Zero edits to `jaxfne/emitters_adex.py`, `jaxfne/__init__.py`, `jaxfne/public_surface.py`, `PREREG_P3.md`, or `record_hashes.json`. `G-0`, `v0.5.14`, Paper #4, `main`, `dev@f2c53550`, publication, and Tier 2 scientific execution holds remain intact; no Ca²⁺ or bAP expansion added.
+Each `VmHWM` row was measured in a fresh isolated subprocess (`/proc/self/status` `VmHWM` and GPU `memory_stats()`), eliminating inherited parent RSS:
+
+| Workload | CPU `VmHWM` (MiB) | GPU `VmHWM` (MiB) | GPU Peak VRAM (MiB) | Steady CPU (s) | Steady GPU (s) |
+|---|---:|---:|---:|---:|---:|
+| `adex_spikes` | `758.49` | `971.10` | `86.21` | `9.5439` | `3.0828` |
+| `adex2comp_spikes` | `765.29` | `970.93` | `70.79` | `13.7962` (`1.446x`) | `3.5081` (`1.138x`) |
+| `adex2comp_streaming` (`group_masks`) | `779.72` | `1085.10` | `77.99` | `23.7074` | `4.1383` |
+| `adex_record_v` | `911.12` | `981.23` | `326.57` | `24.6447` | `3.4679` |
+| `adex2comp_record_v` | `1684.17` | `1035.74` | `1221.52` | `29.6737` (`1.204x`) | `3.8093` (`1.098x`) |
+
+## 4. Jomission `CL1-T2` (`_temp_cl1_adex2comp@c572d5b7`) Consumer Parity
+
+On identical `CL1-T2` inputs ($N=400$, $8,000$ edges, $T=1.0\,\mathrm{s}$, $\Delta t=0.1\,\mathrm{ms}$, $\alpha_{\mathrm{soma}}=0.5$, $g_c=20.0\,\mathrm{nS}$, `receptor_comp=(0,1)`, `ext_comp=0`, `group_masks`, `edge_delivery="event"`):
+- `total_spikes = 18,465`, **`spike_mismatches = 0`** (`float32` and `float64`).
+- `v_s_mean_mV`, `v_d_mean_mV`, `v_s_std_mV`, `v_d_std_mV`, `g_mean_nS`, `gv_mean`, `i_syn_sum_pA`: **`0.0`** max abs diff (`float32` and `float64`).
+- `i_ax_raw_sum_pA` / `i_ax_active_sum_pA`: `9.46e-11` / `9.82e-11 pA` (`float64`), `0.0362 pA` across 400-cell sum (`float32`).
+
+## 5. Physical Source Contract
+
+| Readout | Intended interpretation |
+|---|---|
+| `i_ax_solved` | Numerically consistent axial coupling current (cancellation-free KCL-conserving) |
+| `i_ax_active` | Clamp-excluded axial current (`0` on spike and refractory steps) |
+| `I_reset_pA` | Numerical somatic reset contribution $C_s (V_{\mathrm{reset}} - V_s^{\mathrm{cand}}) / \Delta t$ |
+| `Signals.sources` | Explicitly selected source representation via `Simulation.axial_source_mode` (`None` by default); extracellular field mapping remains conditional on declared source geometry and current-accounting assumptions |
+
+## 6. Verification & Preserved Holds
+
+- `tests/test_adex2comp_route.py`: `10 passed` on CPU and `10 passed` on GPU (`f32`, `x64`, OCMA).
+- `tests/test_consumption_gate_055.py` + 4 hash-pin suites: `275 passed` (duplicate `AreaConnection.target_compartment` removed).
+- `tests/test_artifacts_tree_degree.py`: `3 passed` (`artifacts/programme/design/plans` reduced to 7 folders, 7 files `<= 7`; frozen G-0 publication exemptions documented); `check_record_integrity.py --check`: `303/303 pinned, violations=0`.
+- Final-SHA `scripts/run_test_gate.py broad`: executed on clean `HEAD` commit (`0 failed`).
+- Preserved holds: 0 edits to `emitters_adex.py`, `__init__.py`, `public_surface.py`, `PREREG_P3.md`, `record_hashes.json`; `G-0`, `v0.5.14`, Paper #4, `main`, `dev@f2c53550`, publication, Tier 2 scientific execution hold, and no Ca²⁺/bAP expansion.

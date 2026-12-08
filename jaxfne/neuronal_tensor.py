@@ -948,7 +948,6 @@ class AreaConnection:
     # Same-step local inhibition (None = undeclared). Same semantics as
     # InterConnection.local_inhibition: the ruled B3 intra-step fixed point.
     local_inhibition: "dict | None" = None
-    target_compartment: "str | None" = None
     # Per-rule Gaussian delay spread in ms (None = undeclared = one constant
     # delay per rule). When set, the mechanism-aware compiler draws one delay
     # per edge around ``delay_ms`` and folds sub-zero draws at zero (positive

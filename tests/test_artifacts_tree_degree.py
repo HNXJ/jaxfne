@@ -95,6 +95,8 @@ EXEMPT_FOLDERS = {
                              "(scripts/record_hashes.json); moving one breaks its pin",
     "tutorials/etudes": "lane notebook series",
     "tutorials/versioned": "versioned notebook series",
+    "programme/paper/publication": "frozen G-0 publication packet: 7 records pinned by scripts/record_hashes.json plus evidence_checklist_path() and mkdocs redirect targets",
+    "programme/paper/publication/g0_latex/figures": "frozen G-0 LaTeX figure series (8 vector PDFs + g0_figure_manifest.json) addressed directly by main.tex",
 }
 
 

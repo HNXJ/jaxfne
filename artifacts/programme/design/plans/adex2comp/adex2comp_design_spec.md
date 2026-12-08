@@ -1,6 +1,6 @@
 # `AdEx2Comp` Design & Interface Specification
 
-Status: `PHASE_B_QUALIFIED` (isolated branch `_temp_adex2comp_phase_a` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`; Phase B receipt: [adex2comp_phase_b_receipt.md](adex2comp/adex2comp_phase_b_receipt.md)) · Date: `2026-12-07`
+Status: `PHASE_B_QUALIFIED` (isolated branch `_temp_adex2comp_phase_a` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`; Phase B receipt: [adex2comp_phase_b_receipt.md](adex2comp_phase_b_receipt.md)) · Date: `2026-12-07`
 
 ---
 
@@ -142,11 +142,11 @@ Every gate below requires a red-first test (failing under a planted defect) befo
 ## 7. Phased Roadmap & Owner Rulings (`D1`–`D4`)
 
 ### Execution Phases & Approved Rulings (`D1`–`D4`)
-1. **Phase A (Kernel & Physics — COMPLETE on `_temp_adex2comp_phase_a`):** Implemented canonical `jaxfne/emitters_adex2comp.py` reusing Jomission `CL1-T2` (`c572d5b7`), passed `tests/test_emitters_adex2comp.py` + `adex` regressions (`129 passed`), and recorded `artifacts/programme/design/plans/adex2comp_phase_a_receipt.{json,md}`.
-2. **Phase B (Reconciled Network Integration Plan — Awaiting Authorization):**
-   - Implement `jaxfne/_construct_adex2comp.py`, register `"adex2comp"` in `emitter_registry.py` and `neuronal_tensor.py` requiring explicit compartment parameters in scientific configurations.
-   - Add `Signals.V_d` (preserving `Signals.V_m`) and explicit axial-current readout, mapping into `Signals.sources` only through a qualified, backward-compatible physical source contract.
-   - Wire HDP `drive_bias`, additively update `public_surface_contract_v0413.json`, pass `scripts/run_test_gate.py broad`, and hand off to Jomission `CL1-T2` / `OCMA-1`.
+1. **Phase A (Kernel & Physics — COMPLETE on `_temp_adex2comp_phase_a`):** Implemented canonical `jaxfne/emitters_adex2comp.py` reusing Jomission `CL1-T2` (`c572d5b7`), passed `tests/test_emitters_adex2comp.py` + `adex` regressions (`129 passed`), and recorded `artifacts/programme/design/plans/adex2comp/adex2comp_phase_a_receipt.{json,md}`.
+2. **Phase B (Network Integration & Qualification — COMPLETE on `_temp_adex2comp_phase_a`):**
+   - Implemented `jaxfne/_construct_adex2comp.py`, registered `"adex2comp"` in `emitter_registry.py` and `neuronal_tensor.py` requiring explicit compartment parameters in scientific configurations.
+   - Added `Signals.V_d` (preserving `Signals.V_m` and `Signals.sources=None` default) and explicit axial-current readouts (`I_ax_solved`, `I_ax_raw`, `I_ax_active`, `I_reset`), mapping into `Signals.sources` only through `Simulation.axial_source_mode`.
+   - Wired HDP `drive_bias` (`I_bias_s_pA = Cs_pF * bias`) and `edge_weight`, integrated OCMA's cancellation-free `I_ax_solved`, verified `CL1-T2` (`c572d5b7`) parity, and recorded `artifacts/programme/design/plans/adex2comp/adex2comp_phase_b_receipt.{json,md}`.
 3. **Phase C (Deferred):** Active dendritic $\mathrm{Ca}^{2+}$ / bAP (`Naud & Sprekeler 2018`), deferred until demonstrated scientific need.
 
 ### Approved Owner Rulings (`2026-12-07`)
