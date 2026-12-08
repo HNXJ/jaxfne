@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2809 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2810 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -942,6 +942,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
 | `ValueError` | `Unknown schema {...}` |
+| `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
 | `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
 | `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
 | `ValueError` | `areas must not be empty` |
