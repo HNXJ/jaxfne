@@ -1557,6 +1557,8 @@ def _imported_modules(py_file: Path, pkg_parts: list[str]) -> set[str]:
                 if node.module:
                     full = f"{base}.{node.module}" if base else node.module
                     mods.add(full)
+                    for alias in node.names:
+                        mods.add(f"{full}.{alias.name}")
                 elif base:
                     mods.add(base)
                     for alias in node.names:
@@ -1575,7 +1577,6 @@ def _select_impact_tests(changed: list[str]) -> list[str]:
     all_test_set = set(all_test_rels)
 
     # Build static AST reverse-import map across jaxfne/ and tests/.
-    mod_to_rel: dict[str, str] = {}
     rev_deps: dict[str, set[str]] = {}
     for base_dir in (ROOT / "jaxfne", ROOT / "tests"):
         if not base_dir.is_dir():
@@ -1583,9 +1584,6 @@ def _select_impact_tests(changed: list[str]) -> list[str]:
         for py_file in base_dir.rglob("*.py"):
             rel = py_file.relative_to(ROOT)
             rel_s = rel.as_posix()
-            mod = _module_name_for_path(rel)
-            if mod and rel.parts[0] == "jaxfne":
-                mod_to_rel[mod] = rel_s
             pkg_parts = list(rel.parent.parts)
             for imp in _imported_modules(py_file, pkg_parts):
                 rev_deps.setdefault(imp, set()).add(rel_s)

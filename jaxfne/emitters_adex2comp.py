@@ -93,7 +93,7 @@ def _checked_real_array(
     """Validate a scalar or [N] real numeric array (refusing bools, NaN, Inf)."""
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a real number or [{n}] array, not bool")
-    if isinstance(value, jax.core.Tracer):
+    if isinstance(value, jax.core.Tracer) or any(isinstance(x, jax.core.Tracer) for x in jax.tree_util.tree_leaves(value)):
         return jnp.broadcast_to(jnp.asarray(value), (n,))
     try:
         raw = np.asarray(value)
@@ -203,7 +203,7 @@ def make_adex2comp_matched_params(
             Tref_ms=jnp.asarray(base.Tref_ms, dtype),
             Vpeak_mV=jnp.asarray(base.Vpeak_mV, dtype),
             labels=base.labels,
-            parameterization_mode="matched_single_comp_partition",
+            parameterization_mode="matched_partition",
         )
     c_tot = np.asarray(base.C_pF, dtype=np.float64)
     gl_tot = np.asarray(base.gL_nS, dtype=np.float64)
