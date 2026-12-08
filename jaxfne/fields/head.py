@@ -47,12 +47,30 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     return q @ (z - z.mean())
 
 
-def signals_dipole(signals: Any, model: Any, axis: int = 2) -> jax.Array:
+def _validate_dendrite_length(dendrite_length: Any, n: int, dtype: Any) -> jax.Array:
+    """Validate scalar or ``[N]`` finite dendrite length vector."""
+    length = jnp.asarray(dendrite_length, dtype=dtype)
+    if length.ndim == 0:
+        length = jnp.full((n,), length)
+    if length.shape != (n,) or not bool(jnp.all(jnp.isfinite(length))):
+        raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
+    return length
+
+
+def signals_dipole(
+    signals: Any,
+    model: Any,
+    axis: int = 2,
+    *,
+    dendrite_length: Any | None = None,
+) -> jax.Array:
     """Column dipole ``[T]`` of a simulation: :func:`column_dipole` of its sources at the model's positions.
 
     The bridge from a laminar run to MEG and EEG: the sources that make the
     run's LFP also give its dipole, which :class:`SphereForward` maps to sensors
     once scaled to A·m. ``signals`` must carry sources (``record_sources=True``).
+    When ``dendrite_length`` is given (soma+dendrite line-source convention),
+    returns ``-0.5 * (sources @ dendrite_length)``.
     """
     sources = getattr(signals, "sources", None)
     if sources is None:
@@ -60,6 +78,12 @@ def signals_dipole(signals: Any, model: Any, axis: int = 2) -> jax.Array:
     params = getattr(model, "params", None)
     if not isinstance(params, dict) or "positions" not in params:
         raise ValueError("model must carry params['positions'] (a constructed jaxfne Model)")
+    if dendrite_length is not None:
+        q = jnp.asarray(sources)
+        if q.ndim != 2:
+            raise ValueError(f"signals.sources must be [T, N], got {q.shape}")
+        length = _validate_dendrite_length(dendrite_length, q.shape[1], q.dtype)
+        return -0.5 * (q @ length)
     return column_dipole(sources, params["positions"], axis=axis)
 
 
@@ -102,14 +126,15 @@ def line_source_lfp(
         raise ValueError(f"min_distance must be > 0, got {min_distance}")
     n = pos.shape[0]
     length = jnp.asarray(dendrite_length, dtype=pos.dtype)
-    if length.ndim == 0:
-        length = jnp.full((n,), length)
-    if length.shape != (n,) or not bool(jnp.all(jnp.isfinite(length))):
-        raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
+    length = _validate_dendrite_length(dendrite_length, n, pos.dtype)
     lateral = [k for k in range(3) if k != axis]
     xy = pos[:, lateral]
     exy = xy.mean(axis=0) if electrode_xy is None else jnp.asarray(electrode_xy, dtype=pos.dtype)
-    rho = jnp.maximum(jnp.linalg.norm(xy - exy, axis=1), min_distance)[None, :]
+    dxy = xy - exy
+    r2 = jnp.sum(dxy * dxy, axis=1)
+    safe_r2 = jnp.where(r2 > 0.0, r2, 1.0)
+    r_xy = jnp.where(r2 > 0.0, jnp.sqrt(safe_r2), 0.0)
+    rho = jnp.maximum(r_xy, min_distance)[None, :]
     z = pos[:, axis][None, :]
     zc = jnp.asarray(contact_depths, dtype=pos.dtype).reshape(-1, 1)
     soma = 1.0 / jnp.sqrt(rho**2 + (z - zc) ** 2)
@@ -221,6 +246,8 @@ def _check_dipoles(dipole_pos: jax.Array, dipole_ori: jax.Array) -> tuple[jax.Ar
     pos, ori = jnp.asarray(dipole_pos), jnp.asarray(dipole_ori)
     if pos.ndim != 2 or pos.shape[1] != 3 or ori.shape != pos.shape:
         raise ValueError(f"dipole_pos and dipole_ori must both be [M, 3], got {pos.shape} and {ori.shape}")
+    if not bool(jnp.all(jnp.isfinite(pos)) and jnp.all(jnp.isfinite(ori))):
+        raise ValueError("dipole_pos and dipole_ori must be finite")
     return pos, ori
 
 
@@ -237,6 +264,8 @@ def meg_sphere_leadfield(
     rs, ns = jnp.asarray(sensor_pos), jnp.asarray(sensor_ori)
     if rs.ndim != 2 or rs.shape[1] != 3 or ns.shape != rs.shape:
         raise ValueError(f"sensor_pos and sensor_ori must both be [S, 3], got {rs.shape} and {ns.shape}")
+    if not bool(jnp.all(jnp.isfinite(rs)) and jnp.all(jnp.isfinite(ns))):
+        raise ValueError("sensor_pos and sensor_ori must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
     if float(jnp.min(jnp.linalg.norm(rs, axis=1))) <= float(jnp.max(jnp.linalg.norm(r0, axis=1))):
         raise ValueError("every sensor must lie farther from the centre than every dipole")
@@ -274,11 +303,13 @@ def eeg_sphere_leadfield(
     ``average_reference`` subtracts the electrode mean. A single shell: skull
     and scalp layers are not modelled.
     """
-    if conductivity_s_per_m <= 0:
-        raise ValueError(f"conductivity_s_per_m must be > 0, got {conductivity_s_per_m}")
+    if not np.isfinite(conductivity_s_per_m) or conductivity_s_per_m <= 0:
+        raise ValueError(f"conductivity_s_per_m must be finite and > 0, got {conductivity_s_per_m}")
     re = jnp.asarray(electrode_pos)
     if re.ndim != 2 or re.shape[1] != 3:
         raise ValueError(f"electrode_pos must be [E, 3], got {re.shape}")
+    if not bool(jnp.all(jnp.isfinite(re))):
+        raise ValueError("electrode_pos must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
     radii = jnp.linalg.norm(re, axis=1)
     big_r = float(jnp.mean(radii))

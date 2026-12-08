@@ -36,6 +36,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import scipy.linalg
+from scipy.fft import next_fast_len
 
 __all__ = [
     "CableCell",
@@ -292,7 +293,7 @@ def kernel_lfp(spike_counts: jax.Array, kernels: jax.Array) -> jax.Array:
     Hybrid scheme of Hagen et al. 2016, doi:10.1093/cercor/bhw237.
     """
     t, k = spike_counts.shape[0], kernels.shape[-1]
-    n = t + k - 1
+    n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
     h = jnp.fft.rfft(kernels, n=n, axis=-1)                     # [C, P, F]
     return jnp.fft.irfft(jnp.einsum("fc,cpf->fp", s, h), n=n, axis=0)[:t]
@@ -327,9 +328,12 @@ def coherence_limited_lfp_power(spike_counts: jax.Array, kernels: jax.Array, pos
     if patch.shape[0] != spike_counts.shape[1] or patch.shape[0] != kernels.shape[0]:
         raise ValueError("positions_um, spike_counts columns and kernels must count the same sources")
     t, k = spike_counts.shape[0], kernels.shape[-1]
-    n = t + k - 1
+    n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
     h = jnp.fft.rfft(kernels, n=n, axis=-1)                     # [C, P, F]
-    onehot = jnp.asarray(np.eye(int(patch.max()) + 1)[patch], dtype=s.real.dtype)   # [C, Q]
-    phi = jnp.fft.irfft(jnp.einsum("fc,cpf,cq->fqp", s, h, onehot), n=n, axis=0)[:t]   # [T, Q, P]
+    patch_j = jnp.asarray(patch, jnp.int32)
+    n_patches = int(patch.max()) + 1
+    sh = s[:, :, None] * jnp.transpose(h, (2, 0, 1))            # [F, C, P]
+    phi_f = jax.vmap(lambda sh_f: jax.ops.segment_sum(sh_f, patch_j, num_segments=n_patches))(sh)
+    phi = jnp.fft.irfft(phi_f, n=n, axis=0)[:t]                 # [T, Q, P]
     return jnp.sum(jnp.abs(jnp.fft.rfft(phi, axis=0)) ** 2, axis=1)

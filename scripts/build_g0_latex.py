@@ -110,10 +110,52 @@ def build_pdf(out_path: Path) -> tuple[int, str]:
         return out_path.stat().st_size, _sha256(out_path)
 
 
+def check_static_manuscript() -> tuple[int, int]:
+    """Read-only static consistency check: manifest, \\includegraphics targets, and \\cite keys."""
+    verify_figure_manifest(MANIFEST_PATH)
+    tex_files = sorted(LATEX_DIR.glob("*.tex"))
+    bib_files = sorted(LATEX_DIR.glob("*.bib"))
+    bib_keys: set[str] = set()
+    for bf in bib_files:
+        text = bf.read_text(encoding="utf-8", errors="replace")
+        bib_keys.update(re.findall(r"@\w+\s*\{\s*([^,\s]+)\s*,", text))
+
+    n_figs = 0
+    cite_keys: set[str] = set()
+    for tf in tex_files:
+        text = tf.read_text(encoding="utf-8", errors="replace")
+        for inc in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", text):
+            n_figs += 1
+            fig_path = LATEX_DIR / inc
+            if not fig_path.is_file() and not any(
+                (LATEX_DIR / f"{inc}{ext}").is_file() for ext in (".pdf", ".png", ".jpg", ".eps")
+            ):
+                raise FileNotFoundError(f"Missing \\includegraphics target {inc!r} in {tf.name}")
+        for grp in re.findall(r"\\cite\w*(?:\[[^\]]*\])*\{([^}]+)\}", text):
+            for k in grp.split(","):
+                k = k.strip()
+                if k:
+                    cite_keys.add(k)
+
+    missing_cites = sorted(cite_keys - bib_keys)
+    if missing_cites:
+        raise RuntimeError(f"Undefined citation key(s) in {LATEX_DIR}: {missing_cites}")
+    return n_figs, len(cite_keys)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build and verify the G-0 LaTeX manuscript PDF.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output PDF path.")
+    parser.add_argument(
+        "--check-static",
+        action="store_true",
+        help="Read-only check of figure manifest, \\includegraphics paths, and \\cite keys.",
+    )
     args = parser.parse_args()
+    if args.check_static:
+        n_figs, n_cites = check_static_manuscript()
+        print(f"G-0 static check OK ({n_figs} figures, {n_cites} unique citations)")
+        return 0
     nbytes, digest = build_pdf(args.out)
     print(f"Built G-0 PDF -> {args.out} ({nbytes} bytes, sha256={digest})")
     return 0

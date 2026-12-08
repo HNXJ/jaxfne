@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2791 raise sites in 123 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2792 raise sites in 123 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -577,10 +577,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `SpikeTrainInput cannot be combined with background_noise; pass one declared input` |
 | `ValueError` | `full-state continuation does not support background_noise: its draws are not chunk-seeded; use poiss` |
 | `ValueError` | `ablation='shuffled_timing' shuffles a time-varying drive; this run has none (pass a paradigm or pois` |
-| `ValueError` | `Simulation(silence=...) is not realized for emitter family '{...}': silence masks emitted AdEx spike` |
-| `ValueError` | `Simulation(replace=...) is not realized for emitter family '{...}': replace swaps emitted AdEx spike` |
-| `ValueError` | `Simulation(edge_gain=...) is not realized for emitter family '{...}': edge_gain scales masked AdEx E` |
-| `ValueError` | `Simulation(source_feedback=...) is not realized for emitter family '{...}': source_feedback records ` |
+| `ValueError` | `Simulation({...}=...) is not realized for emitter family '{...}': {...}; the '{...}' route has no {.` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized for emitter family 'adex': the route ha` |
 | `ValueError` | `simulate(paradigm=...) is not realized for emitter family 'adex': the route has no input current, so` |
 | `ValueError` | `RuntimeConfig(enable_hdp=True) on emitter family 'adex' does not realize edge_delivery='event'` |
@@ -1868,13 +1865,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `source [T, N] and positions [N, 3] required, got {...} and {...}` |
 | `ValueError` | `axis must be 0, 1 or 2, got {...}` |
+| `ValueError` | `dendrite_length must be a finite scalar or [{...}], got shape {...}` |
 | `ValueError` | `signals carry no sources; simulate with record_sources=True` |
 | `ValueError` | `model must carry params['positions'] (a constructed jaxfne Model)` |
+| `ValueError` | `signals.sources must be [T, N], got {...}` |
 | `ValueError` | `source [T, N] and positions [N, 3] required, got {...} and {...}` |
 | `ValueError` | `axis must be 0, 1 or 2, got {...}` |
 | `ValueError` | `conductivity must be > 0, got {...}` |
 | `ValueError` | `min_distance must be > 0, got {...}` |
-| `ValueError` | `dendrite_length must be a finite scalar or [{...}], got shape {...}` |
 | `ValueError` | `n_columns must be >= 1, got {...}` |
 | `ValueError` | `need radius_m > 0 and 0 <= fold_amplitude_m < radius_m` |
 | `ValueError` | `max_polar_deg must be in (0, 180], got {...}` |
@@ -1886,10 +1884,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `in_phase must be [{...}], got {...}` |
 | `ValueError` | `need n >= 1 and radius_m > 0` |
 | `ValueError` | `dipole_pos and dipole_ori must both be [M, 3], got {...} and {...}` |
+| `ValueError` | `dipole_pos and dipole_ori must be finite` |
 | `ValueError` | `sensor_pos and sensor_ori must both be [S, 3], got {...} and {...}` |
+| `ValueError` | `sensor_pos and sensor_ori must be finite` |
 | `ValueError` | `every sensor must lie farther from the centre than every dipole` |
-| `ValueError` | `conductivity_s_per_m must be > 0, got {...}` |
+| `ValueError` | `conductivity_s_per_m must be finite and > 0, got {...}` |
 | `ValueError` | `electrode_pos must be [E, 3], got {...}` |
+| `ValueError` | `electrode_pos must be finite` |
 | `ValueError` | `electrodes must lie on one sphere centred at the origin` |
 | `ValueError` | `every dipole must lie inside the electrode sphere` |
 | `ValueError` | `modality must be 'meg' or 'eeg', got {...}` |
@@ -2456,6 +2457,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `tensor {...} carries trained W0 (origin='trained'): neuronal_tensor_to_configuration builds the decl` |
 | `ValueError` | `{...} declares weight_sharing={...}; the current-based (izhikevich) route has no shared-weight consu` |
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
+| `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
 | `ValueError` | `{...} declares weight_sharing={...}; the current-based (izhikevich) route has no shared-weight consu` |
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
 | `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
@@ -2464,6 +2466,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `tensor resolves to emitter 'adex2comp'; the two-compartment conductance route is built by neuronal_t` |
 | `ValueError` | `Area {...} Layer {...}: n_neurons must be positive, got {...}; a zero-neuron layer is refused, never` |
 | `ValueError` | `Unknown emitter: {...}. Choose from: {...}` |
+| `ValueError` | `{...} declares conduction_velocity_m_per_s={...} but selects no compiled pair; a velocity connection` |
 | `ValueError` | `NeuronalTensor must declare at least one area to bridge` |
 | `ValueError` | `tensor {...} carries trained W0 (origin='trained'): neuronal_tensor_to_adex_configuration builds the` |
 | `ValueError` | `tensor connectivity_mode is 'unspecified' (no declared connections); the conductance (adex) route wi` |
@@ -2472,7 +2475,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `adex_step_order must be one of {...}; got {...}` |
 | `ValueError` | `positions and rows come as a harvested pair; pass both or neither` |
 | `ValueError` | `adex tensor bridge harvested no neurons` |
-| `ValueError` | `{...} declares conduction_velocity_m_per_s={...} but selects no compiled pair; a velocity connection` |
 | `ValueError` | `NeuronalTensor must declare at least one area to bridge` |
 | `ValueError` | `tensor {...} carries trained W0 (origin='trained'): neuronal_tensor_to_adex2comp_configuration build` |
 | `ValueError` | `tensor connectivity_mode is 'unspecified' (no declared connections); declare inter_connections/area_` |
@@ -2481,7 +2483,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `adex_step_order must be one of {...}; got {...}` |
 | `ValueError` | `positions and rows come as a harvested pair; pass both or neither` |
 | `ValueError` | `adex2comp tensor bridge harvested no neurons` |
-| `ValueError` | `{...} declares conduction_velocity_m_per_s={...} but selects no compiled pair; a velocity connection` |
 
 **`jaxfne/objectives.py`**
 

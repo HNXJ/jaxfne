@@ -85,7 +85,10 @@ def ephaptic_rule_params(kernel, *, alpha, v_rest):
         "v_rest": float(v_rest),
         "src": jnp.asarray(kernel["src"], jnp.int32),
         "dst": jnp.asarray(kernel["dst"], jnp.int32),
-        "weight": jnp.asarray(kernel["weight"]),
+        "weight": jnp.asarray(
+            kernel["weight"],
+            dtype=jnp.float64 if bool(jax.config.jax_enable_x64) else jnp.float32,
+        ),
     }
 
 

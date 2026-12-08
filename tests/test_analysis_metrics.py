@@ -1355,3 +1355,44 @@ class TestIsiRatio:
         from artifacts.etudes.papers.izhikevich2003 import izh_analysis as lane
 
         assert analysis.isi_ratio is lane.isi_ratio
+
+
+def test_aperiodic_spectral_peak_boundary_and_zero_power():
+    """Boundary peak (i==0 or i==len-1) returns local_max=False; zero power bins do not -inf."""
+    from jaxfne.analysis.spectral import aperiodic_spectral_peak
+
+    freqs = np.linspace(10.0, 150.0, 141)
+    pxx = 100.0 / (10.0 + freqs**1.5)
+    # Peak at index 0 (and band covers index 0).
+    pxx_zero_idx = pxx.copy()
+    pxx_zero_idx[0] = 1e6
+    pk0 = aperiodic_spectral_peak(freqs, pxx_zero_idx, fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=10.0, band_hi_hz=80.0)
+    assert pk0["local_max"] is False
+
+    # Peak at last index (len - 1).
+    pxx_last_idx = pxx.copy()
+    pxx_last_idx[-1] = 1e6
+    pk_last = aperiodic_spectral_peak(freqs, pxx_last_idx, fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=20.0, band_hi_hz=150.0)
+    assert pk_last["local_max"] is False
+
+    # Zero-power bin must not crash fit_aperiodic with log10(0) == -inf.
+    pxx_with_zero = pxx.copy()
+    pxx_with_zero[10] = 0.0
+    pk_z = aperiodic_spectral_peak(freqs, pxx_with_zero, fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=20.0, band_hi_hz=80.0)
+    assert np.isfinite(pk_z["peak_excess"])
+
+
+def test_spectrolaminar_psd_jax_preserves_float64_under_x64():
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.analysis.spectral import spectrolaminar_psd_jax
+
+    prev = bool(jax.config.jax_enable_x64)
+    jax.config.update("jax_enable_x64", True)
+    try:
+        lfp = jnp.ones((2, 32, 4), dtype=jnp.float64)
+        freqs = jnp.asarray([10.0, 20.0], dtype=jnp.float64)
+        psd = spectrolaminar_psd_jax(lfp, fs=1000.0, freqs=freqs)
+        assert psd.dtype == jnp.float64
+    finally:
+        jax.config.update("jax_enable_x64", prev)

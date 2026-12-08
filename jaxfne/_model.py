@@ -545,9 +545,14 @@ def _adex_refused(reason: str):
     def wrap(fn):
         @functools.wraps(fn)
         def refused(self, *args, **kwargs):
-            if self.static.get("adex") is not None:
+            family = (
+                "adex"
+                if self.static.get("adex") is not None
+                else ("adex2comp" if self.static.get("adex2comp") is not None else None)
+            )
+            if family is not None:
                 raise NotImplementedError(
-                    f"Model.{fn.__name__}() is not realized for emitter family 'adex': {reason}"
+                    f"Model.{fn.__name__}() is not realized for emitter family '{family}': {reason}"
                 )
             return fn(self, *args, **kwargs)
 
@@ -606,7 +611,7 @@ class Model:
 
         static = self.static or {}
         params = self.params or {}
-        adex = static.get("adex")
+        adex = static.get("adex") or static.get("adex2comp")
         if adex is not None:
             triple = adex.get("triple_drive_pA", None)
             if triple is None:
@@ -793,10 +798,15 @@ class Model:
         Includes pre/post neuron identifiers and area/layer/cell_type metadata
         consistent with :meth:`neuron_table`.
         """
-        if self.static.get("adex") is not None:
+        adex_family = (
+            "adex"
+            if self.static.get("adex") is not None
+            else ("adex2comp" if self.static.get("adex2comp") is not None else None)
+        )
+        if adex_family is not None:
             raise NotImplementedError(
-                "Model.edge_table() is not realized for emitter family 'adex': its edges live in "
-                "static['adex'] and params['edge_list'] is None"
+                f"Model.edge_table() is not realized for emitter family '{adex_family}': its edges live in "
+                f"static['{adex_family}'] and params['edge_list'] is None"
             )
         el = self.params.get("edge_list")
         if el is None:
@@ -1076,10 +1086,15 @@ class Model:
         """
         from .connectivity import compile_connection_rules
 
-        if self.static.get("adex") is not None:
+        adex_family = (
+            "adex"
+            if self.static.get("adex") is not None
+            else ("adex2comp" if self.static.get("adex2comp") is not None else None)
+        )
+        if adex_family is not None:
             raise NotImplementedError(
-                "Model.compile_connections() is not realized for emitter family 'adex': the route "
-                "compiles its edges once with connectivity(edge_seed=), read them from static['adex']"
+                f"Model.compile_connections() is not realized for emitter family '{adex_family}': the route "
+                f"compiles its edges once with connectivity(edge_seed=), read them from static['{adex_family}']"
             )
         circuit = dict(self.cfg.metadata.get("circuit", {}))
         return compile_connection_rules(

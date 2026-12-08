@@ -117,7 +117,7 @@ def run_receipt(self, signals: Signals, *, tags: Optional[dict[str, Any]] = None
         "source_mode_class": signals.metadata.get("source_mode_class"),
         "source_bookkeeping": signals.metadata.get("source_bookkeeping"),
     }
-    if "edge_list" in self.params:
+    if "edge_list" in self.params and self.params["edge_list"] is not None:
         edges = self.params["edge_list"]
         backend["edge_list_n_edges"] = int(edges.n_edges)
         backend["edge_list_backend"] = "edge_list_recurrent_v0.0.9"

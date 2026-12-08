@@ -828,3 +828,123 @@ def test_fail_closed_simulation_runtime_metadata_and_hdp_refusals():
     )
     with pytest.raises(ValueError, match="declare"):
         jf.construct(cfg_undeclared)
+
+
+def test_neuronal_tensor_json_roundtrip_preserves_target_compartment_and_connection_fields(tmp_path):
+    """save_neuronal_tensor -> load_neuronal_tensor must preserve target_compartment, footprint, weight_sharing, local_inhibition."""
+    e_nt = nt.NeuronType(
+        name="E", relative_size=1.0, emitter="adex2comp", emitter_params={"alpha_soma": 0.5, "g_c_nS": 10.0}
+    )
+    ic = nt.InterConnection(
+        source_layer="L23",
+        source_neuron_type="E",
+        target_layer="L23",
+        target_neuron_type="E",
+        mechanism="AMPA",
+        static=nt.StaticParams(dT_ms=5.0, reversal_potentials_mV={"AMPA": 0.0}),
+        delay_ms=1.0,
+        target_compartment="dendrite",
+    )
+    ac = nt.AreaConnection(
+        source_area="V1",
+        source_layer="L23",
+        source_neuron_type="E",
+        target_area="V2",
+        target_layer="L23",
+        target_neuron_type="E",
+        mechanism="AMPA",
+        static=nt.StaticParams(dT_ms=5.0, reversal_potentials_mV={"AMPA": 0.0}),
+        delay_ms=1.0,
+        target_compartment="soma",
+    )
+    tensor = nt.NeuronalTensor(
+        name="roundtrip_tc",
+        areas=[
+            nt.Area(name="V1", layers=[nt.Layer(name="L23", n_neurons=4, neuron_types=[e_nt])], inter_connections=[ic]),
+            nt.Area(name="V2", layers=[nt.Layer(name="L23", n_neurons=4, neuron_types=[e_nt])], inter_connections=[]),
+        ],
+        area_connections=[ac],
+    )
+    p = tmp_path / "tensor.json"
+    nt.save_neuronal_tensor(tensor, p)
+    loaded = nt.load_neuronal_tensor(p)
+    assert loaded.areas[0].inter_connections[0].target_compartment == "dendrite"
+    assert loaded.area_connections[0].target_compartment == "soma"
+
+    # Non-adex2comp bridge must refuse target_compartment on inter_connections as well
+    with pytest.raises(ValueError, match="target_compartment"):
+        nt.neuronal_tensor_to_configuration(loaded)
+
+
+def test_adex2comp_model_run_receipt_edge_table_and_dynamic_state_no_attribute_error():
+    """AdEx2Comp Model inspection/readout/dynamic_state must not crash with AttributeError on edge_list=None."""
+    from jaxfne._pipeline import dynamic_state_from_model
+
+    cfg = _make_two_cell_cfg(n_neurons=6, seed=0)
+    model = jf.construct(cfg)
+    sig = model.simulate(
+        jf.Simulation(
+            duration_ms=5.0,
+            dt_ms=0.1,
+            poisson_drive={"target_cell_types": ["E"], "n_sources": 10, "rate_hz": 20.0, "weight_nS": 1.0, "mechanism": "AMPA", "delay_ms": 1.0, "seed": 0},
+        )
+    )
+    assert "poisson_drive" in sig.metadata
+    with pytest.raises(NotImplementedError, match="adex2comp"):
+        model.run_receipt(sig)
+    with pytest.raises(NotImplementedError, match="adex2comp"):
+        model.edge_table()
+    with pytest.raises(NotImplementedError, match="adex2comp"):
+        model.compile_connections()
+    with pytest.raises(ValueError, match="edge_list"):
+        dynamic_state_from_model(model)
+
+
+def test_adex_and_adex2comp_compiled_cache_hit_and_parity():
+    """G-5: repeated simulate() with different poisson_drive seeds reuses _compiled_cache."""
+    # 1. adex2comp (all_edges & event)
+    for delivery in ("all_edges", "event"):
+        cfg = _make_two_cell_cfg(n_neurons=6, seed=0)
+        model = jf.construct(cfg)
+        rt_jit = jf.RuntimeConfig(jit=True, recompilation_guard="exception", edge_delivery=delivery)
+        rt_eager = jf.RuntimeConfig(jit=False, edge_delivery=delivery)
+        drive0 = {
+            "target_cell_types": ["E"],
+            "n_sources": 4,
+            "rate_hz": 20.0,
+            "weight_nS": 1.0,
+            "mechanism": "AMPA",
+            "delay_ms": 1.0,
+            "seed": 11,
+        }
+        drive1 = {**drive0, "seed": 22}
+        s0 = model.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=drive0, runtime=rt_jit))
+        assert s0.metadata["runtime"]["jit"] is True
+        assert len(model._compiled_cache) == 1
+        s1 = model.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=drive1, runtime=rt_jit))
+        assert len(model._compiled_cache) == 1
+        s1_eager = model.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=drive1, runtime=rt_eager))
+        np.testing.assert_allclose(np.asarray(s1.V_m), np.asarray(s1_eager.V_m), rtol=1e-5, atol=1e-5)
+
+    # 2. adex (all_edges)
+    cfg_1c = _make_two_cell_cfg(family="adex", n_neurons=6, seed=0)
+    model_1c = jf.construct(cfg_1c)
+    rt_jit = jf.RuntimeConfig(jit=True, recompilation_guard="exception", edge_delivery="all_edges")
+    rt_eager = jf.RuntimeConfig(jit=False, edge_delivery="all_edges")
+    d0 = {
+        "target_cell_types": ["E"],
+        "n_sources": 4,
+        "rate_hz": 20.0,
+        "weight_nS": 1.0,
+        "mechanism": "AMPA",
+        "delay_ms": 1.0,
+        "seed": 11,
+    }
+    d1 = {**d0, "seed": 22}
+    a0 = model_1c.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=d0, runtime=rt_jit))
+    assert a0.metadata["runtime"]["jit"] is True
+    assert len(model_1c._compiled_cache) == 1
+    a1 = model_1c.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=d1, runtime=rt_jit))
+    assert len(model_1c._compiled_cache) == 1
+    a1_eager = model_1c.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=d1, runtime=rt_eager))
+    np.testing.assert_allclose(np.asarray(a1.V_m), np.asarray(a1_eager.V_m), rtol=1e-5, atol=1e-5)

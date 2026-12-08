@@ -1678,6 +1678,10 @@ def _load_neuronal_tensor_impl(
                 in_degree=ac.get("in_degree"),
                 allow_self=ac.get("allow_self"),
                 sampling=ac.get("sampling"),
+                footprint=ac.get("footprint"),
+                weight_sharing=ac.get("weight_sharing"),
+                local_inhibition=ac.get("local_inhibition"),
+                target_compartment=ac.get("target_compartment"),
             )
             for ac in raw_area_connections
         ]
@@ -1715,6 +1719,10 @@ def _load_neuronal_tensor_impl(
                         in_degree=ic.get("in_degree"),
                         allow_self=ic.get("allow_self"),
                         sampling=ic.get("sampling"),
+                        footprint=ic.get("footprint"),
+                        weight_sharing=ic.get("weight_sharing"),
+                        local_inhibition=ic.get("local_inhibition"),
+                        target_compartment=ic.get("target_compartment"),
                     )
                     for ic in a.get("inter_connections", [])
                 ]
@@ -3930,6 +3938,11 @@ def neuronal_tensor_to_configuration(
                         "consumer (only None is admitted) — local inhibition executes on "
                         "the lif route only; leave local_inhibition undeclared there"
                     )
+                if getattr(_conn, "target_compartment", None) is not None:
+                    raise ValueError(
+                        f"{_lbl} declares target_compartment={getattr(_conn, 'target_compartment')!r}; "
+                        "compartmental routing is realized on emitter family 'adex2comp' only"
+                    )
         for _conn in list(tensor.area_connections):
             _lbl = _connection_label(_conn, _conn.source_area, _conn.target_area)
             if getattr(_conn, "weight_sharing", None) is not None:
@@ -4170,6 +4183,75 @@ def neuronal_tensor_to_configuration(
     return cfg
 
 
+def _compute_velocity_medians(
+    tensor: NeuronalTensor,
+    positions: Any,
+    rows: list[dict[str, Any]],
+    total_n: int,
+) -> dict[int, float]:
+    """Vectorized median inter-neuron delay (ms) for velocity-based connections."""
+    velocity_median: dict[int, float] = {}
+    velocity_conns = [
+        (conn, source_area, target_area)
+        for area in tensor.areas
+        for conn in area.inter_connections
+        for source_area, target_area in [(area.name, area.name)]
+    ] + [
+        (ac, ac.source_area, ac.target_area) for ac in tensor.area_connections
+    ]
+    velocity_conns = [
+        (c, s, t) for c, s, t in velocity_conns if c.conduction_velocity_m_per_s is not None
+    ]
+    if not velocity_conns:
+        return velocity_median
+
+    import numpy as _np
+
+    xyz_all = _np.asarray(positions, dtype=_np.float64).reshape(total_n, 3)
+    neuron_ids = _np.asarray([r["neuron_id"] for r in rows])
+    for conn, source_area, target_area in velocity_conns:
+        pre_sel = _np.asarray(
+            [
+                i
+                for i, r in enumerate(rows)
+                if str(r["area"]) == source_area
+                and str(r["layer"]) == conn.source_layer
+                and str(r["cell_type"]) == conn.source_neuron_type
+            ],
+            dtype=_np.int64,
+        )
+        post_sel = _np.asarray(
+            [
+                i
+                for i, r in enumerate(rows)
+                if str(r["area"]) == target_area
+                and str(r["layer"]) == conn.target_layer
+                and str(r["cell_type"]) == conn.target_neuron_type
+            ],
+            dtype=_np.int64,
+        )
+        if pre_sel.size == 0 or post_sel.size == 0:
+            dists = _np.empty((0,), dtype=_np.float64)
+        else:
+            diff = xyz_all[pre_sel, None, :] - xyz_all[None, post_sel, :]
+            pair_dists = _np.linalg.norm(diff, axis=-1)
+            mask = neuron_ids[pre_sel, None] != neuron_ids[None, post_sel]
+            dists = pair_dists[mask]
+        if dists.size == 0:
+            raise ValueError(
+                f"{_connection_label(conn, source_area, target_area)} declares "
+                "conduction_velocity_m_per_s="
+                f"{float(conn.conduction_velocity_m_per_s)!r} but selects no "
+                "compiled pair; a velocity connection needs at least one pair"
+            )
+        median_mm = float(_np.median(dists))
+        velocity_median[id(conn)] = (
+            median_mm * _MM_PER_LENGTH_UNIT[conn.length_unit]
+            / float(conn.conduction_velocity_m_per_s)
+        )
+    return velocity_median
+
+
 def neuronal_tensor_to_adex_configuration(
     tensor: NeuronalTensor,
     *,
@@ -4308,58 +4390,7 @@ def neuronal_tensor_to_adex_configuration(
     if triple_drives:
         cfg = cfg.update_metadata(tensor_triple_drive=triple_drives)
 
-    velocity_median: dict[int, float] = {}
-    velocity_conns = [
-        (conn, source_area, target_area)
-        for area in tensor.areas
-        for conn in area.inter_connections
-        for source_area, target_area in [(area.name, area.name)]
-    ] + [
-        (ac, ac.source_area, ac.target_area) for ac in tensor.area_connections
-    ]
-    velocity_conns = [(c, s, t) for c, s, t in velocity_conns
-                      if c.conduction_velocity_m_per_s is not None]
-    if velocity_conns:
-        import numpy as _np
-
-        xyz_all = _np.asarray(positions, dtype=_np.float64).reshape(total_n, 3)
-        for conn, source_area, target_area in velocity_conns:
-            pre_sel = [
-                i for i, r in enumerate(rows)
-                if str(r["area"]) == source_area
-                and str(r["layer"]) == conn.source_layer
-                and str(r["cell_type"]) == conn.source_neuron_type
-            ]
-            post_sel = [
-                i for i, r in enumerate(rows)
-                if str(r["area"]) == target_area
-                and str(r["layer"]) == conn.target_layer
-                and str(r["cell_type"]) == conn.target_neuron_type
-            ]
-            # Selected pairs mirror the compiler's distinct-pair sampling
-            # (self pairs dropped from the representative delay even when a
-            # rule opts into allow_self_connections: the median describes
-            # inter-neuron distance, never a zero self-distance).
-            dists = [
-                float(_np.linalg.norm(xyz_all[a] - xyz_all[b]))
-                for a in pre_sel for b in post_sel
-                if rows[a]["neuron_id"] != rows[b]["neuron_id"]
-            ]
-            if not dists:
-                raise ValueError(
-                    f"{_connection_label(conn, source_area, target_area)} declares "
-                    "conduction_velocity_m_per_s="
-                    f"{float(conn.conduction_velocity_m_per_s)!r} but selects no "
-                    "compiled pair; a velocity connection needs at least one pair"
-                )
-            dists.sort()
-            median_mm = dists[len(dists) // 2] if len(dists) % 2 else (
-                0.5 * (dists[len(dists) // 2 - 1] + dists[len(dists) // 2])
-            )
-            velocity_median[id(conn)] = (
-                median_mm * _MM_PER_LENGTH_UNIT[conn.length_unit]
-                / float(conn.conduction_velocity_m_per_s)
-            )
+    velocity_median = _compute_velocity_medians(tensor, positions, rows, total_n)
 
     declared_mechanisms: dict[tuple[str, float, float], str] = {}
     for area in tensor.areas:
@@ -4488,54 +4519,7 @@ def neuronal_tensor_to_adex2comp_configuration(
     if triple_drives:
         cfg = cfg.update_metadata(tensor_triple_drive=triple_drives)
 
-    velocity_median: dict[int, float] = {}
-    velocity_conns = [
-        (conn, source_area, target_area)
-        for area in tensor.areas
-        for conn in area.inter_connections
-        for source_area, target_area in [(area.name, area.name)]
-    ] + [
-        (ac, ac.source_area, ac.target_area) for ac in tensor.area_connections
-    ]
-    velocity_conns = [(c, s, t) for c, s, t in velocity_conns
-                      if c.conduction_velocity_m_per_s is not None]
-    if velocity_conns:
-        import numpy as _np
-
-        xyz_all = _np.asarray(positions, dtype=_np.float64).reshape(total_n, 3)
-        for conn, source_area, target_area in velocity_conns:
-            pre_sel = [
-                i for i, r in enumerate(rows)
-                if str(r["area"]) == source_area
-                and str(r["layer"]) == conn.source_layer
-                and str(r["cell_type"]) == conn.source_neuron_type
-            ]
-            post_sel = [
-                i for i, r in enumerate(rows)
-                if str(r["area"]) == target_area
-                and str(r["layer"]) == conn.target_layer
-                and str(r["cell_type"]) == conn.target_neuron_type
-            ]
-            dists = [
-                float(_np.linalg.norm(xyz_all[a] - xyz_all[b]))
-                for a in pre_sel for b in post_sel
-                if rows[a]["neuron_id"] != rows[b]["neuron_id"]
-            ]
-            if not dists:
-                raise ValueError(
-                    f"{_connection_label(conn, source_area, target_area)} declares "
-                    "conduction_velocity_m_per_s="
-                    f"{float(conn.conduction_velocity_m_per_s)!r} but selects no "
-                    "compiled pair; a velocity connection needs at least one pair"
-                )
-            dists.sort()
-            median_mm = dists[len(dists) // 2] if len(dists) % 2 else (
-                0.5 * (dists[len(dists) // 2 - 1] + dists[len(dists) // 2])
-            )
-            velocity_median[id(conn)] = (
-                median_mm * _MM_PER_LENGTH_UNIT[conn.length_unit]
-                / float(conn.conduction_velocity_m_per_s)
-            )
+    velocity_median = _compute_velocity_medians(tensor, positions, rows, total_n)
 
     declared_mechanisms: dict[tuple[str, float, float], str] = {}
     for area in tensor.areas:

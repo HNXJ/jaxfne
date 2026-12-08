@@ -350,15 +350,26 @@ def test_g1_higham_bound_helpers_and_planted_falsifiers():
 
 
 def test_trace_decay_dh_host_folds_concrete_dt_ms():
-    """Verify _trace_decay_dH uses host np.exp(-dt_ms / tau) when dt_ms is concrete and traces under jax.jit."""
+    """Verify _trace_decay_dH uses host np.expm1(-dt_ms / tau) when dt_ms is concrete and traces under jax.jit."""
     H = jnp.array([1.0, 2.0], dtype=jnp.float32)
     spk = jnp.array([0.0, 1.0], dtype=jnp.float32)
     got = _trace_decay_dH(H, spk, jnp.float32(0.5), 17.0, dt_ms=0.5)
-    decay = np.float32(np.exp(-np.float32(0.5) / np.float32(17.0)))
-    want = (decay * (np.asarray(H) + np.asarray(spk)) - np.asarray(H)) / np.float32(0.5)
+    expm1_v = np.float32(np.expm1(-np.float32(0.5) / np.float32(17.0)))
+    want = (expm1_v * np.asarray(H) + (np.float32(1.0) + expm1_v) * np.asarray(spk)) / np.float32(0.5)
     np.testing.assert_array_equal(np.asarray(got), want)
     traced = jax.jit(lambda h, s, dt: _trace_decay_dH(h, s, dt, 17.0, dt_ms=None))(H, spk, jnp.float32(0.5))
     assert np.all(np.isfinite(np.asarray(traced)))
+
+
+def test_trace_decay_dh_small_dt_float32_accuracy():
+    """Small dt/tau avoids exp(-dt/tau) - 1 cancellation in float32."""
+    H = jnp.array([1.0], dtype=jnp.float32)
+    spk = jnp.array([0.0], dtype=jnp.float32)
+    dt = 1e-4
+    tau = 100.0
+    got = float(np.asarray(_trace_decay_dH(H, spk, jnp.float32(dt), tau, dt_ms=dt))[0])
+    want = float(np.expm1(-dt / tau) / dt)
+    np.testing.assert_allclose(got, want, rtol=1e-4)
 
 
 def test_g3_tost_and_mcnemar_planted_falsifiers():

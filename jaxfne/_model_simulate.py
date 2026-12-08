@@ -2297,122 +2297,63 @@ def _simulate_homeostatic_ei(
     )
 
 
-def _refuse_silence_family(model: "Model", sim: Simulation) -> None:
-    """Refuse ``Simulation(silence=...)`` outside the adex route, naming the family.
+def _non_adex_family_name(emitter: Any) -> str:
+    """Human-readable emitter family name for non-``AdExParams`` refusal messages."""
+    from .emitters_adex2comp import AdEx2CompParams
 
-    The single central check: every non-AdEx emitter family refuses a non-None
-    silence before its own input handling, so a misrouted declaration fails
-    loudly at the public entry point instead of running unsilenced.
-    """
-    if sim.silence is None:
+    if isinstance(emitter, IzhikevichParams):
+        return "izhikevich"
+    if isinstance(emitter, HHParams):
+        return "hh"
+    if isinstance(emitter, LIFNetworkParams):
+        return "lif"
+    if isinstance(emitter, RateNetworkParams):
+        return "rate"
+    if isinstance(emitter, HomeostaticEIParams):
+        return "homeostatic_ei"
+    if isinstance(emitter, AdEx2CompParams):
+        return "adex2comp"
+    return type(emitter).__name__
+
+
+def _refuse_unsupported_sim_field(model: "Model", field_name: str, val: Any, detail: str) -> None:
+    if val is None:
         return
     emitter = model.params["emitter"]
     if isinstance(emitter, AdExParams):
         return
-    if isinstance(emitter, IzhikevichParams):
-        family = "izhikevich"
-    elif isinstance(emitter, HHParams):
-        family = "hh"
-    elif isinstance(emitter, LIFNetworkParams):
-        family = "lif"
-    elif isinstance(emitter, RateNetworkParams):
-        family = "rate"
-    elif isinstance(emitter, HomeostaticEIParams):
-        family = "homeostatic_ei"
-    else:
-        family = type(emitter).__name__
+    family = _non_adex_family_name(emitter)
     raise ValueError(
-        "Simulation(silence=...) is not realized for emitter family "
-        f"'{family}': silence masks emitted AdEx spikes from an onset step; "
-        f"the '{family}' route has no output-silencing path"
+        f"Simulation({field_name}=...) is not realized for emitter family '{family}': {detail}; "
+        f"the '{family}' route has no {field_name} path"
+    )
+
+
+def _refuse_silence_family(model: "Model", sim: Simulation) -> None:
+    """Refuse ``Simulation(silence=...)`` outside the adex route, naming the family."""
+    _refuse_unsupported_sim_field(
+        model, "silence", sim.silence, "silence masks emitted AdEx spikes from an onset step"
     )
 
 
 def _refuse_replace_family(model: "Model", sim: Simulation) -> None:
-    """Refuse ``Simulation(replace=...)`` outside the adex route, naming the family.
-
-    The single central check: every non-AdEx emitter family refuses a non-None
-    replace before its own input handling, so a misrouted declaration fails
-    loudly at the public entry point instead of running unreplaced.
-    """
-    if sim.replace is None:
-        return
-    emitter = model.params["emitter"]
-    if isinstance(emitter, AdExParams):
-        return
-    if isinstance(emitter, IzhikevichParams):
-        family = "izhikevich"
-    elif isinstance(emitter, HHParams):
-        family = "hh"
-    elif isinstance(emitter, LIFNetworkParams):
-        family = "lif"
-    elif isinstance(emitter, RateNetworkParams):
-        family = "rate"
-    elif isinstance(emitter, HomeostaticEIParams):
-        family = "homeostatic_ei"
-    else:
-        family = type(emitter).__name__
-    raise ValueError(
-        "Simulation(replace=...) is not realized for emitter family "
-        f"'{family}': replace swaps emitted AdEx spikes for Poisson draws; "
-        f"the '{family}' route has no output-replacement path"
+    """Refuse ``Simulation(replace=...)`` outside the adex route, naming the family."""
+    _refuse_unsupported_sim_field(
+        model, "replace", sim.replace, "replace swaps emitted AdEx spikes for Poisson draws"
     )
 
 
 def _refuse_edge_gain_family(model: "Model", sim: Simulation) -> None:
-    """Refuse ``Simulation(edge_gain=...)`` outside the adex route, naming the family.
-
-    The single central check: every non-AdEx emitter family refuses a non-None
-    edge_gain before its own input handling, so a misrouted declaration fails
-    loudly at the public entry point instead of running at full weight.
-    """
-    if sim.edge_gain is None:
-        return
-    emitter = model.params["emitter"]
-    if isinstance(emitter, AdExParams):
-        return
-    if isinstance(emitter, IzhikevichParams):
-        family = "izhikevich"
-    elif isinstance(emitter, HHParams):
-        family = "hh"
-    elif isinstance(emitter, LIFNetworkParams):
-        family = "lif"
-    elif isinstance(emitter, RateNetworkParams):
-        family = "rate"
-    elif isinstance(emitter, HomeostaticEIParams):
-        family = "homeostatic_ei"
-    else:
-        family = type(emitter).__name__
-    raise ValueError(
-        "Simulation(edge_gain=...) is not realized for emitter family "
-        f"'{family}': edge_gain scales masked AdEx E->E arrivals per step; "
-        f"the '{family}' route has no per-edge gain path"
+    """Refuse ``Simulation(edge_gain=...)`` outside the adex route, naming the family."""
+    _refuse_unsupported_sim_field(
+        model, "edge_gain", sim.edge_gain, "edge_gain scales masked AdEx E->E arrivals per step"
     )
 
 
 def _refuse_source_feedback_family(model: "Model", sim: Simulation) -> None:
     """Refuse ``Simulation(source_feedback=...)`` outside the adex route, naming the family."""
-    if sim.source_feedback is None:
-        return
-    emitter = model.params["emitter"]
-    if isinstance(emitter, AdExParams):
-        return
-    if isinstance(emitter, IzhikevichParams):
-        family = "izhikevich"
-    elif isinstance(emitter, HHParams):
-        family = "hh"
-    elif isinstance(emitter, LIFNetworkParams):
-        family = "lif"
-    elif isinstance(emitter, RateNetworkParams):
-        family = "rate"
-    elif isinstance(emitter, HomeostaticEIParams):
-        family = "homeostatic_ei"
-    else:
-        family = type(emitter).__name__
-    raise ValueError(
-        "Simulation(source_feedback=...) is not realized for emitter family "
-        f"'{family}': source_feedback records or feeds back source currents on the "
-        f"AdEx route; the '{family}' route has no source_feedback path"
+    _refuse_unsupported_sim_field(
+        model, "source_feedback", sim.source_feedback, "source_feedback records or feeds back source currents on the AdEx route"
     )
 
 
@@ -2448,6 +2389,64 @@ def _refuse_adex_inputs(
             "input current, so a paradigm would not drive the cells"
         )
     refuse_adex_simulation(sim, model.cfg)
+
+
+def _adex_drive_fingerprint(drive_kwargs: Mapping[str, Any]) -> tuple:
+    """Hashable static fingerprint of ``adex`` / ``adex2comp`` drive kwargs excluding RNG ``key``."""
+    import hashlib
+
+    items: list[tuple[Any, ...]] = []
+    for k in sorted(k for k in drive_kwargs if k != "key"):
+        v = drive_kwargs[k]
+        if hasattr(v, "shape"):
+            arr = _np_host.asarray(v)
+            items.append((k, tuple(arr.shape), str(arr.dtype), hashlib.sha256(arr.tobytes()).hexdigest()))
+        else:
+            items.append((k, repr(v)))
+    return tuple(items)
+
+
+def _run_cached_adex_sim(
+    self: "Model",
+    cache_key: tuple,
+    guard_name: str,
+    fn: Any,
+    dyn_key: Any,
+    *,
+    n_neurons: int,
+    n_steps: int,
+    runtime_cfg: RuntimeConfig,
+) -> dict[str, Any]:
+    """Run ``fn`` under ``self._compiled_cache`` + ``make_recompilation_guard``."""
+    import time
+    from .validation import make_recompilation_guard
+
+    if not hasattr(self, "_compiled_cache"):
+        object.__setattr__(self, "_compiled_cache", {})
+    if not hasattr(self, "_warmup_times"):
+        object.__setattr__(self, "_warmup_times", [])
+
+    with _device_scope(runtime_cfg.selected_backend):
+        if cache_key not in self._compiled_cache:
+            guarded = make_recompilation_guard(
+                fn,
+                name=guard_name,
+                recompilation_guard=runtime_cfg.recompilation_guard,
+                B=1,
+                Z=0,
+                C=int(n_neurons),
+                T=int(n_steps),
+                cache_key=cache_key,
+            )
+            compiled = jax.jit(guarded)
+            self._compiled_cache[cache_key] = compiled
+            t0 = time.perf_counter()
+            out = compiled() if dyn_key is None else compiled(dyn_key)
+            t1 = time.perf_counter()
+            self._warmup_times.append(t1 - t0)
+            return out
+        compiled = self._compiled_cache[cache_key]
+        return compiled() if dyn_key is None else compiled(dyn_key)
 
 
 def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -> Signals:
@@ -2493,17 +2492,69 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
     hdp_on = bool(getattr(runtime_cfg, "enable_hdp", False))
     hp = dict(runtime_cfg.hdp_params or {})
     hdp_rule_name: str | None = None
+    n_neurons = int(kwargs["params"].C_pF.shape[0])
+    effective_jit = runtime_cfg.resolve_jit(sim.n_steps, n_neurons)
+    used_jit = False
     if not hdp_on:
         _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route="adex")
-        out = simulate_adex(
-            **kwargs, **drive_kwargs, n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True,
-            spike_out_mask=silence_mask, spike_out_onset_step=int(silence_onset),
-            spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
-            spike_replace_key=replace_key,
-            edge_delivery=runtime_cfg.edge_delivery,
-            source_feedback=sf_arg,
-            **gain_call,
+        can_jit = (
+            effective_jit
+            and ("edge0_pre" not in kwargs)
+            and (str(getattr(runtime_cfg, "edge_delivery", "all_edges")) != "event")
+            and (sf_arg is None)
+            and (not gain_call)
+            and (silence_mask is None)
+            and (replace_mask is None)
+            and ("extm_targets" not in drive_kwargs)
+            and ("ext_target_groups" not in drive_kwargs)
         )
+        if can_jit:
+            dyn_key = drive_kwargs.get("key")
+            static_drive = {k: v for k, v in drive_kwargs.items() if k != "key"}
+            cache_key = (
+                "simulate_adex",
+                int(sim.n_steps),
+                float(sim.dt_ms),
+                str(runtime_cfg.compute_dtype),
+                str(runtime_cfg.selected_backend),
+                str(runtime_cfg.edge_delivery),
+                dyn_key is not None,
+                _adex_drive_fingerprint(drive_kwargs),
+            )
+
+            def _run_adex(*args):
+                dk = {"key": args[0]} if args else {}
+                return simulate_adex(
+                    **kwargs,
+                    **static_drive,
+                    **dk,
+                    n_steps=sim.n_steps,
+                    dt_ms=sim.dt_ms,
+                    record_v=True,
+                    edge_delivery=runtime_cfg.edge_delivery,
+                )
+
+            out = _run_cached_adex_sim(
+                self,
+                cache_key,
+                "simulate_adex",
+                _run_adex,
+                dyn_key,
+                n_neurons=n_neurons,
+                n_steps=sim.n_steps,
+                runtime_cfg=runtime_cfg,
+            )
+            used_jit = True
+        else:
+            out = simulate_adex(
+                **kwargs, **drive_kwargs, n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True,
+                spike_out_mask=silence_mask, spike_out_onset_step=int(silence_onset),
+                spike_replace_mask=replace_mask, spike_replace_lam=replace_lam,
+                spike_replace_key=replace_key,
+                edge_delivery=runtime_cfg.edge_delivery,
+                source_feedback=sf_arg,
+                **gain_call,
+            )
     else:
         from .emitters_adex import simulate_adex_hdp_registered
         from .hdp_rule import is_registered_hdp_rule, list_registered_hdp_rules
@@ -2590,7 +2641,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         "duration_ms": float(sim.duration_ms),
         "dt_ms": float(sim.dt_ms),
         "n_steps": int(sim.n_steps),
-        "runtime": runtime_cfg.runtime_report(effective_jit=False),
+        "runtime": runtime_cfg.runtime_report(effective_jit=used_jit),
         "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
         "network": static["network"],
@@ -2826,16 +2877,60 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
     hdp_on = bool(getattr(runtime_cfg, "enable_hdp", False))
     hp = dict(runtime_cfg.hdp_params or {})
     hdp_rule_name: str | None = None
+    edge_delivery = (
+        "event" if str(getattr(runtime_cfg, "edge_delivery", "all_edges")) == "event" else "all_edges"
+    )
+    n_neurons = int(kwargs["params"].Cs_pF.shape[0])
+    effective_jit = runtime_cfg.resolve_jit(sim.n_steps, n_neurons)
+    used_jit = False
     if not hdp_on:
         _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route="adex2comp")
-        out = simulate_adex2comp(
-            **kwargs,
-            **drive_kwargs,
-            n_steps=sim.n_steps,
-            dt_ms=sim.dt_ms,
-            record_v=True,
-            edge_delivery=("event" if str(getattr(runtime_cfg, "edge_delivery", "ring")) == "event" else "all_edges"),
-        )
+        if effective_jit:
+            dyn_key = drive_kwargs.get("key")
+            static_drive = {k: v for k, v in drive_kwargs.items() if k != "key"}
+            cache_key = (
+                "simulate_adex2comp",
+                int(sim.n_steps),
+                float(sim.dt_ms),
+                str(runtime_cfg.compute_dtype),
+                str(runtime_cfg.selected_backend),
+                edge_delivery,
+                dyn_key is not None,
+                _adex_drive_fingerprint(drive_kwargs),
+            )
+
+            def _run_adex2comp(*args):
+                dk = {"key": args[0]} if args else {}
+                return simulate_adex2comp(
+                    **kwargs,
+                    **static_drive,
+                    **dk,
+                    n_steps=sim.n_steps,
+                    dt_ms=sim.dt_ms,
+                    record_v=True,
+                    edge_delivery=edge_delivery,
+                )
+
+            out = _run_cached_adex_sim(
+                self,
+                cache_key,
+                "simulate_adex2comp",
+                _run_adex2comp,
+                dyn_key,
+                n_neurons=n_neurons,
+                n_steps=sim.n_steps,
+                runtime_cfg=runtime_cfg,
+            )
+            used_jit = True
+        else:
+            out = simulate_adex2comp(
+                **kwargs,
+                **drive_kwargs,
+                n_steps=sim.n_steps,
+                dt_ms=sim.dt_ms,
+                record_v=True,
+                edge_delivery=edge_delivery,
+            )
     else:
         if str(getattr(runtime_cfg, "edge_delivery", "ring")) == "event":
             raise ValueError(
@@ -2899,7 +2994,7 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
         "duration_ms": float(sim.duration_ms),
         "dt_ms": float(sim.dt_ms),
         "n_steps": int(sim.n_steps),
-        "runtime": runtime_cfg.runtime_report(effective_jit=False),
+        "runtime": runtime_cfg.runtime_report(effective_jit=used_jit),
         "recurrent_backend": "edge_list",
         "physical_amplitude_calibrated": False,
         "network": static["network"],
@@ -2914,6 +3009,28 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
             "units": "pA",
             "sign": "positive_dendrite_to_soma",
         }
+    if sim.poisson_drive is not None and isinstance(sim.poisson_drive, Mapping):
+        solo_drive = sim.poisson_drive
+        metadata["poisson_drive"] = {
+            "n_sources": int(solo_drive["n_sources"]),
+            "weight_nS": float(solo_drive["weight_nS"]),
+            "mechanism": str(solo_drive["mechanism"]),
+            "target_cell_types": list(solo_drive["target_cell_types"]),
+            "delay_ms": float(solo_drive["delay_ms"]),
+            "seed": int(solo_drive["seed"]),
+            "target_compartment": str(solo_drive.get("target_compartment", "soma")),
+            "status": "stochastic_drive_applied",
+        }
+        if solo_drive.get("target_layers") is not None:
+            metadata["poisson_drive"]["target_layers"] = list(solo_drive["target_layers"])
+        if "rate_schedule_hz" in solo_drive:
+            metadata["poisson_drive"]["rate_schedule_hz"] = _schedule_summary(solo_drive)
+            metadata["poisson_drive"]["ext_lambda_mean"] = float(
+                _np_host.asarray(drive_kwargs["ext_lambda"]).mean()
+            )
+        else:
+            metadata["poisson_drive"]["rate_hz"] = float(solo_drive["rate_hz"])
+            metadata["poisson_drive"]["ext_lambda"] = float(drive_kwargs["ext_lambda"])
     if hdp_rule_name is not None:
         metadata["hdp_rule"] = hdp_rule_name
         metadata["hdp_rule_registered"] = True

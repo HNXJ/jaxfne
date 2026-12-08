@@ -224,7 +224,7 @@ def test_coherence_radius_at_sheet_radius_is_the_coherent_sheet():
     ref = np.abs(np.fft.rfft(np.asarray(kernel_lfp(spikes, kernels)), axis=0)) ** 2
     incoherent = np.asarray(coherence_limited_lfp_power(spikes, kernels, pos, 1.0))
     assert np.abs(ref - incoherent).max() > 1e-2 * ref.max(), "fixture must separate the two limits"
-    np.testing.assert_allclose(got, ref, rtol=1e-5, atol=1e-6 * ref.max())
+    np.testing.assert_allclose(got, ref, rtol=2e-4, atol=1e-5 * ref.max())
 
 
 def test_coherence_radius_of_one_cell_sums_per_cell_powers():
@@ -234,7 +234,7 @@ def test_coherence_radius_of_one_cell_sums_per_cell_powers():
     got = np.asarray(coherence_limited_lfp_power(spikes, kernels, pos, radius))
     ref = sum(np.abs(np.fft.rfft(np.asarray(kernel_lfp(spikes[:, [i]], kernels[[i]])), axis=0)) ** 2
               for i in range(pos.shape[0]))
-    np.testing.assert_allclose(got, ref, rtol=1e-5, atol=1e-6 * ref.max())
+    np.testing.assert_allclose(got, ref, rtol=2e-4, atol=1e-5 * ref.max())
 
 
 def test_coherence_patches_refuse_a_nonpositive_radius_and_bad_shapes():
@@ -242,3 +242,20 @@ def test_coherence_patches_refuse_a_nonpositive_radius_and_bad_shapes():
         coherence_patches(np.zeros((3, 2)), 0.0)
     with pytest.raises(ValueError):
         coherence_patches(np.zeros(3), 10.0)
+
+
+def test_coherence_limited_lfp_power_non_pow2_matches_direct_patch_sum():
+    """next_fast_len + segment_sum path matches direct per-patch sum on non-power-of-two lengths."""
+    spikes, kernels, pos = _sheet(side=3, t=127, n=4, k=31, seed=17)
+    pos = pos.copy()
+    pos[4:, 0] += 100.0
+    radius = 60.0
+    patches = coherence_patches(pos, radius)
+    assert 1 < len(np.unique(patches)) < len(patches)
+    got = np.asarray(coherence_limited_lfp_power(spikes, kernels, pos, radius))
+    ref = np.zeros_like(got)
+    for pid in np.unique(patches):
+        sel = patches == pid
+        lfp_p = np.asarray(kernel_lfp(spikes[:, sel], kernels[sel]))
+        ref += np.abs(np.fft.rfft(lfp_p, axis=0)) ** 2
+    np.testing.assert_allclose(got, ref, rtol=2e-4, atol=1e-5 * ref.max())

@@ -265,14 +265,17 @@ def test_runtime_dt_and_duration_must_match_the_simulation():
     jtfne.construct(_base().runtime(dt_ms=DT_MS, duration_ms=50.0)).simulate(_sim())
 
 
-def test_jit_default_accepted_and_other_values_refused_at_both_stages():
-    jtfne.construct(_base().runtime(jit="auto"))
-    with pytest.raises(ValueError, match="jit"):
-        jtfne.construct(_base().runtime(jit=False))
+def test_jit_policy_consumed_at_both_stages():
+    for policy in ("auto", True, False):
+        jtfne.construct(_base().runtime(jit=policy))
     model = jtfne.construct(_base())
-    model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit="auto")))
-    with pytest.raises(ValueError, match="jit"):
-        model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit=False)))
+    s_auto = model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit="auto")))
+    s_false = model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit=False)))
+    s_true = model.simulate(_sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit=True)))
+    assert s_auto.metadata["runtime"]["jit"] is False
+    assert s_false.metadata["runtime"]["jit"] is False
+    assert s_true.metadata["runtime"]["jit"] is True
+    np.testing.assert_allclose(np.asarray(s_true.V_m), np.asarray(s_false.V_m), rtol=1e-5, atol=1e-5)
 
 
 def test_default_runtime_config_runs_edge_list_and_explicit_dense_is_refused():
@@ -413,7 +416,6 @@ CONSTRUCT_REFUSALS = [
     ("inter_column_connectivity", lambda: _base().inter_column_connectivity(),
      "inter_column_connectivity"),
     ("runtime dtype", lambda: _base().runtime(dtype="float64"), "dtype"),
-    ("runtime jit", lambda: _base().runtime(jit=False), "jit"),
 ]
 
 
@@ -446,8 +448,6 @@ SIMULATE_REFUSALS = [
     ("record_fields", lambda m: m.simulate(_sim(record_fields=False)), "record_fields"),
     ("runtime dtype", lambda m: m.simulate(
         _sim(runtime=RuntimeConfig(recurrent_backend="edge_list", dtype="float64"))), "dtype"),
-    ("runtime jit", lambda m: m.simulate(
-        _sim(runtime=RuntimeConfig(recurrent_backend="edge_list", jit=True))), "jit"),
 ]
 
 

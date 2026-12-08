@@ -112,6 +112,15 @@ def _save_exp(x):
     return jnp.exp(jnp.minimum(x, _SAVE_EXP_MAX))
 
 
+def _x_over_expm1(x):
+    """Smooth ``x / (exp(min(x, 20)) - 1)`` free of 0/0 AD NaNs and float32 cancellation."""
+    small = jnp.abs(x) < 1e-4
+    safe_x = jnp.where(small, 1.0, x)
+    taylor = 1.0 - 0.5 * x + (x * x) / 12.0 - (x * x) ** 2 / 720.0
+    exact = x / jnp.expm1(jnp.minimum(safe_x, _SAVE_EXP_MAX))
+    return jnp.where(small, taylor, exact)
+
+
 def _hh_rate_coeffs(v):
     """Classic HH rate coefficients at absolute voltage ``v`` (elementwise).
 
@@ -119,13 +128,11 @@ def _hh_rate_coeffs(v):
     ``vv = v + 65`` is the rest-relative frame.
     """
     vv = v + 65.0
-    am = jnp.where(jnp.abs(25.0 - vv) < 1e-7, 1.0,
-                   0.1 * (25.0 - vv) / (_save_exp((25.0 - vv) / 10.0) - 1.0))
+    am = _x_over_expm1((25.0 - vv) / 10.0)
     bm = 4.0 * _save_exp(-vv / 18.0)
     ah = 0.07 * _save_exp(-vv / 20.0)
     bh = 1.0 / (_save_exp((30.0 - vv) / 10.0) + 1.0)
-    an = jnp.where(jnp.abs(10.0 - vv) < 1e-7, 0.1,
-                   0.01 * (10.0 - vv) / (_save_exp((10.0 - vv) / 10.0) - 1.0))
+    an = 0.1 * _x_over_expm1((10.0 - vv) / 10.0)
     bn = 0.125 * _save_exp(-vv / 80.0)
     return am, bm, ah, bh, an, bn
 

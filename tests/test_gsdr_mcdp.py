@@ -1,7 +1,21 @@
 """GSDR MCDP core (P-039): factors match the Fig. 6 oracle; transform gates and reverts."""
 
+from contextlib import contextmanager
+
 import numpy as np
 import pytest
+
+
+@contextmanager
+def _x64_enabled():
+    import jax
+
+    prev = bool(jax.config.jax_enable_x64)
+    jax.config.update("jax_enable_x64", True)
+    try:
+        yield
+    finally:
+        jax.config.update("jax_enable_x64", prev)
 
 
 def _oracle_factors(v, pre, post, shift):
@@ -29,90 +43,82 @@ def _oracle_smooth(x, k):
 
 
 def test_mcdp_factors_match_oracle_3d():
-    import jax
+    with _x64_enabled():
+        from jaxfne.optim.gsdr import mcdp_factors
 
-    jax.config.update("jax_enable_x64", True)
-    from jaxfne.optim.gsdr import mcdp_factors
-
-    rng = np.random.default_rng(7)
-    v = rng.standard_normal((2, 60, 6))
-    pre = np.asarray([0, 1, 2, 3])
-    post = np.asarray([2, 3, 4, 5])
-    got = np.asarray(mcdp_factors(v, pre, post, 10))
-    want = _oracle_factors(v, pre, post, 10)
-    assert got.shape == want.shape == (4,)
-    np.testing.assert_allclose(got, want, rtol=1e-5)
+        rng = np.random.default_rng(7)
+        v = rng.standard_normal((2, 60, 6))
+        pre = np.asarray([0, 1, 2, 3])
+        post = np.asarray([2, 3, 4, 5])
+        got = np.asarray(mcdp_factors(v, pre, post, 10))
+        want = _oracle_factors(v, pre, post, 10)
+        assert got.shape == want.shape == (4,)
+        np.testing.assert_allclose(got, want, rtol=1e-5)
 
 
 def test_mcdp_factors_match_oracle_2d():
-    import jax
+    with _x64_enabled():
+        from jaxfne.optim.gsdr import mcdp_factors
 
-    jax.config.update("jax_enable_x64", True)
-    from jaxfne.optim.gsdr import mcdp_factors
-
-    rng = np.random.default_rng(11)
-    v = rng.standard_normal((60, 6))
-    pre = np.asarray([0, 2, 4])
-    post = np.asarray([1, 3, 5])
-    np.testing.assert_allclose(
-        np.asarray(mcdp_factors(v, pre, post, 10)),
-        _oracle_factors(v, pre, post, 10),
-        rtol=1e-5,
-    )
+        rng = np.random.default_rng(11)
+        v = rng.standard_normal((60, 6))
+        pre = np.asarray([0, 2, 4])
+        post = np.asarray([1, 3, 5])
+        np.testing.assert_allclose(
+            np.asarray(mcdp_factors(v, pre, post, 10)),
+            _oracle_factors(v, pre, post, 10),
+            rtol=1e-5,
+        )
 
 
 def test_mcdp_factors_zscored_per_group_like_oracle():
-    import jax
+    with _x64_enabled():
+        from jaxfne.optim.gsdr import mcdp_factors
 
-    jax.config.update("jax_enable_x64", True)
-    from jaxfne.optim.gsdr import mcdp_factors
-
-    rng = np.random.default_rng(23)
-    v = rng.standard_normal((2, 60, 8))
-    pre_a = np.asarray([0, 1, 2])
-    post_a = np.asarray([3, 4, 5])
-    pre_g = np.asarray([1, 2, 6])
-    post_g = np.asarray([0, 5, 7])
-    got_a = np.asarray(mcdp_factors(v, pre_a, post_a, 10))
-    got_g = np.asarray(mcdp_factors(v, pre_g, post_g, 10))
-    np.testing.assert_allclose(got_a, _oracle_factors(v, pre_a, post_a, 10), rtol=1e-5)
-    np.testing.assert_allclose(got_g, _oracle_factors(v, pre_g, post_g, 10), rtol=1e-5)
-    joint = np.asarray(
-        mcdp_factors(
-            v,
-            np.concatenate([pre_a, pre_g]),
-            np.concatenate([post_a, post_g]),
-            10,
+        rng = np.random.default_rng(23)
+        v = rng.standard_normal((2, 60, 8))
+        pre_a = np.asarray([0, 1, 2])
+        post_a = np.asarray([3, 4, 5])
+        pre_g = np.asarray([1, 2, 6])
+        post_g = np.asarray([0, 5, 7])
+        got_a = np.asarray(mcdp_factors(v, pre_a, post_a, 10))
+        got_g = np.asarray(mcdp_factors(v, pre_g, post_g, 10))
+        np.testing.assert_allclose(got_a, _oracle_factors(v, pre_a, post_a, 10), rtol=1e-5)
+        np.testing.assert_allclose(got_g, _oracle_factors(v, pre_g, post_g, 10), rtol=1e-5)
+        joint = np.asarray(
+            mcdp_factors(
+                v,
+                np.concatenate([pre_a, pre_g]),
+                np.concatenate([post_a, post_g]),
+                10,
+            )
         )
-    )
-    assert joint.shape == (6,)
-    assert float(np.abs(joint - np.concatenate([got_a, got_g])).max()) > 1e-3
+        assert joint.shape == (6,)
+        assert float(np.abs(joint - np.concatenate([got_a, got_g])).max()) > 1e-3
 
 
 def test_mcdp_factors_smoothing_matches_hand_gaussian():
-    import jax
+    with _x64_enabled():
+        from jaxfne.optim.gsdr import mcdp_factors
 
-    jax.config.update("jax_enable_x64", True)
-    from jaxfne.optim.gsdr import mcdp_factors
-
-    rng = np.random.default_rng(3)
-    v = rng.standard_normal((2, 60, 8))
-    pre = np.arange(6)
-    post = np.arange(2, 8)
-    v64 = np.asarray(v, dtype=np.float64)
-    pv = v64[:, :-10][:, :, pre]
-    qv = v64[:, 10:][:, :, post]
-    pv = pv - pv.mean(axis=-2, keepdims=True)
-    qv = qv - qv.mean(axis=-2, keepdims=True)
-    num = (pv * qv).sum(axis=-2)
-    den = np.sqrt((pv ** 2).sum(axis=-2) * (qv ** 2).sum(axis=-2)) + 1e-6
-    corr = ((num / den) ** 2).mean(axis=0)
-    want = (_oracle_smooth(corr, 2) - _oracle_smooth(corr, 2).mean()) / (
-        _oracle_smooth(corr, 2).std() + 1e-6
-    )
-    np.testing.assert_allclose(
-        np.asarray(mcdp_factors(v, pre, post, 10, smooth_k=2)), want, rtol=1e-5
-    )
+        rng = np.random.default_rng(3)
+        v = rng.standard_normal((2, 60, 8))
+        pre = np.arange(6)
+        post = np.arange(2, 8)
+        v64 = np.asarray(v, dtype=np.float64)
+        pv = v64[:, :-10][:, :, pre]
+        qv = v64[:, 10:][:, :, post]
+        pv = pv - pv.mean(axis=-2, keepdims=True)
+        qv = qv - qv.mean(axis=-2, keepdims=True)
+        num = (pv * qv).sum(axis=-2)
+        den = np.sqrt((pv ** 2).sum(axis=-2) * (qv ** 2).sum(axis=-2)) + 1e-6
+        corr = ((num / den) ** 2).mean(axis=0)
+        want = (_oracle_smooth(corr, 2) - _oracle_smooth(corr, 2).mean()) / (
+            _oracle_smooth(corr, 2).std() + 1e-6
+        )
+        np.testing.assert_allclose(
+            np.asarray(mcdp_factors(v, pre, post, 10, smooth_k=2)), want, rtol=1e-5
+        )
 
 
 def test_mcdp_factors_zero_variance_edges_read_one():
@@ -372,3 +378,30 @@ def test_stochastic_scale_changes_step():
         mcdp=jnp.ones(2),
     )
     np.testing.assert_allclose(np.asarray(updates_two), 2.0 * np.asarray(updates_one))
+
+
+def test_mcdp_factors_grad_finite_on_zero_variance_and_valid_edge_isolation():
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.optim.gsdr import mcdp_factors
+
+    rng = np.random.default_rng(19)
+    v_valid = rng.standard_normal((40, 4)).astype(np.float32)
+    # Neuron 3 is silent/constant -> edge (0->3) is undefined.
+    v_mixed = v_valid.copy()
+    v_mixed[:, 3] = 3.0
+
+    # Valid edges (0->1, 1->2) z-score must be identical with or without undefined edge (0->3).
+    pre_2 = np.asarray([0, 1])
+    post_2 = np.asarray([1, 2])
+    z_2 = np.asarray(mcdp_factors(v_mixed, pre_2, post_2, 5))
+
+    pre_3 = np.asarray([0, 1, 0])
+    post_3 = np.asarray([1, 2, 3])
+    z_3 = np.asarray(mcdp_factors(v_mixed, pre_3, post_3, 5))
+    assert z_3[2] == pytest.approx(1.0)
+    np.testing.assert_allclose(z_3[:2], z_2, rtol=1e-5, atol=1e-6)
+
+    # AD gradient wrt zero-variance trace must stay finite (no sqrt(0) NaN).
+    g = jax.grad(lambda x: jnp.sum(mcdp_factors(x, pre_3, post_3, 5)))(jnp.asarray(v_mixed))
+    assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad on zero-variance edge: {g}"

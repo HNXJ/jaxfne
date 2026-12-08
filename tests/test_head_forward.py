@@ -329,3 +329,59 @@ def test_line_source_lfp_parameters_change_the_field_or_are_refused():
         line_source_lfp(q, pos, c, [np.nan, 0.1], min_distance=0.02)
     with pytest.raises(ValueError, match="source"):
         line_source_lfp(q[:, :1], pos, c, [-0.2, 0.1], min_distance=0.02)
+
+
+def test_line_source_lfp_grad_finite_on_electrode_axis():
+    pos = jnp.asarray([[0.03, -0.01, 0.3], [0.05, 0.0, 0.7]], dtype=jnp.float32)
+    q = jnp.asarray([[1.0, -0.5], [0.2, 0.8]], dtype=jnp.float32)
+    c = jnp.linspace(0.0, 1.0, 5, dtype=jnp.float32)
+    length = jnp.asarray([-0.2, 0.1], dtype=jnp.float32)
+
+    def _loss(p):
+        return jnp.sum(line_source_lfp(q, p, c, length, electrode_xy=(0.03, -0.01), min_distance=0.02) ** 2)
+
+    g = jax.grad(_loss)(pos)
+    assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad on electrode axis: {g}"
+
+
+def test_sphere_leadfields_refuse_nan_inputs():
+    pos, ori = _dipoles(2, 0.07)
+    sens, nrm = sphere_sensor_cap(6, 0.12)
+    re, _ = sphere_sensor_cap(6, 0.10)
+
+    bad_pos = pos.copy()
+    bad_pos[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        meg_sphere_leadfield(sens, nrm, bad_pos, ori)
+    with pytest.raises(ValueError, match="finite"):
+        eeg_sphere_leadfield(re, bad_pos, ori, conductivity_s_per_m=0.33)
+
+    bad_sens = np.asarray(sens, dtype=np.float32).copy()
+    bad_sens[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        meg_sphere_leadfield(bad_sens, nrm, pos, ori)
+
+    bad_re = np.asarray(re, dtype=np.float32).copy()
+    bad_re[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        eeg_sphere_leadfield(bad_re, pos, ori, conductivity_s_per_m=0.33)
+
+
+def test_signals_dipole_with_dendrite_length_matches_two_compartment_moment():
+    class _StubSignals:
+        def __init__(self, sources):
+            self.sources = sources
+
+    class _StubModel:
+        def __init__(self, positions):
+            self.params = {"positions": positions}
+
+    q = jnp.asarray([[1.0, -0.5], [0.2, 0.8]], dtype=jnp.float32)
+    pos = jnp.asarray([[0.0, 0.0, 0.3], [0.05, 0.0, 0.7]], dtype=jnp.float32)
+    sig = _StubSignals(q)
+    model = _StubModel(pos)
+    p = signals_dipole(sig, model, dendrite_length=[-0.2, 0.1])
+    want = -0.5 * (q @ jnp.asarray([-0.2, 0.1], dtype=jnp.float32))
+    assert_allclose(np.asarray(p), np.asarray(want), rtol=1e-6)
+    with pytest.raises(ValueError, match="dendrite_length"):
+        signals_dipole(sig, model, dendrite_length=[np.nan, 0.1])

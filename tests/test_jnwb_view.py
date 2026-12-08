@@ -390,3 +390,53 @@ def test_delayed_two_site_rate_nwb_roundtrip(tmp_path):
     assert loaded.identifier == "jaxfne-delayed-rate-smoke"
     assert hasattr(jnwb, "read_nwb")
 
+
+def test_to_jnwb_vectorized_spike_times_multispike_and_adex2comp_fields():
+    """Vectorized spike_times_s handles counts > 1 and empty units; AdEx2Comp fields round-trip."""
+    from jaxfne._signals import Signals
+
+    counts = np.array(
+        [
+            [0, 2, 0],
+            [1, 0, 0],
+            [0, 3, 0],
+            [2, 0, 0],
+        ],
+        dtype=np.int64,
+    )
+    n, u = counts.shape
+    time_ms = np.arange(n, dtype=np.float64) * 0.5 + 1.0
+    vm = np.zeros((n, u), dtype=np.float32)
+    vd = np.ones((n, u), dtype=np.float32) * -60.0
+    iax_s = np.ones((n, u), dtype=np.float32) * 5.0
+    iax_r = np.ones((n, u), dtype=np.float32) * 4.0
+    iax_a = np.ones((n, u), dtype=np.float32) * 3.0
+    ires = np.ones((n, u), dtype=np.float32) * 2.0
+    q = np.ones((n, u), dtype=np.float32) * 0.5
+    sig = Signals(
+        time_ms=time_ms,
+        V_m=vm,
+        spikes=counts,
+        sources=None,
+        field=None,
+        metadata={"dt_ms": 0.5},
+        V_d=vd,
+        I_ax_solved=iax_s,
+        I_ax_raw=iax_r,
+        I_ax_active=iax_a,
+        I_reset=ires,
+        q=q,
+    )
+    view = to_jnwb(sig)
+    t0_s = 1.0 / 1000.0
+    dt_s = 0.5 / 1000.0
+    for unit_idx in range(u):
+        want = t0_s + np.repeat(np.arange(n, dtype=np.float64), counts[:, unit_idx]) * dt_s
+        np.testing.assert_allclose(view.spike_times_s[unit_idx], want, rtol=0.0, atol=1e-15)
+    np.testing.assert_array_equal(view.V_d, vd)
+    np.testing.assert_array_equal(view.I_ax_solved, iax_s)
+    np.testing.assert_array_equal(view.I_ax_raw, iax_r)
+    np.testing.assert_array_equal(view.I_ax_active, iax_a)
+    np.testing.assert_array_equal(view.I_reset, ires)
+    np.testing.assert_array_equal(view.q, q)
+

@@ -940,3 +940,15 @@ def test_r20_r21_lif_shared_variability_and_decoding_controls():
         for yp in (perm_rng.permutation(y) for _ in range(40))
     ]
     assert float(np.mean(perm_accs)) < 0.60
+
+
+def test_ephaptic_rule_params_preserves_float64_under_x64():
+    prev = bool(jax.config.jax_enable_x64)
+    jax.config.update("jax_enable_x64", True)
+    try:
+        pos = np.array([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], dtype=np.float64)
+        kern = ephaptic_kernel(pos, sigma=15.0, cutoff=20.0)
+        rp = ephaptic_rule_params(kern, alpha=0.1, v_rest=-65.0)
+        assert rp["weight"].dtype == jnp.float64
+    finally:
+        jax.config.update("jax_enable_x64", prev)

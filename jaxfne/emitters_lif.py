@@ -259,6 +259,14 @@ def _grouped_first_r(raw, group_of, visit, n_rounds):
     return jnp.zeros_like(raw).at[order].set(keep_sorted)
 
 
+def _refractory_trace(has, t_ms, t_last, eta_rp_mV, tau_rp_ms):
+    """After-hyperpolarization refractory trace ``R`` safe at ``tau_rp_ms == 0`` and under AD."""
+    active_rp = has & (tau_rp_ms > 0.0) & (eta_rp_mV != 0.0)
+    safe_tau_rp = jnp.where(tau_rp_ms > 0.0, tau_rp_ms, 1.0)
+    safe_dt_rp = jnp.where(active_rp, t_ms - t_last, 0.0)
+    return jnp.where(active_rp, eta_rp_mV * jnp.exp(-safe_dt_rp / safe_tau_rp), 0.0)
+
+
 #: Floor for cascade potentials (``checkNegativeLimits``, oracle ``NEG_LIMIT``;
 #: equals ``v_min_mV`` on both LIF rows, so the whole-step floor is untouched).
 _CASCADE_NEG_LIMIT_MV = -20.0
@@ -299,7 +307,7 @@ def _cascade_step(state, I_tot, Kn, t_ms, params: LIFParams, dt_ms: float,
     Vd = V * jnp.exp(-dt_ms / p.tau_m_ms)
     Ad = A * jnp.exp(-dt_ms / p.tau_sra_ms)
     has = t_last > HAS_SPIKED
-    R = jnp.where(has, p.eta_rp_mV * jnp.exp(-(t_ms - t_last) / p.tau_rp_ms), 0.0)
+    R = _refractory_trace(has, t_ms, t_last, p.eta_rp_mV, p.tau_rp_ms)
     RA = R + Ad
     Vg0 = Vd[members_j]
     Vg = Vg0
@@ -412,7 +420,7 @@ def lif_step(state, I_mV, n_arr, t_ms, params: LIFParams, dt_ms: float,
     Vd = V * jnp.exp(-dt_ms / p.tau_m_ms)
     Ad = A * jnp.exp(-dt_ms / p.tau_sra_ms)
     has = t_last > HAS_SPIKED
-    R = jnp.where(has, p.eta_rp_mV * jnp.exp(-(t_ms - t_last) / p.tau_rp_ms), 0.0)
+    R = _refractory_trace(has, t_ms, t_last, p.eta_rp_mV, p.tau_rp_ms)
     V_new = jnp.maximum(p.v_min_mV, Vd + I_mV - n_arr * (R + Ad))
     raw = V_new > p.v_thresh_mV
     # Hard refractory mask: whole steps with t_ms - t_last inside the

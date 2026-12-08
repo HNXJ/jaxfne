@@ -51,6 +51,12 @@ class JnwbView:
     representation: Optional[str]
     neuron_metadata: Any
     metadata: dict[str, Any]
+    V_d: Optional[np.ndarray] = None
+    I_ax_solved: Optional[np.ndarray] = None
+    I_ax_raw: Optional[np.ndarray] = None
+    I_ax_active: Optional[np.ndarray] = None
+    I_reset: Optional[np.ndarray] = None
+    q: Optional[np.ndarray] = None
 
     @property
     def time_s(self) -> np.ndarray:
@@ -157,10 +163,24 @@ def to_jnwb(signals: Any) -> JnwbView:
         )
     counts = counts.astype(np.int64)
     # A count c at step k becomes c spike times at t0 + k*dt.
-    spike_times_s = tuple(
-        _array(t0_s + np.repeat(np.arange(n, dtype=np.float64), counts[:, u]) * dt_s)
-        for u in range(counts.shape[1])
-    )
+    n_units = counts.shape[1]
+    t_idx, u_idx = np.nonzero(counts)
+    if t_idx.size == 0:
+        empty = _array(np.empty((0,), dtype=np.float64))
+        assert empty is not None
+        spike_times_s = tuple(empty for _ in range(n_units))
+    else:
+        c_nz = counts[t_idx, u_idx]
+        if c_nz.max() > 1:
+            t_rep = np.repeat(t_idx, c_nz)
+            u_rep = np.repeat(u_idx, c_nz)
+        else:
+            t_rep = t_idx
+            u_rep = u_idx
+        order = np.argsort(u_rep, kind="stable")
+        t_sorted = t0_s + t_rep[order].astype(np.float64) * dt_s
+        edges = np.cumsum(np.bincount(u_rep, minlength=n_units))[:-1]
+        spike_times_s = tuple(_array(part) for part in np.split(t_sorted, edges))
 
     field = signals.field
     return JnwbView(
@@ -180,6 +200,12 @@ def to_jnwb(signals: Any) -> JnwbView:
         representation=metadata.get("representation"),
         neuron_metadata=metadata.get("neuron_metadata"),
         metadata=metadata,
+        V_d=_array(getattr(signals, "V_d", None)),
+        I_ax_solved=_array(getattr(signals, "I_ax_solved", None)),
+        I_ax_raw=_array(getattr(signals, "I_ax_raw", None)),
+        I_ax_active=_array(getattr(signals, "I_ax_active", None)),
+        I_reset=_array(getattr(signals, "I_reset", None)),
+        q=_array(getattr(signals, "q", None)),
     )
 
 

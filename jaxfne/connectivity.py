@@ -1121,15 +1121,18 @@ def _candidate_pairs_localized(
         neighbor_offsets = [(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)]
     pairs: list[tuple[int, int]] = []
     rng = np.random.default_rng(_stable_fold(int(jax.random.randint(key, (), 0, 2**31 - 1))))
+    all_pos = np.stack([positions[c] for c in pre_ids]) if (radius is not None and pre_ids) else None
     for post_id in post_ids:
         post_pos = positions[post_id]
         if radius is not None:
             # Exact ball over every pre id: bucket walls are axis-aligned,
             # so gathering through them would leak orientation into the
             # candidate set under rotation.
-            all_pos = np.stack([positions[c] for c in pre_ids])
-            within = np.sum((all_pos - post_pos) ** 2, axis=1) <= radius * radius
-            candidates = [c for c, keep in zip(pre_ids, within) if keep]
+            if all_pos is None:
+                candidates = []
+            else:
+                within = np.sum((all_pos - post_pos) ** 2, axis=1) <= radius * radius
+                candidates = [c for c, keep in zip(pre_ids, within) if keep]
         else:
             bx, by, bz = _spatial_bucket_key(post_pos - origin, cell_size)
             candidates = []

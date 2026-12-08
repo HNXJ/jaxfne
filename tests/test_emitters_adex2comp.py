@@ -124,7 +124,11 @@ def test_q1_decoupling_gc_zero_and_1comp():
     base = ea.make_adex_params(["E"])
 
     for dtype, np_dtype in ((jnp.float64, np.float64), (jnp.float32, np.float32)):
-        p_zero = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=0.0)
+        p_zero_base = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=0.0)
+        p_zero = jax.tree_util.tree_map(
+            lambda x: x.astype(dtype) if hasattr(x, "dtype") and jnp.issubdtype(x.dtype, jnp.floating) else x,
+            p_zero_base,
+        )
         r_quiet = ea2.simulate_adex2comp(
             p_zero,
             n_steps=n_steps,
@@ -134,6 +138,7 @@ def test_q1_decoupling_gc_zero_and_1comp():
             I_ext_d_pA=np.zeros((n_steps, 1), np_dtype),
             record_v=True,
         )
+        assert r_quiet["V_s_mV"].dtype == dtype
         r_driven = ea2.simulate_adex2comp(
             p_zero,
             n_steps=n_steps,
@@ -149,7 +154,11 @@ def test_q1_decoupling_gc_zero_and_1comp():
         assert np.max(np.abs(r_driven["V_d_mV"] - r_quiet["V_d_mV"])) > 10.0
 
     # Planted falsifier: non-zero coupling breaks somatic invariance
-    p_coupled = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=1e-2)
+    p_coupled_base = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=1e-2)
+    p_coupled = jax.tree_util.tree_map(
+        lambda x: x.astype(jnp.float32) if hasattr(x, "dtype") and jnp.issubdtype(x.dtype, jnp.floating) else x,
+        p_coupled_base,
+    )
     r_c = ea2.simulate_adex2comp(
         p_coupled,
         n_steps=n_steps,
@@ -745,3 +754,44 @@ def test_fail_closed_validation_schedules_same_step_and_streaming():
     # Illustrative defaults are explicitly tagged and non-canonical
     ill = ea2.illustrative_adex2comp_defaults()
     assert ill["status"] == "illustrative_example_only"
+
+
+def test_adex2comp_group_std_float32_accuracy_and_uniform_ad():
+    """Group std uses centered two-pass variance in float32 and has finite grad on uniform groups."""
+    base2 = ea.make_adex_params(["E", "E"])
+    p2 = jax.tree_util.tree_map(
+        lambda x: x.astype(jnp.float32) if hasattr(x, "dtype") and jnp.issubdtype(x.dtype, jnp.floating) else x,
+        ea2.make_adex2comp_matched_params(base2, alpha_soma=0.5, g_c_nS=5.0),
+    )
+    gm = np.array([[True, True]], dtype=bool)
+    # Tiny asymmetric somatic drive produces ~1e-3 mV spread around -65 mV (cancels in E[V^2]-E[V]^2).
+    i_s = jnp.asarray([[0.0, 0.5]] * 5, dtype=jnp.float32)
+    out = ea2.simulate_adex2comp(
+        p2,
+        n_steps=5,
+        dt_ms=0.1,
+        decay="exp",
+        I_ext_s_pA=i_s,
+        record_v=True,
+        group_masks=gm,
+    )
+    vs = np.asarray(out["V_s_mV"], dtype=np.float64)
+    want_std = np.std(vs, axis=1, keepdims=True)
+    got_std = np.asarray(out["v_s_std_mV"], dtype=np.float64)
+    assert np.all(want_std > 1e-4)
+    np.testing.assert_allclose(got_std, want_std, rtol=1e-4, atol=1e-6)
+
+    # Uniform group (zero drive -> zero std): gradient wrt I_ext_s_pA must stay finite.
+    def _uniform_loss(i_ext):
+        res = ea2.simulate_adex2comp(
+            p2,
+            n_steps=3,
+            dt_ms=0.1,
+            decay="exp",
+            I_ext_s_pA=i_ext,
+            group_masks=gm,
+        )
+        return jnp.sum(res["v_s_std_mV"] + res["v_d_std_mV"])
+
+    g = jax.grad(_uniform_loss)(jnp.zeros((3, 2), dtype=jnp.float32))
+    assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad on uniform group: {g}"

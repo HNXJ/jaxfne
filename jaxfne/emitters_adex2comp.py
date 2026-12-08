@@ -807,12 +807,15 @@ def simulate_adex2comp(
             assert gm_n is not None
             vs_m = (gm_f @ Vs_n) / gm_n
             vd_m = (gm_f @ Vd_n) / gm_n
-            vs_s = jnp.sqrt(
-                jnp.maximum((gm_f @ (Vs_n * Vs_n)) / gm_n - vs_m * vs_m, jnp.asarray(0.0, dtype))
-            )
-            vd_s = jnp.sqrt(
-                jnp.maximum((gm_f @ (Vd_n * Vd_n)) / gm_n - vd_m * vd_m, jnp.asarray(0.0, dtype))
-            )
+
+            def _group_std(vals: jax.Array, mean: jax.Array) -> jax.Array:
+                dv = vals[None, :] - mean[:, None]
+                var = jnp.sum(gm_f * (dv * dv), axis=1) / gm_n
+                safe_var = jnp.where(var > 0.0, var, jnp.asarray(1.0, dtype))
+                return jnp.where(var > 0.0, jnp.sqrt(safe_var), jnp.asarray(0.0, dtype))
+
+            vs_s = _group_std(Vs_n, vs_m)
+            vd_s = _group_std(Vd_n, vd_m)
             V_comp = jnp.where(diag["dend_mask"], Vd_n[:, None], Vs_n[:, None])  # [N, R_eff]
             g_sum_gr = jnp.einsum("gn,nr->gr", gm_f, g)
             g_m = g_sum_gr / gm_n[:, None]

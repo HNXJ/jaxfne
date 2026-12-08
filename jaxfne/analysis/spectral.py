@@ -96,7 +96,8 @@ def spectrolaminar_psd_jax(
     spec = jnp.einsum("fs,tsc->tfc", basis, tapered)
     # Average magnitude across trials, normalized by timesteps
     psd = jnp.mean(jnp.abs(spec), axis=0) / float(n_steps)
-    return psd.astype(jnp.float32)
+    out_dtype = signal.dtype if jnp.issubdtype(signal.dtype, jnp.floating) else jnp.float32
+    return psd.astype(out_dtype)
 
 
 @jax.jit
@@ -270,7 +271,7 @@ def fit_aperiodic(freqs, pxx, keep, *, k_min=0.0, chi_bounds=(0.0, 5.0),
     at the median fitted frequency. Returns ``(a, k, chi)``.
     """
     f = freqs[keep]
-    y = _np.log10(pxx[keep])
+    y = _np.log10(_np.maximum(pxx[keep], _np.finfo(float).tiny))
     a0 = float(_np.median(y) + _np.log10(init_k + _np.median(f) ** init_chi))
     popt, _ = _curve_fit(aperiodic_log10, f, y, p0=[a0, init_k, init_chi],
                          bounds=([-_np.inf, k_min, chi_bounds[0]],
@@ -302,14 +303,14 @@ def aperiodic_spectral_peak(freqs, pxx, *, fit_lo_hz=10.0, fit_hi_hz=150.0,
     if pk_idx.size == 0:
         raise ValueError("no frequency bins in %g-%g Hz" % (band_lo_hz, band_hi_hz))
     pars1 = fit_aperiodic(freqs, pxx, fit_band)
-    resid = _np.log10(pxx) - aperiodic_log10(freqs, *pars1)
+    resid = _np.log10(_np.maximum(pxx, _np.finfo(float).tiny)) - aperiodic_log10(freqs, *pars1)
     i = int(pk_idx[_np.argmax(resid[pk_idx])])
     f_pk = float(freqs[i])
     pars2 = fit_aperiodic(freqs, pxx,
                           fit_band & (_np.abs(freqs - f_pk) > excl_half_hz))
     background = float(10.0 ** aperiodic_log10(f_pk, *pars2))
     pe = float(pxx[i]) / background
-    local_max = bool(pxx[i] > pxx[i - 1] and pxx[i] > pxx[i + 1])
+    local_max = bool(0 < i < len(pxx) - 1 and pxx[i] > pxx[i - 1] and pxx[i] > pxx[i + 1])
     edge_ok = bool(abs(f_pk - band_lo_hz) > edge_hz
                    and abs(f_pk - band_hi_hz) > edge_hz)
     return {

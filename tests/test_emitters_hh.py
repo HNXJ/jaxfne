@@ -387,3 +387,25 @@ def test_simulate_hh_refuses_bad_noise_gain():
         with pytest.raises(ValueError, match="noise_gain"):
             simulate_hh(**_two_cell_kwargs(ou_sigma=[0.03, 0.03],
                                            noise_gain=bad))
+
+
+def test_hh_rate_coeffs_ad_and_float32_near_singularities():
+    """``hh_gate_inf`` must have finite AD gradients and accurate float32 values at singularities."""
+    from jaxfne.emitters_hh import hh_gate_inf
+
+    # Singularities at vv=25 (v=-40 mV) and vv=10 (v=-55 mV), plus nearby points.
+    vs = jnp.asarray([-55.0, -55.0 + 1e-4, -40.0, -40.0 + 1e-4], dtype=jnp.float32)
+    for v_val in vs:
+        grads = jax.grad(lambda x: sum(hh_gate_inf(x)))(v_val)
+        assert np.isfinite(float(grads)), f"non-finite grad at v={float(v_val)}"
+
+    # Sweep near v=-40 mV (u ~ 0 for alpha_m) in float32 against exact float64 Taylor limit.
+    offsets = np.asarray([-1e-3, -1e-4, -1e-5, 0.0, 1e-5, 1e-4, 1e-3], dtype=np.float32)
+    v32 = jnp.asarray(-40.0, dtype=jnp.float32) + jnp.asarray(offsets, dtype=jnp.float32)
+    m32, _, _ = hh_gate_inf(v32)
+    u64 = (25.0 - (np.asarray(v32, dtype=np.float64) + 65.0)) / 10.0
+    u64_safe = np.where(np.abs(u64) < 1e-7, 1.0, u64)
+    am64 = np.where(np.abs(u64) < 1e-7, 1.0 - 0.5 * u64, u64 / np.expm1(u64_safe))
+    bm64 = 4.0 * np.exp(-(np.asarray(v32, dtype=np.float64) + 65.0) / 18.0)
+    m64 = am64 / (am64 + bm64)
+    np.testing.assert_allclose(np.asarray(m32), m64, rtol=1e-6, atol=0.0)

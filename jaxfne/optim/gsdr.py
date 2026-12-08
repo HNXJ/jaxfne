@@ -100,7 +100,9 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     pre_ss = (pv ** 2).sum(axis=-2)
     post_ss = (qv ** 2).sum(axis=-2)
     num = (pv * qv).sum(axis=-2)
-    den = jnp.sqrt(pre_ss * post_ss) + 1e-6
+    prod = pre_ss * post_ss
+    safe_prod = jnp.where(prod > 0.0, prod, jnp.asarray(1.0, dtype=prod.dtype))
+    den = jnp.where(prod > 0.0, jnp.sqrt(safe_prod), jnp.asarray(0.0, dtype=prod.dtype)) + 1e-6
     corr = (num / den) ** 2
     if corr.ndim == 2:
         undefined = undefined_raw.any(axis=0)
@@ -114,7 +116,14 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
         weights = weights / weights.sum()
         corr = jnp.convolve(jnp.pad(corr, k, mode="edge"), weights, mode="valid")
 
-    z = (corr - corr.mean()) / (corr.std() + 1e-6)
+    valid = ~undefined
+    n_valid = jnp.maximum(jnp.sum(valid.astype(corr.dtype)), jnp.asarray(1.0, dtype=corr.dtype))
+    corr_mean = jnp.sum(jnp.where(valid, corr, jnp.asarray(0.0, dtype=corr.dtype))) / n_valid
+    diff = jnp.where(valid, corr - corr_mean, jnp.asarray(0.0, dtype=corr.dtype))
+    corr_var = jnp.sum(diff * diff) / n_valid
+    safe_var = jnp.where(corr_var > 0.0, corr_var, jnp.asarray(1.0, dtype=corr.dtype))
+    corr_std = jnp.where(corr_var > 0.0, jnp.sqrt(safe_var), jnp.asarray(0.0, dtype=corr.dtype))
+    z = (corr - corr_mean) / (corr_std + 1e-6)
     return jnp.where(undefined, jnp.asarray(1.0, dtype=z.dtype), z)
 
 
