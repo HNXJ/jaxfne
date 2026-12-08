@@ -160,3 +160,41 @@ def test_cl34_render_receipts_match_the_tracked_figures(ledger):
                 for name, e in json.loads((root / rel).read_text(encoding="utf-8"))["files"].items()
                 if name.endswith("_combined.png")}
     assert promoted == combined
+
+
+def test_emit_v2_view_generates_qualified_projection_and_rejects_malformed(ledger, tmp_path):
+    import pathlib
+    import subprocess
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    script = root / "scripts" / "check_manuscript_claims.py"
+    res = subprocess.run(
+        [sys.executable, str(script), "--emit-v2-view"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    view = json.loads(res.stdout)
+    assert view["schema"] == "jaxfne.publication.claim_ledger.v2_view"
+    assert view["total_rows"] == len(ledger["ledger"])
+    assert view["qualified_v2_rows"] == 6
+    by_id = {r["claim_id"]: r for r in view["rows"]}
+    for cid in ("CL-09", "CL-18", "CL-20", "CL-22", "CL-24", "CL-26"):
+        assert by_id[cid]["v2_qualified"] is True
+        assert isinstance(by_id[cid]["at_head"], bool)
+        assert by_id[cid]["controls"] and by_id[cid]["verdict_history"]
+
+    bad_ledger = tmp_path / "bad_ledger.json"
+    bad_doc = json.loads((root / LEDGER_PATH).read_text(encoding="utf-8"))
+    bad_doc["ledger"][0]["reproduced_at"] = "deadbeef"
+    bad_doc["ledger"][0]["at_head"] = "not-a-bool"
+    bad_ledger.write_text(json.dumps(bad_doc), encoding="utf-8")
+    bad_res = subprocess.run(
+        [sys.executable, str(script), "--ledger", str(bad_ledger), "--emit-v2-view"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert bad_res.returncode == 2
