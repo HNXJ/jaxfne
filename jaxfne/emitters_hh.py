@@ -114,10 +114,10 @@ def _save_exp(x):
 
 def _x_over_expm1(x):
     """Smooth ``x / (exp(min(x, 20)) - 1)`` free of 0/0 AD NaNs and float32 cancellation."""
-    small = jnp.abs(x) < 1e-4
+    small = jnp.abs(x) < 1e-2
     safe_x = jnp.where(small, 1.0, x)
     taylor = 1.0 - 0.5 * x + (x * x) / 12.0 - (x * x) ** 2 / 720.0
-    exact = x / jnp.expm1(jnp.minimum(safe_x, _SAVE_EXP_MAX))
+    exact = x / (_save_exp(safe_x) - 1.0)
     return jnp.where(small, taylor, exact)
 
 
