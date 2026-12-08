@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2792 raise sites in 123 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2793 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -933,6 +933,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `unsupported spectral window {...}; expected 'rectangular' or 'hann'` |
+
+**`jaxfne/anatomy_chen2023.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `Unknown schema {...}` |
 
 **`jaxfne/augment.py`**
 
