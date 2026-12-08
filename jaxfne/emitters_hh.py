@@ -114,12 +114,12 @@ def _save_exp(x):
 
 def _x_over_expm1(x):
     """Smooth ``x / (exp(x) - 1)`` free of 0/0 AD NaNs, float32 cancellation, and overflow."""
-    small = jnp.abs(x) < 1e-2
+    small = jnp.abs(x) < 2e-2
     large = x > _SAVE_EXP_MAX
     safe_x = jnp.where(small | large, 1.0, x)
     x2 = x * x
     taylor = 1.0 - 0.5 * x + x2 / 12.0 - (x2 * x2) / 720.0 + (x2 * x2 * x2) / 30240.0
-    exact = x / jnp.expm1(safe_x)
+    exact = x / (_save_exp(safe_x) - 1.0)
     x_pos = jnp.maximum(x, _SAVE_EXP_MAX)
     asymp = x_pos * jnp.exp(-x_pos)
     return jnp.where(small, taylor, jnp.where(large, asymp, exact))
