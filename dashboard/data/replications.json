@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-07T16:22:08Z",
-    "dev_sha": "8539adc0aed56e37f55f83cf359e369694db59fe",
-    "data_revision": "d497d21c9ecdccddeb0fd41f9f275588e3865ddd5fa240a96ed8ba4433fa9a8f"
+    "utc": "2026-12-08T21:11:21Z",
+    "dev_sha": "337722121c8fb2cd4d5bb1106ba7eefaa030fd55",
+    "data_revision": "1742cb6e5e944222525a57cf99506c282250b7ca749b91d8ba47e81cd9ba7883"
   },
   "papers": [
     {
@@ -6206,7 +6206,7 @@
       "grammar": null,
       "lane": {
         "branch": "dev",
-        "sha": "8539adc0aed56e37f55f83cf359e369694db59fe"
+        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
       },
       "stage_artifacts": [
         {
@@ -6215,7 +6215,7 @@
             {
               "label": "source record",
               "path": "artifacts/etudes/papers/mejias2016/SOURCE_P1.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mejias2016/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/SOURCE_P1.md",
               "sha256": "c5a7248ca8d3e34a121a2039625fa7eccba4b47176042d3190cf223da056c241"
             }
           ]
@@ -6226,26 +6226,26 @@
             {
               "label": "port spec",
               "path": "artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
               "sha256": "b47d4e3f2a728265ae8eecdbf7bf1d231e141fd1d3fa1e5b3c9cc39b69c78546"
             },
             {
               "label": "lane API",
               "path": "artifacts/etudes/papers/mejias2016/mejias2016_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mejias2016/mejias2016_api.py",
-              "sha256": "644067710d860cc20f0c2c8fc555b946856badbd90d127b23c0517d9fb74e203"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/mejias2016_api.py",
+              "sha256": "dee5ef69240617e0a5b4bd380711bb0edf187a85031782f9e4fa711055288e3b"
             },
             {
               "label": "tests",
               "path": "artifacts/etudes/papers/mejias2016/test_mejias2016_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mejias2016/test_mejias2016_api.py",
-              "sha256": "2cab8c171d79bc5400f594d979fe75d7c915b77c119e88cc089ca1d5430cab33"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/test_mejias2016_api.py",
+              "sha256": "7e2a6acddd4667d93691304f52a74af4809cc85f41db2bd6e32aeffcb8fa3972"
             },
             {
               "label": "calibration",
               "path": "artifacts/etudes/papers/mejias2016/CALIBRATION.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mejias2016/CALIBRATION.md",
-              "sha256": "4f45c6cbd59f98c545e6f21bd417781294a3c53b9d4b6210993707af6c9f58f6"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/CALIBRATION.md",
+              "sha256": "26d1a2280e8ce26f22e67662c25201a2cefe722ee5b4dd5708aa5b1ef857bd9b"
             }
           ]
         }
@@ -6403,7 +6403,7 @@
       "grammar": null,
       "lane": {
         "branch": "dev",
-        "sha": "8539adc0aed56e37f55f83cf359e369694db59fe"
+        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
       },
       "stage_artifacts": [
         {
@@ -6412,7 +6412,7 @@
             {
               "label": "source record",
               "path": "artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md",
               "sha256": "d7a8b3f4219d3abdfde1bbdda02cd03fa981cd8c72ced82720be7c63d5ec2f8f"
             }
           ]
@@ -6423,26 +6423,26 @@
             {
               "label": "port spec",
               "path": "artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md",
               "sha256": "764126594abacb8949eb832b2e496fc67f3036a87d0d12f981c29c40cd68fb66"
             },
             {
               "label": "lane API",
               "path": "artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py",
-              "sha256": "86474a65279ff04a7c6e2c87c74010b7ca2570dbf815e14aa7bd948143910dbb"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py",
+              "sha256": "09d7702c8e8e494e09ca0b1c745603d9f9fd4a2329c7b4fa56b356860eb1fea9"
             },
             {
               "label": "tests",
               "path": "artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py",
-              "sha256": "bcb522029993c10d04cbf7fc4f12e5d71fb3bd93eee4fd33fdfa32e10ad89d52"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py",
+              "sha256": "7aca3f41920ccfdea4c94d583871b6b9574db02c0da8b9016c7161250e0cc8ad"
             },
             {
               "label": "calibration",
               "path": "artifacts/etudes/papers/mazzoni2015/CALIBRATION.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/mazzoni2015/CALIBRATION.md",
-              "sha256": "aa12cfb32dc1487ac2cf9be30354afef7f2e34d4a5d2e32dd6590770b4441717"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/CALIBRATION.md",
+              "sha256": "4e2a11750d64782a31933ea9711e53b5ad32a5cc280f441f0a63206203f3404c"
             }
           ]
         }
@@ -6523,7 +6523,7 @@
       "grammar": null,
       "lane": {
         "branch": "dev",
-        "sha": "8539adc0aed56e37f55f83cf359e369694db59fe"
+        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
       },
       "stage_artifacts": [
         {
@@ -6532,8 +6532,8 @@
             {
               "label": "source record",
               "path": "artifacts/etudes/papers/lee2025/SOURCE_P1.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/lee2025/SOURCE_P1.md",
-              "sha256": "1d9a8aa3caf9265cf35d576c0dc9c8c9195aa917ca6c51f515580fef40ecf8e0"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/SOURCE_P1.md",
+              "sha256": "80a5a0cd4ca4f14fc427ecb77d7e9157bc81ddc65174f544f60d98d2be7d6a2b"
             }
           ]
         },
@@ -6543,26 +6543,26 @@
             {
               "label": "port spec",
               "path": "artifacts/etudes/papers/lee2025/PORT_SPEC.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/lee2025/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/PORT_SPEC.md",
               "sha256": "809ec242f2698fc29a2fea1600d267ed9317347144c7acae5ff115261a060a45"
             },
             {
               "label": "Stage-0 motif search",
               "path": "artifacts/etudes/papers/lee2025/lee2025_motif_check.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/lee2025/lee2025_motif_check.py",
-              "sha256": "2a2beafec38377608f2e548e4000e1aa03528b3fb1d2801407b1309f324cd067"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/lee2025_motif_check.py",
+              "sha256": "cad47b701e50d0e526ec6859ec1efd345b2fc541b24720231f6a9142b9497a0c"
             },
             {
               "label": "tests",
               "path": "artifacts/etudes/papers/lee2025/test_lee2025_motif.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/lee2025/test_lee2025_motif.py",
-              "sha256": "72b64c58516f97f9cba681e8277459f2982422035d52a90f7b4e6b8c0bb38303"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/test_lee2025_motif.py",
+              "sha256": "d17a90ab029f99f4d322eb0f75686508d436485d9ba467a33b2300bf0a476cef"
             },
             {
               "label": "calibration",
               "path": "artifacts/etudes/papers/lee2025/CALIBRATION.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/8539adc0aed56e37f55f83cf359e369694db59fe/artifacts/etudes/papers/lee2025/CALIBRATION.md",
-              "sha256": "2a435e4516b18fbcf9675a9b532ade472e0067e5678cfa9ae26352f5432229d9"
+              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/CALIBRATION.md",
+              "sha256": "0b6da43606d71dd42ab26c5577930376b98b2b715a77bf2cf64de89930631362"
             }
           ]
         }

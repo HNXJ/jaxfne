@@ -947,7 +947,7 @@
       "release": "0.5.9",
       "tier": "T-jaxfne",
       "stage": "P2",
-      "lane": {"branch": "dev", "sha": "8539adc0aed56e37f55f83cf359e369694db59fe"},
+      "lane": {"branch": "dev", "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"},
       "stage_artifacts": {
         "P1": [{"label": "source record", "path": "artifacts/etudes/papers/mejias2016/SOURCE_P1.md"}],
         "P2": [{"label": "port spec", "path": "artifacts/etudes/papers/mejias2016/PORT_SPEC.md"},
@@ -986,7 +986,7 @@
       "release": "0.5.13",
       "tier": "T-jaxfne",
       "stage": "P2",
-      "lane": {"branch": "dev", "sha": "8539adc0aed56e37f55f83cf359e369694db59fe"},
+      "lane": {"branch": "dev", "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"},
       "stage_artifacts": {
         "P1": [{"label": "source record", "path": "artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md"}],
         "P2": [{"label": "port spec", "path": "artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md"},
@@ -1029,7 +1029,7 @@
       "release": "0.5.13",
       "tier": "T-jaxfne",
       "stage": "P2",
-      "lane": {"branch": "dev", "sha": "8539adc0aed56e37f55f83cf359e369694db59fe"},
+      "lane": {"branch": "dev", "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"},
       "stage_artifacts": {
         "P1": [{"label": "source record", "path": "artifacts/etudes/papers/lee2025/SOURCE_P1.md"}],
         "P2": [{"label": "port spec", "path": "artifacts/etudes/papers/lee2025/PORT_SPEC.md"},
