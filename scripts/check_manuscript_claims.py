@@ -266,6 +266,52 @@ def print_text(report: dict) -> None:
     )
 
 
+V2_FIELDS = ("reproduced_at", "at_head", "controls", "verdict_history")
+
+
+def build_v2_view(ledger_path: Path) -> dict:
+    """Build a schema-v2 projection over publication_claim_ledger.json and validate v2 fields."""
+    rows = load_ledger(ledger_path)
+    projected = []
+    qualified_count = 0
+    for row in rows:
+        cid = row["claim_id"]
+        present = [k for k in V2_FIELDS if k in row]
+        if present:
+            missing = [k for k in V2_FIELDS if k not in row]
+            if missing:
+                raise InputError(f"{cid}: partial schema-v2 metadata missing {missing}")
+            if not isinstance(row["reproduced_at"], str) or not row["reproduced_at"].strip():
+                raise InputError(f"{cid}: reproduced_at must be a non-empty string")
+            if not isinstance(row["at_head"], bool):
+                raise InputError(f"{cid}: at_head must be a boolean")
+            if not isinstance(row["controls"], list) or not row["controls"]:
+                raise InputError(f"{cid}: controls must be a non-empty list")
+            if not isinstance(row["verdict_history"], list) or not row["verdict_history"]:
+                raise InputError(f"{cid}: verdict_history must be a non-empty list")
+            qualified_count += 1
+        projected.append(
+            {
+                "claim_id": cid,
+                "status": row.get("status"),
+                "v2_qualified": bool(present),
+                "reproduced_at": row.get("reproduced_at"),
+                "at_head": row.get("at_head"),
+                "controls": row.get("controls") if present else ([row["null_or_control"]] if row.get("null_or_control") else []),
+                "verdict_history": row.get("verdict_history") if present else [row.get("status")],
+                "evidence_artifacts": row.get("evidence_artifacts", []),
+                "manuscript_destination": row.get("manuscript_destination"),
+            }
+        )
+    return {
+        "schema": "jaxfne.publication.claim_ledger.v2_view",
+        "ledger": str(ledger_path),
+        "total_rows": len(rows),
+        "qualified_v2_rows": qualified_count,
+        "rows": projected,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check manuscript CL citations against the ledger")
     parser.add_argument("--ledger", default=DEFAULT_LEDGER, help="path to the claim ledger JSON")
@@ -278,7 +324,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit 1 when (1) or (3) fails")
     parser.add_argument("--strict", action="store_true", help="exit 1 when any of (1) to (4) fails")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
+    parser.add_argument(
+        "--emit-v2-view",
+        action="store_true",
+        help="validate v2 metadata and emit a schema-v2 projection JSON to stdout",
+    )
     args = parser.parse_args(argv)
+
+    if args.emit_v2_view:
+        try:
+            view = build_v2_view(resolve(args.ledger))
+        except InputError as exc:
+            print(f"check_manuscript_claims: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(view, indent=2))
+        return 0
 
     try:
         trace = resolve(args.trace) if args.trace else None

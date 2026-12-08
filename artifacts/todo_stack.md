@@ -45,14 +45,11 @@ Consolidated owner priorities (`2026-12-05`):
 
 T-R28 [H] (11E / 11G; Hamm's 2026-10-28 rulings left): local non-dashboard items (jitter reader on larger sets, C4 arbitrary-angle S3, C6 `geometry="laminar"` Brian2/Jaxley baselines) closed in `B-2026-12-03-9` (`963d84fd`); remaining: dashboard P1 then P2 (moved with F6, Hamm 2026-11-23; ruling text not in the repo, `programme/design/plans/solmind/solmind_0510_plan.md:315`; ties to `0.5.13/11G`). Blocked by: Hamm (P1/P2 text).
 
-- task-reviewfu [A] (11C; `(c)` `Net`/`Config` closed in `0.5.11`; `(b)` qualified `2026-12-06` via `D-G0-1` on `CL-09/18/20/22/24/26`) Open claim-ledger items from 2026-11-30 deep reviews (`3d06e116`): `(b)` 6 claim rows qualified with `reproduced_at`, `at_head`, `controls`, `verdict_history` in `publication_claim_ledger.json`; `(f)` single-command schema-v2 view generator remains if full ledger migration is requested. Closes when: `(f)` claim-ledger v2 generator check passes. Blocked by: none (`D-G0-1` resolved).
-
 - task-filebudget [H] (Cut 2 deferred from `0.5.11` to `0.5.13` and held under `2026-12-06` directive unless mandatory gate requires) Remaining Cut 2 (`AT-10-N20` 24 HTML / `13.8 MB`) waits on its O-0511 preconditions (`lfp.html` time-axis audit, reversing O-66). Closes when: cut 2 is done or declined. Blocked by: Hamm (cut 2 preconditions).
 
 - task-c1-claims [A then H] (11C; checklist C1, Stage 1) Alignment: reconcile every manuscript claim and status tier
-  in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py` and
-  `scripts/check_claim_ledger_055.py` report `0` orphan or unsupported SUPPORTED rows at a pinned SHA (with
-  `task-reviewfu` `(b)`/`(f)` resolved). Blocked by: none (schema/re-status calls on Hamm).
+  in the claim ledger so `0` orphan/stale claims exist. Closes when: `scripts/check_manuscript_claims.py --strict` and
+  `scripts/check_claim_ledger_055.py` report `0` orphan or unsupported SUPPORTED rows at a pinned SHA (`task-reviewfu (f)` `--emit-v2-view` closed `2026-12-07`). Blocked by: none (schema/re-status calls on Hamm).
 
 - task-c2-refreeze [A] (11C; checklist C2, Stage 12) Refreeze manuscript figures at the paper tag so every figure
   regenerates from a clean checkout via one command. Closes when: frozen figure manifest regenerates cleanly via
