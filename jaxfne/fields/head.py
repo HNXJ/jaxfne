@@ -313,7 +313,8 @@ def meg_sphere_leadfield(
         f = a * (r * a + adotr)
         grad_f = (a**2 / r + adotr / a + 2 * a + 2 * r)[:, None] * rs - (a + 2 * r + adotr / a)[:, None] * r0_m
         qxr0 = jnp.cross(q_m, r0_m)
-        b = MU0 / (4 * jnp.pi * f[:, None] ** 2) * (f[:, None] * qxr0 - (rs @ qxr0)[:, None] * grad_f)
+        rs_dot_qxr0 = jnp.sum(rs * qxr0[None, :], axis=1)
+        b = MU0 / (4 * jnp.pi * f[:, None] ** 2) * (f[:, None] * qxr0 - rs_dot_qxr0[:, None] * grad_f)
         return jnp.sum(b * ns, axis=1)
 
     return jax.vmap(one, out_axes=1)(r0, q)
@@ -361,9 +362,10 @@ def eeg_sphere_leadfield(
     def one(r0_m, q_m):
         d_vec = re - r0_m
         d = jnp.linalg.norm(d_vec, axis=1)
-        den = big_r * (big_r**2 - re @ r0_m + big_r * d)
+        re_dot_r0 = jnp.sum(re * r0_m[None, :], axis=1)
+        den = big_r * (big_r**2 - re_dot_r0 + big_r * d)
         g = 2 * d_vec / d[:, None] ** 3 + (re + big_r * d_vec / d[:, None]) / den[:, None]
-        return (g @ q_m) / (4 * jnp.pi * conductivity_s_per_m)
+        return jnp.sum(g * q_m[None, :], axis=1) / (4 * jnp.pi * conductivity_s_per_m)
 
     lead = jax.vmap(one, out_axes=1)(r0, q)
     if average_reference:
