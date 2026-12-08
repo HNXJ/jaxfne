@@ -2411,8 +2411,7 @@ def _run_cached_adex_sim(
     cache_key: tuple,
     guard_name: str,
     fn: Any,
-    dyn_key: Any,
-    *,
+    *dyn_args: Any,
     n_neurons: int,
     n_steps: int,
     runtime_cfg: RuntimeConfig,
@@ -2441,12 +2440,12 @@ def _run_cached_adex_sim(
             compiled = jax.jit(guarded)
             self._compiled_cache[cache_key] = compiled
             t0 = time.perf_counter()
-            out = compiled() if dyn_key is None else compiled(dyn_key)
+            out = compiled(*dyn_args)
             t1 = time.perf_counter()
             self._warmup_times.append(t1 - t0)
             return out
         compiled = self._compiled_cache[cache_key]
-        return compiled() if dyn_key is None else compiled(dyn_key)
+        return compiled(*dyn_args)
 
 
 def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -> Signals:
@@ -2502,15 +2501,27 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
             and ("edge0_pre" not in kwargs)
             and (str(getattr(runtime_cfg, "edge_delivery", "all_edges")) != "event")
             and (sf_arg is None)
-            and (not gain_call)
-            and (silence_mask is None)
-            and (replace_mask is None)
             and ("extm_targets" not in drive_kwargs)
             and ("ext_target_groups" not in drive_kwargs)
         )
         if can_jit:
             dyn_key = drive_kwargs.get("key")
             static_drive = {k: v for k, v in drive_kwargs.items() if k != "key"}
+            dyn_args = []
+            if dyn_key is not None:
+                dyn_args.append(dyn_key)
+            if replace_key is not None:
+                dyn_args.append(replace_key)
+            manip_fp = _adex_drive_fingerprint(
+                {
+                    "silence_mask": silence_mask,
+                    "silence_onset": int(silence_onset),
+                    "replace_mask": replace_mask,
+                    "replace_lam": replace_lam,
+                    "has_replace_key": replace_key is not None,
+                    **gain_call,
+                }
+            )
             cache_key = (
                 "simulate_adex",
                 int(sim.n_steps),
@@ -2520,10 +2531,16 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 str(runtime_cfg.edge_delivery),
                 dyn_key is not None,
                 _adex_drive_fingerprint(drive_kwargs),
+                manip_fp,
             )
 
             def _run_adex(*args):
-                dk = {"key": args[0]} if args else {}
+                idx = 0
+                dk = {}
+                if dyn_key is not None:
+                    dk = {"key": args[idx]}
+                    idx += 1
+                rk = args[idx] if replace_key is not None else None
                 return simulate_adex(
                     **kwargs,
                     **static_drive,
@@ -2531,7 +2548,13 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                     n_steps=sim.n_steps,
                     dt_ms=sim.dt_ms,
                     record_v=True,
+                    spike_out_mask=silence_mask,
+                    spike_out_onset_step=int(silence_onset),
+                    spike_replace_mask=replace_mask,
+                    spike_replace_lam=replace_lam,
+                    spike_replace_key=rk,
                     edge_delivery=runtime_cfg.edge_delivery,
+                    **gain_call,
                 )
 
             out = _run_cached_adex_sim(
@@ -2539,7 +2562,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 cache_key,
                 "simulate_adex",
                 _run_adex,
-                dyn_key,
+                *dyn_args,
                 n_neurons=n_neurons,
                 n_steps=sim.n_steps,
                 runtime_cfg=runtime_cfg,
@@ -2911,12 +2934,13 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                     edge_delivery=edge_delivery,
                 )
 
+            dyn_args = (dyn_key,) if dyn_key is not None else ()
             out = _run_cached_adex_sim(
                 self,
                 cache_key,
                 "simulate_adex2comp",
                 _run_adex2comp,
-                dyn_key,
+                *dyn_args,
                 n_neurons=n_neurons,
                 n_steps=sim.n_steps,
                 runtime_cfg=runtime_cfg,
