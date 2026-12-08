@@ -22,6 +22,8 @@ F1 residual: the tensor bridge refuses a declared ``n_neurons <= 0``
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -70,9 +72,6 @@ def test_f1_default_seed_path_still_records_42():
     cfg = jtfne.default_cortical_column_config(n=20)
     assert cfg.metadata["seed"] == 42
     assert cfg.metadata["connectivity"]["edge_seed"] == 42
-
-
-from contextlib import contextmanager
 
 
 @contextmanager
