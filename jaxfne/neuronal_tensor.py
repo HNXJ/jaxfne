@@ -3917,6 +3917,15 @@ def neuronal_tensor_to_configuration(
             "the stored edges/signs and realizes the trained vector exactly"
         )
     _refuse_mixed_pose_specification(tensor)
+    for _conn, _src_a, _dst_a in [
+        (_c, _a.name, _a.name) for _a in tensor.areas for _c in _a.inter_connections
+    ] + [(_ac, _ac.source_area, _ac.target_area) for _ac in tensor.area_connections]:
+        if getattr(_conn, "target_compartment", None) is not None:
+            _lbl = _connection_label(_conn, _src_a, _dst_a)
+            raise ValueError(
+                f"{_lbl} declares target_compartment={getattr(_conn, 'target_compartment')!r}; "
+                "compartmental routing is realized on emitter family 'adex2comp' only"
+            )
     if not _skip_emitter_resolution:
         # The current-based (izhikevich) bridge is the only non-skip caller:
         # the lif bridge and the adex harvest pass _skip_emitter_resolution
@@ -3937,11 +3946,6 @@ def neuronal_tensor_to_configuration(
                         "the current-based (izhikevich) route has no intra-step fixed-point "
                         "consumer (only None is admitted) — local inhibition executes on "
                         "the lif route only; leave local_inhibition undeclared there"
-                    )
-                if getattr(_conn, "target_compartment", None) is not None:
-                    raise ValueError(
-                        f"{_lbl} declares target_compartment={getattr(_conn, 'target_compartment')!r}; "
-                        "compartmental routing is realized on emitter family 'adex2comp' only"
                     )
         for _conn in list(tensor.area_connections):
             _lbl = _connection_label(_conn, _conn.source_area, _conn.target_area)

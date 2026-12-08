@@ -948,3 +948,37 @@ def test_adex_and_adex2comp_compiled_cache_hit_and_parity():
     assert len(model_1c._compiled_cache) == 1
     a1_eager = model_1c.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=d1, runtime=rt_eager))
     np.testing.assert_allclose(np.asarray(a1.V_m), np.asarray(a1_eager.V_m), rtol=1e-5, atol=1e-5)
+
+    # 3. adex edge_delivery="event" under jit=True yields Python ints in metadata["edge_delivery"]["tiers"]
+    import json
+
+    rt_ev = jf.RuntimeConfig(jit=True, recompilation_guard="exception", edge_delivery="event")
+    a_ev = model_1c.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=d0, runtime=rt_ev))
+    tiers = a_ev.metadata["edge_delivery"]["tiers"]
+    assert all(type(t) is int for t in tiers)
+    json.dumps(a_ev.metadata["edge_delivery"])
+
+    # 4. 1-element list poisson_drive is refused on adex2comp
+    cfg2 = _make_two_cell_cfg(n_neurons=6, seed=0)
+    m2 = jf.construct(cfg2)
+    with pytest.raises(ValueError, match="poisson_drive"):
+        m2.simulate(jf.Simulation(duration_ms=4.0, dt_ms=0.1, poisson_drive=[d0]))
+
+    # 5. target_compartment is refused even with _skip_emitter_resolution=True (lif/rate routes)
+    e_nt = nt.NeuronType(name="E", relative_size=1.0, emitter="lif")
+    ic = nt.InterConnection(
+        source_layer="L23",
+        source_neuron_type="E",
+        target_layer="L23",
+        target_neuron_type="E",
+        mechanism="AMPA",
+        static=nt.StaticParams(dT_ms=5.0, reversal_potentials_mV={"AMPA": 0.0}),
+        delay_ms=1.0,
+        target_compartment="dendrite",
+    )
+    t_lif = nt.NeuronalTensor(
+        name="tc_skip",
+        areas=[nt.Area(name="V1", layers=[nt.Layer(name="L23", n_neurons=4, neuron_types=[e_nt])], inter_connections=[ic])],
+    )
+    with pytest.raises(ValueError, match="target_compartment"):
+        nt.neuronal_tensor_to_configuration(t_lif, _skip_emitter_resolution=True)

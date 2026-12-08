@@ -125,7 +125,6 @@ def line_source_lfp(
     if not min_distance > 0:
         raise ValueError(f"min_distance must be > 0, got {min_distance}")
     n = pos.shape[0]
-    length = jnp.asarray(dendrite_length, dtype=pos.dtype)
     length = _validate_dendrite_length(dendrite_length, n, pos.dtype)
     lateral = [k for k in range(3) if k != axis]
     xy = pos[:, lateral]

@@ -2461,9 +2461,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `tensor mixes declared poses ({...}) with undeclared poses ({...}); rigid motion holds only when ever` |
 | `ValueError` | `NeuronalTensor must declare at least one area to bridge` |
 | `ValueError` | `tensor {...} carries trained W0 (origin='trained'): neuronal_tensor_to_configuration builds the decl` |
+| `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
 | `ValueError` | `{...} declares weight_sharing={...}; the current-based (izhikevich) route has no shared-weight consu` |
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
-| `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
 | `ValueError` | `{...} declares weight_sharing={...}; the current-based (izhikevich) route has no shared-weight consu` |
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
 | `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |

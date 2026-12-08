@@ -2680,6 +2680,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 k: (
                     bool(v)
                     if k == "order_exact"
+                    else [int(x) for x in v]
+                    if isinstance(v, (list, tuple))
                     else int(v)
                     if isinstance(v, (bool, int, _np_host.integer, jax.Array))
                     else v
@@ -2904,7 +2906,7 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
             "Simulation.poisson_drive t_start_ms / t_stop_ms windows are not realized on "
             "emitter family 'adex2comp'"
         )
-    if "extm_targets" in drive_kwargs:
+    if isinstance(sim.poisson_drive, (list, tuple)) or "extm_targets" in drive_kwargs:
         raise ValueError(
             "Simulation.poisson_drive list form is not realized on emitter family 'adex2comp'"
         )
