@@ -66,7 +66,6 @@ Textbook-like sources: the methods jaxfne implements and the work it builds on.
 |---|---|
 | Clopath, C., Büsing, L., Vasilaki, E., & Gerstner, W. (2010). Connectivity reflects coding: a model of voltage-based STDP with homeostasis. *Nature Neuroscience* 13(3), 344-352. [doi:10.1038/nn.2479](https://doi.org/10.1038/nn.2479) | Voltage-based STDP with homeostasis; a comparator for the pair-trace STDP and HDP rules, which implement neither |
 | Arkhipov, A., et al. (2018). Visual physiology of the layer 4 cortical circuit in silico. *PLOS Computational Biology* 14(11), e1006535. [doi:10.1371/journal.pcbi.1006535](https://doi.org/10.1371/journal.pcbi.1006535) | Biophysically detailed layer 4 model; a scale comparator |
-| Chen, A., et al. (2023). Single-cell spatial transcriptome reveals cell-type organization in the macaque cortex. *Cell* 186(17), 3726-3743. [doi:10.1016/j.cell.2023.06.009](https://doi.org/10.1016/j.cell.2023.06.009) | Macaque cortical cell-type composition constraints (CC BY 4.0); `jaxfne.anatomy_chen2023` |
 
 ### Background: simulators and model languages
 
@@ -195,3 +194,9 @@ started. A core method row can also be a replication target (Izhikevich 2003, pe
 | Reference | Result implemented | Functions |
 |---|---|---|
 | Prönneke, A., Scheuer, B., Wagener, R. J., Möck, M., Witte, M., & Staiger, J. F. (2015). Characterizing VIP neurons in the barrel cortex of VIPcre/tdTomato mice reveals layer-specific differences. *Cerebral Cortex* 25(12), 4854-4868. [doi:10.1093/cercor/bhv202](https://doi.org/10.1093/cercor/bhv202) | Table 1 L2/3 VIP passive and threshold parameters (R_in = 404.7 MOhm -> gL = 2.47 nS, tau_m = 21.4 ms -> C = 52.9 pF, E_L = -66.3 mV, V_T = -38.2 mV) for the fourth AdEx cell class (`ADEX_CELL_TYPE_DEFAULTS["VIP"]`), with slope and adaptation conventions following Tahvili et al. (2026) | `jaxfne.emitters.make_adex_params` |
+
+### Background: anatomy and cell-type compositions
+
+| Reference | Relation to jaxfne |
+|---|---|
+| Chen, A., et al. (2023). Single-cell spatial transcriptome reveals cell-type organization in the macaque cortex. *Cell* 186(17), 3726-3743. [doi:10.1016/j.cell.2023.06.009](https://doi.org/10.1016/j.cell.2023.06.009) | Macaque cortical cell-type composition constraints (CC BY 4.0); `jaxfne.anatomy_chen2023` |
