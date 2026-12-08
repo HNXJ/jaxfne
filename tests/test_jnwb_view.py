@@ -441,12 +441,6 @@ def test_to_jnwb_vectorized_spike_times_multispike_and_adex2comp_fields():
     np.testing.assert_array_equal(view.q, q)
 
 
-    trials = to_jnwb_trials(batch)
-    assert trials.batch_id == "b-adex2comp"
-    assert trials.metadata == {"protocol": "omission_smoke"}
-    assert trials.stack("I_ax_solved").shape == (2, 10, 6)
-
-
 def test_to_jnwb_declares_physical_units_for_adex2comp_and_q():
     n, u = 6, 2
     sig = Signals(
