@@ -2499,7 +2499,6 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         can_jit = (
             effective_jit
             and ("edge0_pre" not in kwargs)
-            and (str(getattr(runtime_cfg, "edge_delivery", "all_edges")) != "event")
             and (sf_arg is None)
             and ("extm_targets" not in drive_kwargs)
             and ("ext_target_groups" not in drive_kwargs)
@@ -2674,7 +2673,20 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         "not_recorded": ["sources", "field"],
     }
     if "event_delivery" in out:
-        metadata["edge_delivery"] = {"mode": "event", **out["event_delivery"]}
+        ev = out["event_delivery"]
+        metadata["edge_delivery"] = {
+            "mode": "event",
+            **{
+                k: (
+                    bool(v)
+                    if k == "order_exact"
+                    else int(v)
+                    if isinstance(v, (bool, int, _np_host.integer, jax.Array))
+                    else v
+                )
+                for k, v in ev.items()
+            },
+        }
     if "edge0_pre" in kwargs:
         import numpy as _np_fp
 
