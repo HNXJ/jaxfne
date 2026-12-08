@@ -89,10 +89,12 @@ def _checked_real_array(
     gt: float | None = None,
     ge: float | None = None,
     le: float | None = None,
-) -> np.ndarray:
+) -> np.ndarray | jax.Array:
     """Validate a scalar or [N] real numeric array (refusing bools, NaN, Inf)."""
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a real number or [{n}] array, not bool")
+    if isinstance(value, jax.core.Tracer):
+        return jnp.broadcast_to(jnp.asarray(value), (n,))
     try:
         raw = np.asarray(value)
     except (TypeError, ValueError) as exc:
@@ -172,6 +174,37 @@ def make_adex2comp_matched_params(
     dtype = jnp.asarray(base.C_pF).dtype
     alpha = _checked_real_array(alpha_soma, "alpha_soma", n, gt=0.0, le=1.0)
     gc = _checked_real_array(g_c_nS, "g_c_nS", n, ge=0.0)
+    if isinstance(alpha, jax.core.Tracer) or isinstance(gc, jax.core.Tracer):
+        alpha_j = jnp.asarray(alpha, dtype)
+        gc_j = jnp.asarray(gc, dtype)
+        c_tot_j = jnp.asarray(base.C_pF, dtype)
+        gl_tot_j = jnp.asarray(base.gL_nS, dtype)
+        is_1c_j = alpha_j >= jnp.asarray(1.0, dtype)
+        cs_j = jnp.where(is_1c_j, c_tot_j, alpha_j * c_tot_j)
+        cd_j = jnp.where(is_1c_j, jnp.asarray(0.0, dtype), (jnp.asarray(1.0, dtype) - alpha_j) * c_tot_j)
+        gls_j = jnp.where(is_1c_j, gl_tot_j, alpha_j * gl_tot_j)
+        gld_j = jnp.where(is_1c_j, jnp.asarray(0.0, dtype), (jnp.asarray(1.0, dtype) - alpha_j) * gl_tot_j)
+        gc_eff_j = jnp.where(is_1c_j, jnp.asarray(0.0, dtype), gc_j)
+        return AdEx2CompParams(
+            Cs_pF=cs_j,
+            Cd_pF=cd_j,
+            gLs_nS=gls_j,
+            gLd_nS=gld_j,
+            ELs_mV=jnp.asarray(base.EL_mV, dtype),
+            ELd_mV=jnp.asarray(base.EL_mV, dtype),
+            gc_nS=gc_eff_j,
+            gL_exp_nS=jnp.asarray(base.gL_nS, dtype),
+            VT_mV=jnp.asarray(base.VT_mV, dtype),
+            Delta_mV=jnp.asarray(base.Delta_mV, dtype),
+            Vreset_mV=jnp.asarray(base.Vreset_mV, dtype),
+            tauw_ms=jnp.asarray(base.tauw_ms, dtype),
+            a_nS=jnp.asarray(base.a_nS, dtype),
+            b_pA=jnp.asarray(base.b_pA, dtype),
+            Tref_ms=jnp.asarray(base.Tref_ms, dtype),
+            Vpeak_mV=jnp.asarray(base.Vpeak_mV, dtype),
+            labels=base.labels,
+            parameterization_mode="matched_single_comp_partition",
+        )
     c_tot = np.asarray(base.C_pF, dtype=np.float64)
     gl_tot = np.asarray(base.gL_nS, dtype=np.float64)
     is_1c = alpha >= 1.0
@@ -429,19 +462,26 @@ def adex2comp_step(
     b_s = C_s * V_s + h * (gL_s * EL_s + S_s + I_exp - w + I_s_drive)
     b_d = C_d * V_d + h * (gL_d * EL_d + S_d + I_ext_d_pA)
 
-    # Cancellation-free 2x2 solve: det = a11_t * a22_t + h * g_c * (a11_t + a22_t) > 0
-    uncoupled = is_1comp | (gc_eff == jnp.asarray(0.0, dtype))
+    # Cancellation-free 2x2 solve via isopotential V_iso + delta_sd:
+    # avoids g_c*(V_d - V_s) & (b_s+b_d) cancellation in both forward and AD at stiff g_c,
+    # and preserves exact d/dg_c at g_c = 0 by gating uncoupled only on is_1comp.
     safe_a22 = jnp.where(is_1comp, jnp.ones_like(a22_t), a22_t)
-    det = a11_t * safe_a22 + hgc * (a11_t + safe_a22)
-    hgc_sum = hgc * (b_s + b_d)
+    sum_a = a11_t + safe_a22
+    det = a11_t * safe_a22 + hgc * sum_a
+    V_iso = (b_s + b_d) / sum_a
+    delta_sd = a11_t * safe_a22 * (V_d - V_s) + h * (a11_t * r_d - safe_a22 * r_s)
 
-    Vs_coupled = (safe_a22 * b_s + hgc_sum) / det
-    Vd_coupled = (a11_t * b_d + hgc_sum) / det
+    Vs_stiff = V_iso - (safe_a22 * delta_sd) / (sum_a * det)
+    Vd_stiff = V_iso + (a11_t * delta_sd) / (sum_a * det)
+    Vs_weak = b_s / a11_t + hgc * (a11_t * b_d - safe_a22 * b_s) / (a11_t * det)
+    Vd_weak = b_d / safe_a22 + hgc * (safe_a22 * b_s - a11_t * b_d) / (safe_a22 * det)
+    Vs_coupled = jnp.where(hgc < jnp.asarray(1e-3, dtype) * a11_t, Vs_weak, Vs_stiff)
+    Vd_coupled = jnp.where(hgc < jnp.asarray(1e-3, dtype) * safe_a22, Vd_weak, Vd_stiff)
     Vs_uncoupled = b_s / a11_t
-    Vd_uncoupled = jnp.where(is_1comp, EL_d, b_d / safe_a22)
+    Vd_uncoupled = EL_d
 
-    Vs_cand = jnp.where(uncoupled, Vs_uncoupled, Vs_coupled)
-    Vd_cand = jnp.where(uncoupled, Vd_uncoupled, Vd_coupled)
+    Vs_cand = jnp.where(is_1comp, Vs_uncoupled, Vs_coupled)
+    Vd_cand = jnp.where(is_1comp, Vd_uncoupled, Vd_coupled)
 
     active = ref <= 0
     spk = active & (Vs_cand >= v_thr)
@@ -461,14 +501,13 @@ def adex2comp_step(
     ref_new = jnp.where(spk, n_ref, jnp.maximum(ref - 1, 0))
 
     # Cancellation-free KCL-consistent axial current (OCMA stiff-coupling audit):
-    # avoids g_c * (V_d - V_s) subtractive cancellation at stiff g_c in float32.
     I_ax_act = jnp.where(
-        uncoupled,
+        is_1comp,
         jnp.asarray(0.0, dtype),
-        gc_eff * (a11_t * safe_a22 * (V_d - V_s) + h * (a11_t * r_d - safe_a22 * r_s)) / det,
+        gc_eff * delta_sd / det,
     )
     I_ax_ref = jnp.where(
-        uncoupled,
+        is_1comp,
         jnp.asarray(0.0, dtype),
         gc_eff * (safe_a22 * (V_d - Vreset) + h * r_d) / (safe_a22 + hgc),
     )
@@ -477,14 +516,18 @@ def adex2comp_step(
     I_ax_active = jnp.where(active & (~spk), I_ax_solved, jnp.asarray(0.0, dtype))
     I_reset_pA = jnp.where(spk, C_s * (Vreset - Vs_cand) / h, jnp.asarray(0.0, dtype))
 
+    # Cancellation-free discrete transmembrane currents (finite as dt -> 0, no (V_cand - V)/h):
+    dVs_dt_act = (r_s + I_ax_act) / a11_t
+    dVd_dt_act = (r_d - I_ax_act) / safe_a22
+    dVd_dt_ref = (r_d - I_ax_ref) / safe_a22
     Im_d_act = (
-        C_d * (Vd_cand - V_d) / h
+        C_d * dVd_dt_act
         + gL_d * (Vd_cand - EL_d)
         + (G_d * Vd_cand - S_d)
         - I_ext_d_pA
     )
     Im_s_act = (
-        C_s * (Vs_cand - V_s) / h
+        C_s * dVs_dt_act
         + gL_s * (Vs_cand - EL_s)
         - I_exp
         + w
@@ -492,7 +535,7 @@ def adex2comp_step(
         - I_s_drive
     )
     Im_d_ref = (
-        C_d * (Vd_ref - V_d) / h
+        C_d * dVd_dt_ref
         + gL_d * (Vd_ref - EL_d)
         + (G_d * Vd_ref - S_d)
         - I_ext_d_pA

@@ -25,16 +25,16 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **PR `#139`:** Merged into `dev` at `b78af18b`; remote `_temp_joss_fast_track_20261204` deleted (`2026-12-07`); local `main` synced to `688268b6`.
-- **Deferred / preserved boundaries:** `task-pbtransfer` (`11H`, `HNXJ/jomission` `origin/_temp_pb_stack_transfer_20261201@84ae3144` backed up, `dev` unmerged -> `24 CS/EX` + `O-1..O-9` preserved verbatim); `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
+- **Active posture:** `posture: active` — PREE + GDSS Cycle 2 active on `dev` (`258954ab`). PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-FIG05`, `O-1..O-4, O-6, O-8, O-9`).
+Queue: `open_stack.md` (`O-FIG05`).
 
 ## Next
 
-1. **Release-cycle stopped (`2026-12-06`):** `v0.5.13` closed; initiate further JaxFNE development only on an evidenced scientific or engineering requirement from LANSA/`jomission`, `jnwb`, or `ocma`.
+1. **Active development (`2026-12-08`):** `v0.5.13` closed; active PREE+GDSS development underway on `dev`. Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze, Paper #4, Phase C / Ca2+ / bAP, and `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

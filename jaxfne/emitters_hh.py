@@ -141,8 +141,10 @@ def _exp_euler_gate(x, dt_ms, alpha, beta):
     """Exact exponential-Euler step for ``dx/dt = alpha(1-x) - beta x``."""
     tau = 1.0 / (alpha + beta)
     x_inf = alpha * tau
-    e = _save_exp(-dt_ms / tau)
-    return x * e + x_inf * (1.0 - e)
+    ratio = dt_ms / tau
+    e = _save_exp(-ratio)
+    one_minus_e = jnp.where(ratio < 1e-3, -jnp.expm1(-ratio), 1.0 - e)
+    return x * e + x_inf * one_minus_e
 
 
 def _require_finite_dt(value: Any, name: str) -> None:

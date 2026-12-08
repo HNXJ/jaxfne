@@ -20,7 +20,8 @@ unit attached.
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 import jax.numpy as jnp
@@ -153,6 +154,10 @@ def to_jnwb(signals: Any) -> JnwbView:
         metadata["jnwb_view_spikes"] = "upward_crossings_of_threshold_levels"
 
     dt_ms = _resolve_dt_ms(time_ms, metadata)
+    if "sources_unit" not in metadata and isinstance(metadata.get("source_contract"), Mapping):
+        sc_unit = metadata["source_contract"].get("unit") or metadata["source_contract"].get("units")
+        if sc_unit is not None:
+            metadata["sources_unit"] = str(sc_unit)
     t0_s = float(time_ms[0]) / 1000.0 if n else 0.0
     dt_s = dt_ms / 1000.0
     counts = spikes.astype(np.float64)
@@ -220,6 +225,8 @@ class JnwbTrials:
     trial_ids: tuple[str, ...]
     condition_labels: tuple[Optional[str], ...]
     views: tuple[JnwbView, ...]
+    batch_id: Optional[str] = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def stack(self, name: str) -> np.ndarray:
         """``(n_trials, n_steps, ...)`` read-only array of view field ``name`` (trials on axis 0)."""
@@ -268,7 +275,28 @@ def to_jnwb_trials(batch: Any) -> JnwbTrials:
         trial_ids=tuple(str(r.trial_id) for r in results),
         condition_labels=tuple(r.condition_label for r in results),
         views=views,
+        batch_id=getattr(batch, "batch_id", None),
+        metadata=copy.deepcopy(dict(getattr(batch, "metadata", None) or {})),
     )
 
 
-__all__ = ["JnwbTrials", "JnwbView", "to_jnwb", "to_jnwb_trials"]
+def jnwb_series_units(view: JnwbView) -> dict[str, str]:
+    """Return physical or proxy unit strings for each present time-series on ``view``."""
+    meta = view.metadata or {}
+    units: dict[str, str] = {}
+    for key in ("V_m", "V_d", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset", "sources"):
+        if getattr(view, key, None) is not None:
+            unit = meta.get(f"{key}_unit")
+            if unit is None and key == "sources" and isinstance(meta.get("source_contract"), Mapping):
+                unit = meta["source_contract"].get("unit") or meta["source_contract"].get("units")
+            if unit is not None:
+                units[key] = str(unit)
+    for proxy_key in ("lfp_proxy", "csd_proxy", "phi_e_proxy"):
+        if getattr(view, proxy_key, None) is not None:
+            cal = view.field_calibration if isinstance(view.field_calibration, Mapping) else {}
+            unit = cal.get(f"{proxy_key}_unit") or cal.get("unit")
+            units[proxy_key] = str(unit) if unit is not None else "proxy (uncalibrated)"
+    return units
+
+
+__all__ = ["JnwbTrials", "JnwbView", "jnwb_series_units", "to_jnwb", "to_jnwb_trials"]

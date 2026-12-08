@@ -81,8 +81,8 @@ def ephaptic_rule_params(kernel, *, alpha, v_rest):
     if missing:
         raise ValueError(f"kernel lacks {missing}; build it with ephaptic_kernel")
     return {
-        "alpha": float(alpha),
-        "v_rest": float(v_rest),
+        "alpha": alpha if isinstance(alpha, jax.core.Tracer) else float(alpha),
+        "v_rest": v_rest if isinstance(v_rest, jax.core.Tracer) else float(v_rest),
         "src": jnp.asarray(kernel["src"], jnp.int32),
         "dst": jnp.asarray(kernel["dst"], jnp.int32),
         "weight": jnp.asarray(

@@ -2,7 +2,7 @@
 
 Ordered by release milestone (`0.5.11` through `0.5.15`, temporally optimal: prerequisites above dependents, smallest ready items first). `→` is the next step, `⇒` a branch on the outcome.
 `[A]` agent, `[H]` Hamm. Each item names the command that closes it. A `∥` item runs beside the path in its own
-lane (at most 3 lanes, one writer per file set, clones at `E:/repos/_wt/jaxfne/<lane>`).
+lane (at most 3 lanes, one writer per file set, clones at `/home/hamm/.cache/claude-tmp/_wt/<lane>` or Windows `E:/repos/_wt/jaxfne/<lane>`).
 Done items are deleted; history is in git.
 
 Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-B8:
@@ -12,9 +12,7 @@ long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_
 
 ## 0.5.11 (Published `2026-12-03` at `b6af88d5` / PyPI, `main` `f76c9e00`, `100/100` — `task-pbtransfer` decoupled)
 
-Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling; feature scope frozen `2026-12-03` (`D1–D5`), qualified at `RC_SHA = b6af88d5` (tree `a94efeea`), and published `2026-12-03` (`v0.5.11` tag `d145933a`, GitHub Release, `publish.yml` `47231182330` -> PyPI `0.5.11`, PR `#138` -> `main` `f76c9e00`, receipt `artifacts/release/v0_5_11_release_receipt.json`, `current_release_authorities.json` `0.5.11`). Deferred/moved: `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 -> `0.5.13`; `task-pbtransfer` decoupled (`D4`). Active state: **`0.5.13` published (`64531e43`); `0.5.14` held pending owner authorization.**
-
-- `task-pbtransfer` **CLOSED (`2026-12-07`):** Transferred 24 Crazy Sailor / Plasticity Boat rows (`CS-3..CS-9`, `EX-9..EX-31` without `EX-29`) and `O-1..O-9` to `HNXJ/jomission@dev@6746c22` (`artifacts/JAXFNE_STACK_TRANSFER_2026-12-01.md`). `EX-29` (`task-aaai27-kit`) remains in Owner queue below.
+Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling; feature scope frozen `2026-12-03` (`D1–D5`), qualified at `RC_SHA = b6af88d5` (tree `a94efeea`), and published `2026-12-03` (`v0.5.11` tag `d145933a`, GitHub Release, `publish.yml` `47231182330` -> PyPI `0.5.11`, PR `#138` -> `main` `f76c9e00`, receipt `artifacts/release/v0_5_11_release_receipt.json`, `current_release_authorities.json` `0.5.11`). Deferred/moved: `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 -> `0.5.13`; `task-pbtransfer` decoupled (`D4`), closed `2026-12-07` (`HNXJ/jomission@dev@6746c22`). Active state: **`0.5.13` published (`64531e43`); `0.5.14` held pending owner authorization.**
 
 ## 0.5.12 (Published `2026-12-05` at `9acdebe6` / PyPI `0.5.12`, `main` `c818896c`, `99/100` — `P-056`/`E5-NWB` deferred to `0.5.13`)
 
@@ -104,7 +102,7 @@ Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): ful
 
 Moved by Hamm's rulings (`2026-11-25` for `T-11`/`T-RG`; `2026-12-01` `O-0511` for the 24 Crazy Sailor / Plasticity Boat rows, tracked by `task-pbtransfer` in `0.5.11` until destination ownership confirms).
 
-- task-jnwb-caminos [A] (legacy `T-11`; moved to jnwb, Hamm 2026-11-25, plan §10.8) CAMINOS NWB excerpt for jnwb `tests/`. Closes when: `git -C D:/repos/jnwb grep -n caminos -- tests/` returns its test. Blocked by: none.
+- task-jnwb-caminos [A] (legacy `T-11`; moved to jnwb, Hamm 2026-11-25, plan §10.8) CAMINOS NWB excerpt for jnwb `tests/`. Closes when: `git -C /mnt/e/repos/jnwb grep -n caminos -- tests/` returns its test (note: `jnwb/jnwb/jaxfne.py` shipped in `0.2.19`). Blocked by: none.
 
 - task-komposer-cwd [A] (legacy `T-RG`; moved to komposer, Hamm 2026-11-25, plan §10.8) komposer `run_guard.py stop` cwd fallback. Closes when: that test passes from a foreign cwd. Blocked by: none.
 
@@ -143,7 +141,7 @@ C5-C7 zero/NaN contract; the UNTESTED-exact refusal tail and O-67 skips; S27 pop
 (MCP); 0.5.4 items 1b and 0; the 2026-09-20 owner calls; Atlas ladder; the mechanism rule proposal; stored-only
 fields when a caller needs one; the tracked `w3b_scan_run.log` at the next W3b refreeze.
 Directions, open: augmentation runs; `pcl_stdp_h2`; structural HDP; primate primary-connection mode; theory F3-F5
-and Lean proofs; Python 3.15 in CI once its wheels exist.
+and Lean proofs.
 
 ### Long-term quality and OCMA programme (planning; no new release authorization)
 

@@ -3963,11 +3963,6 @@ def neuronal_tensor_to_configuration(
                     "consumer (only None is admitted) — local inhibition executes on "
                     "the lif route only; leave local_inhibition undeclared there"
                 )
-            if getattr(_conn, "target_compartment", None) is not None:
-                raise ValueError(
-                    f"{_lbl} declares target_compartment={getattr(_conn, 'target_compartment')!r}; "
-                    "compartmental routing is realized on emitter family 'adex2comp' only"
-                )
 
     if _skip_emitter_resolution:
         family = emitter

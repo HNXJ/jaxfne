@@ -440,3 +440,56 @@ def test_to_jnwb_vectorized_spike_times_multispike_and_adex2comp_fields():
     np.testing.assert_array_equal(view.I_reset, ires)
     np.testing.assert_array_equal(view.q, q)
 
+
+def test_adex2comp_simulation_to_jnwb_units_and_trials_metadata():
+    """AdEx2Comp simulation emits physical units, source_contract fallback, and JnwbTrials batch metadata."""
+    from dataclasses import dataclass
+    import jaxfne as jf
+    from jaxfne.jnwb_view import jnwb_series_units, to_jnwb_trials
+
+    cfg = jf.Configuration()
+    cfg = cfg.network(name="net", n=6, cell_types={"E": 0.5, "PV": 0.5})
+    cfg = cfg.emitter(family="adex2comp", adex_decay="exp")
+    for ct in ("E", "PV"):
+        cfg = cfg.cell_params({"cell_type": ct}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+    cfg = cfg.mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+    cfg = cfg.connections(
+        name="ee", source={"cell_type": "E"}, target={"cell_type": "E"},
+        mechanism="AMPA", weight=0.4, probability=1.0, delay_ms=1.0,
+    )
+    model = jf.construct(cfg)
+    sig = model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.5, seed=0, axial_source_mode="i_ax_solved"))
+    view = to_jnwb(sig)
+    units = jnwb_series_units(view)
+    assert units["V_m"] == "mV"
+    assert units["V_d"] == "mV"
+    assert units["I_ax_solved"] == "pA"
+    assert units["I_reset"] == "pA"
+    assert units["sources"] == "pA"
+
+    @dataclass
+    class _Trial:
+        trial_id: str
+        condition_label: str
+        success: bool
+        signals: object
+
+    @dataclass
+    class _Batch:
+        batch_id: str
+        metadata: dict
+        results: tuple
+
+    batch = _Batch(
+        batch_id="b-adex2comp",
+        metadata={"protocol": "omission_smoke"},
+        results=(
+            _Trial("t0", "std", True, sig),
+            _Trial("t1", "omit", True, sig),
+        ),
+    )
+    trials = to_jnwb_trials(batch)
+    assert trials.batch_id == "b-adex2comp"
+    assert trials.metadata == {"protocol": "omission_smoke"}
+    assert trials.stack("I_ax_solved").shape == (2, 10, 6)
+

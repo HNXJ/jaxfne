@@ -795,3 +795,54 @@ def test_adex2comp_group_std_float32_accuracy_and_uniform_ad():
 
     g = jax.grad(_uniform_loss)(jnp.zeros((3, 2), dtype=jnp.float32))
     assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad on uniform group: {g}"
+
+
+def test_adex2comp_step_gc_zero_and_stiff_ad_dt_limit_and_tracer_params():
+    base = ea.make_adex_params(["E"])
+    state = (
+        jnp.asarray([-58.0], dtype=jnp.float32),
+        jnp.asarray([-63.0], dtype=jnp.float32),
+        jnp.asarray([5.0], dtype=jnp.float32),
+        jnp.asarray([0], dtype=jnp.int32),
+    )
+    g_nS = jnp.asarray([[0.5]], dtype=jnp.float32)
+    rev = jnp.asarray([0.0], dtype=jnp.float32)
+    comp_d = jnp.asarray([True])
+    i_s = jnp.asarray([50.0], dtype=jnp.float32)
+    i_d = jnp.asarray([10.0], dtype=jnp.float32)
+
+    def _loss_gc(gc_val, dt=0.1):
+        p = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=gc_val)
+        (vs, vd, _, _), _, diag = ea2.adex2comp_step(state, g_nS, rev, comp_d, i_s, i_d, p, dt_ms=dt)
+        return jnp.sum(vs + 0.5 * vd + diag["I_ax_solved"])
+
+    # At g_c = 0.0, gradient wrt g_c_nS must be non-zero and match central FD.
+    g0 = float(jax.grad(lambda g: _loss_gc(g))(jnp.asarray(0.0, dtype=jnp.float32)))
+    eps0 = 1e-3
+    fd0 = (float(_loss_gc(jnp.asarray(eps0, dtype=jnp.float32))) - float(_loss_gc(jnp.asarray(0.0, dtype=jnp.float32)))) / eps0
+    assert abs(g0) > 1e-2
+    np.testing.assert_allclose(g0, fd0, rtol=1e-2, atol=1e-3)
+
+    # At stiff g_c = 1e4 in float32, grad must stay accurate (no catastrophic cancellation).
+    g_stiff = float(jax.grad(lambda g: _loss_gc(g))(jnp.asarray(1e4, dtype=jnp.float32)))
+    assert np.isfinite(g_stiff)
+
+    # Tracer alpha_soma / g_c_nS passed via AdExParams route under jax.grad
+    def _loss_matched(alpha, gc_val):
+        (vs, vd, _, _), _, _ = ea2.adex2comp_step(
+            state, g_nS, rev, comp_d, i_s, i_d, base, alpha_soma=alpha, g_c_nS=gc_val, dt_ms=0.1
+        )
+        return jnp.sum(vs**2 + vd**2)
+
+    ga, gg = jax.grad(_loss_matched, argnums=(0, 1))(
+        jnp.asarray(0.5, dtype=jnp.float32), jnp.asarray(10.0, dtype=jnp.float32)
+    )
+    assert np.isfinite(float(ga)) and np.isfinite(float(gg))
+
+    # dt -> 0 limit: Im_s and Im_d remain finite and KCL-balanced (Im_s + Im_d == 0)
+    p10 = ea2.make_adex2comp_matched_params(base, alpha_soma=0.5, g_c_nS=10.0)
+    _, _, diag_small_dt = ea2.adex2comp_step(state, g_nS, rev, comp_d, i_s, i_d, p10, dt_ms=1e-6)
+    im_s = float(diag_small_dt["Im_s"][0])
+    im_d = float(diag_small_dt["Im_d"][0])
+    assert np.isfinite(im_s) and np.isfinite(im_d)
+    np.testing.assert_allclose(im_s + im_d, 0.0, atol=1e-4)

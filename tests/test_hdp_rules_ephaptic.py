@@ -952,3 +952,16 @@ def test_ephaptic_rule_params_preserves_float64_under_x64():
         assert rp["weight"].dtype == jnp.float64
     finally:
         jax.config.update("jax_enable_x64", prev)
+
+
+def test_ephaptic_rule_params_tracer_ad_wrt_alpha_and_v_rest():
+    pos = np.array([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], dtype=np.float32)
+    kern = ephaptic_kernel(pos, sigma=15.0, cutoff=20.0)
+    v = jnp.asarray([-60.0, -55.0], dtype=jnp.float32)
+
+    def _loss(alpha, v_rest):
+        rp = ephaptic_rule_params(kern, alpha=alpha, v_rest=v_rest)
+        return jnp.sum(ephaptic_field(v, src=rp["src"], dst=rp["dst"], weight=rp["weight"], alpha=rp["alpha"], v_rest=rp["v_rest"]) ** 2)
+
+    ga, gv = jax.grad(_loss, argnums=(0, 1))(jnp.asarray(0.1, dtype=jnp.float32), jnp.asarray(-65.0, dtype=jnp.float32))
+    assert np.isfinite(float(ga)) and np.isfinite(float(gv)) and abs(float(ga)) > 0.0 and abs(float(gv)) > 0.0

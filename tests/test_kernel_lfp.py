@@ -259,3 +259,17 @@ def test_coherence_limited_lfp_power_non_pow2_matches_direct_patch_sum():
         lfp_p = np.asarray(kernel_lfp(spikes[:, sel], kernels[sel]))
         ref += np.abs(np.fft.rfft(lfp_p, axis=0)) ** 2
     np.testing.assert_allclose(got, ref, rtol=2e-4, atol=1e-5 * ref.max())
+
+
+def test_coherence_empty_refusal_and_zero_spectrum_grad():
+    import jax
+    import jax.numpy as jnp
+
+    with pytest.raises(ValueError, match="non-empty"):
+        coherence_patches(np.zeros((0, 2)), 10.0)
+
+    spikes = jnp.zeros((16, 2), dtype=jnp.float32)
+    kernels = jnp.ones((2, 2, 4), dtype=jnp.float32)
+    pos = np.asarray([[0.0, 0.0], [100.0, 0.0]])
+    g = jax.grad(lambda s: jnp.sum(coherence_limited_lfp_power(s, kernels, pos, 20.0)))(spikes)
+    assert np.all(np.isfinite(np.asarray(g))) and np.all(np.asarray(g) == 0.0)

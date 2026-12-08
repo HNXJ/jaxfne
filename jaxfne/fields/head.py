@@ -47,12 +47,22 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     return q @ (z - z.mean())
 
 
+def _host_bool(cond_arr: jax.Array) -> bool | None:
+    """Return bool(cond_arr) if concrete, else None when inside a JAX trace."""
+    if isinstance(cond_arr, jax.core.Tracer):
+        return None
+    return bool(cond_arr)
+
+
 def _validate_dendrite_length(dendrite_length: Any, n: int, dtype: Any) -> jax.Array:
     """Validate scalar or ``[N]`` finite dendrite length vector."""
     length = jnp.asarray(dendrite_length, dtype=dtype)
     if length.ndim == 0:
         length = jnp.full((n,), length)
-    if length.shape != (n,) or not bool(jnp.all(jnp.isfinite(length))):
+    if length.shape != (n,):
+        raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
+    fin = _host_bool(jnp.all(jnp.isfinite(length)))
+    if fin is False:
         raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
     return length
 
@@ -136,11 +146,30 @@ def line_source_lfp(
     rho = jnp.maximum(r_xy, min_distance)[None, :]
     z = pos[:, axis][None, :]
     zc = jnp.asarray(contact_depths, dtype=pos.dtype).reshape(-1, 1)
-    soma = 1.0 / jnp.sqrt(rho**2 + (z - zc) ** 2)
-    closed = length == 0
-    safe = jnp.where(closed, 1.0, length)[None, :]
-    line = (jnp.arcsinh((z + safe - zc) / rho) - jnp.arcsinh((z - zc) / rho)) / safe
-    kernel = jnp.where(closed[None, :], 0.0, soma - line) / (4 * jnp.pi * conductivity)
+    dz = z - zc
+    r0 = jnp.sqrt(rho**2 + dz**2)
+    soma = 1.0 / r0
+    len_2d = length[None, :]
+    small_ratio = jnp.abs(len_2d) < 0.5 * r0
+    _gl_u = jnp.asarray([
+        -0.93246951420315202781, -0.66120938646626451366, -0.23861918608319690863,
+         0.23861918608319690863,  0.66120938646626451366,  0.93246951420315202781,
+    ], dtype=pos.dtype)
+    _gl_w = jnp.asarray([
+        0.17132449237917034504, 0.36076157304813860757, 0.46791393457269104739,
+        0.46791393457269104739, 0.36076157304813860757, 0.17132449237917034504,
+    ], dtype=pos.dtype) * 0.5
+    t_gl = (0.5 * (_gl_u + 1.0))[:, None, None]
+    w_gl = _gl_w[:, None, None]
+    s_gl = t_gl * len_2d[None, :, :]
+    r_gl = jnp.sqrt(rho[None, :, :] ** 2 + (dz[None, :, :] + s_gl) ** 2)
+    integrand = (2.0 * dz[None, :, :] * t_gl + len_2d[None, :, :] * (t_gl**2)) / (
+        r0[None, :, :] * r_gl * (r0[None, :, :] + r_gl)
+    )
+    small_kernel = len_2d * jnp.sum(w_gl * integrand, axis=0)
+    safe_len = jnp.where(small_ratio, 1.0, len_2d)
+    line = (jnp.arcsinh((dz + safe_len) / rho) - jnp.arcsinh(dz / rho)) / safe_len
+    kernel = jnp.where(small_ratio, small_kernel, soma - line) / (4 * jnp.pi * conductivity)
     return q @ kernel.T
 
 
@@ -245,7 +274,10 @@ def _check_dipoles(dipole_pos: jax.Array, dipole_ori: jax.Array) -> tuple[jax.Ar
     pos, ori = jnp.asarray(dipole_pos), jnp.asarray(dipole_ori)
     if pos.ndim != 2 or pos.shape[1] != 3 or ori.shape != pos.shape:
         raise ValueError(f"dipole_pos and dipole_ori must both be [M, 3], got {pos.shape} and {ori.shape}")
-    if not bool(jnp.all(jnp.isfinite(pos)) and jnp.all(jnp.isfinite(ori))):
+    if pos.shape[0] == 0:
+        raise ValueError("dipole_pos and dipole_ori must be non-empty")
+    fin = _host_bool(jnp.all(jnp.isfinite(pos)) & jnp.all(jnp.isfinite(ori)))
+    if fin is False:
         raise ValueError("dipole_pos and dipole_ori must be finite")
     return pos, ori
 
@@ -263,10 +295,14 @@ def meg_sphere_leadfield(
     rs, ns = jnp.asarray(sensor_pos), jnp.asarray(sensor_ori)
     if rs.ndim != 2 or rs.shape[1] != 3 or ns.shape != rs.shape:
         raise ValueError(f"sensor_pos and sensor_ori must both be [S, 3], got {rs.shape} and {ns.shape}")
-    if not bool(jnp.all(jnp.isfinite(rs)) and jnp.all(jnp.isfinite(ns))):
+    if rs.shape[0] == 0:
+        raise ValueError("sensor_pos and sensor_ori must be non-empty")
+    fin = _host_bool(jnp.all(jnp.isfinite(rs)) & jnp.all(jnp.isfinite(ns)))
+    if fin is False:
         raise ValueError("sensor_pos and sensor_ori must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
-    if float(jnp.min(jnp.linalg.norm(rs, axis=1))) <= float(jnp.max(jnp.linalg.norm(r0, axis=1))):
+    enclosed = _host_bool(jnp.min(jnp.linalg.norm(rs, axis=1)) <= jnp.max(jnp.linalg.norm(r0, axis=1)))
+    if enclosed is True:
         raise ValueError("every sensor must lie farther from the centre than every dipole")
 
     def one(r0_m, q_m):
@@ -274,7 +310,7 @@ def meg_sphere_leadfield(
         a = jnp.linalg.norm(a_vec, axis=1)
         r = jnp.linalg.norm(rs, axis=1)
         adotr = jnp.sum(a_vec * rs, axis=1)
-        f = a * (r * a + r**2 - rs @ r0_m)
+        f = a * (r * a + adotr)
         grad_f = (a**2 / r + adotr / a + 2 * a + 2 * r)[:, None] * rs - (a + 2 * r + adotr / a)[:, None] * r0_m
         qxr0 = jnp.cross(q_m, r0_m)
         b = MU0 / (4 * jnp.pi * f[:, None] ** 2) * (f[:, None] * qxr0 - (rs @ qxr0)[:, None] * grad_f)
@@ -307,14 +343,19 @@ def eeg_sphere_leadfield(
     re = jnp.asarray(electrode_pos)
     if re.ndim != 2 or re.shape[1] != 3:
         raise ValueError(f"electrode_pos must be [E, 3], got {re.shape}")
-    if not bool(jnp.all(jnp.isfinite(re))):
+    if re.shape[0] == 0:
+        raise ValueError("electrode_pos must be non-empty")
+    fin_re = _host_bool(jnp.all(jnp.isfinite(re)))
+    if fin_re is False:
         raise ValueError("electrode_pos must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
     radii = jnp.linalg.norm(re, axis=1)
-    big_r = float(jnp.mean(radii))
-    if float(jnp.max(jnp.abs(radii - big_r))) > 1e-3 * big_r:
+    big_r = jnp.mean(radii)
+    if _host_bool(jnp.min(radii) <= 0.0) is True:
+        raise ValueError("electrode sphere radius must be > 0")
+    if _host_bool(jnp.max(jnp.abs(radii - big_r)) > 1e-3 * big_r) is True:
         raise ValueError("electrodes must lie on one sphere centred at the origin")
-    if float(jnp.max(jnp.linalg.norm(r0, axis=1))) >= big_r:
+    if _host_bool(jnp.max(jnp.linalg.norm(r0, axis=1)) >= big_r) is True:
         raise ValueError("every dipole must lie inside the electrode sphere")
 
     def one(r0_m, q_m):

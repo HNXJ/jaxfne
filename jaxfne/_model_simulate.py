@@ -2669,6 +2669,7 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         "network": static["network"],
         "receptors": list(static["receptor_names"]),
         "rules": [name for name, _ in static["rules"]],
+        "V_m_unit": "mV",
         # The route records no sources and no field; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
     }
@@ -3039,9 +3040,16 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
         "receptors": list(static["receptor_names"]),
         "rules": [name for name, _, _ in static["rules"]],
         "neuron_metadata": static.get("neuron_metadata"),
+        "V_m_unit": "mV",
+        "V_d_unit": "mV",
+        "I_ax_solved_unit": "pA",
+        "I_ax_raw_unit": "pA",
+        "I_ax_active_unit": "pA",
+        "I_reset_unit": "pA",
         "not_recorded": ["field"] if sources is not None else ["sources", "field"],
     }
     if axial_mode is not None:
+        metadata["sources_unit"] = "pA"
         metadata["source_contract"] = {
             "mode": axial_mode,
             "units": "pA",

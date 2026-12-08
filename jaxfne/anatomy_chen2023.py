@@ -83,6 +83,8 @@ def chen2023_area_composition(
     include_chc_in_pv: bool = False,
 ) -> dict[str, float]:
     """Return normalized neuronal cell-type fractions (summing to 1.0) for `area`."""
+    if area in CHEN2023_CONFLICT_7A_AREAS:
+        raise ValueError(f"Area {area!r} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)")
     if area not in CHEN2023_AREA_NEURONAL_COMPOSITIONS:
         raise KeyError(f"Unknown Chen 2023 area {area!r}; available={list_chen2023_areas()}")
     raw = dict(CHEN2023_AREA_NEURONAL_COMPOSITIONS[area])
@@ -100,6 +102,8 @@ def chen2023_area_composition(
 
 def chen2023_smd_sst_pv_ratios(area: str) -> dict[str, float | None]:
     """Return provisional n=1 S/M/D SST/PVALB ratios (M is None in agranular areas)."""
+    if area in CHEN2023_CONFLICT_7A_AREAS:
+        raise ValueError(f"Area {area!r} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)")
     if area not in CHEN2023_PROVISIONAL_SMD_SST_PV:
         raise KeyError(f"Unknown Chen 2023 area {area!r}")
     return dict(CHEN2023_PROVISIONAL_SMD_SST_PV[area])
@@ -276,6 +280,15 @@ CHEN2023_DERIVED_LAYER_COMPOSITIONS_6L: dict[str, dict[str, dict[str, float] | N
 }
 
 _LAYER_ORDER_6L = ("L1", "L2", "L3", "L4", "L5", "L6")
+CHEN2023_CONFLICT_7A_AREAS: tuple[str, ...] = ("Opt", "PF", "PFG", "PG")
+CHEN2023_PARTIAL_COVERAGE: dict[str, float] = {"V4": 0.40677429087371764}
+CHEN2023_UNCERTAINTY_METADATA: dict[str, object] = {
+    "between_animal_status": "UNKNOWN_OPEN84",
+    "n1_vs_n3_pearson_r": 0.951869417678697,
+    "n1_vs_n3_rmse_sst_pv": 0.05116699613710589,
+    "n1_vs_n3_mae_sst_pv": 0.03810609036678505,
+    "counting_ci95_median_half_width_6l": 0.06650992409876538,
+}
 _UNCONSTRAINED_BY_ANATOMY = [
     "connectivity",
     "synaptic_weights",
@@ -287,6 +300,8 @@ _UNCONSTRAINED_BY_ANATOMY = [
 
 def chen2023_present_layers(area: str) -> list[str]:
     """Return ordered present cortical layers for a canonical Chen 2023 area (L4 absent in F1/F2/F7)."""
+    if area in CHEN2023_CONFLICT_7A_AREAS:
+        raise ValueError(f"Area {area!r} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)")
     if area not in CHEN2023_LAYER_PROPORTIONS_6L:
         raise KeyError(f"Unknown Chen 2023 area {area!r}")
     props = CHEN2023_LAYER_PROPORTIONS_6L[area]
@@ -314,6 +329,8 @@ def chen2023_layer_cell_types(
     four_class: bool = True,
 ) -> dict[str, dict[str, float]]:
     """Return per-present-layer cell-type fractions for a Chen 2023 area."""
+    if area in CHEN2023_CONFLICT_7A_AREAS:
+        raise ValueError(f"Area {area!r} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)")
     if area not in CHEN2023_DERIVED_LAYER_COMPOSITIONS_6L:
         raise KeyError(f"Unknown Chen 2023 area {area!r}")
     comp_6l = CHEN2023_DERIVED_LAYER_COMPOSITIONS_6L[area]
@@ -377,6 +394,8 @@ def build_macaque_laminar_column(
             "doi": PROVENANCE["doi"],
             "area": area,
             "agranular": "L4" not in present,
+            "coverage_ratio": CHEN2023_PARTIAL_COVERAGE.get(area, 1.0),
+            "between_animal_status": "UNKNOWN_OPEN84",
             "n_animals_laminar": 1,
             "provisional": True,
             "unconstrained_by_anatomy": list(_UNCONSTRAINED_BY_ANATOMY),
@@ -447,8 +466,141 @@ def build_macaque_multi_area_columns(
             "doi": PROVENANCE["doi"],
             "areas": area_list,
             "per_area_agranular": per_area_agranular,
+            "coverage_ratios": {a: CHEN2023_PARTIAL_COVERAGE.get(a, 1.0) for a in area_list},
+            "between_animal_status": "UNKNOWN_OPEN84",
             "n_animals_laminar": 1,
             "provisional": True,
             "unconstrained_by_anatomy": list(_UNCONSTRAINED_BY_ANATOMY),
         }
     )
+
+
+CHEN2023_AGRANULAR_AREAS: frozenset[str] = frozenset({"F1", "F2", "F7"})
+
+CHEN2023_PRESET_HIERARCHIES: dict[str, tuple[str, ...]] = {
+    "visual_ventral_2area": ("V1", "V4"),
+    "visual_dorsal_3area": ("V1", "V2", "MT"),
+    "omission_core_4area": ("V1", "V2", "V4", "8Ad"),
+    "visual_prefrontal_5area": ("V1", "V2", "V4", "LIPd", "46d"),
+}
+
+
+def _largest_remainder_counts(fractions: Mapping[str, float], total: int) -> dict[str, int]:
+    """Allocate integer counts summing to ``total`` by Hamilton largest-remainder."""
+    keys = list(fractions.keys())
+    raw = {k: float(fractions[k]) * total for k in keys}
+    counts = {k: int(raw[k] // 1) for k in keys}
+    rem = total - sum(counts.values())
+    if rem > 0:
+        order = sorted(keys, key=lambda k: (raw[k] - counts[k], fractions[k]), reverse=True)
+        for k in order[:rem]:
+            counts[k] += 1
+    return counts
+
+
+def chen2023_population_spec(
+    area: str,
+    total_neurons: int,
+    *,
+    schema: Literal["full", "e_pv_sst_vip_other", "e_pv_sst"] = "e_pv_sst_vip_other",
+    include_chc_in_pv: bool = False,
+) -> dict[str, Any]:
+    """Return deterministic integer population counts and provenance for a Chen 2023 area."""
+    if isinstance(total_neurons, bool) or not isinstance(total_neurons, int) or total_neurons < 1:
+        raise ValueError(f"total_neurons must be a positive int >= 1, got {total_neurons!r}")
+    fractions = chen2023_area_composition(area, schema=schema, include_chc_in_pv=include_chc_in_pv)
+    counts = _largest_remainder_counts(fractions, total_neurons)
+    return {
+        "area": area,
+        "total_neurons": total_neurons,
+        "schema": schema,
+        "include_chc_in_pv": bool(include_chc_in_pv),
+        "fractions": fractions,
+        "counts": counts,
+        "is_agranular": area in CHEN2023_AGRANULAR_AREAS,
+        "smd_sst_pv_ratios": chen2023_smd_sst_pv_ratios(area),
+        "provenance": dict(PROVENANCE),
+    }
+
+
+def chen2023_macaque_configuration(
+    area: str,
+    *,
+    total_neurons: int = 200,
+    emitter: str = "adex2comp",
+    alpha_soma: float = 0.5,
+    g_c_nS: float = 10.0,
+    seed: int = 0,
+    include_connections: bool = True,
+) -> Any:
+    """Build a constructible ``Configuration`` for a Chen 2023 macaque area.
+
+    Maps Chen 2023 ``SST`` to ``ADEX_CELL_TYPE_DEFAULTS['SOM']`` and folds
+    ``Other_I`` into ``VIP`` so all fractions remain normalized over ``E``,
+    ``PV``, ``SOM``, ``VIP``.
+    """
+    from .builders import Configuration
+
+    if emitter not in ("adex", "adex2comp"):
+        raise ValueError(f"emitter must be 'adex' or 'adex2comp', got {emitter!r}")
+    spec = chen2023_population_spec(area, total_neurons, schema="e_pv_sst_vip_other")
+    f = spec["fractions"]
+    mapped = {
+        "E": float(f["E"]),
+        "PV": float(f["PV"]),
+        "SOM": float(f["SST"]),
+        "VIP": float(f["VIP"]) + float(f["Other_I"]),
+    }
+    norm = sum(mapped.values())
+    mapped = {k: v / norm for k, v in mapped.items()}
+    cfg = Configuration()
+    cfg = cfg.network(name=f"chen2023_{area}", n=total_neurons, cell_types=mapped)
+    cfg = cfg.emitter(family=emitter, adex_decay="exp")
+    cfg = cfg.runtime(seed=seed)
+    if emitter == "adex2comp":
+        cfg = cfg.cell_params({"cell_type": "E"}, {"alpha_soma": alpha_soma, "g_c_nS": g_c_nS})
+        for ct in ("PV", "SOM", "VIP"):
+            cfg = cfg.cell_params({"cell_type": ct}, {"alpha_soma": 1.0, "g_c_nS": 0.0})
+    if include_connections:
+        cfg = cfg.mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+        cfg = cfg.mechanisms(name="GABAa", kind="receptor", params={"tau_ms": 10.0, "reversal_mV": -70.0})
+        ee_kw: dict[str, Any] = {
+            "name": "ee", "source": {"cell_type": "E"}, "target": {"cell_type": "E"},
+            "mechanism": "AMPA", "weight": 0.25, "probability": 0.1, "delay_ms": 1.0,
+        }
+        ei_kw: dict[str, Any] = {
+            "name": "epv", "source": {"cell_type": "E"}, "target": {"cell_type": "PV"},
+            "mechanism": "AMPA", "weight": 0.3, "probability": 0.2, "delay_ms": 1.0,
+        }
+        pv_kw: dict[str, Any] = {
+            "name": "pve", "source": {"cell_type": "PV"}, "target": {"cell_type": "E"},
+            "mechanism": "GABAa", "weight": 0.4, "probability": 0.2, "delay_ms": 1.0,
+        }
+        som_kw: dict[str, Any] = {
+            "name": "some", "source": {"cell_type": "SOM"}, "target": {"cell_type": "E"},
+            "mechanism": "GABAa", "weight": 0.3, "probability": 0.2, "delay_ms": 1.0,
+        }
+        if emitter == "adex2comp":
+            som_kw["target_compartment"] = "dendrite"
+        cfg = cfg.connections(**ee_kw).connections(**ei_kw).connections(**pv_kw).connections(**som_kw)
+    return cfg
+
+
+def chen2023_hierarchy_specs(
+    preset_or_areas: str | Sequence[str],
+    *,
+    total_neurons_per_area: int = 200,
+) -> list[dict[str, Any]]:
+    """Return ordered per-area population specs for a preset hierarchy or sequence of areas."""
+    if isinstance(preset_or_areas, str):
+        if preset_or_areas not in CHEN2023_PRESET_HIERARCHIES:
+            raise KeyError(
+                f"Unknown preset hierarchy {preset_or_areas!r}; "
+                f"available={sorted(CHEN2023_PRESET_HIERARCHIES)}"
+            )
+        areas = CHEN2023_PRESET_HIERARCHIES[preset_or_areas]
+    else:
+        areas = tuple(preset_or_areas)
+        if not areas:
+            raise ValueError("areas sequence must not be empty")
+    return [chen2023_population_spec(a, total_neurons_per_area) for a in areas]

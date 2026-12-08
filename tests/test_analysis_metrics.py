@@ -1394,5 +1394,37 @@ def test_spectrolaminar_psd_jax_preserves_float64_under_x64():
         freqs = jnp.asarray([10.0, 20.0], dtype=jnp.float64)
         psd = spectrolaminar_psd_jax(lfp, fs=1000.0, freqs=freqs)
         assert psd.dtype == jnp.float64
+        psd_default_freqs = spectrolaminar_psd_jax(lfp, fs=1000.0)
+        assert psd_default_freqs.dtype == jnp.float64
     finally:
         jax.config.update("jax_enable_x64", prev)
+
+
+def test_bandpower_zero_grad_and_spectral_edge_guards():
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.analysis.spectral import aperiodic_spectral_peak, bandpower_jax, fit_aperiodic, ref42_lfp
+
+    freqs = jnp.asarray([10.0, 20.0, 30.0], dtype=jnp.float32)
+    # Zero PSD must yield zero grad (not 1e12 spike)
+    g_zero = jax.grad(lambda p: jnp.sum(bandpower_jax(p, freqs, jnp.asarray([10.0, 30.0]))))(
+        jnp.zeros((3, 2), dtype=jnp.float32)
+    )
+    assert np.all(np.asarray(g_zero) == 0.0)
+    # Empty band must yield zero grad
+    g_empty = jax.grad(lambda p: jnp.sum(bandpower_jax(p, freqs, jnp.asarray([100.0, 120.0]))))(
+        jnp.ones((3, 2), dtype=jnp.float32)
+    )
+    assert np.all(np.asarray(g_empty) == 0.0)
+
+    # Fewer than 3 bins in fit_aperiodic / aperiodic_spectral_peak must raise ValueError
+    with pytest.raises(ValueError, match="at least 3"):
+        fit_aperiodic(np.asarray([10.0, 20.0]), np.asarray([1.0, 0.5]), np.asarray([True, True]))
+    with pytest.raises(ValueError, match="at least 3"):
+        aperiodic_spectral_peak(
+            np.asarray([10.0, 25.0]), np.asarray([1.0, 2.0]),
+            fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=20.0, band_hi_hz=80.0,
+        )
+    # Non-positive lfp_sigma_ms in ref42_lfp must raise ValueError
+    with pytest.raises(ValueError, match="lfp_sigma_ms"):
+        ref42_lfp(np.zeros((100, 3)), 0.01, drop_s=0.1, keep_s=0.5, lfp_sigma_ms=0.0)

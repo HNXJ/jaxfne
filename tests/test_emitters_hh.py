@@ -409,3 +409,18 @@ def test_hh_rate_coeffs_ad_and_float32_near_singularities():
     bm64 = 4.0 * np.exp(-(np.asarray(v32, dtype=np.float64) + 65.0) / 18.0)
     m64 = am64 / (am64 + bm64)
     np.testing.assert_allclose(np.asarray(m32), m64, rtol=1e-6, atol=0.0)
+
+
+def test_exp_euler_gate_small_dt_over_tau_float32_accuracy():
+    """``_exp_euler_gate`` preserves float32 accuracy at tiny dt/tau via expm1."""
+    from jaxfne.emitters_hh import _exp_euler_gate
+
+    x0 = jnp.asarray(0.2, dtype=jnp.float32)
+    dt = jnp.asarray(1e-5, dtype=jnp.float32)
+    alpha = jnp.asarray(0.7, dtype=jnp.float32)
+    beta = jnp.asarray(0.3, dtype=jnp.float32)
+    got = float(_exp_euler_gate(x0, dt, alpha, beta))
+    tau64 = 1.0 / (0.7 + 0.3)
+    x_inf64 = 0.7 * tau64
+    want64 = 0.2 + (x_inf64 - 0.2) * (-np.expm1(-1e-5 / tau64))
+    np.testing.assert_allclose(got, want64, rtol=1e-6, atol=1e-10)

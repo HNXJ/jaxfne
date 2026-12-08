@@ -80,7 +80,11 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
             "pre and post must have equal length, got %s vs %s"
             % (tuple(pre_idx.shape), tuple(post_idx.shape))
         )
+    if pre_idx.size == 0:
+        raise ValueError("pre and post must be non-empty")
     if smooth_k is not None:
+        if isinstance(smooth_k, bool):
+            raise ValueError("smooth_k must be a positive int, not bool")
         k = int(smooth_k)
         if k < 1 or k != smooth_k:
             raise ValueError("smooth_k must be a positive int, got %r" % (smooth_k,))
@@ -100,9 +104,10 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     pre_ss = (pv ** 2).sum(axis=-2)
     post_ss = (qv ** 2).sum(axis=-2)
     num = (pv * qv).sum(axis=-2)
-    prod = pre_ss * post_ss
-    safe_prod = jnp.where(prod > 0.0, prod, jnp.asarray(1.0, dtype=prod.dtype))
-    den = jnp.where(prod > 0.0, jnp.sqrt(safe_prod), jnp.asarray(0.0, dtype=prod.dtype)) + 1e-6
+    active_ss = (pre_ss > 0.0) & (post_ss > 0.0)
+    safe_pre = jnp.where(active_ss, pre_ss, jnp.asarray(1.0, dtype=pre_ss.dtype))
+    safe_post = jnp.where(active_ss, post_ss, jnp.asarray(1.0, dtype=post_ss.dtype))
+    den = jnp.where(active_ss, jnp.sqrt(safe_pre) * jnp.sqrt(safe_post), jnp.asarray(0.0, dtype=pre_ss.dtype)) + 1e-6
     corr = (num / den) ** 2
     if corr.ndim == 2:
         undefined = undefined_raw.any(axis=0)
@@ -110,13 +115,15 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     else:
         undefined = undefined_raw
 
+    valid = ~undefined
     if smooth_k is not None:
         taps = jnp.arange(-k, k + 1, dtype=corr.dtype)
         weights = jnp.exp(-(taps**2) / (2.0 * (k / 2.0) ** 2))
         weights = weights / weights.sum()
-        corr = jnp.convolve(jnp.pad(corr, k, mode="edge"), weights, mode="valid")
-
-    valid = ~undefined
+        v_mask = valid.astype(corr.dtype)
+        num_c = jnp.convolve(jnp.pad(jnp.where(valid, corr, jnp.asarray(0.0, dtype=corr.dtype)), k, mode="edge"), weights, mode="valid")
+        den_c = jnp.convolve(jnp.pad(v_mask, k, mode="edge"), weights, mode="valid")
+        corr = jnp.where(den_c > 0.0, num_c / jnp.maximum(den_c, jnp.asarray(1e-12, dtype=corr.dtype)), corr)
     n_valid = jnp.maximum(jnp.sum(valid.astype(corr.dtype)), jnp.asarray(1.0, dtype=corr.dtype))
     corr_mean = jnp.sum(jnp.where(valid, corr, jnp.asarray(0.0, dtype=corr.dtype))) / n_valid
     diff = jnp.where(valid, corr - corr_mean, jnp.asarray(0.0, dtype=corr.dtype))
@@ -270,7 +277,7 @@ def gsdr_mcdp_transform(
 
     def init(params: Any) -> tuple[GSDRMCDPState, Any]:
         inner_state = inner_optimizer.init(params)
-        return GSDRMCDPState(step=0, a=float(a_init), a_proposed=float(a_init)), inner_state
+        return GSDRMCDPState(step=0, best_param=params, a=float(a_init), a_proposed=float(a_init)), inner_state
 
     def _broadcast_mcdp(template: Any, mcdp: Any) -> Any:
         factors = jnp.asarray(mcdp)
@@ -360,10 +367,16 @@ def gsdr_mcdp_transform(
             new_best_loss = loss if improves else gsdr_state.best_loss
             new_best_param = params if improves else gsdr_state.best_param
             stagnant = 0 if improves else gsdr_state.stagnant + 1
-            deselect = (not finite) or (
-                finite
-                and float(loss) > float(gsdr_state.best_loss) * float(deselection_threshold)
-            )
+            best_l = float(gsdr_state.best_loss)
+            loss_f = float(loss)
+            thresh = float(deselection_threshold)
+            if best_l > 0.0:
+                exceeded = loss_f > best_l * thresh
+            elif best_l < 0.0:
+                exceeded = loss_f > best_l / thresh
+            else:
+                exceeded = loss_f > 0.0
+            deselect = (not finite) or (finite and exceeded)
             should_reset = deselect or stagnant >= n_stagnant
             if should_reset:
                 combined = jax.tree_util.tree_map(

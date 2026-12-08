@@ -8,7 +8,3 @@ Each line has its todo row, named in the line.
 ## 0.5.13 (Paper/Mac-blocked)
 
 - O-FIG05 equivalence-gate fig05 frozen PNG stale after disclosed noise-stream change (865e74bb, 2026-09-24); CI Linux informational; G-0 arXiv proceeds under Linux-CI qualification (2026-12-06 D-G0-2) while darwin re-freeze remains open | agent; blocked on Mac access | since 2026-11-15 | closes when `tests/test_equivalence_gate_v20260815.py` passes on darwin after re-freeze (T-FIG05, T-MAC)
-
-## Staged transfer (`11H` — closed `2026-12-07` -> `HNXJ/jomission@dev@6746c22`)
-
-`O-1..O-9` transferred to `HNXJ/jomission@dev@6746c22:artifacts/JAXFNE_STACK_TRANSFER_2026-12-01.md`.

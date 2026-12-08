@@ -2082,3 +2082,18 @@ def test_lif_step_tau_rp_zero_finite_and_grad_finite():
 
     g = jax.grad(_loss)(tau_zero)
     assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad for tau_rp_ms=0: {g}"
+
+
+def test_lif_refractory_trace_grad_wrt_eta_rp_at_zero():
+    """``_refractory_trace`` preserves exact non-zero AD gradient wrt ``eta_rp_mV`` at 0."""
+    import jax
+    from jaxfne.emitters_lif import _refractory_trace
+
+    has = jnp.asarray([True], dtype=bool)
+    t_ms = jnp.asarray([3.0], dtype=jnp.float32)
+    t_last = jnp.asarray([1.0], dtype=jnp.float32)
+    tau_rp = jnp.asarray([5.0], dtype=jnp.float32)
+
+    g = float(jax.grad(lambda eta: jnp.sum(_refractory_trace(has, t_ms, t_last, eta, tau_rp)))(jnp.asarray([0.0], dtype=jnp.float32))[0])
+    expected = float(np.exp(-2.0 / 5.0))
+    np.testing.assert_allclose(g, expected, rtol=1e-5)

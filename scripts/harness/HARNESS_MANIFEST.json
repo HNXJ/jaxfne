@@ -7,7 +7,7 @@
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
-      "sha256": "0feef1f3b6eb0399a3aaf226dc5a53e8a1c022b8def8c9c6fcd5592167b6daa3"
+      "sha256": "247bee39e25bc8a6b8ec21a52b00bdbb583d2c9ba47ef7d5af728766d899efe6"
     },
     "canonical_skills": {
       "jaxfne-audit": "53f245b9f8adb2d9f761f22d04cc0db72791b8790eb46f361473eb7b8bf16b82",

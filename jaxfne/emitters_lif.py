@@ -261,7 +261,7 @@ def _grouped_first_r(raw, group_of, visit, n_rounds):
 
 def _refractory_trace(has, t_ms, t_last, eta_rp_mV, tau_rp_ms):
     """After-hyperpolarization refractory trace ``R`` safe at ``tau_rp_ms == 0`` and under AD."""
-    active_rp = has & (tau_rp_ms > 0.0) & (eta_rp_mV != 0.0)
+    active_rp = has & (tau_rp_ms > 0.0)
     safe_tau_rp = jnp.where(tau_rp_ms > 0.0, tau_rp_ms, 1.0)
     safe_dt_rp = jnp.where(active_rp, t_ms - t_last, 0.0)
     return jnp.where(active_rp, eta_rp_mV * jnp.exp(-safe_dt_rp / safe_tau_rp), 0.0)

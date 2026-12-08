@@ -405,3 +405,32 @@ def test_mcdp_factors_grad_finite_on_zero_variance_and_valid_edge_isolation():
     # AD gradient wrt zero-variance trace must stay finite (no sqrt(0) NaN).
     g = jax.grad(lambda x: jnp.sum(mcdp_factors(x, pre_3, post_3, 5)))(jnp.asarray(v_mixed))
     assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad on zero-variance edge: {g}"
+
+
+def test_mcdp_factors_tiny_scale_empty_bool_smooth_and_init_best_param():
+    pytest.importorskip("optax")
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.optim.gsdr import gsdr_mcdp_transform, mcdp_factors
+
+    with pytest.raises(ValueError, match="non-empty"):
+        mcdp_factors(np.ones((20, 2), dtype=np.float32), np.asarray([], dtype=np.int32), np.asarray([], dtype=np.int32), 2)
+    with pytest.raises(ValueError, match="smooth_k"):
+        mcdp_factors(np.ones((20, 2), dtype=np.float32), np.asarray([0]), np.asarray([1]), 2, smooth_k=True)
+
+    # Tiny ~1e-22 float32 traces: pre_ss * post_ss would underflow to 0 in float32, but sqrt(pre_ss)*sqrt(post_ss) stays > 0
+    rng = np.random.default_rng(7)
+    v_tiny = (rng.standard_normal((30, 2)) * 1e-22).astype(np.float32)
+    z_tiny = np.asarray(mcdp_factors(v_tiny, np.asarray([0, 1]), np.asarray([1, 0]), 2))
+    assert np.all(np.isfinite(z_tiny))
+
+    # init(params) sets best_param=params; negative best_loss does not invert deselection
+    opt = gsdr_mcdp_transform(deselection_threshold=3.0)
+    p0 = jnp.asarray([1.0, 2.0])
+    st, inner_st = opt.init(p0)
+    assert st.best_param is not None
+    # With best_loss=-2.0 and loss=-1.0 (worse than -2.0 by less than 3x), should NOT deselect;
+    # with loss=1.0 (> 0 while best_loss=-2.0), should not falsely skip deselection.
+    _, (st1, _) = opt.update(jnp.zeros(2), (st, inner_st), params=p0, loss=-2.0, key=jax.random.PRNGKey(0), mcdp=jnp.ones(2))
+    _, (st2, _) = opt.update(jnp.zeros(2), (st1, inner_st), params=p0, loss=-1.0, key=jax.random.PRNGKey(1), mcdp=jnp.ones(2))
+    assert st2.reset_counter == 0

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2793 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2809 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -933,12 +933,21 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `unsupported spectral window {...}; expected 'rectangular' or 'hann'` |
+| `ValueError` | `fit_aperiodic requires at least 3 finite positive-frequency bins, got {...}` |
+| `ValueError` | `lfp_sigma_ms must be finite and > 0, got {...}` |
 
 **`jaxfne/anatomy_chen2023.py`**
 
 | Class | Message |
 |---|---|
+| `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
 | `ValueError` | `Unknown schema {...}` |
+| `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
+| `ValueError` | `Area {...} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)` |
+| `ValueError` | `areas must not be empty` |
+| `ValueError` | `total_neurons must be a positive int >= 1, got {...}` |
+| `ValueError` | `emitter must be 'adex' or 'adex2comp', got {...}` |
+| `ValueError` | `areas sequence must not be empty` |
 
 **`jaxfne/augment.py`**
 
@@ -1872,6 +1881,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `source [T, N] and positions [N, 3] required, got {...} and {...}` |
 | `ValueError` | `axis must be 0, 1 or 2, got {...}` |
 | `ValueError` | `dendrite_length must be a finite scalar or [{...}], got shape {...}` |
+| `ValueError` | `dendrite_length must be a finite scalar or [{...}], got shape {...}` |
 | `ValueError` | `signals carry no sources; simulate with record_sources=True` |
 | `ValueError` | `model must carry params['positions'] (a constructed jaxfne Model)` |
 | `ValueError` | `signals.sources must be [T, N], got {...}` |
@@ -1890,13 +1900,17 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `in_phase must be [{...}], got {...}` |
 | `ValueError` | `need n >= 1 and radius_m > 0` |
 | `ValueError` | `dipole_pos and dipole_ori must both be [M, 3], got {...} and {...}` |
+| `ValueError` | `dipole_pos and dipole_ori must be non-empty` |
 | `ValueError` | `dipole_pos and dipole_ori must be finite` |
 | `ValueError` | `sensor_pos and sensor_ori must both be [S, 3], got {...} and {...}` |
+| `ValueError` | `sensor_pos and sensor_ori must be non-empty` |
 | `ValueError` | `sensor_pos and sensor_ori must be finite` |
 | `ValueError` | `every sensor must lie farther from the centre than every dipole` |
 | `ValueError` | `conductivity_s_per_m must be finite and > 0, got {...}` |
 | `ValueError` | `electrode_pos must be [E, 3], got {...}` |
+| `ValueError` | `electrode_pos must be non-empty` |
 | `ValueError` | `electrode_pos must be finite` |
+| `ValueError` | `electrode sphere radius must be > 0` |
 | `ValueError` | `electrodes must lie on one sphere centred at the origin` |
 | `ValueError` | `every dipole must lie inside the electrode sphere` |
 | `ValueError` | `modality must be 'meg' or 'eeg', got {...}` |
@@ -1924,6 +1938,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `contact_depths_um must be a non-empty finite array` |
 | `ValueError` | `radii_um must be a non-empty finite array of non-negative distances` |
 | `ValueError` | `positions_um must be [n_sources, 2], got shape {...}` |
+| `ValueError` | `positions_um must be non-empty` |
 | `ValueError` | `positions_um, spike_counts columns and kernels must count the same sources` |
 
 **`jaxfne/fields/probes.py`**
@@ -2466,7 +2481,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
 | `ValueError` | `{...} declares weight_sharing={...}; the current-based (izhikevich) route has no shared-weight consu` |
 | `ValueError` | `{...} declares local_inhibition={...}; the current-based (izhikevich) route has no intra-step fixed-` |
-| `ValueError` | `{...} declares target_compartment={...}; compartmental routing is realized on emitter family 'adex2c` |
 | `ValueError` | `tensor resolves to emitter 'lif'; the PCL LIF route is built by construct_neuronal_tensor, not this ` |
 | `ValueError` | `tensor resolves to emitter 'adex'; the conductance route is built by neuronal_tensor_to_adex_configu` |
 | `ValueError` | `tensor resolves to emitter 'adex2comp'; the two-compartment conductance route is built by neuronal_t` |
@@ -2537,6 +2551,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `pre and post must be non-empty` |
+| `ValueError` | `smooth_k must be a positive int, not bool` |
 | `ValueError` | `step_gsdr_transform: unknown hyperparameter(s) {...}; this kernel reads only ['eta']` |
 | `ValueError` | `GSDR-MCDP transform requires explicit PRNG key` |
 

@@ -307,6 +307,8 @@ def coherence_patches(positions_um: np.ndarray, coherence_radius_um: float) -> n
     xy = np.asarray(positions_um, dtype=float)
     if xy.ndim != 2 or xy.shape[1] != 2:
         raise ValueError(f"positions_um must be [n_sources, 2], got shape {xy.shape}")
+    if xy.shape[0] == 0:
+        raise ValueError("positions_um must be non-empty")
     lo = xy.min(axis=0)
     n_bins = np.maximum(1, np.ceil((xy.max(axis=0) - lo) / (2.0 * r))).astype(int)
     ij = np.minimum(np.floor((xy - lo) / (2.0 * r)).astype(int), n_bins - 1)
@@ -336,4 +338,5 @@ def coherence_limited_lfp_power(spike_counts: jax.Array, kernels: jax.Array, pos
     sh = s[:, :, None] * jnp.transpose(h, (2, 0, 1))            # [F, C, P]
     phi_f = jax.vmap(lambda sh_f: jax.ops.segment_sum(sh_f, patch_j, num_segments=n_patches))(sh)
     phi = jnp.fft.irfft(phi_f, n=n, axis=0)[:t]                 # [T, Q, P]
-    return jnp.sum(jnp.abs(jnp.fft.rfft(phi, axis=0)) ** 2, axis=1)
+    spec = jnp.fft.rfft(phi, axis=0)
+    return jnp.sum(spec.real**2 + spec.imag**2, axis=1)
