@@ -40,7 +40,7 @@ $$C_{s,i}\frac{dV_{s,i}}{dt} = g_{L,s,i}(E_{L,s,i} - V_{s,i}) + I_{\mathrm{exp},
 $$\tau_{w,i}\frac{dw_i}{dt} = a_i(V_{s,i} - E_{L,s,i}) - w_i,$$
 $$C_{d,i}\frac{dV_{d,i}}{dt} = g_{L,d,i}(E_{L,d,i} - V_{d,i}) + I_{\mathrm{syn},d,i} + I_{\mathrm{ext},d,i} + g_{c,i}(V_{s,i} - V_{d,i}),$$
 where:
-- $I_{\mathrm{exp},i}(V_s) = 0$ if $\Delta_{T,i} = 0$ (exact conductance-LIF limit), else $g_{L,s,i}\Delta_{T,i}\exp\!\bigl(\min((V_s - V_{T,i})/\Delta_{T,i}, 20.0)\bigr)$ (`_EXP_ARG_MAX = 20.0`, `jaxfne/emitters_adex.py:34,265-270`).
+- $I_{\mathrm{exp},i}(V_s) = 0$ if $\Delta_{T,i} = 0$ (exact conductance-LIF limit), else $g_{L,\mathrm{exp},i}\Delta_{T,i}\exp\!\bigl(\min((V_s - V_{T,i})/\Delta_{T,i}, 20.0)\bigr)$ (`_EXP_ARG_MAX = 20.0`, `jaxfne/emitters_adex.py:34`, `jaxfne/emitters_adex2comp.py:419`). In `matched_partition` (`make_adex2comp_matched_params`), $g_{L,\mathrm{exp},i} = g_{L,\mathrm{base},i} = g_{L,s,i} + g_{L,d,i}$ so the $g_c \to \infty$ isopotential limit matches point-AdEx for any $\alpha_{\mathrm{soma}} \in (0, 1]$; in `explicit_compartment` (`make_adex2comp_explicit_params`), `gL_exp_nS` defaults to $g_{L,s,i} + g_{L,d,i}$ or accepts an explicit finite value $\ge 0$ (e.g. $g_{L,s,i}$ for somatic-only exponential scaling).
 - $I_{\mathrm{syn},c,i} = \sum_{r=0}^{R-1} g_{i,c,r}(E_{\mathrm{rev},r} - V_{c,i})$, with receptor decay $g_{i,c,r} \leftarrow \gamma_r g_{i,c,r} + \Delta g_{i,c,r}$ where $\gamma_r = e^{-\Delta t/\tau_r}$ (`decay="exp"`) or $1 - \Delta t/\tau_r$ (`decay="euler"`).
 - **Spike, reset, and refractory contract (preserving `adex_step`):**
   - Threshold: $V_{\mathrm{thr},i} = V_{\mathrm{peak},i}$ if finite, else $V_{T,i} + 5\Delta_{T,i}$ (`jaxfne/emitters_adex.py:258-260`).
@@ -63,9 +63,9 @@ with right-hand sides $b_s = C_s V_s^n + \Delta t(g_{L,s} E_{L,s} + S_s + I_{\ma
 
 **Stability qualification (D2):** The linear leak + synaptic + axial $2\times 2$ substep is unconditionally A-stable ($\det > 0$ for all $g_c, G_s, G_d \ge 0$). Complete nonlinear integrator stability still depends on explicit $I_{\mathrm{exp}}(V_s)$, explicit adaptation $w$ ($\Delta t < 2\tau_w$), spike reset, and receptor decay (`decay="euler"` requires $\Delta t < \tau_r$; `decay="exp"` is unconditionally stable).
 
-**Matched limit & explicit parameterization (Qualifications A & C):** `make_adex2comp_matched_params` partitions $(C_{\mathrm{base}}, g_{L,\mathrm{base}})$ by $\alpha_{\mathrm{soma}} \in (0, 1]$ so $C_{\mathrm{eff}} = C_s + C_d = C_{\mathrm{base}}$ and $g_{L,\mathrm{eff}} = g_{L,s} + g_{L,d} = g_{L,\mathrm{base}}$ as $g_c \to \infty$. `make_adex2comp_explicit_params` requires all five compartment parameters explicitly with no silent defaults; `illustrative_adex2comp_defaults()` is example-only.
+**Matched limit & explicit parameterization (Qualifications A & C):** `make_adex2comp_matched_params` partitions $(C_{\mathrm{base}}, g_{L,\mathrm{base}})$ by $\alpha_{\mathrm{soma}} \in (0, 1]$ while preserving $g_{L,\mathrm{exp}} = g_{L,\mathrm{base}}$, so $C_{\mathrm{eff}} = C_s + C_d = C_{\mathrm{base}}$, $g_{L,\mathrm{eff}} = g_{L,s} + g_{L,d} = g_{L,\mathrm{base}}$, and $I_{\mathrm{exp}}$ match point-AdEx as $g_c \to \infty$. `make_adex2comp_explicit_params` requires all five compartment parameters explicitly with no silent defaults (`gL_exp_nS` defaults to $g_{L,s} + g_{L,d}$ or explicit $\ge 0$); `illustrative_adex2comp_defaults()` is example-only.
 
-**Physical source & spike/reset accounting (Qualification B):** `adex2comp_step` separates `I_ax_solved` (exact KCL-conserving solved axial current), `I_ax_raw` (post-reset), `I_ax_active` (excluding spike/refractory clamp), and `I_reset_pA = C_s (V_reset - V_s^+) / \Delta t`, without silently redefining `Signals.sources`.
+**Physical source & spike/reset accounting (Qualification B & OCMA L4):** `adex2comp_step` computes `I_ax_solved` via cancellation-free algebraic identities (`jaxfne/emitters_adex2comp.py:427-478`, avoiding `g_c * (V_d - V_s)` subtractive cancellation at stiff $g_c$) and separates `I_ax_solved` (exact KCL-conserving solved axial current), `I_ax_raw` (post-reset), `I_ax_active` (excluding spike/refractory clamp), and `I_reset_pA = C_s (V_reset - V_s^+) / \Delta t`, without silently redefining `Signals.sources`.
 
 ### 3.5 Optional Tier 1 Extension: Active Dendritic $\mathrm{Ca}^{2+}$ / bAP (Naud & Sprekeler 2018)
 Staged for Phase 2 unless owner ruling `D1` requests bundled delivery:
@@ -81,14 +81,10 @@ where $\sigma(z) = (1 + e^{-z})^{-1}$ and $K_{\mathrm{bAP}}$ is a somatic spike-
 - Implement in new modules `jaxfne/emitters_adex2comp.py` and `jaxfne/_construct_adex2comp.py`, preserving `"adex"` (`jaxfne/emitters_adex.py`, `jaxfne/_construct_adex.py`) bit-for-bit.
 - Update `artifacts/assurance/api_contracts/public_surface_contract_v0413.json` additively only during implementation.
 
-### 4.2 `AdEx2CompParams` & Literature Defaults
-`AdEx2CompParams(NamedTuple)` extends the `11` fields of `AdExParams` (`jaxfne/emitters_adex.py:66-80`) with `4` dendritic/coupling fields:
-- `Cd_pF > 0` (finite real, non-bool), `gLd_nS > 0` (finite real, non-bool), `ELd_mV` (finite real, non-bool), `gc_nS >= 0` (finite real, non-bool).
-
-Default table (`ADEX2COMP_CELL_TYPE_DEFAULTS`):
-- **Somatic parameters (`E`, `PV`, `SOM`, `VIP`):** identical to `ADEX_CELL_TYPE_DEFAULTS` (`jaxfne/emitters_adex.py:37-58`; Tahvili, Vinck & di Volo 2026 Table 1; Prönneke et al. 2015 Table 1).
-- **Interneurons (`PV`, `SOM`, `VIP`):** `gc_nS = 0.0` (closed-field point reduction; `Cd_pF = C_pF`, `gLd_nS = gL_nS`, `ELd_mV = EL_mV` inert when `gc_nS = 0.0`).
-- **Excitatory (`E`) baseline (tagged `"calibrated_proxy"` until per-area calibration):** `Cd_pF = 200.0`, `gLd_nS = 10.0`, `ELd_mV = -65.0`, `gc_nS = 10.0` (symmetric 1:1 soma–dendrite passive baseline, $\tau_m = 20\,\mathrm{ms}$, $\lambda$-coupling ratio $g_c / (g_{L,d} + g_c) = 0.5$, overridable per `(area, layer, cell_type)` via `cell_params()` / `NeuronType.emitter_params`).
+### 4.2 `AdEx2CompParams` & Explicit Compartment Parameterization
+`AdEx2CompParams(NamedTuple)` holds `18` fields (`jaxfne/emitters_adex2comp.py:57-79`): `Cs_pF`, `Cd_pF`, `gLs_nS`, `gLd_nS`, `ELs_mV`, `ELd_mV`, `gc_nS`, `gL_exp_nS`, `VT_mV`, `Delta_mV`, `Vreset_mV`, `tauw_ms`, `a_nS`, `b_pA`, `Tref_ms`, `Vpeak_mV`, `labels`, `parameterization_mode` (`"matched_partition"` or `"explicit_compartment"`).
+- Scientific configurations (`Configuration.cell_params()`, `NeuronType.emitter_params`) require explicit compartment parameters per cell type (`alpha_soma`, `g_c_nS` or `Cs_pF`, `Cd_pF`, `gLs_nS`, `gLd_nS`, `gc_nS`, optional `ELs_mV`, `ELd_mV`, `gL_exp_nS`) with no silent defaults; `illustrative_adex2comp_defaults()` is non-canonical example-only.
+- Somatic AdEx base parameters (`VT_mV`, `Delta_mV`, `Vreset_mV`, `tauw_ms`, `a_nS`, `b_pA`, `Tref_ms`, `Vpeak_mV`) inherit from `ADEX_CELL_TYPE_DEFAULTS` (`jaxfne/emitters_adex.py:37-58`) unless overridden.
 
 ### 4.3 Compartmental Routing (`target_compartment`)
 - Add optional `target_compartment: Literal["soma", "dendrite"] | None = None` to `InterConnection` (`jaxfne/neuronal_tensor.py:590`), `AreaConnection` (`:881`), `Configuration.connections()` (`jaxfne/_config.py:1042`), and `Simulation.poisson_drive` entries.
