@@ -66,6 +66,7 @@ Textbook-like sources: the methods jaxfne implements and the work it builds on.
 |---|---|
 | Clopath, C., Büsing, L., Vasilaki, E., & Gerstner, W. (2010). Connectivity reflects coding: a model of voltage-based STDP with homeostasis. *Nature Neuroscience* 13(3), 344-352. [doi:10.1038/nn.2479](https://doi.org/10.1038/nn.2479) | Voltage-based STDP with homeostasis; a comparator for the pair-trace STDP and HDP rules, which implement neither |
 | Arkhipov, A., et al. (2018). Visual physiology of the layer 4 cortical circuit in silico. *PLOS Computational Biology* 14(11), e1006535. [doi:10.1371/journal.pcbi.1006535](https://doi.org/10.1371/journal.pcbi.1006535) | Biophysically detailed layer 4 model; a scale comparator |
+| Chen, A., et al. (2023). Single-cell spatial transcriptome reveals cell-type organization in the macaque cortex. *Cell* 186(17), 3726-3743. [doi:10.1016/j.cell.2023.06.009](https://doi.org/10.1016/j.cell.2023.06.009) | Macaque cortical cell-type composition constraints (CC BY 4.0); `jaxfne.anatomy_chen2023` |
 
 ### Background: simulators and model languages
 
