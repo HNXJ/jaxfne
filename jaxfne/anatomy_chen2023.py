@@ -13,7 +13,8 @@ NOT constrain synaptic weights, compartment targeting, or dipole geometry.
 
 from __future__ import annotations
 
-from typing import Literal, Sequence
+from collections.abc import Mapping
+from typing import Any, Literal, Sequence
 
 PROVENANCE: dict[str, object] = {
     "citation": "Chen et al., Cell 186(17):3726-3743 (2023)",
