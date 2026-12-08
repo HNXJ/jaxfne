@@ -1,12 +1,12 @@
 # `AdEx2Comp` Phase B Qualification & Closure Receipt
 
-- **Status:** `phase_b_closure_qualified_isolated_branch`
-- **Branch:** `_temp_adex2comp_phase_a` (Phase A base `db690e40ed9d711db8f0458b5a89bb02d0b42cba`; Phase B initial `ddeca0a9ecc6cb43f9caa02c694d196cf9504ae8`; `dev` baseline `f2c535506ab75f845984e6860ba7460be7e79452`)
+- **Status:** `canonical_dev_integrated`
+- **Canonical Fast-Forward SHA:** `3153d973b49503f512409839d6431c306ce12f90` on `dev` (from `f2c535506ab75f845984e6860ba7460be7e79452`; Phase A `db690e40ed9d711db8f0458b5a89bb02d0b42cba`; Phase B initial `ddeca0a9ecc6cb43f9caa02c694d196cf9504ae8`)
 - **Canonical runtime coordination:** Supersedes `/mnt/d/repos/_work/_temp_jaxfne_adex2comp` (`_temp_cl1_adex2comp@c572d5b757e073af628f590f73fae6a4616697fc`). One canonical runtime serves `jomission` (`CL1-T2`) and `OCMA-1` with zero duplicate implementations.
 
-## 1. OCMA Stiff-Coupling Cancellation Audit & Canonical Repair
+## 1. OCMA Stiff-Coupling Cancellation Audit & Canonical Repair (L4 Verified Downstream Contribution)
 
-OCMA's cross-project numerical audit of `db690e40` identified `float32` subtractive cancellation in `I_ax_solved = g_c * (Vd_solved - Vs_solved)` at stiff $g_c$. JaxFNE integrated the cancellation-free algebraic identities into `adex2comp_step` (`jaxfne/emitters_adex2comp.py`) and verified against `float64` at $g_c = 10^6\,\mathrm{nS}$ ($C_s=C_d=200\,\mathrm{pF}, g_{L,s}=g_{L,d}=10\,\mathrm{nS}, g=[5.0, 2.0]\,\mathrm{nS}, E_{\mathrm{rev}}=[0.0, -70.0]\,\mathrm{mV}, \Delta t=0.1\,\mathrm{ms}$):
+OCMA's cross-project numerical audit of `db690e40` identified `float32` subtractive cancellation in `I_ax_solved = g_c * (Vd_solved - Vs_solved)` at stiff $g_c$. JaxFNE integrated the cancellation-free algebraic identities into `adex2comp_step` (`jaxfne/emitters_adex2comp.py`) and verified against `float64` at $g_c = 10^6\,\mathrm{nS}$ ($C_s=C_d=200\,\mathrm{pF}, g_{L,s}=g_{L,d}=10\,\mathrm{nS}, g=[5.0, 2.0]\,\mathrm{nS}, E_{\mathrm{rev}}=[0.0, -70.0]\,\mathrm{mV}, \Delta t=0.1\,\mathrm{ms}$; error cuts: `4,727×` active, `16,104×` refractory, `411×` spike):
 
 | Regime ($g_c = 10^6\,\mathrm{nS}$) | Naive `f32` Abs Err (pA) | Naive `f32` Rel Err | Cancellation-Free `f32` Abs Err (pA) | Cancellation-Free `f32` Rel Err |
 |---|---:|---:|---:|---:|
@@ -58,5 +58,6 @@ On identical `CL1-T2` inputs ($N=400$, $8,000$ edges, $T=1.0\,\mathrm{s}$, $\Del
 - `tests/test_adex2comp_route.py`: `10 passed` on CPU and `10 passed` on GPU (`f32`, `x64`, OCMA).
 - `tests/test_consumption_gate_055.py` + 4 hash-pin suites: `275 passed` (duplicate `AreaConnection.target_compartment` removed).
 - `tests/test_artifacts_tree_degree.py`: `3 passed` (`artifacts/programme/design/plans` reduced to 7 folders, 7 files `<= 7`; frozen G-0 publication exemptions documented); `check_record_integrity.py --check`: `303/303 pinned, violations=0`.
-- Final-SHA `scripts/run_test_gate.py broad`: executed on clean `HEAD` commit (`0 failed`).
-- Preserved holds: 0 edits to `emitters_adex.py`, `__init__.py`, `public_surface.py`, `PREREG_P3.md`, `record_hashes.json`; `G-0`, `v0.5.14`, Paper #4, `main`, `dev@f2c53550`, publication, Tier 2 scientific execution hold, and no Ca²⁺/bAP expansion.
+- Final-SHA `scripts/run_test_gate.py broad` at `3153d973b49503f512409839d6431c306ce12f90`: **`9,003 passed, 53 skipped, 0 failed`**, `11/11` replication lanes `PASS`.
+- Remaining qualifications: consumer parity at $N=400, T=1\,\mathrm{s}$ (not exhaustive full-network equivalence); near-zero axial current explicit coverage not established; tree-degree exemptions accepted narrowly for two frozen publication directories only; extracellular source KCL consistency does not establish biological source adequacy; release readiness separate from `dev` integration.
+- Preserved holds: 0 edits to `emitters_adex.py`, `__init__.py`, `public_surface.py`, `PREREG_P3.md`, `record_hashes.json`; `G-0`, `v0.5.14`, Paper #4, `main`, publication, Tier 2 scientific execution hold, and no Ca²⁺/bAP expansion.

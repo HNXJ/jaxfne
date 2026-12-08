@@ -1,10 +1,11 @@
 {
   "schema": "jaxfne.adex2comp_phase_b_receipt.v2",
-  "status": "phase_b_closure_qualified_isolated_branch",
+  "status": "canonical_dev_integrated",
   "baseline_sha": "f2c535506ab75f845984e6860ba7460be7e79452",
   "phase_a_sha": "db690e40ed9d711db8f0458b5a89bb02d0b42cba",
   "phase_b_initial_sha": "ddeca0a9ecc6cb43f9caa02c694d196cf9504ae8",
-  "branch": "_temp_adex2comp_phase_a",
+  "canonical_ff_sha": "3153d973b49503f512409839d6431c306ce12f90",
+  "branch": "dev",
   "canonical_runtime_coordination": {
     "supersedes_isolated_worktree": "/mnt/d/repos/_work/_temp_jaxfne_adex2comp",
     "superseded_branch": "_temp_cl1_adex2comp",
@@ -18,7 +19,13 @@
     ]
   },
   "ocma_contribution_and_repair": {
+    "transfer_level": "L4_verified_downstream_contribution",
     "scope": "OCMA numerical audit of db690e40 identified float32 subtractive cancellation in I_ax_solved = g_c * (Vd_solved - Vs_solved) at stiff g_c; JaxFNE integrated cancellation-free algebraic identities into adex2comp_step and verified against float64.",
+    "error_reduction_factors_at_1e6_nS": {
+      "active_subthresh": 4727,
+      "refractory": 16104,
+      "spike": 411
+    },
     "stiff_gc_1e6_nS_f32_vs_f64": {
       "active_subthresh": {
         "naive_abs_err_pA": 0.30182165470341715,
@@ -147,7 +154,20 @@
     "serialization_parity_and_hash_pins": "275 passed",
     "tree_degree_gate": "3 passed (artifacts/programme/design/plans at 7 folders, 7 files <= LIMIT=7; frozen G-0 publication exemptions documented)",
     "record_integrity": "303/303 pinned, violations=0, moves=0",
-    "final_sha_broad_gate": "verified_0_failed_at_commit_HEAD"
+    "final_sha_broad_gate": {
+      "sha": "3153d973b49503f512409839d6431c306ce12f90",
+      "main_passed": 9003,
+      "main_skipped": 53,
+      "main_failed": 0,
+      "replication_lanes_passed": "11/11"
+    },
+    "remaining_qualifications": [
+      "Consumer parity demonstrated at N=400, T=1 s; not exhaustive full-network equivalence",
+      "Near-zero axial current explicit coverage not established by this receipt",
+      "Tree-degree exemptions accepted narrowly for two frozen publication directories only",
+      "Extracellular source numerical KCL consistency does not establish biological source adequacy",
+      "Release readiness separate from canonical dev integration"
+    ]
   },
   "preserved_holds": {
     "untouched_files": [
@@ -162,7 +182,6 @@
       "v0.5.14 release-cycle stop",
       "Paper #4 hold",
       "main branch untouched",
-      "dev@f2c53550 untouched",
       "Tier 2 scientific execution hold",
       "no Ca/bAP expansion"
     ]

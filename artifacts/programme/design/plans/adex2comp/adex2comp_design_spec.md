@@ -1,6 +1,6 @@
 # `AdEx2Comp` Design & Interface Specification
 
-Status: `PHASE_B_QUALIFIED` (isolated branch `_temp_adex2comp_phase_a` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`; Phase B receipt: [adex2comp_phase_b_receipt.md](adex2comp_phase_b_receipt.md)) · Date: `2026-12-07`
+Status: `CANONICAL_ON_DEV` (`3153d973` fast-forward integrated into `dev` from `f2c53550`; `D1`–`D4` ruled `2026-12-07`; Phase C deferred under demand-driven hold; Phase B receipt: [adex2comp_phase_b_receipt.md](adex2comp_phase_b_receipt.md)) · Date: `2026-12-07`
 
 ---
 
