@@ -441,6 +441,55 @@ def test_to_jnwb_vectorized_spike_times_multispike_and_adex2comp_fields():
     np.testing.assert_array_equal(view.q, q)
 
 
+    trials = to_jnwb_trials(batch)
+    assert trials.batch_id == "b-adex2comp"
+    assert trials.metadata == {"protocol": "omission_smoke"}
+    assert trials.stack("I_ax_solved").shape == (2, 10, 6)
+
+
+def test_to_jnwb_declares_physical_units_for_adex2comp_and_q():
+    n, u = 6, 2
+    sig = Signals(
+        time_ms=np.arange(n, dtype=np.float64) * 0.5,
+        V_m=np.zeros((n, u), dtype=np.float32),
+        spikes=np.zeros((n, u), dtype=np.int64),
+        sources=np.ones((n, u), dtype=np.float32),
+        field=None,
+        metadata={
+            "dt_ms": 0.5,
+            "emitter_family": "adex2comp",
+            "axial_source_mode": "i_ax_solved",
+        },
+        V_d=np.zeros((n, u), dtype=np.float32),
+        I_ax_solved=np.zeros((n, u), dtype=np.float32),
+        I_ax_raw=np.zeros((n, u), dtype=np.float32),
+        I_ax_active=np.zeros((n, u), dtype=np.float32),
+        I_reset=np.zeros((n, u), dtype=np.float32),
+        q=np.zeros((n, u), dtype=np.float32),
+    )
+    view = to_jnwb(sig)
+    assert view.metadata["V_m_unit"] == "mV"
+    assert view.metadata["V_d_unit"] == "mV"
+    assert view.metadata["I_ax_solved_unit"] == "pA"
+    assert view.metadata["I_ax_raw_unit"] == "pA"
+    assert view.metadata["I_ax_active_unit"] == "pA"
+    assert view.metadata["I_reset_unit"] == "pA"
+    assert view.metadata["sources_unit"] == "pA"
+    assert view.metadata["q_unit"] == "dimensionless"
+
+    # Explicit caller unit overrides must be preserved.
+    sig_override = Signals(
+        time_ms=np.arange(n, dtype=np.float64) * 0.5,
+        V_m=np.zeros((n, u), dtype=np.float32),
+        spikes=np.zeros((n, u), dtype=np.int64),
+        sources=None,
+        field=None,
+        metadata={"dt_ms": 0.5, "V_d_unit": "V"},
+        V_d=np.zeros((n, u), dtype=np.float32),
+    )
+    assert to_jnwb(sig_override).metadata["V_d_unit"] == "V"
+
+
 def test_adex2comp_simulation_to_jnwb_units_and_trials_metadata():
     """AdEx2Comp simulation emits physical units, source_contract fallback, and JnwbTrials batch metadata."""
     from dataclasses import dataclass

@@ -188,6 +188,31 @@ def to_jnwb(signals: Any) -> JnwbView:
         spike_times_s = tuple(_array(part) for part in np.split(t_sorted, edges))
 
     field = signals.field
+    sources = _array(signals.sources)
+    V_d = _array(getattr(signals, "V_d", None))
+    I_ax_solved = _array(getattr(signals, "I_ax_solved", None))
+    I_ax_raw = _array(getattr(signals, "I_ax_raw", None))
+    I_ax_active = _array(getattr(signals, "I_ax_active", None))
+    I_reset = _array(getattr(signals, "I_reset", None))
+    q = _array(getattr(signals, "q", None))
+
+    if V_d is not None or metadata.get("emitter_family") == "adex2comp":
+        metadata.setdefault("V_m_unit", "mV")
+    if V_d is not None:
+        metadata.setdefault("V_d_unit", "mV")
+    for name, arr in (
+        ("I_ax_solved", I_ax_solved),
+        ("I_ax_raw", I_ax_raw),
+        ("I_ax_active", I_ax_active),
+        ("I_reset", I_reset),
+    ):
+        if arr is not None:
+            metadata.setdefault(f"{name}_unit", "pA")
+    if sources is not None and metadata.get("axial_source_mode") in ("i_ax_solved", "i_ax_active"):
+        metadata.setdefault("sources_unit", "pA")
+    if q is not None:
+        metadata.setdefault("q_unit", "dimensionless")
+
     return JnwbView(
         fs_hz=1000.0 / dt_ms,
         dt_ms=dt_ms,
@@ -195,7 +220,7 @@ def to_jnwb(signals: Any) -> JnwbView:
         n_steps=n,
         spike_times_s=spike_times_s,
         V_m=V_m,
-        sources=_array(signals.sources),
+        sources=sources,
         lfp_proxy=None if field is None else _array(field.lfp_proxy),
         csd_proxy=None if field is None else _array(field.csd_proxy),
         phi_e_proxy=None if field is None else _array(field.phi_e_proxy),
@@ -205,12 +230,12 @@ def to_jnwb(signals: Any) -> JnwbView:
         representation=metadata.get("representation"),
         neuron_metadata=metadata.get("neuron_metadata"),
         metadata=metadata,
-        V_d=_array(getattr(signals, "V_d", None)),
-        I_ax_solved=_array(getattr(signals, "I_ax_solved", None)),
-        I_ax_raw=_array(getattr(signals, "I_ax_raw", None)),
-        I_ax_active=_array(getattr(signals, "I_ax_active", None)),
-        I_reset=_array(getattr(signals, "I_reset", None)),
-        q=_array(getattr(signals, "q", None)),
+        V_d=V_d,
+        I_ax_solved=I_ax_solved,
+        I_ax_raw=I_ax_raw,
+        I_ax_active=I_ax_active,
+        I_reset=I_reset,
+        q=q,
     )
 
 
@@ -284,7 +309,7 @@ def jnwb_series_units(view: JnwbView) -> dict[str, str]:
     """Return physical or proxy unit strings for each present time-series on ``view``."""
     meta = view.metadata or {}
     units: dict[str, str] = {}
-    for key in ("V_m", "V_d", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset", "sources"):
+    for key in ("V_m", "V_d", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset", "sources", "q"):
         if getattr(view, key, None) is not None:
             unit = meta.get(f"{key}_unit")
             if unit is None and key == "sources" and isinstance(meta.get("source_contract"), Mapping):

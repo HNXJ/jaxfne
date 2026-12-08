@@ -113,12 +113,16 @@ def _save_exp(x):
 
 
 def _x_over_expm1(x):
-    """Smooth ``x / (exp(min(x, 20)) - 1)`` free of 0/0 AD NaNs and float32 cancellation."""
+    """Smooth ``x / (exp(x) - 1)`` free of 0/0 AD NaNs, float32 cancellation, and overflow."""
     small = jnp.abs(x) < 1e-2
-    safe_x = jnp.where(small, 1.0, x)
-    taylor = 1.0 - 0.5 * x + (x * x) / 12.0 - (x * x) ** 2 / 720.0
-    exact = x / (_save_exp(safe_x) - 1.0)
-    return jnp.where(small, taylor, exact)
+    large = x > _SAVE_EXP_MAX
+    safe_x = jnp.where(small | large, 1.0, x)
+    x2 = x * x
+    taylor = 1.0 - 0.5 * x + x2 / 12.0 - (x2 * x2) / 720.0 + (x2 * x2 * x2) / 30240.0
+    exact = x / jnp.expm1(safe_x)
+    x_pos = jnp.maximum(x, _SAVE_EXP_MAX)
+    asymp = x_pos * jnp.exp(-x_pos)
+    return jnp.where(small, taylor, jnp.where(large, asymp, exact))
 
 
 def _hh_rate_coeffs(v):
