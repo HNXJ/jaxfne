@@ -224,10 +224,14 @@ def test_cli_emit_and_check_ontology_graph(tmp_path):
     repl_props = [p["id"] for p in graph["propositions"] if p["id"].startswith("REPL:")]
     assert repl_props
     assert any(r["target"].startswith("REPL:") for r in graph["relations"])
-    assert any(
-        report["statuses"][pid] in ("VERIFIED", "INVALIDATED_BY_CONTRADICTION", "STALE_VERSION")
-        for pid in repl_props
-    )
+    has_ocma = (root.parent / "ocma" / "tools" / "ontology_graph.py").is_file()
+    if has_ocma:
+        assert any(
+            report["statuses"][pid] in ("VERIFIED", "INVALIDATED_BY_CONTRADICTION", "STALE_VERSION")
+            for pid in repl_props
+        )
+    else:
+        assert all(report["statuses"][pid] == "PROJECTED" for pid in repl_props)
 
     chk_res = subprocess.run(
         [sys.executable, str(script), "--check-ontology-graph"],

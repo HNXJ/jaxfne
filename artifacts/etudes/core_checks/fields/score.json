@@ -19,7 +19,7 @@
       "reference": "-phi'' = -2a at interior contacts for phi = a z^2 + b z + c (no conductivity, sigma = 1)"
     },
     "cable_filter_transfer": {
-      "error": 3.474829224359155e-07,
+      "error": 1.1386933140844491e-07,
       "tolerance": 1e-06,
       "pass": true,
       "reference": "exact discrete response of the cascade, |H| = (alpha / |1 - (1-alpha) e^{-j 2 pi f dt}|)^order, alpha = 1 - exp(-dt/tau), at 5, 20, 100 Hz (tau 20 ms, dt 0.5 ms; relative)"
