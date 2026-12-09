@@ -121,3 +121,13 @@ def test_determinism_bit_identical():
     second = simulate_jansen_rit(dt=0.001, n_steps=n_steps, drive=drive, **PARAMS)
     np.testing.assert_array_equal(first["y"], second["y"])
     np.testing.assert_array_equal(first["eeg"], second["eeg"])
+
+
+def test_jansen_rit_sigmoid_extreme_negative_grad_finite():
+    """F4: extreme negative v must not overflow exp(r*(v0-v)) into NaN grad."""
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.emitters_jansen_rit import jansen_rit_sigmoid
+
+    g = float(jax.grad(lambda v: jansen_rit_sigmoid(v, 2.5, 6.0, 0.56))(jnp.float32(-200.0)))
+    assert np.isfinite(g) and g == 0.0

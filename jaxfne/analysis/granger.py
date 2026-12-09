@@ -147,9 +147,11 @@ def granger_spectral(
         S = H @ sigma @ H.conj().T
         s_yy, s_xx = float(S[1, 1].real), float(S[0, 0].real)
         if cond_xx > 0.0 and s_yy > 0.0:
-            gc_xy[i] = math.log(s_yy / max(s_yy - cond_xx * abs(H[1, 0]) ** 2, 1e-300))
+            den_xy = syy * abs(H[1, 1] + (sxy / syy) * H[1, 0]) ** 2
+            gc_xy[i] = math.log1p(cond_xx * abs(H[1, 0]) ** 2 / max(den_xy, 1e-300))
         if cond_yy > 0.0 and s_xx > 0.0:
-            gc_yx[i] = math.log(s_xx / max(s_xx - cond_yy * abs(H[0, 1]) ** 2, 1e-300))
+            den_yx = sxx * abs(H[0, 0] + (sxy / sxx) * H[0, 1]) ** 2
+            gc_yx[i] = math.log1p(cond_yy * abs(H[0, 1]) ** 2 / max(den_yx, 1e-300))
     return {
         "freqs_hz": freqs.copy(),
         "gc_xy": np.maximum(gc_xy, 0.0),

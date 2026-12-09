@@ -840,7 +840,7 @@ def _leadfield_proxy_transform(
     if K != K_lead:
         raise ValueError(f"{param_name} and leadfield K dimension mismatch: {K} vs {K_lead}")
 
-    return source @ leadfield.T
+    return jnp.matmul(source, leadfield.T, precision=jax.lax.Precision.HIGHEST)
 
 
 def eeg_proxy_transform(

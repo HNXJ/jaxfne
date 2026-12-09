@@ -982,3 +982,44 @@ def test_adex_and_adex2comp_compiled_cache_hit_and_parity():
     )
     with pytest.raises(ValueError, match="target_compartment"):
         nt.neuronal_tensor_to_configuration(t_lif, _skip_emitter_resolution=True)
+
+
+def test_adex_and_adex2comp_preserve_neuron_metadata_in_signals():
+    """Cycle 3 P0: adex & adex2comp forward self.static['neuron_metadata'] into Signals.metadata."""
+    for fam in ("adex", "adex2comp"):
+        cfg = (
+            jf.Configuration()
+            .network(name="V1", n=10, cell_types={"E": 0.7, "PV": 0.3})
+            .emitter(family=fam, adex_decay="exp")
+            .runtime(seed=0)
+        )
+        if fam == "adex2comp":
+            cfg = cfg.cell_params({"cell_type": "E"}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+            cfg = cfg.cell_params({"cell_type": "PV"}, {"alpha_soma": 1.0, "g_c_nS": 0.0})
+        m = jf.construct(cfg)
+        sig = m.simulate(jf.Simulation(duration_ms=2.0, dt_ms=0.1))
+        rows = sig.metadata.get("neuron_metadata")
+        assert isinstance(rows, list) and len(rows) == 10
+        assert sig.metadata.get("neuron_metadata_summary") is not None
+        assert sig.get("V_m", cell_type="E").shape == (20, 7)
+
+
+def test_adex2comp_refuses_intra_step_rounds_with_delay_guidance():
+    """Verify intra_step_rounds refusal emits delay_ms guidance."""
+    cfg = (
+        jf.Configuration()
+        .network(name="V1", n=4, cell_types={"E": 1.0})
+        .emitter(family="adex2comp", adex_decay="exp")
+        .connections(
+            name="ee",
+            source={"cell_type": "E"},
+            target={"cell_type": "E"},
+            mechanism="AMPA",
+            weight=0.1,
+            probability=0.5,
+            intra_step_rounds=2,
+        )
+        .runtime(seed=0)
+    )
+    with pytest.raises(ValueError, match="intra_step_rounds"):
+        jf.construct(cfg)

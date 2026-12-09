@@ -445,3 +445,17 @@ def test_sphere_leadfields_jit_grad_and_empty_zero_radius_refusals():
         eeg_sphere_leadfield(np.zeros((0, 3)), pos, ori, conductivity_s_per_m=0.33)
     with pytest.raises(ValueError, match="radius"):
         eeg_sphere_leadfield(np.zeros((3, 3)), pos, ori, conductivity_s_per_m=0.33)
+
+
+def test_cable_filter_sources_grad_and_small_dt_expm1():
+    """F3: cable_filter_sources supports jax.grad and avoids 1-exp(-x) float32 cancellation."""
+    from jaxfne.fields.proxy import cable_filter_sources
+
+    src = jnp.ones((8, 2), dtype=jnp.float32)
+    tau = jnp.asarray([0.05, 0.1], dtype=jnp.float32)
+    g = jax.grad(lambda t: jnp.sum(cable_filter_sources(src, t, dt_ms=1.0)))(tau)
+    assert np.all(np.isfinite(np.asarray(g))) and np.any(np.asarray(g) != 0.0)
+
+    # dt_s / tau_s = 1e-7 / 2.0 = 5e-8 (< float32 eps): 1 - exp(-x) would cancel to 0.0
+    out_small = cable_filter_sources(src, jnp.asarray([2.0, 2.0], dtype=jnp.float32), dt_ms=1e-4)
+    assert np.all(np.asarray(out_small[-1]) > 0.0)

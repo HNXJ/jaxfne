@@ -1428,3 +1428,18 @@ def test_bandpower_zero_grad_and_spectral_edge_guards():
     # Non-positive lfp_sigma_ms in ref42_lfp must raise ValueError
     with pytest.raises(ValueError, match="lfp_sigma_ms"):
         ref42_lfp(np.zeros((100, 3)), 0.01, drop_s=0.1, keep_s=0.5, lfp_sigma_ms=0.0)
+
+
+def test_fleiss_kappa_sparse_raster_cancellation_free():
+    """F10: sparse raster matches exact rational Fleiss kappa without catastrophic cancellation."""
+    # n=100 neurons, n_bins=10000: 1 bin with 2 active neurons, 1 bin with 1 active, rest 0
+    spikes = np.zeros((100, 10000), dtype=float)
+    spikes[:2, 0] = 1.0
+    spikes[0, 1] = 1.0
+    # Exact: sum_active=3, p_1=3/1e6, p_0=1-p_1, disagree[0]=2*98/(100*99), disagree[1]=1*99/(100*99)
+    p1 = 3.0 / 1_000_000.0
+    p0 = 1.0 - p1
+    mean_disagree = ((2.0 * 98.0 + 1.0 * 99.0) / (100.0 * 99.0)) / 10000.0
+    expected = 1.0 - mean_disagree / (p1 * p0)
+    got = fleiss_kappa_binary(spikes, bin_ms=1.0, dt_ms=1.0)
+    np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-14)

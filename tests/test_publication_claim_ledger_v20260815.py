@@ -198,3 +198,75 @@ def test_emit_v2_view_generates_qualified_projection_and_rejects_malformed(ledge
         text=True,
     )
     assert bad_res.returncode == 2
+
+
+def test_cli_emit_and_check_ontology_graph(tmp_path):
+    import pathlib
+    import subprocess
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    script = root / "scripts" / "check_manuscript_claims.py"
+    res = subprocess.run(
+        [sys.executable, str(script), "--emit-ontology-graph"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    payload = json.loads(res.stdout)
+    report = payload["report"]
+    graph = payload["graph"]
+    assert report["ok"] is True
+    assert report["structural_valid"] is True
+    assert report["semantic_truth_certified"] is False
+    assert len(graph["propositions"]) >= 82  # 34 CL-* + 48 AT-*
+    repl_props = [p["id"] for p in graph["propositions"] if p["id"].startswith("REPL:")]
+    assert repl_props
+    assert any(r["target"].startswith("REPL:") for r in graph["relations"])
+    assert any(
+        report["statuses"][pid] in ("VERIFIED", "INVALIDATED_BY_CONTRADICTION", "STALE_VERSION")
+        for pid in repl_props
+    )
+
+    chk_res = subprocess.run(
+        [sys.executable, str(script), "--check-ontology-graph"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert chk_res.returncode == 0, chk_res.stderr
+    chk_payload = json.loads(chk_res.stdout)
+    assert chk_payload["ok"] is True
+
+    bad_ledger = tmp_path / "bad_ontology_ledger.json"
+    bad_ledger.write_text(json.dumps([{"claim_id": "CL-99", "claim": "bad", "evidence_artifacts": ["does/not/exist.py"]}]))
+    bad_chk = subprocess.run(
+        [sys.executable, str(script), "--ledger", str(bad_ledger), "--check-ontology-graph"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert bad_chk.returncode == 1
+
+    # Planted-stale control: overlapping watched_paths invalidates VERIFIED -> STALE_VERSION
+    ocma_og = root.parent / "ocma" / "tools" / "ontology_graph.py"
+    if not ocma_og.is_file():
+        pytest.skip("sibling ocma checkout absent")
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ocma_ontology_graph_test", ocma_og)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("ocma_ontology_graph_test", mod)
+    spec.loader.exec_module(mod)
+
+    g_stale = json.loads(json.dumps(graph))
+    g_stale["propositions"][0]["watched_paths"] = ["jaxfne/emitters_hh.py"]
+    g_stale["version_changes"]["HEAD@test"] = {
+        "base_version": g_stale["propositions"][0]["version"],
+        "changed_paths": ["jaxfne/emitters_hh.py"],
+    }
+    v_map = dict(g_stale["current_versions"])
+    v_map[g_stale["propositions"][0]["id"]] = "HEAD@test"
+    statuses = mod.evaluate_statuses(g_stale, v_map, g_stale["version_changes"])
+    assert statuses[g_stale["propositions"][0]["id"]] == "STALE_VERSION"

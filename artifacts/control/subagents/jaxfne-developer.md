@@ -86,7 +86,7 @@ OPEN_QUESTIONS
 
 - Stage exact paths; never `git add .` / `-A`. Check `git diff --stat`
   after every scripted edit (line-ending rewrites bury small changes).
-- Push with `git push origin dev` (SSH); `gh` CLI auth is broken here.
+- Push with `git push origin dev` (SSH); check `gh auth status` before relying on `gh` (if it fails, use git).
 - Never run bare `git stash pop` — it pops whatever stash is on top,
   including pre-existing unknown-ownership stashes. Pre-existing stashes
   are read-only; leave them listed and untouched.
@@ -97,9 +97,7 @@ OPEN_QUESTIONS
   source text: pass an explicit `seed=` when comparing two specs.
 - Receipts record gate results, so a receipt is legitimately edited after
   the gate it reports — say so explicitly.
-- Shell is PowerShell: no `grep`/`head`/`tail`/unix aliases — use
-  `Select-String`, `Select-Object -First/Last`, or the dedicated file tools.
-  Prefer dedicated tools over bash for file operations entirely.
+- Prefer dedicated file tools over shell commands for file reads and edits.
 
 ## Evolution
 

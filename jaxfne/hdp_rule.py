@@ -190,6 +190,7 @@ def apply_registered_rule_update(
     pre_sp: jax.Array | None,
     rule_name: str,
     plasticity_mask: jax.Array | None = None,
+    dt_ms: float | None = None,
 ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
     """Integrate one registered-rule update; shared by every family kernel.
 
@@ -219,6 +220,7 @@ def apply_registered_rule_update(
         rule_params=rule_params,
         key=key,
         pre_sp=pre_sp,
+        dt_ms=dt_ms,
     )
     upd = rule_step(ctx)
     undeclared = [

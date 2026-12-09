@@ -10,17 +10,9 @@ Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-
 long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and
 `etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
 
-## 0.5.11 (Published `2026-12-03` at `b6af88d5` / PyPI, `main` `f76c9e00`, `100/100` — `task-pbtransfer` decoupled)
+## Published 0.5.x Milestones (closed)
 
-Opened `2026-12-01` after `0.5.10` publication (`3e8af3bb` / PyPI) and Hamm's `O-0511` split ruling; feature scope frozen `2026-12-03` (`D1–D5`), qualified at `RC_SHA = b6af88d5` (tree `a94efeea`), and published `2026-12-03` (`v0.5.11` tag `d145933a`, GitHub Release, `publish.yml` `47231182330` -> PyPI `0.5.11`, PR `#138` -> `main` `f76c9e00`, receipt `artifacts/release/v0_5_11_release_receipt.json`, `current_release_authorities.json` `0.5.11`). Deferred/moved: `task-reviewfu (b),(f)` and `task-filebudget` Cut 2 -> `0.5.13`; `task-pbtransfer` decoupled (`D4`), closed `2026-12-07` (`HNXJ/jomission@dev@6746c22`). Active state: **`0.5.13` published (`64531e43`); `0.5.14` held pending owner authorization.**
-
-## 0.5.12 (Published `2026-12-05` at `9acdebe6` / PyPI `0.5.12`, `main` `c818896c`, `99/100` — `P-056`/`E5-NWB` deferred to `0.5.13`)
-
-Qualified at `RC_SHA = 9acdebe6` (tree `ab15703a`, hosted `release_ci.yml #47485007670 7/7 PASS`, `broad` `9,475` + `caminos` `300`, GPU `20` passed, Neon/Cursor/`research` `ACCEPT`) and published `2026-12-05` (`v0.5.12` tag `1ba1ba41`, GitHub Release, `publish.yml` `#47495478891` -> PyPI `0.5.12`, PR `#140` -> `main` `c818896c`, receipt `artifacts/release/v0_5_12_release_receipt.json`). Owner rulings (`2026-12-05`): `E5-NWB` preserve `pynwb_compat.py` (deprecation assessment -> `0.5.13`), `G4-REC` accept `132 D + 26 HF + 3 HI` as revised `B05` scope reduction (preserving original full-grid coverage requirement), `S2`/`P-056` deferred to `0.5.13` without ratifying proposed `S08` table, PR `#139` (`b7c9db17 -> 3c0d2817`) kept separate.
-
-## 0.5.13 (Published `2026-12-06` UTC at `64531e43` / PyPI `0.5.13`, `main` `688268b6`, `100/100` checklist — `P-056` `BOUNDED`, Herrera transferred to `jomission`)
-
-Canonical plan (`artifacts/programme/design/plans/v0513/campaign_0513_plan.md`, `A–F: 25/20/20/15/10/10 = 100`). Completed `A01–A03`, `B01–B02`, `C01–C02`, `D01–D04`, `E01–E02`, `F01` and published `v0.5.13` (`RC_SHA = 64531e43`, `RC_TREE = 100790a8`, `release_ci.yml #47595404057 7/7 PASS`, `broad` `9,509 passed / 67 skipped / 0 failed`, live CUDA `124 passed / 0 skipped`, tag `v0.5.13` `3ecdf83f`, PR `#141` -> `main` `688268b6`, `publish.yml #47605799002` -> PyPI `0.5.13`, receipt `artifacts/release/v0_5_13_release_receipt.json`). Herrera full-scale `66.5k` experiment transferred & reconciled in `HNXJ/jomission` (`_temp_herrera_transfer_20261205`, `4dd1d101`) without lifting the `jomission` simulation hold. Preserved boundaries: `100/100` denotes release-checklist completion only, `67` CPU skips, tested GPU scope, and `P-056` `BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK` (without claiming deep rhythmic generation is impossible). Open follow-up priorities: `P-056` (`task-t90-p056`) rhythmic discrimination, `G4-REC` full-grid GPU coverage, Herrera 67k circuit replication (`jomission`), and `11C`/`11G` manuscript readiness.
+- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`; `v0.5.14` held pending owner authorization). Receipts: `artifacts/release/v0_5_1{1,2,3}_release_receipt.json`.
 
 - task-t90-p056 [A] (P0; legacy `T-90`, `0.5.13` `A03` — **`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`**, `p056_s08_column_receipt.json`, `v0513/p056_s08_column_study.md`) P-056 kernel-LFP deep-layer power. 2026-12-05 (`jaxfne 0.5.13`): added Pronneke et al. (2015) `VIP` defaults to `ADEX_CELL_TYPE_DEFAULTS`, executed 5-seed `N=4,000` `12 s` 4-class + explicit `L1` Billeh/Hagen column with cellular/anatomical/iSTDP-off/fixed-grown/shuffle controls: apical `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214` (cellular `VIP->SOM` `R_L6` `n=5`, `p_holm = 0.0418`), while `8–25 Hz` prominence (`1.676/1.582`) stays below the 99th-percentile shuffle null (`L5 2.322–2.522` / `L6 2.970–3.336`). Closes when: mechanistic follow-up preregistration for deep rhythmic generation is authorized and scored. Blocked by: none.
 
@@ -112,10 +104,7 @@ Moved by Hamm's rulings (`2026-11-25` for `T-11`/`T-RG`; `2026-12-01` `O-0511` f
 
 ### Owner queue (asked one at a time, in this order)
 
-28. [H] OCMA round 4: re-rule the rater with no reachable second model family on this host. Cause observed
-    2026-11-12: Group Policy sets `ExecutionPolicy=AllSigned` so `cursor-agent.ps1` cannot run; the direct
-    `node.exe index.js` launch gets past that but Cursor refuses `--sandbox` on Windows; agy produced no output.
-    Options: a macOS/Linux host with Cursor; opencode Muse as the second family; defer the round.
+28. [H] OCMA round 4: historical `vwin-pc` Cursor `--sandbox` / `agy` block (`2026-11-12`); on Linux `vlix`, `agy --model gemini-4-neon-high` and `opencode` are available as second model family. Options: a macOS/Linux host with Cursor; opencode Muse / `agy` on `vlix` as second family; defer the round.
 29. [H] task-neuroai-2027 (legacy `T-72`): deadline 2026-11-20 23:59 AoE lapsed; the repo holds no submission receipt (last record a1d12c5b, 2026-11-02: draft built, three owner decisions queued). Closes when: Hamm confirms lapsed or supplies the receipt.
 30. [A] task-retired-names (legacy `T-25`) retired names in dated records: history allowlist (asked in jchat, jynx keeper).
 31. [H] task-aaai27-kit (legacy `EX-29`) Permission to download the AAAI-27 Author Kit (https://aaai.org/authorkit27/; the file size and name are not yet known). Needed for the reproducibility checklist text and the style file for the build gate. Closes when: Hamm's yes or no is recorded here.

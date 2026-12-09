@@ -273,3 +273,14 @@ def test_coherence_empty_refusal_and_zero_spectrum_grad():
     pos = np.asarray([[0.0, 0.0], [100.0, 0.0]])
     g = jax.grad(lambda s: jnp.sum(coherence_limited_lfp_power(s, kernels, pos, 20.0)))(spikes)
     assert np.all(np.isfinite(np.asarray(g))) and np.all(np.asarray(g) == 0.0)
+
+
+def test_line_source_matrix_short_segment_point_source_limit():
+    """F8: L -> 0 limit uses Gauss-Legendre quadrature and avoids arcsinh cancellation."""
+    from jaxfne.fields.kernel_lfp import line_source_matrix
+
+    cell = cable_cell([dict(z0=500.0, z1=500.0 + 1e-12, diam=1.0, n=1, parent=-1)])
+    mat = line_source_matrix(cell, np.asarray([0.0]), radii_um=np.asarray([50.0]), sigma_S_m=0.3, min_distance_um=1.0)
+    r_exact = np.hypot(50.0, 500.0 + 0.5e-12)
+    ref = 1.0 / (4.0 * np.pi * 0.3 * r_exact)
+    np.testing.assert_allclose(mat[0, 0], ref, rtol=1e-13, atol=0.0)

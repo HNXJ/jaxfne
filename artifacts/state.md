@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev@a9b783e6 (PREE+GDSS Cycle 2 `33772212` + post-audit fixes `a9b783e6` verified `2026-12-08`; dashboard `1a231f5e` published to `gh-pages@684d7f7c`; `v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; specific holds on `main`/release/`G-0`/Paper #4/Phase C/Tier 2 preserved) · 2026-12-08
+Stamp: jaxfne@dev@8e601272 (`XFER-10` `_x_over_expm1` & `jnwb>=0.2.19` floor verified `2026-12-08`; Cycle 3 initiating `2026-12-09`; `v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; specific holds on `main`/release/`G-0`/Paper #4/Phase C/Tier 2 preserved) · 2026-12-09
 Version: 0.5.13
 Target milestone: active PREE+GDSS development (`v0.5.13` published at `64531e43` / PyPI; `v0.5.14` held pending owner authorization)
 
@@ -15,7 +15,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 - **Active Development Campaign PREE+GDSS Cycle 2 (`2026-12-08`, `258954ab` -> `33772212` + dashboard `1a231f5e` -> `gh-pages@684d7f7c`):**
   - **PREE-1 (Pack 3 vs `36164e0d` Benchmark):** Isolated-subprocess CPU/CUDA benchmark across `adex`/`adex2comp` (`all_edges`/`event`), `connectivity`, `fields_kernel_lfp`, and `jnwb` (24/24 cells `ok`): warm CPU sim `7.9x–13.8x` faster (`0.150s -> 0.019s`, `0.218s -> 0.016s`, `0.209s -> 0.022s`, `0.305s -> 0.023s`), warm GPU sim `4.3x–5.6x` faster (`0.210s -> 0.049s`, `0.344s -> 0.061s`), GPU LFP peak VRAM `2.0x` lower (`68.4 -> 34.0 MB`).
   - **GDSS-1/2/5 (AD Accuracy, Limits & Cleanup):** Fixed `line_source_lfp` `L=0` zeroed grad via 6-pt Gauss-Legendre factored quadrature (`|L|/r0 < 0.5`), `_host_bool` tracer-safe checks, non-empty/zero-radius guards, and TF32-free dot products in `fields/head.py`; weak/stiff 2x2 solve preserving exact `g_c=0` decoupling & AD, `dt->0` `Im_s`/`Im_d` fix, and tracer-safe matched params in `emitters_adex2comp.py`; `spectrolaminar_psd_jax` (no `ones_like` on rectangular, `freqs` dtype parity, `Precision.HIGHEST`), zero-safe `bandpower_jax`, `fit_aperiodic` (`>=3` bins), `ref42_lfp` (`lfp_sigma_ms > 0`), `coherence_patches` non-empty, `coherence_limited_lfp_power` (`z.real**2 + z.imag**2`), `mcdp_factors` underflow/masked-smooth/guards & `gsdr_mcdp_transform` `best_param`/`best_loss<=0` deselection, `_refractory_trace` `eta_rp_mV` AD, `emitters_hh.py` `_x_over_expm1` (`|x| < 2e-2` Taylor + `_save_exp(safe_x)-1` + `large` asymptote) & `_exp_euler_gate` `-expm1`, `ephaptic_rule_params` tracer passthrough, and `_SCAN_EDGE_KEYS` / duplicate check cleanup.
-  - **PREE-2 (JaxFNE–JNWB Interop):** Emitted physical unit metadata (`mV`/`pA`) in `_model_simulate.py`, added `source_contract` fallback, `JnwbTrials.batch_id`/`metadata`, and `jnwb_series_units()` in `jnwb_view.py`; verified live `jnwb 0.2.19` `write_simulation_view_nwb` round-trip (gaps noted: `jnwb.jaxfne._OPTIONAL_SERIES_FIELDS` omits `V_d`/`I_ax_*`/`I_reset`; `pyproject.toml:68` still pins `jnwb>=0.2.9`).
+  - **PREE-2 (JaxFNE–JNWB Interop):** Emitted physical unit metadata (`mV`/`pA`) in `_model_simulate.py`, added `source_contract` fallback, `JnwbTrials.batch_id`/`metadata`, and `jnwb_series_units()` in `jnwb_view.py`; verified live `jnwb 0.2.19` `write_simulation_view_nwb` round-trip (`pyproject.toml:68` updated to `jnwb>=0.2.19` in `8e601272`; `XFER-08`/`11` require unreleased `0.2.20`).
   - **PREE-3/4 (Chen 2023 Presets & Workflow):** Added `CHEN2023_AGRANULAR_AREAS`, `CHEN2023_PRESET_HIERARCHIES`, `chen2023_population_spec`, `chen2023_macaque_configuration`, and `chen2023_hierarchy_specs` in `anatomy_chen2023.py`, plus end-to-end `V1 AdEx2Comp -> line_source_lfp/signals_dipole/meg_sphere_leadfield -> spectrolaminar_psd_jax/bandpower_jax/aperiodic_spectral_peak -> to_jnwb` and subthreshold `jax.grad` vs FD check in `tests/test_anatomy_chen2023.py`.
   - **GDSS-3/4 (`impact` Gate & Stack Hygiene):** Upgraded `scripts/run_test_gate.py` `gate_impact` with AST reverse-import closure, structural rules, and `--list-only` (co-changed test recall `0.377 -> 0.793` across last 25 non-state commits); reconciled stale stack entries across `artifacts/{todo_stack,open_stack,state,AGENTS,memory}.md`.
   - **Dashboard (`1a231f5e` -> `gh-pages@684d7f7c`):** Updated `mejias2016`/`mazzoni2015`/`lee2025` lane SHA to `740323fc`, rebuilt `dashboard/data/replications.json`, verified `build_dashboard_data/figures --check`, `generate_replications_page --check`, and `9` dashboard test suites (`123 passed, 3 skipped`), and published to `origin/gh-pages` (`684d7f7c`).
@@ -38,7 +38,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture:** `posture: active` — PREE + GDSS Cycle 2 active on `dev` (`258954ab`). PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Active posture:** `posture: active` — PREE + GDSS Cycle 3 active on `dev` (`8e601272`). PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
 ## Open decisions for the owner
@@ -47,7 +47,7 @@ Queue: `open_stack.md` (`O-FIG05`).
 
 ## Next
 
-1. **Active development (`2026-12-08`):** `v0.5.13` closed; active PREE+GDSS development underway on `dev`. Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze, Paper #4, Phase C / Ca2+ / bAP, and `jomission` simulations.
+1. **Active development (`2026-12-09`):** `v0.5.13` closed; active PREE+GDSS Cycle 3 underway on `dev`. Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze, Paper #4, Phase C / Ca2+ / bAP, and `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

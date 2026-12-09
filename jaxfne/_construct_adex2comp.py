@@ -18,19 +18,17 @@ import numpy as np
 
 from ._config import Configuration, _counts_from_fractions, edge_seed_from_metadata
 from ._construct_adex import (
-    _ABSENT,
     _BUILDER_FLAGS,
     ADEX_CONSUMED,
-    ADEX_UNSET_IS_DEFAULT,
     _adex_mechanisms,
     _adex_population,
     _adex_rules,
     _adex_triple_drive_pA,
     _auto_as_edge_list,
     _delay_steps_from_ms_array,
-    _matches,
+    _refuse,
     _runtime_defaults,
-    _show,
+    _unconsumed,
     adex_external_drive_kwargs,
 )
 from ._model import Model
@@ -67,35 +65,7 @@ ADEX2COMP_CONSUMED = tuple(
 )
 
 
-def _unconsumed_adex2comp(
-    value: Any, default: Any, path: tuple, found: list[tuple[tuple, Any]], declared: bool = False
-) -> None:
-    """Collect ``(path, value)`` for each leaf set away from its default and not in ``ADEX2COMP_CONSUMED``."""
-    if default is not _ABSENT and value == default:
-        return
-    if any(_matches(pat, path) for pat in ADEX2COMP_CONSUMED):
-        return
-    if isinstance(value, Mapping):
-        if declared and not value:
-            found.append((path, value))
-            return
-        for key, sub in value.items():
-            child = default.get(key, _ABSENT) if isinstance(default, Mapping) else _ABSENT
-            _unconsumed_adex2comp(sub, child, path + (str(key),), found)
-        return
-    if isinstance(value, (list, tuple)):
-        if declared and not value:
-            found.append((path, value))
-            return
-        seq = default if isinstance(default, (list, tuple)) else ()
-        for i, sub in enumerate(value):
-            is_declared = i >= len(seq)
-            _unconsumed_adex2comp(sub, _ABSENT if is_declared else seq[i], path + (i,), found, is_declared)
-        return
-    unset_ok = any(_matches(pat, path) for pat in ADEX_UNSET_IS_DEFAULT)
-    if default is _ABSENT and value is None and unset_ok:
-        return
-    found.append((path, value))
+# Shared walker/refusal helpers imported from _construct_adex.py.
 
 
 def _refuse_adex2comp_cell_params(cfg: Configuration) -> None:
@@ -167,30 +137,9 @@ def refuse_adex2comp_configuration(cfg: Configuration) -> None:
     for f in dataclasses.fields(Configuration):
         default = metadata_default if f.name == "metadata" else getattr(defaults, f.name)
         value = _auto_as_edge_list(cfg.metadata) if f.name == "metadata" else getattr(cfg, f.name)
-        _unconsumed_adex2comp(value, default, ("Configuration", f.name), found)
+        _unconsumed(value, default, ("Configuration", f.name), found, consumed=ADEX2COMP_CONSUMED)
     if found:
-        p, v = found[0]
-        path_str = ".".join(str(x) for x in p)
-        raise ValueError(
-            f"{path_str}={v!r} is not realized on emitter family 'adex2comp'; leave it at its default"
-        )
-    # Refuse delay-0 / intra_step_rounds in Phase B (deferred unless requested)
-    for rule in (cfg.metadata.get("circuit") or {}).get("connections", []):
-        if isinstance(rule, Mapping) and rule.get("intra_step_rounds") is not None:
-            raise ValueError(
-                f"connections(name={rule.get('name')!r}) intra_step_rounds is not realized "
-                "on emitter family 'adex2comp'; use delay_ms > 0"
-            )
-
-
-def _refuse_adex2comp(path: tuple, value: Any) -> None:
-    shown = repr(value)
-    if len(shown) > 120:
-        shown = shown[:117] + "..."
-    raise ValueError(
-        f"{_show(path)} = {shown} is set away from its default, and emitter family 'adex2comp' "
-        "does not consume it; remove it or leave it at its default"
-    )
+        _refuse(*found[0], family="adex2comp")
 
 
 def refuse_adex2comp_simulation(sim: Any, cfg: Configuration) -> None:
@@ -201,16 +150,28 @@ def refuse_adex2comp_simulation(sim: Any, cfg: Configuration) -> None:
     defaults = Simulation()
     found: list[tuple[tuple, Any]] = []
     for f in dataclasses.fields(Simulation):
-        _unconsumed_adex2comp(getattr(sim, f.name), getattr(defaults, f.name), ("Simulation", f.name), found)
+        _unconsumed(
+            getattr(sim, f.name),
+            getattr(defaults, f.name),
+            ("Simulation", f.name),
+            found,
+            consumed=ADEX2COMP_CONSUMED,
+        )
     if sim.runtime is not None:
         runtime_defaults = _runtime_defaults()
         runtime_values = _auto_as_edge_list(
             {f.name: getattr(sim.runtime, f.name) for f in dataclasses.fields(RuntimeConfig)}
         )
         for f in dataclasses.fields(RuntimeConfig):
-            _unconsumed_adex2comp(runtime_values[f.name], runtime_defaults[f.name], ("RuntimeConfig", f.name), found)
+            _unconsumed(
+                runtime_values[f.name],
+                runtime_defaults[f.name],
+                ("RuntimeConfig", f.name),
+                found,
+                consumed=ADEX2COMP_CONSUMED,
+            )
     if found:
-        _refuse_adex2comp(*found[0])
+        _refuse(*found[0], family="adex2comp")
     for key, want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
         have = cfg.metadata.get(key)
         if have is not None and float(have) != float(want):

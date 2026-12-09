@@ -2669,6 +2669,8 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
         "network": static["network"],
         "receptors": list(static["receptor_names"]),
         "rules": [name for name, _ in static["rules"]],
+        "neuron_metadata": self.static.get("neuron_metadata"),
+        "neuron_metadata_summary": self.static.get("neuron_metadata_summary"),
         "V_m_unit": "mV",
         # The route records no sources and no field; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
@@ -3039,7 +3041,8 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
         "network": static["network"],
         "receptors": list(static["receptor_names"]),
         "rules": [name for name, _, _ in static["rules"]],
-        "neuron_metadata": static.get("neuron_metadata"),
+        "neuron_metadata": self.static.get("neuron_metadata"),
+        "neuron_metadata_summary": self.static.get("neuron_metadata_summary"),
         "V_m_unit": "mV",
         "V_d_unit": "mV",
         "I_ax_solved_unit": "pA",
@@ -3160,6 +3163,9 @@ def _simulate_hh(
         "physical_amplitude_calibrated": False,
         "network": static["network"],
         "receptors": list(static["receptor_names"]),
+        "neuron_metadata": self.static.get("neuron_metadata"),
+        "neuron_metadata_summary": self.static.get("neuron_metadata_summary"),
+        "V_m_unit": "mV",
         # The route records no sources and no field; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
     }
@@ -3865,6 +3871,9 @@ def _simulate_lif(
         "runtime": runtime_cfg.runtime_report(effective_jit=effective_jit),
         "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
+        "neuron_metadata": self.static.get("neuron_metadata"),
+        "neuron_metadata_summary": self.static.get("neuron_metadata_summary"),
+        "V_m_unit": "mV",
         # The route records no sources and no field; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
     }
@@ -4044,6 +4053,9 @@ def _simulate_lif_scan(
         "runtime": runtime_cfg.runtime_report(effective_jit=True),
         "recurrent_backend": "edge_list",  # the route's only kernel (P-062)
         "physical_amplitude_calibrated": False,
+        "neuron_metadata": self.static.get("neuron_metadata"),
+        "neuron_metadata_summary": self.static.get("neuron_metadata_summary"),
+        "V_m_unit": "mV",
         # The replay returns finals only; the record flags change nothing here.
         "not_recorded": ["sources", "field"],
         "local_inhibition": dict(inhibition_spec),

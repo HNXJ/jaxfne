@@ -220,7 +220,7 @@ def jansen_rit_sigmoid(
     r: float,
 ) -> float:
     """S(v) = 2 e0 / (1 + exp(r (v0 - v))), the Jansen-Rit firing-rate curve."""
-    return 2.0 * e0 / (1.0 + jnp.exp(r * (v0 - v)))
+    return 2.0 * e0 * jax.nn.sigmoid(r * (v - v0))
 
 
 def jansen_rit_rhs(

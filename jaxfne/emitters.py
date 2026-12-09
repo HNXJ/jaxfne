@@ -702,7 +702,7 @@ def simulate_eig_izhikevich(
             fired = (v >= 30.0) & (s_mask > 0.5)
             v_r = jnp.where(fired, c, v)
             u_r = jnp.where(fired, u + d, u)
-            cur = sched_t + drive + jnp.matmul(weights, fired.astype(jdtype))
+            cur = sched_t + drive + jnp.matmul(weights, fired.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
             v_lin, v_const = vq
             v1 = v_r + 0.5 * (0.04 * v_r * v_r + v_lin * v_r + v_const - u_r + cur)
             v2 = v1 + 0.5 * (0.04 * v1 * v1 + v_lin * v1 + v_const - u_r + cur)
@@ -752,7 +752,7 @@ def simulate_eig_izhikevich(
         """Documented public function `step`."""
         sched_t, noise_t = xs_t
         v, u, prev_spikes = carry
-        syn = weights @ prev_spikes
+        syn = jnp.matmul(weights, prev_spikes, precision=jax.lax.Precision.HIGHEST)
         current_native = drive + sched_t + syn + noise_coef * noise_t
         dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
         v_next = v + dt * dv
@@ -4286,7 +4286,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
             prev_spikes_h = prev_spikes
             W_burden_h = W_burden
         else:
-            h_readout = H @ readout
+            h_readout = jnp.matmul(H, readout, precision=jax.lax.Precision.HIGHEST)
             syn_h = syn[:, None]
             prev_spikes_h = prev_spikes[:, None]
             W_burden_h = W_burden[:, None]
@@ -4327,7 +4327,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
         dH_ctrl = K_ctrl_arr * (1.0 - H)  # Revived 2026-07-01 -- was dead code (computed, unused).
         dH = dH_income + dH_rate + dH_weight + dH_passive + dH_ctrl + barrier_force
         if h_dim > 1:
-            dH = dH + H @ coupling.T
+            dH = dH + jnp.matmul(H, coupling.T, precision=jax.lax.Precision.HIGHEST)
         H_next = jnp.clip(H + tau_factor * dH, H_min_arr, H_max_arr)
 
         # (3) Update plastic weights from the updated H_i using the selected rule family.
@@ -4336,8 +4336,8 @@ def simulate_edge_recurrent_izhikevich_hdp(
             H_pre = H_next[pre]
             H_post = H_next[post]
         else:
-            H_pre = H_next[pre] @ readout
-            H_post = H_next[post] @ readout
+            H_pre = jnp.matmul(H_next[pre], readout, precision=jax.lax.Precision.HIGHEST)
+            H_post = jnp.matmul(H_next[post], readout, precision=jax.lax.Precision.HIGHEST)
 
         # Compute rule basis per edge, depending on hdp_rule.
         # signed_linear: basis ~ (H_post - H_pre), flipped to preserve postsynaptic-indexing invariant
@@ -5133,7 +5133,7 @@ class IzhikevichEmitter(Emitter):
         noise = _noise_coef(None, dt_ms, jdtype) * jax.random.normal(
             noise_key, shape=state.v.shape
         ).astype(jdtype)
-        syn = self.params.W.astype(jdtype) @ state.spikes.astype(jdtype)
+        syn = jnp.matmul(self.params.W.astype(jdtype), state.spikes.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
         current_native = self.params.drive.astype(jdtype) + input_t + syn + noise
         dt = jnp.asarray(dt_ms, dtype=jdtype)
         dv, du = _izhikevich_dv_du(state.v, state.u, current_native, self.params.a.astype(jdtype),
@@ -5227,7 +5227,7 @@ class SynapseLayer:
         jdtype = _dtype_from_policy(self.dtype)
         decay = jnp.exp(-jnp.asarray(dt_ms, dtype=jdtype) / jnp.asarray(self.tau_ms, dtype=jdtype))
         trace_next = state.trace.astype(jdtype) * decay + jnp.asarray(pre_spikes, dtype=jdtype)
-        current = self.W.astype(jdtype) @ trace_next
+        current = jnp.matmul(self.W.astype(jdtype), trace_next, precision=jax.lax.Precision.HIGHEST)
         return SynapseState(trace=trace_next), current
 
 

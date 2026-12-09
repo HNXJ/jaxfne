@@ -536,3 +536,70 @@ def test_adex2comp_simulation_to_jnwb_units_and_trials_metadata():
     assert trials.metadata == {"protocol": "omission_smoke"}
     assert trials.stack("I_ax_solved").shape == (2, 10, 6)
 
+
+def test_jnwb_series_units_proxy_and_hh_lif_vm_unit():
+    """Cycle 3 P0/P1: jnwb_series_units aligns with jnwb.jaxfne; HH/LIF emit V_m_unit and neuron_metadata."""
+    import jaxfne as jtfne
+    from jaxfne._signals import Signals
+    from jaxfne.jnwb_view import jnwb_series_units
+
+    sig = Signals(
+        time_ms=np.arange(4, dtype=np.float64),
+        V_m=np.zeros((4, 2), dtype=np.float32),
+        spikes=np.zeros((4, 2), dtype=bool),
+        sources=None,
+        field=jtfne.project_laminar_sources(np.ones((4, 2)), np.zeros((2, 3)), n_contacts=4),
+        metadata={"V_m_unit": "mV", "lfp_proxy_unit": "uV"},
+    )
+    view = to_jnwb(sig)
+    units = jnwb_series_units(view)
+    assert units["V_m"] == "mV"
+    assert units["lfp_proxy"] == "uV"
+
+    cfg_hh = (
+        jtfne.Configuration()
+        .network(name="V1", n=4, cell_types={"E": 1.0})
+        .emitter(family="hh")
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+        .connections(name="ee", source={"cell_type": "E"}, target={"cell_type": "E"}, mechanism="AMPA", weight=0.1, probability=0.5)
+        .runtime(seed=0)
+    )
+    sig_hh = jtfne.construct(cfg_hh).simulate(jtfne.Simulation(duration_ms=1.0, dt_ms=0.1))
+    assert sig_hh.metadata["V_m_unit"] == "mV"
+    assert isinstance(sig_hh.metadata.get("neuron_metadata"), list) and len(sig_hh.metadata["neuron_metadata"]) == 4
+    assert jnwb_series_units(to_jnwb(sig_hh))["V_m"] == "mV"
+
+    import jaxfne.neuronal_tensor as nt
+    t_lif = nt.NeuronalTensor(
+        name="V1_lif",
+        areas=[nt.Area(name="V1", layers=[nt.Layer(name="L23", n_neurons=6, neuron_types=[nt.NeuronType(name="E", relative_size=1.0, emitter="lif")])])],
+    )
+    sig_lif = nt.construct_neuronal_tensor(
+        t_lif, emitter="lif", duration_ms=1.0, dt_ms=0.1
+    ).simulate(jtfne.Simulation(duration_ms=1.0, dt_ms=0.1))
+    assert sig_lif.metadata["V_m_unit"] == "mV"
+    assert isinstance(sig_lif.metadata.get("neuron_metadata"), list) and len(sig_lif.metadata["neuron_metadata"]) == 6
+    assert jnwb_series_units(to_jnwb(sig_lif))["V_m"] == "mV"
+
+    from jaxfne.fields.probes import CalibrationTransform, apply_calibration
+
+    cal_field = apply_calibration(
+        sig.field,
+        CalibrationTransform(
+            units="uV",
+            conductivity=0.3,
+            distance=100.0,
+            target_level="CALIBRATED",
+            method="unit_test",
+        ),
+    )
+    sig_cal = Signals(
+        time_ms=sig.time_ms,
+        V_m=sig.V_m,
+        spikes=sig.spikes,
+        sources=None,
+        field=cal_field,
+        metadata={"V_m_unit": "mV"},
+    )
+    assert jnwb_series_units(to_jnwb(sig_cal))["lfp_proxy"] == "uV"
+

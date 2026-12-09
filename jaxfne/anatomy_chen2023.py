@@ -533,6 +533,7 @@ def chen2023_macaque_configuration(
     g_c_nS: float = 10.0,
     seed: int = 0,
     include_connections: bool = True,
+    include_chc_in_pv: bool = False,
 ) -> Any:
     """Build a constructible ``Configuration`` for a Chen 2023 macaque area.
 
@@ -544,7 +545,12 @@ def chen2023_macaque_configuration(
 
     if emitter not in ("adex", "adex2comp"):
         raise ValueError(f"emitter must be 'adex' or 'adex2comp', got {emitter!r}")
-    spec = chen2023_population_spec(area, total_neurons, schema="e_pv_sst_vip_other")
+    spec = chen2023_population_spec(
+        area,
+        total_neurons,
+        schema="e_pv_sst_vip_other",
+        include_chc_in_pv=include_chc_in_pv,
+    )
     f = spec["fractions"]
     mapped = {
         "E": float(f["E"]),
@@ -584,13 +590,28 @@ def chen2023_macaque_configuration(
         if emitter == "adex2comp":
             som_kw["target_compartment"] = "dendrite"
         cfg = cfg.connections(**ee_kw).connections(**ei_kw).connections(**pv_kw).connections(**som_kw)
-    return cfg
+    return cfg.update_metadata(
+        anatomy_preset={
+            "source": "Chen2023",
+            "doi": PROVENANCE["doi"],
+            "area": area,
+            "agranular": area in CHEN2023_AGRANULAR_AREAS,
+            "coverage_ratio": CHEN2023_PARTIAL_COVERAGE.get(area, 1.0),
+            "between_animal_status": "UNKNOWN_OPEN84",
+            "n_animals_laminar": 1,
+            "provisional": True,
+            "include_chc_in_pv": bool(include_chc_in_pv),
+            "unconstrained_by_anatomy": list(_UNCONSTRAINED_BY_ANATOMY),
+        }
+    )
 
 
 def chen2023_hierarchy_specs(
     preset_or_areas: str | Sequence[str],
     *,
     total_neurons_per_area: int = 200,
+    schema: str = "e_pv_sst_vip_other",
+    include_chc_in_pv: bool = False,
 ) -> list[dict[str, Any]]:
     """Return ordered per-area population specs for a preset hierarchy or sequence of areas."""
     if isinstance(preset_or_areas, str):
@@ -604,4 +625,12 @@ def chen2023_hierarchy_specs(
         areas = tuple(preset_or_areas)
         if not areas:
             raise ValueError("areas sequence must not be empty")
-    return [chen2023_population_spec(a, total_neurons_per_area) for a in areas]
+    return [
+        chen2023_population_spec(
+            a,
+            total_neurons_per_area,
+            schema=schema,
+            include_chc_in_pv=include_chc_in_pv,
+        )
+        for a in areas
+    ]

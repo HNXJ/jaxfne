@@ -224,3 +224,15 @@ def test_chen2023_presets_macaque_configuration_and_end_to_end_workflow() -> Non
         fd[idx] = (float(_e2e_loss(i0 + e)) - float(_e2e_loss(i0 - e))) / (2.0 * eps)
     assert np.all(np.isfinite(g_ad)) and np.max(np.abs(g_ad)) > 0.0
     np.testing.assert_allclose(g_ad, fd, rtol=2e-2, atol=1e-4)
+
+    # Cycle 3: anatomy_preset provenance, include_chc_in_pv, and hierarchy schema passthrough
+    cfg_v4 = chen2023_macaque_configuration("V4", total_neurons=40, include_chc_in_pv=True)
+    ap = cfg_v4.metadata["anatomy_preset"]
+    assert ap["area"] == "V4" and ap["agranular"] is False and ap["include_chc_in_pv"] is True
+    assert 0.35 < ap["coverage_ratio"] < 0.45 and ap["between_animal_status"] == "UNKNOWN_OPEN84"
+    jtfne.construct(cfg_v4).simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.5))
+
+    cfg_f1 = chen2023_macaque_configuration("F1", total_neurons=20, emitter="adex")
+    assert cfg_f1.metadata["anatomy_preset"]["agranular"] is True
+    hspecs_chc = chen2023_hierarchy_specs(["V1", "V4"], total_neurons_per_area=50, include_chc_in_pv=True)
+    assert len(hspecs_chc) == 2 and all(s["include_chc_in_pv"] is True for s in hspecs_chc)

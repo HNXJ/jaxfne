@@ -318,8 +318,17 @@ def jnwb_series_units(view: JnwbView) -> dict[str, str]:
                 units[key] = str(unit)
     for proxy_key in ("lfp_proxy", "csd_proxy", "phi_e_proxy"):
         if getattr(view, proxy_key, None) is not None:
-            cal = view.field_calibration if isinstance(view.field_calibration, Mapping) else {}
-            unit = cal.get(f"{proxy_key}_unit") or cal.get("unit")
+            cal_obj = view.field_calibration
+            cal_unit = getattr(getattr(cal_obj, "transform", None), "units", None)
+            if cal_unit is None and isinstance(cal_obj, Mapping):
+                tr = cal_obj.get("transform")
+                cal_unit = (
+                    cal_obj.get(f"{proxy_key}_unit")
+                    or (tr.get("units") if isinstance(tr, Mapping) else None)
+                    or cal_obj.get("units")
+                    or cal_obj.get("unit")
+                )
+            unit = meta.get(f"{proxy_key}_unit") or cal_unit or view.field_level
             units[proxy_key] = str(unit) if unit is not None else "proxy (uncalibrated)"
     return units
 

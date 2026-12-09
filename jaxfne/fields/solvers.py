@@ -222,9 +222,11 @@ def experimental_poisson_1d(
     if solve_dtype == jnp.float32:
         # One float32 iterative-refinement step on the same min-norm lstsq (P-073):
         # the correction solves A dphi = b - A phi, so the gauge and rank cut are unchanged.
-        phi = phi + jnp.linalg.lstsq(A, b - A @ phi)[0]
+        phi = phi + jnp.linalg.lstsq(
+            A, b - jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST)
+        )[0]
 
-    residual = A @ phi - b
+    residual = jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST) - b
     residual_norm = float(jnp.linalg.norm(residual))
 
     manifest = {

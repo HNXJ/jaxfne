@@ -263,12 +263,19 @@ def make_adex2comp_explicit_params(
     gld = _checked_real_array(gLd_nS, "gLd_nS", n, ge=0.0)
     gc = _checked_real_array(gc_nS, "gc_nS", n, ge=0.0)
 
-    bad_1c = (cd == 0.0) & ((gld != 0.0) | (gc != 0.0))
-    if bool(np.any(bad_1c)):
-        raise ValueError(
-            "cells with Cd_pF == 0.0 represent 1-compartment neurons and must have "
-            "gLd_nS == 0.0 and gc_nS == 0.0"
+    if not isinstance(cd, jax.core.Tracer):
+        cd_zero = cd == 0.0
+        bad_gld = (
+            not isinstance(gld, jax.core.Tracer) and bool(np.any(cd_zero & (gld != 0.0)))
         )
+        bad_gc = (
+            not isinstance(gc, jax.core.Tracer) and bool(np.any(cd_zero & (gc != 0.0)))
+        )
+        if bad_gld or bad_gc:
+            raise ValueError(
+                "cells with Cd_pF == 0.0 represent 1-compartment neurons and must have "
+                "gLd_nS == 0.0 and gc_nS == 0.0"
+            )
 
     els = (
         np.asarray(base.EL_mV, dtype=np.float64)
@@ -848,8 +855,8 @@ def simulate_adex2comp(
             ])
         if gm_f is not None:
             assert gm_n is not None
-            vs_m = (gm_f @ Vs_n) / gm_n
-            vd_m = (gm_f @ Vd_n) / gm_n
+            vs_m = jnp.matmul(gm_f, Vs_n, precision=jax.lax.Precision.HIGHEST) / gm_n
+            vd_m = jnp.matmul(gm_f, Vd_n, precision=jax.lax.Precision.HIGHEST) / gm_n
 
             def _group_std(vals: jax.Array, mean: jax.Array) -> jax.Array:
                 dv = vals[None, :] - mean[:, None]
@@ -860,13 +867,21 @@ def simulate_adex2comp(
             vs_s = _group_std(Vs_n, vs_m)
             vd_s = _group_std(Vd_n, vd_m)
             V_comp = jnp.where(diag["dend_mask"], Vd_n[:, None], Vs_n[:, None])  # [N, R_eff]
-            g_sum_gr = jnp.einsum("gn,nr->gr", gm_f, g)
+            g_sum_gr = jnp.einsum("gn,nr->gr", gm_f, g, precision=jax.lax.Precision.HIGHEST)
             g_m = g_sum_gr / gm_n[:, None]
-            gv_m = jnp.einsum("gn,nr->gr", gm_f, g * V_comp) / gm_n[:, None]
-            i_syn = jnp.einsum("gn,nr->gr", gm_f, g * (rev_j[None, :] - V_comp))
-            iax_r = gm_f @ diag["I_ax_raw"]
-            iax_a = gm_f @ diag["I_ax_active"]
-            iax_s = gm_f @ diag["I_ax_solved"]
+            gv_m = (
+                jnp.einsum("gn,nr->gr", gm_f, g * V_comp, precision=jax.lax.Precision.HIGHEST)
+                / gm_n[:, None]
+            )
+            i_syn = jnp.einsum(
+                "gn,nr->gr",
+                gm_f,
+                g * (rev_j[None, :] - V_comp),
+                precision=jax.lax.Precision.HIGHEST,
+            )
+            iax_r = jnp.matmul(gm_f, diag["I_ax_raw"], precision=jax.lax.Precision.HIGHEST)
+            iax_a = jnp.matmul(gm_f, diag["I_ax_active"], precision=jax.lax.Precision.HIGHEST)
+            iax_s = jnp.matmul(gm_f, diag["I_ax_solved"], precision=jax.lax.Precision.HIGHEST)
             outs.extend([vs_m, vd_m, vs_s, vd_s, g_m, gv_m, i_syn, iax_r, iax_a, iax_s])
 
         return (Vs_n, Vd_n, w_n, ref_n, g, g_ext, ring, ering, t + 1, rkey), tuple(outs)
@@ -1232,6 +1247,7 @@ def simulate_adex2comp_hdp_registered(
             pre_sp=arrived_f,
             rule_name=hdp_rule,
             plasticity_mask=plastic_edge,
+            dt_ms=dt_f,
         )
         ring = ring.at[t % L].set(spk)
         if ext is not None:

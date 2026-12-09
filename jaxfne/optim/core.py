@@ -1115,8 +1115,9 @@ def sdr_transform(
         # The step counter keys the noise (fold_in above), so it advances on every update.
         new_sdr_state = replace(sdr_state, step=sdr_state.step + 1)
         if loss is not None and params is not None:
-            is_improvement = loss < sdr_state.best_loss
-            new_best_loss = jnp.minimum(sdr_state.best_loss, loss)
+            loss_finite = bool(jnp.isfinite(loss))
+            is_improvement = loss_finite and (loss < sdr_state.best_loss)
+            new_best_loss = jnp.minimum(sdr_state.best_loss, loss) if loss_finite else sdr_state.best_loss
             new_best_param = params if is_improvement else sdr_state.best_param
 
             # Estimate variances for adaptive alpha
@@ -1243,8 +1244,9 @@ def gsdr_transform(
 
         new_gsdr_state = replace(gsdr_state, step=gsdr_state.step + 1)
         if loss is not None and params is not None:
-            is_improvement = loss < gsdr_state.best_loss
-            new_best_loss = jnp.minimum(gsdr_state.best_loss, loss)
+            loss_finite = bool(jnp.isfinite(loss))
+            is_improvement = loss_finite and (loss < gsdr_state.best_loss)
+            new_best_loss = jnp.minimum(gsdr_state.best_loss, loss) if loss_finite else gsdr_state.best_loss
             new_best_param = params if is_improvement else gsdr_state.best_param
 
             new_desel_counter = 0 if is_improvement else gsdr_state.deselection_counter + 1
@@ -1405,8 +1407,9 @@ def agsdr_transform(
 
         new_agsdr_state = replace(agsdr_state, step=agsdr_state.step + 1)
         if loss is not None and params is not None:
-            is_improvement = loss < agsdr_state.best_loss
-            new_best_loss = jnp.minimum(agsdr_state.best_loss, loss)
+            loss_finite = bool(jnp.isfinite(loss))
+            is_improvement = loss_finite and (loss < agsdr_state.best_loss)
+            new_best_loss = jnp.minimum(agsdr_state.best_loss, loss) if loss_finite else agsdr_state.best_loss
             new_best_param = params if is_improvement else agsdr_state.best_param
 
             new_desel_counter = 0 if is_improvement else agsdr_state.deselection_counter + 1

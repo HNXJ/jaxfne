@@ -44,7 +44,7 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     if axis not in (0, 1, 2):
         raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
     z = pos[:, axis]
-    return q @ (z - z.mean())
+    return jnp.matmul(q, z - z.mean(), precision=jax.lax.Precision.HIGHEST)
 
 
 def _host_bool(cond_arr: jax.Array) -> bool | None:
@@ -93,7 +93,7 @@ def signals_dipole(
         if q.ndim != 2:
             raise ValueError(f"signals.sources must be [T, N], got {q.shape}")
         length = _validate_dendrite_length(dendrite_length, q.shape[1], q.dtype)
-        return -0.5 * (q @ length)
+        return -0.5 * jnp.matmul(q, length, precision=jax.lax.Precision.HIGHEST)
     return column_dipole(sources, params["positions"], axis=axis)
 
 
@@ -170,7 +170,7 @@ def line_source_lfp(
     safe_len = jnp.where(small_ratio, 1.0, len_2d)
     line = (jnp.arcsinh((dz + safe_len) / rho) - jnp.arcsinh(dz / rho)) / safe_len
     kernel = jnp.where(small_ratio, small_kernel, soma - line) / (4 * jnp.pi * conductivity)
-    return q @ kernel.T
+    return jnp.matmul(q, kernel.T, precision=jax.lax.Precision.HIGHEST)
 
 
 def _unit(v: jax.Array) -> jax.Array:
@@ -398,7 +398,7 @@ class SphereForward:
         p = jnp.asarray(dipoles)
         if p.ndim != 2 or p.shape[1] != self.W.shape[1]:
             raise ValueError(f"dipoles must be [T, {self.W.shape[1]}], got {p.shape}")
-        return p @ jnp.asarray(self.W).T
+        return jnp.matmul(p, jnp.asarray(self.W).T, precision=jax.lax.Precision.HIGHEST)
 
     def report(self) -> dict[str, Any]:
         """Model, units and claim level of this forward map."""

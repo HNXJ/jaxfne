@@ -1724,8 +1724,8 @@ def _event_scan_loop(
             RATE_ = alpha * sps + (1.0 - alpha) * c.RATE
             TH_ = jnp.where(
                 RATE_ > HTGT,
-                c.TH + HETA * (1 - jnp.exp(HTGT - RATE_)),
-                c.TH - HETA * (1 - jnp.exp(RATE_ - HTGT)))
+                c.TH - HETA * jnp.expm1(HTGT - RATE_),
+                c.TH + HETA * jnp.expm1(RATE_ - HTGT))
             TH_ = jnp.where(TH_ < HTMIN, HTMIN, TH_)
             return c._replace(TH=TH_, RATE=RATE_, CSNAP=c.CNT, LUP=ti)
 
@@ -3260,7 +3260,7 @@ def simulate_lif_edge(
                 prev_spikes=prev_spk.astype(dtype),
                 syn_state=arrived.astype(dtype), w=w, pre=pre_j, post=post_j,
                 exc_mask=exc_mask, dt=dt, n_neurons=N, rule_params=rule_params,
-                key=step_keys[li], pre_sp=arrived,
+                key=step_keys[li], pre_sp=arrived, dt_ms=float(dt_ms),
             )
             upd = rule_step(ctx)
             undeclared = [

@@ -412,22 +412,15 @@ def fleiss_kappa_binary(
     # Textbook Fleiss (1971), two categories: bins are subjects, neurons raters.
     n_active = np.sum(binned, axis=0)  # active raters per bin
     n_silent = n_neurons - n_active
-    p_i = (n_active * (n_active - 1) + n_silent * (n_silent - 1)) / (
-        n_neurons * (n_neurons - 1)
-    )
-    p_bar = float(np.mean(p_i))  # mean observed agreement over bins
-
-    # Chance agreement from the pooled active and silent proportions
-    p_1 = float(np.sum(binned)) / (n_bins * n_neurons)
-    p_0 = 1.0 - p_1
-    p_e = p_1**2 + p_0**2
-
-    # Fleiss-kappa
-    if p_e >= 1.0:
-        # No variance: expected agreement is 1, so kappa is undefined
+    # Chance agreement from pooled active/silent proportions; cancellation-free identity
+    # (1 - P_bar) / (1 - P_e) = mean(n_{i1} n_{i0} / (n(n-1))) / (p_1 p_0).
+    p_1 = float(np.sum(n_active)) / (n_bins * n_neurons)
+    p_0 = float(np.sum(n_silent)) / (n_bins * n_neurons)
+    if p_1 <= 0.0 or p_0 <= 0.0:
         return float("nan")
 
-    kappa = (p_bar - p_e) / (1.0 - p_e)
+    disagree = (n_active * n_silent) / (n_neurons * (n_neurons - 1))
+    kappa = 1.0 - float(np.mean(disagree)) / (p_1 * p_0)
 
     # Handle NaN/Inf
     if not np.isfinite(kappa):

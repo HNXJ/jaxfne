@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2810 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2807 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -126,7 +126,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
-| `ValueError` | `{...} = {...} is set away from its default, and emitter family 'adex' does not consume it; remove it` |
+| `ValueError` | `{...} = {...} is set away from its default, and emitter family {...} does not consume it; remove it ` |
 | `ValueError` | `{...} selector {...} is not realized for emitter family 'adex': the adex route realizes per-type ove` |
 | `ValueError` | `{...} names unknown AdEx cell type {...}; expected one of {...}` |
 | `ValueError` | `{...} names cell type {...}, which network(cell_types=...) does not declare` |
@@ -195,9 +195,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `cell_params({...}) alpha_soma={...} must be in (0, 1]` |
 | `ValueError` | `cell_params repeats {...} for cell type {...}: one cell_params entry per (cell_type, field)` |
 | `ValueError` | `Configuration.metadata[{...}]={...} is not realized on emitter family 'adex2comp' (expected {...})` |
-| `ValueError` | `{...}={...} is not realized on emitter family 'adex2comp'; leave it at its default` |
-| `ValueError` | `connections(name={...}) intra_step_rounds is not realized on emitter family 'adex2comp'; use delay_m` |
-| `ValueError` | `{...} = {...} is set away from its default, and emitter family 'adex2comp' does not consume it; remo` |
 | `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
 | `ValueError` | `Simulation.seed is not consumed on emitter family 'adex2comp' when enable_hdp=False; set poisson_dri` |
 | `ValueError` | `RuntimeConfig(dtype={...}) conflicts with Configuration dtype={...}; set dtype at Configuration/Runt` |

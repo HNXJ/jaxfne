@@ -54,7 +54,7 @@
         "sha256": "01bfee97b3d95381a5f6b3f3bdbff61e31908c6018e5ee5db396cb9762375d9d"
       }
     },
-    "reference_manifest": "/Users/hamednejat/.config/opencode/harness/HARNESS_MANIFEST.json",
+    "reference_manifest": "~/.config/opencode/harness/HARNESS_MANIFEST.json",
     "mirrors": {}
   }
 }

@@ -252,7 +252,14 @@ def line_source_matrix(
         raise ValueError("radii_um must be a non-empty finite array of non-negative distances")
     rho = np.maximum(r.reshape(1, -1, 1), dmin)
     lo, hi = np.minimum(cell.z0, cell.z1), np.maximum(cell.z0, cell.z1)
-    f = (np.arcsinh((hi - zc) / rho) - np.arcsinh((lo - zc) / rho)) / cell.length
+    dz_mid = 0.5 * (lo + hi) - zc
+    r_mid = np.sqrt(rho * rho + dz_mid * dz_mid)
+    small = cell.length < 0.5 * r_mid
+    gl_x, gl_w = np.polynomial.legendre.leggauss(6)
+    z_gl = 0.5 * (lo + hi)[..., None] + 0.5 * cell.length[..., None] * gl_x
+    small_f = np.sum(gl_w / np.sqrt(rho[..., None] ** 2 + (z_gl - zc[..., None]) ** 2), axis=-1) * 0.5
+    arcsinh_f = (np.arcsinh((hi - zc) / rho) - np.arcsinh((lo - zc) / rho)) / cell.length
+    f = np.where(small, small_f, arcsinh_f)
     return f.mean(1) / (4.0 * np.pi * sigma)
 
 
@@ -296,7 +303,9 @@ def kernel_lfp(spike_counts: jax.Array, kernels: jax.Array) -> jax.Array:
     n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
     h = jnp.fft.rfft(kernels, n=n, axis=-1)                     # [C, P, F]
-    return jnp.fft.irfft(jnp.einsum("fc,cpf->fp", s, h), n=n, axis=0)[:t]
+    return jnp.fft.irfft(
+        jnp.einsum("fc,cpf->fp", s, h, precision=jax.lax.Precision.HIGHEST), n=n, axis=0
+    )[:t]
 
 
 def coherence_patches(positions_um: np.ndarray, coherence_radius_um: float) -> np.ndarray:

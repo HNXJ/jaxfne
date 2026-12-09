@@ -95,8 +95,12 @@ def spectrolaminar_psd_jax(
     basis = jnp.exp(-1j * 2.0 * jnp.pi * cycles)
     # DFT projection: (n_freqs, n_steps) @ (n_trials, n_steps, n_contacts) -> (n_trials, n_freqs, n_contacts)
     spec = jnp.einsum("fs,tsc->tfc", basis, tapered, precision=jax.lax.Precision.HIGHEST)
-    # Average magnitude across trials, normalized by timesteps
-    psd = jnp.mean(jnp.abs(spec), axis=0) / float(n_steps)
+    # Average magnitude across trials, normalized by timesteps (double-where guards AD at spec==0)
+    mag_sq = spec.real * spec.real + spec.imag * spec.imag
+    nz = mag_sq > 0.0
+    safe_spec = jnp.where(nz, spec, jnp.asarray(1.0 + 0.0j, dtype=spec.dtype))
+    mag = jnp.where(nz, jnp.abs(safe_spec), jnp.asarray(0.0, dtype=out_dtype))
+    psd = jnp.mean(mag, axis=0) / float(n_steps)
     return psd.astype(out_dtype)
 
 
@@ -312,8 +316,11 @@ def aperiodic_spectral_peak(freqs, pxx, *, fit_lo_hz=10.0, fit_hi_hz=150.0,
     if pk_idx.size == 0:
         raise ValueError("no frequency bins in %g-%g Hz" % (band_lo_hz, band_hi_hz))
     pars1 = fit_aperiodic(freqs, pxx, fit_band)
-    resid = _np.log10(_np.maximum(pxx, _np.finfo(float).tiny)) - aperiodic_log10(freqs, *pars1)
-    i = int(pk_idx[_np.argmax(resid[pk_idx])])
+    resid = (
+        _np.log10(_np.maximum(pxx[pk_idx], _np.finfo(float).tiny))
+        - aperiodic_log10(freqs[pk_idx], *pars1)
+    )
+    i = int(pk_idx[_np.argmax(resid)])
     f_pk = float(freqs[i])
     pars2 = fit_aperiodic(freqs, pxx,
                           fit_band & (_np.abs(freqs - f_pk) > excl_half_hz))

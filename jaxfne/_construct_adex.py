@@ -101,6 +101,8 @@ ADEX_CONSUMED = (
     # runtime(dt_ms=, duration_ms=) are checked against the Simulation's values (one source).
     ("Configuration", "metadata", "dt_ms"),
     ("Configuration", "metadata", "duration_ms"),
+    # Passive anatomical preset provenance attached by anatomy_chen2023 helpers.
+    ("Configuration", "metadata", "anatomy_preset", "**"),
 )
 
 # connections() writes these rule fields as None when the user leaves them unset. None is the
@@ -146,10 +148,6 @@ def _matches(pattern: tuple, path: tuple) -> bool:
     return len(pattern) == len(path)
 
 
-def _consumed(path: tuple) -> bool:
-    return any(_matches(pattern, path) for pattern in ADEX_CONSUMED)
-
-
 def _show(path: tuple) -> str:
     out = str(path[0])
     for part in path[1:]:
@@ -157,17 +155,25 @@ def _show(path: tuple) -> str:
     return out
 
 
-def _refuse(path: tuple, value: Any) -> None:
+def _refuse(path: tuple, value: Any, *, family: str = "adex") -> None:
     shown = repr(value)
     if len(shown) > _MAX_SHOWN:
         shown = shown[: _MAX_SHOWN - 3] + "..."
     raise ValueError(
-        f"{_show(path)} = {shown} is set away from its default, and emitter family 'adex' does not "
+        f"{_show(path)} = {shown} is set away from its default, and emitter family {family!r} does not "
         "consume it; remove it or leave it at its default"
     )
 
 
-def _unconsumed(value: Any, default: Any, path: tuple, found: list, declared: bool = False) -> None:
+def _unconsumed(
+    value: Any,
+    default: Any,
+    path: tuple,
+    found: list,
+    declared: bool = False,
+    *,
+    consumed: tuple = ADEX_CONSUMED,
+) -> None:
     """Collect ``(path, value)`` for each leaf set away from its default and not consumed.
 
     ``declared`` marks a list entry that the default does not carry: an empty container there is
@@ -175,7 +181,7 @@ def _unconsumed(value: Any, default: Any, path: tuple, found: list, declared: bo
     """
     if default is not _ABSENT and value == default:
         return
-    if _consumed(path):
+    if any(_matches(pattern, path) for pattern in consumed):
         return
     if isinstance(value, Mapping):
         if declared and not value:
@@ -183,7 +189,7 @@ def _unconsumed(value: Any, default: Any, path: tuple, found: list, declared: bo
             return
         for key, sub in value.items():
             child = default.get(key, _ABSENT) if isinstance(default, Mapping) else _ABSENT
-            _unconsumed(sub, child, path + (str(key),), found)
+            _unconsumed(sub, child, path + (str(key),), found, consumed=consumed)
         return
     if isinstance(value, (list, tuple)):
         if declared and not value:
@@ -192,7 +198,14 @@ def _unconsumed(value: Any, default: Any, path: tuple, found: list, declared: bo
         seq = default if isinstance(default, (list, tuple)) else ()
         for i, sub in enumerate(value):
             is_declared = i >= len(seq)
-            _unconsumed(sub, _ABSENT if is_declared else seq[i], path + (i,), found, is_declared)
+            _unconsumed(
+                sub,
+                _ABSENT if is_declared else seq[i],
+                path + (i,),
+                found,
+                is_declared,
+                consumed=consumed,
+            )
         return
     unset_ok = any(_matches(pattern, path) for pattern in ADEX_UNSET_IS_DEFAULT)
     if default is _ABSENT and value is None and unset_ok:

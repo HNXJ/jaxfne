@@ -283,7 +283,7 @@ def project_laminar_sources(
             f"Invalid projection mode: {mode!r}. Must be 'row_normalize' or 'density_preserving'."
         )
 
-    source_proxy = sources @ kernel.T
+    source_proxy = jnp.matmul(sources, kernel.T, precision=jax.lax.Precision.HIGHEST)
     lfp_proxy = source_proxy
     phi_e_proxy = lfp_proxy
 
@@ -887,7 +887,7 @@ def synaptic_current(
 ) -> jax.Array:
     """Documented public function `synaptic_current`."""
     trace = exponential_synaptic_trace(spikes, tau_ms, dt_ms)
-    return jnp.dot(trace, W.T)
+    return jnp.dot(trace, W.T, precision=jax.lax.Precision.HIGHEST)
 
 
 def filtered_spike_source(
@@ -1340,11 +1340,11 @@ class LinearReadout:
                 raise ValueError(
                     f"source length {src.shape[0]} does not match W width {W.shape[1]}"
                 )
-            return W @ src
+            return jnp.matmul(W, src, precision=jax.lax.Precision.HIGHEST)
         if src.ndim == 2:
             if src.shape[1] != W.shape[1]:
                 raise ValueError(f"source width {src.shape[1]} does not match W width {W.shape[1]}")
-            return src @ W.T
+            return jnp.matmul(src, W.T, precision=jax.lax.Precision.HIGHEST)
         raise ValueError(f"source must be 1D or 2D, got {src.shape}")
 
     def report(self) -> dict[str, Any]:
@@ -1530,19 +1530,20 @@ def cable_filter_sources(
         )
     if int(order) != order or order < 1:
         raise ValueError(f"order must be a positive integer, got {order!r}")
-    tau_s_np = np.asarray(tau_s)
-    if np.any(tau_s_np <= 0):
-        raise ValueError(
-            f"tau_s must be strictly positive, got range "
-            f"[{float(tau_s_np.min())}, {float(tau_s_np.max())}]"
-        )
+    if not isinstance(tau_s, jax.core.Tracer):
+        tau_s_np = np.asarray(tau_s)
+        if np.any(tau_s_np <= 0):
+            raise ValueError(
+                f"tau_s must be strictly positive, got range "
+                f"[{float(tau_s_np.min())}, {float(tau_s_np.max())}]"
+            )
 
     dt_s = dt_ms / 1000.0
-    alpha = 1.0 - jnp.exp(-jnp.asarray(dt_s, dtype=jdtype) / tau_s)
+    alpha = -jnp.expm1(-jnp.asarray(dt_s, dtype=jdtype) / tau_s)
 
     def _apply_one_pole(x: jax.Array) -> jax.Array:
         def step(y_prev: jax.Array, x_t: jax.Array) -> tuple[jax.Array, jax.Array]:
-            y = alpha * x_t + (1.0 - alpha) * y_prev
+            y = y_prev + alpha * (x_t - y_prev)
             return y, y
 
         _, ys = jax.lax.scan(step, jnp.zeros_like(alpha), x)

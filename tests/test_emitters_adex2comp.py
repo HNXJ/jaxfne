@@ -846,3 +846,25 @@ def test_adex2comp_step_gc_zero_and_stiff_ad_dt_limit_and_tracer_params():
     im_d = float(diag_small_dt["Im_d"][0])
     assert np.isfinite(im_s) and np.isfinite(im_d)
     np.testing.assert_allclose(im_s + im_d, 0.0, atol=1e-4)
+
+
+def test_make_adex2comp_explicit_params_tracer_grad():
+    """F5: make_adex2comp_explicit_params supports JAX tracers under jax.grad."""
+    def _loss_explicit(gc_val):
+        p = ea2.make_adex2comp_explicit_params(
+            ["E"], Cs_pF=100.0, Cd_pF=100.0, gLs_nS=5.0, gLd_nS=5.0, gc_nS=gc_val
+        )
+        (vs, vd, _, _), _, _ = ea2.adex2comp_step(
+            (jnp.asarray([-60.0]), jnp.asarray([-68.0]), jnp.asarray([0.0]), jnp.asarray([0], dtype=jnp.int32)),
+            jnp.zeros((1, 1)),
+            jnp.asarray([0.0]),
+            jnp.asarray([False]),
+            jnp.asarray([10.0]),
+            jnp.zeros(1),
+            p,
+            dt_ms=0.1,
+        )
+        return jnp.sum(vs**2 + vd**2)
+
+    gg = float(jax.grad(_loss_explicit)(jnp.float32(10.0)))
+    assert np.isfinite(gg) and abs(gg) > 0.0

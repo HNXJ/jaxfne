@@ -84,17 +84,17 @@ def _soft_bound(v: jax.Array, lo: jax.Array, hi: jax.Array) -> jax.Array:
 
 def _activation_linear(x: jax.Array, G: jax.Array, u: jax.Array) -> jax.Array:
     """dx = -x + G @ x + u  (linear recurrent drive, leak to 0)."""
-    return -x + G @ x + u
+    return -x + jnp.matmul(G, x, precision=jax.lax.Precision.HIGHEST) + u
 
 
 def _activation_cubic(x: jax.Array, G: jax.Array, u: jax.Array) -> jax.Array:
     """dx = -x^3 + G @ x + u  (cubic self-damping, bounds runaway growth)."""
-    return -(x ** 3) + G @ x + u
+    return -(x ** 3) + jnp.matmul(G, x, precision=jax.lax.Precision.HIGHEST) + u
 
 
 def _activation_logistic(x: jax.Array, G: jax.Array, u: jax.Array) -> jax.Array:
     """dx = -x + G @ sigmoid(x) + u  (bounded logistic nonlinearity on drive)."""
-    return -x + G @ jax.nn.sigmoid(x) + u
+    return -x + jnp.matmul(G, jax.nn.sigmoid(x), precision=jax.lax.Precision.HIGHEST) + u
 
 
 ACTIVATION_RULES: dict[str, Callable[[jax.Array, jax.Array, jax.Array], jax.Array]] = {
