@@ -1,12 +1,19 @@
 # state
 
-Stamp: jaxfne@dev@8e601272 (`XFER-10` `_x_over_expm1` & `jnwb>=0.2.19` floor verified `2026-12-08`; Cycle 3 initiating `2026-12-09`; `v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; specific holds on `main`/release/`G-0`/Paper #4/Phase C/Tier 2 preserved) · 2026-12-09
+Stamp: jaxfne@dev@561d4ef5 (Cycle 3 PREE+GDSS verified & closed `2026-12-09`; `broad` `9,055 passed / 55 skipped / 0 failed` + `11/11` paper lanes, Pro `ACCEPT`; `v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; specific holds on `main`/release/`G-0`/Paper #4/Phase C/Tier 2 preserved) · 2026-12-09
 Version: 0.5.13
 Target milestone: active PREE+GDSS development (`v0.5.13` published at `64531e43` / PyPI; `v0.5.14` held pending owner authorization)
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_12_release_receipt.json`, `artifacts/programme/design/plans/v0513/campaign_0513_plan.md`.
 
 ## Works (with evidence)
+
+- **Active Development Campaign PREE+GDSS Cycle 3 (`2026-12-09`, `8e601272 -> 561d4ef5`, Pro `ACCEPT`):**
+  - **C3-1 (CUDA TF32 Elimination, AD, Cancellation & Host-Folded `dt_ms`):** Added `jax.lax.Precision.HIGHEST` across `fields/{proxy,probes,solvers,head,kernel_lfp}.py`, `emitters_adex2comp.py`, `emitters_adex.py`, `emitters.py`, `emitters_homeostatic_ei.py`; forwarded optional `dt_ms` into `HDPRuleContext` across `hdp_rule.py`, `emitters_adex2comp.py`, `emitters_adex.py`, `emitters_lif.py`; added double-where `|z|` & DC slice (`analysis/spectral.py`), `jax.nn.sigmoid` (`emitters_jansen_rit.py`), `bool(jnp.isfinite(loss))` (`optim/core.py`), exact Schur-complement + `math.log1p` (`analysis/granger.py`), 6-pt Gauss-Legendre short-segment quadrature (`fields/kernel_lfp.py`), cancellation-free `fleiss_kappa_binary` (`analysis/metrics.py`), `-jnp.expm1` PCL homeostasis (`emitters_lif.py`), tracer-safe concrete 1-comp check (`emitters_adex2comp.py`), and `x_ratio < 1e-4` `-jnp.expm1` branch in `cable_filter_sources` (`fields/proxy.py`, preserving pinned `artifacts/etudes/core_checks/fields/score.json` `2846b385...` in frozen `receipt_durability_manifest_2026-12-02.json:1186`). Live RTX A4000 GPU timings: `proj_laminar_sources` `cold 0.7211s -> 0.8766s`, `warm_med 0.168ms -> 0.181ms`; `adex2comp_group_masks` `cold 0.8163s -> 0.7109s`, `warm_med 391.137ms -> 384.998ms` (zero throughput penalty).
+  - **C3-2 (Downstream `Jomission`/`JNWB` Compatibility & Cleanup):** Fixed `neuron_metadata` + `neuron_metadata_summary` on `_simulate_{adex,adex2comp,hh,lif,lif_scan}` and `"V_m_unit": "mV"` on `_simulate_{hh,lif,lif_scan}` (`_model_simulate.py`); updated `jnwb_series_units()` (`jnwb_view.py`) to extract `AppliedCalibration.transform.units` and `Mapping` `transform.units`/`units`/`unit` before `view.field_level` (noting `jnwb@8a802dd4` `_resolve_series_unit` currently consults `metadata` then `field_level`); deduplicated `_construct_adex.py`/`_construct_adex2comp.py`; added optional backward-compatible `include_chc_in_pv`, `schema`, and `anatomy_preset` provenance metadata in `anatomy_chen2023.py`. Live `JNWB@8a802dd4` round-trip verified (`JNWB_CYCLE3_INTEROP_OK`, 7 series + `neuron_metadata`).
+  - **C3-3 (Bounded Mechanistic Proofs, `tests/test_cycle3_mechanistic.py`):** Proved `vogels2011` negative drift sign at `rho0` (`r_E* > rho0`) under $C_{IE}(u>0)<0$ (not `4.13 Hz` magnitude); falsified pure `dt=0.2 ms` ZOH synaptic discretization (`< 3 deg` over `30–80 Hz`) for `mazzoni2015` `S-GT1b` `~22 deg` lag (dendritic delay remains untested hypothesis); verified `Q < 1/sqrt(2)` in `8–25 Hz` (`Q=0.552..0.600`) shifting to stable `Q > 1.0` at `gain=2.2` in a reduced 5-state linearized laminar motif (not S08 spiking derivation).
+  - **C3-4 (Zero-Registry OCMA Ontology Projector, `scripts/check_manuscript_claims.py`):** Added `--emit-ontology-graph` and `--check-ontology-graph` (`209` propositions, `336` relations across `publication_claim_ledger.json`, `atlas_coverage.json`, `replications.json`; `status_counts`: `60 VERIFIED`, `8 INVALIDATED_BY_CONTRADICTION`, `86 STALE_VERSION` on historical `REPL:*` criteria without `watched_paths` vs `HEAD`, `55 UNQUALIFIED`; `semantic_truth_certified=False`) using `importlib.util.spec_from_file_location` (isolated fallback checks unique IDs, root escape, dangling edges, `DependsOn` cycles).
+  - **Verification (`561d4ef5`):** Clean shared-clone `broad --no-stamp` **`9,055 passed, 55 skipped, 0 failed`** (`667.97s`, total `24m45s`, `11/11` paper lanes PASS); live GPU order-independence `5 passed in 17.59s`; `score_field_invariant_checks.py --check` fresh; `check_record_integrity.py --check` `303/303 pinned, violations=0`; `check_tree_size.py` `2,922 files, violations=0`; `generate_errors_index.py --check` `2,807` sites; `check_manuscript_claims.py --strict` `exit=0`; `check_manuscript_claims.py --check-ontology-graph` `exit=0`. Cross-model reviews: `Claude REJECT` (test-order spy + `Q`/claim calibration), `Neon REJECT` (`AppliedCalibration.transform.units`, `--check-ontology-graph` exit/fallthrough, dead `intra_step_rounds`), `Pro REJECT` (`REPL:*` `crit.evidence`/`crit.claim`, `emitters_lif` test, item 28 options) -> all fixed -> `Pro ACCEPT`. Note: pre-existing Cycle 2 (`1a231f5e`) `build_g0_latex.py --check-static` `replications.json` SHA mismatch (`65a65b7f` vs `2587d7e9`) preserved untouched under `G-0` freeze.
 
 - **`XFER-10` `_x_over_expm1` Boundary/AD/Precision Repair & `pyproject.toml:68` Distribution Floor (`2026-12-08`):**
   - Replaced `_save_exp(safe_x) - 1.0` (`|x|<2e-2`) and `jnp.maximum(..., 20.0)` in `jaxfne/emitters_hh.py` with `_X_OVER_EXPM1_SMALL = 0.25`, `_X_OVER_EXPM1_LARGE = 38.0`, `x_small = jnp.where(small, x, 0.0)` 12th-order Horner Bernoulli Taylor, `x / jnp.expm1(safe_x)`, and `jnp.where(large, x, 38.0)` asymptote; updated `pyproject.toml:68` `jnwb>=0.2.19` (released PyPI floor; `XFER-08`/`11` require unreleased `0.2.20`).
@@ -38,7 +45,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture:** `posture: active` — PREE + GDSS Cycle 3 active on `dev` (`8e601272`). PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Active posture:** `posture: active` — PREE + GDSS Cycle 3 closed on `dev` (`561d4ef5`). PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
 ## Open decisions for the owner
@@ -47,7 +54,7 @@ Queue: `open_stack.md` (`O-FIG05`).
 
 ## Next
 
-1. **Active development (`2026-12-09`):** `v0.5.13` closed; active PREE+GDSS Cycle 3 underway on `dev`. Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze, Paper #4, Phase C / Ca2+ / bAP, and `jomission` simulations.
+1. **Active development (`2026-12-09`):** `v0.5.13` closed; PREE+GDSS Cycle 3 closed on `dev` (`561d4ef5`). Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze, Paper #4, Phase C / Ca2+ / bAP, and `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
