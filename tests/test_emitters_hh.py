@@ -467,3 +467,112 @@ def test_x_over_expm1_accuracy_ad_continuity_and_asymptotics():
     dv_neg100 = float(g_fn(jnp.float32(-100.0)))
     np.testing.assert_allclose(v_neg100, 100.0, rtol=1e-6)
     np.testing.assert_allclose(dv_neg100, -1.0, atol=1e-6)
+
+
+def test_x_over_expm1_all_boundaries_precisions_and_ad():
+    """Qualify _x_over_expm1 across all transition cutoffs, asymptotes, float32/float64, and AD."""
+    import math
+    import jaxfne.emitters_hh as ehh
+
+    small_cut = float(getattr(ehh, "_X_OVER_EXPM1_SMALL", 2e-2))
+    large_cut = float(getattr(ehh, "_X_OVER_EXPM1_LARGE", 20.0))
+
+    def _ref(x: float) -> tuple[float, float]:
+        if abs(x) < 1e-2:
+            # Analytic series avoids float64 cancellation in (expm1(x) - x*exp(x))/exm1^2
+            x2 = x * x
+            val = 1.0 - 0.5 * x + x2 * (1.0 / 12.0 - x2 / 720.0 + (x2 * x2) / 30240.0)
+            grad = -0.5 + x * (1.0 / 6.0 + x2 * (-1.0 / 180.0 + x2 / 5040.0))
+            return val, grad
+        if x > 700.0:
+            return 0.0, 0.0
+        exm1 = math.expm1(x)
+        ex = math.exp(x)
+        return x / exm1, (exm1 - x * ex) / (exm1 * exm1)
+
+    g_fn = jax.grad(lambda z: ehh._x_over_expm1(z))
+
+    # Include legacy 1e-2 / 2e-2 / 20.0 points AND dynamic transition cutoffs
+    pts = [
+        -20.0,
+        -1.0,
+        -0.1,
+        -2.01e-2,
+        -(2e-2 + 1e-6),
+        -(2e-2 - 1e-6),
+        -1.01e-2,
+        -9.9e-3,
+        -1e-4,
+        0.0,
+        1e-4,
+        9.9e-3,
+        1.01e-2,
+        2e-2 - 1e-6,
+        2e-2 + 1e-6,
+        2.01e-2,
+        0.1,
+        1.0,
+        15.0,
+        -(small_cut + 1e-4),
+        -(small_cut + 1e-6),
+        -(small_cut - 1e-6),
+        small_cut - 1e-6,
+        small_cut + 1e-6,
+        small_cut + 1e-4,
+    ]
+    for x in pts:
+        rv, rg = _ref(x)
+        v32 = float(ehh._x_over_expm1(jnp.float32(x)))
+        dv32 = float(g_fn(jnp.float32(x)))
+        assert np.isfinite(v32) and np.isfinite(dv32)
+        np.testing.assert_allclose(v32, rv, rtol=1e-6, atol=0.0, err_msg=f"f32 val x={x}")
+        np.testing.assert_allclose(dv32, rg, rtol=5e-6, atol=1e-6, err_msg=f"f32 grad x={x}")
+
+    # Continuity across +/- small_cut in float32 (compare against true delta)
+    for sign in (-1.0, 1.0):
+        x_in = sign * (small_cut - 1e-6)
+        x_out = sign * (small_cut + 1e-6)
+        v_in = float(ehh._x_over_expm1(jnp.float32(x_in)))
+        v_out = float(ehh._x_over_expm1(jnp.float32(x_out)))
+        r_in, _ = _ref(x_in)
+        r_out, _ = _ref(x_out)
+        assert abs((v_out - v_in) - (r_out - r_in)) < 1e-6, (
+            f"f32 jump at sign={sign} small_cut={small_cut}: {abs((v_out - v_in) - (r_out - r_in))}"
+        )
+
+    # No tie-kink in grad at 20.0 or large_cut in float32
+    for x_b in (20.0 - 1e-5, 20.0, 20.0 + 1e-5, large_cut - 1e-5, large_cut, large_cut + 1e-5):
+        rv, rg = _ref(x_b)
+        v32 = float(ehh._x_over_expm1(jnp.float32(x_b)))
+        dv32 = float(g_fn(jnp.float32(x_b)))
+        assert np.isfinite(v32) and np.isfinite(dv32)
+        np.testing.assert_allclose(v32, rv, rtol=1e-5, atol=1e-18, err_msg=f"f32 val boundary x={x_b}")
+        np.testing.assert_allclose(dv32, rg, rtol=1e-5, atol=1e-18, err_msg=f"f32 grad boundary x={x_b}")
+
+    # Extreme asymptotics
+    for x_pos in (25.0, 50.0, 100.0, 1e4, 1e30):
+        v32 = float(ehh._x_over_expm1(jnp.float32(x_pos)))
+        dv32 = float(g_fn(jnp.float32(x_pos)))
+        assert np.isfinite(v32) and np.isfinite(dv32) and 0.0 <= v32 and dv32 <= 0.0
+    for x_neg in (-100.0, -1e4):
+        np.testing.assert_allclose(float(ehh._x_over_expm1(jnp.float32(x_neg))), -x_neg, rtol=1e-6)
+        np.testing.assert_allclose(float(g_fn(jnp.float32(x_neg))), -1.0, atol=1e-6)
+
+    # Full float64 qualification across all boundaries
+    with jax.enable_x64():
+        g64_fn = jax.grad(lambda z: ehh._x_over_expm1(z))
+        for x in pts + [20.0 - 1e-6, 20.0, 20.0 + 1e-6, large_cut - 1e-6, large_cut, large_cut + 1e-6]:
+            rv, rg = _ref(x)
+            v64 = float(ehh._x_over_expm1(jnp.float64(x)))
+            dv64 = float(g64_fn(jnp.float64(x)))
+            assert np.isfinite(v64) and np.isfinite(dv64)
+            np.testing.assert_allclose(v64, rv, rtol=1e-14, atol=1e-18, err_msg=f"f64 val x={x}")
+            np.testing.assert_allclose(dv64, rg, rtol=1e-13, atol=1e-18, err_msg=f"f64 grad x={x}")
+        for sign in (-1.0, 1.0):
+            x_in64 = sign * (small_cut - 1e-9)
+            x_out64 = sign * (small_cut + 1e-9)
+            v_in64 = float(ehh._x_over_expm1(jnp.float64(x_in64)))
+            v_out64 = float(ehh._x_over_expm1(jnp.float64(x_out64)))
+            r_in64, _ = _ref(x_in64)
+            r_out64, _ = _ref(x_out64)
+            assert abs((v_out64 - v_in64) - (r_out64 - r_in64)) < 1e-14

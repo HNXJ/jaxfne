@@ -112,15 +112,33 @@ def _save_exp(x):
     return jnp.exp(jnp.minimum(x, _SAVE_EXP_MAX))
 
 
+_X_OVER_EXPM1_SMALL = 0.25
+_X_OVER_EXPM1_LARGE = 38.0
+
+
 def _x_over_expm1(x):
-    """Smooth ``x / (exp(x) - 1)`` free of 0/0 AD NaNs, float32 cancellation, and overflow."""
-    small = jnp.abs(x) < 2e-2
-    large = x > _SAVE_EXP_MAX
+    """Smooth ``x / (exp(x) - 1)`` accurate in float32/float64 for value and AD across all regimes."""
+    small = jnp.abs(x) < _X_OVER_EXPM1_SMALL
+    large = x > _X_OVER_EXPM1_LARGE
     safe_x = jnp.where(small | large, 1.0, x)
-    x2 = x * x
-    taylor = 1.0 - 0.5 * x + x2 / 12.0 - (x2 * x2) / 720.0 + (x2 * x2 * x2) / 30240.0
-    exact = x / (_save_exp(safe_x) - 1.0)
-    x_pos = jnp.maximum(x, _SAVE_EXP_MAX)
+    x_small = jnp.where(small, x, 0.0)
+    x2 = x_small * x_small
+    # 12th-order Bernoulli series (Horner in x^2): remainder < 4e-16 for |x| <= 0.5
+    taylor = 1.0 - 0.5 * x_small + x2 * (
+        1.0 / 12.0
+        + x2 * (
+            -1.0 / 720.0
+            + x2 * (
+                1.0 / 30240.0
+                + x2 * (
+                    -1.0 / 1209600.0
+                    + x2 * (1.0 / 47900160.0 - (691.0 / 1307674368000.0) * x2)
+                )
+            )
+        )
+    )
+    exact = x / jnp.expm1(safe_x)
+    x_pos = jnp.where(large, x, _X_OVER_EXPM1_LARGE)
     asymp = x_pos * jnp.exp(-x_pos)
     return jnp.where(small, taylor, jnp.where(large, asymp, exact))
 

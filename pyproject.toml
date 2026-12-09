@@ -65,7 +65,10 @@ viz = ["matplotlib>=3.10.9,<3.12", "scipy==1.17.1; python_version < '3.15'", "sc
 io = ["pyyaml", "zarr", "h5py"]
 # jnwb needs Python >= 3.12; on 3.11 the extra installs only pynwb, so
 # pynwb_compat.write_nwb works and jaxfne.jnwb_view returns numpy views.
-jnwb = ["jnwb>=0.2.9; python_version >= '3.12'", "pynwb>=3.1"]
+# Released floor >=0.2.19 provides jnwb.jaxfne.write_simulation_view_nwb;
+# 6-channel AdEx2Comp/q persistence (XFER-08) and JnwbTrials batch/source_contract
+# extensions (XFER-11) require jnwb>=0.2.20 once released.
+jnwb = ["jnwb>=0.2.19; python_version >= '3.12'", "pynwb>=3.1"]
 # The frozen publication figures are renderer-versioned receipts: matplotlib 3.11
 # changes bbox_inches="tight" text extents, shifting rendered dimensions by 1-8 px
 # and failing scripts/publication_figures/equivalence_gate.py. The dev extra runs
