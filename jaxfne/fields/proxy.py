@@ -1539,11 +1539,12 @@ def cable_filter_sources(
             )
 
     dt_s = dt_ms / 1000.0
-    alpha = -jnp.expm1(-jnp.asarray(dt_s, dtype=jdtype) / tau_s)
+    x_ratio = jnp.asarray(dt_s, dtype=jdtype) / tau_s
+    alpha = jnp.where(x_ratio < 1e-4, -jnp.expm1(-x_ratio), 1.0 - jnp.exp(-x_ratio))
 
     def _apply_one_pole(x: jax.Array) -> jax.Array:
         def step(y_prev: jax.Array, x_t: jax.Array) -> tuple[jax.Array, jax.Array]:
-            y = y_prev + alpha * (x_t - y_prev)
+            y = alpha * x_t + (1.0 - alpha) * y_prev
             return y, y
 
         _, ys = jax.lax.scan(step, jnp.zeros_like(alpha), x)
