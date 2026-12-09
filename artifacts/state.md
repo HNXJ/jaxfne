@@ -45,7 +45,8 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture:** `posture: active` — PREE + GDSS Cycle 3 closed on `dev` (`561d4ef5`). PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Active posture:** `posture: maintenance_only` — Cycle 3 closed `2026-12-09` per owner assessment (`561d4ef5`); no automatic Cycle 4; demand-driven scientific substrate prioritizing Fixation, LANSA, and strengthened `JNWB 0.2.20` requalification. PR `#139` merged (`b78af18b`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Cycle 3 closure qualifications:** `Precision.HIGHEST` is a backend precision request (backend-specific qualification & repeated timings required per op); `cable_filter_sources` piecewise `x_ratio < 1e-4` branch preserves frozen `receipt_durability_manifest_2026-12-02.json` and requires explicit boundary/gradient qualification on future touch; ontology `86` `STALE_VERSION` rows distinguish $\operatorname{Valid}(c,v_{\mathrm{historical}})$ from $\operatorname{Applicable}(c,v_{\mathrm{current}})$ (next ontology step demand-driven, no speculative expansion); `JNWB 0.2.20` interop qualified against historical RC `8a802dd4` (requalify on new RC).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
 ## Open decisions for the owner
@@ -54,7 +55,7 @@ Queue: `open_stack.md` (`O-FIG05`).
 
 ## Next
 
-1. **Active development (`2026-12-09`):** `v0.5.13` closed; PREE+GDSS Cycle 3 closed on `dev` (`561d4ef5`). Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze, Paper #4, Phase C / Ca2+ / bAP, and `jomission` simulations.
+1. **Demand-driven standby (`2026-12-09`, `posture: maintenance_only`):** Cycle 3 closed (`561d4ef5`); no automatic Cycle 4. Preserved holds: `v0.5.14` release stop, `G-0` manuscript freeze (including pre-existing Cycle 2 `replications.json` SHA mismatch), Paper #4, Phase C / Ca2+ / bAP, `Cut 2`, `main`, and held `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
