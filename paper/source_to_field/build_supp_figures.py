@@ -311,15 +311,22 @@ def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
 
     cpu_dev = jax.devices("cpu")[0]
-    gpu_dev = jax.devices("gpu")[0] if jax.devices("gpu") else cpu_dev
-    key = jax.random.PRNGKey(42)
-    src = jax.random.normal(key, (32, 16), dtype=jnp.float32)
-    pos = jax.random.uniform(key, (16, 3), minval=0.0, maxval=1000.0, dtype=jnp.float32)
+    gpu_devs = jax.devices("gpu")
+    assert gpu_devs, "figS17 requires GPU"
+    gpu_dev = gpu_devs[0]
+    k_src, k_pos = jax.random.split(jax.random.PRNGKey(42))
+    src = jax.random.normal(k_src, (32, 16), dtype=jnp.float32)
+    pos = jax.random.uniform(k_pos, (16, 3), minval=0.0, maxval=1000.0, dtype=jnp.float32)
 
     with jax.default_device(cpu_dev):
-        csd_c = np.asarray(project_laminar_sources(src, pos, n_contacts=8).csd_proxy).ravel()
+        csd_c = np.asarray(
+            project_laminar_sources(src, pos, n_contacts=8, column_height_mm=1000.0).csd_proxy
+        ).ravel()
     with jax.default_device(gpu_dev):
-        csd_g = np.asarray(project_laminar_sources(src, pos, n_contacts=8).csd_proxy).ravel()
+        csd_g = np.asarray(
+            project_laminar_sources(src, pos, n_contacts=8, column_height_mm=1000.0).csd_proxy
+        ).ravel()
+    assert float(np.max(np.abs(csd_c))) > 1.0, "figS17 CSD must be non-zero"
 
     ax = axes[0]
     style_ax(ax, grid=True)
@@ -339,7 +346,8 @@ def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
         phi_g, _, _ = experimental_poisson_1d(src_p, 1.0, 0.05, precision="float32")
     ax = axes[1]
     style_ax(ax, grid=True)
-    ax.semilogy(np.maximum(np.abs(np.asarray(phi_g) - np.asarray(phi_c)), 1e-9), color=ORANGE)
+    ax.semilogy(np.maximum(np.abs(np.asarray(phi_g) - np.asarray(phi_c)), 1e-10), color=ORANGE)
+    ax.set_ylim(5e-11, 1e-7)
     ax.set_xlabel("Grid Index")
     ax.set_ylabel("|phi_GPU - phi_CPU| (mV)")
     ax.set_title("Poisson 1D CPU vs GPU Difference")
@@ -475,7 +483,7 @@ def build_s20_portfolio_diagnostics(out_dir: Path) -> tuple[int, list[str]]:
     ax = axes[1, 1]
     style_ax(ax, grid=True)
     stages = ["Baseline\n(0b5a5556)", "Phase 1\nArchive", "Phase 2\n(877246a7)", "Phase 3\n(66f23db1)"]
-    mb = [76.90, 60.60, 60.62, 60.80]
+    mb = [76.90, 60.61, 60.62, 60.80]
     bars_d = ax.bar(stages, mb, color=[GRAY, BLUE, CYAN, GREEN], width=0.52)
     for b, v in zip(bars_d, mb):
         ax.text(b.get_x() + b.get_width() / 2, v + 1.2, f"{v:.2f}", ha="center", va="bottom", fontsize=6.3)

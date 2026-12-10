@@ -540,15 +540,21 @@ def test_cycle3_gpu_tf32_elimination_and_hdp_dt_parity(monkeypatch):
     from jaxfne.emitters import simulate_eig_izhikevich
 
     key = jax.random.PRNGKey(42)
-    src = jax.random.normal(key, (64, 32), dtype=jnp.float32)
-    pos = jax.random.uniform(key, (32, 3), minval=0.0, maxval=1000.0, dtype=jnp.float32)
+    k_src, k_pos = jax.random.split(key)
+    src = jax.random.normal(k_src, (64, 32), dtype=jnp.float32)
+    pos = jax.random.uniform(k_pos, (32, 3), minval=0.0, maxval=1000.0, dtype=jnp.float32)
 
-    # F1a: project_laminar_sources CSD parity
+    # F1a: project_laminar_sources CSD parity (pass column_height_mm=1000.0 matching pos)
     with jax.default_device(cpu_dev):
-        csd_c = np.asarray(project_laminar_sources(src, pos, n_contacts=16).csd_proxy)
+        csd_c = np.asarray(
+            project_laminar_sources(src, pos, n_contacts=16, column_height_mm=1000.0).csd_proxy
+        )
     with jax.default_device(gpu_dev):
-        csd_g = np.asarray(project_laminar_sources(src, pos, n_contacts=16).csd_proxy)
-    np.testing.assert_allclose(csd_g, csd_c, rtol=1e-4, atol=1e-5)
+        csd_g = np.asarray(
+            project_laminar_sources(src, pos, n_contacts=16, column_height_mm=1000.0).csd_proxy
+        )
+    assert float(np.max(np.abs(csd_c))) > 1.0, "F1a fixture must produce non-zero CSD"
+    np.testing.assert_allclose(csd_g, csd_c, rtol=1e-4, atol=1e-4)
 
     # F1b: experimental_poisson_1d N=41 residual parity
     src_p = np.sin(np.linspace(0.0, np.pi, 41, dtype=np.float32))

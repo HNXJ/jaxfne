@@ -179,10 +179,11 @@ def build_fig02(out_dir: Path) -> tuple[int, list[str]]:
         max_diffs_32.append(float(np.max(np.abs(v32 - v64))))
     ax.semilogy(c_list, max_diffs_32, "s-", color=ORANGE, label="float32 vs float64 Hines")
     ax.axhline(1e-3, ls="--", color=RED, lw=0.9, label="1e-3 mV bound")
+    ax.set_ylim(2e-5, 2.5e-3)
     ax.set_xlabel("Compartments C")
     ax.set_ylabel("Max |V32 - V64| (mV)")
     ax.set_title("Hines Tree Precision Across C")
-    ax.legend(loc="lower right")
+    ax.legend(loc="lower left")
     panel_label(ax, "B")
 
     # C: x / expm1(x) piecewise singularity stability
@@ -960,11 +961,11 @@ def build_fig12(out_dir: Path, scorecard: dict[str, Any]) -> tuple[int, list[str
     ax.plot(t_ms, y_p2, "--", color=GREEN, lw=1.3, label="Identified")
     ax.plot(t_ms, y_p1, ":", color=RED, lw=1.2, label="Scale-degen.")
     ax.plot(t_ms, y_ne, "-.", color=ORANGE, lw=1.1, label=r"No ephaptic ($\alpha=0$)")
-    ax.set_ylim(-5.5, 24.5)
+    ax.set_ylim(-5.5, 29.5)
     ax.set_xlabel("Time (ms)")
     ax.set_ylabel(r"Held-Out LFP ($\mu$V proxy)")
     ax.set_title("Held-Out Stim. & Contact", pad=7)
-    ax.legend(loc="upper left", fontsize=5.3)
+    ax.legend(loc="upper left", fontsize=5.1, ncol=2)
     panel_label(ax, "E", x=-0.16, y=1.06)
 
     # F: Mechanistic Discrimination (Training vs Held-Out NRMSE)
