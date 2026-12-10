@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import sys
 import time
 from pathlib import Path
 from typing import Any
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+import jaxfne  # noqa: E402
+assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
 
 import jax
 import jax.numpy as jnp
