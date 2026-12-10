@@ -33,7 +33,7 @@
 \section{Noncompensatory Six-Category Replication Rubric}
 \label{sec:s_rubric}
 
-Each foundational paper replication (\texttt{R01}--\texttt{R13}) in \texttt{scripts/replications/} is evaluated against a noncompensatory $100$-point rubric implemented in \texttt{scripts/replications/rubric.py}. A category receives its full weight $w_c$ if and only if \emph{every} check in that category passes; failing any single check assigns $0$ points to the category and prevents \texttt{CONFIRMED\_STABLE} status (Table~\ref{tab:s_rubric}). A planted-defect falsifier in \texttt{tests/test\_foundational\_replications.py} confirms that corrupting a single target check drops the score from $100/100$ \texttt{CONFIRMED\_STABLE} to $75/100$ \texttt{FAIL}.
+Each foundational replication target (\texttt{R01}--\texttt{R13}) in \texttt{scripts/replications/} is evaluated for its declared target phenomenon against a noncompensatory $100$-point rubric implemented in \texttt{scripts/replications/rubric.py}. A category receives its full weight $w_c$ if and only if \emph{every} check in that category passes; failing any single check assigns $0$ points to the category and prevents \texttt{CONFIRMED\_STABLE} status (Table~\ref{tab:s_rubric}). This foundational suite is distinct from the legacy \texttt{artifacts/etudes/papers/} directory, which carries $28$ allowlisted historical structural findings in \texttt{scripts/check\_replications.py}. A planted-defect falsifier in \texttt{tests/test\_foundational\_replications.py} confirms that corrupting a single target check drops the score from $100/100$ \texttt{CONFIRMED\_STABLE} to $75/100$ \texttt{FAIL}.
 
 \begin{table}[h]
 \centering
@@ -60,14 +60,14 @@ Total & 100 & \texttt{CONFIRMED\_STABLE} iff score $=100$ and all categories pas
 \label{sec:s_derivations}
 
 \subsection{Exact $O(N)$ Telescopic-Flux 1D Poisson Solver}
-Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\partial_z \phi(z)\bigr) = s(z)$ on $z\in[0,L]$ with homogeneous Neumann boundary conditions $\partial_z\phi(0)=\partial_z\phi(L)=0$ and cell-centered discretization $z_i=(i+\tfrac{1}{2})\Delta z$ for $i=0,\dots,N-1$. Integrating across cell $i$ gives the finite-volume flux balance
+Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\partial_z \phi(z)\bigr) = s(z)$ on $z\in[0,L]$ with homogeneous Neumann boundary conditions $\partial_z\phi(0)=\partial_z\phi(L)=0$ and cell-centered discretization $z_i=(i+\tfrac{1}{2})\Delta z$ for $i=0,\dots,N-1$. Integrating across cell $i$ gives the classical finite-volume flux balance
 \begin{equation}
 \frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
-Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work. To fail closed on unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks the full discrete residual $\|A\phi - b\|_2 < 10^{-3}$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the residual gate. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
+Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To fail closed on unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks the full discrete residual $\|A\phi - b\|_2 < 10^{-3}$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the residual gate. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
 \subsection{Exact $O(NC)$ Hines Branched-Tree Elimination}
-For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows parallel elimination of all leaves at depth $d$ without race conditions:
+For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via the established Hines elimination algorithm \cite{hines1984}, where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows parallel elimination of all leaves at depth $d$ without race conditions:
 \begin{equation}
 \tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{A_{p,c}\,A_{c,p}}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p - \frac{A_{p,c}}{\tilde{A}_{c,c}} \tilde{b}_c,
 \end{equation}
