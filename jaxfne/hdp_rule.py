@@ -190,6 +190,7 @@ def apply_registered_rule_update(
     pre_sp: jax.Array | None,
     rule_name: str,
     plasticity_mask: jax.Array | None = None,
+    dt_ms: float | None = None,
 ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
     """Integrate one registered-rule update; shared by every family kernel.
 
@@ -219,6 +220,7 @@ def apply_registered_rule_update(
         rule_params=rule_params,
         key=key,
         pre_sp=pre_sp,
+        dt_ms=dt_ms,
     )
     upd = rule_step(ctx)
     undeclared = [
@@ -561,15 +563,16 @@ def _trace_decay_dH(
     if dt_ms is not None:
         np_dtype = np.dtype(jnp.dtype(H.dtype))
         try:
-            decay = jnp.asarray(
-                np.exp(-np.asarray(dt_ms, dtype=np_dtype) / np.asarray(tau, dtype=np_dtype)),
+            expm1_v = jnp.asarray(
+                np.expm1(-np.asarray(dt_ms, dtype=np_dtype) / np.asarray(tau, dtype=np_dtype)),
                 dtype=H.dtype,
             )
         except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
-            decay = jnp.exp(-dt / jnp.asarray(tau, dtype=H.dtype))
+            expm1_v = jnp.expm1(-dt / jnp.asarray(tau, dtype=H.dtype))
     else:
-        decay = jnp.exp(-dt / jnp.asarray(tau, dtype=H.dtype))
-    return (decay * (H + spikes) - H) / jnp.maximum(dt, jnp.asarray(1e-9, dtype=H.dtype))
+        expm1_v = jnp.expm1(-dt / jnp.asarray(tau, dtype=H.dtype))
+    one = jnp.asarray(1.0, dtype=H.dtype)
+    return (expm1_v * H + (one + expm1_v) * spikes) / jnp.maximum(dt, jnp.asarray(1e-9, dtype=H.dtype))
 
 
 def _trace_ltp_step(ctx: HDPRuleContext) -> HDPRuleUpdate:

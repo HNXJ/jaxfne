@@ -65,20 +65,21 @@ def spectrolaminar_psd_jax(
         PSD heatmap of shape ``(n_freqs, n_contacts)``.
     """
     if window == "rectangular":
-        taper = jnp.ones_like(signal)
+        tapered = signal
     elif window == "hann":
         n_steps = jnp.shape(signal)[1]
         # periodic Hann: w[k] = 0.5 - 0.5 cos(2 pi k / N), as scipy's
         # ``hann`` with ``fftbins=True`` (the ``welch_*`` convention)
         taper = jnp.hanning(n_steps + 1)[:-1].astype(signal.dtype)[None, :, None]
+        tapered = signal * taper
     else:
         raise ValueError(
             f"unsupported spectral window {window!r}; "
             "expected 'rectangular' or 'hann'"
         )
-    tapered = signal * taper
+    out_dtype = signal.dtype if jnp.issubdtype(signal.dtype, jnp.floating) else jnp.float32
     if freqs is None:
-        freqs = jnp.linspace(1.0, 150.0, 96, dtype=jnp.float32)
+        freqs = jnp.linspace(1.0, 150.0, 96, dtype=out_dtype)
     n_trials, n_steps, n_contacts = tapered.shape
     # Phase of sample n in cycles is (f * n mod fs) / fs. Formed as (f / fs) * n in float32 it
     # loses ~log2(n) bits. f * 2**k and its remainder mod fs are exact, so sum the remainders
@@ -93,10 +94,14 @@ def spectrolaminar_psd_jax(
     # basis: (n_freqs, n_steps)
     basis = jnp.exp(-1j * 2.0 * jnp.pi * cycles)
     # DFT projection: (n_freqs, n_steps) @ (n_trials, n_steps, n_contacts) -> (n_trials, n_freqs, n_contacts)
-    spec = jnp.einsum("fs,tsc->tfc", basis, tapered)
-    # Average magnitude across trials, normalized by timesteps
-    psd = jnp.mean(jnp.abs(spec), axis=0) / float(n_steps)
-    return psd.astype(jnp.float32)
+    spec = jnp.einsum("fs,tsc->tfc", basis, tapered, precision=jax.lax.Precision.HIGHEST)
+    # Average magnitude across trials, normalized by timesteps (double-where guards AD at spec==0)
+    mag_sq = spec.real * spec.real + spec.imag * spec.imag
+    nz = mag_sq > 0.0
+    safe_spec = jnp.where(nz, spec, jnp.asarray(1.0 + 0.0j, dtype=spec.dtype))
+    mag = jnp.where(nz, jnp.abs(safe_spec), jnp.asarray(0.0, dtype=out_dtype))
+    psd = jnp.mean(mag, axis=0) / float(n_steps)
+    return psd.astype(out_dtype)
 
 
 @jax.jit
@@ -124,11 +129,15 @@ def bandpower_jax(
     mask = (freqs >= band_range[0]) & (freqs <= band_range[1])
     mask_float = mask.astype(psd.dtype)
     sum_mask = jnp.sum(mask_float)
-    # Average power across the band frequencies
-    band_power = jnp.sum(psd * mask_float[:, None], axis=0) / (sum_mask + _ZERO_GUARD)
-    # Normalize by the peak channel value
-    profile = band_power / (jnp.max(band_power) + _ZERO_GUARD)
-    return profile
+    safe_sum = jnp.where(sum_mask > 0.0, sum_mask, jnp.asarray(1.0, dtype=psd.dtype))
+    band_power = jnp.where(
+        sum_mask > 0.0,
+        jnp.sum(psd * mask_float[:, None], axis=0) / safe_sum,
+        jnp.asarray(0.0, dtype=psd.dtype),
+    )
+    max_bp = jnp.max(band_power)
+    safe_max = jnp.where(max_bp > 0.0, max_bp, jnp.asarray(1.0, dtype=psd.dtype))
+    return jnp.where(max_bp > 0.0, band_power / safe_max, jnp.asarray(0.0, dtype=psd.dtype))
 
 
 @jax.jit
@@ -270,7 +279,12 @@ def fit_aperiodic(freqs, pxx, keep, *, k_min=0.0, chi_bounds=(0.0, 5.0),
     at the median fitted frequency. Returns ``(a, k, chi)``.
     """
     f = freqs[keep]
-    y = _np.log10(pxx[keep])
+    p_keep = pxx[keep]
+    valid = _np.isfinite(f) & (f > 0) & _np.isfinite(p_keep)
+    if int(_np.sum(valid)) < 3:
+        raise ValueError(f"fit_aperiodic requires at least 3 finite positive-frequency bins, got {int(_np.sum(valid))}")
+    f = f[valid]
+    y = _np.log10(_np.maximum(p_keep[valid], _np.finfo(float).tiny))
     a0 = float(_np.median(y) + _np.log10(init_k + _np.median(f) ** init_chi))
     popt, _ = _curve_fit(aperiodic_log10, f, y, p0=[a0, init_k, init_chi],
                          bounds=([-_np.inf, k_min, chi_bounds[0]],
@@ -302,14 +316,17 @@ def aperiodic_spectral_peak(freqs, pxx, *, fit_lo_hz=10.0, fit_hi_hz=150.0,
     if pk_idx.size == 0:
         raise ValueError("no frequency bins in %g-%g Hz" % (band_lo_hz, band_hi_hz))
     pars1 = fit_aperiodic(freqs, pxx, fit_band)
-    resid = _np.log10(pxx) - aperiodic_log10(freqs, *pars1)
-    i = int(pk_idx[_np.argmax(resid[pk_idx])])
+    resid = (
+        _np.log10(_np.maximum(pxx[pk_idx], _np.finfo(float).tiny))
+        - aperiodic_log10(freqs[pk_idx], *pars1)
+    )
+    i = int(pk_idx[_np.argmax(resid)])
     f_pk = float(freqs[i])
     pars2 = fit_aperiodic(freqs, pxx,
                           fit_band & (_np.abs(freqs - f_pk) > excl_half_hz))
-    background = float(10.0 ** aperiodic_log10(f_pk, *pars2))
+    background = max(float(10.0 ** aperiodic_log10(f_pk, *pars2)), float(_np.finfo(float).tiny))
     pe = float(pxx[i]) / background
-    local_max = bool(pxx[i] > pxx[i - 1] and pxx[i] > pxx[i + 1])
+    local_max = bool(0 < i < len(pxx) - 1 and pxx[i] > pxx[i - 1] and pxx[i] > pxx[i + 1])
     edge_ok = bool(abs(f_pk - band_lo_hz) > edge_hz
                    and abs(f_pk - band_hi_hz) > edge_hz)
     return {
@@ -347,6 +364,8 @@ def ref42_lfp(counts, dt_s, *, drop_s=2.0, keep_s=10.0, lfp_sigma_ms=1.0):
     c = _np.asarray(counts)
     if c.ndim != 2 or c.shape[1] != 3:
         raise ValueError("counts must be [steps, 3], got shape %r" % (c.shape,))
+    if not _np.isfinite(float(lfp_sigma_ms)) or float(lfp_sigma_ms) <= 0.0:
+        raise ValueError(f"lfp_sigma_ms must be finite and > 0, got {lfp_sigma_ms!r}")
     fs = 1.0 / float(dt_s)
     sigma = float(lfp_sigma_ms) * 1e-3 * fs
     half = int(_np.ceil(4.0 * sigma))

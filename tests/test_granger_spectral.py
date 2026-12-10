@@ -211,3 +211,26 @@ class TestZeroResidualVariance:
             granger_spectral(np.ones(len(x)), y, DT_MS, 2, FREQS)
         with pytest.raises(ValueError, match="zero variance"):
             granger_spectral(x, np.full(len(y), 3.5), DT_MS, 2, FREQS)
+
+
+def test_granger_spectral_strong_and_weak_coupling_precision():
+    """F7: Schur+log1p identity remains positive, finite, and accurate for weak & strong coupling."""
+    rng = np.random.default_rng(11)
+    n = 4000
+    x = rng.normal(0.0, 1.0, size=n)
+    # Weak coupling x -> y
+    y_weak = np.zeros(n)
+    eps = rng.normal(0.0, 1.0, size=n)
+    for t in range(1, n):
+        y_weak[t] = 0.5 * y_weak[t - 1] + 1e-6 * x[t - 1] + eps[t]
+    res_w = granger_spectral(x, y_weak, DT_MS, 1, FREQS)
+    assert np.all(np.isfinite(res_w["gc_xy"])) and np.all(res_w["gc_xy"] >= 0.0)
+
+    # Strong coupling x -> y (a_yx = 20, tiny noise on y)
+    y_strong = np.zeros(n)
+    eps_s = rng.normal(0.0, 1e-3, size=n)
+    for t in range(1, n):
+        y_strong[t] = 0.2 * y_strong[t - 1] + 20.0 * x[t - 1] + eps_s[t]
+    res_s = granger_spectral(x, y_strong, DT_MS, 1, FREQS)
+    assert np.all(np.isfinite(res_s["gc_xy"])) and float(np.mean(res_s["gc_xy"])) > 10.0
+    assert float(np.max(res_s["gc_xy"])) < 100.0  # Not spurious log(1e300) ~ 690 clamp

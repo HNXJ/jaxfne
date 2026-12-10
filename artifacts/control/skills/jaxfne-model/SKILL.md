@@ -1,38 +1,33 @@
 ---
 name: jaxfne-model
-description: Choose and declare the neuron model (emitter, cell types, drives) through a Configuration or preset.
+description: Choose and declare the neuron model (emitter, cell types, drives) through a NeuronalTensor, Configuration, or preset.
 metadata:
   audience: agents
 ---
 # jaxfne model
 
 ## WHEN
-Picking the single-neuron dynamics, cell-type mix or drive for a circuit.
+Picking single-neuron/population dynamics ($M(z)\dot z = F(z,u,\phi;\theta)$), cell-type mix, or drive for a circuit.
 
 ## AUTHORITIES
-1. TFNE theory: `artifacts/project_sources/4_tfne_theory_and_neural_tensor.md`.
-2. Live code: `jaxfne/_config.py` (`Configuration.set_emitter`, `cell_types`,
-   `drive(baseline_drive_by_cell_type=...)`; `cell_type_drives` is refused), presets in `jaxfne/_construct_presets.py`.
+1. Unified architecture: `NeuronalTensor` + `RuntimeConfiguration` -> `jaxfne.construct(spec, runtime)` -> `jaxfne.simulate(model)` (or `jaxfne.agent.simulate`).
+2. Emitters (`jaxfne/`): `adex` (`emitters_adex.py`), `adex2comp` (`emitters_adex2comp.py`), `lif` (`emitters_lif.py`), `hh` (`emitters_hh.py`), `rate` (`emitters_rate.py`), `jansen_rit` (`emitters_jansen_rit.py`), `izhikevich` (`emitters.py`); macaque presets in `anatomy_chen2023.py`.
 
 ## RULES
-- Dynamics are native and uncalibrated unless a calibration transform is declared;
-  never report emitter voltages as physical units.
-- Use a named preset (for example `suite2_single_neuron_config`) or a declared
-  `Configuration`; never a notebook-local engine.
-- A preset's defaults (probes, drives) are part of the model: read them, do not assume.
+- **Units:** `adex`, `adex2comp`, `lif`, `hh` emit physical membrane/current units (`mV`, `pA`, `nS`); `izhikevich` and `rate` are native/uncalibrated (`RELATIVE_PROXY`).
+- **Stiffness / `dt_ms`:** Use `dt_ms <= 0.1 ms` for `hh` and `adex2comp` (or `decay="exp"` / `imex`); never report uncalibrated emitter voltages as physical mV.
+- **No notebook-local engines:** Use `NeuronalTensor`, named presets (`suite2_single_neuron_config`, `chen2023_macaque_configuration`), or `Configuration`.
 
 ## STEPS
-1. Start from a `NeuronalTensor`, preset, or `jaxfne.Configuration()`; set `emitter`.
-2. Declare `cell_types({...})` fractions and drives.
-3. `jaxfne.construct(spec)`; read `model.neuron_table()`.
-4. Route runs to `jaxfne-simulate`, readouts to `jaxfne-inspect`.
+1. Start from `NeuronalTensor` (preferred) or `jaxfne.Configuration()`; declare `emitter` family and `cell_types({...})` fractions + drives.
+2. Call `model = jaxfne.construct(spec, runtime)`; inspect `model.neuron_table()` and `jaxfne.agent.inspect(model)`.
+3. Route runs to `jaxfne-simulate` (`jaxfne.agent.simulate(tensor, duration_ms=..., dt_ms=..., seed=...)`) and readouts to `jaxfne-inspect`.
 
 ## STOP
-- Unknown emitter family or preset; `ValueError` from `cell_types` (empty, negative or
-  zero-mass fractions).
+- Unknown emitter family/preset, negative/zero-mass `cell_types`, or unconsumed parameter refusal (`ValueError`).
 
 ## VERIFY
-- `jaxfne.agent.inspect(model)["emitter"]` and neuron counts match the declaration.
+- `jaxfne.agent.inspect(model)["emitter"]` and neuron counts match declaration; `canonical_compact_summary(model, signals)` is finite.
 
 ## DONE
-- Constructed model whose emitter, cell types and counts match what was declared.
+- Constructed model whose emitter, units, cell types, and counts match declaration.

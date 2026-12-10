@@ -1727,7 +1727,7 @@ def simulate_adex(
     sf_lag = 0 if sf is None else int(sf["lag_steps"])
     sf_M = 0 if sf is None else int(sf["M"])
     sf_D_j = (
-        jnp.einsum("nm,mnr->nr", sf_C_j, sf_R_j)
+        jnp.einsum("nm,mnr->nr", sf_C_j, sf_R_j, precision=jax.lax.Precision.HIGHEST)
         if sf_mode == "closed_loop"
         else None
     )
@@ -1987,7 +1987,7 @@ def simulate_adex(
         def scan_body(carry, I_t):
             next_carry, V_step4, g_step4, out = step_impl(carry, I_t, None)
             I_jr = g_step4 * (rev_j[None, :] - V_step4[:, None])
-            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr)
+            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr, precision=jax.lax.Precision.HIGHEST)
             return next_carry, (out, q_t)
 
         (V, w, ref, g, _, _, _, _), (ys, q_trace) = jax.lax.scan(
@@ -2002,10 +2002,10 @@ def simulate_adex(
             base_carry, q_ring, self_ring = carry
             t = base_carry[6]
             slot = t % sf_lag
-            I_fb = (sf_C_j @ q_ring[slot]) - self_ring[slot]
+            I_fb = jnp.matmul(sf_C_j, q_ring[slot], precision=jax.lax.Precision.HIGHEST) - self_ring[slot]
             next_base, V_step4, g_step4, out = step_impl(base_carry, I_t, I_fb)
             I_jr = g_step4 * (rev_j[None, :] - V_step4[:, None])
-            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr)
+            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr, precision=jax.lax.Precision.HIGHEST)
             self_t = jnp.sum(sf_D_j * I_jr, axis=1)
             q_ring = q_ring.at[slot].set(q_t)
             self_ring = self_ring.at[slot].set(self_t)
@@ -2022,7 +2022,7 @@ def simulate_adex(
             base_carry, q_ring = carry
             t = base_carry[6]
             slot = t % sf_lag
-            I_fb = sf_C_j @ q_ring[slot]
+            I_fb = jnp.matmul(sf_C_j, q_ring[slot], precision=jax.lax.Precision.HIGHEST)
             next_base, _, _, out = step_impl(base_carry, I_t, I_fb)
             q_ring = q_ring.at[slot].set(sf_q_rep_j[t])
             return (next_base, q_ring), out
@@ -2496,6 +2496,7 @@ def simulate_adex_hdp_registered(
             pre_sp=arrived_f,
             rule_name=hdp_rule,
             plasticity_mask=plastic_edge,
+            dt_ms=float(dt_ms),
         )
         ring = ring.at[t % L].set(spk)
         if ext is not None:

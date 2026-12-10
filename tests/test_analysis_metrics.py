@@ -1355,3 +1355,91 @@ class TestIsiRatio:
         from artifacts.etudes.papers.izhikevich2003 import izh_analysis as lane
 
         assert analysis.isi_ratio is lane.isi_ratio
+
+
+def test_aperiodic_spectral_peak_boundary_and_zero_power():
+    """Boundary peak (i==0 or i==len-1) returns local_max=False; zero power bins do not -inf."""
+    from jaxfne.analysis.spectral import aperiodic_spectral_peak
+
+    freqs = np.linspace(10.0, 150.0, 141)
+    pxx = 100.0 / (10.0 + freqs**1.5)
+    # Peak at index 0 (and band covers index 0).
+    pxx_zero_idx = pxx.copy()
+    pxx_zero_idx[0] = 1e6
+    pk0 = aperiodic_spectral_peak(freqs, pxx_zero_idx, fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=10.0, band_hi_hz=80.0)
+    assert pk0["local_max"] is False
+
+    # Peak at last index (len - 1).
+    pxx_last_idx = pxx.copy()
+    pxx_last_idx[-1] = 1e6
+    pk_last = aperiodic_spectral_peak(freqs, pxx_last_idx, fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=20.0, band_hi_hz=150.0)
+    assert pk_last["local_max"] is False
+
+    # Zero-power bin must not crash fit_aperiodic with log10(0) == -inf.
+    pxx_with_zero = pxx.copy()
+    pxx_with_zero[10] = 0.0
+    pk_z = aperiodic_spectral_peak(freqs, pxx_with_zero, fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=20.0, band_hi_hz=80.0)
+    assert np.isfinite(pk_z["peak_excess"])
+
+
+def test_spectrolaminar_psd_jax_preserves_float64_under_x64():
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.analysis.spectral import spectrolaminar_psd_jax
+
+    prev = bool(jax.config.jax_enable_x64)
+    jax.config.update("jax_enable_x64", True)
+    try:
+        lfp = jnp.ones((2, 32, 4), dtype=jnp.float64)
+        freqs = jnp.asarray([10.0, 20.0], dtype=jnp.float64)
+        psd = spectrolaminar_psd_jax(lfp, fs=1000.0, freqs=freqs)
+        assert psd.dtype == jnp.float64
+        psd_default_freqs = spectrolaminar_psd_jax(lfp, fs=1000.0)
+        assert psd_default_freqs.dtype == jnp.float64
+    finally:
+        jax.config.update("jax_enable_x64", prev)
+
+
+def test_bandpower_zero_grad_and_spectral_edge_guards():
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.analysis.spectral import aperiodic_spectral_peak, bandpower_jax, fit_aperiodic, ref42_lfp
+
+    freqs = jnp.asarray([10.0, 20.0, 30.0], dtype=jnp.float32)
+    # Zero PSD must yield zero grad (not 1e12 spike)
+    g_zero = jax.grad(lambda p: jnp.sum(bandpower_jax(p, freqs, jnp.asarray([10.0, 30.0]))))(
+        jnp.zeros((3, 2), dtype=jnp.float32)
+    )
+    assert np.all(np.asarray(g_zero) == 0.0)
+    # Empty band must yield zero grad
+    g_empty = jax.grad(lambda p: jnp.sum(bandpower_jax(p, freqs, jnp.asarray([100.0, 120.0]))))(
+        jnp.ones((3, 2), dtype=jnp.float32)
+    )
+    assert np.all(np.asarray(g_empty) == 0.0)
+
+    # Fewer than 3 bins in fit_aperiodic / aperiodic_spectral_peak must raise ValueError
+    with pytest.raises(ValueError, match="at least 3"):
+        fit_aperiodic(np.asarray([10.0, 20.0]), np.asarray([1.0, 0.5]), np.asarray([True, True]))
+    with pytest.raises(ValueError, match="at least 3"):
+        aperiodic_spectral_peak(
+            np.asarray([10.0, 25.0]), np.asarray([1.0, 2.0]),
+            fit_lo_hz=10.0, fit_hi_hz=150.0, band_lo_hz=20.0, band_hi_hz=80.0,
+        )
+    # Non-positive lfp_sigma_ms in ref42_lfp must raise ValueError
+    with pytest.raises(ValueError, match="lfp_sigma_ms"):
+        ref42_lfp(np.zeros((100, 3)), 0.01, drop_s=0.1, keep_s=0.5, lfp_sigma_ms=0.0)
+
+
+def test_fleiss_kappa_sparse_raster_cancellation_free():
+    """F10: sparse raster matches exact rational Fleiss kappa without catastrophic cancellation."""
+    # n=100 neurons, n_bins=10000: 1 bin with 2 active neurons, 1 bin with 1 active, rest 0
+    spikes = np.zeros((100, 10000), dtype=float)
+    spikes[:2, 0] = 1.0
+    spikes[0, 1] = 1.0
+    # Exact: sum_active=3, p_1=3/1e6, p_0=1-p_1, disagree[0]=2*98/(100*99), disagree[1]=1*99/(100*99)
+    p1 = 3.0 / 1_000_000.0
+    p0 = 1.0 - p1
+    mean_disagree = ((2.0 * 98.0 + 1.0 * 99.0) / (100.0 * 99.0)) / 10000.0
+    expected = 1.0 - mean_disagree / (p1 * p0)
+    got = fleiss_kappa_binary(spikes, bin_ms=1.0, dt_ms=1.0)
+    np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-14)

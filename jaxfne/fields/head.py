@@ -44,15 +44,43 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     if axis not in (0, 1, 2):
         raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
     z = pos[:, axis]
-    return q @ (z - z.mean())
+    return jnp.matmul(q, z - z.mean(), precision=jax.lax.Precision.HIGHEST)
 
 
-def signals_dipole(signals: Any, model: Any, axis: int = 2) -> jax.Array:
+def _host_bool(cond_arr: jax.Array) -> bool | None:
+    """Return bool(cond_arr) if concrete, else None when inside a JAX trace."""
+    if isinstance(cond_arr, jax.core.Tracer):
+        return None
+    return bool(cond_arr)
+
+
+def _validate_dendrite_length(dendrite_length: Any, n: int, dtype: Any) -> jax.Array:
+    """Validate scalar or ``[N]`` finite dendrite length vector."""
+    length = jnp.asarray(dendrite_length, dtype=dtype)
+    if length.ndim == 0:
+        length = jnp.full((n,), length)
+    if length.shape != (n,):
+        raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
+    fin = _host_bool(jnp.all(jnp.isfinite(length)))
+    if fin is False:
+        raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
+    return length
+
+
+def signals_dipole(
+    signals: Any,
+    model: Any,
+    axis: int = 2,
+    *,
+    dendrite_length: Any | None = None,
+) -> jax.Array:
     """Column dipole ``[T]`` of a simulation: :func:`column_dipole` of its sources at the model's positions.
 
     The bridge from a laminar run to MEG and EEG: the sources that make the
     run's LFP also give its dipole, which :class:`SphereForward` maps to sensors
     once scaled to A·m. ``signals`` must carry sources (``record_sources=True``).
+    When ``dendrite_length`` is given (soma+dendrite line-source convention),
+    returns ``-0.5 * (sources @ dendrite_length)``.
     """
     sources = getattr(signals, "sources", None)
     if sources is None:
@@ -60,6 +88,12 @@ def signals_dipole(signals: Any, model: Any, axis: int = 2) -> jax.Array:
     params = getattr(model, "params", None)
     if not isinstance(params, dict) or "positions" not in params:
         raise ValueError("model must carry params['positions'] (a constructed jaxfne Model)")
+    if dendrite_length is not None:
+        q = jnp.asarray(sources)
+        if q.ndim != 2:
+            raise ValueError(f"signals.sources must be [T, N], got {q.shape}")
+        length = _validate_dendrite_length(dendrite_length, q.shape[1], q.dtype)
+        return -0.5 * jnp.matmul(q, length, precision=jax.lax.Precision.HIGHEST)
     return column_dipole(sources, params["positions"], axis=axis)
 
 
@@ -101,23 +135,42 @@ def line_source_lfp(
     if not min_distance > 0:
         raise ValueError(f"min_distance must be > 0, got {min_distance}")
     n = pos.shape[0]
-    length = jnp.asarray(dendrite_length, dtype=pos.dtype)
-    if length.ndim == 0:
-        length = jnp.full((n,), length)
-    if length.shape != (n,) or not bool(jnp.all(jnp.isfinite(length))):
-        raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
+    length = _validate_dendrite_length(dendrite_length, n, pos.dtype)
     lateral = [k for k in range(3) if k != axis]
     xy = pos[:, lateral]
     exy = xy.mean(axis=0) if electrode_xy is None else jnp.asarray(electrode_xy, dtype=pos.dtype)
-    rho = jnp.maximum(jnp.linalg.norm(xy - exy, axis=1), min_distance)[None, :]
+    dxy = xy - exy
+    r2 = jnp.sum(dxy * dxy, axis=1)
+    safe_r2 = jnp.where(r2 > 0.0, r2, 1.0)
+    r_xy = jnp.where(r2 > 0.0, jnp.sqrt(safe_r2), 0.0)
+    rho = jnp.maximum(r_xy, min_distance)[None, :]
     z = pos[:, axis][None, :]
     zc = jnp.asarray(contact_depths, dtype=pos.dtype).reshape(-1, 1)
-    soma = 1.0 / jnp.sqrt(rho**2 + (z - zc) ** 2)
-    closed = length == 0
-    safe = jnp.where(closed, 1.0, length)[None, :]
-    line = (jnp.arcsinh((z + safe - zc) / rho) - jnp.arcsinh((z - zc) / rho)) / safe
-    kernel = jnp.where(closed[None, :], 0.0, soma - line) / (4 * jnp.pi * conductivity)
-    return q @ kernel.T
+    dz = z - zc
+    r0 = jnp.sqrt(rho**2 + dz**2)
+    soma = 1.0 / r0
+    len_2d = length[None, :]
+    small_ratio = jnp.abs(len_2d) < 0.5 * r0
+    _gl_u = jnp.asarray([
+        -0.93246951420315202781, -0.66120938646626451366, -0.23861918608319690863,
+         0.23861918608319690863,  0.66120938646626451366,  0.93246951420315202781,
+    ], dtype=pos.dtype)
+    _gl_w = jnp.asarray([
+        0.17132449237917034504, 0.36076157304813860757, 0.46791393457269104739,
+        0.46791393457269104739, 0.36076157304813860757, 0.17132449237917034504,
+    ], dtype=pos.dtype) * 0.5
+    t_gl = (0.5 * (_gl_u + 1.0))[:, None, None]
+    w_gl = _gl_w[:, None, None]
+    s_gl = t_gl * len_2d[None, :, :]
+    r_gl = jnp.sqrt(rho[None, :, :] ** 2 + (dz[None, :, :] + s_gl) ** 2)
+    integrand = (2.0 * dz[None, :, :] * t_gl + len_2d[None, :, :] * (t_gl**2)) / (
+        r0[None, :, :] * r_gl * (r0[None, :, :] + r_gl)
+    )
+    small_kernel = len_2d * jnp.sum(w_gl * integrand, axis=0)
+    safe_len = jnp.where(small_ratio, 1.0, len_2d)
+    line = (jnp.arcsinh((dz + safe_len) / rho) - jnp.arcsinh(dz / rho)) / safe_len
+    kernel = jnp.where(small_ratio, small_kernel, soma - line) / (4 * jnp.pi * conductivity)
+    return jnp.matmul(q, kernel.T, precision=jax.lax.Precision.HIGHEST)
 
 
 def _unit(v: jax.Array) -> jax.Array:
@@ -221,6 +274,11 @@ def _check_dipoles(dipole_pos: jax.Array, dipole_ori: jax.Array) -> tuple[jax.Ar
     pos, ori = jnp.asarray(dipole_pos), jnp.asarray(dipole_ori)
     if pos.ndim != 2 or pos.shape[1] != 3 or ori.shape != pos.shape:
         raise ValueError(f"dipole_pos and dipole_ori must both be [M, 3], got {pos.shape} and {ori.shape}")
+    if pos.shape[0] == 0:
+        raise ValueError("dipole_pos and dipole_ori must be non-empty")
+    fin = _host_bool(jnp.all(jnp.isfinite(pos)) & jnp.all(jnp.isfinite(ori)))
+    if fin is False:
+        raise ValueError("dipole_pos and dipole_ori must be finite")
     return pos, ori
 
 
@@ -237,8 +295,14 @@ def meg_sphere_leadfield(
     rs, ns = jnp.asarray(sensor_pos), jnp.asarray(sensor_ori)
     if rs.ndim != 2 or rs.shape[1] != 3 or ns.shape != rs.shape:
         raise ValueError(f"sensor_pos and sensor_ori must both be [S, 3], got {rs.shape} and {ns.shape}")
+    if rs.shape[0] == 0:
+        raise ValueError("sensor_pos and sensor_ori must be non-empty")
+    fin = _host_bool(jnp.all(jnp.isfinite(rs)) & jnp.all(jnp.isfinite(ns)))
+    if fin is False:
+        raise ValueError("sensor_pos and sensor_ori must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
-    if float(jnp.min(jnp.linalg.norm(rs, axis=1))) <= float(jnp.max(jnp.linalg.norm(r0, axis=1))):
+    enclosed = _host_bool(jnp.min(jnp.linalg.norm(rs, axis=1)) <= jnp.max(jnp.linalg.norm(r0, axis=1)))
+    if enclosed is True:
         raise ValueError("every sensor must lie farther from the centre than every dipole")
 
     def one(r0_m, q_m):
@@ -246,10 +310,11 @@ def meg_sphere_leadfield(
         a = jnp.linalg.norm(a_vec, axis=1)
         r = jnp.linalg.norm(rs, axis=1)
         adotr = jnp.sum(a_vec * rs, axis=1)
-        f = a * (r * a + r**2 - rs @ r0_m)
+        f = a * (r * a + adotr)
         grad_f = (a**2 / r + adotr / a + 2 * a + 2 * r)[:, None] * rs - (a + 2 * r + adotr / a)[:, None] * r0_m
         qxr0 = jnp.cross(q_m, r0_m)
-        b = MU0 / (4 * jnp.pi * f[:, None] ** 2) * (f[:, None] * qxr0 - (rs @ qxr0)[:, None] * grad_f)
+        rs_dot_qxr0 = jnp.sum(rs * qxr0[None, :], axis=1)
+        b = MU0 / (4 * jnp.pi * f[:, None] ** 2) * (f[:, None] * qxr0 - rs_dot_qxr0[:, None] * grad_f)
         return jnp.sum(b * ns, axis=1)
 
     return jax.vmap(one, out_axes=1)(r0, q)
@@ -274,25 +339,33 @@ def eeg_sphere_leadfield(
     ``average_reference`` subtracts the electrode mean. A single shell: skull
     and scalp layers are not modelled.
     """
-    if conductivity_s_per_m <= 0:
-        raise ValueError(f"conductivity_s_per_m must be > 0, got {conductivity_s_per_m}")
+    if not np.isfinite(conductivity_s_per_m) or conductivity_s_per_m <= 0:
+        raise ValueError(f"conductivity_s_per_m must be finite and > 0, got {conductivity_s_per_m}")
     re = jnp.asarray(electrode_pos)
     if re.ndim != 2 or re.shape[1] != 3:
         raise ValueError(f"electrode_pos must be [E, 3], got {re.shape}")
+    if re.shape[0] == 0:
+        raise ValueError("electrode_pos must be non-empty")
+    fin_re = _host_bool(jnp.all(jnp.isfinite(re)))
+    if fin_re is False:
+        raise ValueError("electrode_pos must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
     radii = jnp.linalg.norm(re, axis=1)
-    big_r = float(jnp.mean(radii))
-    if float(jnp.max(jnp.abs(radii - big_r))) > 1e-3 * big_r:
+    big_r = jnp.mean(radii)
+    if _host_bool(jnp.min(radii) <= 0.0) is True:
+        raise ValueError("electrode sphere radius must be > 0")
+    if _host_bool(jnp.max(jnp.abs(radii - big_r)) > 1e-3 * big_r) is True:
         raise ValueError("electrodes must lie on one sphere centred at the origin")
-    if float(jnp.max(jnp.linalg.norm(r0, axis=1))) >= big_r:
+    if _host_bool(jnp.max(jnp.linalg.norm(r0, axis=1)) >= big_r) is True:
         raise ValueError("every dipole must lie inside the electrode sphere")
 
     def one(r0_m, q_m):
         d_vec = re - r0_m
         d = jnp.linalg.norm(d_vec, axis=1)
-        den = big_r * (big_r**2 - re @ r0_m + big_r * d)
+        re_dot_r0 = jnp.sum(re * r0_m[None, :], axis=1)
+        den = big_r * (big_r**2 - re_dot_r0 + big_r * d)
         g = 2 * d_vec / d[:, None] ** 3 + (re + big_r * d_vec / d[:, None]) / den[:, None]
-        return (g @ q_m) / (4 * jnp.pi * conductivity_s_per_m)
+        return jnp.sum(g * q_m[None, :], axis=1) / (4 * jnp.pi * conductivity_s_per_m)
 
     lead = jax.vmap(one, out_axes=1)(r0, q)
     if average_reference:
@@ -325,7 +398,7 @@ class SphereForward:
         p = jnp.asarray(dipoles)
         if p.ndim != 2 or p.shape[1] != self.W.shape[1]:
             raise ValueError(f"dipoles must be [T, {self.W.shape[1]}], got {p.shape}")
-        return p @ jnp.asarray(self.W).T
+        return jnp.matmul(p, jnp.asarray(self.W).T, precision=jax.lax.Precision.HIGHEST)
 
     def report(self) -> dict[str, Any]:
         """Model, units and claim level of this forward map."""

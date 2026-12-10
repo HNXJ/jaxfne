@@ -220,7 +220,7 @@ def jansen_rit_sigmoid(
     r: float,
 ) -> float:
     """S(v) = 2 e0 / (1 + exp(r (v0 - v))), the Jansen-Rit firing-rate curve."""
-    return 2.0 * e0 / (1.0 + jnp.exp(r * (v0 - v)))
+    return 2.0 * e0 * jax.nn.sigmoid(r * (v - v0))
 
 
 def jansen_rit_rhs(
@@ -288,6 +288,47 @@ def _rk4_matrix_step(
     return state + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
 
 
+@jax.jit
+def _jansen_rit_scan(
+    y_init: jax.Array,
+    p_arr: jax.Array,
+    step_dt: float,
+    A: float,
+    B: float,
+    a: float,
+    b: float,
+    C1: float,
+    C2: float,
+    C3: float,
+    C4: float,
+    e0: float,
+    v0: float,
+    r: float,
+) -> jax.Array:
+    def body(state: jax.Array, p: jax.Array) -> tuple[jax.Array, jax.Array]:
+        nxt = _rk4_matrix_step(state, p, step_dt, A, B, a, b, C1, C2, C3, C4, e0, v0, r)
+        return nxt, nxt
+
+    _, ys = jax.lax.scan(body, y_init, p_arr)
+    return ys
+
+
+@jax.jit
+def _linear_kernel_scan(
+    s_init: jax.Array, u_arr: jax.Array, step: float, gain: float, rate: float
+) -> jax.Array:
+    def body(state: jax.Array, u: jax.Array) -> tuple[jax.Array, jax.Array]:
+        k1 = linear_kernel_rhs(state, u, gain, rate)
+        k2 = linear_kernel_rhs(state + 0.5 * step * k1, u, gain, rate)
+        k3 = linear_kernel_rhs(state + 0.5 * step * k2, u, gain, rate)
+        k4 = linear_kernel_rhs(state + step * k3, u, gain, rate)
+        nxt = state + (step / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        return nxt, nxt[0]
+
+    _, ys = jax.lax.scan(body, s_init, u_arr)
+    return ys
+
+
 def simulate_jansen_rit(
     A: float,
     B: float,
@@ -321,22 +362,10 @@ def simulate_jansen_rit(
         spec["e0"], spec["v0"], spec["r"],
     )
 
-    @jax.jit
-    def _loop(
-        y_init: np.ndarray, p_arr: np.ndarray
-    ) -> np.ndarray:
-        def body(
-            state: np.ndarray, p: float
-        ) -> tuple[np.ndarray, np.ndarray]:
-            nxt = _rk4_matrix_step(state, p, step_dt, *spec_tuple)
-            return nxt, nxt
-
-        _, ys = jax.lax.scan(body, y_init, p_arr)
-        return ys
-
-    y_init = jnp.zeros((6,), dtype=jnp.float64)
-    p_arr = jnp.asarray(np.asarray(drive, dtype=np.float64), dtype=jnp.float64)
-    y = np.asarray(_loop(y_init, p_arr), dtype=np.float64)
+    jdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    y_init = jnp.zeros((6,), dtype=jdtype)
+    p_arr = jnp.asarray(np.asarray(drive, dtype=np.float64), dtype=jdtype)
+    y = np.asarray(_jansen_rit_scan(y_init, p_arr, step_dt, *spec_tuple), dtype=np.float64)
     return {"y": y, "eeg": y[:, 1] - y[:, 2]}
 
 
@@ -394,23 +423,7 @@ def simulate_linear_kernel(
             "jansen_rit param drive is not realized: it takes finite samples"
         )
 
-    @jax.jit
-    def _loop(
-        s_init: np.ndarray, u_arr: np.ndarray
-    ) -> np.ndarray:
-        def body(
-            state: np.ndarray, u: float
-        ) -> tuple[np.ndarray, np.ndarray]:
-            k1 = linear_kernel_rhs(state, u, gain, rate)
-            k2 = linear_kernel_rhs(state + 0.5 * step * k1, u, gain, rate)
-            k3 = linear_kernel_rhs(state + 0.5 * step * k2, u, gain, rate)
-            k4 = linear_kernel_rhs(state + step * k3, u, gain, rate)
-            nxt = state + (step / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
-            return nxt, nxt[0]
-
-        _, ys = jax.lax.scan(body, s_init, u_arr)
-        return ys
-
-    s_init = jnp.zeros((2,), dtype=jnp.float64)
-    u_arr = jnp.asarray(arr, dtype=jnp.float64)
-    return {"y": np.asarray(_loop(s_init, u_arr), dtype=np.float64)}
+    jdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    s_init = jnp.zeros((2,), dtype=jdtype)
+    u_arr = jnp.asarray(arr, dtype=jdtype)
+    return {"y": np.asarray(_linear_kernel_scan(s_init, u_arr, step, gain, rate), dtype=np.float64)}

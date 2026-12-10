@@ -390,3 +390,216 @@ def test_delayed_two_site_rate_nwb_roundtrip(tmp_path):
     assert loaded.identifier == "jaxfne-delayed-rate-smoke"
     assert hasattr(jnwb, "read_nwb")
 
+
+def test_to_jnwb_vectorized_spike_times_multispike_and_adex2comp_fields():
+    """Vectorized spike_times_s handles counts > 1 and empty units; AdEx2Comp fields round-trip."""
+    from jaxfne._signals import Signals
+
+    counts = np.array(
+        [
+            [0, 2, 0],
+            [1, 0, 0],
+            [0, 3, 0],
+            [2, 0, 0],
+        ],
+        dtype=np.int64,
+    )
+    n, u = counts.shape
+    time_ms = np.arange(n, dtype=np.float64) * 0.5 + 1.0
+    vm = np.zeros((n, u), dtype=np.float32)
+    vd = np.ones((n, u), dtype=np.float32) * -60.0
+    iax_s = np.ones((n, u), dtype=np.float32) * 5.0
+    iax_r = np.ones((n, u), dtype=np.float32) * 4.0
+    iax_a = np.ones((n, u), dtype=np.float32) * 3.0
+    ires = np.ones((n, u), dtype=np.float32) * 2.0
+    q = np.ones((n, u), dtype=np.float32) * 0.5
+    sig = Signals(
+        time_ms=time_ms,
+        V_m=vm,
+        spikes=counts,
+        sources=None,
+        field=None,
+        metadata={"dt_ms": 0.5},
+        V_d=vd,
+        I_ax_solved=iax_s,
+        I_ax_raw=iax_r,
+        I_ax_active=iax_a,
+        I_reset=ires,
+        q=q,
+    )
+    view = to_jnwb(sig)
+    t0_s = 1.0 / 1000.0
+    dt_s = 0.5 / 1000.0
+    for unit_idx in range(u):
+        want = t0_s + np.repeat(np.arange(n, dtype=np.float64), counts[:, unit_idx]) * dt_s
+        np.testing.assert_allclose(view.spike_times_s[unit_idx], want, rtol=0.0, atol=1e-15)
+    np.testing.assert_array_equal(view.V_d, vd)
+    np.testing.assert_array_equal(view.I_ax_solved, iax_s)
+    np.testing.assert_array_equal(view.I_ax_raw, iax_r)
+    np.testing.assert_array_equal(view.I_ax_active, iax_a)
+    np.testing.assert_array_equal(view.I_reset, ires)
+    np.testing.assert_array_equal(view.q, q)
+
+
+def test_to_jnwb_declares_physical_units_for_adex2comp_and_q():
+    n, u = 6, 2
+    sig = Signals(
+        time_ms=np.arange(n, dtype=np.float64) * 0.5,
+        V_m=np.zeros((n, u), dtype=np.float32),
+        spikes=np.zeros((n, u), dtype=np.int64),
+        sources=np.ones((n, u), dtype=np.float32),
+        field=None,
+        metadata={
+            "dt_ms": 0.5,
+            "emitter_family": "adex2comp",
+            "axial_source_mode": "i_ax_solved",
+        },
+        V_d=np.zeros((n, u), dtype=np.float32),
+        I_ax_solved=np.zeros((n, u), dtype=np.float32),
+        I_ax_raw=np.zeros((n, u), dtype=np.float32),
+        I_ax_active=np.zeros((n, u), dtype=np.float32),
+        I_reset=np.zeros((n, u), dtype=np.float32),
+        q=np.zeros((n, u), dtype=np.float32),
+    )
+    view = to_jnwb(sig)
+    assert view.metadata["V_m_unit"] == "mV"
+    assert view.metadata["V_d_unit"] == "mV"
+    assert view.metadata["I_ax_solved_unit"] == "pA"
+    assert view.metadata["I_ax_raw_unit"] == "pA"
+    assert view.metadata["I_ax_active_unit"] == "pA"
+    assert view.metadata["I_reset_unit"] == "pA"
+    assert view.metadata["sources_unit"] == "pA"
+    assert view.metadata["q_unit"] == "dimensionless"
+
+    # Explicit caller unit overrides must be preserved.
+    sig_override = Signals(
+        time_ms=np.arange(n, dtype=np.float64) * 0.5,
+        V_m=np.zeros((n, u), dtype=np.float32),
+        spikes=np.zeros((n, u), dtype=np.int64),
+        sources=None,
+        field=None,
+        metadata={"dt_ms": 0.5, "V_d_unit": "V"},
+        V_d=np.zeros((n, u), dtype=np.float32),
+    )
+    assert to_jnwb(sig_override).metadata["V_d_unit"] == "V"
+
+
+def test_adex2comp_simulation_to_jnwb_units_and_trials_metadata():
+    """AdEx2Comp simulation emits physical units, source_contract fallback, and JnwbTrials batch metadata."""
+    from dataclasses import dataclass
+    import jaxfne as jf
+    from jaxfne.jnwb_view import jnwb_series_units, to_jnwb_trials
+
+    cfg = jf.Configuration()
+    cfg = cfg.network(name="net", n=6, cell_types={"E": 0.5, "PV": 0.5})
+    cfg = cfg.emitter(family="adex2comp", adex_decay="exp")
+    for ct in ("E", "PV"):
+        cfg = cfg.cell_params({"cell_type": ct}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+    cfg = cfg.mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+    cfg = cfg.connections(
+        name="ee", source={"cell_type": "E"}, target={"cell_type": "E"},
+        mechanism="AMPA", weight=0.4, probability=1.0, delay_ms=1.0,
+    )
+    model = jf.construct(cfg)
+    sig = model.simulate(jf.Simulation(duration_ms=5.0, dt_ms=0.5, seed=0, axial_source_mode="i_ax_solved"))
+    view = to_jnwb(sig)
+    units = jnwb_series_units(view)
+    assert units["V_m"] == "mV"
+    assert units["V_d"] == "mV"
+    assert units["I_ax_solved"] == "pA"
+    assert units["I_reset"] == "pA"
+    assert units["sources"] == "pA"
+
+    @dataclass
+    class _Trial:
+        trial_id: str
+        condition_label: str
+        success: bool
+        signals: object
+
+    @dataclass
+    class _Batch:
+        batch_id: str
+        metadata: dict
+        results: tuple
+
+    batch = _Batch(
+        batch_id="b-adex2comp",
+        metadata={"protocol": "omission_smoke"},
+        results=(
+            _Trial("t0", "std", True, sig),
+            _Trial("t1", "omit", True, sig),
+        ),
+    )
+    trials = to_jnwb_trials(batch)
+    assert trials.batch_id == "b-adex2comp"
+    assert trials.metadata == {"protocol": "omission_smoke"}
+    assert trials.stack("I_ax_solved").shape == (2, 10, 6)
+
+
+def test_jnwb_series_units_proxy_and_hh_lif_vm_unit():
+    """Cycle 3 P0/P1: jnwb_series_units aligns with jnwb.jaxfne; HH/LIF emit V_m_unit and neuron_metadata."""
+    import jaxfne as jtfne
+    from jaxfne._signals import Signals
+    from jaxfne.jnwb_view import jnwb_series_units
+
+    sig = Signals(
+        time_ms=np.arange(4, dtype=np.float64),
+        V_m=np.zeros((4, 2), dtype=np.float32),
+        spikes=np.zeros((4, 2), dtype=bool),
+        sources=None,
+        field=jtfne.project_laminar_sources(np.ones((4, 2)), np.zeros((2, 3)), n_contacts=4),
+        metadata={"V_m_unit": "mV", "lfp_proxy_unit": "uV"},
+    )
+    view = to_jnwb(sig)
+    units = jnwb_series_units(view)
+    assert units["V_m"] == "mV"
+    assert units["lfp_proxy"] == "uV"
+
+    cfg_hh = (
+        jtfne.Configuration()
+        .network(name="V1", n=4, cell_types={"E": 1.0})
+        .emitter(family="hh")
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": 0.0})
+        .connections(name="ee", source={"cell_type": "E"}, target={"cell_type": "E"}, mechanism="AMPA", weight=0.1, probability=0.5)
+        .runtime(seed=0)
+    )
+    sig_hh = jtfne.construct(cfg_hh).simulate(jtfne.Simulation(duration_ms=1.0, dt_ms=0.1))
+    assert sig_hh.metadata["V_m_unit"] == "mV"
+    assert isinstance(sig_hh.metadata.get("neuron_metadata"), list) and len(sig_hh.metadata["neuron_metadata"]) == 4
+    assert jnwb_series_units(to_jnwb(sig_hh))["V_m"] == "mV"
+
+    import jaxfne.neuronal_tensor as nt
+    t_lif = nt.NeuronalTensor(
+        name="V1_lif",
+        areas=[nt.Area(name="V1", layers=[nt.Layer(name="L23", n_neurons=6, neuron_types=[nt.NeuronType(name="E", relative_size=1.0, emitter="lif")])])],
+    )
+    sig_lif = nt.construct_neuronal_tensor(
+        t_lif, emitter="lif", duration_ms=1.0, dt_ms=0.1
+    ).simulate(jtfne.Simulation(duration_ms=1.0, dt_ms=0.1))
+    assert sig_lif.metadata["V_m_unit"] == "mV"
+    assert isinstance(sig_lif.metadata.get("neuron_metadata"), list) and len(sig_lif.metadata["neuron_metadata"]) == 6
+    assert jnwb_series_units(to_jnwb(sig_lif))["V_m"] == "mV"
+
+    from jaxfne.fields.probes import CalibrationTransform, apply_calibration
+
+    cal_field = apply_calibration(
+        sig.field,
+        CalibrationTransform(
+            units="uV",
+            conductivity=0.3,
+            distance=100.0,
+            target_level="CALIBRATED",
+            method="unit_test",
+        ),
+    )
+    sig_cal = Signals(
+        time_ms=sig.time_ms,
+        V_m=sig.V_m,
+        spikes=sig.spikes,
+        sources=None,
+        field=cal_field,
+        metadata={"V_m_unit": "mV"},
+    )
+    assert jnwb_series_units(to_jnwb(sig_cal))["lfp_proxy"] == "uV"
+

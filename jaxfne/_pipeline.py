@@ -332,13 +332,13 @@ def dynamic_state_from_model(
     if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, int) or h_state_dim < 1:
         raise ValueError("h_state_dim must be a positive integer")
     emitter = model.params["emitter"]
-    if "edge_list" not in model.params:
+    edges = model.params.get("edge_list")
+    if edges is None:
         raise ValueError(
             "dynamic_state_from_model requires model.params['edge_list'] -- "
             "the canonical Phase 2 execution mode is HDP edge-list; this "
             "model was not built with a sparse edge list."
         )
-    edges = model.params["edge_list"]
     n_neurons = emitter.n_neurons
     n_edges = edges.n_edges
     dtype = emitter.v0.dtype

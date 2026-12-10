@@ -242,3 +242,45 @@ def test_coherence_patches_refuse_a_nonpositive_radius_and_bad_shapes():
         coherence_patches(np.zeros((3, 2)), 0.0)
     with pytest.raises(ValueError):
         coherence_patches(np.zeros(3), 10.0)
+
+
+def test_coherence_limited_lfp_power_non_pow2_matches_direct_patch_sum():
+    """next_fast_len + segment_sum path matches direct per-patch sum on non-power-of-two lengths."""
+    spikes, kernels, pos = _sheet(side=3, t=127, n=4, k=31, seed=17)
+    pos = pos.copy()
+    pos[4:, 0] += 100.0
+    radius = 60.0
+    patches = coherence_patches(pos, radius)
+    assert 1 < len(np.unique(patches)) < len(patches)
+    got = np.asarray(coherence_limited_lfp_power(spikes, kernels, pos, radius))
+    ref = np.zeros_like(got)
+    for pid in np.unique(patches):
+        sel = patches == pid
+        lfp_p = np.asarray(kernel_lfp(spikes[:, sel], kernels[sel]))
+        ref += np.abs(np.fft.rfft(lfp_p, axis=0)) ** 2
+    np.testing.assert_allclose(got, ref, rtol=2e-4, atol=1e-5 * ref.max())
+
+
+def test_coherence_empty_refusal_and_zero_spectrum_grad():
+    import jax
+    import jax.numpy as jnp
+
+    with pytest.raises(ValueError, match="non-empty"):
+        coherence_patches(np.zeros((0, 2)), 10.0)
+
+    spikes = jnp.zeros((16, 2), dtype=jnp.float32)
+    kernels = jnp.ones((2, 2, 4), dtype=jnp.float32)
+    pos = np.asarray([[0.0, 0.0], [100.0, 0.0]])
+    g = jax.grad(lambda s: jnp.sum(coherence_limited_lfp_power(s, kernels, pos, 20.0)))(spikes)
+    assert np.all(np.isfinite(np.asarray(g))) and np.all(np.asarray(g) == 0.0)
+
+
+def test_line_source_matrix_short_segment_point_source_limit():
+    """F8: L -> 0 limit uses Gauss-Legendre quadrature and avoids arcsinh cancellation."""
+    from jaxfne.fields.kernel_lfp import line_source_matrix
+
+    cell = cable_cell([dict(z0=500.0, z1=500.0 + 1e-12, diam=1.0, n=1, parent=-1)])
+    mat = line_source_matrix(cell, np.asarray([0.0]), radii_um=np.asarray([50.0]), sigma_S_m=0.3, min_distance_um=1.0)
+    r_exact = np.hypot(50.0, 500.0 + 0.5e-12)
+    ref = 1.0 / (4.0 * np.pi * 0.3 * r_exact)
+    np.testing.assert_allclose(mat[0, 0], ref, rtol=1e-13, atol=0.0)

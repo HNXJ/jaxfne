@@ -1,0 +1,189 @@
+{
+  "schema": "jaxfne.adex2comp_phase_b_receipt.v2",
+  "status": "canonical_dev_integrated",
+  "baseline_sha": "f2c535506ab75f845984e6860ba7460be7e79452",
+  "phase_a_sha": "db690e40ed9d711db8f0458b5a89bb02d0b42cba",
+  "phase_b_initial_sha": "ddeca0a9ecc6cb43f9caa02c694d196cf9504ae8",
+  "canonical_ff_sha": "3153d973b49503f512409839d6431c306ce12f90",
+  "branch": "dev",
+  "canonical_runtime_coordination": {
+    "supersedes_isolated_worktree": "/mnt/d/repos/_work/_temp_jaxfne_adex2comp",
+    "superseded_branch": "_temp_cl1_adex2comp",
+    "superseded_sha": "c572d5b757e073af628f590f73fae6a4616697fc",
+    "consumer_targets": ["jomission_cl1_t2", "ocma_1"],
+    "single_canonical_runtime": true,
+    "preserved_cl1_t2_entrypoints": [
+      "jaxfne.emitters_adex2comp.adex2comp_step",
+      "jaxfne.emitters_adex2comp.simulate_adex2comp",
+      "jaxfne.emitters_adex2comp.simulate_adex2comp_hdp_registered"
+    ]
+  },
+  "ocma_contribution_and_repair": {
+    "transfer_level": "L4_verified_downstream_contribution",
+    "scope": "OCMA numerical audit of db690e40 identified float32 subtractive cancellation in I_ax_solved = g_c * (Vd_solved - Vs_solved) at stiff g_c; JaxFNE integrated cancellation-free algebraic identities into adex2comp_step and verified against float64.",
+    "error_reduction_factors_at_1e6_nS": {
+      "active_subthresh": 4727,
+      "refractory": 16104,
+      "spike": 411
+    },
+    "stiff_gc_1e6_nS_f32_vs_f64": {
+      "active_subthresh": {
+        "naive_abs_err_pA": 0.30182165470341715,
+        "naive_rel_err": 0.00025863136913337404,
+        "cancelfree_abs_err_pA": 6.384220341715263e-05,
+        "cancelfree_rel_err": 5.470646728278843e-08
+      },
+      "refractory": {
+        "naive_abs_err_pA": 4.006587184087039,
+        "naive_rel_err": 0.00028799486639178066,
+        "cancelfree_abs_err_pA": 0.00024875341296137776,
+        "cancelfree_rel_err": 1.7880480977636735e-08
+      },
+      "spike": {
+        "naive_abs_err_pA": 0.3240311627578194,
+        "naive_rel_err": 2.1402026819938807e-05,
+        "cancelfree_abs_err_pA": 0.000788975257819402,
+        "cancelfree_rel_err": 5.211125215366804e-08
+      }
+    }
+  },
+  "kcl_conservation_4cell_matrix": {
+    "cpu_f32": {
+      "device": "cpu:0",
+      "kcl_sum_residual_pA": 0.00138092041015625,
+      "im_s_vs_diag_err_pA": 0.0,
+      "ulp_cap_bound_pA": 0.00762939453125
+    },
+    "cpu_f64": {
+      "device": "cpu:0",
+      "kcl_sum_residual_pA": 1.858779796748422e-11,
+      "im_s_vs_diag_err_pA": 0.0,
+      "ulp_cap_bound_pA": 1.4210854715202004e-11
+    },
+    "gpu_f32": {
+      "device": "cuda:0",
+      "kcl_sum_residual_pA": 0.00399017333984375,
+      "im_s_vs_diag_err_pA": 0.0,
+      "ulp_cap_bound_pA": 0.00762939453125
+    },
+    "gpu_f64": {
+      "device": "cuda:0",
+      "kcl_sum_residual_pA": 1.858779796748422e-11,
+      "im_s_vs_diag_err_pA": 0.0,
+      "ulp_cap_bound_pA": 1.4210854715202004e-11
+    }
+  },
+  "jomission_cl1_t2_parity_vs_c572d5b7": {
+    "workload": "N=400, 8000 edges, T=1.0 s, dt=0.1 ms, alpha_soma=0.5, g_c_nS=20.0, receptor_comp=(0,1), ext_comp=0, group_masks, edge_delivery=event",
+    "f32": {
+      "total_spikes": 18465,
+      "spike_mismatches": 0,
+      "max_abs_diffs": {
+        "v_s_mean_mV": 0.0,
+        "v_d_mean_mV": 0.0,
+        "v_s_std_mV": 0.0,
+        "v_d_std_mV": 0.0,
+        "g_mean_nS": 0.0,
+        "gv_mean": 0.0,
+        "i_syn_sum_pA": 0.0,
+        "i_ax_raw_sum_pA": 0.03621715307235718,
+        "i_ax_active_sum_pA": 0.03621715307235718
+      }
+    },
+    "f64": {
+      "total_spikes": 18465,
+      "spike_mismatches": 0,
+      "max_abs_diffs": {
+        "v_s_mean_mV": 0.0,
+        "v_d_mean_mV": 0.0,
+        "v_s_std_mV": 0.0,
+        "v_d_std_mV": 0.0,
+        "g_mean_nS": 0.0,
+        "gv_mean": 0.0,
+        "i_syn_sum_pA": 0.0,
+        "i_ax_raw_sum_pA": 9.458744898438454e-11,
+        "i_ax_active_sum_pA": 9.822542779147625e-11
+      }
+    }
+  },
+  "isolated_vmhwm_n4000_e80000_t1s": {
+    "cpu": {
+      "adex_spikes": {"vm_hwm_mib": 758.49, "wall_compile_plus_run_s": 20.0626},
+      "adex2comp_spikes": {"vm_hwm_mib": 765.29, "wall_compile_plus_run_s": 15.33},
+      "adex2comp_streaming": {"vm_hwm_mib": 779.72, "wall_compile_plus_run_s": 18.3277},
+      "adex_record_v": {"vm_hwm_mib": 911.12, "wall_compile_plus_run_s": 15.2275},
+      "adex2comp_record_v": {"vm_hwm_mib": 1684.17, "wall_compile_plus_run_s": 16.4929}
+    },
+    "gpu": {
+      "adex_spikes": {"vm_hwm_mib": 971.1, "gpu_peak_mib": 86.21, "wall_compile_plus_run_s": 5.1166},
+      "adex2comp_spikes": {"vm_hwm_mib": 970.93, "gpu_peak_mib": 70.79, "wall_compile_plus_run_s": 4.7477},
+      "adex2comp_streaming": {"vm_hwm_mib": 1085.1, "gpu_peak_mib": 77.99, "wall_compile_plus_run_s": 6.1358},
+      "adex_record_v": {"vm_hwm_mib": 981.23, "gpu_peak_mib": 326.57, "wall_compile_plus_run_s": 4.7066},
+      "adex2comp_record_v": {"vm_hwm_mib": 1035.74, "gpu_peak_mib": 1221.52, "wall_compile_plus_run_s": 5.4958}
+    }
+  },
+  "benchmarks_steady_state_n4000_e80000_t1s": {
+    "cpu": {
+      "spikes_only_adex_median_s": 9.5439,
+      "spikes_only_adex2comp_median_s": 13.7962,
+      "spikes_only_ratio": 1.446,
+      "adex2comp_group_masks_streaming_median_s": 23.7074,
+      "record_v_adex_median_s": 24.6447,
+      "record_v_adex2comp_median_s": 29.6737,
+      "record_v_ratio": 1.204
+    },
+    "gpu": {
+      "spikes_only_adex_median_s": 3.0828,
+      "spikes_only_adex2comp_median_s": 3.5081,
+      "spikes_only_ratio": 1.138,
+      "adex2comp_group_masks_streaming_median_s": 4.1383,
+      "record_v_adex_median_s": 3.4679,
+      "record_v_adex2comp_median_s": 3.8093,
+      "record_v_ratio": 1.098
+    }
+  },
+  "physical_source_contract": {
+    "i_ax_solved": "Numerically consistent axial coupling current (cancellation-free KCL-conserving)",
+    "i_ax_active": "Clamp-excluded axial current (0 on spike and refractory steps)",
+    "I_reset_pA": "Numerical somatic reset contribution C_s * (Vreset - Vs_cand) / dt on spike steps",
+    "Signals.sources": "None by default; explicitly populated only via Simulation.axial_source_mode ('i_ax_solved' or 'i_ax_active'), conditional on declared source geometry and current-accounting assumptions"
+  },
+  "verification": {
+    "cpu_test_adex2comp_route": "10 passed",
+    "gpu_test_adex2comp_route": "10 passed",
+    "serialization_parity_and_hash_pins": "275 passed",
+    "tree_degree_gate": "3 passed (artifacts/programme/design/plans at 7 folders, 7 files <= LIMIT=7; frozen G-0 publication exemptions documented)",
+    "record_integrity": "303/303 pinned, violations=0, moves=0",
+    "final_sha_broad_gate": {
+      "sha": "3153d973b49503f512409839d6431c306ce12f90",
+      "main_passed": 9003,
+      "main_skipped": 53,
+      "main_failed": 0,
+      "replication_lanes_passed": "11/11"
+    },
+    "remaining_qualifications": [
+      "Consumer parity demonstrated at N=400, T=1 s; not exhaustive full-network equivalence",
+      "Near-zero axial current explicit coverage not established by this receipt",
+      "Tree-degree exemptions accepted narrowly for two frozen publication directories only",
+      "Extracellular source numerical KCL consistency does not establish biological source adequacy",
+      "Release readiness separate from canonical dev integration"
+    ]
+  },
+  "preserved_holds": {
+    "untouched_files": [
+      "jaxfne/emitters_adex.py",
+      "jaxfne/__init__.py",
+      "jaxfne/public_surface.py",
+      "PREREG_P3.md",
+      "record_hashes.json"
+    ],
+    "programme_holds": [
+      "G-0 manuscript frozen",
+      "v0.5.14 release-cycle stop",
+      "Paper #4 hold",
+      "main branch untouched",
+      "Tier 2 scientific execution hold",
+      "no Ca/bAP expansion"
+    ]
+  }
+}

@@ -532,10 +532,10 @@ class Configuration:
                 "construct reads it for family='homeostatic_ei' only"
             )
         adex_keys = sorted(k for k in kwargs if k.startswith("adex_"))
-        if adex_keys and kwargs.get("family") != "adex":
+        if adex_keys and kwargs.get("family") not in ("adex", "adex2comp"):
             raise ValueError(
                 f"emitter({adex_keys[0]}=...) is not realized for family={kwargs.get('family')!r}: "
-                "construct reads it for family='adex' only"
+                "construct reads it for family='adex' or 'adex2comp' only"
             )
         if kwargs.get("adex_decay") is not None:
             _refuse_unrealized("emitter", "adex_decay", kwargs["adex_decay"], _ADEX_DECAYS)
@@ -1006,16 +1006,16 @@ class Configuration:
         ``Delta_mV``, ``Vreset_mV``, ``tauw_ms``, ``a_nS``, ``b_pA``, ``Tref_ms``,
         ``Vpeak_mV``) run on the ``adex`` route, one scalar per cell type. Each route
         refuses the other's keys at ``construct()``."""
-        from .emitters_adex import _PARAM_FIELDS as _ADEX_PARAM_FIELDS
+        from .emitters_adex2comp import _ADEX2COMP_PARAM_FIELDS
 
-        allowed = {"a", "b", "c", "d", "drive", "v0", "u0"} | set(_ADEX_PARAM_FIELDS)
+        allowed = {"a", "b", "c", "d", "drive", "v0", "u0"} | set(_ADEX2COMP_PARAM_FIELDS)
         bad_sel = sorted(set(selector) - {"cell_type", "layer"})
         bad_par = sorted(set(params) - allowed)
         if bad_sel or bad_par:
             raise ValueError(
                 f"cell_params: unsupported selector keys {bad_sel} / parameter keys {bad_par}; "
                 "selectors: cell_type, layer; parameters: a, b, c, d, drive, v0, u0, "
-                f"{', '.join(_ADEX_PARAM_FIELDS)}"
+                f"{', '.join(_ADEX2COMP_PARAM_FIELDS)}"
             )
         entry = {
             "selector": _circuit_json_safe(dict(selector), "cell_params.selector"),
@@ -1063,6 +1063,7 @@ class Configuration:
         sampling: str = "density",
         footprint: Optional[Mapping[str, Any]] = None,
         weight_sharing: Optional[str] = None,
+        target_compartment: Optional[str] = None,
     ) -> "Configuration":
         """Declare a connection rule that ``construct()`` compiles into edges.
 
@@ -1343,9 +1344,17 @@ class Configuration:
             }
         if sharing_mode is not None:
             entry["weight_sharing"] = sharing_mode
+        if target_compartment is not None and target_compartment not in {"soma", "dendrite"}:
+            raise ValueError(
+                f"connection {name!r} target_compartment must be None, 'soma', or 'dendrite'; "
+                f"got {target_compartment!r}"
+            )
         if sampling in ("bernoulli", "capped_bernoulli", "fixed_indegree", "multinomial"):
             # Stored only when non-default so existing config hashes stay unchanged.
             entry["sampling"] = sampling
+        if target_compartment is not None:
+            # Stored only when declared so existing config hashes stay unchanged.
+            entry["target_compartment"] = str(target_compartment)
         if in_degree is not None:
             # Stored only when declared so existing config hashes stay unchanged.
             entry["in_degree"] = in_degree

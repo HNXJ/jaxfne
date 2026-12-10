@@ -1,0 +1,38 @@
+{
+  "schema": "jaxfne.adex2comp_phase_a_receipt.v1",
+  "status": "phase_a_qualified_isolated_branch",
+  "baseline_sha": "f2c535506ab75f845984e6860ba7460be7e79452",
+  "branch": "_temp_adex2comp_phase_a",
+  "reused_isolated_source": {
+    "repo": "/mnt/d/repos/_work/_temp_jaxfne_adex2comp",
+    "branch": "_temp_cl1_adex2comp",
+    "sha": "c572d5b757e073af628f590f73fae6a4616697fc",
+    "fixes_applied": [
+      "explicit AdEx2CompParams constructors (matched_partition & explicit_compartment) with no silent defaults",
+      "explicit I_ax_solved, I_ax_raw, I_ax_active, I_reset_pA, Im_s, Im_d KCL accounting",
+      "fixed ext_delay_steps=0 same-step Poisson drive order and brian2 refusal",
+      "added 1D/2D ext_lambda schedules and per-edge edge_compartment routing",
+      "added decay='euler' dt < tau and dt_ms > 0 / non-bool validation"
+    ]
+  },
+  "ocma1_trace": "scientific_limitation -> mathematical_qualification -> runtime_extension -> scientific_experiment",
+  "measurements_float64": {
+    "Q1_gc0_max_abs_Vs_diff_mV": 0.0,
+    "Q1_gc0_max_abs_Vd_diff_mV": 79.99627637039981,
+    "Q1_gc0_max_abs_Iax_pA": 0.0,
+    "Q2_gc1e6_max_abs_Vs_minus_Vd_mV": 6.000614659740222e-05,
+    "Q2_gc1e6_max_abs_Vs_minus_1comp_mV": 3.340511714355898e-05,
+    "QualA_unadjusted_200pF_dend_diff_vs_1comp_mV": 5.907076688029008,
+    "Q4_pure_axial_charge_conservation_err_fC": 1.4551915228366852e-11,
+    "Q4_spiking_asymmetric_max_kcl_err_pA": 1.0237499736831523e-10,
+    "QualB_max_abs_I_reset_pA": 26440.668356749688,
+    "QualB_max_abs_Iax_raw_minus_solved_on_spike_pA": 528.8133671349938
+  },
+  "measurements_float32": {
+    "stiff_gc1e6_finite": true,
+    "stiff_gc1e6_subthreshold_gap_mV": 8.0108642578125e-05
+  },
+  "pytest_verification": {
+    "test_emitters_adex2comp_plus_adex_regressions": "129 passed"
+  }
+}

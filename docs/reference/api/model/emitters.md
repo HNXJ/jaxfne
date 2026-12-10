@@ -20,13 +20,14 @@ The Izhikevich neuron model is a phenomenological spiking model with two state v
 `Configuration.set_emitter(family="izhikevich", preset="cortical_eig")` is a thin chainable
 wrapper over `Configuration.emitter(**kwargs)`; it records `family`/`preset` as metadata on
 the config (`jaxfne/_config.py:860`). Across `Configuration` and `NeuronalTensor` (`RuntimeConfiguration`),
-six emitter families are supported:
+seven emitter families are supported:
 
 | Family | Entry route | Membrane / rate equation & units |
 |---|---|---|
 | `"izhikevich"` | `Configuration` / `NeuronalTensor` | `dv/dt = 0.04*v^2 + 5*v + 140 - u + I` (default `E`/`PV`/`SST`), or class-1 `0.04*v^2 + 4.1*v + 108 - u + I` (`VIP`/`I`, rheobase `2.25`); `du/dt = a*(b*v - u)`; uncalibrated internal units (`v >= 30 -> c, u += d`); `drive_bias` in `mV/ms` |
 | `"homeostatic_ei"` | `Configuration` | Izhikevich scaffold with homeostatic activity-trace scaling (`_construct_core.py`) |
 | `"adex"` | `Configuration(emitter="adex")` / `NeuronalTensor(emitter="adex")` | `C_pF * dV/dt = gL*(EL - V) + gL*Delta*exp((V - VT)/Delta) - w + I_pA` (`V` in `mV`, `w`/`I_pA` in `pA`, `C_pF` in `pF`; `pA/pF = mV/ms`); HDP `drive_bias` enters as `I_bias_pA = C_pF * b` |
+| `"adex2comp"` | `Configuration().emitter(family="adex2comp", adex_decay=...)` / `NeuronalTensor(emitter="adex2comp")` | Two-compartment somatic–dendritic AdEx (`Cs_pF`, `Cd_pF`, `gLs_nS`, `gLd_nS`, `gc_nS` explicit); cancellation-free 2x2 semi-implicit voltage and `I_ax_solved` solve (`pA`, `pF*mV = fC`); exposes `Signals.V_d`, `I_ax_solved`, `I_ax_active`, `I_reset` (`Signals.sources = None` default unless `Simulation.axial_source_mode` is set); HDP `drive_bias` enters soma as `I_bias_s_pA = Cs_pF * b` |
 | `"lif"` | `NeuronalTensor(emitter="lif")` | Exponential-decay LIF (`V*exp(-dt/tau_m)`), synaptic current filter `tau_syn_ms`, ZOH HDP `drive_bias` injection `-tau_m * expm1(-dt/tau_m) * b` (`mV/ms` -> `mV`) |
 | `"hh"` | `Configuration(emitter="hh")` / `NeuronalTensor(emitter="hh")` | Hodgkin-Huxley split step: exact exponential-Euler gates `(m, h, n)` + backward-Euler voltage `(v + dt*c_tot/Cm) / (1 + dt*g_tot/Cm)` (`mV`, `mS/cm^2`, `uF/cm^2`, `EL = -54.3 mV`) |
 | `"rate"` | `NeuronalTensor(emitter="rate")` | Wilson-Cowan / Mejias rate unit `tau_ms * dr/dt = -r + phi(I_rec + I_ext) + noise`, `phi(0)=1` (`threshold_linear`, `sigmoid`, `x_over_one_minus_exp`) |

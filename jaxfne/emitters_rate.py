@@ -335,20 +335,17 @@ def simulate_rate_edge(
     for i, t in enumerate(transfers):
         groups.setdefault(t, []).append(i)
     group_idx = {t: np.asarray(ix, dtype=np.int64) for t, ix in groups.items()}
+    r0_arr = np.asarray(params.r0, dtype=np.float64).ravel()
+    delay_groups = [
+        (int(d), pre[delay == d], post[delay == d], weight[delay == d])
+        for d in np.unique(delay)
+    ] if pre.size else []
     for t in range(n_steps):
         rec = np.zeros((n,), dtype=np.float64)
-        if pre.size:
-            # Delayed presynaptic rates: step t - d reads the ring slot that
-            # held it (the ring always holds the last max_d rate vectors).
-            for d in np.unique(delay):
-                m = delay == d
-                if t - int(d) >= 0:
-                    past = ring[(t - int(d)) % max_d]
-                else:
-                    # Before the first arrival the presynaptic rate reads as
-                    # the initial rate r0 (resting state, not zero).
-                    past = np.asarray(params.r0, dtype=np.float64).ravel()
-                np.add.at(rec, post[m], weight[m] * past[pre[m]])
+        for d, pre_d, post_d, w_d in delay_groups:
+            # Before the first arrival the presynaptic rate reads as r0_arr (not zero).
+            past = ring[(t - d) % max_d] if t - d >= 0 else r0_arr
+            rec += np.bincount(post_d, weights=w_d * past[pre_d], minlength=n)
         phi = np.empty((n,), dtype=np.float64)
         cur = rec + drv + ext[t]
         for tname, ix in group_idx.items():

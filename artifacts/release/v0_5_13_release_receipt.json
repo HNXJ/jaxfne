@@ -1,0 +1,69 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.13",
+  "version": "0.5.13",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate (9,509 passed, 67 skipped, 0 failed in clean shared clone on 64531e43), examples PASS, wheel/sdist smokes OK, live RTX A4000 CUDA (124 passed, 0 skipped), and hosted release_ci.yml 7/7 PASS (47595404057) on 64531e43; Stage B GO authorized per SHA (Hamm 2026-12-05); tag v0.5.13 (3ecdf83f) on 64531e43, GitHub Release and PyPI upload 2026-12-06T03:57:41Z (publish.yml 47605799002, disabled immediately after); main reaches exact tree 100790a8 via merge commit 688268b6 (PR #141). Release complete; 100/100 denotes release-checklist completion, P-056 remains BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK, and Herrera transfer reconciled to jomission (_temp_herrera_transfer_20261205 4dd1d101) without lifting the jomission simulation hold.",
+  "receipt_timestamp_utc": "2026-12-06T03:57:41Z",
+  "published_predecessor": "v0.5.12",
+  "supersedes": "artifacts/release/v0_5_12_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "64531e431037413531bc7a63cb2da4b482c87b4a",
+  "tested_tree_sha": "100790a85e92df83d63a1c7f47cfea51564e179c",
+  "tagged_sha": "64531e431037413531bc7a63cb2da4b482c87b4a",
+  "tagged_tree_sha": "100790a85e92df83d63a1c7f47cfea51564e179c",
+  "main_sha": "688268b6596b4d8215cee2edb40ff991daf3213b",
+  "main_tree_sha": "100790a85e92df83d63a1c7f47cfea51564e179c",
+  "tree_identity": "tested, tagged and main trees are one exact tree 100790a85e92df83d63a1c7f47cfea51564e179c",
+  "branch": "main",
+  "scope": "0.5.13 PREE+GDSS adaptive campaign (artifacts/programme/design/plans/v0513/campaign_0513_plan.md), 100/100 release-checklist completion (A=25/25, B=20/20, C=20/20, D=15/15, E=10/10, F=10/10); owner rulings 2026-12-05: A03 Option A (4-class AdEx VIP + explicit L1, P-056 BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK without claiming deep rhythmic generation is impossible), D02 Option A (pynwb_compat DeprecationWarning 0.5.13->0.6.0 preserving 0.5.x behavior), Herrera Option A (transferred to HNXJ/jomission _temp_herrera_transfer_20261205 4dd1d101, reconciled with LANSA coverage without lifting jomission simulation hold).",
+  "receipt_commit_note": "The receipt commit is a new SHA and cannot contain its own hash.",
+  "boundaries": {
+    "checklist_score": "100/100 denotes reported release-checklist completion, not universal numerical or biological validity.",
+    "cpu_skips": "67 CPU skips in broad gate remain explicit coverage limitations.",
+    "gpu_scope": "124 live CUDA tests (119 across 6 0.5.13 test files + 5 G1-G3) and 132/132 Regime HI B05 cells; GPU qualification claims stay within tested scope.",
+    "p056": "BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK (do not reinterpret absence of a significant rhythmic peak as evidence that deep rhythmic generation is impossible).",
+    "herrera_jomission": "Reconciled to HNXJ/jomission _temp_herrera_transfer_20261205 (4dd1d101); simulation hold remains active under jomission authority.",
+    "ocma_trace": "/mnt/f/warehouse/jaxfne/v0513_campaign/ocma_0513_execution_trace.json is operational evidence, not proof of comparative efficiency."
+  },
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu XLA_PYTHON_CLIENT_PREALLOCATE=false python scripts/run_test_gate.py broad --no-stamp in clean shared clone at 64531e43",
+      "verdict": "9509 passed (8971 main + 538 across 9/9 paper-lanes), 67 skipped, 0 failed, rc 0"
+    },
+    "examples_and_smokes": {
+      "command": "scripts/run_test_gate.py examples (64531e43); python -m build + twine check + wheel-smoke + sdist-smoke (64531e43)",
+      "verdict": "examples PASS (rc=0); local wheel & sdist twine check + fresh-venv smokes OK (local build hashes differ from authoritative CI release-dist)"
+    },
+    "gpu_qualification": {
+      "command": "XLA_PYTHON_CLIENT_PREALLOCATE=false pytest -q on 6 0.5.13 test files (JAX_PLATFORMS=cuda) + tests/test_gpu_qualification_g1_g3.py (JAX_PLATFORMS=cuda,cpu)",
+      "verdict": "124 passed (119 + 5), 0 skipped, 0 failed; plus 132/132 Regime HI B05 grid and 5-seed N=4000 12s P-056 column study"
+    },
+    "second_review": "Block 4: Sonnet ACCEPT + research ACCEPT; Final RC (64531e43): research (9c97e62c) ACCEPT + Pro (1482378d) ACCEPT (Round 3)",
+    "release_body": "python scripts/release_body.py --tag v0.5.13 --check (PASS, sha256 ca71b5cd6a15621b2d3560c6c024fc59212178f4d9f5da93b7e08827e1f60096)"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "64531e431037413531bc7a63cb2da4b482c87b4a",
+      "Release CI": {
+        "run_id": 47595404057,
+        "conclusion": "success",
+        "jobs": "7/7 (static-docs, paper-lanes, publication, release-test 3.11, release-test 3.15, release-build, release-gate)",
+        "artifact_id": 15966707943,
+        "artifact": "release-dist (the exact bytes publish.yml verified and uploaded)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/141",
+      "head": "64531e431037413531bc7a63cb2da4b482c87b4a",
+      "merge_commit": "688268b6596b4d8215cee2edb40ff991daf3213b"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.13 (annotated 3ecdf83f4ea60402acf4c55784af45b04be5c9d7, message 'jaxfne 0.5.13') on 64531e431037413531bc7a63cb2da4b482c87b4a",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.13 (body archived at /mnt/f/warehouse/jaxfne/rc_64531e43/release_body_v0_5_13.md)",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release publish, triggered on release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.13 uploaded by publish.yml run 47605799002 (release event, head 64531e43); PyPI sha256 verified equal to release-dist artifact 15966707943 of Release CI 47595404057: wheel dfa7d9f9b522569a74b56ff2ab01816571a2d4cce1976e77bfb7c8b972d60006 (1129882 B), sdist f84176818047060a773594482a94498de256d2b0978a38e4dea4d96e1f6125cc (38799785 B); pip install jaxfne==0.5.13 into fresh Python 3.14 venv imports 0.5.13 from site-packages, pip check clean, VIP C_pF=52.9, pynwb_compat DeprecationWarning, and izhikevich manifest smoke OK (/mnt/f/warehouse/jaxfne/rc_64531e43/pypi_fresh_venv.log)"
+  },
+  "blockers_to_seal": []
+}

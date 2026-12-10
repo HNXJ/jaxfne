@@ -2054,3 +2054,46 @@ def test_unused_n_net_skips_second_segment_sum_and_preserves_semantics():
         assert np.array_equal(np.asarray(vms_ref), np.asarray(out0["V_mV"]))
     else:
         np.testing.assert_allclose(np.asarray(vms_ref), np.asarray(out0["V_mV"]), rtol=1e-6, atol=1e-6)
+
+
+def test_lif_step_tau_rp_zero_finite_and_grad_finite():
+    """``tau_rp_ms=0`` and ``eta_rp_mV=0`` keep voltage and AD gradients finite."""
+    from dataclasses import is_dataclass, replace
+    import jax
+
+    p = make_lif_params(["simple"], overrides={"simple": {"tau_rp_ms": 1.0, "eta_rp_mV": 0.0}})
+    tau_zero = jnp.asarray([0.0], dtype=jnp.float32)
+    p_zero_rp = replace(p, tau_rp_ms=tau_zero) if is_dataclass(p) else p._replace(tau_rp_ms=tau_zero)
+    state = (
+        jnp.asarray([0.5], dtype=jnp.float32),
+        jnp.asarray([0.0], dtype=jnp.float32),
+        jnp.asarray([1.0], dtype=jnp.float32),  # has spiked (t_last > HAS_SPIKED)
+    )
+    n_arr = jnp.asarray([0.0], dtype=jnp.float32)
+
+    # Same-step t_ms == t_last with tau_rp_ms == 0 would give 0/0 -> NaN without guard.
+    v_out, _ = lif_step(state, jnp.asarray([1.0], dtype=jnp.float32), n_arr, jnp.float32(1.0), p_zero_rp, jnp.float32(0.1))
+    assert np.all(np.isfinite(np.asarray(v_out[0])))
+
+    def _loss(tau_rp):
+        p_t = replace(p, tau_rp_ms=tau_rp) if is_dataclass(p) else p._replace(tau_rp_ms=tau_rp)
+        (v_next, _, _), _ = lif_step(state, jnp.asarray([1.0], dtype=jnp.float32), n_arr, jnp.float32(1.0), p_t, jnp.float32(0.1))
+        return jnp.sum(v_next)
+
+    g = jax.grad(_loss)(tau_zero)
+    assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad for tau_rp_ms=0: {g}"
+
+
+def test_lif_refractory_trace_grad_wrt_eta_rp_at_zero():
+    """``_refractory_trace`` preserves exact non-zero AD gradient wrt ``eta_rp_mV`` at 0."""
+    import jax
+    from jaxfne.emitters_lif import _refractory_trace
+
+    has = jnp.asarray([True], dtype=bool)
+    t_ms = jnp.asarray([3.0], dtype=jnp.float32)
+    t_last = jnp.asarray([1.0], dtype=jnp.float32)
+    tau_rp = jnp.asarray([5.0], dtype=jnp.float32)
+
+    g = float(jax.grad(lambda eta: jnp.sum(_refractory_trace(has, t_ms, t_last, eta, tau_rp)))(jnp.asarray([0.0], dtype=jnp.float32))[0])
+    expected = float(np.exp(-2.0 / 5.0))
+    np.testing.assert_allclose(g, expected, rtol=1e-5)

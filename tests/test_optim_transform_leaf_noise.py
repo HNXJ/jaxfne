@@ -103,3 +103,23 @@ def test_leafwise_noise_passes_non_array_leaves():
     tree = {"a": jnp.zeros((2,)), "s": "tag"}
     out = _leafwise_normal(jax.random.PRNGKey(0), tree)
     assert out["s"] == "tag" and out["a"].shape == (2,)
+
+
+def test_sdr_gsdr_agsdr_ignore_nan_loss_without_poisoning_best_loss():
+    """F6: NaN loss must not poison best_loss in sdr/gsdr/agsdr transforms."""
+    from jaxfne.optim.core import agsdr_transform, gsdr_transform, sdr_transform
+
+    p0 = {"w": jnp.asarray([1.0], dtype=jnp.float32)}
+    p1 = {"w": jnp.asarray([2.0], dtype=jnp.float32)}
+    p2 = {"w": jnp.asarray([3.0], dtype=jnp.float32)}
+    grads = {"w": jnp.asarray([0.1], dtype=jnp.float32)}
+    key = jax.random.PRNGKey(0)
+    for factory in (sdr_transform, gsdr_transform, agsdr_transform):
+        tx = factory()
+        st = tx.init(p0)
+        _, st = tx.update(grads, st, params=p0, key=key, loss=1.0)
+        _, st = tx.update(grads, st, params=p1, key=key, loss=float("nan"))
+        assert float(st[0].best_loss) == 1.0
+        _, st = tx.update(grads, st, params=p2, key=key, loss=0.5)
+        assert float(st[0].best_loss) == 0.5
+        assert float(st[0].best_param["w"][0]) == 3.0

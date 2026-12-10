@@ -200,3 +200,145 @@ def test_manifest_records_the_realized_backend(tmp_path, monkeypatch):
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["backend"] == "gpu", "top-level backend is the realized one"
     assert manifest["runs"][0]["backend"] == "gpu", "per-run backend is the realized one"
+
+
+def test_build_rate_spec_and_pilot_smoke(tmp_path):
+    """Multi-layer rate-route spec constructs, fluctuates with sigma>0, and writes manifest."""
+    from jaxfne import neuronal_tensor as nt
+
+    model_quiet = jtfne.construct(
+        L.build_rate_spec(two_area=False, sigma=0.0),
+        nt.RuntimeConfiguration(seed=0, duration_ms=50.0, dt_ms=DT, emitter="rate"),
+    )
+    model_noisy = jtfne.construct(
+        L.build_rate_spec(two_area=False, sigma=0.3),
+        nt.RuntimeConfiguration(seed=0, duration_ms=50.0, dt_ms=DT, emitter="rate"),
+    )
+    sim = jtfne.Simulation(duration_ms=50.0, dt_ms=DT, seed=0,
+                           runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+    r_q = np.asarray(model_quiet.simulate(sim).V_m)
+    r_n = np.asarray(model_noisy.simulate(sim).V_m)
+    assert bool(np.isfinite(r_n).all())
+    assert float(np.std(r_n - r_q)) > 0.0, "sigma>0 must perturb rate trajectory"
+
+    entry = L.run_rate_pilot(seed=0, tag="smoke", out_dir=tmp_path / "rate_unscored", T_s=0.3)
+    assert (tmp_path / "rate_unscored" / "manifest.json").is_file()
+    assert entry["engine"] == "core-rate-emitter"
+    assert np.isfinite(entry["dai_10hz"]) and np.isfinite(entry["dai_40hz"])
+
+
+def test_linearized_transfer_psd_matches_core_rate_simulator():
+    """Analytical H(iw) PSD matches simulated jaxfne emitter='rate' Welch PSD in linear regime."""
+    from jaxfne import neuronal_tensor as nt
+    from jaxfne.analysis import rate_welch_psd
+
+    tau_e, tau_i = 8.0, 12.0
+    w_ee, w_ei, w_ie, w_ii = 0.4, 1.5, 1.5, 0.3
+    sigma = 0.01  # small noise -> linear regime around r0=1.0
+    tensor = nt.NeuronalTensor(
+        name="mejias-lin-check",
+        areas=[nt.Area(name="V1", layers=[nt.Layer(
+            name="L23", n_neurons=2,
+            neuron_types=[
+                nt.NeuronType.make("E", fraction=0.5, emitter="rate",
+                                   emitter_params={"tau_ms": tau_e, "transfer": "x_over_one_minus_exp",
+                                                   "gain": 1.0, "sigma": sigma, "r0": 1.0}),
+                nt.NeuronType.make("I", fraction=0.5, emitter="rate",
+                                   emitter_params={"tau_ms": tau_i, "transfer": "x_over_one_minus_exp",
+                                                   "gain": 1.0, "sigma": sigma, "r0": 1.0}),
+            ],
+        )])],
+        area_connections=[
+            nt.AreaConnection("V1", "L23", "E", "V1", "L23", "E", "AMPA",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ee), delay_ms=0.25, probability=1.0),
+            nt.AreaConnection("V1", "L23", "E", "V1", "L23", "I", "AMPA",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ie), delay_ms=0.25, probability=1.0),
+            nt.AreaConnection("V1", "L23", "I", "V1", "L23", "E", "GABA_A",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ei), delay_ms=0.25, probability=1.0),
+            nt.AreaConnection("V1", "L23", "I", "V1", "L23", "I", "GABA_A",
+                              nt.StaticParams(dT_ms=2.0), nt.PlasticParams(w_mech=w_ii), delay_ms=0.25, probability=1.0),
+        ],
+    )
+    dt_ms = 0.25
+    T_ms = 8000.0
+    model = jtfne.construct(tensor, nt.RuntimeConfiguration(seed=0, duration_ms=T_ms, dt_ms=dt_ms, emitter="rate"))
+    sim = jtfne.Simulation(duration_ms=T_ms, dt_ms=dt_ms, seed=0,
+                           runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+    rates = np.asarray(model.simulate(sim).V_m, dtype=np.float64)[400:]  # drop initial transient
+    f_sim, p_sim = rate_welch_psd(rates[:, 0], dt_ms / 1000.0, win_s=1.0)
+    mask = (f_sim >= 2.0) & (f_sim <= 80.0)
+
+    W = np.array([[w_ee, -w_ei], [w_ie, -w_ii]], dtype=np.float64)
+    J_mat, B_mat = L.linearized_rate_system([tau_e, tau_i], W, gain_slope=0.5, sigma=sigma)
+    p_ana = L.transfer_psd(J_mat, B_mat, f_sim[mask])[:, 0]
+    corr = float(np.corrcoef(np.log10(p_sim[mask]), np.log10(p_ana))[0, 1])
+    ratio = float(np.median(p_sim[mask] / p_ana))
+    assert corr > 0.92, f"PSD shape corr too low: {corr}"
+    assert 0.5 < ratio < 2.0, f"PSD scale ratio off: {ratio}"
+
+
+def test_eigenmode_gamma_alpha_and_directional_asymmetry():
+    """L23 gamma (~40 Hz) and L56 alpha (~10 Hz) modes exist and FF/FB swap reverses DAI."""
+    sys_nom = L.build_mejias_linear_circuit(two_area=True)
+    eig = L.eigenmode_analysis(sys_nom["J"], sys_nom["labels"])
+    assert eig["stable"], "nominal linearized system must be stable"
+    freqs = [m["freq_hz"] for m in eig["modes"] if m["freq_hz"] > 1.0]
+    assert any(30.0 <= f <= 55.0 for f in freqs), f"expected L23 gamma mode, got {freqs}"
+    assert any(6.0 <= f <= 15.0 for f in freqs), f"expected L56 alpha mode, got {freqs}"
+
+    # Faster L23 tau raises gamma frequency monotonically
+    sys_fast = L.build_mejias_linear_circuit(two_area=False, tau_l23_ms=(2.5, 3.0))
+    f_fast = max(m["freq_hz"] for m in L.eigenmode_analysis(sys_fast["J"])["modes"])
+    f_nom = max(m["freq_hz"] for m in eig["modes"])
+    assert f_fast > f_nom
+
+    # Directional asymmetry: FF-dominated vs FB-reversed
+    f_eval = np.array([10.0, 40.0])
+    d_nom = L.directional_asymmetry_spectrum(sys_nom["J"], sys_nom["B"], f_eval, [0, 1, 2, 3], [4, 5, 6, 7])
+    sys_rev = L.build_mejias_linear_circuit(two_area=True, w_ff=0.05, w_fb_infra=0.9)
+    d_rev = L.directional_asymmetry_spectrum(sys_rev["J"], sys_rev["B"], f_eval, [0, 1, 2, 3], [4, 5, 6, 7])
+    assert d_nom[1] > 0.0 and d_rev[0] < 0.0
+    assert d_nom[1] > d_rev[1]
+
+
+def test_pole_residue_expansion_and_sensitivity_match():
+    """Pole-residue expansion equals direct H(iw) and d(lam)/dW matches finite differences."""
+    sys_nom = L.build_mejias_linear_circuit(two_area=True)
+    J, B, W, taus = sys_nom["J"], sys_nom["B"], sys_nom["W"], sys_nom["taus_ms"]
+    decomp = L.pole_residue_decomposition(J, B, labels=sys_nom["labels"])
+    evals, R = decomp["evals"], decomp["residues"]
+    eye_n = np.eye(J.shape[0], dtype=np.complex128)
+    for f_hz in (5.0, 10.0, 30.0, 60.0):
+        s = 1j * 2.0 * np.pi * f_hz
+        H_dir = np.linalg.solve(s * eye_n - J, B)
+        H_res = np.sum(R / (s - evals)[:, None, None], axis=0)
+        assert np.allclose(H_res, H_dir, rtol=1e-11, atol=1e-12)
+
+    # Analytical pole sensitivity vs central finite difference on W[0, 1] (L23I -> L23E)
+    g_mode = max([m for m in decomp["modes"] if m["lambda"].imag > 0], key=lambda m: m["freq_hz"])
+    a_mode = max([m for m in decomp["modes"] if m["lambda"].imag > 0 and m["freq_hz"] <= 15.0], key=lambda m: m["freq_hz"])
+    assert 0.40 <= g_mode["quality_factor_Q"] < 0.50
+    assert 0.40 <= a_mode["quality_factor_Q"] < 0.50
+    sens = L.pole_weight_sensitivity(decomp, g_mode["index"], taus, gain_slope=0.5)
+    eps = 1e-6
+    W_p, W_m = W.copy(), W.copy()
+    W_p[0, 1] += eps
+    W_m[0, 1] -= eps
+    Jp, _ = L.linearized_rate_system(taus, W_p, gain_slope=0.5, sigma=0.02)
+    Jm, _ = L.linearized_rate_system(taus, W_m, gain_slope=0.5, sigma=0.02)
+    ev_p = np.linalg.eigvals(Jp)
+    ev_m = np.linalg.eigvals(Jm)
+    lam0 = g_mode["lambda"]
+    lp = ev_p[int(np.argmin(np.abs(ev_p - lam0)))]
+    lm = ev_m[int(np.argmin(np.abs(ev_m - lam0)))]
+    fd = (lp - lm) / (2.0 * eps)
+    assert np.isclose(sens[0, 1], fd, rtol=1e-5, atol=1e-6)
+
+
+def test_generation_vs_expression_residue_cancellation():
+    """Orthogonal observation C_perp leaves poles identical while suppressing gamma residue >1e6x."""
+    sys_nom = L.build_mejias_linear_circuit(two_area=True)
+    res = L.generation_vs_expression_demo(sys_nom)
+    assert res["std_gamma_residue_norm"] > 0.05
+    assert res["perp_gamma_residue_norm"] < 1e-12
+    assert res["std_gamma_residue_norm"] / max(res["perp_gamma_residue_norm"], 1e-24) > 1e6

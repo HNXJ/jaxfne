@@ -22,6 +22,8 @@ F1 residual: the tensor bridge refuses a declared ``n_neurons <= 0``
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -72,25 +74,24 @@ def test_f1_default_seed_path_still_records_42():
     assert cfg.metadata["connectivity"]["edge_seed"] == 42
 
 
-def _enable_x64():
+@contextmanager
+def _x64_enabled():
+    prev = bool(jax.config.read("jax_enable_x64"))
     jax.config.update("jax_enable_x64", True)
-
-
-def _disable_x64():
-    jax.config.update("jax_enable_x64", False)
+    try:
+        yield
+    finally:
+        jax.config.update("jax_enable_x64", prev)
 
 
 def test_f2_population_rate_float64_with_x64():
-    _enable_x64()
-    try:
+    with _x64_enabled():
         out = population_rate(np.ones((50, 4), dtype=np.float64), 0.5, dtype="float64")
         assert np.asarray(out).dtype == np.float64
         assert np.allclose(np.asarray(out), 1000.0 / 0.5)
         out32 = population_rate(np.ones((50, 4), dtype=np.float32), 0.5)
         assert np.asarray(out32).dtype == np.float32
         assert np.allclose(np.asarray(out32), 1000.0 / 0.5)
-    finally:
-        _disable_x64()
 
 
 def test_f2_population_rate_float64_refused_without_x64():
@@ -100,8 +101,7 @@ def test_f2_population_rate_float64_refused_without_x64():
 
 
 def test_f2_cable_filter_float64_with_x64():
-    _enable_x64()
-    try:
+    with _x64_enabled():
         sources = np.linspace(-1.0, 1.0, 256 * 4).reshape(256, 4).astype(np.float64)
         tau64 = np.asarray(cable_filter_tau(["E"] * 4, [0.5] * 4), dtype=np.float64)
         out = cable_filter_sources(sources, tau64, 0.5, order=2, dtype="float64")
@@ -114,8 +114,6 @@ def test_f2_cable_filter_float64_with_x64():
             order=2,
         )
         assert np.asarray(out32).dtype == np.float32
-    finally:
-        _disable_x64()
 
 
 def test_f2_cable_filter_float64_refused_without_x64():
@@ -174,8 +172,7 @@ def test_f3_non_int_seed_refused_by_name():
 
 
 def test_f2_proxy_dtype_follows_float64_input_with_x64():
-    _enable_x64()
-    try:
+    with _x64_enabled():
         spikes64 = np.ones((50, 4), dtype=np.float64)
         out = population_rate(spikes64, 0.5)
         assert np.asarray(out).dtype == np.float64
@@ -190,8 +187,6 @@ def test_f2_proxy_dtype_follows_float64_input_with_x64():
         assert np.asarray(field.source_proxy).dtype == np.float64
         out32 = population_rate(np.ones((50, 4), dtype=np.float32), 0.5)
         assert np.asarray(out32).dtype == np.float32
-    finally:
-        _disable_x64()
 
 
 def test_f2_proxy_float64_input_without_x64_stays_float32():

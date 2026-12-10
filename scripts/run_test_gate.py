@@ -27,6 +27,7 @@ targets), not duplicate file lists in prose.
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime
 import hashlib
 import json
@@ -191,6 +192,7 @@ CHECK_FAMILIES = {
     "publication_equivalence",
     # The broad stamp's reuse path: the tests that name a stack file, run after a stamp match.
     "pytest_stack_readers",
+    "pytest_impact",
 }
 
 RELEASE_CI_GATE_FAMILIES = {
@@ -319,6 +321,7 @@ GATE_CHECK_FAMILIES = {
         "pytest_notebook",
         "examples_smoke",
     },
+    "impact": {"pytest_impact"},
     "rc": {
         "environment_parity",
         "junit_parity",
@@ -1506,6 +1509,156 @@ def gate_publication() -> None:
 PUBLICATION_AUDIT_FAMILIES = ("record_integrity", "harness_integrity")
 
 
+def _changed_files_for_impact(base: str | None = None) -> list[str]:
+    """Collect changed repo-relative paths vs ``base`` (or working tree + index vs HEAD)."""
+    cmds: list[list[str]] = []
+    if base is not None:
+        cmds.append(["git", "diff", "--name-only", f"{base}...HEAD"])
+    else:
+        cmds.append(["git", "diff", "--name-only", "HEAD"])
+        cmds.append(["git", "ls-files", "--others", "--exclude-standard"])
+    paths: set[str] = set()
+    for cmd in cmds:
+        proc = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True)
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                line = line.strip()
+                if line:
+                    paths.add(line)
+    return sorted(paths)
+
+
+_IMPACT_HUB_MODULES = frozenset({"jaxfne", "jaxfne.core", "jaxfne.public_surface"})
+
+
+def _module_name_for_path(rel_path: Path) -> str | None:
+    if rel_path.suffix != ".py":
+        return None
+    parts = list(rel_path.with_suffix("").parts)
+    if parts and parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts) if parts else None
+
+
+def _imported_modules(py_file: Path, pkg_parts: list[str]) -> set[str]:
+    try:
+        tree = ast.parse(py_file.read_text(encoding="utf-8", errors="ignore"))
+    except SyntaxError:
+        return set()
+    mods: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                mods.add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level > 0:
+                anchor = pkg_parts[: max(0, len(pkg_parts) - (node.level - 1))]
+                base = ".".join(anchor)
+                if node.module:
+                    full = f"{base}.{node.module}" if base else node.module
+                    mods.add(full)
+                    for alias in node.names:
+                        mods.add(f"{full}.{alias.name}")
+                elif base:
+                    mods.add(base)
+                    for alias in node.names:
+                        mods.add(f"{base}.{alias.name}")
+            elif node.module:
+                mods.add(node.module)
+                for alias in node.names:
+                    mods.add(f"{node.module}.{alias.name}")
+    return mods
+
+
+def _select_impact_tests(changed: list[str]) -> list[str]:
+    """Map changed repo-relative paths to impacted ``tests/test_*.py`` files."""
+    all_tests = sorted((ROOT / "tests").glob("test_*.py"))
+    all_test_rels = [tf.relative_to(ROOT).as_posix() for tf in all_tests]
+    all_test_set = set(all_test_rels)
+
+    # Build static AST reverse-import map across jaxfne/ and tests/.
+    rev_deps: dict[str, set[str]] = {}
+    for base_dir in (ROOT / "jaxfne", ROOT / "tests"):
+        if not base_dir.is_dir():
+            continue
+        for py_file in base_dir.rglob("*.py"):
+            rel = py_file.relative_to(ROOT)
+            rel_s = rel.as_posix()
+            pkg_parts = list(rel.parent.parts)
+            for imp in _imported_modules(py_file, pkg_parts):
+                rev_deps.setdefault(imp, set()).add(rel_s)
+
+    targets: set[str] = set()
+    seed_modules: set[str] = set()
+    for rel in changed:
+        p = Path(rel)
+        if p.parts and p.parts[0] == "tests" and p.name.startswith("test_") and p.suffix == ".py":
+            if (ROOT / p).is_file():
+                targets.add(rel)
+        elif p.suffix == ".py":
+            stem = p.stem.lstrip("_")
+            for tf, tf_rel in zip(all_tests, all_test_rels):
+                if stem and stem in tf.stem:
+                    targets.add(tf_rel)
+            mod = _module_name_for_path(p)
+            if mod:
+                seed_modules.add(mod)
+
+        # Structural rules for non-module or harness surfaces.
+        if rel.startswith(".github/"):
+            targets.update({"tests/test_release_gate_hierarchy.py", "tests/test_run_test_gate_stamp_reuse.py"})
+        if rel.startswith("artifacts/"):
+            targets.update({
+                "tests/test_artifacts_root_layout.py",
+                "tests/test_artifacts_tree_degree.py",
+                "tests/test_agent_context_hygiene.py",
+            })
+        if rel == "docs/reference/errors.md" or rel == "scripts/generate_errors_index.py":
+            targets.add("tests/test_generate_errors_index.py")
+        if rel.startswith("dashboard/"):
+            targets.add("tests/test_replications_page.py")
+        if rel == "scripts/run_test_gate.py":
+            targets.update({
+                "tests/test_release_gate_hierarchy.py",
+                "tests/test_run_test_gate_stamp_reuse.py",
+                "tests/test_gate_docs.py",
+            })
+
+    # Reverse-import closure (depth <= 2 inside jaxfne/ avoiding hub modules).
+    visited_mods: set[str] = set()
+    frontier: list[tuple[str, int]] = [(m, 0) for m in sorted(seed_modules)]
+    while frontier:
+        mod, depth = frontier.pop(0)
+        if mod in visited_mods:
+            continue
+        visited_mods.add(mod)
+        for dep_rel in rev_deps.get(mod, ()):
+            if dep_rel in all_test_set:
+                targets.add(dep_rel)
+            elif dep_rel.startswith("jaxfne/") and depth < 2:
+                dep_mod = _module_name_for_path(Path(dep_rel))
+                if dep_mod and dep_mod not in _IMPACT_HUB_MODULES and dep_mod not in visited_mods:
+                    frontier.append((dep_mod, depth + 1))
+
+    return sorted(t for t in targets if t in all_test_set)
+
+
+def gate_impact(*, base: str | None = None, list_only: bool = False) -> None:
+    """Impact-scoped pytest gate mapping changed files to matching ``tests/test_*.py``."""
+    changed = _changed_files_for_impact(base)
+    targets = _select_impact_tests(changed)
+    selected = targets if targets else list(DEV_PYTEST_TARGETS)
+    print(f"+ impact gate: {len(changed)} changed file(s) -> {len(selected)} test file(s)", flush=True)
+    if list_only:
+        for path in selected:
+            print(path)
+        return
+    _run(
+        [sys.executable, "-m", "pytest", *selected, "-q", "--tb=short", *PYTEST_XDIST_ARGS],
+        family="pytest_impact",
+    )
+
+
 GATES = {
     "dev": gate_dev,
     "report": gate_report,
@@ -1516,6 +1669,7 @@ GATES = {
     "release-candidate": gate_rc,
     "publication": gate_publication,
     "examples": gate_examples,
+    "impact": gate_impact,
     "paper-lanes": gate_pytest_lanes,
     "wheel-smoke": gate_wheel_smoke,
 }
@@ -1549,17 +1703,33 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="broad gate only: run every family even when a passing run's stamp matches the code tree",
     )
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="impact gate only: git base ref to diff against (default: working tree vs HEAD)",
+    )
+    parser.add_argument(
+        "--list-only",
+        action="store_true",
+        help="impact gate only: print selected test paths without running pytest",
+    )
     args = parser.parse_args(argv)
     if args.lane is not None and args.gate != "paper-lanes":
         parser.error("--lane applies to the paper-lanes gate only")
     if args.no_stamp and args.gate != "broad":
         parser.error("--no-stamp applies to the broad gate only")
+    if args.base is not None and args.gate != "impact":
+        parser.error("--base applies to the impact gate only")
+    if args.list_only and args.gate != "impact":
+        parser.error("--list-only applies to the impact gate only")
     if args.gate == "wheel-smoke":
         gate_wheel_smoke(venv_python=args.venv_python, expected_version=args.expected_version)
     elif args.gate == "paper-lanes":
         gate_pytest_lanes(args.lane)
     elif args.gate == "broad":
         gate_broad(stamp="force" if args.no_stamp else "reuse")
+    elif args.gate == "impact":
+        gate_impact(base=args.base, list_only=args.list_only)
     else:
         GATES[args.gate]()
     return 0

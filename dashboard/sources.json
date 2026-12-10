@@ -947,14 +947,106 @@
       "release": "0.5.9",
       "tier": "T-jaxfne",
       "stage": "P2",
-      "lane": {"branch": "dev", "sha": "f8c05f04aefc1b14b27d1972ae57ffa07f888697"},
-      "summary": "P1 source record written from the open-access PMC record. Fig. 2-3 claims (gamma ~40 Hz, alpha ~10 Hz, PAC, alpha-suppression link) and Fig. 6-7 claims (SLN-DAI correlation, functional hierarchy, laminar-input jumps) are recorded with paper pointers. A seed-0 smoke pilot runs the route end to end, unscored (CALIBRATION.md). Next per B8: signature, then fresh seeds.",
+      "lane": {"branch": "dev", "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"},
+      "stage_artifacts": {
+        "P1": [{"label": "source record", "path": "artifacts/etudes/papers/mejias2016/SOURCE_P1.md"}],
+        "P2": [{"label": "port spec", "path": "artifacts/etudes/papers/mejias2016/PORT_SPEC.md"},
+               {"label": "lane API", "path": "artifacts/etudes/papers/mejias2016/mejias2016_api.py"},
+               {"label": "tests", "path": "artifacts/etudes/papers/mejias2016/test_mejias2016_api.py"},
+               {"label": "calibration", "path": "artifacts/etudes/papers/mejias2016/CALIBRATION.md"}]
+      },
+      "summary": "P1 source record written from the open-access PMC record. Seed-0 B8 pilots run both the LIF stand-in and the core `emitter=\"rate\"` multi-layer two-area route (L23 7.0 Hz, L56 3.0 Hz, DAI 0.0142/0.0485 at 10/40 Hz, unscored under G6). Next per B8: signature after G6 weight resolution, then fresh seeds.",
       "preregs": [],
       "files": {},
       "criteria": [],
       "sensitivity": [],
       "charts": [],
-      "open": ["Supplementary Methods PDF unreachable with this run's tools; time constants, weights, noise, delays and GC settings stay unknown.", "Core rate emitter (`emitter='rate'`) and `jaxfne.analysis.granger_spectral` landed in v0.5.7; Mejias P2 parameterization awaits Supplementary Methods parameters.", "Anatomy files named on core-nets.org, which served a login wall on 2026-10-19."]
+      "open": ["Supplementary Methods PDF unreachable with this run's tools; time constants, weights, noise, delays and GC settings stay unknown.", "Core rate emitter (`emitter='rate'`) and `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py` (`run_rate_pilot`); exact Supplementary Methods weights remain open (G6).", "Anatomy files named on core-nets.org, which served a login wall on 2026-10-19."]
+    },
+    {
+      "id": "mazzoni2015",
+      "title": "Mazzoni et al. 2015 RWS LFP proxy, Figs. 4–7",
+      "citation": "Mazzoni, Lindén, Cuntz, Lansner, Panzeri and Einevoll, PLoS Comput Biol 11(12):e1004584",
+      "replica": {
+        "scope": "Main-text Figs. 4–7 (PLoS Comput Biol 2015, doi:10.1371/journal.pcbi.1004584). B8 seed-0 pilot under substitute ground truth S-GT1; no scored P5 run yet.",
+        "panels": [
+          {"id": "4F", "status": "not run"}, {"id": "4G", "status": "not run"},
+          {"id": "5A", "status": "not run"}, {"id": "5B", "status": "not run"}, {"id": "5C", "status": "not run"},
+          {"id": "6C", "status": "not run"}, {"id": "7C", "status": "not run"}
+        ],
+        "excluded": [
+          {"id": "1", "reason": "3D multicompartment geometry and synapse layout schematic"},
+          {"id": "2", "reason": "single-depth LFP trace illustration"},
+          {"id": "3", "reason": "cell-type LFP decomposition"}
+        ]
+      },
+      "class": "in progress",
+      "question": "Does the jaxfne core reproduce the Reference Weighted Sum (RWS) LFP proxy (alpha=1.65, tau_AMPA=6 ms, tau_GABA=0 ms) explaining > 90% of multicompartment LFP variance and gamma peak tracking?",
+      "page": "models/mazzoni2015.md",
+      "release": "0.5.13",
+      "tier": "T-jaxfne",
+      "stage": "P2",
+      "lane": {"branch": "dev", "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"},
+      "stage_artifacts": {
+        "P1": [{"label": "source record", "path": "artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md"}],
+        "P2": [{"label": "port spec", "path": "artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md"},
+               {"label": "lane API", "path": "artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py"},
+               {"label": "tests", "path": "artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py"},
+               {"label": "calibration", "path": "artifacts/etudes/papers/mazzoni2015/CALIBRATION.md"}]
+      },
+      "summary": "P1/P2 port on `emitter=\"lif\"` + `exponential_synaptic_trace` + `kernel_lfp` (`hagen2016_cell(\"L23E\")` substitute ground truth S-GT1). Seed-0 B8 pilot (N=500, dt=0.2 ms) reproduces silent floor at 0.5 spikes/ms and AMPA/sum_abs_I R^2 0.962/0.838 at 1.5/3.0 spikes/ms under S-GT1; unsigned draft PREREG_P3.md ready.",
+      "preregs": [],
+      "files": {},
+      "criteria": [],
+      "sensitivity": [],
+      "charts": [],
+      "open": [
+        "Substitute ground truth S-GT1 (`hagen2016_cell(\"L23E\")` apical AMPA vs somatic GABA) peaks near 0-1 ms lag rather than Mazzoni's 6 ms dendritic delay; Dryad deposit (doi:10.5061/dryad.j5r51) or LFPy 3D oracle remains uninspected.",
+        "B8 pilot uses uniform Poisson amplitude (0.55) without cortical OU noise or J_AMPA_th differentiation onto I cells."
+      ]
+    },
+    {
+      "id": "lee2025",
+      "title": "Lee, Pennartz and Mejias 2025 predictive coding motifs, Figs. 4, 6 and 7",
+      "citation": "Lee, Pennartz and Mejias, PLoS Comput Biol 21(9):e1013469",
+      "replica": {
+        "scope": "Main-text Figs. 2, 4, 5, 6 and 7 (PLoS Comput Biol 2025, doi:10.1371/journal.pcbi.1013469). Stage-0 exhaustive motif search executed; Stage-1 Fig. 6 training/silencing blocked on core G1/G2.",
+        "panels": [
+          {"id": "2", "status": "not run"}, {"id": "4C", "status": "not run"}, {"id": "4D", "status": "not run"},
+          {"id": "5C", "status": "not run"},
+          {"id": "6 control", "status": "not run"}, {"id": "6 PV off", "status": "not run"},
+          {"id": "6 SST off", "status": "not run"}, {"id": "6 VIP off", "status": "not run"},
+          {"id": "7C", "status": "not run"}
+        ],
+        "excluded": [
+          {"id": "1", "reason": "canonical predictive-coding microcircuit schematic"},
+          {"id": "3", "reason": "representation dynamics schematic"}
+        ]
+      },
+      "class": "in progress",
+      "question": "Does the jaxfne core reproduce the 173/32,768 PE+/PE- E-PV-SST-VIP microcircuits (Fig. 7), ~6 Hz oscillations (Fig. 4), and Fig. 6 interneuron silencing classes?",
+      "page": "models/lee2025.md",
+      "release": "0.5.13",
+      "tier": "T-jaxfne",
+      "stage": "P2",
+      "lane": {"branch": "dev", "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"},
+      "stage_artifacts": {
+        "P1": [{"label": "source record", "path": "artifacts/etudes/papers/lee2025/SOURCE_P1.md"}],
+        "P2": [{"label": "port spec", "path": "artifacts/etudes/papers/lee2025/PORT_SPEC.md"},
+               {"label": "Stage-0 motif search", "path": "artifacts/etudes/papers/lee2025/lee2025_motif_check.py"},
+               {"label": "tests", "path": "artifacts/etudes/papers/lee2025/test_lee2025_motif.py"},
+               {"label": "calibration", "path": "artifacts/etudes/papers/lee2025/CALIBRATION.md"}]
+      },
+      "summary": "P1/P2 with Stage-0 exhaustive 32,768-motif combinatorial search: 141/512 connectivity matrices support both PE+ and PE- under (1,1)/(2,1)/(1,2) (132/512 under binary inputs) vs 173 in Fig. 7 (exact test-input magnitudes unknown). Core `emitter=\"rate\"` 4-type microcircuit wiring passes; Stage 1 awaits zero-intercept ReLU (G1) and Hebbian plasticity (G2).",
+      "preregs": [],
+      "files": {},
+      "criteria": [],
+      "sensitivity": [],
+      "charts": [],
+      "open": [
+        "Core gap G1: `jaxfne/emitters_rate.py` lacks zero-intercept `ReLU(x) = max(0, x)` (`phi(0)=0`).",
+        "Core gap G2: inter-area Hebbian learning rule Eq. 2 requires an HDP realization; training hyperparameters (`gamma_w`, `dt`, `W_init`) remain unknown from main text."
+      ]
     },
     {
       "id": "head-forward",
@@ -2011,8 +2103,6 @@
     }
   ],
   "roadmap": [
-    {"release": "0.5.14 (proposed)", "model": "Lee, Pennartz and Mejias, PLoS Comput Biol 2025: Fig. 6 interneuron silencing", "needs": "a ReLU rate transfer and Hebbian training; Fig. 7 motif search first (lee2025/NOTES.md)"},
-    {"release": "0.5.14 (proposed)", "model": "Mazzoni et al. 2015: Fig. 5 reference weighted-sum LFP proxy", "needs": "a multicompartment reference LFP (Dryad deposit, or jaxfne kernel LFP declared as substitute); Fig. 7C first (mazzoni2015/NOTES.md)"},
     {"release": "0.5.14 (proposed)", "model": "PCL Fig. 4: suppression effects", "needs": "PCL suppression data and Fig. 4 prereg (PCL Fig. 3 R5-approximate scored FAIL in 0.5.10)"},
     {"release": "0.5.14 (proposed)", "model": "PCL Figs. 5–6", "needs": "the PCL suppression data (Fig. 4) and N-MNIST/DVS sets"},
     {"release": "unscheduled", "model": "Calcium-regulated synaptic homeostasis (bioRxiv 2025)", "needs": "methods read; calcium state as an HDP coordinate"},

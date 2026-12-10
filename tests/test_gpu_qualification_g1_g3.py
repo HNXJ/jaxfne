@@ -350,15 +350,26 @@ def test_g1_higham_bound_helpers_and_planted_falsifiers():
 
 
 def test_trace_decay_dh_host_folds_concrete_dt_ms():
-    """Verify _trace_decay_dH uses host np.exp(-dt_ms / tau) when dt_ms is concrete and traces under jax.jit."""
+    """Verify _trace_decay_dH uses host np.expm1(-dt_ms / tau) when dt_ms is concrete and traces under jax.jit."""
     H = jnp.array([1.0, 2.0], dtype=jnp.float32)
     spk = jnp.array([0.0, 1.0], dtype=jnp.float32)
     got = _trace_decay_dH(H, spk, jnp.float32(0.5), 17.0, dt_ms=0.5)
-    decay = np.float32(np.exp(-np.float32(0.5) / np.float32(17.0)))
-    want = (decay * (np.asarray(H) + np.asarray(spk)) - np.asarray(H)) / np.float32(0.5)
+    expm1_v = np.float32(np.expm1(-np.float32(0.5) / np.float32(17.0)))
+    want = (expm1_v * np.asarray(H) + (np.float32(1.0) + expm1_v) * np.asarray(spk)) / np.float32(0.5)
     np.testing.assert_array_equal(np.asarray(got), want)
     traced = jax.jit(lambda h, s, dt: _trace_decay_dH(h, s, dt, 17.0, dt_ms=None))(H, spk, jnp.float32(0.5))
     assert np.all(np.isfinite(np.asarray(traced)))
+
+
+def test_trace_decay_dh_small_dt_float32_accuracy():
+    """Small dt/tau avoids exp(-dt/tau) - 1 cancellation in float32."""
+    H = jnp.array([1.0], dtype=jnp.float32)
+    spk = jnp.array([0.0], dtype=jnp.float32)
+    dt = 1e-4
+    tau = 100.0
+    got = float(np.asarray(_trace_decay_dH(H, spk, jnp.float32(dt), tau, dt_ms=dt))[0])
+    want = float(np.expm1(-dt / tau) / dt)
+    np.testing.assert_allclose(got, want, rtol=1e-4)
 
 
 def test_g3_tost_and_mcnemar_planted_falsifiers():
@@ -506,3 +517,144 @@ def test_g3_live_gpu_izh2003_multiseed_tost_and_mcnemar():
     assert tost["passed"] is True, tost
     assert mcnemar["passed"] is True, mcnemar
     assert verdict_eq["passed"] is True, verdict_eq
+
+
+def test_cycle3_gpu_tf32_elimination_and_hdp_dt_parity(monkeypatch):
+    """Live CPU-vs-GPU parity for F1a-F1e (Precision.HIGHEST) and F9 (HDPRuleContext.dt_ms)."""
+    cpu_dev, gpu_dev = _require_cpu_and_gpu_devices()
+    from jaxfne import (
+        emitters_adex as ea,
+        emitters_adex2comp as a2c,
+        hdp_rule,
+        project_laminar_sources,
+    )
+    from jaxfne.fields.kernel_lfp import kernel_lfp
+    from jaxfne.fields.solvers import experimental_poisson_1d
+    from jaxfne.fields.head import (
+        SphereForward,
+        column_dipole,
+        line_source_lfp,
+        meg_sphere_leadfield,
+        sphere_sensor_cap,
+    )
+    from jaxfne.emitters import simulate_eig_izhikevich
+
+    key = jax.random.PRNGKey(42)
+    k_src, k_pos = jax.random.split(key)
+    src = jax.random.normal(k_src, (64, 32), dtype=jnp.float32)
+    pos = jax.random.uniform(k_pos, (32, 3), minval=0.0, maxval=1000.0, dtype=jnp.float32)
+
+    # F1a: project_laminar_sources CSD parity (pass column_height_mm=1000.0 matching pos)
+    with jax.default_device(cpu_dev):
+        csd_c = np.asarray(
+            project_laminar_sources(src, pos, n_contacts=16, column_height_mm=1000.0).csd_proxy
+        )
+    with jax.default_device(gpu_dev):
+        csd_g = np.asarray(
+            project_laminar_sources(src, pos, n_contacts=16, column_height_mm=1000.0).csd_proxy
+        )
+    assert float(np.max(np.abs(csd_c))) > 1.0, "F1a fixture must produce non-zero CSD"
+    np.testing.assert_allclose(csd_g, csd_c, rtol=1e-4, atol=1e-4)
+
+    # F1b: experimental_poisson_1d N=41 residual parity
+    src_p = np.sin(np.linspace(0.0, np.pi, 41, dtype=np.float32))
+    src_p = src_p - np.mean(src_p)
+    with jax.default_device(cpu_dev):
+        phi_c, _, man_c = experimental_poisson_1d(src_p, 1.0, 0.05, precision="float32")
+    with jax.default_device(gpu_dev):
+        phi_g, _, man_g = experimental_poisson_1d(src_p, 1.0, 0.05, precision="float32")
+    np.testing.assert_allclose(np.asarray(phi_g), np.asarray(phi_c), rtol=1e-4, atol=1e-5)
+    np.testing.assert_allclose(man_g["residual_norm"], man_c["residual_norm"], rtol=1e-4, atol=1e-5)
+
+    # F1c: AdEx2Comp group_masks identical-voltage std must stay < 1e-5 on GPU
+    p2 = a2c.make_adex2comp_explicit_params(["E"] * 32, Cs_pF=200.0, Cd_pF=100.0, gLs_nS=10.0, gLd_nS=5.0, gc_nS=20.0)
+    gm = jnp.ones((1, 32), dtype=bool)
+    with jax.default_device(gpu_dev):
+        out_gm = a2c.simulate_adex2comp(
+            p2,
+            decay="exp",
+            n_steps=20,
+            dt_ms=0.1,
+            V0_mV=jnp.full((32,), -65.3, dtype=jnp.float32),
+            V0_d_mV=jnp.full((32,), -65.3, dtype=jnp.float32),
+            group_masks=gm,
+        )
+    assert float(np.max(np.abs(np.asarray(out_gm["v_s_std_mV"])))) < 1e-5
+
+    # F1d: head forward + kernel_lfp CPU vs GPU parity
+    depths = jnp.linspace(0.0, 1000.0, 8, dtype=jnp.float32)
+    sens, nrm = sphere_sensor_cap(4, 0.12)
+    lf = meg_sphere_leadfield(sens, nrm, jnp.asarray([[0.0, 0.0, 0.07]]), jnp.asarray([[1.0, 0.0, 0.0]]))
+    fwd = SphereForward("meg", lf, "sarvas_1987_sphere", "T/(A m)")
+    sp_k = jax.random.uniform(key, (64, 4), dtype=jnp.float32)
+    ker_k = jax.random.normal(key, (4, 6, 16), dtype=jnp.float32)
+    with jax.default_device(cpu_dev):
+        cd_c = np.asarray(column_dipole(src, pos))
+        ls_c = np.asarray(line_source_lfp(src, pos, depths, dendrite_length=0.2, min_distance=0.05))
+        fw_c = np.asarray(fwd.apply(src[:, :1]))
+        kl_c = np.asarray(kernel_lfp(sp_k, ker_k))
+    with jax.default_device(gpu_dev):
+        cd_g = np.asarray(column_dipole(src, pos))
+        ls_g = np.asarray(line_source_lfp(src, pos, depths, dendrite_length=0.2, min_distance=0.05))
+        fw_g = np.asarray(fwd.apply(src[:, :1]))
+        kl_g = np.asarray(kernel_lfp(sp_k, ker_k))
+    np.testing.assert_allclose(cd_g, cd_c, rtol=1e-5, atol=1e-5 * float(np.max(np.abs(cd_c))))
+    np.testing.assert_allclose(ls_g, ls_c, rtol=1e-5, atol=1e-5 * float(np.max(np.abs(ls_c))))
+    np.testing.assert_allclose(fw_g, fw_c, rtol=1e-5, atol=1e-5 * float(np.max(np.abs(fw_c))))
+    np.testing.assert_allclose(kl_g, kl_c, rtol=1e-5, atol=1e-4 * float(np.max(np.abs(kl_c))))
+
+    # F1e: dense Izhikevich net_m CPU vs GPU short-horizon parity
+    p_iz = IzhikevichParams(
+        a=jnp.full(8, 0.02), b=jnp.full(8, 0.2), c=jnp.full(8, -65.0), d=jnp.full(8, 8.0),
+        v0=jnp.full(8, -50.0), u0=jnp.full(8, -14.0), drive=jnp.full(8, 15.0),
+        sign=jnp.ones(8), W=jax.random.uniform(key, (8, 8), dtype=jnp.float32) * 0.37,
+        source_scale=jnp.ones(8), labels=("E",) * 8,
+    )
+    with jax.default_device(cpu_dev):
+        iz_c = simulate_eig_izhikevich(p_iz, n_steps=10, dt_ms=1.0, key=key, noise_scale=0.0, update_order="net_m")
+    with jax.default_device(gpu_dev):
+        iz_g = simulate_eig_izhikevich(p_iz, n_steps=10, dt_ms=1.0, key=key, noise_scale=0.0, update_order="net_m")
+    np.testing.assert_array_equal(np.asarray(iz_g[1]), np.asarray(iz_c[1]))
+    np.testing.assert_allclose(np.asarray(iz_g[0]), np.asarray(iz_c[0]), rtol=5e-5, atol=2e-3)
+
+    # F9: HDPRuleContext.dt_ms forwarded in adex, adex2comp, and lif
+    import jaxfne._hdp_family_kernel as hdp_fk
+    import jaxfne.emitters_lif as elif_mod
+
+    seen_dt = []
+    orig_apply = hdp_fk.apply_registered_rule_update
+
+    def _spy_apply(*args, **kwargs):
+        seen_dt.append(("apply", kwargs.get("dt_ms")))
+        return orig_apply(*args, **kwargs)
+
+    monkeypatch.setattr(hdp_rule, "apply_registered_rule_update", _spy_apply)
+    monkeypatch.setattr(hdp_fk, "apply_registered_rule_update", _spy_apply)
+    p_a1 = ea.make_adex_params(["E", "PV"])
+    ea.simulate_adex_hdp_registered(
+        p_a1, n_steps=2, dt_ms=0.25, decay="exp", hdp_rule="trace_stdp",
+        receptor_reversal_mV=(0.0,), receptor_tau_ms=(5.0,),
+        edge_pre=[0], edge_post=[1], edge_weight_nS=[1.0], edge_receptor=[0], edge_delay_steps=[1],
+    )
+    a2c.simulate_adex2comp_hdp_registered(
+        a2c.make_adex2comp_explicit_params(["E", "PV"], Cs_pF=200.0, Cd_pF=100.0, gLs_nS=10.0, gLd_nS=5.0, gc_nS=20.0),
+        n_steps=2, dt_ms=0.25, decay="exp", hdp_rule="trace_stdp",
+        receptor_comp=(0,), receptor_reversal_mV=(0.0,), receptor_tau_ms=(5.0,),
+        edge_pre=[0], edge_post=[1], edge_weight_nS=[1.0], edge_receptor=[0], edge_delay_steps=[1],
+    )
+    orig_get = hdp_rule.get_hdp_rule
+
+    def _spy_get(name, *args, **kwargs):
+        desc, step_fn = orig_get(name, *args, **kwargs)
+        def _wrapped_step(ctx):
+            seen_dt.append(("lif_step", float(ctx.dt_ms)))
+            return step_fn(ctx)
+        return desc, _wrapped_step
+
+    monkeypatch.setattr(hdp_rule, "get_hdp_rule", _spy_get)
+    lif_p = elif_mod.make_lif_params(["complex", "simple"])
+    elif_mod.simulate_lif_edge(
+        lif_p, n_steps=2, dt_ms=0.25, hdp_rule="synthetic_presyn_gain",
+        edge_pre=[0], edge_post=[1], edge_weight=[1.0], edge_delay_steps=[1],
+    )
+    assert len(seen_dt) == 3 and all(d == 0.25 for _, d in seen_dt)

@@ -12,7 +12,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jaxfne"
-version = "0.5.13"
+version = "0.5.14"
 description = "Biophysical source-field modeling: neural activity and biophysical state with plasticity, geometry, and population- and field-scale dynamics."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -65,7 +65,10 @@ viz = ["matplotlib>=3.10.9,<3.12", "scipy==1.17.1; python_version < '3.15'", "sc
 io = ["pyyaml", "zarr", "h5py"]
 # jnwb needs Python >= 3.12; on 3.11 the extra installs only pynwb, so
 # pynwb_compat.write_nwb works and jaxfne.jnwb_view returns numpy views.
-jnwb = ["jnwb>=0.2.9; python_version >= '3.12'", "pynwb>=3.1"]
+# Released floor >=0.2.19 provides jnwb.jaxfne.write_simulation_view_nwb;
+# 6-channel AdEx2Comp/q persistence (XFER-08) and JnwbTrials batch/source_contract
+# extensions (XFER-11) require jnwb>=0.2.20 once released.
+jnwb = ["jnwb>=0.2.19; python_version >= '3.12'", "pynwb>=3.1"]
 # The frozen publication figures are renderer-versioned receipts: matplotlib 3.11
 # changes bbox_inches="tight" text extents, shifting rendered dimensions by 1-8 px
 # and failing scripts/publication_figures/equivalence_gate.py. The dev extra runs
@@ -182,7 +185,6 @@ select = ["E4", "E7", "E9", "F"]
 "jaxfne/protocol_e_integration/e1_execution.py" = ["F401"]
 "jaxfne/protocol_e_integration/e2_execution.py" = ["F401"]
 "jaxfne/protocol_e_integration/e5_execution.py" = ["F401"]
-"jaxfne/publication/fig06_evidence.py" = ["F401"]
 "jaxfne/w1a_omega_plasticity.py" = ["F401"]
 "jaxfne/w1b_shadow_plasticity.py" = ["F841"]
 "jaxfne/w3a_stability_analysis.py" = ["F841"]
@@ -201,7 +203,6 @@ packages = ["jaxfne"]
 # imported by jaxfne/__init__ and re-exported as public user features;
 # vis/ stays: legitimate lazy-loaded user functionality.
 exclude = [
-  "jaxfne/publication",
   "jaxfne/protocol_c",
   "jaxfne/protocol_d_biological_rbs",
   "jaxfne/protocol_e_integration",
@@ -247,7 +248,6 @@ exclude = [
   "artifacts/tutorials",
   "artifacts/programme/receipts",
   "scripts/hdp_mvc_*.py",
-  "jaxfne/publication",
 ]
 
 [tool.pytest.ini_options]

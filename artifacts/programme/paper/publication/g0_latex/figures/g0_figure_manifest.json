@@ -1,0 +1,62 @@
+{
+  "figures": {
+    "fig1_neural_field_architecture.pdf": {
+      "bytes": 51191,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig1_neural_field_architecture.pdf",
+      "sha256": "f98ba32be31e3ba654f59013ed6a6ff2153d61839f3af715ad731fc6fb3594fe"
+    },
+    "fig2_field_generation_observation.pdf": {
+      "bytes": 171695,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig2_field_generation_observation.pdf",
+      "sha256": "f71f8582e37d0f0dffe165dd4b3dc1928f1d03f2a7824a266a2db2a245f81d4a"
+    },
+    "fig3_composition_and_reductions.pdf": {
+      "bytes": 42234,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig3_composition_and_reductions.pdf",
+      "sha256": "bba9a744f3013e2706665f537c01152c83db204a3ab18f0fb07f78e2fa529e5f"
+    },
+    "fig4_causal_field_network.pdf": {
+      "bytes": 39819,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig4_causal_field_network.pdf",
+      "sha256": "b9aa1b101f5559af4e6a9e855024dee2fc8d6fbba8e4c0e2e76c962af5fd9726"
+    },
+    "fig5_laminar_cortical_column.pdf": {
+      "bytes": 47608,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig5_laminar_cortical_column.pdf",
+      "sha256": "b644d91a9000298c3c1a61c15aff9f41524204d6a60e26d77f255bc66e167957"
+    },
+    "fig6_dynamical_regimes_limitations.pdf": {
+      "bytes": 43071,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig6_dynamical_regimes_limitations.pdf",
+      "sha256": "b7f1354bdefc8b41e4ec98da4b6009fef307351440951706a6f5f2d8231c903f"
+    },
+    "fig7_computational_scaling.pdf": {
+      "bytes": 27483,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/fig7_computational_scaling.pdf",
+      "sha256": "1e112b8c951ab14f8d26e10e28b641d7292c261c3f291819c7619eed98c8e029"
+    },
+    "figS1_verification_and_provenance.pdf": {
+      "bytes": 29115,
+      "path": "artifacts/programme/paper/publication/g0_latex/figures/figS1_verification_and_provenance.pdf",
+      "sha256": "d10a46576b977713e4869305b446954b00a4001472833288fbb570ad9c72802f"
+    }
+  },
+  "generator": "scripts/publication_figures/build_g0_latex_figures.py",
+  "inputs": {
+    "artifacts/e2/preregistration/E2b_confirmatory/v1_ping_receipt.json": "bfa7b1feabaea529e0de23e6b83cdd6014e69f50c20ea80a7ba0dd8a0efd7ac2",
+    "artifacts/e2/preregistration/E2b_confirmatory/v2_ssa_confirmatory_receipt.json": "e02828e4be745681d7e3eb3ca8dfaa8a6d8bdd9eb7200cb2d36eeed879a61701",
+    "artifacts/etudes/experiment_a/canonical_source.npz": "ff3800658eda183f06387afd932d34b67c58da414c508e6667c4d728d079ed2f",
+    "artifacts/protocol_c/c3_condition_summary.json": "54b105dbc108e41e89adf7ee04ae386f756ba87033176214ce53e47c226a96dd",
+    "artifacts/protocol_c/p2v_a1b_dynamic_search/p2v_a1b_receipt.json": "ee6f93ec98b9a75f0f9542c49d2a3f8be5536686a15a51fd1121ba94febbee9b",
+    "artifacts/protocol_d_biological_rbs/d3_interpretation_receipt.json": "3179703fae541b5d6e576f050a47d515b7f47dd7b3ee8719fc6342105bdecb09",
+    "artifacts/protocol_e_integration/e5_interpretation_receipt.json": "a2f677cc4c0491948721d5b578f917c5a6055cf99811e2c8d59c5d31fb219ea5",
+    "artifacts/protocol_h_rbd/h4_matrix/h4_interpretation_receipt.json": "bde4756f5dfeaa4691e0a4cc9fe100a61ba218edc06863b4ecb19a8ff27fc033",
+    "artifacts/protocol_w/w3b_parameter_domain/w3b_domain_receipt.json": "a47d66b2a116dfd5c059843dbcf9ff7fa00a5ed895f232e0ca8e7b7a9490044f",
+    "artifacts/publication/publication_claim_ledger.json": "1fb007bb6945a8dae91e69e86cf879e846415d8f9e5822360c7cf017085e4328",
+    "artifacts/publication/v0513_campaign/gdss_c01_c02_large_n_receipt.json": "5a40acaec9b922afcf10492bbd8f09016ddbeb57fafdb388f9edf4486d32a95c",
+    "artifacts/publication/v0513_campaign/large_n_herrera_feasibility_a03e2e8b.json": "c63b017761535c630ea43ce099a22995b824e5b5879b11596909fe97b5be0d64",
+    "artifacts/publication/v0513_campaign/p056_s08_column_receipt.json": "060e37b1fbab473630701601e0c5f75303ddcbbe503eac2b4d744fb880d2293a",
+    "dashboard/data/replications.json": "65a65b7f98b7dfbebe266cc9d3ad077c6e34e15efb2089d0b60b9cb4f0b55e00"
+  },
+  "schema": "jaxfne.g0_latex_figures.v2"
+}

@@ -20,7 +20,8 @@ unit attached.
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 import jax.numpy as jnp
@@ -51,6 +52,12 @@ class JnwbView:
     representation: Optional[str]
     neuron_metadata: Any
     metadata: dict[str, Any]
+    V_d: Optional[np.ndarray] = None
+    I_ax_solved: Optional[np.ndarray] = None
+    I_ax_raw: Optional[np.ndarray] = None
+    I_ax_active: Optional[np.ndarray] = None
+    I_reset: Optional[np.ndarray] = None
+    q: Optional[np.ndarray] = None
 
     @property
     def time_s(self) -> np.ndarray:
@@ -147,6 +154,10 @@ def to_jnwb(signals: Any) -> JnwbView:
         metadata["jnwb_view_spikes"] = "upward_crossings_of_threshold_levels"
 
     dt_ms = _resolve_dt_ms(time_ms, metadata)
+    if "sources_unit" not in metadata and isinstance(metadata.get("source_contract"), Mapping):
+        sc_unit = metadata["source_contract"].get("unit") or metadata["source_contract"].get("units")
+        if sc_unit is not None:
+            metadata["sources_unit"] = str(sc_unit)
     t0_s = float(time_ms[0]) / 1000.0 if n else 0.0
     dt_s = dt_ms / 1000.0
     counts = spikes.astype(np.float64)
@@ -157,12 +168,51 @@ def to_jnwb(signals: Any) -> JnwbView:
         )
     counts = counts.astype(np.int64)
     # A count c at step k becomes c spike times at t0 + k*dt.
-    spike_times_s = tuple(
-        _array(t0_s + np.repeat(np.arange(n, dtype=np.float64), counts[:, u]) * dt_s)
-        for u in range(counts.shape[1])
-    )
+    n_units = counts.shape[1]
+    t_idx, u_idx = np.nonzero(counts)
+    if t_idx.size == 0:
+        empty = _array(np.empty((0,), dtype=np.float64))
+        assert empty is not None
+        spike_times_s = tuple(empty for _ in range(n_units))
+    else:
+        c_nz = counts[t_idx, u_idx]
+        if c_nz.max() > 1:
+            t_rep = np.repeat(t_idx, c_nz)
+            u_rep = np.repeat(u_idx, c_nz)
+        else:
+            t_rep = t_idx
+            u_rep = u_idx
+        order = np.argsort(u_rep, kind="stable")
+        t_sorted = t0_s + t_rep[order].astype(np.float64) * dt_s
+        edges = np.cumsum(np.bincount(u_rep, minlength=n_units))[:-1]
+        spike_times_s = tuple(_array(part) for part in np.split(t_sorted, edges))
 
     field = signals.field
+    sources = _array(signals.sources)
+    V_d = _array(getattr(signals, "V_d", None))
+    I_ax_solved = _array(getattr(signals, "I_ax_solved", None))
+    I_ax_raw = _array(getattr(signals, "I_ax_raw", None))
+    I_ax_active = _array(getattr(signals, "I_ax_active", None))
+    I_reset = _array(getattr(signals, "I_reset", None))
+    q = _array(getattr(signals, "q", None))
+
+    if V_d is not None or metadata.get("emitter_family") == "adex2comp":
+        metadata.setdefault("V_m_unit", "mV")
+    if V_d is not None:
+        metadata.setdefault("V_d_unit", "mV")
+    for name, arr in (
+        ("I_ax_solved", I_ax_solved),
+        ("I_ax_raw", I_ax_raw),
+        ("I_ax_active", I_ax_active),
+        ("I_reset", I_reset),
+    ):
+        if arr is not None:
+            metadata.setdefault(f"{name}_unit", "pA")
+    if sources is not None and metadata.get("axial_source_mode") in ("i_ax_solved", "i_ax_active"):
+        metadata.setdefault("sources_unit", "pA")
+    if q is not None:
+        metadata.setdefault("q_unit", "dimensionless")
+
     return JnwbView(
         fs_hz=1000.0 / dt_ms,
         dt_ms=dt_ms,
@@ -170,7 +220,7 @@ def to_jnwb(signals: Any) -> JnwbView:
         n_steps=n,
         spike_times_s=spike_times_s,
         V_m=V_m,
-        sources=_array(signals.sources),
+        sources=sources,
         lfp_proxy=None if field is None else _array(field.lfp_proxy),
         csd_proxy=None if field is None else _array(field.csd_proxy),
         phi_e_proxy=None if field is None else _array(field.phi_e_proxy),
@@ -180,6 +230,12 @@ def to_jnwb(signals: Any) -> JnwbView:
         representation=metadata.get("representation"),
         neuron_metadata=metadata.get("neuron_metadata"),
         metadata=metadata,
+        V_d=V_d,
+        I_ax_solved=I_ax_solved,
+        I_ax_raw=I_ax_raw,
+        I_ax_active=I_ax_active,
+        I_reset=I_reset,
+        q=q,
     )
 
 
@@ -194,6 +250,8 @@ class JnwbTrials:
     trial_ids: tuple[str, ...]
     condition_labels: tuple[Optional[str], ...]
     views: tuple[JnwbView, ...]
+    batch_id: Optional[str] = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def stack(self, name: str) -> np.ndarray:
         """``(n_trials, n_steps, ...)`` read-only array of view field ``name`` (trials on axis 0)."""
@@ -242,7 +300,37 @@ def to_jnwb_trials(batch: Any) -> JnwbTrials:
         trial_ids=tuple(str(r.trial_id) for r in results),
         condition_labels=tuple(r.condition_label for r in results),
         views=views,
+        batch_id=getattr(batch, "batch_id", None),
+        metadata=copy.deepcopy(dict(getattr(batch, "metadata", None) or {})),
     )
 
 
-__all__ = ["JnwbTrials", "JnwbView", "to_jnwb", "to_jnwb_trials"]
+def jnwb_series_units(view: JnwbView) -> dict[str, str]:
+    """Return physical or proxy unit strings for each present time-series on ``view``."""
+    meta = view.metadata or {}
+    units: dict[str, str] = {}
+    for key in ("V_m", "V_d", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset", "sources", "q"):
+        if getattr(view, key, None) is not None:
+            unit = meta.get(f"{key}_unit")
+            if unit is None and key == "sources" and isinstance(meta.get("source_contract"), Mapping):
+                unit = meta["source_contract"].get("unit") or meta["source_contract"].get("units")
+            if unit is not None:
+                units[key] = str(unit)
+    for proxy_key in ("lfp_proxy", "csd_proxy", "phi_e_proxy"):
+        if getattr(view, proxy_key, None) is not None:
+            cal_obj = view.field_calibration
+            cal_unit = getattr(getattr(cal_obj, "transform", None), "units", None)
+            if cal_unit is None and isinstance(cal_obj, Mapping):
+                tr = cal_obj.get("transform")
+                cal_unit = (
+                    cal_obj.get(f"{proxy_key}_unit")
+                    or (tr.get("units") if isinstance(tr, Mapping) else None)
+                    or cal_obj.get("units")
+                    or cal_obj.get("unit")
+                )
+            unit = meta.get(f"{proxy_key}_unit") or cal_unit or view.field_level
+            units[proxy_key] = str(unit) if unit is not None else "proxy (uncalibrated)"
+    return units
+
+
+__all__ = ["JnwbTrials", "JnwbView", "jnwb_series_units", "to_jnwb", "to_jnwb_trials"]

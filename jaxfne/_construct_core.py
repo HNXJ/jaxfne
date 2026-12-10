@@ -529,14 +529,14 @@ def _homeostasis_params_cache_fingerprint(hp: Mapping[str, Any]) -> tuple:
     return tuple(items)
 
 
-_SUPPORTED_EMITTER_FAMILIES = frozenset({"izhikevich", "homeostatic_ei", "adex", "hh"})
+_SUPPORTED_EMITTER_FAMILIES = frozenset({"izhikevich", "homeostatic_ei", "adex", "adex2comp", "hh"})
 
 
 def _construct_validate_config(cfg: "Configuration") -> None:
     """``construct()`` stage: validate config + fail loudly on unsupported emitter family."""
     issues = cfg.validate()["issues"]
-    if cfg.emitters and cfg.emitters[0].get("family") in ("adex", "hh"):
-        # The adex and hh routes refuse field() and probe() at construct, so the generic
+    if cfg.emitters and cfg.emitters[0].get("family") in ("adex", "adex2comp", "hh"):
+        # The adex, adex2comp, and hh routes refuse field() and probe() at construct, so the generic
         # requirement that one be declared does not apply to them.
         issues = [i for i in issues if i not in ("no_field_declared", "no_probes_declared")]
     if issues:
@@ -1553,6 +1553,14 @@ def _construct_from_configuration(
                     "fixed point is realized on the adex route only (emitter family "
                     "'adex'); omit it on this route"
                 )
+    if not (cfg.emitters and cfg.emitters[0].get("family") == "adex2comp"):
+        for rule in (cfg.metadata.get("circuit") or {}).get("connections", []):
+            if isinstance(rule, Mapping) and rule.get("target_compartment") is not None:
+                raise ValueError(
+                    f"connections(name={rule.get('name')!r}) declares "
+                    f"target_compartment={rule.get('target_compartment')!r}: compartmental "
+                    "routing is realized on emitter family 'adex2comp' only; omit it on this route"
+                )
     if cfg.emitters and cfg.emitters[0].get("family") == "homeostatic_ei":
         if geometry is not None:
             raise ValueError(
@@ -1568,6 +1576,15 @@ def _construct_from_configuration(
                 "its cells sit at zero positions and no geometry is read"
             )
         return construct_adex_model(cfg)
+    if cfg.emitters and cfg.emitters[0].get("family") == "adex2comp":
+        if geometry is not None:
+            raise ValueError(
+                f"construct(geometry={geometry!r}) is not realized on the adex2comp route: "
+                "its cells sit at zero positions and no geometry is read"
+            )
+        from ._construct_adex2comp import construct_adex2comp_model
+
+        return construct_adex2comp_model(cfg)
     if cfg.emitters and cfg.emitters[0].get("family") == "hh":
         if geometry is not None:
             raise ValueError(

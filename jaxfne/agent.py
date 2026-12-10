@@ -41,12 +41,21 @@ __all__ = [
 # readout are relative proxies (no calibration transform exists).
 _LEVELS: dict[str, str] = {
     "V_m": "NATIVE_UNCALIBRATED",
+    "V_d": "NATIVE_UNCALIBRATED",
     "spikes": "NATIVE_UNCALIBRATED",
+    "I_ax_solved": "NATIVE_UNCALIBRATED",
+    "I_ax_raw": "NATIVE_UNCALIBRATED",
+    "I_ax_active": "NATIVE_UNCALIBRATED",
+    "I_reset": "NATIVE_UNCALIBRATED",
+    "h_trace": "NATIVE_UNCALIBRATED",
+    "w_trace": "NATIVE_UNCALIBRATED",
     "sources": "RELATIVE_PROXY",
+    "q": "RELATIVE_PROXY",
     "lfp_proxy": "RELATIVE_PROXY",
     "csd_proxy": "RELATIVE_PROXY",
     "phi_e_proxy": "RELATIVE_PROXY",
     "source_proxy": "RELATIVE_PROXY",
+    "line_source_lfp": "RELATIVE_PROXY",
 }
 
 
@@ -101,15 +110,19 @@ def _checked_time(duration_ms: Any, dt_ms: Any) -> None:
         )
 
 
-def simulate(obj: Any, *, duration_ms: float, dt_ms: float, seed: int) -> Run:
+def simulate(
+    obj: Any, *, duration_ms: float, dt_ms: float, seed: int, runtime: Any = None
+) -> Run:
     """Construct when needed, then simulate; return the ``Run`` with its sources.
 
-    ``obj`` is a ``Realization`` (compiled at ``dt_ms``), a ``Configuration``
-    or a constructed ``Model``. Anything else is refused. ``seed`` has no
-    default, and a duration that is not a whole number of steps is refused.
+    ``obj`` is a ``Realization`` (compiled at ``dt_ms``), a ``Configuration``,
+    a ``NeuronalTensor``, or a constructed ``Model``. Anything else is refused.
+    ``seed`` has no default, and a duration that is not a whole number of steps
+    is refused.
     """
     import jaxfne as J
 
+    from .neuronal_tensor import NeuronalTensor
     from .tfne import Realization, to_configuration
 
     _checked_time(duration_ms, dt_ms)
@@ -122,11 +135,14 @@ def simulate(obj: Any, *, duration_ms: float, dt_ms: float, seed: int) -> Run:
     elif isinstance(obj, J.Configuration):
         configuration = obj
         model = J.construct(obj)
+    elif isinstance(obj, NeuronalTensor):
+        model = J.construct(obj) if runtime is None else J.construct(obj, runtime)
+        configuration = getattr(model, "cfg", None)
     elif isinstance(obj, J.Model):
         model = obj
     else:
         raise TypeError(
-            f"simulate takes a Realization, Configuration or Model, not {type(obj).__name__}"
+            f"simulate takes a Realization, Configuration or Model (or NeuronalTensor), not {type(obj).__name__}"
         )
     signals = J.simulate(model, duration_ms=duration_ms, dt_ms=dt_ms, seed=seed)
     return Run(
@@ -141,12 +157,20 @@ def simulate(obj: Any, *, duration_ms: float, dt_ms: float, seed: int) -> Run:
 
 
 def _recorded(signals: Any) -> list[str]:
-    out = [k for k in ("V_m", "spikes") if getattr(signals, k, None) is not None]
+    out = [
+        k for k in ("V_m", "V_d", "spikes", "I_ax_solved", "I_ax_raw", "I_ax_active", "I_reset", "q")
+        if getattr(signals, k, None) is not None
+    ]
     if getattr(signals, "sources", None) is not None:
         out.append("sources")
+    hdp_diag = getattr(signals, "hdp_diagnostics", None)
+    if isinstance(hdp_diag, dict):
+        for k in ("h_trace", "w_trace"):
+            if hdp_diag.get(k) is not None:
+                out.append(k)
     fld = getattr(signals, "field", None)
     if fld is not None:
-        out += [k for k in ("lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy")
+        out += [k for k in ("lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy", "line_source_lfp")
                 if getattr(fld, k, None) is not None]
     return out
 
@@ -180,17 +204,28 @@ def inspect(obj: Any) -> dict[str, Any]:
     return out
 
 
+def _counter_from_triples(pre: np.ndarray, post: np.ndarray, vals: np.ndarray) -> Counter:
+    if pre.size == 0:
+        return Counter()
+    pairs = np.empty(pre.size, dtype=[("pre", np.int64), ("post", np.int64), ("val", vals.dtype)])
+    pairs["pre"] = pre
+    pairs["post"] = post
+    pairs["val"] = vals
+    uniq, counts = np.unique(pairs, return_counts=True)
+    return Counter({(int(u["pre"]), int(u["post"]), u["val"].item()): int(c) for u, c in zip(uniq, counts)})
+
+
 def _executed_edges(model: Any) -> tuple[Counter, Counter, Counter]:
     """Kernel-resolved (pre, post, weight), (pre, post, mechanism), (pre, post, delay_steps)."""
     from .emitters import _resolved_edge_weight, resolve_edge_delay_steps
 
     edges = model.params["edge_list"]
-    pre = np.asarray(edges.pre).astype(int)
-    post = np.asarray(edges.post).astype(int)
-    w = np.asarray(_resolved_edge_weight(edges, edges.weight.dtype, model.params["emitter"]))
-    steps = np.asarray(resolve_edge_delay_steps(edges)).astype(int)
-    weights = Counter((int(a), int(b), round(float(x), 6)) for a, b, x in zip(pre, post, w))
-    delays = Counter((int(a), int(b), int(s)) for a, b, s in zip(pre, post, steps))
+    pre = np.asarray(edges.pre, dtype=np.int64)
+    post = np.asarray(edges.post, dtype=np.int64)
+    w = np.round(np.asarray(_resolved_edge_weight(edges, edges.weight.dtype, model.params["emitter"]), dtype=np.float64), 6)
+    steps = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
+    weights = _counter_from_triples(pre, post, w)
+    delays = _counter_from_triples(pre, post, steps)
     mechs = Counter(
         (int(e["pre"]), int(e["post"]), str(e["receptor_type"]).split("__")[0])
         for e in model.edge_table()
@@ -202,18 +237,17 @@ def _realized_edges(r: Any, dt_ms: float) -> tuple[Counter, Counter, Counter]:
     from .connectivity import delay_steps_from_ms
 
     s = r.s
-    pre = np.asarray(s["edge_pre"]).astype(int)
-    post = np.asarray(s["edge_post"]).astype(int)
-    w = np.asarray(s["edge_weight"])
-    names = [m["name"] for m in s["mechanism_table"]]
-    mech = np.asarray(s["edge_mechanism"]).astype(int)
-    d_ms = np.asarray(s["edge_delay_ms"])
-    weights = Counter((int(a), int(b), round(float(x), 6)) for a, b, x in zip(pre, post, w))
-    mechs = Counter((int(a), int(b), names[int(m)]) for a, b, m in zip(pre, post, mech))
-    delays = Counter(
-        (int(a), int(b), delay_steps_from_ms(float(d), dt_ms) if d > 0 else 0)
-        for a, b, d in zip(pre, post, d_ms)
-    )
+    pre = np.asarray(s["edge_pre"], dtype=np.int64)
+    post = np.asarray(s["edge_post"], dtype=np.int64)
+    w = np.round(np.asarray(s["edge_weight"], dtype=np.float64), 6)
+    names = np.asarray([m["name"] for m in s["mechanism_table"]], dtype=object)
+    mech_idx = np.asarray(s["edge_mechanism"], dtype=np.int64)
+    d_ms = np.asarray(s["edge_delay_ms"], dtype=np.float64)
+    weights = _counter_from_triples(pre, post, w)
+    mechs = Counter((int(a), int(b), str(m)) for a, b, m in zip(pre, post, names[mech_idx]))
+    unique_d, inv_d = np.unique(d_ms, return_inverse=True)
+    steps_unique = np.asarray([delay_steps_from_ms(float(d), dt_ms) if d > 0 else 0 for d in unique_d], dtype=np.int64)
+    delays = _counter_from_triples(pre, post, steps_unique[inv_d])
     return weights, mechs, delays
 
 
@@ -265,12 +299,18 @@ def observe(run: Run, quantity: str) -> Observation:
     """Return a recorded readout (aliases as ``Signals.get``); refuse what was not recorded."""
     from ._signals import _SIGNALS_GET_KEY_ALIASES
 
-    key = _SIGNALS_GET_KEY_ALIASES.get(quantity)
+    direct = {"h_trace": "h_trace", "w_trace": "w_trace", "line_source_lfp": "line_source_lfp"}
+    key = direct.get(quantity) or _SIGNALS_GET_KEY_ALIASES.get(quantity)
     if key is None or key not in _LEVELS:
         raise KeyError(f"unknown observable {quantity!r}; want one of {sorted(_LEVELS)}")
     if key not in _recorded(run.signals):
         raise ValueError(f"{key} was not recorded in this run (recorded: {_recorded(run.signals)})")
-    values = np.asarray(run.signals.get(key))
+    if key in ("h_trace", "w_trace"):
+        values = np.asarray(run.signals.hdp_diagnostics[key])
+    elif key == "line_source_lfp":
+        values = np.asarray(run.signals.field.line_source_lfp)
+    else:
+        values = np.asarray(run.signals.get(key))
     return Observation(quantity=key, values=values, level=_LEVELS[key], shape=tuple(values.shape))
 
 

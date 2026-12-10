@@ -44,13 +44,14 @@ wrappers and laminar field projection.
 
 ## Which workflow should I use?
 
-Pick **one path per script**; they return different types:
+Use **`NeuronalTensor` → `construct` → `simulate`** for new code:
 
-| Goal | Path | Returns |
+| Layer | Canonical Choice | Key Units / Notes |
 |------|------|---------|
-| New code, JSON circuits, HDP, multi-area | `NeuronalTensor` → `construct` → `simulate` | `Model` / `Signals` |
-| Fluent builder, AGSDR, homeostasis, per-neuron drive | `laminar_cortex_config` / `build_laminar_column` → `construct` → `simulate` | `Model` / `Signals` |
-| Multi-trial spectrolaminar sweeps | `tutorial_utils.make_laminar_column_config` → `simulate_laminar_trials` | plain `dict` |
+| Circuit specification | `NeuronalTensor` + `RuntimeConfiguration` | Areas, layers, `NeuronType`, `InterConnection` |
+| Emitters (`F`) | `adex`, `adex2comp`, `lif`, `hh`, `rate`, `jansen_rit`, `izhikevich` | `adex`/`adex2comp`/`lif`/`hh` emit `mV`/`pA`/`nS`; `izhikevich`/`rate` are uncalibrated relative units |
+| Field & probe (`L_σ φ = s`, `H`) | `project_laminar_sources`, `line_source_lfp`, `kernel_lfp`, `experimental_poisson_1d`, `meg_sphere_leadfield`, `eeg_sphere_leadfield` | Relative proxies unless calibrated via `CalibrationTransform` + `apply_calibration` |
+| Fluent builder (legacy/tuning) | `laminar_cortex_config` / `Configuration` → `construct` → `simulate` | Used for `Model.tune()` (`AGSDR`/`GSDR`) and legacy suites |
 
 Per-event subset drive (e.g. L4-E only): put `target_indices` on each **event dict**
 in `StimulusSchedule`, built from `model.neuron_table()`.

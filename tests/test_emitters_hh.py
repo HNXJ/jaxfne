@@ -15,6 +15,7 @@ import pytest
 
 from jaxfne.emitters_hh import (
     HH_CELL_TYPE_DEFAULTS,
+    HHMorphology,
     graded_syn_current,
     graded_syn_step,
     hh_step,
@@ -387,3 +388,329 @@ def test_simulate_hh_refuses_bad_noise_gain():
         with pytest.raises(ValueError, match="noise_gain"):
             simulate_hh(**_two_cell_kwargs(ou_sigma=[0.03, 0.03],
                                            noise_gain=bad))
+
+
+def test_hh_rate_coeffs_ad_and_float32_near_singularities():
+    """``hh_gate_inf`` must have finite AD gradients and accurate float32 values at singularities."""
+    from jaxfne.emitters_hh import hh_gate_inf
+
+    # Singularities at vv=25 (v=-40 mV) and vv=10 (v=-55 mV), plus nearby points.
+    vs = jnp.asarray([-55.0, -55.0 + 1e-4, -40.0, -40.0 + 1e-4], dtype=jnp.float32)
+    for v_val in vs:
+        grads = jax.grad(lambda x: sum(hh_gate_inf(x)))(v_val)
+        assert np.isfinite(float(grads)), f"non-finite grad at v={float(v_val)}"
+
+    # Sweep near v=-40 mV (u ~ 0 for alpha_m) in float32 against exact float64 Taylor limit.
+    offsets = np.asarray([-1e-3, -1e-4, -1e-5, 0.0, 1e-5, 1e-4, 1e-3], dtype=np.float32)
+    v32 = jnp.asarray(-40.0, dtype=jnp.float32) + jnp.asarray(offsets, dtype=jnp.float32)
+    m32, _, _ = hh_gate_inf(v32)
+    u64 = (25.0 - (np.asarray(v32, dtype=np.float64) + 65.0)) / 10.0
+    u64_safe = np.where(np.abs(u64) < 1e-7, 1.0, u64)
+    am64 = np.where(np.abs(u64) < 1e-7, 1.0 - 0.5 * u64, u64 / np.expm1(u64_safe))
+    bm64 = 4.0 * np.exp(-(np.asarray(v32, dtype=np.float64) + 65.0) / 18.0)
+    m64 = am64 / (am64 + bm64)
+    np.testing.assert_allclose(np.asarray(m32), m64, rtol=1e-6, atol=0.0)
+
+
+def test_exp_euler_gate_small_dt_over_tau_float32_accuracy():
+    """``_exp_euler_gate`` preserves float32 accuracy at tiny dt/tau via expm1."""
+    from jaxfne.emitters_hh import _exp_euler_gate
+
+    x0 = jnp.asarray(0.2, dtype=jnp.float32)
+    dt = jnp.asarray(1e-5, dtype=jnp.float32)
+    alpha = jnp.asarray(0.7, dtype=jnp.float32)
+    beta = jnp.asarray(0.3, dtype=jnp.float32)
+    got = float(_exp_euler_gate(x0, dt, alpha, beta))
+    tau64 = 1.0 / (0.7 + 0.3)
+    x_inf64 = 0.7 * tau64
+    want64 = 0.2 + (x_inf64 - 0.2) * (-np.expm1(-1e-5 / tau64))
+    np.testing.assert_allclose(got, want64, rtol=1e-6, atol=1e-10)
+
+
+def test_x_over_expm1_accuracy_ad_continuity_and_asymptotics():
+    """Qualify _x_over_expm1 value, AD grad, boundary continuity, and asymptotics."""
+    import math
+    from jaxfne.emitters_hh import _x_over_expm1
+
+    def _ref(x: float) -> tuple[float, float]:
+        if abs(x) < 1e-12:
+            return 1.0, -0.5
+        exm1 = math.expm1(x)
+        ex = math.exp(x)
+        return x / exm1, (exm1 - x * ex) / (exm1 * exm1)
+
+    g_fn = jax.grad(lambda z: _x_over_expm1(z))
+    pts = [-20.0, -1.0, -1.01e-2, -9.9e-3, -1e-4, 0.0, 1e-4, 9.9e-3, 1.01e-2, 1.0, 15.0]
+    for x in pts:
+        rv, rg = _ref(x)
+        v32 = float(_x_over_expm1(jnp.float32(x)))
+        dv32 = float(g_fn(jnp.float32(x)))
+        assert np.isfinite(v32) and np.isfinite(dv32)
+        np.testing.assert_allclose(v32, rv, rtol=1e-6, atol=0.0, err_msg=f"f32 val x={x}")
+        np.testing.assert_allclose(dv32, rg, rtol=1e-5, atol=1e-5, err_msg=f"f32 grad x={x}")
+
+    # Continuity across |x| = 1e-2 boundary in float32
+    for sign in (-1.0, 1.0):
+        v_in = float(_x_over_expm1(jnp.float32(sign * (1e-2 - 1e-7))))
+        v_out = float(_x_over_expm1(jnp.float32(sign * (1e-2 + 1e-7))))
+        assert abs(v_out - v_in) < 1e-6
+
+    # Asymptotic monotone decay for x > 20 and linear growth for x <= -20
+    v25 = float(_x_over_expm1(jnp.float32(25.0)))
+    v50 = float(_x_over_expm1(jnp.float32(50.0)))
+    v100 = float(_x_over_expm1(jnp.float32(100.0)))
+    v1e4 = float(_x_over_expm1(jnp.float32(1e4)))
+    assert 0.0 <= v1e4 <= v100 < v50 < v25 < 1e-7
+    for x_pos in (25.0, 50.0, 100.0, 1e4):
+        dv = float(g_fn(jnp.float32(x_pos)))
+        assert np.isfinite(dv) and dv <= 0.0
+    v_neg100 = float(_x_over_expm1(jnp.float32(-100.0)))
+    dv_neg100 = float(g_fn(jnp.float32(-100.0)))
+    np.testing.assert_allclose(v_neg100, 100.0, rtol=1e-6)
+    np.testing.assert_allclose(dv_neg100, -1.0, atol=1e-6)
+
+
+def test_x_over_expm1_all_boundaries_precisions_and_ad():
+    """Qualify _x_over_expm1 across all transition cutoffs, asymptotes, float32/float64, and AD."""
+    import math
+    import jaxfne.emitters_hh as ehh
+
+    small_cut = float(getattr(ehh, "_X_OVER_EXPM1_SMALL", 2e-2))
+    large_cut = float(getattr(ehh, "_X_OVER_EXPM1_LARGE", 20.0))
+
+    def _ref(x: float) -> tuple[float, float]:
+        if abs(x) < 1e-2:
+            # Analytic series avoids float64 cancellation in (expm1(x) - x*exp(x))/exm1^2
+            x2 = x * x
+            val = 1.0 - 0.5 * x + x2 * (1.0 / 12.0 - x2 / 720.0 + (x2 * x2) / 30240.0)
+            grad = -0.5 + x * (1.0 / 6.0 + x2 * (-1.0 / 180.0 + x2 / 5040.0))
+            return val, grad
+        if x > 700.0:
+            return 0.0, 0.0
+        exm1 = math.expm1(x)
+        ex = math.exp(x)
+        return x / exm1, (exm1 - x * ex) / (exm1 * exm1)
+
+    g_fn = jax.grad(lambda z: ehh._x_over_expm1(z))
+
+    # Include legacy 1e-2 / 2e-2 / 20.0 points AND dynamic transition cutoffs
+    pts = [
+        -20.0,
+        -1.0,
+        -0.1,
+        -2.01e-2,
+        -(2e-2 + 1e-6),
+        -(2e-2 - 1e-6),
+        -1.01e-2,
+        -9.9e-3,
+        -1e-4,
+        0.0,
+        1e-4,
+        9.9e-3,
+        1.01e-2,
+        2e-2 - 1e-6,
+        2e-2 + 1e-6,
+        2.01e-2,
+        0.1,
+        1.0,
+        15.0,
+        -(small_cut + 1e-4),
+        -(small_cut + 1e-6),
+        -(small_cut - 1e-6),
+        small_cut - 1e-6,
+        small_cut + 1e-6,
+        small_cut + 1e-4,
+    ]
+    for x in pts:
+        rv, rg = _ref(x)
+        v32 = float(ehh._x_over_expm1(jnp.float32(x)))
+        dv32 = float(g_fn(jnp.float32(x)))
+        assert np.isfinite(v32) and np.isfinite(dv32)
+        np.testing.assert_allclose(v32, rv, rtol=1e-6, atol=0.0, err_msg=f"f32 val x={x}")
+        np.testing.assert_allclose(dv32, rg, rtol=5e-6, atol=1e-6, err_msg=f"f32 grad x={x}")
+
+    # Continuity across +/- small_cut in float32 (compare against true delta)
+    for sign in (-1.0, 1.0):
+        x_in = sign * (small_cut - 1e-6)
+        x_out = sign * (small_cut + 1e-6)
+        v_in = float(ehh._x_over_expm1(jnp.float32(x_in)))
+        v_out = float(ehh._x_over_expm1(jnp.float32(x_out)))
+        r_in, _ = _ref(x_in)
+        r_out, _ = _ref(x_out)
+        assert abs((v_out - v_in) - (r_out - r_in)) < 1e-6, (
+            f"f32 jump at sign={sign} small_cut={small_cut}: {abs((v_out - v_in) - (r_out - r_in))}"
+        )
+
+    # No tie-kink in grad at 20.0 or large_cut in float32
+    for x_b in (20.0 - 1e-5, 20.0, 20.0 + 1e-5, large_cut - 1e-5, large_cut, large_cut + 1e-5):
+        rv, rg = _ref(x_b)
+        v32 = float(ehh._x_over_expm1(jnp.float32(x_b)))
+        dv32 = float(g_fn(jnp.float32(x_b)))
+        assert np.isfinite(v32) and np.isfinite(dv32)
+        np.testing.assert_allclose(v32, rv, rtol=1e-5, atol=1e-18, err_msg=f"f32 val boundary x={x_b}")
+        np.testing.assert_allclose(dv32, rg, rtol=1e-5, atol=1e-18, err_msg=f"f32 grad boundary x={x_b}")
+
+    # Extreme asymptotics
+    for x_pos in (25.0, 50.0, 100.0, 1e4, 1e30):
+        v32 = float(ehh._x_over_expm1(jnp.float32(x_pos)))
+        dv32 = float(g_fn(jnp.float32(x_pos)))
+        assert np.isfinite(v32) and np.isfinite(dv32) and 0.0 <= v32 and dv32 <= 0.0
+    for x_neg in (-100.0, -1e4):
+        np.testing.assert_allclose(float(ehh._x_over_expm1(jnp.float32(x_neg))), -x_neg, rtol=1e-6)
+        np.testing.assert_allclose(float(g_fn(jnp.float32(x_neg))), -1.0, atol=1e-6)
+
+    # Full float64 qualification across all boundaries
+    with jax.enable_x64():
+        g64_fn = jax.grad(lambda z: ehh._x_over_expm1(z))
+        for x in pts + [20.0 - 1e-6, 20.0, 20.0 + 1e-6, large_cut - 1e-6, large_cut, large_cut + 1e-6]:
+            rv, rg = _ref(x)
+            v64 = float(ehh._x_over_expm1(jnp.float64(x)))
+            dv64 = float(g64_fn(jnp.float64(x)))
+            assert np.isfinite(v64) and np.isfinite(dv64)
+            np.testing.assert_allclose(v64, rv, rtol=1e-14, atol=1e-18, err_msg=f"f64 val x={x}")
+            np.testing.assert_allclose(dv64, rg, rtol=1e-13, atol=1e-18, err_msg=f"f64 grad x={x}")
+        for sign in (-1.0, 1.0):
+            x_in64 = sign * (small_cut - 1e-9)
+            x_out64 = sign * (small_cut + 1e-9)
+            v_in64 = float(ehh._x_over_expm1(jnp.float64(x_in64)))
+            v_out64 = float(ehh._x_over_expm1(jnp.float64(x_out64)))
+            r_in64, _ = _ref(x_in64)
+            r_out64, _ = _ref(x_out64)
+            assert abs((v_out64 - v_in64) - (r_out64 - r_in64)) < 1e-14
+
+
+def _dense_hh_multi_v_ref(params, morph: HHMorphology, i_ext, n_steps: int, dt_ms: float):
+    """Reference multi-compartment HH voltage trace using dense jnp.linalg.solve."""
+    import jaxfne.emitters_hh as ehh
+
+    mx = ehh._check_morphology(morph)
+    C = mx["n_comp"]
+    N = int(jnp.shape(params.gNa_mS_cm2)[0])
+    dtype = jnp.asarray(params.gNa_mS_cm2).dtype
+    cm_j = jnp.asarray(params.Cm_uF_cm2, dtype)
+    gna_j = jnp.asarray(params.gNa_mS_cm2, dtype)
+    gk_j = jnp.asarray(params.gK_mS_cm2, dtype)
+    gl_j = jnp.asarray(params.gL_mS_cm2, dtype)
+    ena_j = jnp.asarray(params.ENa_mV, dtype)
+    ek_j = jnp.asarray(params.EK_mV, dtype)
+    el_j = jnp.asarray(params.EL_mV, dtype)
+    la = jnp.asarray(mx["link_child"], jnp.int32)
+    lb = jnp.asarray(mx["link_parent"], jnp.int32)
+    ax0 = jnp.asarray(mx["axial_base"][:, 0], dtype) / cm_j[:, None]
+    ax1 = jnp.asarray(mx["axial_base"][:, 1], dtype) / cm_j[:, None]
+    eye_c = jnp.eye(C, dtype=dtype)
+
+    v = jnp.full((N, C), ehh.HH_V_REST_MV, dtype)
+    m = jnp.full((N, C), 0.2, dtype)
+    h = jnp.full((N, C), 0.2, dtype)
+    n = jnp.full((N, C), 0.2, dtype)
+    i_t = jnp.zeros((N, C), dtype).at[:, 0].set(jnp.asarray(i_ext, dtype))
+
+    def step(carry, _):
+        v_c, m_c, h_c, n_c = carry
+        am, bm, ah, bh, an, bn = ehh._hh_rate_coeffs(v_c)
+        m_c = ehh._exp_euler_gate(m_c, dt_ms, am, bm)
+        h_c = ehh._exp_euler_gate(h_c, dt_ms, ah, bh)
+        n_c = ehh._exp_euler_gate(n_c, dt_ms, an, bn)
+        g_na = gna_j[:, None] * m_c ** 3 * h_c
+        g_k = gk_j[:, None] * n_c ** 4
+        g_l = gl_j[:, None] * jnp.ones((N, C), dtype)
+        g_tot = g_na + g_k + g_l
+        cm_c = cm_j[:, None]
+        c_tot = g_na * ena_j[:, None] + g_k * ek_j[:, None] + g_l * el_j[:, None] + i_t
+        diag = 1.0 + dt_ms * g_tot / cm_c
+        diag = diag.at[:, la].add(dt_ms * ax0)
+        diag = diag.at[:, lb].add(dt_ms * ax1)
+        mat = eye_c[None, :, :] * diag[:, :, None]
+        mat = mat.at[:, la, lb].add(-dt_ms * ax0)
+        mat = mat.at[:, lb, la].add(-dt_ms * ax1)
+        rhs = v_c + dt_ms * c_tot / cm_c
+        v_new = jnp.linalg.solve(mat, rhs[..., None]).squeeze(-1)
+        return (v_new, m_c, h_c, n_c), v_new
+
+    _, vs = jax.lax.scan(step, (v, m, h, n), None, length=n_steps)
+    return vs
+
+
+def test_simulate_hh_multi_hines_branched_tree_parity_and_grad():
+    C = 16
+    parents = tuple([-1] + [(k - 1) // 2 for k in range(1, C)])
+    lengths = tuple(12.0 + 3.0 * (k % 4) for k in range(C))
+    radii = tuple(1.0 + 0.25 * (k % 3) for k in range(C))
+    morph = HHMorphology(parents=parents, length_um=lengths, radius_um=radii, ra_ohmcm=3500.0)
+
+    with jax.enable_x64():
+        params64 = make_hh_params(["E", "Ig", "E"])
+        i_ext64 = jnp.asarray([12.0, 4.0, 0.0], dtype=jnp.float64)
+        out64 = simulate_hh(params64, n_steps=40, dt_ms=0.05, morphology=morph, I_ext=i_ext64, record_v=True)
+        ref64 = _dense_hh_multi_v_ref(params64, morph, i_ext64, n_steps=40, dt_ms=0.05)
+        np.testing.assert_allclose(np.asarray(out64["V_mV"]), np.asarray(ref64), rtol=1e-12, atol=1e-12)
+
+        def loss_fn(i_vec):
+            res = simulate_hh(params64, n_steps=20, dt_ms=0.05, morphology=morph, I_ext=i_vec, record_v=True)
+            return jnp.mean(res["V_mV"][-1])
+
+        grad_ad = np.asarray(jax.grad(loss_fn)(i_ext64))
+        assert np.all(np.isfinite(grad_ad))
+        eps = 1e-6
+        for idx in range(3):
+            ei = np.zeros(3)
+            ei[idx] = eps
+            fd = float(loss_fn(i_ext64 + ei) - loss_fn(i_ext64 - ei)) / (2 * eps)
+            np.testing.assert_allclose(grad_ad[idx], fd, rtol=1e-5, atol=1e-7)
+
+    params32 = make_hh_params(["E", "Ig", "E"])
+    i_ext32 = jnp.asarray([12.0, 4.0, 0.0], dtype=jnp.float32)
+    out32 = simulate_hh(params32, n_steps=40, dt_ms=0.05, morphology=morph, I_ext=i_ext32, record_v=True)
+    ref32 = _dense_hh_multi_v_ref(params32, morph, i_ext32, n_steps=40, dt_ms=0.05)
+    np.testing.assert_allclose(np.asarray(out32["V_mV"]), np.asarray(ref32), rtol=1e-4, atol=1e-4)
+
+
+def test_simulate_hh_multi_hines_deep_chain_parity():
+    C = 20
+    parents = tuple([-1] + list(range(C - 1)))
+    morph = HHMorphology(
+        parents=parents,
+        length_um=(15.0,) * C,
+        radius_um=(1.2,) * C,
+        ra_ohmcm=4000.0,
+    )
+    with jax.enable_x64():
+        params64 = make_hh_params(["E", "Ig"])
+        i_ext64 = jnp.asarray([10.0, 2.0], dtype=jnp.float64)
+        out64 = simulate_hh(params64, n_steps=20, dt_ms=0.05, morphology=morph, I_ext=i_ext64, record_v=True)
+        ref64 = _dense_hh_multi_v_ref(params64, morph, i_ext64, n_steps=20, dt_ms=0.05)
+        np.testing.assert_allclose(np.asarray(out64["V_mV"]), np.asarray(ref64), rtol=1e-12, atol=1e-12)
+
+
+def test_simulate_hh_multi_i_ext_nA_grad_parity():
+    C = 6
+    morph = HHMorphology(
+        parents=(-1, 0, 0, 1, 1, 2),
+        length_um=(15.0,) * C,
+        radius_um=(1.2,) * C,
+        ra_ohmcm=3500.0,
+    )
+    with jax.enable_x64():
+        params64 = make_hh_params(["E", "Ig"])
+        i_na = jnp.asarray([0.05, 0.01], dtype=jnp.float64)
+
+        def loss_fn(cur_na):
+            out = simulate_hh(
+                params64,
+                n_steps=15,
+                dt_ms=0.05,
+                morphology=morph,
+                I_ext_nA=cur_na,
+                record_v=True,
+            )
+            return jnp.mean(out["V_mV"][-1])
+
+        g_ad = np.asarray(jax.grad(loss_fn)(i_na), dtype=np.float64)
+        assert np.all(np.isfinite(g_ad)) and np.any(g_ad != 0.0)
+        eps = 1e-7
+        for idx in range(2):
+            ei = np.zeros(2)
+            ei[idx] = eps
+            fd = float(loss_fn(i_na + ei) - loss_fn(i_na - ei)) / (2 * eps)
+            np.testing.assert_allclose(g_ad[idx], fd, rtol=1e-5, atol=1e-7)

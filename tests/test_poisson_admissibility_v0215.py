@@ -617,7 +617,7 @@ class TestPoissonReportSolverEvidence:
         assert report["gates"]["solver_provenance"]["verdict"] == "NOT_EVALUATED"
         assert report["admissibility_status"] == "incomplete"
 
-    @pytest.mark.parametrize("field,value", [("residual_norm", 0.0), ("precision", "float64"),
+    @pytest.mark.parametrize("field,value", [("residual_norm", 1e-3), ("precision", "float64"),
                                              ("phi_sha256", "0" * 64), ("producer", "hand")])
     def test_manifest_edited_after_the_solve_is_unknown(self, field, value):
         assert _SOLVER_MANIFEST[field] != value, "fixture: the edit must change the field"

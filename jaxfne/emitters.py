@@ -702,7 +702,7 @@ def simulate_eig_izhikevich(
             fired = (v >= 30.0) & (s_mask > 0.5)
             v_r = jnp.where(fired, c, v)
             u_r = jnp.where(fired, u + d, u)
-            cur = sched_t + drive + jnp.matmul(weights, fired.astype(jdtype))
+            cur = sched_t + drive + jnp.matmul(weights, fired.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
             v_lin, v_const = vq
             v1 = v_r + 0.5 * (0.04 * v_r * v_r + v_lin * v_r + v_const - u_r + cur)
             v2 = v1 + 0.5 * (0.04 * v1 * v1 + v_lin * v1 + v_const - u_r + cur)
@@ -752,7 +752,7 @@ def simulate_eig_izhikevich(
         """Documented public function `step`."""
         sched_t, noise_t = xs_t
         v, u, prev_spikes = carry
-        syn = weights @ prev_spikes
+        syn = jnp.matmul(weights, prev_spikes, precision=jax.lax.Precision.HIGHEST)
         current_native = drive + sched_t + syn + noise_coef * noise_t
         dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
         v_next = v + dt * dv
@@ -3421,6 +3421,61 @@ def _decimate_hw_traces(H_trace, w_trace, record_stride, h_idx, w_idx):
     return Hk, Wk
 
 
+def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: tuple[int, ...]):
+    """Run ``jax.lax.scan`` while emitting H/W traces only every ``stride`` steps.
+
+    When ``stride > 1`` and ``n_steps % stride == 0``, uses a two-level chunked
+    ``lax.scan`` over ``(n_steps // stride, stride)`` capturing step 0 of each
+    chunk (matching ``[::stride]``) so full-length ``H_trace`` / ``w_trace`` are
+    never materialized. Falls back to flat scan + slice otherwise.
+    """
+    if stride <= 1 or n_steps % stride != 0:
+        final, scan_outputs = jax.lax.scan(step_fn, init, xs=xs)
+        if stride > 1:
+            hw_set = set(hw_indices)
+            scan_outputs = tuple(
+                out[::stride] if i in hw_set else out
+                for i, out in enumerate(scan_outputs)
+            )
+        return final, scan_outputs
+
+    n_chunks = n_steps // stride
+    hw_set = set(hw_indices)
+    xs_chunks = jax.tree_util.tree_map(
+        lambda a: a.reshape((n_chunks, stride) + a.shape[1:]), xs
+    )
+
+    def _outer(carry, xs_chunk):
+        x0 = jax.tree_util.tree_map(lambda a: a[0], xs_chunk)
+        carry, out0 = step_fn(carry, x0)
+        rest_idx = [i for i in range(len(out0)) if i not in hw_set]
+        hw0 = tuple(out0[i] for i in hw_indices)
+        rest0 = tuple(out0[i] for i in rest_idx)
+        xs_rest = jax.tree_util.tree_map(lambda a: a[1:], xs_chunk)
+
+        def _inner(c, x):
+            c_next, o = step_fn(c, x)
+            return c_next, tuple(o[i] for i in rest_idx)
+
+        carry, rest_tail = jax.lax.scan(_inner, carry, xs_rest)
+        rest_chunk = jax.tree_util.tree_map(
+            lambda a0, at: jnp.concatenate([a0[None, ...], at], axis=0),
+            rest0,
+            rest_tail,
+        )
+        return carry, (rest_chunk, hw0)
+
+    final, (rest_chunks, hw_strided) = jax.lax.scan(_outer, init, xs_chunks)
+    rest_flat = jax.tree_util.tree_map(
+        lambda a: a.reshape((n_steps,) + a.shape[2:]), rest_chunks
+    )
+    hw_map = {idx: hw_strided[k] for k, idx in enumerate(hw_indices)}
+    rest_iter = iter(rest_flat)
+    n_out = len(hw_indices) + len(rest_flat)
+    scan_outputs = tuple(hw_map[i] if i in hw_map else next(rest_iter) for i in range(n_out))
+    return final, scan_outputs
+
+
 def simulate_edge_recurrent_izhikevich_hdp(
     params: IzhikevichParams,
     edges: EdgeList,
@@ -3837,6 +3892,8 @@ def simulate_edge_recurrent_izhikevich_hdp(
         record_weight_trace=record_weight_trace,
         allow_h_subset=(locality != "population"),
     )
+    record_h_idx_j = jnp.asarray(record_h_idx) if record_h_idx is not None else None
+    record_w_idx_j = jnp.asarray(record_w_idx) if record_w_idx is not None else None
     # 0.5.3 item 5: per-projection plasticity gate. Validated eagerly (this
     # kernel is eager-only: has_plastic_weights below already branches on
     # Python bools). plastic_edge=None selects the bit-exact legacy path.
@@ -4166,10 +4223,12 @@ def simulate_edge_recurrent_izhikevich_hdp(
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
             )
+            H_rec = H_next if record_h_idx_j is None else jnp.take(H_next, record_h_idx_j, axis=0)
             if record_weight_trace:
-                outputs = (v_reset, spikes, source_proxy, H_next, theta_next, w_eff)
+                w_rec = w_eff if record_w_idx_j is None else jnp.take(w_eff, record_w_idx_j, axis=0)
+                outputs = (v_reset, spikes, source_proxy, H_rec, theta_next, w_rec)
             else:
-                outputs = (v_reset, spikes, source_proxy, H_next, theta_next)
+                outputs = (v_reset, spikes, source_proxy, H_rec, theta_next)
             carry_out = (v_reset, u_reset, spikes, syn_next, H_next, theta_next)
             if has_nonzero_delay:
                 carry_out = carry_out + (spike_hist_next,)
@@ -4286,7 +4345,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
             prev_spikes_h = prev_spikes
             W_burden_h = W_burden
         else:
-            h_readout = H @ readout
+            h_readout = jnp.matmul(H, readout, precision=jax.lax.Precision.HIGHEST)
             syn_h = syn[:, None]
             prev_spikes_h = prev_spikes[:, None]
             W_burden_h = W_burden[:, None]
@@ -4327,7 +4386,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
         dH_ctrl = K_ctrl_arr * (1.0 - H)  # Revived 2026-07-01 -- was dead code (computed, unused).
         dH = dH_income + dH_rate + dH_weight + dH_passive + dH_ctrl + barrier_force
         if h_dim > 1:
-            dH = dH + H @ coupling.T
+            dH = dH + jnp.matmul(H, coupling.T, precision=jax.lax.Precision.HIGHEST)
         H_next = jnp.clip(H + tau_factor * dH, H_min_arr, H_max_arr)
 
         # (3) Update plastic weights from the updated H_i using the selected rule family.
@@ -4336,8 +4395,8 @@ def simulate_edge_recurrent_izhikevich_hdp(
             H_pre = H_next[pre]
             H_post = H_next[post]
         else:
-            H_pre = H_next[pre] @ readout
-            H_post = H_next[post] @ readout
+            H_pre = jnp.matmul(H_next[pre], readout, precision=jax.lax.Precision.HIGHEST)
+            H_post = jnp.matmul(H_next[post], readout, precision=jax.lax.Precision.HIGHEST)
 
         # Compute rule basis per edge, depending on hdp_rule.
         # signed_linear: basis ~ (H_post - H_pre), flipped to preserve postsynaptic-indexing invariant
@@ -4416,10 +4475,12 @@ def simulate_edge_recurrent_izhikevich_hdp(
         source_proxy = _source_proxy_from_components(
             current_native, spikes, source_scale, dtype=jdtype
         )
+        H_rec = H_final if record_h_idx_j is None else jnp.take(H_final, record_h_idx_j, axis=0)
         if record_weight_trace:
-            outputs = (v_reset, spikes, source_proxy, H_final, w_next)
+            w_rec = w_next if record_w_idx_j is None else jnp.take(w_next, record_w_idx_j, axis=0)
+            outputs = (v_reset, spikes, source_proxy, H_rec, w_rec)
         else:
-            outputs = (v_reset, spikes, source_proxy, H_final)
+            outputs = (v_reset, spikes, source_proxy, H_rec)
         if record_dH_components:
             outputs = outputs + (dH_income, dH_rate, dH_weight, dH_passive, barrier_force)
         if record_edge_current:
@@ -4429,19 +4490,24 @@ def simulate_edge_recurrent_izhikevich_hdp(
             carry_out = carry_out + (spike_hist_next,)
         return carry_out, outputs
 
-    if has_nonzero_delay:
-        final, scan_outputs = jax.lax.scan(step, init, xs=(step_indices_arr, sched, bulk_noise))
+    if pop_layout is not None:
+        hw_indices = (3, 5) if record_weight_trace else (3,)
     else:
-        final, scan_outputs = jax.lax.scan(step, init, xs=(sched, bulk_noise))
+        hw_indices = (3, 4) if record_weight_trace else (3,)
+    if has_nonzero_delay:
+        final, scan_outputs = _scan_hw_strided(
+            step, init, (step_indices_arr, sched, bulk_noise), n_steps, int(record_stride_n), hw_indices
+        )
+    else:
+        final, scan_outputs = _scan_hw_strided(
+            step, init, (sched, bulk_noise), n_steps, int(record_stride_n), hw_indices
+        )
     if pop_layout is not None:
         if record_weight_trace:
             voltages, spikes, sources, H_trace, theta_trace, w_trace = scan_outputs
         else:
             voltages, spikes, sources, H_trace, theta_trace = scan_outputs
             w_trace = None
-        H_trace, w_trace = _decimate_hw_traces(
-            H_trace, w_trace, record_stride_n, record_h_idx, record_w_idx
-        )
         w_final, _ = bind_theta_to_plant(final[5], pop_layout, a_base=a, w_ceiling=w_ceiling_arr)
         diagnostics_dict = {
             "v": final[0],
@@ -4473,9 +4539,6 @@ def simulate_edge_recurrent_izhikevich_hdp(
             voltages, spikes, sources, H_trace = scan_outputs[:4]
             w_trace = None
         r_bar_trace, I_H_trace = scan_outputs[base_arity : base_arity + 2]
-        H_trace, w_trace = _decimate_hw_traces(
-            H_trace, w_trace, record_stride_n, record_h_idx, record_w_idx
-        )
         final_state = {
             "v": final[0],
             "u": final[1],
@@ -4522,9 +4585,6 @@ def simulate_edge_recurrent_izhikevich_hdp(
     else:
         voltages, spikes, sources, H_trace = scan_outputs[:4]
         w_trace = None
-    H_trace, w_trace = _decimate_hw_traces(
-        H_trace, w_trace, record_stride_n, record_h_idx, record_w_idx
-    )
 
     final_state = {
         "v": final[0],
@@ -5133,7 +5193,7 @@ class IzhikevichEmitter(Emitter):
         noise = _noise_coef(None, dt_ms, jdtype) * jax.random.normal(
             noise_key, shape=state.v.shape
         ).astype(jdtype)
-        syn = self.params.W.astype(jdtype) @ state.spikes.astype(jdtype)
+        syn = jnp.matmul(self.params.W.astype(jdtype), state.spikes.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
         current_native = self.params.drive.astype(jdtype) + input_t + syn + noise
         dt = jnp.asarray(dt_ms, dtype=jdtype)
         dv, du = _izhikevich_dv_du(state.v, state.u, current_native, self.params.a.astype(jdtype),
@@ -5227,7 +5287,7 @@ class SynapseLayer:
         jdtype = _dtype_from_policy(self.dtype)
         decay = jnp.exp(-jnp.asarray(dt_ms, dtype=jdtype) / jnp.asarray(self.tau_ms, dtype=jdtype))
         trace_next = state.trace.astype(jdtype) * decay + jnp.asarray(pre_spikes, dtype=jdtype)
-        current = self.W.astype(jdtype) @ trace_next
+        current = jnp.matmul(self.W.astype(jdtype), trace_next, precision=jax.lax.Precision.HIGHEST)
         return SynapseState(trace=trace_next), current
 
 

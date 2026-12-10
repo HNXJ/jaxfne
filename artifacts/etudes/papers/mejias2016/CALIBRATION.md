@@ -32,6 +32,45 @@ ride `V_m`); `metadata["emitter_family"] == "rate"`; n_edges 2,
 n_floored_to_one_step 2 (no declared delay on the fixture rule).
 Verdict: runs (no score, no band).
 
+## Multi-layer two-area rate-route B8 pilot (seed 0, unscored)
+
+Engine: core `rate` route (`build_rate_spec(two_area=True, sigma=0.3)`,
+`transfer="x_over_one_minus_exp"`, `tau_ms=6/15` in `L23`, `30/75` in `L56`,
+`V1<->V4` FF/FB, `T=2.0 s`, `dt=0.5 ms`, `4000` steps, `cpu`, `float32`,
+raw output under `/home/hamm/.cache/claude-tmp/track2_pilots/mejias2016`).
+Wall: `construct 0.964 s`, `simulate 0.233 s`.
+
+Measured values (observed): `n=8` units, all finite; `v1_l23_mean=0.8080`,
+`v1_l56_mean=0.8171`; `l23_peak_hz=7.0 Hz`, `l56_peak_hz=3.0 Hz`;
+`dai_10hz=0.01424`, `dai_40hz=0.04851` (uncalibrated weights under `G6`;
+exact Supplementary Methods weights remain unknown). Verdict: runs (no score, no band).
+
+## Linearized Eigenmode & Transfer-Function Analysis (`H(iw) = (iwI - J)^-1 B`)
+
+1. **Simulator validation (`test_linearized_transfer_psd_matches_core_rate_simulator`):** At small noise (`sigma=0.01`, `dt=0.25 ms`, `8.0 s`, `x_over_one_minus_exp` with `phi'(0)=0.5`), analytical `transfer_psd` matches simulated `jaxfne` `emitter="rate"` `rate_welch_psd` over `2–80 Hz` with `log10_psd_corr = 0.9486` and `median_ratio(sim/ana) = 0.9098`.
+2. **Mechanistic sensitivity (`build_mejias_linear_circuit`, `tau_L23=(3.5,4.0) ms`, `tau_L56=(14,16) ms`):**
+
+| Case | Stable | Max Re($\lambda$) ($\mathrm{s}^{-1}$) | Oscillatory eigenmodes (Hz) | `asym_10hz` | `asym_40hz` |
+|---|---|---|---|---|---|
+| `nominal_FF_FB` | `True` | `-52.09` | `7.55, 7.89` (`L56`), `30.06, 31.10` (`L23`) | `-0.692` | `+0.819` |
+| `zero_interlaminar` | `True` | `-51.79` | `7.66, 30.65` (unsplit) | `-0.692` | `+0.831` |
+| `strong_interlaminar` | `True` | `-53.32` | `7.56, 8.25, 29.58, 31.13` | `-0.673` | `+0.806` |
+| `weak_EI_loop` (`w_ei=0.8`) | `True` | `-50.87` | `1.98, 2.52, 7.45, 8.98` | `-0.081` | `+0.792` |
+| `fb_dominated` | `True` | `-52.13` | `7.60, 7.85, 30.18, 30.97` | `-0.993` | `-0.659` |
+
+**Mechanistic conclusion:** Local E–I loop gain (`w_ei`) and `tau` set the `L23` gamma (`~30–31 Hz`) vs `L56` alpha (`~7.6–7.9 Hz`) damped-focus eigenmodes; interlaminar coupling splits area modes without flipping directional asymmetry; laminar-specific FF (`L23E->L23E`) vs infra-weighted FB (`L56E->L56/L23`) sets `asym_40hz > 0` and `asym_10hz < 0`.
+
+## Poles vs Residues & Analytical Modal Sensitivities ($H(s) = \sum_j \frac{C v_j w_j^\top B}{s - \lambda_j}$)
+
+1. **Cross-areal modal residues & damping quality factors (`pole_residue_decomposition`, nominal two-area circuit):**
+   - **Gamma modes (`31.10 Hz`, $\mathrm{Re}=-207.99\text{ s}^{-1}$, $Q=0.470$; `30.06 Hz`, $\mathrm{Re}=-205.44\text{ s}^{-1}$, $Q=0.460$):** $\|R_\gamma(\mathrm{V1}\to\mathrm{V4})\|_F = 1.439$ vs $\|R_\gamma(\mathrm{V4}\to\mathrm{V1})\|_F = 0.023$ (**62× FF-dominated**).
+   - **Alpha modes (`7.89 Hz`, $\mathrm{Re}=-52.09\text{ s}^{-1}$, $Q=0.476$; `7.55 Hz`, $\mathrm{Re}=-52.34\text{ s}^{-1}$, $Q=0.453$):** $\|R_\alpha(\mathrm{V4}\to\mathrm{V1})\|_F = 0.804$ vs $\|R_\alpha(\mathrm{V1}\to\mathrm{V4})\|_F = 0.011$ (**74× FB-dominated**).
+   - **Strong-damping qualification:** All oscillatory modes have $Q = |\mathrm{Im}\,\lambda|/(2|\mathrm{Re}\,\lambda|) \approx 0.45\text{--}0.48 < 0.5$; these are strongly damped noise-driven resonances, not sustained autonomous oscillations.
+2. **Top analytical pole sensitivities ($\frac{\partial \lambda_j}{\partial W_{ab}} = \frac{1000\,g_{\mathrm{slope}}}{\tau_a} w_{j,a} v_{j,b}$, verified vs finite differences):**
+   - Gamma mode (`31.10 Hz`): `V4_L23E -> V1_L23E` ($|\partial\lambda/\partial W| = 317.2$, $\partial f/\partial W = -15.71\text{ Hz}$), `V4_L23E -> V1_L23I` ($293.8$, $-34.00\text{ Hz}$), `V4_L23I -> V1_L23E` ($292.7$, $+34.00\text{ Hz}$), `V4_L23I -> V1_L23I` ($271.0$, $-40.09\text{ Hz}$).
+   - Alpha mode (`7.89 Hz`): `V1_L56E -> V4_L56E` ($88.2$, $-13.80\text{ Hz}$), `V1_L56I -> V4_L56E` ($82.3$), `V1_L56E -> V4_L56I` ($80.7$), `V1_L56I -> V4_L56I` ($75.3$).
+3. **Generation vs expression (`generation_vs_expression_demo`):** On the identical circuit poles ($\lambda_\gamma = -207.99 + i\,195.40$), standard `V1_L23E` readout has $\|R_\gamma\|_F = 0.1339$, whereas an observation vector $C_\perp$ orthogonal to $v_\gamma$ suppresses $\|R_\gamma\|_F$ to `2.32e-16` (`> 5e14x` reduction) without altering any intrinsic pole.
+
 ## Provenance
 
 - Code SHA: (fill; one SHA per output directory, enforced by

@@ -52,14 +52,14 @@ Remarks (corrected):
 | Positions x_i | mm along the arc | Absolute (convention) | C3 recording |
 | Wave frequency, f̂ | Hz | Absolute (convention); ε_f floor 0.5 Hz at 2000 ms, 4 Hz at 250 ms | S.1 |
 | Wave vector k̂ | rad/mm along the arc | Absolute (convention); sign convention k̂_raw = −k_true documented | estimator |
-| Phase velocity v̂ | derived mm/s from ω̂/|k̂| | Relative (magnitude discipline), Absolute (unit arithmetic) | estimate_traveling_wave |
+| Phase velocity v̂ | derived mm/s from ω̂/\|k̂\| | Relative (magnitude discipline), Absolute (unit arithmetic) | estimate_traveling_wave |
 | Membrane voltage V_m | mV (Izhikevich-native units) | Relative (uncalibrated against biological mV) | all runs |
 | Probe fields (LFP/CSD/EEG/MEG/EMM proxies) | Relative units | Relative | fields/proxy.py, probes.py |
 | Drive amplitudes (e.g. 50 µA, 45 µA; A = 1.0 in A-1a/A-2 fields) | Relative drive units | Relative | protocol specs |
 | Noise σ | Relative field units (σ_n = 0.0 across protocols) | Relative | specs |
 | Coherence, R², bootstrap coverage | dimensionless [0, 1] | Absolute (mathematical) | estimator gates |
 | HDP: H, W, τ_HK, κ_H, κ_W, λ_W | model-native Relative units; clamps H ∈ [0.1, 10], W ∈ [0.01, 10] | Relative | emitters, HDP presets |
-| Synaptic state bound | |syn_state| ≤ 1e4 per edge | Relative | emitters `_bound_state` |
+| Synaptic state bound | \|syn_state\| ≤ 1e4 per edge | Relative | emitters `_bound_state` |
 | E-matrix decoding (H4) | ridge-regularized identity decoding weights | Relative | h4_matrix |
 | E5 contrast magnitudes (owner/non-owner differences) | Relative mV-magnitude differences | Relative | e5 interpretation receipt |
 
@@ -354,13 +354,13 @@ Classification reference (C-HDP):
 | ID | Claim | Class |
 |---|---|---|
 | C-HDP-1 | H_i is bounded | bounded_by_implementation (jnp.clip to [0.1, 10.0] every step, unconditional) |
-| C-HDP-2 | synaptic weights w are bounded | bounded_by_implementation (every-step clip to [w_floor, w_ceiling]; with K_w_ctrl > 0 an additional restoring term contracts |w| toward wmag_baseline) |
+| C-HDP-2 | synaptic weights w are bounded | bounded_by_implementation (every-step clip to [w_floor, w_ceiling]; with K_w_ctrl > 0 an additional restoring term contracts \|w\| toward wmag_baseline) |
 | C-HDP-3 | DEFAULT_HDP with K_w_ctrl = 0.0 is safe with no weight-magnitude restoration | **not_established** (long-horizon drift behavior with K_w_ctrl = 0.0 is not established) |
 | C-HDP-4 | with K_w_ctrl > 0 the law is analytically bounded | analytically_bounded |
 | C-HDP-5 | shipped-preset trials remain the verified domain | numerically_bounded_over_tested_domain |
 | C-HDP-6 | any claim beyond the tested presets/domain | **not_established** |
 | C-HDP-7 | closed-loop HDP memory claim on the W3b map | **not_established** |
-| C-HDP-8 | |syn_state| bound | bounded_by_implementation |
+| C-HDP-8 | \|syn_state\| bound | bounded_by_implementation |
 
 Basis: `p2v_a3_hdp_boundedness/p2v_a3_receipt.json` (runs, all_hard_bound_invariants_pass,
 scoped_statement, classification_reference). The known-fragility note in `AGENTS.md` is
@@ -470,8 +470,8 @@ downstream propagation; NO_EFFECT = typed expression failed under assay; UNRESOL
 gates insufficient. Contrast D − N1 isolates Γ_H expression (G1: H_K(N1) == H_K(D) bit-exact
 3/3 seeds; G2: N0 ≡ N1 at H_K = 1).
 
-| Seed | Classification | Owner Δ (mV, spikes) | A2 non-owner Δ (mV, spikes) | A1 Δ (mV, spikes) | Q L2 | Q |Δt·| | Y L2 | Y |Δt·| | Depth |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+| Seed | Classification | Owner Δ (mV, spikes) | A2 non-owner Δ (mV, spikes) | A1 Δ (mV, spikes) | Q L2 | Q \|Δt·\| | Y L2 | Y \|Δt·\| | Depth |
+|---|---|---|---|---|---|---|---|---|---|
 | 11 | HIERARCHICAL_PROPAGATION | 9.2634, +7 | 2.4295, 0 | 3.1617, +9 | 702.29 | 379.09 | 96691.5 | 202.09 | Y |
 | 12 | HIERARCHICAL_PROPAGATION | 9.2634, +7 | 2.4295, 0 | 3.1617, +9 | 702.29 | 379.09 | 96691.5 | 202.09 | Y |
 | 13 | HIERARCHICAL_PROPAGATION | 9.2634, +7 | 2.4295, 0 | 3.1617, +9 | 702.29 | 379.09 | 96691.5 | 202.09 | Y |
@@ -757,12 +757,12 @@ Execution grammar: `dt_ms 0.5, blocks_per_replicate 5 (80+80+80+40+20 events, IS
 | Contrast | Frozen estimate (20 reps pooled) | Uncertainty / distribution | Frozen gate | Result |
 |---|---|---|---|---|
 | **Pooled SI** (`(R_dev−R_std)/(R_dev+R_std+1e-9)` per rep, aggregated; `W_primary [30,110) ms`) | **−0.084** (`SI -0.08434, dR −1.187 Hz`) — deviant **below** standard (inverted sign) | BCa 95% over 20 outer reps `[-0.108, -0.034]` (BCa z0+a corrected; raw percentile `[-0.111, -0.059]`); `g = −6.19`, `p_perm = 1.0` (within-rep std/dev shuffle 2000 draws, `1+#{perm>=obs}/2001`) | `SI>0.10 and lower_BCa>0.10 && dR>0.8 && g>0.40 && p_perm<0.025` (S2) | **FAIL** (sign inverted, lower bound negative) |
-| **Swap asymmetry** `|SI_A→B − SI_B→A|` (`role_swap` A<->B flip blocks) | **0.426 max observed** (pooled `swap_max_observed 0.426029`); per-rep swap_asym sorted `[0.003,0.019,0.019,0.059,0.061,0.064,0.086,0.091,0.091,0.098,0.113,0.190,0.191,0.195,0.199,0.242,0.287,0.306,0.313,0.426]`; median **0.105** | Threshold `swap_max 0.10` (S2 `abs(swap)<=0.10`) | **FAIL** (>>0.10; frozen S2 falsifier) |
+| **Swap asymmetry** `|SI_A→B − SI_B→A|` (`role_swap` A<->B flip blocks) | **0.426 max observed** (pooled `swap_max_observed 0.426029`) | per-rep swap_asym sorted `[0.003,0.019,0.019,0.059,0.061,0.064,0.086,0.091,0.091,0.098,0.113,0.190,0.191,0.195,0.199,0.242,0.287,0.306,0.313,0.426]`; median **0.105** | Threshold `swap_max 0.10` (S2 `abs(swap)<=0.10`) | **FAIL** (>>0.10; frozen S2 falsifier) |
 | **Per-channel dR** (deviant minus standard, same window) | A **−1.30 Hz** BCa `[−1.77, −0.79]`; B **−1.08 Hz** BCa `[−1.68, −0.50]` (aggregated from `v2_runs` per-rep dR channel split; mean dR_A −0.99, dR_B −1.38; SI per-channel A −0.072 BCa [−0.13,−0.02], B −0.097 BCa [−0.14,−0.05]) | 5000-draw BCa via `child_seed(fold_in(K_analysis), tag="bca_{contrast}")` | S2 requires both `|SI|>=0.10` with sign consistent | **FAIL** (per-channel SI still <0.10 and negative) |
-| **Many-standards control** `|SI_many|` (`p=0.5 equal-count block`) | **0.028** pooled (`SI_many_pool 0.0283`; per-rep 0.002–0.044) | Threshold `|SI_many|<0.10` (control) | **Pass** |
-| **Shuffled-history** `|SI_shuf|` (shuffle std/dev labels 2000 draws, K_analysis) | **−0.009** pooled (`SI_shuf_mean −0.00908`) | Threshold `|SI_shuf|<0.03` | **Pass** |
-| **SI_source** (mean |sources| co-primary) | **0.0026** (`SI_source_pool 0.00259`; per-rep ±0.009) | Sign consistency `SI_source sign==SI` required for S2 | **Fail** (source SI near 0, inconsistent with SI) |
-| **S3 recovery** | **delta_rec +4.00 Hz** (`R_rec500 − R_late`; BCa lower `3.90`, `p_rec 0.00050`), **I_rec_all_gt_02 false**, **rho = −0.77** (Spearman pooled per-event recovery responses vs ISI {500,1000}) | S3 requires `d_rec>0.5 lower_BCa>0 && p_rec<0.025 && I_rec>0.20 && rho>=0.20` | **FAIL** (`rho −0.77 <0.20` inverted ladder; I_rec guard fails) — reported as-is |
+| **Many-standards control** `|SI_many|` (`p=0.5 equal-count block`) | **0.028** pooled (`SI_many_pool 0.0283`) | per-rep 0.002–0.044 | Threshold `|SI_many|<0.10` (control) | **Pass** |
+| **Shuffled-history** `|SI_shuf|` (shuffle std/dev labels 2000 draws, K_analysis) | **−0.009** pooled (`SI_shuf_mean −0.00908`) | — | Threshold `|SI_shuf|<0.03` | **Pass** |
+| **SI_source** (mean \|sources\| co-primary) | **0.0026** (`SI_source_pool 0.00259`) | per-rep ±0.009 | Sign consistency `SI_source sign==SI` required for S2 | **Fail** (source SI near 0, inconsistent with SI) |
+| **S3 recovery** | **delta_rec +4.00 Hz** (`R_rec500 − R_late`), **I_rec_all_gt_02 false**, **rho = −0.77** | BCa lower `3.90`, `p_rec 0.00050` (Spearman pooled per-event recovery responses vs ISI {500,1000}) | S3 requires `d_rec>0.5 lower_BCa>0 && p_rec<0.025 && I_rec>0.20 && rho>=0.20` | **FAIL** (`rho −0.77 <0.20` inverted ladder; I_rec guard fails) — reported as-is |
 
 Classification hierarchy: `S2 stimulus_specific` requires `SI>0.10 lower_BCa>0.10 && dR>0.8 && g>0.40 && p_perm<0.025 && SI_source sign==SI && |SI_shuf|<0.03 && |SI_many|<0.10 && abs(swap)<=0.10` — every rep fails SI gate and swap; pooled fails at gate entry. `S3 delta_rec +4.0 p<0.001 BUT rho −0.77` (inverted ladder) — gate failed. `S4 mechanism matrix 8 cells` `CONFIRMATORY_DEFERRED_v3` per `factor_staging` (requires S2-in-D context, 20-rep×8-cell envelope deferred; thresholds untouched).
 
@@ -821,3 +821,40 @@ All claims here are **supplement-only reuse** of already-frozen confirmatory out
 End of final Supplement assembly draft. Section-level traceability: `supplement_traceability_map.md`;
 automated re-derivation: `scripts/audit_supplement_draft.py` (every quantitative table value
 re-derived from the cited frozen receipt).
+
+---
+
+## S.19 — v0.5.13 claim qualifications, TFNE conformance boundaries, and H1 Stage-12 figure audit
+
+Added `2026-12-06` under `D-G0-1`..`D-G0-3` (`g0_h1_stage12_audit_and_qualifications_2026-12-06.md`). Frozen `fig01–fig07` bytes (`28/28` in `frozen_manifest.json`) and negative/unresolved verdicts (e.g., `CL-04`, `CL-06`, `CL-08`, `CL-10`, `CL-11`, `CL-19`, `CL-23`, `CL-24`, `CL-27`–`CL-34`) are preserved unchanged.
+
+### S.19.1 Qualified claim-ledger rows (`D-G0-1`)
+
+| Claim | Status | `reproduced_at` (`at_head`) | Qualification boundary |
+|---|---|---|---|
+| `CL-09` | `SUPPORTED` | `8f01ae7 / 90cf246` (`false`) | Certified via frozen `H4` receipt + `85/85` H-protocol tests; no standalone `H1–H3` receipts; all `H4` `M_X_area <= 0.0521 < 0.08`; `H4 P3` `NEGATIVE` |
+| `CL-18` | `SUPPORTED` | `e5_interpretation_receipt` (`false`) | Deterministic (`noise_scale = 0.0`); seeds `11/12/13` are nominal run metadata, not independent stochastic replicates |
+| `CL-20` | `SUPPORTED` | `c6f6aaf` (`false`) | `28/28` frozen provenance at `c6f6aaf` holds; frozen `fig05` PNG stale on `darwin` after `865e74bb` (`O-FIG05`); Linux-CI disposition (`D-G0-2`) |
+| `CL-22` | `SUPPORTED` | `at10_n20_055` (`false`) | Single realized `N_20` network (`seed 7`, `1,000` neurons, `68,620` edges), pre-`P-048` default flip, no `W(t)` (`CL-23`) |
+| `CL-24` | `NEGATIVE` | `v0.5.5 P-BALANCED amp-80 FAIL` (`false`) | Historical `v0.5.5` single-knob negative (pre-`P-048` `CV_ISI 0.036, r_sc 0.61`); `v0.5.10` (`1680659e`) balanced preset passes CPU acceptance (`6/6`, unbalanced `CV_ISI 0.0585`) |
+| `CL-26` | `SUPPORTED` | `at10_n20_055` (`false`) | Co-scoped with `CL-22`; `null_rate_hz = 8.757` / `null_threshold_hz = 3.633` mandatory beside evoked/return claims |
+
+### S.19.2 Preserved `tfne/2` syntactic gaps and `v0.5.13` biophysical/numerical scope
+
+- **`tfne/2` syntactic/compiler conformance gaps** (`docs/theory/doctrine/tfne_algebra.md:163-174`): `S6` (`O[k](SEG^8)` prefix), `S8` (`{A O B} O C` group sensitivity), `S9` (`in`/`out` interface frontiers), `S11` (ungrouped `X[k]` cross-associativity), `S12` (`$L`/`$R` tails), `S13` (redundant projection identity), `S14`/`S25` (`;` atomicity and `TFNEError` parser boundary).
+- **Stage-2 biophysical & factorization boundaries:** `AdEx` refuses `field`/`probe`; `Q_t` reads drive/noise without transmembrane current balance; lateral voltage coupling `alpha` (renamed from ephaptic) has route-dependent units; `HDP` continuous-time barrier vs discrete clamp (`W3b` `S=0, X=1944`).
+- **Numerical & platform scope (`v0.5.13` `RC_SHA = 64531e43`):** `P-052` (no validated `Model.tune` differentiable route); `P-056` (`BOUNDED — DEEP_POWER_PRESENT_NO_RHYTHMIC_PEAK`, `R_L5 = 5.399 ± 0.521`, `R_L6 = 3.231 ± 0.214`, `8–25 Hz` prominence `1.676/1.582` below 99th-percentile shuffle null); CPU `broad` `9,509 passed / 67 skipped / 0 failed`; live CUDA `124 passed / 0 skipped`; macOS (`darwin`) validation `T-MAC` / `T-FIG05` remains open.
+
+### S.19.3 `H1` Stage-12 figure audit (`2026-11-19` 8-figure mapping)
+
+| 8-Figure Target | Current Frozen / Dashboard Source | Stage-12 Status |
+|---|---|---|
+| Fig. 1 (TFNE theory & architecture) | `fig01_tfne_grammar.png` (`H1: F1`) | Ready (frozen) |
+| Fig. 2 (Heterogeneous emitters) | Per-family `Izh`/`AdEx`/`HH` routes (`task-mixfam` held) | Gap (no mixed-family tensor figure) |
+| Fig. 3 (Geometry & source-field) | `fig02_emitter_source.png` + `F2` containment (`P-066`) | Partial |
+| Fig. 4 (Lateral/ephaptic ablations) | `hdp_rules_ephaptic.py` (`alpha=0` identity) | Outside core |
+| Fig. 5 (H-state / RBS / RBD / HDP) | `fig06_rbs_hdp_ladder.png` (`H1: F3`) + `fig07_e_integration.png` | Ready (frozen) |
+| Fig. 6 (Multiscale observation) | `fig03_local_observation.png` + `fig04_multiscale_boundary.png` + `kernel_lfp` | Ready (frozen) |
+| Fig. 7 (Replications, failures, alignment) | `dashboard/data/replications.json` + `dashboard/figures/*.png` + ledger | Partial (`task-f8-alignment`) |
+| Fig. 8 (Scaling & validity boundaries) | `v0.5.13` `N=66,552` CUDA + `B1` scaling receipts | Partial |
+| Supp. S15 (Negatives & unresolved) | `fig05_traveling_wave_no_wave.png` (`H1: S15`) + `D3`/`H4`/`W3b`/`V1`/`V2`/`P-056` | Linux-CI qualified (`O-FIG05` open) |

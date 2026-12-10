@@ -329,3 +329,133 @@ def test_line_source_lfp_parameters_change_the_field_or_are_refused():
         line_source_lfp(q, pos, c, [np.nan, 0.1], min_distance=0.02)
     with pytest.raises(ValueError, match="source"):
         line_source_lfp(q[:, :1], pos, c, [-0.2, 0.1], min_distance=0.02)
+
+
+def test_line_source_lfp_grad_finite_on_electrode_axis():
+    pos = jnp.asarray([[0.03, -0.01, 0.3], [0.05, 0.0, 0.7]], dtype=jnp.float32)
+    q = jnp.asarray([[1.0, -0.5], [0.2, 0.8]], dtype=jnp.float32)
+    c = jnp.linspace(0.0, 1.0, 5, dtype=jnp.float32)
+    length = jnp.asarray([-0.2, 0.1], dtype=jnp.float32)
+
+    def _loss(p):
+        return jnp.sum(line_source_lfp(q, p, c, length, electrode_xy=(0.03, -0.01), min_distance=0.02) ** 2)
+
+    g = jax.grad(_loss)(pos)
+    assert np.all(np.isfinite(np.asarray(g))), f"non-finite grad on electrode axis: {g}"
+
+
+def test_sphere_leadfields_refuse_nan_inputs():
+    pos, ori = _dipoles(2, 0.07)
+    sens, nrm = sphere_sensor_cap(6, 0.12)
+    re, _ = sphere_sensor_cap(6, 0.10)
+
+    bad_pos = pos.copy()
+    bad_pos[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        meg_sphere_leadfield(sens, nrm, bad_pos, ori)
+    with pytest.raises(ValueError, match="finite"):
+        eeg_sphere_leadfield(re, bad_pos, ori, conductivity_s_per_m=0.33)
+
+    bad_sens = np.asarray(sens, dtype=np.float32).copy()
+    bad_sens[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        meg_sphere_leadfield(bad_sens, nrm, pos, ori)
+
+    bad_re = np.asarray(re, dtype=np.float32).copy()
+    bad_re[0, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        eeg_sphere_leadfield(bad_re, pos, ori, conductivity_s_per_m=0.33)
+
+
+def test_signals_dipole_with_dendrite_length_matches_two_compartment_moment():
+    class _StubSignals:
+        def __init__(self, sources):
+            self.sources = sources
+
+    class _StubModel:
+        def __init__(self, positions):
+            self.params = {"positions": positions}
+
+    q = jnp.asarray([[1.0, -0.5], [0.2, 0.8]], dtype=jnp.float32)
+    pos = jnp.asarray([[0.0, 0.0, 0.3], [0.05, 0.0, 0.7]], dtype=jnp.float32)
+    sig = _StubSignals(q)
+    model = _StubModel(pos)
+    p = signals_dipole(sig, model, dendrite_length=[-0.2, 0.1])
+    want = -0.5 * (q @ jnp.asarray([-0.2, 0.1], dtype=jnp.float32))
+    assert_allclose(np.asarray(p), np.asarray(want), rtol=1e-6)
+    with pytest.raises(ValueError, match="dendrite_length"):
+        signals_dipole(sig, model, dendrite_length=[np.nan, 0.1])
+
+
+def test_line_source_lfp_grad_wrt_dendrite_length_at_zero_and_small():
+    pos = jnp.asarray([[0.03, -0.01, 0.3], [0.15, 0.05, 0.7]], dtype=jnp.float32)
+    q = jnp.asarray([[1.0, -0.5]], dtype=jnp.float32)
+    c = jnp.asarray([0.1, 0.5, 0.9], dtype=jnp.float32)
+    sigma = 0.7
+    min_d = 0.02
+
+    def _loss(L):
+        return jnp.sum(line_source_lfp(q, pos, c, L, electrode_xy=(0.03, -0.01), conductivity=sigma, min_distance=min_d))
+
+    # Analytical d(kernel)/dL at L=0: (z - zc) / (2 * r0**3) / (4*pi*sigma)
+    rho = np.maximum(np.hypot(np.asarray(pos[:, 0]) - 0.03, np.asarray(pos[:, 1]) + 0.01), min_d)
+    dz = np.asarray(pos[:, 2])[None, :] - np.asarray(c)[:, None]
+    r0 = np.hypot(rho[None, :], dz)
+    dk_dL0 = (dz / (2.0 * r0 ** 3)) / (4.0 * np.pi * sigma)
+    expected_g0 = np.asarray(q)[0] @ dk_dL0.sum(axis=0) * np.ones(1)  # per-neuron sum over c
+    expected_g0 = np.asarray(q)[0] * dk_dL0.sum(axis=0)
+
+    g0 = np.asarray(jax.grad(_loss)(jnp.asarray([0.0, 0.0], dtype=jnp.float32)))
+    assert np.all(np.isfinite(g0))
+    assert_allclose(g0, expected_g0, rtol=1e-5, atol=1e-6)
+
+    L_small = jnp.asarray([1e-4, -2e-4], dtype=jnp.float32)
+    g_small = np.asarray(jax.grad(_loss)(L_small))
+    eps = 1e-4
+    fd = np.zeros(2)
+    for idx in range(2):
+        e = np.zeros(2, dtype=np.float32)
+        e[idx] = eps
+        fd[idx] = (float(_loss(L_small + e)) - float(_loss(L_small - e))) / (2.0 * eps)
+    assert_allclose(g_small, fd, rtol=5e-4, atol=1e-5)
+
+
+def test_sphere_leadfields_jit_grad_and_empty_zero_radius_refusals():
+    pos, ori = _dipoles(2, 0.07)
+    sens, nrm = sphere_sensor_cap(6, 0.12)
+    re, _ = sphere_sensor_cap(6, 0.10)
+
+    @jax.jit
+    def _meg_loss(dpos, dori):
+        return jnp.sum(meg_sphere_leadfield(sens, nrm, dpos, dori) ** 2)
+
+    @jax.jit
+    def _eeg_loss(dpos, dori):
+        return jnp.sum(eeg_sphere_leadfield(re, dpos, dori, conductivity_s_per_m=0.33) ** 2)
+
+    g_meg = jax.grad(_meg_loss, argnums=(0, 1))(jnp.asarray(pos), jnp.asarray(ori))
+    g_eeg = jax.grad(_eeg_loss, argnums=(0, 1))(jnp.asarray(pos), jnp.asarray(ori))
+    assert all(np.all(np.isfinite(np.asarray(x))) for x in g_meg + g_eeg)
+    assert any(np.abs(np.asarray(x)).max() > 0 for x in g_meg)
+    assert any(np.abs(np.asarray(x)).max() > 0 for x in g_eeg)
+
+    with pytest.raises(ValueError, match="non-empty"):
+        meg_sphere_leadfield(np.zeros((0, 3)), np.zeros((0, 3)), pos, ori)
+    with pytest.raises(ValueError, match="non-empty"):
+        eeg_sphere_leadfield(np.zeros((0, 3)), pos, ori, conductivity_s_per_m=0.33)
+    with pytest.raises(ValueError, match="radius"):
+        eeg_sphere_leadfield(np.zeros((3, 3)), pos, ori, conductivity_s_per_m=0.33)
+
+
+def test_cable_filter_sources_grad_and_small_dt_expm1():
+    """F3: cable_filter_sources supports jax.grad and avoids 1-exp(-x) float32 cancellation."""
+    from jaxfne.fields.proxy import cable_filter_sources
+
+    src = jnp.ones((8, 2), dtype=jnp.float32)
+    tau = jnp.asarray([0.05, 0.1], dtype=jnp.float32)
+    g = jax.grad(lambda t: jnp.sum(cable_filter_sources(src, t, dt_ms=1.0)))(tau)
+    assert np.all(np.isfinite(np.asarray(g))) and np.any(np.asarray(g) != 0.0)
+
+    # dt_s / tau_s = 1e-7 / 2.0 = 5e-8 (< float32 eps): 1 - exp(-x) would cancel to 0.0
+    out_small = cable_filter_sources(src, jnp.asarray([2.0, 2.0], dtype=jnp.float32), dt_ms=1e-4)
+    assert np.all(np.asarray(out_small[-1]) > 0.0)

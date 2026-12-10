@@ -72,3 +72,21 @@ def test_canonical_1000n_counts():
     assert summ["output_basis"]["STATE"]["V_m"]["shape"] == [2000, 1000]
     assert summ["output_basis"]["FIELD"]["lfp_proxy"]["shape"] == [2000, 16]
     json.dumps(summ, allow_nan=False)
+
+
+def test_canonical_compact_summary_supports_adex2comp():
+    """canonical_compact_summary supports modern non-Izhikevich emitters (AdEx2Comp)."""
+    cfg = (
+        jtfne.Configuration()
+        .network(name="V1", n=6, cell_types={"E": 0.5, "PV": 0.5})
+        .emitter(family="adex2comp", adex_decay="exp")
+        .cell_params({"cell_type": "E"}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+        .cell_params({"cell_type": "PV"}, {"alpha_soma": 1.0, "g_c_nS": 0.0})
+        .runtime(seed=0)
+    )
+    m = jtfne.construct(cfg)
+    sigs = m.simulate(jtfne.Simulation(duration_ms=2.0, dt_ms=0.1))
+    summ = jtfne.canonical_compact_summary(m, sigs)
+    assert summ["Theta"]["X"]["per_step"] == 18
+    assert "0.4.21" not in summ["text_bundle"]
+    json.dumps(summ, allow_nan=False)

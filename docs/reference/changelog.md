@@ -9,6 +9,22 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.14 (2026-12-10)
+
+### Added
+
+- **Two-compartment AdEx (`AdEx2Comp`) canonical integration:** Integrated `simulate_adex2comp`, `simulate_adex2comp_hdp_registered`, explicit/matched compartment constructors, KCL-consistent solved/active/reset axial current accounting (`I_ax_solved_pA`, `I_ax_active_pA`, `I_reset_pA`), and cancellation-free stiff-coupling axial-current evaluation (`411x`–`16,104x` float32-vs-float64 error reduction).
+- **Poisson manifest diagnostics & Chen (2023) anatomical presets:** Added backward-compatible `relative_residual_norm` and `compatibility_residual` (`|sum s_i| * dx`) to `experimental_poisson_1d` manifests, plus `CHEN2023_PRESET_HIERARCHIES`, `chen2023_population_spec`, `chen2023_macaque_configuration`, and `jnwb >= 0.2.19` metadata/unit propagation.
+- **13-target foundational replication suite & closed-loop identifiability benchmark:** Added `scripts/replications/` (`R01`–`R13`, all passing the 6-category noncompensatory rubric) and `scripts/replications/flagship_closed_loop.py` demonstrating coupled temporal AD, Fisher `(s, sigma)` degeneracy resolution via calibrated perturbation (`cond 198,042 -> 11.96`), `<0.2%` parameter recovery from noisy sparse electrodes, and held-out prediction (`NRMSE = 0.0004`).
+
+### Changed
+
+- **O(N) Poisson, O(NC) Hines, and JAX scan/AD optimizations:** Replaced dense `lstsq` in `experimental_poisson_1d` (`sigma > 0`) with finite-volume telescopic-flux integration (`1.66x`–`39.4x` GPU warm speedup), added `O(NC)` Hines branched-tree elimination for `C >= 5`, hoisted `@jax.jit` scans in `emitters_jansen_rit.py` (`17.6x` GPU warm), vectorized `delay_groups` / `bincount` in `emitters_rate.py` (`1.45x` CPU), added `_scan_hw_strided` decimation, and issued `jax.lax.Precision.HIGHEST` on critical contractions.
+
+### Fixed
+
+- **Numerical conditioning, AD parity & GPU verification:** Fixed `_x_over_expm1` piecewise boundary continuity and AD parity in `emitters_hh.py`, `line_source_lfp` on-axis `L=0` gradients via 6-pt Gauss-Legendre quadrature, `TracerArrayConversionError` fallback in `optim/core.py`, and non-vacuous `column_height_mm=1000.0` CPU/GPU CSD parity in `tests/test_gpu_qualification_g1_g3.py`.
+
 ## v0.5.13 (2026-12-05)
 
 ### Added

@@ -16,11 +16,11 @@ from jaxfne.emitters_rate import _RATE_PARAM_FIELDS as RATE_FIELDS
 
 
 def test_builtin_emitter_names():
-    assert reg.list_registered_emitters() == ("adex", "glif", "izhikevich", "lif", "rate")
+    assert reg.list_registered_emitters() == ("adex", "adex2comp", "glif", "izhikevich", "lif", "rate")
 
 
 def test_get_roundtrip_and_is_registered():
-    for name in ("izhikevich", "lif", "glif", "adex", "rate"):
+    for name in ("izhikevich", "lif", "glif", "adex", "adex2comp", "rate"):
         assert reg.is_registered_emitter(name)
         assert reg.get_emitter(name).name == name
     assert not reg.is_registered_emitter("hodgkin_huxley")

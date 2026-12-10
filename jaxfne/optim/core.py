@@ -1115,8 +1115,9 @@ def sdr_transform(
         # The step counter keys the noise (fold_in above), so it advances on every update.
         new_sdr_state = replace(sdr_state, step=sdr_state.step + 1)
         if loss is not None and params is not None:
-            is_improvement = loss < sdr_state.best_loss
-            new_best_loss = jnp.minimum(sdr_state.best_loss, loss)
+            loss_finite = bool(jnp.isfinite(loss))
+            is_improvement = loss_finite and (loss < sdr_state.best_loss)
+            new_best_loss = jnp.minimum(sdr_state.best_loss, loss) if loss_finite else sdr_state.best_loss
             new_best_param = params if is_improvement else sdr_state.best_param
 
             # Estimate variances for adaptive alpha
@@ -1243,8 +1244,9 @@ def gsdr_transform(
 
         new_gsdr_state = replace(gsdr_state, step=gsdr_state.step + 1)
         if loss is not None and params is not None:
-            is_improvement = loss < gsdr_state.best_loss
-            new_best_loss = jnp.minimum(gsdr_state.best_loss, loss)
+            loss_finite = bool(jnp.isfinite(loss))
+            is_improvement = loss_finite and (loss < gsdr_state.best_loss)
+            new_best_loss = jnp.minimum(gsdr_state.best_loss, loss) if loss_finite else gsdr_state.best_loss
             new_best_param = params if is_improvement else gsdr_state.best_param
 
             new_desel_counter = 0 if is_improvement else gsdr_state.deselection_counter + 1
@@ -1405,8 +1407,9 @@ def agsdr_transform(
 
         new_agsdr_state = replace(agsdr_state, step=agsdr_state.step + 1)
         if loss is not None and params is not None:
-            is_improvement = loss < agsdr_state.best_loss
-            new_best_loss = jnp.minimum(agsdr_state.best_loss, loss)
+            loss_finite = bool(jnp.isfinite(loss))
+            is_improvement = loss_finite and (loss < agsdr_state.best_loss)
+            new_best_loss = jnp.minimum(agsdr_state.best_loss, loss) if loss_finite else agsdr_state.best_loss
             new_best_param = params if is_improvement else agsdr_state.best_param
 
             new_desel_counter = 0 if is_improvement else agsdr_state.deselection_counter + 1
@@ -2066,9 +2069,24 @@ def _run_optax_clipped_loop(
     best_theta: Any = float(theta) if scalar else [float(v) for v in theta]
     best_loss = float(loss_fn(theta))
     fallback_count = 0
+    val_and_grad = jax.value_and_grad(loss_fn)
+    jit_val_grad = jax.jit(val_and_grad)
+    use_jit = True
     for step in range(int(n_steps)):
         try:
-            loss_val, grad = jax.value_and_grad(loss_fn)(theta)
+            if use_jit:
+                try:
+                    loss_val, grad = jit_val_grad(theta)
+                except (
+                    TypeError,
+                    jax.errors.JAXTypeError,
+                    jax.errors.ConcretizationTypeError,
+                    jax.errors.TracerArrayConversionError,
+                ):
+                    use_jit = False
+                    loss_val, grad = val_and_grad(theta)
+            else:
+                loss_val, grad = val_and_grad(theta)
             loss_val = float(loss_val)
             if scalar:
                 grad_val: Any = float(grad)

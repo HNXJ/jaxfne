@@ -7,15 +7,15 @@
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
-      "sha256": "0feef1f3b6eb0399a3aaf226dc5a53e8a1c022b8def8c9c6fcd5592167b6daa3"
+      "sha256": "247bee39e25bc8a6b8ec21a52b00bdbb583d2c9ba47ef7d5af728766d899efe6"
     },
     "canonical_skills": {
       "jaxfne-audit": "53f245b9f8adb2d9f761f22d04cc0db72791b8790eb46f361473eb7b8bf16b82",
       "jaxfne-core": "94c91fae978672d96de9b13c45e45397ebe933e2266e2ad9e6023a0eceda13bd",
       "jaxfne-dashboard": "b464b81b7dea23e548f0b9f4d9f565b2f492d2468ce42c4caac9d360d8c4da08",
-      "jaxfne-fields": "fe9cd12f9aac0e098aebd1e68c631c6ae86a1487e76689a490c5b0f2fe88fedb",
+      "jaxfne-fields": "9fddd37b05abd8dc2faec8d9e1706704b0f83c265e63a13b8951728d1b0028d7",
       "jaxfne-inspect": "5b3a4b2cf7bd12fd165742f58c54593e0ff4b1858615897b05bbf8d65b8d256f",
-      "jaxfne-model": "37b07cefb06fb367e0eda0cc9e0b4549fa1571d6384a97ef425522c8bd103a2b",
+      "jaxfne-model": "1dfa36791d9199214488573f75a4baa72b8752c8272f924eda6ce3237bdcb03f",
       "jaxfne-network": "f6350392276f33c7dbe1ec0047faf1d8a50ea8e65cb7fc57cc3ebce01694ffff",
       "jaxfne-plasticity": "7d7803385c662436481b016c80a7b304cc427758c8a87559c55ec2b90869f080",
       "jaxfne-release": "63d891135e7962c4c2aeb38bebdee0a59052ed4e15125d51c4b1b74d519d6df4",
@@ -54,7 +54,7 @@
         "sha256": "01bfee97b3d95381a5f6b3f3bdbff61e31908c6018e5ee5db396cb9762375d9d"
       }
     },
-    "reference_manifest": "/Users/hamednejat/.config/opencode/harness/HARNESS_MANIFEST.json",
+    "reference_manifest": "~/.config/opencode/harness/HARNESS_MANIFEST.json",
     "mirrors": {}
   }
 }

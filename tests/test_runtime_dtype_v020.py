@@ -15,6 +15,7 @@ from _shared_fixtures import _cfg
 
 def _model_and_signals(n=8, seed=0, x64_enabled=False):
     """Construct model and run simulation with optional x64."""
+    prev_x64 = bool(jax.config.read("jax_enable_x64"))
     if x64_enabled:
         jax.config.update("jax_enable_x64", True)
     try:
@@ -25,7 +26,7 @@ def _model_and_signals(n=8, seed=0, x64_enabled=False):
         return model, signals
     finally:
         if x64_enabled:
-            jax.config.update("jax_enable_x64", False)
+            jax.config.update("jax_enable_x64", prev_x64)
 
 
 class TestRuntimeDefaultDtype:
