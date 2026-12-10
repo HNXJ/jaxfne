@@ -11,5 +11,5 @@ Each line has its todo row, named in the line.
 
 ## Pre-0.5.14 & ArXiv Preprint (owner decisions)
 
-- O-ARXIV arXiv preprint upload approval for `paper/source_to_field/main.pdf` + `supplement.pdf` (*From Sources to Fields*, qualified at `b0d3875a`; `artifacts/release/v0_5_14_owner_decision_packet.md` D2) | Hamm | since 2026-12-10 | closes when Hamm approves or uploads to arXiv
-- O-V0514 release/tag `v0.5.14`, `main` push, and PyPI/gh-pages publication (qualified at `b0d3875a`; `artifacts/release/v0_5_14_owner_decision_packet.md` D1) | Hamm | since 2026-12-06 | closes when Hamm gives explicit per-SHA release authorization
+- O-ARXIV arXiv preprint upload approval for `paper/source_to_field/main.pdf` + `supplement.pdf` (*From Sources to Fields*, qualified at `36bfe571`; `artifacts/release/v0_5_14_owner_decision_packet.md` D2) | Hamm | since 2026-12-10 | closes when Hamm approves or uploads to arXiv
+- O-V0514 release/tag `v0.5.14`, `main` push, and PyPI/gh-pages publication (qualified at `36bfe571`; `artifacts/release/v0_5_14_owner_decision_packet.md` D1) | Hamm | since 2026-12-06 | closes when Hamm gives explicit per-SHA release authorization
