@@ -1,36 +1,33 @@
 ---
 name: jaxfne-fields
-description: Declare field domains and probes and read source/field proxies at their epistemic level.
+description: Declare source-to-field operators, head forward models, PDE solvers, and calibration transforms at explicit epistemic levels.
 metadata:
   audience: agents
 ---
 # jaxfne fields
 
 ## WHEN
-LFP, CSD, phi_e or source readouts; electrode/contact declarations.
+Computing LFP, CSD, `phi_e`, EEG/MEG sphere leadfields, 1D Poisson solves, or calibrated physical field outputs ($s = \mathcal C(z,\dot z,u;\theta)$, $\mathcal L_\sigma \phi = s$, $y = \mathcal H(z,\phi) + \epsilon$).
 
 ## AUTHORITIES
-1. Visualization and observation rules: `artifacts/project_sources/3_jaxfne_visualization_rules.md`.
-2. Live code: `Configuration.field`, `Configuration.probe`, `Configuration.set_probes`,
-   the declared list `Configuration.probes` (`jaxfne/_config.py`); `jaxfne/fields/` (`project_laminar_sources`).
+1. Field operators (`jaxfne/fields/`): `project_laminar_sources` (`proxy.py`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head.py`), `kernel_lfp` (`kernel_lfp.py`), `experimental_poisson_1d` (`solvers.py`), `CalibrationTransform` / `apply_calibration` (`probes.py`).
+2. Bridges & agent surface: `jaxfne/jnwb_view.py` (`to_jnwb`, `jnwb_series_units`), `jaxfne/agent.py` (`observe`).
 
 ## RULES
-- Every field readout is a RELATIVE_PROXY; no calibration transform exists.
-- Source, field, probe and calibration are distinct; a projection is not a measurement.
-- A readout that was not recorded is refused, never synthesized from V_m or spikes.
-- Presets may declare probes by default; check before adding a second probe.
+- Every uncalibrated projection is a `RELATIVE_PROXY`; physical amplitudes require an explicit `CalibrationTransform` applied via `apply_calibration()`.
+- Source, field, probe, and calibration are distinct; unrecorded readouts are refused, never synthesized from `V_m` or spikes.
+- `AdEx2Comp` source accounting distinguishes `i_ax_solved` (numerically consistent axial coupling) from `i_ax_active` and `i_reset`.
 
 ## STEPS
-1. Read `cfg.probes` (presets may already declare one); then `cfg.field(...)` and
-   `cfg.probe(...)` or `cfg.set_probes(modes, ...)`, keywords as in live presets.
-2. Simulate (`jaxfne-simulate`).
-3. `jaxfne.agent.observe(run, "lfp")` returns values plus level `RELATIVE_PROXY`.
+1. Declare `.field(...)` / `.probe(...)` on `Configuration` or apply `project_laminar_sources`, `line_source_lfp`, `kernel_lfp`, `SphereForward`, or `experimental_poisson_1d` to `Signals.sources`.
+2. Simulate (`jaxfne-simulate`) and inspect recorded observables via `jaxfne.agent.observe(run, key)` or `signals.get(key)`.
+3. For NWB export, pass `Signals` through `to_jnwb(signals)` and verify `jnwb_series_units(view)`.
 
 ## STOP
-- `observe` raises "not recorded"; a request to report proxy amplitudes as physical units.
+- `observe` raises `"not recorded"`, or a request asks to report uncalibrated proxy amplitudes as physical Volts/Teslas.
 
 ## VERIFY
-- `jaxfne.agent.inspect(run)["recorded"]` lists the readout; values finite.
+- `jaxfne.agent.inspect(run)["recorded"]` lists the readout; `jaxfne.agent.verify(run, "finite")` returns `PASS`.
 
 ## DONE
-- Readout with its level and contact count, from a declared probe.
+- Recorded field/probe readout with explicit epistemic level (`RELATIVE_PROXY` or `CALIBRATED`), units, and finite values.

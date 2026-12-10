@@ -396,29 +396,32 @@ def canonical_compact_summary(
 
     # --- realized (from built model) ---
     emitter = model.params.get("emitter")
-    if emitter is None or not hasattr(emitter, "v0"):
-        raise ValueError("canonical_compact_summary requires Model with Izhikevich emitter (v0)")
-    n_neurons_realized = int(emitter.v0.shape[0])
-
-    # Theta_static: per-neuron static params (existing API: emitter fields)
-    # Each is (N,) except source_scale scalar; sign is static sign (+1/-1).
-    theta_static_sized: dict[str, int] = {}
-    for name in ("a", "b", "c", "d", "drive", "sign"):
-        arr = getattr(emitter, name, None)
-        theta_static_sized[name] = int(jnp.asarray(arr).size) if arr is not None else 0
-    # source_scale may be scalar or (N,); count actual size
-    ss = getattr(emitter, "source_scale", None)
-    theta_static_sized["source_scale"] = int(jnp.asarray(ss).size) if ss is not None else 0
-    N_static = int(sum(theta_static_sized.values()))
-
-    # X: fast state [v, u] plus diagnostic buffers
-    # Per-step X = v(N) + u(N) = 2N; with prev_spikes buffer 3N; full buffer
-    # 4N counts v,u,prev_spikes,buffer head (generic: 4·N derived from realized N).
-    v_size = int(jnp.asarray(emitter.v0).size)
-    u_size = int(jnp.asarray(emitter.u0).size)
-    X_per_step = v_size + u_size  # 2N
-    X_with_prev = X_per_step + n_neurons_realized  # 3N
-    X_canonical_4N = 4 * n_neurons_realized  # generic 4·N (illustrative for text bundle)
+    if emitter is None:
+        raise ValueError("canonical_compact_summary requires Model with a built emitter")
+    if hasattr(emitter, "v0"):
+        n_neurons_realized = int(emitter.v0.shape[0])
+        theta_static_sized: dict[str, int] = {}
+        for name in ("a", "b", "c", "d", "drive", "sign"):
+            arr = getattr(emitter, name, None)
+            theta_static_sized[name] = int(jnp.asarray(arr).size) if arr is not None else 0
+        ss = getattr(emitter, "source_scale", None)
+        theta_static_sized["source_scale"] = int(jnp.asarray(ss).size) if ss is not None else 0
+        N_static = int(sum(theta_static_sized.values()))
+        v_size = int(jnp.asarray(emitter.v0).size)
+        u_size = int(jnp.asarray(emitter.u0).size)
+        X_per_step = v_size + u_size  # 2N
+        X_with_prev = X_per_step + n_neurons_realized  # 3N
+        X_canonical_4N = 4 * n_neurons_realized  # generic 4·N (illustrative for text bundle)
+    else:
+        n_neurons_realized = len(model.neuron_table())
+        theta_static_sized = {"emitter_family": str(type(emitter).__name__)}
+        N_static = n_neurons_realized
+        state_mult = 3 if hasattr(emitter, "Cs_pF") else 2
+        v_size = n_neurons_realized
+        u_size = (state_mult - 1) * n_neurons_realized
+        X_per_step = state_mult * n_neurons_realized
+        X_with_prev = X_per_step + n_neurons_realized
+        X_canonical_4N = (state_mult + 2) * n_neurons_realized
 
     # H: Relative Biophysical State (RBS); exists independently of HDP.
     # HDP (dot W = F_W(H)) is only one possible dynamics map involving H;
@@ -1157,7 +1160,7 @@ def format_canonical_text_bundle(summary: dict[str, Any]) -> str:
     W = Theta.get("W", {})
 
     lines: list[str] = []
-    lines.append("jaxfne canonical compact summary (0.4.21) — Θ=Θ_static⊕X⊕H⊕W  Δscience=0")
+    lines.append(f"jaxfne canonical compact summary ({prov.get('jaxfne_version') or '0.5.13'}) — Θ=Θ_static⊕X⊕H⊕W  Δscience=0")
     lines.append(f"provenance: config_hash={prov.get('config_hash')}  tensor_identity={str(prov.get('tensor_identity'))[:12] if prov.get('tensor_identity') else '—'}  version={prov.get('jaxfne_version')}  calibrated={prov.get('physical_amplitude_calibrated')}")
     lines.append("")
     lines.append("counts (configured → realized → executed):")

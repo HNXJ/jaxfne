@@ -68,3 +68,28 @@ def test_refusals_never_substitute():
         A.verify(cfg_run, "weight_identity")
     lfp = A.observe(cfg_run, "lfp")  # suite2 preset declares proxy probes
     assert lfp.level == "RELATIVE_PROXY" and np.isfinite(lfp.values).all()
+
+
+def test_agent_neuronal_tensor_and_extended_observe():
+    """agent.simulate accepts NeuronalTensor and observe supports V_d & h_trace/w_trace."""
+    e_nt = J.NeuronType.make("E", fraction=0.7)
+    pv_nt = J.NeuronType.make("PV", fraction=0.3)
+    tensor = J.NeuronalTensor(
+        areas=[J.Area(name="V1", layers=[J.Layer(name="L4", n_neurons=10, neuron_types=[e_nt, pv_nt])])]
+    )
+    run_t = A.simulate(tensor, duration_ms=5.0, dt_ms=0.5, seed=0)
+    assert A.inspect(run_t)["n_neurons"] == 10 and A.inspect(run_t)["n_steps"] == 10
+    with pytest.raises(ValueError, match="not recorded"):
+        A.observe(run_t, "h_trace")
+
+    cfg_2c = (
+        J.Configuration()
+        .network(name="V1", n=6, cell_types={"E": 0.5, "PV": 0.5})
+        .emitter(family="adex2comp", adex_decay="exp")
+        .cell_params({"cell_type": "E"}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+        .cell_params({"cell_type": "PV"}, {"alpha_soma": 1.0, "g_c_nS": 0.0})
+        .runtime(seed=0)
+    )
+    run_2c = A.simulate(cfg_2c, duration_ms=2.0, dt_ms=0.1, seed=0)
+    vd = A.observe(run_2c, "V_d")
+    assert vd.quantity == "V_d" and vd.shape == (20, 6) and np.isfinite(vd.values).all()

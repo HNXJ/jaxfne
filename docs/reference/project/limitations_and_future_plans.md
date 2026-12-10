@@ -49,7 +49,7 @@ the intended direction:
 | --- | --- | --- |
 | Laminar proxy | Gaussian-leadfield proxy + finite-difference CSD | shipped |
 | Conservation diagnostics | Poynting-flux and field-diagnostic bookkeeping | partial |
-| Elliptic field solver | Poisson/elliptic volume-conductor solve with boundary and gauge handling | reserved |
+| Elliptic field solver | 1D Poisson/elliptic volume-conductor solve (`experimental_poisson_1d`, `experimental_pde_solver`) | experimental |
 | Full electrodynamic solver | Calibrated physical-conductivity field solve | reserved |
 
 The elliptic and electrodynamic regimes are reserved for a future release and require
