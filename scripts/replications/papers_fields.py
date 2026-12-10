@@ -7,31 +7,32 @@ import time
 from pathlib import Path
 from typing import Any
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
-import jaxfne  # noqa: E402
-assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters_adex import make_adex_params, simulate_adex_hdp_registered
-from jaxfne.fields.hagen2016_cells import hagen2016_cell
-from jaxfne.fields.head import line_source_lfp
-from jaxfne.fields.kernel_lfp import (
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+import jaxfne  # noqa: E402
+
+assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
+
+from jaxfne.emitters_adex import make_adex_params, simulate_adex_hdp_registered  # noqa: E402
+from jaxfne.fields.hagen2016_cells import hagen2016_cell  # noqa: E402
+from jaxfne.fields.head import line_source_lfp  # noqa: E402
+from jaxfne.fields.kernel_lfp import (  # noqa: E402
     coherence_limited_lfp_power,
     kernel_lfp,
     line_source_matrix,
     passive_membrane_currents,
     profile_cell,
 )
-from jaxfne import project_laminar_sources
-from jaxfne.fields.solvers import experimental_poisson_1d
-from jaxfne.hdp_rules_ephaptic import EPHAPTIC_RULE_NAME, ephaptic_kernel, ephaptic_rule_params
+from jaxfne import project_laminar_sources  # noqa: E402
+from jaxfne.fields.solvers import experimental_poisson_1d  # noqa: E402
+from jaxfne.hdp_rules_ephaptic import EPHAPTIC_RULE_NAME, ephaptic_kernel, ephaptic_rule_params  # noqa: E402
 
-from .rubric import (
+from .rubric import (  # noqa: E402
     ReplicationResult,
     RubricCheck,
     check_canonical_api,

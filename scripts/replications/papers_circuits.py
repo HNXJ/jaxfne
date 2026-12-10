@@ -7,23 +7,24 @@ import time
 from pathlib import Path
 from typing import Any
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
-import jaxfne  # noqa: E402
-assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters_adex import make_adex_params, simulate_adex_hdp_registered
-from jaxfne.emitters_jansen_rit import simulate_jansen_rit
-from jaxfne.emitters_lif import lif_network_params_from_labels, simulate_lif_edge
-from jaxfne.emitters_rate import RateNetworkParams, simulate_rate_edge
-from jaxfne.istdp_vogels2011 import ISTDP_RULE_NAME, istdp_plasticity_mask
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+import jaxfne  # noqa: E402
 
-from .rubric import (
+assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
+
+from jaxfne.emitters_adex import make_adex_params, simulate_adex_hdp_registered  # noqa: E402
+from jaxfne.emitters_jansen_rit import simulate_jansen_rit  # noqa: E402
+from jaxfne.emitters_lif import lif_network_params_from_labels, simulate_lif_edge  # noqa: E402
+from jaxfne.emitters_rate import RateNetworkParams, simulate_rate_edge  # noqa: E402
+from jaxfne.istdp_vogels2011 import ISTDP_RULE_NAME, istdp_plasticity_mask  # noqa: E402
+
+from .rubric import (  # noqa: E402
     ReplicationResult,
     RubricCheck,
     check_canonical_api,

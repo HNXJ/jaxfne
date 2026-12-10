@@ -7,22 +7,23 @@ import time
 from pathlib import Path
 from typing import Any
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
-import jaxfne  # noqa: E402
-assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters import EdgeList, IzhikevichParams, simulate_edge_recurrent_izhikevich
-from jaxfne.emitters_adex import make_adex_params, simulate_adex
-from jaxfne.emitters_adex2comp import make_adex2comp_matched_params, simulate_adex2comp
-from jaxfne.emitters_hh import HHMorphology, HHParams, make_hh_params, simulate_hh
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+import jaxfne  # noqa: E402
 
-from .rubric import (
+assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
+
+from jaxfne.emitters import EdgeList, IzhikevichParams, simulate_edge_recurrent_izhikevich  # noqa: E402
+from jaxfne.emitters_adex import make_adex_params, simulate_adex  # noqa: E402
+from jaxfne.emitters_adex2comp import make_adex2comp_matched_params, simulate_adex2comp  # noqa: E402
+from jaxfne.emitters_hh import HHMorphology, HHParams, make_hh_params, simulate_hh  # noqa: E402
+
+from .rubric import (  # noqa: E402
     ReplicationResult,
     RubricCheck,
     check_canonical_api,
