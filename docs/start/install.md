@@ -6,16 +6,16 @@
 pip install -U jaxfne
 ```
 
-The published **PyPI** release is **`jaxfne==0.5.13`** (tag `v0.5.13`),
-built from commit `64531e43`. The previous release is **`0.5.12`**
-(tag `v0.5.12`). The
+The published **PyPI** release is **`jaxfne==0.5.14`** (tag `v0.5.14`),
+built from commit `b56f38f9`. The previous release is **`0.5.13`**
+(tag `v0.5.13`). The
 **development** public API on `dev` is documented in
 [Public API contract](../reference/public_surface_contract.md) (209-symbol surface). The
-development tree is at **0.5.14** (release candidate, ahead of the published release above). To pin
+development tree is at **0.5.14** (aligned with the published release above). To pin
 the published PyPI release explicitly:
 
 ```bash
-pip install "jaxfne==0.5.13"
+pip install "jaxfne==0.5.14"
 ```
 
 For a development checkout, use the editable install below and check

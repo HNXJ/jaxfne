@@ -1,8 +1,8 @@
 # state
 
-Stamp: jaxfne@dev@36bfe571 (Pre-0.5.14 Major PREE+GDSS & ArXiv Publication Campaign Tier 1–2 closure qualified `2026-12-10` — `broad` `9,077` + `11/11` lanes at `b0d3875a`, non-vacuous GPU `52` + live `figS17` at `36bfe571`, `13/13` `100/100 CONFIRMED_STABLE`; decision packet `artifacts/release/v0_5_14_owner_decision_packet.md`; `v0.5.13` **PUBLISHED & CLOSED** `2026-12-06`; holds on `main`/release/`G-0`/Paper #4/Phase C/Tier 2 preserved) · 2026-12-10
-Version: 0.5.13
-Target milestone: active PREE+GDSS development (`v0.5.13` published at `64531e43` / PyPI; `v0.5.14` held pending owner authorization)
+Stamp: jaxfne@dev@b56f38f9 (`v0.5.14` **PUBLISHED & CLOSED** `2026-12-10` — `broad` `9,077` + `11/11` lanes (`9,637` total), `release_ci.yml` `7/7` (`48602789943`), tag `v0.5.14` (`8d9033c3`), `main` `c4d6806f` (PR #142), PyPI `0.5.14` SHA-256 & fresh-venv verified; receipt `artifacts/release/v0_5_14_release_receipt.json`; D2 arXiv preprint held for DynaSim-style reconstruction against `jaxfne==0.5.14`; holds on `G-0`/Paper #4/Phase C preserved) · 2026-12-10
+Version: 0.5.14
+Target milestone: D2 DynaSim-style preprint reconstruction against `jaxfne==0.5.14` (`v0.5.14` published at `b56f38f9` / PyPI / GitHub Release)
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_12_release_receipt.json`, `artifacts/programme/design/plans/v0513/campaign_0513_plan.md`.
 
