@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -159,7 +160,7 @@ def test_verify_flag_removed(monkeypatch, capsys):
 def test_absolute_value_pipes_in_prose_not_truncated(monkeypatch, tmp_path):
     """Prose with |...| absolute-value bars must not be parsed as a table or drop lines."""
     try:
-        import reportlab  # noqa: F401
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Table
     except ImportError:
         pytest.skip("reportlab not installed (viz extra not in dev CI)")
 
@@ -185,16 +186,37 @@ def test_absolute_value_pipes_in_prose_not_truncated(monkeypatch, tmp_path):
             return orig_root / rel
 
     monkeypatch.setattr(bm, "ROOT", _FakeRoot())
+
+    captured_stories: list[list[object]] = []
+    orig_doc_build = SimpleDocTemplate.build
+
+    def _capture_build(self, flowables, *args, **kwargs):
+        captured_stories.append(list(flowables))
+        return orig_doc_build(self, flowables, *args, **kwargs)
+
+    monkeypatch.setattr(SimpleDocTemplate, "build", _capture_build)
+
     out = tmp_path / "pipe_prose.pdf"
     bm.build(out, backend="reportlab")
 
-    extracted = subprocess.run(
-        ["pdftotext", str(out), "-"], capture_output=True, text=True, check=True
-    ).stdout
-    norm = " ".join(extracted.split())
-    assert "First line without pipes should survive" in norm
-    assert "Second line has (max |ΔV_m| = 0.0) inside prose" in norm
-    assert "Third line without pipes must also survive" in norm
+    assert out.exists() and out.read_bytes().startswith(b"%PDF-")
+    assert len(captured_stories) == 1
+    story = captured_stories[0]
+    assert not any(isinstance(f, Table) for f in story), "prose with |...| was misparsed as a Table"
+    story_text = " ".join(f.getPlainText() for f in story if isinstance(f, Paragraph))
+    story_norm = " ".join(story_text.split())
+    assert "First line without pipes should survive" in story_norm
+    assert "Second line has (max |ΔV_m| = 0.0) inside prose" in story_norm
+    assert "Third line without pipes must also survive" in story_norm
+
+    if shutil.which("pdftotext") is not None:
+        extracted = subprocess.run(
+            ["pdftotext", str(out), "-"], capture_output=True, text=True, check=True
+        ).stdout
+        norm = " ".join(extracted.split())
+        assert "First line without pipes should survive" in norm
+        assert "Second line has (max |ΔV_m| = 0.0) inside prose" in norm
+        assert "Third line without pipes must also survive" in norm
 
 
 def test_markdown_table_preserves_inline_and_escaped_pipes():
