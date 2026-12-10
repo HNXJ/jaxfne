@@ -64,10 +64,10 @@ Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\pa
 \begin{equation}
 \frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
-Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To fail closed on unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks the full discrete residual $\|A\phi - b\|_2 < 10^{-3}$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the residual gate. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
+Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To fail closed on unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks $\|A\phi - b\|_2 < 10^{-3}$ (scale-dependent on normalized proxy fields; the manifest also records dimensionless \texttt{relative\_residual\_norm} $= \|A\phi - b\|_2/\|b\|_2$, defined as $0.0$ for zero-source inputs, and the physical Neumann compatibility residual $|\sum_i s_i|\,\Delta z$ in $[s]\cdot[\Delta z]$), returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the gate. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
 \subsection{Exact $O(NC)$ Hines Branched-Tree Elimination}
-For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via the established Hines elimination algorithm \cite{hines1984}, where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows parallel elimination of all leaves at depth $d$ without race conditions:
+For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via the established Hines elimination algorithm \cite{hines1984}, where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
 \begin{equation}
 \tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{A_{p,c}\,A_{c,p}}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p - \frac{A_{p,c}}{\tilde{A}_{c,c}} \tilde{b}_c,
 \end{equation}
@@ -76,8 +76,8 @@ followed by root-to-leaf back-substitution $V_c = (\tilde{b}_c - A_{c,p} V_p)/\t
 \subsection{Cancellation-Free Stiff-Coupling Axial Current}
 In two-compartment AdEx (\texttt{emitters\_adex2comp}), direct evaluation of $I_{\mathrm{ax}} = g_c (V_s - V_d)$ suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_s - V_d \to 0$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_s^{n+1} - V_d^{n+1}$ before summing with $V_d^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike).
 
-\subsection{Piecewise Smooth $x/(e^x-1)$}
-For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, preserving continuity of both $\psi(x)$ and $\psi'(x)$ under \texttt{jax.grad}.
+\subsection{Piecewise Numerically Continuous $x/(e^x-1)$}
+For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD-vs-FD error $1.84\times 10^{-15}$).
 
 \section{Complete 13-Paper Scorecard Summary}
 \label{sec:s_scorecard}
@@ -203,7 +203,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel v
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS13.pdf}
-\caption{\textbf{R13 verification sheet: Anastassiou et al.\ (2011).} Pairwise correlation vs Lyapunov-stable ephaptic gain $\alpha\in\{0,0.022,0.045\}$ ($\mathrm{ms}^{-1}$), bounded potentials in $[-66.92,-62.77]$\,mV, \texttt{cutoff=1e-6}\,$\mu$m boundary control, and $100/100$ rubric breakdown.}
+\caption{\textbf{R13 verification sheet: Anastassiou et al.\ (2011).} Pairwise correlation vs subthreshold-contractive ephaptic gain $\alpha\in\{0,0.022,0.045\}$ ($\mathrm{ms}^{-1}$, linear leak $V<V_T$ and row-normalized kernel $\|M\|_\infty\le 1$), bounded potentials in $[-66.92,-62.77]$\,mV, \texttt{cutoff=1e-6}\,$\mu$m boundary control, and $100/100$ rubric breakdown.}
 \label{fig:figS13}
 \end{figure}
 
@@ -249,10 +249,15 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel v
 \label{fig:figS19}
 \end{figure}
 
+\section{Repository Governance, Claim Projection, and Falsification Gates}
+\label{sec:s_governance}
+
+JaxFNE enforces software and provenance invariants separately from the biophysical modeling results in the main text (Fig.~\ref{fig:figS20}). The public contract locks $209$ exported symbols (\texttt{PUBLIC\_EXPORTS}) and pairs \texttt{Configuration}, \texttt{construct()}, \texttt{Model.simulate()}, and \texttt{Model.tune()} with modular agent skills (\texttt{jaxfne-model}, \texttt{jaxfne-fields}). Zero-registry claim projection derives $209$ typed propositions directly from canonical evidence ledgers ($60$ verified, $86$ stale-version requiring scoped requalification under $\operatorname{Valid}(c, v_{\mathrm{hist}}) \not\equiv \operatorname{Applicable}(c, v_{\mathrm{curr}})$, $55$ unqualified, and $8$ invalidated by contradiction). Pre-release repository consolidation archived $140$ obsolete files ($76.90$\,MB $\to 60.60$\,MB at Phase~1, $60.62$\,MB at Phase~2, $60.80$\,MB at Phase~3; $12$ legacy test-referenced helper scripts were subsequently restored during full-suite qualification, leaving $128$ archived files) while preserving $303/303$ pinned provenance records and tracking $28$ allowlisted historical structural findings in \texttt{artifacts/etudes/papers/} ($6$ \texttt{R1}, $6$ \texttt{R6}, $11$ \texttt{S1}, $5$ \texttt{S2}; $0$ unlisted or stale).
+
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS20.pdf}
-\caption{\textbf{Zero-registry ontology projection and repository thinning.} \textbf{(A)} Status distribution across $209$ projected propositions. \textbf{(B)} Tracked repository size reduction from baseline \texttt{0b5a5556} ($76.90$\,MB) to Phase~1 ($60.60$\,MB) and Phase~3 ($60.62$\,MB).}
+\caption{\textbf{Layered modeling stack, zero-registry ontology projection, falsification gate, and repository thinning.} \textbf{(A)} Three-layer interface, validation, and solver stack ($209$ \texttt{PUBLIC\_EXPORTS}). \textbf{(B)} Status distribution across $209$ projected propositions. \textbf{(C)} Noncompensatory falsification gate on \texttt{R01} ($100/100$ PASS $\to 75/100$ FAIL on single planted defect). \textbf{(D)} Tracked repository size across baseline \texttt{0b5a5556} ($76.90$\,MB), Phase~1 ($60.60$\,MB), Phase~2 \texttt{877246a7} ($60.62$\,MB), and Phase~3 \texttt{66f23db1} ($60.80$\,MB).}
 \label{fig:figS20}
 \end{figure}
 

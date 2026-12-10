@@ -419,26 +419,71 @@ def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
 
 
 def build_s20_portfolio_diagnostics(out_dir: Path) -> tuple[int, list[str]]:
-    """S20: Open portfolio diagnostics, ontology projection & repository hygiene."""
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
-    ax = axes[0]
+    """S20: Layered Modeling Stack, Ontology Projection, Falsification Gate & Repo Thinning."""
+    scorecard = json.loads(SCORECARD_PATH.read_text(encoding="utf-8"))
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.8), constrained_layout=True)
+
+    # A: Layered Accessibility & Contract Stack
+    ax = axes[0, 0]
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+    for y0, ttl, sub, fc, ec in [
+        (0.68, "Human / AI Agent Interface", "jaxfne-model, jaxfne-fields skills, PUBLIC_EXPORTS (209)", "#EBF2FA", BLUE),
+        (0.37, "Fail-Closed Validation & Contracts", "Units, shapes, conservation, zero-delay guards", "#FDF2E9", ORANGE),
+        (0.06, "JAX Core Solvers & Replications", "Hines, AdEx2Comp, O(N) Poisson, 13/13 rubric", "#FEF9E7", GOLD),
+    ]:
+        ax.add_patch(plt.Rectangle((0.06, y0), 0.88, 0.24, facecolor=fc, edgecolor=ec, lw=1.1))
+        ax.text(0.50, y0 + 0.155, ttl, ha="center", va="center", fontsize=7.2, fontweight="bold", color=ec)
+        ax.text(0.50, y0 + 0.065, sub, ha="center", va="center", fontsize=6.0, color="#222222")
+    ax.set_title("Layered Modeling & Contract Stack")
+    panel_label(ax, "A", x=-0.04, y=1.03)
+
+    # B: Zero-Registry Scientific Ontology Projection (n=209)
+    ax = axes[0, 1]
     style_ax(ax, grid=True)
     cats = ["Verified", "Stale Ver.", "Unqual.", "Invalidated"]
     cnts = [60, 86, 55, 8]
-    ax.bar(cats, cnts, color=[BLUE, GOLD, GRAY, RED], width=0.55)
+    bars = ax.bar(cats, cnts, color=[BLUE, GOLD, GRAY, RED], width=0.55)
+    for b, c in zip(bars, cnts):
+        ax.text(b.get_x() + b.get_width() / 2, c + 2, str(c), ha="center", va="bottom", fontsize=6.8)
+    ax.set_ylim(0, 102)
     ax.set_ylabel("Propositions (n=209)")
-    ax.set_title("Zero-Registry Claim Status")
+    ax.set_title("Zero-Registry Claim Projection")
     ax.tick_params(axis="x", labelsize=6.5)
-    panel_label(ax, "A")
-
-    ax = axes[1]
-    style_ax(ax, grid=True)
-    stages = ["Baseline\n(0b5a5556)", "Phase 1\nArchive", "Phase 3\nSuite"]
-    mb = [76.90, 60.60, 60.62]
-    ax.bar(stages, mb, color=[GRAY, BLUE, GREEN], width=0.5)
-    ax.set_ylabel("Tracked Repo Size (MB)")
-    ax.set_title("Repository Thinning (-16.3 MB)")
     panel_label(ax, "B")
+
+    # C: Noncompensatory Rubric Falsification (R01 nominal vs planted defect)
+    ax = axes[1, 0]
+    style_ax(ax, grid=True)
+    r01 = scorecard["papers"][0]
+    cats_r = ["Src\n(20)", "Conv\n(20)", "Tgt\n(25)", "Ctrl\n(15)", "Prov\n(10)", "Ver\n(10)"]
+    nom = [r01["categories"][c]["score"] for c in ["source_fidelity", "numerical_convergence", "target_reproduction", "controls", "provenance", "verification"]]
+    planted = [20, 20, 0, 15, 10, 10]
+    xr = np.arange(6)
+    w = 0.34
+    ax.bar(xr - w / 2, nom, width=w, color=BLUE, label="Nominal (100/100 PASS)")
+    ax.bar(xr + w / 2, planted, width=w, color=RED, label="Planted Defect (75/100 FAIL)")
+    ax.set_xticks(xr)
+    ax.set_xticklabels(cats_r, fontsize=6.3)
+    ax.set_ylabel("Category Score")
+    ax.set_title("Noncompensatory Falsification Gate")
+    ax.legend(loc="upper right", fontsize=5.8)
+    panel_label(ax, "C")
+
+    # D: Repository Thinning (exact git ls-tree sizes)
+    ax = axes[1, 1]
+    style_ax(ax, grid=True)
+    stages = ["Baseline\n(0b5a5556)", "Phase 1\nArchive", "Phase 2\n(877246a7)", "Phase 3\n(66f23db1)"]
+    mb = [76.90, 60.60, 60.62, 60.80]
+    bars_d = ax.bar(stages, mb, color=[GRAY, BLUE, CYAN, GREEN], width=0.52)
+    for b, v in zip(bars_d, mb):
+        ax.text(b.get_x() + b.get_width() / 2, v + 1.2, f"{v:.2f}", ha="center", va="bottom", fontsize=6.3)
+    ax.set_ylim(0, 88)
+    ax.set_ylabel("Tracked Repo Size (MB)")
+    ax.set_title("Repository Thinning & Consolidation")
+    ax.tick_params(axis="x", labelsize=6.2)
+    panel_label(ax, "D")
     return save_fig(fig, out_dir / "figS20.pdf")
 
 

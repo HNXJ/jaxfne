@@ -114,18 +114,28 @@ def build_fig01(out_dir: Path, scorecard: dict[str, Any]) -> tuple[int, list[str
     ax.set_title("13/13 Foundational Replications (100/100)")
     panel_label(ax, "C")
 
-    # D: Wall-clock runtime per replication on GPU
+    # D: Wall-clock runtime per replication (GPU RTX A4000; CPU NumPy for R07, R09)
     ax = fig.add_subplot(gs[1, 1])
     style_ax(ax, grid=True)
     pids = [p["paper_id"] for p in papers]
     walls = [p["wall_s"] for p in papers]
+    colors_d = [ORANGE if pid in ("R07", "R09") else BLUE for pid in pids]
     y_pos = np.arange(len(pids))
-    ax.barh(y_pos, walls, color=BLUE, height=0.68)
+    ax.barh(y_pos, walls, color=colors_d, height=0.68)
+    ax.set_xlim(0, 17.5)
     ax.set_yticks(y_pos)
     ax.set_yticklabels(pids, fontsize=6.5)
     ax.invert_yaxis()
-    ax.set_xlabel("GPU Suite Runtime (s)")
+    ax.set_xlabel("Suite Runtime (s)")
     ax.set_title("End-to-End Replication Cost")
+    ax.legend(
+        handles=[
+            patches.Patch(facecolor=BLUE, label="GPU (RTX A4000)"),
+            patches.Patch(facecolor=ORANGE, label="CPU NumPy (R07, R09)"),
+        ],
+        loc="upper right",
+        fontsize=6.0,
+    )
     panel_label(ax, "D")
 
     return save_fig(fig, out_dir / "fig01.pdf")
@@ -864,66 +874,117 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
 
 
 def build_fig12(out_dir: Path, scorecard: dict[str, Any]) -> tuple[int, list[str]]:
-    """Fig 12: Validated Human & AI-Assisted Modeling Workflows."""
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.8), constrained_layout=True)
+    """Fig 12: Closed-Loop Source-to-Field Composition, Identifiability & Inverse Recovery."""
+    del scorecard  # Loaded from flagship_closed_loop.json
+    fcl_path = SCORECARD_PATH.parent / "flagship_closed_loop.json"
+    fcl = json.loads(fcl_path.read_text(encoding="utf-8"))
+    prof = fcl["profiles"]
+    ident = fcl["identifiability"]
+    models = fcl["models"]
 
-    # A: Layered Accessibility Architecture
+    fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.9), constrained_layout=True)
+
+    # A: Forward Closed-Loop LFP Depth Profile & Mechanistic Ablations
     ax = axes[0, 0]
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-    _box(ax, 0.08, 0.68, 0.84, 0.24, "Human / AI Agent Interface", "jaxfne-model, jaxfne-fields skills, PUBLIC_EXPORTS (209)", TINT_BLUE, BLUE)
-    _box(ax, 0.08, 0.37, 0.84, 0.24, "Fail-Closed Validation & Contracts", "Units, shapes, conservation, zero-delay guards", TINT_ORANGE, ORANGE)
-    _box(ax, 0.08, 0.06, 0.84, 0.24, "JAX Core Solvers & Replications", "Hines, AdEx2Comp, O(N) Poisson, 13/13 100/100 suite", TINT_GOLD, GOLD)
-    ax.set_title("Validated Modeling Stack")
-    panel_label(ax, "A", x=-0.04, y=1.03)
+    style_ax(ax, grid=True)
+    z_mm = np.asarray(prof["z_mm"], dtype=float)
+    ax.plot(np.asarray(prof["phi_true_depth"], dtype=float) * 1e3, z_mm, "o-", color=BLUE, ms=2.6, lw=1.4, label=r"Closed-loop ($\alpha^*$)")
+    ax.plot(np.asarray(prof["phi_noeph_depth"], dtype=float) * 1e3, z_mm, "--", color=ORANGE, lw=1.2, label=r"No ephaptic ($\alpha=0$)")
+    ax.plot(np.asarray(prof["phi_isopot_depth"], dtype=float) * 1e3, z_mm, ":", color=PURPLE, lw=1.3, label=r"Isopotential ($g_c=10^4$)")
+    ax.plot(np.asarray(prof["phi_decoupled_depth"], dtype=float) * 1e3, z_mm, "-", color=GRAY, lw=1.0, label=r"Decoupled ($g_c=0$)")
+    ax.invert_yaxis()
+    ax.set_xlabel(r"Peak LFP $\phi$ ($\mu$V proxy)")
+    ax.set_ylabel("Cortical Depth z (mm)")
+    ax.set_title("Forward Depth Profile", pad=7)
+    ax.legend(loc="best", fontsize=5.6)
+    panel_label(ax, "A", x=-0.16, y=1.06)
 
-    # B: Zero-Registry Scientific Ontology Projection (209 propositions, Cycle 3 verified)
+    # B: Noise-Whitened Fisher Singular Spectrum (Degeneracy Resolution)
     ax = axes[0, 1]
     style_ax(ax, grid=True)
-    cats = ["Verified", "Stale Ver.", "Unqual.", "Invalidated"]
-    cnts = [60, 86, 55, 8]
-    bars = ax.bar(cats, cnts, color=[BLUE, GOLD, GRAY, RED], width=0.55)
-    for b, c in zip(bars, cnts):
-        ax.text(b.get_x() + b.get_width() / 2, c + 2, str(c), ha="center", va="bottom", fontsize=7.0)
-    ax.set_ylim(0, 102)
-    ax.set_ylabel("Propositions (n=209)")
-    ax.set_title("Zero-Registry Ontology Projection")
-    ax.tick_params(axis="x", labelsize=6.5)
-    panel_label(ax, "B")
+    sv1 = np.asarray(ident["sv_single_condition"], dtype=float)
+    sv2 = np.asarray(ident["sv_multi_condition"], dtype=float)
+    ks = np.arange(1, len(sv1) + 1)
+    ax.semilogy(ks, sv1, "s--", color=RED, ms=4.0, label=rf"Single cond. ($\kappa={ident['cond_single']:.1e}$)")
+    ax.semilogy(ks, sv2, "o-", color=BLUE, ms=4.0, label=rf"Multi-cond. ($\kappa={ident['cond_multi']:.1f}$)")
+    ax.set_xticks(ks)
+    ax.set_xlabel("Singular Mode k")
+    ax.set_ylabel(r"Singular Value $\sigma_k(J_w)$")
+    ax.set_title("Fisher Singular Spectrum", pad=7)
+    ax.legend(loc="lower left", fontsize=5.6)
+    panel_label(ax, "B", x=-0.16, y=1.06)
 
-    # C: Noncompensatory Rubric Falsification (R01 nominal vs planted defect)
+    # C: Coupled Temporal AD vs Central FD Parity Across All 5 Parameters
+    ax = axes[0, 2]
+    style_ax(ax, grid=True)
+    plabels = [r"$I_{\mathrm{drv}}$", r"$\sigma_0$", r"$r_\sigma$", r"$g_c$", r"$\alpha$"]
+    ad_err = np.asarray(fcl["ad_vs_fd_rel_err"], dtype=float)
+    xp = np.arange(len(plabels))
+    ax.bar(xp, ad_err, color=CYAN, width=0.55)
+    ax.set_yscale("log")
+    ax.axhline(1e-6, ls="--", color=RED, lw=0.9, label="1e-6 parity gate")
+    ax.set_xticks(xp)
+    ax.set_xticklabels(plabels, fontsize=7.0)
+    ax.set_ylim(1e-12, 1e-5)
+    ax.set_ylabel("AD vs FD Rel. Error")
+    ax.set_title("Temporal AD vs FD Parity", pad=7)
+    ax.legend(loc="upper left", fontsize=5.8)
+    panel_label(ax, "C", x=-0.16, y=1.06)
+
+    # D: Inverse Parameter Recovery Error (%) from Noisy Sparse LFP Alone
     ax = axes[1, 0]
     style_ax(ax, grid=True)
-    r01 = scorecard["papers"][0]
-    cats_r = ["Src\n(20)", "Conv\n(20)", "Tgt\n(25)", "Ctrl\n(15)", "Prov\n(10)", "Ver\n(10)"]
-    nom = [r01["categories"][c]["score"] for c in ["source_fidelity", "numerical_convergence", "target_reproduction", "controls", "provenance", "verification"]]
-    planted = [20, 20, 0, 15, 10, 10]
-    xr = np.arange(6)
-    w = 0.34
-    ax.bar(xr - w / 2, nom, width=w, color=BLUE, label="Nominal (100/100 PASS)")
-    ax.bar(xr + w / 2, planted, width=w, color=RED, label="Planted Defect (75/100 FAIL)")
-    ax.set_xticks(xr)
-    ax.set_xticklabels(cats_r, fontsize=6.3)
-    ax.set_ylabel("Category Score")
-    ax.set_title("Noncompensatory Falsification Gate")
-    ax.legend(loc="upper right")
-    panel_label(ax, "C")
+    err_p1 = np.asarray(models["scale_degenerate_p1"]["param_rel_err_pct"], dtype=float)
+    err_p2 = np.asarray(models["identified_p2"]["param_rel_err_pct"], dtype=float)
+    w = 0.36
+    ax.bar(xp - w / 2, err_p1, width=w, color=RED, label="Single-cond. (ridge)")
+    ax.bar(xp + w / 2, err_p2, width=w, color=GREEN, label="Multi-cond. (ident.)")
+    ax.set_yscale("log")
+    ax.set_ylim(0.01, 65.0)
+    ax.set_xticks(xp)
+    ax.set_xticklabels(plabels, fontsize=7.0)
+    ax.set_ylabel("Recovery Error (%)")
+    ax.set_title("Inverse Recovery Error", pad=7)
+    ax.legend(loc="upper right", fontsize=5.6)
+    panel_label(ax, "D", x=-0.16, y=1.06)
 
-    # D: Deterministic Gates vs Semantic Review Complementarity
+    # E: Held-Out Stimulation & Held-Out Electrode LFP Prediction
     ax = axes[1, 1]
     style_ax(ax, grid=True)
-    dims = ["Pinned\nRecords", "Public\nExports", "Phase 1\nFiles", "Foundational\nSuite"]
-    counts = [303, 209, 2782, 13]
-    ax.bar(dims, counts, color=[BLUE, CYAN, GOLD, GREEN], width=0.55)
+    t_ms = np.asarray(prof["t_ms"], dtype=float)
+    y_ht = np.asarray(prof["heldout_true_trace"], dtype=float) * 1e3
+    y_p2 = np.asarray(models["identified_p2"]["heldout_elec_pred"], dtype=float) * 1e3
+    y_p1 = np.asarray(models["scale_degenerate_p1"]["heldout_elec_pred"], dtype=float) * 1e3
+    y_ne = np.asarray(models["ephaptic_ablated_p2"]["heldout_elec_pred"], dtype=float) * 1e3
+    ax.plot(t_ms, y_ht, "-", color="black", lw=1.6, label="Ground truth")
+    ax.plot(t_ms, y_p2, "--", color=GREEN, lw=1.3, label="Identified")
+    ax.plot(t_ms, y_p1, ":", color=RED, lw=1.2, label="Scale-degen.")
+    ax.plot(t_ms, y_ne, "-.", color=ORANGE, lw=1.1, label=r"No ephaptic ($\alpha=0$)")
+    ax.set_ylim(-5.5, 24.5)
+    ax.set_xlabel("Time (ms)")
+    ax.set_ylabel(r"Held-Out LFP ($\mu$V proxy)")
+    ax.set_title("Held-Out Stim. & Contact", pad=7)
+    ax.legend(loc="upper left", fontsize=5.3)
+    panel_label(ax, "E", x=-0.16, y=1.06)
+
+    # F: Mechanistic Discrimination (Training vs Held-Out NRMSE)
+    ax = axes[1, 2]
+    style_ax(ax, grid=True)
+    m_keys = ["identified_p2", "scale_degenerate_p1", "ephaptic_ablated_p2", "isopotential_reduction"]
+    m_names = ["Ident.\n(P2)", "Degen.\n(P1)", r"No Eph." + "\n" + r"($\alpha=0$)", "Isopot.\n" + r"($g_c=10^4$)"]
+    tr_nrmse = [models[k]["train_base_nrmse"] for k in m_keys]
+    ho_nrmse = [models[k]["heldout_stim_heldout_elec_nrmse"] for k in m_keys]
+    xm = np.arange(len(m_keys))
+    ax.bar(xm - w / 2, tr_nrmse, width=w, color=BLUE, label="Train Base NRMSE")
+    ax.bar(xm + w / 2, ho_nrmse, width=w, color=PURPLE, label="Held-Out NRMSE")
     ax.set_yscale("log")
-    for idx, val in enumerate(counts):
-        ax.text(idx, val * 1.18, str(val), ha="center", va="bottom", fontsize=7.0)
-    ax.set_ylim(5, 8000)
-    ax.set_ylabel("Verified Artifacts / Checks")
-    ax.set_title("Repo-Wide Deterministic Gates")
-    ax.tick_params(axis="x", labelsize=6.5)
-    panel_label(ax, "D")
+    ax.set_xticks(xm)
+    ax.set_xticklabels(m_names, fontsize=6.0)
+    ax.set_ylim(2e-4, 2.0)
+    ax.set_ylabel("NRMSE (log scale)")
+    ax.set_title("Mechanistic Discrimination", pad=7)
+    ax.legend(loc="upper left", fontsize=5.5)
+    panel_label(ax, "F", x=-0.16, y=1.06)
 
     return save_fig(fig, out_dir / "fig12.pdf")
 

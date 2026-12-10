@@ -243,6 +243,16 @@ def experimental_poisson_1d(
 
     is_traced = isinstance(residual, jax.core.Tracer)
     residual_norm = None if is_traced else float(jnp.linalg.norm(residual))
+    b_norm = None if is_traced else float(jnp.linalg.norm(b))
+    if is_traced:
+        relative_residual_norm = None
+        compatibility_residual = None
+    else:
+        if b_norm == 0.0:
+            relative_residual_norm = 0.0 if residual_norm == 0.0 else None
+        else:
+            relative_residual_norm = residual_norm / b_norm
+        compatibility_residual = float(jnp.abs(jnp.sum(sources_jnp)) * dx)
 
     manifest = {
         "claim_level": "computational_scaffold",
@@ -255,6 +265,8 @@ def experimental_poisson_1d(
         "boundary_condition": boundary,
         "gauge_choice": gauge,
         "residual_norm": residual_norm,
+        "relative_residual_norm": relative_residual_norm,
+        "compatibility_residual": compatibility_residual,
         "convergence_status": (
             "traced"
             if residual_norm is None

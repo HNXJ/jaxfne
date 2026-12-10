@@ -117,3 +117,42 @@ def test_poisson_1d_grad_wrt_dx():
         eps = 1e-7
         g_fd = (float(loss_fn(dx0 + eps)) - float(loss_fn(dx0 - eps))) / (2.0 * eps)
         np.testing.assert_allclose(g_ad, g_fd, rtol=1e-6, atol=1e-8)
+
+
+def test_poisson_1d_manifest_relative_and_compatibility_diagnostics():
+    import json
+    import jax
+    import numpy as np
+    from jaxfne.fields.solvers import experimental_poisson_1d, poisson_manifest_provenance
+
+    # 1. Balanced nonzero source
+    src_bal = jnp.array([1.0, -1.0, 0.5, -0.5, 0.0])
+    phi_bal, _, m_bal = experimental_poisson_1d(src_bal, 0.3, 0.1, precision="float32")
+    assert m_bal["convergence_status"] == "converged"
+    assert m_bal["relative_residual_norm"] < 1e-5
+    assert m_bal["compatibility_residual"] < 1e-12
+    json.dumps(m_bal, allow_nan=False)
+    assert poisson_manifest_provenance(m_bal, phi_bal) == "VERIFIED"
+
+    # 2. Zero source: explicitly defined 0.0 relative residual & compatibility residual
+    phi_zero, _, m_zero = experimental_poisson_1d(jnp.zeros(5), 0.3, 0.1, precision="float32")
+    assert m_zero["residual_norm"] == 0.0
+    assert m_zero["relative_residual_norm"] == 0.0
+    assert m_zero["compatibility_residual"] == 0.0
+    json.dumps(m_zero, allow_nan=False)
+    assert poisson_manifest_provenance(m_zero, phi_zero) == "VERIFIED"
+
+    # 3. Unbalanced monopole: compatibility_residual == |sum s_i| * dx and convergence failed
+    src_mono = jnp.array([1.0, 0.0, 0.0, 0.0, 0.0])
+    _, _, m_mono = experimental_poisson_1d(src_mono, 0.3, 0.1, precision="float32")
+    assert m_mono["convergence_status"] == "failed"
+    np.testing.assert_allclose(m_mono["compatibility_residual"], 0.1, rtol=1e-6, atol=1e-8)
+
+    # 4. Traced execution: both fields are None without TracerArrayConversionError
+    @jax.jit
+    def _traced_manifest(s):
+        _, _, m = experimental_poisson_1d(s, 0.3, 0.1, precision="float32")
+        return m["relative_residual_norm"], m["compatibility_residual"]
+
+    rel_traced, comp_traced = _traced_manifest(src_bal)
+    assert rel_traced is None and comp_traced is None
