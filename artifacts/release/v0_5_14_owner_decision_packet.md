@@ -24,7 +24,7 @@ All gates ran in an isolated shared clone (`/home/hamm/.cache/claude-tmp/_clone_
 | Live CUDA GPU pytest (`test_gpu_qualification_g1_g3.py`, `test_emitters_hh.py`, `test_solvers.py`, `test_flagship_closed_loop.py`) | NVIDIA RTX A4000 (`jax 0.10.2` CUDA 12) | **PASS** (`rc=0`, 191.71s at `36bfe571`) | `52 passed, 0 failed` (including non-vacuous `F1a` with `column_height_mm=1000.0` + `max\|csd\|>1.0`) |
 | `scripts/replications/run_foundational_suite.py --all --no-traces` | NVIDIA RTX A4000 CUDA GPU (11 JAX) + CPU NumPy (R07, R09) | **PASS** (`rc=0`) | `13/13` `100/100 CONFIRMED_STABLE` (`R01` 4.39s, `R02` 8.61s, `R03` 1.88s, `R04` 3.89s, `R05` 3.38s, `R06` 19.20s, `R07` 2.13s, `R08` 12.84s, `R09` 8.97s, `R10` 2.18s, `R11` 6.05s, `R12` 12.94s, `R13` 3.01s) |
 | `scripts/check_record_integrity.py --check` | Static repo audit | **PASS** | `records=303 pinned=303 violations=0 moves=0` |
-| `scripts/check_tree_size.py --check` | Static repo audit | **PASS** | `files=2848 total=64076909 budget=96400000 over_cap=5 violations=0` (`36bfe571`; `64,075,890` B at `b0d3875a`) |
+| `scripts/check_tree_size.py --check` | Static repo audit | **PASS** | `files=2848 total=64095836 budget=96400000 over_cap=5 violations=0` (`36bfe571`; `64,075,890` B at `b0d3875a`) |
 | `scripts/check_replications.py --check` | Static repo audit | **PASS** | `findings=28 known=28 unlisted=0 stale=0` |
 | `scripts/generate_errors_index.py --check` | Static repo audit | **PASS** | `2807 raise sites in 124 modules` |
 | `ruff check jaxfne/` + `ruff check scripts/ tests/ examples/ --select E711,E712,E721,E722,F601,F632,F811,F821,F823,F402,F401,F841,E741,E402` | Static lint gate | **PASS** | `All checks passed!` |
