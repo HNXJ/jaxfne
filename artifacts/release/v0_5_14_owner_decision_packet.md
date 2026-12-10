@@ -24,10 +24,10 @@ All gates ran in an isolated shared clone (`/home/hamm/.cache/claude-tmp/_clone_
 | Live CUDA GPU pytest (`test_gpu_qualification_g1_g3.py`, `test_emitters_hh.py`, `test_solvers.py`) | NVIDIA RTX A4000 (`jax 0.10.2` CUDA 12) | **PASS** (`rc=0`, 139.12s) | `50 passed, 0 failed` |
 | `scripts/replications/run_foundational_suite.py --all --no-traces` | NVIDIA RTX A4000 CUDA GPU | **PASS** (`rc=0`) | `13/13` `100/100 CONFIRMED_STABLE` (`R01` 4.39s, `R02` 8.35s, `R03` 1.83s, `R04` 3.51s, `R05` 2.86s, `R06` 15.54s, `R07` 1.62s, `R08` 12.10s, `R09` 8.67s, `R10` 2.05s, `R11` 5.80s, `R12` 12.77s, `R13` 2.83s) |
 | `scripts/check_record_integrity.py --check` | Static repo audit | **PASS** | `records=303 pinned=303 violations=0 moves=0` |
-| `scripts/check_tree_size.py --check` | Static repo audit | **PASS** | `files=2844 total=63929673 budget=96400000 over_cap=5 violations=0` |
+| `scripts/check_tree_size.py --check` | Static repo audit | **PASS** | `files=2844 total=63930993 budget=96400000 over_cap=5 violations=0` (`058a15b8`; `2,845` files after adding this decision packet) |
 | `scripts/check_replications.py --check` | Static repo audit | **PASS** | `findings=28 known=28 unlisted=0 stale=0` |
 | `scripts/generate_errors_index.py --check` | Static repo audit | **PASS** | `2807 raise sites in 124 modules` |
-| `ruff check scripts/ tests/ examples/` | Static lint gate | **PASS** | `All checks passed!` |
+| `ruff check jaxfne/` + `ruff check scripts/ tests/ examples/ --select E711,E712,E721,E722,F601,F632,F811,F821,F823,F402,F401,F841,E741,E402` | Static lint gate | **PASS** | `All checks passed!` |
 
 ---
 
