@@ -1,0 +1,2706 @@
+{
+  "schema": "jaxfne-foundational-replications/1",
+  "git_sha": "877246a7",
+  "total_papers": 13,
+  "confirmed_stable_count": 13,
+  "papers": [
+    {
+      "paper_id": "R01",
+      "title": "Hodgkin & Huxley (1952) \u2014 Conductance-based membrane dynamics",
+      "citation": "Hodgkin AL, Huxley AF (1952) J Physiol 117(4):500-544",
+      "question": "Does the canonical HH sodium/potassium/leak system reproduce action potential waveform, refractory/threshold separation, and monotonic f-I curve?",
+      "equations": "C_m dV/dt = I_ext - g_Na m^3 h (V-E_Na) - g_K n^4 (V-E_K) - g_L (V-E_L)",
+      "parameters": {
+        "gNa_mS_cm2": 120.0,
+        "gK_mS_cm2": 36.0,
+        "gL_mS_cm2": 0.3,
+        "Cm_uF_cm2": 1.0,
+        "dt_ms": 0.025
+      },
+      "units": {
+        "V": "mV",
+        "I_ext": "uA/cm^2",
+        "g": "mS/cm^2",
+        "t": "ms"
+      },
+      "jaxfne_operators": [
+        "make_hh_params",
+        "simulate_hh"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R01]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32/float64",
+      "seeds": [
+        0
+      ],
+      "wall_s": 4.5347,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "hh_api_dispatch",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical simulate_hh + make_hh_params",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "dt_refinement_monotonic",
+              "passed": true,
+              "measured": [
+                0.1690521240234375,
+                0.071014404296875,
+                0.0234375
+              ],
+              "criterion": "err(0.05) > err(0.025) > err(0.0125) & < 2 mV",
+              "unit": "mV",
+              "kind": ""
+            },
+            {
+              "name": "float32_vs_float64_parity",
+              "passed": true,
+              "measured": 0.010069521006713433,
+              "criterion": "< 0.5 mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 4,
+          "n_passed": 4,
+          "checks": [
+            {
+              "name": "ap_peak_mV",
+              "passed": true,
+              "measured": 44.37260818481445,
+              "criterion": "> 25.0 mV",
+              "unit": "mV",
+              "kind": ""
+            },
+            {
+              "name": "ahp_trough_mV",
+              "passed": true,
+              "measured": -75.15127563476562,
+              "criterion": "< -75.0 mV",
+              "unit": "mV",
+              "kind": ""
+            },
+            {
+              "name": "threshold_separation",
+              "passed": true,
+              "measured": [
+                0,
+                4
+              ],
+              "criterion": "sub=0, supra>=1",
+              "unit": "spikes",
+              "kind": ""
+            },
+            {
+              "name": "fi_monotonic",
+              "passed": true,
+              "measured": [
+                10.0,
+                10.0,
+                70.0,
+                90.0,
+                110.0
+              ],
+              "criterion": "non-decreasing & driven > 0",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_suprathreshold_ap",
+              "passed": true,
+              "measured": 4,
+              "criterion": ">= 1 spike",
+              "unit": "spikes",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_gNa_zero_abolishes_ap",
+              "passed": true,
+              "measured": [
+                0,
+                -48.10614013671875
+              ],
+              "criterion": "0 spikes & peak < 0 mV",
+              "unit": "spikes",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_zero_drive_rest",
+              "passed": true,
+              "measured": [
+                0,
+                -64.97757720947266
+              ],
+              "criterion": "0 spikes & V_end in (-75, -60)",
+              "unit": "mV",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "ap_peak_mV": 44.37260818481445,
+        "ap_trough_mV": -75.15127563476562,
+        "rates_hz": [
+          10.0,
+          10.0,
+          70.0,
+          90.0,
+          110.0
+        ],
+        "dt_errs_mV": [
+          0.1690521240234375,
+          0.071014404296875,
+          0.0234375
+        ]
+      }
+    },
+    {
+      "paper_id": "R02",
+      "title": "Rall (1959) \u2014 Dendritic cable theory and 3/2-power equivalent cylinder",
+      "citation": "Rall W (1959) Exp Neurol 1(5):491-527",
+      "question": "Does the multi-compartment Hines solver reproduce steady-state cable attenuation and Rall's 3/2-power equivalent-cylinder law?",
+      "equations": "lambda^2 d^2V/dx^2 = tau_m dV/dt + (V - E_L);  d_p^(3/2) = d_1^(3/2) + d_2^(3/2)",
+      "parameters": {
+        "ra_ohmcm": 150.0,
+        "gL_mS_cm2": 0.3,
+        "L_um": 1000.0,
+        "r_um": 2.0
+      },
+      "units": {
+        "V": "mV",
+        "L": "um",
+        "Ra": "ohm*cm",
+        "I": "nA"
+      },
+      "jaxfne_operators": [
+        "HHMorphology",
+        "simulate_hh (Hines O(N*C))"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R02]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float64",
+      "seeds": [
+        0
+      ],
+      "wall_s": 8.5822,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "rall_geometry_loaded",
+              "passed": true,
+              "measured": true,
+              "criterion": "HHMorphology tree + equivalent cylinder",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "spatial_refinement_C10_20_40",
+              "passed": true,
+              "measured": [
+                0.0009517731482048819,
+                0.00023346137824054036,
+                5.776639891907909e-05
+              ],
+              "criterion": "monotonic drop & C=40 < 1%",
+              "unit": "rel",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "cable_attenuation_C20",
+              "passed": true,
+              "measured": 0.00023346137824054036,
+              "criterion": "< 2% max error vs cosh",
+              "unit": "rel",
+              "kind": ""
+            },
+            {
+              "name": "rall_32_power_equivalence",
+              "passed": true,
+              "measured": 0.004002810135728198,
+              "criterion": "< 2% soma V mismatch",
+              "unit": "rel",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_equivalent_cylinder",
+              "passed": true,
+              "measured": 0.004002810135728198,
+              "criterion": "< 2%",
+              "unit": "rel",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_broken_32_ratio_diverges",
+              "passed": true,
+              "measured": 0.4186094524956512,
+              "criterion": "> 10% mismatch",
+              "unit": "rel",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_low_ra_isopotential",
+              "passed": true,
+              "measured": 0.9979036948879775,
+              "criterion": "V_tip/V_soma > 0.99",
+              "unit": "ratio",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "spatial_errs": [
+          0.0009517731482048819,
+          0.00023346137824054036,
+          5.776639891907909e-05
+        ],
+        "rall_32_rel_err": 0.004002810135728198,
+        "bad_rel_err": 0.4186094524956512
+      }
+    },
+    {
+      "paper_id": "R03",
+      "title": "Brette & Gerstner (2005) \u2014 AdEx adaptation and compartmental reduction",
+      "citation": "Brette R, Gerstner W (2005) J Neurophysiol 94(5):3637-3642",
+      "question": "Does AdEx reproduce spike-frequency adaptation, subthreshold dt convergence, and exact matched 1-comp/2-comp reduction?",
+      "equations": "C dV/dt = -g_L(V-E_L) + g_L Delta_T exp((V-V_T)/Delta_T) - w + I;  tau_w dw/dt = a(V-E_L) - w",
+      "parameters": {
+        "a_nS": 4.0,
+        "b_pA": 80.0,
+        "tau_w_ms": 144.0,
+        "I_drive_pA": 500.0
+      },
+      "units": {
+        "V": "mV",
+        "I": "pA",
+        "g": "nS",
+        "t": "ms"
+      },
+      "jaxfne_operators": [
+        "make_adex_params",
+        "simulate_adex",
+        "make_adex2comp_matched_params",
+        "simulate_adex2comp"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R03]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32/float64",
+      "seeds": [
+        0
+      ],
+      "wall_s": 1.9804,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "adex_1comp_2comp_apis",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical simulate_adex + simulate_adex2comp",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "subthreshold_dt_convergence",
+              "passed": true,
+              "measured": [
+                0.008499780466522111,
+                0.003614962168121849,
+                0.001183866931633304
+              ],
+              "criterion": "err(0.2) > err(0.1) > err(0.05) & < 0.05 mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "spike_frequency_adaptation",
+              "passed": true,
+              "measured": 2.12807881773399,
+              "criterion": "ISI_last/ISI_first > 1.5",
+              "unit": "ratio",
+              "kind": ""
+            },
+            {
+              "name": "matched_2comp_reduction",
+              "passed": true,
+              "measured": 1.250284061882212e-05,
+              "criterion": "max |V_1c - V_2c| < 1e-4 mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_adapting_isi_growth",
+              "passed": true,
+              "measured": 2.12807881773399,
+              "criterion": "> 1.5",
+              "unit": "ratio",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_zero_ab_no_adaptation",
+              "passed": true,
+              "measured": 1.0,
+              "criterion": "|ratio - 1| < 0.05",
+              "unit": "ratio",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_subthreshold_silent",
+              "passed": true,
+              "measured": [
+                0,
+                -61.322608947753906
+              ],
+              "criterion": "0 spikes & V_end < -50 mV",
+              "unit": "mV",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "adapt_ratio": 2.12807881773399,
+        "adapt_ratio_na": 1.0,
+        "red_diff_mV": 1.250284061882212e-05,
+        "dt_errs_mV": [
+          0.008499780466522111,
+          0.003614962168121849,
+          0.001183866931633304
+        ]
+      }
+    },
+    {
+      "paper_id": "R04",
+      "title": "Izhikevich (2003) \u2014 Cortical firing classes and 1,000-cell E/I network",
+      "citation": "Izhikevich EM (2003) IEEE Trans Neural Netw 14(6):1569-1572",
+      "question": "Does the reduced quadratic model reproduce canonical cortical firing classes and balanced asynchronous/gamma E/I network activity?",
+      "equations": "dv/dt = 0.04 v^2 + 5 v + 140 - u + I;  du/dt = a(bv - u);  if v >= 30: v <- c, u <- u + d",
+      "parameters": {
+        "N_e": 800,
+        "N_i": 200,
+        "dt_ms": 0.5,
+        "classes": [
+          "RS",
+          "IB",
+          "CH",
+          "FS",
+          "LTS"
+        ]
+      },
+      "units": {
+        "v": "mV",
+        "t": "ms",
+        "rate": "Hz"
+      },
+      "jaxfne_operators": [
+        "IzhikevichParams",
+        "EdgeList",
+        "simulate_edge_recurrent_izhikevich"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R04]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "wall_s": 3.5533,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "izhikevich_params_and_edges",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical IzhikevichParams + EdgeList",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "rs_first_spike_dt_stability",
+              "passed": true,
+              "measured": [
+                4.5,
+                4.0,
+                3.875
+              ],
+              "criterion": "first spike converges across dt=0.5/0.25/0.125",
+              "unit": "ms",
+              "kind": ""
+            },
+            {
+              "name": "multiseed_network_stability",
+              "passed": true,
+              "measured": [
+                5.9906250000000005,
+                5.65625,
+                6.0562499999999995
+              ],
+              "criterion": "seed spread < 5 Hz",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "fig2_firing_classes",
+              "passed": true,
+              "measured": {
+                "RS": 7,
+                "IB": 11,
+                "CH": 28,
+                "FS": 34,
+                "LTS": 24
+              },
+              "criterion": "CH > RS spikes & FS < RS adaptation",
+              "unit": "",
+              "kind": ""
+            },
+            {
+              "name": "fig3_balanced_ei_rates",
+              "passed": true,
+              "measured": [
+                [
+                  5.9906250000000005,
+                  9.737499999999999
+                ],
+                [
+                  5.65625,
+                  9.2
+                ],
+                [
+                  6.0562499999999995,
+                  9.6125
+                ]
+              ],
+              "criterion": "1 <= E <= 25 Hz & I > E across 3 seeds",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_balanced_network",
+              "passed": true,
+              "measured": 5.9906250000000005,
+              "criterion": "1 <= E <= 25 Hz",
+              "unit": "Hz",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_zero_inhibition_runaway",
+              "passed": true,
+              "measured": [
+                5.9906250000000005,
+                116.359375
+              ],
+              "criterion": "E_no_inh > 2 * E_base",
+              "unit": "Hz",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_zero_drive_silent",
+              "passed": true,
+              "measured": [
+                0.0,
+                0.0
+              ],
+              "criterion": "0 Hz at zero drive",
+              "unit": "Hz",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.19374999999999876,
+              "criterion": "|diff| < 0.25 Hz (GPU float32 atomic sum)",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "spk_counts": {
+          "RS": 7,
+          "IB": 11,
+          "CH": 28,
+          "FS": 34,
+          "LTS": 24
+        },
+        "e_rates": [
+          5.9906250000000005,
+          5.65625,
+          6.0562499999999995
+        ],
+        "i_rates": [
+          9.737499999999999,
+          9.2,
+          9.6125
+        ],
+        "e_no_inh": 116.359375
+      }
+    },
+    {
+      "paper_id": "R05",
+      "title": "Vogels et al. (2011) \u2014 Inhibitory STDP E/I balance",
+      "citation": "Vogels TP, Sprekeler H, Zenke F, Clopath C, Gerstner W (2011) Science 334(6062):1569-1573",
+      "question": "Does inhibitory STDP potentiate I->E synapses to suppress runaway excitation and stabilize firing near rho_0?",
+      "equations": "dw/dt = eta * (A_post - 2 rho_0 tau) S_pre + eta * A_pre S_post",
+      "parameters": {
+        "N_e": 40,
+        "N_i": 10,
+        "eta": 0.02,
+        "rho0_hz": 3.0,
+        "tau_ms": 20.0
+      },
+      "units": {
+        "w": "nS",
+        "rate": "Hz",
+        "t": "ms"
+      },
+      "jaxfne_operators": [
+        "istdp_vogels2011",
+        "istdp_plasticity_mask",
+        "simulate_adex_hdp_registered"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R05]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "wall_s": 2.3454,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "istdp_rule_registered",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical istdp_vogels2011 via HDP kernel",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "multiseed_homeostasis",
+              "passed": true,
+              "measured": [
+                4.5,
+                4.5,
+                4.5
+              ],
+              "criterion": "drop ratio > 2.5x across 3 seeds",
+              "unit": "ratio",
+              "kind": ""
+            },
+            {
+              "name": "dt_halving_stability",
+              "passed": true,
+              "measured": [
+                18.0,
+                4.0
+              ],
+              "criterion": "dt=0.25 suppresses rate < 0.5*early",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "rate_suppression_drop",
+              "passed": true,
+              "measured": [
+                4.5,
+                4.5,
+                4.5
+              ],
+              "criterion": "early/late > 2.5x",
+              "unit": "ratio",
+              "kind": ""
+            },
+            {
+              "name": "ie_weight_potentiation",
+              "passed": true,
+              "measured": [
+                10.256994520768606,
+                10.307213406157294,
+                10.231407153138411
+              ],
+              "criterion": "w_final > 1.5 * w_init",
+              "unit": "ratio",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_plastic_stabilizes",
+              "passed": true,
+              "measured": [
+                18.0,
+                4.0
+              ],
+              "criterion": "late < 0.4 * early",
+              "unit": "Hz",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_eta_zero_stays_high",
+              "passed": true,
+              "measured": [
+                4.0,
+                14.0
+              ],
+              "criterion": "frozen > 2.5 * plastic",
+              "unit": "Hz",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_zero_drive_zero_drift",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "0 Hz & |dw| < 1e-6",
+              "unit": "nS",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "|diff| == 0.0",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "r_earlies": [
+          18.0,
+          18.0,
+          18.0
+        ],
+        "r_lates": [
+          4.0,
+          4.0,
+          4.0
+        ],
+        "r_late_frozen": 14.0
+      }
+    },
+    {
+      "paper_id": "R06",
+      "title": "Brunel (2000) \u2014 Sparse LIF network dynamical regimes (Fig. 8)",
+      "citation": "Brunel N (2000) J Comput Neurosci 8(3):183-208",
+      "question": "Does the sparse delayed LIF network reproduce SR, SI-fast, AI, and SI-slow dynamical regimes across (g, eta)?",
+      "equations": "tau_m dV/dt = -V + R I_syn(t - D) + R I_ext",
+      "parameters": {
+        "N": 1000,
+        "C_E": 80,
+        "C_I": 20,
+        "tau_m_ms": 20.0,
+        "V_th_mV": 20.0,
+        "delay_ms": 1.5
+      },
+      "units": {
+        "V": "mV",
+        "t": "ms",
+        "rate": "Hz",
+        "f_pk": "Hz"
+      },
+      "jaxfne_operators": [
+        "lif_network_params_from_labels",
+        "simulate_lif_edge"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R06]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32/float64",
+      "seeds": [
+        4,
+        5,
+        6
+      ],
+      "wall_s": 20.3543,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "lif_edge_kernel",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical simulate_lif_edge with axonal delay",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 2,
+          "n_passed": 2,
+          "checks": [
+            {
+              "name": "ai_dt_halving_stability",
+              "passed": true,
+              "measured": [
+                35.51375,
+                34.6375
+              ],
+              "criterion": "dt=0.05 within 25% of dt=0.1",
+              "unit": "rel",
+              "kind": ""
+            },
+            {
+              "name": "ai_float32_vs_float64",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "< 5% rel diff",
+              "unit": "rel",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 4,
+          "n_passed": 4,
+          "checks": [
+            {
+              "name": "regime_SR",
+              "passed": true,
+              "measured": [
+                [
+                  448.83625,
+                  392.5,
+                  827.1888246063838,
+                  0.11313975128252693
+                ],
+                [
+                  444.67875,
+                  400.0,
+                  1110.9827028165348,
+                  0.12920087643473438
+                ],
+                [
+                  448.795,
+                  400.0,
+                  534.3631514427823,
+                  0.11441627093068064
+                ]
+              ],
+              "criterion": "rate > 100 Hz across 3 seeds",
+              "unit": "Hz",
+              "kind": ""
+            },
+            {
+              "name": "regime_SI_fast",
+              "passed": true,
+              "measured": [
+                [
+                  43.07375,
+                  121.25,
+                  46.86764640589416,
+                  0.3942094744352349
+                ],
+                [
+                  42.61125,
+                  110.0,
+                  52.80755238003688,
+                  0.40041914974679066
+                ],
+                [
+                  42.755,
+                  116.25,
+                  70.07698950782431,
+                  0.4067516080719918
+                ]
+              ],
+              "criterion": "f_pk > 100 Hz & CV > 0.3",
+              "unit": "Hz",
+              "kind": ""
+            },
+            {
+              "name": "regime_AI",
+              "passed": true,
+              "measured": [
+                [
+                  35.51375,
+                  80.0,
+                  55.807836506605625,
+                  0.3894724489646345
+                ],
+                [
+                  35.07625,
+                  75.0,
+                  81.72055619652527,
+                  0.39180416865663176
+                ],
+                [
+                  35.2425,
+                  42.5,
+                  116.45307873975172,
+                  0.386449080220232
+                ]
+              ],
+              "criterion": "15 < rate < 80 Hz & CV > 0.25",
+              "unit": "Hz",
+              "kind": ""
+            },
+            {
+              "name": "regime_SI_slow",
+              "passed": true,
+              "measured": [
+                [
+                  2.4275,
+                  5.0,
+                  34.23567564183762,
+                  0.0
+                ],
+                [
+                  3.045,
+                  11.25,
+                  37.51654993365727,
+                  0.757867343135092
+                ],
+                [
+                  1.85,
+                  8.75,
+                  22.38079803715114,
+                  0.0
+                ]
+              ],
+              "criterion": "rate < 20 Hz & 5 <= f_pk <= 60 Hz",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_four_regimes_separated",
+              "passed": true,
+              "measured": true,
+              "criterion": "all 4 regimes pass",
+              "unit": "",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_g_zero_runaway",
+              "passed": true,
+              "measured": 500.0,
+              "criterion": "g=0 rate > 150 Hz",
+              "unit": "Hz",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_subthreshold_silent",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "eta=0.3 rate < 0.5 Hz",
+              "unit": "Hz",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "|diff| == 0.0",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "res_pts": {
+          "SR": [
+            448.83625,
+            392.5,
+            827.1888246063838,
+            0.11313975128252693
+          ],
+          "SI_fast": [
+            43.07375,
+            121.25,
+            46.86764640589416,
+            0.3942094744352349
+          ],
+          "AI": [
+            35.51375,
+            80.0,
+            55.807836506605625,
+            0.3894724489646345
+          ],
+          "SI_slow": [
+            2.4275,
+            5.0,
+            34.23567564183762,
+            0.0
+          ]
+        },
+        "r_no_inh": 500.0,
+        "r_sub": 0.0
+      }
+    },
+    {
+      "paper_id": "R07",
+      "title": "Wilson & Cowan (1972) \u2014 Population fixed points, hysteresis & limit cycles",
+      "citation": "Wilson HR, Cowan JD (1972) Biophys J 12(1):1-24",
+      "question": "Does the canonical rate emitter reproduce monostable fixed points, bistable hysteresis, and Hopf limit-cycle oscillations?",
+      "equations": "tau_E dE/dt = -E + S(w_EE E - w_EI I + P_E);  tau_I dI/dt = -I + S(w_IE E - w_II I + P_I)",
+      "parameters": {
+        "tau_E_ms": 10.0,
+        "tau_I_ms": 20.0,
+        "theta": 4.0,
+        "gain": 1.0
+      },
+      "units": {
+        "r": "norm",
+        "t": "ms",
+        "f": "Hz"
+      },
+      "jaxfne_operators": [
+        "make_rate_params",
+        "simulate_rate_edge"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R07]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32",
+      "seeds": [
+        0
+      ],
+      "wall_s": 1.1826,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "rate_edge_sigmoid",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical simulate_rate_edge nonlin='sigmoid'",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "dt_refinement_monotonic",
+              "passed": true,
+              "measured": [
+                0.013673980579789191,
+                0.006968771805799356,
+                0.0025516036293182776
+              ],
+              "criterion": "err(0.5) > err(0.25) > err(0.125) & < 1e-2",
+              "unit": "norm",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "monostable_fixed_point",
+              "passed": true,
+              "measured": 2.6645352591003757e-15,
+              "criterion": "fixed-point residual < 1e-3",
+              "unit": "norm",
+              "kind": ""
+            },
+            {
+              "name": "bistable_hysteresis_gap",
+              "passed": true,
+              "measured": 1.9986513460302202,
+              "criterion": "max |down - up| > 0.3",
+              "unit": "norm",
+              "kind": ""
+            },
+            {
+              "name": "hopf_limit_cycle",
+              "passed": true,
+              "measured": [
+                1.7399183438960883,
+                6.0
+              ],
+              "criterion": "amp > 0.1 & f in (5, 60) Hz",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_coupled_limit_cycle",
+              "passed": true,
+              "measured": 1.7399183438960883,
+              "criterion": "amp > 0.1",
+              "unit": "norm",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_wei_zero_kills_oscillation",
+              "passed": true,
+              "measured": 6.536260421796669e-11,
+              "criterion": "amp < 1e-3",
+              "unit": "norm",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_negative_drive_rest",
+              "passed": true,
+              "measured": 0.00020127103685010746,
+              "criterion": "r_end < 0.05",
+              "unit": "norm",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "norm",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "fp_res": 2.6645352591003757e-15,
+        "hyst_gap": 1.9986513460302202,
+        "lc_amp": 1.7399183438960883,
+        "f_lc_hz": 6.0
+      }
+    },
+    {
+      "paper_id": "R08",
+      "title": "Jansen & Rit (1995) \u2014 Neural mass alpha & spike-wave bifurcations (Fig. 3)",
+      "citation": "Jansen BH, Rit VG (1995) Biol Cybern 73(4):357-366",
+      "question": "Does the RK4 Jansen-Rit column reproduce the Fig. 3 C-sweep regime sequence and frequency/level relationships?",
+      "equations": "y'' = H_e/tau_e S(...) - 2/tau_e y' - 1/tau_e^2 y  (three coupled second-order PSP blocks)",
+      "parameters": {
+        "C_sweep": [
+          68.0,
+          128.0,
+          135.0,
+          270.0,
+          675.0,
+          1350.0
+        ],
+        "dt_ms": 0.1,
+        "p_mean_Hz": 220.0,
+        "p_sd_Hz": 22.0
+      },
+      "units": {
+        "eeg_mV": "mV",
+        "t": "ms",
+        "f": "Hz"
+      },
+      "jaxfne_operators": [
+        "check_jansen_rit_params",
+        "simulate_jansen_rit"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R08]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32/float64",
+      "seeds": [
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "wall_s": 12.1666,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "jansen_rit_rk4_kernel",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical simulate_jansen_rit RK4",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "rk4_dt_convergence",
+              "passed": true,
+              "measured": [
+                0.00014600377909124163,
+                8.170321757372534e-06,
+                4.839862139949247e-07
+              ],
+              "criterion": "err(0.2) > err(0.1) > err(0.05) & < 1e-4 mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 4,
+          "n_passed": 4,
+          "checks": [
+            {
+              "name": "fig3_regime_sequence_5seeds",
+              "passed": true,
+              "measured": true,
+              "criterion": "noise,alpha,alpha,spike-wave,spike-wave,noise on 5/5 seeds",
+              "unit": "",
+              "kind": ""
+            },
+            {
+              "name": "osc_135_gt_128",
+              "passed": true,
+              "measured": [
+                0.853895016867481,
+                0.9655133074379173
+              ],
+              "criterion": "osc(135) > osc(128)",
+              "unit": "",
+              "kind": ""
+            },
+            {
+              "name": "freq_675_lt_270",
+              "passed": true,
+              "measured": [
+                5.0,
+                2.6666666666666665
+              ],
+              "criterion": "f(675) < f(270)",
+              "unit": "Hz",
+              "kind": ""
+            },
+            {
+              "name": "mean_eeg_135_band",
+              "passed": true,
+              "measured": [
+                7.558247375996908,
+                7.56354926551183,
+                7.606651168092092,
+                7.579811773681641,
+                7.575470771376292
+              ],
+              "criterion": "mean in [5, 10] mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_alpha_135",
+              "passed": true,
+              "measured": 7.558247375996908,
+              "criterion": "alpha in [5, 10] mV",
+              "unit": "mV",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_c_zero_no_oscillation",
+              "passed": true,
+              "measured": 0.16086418058558466,
+              "criterion": "C=1e-6 std < 0.25 mV",
+              "unit": "mV",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_deterministic_alpha_limit_cycle",
+              "passed": true,
+              "measured": [
+                11.0,
+                83606.70841055397
+              ],
+              "criterion": "8<=f<=13 Hz & excess > 10",
+              "unit": "Hz",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "osc_128": [
+          0.853895016867481,
+          0.8478013553736864,
+          0.8943741983277029,
+          0.5641539476624648,
+          0.8462163449030908
+        ],
+        "osc_135": [
+          0.9655133074379173,
+          0.9565460870178113,
+          0.9770187908590217,
+          0.9493235887192442,
+          0.9669152577146123
+        ],
+        "f_270": [
+          5.0,
+          5.0,
+          5.0,
+          5.0,
+          5.0
+        ],
+        "f_675": [
+          2.6666666666666665,
+          2.6666666666666665,
+          2.6666666666666665,
+          2.6666666666666665,
+          2.6666666666666665
+        ],
+        "rk4_errs": [
+          0.00014600377909124163,
+          8.170321757372534e-06,
+          4.839862139949247e-07
+        ]
+      }
+    },
+    {
+      "paper_id": "R09",
+      "title": "Mejias et al. (2016) \u2014 Laminar gamma/alpha separation & interlaminar coupling",
+      "citation": "Mejias JF, Murray JD, Kennedy H, Wang X-J (2016) Sci Adv 2(11):e1601335",
+      "question": "Does the 4-population laminar rate circuit separate supragranular gamma from infragranular alpha and reproduce interlaminar alpha injection and downward suppression?",
+      "equations": "tau_l dr_l/dt = -r_l + tanh(sum_m W_lm r_m + I_l + xi_l)",
+      "parameters": {
+        "tau_supra_ms": [
+          6.0,
+          15.0
+        ],
+        "tau_infra_ms": [
+          24.0,
+          60.0
+        ],
+        "dt_ms": 0.2
+      },
+      "units": {
+        "r": "norm",
+        "t": "ms",
+        "f": "Hz"
+      },
+      "jaxfne_operators": [
+        "make_rate_params",
+        "simulate_rate_edge"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R09]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float32",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "wall_s": 9.3184,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "laminar_rate_circuit",
+              "passed": true,
+              "measured": true,
+              "criterion": "4-pop L2/3 + L5/6 via simulate_rate_edge",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "dt_halving_freq_stability",
+              "passed": true,
+              "measured": [
+                40.800000000000004,
+                48.800000000000004,
+                48.800000000000004,
+                8.0,
+                8.0
+              ],
+              "criterion": "df_sup(0.05->0.025) <= df(0.1->0.05) & < 5 Hz",
+              "unit": "Hz",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "laminar_frequency_separation",
+              "passed": true,
+              "measured": [
+                [
+                  26.0,
+                  8.4
+                ],
+                [
+                  40.400000000000006,
+                  8.4
+                ],
+                [
+                  44.800000000000004,
+                  8.8
+                ]
+              ],
+              "criterion": "supra in [25,80] Hz & infra in [5,22] Hz",
+              "unit": "Hz",
+              "kind": ""
+            },
+            {
+              "name": "interlaminar_alpha_injection",
+              "passed": true,
+              "measured": [
+                [
+                  284.3960069143957,
+                  40.05512571589371
+                ],
+                [
+                  155.53852055088703,
+                  57.6956546437903
+                ],
+                [
+                  239.14935173278042,
+                  61.61413450307798
+                ]
+              ],
+              "criterion": "coupled L2/3 alpha > 2x isolated",
+              "unit": "",
+              "kind": ""
+            },
+            {
+              "name": "downward_suppression",
+              "passed": true,
+              "measured": [
+                0.2091391119208829,
+                0.05398036270894599
+              ],
+              "criterion": "high infra drive lowers L2/3 E rate",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_coupled_alpha_injection",
+              "passed": true,
+              "measured": 7.100115199527348,
+              "criterion": "> 2x",
+              "unit": "ratio",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_uncoupled_no_alpha_injection",
+              "passed": true,
+              "measured": 40.05512571589371,
+              "criterion": "< 0.5 * coupled",
+              "unit": "",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_isolated_intrinsic_bands",
+              "passed": true,
+              "measured": [
+                33.2,
+                7.6000000000000005
+              ],
+              "criterion": "isolated layers keep gamma & alpha",
+              "unit": "Hz",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "norm",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "f_sups": [
+          26.0,
+          40.400000000000006,
+          44.800000000000004
+        ],
+        "f_infs": [
+          8.4,
+          8.4,
+          8.8
+        ],
+        "alpha_coupled": [
+          284.3960069143957,
+          155.53852055088703,
+          239.14935173278042
+        ],
+        "alpha_iso": [
+          40.05512571589371,
+          57.6956546437903,
+          61.61413450307798
+        ]
+      }
+    },
+    {
+      "paper_id": "R10",
+      "title": "Holt & Koch (1999) \u2014 Line-source extracellular potentials from neuronal currents",
+      "citation": "Holt GR, Koch C (1999) J Comput Neurosci 6(2):169-184",
+      "question": "Do compartmental transmembrane currents conserve charge and generate exact line-source dipolar potentials?",
+      "equations": "sum_k I_m,k = 0;  phi(r) = (1 / 4 pi sigma) sum_k (I_k / L_k) ln((sqrt(h_k^2 + rho_k^2) - h_k) / ...)",
+      "parameters": {
+        "sigma_S_m": 0.3,
+        "tau_syn_ms": 2.0,
+        "rm_ohm_cm2": 20000.0
+      },
+      "units": {
+        "I_m": "nA",
+        "phi": "mV",
+        "sigma": "S/m",
+        "z": "um"
+      },
+      "jaxfne_operators": [
+        "profile_cell",
+        "passive_membrane_currents",
+        "line_source_matrix",
+        "line_source_lfp"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R10]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float64",
+      "seeds": [
+        0
+      ],
+      "wall_s": 2.1029,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "line_source_operators",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical line_source_matrix + line_source_lfp",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "segment_refinement_10_20_40",
+              "passed": true,
+              "measured": [
+                0.2688934385170373,
+                0.10807026955155838,
+                0.03670854287178387
+              ],
+              "criterion": "err(10) > err(20) > err(40) & < 5%",
+              "unit": "rel",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "charge_conservation",
+              "passed": true,
+              "measured": 1.201702582928621e-15,
+              "criterion": "max |sum I_m| < 1e-12",
+              "unit": "nA",
+              "kind": ""
+            },
+            {
+              "name": "dipolar_sign_reversal",
+              "passed": true,
+              "measured": [
+                -0.0016572856859828483,
+                6.108070954366435e-05
+              ],
+              "criterion": "opposite signs at soma vs apical",
+              "unit": "mV",
+              "kind": ""
+            },
+            {
+              "name": "far_field_dipole_decay",
+              "passed": true,
+              "measured": 4.069419500854462,
+              "criterion": "phi(2000)/phi(4000) ~ 4.0",
+              "unit": "ratio",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_dipolar_field",
+              "passed": true,
+              "measured": 0.005432863619376095,
+              "criterion": "nonzero dipolar field",
+              "unit": "mV",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_zero_input_zero_lfp",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "0 mV at 0 drive",
+              "unit": "mV",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_sigma_scaling_exact",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "phi(2*sigma) == 0.5 * phi(sigma)",
+              "unit": "mV",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "nA",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "net_current_max": 1.201702582928621e-15,
+        "far_ratio": 4.069419500854462,
+        "seg_errs": [
+          0.2688934385170373,
+          0.10807026955155838,
+          0.03670854287178387
+        ]
+      }
+    },
+    {
+      "paper_id": "R11",
+      "title": "Pettersen et al. (2006) \u2014 1D laminar Poisson forward/iCSD & O(N) solver",
+      "citation": "Pettersen KH, Devor A, Ulbert I, Dale AM, Einevoll GT (2006) J Neurosci Methods 154(1-2):116-133",
+      "question": "Does the O(N) telescopic 1D Poisson solver achieve second-order accuracy, layered flux continuity, and exact AD gradients?",
+      "equations": "-d/dz (sigma(z) dphi/dz) = C_m(z);  dphi/dz|_boundary = 0",
+      "parameters": {
+        "n_grid": [
+          41,
+          81,
+          161,
+          321
+        ],
+        "sigma_layers_S_m": [
+          0.2,
+          0.6
+        ]
+      },
+      "units": {
+        "phi": "mV",
+        "sigma": "S/m",
+        "z": "mm"
+      },
+      "jaxfne_operators": [
+        "experimental_poisson_1d",
+        "project_laminar_sources"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R11]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float64",
+      "seeds": [
+        0
+      ],
+      "wall_s": 5.4476,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "telescopic_poisson_1d",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical experimental_poisson_1d",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "second_order_grid_convergence",
+              "passed": true,
+              "measured": [
+                3.9017552180390407,
+                3.9504367667888385,
+                3.975108894718399
+              ],
+              "criterion": "~4x error drop per dx halving",
+              "unit": "ratio",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "n321_analytic_accuracy",
+              "passed": true,
+              "measured": 7.981882212182434e-06,
+              "criterion": "< 1e-4",
+              "unit": "mV",
+              "kind": ""
+            },
+            {
+              "name": "layered_sigma_converged",
+              "passed": true,
+              "measured": 4.262527137715025e-12,
+              "criterion": "convergence_status=='converged' & res < 1e-6",
+              "unit": "",
+              "kind": ""
+            },
+            {
+              "name": "jax_grad_adjoint_parity",
+              "passed": true,
+              "measured": 2.408813561179013e-10,
+              "criterion": "AD vs FD rel err < 1e-6",
+              "unit": "rel",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_balanced_dipole_converges",
+              "passed": true,
+              "measured": "converged",
+              "criterion": "converged",
+              "unit": "",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_unbalanced_monopole_fails_closed",
+              "passed": true,
+              "measured": "failed",
+              "criterion": "convergence_status == 'failed'",
+              "unit": "",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_laminar_probe_projection",
+              "passed": true,
+              "measured": [
+                5,
+                12
+              ],
+              "criterion": "finite (5, 12) CSD",
+              "unit": "",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| < 1e-3 mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "errs": [
+          0.0004890569999201899,
+          0.0001253428194724071,
+          3.172885097824096e-05,
+          7.981882212182434e-06
+        ],
+        "conv_ratios": [
+          3.9017552180390407,
+          3.9504367667888385,
+          3.975108894718399
+        ],
+        "grad_rel_err": 2.408813561179013e-10
+      }
+    },
+    {
+      "paper_id": "R12",
+      "title": "Lind\u00e9n et al. (2011) \u2014 Spatial reach of LFP vs synaptic correlation",
+      "citation": "Lind\u00e9n H, Tetzlaff T, Potjans TC, Pettersen KH, Gr\u00fcn S, Diesmann M, Einevoll GT (2011) Neuron 72(5):859-872",
+      "question": "Does correlated synaptic input expand LFP spatial reach and power scaling relative to uncorrelated populations?",
+      "equations": "P_LFP(R) = sum_q |F{sum_{i in q} phi_i(t)}|^2",
+      "parameters": {
+        "radii_um": [
+          50.0,
+          100.0,
+          200.0,
+          400.0,
+          800.0
+        ],
+        "coherence_radius_um": [
+          0.1,
+          1000.0
+        ],
+        "cell": "Hagen2016_L5E"
+      },
+      "units": {
+        "R": "um",
+        "P_LFP": "mV^2"
+      },
+      "jaxfne_operators": [
+        "hagen2016_cell",
+        "coherence_limited_lfp_power",
+        "kernel_lfp"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R12]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float64",
+      "seeds": [
+        1
+      ],
+      "wall_s": 12.9929,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "hagen2016_l5e_cell",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical hagen2016_cell('L5E') + coherence_limited_lfp_power",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "density_scaling_N100_to_200",
+              "passed": true,
+              "measured": [
+                2.6167499516541066,
+                5.701905517509244
+              ],
+              "criterion": "ratio(N=200) > ratio(N=100) > 3",
+              "unit": "ratio",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "correlation_expands_reach",
+              "passed": true,
+              "measured": [
+                0.7441725357727704,
+                0.18718410089965445,
+                5.701905517509244
+              ],
+              "criterion": "sat_uncorr > sat_corr & P_corr/P_uncorr > 5",
+              "unit": "ratio",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_correlated_amplification",
+              "passed": true,
+              "measured": 5.701905517509244,
+              "criterion": "P_corr / P_uncorr > 5x",
+              "unit": "ratio",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_uncorrelated_early_saturation",
+              "passed": true,
+              "measured": 0.7441725357727704,
+              "criterion": "P(200um)/P(800um) > 0.45",
+              "unit": "ratio",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_full_coherence_matches_kernel_lfp",
+              "passed": true,
+              "measured": 1.8198214490894316e-07,
+              "criterion": "rel err < 1e-4",
+              "unit": "rel",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |diff| == 0.0",
+              "unit": "mV^2",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "ratio_100": 2.6167499516541066,
+        "ratio_200": 5.701905517509244,
+        "sat_uncorr": 0.7441725357727704,
+        "sat_corr": 0.18718410089965445
+      }
+    },
+    {
+      "paper_id": "R13",
+      "title": "Anastassiou et al. (2011) \u2014 Bidirectional ephaptic field coupling & synchrony",
+      "citation": "Anastassiou CA, Perin R, Markram H, Koch C (2011) Nat Neurosci 14(2):217-223",
+      "question": "Does bidirectional ephaptic field-to-neuron coupling increase pairwise subthreshold/spike synchrony monotonically with coupling strength alpha?",
+      "equations": "I_eph,i = alpha * sum_j M_ij (V_j - V_rest);  M_ij = norm(exp(-d_ij^2 / 2 sigma^2))",
+      "parameters": {
+        "N": 30,
+        "sigma_um": 30.0,
+        "cutoff_um": 60.0,
+        "alphas": [
+          0.0,
+          0.05,
+          0.15
+        ]
+      },
+      "units": {
+        "d": "um",
+        "V": "mV",
+        "t": "ms"
+      },
+      "jaxfne_operators": [
+        "ephaptic_kernel",
+        "ephaptic_rule_params",
+        "simulate_adex_hdp_registered"
+      ],
+      "test_node_id": "tests/test_foundational_replications.py::test_foundational_replication[R13]",
+      "git_sha": "877246a7",
+      "backend": "gpu",
+      "dtype": "float64",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "wall_s": 2.896,
+      "score": 100,
+      "status": "CONFIRMED_STABLE",
+      "categories": {
+        "source_fidelity": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "ephaptic_hdp_rule",
+              "passed": true,
+              "measured": true,
+              "criterion": "canonical ephaptic_field via HDP kernel",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        },
+        "numerical_convergence": {
+          "weight": 20,
+          "score": 20,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "dt_halving_sync_preserved",
+              "passed": true,
+              "measured": [
+                0.40120910577223684,
+                1.0
+              ],
+              "criterion": "c(alpha=0.15) > c(alpha=0) + 0.02 at dt=0.25",
+              "unit": "corr",
+              "kind": ""
+            }
+          ]
+        },
+        "target_reproduction": {
+          "weight": 25,
+          "score": 25,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "monotonic_ephaptic_synchrony",
+              "passed": true,
+              "measured": [
+                0.2705265435850897,
+                0.9519264191385178,
+                1.0
+              ],
+              "criterion": "corr(0) < corr(0.05) < corr(0.15)",
+              "unit": "corr",
+              "kind": ""
+            }
+          ]
+        },
+        "controls": {
+          "weight": 15,
+          "score": 15,
+          "passed": true,
+          "n_checks": 3,
+          "n_passed": 3,
+          "checks": [
+            {
+              "name": "pos_ephaptic_enhances_sync",
+              "passed": true,
+              "measured": 0.7294734564149103,
+              "criterion": "delta corr > 0.02",
+              "unit": "corr",
+              "kind": "positive"
+            },
+            {
+              "name": "neg_alpha_zero_uncoupled",
+              "passed": true,
+              "measured": 0.2705265435850897,
+              "criterion": "alpha=0 corr < 0.4",
+              "unit": "corr",
+              "kind": "negative"
+            },
+            {
+              "name": "bnd_zero_cutoff_equals_alpha_zero",
+              "passed": true,
+              "measured": 0.0,
+              "criterion": "max |V(cutoff=0) - V(alpha=0)| == 0",
+              "unit": "mV",
+              "kind": "boundary"
+            }
+          ]
+        },
+        "provenance": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "deterministic_repeat",
+              "passed": true,
+              "measured": 9.1552734375e-05,
+              "criterion": "max |diff| < 1e-3 mV",
+              "unit": "mV",
+              "kind": ""
+            }
+          ]
+        },
+        "verification": {
+          "weight": 10,
+          "score": 10,
+          "passed": true,
+          "n_checks": 1,
+          "n_passed": 1,
+          "checks": [
+            {
+              "name": "scorecard_ready",
+              "passed": true,
+              "measured": true,
+              "criterion": "verified via pytest",
+              "unit": "",
+              "kind": ""
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "alphas": [
+          0.0,
+          0.05,
+          0.15
+        ],
+        "corrs_by_alpha": [
+          0.2705265435850897,
+          0.9519264191385178,
+          1.0
+        ]
+      }
+    }
+  ]
+}

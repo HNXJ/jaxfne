@@ -1,0 +1,137 @@
+"""Runner for the 13-paper foundational source-to-field replication suite."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.replications.papers_cellular import (  # noqa: E402
+    run_r01_hodgkin_huxley_1952,
+    run_r02_rall_1959,
+    run_r03_brette_gerstner_2005,
+    run_r04_izhikevich_2003,
+)
+from scripts.replications.papers_circuits import (  # noqa: E402
+    run_r05_vogels_2011,
+    run_r06_brunel_2000,
+    run_r07_wilson_cowan_1972,
+    run_r08_jansen_rit_1995,
+    run_r09_mejias_2016,
+)
+from scripts.replications.papers_fields import (  # noqa: E402
+    run_r10_holt_koch_1999,
+    run_r11_pettersen_2006,
+    run_r12_linden_2011,
+    run_r13_anastassiou_2011,
+)
+from scripts.replications.rubric import ReplicationResult  # noqa: E402
+
+REGISTRY: dict[str, Callable[[str, Path | None], ReplicationResult]] = {
+    "R01": run_r01_hodgkin_huxley_1952,
+    "R02": run_r02_rall_1959,
+    "R03": run_r03_brette_gerstner_2005,
+    "R04": run_r04_izhikevich_2003,
+    "R05": run_r05_vogels_2011,
+    "R06": run_r06_brunel_2000,
+    "R07": run_r07_wilson_cowan_1972,
+    "R08": run_r08_jansen_rit_1995,
+    "R09": run_r09_mejias_2016,
+    "R10": run_r10_holt_koch_1999,
+    "R11": run_r11_pettersen_2006,
+    "R12": run_r12_linden_2011,
+    "R13": run_r13_anastassiou_2011,
+}
+
+DEFAULT_TRACE_DIR = Path("/home/hamm/.cache/claude-tmp/foundational_traces")
+SCORECARD_DIR = REPO_ROOT / "artifacts" / "runs" / "benchmark" / "foundational_replications"
+
+
+def _git_sha() -> str:
+    return subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+
+
+def run_papers(paper_ids: list[str], trace_dir: Path | None = DEFAULT_TRACE_DIR) -> list[dict]:
+    """Execute requested papers and return serialized scorecard dictionaries."""
+    sha = _git_sha()
+    rows = []
+    for pid in paper_ids:
+        res = REGISTRY[pid](sha, trace_dir)
+        rows.append(res.to_dict())
+    return rows
+
+
+def _json_safe(obj):
+    if isinstance(obj, dict):
+        return {str(k): _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    if hasattr(obj, "item"):
+        return obj.item()
+    return obj
+
+
+def write_scorecard(rows: list[dict], out_dir: Path = SCORECARD_DIR) -> None:
+    """Write scorecard.json and SUMMARY.md into artifacts/."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    n_pass = sum(1 for r in rows if r["score"] == 100 and r["status"] == "CONFIRMED_STABLE")
+    payload = _json_safe({
+        "schema": "jaxfne-foundational-replications/1",
+        "git_sha": rows[0]["git_sha"] if rows else _git_sha(),
+        "total_papers": len(rows),
+        "confirmed_stable_count": n_pass,
+        "papers": rows,
+    })
+    (out_dir / "scorecard.json").write_text(
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+    )
+    lines = [
+        "# Foundational Source-to-Field Replications (100/100 Noncompensatory Scorecard)",
+        "",
+        f"Git SHA: `{payload['git_sha']}` · Confirmed Stable: **{n_pass}/{len(rows)}**",
+        "",
+        "| ID | Paper | Score | Status | Backend | Wall (s) |",
+        "|---|---|---:|---|---|---:|",
+    ]
+    for r in rows:
+        lines.append(
+            f"| {r['paper_id']} | {r['title']} | {r['score']}/100 | {r['status']} | {r['backend']} | {r['wall_s']:.2f} |"
+        )
+    lines.append("")
+    (out_dir / "SUMMARY.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--all", action="store_true")
+    group.add_argument("--paper", choices=sorted(REGISTRY))
+    parser.add_argument("--no-traces", action="store_true")
+    args = parser.parse_args()
+
+    ids = sorted(REGISTRY) if args.all else [args.paper]
+    tdir = None if args.no_traces else DEFAULT_TRACE_DIR
+    rows = run_papers(ids, trace_dir=tdir)
+    if args.all:
+        write_scorecard(rows)
+    for r in rows:
+        print(f"{r['paper_id']}: {r['score']}/100 {r['status']} ({r['wall_s']:.2f}s)")
+        if r["score"] != 100:
+            for cat, info in r["categories"].items():
+                if not info["passed"]:
+                    print(f"  FAIL {cat}: {info['checks']}")
+    return 0 if all(r["score"] == 100 and r["status"] == "CONFIRMED_STABLE" for r in rows) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
