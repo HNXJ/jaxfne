@@ -12,6 +12,7 @@ import argparse
 import dataclasses
 import json
 import os
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -31,9 +32,12 @@ from jaxfne.fields.head import line_source_lfp
 from jaxfne.fields.solvers import experimental_poisson_1d
 from jaxfne.hdp_rules_ephaptic import EPHAPTIC_RULE_NAME, ephaptic_kernel, ephaptic_rule_params
 
-OUT_SUMMARY = Path("/home/hamm/.cache/claude-tmp/worked_examples_summary.json")
-OUT_BRUNEL = Path("/home/hamm/.cache/claude-tmp/brunel_rasters.npz")
-OUT_MULTISEED = Path("/home/hamm/.cache/claude-tmp/flagship_multiseed.json")
+DEFAULT_OUT_DIR = Path(
+    os.environ.get("JAXFNE_PREPRINT_CACHE", str(Path(tempfile.gettempdir()) / "jaxfne_preprint"))
+)
+OUT_SUMMARY = DEFAULT_OUT_DIR / "worked_examples_summary.json"
+OUT_BRUNEL = DEFAULT_OUT_DIR / "brunel_rasters.npz"
+OUT_MULTISEED = DEFAULT_OUT_DIR / "flagship_multiseed.json"
 
 
 def example_1_single_neuron() -> dict[str, Any]:
@@ -271,10 +275,11 @@ def run_multiseed_flagship(out_json: Path = OUT_MULTISEED) -> dict[str, Any]:
 
     t0 = time.perf_counter()
     seeds = [42, 43, 44, 45, 46]
+    theta_init_pert = np.array([180.0, 0.45, 2.7, 9.75, 0.016], dtype=np.float64)
     with jax.enable_x64():
         static = fc._build_circuit_static()
         eta_true = np.log(fc.THETA_TRUE)
-        eta_init = np.log(fc.THETA_INIT)
+        eta_init = np.log(theta_init_pert)
         train_idx = jnp.asarray(fc.TRAIN_ELEC, dtype=jnp.int32)
         held_idx = jnp.asarray(fc.HELDOUT_ELEC, dtype=jnp.int32)
 
@@ -291,6 +296,24 @@ def run_multiseed_flagship(out_json: Path = OUT_MULTISEED) -> dict[str, Any]:
         @jax.jit
         def obs_hold(eta: jax.Array) -> jax.Array:
             tr = fc._forward_trial(jnp.exp(eta), static, static["stim_hold_jnp"], static["hold_cal_jnp"])
+            return tr["phi_tx"][:, held_idx].reshape(-1)
+
+        @jax.jit
+        def obs_isopot_base(eta4: jax.Array) -> jax.Array:
+            th5 = jnp.array([jnp.exp(eta4[0]), jnp.exp(eta4[1]), jnp.exp(eta4[2]), 1e4, jnp.exp(eta4[3])], dtype=jnp.float64)
+            tr = fc._forward_trial(th5, static, static["stim_base_jnp"], jnp.zeros_like(static["cal_drive_jnp"]), isopotential=True)
+            return tr["phi_tx"][:, train_idx].reshape(-1)
+
+        @jax.jit
+        def obs_isopot_pert(eta4: jax.Array) -> jax.Array:
+            th5 = jnp.array([jnp.exp(eta4[0]), jnp.exp(eta4[1]), jnp.exp(eta4[2]), 1e4, jnp.exp(eta4[3])], dtype=jnp.float64)
+            tr = fc._forward_trial(th5, static, static["stim_base_jnp"], static["cal_drive_jnp"], isopotential=True)
+            return tr["phi_tx"][:, train_idx].reshape(-1)
+
+        @jax.jit
+        def obs_isopot_hold(eta4: jax.Array) -> jax.Array:
+            th5 = jnp.array([jnp.exp(eta4[0]), jnp.exp(eta4[1]), jnp.exp(eta4[2]), 1e4, jnp.exp(eta4[3])], dtype=jnp.float64)
+            tr = fc._forward_trial(th5, static, static["stim_hold_jnp"], static["hold_cal_jnp"], isopotential=True)
             return tr["phi_tx"][:, held_idx].reshape(-1)
 
         y_base_clean = np.asarray(obs_base(jnp.asarray(eta_true)))
@@ -313,12 +336,16 @@ def run_multiseed_flagship(out_json: Path = OUT_MULTISEED) -> dict[str, Any]:
             (np.log(1.0), np.log(100.0)),
             (np.log(0.001), np.log(0.048)),
         ]
+        bounds_isopot = [bounds_5[0], bounds_5[1], bounds_5[2], bounds_5[4]]
+        eta_init_isopot = np.array([eta_init[0], eta_init[1], eta_init[2], eta_init[4]], dtype=np.float64)
 
         per_seed = []
         for s in seeds:
             rng = np.random.default_rng(s)
-            yb = jnp.asarray(y_base_clean + rng.normal(0.0, sigma_eps, size=y_base_clean.shape))
-            yp = jnp.asarray(y_pert_clean + rng.normal(0.0, sigma_eps, size=y_pert_clean.shape))
+            yb_np = y_base_clean + rng.normal(0.0, sigma_eps, size=y_base_clean.shape)
+            yp_np = y_pert_clean + rng.normal(0.0, sigma_eps, size=y_pert_clean.shape)
+            yb = jnp.asarray(yb_np)
+            yp = jnp.asarray(yp_np)
 
             @jax.jit
             def loss_p1(eta: jax.Array) -> tuple[jax.Array, jax.Array]:
@@ -335,45 +362,109 @@ def run_multiseed_flagship(out_json: Path = OUT_MULTISEED) -> dict[str, Any]:
                     return 0.5 * (jnp.mean(r1 ** 2) + jnp.mean(r2 ** 2))
                 return jax.value_and_grad(_f)(eta)
 
+            @jax.jit
+            def loss_noeph(eta4: jax.Array) -> tuple[jax.Array, jax.Array]:
+                def _f(e4):
+                    th5 = jnp.concatenate([jnp.exp(e4), jnp.array([0.0], dtype=jnp.float64)])
+                    tr1 = fc._forward_trial(th5, static, static["stim_base_jnp"], jnp.zeros_like(static["cal_drive_jnp"]))
+                    tr2 = fc._forward_trial(th5, static, static["stim_base_jnp"], static["cal_drive_jnp"])
+                    r1 = (tr1["phi_tx"][:, train_idx].reshape(-1) - yb) / sigma_eps
+                    r2 = (tr2["phi_tx"][:, train_idx].reshape(-1) - yp) / sigma_eps
+                    return 0.5 * (jnp.mean(r1 ** 2) + jnp.mean(r2 ** 2))
+                return jax.value_and_grad(_f)(eta4)
+
+            @jax.jit
+            def loss_isopot(eta4: jax.Array) -> tuple[jax.Array, jax.Array]:
+                def _f(e4):
+                    r1 = (obs_isopot_base(e4) - yb) / sigma_eps
+                    r2 = (obs_isopot_pert(e4) - yp) / sigma_eps
+                    return 0.5 * (jnp.mean(r1 ** 2) + jnp.mean(r2 ** 2))
+                return jax.value_and_grad(_f)(eta4)
+
             eta_p1, _ = fc._fit_lbfgs(loss_p1, eta_init, bounds_5)
             eta_p2, _ = fc._fit_lbfgs(loss_p2, eta_init, bounds_5)
+            eta_noeph4, _ = fc._fit_lbfgs(loss_noeph, eta_init[:4], bounds_5[:4])
+            eta_iso4, _ = fc._fit_lbfgs(loss_isopot, eta_init_isopot, bounds_isopot)
+
             th_p1 = np.exp(eta_p1)
             th_p2 = np.exp(eta_p2)
             err_p1 = (np.abs(th_p1 - fc.THETA_TRUE) / fc.THETA_TRUE * 100.0).tolist()
             err_p2 = (np.abs(th_p2 - fc.THETA_TRUE) / fc.THETA_TRUE * 100.0).tolist()
-            nrmse_p1 = fc._nrmse(np.asarray(obs_hold(jnp.asarray(eta_p1))), y_hold_clean)
-            nrmse_p2 = fc._nrmse(np.asarray(obs_hold(jnp.asarray(eta_p2))), y_hold_clean)
+
+            yb_p1 = np.asarray(obs_base(jnp.asarray(eta_p1)))
+            yb_p2 = np.asarray(obs_base(jnp.asarray(eta_p2)))
+            th5_noeph = jnp.concatenate([jnp.exp(jnp.asarray(eta_noeph4)), jnp.array([0.0], dtype=jnp.float64)])
+            yb_noeph = np.asarray(
+                fc._forward_trial(th5_noeph, static, static["stim_base_jnp"], jnp.zeros_like(static["cal_drive_jnp"]))["phi_tx"][:, train_idx]
+            ).reshape(-1)
+            yh_noeph = np.asarray(
+                fc._forward_trial(th5_noeph, static, static["stim_hold_jnp"], static["hold_cal_jnp"])["phi_tx"][:, held_idx]
+            ).reshape(-1)
+            yb_iso = np.asarray(obs_isopot_base(jnp.asarray(eta_iso4)))
+            yh_iso = np.asarray(obs_isopot_hold(jnp.asarray(eta_iso4)))
+
             per_seed.append({
                 "seed": s,
                 "p1_rel_err_pct": err_p1,
                 "p2_rel_err_pct": err_p2,
-                "p1_heldout_nrmse": nrmse_p1,
-                "p2_heldout_nrmse": nrmse_p2,
+                "p1_train_obs_nrmse": fc._nrmse(yb_p1, yb_np),
+                "p1_train_clean_nrmse": fc._nrmse(yb_p1, y_base_clean),
+                "p1_heldout_nrmse": fc._nrmse(np.asarray(obs_hold(jnp.asarray(eta_p1))), y_hold_clean),
+                "p2_train_obs_nrmse": fc._nrmse(yb_p2, yb_np),
+                "p2_train_clean_nrmse": fc._nrmse(yb_p2, y_base_clean),
+                "p2_heldout_nrmse": fc._nrmse(np.asarray(obs_hold(jnp.asarray(eta_p2))), y_hold_clean),
+                "noeph_p2_train_obs_nrmse": fc._nrmse(yb_noeph, yb_np),
+                "noeph_p2_train_clean_nrmse": fc._nrmse(yb_noeph, y_base_clean),
+                "noeph_p2_heldout_nrmse": fc._nrmse(yh_noeph, y_hold_clean),
+                "isopot_p2_train_obs_nrmse": fc._nrmse(yb_iso, yb_np),
+                "isopot_p2_train_clean_nrmse": fc._nrmse(yb_iso, y_base_clean),
+                "isopot_p2_heldout_nrmse": fc._nrmse(yh_iso, y_hold_clean),
             })
+
+    def _stats(vals: list[float]) -> dict[str, float]:
+        arr = np.asarray(vals, dtype=float)
+        return {
+            "median": float(np.median(arr)),
+            "min": float(np.min(arr)),
+            "max": float(np.max(arr)),
+            "mean": float(np.mean(arr)),
+            "sd": float(np.std(arr, ddof=1)),
+        }
 
     p1_arr = np.array([r["p1_rel_err_pct"] for r in per_seed])
     p2_arr = np.array([r["p2_rel_err_pct"] for r in per_seed])
-    p1_nrmse = np.array([r["p1_heldout_nrmse"] for r in per_seed])
-    p2_nrmse = np.array([r["p2_heldout_nrmse"] for r in per_seed])
+    model_summary = {
+        m: {
+            "train_obs_nrmse": _stats([r[f"{m}_train_obs_nrmse"] for r in per_seed]),
+            "train_clean_nrmse": _stats([r[f"{m}_train_clean_nrmse"] for r in per_seed]),
+            "heldout_nrmse": _stats([r[f"{m}_heldout_nrmse"] for r in per_seed]),
+        }
+        for m in ("p2", "p1", "noeph_p2", "isopot_p2")
+    }
     out = {
-        "schema": "jaxfne.flagship_multiseed.v1",
+        "schema": "jaxfne.flagship_multiseed.v2",
         "jaxfne_version": jtfne.__version__,
         "n_seeds": len(seeds),
         "seeds": seeds,
+        "theta_true": fc.THETA_TRUE.tolist(),
+        "theta_init": theta_init_pert.tolist(),
         "wall_s": round(time.perf_counter() - t0, 2),
         "kappa_jw_p1": kappa_j_p1,
         "kappa_fisher_p1": kappa_j_p1 ** 2,
         "kappa_jw_p2": kappa_j_p2,
         "kappa_fisher_p2": kappa_j_p2 ** 2,
+        "p1_err_median_pct": np.median(p1_arr, axis=0).tolist(),
+        "p1_err_min_pct": p1_arr.min(axis=0).tolist(),
+        "p1_err_max_pct": p1_arr.max(axis=0).tolist(),
         "p1_err_mean_pct": p1_arr.mean(axis=0).tolist(),
         "p1_err_sd_pct": p1_arr.std(axis=0, ddof=1).tolist(),
+        "p2_err_median_pct": np.median(p2_arr, axis=0).tolist(),
+        "p2_err_min_pct": p2_arr.min(axis=0).tolist(),
+        "p2_err_max_pct": p2_arr.max(axis=0).tolist(),
         "p2_err_mean_pct": p2_arr.mean(axis=0).tolist(),
         "p2_err_sd_pct": p2_arr.std(axis=0, ddof=1).tolist(),
-        "p2_err_max_pct": float(p2_arr.max()),
-        "p1_heldout_nrmse_mean": float(p1_nrmse.mean()),
-        "p1_heldout_nrmse_sd": float(p1_nrmse.std(ddof=1)),
-        "p2_heldout_nrmse_mean": float(p2_nrmse.mean()),
-        "p2_heldout_nrmse_sd": float(p2_nrmse.std(ddof=1)),
+        "p2_err_max_overall_pct": float(p2_arr.max()),
+        "models": model_summary,
         "per_seed": per_seed,
     }
     out_json.parent.mkdir(parents=True, exist_ok=True)
@@ -383,9 +474,14 @@ def run_multiseed_flagship(out_json: Path = OUT_MULTISEED) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--examples-only", action="store_true")
-    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--examples-only", action="store_true", help="Run only the 5 standalone worked examples (default).")
+    parser.add_argument("--all", action="store_true", help="Also generate Brunel rasters and run 5-seed flagship analysis (requires repo root).")
+    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for JSON/NPZ artifacts.")
     args = parser.parse_args()
+
+    out_summary = args.out_dir / "worked_examples_summary.json"
+    out_brunel = args.out_dir / "brunel_rasters.npz"
+    out_multiseed = args.out_dir / "flagship_multiseed.json"
 
     summary = {
         "jaxfne_version": str(jtfne.__version__),
@@ -395,17 +491,17 @@ def main() -> int:
         "ex4_fields": example_4_extracellular_fields(),
         "ex5_estimation": example_5_parameter_estimation(),
     }
-    OUT_SUMMARY.parent.mkdir(parents=True, exist_ok=True)
-    OUT_SUMMARY.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    out_summary.parent.mkdir(parents=True, exist_ok=True)
+    out_summary.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"jaxfne={jtfne.__version__} | 5 worked examples OK")
 
-    if args.all or not args.examples_only:
-        generate_brunel_rasters(OUT_BRUNEL)
-        print(f"Brunel 4-regime rasters saved: {OUT_BRUNEL}")
-        ms = run_multiseed_flagship(OUT_MULTISEED)
+    if args.all and not args.examples_only:
+        generate_brunel_rasters(out_brunel)
+        print(f"Brunel 4-regime rasters saved: {out_brunel}")
+        ms = run_multiseed_flagship(out_multiseed)
         print(
             f"5-seed flagship OK in {ms['wall_s']}s | "
-            f"max P2 err={ms['p2_err_max_pct']:.3f}% | "
+            f"max P2 err={ms['p2_err_max_overall_pct']:.3f}% | "
             f"kappa(Jw): {ms['kappa_jw_p1']:.2e} -> {ms['kappa_jw_p2']:.2f} | "
             f"kappa(I): {ms['kappa_fisher_p1']:.2e} -> {ms['kappa_fisher_p2']:.1f}"
         )

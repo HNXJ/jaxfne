@@ -71,11 +71,11 @@ def build_fig01(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_ylim(0, 1)
     ax.axis("off")
     stages = [
-        (0.02, "1. Configure", "configuration()\nNeuronalTensor", TINT_BLUE, BLUE),
-        (0.22, "2. Construct", "construct(cfg)\ncompile graph", TINT_BLUE, BLUE),
-        (0.42, "3. Simulate", "model.simulate()\nGPU / CPU scan", TINT_ORANGE, ORANGE),
+        (0.02, "1. Configure", "configuration()\nfunctional API", TINT_BLUE, BLUE),
+        (0.22, "2. Construct", "construct(cfg)\nsolver compose", TINT_BLUE, BLUE),
+        (0.42, "3. Simulate", "model.simulate()\nsimulate_* (JAX)", TINT_ORANGE, ORANGE),
         (0.62, "4. Field Predict", "line_source_lfp\npoisson_1d", TINT_PURPLE, PURPLE),
-        (0.82, "5. Infer", "model.tune()\njax.grad / Fisher", TINT_GOLD, GOLD),
+        (0.82, "5. Infer", "model.tune()\njax.grad / jacfwd", TINT_GOLD, GOLD),
     ]
     kw_arr = dict(arrowstyle="->", lw=1.2, color=DARK, mutation_scale=10)
     for idx, (x0, ttl, sub, fc, ec) in enumerate(stages):
@@ -98,7 +98,7 @@ def build_fig01(out_dir: Path) -> tuple[int, list[str]]:
     ax.annotate("", xy=(0.76, 0.455), xytext=(0.76, 0.545), arrowprops=kw_arr)
     ax.annotate("", xy=(0.455, 0.27), xytext=(0.545, 0.27), arrowprops=kw_arr)
     ax.annotate("", xy=(0.44, 0.55), xytext=(0.56, 0.45), arrowprops=dict(arrowstyle="->", lw=1.2, ls="--", color=RED, mutation_scale=10))
-    ax.text(0.51, 0.50, r"ephaptic $\phi$", fontsize=6.4, color=RED, ha="center", va="center", bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.85))
+    ax.text(0.51, 0.50, "ephaptic\n(kernel)", fontsize=6.0, color=RED, ha="center", va="center", bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.85))
     ax.set_title("Coupled Biophysical System")
     panel_label(ax, "B", x=-0.04, y=1.03)
 
@@ -934,7 +934,7 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     ax.loglog(strides, buf_mb, "o-", color=PURPLE, label="160 MB / stride")
     ax.set_xlabel("Record Stride (steps)")
     ax.set_ylabel("Buffer Size (MB)")
-    ax.set_title("Downsampled Trace Buffer")
+    ax.set_title("Analytical Trace-Buffer Scaling")
     ax.legend(loc="upper right", fontsize=5.8)
     panel_label(ax, "E")
 
@@ -966,7 +966,6 @@ def build_fig12(out_dir: Path) -> tuple[int, list[str]]:
     ms = json.loads(MULTISEED_PATH.read_text(encoding="utf-8"))
     prof = fcl["profiles"]
     ident = fcl["identifiability"]
-    models = fcl["models"]
 
     fig, axes = plt.subplots(2, 3, figsize=(7.4, 5.1), constrained_layout=True)
 
@@ -1065,23 +1064,24 @@ def build_fig12(out_dir: Path) -> tuple[int, list[str]]:
     ax.legend(loc="upper right", fontsize=5.2)
     panel_label(ax, "E", x=-0.16, y=1.06)
 
-    # F: Mechanistic Discrimination (Train vs Held-Out NRMSE)
+    # F: Mechanistic Discrimination (5-seed median Denoised Train vs Held-Out NRMSE, symmetric refits)
     ax = axes[1, 2]
     style_ax(ax, grid=True)
-    m_keys = ["identified_p2", "scale_degenerate_p1", "ephaptic_ablated_p2", "isopotential_reduction"]
-    m_names = ["Ident.\n(P2)", "Degen.\n(P1)", r"No Eph." + "\n" + r"($\alpha=0$)", "Isopot.\n" + r"($10^4$)"]
-    tr_nrmse = [models[k]["train_base_nrmse"] for k in m_keys]
-    ho_nrmse = [models[k]["heldout_stim_heldout_elec_nrmse"] for k in m_keys]
+    ms_models = ms["models"]
+    m_keys = ["p2", "p1", "noeph_p2", "isopot_p2"]
+    m_names = ["Ident.\n(P2)", "Pract. Unid.\n(P1)", r"No Eph." + "\n(refit)", "Isopot.\n(refit)"]
+    tr_nrmse = [ms_models[k]["train_clean_nrmse"]["median"] for k in m_keys]
+    ho_nrmse = [ms_models[k]["heldout_nrmse"]["median"] for k in m_keys]
     xm = np.arange(len(m_keys))
-    ax.bar(xm - w / 2, tr_nrmse, width=w, color=BLUE, label="Train NRMSE")
-    ax.bar(xm + w / 2, ho_nrmse, width=w, color=PURPLE, label="Held-Out NRMSE")
+    ax.bar(xm - w / 2, tr_nrmse, width=w, color=BLUE, label="Denoised Train")
+    ax.bar(xm + w / 2, ho_nrmse, width=w, color=PURPLE, label="Held-Out")
     ax.set_yscale("log")
     ax.set_xticks(xm)
-    ax.set_xticklabels(m_names, fontsize=5.9)
-    ax.set_ylim(2e-4, 2.0)
-    ax.set_ylabel("NRMSE (log scale)")
+    ax.set_xticklabels(m_names, fontsize=5.6)
+    ax.set_ylim(2e-4, 2.5)
+    ax.set_ylabel("Median NRMSE (log)")
     ax.set_title("Held-Out Discrimination", pad=7)
-    ax.legend(loc="upper left", fontsize=5.3)
+    ax.legend(loc="upper left", fontsize=5.2)
     panel_label(ax, "F", x=-0.16, y=1.06)
 
     return save_fig(fig, out_dir / "fig12.pdf")

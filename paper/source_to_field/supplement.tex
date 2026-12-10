@@ -54,11 +54,11 @@ In two-compartment AdEx (\texttt{emitters\_adex2comp}), direct evaluation of $I_
 For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD-vs-FD error $1.84\times 10^{-15}$).
 
 \subsection{Whitened Sensitivity, Fisher Information, and Rank Deficiency}
-For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta = \log \theta \in \mathbb{R}^p$, the noise-whitened sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
+For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta = \log \theta \in \mathbb{R}^p$, the noise-whitened local sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
 \begin{equation}
-\kappa_2(\mathcal{I}) = \frac{\sigma_1^2}{\sigma_p^2} = \kappa_2(J_w)^2.
+\kappa_2(\mathcal{I}) = \frac{\sigma_1^2}{\sigma_p^2} = \kappa_2(J_w)^2,
 \end{equation}
-In rank-deficient limits where $\sigma_p = 0$ (such as simultaneous $(s,\sigma)\mapsto(cs,c\sigma)$ scaling in purely feedforward volume conduction), $\mathcal{I}$ is singular ($\kappa_2(\mathcal{I})=\infty$) and any perturbation $\delta \eta \in \ker(J_w)$ leaves the likelihood invariant. Reporting the full singular spectrum $\sigma_k(J_w)$ and right singular vectors $v_k$ exposes both exact nullspaces and weak-coupling near-degeneracies.
+so $\kappa_2(\mathcal{I})$ and $\kappa_2(J_w)$ are algebraically dependent rather than independent metrics (and depend on the log-parameterization $\eta = \log\theta$, whereas $\operatorname{rank}(J_w)$ and $\dim\ker(J_w)$ are diffeomorphism-invariant). We distinguish structural local unidentifiability ($\sigma_p = 0$, $\mathcal{I}$ singular) from practical local non-identifiability ($\sigma_p > 0$ yet $\sigma_p^{-1}$ exceeds tolerable finite-SNR uncertainty, as in Protocol~1) and from global uniqueness (unassessed). In the closed-loop model, exact $(s,\sigma) \mapsto (cs, c\sigma)$ linearity holds in $\mathcal{L}_\sigma\phi=s$ regardless of $\alpha$, while $(I_{\mathrm{drive}},\sigma_0)$ scaling is weakly perturbed in both feedforward ($\alpha=0$, 4-parameter sub-Jacobian) and closed-loop ($\alpha>0$) regimes by AdEx's $I_{\exp}(V_s)$. Reporting the full singular spectrum $\sigma_k(J_w)$ and right singular vectors $v_k$ exposes both exact nullspaces and weak-coupling near-degeneracies.
 
 \section{Reference Model Validation Summary}
 \label{sec:s_validation}
@@ -212,14 +212,14 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS17.pdf}
-\caption{\textbf{CPU versus GPU \texttt{Precision.HIGHEST} parity.} \textbf{(A)} Laminar CSD projection parity across CPU and RTX A4000 GPU. \textbf{(B)} Pointwise \texttt{experimental\_poisson\_1d} $|\phi_{\mathrm{GPU}}-\phi_{\mathrm{CPU}}|$ difference.}
+\caption{\textbf{Cross-device CPU versus GPU parity.} \textbf{(A)} Laminar CSD projection parity across CPU and RTX A4000 GPU. \textbf{(B)} Pointwise \texttt{experimental\_poisson\_1d} $|\phi_{\mathrm{GPU}}-\phi_{\mathrm{CPU}}|$ difference.}
 \label{fig:figS17}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS18.pdf}
-\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and downsampled recording.} \textbf{(A)} CPU versus GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Trace-buffer size scaling with recording stride.}
+\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and analytical buffer scaling.} \textbf{(A)} CPU versus GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Analytical \texttt{float32} trace-buffer size scaling with recording stride.}
 \label{fig:figS18}
 \end{figure}
 
@@ -233,7 +233,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS20.pdf}
-\caption{\textbf{Multi-seed closed-loop parameter recovery and feedforward nullspace alignment.} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the feedforward limit ($\alpha=0$), closed-loop Protocol~1, and calibrated Protocol~2, showing exact alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}
+\caption{\textbf{Multi-seed closed-loop parameter recovery and near-nullspace alignment.} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$, perturbed initialization $\sigma_{0,\mathrm{init}}=0.45$\,S/m) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the 4-parameter feedforward limit ($\alpha=0$ fixed), closed-loop Protocol~1, and calibrated Protocol~2, showing alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}
 \label{fig:figS20}
 \end{figure}
 

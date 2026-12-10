@@ -371,8 +371,8 @@ def build_s18_memory_decimation(out_dir: Path) -> tuple[int, list[str]]:
     strides = np.array([1, 2, 5, 10, 25, 50])
     ax.plot(strides, 100.0 / strides, "o-", color=BLUE)
     ax.set_xlabel("Record Stride")
-    ax.set_ylabel("Trace Buffer (% of Full)")
-    ax.set_title("Downsampled Trace Buffer Scaling")
+    ax.set_ylabel("Analytical float32 Buffer (% Full)")
+    ax.set_title("Analytical Trace-Buffer Scaling")
     panel_label(ax, "B")
     return save_fig(fig, out_dir / "figS18.pdf")
 
