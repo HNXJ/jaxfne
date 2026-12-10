@@ -23,51 +23,25 @@
 \renewcommand{\textfraction}{0.06}
 \renewcommand{\floatpagefraction}{0.82}
 
-\title{\textbf{Supplementary Information: From Sources to Fields: A Unified Toolbox for Computational Neural Biophysics}}
-\author{Hamed Nejat \quad $\cdot$ \quad \url{https://github.com/HNXJ/jaxfne} \quad $\cdot$ \quad DOI: \texttt{10.5281/zenodo.21448155}}
+\title{\textbf{Supplementary Information: JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation}}
+\author{Hamed Nejat\\ \small \url{https://github.com/HNXJ/jaxfne} \quad $\cdot$ \quad PyPI: \texttt{jaxfne==0.5.14} \quad $\cdot$ \quad DOI: \texttt{10.5281/zenodo.21448155}}
 \date{December 2026 \quad (arXiv Preprint)}
 
 \begin{document}
 \maketitle
 
-\section{Noncompensatory Six-Category Replication Rubric}
-\label{sec:s_rubric}
-
-Each foundational replication target (\texttt{R01}--\texttt{R13}) in \texttt{scripts/replications/} is evaluated for its declared target phenomenon against a noncompensatory $100$-point rubric implemented in \texttt{scripts/replications/rubric.py}. A category receives its full weight $w_c$ if and only if \emph{every} check in that category passes; failing any single check assigns $0$ points to the category and prevents \texttt{CONFIRMED\_STABLE} status (Table~\ref{tab:s_rubric}). This foundational suite is distinct from the legacy \texttt{artifacts/etudes/papers/} directory, which carries $28$ allowlisted historical structural findings in \texttt{scripts/check\_replications.py}. A planted-defect falsifier in \texttt{tests/test\_foundational\_replications.py} confirms that corrupting a single target check drops the score from $100/100$ \texttt{CONFIRMED\_STABLE} to $75/100$ \texttt{FAIL}.
-
-\begin{table}[h]
-\centering
-\caption{Noncompensatory six-category rubric weights and mandatory acceptance criteria.}
-\label{tab:s_rubric}
-\small
-\begin{tabular}{@{}lrl@{}}
-\toprule
-Category & Weight & Mandatory Gate Criterion \\
-\midrule
-Source fidelity & 20 & Dispatches through canonical \texttt{jaxfne} APIs; zero standalone reimplementation \\
-Numerical convergence & 20 & Monotonic $\Delta t$ or $\Delta x$ error reduction and \texttt{float32}/\texttt{float64} parity \\
-Target reproduction & 25 & Quantitative reproduction of original paper's mechanistic signatures \\
-Controls (pos/neg/bnd) & 15 & All three control classes present and passing (intact, ablated, limiting) \\
-Provenance & 10 & Deterministic repeatability across independent executions ($\max|\Delta|\le$ tol) \\
-Verification & 10 & Automated \texttt{pytest} node passes and emits structured JSON scorecard \\
-\midrule
-Total & 100 & \texttt{CONFIRMED\_STABLE} iff score $=100$ and all categories pass \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \section{Mathematical Derivations of Core Solvers}
 \label{sec:s_derivations}
 
 \subsection{Exact $O(N)$ Telescopic-Flux 1D Poisson Solver}
-Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\partial_z \phi(z)\bigr) = s(z)$ on $z\in[0,L]$ with homogeneous Neumann boundary conditions $\partial_z\phi(0)=\partial_z\phi(L)=0$ and cell-centered discretization $z_i=(i+\tfrac{1}{2})\Delta z$ for $i=0,\dots,N-1$. Integrating across cell $i$ gives the classical finite-volume flux balance
+Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\partial_z \phi(z)\bigr) = s(z)$ on $z\in[0,L]$ with homogeneous Neumann boundary conditions $\partial_z\phi(0)=\partial_z\phi(L)=0$ and cell-centered discretization $z_i=(i+\tfrac{1}{2})\Delta z$ for $i=0,\dots,N-1$. Integrating across cell $i$ gives the finite-volume flux balance
 \begin{equation}
 \frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
-Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To fail closed on unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks $\|A\phi - b\|_2 < 10^{-3}$ (scale-dependent on normalized proxy fields; the manifest also records dimensionless \texttt{relative\_residual\_norm} $= \|A\phi - b\|_2/\|b\|_2$, defined as $0.0$ for zero-source inputs, and the physical Neumann compatibility residual $|\sum_i s_i|\,\Delta z$ in $[s]\cdot[\Delta z]$), returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the gate. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
+Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To detect unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks $\|A\phi - b\|_2 < 10^{-3}$ alongside the dimensionless relative residual $\|A\phi - b\|_2/\|b\|_2$ (defined as $0.0$ for zero-source inputs) and the physical Neumann compatibility residual $|\sum_i s_i|\,\Delta z$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the threshold. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
 \subsection{Exact $O(NC)$ Hines Branched-Tree Elimination}
-For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via the established Hines elimination algorithm \cite{hines1984}, where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
+For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via Hines elimination \cite{hines1984}, where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
 \begin{equation}
 \tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{A_{p,c}\,A_{c,p}}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p - \frac{A_{p,c}}{\tilde{A}_{c,c}} \tilde{b}_c,
 \end{equation}
@@ -79,19 +53,26 @@ In two-compartment AdEx (\texttt{emitters\_adex2comp}), direct evaluation of $I_
 \subsection{Piecewise Numerically Continuous $x/(e^x-1)$}
 For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD-vs-FD error $1.84\times 10^{-15}$).
 
-\section{Complete 13-Paper Scorecard Summary}
-\label{sec:s_scorecard}
+\subsection{Whitened Sensitivity, Fisher Information, and Rank Deficiency}
+For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta = \log \theta \in \mathbb{R}^p$, the noise-whitened sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
+\begin{equation}
+\kappa_2(\mathcal{I}) = \frac{\sigma_1^2}{\sigma_p^2} = \kappa_2(J_w)^2.
+\end{equation}
+In rank-deficient limits where $\sigma_p = 0$ (such as simultaneous $(s,\sigma)\mapsto(cs,c\sigma)$ scaling in purely feedforward volume conduction), $\mathcal{I}$ is singular ($\kappa_2(\mathcal{I})=\infty$) and any perturbation $\delta \eta \in \ker(J_w)$ leaves the likelihood invariant. Reporting the full singular spectrum $\sigma_k(J_w)$ and right singular vectors $v_k$ exposes both exact nullspaces and weak-coupling near-degeneracies.
 
-Table~\ref{tab:s_papers} lists the parameters, units, control outcomes, and deterministic provenance receipts for all 13 papers (\texttt{git sha a3c36d26}, GPU RTX A4000; CPU NumPy for \texttt{R07}, \texttt{R09}).
+\section{Reference Model Validation Summary}
+\label{sec:s_validation}
+
+Table~\ref{tab:s_papers} lists the execution backend, precision, deterministic repeatability, and runtime across all 13 established reference models (\texttt{R01}--\texttt{R13}) validated in JaxFNE.
 
 \begin{table}[h]
 \centering
-\caption{Detailed 13-paper replication receipts (\texttt{scorecard.json}, \texttt{a3c36d26}). All papers scored $100/100$ \texttt{CONFIRMED\_STABLE}.}
+\caption{Reference-model execution summary (RTX A4000 GPU; CPU NumPy for \texttt{R07}, \texttt{R09}).}
 \label{tab:s_papers}
 \scriptsize
 \begin{tabular}{@{}llllr@{}}
 \toprule
-ID & Paper & Backend / Dtype & Deterministic Repeat & Wall (s) \\
+ID & Reference Model & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \midrule
 \texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & gpu / float32,64 & $0.0$\,mV & 4.49 \\
 \texttt{R02} & Rall (1959) \cite{rall1959} & gpu / float64 & $0.0$\,mV & 8.36 \\
@@ -114,103 +95,103 @@ ID & Paper & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \section{Supplementary Figures (S1--S20)}
 \label{sec:s_figs}
 
-Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel verification sheets for \texttt{R01}--\texttt{R13} (Panel A: target signature; Panel B: convergence/multi-seed stability; Panel C: positive/negative/boundary controls; Panel D: noncompensatory category breakdown). Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device parity, \texttt{VmHWM} memory, AD parity, and repository hygiene.
+Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation results (target phenomena, controls, and convergence or multi-seed stability) for reference models \texttt{R01}--\texttt{R13}. Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device parity, \texttt{VmHWM} memory, AD parity, and the 5-seed closed-loop inverse recovery analysis.
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS01.pdf}
-\caption{\textbf{R01 verification sheet: Hodgkin \& Huxley (1952).} Suprathreshold action potential vs $g_{\mathrm{Na}}=0$ blockade, $\Delta t$ convergence, positive/negative/boundary controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R01 validation: Hodgkin \& Huxley (1952).} Suprathreshold action potential versus $g_{\mathrm{Na}}=0$ blockade and temporal $\Delta t$ convergence.}
 \label{fig:figS01}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS02.pdf}
-\caption{\textbf{R02 verification sheet: Rall (1959).} Hines $C=20$ cable attenuation vs $\cosh$, spatial refinement $C\in\{10,20,40\}$, $3/2$-power controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R02 validation: Rall (1959).} Hines $C=20$ cable attenuation versus $\cosh$ and spatial refinement across $C\in\{10,20,40\}$.}
 \label{fig:figS02}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS03.pdf}
-\caption{\textbf{R03 verification sheet: Brette \& Gerstner (2005).} AdEx ISI adaptation vs $a=b=0$, subthreshold $\Delta t$ convergence, 1c--2c reduction controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R03 validation: Brette \& Gerstner (2005).} AdEx inter-spike interval adaptation versus non-adapting $a=b=0$ control and subthreshold $\Delta t$ convergence.}
 \label{fig:figS03}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS04.pdf}
-\caption{\textbf{R04 verification sheet: Izhikevich (2003).} Five cortical firing classes (RS--LTS), 3-seed 1,000-cell E/I rate stability, runaway/silent controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R04 validation: Izhikevich (2003).} Five cortical firing classes (RS--LTS) and 3-seed 1,000-cell E/I firing-rate stability.}
 \label{fig:figS04}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS05.pdf}
-\caption{\textbf{R05 verification sheet: Vogels et al.\ (2011).} Inhibitory STDP weight potentiation vs frozen $\eta=0$, 3-seed homeostatic late rates, controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R05 validation: Vogels et al.\ (2011).} Inhibitory STDP weight potentiation versus frozen $\eta=0$ and 3-seed homeostatic late firing rates.}
 \label{fig:figS05}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS06.pdf}
-\caption{\textbf{R06 verification sheet: Brunel (2000).} AI vs SI-slow population rates, convergence check pass, Fig.~8 regime/runaway/silent controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R06 validation: Brunel (2000).} AI and SI-slow population rates alongside SR and SI-fast instantaneous rates.}
 \label{fig:figS06}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS07.pdf}
-\caption{\textbf{R07 verification sheet: Wilson \& Cowan (1972).} Bistable hysteresis loop, $\Delta t$ convergence, Hopf/$w_{EI}=0$/negative-drive controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R07 validation: Wilson \& Cowan (1972).} Bistable hysteresis loop across up/down $P_E$ sweeps and $\Delta t$ convergence.}
 \label{fig:figS07}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS08.pdf}
-\caption{\textbf{R08 verification sheet: Jansen \& Rit (1995).} Alpha ($C=135$) vs spike-wave ($C=675$) EEG traces, $O(\Delta t^4)$ RK4 convergence, controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R08 validation: Jansen \& Rit (1995).} Alpha ($C=135$) versus spike-wave ($C=675$) EEG traces and fourth-order $O(\Delta t^4)$ RK4 convergence.}
 \label{fig:figS08}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS09.pdf}
-\caption{\textbf{R09 verification sheet: Mejias et al.\ (2016).} Laminar L2/3 gamma vs L5/6 alpha spectra, 3-seed peak frequencies, interlaminar injection controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R09 validation: Mejias et al.\ (2016).} Laminar L2/3 gamma versus L5/6 alpha spectra and 3-seed peak frequencies.}
 \label{fig:figS09}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS10.pdf}
-\caption{\textbf{R10 verification sheet: Holt \& Koch (1999).} Dipolar depth profile, line-segment refinement, KCL/zero-drive/$\sigma$-scaling controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R10 validation: Holt \& Koch (1999).} Dipolar LFP depth profile and line-source segment refinement.}
 \label{fig:figS10}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS11.pdf}
-\caption{\textbf{R11 verification sheet: Pettersen et al.\ (2006).} Layered 1D Poisson potential, $O(\Delta x^2)$ grid convergence, monopole fail-closed control, and $100/100$ rubric breakdown.}
+\caption{\textbf{R11 validation: Pettersen et al.\ (2006).} Layered 1D Poisson potential and second-order $O(\Delta x^2)$ grid convergence.}
 \label{fig:figS11}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS12.pdf}
-\caption{\textbf{R12 verification sheet: Lind{\'e}n et al.\ (2011).} Correlated vs uncorrelated LFP power scaling, convergence checks, saturation controls, and $100/100$ rubric breakdown.}
+\caption{\textbf{R12 validation: Lind{\'e}n et al.\ (2011).} Correlated versus uncorrelated LFP power scaling and saturation ratio $P(200\,\mu\mathrm{m})/P(800\,\mu\mathrm{m})$ across controls.}
 \label{fig:figS12}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS13.pdf}
-\caption{\textbf{R13 verification sheet: Anastassiou et al.\ (2011).} Pairwise correlation vs subthreshold-contractive ephaptic gain $\alpha\in\{0,0.022,0.045\}$ ($\mathrm{ms}^{-1}$, linear leak $V<V_T$ and row-normalized kernel $\|M\|_\infty\le 1$), bounded potentials in $[-66.92,-62.77]$\,mV, \texttt{cutoff=1e-6}\,$\mu$m boundary control, and $100/100$ rubric breakdown.}
+\caption{\textbf{R13 validation: Anastassiou et al.\ (2011).} Pairwise correlation versus subthreshold ephaptic gain $\alpha\in\{0,0.022,0.045\}\,\mathrm{ms}^{-1}$ and across-cell voltage dispersion.}
 \label{fig:figS13}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS14.pdf}
-\caption{\textbf{Stiff-coupling axial-current conditioning and physical source contract.} \textbf{(A)} Float32 error reduction ($4{,}727\times$ active, $16{,}104\times$ refractory, $411\times$ spike). \textbf{(B)} Explicit separation of \texttt{I\_ax\_solved\_pA} and \texttt{I\_ax\_active\_pA}.}
+\caption{\textbf{Stiff-coupling axial-current conditioning.} \textbf{(A)} Float32 error reduction ($4{,}727\times$ active, $16{,}104\times$ refractory, $411\times$ spike). \textbf{(B)} Explicit separation of \texttt{I\_ax\_solved\_pA} and \texttt{I\_ax\_active\_pA}.}
 \label{fig:figS14}
 \end{figure}
 
@@ -224,7 +205,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel v
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS16.pdf}
-\caption{\textbf{Hines $O(NC)$ tree scaling and precision stability.} \textbf{(A)} GPU warm wall time at small $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) vs Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} vs \texttt{float64} Hines parity across $C\in\{4,8,16,32\}$.}
+\caption{\textbf{Hines $O(NC)$ tree scaling and precision stability.} \textbf{(A)} GPU warm wall time at $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) versus Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} versus \texttt{float64} Hines parity across $C\in\{4,8,16,32\}$.}
 \label{fig:figS16}
 \end{figure}
 
@@ -238,29 +219,25 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel v
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS18.pdf}
-\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and HDP decimation.} \textbf{(A)} CPU vs GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Theoretical inverse-stride trace buffer reduction in \texttt{\_scan\_hw\_strided}.}
+\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and downsampled recording.} \textbf{(A)} CPU versus GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Trace-buffer size scaling with recording stride.}
 \label{fig:figS18}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS19.pdf}
-\caption{\textbf{End-to-end AD versus central finite-difference parity on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} vs FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
+\caption{\textbf{End-to-end AD versus central finite-difference parity on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
 \label{fig:figS19}
 \end{figure}
-
-\section{Repository Governance, Claim Projection, and Falsification Gates}
-\label{sec:s_governance}
-
-JaxFNE enforces software and provenance invariants separately from the biophysical modeling results in the main text (Fig.~\ref{fig:figS20}). The public contract locks $209$ exported symbols (\texttt{PUBLIC\_EXPORTS}) and pairs \texttt{Configuration}, \texttt{construct()}, \texttt{Model.simulate()}, and \texttt{Model.tune()} with modular agent skills (\texttt{jaxfne-model}, \texttt{jaxfne-fields}). Zero-registry claim projection derives $209$ typed propositions directly from canonical evidence ledgers ($60$ verified, $86$ stale-version requiring scoped requalification under $\operatorname{Valid}(c, v_{\mathrm{hist}}) \not\equiv \operatorname{Applicable}(c, v_{\mathrm{curr}})$, $55$ unqualified, and $8$ invalidated by contradiction). Pre-release repository consolidation archived $140$ obsolete files ($76.90$\,MB $\to 60.61$\,MB at Phase~1, $60.62$\,MB at Phase~2, $60.80$\,MB at Phase~3; $12$ legacy test-referenced helper scripts were subsequently restored during full-suite qualification, leaving $128$ archived files) while preserving $303/303$ pinned provenance records and tracking $28$ allowlisted historical structural findings in \texttt{artifacts/etudes/papers/} ($6$ \texttt{R1}, $6$ \texttt{R6}, $11$ \texttt{S1}, $5$ \texttt{S2}; $0$ unlisted or stale).
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS20.pdf}
-\caption{\textbf{Layered modeling stack, zero-registry ontology projection, falsification gate, and repository thinning.} \textbf{(A)} Three-layer interface, validation, and solver stack ($209$ \texttt{PUBLIC\_EXPORTS}). \textbf{(B)} Status distribution across $209$ projected propositions. \textbf{(C)} Noncompensatory falsification gate on \texttt{R01} ($100/100$ PASS $\to 75/100$ FAIL on single planted defect). \textbf{(D)} Tracked repository size across baseline \texttt{0b5a5556} ($76.90$\,MB), Phase~1 ($60.61$\,MB), Phase~2 \texttt{877246a7} ($60.62$\,MB), and Phase~3 \texttt{66f23db1} ($60.80$\,MB).}
+\caption{\textbf{Multi-seed closed-loop parameter recovery and feedforward nullspace alignment.} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the feedforward limit ($\alpha=0$), closed-loop Protocol~1, and calibrated Protocol~2, showing exact alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}
 \label{fig:figS20}
 \end{figure}
 
+\clearpage
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 
