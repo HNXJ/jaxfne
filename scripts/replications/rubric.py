@@ -2,8 +2,48 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+
+def check_canonical_api(name: str, *objs: Any, criterion: str = "") -> "RubricCheck":
+    """Verify at runtime that every operator/class originates from ``jaxfne.*``."""
+    mods = [getattr(o, "__module__", "") for o in objs]
+    ok = bool(objs) and all(isinstance(m, str) and m.startswith("jaxfne.") for m in mods)
+    return RubricCheck(
+        name=name,
+        passed=ok,
+        measured=mods,
+        criterion=criterion or "all operators under jaxfne.*",
+    )
+
+
+def _all_finite(val: Any) -> bool:
+    if isinstance(val, (bool, str)):
+        return True
+    if isinstance(val, (int, float)):
+        return math.isfinite(float(val))
+    if isinstance(val, dict):
+        return all(_all_finite(v) for v in val.values())
+    if isinstance(val, (list, tuple)):
+        return all(_all_finite(v) for v in val)
+    return True
+
+
+def check_verification_integrity(metrics: dict[str, Any], test_node_id: str) -> "RubricCheck":
+    """Verify that reported metrics are non-empty, finite, and bound to a test node."""
+    ok = (
+        bool(metrics)
+        and _all_finite(metrics)
+        and test_node_id.startswith("tests/test_foundational_replications.py::")
+    )
+    return RubricCheck(
+        name="scorecard_integrity",
+        passed=ok,
+        measured={"n_metrics": len(metrics), "finite": _all_finite(metrics)},
+        criterion="non-empty finite metrics & test node bound",
+    )
 
 
 WEIGHTS: dict[str, int] = {

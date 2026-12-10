@@ -372,7 +372,7 @@ def build_s18_memory_decimation(out_dir: Path) -> tuple[int, list[str]]:
     ax.plot(strides, 100.0 / strides, "o-", color=BLUE)
     ax.set_xlabel("Record Stride")
     ax.set_ylabel("Trace Buffer Size (%)")
-    ax.set_title("HDP Chunked Scan Memory Scaling")
+    ax.set_title("Theoretical H/W Buffer Scaling")
     panel_label(ax, "B")
     return save_fig(fig, out_dir / "figS18.pdf")
 

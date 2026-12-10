@@ -96,3 +96,24 @@ def test_experimental_poisson_1d_on_layered_and_large_n_with_grad():
     phi_big_ref = np.concatenate([[0.0], np.cumsum((0.05 ** 2 / 0.5) * flux_ref)])
     phi_big_ref -= np.mean(phi_big_ref)
     np.testing.assert_allclose(np.asarray(phi_big), phi_big_ref, rtol=1e-4, atol=1e-4)
+
+
+def test_poisson_1d_grad_wrt_dx():
+    import jax
+    import numpy as np
+    from jaxfne.fields.solvers import experimental_poisson_1d
+
+    with jax.enable_x64():
+        src = jnp.sin(jnp.linspace(0.0, 2.0 * jnp.pi, 21, dtype=jnp.float64))
+        src = src - jnp.mean(src)
+        cond = jnp.full((20,), 0.4, dtype=jnp.float64)
+        dx0 = jnp.asarray(0.05, dtype=jnp.float64)
+
+        def loss_fn(dx_val):
+            phi, _, _ = experimental_poisson_1d(src, cond, dx_val, precision="float64")
+            return jnp.sum(phi ** 2)
+
+        g_ad = float(jax.grad(loss_fn)(dx0))
+        eps = 1e-7
+        g_fd = (float(loss_fn(dx0 + eps)) - float(loss_fn(dx0 - eps))) / (2.0 * eps)
+        np.testing.assert_allclose(g_ad, g_fd, rtol=1e-6, atol=1e-8)

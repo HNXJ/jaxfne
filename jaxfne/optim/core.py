@@ -2077,7 +2077,12 @@ def _run_optax_clipped_loop(
             if use_jit:
                 try:
                     loss_val, grad = jit_val_grad(theta)
-                except (TypeError, jax.errors.JAXTypeError, jax.errors.ConcretizationTypeError):
+                except (
+                    TypeError,
+                    jax.errors.JAXTypeError,
+                    jax.errors.ConcretizationTypeError,
+                    jax.errors.TracerArrayConversionError,
+                ):
                     use_jit = False
                     loss_val, grad = val_and_grad(theta)
             else:

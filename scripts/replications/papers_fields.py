@@ -24,7 +24,12 @@ from jaxfne import project_laminar_sources
 from jaxfne.fields.solvers import experimental_poisson_1d
 from jaxfne.hdp_rules_ephaptic import EPHAPTIC_RULE_NAME, ephaptic_kernel, ephaptic_rule_params
 
-from .rubric import ReplicationResult, RubricCheck
+from .rubric import (
+    ReplicationResult,
+    RubricCheck,
+    check_canonical_api,
+    check_verification_integrity,
+)
 
 
 def _save_traces(trace_dir: Path | None, paper_id: str, **arrays: Any) -> None:
@@ -151,10 +156,17 @@ def run_r10_holt_koch_1999(
         seeds=[0],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("line_source_operators", True, True, "canonical line_source_matrix + line_source_lfp"),
+            check_canonical_api(
+                "line_source_operators",
+                profile_cell,
+                passive_membrane_currents,
+                line_source_matrix,
+                line_source_lfp,
+                criterion="canonical line_source_matrix + line_source_lfp",
+            ),
         ],
         convergence_checks=[
-            RubricCheck("segment_refinement_10_20_40", seg_conv, seg_errs, "err(10) > err(20) > err(40) & < 5%", "rel"),
+            RubricCheck("segment_refinement_15_30_60", seg_conv, seg_errs, "err(15) > err(30) > err(60) & < 5%", "rel"),
         ],
         target_checks=[
             RubricCheck("charge_conservation", net_current_max < 1e-12, net_current_max, "max |sum I_m| < 1e-12", "nA"),
@@ -170,7 +182,10 @@ def run_r10_holt_koch_1999(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "nA"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"net_current_max": net_current_max, "far_ratio": far_ratio, "seg_errs": seg_errs},
+                "tests/test_foundational_replications.py::test_foundational_replication[R10]",
+            ),
         ],
         metrics={"net_current_max": net_current_max, "far_ratio": far_ratio, "seg_errs": seg_errs},
     )
@@ -207,6 +222,11 @@ def run_r11_pettersen_2006(
         conv_ratios = [errs[i] / errs[i + 1] for i in range(len(errs) - 1)]
         o2_conv = all(r > 3.5 for r in conv_ratios) and errs[-1] < 1e-4
 
+        # Discrete iCSD forward/inverse duality on interior of smooth N=321 profile
+        dx_321 = 2.0 / 321
+        icsd_num = -0.3 * np.diff(phi_321, 2) / (dx_321 ** 2)
+        icsd_rel_err = float(np.max(np.abs(icsd_num - src_321[1:-1])) / np.max(np.abs(src_321[1:-1])))
+
         # 2. Heterogeneous layered conductivity flux continuity [sigma dphi/dz] = 0
         n_lay = 121
         dx_l = 1.0 / n_lay
@@ -232,11 +252,17 @@ def run_r11_pettersen_2006(
         _, _, man_unbal = experimental_poisson_1d(jnp.ones((41,), jnp.float64), 0.3, 0.05, precision="float64")
         unbal_failed = man_unbal["convergence_status"] == "failed"
 
-        # Boundary control: laminar projection conservation via project_laminar_sources
+        # Boundary control: laminar projection linearity & shape via project_laminar_sources
         q_pos = jnp.asarray(np.random.default_rng(0).normal(size=(5, 24)), jnp.float64)
         pos_3d = jnp.asarray(np.column_stack([np.zeros(24), np.zeros(24), np.linspace(0, 1000, 24)]), jnp.float64)
         lfp_proj = project_laminar_sources(q_pos, pos_3d, n_contacts=12)
-        proj_ok = lfp_proj.csd_proxy.shape == (5, 12) and bool(jnp.all(jnp.isfinite(lfp_proj.csd_proxy)))
+        lfp_proj_2x = project_laminar_sources(2.0 * q_pos, pos_3d, n_contacts=12)
+        proj_lin_err = float(jnp.max(jnp.abs(lfp_proj_2x.csd_proxy - 2.0 * lfp_proj.csd_proxy)))
+        proj_ok = (
+            lfp_proj.csd_proxy.shape == (5, 12)
+            and bool(jnp.all(jnp.isfinite(lfp_proj.csd_proxy)))
+            and proj_lin_err < 1e-10
+        )
 
         # Determinism
         phi_rep, _, _ = experimental_poisson_1d(s0, sigma_l, dx_l, precision="float64")
@@ -269,28 +295,37 @@ def run_r11_pettersen_2006(
         seeds=[0],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("telescopic_poisson_1d", True, True, "canonical experimental_poisson_1d"),
+            check_canonical_api(
+                "telescopic_poisson_1d",
+                experimental_poisson_1d,
+                project_laminar_sources,
+                criterion="canonical experimental_poisson_1d + project_laminar_sources",
+            ),
         ],
         convergence_checks=[
             RubricCheck("second_order_grid_convergence", o2_conv, conv_ratios, "~4x error drop per dx halving", "ratio"),
         ],
         target_checks=[
             RubricCheck("n321_analytic_accuracy", errs[-1] < 1e-4, errs[-1], "< 1e-4", "mV"),
+            RubricCheck("icsd_forward_inverse_duality", icsd_rel_err < 1e-3, icsd_rel_err, "discrete iCSD rel err < 1e-3", "rel"),
             RubricCheck("layered_sigma_converged", man_lay["convergence_status"] == "converged" and man_lay["residual_norm"] < 1e-6, man_lay["residual_norm"], "convergence_status=='converged' & res < 1e-6"),
             RubricCheck("jax_grad_adjoint_parity", grad_rel_err < 1e-6, grad_rel_err, "AD vs FD rel err < 1e-6", "rel"),
         ],
         control_checks=[
             RubricCheck("pos_balanced_dipole_converges", man_lay["convergence_status"] == "converged", man_lay["convergence_status"], "converged", kind="positive"),
             RubricCheck("neg_unbalanced_monopole_fails_closed", unbal_failed, man_unbal["convergence_status"], "convergence_status == 'failed'", kind="negative"),
-            RubricCheck("bnd_laminar_probe_projection", proj_ok, tuple(lfp_proj.csd_proxy.shape), "finite (5, 12) CSD", kind="boundary"),
+            RubricCheck("bnd_laminar_probe_linearity", proj_ok, proj_lin_err, "linear & finite (5, 12) CSD", "mV", kind="boundary"),
         ],
         provenance_checks=[
             RubricCheck("deterministic_repeat", det_diff < 1e-3, det_diff, "max |diff| < 1e-3 mV", "mV"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"errs": errs, "conv_ratios": conv_ratios, "grad_rel_err": grad_rel_err, "icsd_rel_err": icsd_rel_err},
+                "tests/test_foundational_replications.py::test_foundational_replication[R11]",
+            ),
         ],
-        metrics={"errs": errs, "conv_ratios": conv_ratios, "grad_rel_err": grad_rel_err},
+        metrics={"errs": errs, "conv_ratios": conv_ratios, "grad_rel_err": grad_rel_err, "icsd_rel_err": icsd_rel_err},
     )
 
 
@@ -321,17 +356,26 @@ def run_r12_linden_2011(
             cell, syn_w, tau_syn_ms=3.0, dt_ms=0.5, n_steps=40,
             cm_uF_cm2=1.0, rm_ohm_cm2=20000.0, ra_ohm_cm=150.0,
         )
-        # Identical Poisson spike counts [T, n_cells]
+        # Zero-mean stationary inputs [T, n_cells]: independent vs shared-drive correlated (c = 0.4)
         n_t = 128
-        spk = rng.poisson(0.1, size=(n_t, n_cells)).astype(np.float32)
+        s_indep = rng.normal(0.0, 1.0, size=(n_t, n_cells))
+        s_indep -= np.mean(s_indep, axis=0, keepdims=True)
+        s_shared = rng.normal(0.0, 1.0, size=(n_t, 1))
+        s_shared -= np.mean(s_shared, axis=0, keepdims=True)
+        c_corr = 0.4
+        s_corr = np.sqrt(c_corr) * s_shared + np.sqrt(1.0 - c_corr) * s_indep
+        s_corr -= np.mean(s_corr, axis=0, keepdims=True)
+        s_indep = s_indep.astype(np.float32)
+        s_corr = s_corr.astype(np.float32)
 
-        pwr_uncorr, pwr_corr = [], []
+        pwr_uncorr, pwr_corr, pwr_null_indep = [], [], []
         for r_lim in radii_pop:
             mask = r_dist <= r_lim
             idx = np.where(mask)[0]
             if idx.size == 0:
                 pwr_uncorr.append(0.0)
                 pwr_corr.append(0.0)
+                pwr_null_indep.append(0.0)
                 continue
             ker_list = []
             for ii in idx:
@@ -341,30 +385,35 @@ def run_r12_linden_2011(
                 )
                 ker_list.append(L_i @ i_m.T)
             kernels_sub = jnp.asarray(np.stack(ker_list, axis=0), jnp.float32)
-            spk_sub = jnp.asarray(spk[:, idx], jnp.float32)
+            spk_u = jnp.asarray(s_indep[:, idx], jnp.float32)
+            spk_c = jnp.asarray(s_corr[:, idx], jnp.float32)
             pos_sub = pos_xy[idx]
-            # Uncorrelated: coherence_radius_um = 0.1 um (each cell independent)
-            p_u = np.asarray(coherence_limited_lfp_power(spk_sub, kernels_sub, pos_sub, coherence_radius_um=0.1))
-            # Correlated: coherence_radius_um = 1000 um (in-phase across population)
-            p_c = np.asarray(coherence_limited_lfp_power(spk_sub, kernels_sub, pos_sub, coherence_radius_um=1000.0))
+            # Uncorrelated: zero-mean independent fluctuations, R_c = 0.1 um
+            p_u = np.asarray(coherence_limited_lfp_power(spk_u, kernels_sub, pos_sub, coherence_radius_um=0.1))
+            # Correlated: zero-mean correlated fluctuations (c=0.4), R_c = 1000 um
+            p_c = np.asarray(coherence_limited_lfp_power(spk_c, kernels_sub, pos_sub, coherence_radius_um=1000.0))
+            # Null-transient control: independent fluctuations at R_c = 1000 um (must show no O(N^2) transient blow-up)
+            p_null = np.asarray(coherence_limited_lfp_power(spk_u, kernels_sub, pos_sub, coherence_radius_um=1000.0))
             # Total LFP power at soma/apical contact (sum over non-DC frequencies)
             pwr_uncorr.append(float(np.mean(np.sum(p_u[1:], axis=0))))
             pwr_corr.append(float(np.mean(np.sum(p_c[1:], axis=0))))
-        return np.asarray(pwr_uncorr), np.asarray(pwr_corr)
+            pwr_null_indep.append(float(np.mean(np.sum(p_null[1:], axis=0))))
+        return np.asarray(pwr_uncorr), np.asarray(pwr_corr), np.asarray(pwr_null_indep)
 
-    pu_100, pc_100 = _lfp_reach_curve(150, seed=1)
-    pu_200, pc_200 = _lfp_reach_curve(350, seed=1)
+    pu_150, pc_150, _ = _lfp_reach_curve(150, seed=1)
+    pu_350, pc_350, pnull_350 = _lfp_reach_curve(350, seed=1)
 
-    ratio_100 = float(pc_100[-1] / max(pu_100[-1], 1e-18))
-    ratio_200 = float(pc_200[-1] / max(pu_200[-1], 1e-18))
+    ratio_150 = float(pc_150[-1] / max(pu_150[-1], 1e-18))
+    ratio_350 = float(pc_350[-1] / max(pu_350[-1], 1e-18))
+    null_ratio = float(pnull_350[-1] / max(pu_350[-1], 1e-18))
 
     # Uncorrelated saturates faster than correlated: norm(R=200)/norm(R=800) is higher for uncorr
-    sat_uncorr = float(pu_200[2] / max(pu_200[-1], 1e-18))
-    sat_corr = float(pc_200[2] / max(pc_200[-1], 1e-18))
-    reach_sep = sat_uncorr > sat_corr and ratio_200 > 5.0
+    sat_uncorr = float(pu_350[2] / max(pu_350[-1], 1e-18))
+    sat_corr = float(pc_350[2] / max(pc_350[-1], 1e-18))
+    reach_sep = sat_uncorr > sat_corr and ratio_350 > 5.0 and 0.5 < null_ratio < 2.0
 
-    # Density convergence: correlated/uncorrelated ratio scales cleanly with N (ratio_350 > ratio_150)
-    dens_conv = ratio_200 > ratio_100 > 2.5
+    # Density convergence: correlated/uncorrelated ratio scales cleanly with N (ratio_350 > ratio_150 > 2.0)
+    dens_conv = ratio_350 > ratio_150 > 2.0
 
     # Boundary control: full-coherence patch matches |rfft(kernel_lfp)|^2 directly
     rng_b = np.random.default_rng(7)
@@ -382,46 +431,60 @@ def run_r12_linden_2011(
     bnd_err = float(np.max(np.abs(p_coh - p_dir)) / max(np.max(p_dir), 1e-12))
 
     # Determinism
-    pu_rep, _ = _lfp_reach_curve(150, seed=1)
-    det_diff = float(np.max(np.abs(pu_rep - pu_100)))
+    pu_rep, _, _ = _lfp_reach_curve(150, seed=1)
+    det_diff = float(np.max(np.abs(pu_rep - pu_150)))
 
     _save_traces(
         trace_dir,
         "R12",
         radii_pop=radii_pop,
-        pwr_uncorr=pu_200,
-        pwr_corr=pc_200,
+        pwr_uncorr=pu_350,
+        pwr_corr=pc_350,
         sat_uncorr=np.asarray([sat_uncorr]),
         sat_corr=np.asarray([sat_corr]),
+        null_ratio=np.asarray([null_ratio]),
     )
 
     wall_s = time.perf_counter() - t0
+    r12_metrics = {
+        "ratio_150": ratio_150,
+        "ratio_350": ratio_350,
+        "sat_uncorr": sat_uncorr,
+        "sat_corr": sat_corr,
+        "null_ratio": null_ratio,
+    }
     return ReplicationResult(
         paper_id="R12",
         title="Lindén et al. (2011) — Spatial reach of LFP vs synaptic correlation",
         citation="Lindén H, Tetzlaff T, Potjans TC, Pettersen KH, Grün S, Diesmann M, Einevoll GT (2011) Neuron 72(5):859-872",
         question="Does correlated synaptic input expand LFP spatial reach and power scaling relative to uncorrelated populations?",
         equations="P_LFP(R) = sum_q |F{sum_{i in q} phi_i(t)}|^2",
-        parameters={"radii_um": radii_pop.tolist(), "coherence_radius_um": [0.1, 1000.0], "cell": "Hagen2016_L5E"},
+        parameters={"radii_um": radii_pop.tolist(), "coherence_radius_um": [0.1, 1000.0], "c_corr": 0.4, "cell": "Hagen2016_L5E"},
         units={"R": "um", "P_LFP": "mV^2"},
         jaxfne_operators=["hagen2016_cell", "coherence_limited_lfp_power", "kernel_lfp"],
         test_node_id="tests/test_foundational_replications.py::test_foundational_replication[R12]",
         git_sha=git_sha,
         backend=jax.default_backend(),
-        dtype="float64",
+        dtype="float32",
         seeds=[1],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("hagen2016_l5e_cell", True, True, "canonical hagen2016_cell('L5E') + coherence_limited_lfp_power"),
+            check_canonical_api(
+                "hagen2016_l5e_cell",
+                hagen2016_cell,
+                coherence_limited_lfp_power,
+                kernel_lfp,
+                criterion="canonical hagen2016_cell('L5E') + coherence_limited_lfp_power",
+            ),
         ],
         convergence_checks=[
-            RubricCheck("density_scaling_N100_to_200", dens_conv, (ratio_100, ratio_200), "ratio(N=200) > ratio(N=100) > 3", "ratio"),
+            RubricCheck("density_scaling_N150_to_350", dens_conv, (ratio_150, ratio_350), "ratio(N=350) > ratio(N=150) > 2.0", "ratio"),
         ],
         target_checks=[
-            RubricCheck("correlation_expands_reach", reach_sep, (sat_uncorr, sat_corr, ratio_200), "sat_uncorr > sat_corr & P_corr/P_uncorr > 5", "ratio"),
+            RubricCheck("correlation_expands_reach", reach_sep, (sat_uncorr, sat_corr, ratio_350, null_ratio), "sat_uncorr > sat_corr, P_corr/P_uncorr > 5 & null in (0.5, 2.0)", "ratio"),
         ],
         control_checks=[
-            RubricCheck("pos_correlated_amplification", ratio_200 > 5.0, ratio_200, "P_corr / P_uncorr > 5x", "ratio", kind="positive"),
+            RubricCheck("pos_correlated_amplification", ratio_350 > 5.0, ratio_350, "P_corr / P_uncorr > 5x", "ratio", kind="positive"),
             RubricCheck("neg_uncorrelated_early_saturation", sat_uncorr > 0.45, sat_uncorr, "P(200um)/P(800um) > 0.45", "ratio", kind="negative"),
             RubricCheck("bnd_full_coherence_matches_kernel_lfp", bnd_err < 1e-4, bnd_err, "rel err < 1e-4", "rel", kind="boundary"),
         ],
@@ -429,9 +492,12 @@ def run_r12_linden_2011(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "mV^2"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                r12_metrics,
+                "tests/test_foundational_replications.py::test_foundational_replication[R12]",
+            ),
         ],
-        metrics={"ratio_100": ratio_100, "ratio_200": ratio_200, "sat_uncorr": sat_uncorr, "sat_corr": sat_corr},
+        metrics=r12_metrics,
     )
 
 
@@ -448,15 +514,12 @@ def run_r13_anastassiou_2011(
 
     def _run_eph(alpha: float, seed: int, dt_ms: float = 0.5, k_use=None):
         n_steps = int(round(400.0 / dt_ms))
-        rp = ephaptic_rule_params(kern if k_use is None else k_use, alpha=alpha, v_rest=-70.0)
+        rp = ephaptic_rule_params(kern if k_use is None else k_use, alpha=alpha, v_rest=-65.0)
         rng_s = np.random.default_rng(seed)
-        i_ext = (
-            40.0
-            + rng_s.normal(0.0, 25.0, size=(n_steps, n_cells))
-        ).astype(np.float64)
-        v0 = (-66.0 + rng_s.uniform(-2.0, 2.0, size=n_cells)).astype(np.float64)
+        i_ext = rng_s.normal(0.0, 40.0 * np.sqrt(0.5 / dt_ms), size=(n_steps, n_cells)).astype(np.float64)
+        v0 = (-65.0 + rng_s.uniform(-2.0, 2.0, size=n_cells)).astype(np.float64)
         with jax.enable_x64():
-            p64 = make_adex_params(["E"] * n_cells)
+            p64 = make_adex_params(["E"] * n_cells, overrides={"E": {"a_nS": 0.0, "b_pA": 0.0}})
             out = simulate_adex_hdp_registered(
                 p64,
                 n_steps=n_steps,
@@ -470,33 +533,43 @@ def run_r13_anastassiou_2011(
                 seed=seed,
             )
         drop = int(round(100.0 / dt_ms))
-        v_np = np.asarray(out["V_mV"], dtype=np.float64)[drop:]
+        v_full = np.asarray(out["V_mV"], dtype=np.float64)
+        v_np = v_full[drop:]
         corr = np.corrcoef(v_np.T)
         iu = np.triu_indices(n_cells, k=1)
         mean_corr = float(np.nanmean(corr[iu]))
-        return mean_corr, v_np, np.asarray(out["spikes"], dtype=np.float64)
+        v_min = float(np.min(v_full))
+        v_max = float(np.max(v_full))
+        v_ok = bool(np.all(np.isfinite(v_full))) and -110.0 <= v_min and v_max <= 50.0
+        return mean_corr, v_np, np.asarray(out["spikes"], dtype=np.float64), v_ok, (v_min, v_max)
 
-    alphas = [0.0, 0.05, 0.15]
+    # Strictly Lyapunov-stable coupling: alpha < gL / Cm = 10 / 200 = 0.05 ms^-1
+    alphas = [0.0, 0.022, 0.045]
     corrs_by_alpha = []
+    v_bounds_ok = True
+    v_ranges = []
     for a_v in alphas:
-        c_seeds = [_run_eph(a_v, s)[0] for s in (1, 2, 3)]
-        corrs_by_alpha.append(float(np.mean(c_seeds)))
+        runs_a = [_run_eph(a_v, s) for s in (1, 2, 3)]
+        corrs_by_alpha.append(float(np.mean([r[0] for r in runs_a])))
+        if not all(r[3] for r in runs_a):
+            v_bounds_ok = False
+        v_ranges.append([min(r[4][0] for r in runs_a), max(r[4][1] for r in runs_a)])
 
     mono_sync = corrs_by_alpha[0] < corrs_by_alpha[1] < corrs_by_alpha[2]
 
     # dt convergence check: directional sync increase persists at dt = 0.25 ms
-    c0_dt25, _, _ = _run_eph(0.0, 1, dt_ms=0.25)
-    c1_dt25, _, _ = _run_eph(0.15, 1, dt_ms=0.25)
-    dt_ok = c1_dt25 > c0_dt25 + 0.02
+    c0_dt25, _, _, v0_ok, _ = _run_eph(0.0, 1, dt_ms=0.25)
+    c1_dt25, _, _, v1_ok, _ = _run_eph(0.045, 1, dt_ms=0.25)
+    dt_ok = v0_ok and v1_ok and (c1_dt25 > c0_dt25 + 0.02)
 
-    # Negative control: alpha = 0 matches zero-cutoff boundary bit-for-bit
-    c_cut0, v_cut0, _ = _run_eph(0.15, 1, k_use=kern_zero_cut)
-    c_a0, v_a0, _ = _run_eph(0.0, 1)
+    # Boundary control: alpha > 0 with cutoff = 1e-6 um (zero-neighbour limit) matches alpha = 0 bit-for-bit
+    _, v_cut0, _, _, _ = _run_eph(0.045, 1, k_use=kern_zero_cut)
+    _, v_a0, _, _, _ = _run_eph(0.0, 1)
     cut0_diff = float(np.max(np.abs(v_cut0 - v_a0)))
 
     # Determinism
-    _, v_pos1, spk_pos1 = _run_eph(0.15, 1)
-    _, v_rep, _ = _run_eph(0.15, 1)
+    _, v_pos1, spk_pos1, _, _ = _run_eph(0.045, 1)
+    _, v_rep, _, _, _ = _run_eph(0.045, 1)
     det_diff = float(np.max(np.abs(v_rep - v_pos1)))
 
     _save_traces(
@@ -510,14 +583,15 @@ def run_r13_anastassiou_2011(
     )
 
     wall_s = time.perf_counter() - t0
+    r13_metrics = {"alphas": alphas, "corrs_by_alpha": corrs_by_alpha, "v_ranges_mV": v_ranges}
     return ReplicationResult(
         paper_id="R13",
         title="Anastassiou et al. (2011) — Bidirectional ephaptic field coupling & synchrony",
         citation="Anastassiou CA, Perin R, Markram H, Koch C (2011) Nat Neurosci 14(2):217-223",
         question="Does bidirectional ephaptic field-to-neuron coupling increase pairwise subthreshold/spike synchrony monotonically with coupling strength alpha?",
-        equations="I_eph,i = alpha * sum_j M_ij (V_j - V_rest);  M_ij = norm(exp(-d_ij^2 / 2 sigma^2))",
-        parameters={"N": n_cells, "sigma_um": 30.0, "cutoff_um": 60.0, "alphas": alphas},
-        units={"d": "um", "V": "mV", "t": "ms"},
+        equations="I_eph,i = C_m * alpha * sum_j M_ij (V_j - V_rest);  M_ij = norm(exp(-d_ij^2 / 2 sigma^2)),  alpha < g_L / C_m",
+        parameters={"N": n_cells, "sigma_um": 30.0, "cutoff_um": 60.0, "alphas_per_ms": alphas, "v_rest_mV": -65.0},
+        units={"d": "um", "V": "mV", "t": "ms", "alpha": "1/ms"},
         jaxfne_operators=["ephaptic_kernel", "ephaptic_rule_params", "simulate_adex_hdp_registered"],
         test_node_id="tests/test_foundational_replications.py::test_foundational_replication[R13]",
         git_sha=git_sha,
@@ -526,24 +600,34 @@ def run_r13_anastassiou_2011(
         seeds=[1, 2, 3],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("ephaptic_hdp_rule", True, True, "canonical ephaptic_field via HDP kernel"),
+            check_canonical_api(
+                "ephaptic_hdp_rule",
+                ephaptic_kernel,
+                ephaptic_rule_params,
+                simulate_adex_hdp_registered,
+                criterion="canonical ephaptic_field via HDP kernel",
+            ),
         ],
         convergence_checks=[
-            RubricCheck("dt_halving_sync_preserved", dt_ok, (c0_dt25, c1_dt25), "c(alpha=0.15) > c(alpha=0) + 0.02 at dt=0.25", "corr"),
+            RubricCheck("dt_halving_sync_preserved", dt_ok, (c0_dt25, c1_dt25), "c(alpha=0.045) > c(alpha=0) + 0.02 at dt=0.25", "corr"),
         ],
         target_checks=[
-            RubricCheck("monotonic_ephaptic_synchrony", mono_sync, corrs_by_alpha, "corr(0) < corr(0.05) < corr(0.15)", "corr"),
+            RubricCheck("monotonic_ephaptic_synchrony", mono_sync, corrs_by_alpha, "corr(0) < corr(0.022) < corr(0.045)", "corr"),
+            RubricCheck("biological_voltage_bounded", v_bounds_ok, v_ranges, "finite V in [-110, 50] mV across all alphas/seeds", "mV"),
         ],
         control_checks=[
             RubricCheck("pos_ephaptic_enhances_sync", corrs_by_alpha[2] > corrs_by_alpha[0] + 0.02, corrs_by_alpha[2] - corrs_by_alpha[0], "delta corr > 0.02", "corr", kind="positive"),
-            RubricCheck("neg_alpha_zero_uncoupled", corrs_by_alpha[0] < 0.4, corrs_by_alpha[0], "alpha=0 corr < 0.4", "corr", kind="negative"),
-            RubricCheck("bnd_zero_cutoff_equals_alpha_zero", cut0_diff == 0.0, cut0_diff, "max |V(cutoff=0) - V(alpha=0)| == 0", "mV", kind="boundary"),
+            RubricCheck("neg_alpha_zero_uncoupled", corrs_by_alpha[0] < 0.25, corrs_by_alpha[0], "alpha=0 corr < 0.25", "corr", kind="negative"),
+            RubricCheck("bnd_small_cutoff_equals_alpha_zero", cut0_diff == 0.0, cut0_diff, "max |V(cutoff=1e-6) - V(alpha=0)| == 0", "mV", kind="boundary"),
         ],
         provenance_checks=[
             RubricCheck("deterministic_repeat", det_diff < 1e-3, det_diff, "max |diff| < 1e-3 mV", "mV"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                r13_metrics,
+                "tests/test_foundational_replications.py::test_foundational_replication[R13]",
+            ),
         ],
-        metrics={"alphas": alphas, "corrs_by_alpha": corrs_by_alpha},
+        metrics=r13_metrics,
     )

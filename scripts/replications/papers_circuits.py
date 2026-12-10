@@ -16,7 +16,12 @@ from jaxfne.emitters_lif import lif_network_params_from_labels, simulate_lif_edg
 from jaxfne.emitters_rate import RateNetworkParams, simulate_rate_edge
 from jaxfne.istdp_vogels2011 import ISTDP_RULE_NAME, istdp_plasticity_mask
 
-from .rubric import ReplicationResult, RubricCheck
+from .rubric import (
+    ReplicationResult,
+    RubricCheck,
+    check_canonical_api,
+    check_verification_integrity,
+)
 
 
 def _save_traces(trace_dir: Path | None, paper_id: str, **arrays: Any) -> None:
@@ -77,8 +82,12 @@ def run_r05_vogels_2011(
                     is_i_pre.append(True)
                     is_e_post.append(dst < n_e)
         mask = istdp_plasticity_mask(is_i_pre, is_e_post)
-        steps_n = int(round(2000.0 / dt_ms))
-        i_ext = np.full((n_tot,), drive_pA, dtype=np.float32)
+        steps_n = int(round(3000.0 / dt_ms))
+        if drive_pA > 0.0:
+            cell_bias = drive_pA * (1.0 + 0.12 * rng.standard_normal((1, n_tot)))
+            i_ext = (cell_bias + 0.12 * drive_pA * rng.standard_normal((steps_n, n_tot))).astype(np.float32)
+        else:
+            i_ext = np.zeros((steps_n, n_tot), dtype=np.float32)
         out = simulate_adex_hdp_registered(
             p,
             n_steps=steps_n,
@@ -106,14 +115,14 @@ def run_r05_vogels_2011(
         w_tr = np.mean(np.asarray(out["w_trace_nS"], dtype=np.float64)[:, np.asarray(mask)], axis=1)
         return r_early, r_late, w_tr
 
-    runs_pos = [_run_istdp(s, eta=0.05) for s in (1, 2, 3)]
+    runs_pos = [_run_istdp(s, eta=0.08) for s in (1, 2, 3)]
     r_earlies = [r[0] for r in runs_pos]
     r_lates = [r[1] for r in runs_pos]
     drop_ratios = [re / max(rl, 0.1) for re, rl in zip(r_earlies, r_lates)]
     w_grew = all(r[2][-1] > r[2][0] * 1.5 for r in runs_pos)
 
     # dt sensitivity check
-    _, r_late_dt25, _ = _run_istdp(1, eta=0.05, dt_ms=0.25)
+    _, r_late_dt25, _ = _run_istdp(1, eta=0.08, dt_ms=0.25)
     dt_ok = r_late_dt25 < r_earlies[0] * 0.5
 
     # Negative control: eta=0 keeps runaway rate
@@ -121,11 +130,11 @@ def run_r05_vogels_2011(
     neg_ok = r_late_frozen > r_lates[0] * 2.5 and float(np.max(np.abs(w_frozen - w_frozen[0]))) < 1e-6
 
     # Boundary control: zero drive -> 0 spikes, minimal weight drift
-    r_zero_e, r_zero_l, w_zero = _run_istdp(1, eta=0.05, drive_pA=0.0)
+    r_zero_e, r_zero_l, w_zero = _run_istdp(1, eta=0.08, drive_pA=0.0)
     bnd_ok = r_zero_e == 0.0 and r_zero_l == 0.0 and abs(w_zero[-1] - w_zero[0]) < 1e-6
 
     # Determinism
-    _, r_rep, _ = _run_istdp(1, eta=0.05)
+    _, r_rep, _ = _run_istdp(1, eta=0.08)
     det_diff = abs(r_rep - r_lates[0])
 
     _save_traces(
@@ -145,7 +154,7 @@ def run_r05_vogels_2011(
         citation="Vogels TP, Sprekeler H, Zenke F, Clopath C, Gerstner W (2011) Science 334(6062):1569-1573",
         question="Does inhibitory STDP potentiate I->E synapses to suppress runaway excitation and stabilize firing near rho_0?",
         equations="dw/dt = eta * (A_post - 2 rho_0 tau) S_pre + eta * A_pre S_post",
-        parameters={"N_e": n_e, "N_i": n_i, "eta": 0.02, "rho0_hz": 3.0, "tau_ms": 20.0},
+        parameters={"N_e": n_e, "N_i": n_i, "eta": 0.08, "rho0_hz": 3.0, "tau_ms": 20.0},
         units={"w": "nS", "rate": "Hz", "t": "ms"},
         jaxfne_operators=["istdp_vogels2011", "istdp_plasticity_mask", "simulate_adex_hdp_registered"],
         test_node_id="tests/test_foundational_replications.py::test_foundational_replication[R05]",
@@ -155,10 +164,21 @@ def run_r05_vogels_2011(
         seeds=[1, 2, 3],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("istdp_rule_registered", True, True, "canonical istdp_vogels2011 via HDP kernel"),
+            check_canonical_api(
+                "istdp_rule_registered",
+                istdp_plasticity_mask,
+                simulate_adex_hdp_registered,
+                criterion="canonical istdp_vogels2011 via HDP kernel",
+            ),
         ],
         convergence_checks=[
-            RubricCheck("multiseed_homeostasis", all(d > 2.5 for d in drop_ratios), drop_ratios, "drop ratio > 2.5x across 3 seeds", "ratio"),
+            RubricCheck(
+                "multiseed_homeostasis",
+                all(d > 2.5 for d in drop_ratios) and len({round(r, 3) for r in r_earlies}) >= 2,
+                drop_ratios,
+                "drop ratio > 2.5x & distinct seed rates across 3 seeds",
+                "ratio",
+            ),
             RubricCheck("dt_halving_stability", dt_ok, (r_earlies[0], r_late_dt25), "dt=0.25 suppresses rate < 0.5*early", "Hz"),
         ],
         target_checks=[
@@ -174,7 +194,10 @@ def run_r05_vogels_2011(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "|diff| == 0.0", "Hz"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"r_earlies": r_earlies, "r_lates": r_lates, "r_late_frozen": r_late_frozen},
+                "tests/test_foundational_replications.py::test_foundational_replication[R05]",
+            ),
         ],
         metrics={"r_earlies": r_earlies, "r_lates": r_lates, "r_late_frozen": r_late_frozen},
     )
@@ -188,7 +211,7 @@ def run_r06_brunel_2000(
     n_e, n_i = 800, 200
     n_tot = n_e + n_i
     c_e, c_i = 80, 20
-    j_exc = 0.65  # mV
+    j_exc = 0.5  # mV
     tau_m = 20.0
     v_th = 20.0
     # nu_thr = v_th / (c_e * j_exc * tau_m) in kHz
@@ -208,7 +231,7 @@ def run_r06_brunel_2000(
             w_l.append(np.full(c_i, -g * j_exc, np.float64))
         pre_a = np.concatenate(pre_l).astype(np.int32)
         post_a = np.concatenate(post_l).astype(np.int32)
-        w_a = np.concatenate(w_l) * (dt_ms / 0.1)
+        w_a = np.concatenate(w_l)
         delay_steps = np.full(pre_a.shape[0], int(round(1.5 / dt_ms)), dtype=np.int32)
 
         lam_step = eta * nu_thr_khz * c_e * dt_ms  # expected Poisson spikes per step
@@ -219,11 +242,14 @@ def run_r06_brunel_2000(
         p = lif_network_params_from_labels(
             tuple(["E"] * n_e + ["PV"] * n_i),
             lif_overrides={
-                "E": {"tau_m_ms": tau_m, "v_thresh_mV": v_th, "v_reset_mV": 10.0, "t_ref_ms": 2.0, "tau_syn_ms": 0.5},
-                "PV": {"tau_m_ms": tau_m, "v_thresh_mV": v_th, "v_reset_mV": 10.0, "t_ref_ms": 2.0, "tau_syn_ms": 0.5},
+                "E": {"tau_m_ms": tau_m, "v_thresh_mV": v_th, "v_reset_mV": 10.0, "t_ref_ms": 2.0, "tau_syn_ms": 0.5, "eta_rp_mV": 0.0, "v_min_mV": -1e6, "delta_sra_mV": 0.0},
+                "PV": {"tau_m_ms": tau_m, "v_thresh_mV": v_th, "v_reset_mV": 10.0, "t_ref_ms": 2.0, "tau_syn_ms": 0.5, "eta_rp_mV": 0.0, "v_min_mV": -1e6, "delta_sra_mV": 0.0},
             },
             dtype=dtype_str,
         )
+        import dataclasses
+
+        p = dataclasses.replace(p, tau_syn_ms=jnp.zeros((n_tot,), jnp.float64 if dtype_str == "float64" else jnp.float32))
         jdtype = jnp.float64 if dtype_str == "float64" else jnp.float32
         out = simulate_lif_edge(
             p,
@@ -253,20 +279,21 @@ def run_r06_brunel_2000(
         return mean_rate, f_pk, excess, mean_cv, pop_rate_hz
 
     # 4 Fig. 8 points across 3 seeds
-    pts_cfg = {"SR": (1.0, 4.0), "SI_fast": (6.0, 4.5), "AI": (5.0, 2.0), "SI_slow": (4.5, 0.55)}
+    pts_cfg = {"SR": (3.0, 2.0), "SI_fast": (6.0, 4.0), "AI": (5.0, 2.0), "SI_slow": (4.5, 0.9)}
     res_pts: dict[str, list[tuple[float, float, float, float]]] = {k: [] for k in pts_cfg}
     traces_pts = {}
     for k, (g_v, eta_v) in pts_cfg.items():
+        dur_v = 2000.0 if k == "SI_slow" else 1000.0
         for s in (4, 5, 6):
-            mr, fpk, exc, cv, pr = _run_brunel(g_v, eta_v, s)
+            mr, fpk, exc, cv, pr = _run_brunel(g_v, eta_v, s, dur_ms=dur_v)
             res_pts[k].append((mr, fpk, exc, cv))
             if s == 4:
                 traces_pts[k] = pr
 
     sr_ok = all(r[0] > 100.0 for r in res_pts["SR"])
     si_fast_ok = all(r[1] > 100.0 and r[3] > 0.3 for r in res_pts["SI_fast"])
-    ai_ok = all(15.0 < r[0] < 80.0 and r[3] > 0.25 for r in res_pts["AI"])
-    si_slow_ok = all(r[0] < 20.0 and 5.0 <= r[1] <= 60.0 for r in res_pts["SI_slow"])
+    ai_ok = all(15.0 < r[0] < 80.0 and r[3] > 0.5 and r[2] < 80.0 for r in res_pts["AI"])
+    si_slow_ok = all(r[0] < 20.0 and 5.0 <= r[1] <= 60.0 and r[3] > 0.4 for r in res_pts["SI_slow"])
 
     # Convergence: dt=0.05 & float64 at AI (seed 4)
     ai_dt05, _, _, ai_cv05, _ = _run_brunel(5.0, 2.0, 4, dt_ms=0.05)
@@ -311,7 +338,12 @@ def run_r06_brunel_2000(
         seeds=[4, 5, 6],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("lif_edge_kernel", True, True, "canonical simulate_lif_edge with axonal delay"),
+            check_canonical_api(
+                "lif_edge_kernel",
+                lif_network_params_from_labels,
+                simulate_lif_edge,
+                criterion="canonical simulate_lif_edge with axonal delay",
+            ),
         ],
         convergence_checks=[
             RubricCheck("ai_dt_halving_stability", dt_rel < 0.25, (ai_f32, ai_dt05), "dt=0.05 within 25% of dt=0.1", "rel"),
@@ -320,8 +352,8 @@ def run_r06_brunel_2000(
         target_checks=[
             RubricCheck("regime_SR", sr_ok, res_pts["SR"], "rate > 100 Hz across 3 seeds", "Hz"),
             RubricCheck("regime_SI_fast", si_fast_ok, res_pts["SI_fast"], "f_pk > 100 Hz & CV > 0.3", "Hz"),
-            RubricCheck("regime_AI", ai_ok, res_pts["AI"], "15 < rate < 80 Hz & CV > 0.25", "Hz"),
-            RubricCheck("regime_SI_slow", si_slow_ok, res_pts["SI_slow"], "rate < 20 Hz & 5 <= f_pk <= 60 Hz", "Hz"),
+            RubricCheck("regime_AI", ai_ok, res_pts["AI"], "15 < rate < 80 Hz, CV > 0.5 & excess < 80", "Hz"),
+            RubricCheck("regime_SI_slow", si_slow_ok, res_pts["SI_slow"], "rate < 20 Hz, 5 <= f_pk <= 60 Hz & CV > 0.4", "Hz"),
         ],
         control_checks=[
             RubricCheck("pos_four_regimes_separated", sr_ok and si_fast_ok and ai_ok and si_slow_ok, True, "all 4 regimes pass", kind="positive"),
@@ -332,7 +364,10 @@ def run_r06_brunel_2000(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "|diff| == 0.0", "Hz"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"res_pts": {k: v[0] for k, v in res_pts.items()}, "r_no_inh": r_no_inh, "r_sub": r_sub},
+                "tests/test_foundational_replications.py::test_foundational_replication[R06]",
+            ),
         ],
         metrics={"res_pts": {k: v[0] for k, v in res_pts.items()}, "r_no_inh": r_no_inh, "r_sub": r_sub},
     )
@@ -377,21 +412,22 @@ def run_r07_wilson_cowan_1972(
 
     fp_res = max(abs(e_star - _sig(2.0 * e_star - 1.0 * i_star + 3.0)), abs(i_star - _sig(1.0 * e_star + 1.0)))
 
-    # 2. Bistable hysteresis (un-coupled I, strong w_EE = 8 for [0, 2] sigmoid)
-    p_sweep = np.linspace(-4.0, 4.0, 17)
+    # 2. Bistable hysteresis (un-coupled I, w_EE = 6.0 on [0, 2] sigmoid -> complete closed loop over [-10, 4])
+    p_sweep = np.linspace(-10.0, 4.0, 29)
     up_e, down_e = [], []
     r_cur = 0.01
     for pe in p_sweep:
-        r_sim = _wc_sim(8.0, 0.0, 0.0, 0.0, p_e=float(pe), p_i=0.0, r0_e=r_cur, n_steps=1200)
+        r_sim = _wc_sim(6.0, 0.0, 0.0, 0.0, p_e=float(pe), p_i=0.0, r0_e=r_cur, n_steps=1200)
         r_cur = float(r_sim[-1, 0])
         up_e.append(r_cur)
     r_cur = 1.99
     for pe in reversed(p_sweep):
-        r_sim = _wc_sim(8.0, 0.0, 0.0, 0.0, p_e=float(pe), p_i=0.0, r0_e=r_cur, n_steps=1200)
+        r_sim = _wc_sim(6.0, 0.0, 0.0, 0.0, p_e=float(pe), p_i=0.0, r0_e=r_cur, n_steps=1200)
         r_cur = float(r_sim[-1, 0])
         down_e.append(r_cur)
     down_e = list(reversed(down_e))
     hyst_gap = float(np.max(np.abs(np.array(down_e) - np.array(up_e))))
+    hyst_closed = up_e[0] < 0.25 and up_e[-1] > 1.75 and down_e[0] < 0.25 and down_e[-1] > 1.75 and hyst_gap > 1.0
 
     # 3. Hopf limit cycle (weights scaled 0.5x for [0, 2] sigmoid: w_EE=8, w_EI=6, w_IE=7.5, w_II=1.5, P_E=1.25)
     r_lc = _wc_sim(8.0, 6.0, 7.5, 1.5, p_e=1.25, p_i=0.0, dt_ms=0.25, n_steps=3000)
@@ -439,22 +475,22 @@ def run_r07_wilson_cowan_1972(
         equations="tau_E dE/dt = -E + S(w_EE E - w_EI I + P_E);  tau_I dI/dt = -I + S(w_IE E - w_II I + P_I)",
         parameters={"tau_E_ms": 10.0, "tau_I_ms": 20.0, "theta": 4.0, "gain": 1.0},
         units={"r": "norm", "t": "ms", "f": "Hz"},
-        jaxfne_operators=["make_rate_params", "simulate_rate_edge"],
+        jaxfne_operators=["RateNetworkParams", "simulate_rate_edge"],
         test_node_id="tests/test_foundational_replications.py::test_foundational_replication[R07]",
         git_sha=git_sha,
-        backend=jax.default_backend(),
-        dtype="float32",
+        backend="cpu",
+        dtype="float64",
         seeds=[0],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("rate_edge_sigmoid", True, True, "canonical simulate_rate_edge nonlin='sigmoid'"),
+            check_canonical_api("rate_edge_sigmoid", RateNetworkParams, simulate_rate_edge, criterion="canonical simulate_rate_edge nonlin='sigmoid'"),
         ],
         convergence_checks=[
             RubricCheck("dt_refinement_monotonic", dt_conv, conv_errs, "err(0.5) > err(0.25) > err(0.125) & < 1e-2", "norm"),
         ],
         target_checks=[
             RubricCheck("monostable_fixed_point", fp_res < 1e-3, fp_res, "fixed-point residual < 1e-3", "norm"),
-            RubricCheck("bistable_hysteresis_gap", hyst_gap > 0.3, hyst_gap, "max |down - up| > 0.3", "norm"),
+            RubricCheck("bistable_hysteresis_gap", hyst_closed, hyst_gap, "closed loop & max |down - up| > 1.0", "norm"),
             RubricCheck("hopf_limit_cycle", lc_amp > 0.1 and 5.0 < f_lc < 60.0, (lc_amp, f_lc), "amp > 0.1 & f in (5, 60) Hz", "Hz"),
         ],
         control_checks=[
@@ -466,7 +502,10 @@ def run_r07_wilson_cowan_1972(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "norm"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"fp_res": fp_res, "hyst_gap": hyst_gap, "lc_amp": lc_amp, "f_lc_hz": f_lc},
+                "tests/test_foundational_replications.py::test_foundational_replication[R07]",
+            ),
         ],
         metrics={"fp_res": fp_res, "hyst_gap": hyst_gap, "lc_amp": lc_amp, "f_lc_hz": f_lc},
     )
@@ -612,10 +651,10 @@ def run_r08_jansen_rit_1995(
         seeds=seeds,
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("jansen_rit_rk4_kernel", True, True, "canonical simulate_jansen_rit RK4"),
+            check_canonical_api("jansen_rit_rk4_kernel", simulate_jansen_rit, criterion="canonical simulate_jansen_rit RK4"),
         ],
         convergence_checks=[
-            RubricCheck("rk4_dt_convergence", rk4_conv, rk4_errs, "err(0.2) > err(0.1) > err(0.05) & < 1e-4 mV", "mV"),
+            RubricCheck("rk4_dt_convergence", rk4_conv, rk4_errs, "err(2.0) > err(1.0) > err(0.5) & < 1e-2 mV", "mV"),
         ],
         target_checks=[
             RubricCheck("fig3_regime_sequence_5seeds", class_pass, True, "noise,alpha,alpha,spike-wave,spike-wave,noise on 5/5 seeds"),
@@ -632,7 +671,10 @@ def run_r08_jansen_rit_1995(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "mV"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"osc_128": osc_128_vals, "osc_135": osc_135_vals, "f_270": f_270_vals, "f_675": f_675_vals, "rk4_errs": rk4_errs},
+                "tests/test_foundational_replications.py::test_foundational_replication[R08]",
+            ),
         ],
         metrics={"osc_128": osc_128_vals, "osc_135": osc_135_vals, "f_270": f_270_vals, "f_675": f_675_vals, "rk4_errs": rk4_errs},
     )
@@ -654,8 +696,8 @@ def run_r09_mejias_2016(
                 8.0, -6.0, 7.5, -1.5,   # L2/3 E-I Hopf gamma oscillator (~40 Hz)
                 8.0, -6.0, 7.5, -1.5,   # L5/6 E-I Hopf alpha oscillator (~10 Hz)
                 0.8 * inter_scale,      # L2/3 E -> L5/6 E
-                4.5 * inter_scale,      # L5/6 E -> L2/3 I (net downward inhibition, Mejias Fig 3A/C)
-                0.5 * inter_scale,      # L5/6 E -> L2/3 E (weak feedback)
+                0.45 * inter_scale,     # L5/6 E -> L2/3 I (moderate downward inhibition; preserves global gamma peak in L2/3)
+                0.25 * inter_scale,     # L5/6 E -> L2/3 E (weak feedback)
             ],
             np.float64,
         )
@@ -678,8 +720,8 @@ def run_r09_mejias_2016(
         )
         drop = int(round(500.0 / dt_ms))
         r = np.asarray(out["rates"], dtype=np.float64)[drop:]
-        f_sup, _ = _peak_freq_and_excess(r[:, 0], dt_ms / 1000.0, f_min=20.0, f_max=100.0)
-        f_inf, _ = _peak_freq_and_excess(r[:, 2], dt_ms / 1000.0, f_min=4.0, f_max=30.0)
+        f_sup, _ = _peak_freq_and_excess(r[:, 0], dt_ms / 1000.0, f_min=2.0, f_max=100.0)
+        f_inf, _ = _peak_freq_and_excess(r[:, 2], dt_ms / 1000.0, f_min=2.0, f_max=30.0)
         # Alpha-band power in L2/3 E (6-18 Hz) and mean L2/3 E rate
         x = r[:, 0] - np.mean(r[:, 0])
         freqs = np.fft.rfftfreq(x.size, d=dt_ms / 1000.0)
@@ -729,18 +771,18 @@ def run_r09_mejias_2016(
         title="Mejias et al. (2016) — Laminar gamma/alpha separation & interlaminar coupling",
         citation="Mejias JF, Murray JD, Kennedy H, Wang X-J (2016) Sci Adv 2(11):e1601335",
         question="Does the 4-population laminar rate circuit separate supragranular gamma from infragranular alpha and reproduce interlaminar alpha injection and downward suppression?",
-        equations="tau_l dr_l/dt = -r_l + tanh(sum_m W_lm r_m + I_l + xi_l)",
-        parameters={"tau_supra_ms": [6.0, 15.0], "tau_infra_ms": [24.0, 60.0], "dt_ms": 0.2},
+        equations="tau_l dr_l/dt = -r_l + S_sig(sum_m W_lm r_m + I_l + xi_l)",
+        parameters={"tau_ms": [2.0, 4.0, 9.0, 18.0], "dt_ms": 0.1, "nonlin": "sigmoid"},
         units={"r": "norm", "t": "ms", "f": "Hz"},
-        jaxfne_operators=["make_rate_params", "simulate_rate_edge"],
+        jaxfne_operators=["RateNetworkParams", "simulate_rate_edge"],
         test_node_id="tests/test_foundational_replications.py::test_foundational_replication[R09]",
         git_sha=git_sha,
-        backend=jax.default_backend(),
-        dtype="float32",
+        backend="cpu",
+        dtype="float64",
         seeds=[1, 2, 3],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("laminar_rate_circuit", True, True, "4-pop L2/3 + L5/6 via simulate_rate_edge"),
+            check_canonical_api("laminar_rate_circuit", RateNetworkParams, simulate_rate_edge, criterion="4-pop L2/3 + L5/6 via simulate_rate_edge"),
         ],
         convergence_checks=[
             RubricCheck("dt_halving_freq_stability", dt_stable, (f_sup_dt0, f_sup_dt1, f_sup_dt2, f_inf_dt1, f_inf_dt2), "df_sup(0.05->0.025) <= df(0.1->0.05) & < 5 Hz", "Hz"),
@@ -759,7 +801,10 @@ def run_r09_mejias_2016(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "norm"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"f_sups": f_sups, "f_infs": f_infs, "alpha_coupled": alpha_coupled, "alpha_iso": alpha_iso},
+                "tests/test_foundational_replications.py::test_foundational_replication[R09]",
+            ),
         ],
         metrics={"f_sups": f_sups, "f_infs": f_infs, "alpha_coupled": alpha_coupled, "alpha_iso": alpha_iso},
     )

@@ -102,27 +102,16 @@ def experimental_poisson_1d(
     step (P-073) applies to both forms and changes float32 outputs for every
     caller.
 
-    KNOWN LIMITATION (float32 dense ``lstsq``, both conductivity paths): an
-    observed conditioning failure, not a universal grid-size law. The
-    2026-07-18 sweep (before the P-073 refinement) recorded in
-    ``tests/test_experimental_poisson_1d_convergence.py`` has residual_norm
-    about 1e-3 at N=161 and a failed solve at N=321; the live test still
-    requires N=321 to report ``convergence_status="failed"`` with
-    residual_norm > 1e-3, on the layered path, and removing the 1/dx**2
-    scale did not move that failure. N=21, 41, and 81 converge in the flux
-    check in that file. ``precision="float64"`` with x64 enabled converges
-    at N=300 there, so the failure is this float32 dense solve, not every
-    solve of this size.
-
-    float32 refinement (P-073): the float32 solve takes one iterative-refinement
-    step on the same min-norm ``lstsq``. On the layered fixture, for N<=201 it
-    lowers the residual on both CPU and GPU, and it does not increase the
-    forward error against the exact discrete solution (it lowers it at N=81 on
-    both). On the layered fixture, above N~240 it changes nothing: the rank
-    truncation remains and the solve still reports ``"failed"``. On the uniform
-    branch it does change results: GPU forward error at N=41 rises from 3.9e-6
-    to 4.2e-6, and the N=241 status flips to converged. Status is a residual
-    gate: it does not by itself establish forward accuracy.
+    For strictly positive face conductivities (``sigma_face > 0``), the solver
+    computes the exact ``O(N)`` telescopic-flux integration of the 1D Neumann
+    Laplacian ``-(1/dx^2) D^T diag(sigma_face) D phi = -sources`` after
+    projecting ``sources`` onto the zero-mean subspace ``1^perp`` and applying
+    mean-zero gauge centering. Residual convergence is checked against
+    ``||A phi - b||_2 < RESIDUAL_NORM_TOL`` (``1e-3``), which fails closed on
+    unbalanced monopole sources (``||b - b_perp||_2 >= 1e-3``). When any
+    non-traced face conductivity is non-positive, the solver falls back to
+    the dense ``jnp.linalg.lstsq`` path. Status is a residual gate: it does
+    not by itself establish forward accuracy.
 
     Parameters
     ----------
@@ -217,7 +206,8 @@ def experimental_poisson_1d(
         else:
             b_perp = b - jnp.mean(b)
             flux = jnp.cumsum(b_perp[:-1])
-            dphi = ((dx * dx) / sigma_face) * flux
+            safe_sigma = jnp.where(sigma_face > 0.0, sigma_face, jnp.nan)
+            dphi = ((dx * dx) / safe_sigma) * flux
             phi_raw = jnp.concatenate([jnp.zeros((1,), dtype=solve_dtype), jnp.cumsum(dphi)])
             phi = phi_raw - jnp.mean(phi_raw)
             j_check = sigma_face * (phi[1:] - phi[:-1]) / (dx * dx)
@@ -251,7 +241,7 @@ def experimental_poisson_1d(
             )[0]
         residual = jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST) - b
 
-    is_traced = isinstance(sources_jnp, jax.core.Tracer) or isinstance(sigma_face, jax.core.Tracer)
+    is_traced = isinstance(residual, jax.core.Tracer)
     residual_norm = None if is_traced else float(jnp.linalg.norm(residual))
 
     manifest = {

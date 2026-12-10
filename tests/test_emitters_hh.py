@@ -681,3 +681,36 @@ def test_simulate_hh_multi_hines_deep_chain_parity():
         out64 = simulate_hh(params64, n_steps=20, dt_ms=0.05, morphology=morph, I_ext=i_ext64, record_v=True)
         ref64 = _dense_hh_multi_v_ref(params64, morph, i_ext64, n_steps=20, dt_ms=0.05)
         np.testing.assert_allclose(np.asarray(out64["V_mV"]), np.asarray(ref64), rtol=1e-12, atol=1e-12)
+
+
+def test_simulate_hh_multi_i_ext_nA_grad_parity():
+    C = 6
+    morph = HHMorphology(
+        parents=(-1, 0, 0, 1, 1, 2),
+        length_um=(15.0,) * C,
+        radius_um=(1.2,) * C,
+        ra_ohmcm=3500.0,
+    )
+    with jax.enable_x64():
+        params64 = make_hh_params(["E", "Ig"])
+        i_na = jnp.asarray([0.05, 0.01], dtype=jnp.float64)
+
+        def loss_fn(cur_na):
+            out = simulate_hh(
+                params64,
+                n_steps=15,
+                dt_ms=0.05,
+                morphology=morph,
+                I_ext_nA=cur_na,
+                record_v=True,
+            )
+            return jnp.mean(out["V_mV"][-1])
+
+        g_ad = np.asarray(jax.grad(loss_fn)(i_na), dtype=np.float64)
+        assert np.all(np.isfinite(g_ad)) and np.any(g_ad != 0.0)
+        eps = 1e-7
+        for idx in range(2):
+            ei = np.zeros(2)
+            ei[idx] = eps
+            fd = float(loss_fn(i_na + ei) - loss_fn(i_na - ei)) / (2 * eps)
+            np.testing.assert_allclose(g_ad[idx], fd, rtol=1e-5, atol=1e-7)

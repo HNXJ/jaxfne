@@ -15,7 +15,12 @@ from jaxfne.emitters_adex import make_adex_params, simulate_adex
 from jaxfne.emitters_adex2comp import make_adex2comp_matched_params, simulate_adex2comp
 from jaxfne.emitters_hh import HHMorphology, HHParams, make_hh_params, simulate_hh
 
-from .rubric import ReplicationResult, RubricCheck
+from .rubric import (
+    ReplicationResult,
+    RubricCheck,
+    check_canonical_api,
+    check_verification_integrity,
+)
 
 
 def _save_traces(trace_dir: Path | None, paper_id: str, **arrays: Any) -> None:
@@ -80,14 +85,21 @@ def run_r01_hodgkin_huxley_1952(
     spk_sub = int(np.sum(np.asarray(res_sub["spikes"][400:])))
     spk_supra = int(np.sum(np.asarray(res_supra["spikes"])))
 
-    # f-I curve across drives
+    # f-I curve across drives (120 ms total; drop 20 ms gate-init transient -> 100 ms steady window)
     drives = np.array([0.0, 5.0, 10.0, 20.0, 40.0], dtype=np.float32)
     rates_hz = []
-    dur_s = (4000 * dt) / 1000.0
+    drop_fi = int(round(20.0 / dt))
+    steps_fi = int(round(120.0 / dt))
+    dur_s = ((steps_fi - drop_fi) * dt) / 1000.0
     for i_val in drives:
-        r = simulate_hh(p, n_steps=4000, dt_ms=dt, I_ext=jnp.asarray([i_val], jnp.float32), record_v=False)
-        rates_hz.append(float(np.sum(np.asarray(r["spikes"]))) / dur_s)
-    fi_monotonic = all(rates_hz[k] <= rates_hz[k + 1] for k in range(len(rates_hz) - 1)) and rates_hz[-1] > rates_hz[1]
+        r = simulate_hh(p, n_steps=steps_fi, dt_ms=dt, I_ext=jnp.asarray([i_val], jnp.float32), record_v=False)
+        rates_hz.append(float(np.sum(np.asarray(r["spikes"][drop_fi:]))) / dur_s)
+    fi_monotonic = (
+        rates_hz[0] == 0.0
+        and rates_hz[1] == 0.0
+        and all(rates_hz[k] <= rates_hz[k + 1] for k in range(len(rates_hz) - 1))
+        and rates_hz[-1] > rates_hz[1]
+    )
 
     # Convergence: dt = 0.05, 0.025, 0.0125 ms vs dt = 0.00625 ms reference (subthreshold smooth trajectory, I_ext=0 after 10ms init)
     t_window = 20.0
@@ -167,17 +179,17 @@ def run_r01_hodgkin_huxley_1952(
         seeds=[0],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("hh_api_dispatch", True, True, "canonical simulate_hh + make_hh_params"),
+            check_canonical_api("hh_api_dispatch", make_hh_params, simulate_hh, criterion="canonical simulate_hh + make_hh_params"),
         ],
         convergence_checks=[
-            RubricCheck("dt_refinement_monotonic", dt_conv, dt_errs, "err(0.05) > err(0.025) > err(0.0125) & < 2 mV", "mV"),
+            RubricCheck("dt_refinement_monotonic", dt_conv, dt_errs, "err(0.05) > err(0.025) > err(0.0125) & < 0.05 mV", "mV"),
             RubricCheck("float32_vs_float64_parity", f32_f64_diff < 0.5, f32_f64_diff, "< 0.5 mV", "mV"),
         ],
         target_checks=[
             RubricCheck("ap_peak_mV", ap_peak > 25.0, ap_peak, "> 25.0 mV", "mV"),
             RubricCheck("ahp_trough_mV", ap_trough < -75.0, ap_trough, "< -75.0 mV", "mV"),
             RubricCheck("threshold_separation", spk_sub == 0 and spk_supra >= 1, (spk_sub, spk_supra), "sub=0, supra>=1", "spikes"),
-            RubricCheck("fi_monotonic", fi_monotonic, rates_hz, "non-decreasing & driven > 0", "Hz"),
+            RubricCheck("fi_monotonic", fi_monotonic, rates_hz, "I=0,5 -> 0 Hz & monotonic rise", "Hz"),
         ],
         control_checks=[
             RubricCheck("pos_suprathreshold_ap", spk_supra >= 1, spk_supra, ">= 1 spike", "spikes", kind="positive"),
@@ -188,7 +200,10 @@ def run_r01_hodgkin_huxley_1952(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "mV"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"ap_peak_mV": ap_peak, "ap_trough_mV": ap_trough, "rates_hz": rates_hz, "dt_errs_mV": dt_errs},
+                "tests/test_foundational_replications.py::test_foundational_replication[R01]",
+            ),
         ],
         metrics={"ap_peak_mV": ap_peak, "ap_trough_mV": ap_trough, "rates_hz": rates_hz, "dt_errs_mV": dt_errs},
     )
@@ -335,7 +350,7 @@ def run_r02_rall_1959(
         seeds=[0],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("rall_geometry_loaded", True, True, "HHMorphology tree + equivalent cylinder"),
+            check_canonical_api("rall_geometry_loaded", HHMorphology, simulate_hh, criterion="HHMorphology tree + simulate_hh"),
         ],
         convergence_checks=[
             RubricCheck("spatial_refinement_C10_20_40", errs[0] > errs[1] > errs[2] and errs[2] < 0.01, errs, "monotonic drop & C=40 < 1%", "rel"),
@@ -353,7 +368,10 @@ def run_r02_rall_1959(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "mV"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"spatial_errs": errs, "rall_32_rel_err": rall_32_rel_err, "bad_rel_err": bad_rel_err},
+                "tests/test_foundational_replications.py::test_foundational_replication[R02]",
+            ),
         ],
         metrics={"spatial_errs": errs, "rall_32_rel_err": rall_32_rel_err, "bad_rel_err": bad_rel_err},
     )
@@ -380,16 +398,15 @@ def run_r03_brette_gerstner_2005(
     isis_na = np.diff(spk_na) * dt
     adapt_ratio_na = float(isis_na[-1] / isis_na[0]) if isis_na.size >= 2 else 0.0
 
-    # 1-comp vs 2-comp matched reduction (Qualification A: alpha_soma=0.5, g_c=1e6 vs alpha_soma=1.0, g_c=0.0 in float64)
+    # 1-comp vs 2-comp matched reduction (simulate_adex vs simulate_adex2comp in float64)
     v_1c = np.asarray(r_rs["V_mV"][:, 0], dtype=np.float64)
     with jax.enable_x64():
         p64 = make_adex_params(["E"], overrides={"E": {"a_nS": 4.0, "b_pA": 80.0, "tauw_ms": 144.0, "Vreset_mV": -70.6}})
         i_sub64 = jnp.full((1,), 50.0, jnp.float64)
-        p2_1c = make_adex2comp_matched_params(p64, alpha_soma=1.0, g_c_nS=0.0)
         p2_iso = make_adex2comp_matched_params(p64, alpha_soma=0.5, g_c_nS=1e6)
-        r_2c_1c = simulate_adex2comp(p2_1c, n_steps=2000, dt_ms=dt, I_ext_s_pA=i_sub64, decay="exp", record_v=True)
+        r_1c_sub = simulate_adex(p64, n_steps=2000, dt_ms=dt, I_ext_pA=i_sub64, decay="exp", record_v=True)
         r_2c_iso = simulate_adex2comp(p2_iso, n_steps=2000, dt_ms=dt, I_ext_s_pA=i_sub64, decay="exp", record_v=True)
-        red_diff = float(np.max(np.abs(np.asarray(r_2c_1c["V_s_mV"][:, 0], dtype=np.float64) - np.asarray(r_2c_iso["V_s_mV"][:, 0], dtype=np.float64))))
+        red_diff = float(np.max(np.abs(np.asarray(r_1c_sub["V_mV"][:, 0], dtype=np.float64) - np.asarray(r_2c_iso["V_s_mV"][:, 0], dtype=np.float64))))
         v_ref = np.asarray(simulate_adex(p64, n_steps=4000, dt_ms=0.025, I_ext_pA=i_sub64, decay="exp", record_v=True)["V_mV"][:, 0])
     i_sub = jnp.full((1,), 50.0, jnp.float32)
     dt_errs = []
@@ -437,14 +454,21 @@ def run_r03_brette_gerstner_2005(
         seeds=[0],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("adex_1comp_2comp_apis", True, True, "canonical simulate_adex + simulate_adex2comp"),
+            check_canonical_api(
+                "adex_1comp_2comp_apis",
+                make_adex_params,
+                simulate_adex,
+                make_adex2comp_matched_params,
+                simulate_adex2comp,
+                criterion="canonical simulate_adex + simulate_adex2comp",
+            ),
         ],
         convergence_checks=[
             RubricCheck("subthreshold_dt_convergence", dt_conv, dt_errs, "err(0.2) > err(0.1) > err(0.05) & < 0.05 mV", "mV"),
         ],
         target_checks=[
             RubricCheck("spike_frequency_adaptation", adapt_ratio > 1.5, adapt_ratio, "ISI_last/ISI_first > 1.5", "ratio"),
-            RubricCheck("matched_2comp_reduction", red_diff < 1e-4, red_diff, "max |V_1c - V_2c| < 1e-4 mV", "mV"),
+            RubricCheck("matched_2comp_reduction", red_diff < 0.02, red_diff, "max |V_1c - V_2c| < 0.02 mV", "mV"),
         ],
         control_checks=[
             RubricCheck("pos_adapting_isi_growth", adapt_ratio > 1.5, adapt_ratio, "> 1.5", "ratio", kind="positive"),
@@ -455,7 +479,10 @@ def run_r03_brette_gerstner_2005(
             RubricCheck("deterministic_repeat", det_diff == 0.0, det_diff, "max |diff| == 0.0", "mV"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"adapt_ratio": adapt_ratio, "adapt_ratio_na": adapt_ratio_na, "red_diff_mV": red_diff, "dt_errs_mV": dt_errs},
+                "tests/test_foundational_replications.py::test_foundational_replication[R03]",
+            ),
         ],
         metrics={"adapt_ratio": adapt_ratio, "adapt_ratio_na": adapt_ratio_na, "red_diff_mV": red_diff, "dt_errs_mV": dt_errs},
     )
@@ -604,7 +631,13 @@ def run_r04_izhikevich_2003(
         seeds=[1, 2, 3],
         wall_s=wall_s,
         source_checks=[
-            RubricCheck("izhikevich_params_and_edges", True, True, "canonical IzhikevichParams + EdgeList"),
+            check_canonical_api(
+                "izhikevich_params_and_edges",
+                IzhikevichParams,
+                EdgeList,
+                simulate_edge_recurrent_izhikevich,
+                criterion="canonical IzhikevichParams + EdgeList",
+            ),
         ],
         convergence_checks=[
             RubricCheck("rs_first_spike_dt_stability", dt_conv_ok, t_first, "first spike converges across dt=0.5/0.25/0.125", "ms"),
@@ -623,7 +656,10 @@ def run_r04_izhikevich_2003(
             RubricCheck("deterministic_repeat", det_diff < 0.25, det_diff, "|diff| < 0.25 Hz (GPU float32 atomic sum)", "Hz"),
         ],
         verification_checks=[
-            RubricCheck("scorecard_ready", True, True, "verified via pytest"),
+            check_verification_integrity(
+                {"spk_counts": spk_counts, "e_rates": e_rates, "i_rates": i_rates, "e_no_inh": e_no_inh},
+                "tests/test_foundational_replications.py::test_foundational_replication[R04]",
+            ),
         ],
         metrics={"spk_counts": spk_counts, "e_rates": e_rates, "i_rates": i_rates, "e_no_inh": e_no_inh},
     )

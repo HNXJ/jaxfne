@@ -67,7 +67,7 @@ Reliability & Plausible traces mask cancellation, conservation loss, or version 
 \label{fig:fig01}
 \end{figure*}
 
-Established simulators excel within dedicated regimes: NEURON \cite{carnevale2006} for detailed morphological cables via Hines elimination \cite{hines1984}, Brian~2 \cite{stimberg2019} for flexible equation-specified spiking networks, NEST \cite{gewaltig2007} for large-scale point-neuron networks, LFPy \cite{hagen2016,hagen2018,naess2021} for extracellular forward modeling atop NEURON, and Jaxley \cite{deistler2024} for differentiable morphological cables in JAX \cite{bradbury2018}. However, bridging point-neuron or compartmental microcircuits, neural-mass laminar circuits, extracellular Poisson/line-source fields, and bidirectional ephaptic coupling within one differentiable, GPU-capable codebase—while enforcing physical conservation and reproducible provenance—typically forces custom glue code where subtle numerical errors go undetected.
+Established simulators excel within dedicated regimes: NEURON \cite{carnevale2006} for detailed morphological cables via Hines elimination \cite{hines1984}, Brian~2 \cite{stimberg2019} for flexible equation-specified spiking networks, NEST \cite{gewaltig2007} for large-scale point-neuron networks, LFPy \cite{hagen2016,hagen2018,naess2021} for extracellular forward modeling atop NEURON, and Jaxley \cite{deistler2025} for differentiable morphological cables in JAX \cite{bradbury2018}. However, bridging point-neuron or compartmental microcircuits, neural-mass laminar circuits, extracellular Poisson/line-source fields, and bidirectional ephaptic coupling within one differentiable, GPU-capable codebase—while enforcing physical conservation and reproducible provenance—typically forces custom glue code where subtle numerical errors go undetected.
 
 This arXiv preprint presents \textbf{JaxFNE} as a unified mathematical and computational framework. Its contributions are:
 \begin{enumerate}
@@ -95,7 +95,7 @@ In compartmental spiking models with voltage resets, numerical current accountin
 \begin{itemize}
   \item \texttt{I\_ax\_solved\_pA}: numerically consistent axial coupling current evaluated at the solved post-step compartment voltages;
   \item \texttt{I\_ax\_active\_pA}: clamp-excluded axial current isolating active subthreshold/suprathreshold coupling;
-  \item \texttt{reset\_current}: explicit numerical reset contribution, never silently folded into transmembrane dipole sums;
+  \item \texttt{I\_reset\_pA} (or \texttt{I\_reset}): explicit numerical reset contribution, never silently folded into transmembrane dipole sums;
   \item \texttt{Signals.sources}: declared source representation passed to $\mathcal{L}_\sigma$.
 \end{itemize}
 Even when Kirchhoff's current law ($\sum_k I_{m,k} = 0$) holds to machine precision, mapping $s$ into extracellular fields remains conditional on the declared geometry and source-accounting assumptions \cite{holt1999,einevoll2013}.
@@ -117,16 +117,16 @@ Consolidating the numerical core prior to v0.5.14 targeted algorithmic complexit
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig02.pdf}
-\caption{\textbf{Mathematical and numerical foundations.} \textbf{(A)} Exact $O(N)$ telescopic-flux 1D Poisson solver (\texttt{experimental\_poisson\_1d}) achieves second-order $O(N^{-2})$ convergence against the analytical cosine solution up to $N=321$ ($\max|\Delta\phi|=7.98\times 10^{-6}$\,mV). \textbf{(B)} Branched Hines tree solver (\texttt{HHMorphology}) maintains $\max|V_{32}-V_{64}| < 10^{-3}$\,mV across $C\in\{4,8,16,32\}$ compartments. \textbf{(C)} Piecewise cancellation-free $x/(e^x-1)$ (\texttt{\_x\_over\_expm1}) eliminates catastrophic cancellation near $x=0$ in \texttt{float32} across the Taylor cut $|x|=10^{-4}$. \textbf{(D)} Jansen--Rit RK4 integration demonstrates fourth-order $O(\Delta t^4)$ convergence.}
+\caption{\textbf{Mathematical and numerical foundations.} \textbf{(A)} Exact $O(N)$ telescopic-flux 1D Poisson solver (\texttt{experimental\_poisson\_1d}) achieves second-order $O(N^{-2})$ convergence against the analytical cosine solution up to $N=321$ ($\max|\Delta\phi|=7.98\times 10^{-6}$\,mV). \textbf{(B)} Branched Hines tree solver (\texttt{HHMorphology}) maintains $\max|V_{32}-V_{64}| < 10^{-3}$\,mV across $C\in\{4,8,16,32\}$ compartments. \textbf{(C)} Piecewise cancellation-free $x/(e^x-1)$ (\texttt{\_x\_over\_expm1}) eliminates catastrophic cancellation near $x=0$ in \texttt{float32} across the Taylor cut $|x|=0.25$. \textbf{(D)} Jansen--Rit RK4 integration demonstrates fourth-order $O(\Delta t^4)$ convergence.}
 \label{fig:fig02}
 \end{figure*}
 
 \subsection{Exact $O(N)$ Telescopic 1D Poisson Solver}
 Previously, \texttt{experimental\_poisson\_1d} assembled a dense $(N,N)$ matrix and called \texttt{jnp.linalg.lstsq}, scaling as $O(N^3)$ and failing to converge within tolerance by $N=321$. Replacing dense \texttt{lstsq} with an exact $O(N)$ telescopic-flux integration under homogeneous Neumann boundary conditions ($\partial_z \phi = 0$ at domain ends) yields
 \begin{equation}
-J_{i+1/2} = -\Delta z \sum_{k=0}^{i} s_k, \qquad \phi_{i+1} = \phi_i - \frac{\Delta z}{\sigma_{i+1/2}} J_{i+1/2},
+J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k, \qquad \phi_{i+1} = \phi_i - \frac{\Delta z}{\sigma_{i+1/2}} J_{i+1/2},
 \end{equation}
-followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$. A fail-closed solvability check verifies net current balance $|\sum_k s_k| \Delta z$, returning \texttt{convergence\_status="failed"} for unbalanced monopoles; an \texttt{is\_traced} guard keeps the solver compatible with \texttt{jax.jit} and \texttt{jax.grad}. On an RTX~A4000 GPU, warm latency drops from $0.1379$\,s to $0.0035$\,s at $N=1024$ ($39.4\times$ speedup; Fig.~\ref{fig:fig02}A, Table~\ref{tab:phase2_bench}).
+followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$. To fail closed on unbalanced monopoles, the solver projects $b = -s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks the full discrete residual $\|A\phi - b\|_2 < 10^{-3}$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the residual gate; an \texttt{is\_traced} guard keeps the solver compatible with \texttt{jax.jit} and \texttt{jax.grad}. On an RTX~A4000 GPU, warm latency drops from $0.1379$\,s to $0.0035$\,s at $N=1024$ ($39.4\times$ speedup; Fig.~\ref{fig:fig02}A, Table~\ref{tab:phase2_bench}).
 
 \subsection{Exact $O(NC)$ Hines Tree Solver and Trade-offs}
 Branched Hodgkin--Huxley morphologies (\texttt{HHMorphology}) solve a symmetric tridiagonal-tree linear system at every backward-Euler/semi-implicit voltage step \cite{hines1984}. In \texttt{emitters\_hh.py}, we implemented an exact $O(NC)$ Hines elimination solver for $C \ge 5$:
@@ -141,14 +141,14 @@ Branched Hodgkin--Huxley morphologies (\texttt{HHMorphology}) solve a symmetric 
 \subsection{Cancellation-Free Stiff and Singular Formulations}
 Two numerical conditioning repairs govern stiff and singular regimes:
 \begin{enumerate}
-  \item \textbf{Singular gating rates (\texttt{\_x\_over\_expm1}):} Hodgkin--Huxley rate equations evaluate $x/(e^x - 1)$ near $x=0$. Naive evaluation suffers catastrophic cancellation in \texttt{float32}. A piecewise formulation uses a 4th-order Taylor expansion for $|x| < 10^{-4}$, exact \texttt{x / jnp.expm1(x)} in the intermediate band, and asymptotic clamps for $|x| > 40$, maintaining both value and AD derivative continuity (Fig.~\ref{fig:fig02}C, Supplementary Fig.~S15).
+  \item \textbf{Singular gating rates (\texttt{\_x\_over\_expm1}):} Hodgkin--Huxley rate equations evaluate $x/(e^x - 1)$ near $x=0$. Naive evaluation suffers catastrophic cancellation in \texttt{float32}. A piecewise formulation uses a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $[0.25, 38.0]$, and $x e^{-x}$ for $x > 38.0$, maintaining both value and AD derivative continuity (Fig.~\ref{fig:fig02}C, Supplementary Fig.~S15).
   \item \textbf{Stiff-coupling axial current:} Independent numerical auditing by OCMA identified severe cancellation in \texttt{emitters\_adex2comp} when computing $I_{\mathrm{ax}} = g_c (V_s - V_d)$ under stiff coupling ($g_c \gg g_L$), where $V_s \approx V_d$ in \texttt{float32}. Substituting the algebraically equivalent cancellation-free expression directly from the coupled linear solve reduced \texttt{float32}-vs-\texttt{float64} error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike) (Fig.~\ref{fig:fig04}D, Supplementary Fig.~S14).
 \end{enumerate}
 
 \subsection{Precision Requests, Hoisted Scans, and In-Scan Decimation}
 On Ampere/Ada GPUs, default \texttt{float32} matrix multiplications use TensorFloat-32 (TF32, $\sim 10^{-3}$--$10^{-1}$ discrepancy vs \texttt{float64}). Critical contractions in \texttt{emitters\_adex2comp} and laminar source projections issue \texttt{jax.lax.Precision.HIGHEST}. We explicitly qualify \texttt{Precision.HIGHEST} as a backend precision request rather than a universal guarantee across all future XLA backends; GPU parity is verified directly by cross-device tests (Supplementary Fig.~S17). Notably, replacing \texttt{Precision.HIGHEST} \texttt{matmul} with \texttt{segment\_sum} or fused GEMM in \texttt{emitters\_adex2comp} introduced a $3.05\times 10^{-5}$\,mV atomic-add discrepancy on identical-neuron variance checks ($< 10^{-5}$\,mV gate) and was therefore rejected.
 
-For long simulations, \texttt{emitters.py} and \texttt{\_hdp\_registrable\_kernel.py} implement a two-level chunked scan (\texttt{\_scan\_hw\_strided}) that slices recorded history indices inside the scan body, reducing host/device trace buffers proportionally to record stride (Fig.~\ref{fig:fig05}D). Hoisting module-level \texttt{@jax.jit} scan functions in \texttt{emitters\_jansen\_rit.py} and \texttt{emitters\_rate.py} eliminated per-call recompilation, yielding a $17.6\times$ GPU warm speedup on Jansen--Rit ($0.2012$\,s $\to 0.0114$\,s) and $1.45\times$ on rate networks ($0.0587$\,s $\to 0.0406$\,s). Similarly, hoisting \texttt{jax.jit(jax.value\_and\_grad(loss\_fn))} outside the optimization loop in \texttt{optim/core.py} avoids repeated tracing during parameter inference.
+For long simulations, \texttt{emitters.py} and \texttt{\_hdp\_registrable\_kernel.py} implement a two-level chunked scan (\texttt{\_scan\_hw\_strided}) that slices recorded history indices inside the scan body, reducing host/device trace buffers proportionally to record stride (Fig.~\ref{fig:fig05}D). Hoisting module-level \texttt{@jax.jit} scan functions in \texttt{emitters\_jansen\_rit.py} eliminated per-call recompilation, yielding a $17.6\times$ GPU warm speedup on Jansen--Rit ($0.2012$\,s $\to 0.0114$\,s), while hoisting delay-group precomputation and replacing \texttt{np.add.at} with \texttt{np.bincount} in the CPU NumPy \texttt{emitters\_rate.py} path yielded a $1.45\times$ speedup on rate networks ($0.0587$\,s $\to 0.0406$\,s). Similarly, hoisting \texttt{jax.jit(jax.value\_and\_grad(loss\_fn))} outside the optimization loop in \texttt{optim/core.py} avoids repeated tracing during parameter inference.
 
 \section{Noncompensatory 13-Paper Replication Suite}
 \label{sec:replications}
@@ -175,26 +175,26 @@ The rubric is \emph{noncompensatory}: failing any single mandatory check forces 
 \toprule
 ID & Reference & Canonical JaxFNE Operators & Key Measured Verification Receipt & Wall (s) \\
 \midrule
-\texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & \texttt{make\_hh\_params}, \texttt{simulate\_hh} & AP peak $44.4$\,mV, AHP $-75.2$\,mV, $\Delta t$ err $0.169\to 0.023$\,mV & 4.53 \\
-\texttt{R02} & Rall (1959) \cite{rall1959} & \texttt{HHMorphology}, \texttt{simulate\_hh} (Hines) & Spatial err $9.5\times10^{-4}\to 5.8\times10^{-5}$, $3/2$-law $0.40\%$ & 8.58 \\
-\texttt{R03} & Brette \& Gerstner (2005) \cite{brette2005} & \texttt{simulate\_adex}, \texttt{simulate\_adex2comp} & ISI ratio $2.13$, 1c--2c reduction $1.25\times10^{-5}$\,mV & 1.98 \\
-\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & \texttt{IzhikevichParams}, \texttt{simulate\_edge\_...} & 5 classes (RS--LTS), 1k E/I $5.99/9.74$\,Hz ($g_{\mathrm{inh}}=0\to 116$\,Hz) & 3.55 \\
-\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & \texttt{istdp\_vogels2011}, \texttt{simulate\_adex\_hdp\_...} & $4.5\times$ rate drop ($18\to 4$\,Hz), $w_{I\to E}$ $10.3\times$ potentiation & 2.35 \\
-\texttt{R06} & Brunel (2000) \cite{brunel2000} & \texttt{lif\_network\_params\_...}, \texttt{simulate\_lif\_edge} & All 4 Fig.~8 regimes (SR, SI-fast, AI, SI-slow) across 3 seeds & 20.35 \\
-\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & \texttt{make\_rate\_params}, \texttt{simulate\_rate\_edge} & FP res $2.7\times10^{-15}$, hysteresis $2.00$, Hopf $6.0$\,Hz & 1.18 \\
-\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & \texttt{check\_jansen\_rit\_...}, \texttt{simulate\_jansen\_rit} & Fig.~3 sequence $5/5$ seeds, RK4 $O(\Delta t^4)$ $1.46\times10^{-4}\to 4.8\times10^{-7}$ & 12.17 \\
-\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & \texttt{make\_rate\_params}, \texttt{simulate\_rate\_edge} & L2/3 $\gamma$ ($26$--$45$\,Hz) vs L5/6 $\alpha$ ($8.4$--$8.8$\,Hz), $3.9$--$7.1\times$ inj. & 9.32 \\
-\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & \texttt{line\_source\_lfp}, \texttt{passive\_membrane\_...} & KCL $|\sum I_m|=1.2\times10^{-15}$, dipole $r^{-2}$ decay $4.07\times$ & 2.10 \\
-\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & \texttt{experimental\_poisson\_1d}, \texttt{project\_laminar\_...} & $O(\Delta x^2)$ $3.98\times$/halving, $N=321$ err $8.0\times10^{-6}$, AD $2.4\times10^{-10}$ & 5.45 \\
-\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & \texttt{hagen2016\_cell}, \texttt{coherence\_limited\_lfp\_power} & Uncorr sat $0.74$ vs corr $0.19$, $P_{\mathrm{corr}}/P_{\mathrm{uncorr}}=5.70\times$ & 12.99 \\
-\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & \texttt{ephaptic\_kernel}, \texttt{simulate\_adex\_hdp\_...} & Pairwise corr $0.271\to 0.952\to 1.000$ across $\alpha\in\{0,0.05,0.15\}$ & 2.90 \\
+\texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & \texttt{make\_hh\_params}, \texttt{simulate\_hh} & AP peak $44.4$\,mV, AHP $-75.2$\,mV, $\Delta t$ err $0.169\to 0.023$\,mV & 4.49 \\
+\texttt{R02} & Rall (1959) \cite{rall1959} & \texttt{HHMorphology}, \texttt{simulate\_hh} (Hines) & Spatial err $9.5\times10^{-4}\to 5.8\times10^{-5}$, $3/2$-law $0.40\%$ & 8.33 \\
+\texttt{R03} & Brette \& Gerstner (2005) \cite{brette2005} & \texttt{simulate\_adex}, \texttt{simulate\_adex2comp} & ISI ratio $2.13$, 1c--2c reduction $9.00\times10^{-3}$\,mV & 1.81 \\
+\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & \texttt{IzhikevichParams}, \texttt{simulate\_edge\_...} & 5 classes (RS--LTS), 1k E/I $5.97/9.59$\,Hz ($g_{\mathrm{inh}}=0\to 116$\,Hz) & 3.48 \\
+\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & \texttt{istdp\_vogels2011}, \texttt{simulate\_adex\_hdp\_...} & $3.5\times$ rate drop ($13.0\to 3.7$\,Hz), $w_{I\to E}$ potentiation & 2.85 \\
+\texttt{R06} & Brunel (2000) \cite{brunel2000} & \texttt{lif\_network\_params\_...}, \texttt{simulate\_lif\_edge} & All 4 Fig.~8 regimes (SR, SI-fast, AI, SI-slow) across 3 seeds & 15.88 \\
+\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & \texttt{RateNetworkParams}, \texttt{simulate\_rate\_edge} & FP res $2.7\times10^{-15}$, closed hysteresis $1.99$, Hopf $6.0$\,Hz & 1.63 \\
+\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & \texttt{simulate\_jansen\_rit} & Fig.~3 sequence $5/5$ seeds, RK4 $O(\Delta t^4)$ $1.46\times10^{-4}\to 4.8\times10^{-7}$ & 12.10 \\
+\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & \texttt{RateNetworkParams}, \texttt{simulate\_rate\_edge} & L2/3 $\gamma$ ($32$--$41$\,Hz) vs L5/6 $\alpha$ ($8.8$--$9.6$\,Hz), $6.1$--$8.9\times$ inj. & 8.74 \\
+\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & \texttt{line\_source\_lfp}, \texttt{passive\_membrane\_...} & KCL $|\sum I_m|=1.2\times10^{-15}$, dipole $r^{-2}$ decay $4.07\times$ & 1.99 \\
+\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & \texttt{experimental\_poisson\_1d}, \texttt{project\_laminar\_...} & $O(\Delta x^2)$ $3.98\times$/halving, iCSD $3.8\times10^{-12}$, AD $2.4\times10^{-10}$ & 5.80 \\
+\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & \texttt{hagen2016\_cell}, \texttt{coherence\_limited\_lfp\_power} & Uncorr sat $0.79$ vs corr $0.13$, $P_{\mathrm{corr}}/P_{\mathrm{uncorr}}=42.7\times$ & 12.47 \\
+\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & \texttt{ephaptic\_kernel}, \texttt{simulate\_adex\_hdp\_...} & Bounded corr $-0.001\to 0.012\to 0.025$ ($\alpha\le 0.045 < 0.05$) & 2.81 \\
 \bottomrule
 \end{tabular}%
 }
 \end{table*}
 
 \subsection{Cellular Electrophysiology (\texttt{R01}, \texttt{R03}, \texttt{R04})}
-Figure~\ref{fig:fig03} summarizes single-neuron excitability. Hodgkin--Huxley (\texttt{R01}) reproduces the $+44.4$\,mV action-potential peak, $-75.2$\,mV afterhyperpolarization, threshold separation, monotonic $f$--$I$ curve ($10$--$110$\,Hz), sodium-blockade abolition ($g_{\mathrm{Na}}=0$), and \texttt{float32}/\texttt{float64} parity ($0.010$\,mV). AdEx (\texttt{R03}) reproduces spike-frequency adaptation ($\mathrm{ISI}_{\mathrm{last}}/\mathrm{ISI}_{\mathrm{first}}=2.13$ vs $1.00$ for $a=b=0$) and exact reduction of \texttt{simulate\_adex2comp} to \texttt{simulate\_adex} ($\max|\Delta V|=1.25\times 10^{-5}$\,mV). Izhikevich (\texttt{R04}) reproduces regular spiking (RS, 7 spikes), intrinsically bursting (IB, 11), chattering (CH, 28), fast spiking (FS, 34), and low-threshold spiking (LTS, 24) classes alongside a 1,000-cell E/I cortical network.
+Figure~\ref{fig:fig03} summarizes single-neuron excitability. Hodgkin--Huxley (\texttt{R01}) reproduces the $+44.4$\,mV action-potential peak, $-75.2$\,mV afterhyperpolarization, threshold separation, monotonic $f$--$I$ curve ($0,0,70,90,110$\,Hz after a $20$\,ms settling window), sodium-blockade abolition ($g_{\mathrm{Na}}=0$), and \texttt{float32}/\texttt{float64} parity ($0.010$\,mV). AdEx (\texttt{R03}) reproduces spike-frequency adaptation ($\mathrm{ISI}_{\mathrm{last}}/\mathrm{ISI}_{\mathrm{first}}=2.13$ vs $1.00$ for $a=b=0$) and subthreshold reduction between \texttt{simulate\_adex2comp} and \texttt{simulate\_adex} ($\max|\Delta V|=9.00\times 10^{-3}$\,mV at $\Delta t=0.1$\,ms). Izhikevich (\texttt{R04}) reproduces regular spiking (RS, 7 spikes), intrinsically bursting (IB, 11), chattering (CH, 28), fast spiking (FS, 34), and low-threshold spiking (LTS, 24) classes alongside a 1,000-cell E/I cortical network.
 
 \begin{figure*}[t]
 \centering
@@ -214,27 +214,27 @@ Using the Hines $O(NC)$ solver, Rall's passive cable (\texttt{R02}) matches the 
 \end{figure*}
 
 \subsection{Synaptic Plasticity and In-Scan Decimation (\texttt{R05})}
-In \texttt{R05}, Vogels et al.\ inhibitory STDP potentiates $w_{I\to E}$ by $\sim 10.3\times$ and homeostatically suppresses excitatory firing from $18.0$\,Hz to $4.0$\,Hz across three random seeds, whereas freezing plasticity ($\eta=0$) leaves firing elevated at $14.0$\,Hz and zero drive yields exact zero weight drift ($|\Delta w|<10^{-6}$, Fig.~\ref{fig:fig05}A--C). Figure~\ref{fig:fig05}D illustrates the inverse-stride buffer reduction achieved by \texttt{\_scan\_hw\_strided}.
+In \texttt{R05}, Vogels et al.\ inhibitory STDP ($\eta=0.08$) potentiates $w_{I\to E}$ and homeostatically suppresses excitatory firing from $12.8$--$13.3$\,Hz to $3.6$--$3.8$\,Hz across three heterogeneous random seeds, whereas freezing plasticity ($\eta=0$) leaves firing elevated at $13.7$\,Hz and zero drive yields exact zero weight drift ($|\Delta w|<10^{-6}$, Fig.~\ref{fig:fig05}A--C). Figure~\ref{fig:fig05}D illustrates the theoretical inverse-stride buffer reduction for \texttt{\_scan\_hw\_strided} when $n_{\mathrm{steps}}$ is divisible by stride.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig05.pdf}
-\caption{\textbf{Synaptic plasticity and in-scan decimation (\texttt{R05}).} \textbf{(A)} Inhibitory STDP potentiation of mean $w_{I\to E}$ ($\eta=0.05$) versus frozen plasticity ($\eta=0$). \textbf{(B)} Homeostatic stabilization of excitatory rate ($18\to 4$\,Hz) across three seeds. \textbf{(C)} Control contrast including zero-drive zero-drift boundary. \textbf{(D)} Relative trace buffer footprint under chunked in-scan decimation (\texttt{\_scan\_hw\_strided}).}
+\caption{\textbf{Synaptic plasticity and in-scan decimation (\texttt{R05}).} \textbf{(A)} Inhibitory STDP potentiation of mean $w_{I\to E}$ ($\eta=0.05$) versus frozen plasticity ($\eta=0$). \textbf{(B)} Homeostatic stabilization of excitatory rate ($13.0\to 3.7$\,Hz) across three heterogeneous seeds. \textbf{(C)} Control contrast including zero-drive zero-drift boundary. \textbf{(D)} Theoretical H/W trace buffer footprint under chunked in-scan decimation (\texttt{\_scan\_hw\_strided}).}
 \label{fig:fig05}
 \end{figure*}
 
 \subsection{Microcircuit Dynamical Regimes (\texttt{R06}, \texttt{R04})}
-In \texttt{R06}, \texttt{simulate\_lif\_edge} with explicit axonal delays reproduces all four regimes of Brunel (2000) Fig.~8 across three seeds each: synchronous regular (SR, $\sim 447$\,Hz), synchronous irregular fast (SI-fast, $\sim 42.8$\,Hz, $f_{\mathrm{pk}}>100$\,Hz), asynchronous irregular (AI, $\sim 35.3$\,Hz, $\mathrm{CV}\approx 0.39$), and synchronous irregular slow (SI-slow, $\sim 2.4$\,Hz, $f_{\mathrm{pk}}\in[22,38]$\,Hz), with $g=0$ runaway ($500$\,Hz) and subthreshold silence ($\eta=0.3$, $0$\,Hz) controls (Fig.~\ref{fig:fig06}A--E). Figure~\ref{fig:fig06}F shows the 1,000-cell Izhikevich E/I raster (\texttt{R04}; $E\approx 5.9$\,Hz, $I\approx 9.5$\,Hz, runaway $116.4$\,Hz at $g_{\mathrm{inh}}=0$).
+In \texttt{R06}, \texttt{simulate\_lif\_edge} with exact delta synapses ($\tau_{\mathrm{syn}}=0$) and explicit axonal delays reproduces all four regimes of Brunel (2000) Fig.~8 across three seeds each: synchronous regular (SR, $\sim 214$\,Hz, $\mathrm{CV}\approx 0.185$), synchronous irregular fast (SI-fast, $\sim 110$\,Hz, $f_{\mathrm{pk}}>160$\,Hz, $\mathrm{CV}\approx 0.75$), asynchronous irregular (AI, $\sim 65$\,Hz, $\mathrm{CV}\approx 0.65$), and synchronous irregular slow (SI-slow, $\sim 16$\,Hz, $f_{\mathrm{pk}}\approx 32$--$42$\,Hz, $\mathrm{CV}\approx 0.66$--$0.70$), with $g=0$ runaway ($334$\,Hz) and subthreshold silence ($\eta=0.3$, $0$\,Hz) controls (Fig.~\ref{fig:fig06}A--E). Figure~\ref{fig:fig06}F shows the 1,000-cell Izhikevich E/I raster (\texttt{R04}; $E\approx 6.0$\,Hz, $I\approx 9.6$\,Hz, runaway $116.4$\,Hz at $g_{\mathrm{inh}}=0$).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig06.pdf}
-\caption{\textbf{Microcircuit dynamical regimes (\texttt{R06}, \texttt{R04}).} \textbf{(A--D)} Population firing rates in Brunel's four canonical regimes: SR, SI-fast, AI, and SI-slow. \textbf{(E)} Mean rates across regimes alongside $g=0$ runaway ($500$\,Hz) and $\eta=0.3$ silent ($0$\,Hz) controls. \textbf{(F)} Spike raster of the 1,000-cell Izhikevich E/I network (\texttt{R04}).}
+\caption{\textbf{Microcircuit dynamical regimes (\texttt{R06}, \texttt{R04}).} \textbf{(A--D)} Population firing rates in Brunel's four canonical regimes: SR, SI-fast, AI, and SI-slow. \textbf{(E)} Mean rates across regimes alongside $g=0$ runaway ($334$\,Hz) and $\eta=0.3$ silent ($0$\,Hz) controls. \textbf{(F)} Spike raster of the 1,000-cell Izhikevich E/I network (\texttt{R04}).}
 \label{fig:fig06}
 \end{figure*}
 
 \subsection{Population and Laminar Multiscale Modeling (\texttt{R07}, \texttt{R08}, \texttt{R09})}
-At the population scale (Fig.~\ref{fig:fig07}), Wilson--Cowan (\texttt{R07}) reproduces monostable fixed points (residual $2.66\times 10^{-15}$), bistable hysteresis (gap $2.00$), and Hopf limit cycles ($6.0$\,Hz, abolished when $w_{EI}=0$). Jansen--Rit (\texttt{R08}) reproduces the complete Fig.~3 connectivity bifurcation sequence (noise $\to$ alpha $\to$ spike-wave $\to$ noise) on $5/5$ seeds with $O(\Delta t^4)$ RK4 convergence. Mejias et al.\ (\texttt{R09}) reproduces laminar frequency separation—supragranular L2/3 gamma ($26.0$--$44.8$\,Hz) versus infragranular L5/6 alpha ($8.4$--$8.8$\,Hz)—and $3.9\times$--$7.1\times$ interlaminar alpha-power injection relative to uncoupled layers.
+At the population scale (Fig.~\ref{fig:fig07}), Wilson--Cowan (\texttt{R07}) reproduces monostable fixed points (residual $2.66\times 10^{-15}$), a complete closed bistable hysteresis loop over $P_E\in[-10,4]$ (gap $1.99$), and Hopf limit cycles ($6.0$\,Hz, abolished when $w_{EI}=0$). Jansen--Rit (\texttt{R08}) reproduces the complete Fig.~3 connectivity bifurcation sequence (noise $\to$ alpha $\to$ spike-wave $\to$ noise) on $5/5$ seeds with $O(\Delta t^4)$ RK4 convergence. Mejias et al.\ (\texttt{R09}) reproduces global laminar frequency separation—supragranular L2/3 gamma ($32.4$--$41.2$\,Hz across $[2,100]$\,Hz) versus infragranular L5/6 alpha ($8.8$--$9.6$\,Hz)—and $6.1\times$--$8.9\times$ interlaminar alpha-power injection relative to uncoupled layers.
 
 \begin{figure*}[t]
 \centering
@@ -244,7 +244,7 @@ At the population scale (Fig.~\ref{fig:fig07}), Wilson--Cowan (\texttt{R07}) rep
 \end{figure*}
 
 \subsection{Extracellular Source-to-Field Modeling (\texttt{R10}, \texttt{R11}, \texttt{R12})}
-Figure~\ref{fig:fig08} verifies three complementary volume-conduction regimes. Holt \& Koch line-source LFP (\texttt{R10}) satisfies KCL to $1.20\times 10^{-15}$, produces somatic/apical dipolar sign reversal, decays as $r^{-2}$ in the far field ($\phi(2000)/\phi(4000)=4.07$), and converges monotonically under $15\to 30\to 60$ segment refinement. Pettersen et al.\ 1D laminar Poisson (\texttt{R11}) solves layered conductivities ($\sigma: 0.2 \to 0.6$\,S/m) to residual $4.26\times 10^{-12}$, fails closed on unbalanced monopoles, and matches adjoint \texttt{jax.grad} to $2.41\times 10^{-10}$. Lind{\'e}n et al.\ (\texttt{R12}) uses \texttt{hagen2016\_cell('L5E')} to show that uncorrelated synapses saturate early ($P(200)/P(800)=0.744$) whereas correlated inputs ($R_c=1000\,\mu$m) expand LFP reach ($0.187$) and amplify total power by $5.70\times$.
+Figure~\ref{fig:fig08} verifies three complementary volume-conduction regimes. Holt \& Koch line-source LFP (\texttt{R10}) satisfies KCL to $1.20\times 10^{-15}$, produces somatic/apical dipolar sign reversal, decays as $r^{-2}$ in the far field ($\phi(2000)/\phi(4000)=4.07$), and converges monotonically under $15\to 30\to 60$ segment refinement. Pettersen et al.\ 1D laminar Poisson (\texttt{R11}) solves layered conductivities ($\sigma: 0.2 \to 0.6$\,S/m) to residual $4.26\times 10^{-12}$, recovers discrete iCSD to $3.84\times 10^{-12}$, fails closed on unbalanced monopoles, and matches adjoint \texttt{jax.grad} at $N=121$ to $2.41\times 10^{-10}$. Lind{\'e}n et al.\ (\texttt{R12}) uses \texttt{hagen2016\_cell('L5E')} with zero-mean stationary inputs ($c=0.4$ vs independent) to show that uncorrelated synapses saturate early ($P(200)/P(800)=0.787$) whereas correlated inputs ($R_c=1000\,\mu$m) expand LFP reach ($0.134$) and amplify total power by $42.7\times$, while passing an independent-input null-transient control ($\mathrm{ratio}=0.847$).
 
 \begin{figure*}[t]
 \centering
@@ -254,12 +254,12 @@ Figure~\ref{fig:fig08} verifies three complementary volume-conduction regimes. H
 \end{figure*}
 
 \subsection{Bidirectional Ephaptic Coupling (\texttt{R13})}
-Closing the loop in \eqref{eq:state}--\eqref{eq:field}, Anastassiou et al.\ (\texttt{R13}) couples AdEx neurons through \texttt{ephaptic\_kernel} inside \texttt{simulate\_adex\_hdp\_registered} (Fig.~\ref{fig:fig09}). Pairwise subthreshold voltage correlation rises monotonically from $0.271$ ($\alpha=0$) to $0.952$ ($\alpha=0.05$) and $1.000$ ($\alpha=0.15$) across three seeds, surviving $\Delta t$ halving, while setting \texttt{cutoff=0} reproduces $\alpha=0$ identically ($\max|\Delta V|=0.0$).
+Closing the loop in \eqref{eq:state}--\eqref{eq:field}, Anastassiou et al.\ (\texttt{R13}) couples AdEx neurons through \texttt{ephaptic\_kernel} inside \texttt{simulate\_adex\_hdp\_registered} within the strictly Lyapunov-stable regime $\alpha < g_L/C_m = 0.05\,\mathrm{ms}^{-1}$ (Fig.~\ref{fig:fig09}). Pairwise subthreshold voltage correlation rises monotonically from $-0.001$ ($\alpha=0$) to $0.012$ ($\alpha=0.022$) and $0.025$ ($\alpha=0.045$) across three seeds with all potentials bounded in $[-66.92, -62.77]$\,mV, surviving $\Delta t$ halving, while setting \texttt{cutoff=1e-6} ($\mu$m, zero-neighbour limit) reproduces $\alpha=0$ identically ($\max|\Delta V|=0.0$).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig09.pdf}
-\caption{\textbf{Bidirectional ephaptic field coupling (\texttt{R13}).} \textbf{(A)} Uncoupled membrane potentials ($\alpha=0$). \textbf{(B)} Ephaptically coupled potentials ($\alpha=0.15$). \textbf{(C)} Monotonic rise in pairwise voltage correlation with ephaptic gain $\alpha$, with exact \texttt{cutoff=0} equivalence to $\alpha=0$. \textbf{(D)} Synchronized population spike raster at $\alpha=0.15$.}
+\caption{\textbf{Bidirectional ephaptic field coupling (\texttt{R13}).} \textbf{(A)} Uncoupled membrane potentials ($\alpha=0$). \textbf{(B)} Lyapunov-stable ephaptically coupled potentials ($\alpha=0.045\,\mathrm{ms}^{-1} < g_L/C_m$). \textbf{(C)} Monotonic rise in pairwise voltage correlation with ephaptic gain $\alpha$, with exact \texttt{cutoff=1e-6} ($\mu$m) equivalence to $\alpha=0$. \textbf{(D)} Across-cell subthreshold voltage dispersion $\mathrm{Std}(V)$ for $\alpha=0$ versus $\alpha=0.045$.}
 \label{fig:fig09}
 \end{figure*}
 
@@ -267,21 +267,21 @@ Closing the loop in \eqref{eq:state}--\eqref{eq:field}, Anastassiou et al.\ (\te
 \label{sec:perf}
 
 \subsection{End-to-End Automatic Differentiation}
-Differentiability across PDE and compartmental solvers is verified against central finite differences (FD) in \texttt{float64} (Fig.~\ref{fig:fig10}). For \texttt{experimental\_poisson\_1d} ($N=41$, layered $\sigma$), \texttt{jax.grad} matches FD to $2.41\times 10^{-10}$ relative error (Fig.~\ref{fig:fig10}A). For a 16-compartment branched Hines tree (\texttt{HHMorphology}), \texttt{jax.grad} with respect to external current across three cell types matches FD to $< 10^{-7}$ relative error (Fig.~\ref{fig:fig10}B). End-to-end network parameter optimization via \texttt{Model.tune()} with \texttt{gsdr()} optimizes firing-rate objectives in 8 steps (Fig.~\ref{fig:fig10}C). Figure~\ref{fig:fig10}D compiles cross-operator AD accuracy, distinguishing live \texttt{float64} AD-vs-FD measurements (Poisson 1D, Hines $C=16$) from Cycle-3 reference bounds (\texttt{\_x\_over\_expm1}, \texttt{AdEx2Comp}).
+Differentiability across PDE and compartmental solvers is verified against central finite differences (FD) in \texttt{float64} (Fig.~\ref{fig:fig10}). For \texttt{experimental\_poisson\_1d} ($N=41$, layered $\sigma$), \texttt{jax.grad} matches FD to $8.79\times 10^{-8}$ max relative error across sampled grid points (Fig.~\ref{fig:fig10}A; $2.41\times 10^{-10}$ at $N=121$ in \texttt{R11}). For a 16-compartment branched Hines tree (\texttt{HHMorphology}), \texttt{jax.grad} with respect to external current across three cell types matches FD to $5.47\times 10^{-7}$ max relative error (Fig.~\ref{fig:fig10}B). End-to-end parameter optimization via \texttt{Model.tune()} with \texttt{optax\_adam} reduces the soft-rate objective loss from $124.37$ to $67.15$ across 12 gradient steps (Fig.~\ref{fig:fig10}C). Figure~\ref{fig:fig10}D compiles cross-operator AD accuracy, combining live \texttt{float64} measurements (Poisson 1D $8.79\times 10^{-8}$, Hines $C=16$ $5.47\times 10^{-7}$, \texttt{\_x\_over\_expm1} $1.84\times 10^{-15}$) with the Phase~B \texttt{AdEx2Comp} receipt ($4.57\times 10^{-8}$).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig10.pdf}
-\caption{\textbf{End-to-end automatic differentiation and parameter inference.} \textbf{(A)} \texttt{experimental\_poisson\_1d} adjoint \texttt{jax.grad} versus central finite differences (\texttt{float64}, max rel err $2.41\times 10^{-10}$). \textbf{(B)} Relative AD-vs-FD error across cell types on a $C=16$ branched Hines tree. \textbf{(C)} Live \texttt{Model.tune()} trajectory with \texttt{gsdr()}. \textbf{(D)} Cross-operator AD error summary combining live \texttt{float64} AD-vs-FD parity (Poisson 1D, Hines $C=16$) with Cycle-3 verified bounds (\texttt{x/expm1}, \texttt{AdEx2Comp}).}
+\caption{\textbf{End-to-end automatic differentiation and parameter inference.} \textbf{(A)} \texttt{experimental\_poisson\_1d} adjoint \texttt{jax.grad} versus central finite differences ($N=41$, \texttt{float64}, max rel err $8.79\times 10^{-8}$). \textbf{(B)} Relative AD-vs-FD error across cell types on a $C=16$ branched Hines tree (max $5.47\times 10^{-7}$). \textbf{(C)} Live \texttt{Model.tune()} trajectory with \texttt{optax\_adam} ($124.37 \to 67.15$ over 12 steps). \textbf{(D)} Cross-operator AD error summary combining live \texttt{float64} checks (Poisson 1D, Hines $C=16$, \texttt{\_x\_over\_expm1} $1.84\times 10^{-15}$) with the Phase~B \texttt{AdEx2Comp} receipt ($4.57\times 10^{-8}$).}
 \label{fig:fig10}
 \end{figure*}
 
 \subsection{Runtime and Isolated-Process Memory Benchmarks}
-Tables~\ref{tab:phase2_bench} and \ref{tab:adex2comp_bench} (visualized in Fig.~\ref{fig:fig11}) report measured GPU and CPU performance. Phase~2 core optimizations accelerated Poisson 1D ($1.66\times$--$39.4\times$), Jansen--Rit ($17.6\times$), and Rate ($1.45\times$) warm GPU execution while leaving non-target kernels (\texttt{adex2comp\_gm}, \texttt{izhikevich\_edge}, \texttt{model\_tune}) within normal run-to-run jitter ($\pm 6\%$, reported transparently in Table~\ref{tab:phase2_bench}).
+Tables~\ref{tab:phase2_bench} and \ref{tab:adex2comp_bench} (visualized in Fig.~\ref{fig:fig11}) report measured GPU and CPU performance (with Phase~2 benchmarks recorded on the pre-commit Phase~2 tree \texttt{4383937a} + optimizations, committed as \texttt{877246a7}). Phase~2 core optimizations accelerated Poisson 1D ($1.66\times$--$39.4\times$) and Jansen--Rit ($17.6\times$) warm GPU execution and CPU NumPy Rate execution ($1.45\times$) while leaving non-target kernels (\texttt{adex2comp\_gm}, \texttt{izhikevich\_edge}, \texttt{model\_tune}) within normal run-to-run jitter ($\pm 6\%$, reported transparently in Table~\ref{tab:phase2_bench}).
 
 \begin{table}[t]
 \centering
-\caption{Phase~2 GPU benchmark comparison (\texttt{0b5a5556} $\to$ \texttt{877246a7}, RTX A4000).}
+\caption{Phase~2 benchmark comparison (\texttt{0b5a5556} $\to$ \texttt{877246a7}; GPU RTX A4000, except \texttt{rate\_N32\_2000} in CPU NumPy).}
 \label{tab:phase2_bench}
 \scriptsize
 \begin{tabular}{@{}lrrrrr@{}}
@@ -302,11 +302,11 @@ Workload & \multicolumn{2}{c}{Baseline (s)} & \multicolumn{2}{c}{Phase 2 (s)} & 
 \end{tabular}
 \end{table}
 
-At 4,000 neurons and 80,000 edges (1\,s simulated time, Table~\ref{tab:adex2comp_bench}), two-compartment \texttt{AdEx2Comp} adds only $13.8\%$ (spikes) and $9.8\%$ (voltage) runtime overhead over single-compartment \texttt{AdEx} on GPU, achieving $3.93\times$ (spikes), $5.73\times$ (streaming), and $7.79\times$ (voltage) GPU acceleration over CPU. Isolated-process \texttt{VmHWM} measurements show streaming adds just $14$\,MiB over spikes-only on CPU ($765 \to 780$\,MiB), whereas full voltage recording adds $919$\,MiB ($1{,}684$\,MiB). Streaming is therefore the recommended default when estimands permit.
+At 4,000 neurons and 80,000 edges (1\,s simulated time, Table~\ref{tab:adex2comp_bench}), two-compartment \texttt{AdEx2Comp} adds only $13.8\%$ (spikes) and $9.8\%$ (voltage) runtime overhead over single-compartment \texttt{AdEx} on GPU, achieving $3.93\times$ (spikes), $5.73\times$ (streaming), and $7.79\times$ (voltage) GPU acceleration over CPU. Isolated-process \texttt{VmHWM} measurements show streaming adds just $14.4$\,MiB over spikes-only on CPU ($765.3 \to 779.7$\,MiB), whereas full voltage recording adds $919$\,MiB ($1{,}684$\,MiB), and GPU peak device VRAM stays at $70.8$, $78.0$, and $1{,}221.5$\,MiB across spikes, streaming, and voltage modes, respectively. Streaming is therefore the recommended default when estimands permit.
 
 \begin{table}[t]
 \centering
-\caption{4,000-neuron, 80,000-edge, 1\,s network scaling and isolated-process \texttt{VmHWM} memory (Phase~B verified). GPU host \texttt{VmHWM} excludes device VRAM.}
+\caption{4,000-neuron, 80,000-edge, 1\,s network scaling and isolated-process \texttt{VmHWM} memory (Phase~B verified). GPU host \texttt{VmHWM} excludes device VRAM ($70.8 / 78.0 / 1{,}221.5$\,MiB).}
 \label{tab:adex2comp_bench}
 \scriptsize
 \setlength{\tabcolsep}{3.2pt}
@@ -317,7 +317,7 @@ Mode & CPU (s) & GPU (s) & CPU \texttt{VmHWM} & GPU \texttt{VmHWM} \\
 AdEx spikes & 9.54 & 3.08 & --- & --- \\
 AdEx voltage & 24.64 & 3.47 & --- & --- \\
 AdEx2Comp spikes & 13.80 & 3.51 & 765\,MiB & 971\,MiB \\
-AdEx2Comp streaming & --- & --- & 780\,MiB & 1,085\,MiB \\
+AdEx2Comp streaming & 23.71 & 4.14 & 780\,MiB & 1,085\,MiB \\
 AdEx2Comp voltage & 29.67 & 3.81 & 1,684\,MiB & 1,036\,MiB \\
 \bottomrule
 \end{tabular}
@@ -346,7 +346,7 @@ A historical replication does not become false when a repository advances; rathe
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig12.pdf}
-\caption{\textbf{Validated human and AI-assisted modeling workflows.} \textbf{(A)} Three-layer stack separating agent/human interfaces, fail-closed validation, and JAX core solvers. \textbf{(B)} Zero-registry scientific ontology projection across $209$ propositions ($60$ verified, $86$ stale-version, $55$ unqualified, $8$ invalidated). \textbf{(C)} Noncompensatory falsification gate on \texttt{R01}: a single planted target defect drops the score from $100/100$ PASS to $75/100$ FAIL. \textbf{(D)} Repo-wide deterministic gates ($303$ pinned records, $209$ public exports, $2{,}782$ tracked-file budget, $13$ foundational replications).}
+\caption{\textbf{Validated human and AI-assisted modeling workflows.} \textbf{(A)} Three-layer stack separating agent/human interfaces, fail-closed validation, and JAX core solvers. \textbf{(B)} Zero-registry scientific ontology projection across $209$ propositions ($60$ verified, $86$ stale-version, $55$ unqualified, $8$ invalidated). \textbf{(C)} Noncompensatory falsification gate on \texttt{R01}: a single planted target defect drops the score from $100/100$ PASS to $75/100$ FAIL. \textbf{(D)} Repo-wide deterministic gates ($303$ pinned records, $209$ public exports, $2{,}782$ Phase~1 archived-tree files, $13$ foundational replications).}
 \label{fig:fig12}
 \end{figure*}
 
@@ -355,7 +355,7 @@ A historical replication does not become false when a repository advances; rathe
 
 We preserve negative, unresolved, and boundary findings explicitly rather than omitting them:
 \begin{enumerate}
-  \item \textbf{Eliminated and open mechanistic residuals:} Zero-order-hold discretization at $\Delta t=0.2$\,ms introduces only $1.08^\circ$--$2.88^\circ$ phase lag across $30$--$80$\,Hz, eliminating ZOH as the sole explanation for a previously observed $22^\circ$ Mazzoni-style LFP phase discrepancy \cite{mazzoni2015}. Finite-window Vogels drift signs constrain equilibrium direction without establishing magnitude, and two secondary diagnostic discrepancies remain open in the wider portfolio (a $6.47$\,ms vs $8.5$\,ms PV$\to$SOM lag and an Izhikevich Fig.~3 N2 ISI CV of $0.40$ vs $0.39$ oracle).
+  \item \textbf{Eliminated and open mechanistic residuals:} Zero-order-hold discretization at $\Delta t=0.2$\,ms introduces only $1.08^\circ$--$2.88^\circ$ phase lag across $30$--$80$\,Hz, eliminating ZOH as the sole explanation for a previously observed $22^\circ$ Mazzoni-style LFP phase discrepancy \cite{mazzoni2015}. Finite-window Vogels drift signs constrain equilibrium direction without establishing magnitude, and two secondary diagnostic discrepancies remain open in the wider portfolio (a $6.47$\,ms vs $8.5$\,ms PV$\to$SOM lag and an Izhikevich Fig.~3 N2 ISI CV of $0.40$ matching the $0.39$ \texttt{net.m} oracle while sitting outside the paper's $0.6$--$1.5$ band).
   \item \textbf{Algorithmic crossovers:} On GPU at $N=16, C\le 32$, dense batched \texttt{linalg.solve} outperforms Hines elimination in warm wall time; Hines is selected for $O(NC)$ scaling and $O(1)$ compilation on deeper trees.
   \item \textbf{Physical vs numerical validity:} Numerical KCL conservation and \texttt{Precision.HIGHEST} contractions do not establish biological source adequacy in vivo; extracellular mapping remains conditional on geometry and conductivity assumptions \cite{holt1999,einevoll2013}.
   \item \textbf{Scope of $100/100$:} Achieving $100/100$ \texttt{CONFIRMED\_STABLE} establishes that all predefined noncompensatory checks pass within declared parameter, precision, and hardware scopes; it does not assert universal validity outside tested regimes \cite{plesser2018}.
@@ -364,6 +364,7 @@ We preserve negative, unresolved, and boundary findings explicitly rather than o
 \paragraph{Code and Data Availability.}
 All source code, the 13-paper replication suite (\texttt{scripts/replications/}), figure-generation scripts (\texttt{paper/source\_to\_field/}), and scorecard receipts (\texttt{artifacts/runs/benchmark/\allowbreak foundational\_replications/}) are available at \url{https://github.com/HNXJ/jaxfne} and archived at DOI \texttt{10.5281/zenodo.21448155}.
 
+\clearpage
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 

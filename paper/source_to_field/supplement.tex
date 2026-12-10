@@ -62,22 +62,22 @@ Total & 100 & \texttt{CONFIRMED\_STABLE} iff score $=100$ and all categories pas
 \subsection{Exact $O(N)$ Telescopic-Flux 1D Poisson Solver}
 Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\partial_z \phi(z)\bigr) = s(z)$ on $z\in[0,L]$ with homogeneous Neumann boundary conditions $\partial_z\phi(0)=\partial_z\phi(L)=0$ and cell-centered discretization $z_i=(i+\tfrac{1}{2})\Delta z$ for $i=0,\dots,N-1$. Integrating across cell $i$ gives the finite-volume flux balance
 \begin{equation}
-\frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = -s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
+\frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
-Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact face fluxes $J_{i+1/2} = -\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work. Solvability at the right boundary requires $|J_{N-1/2}| = |\Delta z \sum_{k=0}^{N-1} s_k| \le \epsilon_{\mathrm{bal}}$; unbalanced monopoles fail closed with \texttt{convergence\_status="failed"}. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
+Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work. To fail closed on unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks the full discrete residual $\|A\phi - b\|_2 < 10^{-3}$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the residual gate. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
 \subsection{Exact $O(NC)$ Hines Branched-Tree Elimination}
-For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a symmetric M-matrix system $A V^{n+1} = b$ where off-diagonal couplings exist only between $(c, p(c))$ with conductance $g_{c,p}$. Ordering compartments by topological depth $d(c)$ allows parallel elimination of all leaves at depth $d$ without race conditions:
+For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows parallel elimination of all leaves at depth $d$ without race conditions:
 \begin{equation}
-\tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{g_{c,p}^2}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p + \frac{g_{c,p}}{\tilde{A}_{c,c}} \tilde{b}_c,
+\tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{A_{p,c}\,A_{c,p}}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p - \frac{A_{p,c}}{\tilde{A}_{c,c}} \tilde{b}_c,
 \end{equation}
-followed by root-to-leaf back-substitution $V_c = (\tilde{b}_c + g_{c,p} V_p)/\tilde{A}_{c,c}$. For \texttt{max\_depth <= 16}, level-synchronous sweeps unroll cleanly in XLA; for deeper trees, \texttt{jax.lax.scan} keeps compilation size $O(1)$.
+followed by root-to-leaf back-substitution $V_c = (\tilde{b}_c - A_{c,p} V_p)/\tilde{A}_{c,c}$. For \texttt{max\_depth <= 16}, level-synchronous sweeps unroll cleanly in XLA; for deeper trees, \texttt{jax.lax.scan} keeps compilation size $O(1)$.
 
 \subsection{Cancellation-Free Stiff-Coupling Axial Current}
 In two-compartment AdEx (\texttt{emitters\_adex2comp}), direct evaluation of $I_{\mathrm{ax}} = g_c (V_s - V_d)$ suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_s - V_d \to 0$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_s^{n+1} - V_d^{n+1}$ before summing with $V_d^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike).
 
 \subsection{Piecewise Smooth $x/(e^x-1)$}
-For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 4th-order Taylor polynomial $1 - \tfrac{x}{2} + \tfrac{x^2}{12} - \tfrac{x^4}{720}$ for $|x| < 10^{-4}$, exact \texttt{x / jnp.expm1(x)} on $10^{-4}\le |x|\le 40$, and asymptotic branches ($-x$ for $x<-40$, $0$ for $x>40$), preserving continuity of both $\psi(x)$ and $\psi'(x)$ under \texttt{jax.grad}.
+For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, preserving continuity of both $\psi(x)$ and $\psi'(x)$ under \texttt{jax.grad}.
 
 \section{Complete 13-Paper Scorecard Summary}
 \label{sec:s_scorecard}
@@ -93,19 +93,19 @@ Table~\ref{tab:s_papers} lists the parameters, units, control outcomes, and dete
 \toprule
 ID & Paper & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \midrule
-\texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & gpu / float32,64 & $0.0$\,mV & 4.53 \\
-\texttt{R02} & Rall (1959) \cite{rall1959} & gpu / float64 & $0.0$\,mV & 8.58 \\
-\texttt{R03} & Brette \& Gerstner (2005) \cite{brette2005} & gpu / float32,64 & $0.0$\,mV & 1.98 \\
-\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & gpu / float32 & $0.194$\,Hz ($<0.25$\,Hz) & 3.55 \\
-\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & gpu / float32 & $0.0$\,Hz & 2.35 \\
-\texttt{R06} & Brunel (2000) \cite{brunel2000} & gpu / float32,64 & $0.0$\,Hz & 20.35 \\
-\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & gpu / float32 & $0.0$\,Hz & 1.18 \\
-\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & gpu / float32,64 & $0.0$\,mV & 12.17 \\
-\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & gpu / float32 & $0.0$\,Hz & 9.32 \\
-\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & gpu / float64 & $0.0$\,mV & 2.10 \\
-\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & gpu / float64 & $0.0$\,mV & 5.45 \\
-\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & gpu / float64 & $0.0$\,mV & 12.99 \\
-\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & gpu / float64 & $9.16\times 10^{-5}$\,mV & 2.90 \\
+\texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & gpu / float32,64 & $0.0$\,mV & 4.49 \\
+\texttt{R02} & Rall (1959) \cite{rall1959} & gpu / float64 & $0.0$\,mV & 8.33 \\
+\texttt{R03} & Brette \& Gerstner (2005) \cite{brette2005} & gpu / float32,64 & $0.0$\,mV & 1.81 \\
+\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & gpu / float32 & $0.194$\,Hz ($<0.25$\,Hz) & 3.48 \\
+\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & gpu / float32 & $0.0$\,Hz & 2.85 \\
+\texttt{R06} & Brunel (2000) \cite{brunel2000} & gpu / float32,64 & $0.0$\,Hz & 15.88 \\
+\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & cpu / float64 & $0.0$\,norm & 1.63 \\
+\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & gpu / float32,64 & $0.0$\,mV & 12.10 \\
+\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & cpu / float64 & $0.0$\,norm & 8.74 \\
+\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & gpu / float64 & $0.0$\,nA & 1.99 \\
+\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & gpu / float64 & $0.0$\,mV & 5.80 \\
+\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & gpu / float32 & $0.0$\,mV$^2$ & 12.47 \\
+\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & gpu / float64 & $0.0$\,mV & 2.81 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -203,7 +203,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel v
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS13.pdf}
-\caption{\textbf{R13 verification sheet: Anastassiou et al.\ (2011).} Pairwise correlation vs ephaptic gain $\alpha$, convergence checks, \texttt{cutoff=0} boundary control, and $100/100$ rubric breakdown.}
+\caption{\textbf{R13 verification sheet: Anastassiou et al.\ (2011).} Pairwise correlation vs Lyapunov-stable ephaptic gain $\alpha\in\{0,0.022,0.045\}$ ($\mathrm{ms}^{-1}$), bounded potentials in $[-66.92,-62.77]$\,mV, \texttt{cutoff=1e-6}\,$\mu$m boundary control, and $100/100$ rubric breakdown.}
 \label{fig:figS13}
 \end{figure}
 
@@ -238,7 +238,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present the standardized four-panel v
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS18.pdf}
-\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and HDP decimation.} \textbf{(A)} CPU vs GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Inverse-stride trace buffer reduction in \texttt{\_scan\_hw\_strided}.}
+\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and HDP decimation.} \textbf{(A)} CPU vs GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Theoretical inverse-stride trace buffer reduction in \texttt{\_scan\_hw\_strided}.}
 \label{fig:figS18}
 \end{figure}
 

@@ -452,6 +452,8 @@ def point_process_to_distributed(current_nA, area_um2):
     compartment area for synapse conductances (uS -> mS/cm2, same factor)
     and stimulus currents (nA -> uA/cm2).
     """
+    if isinstance(current_nA, jax.core.Tracer) or isinstance(area_um2, jax.core.Tracer):
+        return jnp.asarray(current_nA) / jnp.asarray(area_um2) * 1e5
     return np.asarray(current_nA, dtype=np.float64) / np.asarray(area_um2, dtype=np.float64) * 1e5
 
 
