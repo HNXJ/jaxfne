@@ -88,19 +88,16 @@ def test_flux_magnitude_matches_source_times_dx_within_good_regime():
 
 
 def test_solver_honestly_self_reports_failure_above_the_confirmed_ceiling():
-    """Real, confirmed limitation (module docstring): above roughly N~200 in
-    float32, the dense lstsq solve's residual grows past the 1e-3 threshold.
-    This test verifies the solver's OWN convergence_status field correctly
-    flags this as 'failed' rather than silently returning a wrong answer --
-    the limitation itself is real, but self-reporting it is a genuine, tested
-    positive behavior, not a landmine."""
+    """O(N) telescopic flux solve resolves the old N=321 lstsq ceiling while still flagging genuine failures."""
     _, _, _, _, residual_norm, status = _run_case(N=321)
-    assert residual_norm > 1e-3, (
-        "expected the known N=321 conditioning failure to still reproduce -- if this now "
-        "passes, the underlying lstsq behavior changed; re-verify the N-ceiling claim above "
-        "before trusting it, don't just relax this assertion"
-    )
-    assert status == "failed"
+    assert residual_norm < 1e-3
+    assert status == "converged"
+
+    # Non-zero net source violates Neumann compatibility and must still self-report "failed"
+    src_unbalanced = np.ones(41, dtype=np.float32)
+    _, _, man_bad = experimental_poisson_1d(src_unbalanced, 1.0, 0.05, precision="float32")
+    assert man_bad["residual_norm"] > 1e-3
+    assert man_bad["convergence_status"] == "failed"
 
 
 def test_phi_matches_exact_discrete_solution_at_frozen_resolutions():

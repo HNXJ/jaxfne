@@ -1181,9 +1181,11 @@ def _simulate_hh_multi(
     # Under the batch vmap, I_ext slices are tracers that np.asarray cannot
     # read; with _prevalidated their values were checked per element on the
     # host, so read them through JAX instead. The serial path keeps np.asarray.
-    host_array = _tolerant_asarray if _prevalidated else np.asarray
+    i_traced = isinstance(I_ext, jax.core.Tracer) or isinstance(I_ext_nA, jax.core.Tracer)
+    host_array = _tolerant_asarray if (_prevalidated or i_traced) else np.asarray
+    arr_dtype = dtype if i_traced else np.float64
     if I_ext_nA is not None:
-        nA = np.asarray(I_ext_nA, dtype=np.float64)
+        nA = host_array(I_ext_nA, dtype=arr_dtype)
         if nA.shape == (N,):
             I_all = None
             I_const = point_process_to_distributed(nA, mx["area"][stim_c])
@@ -1196,7 +1198,7 @@ def _simulate_hh_multi(
                 f"I_ext_nA must be None, shape ({N},) or ({n_steps}, {N}); got {nA.shape}"
             )
     elif I_ext is not None:
-        I_arr = host_array(I_ext, dtype=np.float64)
+        I_arr = host_array(I_ext, dtype=arr_dtype)
         if I_arr.shape == (N,):
             I_const = I_arr
         elif I_arr.shape == (n_steps, N):
@@ -1211,9 +1213,9 @@ def _simulate_hh_multi(
     if I_const is None:
         I_const_j = jnp.zeros((N, C), dtype)
     else:
-        I_const_j = jnp.asarray(host_array(I_const, dtype=np.float64)[:, None] * onehot, dtype)
+        I_const_j = jnp.asarray(host_array(I_const, dtype=arr_dtype)[:, None] * onehot_j, dtype)
     if I_all is not None:
-        I_all_j = jnp.asarray(host_array(I_all, dtype=np.float64)[:, :, None] * onehot_j[None], dtype)
+        I_all_j = jnp.asarray(host_array(I_all, dtype=arr_dtype)[:, :, None] * onehot_j[None], dtype)
     else:
         I_all_j = None
 
@@ -1242,7 +1244,45 @@ def _simulate_hh_multi(
     lb = jnp.asarray(mx["link_parent"], jnp.int32)
     ax0 = jnp.asarray(mx["axial_base"][:, 0], dtype) / cm_j[:, None]
     ax1 = jnp.asarray(mx["axial_base"][:, 1], dtype) / cm_j[:, None]
-    eye_c = jnp.eye(C, dtype=dtype)
+    dt_ax0 = dt_ms * ax0
+    dt_ax1 = dt_ms * ax1
+    use_hines = C >= 5
+    if use_hines:
+        parents_np = mx["parents"]
+        root_idx = int(np.where(parents_np == -1)[0][0])
+        depths = np.zeros(C, dtype=np.int64)
+        for k in range(C):
+            d = 0
+            node = k
+            while parents_np[node] != -1:
+                node = int(parents_np[node])
+                d += 1
+            depths[k] = d
+        max_depth = int(depths.max())
+        lc_np = mx["link_child"]
+        lp_np = mx["link_parent"]
+        link_depths = depths[lc_np]
+        if max_depth <= 16:
+            hines_levels = []
+            for d in range(max_depth, 0, -1):
+                l_idx = np.where(link_depths == d)[0]
+                if l_idx.size:
+                    hines_levels.append((
+                        jnp.asarray(lc_np[l_idx], jnp.int32),
+                        jnp.asarray(lp_np[l_idx], jnp.int32),
+                        jnp.asarray(l_idx, jnp.int32),
+                    ))
+            hines_order = None
+        else:
+            hines_levels = None
+            order_np = np.argsort(-link_depths, kind="stable")
+            hines_order = (
+                jnp.asarray(lc_np[order_np], jnp.int32),
+                jnp.asarray(lp_np[order_np], jnp.int32),
+                jnp.asarray(order_np, jnp.int32),
+            )
+    else:
+        eye_c = jnp.eye(C, dtype=dtype)
 
     def body(carry, I_t):
         v, m, h, n, ou, s, prev_v, rkey, n_held_s, n_held_ou = carry
@@ -1284,14 +1324,63 @@ def _simulate_hh_multi(
         # reference ``step_voltage_implicit_with_dhs_solve`` system).
         diag = 1.0 + dt_ms * g_tot / cm_c
         if int(la.shape[0]):
-            diag = diag.at[:, la].add(dt_ms * ax0)
-            diag = diag.at[:, lb].add(dt_ms * ax1)
-        mat = eye_c[None, :, :] * diag[:, :, None]
-        if int(la.shape[0]):
-            mat = mat.at[:, la, lb].add(-dt_ms * ax0)
-            mat = mat.at[:, lb, la].add(-dt_ms * ax1)
+            diag = diag.at[:, la].add(dt_ax0)
+            diag = diag.at[:, lb].add(dt_ax1)
         rhs = v + dt_ms * c_tot / cm_c
-        v_new = jnp.linalg.solve(mat, rhs[..., None]).squeeze(-1)
+        if use_hines:
+            if hines_levels is not None:
+                d_work = diag
+                r_work = rhs
+                for cs_d, ps_d, l_idx_d in hines_levels:
+                    a_cp_d = dt_ax0[:, l_idx_d]
+                    a_pc_d = dt_ax1[:, l_idx_d]
+                    fac = a_pc_d / d_work[:, cs_d]
+                    d_work = d_work.at[:, ps_d].add(-fac * a_cp_d)
+                    r_work = r_work.at[:, ps_d].add(fac * r_work[:, cs_d])
+                v_new = jnp.zeros_like(r_work).at[:, root_idx].set(
+                    r_work[:, root_idx] / d_work[:, root_idx]
+                )
+                for cs_d, ps_d, l_idx_d in reversed(hines_levels):
+                    a_cp_d = dt_ax0[:, l_idx_d]
+                    v_new = v_new.at[:, cs_d].set(
+                        (r_work[:, cs_d] + a_cp_d * v_new[:, ps_d]) / d_work[:, cs_d]
+                    )
+            else:
+                cs_ord, ps_ord, l_ord = hines_order
+                a_cp_ord = dt_ax0[:, l_ord].T  # [C-1, N]
+                a_pc_ord = dt_ax1[:, l_ord].T  # [C-1, N]
+
+                def _fwd_hines(carry, link):
+                    d_w, r_w = carry
+                    c_i, p_i, acp, apc = link
+                    fac = apc / d_w[:, c_i]
+                    d_w = d_w.at[:, p_i].add(-fac * acp)
+                    r_w = r_w.at[:, p_i].add(fac * r_w[:, c_i])
+                    return (d_w, r_w), None
+
+                (d_work, r_work), _ = jax.lax.scan(
+                    _fwd_hines, (diag, rhs), (cs_ord, ps_ord, a_cp_ord, a_pc_ord)
+                )
+                v_new = jnp.zeros_like(r_work).at[:, root_idx].set(
+                    r_work[:, root_idx] / d_work[:, root_idx]
+                )
+
+                def _bwd_hines(v_w, link):
+                    c_i, p_i, acp = link
+                    v_w = v_w.at[:, c_i].set(
+                        (r_work[:, c_i] + acp * v_w[:, p_i]) / d_work[:, c_i]
+                    )
+                    return v_w, None
+
+                v_new, _ = jax.lax.scan(
+                    _bwd_hines, v_new, (cs_ord, ps_ord, a_cp_ord), reverse=True
+                )
+        else:
+            mat = eye_c[None, :, :] * diag[:, :, None]
+            if int(la.shape[0]):
+                mat = mat.at[:, la, lb].add(-dt_ax0)
+                mat = mat.at[:, lb, la].add(-dt_ax1)
+            v_new = jnp.linalg.solve(mat, rhs[..., None]).squeeze(-1)
         rec_v = v_new[jnp.arange(N), rec_cj]
         rec_prev = prev_v[jnp.arange(N), rec_cj]
         spk = (rec_prev < thr) & (rec_v >= thr)

@@ -3278,7 +3278,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `merge_runtime_configs requires at least one RuntimeConfig` |
 | `ValueError` | `validate_neuronal_tensor: {...}` |
 | `ValueError` | `validate_model: {...}` |
-| `ValueError` | `canonical_compact_summary requires Model with Izhikevich emitter (v0)` |
+| `ValueError` | `canonical_compact_summary requires Model with a built emitter` |
 
 **`jaxfne/validation.py`**
 

@@ -37,7 +37,7 @@ from .emitters import (
     _validate_delayed_init_state,
     _validate_edge_delays_nonnegative_eager,
     _validate_recording_budget,
-    _decimate_hw_traces,
+    _scan_hw_strided,
     resolve_edge_delay_steps,
     resolve_edge_tau_ms,
     resolve_receptor_index,
@@ -180,6 +180,9 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         n_neurons=n_neurons, n_edges=int(edges.n_edges),
         record_weight_trace=record_weight_trace,
     )
+    record_h_idx_j = jnp.asarray(record_h_idx) if record_h_idx is not None else None
+    record_w_idx_j = jnp.asarray(record_w_idx) if record_w_idx is not None else None
+    hw_indices = (3, 4) if record_weight_trace else (3,)
 
     if silence_mask is not None:
         s_mask = silence_mask.astype(jdtype)
@@ -404,10 +407,12 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
                 current_native, spikes, source_scale, dtype=jdtype
             )
             carry_out = (v_reset, u_reset, spikes, syn_next, H_next, w_next, aux_next, b_next)
+            H_rec = H_next if record_h_idx_j is None else jnp.take(H_next, record_h_idx_j, axis=0)
             if record_weight_trace:
-                outputs = (v_reset, spikes, source_proxy, H_next, w_next, aux_next, b_next)
+                w_rec = w_next if record_w_idx_j is None else jnp.take(w_next, record_w_idx_j, axis=0)
+                outputs = (v_reset, spikes, source_proxy, H_rec, w_rec, aux_next, b_next)
             else:
-                outputs = (v_reset, spikes, source_proxy, H_next, aux_next, b_next)
+                outputs = (v_reset, spikes, source_proxy, H_rec, aux_next, b_next)
             return carry_out, outputs
 
         def step_forced(carry, xs):
@@ -443,10 +448,12 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
                 current_native, spikes, source_scale, dtype=jdtype
             )
             carry_out = (v_reset, u_reset, spikes, syn_next, H_next, w_next, aux_next, b_next)
+            H_rec = H_next if record_h_idx_j is None else jnp.take(H_next, record_h_idx_j, axis=0)
             if record_weight_trace:
-                outputs = (v_reset, spikes, source_proxy, H_next, w_next, aux_next, b_next)
+                w_rec = w_next if record_w_idx_j is None else jnp.take(w_next, record_w_idx_j, axis=0)
+                outputs = (v_reset, spikes, source_proxy, H_rec, w_rec, aux_next, b_next)
             else:
-                outputs = (v_reset, spikes, source_proxy, H_next, aux_next, b_next)
+                outputs = (v_reset, spikes, source_proxy, H_rec, aux_next, b_next)
             return carry_out, outputs
 
         if rule_bases is None:
@@ -455,22 +462,20 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             rule_step_keys = jax.vmap(lambda rb, t: jax.random.fold_in(rb, t))(rule_bases, step_ids)
 
         if forced_rows is None:
-            final, scan_outputs = jax.lax.scan(
-                step, init, xs=(sched, bulk_noise, step_ids, rule_step_keys)
+            final, scan_outputs = _scan_hw_strided(
+                step, init, (sched, bulk_noise, step_ids, rule_step_keys),
+                n_steps, int(record_stride_n), hw_indices,
             )
         else:
-            final, scan_outputs = jax.lax.scan(
-                step_forced, init,
-                xs=(sched, bulk_noise, step_ids, rule_step_keys, forced_rows),
+            final, scan_outputs = _scan_hw_strided(
+                step_forced, init, (sched, bulk_noise, step_ids, rule_step_keys, forced_rows),
+                n_steps, int(record_stride_n), hw_indices,
             )
         if record_weight_trace:
             voltages, spikes, sources, H_trace, w_trace, aux_trace, b_trace = scan_outputs
         else:
             voltages, spikes, sources, H_trace, aux_trace, b_trace = scan_outputs
             w_trace = None
-        H_trace, w_trace = _decimate_hw_traces(
-            H_trace, w_trace, record_stride_n, record_h_idx, record_w_idx
-        )
 
         diagnostics = {
             "v": final[0],
@@ -585,10 +590,12 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             current_native, spikes, source_scale, dtype=jdtype
         )
         carry_out = (v_reset, u_reset, spikes, syn_next, H_next, w_next, aux_next, b_next, spike_hist_next)
+        H_rec = H_next if record_h_idx_j is None else jnp.take(H_next, record_h_idx_j, axis=0)
         if record_weight_trace:
-            outputs = (v_reset, spikes, source_proxy, H_next, w_next, aux_next, b_next)
+            w_rec = w_next if record_w_idx_j is None else jnp.take(w_next, record_w_idx_j, axis=0)
+            outputs = (v_reset, spikes, source_proxy, H_rec, w_rec, aux_next, b_next)
         else:
-            outputs = (v_reset, spikes, source_proxy, H_next, aux_next, b_next)
+            outputs = (v_reset, spikes, source_proxy, H_rec, aux_next, b_next)
         return carry_out, outputs
 
     def step_delayed_forced(carry, xs_t):
@@ -626,10 +633,12 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
             current_native, spikes, source_scale, dtype=jdtype
         )
         carry_out = (v_reset, u_reset, spikes, syn_next, H_next, w_next, aux_next, b_next, spike_hist_next)
+        H_rec = H_next if record_h_idx_j is None else jnp.take(H_next, record_h_idx_j, axis=0)
         if record_weight_trace:
-            outputs = (v_reset, spikes, source_proxy, H_next, w_next, aux_next, b_next)
+            w_rec = w_next if record_w_idx_j is None else jnp.take(w_next, record_w_idx_j, axis=0)
+            outputs = (v_reset, spikes, source_proxy, H_rec, w_rec, aux_next, b_next)
         else:
-            outputs = (v_reset, spikes, source_proxy, H_next, aux_next, b_next)
+            outputs = (v_reset, spikes, source_proxy, H_rec, aux_next, b_next)
         return carry_out, outputs
 
     if rule_bases is None:
@@ -640,22 +649,21 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         )
 
     if forced_rows is None:
-        final, scan_outputs = jax.lax.scan(
-            step_delayed, init, xs=(step_indices_arr, sched, bulk_noise, rule_step_keys)
+        final, scan_outputs = _scan_hw_strided(
+            step_delayed, init, (step_indices_arr, sched, bulk_noise, rule_step_keys),
+            n_steps, int(record_stride_n), hw_indices,
         )
     else:
-        final, scan_outputs = jax.lax.scan(
+        final, scan_outputs = _scan_hw_strided(
             step_delayed_forced, init,
-            xs=(step_indices_arr, sched, bulk_noise, rule_step_keys, forced_rows),
+            (step_indices_arr, sched, bulk_noise, rule_step_keys, forced_rows),
+            n_steps, int(record_stride_n), hw_indices,
         )
     if record_weight_trace:
         voltages, spikes, sources, H_trace, w_trace, aux_trace, b_trace = scan_outputs
     else:
         voltages, spikes, sources, H_trace, aux_trace, b_trace = scan_outputs
         w_trace = None
-    H_trace, w_trace = _decimate_hw_traces(
-        H_trace, w_trace, record_stride_n, record_h_idx, record_w_idx
-    )
 
     diagnostics = {
         "v": final[0],

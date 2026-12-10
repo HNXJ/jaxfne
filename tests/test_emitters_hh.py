@@ -15,6 +15,7 @@ import pytest
 
 from jaxfne.emitters_hh import (
     HH_CELL_TYPE_DEFAULTS,
+    HHMorphology,
     graded_syn_current,
     graded_syn_step,
     hh_step,
@@ -576,3 +577,107 @@ def test_x_over_expm1_all_boundaries_precisions_and_ad():
             r_in64, _ = _ref(x_in64)
             r_out64, _ = _ref(x_out64)
             assert abs((v_out64 - v_in64) - (r_out64 - r_in64)) < 1e-14
+
+
+def _dense_hh_multi_v_ref(params, morph: HHMorphology, i_ext, n_steps: int, dt_ms: float):
+    """Reference multi-compartment HH voltage trace using dense jnp.linalg.solve."""
+    import jaxfne.emitters_hh as ehh
+
+    mx = ehh._check_morphology(morph)
+    C = mx["n_comp"]
+    N = int(jnp.shape(params.gNa_mS_cm2)[0])
+    dtype = jnp.asarray(params.gNa_mS_cm2).dtype
+    cm_j = jnp.asarray(params.Cm_uF_cm2, dtype)
+    gna_j = jnp.asarray(params.gNa_mS_cm2, dtype)
+    gk_j = jnp.asarray(params.gK_mS_cm2, dtype)
+    gl_j = jnp.asarray(params.gL_mS_cm2, dtype)
+    ena_j = jnp.asarray(params.ENa_mV, dtype)
+    ek_j = jnp.asarray(params.EK_mV, dtype)
+    el_j = jnp.asarray(params.EL_mV, dtype)
+    la = jnp.asarray(mx["link_child"], jnp.int32)
+    lb = jnp.asarray(mx["link_parent"], jnp.int32)
+    ax0 = jnp.asarray(mx["axial_base"][:, 0], dtype) / cm_j[:, None]
+    ax1 = jnp.asarray(mx["axial_base"][:, 1], dtype) / cm_j[:, None]
+    eye_c = jnp.eye(C, dtype=dtype)
+
+    v = jnp.full((N, C), ehh.HH_V_REST_MV, dtype)
+    m = jnp.full((N, C), 0.2, dtype)
+    h = jnp.full((N, C), 0.2, dtype)
+    n = jnp.full((N, C), 0.2, dtype)
+    i_t = jnp.zeros((N, C), dtype).at[:, 0].set(jnp.asarray(i_ext, dtype))
+
+    def step(carry, _):
+        v_c, m_c, h_c, n_c = carry
+        am, bm, ah, bh, an, bn = ehh._hh_rate_coeffs(v_c)
+        m_c = ehh._exp_euler_gate(m_c, dt_ms, am, bm)
+        h_c = ehh._exp_euler_gate(h_c, dt_ms, ah, bh)
+        n_c = ehh._exp_euler_gate(n_c, dt_ms, an, bn)
+        g_na = gna_j[:, None] * m_c ** 3 * h_c
+        g_k = gk_j[:, None] * n_c ** 4
+        g_l = gl_j[:, None] * jnp.ones((N, C), dtype)
+        g_tot = g_na + g_k + g_l
+        cm_c = cm_j[:, None]
+        c_tot = g_na * ena_j[:, None] + g_k * ek_j[:, None] + g_l * el_j[:, None] + i_t
+        diag = 1.0 + dt_ms * g_tot / cm_c
+        diag = diag.at[:, la].add(dt_ms * ax0)
+        diag = diag.at[:, lb].add(dt_ms * ax1)
+        mat = eye_c[None, :, :] * diag[:, :, None]
+        mat = mat.at[:, la, lb].add(-dt_ms * ax0)
+        mat = mat.at[:, lb, la].add(-dt_ms * ax1)
+        rhs = v_c + dt_ms * c_tot / cm_c
+        v_new = jnp.linalg.solve(mat, rhs[..., None]).squeeze(-1)
+        return (v_new, m_c, h_c, n_c), v_new
+
+    _, vs = jax.lax.scan(step, (v, m, h, n), None, length=n_steps)
+    return vs
+
+
+def test_simulate_hh_multi_hines_branched_tree_parity_and_grad():
+    C = 16
+    parents = tuple([-1] + [(k - 1) // 2 for k in range(1, C)])
+    lengths = tuple(12.0 + 3.0 * (k % 4) for k in range(C))
+    radii = tuple(1.0 + 0.25 * (k % 3) for k in range(C))
+    morph = HHMorphology(parents=parents, length_um=lengths, radius_um=radii, ra_ohmcm=3500.0)
+
+    with jax.enable_x64():
+        params64 = make_hh_params(["E", "Ig", "E"])
+        i_ext64 = jnp.asarray([12.0, 4.0, 0.0], dtype=jnp.float64)
+        out64 = simulate_hh(params64, n_steps=40, dt_ms=0.05, morphology=morph, I_ext=i_ext64, record_v=True)
+        ref64 = _dense_hh_multi_v_ref(params64, morph, i_ext64, n_steps=40, dt_ms=0.05)
+        np.testing.assert_allclose(np.asarray(out64["V_mV"]), np.asarray(ref64), rtol=1e-12, atol=1e-12)
+
+        def loss_fn(i_vec):
+            res = simulate_hh(params64, n_steps=20, dt_ms=0.05, morphology=morph, I_ext=i_vec, record_v=True)
+            return jnp.mean(res["V_mV"][-1])
+
+        grad_ad = np.asarray(jax.grad(loss_fn)(i_ext64))
+        assert np.all(np.isfinite(grad_ad))
+        eps = 1e-6
+        for idx in range(3):
+            ei = np.zeros(3)
+            ei[idx] = eps
+            fd = float(loss_fn(i_ext64 + ei) - loss_fn(i_ext64 - ei)) / (2 * eps)
+            np.testing.assert_allclose(grad_ad[idx], fd, rtol=1e-5, atol=1e-7)
+
+    params32 = make_hh_params(["E", "Ig", "E"])
+    i_ext32 = jnp.asarray([12.0, 4.0, 0.0], dtype=jnp.float32)
+    out32 = simulate_hh(params32, n_steps=40, dt_ms=0.05, morphology=morph, I_ext=i_ext32, record_v=True)
+    ref32 = _dense_hh_multi_v_ref(params32, morph, i_ext32, n_steps=40, dt_ms=0.05)
+    np.testing.assert_allclose(np.asarray(out32["V_mV"]), np.asarray(ref32), rtol=1e-4, atol=1e-4)
+
+
+def test_simulate_hh_multi_hines_deep_chain_parity():
+    C = 20
+    parents = tuple([-1] + list(range(C - 1)))
+    morph = HHMorphology(
+        parents=parents,
+        length_um=(15.0,) * C,
+        radius_um=(1.2,) * C,
+        ra_ohmcm=4000.0,
+    )
+    with jax.enable_x64():
+        params64 = make_hh_params(["E", "Ig"])
+        i_ext64 = jnp.asarray([10.0, 2.0], dtype=jnp.float64)
+        out64 = simulate_hh(params64, n_steps=20, dt_ms=0.05, morphology=morph, I_ext=i_ext64, record_v=True)
+        ref64 = _dense_hh_multi_v_ref(params64, morph, i_ext64, n_steps=20, dt_ms=0.05)
+        np.testing.assert_allclose(np.asarray(out64["V_mV"]), np.asarray(ref64), rtol=1e-12, atol=1e-12)

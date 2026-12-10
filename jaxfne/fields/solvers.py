@@ -194,40 +194,65 @@ def experimental_poisson_1d(
 
     cond_arr = jnp.asarray(conductivity, dtype=solve_dtype)
     layered = cond_arr.ndim > 0
-    if layered:
-        if cond_arr.shape[0] != N - 1:
-            raise ValueError(
-                f"conductivity array must have shape (N-1,)={N - 1}, got {cond_arr.shape}"
-            )
-        sigma_face = cond_arr  # sigma_{i+1/2} for i in [0, N-2]
-        main_diag = jnp.zeros(N, dtype=solve_dtype)
-        main_diag = main_diag.at[1:-1].add(-(sigma_face[:-1] + sigma_face[1:])) if N > 2 else main_diag
-        main_diag = main_diag.at[0].set(-sigma_face[0])
-        main_diag = main_diag.at[N - 1].set(-sigma_face[-1])
-        A = jnp.diag(main_diag) + jnp.diag(sigma_face, 1) + jnp.diag(sigma_face, -1)
-        A = A / (dx ** 2)
-    else:
-        main_diag = -2.0 * jnp.ones(N, dtype=solve_dtype)
-        if N > 1:
-            main_diag = main_diag.at[0].set(-1.0)
-            main_diag = main_diag.at[N - 1].set(-1.0)
-        off_diag = jnp.ones(N - 1, dtype=solve_dtype)
-        A = jnp.diag(main_diag) + jnp.diag(off_diag, 1) + jnp.diag(off_diag, -1)
-        A = (A / (dx ** 2)) * cond_arr
+    if layered and cond_arr.shape[0] != N - 1:
+        raise ValueError(
+            f"conductivity array must have shape (N-1,)={N - 1}, got {cond_arr.shape}"
+        )
 
     b = -sources_jnp
+    sigma_face = cond_arr if layered else jnp.full((max(N - 1, 0),), cond_arr, dtype=solve_dtype)
+    use_tridiag = N >= 1 and (
+        isinstance(sigma_face, jax.core.Tracer)
+        or N == 1
+        or bool(np.all(np.asarray(jax.device_get(sigma_face)) > 0.0))
+    )
 
-    # Solve minimal norm (which satisfies mean-zero gauge)
-    phi, _, _, _ = jnp.linalg.lstsq(A, b)
-    if solve_dtype == jnp.float32:
-        # One float32 iterative-refinement step on the same min-norm lstsq (P-073):
-        # the correction solves A dphi = b - A phi, so the gauge and rank cut are unchanged.
-        phi = phi + jnp.linalg.lstsq(
-            A, b - jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST)
-        )[0]
+    if use_tridiag:
+        # Exact O(N) telescopic flux solve for the 1D Neumann Laplacian with mean-zero gauge:
+        # A = -(1/dx^2) D^T diag(sigma_face) D. Projecting b onto 1^perp makes the singular
+        # system consistent and uniquely solvable by forward flux cumsum + mean-zero centering.
+        if N == 1:
+            phi = jnp.zeros((1,), dtype=solve_dtype)
+            residual = -b
+        else:
+            b_perp = b - jnp.mean(b)
+            flux = jnp.cumsum(b_perp[:-1])
+            dphi = ((dx * dx) / sigma_face) * flux
+            phi_raw = jnp.concatenate([jnp.zeros((1,), dtype=solve_dtype), jnp.cumsum(dphi)])
+            phi = phi_raw - jnp.mean(phi_raw)
+            j_check = sigma_face * (phi[1:] - phi[:-1]) / (dx * dx)
+            if N == 2:
+                a_phi = jnp.stack([j_check[0], -j_check[0]])
+            else:
+                a_phi = jnp.concatenate([j_check[:1], j_check[1:] - j_check[:-1], -j_check[-1:]])
+            residual = a_phi - b
+    else:
+        if layered:
+            main_diag = jnp.zeros(N, dtype=solve_dtype)
+            main_diag = main_diag.at[1:-1].add(-(sigma_face[:-1] + sigma_face[1:])) if N > 2 else main_diag
+            main_diag = main_diag.at[0].set(-sigma_face[0])
+            main_diag = main_diag.at[N - 1].set(-sigma_face[-1])
+            A = jnp.diag(main_diag) + jnp.diag(sigma_face, 1) + jnp.diag(sigma_face, -1)
+            A = A / (dx ** 2)
+        else:
+            main_diag = -2.0 * jnp.ones(N, dtype=solve_dtype)
+            if N > 1:
+                main_diag = main_diag.at[0].set(-1.0)
+                main_diag = main_diag.at[N - 1].set(-1.0)
+            off_diag = jnp.ones(N - 1, dtype=solve_dtype)
+            A = jnp.diag(main_diag) + jnp.diag(off_diag, 1) + jnp.diag(off_diag, -1)
+            A = (A / (dx ** 2)) * cond_arr
 
-    residual = jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST) - b
-    residual_norm = float(jnp.linalg.norm(residual))
+        # Solve minimal norm (which satisfies mean-zero gauge)
+        phi, _, _, _ = jnp.linalg.lstsq(A, b)
+        if solve_dtype == jnp.float32:
+            phi = phi + jnp.linalg.lstsq(
+                A, b - jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST)
+            )[0]
+        residual = jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST) - b
+
+    is_traced = isinstance(sources_jnp, jax.core.Tracer) or isinstance(sigma_face, jax.core.Tracer)
+    residual_norm = None if is_traced else float(jnp.linalg.norm(residual))
 
     manifest = {
         "claim_level": "computational_scaffold",
@@ -240,12 +265,17 @@ def experimental_poisson_1d(
         "boundary_condition": boundary,
         "gauge_choice": gauge,
         "residual_norm": residual_norm,
-        "convergence_status": "converged" if residual_norm < RESIDUAL_NORM_TOL else "failed",
+        "convergence_status": (
+            "traced"
+            if residual_norm is None
+            else ("converged" if residual_norm < RESIDUAL_NORM_TOL else "failed")
+        ),
         "physical_amplitude_calibrated": False,
         "layered_conductivity": bool(layered),
         "precision": precision,
     }
-    _sign_manifest(manifest, dx=dx, sources=sources_jnp, conductivity=cond_arr, phi=phi, residual=residual)
+    if not is_traced:
+        _sign_manifest(manifest, dx=dx, sources=sources_jnp, conductivity=cond_arr, phi=phi, residual=residual)
 
     return phi, residual, manifest
 

@@ -2069,9 +2069,19 @@ def _run_optax_clipped_loop(
     best_theta: Any = float(theta) if scalar else [float(v) for v in theta]
     best_loss = float(loss_fn(theta))
     fallback_count = 0
+    val_and_grad = jax.value_and_grad(loss_fn)
+    jit_val_grad = jax.jit(val_and_grad)
+    use_jit = True
     for step in range(int(n_steps)):
         try:
-            loss_val, grad = jax.value_and_grad(loss_fn)(theta)
+            if use_jit:
+                try:
+                    loss_val, grad = jit_val_grad(theta)
+                except (TypeError, jax.errors.JAXTypeError, jax.errors.ConcretizationTypeError):
+                    use_jit = False
+                    loss_val, grad = val_and_grad(theta)
+            else:
+                loss_val, grad = val_and_grad(theta)
             loss_val = float(loss_val)
             if scalar:
                 grad_val: Any = float(grad)
