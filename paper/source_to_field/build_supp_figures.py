@@ -74,7 +74,7 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
         ax.set_xlabel("Time (ms)")
         ax.set_ylabel("Offset V (mV)")
     elif pid == "R05":
-        tw = np.linspace(0, 2.0, len(tr["w_plastic"]))
+        tw = np.linspace(0, 3.0, len(tr["w_plastic"]))
         ax.plot(tw, tr["w_plastic"], color=BLUE, label="Plastic")
         ax.plot(tw, tr["w_frozen"], "--", color=RED, label="Frozen")
         ax.set_xlabel("Time (s)")

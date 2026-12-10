@@ -63,7 +63,7 @@ Reliability & Plausible traces mask cancellation, conservation loss, or version 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig01.pdf}
-\caption{\textbf{Unified source-to-field architecture and 13-paper replication coverage.} \textbf{(A)} Coupled DAE/PDE loop linking cellular/circuit state evolution $M(z)\dot{z}=F(z,u,\phi;\theta)$, source construction $s=\mathcal{C}(z,\dot{z},u;\theta)$, extracellular operator $\mathcal{L}_\sigma\phi=s$, and observation operator $y=\mathcal{H}(z,\phi)+\epsilon$, with optional bidirectional ephaptic return $\phi \to F$. \textbf{(B)} Four composable operator tiers in JaxFNE. \textbf{(C)} Noncompensatory six-category scorecard achieving $100\%$ across all six categories ($100/100$ \texttt{CONFIRMED\_STABLE}) for all 13 foundational papers (\texttt{R01}--\texttt{R13}). \textbf{(D)} End-to-end GPU verification wall time per paper on an NVIDIA RTX A4000 ($1.18$\,s to $20.35$\,s).}
+\caption{\textbf{Unified source-to-field architecture and 13-paper replication coverage.} \textbf{(A)} Coupled DAE/PDE loop linking cellular/circuit state evolution $M(z)\dot{z}=F(z,u,\phi;\theta)$, source construction $s=\mathcal{C}(z,\dot{z},u;\theta)$, extracellular operator $\mathcal{L}_\sigma\phi=s$, and observation operator $y=\mathcal{H}(z,\phi)+\epsilon$, with optional bidirectional ephaptic return $\phi \to F$. \textbf{(B)} Four composable operator tiers in JaxFNE. \textbf{(C)} Noncompensatory six-category scorecard achieving $100\%$ across all six categories ($100/100$ \texttt{CONFIRMED\_STABLE}) for all 13 foundational papers (\texttt{R01}--\texttt{R13}). \textbf{(D)} End-to-end GPU verification wall time per paper on an NVIDIA RTX A4000 ($1.64$\,s to $16.04$\,s).}
 \label{fig:fig01}
 \end{figure*}
 
@@ -129,7 +129,7 @@ J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k, \qquad \phi_{i+1} = \phi_i - \frac{\De
 followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$. To fail closed on unbalanced monopoles, the solver projects $b = -s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks the full discrete residual $\|A\phi - b\|_2 < 10^{-3}$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the residual gate; an \texttt{is\_traced} guard keeps the solver compatible with \texttt{jax.jit} and \texttt{jax.grad}. On an RTX~A4000 GPU, warm latency drops from $0.1379$\,s to $0.0035$\,s at $N=1024$ ($39.4\times$ speedup; Fig.~\ref{fig:fig02}A, Table~\ref{tab:phase2_bench}).
 
 \subsection{Exact $O(NC)$ Hines Tree Solver and Trade-offs}
-Branched Hodgkin--Huxley morphologies (\texttt{HHMorphology}) solve a symmetric tridiagonal-tree linear system at every backward-Euler/semi-implicit voltage step \cite{hines1984}. In \texttt{emitters\_hh.py}, we implemented an exact $O(NC)$ Hines elimination solver for $C \ge 5$:
+Branched Hodgkin--Huxley morphologies (\texttt{HHMorphology}) solve an area-normalized tridiagonal-tree linear system at every backward-Euler/semi-implicit voltage step \cite{hines1984}. In \texttt{emitters\_hh.py}, we implemented an exact $O(NC)$ Hines elimination solver for $C \ge 5$:
 \begin{itemize}
   \item For shallow trees (\texttt{max\_depth <= 16}), nodes at equal topological depth are eliminated in parallel (level-synchronous unrolled sweeps), minimizing XLA loop overhead.
   \item For deep trees (\texttt{max\_depth > 16}), \texttt{jax.lax.scan} traverses levels to maintain $O(1)$ XLA compilation size.
@@ -141,7 +141,7 @@ Branched Hodgkin--Huxley morphologies (\texttt{HHMorphology}) solve a symmetric 
 \subsection{Cancellation-Free Stiff and Singular Formulations}
 Two numerical conditioning repairs govern stiff and singular regimes:
 \begin{enumerate}
-  \item \textbf{Singular gating rates (\texttt{\_x\_over\_expm1}):} Hodgkin--Huxley rate equations evaluate $x/(e^x - 1)$ near $x=0$. Naive evaluation suffers catastrophic cancellation in \texttt{float32}. A piecewise formulation uses a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $[0.25, 38.0]$, and $x e^{-x}$ for $x > 38.0$, maintaining both value and AD derivative continuity (Fig.~\ref{fig:fig02}C, Supplementary Fig.~S15).
+  \item \textbf{Singular gating rates (\texttt{\_x\_over\_expm1}):} Hodgkin--Huxley rate equations evaluate $x/(e^x - 1)$ near $x=0$. Naive evaluation suffers catastrophic cancellation in \texttt{float32}. A piecewise formulation uses a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25 \le |x| \le 38.0$ (and $x < -38.0$), and $x e^{-x}$ for $x > 38.0$, maintaining both value and AD derivative continuity (Fig.~\ref{fig:fig02}C, Supplementary Fig.~S15).
   \item \textbf{Stiff-coupling axial current:} Independent numerical auditing by OCMA identified severe cancellation in \texttt{emitters\_adex2comp} when computing $I_{\mathrm{ax}} = g_c (V_s - V_d)$ under stiff coupling ($g_c \gg g_L$), where $V_s \approx V_d$ in \texttt{float32}. Substituting the algebraically equivalent cancellation-free expression directly from the coupled linear solve reduced \texttt{float32}-vs-\texttt{float64} error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike) (Fig.~\ref{fig:fig04}D, Supplementary Fig.~S14).
 \end{enumerate}
 
@@ -166,7 +166,7 @@ The rubric is \emph{noncompensatory}: failing any single mandatory check forces 
 
 \begin{table*}[t]
 \centering
-\caption{Foundational source-to-field replication scorecard (\texttt{git sha 877246a7}, GPU RTX A4000). All 13 papers achieved $100/100$ \texttt{CONFIRMED\_STABLE} across all six noncompensatory categories.}
+\caption{Foundational source-to-field replication scorecard (\texttt{git sha a3c36d26}, GPU RTX A4000; CPU NumPy for \texttt{R07}, \texttt{R09}). All 13 papers achieved $100/100$ \texttt{CONFIRMED\_STABLE} across all six noncompensatory categories.}
 \label{tab:replications}
 \scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -176,18 +176,18 @@ The rubric is \emph{noncompensatory}: failing any single mandatory check forces 
 ID & Reference & Canonical JaxFNE Operators & Key Measured Verification Receipt & Wall (s) \\
 \midrule
 \texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & \texttt{make\_hh\_params}, \texttt{simulate\_hh} & AP peak $44.4$\,mV, AHP $-75.2$\,mV, $\Delta t$ err $0.169\to 0.023$\,mV & 4.49 \\
-\texttt{R02} & Rall (1959) \cite{rall1959} & \texttt{HHMorphology}, \texttt{simulate\_hh} (Hines) & Spatial err $9.5\times10^{-4}\to 5.8\times10^{-5}$, $3/2$-law $0.40\%$ & 8.33 \\
+\texttt{R02} & Rall (1959) \cite{rall1959} & \texttt{HHMorphology}, \texttt{simulate\_hh} (Hines) & Spatial err $9.5\times10^{-4}\to 5.8\times10^{-5}$, $3/2$-law $0.40\%$ & 8.36 \\
 \texttt{R03} & Brette \& Gerstner (2005) \cite{brette2005} & \texttt{simulate\_adex}, \texttt{simulate\_adex2comp} & ISI ratio $2.13$, 1c--2c reduction $9.00\times10^{-3}$\,mV & 1.81 \\
-\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & \texttt{IzhikevichParams}, \texttt{simulate\_edge\_...} & 5 classes (RS--LTS), 1k E/I $5.97/9.59$\,Hz ($g_{\mathrm{inh}}=0\to 116$\,Hz) & 3.48 \\
-\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & \texttt{istdp\_vogels2011}, \texttt{simulate\_adex\_hdp\_...} & $3.5\times$ rate drop ($13.0\to 3.7$\,Hz), $w_{I\to E}$ potentiation & 2.85 \\
-\texttt{R06} & Brunel (2000) \cite{brunel2000} & \texttt{lif\_network\_params\_...}, \texttt{simulate\_lif\_edge} & All 4 Fig.~8 regimes (SR, SI-fast, AI, SI-slow) across 3 seeds & 15.88 \\
-\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & \texttt{RateNetworkParams}, \texttt{simulate\_rate\_edge} & FP res $2.7\times10^{-15}$, closed hysteresis $1.99$, Hopf $6.0$\,Hz & 1.63 \\
-\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & \texttt{simulate\_jansen\_rit} & Fig.~3 sequence $5/5$ seeds, RK4 $O(\Delta t^4)$ $1.46\times10^{-4}\to 4.8\times10^{-7}$ & 12.10 \\
-\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & \texttt{RateNetworkParams}, \texttt{simulate\_rate\_edge} & L2/3 $\gamma$ ($32$--$41$\,Hz) vs L5/6 $\alpha$ ($8.8$--$9.6$\,Hz), $6.1$--$8.9\times$ inj. & 8.74 \\
-\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & \texttt{line\_source\_lfp}, \texttt{passive\_membrane\_...} & KCL $|\sum I_m|=1.2\times10^{-15}$, dipole $r^{-2}$ decay $4.07\times$ & 1.99 \\
-\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & \texttt{experimental\_poisson\_1d}, \texttt{project\_laminar\_...} & $O(\Delta x^2)$ $3.98\times$/halving, iCSD $3.8\times10^{-12}$, AD $2.4\times10^{-10}$ & 5.80 \\
-\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & \texttt{hagen2016\_cell}, \texttt{coherence\_limited\_lfp\_power} & Uncorr sat $0.79$ vs corr $0.13$, $P_{\mathrm{corr}}/P_{\mathrm{uncorr}}=42.7\times$ & 12.47 \\
-\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & \texttt{ephaptic\_kernel}, \texttt{simulate\_adex\_hdp\_...} & Bounded corr $-0.001\to 0.012\to 0.025$ ($\alpha\le 0.045 < 0.05$) & 2.81 \\
+\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & \texttt{IzhikevichParams}, \texttt{simulate\_edge\_...} & 5 classes (RS--LTS), 1k E/I $5.89/9.53$\,Hz ($g_{\mathrm{inh}}=0\to 116.3$\,Hz) & 3.47 \\
+\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & \texttt{istdp\_vogels2011}, \texttt{simulate\_adex\_hdp\_...} & $3.5\times$ rate drop ($13.0\to 3.7$\,Hz), $w_{I\to E}$ potentiation & 2.86 \\
+\texttt{R06} & Brunel (2000) \cite{brunel2000} & \texttt{lif\_network\_params\_...}, \texttt{simulate\_lif\_edge} & All 4 Fig.~8 regimes (SR, SI-fast, AI, SI-slow) across 3 seeds & 16.04 \\
+\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & \texttt{RateNetworkParams}, \texttt{simulate\_rate\_edge} & FP res $2.7\times10^{-15}$, closed hysteresis $1.99$, Hopf $6.0$\,Hz & 1.64 \\
+\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & \texttt{simulate\_jansen\_rit} & Fig.~3 sequence $5/5$ seeds, RK4 $O(\Delta t^4)$ $1.46\times10^{-4}\to 4.8\times10^{-7}$ & 12.19 \\
+\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & \texttt{RateNetworkParams}, \texttt{simulate\_rate\_edge} & L2/3 $\gamma$ ($32$--$41$\,Hz) vs L5/6 $\alpha$ ($8.8$--$9.6$\,Hz), $6.1$--$8.9\times$ inj. & 8.77 \\
+\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & \texttt{line\_source\_lfp}, \texttt{passive\_membrane\_...} & KCL $|\sum I_m|=1.2\times10^{-15}$, dipole $r^{-2}$ decay $4.07\times$ & 2.05 \\
+\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & \texttt{experimental\_poisson\_1d}, \texttt{project\_laminar\_...} & $O(\Delta x^2)$ $3.98\times$/halving, iCSD $3.8\times10^{-12}$, AD $2.4\times10^{-10}$ & 5.79 \\
+\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & \texttt{hagen2016\_cell}, \texttt{coherence\_limited\_lfp\_power} & Uncorr sat $0.79$ vs corr $0.13$, $P_{\mathrm{corr}}/P_{\mathrm{uncorr}}=42.7\times$ & 12.50 \\
+\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & \texttt{ephaptic\_kernel}, \texttt{simulate\_adex\_hdp\_...} & Bounded corr $-0.001\to 0.012\to 0.025$ ($\alpha\le 0.045 < 0.05$) & 2.83 \\
 \bottomrule
 \end{tabular}%
 }
@@ -219,12 +219,12 @@ In \texttt{R05}, Vogels et al.\ inhibitory STDP ($\eta=0.08$) potentiates $w_{I\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig05.pdf}
-\caption{\textbf{Synaptic plasticity and in-scan decimation (\texttt{R05}).} \textbf{(A)} Inhibitory STDP potentiation of mean $w_{I\to E}$ ($\eta=0.05$) versus frozen plasticity ($\eta=0$). \textbf{(B)} Homeostatic stabilization of excitatory rate ($13.0\to 3.7$\,Hz) across three heterogeneous seeds. \textbf{(C)} Control contrast including zero-drive zero-drift boundary. \textbf{(D)} Theoretical H/W trace buffer footprint under chunked in-scan decimation (\texttt{\_scan\_hw\_strided}).}
+\caption{\textbf{Synaptic plasticity and in-scan decimation (\texttt{R05}).} \textbf{(A)} Inhibitory STDP potentiation of mean $w_{I\to E}$ ($\eta=0.08$) versus frozen plasticity ($\eta=0$). \textbf{(B)} Homeostatic stabilization of excitatory rate ($13.0\to 3.7$\,Hz) across three heterogeneous seeds. \textbf{(C)} Control contrast including zero-drive zero-drift boundary. \textbf{(D)} Theoretical H/W trace buffer footprint under chunked in-scan decimation (\texttt{\_scan\_hw\_strided}).}
 \label{fig:fig05}
 \end{figure*}
 
 \subsection{Microcircuit Dynamical Regimes (\texttt{R06}, \texttt{R04})}
-In \texttt{R06}, \texttt{simulate\_lif\_edge} with exact delta synapses ($\tau_{\mathrm{syn}}=0$) and explicit axonal delays reproduces all four regimes of Brunel (2000) Fig.~8 across three seeds each: synchronous regular (SR, $\sim 214$\,Hz, $\mathrm{CV}\approx 0.185$), synchronous irregular fast (SI-fast, $\sim 110$\,Hz, $f_{\mathrm{pk}}>160$\,Hz, $\mathrm{CV}\approx 0.75$), asynchronous irregular (AI, $\sim 65$\,Hz, $\mathrm{CV}\approx 0.65$), and synchronous irregular slow (SI-slow, $\sim 16$\,Hz, $f_{\mathrm{pk}}\approx 32$--$42$\,Hz, $\mathrm{CV}\approx 0.66$--$0.70$), with $g=0$ runaway ($334$\,Hz) and subthreshold silence ($\eta=0.3$, $0$\,Hz) controls (Fig.~\ref{fig:fig06}A--E). Figure~\ref{fig:fig06}F shows the 1,000-cell Izhikevich E/I raster (\texttt{R04}; $E\approx 6.0$\,Hz, $I\approx 9.6$\,Hz, runaway $116.4$\,Hz at $g_{\mathrm{inh}}=0$).
+In \texttt{R06}, \texttt{simulate\_lif\_edge} with exact delta synapses ($\tau_{\mathrm{syn}}=0$) and explicit axonal delays reproduces all four regimes of Brunel (2000) Fig.~8 across three seeds each: synchronous regular (SR, $\sim 214$\,Hz, $\mathrm{CV}\approx 0.185$), synchronous irregular fast (SI-fast, $\sim 110$\,Hz, $f_{\mathrm{pk}}>160$\,Hz, $\mathrm{CV}\approx 0.75$), asynchronous irregular (AI, $\sim 65$\,Hz, $\mathrm{CV}\approx 0.65$), and synchronous irregular slow (SI-slow, $\sim 16$\,Hz, $f_{\mathrm{pk}}\approx 31$--$42$\,Hz, $\mathrm{CV}\approx 0.66$--$0.70$), with $g=0$ runaway ($334$\,Hz) and subthreshold silence ($\eta=0.3$, $0$\,Hz) controls (Fig.~\ref{fig:fig06}A--E). Figure~\ref{fig:fig06}F shows the 1,000-cell Izhikevich E/I raster (\texttt{R04}; $E\approx 5.89$\,Hz, $I\approx 9.53$\,Hz, runaway $116.3$\,Hz at $g_{\mathrm{inh}}=0$).
 
 \begin{figure*}[t]
 \centering
@@ -326,7 +326,7 @@ AdEx2Comp voltage & 29.67 & 3.81 & 1,684\,MiB & 1,036\,MiB \\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig11.pdf}
-\caption{\textbf{Computational performance and memory scaling.} \textbf{(A)} Phase~2 GPU warm speedups across core operators ($39.4\times$ Poisson $N=1024$, $17.6\times$ Jansen--Rit). \textbf{(B)} $O(N)$ telescopic Poisson scaling versus dense \texttt{lstsq} baseline. \textbf{(C)} 4,000-neuron AdEx2Comp CPU versus GPU wall time ($3.9\times$--$7.8\times$). \textbf{(D)} Isolated-process \texttt{VmHWM} peak memory showing $+14$\,MiB streaming overhead versus $+919$\,MiB for full voltage recording. \textbf{(E)} Cold JIT compilation versus warm execution latency.}
+\caption{\textbf{Computational performance and memory scaling.} \textbf{(A)} Phase~2 warm speedups across core operators (GPU RTX A4000; CPU NumPy for Rate). \textbf{(B)} $O(N)$ telescopic Poisson scaling versus dense \texttt{lstsq} baseline. \textbf{(C)} 4,000-neuron AdEx2Comp CPU versus GPU wall time ($3.9\times$--$7.8\times$). \textbf{(D)} Isolated-process \texttt{VmHWM} peak memory showing $+14$\,MiB streaming overhead versus $+919$\,MiB for full voltage recording. \textbf{(E)} Cold JIT compilation versus warm execution latency.}
 \label{fig:fig11}
 \end{figure*}
 

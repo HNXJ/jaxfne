@@ -8,3 +8,8 @@ Each line has its todo row, named in the line.
 ## 0.5.13 (Paper/Mac-blocked)
 
 - O-FIG05 equivalence-gate fig05 frozen PNG stale after disclosed noise-stream change (865e74bb, 2026-09-24); CI Linux informational; G-0 arXiv proceeds under Linux-CI qualification (2026-12-06 D-G0-2) while darwin re-freeze remains open | agent; blocked on Mac access | since 2026-11-15 | closes when `tests/test_equivalence_gate_v20260815.py` passes on darwin after re-freeze (T-FIG05, T-MAC)
+
+## Pre-0.5.14 & ArXiv Preprint (owner decisions)
+
+- O-ARXIV arXiv preprint upload approval for `paper/source_to_field/main.pdf` + `supplement.pdf` (*From Sources to Fields*) | Hamm | since 2026-12-10 | closes when Hamm approves or uploads to arXiv
+- O-V0514 release/tag `v0.5.14`, `main` push, and PyPI/gh-pages publication | Hamm | since 2026-12-06 | closes when Hamm gives explicit per-SHA release authorization

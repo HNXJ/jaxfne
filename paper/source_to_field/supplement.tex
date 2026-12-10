@@ -82,11 +82,11 @@ For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 1
 \section{Complete 13-Paper Scorecard Summary}
 \label{sec:s_scorecard}
 
-Table~\ref{tab:s_papers} lists the parameters, units, control outcomes, and deterministic provenance receipts for all 13 papers (\texttt{git sha 877246a7}, GPU RTX A4000).
+Table~\ref{tab:s_papers} lists the parameters, units, control outcomes, and deterministic provenance receipts for all 13 papers (\texttt{git sha a3c36d26}, GPU RTX A4000; CPU NumPy for \texttt{R07}, \texttt{R09}).
 
 \begin{table}[h]
 \centering
-\caption{Detailed 13-paper replication receipts (\texttt{scorecard.json}, \texttt{877246a7}). All papers scored $100/100$ \texttt{CONFIRMED\_STABLE}.}
+\caption{Detailed 13-paper replication receipts (\texttt{scorecard.json}, \texttt{a3c36d26}). All papers scored $100/100$ \texttt{CONFIRMED\_STABLE}.}
 \label{tab:s_papers}
 \scriptsize
 \begin{tabular}{@{}llllr@{}}
@@ -94,18 +94,18 @@ Table~\ref{tab:s_papers} lists the parameters, units, control outcomes, and dete
 ID & Paper & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \midrule
 \texttt{R01} & Hodgkin \& Huxley (1952) \cite{hodgkin1952} & gpu / float32,64 & $0.0$\,mV & 4.49 \\
-\texttt{R02} & Rall (1959) \cite{rall1959} & gpu / float64 & $0.0$\,mV & 8.33 \\
+\texttt{R02} & Rall (1959) \cite{rall1959} & gpu / float64 & $0.0$\,mV & 8.36 \\
 \texttt{R03} & Brette \& Gerstner (2005) \cite{brette2005} & gpu / float32,64 & $0.0$\,mV & 1.81 \\
-\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & gpu / float32 & $0.194$\,Hz ($<0.25$\,Hz) & 3.48 \\
-\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & gpu / float32 & $0.0$\,Hz & 2.85 \\
-\texttt{R06} & Brunel (2000) \cite{brunel2000} & gpu / float32,64 & $0.0$\,Hz & 15.88 \\
-\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & cpu / float64 & $0.0$\,norm & 1.63 \\
-\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & gpu / float32,64 & $0.0$\,mV & 12.10 \\
-\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & cpu / float64 & $0.0$\,norm & 8.74 \\
-\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & gpu / float64 & $0.0$\,nA & 1.99 \\
-\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & gpu / float64 & $0.0$\,mV & 5.80 \\
-\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & gpu / float32 & $0.0$\,mV$^2$ & 12.47 \\
-\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & gpu / float64 & $0.0$\,mV & 2.81 \\
+\texttt{R04} & Izhikevich (2003) \cite{izhikevich2003} & gpu / float32 & $0.0$\,Hz & 3.47 \\
+\texttt{R05} & Vogels et al.\ (2011) \cite{vogels2011} & gpu / float32 & $0.0$\,Hz & 2.86 \\
+\texttt{R06} & Brunel (2000) \cite{brunel2000} & gpu / float32,64 & $0.0$\,Hz & 16.04 \\
+\texttt{R07} & Wilson \& Cowan (1972) \cite{wilson1972} & cpu / float64 & $0.0$\,norm & 1.64 \\
+\texttt{R08} & Jansen \& Rit (1995) \cite{jansen1995} & gpu / float32,64 & $0.0$\,mV & 12.19 \\
+\texttt{R09} & Mejias et al.\ (2016) \cite{mejias2016} & cpu / float64 & $0.0$\,norm & 8.77 \\
+\texttt{R10} & Holt \& Koch (1999) \cite{holt1999} & gpu / float64 & $0.0$\,nA & 2.05 \\
+\texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & gpu / float64 & $0.0$\,mV & 5.79 \\
+\texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & gpu / float32 & $0.0$\,mV$^2$ & 12.50 \\
+\texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & gpu / float64 & $0.0$\,mV & 2.83 \\
 \bottomrule
 \end{tabular}
 \end{table}

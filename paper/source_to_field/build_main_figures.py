@@ -348,8 +348,8 @@ def build_fig05(out_dir: Path) -> tuple[int, list[str]]:
     # A: R05 I->E weight potentiation
     ax = axes[0, 0]
     style_ax(ax, grid=True)
-    t_w = np.linspace(0.0, 2.0, len(d05["w_plastic"]))
-    ax.plot(t_w, d05["w_plastic"], color=BLUE, label=r"Plastic ($\eta=0.05$)")
+    t_w = np.linspace(0.0, 3.0, len(d05["w_plastic"]))
+    ax.plot(t_w, d05["w_plastic"], color=BLUE, label=r"Plastic ($\eta=0.08$)")
     ax.plot(t_w, d05["w_frozen"], "--", color=RED, label=r"Frozen ($\eta=0$)")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel(r"Mean $w_{I\to E}$ (nS)")
@@ -782,14 +782,14 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     # A: Phase 2 GPU Warm Speedups
     ax = fig.add_subplot(gs[0, 0])
     style_ax(ax, grid=True)
-    names = ["Poisson\nN=1024", "Jansen-\nRit", "Poisson\nN=256", "Rate\nN=32"]
+    names = ["Poisson\nN=1024", "Jansen-\nRit", "Poisson\nN=256", "Rate\n(CPU)"]
     keys = ["poisson_1d_N1024", "jansen_rit_1000", "poisson_1d_N256", "rate_N32_2000"]
     spd = [b0[k]["warm_med_s"] / b2[k]["warm_med_s"] for k in keys]
     bars = ax.bar(names, spd, color=[BLUE, CYAN, ORANGE, GREEN], width=0.58)
     for b, v in zip(bars, spd):
         ax.text(b.get_x() + b.get_width() / 2, v + 1.0, f"{v:.1f}x", ha="center", va="bottom", fontsize=6.8)
     ax.set_ylim(0, max(spd) * 1.18)
-    ax.set_ylabel("GPU Warm Speedup (x)")
+    ax.set_ylabel("Warm Speedup (x)")
     ax.set_title("Phase 2 Core Optimizations")
     ax.tick_params(axis="x", labelsize=6.3)
     panel_label(ax, "A")
