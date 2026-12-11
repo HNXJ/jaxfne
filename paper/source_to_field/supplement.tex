@@ -44,7 +44,7 @@
 \renewcommand{\floatpagefraction}{0.82}
 
 \title{\textbf{Supplementary Information: JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation}}
-\author{Hamed Nejat\\ \small \url{https://github.com/HNXJ/jaxfne} \quad $\cdot$ \quad Software release: \texttt{jaxfne==0.5.14} (DOI: \texttt{10.5281/zenodo.21448155})}
+\author{Hamed Nejat\\ \small Repository: \url{https://github.com/HNXJ/jaxfne}\\ \small Software release: \texttt{jaxfne==0.5.14} (Zenodo concept DOI: \texttt{10.5281/zenodo.21448155})}
 \date{December 2026 \quad (arXiv Preprint)}
 
 \begin{document}
@@ -54,14 +54,14 @@
 \section{Mathematical Derivations and Technical Details}
 \label{sec:s_derivations}
 
-\subsection{Exact $O(N)$ Telescopic-Flux 1D Poisson Solver}
+\subsection{Exact \texorpdfstring{$O(N)$}{O(N)} Telescopic-Flux 1D Poisson Solver}
 Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\partial_z \phi(z)\bigr) = s(z)$ on $z\in[0,L]$ with homogeneous Neumann boundary conditions $\partial_z\phi(0)=\partial_z\phi(L)=0$ and cell-centered discretization $z_i=(i+\tfrac{1}{2})\Delta z$ for $i=0,\dots,N-1$. Integrating across cell $i$ gives the finite-volume flux balance
 \begin{equation}
 \frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
 Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete linear system to floating-point rounding precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To detect unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and gates \texttt{convergence\_status} on $\|A\phi - b\|_2 < 10^{-3}$ (a scale-dependent threshold in the units of the input source density $s$), while reporting the dimensionless relative residual \texttt{relative\_residual\_norm} $= \|A\phi - b\|_2/\|b\|_2$ (defined as $0.0$ for zero-source inputs) and the physical Neumann compatibility residual \texttt{compatibility\_residual} $= |\sum_i s_i|\,\Delta z$ alongside it as diagnostics, returning \texttt{convergence\_status="failed"} when the residual exceeds tolerance. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
-\subsection{Hines Branched-Tree Elimination ($O(NC)$ Arithmetic Complexity)}
+\subsection{Hines Branched-Tree Elimination (\texorpdfstring{$O(NC)$}{O(NC)} Arithmetic Complexity)}
 For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via Hines elimination \cite{hines1984} with $O(NC)$ arithmetic complexity (distinct from measured GPU wall-time scaling at small $C\le 32$, Fig.~\ref{fig:figS16}), where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
 \begin{equation}
 \tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{A_{p,c}\,A_{c,p}}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p - \frac{A_{p,c}}{\tilde{A}_{c,c}} \tilde{b}_c,
@@ -69,12 +69,12 @@ For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-
 followed by root-to-leaf back-substitution $V_c = (\tilde{b}_c - A_{c,p} V_p)/\tilde{A}_{c,c}$. For \texttt{max\_depth <= 16}, level-synchronous sweeps unroll cleanly in XLA; for deeper trees, \texttt{jax.lax.scan} keeps compilation size $O(1)$.
 
 \subsection{Cancellation-Free Axial Current Under Strong Coupling and Array Semantics}
-In two-compartment AdEx (\texttt{emitters\_adex2comp}), adopting the consistent dendrite-to-soma sign convention $I_{\mathrm{ax}} = g_c (V_d - V_s)$, direct evaluation from solved post-step voltages suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_d \approx V_s$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_d^{n+1} - V_s^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike).
+In two-compartment AdEx (\texttt{emitters\_adex2comp}), adopting the consistent dendrite-to-soma sign convention $I_{\mathrm{ax}} = g_c (V_d - V_s)$, direct evaluation from solved post-step voltages suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_d \approx V_s$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_d^{n+1} - V_s^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}728\times$ (active), $16{,}107\times$ (refractory), and $411\times$ (spike).
 
 The solver exposes four distinct current-accounting arrays: \texttt{I\_ax\_raw\_pA} records $g_c (V_d^{n+1}-V_s^{n+1})$ at post-reset compartment voltages; \texttt{I\_ax\_solved\_pA} records the pre-reset solved axial coupling current (using the clamped $V_{\mathrm{reset}}$ boundary during refractory steps); \texttt{I\_ax\_active\_pA} isolates active non-spiking steps only (\texttt{active \& (\textasciitilde spk)}, zeroed on both spike and refractory steps); and \texttt{I\_reset\_pA} tracks discrete numerical reset contributions separately from transmembrane dipole sums. In functional workflows, researchers pass these conserved currents directly to $\mathcal{L}_\sigma$ (\texttt{experimental\_poisson\_1d} or \texttt{line\_source\_lfp}), whereas declarative \texttt{Model.simulate()} projects proxy laminar sources into \texttt{Signals.sources} when configured.
 
-\subsection{Piecewise Numerically Continuous $x/(e^x-1)$}
-For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD vs.\ finite-difference error $1.84\times 10^{-15}$).
+\subsection{Piecewise Numerically Continuous \texorpdfstring{$x/(e^x-1)$}{x/(e\textasciicircum x - 1)}}
+For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured CPU jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; GPU bounds $\le 2.28\times 10^{-8}$ and $\le 2.22\times 10^{-16}$; AD vs.\ analytical derivative relative error $1.84\times 10^{-15}$ at $x=0.1$, $\le 2.85\times 10^{-14}$ across $[-2,2]$).
 
 \subsection{Sensitivity, Fisher Conditioning, and Inverse-Study Specifications}
 For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta_i = \log(\theta_i / \theta_{i,\mathrm{ref}}) \in \mathbb{R}^p$ ($\theta_{i,\mathrm{ref}}=1$ in the stated physical units), the local noise-whitened sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
@@ -83,7 +83,7 @@ For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \
 \end{equation}
 establishing that $\kappa_2(\mathcal{I})$ and $\kappa_2(J_w)$ are algebraically dependent under the five-property identifiability framework defined in main-text Section~6.1 (rank and nullity remain invariant under smooth, locally invertible parameter transformations).
 
-In Section~6, the 16 two-compartment neurons (\texttt{simulate\_adex2comp\_hdp\_registered}, $T=40$\,ms, $\Delta t=0.2$\,ms, \texttt{float64}) span depths $0.3$--$1.6$\,mm. Solved axial currents (\texttt{I\_ax\_solved\_pA}, in pA) are scaled by $10^{-3}$ (to nA) and mapped via the dimensionless dipolar incidence matrix $B \in \{-1,0,+1\}^{21\times 16}$ ($\mathbf{1}^\top B = 0$, $\max_t|\sum_i s_i(t)| = 3.19\times 10^{-17}$ in scaled dipole units) into 21 depth bins ($\Delta z=0.1$\,mm) without dividing by a tissue cross-sectional area $A_{\mathrm{col}}$ and $\Delta z$; solving $-\partial_z(\sigma\,\partial_z\phi)=s$ with $\sigma$ in S/m yields potentials proportional to physical millivolts up to a fixed geometric scale factor, denoted \texttt{mV (proxy)}. Optimization starts from $\theta_{\mathrm{init}} = [180\,\mathrm{pA}, 0.45\,\mathrm{S/m}, 2.7, 9.75\,\mathrm{nS}, 0.016\,\mathrm{ms}^{-1}]$ under log-parameter bounds $[20,500]\,\mathrm{pA}$, $[0.05,2.0]\,\mathrm{S/m}$, $[0.5,8.0]$, $[1.0,100.0]\,\mathrm{nS}$, and $[0.001,0.048]\,\mathrm{ms}^{-1}$.
+In Section~6, the 16 two-compartment neurons (\texttt{simulate\_adex2comp\_hdp\_registered}, $T=40$\,ms, $\Delta t=0.2$\,ms, \texttt{float64}) span depths $0.3$--$1.6$\,mm. Solved axial currents (\texttt{I\_ax\_solved\_pA}, in pA) are scaled by $10^{-3}$ (to nA) and mapped via the dimensionless dipolar incidence matrix $B \in \{-1,0,+1\}^{21\times 16}$ ($B_{z_{\mathrm{dend}},k}=+1$, $B_{z_{\mathrm{soma}},k}=-1$, representing $-\phi_{\mathrm{phys}}$ under $I_{\mathrm{ax}} = g_c(V_d - V_s)$, which leaves singular spectra and NRMSEs invariant by linearity; $\mathbf{1}^\top B = 0$, $\max_t|\sum_i s_i(t)| = 3.19\times 10^{-17}$ in scaled dipole units) into 21 depth bins ($\Delta z=0.1$\,mm) without dividing by a tissue cross-sectional area $A_{\mathrm{col}}$ and $\Delta z$; solving $-\partial_z(\sigma\,\partial_z\phi)=s$ with $\sigma$ in S/m yields potentials proportional to physical millivolts up to a fixed geometric scale factor, denoted \texttt{mV (proxy)} (and multiplied by $10^3$ to $\mu\mathrm{V\ (proxy)}$ in main-text Fig.~12B). Optimization starts from $\theta_{\mathrm{init}} = [180\,\mathrm{pA}, 0.45\,\mathrm{S/m}, 2.7, 9.75\,\mathrm{nS}, 0.016\,\mathrm{ms}^{-1}]$ under log-parameter bounds $[20,500]\,\mathrm{pA}$, $[0.05,2.0]\,\mathrm{S/m}$, $[0.5,8.0]$, $[1.0,100.0]\,\mathrm{nS}$, and $[0.001,0.048]\,\mathrm{ms}^{-1}$.
 
 \section{Complete Executable Code Listings}
 \label{sec:s_listings}
@@ -185,7 +185,7 @@ rp = ephaptic_rule_params(
 
 Table~\ref{tab:s_papers} lists the execution backend, precision, deterministic repeatability, and runtime across all 13 established reference models (\texttt{R01}--\texttt{R13}) validated in JaxFNE.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \caption{Reference-model execution summary (RTX A4000 GPU; CPU NumPy for \texttt{R07}, \texttt{R09}).}
 \label{tab:s_papers}
@@ -211,146 +211,145 @@ ID & Reference Model & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \end{tabular}
 \end{table}
 
-\clearpage
 \section{Supplementary Figures (S1--S20)}
 \label{sec:s_figs}
 
 Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation results (target phenomena, controls, and convergence or multi-seed stability) for reference models \texttt{R01}--\texttt{R13}. Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device agreement, peak resident host memory (\texttt{VmHWM}), AD vs.\ finite-difference agreement, and the 5-seed inverse recovery analysis.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS01.pdf}
 \caption{\textbf{R01 validation: Hodgkin \& Huxley (1952).} Suprathreshold action potential versus $g_{\mathrm{Na}}=0$ blockade and temporal $\Delta t$ convergence.}
 \label{fig:figS01}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS02.pdf}
 \caption{\textbf{R02 validation: Rall (1959).} Hines $C=20$ cable attenuation versus $\cosh$ and spatial refinement across $C\in\{10,20,40\}$.}
 \label{fig:figS02}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS03.pdf}
 \caption{\textbf{R03 validation: Brette \& Gerstner (2005).} AdEx inter-spike interval adaptation versus non-adapting $a=b=0$ control and subthreshold $\Delta t$ convergence.}
 \label{fig:figS03}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS04.pdf}
 \caption{\textbf{R04 validation: Izhikevich (2003).} Five cortical firing classes (RS--LTS) and 3-seed 1,000-cell E/I firing-rate stability.}
 \label{fig:figS04}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS05.pdf}
 \caption{\textbf{R05 validation: Vogels et al.\ (2011).} Inhibitory STDP weight potentiation versus frozen $\eta=0$ and 3-seed homeostatic late firing rates.}
 \label{fig:figS05}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS06.pdf}
 \caption{\textbf{R06 validation: Brunel (2000).} AI and SI-slow population rates alongside SR and SI-fast instantaneous rates.}
 \label{fig:figS06}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS07.pdf}
 \caption{\textbf{R07 validation: Wilson \& Cowan (1972).} Bistable hysteresis loop across up/down $P_E$ sweeps and $\Delta t$ convergence.}
 \label{fig:figS07}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS08.pdf}
 \caption{\textbf{R08 validation: Jansen \& Rit (1995).} Alpha ($C=135$) versus spike-wave ($C=675$) EEG traces and fourth-order $O(\Delta t^4)$ RK4 convergence.}
 \label{fig:figS08}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS09.pdf}
 \caption{\textbf{R09 validation: Mejias et al.\ (2016).} Laminar L2/3 gamma versus L5/6 alpha spectra and 3-seed peak frequencies.}
 \label{fig:figS09}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS10.pdf}
 \caption{\textbf{R10 validation: Holt \& Koch (1999).} Dipolar LFP depth profile and line-source segment refinement.}
 \label{fig:figS10}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS11.pdf}
-\caption{\textbf{R11 validation: Pettersen et al.\ (2006).} Layered 1D Poisson potential and second-order $O(\Delta x^2)$ grid convergence.}
+\caption{\textbf{R11 validation: Pettersen et al.\ (2006).} Layered 1D Poisson potential and second-order $O(\Delta z^2)$ grid convergence.}
 \label{fig:figS11}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS12.pdf}
-\caption{\textbf{R12 validation: Lind{\'e}n et al.\ (2011).} Correlated versus uncorrelated LFP power scaling and saturation ratio $P(200\,\mu\mathrm{m})/P(800\,\mu\mathrm{m})$ across controls.}
+\caption{\textbf{R12 validation: Lind{\'e}n et al.\ (2011).} Correlated versus uncorrelated LFP power scaling and saturation ratio $P(200\,\mu\mathrm{m})/P(800\,\mu\mathrm{m})$ across controls (including a shuffled/unmatched Null baseline).}
 \label{fig:figS12}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS13.pdf}
 \caption{\textbf{R13 validation: Anastassiou et al.\ (2011).} Pairwise correlation versus subthreshold ephaptic gain $\alpha\in\{0,0.022,0.045\}\,\mathrm{ms}^{-1}$ and across-cell voltage dispersion.}
 \label{fig:figS13}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS14.pdf}
-\caption{\textbf{Axial-current conditioning under strong compartmental coupling.} \textbf{(A)} Float32 error reduction ($4{,}727\times$ active, $16{,}104\times$ refractory, $411\times$ spike). \textbf{(B)} Explicit separation of \texttt{I\_ax\_solved\_pA} and \texttt{I\_ax\_active\_pA}.}
+\caption{\textbf{Axial-current conditioning under strong compartmental coupling.} \textbf{(A)} Float32 error reduction ($4{,}728\times$ active, $16{,}107\times$ refractory, $411\times$ spike). \textbf{(B)} Explicit separation of \texttt{I\_ax\_solved\_pA} and \texttt{I\_ax\_active\_pA}.}
 \label{fig:figS14}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS15.pdf}
-\caption{\textbf{Piecewise \texttt{\_x\_over\_expm1} value and gradient continuity.} \textbf{(A)} Smooth function evaluation across $x\in[-30,30]$. \textbf{(B)} Smooth \texttt{jax.grad} derivative across zero and asymptotic cuts.}
+\caption{\textbf{Piecewise \texttt{\_x\_over\_expm1} value and gradient continuity.} \textbf{(A)} Smooth function evaluation across $x\in[-45,45]$, marking Taylor ($|x|=0.25$) and asymptotic ($x=38.0$) switches. \textbf{(B)} Smooth \texttt{jax.grad} derivative across zero and asymptotic cuts.}
 \label{fig:figS15}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS16.pdf}
 \caption{\textbf{Hines $O(NC)$ arithmetic scaling and precision agreement.} \textbf{(A)} Subsequent GPU wall time at $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) versus Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} versus \texttt{float64} Hines agreement across $C\in\{4,8,16,32\}$.}
 \label{fig:figS16}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS17.pdf}
 \caption{\textbf{Cross-device CPU versus GPU agreement.} \textbf{(A)} Laminar CSD projection agreement across CPU and RTX A4000 GPU. \textbf{(B)} Pointwise \texttt{experimental\_poisson\_1d} $|\phi_{\mathrm{GPU}}-\phi_{\mathrm{CPU}}|$ difference.}
 \label{fig:figS17}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS18.pdf}
 \caption{\textbf{Peak resident host memory (\texttt{VmHWM}) and analytical buffer scaling.} \textbf{(A)} CPU versus GPU peak resident host memory across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Analytical \texttt{float32} trace-buffer size scaling with recording stride.}
 \label{fig:figS18}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS19.pdf}
 \caption{\textbf{End-to-end AD versus central finite-difference agreement on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
 \label{fig:figS19}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS20.pdf}
 \caption{\textbf{Multi-seed parameter recovery and near-nullspace alignment (phenomenological ephaptic circuit).} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$, perturbed initialization $\sigma_{0,\mathrm{init}}=0.45$\,S/m) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the 4-parameter feedforward limit ($\alpha=0$ fixed), phenomenological ephaptic Protocol~1, and calibrated Protocol~2, showing alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}

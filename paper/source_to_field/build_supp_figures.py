@@ -43,7 +43,7 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
     """Render standardized 4-panel verification sheet for foundational paper R01..R13."""
     pid = paper_row["paper_id"]
     tr = _load_traces(pid)
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.65), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
 
     # A: Primary target trace / curve
     ax = axes[0]
@@ -88,7 +88,7 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
     elif pid == "R07":
         ax.plot(tr["p_sweep"], tr["up_e"], "o-", color=BLUE, ms=3.0, label="Up")
         ax.plot(tr["p_sweep"], tr["down_e"], "s--", color=ORANGE, ms=3.0, label="Down")
-        ax.set_xlabel("Input P_E")
+        ax.set_xlabel(r"Input $P_E$")
         ax.set_ylabel("Steady E")
     elif pid == "R08":
         t = np.arange(3000) * 0.1
@@ -111,21 +111,24 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
         ax.invert_yaxis()
         ax.xaxis.set_major_locator(ticker.MaxNLocator(4))
         ax.tick_params(axis="x", labelsize=6.0)
-        ax.set_xlabel("LFP (mV)")
-        ax.set_ylabel("Depth (um)")
+        ax.set_xlabel("LFP (mV proxy)")
+        ax.set_ylabel(r"Depth ($\mu$m)")
     elif pid == "R11":
         z = np.linspace(0, 1, len(tr["phi_lay"]))
         ax.plot(z, tr["phi_lay"], color=PURPLE, label="Layered phi")
-        ax.set_xlabel("z")
+        ax.set_xlabel("Normalized z")
         ax.set_ylabel("Potential (mV)")
     elif pid == "R12":
         ax.loglog(tr["radii_pop"], tr["pwr_corr"], "o-", color=BLUE, label="Corr")
         ax.loglog(tr["radii_pop"], tr["pwr_uncorr"], "s--", color=ORANGE, label="Uncorr")
-        ax.set_xlabel("Radius (um)")
+        ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+        ax.set_xticks([100, 200, 400, 800, 1600])
+        ax.set_xticklabels(["100", "200", "400", "800", "1600"])
+        ax.set_xlabel(r"Radius ($\mu$m)")
         ax.set_ylabel("LFP Power")
     elif pid == "R13":
         ax.plot(tr["alphas"], tr["corrs_by_alpha"], "o-", color=BLUE, label="3-seed mean")
-        ax.set_xlabel("Ephaptic alpha")
+        ax.set_xlabel(r"Ephaptic Gain $\alpha$ (ms$^{-1}$)")
         ax.set_ylabel("Pairwise Corr")
     ax.set_title(f"{pid}: Target Signature")
     if pid == "R04":
@@ -142,14 +145,17 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
         ax.semilogy(steps_x, tr["dt_errs"], "o-", color=CYAN)
         ax.set_xticks(steps_x)
         ax.set_xlabel("Refinement Step")
-        ax.set_ylabel("Error")
+        ax.set_ylabel("Error (mV)")
     elif "spatial_errs" in tr:
         ax.loglog([10, 20, 40], tr["spatial_errs"], "o-", color=CYAN)
         ax.set_xlabel("Compartments")
         ax.set_ylabel("Rel Error")
     elif "rk4_errs" in tr:
         ax.loglog([2.0, 1.0, 0.5], tr["rk4_errs"], "o-", color=PURPLE)
-        ax.set_xlabel("dt (ms)")
+        ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+        ax.set_xticks([0.5, 1.0, 2.0])
+        ax.set_xticklabels(["0.5", "1.0", "2.0"])
+        ax.set_xlabel(r"$\Delta t$ (ms)")
         ax.set_ylabel("Error (mV)")
     elif "seg_errs" in tr:
         ax.loglog([15, 30, 60], tr["seg_errs"], "o-", color=CYAN)
@@ -188,7 +194,10 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
         ax.set_xlabel("Time (ms)")
         ax.set_ylabel("Std(V) (mV)")
         ax.legend(loc="best", fontsize=6.0)
-    ax.set_title("Convergence & Multi-Seed Stability")
+    if "ai_rate" in tr:
+        ax.set_title("SR & SI-fast Rates")
+    else:
+        ax.set_title("Convergence & Multi-Seed Stability")
     panel_label(ax, "B")
 
     return save_fig(fig, out_dir / f"figS{idx:02d}.pdf")
@@ -196,11 +205,11 @@ def _plot_paper_sheet(paper_row: dict[str, Any], out_dir: Path, idx: int) -> tup
 
 def build_s14_stiff_coupling(out_dir: Path) -> tuple[int, list[str]]:
     """S14: AdEx2Comp stiff-coupling axial-current conditioning & source contract."""
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     ax = axes[0]
     style_ax(ax, grid=True)
     regs = ["Active", "Refractory", "Spike"]
-    vals = [4727.0, 16104.0, 411.0]
+    vals = [4728.0, 16107.0, 411.0]
     bars = ax.bar(regs, vals, color=[BLUE, CYAN, ORANGE], width=0.55)
     ax.set_yscale("log")
     ax.set_ylim(100, 40000)
@@ -230,8 +239,8 @@ def build_s14_stiff_coupling(out_dir: Path) -> tuple[int, list[str]]:
 def build_s15_expm1_boundaries(out_dir: Path) -> tuple[int, list[str]]:
     """S15: x/expm1(x) value and gradient continuity across Taylor/asymptotic cuts."""
     from jaxfne.emitters_hh import _x_over_expm1
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
-    xs = np.linspace(-30.0, 30.0, 300)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
+    xs = np.linspace(-45.0, 45.0, 400)
     vals = np.array([float(_x_over_expm1(jnp.float32(x))) for x in xs])
     g_fn = jax.grad(lambda z: _x_over_expm1(z))
     grads = np.array([float(g_fn(jnp.float32(x))) for x in xs])
@@ -239,14 +248,21 @@ def build_s15_expm1_boundaries(out_dir: Path) -> tuple[int, list[str]]:
     ax = axes[0]
     style_ax(ax, grid=True)
     ax.plot(xs, vals, color=BLUE)
+    ax.axvline(-0.25, ls=":", color=GRAY, lw=0.8)
+    ax.axvline(0.25, ls=":", color=GRAY, lw=0.8, label=r"$|x|=0.25$")
+    ax.axvline(38.0, ls="--", color=RED, lw=0.9, label=r"$x=38.0$")
     ax.set_xlabel("x")
     ax.set_ylabel("x / (exp(x) - 1)")
     ax.set_title("Smooth Value Across Zero & Large Cuts")
+    ax.legend(loc="upper right", bbox_to_anchor=(0.78, 0.98), fontsize=6.0)
     panel_label(ax, "A")
 
     ax = axes[1]
     style_ax(ax, grid=True)
     ax.plot(xs, grads, color=ORANGE)
+    ax.axvline(-0.25, ls=":", color=GRAY, lw=0.8)
+    ax.axvline(0.25, ls=":", color=GRAY, lw=0.8)
+    ax.axvline(38.0, ls="--", color=RED, lw=0.9)
     ax.set_xlabel("x")
     ax.set_ylabel("d/dx [x / (exp(x) - 1)]")
     ax.set_title("Exact Autodiff Gradient Continuity")
@@ -256,7 +272,7 @@ def build_s15_expm1_boundaries(out_dir: Path) -> tuple[int, list[str]]:
 
 def build_s16_hines_scaling(out_dir: Path) -> tuple[int, list[str]]:
     """S16: Hines O(N*C) tree parity & GPU C=8,32 runtime comparison."""
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     hh0 = json.loads(BENCH_HH_BASE.read_text())
     hh2 = json.loads(BENCH_HH_P2.read_text())
 
@@ -300,7 +316,7 @@ def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
     """S17: CPU vs GPU Precision.HIGHEST parity across field and compartmental kernels."""
     from jaxfne import project_laminar_sources
     from jaxfne.fields.solvers import experimental_poisson_1d
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
 
     cpu_dev = jax.devices("cpu")[0]
     gpu_devs = jax.devices("gpu")
@@ -325,8 +341,8 @@ def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
     ax.scatter(csd_c, csd_g, s=10, c=BLUE, alpha=0.7, rasterized=True)
     lim = max(np.max(np.abs(csd_c)), 1e-6)
     ax.plot([-lim, lim], [-lim, lim], "--", color=GRAY, lw=1.0)
-    ax.set_xlabel("CPU CSD")
-    ax.set_ylabel("GPU CSD")
+    ax.set_xlabel("CPU CSD (proxy)")
+    ax.set_ylabel("GPU CSD (proxy)")
     ax.set_title("Laminar CSD CPU vs GPU")
     panel_label(ax, "A")
 
@@ -341,7 +357,7 @@ def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
     ax.semilogy(np.maximum(np.abs(np.asarray(phi_g) - np.asarray(phi_c)), 1e-10), color=ORANGE)
     ax.set_ylim(5e-11, 1e-7)
     ax.set_xlabel("Grid Index")
-    ax.set_ylabel("|phi_GPU - phi_CPU| (mV)")
+    ax.set_ylabel(r"$|\phi_{\mathrm{GPU}} - \phi_{\mathrm{CPU}}|$ (mV)")
     ax.set_title("Poisson 1D CPU vs GPU Difference")
     panel_label(ax, "B")
     return save_fig(fig, out_dir / "figS17.pdf")
@@ -349,12 +365,12 @@ def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
 
 def build_s18_memory_decimation(out_dir: Path) -> tuple[int, list[str]]:
     """S18: Isolated-process VmHWM memory & HDP in-scan decimation savings."""
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     ax = axes[0]
     style_ax(ax, grid=True)
     modes = ["Spikes", "Streaming", "Full V"]
-    cpu_m = [765, 780, 1684]
-    gpu_m = [971, 1085, 1036]
+    cpu_m = [765.3, 779.7, 1684.2]
+    gpu_m = [970.9, 1085.1, 1035.7]
     x = np.arange(3)
     w = 0.34
     ax.bar(x - w / 2, cpu_m, width=w, color=ORANGE, label="CPU VmHWM")
@@ -378,9 +394,9 @@ def build_s18_memory_decimation(out_dir: Path) -> tuple[int, list[str]]:
 
 
 def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
-    """S19: End-to-end AD vs Finite-Difference parity on Poisson 1D & HH Hines."""
+    """S19: End-to-end AD vs Finite-Difference parity on Poisson 1D."""
     from jaxfne.fields.solvers import experimental_poisson_1d
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     with jax.enable_x64():
         n = 41
         dx = 1.0 / n
@@ -402,7 +418,7 @@ def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
     ax.plot(idxs, g_ad[idxs], "o", color=BLUE, ms=3.5, label="AD")
     ax.plot(idxs, g_fd, "x", color=RED, ms=4.0, label="FD")
     ax.set_xlabel("Grid Index")
-    ax.set_ylabel("dLoss/ds")
+    ax.set_ylabel(r"$\partial\mathcal{L}/\partial s$")
     ax.set_title("Poisson 1D AD vs FD Profile")
     ax.legend(loc="best")
     panel_label(ax, "A")
@@ -411,6 +427,7 @@ def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
     style_ax(ax, grid=True)
     rel = np.abs(g_ad[idxs] - g_fd) / np.maximum(np.abs(g_fd), 1e-12)
     ax.semilogy(idxs, np.maximum(rel, 1e-14), "s-", color=PURPLE, ms=3.0)
+    ax.margins(y=0.12)
     ax.set_xlabel("Grid Index")
     ax.set_ylabel("Relative Error")
     ax.set_title("Pointwise AD Relative Error")
@@ -424,12 +441,12 @@ def build_s20_flagship_multiseed(out_dir: Path) -> tuple[int, list[str]]:
     fcl = json.loads((SCORECARD_PATH.parent / "flagship_closed_loop.json").read_text(encoding="utf-8"))
     ident = fcl["identifiability"]
 
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
 
     # A: Per-seed parameter recovery error across 5 noise realizations
     ax = axes[0]
     style_ax(ax, grid=True)
-    plabels = [r"$I_{\mathrm{drv}}$", r"$\sigma_0$", r"$r_\sigma$", r"$g_c$", r"$\alpha$"]
+    plabels = [r"$I_{\mathrm{drive}}$", r"$\sigma_0$", r"$r_\sigma$", r"$g_c$", r"$\alpha$"]
     xp = np.arange(len(plabels))
     p1_mat = np.array([r["p1_rel_err_pct"] for r in ms["per_seed"]], dtype=float)
     p2_mat = np.array([r["p2_rel_err_pct"] for r in ms["per_seed"]], dtype=float)
@@ -442,7 +459,7 @@ def build_s20_flagship_multiseed(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_xticklabels(plabels)
     ax.set_ylabel("Recovery Error (%)")
     ax.set_title("5-Seed Parameter Recovery")
-    ax.legend(loc="upper right", fontsize=5.8)
+    ax.legend(loc="upper right", bbox_to_anchor=(0.78, 0.98), fontsize=6.0)
     panel_label(ax, "A")
 
     # B: Feedforward (alpha=0) vs Closed-loop singular spectra
