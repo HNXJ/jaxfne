@@ -1,14 +1,14 @@
 {
   "suite": "atlas_suite.v2",
   "title": "Canonical V1 Column (1000n)",
-  "figure_state": "validated",
+  "figure_state": "GENERATED",
   "config_hash": "91f037cf383e0bdb",
   "tfne_digest": null,
   "k_d": null,
   "sim_identity": "seed=0 duration_ms=1000.0 dt_ms=0.5",
   "recording_class": "large",
   "recording_budget": "population H, selected traces, summaries; no full T\u00d7E",
-  "jaxfne_version": "0.5.14",
+  "jaxfne_version": "0.5.15",
   "seed": 0,
   "duration_ms": 1000.0,
   "n_neurons": 1000,
@@ -116,28 +116,5 @@
       }
     }
   ],
-  "sha256": "998d31182d53d72a",
-  "promotion": [
-    {
-      "to": "validated",
-      "reason": "0.5.5 version bump regenerated the canonical atlas (config hash 91f037cf383e0bdb unchanged, jaxfne_version 0.5.0 -> 0.5.5), which reset its state; restores the prior validated state",
-      "promoter": "promote_atlas_state.py",
-      "git_head": "7169dfc6d77974b36915fbbf98878149c1acbcb1",
-      "utc": "2026-10-09T14:58:05.034089+00:00"
-    },
-    {
-      "to": "validated",
-      "reason": "0.5.6 candidate: version bump regenerated the canonical atlas (config hash 91f037cf383e0bdb unchanged, jaxfne_version 0.5.5 -> 0.5.6, which reset its state). Trace data identical except float32 rounding up to 2.4e-7 in the oscillatory panel; Plotly.js 3.4.0 -> 4.1.1 is the environment renderer; committed README stills were stale against fccdf7be. Dispatcher-accepted 2026-10-14.",
-      "promoter": "promote_atlas_state.py",
-      "git_head": "f508648b552af5310c74a3d31fccf219b8890d25",
-      "utc": "2026-10-14T19:47:37.764184+00:00"
-    },
-    {
-      "to": "validated",
-      "reason": "0.5.7 candidate: version bump regenerated the canonical atlas (config hash 91f037cf383e0bdb unchanged, jaxfne_version 0.5.6 -> 0.5.7, which reset its state); broad gate on ae3eb498 flagged test_canonical_manifest_provenance. Dispatcher-accepted 2026-10-20.",
-      "promoter": "promote_atlas_state.py",
-      "git_head": "ae3eb498137787fd4d3871a20929bff658f33100",
-      "utc": "2026-10-21T01:52:38.658854+00:00"
-    }
-  ]
+  "sha256": "998d31182d53d72a"
 }
