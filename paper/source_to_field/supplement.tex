@@ -9,6 +9,7 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{graphicx}
+\usepackage{listings}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
 \usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
@@ -17,6 +18,25 @@
 \renewcommand{\thefigure}{S\arabic{figure}}
 \renewcommand{\thetable}{S\arabic{table}}
 \renewcommand{\thesection}{S\arabic{section}}
+
+\lstdefinestyle{jaxfnepy}{
+  language=Python,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{gray!85!black}\itshape,
+  stringstyle=\color{teal!60!black},
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{gray!35},
+  backgroundcolor=\color{gray!5},
+  aboveskip=4pt,
+  belowskip=4pt,
+  xleftmargin=3pt,
+  xrightmargin=3pt,
+  breakatwhitespace=true,
+  showstringspaces=false
+}
+\lstset{style=jaxfnepy}
 
 \setcounter{topnumber}{3}
 \renewcommand{\topfraction}{0.92}
@@ -28,9 +48,10 @@
 \date{December 2026 \quad (arXiv Preprint)}
 
 \begin{document}
+\renewcommand{\thelstlisting}{S\arabic{lstlisting}}
 \maketitle
 
-\section{Mathematical Derivations of Core Solvers}
+\section{Mathematical Derivations and Technical Details}
 \label{sec:s_derivations}
 
 \subsection{Exact $O(N)$ Telescopic-Flux 1D Poisson Solver}
@@ -38,7 +59,7 @@ Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\pa
 \begin{equation}
 \frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
-Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To detect unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and gates \texttt{convergence\_status} on $\|A\phi - b\|_2 < 10^{-3}$ (a scale-dependent threshold in the units of the input source density $s$), while reporting the dimensionless relative residual $\|A\phi - b\|_2/\|b\|_2$ (defined as $0.0$ for zero-source inputs) and the physical Neumann compatibility residual $|\sum_i s_i|\,\Delta z$ alongside it as diagnostics, returning \texttt{convergence\_status="failed"} when the residual exceeds tolerance. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
+Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete linear system to floating-point rounding precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To detect unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and gates \texttt{convergence\_status} on $\|A\phi - b\|_2 < 10^{-3}$ (a scale-dependent threshold in the units of the input source density $s$), while reporting the dimensionless relative residual \texttt{relative\_residual\_norm} $= \|A\phi - b\|_2/\|b\|_2$ (defined as $0.0$ for zero-source inputs) and the physical Neumann compatibility residual \texttt{compatibility\_residual} $= |\sum_i s_i|\,\Delta z$ alongside it as diagnostics, returning \texttt{convergence\_status="failed"} when the residual exceeds tolerance. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
 \subsection{Hines Branched-Tree Elimination ($O(NC)$ Arithmetic Complexity)}
 For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via Hines elimination \cite{hines1984} with $O(NC)$ arithmetic complexity (distinct from measured GPU wall-time scaling at small $C\le 32$, Fig.~\ref{fig:figS16}), where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
@@ -47,18 +68,117 @@ For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-
 \end{equation}
 followed by root-to-leaf back-substitution $V_c = (\tilde{b}_c - A_{c,p} V_p)/\tilde{A}_{c,c}$. For \texttt{max\_depth <= 16}, level-synchronous sweeps unroll cleanly in XLA; for deeper trees, \texttt{jax.lax.scan} keeps compilation size $O(1)$.
 
-\subsection{Cancellation-Free Axial Current Under Strong Coupling}
-In two-compartment AdEx (\texttt{emitters\_adex2comp}), direct evaluation of $I_{\mathrm{ax}} = g_c (V_s - V_d)$ suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_s - V_d \to 0$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_s^{n+1} - V_d^{n+1}$ before summing with $V_d^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike).
+\subsection{Cancellation-Free Axial Current Under Strong Coupling and Array Semantics}
+In two-compartment AdEx (\texttt{emitters\_adex2comp}), adopting the consistent dendrite-to-soma sign convention $I_{\mathrm{ax}} = g_c (V_d - V_s)$, direct evaluation from solved post-step voltages suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_d \approx V_s$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_d^{n+1} - V_s^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike).
+
+The solver exposes four distinct current-accounting arrays: \texttt{I\_ax\_raw\_pA} records $g_c (V_d^{n+1}-V_s^{n+1})$ at post-reset compartment voltages; \texttt{I\_ax\_solved\_pA} records the pre-reset solved axial coupling current (using the clamped $V_{\mathrm{reset}}$ boundary during refractory steps); \texttt{I\_ax\_active\_pA} isolates active non-spiking steps only (\texttt{active \& (\textasciitilde spk)}, zeroed on both spike and refractory steps); and \texttt{I\_reset\_pA} tracks discrete numerical reset contributions separately from transmembrane dipole sums. In functional workflows, researchers pass these conserved currents directly to $\mathcal{L}_\sigma$ (\texttt{experimental\_poisson\_1d} or \texttt{line\_source\_lfp}), whereas declarative \texttt{Model.simulate()} projects proxy laminar sources into \texttt{Signals.sources} when configured.
 
 \subsection{Piecewise Numerically Continuous $x/(e^x-1)$}
 For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD vs.\ finite-difference error $1.84\times 10^{-15}$).
 
-\subsection{Whitened Sensitivity, Fisher Information, and Identifiability}
-For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta_i = \log(\theta_i / \theta_{i,\mathrm{ref}}) \in \mathbb{R}^p$ (with unit reference scales $\theta_{i,\mathrm{ref}}=1$ in the stated physical units), the noise-whitened local sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
+\subsection{Sensitivity, Fisher Conditioning, and Inverse-Study Specifications}
+For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta_i = \log(\theta_i / \theta_{i,\mathrm{ref}}) \in \mathbb{R}^p$ ($\theta_{i,\mathrm{ref}}=1$ in the stated physical units), the local noise-whitened sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
 \begin{equation}
 \kappa_2(\mathcal{I}) = \frac{\sigma_1^2}{\sigma_p^2} = \kappa_2(J_w)^2,
 \end{equation}
-so $\kappa_2(\mathcal{I})$ and $\kappa_2(J_w)$ are algebraically dependent rather than independent metrics (and depend on the parameterization $\eta$, whereas $\operatorname{rank}(J_w)$ and $\dim\ker(J_w)$ are invariant under smooth, locally invertible parameter transformations). We distinguish five properties: (i) \emph{first-order local rank deficiency} ($\sigma_p = 0$, $\mathcal{I}$ singular; for nonlinear maps such as $y=\theta^3$ at $\theta=0$, local rank deficiency does not universally establish structural non-identifiability); (ii) \emph{regular local identifiability} ($\sigma_p > 0$ under local smoothness); (iii) \emph{structural non-identifiability} (exact model symmetry, such as $(s,\sigma)\mapsto(cs,c\sigma)$ in $\mathcal{L}_\sigma\phi=s$, distinct from numerical sensitivity of the full neuronal model); (iv) \emph{practical non-identifiability} (excessive uncertainty under finite-SNR observations, where $\sigma_p^{-1}$ gives the largest local linearized standard-error direction under the stated Gaussian noise model, as in Protocol~1); and (v) \emph{global identifiability} (global injectivity, unassessed). In the circuit with phenomenological voltage-driven ephaptic coupling ($\Delta I_{\mathrm{eph},i} = \alpha C_s \sum_j M_{ij}(V_{s,j}-V_{\mathrm{rest}})$), exact $(s,\sigma)$ linearity holds in $\mathcal{L}_\sigma\phi=s$ regardless of $\alpha$, while $(I_{\mathrm{drive}},\sigma_0)$ scaling is weakly perturbed in both $\alpha=0$ (4-parameter sub-Jacobian) and $\alpha>0$ regimes by AdEx's $I_{\exp}(V_s)$. Reporting the full singular spectrum $\sigma_k(J_w)$ and right singular vectors $v_k$ exposes both exact nullspaces and weak-coupling near-degeneracies.
+establishing that $\kappa_2(\mathcal{I})$ and $\kappa_2(J_w)$ are algebraically dependent under the five-property identifiability framework defined in main-text Section~6.1 (rank and nullity remain invariant under smooth, locally invertible parameter transformations).
+
+In Section~6, the 16 two-compartment neurons (\texttt{simulate\_adex2comp\_hdp\_registered}, $T=40$\,ms, $\Delta t=0.2$\,ms, \texttt{float64}) span depths $0.3$--$1.6$\,mm. Solved axial currents (\texttt{I\_ax\_solved\_pA}, in pA) are scaled by $10^{-3}$ (to nA) and mapped via the dimensionless dipolar incidence matrix $B \in \{-1,0,+1\}^{21\times 16}$ ($\mathbf{1}^\top B = 0$, $\max_t|\sum_i s_i(t)| = 3.19\times 10^{-17}$ in scaled dipole units) into 21 depth bins ($\Delta z=0.1$\,mm) without dividing by a tissue cross-sectional area $A_{\mathrm{col}}$ and $\Delta z$; solving $-\partial_z(\sigma\,\partial_z\phi)=s$ with $\sigma$ in S/m yields potentials proportional to physical millivolts up to a fixed geometric scale factor, denoted \texttt{mV (proxy)}. Optimization starts from $\theta_{\mathrm{init}} = [180\,\mathrm{pA}, 0.45\,\mathrm{S/m}, 2.7, 9.75\,\mathrm{nS}, 0.016\,\mathrm{ms}^{-1}]$ under log-parameter bounds $[20,500]\,\mathrm{pA}$, $[0.05,2.0]\,\mathrm{S/m}$, $[0.5,8.0]$, $[1.0,100.0]\,\mathrm{nS}$, and $[0.001,0.048]\,\mathrm{ms}^{-1}$.
+
+\section{Complete Executable Code Listings}
+\label{sec:s_listings}
+
+Listings~\ref{lst:s_hh}--\ref{lst:s_fields} provide the remaining standalone examples referenced in main-text Section~2. All five examples (including main-text Listings~1--2) are distributed in \texttt{paper/source\_to\_field/worked\_examples.py} and verified against \texttt{pip install "jaxfne[opt]==0.5.14"} (base \texttt{jaxfne==0.5.14} suffices for Listings~S1--S3 and \texttt{jax.grad}).
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Single-neuron Hodgkin--Huxley action potential and sodium-channel blockade (\texttt{I\_ext} in $\mu\mathrm{A/cm}^2$).},label={lst:s_hh}]
+import jax.numpy as jnp
+from jaxfne.emitters_hh import (
+    make_hh_params, simulate_hh)
+
+p = make_hh_params(["E"])
+i_ext = jnp.zeros((1600, 1)).at[200:1000, 0].set(10.0)
+res = simulate_hh(
+    p, n_steps=1600, dt_ms=0.025,
+    I_ext=i_ext, record_v=True)
+
+blk = make_hh_params(
+    ["E"], overrides={"E": {"gNa_mS_cm2": 0.0}})
+res_blk = simulate_hh(
+    blk, n_steps=1600, dt_ms=0.025,
+    I_ext=i_ext, record_v=True)
+\end{lstlisting}
+\end{minipage}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Passive 20-compartment Hines cable and two-compartment AdEx simulation.},label={lst:s_dend}]
+import numpy as np, jax.numpy as jnp
+from jaxfne.emitters_hh import (
+    HHMorphology, make_hh_params, simulate_hh)
+from jaxfne.emitters_adex2comp import (
+    make_adex2comp_explicit_params,
+    simulate_adex2comp)
+
+morph = HHMorphology(
+    parents=list(range(-1, 19)),
+    length_um=[25.0] * 20, radius_um=[1.0] * 20,
+    ra_ohmcm=200.0)
+p_pas = make_hh_params(["E"], overrides={"E": {
+    "gNa_mS_cm2": 0.0, "gK_mS_cm2": 0.0,
+    "gL_mS_cm2": 0.3, "EL_mV": -65.0}})
+i_s = jnp.zeros((800, 1)).at[100:, 0].set(0.2)
+v_cab = simulate_hh(
+    p_pas, n_steps=800, dt_ms=0.05,
+    I_ext_nA=i_s, morphology=morph,
+    record_v=True)["V_mV"]
+
+p2 = make_adex2comp_explicit_params(
+    ["E"], Cs_pF=np.array([150.0]),
+    Cd_pF=np.array([100.0]), gLs_nS=np.array([10.0]),
+    gLd_nS=np.array([5.0]), gc_nS=np.array([25.0]),
+    ELs_mV=np.array([-65.0]),
+    ELd_mV=np.array([-65.0]))
+i_d = jnp.zeros((1000, 1)).at[200:800, 0].set(180.0)
+out2 = simulate_adex2comp(
+    p2, n_steps=1000, dt_ms=0.1, decay="exp",
+    I_ext_d_pA=i_d, record_v=True)
+\end{lstlisting}
+\end{minipage}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Line-source LFP, 1D layered-conductivity Poisson solver, and pairwise ephaptic operator.},label={lst:s_fields}]
+import numpy as np, jax.numpy as jnp
+from jaxfne.fields.head import line_source_lfp
+from jaxfne.fields.solvers import (
+    experimental_poisson_1d)
+from jaxfne.hdp_rules_ephaptic import (
+    ephaptic_kernel, ephaptic_rule_params)
+
+phi_lfp = line_source_lfp(
+    jnp.array([[1.0]]),
+    jnp.array([[50.0, 0.0, 200.0]]),
+    jnp.linspace(-100.0, 500.0, 11),
+    jnp.array([200.0]),
+    min_distance=10.0, conductivity=0.3)
+
+z = np.arange(41) * 0.05
+src = jnp.asarray(
+    np.sin(2.0 * np.pi * z / (41 * 0.05)),
+    dtype=jnp.float32)
+src = src - jnp.mean(src)
+sigma = jnp.where(jnp.arange(40) < 20, 0.2, 0.6)
+phi_1d, _, info = experimental_poisson_1d(
+    src, sigma, 0.05)
+
+pos = np.column_stack([
+    np.zeros(8), np.zeros(8),
+    np.linspace(0.0, 350.0, 8)])
+k_eph = ephaptic_kernel(
+    pos, sigma=250.0, cutoff=600.0)
+rp = ephaptic_rule_params(
+    k_eph, alpha=0.032, v_rest=-65.0)
+\end{lstlisting}
+\end{minipage}
 
 \section{Reference Model Validation Summary}
 \label{sec:s_validation}
