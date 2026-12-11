@@ -1,0 +1,44 @@
+{
+  "sha": "4383937a",
+  "backend": "gpu",
+  "tree": {
+    "files": 2782,
+    "total": 60606131,
+    "budget": 96400000,
+    "over_cap": 5,
+    "violations": 0
+  },
+  "benchmarks": {
+    "poisson_1d_N41": {
+      "cold_s": 0.7755,
+      "warm_med_s": 0.0035
+    },
+    "poisson_1d_N256": {
+      "cold_s": 0.5798,
+      "warm_med_s": 0.0046
+    },
+    "poisson_1d_N1024": {
+      "cold_s": 0.6216,
+      "warm_med_s": 0.0035
+    },
+    "jansen_rit_1000": {
+      "cold_s": 0.3054,
+      "warm_med_s": 0.0114
+    },
+    "rate_N32_2000": {
+      "cold_s": 0.0403,
+      "warm_med_s": 0.0406
+    },
+    "adex2comp_gm_N512_G8_500": {
+      "cold_s": 0.6294,
+      "warm_med_s": 0.2605
+    },
+    "izhikevich_edge_N128_E1024_500": {
+      "cold_s": 0.564,
+      "warm_med_s": 0.1006
+    },
+    "model_tune_izh_N20_4steps": {
+      "wall_s": 2.4354
+    }
+  }
+}

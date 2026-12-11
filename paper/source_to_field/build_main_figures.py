@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -35,11 +36,28 @@ from .fig_style import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCORECARD_PATH = REPO_ROOT / "artifacts" / "runs" / "benchmark" / "foundational_replications" / "scorecard.json"
-TRACE_DIR = Path("/home/hamm/.cache/claude-tmp/foundational_traces")
-BRUNEL_RASTER_PATH = Path("/home/hamm/.cache/claude-tmp/brunel_rasters.npz")
-MULTISEED_PATH = Path("/home/hamm/.cache/claude-tmp/flagship_multiseed.json")
-BENCH_BASE = Path("/home/hamm/.cache/claude-tmp/baseline_0b5a5556.json")
-BENCH_P2 = Path("/home/hamm/.cache/claude-tmp/phase2_benchmarks.json")
+DATA_DIR = Path(
+    os.environ.get("JAXFNE_PREPRINT_DATA", str(Path(__file__).resolve().parent / "data"))
+)
+TRACE_DIR = DATA_DIR / "foundational_traces"
+BRUNEL_RASTER_PATH = DATA_DIR / "brunel_rasters.npz"
+MULTISEED_PATH = DATA_DIR / "flagship_multiseed.json"
+BENCH_BASE = DATA_DIR / "baseline_0b5a5556.json"
+BENCH_P2 = DATA_DIR / "phase2_benchmarks.json"
+PHASE_B_CPU_PATH = DATA_DIR / "phase_b_cpu.json"
+PHASE_B_GPU_PATH = DATA_DIR / "phase_b_gpu.json"
+PHASE_B_QUAL_PATH = DATA_DIR / "phase_b_closure_qual.json"
+
+
+def _scorecard_check(paper_id: str, check_name: str) -> float:
+    sc = json.loads(SCORECARD_PATH.read_text(encoding="utf-8"))
+    for p in sc["papers"]:
+        if p["paper_id"] == paper_id:
+            for cat in p["categories"].values():
+                for chk in cat["checks"]:
+                    if chk["name"] == check_name:
+                        return float(chk["measured"])
+    raise KeyError(f"Check {paper_id}.{check_name} not found in {SCORECARD_PATH}")
 
 
 def _load_traces(pid: str) -> dict[str, np.ndarray]:
@@ -85,13 +103,13 @@ def build_fig01(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_title("Researcher Modeling Workflow")
     panel_label(ax, "A", x=-0.01, y=1.02)
 
-    # B: Coupled source-to-field & ephaptic loop
+    # B: Coupled source-to-field & pairwise voltage ephaptic loop (no PDE phi feedback)
     ax = fig.add_subplot(gs[1, 0])
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
-    _box(ax, 0.04, 0.56, 0.40, 0.34, "Cellular & Circuit", r"$M(z)\dot{z}=F(z,u,\phi;\theta)$", TINT_BLUE, BLUE)
-    _box(ax, 0.56, 0.56, 0.40, 0.34, "Current Sources", r"$s=\mathcal{C}(z,\dot{z},u;\theta)$", TINT_ORANGE, ORANGE)
+    _box(ax, 0.04, 0.56, 0.40, 0.34, "Cellular & Circuit", r"$M(z)\dot{z}=F(z,u,V;\theta)$", TINT_BLUE, BLUE)
+    _box(ax, 0.56, 0.56, 0.40, 0.34, "Current Sources", r"$s=\mathcal{D}_{\mathcal{G}}\mathcal{C}_{\mathcal{M}}(z,\dot{z},u)$", TINT_ORANGE, ORANGE)
     _box(ax, 0.56, 0.10, 0.40, 0.34, "Extracellular Field", r"$\mathcal{L}_\sigma \phi = s$", TINT_PURPLE, PURPLE)
     _box(ax, 0.04, 0.10, 0.40, 0.34, "Observation & AD", r"$y=\mathcal{H}(z,\phi)+\epsilon$", TINT_GOLD, GOLD)
     ax.annotate("", xy=(0.545, 0.73), xytext=(0.455, 0.73), arrowprops=kw_arr)
@@ -99,11 +117,12 @@ def build_fig01(out_dir: Path) -> tuple[int, list[str]]:
     ax.annotate("", xy=(0.455, 0.27), xytext=(0.545, 0.27), arrowprops=kw_arr)
     ax.annotate(
         "",
-        xy=(0.24, 0.542),
-        xytext=(0.542, 0.36),
-        arrowprops=dict(arrowstyle="->", lw=1.2, ls="--", color=RED, mutation_scale=10, connectionstyle="arc3,rad=-0.25"),
+        xy=(0.14, 0.545),
+        xytext=(0.34, 0.545),
+        arrowprops=dict(arrowstyle="->", lw=1.2, ls="--", color=RED, mutation_scale=10, connectionstyle="arc3,rad=-0.55"),
     )
-    ax.text(0.49, 0.50, "ephaptic\n(kernel)", fontsize=6.0, color=RED, ha="center", va="center", bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.85))
+    ax.text(0.24, 0.39, "ephaptic\n(pairwise V)", fontsize=5.8, color=RED, ha="center", va="center", bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.85))
+    ax.text(0.76, 0.495, "feedforward\n(no PDE feedback)", fontsize=5.4, color=GRAY, ha="center", va="center", bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.85))
     ax.set_title("Coupled Biophysical System")
     panel_label(ax, "B", x=-0.04, y=1.03)
 
@@ -149,16 +168,25 @@ def build_fig02(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_title("Single-Neuron Protocol")
     panel_label(ax, "A", x=-0.06, y=1.03)
 
-    # B: HH AP vs Na blockade
+    # B: HH AP vs Na blockade (generated directly from Listing 1 step protocol)
     ax = fig.add_subplot(gs[0, 1])
     style_ax(ax, grid=True)
-    t = d01["t_ms"]
-    ax.plot(t, d01["v_supra"], color=BLUE, label=r"$g_{\mathrm{Na}}=120$")
-    ax.plot(t, d01["v_no_na"], "--", color=RED, label=r"$g_{\mathrm{Na}}=0$")
-    ax.set_xlim(0, 35)
+    from jaxfne.emitters_hh import make_hh_params, simulate_hh
+    p_hh = make_hh_params(["E"])
+    i_ext_l1 = jnp.zeros((1600, 1)).at[200:1000, 0].set(10.0)
+    res_hh = simulate_hh(p_hh, n_steps=1600, dt_ms=0.025, I_ext=i_ext_l1, record_v=True)
+    p_blk = make_hh_params(["E"], overrides={"E": {"gNa_mS_cm2": 0.0}})
+    res_blk = simulate_hh(p_blk, n_steps=1600, dt_ms=0.025, I_ext=i_ext_l1, record_v=True)
+    t_l1 = np.arange(1600) * 0.025
+    ax.plot(t_l1, np.asarray(res_hh["V_mV"][:, 0]), color=BLUE, label=r"$g_{\mathrm{Na}}=120$")
+    ax.plot(t_l1, np.asarray(res_blk["V_mV"][:, 0]), "--", color=RED, label=r"$g_{\mathrm{Na}}=0$")
+    ax.plot([5.0, 25.0], [-81.0, -81.0], color=DARK, lw=2.0)
+    ax.text(15.0, -79.0, r"10 $\mu$A/cm$^2$ step", ha="center", va="bottom", fontsize=5.2, color=DARK)
+    ax.set_xlim(0, 40)
+    ax.set_ylim(-85, 52)
     ax.set_xlabel("Time (ms)")
     ax.set_ylabel("V (mV)")
-    ax.set_title("Hodgkin-Huxley AP")
+    ax.set_title("Hodgkin-Huxley AP (Listing 1)")
     ax.legend(loc="upper right", fontsize=6.0)
     panel_label(ax, "B")
 
@@ -274,11 +302,17 @@ def build_fig03(out_dir: Path) -> tuple[int, list[str]]:
     ax.legend(loc="upper right", fontsize=6.2)
     panel_label(ax, "D", x=-0.08)
 
-    # E: Stiff Coupling Axial Current Error Reduction
+    # E: Stiff Coupling Axial Current Error Reduction (loaded from phase_b_closure_qual.json)
     ax = fig.add_subplot(gs[1, 2])
     style_ax(ax, grid=True)
+    pb_qual = json.loads(PHASE_B_QUAL_PATH.read_text(encoding="utf-8"))["ocma_cancellation"]
+    by_reg = {row["regime"]: row for row in pb_qual if row["gc_nS"] == 1000000.0}
     regimes = ["Active", "Refractory", "Spike"]
-    reductions = [4728, 16107, 411]
+    reg_keys = ["active_subthresh", "refractory", "spike"]
+    reductions = [
+        int(round(by_reg[k]["naive_f32_rel_err"] / by_reg[k]["cancelfree_f32_rel_err"]))
+        for k in reg_keys
+    ]
     bars = ax.bar(regimes, reductions, color=[BLUE, PURPLE, ORANGE], width=0.52)
     ax.set_yscale("log")
     ax.set_ylim(100, 45000)
@@ -341,7 +375,8 @@ def build_fig04(out_dir: Path) -> tuple[int, list[str]]:
     ax = axes[1, 1]
     style_ax(ax, grid=True)
     cats = ["Plastic\n(3-seed mean)", "Frozen\n" + r"$(\eta=0)$", "Zero-Drive\n(control)"]
-    vals = [float(np.mean(d05["r_late"])), float(np.mean(d05["r_frozen"])), 0.0]
+    zero_drive = _scorecard_check("R05", "bnd_zero_drive_zero_drift")
+    vals = [float(np.mean(d05["r_late"])), float(np.mean(d05["r_frozen"])), zero_drive]
     bars = ax.bar(cats, vals, color=[GREEN, RED, GRAY], width=0.5)
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v + 0.35, f"{v:.1f} Hz", ha="center", va="bottom", fontsize=6.3)
@@ -383,11 +418,18 @@ def build_fig05(out_dir: Path) -> tuple[int, list[str]]:
     handles, labels = fig.axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, markerscale=2.5, fontsize=6.5, bbox_to_anchor=(0.5, 1.035))
 
-    # E: Brunel Control Summary
+    # E: Brunel Control Summary (computed from brunel_rasters.npz + R06 scorecard)
     ax = fig.add_subplot(gs[1, 1])
     style_ax(ax, grid=True)
     lbls = ["SR", "SI-f", "AI", "SI-s", "g=0", r"$\eta=.3$"]
-    rates = [214.0, 110.0, 65.0, 16.0, 334.0, 0.0]
+    rates = [
+        float(np.mean(br["SR_rate_hz"])),
+        float(np.mean(br["SI_fast_rate_hz"])),
+        float(np.mean(br["AI_rate_hz"])),
+        float(np.mean(br["SI_slow_rate_hz"])),
+        _scorecard_check("R06", "neg_g_zero_runaway"),
+        _scorecard_check("R06", "bnd_subthreshold_silent"),
+    ]
     cols = [BLUE, ORANGE, CYAN, PURPLE, RED, GRAY]
     ax.bar(lbls, rates, color=cols, width=0.6)
     ax.set_ylabel("Mean Rate (Hz)")
@@ -547,9 +589,9 @@ def build_fig07(out_dir: Path) -> tuple[int, list[str]]:
     ax.axvline(0.0, ls=":", color=GRAY, lw=0.9)
     ax.invert_yaxis()
     ax.margins(x=0.10, y=0.08)
-    ax.set_xlabel("Peak LFP (mV proxy)")
+    ax.set_xlabel(r"Peak LFP (mV, $s_{\mathrm{dipolar}}$, $I=1$\,nA)")
     ax.set_ylabel(r"Depth ($\mu$m)")
-    ax.set_title("Dipolar LFP Depth Profile")
+    ax.set_title("Line-Source Dipole LFP")
     panel_label(ax, "B")
 
     # C: Segment Refinement Convergence
@@ -573,7 +615,7 @@ def build_fig07(out_dir: Path) -> tuple[int, list[str]]:
     ax.plot(z_lay, d11["phi_lay"], color=PURPLE, lw=1.6)
     ax.axvline(0.5, ls="--", color=GRAY, lw=0.9, label=r"$\sigma: 0.2 \to 0.6$")
     ax.set_xlabel("Normalized Depth z")
-    ax.set_ylabel(r"Potential $\phi$ (mV)")
+    ax.set_ylabel(r"Potential $\phi$ (proxy)")
     ax.set_title("Layered 1D Poisson Solve")
     ax.legend(loc="upper right", fontsize=6.0)
     panel_label(ax, "D")
@@ -588,8 +630,8 @@ def build_fig07(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_xticks([100, 200, 400, 800, 1600])
     ax.set_xticklabels(["100", "200", "400", "800", "1600"])
     ax.set_xlabel(r"Population Radius ($\mu$m)")
-    ax.set_ylabel("LFP Power")
-    ax.set_title("Spatial Reach of Correlated Synaptic Inputs")
+    ax.set_ylabel(r"LFP Power (mV$^2$, $s_{\mathrm{physical}}$)")
+    ax.set_title("Cable-Kernel LFP Spatial Reach")
     ax.legend(loc="lower right", fontsize=6.2)
     panel_label(ax, "E", x=-0.07)
 
@@ -844,9 +886,10 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_title("Model.tune() Optax Trajectory")
     panel_label(ax, "C")
 
-    # D: AD Verification Summary across Operators
+    # D: AD Verification Summary across Operators (live computed)
     ax = axes[1, 1]
     style_ax(ax, grid=True)
+    from jaxfne.emitters_adex2comp import make_adex2comp_explicit_params, simulate_adex2comp
     from jaxfne.emitters_hh import _x_over_expm1
     with jax.enable_x64():
         x_test = jnp.asarray(0.1, jnp.float64)
@@ -854,9 +897,27 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
         ex = 0.1
         g_expm1_exact = (np.expm1(ex) - ex * np.exp(ex)) / (np.expm1(ex) ** 2)
         expm1_rel = abs(g_expm1_ad - g_expm1_exact) / abs(g_expm1_exact)
+
+        p2_base = make_adex2comp_explicit_params(
+            ["E"], Cs_pF=np.array([150.0]), Cd_pF=np.array([100.0]),
+            gLs_nS=np.array([10.0]), gLd_nS=np.array([5.0]), gc_nS=np.array([25.0]),
+            ELs_mV=np.array([-65.0]), ELd_mV=np.array([-65.0]),
+        )
+        i_d_ad = jnp.full((20, 1), 180.0, dtype=jnp.float64)
+
+        def adex_loss(gc_val: jax.Array) -> jax.Array:
+            p2_mod = p2_base._replace(gc_nS=jnp.full((1,), gc_val, dtype=jnp.float64))
+            out_a = simulate_adex2comp(p2_mod, n_steps=20, dt_ms=0.1, decay="exp", I_ext_d_pA=i_d_ad, record_v=True)
+            return jnp.sum(out_a["I_ax_solved_pA"] ** 2)
+
+        gc0 = jnp.asarray(25.0, dtype=jnp.float64)
+        g_ad_2c = float(jax.grad(adex_loss)(gc0))
+        eps_2c = 1e-6
+        g_fd_2c = (float(adex_loss(gc0 + eps_2c)) - float(adex_loss(gc0 - eps_2c))) / (2.0 * eps_2c)
+        adex2c_rel = abs(g_ad_2c - g_fd_2c) / max(abs(g_fd_2c), 1e-12)
     p_rel = float(np.max(np.abs(g_ad - g_fd) / np.maximum(np.abs(g_fd), 1e-12)))
     ops = ["Poisson 1D", "Hines C=16", "AdEx2Comp", r"$x/(e^x-1)$"]
-    errs_ad = [p_rel, float(np.max(hh_rel)), 4.57e-8, expm1_rel]
+    errs_ad = [p_rel, float(np.max(hh_rel)), adex2c_rel, expm1_rel]
     ax.barh(ops, errs_ad, color=[BLUE, CYAN, ORANGE, GREEN], height=0.52)
     ax.set_xscale("log")
     ax.set_xlim(1e-16, 5e-5)
@@ -914,12 +975,15 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     ax.legend(loc="upper left", fontsize=6.0)
     panel_label(ax, "B")
 
-    # C: AdEx2Comp CPU/GPU 4000 neurons
+    # C: AdEx2Comp CPU/GPU 4000 neurons (loaded from phase_b_{cpu,gpu}.json)
     ax = fig.add_subplot(gs[0, 2])
     style_ax(ax, grid=True)
+    pb_cpu = json.loads(PHASE_B_CPU_PATH.read_text(encoding="utf-8"))
+    pb_gpu = json.loads(PHASE_B_GPU_PATH.read_text(encoding="utf-8"))
+    pb_qual_mem = json.loads(PHASE_B_QUAL_PATH.read_text(encoding="utf-8"))["isolated_vmhwm"]
     modes = ["Spikes", "Voltage"]
-    cpu_t = [13.80, 29.67]
-    gpu_t = [3.51, 3.81]
+    cpu_t = [pb_cpu["spikes_only"]["adex2comp"]["steady_median_s"], pb_cpu["record_v"]["adex2comp"]["steady_median_s"]]
+    gpu_t = [pb_gpu["spikes_only"]["adex2comp"]["steady_median_s"], pb_gpu["record_v"]["adex2comp"]["steady_median_s"]]
     x2 = np.arange(2)
     ax.bar(x2 - w / 2, cpu_t, width=w, color=GRAY, label="CPU")
     ax.bar(x2 + w / 2, gpu_t, width=w, color=BLUE, label="GPU")
@@ -930,12 +994,20 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     ax.legend(loc="upper left", fontsize=6.0)
     panel_label(ax, "C")
 
-    # D: VmHWM Peak Process Memory
+    # D: VmHWM Peak Process Memory (loaded from phase_b_closure_qual.json)
     ax = fig.add_subplot(gs[1, 0])
     style_ax(ax, grid=True)
     mem_modes = ["Spikes", "Stream", "Voltage"]
-    cpu_m = [765.3, 779.7, 1684.2]
-    gpu_m = [970.9, 1085.1, 1035.7]
+    cpu_m = [
+        pb_qual_mem["cpu"]["adex2comp_spikes"]["vm_hwm_mib"],
+        pb_qual_mem["cpu"]["adex2comp_streaming"]["vm_hwm_mib"],
+        pb_qual_mem["cpu"]["adex2comp_record_v"]["vm_hwm_mib"],
+    ]
+    gpu_m = [
+        pb_qual_mem["gpu"]["adex2comp_spikes"]["vm_hwm_mib"],
+        pb_qual_mem["gpu"]["adex2comp_streaming"]["vm_hwm_mib"],
+        pb_qual_mem["gpu"]["adex2comp_record_v"]["vm_hwm_mib"],
+    ]
     xm = np.arange(3)
     ax.bar(xm - w / 2, cpu_m, width=w, color=ORANGE, label="CPU VmHWM")
     ax.bar(xm + w / 2, gpu_m, width=w, color=CYAN, label="GPU Host")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -50,7 +51,12 @@ REGISTRY: dict[str, Callable[[str, Path | None], ReplicationResult]] = {
     "R13": run_r13_anastassiou_2011,
 }
 
-DEFAULT_TRACE_DIR = Path("/home/hamm/.cache/claude-tmp/foundational_traces")
+DEFAULT_TRACE_DIR = Path(
+    os.environ.get(
+        "JAXFNE_PREPRINT_DATA",
+        str(REPO_ROOT / "paper" / "source_to_field" / "data"),
+    )
+) / "foundational_traces"
 SCORECARD_DIR = REPO_ROOT / "artifacts" / "runs" / "benchmark" / "foundational_replications"
 
 
@@ -117,10 +123,11 @@ def main() -> int:
     group.add_argument("--all", action="store_true")
     group.add_argument("--paper", choices=sorted(REGISTRY))
     parser.add_argument("--no-traces", action="store_true")
+    parser.add_argument("--trace-dir", type=Path, default=DEFAULT_TRACE_DIR)
     args = parser.parse_args()
 
     ids = sorted(REGISTRY) if args.all else [args.paper]
-    tdir = None if args.no_traces else DEFAULT_TRACE_DIR
+    tdir = None if args.no_traces else args.trace_dir
     rows = run_papers(ids, trace_dir=tdir)
     if args.all:
         write_scorecard(rows)

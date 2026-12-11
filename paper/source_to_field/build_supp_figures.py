@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +30,14 @@ from .fig_style import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCORECARD_PATH = REPO_ROOT / "artifacts" / "runs" / "benchmark" / "foundational_replications" / "scorecard.json"
-TRACE_DIR = Path("/home/hamm/.cache/claude-tmp/foundational_traces")
-BENCH_HH_BASE = Path("/home/hamm/.cache/claude-tmp/baseline_hh_multi.json")
-BENCH_HH_P2 = Path("/home/hamm/.cache/claude-tmp/phase2_hh_multi.json")
+DATA_DIR = Path(
+    os.environ.get("JAXFNE_PREPRINT_DATA", str(Path(__file__).resolve().parent / "data"))
+)
+TRACE_DIR = DATA_DIR / "foundational_traces"
+BENCH_HH_BASE = DATA_DIR / "baseline_hh_multi.json"
+BENCH_HH_P2 = DATA_DIR / "phase2_hh_multi.json"
+PHASE_B_QUAL_PATH = DATA_DIR / "phase_b_closure_qual.json"
+MULTISEED_PATH = DATA_DIR / "flagship_multiseed.json"
 
 
 def _load_traces(pid: str) -> dict[str, np.ndarray]:
@@ -208,8 +214,13 @@ def build_s14_stiff_coupling(out_dir: Path) -> tuple[int, list[str]]:
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     ax = axes[0]
     style_ax(ax, grid=True)
+    pb_qual = json.loads(PHASE_B_QUAL_PATH.read_text(encoding="utf-8"))["ocma_cancellation"]
+    by_reg = {row["regime"]: row for row in pb_qual if row["gc_nS"] == 1000000.0}
     regs = ["Active", "Refractory", "Spike"]
-    vals = [4728.0, 16107.0, 411.0]
+    vals = [
+        round(by_reg[k]["naive_f32_rel_err"] / by_reg[k]["cancelfree_f32_rel_err"])
+        for k in ("active_subthresh", "refractory", "spike")
+    ]
     bars = ax.bar(regs, vals, color=[BLUE, CYAN, ORANGE], width=0.55)
     ax.set_yscale("log")
     ax.set_ylim(100, 40000)
@@ -368,9 +379,18 @@ def build_s18_memory_decimation(out_dir: Path) -> tuple[int, list[str]]:
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     ax = axes[0]
     style_ax(ax, grid=True)
+    pb_qual_mem = json.loads(PHASE_B_QUAL_PATH.read_text(encoding="utf-8"))["isolated_vmhwm"]
     modes = ["Spikes", "Streaming", "Full V"]
-    cpu_m = [765.3, 779.7, 1684.2]
-    gpu_m = [970.9, 1085.1, 1035.7]
+    cpu_m = [
+        pb_qual_mem["cpu"]["adex2comp_spikes"]["vm_hwm_mib"],
+        pb_qual_mem["cpu"]["adex2comp_streaming"]["vm_hwm_mib"],
+        pb_qual_mem["cpu"]["adex2comp_record_v"]["vm_hwm_mib"],
+    ]
+    gpu_m = [
+        pb_qual_mem["gpu"]["adex2comp_spikes"]["vm_hwm_mib"],
+        pb_qual_mem["gpu"]["adex2comp_streaming"]["vm_hwm_mib"],
+        pb_qual_mem["gpu"]["adex2comp_record_v"]["vm_hwm_mib"],
+    ]
     x = np.arange(3)
     w = 0.34
     ax.bar(x - w / 2, cpu_m, width=w, color=ORANGE, label="CPU VmHWM")
@@ -437,7 +457,7 @@ def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
 
 def build_s20_flagship_multiseed(out_dir: Path) -> tuple[int, list[str]]:
     """S20: Multi-seed flagship recovery distribution and feedforward near-null mode."""
-    ms = json.loads(Path("/home/hamm/.cache/claude-tmp/flagship_multiseed.json").read_text(encoding="utf-8"))
+    ms = json.loads(MULTISEED_PATH.read_text(encoding="utf-8"))
     fcl = json.loads((SCORECARD_PATH.parent / "flagship_closed_loop.json").read_text(encoding="utf-8"))
     ident = fcl["identifiability"]
 

@@ -1138,6 +1138,12 @@ def build_poisson_admissibility_report(
     cons_ok, cons_msg, cons_residual = validate_poisson_source_conservation(
         integrated_source, integrated_boundary_flux
     )
+    if cons_ok is None and solver_manifest.get("source_compatible") is False:
+        cons_ok = False
+        cons_residual = solver_manifest.get("compatibility_residual")
+        eta_c = solver_manifest.get("source_compatibility_error")
+        eta_str = f"{eta_c:.2e}" if isinstance(eta_c, (int, float)) else str(eta_c)
+        cons_msg = f"solver manifest reports incompatible source (eta_compat={eta_str})"
 
     # Check gauge
     gauge_ok, gauge_msg = validate_poisson_gauge_condition(
@@ -1161,7 +1167,15 @@ def build_poisson_admissibility_report(
             "CSD_finite": field_finite["finite_CSD"],
         },
         # Gate 5 of docs/guides/internal/poisson_admissibility.md; `converged` already equals the manifest's status.
-        "solver_convergence": {**_gate_verdict(converged), "convergence_status": solver_manifest["convergence_status"]},
+        "solver_convergence": {
+            **_gate_verdict(converged),
+            "convergence_status": solver_manifest["convergence_status"],
+            "numerical_converged": solver_manifest.get("numerical_converged"),
+            "source_compatible": solver_manifest.get("source_compatible"),
+            "numerical_backward_error": solver_manifest.get("numerical_backward_error"),
+            "source_compatibility_error": solver_manifest.get("source_compatibility_error"),
+            "failure_reason": solver_manifest.get("failure_reason"),
+        },
         # P-077 (Hamm 2026-11-29): an unverified manifest is not evidence; the gate stays not evaluated (fail closed).
         "solver_provenance": {**_gate_verdict(True if provenance == "VERIFIED" else None), "provenance": provenance},
     }

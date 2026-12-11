@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -11,12 +12,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from paper.source_to_field.build_main_figures import build_all_main  # noqa: E402
-from paper.source_to_field.build_supp_figures import build_all_supp  # noqa: E402
 from paper.source_to_field.fig_style import apply_rc  # noqa: E402
 
 FIG_DIR = Path(__file__).resolve().parent / "figures"
-MANIFEST_PATH = Path("/home/hamm/.cache/claude-tmp/source_to_field_fig_manifest.json")
+DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 def main() -> int:
@@ -25,17 +24,25 @@ def main() -> int:
     group.add_argument("--main", action="store_true")
     group.add_argument("--supp", action="store_true")
     group.add_argument("--all", action="store_true")
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--out-dir", type=Path, default=FIG_DIR)
+    parser.add_argument("--manifest", type=Path, default=None)
     args = parser.parse_args()
+
+    os.environ["JAXFNE_PREPRINT_DATA"] = str(args.data_dir)
+    from paper.source_to_field.build_main_figures import build_all_main
+    from paper.source_to_field.build_supp_figures import build_all_supp
 
     apply_rc()
     records = []
     if args.main or args.all:
-        records.extend(build_all_main(FIG_DIR))
+        records.extend(build_all_main(args.out_dir))
     if args.supp or args.all:
-        records.extend(build_all_supp(FIG_DIR))
+        records.extend(build_all_supp(args.out_dir))
 
-    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST_PATH.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+    if args.manifest is not None:
+        args.manifest.parent.mkdir(parents=True, exist_ok=True)
+        args.manifest.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
 
     total_findings = 0
     for rec in records:

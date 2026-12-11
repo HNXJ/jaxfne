@@ -586,8 +586,8 @@ class TestPoissonReportSolverEvidence:
     def test_failed_solve_is_not_admissible(self):
         """Gate 5 (solver convergence, docs/guides/internal/poisson_admissibility.md): a verified failed solve
         fails the gate even when every other gate passes."""
-        phi, _, manifest = experimental_poisson_1d(jnp.linspace(-1.0, 1.0, 321), jnp.ones(320), 0.1)
-        assert manifest["convergence_status"] == "failed", "fixture: the N=321 float32 solve must fail"
+        phi, _, manifest = experimental_poisson_1d(jnp.ones(41), jnp.ones(40), 0.1)
+        assert manifest["convergence_status"] == "failed", "fixture: unbalanced monopole must fail"
         report = _full_evidence(phi_e=phi, solver_manifest=manifest, converged=False)
         assert report["solver_metadata"]["converged"] is False
         assert report["solver_metadata"]["solver_provenance"] == "VERIFIED"

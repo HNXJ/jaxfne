@@ -61,7 +61,7 @@
 \maketitle
 
 \begin{abstract}
-JaxFNE is an open-source Python toolbox that integrates neuronal dynamics, extracellular field modeling, and differentiable simulation within a common computational environment. Neural dynamics and extracellular electric fields are closely coupled, yet their simulation and the inference of underlying biophysical parameters often require separate tools. JaxFNE supports models ranging from individual neurons and dendritic trees to spiking networks and neural populations, and reproduces established benchmarks of neuronal excitability, synaptic plasticity, network oscillations, and extracellular field generation. We also implement numerical methods that improve axial-current accuracy under strong compartmental coupling and reduce the computational cost of one-dimensional volume conduction. Finally, using simulated extracellular recordings from a network of two-compartment neurons, we show how calibrated stimulation resolves otherwise poorly identifiable biophysical parameters. JaxFNE is freely available as open-source Python software.
+JaxFNE is an open-source Python toolbox that integrates neuronal dynamics, explicit current-source deposition, extracellular field modeling, and differentiable simulation within a common computational environment. Neural dynamics and extracellular electric fields are closely coupled, yet their simulation and the inference of underlying biophysical parameters often require separate tools. JaxFNE supports models ranging from individual neurons and dendritic trees to spiking networks and neural populations, and reproduces established benchmarks of neuronal excitability, synaptic plasticity, network oscillations, and extracellular field generation. We implement numerical methods that improve axial-current accuracy under strong compartmental coupling, reduce the computational cost of one-dimensional volume conduction, and separate numerical backward error from Neumann source compatibility. Finally, using simulated extracellular recordings from a matched two-compartment network model, we show how calibrated stimulation resolves local drive--conductivity parameter degeneracy. JaxFNE is freely available as open-source Python software.
 \end{abstract}
 
 \section{Introduction}
@@ -81,7 +81,7 @@ JaxFNE separates high-level model specification from compiled numerical executio
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig01.pdf}
-\caption{\textbf{Researcher workflow, coupled biophysical system, and supported model families in JaxFNE.} \textbf{(A)} Five-stage modeling workflow spanning high-level model specification (\texttt{configuration()}) and functional solver composition. \textbf{(B)} General coupled differential-algebraic and partial-differential framework linking neural states $z$, current sources $s$, extracellular potential $\phi$, and observations $y$; ephaptic interaction is implemented via a pairwise voltage-difference operator rather than full PDE $\phi \to F$ coupling. \textbf{(C)} Supported biophysical scales and model families.}
+\caption{\textbf{Researcher workflow, coupled biophysical system, and supported model families in JaxFNE.} \textbf{(A)} Five-stage modeling workflow spanning high-level model specification (\texttt{configuration()}) and functional solver composition. \textbf{(B)} General coupled differential-algebraic and partial-differential framework linking neural states $z$, deposited current sources $s = \mathcal{D}_{\mathcal{G}}\mathcal{C}_{\mathcal{M}}(z,\dot{z},u)$, extracellular potential $\phi$, and observations $y$; ephaptic interaction is implemented as a pairwise voltage-difference loop on the cellular dynamics (red dashed arrow) without feedback from the computed PDE potential $\phi$. \textbf{(C)} Supported biophysical scales and model families.}
 \label{fig:fig01}
 \end{figure*}
 
@@ -117,12 +117,12 @@ res_blk = simulate_hh(
 \end{lstlisting}
 \end{minipage}
 
-Across single-neuron benchmarks (Fig.~\ref{fig:fig02}), the Hodgkin--Huxley model reproduces action-potential generation, sodium-blockade silencing, and a monotonic firing-rate--current ($f$--$I$) curve. The AdEx neuron captures spike-frequency adaptation ($\mathrm{ISI}_{\mathrm{last}}/\mathrm{ISI}_{\mathrm{first}}=2.13$ vs.\ $1.00$ when adaptation $a=b=0$), and the Izhikevich model reproduces all five canonical cortical firing classes (RS, IB, CH, FS, LTS).
+Across single-neuron benchmarks (Fig.~\ref{fig:fig02}), the Hodgkin--Huxley model under Listing~\ref{lst:hh}'s $10\,\mu\mathrm{A/cm}^2$ current step ($5$--$25$\,ms) generates action potentials peaking at $+42.02$\,mV (afterhyperpolarization $-75.11$\,mV) that are abolished under sodium-channel blockade ($g_{\mathrm{Na}}=0$, peak $-55.05$\,mV; the higher-drive $15\,\mu\mathrm{A/cm}^2$ constant-current blockade challenge is shown in Supplementary Fig.~S1), alongside a monotonic firing-rate--current ($f$--$I$) curve. The AdEx neuron captures spike-frequency adaptation ($\mathrm{ISI}_{\mathrm{last}}/\mathrm{ISI}_{\mathrm{first}}=2.13$ vs.\ $1.00$ when adaptation $a=b=0$), and the Izhikevich model reproduces all five canonical cortical firing classes (RS, IB, CH, FS, LTS).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig02.pdf}
-\caption{\textbf{Single-neuron excitability.} \textbf{(A)} Step-current stimulation and control workflow. \textbf{(B)} Hodgkin--Huxley action potential ($10\,\mu\mathrm{A/cm}^2$ drive, $g_{\mathrm{Na}}=120$\,mS/cm$^2$, peak $+44.4$\,mV) abolished by sodium blockade ($g_{\mathrm{Na}}=0$, $15\,\mu\mathrm{A/cm}^2$ control). \textbf{(C)} Monotonic HH $f$--$I$ curve. \textbf{(D)} AdEx spike-frequency adaptation ($b=80$\,pA, ISI ratio $2.13$) versus non-adapting control ($a=b=0$). \textbf{(E)} Izhikevich cortical firing classes (RS, IB, CH, FS, LTS).}
+\caption{\textbf{Single-neuron excitability.} \textbf{(A)} Step-current stimulation and control workflow. \textbf{(B)} Hodgkin--Huxley action potential generated directly from Listing~\ref{lst:hh} ($10\,\mu\mathrm{A/cm}^2$ step on $5$--$25$\,ms, $g_{\mathrm{Na}}=120$\,mS/cm$^2$, peak $+42.02$\,mV) abolished by sodium blockade ($g_{\mathrm{Na}}=0$, peak $-55.05$\,mV). \textbf{(C)} Monotonic HH $f$--$I$ curve. \textbf{(D)} AdEx spike-frequency adaptation ($b=80$\,pA, ISI ratio $2.13$) versus non-adapting control ($a=b=0$). \textbf{(E)} Izhikevich cortical firing classes (RS, IB, CH, FS, LTS).}
 \label{fig:fig02}
 \end{figure*}
 
@@ -195,7 +195,7 @@ JaxFNE maps conserved neuronal currents to extracellular observables through lin
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig07.pdf}
-\caption{\textbf{Extracellular potentials and volume conduction.} \textbf{(A)} Balanced transmembrane dipole, linear electrode probe, and layered conductivity boundary ($\sigma_1\to\sigma_2$). \textbf{(B)} Holt--Koch dipolar LFP depth profile. \textbf{(C)} Line-source segment refinement convergence. \textbf{(D)} Layered-conductivity 1D Poisson potential $\phi(z)$. \textbf{(E)} Lind{\'e}n et al.\ LFP power versus population radius for correlated versus uncorrelated synaptic drive.}
+\caption{\textbf{Extracellular potentials across distinct source representations.} \textbf{(A)} Balanced soma--dendrite dipole, linear electrode probe, and layered conductivity boundary ($\sigma_1\to\sigma_2$). \textbf{(B)} Holt--Koch dipolar LFP depth profile ($\mathbf{s}_{\mathrm{dipolar}}$ in an infinite homogeneous medium, $\sigma=0.3$\,S/m, $I=1$\,nA; calibrated mV). \textbf{(C)} Line-source segment refinement convergence. \textbf{(D)} Layered-conductivity 1D Neumann Poisson potential $\phi(z)$ ($\mathbf{s}_{\mathrm{proxy}}$ without volumetric area scaling; proxy units). \textbf{(E)} Lind{\'e}n et al.\ cable-kernel LFP power ($\mathbf{s}_{\mathrm{physical}}$ in mV$^2$) versus population radius for correlated versus uncorrelated synaptic drive.}
 \label{fig:fig07}
 \end{figure*}
 
@@ -206,10 +206,10 @@ JaxFNE maps conserved neuronal currents to extracellular observables through lin
 \label{fig:fig08}
 \end{figure*}
 
-\subsection{Example 5: Gradient-Based Parameter Estimation}
+\subsection{Example 5: Gradient-Based Estimation and Continuous Source-to-Field Pipeline}
 \label{sec:ex5}
 
-Researchers can optimize high-level column parameters using gradient-based optimization (via Optax) or compute reverse-mode gradients directly through differentiable JAX solvers (Listing~\ref{lst:ad}). Over 12 Adam steps, \texttt{Model.tune()} reduces the differentiable firing-rate objective loss from $198.05$ to $114.75$, while \texttt{jax.grad} through the 1D Poisson solver yields discrete conductivity sensitivities ($\|\nabla_\sigma \mathcal{L}\|_2 = 38.30$) matching central finite differences (Fig.~\ref{fig:fig10}). Automatic differentiation is supported for 1D Poisson ($\sigma > 0$), Hodgkin--Huxley with respect to external current, two-compartment AdEx, and surrogate-gradient column tuning; non-differentiable models such as CPU NumPy rate networks and hard-threshold spiking events require surrogate gradients or derivative-free search (\texttt{AGSDR}/\texttt{GSDR}).
+Researchers can optimize high-level column parameters using gradient-based optimization (via Optax) or compute reverse-mode gradients directly through differentiable JAX solvers (Listing~\ref{lst:ad}). Over 12 Adam steps, \texttt{Model.tune()} reduces the differentiable firing-rate objective loss from $198.05$ to $114.75$, while \texttt{jax.grad} through the 1D Poisson solver yields discrete conductivity sensitivities ($\|\nabla_\sigma \mathcal{L}\|_2 = 38.30$) matching central finite differences (Fig.~\ref{fig:fig10}). Automatic differentiation is supported for 1D Poisson ($\sigma > 0$), Hodgkin--Huxley with respect to external current, two-compartment AdEx, and surrogate-gradient column tuning; non-differentiable models such as CPU NumPy rate networks and hard-threshold spiking events require surrogate gradients or derivative-free search (\texttt{AGSDR}/\texttt{GSDR}). To connect all five stages continuously before the full inverse study in Section~\ref{sec:application}, \texttt{example\_6\_continuous\_source\_to\_field()} in \texttt{worked\_examples.py} composes two-compartment AdEx dynamics (\texttt{I\_ax\_solved\_pA}), balanced dipolar deposition ($\mathbf{1}^\top B = 0$), and 1D Poisson field evaluation ($\eta_{\mathrm{compat}}=0.0$, $\eta_{\mathrm{num}}=3.68\times 10^{-17}$, status \texttt{"converged"}), then differentiates the end-to-end electrode trace via \texttt{jax.jacfwd} to expose the near-null singular mode ($\sigma_{\max}=9.95\times 10^{-2}$, $\sigma_{\min}=4.33\times 10^{-9}$).
 
 \noindent\begin{minipage}{\columnwidth}
 \begin{lstlisting}[basicstyle=\ttfamily\fontsize{6.1}{6.9}\selectfont,framesep=2pt,aboveskip=2pt,belowskip=2pt,caption={Surrogate-gradient column tuning with Optax and reverse-mode \texttt{jax.grad} through the 1D Poisson solver.},label={lst:ad}]
@@ -251,25 +251,31 @@ with jax.enable_x64():
 \section{Mathematical Framework}
 \label{sec:framework}
 
-JaxFNE formulates cellular dynamics, current-source generation, volume conduction, and observation as a coupled four-stage system (Fig.~\ref{fig:fig01}B):
+JaxFNE formulates cellular dynamics, two-stage current-source construction, volume conduction, and observation as a coupled four-stage system (Fig.~\ref{fig:fig01}B):
 \begin{align}
 M(z)\,\dot{z} &= F(z, u, \phi; \theta), \label{eq:state} \\
-s &= \mathcal{C}(z, \dot{z}, u; \theta), \label{eq:source} \\
-\mathcal{L}_\sigma \phi &= s, \label{eq:field} \\
+\mathbf{s}(t) &= \mathcal{D}_{\mathcal{G}}\,\mathcal{C}_{\mathcal{M}}\!\big(z(t), \dot{z}(t), u(t); \theta\big), \label{eq:source} \\
+\mathcal{L}_\sigma \phi &= \mathbf{s}, \label{eq:field} \\
 y &= \mathcal{H}(z, \phi) + \epsilon, \label{eq:obs}
 \end{align}
-where $z$ collects membrane potentials, gating variables, adaptation currents, synaptic conductances, eligibility traces, or population rates; $u$ denotes external stimuli; $\theta$ denotes biophysical and extracellular parameters; $s$ denotes transmembrane or dipolar current sources; $\phi$ is the extracellular electric potential; and $y$ is the simulated electrode or population measurement with additive noise $\epsilon$. Although \eqref{eq:state} permits general $\phi$-dependent bidirectional coupling \cite{frohlich2010,anastassiou2011}, JaxFNE implements ephaptic interaction via phenomenological voltage-driven pairwise coupling rather than feeding back the calculated PDE potential $\phi$ into neuronal dynamics; setting $\phi \to 0$ yields pure feedforward source-to-field modeling.
+where $z$ collects membrane potentials, gating variables, adaptation currents, synaptic conductances, eligibility traces, or population rates; $u$ denotes external stimuli; $\theta$ denotes biophysical and extracellular parameters; $\mathcal{C}_{\mathcal{M}}$ maps neuronal model $\mathcal{M}$ states into a current representation; $\mathcal{D}_{\mathcal{G}}$ deposits those currents into extracellular geometry $\mathcal{G}$; $\phi$ is the extracellular potential; and $y$ is the electrode or population measurement with additive noise $\epsilon$. Although \eqref{eq:state} permits general $\phi$-dependent bidirectional coupling \cite{frohlich2010,anastassiou2011}, JaxFNE implements ephaptic interaction via phenomenological voltage-driven pairwise coupling rather than feeding back the calculated PDE potential $\phi$ into neuronal dynamics; setting $\phi \to 0$ yields pure feedforward source-to-field modeling.
 
-\subsection{Transmembrane and Axial Current Accounting}
-In compartmental integrate-and-fire models, instantaneous voltage resets introduce discontinuities that must be distinguished from physical transmembrane currents. Defining axial current with a consistent dendrite-to-soma sign convention,
+\subsection{Unified Source Accounting and Observation Operators}
+To avoid conflating reduced proxy readouts with calibrated volumetric currents, JaxFNE distinguishes three source classes produced by $\mathcal{D}_{\mathcal{G}}\mathcal{C}_{\mathcal{M}}$: (i) $\mathbf{s}_{\mathrm{physical}}$, complete passive-cable transmembrane currents in physical units (\texttt{nA}) summed to zero per cell; (ii) $\mathbf{s}_{\mathrm{dipolar}}$, balanced soma--dendrite dipolar representations derived from axial coupling currents (\texttt{I\_ax\_solved\_pA}); and (iii) $\mathbf{s}_{\mathrm{proxy}}$, uncalibrated neuronal source projections. For binned 1D volume conduction, converting binned currents $I_k$ into volumetric current source density requires dividing by cross-sectional area and bin width,
+\begin{equation}
+s_k = \frac{I_k}{A_k\,\Delta z_k};
+\end{equation}
+omitting $A_k\Delta z_k$ yields a relative observation model whose potential $\phi$ is proportional to physical voltage up to a fixed geometric scale factor.
+
+In compartmental integrate-and-fire models (\texttt{emitters\_adex2comp}), instantaneous voltage resets introduce discontinuities that must be separated from continuous axial flow. Defining axial current with a dendrite-to-soma sign convention,
 \begin{equation}
 I_{\mathrm{ax}} = g_c (V_d - V_s),
 \label{eq:iax}
 \end{equation}
-JaxFNE calculates axial currents from the coupled membrane equations before applying the spike reset and records reset-associated impulses separately. During refractory periods, the current calculation accounts for the clamped somatic membrane potential. This separation allows extracellular potentials to be computed from conserved transmembrane current sources ($\sum_k I_{m,k} = 0$) without conflating neuronal current flow with numerical reset discontinuities (exact output field definitions appear in Supplementary Section~S1.3). Mapping these sources to physical extracellular potentials remains conditional on the assumed compartmental geometry and tissue conductivity \cite{holt1999,einevoll2013}.
+the solver evaluates \texttt{I\_ax\_solved\_pA} pre-reset on active steps (including spike steps) and reports the somatic reset impulse $I_{\mathrm{reset}} = C_s(V_{\mathrm{reset}} - V_{s,\mathrm{cand}})/\Delta t$ separately in \texttt{I\_reset\_pA}. The exported compartmental diagnostics \texttt{Im\_s} and \texttt{Im\_d} subtract applied external drives on active steps and assign $I_{m,s} = -I_{m,d}$ algebraically on refractory steps (implicitly absorbing the somatic clamp return current), forming a balanced reduced dipolar source representation ($\mathbf{s}_{\mathrm{dipolar}}$, $\sum_k I_{m,k} = 0$) rather than an independently reconstructed complete physical membrane-current ledger (exact definitions in Supplementary Section~S1.3).
 
 \subsection{Model Families and Volume Conduction}
-Table~\ref{tab:families} summarizes the implemented biophysical models and extracellular operators across \eqref{eq:state}--\eqref{eq:obs}.
+Tables~\ref{tab:families} and~\ref{tab:obs_operators} summarize the implemented neuronal models and extracellular observation operators, distinguishing their source classes, units, geometries, and return-current treatments.
 
 \begin{table}[t]
 \centering
@@ -297,6 +303,27 @@ Field & Pairwise ephaptic coupling & \texttt{ephaptic\_kernel} \\
 }
 \end{table}
 
+\begin{table}[t]
+\centering
+\caption{Extracellular observation operators: source class, units, geometry, and return-current treatment.}
+\label{tab:obs_operators}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Operator & Class & Units & Geometry / BC & Return Current \\
+\midrule
+\texttt{line\_source\_lfp} & $\mathbf{s}_{\mathrm{dipolar}}$ & nA $\to$ mV & 3D infinite ($\sigma$ scalar) & Balanced soma--dendrite dipole \\
+\texttt{kernel\_lfp} & $\mathbf{s}_{\mathrm{physical}}$ & nA $\to$ mV & 3D infinite ($\sigma$ scalar) & Passive cable $\sum i_m = 0$ \\
+Binned 1D Poisson & $\mathbf{s}_{\mathrm{dipolar}}$ & pA $\to$ proxy & 1D Neumann ($\sigma_k>0$) & Explicit $\mathbf{1}^\top B = 0$ dipole \\
+\texttt{project\_laminar\_sources} & $\mathbf{s}_{\mathrm{proxy}}$ & proxy & Relative depth $[0,1]$ & None (Gaussian overlap) \\
+Neuron-table 1D Poisson & $\mathbf{s}_{\mathrm{proxy}}$ & proxy & 1D Neumann ($\sigma_k>0$) & Raw bin sum; fails if $\sum s \neq 0$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
 \section{Numerical Methods and Validation}
 \label{sec:numerics}
 
@@ -309,7 +336,12 @@ JaxFNE replaces $O(N^3)$ dense least squares with exact $O(N)$ finite-volume tel
 \begin{equation}
 J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k, \qquad \phi_{i+1} = \phi_i - \frac{\Delta z}{\sigma_{i+1/2}} J_{i+1/2},
 \end{equation}
-followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$. Requiring two cumulative integrations and a gauge shift, this formulation solves the discrete linear system to floating-point rounding precision, whereas spatial discretization accuracy relative to the continuous PDE remains second order, $O(\Delta z^2)$ (Fig.~\ref{fig:fig09}A). To enforce the Neumann compatibility condition ($\sum_i s_i = 0$), the solver projects $b=-s$ onto $1^\perp$ and reports both relative and flux-compatibility residuals alongside convergence diagnostics (Supplementary Section~S1.1).
+followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$. Requiring two cumulative integrations and a gauge shift, this unified $O(N)$ solver applies to both uniform ($\sigma>0$) and layered ($\sigma_{i+1/2}>0$) inputs across eager and \texttt{jax.jit} execution (eager calls reject nonpositive or nonfinite $\sigma$ or $\Delta z$; traced calls fail closed with \texttt{NaN}), whereas spatial discretization accuracy relative to the continuous PDE remains second order, $O(\Delta z^2)$ (Fig.~\ref{fig:fig09}A). To enforce the Neumann compatibility condition ($\sum_i s_i = 0$), the solver projects $b=-s$ onto $1^\perp$ ($\Pi b = b - \bar{b}$) and separates the normalized numerical backward error on the projected consistent system from the relative Neumann source-compatibility defect,
+\begin{equation}
+\eta_{\mathrm{num}} = \frac{\|A\phi - \Pi b\|_2}{\|A\|_F\|\phi\|_2 + \|\Pi b\|_2}, \qquad
+\eta_{\mathrm{compat}} = \frac{\|(I - \Pi)s\|_2}{\|s\|_2},
+\end{equation}
+handling zero denominators explicitly ($\eta_{\mathrm{num}}=0$ when $\|A\phi-\Pi b\|_2=0$ and denominator $=0$; $\eta_{\mathrm{compat}}=0$ when $\|s\|_2=0$). Convergence requires both $\eta_{\mathrm{num}}$ and $\eta_{\mathrm{compat}}$ within precision tolerances, preventing small incompatible sources from passing as converged and preventing large well-solved \texttt{float32} problems from failing on unscaled residuals (Supplementary Section~S1.1).
 
 \begin{figure*}[t]
 \centering
@@ -329,7 +361,7 @@ Two numerical conditioning methods stabilize strongly coupled and singular regim
 Critical matrix contractions request the highest available single-precision contraction accuracy (\nolinkurl{jax.lax.Precision.HIGHEST}) on Ampere/Ada GPUs rather than default TensorFloat-32, without implying exact IEEE arithmetic or universal backend equivalence (cross-device CPU/GPU agreement for laminar CSD projection and 1D Poisson is shown in Supplementary Fig.~S17).
 
 \subsection{Automatic Differentiation and Reference-Model Validation}
-Reverse-mode automatic differentiation gradients of the discrete solvers match central finite differences to $9.21\times 10^{-7}$ (1D Poisson $\nabla_\sigma \mathcal{L}$, $N=41$, layered $\sigma$, \texttt{float64}), $3.39\times 10^{-7}$ ($C=16$ branched Hines trees), and $4.57\times 10^{-8}$ (two-compartment AdEx) maximum relative error (Fig.~\ref{fig:fig10}, Supplementary Fig.~S19). Table~\ref{tab:validation} summarizes validation against 13 established reference models spanning cellular excitability, dendritic cables, plastic microcircuits, neural masses, extracellular fields, and ephaptic coupling (Supplementary Figs.~S1--S13); each entry validates selected target phenomena rather than exhaustive whole-paper reproduction \cite{plesser2018}.
+Reverse-mode automatic differentiation gradients of the discrete solvers match central finite differences to $9.21\times 10^{-7}$ (1D Poisson $\nabla_\sigma \mathcal{L}$, $N=41$, layered $\sigma$, \texttt{float64}), $3.39\times 10^{-7}$ ($C=16$ branched Hines trees), and $4.12\times 10^{-8}$ (two-compartment AdEx) maximum relative error (Fig.~\ref{fig:fig10}, Supplementary Fig.~S19). Table~\ref{tab:validation} summarizes validation against 13 established reference models spanning cellular excitability, dendritic cables, plastic microcircuits, neural masses, extracellular fields, and ephaptic coupling (Supplementary Figs.~S1--S13); each entry validates selected target phenomena rather than exhaustive whole-paper reproduction \cite{plesser2018}.
 
 \begin{figure*}[t]
 \centering
@@ -428,19 +460,19 @@ AdEx2Comp voltage & 29.67 & 3.81 & 1,684.2\,MiB & 1,035.7\,MiB \\
 \label{fig:fig11}
 \end{figure*}
 
-\section{Identifying Neuronal and Extracellular Parameters from Simulated Recordings}
+\section{Local Identifiability and Calibrated Stimulation in a Synthetic Two-Compartment Network}
 \label{sec:application}
 
 Extracellular potentials depend on both the neuronal currents that generate them and the electrical properties of the surrounding tissue. Consequently, different combinations of neuronal and extracellular parameters can produce similar electrode measurements, posing a fundamental ambiguity when inferring biophysical parameters from extracellular recordings.
 
-We investigated whether controlled stimulation could resolve this ambiguity using a network of 16 two-compartment AdEx neurons embedded in a two-layer extracellular medium ($\sigma_0 = 0.30$\,S/m above $1.0$\,mm, $r_\sigma \sigma_0$ with $r_\sigma = 2.0$ below; Fig.~\ref{fig:fig12}A). The circuit included phenomenological voltage-driven ephaptic interactions ($\Delta I_{\mathrm{eph},i} = \alpha C_s \sum_j M_{ij}(V_{s,j}-V_{\mathrm{rest}})$ with $\alpha^* = 0.032\,\mathrm{ms}^{-1}$), while extracellular potentials $\phi$ were calculated from the resulting axial currents via 1D Poisson integration (computed $\phi$ is not fed back into the neuronal equations; see Supplementary Section~S1.5 for exact setup, parameter bounds, and unit scaling into \texttt{mV (proxy)}).
+We investigated whether controlled stimulation ($\mathbf{u}^* = \arg\max_{\mathbf{u}} \sigma_{\min}(J_w(\mathbf{u}))$ as an experimental-design principle) could resolve this ambiguity using a network of 16 two-compartment AdEx neurons embedded in a two-layer extracellular medium ($\sigma_0 = 0.30$\,S/m above $1.0$\,mm, $r_\sigma \sigma_0$ with $r_\sigma = 2.0$ below; Fig.~\ref{fig:fig12}A). The circuit included phenomenological voltage-driven ephaptic interactions ($\Delta I_{\mathrm{eph},i} = \alpha C_s \sum_j M_{ij}(V_{s,j}-V_{\mathrm{rest}})$ with $\alpha^* = 0.032\,\mathrm{ms}^{-1}$), while extracellular potentials $\phi$ were calculated from the resulting axial currents via 1D Poisson integration (computed $\phi$ is not fed back into the neuronal equations; see Supplementary Section~S1.5 for exact setup, parameter bounds, and unit scaling into \texttt{mV (proxy)}).
 
-We first estimated five neuronal and extracellular parameters $\theta = (I_{\mathrm{drive}}, \sigma_0, r_\sigma, g_c, \alpha)$ from sparse noisy recordings at eight training contacts ($2\%$ i.i.d.\ additive Gaussian noise, $\sigma_\epsilon = 4.29\times 10^{-4}$\,mV (proxy); four contacts and a third stimulation waveform held out; no latent neural states) starting from a single perturbed initialization ($\sigma_{0,\mathrm{init}} = 0.45\,\mathrm{S/m}$, $+50\%$ offset). We then examined whether an additional calibrated dendritic current step ($\Delta I_{\mathrm{cal}} = 60$\,pA, Protocol~2) improved parameter recovery and held-out prediction.
+We first estimated five neuronal and extracellular parameters $\theta = (I_{\mathrm{drive}}, \sigma_0, r_\sigma, g_c, \alpha)$ from sparse noisy recordings at eight training contacts ($2\%$ i.i.d.\ additive Gaussian noise, $\sigma_\epsilon = 4.29\times 10^{-4}$\,mV (proxy); four contacts and a third stimulation waveform held out; no latent neural states) starting from a single perturbed initialization ($\theta_{\mathrm{init}} = [180\,\mathrm{pA}, 0.45\,\mathrm{S/m}, 2.7, 9.75\,\mathrm{nS}, 0.016\,\mathrm{ms}^{-1}]$). We then examined whether an additional calibrated dendritic current step ($\Delta I_{\mathrm{cal}} = 60$\,pA, Protocol~2) improved parameter recovery and held-out prediction.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig12.pdf}
-\caption{\textbf{Differentiable inverse modeling, identifiability, and mechanistic discrimination.} \textbf{(A)} Experimental geometry showing 16 two-compartment neurons ($z_{\mathrm{dend}}$--$z_{\mathrm{soma}}$), conductivity discontinuity at $z=1.0$\,mm, $8$ training contacts, and $4$ held-out contacts. \textbf{(B)} Conserved forward LFP depth profiles (plotted in $\mu\mathrm{V}$ proxy $= 10^3\times\mathrm{mV\,(proxy)}$ under the $B_{z_{\mathrm{dend}},k}=+1, B_{z_{\mathrm{soma}},k}=-1$ dipole sign convention) comparing phenomenological ephaptic coupling ($\alpha^*=0.032\,\mathrm{ms}^{-1}$), no-ephaptic ($\alpha=0$), matched isopotential ($g_c=10^4$\,nS), and decoupled ($g_c=0$) models. \textbf{(C)} Noise-whitened sensitivity singular spectrum $\sigma_k(J_w)$ and dependent Fisher condition number $\kappa_2(\mathcal{I})=\kappa_2(J_w)^2$ under Protocol~1 versus calibrated Protocol~2. \textbf{(D)} Temporal AD vs.\ central finite-difference error at $\theta_{\mathrm{init}}=[180,0.30,2.7,9.75,0.016]$ ($\max 1.30\times 10^{-8}$). \textbf{(E)} Parameter recovery error (median and min--max range across $n=5$ independent noise realizations, $\sigma_{0,\mathrm{init}}=0.45$\,S/m). \textbf{(F)} Five-seed median denoised training versus held-out NRMSE across four models refitted under the same protocol.}
+\caption{\textbf{Differentiable inverse modeling, identifiability, and mechanistic discrimination.} \textbf{(A)} Experimental geometry showing 16 two-compartment neurons ($z_{\mathrm{dend}}$--$z_{\mathrm{soma}}$), conductivity discontinuity at $z=1.0$\,mm, $8$ training contacts, and $4$ held-out contacts. \textbf{(B)} Conserved forward LFP depth profiles (plotted in $\mu\mathrm{V}$ proxy $= 10^3\times\mathrm{mV\,(proxy)}$ under the $B_{z_{\mathrm{dend}},k}=+1, B_{z_{\mathrm{soma}},k}=-1$ dipole sign convention) comparing phenomenological ephaptic coupling ($\alpha^*=0.032\,\mathrm{ms}^{-1}$), no-ephaptic ($\alpha=0$), matched isopotential ($g_c=10^4$\,nS), and decoupled ($g_c=0$) models. \textbf{(C)} Noise-whitened sensitivity singular spectrum $\sigma_k(J_w)$ and dependent Fisher condition number $\kappa_2(\mathcal{I})=\kappa_2(J_w)^2$ under Protocol~1 versus calibrated Protocol~2. \textbf{(D)} Temporal AD vs.\ central finite-difference error at $\theta_{\mathrm{init}}=[180,0.45,2.7,9.75,0.016]$ ($\max 2.88\times 10^{-8}$). \textbf{(E)} Parameter recovery error (median and min--max range across $n=5$ independent noise realizations, $\sigma_{0,\mathrm{init}}=0.45$\,S/m). \textbf{(F)} Five-seed median denoised training versus held-out NRMSE across four models refitted under the same protocol.}
 \label{fig:fig12}
 \end{figure*}
 
@@ -469,7 +501,7 @@ Fisher information $\mathcal{I}$ & $3.92\times 10^{10}$ & $143.1$ \\
 \subsection{Calibrated Stimulation Resolves Parameter Ambiguity}
 Across five independent noise realizations (seeds $42$--$46$), L-BFGS-B optimization under a single stimulation condition (Protocol~1) reproduced the noisy training waveforms to the $2\%$ observation noise floor ($\mathrm{NRMSE}_{\mathrm{obs}} = 0.0198$), yet recovered neuronal drive and extracellular conductivity poorly ($I_{\mathrm{drive}}$ and $\sigma_0$ median errors $83.3\%$; held-out $\mathrm{NRMSE} = 0.6416$; Fig.~\ref{fig:fig12}E, Table~\ref{tab:inverse_summary}, Supplementary Fig.~S20A). The corresponding sensitivity matrix was nearly singular ($\kappa_2(J_w) = 1.98\times 10^5$, $\sigma_{\min}(J_w)=0.0148$), with its smallest singular vector aligned to $(I_{\mathrm{drive}}, \sigma_0)$ scaling ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle| = 1.0000$; Supplementary Fig.~S20B).
 
-Introducing a calibrated dendritic current injection ($\Delta I_{\mathrm{cal}} = 60$\,pA, Protocol~2) substantially improved the conditioning of the inverse problem: $\sigma_{\min}(J_w)$ increased by $25{,}278\times$, $\kappa_2(J_w)$ dropped from $198{,}042$ to $11.96$ (Fig.~\ref{fig:fig12}C), and the median estimation error remained below $0.2\%$ for all five parameters ($[0.06, 0.08, 0.07, 0.07, 0.19]\%$, overall maximum $0.49\%$). Coupled temporal automatic differentiation through the full simulation and 1D Poisson graph at $[180\,\mathrm{pA}, 0.30\,\mathrm{S/m}, 2.7, 9.75\,\mathrm{nS}, 0.016\,\mathrm{ms}^{-1}]$ agreed with central finite differences to $1.30\times 10^{-8}$ maximum relative error (Fig.~\ref{fig:fig12}D). The recovered model accurately predicted responses to held-out stimulation on held-out contacts ($\mathrm{NRMSE}=0.0005$), cleanly separating ephaptic-ablated ($\alpha=0$) and isopotential ($g_c=10^4$\,nS) alternatives refitted under the same protocol (Fig.~\ref{fig:fig12}F, Table~\ref{tab:inverse_summary}).
+Introducing a calibrated dendritic current injection ($\Delta I_{\mathrm{cal}} = 60$\,pA, Protocol~2) substantially improved the conditioning of the inverse problem: $\sigma_{\min}(J_w)$ increased by $25{,}278\times$, $\kappa_2(J_w)$ dropped from $198{,}042$ to $11.96$ (Fig.~\ref{fig:fig12}C), and the median estimation error remained below $0.2\%$ for all five parameters ($[0.06, 0.08, 0.07, 0.07, 0.19]\%$, overall maximum $0.49\%$). Specifically, calibrated stimulation targeted and resolved the poorly observable $(I_{\mathrm{drive}}, \sigma_0)$ scaling direction ($83.3\% \to 0.06\%$--$0.08\%$ median error), whereas already well-conditioned parameters such as $g_c$ ($0.018\%$ under Protocol~1 vs.\ $0.066\%$ under Protocol~2) did not uniformly improve. Coupled temporal automatic differentiation through the full simulation and 1D Poisson graph at $\theta_{\mathrm{init}}=[180\,\mathrm{pA}, 0.45\,\mathrm{S/m}, 2.7, 9.75\,\mathrm{nS}, 0.016\,\mathrm{ms}^{-1}]$ agreed with central finite differences to $2.88\times 10^{-8}$ maximum relative error (Fig.~\ref{fig:fig12}D). The recovered model accurately predicted responses to held-out stimulation on held-out contacts ($\mathrm{NRMSE}=0.0005$), cleanly separating ephaptic-ablated ($\alpha=0$) and isopotential ($g_c=10^4$\,nS) alternatives refitted under the same protocol (Fig.~\ref{fig:fig12}F, Table~\ref{tab:inverse_summary}).
 
 \begin{table}[t]
 \centering
@@ -531,7 +563,7 @@ Several current limitations bound JaxFNE's scope and guide future development: (
 \FloatBarrier
 \subsection{Code and Data Availability}
 {\raggedright
-The software release JaxFNE~v0.5.14 is installable via \texttt{pip install "jaxfne[opt]==0.5.14"} (base \texttt{pip install jaxfne==0.5.14} suffices for base simulations and \texttt{jax.grad}, while \texttt{[opt]} adds Optax for \texttt{Model.tune()}) and archived at Zenodo concept DOI \texttt{10.5281/zenodo.21448155}. The manuscript sources, standalone worked examples (\nolinkurl{paper/source_to_field/worked_examples.py}), inverse-modeling script (\nolinkurl{scripts/replications/flagship_closed_loop.py}), figure scripts, and NWB export utilities \cite{rubel2022} are maintained in the GitHub repository (\nolinkurl{https://github.com/HNXJ/jaxfne}).\par
+The software release JaxFNE~v0.5.14 is installable via \texttt{pip install "jaxfne[opt]==0.5.14"} (base \texttt{pip install jaxfne==0.5.14} suffices for base simulations and \texttt{jax.grad}, while \texttt{[opt]} adds Optax for \texttt{Model.tune()}) and archived at Zenodo concept DOI \texttt{10.5281/zenodo.21448155}. The manuscript sources, standalone worked examples (\nolinkurl{paper/source_to_field/worked_examples.py}), inverse-modeling script (\nolinkurl{scripts/replications/flagship_closed_loop.py}), figure scripts with archived input data (\nolinkurl{paper/source_to_field/data/}), 1D Poisson contract updates, and NWB export utilities \cite{rubel2022} are maintained in the GitHub repository (\nolinkurl{https://github.com/HNXJ/jaxfne}).\par
 }
 
 \FloatBarrier

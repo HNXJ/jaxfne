@@ -10,19 +10,41 @@ import jax.numpy as jnp
 import numpy as np
 from typing import Any, Mapping, Sequence, Tuple, Dict
 
-# Absolute residual-norm threshold for the experimental Poisson manifest.
-# Scale-blind by construction (relative proxy fields have no absolute scale);
-# revisit with a relative tolerance if a calibrated solver ever lands.
+# Legacy absolute residual-norm threshold retained for backward import compatibility;
+# convergence_status is now gated by normalized backward error and relative source compatibility.
 RESIDUAL_NORM_TOL = 1e-3
+BACKWARD_ERROR_TOL_F32 = 1e-4
+BACKWARD_ERROR_TOL_F64 = 1e-10
+COMPATIBILITY_REL_TOL_F32 = 1e-5
+COMPATIBILITY_REL_TOL_F64 = 1e-10
 
 # P-077 (Hamm 2026-11-29): each manifest experimental_poisson_1d returns carries an HMAC receipt under a key that
 # lives only in this process. It binds the producer, configuration, input and output hashes and the reported
 # status. A hand-written manifest, one edited after the solve, or one from another process does not verify.
 _RECEIPT_KEY = os.urandom(32)
 _RECEIPT_KIND = "hmac-sha256/process-local"
-_RECEIPT_REQUIRED = ("producer", "producer_version", "dx", "n_nodes", "sources_sha256", "conductivity_sha256",
-                     "phi_sha256", "residual_sha256", "field_solver_status", "boundary_condition", "gauge_choice",
-                     "residual_norm", "convergence_status", "precision")
+_RECEIPT_REQUIRED = (
+    "producer",
+    "producer_version",
+    "dx",
+    "n_nodes",
+    "sources_sha256",
+    "conductivity_sha256",
+    "phi_sha256",
+    "residual_sha256",
+    "field_solver_status",
+    "boundary_condition",
+    "gauge_choice",
+    "residual_norm",
+    "projected_residual_norm",
+    "numerical_backward_error",
+    "source_compatibility_error",
+    "numerical_converged",
+    "source_compatible",
+    "convergence_status",
+    "failure_reason",
+    "precision",
+)
 
 
 def _array_sha256(x: Any) -> str:
@@ -74,6 +96,16 @@ def poisson_manifest_provenance(manifest: Any, phi: Any) -> str:
         return "UNKNOWN"
     return "VERIFIED" if phi_hash == manifest.get("phi_sha256") else "UNKNOWN"
 
+def _is_traced(val: Any) -> bool:
+    return isinstance(val, jax.core.Tracer)
+
+
+def _check_positive_finite_eager(val: Any, name: str) -> None:
+    arr = np.asarray(jax.device_get(val), dtype=np.float64)
+    if not np.all(np.isfinite(arr)) or bool(np.any(arr <= 0.0)):
+        raise ValueError(f"{name} must be finite and strictly positive (> 0)")
+
+
 def experimental_poisson_1d(
     sources: jax.Array,
     conductivity: "float | jax.Array",
@@ -86,74 +118,56 @@ def experimental_poisson_1d(
 
     Solves: d/dx (conductivity * d/dx phi) = -sources
 
-    ``conductivity`` accepts either a scalar (uniform medium, the original
-    behavior -- unchanged) or a per-face array of shape ``(N-1,)`` giving the
-    conductivity between each pair of adjacent grid nodes (a piecewise-constant
-    "layered" medium, e.g. distinct cortical-layer conductivities). The
-    layered case discretizes the variable-coefficient flux divergence at cell
-    faces (the standard finite-difference treatment for
-    ``d/dx(sigma(x) dphi/dx)``, not a per-node conductivity, which would be
-    ambiguous at a node sitting exactly on a layer boundary):
-    ``[sigma_{i+1/2}(phi_{i+1}-phi_i) - sigma_{i-1/2}(phi_i-phi_{i-1})] / dx**2``.
-    Passing a scalar gives the same matrix as the uniform-conductivity
-    formulation, up to rounding (the two branches build it in a different
-    order); the solutions agree within atol 1e-4 (verified in
-    tests/test_experimental_poisson_1d_layered.py). The float32 refinement
-    step (P-073) applies to both forms and changes float32 outputs for every
-    caller.
+    ``conductivity`` accepts either a scalar (uniform medium) or a per-face
+    array of shape ``(N-1,)`` giving the positive conductivity between each pair
+    of adjacent grid nodes (a piecewise-constant layered medium). Both uniform
+    and layered inputs execute the exact ``O(N)`` telescopic-flux integration of
+    the 1D Neumann Laplacian ``-(1/dx^2) D^T diag(sigma_face) D phi = -sources``
+    after projecting ``b = -sources`` onto the zero-mean subspace ``1^perp`` and
+    applying mean-zero gauge centering.
 
-    For strictly positive face conductivities (``sigma_face > 0``), the solver
-    computes the exact ``O(N)`` telescopic-flux integration of the 1D Neumann
-    Laplacian ``-(1/dx^2) D^T diag(sigma_face) D phi = -sources`` after
-    projecting ``sources`` onto the zero-mean subspace ``1^perp`` and applying
-    mean-zero gauge centering. Residual convergence is checked against
-    ``||A phi - b||_2 < RESIDUAL_NORM_TOL`` (``1e-3``), which fails closed on
-    unbalanced monopole sources (``||b - b_perp||_2 >= 1e-3``). When any
-    non-traced face conductivity is non-positive, the solver falls back to
-    the dense ``jnp.linalg.lstsq`` path. Status is a residual gate: it does
-    not by itself establish forward accuracy.
+    Physical domain: ``dx`` must be finite and strictly positive, and all face
+    conductivities must be finite and strictly positive (``sigma_face > 0``).
+    Eager calls with nonpositive or nonfinite ``dx`` or ``conductivity`` raise
+    ``ValueError``; under ``jax.jit`` tracing, nonpositive face conductivities
+    fail closed with ``NaN`` outputs.
+
+    Convergence contract: ``convergence_status == "converged"`` requires both:
+    (1) ``numerical_converged``: normalized backward error on the projected
+        consistent system ``||A phi - Pi b||_2 / (||A||_F ||phi||_2 + ||Pi b||_2)``
+        within precision tolerance (``1e-4`` for float32, ``1e-10`` for float64;
+        ``0.0`` when both numerator and denominator are zero), and
+    (2) ``source_compatible``: relative Neumann compatibility defect
+        ``||(I - Pi) b||_2 / ||b||_2`` within tolerance (``1e-5`` for float32,
+        ``1e-10`` for float64; ``0.0`` when ``||b||_2 == 0``).
 
     Parameters
     ----------
     sources : jax.Array
         1D array of current/charge sources.
     conductivity : float or jax.Array
-        Conductivity scalar (uniform medium) or per-face array of shape
-        (N-1,) (layered medium).
+        Strictly positive conductivity scalar (uniform medium) or per-face
+        array of shape ``(N-1,)`` (layered medium).
     dx : float
-        Grid spacing.
+        Strictly positive grid spacing.
     boundary : str, default "mean_zero_neumann"
         Boundary condition choice.
     gauge : str, default "mean_zero"
         Gauge choice.
     precision : str, default "float32"
-        Numerical dtype for the assembly + solve. The default ``"float32"``
-        applies one iterative-refinement step (P-073), so its outputs differ
-        from the pre-P-073 solve at float32 rounding and refinement scale.
-        Pass ``"float64"`` to opt
-        into the real double-precision solve path that resolves the
-        float32 convergence ceiling documented above (float64 converges
-        cleanly at every N up to 500 with the identical dense-Laplacian +
-        ``jnp.linalg.lstsq`` method -- confirmed empirically, not merely
-        expected). Requesting ``"float64"`` REQUIRES the caller to have
-        already run ``jax.config.update("jax_enable_x64", True)`` before
-        any array in this process was created (this repo's standing
-        x64-before-arrays convention, see the
-        ``neuro-biophysics-units-sanity`` skill) -- if x64 is not enabled,
-        this raises ``ValueError`` rather than silently downgrading to
-        float32 or silently returning truncated double-precision-looking
-        output that is actually still float32 under the hood. This
-        function never mutates the global JAX config itself -- enabling
-        x64 is the caller's responsibility, not this function's.
+        Numerical dtype for the solve (``"float32"`` or ``"float64"``).
+        Pass ``"float64"`` (with ``jax.config.update("jax_enable_x64", True)``
+        already enabled) for double precision. This function never mutates the
+        global JAX config itself.
 
     Returns
     -------
     phi : jax.Array
         Solved potential array.
     residual : jax.Array
-        Residual array of system (A @ phi - b).
+        Residual array of the original system ``(A @ phi - b)``.
     manifest : dict
-        Solver metadata manifest.
+        Solver metadata manifest with separated numerical and compatibility diagnostics.
     """
     if precision not in ("float32", "float64"):
         raise ValueError(
@@ -178,6 +192,9 @@ def experimental_poisson_1d(
         )
     solve_dtype = jnp.float64 if precision == "float64" else jnp.float32
 
+    if not _is_traced(dx):
+        _check_positive_finite_eager(dx, "dx")
+
     sources_jnp = jnp.asarray(sources, dtype=solve_dtype)
     N = sources_jnp.shape[0]
 
@@ -190,69 +207,87 @@ def experimental_poisson_1d(
 
     b = -sources_jnp
     sigma_face = cond_arr if layered else jnp.full((max(N - 1, 0),), cond_arr, dtype=solve_dtype)
-    use_tridiag = N >= 1 and (
-        isinstance(sigma_face, jax.core.Tracer)
-        or N == 1
-        or bool(np.all(np.asarray(jax.device_get(sigma_face)) > 0.0))
-    )
+    if N > 1 and not _is_traced(sigma_face):
+        _check_positive_finite_eager(sigma_face, "conductivity")
 
-    if use_tridiag:
-        # Exact O(N) telescopic flux solve for the 1D Neumann Laplacian with mean-zero gauge:
-        # A = -(1/dx^2) D^T diag(sigma_face) D. Projecting b onto 1^perp makes the singular
-        # system consistent and uniquely solvable by forward flux cumsum + mean-zero centering.
-        if N == 1:
-            phi = jnp.zeros((1,), dtype=solve_dtype)
-            residual = -b
-        else:
-            b_perp = b - jnp.mean(b)
-            flux = jnp.cumsum(b_perp[:-1])
-            safe_sigma = jnp.where(sigma_face > 0.0, sigma_face, jnp.nan)
-            dphi = ((dx * dx) / safe_sigma) * flux
-            phi_raw = jnp.concatenate([jnp.zeros((1,), dtype=solve_dtype), jnp.cumsum(dphi)])
-            phi = phi_raw - jnp.mean(phi_raw)
-            j_check = sigma_face * (phi[1:] - phi[:-1]) / (dx * dx)
-            if N == 2:
-                a_phi = jnp.stack([j_check[0], -j_check[0]])
-            else:
-                a_phi = jnp.concatenate([j_check[:1], j_check[1:] - j_check[:-1], -j_check[-1:]])
-            residual = a_phi - b
+    # Unified O(N) telescopic-flux solve for the 1D Neumann Laplacian with mean-zero gauge:
+    # A = -(1/dx^2) D^T diag(sigma_face) D. Projecting b onto 1^perp makes the singular
+    # system consistent and uniquely solvable by forward flux cumsum + mean-zero centering.
+    if N == 1:
+        phi = jnp.zeros((1,), dtype=solve_dtype)
+        b_perp = jnp.zeros((1,), dtype=solve_dtype)
+        a_phi = jnp.zeros((1,), dtype=solve_dtype)
+        residual = -b
+        projected_residual = jnp.zeros((1,), dtype=solve_dtype)
+        a_frob = jnp.asarray(0.0, dtype=solve_dtype)
     else:
-        if layered:
-            main_diag = jnp.zeros(N, dtype=solve_dtype)
-            main_diag = main_diag.at[1:-1].add(-(sigma_face[:-1] + sigma_face[1:])) if N > 2 else main_diag
-            main_diag = main_diag.at[0].set(-sigma_face[0])
-            main_diag = main_diag.at[N - 1].set(-sigma_face[-1])
-            A = jnp.diag(main_diag) + jnp.diag(sigma_face, 1) + jnp.diag(sigma_face, -1)
-            A = A / (dx ** 2)
+        b_perp = b - jnp.mean(b)
+        flux = jnp.cumsum(b_perp[:-1])
+        safe_sigma = jnp.where(sigma_face > 0.0, sigma_face, jnp.nan)
+        dphi = ((dx * dx) / safe_sigma) * flux
+        phi_raw = jnp.concatenate([jnp.zeros((1,), dtype=solve_dtype), jnp.cumsum(dphi)])
+        phi = phi_raw - jnp.mean(phi_raw)
+        j_check = safe_sigma * (phi[1:] - phi[:-1]) / (dx * dx)
+        if N == 2:
+            a_phi = jnp.stack([j_check[0], -j_check[0]])
+            diag_a = jnp.stack([-safe_sigma[0], -safe_sigma[0]])
         else:
-            main_diag = -2.0 * jnp.ones(N, dtype=solve_dtype)
-            if N > 1:
-                main_diag = main_diag.at[0].set(-1.0)
-                main_diag = main_diag.at[N - 1].set(-1.0)
-            off_diag = jnp.ones(N - 1, dtype=solve_dtype)
-            A = jnp.diag(main_diag) + jnp.diag(off_diag, 1) + jnp.diag(off_diag, -1)
-            A = (A / (dx ** 2)) * cond_arr
+            a_phi = jnp.concatenate([j_check[:1], j_check[1:] - j_check[:-1], -j_check[-1:]])
+            diag_a = jnp.concatenate(
+                [-safe_sigma[:1], -(safe_sigma[:-1] + safe_sigma[1:]), -safe_sigma[-1:]]
+            )
+        residual = a_phi - b
+        projected_residual = a_phi - b_perp
+        a_frob = jnp.sqrt(jnp.sum(diag_a ** 2) + 2.0 * jnp.sum(safe_sigma ** 2)) / (dx * dx)
 
-        # Solve minimal norm (which satisfies mean-zero gauge)
-        phi, _, _, _ = jnp.linalg.lstsq(A, b)
-        if solve_dtype == jnp.float32:
-            phi = phi + jnp.linalg.lstsq(
-                A, b - jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST)
-            )[0]
-        residual = jnp.matmul(A, phi, precision=jax.lax.Precision.HIGHEST) - b
-
-    is_traced = isinstance(residual, jax.core.Tracer)
+    is_traced = _is_traced(residual)
     residual_norm = None if is_traced else float(jnp.linalg.norm(residual))
+    projected_residual_norm = None if is_traced else float(jnp.linalg.norm(projected_residual))
     b_norm = None if is_traced else float(jnp.linalg.norm(b))
     if is_traced:
         relative_residual_norm = None
         compatibility_residual = None
+        numerical_backward_error = None
+        source_compatibility_error = None
+        numerical_converged = None
+        source_compatible = None
+        convergence_status = "traced"
+        failure_reason = None
     else:
+        phi_np = np.asarray(jax.device_get(phi), dtype=np.float64)
+        phi_finite = bool(np.all(np.isfinite(phi_np)))
+        phi_norm = float(np.linalg.norm(phi_np)) if phi_finite else float("nan")
+        b_perp_norm = float(jnp.linalg.norm(b_perp))
+        a_frob_f = float(a_frob)
+
         if b_norm == 0.0:
             relative_residual_norm = 0.0 if residual_norm == 0.0 else None
+            source_compatibility_error = 0.0
         else:
             relative_residual_norm = residual_norm / b_norm
+            source_compatibility_error = float(jnp.linalg.norm(b - b_perp)) / b_norm
         compatibility_residual = float(jnp.abs(jnp.sum(sources_jnp)) * dx)
+
+        denom_num = a_frob_f * phi_norm + b_perp_norm if phi_finite else float("nan")
+        if not phi_finite or not np.isfinite(projected_residual_norm):
+            numerical_backward_error = None
+            numerical_converged = False
+        elif denom_num == 0.0:
+            numerical_backward_error = 0.0 if projected_residual_norm == 0.0 else None
+            numerical_converged = projected_residual_norm == 0.0
+        else:
+            numerical_backward_error = projected_residual_norm / denom_num
+            tol_num = BACKWARD_ERROR_TOL_F64 if precision == "float64" else BACKWARD_ERROR_TOL_F32
+            numerical_converged = numerical_backward_error <= tol_num
+
+        tol_compat = COMPATIBILITY_REL_TOL_F64 if precision == "float64" else COMPATIBILITY_REL_TOL_F32
+        source_compatible = source_compatibility_error <= tol_compat
+        if numerical_converged and source_compatible:
+            convergence_status = "converged"
+            failure_reason = None
+        else:
+            convergence_status = "failed"
+            failure_reason = "incompatible_source" if not source_compatible else "numerical_residual"
 
     manifest = {
         "claim_level": "computational_scaffold",
@@ -265,13 +300,15 @@ def experimental_poisson_1d(
         "boundary_condition": boundary,
         "gauge_choice": gauge,
         "residual_norm": residual_norm,
+        "projected_residual_norm": projected_residual_norm,
         "relative_residual_norm": relative_residual_norm,
         "compatibility_residual": compatibility_residual,
-        "convergence_status": (
-            "traced"
-            if residual_norm is None
-            else ("converged" if residual_norm < RESIDUAL_NORM_TOL else "failed")
-        ),
+        "numerical_backward_error": numerical_backward_error,
+        "source_compatibility_error": source_compatibility_error,
+        "numerical_converged": numerical_converged,
+        "source_compatible": source_compatible,
+        "convergence_status": convergence_status,
+        "failure_reason": failure_reason,
         "physical_amplitude_calibrated": False,
         "layered_conductivity": bool(layered),
         "precision": precision,
@@ -317,11 +354,10 @@ def experimental_poisson_1d_from_neuron_table(
         convention (confirmed empirically in
         tests/test_experimental_poisson_1d_convergence.py: a node value
         ``Q`` produces a discrete flux jump of ``Q*dx``, not ``Q``), the
-        summed value at each bin is used AS-IS as that bin's density-like
-        input -- no additional density normalization is applied. This is an
-        explicit modeling choice, not a hidden one: if a caller wants a
-        specific total injected current at a depth, they should pre-scale
-        their input accordingly.
+        summed value at each bin is used AS-IS as a relative source-density
+        proxy -- no division by cross-sectional area ``A_k`` or bin width
+        ``dz_k`` is applied (to obtain volumetric current source density
+        ``s_k = I_k / (A_k dz_k)``, callers must pre-scale their inputs).
     conductivity : float or jax.Array
         Conductivity scalar or per-face array of shape ``(n_bins-1,)`` --
         caller-supplied; jaxfne has no calibrated conductivity data, so this

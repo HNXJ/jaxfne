@@ -194,6 +194,58 @@ def example_5_parameter_estimation() -> dict[str, Any]:
     }
 
 
+def example_6_continuous_source_to_field() -> dict[str, Any]:
+    """Example 6: Continuous Model -> I_ax -> balanced dipole B -> 1D Poisson -> Jacobian sensitivity."""
+    with jax.enable_x64():
+        p2 = make_adex2comp_explicit_params(
+            ["E", "E"],
+            Cs_pF=np.array([100.0, 100.0]),
+            Cd_pF=np.array([100.0, 100.0]),
+            gLs_nS=np.array([5.0, 5.0]),
+            gLd_nS=np.array([5.0, 5.0]),
+            gc_nS=np.array([15.0, 15.0]),
+            ELs_mV=np.array([-65.0, -65.0]),
+            ELd_mV=np.array([-65.0, -65.0]),
+        )
+        # Balanced dipolar deposition onto 5 depth bins (1^T B = 0)
+        B = jnp.array(
+            [
+                [1.0, 0.0],
+                [0.0, 1.0],
+                [0.0, 0.0],
+                [-1.0, 0.0],
+                [0.0, -1.0],
+            ],
+            dtype=jnp.float64,
+        )
+        i_d_unit = jnp.ones((40, 2), dtype=jnp.float64)
+        sigma_face = jnp.array([0.3, 0.3, 0.6, 0.6], dtype=jnp.float64)
+
+        def forward_lfp(theta: jax.Array) -> jax.Array:
+            i_drive, s0 = theta[0], theta[1]
+            out = simulate_adex2comp(
+                p2, n_steps=40, dt_ms=0.2, decay="exp", I_ext_d_pA=i_drive * i_d_unit, record_v=True
+            )
+            s_tx = jnp.matmul(out["I_ax_solved_pA"] * 1e-3, B.T, precision=jax.lax.Precision.HIGHEST)
+            sig = sigma_face * (s0 / 0.3)
+            phi_tx = jax.vmap(lambda s: experimental_poisson_1d(s, sig, 0.1, precision="float64")[0])(s_tx)
+            return phi_tx.reshape(-1)
+
+        theta0 = jnp.array([120.0, 0.3], dtype=jnp.float64)
+        out0 = simulate_adex2comp(p2, n_steps=40, dt_ms=0.2, decay="exp", I_ext_d_pA=120.0 * i_d_unit, record_v=True)
+        s_last = jnp.matmul(out0["I_ax_solved_pA"][-1] * 1e-3, B.T)
+        _, _, man = experimental_poisson_1d(s_last, sigma_face, 0.1, precision="float64")
+        jac = np.asarray(jax.jacfwd(forward_lfp)(theta0))
+        sv = np.linalg.svd(jac, compute_uv=False)
+        return {
+            "source_compatibility_error": float(man["source_compatibility_error"]),
+            "numerical_backward_error": float(man["numerical_backward_error"]),
+            "convergence_status": str(man["convergence_status"]),
+            "jac_sv_max": float(sv[0]),
+            "jac_sv_min": float(sv[-1]),
+        }
+
+
 def generate_brunel_rasters(out_path: Path = OUT_BRUNEL) -> None:
     """Generate E/I spike rasters for all 4 Brunel (2000) regimes for Figure 5."""
     n_e, n_i = 800, 200
@@ -490,6 +542,7 @@ def main() -> int:
         "ex3_network": example_3_network_dynamics(),
         "ex4_fields": example_4_extracellular_fields(),
         "ex5_estimation": example_5_parameter_estimation(),
+        "ex6_continuous_pipeline": example_6_continuous_source_to_field(),
     }
     out_summary.parent.mkdir(parents=True, exist_ok=True)
     out_summary.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
