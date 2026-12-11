@@ -948,7 +948,7 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     x = np.arange(len(keys))
     w = 0.34
     ax.bar(x - w / 2, t_old, width=w, color=GRAY, label="Baseline (dense/uncached)")
-    bars = ax.bar(x + w / 2, t_new, width=w, color=BLUE, label="JaxFNE 0.5.14")
+    bars = ax.bar(x + w / 2, t_new, width=w, color=BLUE, label="JaxFNE 0.5.15")
     ax.set_yscale("log")
     ax.set_ylim(1.0, 2200.0)
     for idx, (b, v0, v1) in enumerate(zip(bars, t_old, t_new)):

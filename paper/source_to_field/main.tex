@@ -51,7 +51,7 @@
 \author{
   Hamed Nejat\\
   \small Repository: \url{https://github.com/HNXJ/jaxfne}\\
-  \small Software release: \texttt{jaxfne==0.5.14} (Zenodo concept DOI: \texttt{10.5281/zenodo.21448155})
+  \small Software release: \texttt{jaxfne==0.5.15} (Zenodo concept DOI: \texttt{10.5281/zenodo.21448155})
 }
 
 \date{December 2026 \quad (arXiv Preprint)}
@@ -69,7 +69,7 @@ JaxFNE is an open-source Python toolbox that integrates neuronal dynamics, expli
 
 Mechanistic modeling in computational neuroscience connects cellular excitability, synaptic plasticity, and circuit oscillations with experimentally recorded local field potentials (LFPs) and derived current-source densities (CSDs) \cite{hodgkin1952,rall1959,buzsaki2012,einevoll2013}. Researchers frequently construct cellular or network models in one environment and compute extracellular potentials or perform parameter inference in another. Bridging these scales manually requires consistent treatment of transmembrane currents, boundary conditions, floating-point conditioning, and gradient propagation.
 
-Established simulators—including NEURON \cite{carnevale2006}, Brian~2 \cite{stimberg2019}, NEST \cite{gewaltig2007}, DynaSim \cite{sherfey2018}, LFPy \cite{hagen2016,hagen2018,naess2021}, and Jaxley \cite{deistler2025}—address different modeling needs (Section~\ref{sec:discussion}). JaxFNE (v0.5.14) complements this ecosystem by uniting point and multicompartment neuron models, plastic microcircuits, neural-mass models, extracellular forward solvers, pairwise ephaptic coupling, and automatic differentiation in JAX \cite{bradbury2018} within a single Python toolbox. Users can specify cortical columns through a high-level configuration interface (\texttt{configuration()}, \texttt{construct()}, \texttt{Model.simulate()}) or compose differentiable JAX solvers directly across five modeling stages: configuration, construction, simulation (CPU or GPU; rate models on CPU NumPy), field prediction, and gradient-based parameter inference (Fig.~\ref{fig:fig01}A; Table~\ref{tab:families}).
+Established simulators—including NEURON \cite{carnevale2006}, Brian~2 \cite{stimberg2019}, NEST \cite{gewaltig2007}, DynaSim \cite{sherfey2018}, LFPy \cite{hagen2016,hagen2018,naess2021}, and Jaxley \cite{deistler2025}—address different modeling needs (Section~\ref{sec:discussion}). JaxFNE (v0.5.15) complements this ecosystem by uniting point and multicompartment neuron models, plastic microcircuits, neural-mass models, extracellular forward solvers, pairwise ephaptic coupling, and automatic differentiation in JAX \cite{bradbury2018} within a single Python toolbox. Users can specify cortical columns through a high-level configuration interface (\texttt{configuration()}, \texttt{construct()}, \texttt{Model.simulate()}) or compose differentiable JAX solvers directly across five modeling stages: configuration, construction, simulation (CPU or GPU; rate models on CPU NumPy), field prediction, and gradient-based parameter inference (Fig.~\ref{fig:fig01}A; Table~\ref{tab:families}).
 
 Section~\ref{sec:examples} demonstrates these capabilities through five progressive worked examples. Section~\ref{sec:framework} formalizes the coupled mathematical framework, Section~\ref{sec:numerics} details the numerical methods and reference-model benchmarks, Section~\ref{sec:performance} evaluates computational performance, Section~\ref{sec:application} presents our inverse-modeling study of parameter identifiability under calibrated stimulation, and Section~\ref{sec:discussion} synthesizes the scientific implications alongside a framework comparison.
 
@@ -341,7 +341,7 @@ followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$. Req
 \eta_{\mathrm{num}} = \frac{\|A\phi - \Pi b\|_2}{\|A\|_F\|\phi\|_2 + \|\Pi b\|_2}, \qquad
 \eta_{\mathrm{compat}} = \frac{\|(I - \Pi)s\|_2}{\|s\|_2},
 \end{equation}
-handling zero denominators explicitly ($\eta_{\mathrm{num}}=0$ when $\|A\phi-\Pi b\|_2=0$ and denominator $=0$; $\eta_{\mathrm{compat}}=0$ when $\|s\|_2=0$). Convergence requires both $\eta_{\mathrm{num}}$ and $\eta_{\mathrm{compat}}$ within precision tolerances, preventing small incompatible sources from passing as converged and preventing large well-solved \texttt{float32} problems from failing on unscaled residuals (Supplementary Section~S1.1).
+handling zero denominators explicitly ($\eta_{\mathrm{num}}=0$ when $\|A\phi-\Pi b\|_2=0$ and denominator $=0$; $\eta_{\mathrm{compat}}=0$ when $\|s\|_2=0$). Convergence requires both $\eta_{\mathrm{num}}$ and $\eta_{\mathrm{compat}}$ within precision tolerances, preventing small incompatible sources from passing as converged and preventing large well-solved \texttt{float32} problems from failing on unscaled residuals; under \texttt{jax.jit} tracing, nonpositive or nonfinite inputs fail closed with \texttt{NaN} while the returned residual $A\phi - b$ preserves any unprojected source-compatibility defect (Supplementary Section~S1.1).
 
 \begin{figure*}[t]
 \centering
@@ -537,13 +537,13 @@ The inverse-modeling example further illustrates that accurate reconstruction of
 \subsection{Relationship to Existing Frameworks}
 \begin{table*}[t]
 \centering
-\caption{Comparison of JaxFNE with established neural and extracellular modeling frameworks (based on published descriptions and documentation as of December 2026) and foundational citations: NEURON~v8.2 (\nolinkurl{https://nrn.readthedocs.io}, \cite{carnevale2006}), Brian~2~v2.7 (\nolinkurl{https://brian2.readthedocs.io}, \cite{stimberg2019}), NEST~v3.8 (\nolinkurl{https://nest-simulator.readthedocs.io}, \cite{gewaltig2007}), DynaSim~v1.1 (\nolinkurl{https://github.com/DynaSim/DynaSim}, \cite{sherfey2018}), LFPy~v2.3 (\nolinkurl{https://lfpy.readthedocs.io}, \cite{hagen2018,naess2021}), Jaxley~v0.14 (\nolinkurl{https://jaxley.readthedocs.io}, \cite{deistler2025}), and JaxFNE~v0.5.14 (\nolinkurl{https://github.com/HNXJ/jaxfne}).}
+\caption{Comparison of JaxFNE with established neural and extracellular modeling frameworks (based on published descriptions and documentation as of December 2026) and foundational citations: NEURON~v8.2 (\nolinkurl{https://nrn.readthedocs.io}, \cite{carnevale2006}), Brian~2~v2.7 (\nolinkurl{https://brian2.readthedocs.io}, \cite{stimberg2019}), NEST~v3.8 (\nolinkurl{https://nest-simulator.readthedocs.io}, \cite{gewaltig2007}), DynaSim~v1.1 (\nolinkurl{https://github.com/DynaSim/DynaSim}, \cite{sherfey2018}), LFPy~v2.3 (\nolinkurl{https://lfpy.readthedocs.io}, \cite{hagen2018,naess2021}), Jaxley~v0.14 (\nolinkurl{https://jaxley.readthedocs.io}, \cite{deistler2025}), and JaxFNE~v0.5.15 (\nolinkurl{https://github.com/HNXJ/jaxfne}).}
 \label{tab:simulators}
 \scriptsize
 \setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}p{2.65cm}*{7}{>{\raggedright\arraybackslash}p{1.98cm}}@{}}
 \toprule
-Dimension & NEURON v8.2 & Brian 2 v2.7 & NEST v3.8 & DynaSim v1.1 & LFPy v2.3 & Jaxley v0.14 & JaxFNE v0.5.14 \\
+Dimension & NEURON v8.2 & Brian 2 v2.7 & NEST v3.8 & DynaSim v1.1 & LFPy v2.3 & Jaxley v0.14 & JaxFNE v0.5.15 \\
 \midrule
 Model specification & HOC, Python, NMODL & Equations, Python & PyNEST, SLI & ODE strings, mech. & Python, NEURON & Python, JAX & Config/Tensor \& func. \\
 Neuronal dynamics & Hines cables & Point, multicomp. & Point, reduced & Point, multicomp. & Via NEURON & Point, AdEx, Hines & Point, 2-comp, Hines, rate/JR \\
@@ -563,7 +563,7 @@ Several current limitations bound JaxFNE's scope and guide future development: (
 \FloatBarrier
 \subsection{Code and Data Availability}
 {\raggedright
-The software release JaxFNE~v0.5.14 is installable via \texttt{pip install "jaxfne[opt]==0.5.14"} (base \texttt{pip install jaxfne==0.5.14} suffices for base simulations and \texttt{jax.grad}, while \texttt{[opt]} adds Optax for \texttt{Model.tune()}) and archived at Zenodo concept DOI \texttt{10.5281/zenodo.21448155}. The manuscript sources, standalone worked examples (\nolinkurl{paper/source_to_field/worked_examples.py}), inverse-modeling script (\nolinkurl{scripts/replications/flagship_closed_loop.py}), figure scripts with archived input data (\nolinkurl{paper/source_to_field/data/}), 1D Poisson contract updates, and NWB export utilities \cite{rubel2022} are maintained in the GitHub repository (\nolinkurl{https://github.com/HNXJ/jaxfne}).\par
+The software release JaxFNE~v0.5.15 is installable via \texttt{pip install "jaxfne[opt]==0.5.15"} (base \texttt{pip install jaxfne==0.5.15} suffices for base simulations and \texttt{jax.grad}, while \texttt{[opt]} adds Optax for \texttt{Model.tune()}) and archived at Zenodo concept DOI \texttt{10.5281/zenodo.21448155}. The manuscript sources, standalone worked examples (\nolinkurl{paper/source_to_field/worked_examples.py}), inverse-modeling script (\nolinkurl{scripts/replications/flagship_closed_loop.py}), figure scripts with archived input data (\nolinkurl{paper/source_to_field/data/}), and NWB export utilities \cite{rubel2022} are maintained in the GitHub repository (\nolinkurl{https://github.com/HNXJ/jaxfne}).\par
 }
 
 \FloatBarrier

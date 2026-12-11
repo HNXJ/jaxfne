@@ -194,9 +194,13 @@ def experimental_poisson_1d(
 
     if not _is_traced(dx):
         _check_positive_finite_eager(dx, "dx")
-    safe_dx = jnp.where(jnp.asarray(dx, dtype=solve_dtype) > 0.0, jnp.asarray(dx, dtype=solve_dtype), jnp.nan) if _is_traced(dx) else dx
+    dx_arr = jnp.asarray(dx, dtype=solve_dtype)
+    safe_dx = jnp.where(jnp.isfinite(dx_arr) & (dx_arr > 0.0), dx_arr, jnp.nan) if _is_traced(dx) else dx
 
     sources_jnp = jnp.asarray(sources, dtype=solve_dtype)
+    if not _is_traced(sources_jnp):
+        if not np.all(np.isfinite(np.asarray(jax.device_get(sources_jnp), dtype=np.float64))):
+            raise ValueError("sources must be finite")
     N = sources_jnp.shape[0]
 
     cond_arr = jnp.asarray(conductivity, dtype=solve_dtype)
@@ -215,16 +219,17 @@ def experimental_poisson_1d(
     # A = -(1/dx^2) D^T diag(sigma_face) D. Projecting b onto 1^perp makes the singular
     # system consistent and uniquely solvable by forward flux cumsum + mean-zero centering.
     if N == 1:
-        phi = jnp.zeros((1,), dtype=solve_dtype)
+        invalid_1 = (~jnp.isfinite(sources_jnp)) | (~jnp.isfinite(safe_dx)) | (safe_dx <= 0.0)
+        phi = jnp.where(invalid_1, jnp.nan, jnp.zeros((1,), dtype=solve_dtype))
         b_perp = jnp.zeros((1,), dtype=solve_dtype)
         a_phi = jnp.zeros((1,), dtype=solve_dtype)
-        residual = -b
+        residual = jnp.where(invalid_1, jnp.nan, -b)
         projected_residual = jnp.zeros((1,), dtype=solve_dtype)
         a_frob = jnp.asarray(0.0, dtype=solve_dtype)
     else:
         b_perp = b - jnp.mean(b)
         flux = jnp.cumsum(b_perp[:-1])
-        safe_sigma = jnp.where(sigma_face > 0.0, sigma_face, jnp.nan)
+        safe_sigma = jnp.where(jnp.isfinite(sigma_face) & (sigma_face > 0.0), sigma_face, jnp.nan)
         dphi = ((safe_dx * safe_dx) / safe_sigma) * flux
         phi_raw = jnp.concatenate([jnp.zeros((1,), dtype=solve_dtype), jnp.cumsum(dphi)])
         phi = phi_raw - jnp.mean(phi_raw)

@@ -9,6 +9,13 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.15 (candidate)
+
+### Changed
+
+- **1D Poisson mathematical contract (`experimental_poisson_1d`, `build_poisson_admissibility_report`):** Unified uniform and layered (`sigma_face > 0`) execution onto the exact `O(N)` telescopic-flux path across eager and `jax.jit` modes; enforced finite strictly positive `dx` and `conductivity` eagerly (`ValueError`) and fail-closed `NaN` under tracing; separated normalized numerical backward error (`numerical_backward_error`) from relative Neumann source-compatibility defect (`source_compatibility_error`, `source_compatible`) with explicit zero-denominator handling and HMAC-signed diagnostics; and made `build_poisson_admissibility_report` fail `source_conservation` closed whenever `source_compatible=False` even if explicit integral arguments are omitted.
+- **Manuscript & figure reproducibility (`paper/source_to_field/`):** Bundled reproducible figure inputs in `paper/source_to_field/data/`, added `example_6_continuous_source_to_field()` in `worked_examples.py`, unified source-operator accounting (`s_physical`, `s_dipolar`, `s_proxy`), and harmonized figure/listing correspondence.
+
 ## v0.5.14 (2026-12-10)
 
 ### Added

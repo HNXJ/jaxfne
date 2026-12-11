@@ -1,6 +1,6 @@
 """Executable worked examples and multi-seed flagship analysis for the JaxFNE preprint.
 
-Verified against ``jaxfne==0.5.14``.
+Verified against ``jaxfne==0.5.15``.
 Usage:
   python paper/source_to_field/worked_examples.py --examples-only
   python paper/source_to_field/worked_examples.py --all
