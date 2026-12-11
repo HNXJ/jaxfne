@@ -173,7 +173,7 @@ def experimental_poisson_1d(
         raise ValueError(
             f"precision must be 'float32' or 'float64', got {precision!r}"
         )
-    # P-070: boundary and gauge are not consumed by the assembly or the lstsq gauge; refuse, do not record only.
+    # P-070: boundary and gauge are not consumed by the solver; refuse unsupported values, do not record only.
     if boundary != "mean_zero_neumann":
         raise ValueError(
             f"boundary must be 'mean_zero_neumann' (the only supported boundary), got {boundary!r}"
@@ -194,6 +194,7 @@ def experimental_poisson_1d(
 
     if not _is_traced(dx):
         _check_positive_finite_eager(dx, "dx")
+    safe_dx = jnp.where(jnp.asarray(dx, dtype=solve_dtype) > 0.0, jnp.asarray(dx, dtype=solve_dtype), jnp.nan) if _is_traced(dx) else dx
 
     sources_jnp = jnp.asarray(sources, dtype=solve_dtype)
     N = sources_jnp.shape[0]
@@ -224,10 +225,10 @@ def experimental_poisson_1d(
         b_perp = b - jnp.mean(b)
         flux = jnp.cumsum(b_perp[:-1])
         safe_sigma = jnp.where(sigma_face > 0.0, sigma_face, jnp.nan)
-        dphi = ((dx * dx) / safe_sigma) * flux
+        dphi = ((safe_dx * safe_dx) / safe_sigma) * flux
         phi_raw = jnp.concatenate([jnp.zeros((1,), dtype=solve_dtype), jnp.cumsum(dphi)])
         phi = phi_raw - jnp.mean(phi_raw)
-        j_check = safe_sigma * (phi[1:] - phi[:-1]) / (dx * dx)
+        j_check = safe_sigma * (phi[1:] - phi[:-1]) / (safe_dx * safe_dx)
         if N == 2:
             a_phi = jnp.stack([j_check[0], -j_check[0]])
             diag_a = jnp.stack([-safe_sigma[0], -safe_sigma[0]])
@@ -238,7 +239,7 @@ def experimental_poisson_1d(
             )
         residual = a_phi - b
         projected_residual = a_phi - b_perp
-        a_frob = jnp.sqrt(jnp.sum(diag_a ** 2) + 2.0 * jnp.sum(safe_sigma ** 2)) / (dx * dx)
+        a_frob = jnp.sqrt(jnp.sum(diag_a ** 2) + 2.0 * jnp.sum(safe_sigma ** 2)) / (safe_dx * safe_dx)
 
     is_traced = _is_traced(residual)
     residual_norm = None if is_traced else float(jnp.linalg.norm(residual))
