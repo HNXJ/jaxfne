@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2831 raise sites in 126 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2842 raise sites in 126 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -898,6 +898,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `polarity must have shape ({...},), got {...}` |
 | `ValueError` | `I_spectra must have shape (K_tapers, M_cells, F_freqs), got ndim={...}` |
 | `ValueError` | `I_spectra requires K_tapers >= 1, M_cells >= 2, F_freqs >= 1; got {...}` |
+| `ValueError` | `G_sigma must be 2D or 3D, got shape {...}` |
+| `ValueError` | `B must be 2D, got shape {...}` |
+| `ValueError` | `S_I must have shape (F_freqs, N_in, N_in), got {...}` |
+| `ValueError` | `Incompatible shapes: G={...}, B={...}, S_I={...}` |
+| `ValueError` | `G_sigma frequency axis {...} != S_I {...}` |
 
 **`jaxfne/analysis/granger.py`**
 
@@ -1889,11 +1894,17 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\|={...} > tol={...}` |
 | `ValueError` | `source_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `source_radius_um shape {...} must match source_z_um shape {...}` |
+| `ValueError` | `obs_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `obs_slabs_um must have shape (K_obs, 2), got {...}` |
+| `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
 | `ValueError` | `field_op must be 2D (K_obs, M_src), got shape {...}` |
 | `ValueError` | `obs_index and gL_nS must be 1D with matching length, got {...} vs {...}` |
 | `ValueError` | `k_eph_mm shape {...} must match gL_nS shape {...}` |
 | `ValueError` | `local_mask shape {...} must match C shape {...}` |
+| `ValueError` | `field_op and coupling_matrix must be 2D arrays` |
+| `ValueError` | `source_matrix must be 2D, got shape {...}` |
+| `ValueError` | `coupling_matrix shape {...} incompatible with source_matrix shape {...}` |
+| `ValueError` | `Effective return operator must be square for spectral stability analysis, got {...}` |
 
 **`jaxfne/fields/hagen2016_cells.py`**
 

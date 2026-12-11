@@ -83,6 +83,7 @@ from .field_spectral import (
     decompose_extracellular_power_4comp,
     decompose_population_pair_cross_spectra,
     endogenous_cross_covariance_metrics,
+    spectral_field_observation,
 )
 
 __all__ = [
@@ -122,4 +123,5 @@ __all__ = [
     "decompose_extracellular_power_4comp",
     "decompose_population_pair_cross_spectra",
     "endogenous_cross_covariance_metrics",
+    "spectral_field_observation",
 ]

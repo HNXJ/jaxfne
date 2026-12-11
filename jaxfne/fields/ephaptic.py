@@ -139,16 +139,16 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
     return w
 
 
-def planar_ephaptic_field_operator(
+def disc_potential_matrix(
     source_z_um: jax.Array,
     source_radius_um: jax.Array | float,
-    obs_slabs_um: jax.Array,
+    obs_z_um: jax.Array,
     sigma_s_per_m: jax.Array | float = 0.3,
 ) -> jax.Array:
-    """Build slab-averaged planar ephaptic field matrix ``e[K_obs, M_src]`` in ``mV/mm per pA``."""
+    """Build on-axis disc potential matrix ``G_sigma[K_obs, M_src]`` in ``V / pA``."""
     z_src = jnp.asarray(source_z_um)
     r_src = jnp.asarray(source_radius_um)
-    slabs = jnp.asarray(obs_slabs_um)
+    z_obs = jnp.asarray(obs_z_um)
     if z_src.ndim != 1 or z_src.shape[0] <= 0:
         raise ValueError(f"source_z_um must be 1D non-empty, got shape {z_src.shape}")
     if r_src.ndim == 0:
@@ -157,25 +157,46 @@ def planar_ephaptic_field_operator(
         raise ValueError(
             f"source_radius_um shape {r_src.shape} must match source_z_um shape {z_src.shape}"
         )
-    if slabs.ndim != 2 or slabs.shape[1] != 2 or slabs.shape[0] <= 0:
-        raise ValueError(f"obs_slabs_um must have shape (K_obs, 2), got {slabs.shape}")
+    if z_obs.ndim != 1 or z_obs.shape[0] <= 0:
+        raise ValueError(f"obs_z_um must be 1D non-empty, got shape {z_obs.shape}")
 
-    out_dtype = jnp.result_type(z_src, r_src, slabs, jnp.asarray(sigma_s_per_m))
+    out_dtype = jnp.result_type(z_src, r_src, z_obs, jnp.asarray(sigma_s_per_m))
     if not jnp.issubdtype(out_dtype, jnp.floating):
         out_dtype = jnp.result_type(out_dtype, jnp.float32)
     z_src = jnp.asarray(z_src, dtype=out_dtype)
     r_src = jnp.asarray(r_src, dtype=out_dtype)
-    slabs = jnp.asarray(slabs, dtype=out_dtype)
+    z_obs = jnp.asarray(z_obs, dtype=out_dtype)
     sig = jnp.asarray(sigma_s_per_m, dtype=out_dtype)
 
-    return slab_mean_axial_field_mv_per_mm(
-        z_src[None, :],
+    return disc_on_axis_potential_v(
+        z_obs[:, None] - z_src[None, :],
         r_src[None, :],
-        slabs[:, 0:1],
-        slabs[:, 1:2],
         current_pA=jnp.asarray(1.0, dtype=out_dtype),
         sigma_s_per_m=sig,
     )
+
+
+def planar_ephaptic_field_operator(
+    source_z_um: jax.Array,
+    source_radius_um: jax.Array | float,
+    obs_slabs_um: jax.Array,
+    sigma_s_per_m: jax.Array | float = 0.3,
+) -> jax.Array:
+    """Build slab-averaged planar ephaptic field matrix ``e[K_obs, M_src]`` in ``mV/mm per pA``."""
+    slabs = jnp.asarray(obs_slabs_um)
+    if slabs.ndim != 2 or slabs.shape[1] != 2 or slabs.shape[0] <= 0:
+        raise ValueError(f"obs_slabs_um must have shape (K_obs, 2), got {slabs.shape}")
+    _check_finite_eager(slabs, "obs_slabs_um")
+    if not _is_traced(slabs) and not bool(jnp.all(slabs[:, 1] > slabs[:, 0])):
+        raise ValueError("slab_hi_um must be strictly greater than slab_lo_um")
+
+    phi_a = disc_potential_matrix(source_z_um, source_radius_um, slabs[:, 0], sigma_s_per_m)
+    phi_b = disc_potential_matrix(source_z_um, source_radius_um, slabs[:, 1], sigma_s_per_m)
+    dz_m = jnp.asarray(slabs[:, 1] - slabs[:, 0], dtype=phi_a.dtype) * 1e-6
+    valid_slab = jnp.isfinite(dz_m) & (dz_m > 0.0)
+    safe_dz_m = jnp.where(valid_slab, dz_m, jnp.asarray(1.0, dtype=phi_a.dtype))
+    e = -(phi_a - phi_b) / safe_dz_m[:, None]
+    return jnp.where(valid_slab[:, None], e, jnp.asarray(jnp.nan, dtype=phi_a.dtype))
 
 
 def planar_ephaptic_coupling_matrix(
@@ -218,8 +239,75 @@ def planar_ephaptic_coupling_matrix(
     return C
 
 
+def ephaptic_operator_diagnostics(
+    field_op: jax.Array | np.ndarray,
+    coupling_matrix: jax.Array | np.ndarray,
+    *,
+    potential_matrix: jax.Array | np.ndarray | None = None,
+    source_matrix: jax.Array | np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Separate Kirchhoff conservation, reciprocity, field symmetry, stability, and units."""
+    e_np = np.asarray(jax.device_get(field_op), dtype=np.float64)
+    c_np = np.asarray(jax.device_get(coupling_matrix), dtype=np.float64)
+    if e_np.ndim != 2 or c_np.ndim != 2:
+        raise ValueError("field_op and coupling_matrix must be 2D arrays")
+
+    kirchhoff_err: float | None = None
+    eff_op = c_np
+    if source_matrix is not None:
+        b_np = np.asarray(jax.device_get(source_matrix), dtype=np.float64)
+        if b_np.ndim != 2:
+            raise ValueError(f"source_matrix must be 2D, got shape {b_np.shape}")
+        kirchhoff_err = float(np.max(np.abs(np.sum(b_np, axis=1)))) if b_np.shape[0] > 0 else 0.0
+        if c_np.shape[1] != b_np.shape[0]:
+            raise ValueError(
+                f"coupling_matrix shape {c_np.shape} incompatible with source_matrix shape {b_np.shape}"
+            )
+        eff_op = c_np @ b_np
+
+    if eff_op.shape[0] != eff_op.shape[1]:
+        raise ValueError(
+            f"Effective return operator must be square for spectral stability analysis, got {eff_op.shape}"
+        )
+
+    pot_reciprocity: float | None = None
+    if potential_matrix is not None:
+        g_np = np.asarray(jax.device_get(potential_matrix), dtype=np.float64)
+        if g_np.ndim == 2 and g_np.shape[0] == g_np.shape[1]:
+            g_norm = float(np.linalg.norm(g_np, ord="fro"))
+            pot_reciprocity = float(np.linalg.norm(g_np - g_np.T, ord="fro") / max(g_norm, 1e-30))
+
+    field_sym: float | None = None
+    if e_np.shape[0] == e_np.shape[1]:
+        e_norm = float(np.linalg.norm(e_np, ord="fro"))
+        field_sym = float(np.linalg.norm(e_np - e_np.T, ord="fro") / max(e_norm, 1e-30))
+
+    eigs = np.linalg.eigvals(eff_op)
+    spectral_radius = float(np.max(np.abs(eigs))) if eigs.size else 0.0
+    l1_norm = float(np.linalg.norm(eff_op, ord=1))
+    linf_norm = float(np.linalg.norm(eff_op, ord=np.inf))
+
+    return {
+        "kirchhoff_max_row_sum": kirchhoff_err,
+        "potential_reciprocity_rel_err": pot_reciprocity,
+        "field_symmetry_rel_err": field_sym,
+        "spectral_radius": spectral_radius,
+        "l1_norm": l1_norm,
+        "linf_norm": linf_norm,
+        "contraction_margin": float(1.0 - spectral_radius),
+        "units": {
+            "potential_matrix": "V/pA",
+            "field_operator": "mV/mm per pA (= V/m per pA)",
+            "coupling_matrix": "pA/pA",
+            "source_matrix": "dimensionless",
+        },
+    }
+
+
 __all__ = [
     "disc_on_axis_potential_v",
+    "disc_potential_matrix",
+    "ephaptic_operator_diagnostics",
     "kirchhoff_planar_source_matrix",
     "planar_ephaptic_coupling_matrix",
     "planar_ephaptic_field_operator",
