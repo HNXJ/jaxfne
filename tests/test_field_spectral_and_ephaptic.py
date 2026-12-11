@@ -14,9 +14,12 @@ from jaxfne.analysis.field_spectral import (
     decompose_extracellular_power_4comp,
     decompose_population_pair_cross_spectra,
     endogenous_cross_covariance_metrics,
+    spectral_field_observation,
 )
 from jaxfne.fields.ephaptic import (
     disc_on_axis_potential_v,
+    disc_potential_matrix,
+    ephaptic_operator_diagnostics,
     kirchhoff_planar_source_matrix,
     planar_ephaptic_coupling_matrix,
     planar_ephaptic_field_operator,
@@ -216,3 +219,163 @@ def test_ephaptic_validation_and_jit_fail_closed():
     jit_phi = jax.jit(disc_on_axis_potential_v)
     assert math.isnan(float(jit_phi(10.0, -5.0)))
     assert math.isnan(float(jit_phi(10.0, 50.0, 1.0, 0.0)))
+
+
+def test_ephaptic_four_property_separation_and_closed_loop_stability():
+    with jax.enable_x64():
+        # 1. Symmetric equal-radius discs => potential reciprocity holds (<1e-14)
+        z_sym = jnp.array([-500.0, 0.0, 500.0], dtype=jnp.float64)
+        r_eq = jnp.array([100.0, 100.0, 100.0], dtype=jnp.float64)
+        G_sym = disc_potential_matrix(z_sym, r_eq, z_sym, sigma_s_per_m=0.3)
+        slabs_sym = jnp.array([[-600.0, -400.0], [-100.0, 100.0], [400.0, 600.0]], dtype=jnp.float64)
+        e_sym = planar_ephaptic_field_operator(z_sym, r_eq, slabs_sym, sigma_s_per_m=0.3)
+        B_consv = kirchhoff_planar_source_matrix(
+            np.array([[1.0, -0.7, -0.3], [0.88, -0.88, 0.0], [1.0, -0.5, -0.5]], dtype=np.float64)
+        )
+        C_stable = planar_ephaptic_coupling_matrix(
+            e_sym,
+            jnp.array([0, 1, 2], dtype=jnp.int32),
+            jnp.array([10.0, 10.0, 10.0], dtype=jnp.float64),
+            k_eph_mm=0.12,
+            alpha=1.0,
+        )
+        diag_sym = ephaptic_operator_diagnostics(
+            e_sym, C_stable, potential_matrix=G_sym, source_matrix=B_consv
+        )
+        assert diag_sym["kirchhoff_max_row_sum"] < 1e-15
+        assert diag_sym["potential_reciprocity_rel_err"] < 1e-14
+        assert diag_sym["contraction_margin"] > 0.5
+
+        # 2. Unequal-radius EPH-1 discs => Kirchhoff conserved (0.0) yet G_sigma non-reciprocal
+        r_uneq = jnp.array([50.0, 120.0, 42.3], dtype=jnp.float64)
+        G_uneq = disc_potential_matrix(z_sym, r_uneq, z_sym, sigma_s_per_m=0.3)
+        e_uneq = planar_ephaptic_field_operator(z_sym, r_uneq, slabs_sym, sigma_s_per_m=0.3)
+        C_uneq = planar_ephaptic_coupling_matrix(
+            e_uneq,
+            jnp.array([0, 1, 2], dtype=jnp.int32),
+            jnp.array([10.0, 10.0, 10.0], dtype=jnp.float64),
+            k_eph_mm=0.12,
+            alpha=1.0,
+        )
+        diag_uneq = ephaptic_operator_diagnostics(
+            e_uneq, C_uneq, potential_matrix=G_uneq, source_matrix=B_consv
+        )
+        assert diag_uneq["kirchhoff_max_row_sum"] < 1e-15
+        assert diag_uneq["potential_reciprocity_rel_err"] > 1e-4
+
+        # 3. Closed-loop stability: rho < 1 converges to (I - M)^{-1} u; rho > 1 diverges
+        M_ok = np.asarray(C_stable) @ np.asarray(B_consv)
+        u = np.array([1.0, -0.5, 0.25], dtype=np.float64)
+        x = np.zeros(3, dtype=np.float64)
+        for _ in range(40):
+            x = M_ok @ x + u
+        x_exact = np.linalg.solve(np.eye(3) - M_ok, u)
+        np.testing.assert_allclose(x, x_exact, rtol=1e-12, atol=1e-12)
+
+        alpha_unstable = float(2.5 / max(diag_sym["spectral_radius"], 1e-12))
+        C_unstable = planar_ephaptic_coupling_matrix(
+            e_sym,
+            jnp.array([0, 1, 2], dtype=jnp.int32),
+            jnp.array([10.0, 10.0, 10.0], dtype=jnp.float64),
+            k_eph_mm=0.12,
+            alpha=alpha_unstable,
+        )
+        diag_unstable = ephaptic_operator_diagnostics(
+            e_sym, C_unstable, potential_matrix=G_sym, source_matrix=B_consv
+        )
+        assert diag_unstable["contraction_margin"] < -1.0
+        M_bad = np.asarray(C_unstable) @ np.asarray(B_consv)
+        x_bad = np.zeros(3, dtype=np.float64)
+        for _ in range(25):
+            x_bad = M_bad @ x_bad + u
+        assert np.linalg.norm(x_bad) > 1e6
+
+
+def test_spectral_field_observation_equivalence_and_ad():
+    with jax.enable_x64():
+        rng = np.random.default_rng(31)
+        C_obs, M_src, Q_pops, M_cells, F_freqs, K_tap = 4, 3, 2, 5, 6, 12
+        G_sigma = jnp.asarray(
+            rng.standard_normal((C_obs, M_src)) + 1j * rng.standard_normal((C_obs, M_src)),
+            dtype=jnp.complex128,
+        )
+        B_mat = jnp.asarray(
+            rng.standard_normal((M_src, Q_pops)) + 1j * rng.standard_normal((M_src, Q_pops)),
+            dtype=jnp.complex128,
+        )
+        I_sp = jnp.asarray(
+            rng.standard_normal((K_tap, Q_pops, M_cells, F_freqs))
+            + 1j * rng.standard_normal((K_tap, Q_pops, M_cells, F_freqs)),
+            dtype=jnp.complex128,
+        )
+
+        # Population-sum spectra S_I(f) = (1/K) sum_k I_sum I_sum^H
+        I_sum = jnp.sum(I_sp, axis=2)  # (K, Q, F)
+        S_I = jnp.einsum("kqf,kpf->fqp", I_sum, jnp.conj(I_sum)) / float(K_tap)
+
+        spec_out = spectral_field_observation(G_sigma, B_mat, S_I)
+        assert float(spec_out["hermitian_rel_err"]) < 1e-14
+
+        # Equivalent transfer K_transfer = G_sigma @ B broadcast identically across cells
+        A = G_sigma @ B_mat  # (C_obs, Q_pops)
+        K_tr = jnp.broadcast_to(A.T[:, None, :, None], (Q_pops, M_cells, C_obs, F_freqs))
+        pair_out = decompose_population_pair_cross_spectra(K_tr, I_sp)
+        np.testing.assert_allclose(
+            np.asarray(spec_out["P_phi"]), np.asarray(pair_out["P_total"]), rtol=1e-13, atol=1e-13
+        )
+
+        # AD parity wrt real scaling of B_mat
+        def loss_fn(scale):
+            res = spectral_field_observation(G_sigma, scale * B_mat, S_I)
+            return jnp.sum(res["P_phi"])
+
+        g_ad = float(jax.grad(loss_fn)(1.4))
+        eps = 1e-6
+        g_fd = float((loss_fn(1.4 + eps) - loss_fn(1.4 - eps)) / (2.0 * eps))
+        np.testing.assert_allclose(g_ad, g_fd, rtol=1e-7, atol=1e-9)
+
+
+def test_lansa_consumer_correspondence():
+    with jax.enable_x64():
+        # 1. EPH-1 macrocolumn disc-radius scaling (N=1200 -> 4800 -> 50000)
+        t_um = 1750.0
+        n_areal = 200_000.0
+        f_d = 0.27
+        planes_um = np.array([0.0, -20.625, -20.5, 108.75], dtype=np.float64)
+        z_d_soma = -0.3 * t_um
+        slab_d = np.array([[-0.4 * t_um, -0.175 * t_um]], dtype=np.float64)
+        w_ampa = np.array([1.0, 0.0, -0.70, -0.30], dtype=np.float64)
+
+        def net_d_field_per_pa(n_col: int) -> tuple[float, float]:
+            n_d = f_d * float(n_col)
+            r_d = math.sqrt((n_d / (n_areal * f_d)) / math.pi) * 1e3
+            e_d = planar_ephaptic_field_operator(
+                jnp.asarray(z_d_soma + planes_um, dtype=jnp.float64),
+                r_d,
+                jnp.asarray(slab_d, dtype=jnp.float64),
+                sigma_s_per_m=0.3,
+            )
+            return r_d, float(np.asarray(e_d)[0] @ w_ampa)
+
+        r_1200, e_1200 = net_d_field_per_pa(1200)
+        r_4800, e_4800 = net_d_field_per_pa(4800)
+        r_50k, e_50k = net_d_field_per_pa(50000)
+        np.testing.assert_allclose(r_4800 / r_1200, 2.0, rtol=1e-14)
+        np.testing.assert_allclose(r_50k / r_1200, math.sqrt(50000.0 / 1200.0), rtol=1e-14)
+        assert abs(e_1200) > abs(e_4800) > abs(e_50k) > 0.0
+
+        # 2. Signed 4-component S-D antiphase superficial cancellation correspondence
+        # P=3 pops (S, M, D), R=4 components, K=6 tapers, M=3 cells, C=2 channels (S, D), F=1 freq
+        phi = np.zeros((6, 3, 3, 2, 1, 4), dtype=np.complex128)
+        rng = np.random.default_rng(55)
+        sig_s = rng.standard_normal((6, 1, 1, 1)) + 1j * rng.standard_normal((6, 1, 1, 1))
+        # At channel 0 (S), S and D populations project with opposite sign (destructive interference)
+        phi[:, 0, :, 0:1, :, 1] = 1.0 * sig_s
+        phi[:, 2, :, 0:1, :, 3] = -0.8 * sig_s
+        # At channel 1 (D), D dominates constructively
+        phi[:, 2, :, 1:2, :, 1] = 1.5 * sig_s
+        res = decompose_extracellular_power_4comp(jnp.asarray(phi, dtype=jnp.complex128))
+        assert float(res["max_rel_closure_err"]) < 1e-13
+        assert float(res["P_cross_pop_coherence"][0, 0]) < -0.5
+        assert float(res["P_total"][1, 0]) > float(res["P_total"][0, 0])
+        assert classify_pair_cancellation(-376.1, -376.1, 0.0, 0.994, -0.796) == "same_projection_antiphase_current"

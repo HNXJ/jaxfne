@@ -106,6 +106,8 @@ from .kernel_lfp import (
 )
 from .ephaptic import (
     disc_on_axis_potential_v,
+    disc_potential_matrix,
+    ephaptic_operator_diagnostics,
     kirchhoff_planar_source_matrix,
     planar_ephaptic_coupling_matrix,
     planar_ephaptic_field_operator,
@@ -190,6 +192,8 @@ __all__ = [
     "synapse_kernel",
     "synapse_weights_in_depth_range",
     "disc_on_axis_potential_v",
+    "disc_potential_matrix",
+    "ephaptic_operator_diagnostics",
     "kirchhoff_planar_source_matrix",
     "planar_ephaptic_coupling_matrix",
     "planar_ephaptic_field_operator",

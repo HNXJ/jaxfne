@@ -289,9 +289,81 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
     }
 
 
+def spectral_field_observation(
+    G_sigma: jax.Array,
+    B: jax.Array,
+    S_I: jax.Array,
+) -> dict[str, jax.Array]:
+    """Propagate source cross-spectral density via ``S_phi(f) = G_sigma B S_I(f) B^H G_sigma^H``.
+
+    Parameters
+    ----------
+    G_sigma : jax.Array
+        Volume-conduction transfer matrix of shape ``(C_obs, M_src)`` or
+        ``(C_obs, M_src, F_freqs)``.
+    B : jax.Array
+        Current-deposition matrix of shape ``(M_src, N_in)``.
+    S_I : jax.Array
+        Source cross-spectral density tensor of shape ``(F_freqs, N_in, N_in)``.
+
+    Returns
+    -------
+    dict[str, jax.Array]
+        Contains ``S_phi`` of shape ``(F_freqs, C_obs, C_obs)``, diagonal
+        power spectrum ``P_phi`` of shape ``(C_obs, F_freqs)``, and
+        ``hermitian_rel_err``.
+    """
+    G = jnp.asarray(G_sigma)
+    B_mat = jnp.asarray(B)
+    S = jnp.asarray(S_I)
+    if G.ndim not in (2, 3):
+        raise ValueError(f"G_sigma must be 2D or 3D, got shape {G.shape}")
+    if B_mat.ndim != 2:
+        raise ValueError(f"B must be 2D, got shape {B_mat.shape}")
+    if S.ndim != 3 or S.shape[1] != S.shape[2]:
+        raise ValueError(f"S_I must have shape (F_freqs, N_in, N_in), got {S.shape}")
+    if G.shape[1] != B_mat.shape[0] or B_mat.shape[1] != S.shape[1]:
+        raise ValueError(
+            f"Incompatible shapes: G={G.shape}, B={B_mat.shape}, S_I={S.shape}"
+        )
+    if G.ndim == 3 and G.shape[2] != S.shape[0]:
+        raise ValueError(f"G_sigma frequency axis {G.shape[2]} != S_I {S.shape[0]}")
+
+    _check_finite_eager(G, "G_sigma")
+    _check_finite_eager(B_mat, "B")
+    _check_finite_eager(S, "S_I")
+
+    prec = jax.lax.Precision.HIGHEST
+    out_c_dtype = jnp.result_type(G, B_mat, S, jnp.complex64)
+    G = jnp.asarray(G, dtype=out_c_dtype)
+    B_mat = jnp.asarray(B_mat, dtype=out_c_dtype)
+    S = jnp.asarray(S, dtype=out_c_dtype)
+
+    if G.ndim == 2:
+        A_2d = jnp.einsum("cm,mn->cn", G, B_mat, precision=prec)
+        A = jnp.broadcast_to(A_2d[None, :, :], (S.shape[0], G.shape[0], B_mat.shape[1]))
+    else:
+        A = jnp.einsum("cmf,mn->fcn", G, B_mat, precision=prec)
+
+    AS = jnp.einsum("fcn,fnm->fcm", A, S, precision=prec)
+    S_phi = jnp.einsum("fcm,fdm->fcd", AS, jnp.conj(A), precision=prec)
+    P_phi = jnp.diagonal(S_phi, axis1=1, axis2=2).real.T  # (C_obs, F_freqs)
+
+    S_herm = jnp.swapaxes(jnp.conj(S_phi), 1, 2)
+    eps = jnp.asarray(1e-30, dtype=P_phi.dtype)
+    hermitian_rel_err = jnp.max(jnp.abs(S_phi - S_herm)) / jnp.maximum(jnp.max(jnp.abs(S_phi)), eps)
+
+    return {
+        "S_phi": S_phi,
+        "P_phi": P_phi,
+        "hermitian_rel_err": hermitian_rel_err,
+    }
+
+
 __all__ = [
     "classify_pair_cancellation",
     "decompose_extracellular_power_4comp",
     "decompose_population_pair_cross_spectra",
     "endogenous_cross_covariance_metrics",
+    "spectral_field_observation",
 ]
