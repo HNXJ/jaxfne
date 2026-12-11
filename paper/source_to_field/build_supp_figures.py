@@ -287,7 +287,7 @@ def build_s16_hines_scaling(out_dir: Path) -> tuple[int, list[str]]:
     ax.bar(x + w / 2, w2, width=w, color=BLUE, label="Hines Tree")
     ax.set_xticks(x)
     ax.set_xticklabels([f"C={c}" for c in cs])
-    ax.set_ylabel("GPU Subseq. Time (s)")
+    ax.set_ylabel("GPU Warm Time (s)")
     ax.set_title("HH Multi-Comp GPU Timing (N=16)")
     ax.legend(loc="upper left")
     panel_label(ax, "A")

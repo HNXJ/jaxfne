@@ -10,6 +10,7 @@
 \usepackage{array}
 \usepackage{graphicx}
 \usepackage{listings}
+\usepackage{placeins}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
 \usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
@@ -88,27 +89,7 @@ In Section~6, the 16 two-compartment neurons (\texttt{simulate\_adex2comp\_hdp\_
 \section{Complete Executable Code Listings}
 \label{sec:s_listings}
 
-Listings~\ref{lst:s_hh}--\ref{lst:s_fields} provide the remaining standalone examples referenced in main-text Section~2. All five examples (including main-text Listings~1--2) are distributed in \texttt{paper/source\_to\_field/worked\_examples.py} and verified against \texttt{pip install "jaxfne[opt]==0.5.14"} (base \texttt{jaxfne==0.5.14} suffices for Listings~S1--S3 and \texttt{jax.grad}).
-
-\noindent\begin{minipage}{\textwidth}
-\begin{lstlisting}[caption={Single-neuron Hodgkin--Huxley action potential and sodium-channel blockade (\texttt{I\_ext} in $\mu\mathrm{A/cm}^2$).},label={lst:s_hh}]
-import jax.numpy as jnp
-from jaxfne.emitters_hh import (
-    make_hh_params, simulate_hh)
-
-p = make_hh_params(["E"])
-i_ext = jnp.zeros((1600, 1)).at[200:1000, 0].set(10.0)
-res = simulate_hh(
-    p, n_steps=1600, dt_ms=0.025,
-    I_ext=i_ext, record_v=True)
-
-blk = make_hh_params(
-    ["E"], overrides={"E": {"gNa_mS_cm2": 0.0}})
-res_blk = simulate_hh(
-    blk, n_steps=1600, dt_ms=0.025,
-    I_ext=i_ext, record_v=True)
-\end{lstlisting}
-\end{minipage}
+Listings~\ref{lst:s_dend}--\ref{lst:s_fields} provide the remaining standalone examples referenced in main-text Section~2. All five examples (main-text Listings~1--3 and Supplementary Listings~S1--S2) are distributed in \nolinkurl{paper/source_to_field/worked_examples.py} and verified against \texttt{pip install "jaxfne[opt]==0.5.14"} (base \texttt{jaxfne==0.5.14} suffices for Examples~1--4 and \texttt{jax.grad}).
 
 \noindent\begin{minipage}{\textwidth}
 \begin{lstlisting}[caption={Passive 20-compartment Hines cable and two-compartment AdEx simulation.},label={lst:s_dend}]
@@ -324,7 +305,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS16.pdf}
-\caption{\textbf{Hines $O(NC)$ arithmetic scaling and precision agreement.} \textbf{(A)} Subsequent GPU wall time at $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) versus Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} versus \texttt{float64} Hines agreement across $C\in\{4,8,16,32\}$.}
+\caption{\textbf{Hines $O(NC)$ arithmetic scaling and precision agreement.} \textbf{(A)} Warm GPU wall time at $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) versus Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} versus \texttt{float64} Hines agreement across $C\in\{4,8,16,32\}$.}
 \label{fig:figS16}
 \end{figure}
 
@@ -356,7 +337,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \label{fig:figS20}
 \end{figure}
 
-\clearpage
+\FloatBarrier
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 

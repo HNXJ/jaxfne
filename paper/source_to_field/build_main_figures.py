@@ -82,7 +82,7 @@ def build_fig01(out_dir: Path) -> tuple[int, list[str]]:
         _box(ax, x0, 0.20, 0.142, 0.62, ttl, sub, fc, ec, fs_t=7.1, fs_s=5.8)
         if idx < len(stages) - 1:
             ax.annotate("", xy=(stages[idx + 1][0] - 0.017, 0.51), xytext=(x0 + 0.159, 0.51), arrowprops=kw_arr)
-    ax.set_title("Researcher Modeling Workflow (jaxfne==0.5.14)")
+    ax.set_title("Researcher Modeling Workflow")
     panel_label(ax, "A", x=-0.01, y=1.02)
 
     # B: Coupled source-to-field & ephaptic loop
@@ -128,7 +128,7 @@ def build_fig01(out_dir: Path) -> tuple[int, list[str]]:
 
 def build_fig02(out_dir: Path) -> tuple[int, list[str]]:
     """Fig 2: Cellular Electrophysiology (Worked Example 1)."""
-    fig = plt.figure(figsize=(7.2, 5.2), constrained_layout=True)
+    fig = plt.figure(figsize=(7.2, 4.75), constrained_layout=True)
     gs = fig.add_gridspec(2, 3)
 
     d01 = _load_traces("R01")
@@ -206,7 +206,7 @@ def build_fig02(out_dir: Path) -> tuple[int, list[str]]:
 
 def build_fig03(out_dir: Path) -> tuple[int, list[str]]:
     """Fig 3: Dendritic Integration & Strong Compartmental Coupling (Worked Example 2)."""
-    fig = plt.figure(figsize=(7.2, 5.2), constrained_layout=True)
+    fig = plt.figure(figsize=(7.2, 4.75), constrained_layout=True)
     gs = fig.add_gridspec(2, 3)
 
     d02 = _load_traces("R02")
@@ -895,7 +895,7 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
         ax.text(idx, max(v0, v1) * 1.18, lbl_sp, ha="center", va="bottom", fontsize=6.0, fontweight="bold", color=BLUE)
     ax.set_xticks(x)
     ax.set_xticklabels(names, fontsize=6.2)
-    ax.set_ylabel("Subsequent Runtime (ms)")
+    ax.set_ylabel("Warm Runtime (ms)")
     ax.set_title("Runtime & Speedup", pad=8)
     ax.legend(loc="upper right", fontsize=5.8)
     panel_label(ax, "A")
@@ -909,7 +909,7 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     ax.loglog(ns, t0_p, "o--", color=GRAY, label="Dense lstsq")
     ax.loglog(ns, t2_p, "s-", color=BLUE, label="Telescopic O(N)")
     ax.set_xlabel("Grid Size N")
-    ax.set_ylabel("GPU Subseq. Time (ms)")
+    ax.set_ylabel("GPU Warm Time (ms)")
     ax.set_title("Poisson 1D Scaling")
     ax.legend(loc="upper left", fontsize=6.0)
     panel_label(ax, "B")
@@ -966,8 +966,8 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     cold = [b2[k]["cold_s"] for k in jkeys]
     warm = [b2[k]["warm_med_s"] for k in jkeys]
     xj = np.arange(3)
-    ax.bar(xj - w / 2, cold, width=w, color=GOLD, label="First-call (JIT)")
-    ax.bar(xj + w / 2, warm, width=w, color=BLUE, label="Subsequent")
+    ax.bar(xj - w / 2, cold, width=w, color=GOLD, label="Initial (JIT)")
+    ax.bar(xj + w / 2, warm, width=w, color=BLUE, label="Warm")
     ax.set_yscale("log")
     ax.set_ylim(1e-3, 4.0)
     ax.set_xticks(xj)
