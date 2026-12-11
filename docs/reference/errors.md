@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2809 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2831 raise sites in 126 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -883,6 +883,21 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `duration_ms={...} is not a whole number of dt_ms={...} steps; the kernel would run {...} steps ({...` |
 | `ValueError` | `{...} was not recorded in this run (recorded: {...})` |
 | `ValueError` | `{...}_identity needs a TFNE run: {...}` |
+
+**`jaxfne/analysis/field_spectral.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `{...} must be finite` |
+| `ValueError` | `phi_contrib must have shape (K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps), got ndim={...` |
+| `ValueError` | `phi_contrib dimensions must all be positive, got {...}` |
+| `ValueError` | `K_transfer must have shape (Q_pops, M_cells, C_channels, F_freqs), got ndim={...}` |
+| `ValueError` | `I_spectra must have shape (K_tapers, Q_pops, M_cells, F_freqs), got ndim={...}` |
+| `ValueError` | `K_transfer shape {...} incompatible with I_spectra shape {...}` |
+| `ValueError` | `Input dimensions must be positive, got K={...}, I={...}` |
+| `ValueError` | `polarity must have shape ({...},), got {...}` |
+| `ValueError` | `I_spectra must have shape (K_tapers, M_cells, F_freqs), got ndim={...}` |
+| `ValueError` | `I_spectra requires K_tapers >= 1, M_cells >= 2, F_freqs >= 1; got {...}` |
 
 **`jaxfne/analysis/granger.py`**
 
@@ -1862,6 +1877,23 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `execution_form must be 'fused' or 'materialized', got {...}` |
+
+**`jaxfne/fields/ephaptic.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `{...} must be finite and strictly positive` |
+| `ValueError` | `{...} must be finite` |
+| `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
+| `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
+| `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\|={...} > tol={...}` |
+| `ValueError` | `source_z_um must be 1D non-empty, got shape {...}` |
+| `ValueError` | `source_radius_um shape {...} must match source_z_um shape {...}` |
+| `ValueError` | `obs_slabs_um must have shape (K_obs, 2), got {...}` |
+| `ValueError` | `field_op must be 2D (K_obs, M_src), got shape {...}` |
+| `ValueError` | `obs_index and gL_nS must be 1D with matching length, got {...} vs {...}` |
+| `ValueError` | `k_eph_mm shape {...} must match gL_nS shape {...}` |
+| `ValueError` | `local_mask shape {...} must match C shape {...}` |
 
 **`jaxfne/fields/hagen2016_cells.py`**
 

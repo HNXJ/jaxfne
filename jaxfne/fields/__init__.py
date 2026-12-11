@@ -104,6 +104,13 @@ from .kernel_lfp import (
     synapse_kernel,
     synapse_weights_in_depth_range,
 )
+from .ephaptic import (
+    disc_on_axis_potential_v,
+    kirchhoff_planar_source_matrix,
+    planar_ephaptic_coupling_matrix,
+    planar_ephaptic_field_operator,
+    slab_mean_axial_field_mv_per_mm,
+)
 
 __all__ = [
     "FieldOutput",
@@ -182,4 +189,9 @@ __all__ = [
     "profile_cell",
     "synapse_kernel",
     "synapse_weights_in_depth_range",
+    "disc_on_axis_potential_v",
+    "kirchhoff_planar_source_matrix",
+    "planar_ephaptic_coupling_matrix",
+    "planar_ephaptic_field_operator",
+    "slab_mean_axial_field_mv_per_mm",
 ]
