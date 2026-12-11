@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2807 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2809 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2021,10 +2021,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `{...} must be finite and strictly positive (> 0)` |
 | `ValueError` | `precision must be 'float32' or 'float64', got {...}` |
 | `ValueError` | `boundary must be 'mean_zero_neumann' (the only supported boundary), got {...}` |
 | `ValueError` | `gauge must be 'mean_zero' (the only supported gauge), got {...}` |
 | `ValueError` | `experimental_poisson_1d(precision='float64') requires x64 to already be enabled -- call jax.config.u` |
+| `ValueError` | `sources must be finite` |
 | `ValueError` | `conductivity array must have shape (N-1,)={...}, got {...}` |
 | `ValueError` | `experimental_poisson_1d_from_neuron_table requires every neuron_table row to have a numeric 'z' -- g` |
 | `ValueError` | `sources length {...} must match neuron_table length {...}` |
