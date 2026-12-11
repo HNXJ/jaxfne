@@ -78,6 +78,12 @@ from .spectral import (
     ref42_phase_delay,
     pairwise_phase_consistency,
 )
+from .field_spectral import (
+    classify_pair_cancellation,
+    decompose_extracellular_power_4comp,
+    decompose_population_pair_cross_spectra,
+    endogenous_cross_covariance_metrics,
+)
 
 __all__ = [
     "mean_pairwise_spike_correlation",
@@ -112,4 +118,8 @@ __all__ = [
     "ref42_lfp",
     "ref42_phase_delay",
     "pairwise_phase_consistency",
+    "classify_pair_cancellation",
+    "decompose_extracellular_power_4comp",
+    "decompose_population_pair_cross_spectra",
+    "endogenous_cross_covariance_metrics",
 ]
