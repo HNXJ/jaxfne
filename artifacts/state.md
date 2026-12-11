@@ -1,8 +1,8 @@
 # state
 
-Stamp: jaxfne@dev@db5eb093 (`v0.5.14` **PUBLISHED & CLOSED** `2026-12-10` — `broad` `9,077` + `11/11` lanes (`9,637` total), `release_ci.yml` `7/7` (`48602789943`), tag `v0.5.14` (`8d9033c3`), `main` `c4d6806f` (PR #142), PyPI `0.5.14` SHA-256 & fresh-venv verified; receipt `artifacts/release/v0_5_14_release_receipt.json`; D2 arXiv preprint Option B researcher-facing pass against `jaxfne==0.5.14`; holds on `G-0`/Paper #4/Phase C/arXiv upload preserved) · 2026-12-11
-Version: 0.5.14
-Target milestone: D2 DynaSim-style preprint reconstruction against `jaxfne==0.5.14` (`v0.5.14` published at `b56f38f9` / PyPI / GitHub Release)
+Stamp: jaxfne@dev (`v0.5.15` **RC QUALIFIED** `2026-12-11` — `broad` `9,116 passed, 55 skipped, 0 failed` + `11/11` lanes (`560 passed, 14 skipped`), `examples` PASS, live GPU `61 passed`, `wheel-smoke` PASS, clean-checkout `32/32` figs + LaTeX PASS, independent scientific referee `ACCEPT` on `F-01`–`F-07`; `v0.5.15` decision packet `artifacts/release/v0_5_15_owner_decision_packet.md`; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv upload remain HELD; `v0.5.14` published `c4d6806f` preserved) · 2026-12-11
+Version: 0.5.15
+Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_12_release_receipt.json`, `artifacts/programme/design/plans/v0513/campaign_0513_plan.md`.
 
@@ -60,11 +60,11 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-FIG05`, `O-ARXIV`); release receipt: `artifacts/release/v0_5_14_release_receipt.json`.
+Queue: `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`); release receipts: `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_15_owner_decision_packet.md`.
 
 ## Next
 
-1. **Active campaign (`2026-12-11`, `posture: active`):** Post-v0.5.14 arXiv Preprint (*"JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation"*). Preserved holds: external arXiv submission, `G-0` manuscript freeze (including pre-existing Cycle 2 `replications.json` SHA mismatch), Paper #4, Phase C / Ca2+ / bAP, `main`, and held `jomission` simulations.
+1. **Active posture (`2026-12-11`, `posture: active`):** `v0.5.15` (`F-01`–`F-07` closure + hardened 1D Poisson contract + clean-checkout Source-to-Field baseline) is qualified on `dev` awaiting owner Stage B authorization (`O-V0515`). Subsequent post-`0.5.15` scientific primitives (signed extracellular power, population cross-spectral/covariance analysis, thin-disc/slab ephaptic operators, active dendritic Ca²⁺/bAP) develop on isolated feature branches without mutating `paper/source_to_field/`. Preserved holds: `v0.5.15` tag/`main`/PyPI, external arXiv submission + `100/100` declaration, `G-0` manuscript freeze, Paper #4, Phase C, and held `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
