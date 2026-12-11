@@ -23,7 +23,7 @@ spikes, population activity, and field proxies $\rightarrow$ data comparison,
 uncertainty, and residual structure $\rightarrow$ constrained mechanistic
 revision. JaxFNE is a simulation and modeling substrate: it does not
 independently validate an empirical hypothesis or operate as an autonomous
-research agent, and downstream scientific projects (such as `Jomission`) are
+research agent, and downstream scientific projects (such as `JaxFNE-Research`, formerly `Jomission`) are
 external to the package.
 
 **Workflow:** change biology → change dynamics → simulate → measure

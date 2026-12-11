@@ -64,7 +64,7 @@ Queue: `open_stack.md` (`O-FIG05`, `O-ARXIV`); release receipt: `artifacts/relea
 
 ## Next
 
-1. **Active campaign (`2026-12-11`, `posture: active`):** Post-v0.5.14 arXiv Preprint (*"JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation"*). Preserved holds: external arXiv submission, `G-0` manuscript freeze (including pre-existing Cycle 2 `replications.json` SHA mismatch), Paper #4, Phase C / Ca2+ / bAP, `main`, and held `jomission` simulations.
+1. **Active campaign (`2026-12-11`, `posture: active`):** Post-v0.5.14 arXiv Preprint (*"JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation"*). Preserved holds: external arXiv submission, `G-0` manuscript freeze (including pre-existing Cycle 2 `replications.json` SHA mismatch), Paper #4, Phase C / Ca2+ / bAP, `main`, and held `jaxfne-research` (formerly `jomission`) simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
