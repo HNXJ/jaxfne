@@ -279,7 +279,7 @@ def build_fig03(out_dir: Path) -> tuple[int, list[str]]:
     for b, val in zip(bars, reductions):
         ax.text(b.get_x() + b.get_width() / 2, val * 1.22, f"{val:,}x", ha="center", va="bottom", fontsize=6.5, fontweight="bold")
     ax.set_ylabel("float32 Error Reduction")
-    ax.set_title("Stiff Axial Conditioning")
+    ax.set_title("Strong-Coupling Accuracy")
     panel_label(ax, "E")
 
     return save_fig(fig, out_dir / "fig03.pdf")
@@ -792,7 +792,7 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_yscale("log")
     ax.set_ylim(1e-11, 1e-4)
     ax.set_ylabel("AD vs FD Rel. Error")
-    ax.set_title("Hines Tree (C=16) AD Parity")
+    ax.set_title("Hines Tree (C=16) AD Agreement")
     panel_label(ax, "B")
 
     # C: Live Model.tune() Optax Adam Trajectory (with rate_targets)
@@ -875,7 +875,7 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
         ax.text(idx, max(v0, v1) * 1.18, lbl_sp, ha="center", va="bottom", fontsize=6.0, fontweight="bold", color=BLUE)
     ax.set_xticks(x)
     ax.set_xticklabels(names, fontsize=6.2)
-    ax.set_ylabel("Warm Runtime (ms)")
+    ax.set_ylabel("Subsequent Runtime (ms)")
     ax.set_title("Absolute Runtime & Speedup")
     ax.legend(loc="upper right", fontsize=5.8)
     panel_label(ax, "A")
@@ -889,7 +889,7 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     ax.loglog(ns, t0_p, "o--", color=GRAY, label="Dense lstsq")
     ax.loglog(ns, t2_p, "s-", color=BLUE, label="Telescopic O(N)")
     ax.set_xlabel("Grid Size N")
-    ax.set_ylabel("GPU Warm Time (ms)")
+    ax.set_ylabel("GPU Subseq. Time (ms)")
     ax.set_title("Poisson 1D Scaling")
     ax.legend(loc="upper left", fontsize=6.0)
     panel_label(ax, "B")
@@ -946,14 +946,14 @@ def build_fig11(out_dir: Path) -> tuple[int, list[str]]:
     cold = [b2[k]["cold_s"] for k in jkeys]
     warm = [b2[k]["warm_med_s"] for k in jkeys]
     xj = np.arange(3)
-    ax.bar(xj - w / 2, cold, width=w, color=GOLD, label="Cold (JIT)")
-    ax.bar(xj + w / 2, warm, width=w, color=BLUE, label="Warm")
+    ax.bar(xj - w / 2, cold, width=w, color=GOLD, label="First-call (JIT)")
+    ax.bar(xj + w / 2, warm, width=w, color=BLUE, label="Subsequent")
     ax.set_yscale("log")
     ax.set_ylim(1e-3, 4.0)
     ax.set_xticks(xj)
     ax.set_xticklabels(jlbl, fontsize=6.3)
     ax.set_ylabel("Latency (s)")
-    ax.set_title("Cold vs Warm Latency")
+    ax.set_title("Compilation vs Execution")
     ax.legend(loc="upper right", fontsize=5.8)
     panel_label(ax, "F")
 
@@ -999,7 +999,7 @@ def build_fig12(out_dir: Path) -> tuple[int, list[str]]:
     ax = axes[0, 1]
     style_ax(ax, grid=True)
     z_mm = np.asarray(prof["z_mm"], dtype=float)
-    ax.plot(np.asarray(prof["phi_true_depth"], dtype=float) * 1e3, z_mm, "o-", color=BLUE, ms=2.4, lw=1.4, label=r"Closed-loop ($\alpha^*$)")
+    ax.plot(np.asarray(prof["phi_true_depth"], dtype=float) * 1e3, z_mm, "o-", color=BLUE, ms=2.4, lw=1.4, label=r"Ephaptic ($\alpha^*$)")
     ax.plot(np.asarray(prof["phi_noeph_depth"], dtype=float) * 1e3, z_mm, "--", color=ORANGE, lw=1.2, label=r"No eph. ($\alpha=0$)")
     ax.plot(np.asarray(prof["phi_isopot_depth"], dtype=float) * 1e3, z_mm, ":", color=PURPLE, lw=1.3, label=r"Isopot. ($10^4$ nS)")
     ax.plot(np.asarray(prof["phi_decoupled_depth"], dtype=float) * 1e3, z_mm, "-", color=GRAY, lw=1.0, label=r"Decoupled ($g_c=0$)")
@@ -1039,7 +1039,7 @@ def build_fig12(out_dir: Path) -> tuple[int, list[str]]:
     ax.set_xticklabels(plabels, fontsize=7.0)
     ax.set_ylim(1e-12, 1e-5)
     ax.set_ylabel("AD vs FD Rel. Error")
-    ax.set_title("Coupled AD vs FD Parity", pad=7)
+    ax.set_title("AD vs FD Gradient Agreement", pad=7)
     ax.legend(loc="upper left", fontsize=5.6)
     panel_label(ax, "D", x=-0.16, y=1.06)
 

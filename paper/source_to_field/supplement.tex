@@ -24,7 +24,7 @@
 \renewcommand{\floatpagefraction}{0.82}
 
 \title{\textbf{Supplementary Information: JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation}}
-\author{Hamed Nejat\\ \small \url{https://github.com/HNXJ/jaxfne} \quad $\cdot$ \quad PyPI: \texttt{jaxfne==0.5.14} \quad $\cdot$ \quad DOI: \texttt{10.5281/zenodo.21448155}}
+\author{Hamed Nejat\\ \small \url{https://github.com/HNXJ/jaxfne} \quad $\cdot$ \quad Software release: \texttt{jaxfne==0.5.14} (DOI: \texttt{10.5281/zenodo.21448155})}
 \date{December 2026 \quad (arXiv Preprint)}
 
 \begin{document}
@@ -38,27 +38,27 @@ Consider the 1D laminar electrostatic equation $-\partial_z \bigl(\sigma(z)\,\pa
 \begin{equation}
 \frac{J_{i+1/2}-J_{i-1/2}}{\Delta z} = +s_i, \qquad J_{i+1/2} = -\sigma_{i+1/2}\frac{\phi_{i+1}-\phi_i}{\Delta z}.
 \end{equation}
-Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To detect unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and checks $\|A\phi - b\|_2 < 10^{-3}$ alongside the dimensionless relative residual $\|A\phi - b\|_2/\|b\|_2$ (defined as $0.0$ for zero-source inputs) and the physical Neumann compatibility residual $|\sum_i s_i|\,\Delta z$, returning \texttt{convergence\_status="failed"} when monopole imbalance exceeds the threshold. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
+Since $J_{-1/2}=0$ at the left Neumann boundary, prefix summation yields the exact discrete face fluxes $J_{i+1/2} = +\Delta z \sum_{k=0}^{i} s_k$ in $O(N)$ work (solving the discrete system to machine precision, distinct from the $O(\Delta z^2)$ continuous-PDE discretization error). To detect unbalanced monopoles, the solver projects $b=-s$ onto $1^\perp$ ($b_\perp = b - \bar{b}$) and gates \texttt{convergence\_status} on $\|A\phi - b\|_2 < 10^{-3}$ (a scale-dependent threshold in the units of the input source density $s$), while reporting the dimensionless relative residual $\|A\phi - b\|_2/\|b\|_2$ (defined as $0.0$ for zero-source inputs) and the physical Neumann compatibility residual $|\sum_i s_i|\,\Delta z$ alongside it as diagnostics, returning \texttt{convergence\_status="failed"} when the residual exceeds tolerance. Potentials follow by cumulative summation $\phi_{i+1} = \phi_i - (\Delta z/\sigma_{i+1/2})J_{i+1/2}$ from $\phi_0=0$, followed by zero-mean gauge subtraction $\phi \leftarrow \phi - \bar{\phi}$.
 
-\subsection{Exact $O(NC)$ Hines Branched-Tree Elimination}
-For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via Hines elimination \cite{hines1984}, where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
+\subsection{Hines Branched-Tree Elimination ($O(NC)$ Arithmetic Complexity)}
+For a dendritic tree of $C$ compartments with parent map $p(c)\in\{-1,0,\dots,C-1\}$, backward-Euler membrane integration yields a tridiagonal-tree system $A V^{n+1} = b$ solved via Hines elimination \cite{hines1984} with $O(NC)$ arithmetic complexity (distinct from measured GPU wall-time scaling at small $C\le 32$, Fig.~\ref{fig:figS16}), where area-normalized off-diagonal couplings $A_{c,p}, A_{p,c}$ exist only between $(c, p(c))$. Ordering compartments by topological depth $d(c)$ allows same-depth elimination where multiple siblings sharing a parent accumulate their Schur-complement updates via associative scatter-add (\texttt{.at[:, ps\_d].add(...)}) without write races:
 \begin{equation}
 \tilde{A}_{p,p} \leftarrow \tilde{A}_{p,p} - \frac{A_{p,c}\,A_{c,p}}{\tilde{A}_{c,c}}, \qquad \tilde{b}_p \leftarrow \tilde{b}_p - \frac{A_{p,c}}{\tilde{A}_{c,c}} \tilde{b}_c,
 \end{equation}
 followed by root-to-leaf back-substitution $V_c = (\tilde{b}_c - A_{c,p} V_p)/\tilde{A}_{c,c}$. For \texttt{max\_depth <= 16}, level-synchronous sweeps unroll cleanly in XLA; for deeper trees, \texttt{jax.lax.scan} keeps compilation size $O(1)$.
 
-\subsection{Cancellation-Free Stiff-Coupling Axial Current}
+\subsection{Cancellation-Free Axial Current Under Strong Coupling}
 In two-compartment AdEx (\texttt{emitters\_adex2comp}), direct evaluation of $I_{\mathrm{ax}} = g_c (V_s - V_d)$ suffers severe floating-point cancellation when $g_c \gg g_L$ drives $V_s - V_d \to 0$ in \texttt{float32}. Solving the $2\times 2$ coupled linear step analytically for $\Delta V = V_s^{n+1} - V_d^{n+1}$ before summing with $V_d^{n+1}$ isolates the exact difference term without subtracting two nearly equal post-step potentials, reducing \texttt{float32}-vs-\texttt{float64} axial-current error by $4{,}727\times$ (active), $16{,}104\times$ (refractory), and $411\times$ (spike).
 
 \subsection{Piecewise Numerically Continuous $x/(e^x-1)$}
-For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD-vs-FD error $1.84\times 10^{-15}$).
+For Hodgkin--Huxley rate constants, $\psi(x) = x/(e^x - 1)$ is evaluated via a 12th-order Horner Bernoulli Taylor series for $|x| < 0.25$, exact \texttt{x / jnp.expm1(x)} on $0.25\le |x|\le 38.0$ (and $x<-38.0$), and $x e^{-x}$ for $x>38.0$, achieving numerical continuity across switching boundaries within measured jump bounds ($\le 1.09\times 10^{-7}$ in \texttt{float32}, $\le 4.44\times 10^{-16}$ in \texttt{float64}; AD vs.\ finite-difference error $1.84\times 10^{-15}$).
 
-\subsection{Whitened Sensitivity, Fisher Information, and Rank Deficiency}
-For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta = \log \theta \in \mathbb{R}^p$, the noise-whitened local sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
+\subsection{Whitened Sensitivity, Fisher Information, and Identifiability}
+For noisy extracellular observations $y = \mathcal{H}(z_\theta, \phi_\theta) + \epsilon$ with $\epsilon \sim \mathcal{N}(0, \sigma_\epsilon^2 I)$ and dimensionless log-parameters $\eta_i = \log(\theta_i / \theta_{i,\mathrm{ref}}) \in \mathbb{R}^p$ (with unit reference scales $\theta_{i,\mathrm{ref}}=1$ in the stated physical units), the noise-whitened local sensitivity matrix $J_w = \sigma_\epsilon^{-1}\partial y/\partial \eta$ yields the Fisher information matrix $\mathcal{I} = J_w^\top J_w$. If $J_w = U \Sigma V^\top$ has singular values $\sigma_1 \ge \dots \ge \sigma_p \ge 0$, then whenever $\sigma_p > 0$ (full column rank),
 \begin{equation}
 \kappa_2(\mathcal{I}) = \frac{\sigma_1^2}{\sigma_p^2} = \kappa_2(J_w)^2,
 \end{equation}
-so $\kappa_2(\mathcal{I})$ and $\kappa_2(J_w)$ are algebraically dependent rather than independent metrics (and depend on the log-parameterization $\eta = \log\theta$, whereas $\operatorname{rank}(J_w)$ and $\dim\ker(J_w)$ are diffeomorphism-invariant). We distinguish structural local unidentifiability ($\sigma_p = 0$, $\mathcal{I}$ singular) from practical local non-identifiability ($\sigma_p > 0$ yet $\sigma_p^{-1}$ exceeds tolerable finite-SNR uncertainty, as in Protocol~1) and from global uniqueness (unassessed). In the closed-loop model, exact $(s,\sigma) \mapsto (cs, c\sigma)$ linearity holds in $\mathcal{L}_\sigma\phi=s$ regardless of $\alpha$, while $(I_{\mathrm{drive}},\sigma_0)$ scaling is weakly perturbed in both feedforward ($\alpha=0$, 4-parameter sub-Jacobian) and closed-loop ($\alpha>0$) regimes by AdEx's $I_{\exp}(V_s)$. Reporting the full singular spectrum $\sigma_k(J_w)$ and right singular vectors $v_k$ exposes both exact nullspaces and weak-coupling near-degeneracies.
+so $\kappa_2(\mathcal{I})$ and $\kappa_2(J_w)$ are algebraically dependent rather than independent metrics (and depend on the parameterization $\eta$, whereas $\operatorname{rank}(J_w)$ and $\dim\ker(J_w)$ are invariant under smooth, locally invertible parameter transformations). We distinguish five properties: (i) \emph{first-order local rank deficiency} ($\sigma_p = 0$, $\mathcal{I}$ singular; for nonlinear maps such as $y=\theta^3$ at $\theta=0$, local rank deficiency does not universally establish structural non-identifiability); (ii) \emph{regular local identifiability} ($\sigma_p > 0$ under local smoothness); (iii) \emph{structural non-identifiability} (exact model symmetry, such as $(s,\sigma)\mapsto(cs,c\sigma)$ in $\mathcal{L}_\sigma\phi=s$, distinct from numerical sensitivity of the full neuronal model); (iv) \emph{practical non-identifiability} (excessive uncertainty under finite-SNR observations, where $\sigma_p^{-1}$ gives the largest local linearized standard-error direction under the stated Gaussian noise model, as in Protocol~1); and (v) \emph{global identifiability} (global injectivity, unassessed). In the circuit with phenomenological voltage-driven ephaptic coupling ($\Delta I_{\mathrm{eph},i} = \alpha C_s \sum_j M_{ij}(V_{s,j}-V_{\mathrm{rest}})$), exact $(s,\sigma)$ linearity holds in $\mathcal{L}_\sigma\phi=s$ regardless of $\alpha$, while $(I_{\mathrm{drive}},\sigma_0)$ scaling is weakly perturbed in both $\alpha=0$ (4-parameter sub-Jacobian) and $\alpha>0$ regimes by AdEx's $I_{\exp}(V_s)$. Reporting the full singular spectrum $\sigma_k(J_w)$ and right singular vectors $v_k$ exposes both exact nullspaces and weak-coupling near-degeneracies.
 
 \section{Reference Model Validation Summary}
 \label{sec:s_validation}
@@ -95,7 +95,7 @@ ID & Reference Model & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \section{Supplementary Figures (S1--S20)}
 \label{sec:s_figs}
 
-Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation results (target phenomena, controls, and convergence or multi-seed stability) for reference models \texttt{R01}--\texttt{R13}. Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device parity, \texttt{VmHWM} memory, AD parity, and the 5-seed closed-loop inverse recovery analysis.
+Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation results (target phenomena, controls, and convergence or multi-seed stability) for reference models \texttt{R01}--\texttt{R13}. Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device agreement, peak resident host memory (\texttt{VmHWM}), AD vs.\ finite-difference agreement, and the 5-seed inverse recovery analysis.
 
 \begin{figure}[h]
 \centering
@@ -191,7 +191,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS14.pdf}
-\caption{\textbf{Stiff-coupling axial-current conditioning.} \textbf{(A)} Float32 error reduction ($4{,}727\times$ active, $16{,}104\times$ refractory, $411\times$ spike). \textbf{(B)} Explicit separation of \texttt{I\_ax\_solved\_pA} and \texttt{I\_ax\_active\_pA}.}
+\caption{\textbf{Axial-current conditioning under strong compartmental coupling.} \textbf{(A)} Float32 error reduction ($4{,}727\times$ active, $16{,}104\times$ refractory, $411\times$ spike). \textbf{(B)} Explicit separation of \texttt{I\_ax\_solved\_pA} and \texttt{I\_ax\_active\_pA}.}
 \label{fig:figS14}
 \end{figure}
 
@@ -205,35 +205,35 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS16.pdf}
-\caption{\textbf{Hines $O(NC)$ tree scaling and precision stability.} \textbf{(A)} GPU warm wall time at $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) versus Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} versus \texttt{float64} Hines parity across $C\in\{4,8,16,32\}$.}
+\caption{\textbf{Hines $O(NC)$ arithmetic scaling and precision agreement.} \textbf{(A)} Subsequent GPU wall time at $N=16, C\in\{8,32\}$ showing dense batched \texttt{linalg.solve} ($0.22$\,s) versus Hines ($0.31$--$0.37$\,s). \textbf{(B)} \texttt{float32} versus \texttt{float64} Hines agreement across $C\in\{4,8,16,32\}$.}
 \label{fig:figS16}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS17.pdf}
-\caption{\textbf{Cross-device CPU versus GPU parity.} \textbf{(A)} Laminar CSD projection parity across CPU and RTX A4000 GPU. \textbf{(B)} Pointwise \texttt{experimental\_poisson\_1d} $|\phi_{\mathrm{GPU}}-\phi_{\mathrm{CPU}}|$ difference.}
+\caption{\textbf{Cross-device CPU versus GPU agreement.} \textbf{(A)} Laminar CSD projection agreement across CPU and RTX A4000 GPU. \textbf{(B)} Pointwise \texttt{experimental\_poisson\_1d} $|\phi_{\mathrm{GPU}}-\phi_{\mathrm{CPU}}|$ difference.}
 \label{fig:figS17}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS18.pdf}
-\caption{\textbf{Isolated-process \texttt{VmHWM} peak memory and analytical buffer scaling.} \textbf{(A)} CPU versus GPU host \texttt{VmHWM} across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Analytical \texttt{float32} trace-buffer size scaling with recording stride.}
+\caption{\textbf{Peak resident host memory (\texttt{VmHWM}) and analytical buffer scaling.} \textbf{(A)} CPU versus GPU peak resident host memory across spikes-only, streaming, and full voltage recording (4,000 neurons). \textbf{(B)} Analytical \texttt{float32} trace-buffer size scaling with recording stride.}
 \label{fig:figS18}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS19.pdf}
-\caption{\textbf{End-to-end AD versus central finite-difference parity on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
+\caption{\textbf{End-to-end AD versus central finite-difference agreement on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
 \label{fig:figS19}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{figS20.pdf}
-\caption{\textbf{Multi-seed closed-loop parameter recovery and near-nullspace alignment.} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$, perturbed initialization $\sigma_{0,\mathrm{init}}=0.45$\,S/m) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the 4-parameter feedforward limit ($\alpha=0$ fixed), closed-loop Protocol~1, and calibrated Protocol~2, showing alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}
+\caption{\textbf{Multi-seed parameter recovery and near-nullspace alignment (phenomenological ephaptic circuit).} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$, perturbed initialization $\sigma_{0,\mathrm{init}}=0.45$\,S/m) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the 4-parameter feedforward limit ($\alpha=0$ fixed), phenomenological ephaptic Protocol~1, and calibrated Protocol~2, showing alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}
 \label{fig:figS20}
 \end{figure}
 
