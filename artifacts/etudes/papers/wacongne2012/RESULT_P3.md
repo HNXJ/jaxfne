@@ -31,8 +31,31 @@
 
 ---
 
-## 3. Backend Receipts & Reproducibility
+## 3. Mechanistic Diagnostics (`D1–D5`, Frozen Baseline, `4502.2 s`)
+
+Targeted interventions under the frozen `WacongneConfig` (no per-paradigm retuning) resolve all five mechanistic questions ([Atlas Fig.](results/atlas/atlas_supp_mechanistic_diagnostics.pdf)):
+
+| Diagnostic | Question & Intervention | Quantitative Outcome | Mechanistic Conclusion |
+|---|---|---|---|
+| **D1 Scaling identifiability** | Iso-product ridge `dp*ca = 17.5` + off-product `(6.0, 3.5)`, `(5.0, 4.2)` (`n=3`) | `J_learn` $\kappa = 33.95$; `J_joint` (`[P_NMDA_peak, W_MA->PB]`) $\kappa = 7.08$ (`P_NMDA`: `0.935 -> 4.216 -> 7.900`) | Learning alone is collinear; `P_NMDA` uniquely identifies `nmda_dp_scale` |
+| **D2 Physiological $\mathrm{Mg}^{2+}$** | Active-state `g_NMDA` compensation `k_comp = 4.265` (`M2`), `20.365` (`M3`) (`n=3`) | `M2`: Fig. 7 `d=3.70, p=0.0235`, expr `103.6%`, learn `-83.5%`, oddball `d=3.80`; `M3`: Fig. 7 `d=3.07, p=0.0336`, oddball `d=0.58` | Double dissociation survives realistic `1 mM` $\mathrm{Mg}^{2+}$ with `g_NMDA` scaling |
+| **D3 `540`-neuron delay line** | Extend `n_mem_groups = 135` (`540` E, `501.0 ms` at `g532`, `rest_spk = 0.0`, `n=5`) | `W_AA` `400 ms` peak `0.1155` vs trough `0.0` (`d=4.70, p=4.64e-4`); `W_BA` `0.1548` vs `0.00034` (`d=3.25, p=1.91e-3`) | Missing `400 ms` peak was solely due to `360 ms` delay-line truncation |
+| **D4 Fig. 9 reversal** | `arm0` (`noPl, zero_W`) through `arm5` (`pretrain600+120`) (`n=5`) | `arm0` already `AA < AB` (`-2.108 Hz, d=-2.01, p=0.0109`; `D_GABA` `+0.545`); `arm4` (`600p`): `-1.374 Hz, p=0.020`; `arm5`: `-0.976 Hz, p=0.113` | Residual same-column `Inh(A)->D(A)` GABA + `u` adaptation drives reversal |
+| **D5 Generalization** | Untrained SOAs (`100–400 ms`), `AAB` triplet, `P(B\|A) in {0.2, 0.5, 0.8}` (`n=3`) | `G1`: stage `110..334` (`slope=1.106, R^2=0.999`), fails at `400 ms` (`W=0.0033`); `G2`: `AAA>AAB` `d=4.84, p=0.0139`, omit `d=0.76, p=0.319`; `G3`: `W_pk = 0.000 -> 0.058 -> 0.221` | Temporal-basis STDP generalizes across SOAs (`<=300 ms`) & `P(B\|A)` without retuning |
+
+---
+
+## 4. Priority 6 — Transferable Mechanisms for JaxFNE-Research / Omission
+
+1. **Learning–expression synaptic separation:** NMDA drives associative STDP acquisition (`M -> P`), while AMPA expresses predictive cancellation (`P -> Inh -> D`); blocking NMDA during testing spares omission (`107.2%`) while abolishing oddball `P` NMDA (`-89.7%`).
+2. **Delay-line temporal horizon:** A `100`-group synfire chain supports predictive timing up to `~300–350 ms` (`R^2 = 0.999`) and fails sharply at `400 ms`; modeling multi-interval `400 ms+` omission paradigms requires `n_mem_groups >= 135`.
+3. **Adaptation–prediction competition (Fig. 9 diagnostic):** Post-stimulus `Inh -> D` GABA (`+0.545`) and spike-frequency adaptation bias repeated stimuli (`AA < AB`) unless predictive `M -> P -> Inh -> D` weights exceed the local adaptation floor.
+
+---
+
+## 5. Backend Receipts & Reproducibility
 
 - **Equation audit & calibration:** [CALIBRATION.md](CALIBRATION.md) · **Spec:** [PORT_SPEC.md](PORT_SPEC.md) · **Source:** [SOURCE_P1.md](SOURCE_P1.md)
-- **Receipts JSON:** [results/wacongne2012_receipts.json](results/wacongne2012_receipts.json) (`470,238` bytes)
+- **Receipts JSON:** [results/wacongne2012_receipts.json](results/wacongne2012_receipts.json) (`470,238` bytes) · **Diagnostics JSON:** [results/wacongne2012_mechanistic_diagnostics.json](results/wacongne2012_mechanistic_diagnostics.json) (`53,680` bytes)
+- **Diagnostics Atlas:** [results/atlas/atlas_supp_mechanistic_diagnostics.pdf](results/atlas/atlas_supp_mechanistic_diagnostics.pdf)
 - **Implementation & suite:** [wacongne2012_api.py](wacongne2012_api.py), [run_wacongne2012_suite.py](run_wacongne2012_suite.py), [test_wacongne2012_api.py](test_wacongne2012_api.py)

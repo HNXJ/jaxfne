@@ -190,3 +190,28 @@ def test_vmap_batch_determinism_and_fig8_duration_contrast():
 
     f8 = run_fig8_duration_and_irregularity_study(cfg, n_seeds=1, n_trials=40)
     assert f8["stats_ident150_late_omit_PB_ampa"]["mean_a"] > f8["stats_ident150_late_omit_PB_ampa"]["mean_b"]
+
+
+def test_extended_delay_line_135_groups():
+    cfg = WacongneConfig(dt_ms=0.5, n_mem_groups=135)
+    net = build_network(cfg, seed=0)
+    assert net["W_AMPA"].shape == (1670, 1670)
+    assert net["M_P_mask"].shape == (1080, 80)
+    sched = make_tone_schedule(200, cfg.dt_ms, [(50.0, "A")], cfg.tone_amp, cfg.tone_dur_ms)
+    res = simulate_protocol(cfg, net, sched, plasticity_on=True, seed=0)
+    assert res["W_MP_final"].shape == (1080, 80)
+    assert np.all(np.isfinite(res["W_MP_final"]))
+    assert np.all(np.isfinite(res["I_NMDA_P_A"]))
+
+
+def test_fig9_zero_w_no_plasticity_arm():
+    from artifacts.etudes.papers.wacongne2012.wacongne2012_api import run_fig9_prediction_vs_habituation_study
+
+    cfg = WacongneConfig(dt_ms=0.5)
+    out = run_fig9_prediction_vs_habituation_study(
+        cfg, n_seeds=1, n_pairs=30, plasticity_on=False, zero_w_mp=True
+    )
+    assert out["W_MA_PB_win_mean"] == 0.0
+    assert out["W_MA_PA_win_mean"] == 0.0
+    assert "stats_AA_vs_AB_D_gaba" in out
+    assert np.isfinite(out["stats_AA_vs_AB_D_rate"]["mean_diff"])

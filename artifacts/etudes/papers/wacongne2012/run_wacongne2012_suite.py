@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -24,6 +25,11 @@ from artifacts.etudes.papers.wacongne2012.wacongne2012_api import (
     WacongneConfig,
     run_ablations_study,
     run_c2_weber_delay_line_control,
+    run_diag1_scaling_identifiability,
+    run_diag2_physiological_mg_qualification,
+    run_diag3_delay_line_secondary_peak,
+    run_diag4_fig9_reversal_dissection,
+    run_diag5_generalization,
     run_fig2_fig4_oddball_study,
     run_fig3_oddball_snapshot,
     run_fig5_alternating_study,
@@ -521,5 +527,166 @@ def main() -> None:
     print(f"Completed full suite in {receipts['elapsed_s']:.1f}s; receipts={rec_path.stat().st_size} bytes", flush=True)
 
 
+def _plot_supp_mechanistic_diagnostics(atlas_dir: Path, diag: dict[str, Any]) -> None:
+    """Plot 6-panel mechanistic diagnostic figure (D1-D5)."""
+    fig, axes = plt.subplots(2, 3, figsize=(13.5, 8.2))
+    fig.suptitle(
+        "Wacongne et al. (2012) — Mechanistic Diagnostics D1–D5 (Frozen Baseline)",
+        fontsize=12,
+        fontweight="bold",
+        y=0.98,
+    )
+
+    # Panel A: D1 iso-product scaling identifiability
+    ax = axes[0, 0]
+    d1_rows = diag["d1_scaling_identifiability"]["iso_product_rows"]
+    dps = [r["nmda_dp_scale"] for r in d1_rows]
+    p_nmda = [r["P_NMDA_peak_10pct"] for r in d1_rows]
+    w_pb = [r["ctrl_w_ma_pb_mean"] * 10.0 for r in d1_rows]
+    ax.plot(dps, p_nmda, "o-", color=COL_A, lw=1.8, label="Dev. P_NMDA peak")
+    ax.plot(dps, w_pb, "s--", color=COL_B, lw=1.8, label="10x W_MA->PB mean")
+    ax.axhline(2.5, color="0.4", ls=":", lw=1.0, label="Th_Ca = 2.5")
+    ax.set_xlabel("nmda_dp_scale (product dp*ca = 17.5)")
+    ax.set_ylabel("Peak / scaled weight")
+    ax.set_title("A. D1 Iso-product Ridge Breaks on P_NMDA")
+    ax.legend(fontsize=7.5, frameon=False)
+    ax.grid(alpha=0.25)
+
+    # Panel B: D2 physiological Mg2+ double dissociation
+    ax = axes[0, 1]
+    d2_modes = diag["d2_physiological_mg"]["modes"]
+    m_keys = ["M1_literal_m04", "M2_m04_mM_compensated", "M3_brunel_wang_compensated"]
+    m_lbls = ["M1\n(1e-3)", "M2+comp\n(1 mM)", "M3+comp\n(BW01)"]
+    x = np.arange(len(m_keys))
+    expr_ret = [d2_modes[k]["fig7_expr_retained_frac"] * 100.0 for k in m_keys]
+    learn_ret = [(1.0 - d2_modes[k]["fig7_learn_reduction_frac"]) * 100.0 for k in m_keys]
+    ax.bar(x - 0.17, expr_ret, width=0.34, color=COL_B, label="Expr. NMDA block")
+    ax.bar(x + 0.17, learn_ret, width=0.34, color=COL_A, label="Learn. NMDA block")
+    ax.axhline(100.0, color="0.5", ls=":", lw=1.0)
+    ax.set_xticks(x)
+    ax.set_xticklabels(m_lbls, fontsize=8)
+    ax.set_ylabel("Retained omission P(B) AMPA (%)")
+    ax.set_title("B. D2 Physiological Mg2+ Double Dissoc.")
+    ax.legend(fontsize=7.5, frameon=False)
+    ax.grid(axis="y", alpha=0.25)
+
+    # Panel C: D3 540-neuron delay line secondary 400 ms peak
+    ax = axes[0, 2]
+    d3 = diag["d3_delay_line_secondary_peak"]
+    w_aa = np.asarray(d3["w_mp_10pct"]["A_to_A"])
+    w_ba = np.asarray(d3["w_mp_10pct"]["B_to_A"])
+    stages = np.arange(len(w_aa))
+    ax.plot(stages, w_aa, color=COL_A, lw=1.6, label="M_A -> P_A")
+    ax.plot(stages, w_ba, color=COL_B, lw=1.6, label="M_B -> P_A")
+    ax.axvspan(180, 260, color="0.85", alpha=0.5, label="200 ms win")
+    ax.axvspan(390, 500, color="0.75", alpha=0.5, label="400 ms win")
+    ax.set_xlabel("Delay-line E neuron index (0..539)")
+    ax.set_ylabel("Mean learned W_MP")
+    ax.set_title("C. D3 540-Neuron Delay Line (400 ms Peak)")
+    ax.legend(fontsize=7.0, frameon=False)
+    ax.grid(alpha=0.25)
+
+    # Panel D: D4 Fig. 9 reversal dissection
+    ax = axes[1, 0]
+    d4_arms = diag["d4_fig9_reversal"]["arms"]
+    arm_keys = [
+        "arm0_no_plast_zero_W",
+        "arm1_no_plast_init_W",
+        "arm2_plast_120",
+        "arm3_plast_300",
+        "arm4_plast_600",
+        "arm5_pretrain600_test120",
+    ]
+    arm_lbls = ["0-W\nnoPl", "Init\nnoPl", "Pl\n120", "Pl\n300", "Pl\n600", "Pre600\n+120"]
+    diffs = [d4_arms[k]["stats_AA_vs_AB_D_rate"]["mean_diff"] for k in arm_keys]
+    cols = [COL_A if v < 0 else COL_DIFF for v in diffs]
+    ax.bar(np.arange(len(arm_keys)), diffs, color=cols, alpha=0.85)
+    ax.axhline(0.0, color="k", lw=1.0)
+    ax.set_xticks(np.arange(len(arm_keys)))
+    ax.set_xticklabels(arm_lbls, fontsize=7.5)
+    ax.set_ylabel("AA - AB D rate (Hz)")
+    ax.set_title("D. D4 Fig. 9 AA-AB Reversal Dissection")
+    ax.grid(axis="y", alpha=0.25)
+
+    # Panel E: D5 G1 untrained SOA scaling
+    ax = axes[1, 1]
+    g1 = diag["d5_generalization"]["G1_untrained_soas"]
+    soas = [r["soa_ms"] for r in g1["rows"]]
+    pks = [r["peak_stage"] for r in g1["rows"]]
+    amps = [r["stats_PB_ampa"]["mean_diff"] for r in g1["rows"]]
+    ax.plot(soas, pks, "o-", color=COL_B, lw=1.8, label="W_MA->PB peak stage")
+    ax.set_xlabel("Untrained SOA (ms)")
+    ax.set_ylabel("Peak delay-line neuron index", color=COL_B)
+    ax.tick_params(axis="y", labelcolor=COL_B)
+    ax2 = ax.twinx()
+    ax2.plot(soas, amps, "s--", color=COL_A, lw=1.5, label="Omit P(B) AMPA diff")
+    ax2.set_ylabel("Omission AMPA diff", color=COL_A)
+    ax2.tick_params(axis="y", labelcolor=COL_A)
+    ax.set_title(f"E. D5 G1 SOA Scaling (R2={g1['stage_vs_soa_r2']:.3f})")
+    ax.grid(alpha=0.25)
+
+    # Panel F: D5 G3 P(B|A) probability grading
+    ax = axes[1, 2]
+    g3 = diag["d5_generalization"]["G3_transition_prob_grading"]
+    probs = [r["p_B_given_A"] for r in g3]
+    w_pks = [r["W_MA_PB_peak_mean"] for r in g3]
+    o_amp = [r["omit_PB_ampa_mean"] for r in g3]
+    ax.plot(probs, w_pks, "o-", color=COL_B, lw=1.8, label="W_MA->PB peak")
+    ax.plot(probs, o_amp, "s--", color=COL_A, lw=1.8, label="Omit P(B) AMPA")
+    ax.set_xlabel("Transition probability P(B|A)")
+    ax.set_ylabel("Weight / Omission AMPA")
+    ax.set_title("F. D5 G3 P(B|A) Grading & G2 AAB")
+    ax.legend(fontsize=7.5, frameon=False)
+    ax.grid(alpha=0.25)
+
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.95))
+    fig.savefig(atlas_dir / "atlas_supp_mechanistic_diagnostics.pdf", bbox_inches="tight", dpi=160)
+    plt.close(fig)
+
+
+def run_diagnostics_only() -> None:
+    t0 = time.perf_counter()
+    cfg = WacongneConfig(dt_ms=0.5)
+    base_dir = Path(__file__).resolve().parent
+    out_dir = base_dir / "results"
+    atlas_dir = out_dir / "atlas"
+    atlas_dir.mkdir(parents=True, exist_ok=True)
+
+    d1 = run_diag1_scaling_identifiability(cfg, n_seeds=3)
+    print(f"[D1] Scaling identifiability done ({time.perf_counter()-t0:.1f}s)", flush=True)
+    d2 = run_diag2_physiological_mg_qualification(cfg, n_seeds=3)
+    print(f"[D2] Physiological Mg2+ qualification done ({time.perf_counter()-t0:.1f}s)", flush=True)
+    d3 = run_diag3_delay_line_secondary_peak(cfg, n_seeds=5)
+    print(f"[D3] 540-neuron delay line done ({time.perf_counter()-t0:.1f}s)", flush=True)
+    d4 = run_diag4_fig9_reversal_dissection(cfg, n_seeds=5)
+    print(f"[D4] Fig. 9 reversal dissection done ({time.perf_counter()-t0:.1f}s)", flush=True)
+    d5 = run_diag5_generalization(cfg, n_seeds=3)
+    print(f"[D5] Generalization G1-G3 done ({time.perf_counter()-t0:.1f}s)", flush=True)
+
+    diag = {
+        "baseline_sha": "cf317cc80b0a6e8f662e4f0ece9f7e853249d85d",
+        "config": asdict(cfg),
+        "elapsed_s": float(time.perf_counter() - t0),
+        "d1_scaling_identifiability": d1,
+        "d2_physiological_mg": d2,
+        "d3_delay_line_secondary_peak": d3,
+        "d4_fig9_reversal": d4,
+        "d5_generalization": d5,
+    }
+    _plot_supp_mechanistic_diagnostics(atlas_dir, diag)
+    diag_path = out_dir / "wacongne2012_mechanistic_diagnostics.json"
+    diag_path.write_text(json.dumps(diag, separators=(",", ":")), encoding="utf-8")
+    print(
+        f"Completed diagnostics in {diag['elapsed_s']:.1f}s; receipts={diag_path.stat().st_size} bytes",
+        flush=True,
+    )
+
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--diagnostics-only", action="store_true")
+    args = parser.parse_args()
+    if args.diagnostics_only:
+        run_diagnostics_only()
+    else:
+        main()

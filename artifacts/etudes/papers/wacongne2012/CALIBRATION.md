@@ -61,3 +61,13 @@ In `A3` (`n=3`, `10%` oddball):
 
 1. **Alternating `ISI` (`Fig. 5`):** `Methods` (`pmc6703454.txt:386`) states `ISI = 200 ms` (matching Fig. 5's `0.10 s` / `0.30 s` dashed markers); `Results` (`line 705`) states `150 ms`. Both are run (`n=5` at `200 ms`, `n=3` at `150 ms`).
 2. **Trial-count scaling:** `Fig. 7` (`60` train + `80` test pairs vs `1500` pairs), `Fig. 2/4` (`240` tones vs `2000`), `Fig. 5` (`240` tones vs `1500` pairs), `Fig. 6` (`20 + 100` exact paper count), `Fig. 8` (`120` trials), `Fig. 9` (`20 + 100` pairs, `1200 ms` inter-pair vs `10–20 s` MEG inter-pair).
+
+## 7. Three-Dimension Qualification Matrix (`D1` & `D2`)
+
+We separate (i) **equation faithfulness**, (ii) **computational mechanism faithfulness**, and (iii) **physiological plausibility** (`results/wacongne2012_mechanistic_diagnostics.json`):
+
+| Dimension | Finding & Quantitative Evidence | Qualification Status |
+|---|---|---|
+| **1. Equation faithfulness** | Literal `m01`–`m09` fail (`L0`: `W_MA->PB = 0.0`, `I_NMDA <= 1.2936 < 2.5`) due to `m04`–`m06`/`m08` sign typos and unscaled drive/plasticity (`tone_amp=5.0, nmda_dp_scale=5.0, ca_scale=3.5`). | **Qualified reconstruction** (not literal) |
+| **2. Mechanism faithfulness & identifiability (`D1`)** | Along the iso-product ridge `nmda_dp_scale * ca_scale = 17.5` (`(1.0, 17.5)` to `(10.0, 1.75)`), learning/omission observables alone are ill-conditioned (`J_learn` $\kappa = 33.95$, $\sigma = [4.127, 0.122]$). Adding `P_NMDA_peak_10pct` (`0.935 -> 4.216 -> 7.900`, invariant to `ca_scale`: `4.216` vs `4.222`) breaks degeneracy (`J_joint` $\kappa = 7.08$, $\sigma = [3.602, 0.509]$; `4.8×` improvement). | **Jointly identifiable** |
+| **3. Physiological plausibility (`D2`, `1 mM` $\mathrm{Mg}^{2+}$)** | Baseline `V_P_rest = -67.38 mV`, `V_P_active = -68.38 mV`. Active-state `g_NMDA` compensation preserves Fig. 7 omission & NMDA double dissociation under `M2` (`1 mM`, `k_comp = 4.265`: `d=3.70, p=0.0235`, expr retains `103.6%`, learn `-83.5%`, `10%` oddball `d=3.80`) and `M3` (`Brunel-Wang`, `k_comp = 20.365`: `d=3.07, p=0.0336`, expr `80.0%`, learn `-94.6%`), though population-mean `V_P` yields `B_act/B_rest = 0.94–0.99×` and weaker `M3` oddball (`d=0.58`). | **Conditionally qualified** (requires explicit `g_NMDA` compensation) |
