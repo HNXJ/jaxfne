@@ -91,13 +91,22 @@ def test_w3_delay_line_wave_propagation_and_stdp_latency():
         times = t_idx * cfg.dt_ms
         return float(np.median(times)), float(np.std(times))
 
-    t_early, sd_early = stage_latency_ms(20, 40)
+    t_early, _ = stage_latency_ms(20, 40)
     t_mid, _ = stage_latency_ms(180, 200)
-    t_late, sd_late = stage_latency_ms(340, 360)
+    t_late, _ = stage_latency_ms(340, 360)
     assert np.isfinite(t_early) and np.isfinite(t_mid) and np.isfinite(t_late)
     assert t_early < t_mid < t_late
     assert 200.0 <= (t_late - 50.0) <= 450.0
-    assert sd_late >= sd_early
+    # Trial-to-trial Weber-law timing jitter across 6 seeds at single-group resolution
+    early_trials, late_trials = [], []
+    for s_tr in range(6):
+        r_tr = simulate_protocol(cfg, net, sched_single, plasticity_on=False, seed=s_tr, record_delay_line=True)
+        sm = r_tr["spk_M_A_E"]
+        ti_e, _ = np.where(sm[:, 20:24] > 0.0)
+        ti_l, _ = np.where(sm[:, 340:344] > 0.0)
+        early_trials.append(float(np.median(ti_e)) * cfg.dt_ms)
+        late_trials.append(float(np.median(ti_l)) * cfg.dt_ms)
+    assert float(np.std(late_trials)) >= float(np.std(early_trials))
 
     # 2. Repeated A -> B (150 ms ISI) learns M_A -> P_B peak > M_A -> P_A
     events = []
@@ -141,3 +150,43 @@ def test_w5_fast_oddball_and_deterministic_repeatability():
     p10 = res_odd["by_prob"]["10pct"]
     assert p10["stats_D_rate"]["mean_a"] > p10["stats_D_rate"]["mean_b"]
     assert p10["smmn_layer_nmda_mean"] > 0.0
+
+
+def test_equation_audit_mg_modes_and_m08_sign():
+    # Exact analytical B(-65) and B(-20) for all 3 [Mg2+] conventions
+    b_lit_65 = 1.0 / (1.0 + 1e-3 * math.exp(-0.062 * (-65.0) / 3.57))
+    b_mM_65 = 1.0 / (1.0 + 1.0 * math.exp(-0.062 * (-65.0) / 3.57))
+    b_bw_65 = 1.0 / (1.0 + (1.0 / 3.57) * math.exp(-0.062 * (-65.0)))
+    b_bw_20 = 1.0 / (1.0 + (1.0 / 3.57) * math.exp(-0.062 * (-20.0)))
+    np.testing.assert_allclose([b_lit_65, b_mM_65, b_bw_65, b_bw_20], [0.99692, 0.24437, 0.05967, 0.50814], atol=1e-4)
+
+    # m08 literal_sym induces early W_AA self-echo whereas anticausal_ltd suppresses it
+    cfg_sym = WacongneConfig(dt_ms=0.5, m08_mode="literal_sym")
+    cfg_anti = WacongneConfig(dt_ms=0.5, m08_mode="anticausal_ltd")
+    net = build_network(cfg_anti, seed=0)
+    events = [(50.0 + k * 200.0, "A") for k in range(30)]
+    sched = make_tone_schedule(int((50.0 + 30 * 200.0 + 200.0) / 0.5), 0.5, events, cfg_anti.tone_amp, cfg_anti.tone_dur_ms)
+    w_sym = simulate_protocol(cfg_sym, net, sched, plasticity_on=True, seed=0)["W_MP_final"]
+    w_anti = simulate_protocol(cfg_anti, net, sched, plasticity_on=True, seed=0)["W_MP_final"]
+    echo_sym = float(np.max(np.mean(w_sym[:56, :40], axis=1)))
+    echo_anti = float(np.max(np.mean(w_anti[:56, :40], axis=1)))
+    assert echo_sym > 0.10 and echo_anti < 0.05
+
+
+def test_vmap_batch_determinism_and_fig8_duration_contrast():
+    from artifacts.etudes.papers.wacongne2012.wacongne2012_api import (
+        run_fig8_duration_and_irregularity_study,
+        simulate_protocol_batch,
+    )
+
+    cfg = WacongneConfig(dt_ms=0.5)
+    nets = [build_network(cfg, seed=s) for s in range(2)]
+    sched = make_tone_schedule(400, cfg.dt_ms, [(50.0, "A"), (150.0, "B")], cfg.tone_amp, cfg.tone_dur_ms)
+    b1 = simulate_protocol_batch(cfg, nets, sched, plasticity_on=True, seeds=[1, 2])
+    b2 = simulate_protocol_batch(cfg, nets, sched, plasticity_on=True, seeds=[1, 2])
+    for i in range(2):
+        np.testing.assert_allclose(b1[i]["rate_P_B"], b2[i]["rate_P_B"], atol=1e-6)
+        np.testing.assert_allclose(b1[i]["W_MP_final"], b2[i]["W_MP_final"], atol=1e-6)
+
+    f8 = run_fig8_duration_and_irregularity_study(cfg, n_seeds=1, n_trials=40)
+    assert f8["stats_ident150_late_omit_PB_ampa"]["mean_a"] > f8["stats_ident150_late_omit_PB_ampa"]["mean_b"]

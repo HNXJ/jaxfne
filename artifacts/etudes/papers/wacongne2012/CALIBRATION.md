@@ -1,30 +1,63 @@
-# CALIBRATION — Wacongne, Changeux & Dehaene (2012) Replication
+# CALIBRATION — Equation Audit & Calibration (`C1–C3`) vs Validation (`V1–V7`)
 
 - **Baseline SHA:** `cf317cc80b0a6e8f662e4f0ece9f7e853249d85d`
 - **Source:** `PMC6703454` (*J. Neurosci.* 32(11):3665–3678)
 
-## 1. Frozen `WacongneConfig` (Calibrated Strictly on W3 Controls)
+## 1. Line-by-Line Equation, Parameter, Unit, and Initial-Condition Reconciliation
 
-All W4 (`Fig. 7`, `n=5`) and W5 (`Figs. 2, 4, 5, 6, 8`, `n=3`) paradigms were executed with one frozen configuration calibrated solely on Stage W2/W3 single-tone wave propagation and `A -> B (150 ms)` STDP controls:
+| Component | Original Paper (`PMC6703454`) | Implementation (`wacongne2012_api.py`) | Status & Notes |
+|---|---|---|---|
+| **Neuron ODE (`m01`)** | $dv/dt = 0.04v^2 + 5v + 140 - u + I_{\mathrm{syn}}$, $du/dt = a(bv - u)$ | `izhikevich_step` (2 × `0.25 ms` semi-implicit substeps, `denom = 1 + h * G_syn`) | **Exact ODE**; semi-implicit `G_syn` denominator prevents GABA `w_IE=22` Euler overshoot |
+| **Reset (`m02`)** | If $v \ge 30\,\mathrm{mV}$: $v \leftarrow c$, $u \leftarrow u + d$ | `v = jnp.where(spk, c, v)`, `u = jnp.where(spk, u + d, u)` | **Exact** |
+| **RS / FS params** | RS: $a=0.02, b=0.2+0.04r^2, c=-65+10r^2, d=8-2r^2$; FS: $a=0.06+0.04r^2, b=0.2, c=-65, d=2$ | `build_network` (`r2 = rng.random(N_TOTAL)**2`) | **Exact** |
+| **Initial state** | Implicit resting state | `v0 = -65.0`, `u0 = b * v0`, `s_ampa = s_gaba = x_nmda = s_nmda = 0` | **Explicitly documented** |
+| **Total current (`m03`)** | $I_{\mathrm{syn}} = I_{\mathrm{AMPA}} + I_{\mathrm{NMDA}} + I_{\mathrm{GABA}} + I_{\mathrm{ext}}$ | `I_syn = I_AMPA + I_NMDA + I_GABA + noise + I_tone` | **Exact** |
+| **Receptor currents (`m04`)** | Printed $g(v - V_{\mathrm{rev}})$ (sign typo -> hyperpolarizing) | Corrected to $g(V_{\mathrm{rev}} - v)$ (`V_E=40, V_I=-80, g_AMPA=7.5e-3, g_NMDA=2e-3, g_GABA=7.5e-3`) | **Sign fix (`A-W0-1`)**; `g_*` literal |
+| **AMPA / GABA (`m05`)** | Printed $+s/\tau$ (sign typo -> blow-up), $\tau_{\mathrm{AMPA}}=2, \tau_{\mathrm{GABA}}=10\,\mathrm{ms}$ | Corrected to $-s/\tau$ exact exponential decay + spike impulse | **Sign fix (`A-W0-1`)** |
+| **2-state NMDA (`m06`)** | Printed $+x/\tau_{\mathrm{rise}}, +s/\tau_{\mathrm{decay}}$, $\alpha=0.5\,\mathrm{ms}^{-1}, \tau_{\mathrm{rise}}=2, \tau_{\mathrm{decay}}=100\,\mathrm{ms}$ | Corrected to $-x/\tau_{\mathrm{rise}}$ exact + RK2 midpoint $-s/\tau_{\mathrm{decay}} + \alpha x(1-s)$ clipped `[0, 1]` | **Sign fix (`A-W0-1`)** |
+| **Weight distribution** | Gaussian, "variance of 20% of the mean" | `scale = 0.20 * mean`, clamped `>= 0` (CV `0.20` vs `sqrt(0.20)=0.447` ambiguity noted) | **Minor convention choice** |
+| **Noise & tone drive** | Noise variance `2.5 (I), 2.0 (P, delta), 3.8 (Inh)`; tone `+1.9` for `10 ms` | `noise_is_variance=False` (`sigma=[2.5, 2.0, 2.0, 3.8]/sqrt(dt)`), `tone_amp=5.0` | **Modified (`A-W0-5`)**; literal `L0` fails (`A1`) |
+| **STDP (`m07`–`m09`)** | $c_p=60, \tau_p=30\,\mathrm{ms}, c_d=100, \mathit{Th}=2.5$; `m07`–`m08` print $\exp(+(t-t_{\mathrm{spk}})/\tau_p)$; `m08` omits minus sign | Corrected to $\exp(-|\Delta t|/\tau_p)$ + anticausal LTD (`m08_mode="anticausal_ltd"`), `lr_scale=2.5e-4`, `w_max=1.0`, `ca_scale=3.5` | **Sign fix (`A-W0-1`) + Mod (`A-W0-4, A-W0-7`)** |
 
-| Parameter | Value | Basis / Assumption |
+## 2. Explicit Resolution of the $[\mathrm{Mg}^{2+}]$ Convention (`A-W0-3`)
+
+Physically, $10^{-3}\,\mathrm{M} \equiv 1\,\mathrm{mM}$ (identical physical concentration). The discrepancy arises solely from **which numerical value is inserted into which $\mathrm{Mg}^{2+}$-block formula**:
+
+| Label | Formula | $B(-65\,\mathrm{mV})$ | $B(-50\,\mathrm{mV})$ | $B(-20\,\mathrm{mV})$ | Empirical Result (`A2`, `n=3`) |
+|---|---|---|---|---|---|
+| **`M1` (`wacongne_literal_m04`)** | $\frac{1}{1 + 10^{-3}\exp(-0.062 v / 3.57)}$ | `0.99692` | `0.99762` | `0.99859` | **Works:** `P_NMDA_peak=4.303`, `W_MA->PB=0.0109`, `Fig. 7` `d=9.38, p=0.0038` |
+| **`M2` (`wacongne_m04_mM`)** | $\frac{1}{1 + 1.0\exp(-0.062 v / 3.57)}$ | `0.24437` | `0.29560` | `0.41403` | **Fails STDP:** `W_MA->PB=0.00010`, `Fig. 7` `d=0.47, p=0.499` |
+| **`M3` (`brunel_wang_2001`)** | $\frac{1}{1 + (1.0/3.57)\exp(-0.062 v)}$ | `0.05967` | `0.13854` | `0.50814` | **Fails STDP:** `W_MA->PB=0.00096`, `Fig. 7` `d=0.30, p=0.652` |
+
+`PMC6703454` wrote Brunel & Wang's `3.57` denominator inside the exponent (`-0.062 v / 3.57`) and inserted `[Mg2+] = 10^-3` into `m04`, making `B(v) ≈ 0.997` (unblocked). Under true `1 mM` Jahr–Stevens / Brunel–Wang blocking (`M3`), `B(-65) = 0.0597` suppresses `I_NMDA` ~16.7×, abolishing learning under the paper's `c_p, Th_Ca, c_d` constants.
+
+## 3. Mathematical Bound on `I_NMDA(D -> P)` and Classification of `nmda_dp_scale` & `ca_scale`
+
+Under strictly literal `g_NMDA = 2e-3`, `w_EE = 1.4`, `nmda_ampa_ratio = 0.2`, `N_SUB = 40`, `p_delta_to_P = 0.55` ($22$ expected synapses), `V_E = 40`, `v = -65`, and saturated gating $s_j^{\mathrm{NMDA}} \le 1$:
+
+$$I_{\mathrm{NMDA}}^{\max}(D \to P) = 2\times 10^{-3} \times (40 - (-65)) \times 22 \times (0.2 \times 1.4) \times 1.0 = 1.2936 < \mathit{Th}_{\mathrm{Ca}} = 2.5.$$
+
+Even with `100%` NMDA saturation on every `D -> P` synapse, `I_NMDA` cannot cross `Th_Ca = 2.5`. Empirically, strictly literal `L0` (`A1`) yields `P_NMDA_peak = 0.172` (with `noise_is_variance=True, tone_amp=1.9`) or `0.985` (with `tone_amp=5.0`), and `W_MA->PB = 0.0`.
+- **Derived `D -> P` NMDA hypothesis (`nmda_dp_scale = 5.0`):** Matches published Fig. 2/7 `I_NMDA(P)` peaks (`4.303`, `4.26` in Fig. 2 deviant).
+- **Explicit model modifications:** Neither `nmda_dp_scale = 5.0` nor `ca_scale = 3.5` is derivable from the printed `m07`–`m09` constants alone: even at `I_NMDA = 4.303`, `pre_tr * c_p * (4.303 - 2.5) ≈ 70.3 < c_d = 100`. Both are explicit modifications required to sustain causal STDP against `-c_d = -100`.
+
+## 4. Anticausal LTD Verification (`m08`, Ablation `A3`)
+
+In `A3` (`n=3`, `10%` oddball):
+- `literal_sym` (`+drive_ca * post_tr - c_d`): induces `W_AA_echo55_max = 0.6122` self-echo and post-tone lag (`stage 246`).
+- `anticausal_ltd` (`-max(drive_ca, 0) * post_tr - c_d`): eliminates self-echo (`0.0012`), stabilizes `W_BA_peak = 0.2871` at `stage 225` (`~200 ms`), and gives `sMMN_layer_10pct = 0.540`.
+- `causal_only` (`-c_d` only): `W_AA_echo55_max = 0.0714`, `W_BA_peak = 0.3116`.
+
+## 5. Strict Separation of Calibration (`C1–C3`) vs Validation (`V1–V7`)
+
+| Phase | Target | Calibrated / Frozen Outcome |
 |---|---|---|
-| `dt_ms` | `0.5` | `A-W0-5` (2 Izhikevich substeps `0.25 ms` + semi-implicit `G_syn` denominator) |
-| `V_E`, `V_I` | `40.0`, `-80.0` | Published (`m03`–`m04`) |
-| `g_AMPA`, `g_NMDA`, `g_GABA` | `7.5e-3`, `2.0e-3`, `7.5e-3` | Published literal (`m03`–`m04`) |
-| `mg_conc` | `1e-3` (default), `1.0` (sensitivity) | `A-W0-3` (`paper_literal` vs `brunel_wang_mM`) |
-| `tau_AMPA_ms`, `tau_GABA_ms` | `2.0`, `10.0` | Published (`m05`) |
-| `tau_NMDA_rise_ms`, `tau_NMDA_decay_ms`, `alpha_NMDA` | `2.0`, `100.0`, `0.5` | Published (`m06`) |
-| `w_EE`, `w_EI`, `w_IE`, `nmda_ampa_ratio` | `1.4`, `4.5`, `22.0`, `0.2` | Published (`Materials and Methods`) |
-| `noise_var_{I,P,delta,Inh}` | `2.5, 2.0, 2.0, 3.8` (`sigma / sqrt(dt_ms)`) | `A-W0-5` (produces `~1–3 Hz` rest, `Inh` `~1.0` tonic `|I_GABA|` on `D`) |
-| `tone_amp`, `tone_dur_ms` | `5.0`, `10.0` | `A-W0-5` (RS rheobase `~4.0`; evokes published `~28–35 Hz` thalamic/error volley) |
-| `c_p`, `tau_p_ms`, `c_d`, `Th_Ca` | `60.0`, `30.0`, `100.0`, `2.5` | Published (`m07`–`m09`) |
-| `ca_scale`, `lr_scale`, `w_max` | `20.0`, `2.5e-4`, `1.0` | `A-W0-4` / `A-W0-7` (`max I_NMDA` from `D->P` is `<= 1.29 < Th_Ca = 2.5`; `ca_scale = 20` stabilizes causal `W_MP` near `~0.32–0.38`) |
-| `w_P_to_M`, `w_M_chain`, `w_M_inh_E`, `w_M_inh_I`, `noise_var_M` | `2.5`, `6.5`, `5.0`, `22.0`, `0.45` | `A-W0-2` (`100 x (4E + 1I)` AMPA-only synfire delay line; `t_early=81.0 ms`, `t_mid=205.5 ms`, `t_late=331.0 ms`, `sd_early=4.50 -> sd_late=4.55 ms`, `baseline_V=-69.38 mV`) |
+| **`C1` Single-tone baseline & volley** | Spontaneous rest (`I,D,P ~1–3 Hz`, `Inh` tonic `|I_GABA|` on `D`) + tone-evoked `P_NMDA ~ 4.3` | `noise_is_variance=False, tone_amp=5.0, nmda_dp_scale=5.0`: `P_NMDA_peak = 4.303`, `D_NMDA_peak = 1.469`, `D_GABA_rest = 0.418`, `D_GABA_peak = 7.587`, `P_A_post_mean = 2.92 Hz` |
+| **`C2` Delay-line span & Weber jitter** | `400 E + 100 I` (`100 × (4E+1I)`) AMPA-only synfire wave (`n=10` trials) | `w_M_chain=5.5, w_M_inh_E=5.0, w_M_inh_I=22.0, noise_var_M=0.45`: `rest_spk = 0.0`, `rest_V = -69.39 mV`; latencies `g20=24.5±0.85 -> g392=359.5±1.50 ms` |
+| **`C3` STDP latency & stability** | `A -> B (150 ms)` `25p` & `60p` learning without saturation | `ca_scale=3.5, lr_scale=2.5e-4, w_max=1.0, m08_mode="anticausal_ltd"`: causal `W_MA->PB` stabilizes in `[0.20, 0.40]` near `~150 ms`; `W_MA->PA < 1e-3` |
+| **`V1–V7` Validation** | `Figs. 2–9` (`n=5–8` seeds) | Executed under **frozen** `WacongneConfig` with zero per-paradigm retuning |
 
-## 2. Equation Sign & Discrepancy Notes
+## 6. Protocol & Discrepancy Notes
 
-1. **`A-W0-1` (`m04`–`m08`):** `PMC6703454` prints `g(v - V_E)`, positive `+s/tau`, positive `+dt/tau_p`, and omits the anticausal LTD minus sign on `m08`. Restoring anticausal LTD (`-max(drive_ca, 0) * post_tr - c_d`) eliminated `M(A)->P(A)` self-echo potentiation and shifted learned `W_{M(A)->P(B)}` to anticipate the `150 ms` `B` tone (`argmax = 187–191`).
-2. **Alternating `ISI` (`Fig. 5`):** `Methods` (`pmc6703454.txt:386`) states `ISI = 200 ms`, whereas `Results` (`line 705`) states `150 ms`. We used `150 ms`.
-3. **Trial-count scaling:** To keep GPU runtime bounded (`748.8 s` total across all `n=5` and `n=3` studies), we scaled trial counts while keeping `SOA/ISI` exact: `Fig. 7` (`60` train + `80` test pairs vs `1500` pairs), `Fig. 2/4` (`200` tones vs `2000`), `Fig. 5` (`240` tones vs `1500` pairs), `Fig. 6` (`20 + 100` exact paper count), `Fig. 8` (`120` trials).
-4. **`[Mg2+]` Sensitivity (`A-W0-3`, `n=2` on Fig. 7):** Changing `mg_conc` from `1e-3` (`paper_literal`) to `1.0 mM` (`brunel_wang_mM`) suppresses `I_NMDA` below `Th_Ca` (`mg_block ~ 0.08` at `-65 mV`), collapsing `AB` omission (`0.203 vs 0.281 Hz` `A`-only, `d = -0.51`, `p = 0.605`) and eliminating learning-phase NMDA blockade effect (`0.17%` reduction vs `80.7%` at `1e-3`). This confirms the paper's `10^-3` literal value was essential for its STDP regime.
+1. **Alternating `ISI` (`Fig. 5`):** `Methods` (`pmc6703454.txt:386`) states `ISI = 200 ms` (matching Fig. 5's `0.10 s` / `0.30 s` dashed markers); `Results` (`line 705`) states `150 ms`. Both are run (`n=5` at `200 ms`, `n=3` at `150 ms`).
+2. **Trial-count scaling:** `Fig. 7` (`60` train + `80` test pairs vs `1500` pairs), `Fig. 2/4` (`240` tones vs `2000`), `Fig. 5` (`240` tones vs `1500` pairs), `Fig. 6` (`20 + 100` exact paper count), `Fig. 8` (`120` trials), `Fig. 9` (`20 + 100` pairs, `1200 ms` inter-pair vs `10–20 s` MEG inter-pair).

@@ -53,6 +53,8 @@ class WacongneConfig:
     g_NMDA: float = 2.0e-3
     g_GABA: float = 7.5e-3
     mg_conc: float = 1e-3  # A-W0-3: published literal [Mg2+] = 10^-3
+    mg_mode: str = "wacongne_literal_m04"  # wacongne_literal_m04 | wacongne_m04_mM | brunel_wang_2001
+    nmda_dp_scale: float = 5.0  # D->P NMDA multiplier (1.0=literal 0.2*w_EE, 5.0=1.0*w_EE -> Fig.2 P_NMDA ~4.3)
     # Receptor time constants (ms) & NMDA alpha (ms^-1)
     tau_AMPA_ms: float = 2.0
     tau_GABA_ms: float = 10.0
@@ -78,6 +80,7 @@ class WacongneConfig:
     noise_var_delta: float = 2.0
     noise_var_Inh: float = 3.8
     noise_var_M: float = 0.45
+    noise_is_variance: bool = False  # False: MATLAB sigma*randn; True: sqrt(noise_var) literal variance
     tone_amp: float = 5.0
     tone_dur_ms: float = 10.0
     # STDP & LTD parameters (M -> P)
@@ -85,14 +88,16 @@ class WacongneConfig:
     tau_p_ms: float = 30.0
     c_d: float = 100.0
     Th_Ca: float = 2.5
-    ca_scale: float = 20.0  # A-W0-7: maps single-neuron I_NMDA (~1.1 peak) above Th_Ca=2.5
+    ca_scale: float = 3.5  # A-W0-7: with nmda_dp_scale=5.0, ca_scale=3.5 stabilizes causal W_MP in [0.20, 0.45]
     lr_scale: float = 2.5e-4  # A-W0-4: keeps learned causal W_MP in ~[0, 1.0], non-causal ~0
     w_max: float = 1.0
-    # A-W0-2: 100-group (4 E + 1 I) synfire delay-line calibration (~350-400 ms)
+    m08_mode: str = "anticausal_ltd"  # anticausal_ltd | literal_sym | causal_only
+    # A-W0-2: 100-group (4 E + 1 I) synfire delay-line calibration (~380-400 ms)
     w_P_to_M: float = 2.5
-    w_M_chain: float = 6.5
+    w_M_chain: float = 5.5
     w_M_inh_E: float = 5.0
     w_M_inh_I: float = 22.0
+    w_M_chain_cv: float = 0.15  # +/-cv uniform heterogeneity on synfire group weights
 
 
 def single_receptor_step(
@@ -192,18 +197,20 @@ def build_network(cfg: WacongneConfig, seed: int = 0) -> dict[str, Any]:
     d = np.where(is_inh, 2.0, 8.0 - 2.0 * r2).astype(np.float32)
 
     noise_std = np.zeros(N_TOTAL, dtype=np.float32)
-    noise_std[SLICE_I_A] = cfg.noise_var_I
-    noise_std[SLICE_I_B] = cfg.noise_var_I
-    noise_std[SLICE_D_A] = cfg.noise_var_delta
-    noise_std[SLICE_D_B] = cfg.noise_var_delta
-    noise_std[SLICE_P_A] = cfg.noise_var_P
-    noise_std[SLICE_P_B] = cfg.noise_var_P
-    noise_std[SLICE_INH_A] = cfg.noise_var_Inh
-    noise_std[SLICE_INH_B] = cfg.noise_var_Inh
-    noise_std[SLICE_M_A_E] = cfg.noise_var_M
-    noise_std[SLICE_M_B_E] = cfg.noise_var_M
-    noise_std[SLICE_M_A_I] = cfg.noise_var_M
-    noise_std[SLICE_M_B_I] = cfg.noise_var_M
+    def _ns(val: float) -> float:
+        return float(np.sqrt(val)) if cfg.noise_is_variance else float(val)
+    noise_std[SLICE_I_A] = _ns(cfg.noise_var_I)
+    noise_std[SLICE_I_B] = _ns(cfg.noise_var_I)
+    noise_std[SLICE_D_A] = _ns(cfg.noise_var_delta)
+    noise_std[SLICE_D_B] = _ns(cfg.noise_var_delta)
+    noise_std[SLICE_P_A] = _ns(cfg.noise_var_P)
+    noise_std[SLICE_P_B] = _ns(cfg.noise_var_P)
+    noise_std[SLICE_INH_A] = _ns(cfg.noise_var_Inh)
+    noise_std[SLICE_INH_B] = _ns(cfg.noise_var_Inh)
+    noise_std[SLICE_M_A_E] = _ns(cfg.noise_var_M)
+    noise_std[SLICE_M_B_E] = _ns(cfg.noise_var_M)
+    noise_std[SLICE_M_A_I] = _ns(cfg.noise_var_M)
+    noise_std[SLICE_M_B_I] = _ns(cfg.noise_var_M)
 
     W_AMPA = np.zeros((N_TOTAL, N_TOTAL), dtype=np.float32)
     W_GABA = np.zeros((N_TOTAL, N_TOTAL), dtype=np.float32)
@@ -228,7 +235,9 @@ def build_network(cfg: WacongneConfig, seed: int = 0) -> dict[str, Any]:
             if g + 1 < N_MEM_I:
                 n_lo = s_ME.start + 4 * (g + 1)
                 n_hi = n_lo + 4
-                W_AMPA[e_lo:e_hi, n_lo:n_hi] = cfg.w_M_chain * (0.85 + 0.30 * rng.random((4, 4)))
+                lo_jit = 1.0 - cfg.w_M_chain_cv
+                hi_jit = 2.0 * cfg.w_M_chain_cv
+                W_AMPA[e_lo:e_hi, n_lo:n_hi] = cfg.w_M_chain * (lo_jit + hi_jit * rng.random((4, 4)))
             g_inh = s_MI.start + g
             W_AMPA[e_lo:e_hi, g_inh] = cfg.w_M_inh_E
             inh_lo = s_ME.start + max(0, 4 * g - 4)
@@ -241,6 +250,9 @@ def build_network(cfg: WacongneConfig, seed: int = 0) -> dict[str, Any]:
     M_P_mask[np.ix_(MEM_E_INDICES, P_INDICES)] = w_mp > 0.0
 
     W_NMDA = (cfg.nmda_ampa_ratio * W_AMPA).astype(np.float32)
+    if cfg.nmda_dp_scale != 1.0:
+        W_NMDA[SLICE_D_A, SLICE_P_A] *= cfg.nmda_dp_scale
+        W_NMDA[SLICE_D_B, SLICE_P_B] *= cfg.nmda_dp_scale
     # Keep internal delay-line chain and P->M trigger AMPA-only so waves fire 1 spike/neuron without reverberation
     for s_P, s_ME in ((SLICE_P_A, SLICE_M_A_E), (SLICE_P_B, SLICE_M_B_E)):
         W_NMDA[s_ME, s_ME] = 0.0
@@ -283,7 +295,9 @@ _MEM_IDX_JNP = jnp.asarray(MEM_E_INDICES)
 _P_IDX_JNP = jnp.asarray(P_INDICES)
 
 
-@functools.partial(jax.jit, static_argnames=("cfg", "plasticity_on", "record_delay_line"))
+@functools.partial(
+    jax.jit, static_argnames=("cfg", "plasticity_on", "record_delay_line", "record_fig3_traces")
+)
 def _simulate_scan(
     tone_schedule: jax.Array,
     keys: jax.Array,
@@ -302,6 +316,7 @@ def _simulate_scan(
     cfg: WacongneConfig,
     plasticity_on: bool,
     record_delay_line: bool,
+    record_fig3_traces: bool,
 ) -> tuple[jax.Array, tuple[jax.Array, ...]]:
     dt = cfg.dt_ms
     prec = jax.lax.Precision.HIGHEST
@@ -326,7 +341,12 @@ def _simulate_scan(
         g_gaba = jnp.matmul(s_gaba, W_GABA, precision=prec)
 
         g_ampa_eff = cfg.g_AMPA * g_ampa
-        mg_block = 1.0 / (1.0 + cfg.mg_conc * jnp.exp(-0.062 * v / 3.57))
+        if cfg.mg_mode == "brunel_wang_2001":
+            mg_block = 1.0 / (1.0 + (1.0 / 3.57) * jnp.exp(-0.062 * v))
+        elif cfg.mg_mode == "wacongne_m04_mM":
+            mg_block = 1.0 / (1.0 + 1.0 * jnp.exp(-0.062 * v / 3.57))
+        else:
+            mg_block = 1.0 / (1.0 + cfg.mg_conc * jnp.exp(-0.062 * v / 3.57))
         g_nmda_eff = nmda_sc * cfg.g_NMDA * mg_block * g_nmda
         g_gaba_eff = cfg.g_GABA * g_gaba
 
@@ -357,7 +377,12 @@ def _simulate_scan(
             I_ca = cfg.ca_scale * I_NMDA[_P_IDX_JNP]
             drive_ca = cfg.c_p * (I_ca - cfg.Th_Ca)
             dw_post = jnp.outer(pre_tr_n, drive_ca * spk_p)
-            dw_pre = jnp.outer(spk_m, -jnp.maximum(drive_ca, 0.0) * post_tr_n - cfg.c_d)
+            if cfg.m08_mode == "literal_sym":
+                dw_pre = jnp.outer(spk_m, drive_ca * post_tr_n - cfg.c_d)
+            elif cfg.m08_mode == "causal_only":
+                dw_pre = jnp.outer(spk_m, jnp.full_like(post_tr_n, -cfg.c_d))
+            else:
+                dw_pre = jnp.outer(spk_m, -jnp.maximum(drive_ca, 0.0) * post_tr_n - cfg.c_d)
             dw = cfg.lr_scale * (dw_post + dw_pre) * M_P_mask
             W_MP_n = jnp.clip(W_MP + dw, 0.0, cfg.w_max)
         else:
@@ -382,12 +407,23 @@ def _simulate_scan(
             jnp.mean(jnp.abs(I_GABA[SLICE_D_B])),
             jnp.mean(v[SLICE_M_A_E]),
             spk[SLICE_M_A_E] if record_delay_line else jnp.zeros((1,), dtype=jnp.float32),
+            v if record_fig3_traces else jnp.zeros((1,), dtype=jnp.float32),
+            spk if record_fig3_traces else jnp.zeros((1,), dtype=jnp.float32),
         )
         return (v_n, u_n, s_ampa_n, s_gaba_n, x_nmda_n, s_nmda_n, W_MP_n, pre_tr_n, post_tr_n), rec
 
     carry0 = (v0, u0, z0, z0, z0, z0, W_MP0, pre_tr0, post_tr0)
     carry_end, recs = jax.lax.scan(step, carry0, (tone_schedule, keys))
     return carry_end[6], recs
+
+
+_simulate_scan_vmap = jax.jit(
+    jax.vmap(
+        _simulate_scan,
+        in_axes=(None, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, None, None, None, None, None),
+    ),
+    static_argnames=("cfg", "plasticity_on", "record_delay_line", "record_fig3_traces"),
+)
 
 
 def simulate_protocol(
@@ -399,6 +435,7 @@ def simulate_protocol(
     nmda_scale: float = 1.0,
     seed: int = 0,
     record_delay_line: bool = False,
+    record_fig3_traces: bool = False,
 ) -> dict[str, Any]:
     """Run the 1,320-neuron Wacongne (2012) network on ``tone_schedule``."""
     n_steps = int(tone_schedule.shape[0])
@@ -432,12 +469,13 @@ def simulate_protocol(
         cfg,
         bool(plasticity_on),
         bool(record_delay_line),
+        bool(record_fig3_traces),
     )
     (
         r_IA, r_IB, r_DA, r_DB, r_PA, r_PB,
         i_ampa_PA, i_nmda_PA, i_ampa_PB, i_nmda_PB,
         i_ampa_DA, i_nmda_DA, i_gaba_DA, i_ampa_DB, i_nmda_DB, i_gaba_DB,
-        v_MA_mean, spk_MA,
+        v_MA_mean, spk_MA, v_all, spk_all,
     ) = recs
 
     out = {
@@ -462,7 +500,89 @@ def simulate_protocol(
     }
     if record_delay_line:
         out["spk_M_A_E"] = np.asarray(spk_MA)
+    if record_fig3_traces:
+        out["v_all"] = np.asarray(v_all)
+        out["spk_all"] = np.asarray(spk_all)
     return out
+
+
+def simulate_protocol_batch(
+    cfg: WacongneConfig,
+    nets: list[dict[str, Any]],
+    tone_schedule: jax.Array,
+    *,
+    plasticity_on: bool = True,
+    nmda_scale: float = 1.0,
+    seeds: list[int] | None = None,
+) -> list[dict[str, Any]]:
+    """Run ``n_seeds`` networks in parallel via ``jax.vmap`` on GPU/CPU."""
+    n_batch = len(nets)
+    if seeds is None:
+        seeds = list(range(n_batch))
+    n_steps = int(tone_schedule.shape[0])
+    dt = cfg.dt_ms
+    keys_b = jnp.stack([jax.random.split(jax.random.PRNGKey(s), n_steps) for s in seeds], axis=0)
+    noise_b = jnp.stack(
+        [n["noise_std"] / jnp.sqrt(jnp.asarray(dt, dtype=jnp.float32)) for n in nets], axis=0
+    )
+    W_MP0_b = jnp.stack([n["W_AMPA"][jnp.ix_(_MEM_IDX_JNP, _P_IDX_JNP)] for n in nets], axis=0)
+    W_AMPA_f_b = jnp.stack(
+        [n["W_AMPA"].at[jnp.ix_(_MEM_IDX_JNP, _P_IDX_JNP)].set(0.0) for n in nets], axis=0
+    )
+    W_NMDA_f_b = jnp.stack(
+        [n["W_NMDA"].at[jnp.ix_(_MEM_IDX_JNP, _P_IDX_JNP)].set(0.0) for n in nets], axis=0
+    )
+    W_MP_b, recs_b = _simulate_scan_vmap(
+        tone_schedule,
+        keys_b,
+        jnp.stack([n["a"] for n in nets], axis=0),
+        jnp.stack([n["b"] for n in nets], axis=0),
+        jnp.stack([n["c"] for n in nets], axis=0),
+        jnp.stack([n["d"] for n in nets], axis=0),
+        jnp.stack([n["is_inh"] for n in nets], axis=0),
+        noise_b,
+        W_AMPA_f_b,
+        W_NMDA_f_b,
+        jnp.stack([n["W_GABA"] for n in nets], axis=0),
+        W_MP0_b,
+        jnp.stack([n["M_P_mask"] for n in nets], axis=0),
+        jnp.asarray(nmda_scale, dtype=jnp.float32),
+        cfg,
+        bool(plasticity_on),
+        False,
+        False,
+    )
+    (
+        r_IA, r_IB, r_DA, r_DB, r_PA, r_PB,
+        i_ampa_PA, i_nmda_PA, i_ampa_PB, i_nmda_PB,
+        i_ampa_DA, i_nmda_DA, i_gaba_DA, i_ampa_DB, i_nmda_DB, i_gaba_DB,
+        v_MA_mean, _, _, _,
+    ) = recs_b
+    results: list[dict[str, Any]] = []
+    for i in range(n_batch):
+        results.append(
+            {
+                "rate_I_A": np.asarray(r_IA[i]) * (1000.0 / dt),
+                "rate_I_B": np.asarray(r_IB[i]) * (1000.0 / dt),
+                "rate_D_A": np.asarray(r_DA[i]) * (1000.0 / dt),
+                "rate_D_B": np.asarray(r_DB[i]) * (1000.0 / dt),
+                "rate_P_A": np.asarray(r_PA[i]) * (1000.0 / dt),
+                "rate_P_B": np.asarray(r_PB[i]) * (1000.0 / dt),
+                "I_AMPA_P_A": np.asarray(i_ampa_PA[i]),
+                "I_NMDA_P_A": np.asarray(i_nmda_PA[i]),
+                "I_AMPA_P_B": np.asarray(i_ampa_PB[i]),
+                "I_NMDA_P_B": np.asarray(i_nmda_PB[i]),
+                "I_AMPA_D_A": np.asarray(i_ampa_DA[i]),
+                "I_NMDA_D_A": np.asarray(i_nmda_DA[i]),
+                "I_GABA_D_A": np.asarray(i_gaba_DA[i]),
+                "I_AMPA_D_B": np.asarray(i_ampa_DB[i]),
+                "I_NMDA_D_B": np.asarray(i_nmda_DB[i]),
+                "I_GABA_D_B": np.asarray(i_gaba_DB[i]),
+                "v_M_A_E_mean": np.asarray(v_MA_mean[i]),
+                "W_MP_final": np.asarray(W_MP_b[i]),
+            }
+        )
+    return results
 
 
 def with_learned_weights(
@@ -493,10 +613,18 @@ def _paired_stats(a: list[float] | np.ndarray, b: list[float] | np.ndarray) -> d
 
             _, p_val = stats.ttest_rel(xa, xb)
             p_f = float(p_val)
+            t_crit = float(stats.t.ppf(0.975, df=n - 1))
+            se = sd_diff / float(np.sqrt(n))
+            ci_lo = float(np.mean(diff) - t_crit * se)
+            ci_hi = float(np.mean(diff) + t_crit * se)
         except Exception:
             p_f = float("nan")
+            ci_lo = float("nan")
+            ci_hi = float("nan")
     else:
         p_f = float("nan")
+        ci_lo = float("nan")
+        ci_hi = float("nan")
     return {
         "n": int(n),
         "mean_a": float(np.mean(xa)),
@@ -504,6 +632,8 @@ def _paired_stats(a: list[float] | np.ndarray, b: list[float] | np.ndarray) -> d
         "mean_b": float(np.mean(xb)),
         "sd_b": float(np.std(xb, ddof=1)) if n > 1 else 0.0,
         "mean_diff": float(np.mean(diff)),
+        "ci95_low": ci_lo,
+        "ci95_high": ci_hi,
         "cohens_d": d_val,
         "p_value": p_f,
     }
@@ -530,18 +660,140 @@ def _mean_epoch_trace(
     return acc / max(1, cnt)
 
 
+def _downsample_2ms(arr: np.ndarray, dt_ms: float) -> np.ndarray:
+    step = max(1, int(round(2.0 / dt_ms)))
+    n = (arr.shape[0] // step) * step
+    return np.round(np.mean(arr[:n].reshape(-1, step), axis=1), 5)
+
+
+def _bin_rate_10ms(arr: np.ndarray, dt_ms: float) -> np.ndarray:
+    step = max(1, int(round(10.0 / dt_ms)))
+    n = (arr.shape[0] // step) * step
+    return np.round(np.mean(arr[:n].reshape(-1, step), axis=1), 4)
+
+
+def _extract_epoch_bundle(
+    res: dict[str, Any], onsets_ms: list[float], win_ms: tuple[float, float], dt_ms: float
+) -> dict[str, np.ndarray]:
+    """Extract 2ms-binned currents & 10ms-binned firing rates for all A/B layers."""
+    out: dict[str, np.ndarray] = {}
+    for k in (
+        "I_AMPA_P_A", "I_NMDA_P_A", "I_AMPA_P_B", "I_NMDA_P_B",
+        "I_AMPA_D_A", "I_NMDA_D_A", "I_GABA_D_A",
+        "I_AMPA_D_B", "I_NMDA_D_B", "I_GABA_D_B",
+    ):
+        out[k] = _downsample_2ms(_mean_epoch_trace(res[k], onsets_ms, win_ms, dt_ms), dt_ms)
+    for k in ("rate_I_A", "rate_I_B", "rate_D_A", "rate_D_B", "rate_P_A", "rate_P_B"):
+        out[k] = _bin_rate_10ms(_mean_epoch_trace(res[k], onsets_ms, win_ms, dt_ms), dt_ms)
+    return out
+
+
+def _average_bundles(bundles: list[dict[str, np.ndarray]]) -> dict[str, list[float]]:
+    keys = bundles[0].keys()
+    return {k: np.round(np.mean(np.stack([b[k] for b in bundles], axis=0), axis=0), 5).tolist() for k in keys}
+
+
+def run_c2_weber_delay_line_control(cfg: WacongneConfig, n_trials: int = 10) -> dict[str, Any]:
+    """Calibration C2: 400-neuron delay line span, rest Vm, and trial-to-trial Weber-law SD."""
+    net = build_network(cfg, seed=0)
+    n_steps = 1200  # 600 ms
+    sched = make_tone_schedule(n_steps, cfg.dt_ms, [(50.0, "A")], cfg.tone_amp, cfg.tone_dur_ms)
+    groups = [(20, 24), (100, 104), (200, 204), (300, 304), (360, 364), (392, 396)]
+    lats: dict[str, list[float]] = {f"g{lo}": [] for lo, _ in groups}
+    rest_spks, rest_vs = [], []
+    spk_example = None
+    v_example = None
+    for s in range(n_trials):
+        res = simulate_protocol(cfg, net, sched, plasticity_on=False, seed=s, record_delay_line=True)
+        sm = res["spk_M_A_E"]
+        rest_spks.append(float(np.mean(sm[:80, :])))
+        rest_vs.append(float(np.mean(res["v_M_A_E_mean"][:80])))
+        if s == 0:
+            ti, ni = np.where(sm > 0.0)
+            spk_example = {"t_ms": np.round(ti * cfg.dt_ms, 2).tolist(), "neuron": ni.tolist()}
+            v_example = np.round(res["v_M_A_E_mean"], 3).tolist()
+        for lo, hi in groups:
+            ti, _ = np.where(sm[:, lo:hi] > 0.0)
+            if ti.size > 0:
+                lats[f"g{lo}"].append(float(np.median(ti) * cfg.dt_ms - 50.0))
+    summary = {
+        k: {
+            "mean_ms": float(np.mean(v)),
+            "sd_ms": float(np.std(v, ddof=1)) if len(v) > 1 else 0.0,
+        }
+        for k, v in lats.items()
+    }
+    return {
+        "n_trials": n_trials,
+        "rest_spk_mean": float(np.mean(rest_spks)),
+        "rest_v_mean_mV": float(np.mean(rest_vs)),
+        "stage_latency_stats": summary,
+        "spk_example": spk_example,
+        "v_example": v_example,
+    }
+
+
+def run_fig3_oddball_snapshot(cfg: WacongneConfig, seed: int = 0) -> dict[str, Any]:
+    """Reproduce Fig. 3 (150 ms SOA oddball raster + mean Vm for M, P, D, I in both columns)."""
+    n_std = 20
+    soa_ms = 150.0
+    events = [(50.0 + i * soa_ms, "A") for i in range(n_std)]
+    t_std = 50.0 + (n_std - 1) * soa_ms  # last A standard
+    t_dev = t_std + soa_ms  # deviant B 150 ms later
+    events.append((t_dev, "B"))
+    n_steps = int(round((t_dev + 120.0) / cfg.dt_ms))
+    sched = make_tone_schedule(n_steps, cfg.dt_ms, events, cfg.tone_amp, cfg.tone_dur_ms)
+    net = build_network(cfg, seed=seed)
+    res = simulate_protocol(
+        cfg, net, sched, plasticity_on=True, nmda_scale=1.0, seed=seed, record_fig3_traces=True
+    )
+    k0 = int(round((t_std - 50.0) / cfg.dt_ms))
+    k1 = int(round((t_std + 240.0) / cfg.dt_ms))
+    v_win = res["v_all"][k0:k1]  # (580, 1320)
+    t_rel_ms = (-50.0 + np.arange(v_win.shape[0]) * cfg.dt_ms).astype(np.float32)
+
+    def _pop_panel(sl: slice, max_n: int | None = None) -> dict[str, Any]:
+        sub = v_win[:, sl]
+        mean_v = np.round(np.mean(sub, axis=1), 2).tolist()
+        if max_n is not None and sub.shape[1] > max_n:
+            idx = np.linspace(0, sub.shape[1] - 1, max_n, dtype=int)
+            sub_ds = sub[::2, idx].T
+        else:
+            sub_ds = sub[::2, :].T
+        return {
+            "v_img": np.round(np.clip(sub_ds, -80.0, -20.0), 1).tolist(),
+            "mean_v": mean_v,
+        }
+
+    return {
+        "t_rel_ms": np.round(t_rel_ms, 2).tolist(),
+        "t_img_ms": np.round(t_rel_ms[::2], 2).tolist(),
+        "A": {
+            "M": _pop_panel(SLICE_M_A_E, max_n=200),
+            "P": _pop_panel(SLICE_P_A),
+            "D": _pop_panel(SLICE_D_A),
+            "I": _pop_panel(SLICE_I_A),
+        },
+        "B": {
+            "M": _pop_panel(SLICE_M_B_E, max_n=200),
+            "P": _pop_panel(SLICE_P_B),
+            "D": _pop_panel(SLICE_D_B),
+            "I": _pop_panel(SLICE_I_B),
+        },
+    }
+
+
 def run_fig7_omission_study(
     cfg: WacongneConfig,
-    n_seeds: int = 5,
+    n_seeds: int = 8,
     n_train_pairs: int = 60,
     n_test_pairs: int = 80,
     isi_ms: float = 150.0,
     pair_soa_ms: float = 550.0,
 ) -> dict[str, Any]:
-    """Reproduce Fig. 7 (AB omission vs A-only control) + NMDA learning/expression blockade."""
+    """Reproduce Fig. 7 (AB omission vs A-only control, n=8) + NMDA learning/expression blockade."""
     dt = cfg.dt_ms
     rng_seq = np.random.default_rng(700)
-    # Test block: 10% omitted B (non-consecutive)
     omit_idx = set()
     candidates = list(range(10, n_test_pairs))
     rng_seq.shuffle(candidates)
@@ -577,7 +829,39 @@ def run_fig7_omission_study(
     sched_test_ab = make_tone_schedule(n_test_steps, dt, test_events_ab, cfg.tone_amp, cfg.tone_dur_ms)
     sched_test_aonly = make_tone_schedule(n_test_steps, dt, test_events_aonly, cfg.tone_amp, cfg.tone_dur_ms)
 
-    # Metrics in [150, 250] ms post-A
+    nets0 = [build_network(cfg, seed=100 + s) for s in range(n_seeds)]
+    res_tr_list = simulate_protocol_batch(
+        cfg, nets0, sched_train, plasticity_on=True, nmda_scale=1.0, seeds=[200 + s for s in range(n_seeds)]
+    )
+    nets_ab = [
+        with_learned_weights(nets0[s], res_tr_list[s]["W_MP_final"], cfg.nmda_ampa_ratio) for s in range(n_seeds)
+    ]
+    res_ab_list = simulate_protocol_batch(
+        cfg, nets_ab, sched_test_ab, plasticity_on=False, nmda_scale=1.0, seeds=[300 + s for s in range(n_seeds)]
+    )
+    res_tr_a_list = simulate_protocol_batch(
+        cfg, nets0, sched_test_aonly, plasticity_on=True, nmda_scale=1.0, seeds=[400 + s for s in range(n_seeds)]
+    )
+    nets_a = [
+        with_learned_weights(nets0[s], res_tr_a_list[s]["W_MP_final"], cfg.nmda_ampa_ratio) for s in range(n_seeds)
+    ]
+    res_a_list = simulate_protocol_batch(
+        cfg, nets_a, sched_test_aonly, plasticity_on=False, nmda_scale=1.0, seeds=[500 + s for s in range(n_seeds)]
+    )
+    res_expr_list = simulate_protocol_batch(
+        cfg, nets_ab, sched_test_ab, plasticity_on=False, nmda_scale=0.1, seeds=[300 + s for s in range(n_seeds)]
+    )
+    res_tr_nmda_list = simulate_protocol_batch(
+        cfg, nets0, sched_train, plasticity_on=True, nmda_scale=0.1, seeds=[200 + s for s in range(n_seeds)]
+    )
+    nets_learn_blk = [
+        with_learned_weights(nets0[s], res_tr_nmda_list[s]["W_MP_final"], cfg.nmda_ampa_ratio)
+        for s in range(n_seeds)
+    ]
+    res_learn_blk_list = simulate_protocol_batch(
+        cfg, nets_learn_blk, sched_test_ab, plasticity_on=False, nmda_scale=1.0, seeds=[300 + s for s in range(n_seeds)]
+    )
+
     metrics: dict[str, list[float]] = {
         "omit_PB_rate": [], "aonly_PB_rate": [],
         "omit_PB_ampa": [], "aonly_PB_ampa": [],
@@ -588,47 +872,22 @@ def run_fig7_omission_study(
         "learn_nmda_omit_PB_ampa": [], "learn_nmda_omit_PB_rate": [],
         "learn_nmda_w_ma_pb": [], "ctrl_w_ma_pb": [],
     }
-    traces_accum = {
-        "ab_PB_rate": [], "omit_PB_rate": [], "aonly_PB_rate": [],
-        "omit_PB_ampa": [], "aonly_PB_ampa": [],
-        "omit_DB_gaba": [], "aonly_DB_gaba": [],
-        "omit_DB_rate": [], "ab_DB_rate": [],
-    }
+    ab_bundles, omit_bundles, aonly_bundles = [], [], []
+    win = (-100.0, 400.0)  # A at t=100ms, expected B at t=250ms -> 0..500 ms
 
     for s in range(n_seeds):
-        net0 = build_network(cfg, seed=100 + s)
-        # 1. Control AB training
-        res_tr = simulate_protocol(cfg, net0, sched_train, plasticity_on=True, nmda_scale=1.0, seed=200 + s)
-        net_ab = with_learned_weights(net0, res_tr["W_MP_final"], cfg.nmda_ampa_ratio)
+        res_tr = res_tr_list[s]
+        res_ab = res_ab_list[s]
+        res_a = res_a_list[s]
+        res_expr = res_expr_list[s]
+        res_tr_nmda = res_tr_nmda_list[s]
+        res_learn_blk = res_learn_blk_list[s]
+
         metrics["ctrl_w_ma_pb"].append(float(np.mean(res_tr["W_MP_final"][:400, 40:])))
-
-        # 2. AB test (10% omission)
-        res_ab = simulate_protocol(cfg, net_ab, sched_test_ab, plasticity_on=False, nmda_scale=1.0, seed=300 + s)
-        # 3. Physically identical A-only control (plasticity on A-only block, or fresh net trained on A-only)
-        res_tr_a = simulate_protocol(
-            cfg, net0, sched_test_aonly, plasticity_on=True, nmda_scale=1.0, seed=400 + s
-        )
-        net_a = with_learned_weights(net0, res_tr_a["W_MP_final"], cfg.nmda_ampa_ratio)
-        res_a = simulate_protocol(cfg, net_a, sched_test_aonly, plasticity_on=False, nmda_scale=1.0, seed=500 + s)
-
-        # 4. Expression-phase NMDA blockade (nmda_scale=0.1 after AB training)
-        res_expr = simulate_protocol(
-            cfg, net_ab, sched_test_ab, plasticity_on=False, nmda_scale=0.1, seed=300 + s
-        )
-        # 5. Learning-phase NMDA blockade (nmda_scale=0.1 during AB training, then test at 1.0)
-        res_tr_nmda = simulate_protocol(
-            cfg, net0, sched_train, plasticity_on=True, nmda_scale=0.1, seed=200 + s
-        )
         metrics["learn_nmda_w_ma_pb"].append(float(np.mean(res_tr_nmda["W_MP_final"][:400, 40:])))
-        net_learn_blk = with_learned_weights(net0, res_tr_nmda["W_MP_final"], cfg.nmda_ampa_ratio)
-        res_learn_blk = simulate_protocol(
-            cfg, net_learn_blk, sched_test_ab, plasticity_on=False, nmda_scale=1.0, seed=300 + s
-        )
 
-        # Measure [150, 250] ms post-A
         def win_mean(arr: np.ndarray, onsets: list[float], lo: float = 150.0, hi: float = 250.0) -> float:
-            vals = [float(np.mean(arr[_epoch_slice(t0, lo, hi, dt)])) for t0 in onsets]
-            return float(np.mean(vals))
+            return float(np.mean([float(np.mean(arr[_epoch_slice(t0, lo, hi, dt)])) for t0 in onsets]))
 
         metrics["omit_PB_rate"].append(win_mean(res_ab["rate_P_B"], omit_a_onsets))
         metrics["aonly_PB_rate"].append(win_mean(res_a["rate_P_B"], omit_a_onsets))
@@ -639,22 +898,15 @@ def run_fig7_omission_study(
         metrics["omit_DB_gaba"].append(win_mean(res_ab["I_GABA_D_B"], omit_a_onsets))
         metrics["aonly_DB_gaba"].append(win_mean(res_a["I_GABA_D_B"], omit_a_onsets))
         metrics["omit_DB_rate"].append(win_mean(res_ab["rate_D_B"], omit_a_onsets, 150.0, 220.0))
-        metrics["std_DB_rate"].append(win_mean(res_ab["rate_D_B"], std_a_onsets[:len(omit_a_onsets)], 150.0, 220.0))
+        metrics["std_DB_rate"].append(win_mean(res_ab["rate_D_B"], std_a_onsets[: len(omit_a_onsets)], 150.0, 220.0))
         metrics["expr_nmda_omit_PB_ampa"].append(win_mean(res_expr["I_AMPA_P_B"], omit_a_onsets))
         metrics["expr_nmda_omit_PB_rate"].append(win_mean(res_expr["rate_P_B"], omit_a_onsets))
         metrics["learn_nmda_omit_PB_ampa"].append(win_mean(res_learn_blk["I_AMPA_P_B"], omit_a_onsets))
         metrics["learn_nmda_omit_PB_rate"].append(win_mean(res_learn_blk["rate_P_B"], omit_a_onsets))
 
-        win = (-50.0, 350.0)
-        traces_accum["ab_PB_rate"].append(_mean_epoch_trace(res_ab["rate_P_B"], std_a_onsets, win, dt))
-        traces_accum["omit_PB_rate"].append(_mean_epoch_trace(res_ab["rate_P_B"], omit_a_onsets, win, dt))
-        traces_accum["aonly_PB_rate"].append(_mean_epoch_trace(res_a["rate_P_B"], omit_a_onsets, win, dt))
-        traces_accum["omit_PB_ampa"].append(_mean_epoch_trace(res_ab["I_AMPA_P_B"], omit_a_onsets, win, dt))
-        traces_accum["aonly_PB_ampa"].append(_mean_epoch_trace(res_a["I_AMPA_P_B"], omit_a_onsets, win, dt))
-        traces_accum["omit_DB_gaba"].append(_mean_epoch_trace(res_ab["I_GABA_D_B"], omit_a_onsets, win, dt))
-        traces_accum["aonly_DB_gaba"].append(_mean_epoch_trace(res_a["I_GABA_D_B"], omit_a_onsets, win, dt))
-        traces_accum["omit_DB_rate"].append(_mean_epoch_trace(res_ab["rate_D_B"], omit_a_onsets, win, dt))
-        traces_accum["ab_DB_rate"].append(_mean_epoch_trace(res_ab["rate_D_B"], std_a_onsets, win, dt))
+        ab_bundles.append(_extract_epoch_bundle(res_ab, std_a_onsets, win, dt))
+        omit_bundles.append(_extract_epoch_bundle(res_ab, omit_a_onsets, win, dt))
+        aonly_bundles.append(_extract_epoch_bundle(res_a, omit_a_onsets, win, dt))
 
     return {
         "n_seeds": n_seeds,
@@ -676,7 +928,11 @@ def run_fig7_omission_study(
             1.0 - np.mean(metrics["learn_nmda_omit_PB_rate"]) / max(1e-9, np.mean(metrics["omit_PB_rate"]))
         ),
         "metrics": {k: [float(v) for v in vals] for k, vals in metrics.items()},
-        "mean_traces": {k: np.mean(np.stack(v, axis=0), axis=0).tolist() for k, v in traces_accum.items()},
+        "traces": {
+            "ab_present": _average_bundles(ab_bundles),
+            "ab_omit": _average_bundles(omit_bundles),
+            "aonly_ctrl": _average_bundles(aonly_bundles),
+        },
     }
 
 
@@ -701,137 +957,177 @@ def _generate_oddball_sequence(
     return seq, std_idx, dev_idx
 
 
+def _empirical_transitions(seq: list[str], max_dt_ms: float = 440.0, soa_ms: float = 200.0) -> dict[str, list[float]]:
+    """Compute empirical P(Y(t) | X(t-dt)) across 0..max_dt_ms in 2 ms bins for Fig. 4."""
+    bins = np.arange(0.0, max_dt_ms, 2.0)
+    out: dict[str, list[float]] = {}
+    for x in ("A", "B"):
+        for y in ("A", "B"):
+            prof = np.zeros_like(bins)
+            for k in (1, 2):
+                dt_k = k * soa_ms
+                if dt_k < max_dt_ms:
+                    cnt_x = sum(1 for i in range(k, len(seq)) if seq[i - k] == x)
+                    cnt_xy = sum(1 for i in range(k, len(seq)) if seq[i - k] == x and seq[i] == y)
+                    prob = cnt_xy / max(1, cnt_x)
+                    mask = (bins >= dt_k - 15.0) & (bins <= dt_k + 15.0)
+                    prof[mask] = prob
+            out[f"{x}_to_{y}"] = np.round(prof, 4).tolist()
+    return out
+
+
 def run_fig2_fig4_oddball_study(
     cfg: WacongneConfig,
-    n_seeds: int = 3,
-    n_tones: int = 200,
+    n_seeds: int = 5,
+    n_tones: int = 240,
     soa_ms: float = 200.0,
 ) -> dict[str, Any]:
-    """Reproduce Figs. 2 & 4 (oddball 10/20/30%, learned W_MP, and expression NMDA blockade)."""
+    """Reproduce Figs. 2 & 4 (5/10/20/30% oddball, full 0-250ms traces, 4x4 W_MP, NMDA block)."""
     dt = cfg.dt_ms
-    probs = (0.10, 0.20, 0.30)
+    probs = (0.05, 0.10, 0.20, 0.30)
     out_probs: dict[str, Any] = {}
-    w_mp_10_list: list[np.ndarray] = []
+    w_mp_by_prob: dict[str, dict[str, list[float]]] = {}
+    emp_trans_by_prob: dict[str, dict[str, list[float]]] = {}
     nmda_blk_ratio: list[float] = []
+    win = (-100.0, 150.0)  # tone at t=100ms -> 0..250ms matching Fig. 2
 
     for p in probs:
-        dev_DB_rates: list[float] = []
-        std_DA_rates: list[float] = []
-        dev_PB_nmda: list[float] = []
-        std_PA_nmda: list[float] = []
-        smmn_nmda: list[float] = []
-        smmn_layer_nmda: list[float] = []
-        dev_traces_PB_nmda: list[np.ndarray] = []
-        std_traces_PA_nmda: list[np.ndarray] = []
+        p_key = f"{int(round(p * 100))}pct"
+        dev_DB_rates, std_DA_rates = [], []
+        dev_PB_nmda, std_PA_nmda = [], []
+        smmn_col_nmda, smmn_layer_nmda = [], []
+        std_bundles, dev_bundles, w_mp_list = [], [], []
+
+        seq, std_idx, dev_idx = _generate_oddball_sequence(n_tones, p, seed=800 + int(p * 100))
+        emp_trans_by_prob[p_key] = _empirical_transitions(seq, max_dt_ms=440.0, soa_ms=soa_ms)
+        events = [(50.0 + i * soa_ms, tok) for i, tok in enumerate(seq)]
+        n_steps = int(round((50.0 + n_tones * soa_ms + 200.0) / dt))
+        sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
+        dev_onsets = [50.0 + i * soa_ms for i in dev_idx]
+        std_onsets = [50.0 + i * soa_ms for i in std_idx[: max(len(dev_idx) * 2, 20)]]
+
+        nets0 = [build_network(cfg, seed=200 + s) for s in range(n_seeds)]
+        res_list = simulate_protocol_batch(
+            cfg, nets0, sched, plasticity_on=True, nmda_scale=1.0, seeds=[300 + s for s in range(n_seeds)]
+        )
+        if abs(p - 0.10) < 1e-6:
+            nets_l = [
+                with_learned_weights(nets0[s], res_list[s]["W_MP_final"], cfg.nmda_ampa_ratio) for s in range(n_seeds)
+            ]
+            res_blk_list = simulate_protocol_batch(
+                cfg, nets_l, sched, plasticity_on=False, nmda_scale=0.1, seeds=[300 + s for s in range(n_seeds)]
+            )
+        else:
+            res_blk_list = []
 
         for s in range(n_seeds):
-            seq, std_idx, dev_idx = _generate_oddball_sequence(n_tones, p, seed=800 + s + int(p * 100))
-            events = [(50.0 + i * soa_ms, tok) for i, tok in enumerate(seq)]
-            n_steps = int(round((50.0 + n_tones * soa_ms + 200.0) / dt))
-            sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
-            net0 = build_network(cfg, seed=200 + s)
-            res = simulate_protocol(cfg, net0, sched, plasticity_on=True, nmda_scale=1.0, seed=300 + s)
-
-            dev_onsets = [50.0 + i * soa_ms for i in dev_idx]
-            std_onsets = [50.0 + i * soa_ms for i in std_idx[: len(dev_idx) * 2]]
-
+            res = res_list[s]
+            w_mp_list.append(res["W_MP_final"])
             dev_r = float(np.mean([np.mean(res["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in dev_onsets]))
             std_r = float(np.mean([np.mean(res["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in std_onsets]))
             dev_n = float(np.mean([np.mean(res["I_NMDA_P_B"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets]))
             std_n = float(np.mean([np.mean(res["I_NMDA_P_A"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in std_onsets]))
             p_layer_nmda = res["I_NMDA_P_A"] + res["I_NMDA_P_B"]
-            dev_layer_n = float(np.mean([np.mean(p_layer_nmda[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets]))
-            std_layer_n = float(np.mean([np.mean(p_layer_nmda[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in std_onsets]))
+            dev_ln = float(np.mean([np.mean(p_layer_nmda[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets]))
+            std_ln = float(np.mean([np.mean(p_layer_nmda[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in std_onsets]))
 
             dev_DB_rates.append(dev_r)
             std_DA_rates.append(std_r)
             dev_PB_nmda.append(dev_n)
             std_PA_nmda.append(std_n)
-            smmn_nmda.append(dev_n - std_n)
-            smmn_layer_nmda.append(dev_layer_n - std_layer_n)
+            smmn_col_nmda.append(dev_n - std_n)
+            smmn_layer_nmda.append(dev_ln - std_ln)
+            std_bundles.append(_extract_epoch_bundle(res, std_onsets, win, dt))
+            dev_bundles.append(_extract_epoch_bundle(res, dev_onsets, win, dt))
 
-            win = (-20.0, 180.0)
-            dev_traces_PB_nmda.append(_mean_epoch_trace(res["I_NMDA_P_B"], dev_onsets, win, dt))
-            std_traces_PA_nmda.append(_mean_epoch_trace(res["I_NMDA_P_A"], std_onsets, win, dt))
-
-            if abs(p - 0.10) < 1e-6:
-                w_mp_10_list.append(res["W_MP_final"])
-                # Expression-phase NMDA blockade on 10% oddball
-                net_learned = with_learned_weights(net0, res["W_MP_final"], cfg.nmda_ampa_ratio)
-                res_blk = simulate_protocol(
-                    cfg, net_learned, sched, plasticity_on=False, nmda_scale=0.1, seed=300 + s
-                )
+            if res_blk_list:
+                res_blk = res_blk_list[s]
                 dev_n_blk = float(
                     np.mean([np.mean(res_blk["I_NMDA_P_B"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets])
                 )
                 nmda_blk_ratio.append(1.0 - dev_n_blk / max(1e-9, dev_n))
 
-        out_probs[f"{int(round(p * 100))}pct"] = {
+        w_mean = np.mean(np.stack(w_mp_list, axis=0), axis=0)
+        w_mp_by_prob[p_key] = {
+            "A_to_A": np.round(np.mean(w_mean[:400, :40], axis=1), 5).tolist(),
+            "A_to_B": np.round(np.mean(w_mean[:400, 40:], axis=1), 5).tolist(),
+            "B_to_A": np.round(np.mean(w_mean[400:, :40], axis=1), 5).tolist(),
+            "B_to_B": np.round(np.mean(w_mean[400:, 40:], axis=1), 5).tolist(),
+        }
+        out_probs[p_key] = {
             "stats_D_rate": _paired_stats(dev_DB_rates, std_DA_rates),
             "stats_P_nmda": _paired_stats(dev_PB_nmda, std_PA_nmda),
-            "smmn_nmda_mean": float(np.mean(smmn_nmda)),
-            "smmn_nmda_sd": float(np.std(smmn_nmda, ddof=1)) if n_seeds > 1 else 0.0,
+            "smmn_nmda_mean": float(np.mean(smmn_col_nmda)),
+            "smmn_nmda_sd": float(np.std(smmn_col_nmda, ddof=1)) if n_seeds > 1 else 0.0,
             "smmn_layer_nmda_mean": float(np.mean(smmn_layer_nmda)),
             "smmn_layer_nmda_sd": float(np.std(smmn_layer_nmda, ddof=1)) if n_seeds > 1 else 0.0,
-            "dev_trace_PB_nmda": np.mean(np.stack(dev_traces_PB_nmda, axis=0), axis=0).tolist(),
-            "std_trace_PA_nmda": np.mean(np.stack(std_traces_PA_nmda, axis=0), axis=0).tolist(),
+            "traces_std": _average_bundles(std_bundles),
+            "traces_dev": _average_bundles(dev_bundles),
         }
 
-    w_mp_mean = np.mean(np.stack(w_mp_10_list, axis=0), axis=0)
     return {
         "n_seeds": n_seeds,
         "by_prob": out_probs,
         "expr_nmda_oddball_reduction_frac": float(np.mean(nmda_blk_ratio)),
-        "w_mp_10pct_MA_to_PA": np.mean(w_mp_mean[:400, :40], axis=1).tolist(),
-        "w_mp_10pct_MA_to_PB": np.mean(w_mp_mean[:400, 40:], axis=1).tolist(),
+        "w_mp_by_prob": w_mp_by_prob,
+        "empirical_transitions_by_prob": emp_trans_by_prob,
     }
 
 
 def run_fig5_alternating_study(
     cfg: WacongneConfig,
-    n_seeds: int = 3,
+    n_seeds: int = 5,
     n_tones: int = 240,
-    isi_ms: float = 150.0,
+    isi_ms: float = 200.0,
 ) -> dict[str, Any]:
-    """Reproduce Fig. 5 (alternating ABAB... with rare AAA repetition)."""
+    """Reproduce Fig. 5 (alternating ABAB... with rare AAA repetition, full 0-500ms traces)."""
     dt = cfg.dt_ms
-    rep_DA_rates: list[float] = []
-    alt_DA_rates: list[float] = []
-    rep_PA_nmda: list[float] = []
-    alt_PA_nmda: list[float] = []
+    seq = ["A" if i % 2 == 0 else "B" for i in range(n_tones)]
+    rep_idx = list(range(41, n_tones - 4, 24))
+    for idx in rep_idx:
+        seq[idx] = "A"
+    alt_idx = [
+        i for i in range(41, n_tones - 2, 2)
+        if i not in rep_idx and (i - 1) not in rep_idx and (i + 1) not in rep_idx
+    ]
 
+    events = [(50.0 + i * isi_ms, tok) for i, tok in enumerate(seq)]
+    n_steps = int(round((50.0 + n_tones * isi_ms + 250.0) / dt))
+    sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
+    nets0 = [build_network(cfg, seed=300 + s) for s in range(n_seeds)]
+    res_list = simulate_protocol_batch(
+        cfg, nets0, sched, plasticity_on=True, nmda_scale=1.0, seeds=[400 + s for s in range(n_seeds)]
+    )
+
+    rep_onsets = [50.0 + i * isi_ms for i in rep_idx]
+    alt_onsets = [50.0 + i * isi_ms for i in alt_idx[: len(rep_idx) * 2]]
+    # Pair-onset (previous tone A) for full 0..500ms Fig. 5 plot (tone1 at 100ms, tone2 at 100+isi)
+    rep_pair_onsets = [50.0 + (i - 1) * isi_ms for i in rep_idx]
+    alt_pair_onsets = [50.0 + (i - 1) * isi_ms for i in alt_idx[: len(rep_idx) * 2]]
+    win = (-100.0, 400.0)
+
+    rep_DA_rates, alt_DA_rates, rep_PA_nmda, alt_PA_nmda = [], [], [], []
+    freq_bundles, rare_bundles = [], []
     for s in range(n_seeds):
-        seq = ["A" if i % 2 == 0 else "B" for i in range(n_tones)]
-        # Inject rare AAA repetitions (replacing B at odd indices >= 40, spaced >= 10 apart)
-        rep_idx = list(range(41, n_tones - 4, 24))
-        for idx in rep_idx:
-            seq[idx] = "A"  # creates ... A (idx-1), A (idx), A (idx+1) ...
-        alt_idx = [i for i in range(40, n_tones - 2, 2) if i not in rep_idx and (i - 1) not in rep_idx and (i + 1) not in rep_idx]
-
-        events = [(50.0 + i * isi_ms, tok) for i, tok in enumerate(seq)]
-        n_steps = int(round((50.0 + n_tones * isi_ms + 200.0) / dt))
-        sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
-        net0 = build_network(cfg, seed=300 + s)
-        res = simulate_protocol(cfg, net0, sched, plasticity_on=True, nmda_scale=1.0, seed=400 + s)
-
-        rep_onsets = [50.0 + i * isi_ms for i in rep_idx]
-        alt_onsets = [50.0 + i * isi_ms for i in alt_idx[: len(rep_idx) * 2]]
+        res = res_list[s]
         rep_DA_rates.append(float(np.mean([np.mean(res["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in rep_onsets])))
         alt_DA_rates.append(float(np.mean([np.mean(res["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in alt_onsets])))
         rep_PA_nmda.append(float(np.mean([np.mean(res["I_NMDA_P_A"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in rep_onsets])))
         alt_PA_nmda.append(float(np.mean([np.mean(res["I_NMDA_P_A"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in alt_onsets])))
+        freq_bundles.append(_extract_epoch_bundle(res, alt_pair_onsets, win, dt))
+        rare_bundles.append(_extract_epoch_bundle(res, rep_pair_onsets, win, dt))
 
     return {
         "n_seeds": n_seeds,
+        "isi_ms": isi_ms,
         "stats_D_A_rate": _paired_stats(rep_DA_rates, alt_DA_rates),
         "stats_P_A_nmda": _paired_stats(rep_PA_nmda, alt_PA_nmda),
+        "traces_freq": _average_bundles(freq_bundles),
+        "traces_rare": _average_bundles(rare_bundles),
     }
 
 
-def run_fig6_local_global_study(
-    cfg: WacongneConfig,
-    n_seeds: int = 3,
-) -> dict[str, Any]:
+def run_fig6_local_global_study(cfg: WacongneConfig, n_seeds: int = 5) -> dict[str, Any]:
     """Reproduce Fig. 6 (local-global AAAAB blindness: 20 AAAAB + 100 test sequences)."""
     dt = cfg.dt_ms
     rng = np.random.default_rng(600)
@@ -840,84 +1136,98 @@ def run_fig6_local_global_study(
     all_seqs = ["AAAAB"] * 20 + list(test_types)
 
     events: list[tuple[float, str]] = []
-    aaaab_t5: list[float] = []
-    aaaab_t24: list[float] = []
-    aaaaa_t5: list[float] = []
-    aaaa_omit_t5: list[float] = []
-
+    aaaab_seq_onsets, aaaaa_seq_onsets = [], []
+    aaaab_t5, aaaab_t24, aaaaa_t5, aaaa_omit_t5 = [], [], [], []
     for idx, seq_str in enumerate(all_seqs):
         t_seq = 50.0 + idx * 1200.0
         for j, ch in enumerate(seq_str):
             events.append((t_seq + j * 150.0, ch))
         if idx >= 20:
             if seq_str == "AAAAB":
+                aaaab_seq_onsets.append(t_seq)
                 aaaab_t5.append(t_seq + 4 * 150.0)
                 aaaab_t24.append(t_seq + 2 * 150.0)
             elif seq_str == "AAAAA":
+                aaaaa_seq_onsets.append(t_seq)
                 aaaaa_t5.append(t_seq + 4 * 150.0)
             else:
                 aaaa_omit_t5.append(t_seq + 4 * 150.0)
 
     n_steps = int(round((50.0 + len(all_seqs) * 1200.0 + 300.0) / dt))
     sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
+    nets0 = [build_network(cfg, seed=500 + s) for s in range(n_seeds)]
+    res_list = simulate_protocol_batch(
+        cfg, nets0, sched, plasticity_on=True, nmda_scale=1.0, seeds=[600 + s for s in range(n_seeds)]
+    )
 
     aaaab_DB_t5, aaaab_DA_t24, aaaaa_DA_t5, omit_PB_t5 = [], [], [], []
+    gstd_bundles, gdev_bundles = [], []
+    win = (-100.0, 900.0)  # tones at 100, 250, 400, 550, 700 ms -> 0..1000 ms
     for s in range(n_seeds):
-        net0 = build_network(cfg, seed=500 + s)
-        res = simulate_protocol(cfg, net0, sched, plasticity_on=True, nmda_scale=1.0, seed=600 + s)
+        res = res_list[s]
         aaaab_DB_t5.append(float(np.mean([np.mean(res["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in aaaab_t5])))
         aaaab_DA_t24.append(float(np.mean([np.mean(res["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in aaaab_t24])))
         aaaaa_DA_t5.append(float(np.mean([np.mean(res["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in aaaaa_t5])))
         omit_PB_t5.append(float(np.mean([np.mean(res["rate_P_B"][_epoch_slice(t0, 0.0, 80.0, dt)]) for t0 in aaaa_omit_t5])))
+        gstd_bundles.append(_extract_epoch_bundle(res, aaaab_seq_onsets, win, dt))
+        gdev_bundles.append(_extract_epoch_bundle(res, aaaaa_seq_onsets, win, dt))
 
     return {
         "n_seeds": n_seeds,
         "stats_local_blindness_DB_t5_vs_DA_t24": _paired_stats(aaaab_DB_t5, aaaab_DA_t24),
+        "stats_global_dev_DA_t5_vs_std_DB_t5": _paired_stats(aaaaa_DA_t5, aaaab_DB_t5),
         "aaaaa_DA_t5_mean": float(np.mean(aaaaa_DA_t5)),
         "aaaa_omit_PB_t5_mean": float(np.mean(omit_PB_t5)),
+        "traces_gstd": _average_bundles(gstd_bundles),
+        "traces_gdev": _average_bundles(gdev_bundles),
     }
 
 
 def run_fig8_duration_and_irregularity_study(
     cfg: WacongneConfig,
-    n_seeds: int = 3,
+    n_seeds: int = 5,
     n_trials: int = 120,
 ) -> dict[str, Any]:
-    """Reproduce Fig. 8 (150 vs 200 ms duration deviance + irregular ISI predictive degradation)."""
+    """Reproduce Fig. 8 (physically identical 150ms sound under Rule 150 vs Rule 200 + irregular ISI)."""
     dt = cfg.dt_ms
     rng = np.random.default_rng(850)
-    # 1. Duration rule: 150 ms standard (A onset -> B offset), 10% 200 ms deviant
     dev_idx = set()
     cands = list(range(20, n_trials - 1))
     rng.shuffle(cands)
     for idx in cands:
-        if len(dev_idx) >= max(4, int(round(0.10 * n_trials))):
+        if len(dev_idx) >= max(5, int(round(0.10 * n_trials))):
             break
         if (idx - 1) not in dev_idx and (idx + 1) not in dev_idx:
             dev_idx.add(idx)
 
-    events_dur: list[tuple[float, str]] = []
-    dev_b_onsets: list[float] = []
-    std_b_onsets: list[float] = []
+    # Block 1: Rule 150ms (90% 150ms standard, 10% 200ms deviant; ISI=300ms -> trial SOA=500ms)
+    events_r150, std_150_a = [], []
     for k in range(n_trials):
-        t0 = 50.0 + k * 550.0
-        events_dur.append((t0, "A"))
+        t0 = 50.0 + k * 500.0
+        events_r150.append((t0, "A"))
         dur = 200.0 if k in dev_idx else 150.0
-        events_dur.append((t0 + dur, "B"))
-        if k in dev_idx:
-            dev_b_onsets.append(t0 + 200.0)
-        elif k >= 20 and (k - 1) not in dev_idx:
-            std_b_onsets.append(t0 + 150.0)
-    n_steps_dur = int(round((50.0 + n_trials * 550.0 + 300.0) / dt))
-    sched_dur = make_tone_schedule(n_steps_dur, dt, events_dur, cfg.tone_amp, cfg.tone_dur_ms)
+        events_r150.append((t0 + dur, "B"))
+        if k not in dev_idx and k >= 20 and (k - 1) not in dev_idx:
+            std_150_a.append(t0)
 
-    # 2. Irregular ISI control vs regular 150 ms omission
-    events_reg: list[tuple[float, str]] = []
-    events_irr: list[tuple[float, str]] = []
-    omit_reg_a: list[float] = []
-    omit_irr_a: list[float] = []
+    # Block 2: Rule 200ms (90% 200ms standard, 10% 150ms deviant)
+    events_r200, dev_150_a = [], []
     for k in range(n_trials):
-        t0 = 50.0 + k * 550.0
+        t0 = 50.0 + k * 500.0
+        events_r200.append((t0, "A"))
+        dur = 150.0 if k in dev_idx else 200.0
+        events_r200.append((t0 + dur, "B"))
+        if k in dev_idx:
+            dev_150_a.append(t0)
+
+    n_steps = int(round((50.0 + n_trials * 500.0 + 300.0) / dt))
+    sched_r150 = make_tone_schedule(n_steps, dt, events_r150, cfg.tone_amp, cfg.tone_dur_ms)
+    sched_r200 = make_tone_schedule(n_steps, dt, events_r200, cfg.tone_amp, cfg.tone_dur_ms)
+
+    # Irregular ISI control vs regular 150ms omission
+    events_reg, events_irr, omit_reg_a, omit_irr_a = [], [], [], []
+    for k in range(n_trials):
+        t0 = 50.0 + k * 500.0
         events_reg.append((t0, "A"))
         events_irr.append((t0, "A"))
         if k in dev_idx:
@@ -926,23 +1236,145 @@ def run_fig8_duration_and_irregularity_study(
         else:
             events_reg.append((t0 + 150.0, "B"))
             events_irr.append((t0 + float(rng.uniform(100.0, 250.0)), "B"))
-    sched_reg = make_tone_schedule(n_steps_dur, dt, events_reg, cfg.tone_amp, cfg.tone_dur_ms)
-    sched_irr = make_tone_schedule(n_steps_dur, dt, events_irr, cfg.tone_amp, cfg.tone_dur_ms)
+    sched_reg = make_tone_schedule(n_steps, dt, events_reg, cfg.tone_amp, cfg.tone_dur_ms)
+    sched_irr = make_tone_schedule(n_steps, dt, events_irr, cfg.tone_amp, cfg.tone_dur_ms)
 
-    dev_DB, std_DB, reg_PB, irr_PB = [], [], [], []
+    nets0 = [build_network(cfg, seed=700 + s) for s in range(n_seeds)]
+    res_r150 = simulate_protocol_batch(cfg, nets0, sched_r150, plasticity_on=True, seeds=[800 + s for s in range(n_seeds)])
+    res_r200 = simulate_protocol_batch(cfg, nets0, sched_r200, plasticity_on=True, seeds=[850 + s for s in range(n_seeds)])
+    res_reg = simulate_protocol_batch(cfg, nets0, sched_reg, plasticity_on=True, seeds=[900 + s for s in range(n_seeds)])
+    res_irr = simulate_protocol_batch(cfg, nets0, sched_irr, plasticity_on=True, seeds=[900 + s for s in range(n_seeds)])
+
+    dev_DB_150, std_DB_150, dev_PB_omit200, std_PB_omit200, reg_PB, irr_PB = [], [], [], [], [], []
+    r150_bundles, r200_bundles = [], []
+    win = (-100.0, 400.0)  # onset A at 100ms, 150ms offset B at 250ms, expected 200ms at 300ms
     for s in range(n_seeds):
-        net0 = build_network(cfg, seed=700 + s)
-        res_dur = simulate_protocol(cfg, net0, sched_dur, plasticity_on=True, nmda_scale=1.0, seed=800 + s)
-        dev_DB.append(float(np.mean([np.mean(res_dur["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in dev_b_onsets])))
-        std_DB.append(float(np.mean([np.mean(res_dur["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in std_b_onsets[: len(dev_b_onsets) * 2]])))
-
-        res_reg = simulate_protocol(cfg, net0, sched_reg, plasticity_on=True, nmda_scale=1.0, seed=900 + s)
-        res_irr = simulate_protocol(cfg, net0, sched_irr, plasticity_on=True, nmda_scale=1.0, seed=900 + s)
-        reg_PB.append(float(np.mean([np.mean(res_reg["rate_P_B"][_epoch_slice(t0, 150.0, 220.0, dt)]) for t0 in omit_reg_a])))
-        irr_PB.append(float(np.mean([np.mean(res_irr["rate_P_B"][_epoch_slice(t0, 150.0, 220.0, dt)]) for t0 in omit_irr_a])))
+        dev_DB_150.append(float(np.mean([np.mean(res_r200[s]["rate_D_B"][_epoch_slice(t0, 150.0, 200.0, dt)]) for t0 in dev_150_a])))
+        std_DB_150.append(float(np.mean([np.mean(res_r150[s]["rate_D_B"][_epoch_slice(t0, 150.0, 200.0, dt)]) for t0 in std_150_a[: len(dev_150_a) * 2]])))
+        dev_PB_omit200.append(float(np.mean([np.mean(res_r200[s]["I_AMPA_P_B"][_epoch_slice(t0, 190.0, 250.0, dt)]) for t0 in dev_150_a])))
+        std_PB_omit200.append(float(np.mean([np.mean(res_r150[s]["I_AMPA_P_B"][_epoch_slice(t0, 190.0, 250.0, dt)]) for t0 in std_150_a[: len(dev_150_a) * 2]])))
+        reg_PB.append(float(np.mean([np.mean(res_reg[s]["rate_P_B"][_epoch_slice(t0, 150.0, 220.0, dt)]) for t0 in omit_reg_a])))
+        irr_PB.append(float(np.mean([np.mean(res_irr[s]["rate_P_B"][_epoch_slice(t0, 150.0, 220.0, dt)]) for t0 in omit_irr_a])))
+        r150_bundles.append(_extract_epoch_bundle(res_r150[s], std_150_a[: len(dev_150_a) * 2], win, dt))
+        r200_bundles.append(_extract_epoch_bundle(res_r200[s], dev_150_a, win, dt))
 
     return {
         "n_seeds": n_seeds,
-        "stats_duration_DB_dev_vs_std": _paired_stats(dev_DB, std_DB),
+        "stats_ident150_DB_rule200_vs_rule150": _paired_stats(dev_DB_150, std_DB_150),
+        "stats_ident150_late_omit_PB_ampa": _paired_stats(dev_PB_omit200, std_PB_omit200),
         "stats_regular_vs_irregular_PB": _paired_stats(reg_PB, irr_PB),
+        "traces_rule150_std150": _average_bundles(r150_bundles),
+        "traces_rule200_dev150": _average_bundles(r200_bundles),
     }
+
+
+def run_fig9_prediction_vs_habituation_study(
+    cfg: WacongneConfig, n_seeds: int = 5, n_pairs: int = 120
+) -> dict[str, Any]:
+    """Reproduce Fig. 9 critical MEG test: 70% AB, 10% AA, 10% BA, 10% BB (200 ms SOA, 1200 ms inter-pair)."""
+    dt = cfg.dt_ms
+    rng = np.random.default_rng(910)
+    pair_types = ["AB"] * 70 + ["AA"] * 10 + ["BA"] * 10 + ["BB"] * 10
+    rng.shuffle(pair_types)
+    all_pairs = ["AB"] * 20 + list(pair_types)
+
+    events, ab_t2, aa_t2, ba_t2, bb_t2 = [], [], [], [], []
+    for k, pt in enumerate(all_pairs):
+        t0 = 50.0 + k * 1200.0
+        events.append((t0, pt[0]))
+        events.append((t0 + 200.0, pt[1]))
+        if k >= 20:
+            if pt == "AB":
+                ab_t2.append(t0 + 200.0)
+            elif pt == "AA":
+                aa_t2.append(t0 + 200.0)
+            elif pt == "BA":
+                ba_t2.append(t0 + 200.0)
+            else:
+                bb_t2.append(t0 + 200.0)
+    n_steps = int(round((50.0 + len(all_pairs) * 1200.0 + 300.0) / dt))
+    sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
+    nets0 = [build_network(cfg, seed=950 + s) for s in range(n_seeds)]
+    res_list = simulate_protocol_batch(
+        cfg, nets0, sched, plasticity_on=True, seeds=[960 + s for s in range(n_seeds)]
+    )
+
+    aa_nmda, ab_nmda, ba_nmda, bb_nmda = [], [], [], []
+    aa_d, ab_d, ba_d, bb_d = [], [], [], []
+    for s in range(n_seeds):
+        r = res_list[s]
+        p_sum = r["I_NMDA_P_A"] + r["I_NMDA_P_B"]
+        aa_nmda.append(float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in aa_t2])))
+        ab_nmda.append(float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in ab_t2])))
+        ba_nmda.append(float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in ba_t2])))
+        bb_nmda.append(float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in bb_t2])))
+        aa_d.append(float(np.mean([np.mean(r["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in aa_t2])))
+        ab_d.append(float(np.mean([np.mean(r["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in ab_t2])))
+        ba_d.append(float(np.mean([np.mean(r["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in ba_t2])))
+        bb_d.append(float(np.mean([np.mean(r["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in bb_t2])))
+
+    return {
+        "n_seeds": n_seeds,
+        "stats_AA_vs_AB_P_nmda": _paired_stats(aa_nmda, ab_nmda),
+        "stats_AA_vs_AB_D_rate": _paired_stats(aa_d, ab_d),
+        "stats_BA_vs_BB_P_nmda": _paired_stats(ba_nmda, bb_nmda),
+        "stats_BA_vs_BB_D_rate": _paired_stats(ba_d, bb_d),
+    }
+
+
+def run_ablations_study(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str, Any]:
+    """Run Ablations A1 (strict literal L0), A2 (3-way Mg2+), and A3 (3-way m08 STDP)."""
+    from dataclasses import replace
+
+    # Analytical Mg2+ block values
+    mg_analytical = {}
+    for name, fn in (
+        ("wacongne_literal_m04", lambda v: 1.0 / (1.0 + 1e-3 * np.exp(-0.062 * v / 3.57))),
+        ("wacongne_m04_mM", lambda v: 1.0 / (1.0 + 1.0 * np.exp(-0.062 * v / 3.57))),
+        ("brunel_wang_2001", lambda v: 1.0 / (1.0 + (1.0 / 3.57) * np.exp(-0.062 * v))),
+    ):
+        mg_analytical[name] = {f"B({v})": round(float(fn(v)), 5) for v in (-65, -50, -20)}
+
+    # A1: Strictly literal L0
+    a1_out = {}
+    for label, c_a1 in (
+        ("L0_literal_var_1p9", replace(cfg, noise_is_variance=True, tone_amp=1.9, nmda_dp_scale=1.0, ca_scale=1.0)),
+        ("L0_sigma_5p0_ca1", replace(cfg, noise_is_variance=False, tone_amp=5.0, nmda_dp_scale=1.0, ca_scale=1.0)),
+    ):
+        f7 = run_fig7_omission_study(c_a1, n_seeds=n_seeds, n_train_pairs=40, n_test_pairs=40)
+        a1_out[label] = {
+            "stats_PB_rate": f7["stats_PB_rate"],
+            "stats_PB_ampa": f7["stats_PB_ampa"],
+            "ctrl_w_ma_pb_mean": float(np.mean(f7["metrics"]["ctrl_w_ma_pb"])),
+        }
+
+    # A2: 3-way Mg2+ comparison (all at frozen dp=5, ca=3.5)
+    a2_out = {}
+    for mg_m in ("wacongne_literal_m04", "wacongne_m04_mM", "brunel_wang_2001"):
+        c_mg = replace(cfg, mg_mode=mg_m)
+        f7_mg = run_fig7_omission_study(c_mg, n_seeds=n_seeds, n_train_pairs=60, n_test_pairs=60)
+        a2_out[mg_m] = {
+            "stats_PB_rate": f7_mg["stats_PB_rate"],
+            "stats_PB_ampa": f7_mg["stats_PB_ampa"],
+            "ctrl_w_ma_pb_mean": float(np.mean(f7_mg["metrics"]["ctrl_w_ma_pb"])),
+            "learn_nmda_PB_ampa_reduction_frac": f7_mg["learn_nmda_PB_ampa_reduction_frac"],
+        }
+
+    # A3: 3-way m08 STDP ablation
+    a3_out = {}
+    for m08_m in ("literal_sym", "anticausal_ltd", "causal_only"):
+        c_m = replace(cfg, m08_mode=m08_m)
+        f2_m = run_fig2_fig4_oddball_study(c_m, n_seeds=n_seeds, n_tones=160)
+        p10 = f2_m["by_prob"]["10pct"]
+        w_aa = np.asarray(f2_m["w_mp_by_prob"]["10pct"]["A_to_A"])
+        w_ba = np.asarray(f2_m["w_mp_by_prob"]["10pct"]["B_to_A"])
+        a3_out[m08_m] = {
+            "smmn_col_10pct": p10["smmn_nmda_mean"],
+            "smmn_layer_10pct": p10["smmn_layer_nmda_mean"],
+            "W_AA_echo55_max": float(np.max(w_aa[:56])),
+            "W_AA_peak_stage": int(np.argmax(w_aa)),
+            "W_BA_peak_stage": int(np.argmax(w_ba)),
+            "W_BA_peak_val": float(np.max(w_ba)),
+        }
+
+    return {"mg_analytical": mg_analytical, "A1_literal_L0": a1_out, "A2_mg_3way": a2_out, "A3_m08_3way": a3_out}
