@@ -244,7 +244,9 @@ def test_ephaptic_four_property_separation_and_closed_loop_stability():
         )
         assert diag_sym["kirchhoff_max_row_sum"] < 1e-15
         assert diag_sym["potential_reciprocity_rel_err"] < 1e-14
-        assert diag_sym["contraction_margin"] > 0.5
+        assert diag_sym["static_operator_contraction_margin"] > 0.5
+        assert diag_sym["stability_scope"] == "static_linear_operator_only"
+        assert diag_sym["guarantees_nonlinear_spiking_stability"] is False
 
         # 2. Unequal-radius EPH-1 discs => Kirchhoff conserved (0.0) yet G_sigma non-reciprocal
         r_uneq = jnp.array([50.0, 120.0, 42.3], dtype=jnp.float64)
@@ -272,7 +274,7 @@ def test_ephaptic_four_property_separation_and_closed_loop_stability():
         x_exact = np.linalg.solve(np.eye(3) - M_ok, u)
         np.testing.assert_allclose(x, x_exact, rtol=1e-12, atol=1e-12)
 
-        alpha_unstable = float(2.5 / max(diag_sym["spectral_radius"], 1e-12))
+        alpha_unstable = float(2.5 / max(diag_sym["static_operator_spectral_radius"], 1e-12))
         C_unstable = planar_ephaptic_coupling_matrix(
             e_sym,
             jnp.array([0, 1, 2], dtype=jnp.int32),
@@ -283,7 +285,7 @@ def test_ephaptic_four_property_separation_and_closed_loop_stability():
         diag_unstable = ephaptic_operator_diagnostics(
             e_sym, C_unstable, potential_matrix=G_sym, source_matrix=B_consv
         )
-        assert diag_unstable["contraction_margin"] < -1.0
+        assert diag_unstable["static_operator_contraction_margin"] < -1.0
         M_bad = np.asarray(C_unstable) @ np.asarray(B_consv)
         x_bad = np.zeros(3, dtype=np.float64)
         for _ in range(25):
@@ -379,3 +381,167 @@ def test_lansa_consumer_correspondence():
         assert float(res["P_cross_pop_coherence"][0, 0]) < -0.5
         assert float(res["P_total"][1, 0]) > float(res["P_total"][0, 0])
         assert classify_pair_cancellation(-376.1, -376.1, 0.0, 0.994, -0.796) == "same_projection_antiphase_current"
+
+
+def test_spectral_psd_positive_and_negative_controls():
+    with jax.enable_x64():
+        rng = np.random.default_rng(77)
+        C_obs, M_src, N_in, F_freqs = 4, 3, 5, 6
+        G = jnp.asarray(
+            rng.standard_normal((C_obs, M_src)) + 1j * rng.standard_normal((C_obs, M_src)),
+            dtype=jnp.complex128,
+        )
+        B = jnp.asarray(
+            rng.standard_normal((M_src, N_in)) + 1j * rng.standard_normal((M_src, N_in)),
+            dtype=jnp.complex128,
+        )
+        # Positive control: S_I = L @ L^H is Hermitian PSD
+        L = jnp.asarray(
+            rng.standard_normal((F_freqs, N_in, N_in)) + 1j * rng.standard_normal((F_freqs, N_in, N_in)),
+            dtype=jnp.complex128,
+        )
+        S_psd = jnp.einsum("fij,fkj->fik", L, jnp.conj(L))
+        out_psd = spectral_field_observation(G, B, S_psd)
+        assert float(out_psd["hermitian_rel_err"]) < 1e-14
+        assert float(out_psd["min_eig_global"]) >= -1e-12
+        assert float(out_psd["psd_violation"]) <= 1e-12
+
+        # Negative control: indefinite S_I with strongly negative eigenvalue
+        G_id = jnp.eye(3, dtype=jnp.complex128)
+        B_id = jnp.eye(3, dtype=jnp.complex128)
+        S_indef = jnp.broadcast_to(jnp.diag(jnp.array([2.0, 1.0, -1.5], dtype=jnp.complex128)), (2, 3, 3))
+        out_indef = spectral_field_observation(G_id, B_id, S_indef)
+        assert float(out_indef["min_eig_global"]) < -1.4
+        assert float(out_indef["psd_violation"]) > 1.4
+
+
+def test_ephaptic_dimensional_consistency_and_scaling():
+    with jax.enable_x64():
+        # Conductivity scaling: Phi(a*sigma) = Phi(sigma)/a, E(a*sigma) = E(sigma)/a
+        phi_1 = float(disc_on_axis_potential_v(50.0, 100.0, 20.0, sigma_s_per_m=0.3))
+        phi_2 = float(disc_on_axis_potential_v(50.0, 100.0, 20.0, sigma_s_per_m=0.6))
+        np.testing.assert_allclose(phi_2, 0.5 * phi_1, rtol=1e-14)
+
+        e_1 = float(slab_mean_axial_field_mv_per_mm(0.0, 100.0, 20.0, 60.0, 20.0, sigma_s_per_m=0.3))
+        e_2 = float(slab_mean_axial_field_mv_per_mm(0.0, 100.0, 20.0, 60.0, 20.0, sigma_s_per_m=0.6))
+        np.testing.assert_allclose(e_2, 0.5 * e_1, rtol=1e-14)
+
+        # Geometric length scaling by lam: Phi scales as 1/lam, E_axis scales as 1/lam^2
+        lam = 2.5
+        phi_scaled = float(disc_on_axis_potential_v(50.0 * lam, 100.0 * lam, 20.0, sigma_s_per_m=0.3))
+        np.testing.assert_allclose(phi_scaled, phi_1 / lam, rtol=1e-14)
+        e_scaled = float(
+            slab_mean_axial_field_mv_per_mm(0.0, 100.0 * lam, 20.0 * lam, 60.0 * lam, 20.0, sigma_s_per_m=0.3)
+        )
+        np.testing.assert_allclose(e_scaled, e_1 / (lam * lam), rtol=1e-14)
+
+        # Exact SI unit check: 1 nS * 1 mm * 1 mV/mm == 1 pA
+        C_unit = planar_ephaptic_coupling_matrix(
+            jnp.array([[1.0]], dtype=jnp.float64),
+            jnp.array([0], dtype=jnp.int32),
+            jnp.array([1.0], dtype=jnp.float64),
+            k_eph_mm=1.0,
+            alpha=1.0,
+        )
+        np.testing.assert_allclose(float(C_unit[0, 0]), 1.0, rtol=1e-15)
+
+
+def test_ephaptic_spatial_discretization_and_gauss_jump():
+    with jax.enable_x64():
+        R = 100.0
+        sigma = 0.3
+        curr = 50.0
+        z_obs = 120.0
+        # Exact analytical E_axis = -E_z = +dPhi/dz at z_obs > 0
+        r_m = R * 1e-6
+        z_m = z_obs * 1e-6
+        s = (curr * 1e-12) / (math.pi * r_m * r_m)
+        e_exact = -(s / (2.0 * sigma)) * (1.0 - z_m / math.sqrt(r_m * r_m + z_m * z_m))
+
+        hs = [40.0, 20.0, 10.0, 5.0]
+        errs = [
+            abs(float(slab_mean_axial_field_mv_per_mm(0.0, R, z_obs - 0.5 * h, z_obs + 0.5 * h, curr, sigma)) - e_exact)
+            for h in hs
+        ]
+        for i in range(len(errs) - 1):
+            ratio = errs[i] / errs[i + 1]
+            assert 3.95 <= ratio <= 4.05, f"Expected O(h^2) ratio ~4.0, got {ratio}"
+
+        # Gauss-law field jump across the thin disc: E_z(0+) - E_z(0-) = -(E_axis(0+) - E_axis(0-)) == I / (pi * R^2 * sigma)
+        eps_um = 1e-3
+        e_plus = float(slab_mean_axial_field_mv_per_mm(0.0, R, 0.0, eps_um, curr, sigma))
+        e_minus = float(slab_mean_axial_field_mv_per_mm(0.0, R, -eps_um, 0.0, curr, sigma))
+        expected_jump = (curr * 1e-12) / (math.pi * r_m * r_m * sigma)
+        np.testing.assert_allclose(e_minus - e_plus, expected_jump, rtol=1e-4)
+
+
+def test_full_differentiation_audit():
+    with jax.enable_x64():
+        # Differentiate slab_mean_axial_field_mv_per_mm wrt (z_disc, radius, sigma)
+        def f_eph(params):
+            z_d, rad, sig = params
+            return slab_mean_axial_field_mv_per_mm(z_d, rad, 50.0, 150.0, 25.0, sig)
+
+        p0 = jnp.array([10.0, 80.0, 0.3], dtype=jnp.float64)
+        g_ad = np.asarray(jax.grad(f_eph)(p0))
+        g_fd = np.zeros(3, dtype=np.float64)
+        eps = 1e-6
+        for i in range(3):
+            dp = np.zeros(3, dtype=np.float64)
+            dp[i] = eps
+            g_fd[i] = float((f_eph(p0 + dp) - f_eph(p0 - dp)) / (2.0 * eps))
+        np.testing.assert_allclose(g_ad, g_fd, rtol=1e-6, atol=1e-10)
+
+        # Differentiate spectral_field_observation wrt G_sigma, B, and S_I
+        rng = np.random.default_rng(91)
+        G0 = jnp.asarray(rng.standard_normal((3, 2)), dtype=jnp.float64)
+        B0 = jnp.asarray(rng.standard_normal((2, 2)), dtype=jnp.float64)
+        L0 = rng.standard_normal((2, 2, 2))
+        S0 = jnp.asarray(np.einsum("fij,fkj->fik", L0, L0), dtype=jnp.float64)
+
+        def f_spec(scale_g, scale_b, scale_s):
+            return jnp.sum(spectral_field_observation(scale_g * G0, scale_b * B0, scale_s * S0)["P_phi"])
+
+        g_spec = np.asarray(jax.grad(f_spec, argnums=(0, 1, 2))(1.2, 0.8, 1.5))
+        args0 = [1.2, 0.8, 1.5]
+        for idx in range(3):
+            a_p = list(args0)
+            a_m = list(args0)
+            a_p[idx] += eps
+            a_m[idx] -= eps
+            fd = float((f_spec(*a_p) - f_spec(*a_m)) / (2.0 * eps))
+            np.testing.assert_allclose(g_spec[idx], fd, rtol=1e-6, atol=1e-9)
+
+
+def test_static_operator_contraction_vs_delayed_nonlinear_instability():
+    with jax.enable_x64():
+        # Construct an ephaptic operator with strong static contraction margin (>0.8)
+        z_sym = jnp.array([-500.0, 0.0, 500.0], dtype=jnp.float64)
+        r_eq = jnp.array([100.0, 100.0, 100.0], dtype=jnp.float64)
+        slabs = jnp.array([[-600.0, -400.0], [-100.0, 100.0], [400.0, 600.0]], dtype=jnp.float64)
+        e_op = planar_ephaptic_field_operator(z_sym, r_eq, slabs, sigma_s_per_m=0.3)
+        B = kirchhoff_planar_source_matrix(
+            np.array([[1.0, -0.7, -0.3], [0.88, -0.88, 0.0], [1.0, -0.5, -0.5]], dtype=np.float64)
+        )
+        C = planar_ephaptic_coupling_matrix(
+            e_op,
+            jnp.array([0, 1, 2], dtype=jnp.int32),
+            jnp.array([10.0, 10.0, 10.0], dtype=jnp.float64),
+            k_eph_mm=0.12,
+            alpha=1.0,
+        )
+        diag = ephaptic_operator_diagnostics(e_op, C, source_matrix=B)
+        assert diag["static_operator_spectral_radius"] < 0.2
+        assert diag["static_operator_contraction_margin"] > 0.8
+        assert diag["guarantees_nonlinear_spiking_stability"] is False
+
+        # Coupled delayed nonlinear recurrence sustains large oscillations despite static contraction
+        M_op = np.asarray(C) @ np.asarray(B)
+        hist = [np.array([0.05, -0.02, 0.03], dtype=np.float64) for _ in range(4)]
+        for _ in range(200):
+            x_now = hist[-1]
+            x_del = hist[-4]
+            x_next = 0.9 * x_now - 1.5 * np.tanh(x_del) + M_op @ x_now
+            hist.append(x_next)
+        tail = np.stack(hist[-60:], axis=0)
+        assert float(np.std(tail)) > 0.3
