@@ -246,7 +246,12 @@ def ephaptic_operator_diagnostics(
     potential_matrix: jax.Array | np.ndarray | None = None,
     source_matrix: jax.Array | np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Separate Kirchhoff conservation, reciprocity, field symmetry, stability, and units."""
+    """Separate Kirchhoff conservation, reciprocity, field symmetry, static-operator bounds, and units.
+
+    Note: ``static_operator_spectral_radius`` and ``static_operator_contraction_margin``
+    characterize only the isolated static linear return operator ``x_{t+1} = M x_t + u``;
+    they do not establish stability of nonlinear, delayed, or spiking neuronal dynamics.
+    """
     e_np = np.asarray(jax.device_get(field_op), dtype=np.float64)
     c_np = np.asarray(jax.device_get(coupling_matrix), dtype=np.float64)
     if e_np.ndim != 2 or c_np.ndim != 2:
@@ -291,10 +296,16 @@ def ephaptic_operator_diagnostics(
         "kirchhoff_max_row_sum": kirchhoff_err,
         "potential_reciprocity_rel_err": pot_reciprocity,
         "field_symmetry_rel_err": field_sym,
-        "spectral_radius": spectral_radius,
+        "static_operator_spectral_radius": spectral_radius,
         "l1_norm": l1_norm,
         "linf_norm": linf_norm,
-        "contraction_margin": float(1.0 - spectral_radius),
+        "static_operator_contraction_margin": float(1.0 - spectral_radius),
+        "stability_scope": "static_linear_operator_only",
+        "guarantees_nonlinear_spiking_stability": False,
+        "stability_caveat": (
+            "Spectral radius and contraction margin characterize only the isolated static linear "
+            "operator; they do not establish stability of nonlinear, delayed, or spiking neuronal dynamics."
+        ),
         "units": {
             "potential_matrix": "V/pA",
             "field_operator": "mV/mm per pA (= V/m per pA)",

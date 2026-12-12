@@ -352,11 +352,19 @@ def spectral_field_observation(
     S_herm = jnp.swapaxes(jnp.conj(S_phi), 1, 2)
     eps = jnp.asarray(1e-30, dtype=P_phi.dtype)
     hermitian_rel_err = jnp.max(jnp.abs(S_phi - S_herm)) / jnp.maximum(jnp.max(jnp.abs(S_phi)), eps)
+    S_sym = 0.5 * (S_phi + S_herm)
+    eigs = jnp.linalg.eigvalsh(S_sym)
+    min_eig = jnp.min(eigs, axis=1)
+    min_eig_global = jnp.min(eigs)
+    psd_violation = jnp.maximum(-min_eig_global, jnp.asarray(0.0, dtype=P_phi.dtype))
 
     return {
         "S_phi": S_phi,
         "P_phi": P_phi,
         "hermitian_rel_err": hermitian_rel_err,
+        "min_eig": min_eig,
+        "min_eig_global": min_eig_global,
+        "psd_violation": psd_violation,
     }
 
 
