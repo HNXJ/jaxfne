@@ -74,7 +74,7 @@ Applied **only** to $M \to P$ synapses, gated by postsynaptic NMDA current $I_{\
 
 ---
 
-## 6. Explicit Reconstruction Assumptions (`A-W0-1`–`A-W0-6`)
+## 6. Explicit Reconstruction Assumptions (`A-W0-1`–`A-W0-7`)
 
 1. **`A-W0-1` (Published equation sign typos):** `m04` writes $g(v - V_E)$ (which is hyperpolarizing for $v < V_E$), `m05`–`m06` omit minus signs on $-s/\tau$ and $-x/\tau$, `m07`–`m08` write $\exp(+(t - t_{\mathrm{spike}})/\tau_p)$ which diverges, and `m08` omits the anticausal LTD minus sign on post-before-pre spikes. Standard physics & Bi–Poo (1999) STDP require $g(V_{\mathrm{rev}} - v)$, $-s/\tau$, $\exp(-|t - t_{\mathrm{spike}}|/\tau_p)$, and anticausal LTD on `m08`.
 2. **`A-W0-2` (Delay-line internal chain):** Paper states `400 E + 100 I` neurons where activation propagates linearly over `~400 ms` with increasing temporal jitter (Weber's law, Fig. 3), without specifying internal weight matrix. Reconstructed as an explicit feedforward chain across 400 E stages (`E[i] -> E[i+1..i+k]`) with recurrent FS inhibition (`100 I`) calibrated solely on Stage W3 single-wave propagation (`0..400 ms`, silent baseline) before running any paradigm.
