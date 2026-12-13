@@ -268,3 +268,167 @@ def test_hazard6_neural_mass_dipole_and_linear_eeg_superposition():
     np.testing.assert_allclose(prov["physical_dipolar_V"], eeg_phys, rtol=1e-12, atol=1e-15)
     np.testing.assert_allclose(prov["neural_mass_dipole_proxy_V"], eeg_macro, rtol=1e-12, atol=1e-15)
     assert prov["n_physical_dipolar"] == 1 and prov["n_neural_mass_dipole_proxy"] == 1
+
+
+def test_hstate_pkpd_and_macro_bridge_unification():
+    """Verify emitter_registry channels, pkpd_modulation, and macro bridge inside AdEx2Comp H-State."""
+    import jaxfne.hdp_rules_pkpd as _pkpd_rule  # registers pkpd_modulation
+    from jaxfne.emitter_registry import (
+        get_channel,
+        is_registered_channel,
+        list_registered_channels,
+        register_channel,
+    )
+    from jaxfne.emitters_adex2comp import (
+        make_adex2comp_explicit_params,
+        simulate_adex2comp_hdp_registered,
+    )
+    from jaxfne.hdp_rules_multiscale import register_macro_bridge_rule
+
+    assert _pkpd_rule.PKPD_RULE_NAME == "pkpd_modulation"
+    na, _ = _make_hh_like_channels()
+    ch_name = "test_na_unified_v0515"
+    if not is_registered_channel(ch_name):
+        register_channel(
+            jms.ChannelSpec(
+                name=ch_name,
+                n_gates=na.n_gates,
+                e_rev_mV=na.e_rev_mV,
+                init_gates=na.init_gates,
+                step_gates=na.step_gates,
+                conductance=na.conductance,
+            )
+        )
+    assert is_registered_channel(ch_name)
+    assert get_channel(ch_name).name == ch_name
+    assert ch_name in list_registered_channels()
+    with pytest.raises(ValueError, match="already registered"):
+        register_channel(get_channel(ch_name))
+
+    # Build minimal 2-neuron AdEx2Comp network (0->1 excitatory, 1->0 inhibitory)
+    p2 = make_adex2comp_explicit_params(
+        ["E", "PV"],
+        Cs_pF=np.array([150.0, 120.0]),
+        Cd_pF=np.array([100.0, 80.0]),
+        gLs_nS=np.array([10.0, 8.0]),
+        gLd_nS=np.array([5.0, 4.0]),
+        gc_nS=np.array([20.0, 15.0]),
+        ELs_mV=np.array([-65.0, -65.0]),
+        ELd_mV=np.array([-65.0, -65.0]),
+    )
+    n_steps = 120
+    i_ext = jnp.full((n_steps, 2), 250.0, dtype=jnp.float32)
+    edge_pre = np.array([0, 1], dtype=np.int32)
+    edge_post = np.array([1, 0], dtype=np.int32)
+    edge_w = np.array([2.0, 3.0], dtype=np.float32)
+    edge_rec = np.array([0, 1], dtype=np.int32)
+    edge_delay = np.array([1, 1], dtype=np.int32)
+
+    # 1. PK/PD rule inside AdEx2Comp H-State: zero infusion vs positive infusion
+    out_zero = simulate_adex2comp_hdp_registered(
+        p2,
+        n_steps=n_steps,
+        dt_ms=0.25,
+        decay="exp",
+        edge_pre=edge_pre,
+        edge_post=edge_post,
+        edge_weight_nS=edge_w,
+        edge_receptor=edge_rec,
+        edge_delay_steps=edge_delay,
+        receptor_reversal_mV=(0.0, -80.0),
+        receptor_tau_ms=(2.0, 10.0),
+        receptor_comp=(0, 0),
+        I_ext_s_pA=i_ext,
+        hdp_rule="pkpd_modulation",
+        hdp_rule_params={
+            "infusion_rate": 0.0,
+            "gain_w": 2.0,
+            "target_edge_mask": np.array([False, True]),
+        },
+        record_v=True,
+        record_w_trace=True,
+    )
+    out_drug = simulate_adex2comp_hdp_registered(
+        p2,
+        n_steps=n_steps,
+        dt_ms=0.25,
+        decay="exp",
+        edge_pre=edge_pre,
+        edge_post=edge_post,
+        edge_weight_nS=edge_w,
+        edge_receptor=edge_rec,
+        edge_delay_steps=edge_delay,
+        receptor_reversal_mV=(0.0, -80.0),
+        receptor_tau_ms=(2.0, 10.0),
+        receptor_comp=(0, 0),
+        I_ext_s_pA=i_ext,
+        hdp_rule="pkpd_modulation",
+        hdp_rule_params={
+            "infusion_rate": 5.0,
+            "ec50": 0.01,
+            "gain_w": 2.0,
+            "target_edge_mask": np.array([False, True]),
+        },
+        record_v=True,
+        record_w_trace=True,
+    )
+    assert np.all(np.isfinite(out_drug["I_ax_solved_pA"]))
+    # Zero infusion keeps inhibitory edge weight at baseline 3.0; drug potentiates it
+    assert abs(float(out_zero["w_final_nS"][1]) - 3.0) < 1e-4
+    assert float(out_drug["w_final_nS"][1]) > float(out_zero["w_final_nS"][1]) + 0.1
+
+    # 2. Bidirectional macro bridge rule inside AdEx2Comp H-State (multirate stride=2, delay=2)
+    def _macro_step(st, inp, dt_ms, p):
+        st_n = st + (dt_ms * 1e-3) * (-st + 0.5 * inp["micro_rate_hz"])
+        return st_n, {"feedback": st_n[0]}
+
+    macro_spec = jms.CustomPopulationSpec(
+        name="test_macro_1d",
+        init_fn=lambda p: jnp.zeros((1,), dtype=jnp.float32),
+        step_fn=_macro_step,
+    )
+    rule_name = "test_macro_bridge_v0515"
+    from jaxfne.hdp_rule import is_registered_hdp_rule
+
+    if not is_registered_hdp_rule(rule_name):
+        register_macro_bridge_rule(
+            rule_name, macro_spec, n_macro_state=1, delay_steps=2, macro_stride=2, output_key="feedback"
+        )
+    out_nofb = simulate_adex2comp_hdp_registered(
+        p2,
+        n_steps=n_steps,
+        dt_ms=0.25,
+        decay="exp",
+        edge_pre=edge_pre,
+        edge_post=edge_post,
+        edge_weight_nS=edge_w,
+        edge_receptor=edge_rec,
+        edge_delay_steps=edge_delay,
+        receptor_reversal_mV=(0.0, -80.0),
+        receptor_tau_ms=(2.0, 10.0),
+        receptor_comp=(0, 0),
+        I_ext_s_pA=i_ext,
+        hdp_rule=rule_name,
+        hdp_rule_params={"w_fb": 0.0},
+        record_v=True,
+    )
+    out_fb = simulate_adex2comp_hdp_registered(
+        p2,
+        n_steps=n_steps,
+        dt_ms=0.25,
+        decay="exp",
+        edge_pre=edge_pre,
+        edge_post=edge_post,
+        edge_weight_nS=edge_w,
+        edge_receptor=edge_rec,
+        edge_delay_steps=edge_delay,
+        receptor_reversal_mV=(0.0, -80.0),
+        receptor_tau_ms=(2.0, 10.0),
+        receptor_comp=(0, 0),
+        I_ext_s_pA=i_ext,
+        hdp_rule=rule_name,
+        hdp_rule_params={"w_fb": 5.0},
+        record_v=True,
+    )
+    assert np.all(np.isfinite(out_fb["V_s_mV"]))
+    assert float(np.max(np.abs(out_fb["V_s_mV"] - out_nofb["V_s_mV"]))) > 1e-3
