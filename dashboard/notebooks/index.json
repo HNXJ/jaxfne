@@ -17,6 +17,15 @@
    "panels": 21,
    "build_sha": "1085bc3b7d340f588264ce3f9dbeddcbd766af12",
    "data": "F:/warehouse/caminos (p6_scored_v2 jaxfne runs for 1E; figP_out, plosr_7f7a660e oracle runs; plosr_mf_e7a2ab7c 3C-F mean field; plos_text fig5a_sweep_8516c721, fig4a_sweep_b0ea3f66)"
+  },
+  {
+   "slug": "wacongne-2012",
+   "title": "Wacongne, Changeux & Dehaene (2012): full replication",
+   "paper": "J. Neurosci. 32(11):3665-3678 (PMC6703454); Figs. 2-9, original trial counts (1500-2000), NMDA double dissociation, and mechanistic diagnostics D1-D5",
+   "html": "wacongne-2012.html",
+   "panels": 3,
+   "build_sha": "0ce68feb646bc08b187459e7516a6f08ffc51702",
+   "data": "artifacts/etudes/papers/wacongne2012/results/ (wacongne2012_receipts.json, wacongne2012_mechanistic_diagnostics.json, wacongne2012_full1to1_receipts.json)"
   }
  ]
 }

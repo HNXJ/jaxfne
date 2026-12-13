@@ -37,6 +37,7 @@ from artifacts.etudes.papers.wacongne2012.wacongne2012_api import (
     run_fig7_omission_study,
     run_fig8_duration_and_irregularity_study,
     run_fig9_prediction_vs_habituation_study,
+    run_full_1to1_investigation,
 )
 
 # Shared Wacongne (2012) colors: red=A, blue=B, green/black=diff
@@ -682,11 +683,27 @@ def run_diagnostics_only() -> None:
     )
 
 
+def run_full_1to1_only() -> None:
+    t0 = time.perf_counter()
+    cfg = WacongneConfig(dt_ms=0.5)
+    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    res = run_full_1to1_investigation(cfg)
+    res["elapsed_s"] = float(time.perf_counter() - t0)
+    res["baseline_sha"] = "cf317cc80b0a6e8f662e4f0ece9f7e853249d85d"
+    out_path = out_dir / "wacongne2012_full1to1_receipts.json"
+    out_path.write_text(json.dumps(res, separators=(",", ":")), encoding="utf-8")
+    print(f"Completed full 1:1 investigation in {res['elapsed_s']:.1f}s; receipts={out_path.stat().st_size} bytes", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--diagnostics-only", action="store_true")
+    parser.add_argument("--full-1to1", action="store_true")
     args = parser.parse_args()
     if args.diagnostics_only:
         run_diagnostics_only()
+    elif args.full_1to1:
+        run_full_1to1_only()
     else:
         main()

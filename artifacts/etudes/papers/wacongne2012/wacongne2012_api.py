@@ -1810,3 +1810,163 @@ def run_diag5_generalization(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str,
         },
         "G3_transition_prob_grading": g3_rows,
     }
+
+
+def run_full_1to1_investigation(cfg: WacongneConfig) -> dict[str, Any]:
+    """G1: Investigate literal NMDA/Ca (50 ms tones, ca_scale=1.0), 400-E delay span, original trial counts, and Fig. 9 equilibrium."""
+    from dataclasses import asdict, replace
+
+    dt = cfg.dt_ms
+    n_mem_e = _layout(cfg)[0]
+
+    # I1: Literal ca_scale=1.0 with published tone_dur_ms=50.0 and nmda_dp_scale=5.0
+    i1_rows = []
+    ev_i1 = []
+    for k in range(300):
+        t0 = 50.0 + k * 550.0
+        ev_i1.extend([(t0, "A"), (t0 + 200.0, "B")])
+    n_st_i1 = int(round((50.0 + 300 * 550.0 + 250.0) / dt))
+    best_ca1_amp = None
+    best_ca1_peak = 0.0
+    for amp in (1.9, 2.5, 3.0):
+        c_i1 = replace(cfg, tone_dur_ms=50.0, tone_amp=amp, nmda_dp_scale=5.0, ca_scale=1.0)
+        sched_i1 = make_tone_schedule(n_st_i1, dt, ev_i1, c_i1.tone_amp, c_i1.tone_dur_ms)
+        nets0 = [build_network(c_i1, seed=100 + s) for s in range(3)]
+        res_i1 = simulate_protocol_batch(c_i1, nets0, sched_i1, plasticity_on=True, seeds=[200 + s for s in range(3)])
+        w_pks, w_means, p_peaks = [], [], []
+        for s in range(3):
+            wp = np.mean(res_i1[s]["W_MP_final"][:n_mem_e, N_SUB:], axis=1)
+            w_pks.append(float(np.max(wp)))
+            w_means.append(float(np.mean(wp[190:251])))
+            p_peaks.append(float(np.max(res_i1[s]["I_NMDA_P_B"][:2000])))
+        pk_m = float(np.mean(w_pks))
+        if pk_m > best_ca1_peak:
+            best_ca1_peak = pk_m
+            best_ca1_amp = amp
+        i1_rows.append({
+            "tone_amp": float(amp),
+            "tone_dur_ms": 50.0,
+            "ca_scale": 1.0,
+            "W_MA_PB_peak": pk_m,
+            "W_MA_PB_win_mean": float(np.mean(w_means)),
+            "P_NMDA_peak": float(np.mean(p_peaks)),
+        })
+
+    # I2: Original 400 E + 100 I (n_mem_groups=100) delay-line span sweep
+    i2_rows = []
+    chosen_w_chain = cfg.w_M_chain
+    for w_ch in (4.2, 4.5, 4.8, 5.1, 5.5):
+        c_i2 = replace(cfg, n_mem_groups=100, w_M_chain=w_ch)
+        c2 = run_c2_weber_delay_line_control(c_i2, n_trials=5)
+        st = c2["stage_latency_stats"]
+        g392_list = st.get("g392", {})
+        g392_mean = float(g392_list.get("mean_ms", 0.0)) if g392_list else 0.0
+        g392_sd = float(g392_list.get("sd_ms", 0.0)) if g392_list else 0.0
+        i2_rows.append({
+            "w_M_chain": float(w_ch),
+            "rest_spk_mean": float(c2["rest_spk_mean"]),
+            "g20_mean_ms": float(st.get("g20", {}).get("mean_ms", 0.0)),
+            "g200_mean_ms": float(st.get("g200", {}).get("mean_ms", 0.0)),
+            "g392_mean_ms": g392_mean,
+            "g392_sd_ms": g392_sd,
+        })
+        if c2["rest_spk_mean"] == 0.0 and g392_mean >= 415.0:
+            chosen_w_chain = w_ch
+
+    # Select 1:1 config: preserve ca_scale=1.0 only if causal STDP succeeded (>= 0.15), else sealed baseline + calibrated 400-E span
+    if best_ca1_peak >= 0.15 and best_ca1_amp is not None:
+        cfg_1to1 = replace(cfg, tone_dur_ms=50.0, tone_amp=best_ca1_amp, ca_scale=1.0, w_M_chain=chosen_w_chain)
+    else:
+        cfg_1to1 = replace(cfg, w_M_chain=chosen_w_chain)
+
+    # I3: Original paper trial counts on cfg_1to1
+    # I3a: Oddball 2000 tones (10% n=5 + expr NMDA block; 20% & 30% n=3), averaging W_MP post-tone 200
+    oddball_1to1 = {}
+    for p_dev, ns in ((0.10, 5), (0.20, 3), (0.30, 3)):
+        p_key = f"{int(round(p_dev * 100))}pct"
+        seq, std_idx, dev_idx = _generate_oddball_sequence(2000, p_dev, seed=800 + int(p_dev * 100))
+        events = [(50.0 + i * 200.0, tok) for i, tok in enumerate(seq)]
+        n_steps = int(round((50.0 + 2000 * 200.0 + 250.0) / dt))
+        sched = make_tone_schedule(n_steps, dt, events, cfg_1to1.tone_amp, cfg_1to1.tone_dur_ms)
+        dev_onsets = [50.0 + i * 200.0 for i in dev_idx if i >= 200]
+        std_onsets = [50.0 + i * 200.0 for i in std_idx if i >= 200][: max(len(dev_onsets) * 2, 40)]
+        nets0 = [build_network(cfg_1to1, seed=200 + s) for s in range(ns)]
+        res_list = simulate_protocol_batch(cfg_1to1, nets0, sched, plasticity_on=True, seeds=[300 + s for s in range(ns)])
+        dev_r, std_r, dev_n, std_n, smmn_l, w_aa_p1, w_ba_p1, w_ba_p2, w_trough = [], [], [], [], [], [], [], [], []
+        blk_red = []
+        if abs(p_dev - 0.10) < 1e-6:
+            nets_l = [with_learned_weights(nets0[s], res_list[s]["W_MP_final"], cfg_1to1.nmda_ampa_ratio) for s in range(ns)]
+            res_blk = simulate_protocol_batch(cfg_1to1, nets_l, sched, plasticity_on=False, nmda_scale=0.1, seeds=[300 + s for s in range(ns)])
+        else:
+            res_blk = []
+        for s in range(ns):
+            r = res_list[s]
+            dev_r.append(float(np.mean([np.mean(r["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in dev_onsets])))
+            std_r.append(float(np.mean([np.mean(r["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in std_onsets])))
+            dn = float(np.mean([np.mean(r["I_NMDA_P_B"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets]))
+            sn = float(np.mean([np.mean(r["I_NMDA_P_A"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in std_onsets]))
+            dev_n.append(dn)
+            std_n.append(sn)
+            p_sum = r["I_NMDA_P_A"] + r["I_NMDA_P_B"]
+            d_ln = float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets]))
+            s_ln = float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in std_onsets]))
+            smmn_l.append(d_ln - s_ln)
+            w_aa = np.mean(r["W_MP_final"][:n_mem_e, :N_SUB], axis=1)
+            w_ba = np.mean(r["W_MP_final"][n_mem_e:, :N_SUB], axis=1)
+            w_aa_p1.append(float(np.max(w_aa[160:240])))
+            w_ba_p1.append(float(np.max(w_ba[160:240])))
+            w_trough.append(float(np.mean(w_ba[260:330])))
+            w_ba_p2.append(float(np.max(w_ba[340:400])))
+            if res_blk:
+                bn = float(np.mean([np.mean(res_blk[s]["I_NMDA_P_B"][_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in dev_onsets]))
+                blk_red.append(1.0 - bn / max(1e-9, dn))
+        oddball_1to1[p_key] = {
+            "n_seeds": ns,
+            "stats_D_rate": _paired_stats(dev_r, std_r),
+            "stats_P_nmda": _paired_stats(dev_n, std_n),
+            "smmn_layer_nmda_mean": float(np.mean(smmn_l)),
+            "W_AA_peak1_mean": float(np.mean(w_aa_p1)),
+            "W_BA_peak1_mean": float(np.mean(w_ba_p1)),
+            "W_BA_trough_mean": float(np.mean(w_trough)),
+            "W_BA_peak2_400ms_mean": float(np.mean(w_ba_p2)),
+            "stats_BA_peak2_vs_trough": _paired_stats(w_ba_p2, w_trough),
+            "expr_nmda_block_reduction": float(np.mean(blk_red)) if blk_red else None,
+        }
+
+    # I3b: Omission Fig. 7 at 1500 pairs (ISI=200 ms) vs 500 single tones, n=5
+    fig7_1500 = run_fig7_omission_study(
+        cfg_1to1, n_seeds=5, n_train_pairs=1500, n_test_pairs=500, isi_ms=200.0, pair_soa_ms=550.0
+    )
+    fig7_1500_compact = {k: v for k, v in fig7_1500.items() if k != "traces"}
+
+    # I3c: Alternating Fig. 5 at 1500 pairs (3000 tones, 200 ms SOA, n=5)
+    fig5_1500 = run_fig5_alternating_study(cfg_1to1, n_seeds=5, n_tones=3000, isi_ms=200.0)
+    fig5_1500_compact = {
+        "n_seeds": fig5_1500["n_seeds"],
+        "n_tones": 3000,
+        "isi_ms": fig5_1500["isi_ms"],
+        "stats_D_A_rate": fig5_1500["stats_D_A_rate"],
+        "stats_P_A_nmda": fig5_1500["stats_P_A_nmda"],
+    }
+
+    # I3d: Local-Global Fig. 6 (exact 20+100, n=5)
+    fig6_1to1 = run_fig6_local_global_study(cfg_1to1, n_seeds=5)
+    fig6_1to1_compact = {k: v for k, v in fig6_1to1.items() if k not in ("traces_gstd", "traces_gdev")}
+
+    # I4: Fig. 9 after 1500-pair AB equilibrium (n=5)
+    fig9_1500 = run_fig9_prediction_vs_habituation_study(
+        cfg_1to1, n_seeds=5, n_pairs=120, plasticity_on=True, pretrain_ab_pairs=1500, pretrain_inter_pair_ms=550.0
+    )
+
+    return {
+        "I1_ca1_50ms_test": i1_rows,
+        "I1_ca1_succeeded": bool(best_ca1_peak >= 0.15),
+        "I2_delay_line_400E_sweep": i2_rows,
+        "chosen_w_M_chain": float(chosen_w_chain),
+        "cfg_1to1": asdict(cfg_1to1),
+        "I3_oddball_2000tones": oddball_1to1,
+        "I3_fig7_omission_1500pairs": fig7_1500_compact,
+        "I3_fig5_alternating_1500pairs": fig5_1500_compact,
+        "I3_fig6_local_global": fig6_1to1_compact,
+        "I4_fig9_1500pair_equilibrium": fig9_1500,
+    }
