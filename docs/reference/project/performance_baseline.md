@@ -91,6 +91,10 @@ The generator's additional sparse case (N=100,000, `p_connect` bounded to
 mean degree ~50) ran at construct 35,320 ms / simulate 3,826 ms /
 peak RSS 822 MB; recorded for completeness; no scaling claim is drawn from it.
 
+### GPU vs C++/CUDA `1000 ms` Izhikevich receipt (2026-12-13, local RTX A4000)
+
+Under `local_environment_receipt_only` framing (`NVIDIA RTX A4000`, CUDA `12.9` NVRTC, Python `3.14.4`, JAX `0.12.1`, `XLA_PYTHON_CLIENT_PREALLOCATE=false`, `JAX_DEFAULT_MATMUL_PRECISION=highest`), two independent `1000 ms` (`dt = 0.1 ms`, `10,000` steps) benchmark runs and follow-up diagnostics (`artifacts/runs/benchmark/cuda_vs_jax_1000ms/CONSOLIDATED_REPORT.md`) measured `0.21x–1.16x` for persistent single-kernel CUDA vs best JAX GPU at `B = 1` (`N <= 3,000`). Pure JAX is retained for `v0.5.15`. Unrolling `jax.lax.scan` (`unroll=10..20`) cut GPU latency `2–3x` at `N <= 500`, nested `1000 x 10` spike binning outperformed flat `10,000`-step binning `~2.1x` at `N = 1,000` (`118.80–122.34 ms` vs `254.08–419.52 ms`), and `jax_scan_cpu_u1` was fastest at `N = 100` (`9.26 ms` `float32`). Batched `B = 16, 64` cells hit wall-time and shared-GPU memory caps and remain queued post-`0.5.15`.
+
 ### Historical receipt (Apple Silicon, 2026-05-23; original artifact not retained)
 
 The original measurement below was taken on macOS / Apple Silicon with Python 3.11.15,
