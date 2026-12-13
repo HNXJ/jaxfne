@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
-import jax
 import jax.numpy as jnp
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from examples.propofol_multiscale_flagship import run_propofol_condition
+from examples.propofol_multiscale_flagship import run_propofol_condition  # noqa: E402
 
 
 def test_propofol_multiscale_four_falsifiable_controls():

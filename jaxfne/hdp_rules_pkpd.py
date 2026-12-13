@@ -11,7 +11,6 @@ Follows the ``QuantityKind`` (``B -> R -> E``) grammar:
 
 from __future__ import annotations
 
-import jax
 import jax.numpy as jnp
 
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule

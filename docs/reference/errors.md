@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2841 raise sites in 128 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2846 raise sites in 129 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1133,6 +1133,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `unknown registered emitter {...}; known: {...}` |
 | `ValueError` | `emitter {...} params must be a mapping of {...}; got {...}` |
 | `ValueError` | `emitter {...} does not consume params {...}; consumed: {...}` |
+| `ValueError` | `channel {...} is already registered` |
+| `ValueError` | `unknown registered channel {...}; known: {...}` |
 
 **`jaxfne/emitters.py`**
 
@@ -2110,6 +2112,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `normalize must be 'row' or 'none', got {...}` |
 | `ValueError` | `kernel lacks {...}; build it with ephaptic_kernel` |
 | `ValueError` | `ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params` |
+
+**`jaxfne/hdp_rules_multiscale.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `n_macro_state must be >= 1, got {...}` |
+| `ValueError` | `delay_steps must be >= 0, got {...}` |
+| `ValueError` | `macro_stride must be >= 1, got {...}` |
 
 **`jaxfne/inputs.py`**
 
