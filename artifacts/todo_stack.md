@@ -12,7 +12,7 @@ long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_
 
 ## Published 0.5.x Milestones (closed)
 
-- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`). `v0.5.15` RC (`F-01`–`F-07` closure + hardened 1D Poisson contract) qualified on `dev` (`artifacts/release/v0_5_15_owner_decision_packet.md`); Stage B held (`O-V0515`).
+- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`). `v0.5.15` full RC (`c5f7f891`: `F-01`–`F-07` closure + hardened 1D Poisson + public-API H-State/PKPD/multiscale + propofol qualification/notebook + Wacongne lineages + Jason meeting packet; `9,131 passed, 55 skipped, 0 failed`, `12/12` paper lanes `570 passed`, GPU `42 passed`, wheel/twine/smoke PASS) qualified on `dev` (`artifacts/release/v0_5_15_owner_decision_packet.md`, `artifacts/release/jaxfne-0-5-15-full.md`); Stage B held (`O-V0515`).
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 

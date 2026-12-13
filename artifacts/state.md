@@ -1,12 +1,18 @@
 # state
 
-Stamp: jaxfne@dev (`v0.5.15` **FULL RC IN PROGRESS** `2026-12-13`, Jarness `main@b4a385d` & JaxFNE `main@c4d6806f` checked in — Public API `multiscale`/`hdp_rules_pkpd`/`hdp_rules_multiscale` (`PUBLIC_EXPORTS=209`), Propofol qualification + `propofol_multiscale_demo.ipynb`/HTML, Wacongne `L0/L1b/M1/M2` lineages, `main.pdf`/`supplement.pdf` updated, running full RC gates + `jaxfne-0-5-15-full.md`; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
+Stamp: jaxfne@dev (`v0.5.15` **FULL RC QUALIFIED** `2026-12-13` at `c5f7f891`, Jarness `main@b4a385d` & JaxFNE `main@c4d6806f` checked in — `broad --no-stamp` `9,131 passed, 55 skipped, 0 failed`, `12/12` paper lanes `570 passed`, GPU `42 passed`, `record-integrity` `304/304`, `mkdocs --strict` & wheel/twine/smoke PASS; `PUBLIC_EXPORTS=209`; `jaxfne-0-5-15-full.md` & `/mnt/d/cowork/jason_meeting_packet/` ready; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
 Version: 0.5.15
 Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_12_release_receipt.json`, `artifacts/programme/design/plans/v0513/campaign_0513_plan.md`.
 
 ## Works (with evidence)
+
+- **v0.5.15 Full RC Qualification & Jason Meeting Packet (`2026-12-13`, `c5f7f891f7a5ae7123ed759eb4d559745b144363`):**
+  - Isolated shared-clone CPU RC (`c5f7f891`): `run_test_gate.py report` PASS, `broad --no-stamp` `9,131 passed, 55 skipped, 0 failed` (`997.73s`), `12/12` paper lanes `570 passed, 14 skipped, 0 failed` (including `wacongne2012` `10/10`), `check_record_integrity.py --check` `304/304 pinned, violations=0`, dashboard data/figures/replications fresh, `mkdocs build --strict` PASS, `python -m build` + `twine check` PASS, isolated-venv wheel install + `examples/hstate_public_api_extensions.py` smoke PASS (`PUBLIC_EXPORTS=209`).
+  - Targeted GPU suite (`c5f7f891` code): `42 passed in 247.84s, 0 failed`.
+  - Wacongne (2012) `N_TOTAL=1,320` lineages (`wacongne2012_lineage_investigation.json`): `L0` literal failure preserved, `L1b` (`ca_scale=1.0`, `ca_tau_ms=20.0`) restores STDP (`W_MA_PB_peak=0.5390`, Fig. 7 `d=6.622, p=0.0075`), `M1` corrected Fig. 5 even-index `alt_idx` (`P_A` NMDA `d=1.325, p=0.0414`), `M2` (`w_mp_readout_scale=2.0`) recovers Fig. 9 `AA > AB` (`+7.36 Hz, d=4.032, p=8.38e-4`) + Fig. 7 (`d=2.636, p=0.0448`).
+  - Deliverables: `artifacts/release/jaxfne-0-5-15-full.md`, `artifacts/release/v0_5_15_owner_decision_packet.md`, `/mnt/d/cowork/jason_meeting_packet/`, `examples/propofol_multiscale_demo.ipynb`, `dashboard/notebooks/{propofol-multiscale,wacongne-2012}.html`, `paper/source_to_field/{main,supplement}.pdf`.
 
 - **G1 & G2 v0.5.15 Closure (`2026-12-13`, `0c46bc6b -> a885d47c`, Independent Referee `ACCEPT`):**
   - **G1 — Wacongne (2012) Full `N_TOTAL=1,320` Replication & Dashboard:** Executed `run_full_1to1_investigation` on RTX A4000 (`4839.1 s`, `artifacts/etudes/papers/wacongne2012/results/wacongne2012_full1to1_receipts.json`): `w_M_chain=4.5` extends `400`-E chain to `g392=451.75 ms`; `2,000`-tone oddball recovers both `200 ms` (`0.2302`) and `400 ms` (`0.1604`, `d=4.076, p=8.04e-4` at `10%`) peaks + `sMMN_layer` (`0.5511 > 0.4838 > 0.3740`) + `-89.6%` NMDA block; `1,500`-pair Fig. 7 omission (`AMPA d=5.317, p=2.87e-4`), Fig. 5 (`d=31.43, p=2.46e-7`), Fig. 6 (`d=4.49, p=5.52e-4`). Preserved negative results: `I1` (`ca_scale=1.0, 50 ms`) failed (`W_MA->PB <= 2.55e-5`), `I4` Fig. 9 `AA < AB` reversal (`d=-1.106, p=0.0687`). Exported `wacongne2012_replication.ipynb` to `dashboard/notebooks/wacongne-2012.html` (`170,787` B).
