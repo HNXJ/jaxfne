@@ -499,7 +499,7 @@ Rate-matched No $I_T/I_h$ & $+45\,\mu\mathrm{A/cm}^2$: \texttt{PY} $89.88$\,Hz, 
 Scale-interface contract & $10.0$\,ms causal lag; unit mismatch raises \texttt{ValueError} & \texttt{strict\_units=True}; \texttt{pkpd\_modulation} lifted via H-State \\
 Short-horizon AD vs.\ FD ($80$\,ms) & Rel.\ err $6.69\times 10^{-7}$ ($\mathrm{EC}_{50}$), $4.68\times 10^{-6}$ (gain), $7.19\times 10^{-8}$ ($w_{\mathrm{fb}}$) & \texttt{spike\_mode="smooth"}; $2{,}000$\,ms AD diverges ($\sim 10^{19}$) \\
 Observation invariants & $80$-cell \texttt{PY} $0.096\,\mu\mathrm{V}$ EEG; Parseval $\le 2.82\times 10^{-16}$; $\eta_{\mathrm{compat}}=0.0$ & Structural regression checks; JR dipole is proxy \\
-Runtime efficiency & Cold $14.57$\,s (compile+run); warm $3.42$\,s ($4.26\times$ speedup) & NVIDIA RTX A4000, \texttt{float64} \\
+Runtime efficiency & Cold $14.26$\,s (compile+run); warm $3.42$\,s ($4.17\times$ speedup) & NVIDIA RTX A4000, \texttt{float64} \\
 \bottomrule
 \end{tabular}%
 }
