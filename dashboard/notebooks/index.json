@@ -19,6 +19,15 @@
    "data": "F:/warehouse/caminos (p6_scored_v2 jaxfne runs for 1E; figP_out, plosr_7f7a660e oracle runs; plosr_mf_e7a2ab7c 3C-F mean field; plos_text fig5a_sweep_8516c721, fig4a_sweep_b0ea3f66)"
   },
   {
+   "slug": "liang-2015-pknmm",
+   "title": "Liang et al. (2015) — Schnider PK + Steyn–Ross Cortical NMM",
+   "paper": "Liang et al. (2015) PLOS ONE 10(12): e0145959",
+   "html": "liang-2015-pknmm.html",
+   "panels": 1,
+   "build_sha": "b9b8a2af66efe320e179d2df66ee962a8c94efec",
+   "data": "9 Table 2-3 volunteers, Schnider PK, Eq. (4) lambda->1.49, literal S1 adiabatic NMM (flat PE ~0.93 preserved)"
+  },
+  {
    "slug": "propofol-multiscale",
    "title": "Multiscale Propofol Modeling & Public-API Extensibility",
    "paper": "Schnider (1998) + Ching (2010)-inspired 80-cell TC-RE-PY + Jansen-Rit (1995)",
@@ -26,6 +35,15 @@
    "panels": 1,
    "build_sha": "82e7644f11138d612c79119a89379ad61d9f97c8",
    "data": "Public API (ChannelSpec, exponential_midpoint, pkpd_modulation, hdp_rule_to_subsystem_node, 80-cell sparse + 16s induction)"
+  },
+  {
+   "slug": "soplata-2017",
+   "title": "Soplata et al. (2017) — Thalamocortical Propofol PAC",
+   "paper": "Soplata et al. (2017) PLOS Comput Biol 13(12): e1005879",
+   "html": "soplata-2017.html",
+   "panels": 1,
+   "build_sha": "b9b8a2af66efe320e179d2df66ee962a8c94efec",
+   "data": "50 TC + 50 RE (dt=0.01 ms), L0_literal vs L1_clean, Fig. 6 spm=1..8, (gH, Iapp) planes, Fig. 7-8 PAC flip"
   },
   {
    "slug": "wacongne-2012",
