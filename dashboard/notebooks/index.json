@@ -24,7 +24,7 @@
    "paper": "Schnider (1998) + Ching (2010)-inspired TC-RE-PY + Jansen-Rit (1995)",
    "html": "propofol-multiscale.html",
    "panels": 1,
-   "build_sha": "cd0de05464c33daff21185bcee10883ec3314625",
+   "build_sha": "620564a9028943f2274139a4bbd1e74e00f316c8",
    "data": "Public API (ChannelSpec, pkpd_modulation, register_macro_bridge_rule, strict_units=True, 4 controls)"
   },
   {
