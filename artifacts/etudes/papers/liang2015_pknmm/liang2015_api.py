@@ -199,7 +199,7 @@ def simulate_liang_pknmm(cfg: LiangConfig, subject_id: int) -> dict[str, Any]:
     n_samples = len(pk["t_s"])
     dt_ms = float(cfg.dt_ms)
     inner_steps = max(1, int(round((1000.0 / cfg.sample_hz) / dt_ms)))
-    sqrt_alpha = float(np.sqrt(cfg.alpha_noise))
+    alpha_noise = float(cfg.alpha_noise)
     inv_sqrt_dt = float(1.0 / np.sqrt(dt_ms))
     e_const = float(np.e)
     ge_fac = (0.18 * e_const) / 0.3
@@ -222,10 +222,10 @@ def simulate_liang_pknmm(cfg: LiangConfig, subject_id: int) -> dict[str, Any]:
             psi_ei = (45.0 - h_i) / 115.0
             psi_ie = (-90.0 - h_e) / 20.0
             psi_ii = (-90.0 - h_i) / 20.0
-            gam_e = (sqrt_alpha / 40.0) * inv_sqrt_dt * (
+            gam_e = (alpha_noise / 40.0) * inv_sqrt_dt * (
                 eta[0] * sq_pee * ge_fac * psi_ee + eta[1] * sq_pie * gi_fac * psi_ie * lam
             )
-            gam_i = (sqrt_alpha / 40.0) * inv_sqrt_dt * (
+            gam_i = (alpha_noise / 40.0) * inv_sqrt_dt * (
                 eta[2] * sq_pei * ge_fac * psi_ei + eta[3] * sq_pii * gi_fac * psi_ii * lam
             )
             he_n = jnp.clip(h_e + (f1 + gam_e) * dt_ms, -89.9, 44.9)
@@ -300,7 +300,7 @@ def simulate_liang_cohort_batch(cfg: LiangConfig, subject_ids: list[int] | None 
 
     dt_ms = float(cfg.dt_ms)
     inner_steps = max(1, int(round((1000.0 / cfg.sample_hz) / dt_ms)))
-    sqrt_alpha = float(np.sqrt(cfg.alpha_noise))
+    alpha_noise = float(cfg.alpha_noise)
     inv_sqrt_dt = float(1.0 / np.sqrt(dt_ms))
     e_const = float(np.e)
     ge_fac = (0.18 * e_const) / 0.3
@@ -321,10 +321,10 @@ def simulate_liang_cohort_batch(cfg: LiangConfig, subject_ids: list[int] | None 
                 psi_ei = (45.0 - h_i) / 115.0
                 psi_ie = (-90.0 - h_e) / 20.0
                 psi_ii = (-90.0 - h_i) / 20.0
-                gam_e = (sqrt_alpha / 40.0) * inv_sqrt_dt * (
+                gam_e = (alpha_noise / 40.0) * inv_sqrt_dt * (
                     eta[0] * sq_pee * ge_fac * psi_ee + eta[1] * sq_pie * gi_fac * psi_ie * lam
                 )
-                gam_i = (sqrt_alpha / 40.0) * inv_sqrt_dt * (
+                gam_i = (alpha_noise / 40.0) * inv_sqrt_dt * (
                     eta[2] * sq_pei * ge_fac * psi_ei + eta[3] * sq_pii * gi_fac * psi_ii * lam
                 )
                 return (

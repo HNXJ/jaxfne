@@ -1,23 +1,23 @@
 {
   "schema_version": "jaxfne.liang2015_receipts.v1",
-  "elapsed_s": 438.0241826369893,
+  "elapsed_s": 489.86380330700194,
   "lineage_comparison_subj1": {
     "L0_smax11_he0": [
       -57.0599263111313,
       -50.276547482548615
     ],
-    "L0_smax11_pe_min": 0.9294192301408294,
+    "L0_smax11_pe_min": 0.9298565121100599,
     "L0_smax10_he0": [
       -57.113354113340826,
       -50.290717761680135
     ],
-    "L0_smax10_pe_min": 0.9292901291132027
+    "L0_smax10_pe_min": 0.9303759418791884
   },
   "cohort_pe_medians": {
     "reproduced_sEEG": {
-      "conscious": 0.9319430375896022,
-      "unconscious": 0.9325551170046139,
-      "recovery": 0.9330517032355454
+      "conscious": 0.9319361624457407,
+      "unconscious": 0.9326589007060295,
+      "recovery": 0.933556166340739
     },
     "published_sEEG_ref": {
       "conscious": 0.93,
@@ -33,13 +33,13 @@
         -57.0599263111313,
         -50.276547482548615
       ],
-      "pe_conscious": 0.9311372400819422,
-      "pe_unconscious": 0.933159673646997,
-      "pe_recovery": 0.9316571868643001,
-      "sfs_lit_conscious": 0.5649535496545671,
-      "sfs_lit_unconscious": 0.563217381327525,
-      "sfs_std_conscious": -0.564953549654567,
-      "sfs_std_unconscious": -0.563217381327525
+      "pe_conscious": 0.9318911311354185,
+      "pe_unconscious": 0.9331825755990976,
+      "pe_recovery": 0.9319119805545746,
+      "sfs_lit_conscious": 0.5645810584520214,
+      "sfs_lit_unconscious": 0.563692103724082,
+      "sfs_std_conscious": -0.5645810584520214,
+      "sfs_std_unconscious": -0.563692103724082
     },
     "2": {
       "ce_peak_ug_ml": 5.184561278417002,
@@ -48,13 +48,13 @@
         -57.0599263111313,
         -50.276547475879
       ],
-      "pe_conscious": 0.9330206543378222,
-      "pe_unconscious": 0.932355928672282,
-      "pe_recovery": 0.9335510245863188,
-      "sfs_lit_conscious": 0.5600355187457837,
-      "sfs_lit_unconscious": 0.5698671259760453,
-      "sfs_std_conscious": -0.5600355187457838,
-      "sfs_std_unconscious": -0.5698671259760453
+      "pe_conscious": 0.9332703849918583,
+      "pe_unconscious": 0.9318313192022488,
+      "pe_recovery": 0.933556166340739,
+      "sfs_lit_conscious": 0.5598063457513682,
+      "sfs_lit_unconscious": 0.5700552030750131,
+      "sfs_std_conscious": -0.5598063457513682,
+      "sfs_std_unconscious": -0.5700552030750132
     },
     "3": {
       "ce_peak_ug_ml": 4.753621982777751,
@@ -63,13 +63,13 @@
         -57.0599263111313,
         -50.276547480212386
       ],
-      "pe_conscious": 0.9317637342902814,
-      "pe_unconscious": 0.9330179110806756,
-      "pe_recovery": 0.9347535236199644,
-      "sfs_lit_conscious": 0.5680148294768775,
-      "sfs_lit_unconscious": 0.5596943496049471,
-      "sfs_std_conscious": -0.5680148294768774,
-      "sfs_std_unconscious": -0.5596943496049471
+      "pe_conscious": 0.9318641475732021,
+      "pe_unconscious": 0.9330689406064291,
+      "pe_recovery": 0.9358309490150056,
+      "sfs_lit_conscious": 0.56811640526373,
+      "sfs_lit_unconscious": 0.5598666883783525,
+      "sfs_std_conscious": -0.56811640526373,
+      "sfs_std_unconscious": -0.5598666883783525
     },
     "4": {
       "ce_peak_ug_ml": 5.120774569812201,
@@ -78,13 +78,13 @@
         -57.0599263111313,
         -50.2765474764742
       ],
-      "pe_conscious": 0.9305829405345748,
-      "pe_unconscious": 0.9332423209810591,
-      "pe_recovery": 0.9330517032355454,
-      "sfs_lit_conscious": 0.5879712530802643,
-      "sfs_lit_unconscious": 0.5645096814846432,
-      "sfs_std_conscious": -0.5879712530802643,
-      "sfs_std_unconscious": -0.5645096814846432
+      "pe_conscious": 0.9307509381272352,
+      "pe_unconscious": 0.932723123336807,
+      "pe_recovery": 0.9319262535059532,
+      "sfs_lit_conscious": 0.5882551655509023,
+      "sfs_lit_unconscious": 0.564636564319535,
+      "sfs_std_conscious": -0.5882551655509023,
+      "sfs_std_unconscious": -0.564636564319535
     },
     "5": {
       "ce_peak_ug_ml": 4.927757115765932,
@@ -93,13 +93,13 @@
         -57.0599263111313,
         -50.27654747837055
       ],
-      "pe_conscious": 0.9328003091707173,
-      "pe_unconscious": 0.9325551170046139,
-      "pe_recovery": 0.9312803819360717,
-      "sfs_lit_conscious": 0.5642814212983325,
-      "sfs_lit_unconscious": 0.5577061543261451,
-      "sfs_std_conscious": -0.5642814212983325,
-      "sfs_std_unconscious": -0.5577061543261451
+      "pe_conscious": 0.9326260315633786,
+      "pe_unconscious": 0.932809179035848,
+      "pe_recovery": 0.9308568502545639,
+      "sfs_lit_conscious": 0.5641054821231779,
+      "sfs_lit_unconscious": 0.5571776078170897,
+      "sfs_std_conscious": -0.5641054821231779,
+      "sfs_std_unconscious": -0.5571776078170897
     },
     "6": {
       "ce_peak_ug_ml": 5.257121767783491,
@@ -108,13 +108,13 @@
         -57.0599263111313,
         -50.27654747521898
       ],
-      "pe_conscious": 0.9319430375896022,
-      "pe_unconscious": 0.9315399894977303,
-      "pe_recovery": 0.9351860004573431,
-      "sfs_lit_conscious": 0.572150159440949,
-      "sfs_lit_unconscious": 0.5477627780101608,
-      "sfs_std_conscious": -0.5721501594409492,
-      "sfs_std_unconscious": -0.5477627780101608
+      "pe_conscious": 0.9319361624457407,
+      "pe_unconscious": 0.9317265045634808,
+      "pe_recovery": 0.9345620873599239,
+      "sfs_lit_conscious": 0.5720552298983841,
+      "sfs_lit_unconscious": 0.5476319784123354,
+      "sfs_std_conscious": -0.5720552298983841,
+      "sfs_std_unconscious": -0.5476319784123354
     },
     "7": {
       "ce_peak_ug_ml": 3.9236139907783008,
@@ -123,13 +123,13 @@
         -57.0599263111313,
         -50.27654749124288
       ],
-      "pe_conscious": 0.9329584643747981,
-      "pe_unconscious": 0.9325726822585336,
-      "pe_recovery": 0.9325441018367332,
-      "sfs_lit_conscious": 0.5712555683591198,
-      "sfs_lit_unconscious": 0.5660714528520419,
-      "sfs_std_conscious": -0.5712555683591198,
-      "sfs_std_unconscious": -0.5660714528520419
+      "pe_conscious": 0.9334718726358628,
+      "pe_unconscious": 0.9326589007060295,
+      "pe_recovery": 0.933644263447066,
+      "sfs_lit_conscious": 0.5713465177286629,
+      "sfs_lit_unconscious": 0.5658786953871694,
+      "sfs_std_conscious": -0.571346517728663,
+      "sfs_std_unconscious": -0.5658786953871693
     },
     "8": {
       "ce_peak_ug_ml": 5.461772537527474,
@@ -138,13 +138,13 @@
         -57.0599263111313,
         -50.276547473452645
       ],
-      "pe_conscious": 0.9319166811887338,
-      "pe_unconscious": 0.9321067790958052,
-      "pe_recovery": 0.9327928360724598,
-      "sfs_lit_conscious": 0.5838382330621037,
-      "sfs_lit_unconscious": 0.5640565041858268,
-      "sfs_std_conscious": -0.5838382330621037,
-      "sfs_std_unconscious": -0.5640565041858268
+      "pe_conscious": 0.9317510902306516,
+      "pe_unconscious": 0.9316224710949833,
+      "pe_recovery": 0.932857386586273,
+      "sfs_lit_conscious": 0.5836063399255264,
+      "sfs_lit_unconscious": 0.5640972929487762,
+      "sfs_std_conscious": -0.5836063399255262,
+      "sfs_std_unconscious": -0.5640972929487762
     },
     "9": {
       "ce_peak_ug_ml": 5.066513380079258,
@@ -153,13 +153,13 @@
         -57.0599263111313,
         -50.276547476992825
       ],
-      "pe_conscious": 0.9326903907240134,
-      "pe_unconscious": 0.9318873656804518,
-      "pe_recovery": 0.93435032151917,
-      "sfs_lit_conscious": 0.5724919293692504,
-      "sfs_lit_unconscious": 0.5590882749800972,
-      "sfs_std_conscious": -0.5724919293692504,
-      "sfs_std_unconscious": -0.5590882749800973
+      "pe_conscious": 0.9324689072966506,
+      "pe_unconscious": 0.9313364284142744,
+      "pe_recovery": 0.9337775044987121,
+      "sfs_lit_conscious": 0.572417225200258,
+      "sfs_lit_unconscious": 0.5579288864036991,
+      "sfs_std_conscious": -0.572417225200258,
+      "sfs_std_unconscious": -0.5579288864036991
     }
   },
   "weight_sensitivity_max_lambda_spread": 0.0

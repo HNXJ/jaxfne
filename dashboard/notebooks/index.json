@@ -24,7 +24,7 @@
    "paper": "Liang et al. (2015) PLOS ONE 10(12): e0145959",
    "html": "liang-2015-pknmm.html",
    "panels": 1,
-   "build_sha": "b9b8a2af66efe320e179d2df66ee962a8c94efec",
+   "build_sha": "7586cbfe095959f051a064269817059d557b79ce",
    "data": "9 Table 2-3 volunteers, Schnider PK, Eq. (4) lambda->1.49, literal S1 adiabatic NMM (flat PE ~0.93 preserved)"
   },
   {
@@ -42,7 +42,7 @@
    "paper": "Soplata et al. (2017) PLOS Comput Biol 13(12): e1005879",
    "html": "soplata-2017.html",
    "panels": 1,
-   "build_sha": "b9b8a2af66efe320e179d2df66ee962a8c94efec",
+   "build_sha": "7586cbfe095959f051a064269817059d557b79ce",
    "data": "50 TC + 50 RE (dt=0.01 ms), L0_literal vs L1_clean, Fig. 6 spm=1..8, (gH, Iapp) planes, Fig. 7-8 PAC flip"
   },
   {

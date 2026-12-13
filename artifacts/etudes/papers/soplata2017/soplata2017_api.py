@@ -409,11 +409,13 @@ def compute_swo_drive_pac(
     p = mean_amp / max(1e-30, float(np.sum(mean_amp)))
     p_safe = np.maximum(p, 1e-12)
     kl = float(np.sum(p_safe * np.log(p_safe * n_bins)) / np.log(n_bins))
-    pref_rad = float(centers[int(np.argmax(mean_amp))])
+    peak_bin_rad = float(centers[int(np.argmax(mean_amp))])
+    circ_rad = float(np.angle(np.sum(mean_amp * np.exp(1j * centers))))
     return {
         "mi": kl,
-        "preferred_phase_rad": pref_rad,
-        "phase_label": "peak-max" if abs(pref_rad) < (0.5 * np.pi) else "trough-max",
+        "preferred_phase_rad": circ_rad,
+        "peak_bin_rad": peak_bin_rad,
+        "phase_label": "peak-max" if abs(circ_rad) < (0.5 * np.pi) else "trough-max",
         "up_amp_mean": float(np.mean(amp[np.abs(phase) < 0.5 * np.pi])),
         "down_amp_mean": float(np.mean(amp[np.abs(phase) >= 0.5 * np.pi])),
     }

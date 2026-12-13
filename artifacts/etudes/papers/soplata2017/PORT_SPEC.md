@@ -19,4 +19,4 @@
 2. **Fig. 3–4:** `(gH, Iapp)` planes at `spm=1,2,3` (0 sustained alpha at `spm=1`, emergence at `spm=2`, expansion at `spm=3`, `gH <= 0.024`) + 4 canonical traces (Fig. 3C–F).
 3. **Fig. 5:** `gH=0.0032, Iapp=0.1` (baseline waning spindle vs propofol sustained alpha) & `Iapp=0.3`.
 4. **Fig. 6:** `spm=1..8` peak frequency curve vs published `[7, 11, 12, 11, 9, 8, 7.5, 7] Hz`.
-5. **Fig. 7–8:** `11 s` triple-switch (`0–1` transient, `1–6` trough-max, `6–11` peak-max), verifying Tort KL MI & `~180°` SWO phase flip.
+5. **Fig. 7–8:** `11 s` triple-switch (`0–1` transient, `1–6` trough-max, `6–11` peak-max), verifying Tort KL MI, UP/DOWN amplitude inversion, and `>90°` circular-mean SWO phase reversal.

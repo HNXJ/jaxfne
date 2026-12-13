@@ -25,13 +25,13 @@ from artifacts.etudes.papers.soplata2017.soplata2017_api import (  # noqa: E402
 
 def test_soplata_fig2_fig6_sustained_alpha_and_spm_peak():
     """Verify silent baseline (spm=1), sustained alpha (spm=3), and monotonic slowing for spm>=3."""
-    cfg = SoplataConfig(n_tc=20, n_re=20, lineage="L0_literal")
+    cfg = SoplataConfig(n_tc=50, n_re=50, lineage="L0_literal")
     out = simulate_soplata_batch(
         cfg,
         spm_vec=np.array([1.0, 2.0, 3.0, 6.0]),
         g_h_vec=np.full(4, 0.0032),
         i_app_vec=np.full(4, 0.3),
-        total_ms=3000.0,
+        total_ms=4000.0,
     )
     m1 = compute_peak_alpha_metrics(out["v_tc_0_batch"][0], transient_s=1.0)
     m2 = compute_peak_alpha_metrics(out["v_tc_0_batch"][1], transient_s=1.0)
@@ -71,3 +71,6 @@ def test_soplata_triple_switch_trough_to_peak_pac_flip():
     assert p_hi["phase_label"] == "peak-max"
     assert p_lo["down_amp_mean"] > p_lo["up_amp_mean"]
     assert p_hi["up_amp_mean"] > p_hi["down_amp_mean"]
+    dphi = abs(p_hi["preferred_phase_rad"] - p_lo["preferred_phase_rad"])
+    flip_deg = float(np.degrees(min(dphi, 2.0 * np.pi - dphi)))
+    assert flip_deg > 90.0

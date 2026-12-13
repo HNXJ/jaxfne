@@ -1,6 +1,6 @@
 {
   "schema_version": "jaxfne.soplata2017_receipts.v1",
-  "elapsed_s": 706.8543872729642,
+  "elapsed_s": 681.9997434379766,
   "fig6_spm_sweep": [
     {
       "spm": 1.0,
@@ -829,7 +829,7 @@
   "fig5_spindle_vs_alpha": {
     "base_early_alpha": 1.9226494646236332,
     "base_late_alpha": 16.84068337910284,
-    "prop_late_alpha": 127.22407754984707,
+    "prop_late_alpha": 128.37093405177865,
     "prop_late_peak_hz": 16.25
   },
   "fig7_8_pac": {
@@ -843,18 +843,20 @@
     },
     "swo_drive_trough_window": {
       "mi": 0.10692809047870348,
-      "preferred_phase_rad": -1.5707963267948966,
+      "preferred_phase_rad": -2.3624235221613326,
+      "peak_bin_rad": -1.5707963267948966,
       "phase_label": "trough-max",
       "up_amp_mean": 3.834579756107967,
       "down_amp_mean": 8.073300384929025
     },
     "swo_drive_peak_window": {
       "mi": 0.13970629817146216,
-      "preferred_phase_rad": -1.2217304763960306,
+      "preferred_phase_rad": -0.16943921379928606,
+      "peak_bin_rad": -1.2217304763960306,
       "phase_label": "peak-max",
       "up_amp_mean": 20.575006431512374,
       "down_amp_mean": 3.188432847535697
     },
-    "swo_phase_flip_deg": 20.000000000000004
+    "swo_phase_flip_deg": 125.64874540756115
   }
 }
