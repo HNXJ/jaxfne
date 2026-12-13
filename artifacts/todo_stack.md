@@ -12,7 +12,7 @@ long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_
 
 ## Published 0.5.x Milestones (closed)
 
-- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`). `v0.5.15` full RC (`RC_SHA_PENDING`: `F-01`–`F-07` closure + 2nd-order Strang `exponential_midpoint` + 80-cell propofol multiscale flagship + H-State `hdp_rule_to_subsystem_node` + Wacongne `C_canon_B_ca35_inst` single-config audit + Jason meeting packet) qualified on `dev` (`artifacts/release/v0_5_15_owner_decision_packet.md`, `artifacts/release/jaxfne-0-5-15-full.md`); Stage B held (`O-V0515`).
+- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`). `v0.5.15` full RC (`659cef59`: `F-01`–`F-07` closure + 2nd-order Strang `exponential_midpoint` + 80-cell propofol multiscale flagship + H-State `hdp_rule_to_subsystem_node` + Wacongne `C_canon_B_ca35_inst` single-config audit + Jason meeting packet; `broad --no-stamp` `9,135 passed, 55 skipped, 0 failed`, `12/12` paper lanes `570 passed`, GPU `46 passed`, wheel/twine/smoke PASS) qualified on `dev` (`artifacts/release/v0_5_15_owner_decision_packet.md`, `artifacts/release/jaxfne-0-5-15-full.md`); Stage B held (`O-V0515`).
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
