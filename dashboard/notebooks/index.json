@@ -28,6 +28,15 @@
    "data": "9 Table 2-3 volunteers, Schnider PK, Eq. (4) lambda->1.49, literal S1 adiabatic NMM (flat PE ~0.93 preserved)"
   },
   {
+   "slug": "propofol-macaque-multiscale",
+   "title": "Unified H-State Macaque Propofol Multiscale Model",
+   "paper": "Soplata (2017) + Liang (2015) + Eisen/Xiong (2024)",
+   "html": "propofol-macaque-multiscale.html",
+   "panels": 1,
+   "build_sha": "e16497c77c6926d55720f1150eb0ce31cb2f9e4d",
+   "data": "M1-M5 ablations, strict_units=True, 8 ms delay, NHP1 FIM, NHP2 held-out, continuous IV"
+  },
+  {
    "slug": "propofol-multiscale",
    "title": "Multiscale Propofol Modeling & Public-API Extensibility",
    "paper": "Schnider (1998) + Ching (2010)-inspired 80-cell TC-RE-PY + Jansen-Rit (1995)",

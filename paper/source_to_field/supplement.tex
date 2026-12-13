@@ -217,10 +217,41 @@ ID & Reference Model & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \texttt{R11} & Pettersen et al.\ (2006) \cite{pettersen2006} & gpu / float64 & $0.0$\,mV & 5.79 \\
 \texttt{R12} & Lind{\'e}n et al.\ (2011) \cite{linden2011} & gpu / float32 & $0.0$\,mV$^2$ & 12.50 \\
 \texttt{R13} & Anastassiou et al.\ (2011) \cite{anastassiou2011} & gpu / float64 & $0.0$\,mV & 2.83 \\
-\multicolumn{5}{@{}p{0.96\textwidth}@{}}{\textit{Extended lineages:} Wacongne et al.\ (2012) \cite{wacongne2012} ($N=1{,}320$; single frozen \texttt{C\_canon\_B\_ca35\_inst}: $6/8$ PASS, $2/8$ PARTIAL [Figs.~5, 8], $L_0$ literal failure preserved; Figs.~2, 7, 9 calibrated/pilot-overlapping).} \\
+\multicolumn{5}{@{}p{0.96\textwidth}@{}}{\textit{Extended lineages:} Wacongne et al.\ (2012) \cite{wacongne2012} ($N=1{,}320$; single frozen \texttt{C\_canon\_B\_ca35\_inst}: $6/8$ PASS, $2/8$ PARTIAL [Figs.~5, 8], $L_0$ literal failure preserved); Soplata et al.\ (2017) \cite{soplata2017} ($N=100$, $\Delta t=0.01$\,ms: $\mathrm{spm}=1\dots 8$ peak curve, $0/99\to 23/99$ planes, $125.6^\circ$ SWO--alpha PAC flip); Liang et al.\ (2015) \cite{liang2015} (9 volunteers, $\lambda_{\mathrm{peak}}=1.49$, literal adiabatic flat PE $0.932$--$0.934$ preserved); and unified \texttt{M1}--\texttt{M5} macaque propofol composition \cite{xiong2024,eisen2024}.} \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Propofol Replications and Macaque Multiscale Ablations}
+\label{sec:s_propofol_macaque}
+
+Table~\ref{tab:s_macaque_ablation} and Fig.~\ref{fig:s_macaque_ablation} summarize the five-model ablation (\texttt{M1}--\texttt{M5}) of the unified \texttt{strict\_units=True} macaque propofol architecture ($8\,$ms bidirectional delay, $\Delta t_{\mathrm{TC}}=0.01$\,ms, $\Delta t_{\mathrm{NMM}}=0.5$\,ms, $\Delta t_{\mathrm{PK}}=1.0$\,ms; Parseval relative error $\le 2.68\times 10^{-16}$, conserved somatic--dendritic dipole $\max|\sum I| < 10^{-12}$\,nA, volumetric CSD in V). Under continuous time-compressed IV infusion ($450\times$ PK compression, $C_e$ peak $12.11\,\mu\mathrm{g/mL}$), \texttt{M5} transitions reversibly from $3.98$\,Hz (awake) to $2.21$\,Hz (LOC) and recovers to $3.88$\,Hz; refining $\Delta t_{\mathrm{TC}}$ from $0.01$ to $0.005$\,ms shifts cortical rate by $0.06\%$ ($2.526 \to 2.525$\,Hz) and $\mathrm{VAR}(1)$ $\tau$ by $0.90\%$ ($0.0302 \to 0.0300$\,s).
+
+\begin{table}[htbp]
+\centering
+\caption{Five-model ablation (\texttt{M1}--\texttt{M5}) comparing Awake ($C_e=0$) and LOC ($C_e=3.4\,\mu\mathrm{g/mL}$) across the unified macaque propofol architecture (exploratory modeling; oddball $82\to 40$\,Hz gamma shift not reproduced).}
+\label{tab:s_macaque_ablation}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Ablation & Cort.\ Rate (Awake $\to$ LOC, Hz) & TC Peak (LOC, Hz) & $\mathrm{VAR}(1)$ $\tau_{\mathrm{LOC}}/\tau_{\mathrm{Awake}}$ & Parseval Err. \\
+\midrule
+\texttt{M1\_tc\_only} & $0.00 \to 0.00$ & $20.67$ & $1.00\times$ & $1.50\times 10^{-16}$ \\
+\texttt{M2\_nmm\_only} & $3.98 \to 2.44$ & $1.33$ & $1.07\times$ & $2.68\times 10^{-16}$ \\
+\texttt{M3\_pknmm} & $3.98 \to 2.44$ & $1.33$ & $1.07\times$ & $2.68\times 10^{-16}$ \\
+\texttt{M4\_unidirectional} & $3.98 \to 2.54$ & $20.67$ & $1.05\times$ & $2.68\times 10^{-16}$ \\
+\texttt{M5\_bidirectional} & $3.98 \to 2.54$ & $11.33$ & $1.16\times$ & $1.24\times 10^{-16}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{fig_5model_ablation.pdf}
+\caption{\textbf{Unified \texttt{M1}--\texttt{M5} macaque propofol ablation.} \textbf{(A)} Cortical firing-rate suppression from Awake ($C_e=0$) to LOC ($C_e=3.4\,\mu\mathrm{g/mL}$). \textbf{(B)} Thalamocortical $11.33$\,Hz alpha emergence requires bidirectional cortical feedback (\texttt{M5}). \textbf{(C)} $\mathrm{VAR}(1)$ linear-stability decay timescale ratio ($\tau_{\mathrm{LOC}}/\tau_{\mathrm{Awake}}$) relative to the empirical $\sim 2.0\times$ macaque destabilization benchmark \cite{eisen2024}.}
+\label{fig:s_macaque_ablation}
+\end{figure}
 
 \subsection{Computational Performance and Memory Benchmarks}
 \label{sec:s_benchmarks}

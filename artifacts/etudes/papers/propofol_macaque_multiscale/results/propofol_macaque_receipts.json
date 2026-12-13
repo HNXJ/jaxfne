@@ -1,0 +1,301 @@
+{
+  "schema_version": "jaxfne.propofol_macaque_receipts.v1",
+  "elapsed_s": 352.2629233120242,
+  "disclaimers": {
+    "clinical_protocol_optimization": "Exploratory computational modeling only; no clinical dosing optimization claimed.",
+    "monkey_to_human_translation": "Macaque parameters and allometric PK approximation are not validated for human clinical translation.",
+    "preserved_negative_results": [
+      "Oddball high-gamma shift (82 -> 40 Hz, Xiong 2024) is not reproduced without explicit stimulus-oddball circuitry.",
+      "Literal Liang (2015) S1 Eq. 11-22 adiabatic NMM alone keeps PE flat (~0.93) without thalamocortical alpha."
+    ]
+  },
+  "five_model_ablation": {
+    "M1_tc_only": {
+      "awake": {
+        "cort_rate_hz": 0.0,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 1.3333333333333333,
+        "tc_alpha_power": 0.0012948457271883774,
+        "eeg_slow_wave_power": 2.779453670528722e-29,
+        "eeg_alpha_power": 7.265969053978735e-30,
+        "eeg_alpha_beta_power": 8.69142162225927e-30,
+        "eeg_gamma_power": 3.1025828567301007e-31,
+        "parseval_rel_err": 0.0,
+        "pac_mi": 0.27271703576177625,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": 0.0,
+        "var1_tau_s": 7.238241365054197e-05
+      },
+      "loc": {
+        "cort_rate_hz": 0.0,
+        "tc_rate_hz": 21.299999237060547,
+        "tc_alpha_peak_hz": 20.666666666666664,
+        "tc_alpha_power": 142.57690052450607,
+        "eeg_slow_wave_power": 1.8905132512097707e-24,
+        "eeg_alpha_power": 3.1953050521988183e-22,
+        "eeg_alpha_beta_power": 4.876345536640344e-22,
+        "eeg_gamma_power": 7.980271685871821e-23,
+        "parseval_rel_err": 1.5029968674903423e-16,
+        "pac_mi": 0.0028663450232788833,
+        "pac_phase_label": "trough-max",
+        "fef_stg_corr": 0.0,
+        "var1_tau_s": 7.238241365054197e-05
+      },
+      "tau_ratio_loc_vs_awake": 1.0,
+      "alpha_ratio_loc_vs_awake": 43976309.67680928,
+      "fef_stg_corr_delta_pct": 0.0
+    },
+    "M2_nmm_only": {
+      "awake": {
+        "cort_rate_hz": 3.9751218247820623,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 1.3333333333333333,
+        "tc_alpha_power": 0.0,
+        "eeg_slow_wave_power": 9.913904407232549e-17,
+        "eeg_alpha_power": 1.3998571491695076e-16,
+        "eeg_alpha_beta_power": 3.7385120225270944e-16,
+        "eeg_gamma_power": 5.777834965994238e-17,
+        "parseval_rel_err": 2.676690401262007e-16,
+        "pac_mi": 0.017129799881983335,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.12184580248802339,
+        "var1_tau_s": 0.026413422482516918
+      },
+      "loc": {
+        "cort_rate_hz": 2.443436679442578,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 1.3333333333333333,
+        "tc_alpha_power": 0.0,
+        "eeg_slow_wave_power": 1.190799061390836e-16,
+        "eeg_alpha_power": 1.4449922947593749e-16,
+        "eeg_alpha_beta_power": 3.716900877356538e-16,
+        "eeg_gamma_power": 5.731923054375669e-17,
+        "parseval_rel_err": 0.0,
+        "pac_mi": 0.01697257534381923,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.14118765133387642,
+        "var1_tau_s": 0.02824938937278355
+      },
+      "tau_ratio_loc_vs_awake": 1.069508860182048,
+      "alpha_ratio_loc_vs_awake": 1.0322426796310213,
+      "fef_stg_corr_delta_pct": 15.874037883048295
+    },
+    "M3_pknmm": {
+      "awake": {
+        "cort_rate_hz": 3.9751218247820623,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 1.3333333333333333,
+        "tc_alpha_power": 0.0,
+        "eeg_slow_wave_power": 9.913904407232549e-17,
+        "eeg_alpha_power": 1.3998571491695076e-16,
+        "eeg_alpha_beta_power": 3.7385120225270944e-16,
+        "eeg_gamma_power": 5.777834965994238e-17,
+        "parseval_rel_err": 2.676690401262007e-16,
+        "pac_mi": 0.017129799881983335,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.12184580248802339,
+        "var1_tau_s": 0.026413422482516918
+      },
+      "loc": {
+        "cort_rate_hz": 2.443436679442578,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 1.3333333333333333,
+        "tc_alpha_power": 0.0,
+        "eeg_slow_wave_power": 1.190799061390836e-16,
+        "eeg_alpha_power": 1.4449922947593749e-16,
+        "eeg_alpha_beta_power": 3.716900877356538e-16,
+        "eeg_gamma_power": 5.731923054375669e-17,
+        "parseval_rel_err": 0.0,
+        "pac_mi": 0.01697257534381923,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.14118765133387642,
+        "var1_tau_s": 0.02824938937278355
+      },
+      "tau_ratio_loc_vs_awake": 1.069508860182048,
+      "alpha_ratio_loc_vs_awake": 1.0322426796310213,
+      "fef_stg_corr_delta_pct": 15.874037883048295
+    },
+    "M4_unidirectional": {
+      "awake": {
+        "cort_rate_hz": 3.9751218226109706,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 1.3333333333333333,
+        "tc_alpha_power": 0.0012948457271883774,
+        "eeg_slow_wave_power": 9.913899791832471e-17,
+        "eeg_alpha_power": 1.3998575054693293e-16,
+        "eeg_alpha_beta_power": 3.738512214493611e-16,
+        "eeg_gamma_power": 5.777834850806172e-17,
+        "parseval_rel_err": 2.6766906066901877e-16,
+        "pac_mi": 0.01722967153935254,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.12184580204856484,
+        "var1_tau_s": 0.02641342250229549
+      },
+      "loc": {
+        "cort_rate_hz": 2.5371694153679645,
+        "tc_rate_hz": 21.299999237060547,
+        "tc_alpha_peak_hz": 20.666666666666664,
+        "tc_alpha_power": 142.57690052450607,
+        "eeg_slow_wave_power": 1.1922713903383979e-16,
+        "eeg_alpha_power": 1.464324638863565e-16,
+        "eeg_alpha_beta_power": 3.7521409149509725e-16,
+        "eeg_gamma_power": 5.725602294654302e-17,
+        "parseval_rel_err": 2.484240881287569e-16,
+        "pac_mi": 0.017175034736256242,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.11891357453776878,
+        "var1_tau_s": 0.02778696150679965
+      },
+      "tau_ratio_loc_vs_awake": 1.0520015535428926,
+      "alpha_ratio_loc_vs_awake": 1.046052639745373,
+      "fef_stg_corr_delta_pct": -2.4065067991651756
+    },
+    "M5_bidirectional": {
+      "awake": {
+        "cort_rate_hz": 3.9751218226189704,
+        "tc_rate_hz": 0.0,
+        "tc_alpha_peak_hz": 6.666666666666666,
+        "tc_alpha_power": 0.02494351144963537,
+        "eeg_slow_wave_power": 9.913885998630417e-17,
+        "eeg_alpha_power": 1.399858289640155e-16,
+        "eeg_alpha_beta_power": 3.7385134156762933e-16,
+        "eeg_gamma_power": 5.777835399327275e-17,
+        "parseval_rel_err": 0.0,
+        "pac_mi": 0.017228902758474322,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.12184580205225902,
+        "var1_tau_s": 0.026413422502110786
+      },
+      "loc": {
+        "cort_rate_hz": 2.5430096316927155,
+        "tc_rate_hz": 21.33333396911621,
+        "tc_alpha_peak_hz": 11.333333333333332,
+        "tc_alpha_power": 162.74063696286936,
+        "eeg_slow_wave_power": 1.191714303097498e-16,
+        "eeg_alpha_power": 1.4712316304072654e-16,
+        "eeg_alpha_beta_power": 3.7542139333233586e-16,
+        "eeg_gamma_power": 5.737008570251345e-17,
+        "parseval_rel_err": 1.242169082147764e-16,
+        "pac_mi": 0.017239834127690666,
+        "pac_phase_label": "peak-max",
+        "fef_stg_corr": -0.11974581791229176,
+        "var1_tau_s": 0.030669651475998472
+      },
+      "tau_ratio_loc_vs_awake": 1.1611388669358376,
+      "alpha_ratio_loc_vs_awake": 1.0509861185916594,
+      "fef_stg_corr_delta_pct": -1.7234768080615426
+    }
+  },
+  "calibration_and_identifiability": {
+    "theta_keys": [
+      "ec50_ug_ml",
+      "tc_to_cort_gain",
+      "cort_to_tc_gain",
+      "nmm_lambda_max_add"
+    ],
+    "theta_nominal": {
+      "ec50_ug_ml": 2.2,
+      "tc_to_cort_gain": 1.6,
+      "cort_to_tc_gain": 0.35,
+      "nmm_lambda_max_add": 0.58
+    },
+    "awake_biomarkers": {
+      "cort_rate_hz": 3.9751218226189704,
+      "tc_rate_hz": 0.0,
+      "tc_alpha_peak_hz": 6.666666666666666,
+      "tc_alpha_power": 0.02494351144963537,
+      "eeg_slow_wave_power": 9.913885998630417e-17,
+      "eeg_alpha_power": 1.399858289640155e-16,
+      "eeg_alpha_beta_power": 3.7385134156762933e-16,
+      "eeg_gamma_power": 5.777835399327275e-17,
+      "parseval_rel_err": 0.0,
+      "pac_mi": 0.017228902758474322,
+      "pac_phase_label": "peak-max",
+      "fef_stg_corr": -0.12184580205225902,
+      "var1_tau_s": 0.026413422502110786
+    },
+    "nhp1_loc_vector": [
+      2.5430096316927155,
+      1.1611388669358376,
+      0.0799282312547423,
+      11.333333333333332
+    ],
+    "nhp1_targets": [
+      1.0,
+      2.0,
+      0.3,
+      10.5
+    ],
+    "nhp2_heldout_ce_ug_ml": 2.6,
+    "nhp2_heldout_vector": [
+      2.7449940694723702,
+      1.0918781612875288,
+      0.058117547264180155,
+      11.333333333333332
+    ],
+    "jacobian": [
+      [
+        0.28675571345148587,
+        0.06265841179564634,
+        -0.008889956256779337,
+        -1.7263543769894023
+      ],
+      [
+        -0.5485475196078125,
+        -0.12695045124889723,
+        -1.3835021310863307,
+        0.8348004058253289
+      ],
+      [
+        -0.03652942636948748,
+        -0.0014020528134504882,
+        -0.011445957424157027,
+        0.19347225261468884
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        -22.988505747126418
+      ]
+    ],
+    "singular_values": [
+      23.06925017370026,
+      1.4962183630902177,
+      0.2753267071203879,
+      0.006454074225793545
+    ],
+    "fisher_cond_number": 3574.3701368516317,
+    "cramer_rao_se": {
+      "ec50_ug_ml": 32.91240932409606,
+      "tc_to_cort_gain": 151.42041089215067,
+      "cort_to_tc_gain": 1.78557587822167,
+      "nmm_lambda_max_add": 0.04349999998417185
+    }
+  },
+  "eisen_90min_pk": {
+    "nhp1": {
+      "ce_30min": 9.687430958448893,
+      "ce_60min": 5.52648575419546,
+      "ce_90min": 0.2654280269728141
+    },
+    "nhp2": {
+      "ce_30min": 5.447452276105099,
+      "ce_60min": 1.5546712105404572,
+      "ce_90min": 0.1373293758352334
+    }
+  },
+  "continuous_iv_summary": {
+    "awake_rate_hz": 3.9751218226189704,
+    "loc_rate_hz": 2.2149632415338374,
+    "recovery_rate_hz": 3.8823398493922117,
+    "ce_peak_ug_ml": 12.110830018056141,
+    "pk_time_scale_compression": 450.0
+  },
+  "dt_convergence_m5": {
+    "dt_0.01_cort_rate_hz": 2.5263725499425873,
+    "dt_0.005_cort_rate_hz": 2.5248046035567286,
+    "dt_0.01_tau_s": 0.03022255576894562,
+    "dt_0.005_tau_s": 0.029951729813886663
+  }
+}
