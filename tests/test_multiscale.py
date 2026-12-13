@@ -468,6 +468,7 @@ def test_exponential_midpoint_and_upward_spike_convergence():
     st0 = init_p(jnp.array(-50.0, dtype=jnp.float64), {})
     st_n, _ = step_p(st0, {"i_ext_uA_cm2": jnp.array(0.0, dtype=jnp.float64)}, 2.5, {})
     v_exact = -65.0 + (-50.0 + 65.0) * np.exp(-2.5 * 0.2 / 1.0)
+    assert np.isclose(float(st_n["v_soma_mV"]), v_exact, rtol=1e-12, atol=1e-12)
     # 1b. Active-HH Richardson convergence order test (exp-Euler gates): error ratio over dt/2 must be >= 3.5 (2nd order)
     na_exp = jms.ChannelSpec(
         name="na_exp",

@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 
 import jaxfne as jtfne
 from jaxfne.emitters_jansen_rit import JansenRitParams, jansen_rit_rhs
