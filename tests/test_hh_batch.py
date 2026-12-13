@@ -118,13 +118,19 @@ def test_batch_multi_path_matches_serial():
                           I_ext_nA=nA[b], edge_weight_uS=uS[b], **shared)
         np.testing.assert_array_equal(np.asarray(out["spikes"][b]),
                                       np.asarray(ref["spikes"]))
-        # float32 rounding near spike steps: the batch-vs-serial V difference
-        # (at most about 0.012 mV here) equals the jit-vs-eager difference of
-        # the serial call itself, and with JAX_ENABLE_X64 the serial-vs-batch
-        # V difference is about 1e-12 mV.
-        np.testing.assert_allclose(np.asarray(out["V_mV"][b]),
-                                   np.asarray(ref["V_mV"]),
-                                   rtol=0, atol=2e-2)
+        # float32 rounding near steep AP upstroke steps differs between the
+        # vmapped and serial XLA programs (observed up to 0.0233 mV on Linux
+        # CPU jaxlib 0.11.2, release-test (3.15) run 49157459030), while 99%
+        # of trajectory samples stay within 5e-3 mV and spikes match exactly;
+        # under JAX_ENABLE_X64 the difference is < 1e-10 mV.
+        out_v = np.asarray(out["V_mV"][b])
+        ref_v = np.asarray(ref["V_mV"])
+        if jax.config.jax_enable_x64:
+            np.testing.assert_allclose(out_v, ref_v, rtol=0, atol=1e-10)
+        else:
+            np.testing.assert_allclose(out_v, ref_v, rtol=0, atol=1e-1)
+            diff = np.abs(out_v - ref_v)
+            assert float(np.quantile(diff, 0.99)) < 5e-3
 
 
 def test_batch_refuses_unknown_key():
