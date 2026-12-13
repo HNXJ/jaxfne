@@ -1,12 +1,22 @@
 # state
 
-Stamp: jaxfne@_temp_v0515_revise (`v0.5.15` **REVISE CLOSURE** `2026-12-13` at `659cef59`, Jarness `main@b4a385d` & JaxFNE `main@c4d6806f` checked in — `broad --no-stamp` `9,135 passed, 55 skipped, 0 failed`, `12/12` paper lanes `570 passed`, GPU `46 passed`, `record-integrity` `304/304`, `mkdocs --strict` & wheel/twine/smoke PASS; `PUBLIC_EXPORTS=209`; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
+Stamp: jaxfne@_temp_propofol_soplata_pknmm (`v0.5.15` + Jason 2nd-Email Propofol-Macaque B1-B4 Programme `2026-12-13`, `origin/dev@14ee8cd1` merged; Soplata 2017 + Liang 2015 + unified `M1..M5` macaque multiscale + manuscript & two-email Jason report; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
 Version: 0.5.15
 Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_12_release_receipt.json`, `artifacts/programme/design/plans/v0513/campaign_0513_plan.md`.
 
 ## Works (with evidence)
+
+- **Propofol–Macaque Multiscale Programme B1–B4 (`2026-12-13`, `origin/dev@14ee8cd1` + `_temp_propofol_soplata_pknmm`):**
+  - **Python 3.15 CI Fix (`14ee8cd1`):** Bounded float32 AP-upstroke XLA jitter (`atol=1e-1` + `np.quantile(diff, 0.99) < 5e-3`, `atol=1e-10` under `JAX_ENABLE_X64`) in `tests/test_hh_batch.py:121-133`; `19 passed` across `py315ci` (f32/f64) and `jaxfne`, `ruff` clean, non-writer `90461452` `ACCEPT`.
+  - **B1–B2 Independent Replications (`7cd904ac`, critic `2295d936` `ACCEPT`):**
+    - `artifacts/etudes/papers/soplata2017/`: `L0_literal` (`dt=0.01 ms`, `N_TC=50, N_RE=50`) & `L1_clean`; Fig. 6 `spm=1..8` `[1.0, 10.4, 11.2, 10.6, 9.8, 8.6, 7.8, 7.0] Hz`, Fig. 3–4 planes `0/99 -> 14/99 -> 23/99` (`max_gH=0.0266`), Fig. 7–8 PAC `2.11x -> 6.45x` with `125.6°` circular-mean SWO phase reversal; exported `dashboard/notebooks/soplata-2017.html`.
+    - `artifacts/etudes/papers/liang2015_pknmm/`: 9 volunteers (`Ce_max 3.92–5.46 ug/mL`, `lambda_peak=1.49` weight-invariant, `he0 -50.28 -> -57.06 mV`), literal `S1 Eq. 21` (`alpha_noise=0.01`) flat PE `0.932/0.933/0.934` negative result preserved; exported `dashboard/notebooks/liang-2015-pknmm.html`.
+    - `artifacts/etudes/papers/macaque_propofol_empirical/`: curated Xiong (2024) & Eisen (2024) targets (`curated_targets.json`) + 7-item `ekmiller@mit.edu` data-request gap list.
+  - **B3–B4 Unified `M1..M5` Macaque Composition, Manuscript & Report (`artifacts/etudes/papers/propofol_macaque_multiscale/`, `artifacts/release/jason_two_email_report.md`):**
+    - Unified 3-node (`pkpd`, `soplata_tc`, 4-region `cortical_nmm`) `simulate_coupled_system(..., strict_units=True)` graph (`8 ms` delay): `M5_bidirectional` yields `cort_rate 3.98 -> 2.54 Hz`, `11.33 Hz` TC alpha emergence (vs `20.67 Hz` `M1`/`M4`, `1.33 Hz` `M2`/`M3`), `1.16x` VAR(1) slowing, `dt_tc` convergence `0.06%`/`0.90%`, `parseval_rel_err <= 2.68e-16`, `csd_units="V"`, NHP1 FIM `cond=3574.4`, held-out NHP2 (`2.74 Hz`, `1.09x`), continuous IV induction-recovery (`3.98 -> 2.21 -> 3.88 Hz`), explicit clinical/translation disclaimers & preserved negative results.
+    - Updated `paper/source_to_field/{main,supplement}.tex` + `references.bib`, compiled `main.pdf` (`18` pp) & `supplement.pdf` (`13` pp, `0` undefined refs), exported `dashboard/notebooks/propofol-macaque-multiscale.html`, and synced `/mnt/d/cowork/jason_meeting_packet/`.
 
 - **v0.5.15 Full RC Qualification & Jason Meeting Packet (`2026-12-13`, `c5f7f891f7a5ae7123ed759eb4d559745b144363`):**
   - Isolated shared-clone CPU RC (`c5f7f891`): `run_test_gate.py report` PASS, `broad --no-stamp` `9,131 passed, 55 skipped, 0 failed` (`997.73s`), `12/12` paper lanes `570 passed, 14 skipped, 0 failed` (including `wacongne2012` `10/10`), `check_record_integrity.py --check` `304/304 pinned, violations=0`, dashboard data/figures/replications fresh, `mkdocs build --strict` PASS, `python -m build` + `twine check` PASS, isolated-venv wheel install + `examples/hstate_public_api_extensions.py` smoke PASS (`PUBLIC_EXPORTS=209`).
