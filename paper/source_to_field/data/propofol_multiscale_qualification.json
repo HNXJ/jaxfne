@@ -1,0 +1,92 @@
+{
+  "provenance": {
+    "pk_model": "quantitative_published_schnider1998",
+    "tc_circuit": "qualitative_mechanistic_ching2010_inspired",
+    "macro_dipole": "phenomenological_neural_mass_proxy",
+    "distinction": "qualitative_phenomenon_reproduction_not_quantitative_reference_fit"
+  },
+  "efficiency": {
+    "cold_compile_plus_run_s": 19.279024559014942,
+    "warm_run_s": 2.626047068974003,
+    "compile_speedup": 7.341461920767193
+  },
+  "convergence": {
+    "grid": {
+      "mac2.0_mic0.2": {
+        "ce_final": 3.536016723351871,
+        "base_alpha_V2": 2.55570462746239e-20,
+        "prop_alpha_V2": 1.79186611153763e-18,
+        "alpha_ratio": 70.11241018555457
+      },
+      "mac2.0_mic0.1": {
+        "ce_final": 3.536016723351871,
+        "base_alpha_V2": 3.482757819468746e-18,
+        "prop_alpha_V2": 8.601735784320927e-18,
+        "alpha_ratio": 2.469805892398519
+      },
+      "mac2.0_mic0.05": {
+        "ce_final": 3.536016723351871,
+        "base_alpha_V2": 2.4656958669368614e-18,
+        "prop_alpha_V2": 9.428843349247422e-19,
+        "alpha_ratio": 0.38240090660333104
+      },
+      "mac1.0_mic0.2": {
+        "ce_final": 3.5360167233518704,
+        "base_alpha_V2": 5.732513536069308e-20,
+        "prop_alpha_V2": 2.350229652934924e-18,
+        "alpha_ratio": 40.99823991948981
+      }
+    },
+    "ce_spread_ug_ml": 4.440892098500626e-16
+  },
+  "scale_interface": {
+    "delay_lag_ms": 10.0,
+    "strict_units_refusal": true,
+    "spike_modes": {
+      "hard": {
+        "alpha_power_V2": 3.11771485474975e-18,
+        "grad_ec50": 9.50208735133362e-22,
+        "grad_w_fb": 6.572226095765658e-23
+      },
+      "ste": {
+        "alpha_power_V2": 3.11771485474975e-18,
+        "grad_ec50": -5.212756739423708,
+        "grad_w_fb": -0.06227855187390336
+      },
+      "smooth": {
+        "alpha_power_V2": 1.79186611153763e-18,
+        "grad_ec50": -24296.877009565687,
+        "grad_w_fb": -237.80285024042988
+      }
+    }
+  },
+  "gradients_float64": {
+    "short_horizon_80ms": {
+      "ad_ec50": -1.8247762974354186e-18,
+      "fd_ec50": -1.8247808235435942e-18,
+      "rel_err_ec50": 2.480357157028865e-06,
+      "ad_pd_gain": 4.826923135329707e-18,
+      "fd_pd_gain": 4.827006387144897e-18,
+      "rel_err_pd_gain": 1.72470903314441e-05,
+      "ad_w_fb": -3.674118812353475e-20,
+      "fd_w_fb": -3.674118743546419e-20,
+      "rel_err_w_fb": 1.8727499175961625e-08
+    },
+    "long_horizon_2000ms_lyapunov_regime": {
+      "ad_ec50": -24296.877009565687,
+      "fd_ec50": -2.1350792886871015e-16,
+      "ad_w_fb": -237.80285024042988,
+      "fd_w_fb": 9.581385075248809e-17,
+      "note": "Long-horizon oscillatory/spiking adjoints exhibit Lyapunov sensitivity growth relative to central FD."
+    }
+  },
+  "observation_units": {
+    "single_py_max_i_axial_nA": 5.263852878242261,
+    "single_py_dipole_dz_m": 0.001,
+    "single_py_max_eeg_uV": 0.03125148122530549,
+    "macrocolumn_1e4_cells_max_eeg_uV": 312.51481225305486,
+    "csd_units": "linear_current_nA_mapped_to_1D_Neumann_Poisson_potential_proxy_volumetric_s_k=I_k/(A_k*dz_k)",
+    "kirchhoff_max_net_current_nA": 0.0,
+    "csd_source_compat_error": 0.0
+  }
+}

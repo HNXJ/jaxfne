@@ -115,6 +115,9 @@ from . import hdp_rules_ephaptic
 # Chen et al. (2023) macaque cortical composition & 6-layer presets (ADVANCED tier,
 # reachable as jaxfne.anatomy_chen2023 without widening __all__).
 from . import anatomy_chen2023
+from . import multiscale
+from . import hdp_rules_pkpd
+from . import hdp_rules_multiscale
 from . import export as _export_module
 from .jdna import (
     PseudoGenome,

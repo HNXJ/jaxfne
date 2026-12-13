@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +22,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+import jaxfne as jtfne
 from jaxfne.emitters_jansen_rit import JansenRitParams, jansen_rit_rhs
-import jaxfne.multiscale as jms
+
+jms = jtfne.multiscale
 
 
 def schnider1998_pk_params(
@@ -147,15 +150,18 @@ def _jr_rk4_step(
     return state + (dt_s / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
 
 
-_COMPILED_SIMS: dict[tuple[int, str], Any] = {}
+_COMPILED_SIMS: dict[tuple[int, str, float, float], Any] = {}
 
 
-def _get_compiled_runner(n_macro: int, spike_mode: str):
-    key = (n_macro, spike_mode)
+def _get_compiled_runner(n_macro: int, spike_mode: str, dt_macro: float = 2.0, dt_micro: float = 0.2):
+    key = (n_macro, spike_mode, float(dt_macro), float(dt_micro))
     if key in _COMPILED_SIMS:
         return _COMPILED_SIMS[key]
+    if len(_COMPILED_SIMS) >= 2:
+        _COMPILED_SIMS.clear()
+        jax.clear_caches()
 
-    dt_macro = 2.0
+    delay_macro = int(round(10.0 / dt_macro))
     pk_params = schnider1998_pk_params()
     pk_node = jms.make_pkpd_node(
         "pkpd",
@@ -259,7 +265,7 @@ def _get_compiled_runner(n_macro: int, spike_mode: str):
     tc_node = jms.SubsystemNode(
         "tc_col",
         tc_column_step,
-        dt_ms=0.2,
+        dt_ms=dt_micro,
         init_state=tc_column_init(),
         output_units={"py_v_mV": "mV", "tc_v_mV": "mV", "py_rate_Hz": "Hz", "i_axial_nA": "nA"},
         input_units={"gaba_mod": "dimensionless", "macro_fb": "mV"},
@@ -296,8 +302,8 @@ def _get_compiled_runner(n_macro: int, spike_mode: str):
     edges = [
         jms.CouplingEdge("pkpd", "tc_col", "gaba_mod", "gaba_mod", lambda x, p: x, delay_steps=0, units_src="dimensionless", units_dst="dimensionless"),
         jms.CouplingEdge("pkpd", "jr4", "gaba_mod", "gaba_mod", lambda x, p: x, delay_steps=0, units_src="dimensionless", units_dst="dimensionless"),
-        jms.CouplingEdge("tc_col", "jr4", "py_rate_Hz", "micro_ff", lambda x, p: x, delay_steps=5, units_src="Hz", units_dst="Hz"),
-        jms.CouplingEdge("jr4", "tc_col", "frontal_psp_mV", "macro_fb", lambda x, p: p["w_fb"] * x, delay_steps=5, units_src="mV", units_dst="mV"),
+        jms.CouplingEdge("tc_col", "jr4", "py_rate_Hz", "micro_ff", lambda x, p: x, delay_steps=delay_macro, units_src="Hz", units_dst="Hz"),
+        jms.CouplingEdge("jr4", "tc_col", "frontal_psp_mV", "macro_fb", lambda x, p: p["w_fb"] * x, delay_steps=delay_macro, units_src="mV", units_dst="mV"),
     ]
 
     n_ind = 1800
@@ -324,7 +330,7 @@ def _get_compiled_runner(n_macro: int, spike_mode: str):
         g_t_tc_v: jax.Array,
         g_h_tc_v: jax.Array,
     ):
-        def _loss(ec50_arg: jax.Array, w_fb_arg: jax.Array):
+        def _loss(ec50_arg: jax.Array, pd_gain_arg: jax.Array, w_fb_arg: jax.Array):
             inf_ind = inf_base * dose_scale
             ext = {"pkpd": {"infusion": jnp.full((n_macro,), 0.10 * dose_scale, dtype=jnp.float64)}}
 
@@ -336,7 +342,7 @@ def _get_compiled_runner(n_macro: int, spike_mode: str):
             pk_coupled = replace(pk_node, init_state=pk_end)
 
             params = {
-                "pkpd": {"ec50": ec50_arg, "gain": pd_gain_v},
+                "pkpd": {"ec50": ec50_arg, "gain": pd_gain_arg},
                 "tc_col": {
                     "py": {"na": {"g_bar": 90.0}, "k": {"g_bar": 35.0}},
                     "tc": {"na": {"g_bar": 90.0}, "k": {"g_bar": 35.0}, "ca_t": {"g_bar": g_t_tc_v}, "hcn": {"g_bar": g_h_tc_v}},
@@ -359,7 +365,7 @@ def _get_compiled_runner(n_macro: int, spike_mode: str):
             obj = jnp.mean((eeg_post - jnp.mean(eeg_post)) ** 2)
             return obj, (hist, eeg_V, phys_dip["net_current_nA"], c1_ind, ce_ind)
 
-        return jax.value_and_grad(_loss, argnums=(0, 1), has_aux=True)(ec50_v, w_fb_v)
+        return jax.value_and_grad(_loss, argnums=(0, 1, 2), has_aux=True)(ec50_v, pd_gain_v, w_fb_v)
 
     _COMPILED_SIMS[key] = _compiled_run
     return _compiled_run
@@ -374,15 +380,16 @@ def run_propofol_condition(
     g_t_tc: float = 8.0,
     g_h_tc: float = 1.0,
     total_ms: float = 2000.0,
+    dt_macro: float = 2.0,
+    dt_micro: float = 0.2,
     spike_mode: str = "smooth",
 ) -> dict[str, Any]:
     """Run one condition of the Schnider (1998) + Ching (2010) + Jansen-Rit multiscale model."""
     jax.config.update("jax_enable_x64", True)
-    dt_macro = 2.0
     n_macro = int(round(total_ms / dt_macro))
     t_ind = np.arange(1800, dtype=np.float64) * 0.1
-    runner = _get_compiled_runner(n_macro, spike_mode)
-    (eeg_var, (hist, eeg_V, net_current_nA, c1_ind, ce_ind)), (g_ec50, g_wfb) = runner(
+    runner = _get_compiled_runner(n_macro, spike_mode, dt_macro=dt_macro, dt_micro=dt_micro)
+    (eeg_var, (hist, eeg_V, net_current_nA, c1_ind, ce_ind)), (g_ec50, g_gain, g_wfb) = runner(
         jnp.array(infusion_mg_per_s / 12.0, dtype=jnp.float64),
         jnp.array(ec50_ug_ml, dtype=jnp.float64),
         jnp.array(pd_gain, dtype=jnp.float64),
@@ -416,7 +423,10 @@ def run_propofol_condition(
         "csd_alpha_power": csd_alpha_power,
         "eeg_var_V2": float(eeg_var),
         "grad_ec50": float(g_ec50),
+        "grad_pd_gain": float(g_gain),
         "grad_w_fb": float(g_wfb),
+        "max_eeg_uV": float(np.max(np.abs(np.asarray(eeg_V))) * 1e6),
+        "max_i_axial_nA": float(np.max(np.abs(i_ax_np))),
         "max_net_current_nA": float(jnp.max(jnp.abs(net_current_nA))),
         "csd_source_compatible": bool(csd_info["source_compatible"]),
         "csd_compat_error": float(csd_info["source_compatibility_error"]),
@@ -435,6 +445,162 @@ def run_propofol_condition(
         "py_v_trace": np.asarray(hist["tc_col"]["py_v_mV"]).tolist(),
         "eeg_s0_uV": (np.asarray(eeg_V[:, 0]) * 1e6).tolist(),
         "csd_diff_trace": (np.asarray(phi_csd[:, 15] - phi_csd[:, 5])).tolist(),
+    }
+
+
+def qualify_propofol_multiscale() -> dict[str, Any]:
+    """Run mathematical and biological qualification checks on the propofol multiscale demo."""
+    jax.config.update("jax_enable_x64", True)
+
+    # 0. Cold vs warm execution timing (clear cache first)
+    _COMPILED_SIMS.clear()
+    jax.clear_caches()
+    t0_cold = time.perf_counter()
+    _ = run_propofol_condition(infusion_mg_per_s=12.0, total_ms=2000.0)
+    cold_s = float(time.perf_counter() - t0_cold)
+    t0_warm = time.perf_counter()
+    _ = run_propofol_condition(infusion_mg_per_s=12.0, total_ms=2000.0)
+    warm_s = float(time.perf_counter() - t0_warm)
+
+    # 1. Numerical convergence across dt_micro in (0.2, 0.1, 0.05) ms and dt_macro in (2.0, 1.0) ms
+    conv: dict[str, Any] = {}
+    for dt_mac, dt_mic in ((2.0, 0.2), (2.0, 0.1), (2.0, 0.05), (1.0, 0.2)):
+        b = run_propofol_condition(infusion_mg_per_s=0.0, dt_macro=dt_mac, dt_micro=dt_mic, total_ms=2000.0)
+        p = run_propofol_condition(infusion_mg_per_s=12.0, dt_macro=dt_mac, dt_micro=dt_mic, total_ms=2000.0)
+        conv[f"mac{dt_mac}_mic{dt_mic}"] = {
+            "ce_final": p["c_effect_final"],
+            "base_alpha_V2": b["alpha_power_V2"],
+            "prop_alpha_V2": p["alpha_power_V2"],
+            "alpha_ratio": p["alpha_power_V2"] / max(1e-30, b["alpha_power_V2"]),
+        }
+    ce_vals = [v["ce_final"] for v in conv.values()]
+    ce_spread = float(max(ce_vals) - min(ce_vals))
+
+    # 2. Scale-interface semantics: 10 ms delay causality, strict_units refusal, spike_mode comparison
+    n_a = jms.SubsystemNode(
+        "a",
+        lambda s, i, d, p: (i.get("u", jnp.array(0.0, dtype=jnp.float64)), {"o": s}),
+        dt_ms=2.0,
+        init_state=jnp.array(0.0, dtype=jnp.float64),
+        output_units={"o": "Hz"},
+        input_units={"u": "Hz"},
+    )
+    n_b = jms.SubsystemNode(
+        "b",
+        lambda s, i, d, p: (i.get("in", jnp.array(0.0, dtype=jnp.float64)), {"y": s}),
+        dt_ms=2.0,
+        init_state=jnp.array(0.0, dtype=jnp.float64),
+        output_units={"y": "Hz"},
+        input_units={"in": "Hz"},
+    )
+    u_imp = jnp.zeros((20,), dtype=jnp.float64).at[1].set(1.0)
+    _, h0 = jms.simulate_coupled_system(
+        [n_a, n_b], [jms.CouplingEdge("a", "b", "o", "in", lambda x, p: x, delay_steps=0, units_src="Hz", units_dst="Hz")],
+        {}, {"a": {"u": u_imp}}, 20, 2.0, strict_units=True,
+    )
+    _, h5 = jms.simulate_coupled_system(
+        [n_a, n_b], [jms.CouplingEdge("a", "b", "o", "in", lambda x, p: x, delay_steps=5, units_src="Hz", units_dst="Hz")],
+        {}, {"a": {"u": u_imp}}, 20, 2.0, strict_units=True,
+    )
+    delay_lag_ms = float((int(jnp.argmax(h5["b"]["y"])) - int(jnp.argmax(h0["b"]["y"]))) * 2.0)
+
+    unit_refusal_ok = False
+    n_bad = jms.SubsystemNode("b", n_b.step_fn, dt_ms=2.0, init_state=n_b.init_state, output_units={"y": "mV"}, input_units={"in": "mV"})
+    try:
+        jms.simulate_coupled_system(
+            [n_a, n_bad], [jms.CouplingEdge("a", "b", "o", "in", lambda x, p: x, delay_steps=5, units_src="Hz", units_dst="mV")],
+            {}, {"a": {"u": u_imp}}, 5, 2.0, strict_units=True,
+        )
+    except ValueError:
+        unit_refusal_ok = True
+
+    spike_modes: dict[str, Any] = {}
+    for sm in ("hard", "ste", "smooth"):
+        r_sm = run_propofol_condition(infusion_mg_per_s=12.0, spike_mode=sm, total_ms=2000.0)
+        spike_modes[sm] = {
+            "alpha_power_V2": r_sm["alpha_power_V2"],
+            "grad_ec50": r_sm["grad_ec50"],
+            "grad_w_fb": r_sm["grad_w_fb"],
+        }
+
+    # 3. Gradient accuracy: short-horizon (80 ms) AD vs central FD (eps=1e-5) + long-horizon (2000 ms) chaos disclosure
+    eps = 1e-5
+    sh_c = run_propofol_condition(infusion_mg_per_s=12.0, total_ms=80.0)
+    sh_ec_p = run_propofol_condition(infusion_mg_per_s=12.0, ec50_ug_ml=2.0 + eps, total_ms=80.0)["eeg_var_V2"]
+    sh_ec_m = run_propofol_condition(infusion_mg_per_s=12.0, ec50_ug_ml=2.0 - eps, total_ms=80.0)["eeg_var_V2"]
+    fd_ec50_sh = (sh_ec_p - sh_ec_m) / (2.0 * eps)
+    sh_gn_p = run_propofol_condition(infusion_mg_per_s=12.0, pd_gain=1.6 + eps, total_ms=80.0)["eeg_var_V2"]
+    sh_gn_m = run_propofol_condition(infusion_mg_per_s=12.0, pd_gain=1.6 - eps, total_ms=80.0)["eeg_var_V2"]
+    fd_gain_sh = (sh_gn_p - sh_gn_m) / (2.0 * eps)
+    sh_fb_p = run_propofol_condition(infusion_mg_per_s=12.0, w_fb=1.0 + eps, total_ms=80.0)["eeg_var_V2"]
+    sh_fb_m = run_propofol_condition(infusion_mg_per_s=12.0, w_fb=1.0 - eps, total_ms=80.0)["eeg_var_V2"]
+    fd_wfb_sh = (sh_fb_p - sh_fb_m) / (2.0 * eps)
+
+    def _rel(a: float, b: float) -> float:
+        return abs(a - b) / max(1e-30, abs(b))
+
+    lg_c = run_propofol_condition(infusion_mg_per_s=12.0, total_ms=2000.0)
+    lg_ec_p = run_propofol_condition(infusion_mg_per_s=12.0, ec50_ug_ml=2.0 + eps, total_ms=2000.0)["eeg_var_V2"]
+    lg_ec_m = run_propofol_condition(infusion_mg_per_s=12.0, ec50_ug_ml=2.0 - eps, total_ms=2000.0)["eeg_var_V2"]
+    fd_ec50_lg = (lg_ec_p - lg_ec_m) / (2.0 * eps)
+    lg_fb_p = run_propofol_condition(infusion_mg_per_s=12.0, w_fb=1.0 + eps, total_ms=2000.0)["eeg_var_V2"]
+    lg_fb_m = run_propofol_condition(infusion_mg_per_s=12.0, w_fb=1.0 - eps, total_ms=2000.0)["eeg_var_V2"]
+    fd_wfb_lg = (lg_fb_p - lg_fb_m) / (2.0 * eps)
+
+    # 4. Observation units & biological scale audit
+    # Single-neuron dipole: i_axial_nA * 1e-9 A/nA * dz_m (1e-3 m) ~ 1e-13..1e-12 A*m -> ~0.1-1 nV scalp EEG.
+    # Scaling to N_col = 1e4 synchronous pyramidal neurons yields ~1e-9 A*m (~0.1-1 uV EEG); macro JR proxies
+    # use dipole_moment_scale = 1.5e-11 A*m/mV (~1.5e-10 A*m), giving total scalp EEG ~0.01-0.2 uV (unscaled single-column).
+    return {
+        "provenance": {
+            "pk_model": "quantitative_published_schnider1998",
+            "tc_circuit": "qualitative_mechanistic_ching2010_inspired",
+            "macro_dipole": "phenomenological_neural_mass_proxy",
+            "distinction": "qualitative_phenomenon_reproduction_not_quantitative_reference_fit",
+        },
+        "efficiency": {
+            "cold_compile_plus_run_s": cold_s,
+            "warm_run_s": warm_s,
+            "compile_speedup": cold_s / max(1e-9, warm_s),
+        },
+        "convergence": {
+            "grid": conv,
+            "ce_spread_ug_ml": ce_spread,
+        },
+        "scale_interface": {
+            "delay_lag_ms": delay_lag_ms,
+            "strict_units_refusal": unit_refusal_ok,
+            "spike_modes": spike_modes,
+        },
+        "gradients_float64": {
+            "short_horizon_80ms": {
+                "ad_ec50": sh_c["grad_ec50"],
+                "fd_ec50": fd_ec50_sh,
+                "rel_err_ec50": _rel(sh_c["grad_ec50"], fd_ec50_sh),
+                "ad_pd_gain": sh_c["grad_pd_gain"],
+                "fd_pd_gain": fd_gain_sh,
+                "rel_err_pd_gain": _rel(sh_c["grad_pd_gain"], fd_gain_sh),
+                "ad_w_fb": sh_c["grad_w_fb"],
+                "fd_w_fb": fd_wfb_sh,
+                "rel_err_w_fb": _rel(sh_c["grad_w_fb"], fd_wfb_sh),
+            },
+            "long_horizon_2000ms_lyapunov_regime": {
+                "ad_ec50": lg_c["grad_ec50"],
+                "fd_ec50": fd_ec50_lg,
+                "ad_w_fb": lg_c["grad_w_fb"],
+                "fd_w_fb": fd_wfb_lg,
+                "note": "Long-horizon oscillatory/spiking adjoints exhibit Lyapunov sensitivity growth relative to central FD.",
+            },
+        },
+        "observation_units": {
+            "single_py_max_i_axial_nA": lg_c["max_i_axial_nA"],
+            "single_py_dipole_dz_m": 0.001,
+            "single_py_max_eeg_uV": lg_c["max_eeg_uV"],
+            "macrocolumn_1e4_cells_max_eeg_uV": lg_c["max_eeg_uV"] * 1e4,
+            "csd_units": "linear_current_nA_mapped_to_1D_Neumann_Poisson_potential_proxy_volumetric_s_k=I_k/(A_k*dz_k)",
+            "kirchhoff_max_net_current_nA": lg_c["max_net_current_nA"],
+            "csd_source_compat_error": lg_c["csd_compat_error"],
+        },
     }
 
 
@@ -508,6 +674,12 @@ def main() -> None:
         fig.tight_layout()
         fig.savefig(fig_path, bbox_inches="tight", dpi=160)
         plt.close(fig)
+
+        qual = qualify_propofol_multiscale()
+        qual_path = repo_root / "paper/source_to_field/data/propofol_multiscale_qualification.json"
+        qual_path.write_text(json.dumps(qual, indent=2), encoding="utf-8")
+        print("Qualification short-horizon AD rel errs:", qual["gradients_float64"]["short_horizon_80ms"])
+        print("Qualification convergence Ce spread:", qual["convergence"]["ce_spread_ug_ml"])
 
 
 if __name__ == "__main__":

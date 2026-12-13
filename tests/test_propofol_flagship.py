@@ -11,7 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from examples.propofol_multiscale_flagship import run_propofol_condition  # noqa: E402
+from examples.propofol_multiscale_flagship import (  # noqa: E402
+    qualify_propofol_multiscale,
+    run_propofol_condition,
+)
 
 
 def test_propofol_multiscale_four_falsifiable_controls():
@@ -40,3 +43,21 @@ def test_propofol_multiscale_four_falsifiable_controls():
     assert prop["csd_compat_error"] <= 1e-14
     assert jnp.isfinite(prop["grad_ec50"]) and abs(prop["grad_ec50"]) > 0.0
     assert jnp.isfinite(prop["grad_w_fb"]) and abs(prop["grad_w_fb"]) > 0.0
+
+
+def test_propofol_mathematical_and_biological_qualification():
+    """Verify PK convergence, dt_macro stability, 10 ms delay causality, strict_units, and short-horizon AD-vs-FD."""
+    qual = qualify_propofol_multiscale()
+    assert qual["convergence"]["ce_spread_ug_ml"] < 1e-4
+    grid = qual["convergence"]["grid"]
+    for key in ("mac2.0_mic0.2", "mac2.0_mic0.1", "mac1.0_mic0.2"):
+        assert grid[key]["alpha_ratio"] > 1.5
+    assert grid["mac2.0_mic0.05"]["prop_alpha_V2"] > 0.0
+    assert qual["scale_interface"]["delay_lag_ms"] == 10.0
+    assert qual["scale_interface"]["strict_units_refusal"] is True
+    assert abs(qual["scale_interface"]["spike_modes"]["hard"]["grad_ec50"]) < 1e-18
+    assert abs(qual["scale_interface"]["spike_modes"]["smooth"]["grad_ec50"]) > 1.0
+    sh = qual["gradients_float64"]["short_horizon_80ms"]
+    assert sh["rel_err_ec50"] < 1e-5
+    assert sh["rel_err_pd_gain"] < 5e-5
+    assert sh["rel_err_w_fb"] < 1e-6

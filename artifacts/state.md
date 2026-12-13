@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (`v0.5.15` **G1+G2 QUALIFIED** `2026-12-13`, `a885d47c` — Wacongne 2012 `N=1,320` 1:1 + dashboard HTML, H-State PK/PD + macro-bridge unification, Schnider+Ching+Jansen-Rit propofol flagship `4/4` controls GPU/CPU, researcher-facing manuscript restructuring `17`+`12` pp, independent referee `ACCEPT`, `report` gate PASS; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD; `v0.5.14` published `c4d6806f` preserved) · 2026-12-13
+Stamp: jaxfne@dev (`v0.5.15` **FULL RC IN PROGRESS** `2026-12-13`, Jarness `main@b4a385d` & JaxFNE `main@c4d6806f` checked in — Public API `multiscale`/`hdp_rules_pkpd`/`hdp_rules_multiscale` (`PUBLIC_EXPORTS=209`), Propofol qualification + `propofol_multiscale_demo.ipynb`/HTML, Wacongne `L0/L1b/M1/M2` lineages, `main.pdf`/`supplement.pdf` updated, running full RC gates + `jaxfne-0-5-15-full.md`; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
 Version: 0.5.15
 Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
 

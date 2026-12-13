@@ -261,5 +261,52 @@ Loaded full 1:1: ['I1_ca1_50ms_test', 'I1_ca1_succeeded', 'I2_delay_line_400E_sw
 </div>
 </div>
 </div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=d1b7ad5c"><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="5.-Distinct-Lineages:-Literal-(L0),-Physiological-$%5Cmathrm%7BCa%7D%5E%7B2+%7D$-(L1),-Corrected-Fig.-5-(M1),-and-Fig.-9-Resolution-(M2)">5. Distinct Lineages: Literal (<code>L0</code>), Physiological $\mathrm{Ca}^{2+}$ (<code>L1</code>), Corrected Fig. 5 (<code>M1</code>), and Fig. 9 Resolution (<code>M2</code>)<a class="anchor-link" href="#5.-Distinct-Lineages:-Literal-(L0),-Physiological-$%5Cmathrm%7BCa%7D%5E%7B2+%7D$-(L1),-Corrected-Fig.-5-(M1),-and-Fig.-9-Resolution-(M2)">¶</a></h2><p>From <code>wacongne2012_lineage_investigation.json</code>:</p>
+<ul>
+<li><strong><code>L0</code> (Literal printed):</strong> Fails (<code>P_NMDA = 0.970 &lt; 2.5</code>, <code>W_MA-&gt;PB = 0.0</code>).</li>
+<li><strong><code>L1b</code> (<code>ca_scale=1.0</code>, <code>ca_tau_ms=20.0 ms</code>):</strong> Restores causal STDP (<code>W_MA-&gt;PB = 0.539</code>) and Fig. 7 omission (<code>d = 6.62, p = 0.0075</code>, <code>n=3</code>) without <code>ca_scale &gt; 1</code>.</li>
+<li><strong><code>M1</code> (Corrected Fig. 5 even-index tone <code>A</code>):</strong> Honest modest contrast at <code>ISI = 200 ms</code> (<code>1000</code> tones, <code>w_M_chain = 4.5</code>: <code>P(A)</code> NMDA <code>d = 1.32, p = 0.0414</code>; <code>D(A)</code> rate <code>d = 0.98, p = 0.093</code>).</li>
+<li><strong><code>M2</code> (Fig. 9 resolution):</strong> Doubling <code>M -&gt; P</code> readout efficacy (<code>w_mp_readout_scale = 2.0</code>) after <code>1,500</code>-pair <code>AB</code> pretraining (<code>W_MA-&gt;PB = 0.255</code> at stage <code>177.8</code>) flips Fig. 9 to <strong><code>AA &gt; AB</code> (<code>+7.36 Hz, d = 4.03, p = 8.38e-4</code>)</strong> while preserving Fig. 7 omission (<code>d = 2.64, p = 0.0448</code>).</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=92232157">
+<div class="input">
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">lin_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'wacongne2012_lineage_investigation.json'</span><span class="p">)</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">lin_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="n">lin_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'artifacts/etudes/papers/wacongne2012/results/wacongne2012_lineage_investigation.json'</span><span class="p">)</span>
+<span class="n">lin</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">lin_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s1">'utf-8'</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'L0 literal W_MA-&gt;PB:'</span><span class="p">,</span> <span class="n">lin</span><span class="p">[</span><span class="s1">'L0_literal'</span><span class="p">][</span><span class="s1">'W_MA_PB_peak'</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'L1b (ca_scale=1.0, tau_Ca=20ms) W_MA-&gt;PB:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">lin</span><span class="p">[</span><span class="s1">'L1b_ca1_temporal_ca'</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s1">'W_MA_PB_peak'</span><span class="p">],</span> <span class="mi">3</span><span class="p">),</span>
+      <span class="s1">'| Fig.7 p ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">lin</span><span class="p">[</span><span class="s1">'L1b_ca1_temporal_ca'</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s1">'fig7_PB_ampa_p'</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'M1 corrected Fig.5 (1000t, 200ms) P(A) NMDA d ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">lin</span><span class="p">[</span><span class="s1">'M1_fig5_corrected'</span><span class="p">][</span><span class="s1">'w45_1000tones_200ms'</span><span class="p">][</span><span class="s1">'stats_P_A_nmda'</span><span class="p">][</span><span class="s1">'cohens_d'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+      <span class="s1">'p ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">lin</span><span class="p">[</span><span class="s1">'M1_fig5_corrected'</span><span class="p">][</span><span class="s1">'w45_1000tones_200ms'</span><span class="p">][</span><span class="s1">'stats_P_A_nmda'</span><span class="p">][</span><span class="s1">'p_value'</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+<span class="n">m2_2x</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">lin</span><span class="p">[</span><span class="s1">'M2_fig9_resolution'</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s1">'w_mp_readout_scale'</span><span class="p">]</span> <span class="o">==</span> <span class="mf">2.0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'M2 Fig.9 (2.0x readout) AA-AB D_rate ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">m2_2x</span><span class="p">[</span><span class="s1">'stats_AA_vs_AB_D_rate'</span><span class="p">][</span><span class="s1">'mean_diff'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+      <span class="s1">'Hz, d ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">m2_2x</span><span class="p">[</span><span class="s1">'stats_AA_vs_AB_D_rate'</span><span class="p">][</span><span class="s1">'cohens_d'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+      <span class="s1">'p ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">m2_2x</span><span class="p">[</span><span class="s1">'stats_AA_vs_AB_D_rate'</span><span class="p">][</span><span class="s1">'p_value'</span><span class="p">],</span> <span class="mi">5</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="output_subarea output_stream output_stdout output_text">
+<pre>L0 literal W_MA-&gt;PB: 0.0
+L1b (ca_scale=1.0, tau_Ca=20ms) W_MA-&gt;PB: 0.539 | Fig.7 p = 0.0075
+M1 corrected Fig.5 (1000t, 200ms) P(A) NMDA d = 1.32 p = 0.0414
+M2 Fig.9 (2.0x readout) AA-AB D_rate = 7.36 Hz, d = 4.03 p = 0.00084
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
 
 </body></html>

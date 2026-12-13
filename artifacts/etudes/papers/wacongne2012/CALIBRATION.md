@@ -76,3 +76,14 @@ We separate (i) **equation faithfulness**, (ii) **computational mechanism faithf
 
 - **Literal `ca_scale = 1.0` + `50 ms` tone duration (`I1`, `300` pairs):** Fails across `tone_amp in {1.9, 2.5, 3.0}` (`W_MA->PB_peak = 0.0, 6.3e-6, 2.55e-5` even when `P_NMDA_peak = 4.301`), proving `ca_scale > 1` (or smaller `c_d`) is mathematically required under `m07`–`m09`.
 - **Original `400 E + 100 I` (`N_TOTAL = 1320`) delay-line span (`I2`):** Calibrating `w_M_chain = 4.5` extends the original `400`-E chain to `g392 = 451.75 ms` (`g200 = 235.25 ms`, `rest_spk = 0.0`), recovering **both** the `~200 ms` primary peak (`0.2302`) and the `~400 ms` secondary peak (`0.1604`, `d = 4.08, p = 8.04e-4`) in `2000`-tone `10%` oddball without expanding `N_TOTAL` beyond `1320`.
+
+## 9. Distinct Lineages & Calcium/Fig. 5/Fig. 9 Resolution (`results/wacongne2012_lineage_investigation.json`)
+
+| Lineage | Configuration / Intervention | Key Quantitative Outcome | Status |
+|---|---|---|---|
+| **`L0` (Literal printed)** | `tone_amp=1.9`, `noise_is_variance=True`, `nmda_dp_scale=1.0`, `ca_scale=1.0`, `m08_mode="literal_sym"` | `P_NMDA_peak = 0.970 < Th_Ca = 2.5`, `W_MA->PB_peak = 0.0` | **Preserved failure** |
+| **`L1a` (`ca_scale=1`, `literal_sym`)** | `nmda_dp_scale=5.0`, `ca_scale=1.0`, `m08_mode="literal_sym"` across `tone_dur in {10,30,50} ms`, `tone_amp in {3,5}` | `tone_amp=3.0` fails (`W <= 9.2e-4`); `tone_amp=5.0` yields `W_MA->PB = 0.169–0.173` **with** `W_AA_echo55 = 0.185–0.189` self-echo | **Self-echo artifact** |
+| **`L1b` (`ca_scale=1`, temporal $\mathrm{Ca}^{2+}$)** | `ca_scale=1.0`, `anticausal_ltd`, `d[Ca]/dt = -[Ca]/tau_Ca + I_NMDA` (`tau_Ca = 20, 50 ms`) | `tau_Ca = 20 ms`: `W_MA->PB = 0.539`, `W_AA_echo55 = 0.068`, Fig. 7 `AMPA d=6.62, p=0.0075` (`n=3`). `tau_Ca = 50 ms`: `W_AA_echo55 = 0.223`, Fig. 7 `p=0.106` | **`tau_Ca=20 ms` eliminates `ca_scale>1`** |
+| **`L1c` (`ca_scale=1`, `c_d` sweep)** | `ca_scale=1.0`, `ca_tau_ms=0.0`, `anticausal_ltd`, `c_d in {100,50,30,20}` | `W_MA->PB = 1.91e-4` across all `c_d` (`I_NMDA` burst duration too brief without `tau_Ca` or `ca_scale`) | **Preserved negative** |
+| **`M1` (Corrected Fig. 5)** | Fixed `alt_idx` even indices (tone `A` in `...B-A-B...`) | `w_M_chain=5.5` `240`t `200 ms`: `D(A)` `d=0.61, p=0.247`; `150 ms`: `d=-0.80, p=0.147`; `w_M_chain=4.5` `1000`t `200 ms`: `D(A)` `d=0.98, p=0.093`, `P(A)` NMDA `d=1.32, p=0.0414` | **Honest reduced effect** |
+| **`M2` (Fig. 9 resolution)** | `1500`-pair `AB` pretrain (`w_M_chain=4.5`), `W_MA->PB_full_peak = 0.255` at stage `177.8`, `w_mp_readout_scale in {1,2,4,6}` | At `scale=1.0`: `AA vs AB` `+0.14 Hz` (`pl=False`) / `-1.14 Hz` (`pl=True`). At `scale=2.0`: **`AA > AB` `+7.36 Hz` (`d=4.03, p=8.38e-4`)** & Fig. 7 `d=2.64, p=0.0448` (`97.9%` expr / `-71.9%` learn) | **Resolved at `2.0x` readout** |

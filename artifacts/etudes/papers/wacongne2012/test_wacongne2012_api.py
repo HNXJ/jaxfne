@@ -215,3 +215,17 @@ def test_fig9_zero_w_no_plasticity_arm():
     assert out["W_MA_PA_win_mean"] == 0.0
     assert "stats_AA_vs_AB_D_gaba" in out
     assert np.isfinite(out["stats_AA_vs_AB_D_rate"]["mean_diff"])
+
+
+def test_fig5_alternating_indices_are_tone_A():
+    n_tones = 240
+    seq = ["A" if i % 2 == 0 else "B" for i in range(n_tones)]
+    rep_idx = list(range(41, n_tones - 4, 24))
+    for idx in rep_idx:
+        seq[idx] = "A"
+    alt_idx = [
+        i for i in range(42, n_tones - 2, 2)
+        if i not in rep_idx and (i - 1) not in rep_idx and (i + 1) not in rep_idx
+    ]
+    assert all(seq[i] == "A" for i in rep_idx)
+    assert all(seq[i] == "A" for i in alt_idx)

@@ -9,7 +9,7 @@ Reference:
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import jax
@@ -89,6 +89,8 @@ class WacongneConfig:
     c_d: float = 100.0
     Th_Ca: float = 2.5
     ca_scale: float = 3.5  # A-W0-7: with nmda_dp_scale=5.0, ca_scale=3.5 stabilizes causal W_MP in [0.20, 0.45]
+    ca_tau_ms: float = 0.0  # 0.0=instantaneous I_NMDA; >0=temporal postsynaptic Ca2+ trace d[Ca]/dt=-[Ca]/tau+I_NMDA
+    w_mp_readout_scale: float = 1.0  # M2 diagnostic: readout efficacy on plastic M->P synapses
     lr_scale: float = 2.5e-4  # A-W0-4: keeps learned causal W_MP in ~[0, 1.0], non-causal ~0
     w_max: float = 1.0
     m08_mode: str = "anticausal_ltd"  # anticausal_ltd | literal_sym | causal_only
@@ -348,16 +350,18 @@ def _simulate_scan(
     z0 = jnp.zeros((n_total,), dtype=jnp.float32)
     pre_tr0 = jnp.zeros((2 * n_mem_e,), dtype=jnp.float32)
     post_tr0 = jnp.zeros((2 * N_SUB,), dtype=jnp.float32)
+    ca_tr0 = jnp.zeros((2 * N_SUB,), dtype=jnp.float32)
 
     def step(carry, inp):
-        v, u, s_ampa, s_gaba, x_nmda, s_nmda, W_MP, pre_tr, post_tr = carry
+        v, u, s_ampa, s_gaba, x_nmda, s_nmda, W_MP, pre_tr, post_tr, ca_tr = carry
         tone_t, k_t = inp
 
+        W_MP_eff = jnp.asarray(cfg.w_mp_readout_scale, dtype=jnp.float32) * W_MP
         g_ampa = jnp.matmul(s_ampa, W_AMPA_fixed, precision=prec).at[SLICE_P_ALL].add(
-            jnp.matmul(s_ampa[mem_idx_jnp], W_MP, precision=prec)
+            jnp.matmul(s_ampa[mem_idx_jnp], W_MP_eff, precision=prec)
         )
         g_nmda = jnp.matmul(s_nmda, W_NMDA_fixed, precision=prec).at[SLICE_P_ALL].add(
-            jnp.matmul(cfg.nmda_ampa_ratio * s_nmda[mem_idx_jnp], W_MP, precision=prec)
+            jnp.matmul(cfg.nmda_ampa_ratio * s_nmda[mem_idx_jnp], W_MP_eff, precision=prec)
         )
         g_gaba = jnp.matmul(s_gaba, W_GABA, precision=prec)
 
@@ -390,12 +394,17 @@ def _simulate_scan(
             s_ampa, s_gaba, x_nmda, s_nmda, spk_e, spk_i, cfg
         )
 
+        if cfg.ca_tau_ms > 0.0:
+            ca_tr_n = ca_tr * jnp.exp(-dt / cfg.ca_tau_ms) + I_NMDA[_P_IDX_JNP]
+        else:
+            ca_tr_n = ca_tr
         if plasticity_on:
             spk_m = spk[mem_idx_jnp]
             spk_p = spk[_P_IDX_JNP]
             pre_tr_n = jnp.where(spk_m > 0.0, 1.0, pre_tr * decay_stdp)
             post_tr_n = jnp.where(spk_p > 0.0, 1.0, post_tr * decay_stdp)
-            I_ca = cfg.ca_scale * I_NMDA[_P_IDX_JNP]
+            i_ca_src = ca_tr_n if cfg.ca_tau_ms > 0.0 else I_NMDA[_P_IDX_JNP]
+            I_ca = cfg.ca_scale * i_ca_src
             drive_ca = cfg.c_p * (I_ca - cfg.Th_Ca)
             dw_post = jnp.outer(pre_tr_n, drive_ca * spk_p)
             if cfg.m08_mode == "literal_sym":
@@ -431,9 +440,9 @@ def _simulate_scan(
             v if record_fig3_traces else jnp.zeros((1,), dtype=jnp.float32),
             spk if record_fig3_traces else jnp.zeros((1,), dtype=jnp.float32),
         )
-        return (v_n, u_n, s_ampa_n, s_gaba_n, x_nmda_n, s_nmda_n, W_MP_n, pre_tr_n, post_tr_n), rec
+        return (v_n, u_n, s_ampa_n, s_gaba_n, x_nmda_n, s_nmda_n, W_MP_n, pre_tr_n, post_tr_n, ca_tr_n), rec
 
-    carry0 = (v0, u0, z0, z0, z0, z0, W_MP0, pre_tr0, post_tr0)
+    carry0 = (v0, u0, z0, z0, z0, z0, W_MP0, pre_tr0, post_tr0, ca_tr0)
     carry_end, recs = jax.lax.scan(step, carry0, (tone_schedule, keys))
     return carry_end[6], recs
 
@@ -1121,7 +1130,7 @@ def run_fig5_alternating_study(
     for idx in rep_idx:
         seq[idx] = "A"
     alt_idx = [
-        i for i in range(41, n_tones - 2, 2)
+        i for i in range(42, n_tones - 2, 2)
         if i not in rep_idx and (i - 1) not in rep_idx and (i + 1) not in rep_idx
     ]
 
@@ -1366,6 +1375,7 @@ def run_fig9_prediction_vs_habituation_study(
     aa_d, ab_d, ba_d, bb_d = [], [], [], []
     aa_dgaba, ab_dgaba, aa_dampa, ab_dampa = [], [], [], []
     w_ma_pb_win, w_ma_pa_win, w_ma_pb_pk, w_ma_pa_pk = [], [], [], []
+    w_ma_pb_full_pk, w_ma_pb_full_stage = [], []
     for s in range(n_seeds):
         r = res_list[s]
         p_sum = r["I_NMDA_P_A"] + r["I_NMDA_P_B"]
@@ -1388,6 +1398,8 @@ def run_fig9_prediction_vs_habituation_study(
         w_ma_pb_win.append(float(np.mean(w_ma_pb_prof[190:251])))
         w_ma_pa_pk.append(float(np.max(w_ma_pa_prof[190:251])))
         w_ma_pb_pk.append(float(np.max(w_ma_pb_prof[190:251])))
+        w_ma_pb_full_pk.append(float(np.max(w_ma_pb_prof)))
+        w_ma_pb_full_stage.append(int(np.argmax(w_ma_pb_prof)))
 
     return {
         "n_seeds": n_seeds,
@@ -1405,6 +1417,8 @@ def run_fig9_prediction_vs_habituation_study(
         "W_MA_PA_win_mean": float(np.mean(w_ma_pa_win)),
         "W_MA_PB_peak": float(np.mean(w_ma_pb_pk)),
         "W_MA_PA_peak": float(np.mean(w_ma_pa_pk)),
+        "W_MA_PB_full_peak_mean": float(np.mean(w_ma_pb_full_pk)),
+        "W_MA_PB_full_peak_stage_mean": float(np.mean(w_ma_pb_full_stage)),
     }
 
 
@@ -1969,4 +1983,166 @@ def run_full_1to1_investigation(cfg: WacongneConfig) -> dict[str, Any]:
         "I3_fig5_alternating_1500pairs": fig5_1500_compact,
         "I3_fig6_local_global": fig6_1to1_compact,
         "I4_fig9_1500pair_equilibrium": fig9_1500,
+    }
+
+
+def run_lineage_investigation(cfg: WacongneConfig) -> dict[str, Any]:
+    """Investigate distinct Wacongne (2012) lineages: L0 (literal), L1 (ca_scale=1.0), M1 (Fig.5 fix), M2 (Fig.9)."""
+    dt = cfg.dt_ms
+    n_mem_e, _, _, _, _, _, _, _ = _layout(cfg)
+
+    def _ab_pair_probe(c_test: WacongneConfig, n_pairs: int = 200, n_seeds: int = 2) -> dict[str, float]:
+        ev: list[tuple[float, str]] = []
+        for k in range(n_pairs):
+            t0 = 50.0 + k * 550.0
+            ev.append((t0, "A"))
+            ev.append((t0 + 200.0, "B"))
+        n_st = int(round((50.0 + n_pairs * 550.0 + 300.0) / dt))
+        sched = make_tone_schedule(n_st, dt, ev, c_test.tone_amp, c_test.tone_dur_ms)
+        nets = [build_network(c_test, seed=2100 + s) for s in range(n_seeds)]
+        res = simulate_protocol_batch(c_test, nets, sched, plasticity_on=True, seeds=[2200 + s for s in range(n_seeds)])
+        pb_pk, aa_echo, p_nmda_pk = [], [], []
+        for r in res:
+            w_f = r["W_MP_final"]
+            w_ma_pb = np.mean(w_f[:n_mem_e, N_SUB:], axis=1)
+            w_ma_pa = np.mean(w_f[:n_mem_e, :N_SUB], axis=1)
+            pb_pk.append(float(np.max(w_ma_pb[120:260])))
+            aa_echo.append(float(np.max(w_ma_pa[:55])))
+            p_nmda_pk.append(float(np.max(r["I_NMDA_P_B"])))
+        return {
+            "W_MA_PB_peak": float(np.mean(pb_pk)),
+            "W_AA_echo55_max": float(np.mean(aa_echo)),
+            "P_NMDA_peak": float(np.mean(p_nmda_pk)),
+        }
+
+    # L0: Strictly literal printed equations
+    c_l0 = replace(cfg, tone_amp=1.9, noise_is_variance=True, nmda_dp_scale=1.0, ca_scale=1.0, m08_mode="literal_sym")
+    l0 = _ab_pair_probe(c_l0, n_pairs=100, n_seeds=1)
+    print("[L0] literal done", flush=True)
+
+    # L1a: ca_scale=1.0 + literal_sym m08 across tone duration & amplitude
+    l1a_rows = []
+    for td in (10.0, 30.0, 50.0):
+        for ta in (3.0, 5.0):
+            c_t = replace(cfg, ca_scale=1.0, m08_mode="literal_sym", tone_dur_ms=td, tone_amp=ta)
+            r_t = _ab_pair_probe(c_t, n_pairs=200, n_seeds=1)
+            l1a_rows.append({"tone_dur_ms": td, "tone_amp": ta, **r_t})
+    print("[L1a] literal_sym sweep done", flush=True)
+
+    # L1b: ca_scale=1.0 + temporal postsynaptic calcium integration (ca_tau_ms > 0)
+    l1b_rows = []
+    for tau_ca in (20.0, 50.0):
+        c_t = replace(cfg, ca_scale=1.0, ca_tau_ms=tau_ca, m08_mode="anticausal_ltd")
+        r_t = _ab_pair_probe(c_t, n_pairs=200, n_seeds=2)
+        f7 = run_fig7_omission_study(c_t, n_seeds=3, n_train_pairs=60, n_test_pairs=80)
+        l1b_rows.append({
+            "ca_tau_ms": tau_ca,
+            **r_t,
+            "fig7_PB_ampa_d": f7["stats_PB_ampa"]["cohens_d"],
+            "fig7_PB_ampa_p": f7["stats_PB_ampa"]["p_value"],
+        })
+    print("[L1b] temporal Ca2+ done", flush=True)
+
+    # L1c: ca_scale=1.0 + c_d threshold sweep
+    l1c_rows = []
+    for cd_val in (100.0, 50.0, 30.0, 20.0):
+        c_t = replace(cfg, ca_scale=1.0, c_d=cd_val, m08_mode="anticausal_ltd")
+        r_t = _ab_pair_probe(c_t, n_pairs=200, n_seeds=2)
+        l1c_rows.append({"c_d": cd_val, **r_t})
+    print("[L1c] c_d threshold sweep done", flush=True)
+
+    # M1: Corrected Fig. 5 (even-index alt_idx -> tone A)
+    m1_200 = run_fig5_alternating_study(cfg, n_seeds=5, n_tones=240, isi_ms=200.0)
+    m1_150 = run_fig5_alternating_study(cfg, n_seeds=5, n_tones=240, isi_ms=150.0)
+    c_1to1 = replace(cfg, w_M_chain=4.5)
+    m1_1500 = run_fig5_alternating_study(c_1to1, n_seeds=5, n_tones=1000, isi_ms=200.0)
+    m1 = {
+        "w55_240tones_200ms": {"stats_D_A_rate": m1_200["stats_D_A_rate"], "stats_P_A_nmda": m1_200["stats_P_A_nmda"]},
+        "w55_240tones_150ms": {"stats_D_A_rate": m1_150["stats_D_A_rate"], "stats_P_A_nmda": m1_150["stats_P_A_nmda"]},
+        "w45_1000tones_200ms": {"stats_D_A_rate": m1_1500["stats_D_A_rate"], "stats_P_A_nmda": m1_1500["stats_P_A_nmda"]},
+    }
+    print("[M1] corrected Fig. 5 done", flush=True)
+
+    # M2: Fig. 9 AA vs AB mechanistic resolution — pretrain 1500 AB pairs ONCE and reuse pretrained weights
+    pre_events: list[tuple[float, str]] = []
+    for k in range(1500):
+        t0 = 50.0 + k * 550.0
+        pre_events.append((t0, "A"))
+        pre_events.append((t0 + 200.0, "B"))
+    n_pre_st = int(round((50.0 + 1500 * 550.0 + 300.0) / dt))
+    sched_pre = make_tone_schedule(n_pre_st, dt, pre_events, c_1to1.tone_amp, c_1to1.tone_dur_ms)
+    nets_0 = [build_network(c_1to1, seed=950 + s) for s in range(5)]
+    pre_res = simulate_protocol_batch(c_1to1, nets_0, sched_pre, plasticity_on=True, seeds=[930 + s for s in range(5)])
+    nets_pre = [with_learned_weights(nets_0[s], pre_res[s]["W_MP_final"], c_1to1.nmda_ampa_ratio) for s in range(5)]
+    print("[M2] 1500-pair pretraining done", flush=True)
+
+    # Build 120-pair Fig. 9 schedule once
+    rng9 = np.random.default_rng(910)
+    n_rare = 10
+    pair_types = ["AB"] * 70 + ["AA"] * n_rare + ["BA"] * n_rare + ["BB"] * n_rare
+    rng9.shuffle(pair_types)
+    all_pairs = ["AB"] * 20 + list(pair_types)
+    ev9, ab_t2, aa_t2, ba_t2, bb_t2 = [], [], [], [], []
+    for k, pt in enumerate(all_pairs):
+        t0 = 50.0 + k * 1200.0
+        ev9.append((t0, pt[0]))
+        ev9.append((t0 + 200.0, pt[1]))
+        if k >= 20:
+            if pt == "AB":
+                ab_t2.append(t0 + 200.0)
+            elif pt == "AA":
+                aa_t2.append(t0 + 200.0)
+            elif pt == "BA":
+                ba_t2.append(t0 + 200.0)
+            else:
+                bb_t2.append(t0 + 200.0)
+    sched9 = make_tone_schedule(int(round((50.0 + len(all_pairs) * 1200.0 + 300.0) / dt)), dt, ev9, c_1to1.tone_amp, c_1to1.tone_dur_ms)
+
+    def _eval_fig9_from_pre(c_eval: WacongneConfig, pl_on: bool) -> dict[str, Any]:
+        res_l = simulate_protocol_batch(c_eval, nets_pre, sched9, plasticity_on=pl_on, seeds=[960 + s for s in range(5)])
+        aa_d, ab_d, ba_d, bb_d, aa_n, ab_n, w_pk, w_st = [], [], [], [], [], [], [], []
+        for r in res_l:
+            p_sum = r["I_NMDA_P_A"] + r["I_NMDA_P_B"]
+            aa_n.append(float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in aa_t2])))
+            ab_n.append(float(np.mean([np.mean(p_sum[_epoch_slice(t0, 10.0, 120.0, dt)]) for t0 in ab_t2])))
+            aa_d.append(float(np.mean([np.mean(r["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in aa_t2])))
+            ab_d.append(float(np.mean([np.mean(r["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in ab_t2])))
+            ba_d.append(float(np.mean([np.mean(r["rate_D_A"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in ba_t2])))
+            bb_d.append(float(np.mean([np.mean(r["rate_D_B"][_epoch_slice(t0, 0.0, 60.0, dt)]) for t0 in bb_t2])))
+            w_prof = np.mean(r["W_MP_final"][:n_mem_e, N_SUB:], axis=1)
+            w_pk.append(float(np.max(w_prof)))
+            w_st.append(int(np.argmax(w_prof)))
+        return {
+            "plasticity_on": pl_on,
+            "w_mp_readout_scale": c_eval.w_mp_readout_scale,
+            "stats_AA_vs_AB_D_rate": _paired_stats(aa_d, ab_d),
+            "stats_AA_vs_AB_P_nmda": _paired_stats(aa_n, ab_n),
+            "stats_BA_vs_BB_D_rate": _paired_stats(ba_d, bb_d),
+            "W_MA_PB_full_peak_mean": float(np.mean(w_pk)),
+            "W_MA_PB_full_peak_stage_mean": float(np.mean(w_st)),
+        }
+
+    m2_rows = [_eval_fig9_from_pre(c_1to1, False), _eval_fig9_from_pre(c_1to1, True)]
+    best_scale = None
+    for sc in (2.0, 4.0, 6.0):
+        row = _eval_fig9_from_pre(replace(c_1to1, w_mp_readout_scale=sc), False)
+        m2_rows.append(row)
+        if best_scale is None and row["stats_AA_vs_AB_D_rate"]["mean_diff"] > 0.0:
+            best_scale = sc
+    print(f"[M2] Fig. 9 readout sweep done (best_scale={best_scale})", flush=True)
+    m2_fig7_check = None
+    if best_scale is not None:
+        c_best = replace(c_1to1, w_mp_readout_scale=best_scale)
+        f7_b = run_fig7_omission_study(c_best, n_seeds=3, n_train_pairs=300, n_test_pairs=150, isi_ms=200.0, pair_soa_ms=550.0)
+        m2_fig7_check = {k: v for k, v in f7_b.items() if k != "traces"}
+
+    return {
+        "L0_literal": l0,
+        "L1a_ca1_literal_sym": l1a_rows,
+        "L1b_ca1_temporal_ca": l1b_rows,
+        "L1c_ca1_cd_threshold": l1c_rows,
+        "M1_fig5_corrected": m1,
+        "M2_fig9_resolution": m2_rows,
+        "M2_best_readout_scale": best_scale,
+        "M2_fig7_at_best_scale": m2_fig7_check,
     }
