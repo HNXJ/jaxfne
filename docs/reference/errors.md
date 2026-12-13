@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2809 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2841 raise sites in 128 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2298,6 +2298,58 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `to_jnwb_trials: empty batch` |
 | `ValueError` | `to_jnwb_trials: trials without signals {...}; filter the batch first` |
 | `ValueError` | `to_jnwb_trials: trial {...} has dt_ms={...}, t0_s={...}, V_m {...}; trial {...} has dt_ms={...}, t0_` |
+
+**`jaxfne/multiscale/coupling.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `SubsystemNode.name must be non-empty` |
+| `ValueError` | `SubsystemNode {...} dt_ms must be > 0, got {...}` |
+| `ValueError` | `CouplingEdge delay_steps must be >= 0, got {...}` |
+| `ValueError` | `dt_macro_ms must be > 0, got {...}` |
+| `ValueError` | `Duplicate SubsystemNode name {...}` |
+| `ValueError` | `Node {...} dt_ms={...} does not divide dt_macro_ms={...} cleanly (ratio={...})` |
+| `ValueError` | `CouplingEdge references unknown src node {...}` |
+| `ValueError` | `CouplingEdge references unknown dst node {...}` |
+| `ValueError` | `strict_units=True requires non-empty units_src and units_dst on edge {...}->{...}` |
+| `ValueError` | `Edge {...}.{...} units_src={...} disagrees with node output_units={...}` |
+| `ValueError` | `Edge {...}.{...} units_dst={...} disagrees with node input_units={...}` |
+| `ValueError` | `Unit mismatch on edge {...}.{...} ({...}) -> {...}.{...} ({...}); apply explicit unit conversion` |
+
+**`jaxfne/multiscale/mechanisms.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `ChannelSpec.name must be non-empty` |
+| `ValueError` | `ChannelSpec.n_gates must be >= 0, got {...}` |
+| `ValueError` | `CustomPopulationSpec.name must be non-empty` |
+| `ValueError` | `spike_mode must be one of {...}, got {...}` |
+| `ValueError` | `spike_mode must be one of {...}, got {...}` |
+| `ValueError` | `Membrane capacitances must be positive` |
+| `ValueError` | `area_cm2 must be positive` |
+
+**`jaxfne/multiscale/observation.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `z_dend_m and z_soma_m must be distinct for a non-degenerate dipole` |
+| `ValueError` | `idx_soma and idx_dend must be distinct valid bin indices` |
+| `ValueError` | `dipole_moment_scale_Am_per_mV must be finite and > 0, got {...}` |
+| `ValueError` | `orientation_vec must be finite with positive norm` |
+| `ValueError` | `dipoles_Am and source_classes must have matching length` |
+| `ValueError` | `Unknown source_class {...}; expected one of {...}` |
+
+**`jaxfne/multiscale/pkpd.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `rate_matrix_per_s must be square (K, K) with K>=1, got {...}` |
+| `ValueError` | `volumes_L must have shape ({...},), got {...}` |
+| `ValueError` | `rate_matrix_per_s must be finite` |
+| `ValueError` | `volumes_L must be finite and strictly positive` |
+| `ValueError` | `input_scale must be finite and >= 0, got {...}` |
+| `ValueError` | `k_e0_per_s must be finite and >= 0, got {...}` |
+| `ValueError` | `mode must be 'multiplicative' or 'additive', got {...}` |
 
 **`jaxfne/neuronal_tensor.py`**
 
