@@ -5,7 +5,7 @@
 | Requirement in Wacongne (2012) | Existing JaxFNE (`0.5.15`) Primitive | Gap | Action |
 |---|---|---|---|
 | Conductance-based Izhikevich (`0.04v^2+5v+140-u+I_syn`, `V_E=40, V_I=-80`) | `jaxfne/emitters.py` Izhikevich kernels are current-based only (no `g*(V_rev - v)`) | `G-W1` | Implement exact conductance-Izhikevich kernel inside `wacongne2012_api.py` (no premature `jaxfne/` engine mutation) |
-| 2-state saturating NMDA ($\tau_{\mathrm{rise}}=2, \tau_{\mathrm{decay}}=100\,\mathrm{ms}, \alpha=0.5$) + $\mathrm{Mg}^{2+}$ block | `jaxfne/emitters.py:208` has metadata `ReceptorSpec("NMDA", tau_ms=100.0)` only | `G-W1` | Implement exact 2-state saturating NMDA + $\mathrm{Mg}^{2+}$ block in `wacongne2012_api.py` |
+| 2-state saturating NMDA ($\tau_{\mathrm{rise}}=2, \tau_{\mathrm{decay}}=100\,\mathrm{ms}, \alpha=0.5$) + $\mathrm{Mg}^{2+}$ block | `jaxfne/emitters.py` has metadata `ReceptorSpec("NMDA", tau_ms=100.0)` only | `G-W1` | Implement exact 2-state saturating NMDA + $\mathrm{Mg}^{2+}$ block in `wacongne2012_api.py` |
 | Calcium-gated ($I_{\mathrm{NMDA}} - \mathit{Th}$) STDP + presynaptic LTD | `jaxfne/emitters_lif.py` has standard exponential STDP without $I_{\mathrm{NMDA}}$ gating | `G-W2` | Implement exact Wacongne STDP/LTD on $M \to P$ in `wacongne2012_api.py` |
 | `400 E + 100 I` delay-line traveling wave (~400 ms, Weber-law jitter) | No built-in delay-line wave generator | `G-W3` | Implement `build_delay_line()` in `wacongne2012_api.py` |
 

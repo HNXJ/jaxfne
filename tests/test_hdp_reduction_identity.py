@@ -370,6 +370,20 @@ CASES: dict[str, Case] = {
         # Probe (scratch, 2026-11-23): alpha 0.05 moves Izhikevich V_m by 101.7 mV; 1e-6 moves it by 1.6e-2 mV.
         mutant=lambda net: _ephaptic_params(net, alpha=EPHAPTIC_ALPHA),
     ),
+    "pkpd_modulation": Case(
+        family="izhikevich",
+        zero=lambda net: {"infusion_rate": 0.0, "gain_w": 0.0, "gain_bias": 0.0},
+        nonzero=lambda net: {
+            "infusion_rate": 50.0,
+            "k_e0_per_s": 2.0,
+            "ec50": 0.5,
+            "gain_w": 0.5,
+            "gain_bias": 0.0,
+            "target_edge_mask": np.ones(net.n_edges, dtype=bool),
+        },
+        h_moves_at_zero=False,
+        moves_weights=True,
+    ),
 }
 
 
