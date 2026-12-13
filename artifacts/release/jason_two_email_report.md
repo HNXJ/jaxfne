@@ -52,6 +52,6 @@
    2. Exact propofol plasma/effect-site measurements or macaque 3-compartment PK constants (currently approximated by allometric weight scaling of Schnider PK).
    3. Exact laminar electrode geometry & cortical depths (`PFC`, `FEF`, `PPC`, `STG/Tpt`) for volumetric CSD alignment.
    4. Session-aligned behavioral LOC/ROC timestamps at sub-minute resolution.
-   5. Single-trial oddball tone timestamps (`Xiong et al. 2024`, Zenodo `11167883` / `11168145`) for `82 -> 40 Hz` gamma-shift modeling.
-   6. Raw `DeLASE` instability curves `lambda_max(t)` aligned to infusion rate for direct time-series FIM calibration.
+   5. Single-trial oddball tone timestamps (`Xiong et al. 2024`, Figshare `26980630.v1`) for `82 -> 40 Hz` gamma-shift modeling.
+   6. Raw `DeLASE` instability curves `lambda_max(t)` aligned to infusion rate (`Eisen et al. 2024`, Zenodo `11167883` / `11168145`) for direct time-series FIM calibration.
    7. Macaque skull/scalp conductivity & head-surface sensor coordinates for physical EEG forward validation.
