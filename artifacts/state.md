@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (`v0.5.15` **FULL RC QUALIFIED** `2026-12-13` at `c5f7f891`, Jarness `main@b4a385d` & JaxFNE `main@c4d6806f` checked in — `broad --no-stamp` `9,131 passed, 55 skipped, 0 failed`, `12/12` paper lanes `570 passed`, GPU `42 passed`, `record-integrity` `304/304`, `mkdocs --strict` & wheel/twine/smoke PASS; `PUBLIC_EXPORTS=209`; `jaxfne-0-5-15-full.md` & `/mnt/d/cowork/jason_meeting_packet/` ready; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
+Stamp: jaxfne@_temp_v0515_revise (`v0.5.15` **REVISE CLOSURE** `2026-12-13` at `RC_SHA_PENDING`, Jarness `main@b4a385d` & JaxFNE `main@c4d6806f` checked in — 2nd-order Strang `exponential_midpoint` + 80-cell propofol multiscale + H-State `hdp_rule_to_subsystem_node` + Wacongne `C_canon_B_ca35_inst` single-config audit; `PUBLIC_EXPORTS=209`; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-13
 Version: 0.5.15
 Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
 

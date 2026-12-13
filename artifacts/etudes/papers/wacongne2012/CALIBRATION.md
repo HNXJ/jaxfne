@@ -87,3 +87,19 @@ We separate (i) **equation faithfulness**, (ii) **computational mechanism faithf
 | **`L1c` (`ca_scale=1`, `c_d` sweep)** | `ca_scale=1.0`, `ca_tau_ms=0.0`, `anticausal_ltd`, `c_d in {100,50,30,20}` | `W_MA->PB = 1.91e-4` across all `c_d` (`I_NMDA` burst duration too brief without `tau_Ca` or `ca_scale`) | **Preserved negative** |
 | **`M1` (Corrected Fig. 5)** | Fixed `alt_idx` even indices (tone `A` in `...B-A-B...`) | `w_M_chain=5.5` `240`t `200 ms`: `D(A)` `d=0.61, p=0.247`; `150 ms`: `d=-0.80, p=0.147`; `w_M_chain=4.5` `1000`t `200 ms`: `D(A)` `d=0.98, p=0.093`, `P(A)` NMDA `d=1.32, p=0.0414` | **Honest reduced effect** |
 | **`M2` (Fig. 9 resolution)** | `1500`-pair `AB` pretrain (`w_M_chain=4.5`), `W_MA->PB_full_peak = 0.255` at stage `177.8`, `w_mp_readout_scale in {1,2,4,6}` | At `scale=1.0`: `AA vs AB` `+0.14 Hz` (`pl=False`) / `-1.14 Hz` (`pl=True`). At `scale=2.0`: **`AA > AB` `+7.36 Hz` (`d=4.03, p=8.38e-4`)** & Fig. 7 `d=2.64, p=0.0448` (`97.9%` expr / `-71.9%` learn) | **Resolved at `2.0x` readout** |
+
+## 10. Single Frozen Canonical Configuration Audit (`results/wacongne2012_canonical_single_config.json`)
+
+After `C_canon_A` (`ca_scale=1.0, ca_tau_ms=20.0`) failed the pilot Fig. 2 `10%` oddball (`D_rate d=-0.042`) and Fig. 7 omission (`PB_ampa d=-0.269`), **`C_canon_B_ca35_inst`** (`N_TOTAL=1,320`, `w_M_chain=4.5`, `ca_scale=3.5`, `ca_tau_ms=0.0`, `w_mp_readout_scale=2.0`, `m08_mode="anticausal_ltd"`) was frozen and evaluated across **all 8 paradigms (Figs. 2–9, `n=5` seeds)** without per-paradigm parameter retuning at evaluation. Provenance disclosure: `C_canon_B` inherits two previously calibrated parameters (`w_M_chain=4.5` from delay-line/omission lineage, `w_mp_readout_scale=2.0` from the Fig. 9 readout sweep), the 3-seed pilot overlapped seeds `0..2` of the `n=5` evaluation on Figs. 2 and 7 (tagging Figs. 2, 7, 9 as `calibrated/pilot-overlapping` and Figs. 3, 4, 5, 6, 8 as `out-of-pilot evaluation`), and the run executed on the uncommitted `_temp_v0515_revise` tree over base commit `82e7644f`:
+
+| Paradigm | Quantitative Result under Frozen `C_canon_B_ca35_inst` | Provenance Classification | Status |
+|---|---|---|---|
+| **Fig. 3 Delay line** (`n=10`) | `g20=26.58±0.91 -> g392=449.50±1.51 ms`; rest `V=-69.39 mV`, `0.0` spk; `g300 SD=2.42 > g20 SD=0.91 ms` | Empirical calibration (`w_M_chain=4.5`) | **PASS** |
+| **Fig. 2 Oddball** (`n=5`, `2000` t) | `10%` `D` `17.46±0.35` vs `13.59±0.23 Hz` (`d=6.71, p=1.15e-4`); `sMMN_layer` `5%=0.653 > 10%=0.631 > 20%=0.517 > 30%=0.404` | Source reconciliation (`m04–m06`) + calibration | **PASS** |
+| **Fig. 4 Learned weights** (`10%`) | `B_to_A_peak = 0.155` at stage `179` (`~200 ms`) | Empirical calibration (`ca_scale=3.5, lr_scale`) | **PASS** |
+| **Fig. 5 Alternating** (`n=5`, `1000` t) | `P_A` NMDA `d=1.36, p=0.0382`; `D_A` rate `+1.38 Hz, d=1.23, p=0.0513` | Implementation repair (even-index `alt_idx`) | **PARTIAL** |
+| **Fig. 6 Local–Global** (`n=5`) | `DB_t5 > DA_t24`: `17.37` vs `12.87 Hz` (`d=4.07, p=8.06e-4`); `AAAAA-AAAAB = -4.20 Hz` (`d=-2.61, p=0.0043`) | Frozen `C_canon` | **PASS** |
+| **Fig. 7 Omission + NMDA** (`n=5`) | `PB` rate `d=3.20, p=0.0020`, `PB` AMPA `d=3.33, p=0.0017`, `DB` `-12.33 Hz` (`d=-8.63`); expr `98.7%`, learn `-71.6%` | Calibrated prior parameter (`w_mp_readout_scale=2.0`) | **PASS** |
+| **Fig. 8 Duration** (`n=5`) | `200 ms` omit `d=3.68, p=0.0012`; Reg>Irreg `d=2.69, p=0.0038`; `150 ms` `DB` `20.51` vs `18.99 Hz` (`d=0.95, p=0.101`) | Frozen `C_canon` | **PARTIAL** |
+| **Fig. 9 Paired tones** (`n=5`) | `AA > AB` (`15.68` vs `13.44 Hz`, `+2.24 Hz, d=1.35, p=0.0389`), `BA ≈ BB` (`p=0.283`) | Calibrated prior parameter (`w_mp_readout_scale=2.0`) | **PASS** |
+| **`L0` Literal printed** | `P_NMDA_peak = 0.970 < Th_Ca = 2.5`, `W_MA->PB_peak = 0.0` | Literal source equations | **Preserved FAIL** |

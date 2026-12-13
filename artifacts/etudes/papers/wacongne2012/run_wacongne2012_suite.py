@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 from dataclasses import asdict
@@ -25,6 +26,7 @@ from artifacts.etudes.papers.wacongne2012.wacongne2012_api import (
     WacongneConfig,
     run_ablations_study,
     run_c2_weber_delay_line_control,
+    run_canonical_single_config_audit,
     run_diag1_scaling_identifiability,
     run_diag2_physiological_mg_qualification,
     run_diag3_delay_line_secondary_peak,
@@ -710,11 +712,36 @@ def run_lineages_only() -> None:
     print(f"Completed lineage investigation in {res['elapsed_s']:.1f}s; receipts={out_path.stat().st_size} bytes", flush=True)
 
 
+def run_canonical_only() -> None:
+    t0 = time.perf_counter()
+    cfg = WacongneConfig(dt_ms=0.5)
+    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    res = run_canonical_single_config_audit(cfg)
+    res["elapsed_s"] = float(time.perf_counter() - t0)
+    try:
+        res["baseline_sha"] = subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True
+        ).strip()
+        res["dirty_working_tree"] = bool(
+            subprocess.check_output(
+                ["git", "-C", str(ROOT), "status", "--porcelain"], text=True
+            ).strip()
+        )
+    except Exception:
+        res["baseline_sha"] = "unknown"
+        res["dirty_working_tree"] = True
+    out_path = out_dir / "wacongne2012_canonical_single_config.json"
+    out_path.write_text(json.dumps(res, separators=(",", ":")), encoding="utf-8")
+    print(f"Completed canonical single-config audit in {res['elapsed_s']:.1f}s; receipts={out_path.stat().st_size} bytes", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--diagnostics-only", action="store_true")
     parser.add_argument("--full-1to1", action="store_true")
     parser.add_argument("--lineages", action="store_true")
+    parser.add_argument("--canonical", action="store_true")
     args = parser.parse_args()
     if args.diagnostics_only:
         run_diagnostics_only()
@@ -722,5 +749,7 @@ if __name__ == "__main__":
         run_full_1to1_only()
     elif args.lineages:
         run_lineages_only()
+    elif args.canonical:
+        run_canonical_only()
     else:
         main()

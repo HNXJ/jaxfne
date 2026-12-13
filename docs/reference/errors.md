@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2846 raise sites in 129 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2854 raise sites in 129 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2315,6 +2315,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `SubsystemNode.name must be non-empty` |
 | `ValueError` | `SubsystemNode {...} dt_ms must be > 0, got {...}` |
+| `ValueError` | `SubsystemNode {...} output_reducers[{...}]={...} must be one of {...}` |
 | `ValueError` | `CouplingEdge delay_steps must be >= 0, got {...}` |
 | `ValueError` | `dt_macro_ms must be > 0, got {...}` |
 | `ValueError` | `Duplicate SubsystemNode name {...}` |
@@ -2325,6 +2326,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Edge {...}.{...} units_src={...} disagrees with node output_units={...}` |
 | `ValueError` | `Edge {...}.{...} units_dst={...} disagrees with node input_units={...}` |
 | `ValueError` | `Unit mismatch on edge {...}.{...} ({...}) -> {...}.{...} ({...}); apply explicit unit conversion` |
+| `ValueError` | `Zero-delay self-loop on node {...} is algebraically ill-posed; use delay_steps >= 1` |
+| `ValueError` | `Zero-delay coupling cycle detected; at least one edge in every cycle must have delay_steps >= 1` |
 
 **`jaxfne/multiscale/mechanisms.py`**
 
@@ -2335,6 +2338,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `CustomPopulationSpec.name must be non-empty` |
 | `ValueError` | `spike_mode must be one of {...}, got {...}` |
 | `ValueError` | `spike_mode must be one of {...}, got {...}` |
+| `ValueError` | `integrator must be one of {...}, got {...}` |
 | `ValueError` | `Membrane capacitances must be positive` |
 | `ValueError` | `area_cm2 must be positive` |
 
@@ -2344,6 +2348,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `z_dend_m and z_soma_m must be distinct for a non-degenerate dipole` |
 | `ValueError` | `idx_soma and idx_dend must be distinct valid bin indices` |
+| `ValueError` | `column_area_m2 must be > 0, got {...}` |
+| `ValueError` | `dt_s must be > 0, got {...}` |
+| `ValueError` | `f_hi_hz ({...}) must be >= f_lo_hz ({...})` |
+| `ValueError` | `signal must have at least 2 samples, got {...}` |
 | `ValueError` | `dipole_moment_scale_Am_per_mV must be finite and > 0, got {...}` |
 | `ValueError` | `orientation_vec must be finite with positive norm` |
 | `ValueError` | `dipoles_Am and source_classes must have matching length` |

@@ -308,5 +308,53 @@ M2 Fig.9 (2.0x readout) AA-AB D_rate = 7.36 Hz, d = 4.03 p = 0.00084
 </div>
 </div>
 </div>
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=sec6-canon-md"><div class="inner_cell">
+<div class="text_cell_render border-box-sizing rendered_html">
+<h2 id="6.-Single-Frozen-Canonical-Configuration-Audit-(C_canon_B_ca35_inst)">6. Single Frozen Canonical Configuration Audit (<code>C_canon_B_ca35_inst</code>)<a class="anchor-link" href="#6.-Single-Frozen-Canonical-Configuration-Audit-(C_canon_B_ca35_inst)">¶</a></h2><p>From <code>wacongne2012_canonical_single_config.json</code> (<code>N_TOTAL = 1,320</code>, <code>w_M_chain = 4.5</code>, <code>ca_scale = 3.5</code>, <code>ca_tau_ms = 0.0</code>, <code>w_mp_readout_scale = 2.0</code>, <code>n=5</code> seeds, no per-paradigm retuning at evaluation; literal <code>L0</code> failure preserved):</p>
+<ul>
+<li><strong>Provenance:</strong> Executed on <code>_temp_v0515_revise</code> over <code>82e7644f</code>; inherits <code>w_M_chain=4.5</code> and <code>w_mp_readout_scale=2.0</code> from prior diagnostics; 3-seed pilot overlapped seeds <code>0..2</code> on Figs. 2 and 7 (Figs. 2, 7, 9 tagged <code>calibrated/pilot-overlapping</code>; Figs. 3, 4, 5, 6, 8 <code>out-of-pilot evaluation</code>).</li>
+<li><strong>Full PASS (6/8):</strong> Fig. 3 delay line, Fig. 2 oddball (<code>10%</code> <code>D</code> <code>d=6.71</code>), Fig. 4 learned weight (<code>0.155</code> at stage <code>179</code>), Fig. 6 local-global (<code>d=4.07</code>), Fig. 7 omission (<code>AMPA d=3.33</code>), and Fig. 9 (<code>AA &gt; AB</code>, <code>+2.24 Hz, d=1.35, p=0.0389</code>).</li>
+<li><strong>Honest PARTIAL (2/8):</strong> Fig. 5 corrected even-index alternating (<code>P_A</code> NMDA <code>p=0.0382</code>, <code>D_A</code> rate <code>p=0.0513</code>) and Fig. 8 duration (<code>200 ms</code> omit <code>d=3.68</code>, Reg&gt;Irreg <code>d=2.69</code>, <code>150 ms</code> <code>DB</code> <code>d=0.95, p=0.101</code>).</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=sec6-canon-code">
+<div class="input">
+<div class="inner_cell">
+<div class="input_area">
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">canon_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'wacongne2012_canonical_single_config.json'</span><span class="p">)</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">canon_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="n">canon_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'artifacts/etudes/papers/wacongne2012/results/wacongne2012_canonical_single_config.json'</span><span class="p">)</span>
+<span class="n">canon</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">canon_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s1">'utf-8'</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'Chosen config:'</span><span class="p">,</span> <span class="n">canon</span><span class="p">[</span><span class="s1">'chosen_label'</span><span class="p">],</span> <span class="s1">'| base SHA:'</span><span class="p">,</span> <span class="n">canon</span><span class="p">[</span><span class="s1">'baseline_sha'</span><span class="p">][:</span><span class="mi">8</span><span class="p">],</span> <span class="s1">'| dirty:'</span><span class="p">,</span> <span class="n">canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'dirty_working_tree'</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'Fig.3 g392 latency:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig3_delay_line'</span><span class="p">][</span><span class="s1">'stage_latency_stats'</span><span class="p">][</span><span class="s1">'g392'</span><span class="p">][</span><span class="s1">'mean_ms'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span> <span class="s1">'ms'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'Fig.2 10% D rate d:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig2_4_oddball'</span><span class="p">][</span><span class="s1">'by_prob'</span><span class="p">][</span><span class="s1">'10pct'</span><span class="p">][</span><span class="s1">'stats_D_rate'</span><span class="p">][</span><span class="s1">'cohens_d'</span><span class="p">],</span> <span class="mi">2</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'Fig.6 local d:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig6_local_global'</span><span class="p">][</span><span class="s1">'stats_local_blindness_DB_t5_vs_DA_t24'</span><span class="p">][</span><span class="s1">'cohens_d'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+      <span class="s1">'| global d:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig6_local_global'</span><span class="p">][</span><span class="s1">'stats_global_dev_DA_t5_vs_std_DB_t5'</span><span class="p">][</span><span class="s1">'cohens_d'</span><span class="p">],</span> <span class="mi">2</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'Fig.7 PB AMPA d:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig7_omission'</span><span class="p">][</span><span class="s1">'stats_PB_ampa'</span><span class="p">][</span><span class="s1">'cohens_d'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+      <span class="s1">'| expr retained:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig7_omission'</span><span class="p">][</span><span class="s1">'expr_nmda_PB_ampa_retained_frac'</span><span class="p">],</span> <span class="mi">3</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'Fig.9 AA-AB D_rate:'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig9_paired_tones'</span><span class="p">][</span><span class="s1">'stats_AA_vs_AB_D_rate'</span><span class="p">][</span><span class="s1">'mean_diff'</span><span class="p">],</span> <span class="mi">2</span><span class="p">),</span>
+      <span class="s1">'Hz, p ='</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">canon</span><span class="p">[</span><span class="s1">'fig9_paired_tones'</span><span class="p">][</span><span class="s1">'stats_AA_vs_AB_D_rate'</span><span class="p">][</span><span class="s1">'p_value'</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+</div>
+<div class="output_wrapper">
+<div class="output">
+<div class="output_area">
+<div class="output_subarea output_stream output_stdout output_text">
+<pre>Chosen config: C_canon_B_ca35_inst | base SHA: 82e7644f | dirty: True
+Fig.3 g392 latency: 449.5 ms
+Fig.2 10% D rate d: 6.71
+Fig.6 local d: 4.07 | global d: -2.61
+Fig.7 PB AMPA d: 3.33 | expr retained: 0.987
+Fig.9 AA-AB D_rate: 2.24 Hz, p = 0.0389
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
 
 </body></html>

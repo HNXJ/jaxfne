@@ -142,8 +142,8 @@ def test_hazard2_multirate_refinement_and_ratio_rejection():
             input_units={"ff": "mV"},
         )
         edges = [
-            jms.CouplingEdge("fast", "slow", "x", "ff", lambda x, p: x, units_src="mV", units_dst="mV"),
-            jms.CouplingEdge("slow", "fast", "y", "fb", lambda x, p: x, units_src="mV", units_dst="mV"),
+            jms.CouplingEdge("fast", "slow", "x", "ff", lambda x, p: x, delay_steps=1, units_src="mV", units_dst="mV"),
+            jms.CouplingEdge("slow", "fast", "y", "fb", lambda x, p: x, delay_steps=1, units_src="mV", units_dst="mV"),
         ]
         st_end, _ = jms.simulate_coupled_system([fast, slow], edges, {}, {}, n_macro, dt_macro_ms)
         return float(st_end["fast"])
@@ -187,7 +187,10 @@ def test_hazard4_conduction_delays_and_delayed_feedback_ad():
     jax.config.update("jax_enable_x64", True)
     src = jms.SubsystemNode(
         "src",
-        lambda s, i, d, p: (i.get("u", jnp.array(0.0)) + 0.1 * i.get("fb", jnp.array(0.0)), {"o": s}),
+        lambda s, i, d, p: (
+            (i.get("u", jnp.array(0.0)) + 0.1 * i.get("fb", jnp.array(0.0))),
+            {"o": i.get("u", jnp.array(0.0)) + 0.1 * i.get("fb", jnp.array(0.0))},
+        ),
         dt_ms=1.0,
         init_state=jnp.array(0.0, dtype=jnp.float64),
         output_units={"o": "arb"},
@@ -195,7 +198,10 @@ def test_hazard4_conduction_delays_and_delayed_feedback_ad():
     )
     dst = jms.SubsystemNode(
         "dst",
-        lambda s, i, d, p: (0.5 * s + i.get("in", jnp.array(0.0)), {"y": s}),
+        lambda s, i, d, p: (
+            0.5 * s + i.get("in", jnp.array(0.0)),
+            {"y": 0.5 * s + i.get("in", jnp.array(0.0))},
+        ),
         dt_ms=1.0,
         init_state=jnp.array(0.0, dtype=jnp.float64),
         output_units={"y": "arb"},
@@ -204,12 +210,28 @@ def test_hazard4_conduction_delays_and_delayed_feedback_ad():
     u_imp = jnp.zeros((25,), dtype=jnp.float64).at[1].set(1.0)
 
     peaks = []
-    for d_steps in (0, 5, 12):
+    src_peaks = []
+    for d_steps in (0, 1, 5, 12):
         e_ff = jms.CouplingEdge("src", "dst", "o", "in", lambda x, p: x, delay_steps=d_steps, units_src="arb", units_dst="arb")
         _, h = jms.simulate_coupled_system([src, dst], [e_ff], {}, {"src": {"u": u_imp}}, 25, 1.0)
+        src_peaks.append(int(jnp.argmax(h["src"]["o"])))
         peaks.append(int(jnp.argmax(h["dst"]["y"])))
-    assert peaks[1] - peaks[0] == 5
-    assert peaks[2] - peaks[0] == 12
+    for d_steps, sp, dp in zip((0, 1, 5, 12), src_peaks, peaks):
+        assert dp - sp == d_steps, f"expected lag {d_steps}, got {dp - sp}"
+
+    # Zero-delay cycle must raise ValueError loudly
+    with pytest.raises(ValueError, match="Zero-delay coupling cycle"):
+        jms.simulate_coupled_system(
+            [src, dst],
+            [
+                jms.CouplingEdge("src", "dst", "o", "in", lambda x, p: x, delay_steps=0, units_src="arb", units_dst="arb"),
+                jms.CouplingEdge("dst", "src", "y", "fb", lambda x, p: x, delay_steps=0, units_src="arb", units_dst="arb"),
+            ],
+            {},
+            {"src": {"u": u_imp}},
+            10,
+            1.0,
+        )
 
     # Bidirectional delayed loop AD vs central FD
     def _loss(w_fb: jax.Array) -> jax.Array:
@@ -432,3 +454,195 @@ def test_hstate_pkpd_and_macro_bridge_unification():
     )
     assert np.all(np.isfinite(out_fb["V_s_mV"]))
     assert float(np.max(np.abs(out_fb["V_s_mV"] - out_nofb["V_s_mV"]))) > 1e-3
+
+
+def test_exponential_midpoint_and_upward_spike_convergence():
+    """Verify O(dt^2) exponential_midpoint, upward-crossing spike_event invariance, and kinetic synapse."""
+    jax.config.update("jax_enable_x64", True)
+    na, k = _make_hh_like_channels()
+
+    # 1. Analytical passive RC relaxation oracle for 1-comp exponential_midpoint
+    init_p, step_p = jms.build_conductance_cell_step(
+        (), c_m_uF_cm2=1.0, g_leak_mS_cm2=0.2, e_leak_mV=-65.0, integrator="exponential_midpoint"
+    )
+    st0 = init_p(jnp.array(-50.0, dtype=jnp.float64), {})
+    st_n, _ = step_p(st0, {"i_ext_uA_cm2": jnp.array(0.0, dtype=jnp.float64)}, 2.5, {})
+    v_exact = -65.0 + (-50.0 + 65.0) * np.exp(-2.5 * 0.2 / 1.0)
+    # 1b. Active-HH Richardson convergence order test (exp-Euler gates): error ratio over dt/2 must be >= 3.5 (2nd order)
+    na_exp = jms.ChannelSpec(
+        name="na_exp",
+        n_gates=1,
+        e_rev_mV=50.0,
+        init_gates=lambda v, p: jnp.full(v.shape + (1,), 0.05, dtype=v.dtype),
+        step_gates=lambda g, v, dt, p: (
+            jax.nn.sigmoid((v + 35.0) / 5.0)[..., None]
+            + (g - jax.nn.sigmoid((v + 35.0) / 5.0)[..., None]) * jnp.exp(-dt / 0.5)
+        ),
+        conductance=lambda g, v, p: p["g_bar"] * (g[..., 0] ** 2),
+    )
+    k_exp = jms.ChannelSpec(
+        name="k_exp",
+        n_gates=1,
+        e_rev_mV=-77.0,
+        init_gates=lambda v, p: jnp.full(v.shape + (1,), 0.3, dtype=v.dtype),
+        step_gates=lambda g, v, dt, p: (
+            jax.nn.sigmoid((v + 40.0) / 8.0)[..., None]
+            + (g - jax.nn.sigmoid((v + 40.0) / 8.0)[..., None]) * jnp.exp(-dt / 2.5)
+        ),
+        conductance=lambda g, v, p: p["g_bar"] * (g[..., 0] ** 2),
+    )
+    init_hh, step_hh = jms.build_conductance_cell_step(
+        (na_exp, k_exp), g_axial_mS_cm2=0.0, spike_thresh_mV=-20.0, integrator="exponential_midpoint"
+    )
+    p_hh = {"na_exp": {"g_bar": 30.0}, "k_exp": {"g_bar": 10.0}}
+
+    def _run_hh_end(dt_val: float) -> float:
+        n_steps = int(round(2.0 / dt_val))
+        st = init_hh(jnp.array(-65.0, dtype=jnp.float64), p_hh)
+
+        def _b(s, _):
+            sn, _ = step_hh(s, {"i_ext_uA_cm2": jnp.array(12.0, dtype=jnp.float64)}, dt_val, p_hh)
+            return sn, None
+
+        st_f, _ = jax.lax.scan(_b, st, None, length=n_steps)
+        return float(st_f["v_soma_mV"])
+
+    v_ref = _run_hh_end(0.0015625)
+    e1 = abs(_run_hh_end(0.1) - v_ref)
+    e2 = abs(_run_hh_end(0.05) - v_ref)
+    e3 = abs(_run_hh_end(0.025) - v_ref)
+    assert e1 / e2 >= 3.5, f"expected >= 3.5 (2nd order) for 0.1->0.05 ms, got {e1 / e2:.3f} (e1={e1}, e2={e2})"
+    assert e2 / e3 >= 3.5, f"expected >= 3.5 (2nd order) for 0.05->0.025 ms, got {e2 / e3:.3f} (e2={e2}, e3={e3})"
+
+    # 2. Upward-crossing spike_event count converges (fires once per AP regardless of dt)
+    init_sp, step_sp = jms.build_conductance_cell_step(
+        (na, k), g_axial_mS_cm2=0.5, spike_thresh_mV=-20.0, spike_mode="hard", integrator="exponential_midpoint"
+    )
+    counts = []
+    for dt in (0.2, 0.1, 0.05, 0.025):
+        n_steps = int(round(100.0 / dt))
+        st = init_sp(jnp.array(-65.0, dtype=jnp.float64), {})
+        p = {"na": {"g_bar": 30.0}, "k": {"g_bar": 10.0}}
+
+        def _body(s, _):
+            sn, ob = step_sp(s, {"i_ext_uA_cm2": jnp.array(8.0, dtype=jnp.float64)}, dt, p)
+            return sn, ob["spike_event"]
+
+        _, evts = jax.lax.scan(_body, st, None, length=n_steps)
+        counts.append(float(jnp.sum(evts)))
+    assert all(c >= 1.0 for c in counts)
+    assert max(counts[-3:]) - min(counts[-3:]) <= 1.0, f"spike counts drifted under refinement: {counts}"
+
+    # 3. Analytical exponential-Euler kinetic synapse convergence
+    s0 = jnp.array(0.0, dtype=jnp.float64)
+    v_const = jnp.array(20.0, dtype=jnp.float64)
+    alpha, beta, T_ms = 1.0, 0.25, 4.0
+    t_rel = float(jax.nn.sigmoid((v_const - 0.0) / 5.0))
+    rate = alpha * t_rel + beta
+    s_exact = (alpha * t_rel / rate) * (1.0 - np.exp(-rate * T_ms))
+    s_cur = s0
+    for _ in range(int(round(T_ms / 0.1))):
+        s_cur = jms.step_kinetic_synapse(s_cur, v_const, 0.1, alpha, beta)
+    assert abs(float(s_cur) - s_exact) < 1e-13
+
+
+def test_parseval_psd_and_volumetric_si_csd():
+    """Verify exact Parseval identity, dt/N-invariance of bandpower, and SI Volts CSD."""
+    jax.config.update("jax_enable_x64", True)
+    amp = 2.5
+    f0 = 10.0
+    for dt_s, dur_s in ((0.002, 2.0), (0.001, 2.0), (0.002, 4.0)):
+        n = int(round(dur_s / dt_s))
+        t = np.arange(n, dtype=np.float64) * dt_s
+        x = amp * np.cos(2.0 * np.pi * f0 * t)
+        res = jms.onesided_psd_and_bandpower(x, dt_s=dt_s, f_lo_hz=8.0, f_hi_hz=14.0)
+        assert float(res["parseval_rel_err"]) < 1e-13
+        assert abs(float(res["total_power"]) - 0.5 * amp**2) < 1e-12
+        assert abs(float(res["band_power"]) - 0.5 * amp**2) < 1e-12
+
+    i_ax = jnp.ones((5,), dtype=jnp.float64) * 2.0
+    phi_v, field_vm, info = jms.laminar_csd_from_dipole(
+        i_ax, dz_bin_m=1e-4, n_bins=21, idx_soma=5, idx_dend=15, sigma_S_m=0.3, column_area_m2=1e-6
+    )
+    assert info["units"] == "V"
+    assert info["csd_units"] == "A/m^3"
+    # Analytical 1D Neumann drop: dV = I * L / (sigma * A)
+    expected_dv = (2.0 * 1e-9) * (10 * 1e-4) / (0.3 * 1e-6)
+    actual_dv = float(phi_v[0, 15] - phi_v[0, 5])
+    assert abs(actual_dv - expected_dv) / expected_dv < 1e-6
+
+
+def test_hstate_to_subsystem_equivalence():
+    """Verify hdp_rule_to_subsystem_node matches direct H-State pkpd_modulation step identically."""
+    jax.config.update("jax_enable_x64", True)
+    import jaxfne.hdp_rules_pkpd  # noqa: F401
+    from jaxfne.hdp_rule import HDPRuleContext, get_hdp_rule
+
+    node = jms.hdp_rule_to_subsystem_node(
+        "pkpd_hstate",
+        "pkpd_modulation",
+        dt_ms=2.0,
+        init_w=jnp.array([3.0], dtype=jnp.float64),
+        exc_mask=jnp.array([False]),
+        output_units={"ce": "ug/mL", "occ": "dimensionless", "w_mean": "nS"},
+        input_units={"infusion_rate": "mg/s"},
+    )
+    inf_arr = jnp.ones((25,), dtype=jnp.float64) * 3.0
+    params = {"pkpd_hstate": {"k_e0_per_s": 0.5, "ec50": 1.0, "gain_w": 1.5}}
+    st_end, hist = jms.simulate_coupled_system([node], [], params, {"pkpd_hstate": {"infusion_rate": inf_arr}}, 25, 2.0)
+
+    desc, rule_step = get_hdp_rule("pkpd_modulation")
+    aux = jnp.zeros((6,), dtype=jnp.float64)
+    w = jnp.array([3.0], dtype=jnp.float64)
+    merged_p = dict(desc.default_params)
+    merged_p.update({"k_e0_per_s": 0.5, "ec50": 1.0, "gain_w": 1.5, "infusion_rate": jnp.array(3.0, dtype=jnp.float64)})
+    for _ in range(25):
+        ctx = HDPRuleContext(
+            H=jnp.ones((1,), dtype=jnp.float64),
+            aux=aux,
+            v=jnp.zeros((1,), dtype=jnp.float64),
+            u=jnp.zeros((1,), dtype=jnp.float64),
+            spikes=jnp.zeros((1,), dtype=jnp.float64),
+            prev_spikes=jnp.zeros((1,), dtype=jnp.float64),
+            syn_state=jnp.zeros((1,), dtype=jnp.float64),
+            w=w,
+            pre=jnp.array([0], dtype=jnp.int32),
+            post=jnp.array([0], dtype=jnp.int32),
+            exc_mask=jnp.array([False]),
+            dt=jnp.array(2.0, dtype=jnp.float64),
+            n_neurons=1,
+            rule_params=merged_p,
+            key=jax.random.PRNGKey(0),
+            dt_ms=2.0,
+        )
+        upd = rule_step(ctx)
+        aux = aux + upd.j_aux
+        w = w + upd.j_theta["edge_weight"]
+
+    np.testing.assert_allclose(float(hist["pkpd_hstate"]["w_mean"][-1]), float(w[0]), rtol=1e-13, atol=1e-15)
+    np.testing.assert_allclose(float(st_end["pkpd_hstate"]["aux"][3]), float(aux[3]), rtol=1e-13, atol=1e-15)
+
+    # Also verify register_macro_bridge_rule lifted via hdp_rule_to_subsystem_node matches direct macro step & exact delay lag
+    from jaxfne.hdp_rule import is_registered_hdp_rule
+    from jaxfne.hdp_rules_multiscale import register_macro_bridge_rule
+
+    bridge_name = "test_macro_bridge_equiv_v0515"
+    if not is_registered_hdp_rule(bridge_name):
+        spec_m = jms.CustomPopulationSpec(
+            name="test_macro_equiv",
+            init_fn=lambda p: jnp.zeros((1,), dtype=jnp.float64),
+            step_fn=lambda st, inp, dt_ms, p: (
+                0.5 * st + inp["micro_rate_hz"],
+                {"feedback": 0.5 * st[0] + inp["micro_rate_hz"]},
+            ),
+        )
+        register_macro_bridge_rule(
+            bridge_name, spec_m, n_macro_state=1, delay_steps=2, macro_stride=1, output_key="feedback"
+        )
+    m_node = jms.hdp_rule_to_subsystem_node("mb", bridge_name, dt_ms=1.0, n_neurons=1)
+    spk_imp = jnp.zeros((8, 1), dtype=jnp.float64).at[1, 0].set(1.0)
+    _, h_mb = jms.simulate_coupled_system(
+        [m_node], [], {"mb": {"w_fb": 1.0}}, {"mb": {"spikes": spk_imp}}, 8, 1.0, strict_units=False
+    )
+    # Impulse at step 1 -> stored in ring at macro_idx=1, read at macro_idx=1+2=3 -> drive_bias_mean peaks at step 3
+    assert int(jnp.argmax(h_mb["mb"]["drive_bias_mean"])) == 3

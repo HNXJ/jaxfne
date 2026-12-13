@@ -7,12 +7,13 @@ Provides four composable, model-agnostic building blocks:
 4. Conserved physical-dipole and typed proxy-dipole field observation (:mod:`.observation`)
 """
 
-from .coupling import CouplingEdge, SubsystemNode, simulate_coupled_system
-from .mechanisms import ChannelSpec, CustomPopulationSpec, build_conductance_cell_step
+from .coupling import CouplingEdge, SubsystemNode, hdp_rule_to_subsystem_node, simulate_coupled_system
+from .mechanisms import ChannelSpec, CustomPopulationSpec, build_conductance_cell_step, step_kinetic_synapse
 from .observation import (
     combine_multiscale_eeg,
     conserved_dipole_sources,
     laminar_csd_from_dipole,
+    onesided_psd_and_bandpower,
     population_dipole_from_psp,
 )
 from .pkpd import (
@@ -28,6 +29,7 @@ __all__ = [
     "ChannelSpec",
     "CustomPopulationSpec",
     "build_conductance_cell_step",
+    "step_kinetic_synapse",
     "CompartmentPKParams",
     "validate_pk_params",
     "step_compartment_pk",
@@ -37,8 +39,10 @@ __all__ = [
     "SubsystemNode",
     "CouplingEdge",
     "simulate_coupled_system",
+    "hdp_rule_to_subsystem_node",
     "conserved_dipole_sources",
     "laminar_csd_from_dipole",
+    "onesided_psd_and_bandpower",
     "population_dipole_from_psp",
     "combine_multiscale_eeg",
 ]

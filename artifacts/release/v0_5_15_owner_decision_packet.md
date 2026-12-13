@@ -3,7 +3,7 @@
 - **Date:** 2026-12-13 (updated from 2026-12-11 `F-01`–`F-07` baseline)
 - **Branch:** `dev` (integrated from `_temp_v0515_jason_packet`, superseding `_temp_f01_f07_revision`)
 - **Baseline (`v0.5.14` / Referee Baseline):** `12ebf2dc008a282716b0d49d0f997dfdb8eabd0f` (preserved in `artifacts/release/v0_5_14_release_receipt.json` and `/mnt/f/warehouse/jaxfne/referee_verification_12ebf2dc/`)
-- **Qualified Code/Docs/Manuscript SHA:** `c5f7f891f7a5ae7123ed759eb4d559745b144363` (full v0.5.15 G1+G2+Jason meeting packet; extends `1efa7ab262eb0d4c7a823c078831099a1164144a`)
+- **Qualified Code/Docs/Manuscript SHA:** `RC_SHA_PENDING` (full v0.5.15 G1+G2+Jason meeting packet + `REVISE` closure over `82e7644f`)
 - **Package Version (`pyproject.toml`):** `0.5.15`
 - **Target Release:** `v0.5.15` (patch release; **Stage B tag / `main` / PyPI remain HELD for owner authorization**)
 - **Preprint:** *"JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation"* (`paper/source_to_field/{main,supplement}.pdf`, arXiv upload & 100/100 declaration remain HELD separately for owner decision; private-review PDFs prepared externally)
@@ -14,9 +14,9 @@
 
 | Gate / Check | Environment | Result | Details |
 |---|---|---|---|
-| `scripts/run_test_gate.py broad --no-stamp` (`c5f7f891`) | CPU (`JAX_PLATFORMS=cpu`, Python 3.14.4) | **PASS** (`rc=0`) | Main pytest: `9,131 passed, 55 skipped, 0 failed` (`997.73s` / `16m37s`) |
+| `scripts/run_test_gate.py broad --no-stamp` (`RC_SHA_PENDING`) | CPU (`JAX_PLATFORMS=cpu`, Python 3.14.4) | **PENDING** | `BROAD_COUNTS_PENDING` |
 | Etudes 12 paper lanes (inside `broad` at `c5f7f891`) | CPU (`JAX_PLATFORMS=cpu`) | **PASS** (`12/12`) | `brunel2000` (25), `caminos` (300), `gsdr2026` (15), `jansenrit1995` (19), `lee2025` (7), `mazzoni2015` (10), `mejias2016` (15), `pcl` (89, 14 skipped), `potjans2014` (36), `qlearning` (9), `vogels2011` (35), `wacongne2012` (10) — subtotal `570 passed, 14 skipped, 0 failed` |
-| Targeted GPU multiscale & Wacongne suite (`test_public_surface_contract_v0413.py`, `test_hstate_public_api_extensions.py`, `test_multiscale.py`, `test_propofol_flagship.py`, `test_export_dashboard_notebook.py`, `test_wacongne2012_api.py`) | NVIDIA RTX A4000 (`jax 0.10.2` CUDA 12) | **PASS** (`42 passed in 247.84s`, `0 failed`) | `PUBLIC_EXPORTS == 209`, propofol qualification (`propofol_multiscale_qualification.json`), Wacongne `L0/L1a-c/M1/M2` lineages, dashboard HTMLs |
+| Targeted GPU multiscale & Wacongne suite (`test_public_surface_contract_v0413.py`, `test_hstate_public_api_extensions.py`, `test_unseen_public_api_model.py`, `test_multiscale.py`, `test_propofol_flagship.py`, `test_export_dashboard_notebook.py`, `test_wacongne2012_api.py`) | NVIDIA RTX A4000 (`jax 0.10.2` CUDA 12) | **PENDING** | `GPU_COUNTS_PENDING` |
 | `scripts/run_test_gate.py report` + dashboard + `mkdocs --strict` + wheel/twine/smoke (`c5f7f891`) | Isolated shared clone + fresh venv (CPU) | **PASS** (`rc=0`) | `record-integrity` `304/304 pinned, 0 violations`, dashboard data/figures/replications fresh, `mkdocs build --strict` PASS, `python -m build` + `twine check` PASSED, wheel smoke `examples/hstate_public_api_extensions.py` PASS |
 | Researcher-facing summary & Jason meeting packet | `artifacts/release/jaxfne-0-5-15-full.md` + `/mnt/d/cowork/jason_meeting_packet/` | **PASS** | Standalone release summary, `propofol_multiscale_demo.{ipynb,html}`, `hstate_public_api_extensions.py`, `fig13_multiscale_propofol.pdf`, `propofol_multiscale_qualification.json`, `JaxFNE_{Main,Supplement}.pdf` |
 | `scripts/run_test_gate.py examples` | CPU (`JAX_PLATFORMS=cpu`) | **PASS** (`rc=0`) | All release examples passed |

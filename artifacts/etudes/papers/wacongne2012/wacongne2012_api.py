@@ -9,7 +9,7 @@ Reference:
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 import jax
@@ -2145,4 +2145,71 @@ def run_lineage_investigation(cfg: WacongneConfig) -> dict[str, Any]:
         "M2_fig9_resolution": m2_rows,
         "M2_best_readout_scale": best_scale,
         "M2_fig7_at_best_scale": m2_fig7_check,
+    }
+
+
+def run_canonical_single_config_audit(cfg: WacongneConfig) -> dict[str, Any]:
+    """Evaluate ONE single frozen canonical configuration across ALL 8 paradigms (Figs. 2-9).
+
+    First pilots C_canon_A (ca_scale=1.0, ca_tau_ms=20.0) vs C_canon_B (ca_scale=3.5, ca_tau_ms=0.0)
+    at w_M_chain=4.5, w_mp_readout_scale=2.0, selects ONE frozen config, and runs Figs. 2-9 (n=5)
+    with zero per-paradigm retuning.
+    """
+    c_a = replace(cfg, w_M_chain=4.5, ca_scale=1.0, ca_tau_ms=20.0, w_mp_readout_scale=2.0)
+    c_b = replace(cfg, w_M_chain=4.5, ca_scale=3.5, ca_tau_ms=0.0, w_mp_readout_scale=2.0)
+
+    pilot: dict[str, Any] = {}
+    for label, c_cand in (("C_canon_A_ca1_tau20", c_a), ("C_canon_B_ca35_inst", c_b)):
+        f2_p = run_fig2_fig4_oddball_study(c_cand, n_seeds=3, n_tones=240)
+        f7_p = run_fig7_omission_study(c_cand, n_seeds=3, n_train_pairs=120, n_test_pairs=80, isi_ms=200.0, pair_soa_ms=550.0)
+        pilot[label] = {
+            "fig2_10pct_D_rate_d": f2_p["by_prob"]["10pct"]["stats_D_rate"]["cohens_d"],
+            "fig2_10pct_P_nmda_d": f2_p["by_prob"]["10pct"]["stats_P_nmda"]["cohens_d"],
+            "fig7_PB_ampa_d": f7_p["stats_PB_ampa"]["cohens_d"],
+            "fig7_PB_ampa_p": f7_p["stats_PB_ampa"]["p_value"],
+        }
+        print(f"[Canonical Pilot] {label}: {pilot[label]}", flush=True)
+
+    # Prefer C_canon_A if Fig. 2 & Fig. 7 both hold (eliminates ca_scale > 1), else C_canon_B
+    a_ok = pilot["C_canon_A_ca1_tau20"]["fig2_10pct_D_rate_d"] > 1.0 and pilot["C_canon_A_ca1_tau20"]["fig7_PB_ampa_d"] > 1.0
+    chosen_label = "C_canon_A_ca1_tau20" if a_ok else "C_canon_B_ca35_inst"
+    c_canon = c_a if a_ok else c_b
+    print(f"[Canonical] Selected frozen C_canon={chosen_label}", flush=True)
+
+    f3 = run_c2_weber_delay_line_control(c_canon, n_trials=10)
+    f2_4 = run_fig2_fig4_oddball_study(c_canon, n_seeds=5, n_tones=2000)
+    f5 = run_fig5_alternating_study(c_canon, n_seeds=5, n_tones=1000, isi_ms=200.0)
+    f6 = run_fig6_local_global_study(c_canon, n_seeds=5)
+    f7 = run_fig7_omission_study(c_canon, n_seeds=5, n_train_pairs=300, n_test_pairs=150, isi_ms=200.0, pair_soa_ms=550.0)
+    f8 = run_fig8_duration_and_irregularity_study(c_canon, n_seeds=5)
+    f9 = run_fig9_prediction_vs_habituation_study(
+        c_canon, n_seeds=5, n_pairs=120, plasticity_on=False, pretrain_ab_pairs=1500, pretrain_inter_pair_ms=550.0
+    )
+
+    def _strip(d: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in d.items() if not k.startswith("traces")}
+
+    # Extract compact Fig. 4 weight-profile peaks at 10% oddball
+    w10 = f2_4["w_mp_by_prob"]["10pct"]
+    b_to_a = np.asarray(w10["B_to_A"])
+    a_to_a = np.asarray(w10["A_to_A"])
+
+    return {
+        "chosen_label": chosen_label,
+        "cfg_canon": asdict(c_canon),
+        "pilot": pilot,
+        "fig3_delay_line": f3,
+        "fig2_4_oddball": {
+            "by_prob": {str(k): _strip(v) for k, v in f2_4["by_prob"].items()},
+            "expr_nmda_oddball_reduction_frac": f2_4["expr_nmda_oddball_reduction_frac"],
+            "fig4_10pct_B_to_A_peak": float(np.max(b_to_a)),
+            "fig4_10pct_B_to_A_peak_stage": int(np.argmax(b_to_a)),
+            "fig4_10pct_A_to_A_peak": float(np.max(a_to_a)),
+            "fig4_10pct_A_to_A_peak_stage": int(np.argmax(a_to_a)),
+        },
+        "fig5_alternating": _strip(f5),
+        "fig6_local_global": _strip(f6),
+        "fig7_omission": _strip(f7),
+        "fig8_duration": _strip(f8),
+        "fig9_paired_tones": _strip(f9),
     }

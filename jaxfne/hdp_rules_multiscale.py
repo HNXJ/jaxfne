@@ -25,8 +25,10 @@ def register_macro_bridge_rule(
     """Register an H-State rule coupling spiking microcircuits bidirectionally to any ``CustomPopulationSpec``.
 
     At each biophysical step:
-    - Computes mean firing rate (Hz) across ``micro_mask`` neurons,
-    - Pushes the rate into a circular delay ring buffer of length ``delay_steps + 1``,
+    - Accumulates spikes across ``macro_stride`` micro-steps and computes mean firing rate
+      (Hz) across ``micro_mask`` neurons at each macro update,
+    - Pushes the rate into a circular delay ring buffer of length ``max(1, delay_steps)``
+      (indexed in macro strides, giving exact ``delay_steps * macro_stride * dt`` lag),
     - Advances ``macro_spec.step_fn`` every ``macro_stride`` steps (multirate),
     - Injects ``w_fb * obs[output_key]`` into ``drive_bias`` on ``target_mask`` neurons.
     """
@@ -37,11 +39,11 @@ def register_macro_bridge_rule(
     if macro_stride < 1:
         raise ValueError(f"macro_stride must be >= 1, got {macro_stride}")
     shape = (int(n_macro_state),) if macro_state_shape is None else tuple(macro_state_shape)
-    buf_len = int(delay_steps) + 1
+    buf_len = max(1, int(delay_steps))
     aux_coords = tuple(
         [f"m_{i}" for i in range(n_macro_state)]
         + [f"ring_{i}" for i in range(buf_len)]
-        + ["step_idx", "prev_bias"]
+        + ["step_idx", "prev_bias", "spike_accum"]
     )
 
     def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
@@ -60,36 +62,44 @@ def register_macro_bridge_rule(
             t_mask_arr = jnp.asarray(t_mask, dtype=dtype)
 
         n_m = jnp.maximum(jnp.sum(m_mask_arr), jnp.asarray(1.0, dtype=dtype))
-        rate_hz = jnp.sum(ctx.spikes * m_mask_arr) / (n_m * ctx.dt * jnp.asarray(1e-3, dtype=dtype))
+        step_spikes = jnp.sum(ctx.spikes * m_mask_arr)
 
         macro_flat = ctx.aux[:n_macro_state]
         ring = ctx.aux[n_macro_state : n_macro_state + buf_len]
         step_idx = jnp.round(ctx.aux[n_macro_state + buf_len]).astype(jnp.int32)
         prev_bias = ctx.aux[n_macro_state + buf_len + 1]
-
-        write_slot = step_idx % buf_len
-        ring_next = ring.at[write_slot].set(rate_hz)
-        read_slot = (step_idx - delay_steps) % buf_len
-        delayed_rate = jnp.where(delay_steps == 0, rate_hz, ring_next[read_slot])
+        spike_accum = ctx.aux[n_macro_state + buf_len + 2] + step_spikes
 
         macro_st = jnp.reshape(macro_flat, shape)
         macro_dt_ms = ctx.dt * jnp.asarray(float(macro_stride), dtype=dtype)
         macro_params: dict[str, Any] = p["macro_params"] or {}
 
-        def _do_macro(st: jax.Array) -> tuple[jax.Array, jax.Array]:
+        def _do_macro(args: tuple[jax.Array, jax.Array, jax.Array]):
+            st, r_buf, s_acc = args
+            rate_hz = s_acc / (n_m * macro_dt_ms * jnp.asarray(1e-3, dtype=dtype))
+            macro_idx = step_idx // macro_stride
+            slot = macro_idx % buf_len
+            delayed_rate = jnp.where(delay_steps == 0, rate_hz, r_buf[slot])
+            r_next = r_buf if delay_steps == 0 else r_buf.at[slot].set(rate_hz)
             st_n, obs = macro_spec.step_fn(st, {macro_input_key: delayed_rate}, macro_dt_ms, macro_params)
-            return jnp.reshape(st_n, (n_macro_state,)), jnp.asarray(obs[output_key], dtype=dtype)
-
-        def _hold_macro(st: jax.Array) -> tuple[jax.Array, jax.Array]:
-            # Re-evaluate observable without advancing state on off-stride steps
-            return jnp.reshape(st, (n_macro_state,)), prev_bias / jnp.where(
-                jnp.abs(jnp.asarray(p["w_fb"], dtype=dtype)) > 1e-12,
-                jnp.asarray(p["w_fb"], dtype=dtype),
-                jnp.asarray(1.0, dtype=dtype),
+            return (
+                jnp.reshape(st_n, (n_macro_state,)),
+                r_next,
+                jnp.asarray(obs[output_key], dtype=dtype),
+                jnp.asarray(0.0, dtype=dtype),
             )
 
-        macro_next_flat, fb_raw = jax.lax.cond(
-            (step_idx % macro_stride) == 0, _do_macro, _hold_macro, macro_st
+        def _hold_macro(args: tuple[jax.Array, jax.Array, jax.Array]):
+            st, r_buf, s_acc = args
+            w_val = jnp.asarray(p["w_fb"], dtype=dtype)
+            fb_prev = prev_bias / jnp.where(jnp.abs(w_val) > 1e-12, w_val, jnp.asarray(1.0, dtype=dtype))
+            return jnp.reshape(st, (n_macro_state,)), r_buf, fb_prev, s_acc
+
+        macro_next_flat, ring_next, fb_raw, accum_next = jax.lax.cond(
+            (step_idx % macro_stride) == 0,
+            _do_macro,
+            _hold_macro,
+            (macro_st, ring, spike_accum),
         )
         w_fb = jnp.asarray(p["w_fb"], dtype=dtype)
         target_bias = w_fb * fb_raw
@@ -99,7 +109,7 @@ def register_macro_bridge_rule(
             [
                 macro_next_flat,
                 ring_next,
-                jnp.asarray([(step_idx + 1).astype(dtype), target_bias], dtype=dtype),
+                jnp.asarray([(step_idx + 1).astype(dtype), target_bias, accum_next], dtype=dtype),
             ],
             axis=0,
         )

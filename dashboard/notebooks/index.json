@@ -21,11 +21,11 @@
   {
    "slug": "propofol-multiscale",
    "title": "Multiscale Propofol Modeling & Public-API Extensibility",
-   "paper": "Schnider (1998) + Ching (2010)-inspired TC-RE-PY + Jansen-Rit (1995)",
+   "paper": "Schnider (1998) + Ching (2010)-inspired 80-cell TC-RE-PY + Jansen-Rit (1995)",
    "html": "propofol-multiscale.html",
    "panels": 1,
-   "build_sha": "620564a9028943f2274139a4bbd1e74e00f316c8",
-   "data": "Public API (ChannelSpec, pkpd_modulation, register_macro_bridge_rule, strict_units=True, 4 controls)"
+   "build_sha": "82e7644f11138d612c79119a89379ad61d9f97c8",
+   "data": "Public API (ChannelSpec, exponential_midpoint, pkpd_modulation, hdp_rule_to_subsystem_node, 80-cell sparse + 16s induction)"
   },
   {
    "slug": "wacongne-2012",
@@ -33,8 +33,8 @@
    "paper": "Wacongne et al. (2012) J Neurosci 32:3665",
    "html": "wacongne-2012.html",
    "panels": 3,
-   "build_sha": "cd0de05464c33daff21185bcee10883ec3314625",
-   "data": "N_TOTAL=1320 (400E+100I), 2000-tone oddball, 1500-pair omission, distinct L0/L1/M1/M2 lineages"
+   "build_sha": "82e7644f11138d612c79119a89379ad61d9f97c8",
+   "data": "N_TOTAL=1320 (400E+100I), single frozen C_canon_B_ca35_inst (6/8 PASS, 2/8 PARTIAL) + L0/L1/M1/M2 lineages"
   }
  ]
 }

@@ -53,14 +53,27 @@ def laminar_csd_from_dipole(
     idx_soma: int,
     idx_dend: int,
     sigma_S_m: jax.Array | float = 0.3,
+    *,
+    column_area_m2: float | None = None,
 ) -> tuple[jax.Array, jax.Array, dict[str, Any]]:
-    """Deposit conserved ``(-I_ax, +I_ax)`` dipolar currents onto a 1D laminar grid and solve Poisson."""
+    """Deposit conserved ``(-I_ax, +I_ax)`` dipolar currents onto a 1D laminar grid and solve Poisson.
+
+    When ``column_area_m2`` is provided (m^2), converts ``nA`` currents to volumetric
+    current-source density ``s_k = +/- I_sum * 1e-9 / (column_area_m2 * dz_bin_m)`` (A/m^3)
+    so ``experimental_poisson_1d`` returns ``phi_V`` in exact Volts (V) and ``field`` in V/m.
+    When ``column_area_m2 is None``, preserves unscaled ``nA`` proxy semantics and records
+    ``units="nA_proxy_unscaled"``.
+    """
     if not (0 <= idx_soma < n_bins and 0 <= idx_dend < n_bins and idx_soma != idx_dend):
         raise ValueError("idx_soma and idx_dend must be distinct valid bin indices")
+    if column_area_m2 is not None and column_area_m2 <= 0.0:
+        raise ValueError(f"column_area_m2 must be > 0, got {column_area_m2}")
     i_ax = jnp.asarray(i_axial_nA)
     if i_ax.ndim == 1:
         i_ax = i_ax[:, None]
     i_sum = jnp.sum(i_ax, axis=1)  # (T,)
+    scale = (1e-9 / (float(column_area_m2) * float(dz_bin_m))) if column_area_m2 is not None else 1.0
+    src_vals = i_sum * jnp.asarray(scale, dtype=i_sum.dtype)
 
     def _solve_one(val: jax.Array) -> tuple[jax.Array, jax.Array]:
         src = jnp.zeros((n_bins,), dtype=val.dtype)
@@ -68,11 +81,65 @@ def laminar_csd_from_dipole(
         phi, field, _ = experimental_poisson_1d(src, sigma_S_m, dz_bin_m)
         return phi, field
 
-    phi_t, field_t = jax.vmap(_solve_one)(i_sum)
+    phi_t, field_t = jax.vmap(_solve_one)(src_vals)
     # Also return exact compatibility check on one representative step
-    src_chk = jnp.zeros((n_bins,), dtype=i_sum.dtype).at[idx_soma].add(-i_sum[-1]).at[idx_dend].add(i_sum[-1])
+    src_chk = jnp.zeros((n_bins,), dtype=src_vals.dtype).at[idx_soma].add(-src_vals[-1]).at[idx_dend].add(src_vals[-1])
     _, _, info = experimental_poisson_1d(src_chk, sigma_S_m, dz_bin_m)
+    info = dict(info)
+    if column_area_m2 is not None:
+        info["units"] = "V"
+        info["field_units"] = "V/m"
+        info["csd_units"] = "A/m^3"
+        info["column_area_m2"] = float(column_area_m2)
+    else:
+        info["units"] = "nA_proxy_unscaled"
+        info["csd_units"] = "nA_proxy"
     return phi_t, field_t, info
+
+
+def onesided_psd_and_bandpower(
+    signal: jax.Array | Any,
+    dt_s: float,
+    f_lo_hz: float,
+    f_hi_hz: float,
+) -> dict[str, Any]:
+    """Compute Parseval-consistent one-sided bin power, PSD (x^2/Hz), and band power (x^2).
+
+    Removes the sample mean and applies one-sided weights (1 at DC and even-N Nyquist,
+    2 at interior bins) so ``sum(power_bins) == var(signal)`` identically for any ``N`` and ``dt_s``.
+    """
+    if dt_s <= 0.0:
+        raise ValueError(f"dt_s must be > 0, got {dt_s}")
+    if f_hi_hz < f_lo_hz:
+        raise ValueError(f"f_hi_hz ({f_hi_hz}) must be >= f_lo_hz ({f_lo_hz})")
+    x = jnp.asarray(signal, dtype=jnp.float64)
+    n = int(x.shape[0])
+    if n < 2:
+        raise ValueError(f"signal must have at least 2 samples, got {n}")
+    x0 = x - jnp.mean(x)
+    spec = jnp.fft.rfft(x0)
+    freqs = jnp.fft.rfftfreq(n, d=float(dt_s))
+    weights = jnp.full((spec.shape[0],), 2.0, dtype=jnp.float64).at[0].set(1.0)
+    if n % 2 == 0:
+        weights = weights.at[-1].set(1.0)
+    power_bins = weights * (jnp.abs(spec) ** 2) / float(n * n)
+    df = 1.0 / (float(n) * float(dt_s))
+    psd_per_hz = power_bins / df
+    band_mask = (freqs >= float(f_lo_hz)) & (freqs <= float(f_hi_hz))
+    band_power = jnp.sum(jnp.where(band_mask, power_bins, 0.0))
+    total_power = jnp.sum(power_bins)
+    signal_var = jnp.var(x0)
+    parseval_rel_err = jnp.abs(total_power - signal_var) / jnp.maximum(jnp.asarray(1e-30, dtype=jnp.float64), signal_var)
+    return {
+        "freqs_hz": freqs,
+        "power_bins": power_bins,
+        "psd_per_hz": psd_per_hz,
+        "band_power": band_power,
+        "total_power": total_power,
+        "signal_var": signal_var,
+        "parseval_rel_err": parseval_rel_err,
+        "df_hz": df,
+    }
 
 
 def population_dipole_from_psp(
