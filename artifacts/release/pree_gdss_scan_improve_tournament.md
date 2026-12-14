@@ -132,3 +132,21 @@
   - `scripts/build_manuscript.py:355,361,384` (`v0.5.13` G-0 manuscript freeze title — keep under G-0 freeze).
   - `scripts/generate_surface_contract.py` & `ed03`/`ed08` intentional legacy path lists.
 
+## Round 7 — Control Stacks, Release Docs & Artifacts (`artifacts/`, 1,498 files)
+
+- **Opus 5.5 diagnosis:** `/home/hamm/.cache/claude-tmp/opus_tournament/diag_round_7.md` (`3` major, `7` minor, `6` REPORT_ONLY).
+- **Verified & Fixed:**
+  - `artifacts/release/jaxfne-0-5-15-full.md`: resolved §9 vs §10 wording conflict (`:144` now reflects Soplata 2017 / Liang 2015 / macaque `M1`–`M5` already delivered in this RC and lists `task-post0515-*` as post-v0.5.15 work), clarified `15/15` lane breakdown (`11 + 4 = 15`, plus `13` foundational models inside `broad`, `:132`), updated `"rate-matched"` -> `"firing-restored"` (`:24,80`), and updated `supplement.pdf` page count (`13 pp` -> `15 pp`, `:124`).
+  - `artifacts/release/v0_5_15_owner_decision_packet.md`: added `Historical / Pre-47f8f8e7 Carried Checks` sub-heading above `:23` (`ebbc46ba` rows).
+  - `artifacts/release/current_release_authorities.json`: updated `0.5.13` -> `0.5.14` published authority (`v0_5_14_release_receipt.json`), preserving `O-V0515` hold.
+  - `artifacts/state.md`: marked superseded `B3` metrics at `:22` (`csd_units="V"`, `FIM cond=3574.4`, `NHP2 2.74 Hz/1.09x`, `3.88 Hz`), updated receipt pointers (`:7`), and updated `2026-12-14` active posture (`:83,93`; final SHA stamp deferred to Step 8).
+  - `artifacts/todo_stack.md`: updated `:15` RC summary from `659cef59` -> `47f8f8e7`, deleted completed campaign bullet (`:29`) & empty `0.5.15 proposed` section (`:103-105`), retitled `:88` to `Unscheduled Replication Lanes & Follow-on Cleanup`, fixed `:151`, dropped Windows lane path (`:5`), and repointed archived files (`release_plan_0.5.9-0.6.0.md`, `p056_s08_column_study.md`, `onum_measure.py`) to `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/`.
+  - `artifacts/README.md:30`: generalized `papers/` description across all 19 lane directories.
+  - Repointed archived plan/study pointers in `artifacts/control/skills/jaxfne-release/SKILL.md:28`, `artifacts/control/harness/evidence_and_workflow_rules.md:148`, `artifacts/assurance/issue_log/ISSUE_LOG.md:22,75`, `artifacts/programme/design/plans/arxiv_paper_plan.md:81`, and `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md:27-28,54`, and updated `HARNESS_MANIFEST.json` via `scripts/harness/sync_skills.py --update --manifest`.
+- **Owner / Process Decisions (REPORT_ONLY):**
+  - `artifacts/changelog.d/`: empty; `v0.5.15` changelog block is hand-written in `docs/reference/changelog.md`.
+  - Stage B SHA restamp across `v0_5_15_owner_decision_packet.md`, `jaxfne-0-5-15-full.md`, and `state.md` after Step 8 exact-SHA gates.
+  - `ISSUE_LOG.md` bounded `P-052`/`P-056` vs `jaxfne-release/SKILL.md` open-section rule.
+  - `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`) and `todo_stack.md` owner queue (`task-neuroai-2027`): untouched owner-held rows.
+  - `artifacts/memory.md` (`jaxfne.multiscale` row pending public-tier ruling) and `58` unpinned historical files outside `etudes/`/`runs/` (future warehouse archival pass).
+

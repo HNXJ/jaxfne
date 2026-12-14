@@ -4,7 +4,7 @@ Stamp: jaxfne@_temp_dev_d511933b_qual (`v0.5.15` exact-SHA RC `2026-12-14` at `4
 Version: 0.5.15
 Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_12_release_receipt.json`, `artifacts/programme/design/plans/v0513/campaign_0513_plan.md`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_15_owner_decision_packet.md`.
 
 ## Works (with evidence)
 
@@ -19,7 +19,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
     - `artifacts/etudes/papers/liang2015_pknmm/`: 9 volunteers (`Ce_max 3.92–5.46 ug/mL`, `lambda_peak=1.49` weight-invariant, `he0 -50.28 -> -57.06 mV`), literal `S1 Eq. 21` (`alpha_noise=0.01`) flat PE `0.932/0.933/0.934` negative result preserved; exported `dashboard/notebooks/liang-2015-pknmm.html`.
     - `artifacts/etudes/papers/macaque_propofol_empirical/`: curated Xiong (2024) & Eisen (2024) targets (`curated_targets.json`) + 7-item `ekmiller@mit.edu` data-request gap list.
   - **B3–B4 Unified `M1..M5` Macaque Composition, Manuscript & Report (`artifacts/etudes/papers/propofol_macaque_multiscale/`, `artifacts/release/jason_two_email_report.md`):**
-    - Unified 3-node (`pkpd`, `soplata_tc`, 4-region `cortical_nmm`) `simulate_coupled_system(..., strict_units=True)` graph (`8 ms` delay): `M5_bidirectional` yields `cort_rate 3.98 -> 2.54 Hz`, `11.33 Hz` TC alpha emergence (vs `20.67 Hz` `M1`/`M4`, `1.33 Hz` `M2`/`M3`), `1.16x` VAR(1) slowing, `dt_tc` convergence `0.06%`/`0.90%`, `parseval_rel_err <= 2.68e-16`, `csd_units="V"`, NHP1 FIM `cond=3574.4`, held-out NHP2 (`2.74 Hz`, `1.09x`), continuous IV induction-recovery (`3.98 -> 2.21 -> 3.88 Hz`), explicit clinical/translation disclaimers & preserved negative results.
+    - Unified 3-node (`pkpd`, `soplata_tc`, 4-region `cortical_nmm`) `simulate_coupled_system(..., strict_units=True)` graph (`8 ms` delay): `M5_bidirectional` yields `cort_rate 3.98 -> 2.54 Hz`, `11.33 Hz` TC alpha emergence (vs `20.67 Hz` `M1`/`M4`, `1.33 Hz` `M2`/`M3`), `1.16x` VAR(1) slowing, `dt_tc` convergence `0.06%`/`0.90%`, `parseval_rel_err <= 2.68e-16`, continuous IV induction-recovery (initial `B3` metrics `csd_units="V"`, `FIM cond=3574.4`, `NHP2 2.74 Hz/1.09x`, `3.88 Hz` superseded at `47f8f8e7` above by `laminar_{potential,field,csd_source}_units`, $\kappa(J_w)=122.8$, `NHP2 2.759±0.021 Hz / 1.143±0.063x`, and `3.63 Hz`).
     - Updated `paper/source_to_field/{main,supplement}.tex` + `references.bib`, compiled `main.pdf` (`18` pp) & `supplement.pdf` (`13` pp, `0` undefined refs), exported `dashboard/notebooks/propofol-macaque-multiscale.html`, and synced `/mnt/d/cowork/jason_meeting_packet/`.
 
 - **v0.5.15 Full RC Qualification & Jason Meeting Packet (`2026-12-13`, `c5f7f891f7a5ae7123ed759eb4d559745b144363`):**
@@ -80,7 +80,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture:** `posture: active` — Post-v0.5.14 arXiv Preprint Deep-Review Closure (*"JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation"*, arXiv-first, venue-neutral) has reached a peak checkpoint on `dev` (`todo_stack.md` clear of actionable campaign items; open owner decisions in `open_stack.md`). PR `#139` merged (`b78af18b`); `v0.5.14` published on PyPI/`main` (`c4d6806f`, PR `#142`, tag `v0.5.14`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Active posture (`2026-12-14`):** `posture: active` — PREE+GDSS Scan-and-Improve Tournament (Rounds 1–7) on `_temp_pree_gdss_scan_improve` (`artifacts/release/pree_gdss_scan_improve_tournament.md`) following `47f8f8e7` / `dev@8541b846` qualification. `v0.5.14` published on PyPI/`main` (`c4d6806f`, PR `#142`, tag `v0.5.14`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
 - **Cycle 3 closure qualifications:** `Precision.HIGHEST` is a backend precision request (backend-specific qualification & repeated timings required per op); `cable_filter_sources` piecewise `x_ratio < 1e-4` branch preserves frozen `receipt_durability_manifest_2026-12-02.json` and requires explicit boundary/gradient qualification on future touch; ontology `86` `STALE_VERSION` rows distinguish $\operatorname{Valid}(c,v_{\mathrm{historical}})$ from $\operatorname{Applicable}(c,v_{\mathrm{current}})$ (next ontology step demand-driven, no speculative expansion); `JNWB 0.2.20` interop qualified against historical RC `8a802dd4` (requalify on new RC).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
@@ -90,7 +90,7 @@ Queue: `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`); release receipts: `art
 
 ## Next
 
-1. **Active posture (`2026-12-11`, `posture: active`):** `v0.5.15` (`F-01`–`F-07` closure + hardened 1D Poisson contract + clean-checkout Source-to-Field baseline) is qualified on `dev` awaiting owner Stage B authorization (`O-V0515`). Subsequent post-`0.5.15` scientific primitives (signed extracellular power, population cross-spectral/covariance analysis, thin-disc/slab ephaptic operators, active dendritic Ca²⁺/bAP) develop on isolated feature branches without mutating `paper/source_to_field/`. Preserved holds: `v0.5.15` tag/`main`/PyPI, external arXiv submission + `100/100` declaration, `G-0` manuscript freeze, Paper #4, Phase C, and held `jomission` simulations.
+1. **Active posture (`2026-12-14`, `posture: active`):** `v0.5.15` RC + PREE+GDSS Scan-and-Improve Tournament (`F-01`–`F-07` closure + multiscale PK/PD + Wacongne 2012 + Soplata 2017 + Liang 2015 + macaque `M1`–`M5` + Q1–Q5 & Fable High closures) awaiting owner Stage B authorization (`O-V0515`). Subsequent post-`0.5.15` scientific primitives develop on isolated feature branches (`todo_stack.md`). Preserved holds: `v0.5.15` tag/`main`/PyPI, external arXiv submission + `100/100` declaration, `G-0` manuscript freeze, Paper #4, Phase C, and held `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

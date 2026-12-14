@@ -20,6 +20,11 @@
 | `test_hh_batch.py` + `test_script_repo_root_guard.py` + `ruff` (`47f8f8e7`) | Python 3.15.0 (`py315ci` f32/f64) & Python 3.14.4 (`jaxfne`) | **PASS** | `test_hh_batch.py`: `20 passed` across `py315ci` f32 (`7.26s`), `py315ci` f64 (`7.20s`), `jaxfne` (`7.70s`) including subthreshold & 1% batch-mutation falsifiers; `test_script_repo_root_guard.py`: `3 passed` (`12.22s`); `ruff` clean |
 | `scripts/run_test_gate.py report` + `mkdocs --strict` + `build`/`twine`/wheel smoke (`47f8f8e7`) | Isolated shared clone + fresh venv (CPU) | **PASS** (`rc=0`) | `tree-size` `2,987` files (`71,359,206` B, `violations=0`), `record-integrity` `304/304 pinned, 0 violations`, `mkdocs build --strict` PASS (`3.06s`), `python -m build` + `twine check` PASSED, wheel smoke `hstate_public_api_extensions.py` + `test_unseen_public_api_model.py` (`1 passed in 6.63s`) |
 | Researcher-facing summary & Jason two-email packet | `artifacts/release/{jaxfne-0-5-15-full,jason_two_email_report,fable_coauthor_review_response}.md` + `/mnt/d/cowork/jason_meeting_packet/` | **PASS** | Standalone release summary, two-email response, Fable High disposition, `JaxFNE_{Main,Supplement}.pdf`, HTML notebooks, and 4 B3 PDFs |
+
+### Historical / Pre-`47f8f8e7` Carried Checks (2026-12-11 `ebbc46ba`, not rerun at `47f8f8e7`)
+
+| Gate / Check | Environment | Result | Details |
+|---|---|---|---|
 | `scripts/run_test_gate.py examples` | CPU (`JAX_PLATFORMS=cpu`) | **PASS** (`rc=0`) | All release examples passed |
 | `tests/test_flagship_closed_loop.py` | CPU (`JAX_PLATFORMS=cpu`) | **PASS** (`1 passed in 11.75s`) | Aligned with `THETA_INIT=[180.0, 0.45, ...]` |
 | Live CUDA GPU pytest (`test_poisson_v0515_qualification.py`, `test_poisson_contract_f03.py`, `test_gpu_qualification_g1_g3.py`, `test_emitters_adex2comp.py`, `test_flagship_closed_loop.py`) | NVIDIA RTX A4000 (`jax 0.10.2` CUDA 12) | **PASS** (`61 passed in 317.20s`, `0 failed`) | Includes 7D Poisson contract + traced invalid-input `NaN` propagation |

@@ -25,7 +25,7 @@ Release-checkpoint work: candidate identity, version consistency, test gates, pa
 
 - Docs: low-verbosity, theme matched, TFNE grammar + `mkdocs.yml` nav consistent.
 - Code: canonical flattening; official JAX switches (`float32`/`64`, `cuda`/`cpu`).
-- Stacks & issue log clean per `artifacts/AGENTS.md` and `release_plan_0.5.9-0.6.0.md`.
+- Stacks & issue log clean per `artifacts/AGENTS.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
 - Single full release executes once on green sealed commit; no partial releases.
 
 ## STEPS
