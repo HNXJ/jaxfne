@@ -264,13 +264,6 @@ TC alpha peak (Hz) & $11.3$ ($0.67$\,Hz bin) & $8$--$13$ & --- & Soplata ref.\ (
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.98\textwidth]{fig_5model_ablation.pdf}
-\caption{\textbf{Unified \texttt{M1}--\texttt{M5} exploratory macaque propofol ablation.} \textbf{(A)} Cortical firing-rate suppression from Awake ($C_e=0$) to clamped LOC ($C_e=3.4\,\mu\mathrm{g/mL}$). \textbf{(B)} Thalamocortical spectral \texttt{argmax} shift ($20.7 \to 11.3$\,Hz in \texttt{M5}, reproduced by matched constant bias in \texttt{M4}). \textbf{(C)} $\mathrm{VAR}(1)$ linear-stability decay timescale ratio ($\tau_{\mathrm{LOC}}/\tau_{\mathrm{Awake}}$) relative to the empirical $\sim 2.0\times$ macaque destabilization benchmark \cite{eisen2024}.}
-\label{fig:s_macaque_ablation}
-\end{figure}
-
 \subsection{Computational Performance and Memory Benchmarks}
 \label{sec:s_benchmarks}
 
@@ -319,10 +312,10 @@ AdEx2Comp voltage & 29.67 & 3.81 & 1,684.2\,MiB & 1,035.7\,MiB \\
 \end{tabular}
 \end{table}
 
-\section{Supplementary Figures (S1--S20)}
+\section{Supplementary Figures (S1--S21)}
 \label{sec:s_figs}
 
-Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation results (target phenomena, controls, and convergence or multi-seed stability) for reference models \texttt{R01}--\texttt{R13}. Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device agreement, peak resident host memory (\texttt{VmHWM}), AD vs.\ finite-difference agreement, and the 5-seed inverse recovery analysis.
+Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation results (target phenomena, controls, and convergence or multi-seed stability) for reference models \texttt{R01}--\texttt{R13}. Figures~\ref{fig:figS14}--\ref{fig:figS20} document numerical conditioning, solver scaling, cross-device agreement, peak resident host memory (\texttt{VmHWM}), AD vs.\ finite-difference agreement, and the 5-seed inverse recovery analysis, and Figure~\ref{fig:s_macaque_ablation} summarizes the exploratory macaque propofol ablation.
 
 \begin{figure}[htbp]
 \centering
@@ -462,6 +455,13 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \includegraphics[width=0.95\textwidth]{figS20.pdf}
 \caption{\textbf{Multi-seed parameter recovery and near-nullspace alignment (phenomenological ephaptic circuit).} \textbf{(A)} Per-parameter relative recovery error across $n=5$ independent noise realizations (seeds $42$--$46$, perturbed initialization $\sigma_{0,\mathrm{init}}=0.45$\,S/m) under Protocol~1 versus Protocol~2. \textbf{(B)} Singular spectra $\sigma_k(J_w)$ for the 4-parameter feedforward limit ($\alpha=0$ fixed), phenomenological ephaptic Protocol~1, and calibrated Protocol~2, showing alignment with the $(I_{\mathrm{drive}},\sigma_0)$ scaling direction ($|\langle v_{\min}, e_{\mathrm{scale}}\rangle|=1.0000$).}
 \label{fig:figS20}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{fig_5model_ablation.pdf}
+\caption{\textbf{Unified \texttt{M1}--\texttt{M5} exploratory macaque propofol ablation.} \textbf{(A)} Cortical firing-rate suppression from Awake ($C_e=0$) to clamped LOC ($C_e=3.4\,\mu\mathrm{g/mL}$). \textbf{(B)} Thalamocortical spectral \texttt{argmax} shift ($20.7 \to 11.3$\,Hz in \texttt{M5}, reproduced by matched constant bias in \texttt{M4}). \textbf{(C)} $\mathrm{VAR}(1)$ linear-stability decay timescale ratio ($\tau_{\mathrm{LOC}}/\tau_{\mathrm{Awake}}$) relative to the empirical $\sim 2.0\times$ macaque destabilization benchmark \cite{eisen2024}.}
+\label{fig:s_macaque_ablation}
 \end{figure}
 
 \FloatBarrier

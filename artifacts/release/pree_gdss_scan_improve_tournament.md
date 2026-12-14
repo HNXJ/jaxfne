@@ -89,3 +89,18 @@
   - `dashboard/data/replications.sample.json`: schema v1 fallback left as-is.
   - Cross-round notes handed to Rounds 5 & 7: `jaxfne/multiscale/__init__.py` docstring (`v0.6.0`), `jaxfne-0-5-15-full.md` lane count/wording, `export_dashboard_notebook.py` docstring slug.
 
+## Round 4 — Manuscript & Paper Assets (`paper/`, 72 files)
+
+- **Opus 5.5 diagnosis:** `/home/hamm/.cache/claude-tmp/opus_tournament/diag_round_4.md` (`2` major, `4` minor, `3` REPORT_ONLY).
+- **Verified & Fixed:**
+  - `paper/source_to_field/supplement.tex`: moved `fig_5model_ablation.pdf` block from S3.1 (`:267-272`) to after `figS20` (`:465`) so `figS01..figS20` render as `Figure S1..S20` (matching all 10 `main.tex` cross-references) and `fig_5model_ablation.pdf` renders as `Figure S21`; updated `\section{Supplementary Figures (S1--S21)}`.
+  - `paper/source_to_field/main.tex:395`: fixed `Supplementary Tables~S2--S3` -> `Supplementary Tables~S5--S6`.
+  - `paper/source_to_field/fig_5model_ablation.pdf`: moved via `git mv` into `paper/source_to_field/figures/fig_5model_ablation.pdf`.
+  - `paper/source_to_field/README.md`: updated `32` -> `34` figures and documented `fig13_multiscale_propofol.pdf` and `fig_5model_ablation.pdf` generators.
+  - `paper/source_to_field/worked_examples.py:529,549`: updated `5` -> `6` worked examples.
+  - `paper/source_to_field/check_manuscript_style.py`: added `figS01.pdf..figS20.pdf` supplementary-figure ordering guard.
+  - Recompiled `main.pdf` & `supplement.pdf` and synced `/mnt/d/cowork/jason_meeting_packet/`.
+- **Deferred / REPORT_ONLY:**
+  - `paper/paper.md:46` (`v0.5.13 published` / `jomission` / `OWNER-FILL` JOSS fields): owner-held (`G-0` / JOSS).
+  - `supplement.tex` Figure S21 panel B caption reference to `M4` matched-bias control: editorial choice (left untouched).
+
