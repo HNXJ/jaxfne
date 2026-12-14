@@ -150,3 +150,21 @@
   - `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`) and `todo_stack.md` owner queue (`task-neuroai-2027`): untouched owner-held rows.
   - `artifacts/memory.md` (`jaxfne.multiscale` row pending public-tier ruling) and `58` unpinned historical files outside `etudes/`/`runs/` (future warehouse archival pass).
 
+
+---
+
+## Step 8 — Final Opus 5.5 Evaluation & Exact-SHA Qualification (`6ece874a`)
+
+- **Final Independent Evaluation (Claude Opus 5.5 CLI):** `eval_final.md` (`REVISE`, caught R-1 pre-0.6.0 scope) -> `eval_final_r2.md` (`REVISE`, caught F1 post-0.5.14 acceptance criteria) -> `eval_final_r3.md` (**`VERDICT: ACCEPT`** on `6ece874a`).
+- **Exact-SHA Qualification Gates at `6ece874aac18f5851cbe115272df62300013c382`:**
+  - Isolated shared-clone CPU `scripts/run_test_gate.py broad --no-stamp`: **`9,136 passed, 55 skipped, 0 failed`** (`693.50s`) + **`15/15` paper lanes** (**`575 passed, 14 skipped, 0 failed`**).
+  - `scripts/run_test_gate.py report`: **PASS** (all versions consistent `0.5.15`).
+  - `scripts/check_tree_size.py`: **`files=2985 total=71399248 budget=96400000 over_cap=5 violations=0`**.
+  - `scripts/check_record_integrity.py --check`: **`records=304 pinned=304 violations=0 moves=0`**.
+  - `ruff check jaxfne tests scripts`: **All checks passed (`0` errors, down from `58`)**.
+  - `paper/source_to_field/check_manuscript_style.py`: **OK** (`figS01..figS20` order valid).
+  - `mkdocs build --strict`: **PASS (`2.71s`)**.
+  - `python -m build` + `twine check` + `scripts/harness/audit_public_private_boundary.py`: **PASS**.
+  - Isolated wheel smoke: **`PUBLIC_EXPORTS == 209`**, `examples/hstate_public_api_extensions.py` PASS, `tests/test_unseen_public_api_model.py` **`1 passed in 9.45s`**.
+  - Targeted GPU suite (`test_multiscale.py`, `test_emitters_hh.py`, `test_emitters_adex2comp.py`, `test_propofol_flagship.py`): **`65 passed in 548.99s`, `0 failed`**.
+  - `tests/test_hh_batch.py`: **`20 passed`** (`py315ci` f32 `7.19s`), **`20 passed`** (`py315ci` f64 `7.22s`), **`20 passed`** (`jaxfne` `13.17s`).
