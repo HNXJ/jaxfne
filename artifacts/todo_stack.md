@@ -99,6 +99,10 @@ Unscheduled post-0.5.14 items (subject to Hamm's release-sequence authority): de
 
 - task-mejias2016-g6 [A then H] (legacy `T-D3`; moved from 0.5.10, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights, noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and `:26`. `2026-12-07` (`8539adc0`): multi-layer two-area `emitter="rate"` driver (`run_rate_pilot`) and B8 pilot added to `mejias2016_api.py` (`11/11` tests); exploratory mechanistic closure accepted by Hamm `2026-12-07` (poles and directional expression distinguishable; strongly damped). Missing: digitized figure targets, a verdict scorer, a signed P3, receipts. Closes when: a filled P3 is signed and G6 is scored under it; the inventory is in the lane's records. Blocked by: owner P3 signature.
 
+## Pre-0.6.0 (unscheduled; carried from proposed 0.5.15)
+
+Proposed pre-0.6.0 milestone (subject to Hamm's release-sequence authority): full Atlas observation-specific reduction matrix, source-field approximation validation, cross-backend performance, fresh-clone reproducibility, and dashboard/OCMA evidence closure ahead of `0.6.0` post-review acceptance (`programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md`).
+
 ## Staged transfer (11H — jomission / jnwb / komposer)
 
 Moved by Hamm's rulings (`2026-11-25` for `T-11`/`T-RG`; `2026-12-01` `O-0511` for the 24 Crazy Sailor / Plasticity Boat rows, tracked by `task-pbtransfer` in `0.5.11` until destination ownership confirms).
