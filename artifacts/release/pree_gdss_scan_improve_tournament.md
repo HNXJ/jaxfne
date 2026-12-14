@@ -74,3 +74,18 @@
   - `install.md`, `colab.md:4`, `faq.md:14`, `runtime.md:163`, `citation.md:21` (`0.5.14` published version — update at `v0.5.15` Stage B publish).
   - Excluded-page pointers (~30) and `docs/archive/` relocation (~20 test/code refs): left untouched.
 
+## Round 3 — Examples & Dashboard (`examples/`: 26 files; `dashboard/`: 44 files)
+
+- **Opus 5.5 diagnosis:** `/home/hamm/.cache/claude-tmp/opus_tournament/diag_round_3.md` (`1` major Round 2 regression, `5` minor fixes).
+- **Verified & Fixed:**
+  - `dashboard/data/replications.json`: regenerated via `scripts/build_dashboard_data.py` so `roadmap[0..1].release` matches Round 2's `dashboard/sources.json` `"unscheduled"` update (`build_dashboard_data.py --check` PASS).
+  - `examples/propofol_multiscale_demo.ipynb:12` & `dashboard/notebooks/propofol-multiscale.html`: replaced relative `propofol_three_cell_motif_tutorial.py` link (404 on gh-pages) with `https://github.com/HNXJ/jaxfne/blob/dev/examples/propofol_three_cell_motif_tutorial.py` and re-exported via `scripts/export_dashboard_notebook.py`.
+  - `examples/multiscale_pkpd_hybrid_prototype.py`: deleted obsolete orphan (`git rm`, 0 references across repo; `tests/test_multiscale.py` covers `make_pkpd_node` and `combine_multiscale_eeg`).
+  - `examples/hstate_public_api_extensions.py:10-11`: fixed garbled inline code line break and `make_adex_params` import note in docstring.
+  - `docs/tutorials/index.md:97`: added row indexing `propofol_multiscale_flagship.py`, `propofol_three_cell_motif_tutorial.py`, `hstate_public_api_extensions.py`, and `propofol_multiscale_demo.ipynb`.
+  - `dashboard/DESIGN.md`: removed stale `0.5.6–0.5.10` header, updated `test_dashboard_build.py` / `export_dashboard_notebook.py` table, and documented `Figures` / `Notebooks` tabs.
+- **Deferred / REPORT_ONLY:**
+  - `dashboard/sources.json`: inclusion/verdict classification of Soplata 2017, Liang 2015, Propofol–Macaque, and Wacongne 2012 lanes (owner/scientific call).
+  - `dashboard/data/replications.sample.json`: schema v1 fallback left as-is.
+  - Cross-round notes handed to Rounds 5 & 7: `jaxfne/multiscale/__init__.py` docstring (`v0.6.0`), `jaxfne-0-5-15-full.md` lane count/wording, `export_dashboard_notebook.py` docstring slug.
+

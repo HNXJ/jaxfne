@@ -42,7 +42,7 @@
    "paper": "Schnider (1998) + Ching (2010)-inspired 80-cell TC-RE-PY + Jansen-Rit (1995)",
    "html": "propofol-multiscale.html",
    "panels": 1,
-   "build_sha": "82e7644f11138d612c79119a89379ad61d9f97c8",
+   "build_sha": "657aa16d4c1d87c95f14a5891551603e6a8cec93",
    "data": "Public API (ChannelSpec, exponential_midpoint, pkpd_modulation, hdp_rule_to_subsystem_node, 80-cell sparse + 16s induction)"
   },
   {

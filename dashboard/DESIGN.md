@@ -1,6 +1,6 @@
 # Replication dashboard: design
 
-A static, interactive page of the replication programme (release plan 0.5.6–0.5.10). It is
+A static, interactive page of the replication programme. It is
 published on GitHub Pages at `/dashboard/`, separate from the Read the Docs site, and it
 shows scored results only from committed evidence.
 
@@ -25,7 +25,8 @@ shows scored results only from committed evidence.
 | `dashboard/sources.json` | dispatcher | papers, preregs, criteria, series specs; the scientific meaning lives here |
 | `dashboard/data/replications.sample.json` | dispatcher | hand-written example of the data contract (`"sample": true`) for building the page |
 | `scripts/build_dashboard_data.py` | worker | sources.json + lane JSONs (`git show <sha>:<path>`) → `dashboard/data/replications.json` |
-| `tests/test_dashboard_data.py` | worker | generator tests |
+| `scripts/export_dashboard_notebook.py` | worker | executed `.ipynb` → `dashboard/notebooks/*.html` + `index.json` |
+| `tests/test_dashboard_build.py` | worker | generator and dashboard tests |
 | `dashboard/index.html`, `app.js`, `style.css` | opencode | the page |
 
 ## Data contract (`replications.json`, schema `jaxfne-replications/2`)
@@ -99,11 +100,13 @@ Desktop at 1440 px; one column at 390 px with no horizontal scroll. Hash-routed 
    model page (question, formulation, implementation, deviations and limitations, reproduce);
    then the criteria table (paper value beside ours), figures (Plotly with the static PNG and a
    data table under each), sensitivity, preregistrations and open items.
-4. **Validation** (`#validation`): every criterion across models in one table, filtered by
+4. **Figures** (`#figures`): static PNGs and manifest summaries from `scripts/build_dashboard_figures.py`.
+5. **Notebooks** (`#notebooks`): executed replication and multiscale notebooks exported by `scripts/export_dashboard_notebook.py`.
+6. **Validation** (`#validation`): every criterion across models in one table, filtered by
    verdict.
-5. **Roadmap** (`#roadmap`): planned models by release.
-6. **Method** (`#method`): the class definitions and the rules of this file.
-7. **Footer.** "Failures are kept with the same prominence as passes (B2)."
+7. **Roadmap** (`#roadmap`): planned models by release.
+8. **Method** (`#method`): the class definitions and the rules of this file.
+9. **Footer.** "Failures are kept with the same prominence as passes (B2)."
 
 ## Visual style
 

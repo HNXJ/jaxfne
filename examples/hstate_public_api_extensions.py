@@ -7,8 +7,7 @@ Demonstrates how users add:
 4. Bidirectional biophysical <-> neural-mass coupling inside H-State and via
    ``jtfne.multiscale.simulate_coupled_system(..., strict_units=True)``,
 
-using ONLY ``import jaxfne as jtfne
-from jaxfne.emitters_adex import make_adex_params`` without modifying package internals.
+using ``import jaxfne as jtfne`` (plus ``from jaxfne.emitters_adex import make_adex_params``) without modifying package internals.
 """
 
 from __future__ import annotations
