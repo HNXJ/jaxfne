@@ -101,7 +101,13 @@ def main() -> None:
         "nmm_lambda_max_add": cfg_m5.nmm_lambda_max_add,
     }
     cal = compute_nhp_calibration_and_identifiability(cfg_m5, theta_nom, n_macro_steps=2000)
-    print(f"Identifiability: cond={cal['fisher_cond_number']:.2f}, svals={[round(x, 3) for x in cal['singular_values']]}", flush=True)
+    print(f"Sensitivity: cond(J_w)={cal['cond_j_whitened']:.2f}, svals={[round(x, 3) for x in cal['singular_values']]}", flush=True)
+
+    # 2b. Matched-DC control for M5 cortical feedback (~0.059 uA/cm^2 at LOC -> i_app_tc_base=0.309)
+    cfg_m4_dc = MacaqueMultiscaleConfig(ablation="M4_unidirectional", n_tc=20, n_re=20, i_app_tc_base=0.309)
+    sim_m4_dc = simulate_macaque_multiscale(cfg_m4_dc, n_macro_steps=2000, fixed_ce_ug_ml=3.4)
+    bm_m4_dc = summarize_epoch_biomarkers(sim_m4_dc, transient_ms=500)
+    print(f"M4_matched_dc (i_app=0.309): TC_peak={bm_m4_dc['tc_alpha_peak_hz']:.1f} Hz, alpha_frac={bm_m4_dc['tc_alpha_frac']:.3f}", flush=True)
 
     # 3. Real-time 90-min Eisen NHP1 & NHP2 PK + time-compressed continuous IV induction-recovery trajectory
     pk_nhp1_90m = _simulate_realtime_pk_90min(6.6, 0.58, 0.32)
@@ -183,9 +189,14 @@ def main() -> None:
         "dt_convergence_m5": {
             "dt_0.01_cort_rate_hz": bm_c["cort_rate_hz"],
             "dt_0.005_cort_rate_hz": bm_f["cort_rate_hz"],
+            "dt_0.01_tc_rate_hz": bm_c["tc_rate_hz"],
+            "dt_0.005_tc_rate_hz": bm_f["tc_rate_hz"],
+            "dt_0.01_tc_peak_hz": bm_c["tc_alpha_peak_hz"],
+            "dt_0.005_tc_peak_hz": bm_f["tc_alpha_peak_hz"],
             "dt_0.01_tau_s": bm_c["var1_tau_s"],
             "dt_0.005_tau_s": bm_f["var1_tau_s"],
         },
+        "m4_matched_dc_control": bm_m4_dc,
     }
     (out_dir / "propofol_macaque_receipts.json").write_text(json.dumps(receipts, indent=2), encoding="utf-8")
 
@@ -203,7 +214,11 @@ def main() -> None:
     axes[0].legend(fontsize=8)
     axes[0].grid(alpha=0.25)
 
-    axes[1].bar(x, [ablation_rows[a]["loc"]["tc_alpha_peak_hz"] for a in VALID_ABLATIONS], color="tab:purple")
+    tc_peaks_plot = [
+        ablation_rows[a]["loc"]["tc_alpha_peak_hz"] if a in ("M1_tc_only", "M4_unidirectional", "M5_bidirectional") else 0.0
+        for a in VALID_ABLATIONS
+    ]
+    axes[1].bar(x, tc_peaks_plot, color="tab:purple")
     axes[1].axhspan(8.0, 13.0, color="0.85", alpha=0.5, label="8-13 Hz alpha")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(names, fontsize=7.5)
@@ -226,16 +241,17 @@ def main() -> None:
 
     # Fig 2: Calibration & Identifiability
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.0))
-    axes[0].semilogy(np.arange(1, 5), cal["singular_values"], "bo-", lw=2)
-    axes[0].set_xticks(np.arange(1, 5))
+    axes[0].semilogy(np.arange(1, len(cal["singular_values"]) + 1), cal["singular_values"], "bo-", lw=2)
+    axes[0].set_xticks(np.arange(1, len(cal["singular_values"]) + 1))
     axes[0].set_xlabel("Singular Mode Index")
-    axes[0].set_ylabel("Jacobian Singular Value")
-    axes[0].set_title(f"A. Sensitivity Spectrum (cond = {cal['fisher_cond_number']:.1f})")
+    axes[0].set_ylabel("Whitened Log-Sensitivity Singular Value")
+    axes[0].set_title(f"A. Sensitivity Spectrum (cond(J_w) = {cal['cond_j_whitened']:.1f})")
     axes[0].grid(alpha=0.25)
 
-    idx_b = np.arange(4)
-    lbls = ["Rate (Hz)", "tau ratio", "log10 SW", "TC alpha (Hz)"]
-    axes[1].bar(idx_b - 0.25, cal["nhp1_targets"], 0.25, label="Curated Benchmark")
+    idx_b = np.arange(3)
+    lbls = ["Rate (Hz)", "tau ratio", "log10 SW"]
+    targs = [t if t is not None else 0.0 for t in cal["nhp1_targets"]]
+    axes[1].bar(idx_b[:2] - 0.25, targs[:2], 0.25, label="Published Benchmark")
     axes[1].bar(idx_b, cal["nhp1_loc_vector"], 0.25, label="NHP1 Nominal Eval")
     axes[1].bar(idx_b + 0.25, cal["nhp2_heldout_vector"], 0.25, label="NHP2 Benchmark")
     axes[1].set_xticks(idx_b)

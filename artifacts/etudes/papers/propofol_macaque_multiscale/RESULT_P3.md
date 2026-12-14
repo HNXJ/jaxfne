@@ -1,24 +1,25 @@
 # Result Summary: Unified H-State Macaque Propofol Multiscale Programme (B3)
 
-- **Receipt:** `results/propofol_macaque_receipts.json` (`244.1 s` GPU, `strict_units=True`, `delay_ms=8`).
+- **Receipt:** `results/propofol_macaque_receipts.json` (`241.1 s` GPU, `strict_units=True` unit-label consistency, `delay_ms=8`).
 - **Epistemic Classification (Q1) & Disclaimers:**
   - **Exploratory mechanistic reconstruction** (`M1..M5`), **nominal-parameter local sensitivity** on `NHP1` (not an optimized parameter fit), and **out-of-protocol literature benchmark check** on `NHP2` (not raw-data validation).
-  - No clinical dosing optimization or monkey-to-human translation is claimed. Negative results (Xiong 2024 oddball `82 -> 40 Hz` high-gamma shift absent without oddball circuitry; literal Liang 2015 `S1 Eq. 11-22` flat PE `~0.93`) are explicitly preserved.
-- **5-Model Ablation (`M1..M5`, Awake `ce=0` vs LOC `ce=3.4 ug/mL`, Q4 Regime Scope):**
-  - `M1_tc_only`: `cort_rate = 0.00 Hz`, `tc_alpha_peak = 20.67 Hz` (no cortical feedback).
-  - `M2_nmm_only` & `M3_pknmm`: `cort_rate 3.98 -> 2.44 Hz`, `tau_ratio = 1.07x`, no TC alpha (`1.33 Hz`).
-  - `M4_unidirectional`: `cort_rate 3.98 -> 2.54 Hz`, `tau_ratio = 1.05x`, `tc_alpha_peak = 20.67 Hz`.
-  - `M5_bidirectional`: `cort_rate 3.98 -> 2.54 Hz`, **`tau_ratio = 1.16x`**, and **`tc_alpha_peak = 11.33 Hz`**.
-  - **Regime-Specificity (Q4):** Shifting the TC peak from `20.67 Hz` (`M1`/`M4`) to `11.33 Hz` (`M5`) and raising `VAR(1)` slowing (`1.16x` vs `1.05x`) is specific to this coupled 4-region NMM + Soplata TC parameter configuration and operating point (`i_app_tc_base=0.25`, `g_h=0.0032`, `C_e=3.4`); standalone Soplata TC–RE (`M1`) independently generates `10.4–11.2 Hz` alpha under direct tonic drive (`I_app=0.30, spm=2–3`).
+  - PK uses weight-scaled human Schnider constants (`make_macaque_pk_params`, explicit monkey-PK approximation). No clinical dosing optimization or monkey-to-human translation is claimed.
+  - **Preserved Negative Results:** (i) Oddball `82 -> 40 Hz` high-gamma shift (Xiong 2024) is absent without oddball circuitry; (ii) literal Liang 2015 `S1 Eq. 11-22` adiabatic NMM keeps PE flat (`~0.93`); (iii) awake cortical rate (`3.98 Hz`) is below Xiong 2024's `6-8 Hz` target and quasi-static rate saturates at `2.25 Hz` (`C_e=12 ug/mL`), so `1.0 Hz` LOC is unreachable under nominal parameters; (iv) scalp EEG shows no propofol alpha surge (`1.03-1.05x` LOC/awake in `M2-M5`), dominated by cortical neural-mass proxy dipoles (`~1.4e-16 V^2` vs TC proxy `3.2e-22 V^2`).
+- **5-Model Ablation (`M1..M5`, Awake `ce=0` vs Nominal Clamped LOC `ce=3.4 ug/mL`, Q4 Regime Scope):**
+  - `M1_tc_only`: cortical module absent (`—`); `tc_rate = 21.30 Hz`, `tc_alpha_peak = 20.67 Hz` (`0.67 Hz` bin resolution).
+  - `M2_nmm_only` / `M3_pknmm` (identical under clamped `C_e`; differ only under infusion): TC module absent (`—`); `cort_rate 3.98 -> 2.44 Hz`, `tau_ratio = 1.07x`.
+  - `M4_unidirectional`: `cort_rate 3.98 -> 2.54 Hz`, `tau_ratio = 1.06x`, `tc_rate = 21.30 Hz`, `tc_alpha_peak = 20.67 Hz` (`142.6 mV^2` alpha power).
+  - `M5_bidirectional`: `cort_rate 3.98 -> 2.54 Hz`, `tau_ratio = 1.16x` (single seed vs 3-seed SD `0.063`, and `tau_e, tau_i` scale as `1+0.95(lambda-1)` by construction), `tc_rate = 21.33 Hz`, `tc_alpha_peak = 11.33 Hz` (`162.7 mV^2` alpha power).
+  - **Matched-DC Control (`m4_matched_dc_control`):** Setting `i_app_tc_base = 0.309` in unidirectional `M4` (matching the `~0.059 uA/cm^2` mean depolarizing bias from cortical feedback) reproduces `tc_alpha_peak = 11.33 Hz` (`alpha_frac = 0.578`, `168.0 mV^2`), proving the peak shift is driven by the mean depolarizing bias rather than requiring closed-loop oscillatory feedback.
 - **NHP1 Sensitivity & NHP2 Out-of-Protocol Benchmark Errors (Q5):**
-  - Single-epoch `NHP1` FIM (`cond = 3574.4`, `svals = [23.07, 1.50, 0.275, 0.0065]`) constrains `nmm_lambda_max_add` (`SE = 0.0435`) while leaving `ec50_ug_ml` (`SE = 32.91`) and `tc_to_cort_gain` (`SE = 151.42`) unidentifiable (linearized parameter-propagated intervals diverge).
+  - Whitened `3 x 4` log-parameter sensitivity at `C_e = 3.4 ug/mL` (excluding the quantized FFT peak bin; rows whitened by 3-seed SDs) yields `cond(J_w) = 122.8` (`svals = [57.19, 18.07, 0.466]`, rank `<= 3` for 4 parameters); no observation-noise covariance was fit, so parameter SEs are not reported.
   - `NHP2` (`C_e = 2.6 ug/mL`, 3-seed `mean ± sd` across `seeds=42,43,44`):
-    - `cort_rate_hz`: `2.760 ± 0.022 Hz` vs Xiong 2024 cohort `~1.0 Hz` (`+1.760 Hz`, `+176.0%`).
-    - `var1_tau_ratio`: `1.148 ± 0.057x` vs Eisen 2024 DeLASE `~2.0x` (`-0.852x`, `-42.6%`).
-    - `log10_sw_ratio`: `0.078 ± 0.023` (qualitative `>0`; numeric ratio unpublished).
-    - `tc_alpha_peak_hz`: `11.333 ± 0.000 Hz` (Soplata/frontal `8–13 Hz` reference; no thalamic recordings in Xiong/Eisen 2024).
+    - `cort_rate_hz`: `2.759 ± 0.021 Hz` vs Xiong 2024 cohort `~1.0 Hz` (`+1.759 Hz`, `+175.9%`).
+    - `var1_tau_ratio`: `1.143 ± 0.063x` vs Eisen 2024 DeLASE `~2.0x` (`-0.857x`, `-42.8%`).
+    - `log10_sw_ratio`: `0.078 ± 0.024` (qualitative `>0`; numeric ratio unpublished).
+    - `tc_alpha_peak_hz`: `11.333 ± 0.000 Hz` (`0.67 Hz` bin; no thalamic recordings in Xiong/Eisen 2024).
 - **Continuous IV Compression Qualification (Q3), Laminar Dimensions (Q2) & Convergence:**
-  - Real-time 90-min Eisen PK (`NHP1 ce_30m = 9.69 -> ce_90m = 0.27 ug/mL`; `NHP2 ce_30m = 5.45 -> ce_90m = 0.14 ug/mL`).
-  - `450x` rapid-sweep 12 s `M5` induction–recovery (`3.98 -> 2.21 -> 3.88 Hz`) exhibits `max_abs_ascending_lag = 0.388 Hz` and `max_abs_descending_lag = 0.166 Hz` against 5-point quasi-static `M5` rates (`[4.02, 3.03, 2.48, 2.28, 2.25] Hz` at `C_e=[0,2,4,8,12]`), and is a non-adiabatic visualization rather than a real-time 90-minute equivalence.
-  - `dt_tc` convergence (`0.01` vs `0.005 ms`): `cort_rate 2.526 vs 2.525 Hz` (`0.06%`), `tau 0.0302 vs 0.0300 s` (`0.90%`); `parseval_rel_err <= 2.68e-16`; `laminar_potential_units = "V"`, `laminar_field_units = "V/m"`, `laminar_csd_source_units = "A/m^3"`.
+  - Real-time 90-min Eisen PK (`NHP1 ce_30m = 9.10 -> ce_90m = 0.60 ug/mL`; `NHP2 ce_30m = 5.06 -> ce_90m = 0.28 ug/mL`).
+  - `450x` rapid-sweep 12 s `M5` induction–recovery (`3.98 -> 2.21 -> 3.63 Hz`, LOC window at `C_e ~ 8-11.2 ug/mL`, compressed `1/k_e0 = 0.29 s` vs `tau ~ 0.03 s`) exhibits `max_abs_ascending_lag = 0.228 Hz` and `max_abs_descending_lag = 0.381 Hz` vs 5-point quasi-static `M5` rates (`[4.02, 3.03, 2.48, 2.28, 2.25] Hz` at `C_e=[0,2,4,8,12]`), and is a non-adiabatic visualization rather than real-time equivalence.
+  - `dt_tc` convergence (`0.01` vs `0.005 ms`, `10+10` Forward Euler): `cort_rate 2.526 vs 2.525 Hz`, `tc_rate 20.00 vs 21.14 Hz`, `tc_peak 11.43 vs 11.43 Hz`, `tau 0.0302 vs 0.0300 s`; `laminar_potential_units = "V"`, `laminar_field_units = "V/m"`, `laminar_csd_source_units = "A/m^3"` (TC enters as a balanced proxy dipole with uncalibrated amplitude).
 - **Figures:** `results/fig_5model_ablation.pdf`, `results/fig_macaque_calibration_identifiability.pdf`, `results/fig_continuous_iv_induction_recovery.pdf`, `results/fig_laminar_csd_eeg_pac.pdf`.

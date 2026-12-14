@@ -164,6 +164,15 @@ def test_batch_multi_path_parity_catches_subthreshold_error():
     with pytest.raises(AssertionError):
         _assert_multi_path_voltage_parity(bad_x64, ref_v.astype(np.float64), x64=True)
 
+    # A 1% weight mutation in one batch element of simulate_hh_batch must also fail parity.
+    uS_mut = np.asarray([[0.5], [1.01], [1.5]], dtype=np.float64)
+    out_mut = simulate_hh_batch(params, n_steps=400, dt_ms=0.025,
+                                batch={"I_ext_nA": np.array([[0.025, 0.0], [0.025, 0.0], [0.025, 0.0]]), "edge_weight_uS": uS_mut},
+                                **shared)
+    ref_b1 = simulate_hh(params, n_steps=400, dt_ms=0.025, I_ext_nA=[0.025, 0.0], edge_weight_uS=[1.0], **shared)
+    with pytest.raises(AssertionError):
+        _assert_multi_path_voltage_parity(np.asarray(out_mut["V_mV"][1]), np.asarray(ref_b1["V_mV"]), x64=False)
+
     # An isolated 2-sample +0.025 mV upstroke perturbation passes f32 while failing x64.
     upstroke_only = ref_v.astype(np.float64).copy()
     upstroke_only[0, 0, 0] += 0.025
