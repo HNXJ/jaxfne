@@ -61,7 +61,6 @@ DOC_SOURCES = (
 # gitignored).
 EXEMPT_PREFIXES = (
     "docs/reference/releases/",
-    "docs/v047_refactor_audit.md",
     "docs/archive/tutorials_v030/",
     "docs/reference/changelog.md",
     "docs/_generated/",
@@ -70,7 +69,6 @@ EXEMPT_PREFIXES = (
     "docs/theory/memory/protocol_",
     "docs/theory/protocols/",
     "docs/theory/doctrine/rbs_rbd_hdp_inventory.md",
-    "docs/HDP_REPORT.md",
 )
 
 # Protected scientific/technical terms that must never be merged away. These

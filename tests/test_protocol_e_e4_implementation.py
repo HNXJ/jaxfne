@@ -193,7 +193,8 @@ def test_additivity_check_fails_on_a_homogeneous_nonlinearity(e4_null):
 def test_bound_excess_fails_on_a_nan_source(e4_null):
     """P-071 review: a NaN must not drop out of the max (NaN > 0 is False) and read as a pass."""
     _, _, pos, params, q1, q2 = e4_null
-    op = lambda q: project_laminar_sources(q, pos, **params)
+    def op(q):
+        return project_laminar_sources(q, pos, **params)
     q_nan = q1.at[3, 5].set(jnp.nan)
     assert e4x._additivity_excess(op, q1, q2) <= 1.0, "fixture: the clean source must pass"
     assert e4x._additivity_excess(op, q_nan, q2) == float("inf")
@@ -202,21 +203,24 @@ def test_bound_excess_fails_on_a_nan_source(e4_null):
 
 def test_e4_field_operator_is_homogeneous_at_a_negative_scale(e4_null):
     _, _, pos, params, q1, _ = e4_null
-    op = lambda q: project_laminar_sources(q, pos, **params)
+    def op(q):
+        return project_laminar_sources(q, pos, **params)
     assert e4x._homogeneity_excess(op, q1, e4x.LINEARITY_SCALE) <= 1.0
 
 
 def test_homogeneity_check_fails_on_a_homogeneous_nonlinearity(e4_null):
     """Known negative: F(|q|) at a = -0.75 gives 0.75 F(|q|) against -0.75 F(|q|)."""
     _, _, pos, params, q1, _ = e4_null
-    op = lambda q: project_laminar_sources(jnp.abs(q), pos, **params)
+    def op(q):
+        return project_laminar_sources(jnp.abs(q), pos, **params)
     assert e4x._homogeneity_excess(op, q1, e4x.LINEARITY_SCALE) > 1e3
 
 
 def test_bound_excess_rejects_a_planted_relative_error_above_rounding(e4_null):
     """Known negative near the bound: a 1e-3 relative perturbation of op(q1 + q2) exceeds float32 rounding."""
     _, _, pos, params, q1, q2 = e4_null
-    real = lambda q: project_laminar_sources(q, pos, **params)
+    def real(q):
+        return project_laminar_sources(q, pos, **params)
     def op(q):  # perturbs only the call on the sum q1 + q2
         f = real(q)
         perturbed = q is not q1 and q is not q2

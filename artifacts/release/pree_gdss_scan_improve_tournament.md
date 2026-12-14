@@ -119,3 +119,16 @@
   - Ruff `B023` late-binding closure warnings (`optim/core.py`, `tfne.py`, `multiscale/coupling.py`, `vis/tutorial_panels.py` — numerical paths).
   - Checkout-coupled / protocol module placement (`protocol_c/d/e`, `experiment_a`, `h3`, `h4`, `w1a`–`w3b`, `experimental_hpc`) and internal provenance tags in source.
 
+## Round 6 — Scripts & Tests (`scripts/`: 200 files; `tests/`: 659 files)
+
+- **Opus 5.5 diagnosis:** `/home/hamm/.cache/claude-tmp/opus_tournament/diag_round_6.md` (`1` major Round 2 clean-clone regression, `4` minor fixes, `3` REPORT_ONLY).
+- **Verified & Fixed:**
+  - `docs/reference/contributing.md:35`: restored `python3 scripts/evidence_inventory.py` so `tests/test_v0342_evidence_inventory_paths.py::test_agent_context_inventory_commands_resolve` passes in clean checkouts without `internal_docs/`.
+  - `scripts/export_dashboard_notebook.py:8`: fixed stale `--slug caminos-plos` -> `--slug caminos-plos-2026`.
+  - `scripts/audit_vocabulary.py:64,73` & `scripts/audit_public_docs_language.py:36`: removed 3 stale `EXEMPT_PREFIXES` for nonexistent `docs/v047_refactor_audit.md` and `docs/HDP_REPORT.md`.
+  - `ruff check jaxfne tests scripts`: resolved all 58 baseline errors (`3` `F541` + `17` `E731` via `ruff --fix --unsafe-fixes --select F541,E731`, and `38` `E702` semicolon splits across 4 scripts and 6 tests) without altering any test assertion or tolerance.
+- **Deferred / REPORT_ONLY:**
+  - `scripts/run_test_gate.py:688` (`lint_ruff` checks `jaxfne/` only — widening to `tests/`/`scripts/` is a gate-scope call).
+  - `scripts/build_manuscript.py:355,361,384` (`v0.5.13` G-0 manuscript freeze title — keep under G-0 freeze).
+  - `scripts/generate_surface_contract.py` & `ed03`/`ed08` intentional legacy path lists.
+

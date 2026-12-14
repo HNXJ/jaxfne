@@ -28,7 +28,9 @@ def _build(cfg):
               .probes(["spikes", "V_m"]).field(domain="laminar_column", conductivity="proxy"))
     model = jtfne.construct(cfg)
     el = model.params["edge_list"]
-    pre = np.asarray(el.pre); post = np.asarray(el.post); w = np.asarray(el.weight)
+    pre = np.asarray(el.pre)
+    post = np.asarray(el.post)
+    w = np.asarray(el.weight)
     rows = model.neuron_table()
     return (
         model,

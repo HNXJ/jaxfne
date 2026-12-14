@@ -166,7 +166,8 @@ def run(n=8, e_fraction=0.75, seeds=20, duration_ms=5000.0, dt_ms=0.5,
         },
     }
 
-    out = pathlib.Path(out_dir); out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
     bundle_path = out / "ed10_evidence.json"
     jtfne.save_json(jtfne.json_safe(bundle), str(bundle_path))
     digest = jtfne.sha256_file(str(bundle_path))

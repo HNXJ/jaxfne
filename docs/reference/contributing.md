@@ -32,6 +32,7 @@ Use **`python3`** (3.11 and 3.15 tested). Canonical import: `import jaxfne as jt
 ### Validation commands
 
 ```bash
+python3 scripts/evidence_inventory.py
 python3 scripts/run_test_gate.py dev
 JAX_PLATFORMS=cpu python3 scripts/run_test_gate.py broad
 python3 -m mkdocs build --strict

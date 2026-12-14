@@ -5,7 +5,7 @@ upserts the notebook's row in ``dashboard/notebooks/index.json``. Embedded PNG
 figures are re-encoded as WebP (quality 82) to keep the page small. Rows are
 sorted by slug and carry no timestamp, so the same inputs give the same bytes.
 
-    python scripts/export_dashboard_notebook.py EXECUTED.ipynb --slug caminos-plos \
+    python scripts/export_dashboard_notebook.py EXECUTED.ipynb --slug caminos-plos-2026 \
         --title "..." --paper "..." --data "F:/warehouse/caminos (figP_out, plosr_7f7a660e)"
 
 Exit codes: 0 written, 1 the notebook holds an error output or no figure, 2 usage.

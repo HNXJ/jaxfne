@@ -28,7 +28,9 @@ def _col(name, n, seed, *, layers=("L2/3", "L4"), dt_ms=0.5):
 
 def _unpack(ens):
     el = ens.params["edge_list"]
-    pre = np.asarray(el.pre); post = np.asarray(el.post); w = np.asarray(el.weight)
+    pre = np.asarray(el.pre)
+    post = np.asarray(el.post)
+    w = np.asarray(el.weight)
     nt = ens.neuron_table()
     model = np.asarray([r["model"] for r in nt])
     return ens.params["emitter"], el, pre, post, w, model, nt
@@ -203,7 +205,8 @@ def test_connect_offset_x_separates_member_positions():
                         layout="offset_x")
     pos = np.asarray(ens.params["positions"])
     model = np.asarray([r["model"] for r in ens.neuron_table()])
-    x0 = pos[model == 0, 0]; x1 = pos[model == 1, 0]
+    x0 = pos[model == 0, 0]
+    x1 = pos[model == 1, 0]
     assert x1.min() >= x0.max()           # member 1 placed to the right of member 0
 
 

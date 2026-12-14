@@ -79,9 +79,12 @@ def _interarea_model(p_ff, p_fb, l2l=None):
     )
     model = jtfne.construct(cfg)
     el = model.params["edge_list"]
-    pre = np.asarray(el.pre); post = np.asarray(el.post); w = np.asarray(el.weight)
+    pre = np.asarray(el.pre)
+    post = np.asarray(el.post)
+    w = np.asarray(el.weight)
     nt = pd.DataFrame(model.neuron_table())
-    area = nt["area"].values; layer = nt["layer"].values
+    area = nt["area"].values
+    layer = nt["layer"].values
     cross = (area[pre] == "V1") & (area[post] == "V4")
     return pre, post, w, layer, cross
 
@@ -94,7 +97,8 @@ def test_interarea_off_produces_no_cross_edges():
 def test_interarea_feedforward_routes_l23_to_l4():
     pre, post, w, layer, cross = _interarea_model(0.5, 0.0)
     assert int(cross.sum()) > 0
-    src = set(layer[pre[cross]]); dst = set(layer[post[cross]])
+    src = set(layer[pre[cross]])
+    dst = set(layer[post[cross]])
     assert src <= {"L2", "L3"}      # feedforward source is L2/3
     assert dst == {"L4"}            # feedforward target is L4
 
@@ -102,7 +106,8 @@ def test_interarea_feedforward_routes_l23_to_l4():
 def test_interarea_feedback_routes_l6_to_l1_l5():
     pre, post, w, layer, cross = _interarea_model(0.0, 0.5)
     assert int(cross.sum()) > 0
-    src = set(layer[pre[cross]]); dst = set(layer[post[cross]])
+    src = set(layer[pre[cross]])
+    dst = set(layer[post[cross]])
     assert src == {"L6"}            # feedback source is L6
     assert dst <= {"L1", "L5"}      # feedback target is L1/L5
 
@@ -185,12 +190,17 @@ def test_build_multi_area_columns_wires_bidirectional_hierarchy():
     )
     model = jtfne.construct(cfg)
     nt = pd.DataFrame(model.neuron_table())
-    area = nt["area"].values; layer = nt["layer"].values
-    el = model.params["edge_list"]; pre = np.asarray(el.pre); post = np.asarray(el.post)
+    area = nt["area"].values
+    layer = nt["layer"].values
+    el = model.params["edge_list"]
+    pre = np.asarray(el.pre)
+    post = np.asarray(el.post)
     rank = {a: i for i, a in enumerate(areas)}
     inter = area[pre] != area[post]
-    rpre = np.array([rank[a] for a in area[pre]]); rpost = np.array([rank[a] for a in area[post]])
-    ff = inter & (rpre < rpost); fb = inter & (rpre > rpost)
+    rpre = np.array([rank[a] for a in area[pre]])
+    rpost = np.array([rank[a] for a in area[post]])
+    ff = inter & (rpre < rpost)
+    fb = inter & (rpre > rpost)
     assert int(ff.sum()) > 0 and int(fb.sum()) > 0          # both directions present
     assert set(layer[post[ff]]) == {"L4"}                   # feedforward targets L4
     assert set(layer[pre[ff]]) == {"L2/3"}                  # from superficial L2/3

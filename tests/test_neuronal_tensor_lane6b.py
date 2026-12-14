@@ -471,10 +471,11 @@ def test_reversal_is_metadata_only_on_the_current_route():
 
 def test_pose_translation_grows_velocity_delays():
     def tensor(offset):
-        area = lambda name, dx: nt.Area(
-            name=name, layers=[nt.Layer(
-                name="L4", n_neurons=4, neuron_types=[_nt("E")])],
-            pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
+        def area(name, dx):
+            return nt.Area(
+                    name=name, layers=[nt.Layer(
+                        name="L4", n_neurons=4, neuron_types=[_nt("E")])],
+                    pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
         conn = nt.AreaConnection(
             source_area="V1", source_layer="L4", source_neuron_type="E",
             target_area="V4", target_layer="L4", target_neuron_type="E",
@@ -489,10 +490,11 @@ def test_pose_translation_grows_velocity_delays():
 
 
 def test_velocity_delays_match_pairwise_distance():
-    mk = lambda name, dx: nt.Area(
-        name=name, layers=[nt.Layer(
-            name="L4", n_neurons=4, neuron_types=[_nt("E")])],
-        pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
+    def mk(name, dx):
+        return nt.Area(
+            name=name, layers=[nt.Layer(
+                name="L4", n_neurons=4, neuron_types=[_nt("E")])],
+            pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
     conn = nt.AreaConnection(
         source_area="V1", source_layer="L4", source_neuron_type="E",
         target_area="V4", target_layer="L4", target_neuron_type="E",
