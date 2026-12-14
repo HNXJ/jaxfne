@@ -41,7 +41,7 @@
   - `.github/CONTRIBUTING.md`: deleted redundant pointer copy that shadowed root `CONTRIBUTING.md` on GitHub (`tests/test_v0342_evidence_inventory_paths.py:17` skips cleanly when absent).
   - `CONTRIBUTING.md:15`: removed redundant `,opt` extra (`dev` already includes `optax>=0.2`).
   - `Makefile:15`, `.gitignore:41`: updated stale `docs/ci_policy.md` -> `docs/reference/project/ci_policy.md`.
-  - `.gitignore:75-80`: removed stale `skills/` comment and redundant `.cursor/`/`.opencode/` ignore lines already covered at lines 71 & 91.
+  - `.gitignore:75-80`: removed stale `skills/` comment and redundant `.cursor/`/`.opencode/` ignore lines already covered at lines 71 & 84.
   - `pyproject.toml:2-5,69-70`: updated stale Hatchling `<1.30` and `jnwb>=0.2.20` "once released" comments without altering dependencies or pins.
   - `.github/workflows/macroscope-trigger.yml:4-6`: updated stale "every PR" / nonexistent `AGENTS.md` "PR review" comment to match `branches: [main]`.
   - `.github/workflows/release_ci.yml:3`: updated "one hosted CI workflow" -> "one hosted test workflow" (`dashboard.yml` also runs on `main`).
@@ -111,7 +111,7 @@
   - `jaxfne/multiscale/__init__.py:1`: updated stale `"v0.6.0"` docstring to `"General-purpose multiscale foundations for jaxfne."` (shipped in v0.5.15).
   - Dead private symbols deleted (verified 0 references across repo): `_ZERO_GUARD` (`jaxfne/analysis/spectral.py:20`), `_w0_address_table` (`jaxfne/augment.py:722`), `_PARAMETERIZATION_MODES` (`jaxfne/emitters_adex2comp.py:49`), `_MULTI_TRIGGERS` (`jaxfne/emitters_hh.py:1444-1452`).
   - `jaxfne/vis/network3d.py:148`: removed unused `# noqa: F401` on returned `go`.
-  - Docstring/comment updates (1-line replacements preserving line-number audit baselines): `jaxfne/emitter_registry.py` (`register_channel` / `get_channel`), `jaxfne/sanity_delta.py:1`, `jaxfne/sanity_runtime.py:1`, `jaxfne/intervene.py:1`, `jaxfne/optim/__init__.py:19` (`HYBRID`), `jaxfne/__init__.py:96` (`above` -> `below`), `jaxfne/emitters.py:5297` (`2000+` -> `5000+`).
+  - Docstring/comment updates (1-line replacements preserving line-number audit baselines in `sanity_delta.py`, `sanity_runtime.py`, `intervene.py`, `optim/__init__.py`, `__init__.py`, `emitters.py`): `jaxfne/emitter_registry.py` (`register_channel` / `get_channel`), `jaxfne/sanity_delta.py:1`, `jaxfne/sanity_runtime.py:1`, `jaxfne/intervene.py:1`, `jaxfne/optim/__init__.py:19` (`HYBRID`), `jaxfne/__init__.py:96` (`above` -> `below`), `jaxfne/emitters.py:5297` (`2000+` -> `5000+`).
 - **Owner / Behavioral Decisions (REPORT_ONLY):**
   - `jaxfne/util.py:1163` summary fallback `'0.5.13'` vs `_JAXFNE_VERSION`.
   - `jaxfne/public_surface.py` `_ADVANCED` / `ADVANCED_NAMESPACE` missing 7 exposed module attributes (`multiscale`, `hdp_rules_pkpd`, `hdp_rules_multiscale`, `emitter_registry`, `anatomy_chen2023`, `adex_destexhe`, `hdp_rules_ephaptic`) and `0.4.13-pass1` contract identifier.
