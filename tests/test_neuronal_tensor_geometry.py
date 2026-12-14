@@ -423,9 +423,10 @@ def test_merged_tensors_keep_pose_uniformity():
 # preserves them. sigma=1.0 over a 3.0 mm cell keeps the whole cloud in one
 # sampler bucket, so candidate order is selector order in both layouts.
 def _localized_two_area(v1_pose, v4_pose, name="lane6f-posed"):
-    mk = lambda nm, pose: nt.Area(
-        name=nm, layers=[nt.Layer(name="L4", n_neurons=8, neuron_types=[_nt("E")])],
-        pose=pose)
+    def mk(nm, pose):
+        return nt.Area(
+            name=nm, layers=[nt.Layer(name="L4", n_neurons=8, neuron_types=[_nt("E")])],
+            pose=pose)
     conn = nt.AreaConnection(
         source_area="V1", source_layer="L4", source_neuron_type="E",
         target_area="V4", target_layer="L4", target_neuron_type="E",

@@ -72,7 +72,8 @@ def test_d1_local_jacobian_receipt():
   a = jnp.asarray([0.02], dtype=jnp.float32)
   b = jnp.asarray([0.2], dtype=jnp.float32)
   h_k = jnp.asarray([1.1], dtype=jnp.float32)
-  du_dot = lambda hk: _izhikevich_dv_du_recovery_h_k(v, u, jnp.zeros_like(v), a, b, hk)[1]
+  def du_dot(hk):
+      return _izhikevich_dv_du_recovery_h_k(v, u, jnp.zeros_like(v), a, b, hk)[1]
   jac = jax.jacobian(du_dot)(h_k)
   assert float(jac.squeeze()) == pytest.approx(float(a[0] * b[0] * v[0]))
 

@@ -233,7 +233,8 @@ def _case_synaptic_channel_decomposition_trace():
 def _case_dH_component_trace_panels():
     from jaxfne.vis.hdp_diagnostics import dH_component_trace_panels
     t = _t_ms()
-    series = lambda: RNG.normal(size=N_STEPS)
+    def series():
+        return RNG.normal(size=N_STEPS)
     fig = dH_component_trace_panels(
         t, series(), series(), series(), series(), series(), series(), series(),
         _departures(["H_mean", "var_H", "var_w", "dH_income", "dH_rate"]),
@@ -260,7 +261,8 @@ def _case_gain_ratio_sweep_panels():
     from jaxfne.vis.hdp_diagnostics import gain_ratio_sweep_panels
     windows = ["short", "full"]
     K = np.array([0.0, 0.1, 1.0, 10.0])
-    by_window = lambda: {w: RNG.normal(size=K.shape[0]) for w in windows}
+    def by_window():
+        return {w: RNG.normal(size=K.shape[0]) for w in windows}
     fig = gain_ratio_sweep_panels(
         {w: K for w in windows}, by_window(), by_window(), by_window(),
     )

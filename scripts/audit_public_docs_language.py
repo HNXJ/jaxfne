@@ -33,7 +33,6 @@ CODE_GLOBS = ("jaxfne/**/*.py", "scripts/**/*.py", "tests/**/*.py")
 # material, not live public-facing pages -- excluded from the language check.
 EXEMPT_PREFIXES = (
     "docs/reference/releases/",
-    "docs/v047_refactor_audit.md",
     "docs/archive/tutorials_v030/",
     "docs/reference/changelog.md",
 )

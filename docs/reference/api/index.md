@@ -72,6 +72,8 @@ loaders, and bridges into `Configuration`.
 | Resource | Page |
 |----------|------|
 | Tensor circuit model | [NeuronalTensor](model/neuronal_tensor.md) |
+| Emitter kernels & specs | [Emitters](model/emitters.md) |
+| PseudoGenome (JDNA) | [JDNA](model/jdna.md) |
 | Controlled tensor augmentation | [Augment](core/augment.md) |
 
 Representative symbols: `NeuronalTensor`, `Area`, `Layer`, `NeuronType`,
@@ -88,6 +90,7 @@ Source tensors, laminar projection, field operators, and proxy readouts.
 | Field schema | [Field schema](readout/field_schema.md) |
 | Field operators | [Fields](readout/fields.md) |
 | Probe operators | [Probes](readout/probes.md) |
+| Visualization | [Visualization](readout/vis.md) |
 
 Representative symbols: `construct_source_tensor`, `project_laminar_sources`,
 `compute_fields`, `FieldOutput`, `eeg_proxy_transform`, `meg_proxy_transform`,
@@ -129,6 +132,10 @@ vocabulary.
 ### Evidence and validation
 
 Manifests, hashes, export helpers, and validation reports.
+
+| Resource | Page |
+|----------|------|
+| Error catalog | [Errors](../errors.md) |
 
 Representative symbols: `manifest`, `asset_hashes`, `config_hash`,
 `export_report`, `validation_report`, `save_receipt`, `sha256_file`,

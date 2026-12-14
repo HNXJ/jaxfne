@@ -1,12 +1,8 @@
 [build-system]
-# Temporary publishing bound: Core Metadata 2.5 is standardized, but the
-# current Twine/upload toolchain does not yet consistently accept it.
-# Hatchling <1.30 retains Metadata 2.4 generation. Reevaluate after the
-# project toolchain accepts Metadata 2.5.
-# Pinned exactly, not ranged: the wheel's WHEEL metadata embeds
+# Build backend pinned exactly, not ranged: the wheel's WHEEL metadata embeds
 # "Generator: hatchling <version>", so a version change inside a range
 # silently changes the artifact SHA256 while nothing fails. 1.29.0 built
-# the published v0.4.20 and v0.4.21 releases; 0.5.10 builds with 1.33.0.
+# the published v0.4.20 and v0.4.21 releases; 0.5.10+ builds with 1.33.0.
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
@@ -67,7 +63,7 @@ io = ["pyyaml", "zarr", "h5py"]
 # pynwb_compat.write_nwb works and jaxfne.jnwb_view returns numpy views.
 # Released floor >=0.2.19 provides jnwb.jaxfne.write_simulation_view_nwb;
 # 6-channel AdEx2Comp/q persistence (XFER-08) and JnwbTrials batch/source_contract
-# extensions (XFER-11) require jnwb>=0.2.20 once released.
+# extensions (XFER-11) require jnwb>=0.2.20 (available on PyPI; floor bump is a release decision).
 jnwb = ["jnwb>=0.2.19; python_version >= '3.12'", "pynwb>=3.1"]
 # The frozen publication figures are renderer-versioned receipts: matplotlib 3.11
 # changes bbox_inches="tight" text extents, shifting rendered dimensions by 1-8 px

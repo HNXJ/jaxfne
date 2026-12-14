@@ -145,7 +145,7 @@ Replication bindings (adopted 2026-10-11; B8 2026-10-18):
 - B2 negative verdicts go in the claim ledger with their reason, one row per criterion.
 - B3 one emitter per release, authorized by Hamm, gated by a P4 test perturbing every accepted parameter.
 - B4 narrowing, one class per commit with its gate; generated assets regenerate at the docs build
-  (`artifacts/etudes/meta/plans/narrowing_plan.md`).
+  (archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/narrowing_plan.md`).
 - B5 GPU: one job at a time, claimed in jchat. B6 each accepted binding becomes a todo row the same
   session. B7 calibrate on synthetic nulls and known positives before a signature.
 - B8 pilot-then-sign: a lane runs its full pipeline on unscored pilot seeds and a known positive before

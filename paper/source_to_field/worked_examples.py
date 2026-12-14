@@ -526,7 +526,7 @@ def run_multiseed_flagship(out_json: Path = OUT_MULTISEED) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--examples-only", action="store_true", help="Run only the 5 standalone worked examples (default).")
+    parser.add_argument("--examples-only", action="store_true", help="Run only the 6 standalone worked examples (default).")
     parser.add_argument("--all", action="store_true", help="Also generate Brunel rasters and run 5-seed flagship analysis (requires repo root).")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for JSON/NPZ artifacts.")
     args = parser.parse_args()
@@ -546,7 +546,7 @@ def main() -> int:
     }
     out_summary.parent.mkdir(parents=True, exist_ok=True)
     out_summary.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print(f"jaxfne={jtfne.__version__} | 5 worked examples OK")
+    print(f"jaxfne={jtfne.__version__} | 6 worked examples OK")
 
     if args.all and not args.examples_only:
         generate_brunel_rasters(out_brunel)

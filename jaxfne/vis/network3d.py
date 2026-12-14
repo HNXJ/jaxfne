@@ -145,7 +145,7 @@ def _require_plotly():
     """Lazy-import Plotly; raise with a clear install message if missing."""
     try:
         import plotly  # noqa: F401
-        import plotly.graph_objects as go  # noqa: F401
+        import plotly.graph_objects as go
         return go
     except ImportError:
         raise ImportError(

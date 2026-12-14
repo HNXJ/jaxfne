@@ -184,7 +184,7 @@ def test_manifest_no_empirical_or_mechanism_claim():
     import re
     # Only flag if "empirically_validated" appears NOT preceded by "not_"
     bad_ev = re.search(r'(?<!not_)empirically_validated', mf_str)
-    assert bad_ev is None, f"Unsafely bare 'empirically_validated' found in manifest JSON"
+    assert bad_ev is None, "Unsafely bare 'empirically_validated' found in manifest JSON"
 
     # Claim labels must be present and correct
     labels = mf["v005_claim_labels"]

@@ -35,10 +35,17 @@ def main() -> int:
             for pat in FORBIDDEN_PATTERNS:
                 if re.search(pat, line):
                     violations.append(f"{fname}:{idx}: matched {pat!r} -> {line.strip()}")
+    supp_text = (base / "supplement.tex").read_text(encoding="utf-8")
+    supp_figs = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", supp_text)
+    expected_s = [f"figS{k:02d}.pdf" for k in range(1, 21)]
+    if supp_figs[:20] != expected_s:
+        violations.append(
+            f"supplement.tex: expected first 20 figures to be figS01.pdf..figS20.pdf, got {supp_figs[:20]}"
+        )
     if violations:
         print("\n".join(violations), file=sys.stderr)
         return 1
-    print("OK: main.tex and supplement.tex are free of forbidden governance/repo terminology.")
+    print("OK: main.tex and supplement.tex are free of forbidden governance/repo terminology and figS01..figS20 order is valid.")
     return 0
 
 
