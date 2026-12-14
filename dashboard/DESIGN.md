@@ -26,7 +26,7 @@ shows scored results only from committed evidence.
 | `dashboard/data/replications.sample.json` | dispatcher | hand-written example of the data contract (`"sample": true`) for building the page |
 | `scripts/build_dashboard_data.py` | worker | sources.json + lane JSONs (`git show <sha>:<path>`) → `dashboard/data/replications.json` |
 | `scripts/export_dashboard_notebook.py` | worker | executed `.ipynb` → `dashboard/notebooks/*.html` + `index.json` |
-| `tests/test_dashboard_build.py` | worker | generator and dashboard tests |
+| `tests/test_dashboard_data.py` | worker | generator and dashboard tests |
 | `dashboard/index.html`, `app.js`, `style.css` | opencode | the page |
 
 ## Data contract (`replications.json`, schema `jaxfne-replications/2`)
