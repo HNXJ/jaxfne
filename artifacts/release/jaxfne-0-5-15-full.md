@@ -1,6 +1,6 @@
 # JaxFNE v0.5.15 — Multiscale Biophysical Modeling, Public-API Extensibility & Scientific Qualification
 
-**Candidate revision:** `HNXJ/jaxfne@dev` (`659cef59ef23c296d53ca17b238f0e1cb0f69772`) · **Package version:** `jaxfne==0.5.15` (pre-release candidate on the development branch; PyPI publication follows final release review)  
+**Candidate revision:** `HNXJ/jaxfne@dev` (`47f8f8e7897794d4f5324f4f775f38fc6d72f205`, superseding historical `659cef59`; see `jason_two_email_report.md` and `fable_coauthor_review_response.md` for Email 2 & Fable High coauthor review updates) · **Package version:** `jaxfne==0.5.15` (pre-release candidate on the development branch; PyPI publication follows final release review)  
 **Repository:** [https://github.com/HNXJ/jaxfne](https://github.com/HNXJ/jaxfne)
 
 ---
