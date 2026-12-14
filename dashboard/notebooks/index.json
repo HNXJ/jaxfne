@@ -33,8 +33,8 @@
    "paper": "Soplata (2017) + Liang (2015) + Eisen/Xiong (2024)",
    "html": "propofol-macaque-multiscale.html",
    "panels": 1,
-   "build_sha": "e16497c77c6926d55720f1150eb0ce31cb2f9e4d",
-   "data": "M1-M5 ablations, strict_units=True, 8 ms delay, NHP1 FIM, NHP2 held-out, continuous IV"
+   "build_sha": "d511933b54d56c09b9e31f7164f6fdf5707121db",
+   "data": "M1-M5 ablations, strict_units=True, 8 ms delay, NHP1 FIM, NHP2 3-seed benchmark, continuous IV"
   },
   {
    "slug": "propofol-multiscale",

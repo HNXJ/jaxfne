@@ -34,16 +34,19 @@
    - Dashboard notebook: `dashboard/notebooks/liang-2015-pknmm.html`.
 
 3. **Unified H-State Bidirectional Macaque Composition (`artifacts/etudes/papers/propofol_macaque_multiscale/`):**
+   - **Epistemic Scope (Q1):** Exploratory mechanistic reconstruction (`M1..M5`), nominal-parameter local sensitivity on `NHP1` (not an optimized parameter fit), and out-of-protocol literature benchmark check on `NHP2` (not raw-data validation).
    - Composes `pkpd` (`dt = 1.0 ms`), `soplata_tc` (`dt = 0.01 ms`, 100 substeps/ms), and 4-region macaque `cortical_nmm` (`PFC, FEF, PPC, STG`, `dt = 0.5 ms`) in one `simulate_coupled_system(..., strict_units=True)` graph with `8 ms` bidirectional delays.
-   - **5-Model Ablation (`M1..M5`, Awake `C_e = 0` vs LOC `C_e = 3.4 ug/mL`):**
+   - **5-Model Ablation (`M1..M5`, Awake `C_e = 0` vs LOC `C_e = 3.4 ug/mL`, Q4 Regime Scope):**
      - `M1_tc_only`: `TC peak = 20.67 Hz`, no cortical rate.
      - `M2_nmm_only` / `M3_pknmm`: `cort_rate 3.98 -> 2.44 Hz`, `tau_ratio = 1.07x`, no TC alpha (`1.33 Hz`).
      - `M4_unidirectional`: `cort_rate 3.98 -> 2.54 Hz`, `tau_ratio = 1.05x`, `TC peak = 20.67 Hz`.
-     - `M5_bidirectional`: `cort_rate 3.98 -> 2.54 Hz`, **`tau_ratio = 1.16x`**, and **`TC peak = 11.33 Hz`** (alpha emergence requires closed-loop feedback).
-   - **NHP1 Calibration, FIM Identifiability & Held-Out NHP2 (`Eisen 2024`, `Xiong 2024`):**
-     - Single-epoch NHP1 FIM (`cond = 3,574.4`, singular values `[23.07, 1.50, 0.275, 0.0065]`) constrains `nmm_lambda_max_add` (`SE = 0.0435`) while showing `ec50_ug_ml` (`SE = 32.91`) and `tc_to_cort_gain` (`SE = 151.42`) are degenerate from one concentration.
-     - Held-out NHP2 (`C_e = 2.6 ug/mL`) predicts `cort_rate = 2.74 Hz`, `tau_ratio = 1.09x`, `TC peak = 11.33 Hz`.
-   - **Continuous IV & Convergence:** Time-compressed (`450x`) 12 s induction-recovery (`3.98 -> 2.21 -> 3.88 Hz`), `dt_tc` convergence (`0.06%` rate, `0.90%` `tau`), `parseval_rel_err <= 2.68e-16`, `csd_units = "V"`.
+     - `M5_bidirectional`: `cort_rate 3.98 -> 2.54 Hz`, **`tau_ratio = 1.16x`**, and **`TC peak = 11.33 Hz`**. This alpha shift and slowing increase are specific to this coupled parameter configuration and operating point (`i_app_tc_base=0.25`, `g_h=0.0032`, `C_e=3.4`); standalone Soplata TC–RE (`M1`) independently generates `10.4–11.2 Hz` alpha under direct tonic drive (`I_app=0.30, spm=2–3`).
+   - **NHP1 Sensitivity & NHP2 Literature Benchmark Errors / Uncertainty (Q5):**
+     - Single-epoch `NHP1` FIM (`cond = 3,574.4`, singular values `[23.07, 1.50, 0.275, 0.0065]`) constrains `nmm_lambda_max_add` (`SE = 0.0435`) while leaving `ec50_ug_ml` (`SE = 32.91`) and `tc_to_cort_gain` (`SE = 151.42`) non-identifiable (linearized parameter-propagated intervals diverge).
+     - `NHP2` (`C_e = 2.6 ug/mL`, 3-seed `mean ± sd`): `cort_rate = 2.760 ± 0.022 Hz` (`+1.760 Hz / +176.0%` vs Xiong 2024 cohort `~1.0 Hz`), `var1_tau_ratio = 1.148 ± 0.057x` (`-0.852x / -42.6%` vs Eisen 2024 DeLASE `~2.0x`), `log10_sw_ratio = 0.078 ± 0.023` (qualitative `>0`; numeric ratio unpublished), `tc_alpha_peak = 11.333 ± 0.000 Hz` (Soplata/frontal reference; no thalamic recordings in Xiong/Eisen 2024).
+   - **Continuous IV Compression (Q3), Laminar Dimensions (Q2) & Convergence:**
+     - `450x` rapid-sweep 12 s induction-recovery (`3.98 -> 2.21 -> 3.88 Hz`, `max_abs_ascending_lag = 0.388 Hz`, `max_abs_descending_lag = 0.166 Hz` vs 5-point quasi-static `M5`) shrinks `tau_PK/tau_neural` by `450x` and is a non-adiabatic visualization, not equivalent to real-time 90-min induction-recovery.
+     - `dt_tc` convergence (`0.06%` rate, `0.90%` `tau`), `parseval_rel_err <= 2.68e-16`, `laminar_potential_units = "V"`, `laminar_field_units = "V/m"`, `laminar_csd_source_units = "A/m^3"`.
    - **Preserved Negative Results:** Oddball `82 -> 40 Hz` high-gamma shift (Xiong 2024) is not reproduced without explicit oddball circuitry.
    - Dashboard notebook: `dashboard/notebooks/propofol-macaque-multiscale.html`.
 

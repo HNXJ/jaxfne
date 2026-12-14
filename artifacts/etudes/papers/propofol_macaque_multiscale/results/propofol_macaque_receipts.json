@@ -1,6 +1,6 @@
 {
   "schema_version": "jaxfne.propofol_macaque_receipts.v1",
-  "elapsed_s": 352.2629233120242,
+  "elapsed_s": 244.08358104602667,
   "disclaimers": {
     "clinical_protocol_optimization": "Exploratory computational modeling only; no clinical dosing optimization claimed.",
     "monkey_to_human_translation": "Macaque parameters and allometric PK approximation are not validated for human clinical translation.",
@@ -187,6 +187,11 @@
     }
   },
   "calibration_and_identifiability": {
+    "epistemic_classification": {
+      "architecture": "exploratory_mechanistic_reconstruction",
+      "nhp1_evaluation": "nominal_parameter_local_sensitivity_not_optimized_fit",
+      "nhp2_evaluation": "out_of_protocol_literature_benchmark_check_not_raw_data_validation"
+    },
     "theta_keys": [
       "ec50_ug_ml",
       "tc_to_cort_gain",
@@ -233,6 +238,41 @@
       0.058117547264180155,
       11.333333333333332
     ],
+    "nhp2_benchmark_comparison": {
+      "cort_rate_hz": {
+        "predicted_mean": 2.759870822060895,
+        "predicted_sd_3seed": 0.022240365520035173,
+        "observed_target": 1.0,
+        "target_provenance": "Xiong 2024 cohort LOC ~1.0 Hz (not NHP2-specific)",
+        "signed_error": 1.7598708220608952,
+        "rel_error_pct": 175.98708220608953
+      },
+      "var1_tau_ratio": {
+        "predicted_mean": 1.147538617273219,
+        "predicted_sd_3seed": 0.05732266244505927,
+        "observed_target": 2.0,
+        "target_provenance": "Eisen 2024 DeLASE unconscious/awake ~2.0x (NHP2 R^2=0.853, p<0.001)",
+        "signed_error": -0.8524613827267811,
+        "rel_error_pct": -42.623069136339055
+      },
+      "log10_sw_ratio": {
+        "predicted_mean": 0.07767824938848887,
+        "predicted_sd_3seed": 0.023424883652896782,
+        "observed_target": null,
+        "target_provenance": "Xiong 2024 qualitative slow (~1 Hz) increase >0 (numeric ratio unpublished)",
+        "signed_error": null,
+        "rel_error_pct": null
+      },
+      "tc_alpha_peak_hz": {
+        "predicted_mean": 11.333333333333334,
+        "predicted_sd_3seed": 2.175583928816829e-15,
+        "observed_target": null,
+        "target_provenance": "Soplata/frontal 8-13 Hz alpha reference (no thalamic recordings in Xiong/Eisen 2024)",
+        "signed_error": null,
+        "rel_error_pct": null
+      },
+      "parameter_uncertainty_note": "Single-epoch NHP1 FIM cond=3574.4 leaves ec50_ug_ml (CRLB SE=32.91) and tc_to_cort_gain (CRLB SE=151.42) non-identifiable; linearized parameter-propagated intervals diverge."
+    },
     "jacobian": [
       [
         0.28675571345148587,
@@ -290,12 +330,31 @@
     "loc_rate_hz": 2.2149632415338374,
     "recovery_rate_hz": 3.8823398493922117,
     "ce_peak_ug_ml": 12.110830018056141,
-    "pk_time_scale_compression": 450.0
+    "pk_time_scale_compression": 450.0,
+    "compression_qualification": {
+      "ce_grid_ug_ml": [
+        0.0,
+        2.0,
+        4.0,
+        8.0,
+        12.0
+      ],
+      "quasistatic_cort_rate_hz": [
+        4.015772119281906,
+        3.0344401471944114,
+        2.4820650114663105,
+        2.2836114555752216,
+        2.246237484612793
+      ],
+      "max_abs_ascending_lag_hz": 0.38842478535623126,
+      "max_abs_descending_lag_hz": 0.1657920193338165,
+      "qualification": "Non-adiabatic rapid-sweep visualization (pk_time_scale=450.0 compresses tau_PK/tau_neural by 450x); not equivalent to real-time 90-min induction-recovery."
+    }
   },
   "dt_convergence_m5": {
     "dt_0.01_cort_rate_hz": 2.5263725499425873,
     "dt_0.005_cort_rate_hz": 2.5248046035567286,
     "dt_0.01_tau_s": 0.03022255576894562,
-    "dt_0.005_tau_s": 0.029951729813886663
+    "dt_0.005_tau_s": 0.029951729813885216
   }
 }

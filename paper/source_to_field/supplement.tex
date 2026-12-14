@@ -225,11 +225,11 @@ ID & Reference Model & Backend / Dtype & Deterministic Repeat & Wall (s) \\
 \subsection{Propofol Replications and Macaque Multiscale Ablations}
 \label{sec:s_propofol_macaque}
 
-Table~\ref{tab:s_macaque_ablation} and Fig.~\ref{fig:s_macaque_ablation} summarize the five-model ablation (\texttt{M1}--\texttt{M5}) of the unified \texttt{strict\_units=True} macaque propofol architecture ($8\,$ms bidirectional delay, $\Delta t_{\mathrm{TC}}=0.01$\,ms, $\Delta t_{\mathrm{NMM}}=0.5$\,ms, $\Delta t_{\mathrm{PK}}=1.0$\,ms; Parseval relative error $\le 2.68\times 10^{-16}$, conserved somatic--dendritic dipole $\max|\sum I| < 10^{-12}$\,nA, volumetric CSD in V). Under continuous time-compressed IV infusion ($450\times$ PK compression, $C_e$ peak $12.11\,\mu\mathrm{g/mL}$), \texttt{M5} transitions reversibly from $3.98$\,Hz (awake) to $2.21$\,Hz (LOC) and recovers to $3.88$\,Hz; refining $\Delta t_{\mathrm{TC}}$ from $0.01$ to $0.005$\,ms shifts cortical rate by $0.06\%$ ($2.526 \to 2.525$\,Hz) and $\mathrm{VAR}(1)$ $\tau$ by $0.90\%$ ($0.0302 \to 0.0300$\,s).
+Table~\ref{tab:s_macaque_ablation} and Fig.~\ref{fig:s_macaque_ablation} summarize the five-model ablation (\texttt{M1}--\texttt{M5}) of the unified \texttt{strict\_units=True} exploratory macaque propofol reconstruction ($8\,$ms bidirectional delay, $\Delta t_{\mathrm{TC}}=0.01$\,ms, $\Delta t_{\mathrm{NMM}}=0.5$\,ms, $\Delta t_{\mathrm{PK}}=1.0$\,ms; Parseval relative error $\le 2.68\times 10^{-16}$, conserved somatic--dendritic dipole $\max|\sum I| < 10^{-12}$\,nA, volumetric CSD source in $\mathrm{A/m}^3$, Poisson potential $\phi$ in V, electric field in V/m). Within this coupled operating point ($I_{\mathrm{app,TC}}=0.25\,\mu\mathrm{A/cm}^2$, $g_H=0.0032\,\mathrm{mS/cm}^2$, $C_e=3.4\,\mu\mathrm{g/mL}$), shifting TC activity from $20.67$\,Hz to $11.33$\,Hz alpha requires bidirectional feedback (\texttt{M5}), whereas standalone Soplata circuitry (\texttt{M1}) independently generates $10.4$--$11.2$\,Hz alpha under direct tonic drive ($I_{\mathrm{app}}=0.30\,\mu\mathrm{A/cm}^2$). Under a non-adiabatic $450\times$ time-compressed rapid-sweep IV infusion ($C_e$ peak $12.11\,\mu\mathrm{g/mL}$, shrinking $\tau_{\mathrm{PK}}/\tau_{\mathrm{neural}}$ by $450\times$; not equivalent to real-time 90-min induction--recovery), \texttt{M5} shifts from $3.98$\,Hz (awake) to $2.21$\,Hz (LOC) and recovers to $3.88$\,Hz (maximum ascending lag $0.388$\,Hz and descending lag $0.166$\,Hz vs.\ 5-point quasi-static rates $[4.02, 3.03, 2.48, 2.28, 2.25]$\,Hz); refining $\Delta t_{\mathrm{TC}}$ from $0.01$ to $0.005$\,ms shifts cortical rate by $0.06\%$ ($2.526 \to 2.525$\,Hz) and $\mathrm{VAR}(1)$ $\tau$ by $0.90\%$ ($0.0302 \to 0.0300$\,s). Table~\ref{tab:s_nhp2_benchmark} reports out-of-protocol \texttt{NHP2} ($C_e=2.6\,\mu\mathrm{g/mL}$) 3-seed benchmark predictions alongside published targets and signed errors.
 
 \begin{table}[htbp]
 \centering
-\caption{Five-model ablation (\texttt{M1}--\texttt{M5}) comparing Awake ($C_e=0$) and LOC ($C_e=3.4\,\mu\mathrm{g/mL}$) across the unified macaque propofol architecture (exploratory modeling; oddball $82\to 40$\,Hz gamma shift not reproduced).}
+\caption{Five-model ablation (\texttt{M1}--\texttt{M5}) comparing Awake ($C_e=0$) and LOC ($C_e=3.4\,\mu\mathrm{g/mL}$) across the unified exploratory macaque propofol architecture (oddball $82\to 40$\,Hz gamma shift not reproduced).}
 \label{tab:s_macaque_ablation}
 \scriptsize
 \setlength{\tabcolsep}{4.0pt}
@@ -246,10 +246,28 @@ Ablation & Cort.\ Rate (Awake $\to$ LOC, Hz) & TC Peak (LOC, Hz) & $\mathrm{VAR}
 \end{tabular}
 \end{table}
 
+\begin{table}[htbp]
+\centering
+\caption{Out-of-protocol \texttt{NHP2} ($C_e=2.6\,\mu\mathrm{g/mL}$, 3-seed $\text{mean}\pm\text{SD}$) literature benchmark comparison (nominal parameters, not raw-data validation; single-epoch \texttt{NHP1} FIM $\kappa=3{,}574$ leaves $\mathrm{EC}_{50}$ and $w_{\mathrm{TC}\to\mathrm{C}}$ non-identifiable).}
+\label{tab:s_nhp2_benchmark}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Observable & \texttt{NHP2} Pred.\ (3-seed) & Target & Signed / Rel.\ Err. & Target Provenance \\
+\midrule
+Cort.\ rate (Hz) & $2.760\pm 0.022$ & $1.0$ & $+1.760$ ($+176.0\%$) & Xiong 2024 cohort LOC \\
+$\mathrm{VAR}(1)$ $\tau_{\mathrm{LOC}}/\tau_{\mathrm{Aw}}$ & $1.148\pm 0.057\times$ & $2.0\times$ & $-0.852$ ($-42.6\%$) & Eisen 2024 DeLASE (\texttt{NHP2} $R^2=0.853$) \\
+$\log_{10}(\mathrm{SW}_{\mathrm{LOC}}/\mathrm{SW}_{\mathrm{Aw}})$ & $0.078\pm 0.023$ & $>0$ & --- & Qualitative only (ratio unpub.) \\
+TC alpha peak (Hz) & $11.333\pm 0.000$ & $8$--$13$ & --- & Soplata ref.\ (no NHP thalamus rec.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.98\textwidth]{fig_5model_ablation.pdf}
-\caption{\textbf{Unified \texttt{M1}--\texttt{M5} macaque propofol ablation.} \textbf{(A)} Cortical firing-rate suppression from Awake ($C_e=0$) to LOC ($C_e=3.4\,\mu\mathrm{g/mL}$). \textbf{(B)} Thalamocortical $11.33$\,Hz alpha emergence requires bidirectional cortical feedback (\texttt{M5}). \textbf{(C)} $\mathrm{VAR}(1)$ linear-stability decay timescale ratio ($\tau_{\mathrm{LOC}}/\tau_{\mathrm{Awake}}$) relative to the empirical $\sim 2.0\times$ macaque destabilization benchmark \cite{eisen2024}.}
+\caption{\textbf{Unified \texttt{M1}--\texttt{M5} exploratory macaque propofol ablation.} \textbf{(A)} Cortical firing-rate suppression from Awake ($C_e=0$) to LOC ($C_e=3.4\,\mu\mathrm{g/mL}$). \textbf{(B)} Regime-specific thalamocortical $11.33$\,Hz alpha shift under bidirectional feedback (\texttt{M5}) at $I_{\mathrm{app,TC}}=0.25\,\mu\mathrm{A/cm}^2$. \textbf{(C)} $\mathrm{VAR}(1)$ linear-stability decay timescale ratio ($\tau_{\mathrm{LOC}}/\tau_{\mathrm{Awake}}$) relative to the empirical $\sim 2.0\times$ macaque destabilization benchmark \cite{eisen2024}.}
 \label{fig:s_macaque_ablation}
 \end{figure}
 

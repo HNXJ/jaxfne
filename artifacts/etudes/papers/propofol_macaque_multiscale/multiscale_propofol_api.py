@@ -12,15 +12,23 @@ All 5 ablation models (``M1_tc_only``, ``M2_nmm_only``, ``M3_pknmm``, ``M4_unidi
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-import jaxfne as jtfne
-from artifacts.etudes.papers.soplata2017.soplata2017_api import (
+ROOT = Path(__file__).resolve().parents[4]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import jaxfne as jtfne  # noqa: E402
+
+assert "site-packages" not in jtfne.__file__, "P-025: imported jaxfne from site-packages instead of repo root"
+from artifacts.etudes.papers.soplata2017.soplata2017_api import (  # noqa: E402
     compute_peak_alpha_metrics,
     compute_tort_pac,
 )
@@ -560,7 +568,9 @@ def simulate_macaque_multiscale(
         "eeg_v": np.asarray(eeg_v),
         "eeg_phys_v": np.asarray(eeg_prov["physical_dipolar_V"]),
         "eeg_proxy_v": np.asarray(eeg_prov["neural_mass_dipole_proxy_V"]),
-        "csd_units": csd_info["units"],
+        "laminar_potential_units": csd_info["units"],
+        "laminar_field_units": csd_info["field_units"],
+        "laminar_csd_source_units": csd_info["csd_units"],
         "tc_net_current_max_abs_nA": float(np.max(np.abs(np.asarray(tc_dip["net_current_nA"])))),
     }
 
@@ -659,7 +669,74 @@ def compute_nhp_calibration_and_identifiability(
     cov = np.linalg.pinv(fim + 1e-8 * np.eye(4))
     se = np.sqrt(np.maximum(0.0, np.diag(cov)))
 
+    # 3-seed uncertainty for out-of-protocol NHP2 literature-benchmark comparison (Q1, Q5)
+    from dataclasses import replace as _dc_replace
+
+    nhp2_seeds = (42, 43, 44)
+    nhp2_vecs = []
+    for s in nhp2_seeds:
+        cfg_s = _dc_replace(cfg_base, seed=s)
+        sim_aw_s = simulate_macaque_multiscale(cfg_s, n_macro_steps=n_macro_steps, fixed_ce_ug_ml=0.0, theta_override=theta_nom)
+        bm_aw_s = summarize_epoch_biomarkers(sim_aw_s)
+        sim_n2_s = simulate_macaque_multiscale(cfg_s, n_macro_steps=n_macro_steps, fixed_ce_ug_ml=ce_nhp2, theta_override=theta_nom)
+        bm_n2_s = summarize_epoch_biomarkers(sim_n2_s)
+        nhp2_vecs.append(
+            [
+                bm_n2_s["cort_rate_hz"],
+                bm_n2_s["var1_tau_s"] / max(1e-6, bm_aw_s["var1_tau_s"]),
+                float(np.log10(max(1e-6, bm_n2_s["eeg_slow_wave_power"] / max(1e-24, bm_aw_s["eeg_slow_wave_power"])))),
+                bm_n2_s["tc_alpha_peak_hz"],
+            ]
+        )
+    nhp2_arr = np.asarray(nhp2_vecs, dtype=np.float64)
+    nhp2_mean = np.mean(nhp2_arr, axis=0)
+    nhp2_sd = np.std(nhp2_arr, axis=0, ddof=1)
+
+    nhp2_benchmark_comparison = {
+        "cort_rate_hz": {
+            "predicted_mean": float(nhp2_mean[0]),
+            "predicted_sd_3seed": float(nhp2_sd[0]),
+            "observed_target": 1.0,
+            "target_provenance": "Xiong 2024 cohort LOC ~1.0 Hz (not NHP2-specific)",
+            "signed_error": float(nhp2_mean[0] - 1.0),
+            "rel_error_pct": float(100.0 * (nhp2_mean[0] - 1.0) / 1.0),
+        },
+        "var1_tau_ratio": {
+            "predicted_mean": float(nhp2_mean[1]),
+            "predicted_sd_3seed": float(nhp2_sd[1]),
+            "observed_target": 2.0,
+            "target_provenance": "Eisen 2024 DeLASE unconscious/awake ~2.0x (NHP2 R^2=0.853, p<0.001)",
+            "signed_error": float(nhp2_mean[1] - 2.0),
+            "rel_error_pct": float(100.0 * (nhp2_mean[1] - 2.0) / 2.0),
+        },
+        "log10_sw_ratio": {
+            "predicted_mean": float(nhp2_mean[2]),
+            "predicted_sd_3seed": float(nhp2_sd[2]),
+            "observed_target": None,
+            "target_provenance": "Xiong 2024 qualitative slow (~1 Hz) increase >0 (numeric ratio unpublished)",
+            "signed_error": None,
+            "rel_error_pct": None,
+        },
+        "tc_alpha_peak_hz": {
+            "predicted_mean": float(nhp2_mean[3]),
+            "predicted_sd_3seed": float(nhp2_sd[3]),
+            "observed_target": None,
+            "target_provenance": "Soplata/frontal 8-13 Hz alpha reference (no thalamic recordings in Xiong/Eisen 2024)",
+            "signed_error": None,
+            "rel_error_pct": None,
+        },
+        "parameter_uncertainty_note": (
+            f"Single-epoch NHP1 FIM cond={cond:.1f} leaves ec50_ug_ml (CRLB SE={se[0]:.2f}) "
+            f"and tc_to_cort_gain (CRLB SE={se[1]:.2f}) non-identifiable; linearized parameter-propagated intervals diverge."
+        ),
+    }
+
     return {
+        "epistemic_classification": {
+            "architecture": "exploratory_mechanistic_reconstruction",
+            "nhp1_evaluation": "nominal_parameter_local_sensitivity_not_optimized_fit",
+            "nhp2_evaluation": "out_of_protocol_literature_benchmark_check_not_raw_data_validation",
+        },
         "theta_keys": list(keys),
         "theta_nominal": theta_nom,
         "awake_biomarkers": bm_aw,
@@ -667,6 +744,7 @@ def compute_nhp_calibration_and_identifiability(
         "nhp1_targets": [1.0, 2.0, 0.3, 10.5],
         "nhp2_heldout_ce_ug_ml": ce_nhp2,
         "nhp2_heldout_vector": y_nhp2_pred.tolist(),
+        "nhp2_benchmark_comparison": nhp2_benchmark_comparison,
         "jacobian": J.tolist(),
         "singular_values": svals.tolist(),
         "fisher_cond_number": cond,

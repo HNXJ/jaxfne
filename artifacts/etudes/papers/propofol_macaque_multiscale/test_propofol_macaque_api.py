@@ -29,7 +29,9 @@ def test_five_ablations_strict_units_and_conservation():
     for abl in VALID_ABLATIONS:
         cfg = MacaqueMultiscaleConfig(ablation=abl, n_tc=10, n_re=10)
         sim = simulate_macaque_multiscale(cfg, n_macro_steps=1000, fixed_ce_ug_ml=3.4)
-        assert sim["csd_units"] == "V"
+        assert sim["laminar_potential_units"] == "V"
+        assert sim["laminar_field_units"] == "V/m"
+        assert sim["laminar_csd_source_units"] == "A/m^3"
         assert sim["tc_net_current_max_abs_nA"] < 1e-12
         assert np.all(np.isfinite(sim["eeg_v"]))
         assert np.all(np.isfinite(sim["h_e_mV"]))
@@ -63,3 +65,6 @@ def test_awake_vs_loc_and_identifiability_finite():
     assert np.all(np.isfinite(cal["singular_values"]))
     assert np.isfinite(cal["fisher_cond_number"]) and cal["fisher_cond_number"] > 0.0
     assert np.all(np.isfinite(cal["nhp2_heldout_vector"]))
+    assert cal["epistemic_classification"]["nhp1_evaluation"] == "nominal_parameter_local_sensitivity_not_optimized_fit"
+    assert "cort_rate_hz" in cal["nhp2_benchmark_comparison"]
+    assert cal["nhp2_benchmark_comparison"]["cort_rate_hz"]["predicted_sd_3seed"] >= 0.0
