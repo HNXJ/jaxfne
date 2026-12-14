@@ -53,3 +53,24 @@
   - `mkdocs.yml` / `pyproject.toml`: CRLF line endings -> normalize post-release if desired.
 - **Deferred to Round 2 (`docs/`):** `docs/reference/contributing.md` drift vs `CONTRIBUTING.md`, missing `scripts/generate_showcase_figures.py` ref, `showcases.md`, internal skills folder mention.
 
+## Round 2 — Public Documentation (`docs/`, 248 files)
+
+- **Opus 5.5 diagnosis:** `/home/hamm/.cache/claude-tmp/opus_tournament/diag_round_2.md`.
+- **Verified & Fixed:**
+  - `docs/reference/changelog.md:12-18`: added `### Added` block for `v0.5.15 (candidate)` multiscale/PK-PD, Strang `exponential_midpoint`, `hdp_rule_to_subsystem_node`, propofol–macaque flagship, and Wacongne (2012) `N_TOTAL=1,320` audit.
+  - `dashboard/sources.json:2106-2107` -> `scripts/generate_replications_page.py --write` -> `docs/start/replications.md`: updated stale `"0.5.14 (proposed)"` roadmap labels to `"unscheduled"`.
+  - `docs/reference/contributing.md`: removed dead `scripts/generate_showcase_figures.py` reference, removed internal agent/skills lines, and aligned validation commands with root `CONTRIBUTING.md`.
+  - `docs/guides/index.md`: added 4 missing nav-present guides (`PseudoGenome (JDNA)`, `Model inspection`, `MEG and EEG from one column`, `Canonical Atlas Suite`) and removed 3 excluded-page bullets.
+  - `docs/reference/api/index.md`: added `Emitters`, `JDNA`, `Visualization`, and `Errors` links.
+  - `docs/etudes/index.md`: added `CAMINOS reference model` row (`models/caminos.md`).
+  - `docs/start/colab.md:23,85`: updated stale `0.5.13` expected install/runtime output to `0.5.14`.
+  - `docs/reference/citation.md:28-46` & `docs/reference/project/zenodo_doi.md:44`: removed maintainer Zenodo checklist from public `citation.md` and dropped stale `"current 0.5.0"` text.
+  - `docs/assets/showcases/circuit_geometry_column.png`: deleted unreferenced asset (`git rm`, 0 live references).
+  - Checked `relative_quantity_grammar.md:102` and `computation_basis.md:291`: confirmed both are valid excluded-page annotations, not typos; kept intact.
+- **Owner / Policy Decisions (REPORT_ONLY):**
+  - Public API tier of `jaxfne.multiscale`, `hdp_rules_pkpd`, `hdp_rules_multiscale`, `register_channel` (`ADVANCED_NAMESPACE` vs internal).
+  - `docs/reference/project/limitations_and_future_plans.md:8-16` ("every" field output in proxy units vs `multiscale/observation.py` volts when `column_area_m2` is set).
+  - `dashboard/sources.json` inclusion of Wacongne / Soplata / Liang / Propofol lanes, and `jaxfne-0-5-15-full.md` §9 vs §10 wording (checked in Round 7).
+  - `install.md`, `colab.md:4`, `faq.md:14`, `runtime.md:163`, `citation.md:21` (`0.5.14` published version — update at `v0.5.15` Stage B publish).
+  - Excluded-page pointers (~30) and `docs/archive/` relocation (~20 test/code refs): left untouched.
+

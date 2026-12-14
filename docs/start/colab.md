@@ -20,7 +20,7 @@ Open a new Colab notebook: https://colab.research.google.com/
 **Expected output:**
 ```
 Installing collected packages: jaxfne
-Successfully installed jaxfne-0.5.13
+Successfully installed jaxfne-0.5.14
 ```
 
 ---
@@ -82,7 +82,7 @@ print(f"Spike rate: {signals.spikes.sum() / len(signals.time_ms):.2f} spikes/ms"
 **Expected output:**
 ```
 === Computation Contract ===
-Version: 0.5.13
+Version: 0.5.14
 Claim level: computational_scaffold
 Physical amplitude calibrated: False
 Field solver status: linear_solver

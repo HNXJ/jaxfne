@@ -25,26 +25,6 @@ which resolves to the latest version. Cite it when referring to jaxfne as a proj
 When a result depends on an exact release, cite that release's version DOI
 instead; the Zenodo record's **Versions** panel lists one per release.
 
-## Zenodo DOI (maintainers)
-
-Permanent version DOIs come from the **GitHub–Zenodo** integration when a
-**GitHub Release** is published and archived. A versioned snapshot is citable as software; a peer-reviewed methods paper is a separate citation.
-
-**One-time setup** (repository admin):
-
-1. Sign in at [zenodo.org](https://zenodo.org) with your GitHub account.
-2. Open [Zenodo GitHub settings](https://zenodo.org/account/settings/github/).
-3. Enable the **HNXJ/jaxfne** repository.
-4. Ensure root `CITATION.cff` is on the default branch (Zenodo imports metadata from it).
-
-**Per release** (after step 10 publish authorization):
-
-1. Create/publish a GitHub Release for the tag (e.g. `v0.4.7`).
-2. Zenodo builds a deposit automatically under the concept DOI; confirm on the Zenodo project page.
-3. The concept DOI in `CITATION.cff`, `README.md` and this page stays unchanged.
-
-Detailed checklist: Zenodo release DOI guide (`docs/reference/project/zenodo_doi.md`: repository-internal reference, excluded from the built site).
-
 ## Component citations
 
 For specific models or frameworks:

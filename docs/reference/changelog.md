@@ -11,6 +11,11 @@ the rules those releases were held to and are historical context for readers.
 
 ## v0.5.15 (candidate)
 
+### Added
+
+- **Multiscale, pharmacological, and custom-channel composition:** Added unified `ChannelSpec` registry (`jaxfne.emitter_registry`), drug-agnostic PK/PD modulation (`jaxfne.hdp_rules_pkpd`), bidirectional macro-bridge dispatch (`jaxfne.hdp_rules_multiscale`), `jaxfne.multiscale` composition and observation interfaces (with explicit `laminar_potential_units`, `laminar_field_units`, `laminar_csd_source_units`, and `neural_mass_dipole_proxy` provenance), second-order Strang `exponential_midpoint` integration, `hdp_rule_to_subsystem_node`, and the multiscale propofol–macaque flagship (`examples/propofol_multiscale_flagship.py`).
+- **Wacongne (2012) `N_TOTAL=1,320` single-configuration audit:** Added full-scale mechanistic reconstruction and preserved literal negative results (`artifacts/etudes/papers/wacongne2012/`).
+
 ### Changed
 
 - **1D Poisson mathematical contract (`experimental_poisson_1d`, `build_poisson_admissibility_report`):** Unified uniform and layered (`sigma_face > 0`) execution onto the exact `O(N)` telescopic-flux path across eager and `jax.jit` modes; enforced finite positive `dx` and `conductivity` on eager calls (`ValueError`) and fail-closed `NaN` under tracing; separated normalized numerical backward error (`numerical_backward_error`) from relative Neumann source-compatibility defect (`source_compatibility_error`, `source_compatible`) with explicit zero-denominator handling and HMAC-signed diagnostics; and made `build_poisson_admissibility_report` fail `source_conservation` closed whenever `source_compatible=False` even if explicit integral arguments are omitted.
