@@ -12,7 +12,7 @@ Thank you for contributing to `jaxfne`.
 ```bash
 git clone https://github.com/HNXJ/jaxfne.git
 cd jaxfne
-pip install -e ".[dev,viz,opt]"
+pip install -e ".[dev,viz]"
 ```
 
 See [docs/start/install.md](docs/start/install.md) for platform notes and optional extras.

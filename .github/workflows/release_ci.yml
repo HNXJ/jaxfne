@@ -1,6 +1,6 @@
 name: CI (Release)
 
-# The one hosted CI workflow (Hamm 2026-11-28): hosted CI/CD runs only on the path to a
+# The one hosted test workflow (Hamm 2026-11-28): hosted CI/CD runs only on the path to a
 # PyPI release, so it triggers on main (push, pull request) and on manual dispatch for a
 # release candidate. dev passes the local gate (scripts/run_test_gate.py broad) instead.
 on:
