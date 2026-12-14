@@ -7,14 +7,22 @@ reduced Steyn-Ross cortical NMM SDE (S1 File Eqs. 1-22, Euler-Maruyama dt=0.1 ms
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-import jaxfne as jtfne
+ROOT = Path(__file__).resolve().parents[4]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import jaxfne as jtfne  # noqa: E402
+
+assert "site-packages" not in jtfne.__file__, "P-025: imported jaxfne from site-packages instead of repo root"
 
 jax.config.update("jax_enable_x64", True)
 jms = jtfne.multiscale

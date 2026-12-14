@@ -22,6 +22,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import jaxfne as jtfne  # noqa: E402
+
+assert "site-packages" not in jtfne.__file__, "P-025: imported jaxfne from site-packages instead of repo root"
 from artifacts.etudes.papers.propofol_macaque_multiscale.multiscale_propofol_api import (  # noqa: E402
     VALID_ABLATIONS,
     MacaqueMultiscaleConfig,
@@ -99,7 +101,13 @@ def main() -> None:
         "nmm_lambda_max_add": cfg_m5.nmm_lambda_max_add,
     }
     cal = compute_nhp_calibration_and_identifiability(cfg_m5, theta_nom, n_macro_steps=2000)
-    print(f"Identifiability: cond={cal['fisher_cond_number']:.2f}, svals={[round(x, 3) for x in cal['singular_values']]}", flush=True)
+    print(f"Sensitivity: cond(J_w)={cal['cond_j_whitened']:.2f}, svals={[round(x, 3) for x in cal['singular_values']]}", flush=True)
+
+    # 2b. Matched-DC control for M5 cortical feedback (~0.059 uA/cm^2 at LOC -> i_app_tc_base=0.309)
+    cfg_m4_dc = MacaqueMultiscaleConfig(ablation="M4_unidirectional", n_tc=20, n_re=20, i_app_tc_base=0.309)
+    sim_m4_dc = simulate_macaque_multiscale(cfg_m4_dc, n_macro_steps=2000, fixed_ce_ug_ml=3.4)
+    bm_m4_dc = summarize_epoch_biomarkers(sim_m4_dc, transient_ms=500)
+    print(f"M4_matched_dc (i_app=0.309): TC_peak={bm_m4_dc['tc_alpha_peak_hz']:.1f} Hz, alpha_frac={bm_m4_dc['tc_alpha_frac']:.3f}", flush=True)
 
     # 3. Real-time 90-min Eisen NHP1 & NHP2 PK + time-compressed continuous IV induction-recovery trajectory
     pk_nhp1_90m = _simulate_realtime_pk_90min(6.6, 0.58, 0.32)
@@ -112,6 +120,38 @@ def main() -> None:
     inf_cont = np.where(t_cont_s < 2.0, 0.0, np.where(t_cont_s < 5.5, 0.08, np.where(t_cont_s < 8.0, 0.035, 0.0)))
     cfg_cont = MacaqueMultiscaleConfig(ablation="M5_bidirectional", n_tc=20, n_re=20, pk_time_scale=450.0)
     sim_cont = simulate_macaque_multiscale(cfg_cont, n_macro_steps=n_cont, infusion_mg_per_s=inf_cont, weight_kg=6.6)
+
+    # 3b. Q3 Quasi-static 5-point M5 check vs 450x rapid-sweep ascending/descending rates
+    ce_qs = [0.0, 2.0, 4.0, 8.0, 12.0]
+    qs_rates = []
+    for ce_val in ce_qs:
+        sim_q = simulate_macaque_multiscale(cfg_m5, n_macro_steps=1000, fixed_ce_ug_ml=ce_val)
+        qs_rates.append(float(np.mean(sim_q["cort_rate_hz"][500:])))
+
+    cont_rate = np.mean(sim_cont["cort_rate_hz"], axis=1)
+    ce_tr = sim_cont["ce_ug_ml"]
+    idx_peak = int(np.argmax(ce_tr))
+    asc_lags, desc_lags = [], []
+    for ce_val, r_qs in zip(ce_qs, qs_rates):
+        if ce_val == 0.0:
+            asc_lags.append(abs(float(np.mean(cont_rate[500:2000])) - r_qs))
+            desc_lags.append(abs(float(np.mean(cont_rate[10500:12000])) - r_qs))
+        else:
+            i_asc = int(np.argmin(np.abs(ce_tr[: idx_peak + 1] - ce_val)))
+            i_desc = idx_peak + int(np.argmin(np.abs(ce_tr[idx_peak:] - ce_val)))
+            asc_lags.append(abs(float(np.mean(cont_rate[max(0, i_asc - 50) : i_asc + 50])) - r_qs))
+            desc_lags.append(abs(float(np.mean(cont_rate[max(0, i_desc - 50) : i_desc + 50])) - r_qs))
+
+    compression_qual = {
+        "ce_grid_ug_ml": ce_qs,
+        "quasistatic_cort_rate_hz": qs_rates,
+        "max_abs_ascending_lag_hz": float(max(asc_lags)),
+        "max_abs_descending_lag_hz": float(max(desc_lags)),
+        "qualification": (
+            "Non-adiabatic rapid-sweep visualization (pk_time_scale=450.0 compresses tau_PK/tau_neural by 450x); "
+            "not equivalent to real-time 90-min induction-recovery."
+        ),
+    }
 
     # 4. dt convergence check on M5 (dt_tc=0.01 vs 0.005 ms)
     cfg_fine = MacaqueMultiscaleConfig(ablation="M5_bidirectional", n_tc=10, n_re=10, dt_tc_ms=0.005)
@@ -144,13 +184,19 @@ def main() -> None:
             "recovery_rate_hz": float(np.mean(sim_cont["cort_rate_hz"][10500:12000])),
             "ce_peak_ug_ml": float(np.max(sim_cont["ce_ug_ml"])),
             "pk_time_scale_compression": 450.0,
+            "compression_qualification": compression_qual,
         },
         "dt_convergence_m5": {
             "dt_0.01_cort_rate_hz": bm_c["cort_rate_hz"],
             "dt_0.005_cort_rate_hz": bm_f["cort_rate_hz"],
+            "dt_0.01_tc_rate_hz": bm_c["tc_rate_hz"],
+            "dt_0.005_tc_rate_hz": bm_f["tc_rate_hz"],
+            "dt_0.01_tc_peak_hz": bm_c["tc_alpha_peak_hz"],
+            "dt_0.005_tc_peak_hz": bm_f["tc_alpha_peak_hz"],
             "dt_0.01_tau_s": bm_c["var1_tau_s"],
             "dt_0.005_tau_s": bm_f["var1_tau_s"],
         },
+        "m4_matched_dc_control": bm_m4_dc,
     }
     (out_dir / "propofol_macaque_receipts.json").write_text(json.dumps(receipts, indent=2), encoding="utf-8")
 
@@ -168,12 +214,16 @@ def main() -> None:
     axes[0].legend(fontsize=8)
     axes[0].grid(alpha=0.25)
 
-    axes[1].bar(x, [ablation_rows[a]["loc"]["tc_alpha_peak_hz"] for a in VALID_ABLATIONS], color="tab:purple")
+    tc_peaks_plot = [
+        ablation_rows[a]["loc"]["tc_alpha_peak_hz"] if a in ("M1_tc_only", "M4_unidirectional", "M5_bidirectional") else 0.0
+        for a in VALID_ABLATIONS
+    ]
+    axes[1].bar(x, tc_peaks_plot, color="tab:purple")
     axes[1].axhspan(8.0, 13.0, color="0.85", alpha=0.5, label="8-13 Hz alpha")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(names, fontsize=7.5)
     axes[1].set_ylabel("TC Peak Freq (Hz)")
-    axes[1].set_title("B. Thalamocortical Alpha Emergence")
+    axes[1].set_title("B. Regime-Specific TC Alpha Shift (M5)")
     axes[1].legend(fontsize=8)
     axes[1].grid(alpha=0.25)
 
@@ -191,21 +241,22 @@ def main() -> None:
 
     # Fig 2: Calibration & Identifiability
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.0))
-    axes[0].semilogy(np.arange(1, 5), cal["singular_values"], "bo-", lw=2)
-    axes[0].set_xticks(np.arange(1, 5))
+    axes[0].semilogy(np.arange(1, len(cal["singular_values"]) + 1), cal["singular_values"], "bo-", lw=2)
+    axes[0].set_xticks(np.arange(1, len(cal["singular_values"]) + 1))
     axes[0].set_xlabel("Singular Mode Index")
-    axes[0].set_ylabel("Jacobian Singular Value")
-    axes[0].set_title(f"A. Sensitivity Spectrum (cond = {cal['fisher_cond_number']:.1f})")
+    axes[0].set_ylabel("Whitened Log-Sensitivity Singular Value")
+    axes[0].set_title(f"A. Sensitivity Spectrum (cond(J_w) = {cal['cond_j_whitened']:.1f})")
     axes[0].grid(alpha=0.25)
 
-    idx_b = np.arange(4)
-    lbls = ["Rate (Hz)", "tau ratio", "log10 SW", "TC alpha (Hz)"]
-    axes[1].bar(idx_b - 0.25, cal["nhp1_targets"], 0.25, label="Curated Target")
-    axes[1].bar(idx_b, cal["nhp1_loc_vector"], 0.25, label="NHP1 Fit")
-    axes[1].bar(idx_b + 0.25, cal["nhp2_heldout_vector"], 0.25, label="NHP2 Held-Out")
+    idx_b = np.arange(3)
+    lbls = ["Rate (Hz)", "tau ratio", "log10 SW"]
+    targs = [t if t is not None else 0.0 for t in cal["nhp1_targets"]]
+    axes[1].bar(idx_b[:2] - 0.25, targs[:2], 0.25, label="Published Benchmark")
+    axes[1].bar(idx_b, cal["nhp1_loc_vector"], 0.25, label="NHP1 Nominal Eval")
+    axes[1].bar(idx_b + 0.25, cal["nhp2_heldout_vector"], 0.25, label="NHP2 Benchmark")
     axes[1].set_xticks(idx_b)
     axes[1].set_xticklabels(lbls, fontsize=8)
-    axes[1].set_title("B. NHP1 Calibration & NHP2 Held-Out Prediction")
+    axes[1].set_title("B. NHP1 Nominal Eval & NHP2 Benchmark")
     axes[1].legend(fontsize=8)
     axes[1].grid(alpha=0.25)
     fig.tight_layout()

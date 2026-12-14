@@ -96,6 +96,16 @@ def test_batch_noise_matches_serial():
                                    rtol=0, atol=1e-1)
 
 
+def _assert_multi_path_voltage_parity(out_v: np.ndarray, ref_v: np.ndarray, *, x64: bool) -> None:
+    """Assert multi-path HH voltage parity: <1e-10 mV in x64, else <=1e-1 peak & <5e-3 99th pct."""
+    if x64:
+        np.testing.assert_allclose(out_v, ref_v, rtol=0, atol=1e-10)
+    else:
+        np.testing.assert_allclose(out_v, ref_v, rtol=0, atol=1e-1)
+        diff = np.abs(out_v - ref_v)
+        assert float(np.quantile(diff, 0.99)) < 5e-3
+
+
 def test_batch_multi_path_matches_serial():
     params = make_hh_params(["E", "E"])
     morph = reference_4comp_morphology()
@@ -123,14 +133,53 @@ def test_batch_multi_path_matches_serial():
         # CPU jaxlib 0.11.2, release-test (3.15) run 49157459030), while 99%
         # of trajectory samples stay within 5e-3 mV and spikes match exactly;
         # under JAX_ENABLE_X64 the difference is < 1e-10 mV.
-        out_v = np.asarray(out["V_mV"][b])
-        ref_v = np.asarray(ref["V_mV"])
-        if jax.config.jax_enable_x64:
-            np.testing.assert_allclose(out_v, ref_v, rtol=0, atol=1e-10)
-        else:
-            np.testing.assert_allclose(out_v, ref_v, rtol=0, atol=1e-1)
-            diff = np.abs(out_v - ref_v)
-            assert float(np.quantile(diff, 0.99)) < 5e-3
+        _assert_multi_path_voltage_parity(
+            np.asarray(out["V_mV"][b]), np.asarray(ref["V_mV"]),
+            x64=bool(jax.config.jax_enable_x64),
+        )
+
+
+def test_batch_multi_path_parity_catches_subthreshold_error():
+    """Planted-defect falsifier: parity guard must reject deliberate subthreshold drift."""
+    params = make_hh_params(["E", "E"])
+    morph = reference_4comp_morphology()
+    shared = dict(edge_pre=[0], edge_post=[1], edge_receptor=[0],
+                  morphology=morph, stim_comp=2, record_comp=0, **REC)
+    ref = simulate_hh(params, n_steps=400, dt_ms=0.025,
+                      I_ext_nA=[0.025, 0.0], edge_weight_uS=[1.0], **shared)
+    ref_v = np.asarray(ref["V_mV"])
+    sub_mask = ref_v < -50.0
+    assert int(np.sum(sub_mask)) > int(0.5 * ref_v.size)
+
+    # +0.01 mV subthreshold bias is 10x smaller than atol=1e-1 (and 2x smaller than 2e-2),
+    # yet must fail the float32 99th-percentile bound.
+    bad_sub = ref_v.copy()
+    bad_sub[sub_mask] += 0.01
+    with pytest.raises(AssertionError):
+        _assert_multi_path_voltage_parity(bad_sub, ref_v, x64=False)
+
+    # Under x64, even a +1e-9 mV subthreshold bias must fail atol=1e-10.
+    bad_x64 = ref_v.astype(np.float64).copy()
+    bad_x64[sub_mask] += 1e-9
+    with pytest.raises(AssertionError):
+        _assert_multi_path_voltage_parity(bad_x64, ref_v.astype(np.float64), x64=True)
+
+    # A 1% weight mutation in one batch element of simulate_hh_batch must also fail parity.
+    uS_mut = np.asarray([[0.5], [1.01], [1.5]], dtype=np.float64)
+    out_mut = simulate_hh_batch(params, n_steps=400, dt_ms=0.025,
+                                batch={"I_ext_nA": np.array([[0.025, 0.0], [0.025, 0.0], [0.025, 0.0]]), "edge_weight_uS": uS_mut},
+                                **shared)
+    ref_b1 = simulate_hh(params, n_steps=400, dt_ms=0.025, I_ext_nA=[0.025, 0.0], edge_weight_uS=[1.0], **shared)
+    with pytest.raises(AssertionError):
+        _assert_multi_path_voltage_parity(np.asarray(out_mut["V_mV"][1]), np.asarray(ref_b1["V_mV"]), x64=False)
+
+    # An isolated 2-sample +0.025 mV upstroke perturbation passes f32 while failing x64.
+    upstroke_only = ref_v.astype(np.float64).copy()
+    upstroke_only[0, 0, 0] += 0.025
+    upstroke_only[1, 0, 0] += 0.025
+    _assert_multi_path_voltage_parity(upstroke_only, ref_v.astype(np.float64), x64=False)
+    with pytest.raises(AssertionError):
+        _assert_multi_path_voltage_parity(upstroke_only, ref_v.astype(np.float64), x64=True)
 
 
 def test_batch_refuses_unknown_key():

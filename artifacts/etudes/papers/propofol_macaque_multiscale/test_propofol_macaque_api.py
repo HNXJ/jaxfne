@@ -29,7 +29,12 @@ def test_five_ablations_strict_units_and_conservation():
     for abl in VALID_ABLATIONS:
         cfg = MacaqueMultiscaleConfig(ablation=abl, n_tc=10, n_re=10)
         sim = simulate_macaque_multiscale(cfg, n_macro_steps=1000, fixed_ce_ug_ml=3.4)
-        assert sim["csd_units"] == "V"
+        assert sim["laminar_potential_units"] == "V"
+        assert sim["laminar_field_units"] == "V/m"
+        assert sim["laminar_csd_source_units"] == "A/m^3"
+        assert sim["laminar_peak_abs_phi_V"] >= 0.0
+        if abl in ("M1_tc_only", "M4_unidirectional", "M5_bidirectional"):
+            assert sim["laminar_peak_abs_phi_V"] > 0.0
         assert sim["tc_net_current_max_abs_nA"] < 1e-12
         assert np.all(np.isfinite(sim["eeg_v"]))
         assert np.all(np.isfinite(sim["h_e_mV"]))
@@ -42,10 +47,8 @@ def test_five_ablations_strict_units_and_conservation():
     assert results["M1_tc_only"]["cort_rate_hz"] == 0.0
     assert results["M2_nmm_only"]["tc_rate_hz"] == 0.0
     assert results["M3_pknmm"]["tc_rate_hz"] == 0.0
-    # M5 bidirectional produces distinct dynamics from M3 PK-NMM
-    assert abs(results["M5_bidirectional"]["cort_rate_hz"] - results["M3_pknmm"]["cort_rate_hz"]) > 1e-3 or abs(
-        results["M5_bidirectional"]["eeg_alpha_power"] - results["M3_pknmm"]["eeg_alpha_power"]
-    ) > 1e-24
+    # M5 bidirectional produces distinct cortical dynamics from M3 PK-NMM
+    assert abs(results["M5_bidirectional"]["cort_rate_hz"] - results["M3_pknmm"]["cort_rate_hz"]) > 1e-3
 
 
 def test_awake_vs_loc_and_identifiability_finite():
@@ -59,7 +62,10 @@ def test_awake_vs_loc_and_identifiability_finite():
     }
     cal = compute_nhp_calibration_and_identifiability(cfg, theta, n_macro_steps=1000)
     assert cal["awake_biomarkers"]["cort_rate_hz"] > cal["nhp1_loc_vector"][0]
-    assert np.all(np.isfinite(cal["jacobian"]))
+    assert np.all(np.isfinite(cal["whitened_log_jacobian"]))
     assert np.all(np.isfinite(cal["singular_values"]))
-    assert np.isfinite(cal["fisher_cond_number"]) and cal["fisher_cond_number"] > 0.0
+    assert np.isfinite(cal["cond_j_whitened"]) and cal["cond_j_whitened"] > 0.0
     assert np.all(np.isfinite(cal["nhp2_heldout_vector"]))
+    assert cal["epistemic_classification"]["nhp1_evaluation"] == "nominal_parameter_local_sensitivity_not_optimized_fit"
+    assert "cort_rate_hz" in cal["nhp2_benchmark_comparison"]
+    assert cal["nhp2_benchmark_comparison"]["cort_rate_hz"]["predicted_sd_3seed"] > 0.0

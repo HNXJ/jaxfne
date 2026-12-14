@@ -12,15 +12,23 @@ All 5 ablation models (``M1_tc_only``, ``M2_nmm_only``, ``M3_pknmm``, ``M4_unidi
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-import jaxfne as jtfne
-from artifacts.etudes.papers.soplata2017.soplata2017_api import (
+ROOT = Path(__file__).resolve().parents[4]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import jaxfne as jtfne  # noqa: E402
+
+assert "site-packages" not in jtfne.__file__, "P-025: imported jaxfne from site-packages instead of repo root"
+from artifacts.etudes.papers.soplata2017.soplata2017_api import (  # noqa: E402
     compute_peak_alpha_metrics,
     compute_tort_pac,
 )
@@ -91,7 +99,7 @@ def make_macaque_pk_params(weight_kg: float = 6.6) -> Any:
     k10 = 0.443 / 60.0 * (70.0 / float(weight_kg)) ** 0.25
     k12 = 0.302 / 60.0
     k13 = 0.196 / 60.0
-    k21 = 0.298 / 60.0
+    k21 = (1.29 / 18.9) / 60.0  # Schnider Cl2/V2 = 1.29 / 18.9 min^-1
     k31 = 0.0035 / 60.0
     A = jnp.array(
         [
@@ -522,7 +530,7 @@ def simulate_macaque_multiscale(
     tc_ax = obs_hist["soplata_tc"]["tc_axial_nA"]
     cort_psp = obs_hist["cortical_nmm"]["cort_psp_mV"]  # (T, 4)
     tc_dip = jms.conserved_dipole_sources(tc_ax, z_soma_m=0.055, z_dend_m=0.057)
-    _, _, csd_info = jms.laminar_csd_from_dipole(
+    laminar_phi, laminar_field, csd_info = jms.laminar_csd_from_dipole(
         tc_ax, dz_bin_m=1e-4, n_bins=12, idx_soma=4, idx_dend=7, sigma_S_m=0.3, column_area_m2=1e-6
     )
 
@@ -544,7 +552,7 @@ def simulate_macaque_multiscale(
     dips = [
         jms.population_dipole_from_psp(cort_psp[:, k], 2.5e-11, ori_m[k])["dipole_Am"] for k in range(4)
     ] + [tc_dip["dipole_Am"]]
-    s_classes = ("neural_mass_dipole_proxy",) * 4 + ("physical_dipolar",)
+    s_classes = ("neural_mass_dipole_proxy",) * 5
     eeg_v, eeg_prov = jms.combine_multiscale_eeg(dips, pos_m, ori_m, sens_m, s_classes)
 
     return {
@@ -560,7 +568,11 @@ def simulate_macaque_multiscale(
         "eeg_v": np.asarray(eeg_v),
         "eeg_phys_v": np.asarray(eeg_prov["physical_dipolar_V"]),
         "eeg_proxy_v": np.asarray(eeg_prov["neural_mass_dipole_proxy_V"]),
-        "csd_units": csd_info["units"],
+        "laminar_potential_units": csd_info["units"],
+        "laminar_field_units": csd_info["field_units"],
+        "laminar_csd_source_units": csd_info["csd_units"],
+        "laminar_peak_abs_phi_V": float(np.max(np.abs(np.asarray(laminar_phi)))),
+        "laminar_peak_abs_field_V_m": float(np.max(np.abs(np.asarray(laminar_field)))),
         "tc_net_current_max_abs_nA": float(np.max(np.abs(np.asarray(tc_dip["net_current_nA"])))),
     }
 
@@ -599,6 +611,7 @@ def summarize_epoch_biomarkers(sim: dict[str, Any], transient_ms: int = 500) -> 
         "tc_rate_hz": float(np.mean(sim["tc_rate_hz"][transient_ms:])),
         "tc_alpha_peak_hz": float(tc_m["peak_hz"]),
         "tc_alpha_power": float(tc_m["alpha_power"]),
+        "tc_alpha_frac": float(tc_m["alpha_frac"]),
         "eeg_slow_wave_power": float(sw["band_power"]),
         "eeg_alpha_power": float(al["band_power"]),
         "eeg_alpha_beta_power": float(ab["band_power"]),
@@ -617,58 +630,121 @@ def compute_nhp_calibration_and_identifiability(
     *,
     n_macro_steps: int = 2000,
 ) -> dict[str, Any]:
-    """Compute NHP1 calibration residuals, finite-difference sensitivity Jacobian, FIM, and held-out NHP2 check."""
-    # Awake reference (ce=0)
+    """Compute NHP1 local log-parameter sensitivity (whitened by 3-seed SD) and NHP2 benchmark check."""
+    from dataclasses import replace as _dc_replace
+
     sim_aw = simulate_macaque_multiscale(cfg_base, n_macro_steps=n_macro_steps, fixed_ce_ug_ml=0.0, theta_override=theta_nom)
     bm_aw = summarize_epoch_biomarkers(sim_aw)
 
-    # NHP1 LOC effect-site concentration (~3.4 ug/mL at 30 min under 0.58 mg/kg/min)
+    # Nominal clamped effect-site concentrations (not real-time Schnider PK peaks)
     ce_nhp1 = 3.4
-    ce_nhp2 = 2.6  # held-out NHP2 (0.285 / 0.075 mg/kg/min)
+    ce_nhp2 = 2.6
 
-    def _eval_vec(th: dict[str, float], ce_val: float) -> np.ndarray:
+    def _eval_cont(th: dict[str, float], ce_val: float) -> np.ndarray:
         sim_loc = simulate_macaque_multiscale(cfg_base, n_macro_steps=n_macro_steps, fixed_ce_ug_ml=ce_val, theta_override=th)
         bm_loc = summarize_epoch_biomarkers(sim_loc)
         tau_ratio = bm_loc["var1_tau_s"] / max(1e-6, bm_aw["var1_tau_s"])
         sw_ratio = bm_loc["eeg_slow_wave_power"] / max(1e-24, bm_aw["eeg_slow_wave_power"])
         return np.array(
             [
-                bm_loc["cort_rate_hz"],  # target ~ 1.0 Hz
-                tau_ratio,               # target ~ 2.0x (Eisen 2024 DeLASE)
-                np.log10(max(1e-6, sw_ratio)),  # slow-wave emergence > 0
-                bm_loc["tc_alpha_peak_hz"],     # alpha 8-13 Hz
+                bm_loc["cort_rate_hz"],
+                tau_ratio,
+                np.log10(max(1e-6, sw_ratio)),
             ],
             dtype=np.float64,
         )
 
-    y_nhp1 = _eval_vec(theta_nom, ce_nhp1)
-    y_nhp2_pred = _eval_vec(theta_nom, ce_nhp2)
+    y_nhp1 = _eval_cont(theta_nom, ce_nhp1)
 
+    # 3-seed uncertainty for out-of-protocol NHP2 literature-benchmark comparison (Q1, Q5)
+    nhp2_seeds = (42, 43, 44)
+    nhp2_vecs = []
+    for s in nhp2_seeds:
+        cfg_s = _dc_replace(cfg_base, seed=s)
+        sim_aw_s = simulate_macaque_multiscale(cfg_s, n_macro_steps=n_macro_steps, fixed_ce_ug_ml=0.0, theta_override=theta_nom)
+        bm_aw_s = summarize_epoch_biomarkers(sim_aw_s)
+        sim_n2_s = simulate_macaque_multiscale(cfg_s, n_macro_steps=n_macro_steps, fixed_ce_ug_ml=ce_nhp2, theta_override=theta_nom)
+        bm_n2_s = summarize_epoch_biomarkers(sim_n2_s)
+        nhp2_vecs.append(
+            [
+                bm_n2_s["cort_rate_hz"],
+                bm_n2_s["var1_tau_s"] / max(1e-6, bm_aw_s["var1_tau_s"]),
+                float(np.log10(max(1e-6, bm_n2_s["eeg_slow_wave_power"] / max(1e-24, bm_aw_s["eeg_slow_wave_power"])))),
+                bm_n2_s["tc_alpha_peak_hz"],
+            ]
+        )
+    nhp2_arr = np.asarray(nhp2_vecs, dtype=np.float64)
+    nhp2_mean = np.mean(nhp2_arr, axis=0)
+    nhp2_sd = np.std(nhp2_arr, axis=0, ddof=1)
+
+    # Whitened 3 x 4 log-parameter Jacobian J_w[i, j] = (d y_i / sd_i) / d(log theta_j)
+    # Excludes quantized FFT peak bin; no observation-noise covariance is fit, so no CRLB SEs are claimed.
+    sd_w = np.maximum(nhp2_sd[:3], 1e-4)
     keys = ("ec50_ug_ml", "tc_to_cort_gain", "cort_to_tc_gain", "nmm_lambda_max_add")
     eps_rel = 0.05
-    J = np.zeros((4, 4), dtype=np.float64)
+    J_w = np.zeros((3, 4), dtype=np.float64)
     for j, k in enumerate(keys):
         th_p = dict(theta_nom)
-        h = max(1e-3, abs(theta_nom[k]) * eps_rel)
-        th_p[k] = theta_nom[k] + h
-        J[:, j] = (_eval_vec(th_p, ce_nhp1) - y_nhp1) / h
+        th_p[k] = theta_nom[k] * (1.0 + eps_rel)
+        J_w[:, j] = ((_eval_cont(th_p, ce_nhp1) - y_nhp1) / sd_w) / eps_rel
 
-    fim = J.T @ J
-    svals = np.linalg.svd(J, compute_uv=False)
-    cond = float(svals[0] / max(1e-12, svals[-1]))
-    cov = np.linalg.pinv(fim + 1e-8 * np.eye(4))
-    se = np.sqrt(np.maximum(0.0, np.diag(cov)))
+    svals = np.linalg.svd(J_w, compute_uv=False)
+    cond_j = float(svals[0] / max(1e-12, svals[-1]))
+
+    nhp2_benchmark_comparison = {
+        "cort_rate_hz": {
+            "predicted_mean": float(nhp2_mean[0]),
+            "predicted_sd_3seed": float(nhp2_sd[0]),
+            "observed_target": 1.0,
+            "target_provenance": "Xiong 2024 cohort LOC ~1.0 Hz (not NHP2-specific; awake model 3.98 vs 6-8 Hz)",
+            "signed_error": float(nhp2_mean[0] - 1.0),
+            "rel_error_pct": float(100.0 * (nhp2_mean[0] - 1.0) / 1.0),
+        },
+        "var1_tau_ratio": {
+            "predicted_mean": float(nhp2_mean[1]),
+            "predicted_sd_3seed": float(nhp2_sd[1]),
+            "observed_target": 2.0,
+            "target_provenance": "Eisen 2024 DeLASE unconscious/awake ~2.0x (NHP2 p<0.001)",
+            "signed_error": float(nhp2_mean[1] - 2.0),
+            "rel_error_pct": float(100.0 * (nhp2_mean[1] - 2.0) / 2.0),
+        },
+        "log10_sw_ratio": {
+            "predicted_mean": float(nhp2_mean[2]),
+            "predicted_sd_3seed": float(nhp2_sd[2]),
+            "observed_target": None,
+            "target_provenance": "Xiong 2024 qualitative slow (~1 Hz) increase >0 (numeric ratio unpublished)",
+            "signed_error": None,
+            "rel_error_pct": None,
+        },
+        "tc_alpha_peak_hz": {
+            "predicted_mean": float(nhp2_mean[3]),
+            "predicted_sd_3seed": float(nhp2_sd[3]),
+            "observed_target": None,
+            "target_provenance": "Soplata/frontal 8-13 Hz alpha reference (no thalamic recordings in Xiong/Eisen 2024)",
+            "signed_error": None,
+            "rel_error_pct": None,
+        },
+        "parameter_uncertainty_note": (
+            f"Whitened 3x4 log-parameter sensitivity at C_e=3.4 ug/mL has cond(J_w)={cond_j:.1f} "
+            "(rank <= 3 for 4 parameters); no observation-noise covariance was fit, so parameter SEs are not reported."
+        ),
+    }
 
     return {
+        "epistemic_classification": {
+            "architecture": "exploratory_mechanistic_reconstruction",
+            "nhp1_evaluation": "nominal_parameter_local_sensitivity_not_optimized_fit",
+            "nhp2_evaluation": "out_of_protocol_literature_benchmark_check_not_raw_data_validation",
+        },
         "theta_keys": list(keys),
         "theta_nominal": theta_nom,
         "awake_biomarkers": bm_aw,
         "nhp1_loc_vector": y_nhp1.tolist(),
-        "nhp1_targets": [1.0, 2.0, 0.3, 10.5],
+        "nhp1_targets": [1.0, 2.0, None],
         "nhp2_heldout_ce_ug_ml": ce_nhp2,
-        "nhp2_heldout_vector": y_nhp2_pred.tolist(),
-        "jacobian": J.tolist(),
+        "nhp2_heldout_vector": nhp2_mean[:3].tolist(),
+        "nhp2_benchmark_comparison": nhp2_benchmark_comparison,
+        "whitened_log_jacobian": J_w.tolist(),
         "singular_values": svals.tolist(),
-        "fisher_cond_number": cond,
-        "cramer_rao_se": {k: float(se[i]) for i, k in enumerate(keys)},
+        "cond_j_whitened": cond_j,
     }
