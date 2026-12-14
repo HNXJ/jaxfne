@@ -718,10 +718,6 @@ def _connection_address_table(
     return table
 
 
-#: Original name kept so existing references keep working.
-_w0_address_table = _connection_address_table
-
-
 def _resolve_selected(
     table: dict[str, tuple[str, int, int]],
     targets: tuple[str, ...],

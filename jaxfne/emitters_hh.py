@@ -1441,16 +1441,6 @@ _HH_BATCH_KEYS = (
     "noise_gain",
 )
 
-_MULTI_TRIGGERS = (
-    "morphology",
-    "edge_pre_comp",
-    "edge_post_comp",
-    "edge_weight_uS",
-    "stim_comp",
-    "record_comp",
-    "I_ext_nA",
-)
-
 
 def simulate_hh_batch(
     params: HHParams,

@@ -93,7 +93,7 @@ from . import tutorial_utils
 
 # Per-NeuronType emitter declaration registry, ADVANCED tier: reachable as
 # jaxfne.emitter_registry (module attribute only, not in __all__), mirroring
-# the jaxfne.tfne pattern above.
+# the jaxfne.tfne pattern below.
 from . import emitter_registry
 
 # TFNE specification-language compiler, ADVANCED tier: reachable as

@@ -1,4 +1,4 @@
-"""v0.3.32: Pure numerical/runtime simulation kernels and helpers.
+"""Pure numerical/runtime simulation kernels and helpers.
 
 This module implements the underlying mathematical operations for the 
 hierarchical global-local oddball task. In accordance with the project architecture:

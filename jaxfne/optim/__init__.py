@@ -16,7 +16,7 @@ function's docstring for which implementation is actually on
 AGSDR surface classification (0.4.17 semantic contract -- single source of
 truth; mirrored in ``tests/test_agsdr_classification.py``):
 ``AGSDR_SURFACE_CLASSIFICATION`` below maps every AGSDR-labelled public
-surface to CANONICAL / EXPERIMENTAL / COMPATIBILITY / TUTORIAL. Canonical
+surface to CANONICAL / EXPERIMENTAL / COMPATIBILITY / HYBRID / TUTORIAL. Canonical
 meaning: AGSDR = Adaptive Genetic Stochastic Delta Rule. Do not collapse
 these distinctions in docs, tests, or API descriptions.
 """

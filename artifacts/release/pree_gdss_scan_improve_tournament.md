@@ -104,3 +104,18 @@
   - `paper/paper.md:46` (`v0.5.13 published` / `jomission` / `OWNER-FILL` JOSS fields): owner-held (`G-0` / JOSS).
   - `supplement.tex` Figure S21 panel B caption reference to `M4` matched-bias control: editorial choice (left untouched).
 
+## Round 5 — Core Package (`jaxfne/`, 218 files)
+
+- **Opus 5.5 diagnosis:** `/home/hamm/.cache/claude-tmp/opus_tournament/diag_round_5.md` (`0` major, `12` minor/nit hygiene fixes, `6` REPORT_ONLY).
+- **Verified & Fixed:**
+  - `jaxfne/multiscale/__init__.py:1`: updated stale `"v0.6.0"` docstring to `"General-purpose multiscale foundations for jaxfne."` (shipped in v0.5.15).
+  - Dead private symbols deleted (verified 0 references across repo): `_ZERO_GUARD` (`jaxfne/analysis/spectral.py:20`), `_w0_address_table` (`jaxfne/augment.py:722`), `_PARAMETERIZATION_MODES` (`jaxfne/emitters_adex2comp.py:49`), `_MULTI_TRIGGERS` (`jaxfne/emitters_hh.py:1444-1452`).
+  - `jaxfne/vis/network3d.py:148`: removed unused `# noqa: F401` on returned `go`.
+  - Docstring/comment updates (1-line replacements preserving line-number audit baselines): `jaxfne/emitter_registry.py` (`register_channel` / `get_channel`), `jaxfne/sanity_delta.py:1`, `jaxfne/sanity_runtime.py:1`, `jaxfne/intervene.py:1`, `jaxfne/optim/__init__.py:19` (`HYBRID`), `jaxfne/__init__.py:96` (`above` -> `below`), `jaxfne/emitters.py:5297` (`2000+` -> `5000+`).
+- **Owner / Behavioral Decisions (REPORT_ONLY):**
+  - `jaxfne/util.py:1163` summary fallback `'0.5.13'` vs `_JAXFNE_VERSION`.
+  - `jaxfne/public_surface.py` `_ADVANCED` / `ADVANCED_NAMESPACE` missing 7 exposed module attributes (`multiscale`, `hdp_rules_pkpd`, `hdp_rules_multiscale`, `emitter_registry`, `anatomy_chen2023`, `adex_destexhe`, `hdp_rules_ephaptic`) and `0.4.13-pass1` contract identifier.
+  - `jaxfne/emitters_adex2comp.py:81` `parameterization_mode` stored without validation.
+  - Ruff `B023` late-binding closure warnings (`optim/core.py`, `tfne.py`, `multiscale/coupling.py`, `vis/tutorial_panels.py` — numerical paths).
+  - Checkout-coupled / protocol module placement (`protocol_c/d/e`, `experiment_a`, `h3`, `h4`, `w1a`–`w3b`, `experimental_hpc`) and internal provenance tags in source.
+

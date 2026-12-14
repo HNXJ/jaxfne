@@ -46,7 +46,6 @@ from .emitters_adex import (
     make_adex_params,
 )
 
-_PARAMETERIZATION_MODES = ("matched_partition", "explicit_compartment")
 _ADEX2COMP_MATCHED_KEYS = ("alpha_soma", "g_c_nS")
 _ADEX2COMP_EXPLICIT_KEYS = ("Cs_pF", "Cd_pF", "gLs_nS", "gLd_nS", "gc_nS")
 _ADEX2COMP_OPTIONAL_COMPARTMENT_KEYS = ("ELs_mV", "ELd_mV", "gL_exp_nS")

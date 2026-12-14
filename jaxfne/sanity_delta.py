@@ -1,4 +1,4 @@
-"""v0.3.32: Hierarchical global-local oddball API hardening.
+"""Hierarchical global-local oddball API hardening.
 
 Package-native orchestration objects for structured oddball task with:
 - 5 laminar areas (V1a, V1b, V4, MT, PFC), 500 neurons total

@@ -15,9 +15,7 @@ from scipy.optimize import curve_fit as _curve_fit
 import jax
 import jax.numpy as jnp
 
-# Zero-guard for band/peak ratios on empty bands; similarity score scale
-# and decay for the spectrolaminar motif objective (percent scale).
-_ZERO_GUARD = 1e-12
+# Similarity score scale and decay for the spectrolaminar motif objective (percent scale).
 _SIMILARITY_SCALE = 100.0
 _SIMILARITY_DECAY = 3.0
 

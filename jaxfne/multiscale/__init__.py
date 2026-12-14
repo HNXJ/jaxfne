@@ -1,4 +1,4 @@
-"""General-purpose v0.6.0 multiscale foundations for JaxFNE.
+"""General-purpose multiscale foundations for jaxfne.
 
 Provides four composable, model-agnostic building blocks:
 1. Custom pure-JAX ion channels and population equations (:mod:`.mechanisms`)
