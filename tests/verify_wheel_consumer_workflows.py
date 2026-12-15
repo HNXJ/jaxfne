@@ -65,10 +65,66 @@ def check_distribution_isolation(
     }
 
 
+def check_install_profile_diagnostics(
+    diag: dict[str, Any],
+    *,
+    install_profile: str = "auto",
+    matplotlib_present: bool | None = None,
+) -> str:
+    """Validate explicit optional-[viz] availability diagnostics for ``base`` or ``viz`` installs."""
+    import importlib.util
+
+    if install_profile not in {"auto", "base", "viz"}:
+        raise ValueError(f"Unsupported install_profile {install_profile!r}; expected 'auto', 'base', or 'viz'")
+    has_mpl = (
+        importlib.util.find_spec("matplotlib") is not None
+        if matplotlib_present is None
+        else bool(matplotlib_present)
+    )
+    resolved_profile = ("viz" if has_mpl else "base") if install_profile == "auto" else install_profile
+
+    avail = diag["availability"]
+    if not avail.get("base_ready"):
+        raise AssertionError(f"Expected availability.base_ready=True, got {avail!r}")
+
+    unavail_names = {x["name"] for x in diag["unavailable_optional_exports"]}
+    skipped_mods = {m["module"] for m in diag["skipped_optional_modules"]}
+
+    if resolved_profile == "base":
+        if has_mpl:
+            raise AssertionError("base profile requires matplotlib to be absent")
+        expected_unavail = {"plot_raster", "plot_spectrolaminar_suite", "plot_stdp_adaptation_suite", "vis"}
+        if unavail_names != expected_unavail:
+            raise AssertionError(f"base profile expected unavailable_optional_exports={sorted(expected_unavail)}, got {sorted(unavail_names)}")
+        if "jaxfne.vis.tutorial_panels" not in skipped_mods:
+            raise AssertionError(f"base profile expected jaxfne.vis.tutorial_panels in skipped_optional_modules, got {diag['skipped_optional_modules']!r}")
+        if avail.get("viz_available") is not False:
+            raise AssertionError(f"base profile expected availability.viz_available=False, got {avail!r}")
+        for row in diag["entries"]:
+            if row["name"] in expected_unavail:
+                assert row["available"] is False and row["optional_extra"] == "viz"
+            else:
+                assert row["available"] is True, f"core entry unexpectedly unavailable: {row!r}"
+    else:
+        if not has_mpl:
+            raise AssertionError("viz profile requires matplotlib to be installed")
+        if unavail_names:
+            raise AssertionError(f"viz profile expected empty unavailable_optional_exports, got {diag['unavailable_optional_exports']!r}")
+        if diag["skipped_optional_modules"]:
+            raise AssertionError(f"viz profile expected empty skipped_optional_modules, got {diag['skipped_optional_modules']!r}")
+        if avail.get("viz_available") is not True:
+            raise AssertionError(f"viz profile expected availability.viz_available=True, got {avail!r}")
+        for row in diag["entries"]:
+            assert row["available"] is True, f"viz profile entry unavailable: {row!r}"
+
+    return resolved_profile
+
+
 def run_consumer_workflows(
     *,
     require_site_packages: bool = True,
     forbid_repo_root: str | None = None,
+    install_profile: str = "auto",
 ) -> dict[str, Any]:
     """Execute representative consumer workflows against the active ``jaxfne`` package."""
     import jax.numpy as jnp
@@ -106,16 +162,22 @@ def run_consumer_workflows(
 
     # 1. Capability discovery & ownership
     diag = capability_catalog_diagnostics(include_advanced=True)
+    resolved_profile = check_install_profile_diagnostics(diag, install_profile=install_profile)
     entries = diag["entries"]
     assert len(PUBLIC_EXPORTS) == 209
     assert discover_capabilities("poisson")
     for row in entries:
-        if not row["root_export"]:
+        if not row["root_export"] and row.get("available", True):
             import importlib
             mod = importlib.import_module(row["module"]) if row["module"] else jtfne
             obj = getattr(mod, row["name"], None)
             if obj is not None:
                 assert _is_jaxfne_owned(obj), f"external leak: {row['name']}"
+    if resolved_profile == "viz":
+        assert callable(jtfne.plot_raster)
+        assert callable(jtfne.plot_spectrolaminar_suite)
+        assert callable(jtfne.plot_stdp_adaptation_suite)
+        assert callable(jtfne.visualize)
 
     # 2. Core simulation + joint epistemic/unit/calibration observation
     cfg = (
@@ -197,8 +259,11 @@ def run_consumer_workflows(
     return {
         "status": "PASS",
         "version": jtfne.__version__,
+        "install_profile": resolved_profile,
         "isolation": isolation,
         "catalog_count": len(entries),
+        "availability": diag["availability"],
+        "unavailable_optional_exports": diag["unavailable_optional_exports"],
         "skipped_optional_modules": diag["skipped_optional_modules"],
         "obs_vm_units": obs_vm.units,
         "obs_lfp_cal_units": obs_lfp_cal.units,
@@ -213,12 +278,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--require-site-packages", action="store_true", default=True)
     parser.add_argument("--no-require-site-packages", dest="require_site_packages", action="store_false")
     parser.add_argument("--forbid-repo-root", default=None)
+    parser.add_argument("--install-profile", choices=("auto", "base", "viz"), default="auto")
     parser.add_argument("--json-out", default=None)
     args = parser.parse_args(argv)
 
     result = run_consumer_workflows(
         require_site_packages=args.require_site_packages,
         forbid_repo_root=args.forbid_repo_root,
+        install_profile=args.install_profile,
     )
     payload = json.dumps(result, indent=2)
     if args.json_out:
