@@ -17,7 +17,7 @@ the published PyPI release explicitly:
 pip install "jaxfne==0.5.15"
 ```
 
-For a development checkout, use the editable install below and check
+For a development checkout (currently preparing the unpublished `0.5.16` release candidate on `dev`), use the editable install below and check
 `jaxfne.__version__` against the version in `pyproject.toml`.
 
 Optional extras:

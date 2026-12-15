@@ -16,7 +16,7 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
 
-- `v0.5.16` [A] Wacongne 2012, Soplata 2017, Liang 2015 P6 & dashboard registration + Skills–Docs–Code consolidation (`A1–A7`) + pre-qualification repairs `R1–R5` + adaptive `brunel2000`/`jansenrit1995`/`vogels2011` P6 + zero branch debt (`main`, `dev`, `gh-pages` only). Status: `R1–R5` & adaptive P6 verified on `_temp_v0516_prequal`; release/main/tag/PyPI/arXiv holds preserved.
+- `v0.5.16` [H] Owner Stage B decision on qualified `0.5.16` candidate (`CAND_SHA=63345576`, packet `artifacts/release/v0_5_16_owner_decision_packet.md`; `main`/tag/PyPI held). Stage A complete: Wacongne 2012, Soplata 2017, Liang 2015 P6 + Skills–Docs–Code consolidation (`A1–A7`, `R1–R5`) + spillover tournament (`brunel2000`, `jansenrit1995`, `vogels2011`, `potjans2014`, `destexhe2009`, `gsdr2026` P6 + 6 dashboard notebooks) + capability/observation/Wacongne `alt_idx` closures + Jynx (`4fca5726`)/OCMA (`9dc43f00`) consolidation + zero branch debt.
 - `v0.5.17` [A] Promote ready `P2` lanes with existing pilots to scored `P3`/`P6`: `mejias2016`, `mazzoni2015`, `lee2025` (plus W5 docs consolidation). Blocked by: owner P3 signatures on `PREREG_P3.md` drafts.
 - `v0.5.18` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
 - `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.

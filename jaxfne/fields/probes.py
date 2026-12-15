@@ -163,6 +163,9 @@ def _declared_number(value: Any, *, name: str, positive: bool) -> None:
         raise EpistemicRefusal(f"CalibrationTransform {name} must be non-negative; got {value!r}.")
 
 
+_POTENTIAL_UNITS = frozenset({"V", "mV", "uV", "µV", "nV"})
+
+
 @dataclass(frozen=True)
 class CalibrationTransform:
     """Explicit calibration transform: the only authority that relabels a proxy.
@@ -171,7 +174,10 @@ class CalibrationTransform:
     (S/m value or declared-model tag), and ``distance`` (distance law/value
     or declared-geometry tag). All three are required; numerics must be
     finite (conductivity positive, distance non-negative). ``target_level``
-    is ``CALIBRATED`` (default) or ``REDUCED_PHYSICAL``.
+    is ``CALIBRATED`` (default) or ``REDUCED_PHYSICAL``. Optional ``scale``
+    and ``offset`` apply ``value * scale + offset`` to compatible arrays in
+    :func:`apply_calibration`, and ``quantity_units`` maps per-quantity unit
+    overrides cleanly.
     """
 
     units: str
@@ -180,6 +186,9 @@ class CalibrationTransform:
     target_level: str = EPISTEMIC_CALIBRATED
     method: str = "explicit_boundary_transform"
     declared_by: str = ""
+    scale: Optional[float] = None
+    offset: float = 0.0
+    quantity_units: Any = None
 
     def __post_init__(self) -> None:
         if self.target_level not in (EPISTEMIC_CALIBRATED, EPISTEMIC_REDUCED_PHYSICAL):
@@ -196,6 +205,26 @@ class CalibrationTransform:
             if value is None or (isinstance(value, str) and not value.strip()):
                 raise EpistemicRefusal(f"CalibrationTransform requires declared {name}.")
             _declared_number(value, name=name, positive=positive)
+        if self.scale is not None:
+            if isinstance(self.scale, bool) or not isinstance(self.scale, (int, float)):
+                raise EpistemicRefusal(f"CalibrationTransform scale must be numeric; got {self.scale!r}.")
+            sf = float(self.scale)
+            if not (sf == sf) or abs(sf) == float("inf") or sf == 0.0:
+                raise EpistemicRefusal(f"CalibrationTransform scale must be finite and nonzero; got {self.scale!r}.")
+            object.__setattr__(self, "scale", sf)
+        if isinstance(self.offset, bool) or not isinstance(self.offset, (int, float)):
+            raise EpistemicRefusal(f"CalibrationTransform offset must be numeric; got {self.offset!r}.")
+        of = float(self.offset)
+        if not (of == of) or abs(of) == float("inf"):
+            raise EpistemicRefusal(f"CalibrationTransform offset must be finite; got {self.offset!r}.")
+        object.__setattr__(self, "offset", of)
+        if self.quantity_units is not None:
+            items = self.quantity_units.items() if isinstance(self.quantity_units, dict) else self.quantity_units
+            normalized = tuple(sorted((str(k), str(v)) for k, v in items))
+            for k, v in normalized:
+                if not k.strip() or not v.strip():
+                    raise EpistemicRefusal("CalibrationTransform quantity_units entries must be non-empty strings.")
+            object.__setattr__(self, "quantity_units", normalized)
 
 
 # Private seal: only apply_calibration() in this module mints an
@@ -240,6 +269,9 @@ def _applied_calibration_to_dict(cal: "AppliedCalibration") -> dict[str, Any]:
             "target_level": t.target_level,
             "method": t.method,
             "declared_by": t.declared_by,
+            "scale": t.scale,
+            "offset": t.offset,
+            "quantity_units": dict(t.quantity_units) if t.quantity_units else None,
         },
     }
 
@@ -294,8 +326,25 @@ def apply_calibration(obj: Any, transform: CalibrationTransform) -> Any:
         applied_to=type(obj).__name__,
         _seal=_SEAL,
     )
+    updates: dict[str, Any] = {
+        "epistemic_level": transform.target_level,
+        "calibration": sealed,
+    }
+    if transform.scale is not None or transform.offset != 0.0:
+        s = 1.0 if transform.scale is None else float(transform.scale)
+        b = float(transform.offset)
+        if hasattr(obj, "data") and obj.data is not None:
+            updates["data"] = obj.data * s + b
+        elif hasattr(obj, "lfp_proxy"):
+            q_units = dict(transform.quantity_units) if transform.quantity_units else {}
+            if transform.units in _POTENTIAL_UNITS or "lfp_proxy" in q_units:
+                updates["lfp_proxy"] = obj.lfp_proxy * s + b
+            if hasattr(obj, "phi_e_proxy") and (transform.units in _POTENTIAL_UNITS or "phi_e_proxy" in q_units):
+                updates["phi_e_proxy"] = obj.phi_e_proxy * s + b
+            if hasattr(obj, "csd_proxy") and ("/" in transform.units or "csd_proxy" in q_units):
+                updates["csd_proxy"] = obj.csd_proxy * s + b
     try:
-        return _replace(obj, epistemic_level=transform.target_level, calibration=sealed)
+        return _replace(obj, **updates)
     except TypeError as exc:
         raise EpistemicRefusal(
             f"Proxy relabel refused: cannot seal {type(obj).__name__}: {exc}"

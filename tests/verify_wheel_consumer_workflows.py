@@ -139,18 +139,24 @@ def run_consumer_workflows(
     assert obs_lfp_proxy.units == "relative" and obs_lfp_proxy.level == EPISTEMIC_RELATIVE_PROXY
     assert obs_lfp_proxy.calibration is None
 
+    raw_lfp = np.asarray(run.signals.field.lfp_proxy)
     tx = CalibrationTransform(
         units="uV",
         conductivity=0.33,
         distance=100.0,
         target_level=EPISTEMIC_CALIBRATED,
         declared_by="wheel_qual",
+        scale=1e3,
     )
     fld_cal = apply_calibration(run.signals.field, tx)
     run_cal = dataclasses.replace(run, signals=dataclasses.replace(run.signals, field=fld_cal))
     obs_lfp_cal = agent.observe(run_cal, "lfp_proxy")
     assert obs_lfp_cal.units == "uV" and obs_lfp_cal.level == EPISTEMIC_CALIBRATED
     assert obs_lfp_cal.calibration is fld_cal.calibration
+    assert np.allclose(obs_lfp_cal.values, raw_lfp * 1e3, rtol=1e-6, atol=1e-12)
+    obs_csd_uncal = agent.observe(run_cal, "csd_proxy")
+    assert obs_csd_uncal.units == "relative" and obs_csd_uncal.level == EPISTEMIC_RELATIVE_PROXY
+    assert obs_csd_uncal.calibration is None
 
     refused = False
     try:

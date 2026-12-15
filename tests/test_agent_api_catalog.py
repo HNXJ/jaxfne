@@ -163,3 +163,28 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
     monkeypatch.setattr(importlib, "import_module", req_missing)
     with pytest.raises(ImportError, match="broken core submodule"):
         capability_catalog(include_advanced=True)
+
+
+def test_capability_catalog_excludes_internal_and_deprecated_helpers():
+    """Capability discovery never advertises private, deprecated, or internal tutorial helpers."""
+    from jaxfne.public_surface import PUBLIC_EXPORTS, _EXPERIMENTAL_INTERNAL, capability_catalog
+
+    cat = capability_catalog(include_advanced=True)
+    names = {r["name"] for r in cat}
+    assert all(not n.startswith("_") for n in names), [n for n in names if n.startswith("_")]
+    assert names.isdisjoint(_EXPERIMENTAL_INTERNAL), sorted(names & _EXPERIMENTAL_INTERNAL)
+    forbidden = {
+        "_make_field_solution_report",
+        "save_png",
+        "hh_reference_trace_jaxley",
+        "make_izhikevich_control_panel",
+        "collect_izhikevich_control",
+        "display_run_summary",
+        "LegacyMultiAreaSpectrolaminarObjective",
+        "teaching_control_spectrolaminar_resonance_source",
+    }
+    leaked = sorted(forbidden & names)
+    assert not leaked, f"internal/deprecated helpers leaked into capability_catalog: {leaked}"
+    assert set(PUBLIC_EXPORTS).issubset(names)
+    for fn in SPECTRO_REQUIRED:
+        assert fn in names
