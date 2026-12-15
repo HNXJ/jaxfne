@@ -9,7 +9,7 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
-## v0.5.16 (candidate, 2026-12-15)
+## v0.5.16 (2026-12-15)
 
 ### Added
 

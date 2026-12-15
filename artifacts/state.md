@@ -1,10 +1,10 @@
 # state
 
-Stamp: jaxfne@dev (`posture: active`, `v0.5.16` Stage A RC qualified at `CAND_SHA=63345576` / `CAND_TREE=689d4049`, owner decision packet `artifacts/release/v0_5_16_owner_decision_packet.md`; `v0.5.15` preserved on `main` `339c6dc9` / tag `v0.5.15` `b91e7e21` / PyPI `0.5.15`; `O-V0516` Stage B, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-15
+Stamp: jaxfne@dev (`posture: maintenance_only` after `v0.5.16` publication 2026-12-15: `main` `cde0397e` / PR `#144`, tag `v0.5.16` `c5495dc6` on `84757c9f`, PyPI `0.5.16` via `publish.yml` `#49617911080`, `release-dist` `#16910457885`, CI `#49587279909` `7/7` PASS; `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-15
 Version: 0.5.16
-Target milestone: `v0.5.16` Stage A release-candidate closure (`v0.5.16` replication batch + skills–docs–code consolidation + spillover tournament + Jynx/OCMA observational consolidation; awaiting owner Stage B decision)
+Target milestone: `v0.5.16` PUBLISHED (`posture: maintenance_only`; `v0.5.17+` adaptive replication roadmap proceeds only on roadmap/owner P3 signatures)
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
 
