@@ -149,8 +149,8 @@ def run_p6(*, fit_seed: int = 0, test_seeds: tuple[int, ...] = (100, 101)) -> di
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "silent_0p5_rate_hz": silent_probe["rate_hz"],
         "h2_exact_k3": {
-            "S_GT1a_frac": float(h2_a["by_k"]["3"]["exact_frac"]),
-            "S_GT1b_frac": float(h2_b["by_k"]["3"]["exact_frac"]),
+            "S_GT1a_frac": float(h2_a["by_k"][3]["exact_h2_energy_captured"]),
+            "S_GT1b_frac": float(h2_b["by_k"][3]["exact_h2_energy_captured"]),
         },
         "mean_m3_k3_r2": {"S_GT1a": m3_r2_a, "S_GT1b": m3_r2_b},
         "criteria": criteria,
