@@ -22,13 +22,15 @@ seed gives one trajectory. Rates floor at 0.0 (declared: the transfer
 functions are non-negative, but the noise term can push a quiet unit
 below zero).
 
-Transfer functions (all normalized to ``phi(0) = 1``, the paper's
-resting-rate scale):
+Transfer functions (first three normalized to ``phi(0) = 1``, the Mejias
+et al. 2016 resting-rate scale; ``relu`` has zero intercept ``phi(0) = 0``):
 
 - ``threshold_linear``: ``max(0, 1 + gain * x)``;
 - ``sigmoid``: ``2 / (1 + exp(-gain * x))``;
 - ``x_over_one_minus_exp``: ``gain * x / (1 - exp(-gain * x))`` with
-  ``phi(0) = 1`` by continuity (the Wilson/Brunel ``x/(1-e^-x)`` form).
+  ``phi(0) = 1`` by continuity (the Wilson/Brunel ``x/(1-e^-x)`` form);
+- ``relu``: ``max(0, gain * x)`` (zero-intercept threshold-linear, positive
+  1-homogeneous for Lee, Pennartz & Mejias 2025 rate microcircuits).
 
 Function-level only. Configuration, construct and simulate wiring live in
 :mod:`jaxfne._construct_rate` (population/edges/delays from the
@@ -50,6 +52,7 @@ RATE_TRANSFER_FUNCTIONS: tuple[str, ...] = (
     "threshold_linear",
     "sigmoid",
     "x_over_one_minus_exp",
+    "relu",
 )
 
 #: Per-``NeuronType`` parameter keys the rate emitter consumes (checked by
@@ -158,6 +161,8 @@ def rate_transfer(
     gx = g * arr
     if transfer == "threshold_linear":
         return np.maximum(0.0, 1.0 + gx)
+    if transfer == "relu":
+        return np.maximum(0.0, gx)
     if transfer == "sigmoid":
         return 2.0 / (1.0 + np.exp(-gx))
     # x_over_one_minus_exp: g*x / (1 - exp(-g*x)), phi(0) = 1 by continuity.

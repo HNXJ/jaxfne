@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-15T05:50:16Z",
-    "dev_sha": "7f12b198b54ba4078559c88b845582016f4172e5",
-    "data_revision": "ffa35f843749b616623797751db9588fe57a916dd28e5f99ace2853776a10fd2"
+    "utc": "2026-12-15T20:00:20Z",
+    "dev_sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f",
+    "data_revision": "ac0a6573457ac2f16b74a0abcff71c517562383f2eee5296a017341ee25d1e3e"
   },
   "papers": [
     {
@@ -6206,7 +6206,7 @@
       "grammar": null,
       "lane": {
         "branch": "dev",
-        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
+        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
       },
       "stage_artifacts": [
         {
@@ -6215,7 +6215,7 @@
             {
               "label": "source record",
               "path": "artifacts/etudes/papers/mejias2016/SOURCE_P1.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/SOURCE_P1.md",
               "sha256": "c5a7248ca8d3e34a121a2039625fa7eccba4b47176042d3190cf223da056c241"
             }
           ]
@@ -6226,33 +6226,51 @@
             {
               "label": "port spec",
               "path": "artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
               "sha256": "b47d4e3f2a728265ae8eecdbf7bf1d231e141fd1d3fa1e5b3c9cc39b69c78546"
             },
             {
               "label": "lane API",
               "path": "artifacts/etudes/papers/mejias2016/mejias2016_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/mejias2016_api.py",
-              "sha256": "dee5ef69240617e0a5b4bd380711bb0edf187a85031782f9e4fa711055288e3b"
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/mejias2016_api.py",
+              "sha256": "377a5150d530e8c4eb29c9e5f090fcae9bc5388fa3e178b0c6e2706695dd9b02"
             },
             {
               "label": "tests",
               "path": "artifacts/etudes/papers/mejias2016/test_mejias2016_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/test_mejias2016_api.py",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/test_mejias2016_api.py",
               "sha256": "7e2a6acddd4667d93691304f52a74af4809cc85f41db2bd6e32aeffcb8fa3972"
             },
             {
               "label": "calibration",
               "path": "artifacts/etudes/papers/mejias2016/CALIBRATION.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mejias2016/CALIBRATION.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/CALIBRATION.md",
               "sha256": "26d1a2280e8ce26f22e67662c25201a2cefe722ee5b4dd5708aa5b1ef857bd9b"
+            },
+            {
+              "label": "P6 result (api-qualified)",
+              "path": "artifacts/etudes/papers/mejias2016/p6/RESULT_P6.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/p6/RESULT_P6.md",
+              "sha256": "4f85109dd25bff450c01a1369650a9a5619c4ab3ef721189cf69d48143a580cd"
+            },
+            {
+              "label": "P6 ledger",
+              "path": "artifacts/etudes/papers/mejias2016/p6/LEDGER.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/p6/LEDGER.md",
+              "sha256": "d921ca909b6c32e079e9b3164af67e5a1d65c8ba35517d8b58f44763a8e17419"
+            },
+            {
+              "label": "P6 score",
+              "path": "artifacts/etudes/papers/mejias2016/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mejias2016/p6/score_p6.json",
+              "sha256": "090cbcc7dd945a86c6f098062bd8c5b91edecb1823df9331570fed8befb62cd6"
             }
           ]
         }
       ],
       "verdict": null,
       "verdict_note": null,
-      "summary": "P1 source record written from the open-access PMC record. Seed-0 B8 pilots run both the LIF stand-in and the core `emitter=\"rate\"` multi-layer two-area route (L23 7.0 Hz, L56 3.0 Hz, DAI 0.0142/0.0485 at 10/40 Hz, unscored under G6). Next per B8: signature after G6 weight resolution, then fresh seeds.",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"`, fresh seeds `100, 101`, `V1<->V4`, `max Q=0.476 < 0.5`, `C_perp` gamma suppression `5.77e14x`; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; scored P3 awaits owner signature and `G6` Supplementary Methods weights.",
       "preregs": [],
       "criteria": [],
       "sensitivity": [],
@@ -6403,7 +6421,7 @@
       "grammar": null,
       "lane": {
         "branch": "dev",
-        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
+        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
       },
       "stage_artifacts": [
         {
@@ -6412,7 +6430,7 @@
             {
               "label": "source record",
               "path": "artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/SOURCE_P1.md",
               "sha256": "d7a8b3f4219d3abdfde1bbdda02cd03fa981cd8c72ced82720be7c63d5ec2f8f"
             }
           ]
@@ -6423,33 +6441,51 @@
             {
               "label": "port spec",
               "path": "artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/PORT_SPEC.md",
               "sha256": "764126594abacb8949eb832b2e496fc67f3036a87d0d12f981c29c40cd68fb66"
             },
             {
               "label": "lane API",
               "path": "artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py",
-              "sha256": "09d7702c8e8e494e09ca0b1c745603d9f9fd4a2329c7b4fa56b356860eb1fea9"
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/mazzoni2015_api.py",
+              "sha256": "92bfa8507eb5a803be1c6dc9cba6d8b47477a9c6d8a73a3d3ddd01026c5e9527"
             },
             {
               "label": "tests",
               "path": "artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/test_mazzoni2015_api.py",
               "sha256": "7aca3f41920ccfdea4c94d583871b6b9574db02c0da8b9016c7161250e0cc8ad"
             },
             {
               "label": "calibration",
               "path": "artifacts/etudes/papers/mazzoni2015/CALIBRATION.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/mazzoni2015/CALIBRATION.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/CALIBRATION.md",
               "sha256": "4e2a11750d64782a31933ea9711e53b5ad32a5cc280f441f0a63206203f3404c"
+            },
+            {
+              "label": "P6 result (api-qualified)",
+              "path": "artifacts/etudes/papers/mazzoni2015/p6/RESULT_P6.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/p6/RESULT_P6.md",
+              "sha256": "5e1c33b16f7e88a1d445dba719fc1e1a8a0dbc56325164370818bf04079ff956"
+            },
+            {
+              "label": "P6 ledger",
+              "path": "artifacts/etudes/papers/mazzoni2015/p6/LEDGER.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/p6/LEDGER.md",
+              "sha256": "e42c1a2d8b56323c626169618c22165b581aaafc738ce6cc37e9368056685908"
+            },
+            {
+              "label": "P6 score",
+              "path": "artifacts/etudes/papers/mazzoni2015/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/mazzoni2015/p6/score_p6.json",
+              "sha256": "e4530e147284fb173d762d17e58569aff5c0325f0c5157f25e817df5c919cf56"
             }
           ]
         }
       ],
       "verdict": null,
       "verdict_note": null,
-      "summary": "P1/P2 port on `emitter=\"lif\"` + `exponential_synaptic_trace` + `kernel_lfp` (`hagen2016_cell(\"L23E\")` substitute ground truth S-GT1). Seed-0 B8 pilot (N=500, dt=0.2 ms) reproduces silent floor at 0.5 spikes/ms and AMPA/sum_abs_I R^2 0.962/0.838 at 1.5/3.0 spikes/ms under S-GT1; unsigned draft PREREG_P3.md ready.",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"lif\"` + `kernel_lfp` `S-GT1a`/`S-GT1b`, fresh seeds `100, 101`: `0.5 spikes/ms` silent `0.0 Hz`, `M3_K3` `R^2=0.979` / `0.775`, `H2` `97.81%`/`97.44%`; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; Dryad/LFPy 3D oracle, `6 ms` RWS lag mismatch, and `~22 deg` distal gamma phase residual preserved.",
       "preregs": [],
       "criteria": [],
       "sensitivity": [],
@@ -6523,7 +6559,7 @@
       "grammar": null,
       "lane": {
         "branch": "dev",
-        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
+        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
       },
       "stage_artifacts": [
         {
@@ -6532,7 +6568,7 @@
             {
               "label": "source record",
               "path": "artifacts/etudes/papers/lee2025/SOURCE_P1.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/SOURCE_P1.md",
               "sha256": "80a5a0cd4ca4f14fc427ecb77d7e9157bc81ddc65174f544f60d98d2be7d6a2b"
             }
           ]
@@ -6543,39 +6579,57 @@
             {
               "label": "port spec",
               "path": "artifacts/etudes/papers/lee2025/PORT_SPEC.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/PORT_SPEC.md",
               "sha256": "809ec242f2698fc29a2fea1600d267ed9317347144c7acae5ff115261a060a45"
             },
             {
               "label": "Stage-0 motif search",
               "path": "artifacts/etudes/papers/lee2025/lee2025_motif_check.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/lee2025_motif_check.py",
-              "sha256": "cad47b701e50d0e526ec6859ec1efd345b2fc541b24720231f6a9142b9497a0c"
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/lee2025_motif_check.py",
+              "sha256": "7e832cc5bda3f98d757f975e711d4a32a4506f1410c9a5119b877fc91f19eb1f"
             },
             {
               "label": "tests",
               "path": "artifacts/etudes/papers/lee2025/test_lee2025_motif.py",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/test_lee2025_motif.py",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/test_lee2025_motif.py",
               "sha256": "d17a90ab029f99f4d322eb0f75686508d436485d9ba467a33b2300bf0a476cef"
             },
             {
               "label": "calibration",
               "path": "artifacts/etudes/papers/lee2025/CALIBRATION.md",
-              "url": "https://github.com/hnxj/jaxfne/blob/740323fc56b248b3c507996a8bb5ae9bbabe397f/artifacts/etudes/papers/lee2025/CALIBRATION.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/CALIBRATION.md",
               "sha256": "0b6da43606d71dd42ab26c5577930376b98b2b715a77bf2cf64de89930631362"
+            },
+            {
+              "label": "P6 result (api-qualified)",
+              "path": "artifacts/etudes/papers/lee2025/p6/RESULT_P6.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/p6/RESULT_P6.md",
+              "sha256": "eca0fc41b20a7eb19b805e51d1a10059a91a41ea84780529cd4b5e9cdb83a0a5"
+            },
+            {
+              "label": "P6 ledger",
+              "path": "artifacts/etudes/papers/lee2025/p6/LEDGER.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/p6/LEDGER.md",
+              "sha256": "bcaee74f995d5f8b03971a524a40fcea4134ec898abb0ed36114d56548600bad"
+            },
+            {
+              "label": "P6 score",
+              "path": "artifacts/etudes/papers/lee2025/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f/artifacts/etudes/papers/lee2025/p6/score_p6.json",
+              "sha256": "2c92ca73c2072742bf611e62306170538c3fceed56a71df36a60f07209e3ade3"
             }
           ]
         }
       ],
       "verdict": null,
       "verdict_note": null,
-      "summary": "P1/P2 with Stage-0 exhaustive 32,768-motif combinatorial search: 141/512 connectivity matrices support both PE+ and PE- under (1,1)/(2,1)/(1,2) (132/512 under binary inputs) vs 173 in Fig. 7 (exact test-input magnitudes unknown). Core `emitter=\"rate\"` 4-type microcircuit wiring passes; Stage 1 awaits zero-intercept ReLU (G1) and Hebbian plasticity (G2).",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and Stage-1 Hebbian gap G2 remain open.",
       "preregs": [],
       "criteria": [],
       "sensitivity": [],
       "charts": [],
       "open": [
-        "Core gap G1: `jaxfne/emitters_rate.py` lacks zero-intercept `ReLU(x) = max(0, x)` (`phi(0)=0`).",
+        "Core gap G1 (`relu` zero-intercept transfer) closed in `jaxfne/emitters_rate.py`; Stage-0 Fig. 7 original stimulus amplitudes (`173` vs `[135, 215]`) remain open.",
         "Core gap G2: inter-area Hebbian learning rule Eq. 2 requires an HDP realization; training hyperparameters (`gamma_w`, `dt`, `W_init`) remain unknown from main text."
       ],
       "verdict_summary": {

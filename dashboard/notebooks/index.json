@@ -55,6 +55,15 @@
    "data": "C=[68,128,135,270,675,1350], JR-E1..E4 PASS (seeds 100-101), honest JR-P6-API-CONFIG gap"
   },
   {
+   "slug": "lee-2025",
+   "title": "Lee, Pennartz & Mejias (2025) — Native ReLU & Stage-0 Motif Qualification",
+   "paper": "Lee et al. (2025) PLoS Comput Biol 21(9):e1013469",
+   "html": "lee-2025.html",
+   "panels": 1,
+   "build_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
+   "data": "P6 public API (transfer='relu' G1 closed, KKT err=9.54e-8; Stage-0 135/76/4/297; G2 open)"
+  },
+  {
    "slug": "liang-2015-pknmm",
    "title": "Liang et al. (2015) — Schnider PK + Steyn–Ross Cortical NMM",
    "paper": "Liang et al. (2015) PLOS ONE 10(12): e0145959",
@@ -62,6 +71,24 @@
    "panels": 1,
    "build_sha": "7586cbfe095959f051a064269817059d557b79ce",
    "data": "9 Table 2-3 volunteers, Schnider PK, Eq. (4) lambda->1.49, literal S1 adiabatic NMM (flat PE ~0.93 preserved)"
+  },
+  {
+   "slug": "mazzoni-2015",
+   "title": "Mazzoni et al. (2015) — RWS Proxy & M3 Cable Modal Qualification",
+   "paper": "Mazzoni et al. (2015) PLoS Comput Biol 11(12):e1004584",
+   "html": "mazzoni-2015.html",
+   "panels": 1,
+   "build_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
+   "data": "P6 public API (S-GT1a/b, M3_K3 R^2=0.979/0.775, Dryad/LFPy & ~22 deg gap preserved)"
+  },
+  {
+   "slug": "mejias-2016",
+   "title": "Mejias et al. (2016) — Laminar Multi-Area Rate & Modal Qualification",
+   "paper": "Mejias et al. (2016) Sci Adv 2(11):e1601335",
+   "html": "mejias-2016.html",
+   "panels": 1,
+   "build_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
+   "data": "P6 public API (V1<->V4 rate + linearized Q<0.5 & C_perp; G6 weights open)"
   },
   {
    "slug": "potjans-2014",

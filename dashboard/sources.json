@@ -3924,7 +3924,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
+        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
       },
       "stage_artifacts": {
         "P1": [
@@ -3949,10 +3949,22 @@
           {
             "label": "calibration",
             "path": "artifacts/etudes/papers/mejias2016/CALIBRATION.md"
+          },
+          {
+            "label": "P6 result (api-qualified)",
+            "path": "artifacts/etudes/papers/mejias2016/p6/RESULT_P6.md"
+          },
+          {
+            "label": "P6 ledger",
+            "path": "artifacts/etudes/papers/mejias2016/p6/LEDGER.md"
+          },
+          {
+            "label": "P6 score",
+            "path": "artifacts/etudes/papers/mejias2016/p6/score_p6.json"
           }
         ]
       },
-      "summary": "P1 source record written from the open-access PMC record. Seed-0 B8 pilots run both the LIF stand-in and the core `emitter=\"rate\"` multi-layer two-area route (L23 7.0 Hz, L56 3.0 Hz, DAI 0.0142/0.0485 at 10/40 Hz, unscored under G6). Next per B8: signature after G6 weight resolution, then fresh seeds.",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"`, fresh seeds `100, 101`, `V1<->V4`, `max Q=0.476 < 0.5`, `C_perp` gamma suppression `5.77e14x`; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; scored P3 awaits owner signature and `G6` Supplementary Methods weights.",
       "preregs": [],
       "files": {},
       "criteria": [],
@@ -4023,7 +4035,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
+        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
       },
       "stage_artifacts": {
         "P1": [
@@ -4048,10 +4060,22 @@
           {
             "label": "calibration",
             "path": "artifacts/etudes/papers/mazzoni2015/CALIBRATION.md"
+          },
+          {
+            "label": "P6 result (api-qualified)",
+            "path": "artifacts/etudes/papers/mazzoni2015/p6/RESULT_P6.md"
+          },
+          {
+            "label": "P6 ledger",
+            "path": "artifacts/etudes/papers/mazzoni2015/p6/LEDGER.md"
+          },
+          {
+            "label": "P6 score",
+            "path": "artifacts/etudes/papers/mazzoni2015/p6/score_p6.json"
           }
         ]
       },
-      "summary": "P1/P2 port on `emitter=\"lif\"` + `exponential_synaptic_trace` + `kernel_lfp` (`hagen2016_cell(\"L23E\")` substitute ground truth S-GT1). Seed-0 B8 pilot (N=500, dt=0.2 ms) reproduces silent floor at 0.5 spikes/ms and AMPA/sum_abs_I R^2 0.962/0.838 at 1.5/3.0 spikes/ms under S-GT1; unsigned draft PREREG_P3.md ready.",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"lif\"` + `kernel_lfp` `S-GT1a`/`S-GT1b`, fresh seeds `100, 101`: `0.5 spikes/ms` silent `0.0 Hz`, `M3_K3` `R^2=0.979` / `0.775`, `H2` `97.81%`/`97.44%`; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; Dryad/LFPy 3D oracle, `6 ms` RWS lag mismatch, and `~22 deg` distal gamma phase residual preserved.",
       "preregs": [],
       "files": {},
       "criteria": [],
@@ -4125,7 +4149,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "740323fc56b248b3c507996a8bb5ae9bbabe397f"
+        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
       },
       "stage_artifacts": {
         "P1": [
@@ -4150,17 +4174,29 @@
           {
             "label": "calibration",
             "path": "artifacts/etudes/papers/lee2025/CALIBRATION.md"
+          },
+          {
+            "label": "P6 result (api-qualified)",
+            "path": "artifacts/etudes/papers/lee2025/p6/RESULT_P6.md"
+          },
+          {
+            "label": "P6 ledger",
+            "path": "artifacts/etudes/papers/lee2025/p6/LEDGER.md"
+          },
+          {
+            "label": "P6 score",
+            "path": "artifacts/etudes/papers/lee2025/p6/score_p6.json"
           }
         ]
       },
-      "summary": "P1/P2 with Stage-0 exhaustive 32,768-motif combinatorial search: 141/512 connectivity matrices support both PE+ and PE- under (1,1)/(2,1)/(1,2) (132/512 under binary inputs) vs 173 in Fig. 7 (exact test-input magnitudes unknown). Core `emitter=\"rate\"` 4-type microcircuit wiring passes; Stage 1 awaits zero-intercept ReLU (G1) and Hebbian plasticity (G2).",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and Stage-1 Hebbian gap G2 remain open.",
       "preregs": [],
       "files": {},
       "criteria": [],
       "sensitivity": [],
       "charts": [],
       "open": [
-        "Core gap G1: `jaxfne/emitters_rate.py` lacks zero-intercept `ReLU(x) = max(0, x)` (`phi(0)=0`).",
+        "Core gap G1 (`relu` zero-intercept transfer) closed in `jaxfne/emitters_rate.py`; Stage-0 Fig. 7 original stimulus amplitudes (`173` vs `[135, 215]`) remain open.",
         "Core gap G2: inter-area Hebbian learning rule Eq. 2 requires an HDP realization; training hyperparameters (`gamma_w`, `dt`, `W_init`) remain unknown from main text."
       ]
     },

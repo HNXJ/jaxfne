@@ -357,7 +357,7 @@ def build_rate_spec(*, two_area: bool = False, sigma: float = 0.3, seed: int = 0
 def run_rate_pilot(
     seed: int = 0,
     tag: str = "rate_b8",
-    out_dir: str | Path = "/home/hamm/.cache/claude-tmp/track2_pilots/mejias2016",
+    out_dir: str | Path | None = None,
     *,
     T_s: float = 2.0,
     dt_ms: float = DT_MS,
@@ -366,6 +366,7 @@ def run_rate_pilot(
 ) -> dict:
     """Run an unscored B8 seed-0 multi-layer rate-route pilot and write ``manifest.json``."""
     import os
+    import tempfile
     import time
 
     import jax
@@ -373,6 +374,8 @@ def run_rate_pilot(
 
     from jaxfne.analysis import directionality_index, granger_spectral, rate_welch_psd
 
+    if out_dir is None:
+        out_dir = Path(tempfile.gettempdir()) / "jaxfne_mejias2016_pilot"
     lane_kit.refuse_scored_dir(out_dir, signed)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)

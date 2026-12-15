@@ -156,7 +156,12 @@ def run_exhaustive_motif_search(
     }
 
 
-def build_microcircuit_spec(w_mat: np.ndarray | None = None):
+def build_microcircuit_spec(
+    w_mat: np.ndarray | None = None,
+    *,
+    transfer: str = "threshold_linear",
+    drives: dict[str, float] | None = None,
+):
     """Build a 4-cell-type (E, PV, SST, VIP) rate microcircuit via ``NeuronalTensor``."""
     if w_mat is None:
         w_mat = enumerate_connectivity_matrices()[0]
@@ -175,7 +180,8 @@ def build_microcircuit_spec(w_mat: np.ndarray | None = None):
                 delay_ms=0.5,
                 probability=1.0,
             ))
-    rate_p = {"tau_ms": TAU_MS, "transfer": "threshold_linear", "gain": 1.0, "sigma": 0.0, "r0": 0.0}
+    rate_p = {"tau_ms": TAU_MS, "transfer": str(transfer), "gain": 1.0, "sigma": 0.0, "r0": 0.0}
+    drive_map = drives or {}
     return nt.NeuronalTensor(
         name="lee2025-microcircuit",
         areas=[nt.Area(name="A1", layers=[nt.Layer(
@@ -183,7 +189,7 @@ def build_microcircuit_spec(w_mat: np.ndarray | None = None):
             n_neurons=4,
             neuron_types=[
                 nt.NeuronType.make(ct, fraction=0.25, emitter="rate",
-                                   emitter_params=dict(rate_p), drive=0.0)
+                                   emitter_params=dict(rate_p), drive=float(drive_map.get(ct, 0.0)))
                 for ct in CELL_TYPES
             ],
         )])],
@@ -194,15 +200,18 @@ def build_microcircuit_spec(w_mat: np.ndarray | None = None):
 def run_stage0_pilot(
     seed: int = 0,
     tag: str = "stage0_b8",
-    out_dir: str | Path = "/home/hamm/.cache/claude-tmp/track2_pilots/lee2025",
+    out_dir: str | Path | None = None,
     *,
     signed: bool = False,
 ) -> dict:
     """Run the Stage-0 motif search + ``emitter="rate"`` wiring smoke and write ``manifest.json``."""
+    import tempfile
     import time
 
     import jax
 
+    if out_dir is None:
+        out_dir = Path(tempfile.gettempdir()) / "jaxfne_lee2025_pilot"
     lane_kit.refuse_scored_dir(out_dir, signed)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
