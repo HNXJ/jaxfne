@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-08T21:11:21Z",
-    "dev_sha": "337722121c8fb2cd4d5bb1106ba7eefaa030fd55",
-    "data_revision": "1742cb6e5e944222525a57cf99506c282250b7ca749b91d8ba47e81cd9ba7883"
+    "utc": "2026-12-14T15:54:22Z",
+    "dev_sha": "657aa16d4c1d87c95f14a5891551603e6a8cec93",
+    "data_revision": "3c9409d1bf55be4dbd841ec11c8de15c877309bb11799124488de7d0bd75a92f"
   },
   "papers": [
     {
@@ -8194,12 +8194,12 @@
   },
   "roadmap": [
     {
-      "release": "0.5.14 (proposed)",
+      "release": "unscheduled",
       "model": "PCL Fig. 4: suppression effects",
       "needs": "PCL suppression data and Fig. 4 prereg (PCL Fig. 3 R5-approximate scored FAIL in 0.5.10)"
     },
     {
-      "release": "0.5.14 (proposed)",
+      "release": "unscheduled",
       "model": "PCL Figs. 5–6",
       "needs": "the PCL suppression data (Fig. 4) and N-MNIST/DVS sets"
     },
