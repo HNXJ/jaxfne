@@ -661,6 +661,39 @@ _REQUIRED_ADVANCED_SUBMODULES: tuple[str, ...] = (
 _OPTIONAL_ADVANCED_SUBMODULES: tuple[tuple[str, str], ...] = (
     ("jaxfne.vis.tutorial_panels", "vis"),
 )
+_CURATED_SUBMODULE_EXPORTS: dict[str, tuple[str, ...]] = {
+    "jaxfne.tutorial_utils": (
+        "ConfigSummary",
+        "CellTypePreset",
+        "LaminarColumnConfig",
+        "make_laminar_column_config",
+        "build_laminar_column",
+        "build_laminar_connections",
+        "select_cells",
+        "select_neurons",
+        "make_stimulus",
+        "simulate_laminar_trials",
+        "spectrolaminar_from_trials",
+        "spectrolaminar_motif_score",
+        "summarize_spectrolaminar_similarity",
+        "population_rate_hz",
+        "kappa_synchrony",
+        "hann_absolute_psd",
+        "log_log_power_law_exponent",
+        "absolute_band_power",
+    ),
+    "jaxfne.vis.tutorial_panels": (
+        "spectrolaminar_suite_3panel",
+        "activity_trace_suite",
+        "visualize_laminar_column_3d",
+    ),
+}
+_EXCLUDED_ADVANCED_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "LegacyMultiAreaSpectrolaminarObjective",
+        "teaching_control_spectrolaminar_resonance_source",
+    }
+)
 
 
 def _is_jaxfne_owned(obj: Any) -> bool:
@@ -726,17 +759,19 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                 )
 
         for submod_name, submod in loaded_submods:
-            sub_names = getattr(submod, "__all__", None) or [
-                k for k in dir(submod) if not k.startswith("_")
-            ]
+            sub_names = _CURATED_SUBMODULE_EXPORTS.get(submod_name)
+            if sub_names is None:
+                sub_names = getattr(submod, "__all__", ())
             for name in sorted(sub_names):
-                if name in seen:
+                if name.startswith("_") or name in _EXCLUDED_ADVANCED_SYMBOLS or name in seen:
                     continue
                 obj = getattr(submod, name, None)
                 if obj is None or not _is_jaxfne_owned(obj):
                     continue
-                seen.add(name)
                 sig, summary = _symbol_signature_and_doc(obj)
+                if summary.startswith("DEPRECATED:"):
+                    continue
+                seen.add(name)
                 entries.append(
                     {
                         "name": name,

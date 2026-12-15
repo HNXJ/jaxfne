@@ -340,13 +340,28 @@ def observe(run: Run, quantity: str) -> Observation:
     calibration: Any = None
     if key in ("lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy", "line_source_lfp"):
         fld = getattr(run.signals, "field", None)
-        level = str(getattr(fld, "epistemic_level", EPISTEMIC_RELATIVE_PROXY))
-        calibration = getattr(fld, "calibration", None)
-        if calibration is not None:
-            tx = getattr(calibration, "transform", None)
+        fld_level = str(getattr(fld, "epistemic_level", EPISTEMIC_RELATIVE_PROXY))
+        fld_cal = getattr(fld, "calibration", None)
+        if fld_cal is not None:
+            tx = getattr(fld_cal, "transform", None)
+            q_units = dict(getattr(tx, "quantity_units", None) or ())
             tx_units = getattr(tx, "units", None)
-            if isinstance(tx_units, str) and tx_units.strip():
+            if key in q_units:
+                level = fld_level
+                units = q_units[key]
+                calibration = fld_cal
+            elif key in ("lfp_proxy", "phi_e_proxy", "line_source_lfp") and isinstance(tx_units, str) and tx_units.strip():
+                level = fld_level
                 units = tx_units
+                calibration = fld_cal
+            elif key == "csd_proxy" and isinstance(tx_units, str) and "/" in tx_units:
+                level = fld_level
+                units = tx_units
+                calibration = fld_cal
+            else:
+                level = EPISTEMIC_RELATIVE_PROXY
+                units = "relative"
+                calibration = None
     return Observation(
         quantity=key,
         values=values,
