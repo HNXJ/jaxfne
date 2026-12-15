@@ -72,3 +72,119 @@ def test_no_like_labels(text):
 def test_no_hardcoded_local_path(text):
     for needle in ("/Users/hamednejat", "/workspace/main"):
         assert needle not in text, f"hardcoded local path {needle!r} present in catalog"
+
+
+def test_runtime_capability_catalog_reproducible():
+    """Clean-checkout / installed-wheel capability discovery requires no gitignored catalog."""
+    from jaxfne.public_surface import (
+        PUBLIC_EXPORTS,
+        capability_catalog,
+        discover_capabilities,
+        render_capability_catalog_markdown,
+    )
+
+    cat = capability_catalog(include_advanced=True)
+    root_names = {r["name"] for r in cat if r["root_export"]}
+    assert root_names == set(PUBLIC_EXPORTS)
+    assert len(PUBLIC_EXPORTS) == 209
+
+    for fn in SPECTRO_REQUIRED:
+        hits = discover_capabilities(fn)
+        assert any(h["name"] == fn for h in hits), f"missing {fn} from runtime discovery"
+
+    md = render_capability_catalog_markdown(include_advanced=False)
+    lowered = md.lower()
+    assert not any(tok in lowered for tok in FORBIDDEN_LIKE)
+    assert "discover_capabilities" not in md  # helper is on public_surface, not root __all__
+
+
+def test_capability_catalog_excludes_imported_external_callables(monkeypatch):
+    """Only symbols owned by jaxfne/jaxfne.* belong in capability_catalog()."""
+    import importlib
+    import math
+    import pathlib
+
+    import jaxfne.tutorial_utils as tu
+    from jaxfne.public_surface import _is_jaxfne_owned, capability_catalog
+
+    cat = capability_catalog(include_advanced=True)
+    for row in cat:
+        mod = importlib.import_module(row["module"]) if row["module"] else importlib.import_module("jaxfne")
+        obj = getattr(mod, row["name"], None)
+        if obj is not None and not row["root_export"]:
+            assert _is_jaxfne_owned(obj), f"leaked external symbol {row['name']!r} from {row['module']!r}"
+
+    monkeypatch.setattr(tu, "_test_external_sin", math.sin, raising=False)
+    monkeypatch.setattr(tu, "Path", pathlib.Path, raising=False)
+    if hasattr(tu, "__all__"):
+        monkeypatch.setattr(tu, "__all__", [*tu.__all__, "Path", "_test_external_sin"])
+    names = {r["name"] for r in capability_catalog(include_advanced=True)}
+    assert "Path" not in names and "_test_external_sin" not in names
+
+
+def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
+    """Optional extras report ImportError skips; non-ImportError and required module errors fail loudly."""
+    import importlib
+
+    from jaxfne.public_surface import capability_catalog, capability_catalog_diagnostics
+
+    real_import = importlib.import_module
+
+    def opt_missing(name, package=None):
+        if name == "jaxfne.vis.tutorial_panels":
+            raise ImportError("matplotlib not installed")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", opt_missing)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    assert diag["entries"]
+    assert diag["skipped_optional_modules"] == [
+        {
+            "module": "jaxfne.vis.tutorial_panels",
+            "extra": "vis",
+            "error": "matplotlib not installed",
+        }
+    ]
+
+    def opt_runtime_err(name, package=None):
+        if name == "jaxfne.vis.tutorial_panels":
+            raise RuntimeError("unexpected bug in optional module")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", opt_runtime_err)
+    with pytest.raises(RuntimeError, match="unexpected bug"):
+        capability_catalog_diagnostics(include_advanced=True)
+
+    def req_missing(name, package=None):
+        if name == "jaxfne.multiscale":
+            raise ImportError("broken core submodule")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", req_missing)
+    with pytest.raises(ImportError, match="broken core submodule"):
+        capability_catalog(include_advanced=True)
+
+
+def test_capability_catalog_excludes_internal_and_deprecated_helpers():
+    """Capability discovery never advertises private, deprecated, or internal tutorial helpers."""
+    from jaxfne.public_surface import PUBLIC_EXPORTS, _EXPERIMENTAL_INTERNAL, capability_catalog
+
+    cat = capability_catalog(include_advanced=True)
+    names = {r["name"] for r in cat}
+    assert all(not n.startswith("_") for n in names), [n for n in names if n.startswith("_")]
+    assert names.isdisjoint(_EXPERIMENTAL_INTERNAL), sorted(names & _EXPERIMENTAL_INTERNAL)
+    forbidden = {
+        "_make_field_solution_report",
+        "save_png",
+        "hh_reference_trace_jaxley",
+        "make_izhikevich_control_panel",
+        "collect_izhikevich_control",
+        "display_run_summary",
+        "LegacyMultiAreaSpectrolaminarObjective",
+        "teaching_control_spectrolaminar_resonance_source",
+    }
+    leaked = sorted(forbidden & names)
+    assert not leaked, f"internal/deprecated helpers leaked into capability_catalog: {leaked}"
+    assert set(PUBLIC_EXPORTS).issubset(names)
+    for fn in SPECTRO_REQUIRED:
+        assert fn in names

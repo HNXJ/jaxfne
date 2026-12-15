@@ -1,0 +1,10 @@
+{
+  "git_sha": "3a986c44e7389e95a88112f44940d79874458531",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "regime": "vogels2011_p6_public_api_fresh_seeds"
+}

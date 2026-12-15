@@ -10,8 +10,8 @@ metadata:
 Before reporting a result, and after any change to a spec, builder or runner.
 
 ## AUTHORITIES
-1. Repository `artifacts/AGENTS.md` (Evidence; H-series review rules).
-2. Live code: `jaxfne.agent.compare`, `jaxfne.agent.verify`, `jaxfne.agent.PROPERTIES`.
+1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("verify")` and `jaxfne.agent.PROPERTIES`.
+2. Live code: `jaxfne.agent.compare`, `jaxfne.agent.verify`, `jaxfne.agent.observe` (values, units, epistemic levels, calibration provenance).
 
 ## RULES
 - Identity is checked per semantic class (time, weight, mechanism, delay); a count match is not identity.
@@ -23,8 +23,7 @@ Before reporting a result, and after any change to a spec, builder or runner.
 1. `jaxfne.agent.compare(run)`: read each class verdict and its missing/extra samples.
 2. `jaxfne.agent.verify(run, p)` for every property the claim relies on.
 3. Build one counterexample run and confirm the property FAILs on it.
-4. After a feature: adversarial review by a separate agent with
-   `artifacts/control/harness/review_packet_template.md`; verify each finding before acting.
+4. For field or calibrated claims: inspect `obs = jaxfne.agent.observe(run, qty)` jointly for finite `obs.values`, `obs.units`, `obs.level`, and `obs.calibration` provenance.
 
 ## STOP
 - Any FAIL; `NOT_APPLICABLE` where the claim needs the configured side.

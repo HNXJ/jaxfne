@@ -635,3 +635,198 @@ def public_surface_summary() -> dict[str, Any]:
         "internal_hdp_rule_ids": sorted(INTERNAL_HDP_RULE_IDS),
         "public_h_state_localities": sorted(PUBLIC_H_STATE_LOCALITIES),
     }
+
+
+def _symbol_signature_and_doc(obj: Any) -> tuple[str, str]:
+    """Return compact ``(signature, first_doc_line)`` for a live object."""
+    import inspect
+
+    sig = ""
+    if callable(obj):
+        try:
+            sig = str(inspect.signature(obj))
+        except (TypeError, ValueError):
+            sig = "(...)"
+    doc = inspect.getdoc(obj) or ""
+    first_line = doc.splitlines()[0].strip() if doc else ""
+    return sig, first_line
+
+
+_REQUIRED_ADVANCED_SUBMODULES: tuple[str, ...] = (
+    "jaxfne.multiscale",
+    "jaxfne.fields",
+    "jaxfne.analysis",
+    "jaxfne.tutorial_utils",
+)
+_OPTIONAL_ADVANCED_SUBMODULES: tuple[tuple[str, str], ...] = (
+    ("jaxfne.vis.tutorial_panels", "vis"),
+)
+_CURATED_SUBMODULE_EXPORTS: dict[str, tuple[str, ...]] = {
+    "jaxfne.tutorial_utils": (
+        "ConfigSummary",
+        "CellTypePreset",
+        "LaminarColumnConfig",
+        "make_laminar_column_config",
+        "build_laminar_column",
+        "build_laminar_connections",
+        "select_cells",
+        "select_neurons",
+        "make_stimulus",
+        "simulate_laminar_trials",
+        "spectrolaminar_from_trials",
+        "spectrolaminar_motif_score",
+        "summarize_spectrolaminar_similarity",
+        "population_rate_hz",
+        "kappa_synchrony",
+        "hann_absolute_psd",
+        "log_log_power_law_exponent",
+        "absolute_band_power",
+    ),
+    "jaxfne.vis.tutorial_panels": (
+        "spectrolaminar_suite_3panel",
+        "activity_trace_suite",
+        "visualize_laminar_column_3d",
+    ),
+}
+_EXCLUDED_ADVANCED_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "LegacyMultiAreaSpectrolaminarObjective",
+        "teaching_control_spectrolaminar_resonance_source",
+    }
+)
+
+
+def _is_jaxfne_owned(obj: Any) -> bool:
+    """Return True only if ``obj`` is defined in ``jaxfne`` or ``jaxfne.*``."""
+    import functools
+    import types
+
+    if isinstance(obj, types.ModuleType):
+        name = getattr(obj, "__name__", "")
+        return name == "jaxfne" or name.startswith("jaxfne.")
+    target = obj.func if isinstance(obj, functools.partial) else obj
+    mod = getattr(target, "__module__", None)
+    return isinstance(mod, str) and (mod == "jaxfne" or mod.startswith("jaxfne."))
+
+
+def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str, Any]:
+    """Build the live capability catalog plus explicit optional-module skip diagnostics.
+
+    Required core submodules fail loudly on import or runtime error; declared
+    optional-extra submodules catch ``ImportError`` only and record the skip
+    reason in ``skipped_optional_modules``.
+    """
+    import importlib
+    import jaxfne as jtfne
+
+    entries: list[dict[str, Any]] = []
+    skipped_optional: list[dict[str, str]] = []
+    tiers: list[tuple[str, tuple[str, ...]]] = [
+        ("CANONICAL", tuple(sorted(_CANONICAL))),
+        ("COMPATIBILITY", tuple(sorted(_COMPATIBILITY))),
+    ]
+    if include_advanced:
+        tiers.append(("ADVANCED", tuple(sorted(_ADVANCED))))
+
+    seen: set[str] = set()
+    for tier_name, names in tiers:
+        for name in names:
+            seen.add(name)
+            obj = getattr(jtfne, name, None)
+            module_name = getattr(obj, "__module__", "") if obj is not None else ""
+            sig, summary = _symbol_signature_and_doc(obj)
+            entries.append(
+                {
+                    "name": name,
+                    "tier": tier_name,
+                    "root_export": name in PUBLIC_EXPORTS,
+                    "module": module_name,
+                    "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
+                    "signature": sig,
+                    "summary": summary,
+                }
+            )
+    if include_advanced:
+        loaded_submods: list[tuple[str, Any]] = []
+        for submod_name in _REQUIRED_ADVANCED_SUBMODULES:
+            loaded_submods.append((submod_name, importlib.import_module(submod_name)))
+        for submod_name, extra_name in _OPTIONAL_ADVANCED_SUBMODULES:
+            try:
+                loaded_submods.append((submod_name, importlib.import_module(submod_name)))
+            except ImportError as exc:
+                skipped_optional.append(
+                    {"module": submod_name, "extra": extra_name, "error": str(exc)}
+                )
+
+        for submod_name, submod in loaded_submods:
+            sub_names = _CURATED_SUBMODULE_EXPORTS.get(submod_name)
+            if sub_names is None:
+                sub_names = getattr(submod, "__all__", ())
+            for name in sorted(sub_names):
+                if name.startswith("_") or name in _EXCLUDED_ADVANCED_SYMBOLS or name in _EXPERIMENTAL_INTERNAL or name in seen:
+                    continue
+                obj = getattr(submod, name, None)
+                if obj is None or not _is_jaxfne_owned(obj):
+                    continue
+                sig, summary = _symbol_signature_and_doc(obj)
+                if summary.startswith("DEPRECATED:"):
+                    continue
+                seen.add(name)
+                entries.append(
+                    {
+                        "name": name,
+                        "tier": "ADVANCED",
+                        "root_export": False,
+                        "module": submod_name,
+                        "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
+                        "signature": sig,
+                        "summary": summary,
+                    }
+                )
+    return {"entries": entries, "skipped_optional_modules": skipped_optional}
+
+
+def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]:
+    """Build a reproducible capability catalog directly from the live package.
+
+    Derives every entry from ``PUBLIC_EXPORTS``, ``_CANONICAL``,
+    ``_COMPATIBILITY``, and ``_ADVANCED`` plus live signatures and docstrings,
+    so consumer agents can discover native JaxFNE operations from an installed
+    wheel without any gitignored or repository-only catalog file.
+    """
+    return capability_catalog_diagnostics(include_advanced=include_advanced)["entries"]
+
+
+def discover_capabilities(
+    query: str | None = None,
+    *,
+    tier: Tier | None = None,
+    include_advanced: bool = True,
+) -> list[dict[str, Any]]:
+    """Filter the live capability catalog by case-insensitive keyword and/or tier."""
+    rows = capability_catalog(include_advanced=include_advanced)
+    if tier is not None:
+        rows = [r for r in rows if r["tier"] == tier]
+    if query:
+        q = query.strip().lower()
+        rows = [
+            r
+            for r in rows
+            if q in r["name"].lower() or q in r["module"].lower() or q in r["summary"].lower()
+        ]
+    return rows
+
+
+def render_capability_catalog_markdown(*, include_advanced: bool = False) -> str:
+    """Render a compact markdown capability table from ``capability_catalog()``."""
+    lines = [
+        "# JaxFNE Capability Catalog (Generated from `jaxfne.public_surface`)",
+        "",
+        "| Symbol | Tier | Module | Summary |",
+        "|---|---|---|---|",
+    ]
+    for row in capability_catalog(include_advanced=include_advanced):
+        summary = row["summary"].replace("|", "\\|")
+        mod = row["module"] or "jaxfne"
+        lines.append(f"| `{row['name']}` | {row['tier']} | `{mod}` | {summary} |")
+    return "\n".join(lines) + "\n"

@@ -59,6 +59,26 @@ _LEVELS: dict[str, str] = {
 }
 
 
+_UNITS: dict[str, Optional[str]] = {
+    "V_m": "mV",
+    "V_d": "mV",
+    "spikes": "boolean",
+    "I_ax_solved": "nA",
+    "I_ax_raw": "nA",
+    "I_ax_active": "nA",
+    "I_reset": "nA",
+    "h_trace": None,
+    "w_trace": None,
+    "sources": "relative",
+    "q": "relative",
+    "lfp_proxy": "relative",
+    "csd_proxy": "relative",
+    "phi_e_proxy": "relative",
+    "source_proxy": "relative",
+    "line_source_lfp": "relative",
+}
+
+
 @dataclass(frozen=True)
 class Run:
     """One executed simulation with the objects it came from.
@@ -78,12 +98,14 @@ class Run:
 
 @dataclass(frozen=True)
 class Observation:
-    """A recorded readout with its epistemic level (never synthesized)."""
+    """A recorded readout with its epistemic level, units, and calibration provenance (never synthesized)."""
 
     quantity: str
     values: np.ndarray
     level: str
     shape: tuple[int, ...] = field(default=())
+    units: Optional[str] = None
+    calibration: Any = None
 
 
 def realize(spec: str, *, seed: Optional[int] = None) -> Any:
@@ -298,6 +320,7 @@ def compare(run: Run) -> dict[str, Any]:
 def observe(run: Run, quantity: str) -> Observation:
     """Return a recorded readout (aliases as ``Signals.get``); refuse what was not recorded."""
     from ._signals import _SIGNALS_GET_KEY_ALIASES
+    from .fields.probes import EPISTEMIC_RELATIVE_PROXY
 
     direct = {"h_trace": "h_trace", "w_trace": "w_trace", "line_source_lfp": "line_source_lfp"}
     key = direct.get(quantity) or _SIGNALS_GET_KEY_ALIASES.get(quantity)
@@ -311,7 +334,42 @@ def observe(run: Run, quantity: str) -> Observation:
         values = np.asarray(run.signals.field.line_source_lfp)
     else:
         values = np.asarray(run.signals.get(key))
-    return Observation(quantity=key, values=values, level=_LEVELS[key], shape=tuple(values.shape))
+
+    level = _LEVELS[key]
+    units = _UNITS.get(key)
+    calibration: Any = None
+    if key in ("lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy", "line_source_lfp"):
+        fld = getattr(run.signals, "field", None)
+        fld_level = str(getattr(fld, "epistemic_level", EPISTEMIC_RELATIVE_PROXY))
+        fld_cal = getattr(fld, "calibration", None)
+        if fld_cal is not None:
+            tx = getattr(fld_cal, "transform", None)
+            q_units = dict(getattr(tx, "quantity_units", None) or ())
+            tx_units = getattr(tx, "units", None)
+            if key in q_units:
+                level = fld_level
+                units = q_units[key]
+                calibration = fld_cal
+            elif key in ("lfp_proxy", "phi_e_proxy", "line_source_lfp") and isinstance(tx_units, str) and tx_units.strip():
+                level = fld_level
+                units = tx_units
+                calibration = fld_cal
+            elif key == "csd_proxy" and isinstance(tx_units, str) and "/" in tx_units:
+                level = fld_level
+                units = tx_units
+                calibration = fld_cal
+            else:
+                level = EPISTEMIC_RELATIVE_PROXY
+                units = "relative"
+                calibration = None
+    return Observation(
+        quantity=key,
+        values=values,
+        level=level,
+        shape=tuple(values.shape),
+        units=units,
+        calibration=calibration,
+    )
 
 
 def _prop_finite(run: Run) -> tuple[bool, dict[str, Any]]:

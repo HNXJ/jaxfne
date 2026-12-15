@@ -1,0 +1,70 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.15",
+  "version": "0.5.15",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate (9,136 passed, 55 skipped, 0 failed + 15/15 paper lanes 575 passed, 14 skipped, 0 failed in clean shared clone on 6ece874a), GPU suite (65 passed, 0 failed), test_hh_batch (20 passed across py315ci f32/f64 and jaxfne), ruff 0 errors, Final Opus 5.5 VERDICT: ACCEPT, and hosted release_ci.yml 7/7 PASS (49375757139) on d503c010; Stage B O-V0515 approved per SHA (Hamm 2026-12-14); tag v0.5.15 (b91e7e21) on d503c010, GitHub Release and PyPI upload 2026-12-15T00:20:39Z (publish.yml 49428071635, disabled immediately after); main reaches exact tree 521b685f via merge commit 339c6dc9 (PR #143). Software release complete; JaxFNE returned to consumer-driven maintenance (posture: maintenance_only); arXiv submission (O-ARXIV), G-0, Paper #4, Phase C / Ca2+ / bAP, and v0.5.16 holds preserved.",
+  "receipt_timestamp_utc": "2026-12-15T00:20:39Z",
+  "published_predecessor": "v0.5.14",
+  "supersedes": "artifacts/release/v0_5_14_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "6ece874aac18f5851cbe115272df62300013c382",
+  "tested_tree_sha": "c842db7e800c25fd28a1eaf3e39c69e2e2df0213",
+  "tagged_sha": "d503c010446c3f7f82ded8bc25e21374f77b08fe",
+  "tagged_tree_sha": "521b685fa3844286b6355dd8d97797b168aea99c",
+  "main_sha": "339c6dc9966c7197feba4b6ca967b0a9e8dbc515",
+  "main_tree_sha": "521b685fa3844286b6355dd8d97797b168aea99c",
+  "tree_identity": "tagged and main trees are one exact tree 521b685fa3844286b6355dd8d97797b168aea99c; 6ece874a..d503c010 differs only in stamp commit adc1248c (artifacts/state.md, artifacts/release/pree_gdss_scan_improve_tournament.md)",
+  "branch": "main",
+  "scope": "v0.5.15: F-01–F-07 Poisson/source-accounting closure, unified ChannelSpec registry & drug-agnostic PK/PD (jaxfne.multiscale, hdp_rules_pkpd, hdp_rules_multiscale), Strang exponential_midpoint, propofol–macaque multiscale flagship + Q1–Q5/Fable High coauthor closures, Wacongne (2012) N_TOTAL=1,320 single-configuration audit, and 7-round PREE+GDSS scan-and-improve tournament.",
+  "receipt_commit_note": "The post-publish receipt commit on dev dates docs/reference/changelog.md (## v0.5.15 (2026-12-14)) and CITATION.cff (date-released: 2026-12-14) without altering main or tag v0.5.15.",
+  "boundaries": {
+    "arXiv_hold": "O-ARXIV preprint upload and 100/100 acceptance remain owner-held; software release is independent of manuscript submission.",
+    "cpu_skips": "55 local main skips (+14 pcl), 71 CI 3.11 skips, and 59 CI 3.15 skips are reconciled environment/matrix/contract guards.",
+    "gpu_scope": "65 targeted CUDA tests on RTX A4000 at 6ece874a plus 32 multiscale/lane CUDA tests at 47f8f8e7.",
+    "preserved_holds": "G-0, Paper #4, Phase C / Ca2+ / bAP, O-FIG05, O-ARXIV, and automatic v0.5.16 stop remain in force."
+  },
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu XLA_PYTHON_CLIENT_PREALLOCATE=false TMPDIR=/home/hamm/.cache/claude-tmp/pytest_tmp python scripts/run_test_gate.py broad --no-stamp in clean shared clone at 6ece874a",
+      "verdict": "9136 passed, 55 skipped, 0 failed (693.50s) + 15/15 paper lanes (575 passed, 14 skipped, 0 failed), rc 0"
+    },
+    "gpu_and_hh_batch": {
+      "command": "XLA_PYTHON_CLIENT_PREALLOCATE=false pytest tests/test_multiscale.py tests/test_emitters_hh.py tests/test_emitters_adex2comp.py tests/test_propofol_flagship.py (RTX A4000); pytest tests/test_hh_batch.py (py315ci f32/f64 + jaxfne)",
+      "verdict": "65 passed in 548.99s (GPU); 20 passed across all 3 test_hh_batch envs"
+    },
+    "static_and_smokes": {
+      "command": "report, ruff check jaxfne tests scripts, check_tree_size.py, check_record_integrity.py --check, mkdocs build --strict, check_manuscript_style.py, build+twine+audit_public_private_boundary+wheel-smoke",
+      "verdict": "all PASS (ruff 0 errors, tree-size 2985 files / 0 violations, 304/304 pinned, PUBLIC_EXPORTS=209)"
+    },
+    "final_independent_eval": "Claude Opus 5.5 CLI eval_final_r3.md: VERDICT: ACCEPT at 6ece874a"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "d503c010446c3f7f82ded8bc25e21374f77b08fe",
+      "Release CI": {
+        "run_id": 49375757139,
+        "conclusion": "success",
+        "jobs": "7/7 (paper-lanes, release-test 3.11 [9187/71/0], static-docs, release-test 3.15 [9199/59/0], publication, release-build, release-gate)",
+        "artifact_id": 16809726120,
+        "artifact": "release-dist (verified byte-identical to PyPI upload)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/143",
+      "head": "d503c010446c3f7f82ded8bc25e21374f77b08fe",
+      "merge_commit": "339c6dc9966c7197feba4b6ca967b0a9e8dbc515"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.15 (annotated b91e7e21695a836fd0735c66563b1ecbcf9e6d97, message 'jaxfne 0.5.15') on d503c010446c3f7f82ded8bc25e21374f77b08fe",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.15 (body archived at /mnt/f/warehouse/jaxfne/rc_d503c010/release_body_v0_5_15.md)",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release publish, triggered on release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.15 uploaded by publish.yml run 49428071635 (release event, head d503c010); PyPI sha256 verified equal to release-dist artifact 16809726120 of Release CI 49375757139: wheel 443c64de9c752eacd1ccd4388ab3341d3263809ff861cfda79c1dff498b582ff (1193342 B), sdist c4eee3241b7181665dda27661937f3f7541d5d5c5b7c7ecae10db5f9ca11645e (39350548 B); pip install --no-cache-dir jaxfne==0.5.15 into clean Python 3.14 venv outside any repo imports 0.5.15 from site-packages (direct_url.json absent), pip check clean, exports=209 (/mnt/f/warehouse/jaxfne/rc_d503c010/pypi_fresh_venv.log)"
+  },
+  "cross_project_consolidations": {
+    "jynx": "HNXJ/jynx@dev@c3a2f7087864fca5e561b6ab6f70537c0736030f (scroll-jaxfne-20261214-v0515-pree-gdss-tournament-closure, observational-only, costs=null)",
+    "ocma": "HNXJ/ocma@dev@9bf0284aa427d3c766e932da1b8559289662adc6 (OCMA1_NATURAL_CASE_PORTFOLIO_AND_METHODOLOGY_2026-12-08.md Section 4, observational-only, unknown costs)"
+  },
+  "blockers_to_seal": []
+}

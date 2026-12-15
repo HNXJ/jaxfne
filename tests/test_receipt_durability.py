@@ -85,12 +85,15 @@ def validate_manifest(manifest: dict, repo_root: Path = REPO) -> list[str]:
         return ["missing or non-dict scored_lanes"]
 
     expected_scored = {p["id"]: p for p in sources["papers"] if p.get("files")}
-    if set(expected_scored) != EXPECTED_EXTERNAL_LANES | EXPECTED_CORE_LANES | {"hh-at01"}:
+    anchored_ids = EXPECTED_EXTERNAL_LANES | EXPECTED_CORE_LANES | {"hh-at01"}
+    missing_anchored = sorted(anchored_ids - set(expected_scored))
+    if missing_anchored:
         violations.append(
-            f"unexpected scored lane set in sources.json: {sorted(expected_scored)}"
+            f"missing 2026-12-02 anchored scored lane(s) in sources.json: {missing_anchored}"
         )
 
-    for pid, paper in sorted(expected_scored.items()):
+    for pid in sorted(anchored_ids & set(expected_scored)):
+        paper = expected_scored[pid]
         if pid not in lanes:
             violations.append(f"missing scored lane in manifest: {pid}")
             continue

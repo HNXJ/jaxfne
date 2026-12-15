@@ -9,7 +9,15 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
-## v0.5.15 (candidate)
+## v0.5.16 (candidate, 2026-12-15)
+
+### Added
+
+- **Field spectral, ephaptic, and replication P6 qualifications:** Integrated `jaxfne.analysis.field_spectral` and `jaxfne.fields.ephaptic`, qualified `liang2015_pknmm`, `soplata2017`, `wacongne2012`, `brunel2000`, `jansenrit1995`, `vogels2011`, `potjans2014`, `destexhe2009`, and `gsdr2026` through the public API (`P6`, preserving all failed/partial scientific criteria), exported 6 per-paper interactive notebooks to the replication dashboard, and drafted `mejias2016/prereg/P3_v2_draft.md`.
+- **Capability discovery & observation consistency:** Added runtime `capability_catalog()` / `discover_capabilities()` (`jaxfne.public_surface`) filtering out internal/deprecated helpers, extended `CalibrationTransform` with optional finite `scale`/`offset`/`quantity_units`, and enforced cross-quantity unit/epistemic honesty in `jaxfne.agent.observe()` (`apply_calibration()`).
+- **Skills, docs, and zero branch debt:** Enforced recursive doc-code integrity checks, checkout-free consumer skills, frontend–midend–backend separation across `docs/reference/project/scope_and_status.md` and `docs/start/replications.md`, and Wacongne `alt_idx` (`620564a9`) historical supersession notices.
+
+## v0.5.15 (2026-12-14)
 
 ### Added
 

@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -45,7 +45,7 @@ def _epoch_psd(seeg: np.ndarray, t_s: np.ndarray, t_center: float, fs: float = 1
 
 def main() -> None:
     t0 = time.perf_counter()
-    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Compare L0_smax11 (literal Table A 1.1) vs L0_smax10 (1.0) on Subject #1

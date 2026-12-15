@@ -1,0 +1,76 @@
+{
+  "paper": "wacongne2012",
+  "stage": "P6",
+  "prereg": "artifacts/etudes/papers/wacongne2012/prereg/P3_v1_prospective.md",
+  "seeds": [
+    100,
+    101,
+    102
+  ],
+  "library_verdict": "fail",
+  "criteria": {
+    "P6-API-RS": {
+      "verdict": "pass",
+      "api_spikes": 5,
+      "ref_spikes": 5,
+      "diff": 0,
+      "finite": true,
+      "pass": true
+    },
+    "P6-API-FS": {
+      "verdict": "pass",
+      "api_spikes": 27,
+      "ref_spikes": 26,
+      "diff": 1,
+      "pass": true
+    },
+    "P6-API-EI": {
+      "verdict": "pass",
+      "e_hz": 14.53125,
+      "i_hz": 15.0,
+      "finite": true,
+      "pass": true
+    },
+    "V1-ODDBALL": {
+      "verdict": "pass",
+      "dev_D_hz_mean": 10.625,
+      "std_D_hz_mean": 8.71875,
+      "dev_P_nmda_mean": 4.437463442484538,
+      "std_P_nmda_mean": 3.912383953730265,
+      "diff_D_hz": 1.90625,
+      "pass": true
+    },
+    "V3-ALT": {
+      "verdict": "fail",
+      "aaa_D_hz_mean": 15.941357930501303,
+      "ab_D_hz_mean": 15.33178997039795,
+      "aaa_P_nmda_mean": 2.646925369898478,
+      "ab_P_nmda_mean": 2.535672903060913,
+      "diff_D_hz": 0.6095679601033535,
+      "pass": false
+    },
+    "V5-OMISSION": {
+      "verdict": "fail",
+      "omit_P_B_hz_mean": 1.1458333333333333,
+      "ctrl_P_B_hz_mean": 0.7708333333333334,
+      "omit_D_B_hz_mean": 0.4583333333333333,
+      "pres_D_B_hz_mean": 9.5625,
+      "diff_P_B_hz": 0.3749999999999999,
+      "pass": false
+    },
+    "V7-FIG9-NEG": {
+      "verdict": "fail",
+      "aa_D_A_hz_mean": 9.541666666666666,
+      "ab_D_B_hz_mean": 10.521428426106771,
+      "diff_hz": -0.9797617594401054,
+      "note": "Preserved negative result: AA < AB reversal under frozen WacongneConfig",
+      "pass": false
+    },
+    "V0-LITERAL-L0": {
+      "verdict": "fail",
+      "l0_dev_P_B_nmda": 0.11626023054122925,
+      "note": "Preserved negative result: unscaled literal L0 fails to reach oddball NMDA scale",
+      "pass": false
+    }
+  }
+}

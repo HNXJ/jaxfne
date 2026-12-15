@@ -16,3 +16,5 @@ Gaussian delays (1.5 ± 0.75 ms excitatory, 0.8 ± 0.4 ms inhibitory). Cell para
 tau_m 10 ms, tau_ref 2 ms, tau_syn 0.5 ms, C_m 250 pF, V_reset −65 mV, threshold −50 mV.
 Reference drive: cell-type-specific Poisson inputs (1600–2900 per cell) at 8 Hz per
 synapse. Full P1 source record: `artifacts/etudes/papers/potjans2014/SOURCE_P1.md`.
+
+**P3 & v0.5.16 P6 qualification:** `0.1`-scale `P3 v2` (`7,717` cells vs ~77k full model, `10 s`, `RESULT_P3.md`) remains `off` (`R-L4E`, `R-L6E`, `O-ORD` pass; `R-L23E`, `R-L5E`, `O-IE` L5, `CV` fail). Compact `P6` public-API qualification (`n=800`, `1.0 s`, fresh seeds `100, 101`) confirms `jaxfne.construct` + `model.simulate` + `p3v2_estimands` execute finitely while failing `O-ORD` (`2/2`) and `O-IE` L5 (seed `100`) at `n=800` (`artifacts/etudes/papers/potjans2014/p6/RESULT_P6.md`). Interactive notebook: [potjans-2014](../notebooks/potjans-2014.html).

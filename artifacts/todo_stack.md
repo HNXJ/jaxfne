@@ -12,13 +12,20 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Published 0.5.x Milestones (closed)
 
-- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`). `v0.5.15` RC qualified at `47f8f8e7` (`broad --no-stamp` `9,136 passed, 55 skipped, 0 failed`, `15/15` paper lanes `575 passed`, GPU `32 passed`, `test_hh_batch` `20 passed`, wheel/twine/smoke PASS; `artifacts/release/v0_5_15_owner_decision_packet.md`, `artifacts/release/jaxfne-0-5-15-full.md`); Stage B held (`O-V0515`).
+- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`), `0.5.15` (`2026-12-15T00:20:39Z`, `d503c010` / tag `v0.5.15` `b91e7e21` / `main` `339c6dc9` / PR `#143` / PyPI `0.5.15` via `publish.yml` `#49428071635`, receipt `artifacts/release/v0_5_15_release_receipt.json`).
+
+## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
+
+- `v0.5.16` [H] Owner Stage B decision on qualified `0.5.16` candidate (`CAND_SHA=63345576`, packet `artifacts/release/v0_5_16_owner_decision_packet.md`; `main`/tag/PyPI held). Stage A complete: Wacongne 2012, Soplata 2017, Liang 2015 P6 + Skills–Docs–Code consolidation (`A1–A7`, `R1–R5`) + spillover tournament (`brunel2000`, `jansenrit1995`, `vogels2011`, `potjans2014`, `destexhe2009`, `gsdr2026` P6 + 6 dashboard notebooks) + capability/observation/Wacongne `alt_idx` closures + Jynx (`4fca5726`)/OCMA (`9dc43f00`) consolidation + zero branch debt.
+- `v0.5.17` [A] Promote ready `P2` lanes with existing pilots to scored `P3`/`P6`: `mejias2016`, `mazzoni2015`, `lee2025` (plus W5 docs consolidation). Blocked by: owner P3 signatures on `PREREG_P3.md` drafts.
+- `v0.5.18` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
+- `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.
+- `v0.5.20+` [A] Remaining incomplete replications (`caminos-cellrep`, `izhikevich2003` `LEDGER.md`, `hh-at01`, `pcl-fig2`) and prioritized OCMA `study-list` studies + W6 prospective agent utility benchmark (`Code` vs `Code+Docs` vs `Code+Docs+Skills`).
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
-- task-post0515-field-spectral [A] Implement generalized signed 4-component extracellular power decomposition, $Q \times Q$ population-pair cross-spectral / coherence-dispersion decomposition, and $\hat{\rho}_{\mathrm{endog}}$ vs MSC covariance metrics (`jaxfne/analysis/field_spectral.py`), plus generalized thin-disc / slab-averaged Kirchhoff-conserving planar ephaptic operators (`jaxfne/fields/ephaptic.py`), audited from `HNXJ/jaxfne-research@dev@9e10c8b6` (`artifacts/programme/design/plans/v0515/jaxfne_research_upstream_transfer_audit.md`). Closes when: `tests/test_field_spectral_and_ephaptic.py` passes on CPU & GPU, `PUBLIC_EXPORTS == 209`, and non-writer audit accepts. Blocked by: none.
 - task-post0515-active-dendrites [A then H] Design and qualify active dendritic mechanisms ($Ca^{2+}$ plateau spikes and bAPs) preserving `AdEx2Comp` Phase B invariants. Closes when: preregistered analytical/AD/conservation tests pass and Phase C hold is lifted/scoped. Blocked by: Phase C hold.
-- task-post0515-experimental-design [A] Extend differentiable source-to-field experimental design (`flagship_closed_loop.py` / inverse sensitivity tools) for general multi-protocol parameter identifiability. Closes when: reusable differentiable Fisher/Jacobian design helper is qualified on CPU & GPU. Blocked by: task-post0515-field-spectral.
+- task-post0515-experimental-design [A] Extend differentiable source-to-field experimental design (`flagship_closed_loop.py` / inverse sensitivity tools) for general multi-protocol parameter identifiability. Closes when: reusable differentiable Fisher/Jacobian design helper is qualified on CPU & GPU. Blocked by: none.
 
 ### Post-0.5.15 Pure-JAX Performance Optimizations (non-blocking for v0.5.15)
 
@@ -147,4 +154,4 @@ and Lean proofs.
 
 ### Long-term quality and OCMA programme (planning; no new release authorization)
 
-The unified scope, evidence gates, thinning protocol and pre-0.6.0 roadmap live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`. `0.5.11–0.5.14` are published; `0.5.15` Stage B remains owner-held (`O-V0515`). Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).
+The unified scope, evidence gates, thinning protocol and pre-0.6.0 roadmap live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`. `0.5.11–0.5.15` are published (`v0.5.15` receipt `artifacts/release/v0_5_15_release_receipt.json`); JaxFNE is in consumer-driven maintenance (`posture: maintenance_only`), with no automatic `v0.5.16` campaign. Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).

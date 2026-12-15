@@ -1,0 +1,57 @@
+{
+  "paper": "soplata2017",
+  "stage": "P6",
+  "prereg": "artifacts/etudes/papers/soplata2017/prereg/P3_v1_prospective.md",
+  "seeds": [
+    100,
+    101,
+    102
+  ],
+  "library_verdict": "fail",
+  "criteria": {
+    "P6-API-HH": {
+      "verdict": "pass",
+      "hh_spikes_50ms": 2,
+      "hh_v_max_mV": 41.257850646972656,
+      "tau_scales": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0
+      ],
+      "finite": true,
+      "pass": true
+    },
+    "S-FIG2-6-ALPHA": {
+      "verdict": "fail",
+      "spm1_alpha_power_mean": 1.1456830690592616,
+      "spm2_alpha_power_mean": 8.747011607351304,
+      "spm3_alpha_power_mean": 85.65171414245943,
+      "spm3_peak_hz_mean": 10.5,
+      "spm8_peak_hz_mean": 8.5,
+      "pass": false
+    },
+    "S-FIG3-4-PLANE": {
+      "verdict": "fail",
+      "spm1_sustained_points": 1,
+      "spm3_sustained_points": 5,
+      "spm3_max_gh": 0.01,
+      "pass": false
+    },
+    "S-FIG7-8-PAC": {
+      "verdict": "fail",
+      "trough_max_down_over_up_mean": 0.8359163062874,
+      "peak_max_up_over_down_mean": 2.6417456061115288,
+      "circ_phase_shift_deg_mean": 127.71153655764152,
+      "pass": false
+    },
+    "S-FIG5-BASE-NEG": {
+      "verdict": "fail",
+      "early_alpha_power": 7.989386923287953,
+      "late_alpha_power": 9.400944688137265,
+      "note": "Preserved discrepancy: baseline Iapp=0.1 grows rather than waning",
+      "pass": false
+    }
+  }
+}

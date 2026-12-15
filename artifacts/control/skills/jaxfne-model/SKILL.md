@@ -10,8 +10,9 @@ metadata:
 Picking single-neuron/population dynamics ($M(z)\dot z = F(z,u,\phi;\theta)$), cell-type mix, or drive for a circuit.
 
 ## AUTHORITIES
-1. Unified architecture: `NeuronalTensor` + `RuntimeConfiguration` -> `jaxfne.construct(spec, runtime)` -> `jaxfne.simulate(model)` (or `jaxfne.agent.simulate`).
-2. Emitters (`jaxfne/`): `adex` (`emitters_adex.py`), `adex2comp` (`emitters_adex2comp.py`), `lif` (`emitters_lif.py`), `hh` (`emitters_hh.py`), `rate` (`emitters_rate.py`), `jansen_rit` (`emitters_jansen_rit.py`), `izhikevich` (`emitters.py`); macaque presets in `anatomy_chen2023.py`.
+1. Capability discovery: `jaxfne.public_surface.discover_capabilities(query)` (works from any installed wheel, no repo checkout required).
+2. Unified architecture: `NeuronalTensor` + `RuntimeConfiguration` -> `jaxfne.construct(spec, runtime)` -> `jaxfne.simulate(model)` (or `jaxfne.agent.simulate`).
+3. Emitters (`jaxfne/`): `adex` (`emitters_adex.py`), `adex2comp` (`emitters_adex2comp.py`), `lif` (`emitters_lif.py`), `hh` (`emitters_hh.py`), `rate` (`emitters_rate.py`), `jansen_rit` (`emitters_jansen_rit.py`), `izhikevich` (`emitters.py`); macaque presets in `anatomy_chen2023.py`.
 
 ## RULES
 - **Units:** `adex`, `adex2comp`, `lif`, `hh` emit physical membrane/current units (`mV`, `pA`, `nS`); `izhikevich` and `rate` are native/uncalibrated (`RELATIVE_PROXY`).
