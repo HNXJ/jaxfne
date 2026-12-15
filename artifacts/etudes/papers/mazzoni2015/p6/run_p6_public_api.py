@@ -73,8 +73,8 @@ def _sim_and_lfp(seed: int, rate_per_ms: float, *, t_s: float = 1.2, dt_ms: floa
     return {
         "dtype": str(v_m.dtype),
         "rate_hz": float(spikes[burn:].sum() / ((t_s - 0.1) * spikes.shape[1])),
-        "i_ampa": proxies["i_ampa"][burn:],
-        "i_gaba": proxies["i_gaba"][burn:],
+        "i_ampa": proxies["_ampa_mag"][burn:],
+        "i_gaba": proxies["_gaba_mag"][burn:],
         "lfp": lfp[burn:],
     }
 
