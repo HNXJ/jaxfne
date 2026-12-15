@@ -66,7 +66,7 @@ def render(sources: dict, audit: dict | None = None) -> str:
         "",
         "Published models rerun with jaxfne. Each paper has a page on the",
         f"[replication dashboard]({DASHBOARD}) with its question, preregistration, criteria,",
-        "verdicts and figures. Stages P0–P7 run from selection to insight; a replication counts",
+        "verdicts, figures, and exported notebooks on the dashboard's Notebooks tab. Stages P0–P7 run from selection to insight; a replication counts",
         "as done with jaxfne only when it runs through the library (P6).",
         "",
         f"[Open the replication dashboard]({DASHBOARD})",
