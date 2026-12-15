@@ -68,7 +68,7 @@ def _sim_and_lfp(seed: int, rate_per_ms: float, *, t_s: float = 1.2, dt_ms: floa
     lfp, _ = compute_hagen_substitute_lfp(
         spikes, ctypes, dt_ms, cm_uF_cm2=cm, ra_ohm_cm=ra, ampa_max_um=ampa_max_um
     )
-    proxies = compute_rws_proxies(spikes, ctypes, v_m, dt_ms)
+    proxies = compute_rws_proxies(spikes, ctypes, dt_ms, v_m=v_m)
     burn = int(round(100.0 / float(dt_ms)))
     return {
         "dtype": str(v_m.dtype),
