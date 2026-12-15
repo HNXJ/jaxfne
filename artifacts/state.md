@@ -1,12 +1,16 @@
 # state
 
-Stamp: jaxfne@dev (`6ece874a` exact-SHA PREE+GDSS Tournament `2026-12-14`: `broad` `9,136 passed, 55 skipped, 0 failed` + `15/15` paper lanes `575 passed, 14 skipped`, GPU `65 passed`, `test_hh_batch` `20 passed` across f32/f64 `py315ci`+`jaxfne`, `ruff` `0` errors across `jaxfne tests scripts`, `tree-size` `2,985` / `0` violations, `record-integrity` `304/304`, `mkdocs --strict` & `build`/`twine`/boundary/wheel-smoke PASS; Final Opus 5.5 `VERDICT: ACCEPT`; Stage B tag/`main`/PyPI, `G-0`/Paper #4/Phase C/arXiv/co-authorship remain HELD) · 2026-12-14
+Stamp: jaxfne@dev (`v0.5.15` PUBLISHED `2026-12-15T00:20:39Z` at `d503c010` / tag `v0.5.15` `b91e7e21` / `main` `339c6dc9` / PR `#143` / PyPI `jaxfne==0.5.15` via `publish.yml` `#49428071635` from `release_ci.yml` `#49375757139` `7/7` PASS `release-dist` `16809726120`, exact tree `521b685f`; clean-venv wheel provenance verified; Jynx `c3a2f70` & OCMA `9bf0284` consolidated; `posture: maintenance_only`; `O-ARXIV`, `G-0`, Paper #4, Phase C, and `v0.5.16` holds preserved) · 2026-12-15
 Version: 0.5.15
-Target milestone: `v0.5.15` patch release candidate (`F-01`–`F-07` closure) on `dev` + post-`0.5.15` scientific primitives on isolated feature branch
+Target milestone: `v0.5.15` published (`artifacts/release/v0_5_15_release_receipt.json`); consumer-driven maintenance (`posture: maintenance_only`)
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`, `artifacts/release/v0_5_15_owner_decision_packet.md`.
 
 ## Works (with evidence)
+
+- **`v0.5.15` Stage B Publication & Cross-Project Closure (`2026-12-15`, `d503c010` / tag `v0.5.15` `b91e7e21` / `main` `339c6dc9` / PR `#143`):**
+  - **Hosted CI & PyPI (`publish.yml` `#49428071635`, immediately re-disabled):** Published exact `release-dist` (`16809726120`) from `release_ci.yml` `#49375757139` (`7/7` PASS: `3.11` `9,187/71/0`, `3.15` `9,199/59/0`, `paper-lanes` `15/15`, `static-docs`, `publication`, `release-build`, `release-gate`). PyPI SHA-256 verified equal (`wheel` `443c64de...`, `sdist` `c4eee324...`); clean-venv `pip install --no-cache-dir jaxfne==0.5.15` outside repo confirmed `site-packages` import provenance (`direct_url.json` absent, `209` exports, `pip check` clean; `/mnt/f/warehouse/jaxfne/rc_d503c010/pypi_fresh_venv.log`).
+  - **Jynx & OCMA Consolidations:** `HNXJ/jynx@dev@c3a2f70` (`scroll-jaxfne-20261214-v0515-pree-gdss-tournament-closure`, `367 passed`, `costs: null`, observational-only) and `HNXJ/ocma@dev@9bf0284` (`OCMA1_NATURAL_CASE_PORTFOLIO_AND_METHODOLOGY_2026-12-08.md` §4, `191 passed`, `unknown` costs, observational-only). Receipt: `artifacts/release/v0_5_15_release_receipt.json`.
 
 - **PREE+GDSS Scan-and-Improve Tournament (`2026-12-14`, `8541b846 -> 6ece874a`, Opus 5.5 `VERDICT: ACCEPT`):**
   - **Scope & Ledger (`artifacts/release/pree_gdss_scan_improve_tournament.md`):** File-by-file, section-by-section 7-round tournament across Root/CI, `docs/`, `examples/`+`dashboard/`, `paper/`, `jaxfne/`, `scripts/`+`tests/`, and `artifacts/` (`85` files changed, `+413/-496`). Fixed `supplement.tex` Figure S1–S21 ordering & `main.tex` Tables S5–S6 refs (plus `figS01..figS20` order guard in `check_manuscript_style.py`), moved `fig_5model_ablation.pdf` into `figures/` and compressed `main.pdf` (`1,005,144` B), resolved `58 -> 0` `ruff` errors across `jaxfne tests scripts`, deleted 4 dead private `jaxfne/` symbols & 2 orphan files, restored `contributing.md` clean-clone `evidence_inventory.py` command, reconciled `state.md`/`todo_stack.md`/`jaxfne-0-5-15-full.md` (§9 vs §10, `15/15` lane arithmetic, `firing-restored`, `15 pp`), and preserved all owner holds & `304/304` pinned records.
@@ -84,17 +88,17 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture (`2026-12-14`):** `posture: active` — PREE+GDSS Scan-and-Improve Tournament (Rounds 1–7) on `_temp_pree_gdss_scan_improve` (`artifacts/release/pree_gdss_scan_improve_tournament.md`) following `47f8f8e7` / `dev@8541b846` qualification. `v0.5.14` published on PyPI/`main` (`c4d6806f`, PR `#142`, tag `v0.5.14`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
+- **Active posture (`2026-12-15`):** `posture: maintenance_only` — `v0.5.15` published (`main` `339c6dc9`, tag `v0.5.15` `b91e7e21`, PyPI `0.5.15`); `O-V0515` closed; `Jynx` (`c3a2f70`) & `OCMA` (`9bf0284`) consolidated. Returned to consumer-driven maintenance with no automatic `v0.5.16` campaign. `v0.5.14` (`c4d6806f`, PR `#142`, tag `v0.5.14`); `task-pbtransfer` closed (`2026-12-07`, `HNXJ/jomission@dev@6746c22`).
 - **Cycle 3 closure qualifications:** `Precision.HIGHEST` is a backend precision request (backend-specific qualification & repeated timings required per op); `cable_filter_sources` piecewise `x_ratio < 1e-4` branch preserves frozen `receipt_durability_manifest_2026-12-02.json` and requires explicit boundary/gradient qualification on future touch; ontology `86` `STALE_VERSION` rows distinguish $\operatorname{Valid}(c,v_{\mathrm{historical}})$ from $\operatorname{Applicable}(c,v_{\mathrm{current}})$ (next ontology step demand-driven, no speculative expansion); `JNWB 0.2.20` interop qualified against historical RC `8a802dd4` (requalify on new RC).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `67` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`); release receipts: `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_15_owner_decision_packet.md`.
+Queue: `open_stack.md` (`O-FIG05`, `O-ARXIV`); release receipts: `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_15_owner_decision_packet.md`.
 
 ## Next
 
-1. **Active posture (`2026-12-14`, `posture: active`):** `v0.5.15` RC + PREE+GDSS Scan-and-Improve Tournament (`F-01`–`F-07` closure + multiscale PK/PD + Wacongne 2012 + Soplata 2017 + Liang 2015 + macaque `M1`–`M5` + Q1–Q5 & Fable High closures) awaiting owner Stage B authorization (`O-V0515`). Subsequent post-`0.5.15` scientific primitives develop on isolated feature branches (`todo_stack.md`). Preserved holds: `v0.5.15` tag/`main`/PyPI, external arXiv submission + `100/100` declaration, `G-0` manuscript freeze, Paper #4, Phase C, and held `jomission` simulations.
+1. **Consumer-driven maintenance (`2026-12-15`, `posture: maintenance_only`):** `v0.5.15` is published (`main` `339c6dc9`, tag `v0.5.15`, PyPI `0.5.15`). No automatic `v0.5.16` campaign. Preserved holds: `O-ARXIV` (external arXiv submission + `100/100` declaration), `G-0` manuscript freeze, Paper #4, Phase C, `O-FIG05`, and held `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

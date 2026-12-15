@@ -11,5 +11,4 @@ Each line has its todo row, named in the line.
 
 ## Release & Preprint (owner decisions)
 
-- O-V0515 `v0.5.15` Stage B release authorization (tag `v0.5.15`, `main` promotion, PyPI publish; qualified on `dev`, decision packet `artifacts/release/v0_5_15_owner_decision_packet.md`) | Hamm | since 2026-12-11 | closes when Hamm authorizes Stage B SHA and release completes
 - O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv
