@@ -111,9 +111,13 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: floa
     osc_modes = [m for m in decomp["modes"] if m["freq_hz"] > 1.0]
     max_q = max(float(m["quality_factor_Q"]) for m in osc_modes)
 
+    suppression_ratio = float(
+        gen_exp["std_gamma_residue_norm"] / max(gen_exp["perp_gamma_residue_norm"], 1e-30)
+    )
+
     criteria = {
         "MEJ-P6-API": {"pass": all(r["finite"] for r in seed_rows)},
-        "MEJ-P6-EIGEN": {"pass": bool(max_q < 0.5 and gen_exp["suppression_ratio"] > 1e12)},
+        "MEJ-P6-EIGEN": {"pass": bool(max_q < 0.5 and suppression_ratio > 1e12)},
         "MEJ-P3-PRESERVED": {
             "pass": False,
             "note": "Unsigned P3_v2_draft.md; Supplementary Methods weights remain open (G6)",
@@ -133,9 +137,9 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: floa
         "seed_rows": seed_rows,
         "eigenmode_summary": {
             "max_quality_factor_Q": float(max_q),
-            "std_gamma_residue": float(gen_exp["std_gamma_residue"]),
-            "orth_gamma_residue": float(gen_exp["orth_gamma_residue"]),
-            "suppression_ratio": float(gen_exp["suppression_ratio"]),
+            "std_gamma_residue": float(gen_exp["std_gamma_residue_norm"]),
+            "orth_gamma_residue": float(gen_exp["perp_gamma_residue_norm"]),
+            "suppression_ratio": suppression_ratio,
         },
         "verdict": "in progress",
     }
