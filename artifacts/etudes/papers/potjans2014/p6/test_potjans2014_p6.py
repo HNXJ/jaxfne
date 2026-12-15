@@ -15,6 +15,9 @@ if str(_PAPER_DIR) not in sys.path:
     sys.path.insert(0, str(_PAPER_DIR))
 
 import jaxfne as J
+assert "site-packages" not in J.__file__, (
+    f"P-025: imported jaxfne from {J.__file__}, expected repo tree"
+)
 import numpy as np
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from potjans2014_api import DT_MS, build_sim, build_spec  # noqa: E402
@@ -33,7 +36,7 @@ def test_potjans2014_p6_score_and_manifest_schema():
 
 def test_potjans2014_p6_live_public_api_smoke():
     model = J.construct(
-        build_spec(n=80, seed=100),
+        build_spec(n=400, seed=100),
         nt.RuntimeConfiguration(seed=100, duration_ms=50.0, dt_ms=DT_MS, emitter="lif"),
     )
     sig = model.simulate(build_sim(T_s=0.05, seed=100))

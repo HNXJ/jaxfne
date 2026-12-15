@@ -15,6 +15,9 @@ if str(_PAPER_DIR) not in sys.path:
     sys.path.insert(0, str(_PAPER_DIR))
 
 import jaxfne as J
+assert "site-packages" not in J.__file__, (
+    f"P-025: imported jaxfne from {J.__file__}, expected repo tree"
+)
 import numpy as np
 from destexhe_api import DT_MS, build_spec, kick_drive, single_cell  # noqa: E402
 
