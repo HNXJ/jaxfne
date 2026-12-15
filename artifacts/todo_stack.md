@@ -12,7 +12,7 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Published 0.5.x Milestones (closed)
 
-- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`). `v0.5.15` RC qualified at `47f8f8e7` (`broad --no-stamp` `9,136 passed, 55 skipped, 0 failed`, `15/15` paper lanes `575 passed`, GPU `32 passed`, `test_hh_batch` `20 passed`, wheel/twine/smoke PASS; `artifacts/release/v0_5_15_owner_decision_packet.md`, `artifacts/release/jaxfne-0-5-15-full.md`); Stage B held (`O-V0515`).
+- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`), `0.5.15` (`2026-12-15T00:20:39Z`, `d503c010` / tag `v0.5.15` `b91e7e21` / `main` `339c6dc9` / PR `#143` / PyPI `0.5.15` via `publish.yml` `#49428071635`, receipt `artifacts/release/v0_5_15_release_receipt.json`).
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
@@ -147,4 +147,4 @@ and Lean proofs.
 
 ### Long-term quality and OCMA programme (planning; no new release authorization)
 
-The unified scope, evidence gates, thinning protocol and pre-0.6.0 roadmap live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`. `0.5.11–0.5.14` are published; `0.5.15` Stage B remains owner-held (`O-V0515`). Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).
+The unified scope, evidence gates, thinning protocol and pre-0.6.0 roadmap live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`. `0.5.11–0.5.15` are published (`v0.5.15` receipt `artifacts/release/v0_5_15_release_receipt.json`); JaxFNE is in consumer-driven maintenance (`posture: maintenance_only`), with no automatic `v0.5.16` campaign. Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).
