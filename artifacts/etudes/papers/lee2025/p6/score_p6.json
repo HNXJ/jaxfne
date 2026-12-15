@@ -1,0 +1,96 @@
+{
+  "paper": "lee2025",
+  "stage": "P6",
+  "git_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    0
+  ],
+  "tau_ms": 20.0,
+  "dt_ms": 0.5,
+  "duration_s": 1.0,
+  "universal_motif_index": 0,
+  "elapsed_s": 107.24,
+  "max_kkt_err": 9.536743172944284e-08,
+  "cw_counts": {
+    "universal": 135,
+    "threshold_gated": 76,
+    "band_limited": 4,
+    "infeasible": 297,
+    "total": 512
+  },
+  "key_edge_deltas": {
+    "VIP->VIP": 59,
+    "SST->VIP": 35,
+    "PV->VIP": 25,
+    "PV->SST": -63,
+    "SST->PV": -67
+  },
+  "contrast_rows": [
+    {
+      "contrast": "eq_1_1",
+      "finite": true,
+      "r_end": [
+        0.800000011920929,
+        0.4000000059604645,
+        0.0,
+        1.399999976158142
+      ],
+      "r_kkt": [
+        0.8,
+        0.4,
+        0.0,
+        1.4
+      ],
+      "max_abs_err": 2.3841857821338408e-08
+    },
+    {
+      "contrast": "td_1_2",
+      "finite": true,
+      "r_end": [
+        0.800000011920929,
+        0.4000000059604645,
+        0.0,
+        2.4000000953674316
+      ],
+      "r_kkt": [
+        0.8,
+        0.4,
+        0.0,
+        2.4
+      ],
+      "max_abs_err": 9.536743172944284e-08
+    },
+    {
+      "contrast": "bu_2_1",
+      "finite": true,
+      "r_end": [
+        1.600000023841858,
+        0.800000011920929,
+        9.69311133350763e-23,
+        1.7999999523162842
+      ],
+      "r_kkt": [
+        1.6,
+        0.8,
+        0.0,
+        1.8
+      ],
+      "max_abs_err": 4.768371586472142e-08
+    }
+  ],
+  "criteria": {
+    "LEE-P6-API-RELU": {
+      "pass": true
+    },
+    "LEE-P6-STAGE0-CW": {
+      "pass": true
+    },
+    "LEE-P3-PRESERVED": {
+      "pass": false,
+      "note": "Unsigned P3_v2_draft.md; Fig. 7 stimulus amplitudes (173 vs [135, 215]) & Stage-1 Hebbian G2 remain open"
+    }
+  },
+  "verdict": "in progress"
+}

@@ -21,11 +21,4 @@ ground truth S-GT1 until Dryad/LFPy 3D data is evaluated.
 
 ## Status
 
-P2: library-path runner (`mazzoni2015_api.py`), unit tests (`test_mazzoni2015_api.py`, `9/9`),
-B8 seed-0 pilot, held-out `M0/M1/M2`, and physically constrained cable modal reduction
-`M3` ($H(\omega)=L(G+i\omega C)^{-1}B$, `CALIBRATION.md`: exact Gram-matrix $H_2$ energy
-captured by 3 modes including cross-terms is `97.81%` on `S-GT1a` and `97.44%` on
-`S-GT1b`, vs `98.06%`/`98.63%` diagonal-only; `M3_K3` with `7` params/depth matches
-`M2`'s `163` FIR taps at `R^2=0.982` on `S-GT1a` and `0.807–0.854` on distal `S-GT1b`
-across 3 held-out seeds, with remaining `~22°` distal gamma phase error), and draft
-`PREREG_P3.md` (unsigned). No scored run.
+P2 + P6 public-API qualification (`api-qualified`): library-path runner (`mazzoni2015_api.py`), unit tests (`9/9` + `2/2` P6), B8 seed-0 pilot, and P6 fresh-seed (`100, 101`) `emitter="lif"` + `kernel_lfp` qualification (`p6/score_p6.json`: `0.5 spikes/ms` silent `0.0 Hz`, `H2` `97.81%`/`97.44%`, `M3_K3` `R^2=0.9790` on `S-GT1a` and `0.7753` on `S-GT1b` vs `163` FIR taps in `M2`), plus unsigned `prereg/P3_v2_draft.md`. Dryad/LFPy 3D oracle, `6 ms` RWS lag mismatch, and `~22°` distal gamma phase residual remain preserved; no scored P3 run.
