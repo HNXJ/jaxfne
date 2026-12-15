@@ -1,0 +1,12 @@
+{
+  "git_sha": "2599d246a676ac6af1311719eb16af08474ea224",
+  "backend": "gpu",
+  "dtype": "float64",
+  "seeds": [
+    100,
+    101,
+    102
+  ],
+  "regime": "soplata2017_p6_public_api_and_fresh_seeds",
+  "library_verdict": "fail"
+}

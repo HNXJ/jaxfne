@@ -298,6 +298,7 @@ def compare(run: Run) -> dict[str, Any]:
 def observe(run: Run, quantity: str) -> Observation:
     """Return a recorded readout (aliases as ``Signals.get``); refuse what was not recorded."""
     from ._signals import _SIGNALS_GET_KEY_ALIASES
+    from .fields.probes import EPISTEMIC_RELATIVE_PROXY
 
     direct = {"h_trace": "h_trace", "w_trace": "w_trace", "line_source_lfp": "line_source_lfp"}
     key = direct.get(quantity) or _SIGNALS_GET_KEY_ALIASES.get(quantity)
@@ -311,7 +312,12 @@ def observe(run: Run, quantity: str) -> Observation:
         values = np.asarray(run.signals.field.line_source_lfp)
     else:
         values = np.asarray(run.signals.get(key))
-    return Observation(quantity=key, values=values, level=_LEVELS[key], shape=tuple(values.shape))
+
+    level = _LEVELS[key]
+    if key in ("lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy", "line_source_lfp"):
+        fld = getattr(run.signals, "field", None)
+        level = str(getattr(fld, "epistemic_level", EPISTEMIC_RELATIVE_PROXY))
+    return Observation(quantity=key, values=values, level=level, shape=tuple(values.shape))
 
 
 def _prop_finite(run: Run) -> tuple[bool, dict[str, Any]]:

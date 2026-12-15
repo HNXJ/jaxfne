@@ -17,7 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -46,7 +46,7 @@ def _classify_regime(v_tr: np.ndarray, transient_ms: int = 1000) -> dict[str, fl
 
 def main() -> None:
     t0 = time.perf_counter()
-    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     cfg_l0 = SoplataConfig(n_tc=50, n_re=50, lineage="L0_literal")
