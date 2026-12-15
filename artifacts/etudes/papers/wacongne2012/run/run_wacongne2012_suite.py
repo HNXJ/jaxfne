@@ -18,7 +18,7 @@ import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -464,7 +464,7 @@ def _plot_supp_ablations(
 def main() -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
-    base_dir = Path(__file__).resolve().parent
+    base_dir = Path(__file__).resolve().parents[1]
     ref_dir = base_dir / "reference_figures"
     out_dir = base_dir / "results"
     atlas_dir = out_dir / "atlas"
@@ -651,7 +651,7 @@ def _plot_supp_mechanistic_diagnostics(atlas_dir: Path, diag: dict[str, Any]) ->
 def run_diagnostics_only() -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
-    base_dir = Path(__file__).resolve().parent
+    base_dir = Path(__file__).resolve().parents[1]
     out_dir = base_dir / "results"
     atlas_dir = out_dir / "atlas"
     atlas_dir.mkdir(parents=True, exist_ok=True)
@@ -689,7 +689,7 @@ def run_diagnostics_only() -> None:
 def run_full_1to1_only() -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
-    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
     res = run_full_1to1_investigation(cfg)
     res["elapsed_s"] = float(time.perf_counter() - t0)
@@ -702,7 +702,7 @@ def run_full_1to1_only() -> None:
 def run_lineages_only() -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
-    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
     res = run_lineage_investigation(cfg)
     res["elapsed_s"] = float(time.perf_counter() - t0)
@@ -715,7 +715,7 @@ def run_lineages_only() -> None:
 def run_canonical_only() -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
-    out_dir = Path(__file__).resolve().parent / "results"
+    out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
     res = run_canonical_single_config_audit(cfg)
     res["elapsed_s"] = float(time.perf_counter() - t0)

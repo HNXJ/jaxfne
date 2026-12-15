@@ -1,0 +1,43 @@
+{
+  "paper": "liang2015_pknmm",
+  "stage": "P6",
+  "prereg": "artifacts/etudes/papers/liang2015_pknmm/prereg/P3_v1_prospective.md",
+  "seeds": [
+    100,
+    101,
+    102
+  ],
+  "library_verdict": "pass",
+  "criteria": {
+    "P6-API-PKPD": {
+      "verdict": "pass",
+      "hill_occ_ec50": 0.5,
+      "allosteric_mod": 1.745,
+      "rate_vm_finite": true
+    },
+    "L-PK-LAMBDA": {
+      "verdict": "pass",
+      "ce_peak_min_ug_mL": 3.9236139907783008,
+      "ce_peak_max_ug_mL": 5.461772537527474,
+      "lambda_peak_mean": 1.4900000000000002,
+      "lambda_spread": 0.0
+    },
+    "L-BRANCH-HE0": {
+      "verdict": "pass",
+      "he0_awake_mV": -50.27654747893245,
+      "he0_min_mV": -57.059926311131285,
+      "branch_smooth": true
+    },
+    "L-PSD-NO-ALPHA": {
+      "verdict": "pass",
+      "alpha_to_total_ratio_mean": 0.11239070241599662
+    },
+    "L-PE-ADIABATIC-NEG": {
+      "verdict": "fail",
+      "pe_conscious_median": 0.9366195592652402,
+      "pe_unconscious_median": 0.9364006942930532,
+      "pe_recovery_median": 0.9359379002169914,
+      "note": "Preserved negative result: literal S1 Eqs. 11-22 adiabatic NMM keeps PE ~0.93 instead of dropping to 0.80"
+    }
+  }
+}
