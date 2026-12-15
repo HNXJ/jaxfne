@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-14T15:54:22Z",
-    "dev_sha": "657aa16d4c1d87c95f14a5891551603e6a8cec93",
-    "data_revision": "3c9409d1bf55be4dbd841ec11c8de15c877309bb11799124488de7d0bd75a92f"
+    "utc": "2026-12-15T05:50:16Z",
+    "dev_sha": "7f12b198b54ba4078559c88b845582016f4172e5",
+    "data_revision": "ffa35f843749b616623797751db9588fe57a916dd28e5f99ace2853776a10fd2"
   },
   "papers": [
     {
@@ -8168,19 +8168,1216 @@
         "scope": null,
         "items": []
       }
+    },
+    {
+      "id": "wacongne2012",
+      "title": "Wacongne, Changeux & Dehaene 2012 (predictive coding MMN & omission, N=1,320)",
+      "citation": "Wacongne, Changeux and Dehaene, J Neurosci 32(11):3665-3678 (2012)",
+      "class": "mixed",
+      "question": "Does a 1,320-neuron Izhikevich predictive-coding column with delay-line working memory and calcium-gated NMDA plasticity reproduce oddball MMN, alternating/local-global violations, omission responses, and Fig. 9 prediction-vs-habituation?",
+      "page": "models/wacongne2012.md",
+      "release": "0.5.16",
+      "tier": "T-jaxfne",
+      "stage": "P6",
+      "grammar": null,
+      "lane": {
+        "branch": "dev",
+        "sha": "1a5fc04beb80e29a72926aafce608300365adf1d"
+      },
+      "stage_artifacts": [
+        {
+          "stage": "P1",
+          "items": [
+            {
+              "label": "source record",
+              "path": "artifacts/etudes/papers/wacongne2012/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/SOURCE_P1.md",
+              "sha256": "a2711f2e7df95f76728c201fb3c9aab56daff25e55a52e438d765d15192a2a8d"
+            }
+          ]
+        },
+        {
+          "stage": "P2",
+          "items": [
+            {
+              "label": "port spec",
+              "path": "artifacts/etudes/papers/wacongne2012/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/PORT_SPEC.md",
+              "sha256": "240b3e71ba59f7ac7f062d1743d937f337da4dee24ce1d96f72bd4faad4128bd"
+            }
+          ]
+        },
+        {
+          "stage": "P3",
+          "items": [
+            {
+              "label": "prereg v1 (prospective 2026-12-14)",
+              "path": "artifacts/etudes/papers/wacongne2012/prereg/P3_v1_prospective.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/prereg/P3_v1_prospective.md",
+              "sha256": "a76f409afad8c12df7a4be1f288dc6f94335ff1751d99733540c1deb19066517"
+            },
+            {
+              "label": "historical v0.5.15 result",
+              "path": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+              "sha256": "1db911bb11ccb8ebbe0bfdc22ebe108a6af7cb4a13fdbe22d67020896b64049d"
+            }
+          ]
+        },
+        {
+          "stage": "P4",
+          "items": [
+            {
+              "label": "scored P6 public-API runner",
+              "path": "artifacts/etudes/papers/wacongne2012/p6/run_p6_public_api.py",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/run_p6_public_api.py",
+              "sha256": "a7484f2323be0c14ef9872cf72a9f5aa5691cfa69eb3fdfd1d257099b2376fda"
+            }
+          ]
+        },
+        {
+          "stage": "P5",
+          "items": [
+            {
+              "label": "claim ledger",
+              "path": "artifacts/etudes/papers/wacongne2012/LEDGER.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/LEDGER.md",
+              "sha256": "213d1e0b9412cd67530fd1c8235dbbfa308a389d89d335c00d6f9a3384456fe1"
+            }
+          ]
+        },
+        {
+          "stage": "P6",
+          "items": [
+            {
+              "label": "P6 result",
+              "path": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+              "sha256": "4b7b393b7cd7ca74b1fba887831c7e3dadee9dbe0c14f7585e4ed6d63dcf03f9"
+            },
+            {
+              "label": "P6 score",
+              "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+            },
+            {
+              "label": "P6 manifest",
+              "path": "artifacts/etudes/papers/wacongne2012/p6/manifest.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/manifest.json",
+              "sha256": "465a66c92f47094ec5f8348793cf3d5476fbf386cdf198a7df5aef900b025140"
+            }
+          ]
+        }
+      ],
+      "verdict": "mixed",
+      "verdict_note": "Mixed: historical v0.5.15 mechanistic reconstruction (RESULT_P3.md) recovers oddball, local-global, omission, and duration effects under 3 parameter modifications and 2 equation fixes; prospective v0.5.16 P6 passes 3/3 public-API checks and V1-ODDBALL on fresh seeds 100-102, while V3-ALT (after 620564a9 alt_idx fix), V5-OMISSION (strict per-seed), V7-FIG9-NEG, and V0-LITERAL-L0 fail.",
+      "summary": "3/3 public-API construct/simulate checks and fresh-seed oddball pass; strict per-seed V3-ALT/V5-OMISSION and preserved Fig. 9 reversal & literal L0 fail.",
+      "preregs": [
+        {
+          "id": "P3/P6 v1 (prospective)",
+          "signed": "2026-12-14",
+          "path": "artifacts/etudes/papers/wacongne2012/prereg/P3_v1_prospective.md",
+          "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/prereg/P3_v1_prospective.md",
+          "sha256": "a76f409afad8c12df7a4be1f288dc6f94335ff1751d99733540c1deb19066517"
+        }
+      ],
+      "criteria": [
+        {
+          "id": "P6-API-RS",
+          "group": "Public API parity",
+          "claim": "construct(izhikevich).simulate matches RS neuron",
+          "estimand": "spike count difference (200 ms, dt=0.5 ms)",
+          "criterion": "|diff| <= 1 and finite",
+          "value": 0,
+          "value_text": "0",
+          "value_label": "|diff|",
+          "paper_value": null,
+          "unit": "spikes",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "P6-API-FS",
+          "group": "Public API parity",
+          "claim": "construct(izhikevich).simulate matches FS neuron",
+          "estimand": "spike count difference (200 ms, dt=0.1 ms)",
+          "criterion": "|diff| <= 1 and FS > RS",
+          "value": 1,
+          "value_text": "1",
+          "value_label": "|diff|",
+          "paper_value": null,
+          "unit": "spikes",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "P6-API-EI",
+          "group": "Public API parity",
+          "claim": "200-cell E/I cortical column via construct/simulate",
+          "estimand": "mean E firing rate",
+          "criterion": "0 < E_hz < 100 and finite",
+          "value": 14.53125,
+          "value_text": "14.5",
+          "value_label": "E rate",
+          "paper_value": null,
+          "unit": "Hz",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "V1-ODDBALL",
+          "group": "Fresh seeds 100-102",
+          "claim": "10% oddball deviant D > standard D",
+          "estimand": "D(B) - D(A) rate difference",
+          "criterion": "D(B) > D(A) and P_B_NMDA > P_A_NMDA on all 3 seeds",
+          "value": 1.90625,
+          "value_text": "1.91",
+          "value_label": "dev - std D",
+          "paper_value": null,
+          "unit": "Hz",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "V3-ALT",
+          "group": "Fresh seeds 100-102",
+          "claim": "alternating rare AAA > frequent AB in D(A)",
+          "estimand": "D(A|AAA) - D(A|AB) rate difference",
+          "criterion": "AAA > AB on all 3 seeds",
+          "value": 0.6095679601033535,
+          "value_text": "0.61",
+          "value_label": "AAA - AB",
+          "paper_value": null,
+          "unit": "Hz",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "V5-OMISSION",
+          "group": "Fresh seeds 100-102",
+          "claim": "omission P(B) predictive > A-only and D(B) suppressed",
+          "estimand": "P(B) omission - A-only rate",
+          "criterion": "P(B) > A-only and D(B) < AB-present on all 3 seeds",
+          "value": 0.3749999999999999,
+          "value_text": "0.375",
+          "value_label": "omit - ctrl P_B",
+          "paper_value": null,
+          "unit": "Hz",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "V7-FIG9-NEG",
+          "group": "Preserved negative",
+          "claim": "Fig. 9 120-pair AA > AB",
+          "estimand": "D(A|AA) - D(B|AB)",
+          "criterion": "AA > AB (preserved reversal)",
+          "value": -0.9797617594401054,
+          "value_text": "-0.98",
+          "value_label": "AA - AB",
+          "paper_value": null,
+          "unit": "Hz",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        {
+          "id": "V0-LITERAL-L0",
+          "group": "Preserved negative",
+          "claim": "literal unscaled L0 oddball NMDA",
+          "estimand": "deviant P_B NMDA",
+          "criterion": "P_B NMDA >= 1.5",
+          "value": 0.11626023054122925,
+          "value_text": "0.116",
+          "value_label": "L0 P_B NMDA",
+          "paper_value": null,
+          "unit": "",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        }
+      ],
+      "sensitivity": [],
+      "charts": [],
+      "open": [
+        "Three model modifications (tone_amp=5.0, nmda_dp_scale=5.0, ca_scale=3.5) and two sign fixes remain relative to literal L0.",
+        "Secondary 400 ms weight peak and Fig. 9 120-pair AA > AB direction remain unresolved.",
+        "After 620564a9 fixed alt_idx to even tone-A indices, alternating AAA > AB contrast on fresh seeds is +0.61 Hz mean (not clearing all seeds individually)."
+      ],
+      "verdict_summary": {
+        "kind": "paper",
+        "paper": "mixed",
+        "library": {
+          "stage": "P6",
+          "verdict": "fail",
+          "evidence": {
+            "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+            "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+          }
+        },
+        "methods": null,
+        "failed_criteria": [
+          {
+            "id": "V3-ALT",
+            "group": "Fresh seeds 100-102",
+            "claim": "alternating rare AAA > frequent AB in D(A)",
+            "estimand": "D(A|AAA) - D(A|AB) rate difference",
+            "criterion": "AAA > AB on all 3 seeds",
+            "value": 0.6095679601033535,
+            "value_text": "0.61",
+            "value_label": "AAA - AB",
+            "paper_value": null,
+            "unit": "Hz",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+            }
+          },
+          {
+            "id": "V5-OMISSION",
+            "group": "Fresh seeds 100-102",
+            "claim": "omission P(B) predictive > A-only and D(B) suppressed",
+            "estimand": "P(B) omission - A-only rate",
+            "criterion": "P(B) > A-only and D(B) < AB-present on all 3 seeds",
+            "value": 0.3749999999999999,
+            "value_text": "0.375",
+            "value_label": "omit - ctrl P_B",
+            "paper_value": null,
+            "unit": "Hz",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+            }
+          },
+          {
+            "id": "V7-FIG9-NEG",
+            "group": "Preserved negative",
+            "claim": "Fig. 9 120-pair AA > AB",
+            "estimand": "D(A|AA) - D(B|AB)",
+            "criterion": "AA > AB (preserved reversal)",
+            "value": -0.9797617594401054,
+            "value_text": "-0.98",
+            "value_label": "AA - AB",
+            "paper_value": null,
+            "unit": "Hz",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+            }
+          },
+          {
+            "id": "V0-LITERAL-L0",
+            "group": "Preserved negative",
+            "claim": "literal unscaled L0 oddball NMDA",
+            "estimand": "deviant P_B NMDA",
+            "criterion": "P_B NMDA >= 1.5",
+            "value": 0.11626023054122925,
+            "value_text": "0.116",
+            "value_label": "L0 P_B NMDA",
+            "paper_value": null,
+            "unit": "",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/wacongne2012/p6/score_p6.json",
+              "sha256": "02940a8cf256fa7d3d5bda7adf2ff433387174ab4b739cc1181797b3ebeda1c9"
+            }
+          }
+        ],
+        "pending_criteria": []
+      },
+      "replica": {
+        "score": 69,
+        "panels": 8,
+        "excluded": 0,
+        "counts": {
+          "pass": 4,
+          "partial": 3,
+          "fail": 1,
+          "not run": 0
+        },
+        "same_as": null,
+        "scope": "Main-text Figs. 2-9 of Wacongne, Changeux & Dehaene (2012) across RESULT_P3.md (v0.5.15) and RESULT_P6.md (v0.5.16).",
+        "items": [
+          {
+            "id": "Fig2",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+            "note": "10%/20%/30% oddball scaling & NMDA block pass"
+          },
+          {
+            "id": "Fig3",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+            "note": "Delay-line Weber jitter & rest silence pass"
+          },
+          {
+            "id": "Fig4",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+            "note": "200 ms weight peak passes; 400 ms secondary peak absent"
+          },
+          {
+            "id": "Fig5",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+            "note": "3-seed mean +0.61 Hz after 620564a9 alt_idx fix; strict per-seed fails"
+          },
+          {
+            "id": "Fig6",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+            "note": "Local-global AAAAA vs AAAAB contrast passes"
+          },
+          {
+            "id": "Fig7",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+            "note": "n=8 v0.5.15 passes; 4-trial strict per-seed v0.5.16 fails on 1 seed"
+          },
+          {
+            "id": "Fig8",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
+            "note": "Duration-dependent omission passes"
+          },
+          {
+            "id": "Fig9",
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+            "note": "AA < AB direction reversal preserved"
+          }
+        ]
+      }
+    },
+    {
+      "id": "soplata2017",
+      "title": "Soplata et al. 2017 (thalamocortical propofol alpha & PAC, 50 TC + 50 RE)",
+      "citation": "Soplata et al., PLoS Comput Biol 13(12):e1005879 (2017)",
+      "class": "mixed",
+      "question": "Does a 50-TC + 50-RE Hodgkin-Huxley thalamocortical network reproduce propofol-induced alpha emergence, high-dose slowing, (gH, Iapp) parameter-plane expansion, and trough-max to peak-max PAC reversal?",
+      "page": "models/soplata2017.md",
+      "release": "0.5.16",
+      "tier": "T-jaxfne",
+      "stage": "P6",
+      "grammar": null,
+      "lane": {
+        "branch": "dev",
+        "sha": "1a5fc04beb80e29a72926aafce608300365adf1d"
+      },
+      "stage_artifacts": [
+        {
+          "stage": "P1",
+          "items": [
+            {
+              "label": "source record",
+              "path": "artifacts/etudes/papers/soplata2017/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/SOURCE_P1.md",
+              "sha256": "ac231ef83cd5599f47e354938436998f22a5309fb0f410596c1d7fddcfab3840"
+            }
+          ]
+        },
+        {
+          "stage": "P2",
+          "items": [
+            {
+              "label": "port spec",
+              "path": "artifacts/etudes/papers/soplata2017/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/PORT_SPEC.md",
+              "sha256": "7a079f3836f806df3a85d0ffb5ca6f8548da2dfa618d511cb70bc9c9230f6520"
+            }
+          ]
+        },
+        {
+          "stage": "P3",
+          "items": [
+            {
+              "label": "prereg v1 (prospective 2026-12-14)",
+              "path": "artifacts/etudes/papers/soplata2017/prereg/P3_v1_prospective.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/prereg/P3_v1_prospective.md",
+              "sha256": "14c48fbdb7ef38410884d39256607814ea90c9f46ccbdf5cd22950835499e55e"
+            },
+            {
+              "label": "historical v0.5.15 result",
+              "path": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/RESULT_P3.md",
+              "sha256": "d01811c2a9d43d77afb65e8c2e6b6d6a17d9b5f469c5a182b0980cb87a4a0809"
+            }
+          ]
+        },
+        {
+          "stage": "P4",
+          "items": [
+            {
+              "label": "scored P6 public-API runner",
+              "path": "artifacts/etudes/papers/soplata2017/p6/run_p6_public_api.py",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/run_p6_public_api.py",
+              "sha256": "1f773f7d5b90005712aa2d8788b038c4d200ee614469a7f6902f65fcd1b1a0cb"
+            }
+          ]
+        },
+        {
+          "stage": "P5",
+          "items": [
+            {
+              "label": "claim ledger",
+              "path": "artifacts/etudes/papers/soplata2017/LEDGER.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/LEDGER.md",
+              "sha256": "a28f3ec77185c3683d8b727f4d6a0dc5bfe66c7dfd3efff3ed61b8a7eb564d24"
+            }
+          ]
+        },
+        {
+          "stage": "P6",
+          "items": [
+            {
+              "label": "P6 result",
+              "path": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/RESULT_P6.md",
+              "sha256": "6c18844438a4a5d8b6d394c5ca3e14efbfb80286e952a4f81ce928f6532711dd"
+            },
+            {
+              "label": "P6 score",
+              "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+            },
+            {
+              "label": "P6 manifest",
+              "path": "artifacts/etudes/papers/soplata2017/p6/manifest.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/manifest.json",
+              "sha256": "57697f1f6ff13116f8ec580c525ae7123068e74ffa8fc6deb7f3984360546eab"
+            }
+          ]
+        }
+      ],
+      "verdict": "mixed",
+      "verdict_note": "Mixed: historical v0.5.15 suite (seed=0) recovers Figs. 2-4, 6, and 7-8 PAC reversal while preserving Fig. 5 baseline growth; prospective v0.5.16 P6 passes P6-API-HH and reproduces spm=3 alpha (85.65 mV^2), slowing (10.5->8.5 Hz), and 127.7 deg PAC phase reversal, while strict fresh-seed thresholds fail on spm=1/2 power, compact 20+20 grid, spm=2 DOWN/UP ratio (0.84), and Fig. 5 baseline.",
+      "summary": "P6-API-HH passes; spm=3 alpha, slowing, and 127.7 deg PAC phase shift reproduce on fresh seeds 100-102, while strict prospective thresholds fail on spm=1/2, compact grid, and Fig. 5.",
+      "preregs": [
+        {
+          "id": "P3/P6 v1 (prospective)",
+          "signed": "2026-12-14",
+          "path": "artifacts/etudes/papers/soplata2017/prereg/P3_v1_prospective.md",
+          "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/prereg/P3_v1_prospective.md",
+          "sha256": "14c48fbdb7ef38410884d39256607814ea90c9f46ccbdf5cd22950835499e55e"
+        }
+      ],
+      "criteria": [
+        {
+          "id": "P6-API-HH",
+          "group": "Public API parity",
+          "claim": "construct(hh).simulate + multiscale allosteric_modulation",
+          "estimand": "HH spike peak (mV)",
+          "criterion": "finite spikes >= 1 and monotonic tau scaling",
+          "value": 41.257850646972656,
+          "value_text": "41.3",
+          "value_label": "V_max",
+          "paper_value": null,
+          "unit": "mV",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+          }
+        },
+        {
+          "id": "S-FIG2-6-ALPHA",
+          "group": "Fresh seeds 100-102",
+          "claim": "spm=1 silent, spm=2..3 >=50 mV^2, spm=8 slows",
+          "estimand": "spm=3 alpha power",
+          "criterion": "spm1 < 1, spm2..3 >= 50, f8 < f3",
+          "value": 85.65171414245943,
+          "value_text": "85.7",
+          "value_label": "spm=3 alpha",
+          "paper_value": null,
+          "unit": "mV^2",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+          }
+        },
+        {
+          "id": "S-FIG3-4-PLANE",
+          "group": "Fresh seeds 100-102",
+          "claim": "(gH, Iapp) sustained alpha expands at spm=3",
+          "estimand": "spm=3 max gH",
+          "criterion": "spm1=0, spm3 >= 5 pts, max gH >= 0.020",
+          "value": 0.01,
+          "value_text": "0.01",
+          "value_label": "max gH",
+          "paper_value": null,
+          "unit": "mS/cm^2",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+          }
+        },
+        {
+          "id": "S-FIG7-8-PAC",
+          "group": "Fresh seeds 100-102",
+          "claim": "trough-max (spm=2) flips to peak-max (spm=3)",
+          "estimand": "circular-mean phase shift",
+          "criterion": "DOWN/UP > 1.2 (spm2), UP/DOWN > 2.0 (spm3), dphi > 60 deg",
+          "value": 127.71153655764152,
+          "value_text": "128",
+          "value_label": "phase shift",
+          "paper_value": null,
+          "unit": "deg",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+          }
+        },
+        {
+          "id": "S-FIG5-BASE-NEG",
+          "group": "Preserved negative",
+          "claim": "Fig. 5 baseline (Iapp=0.1, spm=1) wanes",
+          "estimand": "late alpha power",
+          "criterion": "late < early (preserved growth discrepancy)",
+          "value": 9.400944688137265,
+          "value_text": "9.4",
+          "value_label": "late alpha",
+          "paper_value": null,
+          "unit": "mV^2",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+          }
+        }
+      ],
+      "sensitivity": [],
+      "charts": [],
+      "open": [
+        "Fig. 5 baseline (Iapp=0.1, spm=1) grows instead of waning in both L0_literal and fresh-seed runs.",
+        "Fresh-seed 3000 ms spm=1/2 power and spm=2 DOWN/UP mean-amplitude ratio (0.84) show sensitivity to finite-sample duration and network size (20+20 vs 50+50)."
+      ],
+      "verdict_summary": {
+        "kind": "paper",
+        "paper": "mixed",
+        "library": {
+          "stage": "P6",
+          "verdict": "fail",
+          "evidence": {
+            "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+            "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+          }
+        },
+        "methods": null,
+        "failed_criteria": [
+          {
+            "id": "S-FIG2-6-ALPHA",
+            "group": "Fresh seeds 100-102",
+            "claim": "spm=1 silent, spm=2..3 >=50 mV^2, spm=8 slows",
+            "estimand": "spm=3 alpha power",
+            "criterion": "spm1 < 1, spm2..3 >= 50, f8 < f3",
+            "value": 85.65171414245943,
+            "value_text": "85.7",
+            "value_label": "spm=3 alpha",
+            "paper_value": null,
+            "unit": "mV^2",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+            }
+          },
+          {
+            "id": "S-FIG3-4-PLANE",
+            "group": "Fresh seeds 100-102",
+            "claim": "(gH, Iapp) sustained alpha expands at spm=3",
+            "estimand": "spm=3 max gH",
+            "criterion": "spm1=0, spm3 >= 5 pts, max gH >= 0.020",
+            "value": 0.01,
+            "value_text": "0.01",
+            "value_label": "max gH",
+            "paper_value": null,
+            "unit": "mS/cm^2",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+            }
+          },
+          {
+            "id": "S-FIG7-8-PAC",
+            "group": "Fresh seeds 100-102",
+            "claim": "trough-max (spm=2) flips to peak-max (spm=3)",
+            "estimand": "circular-mean phase shift",
+            "criterion": "DOWN/UP > 1.2 (spm2), UP/DOWN > 2.0 (spm3), dphi > 60 deg",
+            "value": 127.71153655764152,
+            "value_text": "128",
+            "value_label": "phase shift",
+            "paper_value": null,
+            "unit": "deg",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+            }
+          },
+          {
+            "id": "S-FIG5-BASE-NEG",
+            "group": "Preserved negative",
+            "claim": "Fig. 5 baseline (Iapp=0.1, spm=1) wanes",
+            "estimand": "late alpha power",
+            "criterion": "late < early (preserved growth discrepancy)",
+            "value": 9.400944688137265,
+            "value_text": "9.4",
+            "value_label": "late alpha",
+            "paper_value": null,
+            "unit": "mV^2",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/soplata2017/p6/score_p6.json",
+              "sha256": "dd66b48d07cfd67bded8e82044a1c19970fe31ac6118fd8d6a0370baef3d03da"
+            }
+          }
+        ],
+        "pending_criteria": []
+      },
+      "replica": {
+        "score": 57,
+        "panels": 7,
+        "excluded": 0,
+        "counts": {
+          "pass": 2,
+          "partial": 4,
+          "fail": 1,
+          "not run": 0
+        },
+        "same_as": null,
+        "scope": "Figs. 2-8 of Soplata et al. (2017) across RESULT_P3.md (v0.5.15) and RESULT_P6.md (v0.5.16).",
+        "items": [
+          {
+            "id": "Fig2",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
+            "note": "spm=3 alpha & slowing hold; strict spm=1/2 power bounds fail on 3000 ms fresh seeds"
+          },
+          {
+            "id": "Fig3",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
+            "note": "50+50 v0.5.15 passes 0->14 pts; compact 20+20 grid has 1 spm=1 pt"
+          },
+          {
+            "id": "Fig4",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
+            "note": "50+50 v0.5.15 reaches max gH=0.0266; compact 20+20 reaches 0.010"
+          },
+          {
+            "id": "Fig5",
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
+            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)"
+          },
+          {
+            "id": "Fig6",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
+            "note": "Monotonic high-dose alpha slowing passes"
+          },
+          {
+            "id": "Fig7",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
+            "note": "127.7 deg phase shift & spm=3 2.64x peak-max hold; spm=2 ratio 0.84"
+          },
+          {
+            "id": "Fig8",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
+            "note": "Triple-switch PAC state transition passes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "liang2015_pknmm",
+      "title": "Liang et al. 2015 (Schnider PK + Steyn-Ross cortical NMM, 9 volunteers)",
+      "citation": "Liang et al., PLoS ONE 10(12):e0145959 (2015)",
+      "class": "mixed",
+      "question": "Does a coupled Schnider PK and Steyn-Ross cortical NMM reproduce the 9-volunteer effect-site concentrations, lambda=1.49 collapse, smooth upper steady-state branch, absence of frontal alpha without thalamus, and unconsciousness permutation-entropy drop?",
+      "page": "models/liang2015_pknmm.md",
+      "release": "0.5.16",
+      "tier": "T-jaxfne",
+      "stage": "P6",
+      "grammar": null,
+      "lane": {
+        "branch": "dev",
+        "sha": "1a5fc04beb80e29a72926aafce608300365adf1d"
+      },
+      "stage_artifacts": [
+        {
+          "stage": "P1",
+          "items": [
+            {
+              "label": "source record",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/SOURCE_P1.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/SOURCE_P1.md",
+              "sha256": "bffe5528247bd33e1be2f8d5e565d6cb73fad1ad227824fb48f8cf978f87488b"
+            }
+          ]
+        },
+        {
+          "stage": "P2",
+          "items": [
+            {
+              "label": "port spec",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/PORT_SPEC.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/PORT_SPEC.md",
+              "sha256": "b78f187b9280734b121c90dd6a567c166dc51426827e03c1a8bc00afb55d50e3"
+            }
+          ]
+        },
+        {
+          "stage": "P3",
+          "items": [
+            {
+              "label": "prereg v1 (prospective 2026-12-14)",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/prereg/P3_v1_prospective.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/prereg/P3_v1_prospective.md",
+              "sha256": "e37bff87ceedcd146520c14b7ffaee94471762c841755c217359db78d3388e5a"
+            },
+            {
+              "label": "historical v0.5.15 result",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P3.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/RESULT_P3.md",
+              "sha256": "c2f93fbd3957013448df38d139f93d5de8fd6903428754a2349cafffccc1454d"
+            }
+          ]
+        },
+        {
+          "stage": "P4",
+          "items": [
+            {
+              "label": "scored P6 public-API runner",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/p6/run_p6_public_api.py",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/run_p6_public_api.py",
+              "sha256": "dc541be67730cb7bacaa4b14c6c0cfb2d2bc81f1f6349f588377fe9ff3374bee"
+            }
+          ]
+        },
+        {
+          "stage": "P5",
+          "items": [
+            {
+              "label": "claim ledger",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/LEDGER.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/LEDGER.md",
+              "sha256": "ffa0d0aff586d6f4249ec9f174e8f0b07740db4baf900ca0a775b00d69bceba0"
+            }
+          ]
+        },
+        {
+          "stage": "P6",
+          "items": [
+            {
+              "label": "P6 result",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
+              "sha256": "1421f34bea99b32a40272b69f42ed207c0a6201dc36b2aed77edb6d4d435b180"
+            },
+            {
+              "label": "P6 score",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+              "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+            },
+            {
+              "label": "P6 manifest",
+              "path": "artifacts/etudes/papers/liang2015_pknmm/p6/manifest.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/manifest.json",
+              "sha256": "400911e0940f3d5b73bc0c546f92f81b15e4f791614fab33bf0bbcf182a7d20a"
+            }
+          ]
+        }
+      ],
+      "verdict": "mixed",
+      "verdict_note": "Mixed: P6 library_verdict PASS (4/4 library, PK, branch, and cortical-PSD criteria pass across 9 volunteers and 3 fresh seeds); literal S1 Eqs. 11-22 adiabatic elimination keeps permutation entropy flat at ~0.936 instead of dropping to 0.80 (preserved negative result).",
+      "summary": "P6 library path passes 4/4 (PK/lambda collapse, smooth h_e^0 branch, cortical PSD without alpha peak); literal adiabatic PE remains flat ~0.936 (preserved failure).",
+      "preregs": [
+        {
+          "id": "P3/P6 v1 (prospective)",
+          "signed": "2026-12-14",
+          "path": "artifacts/etudes/papers/liang2015_pknmm/prereg/P3_v1_prospective.md",
+          "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/prereg/P3_v1_prospective.md",
+          "sha256": "e37bff87ceedcd146520c14b7ffaee94471762c841755c217359db78d3388e5a"
+        }
+      ],
+      "criteria": [
+        {
+          "id": "P6-API-PKPD",
+          "group": "Public API parity",
+          "claim": "multiscale PK/PD + construct(homeostatic_ei).simulate",
+          "estimand": "allosteric modulation factor",
+          "criterion": "finite V_m, hill_occ=0.5, mod > 1",
+          "value": 1.745,
+          "value_text": "1.75",
+          "value_label": "allosteric mod",
+          "paper_value": null,
+          "unit": "",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+          }
+        },
+        {
+          "id": "L-PK-LAMBDA",
+          "group": "Fresh seeds 100-102",
+          "claim": "9 volunteers collapse onto lambda_peak=1.49",
+          "estimand": "mean lambda_peak across 9 subjects",
+          "criterion": "C_eff in [3.5, 6.0], lambda ~ 1.49, spread <= 1e-6",
+          "value": 1.4900000000000002,
+          "value_text": "1.49",
+          "value_label": "lambda_peak",
+          "paper_value": null,
+          "unit": "",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+          }
+        },
+        {
+          "id": "L-BRANCH-HE0",
+          "group": "Fresh seeds 100-102",
+          "claim": "upper steady-state branch h_e^0 tracks smoothly",
+          "estimand": "minimum h_e^0",
+          "criterion": "smooth and drops > 4 mV",
+          "value": -57.059926311131285,
+          "value_text": "-57.1",
+          "value_label": "min h_e^0",
+          "paper_value": null,
+          "unit": "mV",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+          }
+        },
+        {
+          "id": "L-PSD-NO-ALPHA",
+          "group": "Fresh seeds 100-102",
+          "claim": "cortical-only NMM lacks sharp alpha peak",
+          "estimand": "8-13 Hz / 1-45 Hz power ratio",
+          "criterion": "ratio < 0.35",
+          "value": 0.11239070241599662,
+          "value_text": "0.112",
+          "value_label": "alpha ratio",
+          "paper_value": null,
+          "unit": "",
+          "extra": [],
+          "verdict": "pass",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+          }
+        },
+        {
+          "id": "L-PE-ADIABATIC-NEG",
+          "group": "Preserved negative",
+          "claim": "literal S1 Eqs. 11-22 PE drops in unconsciousness",
+          "estimand": "unconscious median PE",
+          "criterion": "PE <= 0.85 (preserved flat-PE failure)",
+          "value": 0.9364006942930532,
+          "value_text": "0.936",
+          "value_label": "PE unconscious",
+          "paper_value": null,
+          "unit": "",
+          "extra": [],
+          "verdict": "fail",
+          "reason": "",
+          "reference": null,
+          "reference_text": "—",
+          "prereg": "P3/P6 v1 (prospective)",
+          "evidence": {
+            "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+          }
+        }
+      ],
+      "sensitivity": [],
+      "charts": [],
+      "open": [
+        "Literal S1 Eqs. 11-22 adiabatic elimination keeps 100 Hz sEEG white-noise-dominated (PE ~0.936 flat instead of dropping to 0.80)."
+      ],
+      "verdict_summary": {
+        "kind": "paper",
+        "paper": "mixed",
+        "library": {
+          "stage": "P6",
+          "verdict": "pass",
+          "evidence": {
+            "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+            "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+          }
+        },
+        "methods": null,
+        "failed_criteria": [
+          {
+            "id": "L-PE-ADIABATIC-NEG",
+            "group": "Preserved negative",
+            "claim": "literal S1 Eqs. 11-22 PE drops in unconsciousness",
+            "estimand": "unconscious median PE",
+            "criterion": "PE <= 0.85 (preserved flat-PE failure)",
+            "value": 0.9364006942930532,
+            "value_text": "0.936",
+            "value_label": "PE unconscious",
+            "paper_value": null,
+            "unit": "",
+            "extra": [],
+            "verdict": "fail",
+            "reason": "",
+            "reference": null,
+            "reference_text": "—",
+            "prereg": "P3/P6 v1 (prospective)",
+            "evidence": {
+              "path": "artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+              "url": "https://github.com/hnxj/jaxfne/blob/1a5fc04beb80e29a72926aafce608300365adf1d/artifacts/etudes/papers/liang2015_pknmm/p6/score_p6.json",
+              "sha256": "b2e6ca45b8857bd88dc9acf4ddc4cee0de26eafad701838a4b886882a193e0d9"
+            }
+          }
+        ],
+        "pending_criteria": []
+      },
+      "replica": {
+        "score": 75,
+        "panels": 4,
+        "excluded": 0,
+        "counts": {
+          "pass": 3,
+          "partial": 0,
+          "fail": 1,
+          "not run": 0
+        },
+        "same_as": null,
+        "scope": "PK, steady-state branch, sEEG PSD, and PE/SFS across Liang et al. (2015) Table 2-3 & Figs. 5-10.",
+        "items": [
+          {
+            "id": "Fig5A",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
+            "note": "Upper steady-state branch h_e^0(-50.28 -> -57.06 mV) smooth"
+          },
+          {
+            "id": "Fig6",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
+            "note": "Cortical-only NMM PSD lacks frontal alpha peak (ratio 0.112)"
+          },
+          {
+            "id": "Fig9-10",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
+            "note": "9-volunteer C_eff [3.92, 5.46] & lambda=1.49 collapse"
+          },
+          {
+            "id": "PE-SFS",
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
+            "note": "Literal adiabatic elimination keeps PE flat ~0.936 vs 0.80"
+          }
+        ]
+      }
     }
   ],
   "overview": {
-    "papers": 16,
+    "papers": 19,
     "by_paper": {
-      "mixed": 1,
+      "mixed": 4,
       "in progress": 7,
       "pending": 6,
       "reproduced (conditional)": 2
     },
     "criteria": {
-      "pass": 42,
-      "fail": 37,
+      "pass": 51,
+      "fail": 46,
       "pending": 0
     },
     "core_methods": {
@@ -8643,9 +9840,9 @@
       "reference": "Wacongne, C., Changeux, J.-P., & Dehaene, S. (2012). A Neuronal Model of Predictive Coding Accounting for the Mismatch Negativity. *The Journal of Neuroscience* 32(11), 3665-3678.",
       "doi": "10.1523/jneurosci.5003-11.2012",
       "result": "Predictive coding model of mismatch negativity",
-      "status": "not started",
+      "status": "mixed",
       "status_note": null,
-      "where": ""
+      "where": "[Dashboard](https://hnxj.github.io/jaxfne/dashboard/#model/wacongne2012), `artifacts/etudes/papers/wacongne2012/`. Mechanistic reconstruction + P6 API parity; Fig. 9 AA<AB reversal & strict fresh-seed V3/V5 failures preserved."
     },
     {
       "reference": "Spratling, M. W. (2008). Reconciling Predictive Coding and Biased Competition Models of Cortical Function. *Frontiers in Computational Neuroscience* 2.",
@@ -8686,6 +9883,22 @@
       "status": "reproduced (conditional)",
       "status_note": null,
       "where": "[Dashboard](https://hnxj.github.io/jaxfne/dashboard/#model/jansenrit1995), `artifacts/etudes/papers/jansenrit1995/`. The neural-mass emitter is in the core. Opens the EEG/MEG lane (Hamm 2026-10-20)"
+    },
+    {
+      "reference": "Soplata, A. E., McCarthy, M. M., Sherfey, J., Lee, S., Purdon, P. L., Brown, E. N., & Kopell, N. (2017). Thalamocortical control of propofol phase-amplitude coupling. *PLOS Computational Biology* 13(12), e1005879.",
+      "doi": "10.1371/journal.pcbi.1005879",
+      "result": "Propofol-induced thalamic alpha emergence, slowing, and SWO phase-amplitude coupling flip",
+      "status": "mixed",
+      "status_note": null,
+      "where": "[Dashboard](https://hnxj.github.io/jaxfne/dashboard/#model/soplata2017), `artifacts/etudes/papers/soplata2017/`. P6 HH/multiscale parity passes; Fig. 5 baseline growth & fresh-seed spm=1/2 sensitivities preserved."
+    },
+    {
+      "reference": "Liang, Z., Wang, Y., Sun, X., Li, D., Voss, L. J., Sleigh, J. W., Hagihira, S., & Li, X. (2015). EEG entropy measures in anesthesia (Schnider PK + Steyn-Ross cortical NMM). *PLOS ONE* 10(12), e0145959.",
+      "doi": "10.1371/journal.pone.0145959",
+      "result": "9-volunteer propofol PK, lambda=1.49 collapse, steady-state branch, cortical PSD, and PE/SFS",
+      "status": "mixed",
+      "status_note": null,
+      "where": "[Dashboard](https://hnxj.github.io/jaxfne/dashboard/#model/liang2015_pknmm), `artifacts/etudes/papers/liang2015_pknmm/`. P6 library path passes 4/4; literal S1 adiabatic flat-PE (~0.936) negative result preserved."
     }
   ],
   "audit": {
