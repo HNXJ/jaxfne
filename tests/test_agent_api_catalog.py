@@ -141,7 +141,7 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
     assert diag["skipped_optional_modules"] == [
         {
             "module": "jaxfne.vis.tutorial_panels",
-            "extra": "vis",
+            "extra": "viz",
             "error": "matplotlib not installed",
         }
     ]
@@ -163,6 +163,62 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
     monkeypatch.setattr(importlib, "import_module", req_missing)
     with pytest.raises(ImportError, match="broken core submodule"):
         capability_catalog(include_advanced=True)
+
+
+def test_capability_catalog_optional_viz_root_exports_without_matplotlib(monkeypatch):
+    """Base installs without [viz] keep 209 PUBLIC_EXPORTS and report explicit diagnostics."""
+    import importlib
+
+    import jaxfne as jtfne
+    from jaxfne.public_surface import PUBLIC_EXPORTS, capability_catalog_diagnostics
+
+    for attr in ("vis", "visualize", "plot_raster", "plot_stdp_adaptation_suite", "plot_spectrolaminar_suite"):
+        if attr in jtfne.__dict__:
+            monkeypatch.delitem(jtfne.__dict__, attr, raising=False)
+
+    real_import = importlib.import_module
+
+    def missing_matplotlib(name, package=None):
+        if name in (".vis", ".vis.visualize", "jaxfne.vis", "jaxfne.vis.visualize", "jaxfne.vis.tutorial_panels"):
+            raise ModuleNotFoundError("No module named 'matplotlib'")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", missing_matplotlib)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    entries = diag["entries"]
+    root_names = {r["name"] for r in entries if r["root_export"]}
+    assert root_names == set(PUBLIC_EXPORTS)
+    assert len(PUBLIC_EXPORTS) == 209
+
+    expected_unavail = {"plot_raster", "plot_spectrolaminar_suite", "plot_stdp_adaptation_suite", "vis"}
+    assert {x["name"] for x in diag["unavailable_optional_exports"]} == expected_unavail
+    assert all(x["extra"] == "viz" for x in diag["unavailable_optional_exports"])
+    assert diag["skipped_optional_modules"] == [
+        {
+            "module": "jaxfne.vis.tutorial_panels",
+            "extra": "viz",
+            "error": "No module named 'matplotlib'",
+        }
+    ]
+    assert diag["availability"]["base_ready"] is True
+    assert diag["availability"]["viz_available"] is False
+    assert diag["availability"]["unavailable_count"] == len(expected_unavail)
+
+    for row in entries:
+        if row["name"] in expected_unavail:
+            assert row["available"] is False
+            assert row["optional_extra"] == "viz"
+        else:
+            assert row["available"] is True
+
+    def runtime_err_on_viz(name, package=None):
+        if name in (".vis", "jaxfne.vis"):
+            raise RuntimeError("broken viz implementation")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", runtime_err_on_viz)
+    with pytest.raises(RuntimeError, match="broken viz implementation"):
+        capability_catalog_diagnostics(include_advanced=True)
 
 
 def test_capability_catalog_excludes_internal_and_deprecated_helpers():

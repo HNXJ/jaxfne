@@ -659,8 +659,15 @@ _REQUIRED_ADVANCED_SUBMODULES: tuple[str, ...] = (
     "jaxfne.tutorial_utils",
 )
 _OPTIONAL_ADVANCED_SUBMODULES: tuple[tuple[str, str], ...] = (
-    ("jaxfne.vis.tutorial_panels", "vis"),
+    ("jaxfne.vis.tutorial_panels", "viz"),
 )
+_OPTIONAL_ROOT_EXPORTS: dict[str, str] = {
+    "vis": "viz",
+    "visualize": "viz",
+    "plot_raster": "viz",
+    "plot_stdp_adaptation_suite": "viz",
+    "plot_spectrolaminar_suite": "viz",
+}
 _CURATED_SUBMODULE_EXPORTS: dict[str, tuple[str, ...]] = {
     "jaxfne.tutorial_utils": (
         "ConfigSummary",
@@ -710,17 +717,20 @@ def _is_jaxfne_owned(obj: Any) -> bool:
 
 
 def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str, Any]:
-    """Build the live capability catalog plus explicit optional-module skip diagnostics.
+    """Build the live capability catalog plus explicit optional-extra availability diagnostics.
 
-    Required core submodules fail loudly on import or runtime error; declared
-    optional-extra submodules catch ``ImportError`` only and record the skip
-    reason in ``skipped_optional_modules``.
+    Required core submodules and core root exports fail loudly on import or
+    runtime error; declared optional-extra root exports and submodules catch
+    ``ImportError`` only and record explicit availability diagnostics in
+    ``unavailable_optional_exports``, ``skipped_optional_modules``, and
+    ``availability``.
     """
     import importlib
     import jaxfne as jtfne
 
     entries: list[dict[str, Any]] = []
     skipped_optional: list[dict[str, str]] = []
+    unavailable_optional_exports: list[dict[str, str]] = []
     tiers: list[tuple[str, tuple[str, ...]]] = [
         ("CANONICAL", tuple(sorted(_CANONICAL))),
         ("COMPATIBILITY", tuple(sorted(_COMPATIBILITY))),
@@ -732,7 +742,36 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
     for tier_name, names in tiers:
         for name in names:
             seen.add(name)
-            obj = getattr(jtfne, name, None)
+            optional_extra = _OPTIONAL_ROOT_EXPORTS.get(name)
+            if optional_extra is not None:
+                try:
+                    obj = getattr(jtfne, name, None)
+                except ImportError as exc:
+                    unavailable_optional_exports.append(
+                        {
+                            "name": name,
+                            "tier": tier_name,
+                            "extra": optional_extra,
+                            "error": str(exc),
+                        }
+                    )
+                    entries.append(
+                        {
+                            "name": name,
+                            "tier": tier_name,
+                            "root_export": name in PUBLIC_EXPORTS,
+                            "module": "jaxfne.vis",
+                            "kind": "optional_export",
+                            "signature": "",
+                            "summary": f"Requires optional extra [{optional_extra}]: {exc}",
+                            "available": False,
+                            "optional_extra": optional_extra,
+                            "unavailable_reason": str(exc),
+                        }
+                    )
+                    continue
+            else:
+                obj = getattr(jtfne, name, None)
             module_name = getattr(obj, "__module__", "") if obj is not None else ""
             sig, summary = _symbol_signature_and_doc(obj)
             entries.append(
@@ -744,21 +783,23 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                     "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
                     "signature": sig,
                     "summary": summary,
+                    "available": True,
+                    "optional_extra": optional_extra,
                 }
             )
     if include_advanced:
-        loaded_submods: list[tuple[str, Any]] = []
+        loaded_submods: list[tuple[str, Any, str | None]] = []
         for submod_name in _REQUIRED_ADVANCED_SUBMODULES:
-            loaded_submods.append((submod_name, importlib.import_module(submod_name)))
+            loaded_submods.append((submod_name, importlib.import_module(submod_name), None))
         for submod_name, extra_name in _OPTIONAL_ADVANCED_SUBMODULES:
             try:
-                loaded_submods.append((submod_name, importlib.import_module(submod_name)))
+                loaded_submods.append((submod_name, importlib.import_module(submod_name), extra_name))
             except ImportError as exc:
                 skipped_optional.append(
                     {"module": submod_name, "extra": extra_name, "error": str(exc)}
                 )
 
-        for submod_name, submod in loaded_submods:
+        for submod_name, submod, extra_name in loaded_submods:
             sub_names = _CURATED_SUBMODULE_EXPORTS.get(submod_name)
             if sub_names is None:
                 sub_names = getattr(submod, "__all__", ())
@@ -781,9 +822,26 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                         "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
                         "signature": sig,
                         "summary": summary,
+                        "available": True,
+                        "optional_extra": extra_name,
                     }
                 )
-    return {"entries": entries, "skipped_optional_modules": skipped_optional}
+    available_count = sum(1 for e in entries if e["available"])
+    unavailable_count = len(entries) - available_count
+    viz_available = not unavailable_optional_exports and not any(
+        m["extra"] == "viz" for m in skipped_optional
+    )
+    return {
+        "entries": entries,
+        "skipped_optional_modules": skipped_optional,
+        "unavailable_optional_exports": unavailable_optional_exports,
+        "availability": {
+            "base_ready": True,
+            "viz_available": viz_available,
+            "available_count": available_count,
+            "unavailable_count": unavailable_count,
+        },
+    }
 
 
 def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]:
