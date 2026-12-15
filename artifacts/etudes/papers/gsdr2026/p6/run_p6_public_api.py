@@ -61,15 +61,28 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_max_ms: float = 1500.0) -> 
         if onsets.shape != v_m.shape:
             onsets = rg.detect_spikes(v_m)
         mean_rate_hz = float(onsets.sum() / (v_m.shape[1] * (float(t_max_ms) / 1000.0)))
-        kappa_500_1000 = float(rg.kappa_of_onsets(onsets[i0:i1], dt_ms=rg.DT_MS))
+        spikes_total = int(onsets.sum())
+        spikes_500_1000 = int(onsets[i0:i1].sum())
+        if spikes_500_1000 == 0:
+            kappa_500_1000: float | None = None
+            kappa_note = "undriven_zero_spikes_in_500_1000_ms"
+        else:
+            kappa_500_1000 = float(rg.kappa_of_onsets(onsets[i0:i1], dt_ms=rg.DT_MS))
+            kappa_note = "measured"
         is_finite = bool(
-            np.isfinite(v_m).all() and np.isfinite(mean_rate_hz) and np.isfinite(kappa_500_1000)
+            np.isfinite(v_m).all()
+            and np.isfinite(mean_rate_hz)
+            and (kappa_500_1000 is None or np.isfinite(kappa_500_1000))
         )
         seed_rows.append(
             {
                 "seed": int(seed),
+                "driven": False,
+                "spikes_total": spikes_total,
+                "spikes_500_1000": spikes_500_1000,
                 "mean_rate_hz": mean_rate_hz,
                 "kappa_500_1000": kappa_500_1000,
+                "kappa_status": kappa_note,
                 "finite": is_finite,
             }
         )

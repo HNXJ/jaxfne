@@ -32,6 +32,10 @@ def test_gsdr2026_p6_score_and_manifest_schema():
     assert score["criteria"]["GSDR-P6-API"]["pass"] is True
     assert score["criteria"]["GSDR-P3-PRESERVED"]["pass"] is False
     assert score["verdict"] == "FAIL"
+    for row in score["seed_rows"]:
+        if row["spikes_500_1000"] == 0:
+            assert row["kappa_500_1000"] is None
+            assert row["driven"] is False
 
 
 def test_gsdr2026_p6_live_public_api_smoke():
