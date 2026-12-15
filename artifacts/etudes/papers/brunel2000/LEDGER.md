@@ -18,3 +18,4 @@ Overall: close under signed v4 (`RESULT_P3.md`), seeds 4–8, float32; float64 a
 0.012% in rate. Sensitivity S1–S3 ran (`RESULT_P3.md`, unscored): S2 holds every label, S3 moves C
 seed 4 to oscillatory, and S1 (N=6250, in-degrees held) moves D to irregular on all five seeds, so
 BRU-Q2D holds at N=12500 only; no verdict changes.
+- **P6 (`v0.5.16`, `p6/score_p6.json`):** Fresh seed `100` (`N=12500`, `2.5 s`, `DT_MS=0.5 ms`, GPU `float32`) via `jaxfne.construct` + `model.simulate` passes `8/9` (`E1, E3, E4, E5, Q1, Q2B, Q2D, Q3`); `BRU-E2` fails honestly at `dt=0.5 ms` (`200.0 Hz` vs `180 Hz`, `e=0.111 > 0.06`; `P3 v4` passed at `dt=0.1 ms`).

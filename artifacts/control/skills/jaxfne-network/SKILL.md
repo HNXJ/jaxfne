@@ -11,9 +11,8 @@ Building or changing connectivity: populations, projections, weights, probabilit
 mechanisms, delays, relative geometry.
 
 ## AUTHORITIES
-1. TFNE grammar: `artifacts/project_sources/7_tfne_algebra.md`.
-2. Capability rows: `artifacts/programme/design/capabilities/capability_inventory.md` (Specify, Complete / realize).
-3. Live code: `jaxfne/tfne.py` (`parse`, `resolve`, `realize`, `to_configuration`).
+1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("tfne")` and `jaxfne.public_surface.capability_catalog_diagnostics()`.
+2. Live code: `jaxfne.tfne` (`parse`, `resolve`, `realize`, `to_configuration`) and `jaxfne.agent` (`realize`, `simulate`, `compare`).
 
 ## RULES
 - Primary circuit specification uses `NeuronalTensor` / `Configuration`; `tfne` (`jaxfne.tfne`) is `ADVANCED` (`public_surface.py`).

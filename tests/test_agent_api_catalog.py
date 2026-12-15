@@ -96,3 +96,70 @@ def test_runtime_capability_catalog_reproducible():
     lowered = md.lower()
     assert not any(tok in lowered for tok in FORBIDDEN_LIKE)
     assert "discover_capabilities" not in md  # helper is on public_surface, not root __all__
+
+
+def test_capability_catalog_excludes_imported_external_callables(monkeypatch):
+    """Only symbols owned by jaxfne/jaxfne.* belong in capability_catalog()."""
+    import importlib
+    import math
+    import pathlib
+
+    import jaxfne.tutorial_utils as tu
+    from jaxfne.public_surface import _is_jaxfne_owned, capability_catalog
+
+    cat = capability_catalog(include_advanced=True)
+    for row in cat:
+        mod = importlib.import_module(row["module"]) if row["module"] else importlib.import_module("jaxfne")
+        obj = getattr(mod, row["name"], None)
+        if obj is not None and not row["root_export"]:
+            assert _is_jaxfne_owned(obj), f"leaked external symbol {row['name']!r} from {row['module']!r}"
+
+    monkeypatch.setattr(tu, "_test_external_sin", math.sin, raising=False)
+    monkeypatch.setattr(tu, "Path", pathlib.Path, raising=False)
+    if hasattr(tu, "__all__"):
+        monkeypatch.setattr(tu, "__all__", [*tu.__all__, "Path", "_test_external_sin"])
+    names = {r["name"] for r in capability_catalog(include_advanced=True)}
+    assert "Path" not in names and "_test_external_sin" not in names
+
+
+def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
+    """Optional extras report ImportError skips; non-ImportError and required module errors fail loudly."""
+    import importlib
+
+    from jaxfne.public_surface import capability_catalog, capability_catalog_diagnostics
+
+    real_import = importlib.import_module
+
+    def opt_missing(name, package=None):
+        if name == "jaxfne.vis.tutorial_panels":
+            raise ImportError("matplotlib not installed")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", opt_missing)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    assert diag["entries"]
+    assert diag["skipped_optional_modules"] == [
+        {
+            "module": "jaxfne.vis.tutorial_panels",
+            "extra": "vis",
+            "error": "matplotlib not installed",
+        }
+    ]
+
+    def opt_runtime_err(name, package=None):
+        if name == "jaxfne.vis.tutorial_panels":
+            raise RuntimeError("unexpected bug in optional module")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", opt_runtime_err)
+    with pytest.raises(RuntimeError, match="unexpected bug"):
+        capability_catalog_diagnostics(include_advanced=True)
+
+    def req_missing(name, package=None):
+        if name == "jaxfne.multiscale":
+            raise ImportError("broken core submodule")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", req_missing)
+    with pytest.raises(ImportError, match="broken core submodule"):
+        capability_catalog(include_advanced=True)

@@ -28,37 +28,72 @@ def test_agent_observe_tracks_field_epistemic_level():
     )
     run = agent.simulate(cfg, duration_ms=10.0, dt_ms=0.5, seed=0)
 
-    # Default proxy field -> RELATIVE_PROXY
+    import numpy as np
+    import pytest
+    from jaxfne.fields.probes import EpistemicRefusal
+
+    # Default proxy field -> RELATIVE_PROXY + relative units + no calibration provenance
     obs_proxy = agent.observe(run, "lfp_proxy")
     assert obs_proxy.level == EPISTEMIC_RELATIVE_PROXY
+    assert obs_proxy.units == "relative"
+    assert obs_proxy.calibration is None
+    assert np.all(np.isfinite(obs_proxy.values))
+    assert np.array_equal(obs_proxy.values, np.asarray(run.signals.field.lfp_proxy))
 
-    # Native emitter readout -> NATIVE_UNCALIBRATED
+    # Native emitter readout -> NATIVE_UNCALIBRATED + mV + no calibration provenance
     obs_vm = agent.observe(run, "V_m")
     assert obs_vm.level == "NATIVE_UNCALIBRATED"
+    assert obs_vm.units == "mV"
+    assert obs_vm.calibration is None
+    assert np.all(np.isfinite(obs_vm.values))
+    assert np.array_equal(obs_vm.values, np.asarray(run.signals.get("V_m")))
 
-    # REDUCED_PHYSICAL field -> agent.observe must reflect REDUCED_PHYSICAL
+    # REDUCED_PHYSICAL field -> agent.observe must reflect REDUCED_PHYSICAL + units + provenance
     tx_phys = CalibrationTransform(
         units="V",
         conductivity=0.33,
         distance=100.0,
         target_level=EPISTEMIC_REDUCED_PHYSICAL,
+        method="point_source_greens_function",
+        declared_by="test_r4",
     )
     fld_phys = apply_calibration(run.signals.field, tx_phys)
     sig_phys = dataclasses.replace(run.signals, field=fld_phys)
     run_phys = dataclasses.replace(run, signals=sig_phys)
-    assert agent.observe(run_phys, "lfp_proxy").level == EPISTEMIC_REDUCED_PHYSICAL
+    obs_phys = agent.observe(run_phys, "lfp_proxy")
+    assert obs_phys.level == EPISTEMIC_REDUCED_PHYSICAL
+    assert obs_phys.units == "V"
+    assert obs_phys.calibration is fld_phys.calibration
+    assert obs_phys.calibration.transform.method == "point_source_greens_function"
+    assert obs_phys.calibration.transform.declared_by == "test_r4"
+    assert np.array_equal(obs_phys.values, np.asarray(fld_phys.lfp_proxy))
 
-    # CALIBRATED field after apply_calibration -> agent.observe must reflect CALIBRATED
+    # CALIBRATED field after apply_calibration -> agent.observe must reflect CALIBRATED + uV + provenance
     tx = CalibrationTransform(
         units="uV",
         conductivity=0.33,
         distance=100.0,
         target_level=EPISTEMIC_CALIBRATED,
+        method="explicit_boundary_transform",
+        declared_by="test_r4",
     )
     fld_cal = apply_calibration(run.signals.field, tx)
     sig_cal = dataclasses.replace(run.signals, field=fld_cal)
     run_cal = dataclasses.replace(run, signals=sig_cal)
-    assert agent.observe(run_cal, "lfp_proxy").level == EPISTEMIC_CALIBRATED
+    obs_cal = agent.observe(run_cal, "lfp_proxy")
+    assert obs_cal.level == EPISTEMIC_CALIBRATED
+    assert obs_cal.units == "uV"
+    assert obs_cal.calibration is fld_cal.calibration
+    assert obs_cal.calibration.transform.conductivity == 0.33
+    assert obs_cal.calibration.transform.distance == 100.0
+    assert obs_cal.calibration.transform.target_level == EPISTEMIC_CALIBRATED
+    assert np.array_equal(obs_cal.values, np.asarray(fld_cal.lfp_proxy))
+
+    # Adversarial refusal: uncalibrated relabeling without apply_calibration must raise EpistemicRefusal
+    with pytest.raises(EpistemicRefusal):
+        dataclasses.replace(run.signals.field, epistemic_level=EPISTEMIC_CALIBRATED)
+    with pytest.raises(EpistemicRefusal):
+        CalibrationTransform(units="uV", conductivity=-0.1, distance=100.0)
 
 
 def test_clean_cwd_runtime_has_no_artifacts_dependency(tmp_path):
