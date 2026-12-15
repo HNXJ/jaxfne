@@ -240,8 +240,9 @@ def test_drive_entries_own_independent_streams():
     model = jtfne.construct(_cfg_feedforward())
     labels = np.asarray(model.params["emitter"].labels)
     e_cells = labels == "E"
-    run = lambda entries: np.asarray(
-        model.simulate(_sim(poisson_drive=entries)).spikes)  # noqa: E731
+    def run(entries):
+        return np.asarray(
+            model.simulate(_sim(poisson_drive=entries)).spikes)
     a = run([_strong_drive(["E"], 7), _strong_drive(["PV"], 8)])
     assert int(a[:, e_cells].sum()) > 0, "fixture must spike E"
     b = run([_strong_drive(["E"], 7), _strong_drive(["PV"], 9)])

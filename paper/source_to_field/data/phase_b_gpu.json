@@ -1,0 +1,71 @@
+{
+  "mode": "gpu",
+  "device": "cuda:0",
+  "N": 4000,
+  "n_edges": 80000,
+  "T_s": 1.0,
+  "dt_ms": 0.1,
+  "n_steps": 10000,
+  "spikes_only": {
+    "adex": {
+      "compile_plus_first_s": 3.6489,
+      "steady_median_s": 3.0828,
+      "steady_runs_s": [
+        3.0784,
+        3.0828,
+        3.0861
+      ]
+    },
+    "adex2comp": {
+      "compile_plus_first_s": 3.4823,
+      "steady_median_s": 3.5081,
+      "steady_runs_s": [
+        3.5081,
+        3.4176,
+        4.2943
+      ]
+    },
+    "steady_ratio_adex2comp_over_adex": 1.138
+  },
+  "adex2comp_group_masks_streaming": {
+    "compile_plus_first_s": 4.6858,
+    "steady_median_s": 4.1383,
+    "steady_runs_s": [
+      4.0683,
+      4.1383,
+      4.1891
+    ]
+  },
+  "record_v": {
+    "adex": {
+      "compile_plus_first_s": 3.4634,
+      "steady_median_s": 3.4679,
+      "steady_runs_s": [
+        3.4679,
+        3.4182,
+        3.7917
+      ]
+    },
+    "adex2comp": {
+      "compile_plus_first_s": 3.827,
+      "steady_median_s": 3.8093,
+      "steady_runs_s": [
+        3.8093,
+        3.8723,
+        3.8057
+      ]
+    },
+    "steady_ratio_adex2comp_over_adex": 1.098
+  },
+  "peak_rss_mb": 7179.12,
+  "gpu_memory_stats": {
+    "bytes_in_use": 2413568,
+    "peak_bytes_in_use": 1359885568,
+    "bytes_limit": 12561940480,
+    "bytes_reserved": 0,
+    "peak_bytes_reserved": 0,
+    "largest_free_block_bytes": 0,
+    "pool_bytes": 2162163712,
+    "peak_pool_bytes": 2162163712
+  }
+}

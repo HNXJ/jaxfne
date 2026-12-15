@@ -275,7 +275,8 @@ def _assert_same_run(a, b):
 
 def test_auto_rule_free_equals_explicit_dense():
     model = _model(n=60, duration_ms=60.0)
-    run = lambda **rt: jtfne.simulate(model, duration_ms=60.0, dt_ms=DT_MS, seed=SEED, runtime=jtfne.RuntimeConfig(**rt))
+    def run(**rt):
+        return jtfne.simulate(model, duration_ms=60.0, dt_ms=DT_MS, seed=SEED, runtime=jtfne.RuntimeConfig(**rt))
     auto, dense = run(), run(recurrent_backend="dense")
     assert auto.metadata["recurrent_backend"] == dense.metadata["recurrent_backend"] == "dense"
     _assert_same_run(auto, dense)

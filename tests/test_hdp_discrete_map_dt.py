@@ -44,6 +44,7 @@ CORE_RULE_CONSISTENCY: dict[str, str] = {
     "pcl_stdp": "exact_discrete_exp_jump",
     "istdp_vogels2011": "euler_O_dt",
     "ephaptic_field": "euler_O_dt",
+    "pkpd_modulation": "rk4_O_dt4",
 }
 
 
@@ -110,8 +111,9 @@ def test_discrete_map_table_covers_all_core_rules():
     assert set(CORE_RULE_CONSISTENCY.values()) <= {
         "euler_O_dt",
         "exact_discrete_exp_jump",
+        "rk4_O_dt4",
     }
-    assert len(CORE_RULE_CONSISTENCY) == 8
+    assert len(CORE_RULE_CONSISTENCY) == 9
 
 
 def test_synthetic_presyn_gain_euler_o_dt():

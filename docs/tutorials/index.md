@@ -94,6 +94,7 @@ runners live under `examples/`:
 |---|---|---|
 | `examples/00_minimal_column.py` – `examples/08_neuronal_tensor_first.py` | Canonical `NeuronalTensor` + `RuntimeConfiguration` / `Configuration` + `construct` + `simulate` | Current 3D tensor, readout, edge-list, objective, tuning, and Jaxley bridge workflows |
 | `examples/v031_single_izhikevich_neuron.py` – `examples/v033_two_neuron_ei_multimodal.py` | Legacy `Configuration` presets | Maintained backward-compatibility examples for single-neuron, sweep, and two-neuron scaffolds |
+| `examples/propofol_multiscale_flagship.py`, `examples/propofol_three_cell_motif_tutorial.py`, `examples/hstate_public_api_extensions.py`, `examples/propofol_multiscale_demo.ipynb` | Multiscale, PK/PD, custom `ChannelSpec`, and `simulate_coupled_system` | End-to-end pharmacological multiscale modeling, 3-cell motif, and public-API extension workflows |
 
 ```bash
 python examples/08_neuronal_tensor_first.py

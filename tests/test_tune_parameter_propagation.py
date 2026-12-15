@@ -150,7 +150,7 @@ def test_synaptic_gain_scales_w_matrix():
     # The scaling should preserve the sign and multiply magnitude by 2.0
     expected_W_2 = 2.0 * W_1_finite
     assert jnp.allclose(W_2_finite, expected_W_2, atol=1e-5), \
-        f"synaptic_gain scaling of W failed: W_2 not equal to 2*W_1"
+        "synaptic_gain scaling of W failed: W_2 not equal to 2*W_1"
 
 
 def test_synaptic_gain_unchanged_drive():

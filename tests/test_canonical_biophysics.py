@@ -49,11 +49,13 @@ def test_random_v0_always_and_reproducible_and_optout():
 
 def test_deep_e_size_grading_canonical_only():
     m = jtfne.construct(_canon())
-    e = m.params["emitter"]; lab = np.array(e.labels)
+    e = m.params["emitter"]
+    lab = np.array(e.labels)
     Z = np.asarray(m.params["positions"])[:, 2]
     ss = np.asarray(e.source_scale)
     assert ss.ndim == 1                       # graded -> per-neuron array
-    isE = lab == "E"; deep = Z > np.median(Z)
+    isE = lab == "E"
+    deep = Z > np.median(Z)
     # deeper E have larger source_scale and (slightly) smaller a
     assert ss[isE & deep].mean() > ss[isE & ~deep].mean()
     a = np.asarray(e.a)

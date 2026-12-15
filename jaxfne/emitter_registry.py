@@ -8,7 +8,8 @@ is the declaration registry: it validates names and parameter keys, mirroring
 :mod:`jaxfne.hdp_rule` (``register`` / ``get`` / ``is_registered`` / ``list``).
 Routing (which families construct today) lives in
 :mod:`jaxfne.neuronal_tensor`; ``izhikevich``, ``lif``, ``adex``, ``adex2comp`` and ``rate``
-route, and a uniform non-built-in family is refused at bridge time.
+route, and a uniform non-built-in family is refused at bridge time. Custom
+channels are registered via ``register_channel`` / ``get_channel``.
 """
 
 from __future__ import annotations
@@ -115,3 +116,39 @@ def _register_builtin_emitters() -> None:
 
 
 _register_builtin_emitters()
+
+
+_CHANNEL_REGISTRY: dict[str, Any] = {}
+
+
+def register_channel(spec: Any) -> None:
+    """Register a pure-JAX custom ``ChannelSpec`` by name."""
+    from .multiscale.mechanisms import ChannelSpec
+
+    if not isinstance(spec, ChannelSpec):
+        raise TypeError(
+            f"register_channel needs a ChannelSpec; got {type(spec).__name__}"
+        )
+    if spec.name in _CHANNEL_REGISTRY:
+        raise ValueError(f"channel {spec.name!r} is already registered")
+    _CHANNEL_REGISTRY[spec.name] = spec
+
+
+def get_channel(name: str) -> Any:
+    """Return the registered ``ChannelSpec`` for ``name``."""
+    try:
+        return _CHANNEL_REGISTRY[name]
+    except KeyError:
+        raise ValueError(
+            f"unknown registered channel {name!r}; known: {sorted(_CHANNEL_REGISTRY)}"
+        ) from None
+
+
+def is_registered_channel(name: str | None) -> bool:
+    """Whether ``name`` is a registered custom channel name."""
+    return bool(name) and name in _CHANNEL_REGISTRY
+
+
+def list_registered_channels() -> tuple[str, ...]:
+    """Sorted names of every registered custom channel."""
+    return tuple(sorted(_CHANNEL_REGISTRY))

@@ -99,6 +99,11 @@ def check_fig_text_overlaps(fig: Any) -> list[str]:
                 bb = txt.get_window_extent(renderer)
                 if bb.width > 0 and bb.height > 0:
                     items.append((f"ax{ax_idx}.text{t_idx}:{s[:18]}", bb))
+        leg = ax.get_legend()
+        if leg is not None and leg.get_visible():
+            bb = leg.get_window_extent(renderer)
+            if bb.width > 0 and bb.height > 0:
+                items.append((f"ax{ax_idx}.legend", bb))
 
     findings: list[str] = []
     for name, bb in items:

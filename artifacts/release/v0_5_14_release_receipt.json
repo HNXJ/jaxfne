@@ -1,0 +1,63 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.14",
+  "version": "0.5.14",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate (9,637 passed, 69 skipped, 0 failed in clean shared clone on b56f38f9), examples PASS, wheel/sdist smokes OK, live RTX A4000 CUDA (52 passed, 0 skipped at 36bfe571), and hosted release_ci.yml 7/7 PASS (48602789943) on b56f38f9; Stage B GO authorized per SHA (Hamm 2026-12-10); tag v0.5.14 (8d9033c3) on b56f38f9, GitHub Release and PyPI upload 2026-12-10T20:26:43Z (publish.yml 48639928981, disabled immediately after); main reaches exact tree fb86b62a via merge commit c4d6806f (PR #142). Software release complete; D2 arXiv preprint held for DynaSim-style reconstruction against jaxfne==0.5.14; G-0, Paper #4, Phase C / Ca2+ / bAP, and held consumer experiment holds preserved.",
+  "receipt_timestamp_utc": "2026-12-10T20:26:43Z",
+  "published_predecessor": "v0.5.13",
+  "supersedes": "artifacts/release/v0_5_13_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "b56f38f9b7e407f9ef3cf25fd75943212cb333b4",
+  "tested_tree_sha": "fb86b62a55432bf456312ce3e424e177ddc8873f",
+  "tagged_sha": "b56f38f9b7e407f9ef3cf25fd75943212cb333b4",
+  "tagged_tree_sha": "fb86b62a55432bf456312ce3e424e177ddc8873f",
+  "main_sha": "c4d6806f1ca3676d9330725a46f1ea7477a09066",
+  "main_tree_sha": "fb86b62a55432bf456312ce3e424e177ddc8873f",
+  "tree_identity": "tested, tagged and main trees are one exact tree fb86b62a55432bf456312ce3e424e177ddc8873f",
+  "branch": "main",
+  "scope": "v0.5.14 Pre-Release PREE+GDSS Consolidation: repository thinning (140 obsolete files archived to /mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/), exact O(N) telescopic 1D Poisson solver, exact O(NC) Hines branched-tree solver, hoisted Jansen-Rit/rate/Optax scans, chunked decimation, 13/13 foundational replications, flagship closed-loop identifiability benchmark, and CI-portable ReportLab manuscript test.",
+  "receipt_commit_note": "The receipt commit is a new SHA and cannot contain its own hash.",
+  "boundaries": {
+    "arXiv_d2_hold": "D2 arXiv preprint held for DynaSim-style reconstruction against jaxfne==0.5.14; software release independent of manuscript.",
+    "cpu_skips": "69 CPU skips in broad gate remain explicit coverage limitations.",
+    "gpu_scope": "52 live CUDA tests at 36bfe571 (identical jaxfne/ tree to b56f38f9) and 13/13 foundational replications on GPU.",
+    "preserved_holds": "G-0, Paper #4, Phase C / Ca2+ / bAP, and held consumer experiments remain frozen."
+  },
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu XLA_PYTHON_CLIENT_PREALLOCATE=false TMPDIR=/home/hamm/.cache/claude-tmp python scripts/run_test_gate.py broad --no-stamp in clean shared clone at b56f38f9",
+      "verdict": "9637 passed (9077 main + 560 across 11/11 paper-lanes), 69 skipped, 0 failed, rc 0"
+    },
+    "examples_and_smokes": {
+      "command": "scripts/run_test_gate.py examples (b56f38f9); python -m build + validate_release_artifacts.py --version 0.5.14 + wheel-smoke (b56f38f9)",
+      "verdict": "examples PASS (rc=0); local wheel & sdist bit-identical to CI release-dist; fresh-venv wheel-smoke OK"
+    },
+    "second_review": "Tier 1-2 closure at 04e23bec: independent pro auditor ACCEPT (87541e6e)",
+    "release_body": "python scripts/release_body.py --tag v0.5.14 --check (PASS, sha256 2e14da66cb362e3f39e8310c1280d1f94f1c166e7007281b8650b06f64298500)"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "b56f38f9b7e407f9ef3cf25fd75943212cb333b4",
+      "Release CI": {
+        "run_id": 48602789943,
+        "conclusion": "success",
+        "jobs": "7/7 (static-docs, paper-lanes, publication, release-test 3.11, release-test 3.15, release-build, release-gate)",
+        "artifact_id": 16440181964,
+        "artifact": "release-dist (the exact bytes publish.yml verified and uploaded)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/142",
+      "head": "b56f38f9b7e407f9ef3cf25fd75943212cb333b4",
+      "merge_commit": "c4d6806f1ca3676d9330725a46f1ea7477a09066"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.14 (annotated 8d9033c3ec73e467af80d0fc8b65d656ee38a0f3, message 'jaxfne 0.5.14') on b56f38f9b7e407f9ef3cf25fd75943212cb333b4",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.14 (body archived at /mnt/f/warehouse/jaxfne/rc_b56f38f9/release_body_v0_5_14.md)",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release publish, triggered on release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.14 uploaded by publish.yml run 48639928981 (release event, head b56f38f9); PyPI sha256 verified equal to release-dist artifact 16440181964 of Release CI 48602789943: wheel 570ffc501573be36d258d260b57e751c5c9f608893ef076468b4e21cca082a6e (1175529 B), sdist 1bff74b9d068a86a8fd4170b475d6d1d4273921b9e13a07faed85b31c9971a78 (34637871 B); pip install --no-cache-dir jaxfne==0.5.14 into fresh Python 3.14 venv imports 0.5.14 from site-packages, pip check clean, and wheel-smoke OK (/mnt/f/warehouse/jaxfne/rc_b56f38f9/pypi_fresh_venv.log)"
+  },
+  "blockers_to_seal": []
+}

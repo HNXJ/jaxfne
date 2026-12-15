@@ -12,7 +12,7 @@ test-release:
 
 # Release-candidate gate. Run this on the candidate SHA itself: it writes the
 # untracked attestation that scripts/release/reconcile_release_target.py needs
-# to authorize publication. See docs/ci_policy.md.
+# to authorize publication. See docs/reference/project/ci_policy.md.
 test-rc:
 	python3 scripts/run_test_gate.py rc
 

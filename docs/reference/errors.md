@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2807 raise sites in 124 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2854 raise sites in 129 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1133,6 +1133,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `unknown registered emitter {...}; known: {...}` |
 | `ValueError` | `emitter {...} params must be a mapping of {...}; got {...}` |
 | `ValueError` | `emitter {...} does not consume params {...}; consumed: {...}` |
+| `ValueError` | `channel {...} is already registered` |
+| `ValueError` | `unknown registered channel {...}; known: {...}` |
 
 **`jaxfne/emitters.py`**
 
@@ -2021,10 +2023,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `{...} must be finite and strictly positive (> 0)` |
 | `ValueError` | `precision must be 'float32' or 'float64', got {...}` |
 | `ValueError` | `boundary must be 'mean_zero_neumann' (the only supported boundary), got {...}` |
 | `ValueError` | `gauge must be 'mean_zero' (the only supported gauge), got {...}` |
 | `ValueError` | `experimental_poisson_1d(precision='float64') requires x64 to already be enabled -- call jax.config.u` |
+| `ValueError` | `sources must be finite` |
 | `ValueError` | `conductivity array must have shape (N-1,)={...}, got {...}` |
 | `ValueError` | `experimental_poisson_1d_from_neuron_table requires every neuron_table row to have a numeric 'z' -- g` |
 | `ValueError` | `sources length {...} must match neuron_table length {...}` |
@@ -2108,6 +2112,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `normalize must be 'row' or 'none', got {...}` |
 | `ValueError` | `kernel lacks {...}; build it with ephaptic_kernel` |
 | `ValueError` | `ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params` |
+
+**`jaxfne/hdp_rules_multiscale.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `n_macro_state must be >= 1, got {...}` |
+| `ValueError` | `delay_steps must be >= 0, got {...}` |
+| `ValueError` | `macro_stride must be >= 1, got {...}` |
 
 **`jaxfne/inputs.py`**
 
@@ -2296,6 +2308,66 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `to_jnwb_trials: empty batch` |
 | `ValueError` | `to_jnwb_trials: trials without signals {...}; filter the batch first` |
 | `ValueError` | `to_jnwb_trials: trial {...} has dt_ms={...}, t0_s={...}, V_m {...}; trial {...} has dt_ms={...}, t0_` |
+
+**`jaxfne/multiscale/coupling.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `SubsystemNode.name must be non-empty` |
+| `ValueError` | `SubsystemNode {...} dt_ms must be > 0, got {...}` |
+| `ValueError` | `SubsystemNode {...} output_reducers[{...}]={...} must be one of {...}` |
+| `ValueError` | `CouplingEdge delay_steps must be >= 0, got {...}` |
+| `ValueError` | `dt_macro_ms must be > 0, got {...}` |
+| `ValueError` | `Duplicate SubsystemNode name {...}` |
+| `ValueError` | `Node {...} dt_ms={...} does not divide dt_macro_ms={...} cleanly (ratio={...})` |
+| `ValueError` | `CouplingEdge references unknown src node {...}` |
+| `ValueError` | `CouplingEdge references unknown dst node {...}` |
+| `ValueError` | `strict_units=True requires non-empty units_src and units_dst on edge {...}->{...}` |
+| `ValueError` | `Edge {...}.{...} units_src={...} disagrees with node output_units={...}` |
+| `ValueError` | `Edge {...}.{...} units_dst={...} disagrees with node input_units={...}` |
+| `ValueError` | `Unit mismatch on edge {...}.{...} ({...}) -> {...}.{...} ({...}); apply explicit unit conversion` |
+| `ValueError` | `Zero-delay self-loop on node {...} is algebraically ill-posed; use delay_steps >= 1` |
+| `ValueError` | `Zero-delay coupling cycle detected; at least one edge in every cycle must have delay_steps >= 1` |
+
+**`jaxfne/multiscale/mechanisms.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `ChannelSpec.name must be non-empty` |
+| `ValueError` | `ChannelSpec.n_gates must be >= 0, got {...}` |
+| `ValueError` | `CustomPopulationSpec.name must be non-empty` |
+| `ValueError` | `spike_mode must be one of {...}, got {...}` |
+| `ValueError` | `spike_mode must be one of {...}, got {...}` |
+| `ValueError` | `integrator must be one of {...}, got {...}` |
+| `ValueError` | `Membrane capacitances must be positive` |
+| `ValueError` | `area_cm2 must be positive` |
+
+**`jaxfne/multiscale/observation.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `z_dend_m and z_soma_m must be distinct for a non-degenerate dipole` |
+| `ValueError` | `idx_soma and idx_dend must be distinct valid bin indices` |
+| `ValueError` | `column_area_m2 must be > 0, got {...}` |
+| `ValueError` | `dt_s must be > 0, got {...}` |
+| `ValueError` | `f_hi_hz ({...}) must be >= f_lo_hz ({...})` |
+| `ValueError` | `signal must have at least 2 samples, got {...}` |
+| `ValueError` | `dipole_moment_scale_Am_per_mV must be finite and > 0, got {...}` |
+| `ValueError` | `orientation_vec must be finite with positive norm` |
+| `ValueError` | `dipoles_Am and source_classes must have matching length` |
+| `ValueError` | `Unknown source_class {...}; expected one of {...}` |
+
+**`jaxfne/multiscale/pkpd.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `rate_matrix_per_s must be square (K, K) with K>=1, got {...}` |
+| `ValueError` | `volumes_L must have shape ({...},), got {...}` |
+| `ValueError` | `rate_matrix_per_s must be finite` |
+| `ValueError` | `volumes_L must be finite and strictly positive` |
+| `ValueError` | `input_scale must be finite and >= 0, got {...}` |
+| `ValueError` | `k_e0_per_s must be finite and >= 0, got {...}` |
+| `ValueError` | `mode must be 'multiplicative' or 'additive', got {...}` |
 
 **`jaxfne/neuronal_tensor.py`**
 

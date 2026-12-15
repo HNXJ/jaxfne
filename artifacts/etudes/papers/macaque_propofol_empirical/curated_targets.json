@@ -1,0 +1,32 @@
+{
+  "schema_version": "jaxfne.macaque_propofol_curated_targets.v1",
+  "provenance": "Directly extracted from PMC11494327 (Xiong et al. 2024, PNAS) and PMC11923585 (Eisen et al. 2024, Neuron). No unpublished data assumed.",
+  "infusion_protocols": {
+    "eisen2024_nhp1": {"sex": "F", "age_yr": 8, "weight_kg": 6.6, "n_sessions": 10, "load_0_30_mg_kg_min": 0.58, "maint_30_60_mg_kg_min": 0.32},
+    "eisen2024_nhp2": {"sex": "M", "age_yr": 14, "weight_kg": 13.0, "n_sessions": 11, "load_0_30_mg_kg_min": 0.285, "maint_30_60_mg_kg_min": 0.075},
+    "xiong2024": {"n_nhps": 2, "n_sessions": 8, "loc_latency_range_min": [37.0, 77.0], "burst_suppression": false}
+  },
+  "spectral_and_firing_targets": {
+    "baseline_firing_rate_hz": {"awake": [6.0, 8.0], "loc": 1.0, "uncertainty_note": "Approximate range stated in Xiong 2024 sec02"},
+    "oddball_gamma_peak_hz": {"awake": 82.0, "loc": 40.0, "window_ms": [0, 200]},
+    "slow_wave_band_hz": [0.5, 4.0],
+    "alpha_beta_band_hz": [8.0, 30.0],
+    "gamma_band_hz": [40.0, 100.0]
+  },
+  "spike_lfp_modulation_changes_pct": {
+    "within_tpt_alpha_beta": -65.6,
+    "within_fef_alpha_beta": -28.6,
+    "within_tpt_gamma": -81.1,
+    "within_fef_gamma": -79.9,
+    "inter_tpt_mua_fef_alpha_beta": -24.8,
+    "inter_fef_mua_tpt_alpha_beta": -31.9,
+    "inter_tpt_mua_fef_gamma": -58.3,
+    "inter_fef_mua_tpt_gamma": -61.3
+  },
+  "delase_stability_targets": {
+    "unconscious_vs_awake_timescale_ratio": 2.0,
+    "areas_destabilized_p_lt_0001": ["PFC", "FEF", "PPC", "STG", "ALL"],
+    "dose_instability_r2": {"nhp1": 0.873, "nhp2": 0.853},
+    "recovery_return_p_lt": 0.001
+  }
+}

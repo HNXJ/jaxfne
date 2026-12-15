@@ -155,7 +155,7 @@ class TestInvalidSpaceBasisRejected:
                     ),
                 )
                 v2 = validate_basis_spec(b2)
-                assert v2["valid"] is True, f"collapsed with all-collapsed axes should be valid"
+                assert v2["valid"] is True, "collapsed with all-collapsed axes should be valid"
             else:
                 # graph doesn't need axis checks
                 assert not any("invalid_space_basis" in i for i in v.get("issues", []))

@@ -156,14 +156,14 @@ def _with_delay_steps(model: jtfne.Model, delay_steps: int) -> jtfne.Model:
     )
 
 
-# 1. All 8 core registered HDP rules: zero-drive bitwise identity and planted break.
+# 1. All 9 core registered HDP rules: zero-drive bitwise identity and planted break.
 
 
 def test_core_registry_matches_expected_rule_counts() -> None:
     live = _core_rule_names()
-    assert len(live) == 8
+    assert len(live) == 9
     assert set(live) == set(CASES)
-    assert len(_WEIGHT_MOVING_RULES) == 7
+    assert len(_WEIGHT_MOVING_RULES) == 8
 
 
 @pytest.mark.parametrize("name", _LIVE_CORE_RULES)

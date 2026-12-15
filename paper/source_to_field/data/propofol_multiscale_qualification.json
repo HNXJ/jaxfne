@@ -1,0 +1,186 @@
+{
+  "provenance": {
+    "pk_model": "quantitative_published_schnider1998",
+    "tc_circuit": "qualitative_mechanistic_ching2010_inspired_80cell_population",
+    "macro_dipole": "phenomenological_neural_mass_proxy",
+    "distinction": "qualitative_phenomenon_reproduction_not_clinical_validation",
+    "population_counts": {
+      "TC": 20,
+      "RE": 20,
+      "PY_2comp": 40,
+      "total_biophysical": 80
+    }
+  },
+  "efficiency": {
+    "cold_compile_plus_run_s": 14.264541618002113,
+    "warm_run_s": 3.424100508040283,
+    "compile_speedup": 4.165923746837135
+  },
+  "convergence": {
+    "grid": {
+      "mac2.0_mic0.2": {
+        "ce_final": 3.536016723351873,
+        "base_alpha_V2": 1.6398144045391341e-21,
+        "prop_alpha_V2": 1.7014212863834314e-18,
+        "alpha_ratio": 1037.569423511444,
+        "peak_alpha_hz": 12.0,
+        "base_py_rate_hz": 138.35,
+        "prop_py_rate_hz": 12.0,
+        "prop_py_rate_cv": 0.0,
+        "parseval_rel_err_eeg": 0.0,
+        "parseval_rel_err_csd": 0.0
+      },
+      "mac2.0_mic0.1": {
+        "ce_final": 3.536016723351873,
+        "base_alpha_V2": 6.28686666171039e-21,
+        "prop_alpha_V2": 1.7224557857117549e-18,
+        "alpha_ratio": 273.9768279486856,
+        "peak_alpha_hz": 12.0,
+        "base_py_rate_hz": 147.6,
+        "prop_py_rate_hz": 12.0,
+        "prop_py_rate_cv": 0.0,
+        "parseval_rel_err_eeg": 0.0,
+        "parseval_rel_err_csd": 0.0
+      },
+      "mac2.0_mic0.05": {
+        "ce_final": 3.536016723351873,
+        "base_alpha_V2": 9.430844693226573e-21,
+        "prop_alpha_V2": 3.9520987617006856e-18,
+        "alpha_ratio": 419.06095267788305,
+        "peak_alpha_hz": 12.0,
+        "base_py_rate_hz": 147.625,
+        "prop_py_rate_hz": 19.975,
+        "prop_py_rate_cv": 0.2080723554818134,
+        "parseval_rel_err_eeg": 1.549057865635592e-16,
+        "parseval_rel_err_csd": 1.635310946371899e-16
+      },
+      "mac2.0_mic0.025": {
+        "ce_final": 3.536016723351873,
+        "base_alpha_V2": 5.863027625338997e-21,
+        "prop_alpha_V2": 2.298296367668632e-18,
+        "alpha_ratio": 391.9982156890734,
+        "peak_alpha_hz": 12.0,
+        "base_py_rate_hz": 148.2,
+        "prop_py_rate_hz": 14.975,
+        "prop_py_rate_cv": 0.3010521746115066,
+        "parseval_rel_err_eeg": 1.6802954195487498e-16,
+        "parseval_rel_err_csd": 0.0
+      },
+      "mac1.0_mic0.2": {
+        "ce_final": 3.5360167233518727,
+        "base_alpha_V2": 1.3207780327532066e-21,
+        "prop_alpha_V2": 1.7198190890093949e-18,
+        "alpha_ratio": 1302.1257519133428,
+        "peak_alpha_hz": 12.0,
+        "base_py_rate_hz": 138.175,
+        "prop_py_rate_hz": 12.0,
+        "prop_py_rate_cv": 0.0,
+        "parseval_rel_err_eeg": 2.8244653012803338e-16,
+        "parseval_rel_err_csd": 1.9531359994639839e-16
+      }
+    },
+    "ce_spread_ug_ml": 4.440892098500626e-16
+  },
+  "dose_response_fixed_ce": [
+    {
+      "infusion_mg_per_s": 0.0,
+      "ce_ug_ml": 0.0,
+      "alpha_power_V2": 1.6398144045391341e-21,
+      "py_rate_hz": 138.35,
+      "py_rate_cv": 0.03181776788703861
+    },
+    {
+      "infusion_mg_per_s": 3.0,
+      "ce_ug_ml": 0.8840041808379683,
+      "alpha_power_V2": 1.5953404056090212e-20,
+      "py_rate_hz": 142.125,
+      "py_rate_cv": 0.005926079341397719
+    },
+    {
+      "infusion_mg_per_s": 6.0,
+      "ce_ug_ml": 1.7680083616759366,
+      "alpha_power_V2": 1.0207183280052033e-20,
+      "py_rate_hz": 133.175,
+      "py_rate_cv": 0.16175475301476433
+    },
+    {
+      "infusion_mg_per_s": 9.0,
+      "ce_ug_ml": 2.6520125425139214,
+      "alpha_power_V2": 4.5383013527825444e-18,
+      "py_rate_hz": 24.8,
+      "py_rate_cv": 0.17833342247980627
+    },
+    {
+      "infusion_mg_per_s": 12.0,
+      "ce_ug_ml": 3.536016723351873,
+      "alpha_power_V2": 1.7014212863834314e-18,
+      "py_rate_hz": 12.0,
+      "py_rate_cv": 0.0
+    }
+  ],
+  "rate_matched_no_it_ih": {
+    "tc_drive_offset_uA_cm2": 45.0,
+    "alpha_power_V2": 8.403064150049021e-21,
+    "py_rate_hz": 89.875,
+    "tc_rate_hz": 65.15
+  },
+  "continuous_induction_16s": {
+    "ce_start_ug_ml": 0.0,
+    "ce_mid_6s_ug_ml": 0.5559757354816642,
+    "ce_final_ug_ml": 2.9883682113159766,
+    "early_alpha_V2": 1.183415858661615e-21,
+    "mid_alpha_V2": 4.430642703333499e-21,
+    "late_alpha_V2": 6.179714099802871e-21,
+    "late_vs_early_alpha_ratio": 5.221929429602053
+  },
+  "scale_interface": {
+    "delay_lag_ms": 10.0,
+    "strict_units_refusal": true,
+    "spike_modes": {
+      "hard": {
+        "alpha_power_V2": 1.7014212863834314e-18,
+        "grad_ec50": 3.47966101937271e+19,
+        "grad_w_fb": 7.172447600966008e+17
+      },
+      "ste": {
+        "alpha_power_V2": 1.7014212863834314e-18,
+        "grad_ec50": 3.4483577448566297e+19,
+        "grad_w_fb": 7.097815004582264e+17
+      },
+      "smooth": {
+        "alpha_power_V2": 1.9520849944643013e-18,
+        "grad_ec50": 8.883468944723302e+20,
+        "grad_w_fb": 4.006607385373417e+19
+      }
+    }
+  },
+  "gradients_float64": {
+    "short_horizon_80ms": {
+      "ad_ec50": 2.8137465964204184e-18,
+      "fd_ec50": 2.8137447144581443e-18,
+      "rel_err_ec50": 6.688461339400606e-07,
+      "ad_pd_gain": -7.441154326793295e-18,
+      "fd_pd_gain": -7.44111947769152e-18,
+      "rel_err_pd_gain": 4.683314369362936e-06,
+      "ad_w_fb": 7.49458484786028e-20,
+      "fd_w_fb": 7.494585386818745e-20,
+      "rel_err_w_fb": 7.191304615261202e-08
+    },
+    "long_horizon_2000ms_surrogate_regime": {
+      "ad_ec50_ste": 3.4483577448566297e+19,
+      "fd_ec50": -1.908568166667493e-15,
+      "ad_w_fb_ste": 7.097815004582264e+17,
+      "fd_w_fb": -1.9438783904461957e-14,
+      "note": "Unregularized reverse-mode AD through 10,000 spiking steps diverges exponentially (~1e+20); short-horizon smooth AD (80 ms) matches central FD to <5e-6."
+    }
+  },
+  "observation_units": {
+    "py_pop_max_i_axial_nA": 137.4411373183759,
+    "py_dipole_dz_m": 0.001,
+    "py_pop_max_eeg_uV": 0.09620750055064946,
+    "column_area_m2": 1e-06,
+    "csd_units": "A/m^3 -> V (exact 1D SI Neumann Poisson)",
+    "kirchhoff_max_net_current_nA": 0.0,
+    "csd_source_compat_error": 0.0
+  }
+}

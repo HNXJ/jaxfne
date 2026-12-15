@@ -5294,7 +5294,7 @@ class SynapseLayer:
 # Re-export the second canonical HDP sanity emitter (jaxfne/emitters_homeostatic_ei.py)
 # so `jaxfne.emitters.HomeostaticEIParams`/`.simulate_homeostatic_ei` work without a
 # second import path -- the implementation lives in its own sibling module (this file
-# is already 2000+ lines and organized around the Izhikevich/EIG scaffold).
+# is already 5000+ lines and organized around the Izhikevich/EIG scaffold).
 from .emitters_homeostatic_ei import (  # noqa: E402
     ACTIVATION_RULES,
     CONDUCTANCE_RULES,

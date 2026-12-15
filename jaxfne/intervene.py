@@ -1,4 +1,4 @@
-"""0.5.3 item 6: causal intervention grammar (one declarative object).
+"""Causal intervention grammar (one declarative object).
 
 An :class:`Intervention` records three things together:
 

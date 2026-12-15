@@ -9,7 +9,7 @@ Each line has its todo row, named in the line.
 
 - O-FIG05 equivalence-gate fig05 frozen PNG stale after disclosed noise-stream change (865e74bb, 2026-09-24); CI Linux informational; G-0 arXiv proceeds under Linux-CI qualification (2026-12-06 D-G0-2) while darwin re-freeze remains open | agent; blocked on Mac access | since 2026-11-15 | closes when `tests/test_equivalence_gate_v20260815.py` passes on darwin after re-freeze (T-FIG05, T-MAC)
 
-## Pre-0.5.14 & ArXiv Preprint (owner decisions)
+## Release & Preprint (owner decisions)
 
-- O-ARXIV arXiv preprint upload approval for `paper/source_to_field/main.pdf` + `supplement.pdf` (*From Sources to Fields*, qualified at `36bfe571`; `artifacts/release/v0_5_14_owner_decision_packet.md` D2) | Hamm | since 2026-12-10 | closes when Hamm approves or uploads to arXiv
-- O-V0514 release/tag `v0.5.14`, `main` push, and PyPI/gh-pages publication (qualified at `36bfe571`; `artifacts/release/v0_5_14_owner_decision_packet.md` D1) | Hamm | since 2026-12-06 | closes when Hamm gives explicit per-SHA release authorization
+- O-V0515 `v0.5.15` Stage B release authorization (tag `v0.5.15`, `main` promotion, PyPI publish; qualified on `dev`, decision packet `artifacts/release/v0_5_15_owner_decision_packet.md`) | Hamm | since 2026-12-11 | closes when Hamm authorizes Stage B SHA and release completes
+- O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv

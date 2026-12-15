@@ -301,7 +301,8 @@ class TestBuilderFunctions:
         # Real laminar layers preserved (not collapsed to "uniform_3d").
         assert set(by_layer) == set(jtfne.DEFAULT_LAYERS)
         # E-fraction rises with depth: L1 superficial < L6 deep.
-        l1 = by_layer["L1"]; l6 = by_layer["L6"]
+        l1 = by_layer["L1"]
+        l6 = by_layer["L6"]
         e_l1 = l1["E"] / sum(l1.values())
         e_l6 = l6["E"] / sum(l6.values())
         assert e_l1 < 0.6 < e_l6

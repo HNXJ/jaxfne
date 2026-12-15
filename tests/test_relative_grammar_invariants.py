@@ -232,7 +232,8 @@ class TestHdpOffNullConsistency:
         m = jtfne.construct(cfg)
         edges = m.params["edge_list"]
         w0 = np.asarray(edges.weight).copy()
-        w_mod = w0.copy(); w_mod[0] = 0.0
+        w_mod = w0.copy()
+        w_mod[0] = 0.0
         ne = replace(edges, weight=jnp.asarray(w_mod, dtype=jnp.float32))
         object.__setattr__(m, "params", {**m.params, "edge_list": ne})
 

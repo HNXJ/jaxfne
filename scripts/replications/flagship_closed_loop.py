@@ -50,7 +50,7 @@ from jaxfne.hdp_rules_ephaptic import (  # noqa: E402
 
 PARAM_NAMES = ("I_drive", "sigma_0", "r_sigma", "g_c", "alpha")
 THETA_TRUE = np.array([120.0, 0.30, 2.0, 15.0, 0.032], dtype=np.float64)
-THETA_INIT = np.array([180.0, 0.30, 2.7, 9.75, 0.016], dtype=np.float64)
+THETA_INIT = np.array([180.0, 0.45, 2.7, 9.75, 0.016], dtype=np.float64)
 
 N_NEURONS = 16
 N_STEPS = 200

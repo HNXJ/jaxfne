@@ -984,10 +984,11 @@ def test_h0_offset_shifts_even_default_zero_H():
 
 def test_thetax_stochastic_seeded_reproducible_and_bounded():
     tensor = _two_area_two_layer_tensor(n=10)
-    make = lambda k: AugmentationSpec(
-        transforms=[ThetaX(g_factor=1.0, g_jitter=0.2, tau_factor=1.0, tau_jitter=0.1)],
-        k_v=k,
-    )
+    def make(k):
+        return AugmentationSpec(
+            transforms=[ThetaX(g_factor=1.0, g_jitter=0.2, tau_factor=1.0, tau_jitter=0.1)],
+            k_v=k,
+        )
     out_a, rec_a = augment(tensor, make(11))
     out_b, _ = augment(tensor, make(11))
     assert out_a.to_dict() == out_b.to_dict()  # same k_v: bit-identical
@@ -1018,15 +1019,16 @@ def test_thetax_stochastic_seeded_reproducible_and_bounded():
 
 def test_thetac_stochastic_seeded_reproducible_and_bounded():
     tensor = _delayed_tensor()
-    make = lambda k: AugmentationSpec(
-        transforms=[
-            ThetaC(
-                delay_factor=1.0, delay_jitter=0.2,
-                probability_factor=1.0, probability_jitter=0.1,
-            )
-        ],
-        k_v=k,
-    )
+    def make(k):
+        return AugmentationSpec(
+            transforms=[
+                ThetaC(
+                    delay_factor=1.0, delay_jitter=0.2,
+                    probability_factor=1.0, probability_jitter=0.1,
+                )
+            ],
+            k_v=k,
+        )
     out_a, rec_a = augment(tensor, make(11))
     out_b, _ = augment(tensor, make(11))
     assert out_a.to_dict() == out_b.to_dict()  # same k_v: bit-identical
@@ -1058,9 +1060,10 @@ def test_h0_stochastic_seeded_reproducible_and_bounded():
     tensor.areas[0].inter_connections[0].plastic.H = 0.0
     tensor.areas[0].inter_connections[1].plastic.H = -0.2
     olds = _h_of(tensor)
-    make = lambda k: AugmentationSpec(
-        transforms=[H0(offset=0.5, jitter=0.1)], k_v=k
-    )
+    def make(k):
+        return AugmentationSpec(
+            transforms=[H0(offset=0.5, jitter=0.1)], k_v=k
+        )
     out_a, rec_a = augment(tensor, make(11))
     out_b, _ = augment(tensor, make(11))
     assert out_a.to_dict() == out_b.to_dict()  # same k_v: bit-identical

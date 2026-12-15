@@ -203,10 +203,11 @@ def test_declared_drive_is_the_executed_drive(emitter):
 def test_geometry_change_moves_dynamics_only_through_delays(emitter):
     """A -> A' (a pose translation) changes the dynamics through the delay term."""
     def tensor(offset):
-        mk = lambda name, dx: nt.Area(
-            name=name, layers=[nt.Layer(
-                name="L4", n_neurons=4, neuron_types=[_nt("E")])],
-            pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
+        def mk(name, dx):
+            return nt.Area(
+                    name=name, layers=[nt.Layer(
+                        name="L4", n_neurons=4, neuron_types=[_nt("E")])],
+                    pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
         conn = nt.AreaConnection(
             source_area="V1", source_layer="L4", source_neuron_type="E",
             target_area="V4", target_layer="L4", target_neuron_type="E",
@@ -461,10 +462,11 @@ def test_geometry_change_changes_the_trajectory(emitter):
     does, so V4's membrane trajectory differs; V1's does not.
     """
     def tensor(offset):
-        mk = lambda name, dx: nt.Area(
-            name=name, layers=[nt.Layer(
-                name="L4", n_neurons=4, neuron_types=[_nt("E")])],
-            pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
+        def mk(name, dx):
+            return nt.Area(
+                    name=name, layers=[nt.Layer(
+                        name="L4", n_neurons=4, neuron_types=[_nt("E")])],
+                    pose=nt.Pose3D(translation=(dx, 0.0, 0.0)))
         conn = nt.AreaConnection(
             source_area="V1", source_layer="L4", source_neuron_type="E",
             target_area="V4", target_layer="L4", target_neuron_type="E",

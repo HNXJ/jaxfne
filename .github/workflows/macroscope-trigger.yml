@@ -2,8 +2,7 @@ name: Trigger Macroscope Review
 
 # Macroscope (macroscope-app) reviews a PR when someone comments
 # "@macroscope-app review" on it. This workflow posts that comment
-# automatically on every PR so review is requested without a manual step.
-# See AGENTS.md "PR review" section for the rubric Macroscope is expected to apply.
+# automatically on PRs targeting main so review is requested without a manual step.
 
 on:
   pull_request:

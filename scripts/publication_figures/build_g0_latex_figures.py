@@ -294,7 +294,9 @@ def build_fig3() -> Path:
 
     # A: Classical & Leakage Reduction
     ax = axes[0, 0]
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
     ax.set_title("A. Neutral Coupling & Feedback-Disabled Reduction", loc="left")
     _box(ax, 0.04, 0.56, 0.38, 0.30, r"Coupled System $\mathcal{M}_\theta$", r"State $(X_t, H_t, w_t)$", fc=LIGHT_BLUE, ec=BLUE)
     _box(ax, 0.58, 0.56, 0.38, 0.30, r"Classical Trajectory", r"$X^{\mathrm{classical}}$ (CPU bit-exact)", fc=LIGHT_GREEN, ec=GREEN)
@@ -306,7 +308,9 @@ def build_fig3() -> Path:
 
     # B: Delay Ring Collapse & Segmented Continuation
     ax = axes[0, 1]
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
     ax.set_title(r"B. Delay Ring Collapse ($\tau=0$) & Continuation", loc="left")
     _box(ax, 0.04, 0.56, 0.28, 0.30, r"Segment 1", r"$t \in [0, T]$", fc=LIGHT_BLUE, ec=BLUE)
     _box(ax, 0.38, 0.56, 0.24, 0.30, r"Full Carry $h_T$", r"$(X_T, H_T, w_T, \mathrm{ring}_T)$", fc=LIGHT_ORANGE, ec=ORANGE, title_size=7.6, body_size=6.3)
@@ -319,7 +323,9 @@ def build_fig3() -> Path:
 
     # C: Observation Purity
     ax = axes[1, 0]
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
     ax.set_title("C. Observation Purity & Parallel Probes", loc="left")
     _box(ax, 0.04, 0.36, 0.36, 0.44, r"Upstream $\mathcal{M}_\theta$", r"Frozen $(X, H, Q)$", fc=LIGHT_BLUE, ec=BLUE)
     _box(ax, 0.58, 0.58, 0.38, 0.26, r"Probe $\mathcal{P}_1$ (Shallow)", r"$Y_1 = \mathcal{P}_1(\mathcal{F}(X,H,Q))$", fc=LIGHT_TEAL, ec=TEAL, title_size=7.6, body_size=6.5)
@@ -330,7 +336,9 @@ def build_fig3() -> Path:
 
     # D: Conservation Split & Barrier vs Clamp
     ax = axes[1, 1]
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
     ax.set_title("D. Conservation Split & Barrier vs. Euler Clamp", loc="left")
     _box(ax, 0.04, 0.54, 0.92, 0.34, "Prop. 4: Electromagnetic Conservation Split",
          r"Compartmental cable kernel: $\mathbf{1}^\top i_m = 0$ exact" + "\n" +
@@ -373,7 +381,9 @@ def build_fig4() -> Path:
 
     # A: Two-area causal perturbation architecture
     ax = fig.add_subplot(gs[0, 0])
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
     ax.set_title("A. Two-Area Causal Perturbation Architecture", loc="left")
     _box(ax, 0.03, 0.42, 0.38, 0.46, "Area A2 (Perturbed)", "Owner pop. (H_K written)\nNon-owner pop. (same area)", fc=LIGHT_ORANGE, ec=ORANGE, title_size=7.8, body_size=6.7)
     _box(ax, 0.56, 0.42, 0.40, 0.46, "Area A1 (Downstream)", "Feedback target pop.\nReceives delayed A2->A1", fc=LIGHT_BLUE, ec=BLUE, title_size=7.8, body_size=6.7)
@@ -436,7 +446,9 @@ def build_fig5() -> Path:
 
     # A: 4-class + L1 Column Architecture (Hagen 2016 bounds um)
     ax = fig.add_subplot(gs[0, 0])
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
     ax.set_title("A. 4-Class+L1 Column & Apical Dipole Placement", loc="left")
     l_specs = [
         ("L1 (0–81.6 um): VIP (i1H)", 0.84, 0.94, "#f3e5f5"),
@@ -646,7 +658,8 @@ def build_fig7() -> Path:
     ax.plot([r["n"] for r in adex_cpu], [r["warm_exec_s"] for r in adex_cpu], "s--", color=ORANGE, label="Warm exec (CPU, 50 ms)")
     ax.plot([r["n"] for r in adex_cuda], [r["warm_exec_s"] for r in adex_cuda], "^-", color=BLUE, label="Warm exec (CUDA baseline)")
     ax.scatter([r20k["n"], r66k["n"]], [r20k["warm_exec_s"], r66k["warm_exec_s"]], marker="*", s=95, color=GREEN, zorder=5, label="Driven CUDA (optimized)")
-    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
     ax.set_xlabel("Network Size N (neurons)")
     ax.set_ylabel("Wall Time (s)")
     ax.set_title("A. Sparse Edge-List Wall-Time Scaling", loc="left")
@@ -655,7 +668,8 @@ def build_fig7() -> Path:
     ax = axes[1]
     gpu_vals = [float(r20k["gpu_mem_used_mb"]), float(r66k["gpu_mem_used_mb"])]
     rss_vals = [float(r20k["peak_rss_mb"]), float(r66k["peak_rss_mb"])]
-    x = np.arange(2); w = 0.34
+    x = np.arange(2)
+    w = 0.34
     b1 = ax.bar(x - w / 2, gpu_vals, width=w, color=BLUE, label="GPU VRAM (MiB)")
     b2 = ax.bar(x + w / 2, rss_vals, width=w, color=TEAL, label="Peak Host RSS (MiB)")
     ax.set_xticks(x, [
@@ -721,7 +735,9 @@ def build_figS1() -> Path:
 
     # C: C3 Ring + E2-PING Null Summary
     ax = axes[2]
-    ax.axis("off"); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+    ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
     ax.set_title("C. C3 Ring & E2-PING Confirmatory Nulls", loc="left")
     c3_nw = sum(int(c["N_NW"]) for c in c3["per_condition"])
     c3_tot = sum(int(c["N_total"]) for c in c3["per_condition"])
