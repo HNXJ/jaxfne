@@ -763,7 +763,7 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
             if sub_names is None:
                 sub_names = getattr(submod, "__all__", ())
             for name in sorted(sub_names):
-                if name.startswith("_") or name in _EXCLUDED_ADVANCED_SYMBOLS or name in seen:
+                if name.startswith("_") or name in _EXCLUDED_ADVANCED_SYMBOLS or name in _EXPERIMENTAL_INTERNAL or name in seen:
                     continue
                 obj = getattr(submod, name, None)
                 if obj is None or not _is_jaxfne_owned(obj):

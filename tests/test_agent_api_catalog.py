@@ -167,11 +167,12 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
 
 def test_capability_catalog_excludes_internal_and_deprecated_helpers():
     """Capability discovery never advertises private, deprecated, or internal tutorial helpers."""
-    from jaxfne.public_surface import PUBLIC_EXPORTS, capability_catalog
+    from jaxfne.public_surface import PUBLIC_EXPORTS, _EXPERIMENTAL_INTERNAL, capability_catalog
 
     cat = capability_catalog(include_advanced=True)
     names = {r["name"] for r in cat}
     assert all(not n.startswith("_") for n in names), [n for n in names if n.startswith("_")]
+    assert names.isdisjoint(_EXPERIMENTAL_INTERNAL), sorted(names & _EXPERIMENTAL_INTERNAL)
     forbidden = {
         "_make_field_solution_report",
         "save_png",
