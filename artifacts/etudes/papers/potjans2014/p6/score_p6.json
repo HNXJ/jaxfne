@@ -1,7 +1,7 @@
 {
   "paper": "potjans2014",
   "stage": "P6",
-  "git_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+  "git_sha": "a401981320df86f346fd7a02f73d9ba29629e7d2",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -11,14 +11,14 @@
   "n_neurons": 800,
   "duration_s": 1.0,
   "dt_ms": 0.1,
-  "elapsed_s": 167.81,
+  "elapsed_s": 169.25,
   "criteria": {
     "POT-P6-API": {
       "pass": true
     },
     "POT-P3-PRESERVED": {
       "pass": false,
-      "note": "Compact n=800 1s P6 API check; full-scale P3 v2 (7717 cells, 10s) remains off on R-L23E, R-L5E, O-IE L5, CV L6E/L6PV"
+      "note": "Compact n=800 1s P6 API check; 0.1-scale P3 v2 (7717 cells, 10s) remains off on R-L23E, R-L5E, O-IE L5, CV L6E/L6PV"
     }
   },
   "seed_rows": [

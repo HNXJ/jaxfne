@@ -1,7 +1,7 @@
 {
   "paper": "gsdr2026",
   "stage": "P6",
-  "git_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
+  "git_sha": "a401981320df86f346fd7a02f73d9ba29629e7d2",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -11,7 +11,7 @@
   "n_neurons": 50,
   "t_max_ms": 1500.0,
   "dt_ms": 0.1,
-  "elapsed_s": 1.97,
+  "elapsed_s": 2.16,
   "criteria": {
     "GSDR-P6-API": {
       "pass": true
@@ -24,14 +24,22 @@
   "seed_rows": [
     {
       "seed": 100,
+      "driven": false,
+      "spikes_total": 45,
+      "spikes_500_1000": 0,
       "mean_rate_hz": 0.6,
-      "kappa_500_1000": 0.0,
+      "kappa_500_1000": null,
+      "kappa_status": "undriven_zero_spikes_in_500_1000_ms",
       "finite": true
     },
     {
       "seed": 101,
+      "driven": false,
+      "spikes_total": 45,
+      "spikes_500_1000": 0,
       "mean_rate_hz": 0.6,
-      "kappa_500_1000": 0.0,
+      "kappa_500_1000": null,
+      "kappa_status": "undriven_zero_spikes_in_500_1000_ms",
       "finite": true
     }
   ],

@@ -1,7 +1,7 @@
 {
   "paper": "destexhe2009",
   "stage": "P6",
-  "git_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+  "git_sha": "a401981320df86f346fd7a02f73d9ba29629e7d2",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -13,7 +13,7 @@
   "dt_ms": 0.1,
   "rs_depol_spikes": 8,
   "fs_depol_spikes": 40,
-  "elapsed_s": 1.96,
+  "elapsed_s": 1.98,
   "criteria": {
     "DES-P6-API": {
       "pass": true
