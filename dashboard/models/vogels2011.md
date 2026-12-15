@@ -27,4 +27,4 @@ code licence unknown).
 
 P1: source record only, no scored run. Next per rule B8: pilot, then signature, then fresh seeds.
 
-**P3 & v0.5.16 P6 qualification:** Full-scale `P3 v4` (`N=10,000, 150 s`) settled at `4.126 Hz` vs `3.0 Hz` (`off (R-E)` preserved in `artifacts/etudes/papers/vogels2011/RESULT_P3.md`). Compact `P6` public-API qualification (`N=500, 5 s`, fresh seeds `100, 101`) confirms `jaxfne.construct` + `model.simulate` + registered `istdp_vogels2011` execute cleanly while preserving `off (R-E)` (`artifacts/etudes/papers/vogels2011/p6/RESULT_P6.md`).
+**P3 & v0.5.16 P6 qualification:** Full-scale `P3 v4` (`N=10,000, 150 s`) settled at `4.126 Hz` vs `3.0 Hz` (`off (R-E)` preserved in `artifacts/etudes/papers/vogels2011/RESULT_P3.md`). Compact `P6` public-API qualification (`N=500, 5 s`, fresh seeds `100, 101`) confirms `jaxfne.construct` + `model.simulate` + registered `istdp_vogels2011` execute cleanly while preserving `off (R-E)` (`artifacts/etudes/papers/vogels2011/p6/RESULT_P6.md`). Interactive notebook: [vogels-2011](../notebooks/vogels-2011.html).

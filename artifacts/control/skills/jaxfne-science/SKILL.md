@@ -19,6 +19,8 @@ SCIENCE work: scientific simulation, falsification, HDP/TFNE analysis, Etudes, a
 - Failed prospective runs are preserved (never tuned after observing validation).
 - No biological mechanism inferred beyond implemented model; proxy quantities have explicit status.
 - RBS: H is finite-dimensional relative state; H != homeostasis.
+- Layer flow: backend receipts (`score_p6.json`, `manifest.json`) -> midend ledgers/skills (`LEDGER.md`, `RESULT_P6.md`) -> frontend docs/dashboard (`docs/`, `dashboard/models/*.md`, `dashboard/notebooks/*.html`); never leak internal machinery into researcher-facing prose.
+- Every script under `artifacts/` or `scripts/` importing `jaxfne` must insert `Path(__file__).resolve().parents[N]` into `sys.path` first and assert `"site-packages" not in jaxfne.__file__` (`P-025`).
 - Claim-conditioned verification: plan evidence from the scientific claim
   (V=V(claim)) — a "runs" claim needs execution, a rate claim needs signal
   analysis plus numerical adequacy, a plasticity claim needs an intervention
@@ -28,7 +30,7 @@ SCIENCE work: scientific simulation, falsification, HDP/TFNE analysis, Etudes, a
 1. Declare protocol and falsification criteria before run.
 2. Use smallest model capable of falsifying the claim; reuse package-native operators.
 3. Verify metric definitions on simple known data before interpreting results.
-4. Run prospective simulation and record raw + interpretation receipts.
+4. Run prospective simulation, record raw + interpretation receipts, and export per-paper replicator notebooks via `scripts/export_dashboard_notebook.py`.
 
 ## STOP
 - Missing control/null; ambiguous metric definition; unrecorded prospective run.

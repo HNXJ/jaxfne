@@ -1,0 +1,41 @@
+{
+  "paper": "destexhe2009",
+  "stage": "P6",
+  "git_sha": "a401981320df86f346fd7a02f73d9ba29629e7d2",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "n_neurons": 200,
+  "duration_ms": 200.0,
+  "dt_ms": 0.1,
+  "rs_depol_spikes": 8,
+  "fs_depol_spikes": 40,
+  "elapsed_s": 1.98,
+  "criteria": {
+    "DES-P6-API": {
+      "pass": true
+    },
+    "DES-P3-PRESERVED": {
+      "pass": false,
+      "note": "Full-scale P3 v3 (N=2000, 10s continuous) remains FAIL (0/5 seeds close E1-E3; Fig. 6A control holds)"
+    }
+  },
+  "seed_rows": [
+    {
+      "seed": 100,
+      "n_spikes": 8822,
+      "mean_rate_hz": 220.55,
+      "finite": true
+    },
+    {
+      "seed": 101,
+      "n_spikes": 8526,
+      "mean_rate_hz": 213.15,
+      "finite": true
+    }
+  ],
+  "verdict": "FAIL"
+}

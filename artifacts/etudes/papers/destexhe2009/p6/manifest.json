@@ -1,0 +1,10 @@
+{
+  "git_sha": "a401981320df86f346fd7a02f73d9ba29629e7d2",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "regime": "destexhe2009_p6_public_api_fresh_seeds"
+}
