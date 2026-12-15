@@ -62,7 +62,7 @@ ship an autonomous research agent. Downstream scientific applications (such as
 
 JaxFNE separates its public modeling interface from its internal verification and archival provenance layers so researchers interact with a clean, consistent toolbox:
 
-- **Public modeling and observation surface:** The `jaxfne` Python API (`Configuration`, `construct`, `simulate`, `Model`, `Signals`), tutorials, reference documentation, and the interactive replication dashboard (including per-paper executable notebooks).
+- **Public modeling and observation surface:** The `jaxfne` Python API (`Configuration`, `construct`, `simulate`, `Model`, `Signals`), tutorials, reference documentation, and the interactive replication dashboard (including per-paper notebooks).
 - **Discovery and verification contracts:** Runtime capability discovery (`jaxfne.public_surface.capability_catalog_diagnostics()`), the `jaxfne.agent` experiment workflow (`realize`, `simulate`, `inspect`, `compare`, `observe`, `verify`), and structural epistemic-level enforcement (`RELATIVE_PROXY`, `REDUCED_PHYSICAL`, `CALIBRATED`).
 - **Provenance and archival receipts:** Frozen preregistrations, scored manifests, and hash-pinned replication records retained for reproducibility audits without cluttering researcher-facing APIs.
 

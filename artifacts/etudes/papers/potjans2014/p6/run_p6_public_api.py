@@ -2,8 +2,9 @@
 
 Runs compact public-API qualification (``n=800``, ``T_s=1.0 s``, fresh seeds
 ``100, 101``) via ``jaxfne.construct`` + ``model.simulate`` and computes
-``p3v2_estimands``, while preserving the full-scale ``P3 v2`` ``off`` verdict
-(``R-L23E``, ``R-L5E``, ``O-IE`` layer 5, ``CV`` L6E/L6PV off in ``RESULT_P3.md``).
+``p3v2_estimands``, while preserving the ``0.1-scale`` ``P3 v2`` ``off`` verdict
+(``7,717`` cells vs ~77k full model; ``R-L23E``, ``R-L5E``, ``O-IE`` layer 5,
+``CV`` L6E/L6PV off in ``RESULT_P3.md``).
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), n: int = 800, t_s: float = 1.
         "POT-P6-API": {"pass": all(r["finite"] for r in seed_rows)},
         "POT-P3-PRESERVED": {
             "pass": False,
-            "note": "Compact n=800 1s P6 API check; full-scale P3 v2 (7717 cells, 10s) remains off on R-L23E, R-L5E, O-IE L5, CV L6E/L6PV",
+            "note": "Compact n=800 1s P6 API check; 0.1-scale P3 v2 (7717 cells, 10s) remains off on R-L23E, R-L5E, O-IE L5, CV L6E/L6PV",
         },
     }
     score_payload = {

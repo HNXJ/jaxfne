@@ -1,9 +1,10 @@
 """P6 public-API qualification for GSDR (2026) Fig. 6 50-neuron HH circuit.
 
-Executes the CPU-qualified ``J.construct`` + ``simulate_hh`` path via
-``run_gsdr.run_trial`` on fresh seeds ``(100, 101)`` (honoring the CPU-only
-device-scope boundary), while preserving the ``P3`` fit ``FAIL`` verdict
-(``0/5`` seeds pass ``G2``/``G3`` in ``RESULT_P3_fit.md``).
+Constructs and simulates the 50-cell HH network directly through the canonical
+public API (``run_gsdr.build_spec`` -> ``jaxfne.construct`` -> ``model.simulate``)
+on CPU (`JAX_PLATFORMS=cpu`, ``1500 ms``, ``dt=0.1 ms``, fresh seeds ``100, 101``),
+computes ``kappa_500_1000`` over ``[500, 1000] ms``, and preserves the ``P3``
+fit ``FAIL`` verdict (``0/5`` seeds pass ``G2``/``G3`` in ``RESULT_P3_fit.md``).
 """
 
 from __future__ import annotations
@@ -40,52 +41,41 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
-def run_p6(*, seeds: tuple[int, ...] = (100, 101), stim_amp: float = 0.6, t_max_ms: float = 500.0) -> dict:
+def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_max_ms: float = 1500.0) -> dict:
     t0 = time.perf_counter()
     sha = _git_sha()
     backend = jax.default_backend()
 
-    # Confirm canonical J.construct + model.simulate HH public-API smoke alongside run_trial
-    cfg = (
-        J.configuration()
-        .network(name="gsdr-p6-smoke", n=10, cell_types={"E": 0.8, "Ig": 0.2})
-        .emitter(family="hh")
-        .mechanisms(name="ampa", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
-        .connections(
-            name="e_e",
-            source={"cell_type": "E"},
-            target={"cell_type": "E"},
-            probability=0.5,
-            weight=0.1,
-            mechanism="ampa",
-        )
-        .connectivity(edge_seed=1)
-    )
-    smoke_model = J.construct(cfg)
-    smoke_sig = smoke_model.simulate(J.Simulation(duration_ms=20.0, dt_ms=0.1))
-    assert bool(np.isfinite(np.asarray(smoke_sig.V_m)).all())
-
     seed_rows = []
+    realized_dtype = "float32"
+    i0 = int(round(500.0 / rg.DT_MS))
+    i1 = int(round(1000.0 / rg.DT_MS))
+
     for seed in seeds:
-        result, _ = rg.run_trial(
-            stim_amp,
-            g_seed=int(seed),
-            ou_seed=int(seed),
-            local_seed=int(seed),
-            edge_seed=int(seed),
-            t_max_ms=float(t_max_ms),
+        cfg, _ = rg.build_spec(local_seed=int(seed), edge_seed=int(seed))
+        model = J.construct(cfg)
+        sig = model.simulate(J.Simulation(duration_ms=float(t_max_ms), dt_ms=rg.DT_MS))
+        v_m = np.asarray(sig.V_m)
+        realized_dtype = str(v_m.dtype)
+        onsets = np.asarray(sig.spikes, dtype=bool)
+        if onsets.shape != v_m.shape:
+            onsets = rg.detect_spikes(v_m)
+        mean_rate_hz = float(onsets.sum() / (v_m.shape[1] * (float(t_max_ms) / 1000.0)))
+        kappa_500_1000 = float(rg.kappa_of_onsets(onsets[i0:i1], dt_ms=rg.DT_MS))
+        is_finite = bool(
+            np.isfinite(v_m).all() and np.isfinite(mean_rate_hz) and np.isfinite(kappa_500_1000)
         )
         seed_rows.append(
             {
                 "seed": int(seed),
-                "mean_rate_hz": float(result.get("mean_rate_hz", float("nan"))),
-                "kappa": float(result.get("kappa_500_1000", result.get("kappa", float("nan")))),
-                "finite": True,
+                "mean_rate_hz": mean_rate_hz,
+                "kappa_500_1000": kappa_500_1000,
+                "finite": is_finite,
             }
         )
 
     criteria = {
-        "GSDR-P6-API": {"pass": all(r["finite"] for r in seed_rows)},
+        "GSDR-P6-API": {"pass": bool(seed_rows and all(r["finite"] for r in seed_rows))},
         "GSDR-P3-PRESERVED": {
             "pass": False,
             "note": "P3 fit (RESULT_P3_fit.md, 5 seeds) remains FAIL: G2 (kappa~0.595 > 0.1) and G3 (69.4 Hz > 50 Hz) fail 0/5; G1 loss falls 5/5. CPU-qualified only.",
@@ -96,10 +86,11 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), stim_amp: float = 0.6, t_max_
         "stage": "P6",
         "git_sha": sha,
         "backend": backend,
-        "dtype": "float32",
+        "dtype": realized_dtype,
         "seeds": list(seeds),
-        "stim_amp": stim_amp,
+        "n_neurons": rg.N_CELLS,
         "t_max_ms": t_max_ms,
+        "dt_ms": rg.DT_MS,
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "criteria": criteria,
         "seed_rows": seed_rows,
@@ -108,7 +99,7 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), stim_amp: float = 0.6, t_max_
     manifest_payload = {
         "git_sha": sha,
         "backend": backend,
-        "dtype": "float32",
+        "dtype": realized_dtype,
         "seeds": list(seeds),
         "regime": "gsdr2026_p6_cpu_public_api_fresh_seeds",
     }
@@ -119,4 +110,4 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), stim_amp: float = 0.6, t_max_
 
 if __name__ == "__main__":
     res = run_p6()
-    print(json.dumps({"verdict": res["verdict"], "elapsed_s": res["elapsed_s"], "criteria": res["criteria"]}, indent=2))
+    print(json.dumps({"verdict": res["verdict"], "elapsed_s": res["elapsed_s"], "seed_rows": res["seed_rows"]}, indent=2))

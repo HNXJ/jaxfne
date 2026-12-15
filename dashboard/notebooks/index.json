@@ -6,8 +6,8 @@
    "paper": "Brunel (2000) J Comput Neurosci 8:183-208",
    "html": "brunel-2000.html",
    "panels": 1,
-   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
-   "data": "P3 v4 (dt=0.1 ms, 9/9 PASS) vs P6 public API (dt=0.5 ms, 8/9 PASS, BRU-E2=200 Hz)"
+   "build_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
+   "data": "dt=0.1 ms (9/9 PASS) vs dt=0.5 ms public API (8/9 PASS, BRU-E2=200 Hz)"
   },
   {
    "slug": "caminos-cellrep",
@@ -33,8 +33,8 @@
    "paper": "Destexhe (2009) J Comput Neurosci 27:493-506",
    "html": "destexhe-2009.html",
    "panels": 1,
-   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
-   "data": "P3 v3 FAIL (0/5 E1-E3; Fig. 6A holds) preserved; DES-P6-API PASS (N=200, seeds 100-101)"
+   "build_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
+   "data": "N=2000 FAIL preserved; DES-P6-API api-qualified (N=200 near-saturated ~217 Hz)"
   },
   {
    "slug": "gsdr-2026",
@@ -42,8 +42,8 @@
    "paper": "Nejat, Sherfey & Bastos (2026) PLOS One",
    "html": "gsdr-2026.html",
    "panels": 1,
-   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
-   "data": "P3 fit FAIL (G2/G3 0/5) preserved; GSDR-P6-API PASS on CPU (seeds 100-101)"
+   "build_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
+   "data": "P3 fit FAIL preserved; GSDR-P6-API api-qualified on CPU (N=50, 1500 ms, [500,1000] ms kappa)"
   },
   {
    "slug": "jansen-rit-1995",
@@ -51,7 +51,7 @@
    "paper": "Jansen & Rit (1995) Biol Cybern 73(4):357-366",
    "html": "jansen-rit-1995.html",
    "panels": 1,
-   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "build_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
    "data": "C=[68,128,135,270,675,1350], JR-E1..E4 PASS (seeds 100-101), honest JR-P6-API-CONFIG gap"
   },
   {
@@ -69,8 +69,8 @@
    "paper": "Potjans & Diesmann (2014) Cereb Cortex 24(3):785-806",
    "html": "potjans-2014.html",
    "panels": 1,
-   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
-   "data": "P3 v2 off preserved; POT-P6-API PASS (n=800, 1.0s, seeds 100-101)"
+   "build_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
+   "data": "0.1-scale off preserved; POT-P6-API api-qualified (n=800, 1.0s, O-ORD fails)"
   },
   {
    "slug": "propofol-macaque-multiscale",
@@ -105,8 +105,8 @@
    "paper": "Vogels et al. (2011) Science 334(6062):1569-1573",
    "html": "vogels-2011.html",
    "panels": 1,
-   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
-   "data": "P3 v4 off (R-E: 4.13 vs 3.0 Hz) preserved; VOG-P6-API PASS (N=500, 5s, seeds 100-101)"
+   "build_sha": "a8e890fcc1cb85a743936711b939eefa9c137852",
+   "data": "off (R-E: 4.13 vs 3.0 Hz) preserved; VOG-P6-API api-qualified (N=500, 5s, seeds 100-101)"
   },
   {
    "slug": "wacongne-2012",

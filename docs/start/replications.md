@@ -2,7 +2,7 @@
 
 Published models rerun with jaxfne. Each paper has a page on the
 [replication dashboard](https://hnxj.github.io/jaxfne/dashboard/) with its question, preregistration, criteria,
-verdicts and figures, and exported replicator notebooks on the dashboard's Notebooks tab (`13` interactive HTML notebooks). Stages P0–P7 run from selection to insight; a replication counts
+verdicts and figures, and exported notebooks on the dashboard's Notebooks tab. Stages P0–P7 run from selection to insight; a replication counts
 as done with jaxfne only when it runs through the library (P6).
 
 [Open the replication dashboard](https://hnxj.github.io/jaxfne/dashboard/)

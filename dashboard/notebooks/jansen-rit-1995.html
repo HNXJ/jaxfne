@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jansen & Rit (1995) — Fig. 3 Regime Sequence & Public-API Qualification</title>
+<title>Jansen & Rit (1995) — Fig. 3 Regime Sequence & API Qualification</title>
 <style>
 body { margin: 0 auto; max-width: 1100px; padding: 16px; background: #fff; color: #1b1f24;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -13,14 +13,14 @@ pre { white-space: pre-wrap; font-size: 13px; color: #5b6573; }
 table { border-collapse: collapse; } td, th { border: 1px solid #dde1e6; padding: 2px 6px; }
 </style></head>
 <body>
-<div class="cell border-box-sizing text_cell rendered" id="cell-id=9b547455"><div class="inner_cell">
+<div class="cell border-box-sizing text_cell rendered" id="cell-id=92bfc0cc"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
-<h1 id="Jansen-&amp;-Rit-(1995)-%E2%80%94-Fig.-3-Regime-Sequence-&amp;-Public-API-Qualification">Jansen &amp; Rit (1995) — Fig. 3 Regime Sequence &amp; Public-API Qualification<a class="anchor-link" href="#Jansen-&amp;-Rit-(1995)-%E2%80%94-Fig.-3-Regime-Sequence-&amp;-Public-API-Qualification">¶</a></h1><p><strong>Reference:</strong> Jansen &amp; Rit (1995), <em>Biol Cybern</em> 73(4):357–366 (<code>prereg/P3_v1_signed.md</code>).<br/>
-<strong>Verdict:</strong> Scientific criteria <code>JR-E1..JR-E4</code> <strong>PASS</strong> (<code>5/5</code> P3 seeds + <code>2/2</code> P6 fresh seeds <code>[100, 101]</code> under declared <code>2 ms</code> hold &amp; <code>0.1 ms</code> RK4); <strong><code>JR-P6-API-CONFIG</code> GAP</strong> (<code>simulate_jansen_rit</code> not yet wired into <code>jaxfne.Configuration</code>).</p>
+<h1 id="Jansen-&amp;-Rit-(1995)-%E2%80%94-Fig.-3-Regime-Sequence-&amp;-API-Qualification">Jansen &amp; Rit (1995) — Fig. 3 Regime Sequence &amp; API Qualification<a class="anchor-link" href="#Jansen-&amp;-Rit-(1995)-%E2%80%94-Fig.-3-Regime-Sequence-&amp;-API-Qualification">¶</a></h1><p><strong>Reference:</strong> Jansen &amp; Rit (1995), <em>Biol Cybern</em> 73(4):357–366.<br/>
+<strong>Verdict:</strong> Scientific criteria <code>JR-E1..JR-E4</code> <strong>PASS</strong> (<code>5/5</code> reference seeds + <code>2/2</code> fresh seeds <code>[100, 101]</code> under declared <code>2 ms</code> hold &amp; <code>0.1 ms</code> RK4); <strong><code>JR-P6-API-CONFIG</code> GAP</strong> (<code>simulate_jansen_rit</code> not yet wired into <code>jaxfne.Configuration</code>).</p>
 </div>
 </div>
 </div>
-<div class="cell border-box-sizing code_cell rendered" id="cell-id=4aa1b4c7">
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=615727c5">
 <div class="input">
 <div class="inner_cell">
 <div class="input_area">
@@ -29,10 +29,7 @@ table { border-collapse: collapse; } td, th { border: 1px solid #dde1e6; padding
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 
-<span class="n">p6_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'score_p6.json'</span><span class="p">)</span>
-<span class="k">if</span> <span class="ow">not</span> <span class="n">p6_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-    <span class="n">p6_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s1">'artifacts/etudes/papers/jansenrit1995/p6/score_p6.json'</span><span class="p">)</span>
-<span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">p6_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s1">'utf-8'</span><span class="p">))</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s1">'score_p6.json'</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s1">'utf-8'</span><span class="p">))</span>
 <span class="n">rows</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'seed_results'</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s1">'rows'</span><span class="p">]</span>
 <span class="n">classes</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'seed_results'</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s1">'classes'</span><span class="p">]</span>
 <span class="n">cs</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s1">'C'</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span>
