@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2887 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2892 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1999,6 +1999,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `EpistemicRefusal` | `CalibrationTransform target_level must be CALIBRATED or REDUCED_PHYSICAL; got {...}.` |
 | `EpistemicRefusal` | `CalibrationTransform requires declared units.` |
 | `EpistemicRefusal` | `CalibrationTransform requires declared {...}.` |
+| `EpistemicRefusal` | `CalibrationTransform scale must be numeric; got {...}.` |
+| `EpistemicRefusal` | `CalibrationTransform scale must be finite and nonzero; got {...}.` |
+| `EpistemicRefusal` | `CalibrationTransform offset must be numeric; got {...}.` |
+| `EpistemicRefusal` | `CalibrationTransform offset must be finite; got {...}.` |
+| `EpistemicRefusal` | `CalibrationTransform quantity_units entries must be non-empty strings.` |
 | `EpistemicRefusal` | `AppliedCalibration cannot be constructed directly: relabel a proxy only via apply_calibration() with` |
 | `EpistemicRefusal` | `AppliedCalibration requires a CalibrationTransform.` |
 | `EpistemicRefusal` | `AppliedCalibration level {...} != transform target {...}.` |
