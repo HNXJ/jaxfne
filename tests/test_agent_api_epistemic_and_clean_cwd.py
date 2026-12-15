@@ -7,9 +7,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import jax.numpy as jnp
-import numpy as np
-
 import jaxfne as jtfne
 from jaxfne import agent
 from jaxfne.fields.probes import (
