@@ -1,6 +1,15 @@
 {
  "notebooks": [
   {
+   "slug": "brunel-2000",
+   "title": "Brunel (2000) — Sparse LIF Network Regimes",
+   "paper": "Brunel (2000) J Comput Neurosci 8:183-208",
+   "html": "brunel-2000.html",
+   "panels": 1,
+   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "data": "P3 v4 (dt=0.1 ms, 9/9 PASS) vs P6 public API (dt=0.5 ms, 8/9 PASS, BRU-E2=200 Hz)"
+  },
+  {
    "slug": "caminos-cellrep",
    "title": "Caminos Cell Reports: figure replication",
    "paper": "Cell Reports, Figs 1B, 1C, 2A/2B top, 3A-C, 4A/4B, 5A-C, 6A, S1; opens with the network built and run in jaxfne",
@@ -19,6 +28,33 @@
    "data": "F:/warehouse/caminos (p6_scored_v2 jaxfne runs for 1E; figP_out, plosr_7f7a660e oracle runs; plosr_mf_e7a2ab7c 3C-F mean field; plos_text fig5a_sweep_8516c721, fig4a_sweep_b0ea3f66)"
   },
   {
+   "slug": "destexhe-2009",
+   "title": "Destexhe (2009) — Self-Sustained AI State (AdEx)",
+   "paper": "Destexhe (2009) J Comput Neurosci 27:493-506",
+   "html": "destexhe-2009.html",
+   "panels": 1,
+   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "data": "P3 v3 FAIL (0/5 E1-E3; Fig. 6A holds) preserved; DES-P6-API PASS (N=200, seeds 100-101)"
+  },
+  {
+   "slug": "gsdr-2026",
+   "title": "GSDR (2026) — 50-Neuron HH Circuit Fit",
+   "paper": "Nejat, Sherfey & Bastos (2026) PLOS One",
+   "html": "gsdr-2026.html",
+   "panels": 1,
+   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "data": "P3 fit FAIL (G2/G3 0/5) preserved; GSDR-P6-API PASS on CPU (seeds 100-101)"
+  },
+  {
+   "slug": "jansen-rit-1995",
+   "title": "Jansen & Rit (1995) — Fig. 3 Regime Sequence",
+   "paper": "Jansen & Rit (1995) Biol Cybern 73(4):357-366",
+   "html": "jansen-rit-1995.html",
+   "panels": 1,
+   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "data": "C=[68,128,135,270,675,1350], JR-E1..E4 PASS (seeds 100-101), honest JR-P6-API-CONFIG gap"
+  },
+  {
    "slug": "liang-2015-pknmm",
    "title": "Liang et al. (2015) — Schnider PK + Steyn–Ross Cortical NMM",
    "paper": "Liang et al. (2015) PLOS ONE 10(12): e0145959",
@@ -26,6 +62,15 @@
    "panels": 1,
    "build_sha": "7586cbfe095959f051a064269817059d557b79ce",
    "data": "9 Table 2-3 volunteers, Schnider PK, Eq. (4) lambda->1.49, literal S1 adiabatic NMM (flat PE ~0.93 preserved)"
+  },
+  {
+   "slug": "potjans-2014",
+   "title": "Potjans & Diesmann (2014) — Cortical Microcircuit",
+   "paper": "Potjans & Diesmann (2014) Cereb Cortex 24(3):785-806",
+   "html": "potjans-2014.html",
+   "panels": 1,
+   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "data": "P3 v2 off preserved; POT-P6-API PASS (n=800, 1.0s, seeds 100-101)"
   },
   {
    "slug": "propofol-macaque-multiscale",
@@ -53,6 +98,15 @@
    "panels": 1,
    "build_sha": "7586cbfe095959f051a064269817059d557b79ce",
    "data": "50 TC + 50 RE (dt=0.01 ms), L0_literal vs L1_clean, Fig. 6 spm=1..8, (gH, Iapp) planes, Fig. 7-8 PAC flip"
+  },
+  {
+   "slug": "vogels-2011",
+   "title": "Vogels et al. (2011) — Inhibitory STDP Balance",
+   "paper": "Vogels et al. (2011) Science 334(6062):1569-1573",
+   "html": "vogels-2011.html",
+   "panels": 1,
+   "build_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+   "data": "P3 v4 off (R-E: 4.13 vs 3.0 Hz) preserved; VOG-P6-API PASS (N=500, 5s, seeds 100-101)"
   },
   {
    "slug": "wacongne-2012",

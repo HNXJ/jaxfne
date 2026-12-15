@@ -5,7 +5,7 @@
     "dated": 58,
     "frozen": 28,
     "legacy": 32,
-    "prereg": 146,
+    "prereg": 147,
     "receipts": 17
   },
   "paths": {
@@ -146,6 +146,7 @@
     "artifacts/etudes/papers/liang2015_pknmm/prereg/P3_v1_prospective.md": "e37bff87ceedcd146520c14b7ffaee94471762c841755c217359db78d3388e5a",
     "artifacts/etudes/papers/mazzoni2015/PREREG_P3.md": "0367e9d9350a7bdff85f81a9e3bf982a18db9bd2b27d3e6a8c27025ba51d3641",
     "artifacts/etudes/papers/mejias2016/PREREG_P3.md": "858e254a95a3947a7331a741b0a3d05e33125fdbf3f3ae41eca7a845d5c92ee0",
+    "artifacts/etudes/papers/mejias2016/prereg/P3_v2_draft.md": "959d537a48d9057fa9413f5c5592005770f715fbdc188b9e8b6adeae8268c680",
     "artifacts/etudes/papers/pcl/prereg/P3_fig3.md": "32edb53a16b36dfdc037b58f0075b919c1b95c5e52cae42c052aec467ba3c665",
     "artifacts/etudes/papers/pcl/prereg/P3_fig3_diagnostic.md": "5843e113a8ac7c554b0beacea3f974d2a87df4e664980a4c1ef27bd0ae310965",
     "artifacts/etudes/papers/pcl/prereg/P3_fig3_r4.md": "646c7b43c6b7d84a129a5df01006c61a2ee6bbebbc5ee749de73f89dabf05178",

@@ -1,0 +1,111 @@
+{
+  "paper": "potjans2014",
+  "stage": "P6",
+  "git_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "n_neurons": 800,
+  "duration_s": 1.0,
+  "dt_ms": 0.1,
+  "elapsed_s": 167.81,
+  "criteria": {
+    "POT-P6-API": {
+      "pass": true
+    },
+    "POT-P3-PRESERVED": {
+      "pass": false,
+      "note": "Compact n=800 1s P6 API check; full-scale P3 v2 (7717 cells, 10s) remains off on R-L23E, R-L5E, O-IE L5, CV L6E/L6PV"
+    }
+  },
+  "seed_rows": [
+    {
+      "seed": 100,
+      "finite": true,
+      "rates_hz": {
+        "L23E": 11.962616822429906,
+        "L23PV": 19.901639344262296,
+        "L4E": 4.105726872246696,
+        "L4PV": 13.263157894736842,
+        "L5E": 21.64,
+        "L5PV": 19.272727272727273,
+        "L6E": 0.7785234899328859,
+        "L6PV": 17.677419354838708
+      },
+      "o_ord": {
+        "L5E_highest": true,
+        "L23E_below_L4E": false,
+        "L6E_below_L4E": true,
+        "pass": false
+      },
+      "o_ie": {
+        "L23": {
+          "e_hz": 11.962616822429906,
+          "i_hz": 19.901639344262296,
+          "pass": true
+        },
+        "L4": {
+          "e_hz": 4.105726872246696,
+          "i_hz": 13.263157894736842,
+          "pass": true
+        },
+        "L5": {
+          "e_hz": 21.64,
+          "i_hz": 19.272727272727273,
+          "pass": false
+        },
+        "L6": {
+          "e_hz": 0.7785234899328859,
+          "i_hz": 17.677419354838708,
+          "pass": true
+        }
+      }
+    },
+    {
+      "seed": 101,
+      "finite": true,
+      "rates_hz": {
+        "L23E": 7.168224299065421,
+        "L23PV": 12.0,
+        "L4E": 4.246696035242291,
+        "L4PV": 10.912280701754385,
+        "L5E": 15.68,
+        "L5PV": 16.363636363636363,
+        "L6E": 1.7852348993288591,
+        "L6PV": 14.451612903225806
+      },
+      "o_ord": {
+        "L5E_highest": true,
+        "L23E_below_L4E": false,
+        "L6E_below_L4E": true,
+        "pass": false
+      },
+      "o_ie": {
+        "L23": {
+          "e_hz": 7.168224299065421,
+          "i_hz": 12.0,
+          "pass": true
+        },
+        "L4": {
+          "e_hz": 4.246696035242291,
+          "i_hz": 10.912280701754385,
+          "pass": true
+        },
+        "L5": {
+          "e_hz": 15.68,
+          "i_hz": 16.363636363636363,
+          "pass": true
+        },
+        "L6": {
+          "e_hz": 1.7852348993288591,
+          "i_hz": 14.451612903225806,
+          "pass": true
+        }
+      }
+    }
+  ],
+  "verdict": "off"
+}

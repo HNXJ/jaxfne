@@ -20,6 +20,7 @@ Unfamiliar jaxfne tasks, or establishing governing authority before acting.
 - Symbols must be verified against live code before use (no invented names); discover native operations via `jaxfne.public_surface.discover_capabilities()` before implementing custom code.
 - Maintainers reference `fact_stack.md` and `AGENTS.md` rather than duplicating invariants.
 - Pin the canonical lifecycle entry (`CircuitSpec -> construct -> Model -> simulate -> Signals`); name chosen entry when parallel paths exist. Never silently use a legacy/parallel engine.
+- Maintain strict layer separation: frontend (public API, researcher docs, dashboard notebooks), midend (discovery contracts, verification surfaces, skills, ledgers), and backend (scored receipts, pinned preregistrations, scratch runs).
 
 ## STEPS
 1. **Consumer tasks:** Query `jaxfne.public_surface.discover_capabilities(query)` and route directly to task skills over `jaxfne.agent`: `jaxfne-model`, `jaxfne-network`, `jaxfne-state`, `jaxfne-plasticity`, `jaxfne-fields`, `jaxfne-simulate`, `jaxfne-inspect`, `jaxfne-verify`.

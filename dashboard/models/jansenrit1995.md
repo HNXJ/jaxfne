@@ -24,4 +24,4 @@ P3 v1 scored PASS, 5 of 5 seeds (10 to 14; rule: at least 4 of 5), against the s
 
 Scope: regime class, dominant frequency and EEG level of the standard set under the declared hold and integrator. The paper's waveform, hold and integrator are not scored.
 
-**v0.5.16 P6 qualification note:** Fresh seeds (`100, 101`) pass all 4 scientific criteria (`JR-E1`–`JR-E4`) via `jaxfne.emitters_jansen_rit.simulate_jansen_rit`, while `JR-P6-API-CONFIG` records an honest API gap (`jansen_rit` is not yet wired into `jaxfne.Configuration`/`construct`/`simulate`, so stage remains `P3`; see `artifacts/etudes/papers/jansenrit1995/p6/RESULT_P6.md`).
+**v0.5.16 P6 qualification note:** Fresh seeds (`100, 101`) pass all 4 scientific criteria (`JR-E1`–`JR-E4`) via `jaxfne.emitters_jansen_rit.simulate_jansen_rit`, while `JR-P6-API-CONFIG` records an honest API gap (`jansen_rit` is not yet wired into `jaxfne.Configuration`/`construct`/`simulate`, so stage remains `P3`; see `artifacts/etudes/papers/jansenrit1995/p6/RESULT_P6.md`). Interactive notebook: [jansen-rit-1995](../notebooks/jansen-rit-1995.html).

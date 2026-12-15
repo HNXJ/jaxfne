@@ -39,7 +39,7 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
-def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5) -> dict:
+def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5, dt_ms: float = DT_MS) -> dict:
     """Execute points A-D via jaxfne.construct + jaxfne.simulate and score against PREREG_P3_v4."""
     t0 = time.perf_counter()
     points = ("A", "B", "C", "D")
@@ -52,18 +52,18 @@ def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5)
             rt = nt.RuntimeConfiguration(
                 seed=int(seed),
                 duration_ms=float(t_s) * 1000.0,
-                dt_ms=float(DT_MS),
+                dt_ms=float(dt_ms),
                 emitter="lif",
                 dtype="float32",
             )
             model = J.construct(spec, rt)
-            sim = build_sim(point=pt, n=n, T_s=t_s, dt_ms=DT_MS, seed=seed, dtype="float32")
+            sim = build_sim(point=pt, n=n, T_s=t_s, dt_ms=float(dt_ms), seed=seed, dtype="float32")
             signals = model.simulate(sim)
             spikes = np.asarray(signals.spikes, dtype=bool)
             v_m = np.asarray(signals.V_m)
             assert bool(np.isfinite(v_m).all()), f"non-finite V_m at point {pt} seed {seed}"
             realized_dtype = str(v_m.dtype)
-            reg = score(spikes, DT_MS, burn_in_ms=500.0, freq_res_hz=1.0)
+            reg = score(spikes, float(dt_ms), burn_in_ms=500.0, freq_res_hz=1.0)
             per_point[pt].append(
                 {
                     "seed": int(seed),
@@ -109,7 +109,7 @@ def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5)
         "seeds": list(seeds),
         "n_neurons": n,
         "duration_s": t_s,
-        "dt_ms": DT_MS,
+        "dt_ms": float(dt_ms),
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "criteria": criteria,
         "per_point": per_point,

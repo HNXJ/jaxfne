@@ -10,12 +10,13 @@ metadata:
 Computing LFP, CSD, `phi_e`, EEG/MEG sphere leadfields, 1D Poisson solves, or calibrated physical field outputs ($s = \mathcal C(z,\dot z,u;\theta)$, $\mathcal L_\sigma \phi = s$, $y = \mathcal H(z,\phi) + \epsilon$).
 
 ## AUTHORITIES
-1. Field operators (`jaxfne/fields/`): `project_laminar_sources` (`proxy.py`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head.py`), `kernel_lfp` (`kernel_lfp.py`), `experimental_poisson_1d` (`solvers.py`), `CalibrationTransform` / `apply_calibration` (`probes.py`).
-2. Bridges & agent surface: `jaxfne/jnwb_view.py` (`to_jnwb`, `jnwb_series_units`), `jaxfne/agent.py` (`observe`).
+1. Field operators (`jaxfne.fields`): `project_laminar_sources` (`proxy`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head`), `kernel_lfp`, `experimental_poisson_1d` (`solvers`), `CalibrationTransform` / `apply_calibration` / `EpistemicRefusal` (`probes`), `disc_potential_matrix` / `kirchhoff_planar_source_matrix` (`ephaptic`).
+2. Spectral & agent surfaces: `jaxfne.analysis.field_spectral`, `jaxfne.jnwb_view` (`to_jnwb`, `jnwb_series_units`), `jaxfne.agent` (`observe`).
 
 ## RULES
-- Every uncalibrated projection is a `RELATIVE_PROXY`; physical amplitudes require an explicit `CalibrationTransform` applied via `apply_calibration()`.
+- Every uncalibrated projection is a `RELATIVE_PROXY` (never physical Volts/Teslas); physical amplitudes require an explicit `CalibrationTransform` applied via `apply_calibration()` (direct relabeling raises `EpistemicRefusal`).
 - Source, field, probe, and calibration are distinct; unrecorded readouts are refused, never synthesized from `V_m` or spikes.
+- `experimental_poisson_1d` gates `convergence_status == "converged"` on both numerical backward error and source compatibility (`failure_reason == "incompatible_source"` otherwise).
 - `AdEx2Comp` source accounting distinguishes `i_ax_solved` (numerically consistent axial coupling) from `i_ax_active` and `i_reset`.
 
 ## STEPS
@@ -30,4 +31,4 @@ Computing LFP, CSD, `phi_e`, EEG/MEG sphere leadfields, 1D Poisson solves, or ca
 - `jaxfne.agent.inspect(run)["recorded"]` lists the readout; `jaxfne.agent.verify(run, "finite")` returns `PASS`.
 
 ## DONE
-- Recorded field/probe readout with explicit epistemic level (`RELATIVE_PROXY` or `CALIBRATED`), units, and finite values.
+- Recorded field/probe readout with finite `obs.values`, `obs.units`, `obs.level` (`RELATIVE_PROXY`, `REDUCED_PHYSICAL`, or `CALIBRATED`), and `obs.calibration` provenance.

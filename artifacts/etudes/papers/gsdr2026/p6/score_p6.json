@@ -1,0 +1,38 @@
+{
+  "paper": "gsdr2026",
+  "stage": "P6",
+  "git_sha": "83c58071a1a3d9a5f95b18dc8c650607196a7324",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "stim_amp": 0.6,
+  "t_max_ms": 500.0,
+  "elapsed_s": 3.87,
+  "criteria": {
+    "GSDR-P6-API": {
+      "pass": true
+    },
+    "GSDR-P3-PRESERVED": {
+      "pass": false,
+      "note": "P3 fit (RESULT_P3_fit.md, 5 seeds) remains FAIL: G2 (kappa~0.595 > 0.1) and G3 (69.4 Hz > 50 Hz) fail 0/5; G1 loss falls 5/5. CPU-qualified only."
+    }
+  },
+  "seed_rows": [
+    {
+      "seed": 100,
+      "mean_rate_hz": 1.68,
+      "kappa": 0.8132640612161904,
+      "finite": true
+    },
+    {
+      "seed": 101,
+      "mean_rate_hz": 22.16,
+      "kappa": 0.932908838921695,
+      "finite": true
+    }
+  ],
+  "verdict": "FAIL"
+}
