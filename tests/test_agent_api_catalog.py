@@ -72,3 +72,27 @@ def test_no_like_labels(text):
 def test_no_hardcoded_local_path(text):
     for needle in ("/Users/hamednejat", "/workspace/main"):
         assert needle not in text, f"hardcoded local path {needle!r} present in catalog"
+
+
+def test_runtime_capability_catalog_reproducible():
+    """Clean-checkout / installed-wheel capability discovery requires no gitignored catalog."""
+    from jaxfne.public_surface import (
+        PUBLIC_EXPORTS,
+        capability_catalog,
+        discover_capabilities,
+        render_capability_catalog_markdown,
+    )
+
+    cat = capability_catalog(include_advanced=True)
+    root_names = {r["name"] for r in cat if r["root_export"]}
+    assert root_names == set(PUBLIC_EXPORTS)
+    assert len(PUBLIC_EXPORTS) == 209
+
+    for fn in SPECTRO_REQUIRED:
+        hits = discover_capabilities(fn)
+        assert any(h["name"] == fn for h in hits), f"missing {fn} from runtime discovery"
+
+    md = render_capability_catalog_markdown(include_advanced=False)
+    lowered = md.lower()
+    assert not any(tok in lowered for tok in FORBIDDEN_LIKE)
+    assert "discover_capabilities" not in md  # helper is on public_surface, not root __all__

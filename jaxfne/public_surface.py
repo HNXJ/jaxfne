@@ -635,3 +635,128 @@ def public_surface_summary() -> dict[str, Any]:
         "internal_hdp_rule_ids": sorted(INTERNAL_HDP_RULE_IDS),
         "public_h_state_localities": sorted(PUBLIC_H_STATE_LOCALITIES),
     }
+
+
+def _symbol_signature_and_doc(obj: Any) -> tuple[str, str]:
+    """Return compact ``(signature, first_doc_line)`` for a live object."""
+    import inspect
+
+    sig = ""
+    if callable(obj):
+        try:
+            sig = str(inspect.signature(obj))
+        except (TypeError, ValueError):
+            sig = "(...)"
+    doc = inspect.getdoc(obj) or ""
+    first_line = doc.splitlines()[0].strip() if doc else ""
+    return sig, first_line
+
+
+def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]:
+    """Build a reproducible capability catalog directly from the live package.
+
+    Derives every entry from ``PUBLIC_EXPORTS``, ``_CANONICAL``,
+    ``_COMPATIBILITY``, and ``_ADVANCED`` plus live signatures and docstrings,
+    so consumer agents can discover native JaxFNE operations from an installed
+    wheel without any gitignored or repository-only catalog file.
+    """
+    import jaxfne as jtfne
+
+    entries: list[dict[str, Any]] = []
+    tiers: list[tuple[str, tuple[str, ...]]] = [
+        ("CANONICAL", tuple(sorted(_CANONICAL))),
+        ("COMPATIBILITY", tuple(sorted(_COMPATIBILITY))),
+    ]
+    if include_advanced:
+        tiers.append(("ADVANCED", tuple(sorted(_ADVANCED))))
+
+    seen: set[str] = set()
+    for tier_name, names in tiers:
+        for name in names:
+            seen.add(name)
+            obj = getattr(jtfne, name, None)
+            module_name = getattr(obj, "__module__", "") if obj is not None else ""
+            sig, summary = _symbol_signature_and_doc(obj)
+            entries.append(
+                {
+                    "name": name,
+                    "tier": tier_name,
+                    "root_export": name in PUBLIC_EXPORTS,
+                    "module": module_name,
+                    "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
+                    "signature": sig,
+                    "summary": summary,
+                }
+            )
+    if include_advanced:
+        import importlib
+
+        for submod_name in (
+            "jaxfne.multiscale",
+            "jaxfne.fields",
+            "jaxfne.analysis",
+            "jaxfne.tutorial_utils",
+            "jaxfne.vis.tutorial_panels",
+        ):
+            try:
+                submod = importlib.import_module(submod_name)
+            except Exception:
+                continue
+            sub_names = getattr(submod, "__all__", None) or [
+                k for k in dir(submod) if not k.startswith("_")
+            ]
+            for name in sorted(sub_names):
+                if name in seen:
+                    continue
+                obj = getattr(submod, name, None)
+                if obj is None or getattr(obj, "__module__", "") != submod.__name__ and not callable(obj):
+                    continue
+                seen.add(name)
+                sig, summary = _symbol_signature_and_doc(obj)
+                entries.append(
+                    {
+                        "name": name,
+                        "tier": "ADVANCED",
+                        "root_export": False,
+                        "module": submod_name,
+                        "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
+                        "signature": sig,
+                        "summary": summary,
+                    }
+                )
+    return entries
+
+
+def discover_capabilities(
+    query: str | None = None,
+    *,
+    tier: Tier | None = None,
+    include_advanced: bool = True,
+) -> list[dict[str, Any]]:
+    """Filter the live capability catalog by case-insensitive keyword and/or tier."""
+    rows = capability_catalog(include_advanced=include_advanced)
+    if tier is not None:
+        rows = [r for r in rows if r["tier"] == tier]
+    if query:
+        q = query.strip().lower()
+        rows = [
+            r
+            for r in rows
+            if q in r["name"].lower() or q in r["module"].lower() or q in r["summary"].lower()
+        ]
+    return rows
+
+
+def render_capability_catalog_markdown(*, include_advanced: bool = False) -> str:
+    """Render a compact markdown capability table from ``capability_catalog()``."""
+    lines = [
+        "# JaxFNE Capability Catalog (Generated from `jaxfne.public_surface`)",
+        "",
+        "| Symbol | Tier | Module | Summary |",
+        "|---|---|---|---|",
+    ]
+    for row in capability_catalog(include_advanced=include_advanced):
+        summary = row["summary"].replace("|", "\\|")
+        mod = row["module"] or "jaxfne"
+        lines.append(f"| `{row['name']}` | {row['tier']} | `{mod}` | {summary} |")
+    return "\n".join(lines) + "\n"

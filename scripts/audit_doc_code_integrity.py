@@ -42,12 +42,14 @@ def load_allowlist() -> dict:
         return {"non_python_fences": [], "allowed_missing": []}
 
 
-def check_fences() -> list[dict]:
+def check_fences(root: pathlib.Path | None = None, *, stats: dict[str, int] | None = None) -> list[dict]:
+    doc_root = ROOT if root is None else root
     allow = load_allowlist()
     known = {(e["file"], e["pattern"]) for e in allow.get("non_python_fences", [])}
     allowed_missing = set(allow.get("allowed_missing", []))
     violations = []
-    sys.path.insert(0, str(ROOT))
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
     import jaxfne as J  # noqa: E402
 
     cache: dict = {}
@@ -65,14 +67,21 @@ def check_fences() -> list[dict]:
         cache[chain] = True
         return True
 
-    for md in sorted((ROOT / "docs" / "tutorials").glob("*.md")) + sorted(
-        (ROOT / "docs" / "guides").glob("*.md")
+    files_scanned = 0
+    fences_checked = 0
+    fragments_skipped = 0
+    allowlisted_fences = 0
+
+    for md in sorted((doc_root / "docs" / "tutorials").rglob("*.md")) + sorted(
+        (doc_root / "docs" / "guides").rglob("*.md")
     ):
-        rel = md.relative_to(ROOT).as_posix()
+        files_scanned += 1
+        rel = md.relative_to(doc_root).as_posix()
         text = md.read_text(encoding="utf-8")
         for m in FENCE_RE.finditer(text):
             body = m.group(1)
             if "..." in body:
+                fragments_skipped += 1
                 continue  # avowed fragment; procedure documents this limit
             try:
                 ast.parse(body)
@@ -83,7 +92,10 @@ def check_fences() -> list[dict]:
                     violations.append(
                         {"kind": "unparsed-fence", "file": rel, "line": line, "text": snippet}
                     )
+                else:
+                    allowlisted_fences += 1
                 continue
+            fences_checked += 1
             line = text.count("\n", 0, m.start()) + 1
             refs = set()
             for am in ATTR_RE.finditer(body):
@@ -114,6 +126,13 @@ def check_fences() -> list[dict]:
                     violations.append(
                         {"kind": "missing-symbol", "file": rel, "line": line, "text": ref}
                     )
+    if stats is not None:
+        stats.update(
+            files_scanned=files_scanned,
+            fences_checked=fences_checked,
+            fragments_skipped=fragments_skipped,
+            allowlisted_fences=allowlisted_fences,
+        )
     return violations
 
 
@@ -162,11 +181,18 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
-    violations = check_fences() + check_skill_refs()
+    stats: dict[str, int] = {}
+    violations = check_fences(stats=stats) + check_skill_refs()
+    cov = (
+        f"files={stats.get('files_scanned', 0)} "
+        f"fences={stats.get('fences_checked', 0)} "
+        f"fragments_skipped={stats.get('fragments_skipped', 0)} "
+        f"allowlisted={stats.get('allowlisted_fences', 0)}"
+    )
     if not violations:
-        print("doc-code integrity: pass")
+        print(f"doc-code integrity: pass ({cov})")
         return 0
-    print(f"doc-code integrity: {len(violations)} violations")
+    print(f"doc-code integrity: {len(violations)} violations ({cov})")
     for v in violations:
         print(f"  [{v['kind']}] {v['file']}:{v['line']}: {v['text'][:120]}")
     return 1 if args.check else 0

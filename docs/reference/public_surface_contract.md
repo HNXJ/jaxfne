@@ -14,11 +14,11 @@ Machine-readable receipt: `artifacts/assurance/api_contracts/public_surface_cont
 | **ADVANCED** | Importable from submodules; not root `__all__` |
 | **EXPERIMENTAL_INTERNAL** | Not part of the public contract |
 
-## HDP / H-state
+## RBS, RBD, and HDP
 
-**HDP** names the adaptive-dynamics family. **H-state** is its finite-dimensional
-latent representation over biophysical parameter coordinates. H-state ⊂ HDP
-formulation; H-state ≠ HDP.
+- **RBS (Reduced Biophysical State):** finite-dimensional biophysical dependency state \(H\).
+- **RBD (Reduced Biophysical Dynamics):** dynamical evolution of \(H\) (valid both with fixed synaptic weights and alongside plasticity; \(H\) is not subordinate to plasticity).
+- **HDP (Homeostatic / H-Dependent Plasticity):** adaptive weight and parameter dynamics coupled to \(H\).
 
 `hdp_params` is a **compatibility transport dict**, grouped semantically:
 
