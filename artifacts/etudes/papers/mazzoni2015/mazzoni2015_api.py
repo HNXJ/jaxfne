@@ -333,7 +333,7 @@ def evaluate_proxy_r2(
 def run_pilot(
     seed: int = 0,
     tag: str = "b8_pilot",
-    out_dir: str | Path = "/home/hamm/.cache/claude-tmp/track2_pilots/mazzoni2015",
+    out_dir: str | Path | None = None,
     *,
     n_e: int = 400,
     n_i: int = 100,
@@ -343,10 +343,13 @@ def run_pilot(
     signed: bool = False,
 ) -> dict:
     """Run an unscored B8 pilot, compute S-GT1 LFP + proxies, and write ``manifest.json``."""
+    import tempfile
     import time
 
     import jax
 
+    if out_dir is None:
+        out_dir = Path(tempfile.gettempdir()) / "jaxfne_mazzoni2015_pilot"
     lane_kit.refuse_scored_dir(out_dir, signed)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
