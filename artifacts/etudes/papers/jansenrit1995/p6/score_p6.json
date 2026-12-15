@@ -1,0 +1,196 @@
+{
+  "paper": "jansenrit1995",
+  "stage": "P6-partial",
+  "git_sha": "3a986c44e7389e95a88112f44940d79874458531",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "elapsed_s": 1.43,
+  "criteria": {
+    "JR-E1": {
+      "pass": true
+    },
+    "JR-E2": {
+      "pass": true
+    },
+    "JR-E3": {
+      "pass": true
+    },
+    "JR-E4": {
+      "pass": true
+    },
+    "JR-P6-API-CONFIG": {
+      "pass": false,
+      "detail": "ValueError: Invalid jaxfne configuration: ['no_field_declared', 'no_probes_declared']"
+    }
+  },
+  "seed_results": [
+    {
+      "rows": [
+        {
+          "C": 68.0,
+          "finite": true,
+          "eeg_mean_mv": 10.469827201109462,
+          "eeg_std_mv": 0.4092547192743156,
+          "eeg_min_mv": 8.723008632659912,
+          "eeg_max_mv": 11.78453540802002,
+          "f_peak_hz": 4.5,
+          "osc_index": 0.17102641352473125
+        },
+        {
+          "C": 128.0,
+          "finite": true,
+          "eeg_mean_mv": 7.819639698017968,
+          "eeg_std_mv": 0.8032277381126058,
+          "eeg_min_mv": 5.519479751586914,
+          "eeg_max_mv": 10.194770812988281,
+          "f_peak_hz": 10.25,
+          "osc_index": 0.7116399554976511
+        },
+        {
+          "C": 135.0,
+          "finite": true,
+          "eeg_mean_mv": 7.578963573572371,
+          "eeg_std_mv": 1.2967150901051492,
+          "eeg_min_mv": 4.190696716308594,
+          "eeg_max_mv": 11.016830444335938,
+          "f_peak_hz": 10.5,
+          "osc_index": 0.8678574376970005
+        },
+        {
+          "C": 270.0,
+          "finite": true,
+          "eeg_mean_mv": -5.252611855830087,
+          "eeg_std_mv": 11.778191053620802,
+          "eeg_min_mv": -25.199951171875,
+          "eeg_max_mv": 17.508663177490234,
+          "f_peak_hz": 5.25,
+          "osc_index": 0.7315289227638574
+        },
+        {
+          "C": 675.0,
+          "finite": true,
+          "eeg_mean_mv": -21.57137964630127,
+          "eeg_std_mv": 36.59842898099651,
+          "eeg_min_mv": -127.3631820678711,
+          "eeg_max_mv": 20.974090576171875,
+          "f_peak_hz": 3.25,
+          "osc_index": 0.48524981147529445
+        },
+        {
+          "C": 1350.0,
+          "finite": true,
+          "eeg_mean_mv": -11.903460518105824,
+          "eeg_std_mv": 0.40664133510646755,
+          "eeg_min_mv": -13.64976978302002,
+          "eeg_max_mv": -10.608041763305664,
+          "f_peak_hz": 2.0,
+          "osc_index": 0.20602233678652382
+        }
+      ],
+      "seed": 100,
+      "git_sha": "3a986c44e7389e95a88112f44940d79874458531",
+      "classes": [
+        "noise",
+        "alpha",
+        "alpha",
+        "spike-wave",
+        "spike-wave",
+        "noise"
+      ],
+      "criteria": {
+        "E1": true,
+        "E2": true,
+        "E3": true,
+        "E4": true
+      },
+      "pass": true
+    },
+    {
+      "rows": [
+        {
+          "C": 68.0,
+          "finite": true,
+          "eeg_mean_mv": 10.496586335979568,
+          "eeg_std_mv": 0.42834308099498936,
+          "eeg_min_mv": 9.161280155181885,
+          "eeg_max_mv": 12.005719184875488,
+          "f_peak_hz": 5.5,
+          "osc_index": 0.21032988511127704
+        },
+        {
+          "C": 128.0,
+          "finite": true,
+          "eeg_mean_mv": 7.821040016698837,
+          "eeg_std_mv": 0.7617127074056501,
+          "eeg_min_mv": 5.187463760375977,
+          "eeg_max_mv": 10.406074523925781,
+          "f_peak_hz": 10.75,
+          "osc_index": 0.6810668589672783
+        },
+        {
+          "C": 135.0,
+          "finite": true,
+          "eeg_mean_mv": 7.5835726099967955,
+          "eeg_std_mv": 1.3175478766357918,
+          "eeg_min_mv": 3.9743995666503906,
+          "eeg_max_mv": 11.308112144470215,
+          "f_peak_hz": 10.75,
+          "osc_index": 0.8800357092176865
+        },
+        {
+          "C": 270.0,
+          "finite": true,
+          "eeg_mean_mv": -5.25557174671491,
+          "eeg_std_mv": 11.81101064365279,
+          "eeg_min_mv": -25.81841278076172,
+          "eeg_max_mv": 17.479769706726074,
+          "f_peak_hz": 5.25,
+          "osc_index": 0.7309714459423701
+        },
+        {
+          "C": 675.0,
+          "finite": true,
+          "eeg_mean_mv": -23.323257399537827,
+          "eeg_std_mv": 37.7026020088848,
+          "eeg_min_mv": -127.53624725341797,
+          "eeg_max_mv": 21.219961166381836,
+          "f_peak_hz": 3.0,
+          "osc_index": 0.5226687897965923
+        },
+        {
+          "C": 1350.0,
+          "finite": true,
+          "eeg_mean_mv": -11.874544348171023,
+          "eeg_std_mv": 0.4226801711817596,
+          "eeg_min_mv": -13.213932037353516,
+          "eeg_max_mv": -10.34576416015625,
+          "f_peak_hz": 5.5,
+          "osc_index": 0.18900294293564723
+        }
+      ],
+      "seed": 101,
+      "git_sha": "3a986c44e7389e95a88112f44940d79874458531",
+      "classes": [
+        "noise",
+        "alpha",
+        "alpha",
+        "spike-wave",
+        "spike-wave",
+        "noise"
+      ],
+      "criteria": {
+        "E1": true,
+        "E2": true,
+        "E3": true,
+        "E4": true
+      },
+      "pass": true
+    }
+  ],
+  "science_verdict": "PASS",
+  "p6_api_verdict": "GAP (not registered in Configuration)"
+}

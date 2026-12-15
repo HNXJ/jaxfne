@@ -59,6 +59,26 @@ _LEVELS: dict[str, str] = {
 }
 
 
+_UNITS: dict[str, Optional[str]] = {
+    "V_m": "mV",
+    "V_d": "mV",
+    "spikes": "boolean",
+    "I_ax_solved": "nA",
+    "I_ax_raw": "nA",
+    "I_ax_active": "nA",
+    "I_reset": "nA",
+    "h_trace": None,
+    "w_trace": None,
+    "sources": "relative",
+    "q": "relative",
+    "lfp_proxy": "relative",
+    "csd_proxy": "relative",
+    "phi_e_proxy": "relative",
+    "source_proxy": "relative",
+    "line_source_lfp": "relative",
+}
+
+
 @dataclass(frozen=True)
 class Run:
     """One executed simulation with the objects it came from.
@@ -78,12 +98,14 @@ class Run:
 
 @dataclass(frozen=True)
 class Observation:
-    """A recorded readout with its epistemic level (never synthesized)."""
+    """A recorded readout with its epistemic level, units, and calibration provenance (never synthesized)."""
 
     quantity: str
     values: np.ndarray
     level: str
     shape: tuple[int, ...] = field(default=())
+    units: Optional[str] = None
+    calibration: Any = None
 
 
 def realize(spec: str, *, seed: Optional[int] = None) -> Any:
@@ -314,10 +336,25 @@ def observe(run: Run, quantity: str) -> Observation:
         values = np.asarray(run.signals.get(key))
 
     level = _LEVELS[key]
+    units = _UNITS.get(key)
+    calibration: Any = None
     if key in ("lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy", "line_source_lfp"):
         fld = getattr(run.signals, "field", None)
         level = str(getattr(fld, "epistemic_level", EPISTEMIC_RELATIVE_PROXY))
-    return Observation(quantity=key, values=values, level=level, shape=tuple(values.shape))
+        calibration = getattr(fld, "calibration", None)
+        if calibration is not None:
+            tx = getattr(calibration, "transform", None)
+            tx_units = getattr(tx, "units", None)
+            if isinstance(tx_units, str) and tx_units.strip():
+                units = tx_units
+    return Observation(
+        quantity=key,
+        values=values,
+        level=level,
+        shape=tuple(values.shape),
+        units=units,
+        calibration=calibration,
+    )
 
 
 def _prop_finite(run: Run) -> tuple[bool, dict[str, Any]]:

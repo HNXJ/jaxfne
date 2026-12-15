@@ -1,0 +1,225 @@
+"""True installed-wheel consumer qualification (R3).
+
+Verifies that an installed ``jaxfne`` wheel works end-to-end from a clean
+working directory with ``PYTHONPATH`` unset and no repository checkout on
+``sys.path``:
+1. Distribution isolation proof (``jaxfne.__file__`` in ``site-packages``).
+2. Live capability discovery (``capability_catalog_diagnostics``, zero external leaks).
+3. End-to-end ``Configuration -> agent.simulate -> inspect -> observe -> verify``
+   including joint values/units/epistemic-level/calibration checks & refusal.
+4. Multiscale PK/PD workflow (``OneCompartmentPK``, ``HillPD``, ``allosteric_modulation``).
+5. Fields & spectral workflow (``experimental_poisson_1d`` compatible vs
+   incompatible refusal, ``signed_power_decomposition``, ``ephaptic``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+
+def check_distribution_isolation(
+    *,
+    jaxfne_file: str | Path,
+    require_site_packages: bool = True,
+    forbid_repo_root: str | Path | None = None,
+    cwd: Path | None = None,
+    pythonpath: str | None = None,
+    sys_path: list[str] | None = None,
+) -> dict[str, Any]:
+    """Verify ``jaxfne`` was imported from an installed wheel, not a repo checkout."""
+    cwd_path = (cwd or Path.cwd()).resolve()
+    env_pp = os.environ.get("PYTHONPATH", "") if pythonpath is None else pythonpath
+    if env_pp.strip():
+        raise RuntimeError(f"PYTHONPATH must be empty for wheel isolation; got {env_pp!r}")
+    if (cwd_path / "artifacts").exists() or (cwd_path / "jaxfne").exists():
+        raise RuntimeError(f"CWD {cwd_path} looks like a repo checkout (contains artifacts/ or jaxfne/)")
+
+    resolved_file = Path(jaxfne_file).resolve()
+    if require_site_packages and "site-packages" not in resolved_file.parts and "dist-packages" not in resolved_file.parts:
+        raise RuntimeError(f"jaxfne.__file__ is not in site-packages: {resolved_file}")
+
+    if forbid_repo_root is not None:
+        forbidden = Path(forbid_repo_root).resolve()
+        if resolved_file.is_relative_to(forbidden):
+            raise RuntimeError(f"jaxfne.__file__ {resolved_file} resolves inside forbidden repo {forbidden}")
+        for p in (sys.path if sys_path is None else sys_path):
+            if not p:
+                continue
+            try:
+                if Path(p).resolve().is_relative_to(forbidden):
+                    raise RuntimeError(f"sys.path entry {p!r} resolves inside forbidden repo {forbidden}")
+            except OSError:
+                continue
+
+    return {
+        "jaxfne_file": str(resolved_file),
+        "cwd": str(cwd_path),
+        "pythonpath": env_pp,
+        "site_packages_verified": True,
+    }
+
+
+def run_consumer_workflows(
+    *,
+    require_site_packages: bool = True,
+    forbid_repo_root: str | None = None,
+) -> dict[str, Any]:
+    """Execute representative consumer workflows against the active ``jaxfne`` package."""
+    import jax.numpy as jnp
+    import jaxfne as jtfne
+    import numpy as np
+    from jaxfne import agent
+    from jaxfne.analysis.field_spectral import decompose_extracellular_power_4comp
+    from jaxfne.fields.ephaptic import disc_potential_matrix, kirchhoff_planar_source_matrix
+    from jaxfne.fields.probes import (
+        CalibrationTransform,
+        EPISTEMIC_CALIBRATED,
+        EPISTEMIC_RELATIVE_PROXY,
+        EpistemicRefusal,
+        apply_calibration,
+    )
+    from jaxfne.fields.solvers import experimental_poisson_1d
+    from jaxfne.multiscale.pkpd import (
+        CompartmentPKParams,
+        allosteric_modulation,
+        hill_occupancy,
+        step_compartment_pk,
+    )
+    from jaxfne.public_surface import (
+        PUBLIC_EXPORTS,
+        _is_jaxfne_owned,
+        capability_catalog_diagnostics,
+        discover_capabilities,
+    )
+
+    isolation = check_distribution_isolation(
+        jaxfne_file=jtfne.__file__,
+        require_site_packages=require_site_packages,
+        forbid_repo_root=forbid_repo_root,
+    )
+
+    # 1. Capability discovery & ownership
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    entries = diag["entries"]
+    assert len(PUBLIC_EXPORTS) == 209
+    assert discover_capabilities("poisson")
+    for row in entries:
+        if not row["root_export"]:
+            import importlib
+            mod = importlib.import_module(row["module"]) if row["module"] else jtfne
+            obj = getattr(mod, row["name"], None)
+            if obj is not None:
+                assert _is_jaxfne_owned(obj), f"external leak: {row['name']}"
+
+    # 2. Core simulation + joint epistemic/unit/calibration observation
+    cfg = (
+        jtfne.configuration()
+        .network(name="V1", kind="cortical_column", n=8, cell_types={"E": 0.75, "PV": 0.25})
+        .emitter(family="izhikevich", preset="cortical_eig")
+        .field(domain="laminar_column", conductivity="proxy", boundary="mean_zero_neumann", gauge="mean_zero")
+        .probe(name="p", modes=["spikes", "V_m", "CSD", "LFP"])
+    )
+    run = agent.simulate(cfg, duration_ms=10.0, dt_ms=0.5, seed=0)
+    info = agent.inspect(run)
+    assert info["n_neurons"] == 8
+    assert agent.verify(run, "finite")["verdict"] == "PASS"
+    assert agent.verify(run, "time_identity")["verdict"] == "PASS"
+
+    obs_vm = agent.observe(run, "V_m")
+    assert obs_vm.units == "mV" and obs_vm.level == "NATIVE_UNCALIBRATED" and obs_vm.calibration is None
+    assert np.all(np.isfinite(obs_vm.values))
+
+    obs_lfp_proxy = agent.observe(run, "lfp_proxy")
+    assert obs_lfp_proxy.units == "relative" and obs_lfp_proxy.level == EPISTEMIC_RELATIVE_PROXY
+    assert obs_lfp_proxy.calibration is None
+
+    tx = CalibrationTransform(
+        units="uV",
+        conductivity=0.33,
+        distance=100.0,
+        target_level=EPISTEMIC_CALIBRATED,
+        declared_by="wheel_qual",
+    )
+    fld_cal = apply_calibration(run.signals.field, tx)
+    run_cal = dataclasses.replace(run, signals=dataclasses.replace(run.signals, field=fld_cal))
+    obs_lfp_cal = agent.observe(run_cal, "lfp_proxy")
+    assert obs_lfp_cal.units == "uV" and obs_lfp_cal.level == EPISTEMIC_CALIBRATED
+    assert obs_lfp_cal.calibration is fld_cal.calibration
+
+    refused = False
+    try:
+        dataclasses.replace(run.signals.field, epistemic_level=EPISTEMIC_CALIBRATED)
+    except EpistemicRefusal:
+        refused = True
+    assert refused, "EpistemicRefusal was not raised on uncalibrated relabeling"
+
+    # 3. Multiscale PK/PD
+    pk_params = CompartmentPKParams(
+        rate_matrix_per_s=jnp.array([[-0.1]]),
+        input_scale=1.0,
+        k_e0_per_s=0.2,
+        volumes_L=jnp.array([1.0]),
+    )
+    pk_state = jnp.array([2.0, 0.0])
+    next_state, ce = step_compartment_pk(pk_state, jnp.array(0.0), dt_s=0.5, params=pk_params)
+    occ = hill_occupancy(jnp.array([0.5, 2.0]), ec50=1.0, hill_n=1.5)
+    g_mod = allosteric_modulation(1.0, occ, gain=1.0)
+    assert bool(jnp.all(jnp.isfinite(next_state)) and jnp.isfinite(ce))
+    assert bool(jnp.all(jnp.isfinite(g_mod)) and g_mod[1] > g_mod[0] > 1.0)
+
+    # 4. Fields & spectral
+    _, _, compat = experimental_poisson_1d(jnp.array([1.0, -1.0, 0.5, -0.5]), conductivity=0.3, dx=1.0)
+    _, _, incompat = experimental_poisson_1d(jnp.array([1.0, 1.0, 1.0, 1.0]), conductivity=0.3, dx=1.0)
+    assert compat["convergence_status"] == "converged"
+    assert incompat["convergence_status"] == "failed"
+    assert incompat["failure_reason"] == "incompatible_source"
+
+    phi_contrib = jnp.ones((2, 2, 3, 2, 4, 2), dtype=jnp.complex64)
+    decomp = decompose_extracellular_power_4comp(phi_contrib)
+    assert float(decomp["max_rel_closure_err"]) < 1e-5
+    kw = kirchhoff_planar_source_matrix(jnp.array([[1.0, -1.0], [0.5, -0.5]]))
+    assert kw.shape == (2, 2)
+    eph = disc_potential_matrix(jnp.array([0.0, 100.0]), 10.0, jnp.array([0.0, 100.0]), sigma_s_per_m=0.33)
+    assert eph.shape == (2, 2) and bool(jnp.all(jnp.isfinite(eph)))
+
+    return {
+        "status": "PASS",
+        "version": jtfne.__version__,
+        "isolation": isolation,
+        "catalog_count": len(entries),
+        "skipped_optional_modules": diag["skipped_optional_modules"],
+        "obs_vm_units": obs_vm.units,
+        "obs_lfp_cal_units": obs_lfp_cal.units,
+        "poisson_compat_status": compat["convergence_status"],
+        "poisson_incompat_status": incompat["convergence_status"],
+        "poisson_incompat_reason": incompat["failure_reason"],
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-site-packages", action="store_true", default=True)
+    parser.add_argument("--no-require-site-packages", dest="require_site_packages", action="store_false")
+    parser.add_argument("--forbid-repo-root", default=None)
+    parser.add_argument("--json-out", default=None)
+    args = parser.parse_args(argv)
+
+    result = run_consumer_workflows(
+        require_site_packages=args.require_site_packages,
+        forbid_repo_root=args.forbid_repo_root,
+    )
+    payload = json.dumps(result, indent=2)
+    if args.json_out:
+        Path(args.json_out).write_text(payload + "\n", encoding="utf-8")
+    print(payload)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

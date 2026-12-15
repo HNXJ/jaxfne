@@ -192,3 +192,51 @@ def test_canonical_skills_routing_grammar_and_no_stale_literals(tmp_path):
     assert any("jaxfne-workflow omits active skill" in m for m in bad)
     assert any("missing canonical execution grammar" in m for m in bad)
     assert any("stale 0.4.25 release literal" in m for m in bad)
+
+
+_CONSUMER_SKILLS = (
+    "jaxfne-model",
+    "jaxfne-network",
+    "jaxfne-state",
+    "jaxfne-plasticity",
+    "jaxfne-fields",
+    "jaxfne-simulate",
+    "jaxfne-inspect",
+    "jaxfne-verify",
+)
+_FORBIDDEN_CONSUMER_PATTERNS = (
+    "artifacts/",
+    "scripts/",
+    "docs/",
+    "AGENTS.md",
+    "fact_stack.md",
+    "Gate 0",
+    "review_packet_template",
+    "capability_inventory",
+)
+
+
+def _find_consumer_skill_repo_leaks(text: str) -> list[str]:
+    """Return any repo-checkout-only paths or prerequisites found in consumer skill text."""
+    return [pat for pat in _FORBIDDEN_CONSUMER_PATTERNS if pat in text]
+
+
+def test_consumer_skills_have_no_repo_checkout_prerequisites():
+    """All 8 consumer skills and jaxfne-core Consumer mode must work from an installed wheel alone."""
+    skills_dir = REPO / "artifacts" / "control" / "skills"
+    for name in _CONSUMER_SKILLS:
+        txt = (skills_dir / name / "SKILL.md").read_text(encoding="utf-8")
+        leaks = _find_consumer_skill_repo_leaks(txt)
+        assert not leaks, f"consumer skill {name} references repo-only paths/prerequisites: {leaks}"
+
+    core_txt = (skills_dir / "jaxfne-core" / "SKILL.md").read_text(encoding="utf-8")
+    consumer_lines = [ln for ln in core_txt.splitlines() if "Consumer mode" in ln]
+    assert consumer_lines, "jaxfne-core/SKILL.md must declare a Consumer mode authority line"
+    for ln in consumer_lines:
+        assert "docs/" not in ln and "scripts/" not in ln and "AGENTS.md" not in ln, (
+            f"jaxfne-core Consumer mode leaks repo path: {ln}"
+        )
+
+    # Known-positive counterexample proves the leak detector is non-vacuous.
+    sample = "Read artifacts/AGENTS.md and docs/theory/doctrine/rbs_rbd_hdp.md after Gate 0."
+    assert set(_find_consumer_skill_repo_leaks(sample)) >= {"artifacts/", "docs/", "AGENTS.md", "Gate 0"}

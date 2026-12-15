@@ -2,8 +2,8 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-15T02:51:34Z",
-    "dev_sha": "1a5fc04beb80e29a72926aafce608300365adf1d",
+    "utc": "2026-12-15T05:50:16Z",
+    "dev_sha": "7f12b198b54ba4078559c88b845582016f4172e5",
     "data_revision": "ffa35f843749b616623797751db9588fe57a916dd28e5f99ace2853776a10fd2"
   },
   "papers": [

@@ -23,3 +23,5 @@ Condition (owner decision 2 of the signed preregistration, ruled as drafted): th
 P3 v1 scored PASS, 5 of 5 seeds (10 to 14; rule: at least 4 of 5), against the signed preregistration `prereg/P3_v1_signed.md`. Result: `artifacts/etudes/papers/jansenrit1995/RESULT_P3.md`; score `artifacts/etudes/papers/jansenrit1995/score/p3_v1_score.json` (sha256 ca0c9d75...). The scorer was written after the driver had printed the scored rows. Smallest margins: noise `osc` up to 0.26 against 0.4; spike-wave EEG SD 11.8 mV against 5 mV.
 
 Scope: regime class, dominant frequency and EEG level of the standard set under the declared hold and integrator. The paper's waveform, hold and integrator are not scored.
+
+**v0.5.16 P6 qualification note:** Fresh seeds (`100, 101`) pass all 4 scientific criteria (`JR-E1`–`JR-E4`) via `jaxfne.emitters_jansen_rit.simulate_jansen_rit`, while `JR-P6-API-CONFIG` records an honest API gap (`jansen_rit` is not yet wired into `jaxfne.Configuration`/`construct`/`simulate`, so stage remains `P3`; see `artifacts/etudes/papers/jansenrit1995/p6/RESULT_P6.md`).

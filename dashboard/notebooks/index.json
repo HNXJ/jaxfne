@@ -60,7 +60,7 @@
    "paper": "Wacongne et al. (2012) J Neurosci 32:3665",
    "html": "wacongne-2012.html",
    "panels": 3,
-   "build_sha": "82e7644f11138d612c79119a89379ad61d9f97c8",
+   "build_sha": "3a986c44e7389e95a88112f44940d79874458531",
    "data": "N_TOTAL=1320 (400E+100I), single frozen C_canon_B_ca35_inst (6/8 PASS, 2/8 PARTIAL) + L0/L1/M1/M2 lineages"
   }
  ]

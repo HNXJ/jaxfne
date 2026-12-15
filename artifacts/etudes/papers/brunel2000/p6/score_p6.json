@@ -1,0 +1,110 @@
+{
+  "paper": "brunel2000",
+  "stage": "P6",
+  "git_sha": "3a986c44e7389e95a88112f44940d79874458531",
+  "backend": "gpu",
+  "dtype": "float32",
+  "seeds": [
+    100
+  ],
+  "n_neurons": 12500,
+  "duration_s": 2.5,
+  "dt_ms": 0.5,
+  "elapsed_s": 165.99,
+  "criteria": {
+    "BRU-E1": {
+      "value": 56.36844,
+      "target": 60.7,
+      "rel_err": 0.0713601317957167,
+      "band": 0.08,
+      "pass": true
+    },
+    "BRU-E2": {
+      "value": 200.0,
+      "target": 180.0,
+      "rel_err": 0.1111111111111111,
+      "band": 0.06,
+      "pass": false
+    },
+    "BRU-E3": {
+      "value": 37.35884,
+      "target": 37.7,
+      "rel_err": 0.00904933687002658,
+      "band": 0.01,
+      "pass": true
+    },
+    "BRU-E4": {
+      "value": 5.56808,
+      "target": 5.5,
+      "rel_err": 0.012378181818181844,
+      "band": 0.18,
+      "pass": true
+    },
+    "BRU-E5": {
+      "value": 27.0,
+      "target": 22.0,
+      "rel_err": 0.22727272727272727,
+      "band": 0.32,
+      "pass": true
+    },
+    "BRU-Q1": {
+      "pass": true
+    },
+    "BRU-Q2B": {
+      "pass": true
+    },
+    "BRU-Q2D": {
+      "pass": true
+    },
+    "BRU-Q3": {
+      "pass": true
+    }
+  },
+  "per_point": {
+    "A": [
+      {
+        "seed": 100,
+        "rate_hz": 333.2624,
+        "global_freq_hz": 186.0,
+        "cv_isi": 0.0006251392687118479,
+        "kappa": 1.0,
+        "spectral_excess": 111302.35946404797,
+        "label": "saturated"
+      }
+    ],
+    "B": [
+      {
+        "seed": 100,
+        "rate_hz": 56.36844,
+        "global_freq_hz": 200.0,
+        "cv_isi": 0.5372669500001711,
+        "kappa": 0.2857170018574392,
+        "spectral_excess": 11.390126705108225,
+        "label": "oscillatory"
+      }
+    ],
+    "C": [
+      {
+        "seed": 100,
+        "rate_hz": 37.35884,
+        "global_freq_hz": 138.0,
+        "cv_isi": 0.39087541553366173,
+        "kappa": 0.19675877678199882,
+        "spectral_excess": 2.0767469419260998,
+        "label": "irregular"
+      }
+    ],
+    "D": [
+      {
+        "seed": 100,
+        "rate_hz": 5.56808,
+        "global_freq_hz": 27.0,
+        "cv_isi": 0.6248935176013444,
+        "kappa": 0.06976050348485269,
+        "spectral_excess": 6.543318907332468,
+        "label": "oscillatory"
+      }
+    ]
+  },
+  "verdict": "partial"
+}

@@ -1,0 +1,44 @@
+{
+  "paper": "vogels2011",
+  "stage": "P6",
+  "git_sha": "3a986c44e7389e95a88112f44940d79874458531",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "n_neurons": 500,
+  "duration_s": 5.0,
+  "elapsed_s": 6.6,
+  "criteria": {
+    "VOG-P6-API": {
+      "pass": true
+    },
+    "VOG-RE-P3-PRESERVED": {
+      "value_hz": 35.3275,
+      "target_hz": 3.0,
+      "rel_err": 10.775833333333333,
+      "band": 0.2,
+      "pass": false,
+      "note": "Compact N=500 5s P6 check; full-scale P3 v4 remains off (R-E) at 4.126 Hz (e=0.375 > 0.20)"
+    }
+  },
+  "seed_rows": [
+    {
+      "seed": 100,
+      "static_v_m_dtype": "float32",
+      "e_rate_last_1s_hz": 34.935,
+      "w_mean_final_nS": 2.8529139519296587,
+      "finite": true
+    },
+    {
+      "seed": 101,
+      "static_v_m_dtype": "float32",
+      "e_rate_last_1s_hz": 35.72,
+      "w_mean_final_nS": 2.8917955978983083,
+      "finite": true
+    }
+  ],
+  "verdict": "off (R-E)"
+}

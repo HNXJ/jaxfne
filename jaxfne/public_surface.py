@@ -652,17 +652,42 @@ def _symbol_signature_and_doc(obj: Any) -> tuple[str, str]:
     return sig, first_line
 
 
-def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]:
-    """Build a reproducible capability catalog directly from the live package.
+_REQUIRED_ADVANCED_SUBMODULES: tuple[str, ...] = (
+    "jaxfne.multiscale",
+    "jaxfne.fields",
+    "jaxfne.analysis",
+    "jaxfne.tutorial_utils",
+)
+_OPTIONAL_ADVANCED_SUBMODULES: tuple[tuple[str, str], ...] = (
+    ("jaxfne.vis.tutorial_panels", "vis"),
+)
 
-    Derives every entry from ``PUBLIC_EXPORTS``, ``_CANONICAL``,
-    ``_COMPATIBILITY``, and ``_ADVANCED`` plus live signatures and docstrings,
-    so consumer agents can discover native JaxFNE operations from an installed
-    wheel without any gitignored or repository-only catalog file.
+
+def _is_jaxfne_owned(obj: Any) -> bool:
+    """Return True only if ``obj`` is defined in ``jaxfne`` or ``jaxfne.*``."""
+    import functools
+    import types
+
+    if isinstance(obj, types.ModuleType):
+        name = getattr(obj, "__name__", "")
+        return name == "jaxfne" or name.startswith("jaxfne.")
+    target = obj.func if isinstance(obj, functools.partial) else obj
+    mod = getattr(target, "__module__", None)
+    return isinstance(mod, str) and (mod == "jaxfne" or mod.startswith("jaxfne."))
+
+
+def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str, Any]:
+    """Build the live capability catalog plus explicit optional-module skip diagnostics.
+
+    Required core submodules fail loudly on import or runtime error; declared
+    optional-extra submodules catch ``ImportError`` only and record the skip
+    reason in ``skipped_optional_modules``.
     """
+    import importlib
     import jaxfne as jtfne
 
     entries: list[dict[str, Any]] = []
+    skipped_optional: list[dict[str, str]] = []
     tiers: list[tuple[str, tuple[str, ...]]] = [
         ("CANONICAL", tuple(sorted(_CANONICAL))),
         ("COMPATIBILITY", tuple(sorted(_COMPATIBILITY))),
@@ -689,19 +714,18 @@ def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]
                 }
             )
     if include_advanced:
-        import importlib
-
-        for submod_name in (
-            "jaxfne.multiscale",
-            "jaxfne.fields",
-            "jaxfne.analysis",
-            "jaxfne.tutorial_utils",
-            "jaxfne.vis.tutorial_panels",
-        ):
+        loaded_submods: list[tuple[str, Any]] = []
+        for submod_name in _REQUIRED_ADVANCED_SUBMODULES:
+            loaded_submods.append((submod_name, importlib.import_module(submod_name)))
+        for submod_name, extra_name in _OPTIONAL_ADVANCED_SUBMODULES:
             try:
-                submod = importlib.import_module(submod_name)
-            except Exception:
-                continue
+                loaded_submods.append((submod_name, importlib.import_module(submod_name)))
+            except ImportError as exc:
+                skipped_optional.append(
+                    {"module": submod_name, "extra": extra_name, "error": str(exc)}
+                )
+
+        for submod_name, submod in loaded_submods:
             sub_names = getattr(submod, "__all__", None) or [
                 k for k in dir(submod) if not k.startswith("_")
             ]
@@ -709,7 +733,7 @@ def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]
                 if name in seen:
                     continue
                 obj = getattr(submod, name, None)
-                if obj is None or getattr(obj, "__module__", "") != submod.__name__ and not callable(obj):
+                if obj is None or not _is_jaxfne_owned(obj):
                     continue
                 seen.add(name)
                 sig, summary = _symbol_signature_and_doc(obj)
@@ -724,7 +748,18 @@ def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]
                         "summary": summary,
                     }
                 )
-    return entries
+    return {"entries": entries, "skipped_optional_modules": skipped_optional}
+
+
+def capability_catalog(*, include_advanced: bool = True) -> list[dict[str, Any]]:
+    """Build a reproducible capability catalog directly from the live package.
+
+    Derives every entry from ``PUBLIC_EXPORTS``, ``_CANONICAL``,
+    ``_COMPATIBILITY``, and ``_ADVANCED`` plus live signatures and docstrings,
+    so consumer agents can discover native JaxFNE operations from an installed
+    wheel without any gitignored or repository-only catalog file.
+    """
+    return capability_catalog_diagnostics(include_advanced=include_advanced)["entries"]
 
 
 def discover_capabilities(

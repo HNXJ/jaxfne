@@ -10,9 +10,8 @@ metadata:
 Setting, perturbing or reading the dependency state `H`, or running RBD with fixed `W`.
 
 ## AUTHORITIES
-1. `docs/theory/doctrine/rbs_rbd_hdp.md`; `docs/theory/doctrine/tfne_containment_architecture.md`.
-2. Live code: `Model.with_hdp_initial_state` (`jaxfne/_model.py`),
-   `Model.last_hdp_diagnostics`.
+1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("hdp")`.
+2. Live code: `Model.with_hdp_initial_state` (`jaxfne._model`), `Model.last_hdp_diagnostics`, `jaxfne.agent.observe(run, "h_trace")`.
 
 ## RULES
 - `H` is a finite-dimensional dependency-state container, not homeostasis;
