@@ -1,4 +1,4 @@
-.PHONY: test-dev test-broad test-release test-rc test-publication surface-contract public-surface-contract readme-atlas
+.PHONY: test-dev test-broad test-release test-rc test-publication public-surface-contract readme-atlas
 
 # Validation gates — file lists live in scripts/run_test_gate.py, not here.
 test-dev:
@@ -18,10 +18,6 @@ test-rc:
 
 test-publication:
 	python3 scripts/run_test_gate.py publication
-
-# Regenerate local development surface contract (gitignored artifacts/developer/).
-surface-contract:
-	python3 scripts/generate_surface_contract.py
 
 # Regenerate the tracked public surface contract artifact from the live module.
 public-surface-contract:
