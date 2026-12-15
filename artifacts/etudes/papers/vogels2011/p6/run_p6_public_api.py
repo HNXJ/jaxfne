@@ -17,7 +17,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 _PAPER_DIR = _HERE.parent
-_REPO_ROOT = _HERE.parents[4]
+_REPO_ROOT = Path(__file__).resolve().parents[5]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 if str(_PAPER_DIR) not in sys.path:
@@ -26,6 +26,8 @@ if str(_PAPER_DIR) not in sys.path:
 import jax
 import jaxfne as J
 import numpy as np
+
+assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the repo", J.__file__)
 
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from vogels2011_api import DT_MS, build_sim, build_spec, run_plastic_segment  # noqa: E402

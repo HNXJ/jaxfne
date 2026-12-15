@@ -10,7 +10,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
     "verify_wheel_consumer_workflows",
-    REPO / "scripts" / "verify_wheel_consumer_workflows.py",
+    REPO / "tests" / "verify_wheel_consumer_workflows.py",
 )
 mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mod)

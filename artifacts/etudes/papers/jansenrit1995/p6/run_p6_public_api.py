@@ -13,16 +13,18 @@ import sys
 import time
 from pathlib import Path
 
-import jax
-import jaxfne as J
-
 _HERE = Path(__file__).resolve().parent
 _PAPER_DIR = _HERE.parent
-_REPO_ROOT = _HERE.parents[4]
+_REPO_ROOT = Path(__file__).resolve().parents[5]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 if str(_PAPER_DIR) not in sys.path:
     sys.path.insert(0, str(_PAPER_DIR))
+
+import jax
+import jaxfne as J
+
+assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the repo", J.__file__)
 
 from run_jr_fig3 import FIG3_C, run_c  # noqa: E402
 from score_p3_v1 import score_seed  # noqa: E402
