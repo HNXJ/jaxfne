@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
 import subprocess
 import sys
 import time
@@ -98,14 +96,6 @@ def _sim_and_lfp(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--float64-seed", type=int, default=None)
-    args = ap.parse_args()
-    if args.float64_seed is not None:
-        r = _sim_and_lfp(args.float64_seed, 1.5, dt_ms=0.2, cm=1.0, rm=20000.0, ra=150.0, ampa_max_um=280.0)
-        print(json.dumps({"dtype": r["dtype"], "rate_hz": r["rate_hz"], "lfp_std": float(np.std(r["lfp"]))}, allow_nan=False))
-        return 0
-
     t0 = time.perf_counter()
     sha = _git_sha()
     backend = jax.default_backend()
@@ -156,13 +146,9 @@ def main() -> int:
     lif_dt_diag = {"dt_0p2ms_rate_hz": seed_rows[0]["rate_hz"], "dt_0p1ms_rate_hz": float(mid_rate), "dt_0p05ms_rate_hz": fine_test["rate_hz"]}
     lif_dt_ratio = max(lif_dt_diag.values()) / max(min(lif_dt_diag.values()), 1e-12)
 
-    env64 = dict(os.environ)
-    env64["JAX_ENABLE_X64"] = "1"
-    f64_proc = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), "--float64-seed", "20"],
-        capture_output=True, text=True, env=env64, check=True,
-    )
-    f64_row = json.loads(f64_proc.stdout.strip().splitlines()[-1])
+    with jax.experimental.enable_x64():
+        r64 = _sim_and_lfp(20, 1.5, dt_ms=0.2, cm=1.0, rm=20000.0, ra=150.0, ampa_max_um=280.0)
+    f64_row = {"dtype": r64["dtype"], "rate_hz": r64["rate_hz"], "lfp_std": float(np.std(r64["lfp"]))}
 
     n_seed_pass = sum(1 for r in seed_rows if r["seed_pass"])
     mean_a = float(np.mean([r["S_GT1a"]["r2"] for r in seed_rows]))

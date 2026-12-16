@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import argparse
 import json
-import os
 import subprocess
 import sys
 import time
@@ -140,28 +138,13 @@ def _run_seed(seed: int, *, t_total_s: float = 12.0, burn_s: float = 2.0, dt_ms:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--float64-seed", type=int, default=None)
-    args = ap.parse_args()
-    if args.float64_seed is not None:
-        print(json.dumps(_run_seed(args.float64_seed), allow_nan=False))
-        return 0
-
     t0 = time.perf_counter()
     sha = _git_sha()
     backend = jax.default_backend()
     seed_rows = [_run_seed(s) for s in SEEDS]
 
-    env64 = dict(os.environ)
-    env64["JAX_ENABLE_X64"] = "1"
-    f64_proc = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), "--float64-seed", "20"],
-        capture_output=True,
-        text=True,
-        env=env64,
-        check=True,
-    )
-    f64_row = json.loads(f64_proc.stdout.strip().splitlines()[-1])
+    with jax.experimental.enable_x64():
+        f64_row = _run_seed(20)
     f32_row = seed_rows[0]
     f64_rel_diff = abs(f64_row["v1_l23_mean"] - f32_row["v1_l23_mean"]) / max(abs(f64_row["v1_l23_mean"]), 1e-12)
 
