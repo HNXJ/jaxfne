@@ -258,7 +258,7 @@ def hdp_rule_to_subsystem_node(
     output_units: dict[str, str] | None = None,
     input_units: dict[str, str] | None = None,
     seed: int = 0,
-    dtype: Any = jnp.float64,
+    dtype: Any = None,
 ) -> SubsystemNode:
     """Lift a registered H-State rule (``HDPRuleDescriptor``) into a ``SubsystemNode``.
 
@@ -267,6 +267,8 @@ def hdp_rule_to_subsystem_node(
     declared ``aux_coords`` as observables. Inputs match ``desc.default_params`` keys
     plus ``spikes`` and ``v_mV``.
     """
+    if dtype is None:
+        dtype = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
     desc, rule_step = get_hdp_rule(rule_name)
     aux_len = max(1, len(desc.aux_coords)) if desc.aux_coords else 1
     aux0 = jnp.zeros((aux_len,), dtype=dtype) if init_aux is None else jnp.asarray(init_aux, dtype=dtype)

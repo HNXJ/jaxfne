@@ -68,17 +68,10 @@ def _to_numpy(arr: Any) -> Any:
     """Device-to-host safe conversion without importing matplotlib/plotly."""
     if arr is None:
         return None
-    try:
-        import jax
+    from .core import prepare_static_plot_matrix
 
-        if hasattr(arr, "device") or hasattr(arr, "device_buffer"):
-            return __import__("numpy").asarray(jax.device_get(arr))
-    except Exception:
-        pass
     try:
-        import numpy as _np
-
-        return _np.asarray(arr)
+        return prepare_static_plot_matrix(arr)
     except Exception:
         return arr
 

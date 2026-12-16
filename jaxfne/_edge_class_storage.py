@@ -258,6 +258,27 @@ def weight_matches_presynaptic_sign_magnitude(
     return bool(np.allclose(w, expected))
 
 
+def _resolved_tau_f64(edges: EdgeList) -> np.ndarray:
+    if edges.tau_storage == "per_edge" and int(edges.tau_ms.shape[0]) == int(edges.n_edges):
+        return np.asarray(edges.tau_ms, dtype=np.float64)
+    return np.asarray(resolve_edge_tau_ms(edges, np.float64), dtype=np.float64)
+
+
+def _expected_tau_for_storage(edges: EdgeList, expected: np.ndarray) -> np.ndarray:
+    import jax
+
+    is_f32_per_edge = (
+        edges.tau_storage == "per_edge"
+        and getattr(edges.tau_ms, "dtype", None) == np.float32
+    )
+    if is_f32_per_edge or (
+        edges.tau_storage != "per_edge"
+        and not jax.config.read("jax_enable_x64")
+    ):
+        return np.asarray(expected, dtype=np.float32).astype(np.float64)
+    return expected
+
+
 def tau_ms_matches_sign_receptor_table(edges: EdgeList) -> bool:
     """True when per-edge tau equals the explicitly qualified sign-only 2/5 ms map."""
     if edges.n_edges == 0:
@@ -265,8 +286,10 @@ def tau_ms_matches_sign_receptor_table(edges: EdgeList) -> bool:
     if edges.tau_storage == "sign_from_receptor":
         return True
     ri = np.asarray(resolve_receptor_index(edges), dtype=np.int32)
-    tau = np.asarray(resolve_edge_tau_ms(edges, np.float64), dtype=np.float64)
-    expected = np.where(ri == 0, sign_only_tau_exc_ms(), sign_only_tau_inh_ms())
+    tau = _resolved_tau_f64(edges)
+    expected = _expected_tau_for_storage(
+        edges, np.where(ri == 0, sign_only_tau_exc_ms(), sign_only_tau_inh_ms())
+    )
     return bool(np.array_equal(tau, expected))
 
 
@@ -283,8 +306,8 @@ def tau_ms_matches_declared_mechanism_table(
     ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
     if ri.min() < 0 or ri.max() >= mechanism_tau_table.size:
         return False
-    tau = np.asarray(resolve_edge_tau_ms(edges, np.float64), dtype=np.float64)
-    expected = mechanism_tau_table[ri]
+    tau = _resolved_tau_f64(edges)
+    expected = _expected_tau_for_storage(edges, np.asarray(mechanism_tau_table[ri], dtype=np.float64))
     return bool(np.array_equal(tau, expected))
 
 

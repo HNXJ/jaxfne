@@ -65,6 +65,6 @@ Sensitivity: a 0.1 ms synaptic and drive delay (one step) gives a ref. 42 lag of
 - Prereg and results: `artifacts/etudes/papers/caminos/PREREG_P3.md`, `PREREG_P3_v7_R4.md`, `PREREG_P6.md`, `RESULT_P3.md`, `RESULT_P6.md`.
 - Scores: `artifacts/etudes/papers/caminos/scores/` (`score.json`, `score_v7.json`, `p6_v2_score.json`).
 - Calibration record: `artifacts/etudes/papers/caminos/CALIBRATION.md`.
-- Raw counts and manifests: `F:\warehouse\caminos\p6_scored_v2\`, `F:\warehouse\caminos\scored\v7_20261012\`, and the held-out runs `F:\warehouse\caminos\calib\heldout_p007\`.
-- Lag re-score by the phase method: `F:\warehouse\caminos\calib\lag_ref42_p007.json`, with the estimator in `artifacts/etudes/papers/caminos/caminos_api.py` (`ref42_phase_delay`).
-- Sensitivity (0.1 ms delay): runs in `F:\warehouse\caminos\calib\sens_delay0p1_p007\`, scored to `F:\warehouse\caminos\calib\sens_delay0p1_score.json` by `artifacts/etudes/papers/caminos/score_delay_sensitivity.py`.
+- Raw counts and manifests: archived external warehouse runs (`p6_scored_v2`, `v7_20261012`, and held-out `heldout_p007`; see `artifacts/etudes/papers/caminos/CALIBRATION.md`).
+- Lag re-score by the phase method: `ref42_phase_delay` in `artifacts/etudes/papers/caminos/caminos_api.py` (archived `lag_ref42_p007.json`).
+- Sensitivity (0.1 ms delay): scored in `artifacts/etudes/papers/caminos/score_delay_sensitivity.py`.

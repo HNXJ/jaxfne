@@ -14,12 +14,9 @@ from typing import Any
 
 import jax
 import jax.numpy as jnp
-from jax import core as jax_core
 import numpy as np
 
-
-def _is_traced(val: Any) -> bool:
-    return isinstance(val, jax_core.Tracer)
+from ..validation import _is_traced
 
 
 def _check_positive_finite_eager(arr: jax.Array, name: str) -> None:

@@ -52,6 +52,8 @@ def check_fences(root: pathlib.Path | None = None, *, stats: dict[str, int] | No
         sys.path.insert(0, str(ROOT))
     import jaxfne as J  # noqa: E402
 
+    assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside repo", J.__file__)
+
     cache: dict = {}
 
     def resolve(chain: str) -> bool:

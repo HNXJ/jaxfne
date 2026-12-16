@@ -112,14 +112,15 @@ def onesided_psd_and_bandpower(
         raise ValueError(f"dt_s must be > 0, got {dt_s}")
     if f_hi_hz < f_lo_hz:
         raise ValueError(f"f_hi_hz ({f_hi_hz}) must be >= f_lo_hz ({f_lo_hz})")
-    x = jnp.asarray(signal, dtype=jnp.float64)
+    dt = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
+    x = jnp.asarray(signal, dtype=dt)
     n = int(x.shape[0])
     if n < 2:
         raise ValueError(f"signal must have at least 2 samples, got {n}")
     x0 = x - jnp.mean(x)
     spec = jnp.fft.rfft(x0)
     freqs = jnp.fft.rfftfreq(n, d=float(dt_s))
-    weights = jnp.full((spec.shape[0],), 2.0, dtype=jnp.float64).at[0].set(1.0)
+    weights = jnp.full((spec.shape[0],), 2.0, dtype=dt).at[0].set(1.0)
     if n % 2 == 0:
         weights = weights.at[-1].set(1.0)
     power_bins = weights * (jnp.abs(spec) ** 2) / float(n * n)
@@ -129,7 +130,7 @@ def onesided_psd_and_bandpower(
     band_power = jnp.sum(jnp.where(band_mask, power_bins, 0.0))
     total_power = jnp.sum(power_bins)
     signal_var = jnp.var(x0)
-    parseval_rel_err = jnp.abs(total_power - signal_var) / jnp.maximum(jnp.asarray(1e-30, dtype=jnp.float64), signal_var)
+    parseval_rel_err = jnp.abs(total_power - signal_var) / jnp.maximum(jnp.asarray(1e-30, dtype=dt), signal_var)
     return {
         "freqs_hz": freqs,
         "power_bins": power_bins,

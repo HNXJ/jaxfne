@@ -1487,3 +1487,10 @@ def make_recompilation_guard(
         compilation_registry.track_trace(name, (B, Z, C, T), cache_key)
         return fn(*args, **kwargs)
     return wrapped
+
+
+def _is_traced(val: Any) -> bool:
+    """Return True when ``val`` is an active JAX tracer."""
+    import jax
+
+    return isinstance(val, jax.core.Tracer)

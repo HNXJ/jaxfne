@@ -39,14 +39,14 @@ jobs:
           pip install -r docs/requirements.txt pyyaml
 
       - name: Compileall
-        run: python -m compileall -q jaxfne tests examples
+        run: python -m compileall -q jaxfne tests scripts examples
 
       - name: Lint (ruff) -- hard gate
         # Per-file ignores and their reasons: pyproject.toml [tool.ruff.lint.per-file-ignores].
         run: python -m ruff check jaxfne/
 
       - name: Lint scripts/tests/examples (ruff defect-class rules) -- hard gate
-        run: python -m ruff check scripts/ tests/ examples/ --select E711,E712,E721,E722,F601,F632,F811,F821,F823,F402,F401,F841
+        run: python -m ruff check scripts/ tests/ examples/ --select E711,E712,E721,E722,F601,F632,F811,F821,F823,F402,F401,F841,F541
 
       - name: Audit public docs language (no leaked doctrine, no obfuscated identifiers)
         run: PYTHONPATH=. python scripts/audit_public_docs_language.py --check

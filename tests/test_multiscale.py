@@ -647,3 +647,31 @@ def test_hstate_to_subsystem_equivalence():
     )
     # Impulse at step 1 -> stored in ring at macro_idx=1, read at macro_idx=1+2=3 -> drive_bias_mean peaks at step 3
     assert int(jnp.argmax(h_mb["mb"]["drive_bias_mean"])) == 3
+
+
+def test_o_t1_no_float64_truncation_warnings_when_x64_disabled():
+    """O-T1: edge resolution, psd_from_signal, and hdp_rule_to_subsystem_node respect x64=False."""
+    import jax
+    from jaxfne._edge_class_storage import tau_ms_matches_declared_mechanism_table
+    from jaxfne.emitters import EdgeList, resolve_edge_tau_ms, resolve_edge_weight
+    from jaxfne.multiscale.observation import onesided_psd_and_bandpower
+
+    if jax.config.read("jax_enable_x64"):
+        pytest.skip("requires jax_enable_x64=False")
+    edges = EdgeList(
+        pre=jnp.asarray([0, 1], dtype=jnp.int32),
+        post=jnp.asarray([1, 0], dtype=jnp.int32),
+        weight=jnp.asarray([0.1, -0.2], dtype=jnp.float32),
+        tau_ms=jnp.asarray([2.3, 5.7], dtype=jnp.float32),
+        delay_steps=jnp.asarray([1, 1], dtype=jnp.int32),
+        receptor_index=jnp.asarray([0, 1], dtype=jnp.int32),
+        tau_storage="per_edge",
+        mechanism_tau_table=np.asarray([2.3, 5.7], dtype=np.float64),
+    )
+    assert resolve_edge_tau_ms(edges, np.float64).dtype == jnp.float32
+    assert resolve_edge_weight(edges, np.float64).dtype == jnp.float32
+    assert tau_ms_matches_declared_mechanism_table(edges, np.asarray([2.3, 5.7], dtype=np.float64))
+    out_psd = onesided_psd_and_bandpower(np.sin(np.linspace(0.0, 4.0 * np.pi, 64)), dt_s=0.001, f_lo_hz=1.0, f_hi_hz=50.0)
+    assert out_psd["psd_per_hz"].dtype == jnp.float32
+    node = jms.hdp_rule_to_subsystem_node("stdp_test", "trace_stdp", dt_ms=0.5)
+    assert node.init_state["H"].dtype == jnp.float32

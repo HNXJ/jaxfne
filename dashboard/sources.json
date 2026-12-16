@@ -3964,16 +3964,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"`, fresh seeds `100, 101`, `V1<->V4`, `max Q=0.476 < 0.5`, `C_perp` gamma suppression `5.77e14x`; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; scored P3 awaits owner signature and `G6` Supplementary Methods weights.",
+      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20–24, `local-two-area PASS; 30-area BLOCKED`: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). Unsigned `prereg/P3_v2_draft.md` awaits owner signature; 30-area `core-nets.org` FLN/SLN remains login-walled.",
       "preregs": [],
       "files": {},
       "criteria": [],
       "sensitivity": [],
       "charts": [],
       "open": [
-        "Supplementary Methods PDF unreachable with this run's tools; time constants, weights, noise, delays and GC settings stay unknown.",
-        "Core rate emitter (`emitter='rate'`) and `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py` (`build_mejias_original_rate_spec` using `OpenSourceBrain/MejiasEtAl2016` `fig2/3/5` weights); 30-area `core-nets.org` FLN/SLN remains login-walled.",
-        "Anatomy files named on core-nets.org, which served a login wall on 2026-10-19."
+        "OpenSourceBrain/MejiasEtAl2016 `fig2/3/5` weights and `emitter='rate'` + `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py`; 30-area `core-nets.org` FLN/SLN matrix remains login-walled (`BLOCKED`)."
       ]
     },
     {
@@ -3981,7 +3979,7 @@
       "title": "Mazzoni et al. 2015 RWS LFP proxy, Figs. 4\u20137",
       "citation": "Mazzoni, Lind\u00e9n, Cuntz, Lansner, Panzeri and Einevoll, PLoS Comput Biol 11(12):e1004584",
       "replica": {
-        "scope": "Main-text Figs. 4\u20137 (PLoS Comput Biol 2015, doi:10.1371/journal.pcbi.1004584). B8 seed-0 pilot under substitute ground truth S-GT1; no scored P5 run yet.",
+        "scope": "Main-text Figs. 4–7 (PLoS Comput Biol 2015, doi:10.1371/journal.pcbi.1004584). P6 public-API + scoped P3 v2 surrogate-cable PASS (seeds 20–24) under S-GT1a/S-GT1b/M-GT1; Dryad physical reference BLOCKED.",
         "panels": [
           {
             "id": "4F",
@@ -4030,7 +4028,7 @@
       "class": "in progress",
       "question": "Does the jaxfne core reproduce the Reference Weighted Sum (RWS) LFP proxy (alpha=1.65, tau_AMPA=6 ms, tau_GABA=0 ms) explaining > 90% of multicompartment LFP variance and gamma peak tracking?",
       "page": "models/mazzoni2015.md",
-      "release": "0.5.13",
+      "release": "0.5.17",
       "tier": "T-jaxfne",
       "stage": "P2",
       "lane": {
@@ -4075,15 +4073,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"lif\"` + `kernel_lfp` `S-GT1a`/`S-GT1b`, fresh seeds `100, 101`: `0.5 spikes/ms` silent `0.0 Hz`, `M3_K3` `R^2=0.979` / `0.775`, `H2` `97.81%`/`97.44%`; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; Dryad/LFPy 3D oracle, `6 ms` RWS lag mismatch, and `~22 deg` distal gamma phase residual preserved.",
+      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20–24`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
       "preregs": [],
       "files": {},
       "criteria": [],
       "sensitivity": [],
       "charts": [],
       "open": [
-        "Substitute ground truth S-GT1 (`hagen2016_cell(\"L23E\")` apical AMPA vs somatic GABA) peaks near 0-1 ms lag rather than Mazzoni's 6 ms dendritic delay; Dryad deposit (doi:10.5061/dryad.j5r51) or LFPy 3D oracle remains uninspected.",
-        "B8 pilot uses uniform Poisson amplitude (0.55) without cortical OU noise or J_AMPA_th differentiation onto I cells."
+        "Dryad `dryad.j5r51` physical reference (`HTTP 401/403`) remains `BLOCKED`; `6 ms` RWS lag mismatch and `S-GT1b` gamma phase residual are preserved."
       ]
     },
     {
@@ -4091,7 +4088,7 @@
       "title": "Lee, Pennartz and Mejias 2025 predictive coding motifs, Figs. 4, 6 and 7",
       "citation": "Lee, Pennartz and Mejias, PLoS Comput Biol 21(9):e1013469",
       "replica": {
-        "scope": "Main-text Figs. 2, 4, 5, 6 and 7 (PLoS Comput Biol 2025, doi:10.1371/journal.pcbi.1013469). Stage-0 exhaustive motif search executed; Stage-1 Fig. 6 training/silencing blocked on core G1/G2.",
+        "scope": "Main-text Figs. 2, 4, 5, 6 and 7 (PLoS Comput Biol 2025, doi:10.1371/journal.pcbi.1013469). Stage-0 motif search + P6 + scoped P3 v2 Track 1+2 PASS (seeds 20–24); Stage-0 173/512 and full MNIST Stage-1 DEFERRED.",
         "panels": [
           {
             "id": "2",
@@ -4144,7 +4141,7 @@
       "class": "in progress",
       "question": "Does the jaxfne core reproduce the 173/32,768 PE+/PE- E-PV-SST-VIP microcircuits (Fig. 7), ~6 Hz oscillations (Fig. 4), and Fig. 6 interneuron silencing classes?",
       "page": "models/lee2025.md",
-      "release": "0.5.13",
+      "release": "0.5.17",
       "tier": "T-jaxfne",
       "stage": "P2",
       "lane": {

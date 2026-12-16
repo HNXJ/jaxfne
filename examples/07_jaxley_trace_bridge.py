@@ -72,7 +72,7 @@ def main():
     voltage_recording_by_time = voltage_time_by_unit  # [T, N] (same, different semantic)
 
     print("=== Jaxley Array-First Trace Bridge Tutorial (v0.2.22) ===\n")
-    print(f"Synthetic voltage traces generated:")
+    print("Synthetic voltage traces generated:")
     print(f"  Shape (time_by_unit): {voltage_time_by_unit.shape}")
     print(f"  Shape (unit_by_time): {voltage_unit_by_time.shape}")
     print(f"  Voltage range: [{voltage_time_by_unit.min():.2f}, {voltage_time_by_unit.max():.2f}] mV\n")
@@ -128,7 +128,7 @@ def main():
     spike_count_high = int(jnp.sum(signals_high_threshold.spikes))
     spike_count_none = int(jnp.sum(signals_no_spikes.spikes))
 
-    print(f"Spike derivation test:")
+    print("Spike derivation test:")
     print(f"  Threshold 0.0 mV (restrictive): {spike_count_default} spikes")
     print(f"  Threshold -50.0 mV (permissive): {spike_count_high} spikes")
     print(f"  Threshold None (zeros only): {spike_count_none} spikes")

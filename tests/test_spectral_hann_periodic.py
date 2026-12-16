@@ -38,3 +38,13 @@ def test_hann_window_is_periodic():
 
     assert got.shape == ref.shape == (freqs.size, n_contacts)
     np.testing.assert_allclose(got, ref, rtol=1e-5)
+
+
+def test_hann_psd_integer_input_matches_float32_even_and_odd():
+    """O-T2: Hann taper must cast to floating out_dtype before multiplying integer signals."""
+    for n_steps in (100, 99):
+        sig_i = jnp.ones((1, n_steps, 2), dtype=jnp.int32)
+        sig_f = jnp.ones((1, n_steps, 2), dtype=jnp.float32)
+        got = spectrolaminar_psd_jax(sig_i, 1000.0, window="hann")
+        ref = spectrolaminar_psd_jax(sig_f, 1000.0, window="hann")
+        np.testing.assert_allclose(np.asarray(got), np.asarray(ref), atol=1e-6, rtol=1e-5)

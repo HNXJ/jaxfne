@@ -62,20 +62,20 @@ def spectrolaminar_psd_jax(
     jax.Array
         PSD heatmap of shape ``(n_freqs, n_contacts)``.
     """
+    out_dtype = signal.dtype if jnp.issubdtype(signal.dtype, jnp.floating) else jnp.float32
     if window == "rectangular":
         tapered = signal
     elif window == "hann":
         n_steps = jnp.shape(signal)[1]
         # periodic Hann: w[k] = 0.5 - 0.5 cos(2 pi k / N), as scipy's
         # ``hann`` with ``fftbins=True`` (the ``welch_*`` convention)
-        taper = jnp.hanning(n_steps + 1)[:-1].astype(signal.dtype)[None, :, None]
-        tapered = signal * taper
+        taper = jnp.hanning(n_steps + 1)[:-1].astype(out_dtype)[None, :, None]
+        tapered = signal.astype(out_dtype) * taper
     else:
         raise ValueError(
             f"unsupported spectral window {window!r}; "
             "expected 'rectangular' or 'hann'"
         )
-    out_dtype = signal.dtype if jnp.issubdtype(signal.dtype, jnp.floating) else jnp.float32
     if freqs is None:
         freqs = jnp.linspace(1.0, 150.0, 96, dtype=out_dtype)
     n_trials, n_steps, n_contacts = tapered.shape

@@ -1,8 +1,8 @@
 # state
 
-Stamp: jaxfne@dev (`posture: maintenance_only` after `v0.5.16` publication 2026-12-15: `main` `cde0397e` / PR `#144`, tag `v0.5.16` `c5495dc6` on `84757c9f`, PyPI `0.5.16` via `publish.yml` `#49617911080`, `release-dist` `#16910457885`, CI `#49587279909` `7/7` PASS; `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-15
-Version: 0.5.16
-Target milestone: `v0.5.16` PUBLISHED (`posture: maintenance_only`; `v0.5.17+` adaptive replication roadmap proceeds only on roadmap/owner P3 signatures)
+Stamp: jaxfne@dev (`v0.5.17` RC + OCMA Enhancement Tournament `O-T1..O-T9` closed; `v0.5.16` published 2026-12-15: `main` `cde0397e` / PR `#144`, tag `v0.5.16` `c5495dc6` on `84757c9f`, PyPI `0.5.16` via `publish.yml` `#49617911080`; `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-16
+Version: 0.5.17
+Target milestone: `v0.5.17` RC (Stage A qualification; `main`/tag/PyPI publication owner-held)
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 

@@ -453,15 +453,6 @@ def _check_external_drive(N, R, given, allow_zero_delay: bool = False):
     if np.unique(t64).size != t64.size:
         raise ValueError(f"ext_targets must hold unique cell indices; got {t64.tolist()}")
 
-    def _nonneg_float(name, value):
-        try:
-            out = float(value)
-        except (TypeError, ValueError):
-            raise ValueError(f"{name} must be a number; got {value!r}")
-        if isinstance(value, bool) or not math.isfinite(out) or out < 0.0:
-            raise ValueError(f"{name} must be a finite float >= 0; got {value!r}")
-        return out
-
     lam = _checked_lambda(given["ext_lambda"])
     weight = _nonneg_float("ext_weight_nS", given["ext_weight_nS"])
     rec = given["ext_receptor"]
