@@ -30,6 +30,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "dashboard" / "notebooks"
 PNG_URI = re.compile(r'src="data:image/png;base64,([A-Za-z0-9+/=\s]+)"')
 WEBP_QUALITY = 82
+_VENV_SITE_RE = re.compile(r"/(?:home|Users)/[^/\s\"'<>]+/\.venvs/[^/\s\"'<>]+/lib/python[^/\s\"'<>]+/site-packages/")
+_REPO_PREFIX_RE = re.compile(r"/(?:home|Users)/[^/\s\"'<>]+/(?:\.cache/claude-tmp/_wt/[^/\s\"'<>]+|workspace/[^/\s\"'<>]+)/")
+_HOME_PREFIX_RE = re.compile(r"/(?:home|Users)/[^/\s\"'<>]+/")
 # The basic template carries no page shell or CSS; this shell keeps the page light and readable.
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,6 +52,14 @@ table {{ border-collapse: collapse; }} td, th {{ border: 1px solid #dde1e6; padd
 {body}
 </body></html>
 """
+
+
+def _sanitize_local_paths(html: str) -> str:
+    """Strip machine-local home/venv/worktree paths while preserving warning text."""
+    html = _VENV_SITE_RE.sub("<venv>/site-packages/", html)
+    html = _REPO_PREFIX_RE.sub("<repo>/", html)
+    html = _HOME_PREFIX_RE.sub("<home>/", html)
+    return html
 
 
 def _webp(match: re.Match) -> str:
@@ -72,7 +83,7 @@ def export(nb_path: pathlib.Path, show_code: bool = True) -> tuple[str, int]:
     body, _ = exporter.from_notebook_node(nb)
     body, n = PNG_URI.subn(_webp, body)
     title = next((c.source.splitlines()[0].lstrip("# ") for c in nb.cells if c.cell_type == "markdown"), nb_path.stem)
-    html = PAGE.format(title=title, body=body)
+    html = _sanitize_local_paths(PAGE.format(title=title, body=body))
     if n == 0:
         raise SystemExit(f"no figure in {nb_path}")
     return html, n

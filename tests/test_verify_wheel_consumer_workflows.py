@@ -75,17 +75,23 @@ def test_install_profile_diagnostics_base_and_viz():
             {"name": "plot_spectrolaminar_suite", "available": False, "optional_extra": "viz"},
             {"name": "plot_stdp_adaptation_suite", "available": False, "optional_extra": "viz"},
             {"name": "vis", "available": False, "optional_extra": "viz"},
+            {"name": "activity_trace_suite", "available": False, "optional_extra": "viz"},
+            {"name": "spectrolaminar_suite_3panel", "available": False, "optional_extra": "viz"},
+            {"name": "visualize_laminar_column_3d", "available": False, "optional_extra": "viz"},
         ],
         "unavailable_optional_exports": [
             {"name": "plot_raster", "tier": "CANONICAL", "extra": "viz", "error": "No module named 'matplotlib'"},
             {"name": "plot_spectrolaminar_suite", "tier": "CANONICAL", "extra": "viz", "error": "No module named 'matplotlib'"},
             {"name": "plot_stdp_adaptation_suite", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
             {"name": "vis", "tier": "CANONICAL", "extra": "viz", "error": "No module named 'matplotlib'"},
+            {"name": "activity_trace_suite", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
+            {"name": "spectrolaminar_suite_3panel", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
+            {"name": "visualize_laminar_column_3d", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
         ],
         "skipped_optional_modules": [
             {"module": "jaxfne.vis.tutorial_panels", "extra": "viz", "error": "No module named 'matplotlib'"}
         ],
-        "availability": {"base_ready": True, "viz_available": False, "available_count": 1, "unavailable_count": 4},
+        "availability": {"base_ready": True, "viz_available": False, "available_count": 1, "unavailable_count": 7},
     }
     assert mod.check_install_profile_diagnostics(base_diag, install_profile="auto", matplotlib_present=False) == "base"
     assert mod.check_install_profile_diagnostics(base_diag, install_profile="base", matplotlib_present=False) == "base"

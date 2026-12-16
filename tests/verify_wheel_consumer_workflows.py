@@ -93,7 +93,15 @@ def check_install_profile_diagnostics(
     if resolved_profile == "base":
         if has_mpl:
             raise AssertionError("base profile requires matplotlib to be absent")
-        expected_unavail = {"plot_raster", "plot_spectrolaminar_suite", "plot_stdp_adaptation_suite", "vis"}
+        expected_unavail = {
+            "plot_raster",
+            "plot_spectrolaminar_suite",
+            "plot_stdp_adaptation_suite",
+            "vis",
+            "activity_trace_suite",
+            "spectrolaminar_suite_3panel",
+            "visualize_laminar_column_3d",
+        }
         if unavail_names != expected_unavail:
             raise AssertionError(f"base profile expected unavailable_optional_exports={sorted(expected_unavail)}, got {sorted(unavail_names)}")
         if "jaxfne.vis.tutorial_panels" not in skipped_mods:

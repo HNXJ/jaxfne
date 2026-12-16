@@ -798,6 +798,32 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                 skipped_optional.append(
                     {"module": submod_name, "extra": extra_name, "error": str(exc)}
                 )
+                for name in sorted(_CURATED_SUBMODULE_EXPORTS.get(submod_name, ())):
+                    if name.startswith("_") or name in _EXCLUDED_ADVANCED_SYMBOLS or name in _EXPERIMENTAL_INTERNAL or name in seen:
+                        continue
+                    seen.add(name)
+                    unavailable_optional_exports.append(
+                        {
+                            "name": name,
+                            "tier": "ADVANCED",
+                            "extra": extra_name,
+                            "error": str(exc),
+                        }
+                    )
+                    entries.append(
+                        {
+                            "name": name,
+                            "tier": "ADVANCED",
+                            "root_export": False,
+                            "module": submod_name,
+                            "kind": "optional_export",
+                            "signature": "",
+                            "summary": f"Requires optional extra [{extra_name}]: {exc}",
+                            "available": False,
+                            "optional_extra": extra_name,
+                            "unavailable_reason": str(exc),
+                        }
+                    )
 
         for submod_name, submod, extra_name in loaded_submods:
             sub_names = _CURATED_SUBMODULE_EXPORTS.get(submod_name)

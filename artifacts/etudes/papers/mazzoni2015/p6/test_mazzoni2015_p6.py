@@ -35,7 +35,8 @@ def test_mazzoni2015_p6_score_and_manifest_schema():
     assert score["criteria"]["MAZ-P6-M3"]["pass"] is True
     assert score["criteria"]["MAZ-P3-PRESERVED"]["pass"] is False
     assert "M_GT1" in score["mean_m3_k3_r2"]
-    assert "dt_discretization_diagnostic" in score
+    assert "matched_grid_operator_dt_sensitivity" in score
+    assert "lif_network_dt_rate_diagnostic" in score
     assert "dryad_reference" in score
     row0 = score["seed_rows"][0]
     assert "M_GT1" in row0

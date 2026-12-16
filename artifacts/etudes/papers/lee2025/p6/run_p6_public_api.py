@@ -31,7 +31,6 @@ assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the r
 
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from jaxfne._construct_rate import rate_edge_arrays  # noqa: E402
-from jaxfne.emitters_rate import check_relu_fixed_point_and_stability  # noqa: E402
 from lee2025_motif_check import (  # noqa: E402
     TAU_MS,
     build_microcircuit_spec,
@@ -41,6 +40,7 @@ from lee2025_motif_check import (  # noqa: E402
     run_cocopc_exact_stage0_search,
     run_stage1_hebbian_pc_experiment,
     solve_active_set_steady_state,
+    verify_relu_stability_and_trajectory,
 )
 
 
@@ -98,8 +98,8 @@ def run_p6(*, t_s: float = 1.0, dt_ms: float = 0.5) -> dict:
         ok, r_kkt = solve_active_set_steady_state(w_realized, u_ext)
         assert ok, f"KKT solver failed for {row['name']}"
         err = float(np.max(np.abs(r_end - r_kkt)))
-        stability = check_relu_fixed_point_and_stability(
-            w_realized, u_ext, r_end, tau_ms=TAU_MS, dt_ms=float(dt_ms), delay_steps=1
+        stability = verify_relu_stability_and_trajectory(
+            w_realized, u_ext, r_end, tau_ms=TAU_MS, dt_ms=float(dt_ms), delay_steps=1, n_steps=1000
         )
         contrast_rows.append(
             {
@@ -112,26 +112,41 @@ def run_p6(*, t_s: float = 1.0, dt_ms: float = 0.5) -> dict:
             }
         )
 
-    unstable_neg_ctrl = check_relu_fixed_point_and_stability(
-        np.array([[1.5]]), np.array([-0.5]), np.array([1.0]), tau_ms=TAU_MS, dt_ms=float(dt_ms)
+    unstable_neg_ctrl = verify_relu_stability_and_trajectory(
+        np.array([[1.5]]), np.array([-0.5]), np.array([1.0]), tau_ms=TAU_MS, dt_ms=float(dt_ms), n_steps=1000
+    )
+    unstable_delay_ctrl = verify_relu_stability_and_trajectory(
+        np.array([[-2.5]]), np.array([3.5]), np.array([1.0]), tau_ms=5.0, dt_ms=1.0, delay_steps=10, n_steps=600
     )
     cocopc_s0 = run_cocopc_exact_stage0_search()
     stage1_pc = run_stage1_hebbian_pc_experiment(seed=0, n_epochs=80)
 
     max_kkt_err = max(r["max_abs_err"] for r in contrast_rows)
     all_stable = all(
-        r["stability"]["active_set_consistent"] and r["stability"]["dynamically_stable"]
+        r["stability"]["active_set_consistent"]
+        and r["stability"]["dynamically_stable"]
+        and r["stability"]["trajectory_converged"]
         for r in contrast_rows
     )
     neg_ctrl_caught = bool(
-        unstable_neg_ctrl["active_set_consistent"] and not unstable_neg_ctrl["dynamically_stable"]
+        unstable_neg_ctrl["active_set_consistent"]
+        and not unstable_neg_ctrl["dynamically_stable"]
+        and unstable_neg_ctrl["trajectory_diverged_or_oscillated"]
+        and unstable_delay_ctrl["active_set_consistent"]
+        and unstable_delay_ctrl["continuous_max_real_eig"] < 0.0
+        and not unstable_delay_ctrl["dynamically_stable"]
+        and unstable_delay_ctrl["trajectory_diverged_or_oscillated"]
     )
     criteria = {
         "LEE-P6-API-RELU": {"pass": bool(max_kkt_err < 1e-4)},
         "LEE-P6-RELU-STABILITY": {"pass": bool(all_stable and neg_ctrl_caught)},
         "LEE-P6-STAGE0-CW": {"pass": bool(cw["counts"]["total"] == 512 and cw["counts"]["universal"] == 135)},
         "LEE-P6-STAGE1-HEBBIAN": {
-            "pass": bool(stage1_pc["beats_null_lr0"] and len(stage1_pc["ablations"]) == 4)
+            "pass": bool(
+                stage1_pc["beats_null_lr0_unseen"]
+                and stage1_pc["beats_shuffled_unseen"]
+                and len(stage1_pc["ablations_unseen"]) == 4
+            )
         },
         "LEE-P3-PRESERVED": {
             "pass": False,
@@ -152,6 +167,7 @@ def run_p6(*, t_s: float = 1.0, dt_ms: float = 0.5) -> dict:
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "max_kkt_err": float(max_kkt_err),
         "unstable_negative_control": unstable_neg_ctrl,
+        "unstable_delay_negative_control": unstable_delay_ctrl,
         "cocopc_exact_stage0": cocopc_s0,
         "stage1_hebbian_pc": stage1_pc,
         "cw_counts": cw["counts"],
