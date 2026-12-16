@@ -128,3 +128,76 @@ def test_dense_and_edge_backend_do_not_change_truth_gates():
     assert dense.metadata["field_claim_level"] == "proxy_readout"
     assert edge.metadata["field_claim_level"] == "proxy_readout"
     assert edge.metadata["runtime"]["recurrent_backend"] == "edge_list"
+
+
+def test_edge_list_pytree_jit_with_multi_element_mechanism_tables():
+    """Array-valued class-storage tables on EdgeList must be pytree children, not static aux."""
+    import numpy as np
+
+    from jaxfne.emitters import EdgeList, resolve_edge_tau_ms, resolve_edge_weight
+
+    el_a = EdgeList(
+        pre=jnp.asarray([0, 1], dtype=jnp.int32),
+        post=jnp.asarray([1, 0], dtype=jnp.int32),
+        weight=jnp.zeros((0,), dtype=jnp.float32),
+        receptor_index=jnp.asarray([0, 1], dtype=jnp.int32),
+        tau_ms=jnp.zeros((0,), dtype=jnp.float32),
+        delay_steps=jnp.zeros((0,), dtype=jnp.int32),
+        tau_storage="from_mechanism_table",
+        delay_storage="uniform_zero",
+        mechanism_tau_table=jnp.asarray([2.0, 5.0], dtype=jnp.float32),
+        weight_storage="magnitude_times_presynaptic_sign",
+        weight_magnitude=jnp.asarray(0.25, dtype=jnp.float32),
+        mechanism_weight_magnitude_table=jnp.asarray([0.1, 0.2], dtype=jnp.float32),
+    )
+    el_b = EdgeList(
+        pre=jnp.asarray([0, 1], dtype=jnp.int32),
+        post=jnp.asarray([1, 0], dtype=jnp.int32),
+        weight=jnp.zeros((0,), dtype=jnp.float32),
+        receptor_index=jnp.asarray([0, 1], dtype=jnp.int32),
+        tau_ms=jnp.zeros((0,), dtype=jnp.float32),
+        delay_steps=jnp.zeros((0,), dtype=jnp.int32),
+        tau_storage="from_mechanism_table",
+        delay_storage="uniform_zero",
+        mechanism_tau_table=jnp.asarray([3.0, 7.0], dtype=jnp.float32),
+        weight_storage="magnitude_times_presynaptic_sign",
+        weight_magnitude=jnp.asarray(0.5, dtype=jnp.float32),
+        mechanism_weight_magnitude_table=jnp.asarray([0.3, 0.4], dtype=jnp.float32),
+    )
+    sign = jnp.asarray([1.0, -1.0], dtype=jnp.float32)
+
+    @jax.jit
+    def _resolve(ed):
+        return resolve_edge_tau_ms(ed, jnp.float32), resolve_edge_weight(ed, jnp.float32, presynaptic_sign=sign)
+
+    tau_a1, w_a1 = _resolve(el_a)
+    tau_a2, w_a2 = _resolve(el_a)
+    tau_b, w_b = _resolve(el_b)
+    np.testing.assert_allclose(np.asarray(tau_a1), [2.0, 5.0])
+    np.testing.assert_allclose(np.asarray(tau_a2), [2.0, 5.0])
+    np.testing.assert_allclose(np.asarray(w_a1), [0.1, -0.2])
+    np.testing.assert_allclose(np.asarray(w_a2), [0.1, -0.2])
+    np.testing.assert_allclose(np.asarray(tau_b), [3.0, 7.0])
+    np.testing.assert_allclose(np.asarray(w_b), [0.3, -0.4])
+
+    leaves, treedef = jax.tree_util.tree_flatten(el_a)
+    assert len(leaves) == 9
+    rebuilt = jax.tree_util.tree_unflatten(treedef, leaves)
+    np.testing.assert_allclose(np.asarray(rebuilt.mechanism_tau_table), [2.0, 5.0])
+    np.testing.assert_allclose(np.asarray(rebuilt.mechanism_weight_magnitude_table), [0.1, 0.2])
+    np.testing.assert_allclose(float(rebuilt.weight_magnitude), 0.25)
+
+    # Backward compatibility with legacy 5-child and 6-child pytrees.
+    legacy5 = EdgeList.tree_unflatten(
+        {"source_calibration_status": el_a.source_calibration_status},
+        leaves[:5],
+    )
+    assert legacy5.n_edges == 2
+    legacy6 = EdgeList.tree_unflatten(
+        {
+            "source_calibration_status": el_a.source_calibration_status,
+            "mechanism_tau_table": el_a.mechanism_tau_table,
+        },
+        leaves[:6],
+    )
+    np.testing.assert_allclose(np.asarray(legacy6.mechanism_tau_table), [2.0, 5.0])
