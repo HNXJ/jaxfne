@@ -127,7 +127,7 @@ manifest = build_atlas(
 
 <!-- ATLAS-INDEX:START -->
 
-Evidence index of validated atlases (24 models). Generated from committed `manifest.json` files — do not edit by hand; run `python scripts/generate_gallery.py --write`. In titles, `Nn` is N neurons. E/I = excitatory/inhibitory; CSD = current source density; LFP = local field potential; HDP = Hidden-state Dependent Plasticity; AAAB = oddball sequence A, A, A, B.
+Evidence index of validated atlases (25 models). Generated from committed `manifest.json` files — do not edit by hand; run `python scripts/generate_gallery.py --write`. In titles, `Nn` is N neurons. E/I = excitatory/inhibitory; CSD = current source density; LFP = local field potential; HDP = Hidden-state Dependent Plasticity; AAAB = oddball sequence A, A, A, B.
 
 ### `atlas/calibration_100` — Calibration-ready column, minimal run (100n, 200 ms)
 
@@ -263,6 +263,21 @@ State `validated` · N=12 · edges=132 · steps=2000 · config `a07c380b8304` ·
     <iframe class="jx-frame" src="https://hnxj.github.io/jaxfne/figures/lfp_csd_12/raster.html" loading="lazy" title="LFP/CSD laminar column (12n)"></iframe>
 
 *LFP/CSD laminar column (12n): spike raster.*
+
+### `atlas` — Canonical V1 Column (1000n)
+
+State `validated` · N=1000 · edges=215785 · steps=2000 · config `91f037cf383e` · jaxfne 0.5.17
+
+=== "Still"
+
+    ![Canonical V1 Column (1000n)](https://hnxj.github.io/jaxfne/figures/readme/raster.png#only-light)
+    ![Canonical V1 Column (1000n)](https://hnxj.github.io/jaxfne/figures/readme/raster.dark.png#only-dark)
+
+=== "Interactive"
+
+    <iframe class="jx-frame" src="https://hnxj.github.io/jaxfne/figures/readme/raster.html" loading="lazy" title="Canonical V1 Column (1000n)"></iframe>
+
+*Canonical V1 Column (1000n): spike raster.*
 
 ### `atlas/network_100_ei` — Balanced E/I population (100n)
 
