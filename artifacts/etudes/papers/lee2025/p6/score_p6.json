@@ -1,7 +1,7 @@
 {
   "paper": "lee2025",
   "stage": "P6",
-  "git_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
+  "git_sha": "a1f50628a879de84821f003daaa156bec97d95de",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -11,8 +11,80 @@
   "dt_ms": 0.5,
   "duration_s": 1.0,
   "universal_motif_index": 0,
-  "elapsed_s": 107.24,
+  "elapsed_s": 103.79,
   "max_kkt_err": 9.536743172944284e-08,
+  "unstable_negative_control": {
+    "active_indices": [
+      0
+    ],
+    "kkt_residual": 0.0,
+    "active_residual": 0.0,
+    "inactive_max_input": null,
+    "nonneg_ok": true,
+    "active_set_consistent": true,
+    "continuous_max_real_eig": 0.025,
+    "discrete_spectral_radius": 1.0125,
+    "delayed_spectral_radius": 1.0125,
+    "dynamically_stable": false
+  },
+  "cocopc_exact_stage0": {
+    "n_total_circuits": 512,
+    "n_input_patterns": 64,
+    "n_ppe_feasible": 430,
+    "n_npe_feasible": 83,
+    "n_universal": 78,
+    "published_claim": 173,
+    "sensitivity_range": [
+      135,
+      215
+    ],
+    "input_str": 1.0,
+    "offset_str": 0.5,
+    "thresholds": [
+      [
+        0.0,
+        0.1
+      ],
+      0.4
+    ]
+  },
+  "stage1_hebbian_pc": {
+    "seed": 0,
+    "n_epochs": 80,
+    "lr": 0.02,
+    "alpha": 0.0001,
+    "mse_initial": 0.19823050393185934,
+    "mse_final": 0.08739531112652327,
+    "mse_reduction_ratio": 2.26820525468327,
+    "null_lr0_mse_final": 0.19823050393185934,
+    "beats_null_lr0": true,
+    "ablations": {
+      "Control": {
+        "recon_mse": 0.08739531112652327,
+        "mean_ppe": 0.0885675681103783,
+        "mean_npe": 0.09413631637891674,
+        "delta_mse_vs_control": 0.0
+      },
+      "PV_off": {
+        "recon_mse": 0.21874574548146167,
+        "mean_ppe": 3.1472697186755103,
+        "mean_npe": 3.312039174583363,
+        "delta_mse_vs_control": 0.1313504343549384
+      },
+      "SST_off": {
+        "recon_mse": 0.2692475308395128,
+        "mean_ppe": 0.08853295867845551,
+        "mean_npe": 0.37825295354059785,
+        "delta_mse_vs_control": 0.18185221971298954
+      },
+      "VIP_off": {
+        "recon_mse": 0.28721907788919054,
+        "mean_ppe": 1.2650018398573915e-05,
+        "mean_npe": 3.7565078663695184e-06,
+        "delta_mse_vs_control": 0.19982376676266728
+      }
+    }
+  },
   "cw_counts": {
     "universal": 135,
     "threshold_gated": 76,
@@ -43,7 +115,23 @@
         0.0,
         1.4
       ],
-      "max_abs_err": 2.3841857821338408e-08
+      "max_abs_err": 2.3841857821338408e-08,
+      "stability": {
+        "active_indices": [
+          0,
+          1,
+          3
+        ],
+        "kkt_residual": 2.9802322387695312e-08,
+        "active_residual": 2.9802322387695312e-08,
+        "inactive_max_input": -0.29999998211860657,
+        "nonneg_ok": true,
+        "active_set_consistent": true,
+        "continuous_max_real_eig": -0.05,
+        "discrete_spectral_radius": 0.9750801249128196,
+        "delayed_spectral_radius": 0.9750801249128196,
+        "dynamically_stable": true
+      }
     },
     {
       "contrast": "td_1_2",
@@ -60,7 +148,23 @@
         0.0,
         2.4
       ],
-      "max_abs_err": 9.536743172944284e-08
+      "max_abs_err": 9.536743172944284e-08,
+      "stability": {
+        "active_indices": [
+          0,
+          1,
+          3
+        ],
+        "kkt_residual": 8.940696716308594e-08,
+        "active_residual": 8.940696716308594e-08,
+        "inactive_max_input": -0.8000000417232513,
+        "nonneg_ok": true,
+        "active_set_consistent": true,
+        "continuous_max_real_eig": -0.05,
+        "discrete_spectral_radius": 0.9750801249128196,
+        "delayed_spectral_radius": 0.9750801249128196,
+        "dynamically_stable": true
+      }
     },
     {
       "contrast": "bu_2_1",
@@ -77,19 +181,41 @@
         0.0,
         1.8
       ],
-      "max_abs_err": 4.768371586472142e-08
+      "max_abs_err": 4.768371586472142e-08,
+      "stability": {
+        "active_indices": [
+          0,
+          1,
+          3
+        ],
+        "kkt_residual": 5.960464477539063e-08,
+        "active_residual": 5.960464477539063e-08,
+        "inactive_max_input": -0.09999996423721313,
+        "nonneg_ok": true,
+        "active_set_consistent": true,
+        "continuous_max_real_eig": -0.05,
+        "discrete_spectral_radius": 0.9750801249128196,
+        "delayed_spectral_radius": 0.9750801249128196,
+        "dynamically_stable": true
+      }
     }
   ],
   "criteria": {
     "LEE-P6-API-RELU": {
       "pass": true
     },
+    "LEE-P6-RELU-STABILITY": {
+      "pass": true
+    },
     "LEE-P6-STAGE0-CW": {
+      "pass": true
+    },
+    "LEE-P6-STAGE1-HEBBIAN": {
       "pass": true
     },
     "LEE-P3-PRESERVED": {
       "pass": false,
-      "note": "Unsigned P3_v2_draft.md; Fig. 7 stimulus amplitudes (173 vs [135, 215]) & Stage-1 Hebbian G2 remain open"
+      "note": "Unsigned P3_v2_draft.md; Fig. 7 stimulus amplitudes (173 vs [135, 215]) & full MNIST Stage-1 scale remain open"
     }
   },
   "verdict": "in progress"

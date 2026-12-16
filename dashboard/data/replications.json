@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-15T20:00:20Z",
-    "dev_sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f",
-    "data_revision": "ac0a6573457ac2f16b74a0abcff71c517562383f2eee5296a017341ee25d1e3e"
+    "utc": "2026-12-16T12:57:06Z",
+    "dev_sha": "a1f50628a879de84821f003daaa156bec97d95de",
+    "data_revision": "50274e23143bb8f1ba94126d5efb28369da7852f21ba98c5b89769970043e6ba"
   },
   "papers": [
     {
@@ -6277,7 +6277,7 @@
       "charts": [],
       "open": [
         "Supplementary Methods PDF unreachable with this run's tools; time constants, weights, noise, delays and GC settings stay unknown.",
-        "Core rate emitter (`emitter='rate'`) and `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py` (`run_rate_pilot`); exact Supplementary Methods weights remain open (G6).",
+        "Core rate emitter (`emitter='rate'`) and `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py` (`build_mejias_original_rate_spec` using `OpenSourceBrain/MejiasEtAl2016` `fig2/3/5` weights); 30-area `core-nets.org` FLN/SLN remains login-walled.",
         "Anatomy files named on core-nets.org, which served a login wall on 2026-10-19."
       ],
       "verdict_summary": {
