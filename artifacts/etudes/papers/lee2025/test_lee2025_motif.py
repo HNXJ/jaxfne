@@ -126,10 +126,10 @@ def test_feasible_contrast_sets_partition_all_512_matrices():
 
 
 def test_cocopc_exact_stage0_and_stage1_hebbian_pc():
-    from jaxfne.emitters_rate import check_relu_fixed_point_and_stability
     from lee2025_motif_check import (
         run_cocopc_exact_stage0_search,
         run_stage1_hebbian_pc_experiment,
+        verify_relu_stability_and_trajectory,
     )
 
     s0 = run_cocopc_exact_stage0_search(t_s=0.6, dt_ms=1.0)
@@ -138,15 +138,36 @@ def test_cocopc_exact_stage0_and_stage1_hebbian_pc():
     assert 1 <= s0["n_universal"] <= 512
 
     s1 = run_stage1_hebbian_pc_experiment(seed=0, n_epochs=60)
-    assert s1["beats_null_lr0"] is True
-    assert s1["mse_final"] < s1["mse_initial"]
+    assert len(s1["unseen_test_sha256"]) == 64
+    assert s1["beats_null_lr0_unseen"] is True
+    assert s1["beats_shuffled_unseen"] is True
+    assert s1["unseen_mse_hebbian"] < s1["unseen_mse_shuffled"]
     for cond in ("Control", "PV_off", "SST_off", "VIP_off"):
-        assert cond in s1["ablations"]
-        assert np.isfinite(s1["ablations"][cond]["recon_mse"])
+        assert cond in s1["ablations_unseen"]
+        assert np.isfinite(s1["ablations_unseen"][cond]["recon_mse"])
 
-    # Unstable ReLU negative control: KKT passes, Layer-2 stability catches instability
-    rep_bad = check_relu_fixed_point_and_stability(
-        np.array([[1.5]]), np.array([-0.5]), np.array([1.0]), tau_ms=20.0, dt_ms=0.5
+    # Stable motif trajectory converges back to fixed point (active unit 0: 0.2*1.25 + 1.0 = 1.25, unit 1: 0.4*1.25 - 0.6 = -0.1 <= 0)
+    w_stab = np.array([[0.2, -0.5], [0.4, -0.3]], dtype=np.float64)
+    u_stab = np.array([1.0, -0.6], dtype=np.float64)
+    r_stab = np.array([1.25, 0.0], dtype=np.float64)
+    rep_ok = verify_relu_stability_and_trajectory(w_stab, u_stab, r_stab, tau_ms=20.0, dt_ms=0.5, delay_steps=1, n_steps=2000)
+    assert rep_ok["active_set_consistent"] is True
+    assert rep_ok["dynamically_stable"] is True
+    assert rep_ok["trajectory_converged"] is True
+
+    # Unstable continuous ReLU negative control: KKT passes, Layer-2 & trajectory catch instability
+    rep_bad = verify_relu_stability_and_trajectory(
+        np.array([[1.5]]), np.array([-0.5]), np.array([1.0]), tau_ms=20.0, dt_ms=0.5, delay_steps=1, n_steps=1000
     )
     assert rep_bad["active_set_consistent"] is True
     assert rep_bad["dynamically_stable"] is False
+    assert rep_bad["trajectory_diverged_or_oscillated"] is True
+
+    # Delay-destabilized negative control: continuous stable, delayed unstable, trajectory diverges/oscillates
+    rep_del = verify_relu_stability_and_trajectory(
+        np.array([[-2.5]]), np.array([3.5]), np.array([1.0]), tau_ms=5.0, dt_ms=1.0, delay_steps=10, n_steps=600
+    )
+    assert rep_del["active_set_consistent"] is True
+    assert rep_del["continuous_max_real_eig"] < 0.0
+    assert rep_del["dynamically_stable"] is False
+    assert rep_del["trajectory_diverged_or_oscillated"] is True

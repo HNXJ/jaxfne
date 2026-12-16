@@ -635,6 +635,77 @@ def _run_cocopc_infer_block(
     }
 
 
+def verify_relu_stability_and_trajectory(
+    W: np.ndarray,
+    u: np.ndarray,
+    r_fp: np.ndarray,
+    *,
+    tau_ms: float = TAU_MS,
+    dt_ms: float = 0.5,
+    delay_steps: int = 1,
+    eps: float = 1e-3,
+    n_steps: int = 1000,
+) -> dict[str, object]:
+    """Verify Layer-1 KKT consistency, Layer-2 linear/delayed stability, and Layer-3 perturbed trajectory."""
+    from jaxfne.emitters_rate import (
+        check_relu_fixed_point_and_stability,
+        make_rate_params,
+        simulate_rate_edge,
+    )
+
+    w_arr = np.asarray(W, dtype=np.float64)
+    u_arr = np.asarray(u, dtype=np.float64).ravel()
+    r_arr = np.asarray(r_fp, dtype=np.float64).ravel()
+    n = r_arr.shape[0]
+    layer12 = check_relu_fixed_point_and_stability(
+        w_arr, u_arr, r_arr, tau_ms=tau_ms, dt_ms=dt_ms, delay_steps=delay_steps
+    )
+
+    r0 = np.maximum(r_arr + float(eps), 0.0)
+    params = make_rate_params([f"U{i}" for i in range(n)])
+    params = params.__class__(
+        tau_ms=np.full((n,), float(tau_ms), dtype=np.float64),
+        transfer=tuple("relu" for _ in range(n)),
+        gain=np.ones((n,), dtype=np.float64),
+        sigma=np.zeros((n,), dtype=np.float64),
+        r0=r0,
+        drive=u_arr,
+        sign=np.ones((n,), dtype=np.float64),
+        W=np.zeros((0, 0), dtype=np.float64),
+        labels=params.labels,
+    )
+    pre, post = np.meshgrid(np.arange(n, dtype=np.int64), np.arange(n, dtype=np.int64))
+    pre_f = pre.ravel()
+    post_f = post.ravel()
+    w_f = w_arr[post_f, pre_f]
+    sim = simulate_rate_edge(
+        params,
+        n_steps=int(n_steps),
+        dt_ms=float(dt_ms),
+        edge_pre=pre_f,
+        edge_post=post_f,
+        edge_weight=w_f,
+        edge_delay_steps=np.full(pre_f.shape, int(delay_steps), dtype=np.int64),
+        drive=u_arr,
+    )
+    traj = np.asarray(sim["rates"], dtype=np.float64)
+    diffs = np.max(np.abs(traj - r_arr[None, :]), axis=1)
+    init_pert = float(np.max(np.abs(r0 - r_arr)))
+    final_dev = float(diffs[-1])
+    max_dev = float(np.max(diffs))
+    traj_conv = bool(final_dev < 1e-4)
+    traj_div = bool(final_dev > 5.0 * init_pert or max_dev > 10.0 * init_pert)
+    return {
+        **layer12,
+        "delay_steps": int(delay_steps),
+        "initial_perturbation": init_pert,
+        "final_deviation": final_dev,
+        "max_deviation": max_dev,
+        "trajectory_converged": traj_conv,
+        "trajectory_diverged_or_oscillated": traj_div,
+    }
+
+
 def run_stage1_hebbian_pc_experiment(
     *,
     seed: int = 0,
@@ -643,28 +714,59 @@ def run_stage1_hebbian_pc_experiment(
     alpha: float = 1e-4,
     n_in: int = 16,
     n_hid: int = 8,
-    n_patterns: int = 6,
+    n_train: int = 12,
+    n_test: int = 8,
+    latent_rank: int = 4,
 ) -> dict[str, object]:
-    """Run Stage-1 CoCoPC Hebbian predictive coding + 4 interneuron silencing ablations.
-
-    Uses :func:`jaxfne.emitters_rate.rate_hebbian_weight_update` on synthetic
-    nonnegative patterns, compares against a ``lr=0`` null control, and reports
-    ``Control``, ``PV off``, ``SST off``, and ``VIP off`` ablations.
-    """
+    """Run Stage-1 CoCoPC Hebbian PC with frozen unseen X_test, lr=0 null, shuffled control, and 4 ablations."""
+    import hashlib
     from jaxfne.emitters_rate import rate_hebbian_weight_update
 
     rng = np.random.default_rng(int(seed))
-    X = rng.uniform(0.1, 1.0, size=(n_in, n_patterns))
+    basis = np.zeros((n_in, latent_rank), dtype=np.float64)
+    block = max(1, n_in // latent_rank)
+    for k in range(latent_rank):
+        basis[k * block : min(n_in, (k + 1) * block), k] = 1.0
+    basis /= np.maximum(np.linalg.norm(basis, axis=0, keepdims=True), 1e-12)
+
+    def _draw_patterns(m: int) -> np.ndarray:
+        codes = np.zeros((latent_rank, m), dtype=np.float64)
+        for j in range(m):
+            codes[j % latent_rank, j] = rng.uniform(0.7, 1.2)
+        return basis @ codes
+
+    X_train = _draw_patterns(n_train)
+    X_test = _draw_patterns(n_test)
+    unseen_test_sha256 = hashlib.sha256(np.ascontiguousarray(X_test, dtype=np.float64).tobytes()).hexdigest()
+
     W_init = rng.uniform(0.0, 1.0, size=(n_hid, n_in)) / np.sqrt(float(n_in))
 
-    # Null control (lr=0)
-    null_res = _run_cocopc_infer_block(W_init, X)
-    null_mse_final = float(null_res["recon_mse"])
+    # 1. lr=0 null on frozen unseen X_test
+    null_unseen = _run_cocopc_infer_block(W_init, X_test)
+    unseen_mse_null = float(null_unseen["recon_mse"])
 
+    # 2. Shuffled-learning control (breaks stimulus-specific Hebbian pairing)
+    W_shuf = W_init.copy()
+    for _ in range(int(n_epochs)):
+        inf_s = _run_cocopc_infer_block(W_shuf, X_train)
+        perm = rng.permutation(n_train)
+        W_shuf = rate_hebbian_weight_update(
+            W_shuf,
+            inf_s["ppe_pyr"],
+            inf_s["rep_r1"][:, perm],
+            lr=float(lr),
+            r_pre_neg=inf_s["npe_pyr"],
+            decay=float(alpha),
+            nonneg=True,
+        )
+    shuf_unseen = _run_cocopc_infer_block(W_shuf, X_test)
+    unseen_mse_shuffled = float(shuf_unseen["recon_mse"])
+
+    # 3. Matched Hebbian learning on X_train -> evaluated on frozen unseen X_test
     W = W_init.copy()
     mse_history: list[float] = []
     for _ in range(int(n_epochs)):
-        inf = _run_cocopc_infer_block(W, X)
+        inf = _run_cocopc_infer_block(W, X_train)
         mse_history.append(float(inf["recon_mse"]))
         W = rate_hebbian_weight_update(
             W,
@@ -676,29 +778,38 @@ def run_stage1_hebbian_pc_experiment(
             nonneg=True,
         )
 
-    final_ctrl = _run_cocopc_infer_block(W, X, silence=None)
-    mse_initial = float(mse_history[0])
-    mse_final = float(final_ctrl["recon_mse"])
+    final_ctrl_unseen = _run_cocopc_infer_block(W, X_test, silence=None)
+    unseen_mse_hebbian = float(final_ctrl_unseen["recon_mse"])
 
-    ablations: dict[str, dict[str, float]] = {}
+    ablations_unseen: dict[str, dict[str, float]] = {}
     for cond, sil in [("Control", None), ("PV_off", "PV"), ("SST_off", "SST"), ("VIP_off", "VIP")]:
-        res = _run_cocopc_infer_block(W, X, silence=sil)
-        ablations[cond] = {
+        res = _run_cocopc_infer_block(W, X_test, silence=sil)
+        ablations_unseen[cond] = {
             "recon_mse": float(res["recon_mse"]),
             "mean_ppe": float(res["mean_ppe"]),
             "mean_npe": float(res["mean_npe"]),
-            "delta_mse_vs_control": float(res["recon_mse"]) - mse_final,
+            "delta_mse_vs_control": float(res["recon_mse"]) - unseen_mse_hebbian,
         }
 
+    mse_initial = float(mse_history[0])
     return {
         "seed": int(seed),
         "n_epochs": int(n_epochs),
         "lr": float(lr),
         "alpha": float(alpha),
+        "n_train": int(n_train),
+        "n_test": int(n_test),
+        "unseen_test_sha256": unseen_test_sha256,
         "mse_initial": mse_initial,
-        "mse_final": mse_final,
-        "mse_reduction_ratio": float(mse_initial / max(mse_final, 1e-12)),
-        "null_lr0_mse_final": null_mse_final,
-        "beats_null_lr0": bool(mse_final < null_mse_final),
-        "ablations": ablations,
+        "mse_final": unseen_mse_hebbian,
+        "mse_reduction_ratio": float(unseen_mse_null / max(unseen_mse_hebbian, 1e-12)),
+        "null_lr0_mse_final": unseen_mse_null,
+        "unseen_mse_hebbian": unseen_mse_hebbian,
+        "unseen_mse_null_lr0": unseen_mse_null,
+        "unseen_mse_shuffled": unseen_mse_shuffled,
+        "beats_null_lr0": bool(unseen_mse_hebbian < unseen_mse_null),
+        "beats_null_lr0_unseen": bool(unseen_mse_hebbian < unseen_mse_null),
+        "beats_shuffled_unseen": bool(unseen_mse_hebbian < unseen_mse_shuffled),
+        "ablations": ablations_unseen,
+        "ablations_unseen": ablations_unseen,
     }

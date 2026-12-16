@@ -85,16 +85,18 @@ def test_runtime_capability_catalog_reproducible():
 
     diag = capability_catalog_diagnostics(include_advanced=True)
     cat = diag["entries"]
-    skipped_viz = not diag["availability"]["viz_available"]
+    viz_available = bool(diag["availability"]["viz_available"])
     root_names = {r["name"] for r in cat if r["root_export"]}
     assert root_names == set(PUBLIC_EXPORTS)
     assert len(PUBLIC_EXPORTS) == 209
+    assert len(cat) == 406
 
     for fn in SPECTRO_REQUIRED:
-        if fn == "spectrolaminar_suite_3panel" and skipped_viz:
-            continue
         hits = discover_capabilities(fn)
         assert any(h["name"] == fn for h in hits), f"missing {fn} from runtime discovery"
+        if fn == "spectrolaminar_suite_3panel":
+            match = next(h for h in hits if h["name"] == fn)
+            assert match["available"] is viz_available
 
     md = render_capability_catalog_markdown(include_advanced=False)
     lowered = md.lower()
@@ -196,7 +198,15 @@ def test_capability_catalog_optional_viz_root_exports_without_matplotlib(monkeyp
     assert root_names == set(PUBLIC_EXPORTS)
     assert len(PUBLIC_EXPORTS) == 209
 
-    expected_unavail = {"plot_raster", "plot_spectrolaminar_suite", "plot_stdp_adaptation_suite", "vis"}
+    expected_unavail = {
+        "plot_raster",
+        "plot_spectrolaminar_suite",
+        "plot_stdp_adaptation_suite",
+        "vis",
+        "activity_trace_suite",
+        "spectrolaminar_suite_3panel",
+        "visualize_laminar_column_3d",
+    }
     assert {x["name"] for x in diag["unavailable_optional_exports"]} == expected_unavail
     assert all(x["extra"] == "viz" for x in diag["unavailable_optional_exports"])
     assert diag["skipped_optional_modules"] == [
@@ -237,8 +247,9 @@ def test_capability_catalog_excludes_internal_and_deprecated_helpers():
 
     diag = capability_catalog_diagnostics(include_advanced=True)
     cat = diag["entries"]
-    skipped_viz = not diag["availability"]["viz_available"]
+    viz_available = bool(diag["availability"]["viz_available"])
     names = {r["name"] for r in cat}
+    by_name = {r["name"]: r for r in cat}
     assert all(not n.startswith("_") for n in names), [n for n in names if n.startswith("_")]
     assert names.isdisjoint(_EXPERIMENTAL_INTERNAL), sorted(names & _EXPERIMENTAL_INTERNAL)
     forbidden = {
@@ -255,6 +266,6 @@ def test_capability_catalog_excludes_internal_and_deprecated_helpers():
     assert not leaked, f"internal/deprecated helpers leaked into capability_catalog: {leaked}"
     assert set(PUBLIC_EXPORTS).issubset(names)
     for fn in SPECTRO_REQUIRED:
-        if fn == "spectrolaminar_suite_3panel" and skipped_viz:
-            continue
         assert fn in names
+        if fn == "spectrolaminar_suite_3panel":
+            assert by_name[fn]["available"] is viz_available

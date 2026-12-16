@@ -265,3 +265,30 @@ def test_mazzoni_table4_mgt1_and_complex_cross_spectra(tmp_path):
     present = evaluate_dryad_j5r51_reference(dryad_dir)
     assert present["available"] is True
     assert present["files"]["electrode_LFP15.out"]["n_channels"] == 4
+
+
+def test_mazzoni_matched_grid_dt_sensitivity_and_window_ms():
+    from mazzoni2015_api import (
+        evaluate_complex_cross_spectral_agreement,
+        evaluate_timestep_sensitivity_matched_grid,
+    )
+
+    # window_ms=204.8 preserves low-band coherence at dt=0.05 ms
+    dt_fine = 0.05
+    t_ms = np.arange(8000) * dt_fine
+    sig = np.sin(2.0 * np.pi * 10.0 * t_ms / 1000.0) + 0.5 * np.sin(2.0 * np.pi * 50.0 * t_ms / 1000.0)
+    phi = np.column_stack([sig, sig])
+    cs = evaluate_complex_cross_spectral_agreement(phi, phi, dt_fine, window_ms=204.8)
+    assert cs["coherence_low"] > 0.99
+    assert cs["coherence_gamma"] > 0.99
+
+    rng = np.random.default_rng(11)
+    spk_fit = rng.binomial(1, 0.005, size=(4000, 20)).astype(np.float32)
+    spk_test = rng.binomial(1, 0.005, size=(4000, 20)).astype(np.float32)
+    ctypes = np.array(["E"] * 16 + ["I"] * 4)
+    diag = evaluate_timestep_sensitivity_matched_grid(spk_fit, spk_test, ctypes)
+    assert diag["input_spike_totals_equal"] is True
+    assert diag["observation_grid_dt_ms"] == 0.2
+    for key in ("dt_0p05ms", "dt_0p1ms", "dt_0p2ms"):
+        assert key in diag["per_dt"]
+        assert diag["per_dt"][key]["m3_k3_matched_grid"]["cross_spec"]["coherence_low"] > 0.0

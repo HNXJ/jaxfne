@@ -44,6 +44,9 @@ def test_lee2025_p6_score_and_manifest_schema():
     assert "cocopc_exact_stage0" in score
     assert "stage1_hebbian_pc" in score
     assert "unstable_negative_control" in score
+    assert "unstable_delay_negative_control" in score
+    assert "unseen_test_sha256" in score["stage1_hebbian_pc"]
+    assert score["stage1_hebbian_pc"]["beats_shuffled_unseen"] is True
     assert score["max_kkt_err"] < 1e-4
     assert score["verdict"] == "in progress"
 

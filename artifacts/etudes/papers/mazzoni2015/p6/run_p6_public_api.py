@@ -40,6 +40,7 @@ from mazzoni2015_api import (  # noqa: E402
     evaluate_complex_cross_spectral_agreement,
     evaluate_dryad_j5r51_reference,
     evaluate_heldout_fidelity,
+    evaluate_timestep_sensitivity_matched_grid,
     exact_h2_truncation_metrics,
     fit_m3_modal_transfer,
     fit_nested_transfer_models,
@@ -92,6 +93,8 @@ def _sim_and_lfp(
     return {
         "dtype": str(v_m.dtype),
         "rate_hz": float(spikes[burn:].sum() / ((t_s - 0.1) * spikes.shape[1])),
+        "spikes": spikes,
+        "ctypes": ctypes,
         "i_ampa": proxies["_ampa_mag"][burn:],
         "i_gaba": proxies["_gaba_mag"][burn:],
         "lfp": lfp[burn:],
@@ -165,25 +168,17 @@ def run_p6(*, fit_seed: int = 0, test_seeds: tuple[int, ...] = (100, 101)) -> di
             }
         )
 
-    # Discretization diagnostic on S_GT1b M3_K3: dt=0.2 ms vs dt=0.05 ms (apples-to-apples t_s=0.8)
-    fit_b_coarse = _sim_and_lfp(fit_seed, 1.5, t_s=0.8, dt_ms=0.2, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
-    m3_b_coarse = fit_m3_modal_transfer(fit_b_coarse["i_ampa"], fit_b_coarse["i_gaba"], fit_b_coarse["lfp"], 0.2, mod_b, n_modes=3)
-    test_b_coarse = _sim_and_lfp(test_seeds[0], 1.5, t_s=0.8, dt_ms=0.2, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
-    pm3_b_coarse = predict_m3_modal_transfer(m3_b_coarse, test_b_coarse["i_ampa"], test_b_coarse["i_gaba"])
-
-    fit_b_fine = _sim_and_lfp(fit_seed, 1.5, t_s=0.8, dt_ms=0.05, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
-    m3_b_fine = fit_m3_modal_transfer(fit_b_fine["i_ampa"], fit_b_fine["i_gaba"], fit_b_fine["lfp"], 0.05, mod_b, n_modes=3)
-    test_b_fine = _sim_and_lfp(test_seeds[0], 1.5, t_s=0.8, dt_ms=0.05, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
-    pm3_b_fine = predict_m3_modal_transfer(m3_b_fine, test_b_fine["i_ampa"], test_b_fine["i_gaba"])
-    dt_diag = {
-        "S_GT1b_M3_K3_dt_0p2ms": {
-            **evaluate_heldout_fidelity(test_b_coarse["lfp"], pm3_b_coarse, 0.2),
-            "cross_spec": evaluate_complex_cross_spectral_agreement(test_b_coarse["lfp"], pm3_b_coarse, 0.2),
-        },
-        "S_GT1b_M3_K3_dt_0p05ms": {
-            **evaluate_heldout_fidelity(test_b_fine["lfp"], pm3_b_fine, 0.05),
-            "cross_spec": evaluate_complex_cross_spectral_agreement(test_b_fine["lfp"], pm3_b_fine, 0.05),
-        },
+    # Identical-input-realization & matched-grid operator sensitivity (dt=0.05, 0.1, 0.2 ms -> 0.2 ms grid)
+    fine_fit = _sim_and_lfp(fit_seed, 1.5, t_s=1.0, dt_ms=0.05, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
+    fine_test = _sim_and_lfp(test_seeds[0], 1.5, t_s=1.0, dt_ms=0.05, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
+    matched_grid_diag = evaluate_timestep_sensitivity_matched_grid(
+        fine_fit["spikes"], fine_test["spikes"], fine_test["ctypes"], dt_fine_ms=0.05, dts_ms=(0.05, 0.1, 0.2)
+    )
+    mid_rate = _sim_and_lfp(test_seeds[0], 1.5, t_s=0.8, dt_ms=0.1, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)["rate_hz"]
+    lif_dt_diag = {
+        "dt_0p2ms_rate_hz": float(seed_rows[0]["rate_hz"]),
+        "dt_0p1ms_rate_hz": float(mid_rate),
+        "dt_0p05ms_rate_hz": float(fine_test["rate_hz"]),
     }
     dryad_ref = evaluate_dryad_j5r51_reference("/mnt/f/warehouse/papers_o87/mazzoni2015/dryad_j5r51")
 
@@ -215,7 +210,8 @@ def run_p6(*, fit_seed: int = 0, test_seeds: tuple[int, ...] = (100, 101)) -> di
             "M_GT1_frac": float(h2_m["by_k"][3]["exact_h2_energy_captured"]),
         },
         "mean_m3_k3_r2": {"S_GT1a": m3_r2_a, "S_GT1b": m3_r2_b, "M_GT1": m3_r2_m},
-        "dt_discretization_diagnostic": dt_diag,
+        "matched_grid_operator_dt_sensitivity": matched_grid_diag,
+        "lif_network_dt_rate_diagnostic": lif_dt_diag,
         "dryad_reference": dryad_ref,
         "criteria": criteria,
         "seed_rows": seed_rows,

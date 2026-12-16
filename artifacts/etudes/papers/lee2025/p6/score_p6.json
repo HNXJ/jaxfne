@@ -1,7 +1,7 @@
 {
   "paper": "lee2025",
   "stage": "P6",
-  "git_sha": "a1f50628a879de84821f003daaa156bec97d95de",
+  "git_sha": "0dc7eeb6668043d9f2f6f6e96f33f304fae436d0",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -11,7 +11,7 @@
   "dt_ms": 0.5,
   "duration_s": 1.0,
   "universal_motif_index": 0,
-  "elapsed_s": 103.79,
+  "elapsed_s": 98.47,
   "max_kkt_err": 9.536743172944284e-08,
   "unstable_negative_control": {
     "active_indices": [
@@ -25,7 +25,33 @@
     "continuous_max_real_eig": 0.025,
     "discrete_spectral_radius": 1.0125,
     "delayed_spectral_radius": 1.0125,
-    "dynamically_stable": false
+    "dynamically_stable": false,
+    "delay_steps": 1,
+    "initial_perturbation": 0.0009999999999998899,
+    "final_deviation": 248.33154282245866,
+    "max_deviation": 248.33154282245866,
+    "trajectory_converged": false,
+    "trajectory_diverged_or_oscillated": true
+  },
+  "unstable_delay_negative_control": {
+    "active_indices": [
+      0
+    ],
+    "kkt_residual": 0.0,
+    "active_residual": 0.0,
+    "inactive_max_input": null,
+    "nonneg_ok": true,
+    "active_set_consistent": true,
+    "continuous_max_real_eig": -0.7,
+    "discrete_spectral_radius": 0.30000000000000004,
+    "delayed_spectral_radius": 1.0453454284915429,
+    "dynamically_stable": false,
+    "delay_steps": 10,
+    "initial_perturbation": 0.0009999999999998899,
+    "final_deviation": 0.8344460298528669,
+    "max_deviation": 1.4792821894931771,
+    "trajectory_converged": false,
+    "trajectory_diverged_or_oscillated": true
   },
   "cocopc_exact_stage0": {
     "n_total_circuits": 512,
@@ -53,35 +79,69 @@
     "n_epochs": 80,
     "lr": 0.02,
     "alpha": 0.0001,
-    "mse_initial": 0.19823050393185934,
-    "mse_final": 0.08739531112652327,
-    "mse_reduction_ratio": 2.26820525468327,
-    "null_lr0_mse_final": 0.19823050393185934,
+    "n_train": 12,
+    "n_test": 8,
+    "unseen_test_sha256": "626d523c2da19dded370d45ee19bb24f8cbaf514982e6603f466891adbef9edd",
+    "mse_initial": 0.0400431886697185,
+    "mse_final": 0.030575177708663616,
+    "mse_reduction_ratio": 1.260840432882878,
+    "null_lr0_mse_final": 0.038550420297662355,
+    "unseen_mse_hebbian": 0.030575177708663616,
+    "unseen_mse_null_lr0": 0.038550420297662355,
+    "unseen_mse_shuffled": 0.03824502282647467,
     "beats_null_lr0": true,
+    "beats_null_lr0_unseen": true,
+    "beats_shuffled_unseen": true,
     "ablations": {
       "Control": {
-        "recon_mse": 0.08739531112652327,
-        "mean_ppe": 0.0885675681103783,
-        "mean_npe": 0.09413631637891674,
+        "recon_mse": 0.030575177708663616,
+        "mean_ppe": 0.0563612551824296,
+        "mean_npe": 0.0915602711844258,
         "delta_mse_vs_control": 0.0
       },
       "PV_off": {
-        "recon_mse": 0.21874574548146167,
-        "mean_ppe": 3.1472697186755103,
-        "mean_npe": 3.312039174583363,
-        "delta_mse_vs_control": 0.1313504343549384
+        "recon_mse": 0.030575603686377583,
+        "mean_ppe": 0.6859809689583208,
+        "mean_npe": 0.8596119480446269,
+        "delta_mse_vs_control": 4.259777139671572e-07
       },
       "SST_off": {
-        "recon_mse": 0.2692475308395128,
-        "mean_ppe": 0.08853295867845551,
-        "mean_npe": 0.37825295354059785,
-        "delta_mse_vs_control": 0.18185221971298954
+        "recon_mse": 0.03738754402458985,
+        "mean_ppe": 0.07118996521962176,
+        "mean_npe": 0.10136633670727258,
+        "delta_mse_vs_control": 0.006812366315926237
       },
       "VIP_off": {
-        "recon_mse": 0.28721907788919054,
-        "mean_ppe": 1.2650018398573915e-05,
-        "mean_npe": 3.7565078663695184e-06,
-        "delta_mse_vs_control": 0.19982376676266728
+        "recon_mse": 0.044290812686641326,
+        "mean_ppe": 0.00326495255150752,
+        "mean_npe": 0.0006692910065447412,
+        "delta_mse_vs_control": 0.01371563497797771
+      }
+    },
+    "ablations_unseen": {
+      "Control": {
+        "recon_mse": 0.030575177708663616,
+        "mean_ppe": 0.0563612551824296,
+        "mean_npe": 0.0915602711844258,
+        "delta_mse_vs_control": 0.0
+      },
+      "PV_off": {
+        "recon_mse": 0.030575603686377583,
+        "mean_ppe": 0.6859809689583208,
+        "mean_npe": 0.8596119480446269,
+        "delta_mse_vs_control": 4.259777139671572e-07
+      },
+      "SST_off": {
+        "recon_mse": 0.03738754402458985,
+        "mean_ppe": 0.07118996521962176,
+        "mean_npe": 0.10136633670727258,
+        "delta_mse_vs_control": 0.006812366315926237
+      },
+      "VIP_off": {
+        "recon_mse": 0.044290812686641326,
+        "mean_ppe": 0.00326495255150752,
+        "mean_npe": 0.0006692910065447412,
+        "delta_mse_vs_control": 0.01371563497797771
       }
     }
   },
@@ -130,7 +190,13 @@
         "continuous_max_real_eig": -0.05,
         "discrete_spectral_radius": 0.9750801249128196,
         "delayed_spectral_radius": 0.9750801249128196,
-        "dynamically_stable": true
+        "dynamically_stable": true,
+        "delay_steps": 1,
+        "initial_perturbation": 0.0010000000000000009,
+        "final_deviation": 2.3841872920371543e-08,
+        "max_deviation": 0.0009875007450579343,
+        "trajectory_converged": true,
+        "trajectory_diverged_or_oscillated": false
       }
     },
     {
@@ -163,7 +229,13 @@
         "continuous_max_real_eig": -0.05,
         "discrete_spectral_radius": 0.9750801249128196,
         "delayed_spectral_radius": 0.9750801249128196,
-        "dynamically_stable": true
+        "dynamically_stable": true,
+        "delay_steps": 1,
+        "initial_perturbation": 0.0010000000000000009,
+        "final_deviation": 9.536742018312339e-08,
+        "max_deviation": 0.0009874999999999745,
+        "trajectory_converged": true,
+        "trajectory_diverged_or_oscillated": false
       }
     },
     {
@@ -196,7 +268,13 @@
         "continuous_max_real_eig": -0.05,
         "discrete_spectral_radius": 0.9750801249128196,
         "delayed_spectral_radius": 0.9750801249128196,
-        "dynamically_stable": true
+        "dynamically_stable": true,
+        "delay_steps": 1,
+        "initial_perturbation": 0.0010000000000000009,
+        "final_deviation": 4.768373074170995e-08,
+        "max_deviation": 0.0009875014901159496,
+        "trajectory_converged": true,
+        "trajectory_diverged_or_oscillated": false
       }
     }
   ],

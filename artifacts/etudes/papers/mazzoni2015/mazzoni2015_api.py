@@ -826,7 +826,8 @@ def evaluate_complex_cross_spectral_agreement(
     *,
     low_band: tuple[float, float] = (2.0, 15.0),
     gamma_band: tuple[float, float] = (30.0, 80.0),
-    nperseg: int = 512,
+    window_ms: float = 204.8,
+    nperseg: int | None = None,
 ) -> dict[str, float | list[float]]:
     """Evaluate complex cross-spectral coherence and gamma phase error across depths."""
     from scipy.signal import csd, welch
@@ -838,7 +839,8 @@ def evaluate_complex_cross_spectral_agreement(
     if y_pred.ndim == 1:
         y_pred = y_pred[:, None]
     fs = 1000.0 / float(dt_ms)
-    n_seg = max(16, min(int(nperseg), y_true.shape[0]))
+    target_seg = int(nperseg) if nperseg is not None else int(round(float(window_ms) / float(dt_ms)))
+    n_seg = max(16, min(target_seg, y_true.shape[0]))
     n_ch = y_true.shape[1]
 
     coh_low_list: list[float] = []
@@ -920,3 +922,100 @@ def evaluate_dryad_j5r51_reference(dryad_dir: str | Path) -> dict[str, object]:
             "std_per_channel": [float(x) for x in np.std(arr, axis=0)],
         }
     return {"available": True, "files": summaries}
+
+
+def evaluate_timestep_sensitivity_matched_grid(
+    spikes_fine_fit: np.ndarray,
+    spikes_fine_test: np.ndarray,
+    cell_types: np.ndarray,
+    *,
+    dt_fine_ms: float = 0.05,
+    dts_ms: tuple[float, ...] = (0.05, 0.1, 0.2),
+    burn_ms: float = 100.0,
+    cm_uF_cm2: float = 2.0,
+    rm_ohm_cm2: float = 20000.0,
+    ra_ohm_cm: float = 600.0,
+    ampa_max_um: float = 120.0,
+) -> dict[str, object]:
+    """Evaluate LFP operator & M3_K3 timestep sensitivity on identical spike inputs and matched grid.
+
+    Aggregates identical fine-grid spike realizations (``dt_fine_ms``) onto each
+    ``dt`` in ``dts_ms``, fits ``M3_K3`` at ``dt``, and projects both true and
+    predicted LFPs onto the coarsest observation grid ``dt_obs = max(dts_ms)``.
+    """
+    dts = tuple(sorted(float(d) for d in dts_ms))
+    dt_obs = max(dts)
+    max_factor = int(round(dt_obs / float(dt_fine_ms)))
+    n_fit = (spikes_fine_fit.shape[0] // max_factor) * max_factor
+    n_test = (spikes_fine_test.shape[0] // max_factor) * max_factor
+    spk_fit_base = np.asarray(spikes_fine_fit[:n_fit], dtype=np.float64)
+    spk_test_base = np.asarray(spikes_fine_test[:n_test], dtype=np.float64)
+
+    ops = build_cable_operators(
+        cm_uF_cm2=cm_uF_cm2, rm_ohm_cm2=rm_ohm_cm2, ra_ohm_cm=ra_ohm_cm, ampa_max_um=ampa_max_um
+    )
+    mod = cable_modal_decomposition(ops)
+
+    def _agg_spikes(spk: np.ndarray, dt: float) -> np.ndarray:
+        k = int(round(dt / float(dt_fine_ms)))
+        if k == 1:
+            return spk.copy()
+        return spk.reshape(spk.shape[0] // k, k, spk.shape[1]).sum(axis=1)
+
+    def _to_obs_grid(arr: np.ndarray, dt: float) -> np.ndarray:
+        k = int(round(dt_obs / dt))
+        if k == 1:
+            return arr
+        m = (arr.shape[0] // k) * k
+        return arr[:m].reshape(m // k, k, arr.shape[1]).mean(axis=1)
+
+    per_dt: dict[str, dict[str, object]] = {}
+    fine_obs_ref: np.ndarray | None = None
+    spike_totals: list[float] = []
+
+    for dt in dts:
+        sf = _agg_spikes(spk_fit_base, dt)
+        st = _agg_spikes(spk_test_base, dt)
+        spike_totals.append(float(st.sum()))
+        k_steps = max(80, int(round(16.0 / dt)))
+        burn = int(round(float(burn_ms) / dt))
+
+        lfp_f, _ = compute_hagen_substitute_lfp(
+            sf, cell_types, dt, kernel_steps=k_steps,
+            cm_uF_cm2=cm_uF_cm2, rm_ohm_cm2=rm_ohm_cm2, ra_ohm_cm=ra_ohm_cm, ampa_max_um=ampa_max_um,
+        )
+        lfp_t, _ = compute_hagen_substitute_lfp(
+            st, cell_types, dt, kernel_steps=k_steps,
+            cm_uF_cm2=cm_uF_cm2, rm_ohm_cm2=rm_ohm_cm2, ra_ohm_cm=ra_ohm_cm, ampa_max_um=ampa_max_um,
+        )
+        pf = compute_rws_proxies(sf, cell_types, dt)
+        pt = compute_rws_proxies(st, cell_types, dt)
+
+        m3 = fit_m3_modal_transfer(pf["_ampa_mag"][burn:], pf["_gaba_mag"][burn:], lfp_f[burn:], dt, mod, n_modes=3)
+        pred_t = predict_m3_modal_transfer(m3, pt["_ampa_mag"][burn:], pt["_gaba_mag"][burn:])
+
+        true_obs = _to_obs_grid(lfp_t[burn:], dt)
+        pred_obs = _to_obs_grid(pred_t, dt)
+        if fine_obs_ref is None:
+            fine_obs_ref = true_obs
+            lfp_vs_fine_r2 = 1.0
+        else:
+            m = min(len(true_obs), len(fine_obs_ref))
+            denom = float(np.sum((fine_obs_ref[:m] - np.mean(fine_obs_ref[:m], axis=0, keepdims=True)) ** 2))
+            lfp_vs_fine_r2 = float(1.0 - np.sum((true_obs[:m] - fine_obs_ref[:m]) ** 2) / max(denom, 1e-24))
+
+        key = f"dt_{str(dt).replace('.', 'p')}ms"
+        per_dt[key] = {
+            "dt_ms": dt,
+            "lfp_vs_fine_r2_matched_grid": lfp_vs_fine_r2,
+            "m3_k3_matched_grid": {
+                **evaluate_heldout_fidelity(true_obs, pred_obs, dt_obs),
+                "cross_spec": evaluate_complex_cross_spectral_agreement(true_obs, pred_obs, dt_obs, window_ms=204.8),
+            },
+        }
+
+    return {
+        "observation_grid_dt_ms": dt_obs,
+        "input_spike_totals_equal": bool(max(spike_totals) - min(spike_totals) < 1e-6),
+        "per_dt": per_dt,
+    }
