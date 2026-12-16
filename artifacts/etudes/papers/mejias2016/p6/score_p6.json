@@ -1,7 +1,7 @@
 {
   "paper": "mejias2016",
   "stage": "P6",
-  "git_sha": "01a3f9e07ea453400f6aa6a94f4cb9aeb561b11c",
+  "git_sha": "e512514e4a99bffea421289cddeaa90f25ae836e",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -10,7 +10,7 @@
   ],
   "duration_s": 10.0,
   "dt_ms": 0.2,
-  "elapsed_s": 3.7,
+  "elapsed_s": 4.03,
   "weight_provenance": "OpenSourceBrain/MejiasEtAl2016 (fig2/3/5 parameters.m, trialstat.m)",
   "criteria": {
     "MEJ-P6-API": {
@@ -28,6 +28,7 @@
     {
       "seed": 100,
       "finite": true,
+      "var_spectral_radius": 0.9996912397440496,
       "v1_l23_mean": 1.5269964309342205,
       "v1_l56_mean": 4.124480769044161,
       "l23_peak_hz": 8.0,
@@ -39,6 +40,7 @@
     {
       "seed": 101,
       "finite": true,
+      "var_spectral_radius": 0.9996165731839667,
       "v1_l23_mean": 1.5317772878043354,
       "v1_l56_mean": 4.133128029584885,
       "l23_peak_hz": 11.0,

@@ -1,7 +1,7 @@
 {
   "paper": "lee2025",
   "stage": "P6",
-  "git_sha": "0dc7eeb6668043d9f2f6f6e96f33f304fae436d0",
+  "git_sha": "e512514e4a99bffea421289cddeaa90f25ae836e",
   "backend": "cpu",
   "dtype": "float32",
   "seeds": [
@@ -11,7 +11,7 @@
   "dt_ms": 0.5,
   "duration_s": 1.0,
   "universal_motif_index": 0,
-  "elapsed_s": 98.47,
+  "elapsed_s": 95.44,
   "max_kkt_err": 9.536743172944284e-08,
   "unstable_negative_control": {
     "active_indices": [
@@ -82,66 +82,69 @@
     "n_train": 12,
     "n_test": 8,
     "unseen_test_sha256": "626d523c2da19dded370d45ee19bb24f8cbaf514982e6603f466891adbef9edd",
-    "mse_initial": 0.0400431886697185,
-    "mse_final": 0.030575177708663616,
-    "mse_reduction_ratio": 1.260840432882878,
-    "null_lr0_mse_final": 0.038550420297662355,
-    "unseen_mse_hebbian": 0.030575177708663616,
-    "unseen_mse_null_lr0": 0.038550420297662355,
-    "unseen_mse_shuffled": 0.03824502282647467,
+    "mse_initial": 0.0429744354193348,
+    "mse_final": 0.037312653453508676,
+    "mse_reduction_ratio": 1.0966869140616837,
+    "null_lr0_mse_final": 0.04092029877138145,
+    "unseen_mse_hebbian": 0.037312653453508676,
+    "unseen_mse_null_lr0": 0.04092029877138145,
+    "unseen_mse_shuffled": 0.04047496313477507,
     "beats_null_lr0": true,
     "beats_null_lr0_unseen": true,
     "beats_shuffled_unseen": true,
+    "shuffled_same_class_collisions": 0,
+    "shuffled_fixed_points": 0,
+    "shuffled_pair_mean_cosine": 0.0,
     "ablations": {
       "Control": {
-        "recon_mse": 0.030575177708663616,
-        "mean_ppe": 0.0563612551824296,
-        "mean_npe": 0.0915602711844258,
+        "recon_mse": 0.037312653453508676,
+        "mean_ppe": 0.06302005121339584,
+        "mean_npe": 0.09563107850298291,
         "delta_mse_vs_control": 0.0
       },
       "PV_off": {
-        "recon_mse": 0.030575603686377583,
-        "mean_ppe": 0.6859809689583208,
-        "mean_npe": 0.8596119480446269,
-        "delta_mse_vs_control": 4.259777139671572e-07
+        "recon_mse": 0.0385241553749153,
+        "mean_ppe": 0.6967363685220803,
+        "mean_npe": 0.7280645346331949,
+        "delta_mse_vs_control": 0.0012115019214066214
       },
       "SST_off": {
-        "recon_mse": 0.03738754402458985,
-        "mean_ppe": 0.07118996521962176,
-        "mean_npe": 0.10136633670727258,
-        "delta_mse_vs_control": 0.006812366315926237
+        "recon_mse": 0.04756748227661378,
+        "mean_ppe": 0.07871088506098538,
+        "mean_npe": 0.07316499214085603,
+        "delta_mse_vs_control": 0.010254828823105105
       },
       "VIP_off": {
-        "recon_mse": 0.044290812686641326,
-        "mean_ppe": 0.00326495255150752,
-        "mean_npe": 0.0006692910065447412,
-        "delta_mse_vs_control": 0.01371563497797771
+        "recon_mse": 0.04958736882629857,
+        "mean_ppe": 0.0040865336188920425,
+        "mean_npe": 0.000657406732275442,
+        "delta_mse_vs_control": 0.012274715372789895
       }
     },
     "ablations_unseen": {
       "Control": {
-        "recon_mse": 0.030575177708663616,
-        "mean_ppe": 0.0563612551824296,
-        "mean_npe": 0.0915602711844258,
+        "recon_mse": 0.037312653453508676,
+        "mean_ppe": 0.06302005121339584,
+        "mean_npe": 0.09563107850298291,
         "delta_mse_vs_control": 0.0
       },
       "PV_off": {
-        "recon_mse": 0.030575603686377583,
-        "mean_ppe": 0.6859809689583208,
-        "mean_npe": 0.8596119480446269,
-        "delta_mse_vs_control": 4.259777139671572e-07
+        "recon_mse": 0.0385241553749153,
+        "mean_ppe": 0.6967363685220803,
+        "mean_npe": 0.7280645346331949,
+        "delta_mse_vs_control": 0.0012115019214066214
       },
       "SST_off": {
-        "recon_mse": 0.03738754402458985,
-        "mean_ppe": 0.07118996521962176,
-        "mean_npe": 0.10136633670727258,
-        "delta_mse_vs_control": 0.006812366315926237
+        "recon_mse": 0.04756748227661378,
+        "mean_ppe": 0.07871088506098538,
+        "mean_npe": 0.07316499214085603,
+        "delta_mse_vs_control": 0.010254828823105105
       },
       "VIP_off": {
-        "recon_mse": 0.044290812686641326,
-        "mean_ppe": 0.00326495255150752,
-        "mean_npe": 0.0006692910065447412,
-        "delta_mse_vs_control": 0.01371563497797771
+        "recon_mse": 0.04958736882629857,
+        "mean_ppe": 0.0040865336188920425,
+        "mean_npe": 0.000657406732275442,
+        "delta_mse_vs_control": 0.012274715372789895
       }
     }
   },
