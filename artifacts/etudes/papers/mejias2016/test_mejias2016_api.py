@@ -364,7 +364,7 @@ def test_mejias_original_rate_spec_weight_parity_and_rhythm_separation():
 
     # Exact local J in V1 L23: [[1.5, -3.25], [3.5, -2.5]]
     v1_e2, v1_i2 = idx[("V1", "L23", "E")], idx[("V1", "L23", "PV")]
-    v1_e5, v1_i5 = idx[("V1", "L56", "E")], idx[("V1", "L56", "PV")]
+    v1_e5, _v1_i5 = idx[("V1", "L56", "E")], idx[("V1", "L56", "PV")]
     v4_e2, v4_e5 = idx[("V4", "L23", "E")], idx[("V4", "L56", "E")]
     assert np.isclose(w_mat[v1_e2, v1_e2], 1.5, atol=1e-5)
     assert np.isclose(w_mat[v1_e2, v1_i2], -3.25, atol=1e-5)
