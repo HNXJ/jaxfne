@@ -2213,6 +2213,18 @@ def test_o_t4_lif_seed_batch_no_poisson_and_izhikevich_zero_noise_parity():
     e1 = simulate_edge_recurrent_izhikevich(
         iz, edges, 10, 0.5, key, noise_scale=0.0, drive_schedule=zero_sched
     )
+    e2 = simulate_edge_recurrent_izhikevich(
+        iz, edges, 10, 0.5, key, noise_scale=0.0, noise_schedule=zero_sched
+    )
     np.testing.assert_array_equal(np.asarray(e0[0]), np.asarray(e1[0]))
     np.testing.assert_array_equal(np.asarray(e0[1]), np.asarray(e1[1]))
     np.testing.assert_array_equal(np.asarray(e0[2]), np.asarray(e1[2]))
+    np.testing.assert_array_equal(np.asarray(e0[0]), np.asarray(e2[0]))
+    jaxpr_str = str(
+        jax.make_jaxpr(
+            lambda: simulate_edge_recurrent_izhikevich(
+                iz, edges, 10, 0.5, key, noise_scale=0.0
+            )
+        )()
+    )
+    assert "threefry" not in jaxpr_str and "rng_bit_generator" not in jaxpr_str

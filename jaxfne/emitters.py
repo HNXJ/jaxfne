@@ -1674,10 +1674,13 @@ def simulate_edge_recurrent_izhikevich(
         s_mask = jnp.ones(params.v0.shape[0], dtype=jdtype)
 
     if noise_schedule is None:
-        key, noise_key = jax.random.split(key)
-        bulk_noise = jax.random.normal(
-            noise_key, shape=(int(n_steps), params.v0.shape[0]), dtype=jdtype
-        )
+        if _is_concrete_zero(noise_scale):
+            bulk_noise = None
+        else:
+            key, noise_key = jax.random.split(key)
+            bulk_noise = jax.random.normal(
+                noise_key, shape=(int(n_steps), params.v0.shape[0]), dtype=jdtype
+            )
     else:
         # 0.5.3 item 3 (P-010): chain-consistent draws supplied by the
         # caller (Model plain path); per-step continuation draws equal
