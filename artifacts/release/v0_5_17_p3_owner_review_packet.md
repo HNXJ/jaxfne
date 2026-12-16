@@ -64,4 +64,17 @@
 
 ---
 
-**Owner Sign-Off:** `[ ] Approved for P3 v2 execution (seeds 20–24)` · Date: `__________` · Signature: `__________`
+---
+
+## 5. Executed P3 v2 Held-Out Summary (`seeds 20–24`)
+
+- **Frozen protocol commit:** `e512514e4a99bffea421289cddeaa90f25ae836e` · **Frozen runner commit:** `eb04756c1b66575e7fe027271a666ff38f5336fc`
+- **All criteria evaluated as frozen without post hoc tuning or threshold edits.**
+
+| Paper | Verdict | Passed Criteria (Seeds 20–24) | Preserved Blocked / Deferred | Receipt |
+|---|---|---|---|---|
+| **Mejias (2016)** | `local-two-area PASS; 30-area BLOCKED` | `FINITE` (`float64` diff `0.0`), `VAR-STABLE` (`5/5`), `SEED-LEVEL` (`5/5`), `AGGREGATE` (`DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`) | `MEJ-P3-V2-30AREA` (`BLOCKED`: `core-nets.org` login-walled) | `artifacts/etudes/papers/mejias2016/p3_v2/score_p3_v2.json` |
+| **Mazzoni (2015)** | `surrogate-cable PASS; Dryad physical reference BLOCKED` | `CABLE-SEED` (`5/5`), `CABLE-AGG` (`S_GT1a=0.9822`, `S_GT1b=0.8088`, `M_GT1=0.9819`, `matched_grid_monotonic=True`, `lif_dt_rate_ratio=1.0064`) | `MAZ-P3-V2-DRYAD` (`BLOCKED`: `HTTP 401/403`); `6 ms` RWS lag & `S-GT1b` phase residual preserved | `artifacts/etudes/papers/mazzoni2015/p3_v2/score_p3_v2.json` |
+| **Lee (2025)** | `Track1+Track2 PASS; full-scale MNIST/Fig7 DEFERRED` | `RELU` (`disagreements=0`, both unstable controls caught), `HEBBIAN` (`5/5`, `mean_hebbian=0.02618` vs `shuffled=0.03599` & `null=0.03432`) | `LEE-P3-V2-FULLSCALE` (`DEFERRED`: Fig. 7 `173/512` & full MNIST) | `artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json` |
+
+**Status:** Held-out `P3 v2` tracks executed under conditional owner authorization (`v0.5.17` main/PyPI release remains owner-held).

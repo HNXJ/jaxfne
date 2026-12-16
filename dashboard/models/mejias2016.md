@@ -29,4 +29,4 @@ unreachable supplement, login-walled anatomy files).
 
 ## Status
 
-P2 + P6 public-API qualification (`api-qualified`): library-path LIF stand-in + core `emitter="rate"` `V1<->V4` with `OpenSourceBrain/MejiasEtAl2016` (`fig2/3/5`) weights (`T=10 s`, `dt=0.2 ms`, seeds `100, 101`, `DAI(6-18 Hz)=-0.480`, `DAI(30-70 Hz)=+0.365` on seed `100`) + linearized modal analysis (`max Q=0.4760 < 0.5`, `std->orth` gamma residue `0.13388->2.07e-16`, `abs_psd_reduction=-1.68e-7`, `16/16` + `2/2` P6 tests). Unsigned `P3 v2` review packet ready; 30-area `core-nets.org` SLN/FLN matrix remains login-walled.
+P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) local/two-area PASS** (`p3_v2/score_p3_v2.json`: `5/5` finite, `float64` diff `0.0`, `VAR(12)` stable, `5/5` seed-level pass, `mean_DAI_gamma=+0.3565`, `mean_DAI_alpha=-0.4712`, `mean_mDAI=+0.4139`; `17/17` + `2/2` P6 tests). 30-area `core-nets.org` FLN/SLN matrix remains `BLOCKED`.
