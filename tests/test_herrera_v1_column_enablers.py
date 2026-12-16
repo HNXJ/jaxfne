@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 
 import numpy as np
+import pytest
 
 import jaxfne as jf
 from jaxfne._construct_adex import (
@@ -139,11 +140,16 @@ def _build_scaled_herrera_column(
     return model, rows, sizes, probs
 
 
-def test_herrera_19pop_wiring_and_edge_zcheck():
+@pytest.fixture(scope="module")
+def _herrera_base_h():
+    return _build_scaled_herrera_column(scale=0.05, wiring="H", seed=1)
+
+
+def test_herrera_19pop_wiring_and_edge_zcheck(_herrera_base_h):
     assert len(HERRERA_POPS) == 19
     assert sum(n for n, _, _ in HERRERA_POPS.values()) == 66552
 
-    model_h, rows, sizes, probs_h = _build_scaled_herrera_column(scale=0.05, wiring="H", seed=1)
+    model_h, rows, sizes, probs_h = _herrera_base_h
     assert len(rows) == sum(sizes.values()) == 3328
 
     rules_meta = {name: i for i, (name, _) in enumerate(model_h.static["adex"]["rules"])}
@@ -172,7 +178,7 @@ def test_herrera_19pop_wiring_and_edge_zcheck():
     assert len(model_a0.static["adex"]["rules"]) == 361
 
 
-def test_herrera_pv_silencing_non_vacuous():
+def test_herrera_pv_silencing_non_vacuous(_herrera_base_h):
     drive = {
         "n_sources": 560,
         "rate_hz": 4.0,
@@ -184,7 +190,7 @@ def test_herrera_pv_silencing_non_vacuous():
     }
     sim = jf.Simulation(duration_ms=100.0, dt_ms=0.1, poisson_drive=drive)
 
-    base_model, rows, _, _ = _build_scaled_herrera_column(scale=0.05, wiring="H", seed=1)
+    base_model, rows, _, _ = _herrera_base_h
     pv_idx = [i for i, r in enumerate(rows) if _kind_of(r["layer"]) == "PV"]
     spk_base = np.asarray(base_model.simulate(sim).spikes)
     assert int(spk_base[:, pv_idx].sum()) > 0
@@ -197,8 +203,8 @@ def test_herrera_pv_silencing_non_vacuous():
     assert int(spk_sil[:, pv_idx].sum()) == 0
 
 
-def test_herrera_layer_specific_lgn_drive_via_a02():
-    model, rows, _, _ = _build_scaled_herrera_column(scale=0.05, wiring="H", seed=1)
+def test_herrera_layer_specific_lgn_drive_via_a02(_herrera_base_h):
+    model, rows, _, _ = _herrera_base_h
     # Herrera lgn_params ratios against L4_Exc (1.0): L2/3 0.63, L5_ET 0.50, L6 0.11.
     lgn_layers = [
         ("L4_Exc", 10.0, 11),
@@ -233,8 +239,8 @@ def test_herrera_layer_specific_lgn_drive_via_a02():
     ]
 
 
-def test_herrera_spikes_only_record_v_false_parity():
-    model, rows, _, _ = _build_scaled_herrera_column(scale=0.05, wiring="H", seed=1)
+def test_herrera_spikes_only_record_v_false_parity(_herrera_base_h):
+    model, rows, _, _ = _herrera_base_h
     sim = jf.Simulation(
         duration_ms=50.0,
         dt_ms=0.1,

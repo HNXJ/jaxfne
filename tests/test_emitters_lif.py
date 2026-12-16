@@ -2126,3 +2126,93 @@ def test_lif_zoh_tonic_drive_and_hard_refractory_dt_invariance():
         )
         rate_hz = float(np.asarray(out["spikes"]).sum()) / 0.1
         assert rate_hz <= 500.0 + 1e-6
+
+
+def test_o_t4_lif_seed_batch_no_poisson_and_izhikevich_zero_noise_parity():
+    """O-T4: bit-identical parity for no-Poisson LIF seed batch and zero-noise/zero-sched Izhikevich."""
+    import jax
+    import jaxfne as J
+    from jaxfne import neuronal_tensor as nt
+    from jaxfne.emitters import (
+        EdgeList,
+        IzhikevichParams,
+        simulate_edge_recurrent_izhikevich,
+        simulate_eig_izhikevich,
+    )
+
+    spec = nt.NeuronalTensor(
+        areas=[
+            nt.Area(
+                name="V1",
+                layers=[
+                    nt.Layer(
+                        name="L23",
+                        n_neurons=4,
+                        neuron_types=[
+                            nt.NeuronType.make(
+                                "E",
+                                fraction=1.0,
+                                emitter="lif",
+                                emitter_params={
+                                    "tau_m_ms": 20.0,
+                                    "v_thresh_mV": 20.0,
+                                    "v_reset_mV": 10.0,
+                                    "t_ref_ms": 2.0,
+                                },
+                                drive=0.5,
+                            )
+                        ],
+                    )
+                ],
+            )
+        ]
+    )
+    model = J.construct(
+        spec, nt.RuntimeConfiguration(seed=0, duration_ms=10.0, dt_ms=0.5, emitter="lif")
+    )
+    from jaxfne._model_simulate import simulate_lif_seed_batch
+
+    sim = J.Simulation(duration_ms=10.0, dt_ms=0.5, seed=0, poisson_drive=None)
+    batched = simulate_lif_seed_batch(model, sim, [0, 1])
+    s0 = model.simulate(J.Simulation(duration_ms=10.0, dt_ms=0.5, seed=0, poisson_drive=None))
+    np.testing.assert_array_equal(np.asarray(batched["spikes"][0]), np.asarray(s0.spikes))
+    np.testing.assert_array_equal(np.asarray(batched["V_m"][0]), np.asarray(s0.V_m))
+
+    iz = IzhikevichParams(
+        a=jnp.full((3,), 0.02, jnp.float32),
+        b=jnp.full((3,), 0.2, jnp.float32),
+        c=jnp.full((3,), -65.0, jnp.float32),
+        d=jnp.full((3,), 8.0, jnp.float32),
+        drive=jnp.full((3,), 8.0, jnp.float32),
+        sign=jnp.ones((3,), jnp.float32),
+        W=jnp.zeros((3, 3), jnp.float32),
+        v0=jnp.full((3,), -65.0, jnp.float32),
+        u0=jnp.full((3,), -13.0, jnp.float32),
+        source_scale=jnp.ones((3,), jnp.float32),
+        labels=("E", "E", "E"),
+    )
+    key = jax.random.PRNGKey(0)
+    zero_sched = jnp.zeros((10, 3), jnp.float32)
+    v0, sp0, sr0 = simulate_eig_izhikevich(iz, 10, 0.5, key, noise_scale=0.0, drive_schedule=None)
+    v1, sp1, sr1 = simulate_eig_izhikevich(iz, 10, 0.5, key, noise_scale=0.0, drive_schedule=zero_sched)
+    np.testing.assert_array_equal(np.asarray(v0), np.asarray(v1))
+    np.testing.assert_array_equal(np.asarray(sp0), np.asarray(sp1))
+    np.testing.assert_array_equal(np.asarray(sr0), np.asarray(sr1))
+
+    edges = EdgeList(
+        pre=jnp.asarray([0, 1], jnp.int32),
+        post=jnp.asarray([1, 2], jnp.int32),
+        weight=jnp.asarray([0.2, 0.2], jnp.float32),
+        tau_ms=jnp.asarray([2.0, 2.0], jnp.float32),
+        delay_steps=jnp.asarray([0, 0], jnp.int32),
+        receptor_index=jnp.asarray([0, 0], jnp.int32),
+    )
+    e0 = simulate_edge_recurrent_izhikevich(
+        iz, edges, 10, 0.5, key, noise_scale=0.0, drive_schedule=None
+    )
+    e1 = simulate_edge_recurrent_izhikevich(
+        iz, edges, 10, 0.5, key, noise_scale=0.0, drive_schedule=zero_sched
+    )
+    np.testing.assert_array_equal(np.asarray(e0[0]), np.asarray(e1[0]))
+    np.testing.assert_array_equal(np.asarray(e0[1]), np.asarray(e1[1]))
+    np.testing.assert_array_equal(np.asarray(e0[2]), np.asarray(e1[2]))

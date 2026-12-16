@@ -691,7 +691,7 @@ def simulate_eig_izhikevich(
         else:
             s_mask = jnp.ones(params.v0.shape[0], dtype=jdtype)
         if drive_schedule is None:
-            sched = jnp.zeros((int(n_steps), params.v0.shape[0]), dtype=jdtype)
+            sched = None
         else:
             sched = drive_schedule.astype(jdtype)
 
@@ -702,7 +702,8 @@ def simulate_eig_izhikevich(
             fired = (v >= 30.0) & (s_mask > 0.5)
             v_r = jnp.where(fired, c, v)
             u_r = jnp.where(fired, u + d, u)
-            cur = sched_t + drive + jnp.matmul(weights, fired.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
+            sched_term = 0.0 if sched_t is None else sched_t
+            cur = sched_term + drive + jnp.matmul(weights, fired.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
             v_lin, v_const = vq
             v1 = v_r + 0.5 * (0.04 * v_r * v_r + v_lin * v_r + v_const - u_r + cur)
             v2 = v1 + 0.5 * (0.04 * v1 * v1 + v_lin * v1 + v_const - u_r + cur)
@@ -719,6 +720,7 @@ def simulate_eig_izhikevich(
             step_net_m,
             (params.v0.astype(jdtype), params.u0.astype(jdtype)),
             sched,
+            length=int(n_steps),
         )
         return voltages, spikes, sources
 
@@ -729,10 +731,13 @@ def simulate_eig_izhikevich(
     else:
         s_mask = jnp.ones(params.v0.shape[0], dtype=jdtype)
 
-    key, noise_key = jax.random.split(key)
-    bulk_noise = jax.random.normal(
-        noise_key, shape=(int(n_steps), params.v0.shape[0]), dtype=jdtype
-    )
+    if _is_concrete_zero(noise_scale):
+        bulk_noise = None
+    else:
+        key, noise_key = jax.random.split(key)
+        bulk_noise = jax.random.normal(
+            noise_key, shape=(int(n_steps), params.v0.shape[0]), dtype=jdtype
+        )
 
     init = (
         params.v0.astype(jdtype),
@@ -744,7 +749,7 @@ def simulate_eig_izhikevich(
     # legacy no-schedule trajectory is preserved bit-for-bit (x + 0.0 == x)
     # while the reset/spike/source body exists exactly once.
     if drive_schedule is None:
-        sched = jnp.zeros((int(n_steps), params.v0.shape[0]), dtype=jdtype)
+        sched = None
     else:
         sched = drive_schedule.astype(jdtype)
 
@@ -753,7 +758,9 @@ def simulate_eig_izhikevich(
         sched_t, noise_t = xs_t
         v, u, prev_spikes = carry
         syn = jnp.matmul(weights, prev_spikes, precision=jax.lax.Precision.HIGHEST)
-        current_native = drive + sched_t + syn + noise_coef * noise_t
+        sched_term = 0.0 if sched_t is None else sched_t
+        noise_term = 0.0 if noise_t is None else noise_coef * noise_t
+        current_native = drive + sched_term + syn + noise_term
         dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
         v_next = v + dt * dv
         u_next = u + dt * du
@@ -777,7 +784,9 @@ def simulate_eig_izhikevich(
         )
         return (v_reset, u_reset, spikes), (v_reset, spikes, source_proxy)
 
-    _, (voltages, spikes, sources) = jax.lax.scan(step, init, xs=(sched, bulk_noise))
+    _, (voltages, spikes, sources) = jax.lax.scan(
+        step, init, xs=(sched, bulk_noise), length=int(n_steps)
+    )
 
     return voltages, spikes, sources
 
@@ -1079,8 +1088,26 @@ def resolve_receptor_index(edges: EdgeList) -> jax.Array:
 INSTANTANEOUS_MECHANISM = "instantaneous"
 
 
+def _is_concrete_zero(val: Any) -> bool:
+    """True only for concrete Python numeric zero (never True/False or JAX tracers)."""
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and float(val) == 0.0
+
+
+def _safe_jax_dtype(jdtype: Any) -> Any:
+    """Return ``jnp.float32`` instead of ``float64`` when ``jax_enable_x64`` is off."""
+    if not jax.config.read("jax_enable_x64") and jdtype in (
+        jnp.float64,
+        np.float64,
+        "float64",
+        float,
+    ):
+        return jnp.float32
+    return jdtype
+
+
 def resolve_edge_tau_ms(edges: EdgeList, jdtype: Any) -> jax.Array:
     """Materialize per-edge ``tau_ms`` for kernel consumption."""
+    jdtype = _safe_jax_dtype(jdtype)
     if edges.tau_storage == "sign_from_receptor":
         exc = jnp.asarray(sign_only_tau_exc_ms(), dtype=jdtype)
         inh = jnp.asarray(sign_only_tau_inh_ms(), dtype=jdtype)
@@ -1131,6 +1158,7 @@ def resolve_edge_weight(
     presynaptic_sign: jax.Array | None = None,
 ) -> jax.Array:
     """Materialize per-edge signed weights for kernel consumption."""
+    jdtype = _safe_jax_dtype(jdtype)
     n = int(edges.n_edges)
     if edges.weight_storage == "sign_from_receptor":
         if edges.weight_magnitude is None:
@@ -1680,7 +1708,7 @@ def simulate_edge_recurrent_izhikevich(
     # legacy trajectory); the record-flag branches differ in outputs, so both
     # bodies stay, each threaded with sched_t exactly once.
     if drive_schedule is None:
-        sched = jnp.zeros((int(n_steps), n_neurons), dtype=jdtype)
+        sched = None
     else:
         sched = drive_schedule.astype(jdtype)
 
@@ -1696,7 +1724,9 @@ def simulate_edge_recurrent_izhikevich(
         v, u, prev_spikes, syn_state = carry
         edge_current = weight * syn_state
         syn = _segment_sum(edge_current, post, n_neurons)
-        current_native = drive + sched_t + syn + noise_coef * noise_t
+        sched_term = 0.0 if sched_t is None else sched_t
+        noise_term = 0.0 if noise_t is None else noise_coef * noise_t
+        current_native = drive + sched_term + syn + noise_term
         dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
         v_next = v + dt * dv
         u_next = u + dt * du
@@ -1721,7 +1751,7 @@ def simulate_edge_recurrent_izhikevich(
             ys = ys + (edge_current, current_native, u_reset)
         return (v_reset, u_reset, spikes, syn_next), ys
 
-    final, ys = jax.lax.scan(step, init, xs=(sched, bulk_noise))
+    final, ys = jax.lax.scan(step, init, xs=(sched, bulk_noise), length=int(n_steps))
     spikes = ys[0]
     _idx = 1
     voltages = ys[_idx] if record_v else None

@@ -35,3 +35,9 @@
 | `O2-09` | `DEFER` | `tests/test_hdp_rules_ephaptic.py:852-920` | Multi-trial sweep `vmap`/slow reclassification deferred past `v0.5.17`. |
 | `O2-11` | `DEFER` | `tests/verify_wheel_consumer_workflows.py:175` | `PUBLIC_EXPORTS == 209` literal and `wheel-smoke` wiring deferred (`209` is invariant in `v0.5.17`). |
 | `OBS3-09` | `DEFER` | `docs/start/replications.md:52-54`, `docs/theory/doctrine/rbs_rbd_hdp_inventory.md:71,180` | `task-ai-doc` / OCMA reference-audit boundary (`OWNER_HELD` scope). |
+
+---
+
+## 3. Closure Receipts (`O-T1..O-T9` Closed)
+
+All 9 deduplicated `SAFE_IN_V0517` clusters (`O-T1..O-T9`) are implemented, verified, and removed from `artifacts/open_stack.md` and `artifacts/todo_stack.md` (`PUBLIC_EXPORTS == 209`, `312/312` frozen records preserved, `0` blocked/deferred criteria loosened).

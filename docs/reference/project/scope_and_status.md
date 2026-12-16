@@ -56,7 +56,7 @@ $$
 
 JaxFNE does not independently validate an empirical hypothesis and does not
 ship an autonomous research agent. Downstream scientific applications (such as
-`Jomission`) are external projects rather than built-in package workflows.
+`JaxFNE-Research`, formerly `Jomission`) are external projects rather than built-in package workflows.
 
 ## Architecture and separation of concerns
 
