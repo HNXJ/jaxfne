@@ -839,3 +839,61 @@ def generation_vs_expression_demo(sys_dict: dict, *, freqs_hz: "np.ndarray | Non
         "std_peak_psd": _obs_gamma_peak(np.real(c_std)),
         "perp_peak_psd": _obs_gamma_peak(c_perp),
     }
+
+
+FREQS_ALPHA_HZ: tuple[float, ...] = (6.0, 9.0, 12.0, 15.0, 18.0)
+FREQS_GAMMA_HZ: tuple[float, ...] = (30.0, 40.0, 50.0, 60.0, 70.0)
+DAI_DENOM_EPS: float = 1e-12
+
+
+def var_companion_spectral_radius(x, y, order: int) -> float:
+    """Return max eigenvalue magnitude of the bivariate ``VAR(order)`` companion matrix."""
+    import numpy as np
+
+    xa = np.asarray(x, dtype=float).ravel()
+    ya = np.asarray(y, dtype=float).ravel()
+    n = xa.size
+    if ya.size != n or n - int(order) < 3 * int(order) or int(order) < 1:
+        raise ValueError(f"Invalid VAR inputs: len={n}, len_y={ya.size}, order={order}")
+    p = int(order)
+    cols = []
+    for k in range(1, p + 1):
+        cols.append(xa[p - k : n - k])
+        cols.append(ya[p - k : n - k])
+    Z = np.column_stack(cols)
+    Y = np.column_stack([xa[p:], ya[p:]])
+    coef, _, _, _ = np.linalg.lstsq(Z, Y, rcond=None)
+    comp = np.zeros((2 * p, 2 * p), dtype=float)
+    for k in range(p):
+        A_k = np.array(
+            [
+                [coef[2 * k, 0], coef[2 * k + 1, 0]],
+                [coef[2 * k, 1], coef[2 * k + 1, 1]],
+            ],
+            dtype=float,
+        )
+        comp[:2, 2 * k : 2 * (k + 1)] = A_k
+    if p > 1:
+        comp[2:, : 2 * (p - 1)] = np.eye(2 * (p - 1), dtype=float)
+    return float(np.max(np.abs(np.linalg.eigvals(comp))))
+
+
+def safe_band_dai(gc_xy, gc_yx, *, denom_eps: float = DAI_DENOM_EPS) -> dict[str, float | int | None]:
+    """Compute band-averaged DAI excluding near-zero denominator bins (< ``denom_eps``)."""
+    import numpy as np
+
+    a = np.asarray(gc_xy, dtype=float).ravel()
+    b = np.asarray(gc_yx, dtype=float).ravel()
+    if a.shape != b.shape or a.size == 0:
+        raise ValueError(f"safe_band_dai shape mismatch: {a.shape} vs {b.shape}")
+    denom = a + b
+    valid = denom >= float(denom_eps)
+    n_valid = int(np.sum(valid))
+    mean_dai = float(np.mean((a[valid] - b[valid]) / denom[valid])) if n_valid > 0 else None
+    return {
+        "mean_dai": mean_dai,
+        "n_valid_bins": n_valid,
+        "n_total_bins": int(a.size),
+        "n_near_zero_denom": int(a.size - n_valid),
+        "min_denom": float(np.min(denom)),
+    }

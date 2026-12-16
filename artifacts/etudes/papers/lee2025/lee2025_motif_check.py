@@ -729,15 +729,44 @@ def run_stage1_hebbian_pc_experiment(
         basis[k * block : min(n_in, (k + 1) * block), k] = 1.0
     basis /= np.maximum(np.linalg.norm(basis, axis=0, keepdims=True), 1e-12)
 
-    def _draw_patterns(m: int) -> np.ndarray:
+    def _draw_patterns(m: int) -> tuple[np.ndarray, np.ndarray]:
         codes = np.zeros((latent_rank, m), dtype=np.float64)
+        labels = np.zeros((m,), dtype=int)
         for j in range(m):
-            codes[j % latent_rank, j] = rng.uniform(0.7, 1.2)
-        return basis @ codes
+            cls = j % latent_rank
+            labels[j] = cls
+            codes[cls, j] = rng.uniform(0.7, 1.2)
+        return basis @ codes, labels
 
-    X_train = _draw_patterns(n_train)
-    X_test = _draw_patterns(n_test)
+    X_train, train_labels = _draw_patterns(n_train)
+    X_test, _test_labels = _draw_patterns(n_test)
     unseen_test_sha256 = hashlib.sha256(np.ascontiguousarray(X_test, dtype=np.float64).tobytes()).hexdigest()
+
+    def _strict_cross_class_derangement(labels_arr: np.ndarray) -> np.ndarray:
+        m = len(labels_arr)
+        shift = 1
+        while labels_arr[(np.arange(m) + shift) % m].tolist() == labels_arr.tolist() or np.any(
+            labels_arr[(np.arange(m) + shift) % m] == labels_arr
+        ):
+            shift += 1
+            if shift >= m:
+                raise ValueError("Cannot form cross-class derangement on single-class labels")
+        base_perm = (np.arange(m) + shift) % m
+        # Randomize within valid non-colliding pairs while keeping zero collisions & zero fixed points.
+        for _ in range(2 * m):
+            a, b = int(rng.integers(0, m)), int(rng.integers(0, m))
+            if a != b and labels_arr[base_perm[a]] != labels_arr[b] and labels_arr[base_perm[b]] != labels_arr[a]:
+                if base_perm[a] != b and base_perm[b] != a:
+                    base_perm[a], base_perm[b] = base_perm[b], base_perm[a]
+        return base_perm
+
+    perm = _strict_cross_class_derangement(train_labels)
+    shuffled_same_class_collisions = int(np.sum(train_labels[perm] == train_labels))
+    shuffled_fixed_points = int(np.sum(perm == np.arange(n_train)))
+    norms_tr = np.maximum(np.linalg.norm(X_train, axis=0), 1e-12)
+    shuffled_pair_mean_cosine = float(
+        np.mean(np.sum(X_train * X_train[:, perm], axis=0) / (norms_tr * norms_tr[perm]))
+    )
 
     W_init = rng.uniform(0.0, 1.0, size=(n_hid, n_in)) / np.sqrt(float(n_in))
 
@@ -745,11 +774,10 @@ def run_stage1_hebbian_pc_experiment(
     null_unseen = _run_cocopc_infer_block(W_init, X_test)
     unseen_mse_null = float(null_unseen["recon_mse"])
 
-    # 2. Shuffled-learning control (breaks stimulus-specific Hebbian pairing)
+    # 2. Shuffled-learning control (strict cross-class derangement breaking stimulus-specific Hebbian pairing)
     W_shuf = W_init.copy()
     for _ in range(int(n_epochs)):
         inf_s = _run_cocopc_infer_block(W_shuf, X_train)
-        perm = rng.permutation(n_train)
         W_shuf = rate_hebbian_weight_update(
             W_shuf,
             inf_s["ppe_pyr"],
@@ -810,6 +838,9 @@ def run_stage1_hebbian_pc_experiment(
         "beats_null_lr0": bool(unseen_mse_hebbian < unseen_mse_null),
         "beats_null_lr0_unseen": bool(unseen_mse_hebbian < unseen_mse_null),
         "beats_shuffled_unseen": bool(unseen_mse_hebbian < unseen_mse_shuffled),
+        "shuffled_same_class_collisions": shuffled_same_class_collisions,
+        "shuffled_fixed_points": shuffled_fixed_points,
+        "shuffled_pair_mean_cosine": shuffled_pair_mean_cosine,
         "ablations": ablations_unseen,
         "ablations_unseen": ablations_unseen,
     }

@@ -54,6 +54,7 @@ _LIF_E = dict(
     v_min_mV=-1000.0,
     eta_rp_mV=0.0,
     tau_rp_ms=2.0,
+    t_ref_ms=2.0,
     tau_sra_ms=100.0,
     delta_sra_mV=0.0,
 )
@@ -64,9 +65,16 @@ _LIF_I = dict(
     v_min_mV=-1000.0,
     eta_rp_mV=0.0,
     tau_rp_ms=1.0,
+    t_ref_ms=1.0,
     tau_sra_ms=100.0,
     delta_sra_mV=0.0,
 )
+
+
+def zoh_lif_drive_mV(rate_mV_per_ms: float, tau_m_ms: float, dt_ms: float) -> float:
+    """Convert continuous drive rate (mV/ms) to per-step ZOH ``lif_step`` increment."""
+    import math
+    return float(rate_mV_per_ms) * float(tau_m_ms) * (-math.expm1(-float(dt_ms) / float(tau_m_ms)))
 
 
 def build_spec(
@@ -77,9 +85,20 @@ def build_spec(
     w_scale: float = 1.0,
     drive_e_mV: float = 0.0,
     drive_i_mV: float = 0.0,
+    drive_e_mV_per_ms: float | None = None,
+    drive_i_mV_per_ms: float | None = None,
+    dt_ms: float | None = None,
 ):
     """Build the Mazzoni et al. (2015) E/I LIF network via ``NeuronalTensor``."""
     del seed  # wiring uses RuntimeConfiguration seed at construct time
+    if drive_e_mV_per_ms is not None:
+        if dt_ms is None:
+            raise ValueError("dt_ms is required when drive_e_mV_per_ms is set")
+        drive_e_mV = zoh_lif_drive_mV(drive_e_mV_per_ms, _LIF_E["tau_m_ms"], dt_ms)
+    if drive_i_mV_per_ms is not None:
+        if dt_ms is None:
+            raise ValueError("dt_ms is required when drive_i_mV_per_ms is set")
+        drive_i_mV = zoh_lif_drive_mV(drive_i_mV_per_ms, _LIF_I["tau_m_ms"], dt_ms)
     n_e = int(n_e)
     n_i = int(n_i)
     n_total = n_e + n_i

@@ -31,10 +31,14 @@ assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the r
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from jaxfne.analysis import directionality_index, granger_spectral, rate_welch_psd  # noqa: E402
 from mejias2016_api import (  # noqa: E402
+    FREQS_ALPHA_HZ,
+    FREQS_GAMMA_HZ,
     build_mejias_linear_circuit,
     build_mejias_original_rate_spec,
     generation_vs_expression_demo,
     pole_residue_decomposition,
+    safe_band_dai,
+    var_companion_spectral_radius,
 )
 
 
@@ -92,16 +96,18 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 10.0, dt_ms: flo
         dt_s = float(dt_ms) / 1000.0
         f23, p23 = rate_welch_psd(v1_l23_e, dt_s, win_s=1.0)
         f56, p56 = rate_welch_psd(v1_l56_e, dt_s, win_s=1.0)
-        freqs_gam = np.linspace(30.0, 70.0, 5)
-        freqs_alp = np.linspace(6.0, 18.0, 5)
+        freqs_gam = np.asarray(FREQS_GAMMA_HZ, dtype=float)
+        freqs_alp = np.asarray(FREQS_ALPHA_HZ, dtype=float)
+        var_rho = var_companion_spectral_radius(v1_sig[::20], v4_sig[::20], 12)
         gc_g = granger_spectral(v1_sig[::20], v4_sig[::20], float(dt_ms) * 20.0, 12, freqs_gam)
         gc_a = granger_spectral(v1_sig[::20], v4_sig[::20], float(dt_ms) * 20.0, 12, freqs_alp)
-        dai_g = float(np.mean(directionality_index(gc_g["gc_xy"], gc_g["gc_yx"])))
-        dai_a = float(np.mean(directionality_index(gc_a["gc_xy"], gc_a["gc_yx"])))
+        dai_g = float(safe_band_dai(gc_g["gc_xy"], gc_g["gc_yx"])["mean_dai"])
+        dai_a = float(safe_band_dai(gc_a["gc_xy"], gc_a["gc_yx"])["mean_dai"])
         seed_rows.append(
             {
                 "seed": int(seed),
                 "finite": True,
+                "var_spectral_radius": var_rho,
                 "v1_l23_mean": float(v1_l23_e.mean()),
                 "v1_l56_mean": float(v1_l56_e.mean()),
                 "l23_peak_hz": float(f23[int(np.argmax(p23[1:])) + 1]),

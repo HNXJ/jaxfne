@@ -394,3 +394,39 @@ def test_mejias_original_rate_spec_weight_parity_and_rhythm_separation():
     pk2 = float(f2[int(np.argmax(p2[1:])) + 1])
     pk5 = float(f5[int(np.argmax(p5[1:])) + 1])
     assert pk2 > pk5 and 20.0 <= pk2 <= 60.0 and 4.0 <= pk5 <= 16.0
+
+
+def test_mejias_var_stability_and_safe_band_dai():
+    from mejias2016_api import (
+        DAI_DENOM_EPS,
+        FREQS_ALPHA_HZ,
+        FREQS_GAMMA_HZ,
+        safe_band_dai,
+        var_companion_spectral_radius,
+    )
+
+    assert FREQS_ALPHA_HZ == (6.0, 9.0, 12.0, 15.0, 18.0)
+    assert FREQS_GAMMA_HZ == (30.0, 40.0, 50.0, 60.0, 70.0)
+    assert DAI_DENOM_EPS == 1e-12
+
+    rng = np.random.default_rng(0)
+    x_st = np.zeros(400)
+    y_st = np.zeros(400)
+    for t in range(1, 400):
+        x_st[t] = 0.5 * x_st[t - 1] + 0.1 * rng.standard_normal()
+        y_st[t] = 0.4 * y_st[t - 1] + 0.2 * x_st[t - 1] + 0.1 * rng.standard_normal()
+    assert var_companion_spectral_radius(x_st, y_st, 2) < 1.0
+
+    t_un = np.arange(50, dtype=float)
+    x_un = 1.1 ** t_un
+    y_un = 1.1 ** t_un + 1e-3 * rng.standard_normal(50)
+    assert var_companion_spectral_radius(x_un, y_un, 1) > 1.0
+
+    dai_ok = safe_band_dai([0.3, 1e-15], [0.1, 1e-15])
+    assert dai_ok["n_valid_bins"] == 1
+    assert dai_ok["n_near_zero_denom"] == 1
+    assert np.isclose(dai_ok["mean_dai"], 0.5, atol=1e-12)
+
+    dai_zero = safe_band_dai([1e-15, 0.0], [1e-15, 0.0])
+    assert dai_zero["mean_dai"] is None
+    assert dai_zero["n_valid_bins"] == 0
