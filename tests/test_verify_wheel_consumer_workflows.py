@@ -77,10 +77,10 @@ def test_install_profile_diagnostics_base_and_viz():
             {"name": "vis", "available": False, "optional_extra": "viz"},
         ],
         "unavailable_optional_exports": [
-            {"name": "plot_raster", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
-            {"name": "plot_spectrolaminar_suite", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
+            {"name": "plot_raster", "tier": "CANONICAL", "extra": "viz", "error": "No module named 'matplotlib'"},
+            {"name": "plot_spectrolaminar_suite", "tier": "CANONICAL", "extra": "viz", "error": "No module named 'matplotlib'"},
             {"name": "plot_stdp_adaptation_suite", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
-            {"name": "vis", "tier": "ADVANCED", "extra": "viz", "error": "No module named 'matplotlib'"},
+            {"name": "vis", "tier": "CANONICAL", "extra": "viz", "error": "No module named 'matplotlib'"},
         ],
         "skipped_optional_modules": [
             {"module": "jaxfne.vis.tutorial_panels", "extra": "viz", "error": "No module named 'matplotlib'"}

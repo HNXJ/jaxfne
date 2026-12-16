@@ -31,9 +31,8 @@ assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the r
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from jaxfne.analysis import directionality_index, granger_spectral, rate_welch_psd  # noqa: E402
 from mejias2016_api import (  # noqa: E402
-    DT_MS,
     build_mejias_linear_circuit,
-    build_rate_spec,
+    build_mejias_original_rate_spec,
     generation_vs_expression_demo,
     pole_residue_decomposition,
 )
@@ -48,16 +47,17 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
-def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: float = DT_MS) -> dict:
+def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 10.0, dt_ms: float = 0.2) -> dict:
     t0 = time.perf_counter()
     sha = _git_sha()
     backend = jax.default_backend()
     seed_rows = []
     realized_dtype = "float32"
+    burn = int(round(2000.0 / float(dt_ms)))
 
     for seed in seeds:
         model = J.construct(
-            build_rate_spec(two_area=True, sigma=0.3, seed=seed),
+            build_mejias_original_rate_spec(two_area=True, s=0.05, gw=1.0, i_e=8.0, seed=seed),
             nt.RuntimeConfiguration(
                 seed=int(seed),
                 duration_ms=float(t_s) * 1000.0,
@@ -81,17 +81,23 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: floa
         layers = np.array([str(r["layer"]) for r in rows])
         types = np.array([str(r["cell_type"]) for r in rows])
 
-        v1_l23_e = rates[:, (areas == "V1") & (layers == "L23") & (types == "E")].mean(axis=1)
-        v1_l56_e = rates[:, (areas == "V1") & (layers == "L56") & (types == "E")].mean(axis=1)
-        v1_sig = rates[:, (areas == "V1") & (types == "E")].mean(axis=1)
-        v4_sig = rates[:, (areas == "V4") & (types == "E")].mean(axis=1)
+        v1_l23_e = rates[burn:, (areas == "V1") & (layers == "L23") & (types == "E")].mean(axis=1)
+        v1_l56_e = rates[burn:, (areas == "V1") & (layers == "L56") & (types == "E")].mean(axis=1)
+        v4_l23_e = rates[burn:, (areas == "V4") & (layers == "L23") & (types == "E")].mean(axis=1)
+        v4_l56_e = rates[burn:, (areas == "V4") & (layers == "L56") & (types == "E")].mean(axis=1)
+        # Mejias et al. 2016 Fig. 5 (trialstat.m): eta = 0.2 L2/3E + 0.8 L5/6E
+        v1_sig = 0.2 * v1_l23_e + 0.8 * v1_l56_e
+        v4_sig = 0.2 * v4_l23_e + 0.8 * v4_l56_e
 
         dt_s = float(dt_ms) / 1000.0
-        win_s = min(1.0, float(len(v1_l23_e)) * dt_s * 0.5)
-        f23, p23 = rate_welch_psd(v1_l23_e, dt_s, win_s=win_s)
-        f56, p56 = rate_welch_psd(v1_l56_e, dt_s, win_s=win_s)
-        gc = granger_spectral(v1_sig, v4_sig, float(dt_ms), 4, np.array([10.0, 40.0]))
-        dai = directionality_index(gc["gc_xy"], gc["gc_yx"])
+        f23, p23 = rate_welch_psd(v1_l23_e, dt_s, win_s=1.0)
+        f56, p56 = rate_welch_psd(v1_l56_e, dt_s, win_s=1.0)
+        freqs_gam = np.linspace(30.0, 70.0, 5)
+        freqs_alp = np.linspace(6.0, 18.0, 5)
+        gc_g = granger_spectral(v1_sig[::20], v4_sig[::20], float(dt_ms) * 20.0, 12, freqs_gam)
+        gc_a = granger_spectral(v1_sig[::20], v4_sig[::20], float(dt_ms) * 20.0, 12, freqs_alp)
+        dai_g = float(np.mean(directionality_index(gc_g["gc_xy"], gc_g["gc_yx"])))
+        dai_a = float(np.mean(directionality_index(gc_a["gc_xy"], gc_a["gc_yx"])))
         seed_rows.append(
             {
                 "seed": int(seed),
@@ -100,8 +106,9 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: floa
                 "v1_l56_mean": float(v1_l56_e.mean()),
                 "l23_peak_hz": float(f23[int(np.argmax(p23[1:])) + 1]),
                 "l56_peak_hz": float(f56[int(np.argmax(p56[1:])) + 1]),
-                "dai_10hz": float(dai[0]),
-                "dai_40hz": float(dai[1]),
+                "dai_alpha_6_18": dai_a,
+                "dai_gamma_30_70": dai_g,
+                "mdai": 0.5 * (dai_g - dai_a),
             }
         )
 
@@ -111,16 +118,18 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: floa
     osc_modes = [m for m in decomp["modes"] if m["freq_hz"] > 1.0]
     max_q = max(float(m["quality_factor_Q"]) for m in osc_modes)
 
-    suppression_ratio = float(
-        gen_exp["std_gamma_residue_norm"] / max(gen_exp["perp_gamma_residue_norm"], 1e-30)
-    )
+    std_res = float(gen_exp["std_gamma_residue_norm"])
+    orth_res = float(gen_exp["perp_gamma_residue_norm"])
+    std_psd = float(gen_exp["std_peak_psd"])
+    orth_psd = float(gen_exp["perp_peak_psd"])
+    suppression_ratio = float(std_res / max(orth_res, 1e-30))
 
     criteria = {
         "MEJ-P6-API": {"pass": all(r["finite"] for r in seed_rows)},
-        "MEJ-P6-EIGEN": {"pass": bool(max_q < 0.5 and suppression_ratio > 1e12)},
+        "MEJ-P6-EIGEN": {"pass": bool(max_q < 0.5 and orth_res < 1e-12 and suppression_ratio > 1e12)},
         "MEJ-P3-PRESERVED": {
             "pass": False,
-            "note": "Unsigned P3_v2_draft.md; Supplementary Methods weights remain open (G6)",
+            "note": "Unsigned P3_v2_draft.md; OpenSourceBrain/MejiasEtAl2016 local/two-area weights recovered, 30-area core-nets.org remains login-walled",
         },
     }
     score_payload = {
@@ -133,12 +142,18 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), t_s: float = 4.0, dt_ms: floa
         "duration_s": float(t_s),
         "dt_ms": float(dt_ms),
         "elapsed_s": round(time.perf_counter() - t0, 2),
+        "weight_provenance": "OpenSourceBrain/MejiasEtAl2016 (fig2/3/5 parameters.m, trialstat.m)",
         "criteria": criteria,
         "seed_rows": seed_rows,
         "eigenmode_summary": {
             "max_quality_factor_Q": float(max_q),
-            "std_gamma_residue": float(gen_exp["std_gamma_residue_norm"]),
-            "orth_gamma_residue": float(gen_exp["perp_gamma_residue_norm"]),
+            "std_gamma_residue_norm": std_res,
+            "orth_gamma_residue_norm": orth_res,
+            "abs_residue_reduction": float(std_res - orth_res),
+            "machine_eps_f64": float(np.finfo(np.float64).eps),
+            "std_peak_psd": std_psd,
+            "orth_peak_psd": orth_psd,
+            "abs_psd_reduction": float(std_psd - orth_psd),
             "suppression_ratio": suppression_ratio,
         },
         "verdict": "in progress",

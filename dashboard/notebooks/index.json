@@ -56,12 +56,12 @@
   },
   {
    "slug": "lee-2025",
-   "title": "Lee, Pennartz & Mejias (2025) — Native ReLU & Stage-0 Motif Qualification",
+   "title": "Lee, Pennartz & Mejias (2025) — Native ReLU, Stage-0 & Stage-1 Hebbian PC",
    "paper": "Lee et al. (2025) PLoS Comput Biol 21(9):e1013469",
    "html": "lee-2025.html",
    "panels": 1,
-   "build_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
-   "data": "P6 public API (transfer='relu' G1 closed, KKT err=9.54e-8; Stage-0 135/76/4/297; G2 open)"
+   "build_sha": "a1f50628a879de84821f003daaa156bec97d95de",
+   "data": "P6 public API (transfer='relu' KKT err=9.54e-8, Layer-1/2 stability, Stage-0 135/76/4/297, Stage-1 Hebbian PC + 4 ablations)"
   },
   {
    "slug": "liang-2015-pknmm",
@@ -78,8 +78,8 @@
    "paper": "Mazzoni et al. (2015) PLoS Comput Biol 11(12):e1004584",
    "html": "mazzoni-2015.html",
    "panels": 1,
-   "build_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
-   "data": "P6 public API (S-GT1a/b, M3_K3 R^2=0.979/0.775, Dryad/LFPy & ~22 deg gap preserved)"
+   "build_sha": "a1f50628a879de84821f003daaa156bec97d95de",
+   "data": "P6 public API (S-GT1a/b & Table 4 M-GT1, M3_K3 R^2=0.979/0.775/0.979, complex cross-spectra, Dryad 401/403 preserved)"
   },
   {
    "slug": "mejias-2016",
@@ -87,8 +87,8 @@
    "paper": "Mejias et al. (2016) Sci Adv 2(11):e1601335",
    "html": "mejias-2016.html",
    "panels": 1,
-   "build_sha": "5965418b9e250f31c1df0410ccfab05e71a8ce69",
-   "data": "P6 public API (V1<->V4 rate + linearized Q<0.5 & C_perp; G6 weights open)"
+   "build_sha": "a1f50628a879de84821f003daaa156bec97d95de",
+   "data": "P6 public API (V1<->V4 OSB fig2/3/5 weights + Q<0.5 & C_perp; 30-area core-nets.org open)"
   },
   {
    "slug": "potjans-2014",

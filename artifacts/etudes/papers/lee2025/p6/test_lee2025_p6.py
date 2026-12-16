@@ -37,8 +37,13 @@ def test_lee2025_p6_score_and_manifest_schema():
         assert key in manifest
     assert score["paper"] == "lee2025"
     assert score["criteria"]["LEE-P6-API-RELU"]["pass"] is True
+    assert score["criteria"]["LEE-P6-RELU-STABILITY"]["pass"] is True
     assert score["criteria"]["LEE-P6-STAGE0-CW"]["pass"] is True
+    assert score["criteria"]["LEE-P6-STAGE1-HEBBIAN"]["pass"] is True
     assert score["criteria"]["LEE-P3-PRESERVED"]["pass"] is False
+    assert "cocopc_exact_stage0" in score
+    assert "stage1_hebbian_pc" in score
+    assert "unstable_negative_control" in score
     assert score["max_kkt_err"] < 1e-4
     assert score["verdict"] == "in progress"
 

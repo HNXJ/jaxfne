@@ -31,12 +31,15 @@ assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the r
 
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from jaxfne._construct_rate import rate_edge_arrays  # noqa: E402
+from jaxfne.emitters_rate import check_relu_fixed_point_and_stability  # noqa: E402
 from lee2025_motif_check import (  # noqa: E402
     TAU_MS,
     build_microcircuit_spec,
     characterize_feasible_contrast_sets,
     enumerate_connectivity_matrices,
     matched_edge_transitions,
+    run_cocopc_exact_stage0_search,
+    run_stage1_hebbian_pc_experiment,
     solve_active_set_steady_state,
 )
 
@@ -95,6 +98,9 @@ def run_p6(*, t_s: float = 1.0, dt_ms: float = 0.5) -> dict:
         ok, r_kkt = solve_active_set_steady_state(w_realized, u_ext)
         assert ok, f"KKT solver failed for {row['name']}"
         err = float(np.max(np.abs(r_end - r_kkt)))
+        stability = check_relu_fixed_point_and_stability(
+            w_realized, u_ext, r_end, tau_ms=TAU_MS, dt_ms=float(dt_ms), delay_steps=1
+        )
         contrast_rows.append(
             {
                 "contrast": row["name"],
@@ -102,16 +108,34 @@ def run_p6(*, t_s: float = 1.0, dt_ms: float = 0.5) -> dict:
                 "r_end": [float(x) for x in r_end],
                 "r_kkt": [float(x) for x in r_kkt],
                 "max_abs_err": err,
+                "stability": stability,
             }
         )
 
+    unstable_neg_ctrl = check_relu_fixed_point_and_stability(
+        np.array([[1.5]]), np.array([-0.5]), np.array([1.0]), tau_ms=TAU_MS, dt_ms=float(dt_ms)
+    )
+    cocopc_s0 = run_cocopc_exact_stage0_search()
+    stage1_pc = run_stage1_hebbian_pc_experiment(seed=0, n_epochs=80)
+
     max_kkt_err = max(r["max_abs_err"] for r in contrast_rows)
+    all_stable = all(
+        r["stability"]["active_set_consistent"] and r["stability"]["dynamically_stable"]
+        for r in contrast_rows
+    )
+    neg_ctrl_caught = bool(
+        unstable_neg_ctrl["active_set_consistent"] and not unstable_neg_ctrl["dynamically_stable"]
+    )
     criteria = {
         "LEE-P6-API-RELU": {"pass": bool(max_kkt_err < 1e-4)},
+        "LEE-P6-RELU-STABILITY": {"pass": bool(all_stable and neg_ctrl_caught)},
         "LEE-P6-STAGE0-CW": {"pass": bool(cw["counts"]["total"] == 512 and cw["counts"]["universal"] == 135)},
+        "LEE-P6-STAGE1-HEBBIAN": {
+            "pass": bool(stage1_pc["beats_null_lr0"] and len(stage1_pc["ablations"]) == 4)
+        },
         "LEE-P3-PRESERVED": {
             "pass": False,
-            "note": "Unsigned P3_v2_draft.md; Fig. 7 stimulus amplitudes (173 vs [135, 215]) & Stage-1 Hebbian G2 remain open",
+            "note": "Unsigned P3_v2_draft.md; Fig. 7 stimulus amplitudes (173 vs [135, 215]) & full MNIST Stage-1 scale remain open",
         },
     }
     score_payload = {
@@ -127,6 +151,9 @@ def run_p6(*, t_s: float = 1.0, dt_ms: float = 0.5) -> dict:
         "universal_motif_index": univ_idx,
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "max_kkt_err": float(max_kkt_err),
+        "unstable_negative_control": unstable_neg_ctrl,
+        "cocopc_exact_stage0": cocopc_s0,
+        "stage1_hebbian_pc": stage1_pc,
         "cw_counts": cw["counts"],
         "key_edge_deltas": {
             "VIP->VIP": trans["VIP->VIP"]["net_universal_delta"],

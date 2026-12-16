@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2892 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2902 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1863,6 +1863,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_rate_edge needs finite drive and r0` |
 | `ValueError` | `simulate_rate_edge needs one transfer per neuron from {...}` |
 | `ValueError` | `simulate_rate_edge went non-finite at step {...}: drive, gain and sigma stay finite on the tensor ro` |
+| `ValueError` | `rate_hebbian_weight_update needs 2D W; got {...}` |
+| `ValueError` | `rate_hebbian_weight_update needs finite lr >= 0; got {...}` |
+| `ValueError` | `rate_hebbian_weight_update needs finite decay >= 0; got {...}` |
+| `ValueError` | `rate_hebbian_weight_update needs 1D/2D rates; got {...}, {...}` |
+| `ValueError` | `rate_hebbian_weight_update shape mismatch: W={...}, r_pre={...}, r_post={...}` |
+| `ValueError` | `rate_hebbian_weight_update inputs must be finite` |
+| `ValueError` | `rate_hebbian_weight_update r_pre_neg mismatch: {...} vs {...}` |
+| `ValueError` | `rate_hebbian_weight_update mask shape {...} != {...}` |
+| `ValueError` | `shape mismatch: W={...}, u={...}, r={...}` |
+| `ValueError` | `tau_ms, dt_ms, tol must be > 0 and delay_steps >= 1` |
 
 **`jaxfne/experiment_a/canonical.py`**
 

@@ -43,7 +43,16 @@ Wall: `construct 0.964 s`, `simulate 0.233 s`.
 Measured values (observed): `n=8` units, all finite; `v1_l23_mean=0.8080`,
 `v1_l56_mean=0.8171`; `l23_peak_hz=7.0 Hz`, `l56_peak_hz=3.0 Hz`;
 `dai_10hz=0.01424`, `dai_40hz=0.04851` (uncalibrated weights under `G6`;
-exact Supplementary Methods weights remain unknown). Verdict: runs (no score, no band).
+prior to upstream code recovery). Verdict: runs (no score, no band).
+
+## Upstream OpenSourceBrain Weight Recovery (`v0.5.17` Batch 2)
+
+`build_mejias_original_rate_spec` recovers the exact `OpenSourceBrain/MejiasEtAl2016`
+(`Matlab/fig{2,3,5}/parameters.m`, `trial.m`, `trialstat.m`) weights (`J=[[1.5, -3.25], [3.5, -2.5]]`,
+`J2e=1.0`, `J5i=0.75`, `FF V1_L23E->V4_L23E=1.0`, `FB` `2*s=0.1` / `1-s=0.95` / `0.5` / `0.5`,
+`tau=[6, 15, 30, 75] ms`, `dt=0.2 ms`, `I_E=8.0`) through `NeuronalTensor` + `AreaConnection`
+with `w_scale = 2 * sqrt(2)` and `allow_self=True` on self-loops, verified against
+`rate_edge_arrays(model)["weight"]` in `test_mejias_original_rate_spec_weight_parity_and_rhythm_separation`.
 
 ## Linearized Eigenmode & Transfer-Function Analysis (`H(iw) = (iwI - J)^-1 B`)
 

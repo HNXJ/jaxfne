@@ -123,3 +123,30 @@ def test_feasible_contrast_sets_partition_all_512_matrices():
     for ename, row in trans.items():
         assert row["gain_universal"] + row["lose_universal"] + row["keep_universal"] + row["neither_universal"] == 256, ename
         assert row["net_universal_delta"] == row["gain_universal"] - row["lose_universal"], ename
+
+
+def test_cocopc_exact_stage0_and_stage1_hebbian_pc():
+    from jaxfne.emitters_rate import check_relu_fixed_point_and_stability
+    from lee2025_motif_check import (
+        run_cocopc_exact_stage0_search,
+        run_stage1_hebbian_pc_experiment,
+    )
+
+    s0 = run_cocopc_exact_stage0_search(t_s=0.6, dt_ms=1.0)
+    assert s0["n_total_circuits"] == 512
+    assert s0["n_input_patterns"] == 64
+    assert 1 <= s0["n_universal"] <= 512
+
+    s1 = run_stage1_hebbian_pc_experiment(seed=0, n_epochs=60)
+    assert s1["beats_null_lr0"] is True
+    assert s1["mse_final"] < s1["mse_initial"]
+    for cond in ("Control", "PV_off", "SST_off", "VIP_off"):
+        assert cond in s1["ablations"]
+        assert np.isfinite(s1["ablations"][cond]["recon_mse"])
+
+    # Unstable ReLU negative control: KKT passes, Layer-2 stability catches instability
+    rep_bad = check_relu_fixed_point_and_stability(
+        np.array([[1.5]]), np.array([-0.5]), np.array([1.0]), tau_ms=20.0, dt_ms=0.5
+    )
+    assert rep_bad["active_set_consistent"] is True
+    assert rep_bad["dynamically_stable"] is False

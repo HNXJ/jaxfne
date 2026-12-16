@@ -342,3 +342,55 @@ def test_generation_vs_expression_residue_cancellation():
     assert res["std_gamma_residue_norm"] > 0.05
     assert res["perp_gamma_residue_norm"] < 1e-12
     assert res["std_gamma_residue_norm"] / max(res["perp_gamma_residue_norm"], 1e-24) > 1e6
+
+
+def test_mejias_original_rate_spec_weight_parity_and_rhythm_separation():
+    """Realized weights match OpenSourceBrain/MejiasEtAl2016 exact J & W, separating L2/3 gamma vs L5/6 alpha."""
+    from jaxfne import neuronal_tensor as nt
+    from jaxfne._construct_rate import rate_edge_arrays
+    from jaxfne.analysis import rate_welch_psd
+
+    model = jtfne.construct(
+        L.build_mejias_original_rate_spec(two_area=True, s=0.05, gw=1.0, i_e=8.0, seed=0),
+        nt.RuntimeConfiguration(seed=0, duration_ms=4000.0, dt_ms=0.2, emitter="rate"),
+    )
+    arr = rate_edge_arrays(model)
+    rows = model.neuron_table()
+    idx = {(str(r["area"]), str(r["layer"]), str(r["cell_type"])): i for i, r in enumerate(rows)}
+    n = len(rows)
+    w_mat = np.zeros((n, n), dtype=np.float64)
+    for p, q, wt in zip(arr["pre"], arr["post"], arr["weight"], strict=True):
+        w_mat[int(q), int(p)] += float(wt)
+
+    # Exact local J in V1 L23: [[1.5, -3.25], [3.5, -2.5]]
+    v1_e2, v1_i2 = idx[("V1", "L23", "E")], idx[("V1", "L23", "PV")]
+    v1_e5, _v1_i5 = idx[("V1", "L56", "E")], idx[("V1", "L56", "PV")]
+    v4_e2, v4_e5 = idx[("V4", "L23", "E")], idx[("V4", "L56", "E")]
+    assert np.isclose(w_mat[v1_e2, v1_e2], 1.5, atol=1e-5)
+    assert np.isclose(w_mat[v1_e2, v1_i2], -3.25, atol=1e-5)
+    assert np.isclose(w_mat[v1_i2, v1_e2], 3.5, atol=1e-5)
+    assert np.isclose(w_mat[v1_i2, v1_i2], -2.5, atol=1e-5)
+    # Interlaminar + interareal FF/FB
+    assert np.isclose(w_mat[v1_e5, v1_e2], 1.0, atol=1e-5)
+    assert np.isclose(w_mat[v1_i2, v1_e5], 0.75, atol=1e-5)
+    assert np.isclose(w_mat[v4_e2, v1_e2], 1.0, atol=1e-5)
+    assert np.isclose(w_mat[v1_e2, v4_e5], 0.1, atol=1e-5)
+    assert np.isclose(w_mat[v1_e5, v4_e5], 0.95, atol=1e-5)
+
+    # Isolated layers (coupled_interlaminar=False) show fast L2/3 vs slow L5/6 peak separation
+    iso_model = jtfne.construct(
+        L.build_mejias_original_rate_spec(two_area=False, coupled_interlaminar=False, i_e=4.0, seed=0),
+        nt.RuntimeConfiguration(seed=0, duration_ms=4000.0, dt_ms=0.2, emitter="rate"),
+    )
+    sig = iso_model.simulate(
+        jtfne.Simulation(duration_ms=4000.0, dt_ms=0.2, seed=0, runtime=jtfne.RuntimeConfig(recurrent_backend="edge_list"))
+    )
+    rates = np.asarray(sig.V_m, dtype=np.float64)[5000:]  # discard 1 s transient
+    i_rows = iso_model.neuron_table()
+    e2 = [i for i, r in enumerate(i_rows) if r["layer"] == "L23" and r["cell_type"] == "E"][0]
+    e5 = [i for i, r in enumerate(i_rows) if r["layer"] == "L56" and r["cell_type"] == "E"][0]
+    f2, p2 = rate_welch_psd(rates[:, e2], 0.0002, win_s=1.0)
+    f5, p5 = rate_welch_psd(rates[:, e5], 0.0002, win_s=1.0)
+    pk2 = float(f2[int(np.argmax(p2[1:])) + 1])
+    pk5 = float(f5[int(np.argmax(p5[1:])) + 1])
+    assert pk2 > pk5 and 20.0 <= pk2 <= 60.0 and 4.0 <= pk5 <= 16.0

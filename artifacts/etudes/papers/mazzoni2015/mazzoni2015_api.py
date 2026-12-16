@@ -784,3 +784,139 @@ def exact_h2_truncation_metrics(modal: dict, k_list: tuple[int, ...] = (1, 2, 3)
         "diag_only_h2_sq": diag_total_sq,
         "by_k": by_k,
     }
+
+
+def compute_mazzoni_table4_cable_lfp(
+    spikes: np.ndarray,
+    cell_types: np.ndarray,
+    dt_ms: float,
+    *,
+    contact_depths_um: np.ndarray | None = None,
+    kernel_steps: int = 80,
+    rm_ohm_cm2: float = 30000.0,
+    ra_ohm_cm: float = 150.0,
+    cm_uF_cm2: float = 1.0,
+    gaba_min_um: float = 300.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Mazzoni et al. (2015) Table 4 multicompartment layout ``M-GT1``.
+
+    Uses pyramidal passive parameters (``Rm=30000 ohm*cm^2``, ``Ra=150 ohm*cm``,
+    ``Cm=1.0 uF/cm^2``) with homogeneous AMPA synapses across the full dendritic
+    span (``min..max``) and perisomatic GABA (``gaba_min_um..max``).
+    """
+    cell = hagen2016_cell("L23E", SOURCE_BOUNDS_UM, merge=4)
+    return compute_hagen_substitute_lfp(
+        spikes,
+        cell_types,
+        dt_ms,
+        contact_depths_um=contact_depths_um,
+        kernel_steps=kernel_steps,
+        ampa_max_um=float(cell.mid.max()) + 1e-6,
+        gaba_min_um=float(gaba_min_um),
+        cm_uF_cm2=float(cm_uF_cm2),
+        rm_ohm_cm2=float(rm_ohm_cm2),
+        ra_ohm_cm=float(ra_ohm_cm),
+    )
+
+
+def evaluate_complex_cross_spectral_agreement(
+    phi_true: np.ndarray,
+    phi_pred: np.ndarray,
+    dt_ms: float,
+    *,
+    low_band: tuple[float, float] = (2.0, 15.0),
+    gamma_band: tuple[float, float] = (30.0, 80.0),
+    nperseg: int = 512,
+) -> dict[str, float | list[float]]:
+    """Evaluate complex cross-spectral coherence and gamma phase error across depths."""
+    from scipy.signal import csd, welch
+
+    y_true = np.asarray(phi_true, dtype=np.float64)
+    y_pred = np.asarray(phi_pred, dtype=np.float64)
+    if y_true.ndim == 1:
+        y_true = y_true[:, None]
+    if y_pred.ndim == 1:
+        y_pred = y_pred[:, None]
+    fs = 1000.0 / float(dt_ms)
+    n_seg = max(16, min(int(nperseg), y_true.shape[0]))
+    n_ch = y_true.shape[1]
+
+    coh_low_list: list[float] = []
+    coh_gamma_list: list[float] = []
+    complex_corr_gamma_list: list[float] = []
+    per_depth_phase_deg: list[float] = []
+
+    for c in range(n_ch):
+        xt = y_true[:, c] - np.mean(y_true[:, c])
+        yp = y_pred[:, c] - np.mean(y_pred[:, c])
+        freqs, sxx = welch(xt, fs=fs, nperseg=n_seg)
+        _, syy = welch(yp, fs=fs, nperseg=n_seg)
+        _, sxy = csd(xt, yp, fs=fs, nperseg=n_seg)
+        coh = (np.abs(sxy) ** 2) / np.maximum(sxx * syy, 1e-24)
+
+        m_low = (freqs >= float(low_band[0])) & (freqs <= float(low_band[1]))
+        m_gam = (freqs >= float(gamma_band[0])) & (freqs <= float(gamma_band[1]))
+        coh_low_list.append(float(np.mean(coh[m_low])) if np.any(m_low) else 0.0)
+        coh_gamma_list.append(float(np.mean(coh[m_gam])) if np.any(m_gam) else 0.0)
+
+        if np.any(m_gam):
+            sxy_g = sxy[m_gam]
+            denom_g = float(np.sqrt(np.sum(sxx[m_gam]) * np.sum(syy[m_gam])))
+            complex_corr_gamma_list.append(float(np.abs(np.sum(sxy_g)) / max(denom_g, 1e-24)))
+            mean_vec = np.sum(sxy_g)
+            phase_deg = float(np.degrees(np.angle(mean_vec))) if np.abs(mean_vec) > 1e-24 else 0.0
+            per_depth_phase_deg.append(phase_deg)
+        else:
+            complex_corr_gamma_list.append(0.0)
+            per_depth_phase_deg.append(0.0)
+
+    angles_rad = np.radians(np.asarray(per_depth_phase_deg, dtype=np.float64))
+    resultant = np.mean(np.exp(1j * angles_rad))
+    return {
+        "coherence_low": float(np.mean(coh_low_list)),
+        "coherence_gamma": float(np.mean(coh_gamma_list)),
+        "circ_phase_err_gamma_deg": float(np.degrees(np.angle(resultant))),
+        "abs_phase_err_gamma_deg": float(np.mean(np.abs(per_depth_phase_deg))),
+        "phase_resultant_gamma": float(np.abs(resultant)),
+        "complex_corr_gamma": float(np.mean(complex_corr_gamma_list)),
+        "per_depth_gamma_phase_deg": per_depth_phase_deg,
+    }
+
+
+def evaluate_dryad_j5r51_reference(dryad_dir: str | Path) -> dict[str, object]:
+    """Load and summarize Dryad ``dryad.j5r51`` reference LFP files when present locally.
+
+    Dryad API v2 metadata confirms ``electrode_LFP15.out`` (8,242,400 B) and
+    ``lfp_15.1.out`` (18,686,712 B) at 20 kHz, while download endpoints currently
+    return HTTP 401/403 without an interactive browser/token.
+    """
+    base = Path(dryad_dir)
+    expected = {
+        "electrode_LFP15.out": {
+            "bytes": 8242400,
+            "sha256": "cbe761d5658f212de8ab966eb565fde6aebae59aa39614393efdc09fa5abe4ea",
+        },
+        "lfp_15.1.out": {
+            "bytes": 18686712,
+            "sha256": "3b7ca8efaf6773e55b3d0e42e033d6fa2e92a0240c8f32dc27d062df201bd76d",
+        },
+    }
+    present = {name: (base / name) for name in expected if (base / name).is_file()}
+    if not present:
+        return {
+            "available": False,
+            "reason": "Dryad API v2 download returns HTTP 401/403 without interactive token; files not present locally",
+            "expected_files": expected,
+        }
+    summaries: dict[str, object] = {}
+    for name, path in present.items():
+        arr = np.loadtxt(path, dtype=np.float64)
+        if arr.ndim == 1:
+            arr = arr[:, None]
+        summaries[name] = {
+            "n_samples": int(arr.shape[0]),
+            "n_channels": int(arr.shape[1]),
+            "dt_ms": 0.05,
+            "std_per_channel": [float(x) for x in np.std(arr, axis=0)],
+        }
+    return {"available": True, "files": summaries}

@@ -78,17 +78,21 @@ def test_runtime_capability_catalog_reproducible():
     """Clean-checkout / installed-wheel capability discovery requires no gitignored catalog."""
     from jaxfne.public_surface import (
         PUBLIC_EXPORTS,
-        capability_catalog,
+        capability_catalog_diagnostics,
         discover_capabilities,
         render_capability_catalog_markdown,
     )
 
-    cat = capability_catalog(include_advanced=True)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    cat = diag["entries"]
+    skipped_viz = not diag["availability"]["viz_available"]
     root_names = {r["name"] for r in cat if r["root_export"]}
     assert root_names == set(PUBLIC_EXPORTS)
     assert len(PUBLIC_EXPORTS) == 209
 
     for fn in SPECTRO_REQUIRED:
+        if fn == "spectrolaminar_suite_3panel" and skipped_viz:
+            continue
         hits = discover_capabilities(fn)
         assert any(h["name"] == fn for h in hits), f"missing {fn} from runtime discovery"
 
@@ -109,6 +113,8 @@ def test_capability_catalog_excludes_imported_external_callables(monkeypatch):
 
     cat = capability_catalog(include_advanced=True)
     for row in cat:
+        if not row.get("available", True):
+            continue
         mod = importlib.import_module(row["module"]) if row["module"] else importlib.import_module("jaxfne")
         obj = getattr(mod, row["name"], None)
         if obj is not None and not row["root_export"]:
@@ -223,9 +229,15 @@ def test_capability_catalog_optional_viz_root_exports_without_matplotlib(monkeyp
 
 def test_capability_catalog_excludes_internal_and_deprecated_helpers():
     """Capability discovery never advertises private, deprecated, or internal tutorial helpers."""
-    from jaxfne.public_surface import PUBLIC_EXPORTS, _EXPERIMENTAL_INTERNAL, capability_catalog
+    from jaxfne.public_surface import (
+        PUBLIC_EXPORTS,
+        _EXPERIMENTAL_INTERNAL,
+        capability_catalog_diagnostics,
+    )
 
-    cat = capability_catalog(include_advanced=True)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    cat = diag["entries"]
+    skipped_viz = not diag["availability"]["viz_available"]
     names = {r["name"] for r in cat}
     assert all(not n.startswith("_") for n in names), [n for n in names if n.startswith("_")]
     assert names.isdisjoint(_EXPERIMENTAL_INTERNAL), sorted(names & _EXPERIMENTAL_INTERNAL)
@@ -243,4 +255,6 @@ def test_capability_catalog_excludes_internal_and_deprecated_helpers():
     assert not leaked, f"internal/deprecated helpers leaked into capability_catalog: {leaked}"
     assert set(PUBLIC_EXPORTS).issubset(names)
     for fn in SPECTRO_REQUIRED:
+        if fn == "spectrolaminar_suite_3panel" and skipped_viz:
+            continue
         assert fn in names
