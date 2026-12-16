@@ -502,3 +502,203 @@ def matched_edge_transitions(cw_result: dict) -> dict[str, dict]:
             "net_feasible_delta": gain_f - lose_f,
         }
     return out
+
+
+def run_cocopc_exact_stage0_search(
+    *,
+    input_str: float = 1.0,
+    offset_str: float = 0.5,
+    low_thresh: float = 0.1,
+    high_thresh: float = 0.4,
+    t_s: float = 1.0,
+    dt_ms: float = 1.0,
+) -> dict[str, object]:
+    """Run CoCoPC ``combinatorial_search.py`` Stage-0 protocol across all 512 circuits x 64 inputs.
+
+    Uses ``E->E = +1``, ``tau = 20 ms``, ReLU, and vectorized Euler integration
+    over ``(BU, TD)`` contrasts ``(offset, offset)``, ``(input, offset)`` (BU>TD),
+    and ``(offset, input)`` (BU<TD) with thresholds ``[(0.0, low_thresh), high_thresh]``.
+    """
+    W_all = enumerate_connectivity_matrices()  # [512, 4, 4]
+    inp_bits = ((np.arange(64)[:, None] >> np.arange(6)) & 1).astype(np.float64)
+    # Build (BU, TD) masks [64, 2, 4]: BU->E=1, TD->VIP=1 fixed + 6 variable bits
+    bu_mask = np.zeros((64, 4), dtype=np.float64)
+    td_mask = np.zeros((64, 4), dtype=np.float64)
+    bu_mask[:, 0] = 1.0
+    td_mask[:, 3] = 1.0
+    for k, (src_idx, tgt_idx) in enumerate(_VAR_INPUTS):
+        if src_idx == 0:
+            bu_mask[:, tgt_idx] = inp_bits[:, k]
+        else:
+            td_mask[:, tgt_idx] = inp_bits[:, k]
+
+    n_steps = max(100, int(round(float(t_s) * 1000.0 / float(dt_ms))))
+    alpha = float(dt_ms) / TAU_MS
+
+    def _run_batch(bu_amp: float, td_amp: float) -> np.ndarray:
+        u = bu_amp * bu_mask + td_amp * td_mask  # [64, 4]
+        r = np.zeros((512, 64, 4), dtype=np.float64)
+        for _ in range(n_steps):
+            rec = np.einsum("mij,mpj->mpi", W_all, r)
+            r = r + alpha * (-r + np.maximum(rec + u[None, :, :], 0.0))
+            r = np.clip(r, 0.0, 1e4)
+        return r[:, :, 0]  # E rate [512, 64]
+
+    r_eq = _run_batch(float(offset_str), float(offset_str))
+    r_bu = _run_batch(float(input_str), float(offset_str))
+    r_td = _run_batch(float(offset_str), float(input_str))
+
+    base_ok = (r_eq >= 0.0) & (r_eq <= float(low_thresh))
+    ppe_ok = base_ok & (r_bu >= float(high_thresh)) & (r_td <= float(low_thresh))
+    npe_ok = base_ok & (r_td >= float(high_thresh)) & (r_bu <= float(low_thresh))
+
+    ppe_circuits = np.any(ppe_ok, axis=1)
+    npe_circuits = np.any(npe_ok, axis=1)
+    univ_circuits = ppe_circuits & npe_circuits
+    return {
+        "n_total_circuits": 512,
+        "n_input_patterns": 64,
+        "n_ppe_feasible": int(np.sum(ppe_circuits)),
+        "n_npe_feasible": int(np.sum(npe_circuits)),
+        "n_universal": int(np.sum(univ_circuits)),
+        "published_claim": 173,
+        "sensitivity_range": [135, 215],
+        "input_str": float(input_str),
+        "offset_str": float(offset_str),
+        "thresholds": [[0.0, float(low_thresh)], float(high_thresh)],
+    }
+
+
+def _run_cocopc_infer_block(
+    W: np.ndarray,
+    X: np.ndarray,
+    *,
+    n_steps: int = 120,
+    dt_ms: float = 1.0,
+    tau_ms: float = 10.0,
+    silence: str | None = None,
+) -> dict[str, np.ndarray | float]:
+    """Simulate 2-layer CoCoPC predictive-coding inference with optional silencing."""
+    n_in, batch = X.shape
+    n_hid = W.shape[0]
+    alpha = float(dt_ms) / float(tau_ms)
+
+    rep_e0 = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_pyr = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_pv = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_sst = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_vip = np.zeros((n_in, batch), dtype=np.float64)
+    npe_pyr = np.zeros((n_in, batch), dtype=np.float64)
+    npe_pv = np.zeros((n_in, batch), dtype=np.float64)
+    npe_sst = np.zeros((n_in, batch), dtype=np.float64)
+    npe_vip = np.zeros((n_in, batch), dtype=np.float64)
+    rep_e1 = np.zeros((n_hid, batch), dtype=np.float64)
+    rep_i1 = np.zeros((n_hid, batch), dtype=np.float64)
+    rep_r1 = np.zeros((n_hid, batch), dtype=np.float64)
+
+    def _step(r: np.ndarray, inp: np.ndarray, is_silenced: bool = False) -> np.ndarray:
+        if is_silenced:
+            return np.zeros_like(r)
+        return np.clip(r + alpha * (-r + np.maximum(inp, 0.0)), 0.0, 1e3)
+
+    s_pv = silence == "PV"
+    s_sst = silence == "SST"
+    s_vip = silence == "VIP"
+
+    for _ in range(n_steps):
+        pred = W.T @ rep_r1
+        rep_e0 = _step(rep_e0, X)
+        ppe_pyr = _step(ppe_pyr, rep_e0 - ppe_pv - ppe_sst + ppe_pyr)
+        ppe_pv = _step(ppe_pv, ppe_pyr + pred, s_pv)
+        ppe_sst = _step(ppe_sst, ppe_pyr - ppe_vip + pred, s_sst)
+        ppe_vip = _step(ppe_vip, ppe_pyr + pred, s_vip)
+
+        npe_pyr = _step(npe_pyr, rep_e0 + pred + npe_pyr - npe_pv - npe_sst)
+        npe_pv = _step(npe_pv, rep_e0 + npe_pyr, s_pv)
+        npe_sst = _step(npe_sst, rep_e0 + pred + npe_pyr - npe_vip, s_sst)
+        npe_vip = _step(npe_vip, pred + npe_pyr, s_vip)
+
+        rep_e1 = _step(rep_e1, W @ ppe_pyr)
+        rep_i1 = _step(rep_i1, W @ npe_pyr)
+        rep_r1 = _step(rep_r1, rep_e1 - rep_i1 + rep_r1)
+
+    pred_final = W.T @ rep_r1
+    recon_mse = float(np.mean((X - pred_final) ** 2))
+    return {
+        "ppe_pyr": ppe_pyr,
+        "npe_pyr": npe_pyr,
+        "rep_r1": rep_r1,
+        "pred": pred_final,
+        "recon_mse": recon_mse,
+        "mean_ppe": float(np.mean(ppe_pyr)),
+        "mean_npe": float(np.mean(npe_pyr)),
+    }
+
+
+def run_stage1_hebbian_pc_experiment(
+    *,
+    seed: int = 0,
+    n_epochs: int = 80,
+    lr: float = 2e-2,
+    alpha: float = 1e-4,
+    n_in: int = 16,
+    n_hid: int = 8,
+    n_patterns: int = 6,
+) -> dict[str, object]:
+    """Run Stage-1 CoCoPC Hebbian predictive coding + 4 interneuron silencing ablations.
+
+    Uses :func:`jaxfne.emitters_rate.rate_hebbian_weight_update` on synthetic
+    nonnegative patterns, compares against a ``lr=0`` null control, and reports
+    ``Control``, ``PV off``, ``SST off``, and ``VIP off`` ablations.
+    """
+    from jaxfne.emitters_rate import rate_hebbian_weight_update
+
+    rng = np.random.default_rng(int(seed))
+    X = rng.uniform(0.1, 1.0, size=(n_in, n_patterns))
+    W_init = rng.uniform(0.0, 1.0, size=(n_hid, n_in)) / np.sqrt(float(n_in))
+
+    # Null control (lr=0)
+    null_res = _run_cocopc_infer_block(W_init, X)
+    null_mse_final = float(null_res["recon_mse"])
+
+    W = W_init.copy()
+    mse_history: list[float] = []
+    for _ in range(int(n_epochs)):
+        inf = _run_cocopc_infer_block(W, X)
+        mse_history.append(float(inf["recon_mse"]))
+        W = rate_hebbian_weight_update(
+            W,
+            inf["ppe_pyr"],
+            inf["rep_r1"],
+            lr=float(lr),
+            r_pre_neg=inf["npe_pyr"],
+            decay=float(alpha),
+            nonneg=True,
+        )
+
+    final_ctrl = _run_cocopc_infer_block(W, X, silence=None)
+    mse_initial = float(mse_history[0])
+    mse_final = float(final_ctrl["recon_mse"])
+
+    ablations: dict[str, dict[str, float]] = {}
+    for cond, sil in [("Control", None), ("PV_off", "PV"), ("SST_off", "SST"), ("VIP_off", "VIP")]:
+        res = _run_cocopc_infer_block(W, X, silence=sil)
+        ablations[cond] = {
+            "recon_mse": float(res["recon_mse"]),
+            "mean_ppe": float(res["mean_ppe"]),
+            "mean_npe": float(res["mean_npe"]),
+            "delta_mse_vs_control": float(res["recon_mse"]) - mse_final,
+        }
+
+    return {
+        "seed": int(seed),
+        "n_epochs": int(n_epochs),
+        "lr": float(lr),
+        "alpha": float(alpha),
+        "mse_initial": mse_initial,
+        "mse_final": mse_final,
+        "mse_reduction_ratio": float(mse_initial / max(mse_final, 1e-12)),
+        "null_lr0_mse_final": null_mse_final,
+        "beats_null_lr0": bool(mse_final < null_mse_final),
+        "ablations": ablations,
+    }

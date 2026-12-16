@@ -221,3 +221,47 @@ def test_exact_h2_gram_matches_frequency_quadrature():
         quad_rel = float(np.sqrt(err_sq / norm_full_sq))
         assert np.isclose(h2["by_k"][k]["rel_h2_err"], quad_rel, rtol=0.01, atol=1e-4)
     assert h2["by_k"][3]["rel_h2_err"] <= h2["by_k"][2]["rel_h2_err"] <= h2["by_k"][1]["rel_h2_err"]
+
+
+def test_mazzoni_table4_mgt1_and_complex_cross_spectra(tmp_path):
+    from mazzoni2015_api import (
+        compute_mazzoni_table4_cable_lfp,
+        evaluate_complex_cross_spectral_agreement,
+        evaluate_dryad_j5r51_reference,
+    )
+
+    rng = np.random.default_rng(7)
+    spikes = rng.binomial(1, 0.02, size=(600, 20)).astype(np.float32)
+    ctypes = np.array(["E"] * 16 + ["I"] * 4)
+    lfp_mgt1, depths = compute_mazzoni_table4_cable_lfp(spikes, ctypes, 0.2)
+    assert lfp_mgt1.shape == (600, 6)
+    assert len(depths) == 6
+    assert bool(np.isfinite(lfp_mgt1).all()) and float(np.std(lfp_mgt1)) > 0.0
+
+    # Complex cross-spectral exact + known 30-degree phase shift check at 50 Hz
+    dt_ms = 0.2
+    t_ms = np.arange(2000) * dt_ms
+    sig = np.sin(2.0 * np.pi * 50.0 * t_ms / 1000.0)
+    sig_shift = np.sin(2.0 * np.pi * 50.0 * t_ms / 1000.0 - np.radians(30.0))
+    phi_true = np.column_stack([sig, sig])
+    phi_same = np.column_stack([sig, sig])
+    phi_shift = np.column_stack([sig_shift, sig_shift])
+
+    cs_same = evaluate_complex_cross_spectral_agreement(phi_true, phi_same, dt_ms)
+    assert cs_same["coherence_gamma"] > 0.99
+    assert cs_same["abs_phase_err_gamma_deg"] < 1.0
+    assert cs_same["complex_corr_gamma"] > 0.99
+
+    cs_shift = evaluate_complex_cross_spectral_agreement(phi_true, phi_shift, dt_ms)
+    assert cs_shift["coherence_gamma"] > 0.99
+    assert 27.0 <= cs_shift["abs_phase_err_gamma_deg"] <= 33.0
+    assert cs_shift["phase_resultant_gamma"] > 0.99
+
+    missing = evaluate_dryad_j5r51_reference(tmp_path / "missing_dryad")
+    assert missing["available"] is False
+    dryad_dir = tmp_path / "dryad"
+    dryad_dir.mkdir()
+    np.savetxt(dryad_dir / "electrode_LFP15.out", rng.standard_normal((20, 4)))
+    present = evaluate_dryad_j5r51_reference(dryad_dir)
+    assert present["available"] is True
+    assert present["files"]["electrode_LFP15.out"]["n_channels"] == 4

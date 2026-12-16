@@ -507,3 +507,97 @@ class TestRateRefusals:
             seed=0)
         with pytest.raises(ValueError, match="trained W0"):
             _model(w0tensor)
+
+
+class TestHebbianAndReluStability:
+    def test_rate_hebbian_weight_update_standard_and_opponent(self):
+        from jaxfne.emitters_rate import rate_hebbian_weight_update
+
+        w0 = np.array([[0.5, 0.2], [0.0, 0.4]], dtype=np.float64)
+        pre = np.array([[1.0, 2.0], [0.5, 1.5]], dtype=np.float64)
+        post = np.array([[0.5, 1.0], [1.0, 0.0]], dtype=np.float64)
+        pre_neg = np.array([[0.2, 0.4], [0.5, 0.5]], dtype=np.float64)
+
+        # lr=0, decay=0 leaves W unchanged
+        np.testing.assert_allclose(rate_hebbian_weight_update(w0, pre, post, lr=0.0), w0)
+
+        # Opponent pPE/nPE matches CoCoPC learn() exactly
+        w_opp = rate_hebbian_weight_update(
+            w0, pre, post, lr=1e-2, r_pre_neg=pre_neg, decay=1e-4, nonneg=True
+        )
+        expected = np.maximum(
+            0.0,
+            w0 + 1e-2 * ((post @ pre.T) - (post @ pre_neg.T)) / (2.0 * 2.0) - 1e-4 * np.maximum(0.0, w0),
+        )
+        np.testing.assert_allclose(w_opp, expected, atol=1e-12)
+
+        # Mask freezes masked entries
+        mask = np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float64)
+        w_masked = rate_hebbian_weight_update(w0, pre, post, lr=0.1, mask=mask)
+        assert float(w_masked[0, 1]) == pytest.approx(0.2)
+        assert float(w_masked[1, 0]) == pytest.approx(0.0)
+
+        with pytest.raises(ValueError, match="lr"):
+            rate_hebbian_weight_update(w0, pre, post, lr=-1e-2)
+
+    def test_check_relu_fixed_point_and_stability_layers_and_delay(self):
+        from jaxfne.emitters_rate import (
+            check_relu_fixed_point_and_stability,
+            make_rate_params,
+            simulate_rate_edge,
+        )
+
+        # 1. Stable 2-unit ReLU network: simulate from perturbed r0, verify KKT & stability
+        W = np.array([[0.2, -0.5], [0.4, -0.3]], dtype=np.float64)
+        u = np.array([1.0, -0.6], dtype=np.float64)
+        params = make_rate_params(["E", "I"])
+        params = params.__class__(
+            tau_ms=np.array([20.0, 20.0]),
+            transfer=("relu", "relu"),
+            gain=np.array([1.0, 1.0]),
+            sigma=np.array([0.0, 0.0]),
+            r0=np.array([0.3, 0.3]),
+            drive=u,
+            sign=np.array([1.0, 1.0]),
+            W=np.zeros((0, 0)),
+            labels=("E", "I"),
+        )
+        pre, post = np.array([0, 1, 0, 1]), np.array([0, 0, 1, 1])
+        weight = np.array([W[0, 0], W[0, 1], W[1, 0], W[1, 1]])
+        sim = simulate_rate_edge(
+            params,
+            n_steps=2000,
+            dt_ms=0.5,
+            edge_pre=pre,
+            edge_post=post,
+            edge_weight=weight,
+            edge_delay_steps=np.ones(4, dtype=np.int64),
+            drive=u,
+        )
+        r_end = sim["rates"][-1]
+        rep = check_relu_fixed_point_and_stability(W, u, r_end, tau_ms=20.0, dt_ms=0.5, delay_steps=1)
+        assert rep["active_set_consistent"] is True
+        assert rep["dynamically_stable"] is True
+        assert rep["kkt_residual"] < 1e-6
+        assert rep["continuous_max_real_eig"] < 0.0
+        assert rep["discrete_spectral_radius"] < 1.0
+        assert rep["delayed_spectral_radius"] < 1.0
+
+        # 2. Unstable ReLU fixed point: KKT holds exactly, Layer 2 catches instability
+        W_unst = np.array([[1.5]], dtype=np.float64)
+        u_unst = np.array([-0.5], dtype=np.float64)
+        r_fp = np.array([1.0], dtype=np.float64)  # 1.5*1 - 0.5 = 1.0
+        rep_unst = check_relu_fixed_point_and_stability(W_unst, u_unst, r_fp, tau_ms=20.0, dt_ms=0.5)
+        assert rep_unst["active_set_consistent"] is True
+        assert rep_unst["dynamically_stable"] is False
+        assert rep_unst["continuous_max_real_eig"] > 0.0
+
+        # 3. Delay-induced destabilization check (large negative feedback)
+        W_fb = np.array([[-2.5]], dtype=np.float64)
+        u_fb = np.array([3.5], dtype=np.float64)
+        r_fb = np.array([1.0], dtype=np.float64)
+        rep_d1 = check_relu_fixed_point_and_stability(W_fb, u_fb, r_fb, tau_ms=5.0, dt_ms=1.0, delay_steps=1)
+        rep_d10 = check_relu_fixed_point_and_stability(W_fb, u_fb, r_fb, tau_ms=5.0, dt_ms=1.0, delay_steps=10)
+        assert rep_d1["discrete_spectral_radius"] < 1.0
+        assert rep_d10["delayed_spectral_radius"] > 1.0
+        assert rep_d10["dynamically_stable"] is False

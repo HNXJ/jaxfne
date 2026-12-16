@@ -109,6 +109,8 @@ def test_capability_catalog_excludes_imported_external_callables(monkeypatch):
 
     cat = capability_catalog(include_advanced=True)
     for row in cat:
+        if not row.get("available", True):
+            continue
         mod = importlib.import_module(row["module"]) if row["module"] else importlib.import_module("jaxfne")
         obj = getattr(mod, row["name"], None)
         if obj is not None and not row["root_export"]:

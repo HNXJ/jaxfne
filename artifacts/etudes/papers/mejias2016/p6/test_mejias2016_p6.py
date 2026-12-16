@@ -22,7 +22,7 @@ assert "site-packages" not in J.__file__, (
 
 import numpy as np  # noqa: E402
 from jaxfne import neuronal_tensor as nt  # noqa: E402
-from mejias2016_api import DT_MS, build_rate_spec  # noqa: E402
+from mejias2016_api import build_mejias_original_rate_spec  # noqa: E402
 
 
 def test_mejias2016_p6_score_and_manifest_schema():
@@ -34,18 +34,21 @@ def test_mejias2016_p6_score_and_manifest_schema():
     assert score["criteria"]["MEJ-P6-API"]["pass"] is True
     assert score["criteria"]["MEJ-P6-EIGEN"]["pass"] is True
     assert score["criteria"]["MEJ-P3-PRESERVED"]["pass"] is False
+    eig = score["eigenmode_summary"]
+    for req in ("std_gamma_residue_norm", "orth_gamma_residue_norm", "abs_residue_reduction", "abs_psd_reduction", "suppression_ratio"):
+        assert req in eig
     assert score["verdict"] == "in progress"
 
 
 def test_mejias2016_p6_live_public_api_smoke():
     model = J.construct(
-        build_rate_spec(two_area=True, sigma=0.3, seed=100),
-        nt.RuntimeConfiguration(seed=100, duration_ms=50.0, dt_ms=DT_MS, emitter="rate"),
+        build_mejias_original_rate_spec(two_area=True, s=0.05, gw=1.0, i_e=8.0, seed=100),
+        nt.RuntimeConfiguration(seed=100, duration_ms=50.0, dt_ms=0.2, emitter="rate"),
     )
     sig = model.simulate(
         J.Simulation(
             duration_ms=50.0,
-            dt_ms=DT_MS,
+            dt_ms=0.2,
             seed=100,
             runtime=J.RuntimeConfig(recurrent_backend="edge_list"),
         )

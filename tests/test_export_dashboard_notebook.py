@@ -64,3 +64,15 @@ def test_main_upserts_one_sorted_row(tmp_path, monkeypatch):
     assert rows[0]["panels"] == 1 and rows[0]["html"] == "alpha.html"
     assert exp.main([str(_notebook(tmp_path, error=True)), "--slug", "bad", *common]) == 1
     assert not (tmp_path / "out" / "bad.html").exists()
+
+
+def test_exported_dashboard_notebooks_contain_no_local_home_paths():
+    nb_dir = exp.OUT
+    if not nb_dir.exists():
+        pytest.skip("dashboard/notebooks not present")
+    leaks = []
+    for html_path in sorted(nb_dir.glob("*.html")):
+        text = html_path.read_text(encoding="utf-8", errors="replace")
+        if "/home/hamm" in text or "/Users/hamednejat" in text:
+            leaks.append(html_path.name)
+    assert not leaks, f"Local home path leaked into exported dashboard HTML: {leaks}"
