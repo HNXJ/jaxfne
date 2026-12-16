@@ -146,7 +146,7 @@ def main() -> int:
     lif_dt_diag = {"dt_0p2ms_rate_hz": seed_rows[0]["rate_hz"], "dt_0p1ms_rate_hz": float(mid_rate), "dt_0p05ms_rate_hz": fine_test["rate_hz"]}
     lif_dt_ratio = max(lif_dt_diag.values()) / max(min(lif_dt_diag.values()), 1e-12)
 
-    with jax.experimental.enable_x64():
+    with jax.enable_x64():
         r64 = _sim_and_lfp(20, 1.5, dt_ms=0.2, cm=1.0, rm=20000.0, ra=150.0, ampa_max_um=280.0)
     f64_row = {"dtype": r64["dtype"], "rate_hz": r64["rate_hz"], "lfp_std": float(np.std(r64["lfp"]))}
 

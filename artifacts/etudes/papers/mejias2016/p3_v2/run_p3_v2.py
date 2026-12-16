@@ -143,7 +143,7 @@ def main() -> int:
     backend = jax.default_backend()
     seed_rows = [_run_seed(s) for s in SEEDS]
 
-    with jax.experimental.enable_x64():
+    with jax.enable_x64():
         f64_row = _run_seed(20)
     f32_row = seed_rows[0]
     f64_rel_diff = abs(f64_row["v1_l23_mean"] - f32_row["v1_l23_mean"]) / max(abs(f64_row["v1_l23_mean"]), 1e-12)
