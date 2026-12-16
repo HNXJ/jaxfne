@@ -1,6 +1,6 @@
 # RESULT_P3_V2 — Mejias et al. (2016) Held-Out Evaluation (Seeds 20–24)
 
-**Verdict:** `local-two-area PASS; 30-area BLOCKED` · **Git SHA:** `eb04756c1b66575e7fe027271a666ff38f5336fc` · **Elapsed:** `13.55 s`
+**Verdict:** `local-two-area PASS; 30-area BLOCKED` · **Git SHA:** `55e4d2c3d858cc2249fa12a5a1d9e50f74bf8545` · **Elapsed:** `12.31 s`
 
 - `MEJ-P3-V2-FINITE`: `True` (`float64` rel diff `0.000e+00`)
 - `MEJ-P3-V2-VAR-STABLE`: `True`

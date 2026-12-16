@@ -1,7 +1,7 @@
 {
   "paper": "mazzoni2015",
   "stage": "P3_v2",
-  "git_sha": "eb04756c1b66575e7fe027271a666ff38f5336fc",
+  "git_sha": "55e4d2c3d858cc2249fa12a5a1d9e50f74bf8545",
   "backend": "cpu",
   "seeds": [
     20,
@@ -10,7 +10,7 @@
     23,
     24
   ],
-  "elapsed_s": 36.89,
+  "elapsed_s": 40.04,
   "float64_seed20": {
     "dtype": "float32",
     "rate_hz": 14.565454545454548,

@@ -1,7 +1,7 @@
 {
   "paper": "mejias2016",
   "stage": "P3_v2",
-  "git_sha": "eb04756c1b66575e7fe027271a666ff38f5336fc",
+  "git_sha": "55e4d2c3d858cc2249fa12a5a1d9e50f74bf8545",
   "backend": "cpu",
   "seeds": [
     20,
@@ -31,7 +31,7 @@
     ],
     "dai_denom_eps": 1e-12
   },
-  "elapsed_s": 13.55,
+  "elapsed_s": 12.31,
   "float64_seed20": {
     "seed": 20,
     "dtype": "float32",

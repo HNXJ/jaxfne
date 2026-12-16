@@ -1,5 +1,5 @@
 {
-  "git_sha": "eb04756c1b66575e7fe027271a666ff38f5336fc",
+  "git_sha": "55e4d2c3d858cc2249fa12a5a1d9e50f74bf8545",
   "backend": "cpu",
   "dtype": "float32 (+float64 seed 20)",
   "seeds": [
