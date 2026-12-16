@@ -292,3 +292,23 @@ def test_mazzoni_matched_grid_dt_sensitivity_and_window_ms():
     for key in ("dt_0p05ms", "dt_0p1ms", "dt_0p2ms"):
         assert key in diag["per_dt"]
         assert diag["per_dt"][key]["m3_k3_matched_grid"]["cross_spec"]["coherence_low"] > 0.0
+
+
+def test_mazzoni_zoh_drive_and_refractory_dt_consistency():
+    import jaxfne as J
+    from jaxfne import neuronal_tensor as nt
+    from mazzoni2015_api import build_sim, build_spec
+
+    di_rate = 0.35 / (10.0 * (1.0 - float(np.exp(-0.2 / 10.0))))
+    rates = []
+    for dt_ms in (0.2, 0.1, 0.05):
+        model = J.construct(
+            build_spec(n_e=80, n_i=20, seed=100, drive_i_mV_per_ms=di_rate, dt_ms=dt_ms),
+            nt.RuntimeConfiguration(seed=100, duration_ms=300.0, dt_ms=dt_ms, emitter="lif"),
+        )
+        sig = model.simulate(build_sim(1.5, T_s=0.3, dt_ms=dt_ms, seed=100))
+        spk = np.asarray(sig.spikes, dtype=bool)
+        burn = int(round(50.0 / dt_ms))
+        rates.append(float(spk[burn:].sum() / (0.25 * spk.shape[1])))
+    assert min(rates) > 1.0
+    assert max(rates) / min(rates) <= 1.25

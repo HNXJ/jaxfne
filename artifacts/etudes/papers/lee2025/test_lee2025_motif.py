@@ -142,6 +142,9 @@ def test_cocopc_exact_stage0_and_stage1_hebbian_pc():
     assert s1["beats_null_lr0_unseen"] is True
     assert s1["beats_shuffled_unseen"] is True
     assert s1["unseen_mse_hebbian"] < s1["unseen_mse_shuffled"]
+    assert s1["shuffled_same_class_collisions"] == 0
+    assert s1["shuffled_fixed_points"] == 0
+    assert s1["shuffled_pair_mean_cosine"] == 0.0
     for cond in ("Control", "PV_off", "SST_off", "VIP_off"):
         assert cond in s1["ablations_unseen"]
         assert np.isfinite(s1["ablations_unseen"][cond]["recon_mse"])

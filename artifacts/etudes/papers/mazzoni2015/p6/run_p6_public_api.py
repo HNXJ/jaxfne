@@ -64,14 +64,14 @@ def _sim_and_lfp(
     *,
     t_s: float = 1.2,
     dt_ms: float = 0.2,
-    drive_i_mV: float = 0.35,
+    drive_i_mV_per_ms: float = 0.35 / (10.0 * (1.0 - float(np.exp(-0.2 / 10.0)))),
     cm: float = 1.0,
     rm: float = 20000.0,
     ra: float = 150.0,
     ampa_max_um: float | None = 280.0,
 ):
     model = J.construct(
-        build_spec(n_e=400, n_i=100, seed=seed, drive_e_mV=0.0, drive_i_mV=drive_i_mV),
+        build_spec(n_e=400, n_i=100, seed=seed, drive_e_mV=0.0, drive_i_mV_per_ms=drive_i_mV_per_ms, dt_ms=dt_ms),
         nt.RuntimeConfiguration(seed=int(seed), duration_ms=float(t_s) * 1000.0, dt_ms=float(dt_ms), emitter="lif"),
     )
     sig = model.simulate(build_sim(rate_per_ms, T_s=t_s, dt_ms=dt_ms, seed=seed))
@@ -107,7 +107,7 @@ def run_p6(*, fit_seed: int = 0, test_seeds: tuple[int, ...] = (100, 101)) -> di
     backend = jax.default_backend()
     dt_ms = 0.2
 
-    silent_probe = _sim_and_lfp(test_seeds[0], 0.5, t_s=0.6, dt_ms=dt_ms, drive_i_mV=0.0)
+    silent_probe = _sim_and_lfp(test_seeds[0], 0.5, t_s=0.6, dt_ms=dt_ms, drive_i_mV_per_ms=0.0)
     fit_sgt1a = _sim_and_lfp(fit_seed, 1.5, dt_ms=dt_ms, cm=1.0, rm=20000.0, ra=150.0, ampa_max_um=280.0)
     fit_sgt1b = _sim_and_lfp(fit_seed, 1.5, dt_ms=dt_ms, cm=2.0, rm=20000.0, ra=600.0, ampa_max_um=120.0)
     fit_mgt1 = _sim_and_lfp(fit_seed, 1.5, dt_ms=dt_ms, cm=1.0, rm=30000.0, ra=150.0, ampa_max_um=None)
