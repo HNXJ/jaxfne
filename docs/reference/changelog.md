@@ -9,6 +9,17 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.17 (2026-12-16)
+
+### Added & Fixed
+
+- **Base-vs-`[viz]` capability discovery & warning hygiene:** Preserved optional `[viz]` dependencies while keeping `capability_catalog()` / `capability_catalog_diagnostics()` stable across `base` (`399/406` available, `7` `[viz]` entries marked `available=False`) and `[viz]` (`406/406` available) installations; added dual-profile isolated-wheel qualification (`tests/verify_wheel_consumer_workflows.py --install-profile {base,viz}`). Preserved scientific warnings in `scripts/export_dashboard_notebook.py` while sanitizing machine-local paths.
+- **Mazzoni (2015) LIF ZOH tonic-drive fix & diagnostic example:** Distinguished continuous drive rates (`mV/ms`) from per-step increments in `mazzoni2015_api.py` (`zoh_lif_drive_mV` + hard `t_ref_ms=2.0/1.0` ms), stabilizing held-out firing-rate variation across timesteps (`1.0064x` on seed `20`, down from `5.79x`), and added `examples/09_lif_timestep_drive_diagnostic.py`.
+- **Scoped P3 v2 held-out evaluations (`seeds 20–24`, now consumed):**
+  - `mejias2016`: `local-two-area PASS` (`5/5` seeds, `VAR(12)` companion spectral radius `< 1.0`, `mean_dai_gamma=+0.3565`, `mean_dai_alpha=-0.4712`, `mean_mdai=+0.4139`); 30-area FLN/SLN remains `BLOCKED`.
+  - `mazzoni2015`: `surrogate-cable PASS` (`5/5` seeds, `S-GT1a R^2=0.9822`, `S-GT1b R^2=0.8088`, `M-GT1 R^2=0.9819`, monotonic matched-grid `dt` convergence); Dryad `dryad.j5r51` physical reference remains `BLOCKED`.
+  - `lee2025`: `Track1+Track2 PASS` (ReLU KKT/stability/trajectory `disagreements=0` with continuous & delay-unstable negative controls caught; Stage-1 `CoCoPC` Hebbian PC `5/5` on frozen unseen `X_test`, `mean_hebbian=0.02618` vs `null=0.03432` and strict cross-class derangement `shuffled=0.03599`); full MNIST & exact Fig. 7 `173/512` amplitudes remain `DEFERRED`.
+
 ## v0.5.16 (2026-12-15)
 
 ### Added

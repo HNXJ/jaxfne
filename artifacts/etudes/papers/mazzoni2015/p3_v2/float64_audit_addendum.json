@@ -1,0 +1,45 @@
+{
+  "paper": "mazzoni2015",
+  "status": "post_hoc_numerical_addendum",
+  "seeds_consumed": true,
+  "original_eb04756c_receipt_commit": "3cb3e2596870d72b2964b308334a1efbd1347298",
+  "disclosure": "In both eb04756c and 55e4d2c3 p3_v2/score_p3_v2.json, float64_seed20 executed with nt.RuntimeConfiguration default dtype='float32'. This addendum executes true float64 via jax.enable_x64() AND explicit dtype='float64' on dev seed 100 and consumed seed 20.",
+  "results": {
+    "seed_100": {
+      "float32": {
+        "seed": 100,
+        "realized_dtype": "float32",
+        "finite": true,
+        "rate_hz": 14.514545454545457,
+        "lfp_std": 0.006519604974972194
+      },
+      "float64": {
+        "seed": 100,
+        "realized_dtype": "float64",
+        "finite": true,
+        "rate_hz": 14.560000000000002,
+        "lfp_std": 0.006534771153987568
+      },
+      "rate_rel_diff": 0.003121878121878088,
+      "lfp_std_rel_diff": 0.0023208431723151725
+    },
+    "seed_20": {
+      "float32": {
+        "seed": 20,
+        "realized_dtype": "float32",
+        "finite": true,
+        "rate_hz": 14.590909090909093,
+        "lfp_std": 0.0065561078202888735
+      },
+      "float64": {
+        "seed": 20,
+        "realized_dtype": "float64",
+        "finite": true,
+        "rate_hz": 14.565454545454548,
+        "lfp_std": 0.0065405398813804
+      },
+      "rate_rel_diff": 0.001747597054050676,
+      "lfp_std_rel_diff": 0.0023802223043991387
+    }
+  }
+}

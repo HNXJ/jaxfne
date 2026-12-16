@@ -9,5 +9,7 @@
     23,
     24
   ],
+  "seeds_consumed": true,
+  "consumed_note": "Held-out seeds 20-24 consumed; do not treat as fresh in future protocols.",
   "regime": "lee2025_p3_v2_heldout"
 }

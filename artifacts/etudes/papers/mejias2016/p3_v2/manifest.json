@@ -9,5 +9,9 @@
     23,
     24
   ],
+  "seeds_consumed": true,
+  "consumed_note": "Held-out seeds 20-24 consumed; do not treat as fresh in future protocols.",
+  "original_eb04756c_receipt_commit": "3cb3e2596870d72b2964b308334a1efbd1347298",
+  "x64_rerun_diff_scope": "eb04756c..55e4d2c3 execution-only; float64_seed20 ran in float32 — see float64_audit_addendum.json",
   "regime": "mejias2016_p3_v2_heldout"
 }
