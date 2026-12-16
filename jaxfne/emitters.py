@@ -898,6 +898,9 @@ class EdgeList:
             self.receptor_index,
             self.tau_ms,
             self.delay_steps,
+            self.mechanism_tau_table,
+            self.weight_magnitude,
+            self.mechanism_weight_magnitude_table,
         )
         aux = {
             "source_calibration_status": self.source_calibration_status,
@@ -905,10 +908,7 @@ class EdgeList:
             "delay_storage": self.delay_storage,
             "uniform_delay_steps": self.uniform_delay_steps,
             "receptor_index_storage": self.receptor_index_storage,
-            "mechanism_tau_table": self.mechanism_tau_table,
             "weight_storage": self.weight_storage,
-            "weight_magnitude": self.weight_magnitude,
-            "mechanism_weight_magnitude_table": self.mechanism_weight_magnitude_table,
         }
         return children, aux
 
@@ -918,8 +918,26 @@ class EdgeList:
         if len(children) == 5:
             pre, post, weight, receptor_index, tau_ms = children
             delay_steps = jnp.zeros(pre.shape[0], dtype=jnp.int32)
-        else:
+            mechanism_tau_table = aux.get("mechanism_tau_table")
+            weight_magnitude = aux.get("weight_magnitude")
+            mechanism_weight_magnitude_table = aux.get("mechanism_weight_magnitude_table")
+        elif len(children) == 6:
             pre, post, weight, receptor_index, tau_ms, delay_steps = children
+            mechanism_tau_table = aux.get("mechanism_tau_table")
+            weight_magnitude = aux.get("weight_magnitude")
+            mechanism_weight_magnitude_table = aux.get("mechanism_weight_magnitude_table")
+        else:
+            (
+                pre,
+                post,
+                weight,
+                receptor_index,
+                tau_ms,
+                delay_steps,
+                mechanism_tau_table,
+                weight_magnitude,
+                mechanism_weight_magnitude_table,
+            ) = children
         return cls(
             pre,
             post,
@@ -932,10 +950,10 @@ class EdgeList:
             delay_storage=aux.get("delay_storage", "per_edge"),
             uniform_delay_steps=int(aux.get("uniform_delay_steps", 0)),
             receptor_index_storage=aux.get("receptor_index_storage", "per_edge_int32"),
-            mechanism_tau_table=aux.get("mechanism_tau_table"),
+            mechanism_tau_table=mechanism_tau_table,
             weight_storage=aux.get("weight_storage", "per_edge"),
-            weight_magnitude=aux.get("weight_magnitude"),
-            mechanism_weight_magnitude_table=aux.get("mechanism_weight_magnitude_table"),
+            weight_magnitude=weight_magnitude,
+            mechanism_weight_magnitude_table=mechanism_weight_magnitude_table,
         )
 
     def to_dict(self) -> dict:
