@@ -16,7 +16,7 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
 
-- `v0.5.17` [A then H] Batch 1 + Batch 2 `P6` public-API qualifications, base-install capability discovery, clean notebooks, Mejias OSB weights, Mazzoni Table 4 `M-GT1` + complex cross-spectra, and Lee Stage-1 Hebbian PC + ReLU Layer-1/2 stability complete (`artifacts/release/v0_5_17_p3_owner_review_packet.md`); scored `P3 v2` promotion (seeds `20..24` for `mejias2016`, `mazzoni2015`, `lee2025`) & W5 docs consolidation await owner `P3 v2` signatures.
+- `v0.5.17` [A then H] Batch 1 + Batch 2 + Final P3 v2 Protocol Preparation complete (`artifacts/release/v0_5_17_p3_owner_review_packet.md`, stable `406`-entry catalog, path-sanitized notebooks without warning suppression, Mazzoni identical-input matched-grid `dt`, Lee trajectory stability + unseen/shuffled Hebbian controls); scored `P3 v2` promotion (seeds `20–24` untouched) & W5 docs consolidation await owner `P3 v2` signatures.
 - `v0.5.18` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
 - `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.
 - `v0.5.20+` [A] Remaining incomplete replications (`caminos-cellrep`, `izhikevich2003` `LEDGER.md`, `hh-at01`, `pcl-fig2`) and prioritized OCMA `study-list` studies + W6 prospective agent utility benchmark (`Code` vs `Code+Docs` vs `Code+Docs+Skills`).
