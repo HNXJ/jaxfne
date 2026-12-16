@@ -472,7 +472,7 @@ def check_relu_fixed_point_and_stability(
     active = r_arr > tol_f
     inactive = ~active
     active_residual = float(np.max(np.abs(r_arr[active] - a[active]))) if bool(active.any()) else 0.0
-    inactive_max_input = float(np.max(a[inactive])) if bool(inactive.any()) else float("-inf")
+    inactive_max_input = float(np.max(a[inactive])) if bool(inactive.any()) else None
     nonneg_ok = bool(np.min(r_arr) >= -tol_f) if n else True
     active_set_consistent = bool(
         nonneg_ok
@@ -483,7 +483,7 @@ def check_relu_fixed_point_and_stability(
 
     k = int(np.sum(active))
     if k == 0:
-        cont_max_real = float("-inf")
+        cont_max_real = None
         disc_rho = 0.0
         delayed_rho = 0.0
     else:
@@ -505,7 +505,7 @@ def check_relu_fixed_point_and_stability(
             delayed_rho = float(np.max(np.abs(np.linalg.eigvals(comp))))
 
     dynamically_stable = bool(
-        cont_max_real < 0.0 and disc_rho < 1.0 and delayed_rho < 1.0
+        (cont_max_real is None or cont_max_real < 0.0) and disc_rho < 1.0 and delayed_rho < 1.0
     )
     return {
         "active_indices": [int(i) for i in np.flatnonzero(active)],
