@@ -3,7 +3,7 @@
   "harness_version": "2.1.0",
   "task_schema_version": 1,
   "scope": "project",
-  "generated_at": "2026-12-16T11:21:33",
+  "generated_at": "2026-12-16T12:39:43",
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
@@ -18,7 +18,7 @@
       "jaxfne-model": "98bc397eed335de5e7cb7dd9b0bc713fa61ddeeba86ecf9276c6776d21afd4d6",
       "jaxfne-network": "a2b0b911febcb99bd26f7e94e3affd54c9bd07a3535cd644abbdb022da29154b",
       "jaxfne-plasticity": "18939c2bcf2cd19eafa7a7be6a86dc3cdf5987993b288a2733635ebdf7ddc947",
-      "jaxfne-release": "acf38e29fea36f4d5a2949f5700af4ff57922453be2f38cf7df2e55e0206cafb",
+      "jaxfne-release": "93ea673cf853bfed6e9a2e06a57093cd860defba8befb93a857f686e0039429b",
       "jaxfne-repo": "94a48bd6c82c68662ecdc06042495d665cdcdc05c87131f68628e31683a95c3e",
       "jaxfne-science": "31f7d40dde9b768990a2f5864c1c250d3ee3500215bff88287471a44e733dcbc",
       "jaxfne-seal": "a02332b042f9588f476a6984a3781ac73090a689436b55ce61ed049e2354ca61",
