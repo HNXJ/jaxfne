@@ -26,6 +26,9 @@ SCIENCE work: scientific simulation, falsification, HDP/TFNE analysis, Etudes, a
   analysis plus numerical adequacy, a plasticity claim needs an intervention
   on the mutable rule.
 - Pre-simulation timestep & drive diagnostic (diagnosis-before-optimization): before multi-`dt` runs or parameter tuning, verify (i) per-step vs ZOH-scaled tonic drive ($I_{\mathrm{step}} = I_{\mathrm{cont}} \tau_m (1 - e^{-\Delta t / \tau_m})$ for `lif_step`), (ii) Poisson event-rate scaling (`p = lambda * dt` and impulse vs current units), (iii) synaptic charge normalization, and (iv) hard refractory `t_ref_ms` vs soft `tau_rp_ms` (which is inert when `eta_rp_mV=0`). Test firing-rate invariance across `dt` on a development seed before consuming held-out seeds.
+- Explicit `dtype="float64"` in precision checks: `jax.enable_x64()` alone does not override `RuntimeConfiguration` or `Simulation`'s `dtype="float32"` default; always pass `dtype="float64"` explicitly and assert realized `sig.V_m.dtype == np.float64`.
+- Causal vs. statistical connectivity boundaries: Granger directionality (`DAI`) measures statistical predictive dependence, not causal synaptic transmission without known connectivity or perturbation interventions.
+- Static vs. temporal learning boundaries: static feature reconstruction (e.g., Hebbian PC on static patterns) does not automatically transfer to temporal sequence prediction; separate static and temporal-transition evaluation explicitly.
 
 ## STEPS
 1. Declare protocol and falsification criteria before run.

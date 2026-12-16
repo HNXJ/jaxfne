@@ -7,3 +7,5 @@
 - `MEJ-P3-V2-SEED-LEVEL`: `True` (`5/5`)
 - `MEJ-P3-V2-AGGREGATE`: `True` (`mean_dai_gamma=0.3565`, `mean_dai_alpha=-0.4712`, `mean_mdai=0.4139`)
 - `MEJ-P3-V2-30AREA`: `BLOCKED` (30-area `core-nets.org` remains login-walled)
+
+**Provenance:** Held-out seeds `20–24` are **consumed** (do not treat as fresh in future protocol revisions). Original `eb04756c` receipt preserved at `3cb3e2596870d72b2964b308334a1efbd1347298`; `eb04756c..55e4d2c3` changed execution mechanics only. Note: `float64_seed20` in `score_p3_v2.json` ran in `float32` (`RuntimeConfiguration` default); post-hoc true `float64` verification (`float64_audit_addendum.json`, `dtype="float64"`) confirms `v1_l23_mean` rel diff `3.068e-09` (seed 20) and `3.278e-09` (seed 100).
