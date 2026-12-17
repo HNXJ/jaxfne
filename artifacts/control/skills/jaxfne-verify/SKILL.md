@@ -23,7 +23,7 @@ Before reporting a result, and after any change to a spec, builder or runner.
 1. `jaxfne.agent.compare(run)`: read each class verdict and its missing/extra samples.
 2. `jaxfne.agent.verify(run, p)` for every property the claim relies on.
 3. Build one counterexample run and confirm the property FAILs on it.
-4. For field or calibrated claims: inspect `obs = jaxfne.agent.observe(run, qty)` jointly for finite `obs.values`, `obs.units`, `obs.level`, and `obs.calibration` provenance.
+4. For field or calibrated claims: inspect `obs = jaxfne.agent.observe(run, qty)` jointly for finite `obs.values`, `obs.units`, `obs.level`, and `obs.calibration` provenance, and check `jaxfne.public_surface.capability_catalog_diagnostics()` when optional `[viz]` extras matter.
 
 ## STOP
 - Any FAIL; `NOT_APPLICABLE` where the claim needs the configured side.

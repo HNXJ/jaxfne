@@ -47,6 +47,9 @@ AGSDR_SURFACE_CLASSIFICATION: dict[str, str] = {
     # Adam refinement (vis/report surfaces use the same classification).
     "suite2_tune_noise_agsdr_adam": "HYBRID",
     "agsdr_rate_tuning_panel_grid": "TUTORIAL",  # visualization helper; not an optimizer
+    # CANONICAL -- Optax-compliant nested AGSDR (upstreamed from jomission-agsdr)
+    "agsdr_optax_transform": "CANONICAL",
+    "AGSDRStatsState": "CANONICAL",
     # EXPERIMENTAL -- Optax-integrated GradientTransformation variant, NOT on
     # Model.tune's path, exercised only by tests.
     "agsdr_transform": "EXPERIMENTAL",
@@ -59,7 +62,7 @@ AGSDR_SURFACE_CLASSIFICATION: dict[str, str] = {
 }
 
 from .base import BaseSDRState
-from .agsdr import AGSDRState, step_agsdr_transform
+from .agsdr import AGSDRState, AGSDRStatsState, agsdr_optax_transform, step_agsdr_transform
 from .bounds import apply_parameter_constraints, enforce_parameter_bounds
 from .gsdr import GSDRState, step_gsdr_transform
 from .gsgd import GSGDState, step_gsgd_transform
@@ -75,6 +78,7 @@ from .core import (
     gsdr_transform,
     gsgd,
     optax_adam,
+    optax_adamw,
     optax_sgd,
     random_search,
     require_optax,
@@ -101,6 +105,7 @@ __all__ = [
     "serialize_optimization_manifest",
     "BaseSDRState",
     "AGSDRState",
+    "AGSDRStatsState",
     "GSDRState",
     "SDRState",
     "GSGDState",
@@ -108,11 +113,13 @@ __all__ = [
     "AGSDROptimizerSpec",
     "OptimizerSpec",
     "agsdr",
+    "agsdr_optax_transform",
     "agsdr_transform",
     "gsdr",
     "gsdr_transform",
     "gsgd",
     "optax_adam",
+    "optax_adamw",
     "optax_sgd",
     "random_search",
     "require_optax",
