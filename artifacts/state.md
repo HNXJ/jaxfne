@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; no automatic `v0.5.18`) · 2026-12-16
+Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` hunted open-stack & `G-7` `0.5.10+` doc/archive goal registered 2026-12-17; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; no automatic `v0.5.18`) · 2026-12-17
 Version: 0.5.17
 Posture: maintenance_only
 Target milestone: `v0.5.17` published (consumer-driven maintenance; no automatic `v0.5.18`)
@@ -8,6 +8,9 @@ Target milestone: `v0.5.17` published (consumer-driven maintenance; no automatic
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **`v0.5.18` Hunted Backlog & `G-7` Goal Registration (`2026-12-17`, `posture: maintenance_only` preserved):**
+  - Registered Hamm's `0.5.18+` goal `G-7` (`artifacts/goal_stack.md`: scope `jaxfne` docs strictly to `0.5.10+` work and relocate pre-`0.5.10` / historical archives to `jaxfne-research`) and `9` deduplicated, source-grounded `O-0518-*` open-stack items (`artifacts/open_stack.md`, `<= 30` lines) paired 1:1 with `task-0518-*` rows (`artifacts/todo_stack.md`): first-class `optax` (`O-0518-OPTAX`), Optax-compliant improved AGSDR from `jomission-agsdr` (`O-0518-AGSDR`), `0.5.10+` doc/archive cleanup (`O-0518-DOC0510`), pure-JAX perf/cache (`O-0518-PERF`), conductance-LIF/synaptic-event counters (`O-0518-LIF`), self/cross spectral & calibrated ephaptic helpers (`O-0518-FIELD`), canonical skill updates (`O-0518-SKILLS`), warning/hygiene pruning (`O-0518-WARN`), and `v0.5.18` replications + `jnwb>=0.2.20` (`O-0518-REPS`). Zero code or receipt edits; `v0.5.18` execution remains unstarted.
 
 - **`v0.5.17` Stage A Qualification & Enhancement Closure (`2026-12-16`, `CAND_SHA=13d516db48f2b29fd886c0168dadeb2fc92865e3`, tree `fedb018932cc5d7f03a0d749b433392dc189a1fb`):**
   - **Packet:** [artifacts/release/v0_5_17_owner_decision_packet.md](file:///mnt/e/repos/jaxfne/artifacts/release/v0_5_17_owner_decision_packet.md) (`O-V0517` pending owner authorization; `main`/tag/PyPI held).
