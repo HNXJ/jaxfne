@@ -1,12 +1,17 @@
 # state
 
-Stamp: jaxfne@dev (`v0.5.17` RC + OCMA Enhancement Tournament `O-T1..O-T9` closed; `v0.5.16` published 2026-12-15: `main` `cde0397e` / PR `#144`, tag `v0.5.16` `c5495dc6` on `84757c9f`, PyPI `0.5.16` via `publish.yml` `#49617911080`; `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-16
+Stamp: jaxfne@dev (`v0.5.17` Stage A READY at `13d516db`, `CI (Release)` `#49920414863` `7/7` PASS, `release-dist` `17062746799`, `v0_5_17_owner_decision_packet.md`; `v0.5.16` published 2026-12-15: `main` `cde0397e` / PR `#144`, tag `v0.5.16` `c5495dc6` on `84757c9f`, PyPI `0.5.16` via `publish.yml` `#49617911080`; `O-V0517`, `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-16
 Version: 0.5.17
-Target milestone: `v0.5.17` RC (Stage A qualification; `main`/tag/PyPI publication owner-held)
+Target milestone: `v0.5.17` Stage A READY (`13d516db`, tree `fedb0189`; `main`/tag/PyPI publication owner-held on `O-V0517`)
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **`v0.5.17` Stage A Qualification & Enhancement Closure (`2026-12-16`, `CAND_SHA=13d516db48f2b29fd886c0168dadeb2fc92865e3`, tree `fedb018932cc5d7f03a0d749b433392dc189a1fb`):**
+  - **Packet:** [artifacts/release/v0_5_17_owner_decision_packet.md](file:///mnt/e/repos/jaxfne/artifacts/release/v0_5_17_owner_decision_packet.md) (`O-V0517` pending owner authorization; `main`/tag/PyPI held).
+  - **Enhancement Tournament & CI Fix:** Closed `O-T1..O-T9` ([artifacts/release/v0_5_17_enhancement_tournament.md](file:///mnt/e/repos/jaxfne/artifacts/release/v0_5_17_enhancement_tournament.md)), repaired `O-T4` zero-`noise_scale` RNG draw (`eb05a88d`) and `EdgeList.tree_flatten`/`tree_unflatten` array-in-`aux` (`35c52dcc`, caught by CI `49893766132` in `AT-10-N20`), both `VERDICT: ACCEPT` by non-writer auditor `3bd2fb34`.
+  - **Exact-SHA `13d516db` Gates:** Hosted `CI (Release)` `#49920414863` `7/7` PASS (`release-dist` `17062746799`, wheel SHA-256 `8990b5ea239d62d300169a96c07cba49d95677fbb3c7bf61ebd067ef1193cbaa`, sdist SHA-256 `52a6f7d05f2f5b9a9b66cad7e6a9529e45b3fd3710677d559b5b99826220eaea` bit-identical to local build); dual-profile isolated wheel checks `PASS` (`base` `399/406`, `viz` `406/406`); broad CPU `9,177 passed, 55 skipped, 0 failed` + all `16` paper lanes `605 passed, 14 skipped, 0 failed`; targeted CUDA GPU `156 passed, 2 warnings, 0 failed`; `record-integrity` `312/312`.
 
 - **`v0.5.17` P3 v2 Held-Out Execution (`2026-12-16`, `_temp_v0517_p3_exec`, frozen SHA `e512514e` / runner `eb04756c`):**
   - **Pre-execution checks & skill consolidation:** Froze `FREQS_ALPHA_HZ` (`[6,9,12,15,18]`), `FREQS_GAMMA_HZ` (`[30,40,50,60,70]`), `DAI_DENOM_EPS=1e-12`, and `var_companion_spectral_radius < 1.0` (`mejias2016_api.py`); diagnosed Mazzoni `14.89 -> 86.45 Hz` `dt` explosion on dev seed `100` (`_make_poisson_drive` exact `0.825 mV/ms`; explosion caused by unscaled per-step `drive_i_mV=0.35` + omitted `t_ref_ms=2.0/1.0`, repaired via `zoh_lif_drive_mV` + `t_ref_ms=2.0/1.0` to `14.47/14.60/14.68 Hz`, `1.0145x`, plus `test_lif_zoh_tonic_drive_and_hard_refractory_dt_invariance` in `tests/test_emitters_lif.py` and rule in `artifacts/control/skills/jaxfne-science/SKILL.md`); upgraded Lee `shuffled_learning` to strict cross-class derangement (`0` collisions, `0` fixed points, `0.0` pair cosine).

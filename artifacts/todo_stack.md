@@ -16,7 +16,7 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
 
-- `v0.5.17` [A then H] Batch 1 + Batch 2 + Final P3 v2 held-out execution (`seeds 20–24`, frozen SHA `e512514e`) + OCMA Enhancement Tournament (`O-T1..O-T9` closed; `artifacts/release/v0_5_17_enhancement_tournament.md`) complete; `v0.5.17` Stage B (`main`/tag/PyPI) & W5 docs consolidation await owner `v0.5.17` release authorization.
+- `v0.5.17` [H] Stage A COMPLETE & READY at `13d516db` (`CI (Release)` `#49920414863` `7/7` PASS, `release-dist` `17062746799`; [artifacts/release/v0_5_17_owner_decision_packet.md](file:///mnt/e/repos/jaxfne/artifacts/release/v0_5_17_owner_decision_packet.md); `O-T1..O-T9` closed, `P3 v2` `seeds 20–24` complete). Stage B (`main`/tag/PyPI) & W5 docs consolidation await owner `O-V0517` release authorization.
 - `v0.5.18` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
 - `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.
 - `v0.5.20+` [A] Remaining incomplete replications (`caminos-cellrep`, `izhikevich2003` `LEDGER.md`, `hh-at01`, `pcl-fig2`) and prioritized OCMA `study-list` studies + W6 prospective agent utility benchmark (`Code` vs `Code+Docs` vs `Code+Docs+Skills`).
