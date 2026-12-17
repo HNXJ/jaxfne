@@ -1,10 +1,11 @@
 # state
 
-Stamp: jaxfne@dev (`v0.5.17` Stage A READY at `13d516db`, `CI (Release)` `#49920414863` `7/7` PASS, `release-dist` `17062746799`, `v0_5_17_owner_decision_packet.md`; `v0.5.16` published 2026-12-15: `main` `cde0397e` / PR `#144`, tag `v0.5.16` `c5495dc6` on `84757c9f`, PyPI `0.5.16` via `publish.yml` `#49617911080`; `O-V0517`, `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved) · 2026-12-16
+Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; no automatic `v0.5.18`) · 2026-12-16
 Version: 0.5.17
-Target milestone: `v0.5.17` Stage A READY (`13d516db`, tree `fedb0189`; `main`/tag/PyPI publication owner-held on `O-V0517`)
+Posture: maintenance_only
+Target milestone: `v0.5.17` published (consumer-driven maintenance; no automatic `v0.5.18`)
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
 
