@@ -36,6 +36,8 @@ class TestClassificationRegistry:
         assert isinstance(AGSDR_SURFACE_CLASSIFICATION, dict)
         expected = {
             "agsdr": "CANONICAL",
+            "agsdr_optax_transform": "CANONICAL",
+            "AGSDRStatsState": "CANONICAL",
             "AGSDROptimizerSpec": "CANONICAL",
             "OptimizerSpec": "CANONICAL",
             "_resolve_optimizer": "CANONICAL",
@@ -60,6 +62,8 @@ class TestClassificationRegistry:
 
         namespaces = {
             "agsdr": jtfne,
+            "agsdr_optax_transform": jopt,
+            "AGSDRStatsState": jopt,
             "AGSDROptimizerSpec": jopt,
             "OptimizerSpec": jopt,
             "_resolve_optimizer": jopt,
@@ -124,11 +128,12 @@ class TestCanonicalDispatch:
             transform.update(None, transform.init(1.0))
 
     def test_raw_transform_object_not_dispatchable_by_string(self):
-        """A raw GradientTransformation is not Model.tune's AGSDR path."""
+        """A raw GradientTransformation resolves to optax_custom, not Model.tune's blackbox AGSDR path."""
         pytest.importorskip("optax")
         transform = agsdr_transform()
         resolved = _resolve_optimizer(transform)
-        assert resolved.optimizer == "unknown"
+        assert resolved.optimizer == "optax_custom"
+        assert resolved.optimizer != "AGSDR"
 
 
 class TestCompatMisnomerLocks:
@@ -198,3 +203,54 @@ class TestDocsClassification:
             if "Genetic-Stochastic" in text:
                 hits.append(str(py_path))
         assert hits == [], f"Found non-canonical acronym variant in: {hits}"
+
+
+class TestOptaxAndCanonicalAGSDROptaxV0518:
+    """Native optax.GradientTransformation dispatch & Optax-compliant agsdr_optax_transform."""
+
+    def test_resolve_optimizer_accepts_adamw_and_raw_optax_transform(self):
+        optax = pytest.importorskip("optax")
+        from jaxfne.optim import optax_adamw
+        from jaxfne.optim.core import _resolve_optax_tx
+
+        sp_aw = _resolve_optimizer("OPTAX_ADAMW")
+        assert sp_aw.optimizer == "optax_adamw"
+        assert sp_aw.is_differentiable_path()
+
+        sp_aw2 = optax_adamw(learning_rate=2e-3, weight_decay=5e-4, differentiability_status="differentiable")
+        assert sp_aw2.gradient_path_safe()
+        tx_aw2 = _resolve_optax_tx(sp_aw2)
+        assert hasattr(tx_aw2, "init") and hasattr(tx_aw2, "update")
+
+        chain_tx = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(1e-2, weight_decay=1e-4))
+        sp_custom = _resolve_optimizer(chain_tx)
+        assert sp_custom.optimizer == "optax_custom"
+        assert sp_custom.gradient_path_safe()
+        assert sp_custom.to_dict()["metadata"]["optax_transform"] == type(chain_tx).__name__
+        assert _resolve_optax_tx(sp_custom) is chain_tx
+
+    def test_agsdr_optax_transform_alpha1_identity_and_adaptive_kr(self):
+        optax = pytest.importorskip("optax")
+        import jax
+        from jaxfne.optim import agsdr_optax_transform
+
+        p = jnp.array([1.0, -2.0, 0.5], dtype=jnp.float32)
+        g = jnp.array([0.2, -0.3, 0.4], dtype=jnp.float32)
+        r = jnp.array([-5.0, 5.0, -5.0], dtype=jnp.float32)
+
+        for base in (optax.sgd(0.05, momentum=0.9), optax.adamw(1e-2, weight_decay=1e-3)):
+            ag = agsdr_optax_transform(base, mode="supervised")
+            u_ref, _ = base.update(g, base.init(p), p)
+            u_ag, _ = ag.update(g, ag.init(p), p, aux_updates=r)
+            assert jnp.array_equal(u_ref, u_ag)
+
+        tx = agsdr_optax_transform(optax.adamw(0.05), mode="AGSDR-H", adaptive_kr=True, eps_budget=0.5, k_min=1, k_max=6)
+        st0 = tx.init(p)
+
+        def _step(carry, _):
+            w, st = carry
+            u, st_n = tx.update(0.1 * w, st, w, aux_updates=0.1 * w)
+            return (optax.apply_updates(w, u), st_n), None
+
+        (_, st_f), _ = jax.lax.scan(_step, (p, st0), jnp.arange(10))
+        assert int(st_f.aux_evals) < 10

@@ -11,7 +11,7 @@ Computing LFP, CSD, `phi_e`, EEG/MEG sphere leadfields, 1D Poisson solves, or ca
 
 ## AUTHORITIES
 1. Field operators (`jaxfne.fields`): `project_laminar_sources` (`proxy`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head`), `kernel_lfp`, `experimental_poisson_1d` (`solvers`), `CalibrationTransform` / `apply_calibration` / `EpistemicRefusal` (`probes`), `disc_potential_matrix` / `kirchhoff_planar_source_matrix` (`ephaptic`).
-2. Spectral & agent surfaces: `jaxfne.analysis.field_spectral`, `jaxfne.jnwb_view` (`to_jnwb`, `jnwb_series_units`), `jaxfne.agent` (`observe`).
+2. Spectral & agent surfaces: `jaxfne.analysis.field_spectral` (`psd_matrix`, `field_psd_decomposition`, `power_decomposition_summary`), `jaxfne.fields.ephaptic` (`disc_potential_matrix`, `kirchhoff_planar_source_matrix`, `validate_ephaptic_kernel`), `jaxfne.jnwb_view` (`to_jnwb`, `jnwb_series_units`), `jaxfne.agent` (`observe`).
 
 ## RULES
 - Every uncalibrated projection is a `RELATIVE_PROXY` (never physical Volts/Teslas); physical amplitudes require an explicit `CalibrationTransform` applied via `apply_calibration()` (direct relabeling raises `EpistemicRefusal`).
