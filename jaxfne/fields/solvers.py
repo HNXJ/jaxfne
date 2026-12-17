@@ -10,6 +10,8 @@ import jax.numpy as jnp
 import numpy as np
 from typing import Any, Mapping, Sequence, Tuple, Dict
 
+from ..validation import _is_traced
+
 # Legacy absolute residual-norm threshold retained for backward import compatibility;
 # convergence_status is now gated by normalized backward error and relative source compatibility.
 RESIDUAL_NORM_TOL = 1e-3
@@ -95,10 +97,6 @@ def poisson_manifest_provenance(manifest: Any, phi: Any) -> str:
     except (TypeError, ValueError):
         return "UNKNOWN"
     return "VERIFIED" if phi_hash == manifest.get("phi_sha256") else "UNKNOWN"
-
-def _is_traced(val: Any) -> bool:
-    return isinstance(val, jax.core.Tracer)
-
 
 def _check_positive_finite_eager(val: Any, name: str) -> None:
     arr = np.asarray(jax.device_get(val), dtype=np.float64)

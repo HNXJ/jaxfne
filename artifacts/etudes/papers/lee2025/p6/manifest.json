@@ -1,0 +1,9 @@
+{
+  "git_sha": "e512514e4a99bffea421289cddeaa90f25ae836e",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    0
+  ],
+  "regime": "lee2025_p6_public_api_relu_stage0"
+}

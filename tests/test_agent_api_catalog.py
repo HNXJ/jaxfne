@@ -78,19 +78,25 @@ def test_runtime_capability_catalog_reproducible():
     """Clean-checkout / installed-wheel capability discovery requires no gitignored catalog."""
     from jaxfne.public_surface import (
         PUBLIC_EXPORTS,
-        capability_catalog,
+        capability_catalog_diagnostics,
         discover_capabilities,
         render_capability_catalog_markdown,
     )
 
-    cat = capability_catalog(include_advanced=True)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    cat = diag["entries"]
+    viz_available = bool(diag["availability"]["viz_available"])
     root_names = {r["name"] for r in cat if r["root_export"]}
     assert root_names == set(PUBLIC_EXPORTS)
     assert len(PUBLIC_EXPORTS) == 209
+    assert len(cat) == 406
 
     for fn in SPECTRO_REQUIRED:
         hits = discover_capabilities(fn)
         assert any(h["name"] == fn for h in hits), f"missing {fn} from runtime discovery"
+        if fn == "spectrolaminar_suite_3panel":
+            match = next(h for h in hits if h["name"] == fn)
+            assert match["available"] is viz_available
 
     md = render_capability_catalog_markdown(include_advanced=False)
     lowered = md.lower()
@@ -109,6 +115,8 @@ def test_capability_catalog_excludes_imported_external_callables(monkeypatch):
 
     cat = capability_catalog(include_advanced=True)
     for row in cat:
+        if not row.get("available", True):
+            continue
         mod = importlib.import_module(row["module"]) if row["module"] else importlib.import_module("jaxfne")
         obj = getattr(mod, row["name"], None)
         if obj is not None and not row["root_export"]:
@@ -141,7 +149,7 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
     assert diag["skipped_optional_modules"] == [
         {
             "module": "jaxfne.vis.tutorial_panels",
-            "extra": "vis",
+            "extra": "viz",
             "error": "matplotlib not installed",
         }
     ]
@@ -165,12 +173,83 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
         capability_catalog(include_advanced=True)
 
 
+def test_capability_catalog_optional_viz_root_exports_without_matplotlib(monkeypatch):
+    """Base installs without [viz] keep 209 PUBLIC_EXPORTS and report explicit diagnostics."""
+    import importlib
+
+    import jaxfne as jtfne
+    from jaxfne.public_surface import PUBLIC_EXPORTS, capability_catalog_diagnostics
+
+    for attr in ("vis", "visualize", "plot_raster", "plot_stdp_adaptation_suite", "plot_spectrolaminar_suite"):
+        if attr in jtfne.__dict__:
+            monkeypatch.delitem(jtfne.__dict__, attr, raising=False)
+
+    real_import = importlib.import_module
+
+    def missing_matplotlib(name, package=None):
+        if name in (".vis", ".vis.visualize", "jaxfne.vis", "jaxfne.vis.visualize", "jaxfne.vis.tutorial_panels"):
+            raise ModuleNotFoundError("No module named 'matplotlib'")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", missing_matplotlib)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    entries = diag["entries"]
+    root_names = {r["name"] for r in entries if r["root_export"]}
+    assert root_names == set(PUBLIC_EXPORTS)
+    assert len(PUBLIC_EXPORTS) == 209
+
+    expected_unavail = {
+        "plot_raster",
+        "plot_spectrolaminar_suite",
+        "plot_stdp_adaptation_suite",
+        "vis",
+        "activity_trace_suite",
+        "spectrolaminar_suite_3panel",
+        "visualize_laminar_column_3d",
+    }
+    assert {x["name"] for x in diag["unavailable_optional_exports"]} == expected_unavail
+    assert all(x["extra"] == "viz" for x in diag["unavailable_optional_exports"])
+    assert diag["skipped_optional_modules"] == [
+        {
+            "module": "jaxfne.vis.tutorial_panels",
+            "extra": "viz",
+            "error": "No module named 'matplotlib'",
+        }
+    ]
+    assert diag["availability"]["base_ready"] is True
+    assert diag["availability"]["viz_available"] is False
+    assert diag["availability"]["unavailable_count"] == len(expected_unavail)
+
+    for row in entries:
+        if row["name"] in expected_unavail:
+            assert row["available"] is False
+            assert row["optional_extra"] == "viz"
+        else:
+            assert row["available"] is True
+
+    def runtime_err_on_viz(name, package=None):
+        if name in (".vis", "jaxfne.vis"):
+            raise RuntimeError("broken viz implementation")
+        return real_import(name, package=package)
+
+    monkeypatch.setattr(importlib, "import_module", runtime_err_on_viz)
+    with pytest.raises(RuntimeError, match="broken viz implementation"):
+        capability_catalog_diagnostics(include_advanced=True)
+
+
 def test_capability_catalog_excludes_internal_and_deprecated_helpers():
     """Capability discovery never advertises private, deprecated, or internal tutorial helpers."""
-    from jaxfne.public_surface import PUBLIC_EXPORTS, _EXPERIMENTAL_INTERNAL, capability_catalog
+    from jaxfne.public_surface import (
+        PUBLIC_EXPORTS,
+        _EXPERIMENTAL_INTERNAL,
+        capability_catalog_diagnostics,
+    )
 
-    cat = capability_catalog(include_advanced=True)
+    diag = capability_catalog_diagnostics(include_advanced=True)
+    cat = diag["entries"]
+    viz_available = bool(diag["availability"]["viz_available"])
     names = {r["name"] for r in cat}
+    by_name = {r["name"]: r for r in cat}
     assert all(not n.startswith("_") for n in names), [n for n in names if n.startswith("_")]
     assert names.isdisjoint(_EXPERIMENTAL_INTERNAL), sorted(names & _EXPERIMENTAL_INTERNAL)
     forbidden = {
@@ -188,3 +267,5 @@ def test_capability_catalog_excludes_internal_and_deprecated_helpers():
     assert set(PUBLIC_EXPORTS).issubset(names)
     for fn in SPECTRO_REQUIRED:
         assert fn in names
+        if fn == "spectrolaminar_suite_3panel":
+            assert by_name[fn]["available"] is viz_available

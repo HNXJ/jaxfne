@@ -3827,6 +3827,7 @@ def _simulate_lif(
 
         n_edges = int(edge_pre.shape[0])
         guard_mode = getattr(runtime_cfg, "recompilation_guard", "warning")
+        hdp_key = hdp_kwargs.get("key")
         cache_key = (
             "simulate_lif",
             int(n_neurons),
@@ -3835,7 +3836,8 @@ def _simulate_lif(
             runtime_cfg.actual_dtype,
             runtime_cfg.selected_backend,
             hdp_rule_name,
-        ) + _call_cache_suffix(sim, runtime_cfg)
+            ("hdp_key", hdp_key is not None),
+        ) + _call_cache_suffix(sim, runtime_cfg) + _drive_cache_suffix(drive_2d)
         with _device_scope(runtime_cfg.selected_backend):
             if cache_key not in self._compiled_cache:
                 target_fn = make_recompilation_guard(
@@ -3849,7 +3851,16 @@ def _simulate_lif(
                     cache_key=cache_key,
                 )
                 self._compiled_cache[cache_key] = jax.jit(target_fn)
-            out = self._compiled_cache[cache_key](drive_2d, hdp_kwargs.get("key"))
+                import time as _time
+
+                t0 = _time.perf_counter()
+                out = self._compiled_cache[cache_key](drive_2d, hdp_key)
+                t1 = _time.perf_counter()
+                if not hasattr(self, "_warmup_times"):
+                    object.__setattr__(self, "_warmup_times", [])
+                self._warmup_times.append(t1 - t0)
+            else:
+                out = self._compiled_cache[cache_key](drive_2d, hdp_key)
     else:
         with _device_scope(runtime_cfg.selected_backend):
             out = _run_lif_kernel(drive_2d, hdp_kwargs.get("key"))
@@ -4711,7 +4722,8 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
             self.static["lif"]["local_inhibition_group_of_neuron"], dtype=jnp.int32)
     drive = jnp.asarray(emitter.drive, dtype=dtype)
     drive_2d = jnp.broadcast_to(drive, (sim.n_steps, n_neurons))
-    if sim.poisson_drive is not None:
+    has_poisson = sim.poisson_drive is not None
+    if has_poisson:
         plan = _lif_poisson_plan(self, sim.poisson_drive, seed_is_member=True)
         drive_batch = jnp.stack([
             drive_2d + jnp.asarray(_lif_poisson_drive(
@@ -4720,7 +4732,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
             for s in seed_list
         ])
     else:
-        drive_batch = jnp.stack([drive_2d for _ in seed_list])
+        drive_batch = None
     hdp_static: dict[str, Any] = {}
     hdp_rule_name = None
     if bool(getattr(runtime_cfg, "enable_hdp", False)):
@@ -4764,7 +4776,10 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
 
     def one(xs):
         """Batched LIF member: serial kernel under one drive row and key."""
-        drive_row, key = xs
+        if has_poisson:
+            drive_row, key = xs
+        else:
+            drive_row, key = drive_2d, xs
         kw = dict(hdp_static)
         if "key" in kw:
             kw["key"] = key
@@ -4782,11 +4797,13 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     cache_key = (
         "simulate_lif_seed_batch", len(seed_list), int(n_neurons), int(n_steps),
         int(edge_pre.shape[0]), runtime_cfg.actual_dtype, runtime_cfg.selected_backend,
-        hdp_rule_name, None if inhibition_spec is None else (
+        hdp_rule_name, ("poisson_drive", has_poisson),
+        None if inhibition_spec is None else (
             inhibition_spec.get("rounds"), inhibition_spec["order"]),
     ) + _call_cache_suffix(sim, runtime_cfg)
+    map_xs = (drive_batch, keys) if has_poisson else keys
     batched = _run_cached_lax_map(
-        self, cache_key, one, (drive_batch, keys), backend=runtime_cfg.selected_backend
+        self, cache_key, one, map_xs, backend=runtime_cfg.selected_backend
     )
     out: dict[str, Any] = {
         "spikes": batched["spikes"],

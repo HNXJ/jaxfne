@@ -1,0 +1,55 @@
+{
+  "paper": "mejias2016",
+  "status": "post_hoc_numerical_addendum",
+  "seeds_consumed": true,
+  "original_eb04756c_receipt_commit": "3cb3e2596870d72b2964b308334a1efbd1347298",
+  "disclosure": "In both eb04756c and 55e4d2c3 p3_v2/score_p3_v2.json, float64_seed20 executed with nt.RuntimeConfiguration default dtype='float32', making the recorded float64_rel_diff=0.0 vacuous. This addendum executes true float64 via jax.enable_x64() AND explicit dtype='float64' on dev seed 100 and consumed seed 20.",
+  "results": {
+    "seed_100": {
+      "float32": {
+        "seed": 100,
+        "realized_dtype": "float32",
+        "v1_l23_mean": 1.5250061613821984,
+        "v1_l56_mean": 4.128759575848579,
+        "var_spectral_radius": 0.9996305330320168,
+        "dai_alpha": -0.40045323844571074,
+        "dai_gamma": 0.5531232597676795,
+        "mdai": 0.47678824910669515
+      },
+      "float64": {
+        "seed": 100,
+        "realized_dtype": "float64",
+        "v1_l23_mean": 1.5250061563832749,
+        "v1_l56_mean": 4.128759590984227,
+        "var_spectral_radius": 0.9996305330327695,
+        "dai_alpha": -0.40045325160651063,
+        "dai_gamma": 0.5531232577028078,
+        "mdai": 0.47678825465465924
+      },
+      "v1_l23_mean_rel_diff": 3.2779693881521653e-09
+    },
+    "seed_20": {
+      "float32": {
+        "seed": 20,
+        "realized_dtype": "float32",
+        "v1_l23_mean": 1.5271393033593894,
+        "v1_l56_mean": 4.137729394583702,
+        "var_spectral_radius": 0.9995768733698254,
+        "dai_alpha": -0.46221593653556575,
+        "dai_gamma": 0.42885562946705463,
+        "mdai": 0.4455357830013102
+      },
+      "float64": {
+        "seed": 20,
+        "realized_dtype": "float64",
+        "v1_l23_mean": 1.5271392986746244,
+        "v1_l56_mean": 4.137729409254002,
+        "var_spectral_radius": 0.999576873369394,
+        "dai_alpha": -0.4622159368237792,
+        "dai_gamma": 0.42885563764933676,
+        "mdai": 0.44553578723655796
+      },
+      "v1_l23_mean_rel_diff": 3.0676736722204957e-09
+    }
+  }
+}

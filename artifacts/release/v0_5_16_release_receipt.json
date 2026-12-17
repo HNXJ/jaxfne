@@ -1,0 +1,71 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.16",
+  "version": "0.5.16",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad gate (9,163 passed, 55 skipped, 0 failed + 16/16 paper lanes PASS in clean shared clone on 63345576), RTX A4000 GPU suite (77 passed, 0 failed), isolated-wheel consumer workflow PASS (catalog_count=406), non-writer audit (fcc53933) VERDICT: ACCEPT, and hosted release_ci.yml 7/7 PASS (49587279909) on 84757c9f; Stage B O-V0516 authorized (Hamm 2026-12-15); tag v0.5.16 (c5495dc6) on 84757c9f, GitHub Release and PyPI upload (publish.yml 49617911080, disabled immediately after); main reaches exact tree c1b8d96d via merge commit cde0397e (PR #144). Software release complete; JaxFNE returned to consumer-driven maintenance (posture: maintenance_only); O-ARXIV, G-0, Paper #4, and Phase C holds preserved.",
+  "receipt_timestamp_utc": "2026-12-15T18:42:02Z",
+  "published_predecessor": "v0.5.15",
+  "supersedes": "artifacts/release/v0_5_15_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "6334557662d0838415b8c97af9acebe991a3f6b7",
+  "tested_tree_sha": "689d4049e44a425552acd0e5228f323dceb730f6",
+  "tagged_sha": "84757c9fb407627bae288b89d6d1d7a0304a98cb",
+  "tagged_tree_sha": "c1b8d96de564206d4f272a5ae949b68f3e15c7b0",
+  "main_sha": "cde0397e855587d0b2b930c325eb61605d74e68e",
+  "main_tree_sha": "c1b8d96de564206d4f272a5ae949b68f3e15c7b0",
+  "tree_identity": "tagged and main trees are one exact tree c1b8d96de564206d4f272a5ae949b68f3e15c7b0; 63345576..84757c9f differs only in packet/state/todo/budget stamp commit 3685b06f merged at 84757c9f",
+  "branch": "main",
+  "scope": "v0.5.16: field_spectral & ephaptic integration, Batch 1 & spillover P6 public-API qualifications (wacongne2012, soplata2017, liang2015_pknmm, brunel2000, jansenrit1995, vogels2011, potjans2014, destexhe2009, gsdr2026) with preserved failed/partial criteria, 6 per-paper dashboard notebooks, A1-A7 & R1-R5 skills-docs-code consolidation, capability discovery filtering (426->406, PUBLIC_EXPORTS=209), numeric & cross-quantity observation calibration agreement, and Wacongne alt_idx downstream disposition.",
+  "receipt_commit_note": "The post-publish receipt commit on dev updates docs/start/{install,colab}.md, docs/reference/changelog.md, CITATION.cff, tests/test_docs_version_alignment.py, and artifacts/release/ without altering main or tag v0.5.16.",
+  "boundaries": {
+    "arXiv_hold": "O-ARXIV preprint upload and 100/100 acceptance remain owner-held; software release is independent of manuscript submission.",
+    "cpu_skips": "55 local main skips (+14 pcl) are reconciled environment/matrix/contract guards.",
+    "gpu_scope": "77 targeted CUDA tests on RTX A4000 at 63345576.",
+    "base_install_viz_note": "In a clean venv with base jaxfne==0.5.16 only (no matplotlib), capability_catalog_diagnostics(include_advanced=True) hits ModuleNotFoundError on lazy .vis root exports; jaxfne[viz]==0.5.16 passes verify_wheel_consumer_workflows.py cleanly.",
+    "preserved_holds": "O-ARXIV, G-0, Paper #4, Phase C / Ca2+ / bAP, and O-FIG05 remain in force."
+  },
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu python scripts/run_test_gate.py broad --no-stamp in clean shared clone at 63345576",
+      "verdict": "9163 passed, 55 skipped, 0 failed (744.92s) + 16/16 paper lanes PASS, rc 0"
+    },
+    "gpu_suite": {
+      "command": "XLA_PYTHON_CLIENT_PREALLOCATE=false pytest tests/test_field_spectral_and_ephaptic.py tests/test_agent_api_epistemic_and_clean_cwd.py tests/test_epistemic_gate_052.py tests/test_multiscale.py tests/test_emitters_adex2comp.py artifacts/etudes/papers/wacongne2012/test_wacongne2012_api.py artifacts/etudes/papers/liang2015_pknmm/test_liang2015_api.py (RTX A4000)",
+      "verdict": "77 passed, 0 failed in 428.77s"
+    },
+    "static_and_smokes": {
+      "command": "report, ruff, check_tree_size.py, check_record_integrity.py, mkdocs build --strict, twine check, verify_wheel_consumer_workflows.py",
+      "verdict": "all PASS (309/309 pinned, mkdocs 3.00s, PUBLIC_EXPORTS=209, catalog_count=406)"
+    },
+    "final_independent_eval": "Non-writer auditor fcc53933 on 63345576: VERDICT: ACCEPT"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "84757c9fb407627bae288b89d6d1d7a0304a98cb",
+      "Release CI": {
+        "run_id": 49587279909,
+        "conclusion": "success",
+        "jobs": "7/7 (static-docs, release-test 3.11, release-test 3.15, paper-lanes, publication, release-build, release-gate)",
+        "artifact_id": 16910457885,
+        "artifact": "release-dist (wheel sha256 deb88d4e365715f12bec44fabb6f1822e0c6427dd43035ebd58a44a2a2f979c0, sdist sha256 a77cb6cd668d85f9b12a983e63b7849b9fb171f413755d1db55cc38bafc6c0da)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/144",
+      "head": "84757c9fb407627bae288b89d6d1d7a0304a98cb",
+      "merge_commit": "cde0397e855587d0b2b930c325eb61605d74e68e"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.16 (annotated c5495dc6d8c9cb4f9123d140a3e99e1cf371454e, message 'jaxfne 0.5.16') on 84757c9fb407627bae288b89d6d1d7a0304a98cb",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.16",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release publish, triggered on release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.16 uploaded by publish.yml run 49617911080 (release event, head 84757c9f); PyPI sha256 verified equal to release-dist artifact 16910457885: wheel deb88d4e365715f12bec44fabb6f1822e0c6427dd43035ebd58a44a2a2f979c0 (1204556 B), sdist a77cb6cd668d85f9b12a983e63b7849b9fb171f413755d1db55cc38bafc6c0da (39938559 B); clean-venv pip install --no-cache-dir jaxfne[viz]==0.5.16 imports 0.5.16 from site-packages (direct_url.json absent, pip check clean, verify_wheel_consumer_workflows.py PASS)"
+  },
+  "cross_project_consolidations": {
+    "jynx": "HNXJ/jynx@dev@4fca572624d16adf537854d2409a2e32c53a676f (scroll-jaxfne-20261215-v0516-spillover-tournament, observational-only, costs=null)",
+    "ocma": "HNXJ/ocma@dev@9dc43f00a34fa4d5c88c5ff9a44c94e3d92b9f8f (OCMA1_NATURAL_CASE_PORTFOLIO_AND_METHODOLOGY_2026-12-08.md Section 5, observational-only, unknown costs)"
+  },
+  "blockers_to_seal": []
+}

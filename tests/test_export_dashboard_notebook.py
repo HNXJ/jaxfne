@@ -64,3 +64,39 @@ def test_main_upserts_one_sorted_row(tmp_path, monkeypatch):
     assert rows[0]["panels"] == 1 and rows[0]["html"] == "alpha.html"
     assert exp.main([str(_notebook(tmp_path, error=True)), "--slug", "bad", *common]) == 1
     assert not (tmp_path / "out" / "bad.html").exists()
+
+
+def test_exported_dashboard_notebooks_contain_no_local_home_paths():
+    nb_dir = exp.OUT
+    if not nb_dir.exists():
+        pytest.skip("dashboard/notebooks not present")
+    leaks = []
+    for html_path in sorted(nb_dir.glob("*.html")):
+        text = html_path.read_text(encoding="utf-8", errors="replace")
+        if "/home/hamm" in text or "/Users/hamednejat" in text:
+            leaks.append(html_path.name)
+    assert not leaks, f"Local home path leaked into exported dashboard HTML: {leaks}"
+
+
+def test_export_sanitizes_local_home_paths_while_preserving_warnings(tmp_path):
+    nb = nbformat.v4.new_notebook()
+    nb.cells.append(nbformat.v4.new_markdown_cell("# Warning sanitization\n"))
+    cell = nbformat.v4.new_code_cell("x = 1")
+    cell.outputs.append(
+        nbformat.v4.new_output(
+            "stream",
+            name="stderr",
+            text="/home/alice/.venvs/py315/lib/python3.15/site-packages/jax/_src/numpy/array_methods.py:125: "
+            "UserWarning: Explicitly requested dtype float64 requested in astype is not available.\n",
+        )
+    )
+    cell.outputs.append(nbformat.v4.new_output("display_data", data={"image/png": _png_b64()}))
+    nb.cells.append(cell)
+    path = tmp_path / "warn_nb.ipynb"
+    nbformat.write(nb, path)
+
+    html, n = exp.export(path)
+    assert n == 1
+    assert "/home/alice" not in html
+    assert "&lt;venv&gt;/site-packages/jax/_src/numpy/array_methods.py" in html or "<venv>/site-packages/jax/_src/numpy/array_methods.py" in html
+    assert "UserWarning: Explicitly requested dtype float64" in html

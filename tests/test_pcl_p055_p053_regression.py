@@ -110,6 +110,7 @@ def test_inhibit_vec_zero_weight_oracle_parity(mode: str):
     )
 
 
+@pytest.mark.data_gated
 @pytest.mark.skipif(
     not (_NET_CSTDP3 / "configs" / "network_config.json").is_file() or not _NPZ_135.is_file(),
     reason="cSTDP3 network or test7/135/0/0/0.npz warehouse files not present",

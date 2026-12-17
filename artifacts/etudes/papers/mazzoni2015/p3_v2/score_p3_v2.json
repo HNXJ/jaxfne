@@ -1,0 +1,561 @@
+{
+  "paper": "mazzoni2015",
+  "stage": "P3_v2",
+  "git_sha": "55e4d2c3d858cc2249fa12a5a1d9e50f74bf8545",
+  "backend": "cpu",
+  "seeds": [
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "elapsed_s": 40.04,
+  "float64_seed20": {
+    "dtype": "float32",
+    "rate_hz": 14.565454545454548,
+    "lfp_std": 0.0065405398813804
+  },
+  "matched_grid_operator_dt_sensitivity": {
+    "observation_grid_dt_ms": 0.2,
+    "input_spike_totals_equal": true,
+    "per_dt": {
+      "dt_0p05ms": {
+        "dt_ms": 0.05,
+        "lfp_vs_fine_r2_matched_grid": 1.0,
+        "m3_k3_matched_grid": {
+          "r2": 0.8365810916362809,
+          "nrmse": 0.014714430800622494,
+          "latency_err_ms": 0.0,
+          "phase_err_low_deg": 23.10393005705086,
+          "phase_err_gamma_deg": 21.569989078401406,
+          "log10_psd_mae": 0.26814060475352813,
+          "psd_corr": 0.8614961030752953,
+          "cross_spec": {
+            "coherence_low": 0.8646589623857327,
+            "coherence_gamma": 0.9127645984078967,
+            "circ_phase_err_gamma_deg": 12.70395532796572,
+            "abs_phase_err_gamma_deg": 12.704184220076101,
+            "phase_resultant_gamma": 0.9983979001612859,
+            "complex_corr_gamma": 0.9448758472931854,
+            "per_depth_gamma_phase_deg": [
+              9.9030522308063,
+              17.666609798989864,
+              10.911977527841335,
+              8.316687906228337,
+              14.456302251401706,
+              14.97047560518907
+            ]
+          }
+        }
+      },
+      "dt_0p1ms": {
+        "dt_ms": 0.1,
+        "lfp_vs_fine_r2_matched_grid": 0.9990924561556552,
+        "m3_k3_matched_grid": {
+          "r2": 0.833592275836895,
+          "nrmse": 0.014907462164910944,
+          "latency_err_ms": 0.0,
+          "phase_err_low_deg": 23.36406857342968,
+          "phase_err_gamma_deg": 21.671305330834503,
+          "log10_psd_mae": 0.2688987988225738,
+          "psd_corr": 0.8632056323596594,
+          "cross_spec": {
+            "coherence_low": 0.8651999171328696,
+            "coherence_gamma": 0.9127955927460043,
+            "circ_phase_err_gamma_deg": 12.750512013084911,
+            "abs_phase_err_gamma_deg": 12.750762129276689,
+            "phase_resultant_gamma": 0.9983986984239483,
+            "complex_corr_gamma": 0.9450119783710269,
+            "per_depth_gamma_phase_deg": [
+              9.931901968947084,
+              17.721374254398693,
+              10.911700292431098,
+              8.41063576254065,
+              14.512949576754755,
+              15.01601092058786
+            ]
+          }
+        }
+      },
+      "dt_0p2ms": {
+        "dt_ms": 0.2,
+        "lfp_vs_fine_r2_matched_grid": 0.9935783537093981,
+        "m3_k3_matched_grid": {
+          "r2": 0.8229716070122155,
+          "nrmse": 0.015571509715509172,
+          "latency_err_ms": 0.0,
+          "phase_err_low_deg": 23.76823505097181,
+          "phase_err_gamma_deg": 21.84356041200384,
+          "log10_psd_mae": 0.2717547677226742,
+          "psd_corr": 0.8653519214694043,
+          "cross_spec": {
+            "coherence_low": 0.8623786411650212,
+            "coherence_gamma": 0.9131250061705948,
+            "circ_phase_err_gamma_deg": 13.002357632662989,
+            "abs_phase_err_gamma_deg": 13.002676558218567,
+            "phase_resultant_gamma": 0.9983643756151064,
+            "complex_corr_gamma": 0.9447895853416535,
+            "per_depth_gamma_phase_deg": [
+              10.193704953111222,
+              18.024273890130182,
+              10.849936224225354,
+              8.771853121702174,
+              14.841759406717735,
+              15.334531753424741
+            ]
+          }
+        }
+      }
+    }
+  },
+  "lif_network_dt_rate_diagnostic": {
+    "dt_0p2ms_rate_hz": 14.590909090909093,
+    "dt_0p1ms_rate_hz": 14.665714285714284,
+    "dt_0p05ms_rate_hz": 14.684444444444445
+  },
+  "dryad_reference": {
+    "available": false,
+    "reason": "Dryad API v2 download returns HTTP 401/403 without interactive token; files not present locally",
+    "expected_files": {
+      "electrode_LFP15.out": {
+        "bytes": 8242400,
+        "sha256": "cbe761d5658f212de8ab966eb565fde6aebae59aa39614393efdc09fa5abe4ea"
+      },
+      "lfp_15.1.out": {
+        "bytes": 18686712,
+        "sha256": "3b7ca8efaf6773e55b3d0e42e033d6fa2e92a0240c8f32dc27d062df201bd76d"
+      }
+    }
+  },
+  "criteria": {
+    "MAZ-P3-V2-CABLE-SEED": {
+      "pass": true,
+      "n_pass": 5,
+      "n_total": 5
+    },
+    "MAZ-P3-V2-CABLE-AGG": {
+      "pass": true,
+      "mean_r2": {
+        "S_GT1a": 0.9822413490766613,
+        "S_GT1b": 0.8087991813014901,
+        "M_GT1": 0.9818877232985098
+      },
+      "matched_grid_monotonic": true,
+      "lif_dt_rate_ratio": 1.0064105226722047
+    },
+    "MAZ-P3-V2-DRYAD": {
+      "pass": false,
+      "status": "BLOCKED",
+      "reason": "Dryad API v2 download returns HTTP 401/403 without interactive token; files not present locally"
+    }
+  },
+  "seed_rows": [
+    {
+      "seed": 20,
+      "finite": true,
+      "rate_hz": 14.590909090909093,
+      "S_GT1a": {
+        "r2": 0.9825516007210796,
+        "nrmse": 0.007297710029100276,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 2.173715618904297,
+        "phase_err_gamma_deg": 2.371460231463608,
+        "log10_psd_mae": 0.08042943638634813,
+        "psd_corr": 0.9977578434346833,
+        "cross_spec": {
+          "coherence_low": 0.9987537152407336,
+          "coherence_gamma": 0.9995813678167603,
+          "circ_phase_err_gamma_deg": 2.1500134204677344,
+          "abs_phase_err_gamma_deg": 2.1500134212317676,
+          "phase_resultant_gamma": 0.999999359458304,
+          "complex_corr_gamma": 0.9991402360051205,
+          "per_depth_gamma_phase_deg": [
+            2.147509703056788,
+            2.1510631709441017,
+            2.0402844558156605,
+            2.262211710073589,
+            2.1667758327111213,
+            2.132235654789348
+          ]
+        }
+      },
+      "S_GT1b": {
+        "r2": 0.7910974174536588,
+        "nrmse": 0.01386437413180541,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 12.771995194987241,
+        "phase_err_gamma_deg": 23.68843816361813,
+        "log10_psd_mae": 0.25535264501010707,
+        "psd_corr": 0.9274808433815395,
+        "cross_spec": {
+          "coherence_low": 0.9702129614832402,
+          "coherence_gamma": 0.9721407726658501,
+          "circ_phase_err_gamma_deg": 20.95284555163213,
+          "abs_phase_err_gamma_deg": 20.945174183870353,
+          "phase_resultant_gamma": 0.9968317089396522,
+          "complex_corr_gamma": 0.9647371366942199,
+          "per_depth_gamma_phase_deg": [
+            23.988535938374945,
+            21.038365038397735,
+            11.010373511557841,
+            24.258873033546667,
+            22.544075621538397,
+            22.830821959806528
+          ]
+        }
+      },
+      "M_GT1": {
+        "r2": 0.9823094035589507,
+        "nrmse": 0.007314989401921824,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 1.4724885346739356,
+        "phase_err_gamma_deg": 2.4409880513487754,
+        "log10_psd_mae": 0.083231417332307,
+        "psd_corr": 0.9981632027064067,
+        "cross_spec": {
+          "coherence_low": 0.9986752268799854,
+          "coherence_gamma": 0.9998274172958529,
+          "circ_phase_err_gamma_deg": 2.3008876425704377,
+          "abs_phase_err_gamma_deg": 2.3008876420997564,
+          "phase_resultant_gamma": 0.9999993048510785,
+          "complex_corr_gamma": 0.9991705857685317,
+          "per_depth_gamma_phase_deg": [
+            2.299375270107129,
+            2.302775257876409,
+            2.184514762485311,
+            2.415850632163355,
+            2.3189969919543754,
+            2.2838129380119603
+          ]
+        }
+      },
+      "seed_pass": true
+    },
+    {
+      "seed": 21,
+      "finite": true,
+      "rate_hz": 14.57636363636364,
+      "S_GT1a": {
+        "r2": 0.9820032231417178,
+        "nrmse": 0.00803421421599928,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 1.5138627467788135,
+        "phase_err_gamma_deg": 2.7925570479178154,
+        "log10_psd_mae": 0.08060581989943866,
+        "psd_corr": 0.9975432751693334,
+        "cross_spec": {
+          "coherence_low": 0.9978516301041483,
+          "coherence_gamma": 0.9994257113557686,
+          "circ_phase_err_gamma_deg": 2.374165053283843,
+          "abs_phase_err_gamma_deg": 2.374165052971295,
+          "phase_resultant_gamma": 0.9999994273371674,
+          "complex_corr_gamma": 0.9988401827927172,
+          "per_depth_gamma_phase_deg": [
+            2.3730020943083185,
+            2.3756540425573633,
+            2.268604365785785,
+            2.478590124140569,
+            2.390503283976796,
+            2.358636407058936
+          ]
+        }
+      },
+      "S_GT1b": {
+        "r2": 0.8226061484485253,
+        "nrmse": 0.014399601504329444,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 12.882802329173764,
+        "phase_err_gamma_deg": 25.189158049331752,
+        "log10_psd_mae": 0.24303836964532713,
+        "psd_corr": 0.9249869994689565,
+        "cross_spec": {
+          "coherence_low": 0.9200174656228032,
+          "coherence_gamma": 0.9632740065756645,
+          "circ_phase_err_gamma_deg": 19.88212447842152,
+          "abs_phase_err_gamma_deg": 19.87529652895657,
+          "phase_resultant_gamma": 0.9972183446184935,
+          "complex_corr_gamma": 0.9561729166825423,
+          "per_depth_gamma_phase_deg": [
+            22.238349124164213,
+            20.816501742227725,
+            10.399263587712968,
+            21.224568225212437,
+            22.095245535484693,
+            22.47785095893738
+          ]
+        }
+      },
+      "M_GT1": {
+        "r2": 0.9816508570770797,
+        "nrmse": 0.008056455145487574,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 1.4143145701479998,
+        "phase_err_gamma_deg": 2.456035494307621,
+        "log10_psd_mae": 0.08187038262158465,
+        "psd_corr": 0.9982164817160118,
+        "cross_spec": {
+          "coherence_low": 0.9983184960336331,
+          "coherence_gamma": 0.9998013751053052,
+          "circ_phase_err_gamma_deg": 2.41296128272157,
+          "abs_phase_err_gamma_deg": 2.4129612821240234,
+          "phase_resultant_gamma": 0.9999994444229456,
+          "complex_corr_gamma": 0.9990206676064842,
+          "per_depth_gamma_phase_deg": [
+            2.4110231415488212,
+            2.415466207637755,
+            2.3084648359738815,
+            2.5152156328370356,
+            2.4295997999521632,
+            2.3979980747944825
+          ]
+        }
+      },
+      "seed_pass": true
+    },
+    {
+      "seed": 22,
+      "finite": true,
+      "rate_hz": 14.641818181818184,
+      "S_GT1a": {
+        "r2": 0.9826672410389965,
+        "nrmse": 0.007680991130082362,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 2.122366315782515,
+        "phase_err_gamma_deg": 3.2557589181178415,
+        "log10_psd_mae": 0.08113187865703299,
+        "psd_corr": 0.9980684054240515,
+        "cross_spec": {
+          "coherence_low": 0.997099154667516,
+          "coherence_gamma": 0.9994498319742512,
+          "circ_phase_err_gamma_deg": 2.053613380575999,
+          "abs_phase_err_gamma_deg": 2.053613381758532,
+          "phase_resultant_gamma": 0.9999994720489728,
+          "complex_corr_gamma": 0.9990470268694396,
+          "per_depth_gamma_phase_deg": [
+            2.048816349728092,
+            2.0554710218424814,
+            1.9553777244741988,
+            2.156503339124193,
+            2.0690871331360507,
+            2.0364247222461755
+          ]
+        }
+      },
+      "S_GT1b": {
+        "r2": 0.8045236519361652,
+        "nrmse": 0.014549079795524283,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 17.979110656623646,
+        "phase_err_gamma_deg": 20.800852221056754,
+        "log10_psd_mae": 0.24876662401295435,
+        "psd_corr": 0.9190210026231402,
+        "cross_spec": {
+          "coherence_low": 0.9121953649940598,
+          "coherence_gamma": 0.9712746881585098,
+          "circ_phase_err_gamma_deg": 18.602737929947214,
+          "abs_phase_err_gamma_deg": 18.597884405936924,
+          "phase_resultant_gamma": 0.9977839267687815,
+          "complex_corr_gamma": 0.9676624588170993,
+          "per_depth_gamma_phase_deg": [
+            20.908658537306767,
+            19.23222573831256,
+            10.142267973428691,
+            20.32825903206288,
+            20.326199509724816,
+            20.64969564478584
+          ]
+        }
+      },
+      "M_GT1": {
+        "r2": 0.9822157036718928,
+        "nrmse": 0.0077146032983356145,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 2.0593121552622873,
+        "phase_err_gamma_deg": 2.486226814182959,
+        "log10_psd_mae": 0.08478784379111164,
+        "psd_corr": 0.9981072254136776,
+        "cross_spec": {
+          "coherence_low": 0.9977443799185411,
+          "coherence_gamma": 0.9997934877951625,
+          "circ_phase_err_gamma_deg": 2.110483606650663,
+          "abs_phase_err_gamma_deg": 2.110483609808373,
+          "phase_resultant_gamma": 0.9999996514556143,
+          "complex_corr_gamma": 0.999112159486565,
+          "per_depth_gamma_phase_deg": [
+            2.0927910969615433,
+            2.115624374376633,
+            2.0412672037563544,
+            2.19997908692813,
+            2.1233649084136443,
+            2.0898749884139316
+          ]
+        }
+      },
+      "seed_pass": true
+    },
+    {
+      "seed": 23,
+      "finite": true,
+      "rate_hz": 14.550909090909094,
+      "S_GT1a": {
+        "r2": 0.9815338156491107,
+        "nrmse": 0.007693489334079265,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 2.0608157152408695,
+        "phase_err_gamma_deg": 2.669584840422503,
+        "log10_psd_mae": 0.08321690752366719,
+        "psd_corr": 0.9974727781609091,
+        "cross_spec": {
+          "coherence_low": 0.9974550371642925,
+          "coherence_gamma": 0.9992198274149428,
+          "circ_phase_err_gamma_deg": 2.624644792258549,
+          "abs_phase_err_gamma_deg": 2.6246447861674342,
+          "phase_resultant_gamma": 0.9999992527020938,
+          "complex_corr_gamma": 0.9989128937899387,
+          "per_depth_gamma_phase_deg": [
+            2.6329890164410754,
+            2.6253520595899027,
+            2.496386038750244,
+            2.736082304991481,
+            2.6438574812350515,
+            2.613201815996851
+          ]
+        }
+      },
+      "S_GT1b": {
+        "r2": 0.8117205804765661,
+        "nrmse": 0.01344405644900133,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 20.42219454009084,
+        "phase_err_gamma_deg": 24.715235898631963,
+        "log10_psd_mae": 0.2636986562318466,
+        "psd_corr": 0.902710751593907,
+        "cross_spec": {
+          "coherence_low": 0.895633194686861,
+          "coherence_gamma": 0.9675614160094411,
+          "circ_phase_err_gamma_deg": 19.617048961760553,
+          "abs_phase_err_gamma_deg": 19.610423032873996,
+          "phase_resultant_gamma": 0.9972604264497216,
+          "complex_corr_gamma": 0.9655994876217683,
+          "per_depth_gamma_phase_deg": [
+            22.180076057393727,
+            20.385443347174053,
+            10.221987374618669,
+            21.03534955033715,
+            21.722140605823604,
+            22.117541261896783
+          ]
+        }
+      },
+      "M_GT1": {
+        "r2": 0.9812713402813009,
+        "nrmse": 0.0077163862856006364,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 1.5567919437376714,
+        "phase_err_gamma_deg": 2.393351904210479,
+        "log10_psd_mae": 0.08446351696516309,
+        "psd_corr": 0.9976230664321087,
+        "cross_spec": {
+          "coherence_low": 0.9973351160565539,
+          "coherence_gamma": 0.9997418985943737,
+          "circ_phase_err_gamma_deg": 2.536613039570057,
+          "abs_phase_err_gamma_deg": 2.5366130375121023,
+          "phase_resultant_gamma": 0.9999994332021179,
+          "complex_corr_gamma": 0.9990278417000305,
+          "per_depth_gamma_phase_deg": [
+            2.536454353445017,
+            2.5398687984506503,
+            2.4284209149824427,
+            2.637277363495457,
+            2.554141392178365,
+            2.52351540252068
+          ]
+        }
+      },
+      "seed_pass": true
+    },
+    {
+      "seed": 24,
+      "finite": true,
+      "rate_hz": 14.560000000000002,
+      "S_GT1a": {
+        "r2": 0.982450864832401,
+        "nrmse": 0.007282613907523661,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 2.008418834299811,
+        "phase_err_gamma_deg": 2.738144382520526,
+        "log10_psd_mae": 0.08183788406846419,
+        "psd_corr": 0.9947531286571505,
+        "cross_spec": {
+          "coherence_low": 0.9975318837640436,
+          "coherence_gamma": 0.999279375320829,
+          "circ_phase_err_gamma_deg": 2.0812103194348945,
+          "abs_phase_err_gamma_deg": 2.0812103199040366,
+          "phase_resultant_gamma": 0.9999994040444361,
+          "complex_corr_gamma": 0.9989837494025003,
+          "per_depth_gamma_phase_deg": [
+            2.078678477070698,
+            2.0826080224868866,
+            1.9749885397230946,
+            2.1890575300350608,
+            2.09761272853908,
+            2.0643166215693993
+          ]
+        }
+      },
+      "S_GT1b": {
+        "r2": 0.8140481081925347,
+        "nrmse": 0.012736791943868557,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 22.869892561614652,
+        "phase_err_gamma_deg": 20.89019366042499,
+        "log10_psd_mae": 0.25195600219788833,
+        "psd_corr": 0.9070252692644528,
+        "cross_spec": {
+          "coherence_low": 0.8757937642698878,
+          "coherence_gamma": 0.9598229416162877,
+          "circ_phase_err_gamma_deg": 18.210516817367257,
+          "abs_phase_err_gamma_deg": 18.206454992085693,
+          "phase_resultant_gamma": 0.9979867576933348,
+          "complex_corr_gamma": 0.9557626331521893,
+          "per_depth_gamma_phase_deg": [
+            19.666622249703657,
+            19.61156957682187,
+            10.206422768223076,
+            18.6411431397364,
+            20.36458394664231,
+            20.748388271386823
+          ]
+        }
+      },
+      "M_GT1": {
+        "r2": 0.9819913119033256,
+        "nrmse": 0.007306592050054363,
+        "latency_err_ms": 0.0,
+        "phase_err_low_deg": 1.331252422653666,
+        "phase_err_gamma_deg": 2.448902492110101,
+        "log10_psd_mae": 0.08137748879422872,
+        "psd_corr": 0.9981361434843553,
+        "cross_spec": {
+          "coherence_low": 0.997828547528707,
+          "coherence_gamma": 0.999804072018622,
+          "circ_phase_err_gamma_deg": 2.1818806022791892,
+          "abs_phase_err_gamma_deg": 2.181880602027316,
+          "phase_resultant_gamma": 0.9999993708456033,
+          "complex_corr_gamma": 0.999084602921251,
+          "per_depth_gamma_phase_deg": [
+            2.1797415796039865,
+            2.1839847379373643,
+            2.0714517913820356,
+            2.2914688747896172,
+            2.199218229824467,
+            2.1654183986264264
+          ]
+        }
+      },
+      "seed_pass": true
+    }
+  ],
+  "verdict": "surrogate-cable PASS; Dryad physical reference BLOCKED"
+}

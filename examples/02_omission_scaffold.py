@@ -53,7 +53,7 @@ def main():
     for window, (lo, hi) in paradigm.analysis_windows.items():
         print(f"  {window:12s}: [{lo}, {hi}]")
 
-    print(f"\n=== Comparison ===")
+    print("\n=== Comparison ===")
     print(f"  comparison_label: {paradigm.comparison_label!r}")
     print(f"  comparison_code:  {paradigm.comparison_code}")
     print(f"  pre_stimulus_buffer_ms: {paradigm.pre_stimulus_buffer_ms}")
@@ -64,7 +64,7 @@ def main():
     print(f"  sequence: {aaax.sequence}")
     print(f"  omission_position: {aaax.omission_position!r}")
     print(f"  condition_numbers: {aaax.condition_numbers}")
-    print(f"  events:")
+    print("  events:")
     for evt in aaax.events:
         omission_flag = " [OMISSION]" if evt.is_omission else ""
         print(f"    {evt.label}: onset={evt.onset_ms}ms  code={evt.code}  "

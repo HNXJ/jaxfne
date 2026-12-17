@@ -1,8 +1,11 @@
 def test_net_alias_points_to_model():
+    import pytest
+
     import jaxfne as jtfne
     assert hasattr(jtfne, "Model")
-    assert hasattr(jtfne, "Net")
-    assert jtfne.Net is jtfne.Model
+    with pytest.warns(DeprecationWarning, match="Use Model instead"):
+        assert hasattr(jtfne, "Net")
+        assert jtfne.Net is jtfne.Model
 
 def test_optimizer_not_root_alias_until_facade_exists():
     import jaxfne as jtfne

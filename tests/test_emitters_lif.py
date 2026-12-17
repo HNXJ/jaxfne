@@ -2097,3 +2097,134 @@ def test_lif_refractory_trace_grad_wrt_eta_rp_at_zero():
     g = float(jax.grad(lambda eta: jnp.sum(_refractory_trace(has, t_ms, t_last, eta, tau_rp)))(jnp.asarray([0.0], dtype=jnp.float32))[0])
     expected = float(np.exp(-2.0 / 5.0))
     np.testing.assert_allclose(g, expected, rtol=1e-5)
+
+
+def test_lif_zoh_tonic_drive_and_hard_refractory_dt_invariance():
+    """ZOH-scaled tonic drive preserves steady-state V_inf across dt and t_ref_ms caps rate."""
+    p = _as_f32(make_lif_params(("simple",), {"simple": {"tau_m_ms": 10.0, "v_thresh_mV": 18.0, "v_reset_mV": 0.0, "t_ref_ms": 2.0, "eta_rp_mV": 0.0, "delta_sra_mV": 0.0}}))
+    # Subthreshold ZOH drive: continuous rate 1.0 mV/ms -> V_inf = 10.0 mV regardless of dt
+    for dt_ms in (0.2, 0.1, 0.05):
+        i_step = 1.0 * 10.0 * (1.0 - float(np.exp(-dt_ms / 10.0)))
+        n_steps = int(round(100.0 / dt_ms))
+        out = simulate_lif_edge(
+            p, n_steps=n_steps, dt_ms=dt_ms,
+            edge_pre=np.zeros((0,), dtype=np.int32), edge_post=np.zeros((0,), dtype=np.int32),
+            edge_weight=np.zeros((0,), dtype=np.float32), edge_delay_steps=np.ones((0,), dtype=np.int32),
+            I_ext_pA=jnp.full((1,), i_step, dtype=jnp.float32), record_v=True,
+        )
+        np.testing.assert_allclose(float(out["V"][0]), 10.0, atol=1e-3)
+
+    # Suprathreshold with t_ref_ms=2.0 ms caps firing rate <= 500 Hz across dt
+    for dt_ms in (0.2, 0.1, 0.05):
+        i_step = 10.0 * 10.0 * (1.0 - float(np.exp(-dt_ms / 10.0)))
+        n_steps = int(round(100.0 / dt_ms))
+        out = simulate_lif_edge(
+            p, n_steps=n_steps, dt_ms=dt_ms,
+            edge_pre=np.zeros((0,), dtype=np.int32), edge_post=np.zeros((0,), dtype=np.int32),
+            edge_weight=np.zeros((0,), dtype=np.float32), edge_delay_steps=np.ones((0,), dtype=np.int32),
+            I_ext_pA=jnp.full((1,), i_step, dtype=jnp.float32),
+        )
+        rate_hz = float(np.asarray(out["spikes"]).sum()) / 0.1
+        assert rate_hz <= 500.0 + 1e-6
+
+
+def test_o_t4_lif_seed_batch_no_poisson_and_izhikevich_zero_noise_parity():
+    """O-T4: bit-identical parity for no-Poisson LIF seed batch and zero-noise/zero-sched Izhikevich."""
+    import jax
+    import jaxfne as J
+    from jaxfne import neuronal_tensor as nt
+    from jaxfne.emitters import (
+        EdgeList,
+        IzhikevichParams,
+        simulate_edge_recurrent_izhikevich,
+        simulate_eig_izhikevich,
+    )
+
+    spec = nt.NeuronalTensor(
+        areas=[
+            nt.Area(
+                name="V1",
+                layers=[
+                    nt.Layer(
+                        name="L23",
+                        n_neurons=4,
+                        neuron_types=[
+                            nt.NeuronType.make(
+                                "E",
+                                fraction=1.0,
+                                emitter="lif",
+                                emitter_params={
+                                    "tau_m_ms": 20.0,
+                                    "v_thresh_mV": 20.0,
+                                    "v_reset_mV": 10.0,
+                                    "t_ref_ms": 2.0,
+                                },
+                                drive=0.5,
+                            )
+                        ],
+                    )
+                ],
+            )
+        ]
+    )
+    model = J.construct(
+        spec, nt.RuntimeConfiguration(seed=0, duration_ms=10.0, dt_ms=0.5, emitter="lif")
+    )
+    from jaxfne._model_simulate import simulate_lif_seed_batch
+
+    sim = J.Simulation(duration_ms=10.0, dt_ms=0.5, seed=0, poisson_drive=None)
+    batched = simulate_lif_seed_batch(model, sim, [0, 1])
+    s0 = model.simulate(J.Simulation(duration_ms=10.0, dt_ms=0.5, seed=0, poisson_drive=None))
+    np.testing.assert_array_equal(np.asarray(batched["spikes"][0]), np.asarray(s0.spikes))
+    np.testing.assert_array_equal(np.asarray(batched["V_m"][0]), np.asarray(s0.V_m))
+
+    iz = IzhikevichParams(
+        a=jnp.full((3,), 0.02, jnp.float32),
+        b=jnp.full((3,), 0.2, jnp.float32),
+        c=jnp.full((3,), -65.0, jnp.float32),
+        d=jnp.full((3,), 8.0, jnp.float32),
+        drive=jnp.full((3,), 8.0, jnp.float32),
+        sign=jnp.ones((3,), jnp.float32),
+        W=jnp.zeros((3, 3), jnp.float32),
+        v0=jnp.full((3,), -65.0, jnp.float32),
+        u0=jnp.full((3,), -13.0, jnp.float32),
+        source_scale=jnp.ones((3,), jnp.float32),
+        labels=("E", "E", "E"),
+    )
+    key = jax.random.PRNGKey(0)
+    zero_sched = jnp.zeros((10, 3), jnp.float32)
+    v0, sp0, sr0 = simulate_eig_izhikevich(iz, 10, 0.5, key, noise_scale=0.0, drive_schedule=None)
+    v1, sp1, sr1 = simulate_eig_izhikevich(iz, 10, 0.5, key, noise_scale=0.0, drive_schedule=zero_sched)
+    np.testing.assert_array_equal(np.asarray(v0), np.asarray(v1))
+    np.testing.assert_array_equal(np.asarray(sp0), np.asarray(sp1))
+    np.testing.assert_array_equal(np.asarray(sr0), np.asarray(sr1))
+
+    edges = EdgeList(
+        pre=jnp.asarray([0, 1], jnp.int32),
+        post=jnp.asarray([1, 2], jnp.int32),
+        weight=jnp.asarray([0.2, 0.2], jnp.float32),
+        tau_ms=jnp.asarray([2.0, 2.0], jnp.float32),
+        delay_steps=jnp.asarray([0, 0], jnp.int32),
+        receptor_index=jnp.asarray([0, 0], jnp.int32),
+    )
+    e0 = simulate_edge_recurrent_izhikevich(
+        iz, edges, 10, 0.5, key, noise_scale=0.0, drive_schedule=None
+    )
+    e1 = simulate_edge_recurrent_izhikevich(
+        iz, edges, 10, 0.5, key, noise_scale=0.0, drive_schedule=zero_sched
+    )
+    e2 = simulate_edge_recurrent_izhikevich(
+        iz, edges, 10, 0.5, key, noise_scale=0.0, noise_schedule=zero_sched
+    )
+    np.testing.assert_array_equal(np.asarray(e0[0]), np.asarray(e1[0]))
+    np.testing.assert_array_equal(np.asarray(e0[1]), np.asarray(e1[1]))
+    np.testing.assert_array_equal(np.asarray(e0[2]), np.asarray(e1[2]))
+    np.testing.assert_array_equal(np.asarray(e0[0]), np.asarray(e2[0]))
+    jaxpr_str = str(
+        jax.make_jaxpr(
+            lambda: simulate_edge_recurrent_izhikevich(
+                iz, edges, 10, 0.5, key, noise_scale=0.0
+            )
+        )()
+    )
+    assert "threefry" not in jaxpr_str and "rng_bit_generator" not in jaxpr_str

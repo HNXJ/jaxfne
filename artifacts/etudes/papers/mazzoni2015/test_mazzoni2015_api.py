@@ -221,3 +221,94 @@ def test_exact_h2_gram_matches_frequency_quadrature():
         quad_rel = float(np.sqrt(err_sq / norm_full_sq))
         assert np.isclose(h2["by_k"][k]["rel_h2_err"], quad_rel, rtol=0.01, atol=1e-4)
     assert h2["by_k"][3]["rel_h2_err"] <= h2["by_k"][2]["rel_h2_err"] <= h2["by_k"][1]["rel_h2_err"]
+
+
+def test_mazzoni_table4_mgt1_and_complex_cross_spectra(tmp_path):
+    from mazzoni2015_api import (
+        compute_mazzoni_table4_cable_lfp,
+        evaluate_complex_cross_spectral_agreement,
+        evaluate_dryad_j5r51_reference,
+    )
+
+    rng = np.random.default_rng(7)
+    spikes = rng.binomial(1, 0.02, size=(600, 20)).astype(np.float32)
+    ctypes = np.array(["E"] * 16 + ["I"] * 4)
+    lfp_mgt1, depths = compute_mazzoni_table4_cable_lfp(spikes, ctypes, 0.2)
+    assert lfp_mgt1.shape == (600, 6)
+    assert len(depths) == 6
+    assert bool(np.isfinite(lfp_mgt1).all()) and float(np.std(lfp_mgt1)) > 0.0
+
+    # Complex cross-spectral exact + known 30-degree phase shift check at 50 Hz
+    dt_ms = 0.2
+    t_ms = np.arange(2000) * dt_ms
+    sig = np.sin(2.0 * np.pi * 50.0 * t_ms / 1000.0)
+    sig_shift = np.sin(2.0 * np.pi * 50.0 * t_ms / 1000.0 - np.radians(30.0))
+    phi_true = np.column_stack([sig, sig])
+    phi_same = np.column_stack([sig, sig])
+    phi_shift = np.column_stack([sig_shift, sig_shift])
+
+    cs_same = evaluate_complex_cross_spectral_agreement(phi_true, phi_same, dt_ms)
+    assert cs_same["coherence_gamma"] > 0.99
+    assert cs_same["abs_phase_err_gamma_deg"] < 1.0
+    assert cs_same["complex_corr_gamma"] > 0.99
+
+    cs_shift = evaluate_complex_cross_spectral_agreement(phi_true, phi_shift, dt_ms)
+    assert cs_shift["coherence_gamma"] > 0.99
+    assert 27.0 <= cs_shift["abs_phase_err_gamma_deg"] <= 33.0
+    assert cs_shift["phase_resultant_gamma"] > 0.99
+
+    missing = evaluate_dryad_j5r51_reference(tmp_path / "missing_dryad")
+    assert missing["available"] is False
+    dryad_dir = tmp_path / "dryad"
+    dryad_dir.mkdir()
+    np.savetxt(dryad_dir / "electrode_LFP15.out", rng.standard_normal((20, 4)))
+    present = evaluate_dryad_j5r51_reference(dryad_dir)
+    assert present["available"] is True
+    assert present["files"]["electrode_LFP15.out"]["n_channels"] == 4
+
+
+def test_mazzoni_matched_grid_dt_sensitivity_and_window_ms():
+    from mazzoni2015_api import (
+        evaluate_complex_cross_spectral_agreement,
+        evaluate_timestep_sensitivity_matched_grid,
+    )
+
+    # window_ms=204.8 preserves low-band coherence at dt=0.05 ms
+    dt_fine = 0.05
+    t_ms = np.arange(8000) * dt_fine
+    sig = np.sin(2.0 * np.pi * 10.0 * t_ms / 1000.0) + 0.5 * np.sin(2.0 * np.pi * 50.0 * t_ms / 1000.0)
+    phi = np.column_stack([sig, sig])
+    cs = evaluate_complex_cross_spectral_agreement(phi, phi, dt_fine, window_ms=204.8)
+    assert cs["coherence_low"] > 0.99
+    assert cs["coherence_gamma"] > 0.99
+
+    rng = np.random.default_rng(11)
+    spk_fit = rng.binomial(1, 0.005, size=(4000, 20)).astype(np.float32)
+    spk_test = rng.binomial(1, 0.005, size=(4000, 20)).astype(np.float32)
+    ctypes = np.array(["E"] * 16 + ["I"] * 4)
+    diag = evaluate_timestep_sensitivity_matched_grid(spk_fit, spk_test, ctypes)
+    assert diag["input_spike_totals_equal"] is True
+    assert diag["observation_grid_dt_ms"] == 0.2
+    for key in ("dt_0p05ms", "dt_0p1ms", "dt_0p2ms"):
+        assert key in diag["per_dt"]
+        assert diag["per_dt"][key]["m3_k3_matched_grid"]["cross_spec"]["coherence_low"] > 0.0
+
+
+def test_mazzoni_zoh_drive_and_refractory_dt_consistency():
+    import jaxfne as J
+    from jaxfne import neuronal_tensor as nt
+    from mazzoni2015_api import build_sim, build_spec
+
+    di_rate = 0.35 / (10.0 * (1.0 - float(np.exp(-0.2 / 10.0))))
+    rates = []
+    for dt_ms in (0.2, 0.1, 0.05):
+        model = J.construct(
+            build_spec(n_e=80, n_i=20, seed=100, drive_i_mV_per_ms=di_rate, dt_ms=dt_ms),
+            nt.RuntimeConfiguration(seed=100, duration_ms=300.0, dt_ms=dt_ms, emitter="lif"),
+        )
+        sig = model.simulate(build_sim(1.5, T_s=0.3, dt_ms=dt_ms, seed=100))
+        spk = np.asarray(sig.spikes, dtype=bool)
+        burn = int(round(50.0 / dt_ms))
+        rates.append(float(spk[burn:].sum() / (0.25 * spk.shape[1])))
+    assert min(rates) > 1.0
+    assert max(rates) / min(rates) <= 1.25

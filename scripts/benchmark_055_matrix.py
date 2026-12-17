@@ -36,6 +36,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+import jaxfne as _J  # noqa: E402
+
+assert "site-packages" not in _J.__file__, ("P-025: jaxfne resolved outside repo", _J.__file__)
 
 SPEC = ROOT / "artifacts" / "runs" / "perf" / "matrices_055" / "matrix_055_spec.json"
 OUT = ROOT / "artifacts" / "runs" / "perf" / "matrices_055" / "matrix_055.json"

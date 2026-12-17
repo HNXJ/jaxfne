@@ -301,8 +301,8 @@ def main():
 
     # === 11. Verify all outputs ===
     print("=== 100-neuron E/I Multimodal Proxy Tutorial ===\n")
-    print(f"Population: 100 neurons (75 excitatory, 25 inhibitory)")
-    print(f"Simulation: 100 ms at 0.1 ms dt → 1000 timesteps\n")
+    print("Population: 100 neurons (75 excitatory, 25 inhibitory)")
+    print("Simulation: 100 ms at 0.1 ms dt → 1000 timesteps\n")
     print(f"Output directory: {output_dir}\n")
 
     print("Files generated:")

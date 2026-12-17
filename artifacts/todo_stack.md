@@ -1,6 +1,6 @@
 # todo stack
 
-Ordered by release milestone (`0.5.11` through `0.5.15`, temporally optimal: prerequisites above dependents, smallest ready items first). `→` is the next step, `⇒` a branch on the outcome.
+Ordered by release milestone (`0.5.11` through `0.5.17+`, temporally optimal: prerequisites above dependents, smallest ready items first). `→` is the next step, `⇒` a branch on the outcome.
 `[A]` agent, `[H]` Hamm. Each item names the command that closes it. A `∥` item runs beside the path in its own
 lane (at most 3 lanes, one writer per file set, clones at `/home/hamm/.cache/claude-tmp/_wt/<lane>`).
 Done items are deleted; history is in git.
@@ -12,12 +12,11 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Published 0.5.x Milestones (closed)
 
-- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`), `0.5.15` (`2026-12-15T00:20:39Z`, `d503c010` / tag `v0.5.15` `b91e7e21` / `main` `339c6dc9` / PR `#143` / PyPI `0.5.15` via `publish.yml` `#49428071635`, receipt `artifacts/release/v0_5_15_release_receipt.json`).
+- `0.5.11` (`2026-12-03`, `b6af88d5`), `0.5.12` (`2026-12-05`, `9acdebe6`), `0.5.13` (`2026-12-06`, `64531e43` / PyPI `0.5.13`, `main` `688268b6`), `0.5.14` (`2026-12-10`, `b56f38f9` / PyPI `0.5.14`, `main` `c4d6806f`, receipt `artifacts/release/v0_5_14_release_receipt.json`), `0.5.15` (`2026-12-15T00:20:39Z`, `d503c010` / tag `v0.5.15` `b91e7e21` / `main` `339c6dc9` / PR `#143` / PyPI `0.5.15` via `publish.yml` `#49428071635`, receipt `artifacts/release/v0_5_15_release_receipt.json`), `0.5.16` (`2026-12-15`, `84757c9f` / tag `v0.5.16` `c5495dc6` / `main` `cde0397e` / PR `#144` / PyPI `0.5.16` via `publish.yml` `#49617911080`, receipt `artifacts/release/v0_5_16_release_receipt.json`).
 
 ## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
 
-- `v0.5.16` [H] Owner Stage B decision on qualified `0.5.16` candidate (`CAND_SHA=63345576`, packet `artifacts/release/v0_5_16_owner_decision_packet.md`; `main`/tag/PyPI held). Stage A complete: Wacongne 2012, Soplata 2017, Liang 2015 P6 + Skills–Docs–Code consolidation (`A1–A7`, `R1–R5`) + spillover tournament (`brunel2000`, `jansenrit1995`, `vogels2011`, `potjans2014`, `destexhe2009`, `gsdr2026` P6 + 6 dashboard notebooks) + capability/observation/Wacongne `alt_idx` closures + Jynx (`4fca5726`)/OCMA (`9dc43f00`) consolidation + zero branch debt.
-- `v0.5.17` [A] Promote ready `P2` lanes with existing pilots to scored `P3`/`P6`: `mejias2016`, `mazzoni2015`, `lee2025` (plus W5 docs consolidation). Blocked by: owner P3 signatures on `PREREG_P3.md` drafts.
+- `v0.5.17` [A then H] Batch 1 + Batch 2 + Final P3 v2 held-out execution (`seeds 20–24`, frozen SHA `e512514e`) + OCMA Enhancement Tournament (`O-T1..O-T9` closed; `artifacts/release/v0_5_17_enhancement_tournament.md`) complete; `v0.5.17` Stage B (`main`/tag/PyPI) & W5 docs consolidation await owner `v0.5.17` release authorization.
 - `v0.5.18` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
 - `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.
 - `v0.5.20+` [A] Remaining incomplete replications (`caminos-cellrep`, `izhikevich2003` `LEDGER.md`, `hh-at01`, `pcl-fig2`) and prioritized OCMA `study-list` studies + W6 prospective agent utility benchmark (`Code` vs `Code+Docs` vs `Code+Docs+Skills`).
@@ -95,7 +94,7 @@ Pure JAX is retained for `v0.5.15` (custom C++/CUDA / `jax.ffi` rejected after f
 
 Unscheduled post-0.5.14 items (subject to Hamm's release-sequence authority): deduplicate pathways/stored-only params/dead shims (`ocma_jaxfne_0.5.10-0.5.15.md`), PCL Figs. 4–6, and the queued items below (`P-052` closed in `0.5.12`).
 
-- task-lee-mazzoni-p3 [A then H] (legacy `T-32`; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) lanes picked 2026-11-08 (O-87; `etudes/papers/{lee2025,mazzoni2015}/NOTES.md`): Lee 2025 Fig 6 and Mazzoni 2015 Fig 5 RWS proxy. `2026-12-07` (`8539adc0`): both promoted to `P2` in `dashboard/sources.json` with `SOURCE_P1.md`, `PORT_SPEC.md`, draft `PREREG_P3.md`, `CALIBRATION.md` B8/Stage-0 pilots, and unit tests (`4/4` each); exploratory mechanistic closure accepted by Hamm `2026-12-07` (Lee matched-edge motifs; Mazzoni 3-mode 97.5–98% transfer). Closes when: each has a signed P3 prereg. Blocked by: owner P3 signature.
+- task-lee-mazzoni-p3 [A then H] (legacy `T-32`) Lee 2025 & Mazzoni 2015: `P2` + `P6` + scoped `P3 v2` held-out execution (`seeds 20–24`, `p3_v2/score_p3_v2.json`, `artifacts/release/v0_5_17_p3_owner_review_packet.md`) complete (`mazzoni2015` surrogate-cable PASS, Dryad `BLOCKED`; `lee2025` Track 1+2 PASS, `173/512` & full MNIST `DEFERRED`). Closes when: each has an owner-signed P3 prereg. Blocked by: owner P3 signature.
 
 - task-mixfam [A] Expansion after the core (Hamm 2026-11-19, "start narrowed core, we will expand as we go"):
   mixed-family circuits through one factorization; two families in one tensor are refused since c6ee232e (2026-10-13;
@@ -104,7 +103,7 @@ Unscheduled post-0.5.14 items (subject to Hamm's release-sequence authority): de
 
 - task-awesome-jax [A then H] (legacy `T-54`; moved from 0.5.10, Hamm 2026-11-25, plan §10.8) awesome-jax PR after 0.5.10 and 7 replicated papers. Closes when: the PR is open with Hamm's go. Blocked by: none.
 
-- task-mejias2016-g6 [A then H] (legacy `T-D3`; moved from 0.5.10, Hamm 2026-11-23) Mejias 2016 G6 — re-tiered 2026-11-12 from "1 to 2 hours" to needs-a-signed-prereg. G6 is not a dashboard metric: `SOURCE_P1.md:70` defines it as the paper's full numerics unknown (time constants, weights, noise, delays, dt, seeds), and `PREREG_P3.md:1` is still "draft, UNSIGNED" with `(fill)` estimands at `:10` and `:26`. `2026-12-07` (`8539adc0`): multi-layer two-area `emitter="rate"` driver (`run_rate_pilot`) and B8 pilot added to `mejias2016_api.py` (`11/11` tests); exploratory mechanistic closure accepted by Hamm `2026-12-07` (poles and directional expression distinguishable; strongly damped). Missing: digitized figure targets, a verdict scorer, a signed P3, receipts. Closes when: a filled P3 is signed and G6 is scored under it; the inventory is in the lane's records. Blocked by: owner P3 signature.
+- task-mejias2016-g6 [A then H] (legacy `T-D3`) Mejias 2016: `P2` + `P6` + scoped `P3 v2` held-out execution (`seeds 20–24`, `p3_v2/score_p3_v2.json`, `local-two-area PASS; 30-area BLOCKED` on login-walled `core-nets.org`) complete. Closes when: a filled P3 is signed and G6 is scored under it. Blocked by: owner P3 signature.
 
 ## Pre-0.6.0 (unscheduled; carried from proposed 0.5.15)
 
@@ -154,4 +153,4 @@ and Lean proofs.
 
 ### Long-term quality and OCMA programme (planning; no new release authorization)
 
-The unified scope, evidence gates, thinning protocol and pre-0.6.0 roadmap live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`. `0.5.11–0.5.15` are published (`v0.5.15` receipt `artifacts/release/v0_5_15_release_receipt.json`); JaxFNE is in consumer-driven maintenance (`posture: maintenance_only`), with no automatic `v0.5.16` campaign. Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).
+The unified scope, evidence gates, thinning protocol and pre-0.6.0 roadmap live in `artifacts/programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`. `0.5.11–0.5.16` are published (`v0.5.16` receipt `artifacts/release/v0_5_16_release_receipt.json`); `v0.5.17+` adaptive replication proceeds under the approved roadmap. Dated cross-project scorecard: `artifacts/programme/design/plans/ocma/ocma_jaxfne_goal_match_2026-11-12.md` (JaxFNE 52/100, OCMA 55/100 provisional, not release scores).

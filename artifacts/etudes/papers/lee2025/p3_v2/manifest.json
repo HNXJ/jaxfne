@@ -1,0 +1,15 @@
+{
+  "git_sha": "eb04756c1b66575e7fe027271a666ff38f5336fc",
+  "backend": "cpu",
+  "dtype": "float32 (ReLU) + float64 (Stage-1 Hebbian)",
+  "seeds": [
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "seeds_consumed": true,
+  "consumed_note": "Held-out seeds 20-24 consumed; do not treat as fresh in future protocols.",
+  "regime": "lee2025_p3_v2_heldout"
+}

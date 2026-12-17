@@ -22,13 +22,15 @@ seed gives one trajectory. Rates floor at 0.0 (declared: the transfer
 functions are non-negative, but the noise term can push a quiet unit
 below zero).
 
-Transfer functions (all normalized to ``phi(0) = 1``, the paper's
-resting-rate scale):
+Transfer functions (first three normalized to ``phi(0) = 1``, the Mejias
+et al. 2016 resting-rate scale; ``relu`` has zero intercept ``phi(0) = 0``):
 
 - ``threshold_linear``: ``max(0, 1 + gain * x)``;
 - ``sigmoid``: ``2 / (1 + exp(-gain * x))``;
 - ``x_over_one_minus_exp``: ``gain * x / (1 - exp(-gain * x))`` with
-  ``phi(0) = 1`` by continuity (the Wilson/Brunel ``x/(1-e^-x)`` form).
+  ``phi(0) = 1`` by continuity (the Wilson/Brunel ``x/(1-e^-x)`` form);
+- ``relu``: ``max(0, gain * x)`` (zero-intercept threshold-linear, positive
+  1-homogeneous for Lee, Pennartz & Mejias 2025 rate microcircuits).
 
 Function-level only. Configuration, construct and simulate wiring live in
 :mod:`jaxfne._construct_rate` (population/edges/delays from the
@@ -50,6 +52,7 @@ RATE_TRANSFER_FUNCTIONS: tuple[str, ...] = (
     "threshold_linear",
     "sigmoid",
     "x_over_one_minus_exp",
+    "relu",
 )
 
 #: Per-``NeuronType`` parameter keys the rate emitter consumes (checked by
@@ -137,12 +140,14 @@ def check_rate_params(params: Mapping[str, Any] | None) -> dict[str, Any]:
 def rate_transfer(
     x: np.ndarray, transfer: str, gain: np.ndarray | float,
 ) -> np.ndarray:
-    """The rate transfer function ``phi`` with ``phi(0) = 1``.
+    """Evaluate a rate transfer function ``phi`` (unit-baseline ``phi(0) = 1`` or zero-intercept ``relu``).
 
     ``x`` is a float array; ``gain`` is a finite non-negative scalar or an
     array broadcastable onto ``x`` (checked here so direct kernel callers
     fail closed too). ``transfer`` names one of
-    :data:`RATE_TRANSFER_FUNCTIONS`.
+    :data:`RATE_TRANSFER_FUNCTIONS` (``"threshold_linear"``, ``"sigmoid"``,
+    ``"x_over_one_minus_exp"`` with ``phi(0) = 1``, or ``"relu"`` with
+    ``phi(0) = 0``).
     """
     arr = np.asarray(x, dtype=np.float64)
     if transfer not in RATE_TRANSFER_FUNCTIONS:
@@ -158,6 +163,8 @@ def rate_transfer(
     gx = g * arr
     if transfer == "threshold_linear":
         return np.maximum(0.0, 1.0 + gx)
+    if transfer == "relu":
+        return np.maximum(0.0, gx)
     if transfer == "sigmoid":
         return 2.0 / (1.0 + np.exp(-gx))
     # x_over_one_minus_exp: g*x / (1 - exp(-g*x)), phi(0) = 1 by continuity.
@@ -361,3 +368,154 @@ def simulate_rate_edge(
                 "caller-side overflow"
             )
     return {"rates": rates}
+
+
+def rate_hebbian_weight_update(
+    W: Any,
+    r_pre: Any,
+    r_post: Any,
+    *,
+    lr: float,
+    r_pre_neg: Any = None,
+    decay: float = 0.0,
+    nonneg: bool = True,
+    mask: Any = None,
+) -> np.ndarray:
+    """Apply one local Hebbian (or opponent pPE/nPE) weight update to ``W``.
+
+    Matches Lee, Pennartz & Mejias (2025) ``CoCoPC.learn()`` when
+    ``r_pre_neg`` is provided:
+    ``dW = lr * (r_post @ r_pre^T - r_post @ r_pre_neg^T) / (2 * B) - decay * max(0, W)``.
+    When ``r_pre_neg is None``, applies ``dW = lr * (r_post @ r_pre^T) / B - decay * W``.
+    """
+    w_arr = np.asarray(W, dtype=np.float64)
+    if w_arr.ndim != 2:
+        raise ValueError(f"rate_hebbian_weight_update needs 2D W; got {w_arr.shape}")
+    lr_f = float(lr)
+    decay_f = float(decay)
+    if not math.isfinite(lr_f) or lr_f < 0.0:
+        raise ValueError(f"rate_hebbian_weight_update needs finite lr >= 0; got {lr!r}")
+    if not math.isfinite(decay_f) or decay_f < 0.0:
+        raise ValueError(f"rate_hebbian_weight_update needs finite decay >= 0; got {decay!r}")
+
+    pre = np.asarray(r_pre, dtype=np.float64)
+    post = np.asarray(r_post, dtype=np.float64)
+    if pre.ndim == 1:
+        pre = pre[:, None]
+    if post.ndim == 1:
+        post = post[:, None]
+    if pre.ndim != 2 or post.ndim != 2:
+        raise ValueError(f"rate_hebbian_weight_update needs 1D/2D rates; got {pre.shape}, {post.shape}")
+    if post.shape[0] != w_arr.shape[0] or pre.shape[0] != w_arr.shape[1] or pre.shape[1] != post.shape[1]:
+        raise ValueError(
+            f"rate_hebbian_weight_update shape mismatch: W={w_arr.shape}, r_pre={pre.shape}, r_post={post.shape}"
+        )
+    if not (bool(np.isfinite(w_arr).all()) and bool(np.isfinite(pre).all()) and bool(np.isfinite(post).all())):
+        raise ValueError("rate_hebbian_weight_update inputs must be finite")
+
+    batch = max(1, int(pre.shape[1]))
+    if r_pre_neg is None:
+        delta = lr_f * (post @ pre.T) / float(batch) - decay_f * w_arr
+    else:
+        pre_neg = np.asarray(r_pre_neg, dtype=np.float64)
+        if pre_neg.ndim == 1:
+            pre_neg = pre_neg[:, None]
+        if pre_neg.shape != pre.shape or not bool(np.isfinite(pre_neg).all()):
+            raise ValueError(f"rate_hebbian_weight_update r_pre_neg mismatch: {pre_neg.shape} vs {pre.shape}")
+        delta = lr_f * ((post @ pre.T) - (post @ pre_neg.T)) / float(2 * batch) - decay_f * np.maximum(0.0, w_arr)
+
+    if mask is not None:
+        m_arr = np.asarray(mask, dtype=np.float64)
+        if m_arr.shape != w_arr.shape:
+            raise ValueError(f"rate_hebbian_weight_update mask shape {m_arr.shape} != {w_arr.shape}")
+        delta = delta * m_arr
+
+    w_new = w_arr + delta
+    if nonneg:
+        w_new = np.maximum(0.0, w_new)
+    return w_new
+
+
+def check_relu_fixed_point_and_stability(
+    W: Any,
+    u: Any,
+    r_sim: Any,
+    *,
+    tau_ms: float = 20.0,
+    dt_ms: float = 0.5,
+    delay_steps: int = 1,
+    tol: float = 1e-4,
+) -> dict[str, Any]:
+    """Verify Layer-1 ReLU KKT active-set consistency and Layer-2 dynamical stability.
+
+    Layer 1 checks ``r >= 0``, ``r = max(W r + u, 0)``, active equality
+    ``(W r + u)_S == r_S``, and inactive clamping ``(W r + u)_I <= tol``.
+    Layer 2 checks continuous Jacobian ``(W_SS - I) / tau``, discrete Euler
+    step ``I + (dt / tau) * (W_SS - I)``, and delayed companion spectral radius
+    matching :func:`simulate_rate_edge` for ``delay_steps >= 1``.
+    """
+    w_arr = np.asarray(W, dtype=np.float64)
+    u_arr = np.asarray(u, dtype=np.float64).ravel()
+    r_arr = np.asarray(r_sim, dtype=np.float64).ravel()
+    n = r_arr.shape[0]
+    if w_arr.shape != (n, n) or u_arr.shape != (n,):
+        raise ValueError(f"shape mismatch: W={w_arr.shape}, u={u_arr.shape}, r={r_arr.shape}")
+    tau_f = float(tau_ms)
+    dt_f = float(dt_ms)
+    d_steps = int(delay_steps)
+    tol_f = float(tol)
+    if tau_f <= 0.0 or dt_f <= 0.0 or d_steps < 1 or tol_f <= 0.0:
+        raise ValueError("tau_ms, dt_ms, tol must be > 0 and delay_steps >= 1")
+
+    a = w_arr @ r_arr + u_arr
+    kkt_residual = float(np.max(np.abs(r_arr - np.maximum(a, 0.0)))) if n else 0.0
+    active = r_arr > tol_f
+    inactive = ~active
+    active_residual = float(np.max(np.abs(r_arr[active] - a[active]))) if bool(active.any()) else 0.0
+    inactive_max_input = float(np.max(a[inactive])) if bool(inactive.any()) else None
+    nonneg_ok = bool(np.min(r_arr) >= -tol_f) if n else True
+    active_set_consistent = bool(
+        nonneg_ok
+        and kkt_residual <= tol_f
+        and active_residual <= tol_f
+        and (not bool(inactive.any()) or inactive_max_input <= tol_f)
+    )
+
+    k = int(np.sum(active))
+    if k == 0:
+        cont_max_real = None
+        disc_rho = 0.0
+        delayed_rho = 0.0
+    else:
+        w_ss = w_arr[np.ix_(active, active)]
+        eye_k = np.eye(k, dtype=np.float64)
+        alpha = dt_f / tau_f
+        j_cont = (w_ss - eye_k) / tau_f
+        cont_max_real = float(np.max(np.real(np.linalg.eigvals(j_cont))))
+        m_disc = (1.0 - alpha) * eye_k + alpha * w_ss
+        disc_rho = float(np.max(np.abs(np.linalg.eigvals(m_disc))))
+        if d_steps == 1:
+            delayed_rho = disc_rho
+        else:
+            comp = np.zeros((k * d_steps, k * d_steps), dtype=np.float64)
+            comp[:k, :k] = (1.0 - alpha) * eye_k
+            comp[:k, (d_steps - 1) * k :] = alpha * w_ss
+            for b in range(1, d_steps):
+                comp[b * k : (b + 1) * k, (b - 1) * k : b * k] = eye_k
+            delayed_rho = float(np.max(np.abs(np.linalg.eigvals(comp))))
+
+    dynamically_stable = bool(
+        (cont_max_real is None or cont_max_real < 0.0) and disc_rho < 1.0 and delayed_rho < 1.0
+    )
+    return {
+        "active_indices": [int(i) for i in np.flatnonzero(active)],
+        "kkt_residual": kkt_residual,
+        "active_residual": active_residual,
+        "inactive_max_input": inactive_max_input,
+        "nonneg_ok": nonneg_ok,
+        "active_set_consistent": active_set_consistent,
+        "continuous_max_real_eig": cont_max_real,
+        "discrete_spectral_radius": disc_rho,
+        "delayed_spectral_radius": delayed_rho,
+        "dynamically_stable": dynamically_stable,
+    }

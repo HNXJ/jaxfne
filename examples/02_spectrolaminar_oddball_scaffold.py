@@ -387,9 +387,9 @@ def main():
     hashes_file.write_text(json.dumps(asset_hashes, indent=2, sort_keys=True))
 
     # === 11. Print summary ===
-    print(f"\n=== Phase F: Spectrolaminar Oddball Scaffold ===")
+    print("\n=== Phase F: Spectrolaminar Oddball Scaffold ===")
     print(f"\nOutputs written to: {outdir.resolve()}")
-    print(f"\nFiles generated:")
+    print("\nFiles generated:")
     for filename in sorted(outputs.keys()) + ["asset_hashes.json"]:
         filepath = outdir / filename
         if filepath.exists():
@@ -407,23 +407,23 @@ def main():
             size = source_data_path.stat().st_size
             print(f"  figures/source_data.json{'':<14} {size:8} bytes")
 
-    print(f"\nStatus fields (frozen):")
+    print("\nStatus fields (frozen):")
     for key, value in sorted(status_fields.items()):
         print(f"  {key:40} = {value}")
 
-    print(f"\nObjective evaluation:")
+    print("\nObjective evaluation:")
     print(f"  Acceptance decision: {objective_report.get('acceptance_decision')}")
     print(f"  Losses: {len(objective_report.get('losses', []))}")
     print(f"  Regularizers: {len(objective_report.get('regularizers', []))}")
     print(f"  Gates: {len(objective_report.get('gates', []))}")
 
-    print(f"\nValidation assertions:")
+    print("\nValidation assertions:")
     for key, value in sorted(validation_report["assertions"].items()):
         status = "PASS" if value else "FAIL"
         print(f"  {status} {key}")
 
-    print(f"\nAll outputs are JSON-strict (no NaN/Inf).")
-    print(f"Manifest-first architecture: JSON evidence over visualization.")
+    print("\nAll outputs are JSON-strict (no NaN/Inf).")
+    print("Manifest-first architecture: JSON evidence over visualization.")
 
 
 if __name__ == "__main__":

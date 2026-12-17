@@ -75,6 +75,14 @@ the tensor route is the only lif path.
   (gitignored).
 - Scale decision (P2): the 30-area network is rows 11-12 of this spec only;
   no 30-area run precedes the P3 protocol decision.
+- Upstream code recovery (`v0.5.17` Batch 2): exact local and two-area
+  parameters (`dt=0.2 ms`, `tau=[6, 15, 30, 75] ms`, `sigma=[0.3, 0.3, 0.45, 0.45]`,
+  `J=[[1.5, -3.25], [3.5, -2.5]]`, `J2e=1.0`, `J5i=0.75`, `Gw=1.0`, `s=0.05`,
+  `Iext=8.0`, `eta=0.2`) recovered from `OpenSourceBrain/MejiasEtAl2016`
+  (`Matlab/fig{2,3,5}/parameters.m`, `trial.m`, `trialstat.m`) via
+  `build_mejias_original_rate_spec` (verified with `w_scale = 2*sqrt(2)` against
+  realized `rate_edge_arrays(model)["weight"]`). The 30-area `core-nets.org`
+  SLN/FLN matrix (`MEJ-P3-PRESERVED`) remains unrecovered.
 
 ## Status counts
 

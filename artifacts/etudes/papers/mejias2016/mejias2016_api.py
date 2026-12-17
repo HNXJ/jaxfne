@@ -354,10 +354,127 @@ def build_rate_spec(*, two_area: bool = False, sigma: float = 0.3, seed: int = 0
     )
 
 
+def build_mejias_original_rate_spec(
+    *,
+    two_area: bool = True,
+    s: float = 0.05,
+    gw: float = 1.0,
+    i_e: float = 8.0,
+    coupled_interlaminar: bool = True,
+    seed: int = 0,
+):
+    """Build the exact ``OpenSourceBrain/MejiasEtAl2016`` (Fig. 2/3/5) rate network.
+
+    Provenance: ``Matlab/fig{2,3,5}/parameters.m``, ``trial.m``, ``trialstat.m``.
+    ``AreaConnection`` bridge scaling scales ``PlasticParams.w_mech`` by ``1/(2*sqrt(2))``
+    for ``n_neurons=2`` per layer, so each target weight ``w`` is passed as
+    ``w_mech = 2 * sqrt(2) * w`` so the realized ``rate_edge_arrays(model)["weight"]``
+    matches Mejias's exact ``J`` and ``W``.
+    """
+    del seed  # wiring uses RuntimeConfiguration seed at construct time
+    import math
+    w_scale = 2.0 * math.sqrt(2.0)
+    area_names = ("V1", "V4") if two_area else ("V1",)
+    local_j = {
+        ("E", "E"): 1.5,
+        ("E", "PV"): 3.5,
+        ("PV", "E"): 3.25,
+        ("PV", "PV"): 2.5,
+    }
+    rules = []
+    for area in area_names:
+        for lay in _LAYERS:
+            for (src, tgt), w in local_j.items():
+                rules.append(nt.AreaConnection(
+                    source_area=area, source_layer=lay, source_neuron_type=src,
+                    target_area=area, target_layer=lay, target_neuron_type=tgt,
+                    mechanism=("AMPA" if src == "E" else "GABA_A"),
+                    static=nt.StaticParams(dT_ms=2.0),
+                    plastic=nt.PlasticParams(w_mech=w_scale * float(w)),
+                    delay_ms=0.2,
+                    probability=1.0,
+                    allow_self=(True if src == tgt else None),
+                ))
+        if coupled_interlaminar:
+            rules.append(nt.AreaConnection(
+                source_area=area, source_layer="L23", source_neuron_type="E",
+                target_area=area, target_layer="L56", target_neuron_type="E",
+                mechanism="AMPA",
+                static=nt.StaticParams(dT_ms=2.0),
+                plastic=nt.PlasticParams(w_mech=w_scale * 1.0),
+                delay_ms=0.2,
+                probability=1.0,
+            ))
+            rules.append(nt.AreaConnection(
+                source_area=area, source_layer="L56", source_neuron_type="E",
+                target_area=area, target_layer="L23", target_neuron_type="PV",
+                mechanism="AMPA",
+                static=nt.StaticParams(dT_ms=2.0),
+                plastic=nt.PlasticParams(w_mech=w_scale * 0.75),
+                delay_ms=0.2,
+                probability=1.0,
+            ))
+    if two_area:
+        rules.append(nt.AreaConnection(
+            source_area="V1", source_layer="L23", source_neuron_type="E",
+            target_area="V4", target_layer="L23", target_neuron_type="E",
+            mechanism="AMPA",
+            static=nt.StaticParams(dT_ms=2.0),
+            plastic=nt.PlasticParams(w_mech=w_scale * float(gw) * 1.0),
+            delay_ms=0.2,
+            probability=1.0,
+        ))
+        fb_targets = (
+            ("L23", "E", 2.0 * float(s)),
+            ("L56", "E", 1.0 - float(s)),
+            ("L23", "PV", 0.5),
+            ("L56", "PV", 0.5),
+        )
+        for tgt_layer, tgt_type, w in fb_targets:
+            if w == 0.0:
+                continue
+            rules.append(nt.AreaConnection(
+                source_area="V4", source_layer="L56", source_neuron_type="E",
+                target_area="V1", target_layer=tgt_layer, target_neuron_type=tgt_type,
+                mechanism="AMPA",
+                static=nt.StaticParams(dT_ms=2.0),
+                plastic=nt.PlasticParams(w_mech=w_scale * float(gw) * float(w)),
+                delay_ms=0.2,
+                probability=1.0,
+            ))
+
+    def _orig_types(lay: str):
+        tau_e, tau_i = (6.0, 15.0) if lay == "L23" else (30.0, 75.0)
+        sig = 0.3 if lay == "L23" else 0.45
+        return [
+            nt.NeuronType.make(
+                "E", fraction=0.5, emitter="rate",
+                emitter_params={"tau_ms": tau_e, "transfer": "x_over_one_minus_exp",
+                                "gain": 1.0, "sigma": sig, "r0": 1.0},
+                drive=float(i_e),
+            ),
+            nt.NeuronType.make(
+                "PV", fraction=0.5, emitter="rate",
+                emitter_params={"tau_ms": tau_i, "transfer": "x_over_one_minus_exp",
+                                "gain": 1.0, "sigma": sig, "r0": 1.0},
+                drive=0.0,
+            ),
+        ]
+
+    return nt.NeuronalTensor(
+        name=("mejias2016-orig-pair" if two_area else "mejias2016-orig-local"),
+        areas=[nt.Area(name=area, layers=[
+            nt.Layer(name=lay, n_neurons=2, neuron_types=_orig_types(lay))
+            for lay in _LAYERS
+        ]) for area in area_names],
+        area_connections=rules,
+    )
+
+
 def run_rate_pilot(
     seed: int = 0,
     tag: str = "rate_b8",
-    out_dir: str | Path = "/home/hamm/.cache/claude-tmp/track2_pilots/mejias2016",
+    out_dir: str | Path | None = None,
     *,
     T_s: float = 2.0,
     dt_ms: float = DT_MS,
@@ -366,6 +483,7 @@ def run_rate_pilot(
 ) -> dict:
     """Run an unscored B8 seed-0 multi-layer rate-route pilot and write ``manifest.json``."""
     import os
+    import tempfile
     import time
 
     import jax
@@ -373,6 +491,8 @@ def run_rate_pilot(
 
     from jaxfne.analysis import directionality_index, granger_spectral, rate_welch_psd
 
+    if out_dir is None:
+        out_dir = Path(tempfile.gettempdir()) / "jaxfne_mejias2016_pilot"
     lane_kit.refuse_scored_dir(out_dir, signed)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -718,4 +838,62 @@ def generation_vs_expression_demo(sys_dict: dict, *, freqs_hz: "np.ndarray | Non
         "perp_gamma_residue_norm": float(d_perp["modes"][g_idx]["residue_norm"]),
         "std_peak_psd": _obs_gamma_peak(np.real(c_std)),
         "perp_peak_psd": _obs_gamma_peak(c_perp),
+    }
+
+
+FREQS_ALPHA_HZ: tuple[float, ...] = (6.0, 9.0, 12.0, 15.0, 18.0)
+FREQS_GAMMA_HZ: tuple[float, ...] = (30.0, 40.0, 50.0, 60.0, 70.0)
+DAI_DENOM_EPS: float = 1e-12
+
+
+def var_companion_spectral_radius(x, y, order: int) -> float:
+    """Return max eigenvalue magnitude of the bivariate ``VAR(order)`` companion matrix."""
+    import numpy as np
+
+    xa = np.asarray(x, dtype=float).ravel()
+    ya = np.asarray(y, dtype=float).ravel()
+    n = xa.size
+    if ya.size != n or n - int(order) < 3 * int(order) or int(order) < 1:
+        raise ValueError(f"Invalid VAR inputs: len={n}, len_y={ya.size}, order={order}")
+    p = int(order)
+    cols = []
+    for k in range(1, p + 1):
+        cols.append(xa[p - k : n - k])
+        cols.append(ya[p - k : n - k])
+    Z = np.column_stack(cols)
+    Y = np.column_stack([xa[p:], ya[p:]])
+    coef, _, _, _ = np.linalg.lstsq(Z, Y, rcond=None)
+    comp = np.zeros((2 * p, 2 * p), dtype=float)
+    for k in range(p):
+        A_k = np.array(
+            [
+                [coef[2 * k, 0], coef[2 * k + 1, 0]],
+                [coef[2 * k, 1], coef[2 * k + 1, 1]],
+            ],
+            dtype=float,
+        )
+        comp[:2, 2 * k : 2 * (k + 1)] = A_k
+    if p > 1:
+        comp[2:, : 2 * (p - 1)] = np.eye(2 * (p - 1), dtype=float)
+    return float(np.max(np.abs(np.linalg.eigvals(comp))))
+
+
+def safe_band_dai(gc_xy, gc_yx, *, denom_eps: float = DAI_DENOM_EPS) -> dict[str, float | int | None]:
+    """Compute band-averaged DAI excluding near-zero denominator bins (< ``denom_eps``)."""
+    import numpy as np
+
+    a = np.asarray(gc_xy, dtype=float).ravel()
+    b = np.asarray(gc_yx, dtype=float).ravel()
+    if a.shape != b.shape or a.size == 0:
+        raise ValueError(f"safe_band_dai shape mismatch: {a.shape} vs {b.shape}")
+    denom = a + b
+    valid = denom >= float(denom_eps)
+    n_valid = int(np.sum(valid))
+    mean_dai = float(np.mean((a[valid] - b[valid]) / denom[valid])) if n_valid > 0 else None
+    return {
+        "mean_dai": mean_dai,
+        "n_valid_bins": n_valid,
+        "n_total_bins": int(a.size),
+        "n_near_zero_denom": int(a.size - n_valid),
+        "min_denom": float(np.min(denom)),
     }

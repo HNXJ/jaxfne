@@ -355,3 +355,13 @@ def test_host_only_call_fields_compile_once():
         assert len(model._compiled_cache) == 1
         np.testing.assert_array_equal(np.asarray(out.V_m), ref_v)
         np.testing.assert_array_equal(np.asarray(out.spikes), ref_s)
+
+
+def test_simulate_lif_records_warmup_and_keys_drive_cache():
+    """O-T3: simulate_lif records _warmup_times on cache miss and keys drive_2d."""
+    model = L._lif_model()
+    rt = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True)
+    _sim(model, 20.0, 0.5, runtime=rt, poisson_drive=DRIVE)
+    assert len(getattr(model, "_warmup_times", [])) == 1
+    _sim(model, 20.0, 0.5, runtime=rt, poisson_drive=DRIVE)
+    assert len(model._warmup_times) == 1

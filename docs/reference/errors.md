@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2892 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2900 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1287,8 +1287,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `ext_targets must hold at least one cell index` |
 | `ValueError` | `ext_targets must index cells in [0, {...}); got min {...}, max {...}` |
 | `ValueError` | `ext_targets must hold unique cell indices; got {...}` |
-| `ValueError` | `{...} must be a number; got {...}` |
-| `ValueError` | `{...} must be a finite float >= 0; got {...}` |
 | `ValueError` | `ext_receptor must index receptors in [0, {...}); got {...}` |
 | `ValueError` | `ext_delay_steps must be an integer >= {...}; got {...}` |
 | `ValueError` | `key must be a JAX PRNG key; got {...}` |
@@ -1863,6 +1861,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_rate_edge needs finite drive and r0` |
 | `ValueError` | `simulate_rate_edge needs one transfer per neuron from {...}` |
 | `ValueError` | `simulate_rate_edge went non-finite at step {...}: drive, gain and sigma stay finite on the tensor ro` |
+| `ValueError` | `rate_hebbian_weight_update needs 2D W; got {...}` |
+| `ValueError` | `rate_hebbian_weight_update needs finite lr >= 0; got {...}` |
+| `ValueError` | `rate_hebbian_weight_update needs finite decay >= 0; got {...}` |
+| `ValueError` | `rate_hebbian_weight_update needs 1D/2D rates; got {...}, {...}` |
+| `ValueError` | `rate_hebbian_weight_update shape mismatch: W={...}, r_pre={...}, r_post={...}` |
+| `ValueError` | `rate_hebbian_weight_update inputs must be finite` |
+| `ValueError` | `rate_hebbian_weight_update r_pre_neg mismatch: {...} vs {...}` |
+| `ValueError` | `rate_hebbian_weight_update mask shape {...} != {...}` |
+| `ValueError` | `shape mismatch: W={...}, u={...}, r={...}` |
+| `ValueError` | `tau_ms, dt_ms, tol must be > 0 and delay_steps >= 1` |
 
 **`jaxfne/experiment_a/canonical.py`**
 

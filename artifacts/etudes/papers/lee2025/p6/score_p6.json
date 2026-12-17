@@ -1,0 +1,303 @@
+{
+  "paper": "lee2025",
+  "stage": "P6",
+  "git_sha": "e512514e4a99bffea421289cddeaa90f25ae836e",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    0
+  ],
+  "tau_ms": 20.0,
+  "dt_ms": 0.5,
+  "duration_s": 1.0,
+  "universal_motif_index": 0,
+  "elapsed_s": 95.44,
+  "max_kkt_err": 9.536743172944284e-08,
+  "unstable_negative_control": {
+    "active_indices": [
+      0
+    ],
+    "kkt_residual": 0.0,
+    "active_residual": 0.0,
+    "inactive_max_input": null,
+    "nonneg_ok": true,
+    "active_set_consistent": true,
+    "continuous_max_real_eig": 0.025,
+    "discrete_spectral_radius": 1.0125,
+    "delayed_spectral_radius": 1.0125,
+    "dynamically_stable": false,
+    "delay_steps": 1,
+    "initial_perturbation": 0.0009999999999998899,
+    "final_deviation": 248.33154282245866,
+    "max_deviation": 248.33154282245866,
+    "trajectory_converged": false,
+    "trajectory_diverged_or_oscillated": true
+  },
+  "unstable_delay_negative_control": {
+    "active_indices": [
+      0
+    ],
+    "kkt_residual": 0.0,
+    "active_residual": 0.0,
+    "inactive_max_input": null,
+    "nonneg_ok": true,
+    "active_set_consistent": true,
+    "continuous_max_real_eig": -0.7,
+    "discrete_spectral_radius": 0.30000000000000004,
+    "delayed_spectral_radius": 1.0453454284915429,
+    "dynamically_stable": false,
+    "delay_steps": 10,
+    "initial_perturbation": 0.0009999999999998899,
+    "final_deviation": 0.8344460298528669,
+    "max_deviation": 1.4792821894931771,
+    "trajectory_converged": false,
+    "trajectory_diverged_or_oscillated": true
+  },
+  "cocopc_exact_stage0": {
+    "n_total_circuits": 512,
+    "n_input_patterns": 64,
+    "n_ppe_feasible": 430,
+    "n_npe_feasible": 83,
+    "n_universal": 78,
+    "published_claim": 173,
+    "sensitivity_range": [
+      135,
+      215
+    ],
+    "input_str": 1.0,
+    "offset_str": 0.5,
+    "thresholds": [
+      [
+        0.0,
+        0.1
+      ],
+      0.4
+    ]
+  },
+  "stage1_hebbian_pc": {
+    "seed": 0,
+    "n_epochs": 80,
+    "lr": 0.02,
+    "alpha": 0.0001,
+    "n_train": 12,
+    "n_test": 8,
+    "unseen_test_sha256": "626d523c2da19dded370d45ee19bb24f8cbaf514982e6603f466891adbef9edd",
+    "mse_initial": 0.0429744354193348,
+    "mse_final": 0.037312653453508676,
+    "mse_reduction_ratio": 1.0966869140616837,
+    "null_lr0_mse_final": 0.04092029877138145,
+    "unseen_mse_hebbian": 0.037312653453508676,
+    "unseen_mse_null_lr0": 0.04092029877138145,
+    "unseen_mse_shuffled": 0.04047496313477507,
+    "beats_null_lr0": true,
+    "beats_null_lr0_unseen": true,
+    "beats_shuffled_unseen": true,
+    "shuffled_same_class_collisions": 0,
+    "shuffled_fixed_points": 0,
+    "shuffled_pair_mean_cosine": 0.0,
+    "ablations": {
+      "Control": {
+        "recon_mse": 0.037312653453508676,
+        "mean_ppe": 0.06302005121339584,
+        "mean_npe": 0.09563107850298291,
+        "delta_mse_vs_control": 0.0
+      },
+      "PV_off": {
+        "recon_mse": 0.0385241553749153,
+        "mean_ppe": 0.6967363685220803,
+        "mean_npe": 0.7280645346331949,
+        "delta_mse_vs_control": 0.0012115019214066214
+      },
+      "SST_off": {
+        "recon_mse": 0.04756748227661378,
+        "mean_ppe": 0.07871088506098538,
+        "mean_npe": 0.07316499214085603,
+        "delta_mse_vs_control": 0.010254828823105105
+      },
+      "VIP_off": {
+        "recon_mse": 0.04958736882629857,
+        "mean_ppe": 0.0040865336188920425,
+        "mean_npe": 0.000657406732275442,
+        "delta_mse_vs_control": 0.012274715372789895
+      }
+    },
+    "ablations_unseen": {
+      "Control": {
+        "recon_mse": 0.037312653453508676,
+        "mean_ppe": 0.06302005121339584,
+        "mean_npe": 0.09563107850298291,
+        "delta_mse_vs_control": 0.0
+      },
+      "PV_off": {
+        "recon_mse": 0.0385241553749153,
+        "mean_ppe": 0.6967363685220803,
+        "mean_npe": 0.7280645346331949,
+        "delta_mse_vs_control": 0.0012115019214066214
+      },
+      "SST_off": {
+        "recon_mse": 0.04756748227661378,
+        "mean_ppe": 0.07871088506098538,
+        "mean_npe": 0.07316499214085603,
+        "delta_mse_vs_control": 0.010254828823105105
+      },
+      "VIP_off": {
+        "recon_mse": 0.04958736882629857,
+        "mean_ppe": 0.0040865336188920425,
+        "mean_npe": 0.000657406732275442,
+        "delta_mse_vs_control": 0.012274715372789895
+      }
+    }
+  },
+  "cw_counts": {
+    "universal": 135,
+    "threshold_gated": 76,
+    "band_limited": 4,
+    "infeasible": 297,
+    "total": 512
+  },
+  "key_edge_deltas": {
+    "VIP->VIP": 59,
+    "SST->VIP": 35,
+    "PV->VIP": 25,
+    "PV->SST": -63,
+    "SST->PV": -67
+  },
+  "contrast_rows": [
+    {
+      "contrast": "eq_1_1",
+      "finite": true,
+      "r_end": [
+        0.800000011920929,
+        0.4000000059604645,
+        0.0,
+        1.399999976158142
+      ],
+      "r_kkt": [
+        0.8,
+        0.4,
+        0.0,
+        1.4
+      ],
+      "max_abs_err": 2.3841857821338408e-08,
+      "stability": {
+        "active_indices": [
+          0,
+          1,
+          3
+        ],
+        "kkt_residual": 2.9802322387695312e-08,
+        "active_residual": 2.9802322387695312e-08,
+        "inactive_max_input": -0.29999998211860657,
+        "nonneg_ok": true,
+        "active_set_consistent": true,
+        "continuous_max_real_eig": -0.05,
+        "discrete_spectral_radius": 0.9750801249128196,
+        "delayed_spectral_radius": 0.9750801249128196,
+        "dynamically_stable": true,
+        "delay_steps": 1,
+        "initial_perturbation": 0.0010000000000000009,
+        "final_deviation": 2.3841872920371543e-08,
+        "max_deviation": 0.0009875007450579343,
+        "trajectory_converged": true,
+        "trajectory_diverged_or_oscillated": false
+      }
+    },
+    {
+      "contrast": "td_1_2",
+      "finite": true,
+      "r_end": [
+        0.800000011920929,
+        0.4000000059604645,
+        0.0,
+        2.4000000953674316
+      ],
+      "r_kkt": [
+        0.8,
+        0.4,
+        0.0,
+        2.4
+      ],
+      "max_abs_err": 9.536743172944284e-08,
+      "stability": {
+        "active_indices": [
+          0,
+          1,
+          3
+        ],
+        "kkt_residual": 8.940696716308594e-08,
+        "active_residual": 8.940696716308594e-08,
+        "inactive_max_input": -0.8000000417232513,
+        "nonneg_ok": true,
+        "active_set_consistent": true,
+        "continuous_max_real_eig": -0.05,
+        "discrete_spectral_radius": 0.9750801249128196,
+        "delayed_spectral_radius": 0.9750801249128196,
+        "dynamically_stable": true,
+        "delay_steps": 1,
+        "initial_perturbation": 0.0010000000000000009,
+        "final_deviation": 9.536742018312339e-08,
+        "max_deviation": 0.0009874999999999745,
+        "trajectory_converged": true,
+        "trajectory_diverged_or_oscillated": false
+      }
+    },
+    {
+      "contrast": "bu_2_1",
+      "finite": true,
+      "r_end": [
+        1.600000023841858,
+        0.800000011920929,
+        9.69311133350763e-23,
+        1.7999999523162842
+      ],
+      "r_kkt": [
+        1.6,
+        0.8,
+        0.0,
+        1.8
+      ],
+      "max_abs_err": 4.768371586472142e-08,
+      "stability": {
+        "active_indices": [
+          0,
+          1,
+          3
+        ],
+        "kkt_residual": 5.960464477539063e-08,
+        "active_residual": 5.960464477539063e-08,
+        "inactive_max_input": -0.09999996423721313,
+        "nonneg_ok": true,
+        "active_set_consistent": true,
+        "continuous_max_real_eig": -0.05,
+        "discrete_spectral_radius": 0.9750801249128196,
+        "delayed_spectral_radius": 0.9750801249128196,
+        "dynamically_stable": true,
+        "delay_steps": 1,
+        "initial_perturbation": 0.0010000000000000009,
+        "final_deviation": 4.768373074170995e-08,
+        "max_deviation": 0.0009875014901159496,
+        "trajectory_converged": true,
+        "trajectory_diverged_or_oscillated": false
+      }
+    }
+  ],
+  "criteria": {
+    "LEE-P6-API-RELU": {
+      "pass": true
+    },
+    "LEE-P6-RELU-STABILITY": {
+      "pass": true
+    },
+    "LEE-P6-STAGE0-CW": {
+      "pass": true
+    },
+    "LEE-P6-STAGE1-HEBBIAN": {
+      "pass": true
+    },
+    "LEE-P3-PRESERVED": {
+      "pass": false,
+      "note": "Unsigned P3_v2_draft.md; Fig. 7 stimulus amplitudes (173 vs [135, 215]) & full MNIST Stage-1 scale remain open"
+    }
+  },
+  "verdict": "in progress"
+}

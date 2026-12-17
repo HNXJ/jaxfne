@@ -156,7 +156,12 @@ def run_exhaustive_motif_search(
     }
 
 
-def build_microcircuit_spec(w_mat: np.ndarray | None = None):
+def build_microcircuit_spec(
+    w_mat: np.ndarray | None = None,
+    *,
+    transfer: str = "threshold_linear",
+    drives: dict[str, float] | None = None,
+):
     """Build a 4-cell-type (E, PV, SST, VIP) rate microcircuit via ``NeuronalTensor``."""
     if w_mat is None:
         w_mat = enumerate_connectivity_matrices()[0]
@@ -175,7 +180,8 @@ def build_microcircuit_spec(w_mat: np.ndarray | None = None):
                 delay_ms=0.5,
                 probability=1.0,
             ))
-    rate_p = {"tau_ms": TAU_MS, "transfer": "threshold_linear", "gain": 1.0, "sigma": 0.0, "r0": 0.0}
+    rate_p = {"tau_ms": TAU_MS, "transfer": str(transfer), "gain": 1.0, "sigma": 0.0, "r0": 0.0}
+    drive_map = drives or {}
     return nt.NeuronalTensor(
         name="lee2025-microcircuit",
         areas=[nt.Area(name="A1", layers=[nt.Layer(
@@ -183,7 +189,7 @@ def build_microcircuit_spec(w_mat: np.ndarray | None = None):
             n_neurons=4,
             neuron_types=[
                 nt.NeuronType.make(ct, fraction=0.25, emitter="rate",
-                                   emitter_params=dict(rate_p), drive=0.0)
+                                   emitter_params=dict(rate_p), drive=float(drive_map.get(ct, 0.0)))
                 for ct in CELL_TYPES
             ],
         )])],
@@ -194,15 +200,18 @@ def build_microcircuit_spec(w_mat: np.ndarray | None = None):
 def run_stage0_pilot(
     seed: int = 0,
     tag: str = "stage0_b8",
-    out_dir: str | Path = "/home/hamm/.cache/claude-tmp/track2_pilots/lee2025",
+    out_dir: str | Path | None = None,
     *,
     signed: bool = False,
 ) -> dict:
     """Run the Stage-0 motif search + ``emitter="rate"`` wiring smoke and write ``manifest.json``."""
+    import tempfile
     import time
 
     import jax
 
+    if out_dir is None:
+        out_dir = Path(tempfile.gettempdir()) / "jaxfne_lee2025_pilot"
     lane_kit.refuse_scored_dir(out_dir, signed)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -493,3 +502,345 @@ def matched_edge_transitions(cw_result: dict) -> dict[str, dict]:
             "net_feasible_delta": gain_f - lose_f,
         }
     return out
+
+
+def run_cocopc_exact_stage0_search(
+    *,
+    input_str: float = 1.0,
+    offset_str: float = 0.5,
+    low_thresh: float = 0.1,
+    high_thresh: float = 0.4,
+    t_s: float = 1.0,
+    dt_ms: float = 1.0,
+) -> dict[str, object]:
+    """Run CoCoPC ``combinatorial_search.py`` Stage-0 protocol across all 512 circuits x 64 inputs.
+
+    Uses ``E->E = +1``, ``tau = 20 ms``, ReLU, and vectorized Euler integration
+    over ``(BU, TD)`` contrasts ``(offset, offset)``, ``(input, offset)`` (BU>TD),
+    and ``(offset, input)`` (BU<TD) with thresholds ``[(0.0, low_thresh), high_thresh]``.
+    """
+    W_all = enumerate_connectivity_matrices()  # [512, 4, 4]
+    inp_bits = ((np.arange(64)[:, None] >> np.arange(6)) & 1).astype(np.float64)
+    # Build (BU, TD) masks [64, 2, 4]: BU->E=1, TD->VIP=1 fixed + 6 variable bits
+    bu_mask = np.zeros((64, 4), dtype=np.float64)
+    td_mask = np.zeros((64, 4), dtype=np.float64)
+    bu_mask[:, 0] = 1.0
+    td_mask[:, 3] = 1.0
+    for k, (src_idx, tgt_idx) in enumerate(_VAR_INPUTS):
+        if src_idx == 0:
+            bu_mask[:, tgt_idx] = inp_bits[:, k]
+        else:
+            td_mask[:, tgt_idx] = inp_bits[:, k]
+
+    n_steps = max(100, int(round(float(t_s) * 1000.0 / float(dt_ms))))
+    alpha = float(dt_ms) / TAU_MS
+
+    def _run_batch(bu_amp: float, td_amp: float) -> np.ndarray:
+        u = bu_amp * bu_mask + td_amp * td_mask  # [64, 4]
+        r = np.zeros((512, 64, 4), dtype=np.float64)
+        for _ in range(n_steps):
+            rec = np.einsum("mij,mpj->mpi", W_all, r)
+            r = r + alpha * (-r + np.maximum(rec + u[None, :, :], 0.0))
+            r = np.clip(r, 0.0, 1e4)
+        return r[:, :, 0]  # E rate [512, 64]
+
+    r_eq = _run_batch(float(offset_str), float(offset_str))
+    r_bu = _run_batch(float(input_str), float(offset_str))
+    r_td = _run_batch(float(offset_str), float(input_str))
+
+    base_ok = (r_eq >= 0.0) & (r_eq <= float(low_thresh))
+    ppe_ok = base_ok & (r_bu >= float(high_thresh)) & (r_td <= float(low_thresh))
+    npe_ok = base_ok & (r_td >= float(high_thresh)) & (r_bu <= float(low_thresh))
+
+    ppe_circuits = np.any(ppe_ok, axis=1)
+    npe_circuits = np.any(npe_ok, axis=1)
+    univ_circuits = ppe_circuits & npe_circuits
+    return {
+        "n_total_circuits": 512,
+        "n_input_patterns": 64,
+        "n_ppe_feasible": int(np.sum(ppe_circuits)),
+        "n_npe_feasible": int(np.sum(npe_circuits)),
+        "n_universal": int(np.sum(univ_circuits)),
+        "published_claim": 173,
+        "sensitivity_range": [135, 215],
+        "input_str": float(input_str),
+        "offset_str": float(offset_str),
+        "thresholds": [[0.0, float(low_thresh)], float(high_thresh)],
+    }
+
+
+def _run_cocopc_infer_block(
+    W: np.ndarray,
+    X: np.ndarray,
+    *,
+    n_steps: int = 120,
+    dt_ms: float = 1.0,
+    tau_ms: float = 10.0,
+    silence: str | None = None,
+) -> dict[str, np.ndarray | float]:
+    """Simulate 2-layer CoCoPC predictive-coding inference with optional silencing."""
+    n_in, batch = X.shape
+    n_hid = W.shape[0]
+    alpha = float(dt_ms) / float(tau_ms)
+
+    rep_e0 = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_pyr = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_pv = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_sst = np.zeros((n_in, batch), dtype=np.float64)
+    ppe_vip = np.zeros((n_in, batch), dtype=np.float64)
+    npe_pyr = np.zeros((n_in, batch), dtype=np.float64)
+    npe_pv = np.zeros((n_in, batch), dtype=np.float64)
+    npe_sst = np.zeros((n_in, batch), dtype=np.float64)
+    npe_vip = np.zeros((n_in, batch), dtype=np.float64)
+    rep_e1 = np.zeros((n_hid, batch), dtype=np.float64)
+    rep_i1 = np.zeros((n_hid, batch), dtype=np.float64)
+    rep_r1 = np.zeros((n_hid, batch), dtype=np.float64)
+
+    def _step(r: np.ndarray, inp: np.ndarray, is_silenced: bool = False) -> np.ndarray:
+        if is_silenced:
+            return np.zeros_like(r)
+        return np.clip(r + alpha * (-r + np.maximum(inp, 0.0)), 0.0, 1e3)
+
+    s_pv = silence == "PV"
+    s_sst = silence == "SST"
+    s_vip = silence == "VIP"
+
+    for _ in range(n_steps):
+        pred = W.T @ rep_r1
+        rep_e0 = _step(rep_e0, X)
+        ppe_pyr = _step(ppe_pyr, rep_e0 - ppe_pv - ppe_sst + ppe_pyr)
+        ppe_pv = _step(ppe_pv, ppe_pyr + pred, s_pv)
+        ppe_sst = _step(ppe_sst, ppe_pyr - ppe_vip + pred, s_sst)
+        ppe_vip = _step(ppe_vip, ppe_pyr + pred, s_vip)
+
+        npe_pyr = _step(npe_pyr, rep_e0 + pred + npe_pyr - npe_pv - npe_sst)
+        npe_pv = _step(npe_pv, rep_e0 + npe_pyr, s_pv)
+        npe_sst = _step(npe_sst, rep_e0 + pred + npe_pyr - npe_vip, s_sst)
+        npe_vip = _step(npe_vip, pred + npe_pyr, s_vip)
+
+        rep_e1 = _step(rep_e1, W @ ppe_pyr)
+        rep_i1 = _step(rep_i1, W @ npe_pyr)
+        rep_r1 = _step(rep_r1, rep_e1 - rep_i1 + rep_r1)
+
+    pred_final = W.T @ rep_r1
+    recon_mse = float(np.mean((X - pred_final) ** 2))
+    return {
+        "ppe_pyr": ppe_pyr,
+        "npe_pyr": npe_pyr,
+        "rep_r1": rep_r1,
+        "pred": pred_final,
+        "recon_mse": recon_mse,
+        "mean_ppe": float(np.mean(ppe_pyr)),
+        "mean_npe": float(np.mean(npe_pyr)),
+    }
+
+
+def verify_relu_stability_and_trajectory(
+    W: np.ndarray,
+    u: np.ndarray,
+    r_fp: np.ndarray,
+    *,
+    tau_ms: float = TAU_MS,
+    dt_ms: float = 0.5,
+    delay_steps: int = 1,
+    eps: float = 1e-3,
+    n_steps: int = 1000,
+) -> dict[str, object]:
+    """Verify Layer-1 KKT consistency, Layer-2 linear/delayed stability, and Layer-3 perturbed trajectory."""
+    from jaxfne.emitters_rate import (
+        check_relu_fixed_point_and_stability,
+        make_rate_params,
+        simulate_rate_edge,
+    )
+
+    w_arr = np.asarray(W, dtype=np.float64)
+    u_arr = np.asarray(u, dtype=np.float64).ravel()
+    r_arr = np.asarray(r_fp, dtype=np.float64).ravel()
+    n = r_arr.shape[0]
+    layer12 = check_relu_fixed_point_and_stability(
+        w_arr, u_arr, r_arr, tau_ms=tau_ms, dt_ms=dt_ms, delay_steps=delay_steps
+    )
+
+    r0 = np.maximum(r_arr + float(eps), 0.0)
+    params = make_rate_params([f"U{i}" for i in range(n)])
+    params = params.__class__(
+        tau_ms=np.full((n,), float(tau_ms), dtype=np.float64),
+        transfer=tuple("relu" for _ in range(n)),
+        gain=np.ones((n,), dtype=np.float64),
+        sigma=np.zeros((n,), dtype=np.float64),
+        r0=r0,
+        drive=u_arr,
+        sign=np.ones((n,), dtype=np.float64),
+        W=np.zeros((0, 0), dtype=np.float64),
+        labels=params.labels,
+    )
+    pre, post = np.meshgrid(np.arange(n, dtype=np.int64), np.arange(n, dtype=np.int64))
+    pre_f = pre.ravel()
+    post_f = post.ravel()
+    w_f = w_arr[post_f, pre_f]
+    sim = simulate_rate_edge(
+        params,
+        n_steps=int(n_steps),
+        dt_ms=float(dt_ms),
+        edge_pre=pre_f,
+        edge_post=post_f,
+        edge_weight=w_f,
+        edge_delay_steps=np.full(pre_f.shape, int(delay_steps), dtype=np.int64),
+        drive=u_arr,
+    )
+    traj = np.asarray(sim["rates"], dtype=np.float64)
+    diffs = np.max(np.abs(traj - r_arr[None, :]), axis=1)
+    init_pert = float(np.max(np.abs(r0 - r_arr)))
+    final_dev = float(diffs[-1])
+    max_dev = float(np.max(diffs))
+    traj_conv = bool(final_dev < 1e-4)
+    traj_div = bool(final_dev > 5.0 * init_pert or max_dev > 10.0 * init_pert)
+    return {
+        **layer12,
+        "delay_steps": int(delay_steps),
+        "initial_perturbation": init_pert,
+        "final_deviation": final_dev,
+        "max_deviation": max_dev,
+        "trajectory_converged": traj_conv,
+        "trajectory_diverged_or_oscillated": traj_div,
+    }
+
+
+def run_stage1_hebbian_pc_experiment(
+    *,
+    seed: int = 0,
+    n_epochs: int = 80,
+    lr: float = 2e-2,
+    alpha: float = 1e-4,
+    n_in: int = 16,
+    n_hid: int = 8,
+    n_train: int = 12,
+    n_test: int = 8,
+    latent_rank: int = 4,
+) -> dict[str, object]:
+    """Run Stage-1 CoCoPC Hebbian PC with frozen unseen X_test, lr=0 null, shuffled control, and 4 ablations."""
+    import hashlib
+    from jaxfne.emitters_rate import rate_hebbian_weight_update
+
+    rng = np.random.default_rng(int(seed))
+    basis = np.zeros((n_in, latent_rank), dtype=np.float64)
+    block = max(1, n_in // latent_rank)
+    for k in range(latent_rank):
+        basis[k * block : min(n_in, (k + 1) * block), k] = 1.0
+    basis /= np.maximum(np.linalg.norm(basis, axis=0, keepdims=True), 1e-12)
+
+    def _draw_patterns(m: int) -> tuple[np.ndarray, np.ndarray]:
+        codes = np.zeros((latent_rank, m), dtype=np.float64)
+        labels = np.zeros((m,), dtype=int)
+        for j in range(m):
+            cls = j % latent_rank
+            labels[j] = cls
+            codes[cls, j] = rng.uniform(0.7, 1.2)
+        return basis @ codes, labels
+
+    X_train, train_labels = _draw_patterns(n_train)
+    X_test, _test_labels = _draw_patterns(n_test)
+    unseen_test_sha256 = hashlib.sha256(np.ascontiguousarray(X_test, dtype=np.float64).tobytes()).hexdigest()
+
+    def _strict_cross_class_derangement(labels_arr: np.ndarray) -> np.ndarray:
+        m = len(labels_arr)
+        shift = 1
+        while labels_arr[(np.arange(m) + shift) % m].tolist() == labels_arr.tolist() or np.any(
+            labels_arr[(np.arange(m) + shift) % m] == labels_arr
+        ):
+            shift += 1
+            if shift >= m:
+                raise ValueError("Cannot form cross-class derangement on single-class labels")
+        base_perm = (np.arange(m) + shift) % m
+        # Randomize within valid non-colliding pairs while keeping zero collisions & zero fixed points.
+        for _ in range(2 * m):
+            a, b = int(rng.integers(0, m)), int(rng.integers(0, m))
+            if a != b and labels_arr[base_perm[a]] != labels_arr[b] and labels_arr[base_perm[b]] != labels_arr[a]:
+                if base_perm[a] != b and base_perm[b] != a:
+                    base_perm[a], base_perm[b] = base_perm[b], base_perm[a]
+        return base_perm
+
+    perm = _strict_cross_class_derangement(train_labels)
+    shuffled_same_class_collisions = int(np.sum(train_labels[perm] == train_labels))
+    shuffled_fixed_points = int(np.sum(perm == np.arange(n_train)))
+    norms_tr = np.maximum(np.linalg.norm(X_train, axis=0), 1e-12)
+    shuffled_pair_mean_cosine = float(
+        np.mean(np.sum(X_train * X_train[:, perm], axis=0) / (norms_tr * norms_tr[perm]))
+    )
+
+    W_init = rng.uniform(0.0, 1.0, size=(n_hid, n_in)) / np.sqrt(float(n_in))
+
+    # 1. lr=0 null on frozen unseen X_test
+    null_unseen = _run_cocopc_infer_block(W_init, X_test)
+    unseen_mse_null = float(null_unseen["recon_mse"])
+
+    # 2. Shuffled-learning control (strict cross-class derangement breaking stimulus-specific Hebbian pairing)
+    W_shuf = W_init.copy()
+    for _ in range(int(n_epochs)):
+        inf_s = _run_cocopc_infer_block(W_shuf, X_train)
+        W_shuf = rate_hebbian_weight_update(
+            W_shuf,
+            inf_s["ppe_pyr"],
+            inf_s["rep_r1"][:, perm],
+            lr=float(lr),
+            r_pre_neg=inf_s["npe_pyr"],
+            decay=float(alpha),
+            nonneg=True,
+        )
+    shuf_unseen = _run_cocopc_infer_block(W_shuf, X_test)
+    unseen_mse_shuffled = float(shuf_unseen["recon_mse"])
+
+    # 3. Matched Hebbian learning on X_train -> evaluated on frozen unseen X_test
+    W = W_init.copy()
+    mse_history: list[float] = []
+    for _ in range(int(n_epochs)):
+        inf = _run_cocopc_infer_block(W, X_train)
+        mse_history.append(float(inf["recon_mse"]))
+        W = rate_hebbian_weight_update(
+            W,
+            inf["ppe_pyr"],
+            inf["rep_r1"],
+            lr=float(lr),
+            r_pre_neg=inf["npe_pyr"],
+            decay=float(alpha),
+            nonneg=True,
+        )
+
+    final_ctrl_unseen = _run_cocopc_infer_block(W, X_test, silence=None)
+    unseen_mse_hebbian = float(final_ctrl_unseen["recon_mse"])
+
+    ablations_unseen: dict[str, dict[str, float]] = {}
+    for cond, sil in [("Control", None), ("PV_off", "PV"), ("SST_off", "SST"), ("VIP_off", "VIP")]:
+        res = _run_cocopc_infer_block(W, X_test, silence=sil)
+        ablations_unseen[cond] = {
+            "recon_mse": float(res["recon_mse"]),
+            "mean_ppe": float(res["mean_ppe"]),
+            "mean_npe": float(res["mean_npe"]),
+            "delta_mse_vs_control": float(res["recon_mse"]) - unseen_mse_hebbian,
+        }
+
+    mse_initial = float(mse_history[0])
+    return {
+        "seed": int(seed),
+        "n_epochs": int(n_epochs),
+        "lr": float(lr),
+        "alpha": float(alpha),
+        "n_train": int(n_train),
+        "n_test": int(n_test),
+        "unseen_test_sha256": unseen_test_sha256,
+        "mse_initial": mse_initial,
+        "mse_final": unseen_mse_hebbian,
+        "mse_reduction_ratio": float(unseen_mse_null / max(unseen_mse_hebbian, 1e-12)),
+        "null_lr0_mse_final": unseen_mse_null,
+        "unseen_mse_hebbian": unseen_mse_hebbian,
+        "unseen_mse_null_lr0": unseen_mse_null,
+        "unseen_mse_shuffled": unseen_mse_shuffled,
+        "beats_null_lr0": bool(unseen_mse_hebbian < unseen_mse_null),
+        "beats_null_lr0_unseen": bool(unseen_mse_hebbian < unseen_mse_null),
+        "beats_shuffled_unseen": bool(unseen_mse_hebbian < unseen_mse_shuffled),
+        "shuffled_same_class_collisions": shuffled_same_class_collisions,
+        "shuffled_fixed_points": shuffled_fixed_points,
+        "shuffled_pair_mean_cosine": shuffled_pair_mean_cosine,
+        "ablations": ablations_unseen,
+        "ablations_unseen": ablations_unseen,
+    }

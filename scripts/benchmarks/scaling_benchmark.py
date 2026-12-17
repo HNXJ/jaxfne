@@ -42,6 +42,7 @@ except ImportError:
     resource = None
 import jax
 import jaxfne as jtfne
+assert "site-packages" not in jtfne.__file__, ("P-025: jaxfne resolved outside repo", jtfne.__file__)
 
 n_neurons = {n_neurons}
 duration_ms = {duration_ms}
@@ -119,6 +120,7 @@ except ImportError:
     resource = None
 import jax
 import jaxfne as jtfne
+assert "site-packages" not in jtfne.__file__, ("P-025: jaxfne resolved outside repo", jtfne.__file__)
 
 n_neurons = {n_neurons}
 duration_ms = {duration_ms}

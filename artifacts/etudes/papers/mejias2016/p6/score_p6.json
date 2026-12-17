@@ -1,0 +1,65 @@
+{
+  "paper": "mejias2016",
+  "stage": "P6",
+  "git_sha": "e512514e4a99bffea421289cddeaa90f25ae836e",
+  "backend": "cpu",
+  "dtype": "float32",
+  "seeds": [
+    100,
+    101
+  ],
+  "duration_s": 10.0,
+  "dt_ms": 0.2,
+  "elapsed_s": 4.03,
+  "weight_provenance": "OpenSourceBrain/MejiasEtAl2016 (fig2/3/5 parameters.m, trialstat.m)",
+  "criteria": {
+    "MEJ-P6-API": {
+      "pass": true
+    },
+    "MEJ-P6-EIGEN": {
+      "pass": true
+    },
+    "MEJ-P3-PRESERVED": {
+      "pass": false,
+      "note": "Unsigned P3_v2_draft.md; OpenSourceBrain/MejiasEtAl2016 local/two-area weights recovered, 30-area core-nets.org remains login-walled"
+    }
+  },
+  "seed_rows": [
+    {
+      "seed": 100,
+      "finite": true,
+      "var_spectral_radius": 0.9996912397440496,
+      "v1_l23_mean": 1.5269964309342205,
+      "v1_l56_mean": 4.124480769044161,
+      "l23_peak_hz": 8.0,
+      "l56_peak_hz": 10.0,
+      "dai_alpha_6_18": -0.4802517744817635,
+      "dai_gamma_30_70": 0.3649899414968377,
+      "mdai": 0.4226208579893006
+    },
+    {
+      "seed": 101,
+      "finite": true,
+      "var_spectral_radius": 0.9996165731839667,
+      "v1_l23_mean": 1.5317772878043354,
+      "v1_l56_mean": 4.133128029584885,
+      "l23_peak_hz": 11.0,
+      "l56_peak_hz": 11.0,
+      "dai_alpha_6_18": -0.29542057916852793,
+      "dai_gamma_30_70": -0.044313628503189983,
+      "mdai": 0.12555347533266897
+    }
+  ],
+  "eigenmode_summary": {
+    "max_quality_factor_Q": 0.4760127925672087,
+    "std_gamma_residue_norm": 0.13388189454154165,
+    "orth_gamma_residue_norm": 2.065668422807842e-16,
+    "abs_residue_reduction": 0.13388189454154145,
+    "machine_eps_f64": 2.220446049250313e-16,
+    "std_peak_psd": 5.140377969328899e-06,
+    "orth_peak_psd": 5.3087792978183165e-06,
+    "abs_psd_reduction": -1.6840132848941786e-07,
+    "suppression_ratio": 648128678655780.4
+  },
+  "verdict": "in progress"
+}
