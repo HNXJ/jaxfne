@@ -21,11 +21,4 @@ ground truth S-GT1 until Dryad/LFPy 3D data is evaluated.
 
 ## Status
 
-P2: library-path runner (`mazzoni2015_api.py`), unit tests (`test_mazzoni2015_api.py`, `9/9`),
-B8 seed-0 pilot, held-out `M0/M1/M2`, and physically constrained cable modal reduction
-`M3` ($H(\omega)=L(G+i\omega C)^{-1}B$, `CALIBRATION.md`: exact Gram-matrix $H_2$ energy
-captured by 3 modes including cross-terms is `97.81%` on `S-GT1a` and `97.44%` on
-`S-GT1b`, vs `98.06%`/`98.63%` diagonal-only; `M3_K3` with `7` params/depth matches
-`M2`'s `163` FIR taps at `R^2=0.982` on `S-GT1a` and `0.807–0.854` on distal `S-GT1b`
-across 3 held-out seeds, with remaining `~22°` distal gamma phase error), and draft
-`PREREG_P3.md` (unsigned). No scored run.
+P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) surrogate-cable PASS** (`p3_v2/score_p3_v2.json`: ZOH-scaled `drive_i` + `t_ref_ms=2.0/1.0` stabilizes `lif_dt_rate_ratio=1.0064` across `0.2/0.1/0.05 ms`; `5/5` seed pass; mean `R^2`: `0.9822` `S-GT1a`, `0.8088` `S-GT1b`, `0.9819` `M-GT1` Table 4; `13/13` + `2/2` P6 tests). Dryad `dryad.j5r51` (`HTTP 401/403`) remains `BLOCKED`; `6 ms` RWS lag mismatch and `S-GT1b` gamma phase residual remain preserved.
