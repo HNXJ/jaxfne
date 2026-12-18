@@ -2228,3 +2228,56 @@ def test_o_t4_lif_seed_batch_no_poisson_and_izhikevich_zero_noise_parity():
         )()
     )
     assert "threefry" not in jaxpr_str and "rng_bit_generator" not in jaxpr_str
+
+
+def test_zoh_lif_drive_step_and_phi_step_avg_analytical_dt_invariance():
+    """zoh_lif_drive_step & phi_step_avg match exact continuous-time ODE across dt refinement."""
+    import jax
+    from jaxfne.emitters_lif import phi_step_avg, zoh_lif_drive_step
+
+    tau_m = 20.0
+    u = 1.5  # mV/ms
+    t_total = 40.0
+    v_exact = u * tau_m * (1.0 - float(np.exp(-t_total / tau_m)))
+
+    for dt in (2.0, 1.0, 0.5, 0.25):
+        n_steps = int(round(t_total / dt))
+        decay = float(np.exp(-dt / tau_m))
+        dv = float(zoh_lif_drive_step(u, dt, tau_m))
+        v = 0.0
+        for _ in range(n_steps):
+            v = v * decay + dv
+        assert np.isclose(v, v_exact, rtol=1e-5, atol=1e-5), f"dt={dt}: {v} vs {v_exact}"
+
+    # phi_step_avg: exact analytical value and small-x Taylor continuity + JIT/grad
+    assert np.isclose(float(phi_step_avg(2.0, 10.0)), (10.0 / 2.0) * (1.0 - np.exp(-0.2)), rtol=1e-6)
+    assert np.isclose(float(phi_step_avg(1e-7, 10.0)), 1.0 - 0.5e-8, rtol=1e-6)
+    jitted_phi = jax.jit(phi_step_avg)
+    assert np.isclose(float(jitted_phi(0.5, 5.0)), float(phi_step_avg(0.5, 5.0)), rtol=1e-6)
+    g_dt = float(jax.grad(lambda d: phi_step_avg(d, 5.0))(0.5))
+    assert np.isfinite(g_dt) and g_dt < 0.0
+
+
+def test_count_outgoing_synaptic_events_exact_fanout():
+    """count_outgoing_synaptic_events counts exact outgoing nonzero fan-out under JIT."""
+    import jax
+    from jaxfne.emitters_lif import count_outgoing_synaptic_events
+
+    # weights shape (N_post=4, N_pre=3): out-degrees are [2, 1, 3]
+    weights = jnp.asarray(
+        [
+            [0.5, 0.0, -0.2],
+            [0.0, 0.3, 0.1],
+            [-0.4, 0.0, 0.8],
+            [0.0, 0.0, 0.0],
+        ],
+        dtype=jnp.float32,
+    )
+    # spikes shape (T=2, N_pre=3): pre-0 spikes twice (2*2=4), pre-1 once (1*1=1), pre-2 once (1*3=3) -> 8
+    spikes = jnp.asarray([[True, False, True], [True, True, False]])
+    total = int(jax.jit(count_outgoing_synaptic_events)(spikes, weights))
+    assert total == 8
+    # With tol=0.25: out-degrees become [2, 1, 1] -> 2*2 + 1*1 + 1*1 = 6
+    total_tol = int(count_outgoing_synaptic_events(spikes, weights, tol=0.25))
+    assert total_tol == 6
+

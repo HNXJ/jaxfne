@@ -3373,3 +3373,77 @@ def simulate_lif_edge(
             "step_index": int(_lif_start + n_steps),
         }
     return result
+
+
+# ---------------------------------------------------------------------------
+# Timestep-invariant conductance-LIF & synaptic-event helpers (O-0518-LIF)
+# ---------------------------------------------------------------------------
+
+
+def zoh_lif_drive_step(
+    drive_rate_mv_per_ms: jax.Array | float,
+    dt_ms: jax.Array | float,
+    tau_m_ms: jax.Array | float,
+) -> jax.Array:
+    """Exact zero-order-hold voltage increment for a leaky integrator.
+
+    For ``dV/dt = -(V - E_L) / tau_m + u`` with constant drive rate ``u`` (mV/ms)
+    over ``[t, t + dt]``, the exact discrete-time voltage increment is:
+
+        ``delta_V = u * tau_m * (1 - exp(-dt / tau_m))``.
+
+    Pure JAX, JIT-safe, and differentiable with respect to all inputs.
+    """
+    u = jnp.asarray(drive_rate_mv_per_ms)
+    dt = jnp.asarray(dt_ms, dtype=jnp.result_type(u, jnp.float32))
+    tau = jnp.asarray(tau_m_ms, dtype=dt.dtype)
+    return u * tau * (-jnp.expm1(-dt / tau))
+
+
+def phi_step_avg(
+    dt_ms: jax.Array | float,
+    tau_ms: jax.Array | float,
+) -> jax.Array:
+    """Exact step-averaged exponential decay factor ``(tau / dt) * (1 - exp(-dt / tau))``.
+
+    Eliminates ``O(dt / tau)`` discretization bias when integrating conductance
+    currents over a timestep ``dt_ms`` with decay constant ``tau_ms``. Uses a
+    4th-order Taylor expansion for ``|dt / tau| < 1e-4`` to preserve floating-point
+    accuracy near zero. Pure JAX, JIT-safe, and differentiable.
+    """
+    dt = jnp.asarray(dt_ms, dtype=jnp.result_type(dt_ms, tau_ms, jnp.float32))
+    tau = jnp.asarray(tau_ms, dtype=dt.dtype)
+    x = dt / tau
+    small = jnp.abs(x) < jnp.asarray(1e-4, dtype=dt.dtype)
+    safe_x = jnp.where(small, jnp.ones_like(x), x)
+    exact = -jnp.expm1(-safe_x) / safe_x
+    taylor = 1.0 - 0.5 * x + (x * x) / 6.0 - (x * x * x) / 24.0
+    return jnp.where(small, taylor, exact)
+
+
+def count_outgoing_synaptic_events(
+    spikes: jax.Array,
+    weights: jax.Array,
+    *,
+    tol: float = 0.0,
+) -> jax.Array:
+    """Exact count of outgoing nonzero synaptic fan-out events.
+
+    Given ``spikes`` of shape ``(..., N_pre)`` (bool or 0/1 numeric) and dense
+    synaptic ``weights`` of shape ``(N_post, N_pre)``, returns the scalar sum
+    ``sum_{..., i} spikes[..., i] * |{j : |weights[j, i]| > tol}|``.
+    Pure JAX and JIT-safe.
+    """
+    spk = jnp.asarray(spikes)
+    w = jnp.asarray(weights)
+    if w.ndim != 2:
+        raise ValueError(f"weights must be 2D (N_post, N_pre), got shape {w.shape}")
+    if spk.shape[-1] != w.shape[1]:
+        raise ValueError(
+            f"spikes last dim ({spk.shape[-1]}) must match weights N_pre ({w.shape[1]})"
+        )
+    int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
+    out_degree = jnp.sum(jnp.abs(w) > tol, axis=0, dtype=int_dtype)
+    spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
+    return jnp.sum(spk_counts * out_degree, dtype=int_dtype)
+
