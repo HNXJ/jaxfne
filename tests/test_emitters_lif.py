@@ -2281,3 +2281,36 @@ def test_count_outgoing_synaptic_events_exact_fanout():
     total_tol = int(count_outgoing_synaptic_events(spikes, weights, tol=0.25))
     assert total_tol == 6
 
+
+def test_delay_ring_push_pop_and_poisson_bg_conductance_step():
+    """delay_ring_push_pop enforces exact D-step delay; poisson_bg_conductance_step is dt-invariant in mean."""
+    import jax
+    from jaxfne.emitters_lif import delay_ring_push_pop, poisson_bg_conductance_step
+
+    # Ring buffer with D=3, N=2
+    ring = jnp.zeros((3, 2), dtype=jnp.float32)
+    inp = [jnp.asarray([1.0, 0.0]), jnp.asarray([0.0, 2.0]), jnp.asarray([3.0, 4.0]), jnp.asarray([5.0, 6.0])]
+    outs = []
+    jit_ring = jax.jit(delay_ring_push_pop)
+    for t, x in enumerate(inp):
+        delayed, ring = jit_ring(ring, x, t)
+        outs.append(np.asarray(delayed))
+    np.testing.assert_array_equal(outs[0], [0.0, 0.0])
+    np.testing.assert_array_equal(outs[1], [0.0, 0.0])
+    np.testing.assert_array_equal(outs[2], [0.0, 0.0])
+    np.testing.assert_array_equal(outs[3], [1.0, 0.0])
+
+    # Poisson background conductance steady-state mean E[g] = rate_hz * 1e-3 * weight * tau_ms
+    rate_hz, weight, tau_ms = 500.0, 0.2, 5.0
+    expected_mean = rate_hz * 1e-3 * weight * tau_ms  # 0.5
+    jit_bg = jax.jit(poisson_bg_conductance_step)
+    for dt_ms in (1.0, 0.25):
+        n_steps = int(round(40.0 / dt_ms))
+        g = jnp.zeros((2048,), dtype=jnp.float32)
+        key = jax.random.PRNGKey(7)
+        for _ in range(n_steps):
+            key, sub = jax.random.split(key)
+            g, g_avg = jit_bg(sub, g, rate_hz, dt_ms, weight, tau_ms)
+        assert abs(float(jnp.mean(g_avg)) - expected_mean) < 0.04, f"dt={dt_ms}: {float(jnp.mean(g_avg))}"
+
+

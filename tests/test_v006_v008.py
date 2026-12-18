@@ -52,7 +52,7 @@ def test_blackbox_candidate_generation_is_deterministic_and_bounded():
 def test_model_tune_runs_blackbox_loop_and_returns_json_safe_report():
     model = jtfne.construct(_cfg())
     obj = jtfne.objective().loss("rate", target=10.0, metric="spike_rate_hz_mean")
-    tuned, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer=jtfne.random_search(),
         steps=3,
@@ -61,6 +61,7 @@ def test_model_tune_runs_blackbox_loop_and_returns_json_safe_report():
         parameter="source_scale",
         bounds=(0.5, 1.5),
     )
+    tuned, report = _tune_res.model, _tune_res.summary
     assert report["tuning_status"] == "blackbox_loop_v0.0.6"
     assert len(report["candidate_history"]) == 3
     assert report["physical_amplitude_calibrated"] is False

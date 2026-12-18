@@ -3447,3 +3447,64 @@ def count_outgoing_synaptic_events(
     spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
     return jnp.sum(spk_counts * out_degree, dtype=int_dtype)
 
+
+def delay_ring_push_pop(
+    ring: jax.Array,
+    new_spikes: jax.Array,
+    step_idx: jax.Array | int,
+) -> tuple[jax.Array, jax.Array]:
+    """Fixed-size ring buffer push/pop for multi-area axonal delays.
+
+    ``ring`` has shape ``(D, ...)`` where ``D >= 1`` is the delay in timesteps
+    and ``new_spikes`` has shape ``(...)``. At ``step_idx``, returns
+    ``(delayed_spikes, next_ring)`` where ``delayed_spikes = ring[step_idx % D]``
+    and ``next_ring`` overwrites slot ``step_idx % D`` with ``new_spikes``.
+    Pure JAX and JIT-safe.
+    """
+    ring_arr = jnp.asarray(ring)
+    if ring_arr.ndim < 1 or ring_arr.shape[0] < 1:
+        raise ValueError(f"ring must have leading delay dim D >= 1, got shape {ring_arr.shape}")
+    slot = jnp.asarray(step_idx) % ring_arr.shape[0]
+    delayed = ring_arr[slot]
+    next_ring = ring_arr.at[slot].set(jnp.asarray(new_spikes, dtype=ring_arr.dtype))
+    return delayed, next_ring
+
+
+def poisson_bg_conductance_step(
+    key: jax.Array,
+    g_prev: jax.Array,
+    rate_hz: jax.Array | float,
+    dt_ms: jax.Array | float,
+    weight: jax.Array | float,
+    tau_ms: jax.Array | float,
+) -> tuple[jax.Array, jax.Array]:
+    """Exact Jensen-free Poisson background conductance update over ``dt_ms``.
+
+    Draws exact integer Poisson spike counts ``k ~ Poisson(rate_hz * 1e-3 * dt_ms)``
+    (preserving timestep-invariant mean and variance without Gaussian/Jensen
+    approximation bias), decays ``g_prev`` exactly by ``exp(-dt_ms / tau_ms)``,
+    and returns ``(g_next, g_step_avg)`` where ``g_step_avg`` uses
+    :func:`phi_step_avg` for ``O(dt / tau)``-free current integration.
+    Pure JAX and JIT-safe.
+    """
+    g0 = jnp.asarray(g_prev)
+    dtype = jnp.result_type(g0, jnp.float32)
+    dt = jnp.asarray(dt_ms, dtype=dtype)
+    tau = jnp.asarray(tau_ms, dtype=dtype)
+    lam = jnp.asarray(rate_hz, dtype=dtype) * jnp.asarray(1e-3, dtype=dtype) * dt
+    k = jax.random.poisson(key, lam, shape=g0.shape).astype(dtype)
+    w = jnp.asarray(weight, dtype=dtype)
+    decay = jnp.exp(-dt / tau)
+    phi = phi_step_avg(dt, tau).astype(dtype)
+    # Exact expectation for Poisson arrivals uniform on [0, dt]:
+    #   end-of-step impulse weight = w * phi(dt, tau) -> E[g_inf] = rate * w * tau (dt-invariant)
+    #   step-averaged contribution = w * (tau / dt) * (1 - phi(dt, tau)) -> E[g_avg] = rate * w * tau
+    x = dt / tau
+    small = jnp.abs(x) < jnp.asarray(1e-4, dtype=dtype)
+    safe_x = jnp.where(small, jnp.ones_like(x), x)
+    avg_impulse = jnp.where(small, 0.5 - x / 6.0 + (x * x) / 24.0, (1.0 - phi) / safe_x)
+    g_next = g0 * decay + w * k * phi
+    g_step_avg = g0 * phi + w * k * avg_impulse
+    return g_next, g_step_avg
+
+

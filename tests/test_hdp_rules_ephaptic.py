@@ -849,6 +849,7 @@ def test_r19_izhikevich_exogenous_replay_and_perturbation_contrast():
     )
 
 
+@pytest.mark.slow
 def test_r20_r21_lif_shared_variability_and_decoding_controls():
     """A06 (T-94): R20 shared spike-count variability & R21 near-vs-far decoding controls."""
     pos = np.zeros((20, 3), dtype=np.float64)

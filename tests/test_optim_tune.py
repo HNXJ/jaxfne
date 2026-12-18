@@ -347,7 +347,7 @@ def test_tune_parameter_propagation_source_scale():
     """Tuning source_scale parameter must be supported and vary candidates."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    best_model, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="AGSDR",
         steps=3,
@@ -355,6 +355,7 @@ def test_tune_parameter_propagation_source_scale():
         parameter="source_scale",
         bounds=(0.5, 2.0),
     )
+    report = _tune_res.summary
 
     assert report["parameter"] == "source_scale"
     assert report["bounds"] == [0.5, 2.0]
@@ -368,7 +369,7 @@ def test_tune_parameter_propagation_drive_gain():
     """Tuning drive_gain parameter must be supported and vary candidates."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    best_model, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="random_search",
         steps=3,
@@ -376,6 +377,7 @@ def test_tune_parameter_propagation_drive_gain():
         parameter="drive_gain",
         bounds=(0.5, 2.0),
     )
+    report = _tune_res.summary
 
     assert report["parameter"] == "drive_gain"
     assert len(report["candidate_values"]) == 3
@@ -385,7 +387,7 @@ def test_tune_parameter_propagation_synaptic_gain():
     """Tuning synaptic_gain parameter must be supported and vary candidates."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    best_model, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="GSDR",
         steps=3,
@@ -393,6 +395,7 @@ def test_tune_parameter_propagation_synaptic_gain():
         parameter="synaptic_gain",
         bounds=(0.1, 2.0),
     )
+    report = _tune_res.summary
 
     assert report["parameter"] == "synaptic_gain"
     assert len(report["candidate_values"]) == 3

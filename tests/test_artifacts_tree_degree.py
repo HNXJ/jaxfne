@@ -85,10 +85,6 @@ EXEMPT_FOLDERS = {
                                   "output path; docs/_static/atlas_registry.json copies the figures",
     "etudes/bundles/multiscale_observation": "one generated bundle: "
                                              "scripts/run_multiscale_observation_etude.py writes all files",
-    "runs/benchmark/b2_0510/grid": "scored B2 receipts, one per prereg cell: manifest.json pins each by "
-                                   "name in its receipt dir (b1_harness.py write_manifest, check_manifest)",
-    "runs/benchmark/b2_0510/baselines": "scored B3 receipts, one per prereg cell: manifest.json pins each by "
-                                        "name in its receipt dir (b1_harness.py write_manifest, check_manifest)",
     # O-18: release- or script-generated series kept whole so each set stays addressable
     "programme/receipts/tfne": "TFNE receipt series",
     "runs/benchmark/prereg": "B1 prereg and its amendments and errata: pinned write-once records "
