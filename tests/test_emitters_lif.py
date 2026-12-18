@@ -2314,3 +2314,101 @@ def test_delay_ring_push_pop_and_poisson_bg_conductance_step():
         assert abs(float(jnp.mean(g_avg)) - expected_mean) < 0.04, f"dt={dt_ms}: {float(jnp.mean(g_avg))}"
 
 
+def test_poisson_bg_conductance_second_moments_autocov_and_prng():
+    """Verify exact discrete variance, Campbell O((dt/tau)^2) boundary, lag-h autocov, and PRNG independence."""
+    import jax
+    from jaxfne.emitters_lif import phi_step_avg, poisson_bg_conductance_step
+
+    rate_hz, weight, tau_ms = 500.0, 0.2, 5.0
+    lam_ms = rate_hz * 1e-3  # 0.5 / ms
+    mean_exact = lam_ms * weight * tau_ms  # 0.5
+    var_campbell = 0.5 * lam_ms * (weight ** 2) * tau_ms  # 0.05
+    jit_bg = jax.jit(poisson_bg_conductance_step)
+
+    # 1. Variance vs analytical lumped-Poisson factor 2*tanh(x/2)/x and Campbell boundary
+    n_ens = 16384
+    for dt_ms in (0.25, 1.0, 5.0):
+        x = dt_ms / tau_ms
+        shrink = float(2.0 * np.tanh(0.5 * x) / x)
+        var_discrete_exact = var_campbell * shrink
+        phi = float(phi_step_avg(dt_ms, tau_ms))
+        avg_imp = (1.0 - phi) / x
+        var_avg_exact = (phi ** 2) * var_discrete_exact + lam_ms * dt_ms * (weight ** 2) * (avg_imp ** 2)
+
+        n_burn = int(round(50.0 / dt_ms))
+        key = jax.random.PRNGKey(101 + int(round(dt_ms * 100)))
+        g0 = jnp.zeros((n_ens,), dtype=jnp.float32)
+
+        def _scan_body(carry, _):
+            k, g = carry
+            k, sub = jax.random.split(k)
+            g_next, g_avg = poisson_bg_conductance_step(sub, g, rate_hz, dt_ms, weight, tau_ms)
+            return (k, g_next), g_avg
+
+        (_, g_final), g_avgs = jax.lax.scan(_scan_body, (key, g0), None, length=n_burn)
+        g_np = np.asarray(g_final, dtype=np.float64)
+        g_avg_np = np.asarray(g_avgs[-1], dtype=np.float64)
+
+        assert abs(g_np.mean() - mean_exact) < 0.015
+        assert abs(g_avg_np.mean() - mean_exact) < 0.015
+        assert np.isclose(g_np.var(ddof=1), var_discrete_exact, rtol=0.05), (
+            f"dt={dt_ms}: emp var={g_np.var(ddof=1):.5f} vs exact={var_discrete_exact:.5f}"
+        )
+        assert np.isclose(g_avg_np.var(ddof=1), var_avg_exact, rtol=0.05), (
+            f"dt={dt_ms}: emp avg var={g_avg_np.var(ddof=1):.5f} vs exact={var_avg_exact:.5f}"
+        )
+        if dt_ms == 5.0:
+            # Disclosed x=1.0 lumped-Poisson shrinkage (~0.9242, i.e. -7.58% vs Campbell)
+            ratio = g_np.var(ddof=1) / var_campbell
+            assert 0.89 < ratio < 0.96, f"expected ~0.9242 Campbell shrinkage at x=1, got {ratio:.4f}"
+
+    # 2. Lag-h autocovariance & cross-step / cross-unit PRNG independence
+    dt_ms = 1.0
+    x = dt_ms / tau_ms
+    var_disc = var_campbell * float(2.0 * np.tanh(0.5 * x) / x)
+    key = jax.random.PRNGKey(2025)
+    g = jnp.zeros((8192,), dtype=jnp.float32)
+
+    def _body_all(carry, _):
+        k, g_cur = carry
+        k, sub = jax.random.split(k)
+        g_next, _ = poisson_bg_conductance_step(sub, g_cur, rate_hz, dt_ms, weight, tau_ms)
+        return (k, g_next), g_next
+
+    (_, _), traj = jax.lax.scan(_body_all, (key, g), None, length=58)
+    tail = np.asarray(traj[-8:], dtype=np.float64)  # shape (8, 8192)
+    g_t0 = tail[0] - tail[0].mean()
+    for lag in (1, 2, 4):
+        g_tl = tail[lag] - tail[lag].mean()
+        cov_emp = float(np.mean(g_t0 * g_tl))
+        cov_exact = var_disc * float(np.exp(-lag * dt_ms / tau_ms))
+        assert np.isclose(cov_emp, cov_exact, rtol=0.06), (
+            f"lag={lag}: emp cov={cov_emp:.5f} vs exact={cov_exact:.5f}"
+        )
+
+    # Cross-step increment independence: inc_t = g_{t+1} - exp(-dt/tau) * g_t
+    decay = float(np.exp(-dt_ms / tau_ms))
+    inc0 = tail[1] - decay * tail[0]
+    inc1 = tail[2] - decay * tail[1]
+    corr_inc = float(np.corrcoef(inc0, inc1)[0, 1])
+    assert abs(corr_inc) < 0.04, f"unexpected serial increment correlation {corr_inc:.4f}"
+
+    # Cross-unit independence across adjacent units in the same draw (500 independent draws)
+    keys = jax.random.split(jax.random.PRNGKey(77), 500)
+    g_zero = jnp.zeros((16,), dtype=jnp.float32)
+    draws = jax.vmap(lambda k: jit_bg(k, g_zero, rate_hz, dt_ms, weight, tau_ms)[0])(keys)
+    corr_mat = np.corrcoef(np.asarray(draws, dtype=np.float64), rowvar=False)
+    off_diag = corr_mat[~np.eye(16, dtype=bool)]
+    assert float(np.mean(np.abs(off_diag))) < 0.06, f"mean |off-diag corr|={np.mean(np.abs(off_diag)):.4f}"
+
+    # Bitwise reproducibility on identical key vs distinct draws on split keys
+    k_a = jax.random.PRNGKey(999)
+    k_b, k_c = jax.random.split(k_a)
+    out1 = jit_bg(k_b, g_zero, rate_hz, dt_ms, weight, tau_ms)
+    out2 = jit_bg(k_b, g_zero, rate_hz, dt_ms, weight, tau_ms)
+    out3 = jit_bg(k_c, g_zero, rate_hz, dt_ms, weight, tau_ms)
+    np.testing.assert_array_equal(np.asarray(out1[0]), np.asarray(out2[0]))
+    assert not np.array_equal(np.asarray(out1[0]), np.asarray(out3[0]))
+
+
+

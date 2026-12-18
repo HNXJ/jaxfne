@@ -3478,13 +3478,23 @@ def poisson_bg_conductance_step(
     weight: jax.Array | float,
     tau_ms: jax.Array | float,
 ) -> tuple[jax.Array, jax.Array]:
-    """Exact Jensen-free Poisson background conductance update over ``dt_ms``.
+    """Exact-mean Poisson background conductance update over ``dt_ms``.
 
     Draws exact integer Poisson spike counts ``k ~ Poisson(rate_hz * 1e-3 * dt_ms)``
-    (preserving timestep-invariant mean and variance without Gaussian/Jensen
-    approximation bias), decays ``g_prev`` exactly by ``exp(-dt_ms / tau_ms)``,
-    and returns ``(g_next, g_step_avg)`` where ``g_step_avg`` uses
-    :func:`phi_step_avg` for ``O(dt / tau)``-free current integration.
+    (independent across elements of ``g_prev.shape``; callers must pass a fresh
+    split PRNG key each step for cross-step independence), decays ``g_prev``
+    exactly by ``exp(-dt_ms / tau_ms)``, and weights lumped within-step arrivals
+    by their uniform-arrival expectations so both outputs are exact in mean:
+
+        ``E[g_inf] = E[g_step_avg] = (rate_hz * 1e-3) * weight * tau_ms``.
+
+    Stochastic semantics (second moments, ``x = dt_ms / tau_ms``):
+    - Exact continuous-time Campbell variance is ``Var_exact = 0.5 * lam * w^2 * tau_ms``.
+    - Because within-step arrival times are lumped onto ``phi_step_avg(dt_ms, tau_ms)``,
+      the discrete steady-state variance is ``Var[g_next] = Var_exact * (2 * tanh(x / 2) / x)``
+      (``1 - x^2 / 12 + O(x^4)``, i.e. within ``< 1%`` of Campbell's theorem for
+      ``dt_ms / tau_ms <= 0.34``, and ``-7.58%`` at ``dt_ms / tau_ms = 1.0``).
+    - Lag-``h`` autocorrelation of ``g_next`` is exact: ``Corr(g_t, g_{t+h}) = exp(-h / tau_ms)``.
     Pure JAX and JIT-safe.
     """
     g0 = jnp.asarray(g_prev)
