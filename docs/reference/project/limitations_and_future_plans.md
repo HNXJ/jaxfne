@@ -52,7 +52,7 @@ the intended direction:
 | Elliptic field solver | 1D Poisson/elliptic volume-conductor solve (`experimental_poisson_1d`, `experimental_pde_solver`) | experimental |
 | Full electrodynamic solver | Calibrated physical-conductivity field solve | reserved |
 
-The elliptic and electrodynamic regimes are reserved for a future release and require
+The 1D elliptic solver is experimental, and full 3D elliptic and electrodynamic regimes remain reserved for a future release; all require
 boundary, gauge, residual, convergence, and calibration validation before any
 physical-amplitude reporting. The elliptic field equation specification (`docs/guides/internal/poisson_admissibility.md`: repository-internal reference, excluded from the built site)
 documents the admissibility mathematics for that regime.

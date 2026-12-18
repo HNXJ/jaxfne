@@ -45,7 +45,7 @@ from jaxfne.fields import (
 OUT = Path("outputs/v030_01_single_neuron_izhikevich")
 # Docs-stable figures directory
 STATIC_FIGS = Path(
-    os.environ.get("JAXFNE_TUTORIAL_STATIC_DIR", "docs/archive/tutorials_v030/_static/figures")
+    os.environ.get("JAXFNE_TUTORIAL_STATIC_DIR", str(OUT / "figures"))
 )
 
 

@@ -25,7 +25,7 @@ Release-checkpoint work: candidate identity, version consistency, test gates, pa
 
 - Docs: low-verbosity, theme matched, TFNE grammar + `mkdocs.yml` nav consistent.
 - Code: canonical flattening; official JAX switches (`float32`/`64`, `cuda`/`cpu`).
-- Stacks & issue log clean per `artifacts/AGENTS.md` and archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
+- Stacks & issue log clean per `artifacts/AGENTS.md` and `artifacts/release/current_release_authorities.json`.
 - Single full release executes once on green sealed commit; no partial releases.
 - **Per-release OCMA Enhancement Tournament (`ocma-tournament-preegdss`):** Before final Stage A qualification of each release, run a read-only & planning tournament across disjoint repository zones (`jaxfne/`, `tests/`+`scripts/`+`examples/`+CI, `docs/`+`skills/`+`dashboard/`+`artifacts/`), log verified observations to `artifacts/open_stack.md`, deduplicate/merge overlaps, promote actionable items to `artifacts/todo_stack.md` (`root -> leaves`, `backend -> midend -> frontend`), and close as many bugs, optimizations, and doc-skill-code defects as safely possible (respecting the `No-op stop rule` and `OWNER_HELD` boundaries).
 

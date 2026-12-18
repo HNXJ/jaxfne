@@ -486,7 +486,7 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
             return gsgd()
         raise ValueError(
             f"Unknown optimizer={optimizer!r}; expected one of "
-            "'AGSDR', 'GSDR', 'SDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_ADAMW', 'OPTAX_SGD', 'GSGD', "
+            "'AGSDR', 'GSDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_ADAMW', 'OPTAX_SGD', 'GSGD', "
             "or an OptimizerSpec/AGSDROptimizerSpec/optax.GradientTransformation instance"
         )
     # Raw optax.GradientTransformation / GradientTransformationExtraArgs duck-type

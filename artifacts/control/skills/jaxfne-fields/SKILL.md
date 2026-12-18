@@ -10,8 +10,8 @@ metadata:
 Computing LFP, CSD, `phi_e`, EEG/MEG sphere leadfields, 1D Poisson solves, or calibrated physical field outputs ($s = \mathcal C(z,\dot z,u;\theta)$, $\mathcal L_\sigma \phi = s$, $y = \mathcal H(z,\phi) + \epsilon$).
 
 ## AUTHORITIES
-1. Field operators (`jaxfne.fields`): `project_laminar_sources` (`proxy`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head`), `kernel_lfp`, `experimental_poisson_1d` (`solvers`), `CalibrationTransform` / `apply_calibration` / `EpistemicRefusal` (`probes`), `disc_potential_matrix` / `kirchhoff_planar_source_matrix` (`ephaptic`).
-2. Spectral & agent surfaces: `jaxfne.analysis.field_spectral` (`psd_matrix`, `field_psd_decomposition`, `power_decomposition_summary`), `jaxfne.fields.ephaptic` (`disc_potential_matrix`, `kirchhoff_planar_source_matrix`, `validate_ephaptic_kernel`), `jaxfne.jnwb_view` (`to_jnwb`, `jnwb_series_units`), `jaxfne.agent` (`observe`).
+1. Field operators (`jaxfne.fields`): `project_laminar_sources` (`proxy`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head`), `kernel_lfp`, `experimental_poisson_1d` (`solvers`), `CalibrationTransform` / `apply_calibration` / `EpistemicRefusal` (`probes`).
+2. Spectral, ephaptic & agent surfaces: `jaxfne.analysis.field_spectral` (`decompose_extracellular_power_4comp`, `classify_pair_cancellation`, `decompose_population_pair_cross_spectra`, `endogenous_cross_covariance_metrics`, `spectral_field_observation`), `jaxfne.fields.ephaptic` (`disc_on_axis_potential_v`, `slab_mean_axial_field_mv_per_mm`, `kirchhoff_planar_source_matrix`, `disc_potential_matrix`, `planar_ephaptic_field_operator`, `planar_ephaptic_coupling_matrix`, `ephaptic_operator_diagnostics`), `jaxfne.jnwb_view` (`to_jnwb`, `jnwb_series_units`), `jaxfne.agent` (`observe`).
 
 ## RULES
 - Every uncalibrated projection is a `RELATIVE_PROXY` (never physical Volts/Teslas); physical amplitudes require an explicit `CalibrationTransform` applied via `apply_calibration()` (direct relabeling raises `EpistemicRefusal`).

@@ -13,7 +13,7 @@ Any run where weights change: HDP rules, masks, frozen controls, clamps.
 1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("plasticity")` (HDP is `dW/dt = F_W(H, ...)`).
 2. Live code: `jaxfne.hdp_network` (`projection_mask`, `enable_plasticity`,
    `disable_plasticity`, `clamp_plasticity`, `pin_projection_weights`), `Configuration.hdp`.
-3. Optimization (`jaxfne.optim`): `Model.tune()` accepts `optax_adam`, `optax_adamw`, `optax_sgd`, any raw `optax.GradientTransformation` (e.g. `optax.chain(...)`), or canonical nested `jaxfne.optim.agsdr_optax_transform(...)` (`alpha_t == 1` reduces bit-for-bit to the inner optimizer).
+3. Optimization (`jaxfne.optim`): `Model.tune()` accepts `optax_adam`, `optax_adamw`, `optax_sgd`, any raw `optax.GradientTransformation` (e.g. `optax.chain(...)`), or canonical nested `jaxfne.optim.agsdr_optax_transform(...)` (`optax.GradientTransformationExtraArgs` accepting `aux_updates=...`; when `aux_updates=None` or `alpha_t == 1`, it reduces bit-for-bit to the inner optimizer).
 
 ## RULES
 - Every plastic result needs a fixed-W control on the identical realized network.

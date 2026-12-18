@@ -55,7 +55,7 @@ from jaxfne.fields import (
 OUT = Path("outputs/v030_03_two_neuron_ei_multimodal")
 # Docs-stable figures directory
 STATIC_FIGS = Path(
-    os.environ.get("JAXFNE_TUTORIAL_STATIC_DIR", "docs/archive/tutorials_v030/_static/figures")
+    os.environ.get("JAXFNE_TUTORIAL_STATIC_DIR", str(OUT / "figures"))
 )
 
 # Simulation parameters

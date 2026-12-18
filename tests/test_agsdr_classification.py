@@ -222,6 +222,10 @@ class TestOptaxAndCanonicalAGSDROptaxV0518:
         assert sp_custom.to_dict()["metadata"]["optax_transform"] == type(chain_tx).__name__
         assert _resolve_optax_tx(sp_custom) is chain_tx
 
+        with pytest.raises(ValueError) as exc_info:
+            _resolve_optimizer("SDR")
+        assert "'SDR'" not in str(exc_info.value).split("expected one of", 1)[1]
+
     def test_agsdr_optax_transform_alpha1_identity_and_adaptive_kr(self):
         optax = pytest.importorskip("optax")
         import jax

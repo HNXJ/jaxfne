@@ -91,5 +91,5 @@ echo "--- 7. Examples ---"
 PYTHONPATH=. python3 scripts/run_test_gate.py examples
 
 echo ""
-echo "=== release rehearsal PASSED — v${EXPECTED_VERSION} ready for TestPyPI ==="
-echo "next: create ~/.pypirc then run scripts/upload_testpypi.sh"
+echo "=== release rehearsal PASSED — v${EXPECTED_VERSION} ready for release CI ==="
+echo "next: publish via Trusted Publishing (.github/workflows/publish.yml) upon owner authorization"

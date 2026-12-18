@@ -19,6 +19,16 @@ from typing import Mapping, Optional
 import numpy as np
 
 
+def _save_figure_impl(fig, path: str | Path, dpi: int = 150) -> str:
+    """Internal figure-saving helper shared by deprecated save_figure and export_report."""
+    from .vis.exporters import export_figure, close_matplotlib_figure
+    path = Path(path)
+    fmt = path.suffix.lstrip(".") or "png"
+    written = export_figure(fig, path.with_suffix(""), formats=(fmt,), dpi=dpi)
+    close_matplotlib_figure(fig)
+    return written[fmt]
+
+
 def save_figure(fig, path: str | Path, dpi: int = 150, bbox_inches: str = "tight") -> str:
     """DEPRECATED: use ``jaxfne.vis.export_figure`` (handles matplotlib + plotly).
 
@@ -31,12 +41,7 @@ def save_figure(fig, path: str | Path, dpi: int = 150, bbox_inches: str = "tight
         DeprecationWarning,
         stacklevel=2,
     )
-    from .vis.exporters import export_figure, close_matplotlib_figure
-    path = Path(path)
-    fmt = path.suffix.lstrip(".") or "png"
-    written = export_figure(fig, path.with_suffix(""), formats=(fmt,), dpi=dpi)
-    close_matplotlib_figure(fig)
-    return written[fmt]
+    return _save_figure_impl(fig, path, dpi=dpi)
 
 
 def save_figures(figures: Mapping[str, object], output_dir: str | Path,
@@ -103,9 +108,9 @@ def export_report(
     # Save figures
     if figures:
         fig_dir = output_dir / "figures"
-        fig_paths = save_figures(figures, fig_dir, dpi=dpi)
-        for name, path in fig_paths.items():
-            paths[f"figure_{name}"] = path
+        fig_dir.mkdir(parents=True, exist_ok=True)
+        for name, fig in figures.items():
+            paths[f"figure_{name}"] = _save_figure_impl(fig, fig_dir / f"{name}.png", dpi=dpi)
 
     return paths
 

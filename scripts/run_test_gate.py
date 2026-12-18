@@ -589,17 +589,9 @@ def _local_package_version() -> str:
 
 def run_release_examples() -> None:
     """Run every RELEASE_EXAMPLES entry (family ``examples_smoke``)."""
-    try:
-        for example in RELEASE_EXAMPLES:
-            _run([sys.executable, example], family="examples_smoke")
-            print(f"PASS: {example}", flush=True)
-    finally:
-        # Restore static docs figures that examples mirror to keep tree clean, also after a failure
-        static_dir = ROOT / "docs/archive/tutorials_v030/_static/figures"
-        if static_dir.exists():
-            subprocess.run(
-                ["git", "checkout", "--", "docs/archive/tutorials_v030/_static/figures"], cwd=ROOT, check=False
-            )
+    for example in RELEASE_EXAMPLES:
+        _run([sys.executable, example], family="examples_smoke")
+        print(f"PASS: {example}", flush=True)
 
 
 def run_isolated_wheel_smoke(
@@ -644,7 +636,7 @@ def gate_wheel_smoke(
 
 def gate_dev() -> None:
     _run(
-        [sys.executable, "-m", "compileall", "-q", "jaxfne", "tests", "scripts"],
+        [sys.executable, "-m", "compileall", "-q", "jaxfne", "tests", "scripts", "examples"],
         family="compileall",
     )
     _run(

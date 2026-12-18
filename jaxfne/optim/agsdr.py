@@ -41,20 +41,10 @@ def step_agsdr_transform(
     ``AGSDRState``/``AGSDR`` naming and ``deselection_counter``/
     ``alpha_adaptive`` fields, this does NOT implement genetic deselection or
     adaptive two-phase search -- ``state`` is passed through unchanged, none
-    of its extra fields are read or updated. A separate, more elaborate
-    Adaptive Genetic SDR implementation exists at
-    :func:`jaxfne.optim.core.agsdr_transform` -- but it is NOT what
-    ``Model.tune(optimizer="AGSDR", ...)`` calls either (confirmed
-    2026-07-18: that string dispatches through ``_resolve_optimizer`` to a
-    blackbox candidate-proposal path, ``propose_blackbox_candidates``/
-    ``_run_agsdr_optimization_loop``, each of which implements its own
-    independent inline logic and never references ``agsdr_transform``;
-    passing the ``agsdr_transform()`` object itself as ``optimizer=`` also
-    does not work, since ``_resolve_optimizer`` has no branch for a raw
-    ``GradientTransformation`` and silently falls through to the same
-    generic blackbox path instead of calling its ``init``/``update``).
-    ``agsdr_transform`` is exercised only by ``tests/test_optim_tune.py``
-    directly, not by any confirmed production call path. Kept for backward compatibility with any caller
+    of its extra fields are read or updated. For canonical Optax-compliant
+    nested AGSDR use :func:`agsdr_optax_transform` (which is accepted directly
+    by ``Model.tune(optimizer=...)`` via ``_resolve_optimizer``).
+    Kept for backward compatibility with any caller
     using the lower-level ``step(u_t, grad_l, state, hyperparams)``
     signature.
     """

@@ -270,9 +270,9 @@ files.download('jaxfne_manifest.json')
 
 ### ImportError: "No module named 'jax'"
 
-JAX is optional. Install with full extras:
+`jax` and `jaxlib` are core required dependencies installed automatically with `jaxfne`. If your Colab runtime was reset or partially installed, reinstall:
 ```python
-%pip install "jaxfne[all]"
+%pip install --upgrade jaxfne
 ```
 
 ### RuntimeError: "CUDA not detected"

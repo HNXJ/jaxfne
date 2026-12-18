@@ -340,29 +340,6 @@ def render_pseudogenome_development_viewer(
     h0 = _hists(d0)
     h1 = _hists(d1)
 
-    # edge lines for optional overlay (sampled)
-    max_edges_per_cat = 300
-    def _edge_traces(dev, xs, ys, zs):
-        edge_traces = []
-        edge_colors = {"E→E": "#66c2a5", "E→I": "#fc8d62", "I→E": "#8da0cb", "I→I": "#e78ac3"}
-        rng = np.random.default_rng(1)
-        for cat in ("E→E", "E→I", "I→E", "I→I"):
-            idx = np.where(dev["edge_cat"] == cat)[0]
-            if idx.size == 0:
-                continue
-            if idx.size > max_edges_per_cat:
-                idx = np.sort(rng.choice(idx, size=max_edges_per_cat, replace=False))
-            xs_e, ys_e, zs_e = [], [], []
-            for k in idx:
-                p, q = int(dev["pre"][k]), int(dev["post"][k])
-                if p >= xs.size or q >= xs.size:
-                    continue
-                xs_e += [float(xs[p]), float(xs[q]), None]
-                ys_e += [float(ys[p]), float(ys[q]), None]
-                zs_e += [float(zs[p]), float(zs[q]), None]
-            edge_traces.append({"type": "scatter3d", "mode": "lines", "name": f"edges {cat} ({idx.size}/{dev['cat_counts'][cat]})", "x": xs_e, "y": ys_e, "z": zs_e, "line": {"color": edge_colors[cat], "width": 1}, "opacity": 0.18, "hoverinfo": "skip"})
-        return edge_traces
-
     # genome JSON pretty for <pre>
     import html as _html
     genome_pre = _html.escape(json.dumps(genome_rules, indent=2, sort_keys=False))

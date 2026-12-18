@@ -15,6 +15,6 @@ and committed artifacts. Études answer *what the grammar can demonstrate*;
 
 Earlier 0.4.x études are listed under the Archive navigation section; pre-0.5.10 tutorial and suite archives were relocated to `HNXJ/jaxfne-research` (`docs/archive_jaxfne_pre0510/`).
 
-Committed bundles live under `artifacts/etudes/<name>/` with `metrics.json` and
+Committed bundles live under `artifacts/etudes/bundles/<name>/` and paper replications under `artifacts/etudes/papers/<name>/` with `metrics.json` and
 `manifest.json` provenance. Field and spectral readouts in études are **proxy**
 quantities unless an explicit calibration receipt is supplied.
