@@ -1,6 +1,8 @@
-# zhang2025_spatial_predictive: preregistration (DRAFT v1, not pinned, not scored)
+# zhang2025_spatial_predictive: preregistration (v2: v1 plus transcription correction; not yet approved for scoring)
 
-Status: draft for owner review. Scored execution is blocked until the owner approves this document, resolves the open items in §8, and it is pinned as `PREREG_P3.md` (repo rule: a pinned prereg is never edited; a changed one becomes `PREREG_P3_v2.md`).
+Status: v2 supersedes v1 (`PREREG_P3.md`, approved by Hamm 2026-12-18) for one change only: the Figure 1E D-cell p-value list was transcribed with three values; the high-resolution render of PDF page 12 shows four (one per region). All other content is unchanged from v1.
+
+Region mapping: the paper prints four p-values per class in Figure 1E, 1H, 2B, 2E, 2H, 5B, 5E, 5H, and four regions appear as columns (V1, medial, lateral, anterior). The order inside each list is assumed to follow the columns (left to right); this is the remaining inference, recorded for owner check.
 
 Question: which combination of a conventional synaptic term, an H state and an ephaptic term reproduces the panel pattern of Zhang et al. (2025), Figures 1-5 and S2, under matched constraints? No mechanism is presupposed to be superior.
 
@@ -38,7 +40,7 @@ Pass rule per panel: pass = all listed metrics satisfied; partial = at least one
 |---|---|---|---|---|
 | 1C | cells tile preferred positions after training | T | none | T >= 0.80 |
 | 1D | N3 raises response in B and D cells | Q, S | — | Q and sign N3 > C3 |
-| 1E | N3 > C3 for B and D cells in V1, medial, lateral, anterior | S, E | B: 2.68e-4 / 1.41e-3 / 9.17e-3 / 1.76e-3 / 5.90e-3 / 0.0731; D: 4.83e-4 / 4.96e-3 / 0.0731 (verify, SOURCE §4) | S for each listed p; E on V1 B and D |
+| 1E | N3 > C3 for B and D cells in V1, medial, lateral, anterior | S, E | B: 2.68e-4 / 1.41e-3 / 9.17e-3 / 1.76e-3; D: 4.83e-4 / 4.96e-3 / 5.90e-3 / 0.0731 (corrected in v2: four values per class, one per region; verified on the high-resolution render of PDF page 12) | S for each listed p; E on V1 B and D |
 | 1G | D3 replacing C3 in repeated trials: no mismatch | Q | — | Q (trained response = C3 response) |
 | 1H | D4 vs D3 indistinguishable | N | B: 0.370 / 0.0815 / 0.478 / 0.599; D: 0.348 / 0.165 / 0.599 / 0.920 | N for each listed p |
 | 1J | N3 mismatch on open-loop trials (treadmill blocked) | Q | — | Q |

@@ -82,7 +82,7 @@ Listed as P values in the order the paper prints them. The paper does not define
 
 | Panel | Reported P values | Note |
 |---|---|---|
-| 1E | B cells: 2.68e-4 / 1.41e-3 / 9.17e-3 / 1.76e-3 / 5.90e-3 / 0.0731; D cells: 4.83e-4 / 4.96e-3 / 0.0731 (last value listed as in printed text) | ordering inferred |
+| 1E | B cells: 2.68e-4 / 1.41e-3 / 9.17e-3 / 1.76e-3; D cells: 4.83e-4 / 4.96e-3 / 5.90e-3 / 0.0731 (corrected from the render of PDF page 12: four values per class, one per region) | region order assumed left-to-right |
 | 1F | 0.0348 | running speed, exempt (behavior) |
 | 1H | B: 0.370 / 0.0815 / 0.478 / 0.599; D: 0.348 / 0.165 / 0.599 / 0.920 | D3 vs D4 null |
 | 1I | 0.249 | behavior, exempt |
