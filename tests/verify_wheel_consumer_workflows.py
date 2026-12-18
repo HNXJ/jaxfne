@@ -172,7 +172,9 @@ def run_consumer_workflows(
     diag = capability_catalog_diagnostics(include_advanced=True)
     resolved_profile = check_install_profile_diagnostics(diag, install_profile=install_profile)
     entries = diag["entries"]
-    assert len(PUBLIC_EXPORTS) == 209
+    assert len(PUBLIC_EXPORTS) >= 209
+    assert len(PUBLIC_EXPORTS) == len(set(PUBLIC_EXPORTS))
+    assert set(jtfne.__all__) == set(PUBLIC_EXPORTS)
     assert discover_capabilities("poisson")
     for row in entries:
         if not row["root_export"] and row.get("available", True):

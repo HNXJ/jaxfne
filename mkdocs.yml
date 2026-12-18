@@ -20,12 +20,6 @@ exclude_docs: |
   theory/notes/NEURON_IO_CHARACTERIZATION.md
   reference/project/performance_baseline.md
   theory/notes/brian2_benchmark_receipt.md
-  reference/releases/v0.2.0.md
-  reference/releases/v0.2.1.md
-  reference/releases/v0.2.3.md
-  reference/releases/v0.2.10.md
-  reference/releases/v0.2.18.md
-  reference/releases/v0.3.4.md
   theory/notes/conservation_proxy_diagnostics.md
   guides/interop/interactive_visualizations.md
   theory/operator_doctrine.md
@@ -33,7 +27,6 @@ exclude_docs: |
   theory/tensor_network_ancestry.md
   theory/doctrine/rbs_rbd_hdp_inventory.md
   reference/project/ci_policy.md
-  archive/tutorial_figures.md
   _generated/operator_inventory.md
   reference/api/model/bridges.md
   reference/api/model/plasticity.md
@@ -194,27 +187,6 @@ nav:
       - Contributing: reference/contributing.md
 
   - Archive:
-      - Overview: archive/index.md
-      - Tutorials:
-          - Single-neuron multimodal: archive/tutorials/basics/01_single_neuron_multimodal.md
-          - Two-neuron E/I: archive/tutorials/basics/02_two_neuron_ei.md
-          - Population E/I network: archive/tutorials/basics/03_network_100_ei.md
-          - 600n population, laminar readout: archive/tutorials/basics/04_v1_column.md
-          - V1–PFC dual column: archive/tutorials/basics/05_v1_pfc_dual_column.md
-          - Configuration API population: archive/tutorials/basics/06_v036_100_neuron_ei_population.md
-          - Source bookkeeping: archive/tutorials/basics/07_v037_source_bookkeeping.md
-          - LFP and CSD proxies: archive/tutorials/readouts/08_v038_lfp_csd_readout.md
-          - EEG, MEG, EMM proxies: archive/tutorials/readouts/09_v0310_eeg_meg_emm_proxy_bundle.md
-          - Sensory omission oddball: archive/tutorials/readouts/10_v0313_omission_oddball.md
-          - Multi-area laminar AGSDR: archive/tutorials/readouts/11_multi_laminar_cortical_agsdr.md
-          - Izhikevich emitter explorer: archive/tutorials/readouts/12_izhikevich_single_emitter_explorer.md
-          - Canonical column étude: archive/tutorials/readouts/13_canonical_column_etude.md
-          - Tutorial outputs: archive/tutorials/readouts/tutorial_outputs.md
-      - Suites:
-          - Suite 1 — Computational biophysics: archive/suites/06_jaxfne_suite_no_1_computational_biophysics.md
-          - Suite 2a — Spectrolaminar motif: archive/suites/07_jaxfne_suite_no_2_spectrolaminar_motif.md
-          - Suite 2b — Evoked L4 drive: archive/suites/08_jaxfne_suite_no_2_evoked_l4_drive.md
-          - Suite 3 — Low-frequency scaling: archive/suites/08_jaxfne_suite_no_3_low_frequency_scaling.md
       - Études:
           - Multiscale observation: etudes/multiscale_observation.md
           - Experiment A — Canonical multiscale: etudes/experiment_a.md
@@ -291,28 +263,10 @@ extra:
     scope_and_status.md: reference/project/scope_and_status.md
     source_field_equations.md: theory/source_field_equations.md
     tutorials/01_define_genome.md: tutorials/construct/01_define_genome.md
-    tutorials/01_single_neuron_multimodal.md: archive/tutorials/basics/01_single_neuron_multimodal.md
     tutorials/02_develop_genome.md: tutorials/construct/02_develop_genome.md
-    tutorials/02_two_neuron_ei.md: archive/tutorials/basics/02_two_neuron_ei.md
     tutorials/03_inspect_tensor.md: tutorials/construct/03_inspect_tensor.md
-    tutorials/03_network_100_ei.md: archive/tutorials/basics/03_network_100_ei.md
     tutorials/04_simulate_tensor.md: tutorials/construct/04_simulate_tensor.md
-    tutorials/04_v1_column.md: archive/tutorials/basics/04_v1_column.md
     tutorials/05_observe_fields.md: tutorials/extend/05_observe_fields.md
-    tutorials/05_v1_pfc_dual_column.md: archive/tutorials/basics/05_v1_pfc_dual_column.md
     tutorials/06_add_state.md: tutorials/extend/06_add_state.md
-    tutorials/06_jaxfne_suite_no_1_computational_biophysics.md: archive/suites/06_jaxfne_suite_no_1_computational_biophysics.md
-    tutorials/06_v036_100_neuron_ei_population.md: archive/tutorials/basics/06_v036_100_neuron_ei_population.md
     tutorials/07_add_dynamics.md: tutorials/extend/07_add_dynamics.md
-    tutorials/07_jaxfne_suite_no_2_spectrolaminar_motif.md: archive/suites/07_jaxfne_suite_no_2_spectrolaminar_motif.md
-    tutorials/07_v037_source_bookkeeping.md: archive/tutorials/basics/07_v037_source_bookkeeping.md
     tutorials/08_compare_nulls.md: tutorials/extend/08_compare_nulls.md
-    tutorials/08_jaxfne_suite_no_2_evoked_l4_drive.md: archive/suites/08_jaxfne_suite_no_2_evoked_l4_drive.md
-    tutorials/08_jaxfne_suite_no_3_low_frequency_scaling.md: archive/suites/08_jaxfne_suite_no_3_low_frequency_scaling.md
-    tutorials/08_v038_lfp_csd_readout.md: archive/tutorials/readouts/08_v038_lfp_csd_readout.md
-    tutorials/09_v0310_eeg_meg_emm_proxy_bundle.md: archive/tutorials/readouts/09_v0310_eeg_meg_emm_proxy_bundle.md
-    tutorials/10_v0313_omission_oddball.md: archive/tutorials/readouts/10_v0313_omission_oddball.md
-    tutorials/11_multi_laminar_cortical_agsdr.md: archive/tutorials/readouts/11_multi_laminar_cortical_agsdr.md
-    tutorials/12_izhikevich_single_emitter_explorer.md: archive/tutorials/readouts/12_izhikevich_single_emitter_explorer.md
-    tutorials/13_canonical_column_etude.md: archive/tutorials/readouts/13_canonical_column_etude.md
-    tutorials/tutorial_outputs.md: archive/tutorials/readouts/tutorial_outputs.md

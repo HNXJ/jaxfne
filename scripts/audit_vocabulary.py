@@ -56,12 +56,10 @@ DOC_SOURCES = (
 # Exempt: dated snapshots / archived / frozen evidence / generated material not
 # live release-facing prose. artifacts/programme/paper/publication/, docs/etudes/,
 # docs/theory/memory/protocol_*.md, and docs/theory/protocols/ are frozen evidence
-# surfaces; docs/reference/releases/ are dated snapshots; inventory records are dated
+# surfaces; inventory records are dated
 # planning documents (developer roadmap archived to artifacts/developer/fullroadmap.md,
 # gitignored).
 EXEMPT_PREFIXES = (
-    "docs/reference/releases/",
-    "docs/archive/tutorials_v030/",
     "docs/reference/changelog.md",
     "docs/_generated/",
     "artifacts/programme/paper/publication/",

@@ -595,9 +595,11 @@ def run_release_examples() -> None:
             print(f"PASS: {example}", flush=True)
     finally:
         # Restore static docs figures that examples mirror to keep tree clean, also after a failure
-        subprocess.run(
-            ["git", "checkout", "--", "docs/archive/tutorials_v030/_static/figures"], cwd=ROOT, check=False
-        )
+        static_dir = ROOT / "docs/archive/tutorials_v030/_static/figures"
+        if static_dir.exists():
+            subprocess.run(
+                ["git", "checkout", "--", "docs/archive/tutorials_v030/_static/figures"], cwd=ROOT, check=False
+            )
 
 
 def run_isolated_wheel_smoke(

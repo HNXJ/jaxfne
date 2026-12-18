@@ -25,7 +25,7 @@ merged = jtfne.merge_neuronal_tensors([t_v1, t_v1], name="v1_v1_compare")  # are
 print(jtfne.kappa_synchrony(spk, 0.5))
 ```
 
-Rules retained from [13 — Canonical column](../../archive/tutorials/readouts/13_canonical_column_etude.md): reuse `construct` for drive sweeps and `with_emitter_parameters` for graded per-layer drive — construction stays the expensive step.
+Reuse `construct` for drive sweeps and `with_emitter_parameters` for graded per-layer drive — construction stays the expensive step.
 
 This is the endpoint: every earlier step's variable carries forward to a comparative judgment on one canonical model. For frozen publication claims, see [Études](../../etudes/index.md).
 

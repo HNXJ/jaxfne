@@ -188,13 +188,6 @@ class TestDocsClassification:
         text = (REPO_ROOT / "docs/reference/api/core/sharding.md").read_text(encoding="utf-8")
         assert "_run_agsdr_optimization_loop" in text
 
-    def test_tutorial_11_labels_tutorial_variant(self):
-        text = (REPO_ROOT / "docs/archive/tutorials/readouts/11_multi_laminar_cortical_agsdr.md").read_text(
-            encoding="utf-8"
-        )
-        assert "TUTORIAL variant" in text
-        assert "not the canonical AGSDR" in text
-
     def test_source_uses_canonical_acronym_only(self):
         """No hyphenated 'Genetic-Stochastic' variant survives in jaxfne/."""
         hits = []

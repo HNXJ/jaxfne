@@ -233,6 +233,6 @@ This validates static PNG without interactive generation overhead. Full interact
 
 ## Related Documentation
 
-- [tutorial_outputs.md](../../archive/tutorials/readouts/tutorial_outputs.md): Output contract, static figure patterns
+- `tutorial_outputs.md` (archived to `HNXJ/jaxfne-research` `docs/archive_jaxfne_pre0510/`): Output contract, static figure patterns
 - [probe_operators.md](../readout/probe_operators.md): 8-operator specification
 - [tutorials/index.md](../../tutorials/index.md): Tutorial progression

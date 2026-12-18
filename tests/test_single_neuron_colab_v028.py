@@ -174,21 +174,6 @@ class TestSingleNeuronNotebook:
             "jaxfne.__version__" in full_source
         ), "Notebook must mention jaxfne.__version__"
 
-    def test_tutorial_doc_links_to_notebook(self):
-        """Test that tutorial documentation links to the notebook."""
-        doc_path = (
-            Path(__file__).parent.parent
-            / "docs"
-            / "archive"
-            / "tutorials"
-            / "basics"
-            / "01_single_neuron_multimodal.md"
-        )
-        content = doc_path.read_text(encoding="utf-8")
-        assert (
-            "jaxfne_v031_single_neuron.ipynb" in content
-        ), "Tutorial documentation must link to the canonical notebook"
-
     def test_notebook_follows_standard_structure(self):
         """Test that notebook follows v0.2.7 standard structure."""
         notebook_path = (
@@ -220,16 +205,6 @@ class TestSingleNeuronNotebook:
 
 class TestDocumentationConsistency:
     """Tests for documentation consistency with v0.3.4 notebook."""
-
-    def test_tutorial_index_mentions_single_neuron(self):
-        """The single-neuron tutorial (0.4.x) stays reachable from the docs Archive index."""
-        index_path = (
-            Path(__file__).parent.parent / "docs" / "archive" / "index.md"
-        )
-        content = index_path.read_text(encoding="utf-8")
-        assert "(tutorials/basics/01_single_neuron_multimodal.md)" in content, (
-            "docs/archive/index.md must link the single-neuron tutorial"
-        )
 
     def test_no_forbidden_vocabulary_in_notebook(self):
         """Test that notebook avoids forbidden internal terminology."""

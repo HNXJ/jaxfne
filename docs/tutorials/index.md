@@ -81,8 +81,8 @@ hierarchy order, one chord per connected pair, chord width by edge count.
 
 All notebooks follow the [Colab notebook standard](notebook_standard.md).
 Frozen scientific demonstrations are the **[Études](../etudes/index.md)**; the pages on this index are tutorials.
-Earlier stand-alone tutorials and the suites, written for 0.4.x, are in the
-[Archive](../archive/index.md).
+Pre-0.5.10 stand-alone tutorials and suites were relocated to
+`HNXJ/jaxfne-research` (`docs/archive_jaxfne_pre0510/`).
 
 ## Running
 
