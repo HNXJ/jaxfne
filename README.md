@@ -68,10 +68,21 @@ Import convention: `import jaxfne as jtfne`.
 | Public API surface | [docs/reference/public_surface_contract.md](docs/reference/public_surface_contract.md) |
 | Changelog | [docs/reference/changelog.md](docs/reference/changelog.md) |
 
-## Citation
+## How to Cite
 
 Concept DOI (all versions): [10.5281/zenodo.21448155](https://doi.org/10.5281/zenodo.21448155) ·
 [`CITATION.cff`](CITATION.cff) · [citation guide](docs/reference/citation.md)
+
+```bibtex
+@software{nejat2026jaxfne,
+  author  = {Nejat, Hamed},
+  title   = {jaxfne: JAX Field Neural Equations},
+  year    = {2026},
+  doi     = {10.5281/zenodo.21448155},
+  url     = {https://github.com/HNXJ/jaxfne},
+  license = {MIT}
+}
+```
 
 ## Canonical Visualization Atlas
 
