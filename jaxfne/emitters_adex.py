@@ -1051,6 +1051,8 @@ def simulate_adex(
     edge0_gain_mask=None,
     edge_delivery: str = "all_edges",
     source_feedback: Mapping[str, Any] | None = None,
+    state: Mapping[str, Any] | None = None,
+    return_state: bool = False,
 ) -> dict[str, Any]:
     """Simulate conductance-based AdEx cells on a sparse edge list.
 
@@ -1940,35 +1942,71 @@ def simulate_adex(
             spk, V, n_unres, n_done
         )
 
-    if ext is not None:
-        rkey0 = ext["key"]
-        ering0 = jnp.zeros((L, M), jnp.int32)
-    elif extm is not None:
-        rkey0 = mkey0
-        ering0 = jnp.zeros((L, M), jnp.int32)
+    if state is not None or return_state:
+        if edge_delivery == "event":
+            raise ValueError("simulate_adex: state/return_state is not supported with edge_delivery='event'")
+        if sf_mode is not None:
+            raise ValueError("simulate_adex: state/return_state is not supported with source_feedback")
+        if spike_replace_mask is not None or spike_replace_lam is not None or spike_replace_key is not None:
+            raise ValueError("simulate_adex: state/return_state is not supported with spike_replace_*")
+        if edge_gain_schedule is not None:
+            raise ValueError("simulate_adex: state/return_state is not supported with edge_gain_schedule")
+    if state is not None:
+        if V0_mV is not None:
+            raise ValueError("simulate_adex: V0_mV cannot be combined with state")
+        if ext is not None and ext.get("lam_2d") is not None:
+            raise ValueError("simulate_adex: 2D per-step ext_lambda schedule is not supported with state")
+        if extm is not None and mlam_2d is not None:
+            raise ValueError("simulate_adex: 2D per-step extm_lambda schedule is not supported with state")
+        if int(state["n_neurons"]) != N:
+            raise ValueError(f"simulate_adex: state n_neurons={state['n_neurons']} != N={N}")
+        if int(state["n_receptors"]) != R:
+            raise ValueError(f"simulate_adex: state n_receptors={state['n_receptors']} != R={R}")
+        if int(state["ring_length"]) != L:
+            raise ValueError(f"simulate_adex: state ring_length={state['ring_length']} != L={L}")
+        if int(state["n_ext_targets"]) != M:
+            raise ValueError(f"simulate_adex: state n_ext_targets={state['n_ext_targets']} != M={M}")
+        base_carry0 = (
+            jnp.asarray(state["V_mV"], dtype),
+            jnp.asarray(state["w_pA"], dtype),
+            jnp.asarray(state["ref_steps"], jnp.int32),
+            jnp.asarray(state["g_nS"], dtype),
+            jnp.asarray(state["delay_ring"], bool),
+            jnp.asarray(state["ext_ring"], jnp.int32),
+            jnp.int32(state["step"]),
+            state["ext_key"],
+        )
     else:
-        rkey0 = jnp.zeros((), jnp.int32)
-        ering0 = jnp.zeros((0,), jnp.int32)
-    base_carry0 = (
-        V0,
-        jnp.zeros((N,), dtype),
-        jnp.zeros((N,), jnp.int32),
-        jnp.zeros((N, R), dtype),
-        jnp.zeros((L, N), bool),
-        ering0,
-        jnp.int32(0),
-        rkey0,
-    )
+        if ext is not None:
+            rkey0 = ext["key"]
+            ering0 = jnp.zeros((L, M), jnp.int32)
+        elif extm is not None:
+            rkey0 = mkey0
+            ering0 = jnp.zeros((L, M), jnp.int32)
+        else:
+            rkey0 = jnp.zeros((), jnp.int32)
+            ering0 = jnp.zeros((0,), jnp.int32)
+        base_carry0 = (
+            V0,
+            jnp.zeros((N,), dtype),
+            jnp.zeros((N,), jnp.int32),
+            jnp.zeros((N, R), dtype),
+            jnp.zeros((L, N), bool),
+            ering0,
+            jnp.int32(0),
+            rkey0,
+        )
     step_impl = (
         _body0_impl if (ext is not None and d_ext == 0)
         else (_bodyM_impl if use_multi else _body_impl)
     )
+    ringf = eringf = tf = rkeyf = None
     if sf_mode is None:
         def scan_body(carry, I_t):
             next_carry, _, _, out = step_impl(carry, I_t, None)
             return next_carry, out
 
-        (V, w, ref, g, _, _, _, _), ys = jax.lax.scan(
+        (V, w, ref, g, ringf, eringf, tf, rkeyf), ys = jax.lax.scan(
             scan_body, base_carry0, I_all, length=n_steps
         )
         q_trace = None
@@ -2032,6 +2070,21 @@ def simulate_adex(
     }
     if record_v:
         result["V_mV"] = ys[1]
+    if return_state:
+        result["state"] = {
+            "V_mV": V,
+            "w_pA": w,
+            "ref_steps": ref,
+            "g_nS": g,
+            "delay_ring": ringf,
+            "ext_ring": eringf,
+            "step": int(tf),
+            "ext_key": rkeyf,
+            "n_neurons": N,
+            "n_receptors": R,
+            "ring_length": L,
+            "n_ext_targets": M,
+        }
     if q_trace is not None:
         result["q"] = q_trace
     if event_info is not None:
@@ -2577,3 +2630,59 @@ def simulate_adex_hdp_registered(
     if record_w_trace:
         result["w_trace_nS"] = ys[3]
     return result
+
+
+def simulate_adex_chunks(
+    model: Any,
+    sim: Any,
+    *,
+    chunk_steps: int,
+    record_v: bool = False,
+):
+    """Stream chunked host spike (and optional ``V_mV``) blocks for an AdEx ``Model``.
+
+    Avoids full-run membrane-voltage allocation (e.g. ``53 GB`` for 66k cells × 20 s)
+    and eliminates any need to import private ``_construct_adex`` helpers or use a
+    dummy HDP rule. Carries the full :func:`simulate_adex` state bit-for-bit across
+    chunks with no HDP weight-bound restriction.
+    """
+    from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args
+
+    if not (isinstance(chunk_steps, (int, np.integer)) and int(chunk_steps) >= 1):
+        raise ValueError(f"chunk_steps must be a positive integer, got {chunk_steps!r}")
+    if int(sim.n_steps) < 1:
+        raise ValueError(f"sim.n_steps must be >= 1, got {sim.n_steps!r}")
+    emitter = getattr(model, "params", {}).get("emitter")
+    if not isinstance(emitter, AdExParams):
+        raise ValueError("simulate_adex_chunks requires an AdEx Model (emitter must be AdExParams)")
+
+    dtype = getattr(getattr(sim, "resolved_runtime", None), "actual_dtype", jnp.float32)
+    kk = adex_kernel_args(model, sim.dt_ms, dtype=dtype)
+    dk = adex_external_drive_kwargs(model, sim) if getattr(sim, "poisson_drive", None) is not None else {}
+
+    state = None
+    done = 0
+    total = int(sim.n_steps)
+    step_chunk = int(chunk_steps)
+    while done < total:
+        n = min(step_chunk, total - done)
+        out = simulate_adex(
+            **kk,
+            **dk,
+            n_steps=n,
+            dt_ms=sim.dt_ms,
+            record_v=record_v,
+            state=state,
+            return_state=True,
+        )
+        state = out["state"]
+        chunk: dict[str, Any] = {
+            "spikes": np.asarray(out["spikes"], dtype=bool),
+            "step_start": done,
+            "step_stop": done + n,
+        }
+        if record_v:
+            chunk["V_mV"] = np.asarray(out["V_mV"])
+        del out
+        done += n
+        yield chunk

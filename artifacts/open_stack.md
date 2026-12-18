@@ -14,8 +14,7 @@ Each line has its todo row, named in the line.
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
 
-- O-0518-LANSA-ADEX [Rank 1 — LANSA blocker] `jomission/laminar/allen_v1_replica.py:187-217` bypasses `model.simulate` (`53 GB` full-`V` recording at `66,552` cells × `20 s`) via private `jaxfne._construct_adex` + dummy `synthetic_presyn_gain` HDP rule; needs public `record_v=False` / chunked resumable AdEx carry surface | agent | since 2026-12-18 | closes when public chunked/no-`V` AdEx route passes parity & memory tests (`task-0518-perf`)
-- O-0518-FIELD [Rank 2 — LANSA E0/E1] Remaining LANSA delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`) & calibrated finite-coherence coupling (`LANSA-SCZ`/`SCZ` has 0 `jaxfne` blocker, blocked on Mulvey 2025 `media-2.xlsx`; `Fixation-GLO` has 0 active `jaxfne` blocker) | agent | since 2026-12-17 | closes when self/cross spectral & calibrated coupling helpers pass conservation/reciprocity/PSD tests (`task-0518-field`)
+- O-0518-FIELD [Rank 1 — LANSA E0/E1] Remaining LANSA delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`) & calibrated finite-coherence coupling (`O-0518-LANSA-ADEX` closed 2026-12-18; `LANSA-SCZ`/`SCZ` has 0 `jaxfne` blocker, blocked on Mulvey 2025 `media-2.xlsx`; `Fixation-GLO` has 0 active `jaxfne` blocker) | agent | since 2026-12-17 | closes when self/cross spectral & calibrated coupling helpers pass conservation/reciprocity/PSD tests (`task-0518-field`)
 
 ## Deferred (0.5.18 — No Active Consumer Blocker)
 
