@@ -287,6 +287,32 @@ _, hist = jms.simulate_coupled_system(
 \end{lstlisting}
 \end{minipage}
 
+\subsection{Reference Modeling Workflows}
+\label{sec:workflows}
+
+To connect JaxFNE's modeling primitives to reproducible scientific practice, we organize usage into three composable reference workflows: (i) \textbf{declarative model construction and multiscale composition} via \texttt{configuration()}, \texttt{construct()}, and (under \texttt{jaxfne.multiscale}) \texttt{ChannelSpec}, \texttt{build\_conductance\_cell\_step}, and unit-checked bidirectional coupling \texttt{simulate\_coupled\_system(..., strict\_units=True)} (with optional NWB export via \texttt{jaxfne[jnwb]}); (ii) \textbf{differentiable forward simulation, source-to-field prediction, and inverse estimation} directly across point, multicompartment Hines, neural-mass, and extracellular field solvers (\texttt{Model.simulate()}, \texttt{Model.tune()}, \texttt{jax.grad}/\texttt{jax.jacfwd}, and Optax), paired with exact current-conservation and Neumann compatibility diagnostics (Sections~\ref{sec:framework}--\ref{sec:multiscale}); and (iii) an \textbf{iterative, dual-gate agent-assisted computational research protocol} (Fig.~\ref{fig:workflows}; notation local to this subsection) that embeds JaxFNE inside a closed-loop state-transition cycle with independent agent peer review and mandatory human acceptance:
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item \textbf{Inputs:} Let $P$ denote biological or empirical modeling targets and constraints, $M$ biophysical and anatomical parameter priors with physical units, and $L$ relevant domain literature.
+  \item \textbf{Conditional model formalization and unit verification:} If the candidate mechanism is not yet represented as an executable differentiable model, formalize it in JaxFNE ($(P, M) \mapsto \mathcal{M}_{\mathrm{JaxFNE}}$ via \texttt{configuration()}/\texttt{construct()} and \texttt{jaxfne.multiscale}), verifying unit-label equality (\texttt{strict\_units=True}), current conservation, and step-size stability.
+  \item \textbf{Inspection and state initialization:} Agents read $L$ and $M$, inspect $\mathcal{M}_{\mathrm{JaxFNE}}$ and existing benchmarks, and formulate candidate simulations, ablations, and numerical controls $C$ (informed by JaxFNE's public capability catalog and domain workflow guides) together with candidate mechanistic hypotheses and observables $H$, forming the initial research state $S_0 = (P, M, L, C, H)$.
+  \item \textbf{Simulation, differentiation, and falsification:} Given state $S_t$, execute the JaxFNE simulation and verification pipeline $f$—running unit-checked forward simulations, parameter and identifiability sweeps, negative controls (channel or feedback ablations, uncoupled interaction cutoffs, step-size refinement), and gradient-based inverse analyses—to produce structured, versioned outputs $R_t = f(S_t)$.
+  \item \textbf{Internal-review dossier composition:} Compose a complete draft dossier $\mathcal{D}_t$ comprising the main manuscript, supplementary materials, reproducible code and figure bundles, and a structured cover letter to reviewer agents.
+  \item \textbf{Independent agent peer review:} A panel of $n$ independent, read-only reviewer agents (e.g., $n = 3$, isolated from the drafting context, while noting that sharing a drafter-written cover letter or same-family models limits true epistemic independence) inspects $\mathcal{D}_t$ and primary verification records $R_t$, returning structured evaluations $E_t = \{e_1, \dots, e_n\}$.
+  \item \textbf{State update:} Update the research state $S_{t+1} \leftarrow \mathrm{Update}(S_t, R_t, \mathcal{D}_t, E_t)$ from the evaluations, draft, and verified progress.
+  \item \textbf{Unanimous internal acceptance gate:} If every reviewer in $E_t$ issues unconditional acceptance, proceed to Step~9; otherwise return to Step~4. In practice, explicit revision or budget caps escalate the dossier to Step~9 with unresolved objections attached when structural modeling or data limits preclude unconditional acceptance.
+  \item \textbf{Human review and decision gate:} Human researchers review the compact digest, primary verification records, and decision letter. If accepted, proceed to release or journal submission; otherwise update $S_{t+1}$ with human rulings and return to Step~4.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_standard_workflows.pdf}
+\caption{\textbf{Reference JaxFNE modeling workflows and 9-step dual-gate closed-loop protocol.} JaxFNE provides the executable model-formalization, multiscale simulation, differentiation, and domain-workflow specification substrate (blue: Steps~2 and~4, plus workflow guides read in Step~3), while external agent orchestration handles literature inspection, drafting, and read-only multi-agent peer review (amber: Steps~3 and~5--8), and human researchers retain final scientific acceptance authority (green: Step~9).}
+\label{fig:workflows}
+\end{figure*}
+\FloatBarrier
+
+\paragraph{Implementation and governance boundary.} JaxFNE ships the executable modeling, source-to-field, unit-checking, differentiation, and domain-workflow specification substrate (Steps~2 and~4, with workflow guides informing Step~3); orchestration of the multi-agent drafting and peer-review loop (Steps~3 and~5--8) is a proposed reference workflow executed by external agent frameworks and is distinct from JaxFNE's numerical and scaling benchmarks in Sections~\ref{sec:verification}--\ref{sec:multiscale}. Iterative model refinement against the same empirical target across Steps~4--9 introduces overfitting and confirmation-bias risks that remain an explicit human scientific responsibility (e.g., enforcing pre-registered controls, held-out test protocols, and negative ablations). Automated internal review is intended to catch numerical drift, unit mismatches, and missing controls, but does not replace external scientific peer review or human authority at Step~9.
+
 \section{Mathematical Framework}
 \label{sec:framework}
 

@@ -1183,8 +1183,114 @@ def build_fig12(out_dir: Path) -> tuple[int, list[str]]:
     return save_fig(fig, out_dir / "fig12.pdf")
 
 
+def build_fig_workflows(out_dir: Path) -> tuple[int, list[str]]:
+    """Build fig_standard_workflows.pdf: Reference JaxFNE Modeling Workflows & 9-Step Protocol."""
+    fig, ax = plt.subplots(figsize=(7.15, 3.55))
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 5.30)
+    ax.axis("off")
+
+    def box(x: float, y: float, w: float, h: float, title: str, body: str, fc: str, ec: str, tc: str = DARK) -> None:
+        p = patches.FancyBboxPatch(
+            (x, y), w, h,
+            boxstyle="round,pad=0.04,rounding_size=0.09",
+            facecolor=fc, edgecolor=ec, linewidth=1.05, zorder=3,
+        )
+        ax.add_patch(p)
+        ax.text(x + w / 2, y + h - 0.13, title, ha="center", va="top",
+                fontsize=6.5, fontweight="bold", color=tc, zorder=4)
+        ax.text(x + w / 2, y + h / 2 - 0.14, body, ha="center", va="center",
+                fontsize=5.9, color="#222222", linespacing=1.18, zorder=4)
+
+    def diamond(cx: float, cy: float, rx: float, ry: float, text: str, fc: str, ec: str) -> None:
+        pts = [(cx, cy + ry), (cx + rx, cy), (cx, cy - ry), (cx - rx, cy)]
+        poly = patches.Polygon(pts, closed=True, facecolor=fc, edgecolor=ec, linewidth=1.05, zorder=3)
+        ax.add_patch(poly)
+        ax.text(cx, cy, text, ha="center", va="center", fontsize=5.9, fontweight="bold", color=DARK, zorder=4)
+
+    def arrow(x0: float, y0: float, x1: float, y1: float, col: str = GRAY, rad: float = 0.0) -> None:
+        ax.annotate(
+            "", xy=(x1, y1), xytext=(x0, y0),
+            arrowprops=dict(arrowstyle="-|>", color=col, lw=1.05,
+                            connectionstyle=f"arc3,rad={rad}"),
+            zorder=2,
+        )
+
+    fc_in, ec_in = "#F4F6F9", "#607080"
+    fc_j, ec_j = TINT_BLUE, BLUE
+    fc_o, ec_o = TINT_ORANGE, ORANGE
+    fc_h, ec_h = "#EAF7F1", GREEN
+    tc_o, tc_h = "#A04000", "#1B5E20"
+
+    # Top row (Steps 1 -> 2 -> 3 -> 4)
+    box(0.10, 3.72, 1.50, 1.28, "1. Inputs", "Targets $P$\nPriors & units $M$\nLiterature $L$", fc_in, ec_in)
+    diamond(2.45, 4.36, 0.58, 0.52, "2. Model\nready?", fc_j, ec_j)
+    box(1.68, 2.58, 1.95, 0.82, "2b. JaxFNE Formalize",
+        "configuration() / construct()\nChannelSpec · strict_units=True", fc_j, ec_j, BLUE)
+    box(3.70, 3.72, 2.35, 1.28, "3. Inspect & Initialize",
+        "Read $L, M$; inspect model\nForm controls $C$, hyp. $H$\n$S_0 = (P, M, L, C, H)$", fc_o, ec_o, tc_o)
+    box(6.55, 3.72, 3.35, 1.28, "4. Simulate & Falsify (JaxFNE)",
+        "Multiscale & field solvers · jax.grad\nConservation, unit & ablation checks\nStructured outputs $R_t = f(S_t)$", fc_j, ec_j, BLUE)
+
+    arrow(1.64, 4.36, 1.85, 4.36)
+    arrow(3.05, 4.36, 3.66, 4.36)
+    ax.text(3.35, 4.46, "Yes", ha="center", va="bottom", fontsize=5.9, color=tc_h, fontweight="bold")
+    arrow(2.45, 3.82, 2.45, 3.44, BLUE)
+    ax.text(2.53, 3.63, "No", ha="left", va="center", fontsize=5.9, color=tc_o, fontweight="bold")
+    arrow(3.67, 2.99, 4.25, 3.68, BLUE, rad=0.18)
+    arrow(6.09, 4.36, 6.51, 4.36)
+
+    # Bottom row (Steps 5 -> 6 -> 7 -> 8 -> 9)
+    box(0.10, 0.96, 1.75, 1.15, "5. Compose Draft",
+        "Dossier $\\mathcal{D}_t$:\nMain, supplement, code,\nfigures & reviewer letter", fc_o, ec_o, tc_o)
+    box(2.12, 0.96, 1.85, 1.15, "6. Reviewer Agents",
+        "$n$ read-only reviewers\n(e.g., $n=3$) inspect\n$\\mathcal{D}_t, R_t \\to E_t$", fc_o, ec_o, tc_o)
+    box(4.24, 0.96, 1.75, 1.15, "7. Update State",
+        "$S_{t+1} \\leftarrow$\nUpdate$(S_t, R_t, \\mathcal{D}_t, E_t)$", fc_o, ec_o, tc_o)
+    diamond(6.92, 1.54, 0.68, 0.56, "8. All $e_i$\nACCEPT?", fc_o, ec_o)
+    box(8.05, 0.96, 1.85, 1.15, "9. Human Gate",
+        "Review digest &\ndecision letter.\nAccept $\\to$ release", fc_h, ec_h, tc_h)
+
+    # Zero-crossing Step 4 -> Step 5 connector along corridor y=2.34 (strictly below 2b at y>=2.54 and above row 2 at y<=2.15)
+    ax.plot([6.62, 6.62, 0.98, 0.98], [3.68, 2.34, 2.34, 2.18], color=GRAY, lw=1.05, zorder=2)
+    ax.annotate("", xy=(0.98, 2.14), xytext=(0.98, 2.28),
+                arrowprops=dict(arrowstyle="-|>", color=GRAY, lw=1.05), zorder=2)
+
+    arrow(1.89, 1.54, 2.08, 1.54)
+    arrow(4.01, 1.54, 4.20, 1.54)
+    arrow(6.03, 1.54, 6.22, 1.54)
+    arrow(7.62, 1.54, 8.01, 1.54, GREEN)
+    ax.text(7.81, 1.64, "Yes", ha="center", va="bottom", fontsize=5.9, color=tc_h, fontweight="bold")
+
+    # Zero-crossing feedback loop: Step 8 (No) -> Step 4 bottom-center (x=7.70)
+    ax.plot([6.92, 6.92, 7.70, 7.70], [2.12, 2.70, 2.70, 3.64], color=ORANGE, lw=1.05, zorder=2)
+    ax.annotate("", xy=(7.70, 3.68), xytext=(7.70, 3.55),
+                arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=1.05), zorder=2)
+    ax.text(6.84, 2.48, "No (revise)", ha="right", va="center", fontsize=5.8, color=tc_o, fontweight="bold")
+
+    # Zero-crossing feedback loop: Step 9 (Revise) -> Step 4 bottom-right (x=8.98)
+    arrow(8.98, 2.15, 8.98, 3.68, GREEN, rad=0.0)
+    ax.text(9.06, 2.90, "Revise\n(update $S$)", ha="left", va="center", fontsize=5.8, color=tc_h, fontweight="bold")
+
+    # Bottom legend bar
+    leg_bar = patches.FancyBboxPatch(
+        (0.10, 0.12), 9.80, 0.56,
+        boxstyle="round,pad=0.03,rounding_size=0.07",
+        facecolor="#F8F9FA", edgecolor="#CCCCCC", linewidth=0.8, zorder=2,
+    )
+    ax.add_patch(leg_bar)
+    ax.text(
+        5.00, 0.40,
+        "Slate: Inputs (Step 1)  ·  Blue: JaxFNE substrate (Steps 2, 2b, 4)  ·  Amber: External agent orchestration (Steps 3, 5–8)  ·  Green: Human authority (Step 9)",
+        ha="center", va="center", fontsize=5.6, fontweight="bold", color=DARK, zorder=4,
+    )
+
+    fig.subplots_adjust(left=0.005, right=0.995, top=0.995, bottom=0.005)
+    return save_fig(fig, out_dir / "fig_standard_workflows.pdf")
+
+
 def build_all_main(out_dir: Path) -> list[dict[str, Any]]:
-    """Build fig01.pdf .. fig12.pdf and return manifest records."""
+    """Build fig01.pdf .. fig12.pdf and fig_standard_workflows.pdf and return manifest records."""
     builders = [
         ("fig01.pdf", lambda: build_fig01(out_dir)),
         ("fig02.pdf", lambda: build_fig02(out_dir)),
@@ -1198,6 +1304,7 @@ def build_all_main(out_dir: Path) -> list[dict[str, Any]]:
         ("fig10.pdf", lambda: build_fig10(out_dir)),
         ("fig11.pdf", lambda: build_fig11(out_dir)),
         ("fig12.pdf", lambda: build_fig12(out_dir)),
+        ("fig_standard_workflows.pdf", lambda: build_fig_workflows(out_dir)),
     ]
     records = []
     for fname, fn in builders:

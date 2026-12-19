@@ -24,17 +24,21 @@ def main() -> int:
     group.add_argument("--main", action="store_true")
     group.add_argument("--supp", action="store_true")
     group.add_argument("--all", action="store_true")
+    group.add_argument("--workflows-only", action="store_true")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--out-dir", type=Path, default=FIG_DIR)
     parser.add_argument("--manifest", type=Path, default=None)
     args = parser.parse_args()
 
     os.environ["JAXFNE_PREPRINT_DATA"] = str(args.data_dir)
-    from paper.source_to_field.build_main_figures import build_all_main
+    from paper.source_to_field.build_main_figures import build_all_main, build_fig_workflows
     from paper.source_to_field.build_supp_figures import build_all_supp
 
     apply_rc()
     records = []
+    if args.workflows_only:
+        sz, findings = build_fig_workflows(args.out_dir)
+        records.append({"file": "fig_standard_workflows.pdf", "bytes": sz, "findings": findings})
     if args.main or args.all:
         records.extend(build_all_main(args.out_dir))
     if args.supp or args.all:

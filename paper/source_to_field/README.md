@@ -1,11 +1,17 @@
 # Reproducing the Manuscript Figures and PDFs (`paper/source_to_field`)
 
-All 34 manuscript figures (`fig01.pdf`--`fig12.pdf`, `fig13_multiscale_propofol.pdf`, `figS01.pdf`--`figS20.pdf`, `fig_5model_ablation.pdf`) and both PDFs (`main.pdf`, `supplement.pdf`) can be regenerated from a clean checkout without external private caches using the archived inputs in `paper/source_to_field/data/`.
+All 35 manuscript figures (`fig01.pdf`--`fig12.pdf`, `fig_standard_workflows.pdf`, `fig13_multiscale_propofol.pdf`, `figS01.pdf`--`figS20.pdf`, `fig_5model_ablation.pdf`) and both PDFs (`main.pdf`, `supplement.pdf`) can be regenerated from a clean checkout without external private caches using the archived inputs in `paper/source_to_field/data/`.
 
-## 1. Regenerate Core 32 Figures (`fig01`--`fig12`, `figS01`--`figS20`)
+## 1. Regenerate Core Figures (`fig01`--`fig12`, `fig_standard_workflows`, `figS01`--`figS20`)
 
 ```bash
 python paper/source_to_field/build_figures.py --all
+```
+
+## 2. Verify Manuscript Style, Worked Examples, Figure Budgets, and Fonts
+
+```bash
+python paper/source_to_field/verify_manuscript_parity.py
 ```
 
 Optional flags:
