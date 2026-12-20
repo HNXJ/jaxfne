@@ -1,0 +1,10 @@
+{
+  "git_sha": "8af25e2017d6316bd0dc41d4bcfebaf2c6f1b71b",
+  "backend": "cpu",
+  "dtype": "float64",
+  "seeds": [
+    100,
+    101
+  ],
+  "regime": "jansenrit1995_p6_fresh_seeds_through_configuration_route"
+}
