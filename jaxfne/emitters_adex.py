@@ -2691,9 +2691,10 @@ def simulate_adex_chunks(
     if pdrive is not None:
         drives = pdrive if isinstance(pdrive, (list, tuple)) else [pdrive]
         for drv in drives:
-            if getattr(drv, "rate_schedule_hz", None) is not None:
+            _get = (lambda k, d=drv: d.get(k)) if isinstance(drv, dict) else (lambda k, d=drv: getattr(d, k, None))
+            if _get("rate_schedule_hz") is not None:
                 raise ValueError("simulate_adex_chunks does not support poisson_drive.rate_schedule_hz")
-            if getattr(drv, "t_start_ms", None) is not None or getattr(drv, "t_stop_ms", None) is not None:
+            if _get("t_start_ms") is not None or _get("t_stop_ms") is not None:
                 raise ValueError("simulate_adex_chunks does not support poisson_drive time windows (t_start_ms/t_stop_ms)")
 
     # R-06: Use compute_dtype (matching model.simulate) rather than actual_dtype

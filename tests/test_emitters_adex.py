@@ -905,3 +905,100 @@ def test_simulate_adex_chunks_public_helper_parity_and_no_v():
     spk_cat = np.concatenate([c["spikes"] for c in chunks], axis=0)
     np.testing.assert_array_equal(spk_cat, np.asarray(ref.spikes, dtype=bool))
 
+
+def test_packet_b_adex_chunks_fail_closed_bfloat16_record_v_and_state_guards():
+    """Packet B: R-02, R-03, R-05, R-06, R-10, R-12, R-13, and R-14 record_v=True parity."""
+    import jaxfne as jtfne
+    from jaxfne.emitters_adex import simulate_adex_chunks
+
+    cfg = (
+        jtfne.configuration()
+        .network(name="V1", n=8, cell_types={"E": 0.75, "PV": 0.25})
+        .emitter(family="adex", adex_decay="exp")
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+        .connections(
+            name="e_e",
+            source={"cell_type": "E"},
+            target={"cell_type": "E"},
+            probability=0.5,
+            weight=60.0,
+            mechanism="AMPA",
+            delay_ms=0.5,
+        )
+    )
+    model = jtfne.construct(cfg)
+    pdrive = {
+        "n_sources": 4,
+        "rate_hz": 300.0,
+        "weight_nS": 2.0,
+        "mechanism": "AMPA",
+        "target_cell_types": ["E", "PV"],
+        "delay_ms": 0.4,
+        "seed": 5,
+    }
+    sim = jtfne.simulation(duration_ms=10.0, dt_ms=0.1, poisson_drive=pdrive)
+
+    # R-13: eager validation without calling next()
+    with pytest.raises(ValueError, match="chunk_steps"):
+        simulate_adex_chunks(model, sim, chunk_steps=0)
+
+    # R-02: fail-closed on unsupported Simulation manipulations & RuntimeConfig
+    sim_ev = jtfne.simulation(duration_ms=5.0, dt_ms=0.1, runtime=jtfne.RuntimeConfig(edge_delivery="event"))
+    with pytest.raises(ValueError, match="edge_delivery"):
+        simulate_adex_chunks(model, sim_ev, chunk_steps=10)
+    sim_hdp = jtfne.simulation(duration_ms=5.0, dt_ms=0.1, runtime=jtfne.RuntimeConfig(enable_hdp=True))
+    with pytest.raises(ValueError, match="enable_hdp"):
+        simulate_adex_chunks(model, sim_hdp, chunk_steps=10)
+
+    # R-05: fail-closed on drive windows
+    sim_win = jtfne.simulation(
+        duration_ms=5.0, dt_ms=0.1, poisson_drive={**pdrive, "t_start_ms": 1.0, "t_stop_ms": 4.0}
+    )
+    with pytest.raises(ValueError, match="time windows"):
+        simulate_adex_chunks(model, sim_win, chunk_steps=10)
+
+    # R-06: bfloat16 uses compute_dtype (float32, matching default simulate) rather than actual_dtype
+    sim_bf16 = jtfne.simulation(
+        duration_ms=5.0, dt_ms=0.1, poisson_drive=pdrive, runtime=jtfne.RuntimeConfig(dtype="bfloat16")
+    )
+    sim_f32_5 = jtfne.simulation(duration_ms=5.0, dt_ms=0.1, poisson_drive=pdrive)
+    res_f32_5 = model.simulate(sim_f32_5)
+    chunks_bf16 = list(simulate_adex_chunks(model, sim_bf16, chunk_steps=20, record_v=True))
+    assert chunks_bf16[0]["V_mV"].dtype == np.float32
+    spk_bf16 = np.concatenate([c["spikes"] for c in chunks_bf16], axis=0)
+    np.testing.assert_array_equal(spk_bf16, np.asarray(res_f32_5.spikes, dtype=bool))
+
+    # R-14: record_v=True chunk parity
+    res_v = model.simulate(sim)
+    chunks_v = list(simulate_adex_chunks(model, sim, chunk_steps=35, record_v=True))
+    v_cat = np.concatenate([c["V_mV"] for c in chunks_v], axis=0)
+    np.testing.assert_array_equal(v_cat, np.asarray(res_v.V_m))
+
+    # R-10 & R-12: step is jnp.int32 (JIT-traceable) and malformed ext_key raises ValueError
+    params = make_adex_params(["E"] * 4)
+    base_kw = dict(
+        dt_ms=0.1,
+        decay="exp",
+        edge_pre=np.zeros(0, dtype=np.int32),
+        edge_post=np.zeros(0, dtype=np.int32),
+        edge_weight_nS=np.zeros(0, dtype=np.float32),
+        edge_receptor=np.zeros(0, dtype=np.int32),
+        edge_delay_steps=np.zeros(0, dtype=np.int32),
+        receptor_reversal_mV=(0.0,),
+        receptor_tau_ms=(2.0,),
+        ext_targets=np.arange(4, dtype=np.int32),
+        ext_weight_nS=2.0,
+        ext_receptor=0,
+        ext_delay_steps=2,
+        key=jax.random.PRNGKey(1),
+    )
+    c1 = simulate_adex(params, n_steps=10, ext_lambda=0.05, return_state=True, **base_kw)
+    assert isinstance(c1["state"]["step"], jax.Array)
+    bad_key_state = dict(c1["state"], ext_key="not_a_key")
+    with pytest.raises(ValueError, match="ext_key"):
+        simulate_adex(params, n_steps=10, ext_lambda=0.05, state=bad_key_state, **base_kw)
+    # R-03: 1D ext_lambda schedule refused with state=
+    with pytest.raises(ValueError, match="ext_lambda"):
+        simulate_adex(params, n_steps=10, ext_lambda=np.full(10, 0.05), state=c1["state"], **base_kw)
+
+
