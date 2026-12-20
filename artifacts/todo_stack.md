@@ -33,7 +33,7 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
 - task-post0515-active-dendrites [A then H] Design and qualify active dendritic mechanisms ($Ca^{2+}$ plateau spikes and bAPs) preserving `AdEx2Comp` Phase B invariants. Closes when: preregistered analytical/AD/conservation tests pass and Phase C hold is lifted/scoped. Blocked by: Phase C hold.
-- task-post0515-experimental-design [A] Extend differentiable source-to-field experimental design (`flagship_closed_loop.py` / inverse sensitivity tools) for general multi-protocol parameter identifiability. Closes when: reusable differentiable Fisher/Jacobian design helper is qualified on CPU & GPU. Blocked by: none.
+- task-post0515-experimental-design [A] Extend differentiable source-to-field experimental design (`flagship_closed_loop.py` / inverse sensitivity tools) for general multi-protocol parameter identifiability. Closes when: reusable differentiable Fisher/Jacobian design helper is qualified on CPU & GPU. Blocked by: none. Claimed 2026-12-20 by claude (jchat `claude.a0d51294`, `p-jaxfne`): branch `_temp_fisher_design`, files `jaxfne/analysis/fisher_design.py` + `tests/test_fisher_design.py`; other sessions leave this row and those files alone.
 
 ### Post-0.5.15 Pure-JAX Performance Optimizations (non-blocking for v0.5.15)
 
