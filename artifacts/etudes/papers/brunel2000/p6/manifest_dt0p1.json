@@ -1,0 +1,9 @@
+{
+  "git_sha": "6eee9ed98ef66cff1087a6dee70fa1859411d5da",
+  "backend": "gpu",
+  "dtype": "float32",
+  "seeds": [
+    100
+  ],
+  "regime": "brunel2000_p6_public_api_fresh_seeds"
+}

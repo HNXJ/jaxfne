@@ -1,0 +1,110 @@
+{
+  "paper": "brunel2000",
+  "stage": "P6",
+  "git_sha": "6eee9ed98ef66cff1087a6dee70fa1859411d5da",
+  "backend": "gpu",
+  "dtype": "float32",
+  "seeds": [
+    100
+  ],
+  "n_neurons": 12500,
+  "duration_s": 2.5,
+  "dt_ms": 0.1,
+  "elapsed_s": 266.38,
+  "criteria": {
+    "BRU-E1": {
+      "value": 59.53072,
+      "target": 60.7,
+      "rel_err": 0.01926326194398683,
+      "band": 0.08,
+      "pass": true
+    },
+    "BRU-E2": {
+      "value": 183.0,
+      "target": 180.0,
+      "rel_err": 0.016666666666666666,
+      "band": 0.06,
+      "pass": true
+    },
+    "BRU-E3": {
+      "value": 37.95464,
+      "target": 37.7,
+      "rel_err": 0.0067543766578247975,
+      "band": 0.01,
+      "pass": true
+    },
+    "BRU-E4": {
+      "value": 5.46508,
+      "target": 5.5,
+      "rel_err": 0.00634909090909084,
+      "band": 0.18,
+      "pass": true
+    },
+    "BRU-E5": {
+      "value": 22.0,
+      "target": 22.0,
+      "rel_err": 0.0,
+      "band": 0.32,
+      "pass": true
+    },
+    "BRU-Q1": {
+      "pass": true
+    },
+    "BRU-Q2B": {
+      "pass": true
+    },
+    "BRU-Q2D": {
+      "pass": true
+    },
+    "BRU-Q3": {
+      "pass": true
+    }
+  },
+  "per_point": {
+    "A": [
+      {
+        "seed": 100,
+        "rate_hz": 333.2364,
+        "global_freq_hz": 184.0,
+        "cv_isi": 0.0005585285814009045,
+        "kappa": 1.0,
+        "spectral_excess": 145635.91900992036,
+        "label": "saturated"
+      }
+    ],
+    "B": [
+      {
+        "seed": 100,
+        "rate_hz": 59.53072,
+        "global_freq_hz": 183.0,
+        "cv_isi": 0.8059059080422144,
+        "kappa": 0.30276308715416056,
+        "spectral_excess": 126.48992278939424,
+        "label": "oscillatory"
+      }
+    ],
+    "C": [
+      {
+        "seed": 100,
+        "rate_hz": 37.95464,
+        "global_freq_hz": 140.0,
+        "cv_isi": 0.40559731537190963,
+        "kappa": 0.20160124956001801,
+        "spectral_excess": 3.532375043869304,
+        "label": "irregular"
+      }
+    ],
+    "D": [
+      {
+        "seed": 100,
+        "rate_hz": 5.46508,
+        "global_freq_hz": 22.0,
+        "cv_isi": 0.6335170679566478,
+        "kappa": 0.0896164161666344,
+        "spectral_excess": 8.398642991122681,
+        "label": "oscillatory"
+      }
+    ]
+  },
+  "verdict": "reproduced (conditional)"
+}
