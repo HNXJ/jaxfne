@@ -37,7 +37,11 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     pk_next, c_e = step_compartment_pk(pk_state, infusion, dt_s, pk_params)
 
     occ = hill_occupancy(c_e, p["ec50"], p["hill_n"], e_max=1.0)
-    w_scale_next = allosteric_modulation(1.0, occ, p["gain_w"], mode="multiplicative")
+    min_w_scale = jnp.asarray(p.get("min_w_scale", 1e-4), dtype=ctx.v.dtype)
+    w_scale_next = jnp.maximum(
+        allosteric_modulation(1.0, occ, p["gain_w"], mode="multiplicative"),
+        min_w_scale,
+    )
     w_scale_prev = jnp.where(ctx.aux[5] > 0.0, ctx.aux[5], jnp.asarray(1.0, dtype=ctx.v.dtype))
 
     # Multiplicative edge-weight update preserving w_base without drift
@@ -90,6 +94,7 @@ register_hdp_rule(
             "hill_n": 1.0,
             "gain_w": 0.0,
             "gain_bias": 0.0,
+            "min_w_scale": 1e-4,
             "target_edge_mask": None,
             "target_neuron_mask": None,
         },

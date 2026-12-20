@@ -3422,18 +3422,28 @@ def phi_step_avg(
 
 
 def _safe_int_dot_sum(spk_counts: jax.Array, out_degree: jax.Array) -> jax.Array:
-    """Compute sum(spk_counts * out_degree) safely, raising OverflowError on int32 overflow when eager."""
+    """Compute sum(spk_counts * out_degree) safely across eager and JIT modes.
+
+    - Under ``jax_enable_x64=True``: exact ``int64`` accumulation.
+    - Under ``jax_enable_x64=False``:
+      - Eager calls compute the exact sum in NumPy ``int64`` (no ``float32`` ``2^24`` mantissa gap)
+        and raise ``OverflowError`` if the result exceeds ``2^31 - 1``.
+      - Traced (``jax.jit``) calls saturate non-negatively to ``int32`` max (``2^31 - 1``) when the
+        ``float32`` upper-bound estimate reaches ``2^31 - 128`` instead of wrapping negative.
+    """
     if jax.config.jax_enable_x64:
         return jnp.sum(spk_counts.astype(jnp.int64) * out_degree.astype(jnp.int64), dtype=jnp.int64)
-    # Under x64=False, check upper bound in float32 when not traced to prevent silent int32 wraparound
-    est = jnp.sum(spk_counts.astype(jnp.float32) * out_degree.astype(jnp.float32))
-    if not isinstance(est, jax.core.Tracer):
-        if float(est) > float(2**31 - 1):
+    if not isinstance(spk_counts, jax.core.Tracer) and not isinstance(out_degree, jax.core.Tracer):
+        exact = int(np.sum(np.asarray(spk_counts, dtype=np.int64) * np.asarray(out_degree, dtype=np.int64)))
+        if exact > 2**31 - 1:
             raise OverflowError(
-                f"Outgoing synaptic event count (~{float(est):.3e}) exceeds int32 range under x64=False; "
+                f"Outgoing synaptic event count ({exact}) exceeds int32 range under x64=False; "
                 "enable jax_enable_x64=True for exact int64 counting."
             )
-    return jnp.sum(spk_counts.astype(jnp.int32) * out_degree.astype(jnp.int32), dtype=jnp.int32)
+        return jnp.asarray(exact, dtype=jnp.int32)
+    est = jnp.sum(spk_counts.astype(jnp.float32) * out_degree.astype(jnp.float32))
+    raw_sum = jnp.sum(spk_counts.astype(jnp.int32) * out_degree.astype(jnp.int32), dtype=jnp.int32)
+    return jnp.where(est >= jnp.float32(2**31 - 128), jnp.int32(2**31 - 1), raw_sum)
 
 
 def count_outgoing_synaptic_events(
@@ -3534,7 +3544,7 @@ def poisson_bg_conductance_step(
       the discrete steady-state variance is ``Var[g_next] = Var_exact * (2 * tanh(x / 2) / x)``
       (``1 - x^2 / 12 + O(x^4)``, i.e. within ``< 1%`` of Campbell's theorem for
       ``dt_ms / tau_ms <= 0.34``, and ``-7.58%`` at ``dt_ms / tau_ms = 1.0``).
-    - Lag-``h`` autocorrelation of ``g_next`` is exact: ``Corr(g_t, g_{t+h}) = exp(-h / tau_ms)``.
+    - Lag-``h`` autocorrelation of ``g_next`` is exact: ``Corr(g_t, g_{t+h}) = exp(-h * dt_ms / tau_ms)``.
     Pure JAX and JIT-safe.
     """
     g0 = jnp.asarray(g_prev)

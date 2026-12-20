@@ -10,7 +10,7 @@ metadata:
 Unfamiliar jaxfne tasks, or establishing governing authority before acting.
 
 ## AUTHORITIES
-- **Consumer mode (installed `jaxfne` package — LANSA, Fixation, external users):** `jaxfne.public_surface.discover_capabilities()` and `jaxfne.public_surface.capability_catalog_diagnostics()` (self-contained in the installed wheel; stable declared capability inventory across `base` and `[viz]` profiles with explicit `available=False` diagnostics when optional extras are absent; no repository checkout, Gate 0, or `artifacts/` prerequisite).
+- **Consumer mode (installed `jaxfne` package):** `jaxfne.public_surface.discover_capabilities()`, `capability_catalog_diagnostics()`, `list_bundled_skills()`, and `read_bundled_skill(name)` (self-contained in the installed wheel; stable declared capability inventory across `base` and `[viz]` profiles with explicit `available=False` diagnostics when optional extras are absent; no repository checkout, Gate 0, or `artifacts/` prerequisite).
 - **Maintainer mode (JaxFNE repository development):**
   1. Gate 0: `scripts/harness/gate0_git_reality.py`.
   2. Repository `artifacts/AGENTS.md`.

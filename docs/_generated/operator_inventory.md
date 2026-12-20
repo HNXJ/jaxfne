@@ -1,6 +1,6 @@
 # Operator Inventory (generated)
 
-Generated from the live `jaxfne.__all__` export surface (209 entries) by `scripts/generate_operator_inventory.py`. Deterministic dense table Operator|Input|Output|State effect|Public — do not hand-edit; regenerate after any export change.
+Generated from the live `jaxfne.__all__` export surface (210 entries) by `scripts/generate_operator_inventory.py`. Deterministic dense table Operator|Input|Output|State effect|Public — do not hand-edit; regenerate after any export change.
 
 | Operator | Input | Output | State effect | Public |
 |---|---|---|---|---|
@@ -158,6 +158,7 @@ Generated from the live `jaxfne.__all__` export surface (209 entries) by `script
 | `omission_oddball_paradigm` | `(standard_onset_ms: 'float' = 500.0, standard_duration_ms: 'float' = 100.0, deviant_onset_ms: 'Optional[float]' = No...` | `'Paradigm'` | pure | CANONICAL |
 | `operator_status` | `()` | `'dict[str, str]'` | pure | CANONICAL |
 | `optax_adam` | `(learning_rate: 'float' = 0.001, differentiability_status: 'str' = 'not_checked', surrogate_status: 'str' = 'none', ...` | `'OptimizerSpec'` | pure | CANONICAL |
+| `optax_adamw` | — | — | — | CANONICAL |
 | `optax_sgd` | `(learning_rate: 'float' = 0.001, differentiability_status: 'str' = 'not_checked', surrogate_status: 'str' = 'none', ...` | `'OptimizerSpec'` | pure | CANONICAL |
 | `paradigm` | `(*args, **kwargs)` | — | pure | CANONICAL |
 | `paradigm_target_indices_from_model` | `(model, *, area: 'Optional[str]' = None, layer: 'Optional[str]' = None, cell_type: 'Optional[str]' = None)` | `'list[int]'` | pure | CANONICAL |

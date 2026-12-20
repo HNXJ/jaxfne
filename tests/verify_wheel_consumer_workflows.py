@@ -247,6 +247,33 @@ def run_consumer_workflows(
     pk_state = jnp.array([2.0, 0.0])
     next_state, ce = step_compartment_pk(pk_state, jnp.array(0.0), dt_s=0.5, params=pk_params)
     occ = hill_occupancy(jnp.array([0.5, 2.0]), ec50=1.0, hill_n=1.5)
+    # B4 autodiff guard at c_e == 0 for hill_n < 1
+    import jax
+    g_zero = jax.grad(lambda c: hill_occupancy(c, ec50=1.5, hill_n=0.5))(jnp.asarray(0.0, dtype=jnp.float32))
+    if not bool(jnp.isfinite(g_zero)):
+        raise AssertionError(f"Non-finite hill_occupancy grad at c=0, hill_n=0.5: {g_zero}")
+    # Bundled consumer skills & agent.capability_catalog alias (zero checkout dependency)
+    import jaxfne.agent as j_agent
+    from jaxfne.public_surface import list_bundled_skills, read_bundled_skill
+    bundled_skills = list_bundled_skills()
+    for required_skill in (
+        "jaxfne-core",
+        "jaxfne-workflow",
+        "jaxfne-model",
+        "jaxfne-network",
+        "jaxfne-state",
+        "jaxfne-plasticity",
+        "jaxfne-fields",
+        "jaxfne-simulate",
+        "jaxfne-inspect",
+        "jaxfne-verify",
+    ):
+        if required_skill not in bundled_skills:
+            raise AssertionError(f"Missing bundled consumer skill: {required_skill} (got {bundled_skills})")
+    wf_text = read_bundled_skill("jaxfne-workflow")
+    if "CONSUMER QUICK PIPELINE" not in wf_text:
+        raise AssertionError("Bundled jaxfne-workflow skill missing consumer quick pipeline section")
+    assert len(j_agent.capability_catalog()) == len(entries)
     g_mod = allosteric_modulation(1.0, occ, gain=1.0)
     assert bool(jnp.all(jnp.isfinite(next_state)) and jnp.isfinite(ce))
     assert bool(jnp.all(jnp.isfinite(g_mod)) and g_mod[1] > g_mod[0] > 1.0)

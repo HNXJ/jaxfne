@@ -31,7 +31,7 @@ All panels represent computational proxies and relative uncalibrated states (`ca
 ![03 Fast State Vm](../_static/gallery/03_fast_state_vm.png)
 
 **Configuration:** `suite2_net1_config(n=100)` · **Seed:** `10`  
-**Status:** `native_izhikevich_millivolts`  
+**Status:** `native_izhikevich_uncalibrated_relative_units`  
 **Description:** Membrane potential traces demonstrating fast spiking dynamics and subthreshold integration.
 
 ---

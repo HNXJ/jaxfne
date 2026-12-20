@@ -216,6 +216,16 @@ exclude = [
 [tool.hatch.build.targets.wheel.force-include]
 "jaxfne/configs" = "jaxfne/configs"
 "jaxfne/jdna/genomes" = "jaxfne/jdna/genomes"
+"artifacts/control/skills/jaxfne-core" = "jaxfne/_skills/jaxfne-core"
+"artifacts/control/skills/jaxfne-workflow" = "jaxfne/_skills/jaxfne-workflow"
+"artifacts/control/skills/jaxfne-model" = "jaxfne/_skills/jaxfne-model"
+"artifacts/control/skills/jaxfne-network" = "jaxfne/_skills/jaxfne-network"
+"artifacts/control/skills/jaxfne-state" = "jaxfne/_skills/jaxfne-state"
+"artifacts/control/skills/jaxfne-plasticity" = "jaxfne/_skills/jaxfne-plasticity"
+"artifacts/control/skills/jaxfne-fields" = "jaxfne/_skills/jaxfne-fields"
+"artifacts/control/skills/jaxfne-simulate" = "jaxfne/_skills/jaxfne-simulate"
+"artifacts/control/skills/jaxfne-inspect" = "jaxfne/_skills/jaxfne-inspect"
+"artifacts/control/skills/jaxfne-verify" = "jaxfne/_skills/jaxfne-verify"
 
 [tool.hatch.build.targets.sdist]
 exclude = [

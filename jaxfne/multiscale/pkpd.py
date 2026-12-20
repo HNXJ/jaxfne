@@ -90,7 +90,8 @@ def hill_occupancy(
     c_pos = jnp.maximum(c_e, 0.0)
     ec = jnp.maximum(jnp.asarray(ec50, dtype=c_pos.dtype), 1e-12)
     n = jnp.asarray(hill_n, dtype=c_pos.dtype)
-    c_pow = jnp.where(c_pos > 0.0, c_pos ** n, jnp.zeros_like(c_pos))
+    safe_c = jnp.where(c_pos > 0.0, c_pos, jnp.ones_like(c_pos))
+    c_pow = jnp.where(c_pos > 0.0, safe_c ** n, jnp.zeros_like(c_pos))
     ec_pow = ec ** n
     return jnp.asarray(e_max, dtype=c_pos.dtype) * (c_pow / (ec_pow + c_pow))
 

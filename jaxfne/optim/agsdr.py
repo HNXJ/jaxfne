@@ -300,19 +300,19 @@ def agsdr_optax_transform(
         cos_align = _tree_dot(mu_s_out, mu_r_out) / norm_prod
 
         if mode == "unsupervised":
-            alpha_cand = jnp.asarray(0.0, dtype=jnp.float32)
+            alpha_cand = jnp.asarray(0.0, dtype=sdtype)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
         elif mode == "static_gsdr":
-            alpha_cand = jnp.asarray(a_static, dtype=jnp.float32)
+            alpha_cand = jnp.asarray(a_static, dtype=sdtype)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
         elif mode == "AGSDR-V":
-            alpha_cand = _alpha_var_opt_jax(v_s_out, v_r_out, jnp.asarray(0.0, dtype=jnp.float32))
+            alpha_cand = _alpha_var_opt_jax(v_s_out, v_r_out, jnp.asarray(0.0, dtype=sdtype))
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
         elif mode == "AGSDR-MV":
-            alpha_cand = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, jnp.asarray(0.0, dtype=jnp.float32))
+            alpha_cand = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, jnp.asarray(0.0, dtype=sdtype))
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
         elif mode == "AGSDR-C":
@@ -332,18 +332,18 @@ def agsdr_optax_transform(
             has_hist_out = state.has_alpha_hist | do_alpha_update
         elif mode == "AGSDR-W":
             a_b = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, c_sr_out)
-            ratio = jnp.asarray(0.0, dtype=jnp.float32) if w_drift_ratio is None else jnp.maximum(jnp.asarray(w_drift_ratio, dtype=jnp.float32), 0.0)
+            ratio = jnp.asarray(0.0, dtype=sdtype) if w_drift_ratio is None else jnp.maximum(jnp.asarray(w_drift_ratio, dtype=sdtype), 0.0)
             alpha_cand = jnp.clip(a_b / (1.0 + float(weight_scale) * ratio), 0.0, 1.0)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
         elif mode == "AGSDR-X":
             a_b = _alpha_mse_opt_jax(v_s_out, v_r_out, bias_sq, c_sr_out)
-            dev = jnp.asarray(0.0, dtype=jnp.float32) if act_dev is None else jnp.maximum(jnp.asarray(act_dev, dtype=jnp.float32), 0.0)
+            dev = jnp.asarray(0.0, dtype=sdtype) if act_dev is None else jnp.maximum(jnp.asarray(act_dev, dtype=sdtype), 0.0)
             alpha_cand = jnp.clip(a_b / (1.0 + float(activity_scale) * dev), 0.0, 1.0)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
         else:
-            alpha_cand = jnp.asarray(a_static, dtype=jnp.float32)
+            alpha_cand = jnp.asarray(a_static, dtype=sdtype)
             alpha_hist_out = state.alpha_hist
             has_hist_out = state.has_alpha_hist
 

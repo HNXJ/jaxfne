@@ -330,7 +330,7 @@ rate `j / dt`). On the Izhikevich route the input current
 `drive + schedule + drive_bias + syn + noise` enters $\dot v$ directly, so
 `drive_bias` is in mV/ms (the Izhikevich equation's current unit) and
 `edge_weight` is that current per unit of the edge's synaptic trace.
-The AdEx route accepts `edge_weight` rules only.
+The AdEx `construct()` route currently refuses `enable_hdp` (`jaxfne/_construct_adex.py`); use the direct AdEx kernel or registered `edge_weight` rules on supported routes.
 Select it with `hdp_params={"hdp_rule": name, "hdp_rule_params": {...}}`.
 Registration and run-time checks reject bad input:
 
@@ -364,15 +364,14 @@ $$\Phi_i=\alpha\sum_j M_{ij}\,(v_j-v_{\mathrm{rest}}).$$
 \(\Phi\) enters the membrane through `drive_bias` (Izhikevich and LIF routes): set
 during step \(t\) and applied at step \(t+1\), from the voltages after step \(t\) on LIF
 and the voltages entering step \(t\) on Izhikevich. \(\alpha\) carries the route's
-input unit per mV: 1/ms on Izhikevich; per step on the PCL LIF, where the input is a
-per-step voltage increment, so the coupling scales with `dt_ms`. `v_rest` has no
+input unit per mV: `1/ms` on Izhikevich, and physical rate (`mV/ms` per mV = `1/ms`) on
+LIF via exact zero-order-hold (ZOH) injection (`jaxfne/hdp_rules_ephaptic.py`). `v_rest` has no
 default. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
 \(M_{ij}=e^{-d_{ij}^2/2\sigma^2}\) for \(0<d_{ij}\le\) cutoff (coincident positions give no
 pair), rows normalized to 1 by default (a row whose weights all underflow stays 0;
 `normalize="none"` keeps the raw Gaussian). \(\alpha=0\) leaves `drive_bias` at 0 and
 reproduces the rule-free run on the same backend: through `simulate()`, the rule-free run with
-`recurrent_backend="edge_list"`, since an engaged rule always runs the edge-list kernel (ISSUE_LOG P-057,
-P-062). An imposed (exogenous) field enters as a drive schedule.
+`recurrent_backend="edge_list"`, since an engaged rule always runs the edge-list kernel. An imposed (exogenous) field enters as a drive schedule.
 
 ```python
 from jaxfne.hdp_rules_ephaptic import ephaptic_kernel, ephaptic_rule_params

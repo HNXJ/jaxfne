@@ -2059,21 +2059,26 @@ def _tune_source_scale_optax(
     best_scale = float(scale)
     best_loss = float(loss_fn(scale))
     for step in range(int(n_steps)):
-        loss_val, grad = jax.value_and_grad(loss_fn)(scale)
-        updates, opt_state = tx.update(grad, opt_state)
-        scale = optax.apply_updates(scale, updates)
+        scale_cur = scale
+        loss_val, grad = jax.value_and_grad(loss_fn)(scale_cur)
+        updates, opt_state = tx.update(grad, opt_state, params=scale_cur)
+        scale = optax.apply_updates(scale_cur, updates)
         scale = jnp.clip(scale, lo, hi)
         loss_val = float(loss_val)
         grad_val = float(grad)
         if _math.isfinite(loss_val) and loss_val < best_loss:
             best_loss = loss_val
-            best_scale = float(scale)
+            best_scale = float(scale_cur)
         history.append({
             "step": step,
-            "source_scale": float(scale),
+            "source_scale": float(scale_cur),
             "loss": _math.nan if not _math.isfinite(loss_val) else loss_val,
             "gradient": grad_val,
         })
+    final_loss = float(loss_fn(scale))
+    if _math.isfinite(final_loss) and final_loss < best_loss:
+        best_loss = final_loss
+        best_scale = float(scale)
 
     best_model = _model_with_scalar_parameter(model, "source_scale", best_scale)
 
@@ -2128,10 +2133,11 @@ def _run_optax_clipped_loop(
     jit_val_grad = jax.jit(val_and_grad)
     use_jit = True
     for step in range(int(n_steps)):
+        theta_cur = theta
         try:
             if use_jit:
                 try:
-                    loss_val, grad = jit_val_grad(theta)
+                    loss_val, grad = jit_val_grad(theta_cur)
                 except (
                     TypeError,
                     jax.errors.JAXTypeError,
@@ -2139,15 +2145,15 @@ def _run_optax_clipped_loop(
                     jax.errors.TracerArrayConversionError,
                 ):
                     use_jit = False
-                    loss_val, grad = val_and_grad(theta)
+                    loss_val, grad = val_and_grad(theta_cur)
             else:
-                loss_val, grad = val_and_grad(theta)
+                loss_val, grad = val_and_grad(theta_cur)
             loss_val = float(loss_val)
             if scalar:
                 grad_val: Any = float(grad)
                 grad_norm = grad_val
             else:
-                grad_val = jnp.asarray(grad, dtype=jnp.float32)
+                grad_val = jnp.asarray(grad, dtype=theta_cur.dtype)
                 grad_norm = float(jnp.sum(jnp.abs(grad_val)))
         except _CANDIDATE_FAILURES:
             fallback_count += 1
@@ -2157,25 +2163,36 @@ def _run_optax_clipped_loop(
         if grad_val is None or grad_norm == 0.0 or not _math.isfinite(grad_norm):
             fallback_count += 1
         else:
-            grad_in = jnp.asarray(grad_val) if scalar else grad_val
-            updates, opt_state = tx.update(grad_in, opt_state, params=theta)
-            theta = optax.apply_updates(theta, updates)
+            grad_in = jnp.asarray(grad_val, dtype=theta_cur.dtype) if scalar else grad_val
+            updates, opt_state = tx.update(grad_in, opt_state, params=theta_cur)
+            theta = optax.apply_updates(theta_cur, updates)
             theta = jnp.clip(theta, lo, hi)
         if _math.isfinite(loss_val) and loss_val < best_loss:
             best_loss = loss_val
+            best_theta = (
+                float(theta_cur)
+                if scalar
+                else [float(v) for v in jnp.asarray(theta_cur).reshape(-1)]
+            )
+        history.append(
+            {
+                "step": step,
+                "theta": float(theta_cur) if scalar else [float(v) for v in jnp.asarray(theta_cur).reshape(-1)],
+                "loss": loss_val,
+                "grad_norm": float(grad_norm),
+            }
+        )
+    try:
+        final_loss = float(jit_val_grad(theta)[0] if use_jit else loss_fn(theta))
+        if _math.isfinite(final_loss) and final_loss < best_loss:
+            best_loss = final_loss
             best_theta = (
                 float(theta)
                 if scalar
                 else [float(v) for v in jnp.asarray(theta).reshape(-1)]
             )
-        history.append(
-            {
-                "step": step,
-                "theta": float(theta) if scalar else [float(v) for v in jnp.asarray(theta).reshape(-1)],
-                "loss": loss_val,
-                "grad_norm": float(grad_norm),
-            }
-        )
+    except _CANDIDATE_FAILURES:
+        pass
     return best_theta, best_loss, history, fallback_count
 
 

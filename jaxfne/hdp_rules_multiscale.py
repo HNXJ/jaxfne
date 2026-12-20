@@ -76,7 +76,8 @@ def register_macro_bridge_rule(
 
         def _do_macro(args: tuple[jax.Array, jax.Array, jax.Array]):
             st, r_buf, s_acc = args
-            rate_hz = s_acc / (n_m * macro_dt_ms * jnp.asarray(1e-3, dtype=dtype))
+            elapsed_dt_ms = jnp.where(step_idx == 0, ctx.dt, macro_dt_ms)
+            rate_hz = s_acc / (n_m * elapsed_dt_ms * jnp.asarray(1e-3, dtype=dtype))
             macro_idx = step_idx // macro_stride
             slot = macro_idx % buf_len
             delayed_rate = jnp.where(delay_steps == 0, rate_hz, r_buf[slot])
@@ -92,7 +93,9 @@ def register_macro_bridge_rule(
         def _hold_macro(args: tuple[jax.Array, jax.Array, jax.Array]):
             st, r_buf, s_acc = args
             w_val = jnp.asarray(p["w_fb"], dtype=dtype)
-            fb_prev = prev_bias / jnp.where(jnp.abs(w_val) > 1e-12, w_val, jnp.asarray(1.0, dtype=dtype))
+            has_w = jnp.abs(w_val) > jnp.asarray(1e-12, dtype=dtype)
+            safe_w = jnp.where(has_w, w_val, jnp.asarray(1.0, dtype=dtype))
+            fb_prev = jnp.where(has_w, prev_bias / safe_w, jnp.asarray(0.0, dtype=dtype))
             return jnp.reshape(st, (n_macro_state,)), r_buf, fb_prev, s_acc
 
         macro_next_flat, ring_next, fb_raw, accum_next = jax.lax.cond(

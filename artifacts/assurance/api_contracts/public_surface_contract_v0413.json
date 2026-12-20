@@ -2,12 +2,12 @@
   "schema": "jaxfne.public_surface_contract.v0.4.13-pass1",
   "version": "0.4.13-pass1",
   "counts": {
-    "canonical": 196,
+    "canonical": 197,
     "advanced": 75,
     "compatibility": 13,
     "experimental_internal": 13,
-    "public_exports": 209,
-    "baseline_all": 297
+    "public_exports": 210,
+    "baseline_all": 298
   },
   "public_exports": [
     "AGSDR",
@@ -164,6 +164,7 @@
     "omission_oddball_paradigm",
     "operator_status",
     "optax_adam",
+    "optax_adamw",
     "optax_sgd",
     "paradigm",
     "paradigm_target_indices_from_model",

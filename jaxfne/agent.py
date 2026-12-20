@@ -403,3 +403,12 @@ def verify(run: Run, prop: str) -> dict[str, Any]:
         raise KeyError(f"unknown property {prop!r}; want one of {sorted(PROPERTIES)}")
     ok, evidence = PROPERTIES[prop](run)
     return {"property": prop, "verdict": "PASS" if ok else "FAIL", "evidence": evidence}
+
+
+# Convenience re-exports so agent callers find discovery alongside agent ops.
+from .public_surface import (  # noqa: E402,F401
+    capability_catalog,
+    discover_capabilities,
+    list_bundled_skills,
+    read_bundled_skill,
+)

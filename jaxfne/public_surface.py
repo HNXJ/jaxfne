@@ -915,3 +915,32 @@ def render_capability_catalog_markdown(*, include_advanced: bool = False) -> str
         mod = row["module"] or "jaxfne"
         lines.append(f"| `{row['name']}` | {row['tier']} | `{mod}` | {summary} |")
     return "\n".join(lines) + "\n"
+
+
+def list_bundled_skills() -> tuple[str, ...]:
+    """Return sorted names of consumer skills bundled in the installed wheel (or repo checkout)."""
+    from pathlib import Path
+
+    pkg_skills = Path(__file__).resolve().parent / "_skills"
+    if pkg_skills.is_dir():
+        return tuple(sorted(p.name for p in pkg_skills.iterdir() if (p / "SKILL.md").is_file()))
+    repo_skills = Path(__file__).resolve().parents[1] / "artifacts" / "control" / "skills"
+    if repo_skills.is_dir():
+        return tuple(sorted(p.name for p in repo_skills.iterdir() if (p / "SKILL.md").is_file()))
+    return ()
+
+
+def read_bundled_skill(name: str) -> str:
+    """Read the markdown text of a bundled consumer skill by directory name."""
+    from pathlib import Path
+
+    if not name or "/" in name or "\\" in name or ".." in name:
+        raise ValueError(f"Invalid skill name: {name!r}")
+    for root in (
+        Path(__file__).resolve().parent / "_skills",
+        Path(__file__).resolve().parents[1] / "artifacts" / "control" / "skills",
+    ):
+        skill_md = root / name / "SKILL.md"
+        if skill_md.is_file():
+            return skill_md.read_text(encoding="utf-8")
+    raise FileNotFoundError(f"Bundled skill {name!r} not found; available: {list_bundled_skills()}")

@@ -11,6 +11,8 @@ Executing any model.
 
 ## AUTHORITIES
 1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("simulate")`.
+2. Long-horizon chunked AdEx: `jaxfne.emitters_adex.simulate_adex_chunks(...)` and `simulate_adex(..., state=..., return_state=True)` (eagerly refuses unsupported interventions/events/HDP/drive schedules).
+3. Protocols & interventions: `Paradigm`, `StimulusSchedule`, `TrialBatch`, `run_trials`, `jaxfne.intervene`, and explicit `dtype="float64"` when x64 precision matters.
 2. Live code: `jaxfne.agent.simulate`, `jaxfne.simulate` (`continuation=`,
    `return_state=True`), `Model.simulate_batch`.
 
