@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any
 
 import jax
@@ -231,7 +232,7 @@ def hill_occupancy(
     if grad_mode not in _HILL_GRAD_MODES:
         raise ValueError(f"grad_mode must be one of {_HILL_GRAD_MODES}, got {grad_mode!r}")
     eps_f = float(c_eps)
-    if not (jnp.isfinite(jnp.asarray(eps_f)) and eps_f >= 0.0):
+    if not (math.isfinite(eps_f) and eps_f >= 0.0):
         raise ValueError(f"c_eps must be finite and >= 0.0, got {c_eps!r}")
     if grad_mode == "regularized" and eps_f <= 0.0:
         raise ValueError("grad_mode='regularized' requires c_eps > 0.0")
