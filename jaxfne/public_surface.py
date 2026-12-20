@@ -268,6 +268,7 @@ _CANONICAL: Final[frozenset[str]] = frozenset(
         "gsgd",
         "matrix_parameter",
         "optax_adam",
+        "optax_adamw",
         "optax_sgd",
         "random_search",
         "require_optax",

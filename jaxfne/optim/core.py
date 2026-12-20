@@ -491,11 +491,17 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
         )
     # Raw optax.GradientTransformation / GradientTransformationExtraArgs duck-type
     if callable(getattr(optimizer, "init", None)) and callable(getattr(optimizer, "update", None)):
+        upd = getattr(optimizer, "update", None)
+        if getattr(upd, "_is_jaxfne_agsdr", False) and getattr(upd, "_agsdr_mode", "") != "supervised":
+            raise ValueError(
+                "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
+                "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
+            )
         return OptimizerSpec(
             optimizer="optax_custom",
             optimizer_class="differentiable",
-            differentiability_status="differentiable",
-            surrogate_status="declared_surrogate",
+            differentiability_status="not_checked",
+            surrogate_status="not_applicable",
             learning_rate=None,
             metadata={"optax_transform": type(optimizer).__name__},
             optax_transform=optimizer,
@@ -2152,7 +2158,7 @@ def _run_optax_clipped_loop(
             fallback_count += 1
         else:
             grad_in = jnp.asarray(grad_val) if scalar else grad_val
-            updates, opt_state = tx.update(grad_in, opt_state)
+            updates, opt_state = tx.update(grad_in, opt_state, params=theta)
             theta = optax.apply_updates(theta, updates)
             theta = jnp.clip(theta, lo, hi)
         if _math.isfinite(loss_val) and loss_val < best_loss:

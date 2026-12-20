@@ -2108,6 +2108,7 @@ class Configuration:
             "GSDR",
             "random_search",
             "optax_adam",
+            "optax_adamw",
             "optax_sgd",
         )
         if optimizer_family not in allowed_families:

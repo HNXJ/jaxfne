@@ -218,7 +218,8 @@ class TestOptaxAndCanonicalAGSDROptaxV0518:
         chain_tx = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(1e-2, weight_decay=1e-4))
         sp_custom = _resolve_optimizer(chain_tx)
         assert sp_custom.optimizer == "optax_custom"
-        assert sp_custom.gradient_path_safe()
+        assert sp_custom.differentiability_status == "not_checked"
+        assert sp_custom.surrogate_status == "not_applicable"
         assert sp_custom.to_dict()["metadata"]["optax_transform"] == type(chain_tx).__name__
         assert _resolve_optax_tx(sp_custom) is chain_tx
 
@@ -250,4 +251,99 @@ class TestOptaxAndCanonicalAGSDROptaxV0518:
             return (optax.apply_updates(w, u), st_n), None
 
         (_, st_f), _ = jax.lax.scan(_step, (p, st0), jnp.arange(10))
-        assert int(st_f.aux_evals) < 10
+        assert 1 <= int(st_f.aux_evals) < 10
+
+
+def test_r01_optax_adamw_and_chain_pass_params_with_weight_decay() -> None:
+    import jax.numpy as jnp
+    import optax
+    from jaxfne.optim.core import _run_optax_clipped_loop
+
+    def loss_fn(th):
+        return jnp.sum((th - 2.0) ** 2)
+
+    tx_wd = optax.chain(optax.clip_by_global_norm(10.0), optax.adamw(learning_rate=0.05, weight_decay=0.5))
+    tx_no_wd = optax.chain(optax.clip_by_global_norm(10.0), optax.adamw(learning_rate=0.05, weight_decay=0.0))
+    th_wd, _, _, fb_wd = _run_optax_clipped_loop(
+        loss_fn=loss_fn, init_theta=jnp.asarray([0.5, 0.5], dtype=jnp.float32), lo=0.0, hi=5.0, tx=tx_wd, n_steps=20, scalar=False
+    )
+    th_no, _, _, fb_no = _run_optax_clipped_loop(
+        loss_fn=loss_fn, init_theta=jnp.asarray([0.5, 0.5], dtype=jnp.float32), lo=0.0, hi=5.0, tx=tx_no_wd, n_steps=20, scalar=False
+    )
+    assert fb_wd == 0 and fb_no == 0
+    # Weight decay pulls parameters closer to zero than zero-WD AdamW
+    assert float(th_wd[0]) < float(th_no[0])
+
+
+def test_r04_agsdr_transform_refused_on_model_tune_path() -> None:
+    import optax
+    import pytest
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+    from jaxfne.optim.core import _resolve_optimizer
+
+    tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-H")
+    with pytest.raises(ValueError, match="aux_updates"):
+        _resolve_optimizer(tx)
+
+    # mode='supervised' is allowed
+    tx_sup = agsdr_optax_transform(optax.adam(1e-2), mode="supervised")
+    spec = _resolve_optimizer(tx_sup)
+    assert spec.optimizer == "optax_custom"
+
+
+def test_r07_agsdr_x64_lax_scan_preserves_float64_leaf_dtypes() -> None:
+    import jax
+    import jax.numpy as jnp
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    with jax.enable_x64():
+        tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-H")
+        p0 = jnp.asarray([1.0, -0.5], dtype=jnp.float64)
+        st0 = tx.init(p0)
+        assert st0.cached_alpha.dtype == jnp.float64
+        assert st0.v_s.dtype == jnp.float64
+
+        def _body(carry, i):
+            p, st = carry
+            gs = jnp.asarray([0.1 * i, -0.2], dtype=jnp.float64)
+            gr = jnp.asarray([0.05, -0.1 * i], dtype=jnp.float64)
+            upd, st_n = tx.update(gs, st, p, aux_updates=gr)
+            return (optax.apply_updates(p, upd), st_n), st_n.cached_alpha
+
+        (pf, stf), alphas = jax.lax.scan(_body, (p0, st0), jnp.arange(1, 6, dtype=jnp.float64))
+        assert pf.dtype == jnp.float64
+        assert stf.cached_alpha.dtype == jnp.float64
+        assert alphas.dtype == jnp.float64
+
+
+def test_r09_k_alpha_debias_converges_on_constant_variance_stream() -> None:
+    import jax
+    import jax.numpy as jnp
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-B", ema_decay=0.9, k_alpha=3)
+    p = jnp.zeros((4,), dtype=jnp.float32)
+    st = tx.init(p)
+    key = jax.random.PRNGKey(0)
+    for _ in range(300):
+        key, k1, k2 = jax.random.split(key, 3)
+        gs = jax.random.normal(k1, (4,), dtype=jnp.float32)
+        gr = jax.random.normal(k2, (4,), dtype=jnp.float32)
+        _, st = tx.update(gs, st, p, aux_updates=gr)
+    # 99 EMA updates at d=0.9 -> ema_step == 99, v_s near E[||gs - mu||^2] ~ 4.0 (not biased down)
+    assert int(st.ema_step) == 99
+    assert 2.5 < float(st.v_s) < 6.5
+
+
+def test_r16_optax_adamw_config_and_duck_type_status() -> None:
+    import optax
+    from jaxfne._config import Configuration
+    from jaxfne.optim.core import _resolve_optimizer
+
+    cfg = Configuration().optimizer(optimizer_family="optax_adamw")
+    assert cfg is not None
+    spec = _resolve_optimizer(optax.adam(1e-3))
+    assert spec.differentiability_status == "not_checked"
+    assert spec.surrogate_status == "not_applicable"
