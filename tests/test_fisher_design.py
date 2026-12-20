@@ -88,6 +88,41 @@ def test_jacobian_matches_central_finite_differences_on_a_nonlinear_map():
     np.testing.assert_allclose(J, fd, rtol=1e-7, atol=1e-9)
 
 
+def test_default_float32_run_uses_the_float32_rank_tolerance():
+    """Columns equal to ~2e-7 relative are float32 roundoff: rank 1 under eps32, rank 2 under eps64."""
+    assert not jax.config.read("jax_enable_x64")
+    x = np.linspace(0.5, 2.0, 7).astype(np.float32)
+    A = jnp.asarray(np.stack([x, x * np.float32(1.0 + 4e-7)], axis=1), dtype=jnp.float32)
+    rep = fisher_report([lambda th: A @ th], np.zeros(2, dtype=np.float32))
+    assert rep.jacobian.dtype == np.float64 or rep.jacobian.dtype == np.float32
+    want = 7 * np.finfo(np.float32).eps * rep.singular_values[0]
+    assert rep.rank_tol == pytest.approx(want, rel=1e-6)
+    assert rep.rank == 1 and rep.null_space.shape == (2, 1)
+    assert rep.singular_values[1] > 1e3 * np.finfo(np.float64).eps * rep.singular_values[0]
+
+
+def test_integer_theta_is_cast_not_refused():
+    f = lambda th: jnp.stack([th[0] * th[1], th[0] + th[1]])  # noqa: E731
+    np.testing.assert_allclose(whitened_jacobian(f, np.array([2, 3])), whitened_jacobian(f, np.array([2.0, 3.0])))
+
+
+def test_fewer_rows_than_parameters_and_zero_jacobian():
+    with jax.enable_x64():
+        wide = fisher_report([lambda th: jnp.asarray([1.0, 2.0, 3.0]) @ th], np.zeros(3))
+        zero = fisher_report([lambda th: 0.0 * th], np.ones(3))
+    assert wide.rank == 1 and wide.singular_values.shape == (1,) and wide.null_space.shape == (3, 2)
+    assert np.isinf(wide.condition)
+    np.testing.assert_allclose(wide.jacobian @ wide.null_space, 0.0, atol=1e-12)
+    assert zero.rank == 0 and zero.null_space.shape == (3, 3) and np.isinf(zero.condition)
+    with jax.enable_x64():
+        full = fisher_report([_product, _second_only], np.array([0.3, -0.2]))
+    g = protocol_gain(wide, fisher_report([lambda th: jnp.asarray([1.0, 2.0, 3.0]) @ th,
+                                           lambda th: th * 2.0], np.zeros(3)))
+    assert g["rank_single"] == 1 and g["rank_multi"] == 3 and g["sv_min_gain"] > 1e12
+    with pytest.raises(ValueError, match="parameter counts"):
+        protocol_gain(wide, full)
+
+
 def test_report_is_a_frozen_numpy_dataclass():
     with jax.enable_x64():
         rep = fisher_report([_product], np.array([0.1, 0.2]))

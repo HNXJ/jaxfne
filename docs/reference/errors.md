@@ -909,7 +909,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `theta must be a non-empty 1-D array; got shape {...}` |
-| `ValueError` | `theta must be finite` |
+| `ValueError` | `theta must be a finite real array` |
 | `ValueError` | `noise_sigma must be a positive finite scalar or a length-{...} vector; got shape {...}` |
 | `ValueError` | `observable must map theta [{...}] to an array; got Jacobian shape {...}` |
 | `ValueError` | `observable Jacobian is not finite at theta` |

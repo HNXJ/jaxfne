@@ -48,9 +48,9 @@ def _theta(theta) -> jax.Array:
     arr = np.asarray(theta)
     if arr.ndim != 1 or arr.size < 1:
         raise ValueError(f"theta must be a non-empty 1-D array; got shape {arr.shape}")
-    if not np.all(np.isfinite(arr)):
-        raise ValueError("theta must be finite")
-    return jnp.asarray(arr)
+    if not np.issubdtype(arr.dtype, np.number) or np.iscomplexobj(arr) or not np.all(np.isfinite(arr)):
+        raise ValueError("theta must be a finite real array")
+    return jnp.asarray(arr if np.issubdtype(arr.dtype, np.floating) else arr.astype(float))
 
 
 def _sigma(noise_sigma, m: int) -> np.ndarray:
@@ -64,18 +64,22 @@ def _sigma(noise_sigma, m: int) -> np.ndarray:
     return s
 
 
+def _raw_jacobian(observable: Callable, th: jax.Array) -> np.ndarray:
+    """Un-whitened ``[m, p]`` Jacobian in the observable's own dtype (its eps sets the rank tolerance)."""
+    jac = np.asarray(jax.jacfwd(lambda t: jnp.ravel(observable(t)))(th))
+    if jac.ndim != 2 or jac.shape[1] != th.size:
+        raise ValueError(f"observable must map theta [{th.size}] to an array; got Jacobian shape {jac.shape}")
+    if not np.all(np.isfinite(jac)):
+        raise ValueError("observable Jacobian is not finite at theta")
+    return jac
+
+
 def whitened_jacobian(observable: Callable, theta, *, noise_sigma=1.0) -> np.ndarray:
     """``[m, p]`` Jacobian of ``observable(theta)`` (flattened to ``m`` outputs) divided by ``noise_sigma``.
 
     ``noise_sigma`` is a positive scalar or a length-``m`` vector (per-output std).
     """
-    th = _theta(theta)
-    jac = jax.jacfwd(lambda t: jnp.ravel(observable(t)))(th)
-    jac = np.asarray(jac)
-    if jac.ndim != 2 or jac.shape[1] != th.size:
-        raise ValueError(f"observable must map theta [{th.size}] to an array; got Jacobian shape {jac.shape}")
-    if not np.all(np.isfinite(jac)):
-        raise ValueError("observable Jacobian is not finite at theta")
+    jac = _raw_jacobian(observable, _theta(theta))
     return jac / _sigma(noise_sigma, jac.shape[0])[:, None]
 
 
@@ -89,7 +93,8 @@ def fisher_report(
     """Stack the whitened Jacobians of ``observables`` at ``theta`` and summarise identifiability.
 
     ``noise_sigma``: positive scalar (all rows) or a vector over the stacked rows.
-    ``rank_tol``: absolute singular-value threshold; default ``max(m, p) * eps(dtype) * s_max``.
+    ``rank_tol``: absolute singular-value threshold; default ``max(m, p) * eps * s_max`` with ``eps`` of
+    the observables' Jacobian dtype (float32 unless x64 is enabled), so a float32 run uses ``~1e-7``.
     """
     obs = list(observables)
     if not obs or not all(callable(f) for f in obs):
@@ -97,16 +102,13 @@ def fisher_report(
     if rank_tol is not None and not (np.isfinite(rank_tol) and rank_tol >= 0.0):
         raise ValueError(f"rank_tol must be a finite value >= 0; got {rank_tol!r}")
     th = _theta(theta)
-    raw = [whitened_jacobian(f, th) for f in obs]
+    raw = [_raw_jacobian(f, th) for f in obs]
+    eps = float(np.finfo(np.result_type(*[j.dtype for j in raw])).eps)  # observable precision, not sigma's
     stacked = np.vstack(raw)
     stacked = stacked / _sigma(noise_sigma, stacked.shape[0])[:, None]
     m, p = stacked.shape
     _, s, vh = np.linalg.svd(stacked, full_matrices=True)
-    tol = (
-        float(rank_tol)
-        if rank_tol is not None
-        else float(max(m, p) * np.finfo(stacked.dtype).eps * (s[0] if s.size else 0.0))
-    )
+    tol = float(rank_tol) if rank_tol is not None else float(max(m, p) * eps * (s[0] if s.size else 0.0))
     rank = int(np.sum(s > tol))
     condition = float(s[0] / s[p - 1]) if rank == p and s[p - 1] > 0 else float("inf")
     return FisherReport(
