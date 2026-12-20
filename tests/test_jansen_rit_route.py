@@ -1,6 +1,7 @@
 """Configuration route for the ``jansen_rit`` emitter family (``_construct_jansen_rit``).
 
-Acceptance (design: ``artifacts/programme/design/plans/jansen_rit_configuration_route.md``):
+Acceptance (the approved design is in the git history of this file; the route is described in
+``jaxfne/_construct_jansen_rit.py`` and ``artifacts/etudes/papers/jansenrit1995/p6/RESULT_P6.md``):
 T1 route ``V_m`` equals ``simulate_jansen_rit(...)["eeg"]`` bit for bit for the Fig. 3 ``C`` values;
 T3 named refusals; a planted-defect control for each constant the route expands.
 """

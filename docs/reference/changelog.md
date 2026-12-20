@@ -11,7 +11,7 @@ the rules those releases were held to and are historical context for readers.
 
 ### Added
 
-- **Jansen-Rit `Configuration` route:** `Configuration.emitter(family="jansen_rit", jansen_rit_params=..., jansen_rit_drive=...)` builds `n` independent Jansen-Rit columns through `construct` and `Model.simulate`. `V_m` is the EEG-like readout `y1 - y2` (mV, proxy), `spikes` is an all-False placeholder, and no sources or field are recorded. Column 0 equals `simulate_jansen_rit` bit for bit for the same drive. Spike metrics on this route report `no_spikes` (`ReadoutResult.status`) or `None` instead of `0`; every `Configuration`, `Simulation` and `RuntimeConfig` field the route does not consume is refused by name.
+- **Jansen-Rit `Configuration` route:** `Configuration.emitter(family="jansen_rit", jansen_rit_params=..., jansen_rit_drive=...)` builds `n` independent Jansen-Rit columns through `construct` and `Model.simulate`. `V_m` is the EEG-like readout `y1 - y2` (mV, proxy), `spikes` is an all-False placeholder, and sources and field stay empty. Column 0 equals `simulate_jansen_rit` bit for bit for the same drive. Spike metrics on this route report `ReadoutResult.status="no_spikes"` or `None` instead of `0`; every `Configuration`, `Simulation` and `RuntimeConfig` field the route leaves unread is refused by name.
 
 ## v0.5.18 (2026-12-20)
 

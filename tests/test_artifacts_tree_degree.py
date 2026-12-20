@@ -75,6 +75,12 @@ EXEMPT_FOLDERS = {
                      "grouping lanes by year or status would split one registry (reasoned exemption)",
     "etudes/papers/brunel2000": "open replication lane (signed P3 v4, result, scores and ledger beside pinned v1-v3); "
                                 "split when the lane closes",
+    "etudes/papers/brunel2000/p6": "open P6 qualification: the dt=0.5 ms and dt=0.1 ms receipts, manifests, "
+                                   "result and ledger side by side, the earlier receipt kept as evidence; "
+                                   "split when the lane closes",
+    "etudes/papers/jansenrit1995/p6": "open P6 qualification: the function-level GAP receipt and the "
+                                       "Configuration-route receipt side by side, the earlier receipt kept "
+                                       "as evidence; split when the lane closes",
     "etudes/papers/caminos": "open replication lane (CAMINOS lag); split when the lane closes",
     "etudes/papers/izhikevich2003": "open replication lane; split when the lane closes",
     "etudes/papers/potjans2014": "open replication lane (signed P3 v2 scored driver and scorer); "
