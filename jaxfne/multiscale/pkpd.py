@@ -220,6 +220,10 @@ def hill_occupancy(
       ``e_max`` are exactly ``0`` for all ``hill_n > 0`` (no ``NaN``), while the right
       derivative ``d/dc_e (0+)`` is ``0`` for ``hill_n > 1``, ``e_max / ec50`` for
       ``hill_n == 1``, and ``+inf`` for ``0 < hill_n < 1`` (true cusp singularity).
+      Under reverse-mode ``jax.grad`` symbolic zero prevents ``inf * 0``; forward-mode
+      ``jax.jvp`` with a concrete float tangent ``c_dot = 0.0`` at the ``0 < hill_n < 1``
+      cusp produces ``NaN`` — use ``grad_mode="regularized"`` or ``"surrogate_zero"``
+      for forward-mode differentiation through ``c_e == 0``.
     - ``grad_mode="regularized"`` (requires finite ``c_eps > 0``): Smooth shifted
       occupancy ``e_max * ((c_+ + c_eps)^n - c_eps^n) / (ec50^n + (c_+ + c_eps)^n - c_eps^n)``
       with ``f(0) == 0`` and finite right derivative ``e_max * n * c_eps^(n-1) / ec50^n``

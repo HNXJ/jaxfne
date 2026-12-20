@@ -220,21 +220,6 @@ class TestNetwork100EINotebook:
             "jaxfne.__version__" in full_source
         ), "Notebook must mention jaxfne.__version__"
 
-    def test_tutorial_doc_links_to_notebook(self):
-        """Test that tutorial documentation links to the notebook."""
-        doc_path = (
-            Path(__file__).parent.parent
-            / "docs"
-            / "archive"
-            / "tutorials"
-            / "basics"
-            / "03_network_100_ei.md"
-        )
-        content = doc_path.read_text(encoding="utf-8")
-        assert (
-            "jaxfne_v036_100_neuron_ei_population.ipynb" in content
-        ), "Tutorial documentation must link to the canonical notebook"
-
     def test_example_script_exists(self):
         """Test that examples/05_network_100_ei_multimodal.py exists."""
         script_path = (

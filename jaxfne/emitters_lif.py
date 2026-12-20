@@ -3448,16 +3448,20 @@ def _u32_mul_wide(a: jax.Array, b: jax.Array) -> tuple[jax.Array, jax.Array]:
 
 
 def _u64_pair_add(
-    pair_a: tuple[jax.Array, jax.Array],
-    pair_b: tuple[jax.Array, jax.Array],
-) -> tuple[jax.Array, jax.Array]:
-    """Associative unsigned 64-bit ``(hi, lo)`` addition using ``uint32`` carry."""
-    hi_a, lo_a = pair_a
-    hi_b, lo_b = pair_b
+    triple_a: tuple[jax.Array, jax.Array, jax.Array],
+    triple_b: tuple[jax.Array, jax.Array, jax.Array],
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """Associative unsigned 64-bit ``(hi, lo, ovf)`` addition with sticky ``2^64`` overflow bit."""
+    hi_a, lo_a, ovf_a = triple_a
+    hi_b, lo_b, ovf_b = triple_b
     lo = lo_a + lo_b
     carry = (lo < lo_a).astype(jnp.uint32)
-    hi = hi_a + hi_b + carry
-    return hi, lo
+    hi1 = hi_a + hi_b
+    c_hi1 = hi1 < hi_a
+    hi = hi1 + carry
+    c_hi2 = hi < hi1
+    ovf = ovf_a | ovf_b | c_hi1 | c_hi2
+    return hi, lo, ovf
 
 
 def _safe_int_dot_sum(
@@ -3468,10 +3472,15 @@ def _safe_int_dot_sum(
 ) -> jax.Array | tuple[jax.Array, jax.Array]:
     """Compute ``sum(spk_counts * out_degree)`` with exact overflow detection.
 
-    - Under ``jax_enable_x64=True``: exact ``int64`` accumulation (``overflow=False``).
-    - Under ``jax_enable_x64=False``: exact 64-bit unsigned ``(hi, lo)`` ``uint32``
-      limb multiplication and associative carry-reduction (zero ``float32`` rounding gap:
-      ``2^31 - 1`` is exact and valid; ``2^31`` overflows).
+    Requires non-negative integer inputs (negative inputs raise ``ValueError`` eagerly
+    or mark ``overflow=True`` / sentinel ``int32(-1)`` under JIT).
+
+    - Under ``jax_enable_x64=True``: exact ``int64`` accumulation (``overflow=False``
+      for non-negative inputs).
+    - Under ``jax_enable_x64=False``: exact 64-bit unsigned ``(hi, lo, ovf)`` ``uint32``
+      limb multiplication and associative carry-reduction with a sticky ``2^64``
+      overflow bit (zero ``float32`` rounding gap: ``2^31 - 1`` is exact and valid;
+      ``2^31`` and ``>= 2^64`` both overflow cleanly).
       - If ``return_overflow=True``: returns ``(count_or_sentinel, overflow)`` where
         ``count_or_sentinel`` is ``int32(-1)`` whenever ``overflow`` is ``True``
         (identical across eager and ``jax.jit``).
@@ -3479,23 +3488,28 @@ def _safe_int_dot_sum(
         traced (``jax.jit``) calls return the fail-closed sentinel ``int32(-1)`` rather
         than saturating to a valid-looking ``2^31 - 1``.
     """
+    neg_input = jnp.any(spk_counts < 0) | jnp.any(out_degree < 0)
+    if not isinstance(neg_input, jax.core.Tracer) and bool(neg_input):
+        raise ValueError("spk_counts and out_degree must be non-negative for synaptic event counting")
+
     if jax.config.jax_enable_x64:
         total = jnp.sum(spk_counts.astype(jnp.int64) * out_degree.astype(jnp.int64), dtype=jnp.int64)
+        total = jnp.where(neg_input, jnp.int64(_EVENT_COUNT_OVERFLOW_SENTINEL), total)
         if return_overflow:
-            return total, jnp.asarray(False)
+            return total, neg_input
         return total
 
     hi_terms, lo_terms = _u32_mul_wide(spk_counts, out_degree)
     if hi_terms.ndim == 0:
-        sum_hi, sum_lo = hi_terms, lo_terms
+        sum_hi, sum_lo, sum_ovf = hi_terms, lo_terms, jnp.asarray(False)
     else:
-        sum_hi, sum_lo = jax.lax.reduce(
-            (hi_terms, lo_terms),
-            (jnp.uint32(0), jnp.uint32(0)),
+        sum_hi, sum_lo, sum_ovf = jax.lax.reduce(
+            (hi_terms, lo_terms, jnp.zeros(hi_terms.shape, dtype=bool)),
+            (jnp.uint32(0), jnp.uint32(0), jnp.asarray(False)),
             _u64_pair_add,
             tuple(range(hi_terms.ndim)),
         )
-    overflow = (sum_hi > jnp.uint32(0)) | (sum_lo > jnp.uint32(_INT32_MAX_U32))
+    overflow = neg_input | sum_ovf | (sum_hi > jnp.uint32(0)) | (sum_lo > jnp.uint32(_INT32_MAX_U32))
     safe_count = jnp.where(
         overflow,
         jnp.int32(_EVENT_COUNT_OVERFLOW_SENTINEL),
@@ -3504,6 +3518,11 @@ def _safe_int_dot_sum(
     if return_overflow:
         return safe_count, overflow
     if not isinstance(overflow, jax.core.Tracer) and bool(overflow):
+        if bool(sum_ovf):
+            raise OverflowError(
+                "Outgoing synaptic event count exceeds 64-bit unsigned range (>= 2^64) under x64=False; "
+                "enable jax_enable_x64=True for exact int64 counting or pass return_overflow=True."
+            )
         exact = int(sum_hi) * (1 << 32) + int(sum_lo)
         raise OverflowError(
             f"Outgoing synaptic event count ({exact}) exceeds int32 range under x64=False; "

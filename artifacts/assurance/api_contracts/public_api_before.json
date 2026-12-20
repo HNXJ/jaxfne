@@ -155,6 +155,7 @@
     "omission_oddball_paradigm",
     "operator_status",
     "optax_adam",
+    "optax_adamw",
     "optax_sgd",
     "paradigm",
     "paradigm_target_indices_from_model",

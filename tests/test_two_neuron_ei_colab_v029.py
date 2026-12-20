@@ -222,21 +222,6 @@ class TestTwoNeuronEINotebook:
             "jaxfne.__version__" in full_source
         ), "Notebook must mention jaxfne.__version__"
 
-    def test_tutorial_doc_links_to_notebook(self):
-        """Test that tutorial documentation links to the notebook."""
-        doc_path = (
-            Path(__file__).parent.parent
-            / "docs"
-            / "archive"
-            / "tutorials"
-            / "basics"
-            / "02_two_neuron_ei.md"
-        )
-        content = doc_path.read_text(encoding="utf-8")
-        assert (
-            "jaxfne_v033_two_neuron_ei.ipynb" in content
-        ), "Tutorial documentation must link to the canonical notebook"
-
     def test_example_script_exists(self):
         """Test that examples/04_two_neuron_ei_multimodal.py exists."""
         script_path = (

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2939 raise sites in 132 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2941 raise sites in 132 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1448,6 +1448,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `a per-step ext_lambda schedule does not combine with state; it is indexed per call, while a state co` |
 | `ValueError` | `state['hdp_key'] must be a JAX PRNG key` |
 | `ValueError` | `state['step'] must be an int step counter; got {...}` |
+| `ValueError` | `state['step'] must be an int step counter; got {...}` |
 | `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `state carry shape {...} does not match this network (expected {...})` |
 | `ValueError` | `chunk_steps must be a positive integer, got {...}` |
@@ -1857,6 +1858,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `init_state 'bias' is set but the rule declares no drive_bias target` |
 | `ValueError` | `key must be a JAX PRNG key; got {...}` |
 | `ValueError` | `hdp_rule {...} returned undeclared theta_targets {...}; declared: {...}` |
+| `ValueError` | `spk_counts and out_degree must be non-negative for synaptic event counting` |
 | `ValueError` | `weights must be 2D (N_post, N_pre), got shape {...}` |
 | `ValueError` | `spikes last dim ({...}) must match weights N_pre ({...})` |
 | `ValueError` | `edge_pre must be 1D, got shape {...}` |

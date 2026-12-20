@@ -2471,11 +2471,18 @@ def simulate_adex_hdp_registered(
             raise ValueError("state['hdp_key'] must be a JAX PRNG key") from None
         rule_base = state["hdp_key"]
         t0 = state["step"]
-        if isinstance(t0, bool) or not isinstance(t0, (int, np.integer)):
+        if isinstance(t0, jax.Array):
+            if t0.ndim != 0 or not jnp.issubdtype(t0.dtype, jnp.integer) or jnp.issubdtype(t0.dtype, jnp.bool_):
+                raise ValueError(
+                    f"state['step'] must be an int step counter; got {t0!r}"
+                )
+            t0 = int(t0)
+        elif isinstance(t0, bool) or not isinstance(t0, (int, np.integer)):
             raise ValueError(
                 f"state['step'] must be an int step counter; got {t0!r}"
             )
-        t0 = int(t0)
+        else:
+            t0 = int(t0)
         if t0 < 0:
             raise ValueError(f"state['step'] must be >= 0; got {t0}")
         carry_from_state = (

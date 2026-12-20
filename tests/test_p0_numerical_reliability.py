@@ -252,6 +252,22 @@ def test_b5_safe_int_dot_sum_exact_eager_and_jit_saturation() -> None:
     assert int(cd) == 2 and not bool(od)
     assert int(ce) == 2 and not bool(oe)
 
+    # Sticky >= 2^64 overflow bit: 5 terms of (2^31 - 1)^2 exceed 2^64
+    s_huge = jnp.full((5,), 2**31 - 1, dtype=jnp.int32)
+    d_huge = jnp.full((5,), 2**31 - 1, dtype=jnp.int32)
+    with pytest.raises(OverflowError, match="2\\^64"):
+        _safe_int_dot_sum(s_huge, d_huge)
+    ch, oh = jit_ovf_fn(s_huge, d_huge)
+    assert int(ch) == -1 and bool(oh) is True
+
+    # Negative input guard: ValueError eager, fail-closed sentinel (-1, True) under JIT
+    s_neg = jnp.array([-1, 2], dtype=jnp.int32)
+    d_pos = jnp.array([1, 1], dtype=jnp.int32)
+    with pytest.raises(ValueError, match="non-negative"):
+        _safe_int_dot_sum(s_neg, d_pos)
+    cn, on = jit_ovf_fn(s_neg, d_pos)
+    assert int(cn) == -1 and bool(on) is True
+
 
 def test_b6_poisson_bg_conductance_autocorrelation_non_unit_dt() -> None:
     """B6: Docstring & behavior match Corr(g_t, g_{t+h}) = exp(-h * dt_ms / tau_ms) for dt_ms != 1."""
