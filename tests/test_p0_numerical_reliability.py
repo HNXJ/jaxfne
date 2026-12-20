@@ -233,6 +233,32 @@ def test_b7_macro_bridge_step0_exact_rate_and_zero_wfb() -> None:
     # Exact rate at step 0: 1 spike / (0.5 ms * 1e-3 s/ms) = 2000 Hz (NOT 200 Hz!)
     assert abs(float(aux1[0]) - 2000.0) < 1e-2, f"Expected 2000 Hz at step 0, got {float(aux1[0])}"
 
+    # Verify _hold_macro branch (step_idx == 1) with w_fb == 0.0 and nonzero prev_bias produces zero hold bias
+    ctx_hold = HDPRuleContext(
+        H=jnp.full((2,), 5.0, dtype=jnp.float32),
+        aux=aux1,
+        v=jnp.zeros((2,), dtype=jnp.float32),
+        u=jnp.zeros((2,), dtype=jnp.float32),
+        spikes=jnp.zeros((2,), dtype=jnp.float32),
+        prev_spikes=jnp.ones((2,), dtype=jnp.float32),
+        syn_state=jnp.zeros((2,), dtype=jnp.float32),
+        w=jnp.zeros((4,), dtype=jnp.float32),
+        pre=jnp.array([0, 0, 1, 1], dtype=jnp.int32),
+        post=jnp.array([0, 1, 0, 1], dtype=jnp.int32),
+        exc_mask=jnp.ones((4,), dtype=bool),
+        dt=jnp.float32(dt_ms),
+        n_neurons=2,
+        rule_params={**desc.default_params, "w_fb": 0.0},
+        key=jax.random.PRNGKey(1),
+    )
+    upd_hold = rule_fn(ctx_hold)
+    aux2 = ctx_hold.aux + upd_hold.j_aux
+    target_bias_hold = aux2[-2]
+    jb_hold = upd_hold.j_theta["drive_bias"]
+    assert jnp.isfinite(target_bias_hold) and jnp.all(jnp.isfinite(jb_hold))
+    assert abs(float(target_bias_hold)) < 1e-6, f"Expected zero target_bias on hold with w_fb=0.0, got {float(target_bias_hold)}"
+    assert jnp.allclose(jb_hold, -float(aux1[-2]), atol=1e-2), f"Expected jb to cancel prev_bias, got {jb_hold}"
+
 
 def test_b8_pkpd_strong_inhibition_no_sign_flip_jump() -> None:
     """B8: gain_w < -1.0 floors w_scale cleanly at min_w_scale > 0 with no reset-to-1 jump."""
