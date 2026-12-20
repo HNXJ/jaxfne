@@ -45,28 +45,40 @@ def _check_figures() -> None:
 
 def _check_pdffonts() -> None:
     fig_dir = BASE / "figures"
-    core_pdfs = [fig_dir / "fig_standard_workflows.pdf"] + [
-        fig_dir / f"fig{k:02d}.pdf" for k in range(1, 13)
-    ] + [fig_dir / f"figS{k:02d}.pdf" for k in range(1, 21)]
-    for pdf_path in core_pdfs:
+    all_pdfs = (
+        [fig_dir / "fig_standard_workflows.pdf", fig_dir / "fig13_multiscale_propofol.pdf", fig_dir / "fig_5model_ablation.pdf"]
+        + [fig_dir / f"fig{k:02d}.pdf" for k in range(1, 13)]
+        + [fig_dir / f"figS{k:02d}.pdf" for k in range(1, 21)]
+    )
+    for compiled in (BASE / "main.pdf", BASE / "supplement.pdf"):
+        if compiled.exists():
+            all_pdfs.append(compiled)
+    for pdf_path in all_pdfs:
         if not pdf_path.exists():
-            raise RuntimeError(f"Missing core PDF: {pdf_path}")
+            raise RuntimeError(f"Missing PDF: {pdf_path}")
         res = subprocess.run(["pdffonts", str(pdf_path)], capture_output=True, text=True, check=True)
         if "Type 3" in res.stdout:
             raise RuntimeError(f"Type 3 font detected in {pdf_path.name}:\n{res.stdout}")
-    print(f"[PASS] pdffonts: 0 Type 3 fonts across all {len(core_pdfs)} core figures (incl. fig_standard_workflows.pdf)")
+    print(f"[PASS] pdffonts: 0 Type 3 fonts across all {len(all_pdfs)} PDFs (35 figures + compiled manuscripts)")
 
 
-def _check_latex_logs() -> None:
+def _check_latex_logs(*, require_logs: bool = False) -> None:
+    checked = []
     for log_name in ("main.log", "supplement.log"):
         log_path = BASE / log_name
         if not log_path.exists():
+            if require_logs:
+                raise RuntimeError(f"Missing required LaTeX log: {log_path}")
             continue
+        checked.append(log_name)
         text = log_path.read_text(encoding="utf-8", errors="replace")
         for pat in ("Undefined control sequence", "LaTeX Warning: Reference", "LaTeX Warning: Citation"):
             if pat in text:
                 raise RuntimeError(f"{log_name} contains {pat!r}")
-    print("[PASS] latex_logs: 0 undefined references or citations")
+    if checked:
+        print(f"[PASS] latex_logs: 0 undefined references or citations ({', '.join(checked)})")
+    else:
+        print("[PASS] latex_logs: no local .log files present (clean checkout)")
 
 
 def _check_worked_examples() -> None:
@@ -85,11 +97,12 @@ def _check_worked_examples() -> None:
 
 
 def main() -> int:
+    require_logs = "--require-logs" in sys.argv[1:]
     _check_style()
     _check_figures()
     _check_worked_examples()
     _check_pdffonts()
-    _check_latex_logs()
+    _check_latex_logs(require_logs=require_logs)
     print("VERIFY_MANUSCRIPT_PARITY_OK")
     return 0
 

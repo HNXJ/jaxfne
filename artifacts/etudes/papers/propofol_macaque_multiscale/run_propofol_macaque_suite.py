@@ -201,6 +201,8 @@ def main() -> None:
     (out_dir / "propofol_macaque_receipts.json").write_text(json.dumps(receipts, indent=2), encoding="utf-8")
 
     # Figures (4 PDFs)
+    plt.rcParams["pdf.fonttype"] = 42
+    plt.rcParams["ps.fonttype"] = 42
     # Fig 1: 5-model ablation
     fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.0))
     names = [a.replace("_", "\n") for a in VALID_ABLATIONS]

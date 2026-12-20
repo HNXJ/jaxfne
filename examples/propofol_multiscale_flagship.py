@@ -867,6 +867,8 @@ def main() -> None:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
+        plt.rcParams["pdf.fonttype"] = 42
+        plt.rcParams["ps.fonttype"] = 42
 
         fig, axes = plt.subplots(2, 2, figsize=(11.8, 7.4))
         t_s = np.asarray(cont["t_s"])
