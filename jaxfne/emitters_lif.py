@@ -3421,6 +3421,21 @@ def phi_step_avg(
     return jnp.where(small, taylor, exact)
 
 
+def _safe_int_dot_sum(spk_counts: jax.Array, out_degree: jax.Array) -> jax.Array:
+    """Compute sum(spk_counts * out_degree) safely, raising OverflowError on int32 overflow when eager."""
+    if jax.config.jax_enable_x64:
+        return jnp.sum(spk_counts.astype(jnp.int64) * out_degree.astype(jnp.int64), dtype=jnp.int64)
+    # Under x64=False, check upper bound in float32 when not traced to prevent silent int32 wraparound
+    est = jnp.sum(spk_counts.astype(jnp.float32) * out_degree.astype(jnp.float32))
+    if not isinstance(est, jax.core.Tracer):
+        if float(est) > float(2**31 - 1):
+            raise OverflowError(
+                f"Outgoing synaptic event count (~{float(est):.3e}) exceeds int32 range under x64=False; "
+                "enable jax_enable_x64=True for exact int64 counting."
+            )
+    return jnp.sum(spk_counts.astype(jnp.int32) * out_degree.astype(jnp.int32), dtype=jnp.int32)
+
+
 def count_outgoing_synaptic_events(
     spikes: jax.Array,
     weights: jax.Array,
@@ -3432,7 +3447,8 @@ def count_outgoing_synaptic_events(
     Given ``spikes`` of shape ``(..., N_pre)`` (bool or 0/1 numeric) and dense
     synaptic ``weights`` of shape ``(N_post, N_pre)``, returns the scalar sum
     ``sum_{..., i} spikes[..., i] * |{j : |weights[j, i]| > tol}|``.
-    Pure JAX and JIT-safe.
+    Pure JAX and JIT-safe. Raises ``OverflowError`` when ``x64`` is disabled
+    and the eager count exceeds ``int32`` range.
     """
     spk = jnp.asarray(spikes)
     w = jnp.asarray(weights)
@@ -3445,7 +3461,31 @@ def count_outgoing_synaptic_events(
     int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
     out_degree = jnp.sum(jnp.abs(w) > tol, axis=0, dtype=int_dtype)
     spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
-    return jnp.sum(spk_counts * out_degree, dtype=int_dtype)
+    return _safe_int_dot_sum(spk_counts, out_degree)
+
+
+def count_outgoing_synaptic_events_edgelist(
+    spikes: jax.Array,
+    edge_pre: jax.Array,
+    n_pre: int | None = None,
+) -> jax.Array:
+    """Exact count of outgoing synaptic events from a sparse ``edge_pre`` index list.
+
+    Uses ``jnp.bincount(edge_pre, length=N_pre)`` to compute per-neuron out-degree
+    without materializing a dense ``(N_post, N_pre)`` weight matrix. Pure JAX and
+    JIT-safe; matches :func:`count_outgoing_synaptic_events` identically.
+    """
+    spk = jnp.asarray(spikes)
+    ep = jnp.asarray(edge_pre, dtype=jnp.int32)
+    if ep.ndim != 1:
+        raise ValueError(f"edge_pre must be 1D, got shape {ep.shape}")
+    n_p = int(spk.shape[-1]) if n_pre is None else int(n_pre)
+    if spk.shape[-1] != n_p:
+        raise ValueError(f"spikes last dim ({spk.shape[-1]}) must match n_pre ({n_p})")
+    int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
+    out_degree = jnp.bincount(ep, length=n_p).astype(int_dtype)
+    spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
+    return _safe_int_dot_sum(spk_counts, out_degree)
 
 
 def delay_ring_push_pop(

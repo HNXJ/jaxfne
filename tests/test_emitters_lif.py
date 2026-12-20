@@ -2412,3 +2412,47 @@ def test_poisson_bg_conductance_second_moments_autocov_and_prng():
 
 
 
+
+
+def test_packet_c_lif_count_overflow_edgelist_and_zoh_grad() -> None:
+    """Packet C: R-08 overflow guard + edgelist parity, R-14 shape errors & zoh_lif_drive_step jit/grad."""
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    import pytest
+    from jaxfne.emitters_lif import (
+        count_outgoing_synaptic_events,
+        count_outgoing_synaptic_events_edgelist,
+        zoh_lif_drive_step,
+    )
+
+    # Dense vs edgelist exact parity
+    w = np.array([[0.0, 1.0, 0.0, 2.0], [3.0, 0.0, 0.0, 1.0], [0.0, 2.0, 0.0, 0.0]], dtype=np.float32)
+    spk = np.array([[1, 0, 1, 1], [0, 1, 0, 1], [1, 1, 0, 0]], dtype=np.int32)
+    nz_post, nz_pre = np.nonzero(w)
+    c_dense = int(count_outgoing_synaptic_events(spk, w))
+    c_edge = int(count_outgoing_synaptic_events_edgelist(spk, nz_pre, n_pre=4))
+    assert c_dense == c_edge == 10
+
+    # R-14: shape error checks
+    with pytest.raises(ValueError, match="2D"):
+        count_outgoing_synaptic_events(spk, np.zeros((4,), dtype=np.float32))
+    with pytest.raises(ValueError, match="N_pre"):
+        count_outgoing_synaptic_events(spk, np.zeros((3, 5), dtype=np.float32))
+    with pytest.raises(ValueError, match="1D"):
+        count_outgoing_synaptic_events_edgelist(spk, np.zeros((2, 2), dtype=np.int32), n_pre=4)
+
+    # R-08: overflow guard under x64=False (50000 * 50000 = 2.5e9 > 2^31 - 1)
+    if not jax.config.jax_enable_x64:
+        big_spk = jnp.ones((50000, 1), dtype=jnp.int8)
+        big_edge = jnp.zeros((50000,), dtype=jnp.int32)
+        with pytest.raises(OverflowError, match="int32"):
+            count_outgoing_synaptic_events_edgelist(big_spk, big_edge, n_pre=1)
+
+    # R-14: zoh_lif_drive_step jit + grad vs exact analytical derivative
+    dt, tau = 0.2, 20.0
+    decay = np.exp(-dt / tau)
+    expected_du = tau * (1.0 - decay)
+    grad_fn = jax.jit(jax.grad(lambda u: zoh_lif_drive_step(u, dt, tau)))
+    got_du = float(grad_fn(jnp.asarray(1.5)))
+    assert abs(got_du - expected_du) < 1e-5
