@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2941 raise sites in 132 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2949 raise sites in 133 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -903,6 +903,19 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `S_I must have shape (F_freqs, N_in, N_in), got {...}` |
 | `ValueError` | `Incompatible shapes: G={...}, B={...}, S_I={...}` |
 | `ValueError` | `G_sigma frequency axis {...} != S_I {...}` |
+
+**`jaxfne/analysis/fisher_design.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `theta must be a non-empty 1-D array; got shape {...}` |
+| `ValueError` | `theta must be finite` |
+| `ValueError` | `noise_sigma must be a positive finite scalar or a length-{...} vector; got shape {...}` |
+| `ValueError` | `observable must map theta [{...}] to an array; got Jacobian shape {...}` |
+| `ValueError` | `observable Jacobian is not finite at theta` |
+| `ValueError` | `observables must be a non-empty sequence of callables` |
+| `ValueError` | `rank_tol must be a finite value >= 0; got {...}` |
+| `ValueError` | `reports have different parameter counts: {...} vs {...}` |
 
 **`jaxfne/analysis/granger.py`**
 
