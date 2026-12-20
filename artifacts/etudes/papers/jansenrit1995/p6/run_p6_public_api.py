@@ -85,6 +85,10 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), via_route: bool = False, out_
     ``JR-P6-API-EQUIV`` (route rows equal the function-level rows exactly); ``out_suffix`` keeps the
     earlier receipt files (``score_p6.json``/``manifest.json``) untouched."""
     t0 = time.perf_counter()
+    if via_route:
+        # Float64 end to end (the P3 dtype): the route stores V_m in the runtime dtype, so only a
+        # float64 store can equal the function-level float64 EEG exactly; float32 stores round it.
+        J.enable_x64()
     sha = _git_sha()
     backend = jax.default_backend()
     api_probe = _check_public_configuration_support()
