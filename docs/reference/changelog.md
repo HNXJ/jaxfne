@@ -9,6 +9,19 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+### Added
+
+- **Pure-JAX LIF primitives (`jaxfne.emitters_lif`):** Added `zoh_lif_drive_step`, `phi_step_avg`, `poisson_bg_conductance_step`, `count_outgoing_synaptic_events` (overflow-safe under `x64=False`), and `count_outgoing_synaptic_events_edgelist` (`jnp.bincount` sparse fan-out counting matching dense parity).
+- **AdEx state continuation & chunked streaming (`jaxfne.emitters_adex`):** Added `state=` / `return_state=True` continuation to `simulate_adex` and the public `simulate_adex_chunks(model, sim, *, chunk_steps, record_v=False)` generator for low-memory long-horizon spiking simulations.
+- **Canonical Optax & AGSDR transforms (`jaxfne.optim`):** Added direct `optax.GradientTransformation` dispatch (`OPTAX_ADAMW`, `optax_adamw` in config/public surface) and `agsdr_optax_transform` (`jaxfne.optim.agsdr`).
+- **Manuscript workflows & font hygiene (`paper/source_to_field/`):** Added Section 2.7 (`Reference Modeling Workflows`), zero-crossing schematic `fig_standard_workflows.pdf`, `verify_manuscript_parity.py`, and TrueType font embedding (`0` Type 3 fonts across all 37 manuscript/figure PDFs).
+
+### Fixed
+
+- **Optax tune path & AGSDR hardening (Packet A):** Passed `params=theta` to `tx.update` in `_run_optax_clipped_loop` (`R-01`), refused `agsdr_optax_transform` (non-`supervised`) on `Model.tune()` where `aux_updates` are unwired (`R-04`), preserved `params` float dtype across `x64` `lax.scan` (`R-07`), tracked `ema_step` in a dedicated counter for `k_alpha > 1` debiasing (`R-09`), and updated duck-typed transform status to `"not_checked"` (`R-16`).
+- **AdEx `state=` & chunked streaming hardening (Packet B):** Made `simulate_adex_chunks` validate arguments before returning the generator (`R-13`), fail-closed on disallowed `Simulation` manipulations (`silence`, `replace`, `edge_gain`, `source_feedback`), `RuntimeConfig` (`edge_delivery="event"`, `enable_hdp=True`), and `poisson_drive` schedules/windows (`R-02`, `R-05`), use `compute_dtype` under `bfloat16` (`R-06`), enforce live `state=` schedule/window/`ext_key` guards including multi-drive `extm` (`R-03`, `R-12`), and return `jnp.int32` `step` for clean `jax.jit` tracing (`R-10`).
+- **LIF event counting & test coverage (Packet C):** Added `int32` overflow protection under `x64=False` and `bincount` edgelist counting (`R-08`), plus regression tests for `record_v=True` chunk parity, `zoh_lif_drive_step` `jit`/`grad`, and `aux_evals` bounds (`R-14`).
+
 ## v0.5.17 (2026-12-16)
 
 ### Added & Fixed
