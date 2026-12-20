@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2900 raise sites in 131 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2939 raise sites in 132 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1401,6 +1401,22 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `extm_lambda schedule with per-target rates must have shape ({...}, {...}); got {...}` |
 | `ValueError` | `I_ext_pA must be None, shape ({...},) or ({...}, {...}); got {...}` |
 | `ValueError` | `V0_mV must be None or shape ({...},); got {...}` |
+| `ValueError` | `simulate_adex: state/return_state is not supported with edge_delivery='event'` |
+| `ValueError` | `simulate_adex: state/return_state is not supported with source_feedback` |
+| `ValueError` | `simulate_adex: state/return_state is not supported with spike_replace_*` |
+| `ValueError` | `simulate_adex: state/return_state is not supported with edge_gain_schedule` |
+| `ValueError` | `simulate_adex: V0_mV cannot be combined with state` |
+| `ValueError` | `simulate_adex: 1D/2D per-step ext_lambda schedule is not supported with state` |
+| `ValueError` | `simulate_adex: ext_t_start_steps/ext_t_stop_steps window is not supported with state` |
+| `ValueError` | `simulate_adex: 2D per-step extm_lambda schedule is not supported with state` |
+| `ValueError` | `simulate_adex: state n_neurons={...} != N={...}` |
+| `ValueError` | `simulate_adex: state n_receptors={...} != R={...}` |
+| `ValueError` | `simulate_adex: state ring_length={...} != L={...}` |
+| `ValueError` | `simulate_adex: state n_ext_targets={...} != M={...}` |
+| `ValueError` | `simulate_adex: state['step'] is required and must be an integer` |
+| `ValueError` | `simulate_adex: state['ext_key'] is required` |
+| `ValueError` | `simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {...}` |
+| `ValueError` | `simulate_adex: malformed state['ext_key']: expected PRNG key or uint32{...}, got dtype={...}, shape=` |
 | `ValueError` | `intra-step fixed point reached its cap intra_step_rounds={...} with {...} undelivered same-step spik` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
 | `ValueError` | `decay must be 'exp' or 'euler', got {...}` |
@@ -1434,6 +1450,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `state['step'] must be an int step counter; got {...}` |
 | `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `state carry shape {...} does not match this network (expected {...})` |
+| `ValueError` | `chunk_steps must be a positive integer, got {...}` |
+| `ValueError` | `sim.n_steps must be >= 1, got {...}` |
+| `ValueError` | `simulate_adex_chunks requires an AdEx Model (emitter must be AdExParams)` |
+| `ValueError` | `simulate_adex_chunks does not support Simulation.{...}; use model.simulate() instead` |
+| `ValueError` | `simulate_adex_chunks does not support edge_delivery='event'` |
+| `ValueError` | `simulate_adex_chunks does not support enable_hdp=True` |
+| `ValueError` | `simulate_adex_chunks does not support poisson_drive.rate_schedule_hz` |
+| `ValueError` | `simulate_adex_chunks does not support poisson_drive time windows (t_start_ms/t_stop_ms)` |
 
 **`jaxfne/emitters_adex2comp.py`**
 
@@ -1833,6 +1857,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `init_state 'bias' is set but the rule declares no drive_bias target` |
 | `ValueError` | `key must be a JAX PRNG key; got {...}` |
 | `ValueError` | `hdp_rule {...} returned undeclared theta_targets {...}; declared: {...}` |
+| `ValueError` | `weights must be 2D (N_post, N_pre), got shape {...}` |
+| `ValueError` | `spikes last dim ({...}) must match weights N_pre ({...})` |
+| `ValueError` | `edge_pre must be 1D, got shape {...}` |
+| `ValueError` | `spikes last dim ({...}) must match n_pre ({...})` |
+| `ValueError` | `ring must have leading delay dim D >= 1, got shape {...}` |
 
 **`jaxfne/emitters_rate.py`**
 
@@ -2177,6 +2206,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `delay_steps must be >= 0, got {...}` |
 | `ValueError` | `macro_stride must be >= 1, got {...}` |
 
+**`jaxfne/hdp_rules_pkpd.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `pkpd_modulation requires strictly positive min_w_scale for reversible ratio updates, got {...}` |
+
 **`jaxfne/inputs.py`**
 
 | Class | Message |
@@ -2423,6 +2458,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `volumes_L must be finite and strictly positive` |
 | `ValueError` | `input_scale must be finite and >= 0, got {...}` |
 | `ValueError` | `k_e0_per_s must be finite and >= 0, got {...}` |
+| `ValueError` | `grad_mode must be one of {...}, got {...}` |
+| `ValueError` | `c_eps must be finite and >= 0.0, got {...}` |
+| `ValueError` | `grad_mode='regularized' requires c_eps > 0.0` |
+| `ValueError` | `c_eps must be 0.0 when grad_mode={...}, got {...}` |
 | `ValueError` | `mode must be 'multiplicative' or 'additive', got {...}` |
 
 **`jaxfne/neuronal_tensor.py`**
@@ -2645,12 +2684,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `step_agsdr_transform: unknown hyperparameter(s) {...}; this kernel reads only ['eta']` |
+| `ValueError` | `Unknown AGSDR mode {...}; expected one of {...}` |
+| `ValueError` | `k_aux and k_alpha must be >= 1, got k_aux={...}, k_alpha={...}` |
+| `ValueError` | `Invalid k_min/k_max: {...}/{...}` |
 
 **`jaxfne/optim/core.py`**
 
 | Class | Message |
 |---|---|
-| `ValueError` | `Unknown optimizer={...}; expected one of 'AGSDR', 'GSDR', 'SDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPT` |
+| `ValueError` | `Unknown optimizer={...}; expected one of 'AGSDR', 'GSDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_ADAM` |
+| `ValueError` | `agsdr_optax_transform requires aux_updates which Model.tune() does not wire; call tx.update(updates,` |
 | `ValueError` | `parameter_bounds must be non-empty dict` |
 | `ValueError` | `n_generations and n_population must be >= 1` |
 | `ValueError` | `parameter {...} needs a (lo, hi) or (lo, hi, scale) bound; got {...}` |
@@ -3240,6 +3283,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `validate_hdp_params_semantics: {...}` |
 | `ValueError` | `validate_hdp_params_semantics: {...}` |
+| `ValueError` | `Invalid skill name: {...}` |
 
 **`jaxfne/sanity_delta.py`**
 
