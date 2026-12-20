@@ -1954,8 +1954,10 @@ def simulate_adex(
     if state is not None:
         if V0_mV is not None:
             raise ValueError("simulate_adex: V0_mV cannot be combined with state")
-        if ext is not None and ext.get("lam_2d") is not None:
-            raise ValueError("simulate_adex: 2D per-step ext_lambda schedule is not supported with state")
+        if ext is not None and (lam_1d is not None or lam_2d is not None):
+            raise ValueError("simulate_adex: 1D/2D per-step ext_lambda schedule is not supported with state")
+        if ext is not None and (ext.get("t_start") is not None or ext.get("t_stop") is not None):
+            raise ValueError("simulate_adex: ext_t_start_steps/ext_t_stop_steps window is not supported with state")
         if extm is not None and mlam_2d is not None:
             raise ValueError("simulate_adex: 2D per-step extm_lambda schedule is not supported with state")
         if int(state["n_neurons"]) != N:
@@ -1966,6 +1968,16 @@ def simulate_adex(
             raise ValueError(f"simulate_adex: state ring_length={state['ring_length']} != L={L}")
         if int(state["n_ext_targets"]) != M:
             raise ValueError(f"simulate_adex: state n_ext_targets={state['n_ext_targets']} != M={M}")
+        if "step" not in state or state["step"] is None:
+            raise ValueError("simulate_adex: state['step'] is required and must be an integer")
+        if "ext_key" not in state or state["ext_key"] is None:
+            raise ValueError("simulate_adex: state['ext_key'] is required")
+        ext_key_val = state["ext_key"]
+        if ext is not None or extm is not None:
+            if not (hasattr(ext_key_val, "shape") and hasattr(ext_key_val, "dtype")):
+                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {type(ext_key_val).__name__}")
+            if not (jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key) or (ext_key_val.dtype == jnp.uint32 and ext_key_val.shape == (2,))):
+                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected PRNG key or uint32(2,), got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}")
         base_carry0 = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),
@@ -1973,8 +1985,8 @@ def simulate_adex(
             jnp.asarray(state["g_nS"], dtype),
             jnp.asarray(state["delay_ring"], bool),
             jnp.asarray(state["ext_ring"], jnp.int32),
-            jnp.int32(state["step"]),
-            state["ext_key"],
+            jnp.asarray(state["step"], jnp.int32),
+            ext_key_val,
         )
     else:
         if ext is not None:
@@ -2078,7 +2090,7 @@ def simulate_adex(
             "g_nS": g,
             "delay_ring": ringf,
             "ext_ring": eringf,
-            "step": int(tf),
+            "step": jnp.asarray(tf, dtype=jnp.int32),
             "ext_key": rkeyf,
             "n_neurons": N,
             "n_receptors": R,
@@ -2611,7 +2623,7 @@ def simulate_adex_hdp_registered(
             "g_nS": gf,
             "delay_ring": ringf,
             "ext_ring": eringf,
-            "step": int(tf),
+            "step": jnp.asarray(tf, dtype=jnp.int32),
             "ext_key": rkeyf,
             "hdp_key": rule_base,
             "H": Hf,
@@ -2638,13 +2650,20 @@ def simulate_adex_chunks(
     *,
     chunk_steps: int,
     record_v: bool = False,
-):
+) -> Any:
     """Stream chunked host spike (and optional ``V_mV``) blocks for an AdEx ``Model``.
 
     Avoids full-run membrane-voltage allocation (e.g. ``53 GB`` for 66k cells × 20 s)
     and eliminates any need to import private ``_construct_adex`` helpers or use a
     dummy HDP rule. Carries the full :func:`simulate_adex` state bit-for-bit across
-    chunks with no HDP weight-bound restriction.
+    chunks with no HDP weight-bound restriction. Validates all arguments eagerly
+    before returning the generator.
+
+    Yields
+    ------
+    dict[str, Any]
+        Per-chunk dictionary containing ``spikes`` (bool ndarray), ``step_start``,
+        ``step_stop``, and optionally ``V_mV`` when ``record_v=True``.
     """
     from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args
 
@@ -2656,33 +2675,58 @@ def simulate_adex_chunks(
     if not isinstance(emitter, AdExParams):
         raise ValueError("simulate_adex_chunks requires an AdEx Model (emitter must be AdExParams)")
 
-    dtype = getattr(getattr(sim, "resolved_runtime", None), "actual_dtype", jnp.float32)
-    kk = adex_kernel_args(model, sim.dt_ms, dtype=dtype)
-    dk = adex_external_drive_kwargs(model, sim) if getattr(sim, "poisson_drive", None) is not None else {}
+    # R-02: Fail-closed on unsupported Simulation manipulations and RuntimeConfig settings
+    for fld in ("silence", "replace", "edge_gain", "source_feedback"):
+        val = getattr(sim, fld, None)
+        if val is not None and (not isinstance(val, (list, tuple, dict)) or len(val) > 0):
+            raise ValueError(f"simulate_adex_chunks does not support Simulation.{fld}; use model.simulate() instead")
+    rt = getattr(sim, "runtime", None) or getattr(sim, "resolved_runtime", None)
+    if getattr(rt, "edge_delivery", None) == "event":
+        raise ValueError("simulate_adex_chunks does not support edge_delivery='event'")
+    if bool(getattr(rt, "enable_hdp", False)):
+        raise ValueError("simulate_adex_chunks does not support enable_hdp=True")
 
-    state = None
-    done = 0
-    total = int(sim.n_steps)
-    step_chunk = int(chunk_steps)
-    while done < total:
-        n = min(step_chunk, total - done)
-        out = simulate_adex(
-            **kk,
-            **dk,
-            n_steps=n,
-            dt_ms=sim.dt_ms,
-            record_v=record_v,
-            state=state,
-            return_state=True,
-        )
-        state = out["state"]
-        chunk: dict[str, Any] = {
-            "spikes": np.asarray(out["spikes"], dtype=bool),
-            "step_start": done,
-            "step_stop": done + n,
-        }
-        if record_v:
-            chunk["V_mV"] = np.asarray(out["V_mV"])
-        del out
-        done += n
-        yield chunk
+    # R-05: Eagerly refuse time-varying rate_schedule_hz or drive windows
+    pdrive = getattr(sim, "poisson_drive", None)
+    if pdrive is not None:
+        drives = pdrive if isinstance(pdrive, (list, tuple)) else [pdrive]
+        for drv in drives:
+            if getattr(drv, "rate_schedule_hz", None) is not None:
+                raise ValueError("simulate_adex_chunks does not support poisson_drive.rate_schedule_hz")
+            if getattr(drv, "t_start_ms", None) is not None or getattr(drv, "t_stop_ms", None) is not None:
+                raise ValueError("simulate_adex_chunks does not support poisson_drive time windows (t_start_ms/t_stop_ms)")
+
+    # R-06: Use compute_dtype (matching model.simulate) rather than actual_dtype
+    dtype = getattr(getattr(sim, "resolved_runtime", None), "compute_dtype", jnp.float32)
+    kk = adex_kernel_args(model, sim.dt_ms, dtype=dtype)
+    dk = adex_external_drive_kwargs(model, sim) if pdrive is not None else {}
+
+    def _gen():
+        state = None
+        done = 0
+        total = int(sim.n_steps)
+        step_chunk = int(chunk_steps)
+        while done < total:
+            n = min(step_chunk, total - done)
+            out = simulate_adex(
+                **kk,
+                **dk,
+                n_steps=n,
+                dt_ms=sim.dt_ms,
+                record_v=record_v,
+                state=state,
+                return_state=True,
+            )
+            state = out["state"]
+            chunk: dict[str, Any] = {
+                "spikes": np.asarray(out["spikes"], dtype=bool),
+                "step_start": done,
+                "step_stop": done + n,
+            }
+            if record_v:
+                chunk["V_mV"] = np.asarray(out["V_mV"])
+            del out
+            done += n
+            yield chunk
+
+    return _gen()
