@@ -1956,7 +1956,7 @@ def simulate_adex(
             raise ValueError("simulate_adex: V0_mV cannot be combined with state")
         if ext is not None and (lam_1d is not None or lam_2d is not None):
             raise ValueError("simulate_adex: 1D/2D per-step ext_lambda schedule is not supported with state")
-        if ext is not None and (ext.get("t_start") is not None or ext.get("t_stop") is not None):
+        if window is not None:
             raise ValueError("simulate_adex: ext_t_start_steps/ext_t_stop_steps window is not supported with state")
         if extm is not None and mlam_2d is not None:
             raise ValueError("simulate_adex: 2D per-step extm_lambda schedule is not supported with state")
@@ -1976,8 +1976,9 @@ def simulate_adex(
         if ext is not None or extm is not None:
             if not (hasattr(ext_key_val, "shape") and hasattr(ext_key_val, "dtype")):
                 raise ValueError(f"simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {type(ext_key_val).__name__}")
-            if not (jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key) or (ext_key_val.dtype == jnp.uint32 and ext_key_val.shape == (2,))):
-                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected PRNG key or uint32(2,), got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}")
+            expected_shape = (len(extm), 2) if extm is not None else (2,)
+            if not (jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key) or (ext_key_val.dtype == jnp.uint32 and ext_key_val.shape == expected_shape)):
+                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected PRNG key or uint32{expected_shape}, got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}")
         base_carry0 = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),

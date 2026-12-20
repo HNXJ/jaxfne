@@ -997,8 +997,10 @@ def test_packet_b_adex_chunks_fail_closed_bfloat16_record_v_and_state_guards():
     bad_key_state = dict(c1["state"], ext_key="not_a_key")
     with pytest.raises(ValueError, match="ext_key"):
         simulate_adex(params, n_steps=10, ext_lambda=0.05, state=bad_key_state, **base_kw)
-    # R-03: 1D ext_lambda schedule refused with state=
+    # R-03: 1D ext_lambda schedule and drive windows refused with state=
     with pytest.raises(ValueError, match="ext_lambda"):
         simulate_adex(params, n_steps=10, ext_lambda=np.full(10, 0.05), state=c1["state"], **base_kw)
+    with pytest.raises(ValueError, match="ext_t_start_steps"):
+        simulate_adex(params, n_steps=10, ext_lambda=0.05, ext_t_start_steps=2, ext_t_stop_steps=8, state=c1["state"], **base_kw)
 
 
