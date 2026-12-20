@@ -1976,7 +1976,7 @@ def simulate_adex(
         if ext is not None or extm is not None:
             if not (hasattr(ext_key_val, "shape") and hasattr(ext_key_val, "dtype")):
                 raise ValueError(f"simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {type(ext_key_val).__name__}")
-            expected_shape = (len(extm), 2) if extm is not None else (2,)
+            expected_shape = (len(extm["entry_sizes"]), 2) if extm is not None else (2,)
             if not (jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key) or (ext_key_val.dtype == jnp.uint32 and ext_key_val.shape == expected_shape)):
                 raise ValueError(f"simulate_adex: malformed state['ext_key']: expected PRNG key or uint32{expected_shape}, got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}")
         base_carry0 = (

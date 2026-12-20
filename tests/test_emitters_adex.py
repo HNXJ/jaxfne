@@ -1003,4 +1003,18 @@ def test_packet_b_adex_chunks_fail_closed_bfloat16_record_v_and_state_guards():
     with pytest.raises(ValueError, match="ext_t_start_steps"):
         simulate_adex(params, n_steps=10, ext_lambda=0.05, ext_t_start_steps=2, ext_t_stop_steps=8, state=c1["state"], **base_kw)
 
+    # R-12 multi-drive (extm) chunked parity test
+    sim_multi = jtfne.simulation(
+        duration_ms=5.0,
+        dt_ms=0.1,
+        poisson_drive=[
+            {**pdrive, "target_cell_types": ["E"], "seed": 5},
+            {**pdrive, "target_cell_types": ["PV"], "seed": 6},
+        ],
+    )
+    ref_multi = model.simulate(sim_multi)
+    chunks_multi = list(simulate_adex_chunks(model, sim_multi, chunk_steps=20, record_v=False))
+    spk_multi = np.concatenate([c["spikes"] for c in chunks_multi], axis=0)
+    np.testing.assert_array_equal(spk_multi, np.asarray(ref_multi.spikes, dtype=bool))
+
 
