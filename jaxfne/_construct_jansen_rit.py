@@ -122,6 +122,12 @@ def jansen_rit_params_from_config(cfg: Any) -> JansenRitColumnParams:
             raise ValueError(f"jansen_rit_params {key}={declared[key]!r} is not realized: it takes a finite number")
     c = values["C"]
     explicit = {k: values[k] for k in JR_C_RATIOS if k in declared}
+    if explicit and "C" not in declared and len(explicit) < len(JR_C_RATIOS):
+        missing = sorted(set(JR_C_RATIOS) - set(explicit))
+        raise ValueError(
+            f"jansen_rit_params declares {sorted(explicit)} without C and without {missing}: give C (the others "
+            "follow its ratios) or all of C1..C4, so no coupling silently comes from the default C"
+        )
     try:
         expanded = {k: ratio * c for k, ratio in JR_C_RATIOS.items()}
     except TypeError:
@@ -173,7 +179,8 @@ def jansen_rit_drive_array(drive: Mapping[str, Any], *, seed: int, column: int, 
     """p(t) for one column: one uniform draw per ``hold_ms``, held; ``(n_steps,)`` float64."""
     dt_s = float(dt_ms) / 1000.0
     hold_s = float(drive["hold_ms"]) / 1000.0
-    per = max(1, int(round(hold_s / dt_s)))
+    # A hold longer than the run is one draw: cap it so the repeat never allocates beyond n_steps.
+    per = min(max(1, int(round(hold_s / dt_s))), max(1, int(n_steps)))
     n_draw = -(-int(n_steps) // per)
     rng = np.random.default_rng(int(seed)) if column == 0 else np.random.default_rng([int(seed), int(column)])
     return np.repeat(rng.uniform(float(drive["low"]), float(drive["high"]), n_draw), per)[: int(n_steps)]
@@ -262,6 +269,7 @@ def construct_jansen_rit_model(cfg: Configuration) -> Model:
         "params": params.as_dict(),
         "drive": drive,
         "network": cfg.networks[0].get("name") if cfg.networks else None,
+        "network_kind": cfg.networks[0].get("kind") if cfg.networks else None,
     }
     dtype = jnp.dtype(str(cfg.metadata.get("dtype", "float32")))
     return Model(

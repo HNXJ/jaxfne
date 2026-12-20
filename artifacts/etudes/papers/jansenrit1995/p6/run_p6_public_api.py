@@ -85,6 +85,8 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), via_route: bool = False, out_
     ``JR-P6-API-EQUIV`` (route rows equal the function-level rows exactly); ``out_suffix`` keeps the
     earlier receipt files (``score_p6.json``/``manifest.json``) untouched."""
     t0 = time.perf_counter()
+    if via_route and not out_suffix:
+        out_suffix = "_route"  # never overwrite the earlier score_p6.json / manifest.json receipts
     if via_route:
         # Float64 end to end (the P3 dtype): the route stores V_m in the runtime dtype, so only a
         # float64 store can equal the function-level float64 EEG exactly; float32 stores round it.
@@ -115,7 +117,10 @@ def run_p6(*, seeds: tuple[int, ...] = (100, 101), via_route: bool = False, out_
     if via_route:
         criteria["JR-P6-API-EQUIV"] = {
             "pass": bool(all(equiv)),
-            "detail": "route rows == function-level rows (every C, every seed), exact float equality",
+            "detail": (
+                "route metric rows == function-level metric rows (6 scalar metrics per C, every C, every seed), "
+                "exact float equality; V_m array bit equality is tested in tests/test_jansen_rit_route.py"
+            ),
         }
     sci_pass = all(criteria[k]["pass"] for k in ("JR-E1", "JR-E2", "JR-E3", "JR-E4"))
     dtype = "float64" if jax.config.jax_enable_x64 else "float32"

@@ -579,6 +579,11 @@ _SIGNALS_GET_NEURON_AXIS_KEYS = frozenset({
 _SIGNALS_GET_FIELD_KEYS = frozenset({"lfp_proxy", "csd_proxy", "phi_e_proxy", "source_proxy"})
 
 
+def emits_no_spikes(signals: "Signals") -> bool:
+    """True for a route whose ``spikes`` array is an all-False placeholder (a neural mass, no neurons)."""
+    return signals.metadata.get("emitter_family") == "jansen_rit"
+
+
 @dataclass(frozen=True)
 class Signals:
     """Simulation output container holding multiple arrays."""
@@ -600,13 +605,14 @@ class Signals:
         """Return compact JSON-safe signal diagnostics for notebooks."""
         from .io import json_safe
         dt_ms = float(self.time_ms[1] - self.time_ms[0]) if self.time_ms.shape[0] > 1 else None
+        spiking = not emits_no_spikes(self)
         return json_safe({
             "n_steps": int(self.time_ms.shape[0]),
             "n_units": int(self.V_m.shape[1]) if self.V_m.ndim == 2 else None,
             "dt_ms": dt_ms,
-            "spike_count_total": float(jnp.sum(self.spikes)),
+            "spike_count_total": float(jnp.sum(self.spikes)) if spiking else None,
             "spike_rate_hz_mean": (
-                float(jnp.mean(self.spikes) * (1000.0 / dt_ms)) if dt_ms else None
+                float(jnp.mean(self.spikes) * (1000.0 / dt_ms)) if dt_ms and spiking else None
             ),
             "V_m_mean": float(jnp.mean(self.V_m)),
             "field_status": "present" if self.field is not None else "absent",
@@ -1010,6 +1016,7 @@ class ReadoutResult:
     Status values:
         "computed": value was computed successfully.
         "no_field": metric requires field output but signals has no field.
+        "no_spikes": spike metric on a route with no neurons (a neural mass); ``value`` is None.
         "unknown_metric": metric not in _KNOWN_READOUT_METRICS.
     """
 
@@ -1842,10 +1849,17 @@ def _compute_all_metrics(signals: "Signals", readout: Optional[dict[str, Any]] =
     """Compute all known scalar metrics from signals."""
     dt_ms = float(signals.time_ms[1] - signals.time_ms[0]) if signals.time_ms.shape[0] > 1 else 0.05
     m: dict[str, Optional[float]] = {}
-    m["spike_rate_hz_mean"] = _finite_or_none(float(jnp.mean(signals.spikes) * (1000.0 / dt_ms)))
-    m["spike_count_total"] = _finite_or_none(float(jnp.sum(signals.spikes)))
+    if emits_no_spikes(signals):
+        # The all-False spikes array is a placeholder, not a measurement: no spike metric exists.
+        m["spike_rate_hz_mean"] = None
+        m["spike_count_total"] = None
+    else:
+        m["spike_rate_hz_mean"] = _finite_or_none(float(jnp.mean(signals.spikes) * (1000.0 / dt_ms)))
+        m["spike_count_total"] = _finite_or_none(float(jnp.sum(signals.spikes)))
     m["mean_V_m"] = _finite_or_none(float(jnp.mean(signals.V_m)))
-    m["kappa_synchrony"] = _compute_kappa_synchrony_metric(signals.spikes)
+    m["kappa_synchrony"] = (
+        None if emits_no_spikes(signals) else _compute_kappa_synchrony_metric(signals.spikes)
+    )
     if signals.field is not None:
         m["source_proxy_abs_mean"] = _finite_or_none(float(jnp.mean(jnp.abs(signals.field.source_proxy))))
         m["csd_proxy_abs_mean"] = _finite_or_none(float(jnp.mean(jnp.abs(signals.field.csd_proxy))))

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2973 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2974 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -386,6 +386,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `emitter(jansen_rit_params={...}) is not realized: it takes a mapping of {...} to numbers` |
 | `ValueError` | `jansen_rit_params key {...} has no consumer; supported keys: {...}` |
 | `ValueError` | `jansen_rit_params {...}={...} is not realized: it takes a finite number` |
+| `ValueError` | `jansen_rit_params declares {...} without C and without {...}: give C (the others follow its ratios) ` |
 | `ValueError` | `jansen_rit_params C={...} is not realized: it takes a finite number` |
 | `ValueError` | `emitter(jansen_rit_drive={...}) is not realized: it takes a mapping {'kind': 'uniform', 'low', 'high` |
 | `ValueError` | `jansen_rit_drive key {...} has no consumer; supported keys: {...}` |

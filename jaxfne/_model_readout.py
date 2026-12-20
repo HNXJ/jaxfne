@@ -14,7 +14,7 @@ import jax.numpy as jnp
 
 from .fields import probe_laminar_modes
 from .io import config_hash, json_safe
-from ._signals import ReadoutResult, ReadoutSpec, RunReceipt, Signals, _grid_step_index
+from ._signals import ReadoutResult, ReadoutSpec, RunReceipt, Signals, _grid_step_index, emits_no_spikes
 from ._model import _JAXFNE_VERSION, _KNOWN_READOUT_METRICS, _RECEIPT_SCHEMA_VERSION
 
 
@@ -196,6 +196,14 @@ def compute_readout(
             src_sl = signals.sources
             field_t0, field_t1 = 0, int(signals.time_ms.shape[0])
 
+        if spec.metric in ("spike_rate_hz", "spike_count") and emits_no_spikes(signals):
+            results.append(ReadoutResult(
+                spec_name=spec.name,
+                metric=spec.metric,
+                value=None,
+                status="no_spikes",
+            ))
+            continue
         if spec.metric == "spike_rate_hz":
             value = float(jnp.mean(sp_sl) * (1000.0 / dt_ms))
         elif spec.metric == "spike_count":

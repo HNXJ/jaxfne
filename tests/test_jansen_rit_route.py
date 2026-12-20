@@ -155,6 +155,42 @@ def test_signals_contract_and_metadata():
     assert meta["dt_ms"] == DT_MS and meta["n_steps"] == n_steps
 
 
+def test_no_spike_metric_is_reported_as_zero():
+    # An all-False placeholder is not a measurement: spike metrics are absent, not 0.
+    model = jtfne.construct(_cfg())
+    sig = model.simulate(_sim(duration_ms=20.0))
+    for metric in ("spike_rate_hz", "spike_count"):
+        (res,) = model.compute_readout(sig, [jtfne.ReadoutSpec(name="x", metric=metric)])
+        assert res.status == "no_spikes" and res.value is None
+    (mv,) = model.compute_readout(sig, [jtfne.ReadoutSpec(name="m", metric="mean_V_m")])
+    assert mv.status == "computed" and mv.value is not None
+    assert sig.summary()["spike_count_total"] is None and sig.summary()["spike_rate_hz_mean"] is None
+    receipt = model.run_receipt(sig)
+    assert receipt.truth["source_calibration_status"] == "not_applicable_neural_mass_no_sources"
+    assert "izhikevich" not in str(receipt.backend["source_calibration_status"])
+
+
+def test_network_kind_is_recorded_not_ignored():
+    cfg = jtfne.configuration().network(name="J", kind="column_label", n=1).emitter(family="jansen_rit")
+    sig = jtfne.construct(cfg).simulate(_sim(duration_ms=10.0))
+    assert sig.metadata["network_kind"] == "column_label"
+    assert sig.metadata["V_m_storage_dtype"] == "float32"
+
+
+def test_hold_longer_than_the_run_is_one_draw_not_a_memory_error():
+    drive = {"kind": "uniform", "low": 120.0, "high": 320.0, "hold_ms": 1e12}
+    sig = jtfne.construct(_cfg(drive=drive)).simulate(_sim(duration_ms=10.0, seed=4))
+    v = np.asarray(sig.V_m)
+    assert v.shape == (100, 1) and np.isfinite(v).all()
+
+
+def test_partial_c_set_without_c_is_refused():
+    with pytest.raises(ValueError, match="C2"):
+        jtfne.construct(_cfg(params={"C1": 100.0}))
+    # all four explicit is a complete set and needs no C
+    assert jtfne.construct(_cfg(params={"C1": 100.0, "C2": 80.0, "C3": 25.0, "C4": 25.0})) is not None
+
+
 def test_cell_types_column_is_accepted_other_types_refused():
     cfg = jtfne.configuration().network(name="JR", n=2, cell_types={"column": 1.0}).emitter(family="jansen_rit")
     assert jtfne.construct(cfg) is not None
@@ -323,7 +359,7 @@ def _check_walk_result(name, result, signals):
         assert np.asarray(result.edge_pre).shape == (0,), "the route has no edges"
     elif name == "compute_readout":
         (rate,) = result
-        assert rate.status == "computed" and rate.value == 0.0, rate
+        assert rate.status == "no_spikes" and rate.value is None, rate
     elif name == "connectivity_summary":
         assert result["n_edges"] == 0
     elif name == "edge_table":
@@ -340,6 +376,9 @@ def _check_walk_result(name, result, signals):
         assert result["spikes"] is signals.spikes
     elif name == "run_receipt":
         assert result.receipt_id
+        assert result.signals_summary["spike_rate_hz_mean"] is None
+        assert result.signals_summary["spike_count_total"] is None
+        assert result.truth["source_calibration_status"] == "not_applicable_neural_mass_no_sources"
     elif name == "run_trials":
         (trial,) = result.results
         assert trial.success and np.asarray(trial.signals.V_m).shape == (200, WALK_N), trial
