@@ -529,14 +529,14 @@ def _homeostasis_params_cache_fingerprint(hp: Mapping[str, Any]) -> tuple:
     return tuple(items)
 
 
-_SUPPORTED_EMITTER_FAMILIES = frozenset({"izhikevich", "homeostatic_ei", "adex", "adex2comp", "hh"})
+_SUPPORTED_EMITTER_FAMILIES = frozenset({"izhikevich", "homeostatic_ei", "adex", "adex2comp", "hh", "jansen_rit"})
 
 
 def _construct_validate_config(cfg: "Configuration") -> None:
     """``construct()`` stage: validate config + fail loudly on unsupported emitter family."""
     issues = cfg.validate()["issues"]
-    if cfg.emitters and cfg.emitters[0].get("family") in ("adex", "adex2comp", "hh"):
-        # The adex, adex2comp, and hh routes refuse field() and probe() at construct, so the generic
+    if cfg.emitters and cfg.emitters[0].get("family") in ("adex", "adex2comp", "hh", "jansen_rit"):
+        # The adex, adex2comp, hh, and jansen_rit routes refuse field() and probe() at construct, so the generic
         # requirement that one be declared does not apply to them.
         issues = [i for i in issues if i not in ("no_field_declared", "no_probes_declared")]
     if issues:
@@ -1592,6 +1592,15 @@ def _construct_from_configuration(
                 "its cells sit at zero positions and no geometry is read"
             )
         return construct_hh_model(cfg)
+    if cfg.emitters and cfg.emitters[0].get("family") == "jansen_rit":
+        if geometry is not None:
+            raise ValueError(
+                f"construct(geometry={geometry!r}) is not realized on the jansen_rit route: "
+                "its columns sit at zero positions and no geometry is read"
+            )
+        from ._construct_jansen_rit import construct_jansen_rit_model
+
+        return construct_jansen_rit_model(cfg)
     # An absent gpu/tpu device fails here, not later at simulate() time.
     _require_metadata_backend_available(cfg.metadata)
     net = cfg.networks[0]

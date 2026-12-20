@@ -381,7 +381,7 @@ def _refuse_gaussian_drive_family(self: "Model", sim: Simulation) -> None:
         LIFNetworkParams: "lif",
         RateNetworkParams: "rate",
         HomeostaticEIParams: "homeostatic_ei",
-    }.get(type(emitter), type(emitter).__name__)
+    }.get(type(emitter), "jansen_rit" if type(emitter).__name__ == "JansenRitColumnParams" else type(emitter).__name__)
     raise ValueError(
         "Simulation.gaussian_drive is realized only on the Izhikevich construct routes; "
         f"emitter route {route!r} takes no noise_scale -- drop gaussian_drive or use the "
@@ -1852,6 +1852,26 @@ def simulate(
         return _simulate_adex2comp(self, sim, runtime_cfg)
     _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
 
+    from ._construct_jansen_rit import JansenRitColumnParams
+
+    if isinstance(self.params["emitter"], JansenRitColumnParams):
+        if continuation is not None:
+            raise ValueError(
+                "simulate(continuation=...) is not realized for emitter family 'jansen_rit': "
+                "the route has no full-state continuation"
+            )
+        if return_state:
+            raise ValueError(
+                "simulate(return_state=True) is not realized for emitter family 'jansen_rit': "
+                "the route has no full-state continuation"
+            )
+        if paradigm is not None:
+            raise ValueError(
+                "simulate(paradigm=...) is not realized for emitter family 'jansen_rit': the "
+                "declared input is emitter(jansen_rit_drive=...)"
+            )
+        return _simulate_jansen_rit(self, sim, runtime_cfg)
+
     if isinstance(self.params["emitter"], HHParams):
         if continuation is not None or return_state:
             raise ValueError(
@@ -2305,6 +2325,8 @@ def _non_adex_family_name(emitter: Any) -> str:
         return "izhikevich"
     if isinstance(emitter, HHParams):
         return "hh"
+    if type(emitter).__name__ == "JansenRitColumnParams":
+        return "jansen_rit"
     if isinstance(emitter, LIFNetworkParams):
         return "lif"
     if isinstance(emitter, RateNetworkParams):
@@ -3302,6 +3324,85 @@ def _simulate_rate(
     )
 
 
+def _simulate_jansen_rit(
+    self: "Model",
+    sim: Simulation,
+    runtime_cfg: RuntimeConfig,
+) -> Signals:
+    """The jansen_rit emitter family's ``simulate()`` path (``jaxfne.emitters_jansen_rit``).
+
+    Runs :func:`jaxfne.emitters_jansen_rit.simulate_jansen_rit` once per column with the
+    column's p(t) (``_construct_jansen_rit.jansen_rit_drive_array``, seeded by
+    ``Simulation.seed``). ``V_m`` is ``y1 - y2`` per column, ``(n_steps, n_columns)`` in mV;
+    the route has no neurons, so ``spikes`` is an all-False array and no sources or field
+    are recorded. The kernel integrates in float64 when ``jax_enable_x64`` is on and float32
+    otherwise (the function-level rule); ``V_m`` is stored in the runtime dtype.
+    """
+    import jax
+
+    from ._construct_jansen_rit import (
+        FAMILY,
+        jansen_rit_drive_array,
+        refuse_jansen_rit_simulation,
+    )
+    from .emitters_jansen_rit import simulate_jansen_rit
+
+    refuse_jansen_rit_simulation(sim, self.cfg)
+    if bool(getattr(runtime_cfg, "enable_hdp", False)):
+        raise ValueError("RuntimeConfig(enable_hdp=True) is not realized for emitter family 'jansen_rit'")
+    if bool(getattr(runtime_cfg, "enable_homeostasis", False)):
+        raise ValueError("RuntimeConfig(enable_homeostasis=True) is not realized for emitter family 'jansen_rit'")
+    if bool(runtime_cfg.resolve_vmap(1)):
+        raise ValueError(
+            f"RuntimeConfig(vmap={runtime_cfg.vmap!r}) is not realized for emitter family 'jansen_rit': "
+            "columns run in sequence"
+        )
+    static = self.static[FAMILY]
+    p = static["params"]
+    drive = static["drive"]
+    n_cols = int(static["n_columns"])
+    dt_s = float(sim.dt_ms) / 1000.0
+    eeg = []
+    for col in range(n_cols):
+        out = simulate_jansen_rit(
+            p["A"], p["B"], p["a"], p["b"], p["C1"], p["C2"], p["C3"], p["C4"],
+            p["e0"], p["v0"], p["r"], dt_s, sim.n_steps,
+            jansen_rit_drive_array(drive, seed=int(sim.seed), column=col, n_steps=sim.n_steps, dt_ms=sim.dt_ms),
+        )
+        eeg.append(out["eeg"])
+    eeg_arr = _np_host.stack(eeg, axis=1)
+    time_ms = jnp.arange(sim.n_steps, dtype=runtime_cfg.jnp_compute_dtype) * jnp.asarray(
+        sim.dt_ms, dtype=runtime_cfg.jnp_compute_dtype
+    )
+    metadata: dict[str, Any] = {
+        "config_hash": config_hash(self.cfg),
+        "emitter_family": FAMILY,
+        "network": static["network"],
+        "n_columns": n_cols,
+        "jansen_rit_params": dict(p),
+        "jansen_rit_drive": dict(drive),
+        "duration_ms": float(sim.duration_ms),
+        "dt_ms": float(sim.dt_ms),
+        "n_steps": int(sim.n_steps),
+        "seed": int(sim.seed),
+        "runtime": runtime_cfg.runtime_report(effective_jit=True),
+        "kernel_dtype": "float64" if jax.config.jax_enable_x64 else "float32",
+        "physical_amplitude_calibrated": False,
+        "V_m_unit": "mV",
+        "V_m_readout": "y1 - y2 of the Jansen-Rit column (EEG-like proxy; not a calibrated scalp potential)",
+        "spikes": "empty (a neural mass emits no spikes)",
+        "not_recorded": ["sources", "field", "y"],
+    }
+    return Signals(
+        time_ms=time_ms,
+        V_m=jnp.asarray(eeg_arr, dtype=runtime_cfg.jnp_dtype),
+        spikes=jnp.zeros(eeg_arr.shape, dtype=bool),
+        sources=None,
+        field=None,
+        metadata=metadata,
+    )
+
+
 def _refuse_lif_inputs(
     model: "Model", sim: Simulation, paradigm: Any, continuation: Any, return_state: bool
 ) -> None:
@@ -4153,6 +4254,11 @@ def simulate_condition(
         raise ValueError(
             "simulate_condition(condition=...) is not realized for emitter family 'adex': it "
             "drives a paradigm, and the adex route consumes no input current"
+        )
+    if self.static.get("jansen_rit") is not None:
+        raise ValueError(
+            "simulate_condition(condition=...) is not realized for emitter family 'jansen_rit': "
+            "it drives a paradigm, and the declared input is emitter(jansen_rit_drive=...)"
         )
     if isinstance(self.params["emitter"], LIFNetworkParams):
         raise ValueError(

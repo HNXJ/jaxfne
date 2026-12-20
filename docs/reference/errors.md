@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2949 raise sites in 133 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2973 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -57,6 +57,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `emitter({...}=...) has no consumer; supported keys: {...}` |
 | `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='homeostatic_ei' ` |
 | `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='adex' or 'adex2c` |
+| `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='jansen_rit' only` |
 | `ValueError` | `emitter({...}=...) is not realized for family={...}: construct reads it for family='izhikevich' only` |
 | `ValueError` | `runtime({...}=...) has no consumer; supported keys: {...}` |
 | `ValueError` | `column name must be a non-empty string` |
@@ -335,6 +336,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `construct(geometry={...}) is not realized on the adex route: its cells sit at zero positions and no ` |
 | `ValueError` | `construct(geometry={...}) is not realized on the adex2comp route: its cells sit at zero positions an` |
 | `ValueError` | `construct(geometry={...}) is not realized on the hh route: its cells sit at zero positions and no ge` |
+| `ValueError` | `construct(geometry={...}) is not realized on the jansen_rit route: its columns sit at zero positions` |
 
 **`jaxfne/_construct_extras.py`**
 
@@ -375,6 +377,26 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `dt_ms must be finite and > 0; got {...}` |
 | `ValueError` | `receptors declare mixed s0={...}; the kernel takes one scalar receptor_s0` |
 | `ValueError` | `unknown stored weight_unit {...}; expected 'density' or 'uS'` |
+
+**`jaxfne/_construct_jansen_rit.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `the jansen_rit route needs emitter(family='jansen_rit')` |
+| `ValueError` | `emitter(jansen_rit_params={...}) is not realized: it takes a mapping of {...} to numbers` |
+| `ValueError` | `jansen_rit_params key {...} has no consumer; supported keys: {...}` |
+| `ValueError` | `jansen_rit_params {...}={...} is not realized: it takes a finite number` |
+| `ValueError` | `jansen_rit_params C={...} is not realized: it takes a finite number` |
+| `ValueError` | `emitter(jansen_rit_drive={...}) is not realized: it takes a mapping {'kind': 'uniform', 'low', 'high` |
+| `ValueError` | `jansen_rit_drive key {...} has no consumer; supported keys: {...}` |
+| `ValueError` | `jansen_rit_drive kind={...} is not realized: the route draws 'uniform' p(t) only` |
+| `ValueError` | `jansen_rit_drive {...}={...} is not realized: it takes a finite number` |
+| `ValueError` | `jansen_rit_drive low={...} must be below high={...}` |
+| `ValueError` | `jansen_rit_drive hold_ms={...} must be > 0` |
+| `ValueError` | `network(n=...) is required for the jansen_rit route: it sets the column count` |
+| `ValueError` | `network(n={...}) is not realized for the jansen_rit route: it takes an integer >= 1` |
+| `ValueError` | `network(cell_types={...}) is not realized for the jansen_rit route: one unit is one column, so cell_` |
+| `ValueError` | `runtime({...}={...}) conflicts with Simulation({...}={...}): set {...} on Simulation only` |
 
 **`jaxfne/_construct_lif.py`**
 
@@ -560,6 +582,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `SpikeTrainInput is realized only by the Izhikevich edge-list registered-rule HDP kernel (RuntimeConf` |
 | `ValueError` | `forced_spikes must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `Simulation.axial_source_mode is realized only on emitter family 'adex2comp'; got {...}` |
+| `ValueError` | `simulate(continuation=...) is not realized for emitter family 'jansen_rit': the route has no full-st` |
+| `ValueError` | `simulate(return_state=True) is not realized for emitter family 'jansen_rit': the route has no full-s` |
+| `ValueError` | `simulate(paradigm=...) is not realized for emitter family 'jansen_rit': the declared input is emitte` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized for emitter family 'hh': the route has ` |
 | `ValueError` | `paradigm/poisson_drive/ablation is not realized for emitter family 'hh': drive it via jaxfne.emitter` |
 | `ValueError` | `connection rule {...} declares weight_sharing={...}; the shared weights execute on the lif route onl` |
@@ -604,6 +629,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate() does not consume Simulation.seed on the hh family: the run key derives from the declared ` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized for emitter family 'rate': the route ha` |
 | `ValueError` | `simulate(paradigm=...) is not realized for emitter family 'rate': the route's declared input is Simu` |
+| `ValueError` | `RuntimeConfig(enable_hdp=True) is not realized for emitter family 'jansen_rit'` |
+| `ValueError` | `RuntimeConfig(enable_homeostasis=True) is not realized for emitter family 'jansen_rit'` |
+| `ValueError` | `RuntimeConfig(vmap={...}) is not realized for emitter family 'jansen_rit': columns run in sequence` |
 | `ValueError` | `simulate(continuation=...) on emitter family 'lif' takes a jaxfne._pipeline.LIFContinuationState ret` |
 | `ValueError` | `local_inhibition={...} declares several distinct (rounds, order, resolution) specs on one tensor; th` |
 | `ValueError` | `simulate(continuation=..., return_state=...) is not realized with local_inhibition resolution 'event` |
@@ -635,6 +663,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `EventScanDrive dt_ms={...} disagrees with the Simulation dt_ms={...}; the replay indexes the stream ` |
 | `ValueError` | `EventScanDrive groups cover {...} cells but the lif model has {...} neurons; build the drive for thi` |
 | `ValueError` | `simulate_condition(condition=...) is not realized for emitter family 'adex': it drives a paradigm, a` |
+| `ValueError` | `simulate_condition(condition=...) is not realized for emitter family 'jansen_rit': it drives a parad` |
 | `ValueError` | `simulate_condition(condition=...) is not realized for emitter family 'lif': pass an explicit Stimulu` |
 | `ValueError` | `recurrent_backend='dense' has no finite-delay path; edge delay_steps must be all zero (use recurrent` |
 | `ValueError` | `simulate_batch does not consume Simulation.{...}; use simulate() per seed or run_trials()` |
