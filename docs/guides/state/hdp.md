@@ -381,6 +381,17 @@ hdp_params = {"hdp_rule": "ephaptic_field",
               "hdp_rule_params": ephaptic_rule_params(k, alpha=0.02, v_rest=0.0)}
 ```
 
+### `pkpd_modulation` lower-bound constraint
+
+`pkpd_modulation` applies incremental multiplicative edge-weight updates
+`(w_scale_next / w_scale_prev) - 1`, which require strictly positive scaling
+factors for reversible washout and recovery. `w_scale_next` is therefore
+clamped from below at `min_w_scale > 0` (default `1e-4`, aligned with
+`w_bounds = (1e-4, 50.0)`), and concrete `min_w_scale <= 0` raises `ValueError`.
+As a modeling constraint, this rule cannot represent exact zero conductance
+(`w_eff == 0`) or sign inversion (`gain_w * occ <= -1`); strong inhibition
+saturates at `min_w_scale * |w_base|`.
+
 ## Stability
 
 The built-in kernel hard-bounds its state so trajectories remain numerically

@@ -247,11 +247,30 @@ def run_consumer_workflows(
     pk_state = jnp.array([2.0, 0.0])
     next_state, ce = step_compartment_pk(pk_state, jnp.array(0.0), dt_s=0.5, params=pk_params)
     occ = hill_occupancy(jnp.array([0.5, 2.0]), ec50=1.0, hill_n=1.5)
-    # B4 autodiff guard at c_e == 0 for hill_n < 1
+    # B4 explicit gradient semantics at c_e == 0
     import jax
-    g_zero = jax.grad(lambda c: hill_occupancy(c, ec50=1.5, hill_n=0.5))(jnp.asarray(0.0, dtype=jnp.float32))
-    if not bool(jnp.isfinite(g_zero)):
-        raise AssertionError(f"Non-finite hill_occupancy grad at c=0, hill_n=0.5: {g_zero}")
+    import jaxfne as _jf_root
+    from jaxfne.emitters_lif import _safe_int_dot_sum
+    if not callable(getattr(_jf_root, "optax_adamw", None)):
+        raise AssertionError("jaxfne.optax_adamw missing or non-callable from root package")
+    g_one = float(jax.grad(lambda c: hill_occupancy(c, ec50=2.0, hill_n=1.0, grad_mode="exact"))(jnp.asarray(0.0, dtype=jnp.float32)))
+    if abs(g_one - 0.5) > 1e-5:
+        raise AssertionError(f"Expected exact d/dc(0+)=0.5 for hill_n=1.0, got {g_one}")
+    g_cusp = float(jax.grad(lambda c: hill_occupancy(c, ec50=1.5, hill_n=0.5, grad_mode="exact"))(jnp.asarray(0.0, dtype=jnp.float32)))
+    if not (bool(jnp.isinf(g_cusp)) and g_cusp > 0.0):
+        raise AssertionError(f"Expected +inf exact cusp derivative at c=0, hill_n=0.5, got {g_cusp}")
+    g_reg = float(jax.grad(lambda c: hill_occupancy(c, ec50=1.5, hill_n=0.5, grad_mode="regularized", c_eps=1e-3))(jnp.asarray(0.0, dtype=jnp.float32)))
+    if not bool(jnp.isfinite(g_reg)):
+        raise AssertionError(f"Non-finite regularized hill_occupancy grad at c=0, hill_n=0.5: {g_reg}")
+    g_sur = float(jax.grad(lambda c: hill_occupancy(c, ec50=1.5, hill_n=0.5, grad_mode="surrogate_zero"))(jnp.asarray(0.0, dtype=jnp.float32)))
+    if g_sur != 0.0:
+        raise AssertionError(f"Expected 0.0 surrogate_zero grad at c=0, hill_n=0.5, got {g_sur}")
+    # B5 non-silent JIT overflow sentinel (-1) and return_overflow=True
+    s_ovf = jnp.array([2**30, 2**30], dtype=jnp.int32)
+    d_ovf = jnp.array([1, 1], dtype=jnp.int32)
+    c_ovf, ovf_flag = jax.jit(lambda s, d: _safe_int_dot_sum(s, d, return_overflow=True))(s_ovf, d_ovf)
+    if int(c_ovf) != -1 or not bool(ovf_flag):
+        raise AssertionError(f"Expected (-1, True) JIT overflow sentinel, got ({int(c_ovf)}, {bool(ovf_flag)})")
     # Bundled consumer skills & agent.capability_catalog alias (zero checkout dependency)
     import jaxfne.agent as j_agent
     from jaxfne.public_surface import list_bundled_skills, read_bundled_skill

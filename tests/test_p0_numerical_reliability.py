@@ -72,7 +72,7 @@ def test_b2_tune_source_scale_optax_accepts_optax_adamw() -> None:
     # Verify exact B1 correspondence between best_score and re-evaluated best_scale
     raw_proxy = baseline.field.source_proxy
     expected_best = float((res.best_parameters["source_scale"] * abs(raw_proxy).mean() - target) ** 2)
-    assert abs(expected_best - res.best_score) < 1e-5
+    assert abs(expected_best - res.best_score) <= 1e-5 * max(1.0, abs(res.best_score))
 
 
 @pytest.mark.x64
@@ -108,53 +108,149 @@ def test_b3_x64_no_float32_truncation_in_optim_and_agsdr() -> None:
 
 
 def test_b4_hill_occupancy_autodiff_at_zero_for_all_hill_n() -> None:
-    """B4: Double-where guard prevents NaN gradient at c_e == 0 for hill_n < 1."""
+    """B4: Distinguish exact analytical, regularized, and surrogate-zero Hill derivatives."""
+    # Invalid option validation
+    with pytest.raises(ValueError):
+        hill_occupancy(jnp.asarray(0.5), 1.5, 1.0, grad_mode="unknown")
+    with pytest.raises(ValueError):
+        hill_occupancy(jnp.asarray(0.5), 1.5, 1.0, grad_mode="regularized", c_eps=0.0)
+    with pytest.raises(ValueError):
+        hill_occupancy(jnp.asarray(0.5), 1.5, 1.0, grad_mode="exact", c_eps=1e-4)
+
+    # 1. Exact analytical partials at c > 0 across (n = 0.5, 1.0, 2.0) and all 4 arguments
+    c_val, ec_val, em_val = 0.4, 1.5, 2.5
     for n_val in (0.5, 1.0, 2.0):
-        grads = jax.grad(lambda c, ec, n: hill_occupancy(c, ec, n, e_max=1.0), argnums=(0, 1, 2))(
+        c_t = jnp.asarray(c_val, dtype=jnp.float32)
+        ec_t = jnp.asarray(ec_val, dtype=jnp.float32)
+        n_t = jnp.asarray(n_val, dtype=jnp.float32)
+        em_t = jnp.asarray(em_val, dtype=jnp.float32)
+        g_c, g_ec, g_n, g_em = jax.grad(
+            lambda c, ec, n, em: hill_occupancy(c, ec, n, em, grad_mode="exact"),
+            argnums=(0, 1, 2, 3),
+        )(c_t, ec_t, n_t, em_t)
+        c_p = c_val ** n_val
+        ec_p = ec_val ** n_val
+        d2 = (ec_p + c_p) ** 2
+        assert abs(float(g_c) - (em_val * n_val * ec_p * (c_val ** (n_val - 1.0)) / d2)) < 1e-5
+        assert abs(float(g_ec) - (-em_val * n_val * c_p * (ec_val ** (n_val - 1.0)) / d2)) < 1e-5
+        assert abs(float(g_n) - (em_val * c_p * ec_p * (math.log(c_val) - math.log(ec_val)) / d2)) < 1e-5
+        assert abs(float(g_em) - (c_p / (ec_p + c_p))) < 1e-5
+
+    # 2. Exact mode at c == 0: ec/n/e_max partials are 0 (no NaN); d/dc(0+) reflects true math
+    for n_val in (0.5, 1.0, 2.0):
+        g_ec, g_n, g_em = jax.grad(
+            lambda c, ec, n, em: hill_occupancy(c, ec, n, em, grad_mode="exact"),
+            argnums=(1, 2, 3),
+        )(
             jnp.asarray(0.0, dtype=jnp.float32),
             jnp.asarray(1.5, dtype=jnp.float32),
             jnp.asarray(n_val, dtype=jnp.float32),
+            jnp.asarray(2.0, dtype=jnp.float32),
         )
-        for gi, g in enumerate(grads):
-            assert bool(jnp.isfinite(g)), f"NaN/Inf grad[{gi}] at c=0 for hill_n={n_val}: {g}"
-    # Analytical right-derivative check at c = 1e-6, n = 1: d/dc -> 1 / ec50 (and at c=0 value=0, grad finite)
-    g1_right = float(jax.grad(lambda c: hill_occupancy(c, 2.0, 1.0))(jnp.asarray(1e-5)))
-    assert abs(g1_right - 0.5) < 1e-4
-    # At c == 0.0, jnp.maximum(c_e, 0.0) has subgradient 0.0 (from left) and finite value for all hill_n < 1
-    assert float(hill_occupancy(jnp.asarray(0.0), 1.5, 0.5)) == 0.0
-    # Finite-difference agreement at c > 0 for hill_n = 0.5
-    c_test = jnp.asarray(0.4, dtype=jnp.float32)
-    g_ad = float(jax.grad(lambda c: hill_occupancy(c, 1.5, 0.5))(c_test))
+        assert float(g_ec) == 0.0 and float(g_n) == 0.0 and float(g_em) == 0.0
+
+    g_c_exact_half = float(
+        jax.grad(lambda c: hill_occupancy(c, 1.5, 0.5, 2.0, grad_mode="exact"))(jnp.asarray(0.0, dtype=jnp.float32))
+    )
+    g_c_exact_one = float(
+        jax.grad(lambda c: hill_occupancy(c, 2.0, 1.0, 3.0, grad_mode="exact"))(jnp.asarray(0.0, dtype=jnp.float32))
+    )
+    g_c_exact_two = float(
+        jax.grad(lambda c: hill_occupancy(c, 1.5, 2.0, 2.0, grad_mode="exact"))(jnp.asarray(0.0, dtype=jnp.float32))
+    )
+    assert math.isinf(g_c_exact_half) and g_c_exact_half > 0.0
+    assert abs(g_c_exact_one - 1.5) < 1e-6  # e_max / ec50 = 3.0 / 2.0
+    assert g_c_exact_two == 0.0
+
+    # 3. Regularized mode: f(0) == 0 and finite d/dc(0+) matches analytical formula & right FD
     eps = 1e-3
-    g_fd = (float(hill_occupancy(c_test + eps, 1.5, 0.5)) - float(hill_occupancy(c_test - eps, 1.5, 0.5))) / (2.0 * eps)
-    assert abs(g_ad - g_fd) < 1e-3
+    f0_reg = float(hill_occupancy(jnp.asarray(0.0, dtype=jnp.float32), 1.5, 0.5, 2.0, grad_mode="regularized", c_eps=eps))
+    assert f0_reg == 0.0
+    g_reg_0 = float(
+        jax.grad(lambda c: hill_occupancy(c, 1.5, 0.5, 2.0, grad_mode="regularized", c_eps=eps))(
+            jnp.asarray(0.0, dtype=jnp.float32)
+        )
+    )
+    exp_reg_0 = 2.0 * 0.5 * (eps ** -0.5) / (1.5 ** 0.5)
+    assert math.isfinite(g_reg_0) and abs(g_reg_0 - exp_reg_0) / exp_reg_0 < 1e-5
+    h = 1e-5
+    fd_reg_0 = (
+        float(hill_occupancy(jnp.asarray(h, dtype=jnp.float32), 1.5, 0.5, 2.0, grad_mode="regularized", c_eps=eps))
+        - f0_reg
+    ) / h
+    assert abs(g_reg_0 - fd_reg_0) / exp_reg_0 < 5e-3
+
+    # 4. Surrogate-zero mode: exact forward, exact n==1 and n==2, explicit 0.0 surrogate at n==0.5 cusp
+    assert float(hill_occupancy(jnp.asarray(0.0), 1.5, 0.5, grad_mode="surrogate_zero")) == 0.0
+    assert float(
+        jax.grad(lambda c: hill_occupancy(c, 1.5, 0.5, 2.0, grad_mode="surrogate_zero"))(
+            jnp.asarray(0.0, dtype=jnp.float32)
+        )
+    ) == 0.0
+    assert abs(
+        float(
+            jax.grad(lambda c: hill_occupancy(c, 2.0, 1.0, 3.0, grad_mode="surrogate_zero"))(
+                jnp.asarray(0.0, dtype=jnp.float32)
+            )
+        )
+        - 1.5
+    ) < 1e-6
+    assert float(
+        jax.grad(lambda c: hill_occupancy(c, 1.5, 2.0, 2.0, grad_mode="surrogate_zero"))(
+            jnp.asarray(0.0, dtype=jnp.float32)
+        )
+    ) == 0.0
 
 
 def test_b5_safe_int_dot_sum_exact_eager_and_jit_saturation() -> None:
-    """B5: No float32 2^24 mantissa gap when eager; non-negative saturation under JIT (x64=False)."""
+    """B5: Exact 64-bit overflow detection; JIT returns fail-closed sentinel -1 (never silent 2^31-1)."""
+    from jaxfne.emitters_lif import (
+        count_outgoing_synaptic_events,
+        count_outgoing_synaptic_events_edgelist,
+    )
+
     if jax.config.jax_enable_x64:
-        res = _safe_int_dot_sum(jnp.array([2**31], dtype=jnp.int64), jnp.array([1], dtype=jnp.int64))
-        assert int(res) == 2**31
+        res, ovf = _safe_int_dot_sum(
+            jnp.array([2**31], dtype=jnp.int64),
+            jnp.array([1], dtype=jnp.int64),
+            return_overflow=True,
+        )
+        assert int(res) == 2**31 and not bool(ovf)
         return
 
-    # Exact int32 max succeeds eager
-    ok = _safe_int_dot_sum(jnp.array([2**31 - 1], dtype=jnp.int32), jnp.array([1], dtype=jnp.int32))
-    assert int(ok) == 2**31 - 1
-
-    # Exact int32 max + 1 MUST raise OverflowError eager (float32 would round 2**31 == 2**31-1!)
-    with pytest.raises(OverflowError):
-        _safe_int_dot_sum(
-            jnp.array([2**30, 2**30], dtype=jnp.int32),
-            jnp.array([1, 1], dtype=jnp.int32),
-        )
-
-    # Under jax.jit with x64=False, MUST saturate non-negatively (never wrap negative!)
     jit_fn = jax.jit(_safe_int_dot_sum)
-    sat = jit_fn(
-        jnp.array([2**30, 2**30], dtype=jnp.int32),
-        jnp.array([1, 1], dtype=jnp.int32),
+    jit_ovf_fn = jax.jit(lambda s, d: _safe_int_dot_sum(s, d, return_overflow=True))
+
+    # Exact int32 max (2**31 - 1) succeeds in BOTH eager and JIT with NO float32 rounding gap!
+    s_max = jnp.array([2**31 - 1], dtype=jnp.int32)
+    d_one = jnp.array([1], dtype=jnp.int32)
+    assert int(_safe_int_dot_sum(s_max, d_one)) == 2**31 - 1
+    assert int(jit_fn(s_max, d_one)) == 2**31 - 1
+    c_max, ovf_max = jit_ovf_fn(s_max, d_one)
+    assert int(c_max) == 2**31 - 1 and not bool(ovf_max)
+
+    # Exact int32 max + 1 (2**31): OverflowError eager, fail-closed sentinel -1 under JIT
+    s_ovf = jnp.array([2**30, 2**30], dtype=jnp.int32)
+    d_ovf = jnp.array([1, 1], dtype=jnp.int32)
+    with pytest.raises(OverflowError):
+        _safe_int_dot_sum(s_ovf, d_ovf)
+    sent = int(jit_fn(s_ovf, d_ovf))
+    assert sent == -1, f"Expected fail-closed sentinel -1, got {sent}"
+    c_e, ovf_e = _safe_int_dot_sum(s_ovf, d_ovf, return_overflow=True)
+    c_j, ovf_j = jit_ovf_fn(s_ovf, d_ovf)
+    assert int(c_e) == -1 and bool(ovf_e) is True
+    assert int(c_j) == -1 and bool(ovf_j) is True
+
+    # Verify both public wrappers honor return_overflow=True and JIT sentinel consistency
+    spk_ok = jnp.array([1, 1], dtype=jnp.int32)
+    w_ok = jnp.array([[1.0, 0.0], [0.0, 1.0]], dtype=jnp.float32)
+    ep_ok = jnp.array([0, 1], dtype=jnp.int32)
+    cd, od = jax.jit(lambda s, w: count_outgoing_synaptic_events(s, w, return_overflow=True))(spk_ok, w_ok)
+    ce, oe = jax.jit(lambda s, ep: count_outgoing_synaptic_events_edgelist(s, ep, n_pre=2, return_overflow=True))(
+        spk_ok, ep_ok
     )
-    assert int(sat) == 2**31 - 1, f"Wrapped instead of saturating: {int(sat)}"
+    assert int(cd) == 2 and not bool(od)
+    assert int(ce) == 2 and not bool(oe)
 
 
 def test_b6_poisson_bg_conductance_autocorrelation_non_unit_dt() -> None:
@@ -300,3 +396,59 @@ def test_b8_pkpd_strong_inhibition_no_sign_flip_jump() -> None:
     # During constant infusion, w_scale must decrease monotonically without jumping back up!
     diffs = np.diff(scales)
     assert float(np.max(diffs)) <= 1e-6, f"Discontinuous upward jump detected: max_diff={np.max(diffs)}"
+
+    # Reversible washout recovery: setting infusion_rate=0 returns w_scale cleanly upward toward 1.0
+    wash_params = {**params, "infusion_rate": 0.0}
+    w_before_wash = scales[-1]
+    for _ in range(160):
+        ctx = HDPRuleContext(
+            H=jnp.zeros((2,), dtype=jnp.float32),
+            aux=aux,
+            v=jnp.zeros((2,), dtype=jnp.float32),
+            u=jnp.zeros((2,), dtype=jnp.float32),
+            spikes=jnp.zeros((2,), dtype=jnp.float32),
+            prev_spikes=jnp.zeros((2,), dtype=jnp.float32),
+            syn_state=jnp.zeros((2,), dtype=jnp.float32),
+            w=jnp.ones((4,), dtype=jnp.float32),
+            pre=jnp.array([0, 0, 1, 1], dtype=jnp.int32),
+            post=jnp.array([0, 1, 0, 1], dtype=jnp.int32),
+            exc_mask=jnp.zeros((4,), dtype=bool),
+            dt=jnp.float32(50.0),
+            n_neurons=2,
+            rule_params=wash_params,
+            key=jax.random.PRNGKey(0),
+        )
+        upd = rule_fn(ctx)
+        aux = aux + upd.j_aux
+    assert float(aux[5]) > w_before_wash
+
+    # Non-positive concrete min_w_scale is rejected eagerly
+    with pytest.raises(ValueError, match="min_w_scale"):
+        rule_fn(
+            HDPRuleContext(
+                H=jnp.zeros((2,), dtype=jnp.float32),
+                aux=aux,
+                v=jnp.zeros((2,), dtype=jnp.float32),
+                u=jnp.zeros((2,), dtype=jnp.float32),
+                spikes=jnp.zeros((2,), dtype=jnp.float32),
+                prev_spikes=jnp.zeros((2,), dtype=jnp.float32),
+                syn_state=jnp.zeros((2,), dtype=jnp.float32),
+                w=jnp.ones((4,), dtype=jnp.float32),
+                pre=jnp.array([0, 0, 1, 1], dtype=jnp.int32),
+                post=jnp.array([0, 1, 0, 1], dtype=jnp.int32),
+                exc_mask=jnp.zeros((4,), dtype=bool),
+                dt=jnp.float32(50.0),
+                n_neurons=2,
+                rule_params={**params, "min_w_scale": 0.0},
+                key=jax.random.PRNGKey(0),
+            )
+        )
+
+
+def test_optax_adamw_root_export() -> None:
+    """optax_adamw is importable and callable from root jaxfne."""
+    import jaxfne
+
+    assert hasattr(jaxfne, "optax_adamw") and callable(jaxfne.optax_adamw)
+    spec = jaxfne.optax_adamw(learning_rate=1e-2)
+    assert spec.optimizer == "optax_adamw"

@@ -3421,29 +3421,95 @@ def phi_step_avg(
     return jnp.where(small, taylor, exact)
 
 
-def _safe_int_dot_sum(spk_counts: jax.Array, out_degree: jax.Array) -> jax.Array:
-    """Compute sum(spk_counts * out_degree) safely across eager and JIT modes.
+_INT32_MAX_U32 = 2**31 - 1
+_EVENT_COUNT_OVERFLOW_SENTINEL = -1
 
-    - Under ``jax_enable_x64=True``: exact ``int64`` accumulation.
-    - Under ``jax_enable_x64=False``:
-      - Eager calls compute the exact sum in NumPy ``int64`` (no ``float32`` ``2^24`` mantissa gap)
-        and raise ``OverflowError`` if the result exceeds ``2^31 - 1``.
-      - Traced (``jax.jit``) calls saturate non-negatively to ``int32`` max (``2^31 - 1``) when the
-        ``float32`` upper-bound estimate reaches ``2^31 - 128`` instead of wrapping negative.
+
+def _u32_mul_wide(a: jax.Array, b: jax.Array) -> tuple[jax.Array, jax.Array]:
+    """Exact unsigned 32x32 -> 64-bit product represented as ``(hi, lo)`` ``uint32`` arrays."""
+    mask = jnp.uint32(0xFFFF)
+    shift = jnp.uint32(16)
+    a_u = a.astype(jnp.uint32)
+    b_u = b.astype(jnp.uint32)
+    a_lo = a_u & mask
+    a_hi = a_u >> shift
+    b_lo = b_u & mask
+    b_hi = b_u >> shift
+
+    p0 = a_lo * b_lo
+    p1 = a_lo * b_hi
+    p2 = a_hi * b_lo
+    p3 = a_hi * b_hi
+
+    mid = (p0 >> shift) + (p1 & mask) + (p2 & mask)
+    lo = (p0 & mask) | (mid << shift)
+    hi = p3 + (p1 >> shift) + (p2 >> shift) + (mid >> shift)
+    return hi, lo
+
+
+def _u64_pair_add(
+    pair_a: tuple[jax.Array, jax.Array],
+    pair_b: tuple[jax.Array, jax.Array],
+) -> tuple[jax.Array, jax.Array]:
+    """Associative unsigned 64-bit ``(hi, lo)`` addition using ``uint32`` carry."""
+    hi_a, lo_a = pair_a
+    hi_b, lo_b = pair_b
+    lo = lo_a + lo_b
+    carry = (lo < lo_a).astype(jnp.uint32)
+    hi = hi_a + hi_b + carry
+    return hi, lo
+
+
+def _safe_int_dot_sum(
+    spk_counts: jax.Array,
+    out_degree: jax.Array,
+    *,
+    return_overflow: bool = False,
+) -> jax.Array | tuple[jax.Array, jax.Array]:
+    """Compute ``sum(spk_counts * out_degree)`` with exact overflow detection.
+
+    - Under ``jax_enable_x64=True``: exact ``int64`` accumulation (``overflow=False``).
+    - Under ``jax_enable_x64=False``: exact 64-bit unsigned ``(hi, lo)`` ``uint32``
+      limb multiplication and associative carry-reduction (zero ``float32`` rounding gap:
+      ``2^31 - 1`` is exact and valid; ``2^31`` overflows).
+      - If ``return_overflow=True``: returns ``(count_or_sentinel, overflow)`` where
+        ``count_or_sentinel`` is ``int32(-1)`` whenever ``overflow`` is ``True``
+        (identical across eager and ``jax.jit``).
+      - If ``return_overflow=False``: eager calls raise ``OverflowError`` on overflow;
+        traced (``jax.jit``) calls return the fail-closed sentinel ``int32(-1)`` rather
+        than saturating to a valid-looking ``2^31 - 1``.
     """
     if jax.config.jax_enable_x64:
-        return jnp.sum(spk_counts.astype(jnp.int64) * out_degree.astype(jnp.int64), dtype=jnp.int64)
-    if not isinstance(spk_counts, jax.core.Tracer) and not isinstance(out_degree, jax.core.Tracer):
-        exact = int(np.sum(np.asarray(spk_counts, dtype=np.int64) * np.asarray(out_degree, dtype=np.int64)))
-        if exact > 2**31 - 1:
-            raise OverflowError(
-                f"Outgoing synaptic event count ({exact}) exceeds int32 range under x64=False; "
-                "enable jax_enable_x64=True for exact int64 counting."
-            )
-        return jnp.asarray(exact, dtype=jnp.int32)
-    est = jnp.sum(spk_counts.astype(jnp.float32) * out_degree.astype(jnp.float32))
-    raw_sum = jnp.sum(spk_counts.astype(jnp.int32) * out_degree.astype(jnp.int32), dtype=jnp.int32)
-    return jnp.where(est >= jnp.float32(2**31 - 128), jnp.int32(2**31 - 1), raw_sum)
+        total = jnp.sum(spk_counts.astype(jnp.int64) * out_degree.astype(jnp.int64), dtype=jnp.int64)
+        if return_overflow:
+            return total, jnp.asarray(False)
+        return total
+
+    hi_terms, lo_terms = _u32_mul_wide(spk_counts, out_degree)
+    if hi_terms.ndim == 0:
+        sum_hi, sum_lo = hi_terms, lo_terms
+    else:
+        sum_hi, sum_lo = jax.lax.reduce(
+            (hi_terms, lo_terms),
+            (jnp.uint32(0), jnp.uint32(0)),
+            _u64_pair_add,
+            tuple(range(hi_terms.ndim)),
+        )
+    overflow = (sum_hi > jnp.uint32(0)) | (sum_lo > jnp.uint32(_INT32_MAX_U32))
+    safe_count = jnp.where(
+        overflow,
+        jnp.int32(_EVENT_COUNT_OVERFLOW_SENTINEL),
+        sum_lo.astype(jnp.int32),
+    )
+    if return_overflow:
+        return safe_count, overflow
+    if not isinstance(overflow, jax.core.Tracer) and bool(overflow):
+        exact = int(sum_hi) * (1 << 32) + int(sum_lo)
+        raise OverflowError(
+            f"Outgoing synaptic event count ({exact}) exceeds int32 range under x64=False; "
+            "enable jax_enable_x64=True for exact int64 counting or pass return_overflow=True."
+        )
+    return safe_count
 
 
 def count_outgoing_synaptic_events(
@@ -3451,14 +3517,17 @@ def count_outgoing_synaptic_events(
     weights: jax.Array,
     *,
     tol: float = 0.0,
-) -> jax.Array:
+    return_overflow: bool = False,
+) -> jax.Array | tuple[jax.Array, jax.Array]:
     """Exact count of outgoing nonzero synaptic fan-out events.
 
     Given ``spikes`` of shape ``(..., N_pre)`` (bool or 0/1 numeric) and dense
     synaptic ``weights`` of shape ``(N_post, N_pre)``, returns the scalar sum
     ``sum_{..., i} spikes[..., i] * |{j : |weights[j, i]| > tol}|``.
-    Pure JAX and JIT-safe. Raises ``OverflowError`` when ``x64`` is disabled
-    and the eager count exceeds ``int32`` range.
+    Pure JAX and JIT-safe. Under ``x64=False``, overflow is detected exactly via
+    64-bit unsigned ``(hi, lo)`` ``uint32`` accumulation: eager calls raise
+    ``OverflowError``, traced calls return the fail-closed sentinel ``int32(-1)``,
+    and ``return_overflow=True`` returns ``(count_or_sentinel, overflow)`` consistently.
     """
     spk = jnp.asarray(spikes)
     w = jnp.asarray(weights)
@@ -3471,19 +3540,22 @@ def count_outgoing_synaptic_events(
     int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
     out_degree = jnp.sum(jnp.abs(w) > tol, axis=0, dtype=int_dtype)
     spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
-    return _safe_int_dot_sum(spk_counts, out_degree)
+    return _safe_int_dot_sum(spk_counts, out_degree, return_overflow=return_overflow)
 
 
 def count_outgoing_synaptic_events_edgelist(
     spikes: jax.Array,
     edge_pre: jax.Array,
     n_pre: int | None = None,
-) -> jax.Array:
+    *,
+    return_overflow: bool = False,
+) -> jax.Array | tuple[jax.Array, jax.Array]:
     """Exact count of outgoing synaptic events from a sparse ``edge_pre`` index list.
 
     Uses ``jnp.bincount(edge_pre, length=N_pre)`` to compute per-neuron out-degree
     without materializing a dense ``(N_post, N_pre)`` weight matrix. Pure JAX and
-    JIT-safe; matches :func:`count_outgoing_synaptic_events` identically.
+    JIT-safe; matches :func:`count_outgoing_synaptic_events` identically, including
+    exact 64-bit overflow detection, ``int32(-1)`` JIT sentinel, and ``return_overflow=True``.
     """
     spk = jnp.asarray(spikes)
     ep = jnp.asarray(edge_pre, dtype=jnp.int32)
@@ -3495,7 +3567,7 @@ def count_outgoing_synaptic_events_edgelist(
     int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
     out_degree = jnp.bincount(ep, length=n_p).astype(int_dtype)
     spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
-    return _safe_int_dot_sum(spk_counts, out_degree)
+    return _safe_int_dot_sum(spk_counts, out_degree, return_overflow=return_overflow)
 
 
 def delay_ring_push_pop(

@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jaxfne"
-version = "0.5.17"
+version = "0.5.18"
 description = "Biophysical source-field modeling: neural activity and biophysical state with plasticity, geometry, and population- and field-scale dynamics."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -252,6 +252,18 @@ exclude = [
   "artifacts/tutorials",
   "artifacts/programme/receipts",
 ]
+
+[tool.hatch.build.targets.sdist.force-include]
+"artifacts/control/skills/jaxfne-core" = "artifacts/control/skills/jaxfne-core"
+"artifacts/control/skills/jaxfne-workflow" = "artifacts/control/skills/jaxfne-workflow"
+"artifacts/control/skills/jaxfne-model" = "artifacts/control/skills/jaxfne-model"
+"artifacts/control/skills/jaxfne-network" = "artifacts/control/skills/jaxfne-network"
+"artifacts/control/skills/jaxfne-state" = "artifacts/control/skills/jaxfne-state"
+"artifacts/control/skills/jaxfne-plasticity" = "artifacts/control/skills/jaxfne-plasticity"
+"artifacts/control/skills/jaxfne-fields" = "artifacts/control/skills/jaxfne-fields"
+"artifacts/control/skills/jaxfne-simulate" = "artifacts/control/skills/jaxfne-simulate"
+"artifacts/control/skills/jaxfne-inspect" = "artifacts/control/skills/jaxfne-inspect"
+"artifacts/control/skills/jaxfne-verify" = "artifacts/control/skills/jaxfne-verify"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

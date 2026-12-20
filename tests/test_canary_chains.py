@@ -417,9 +417,10 @@ def test_chain6_objective_and_one_optimizer_step():
     history = result.summary["gradient_history"]
     exact["gradient_steps"] = len(history)
     assert len(history) == 1, "one optimizer step expected"
-    # best_parameters only moves when a loss beats the start, so after one step
-    # it can stay at the initial scale; the stepped value is in the history.
-    stepped = float(history[0]["source_scale"])
+    # B1 fix: history[0] pairs loss/gradient with the evaluated pre-update scale (1.0);
+    # the stepped post-update scale becomes best_parameters["source_scale"] when it improves loss.
+    assert float(history[0]["source_scale"]) == 1.0, "history[0] must record the evaluated pre-update scale"
+    stepped = float(result.best_parameters["source_scale"])
     assert stepped != 1.0, "fixture must move source_scale in its one step"
     floats = {
         "baseline_source_proxy_abs_mean": baseline_val,

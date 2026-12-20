@@ -352,6 +352,7 @@ from .optim import (
     gsdr_transform,
     gsgd,
     optax_adam,
+    optax_adamw,
     optax_sgd,
     random_search,
     require_optax,

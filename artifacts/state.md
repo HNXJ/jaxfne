@@ -1,13 +1,18 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` hunted open-stack & `G-7` `0.5.10+` doc/archive goal registered 2026-12-17; `B1–B8` numerical reliability & usability repairs verified on `dev` 2026-12-20; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; no automatic `v0.5.18`) · 2026-12-20
-Version: 0.5.17
+Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` patch candidate prepared on `dev` after merging `origin/main` 2026-12-20; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; `main`/tag/PyPI owner-held) · 2026-12-20
+Version: 0.5.18 (candidate; PyPI live: 0.5.17)
 Posture: maintenance_only
-Target milestone: `v0.5.17` published (consumer-driven maintenance; no automatic `v0.5.18`)
+Target milestone: `v0.5.18` patch candidate qualified on `dev` (awaiting owner authorization for `main`/tag/PyPI)
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **`v0.5.18` Final Correctness & Patch-Release Readiness (`2026-12-20`, `dev`, `posture: maintenance_only` preserved):**
+  - Reconciled `origin/main` (`155e02a4`) into `dev` cleanly (`ea717c21`, zero file diff, `HEAD..origin/main == 0`).
+  - Hardened `B4` (`hill_occupancy` explicit `grad_mode={"exact", "regularized", "surrogate_zero"}` via `jax.custom_jvp`), `B5` (`_safe_int_dot_sum` exact 64-bit unsigned `(hi, lo)` `uint32` carry-reduction, `OverflowError` eager, fail-closed `int32(-1)` JIT sentinel, `return_overflow=True`), `B8` (`pkpd_modulation` lower-bound modeling constraint documented in code + `docs/guides/state/hdp.md` and eager `min_w_scale <= 0` `ValueError`), and root `optax_adamw` export (`jaxfne/__init__.py`).
+  - Verified zero transitive `jaxfne-research` exposure across `jomission/`, `scripts/`, and `tests/` (code/config/version provenance only; no empirical outcomes read). Prepared `0.5.18` candidate metadata, changelog, public-surface contract, and operator inventory (`210` root exports).
 
 - **Numerical Reliability & Functional Usability Repairs (`2026-12-20`, `dev`, `posture: maintenance_only` preserved):**
   - Repaired all 8 reproduced P0 defects (`B1–B8`) with adversarial regression tests in `tests/test_p0_numerical_reliability.py`: `B1` (`best_loss`/`best_theta` 1-step mismatch in `_tune_source_scale_optax` & `_run_optax_clipped_loop`), `B2` (`params=scale_cur` passed to `tx.update` in `_tune_source_scale_optax`), `B3` (`theta_cur.dtype`/`sdtype` replacing hardcoded `float32` in `optim/core.py` & `optim/agsdr.py`, verified with `@pytest.mark.x64`), `B4` (double-where AD guard at `c_e == 0, hill_n < 1` in `hill_occupancy`), `B5` (exact `int64` overflow check / `int32` JIT saturation in `_safe_int_dot_sum`), `B6` (`exp(-h * dt_ms / tau_ms)` docstring fix in `poisson_bg_conductance_step`), `B7` (`step_idx == 0` partial-window firing-rate and zero-`w_fb` hold fix in `hdp_rules_multiscale.py`), and `B8` (`min_w_scale = 1e-4` floor in `hdp_rules_pkpd.py`). Verified zero consumer exposure across `HNXJ/jaxfne-research` (`jomission/`, `scripts/`).

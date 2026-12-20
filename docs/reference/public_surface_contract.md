@@ -1,7 +1,7 @@
 # Public API
 
-This page records the **public export contract** of `jaxfne` on current `dev`: 210 root symbols in
-`jaxfne.__all__` (published `0.5.17` had 209; `dev` adds `optax_adamw`), with tier membership defined in `jaxfne/public_surface.py`.
+This page records the **public export contract** of jaxfne 0.5.18: 210 root symbols in
+`jaxfne.__all__` (published `0.5.17` had 209; `0.5.18` adds `optax_adamw`), with tier membership defined in `jaxfne/public_surface.py`.
 
 Machine-readable receipt: `artifacts/assurance/api_contracts/public_surface_contract_v0413.json`.
 
