@@ -235,24 +235,41 @@ def simulate_coupled_system(
             # Symmetric Strang splitting: half-step forward (using midpoint/prev obs), then half-step backward
             cur_states = dict(states)
             cur_obs = {n.name: dict(prev_obs[n.name]) for n in node_list}
+            obs_first: dict[str, dict[str, jax.Array]] = {}
             # First half-step in forward topological order
             for n in node_list:
                 n_inp = _gather_inputs(n, cur_obs)
                 st_half, obs_half = _advance_node(n, n_inp, cur_states[n.name], 0.5 * n.dt_ms)
                 cur_states[n.name] = st_half
                 cur_obs[n.name] = obs_half
+                obs_first[n.name] = obs_half
             # Second half-step in reverse topological order (reads updated midpoint obs)
+            next_prev_obs: dict[str, dict[str, jax.Array]] = {}
             for n in reversed(node_list):
                 n_inp = _gather_inputs(n, cur_obs)
                 st_full, obs_full = _advance_node(n, n_inp, cur_states[n.name], 0.5 * n.dt_ms)
                 next_states[n.name] = st_full
-                macro_obs[n.name] = obs_full
+                next_prev_obs[n.name] = obs_full
+                combined_obs: dict[str, jax.Array] = {}
+                half_obs = obs_first[n.name]
+                n_sub = substeps[n.name]
+                for k, val_full in obs_full.items():
+                    red = n.output_reducers.get(k, "mean")
+                    if red == "sum":
+                        # Conserve extensive quantities across both half-steps
+                        combined_obs[k] = half_obs[k] + val_full
+                    elif red == "mean" and n_sub > 1:
+                        combined_obs[k] = 0.5 * (half_obs[k] + val_full)
+                    else:
+                        combined_obs[k] = val_full
+                macro_obs[n.name] = combined_obs
         else:
             for n in node_list:
                 n_inp = _gather_inputs(n, macro_obs)
                 st, obs = _advance_node(n, n_inp, states[n.name], n.dt_ms)
                 next_states[n.name] = st
                 macro_obs[n.name] = obs
+            next_prev_obs = macro_obs
 
         # Write current macro outputs into delayed ring buffers at step_idx % delay_steps
         next_rings: list[jax.Array] = []
@@ -263,7 +280,7 @@ def simulate_coupled_system(
                 write_slot = step_idx % e.delay_steps
                 next_rings.append(rings[idx].at[write_slot].set(macro_obs[e.src][e.src_key]))
 
-        return (next_states, next_rings, step_idx + 1, macro_obs), macro_obs
+        return (next_states, next_rings, step_idx + 1, next_prev_obs), macro_obs
 
     (final_states, _, _, _), history = jax.lax.scan(
         _macro_step,

@@ -253,9 +253,11 @@ def adex_step(
       linear ``(V, w)`` subsystem (``exp_current`` held across step) and exact 1D
       exponential decay of ``w`` during refractory periods.
     - ``substep_events=True``: computes linear threshold-crossing offset
-      ``delta_ms = dt_ms * (v_thr - V) / (v_cand - V)``, resets at ``t + delta_ms``,
-      and propagates the remaining ``dt_ms - delta_ms`` (O(dt^2) ISI accuracy;
-      differentiable spike-time offset without surrogate sigmoid).
+      ``delta_ms = dt_ms * (v_thr - V) / (v_cand - V)``, resets at ``t + delta_ms``
+      (applying ``b_pA`` to ``w`` at crossing), and propagates the remaining
+      ``dt_ms - delta_ms`` with the selected ``integrator`` (including
+      ``exp_current`` at ``Vreset_mV``). Valid for ``Tref_ms == 0`` or
+      ``dt_ms <= Tref_ms`` (integer refractory step clamp).
     """
     if step_order not in _STEP_ORDERS:
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
@@ -321,17 +323,64 @@ def adex_step(
         jnp.full_like(v_cand, dt_ms),
     )
     if substep_events:
-        # Post-reset propagation over remaining dt_ms - delta_ms when not refractory-clamped
+        # 1. Propagate (V, w) to crossing time delta_ms and apply adaptation jump b_pA at crossing
         rem_dt = jnp.where(spk, jnp.maximum(dt_ms - delta_ms, 0.0), jnp.zeros_like(delta_ms))
         no_ref = p.Tref_ms <= 0.0
-        dv_post = (
-            p.gL_nS * (p.EL_mV - p.Vreset_mV) - (w_act + p.b_pA) + I_pA
-        ) / p.C_pF * rem_dt
-        v_post = jnp.where(no_ref, p.Vreset_mV + dv_post, p.Vreset_mV)
-        V_new = jnp.where(spk, v_post, jnp.where(active, v_cand, p.Vreset_mV))
+        arg_reset = jnp.minimum((p.Vreset_mV - p.VT_mV) / safe_delta, _EXP_ARG_MAX)
+        exp_curr_reset = jnp.where(
+            is_lif, jnp.zeros_like(arg_reset), p.gL_nS * p.Delta_mV * jnp.exp(arg_reset)
+        )
+        if integrator == "exp":
+            from ._exp_integrators import expm_2x2_step
+
+            inv_c = 1.0 / p.C_pF
+            inv_tw = 1.0 / p.tauw_ms
+            _, w_at_spike = expm_2x2_step(
+                -p.gL_nS * inv_c,
+                -inv_c,
+                p.a_nS * inv_tw,
+                -inv_tw,
+                (p.gL_nS * p.EL_mV + exp_current + I_pA) * inv_c,
+                -p.a_nS * p.EL_mV * inv_tw,
+                V,
+                w,
+                delta_ms,
+            )
+            w_reset = w_at_spike + p.b_pA
+            v_post_free, w_post_free = expm_2x2_step(
+                -p.gL_nS * inv_c,
+                -inv_c,
+                p.a_nS * inv_tw,
+                -inv_tw,
+                (p.gL_nS * p.EL_mV + exp_curr_reset + I_pA) * inv_c,
+                -p.a_nS * p.EL_mV * inv_tw,
+                p.Vreset_mV,
+                w_reset,
+                rem_dt,
+            )
+            decay_w_rem = jnp.exp(-rem_dt * inv_tw)
+            w_ss = p.a_nS * (p.Vreset_mV - p.EL_mV)
+            w_post_ref = w_ss + (w_reset - w_ss) * decay_w_rem
+        else:
+            frac = delta_ms / dt_ms
+            w_at_spike = w + (w_act - w) * frac
+            w_reset = w_at_spike + p.b_pA
+            dv_post = (
+                p.gL_nS * (p.EL_mV - p.Vreset_mV) + exp_curr_reset - w_reset + I_pA
+            ) / p.C_pF * rem_dt
+            dw_post = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w_reset) / p.tauw_ms * rem_dt
+            v_post_free = p.Vreset_mV + dv_post
+            w_post_free = w_reset + dw_post
+            w_post_ref = w_reset + dw_post
+        V_new = jnp.where(
+            spk, jnp.where(no_ref, v_post_free, p.Vreset_mV), jnp.where(active, v_cand, p.Vreset_mV)
+        )
+        w_new = jnp.where(
+            spk, jnp.where(no_ref, w_post_free, w_post_ref), jnp.where(active, w_act, w_ref)
+        )
     else:
         V_new = jnp.where(spk, p.Vreset_mV, jnp.where(active, v_cand, p.Vreset_mV))
-    w_new = jnp.where(active, w_act + jnp.where(spk, p.b_pA, 0.0), w_ref)
+        w_new = jnp.where(active, w_act + jnp.where(spk, p.b_pA, 0.0), w_ref)
     ref_new = jnp.where(spk, n_ref, jnp.maximum(ref - 1, 0))
     if return_crossing_dt:
         return (V_new, w_new, ref_new), spk, delta_ms

@@ -486,6 +486,7 @@ def tune(
         seed=int(seed),
         bounds=(float(bounds[0]), float(bounds[1])),
     )
+    opt_sim_seeds: list[int] = []
     batched_signals = None
     candidate_batch_mode = "serial"
     if batch_candidates:
@@ -495,6 +496,7 @@ def tune(
             _candidate_sim_seed(int(seed), 0, 0 if common_random_numbers else idx)
             for idx in range(len(candidates))
         ]
+        opt_sim_seeds.extend(int(s) for s in candidate_seeds)
         batched_signals = _simulate_scalar_candidate_batch(
             self,
             sim,
@@ -516,9 +518,9 @@ def tune(
             candidate_signals = batched_signals[idx]
         else:
             cand_row = 0 if common_random_numbers else idx
-            candidate_signals = candidate_model.simulate(
-                sim.with_seed(_candidate_sim_seed(int(seed), 0, cand_row))
-            )
+            cand_sim_seed = _candidate_sim_seed(int(seed), 0, cand_row)
+            opt_sim_seeds.append(int(cand_sim_seed))
+            candidate_signals = candidate_model.simulate(sim.with_seed(cand_sim_seed))
         candidate_report = candidate_model.evaluate(candidate_signals, objective, strict=strict)
         score = candidate_report.get("total_loss")
         gates_pass = bool(candidate_report.get("all_gates_pass", False))
@@ -563,20 +565,30 @@ def tune(
         score_variance = float(jnp.var(jnp.asarray(finite_scores)))
         n_unique_scores = len(set(finite_scores))
 
-    reeval_fields: dict[str, Any] = {
-        "common_random_numbers": bool(common_random_numbers),
-    }
+    reeval_fields: dict[str, Any] = {}
+    if common_random_numbers or reevaluate_winner:
+        reeval_fields["common_random_numbers"] = bool(common_random_numbers)
     if reevaluate_winner and best_loss is not None and math.isfinite(best_loss):
         n_re = max(1, int(reevaluate_seeds))
+        opt_seed_set = frozenset(opt_sim_seeds)
+        seen_re_seeds: set[int] = set()
+        reeval_seed_list: list[int] = []
         reeval_scores: list[float] = []
-        for k in range(n_re):
-            re_seed = _candidate_sim_seed(int(seed), 1_000_000 + k, 0)
+        re_gen = 1_000_000
+        while len(reeval_seed_list) < n_re:
+            re_seed = int(_candidate_sim_seed(int(seed), re_gen, 0))
+            re_gen += 1
+            if re_seed in opt_seed_set or re_seed in seen_re_seeds:
+                continue
+            seen_re_seeds.add(re_seed)
+            reeval_seed_list.append(re_seed)
             re_sigs = best_model.simulate(sim.with_seed(re_seed))
             re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
             re_val = re_rep.get("total_loss")
             if re_val is None:
                 re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
             reeval_scores.append(float(re_val))
+        assert set(reeval_seed_list).isdisjoint(opt_seed_set)
         finite_re = [s for s in reeval_scores if math.isfinite(s)]
         mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
         reeval_fields.update({
@@ -584,6 +596,7 @@ def tune(
             "reevaluated_best_score": _finite_or_none(mean_re),
             "selection_optimism_gap": _finite_or_none(mean_re - float(best_loss)) if math.isfinite(mean_re) else None,
             "reevaluation_sim_count": int(n_re),
+            "reevaluation_seeds_disjoint": True,
         })
 
     report = {
@@ -752,6 +765,7 @@ def _tune_multiparameter(
     # Call counter mapping evaluate_fn calls to (generation, row) in the order
     # _run_agsdr_optimization_loop calls them (row-major over the population).
     _candidate_calls = [0]
+    _opt_sim_seeds: list[int] = []
 
     # Define scoring function for AGSDR loop
     def evaluate_fn(candidate_params: dict[str, float]) -> float:
@@ -769,8 +783,10 @@ def _tune_multiparameter(
                 param_specs if param_specs else None,
             )
             cand_row = 0 if common_random_numbers else row
+            cand_sim_seed = int(_candidate_sim_seed(int(seed), gen, cand_row))
+            _opt_sim_seeds.append(cand_sim_seed)
             candidate_signals = candidate_model.simulate(
-                simulation.with_seed(_candidate_sim_seed(int(seed), gen, cand_row))
+                simulation.with_seed(cand_sim_seed)
             )
             state_diagnostics = candidate_model.last_hdp_diagnostics()
             if state_diagnostics is None:
@@ -887,14 +903,23 @@ def _tune_multiparameter(
             else self
         )
 
-        reeval_fields: dict[str, Any] = {
-            "common_random_numbers": bool(common_random_numbers),
-        }
+        reeval_fields: dict[str, Any] = {}
+        if common_random_numbers or reevaluate_winner:
+            reeval_fields["common_random_numbers"] = bool(common_random_numbers)
         if reevaluate_winner and best_parameters and math.isfinite(best_score):
             n_re = max(1, int(reevaluate_seeds))
+            opt_seed_set = frozenset(_opt_sim_seeds)
+            seen_re_seeds: set[int] = set()
+            reeval_seed_list: list[int] = []
             reeval_scores: list[float] = []
-            for k in range(n_re):
-                re_seed = _candidate_sim_seed(int(seed), 1_000_000 + k, 0)
+            re_gen = max(1_000_000, int(generations) + 1)
+            while len(reeval_seed_list) < n_re:
+                re_seed = int(_candidate_sim_seed(int(seed), re_gen, 0))
+                re_gen += 1
+                if re_seed in opt_seed_set or re_seed in seen_re_seeds:
+                    continue
+                seen_re_seeds.add(re_seed)
+                reeval_seed_list.append(re_seed)
                 re_sigs = best_model.simulate(simulation.with_seed(re_seed))
                 re_diag = best_model.last_hdp_diagnostics()
                 if re_diag is None:
@@ -905,6 +930,7 @@ def _tune_multiparameter(
                 if re_val is None:
                     re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
                 reeval_scores.append(float(re_val))
+            assert set(reeval_seed_list).isdisjoint(opt_seed_set)
             finite_re = [s for s in reeval_scores if math.isfinite(s)]
             mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
             reeval_fields.update({
@@ -912,6 +938,7 @@ def _tune_multiparameter(
                 "reevaluated_best_score": _finite_or_none(mean_re),
                 "selection_optimism_gap": _finite_or_none(mean_re - float(best_score)) if math.isfinite(mean_re) else None,
                 "reevaluation_sim_count": int(n_re),
+                "reevaluation_seeds_disjoint": True,
             })
 
         # Build detailed report

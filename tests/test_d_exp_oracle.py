@@ -157,3 +157,73 @@ def test_coupled_system_strang_order_two():
     assert err2_f < 0.05 * err1_f, f"order-2 ({err2_f:.4e}) should crush order-1 ({err1_f:.4e})"
     assert slope1 < 1.3, f"expected order-1 slope ~1.0, got {slope1:.2f}"
     assert slope2 > 1.8, f"expected order-2 slope ~2.0, got {slope2:.2f}"
+
+
+def test_coupled_system_strang_conserves_extensive_sum_reducers():
+    """Strang coupling_order=2 conserves 'sum'-reduced extensive counts and averages multi-substep 'mean'."""
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    dt_macro = 1.0
+    n_macro = 10
+
+    def _make_counter(name: str, dt_node: float) -> SubsystemNode:
+        def step_fn(st, _inp, dt_ms, _p):
+            # Emits exact extensive rate*dt count (conserved sum) and constant intensive rate=2.0
+            cnt = jnp.asarray(2.0 * dt_ms, dtype=fdtype)
+            rate = jnp.asarray(2.0, dtype=fdtype)
+            return st + cnt, {"cnt": cnt, "rate": rate}
+
+        return SubsystemNode(
+            name=name,
+            step_fn=step_fn,
+            dt_ms=dt_node,
+            init_state=jnp.asarray(0.0, dtype=fdtype),
+            output_units={"cnt": "count", "rate": "Hz"},
+            output_reducers={"cnt": "sum", "rate": "mean"},
+        )
+
+    nodes = [_make_counter("single", dt_macro), _make_counter("sub4", dt_macro / 4.0)]
+    final_states, history = simulate_coupled_system(nodes, [], {}, {}, n_macro, dt_macro, coupling_order=2)
+    for name in ("single", "sub4"):
+        total_cnt = float(jnp.sum(history[name]["cnt"]))
+        expected = 2.0 * dt_macro * n_macro
+        assert abs(total_cnt - expected) < 1e-10, f"{name}: conserved sum={total_cnt}, expected={expected}"
+        assert abs(float(final_states[name]) - expected) < 1e-10
+        assert abs(float(jnp.mean(history[name]["rate"])) - 2.0) < 1e-10
+
+
+@pytest.mark.parametrize(
+    "A,b,x0,dt",
+    [
+        # Stiff rank-1 diagonal (where 3rd-order Taylor diverged wildly)
+        (np.array([[0.0, 0.0], [0.0, -10.0]]), np.array([1.0, 2.0]), np.array([0.5, -1.0]), 1.0),
+        # Stiff rank-1 non-diagonal
+        (np.array([[-6.0, 4.0], [6.0, -4.0]]), np.array([1.0, -0.5]), np.array([2.0, 1.0]), 2.0),
+        # Rank-0 zero matrix
+        (np.array([[0.0, 0.0], [0.0, 0.0]]), np.array([1.5, -2.0]), np.array([0.3, 0.7]), 3.0),
+        # Near-singular transition strip (det(A)*dt^2 = 1e-12 < 1e-10)
+        (np.array([[-1e-6, 0.0], [0.0, -1e-6]]), np.array([1.0, 2.0]), np.array([0.0, 0.0]), 1.0),
+        # Just above threshold (det(A)*dt^2 = 1e-8 >= 1e-10)
+        (np.array([[-1e-4, 0.0], [0.0, -1e-4]]), np.array([1.0, 2.0]), np.array([0.0, 0.0]), 1.0),
+    ],
+)
+def test_expm_2x2_stiff_singular_and_near_singular_boundary(A, b, x0, dt):
+    """Cayley-Hamilton singular fallback matches scipy.linalg.expm even for stiff rank-1 matrices."""
+    M = np.zeros((3, 3), dtype=np.float64)
+    M[:2, :2] = A
+    M[:2, 2] = b
+    expected = (expm(M * dt) @ np.array([x0[0], x0[1], 1.0]))[:2]
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    y1, y2 = expm_2x2_step(
+        jnp.asarray(A[0, 0], dtype=fdtype),
+        jnp.asarray(A[0, 1], dtype=fdtype),
+        jnp.asarray(A[1, 0], dtype=fdtype),
+        jnp.asarray(A[1, 1], dtype=fdtype),
+        jnp.asarray(b[0], dtype=fdtype),
+        jnp.asarray(b[1], dtype=fdtype),
+        jnp.asarray(x0[0], dtype=fdtype),
+        jnp.asarray(x0[1], dtype=fdtype),
+        dt,
+    )
+    tol = 1e-10 if jax.config.jax_enable_x64 else 1e-4
+    assert abs(float(y1) - expected[0]) < tol, f"y1={float(y1)}, exp={expected[0]}"
+    assert abs(float(y2) - expected[1]) < tol, f"y2={float(y2)}, exp={expected[1]}"

@@ -62,6 +62,7 @@ def test_scalar_crn_shares_seed_within_scan_and_reevaluates_disjointly():
     assert len(set(reeval_seeds)) == 3
     assert shared_seed not in reeval_seeds
     assert res.summary["common_random_numbers"] is True
+    assert res.summary["reevaluation_seeds_disjoint"] is True
     assert res.summary["reevaluation_sim_count"] == 3
     assert len(res.summary["reevaluated_scores"]) == 3
     assert math.isfinite(res.summary["reevaluated_best_score"])
@@ -107,4 +108,20 @@ def test_multiparam_crn_shares_seed_per_generation_and_varies_across_generations
     assert s_g0 != s_g1
     assert s_g0 not in recorded[6:] and s_g1 not in recorded[6:]
     assert res.summary["reevaluation_sim_count"] == 2
+    assert res.summary["reevaluation_seeds_disjoint"] is True
     assert math.isfinite(res.summary["reevaluated_best_score"])
+
+
+def test_default_tune_omits_opt_in_crn_keys():
+    model = _model()
+    res = model.tune(
+        objectives=_obj(),
+        optimizer=jtfne.agsdr(),
+        simulation=_sim(),
+        parameter="drive_gain",
+        bounds=(0.5, 1.5),
+        steps=2,
+        seed=3,
+    )
+    assert "common_random_numbers" not in res.summary
+    assert "reevaluation_seeds_disjoint" not in res.summary

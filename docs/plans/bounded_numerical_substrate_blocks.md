@@ -38,3 +38,9 @@ All three blocks are implemented with backward-compatible opt-in defaults (zero 
 | `step_compartment_pk` | `0` | `8` | `integrator="rk4"` default bit-identical |
 | `simulate_coupled_system` | `0` | `9` | `coupling_order=1` default bit-identical |
 | `adex_step` / `simulate_adex` | `25` | `32` | `integrator="euler"`, `substep_events=False`, `checkpoint_every=None` bit-identical |
+
+## Explicit Numerical Admissibility Boundaries
+- **`_exp_integrators.expm_2x2_step`:** Exact to rounding for non-singular `|det(A) dt²| >= sing_tol` (`1e-10` in `float64`, `1e-5` in `float32` to prevent catastrophic cancellation in `(e^{A dt} - I) / det(A)`) AND exact rank-1/rank-0 singular `A` (via Cayley–Hamilton `p = dt·b + dt²·phi2(tr(A)·dt)·(A b)`) for any `Re(λ dt)` below IEEE-754 `exp` overflow (`< 80` in `float32`, `< 700` in `float64`). In the near-singular strip `0 < |det(A) dt²| < sing_tol`, the rank-1 limit incurs bounded `O(|det(A) dt²|)` perturbation error.
+- **`adex_step(..., substep_events=True)`:** Propagates `(V, w)` to crossing time `delta_ms`, applies `b_pA` jump at crossing, and propagates the remainder `dt_ms - delta_ms` with the chosen `integrator` (including `exp_current` at `Vreset_mV`). Valid for `Tref_ms == 0` or `dt_ms <= Tref_ms` (integer refractory step clamp).
+- **`simulate_adex(..., checkpoint_every=K)`:** Supported when `source_feedback is None`, no delay-0 fixed-point edges, and `K` divides `n_steps`; fails closed otherwise.
+- **`simulate_coupled_system(..., coupling_order=2)`:** Conserves `"sum"`-reduced extensive quantities across both half-steps (`obs_half + obs_full`), averages multi-substep `"mean"` observables (`0.5 * (obs_half + obs_full)`), and carries end-of-macro-step `obs_full` into the next step's Strang start.

@@ -143,3 +143,59 @@ def test_unified_surrogate_width_equivalence():
         tol = 1e-12 if jax.config.jax_enable_x64 else 1e-6
         assert abs(float(g_uni) - float(g_beta)) < tol
         assert abs(float(g_uni) - float(g_mech)) < tol
+
+
+def test_combined_exp_and_substep_post_reset_refractory_and_grad_convergence():
+    """Combined integrator='exp' + substep_events=True matches fine reference on post-reset (V, w)
+    for both Tref_ms=0.0 and Tref_ms=2.0, and yields finite converging d(V, w)/dI."""
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    base_p = _make_lif_adex(fdtype)
+    for tref_ms in (0.0, 2.0):
+        p = base_p._replace(
+            a_nS=jnp.array([4.0], dtype=fdtype),
+            b_pA=jnp.array([50.0], dtype=fdtype),
+            tauw_ms=jnp.array([100.0], dtype=fdtype),
+            Tref_ms=jnp.array([tref_ms], dtype=fdtype),
+        )
+        # Start just below threshold so cell spikes inside every tested dt_ms
+        v0 = jnp.array([-50.5], dtype=fdtype)
+        w0 = jnp.array([10.0], dtype=fdtype)
+        ref0 = jnp.array([0], dtype=jnp.int32)
+        I_val = 400.0
+        t_end = 1.0
+
+        # Fine reference at dt=0.005 ms
+        dt_ref = 0.005
+        n_ref = int(round(t_end / dt_ref))
+        st_ref = (v0, w0, ref0)
+        iv = jnp.array([I_val], dtype=fdtype)
+        for _ in range(n_ref):
+            st_ref, _ = adex_step(st_ref, iv, p, dt_ref, integrator="exp", substep_events=True)
+        v_ref, w_ref = float(st_ref[0][0]), float(st_ref[1][0])
+
+        errs_v_exp = []
+        errs_w_exp = []
+        grads_w = []
+        for dt_ms in (0.5, 0.25, 0.1):
+            n_s = int(round(t_end / dt_ms))
+
+            def _sim(i_scalar, *, integ="exp"):
+                st = (v0, w0, ref0)
+                iv_s = jnp.atleast_1d(i_scalar)
+                for _ in range(n_s):
+                    st, _ = adex_step(st, iv_s, p, dt_ms, integrator=integ, substep_events=True)
+                return st[0][0], st[1][0]
+
+            ve, we = _sim(jnp.asarray(I_val, dtype=fdtype), integ="exp")
+            errs_v_exp.append(abs(float(ve) - v_ref))
+            errs_w_exp.append(abs(float(we) - w_ref))
+            gw = float(jax.grad(lambda x: _sim(x, integ="exp")[1])(jnp.asarray(I_val, dtype=fdtype)))
+            assert math.isfinite(gw), f"tref={tref_ms}, dt={dt_ms}: non-finite dw/dI={gw}"
+            grads_w.append(gw)
+
+        if tref_ms > 0.0:
+            assert max(errs_v_exp) == 0.0, f"Refractory cell must stay clamped at Vreset: {errs_v_exp}"
+        else:
+            assert errs_v_exp[-1] < 0.05, f"Free post-reset V error too large: {errs_v_exp}"
+        assert errs_w_exp[-1] < 0.2, f"Post-reset w error too large: {errs_w_exp}"
+        assert abs(grads_w[-1] - grads_w[-2]) < 0.5, f"dw/dI failed to converge: {grads_w}"

@@ -28,6 +28,20 @@ def phi1(z: jax.Array) -> jax.Array:
     return jnp.where(small, taylor, exact)
 
 
+def phi2(z: jax.Array) -> jax.Array:
+    """Compute ``phi_2(z) = (exp(z) - 1 - z) / z^2`` smoothly through ``z = 0``."""
+    z_arr = jnp.asarray(z)
+    dtype = z_arr.dtype if jnp.issubdtype(z_arr.dtype, jnp.floating) else (
+        jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    )
+    z_arr = z_arr.astype(dtype)
+    small = jnp.abs(z_arr) < jnp.asarray(1e-3, dtype=dtype)
+    safe_z = jnp.where(small, jnp.ones_like(z_arr), z_arr)
+    exact = (jnp.expm1(safe_z) - safe_z) / (safe_z * safe_z)
+    taylor = 0.5 + z_arr / 6.0 + (z_arr * z_arr) / 24.0 + (z_arr * z_arr * z_arr) / 120.0
+    return jnp.where(small, taylor, exact)
+
+
 def expm_2x2_step(
     a11: jax.Array,
     a12: jax.Array,
@@ -43,8 +57,16 @@ def expm_2x2_step(
 
     Handles distinct real (``D > 0``), repeated (``D ~ 0``), and complex-conjugate
     (``D < 0``) eigenvalues of ``A`` via ``e^{A dt} = e^{m} [cosh(s) I + (sinh(s)/s) (A dt - m I)]``.
-    Uses exact ``A^{-1} (e^{A dt} - I) b`` when ``|det(A) dt^2| >= 1e-10``,
-    falling back to a 3rd-order Taylor polynomial for small near-singular ``A dt``.
+
+    Admissibility boundary:
+    - Exact to rounding for non-singular ``|det(A) dt^2| >= sing_tol`` (``1e-10`` in
+      ``float64``, ``1e-5`` in ``float32`` to avoid catastrophic cancellation in
+      ``(e^{A dt} - I) / det(A)``) and exact rank-1/rank-0 singular ``A`` (via
+      Cayley-Hamilton ``A^2 = tr(A) A``, yielding
+      ``p = dt * b + dt^2 * phi2(tr(A) * dt) * (A b)``) for any ``Re(lambda * dt)``
+      below IEEE-754 ``exp`` overflow (``< 80`` in float32, ``< 700`` in float64).
+    - Near-singular transition strip ``0 < |det(A) dt^2| < sing_tol`` uses the exact
+      rank-1 limit with bounded ``O(|det(A) dt^2|)`` perturbation error.
     """
     dtype = jnp.result_type(x1, x2, a11, a12, a21, a22, b1, b2, jnp.float32)
     dt_j = jnp.asarray(dt, dtype=dtype)
@@ -95,7 +117,8 @@ def expm_2x2_step(
 
     # Particular integral: A^{-1} (e^{A dt} - I) b (exact whenever det(A) != 0)
     det_a = a11 * a22 - a12 * a21
-    sing = jnp.abs(det_a * dt_j * dt_j) < jnp.asarray(1e-10, dtype=dtype)
+    sing_tol = jnp.asarray(1e-10 if dtype == jnp.float64 else 1e-5, dtype=dtype)
+    sing = jnp.abs(det_a * dt_j * dt_j) < sing_tol
     safe_det = jnp.where(sing, jnp.ones_like(det_a), det_a)
 
     # r = (e^{A dt} - I) b
@@ -104,16 +127,17 @@ def expm_2x2_step(
     p1_ex = (a22 * r1 - a12 * r2) / safe_det
     p2_ex = (-a21 * r1 + a11 * r2) / safe_det
 
-    # 3rd-order Taylor fallback for singular A: dt * (I + A*dt/2 + (A*dt)^2/6) b
+    # Exact Cayley-Hamilton singular fallback (det(A) = 0 => A^2 = tr(A) * A):
+    # p = dt * b + dt^2 * phi2(tr(A) * dt) * (A b), exact for all tr(A) * dt below exp overflow.
+    tr_a = a11 + a22
+    p2_val = phi2(tr_a * dt_j)
     ab1 = a11 * b1 + a12 * b2
     ab2 = a21 * b1 + a22 * b2
-    aab1 = a11 * ab1 + a12 * ab2
-    aab2 = a21 * ab1 + a22 * ab2
-    p1_ty = dt_j * (b1 + 0.5 * dt_j * ab1 + (dt_j * dt_j / 6.0) * aab1)
-    p2_ty = dt_j * (b2 + 0.5 * dt_j * ab2 + (dt_j * dt_j / 6.0) * aab2)
+    p1_sing = dt_j * b1 + (dt_j * dt_j) * p2_val * ab1
+    p2_sing = dt_j * b2 + (dt_j * dt_j) * p2_val * ab2
 
-    p1 = jnp.where(sing, p1_ty, p1_ex)
-    p2 = jnp.where(sing, p2_ty, p2_ex)
+    p1 = jnp.where(sing, p1_sing, p1_ex)
+    p2 = jnp.where(sing, p2_sing, p2_ex)
     return x1_h + p1, x2_h + p2
 
 
