@@ -482,23 +482,36 @@ def _evaluate_soft_rate_targets(
         Scalar MSE loss (differentiable).
     """
     duration_s = duration_ms / 1000.0
+    dtype = V_m.dtype if jnp.issubdtype(V_m.dtype, jnp.floating) else (
+        jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    )
+    V = jnp.asarray(V_m, dtype=dtype)
+    thr = jnp.asarray(threshold, dtype=dtype)
+    temp = jnp.asarray(temperature, dtype=dtype)
 
-    # Soft spike approximation: sigmoid((V_m - threshold) / temperature)
-    soft_spikes = jax.nn.sigmoid((V_m - threshold) / temperature)
+    # dt-invariant upward threshold-crossing soft spike count via telescoping difference:
+    # sum_t max(0, s(V[t]) - s(V[t-1])) equals ~1.0 per upward AP crossing independent of dt_ms,
+    # and equals 0.0 identically for any constant resting membrane trace (zero 1/dt divergence).
+    if V.shape[0] >= 2:
+        s = jax.nn.sigmoid((V - thr) / temp)
+        soft_spikes = jax.nn.relu(s[1:] - s[:-1])
+    else:
+        soft_spikes = jnp.zeros((0, V.shape[1]), dtype=dtype)
 
-    total_loss = jnp.zeros((), dtype=jnp.float32)
+    total_loss = jnp.zeros((), dtype=dtype)
+    denom_dur = jnp.asarray(duration_s, dtype=dtype)
     for group_name, idx_list in groups.items():
         if not idx_list:
             continue
         idx_arr = jnp.asarray(idx_list, dtype=jnp.int32)
-        group_soft = soft_spikes[:, idx_arr]  # (n_steps, n_group)
-        n_neurons = group_soft.shape[1]
-        # Soft rate in Hz: sum over steps / (duration_s * n_neurons)
-        soft_rate_hz = jnp.sum(group_soft) / (duration_s * n_neurons)
+        group_soft = soft_spikes[:, idx_arr]  # (n_steps - 1, n_group)
+        n_neurons = jnp.asarray(group_soft.shape[1], dtype=dtype)
+        # Soft rate in Hz: upward-crossing events / (duration_s * n_neurons)
+        soft_rate_hz = jnp.sum(group_soft) / (denom_dur * n_neurons)
         target_hz = float(targets_hz.get(group_name, 10.0))
-        target_arr = jnp.asarray(target_hz, dtype=jnp.float32)
+        target_arr = jnp.asarray(target_hz, dtype=dtype)
         # Normalized MSE
-        denom = jnp.maximum(jnp.abs(target_arr), jnp.asarray(1.0, dtype=jnp.float32))
+        denom = jnp.maximum(jnp.abs(target_arr), jnp.asarray(1.0, dtype=dtype))
         loss_i = ((soft_rate_hz - target_arr) / denom) ** 2
         total_loss = total_loss + loss_i
 

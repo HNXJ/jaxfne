@@ -50,7 +50,14 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     infusion = jnp.asarray(p["infusion_rate"], dtype=ctx.v.dtype)
     pk_next, c_e = step_compartment_pk(pk_state, infusion, dt_s, pk_params)
 
-    occ = hill_occupancy(c_e, p["ec50"], p["hill_n"], e_max=1.0)
+    occ = hill_occupancy(
+        c_e,
+        p["ec50"],
+        p["hill_n"],
+        e_max=1.0,
+        grad_mode=p.get("grad_mode", "exact"),
+        c_eps=p.get("c_eps", 0.0),
+    )
     min_w_scale = jnp.asarray(raw_min_scale, dtype=ctx.v.dtype)
     w_scale_next = jnp.maximum(
         allosteric_modulation(1.0, occ, p["gain_w"], mode="multiplicative"),

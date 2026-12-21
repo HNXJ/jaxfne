@@ -13,7 +13,11 @@ Any run where weights change: HDP rules, masks, frozen controls, clamps.
 1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("plasticity")` (HDP is `dW/dt = F_W(H, ...)`).
 2. Live code: `jaxfne.hdp_network` (`projection_mask`, `enable_plasticity`,
    `disable_plasticity`, `clamp_plasticity`, `pin_projection_weights`), `Configuration.hdp`.
-3. Optimization & parameter identification (`jaxfne.optim`, `jaxfne.objectives`): `Objective`, `rate_targets`, `EdgeParameterSpec`/`MatrixParameterSpec`, `Model.tune()` (accepts `optax_adam`, `optax_adamw`, `optax_sgd`, or raw `optax.GradientTransformation`; non-`supervised` `agsdr_optax_transform` must be called in a direct loop passing `aux_updates=...`, never silently dropped by `Model.tune()`). Both `_tune_source_scale_optax` and `_run_optax_clipped_loop` pair each `best_theta` with its own `best_loss` (final post-update point re-evaluated) and preserve `theta.dtype` under `x64=True`. Freeze provenance with `with_trained_weights`.
+
+## TUNE
+- API: `jaxfne.optim`, `jaxfne.objectives` (`Objective`, `rate_targets`, `EdgeParameterSpec`/`MatrixParameterSpec`, `Model.tune()`), provenance frozen via `with_trained_weights`.
+- `Model.tune()` accepts `optax_adam`, `optax_adamw`, `optax_sgd`, or raw `optax.GradientTransformation`; non-`supervised` `agsdr_optax_transform` modes are refused by `Model.tune()` (and `supervised` is pass-through) — use a direct loop passing `aux_updates=...`.
+- Black-box optimizers (`agsdr` / evolutionary) score each candidate with its own simulation seed unless shared seeds are requested; always re-evaluate `best_parameters` on fresh independent seeds before claiming improvement. Route verification to `jaxfne-verify`.
 
 ## RULES
 - Every plastic result needs a fixed-W control on the identical realized network.

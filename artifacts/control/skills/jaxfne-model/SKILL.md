@@ -16,7 +16,7 @@ Picking single-neuron/population dynamics ($M(z)\dot z = F(z,u,\phi;\theta)$), c
 
 ## RULES
 - **Units:** `adex`, `adex2comp`, `lif`, `hh` emit physical membrane/current units (`mV`, `pA`, `nS`); `izhikevich` and `rate` are native/uncalibrated (`RELATIVE_PROXY`).
-- **Stiffness / `dt_ms`:** Use `dt_ms <= 0.1 ms` for `hh` and `adex2comp` (or `decay="exp"` / `imex`); never report uncalibrated emitter voltages as physical mV.
+- **Stiffness / `dt_ms`:** LIF uses exact exponential membrane decay (`zoh_lif_drive_step` / `phi_step_avg`); AdEx uses explicit Euler on `V` and `w` (`decay ∈ {"exp", "euler"}` applies to synaptic conductances only); refractory duration is discretized as `round(Tref_ms / dt_ms)` steps. Use `dt_ms <= 0.1 ms` for `hh` and `adex2comp`; never report uncalibrated emitter voltages as physical mV. Route multirate coupling contracts to `jaxfne-simulate`.
 - **No notebook-local engines:** Use `NeuronalTensor`, named presets (`suite2_single_neuron_config`, `chen2023_macaque_configuration`), or `Configuration`.
 
 ## STEPS

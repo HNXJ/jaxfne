@@ -329,22 +329,28 @@ def graded_syn_current(g, s, v_post, e_rev):
 
 
 def ou_step(n, key, mean: float = 0.0, sigma: float = HH_OU_SIGMA_DEFAULT,
-            tau: float = HH_OU_TAU_FALLBACK_MS, dt: float = 0.1):
+            tau: float = HH_OU_TAU_FALLBACK_MS, dt: float = 0.1,
+            *, exact: bool = False):
     """One Ornstein-Uhlenbeck step (the reference ``Inoise.update_states``).
 
+    Default (``exact=False``) preserves bit-exact Euler-Maruyama compatibility:
     ``n += (mean - n)/tau * dt + sigma * sqrt(2/tau) * xi * sqrt(dt)`` with
     ``xi ~ N(0, 1)`` drawn from ``key``; the noise current is ``-n``
-    (outward-positive). Shape follows ``n``. ``sigma`` defaults to the Fig. 6
-    run clip upper (PORT_SPEC.md section 3); ``tau`` defaults to the
-    lane-local 20 ms fallback (PORT_SPEC.md gives a U(10, 50) range, not a
-    single value). A non-finite update keeps the old ``n`` (the reference
-    float32 barrier). ``dt`` is validated by the caller (:func:`simulate_hh`
-    refuses a non-finite or non-positive ``dt``); the stepper itself stays
-    pure ``jax.numpy`` (jittable). The reference noise channel
-    current is in mA/cm2; callers working in uA/cm2 scale ``sigma`` by 1000.
+    (outward-positive). When ``exact=True``, uses the exact OU transition law
+    ``mean + (n - mean) * exp(-dt/tau) + sigma * sqrt(1 - exp(-2*dt/tau)) * xi``,
+    preserving exact stationary variance ``sigma^2`` and lag-1 autocorrelation
+    ``exp(-dt/tau)`` for every ``dt > 0``. A non-finite update keeps the old ``n``.
     """
-    xi = jax.random.normal(key, shape=jnp.shape(n), dtype=jnp.asarray(n).dtype)
-    new_n = n + (mean - n) / tau * dt + sigma * jnp.sqrt(2.0 / tau) * xi * jnp.sqrt(dt)
+    dtype = jnp.asarray(n).dtype
+    xi = jax.random.normal(key, shape=jnp.shape(n), dtype=dtype)
+    if exact:
+        x = jnp.asarray(dt, dtype=dtype) / jnp.asarray(tau, dtype=dtype)
+        decay = jnp.exp(-x)
+        std = jnp.asarray(sigma, dtype=dtype) * jnp.sqrt(jnp.maximum(-jnp.expm1(-2.0 * x), 0.0))
+        mean_j = jnp.asarray(mean, dtype=dtype)
+        new_n = mean_j + (n - mean_j) * decay + std * xi
+    else:
+        new_n = n + (mean - n) / tau * dt + sigma * jnp.sqrt(2.0 / tau) * xi * jnp.sqrt(dt)
     return jnp.where(jnp.isfinite(new_n), new_n, n)
 
 

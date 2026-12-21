@@ -144,6 +144,7 @@ def simulate_coupled_system(
     dt_macro_ms: float,
     *,
     strict_units: bool = True,
+    coupling_order: int = 1,
 ) -> tuple[dict[str, Any], dict[str, dict[str, jax.Array]]]:
     """Simulate a heterogeneous multirate coupled system in one differentiable ``jax.lax.scan``.
 
@@ -152,7 +153,13 @@ def simulate_coupled_system(
     topological order of ``delay_steps == 0`` edges (which pass current-step outputs
     with exact ``0.0 ms`` lag), and multi-substep observables are aggregated via each
     node's ``output_reducers`` (default ``"mean"`` across substeps).
+
+    ``coupling_order=1`` (default) uses sequential macro-step coupling.
+    ``coupling_order=2`` uses symmetric Strang half-step splitting (forward sweep
+    over nodes by ``dt/2``, then reverse sweep by ``dt/2``).
     """
+    if coupling_order not in (1, 2):
+        raise ValueError(f"coupling_order must be 1 or 2, got {coupling_order!r}")
     substeps = _validate_graph(nodes, edges, dt_macro_ms, strict_units)
     node_list = _toposort_zero_delay_nodes(list(nodes), list(edges))
     edge_list = list(edges)
@@ -165,6 +172,8 @@ def simulate_coupled_system(
         _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
         probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
 
+    # Previous-step macro outputs for symmetric Strang midpoint coupling (coupling_order=2)
+    prev_obs0 = {n.name: dict(probe_obs[n.name]) for n in node_list}
     # Ring buffers for delayed edges (delay_steps >= 1): shape (delay_steps, *obs_shape)
     ring_buffers = [
         jnp.zeros((max(1, e.delay_steps), *probe_obs[e.src][e.src_key].shape), dtype=probe_obs[e.src][e.src_key].dtype)
@@ -176,20 +185,41 @@ def simulate_coupled_system(
     for idx, e in enumerate(edge_list):
         edges_to[e.dst].append((idx, e))
 
-    def _macro_step(carry: tuple[dict[str, Any], list[jax.Array], jax.Array], t_idx: jax.Array):
-        states, rings, step_idx = carry
+    def _macro_step(carry: tuple[dict[str, Any], list[jax.Array], jax.Array, dict[str, dict[str, jax.Array]]], t_idx: jax.Array):
+        states, rings, step_idx, prev_obs = carry
         edge_params = params.get("edges", {})
 
         next_states: dict[str, Any] = {}
         macro_obs: dict[str, dict[str, jax.Array]] = {}
-        for n in node_list:
+        def _advance_node(n, n_inp, st, dt_step):
+            n_sub = substeps[n.name]
+            n_params = params.get(n.name, {})
+            if n_sub == 1:
+                return n.step_fn(st, n_inp, dt_step, n_params)
+
+            def _sub_body(s_carry, _):
+                s_next, o_next = n.step_fn(s_carry, n_inp, dt_step, n_params)
+                return s_next, o_next
+
+            st_out, obs_stack = jax.lax.scan(_sub_body, st, None, length=n_sub)
+            obs_out = {}
+            for k, arr in obs_stack.items():
+                red = n.output_reducers.get(k, "mean")
+                if red == "mean":
+                    obs_out[k] = jnp.mean(arr, axis=0)
+                elif red == "sum":
+                    obs_out[k] = jnp.sum(arr, axis=0)
+                else:
+                    obs_out[k] = arr[-1]
+            return st_out, obs_out
+
+        def _gather_inputs(n, obs_map):
             n_inp: dict[str, jax.Array] = {}
             for k, arr in external_inputs.get(n.name, {}).items():
                 n_inp[k] = arr[t_idx]
-
             for idx, e in edges_to[n.name]:
                 if e.delay_steps == 0:
-                    raw_val = macro_obs[e.src][e.src_key]
+                    raw_val = obs_map[e.src][e.src_key]
                 else:
                     read_slot = step_idx % e.delay_steps
                     raw_val = rings[idx][read_slot]
@@ -199,29 +229,47 @@ def simulate_coupled_system(
                     n_inp[e.dst_key] = n_inp[e.dst_key] + val
                 else:
                     n_inp[e.dst_key] = val
+            return n_inp
 
-            n_sub = substeps[n.name]
-            n_params = params.get(n.name, {})
-            st = states[n.name]
-            if n_sub == 1:
-                st, obs = n.step_fn(st, n_inp, n.dt_ms, n_params)
-            else:
-                def _sub_body(s_carry, _):
-                    s_next, o_next = n.step_fn(s_carry, n_inp, n.dt_ms, n_params)
-                    return s_next, o_next
-
-                st, obs_stack = jax.lax.scan(_sub_body, st, None, length=n_sub)
-                obs = {}
-                for k, arr in obs_stack.items():
+        if coupling_order == 2:
+            # Symmetric Strang splitting: half-step forward (using midpoint/prev obs), then half-step backward
+            cur_states = dict(states)
+            cur_obs = {n.name: dict(prev_obs[n.name]) for n in node_list}
+            obs_first: dict[str, dict[str, jax.Array]] = {}
+            # First half-step in forward topological order
+            for n in node_list:
+                n_inp = _gather_inputs(n, cur_obs)
+                st_half, obs_half = _advance_node(n, n_inp, cur_states[n.name], 0.5 * n.dt_ms)
+                cur_states[n.name] = st_half
+                cur_obs[n.name] = obs_half
+                obs_first[n.name] = obs_half
+            # Second half-step in reverse topological order (reads updated midpoint obs)
+            next_prev_obs: dict[str, dict[str, jax.Array]] = {}
+            for n in reversed(node_list):
+                n_inp = _gather_inputs(n, cur_obs)
+                st_full, obs_full = _advance_node(n, n_inp, cur_states[n.name], 0.5 * n.dt_ms)
+                next_states[n.name] = st_full
+                next_prev_obs[n.name] = obs_full
+                combined_obs: dict[str, jax.Array] = {}
+                half_obs = obs_first[n.name]
+                n_sub = substeps[n.name]
+                for k, val_full in obs_full.items():
                     red = n.output_reducers.get(k, "mean")
-                    if red == "mean":
-                        obs[k] = jnp.mean(arr, axis=0)
-                    elif red == "sum":
-                        obs[k] = jnp.sum(arr, axis=0)
+                    if red == "sum":
+                        # Conserve extensive quantities across both half-steps
+                        combined_obs[k] = half_obs[k] + val_full
+                    elif red == "mean" and n_sub > 1:
+                        combined_obs[k] = 0.5 * (half_obs[k] + val_full)
                     else:
-                        obs[k] = arr[-1]
-            next_states[n.name] = st
-            macro_obs[n.name] = obs
+                        combined_obs[k] = val_full
+                macro_obs[n.name] = combined_obs
+        else:
+            for n in node_list:
+                n_inp = _gather_inputs(n, macro_obs)
+                st, obs = _advance_node(n, n_inp, states[n.name], n.dt_ms)
+                next_states[n.name] = st
+                macro_obs[n.name] = obs
+            next_prev_obs = macro_obs
 
         # Write current macro outputs into delayed ring buffers at step_idx % delay_steps
         next_rings: list[jax.Array] = []
@@ -232,11 +280,11 @@ def simulate_coupled_system(
                 write_slot = step_idx % e.delay_steps
                 next_rings.append(rings[idx].at[write_slot].set(macro_obs[e.src][e.src_key]))
 
-        return (next_states, next_rings, step_idx + 1), macro_obs
+        return (next_states, next_rings, step_idx + 1, next_prev_obs), macro_obs
 
-    (final_states, _, _), history = jax.lax.scan(
+    (final_states, _, _, _), history = jax.lax.scan(
         _macro_step,
-        (init_states, ring_buffers, step_idx0),
+        (init_states, ring_buffers, step_idx0, prev_obs0),
         jnp.arange(n_macro_steps, dtype=jnp.int32),
     )
     return final_states, history

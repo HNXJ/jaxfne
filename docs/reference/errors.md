@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2974 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2981 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1310,6 +1310,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
+| `ValueError` | `integrator must be 'euler' or 'exp', got {...}` |
 | `ValueError` | `{...} must be a number; got {...}` |
 | `ValueError` | `{...} must be a finite float >= 0; got {...}` |
 | `ValueError` | `ext_lambda must be a finite float >= 0, a 1-d [n_steps] array, or a 2-d [n_steps, M] array; got {...` |
@@ -1460,6 +1461,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_adex: state['ext_key'] is required` |
 | `ValueError` | `simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {...}` |
 | `ValueError` | `simulate_adex: malformed state['ext_key']: expected PRNG key or uint32{...}, got dtype={...}, shape=` |
+| `ValueError` | `checkpoint_every is currently supported only when source_feedback is None` |
+| `ValueError` | `checkpoint_every must be a positive divisor of n_steps ({...}); got {...}` |
+| `ValueError` | `checkpoint_every is not supported with delay-0 fixed-point edges` |
 | `ValueError` | `intra-step fixed point reached its cap intra_step_rounds={...} with {...} undelivered same-step spik` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
 | `ValueError` | `decay must be 'exp' or 'euler', got {...}` |
@@ -1934,6 +1938,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `simulate_rate_edge poisson must stay finite` |
 | `ValueError` | `simulate_rate_edge needs finite drive and r0` |
 | `ValueError` | `simulate_rate_edge needs one transfer per neuron from {...}` |
+| `ValueError` | `simulate_rate_edge integrator must be 'euler' or 'exact_ou'; got {...}` |
 | `ValueError` | `simulate_rate_edge went non-finite at step {...}: drive, gain and sigma stay finite on the tensor ro` |
 | `ValueError` | `rate_hebbian_weight_update needs 2D W; got {...}` |
 | `ValueError` | `rate_hebbian_weight_update needs finite lr >= 0; got {...}` |
@@ -2464,6 +2469,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Unit mismatch on edge {...}.{...} ({...}) -> {...}.{...} ({...}); apply explicit unit conversion` |
 | `ValueError` | `Zero-delay self-loop on node {...} is algebraically ill-posed; use delay_steps >= 1` |
 | `ValueError` | `Zero-delay coupling cycle detected; at least one edge in every cycle must have delay_steps >= 1` |
+| `ValueError` | `coupling_order must be 1 or 2, got {...}` |
 
 **`jaxfne/multiscale/mechanisms.py`**
 
@@ -2503,6 +2509,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `volumes_L must be finite and strictly positive` |
 | `ValueError` | `input_scale must be finite and >= 0, got {...}` |
 | `ValueError` | `k_e0_per_s must be finite and >= 0, got {...}` |
+| `ValueError` | `integrator must be 'rk4' or 'exp', got {...}` |
 | `ValueError` | `grad_mode must be one of {...}, got {...}` |
 | `ValueError` | `c_eps must be finite and >= 0.0, got {...}` |
 | `ValueError` | `grad_mode='regularized' requires c_eps > 0.0` |

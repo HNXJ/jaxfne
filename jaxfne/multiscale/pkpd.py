@@ -53,17 +53,34 @@ def step_compartment_pk(
     infusion_rate: jax.Array,
     dt_s: float,
     params: CompartmentPKParams,
+    *,
+    integrator: str = "rk4",
 ) -> tuple[jax.Array, jax.Array]:
-    """Advance ``(K + 1,)`` PK+effect-site state by ``dt_s`` seconds using RK4.
+    """Advance ``(K + 1,)`` PK+effect-site state by ``dt_s`` seconds.
 
     ``state[:K]`` holds compartment amounts/concentrations; ``state[K]`` holds ``c_e``.
+    Default ``integrator="rk4"`` preserves legacy behavior; ``integrator="exp"`` uses
+    the exact augmented matrix exponential (unconditionally stable for stiff ``dt_s``).
     """
+    if integrator not in ("rk4", "exp"):
+        raise ValueError(f"integrator must be 'rk4' or 'exp', got {integrator!r}")
     A = jnp.asarray(params.rate_matrix_per_s, dtype=state.dtype)
     V1 = jnp.asarray(params.volumes_L[0], dtype=state.dtype)
     K = A.shape[0]
     dt = jnp.asarray(dt_s, dtype=state.dtype)
     k_e0 = jnp.asarray(params.k_e0_per_s, dtype=state.dtype)
     inp = jnp.asarray(params.input_scale, dtype=state.dtype) * jnp.asarray(infusion_rate, dtype=state.dtype) / V1
+
+    if integrator == "exp":
+        M = jnp.zeros((K + 2, K + 2), dtype=state.dtype)
+        M = M.at[:K, :K].set(A)
+        M = M.at[K, 0].set(k_e0)
+        M = M.at[K, K].set(-k_e0)
+        M = M.at[0, K + 1].set(inp)
+        aug0 = jnp.concatenate([state, jnp.ones((1,), dtype=state.dtype)], axis=0)
+        aug1 = jnp.matmul(jax.scipy.linalg.expm(M * dt), aug0)
+        next_state = aug1[: K + 1]
+        return next_state, next_state[K]
 
     def _rhs(y: jax.Array) -> jax.Array:
         c = y[:K]
@@ -303,12 +320,25 @@ def make_pkpd_node(
         node_params: dict[str, Any],
     ) -> tuple[jax.Array, dict[str, jax.Array]]:
         infusion = inputs.get("infusion", jnp.zeros((), dtype=state.dtype))
-        next_state, c_e = step_compartment_pk(state, infusion, step_dt_ms * 1e-3, pk_params)
+        next_state, c_e = step_compartment_pk(
+            state,
+            infusion,
+            step_dt_ms * 1e-3,
+            pk_params,
+            integrator=node_params.get("pk_integrator", "rk4"),
+        )
         obs: dict[str, jax.Array] = {"c_effect": c_e}
         for target_name, spec in pd_targets.items():
             ec50 = node_params[spec["ec50_key"]] if "ec50_key" in spec else spec["ec50"]
             gain = node_params[spec["gain_key"]] if "gain_key" in spec else spec["gain"]
-            occ = hill_occupancy(c_e, ec50, spec.get("hill_n", 1.0), spec.get("e_max", 1.0))
+            occ = hill_occupancy(
+                c_e,
+                ec50,
+                spec.get("hill_n", 1.0),
+                spec.get("e_max", 1.0),
+                grad_mode=spec.get("grad_mode", "exact"),
+                c_eps=spec.get("c_eps", 0.0),
+            )
             obs[f"{target_name}_occ"] = occ
             obs[target_name] = allosteric_modulation(
                 spec["base"], occ, gain, mode=spec.get("mode", "multiplicative")

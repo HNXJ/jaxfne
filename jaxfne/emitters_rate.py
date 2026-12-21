@@ -248,6 +248,7 @@ def simulate_rate_edge(
     drive: Any,
     poisson: Any = None,
     seed: int = 0,
+    integrator: str = "euler",
 ) -> dict[str, Any]:
     """Simulate Wilson-Cowan-type rate units on a sparse signed edge list.
 
@@ -335,8 +336,15 @@ def simulate_rate_edge(
     ring = np.zeros((max_d, n), dtype=np.float64)
     ring[:] = r[None, :]
     rates = np.zeros((n_steps, n), dtype=np.float64)
+    if integrator not in ("euler", "exact_ou"):
+        raise ValueError(
+            f"simulate_rate_edge integrator must be 'euler' or 'exact_ou'; got {integrator!r}"
+        )
     alpha = dt / tau
     noise_scale = sigma * np.sqrt(dt / tau)
+    if integrator == "exact_ou":
+        decay_ou = np.exp(-alpha)
+        noise_scale_ou = sigma * np.sqrt(np.maximum(-np.expm1(-2.0 * alpha), 0.0) * 0.5)
     # One transfer group per distinct function: vectorized phi per group.
     groups: dict[str, np.ndarray] = {}
     for i, t in enumerate(transfers):
@@ -357,7 +365,10 @@ def simulate_rate_edge(
         cur = rec + drv + ext[t]
         for tname, ix in group_idx.items():
             phi[ix] = rate_transfer(cur[ix], tname, gain[ix])
-        r = r + alpha * (-r + phi) + noise_scale * rng.standard_normal((n,))
+        if integrator == "exact_ou":
+            r = phi + (r - phi) * decay_ou + noise_scale_ou * rng.standard_normal((n,))
+        else:
+            r = r + alpha * (-r + phi) + noise_scale * rng.standard_normal((n,))
         r = np.maximum(r, 0.0)
         ring[t % max_d] = r
         rates[t] = r

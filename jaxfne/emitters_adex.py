@@ -231,28 +231,38 @@ def _check_physical_adex_override(ctype: str, type_fields: Mapping[str, float]) 
             )
 
 
-def adex_step(state, I_pA, params: AdExParams, dt_ms: float, step_order: str = "default"):
-    """One explicit-Euler step of the AdEx equations for a vector of cells.
+def adex_step(
+    state,
+    I_pA,
+    params: AdExParams,
+    dt_ms: float,
+    step_order: str = "default",
+    *,
+    integrator: str = "euler",
+    substep_events: bool = False,
+    return_crossing_dt: bool = False,
+):
+    """One step of the AdEx equations for a vector of cells.
 
     Cell model: Brette & Gerstner (2005), doi:10.1152/jn.00686.2005; the refractory
     clamp and the spike threshold ``VT + 5 * Delta`` follow Tahvili et al. (2026).
 
-    ``state`` is ``(V, w, ref)``: membrane voltage (mV), adaptation (pA), and refractory
-    steps remaining (int). ``I_pA`` is injected current. A cell with ``ref > 0`` is clamped
-    at ``Vreset`` while ``w`` keeps evolving with ``V = Vreset``. An active cell spikes when
-    its updated V reaches ``Vpeak`` where declared (per-cell ``params.Vpeak_mV``, NaN =
-    absent), else the reference ``VT + 5 * Delta``; on spike V is reset, ``w += b``, and
-    ``ref`` is set to ``round(Tref / dt)`` (one fewer under ``step_order="brian2"``).
-
-    A per-cell ``Delta_mV`` of exactly ``0.0`` runs the conductance-LIF limit: the
-    exponential term vanishes and the (undeclared-``Vpeak``) threshold binds at
-    ``VT``. Positive ``Delta_mV`` steps the reference equations bit-identically.
-
-    Returns ``((V, w, ref), spk)`` with boolean spike vector ``spk``. Pure ``jax.numpy``;
-    dtype follows the inputs.
+    Default (``integrator="euler"``, ``substep_events=False``) preserves bit-exact
+    explicit-Euler grid compatibility. Opt-in modes:
+    - ``integrator="exp"``: exact closed-form 2x2 exponential propagation of the
+      linear ``(V, w)`` subsystem (``exp_current`` held across step) and exact 1D
+      exponential decay of ``w`` during refractory periods.
+    - ``substep_events=True``: computes linear threshold-crossing offset
+      ``delta_ms = dt_ms * (v_thr - V) / (v_cand - V)``, resets at ``t + delta_ms``
+      (applying ``b_pA`` to ``w`` at crossing), and propagates the remaining
+      ``dt_ms - delta_ms`` with the selected ``integrator`` (including
+      ``exp_current`` at ``Vreset_mV``). Valid for ``Tref_ms == 0`` or
+      ``dt_ms <= Tref_ms`` (integer refractory step clamp).
     """
     if step_order not in _STEP_ORDERS:
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
+    if integrator not in _DECAYS:
+        raise ValueError(f"integrator must be 'euler' or 'exp', got {integrator!r}")
     V, w, ref = state
     p = params
     v_thr = jnp.where(
@@ -268,23 +278,112 @@ def adex_step(state, I_pA, params: AdExParams, dt_ms: float, step_order: str = "
     exp_current = jnp.where(
         is_lif, jnp.zeros_like(arg), p.gL_nS * p.Delta_mV * jnp.exp(arg)
     )
-    dV = (
-        p.gL_nS * (p.EL_mV - V)
-        + exp_current
-        - w
-        + I_pA
-    ) / p.C_pF * dt_ms
-    dw_act = (p.a_nS * (V - p.EL_mV) - w) / p.tauw_ms * dt_ms
-    dw_ref = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w) / p.tauw_ms * dt_ms
+    if integrator == "exp":
+        from ._exp_integrators import expm_2x2_step
+
+        inv_c = 1.0 / p.C_pF
+        inv_tw = 1.0 / p.tauw_ms
+        v_cand, w_act = expm_2x2_step(
+            -p.gL_nS * inv_c,
+            -inv_c,
+            p.a_nS * inv_tw,
+            -inv_tw,
+            (p.gL_nS * p.EL_mV + exp_current + I_pA) * inv_c,
+            -p.a_nS * p.EL_mV * inv_tw,
+            V,
+            w,
+            dt_ms,
+        )
+        decay_w = jnp.exp(-dt_ms * inv_tw)
+        w_ss = p.a_nS * (p.Vreset_mV - p.EL_mV)
+        w_ref = w_ss + (w - w_ss) * decay_w
+    else:
+        dV = (
+            p.gL_nS * (p.EL_mV - V)
+            + exp_current
+            - w
+            + I_pA
+        ) / p.C_pF * dt_ms
+        dw_act = (p.a_nS * (V - p.EL_mV) - w) / p.tauw_ms * dt_ms
+        dw_ref = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w) / p.tauw_ms * dt_ms
+        v_cand = V + dV
+        w_act = w + dw_act
+        w_ref = w + dw_ref
+
     n_ref = jnp.round(p.Tref_ms / dt_ms).astype(jnp.int32)
     if step_order == "brian2":
         n_ref = n_ref - jnp.int32(1)
     active = ref <= 0
-    v_cand = V + dV
     spk = active & (v_cand >= v_thr)
-    V_new = jnp.where(spk, p.Vreset_mV, jnp.where(active, v_cand, p.Vreset_mV))
-    w_new = jnp.where(active, w + dw_act + jnp.where(spk, p.b_pA, 0.0), w + dw_ref)
+    dv_cross = v_cand - V
+    safe_dv = jnp.where(dv_cross > 1e-12, dv_cross, jnp.ones_like(dv_cross))
+    delta_ms = jnp.where(
+        spk,
+        jnp.clip(dt_ms * (v_thr - V) / safe_dv, 0.0, dt_ms),
+        jnp.full_like(v_cand, dt_ms),
+    )
+    if substep_events:
+        # 1. Propagate (V, w) to crossing time delta_ms and apply adaptation jump b_pA at crossing
+        rem_dt = jnp.where(spk, jnp.maximum(dt_ms - delta_ms, 0.0), jnp.zeros_like(delta_ms))
+        no_ref = p.Tref_ms <= 0.0
+        arg_reset = jnp.minimum((p.Vreset_mV - p.VT_mV) / safe_delta, _EXP_ARG_MAX)
+        exp_curr_reset = jnp.where(
+            is_lif, jnp.zeros_like(arg_reset), p.gL_nS * p.Delta_mV * jnp.exp(arg_reset)
+        )
+        if integrator == "exp":
+            from ._exp_integrators import expm_2x2_step
+
+            inv_c = 1.0 / p.C_pF
+            inv_tw = 1.0 / p.tauw_ms
+            _, w_at_spike = expm_2x2_step(
+                -p.gL_nS * inv_c,
+                -inv_c,
+                p.a_nS * inv_tw,
+                -inv_tw,
+                (p.gL_nS * p.EL_mV + exp_current + I_pA) * inv_c,
+                -p.a_nS * p.EL_mV * inv_tw,
+                V,
+                w,
+                delta_ms,
+            )
+            w_reset = w_at_spike + p.b_pA
+            v_post_free, w_post_free = expm_2x2_step(
+                -p.gL_nS * inv_c,
+                -inv_c,
+                p.a_nS * inv_tw,
+                -inv_tw,
+                (p.gL_nS * p.EL_mV + exp_curr_reset + I_pA) * inv_c,
+                -p.a_nS * p.EL_mV * inv_tw,
+                p.Vreset_mV,
+                w_reset,
+                rem_dt,
+            )
+            decay_w_rem = jnp.exp(-rem_dt * inv_tw)
+            w_ss = p.a_nS * (p.Vreset_mV - p.EL_mV)
+            w_post_ref = w_ss + (w_reset - w_ss) * decay_w_rem
+        else:
+            frac = delta_ms / dt_ms
+            w_at_spike = w + (w_act - w) * frac
+            w_reset = w_at_spike + p.b_pA
+            dv_post = (
+                p.gL_nS * (p.EL_mV - p.Vreset_mV) + exp_curr_reset - w_reset + I_pA
+            ) / p.C_pF * rem_dt
+            dw_post = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w_reset) / p.tauw_ms * rem_dt
+            v_post_free = p.Vreset_mV + dv_post
+            w_post_free = w_reset + dw_post
+            w_post_ref = w_reset + dw_post
+        V_new = jnp.where(
+            spk, jnp.where(no_ref, v_post_free, p.Vreset_mV), jnp.where(active, v_cand, p.Vreset_mV)
+        )
+        w_new = jnp.where(
+            spk, jnp.where(no_ref, w_post_free, w_post_ref), jnp.where(active, w_act, w_ref)
+        )
+    else:
+        V_new = jnp.where(spk, p.Vreset_mV, jnp.where(active, v_cand, p.Vreset_mV))
+        w_new = jnp.where(active, w_act + jnp.where(spk, p.b_pA, 0.0), w_ref)
     ref_new = jnp.where(spk, n_ref, jnp.maximum(ref - 1, 0))
+    if return_crossing_dt:
+        return (V_new, w_new, ref_new), spk, delta_ms
     return (V_new, w_new, ref_new), spk
 
 
@@ -1053,6 +1152,7 @@ def simulate_adex(
     source_feedback: Mapping[str, Any] | None = None,
     state: Mapping[str, Any] | None = None,
     return_state: bool = False,
+    checkpoint_every: int | None = None,
 ) -> dict[str, Any]:
     """Simulate conductance-based AdEx cells on a sparse edge list.
 
@@ -2014,14 +2114,40 @@ def simulate_adex(
         else (_bodyM_impl if use_multi else _body_impl)
     )
     ringf = eringf = tf = rkeyf = None
+    if checkpoint_every is not None and sf_mode is not None:
+        raise ValueError("checkpoint_every is currently supported only when source_feedback is None")
     if sf_mode is None:
         def scan_body(carry, I_t):
             next_carry, _, _, out = step_impl(carry, I_t, None)
             return next_carry, out
 
-        (V, w, ref, g, ringf, eringf, tf, rkeyf), ys = jax.lax.scan(
-            scan_body, base_carry0, I_all, length=n_steps
-        )
+        if checkpoint_every is not None:
+            ck = int(checkpoint_every)
+            if ck < 1 or (int(n_steps) % ck) != 0:
+                raise ValueError(
+                    f"checkpoint_every must be a positive divisor of n_steps ({n_steps}); got {checkpoint_every!r}"
+                )
+            if has_zero:
+                raise ValueError("checkpoint_every is not supported with delay-0 fixed-point edges")
+            n_chunks = int(n_steps) // ck
+            I_chunks = (
+                None if I_all is None else I_all.reshape((n_chunks, ck, *I_all.shape[1:]))
+            )
+
+            @jax.checkpoint
+            def _chunk_fn(carry, chunk_I):
+                return jax.lax.scan(scan_body, carry, chunk_I, length=ck)
+
+            (V, w, ref, g, ringf, eringf, tf, rkeyf), ys_chunks = jax.lax.scan(
+                _chunk_fn, base_carry0, I_chunks, length=n_chunks
+            )
+            ys = jax.tree_util.tree_map(
+                lambda a: a.reshape((int(n_steps), *a.shape[2:])), ys_chunks
+            )
+        else:
+            (V, w, ref, g, ringf, eringf, tf, rkeyf), ys = jax.lax.scan(
+                scan_body, base_carry0, I_all, length=n_steps
+            )
         q_trace = None
     elif sf_mode == "record_only":
         assert sf_R_j is not None
