@@ -3618,6 +3618,8 @@ def poisson_bg_conductance_step(
     dt_ms: jax.Array | float,
     weight: jax.Array | float,
     tau_ms: jax.Array | float,
+    *,
+    exact_variance: bool = False,
 ) -> tuple[jax.Array, jax.Array]:
     """Exact-mean Poisson background conductance update over ``dt_ms``.
 
@@ -3631,11 +3633,13 @@ def poisson_bg_conductance_step(
 
     Stochastic semantics (second moments, ``x = dt_ms / tau_ms``):
     - Exact continuous-time Campbell variance is ``Var_exact = 0.5 * lam * w^2 * tau_ms``.
-    - Because within-step arrival times are lumped onto ``phi_step_avg(dt_ms, tau_ms)``,
-      the discrete steady-state variance is ``Var[g_next] = Var_exact * (2 * tanh(x / 2) / x)``
-      (``1 - x^2 / 12 + O(x^4)``, i.e. within ``< 1%`` of Campbell's theorem for
-      ``dt_ms / tau_ms <= 0.34``, and ``-7.58%`` at ``dt_ms / tau_ms = 1.0``).
-    - Lag-``h`` autocorrelation of ``g_next`` is exact: ``Corr(g_t, g_{t+h}) = exp(-h * dt_ms / tau_ms)``.
+    - Default (``exact_variance=False``) preserves bit-exact lumped arrivals:
+      ``Var[g_next] = Var_exact * (2 * tanh(x / 2) / x)`` (``-7.58%`` at ``x = 1.0``).
+    - When ``exact_variance=True``, adds the exact zero-mean within-step arrival-time
+      variance correction ``sqrt(k * psi) * xi`` where
+      ``psi = (1 - exp(-2*x)) / (2*x) - phi^2`` (Taylor-guarded for ``|x| < 1e-2``),
+      restoring exact Campbell variance across every ``dt_ms / tau_ms > 0`` while
+      preserving exact mean and exact lag-``h`` autocorrelation ``exp(-h * x)``.
     Pure JAX and JIT-safe.
     """
     g0 = jnp.asarray(g_prev)
@@ -3643,18 +3647,29 @@ def poisson_bg_conductance_step(
     dt = jnp.asarray(dt_ms, dtype=dtype)
     tau = jnp.asarray(tau_ms, dtype=dtype)
     lam = jnp.asarray(rate_hz, dtype=dtype) * jnp.asarray(1e-3, dtype=dtype) * dt
-    k = jax.random.poisson(key, lam, shape=g0.shape).astype(dtype)
+    if exact_variance:
+        k_pois, k_gauss = jax.random.split(key)
+        k = jax.random.poisson(k_pois, lam, shape=g0.shape).astype(dtype)
+        xi = jax.random.normal(k_gauss, shape=g0.shape, dtype=dtype)
+    else:
+        k = jax.random.poisson(key, lam, shape=g0.shape).astype(dtype)
+        xi = None
     w = jnp.asarray(weight, dtype=dtype)
     decay = jnp.exp(-dt / tau)
     phi = phi_step_avg(dt, tau).astype(dtype)
-    # Exact expectation for Poisson arrivals uniform on [0, dt]:
-    #   end-of-step impulse weight = w * phi(dt, tau) -> E[g_inf] = rate * w * tau (dt-invariant)
-    #   step-averaged contribution = w * (tau / dt) * (1 - phi(dt, tau)) -> E[g_avg] = rate * w * tau
     x = dt / tau
     small = jnp.abs(x) < jnp.asarray(1e-4, dtype=dtype)
     safe_x = jnp.where(small, jnp.ones_like(x), x)
     avg_impulse = jnp.where(small, 0.5 - x / 6.0 + (x * x) / 24.0, (1.0 - phi) / safe_x)
-    g_next = g0 * decay + w * k * phi
+    if exact_variance:
+        small_psi = jnp.abs(x) < jnp.asarray(1e-2, dtype=dtype)
+        safe_x_psi = jnp.where(small_psi, jnp.ones_like(x), x)
+        psi_exact = (-jnp.expm1(-2.0 * safe_x_psi)) / (2.0 * safe_x_psi) - phi * phi
+        psi_taylor = (x * x) / 12.0 - (x * x * x) / 12.0 + (19.0 * (x ** 4)) / 360.0
+        psi = jnp.maximum(jnp.where(small_psi, psi_taylor, psi_exact), jnp.asarray(0.0, dtype=dtype))
+        g_next = g0 * decay + w * (k * phi + jnp.sqrt(k * psi) * xi)
+    else:
+        g_next = g0 * decay + w * k * phi
     g_step_avg = g0 * phi + w * k * avg_impulse
     return g_next, g_step_avg
 

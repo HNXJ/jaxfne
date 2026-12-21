@@ -25,3 +25,16 @@ Status: **Design specifications only** — scoped for consumer-driven activation
   - Two-level checkpointed scan (`jax.checkpoint` over chunks matching `simulate_adex_chunks`) reducing reverse-mode memory from `O(T·n)` to `O(√T·n)`, plus forward-mode `vmap(jax.jvp)` sensitivity path for `d ≲ 50` parameters feeding directly into `fisher_design.py`.
   - Unify spike-derivative parameterization to a single width parameter in `mV` across `emitters.spike_sigmoid_beta` (`1/mV`) and `multiscale.mechanisms` (`surrogate_beta`, `mV`).
 - **Verification / falsifier:** ISI error scales as `O(dt²)` vs `O(dt)` on grid; `jax.grad` of spike time wrt `I` matches analytic LIF derivative; checkpointed/forward/reverse sensitivities agree to `1e-5` relative in `float64` with `√T` peak memory scaling.
+
+## Implementation Status & Bounded Transitive Consumer Exposure (2026-12-20)
+All three blocks are implemented with backward-compatible opt-in defaults (zero new root public exports; `len(jaxfne.__all__) == 210` unchanged) and verified by analytical oracles (`tests/test_d_stoch_oracle.py`, `tests/test_d_exp_oracle.py`, `tests/test_d_hybrid_ad_oracle.py`).
+
+| Symbol | `jaxfne-research` hits | `jaxfne` internal hits (`examples/`, `artifacts/etudes/`) | Default Compatibility |
+| --- | ---: | ---: | --- |
+| `_evaluate_soft_rate_targets` | `0` | `0` | Repaired (telescoping `dt`-invariant + `V_m.dtype`) |
+| `Model.tune()` | `0` | `7` | Default seeds unchanged (`T56C`); CRN/reeval opt-in |
+| `ou_step` | `0` | `4` | `exact=False` default bit-identical |
+| `poisson_bg_conductance_step` | `0` | `0` | `exact_variance=False` default bit-identical |
+| `step_compartment_pk` | `0` | `8` | `integrator="rk4"` default bit-identical |
+| `simulate_coupled_system` | `0` | `9` | `coupling_order=1` default bit-identical |
+| `adex_step` / `simulate_adex` | `25` | `32` | `integrator="euler"`, `substep_events=False`, `checkpoint_every=None` bit-identical |

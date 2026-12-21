@@ -175,6 +175,9 @@ def tune(
     # New plural form for public API
     objectives: Optional["Objective"] = None,
     batch_candidates: bool = False,
+    common_random_numbers: bool = False,
+    reevaluate_winner: bool = False,
+    reevaluate_seeds: int = 1,
 ) -> "TuneResult":
     """Run black-box tuning loop (single or multi-parameter).
 
@@ -264,6 +267,9 @@ def tune(
             seed=int(actual_seed),
             strict=strict,
             simulation=sim,
+            common_random_numbers=bool(common_random_numbers),
+            reevaluate_winner=bool(reevaluate_winner),
+            reevaluate_seeds=int(reevaluate_seeds),
         )
 
     # Single-parameter path (backward compat)
@@ -485,7 +491,10 @@ def tune(
     if batch_candidates:
         from ._model_simulate import _simulate_scalar_candidate_batch
 
-        candidate_seeds = [_candidate_sim_seed(int(seed), 0, idx) for idx in range(len(candidates))]
+        candidate_seeds = [
+            _candidate_sim_seed(int(seed), 0, 0 if common_random_numbers else idx)
+            for idx in range(len(candidates))
+        ]
         batched_signals = _simulate_scalar_candidate_batch(
             self,
             sim,
@@ -506,8 +515,9 @@ def tune(
         if batched_signals is not None:
             candidate_signals = batched_signals[idx]
         else:
+            cand_row = 0 if common_random_numbers else idx
             candidate_signals = candidate_model.simulate(
-                sim.with_seed(_candidate_sim_seed(int(seed), 0, idx))
+                sim.with_seed(_candidate_sim_seed(int(seed), 0, cand_row))
             )
         candidate_report = candidate_model.evaluate(candidate_signals, objective, strict=strict)
         score = candidate_report.get("total_loss")
@@ -553,8 +563,32 @@ def tune(
         score_variance = float(jnp.var(jnp.asarray(finite_scores)))
         n_unique_scores = len(set(finite_scores))
 
+    reeval_fields: dict[str, Any] = {
+        "common_random_numbers": bool(common_random_numbers),
+    }
+    if reevaluate_winner and best_loss is not None and math.isfinite(best_loss):
+        n_re = max(1, int(reevaluate_seeds))
+        reeval_scores: list[float] = []
+        for k in range(n_re):
+            re_seed = _candidate_sim_seed(int(seed), 1_000_000 + k, 0)
+            re_sigs = best_model.simulate(sim.with_seed(re_seed))
+            re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
+            re_val = re_rep.get("total_loss")
+            if re_val is None:
+                re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
+            reeval_scores.append(float(re_val))
+        finite_re = [s for s in reeval_scores if math.isfinite(s)]
+        mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
+        reeval_fields.update({
+            "reevaluated_scores": [_finite_or_none(s) for s in reeval_scores],
+            "reevaluated_best_score": _finite_or_none(mean_re),
+            "selection_optimism_gap": _finite_or_none(mean_re - float(best_loss)) if math.isfinite(mean_re) else None,
+            "reevaluation_sim_count": int(n_re),
+        })
+
     report = {
         **base_report,
+        **reeval_fields,
         "same_model_unchanged": best_model is self,
         "tuning_status": "blackbox_loop_v0.0.6",
         "acceptance_decision": "ACCEPT_CANDIDATE" if best_loss is not None else "REVISE",
@@ -596,6 +630,9 @@ def _tune_multiparameter(
     seed: int,
     strict: bool,
     simulation: "Simulation",
+    common_random_numbers: bool = False,
+    reevaluate_winner: bool = False,
+    reevaluate_seeds: int = 1,
 ) -> "TuneResult":
     """Run multi-parameter AGSDR optimization loop.
 
@@ -731,8 +768,9 @@ def _tune_multiparameter(
                 candidate_params,
                 param_specs if param_specs else None,
             )
+            cand_row = 0 if common_random_numbers else row
             candidate_signals = candidate_model.simulate(
-                simulation.with_seed(_candidate_sim_seed(int(seed), gen, row))
+                simulation.with_seed(_candidate_sim_seed(int(seed), gen, cand_row))
             )
             state_diagnostics = candidate_model.last_hdp_diagnostics()
             if state_diagnostics is None:
@@ -849,9 +887,37 @@ def _tune_multiparameter(
             else self
         )
 
+        reeval_fields: dict[str, Any] = {
+            "common_random_numbers": bool(common_random_numbers),
+        }
+        if reevaluate_winner and best_parameters and math.isfinite(best_score):
+            n_re = max(1, int(reevaluate_seeds))
+            reeval_scores: list[float] = []
+            for k in range(n_re):
+                re_seed = _candidate_sim_seed(int(seed), 1_000_000 + k, 0)
+                re_sigs = best_model.simulate(simulation.with_seed(re_seed))
+                re_diag = best_model.last_hdp_diagnostics()
+                if re_diag is None:
+                    re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
+                else:
+                    re_rep = best_model.evaluate(re_sigs, objective, strict=strict, state_diagnostics=re_diag)
+                re_val = re_rep.get("total_loss")
+                if re_val is None:
+                    re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
+                reeval_scores.append(float(re_val))
+            finite_re = [s for s in reeval_scores if math.isfinite(s)]
+            mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
+            reeval_fields.update({
+                "reevaluated_scores": [_finite_or_none(s) for s in reeval_scores],
+                "reevaluated_best_score": _finite_or_none(mean_re),
+                "selection_optimism_gap": _finite_or_none(mean_re - float(best_score)) if math.isfinite(mean_re) else None,
+                "reevaluation_sim_count": int(n_re),
+            })
+
         # Build detailed report
         report = {
             **base_report,
+            **reeval_fields,
             "same_model_unchanged": False,
             "tuning_status": "multiparameter_agsdr_v0.0.7",
             "acceptance_decision": "ACCEPT_CANDIDATE" if math.isfinite(best_score) else "REVISE",
