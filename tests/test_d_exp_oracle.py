@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from scipy.linalg import expm
 
-from jaxfne._exp_integrators import expm_2x2_step, phi1
+from jaxfne._exp_integrators import expm_2x2_step, phi1, phi2
 from jaxfne.emitters_adex import adex_step, make_adex_params
 from jaxfne.multiscale.coupling import CouplingEdge, SubsystemNode, simulate_coupled_system
 from jaxfne.multiscale.pkpd import CompartmentPKParams, step_compartment_pk
@@ -189,6 +189,93 @@ def test_coupled_system_strang_conserves_extensive_sum_reducers():
         assert abs(total_cnt - expected) < 1e-10, f"{name}: conserved sum={total_cnt}, expected={expected}"
         assert abs(float(final_states[name]) - expected) < 1e-10
         assert abs(float(jnp.mean(history[name]["rate"])) - 2.0) < 1e-10
+
+
+@pytest.mark.parametrize("coupling_order", [1, 2])
+def test_coupled_system_strang_time_varying_linear_rate_reducers(coupling_order: int):
+    """Analytical r(t) = a + b*t oracle distinguishing 'mean' average from 'last' endpoint."""
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    a, b = 1.5, 3.0
+    dt_macro = 1.0
+    n_macro = 5
+    tol = 1e-12 if jax.config.jax_enable_x64 else 1e-5
+
+    def _make_linear_rate_node(name: str, dt_node: float) -> SubsystemNode:
+        def step_fn(t_cur, _inp, dt_ms, _p):
+            r_mid = a + b * (t_cur + 0.5 * dt_ms)
+            r_end = a + b * (t_cur + dt_ms)
+            r_int = r_mid * dt_ms
+            return t_cur + dt_ms, {"r_avg": r_mid, "r_end": r_end, "r_int": r_int}
+
+        return SubsystemNode(
+            name=name,
+            step_fn=step_fn,
+            dt_ms=dt_node,
+            init_state=jnp.asarray(0.0, dtype=fdtype),
+            output_units={"r_avg": "Hz", "r_end": "Hz", "r_int": "count"},
+            output_reducers={"r_avg": "mean", "r_end": "last", "r_int": "sum"},
+        )
+
+    nodes = [_make_linear_rate_node("single", dt_macro), _make_linear_rate_node("sub4", dt_macro / 4.0)]
+    final_states, history = simulate_coupled_system(
+        nodes, [], {}, {}, n_macro, dt_macro, coupling_order=coupling_order
+    )
+    t_starts = np.arange(n_macro, dtype=np.float64) * dt_macro
+    expected_avg = a + b * (t_starts + 0.5 * dt_macro)
+    expected_end = a + b * (t_starts + dt_macro)
+    expected_int = expected_avg * dt_macro
+
+    for name in ("single", "sub4"):
+        assert abs(float(final_states[name]) - n_macro * dt_macro) < tol
+        got_avg = np.asarray(history[name]["r_avg"], dtype=np.float64)
+        got_end = np.asarray(history[name]["r_end"], dtype=np.float64)
+        got_int = np.asarray(history[name]["r_int"], dtype=np.float64)
+        np.testing.assert_allclose(got_avg, expected_avg, atol=tol, rtol=tol)
+        np.testing.assert_allclose(got_end, expected_end, atol=tol, rtol=tol)
+        np.testing.assert_allclose(got_int, expected_int, atol=tol, rtol=tol)
+        # Non-vacuous: endpoint sampling differs from interval mean by b * dt_macro / 2 = 1.5
+        np.testing.assert_allclose(got_end - got_avg, 0.5 * b * dt_macro, atol=tol, rtol=tol)
+
+    # Non-dividing / unequal substep durations are explicitly rejected
+    bad_node = _make_linear_rate_node("bad", 0.3)
+    with pytest.raises(ValueError, match="does not divide dt_macro_ms"):
+        simulate_coupled_system([bad_node], [], {}, {}, n_macro, dt_macro, coupling_order=coupling_order)
+
+
+def test_phi2_dtype_sweep_and_grad():
+    """Verify phi2(z) against high-precision Decimal series in float32/float64 and grad through threshold."""
+    from decimal import Decimal, getcontext
+
+    getcontext().prec = 60
+
+    def _phi2_ref(z_val: float) -> float:
+        z_d = Decimal(str(z_val))
+        if z_d == 0:
+            return 0.5
+        total = Decimal("0.5")
+        term = Decimal("0.5")
+        for k in range(1, 300):
+            term = term * z_d / Decimal(k + 2)
+            total += term
+            if abs(term) < Decimal("1e-55"):
+                break
+        return float(total)
+
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    mags = np.logspace(-7, math.log10(5.0), 61)
+    zs = np.concatenate([-mags[::-1], [0.0], mags]).astype(np.float64 if jax.config.jax_enable_x64 else np.float32)
+    got = np.asarray(phi2(jnp.asarray(zs, dtype=fdtype)), dtype=np.float64)
+    refs = np.array([_phi2_ref(float(zv)) for zv in zs], dtype=np.float64)
+    max_rel = float(np.max(np.abs(got - refs) / np.abs(refs)))
+    tol = 1e-13 if jax.config.jax_enable_x64 else 2e-6
+    assert max_rel < tol, f"phi2 max_rel={max_rel:.3e} >= tol={tol:.1e}"
+
+    g0 = float(jax.grad(phi2)(jnp.asarray(0.0, dtype=fdtype)))
+    assert abs(g0 - (1.0 / 6.0)) < (1e-10 if jax.config.jax_enable_x64 else 1e-5)
+    tau = 1e-2 if jax.config.jax_enable_x64 else 2e-1
+    for z_probe in (-tau * 1.01, -tau * 0.99, tau * 0.99, tau * 1.01):
+        gp = float(jax.grad(phi2)(jnp.asarray(z_probe, dtype=fdtype)))
+        assert math.isfinite(gp), f"non-finite grad at z={z_probe}: {gp}"
 
 
 @pytest.mark.parametrize(

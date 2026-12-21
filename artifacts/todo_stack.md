@@ -34,7 +34,6 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
 - task-post0515-active-dendrites [A then H] Design and qualify active dendritic mechanisms ($Ca^{2+}$ plateau spikes and bAPs) preserving `AdEx2Comp` Phase B invariants. Closes when: preregistered analytical/AD/conservation tests pass and Phase C hold is lifted/scoped. Blocked by: Phase C hold.
-- task-fisher-flagship-rewire [A] Optional: make `scripts/replications/flagship_closed_loop.py` compute its Jacobian/Fisher/condition numbers through `jaxfne.analysis.fisher_design` (qualified on CPU and vlix GPU, `4357b841`). Closes when: `tests/test_flagship_closed_loop.py` (slow) passes with identical `identifiability` numbers. Blocked by: none.
 
 ### Post-0.5.15 Pure-JAX Performance Optimizations (non-blocking for v0.5.15)
 
