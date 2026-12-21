@@ -43,8 +43,8 @@ def expm_2x2_step(
 
     Handles distinct real (``D > 0``), repeated (``D ~ 0``), and complex-conjugate
     (``D < 0``) eigenvalues of ``A`` via ``e^{A dt} = e^{m} [cosh(s) I + (sinh(s)/s) (A dt - m I)]``.
-    Uses a 3x3 augmented matrix exponential only when computing the particular integral
-    for near-singular ``A`` (otherwise exact ``A^{-1} (e^{A dt} - I) b``).
+    Uses exact ``A^{-1} (e^{A dt} - I) b`` when ``|det(A) dt^2| >= 1e-10``,
+    falling back to a 3rd-order Taylor polynomial for small near-singular ``A dt``.
     """
     dtype = jnp.result_type(x1, x2, a11, a12, a21, a22, b1, b2, jnp.float32)
     dt_j = jnp.asarray(dt, dtype=dtype)

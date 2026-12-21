@@ -3665,7 +3665,7 @@ def poisson_bg_conductance_step(
         small_psi = jnp.abs(x) < jnp.asarray(1e-2, dtype=dtype)
         safe_x_psi = jnp.where(small_psi, jnp.ones_like(x), x)
         psi_exact = (-jnp.expm1(-2.0 * safe_x_psi)) / (2.0 * safe_x_psi) - phi * phi
-        psi_taylor = (x * x) / 12.0 - (x * x * x) / 12.0 + (19.0 * (x ** 4)) / 360.0
+        psi_taylor = (x * x) / 12.0 - (x * x * x) / 12.0 + (17.0 * (x ** 4)) / 360.0
         psi = jnp.maximum(jnp.where(small_psi, psi_taylor, psi_exact), jnp.asarray(0.0, dtype=dtype))
         g_next = g0 * decay + w * (k * phi + jnp.sqrt(k * psi) * xi)
     else:
