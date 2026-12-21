@@ -252,13 +252,12 @@ def simulate_coupled_system(
                 next_prev_obs[n.name] = obs_full
                 combined_obs: dict[str, jax.Array] = {}
                 half_obs = obs_first[n.name]
-                n_sub = substeps[n.name]
                 for k, val_full in obs_full.items():
                     red = n.output_reducers.get(k, "mean")
                     if red == "sum":
                         # Conserve extensive quantities across both half-steps
                         combined_obs[k] = half_obs[k] + val_full
-                    elif red == "mean" and n_sub > 1:
+                    elif red == "mean":
                         combined_obs[k] = 0.5 * (half_obs[k] + val_full)
                     else:
                         combined_obs[k] = val_full

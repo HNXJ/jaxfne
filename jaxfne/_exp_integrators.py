@@ -29,16 +29,25 @@ def phi1(z: jax.Array) -> jax.Array:
 
 
 def phi2(z: jax.Array) -> jax.Array:
-    """Compute ``phi_2(z) = (exp(z) - 1 - z) / z^2`` smoothly through ``z = 0``."""
+    """Compute ``phi_2(z) = (exp(z) - 1 - z) / z^2`` smoothly through ``z = 0``.
+
+    Uses a 5-term Horner Taylor expansion with empirically swept dtype-specific
+    switching thresholds (vs 60-digit Decimal reference on ``|z| in [1e-8, 10]``):
+    - ``float64``: ``tau = 1e-2`` (worst-case ``rel_err = 2.24e-14`` at ``z = 8.91e-3``)
+    - ``float32``: ``tau = 2e-1`` (worst-case ``rel_err = 2.83e-7`` at ``z = -3.16e-1``)
+    """
     z_arr = jnp.asarray(z)
     dtype = z_arr.dtype if jnp.issubdtype(z_arr.dtype, jnp.floating) else (
         jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
     )
     z_arr = z_arr.astype(dtype)
-    small = jnp.abs(z_arr) < jnp.asarray(1e-3, dtype=dtype)
+    tau = jnp.asarray(1e-2 if dtype == jnp.float64 else 2e-1, dtype=dtype)
+    small = jnp.abs(z_arr) < tau
     safe_z = jnp.where(small, jnp.ones_like(z_arr), z_arr)
     exact = (jnp.expm1(safe_z) - safe_z) / (safe_z * safe_z)
-    taylor = 0.5 + z_arr / 6.0 + (z_arr * z_arr) / 24.0 + (z_arr * z_arr * z_arr) / 120.0
+    taylor = 0.5 + z_arr * (
+        (1.0 / 6.0) + z_arr * ((1.0 / 24.0) + z_arr * ((1.0 / 120.0) + z_arr * (1.0 / 720.0)))
+    )
     return jnp.where(small, taylor, exact)
 
 

@@ -37,6 +37,7 @@ import jaxfne  # noqa: E402
 
 assert "site-packages" not in jaxfne.__file__, "P-025: jaxfne must import from repo root"
 
+from jaxfne.analysis.fisher_design import fisher_report, protocol_gain  # noqa: E402
 from jaxfne.emitters_adex2comp import (  # noqa: E402
     make_adex2comp_explicit_params,
     simulate_adex2comp_hdp_registered,
@@ -324,25 +325,31 @@ def run_flagship_experiment(out_json: Path | None = DEFAULT_OUT_JSON) -> dict[st
         ad_fd_rel_err = np.abs(g_ad - g_fd) / np.maximum(np.abs(g_fd), 1e-12)
 
         # 3. Noise-whitened Jacobian & Fisher information identifiability analysis
-        J_base = np.asarray(jax.jacfwd(obs_base)(jnp.asarray(eta_true))) / sigma_eps
-        J_pert = np.asarray(jax.jacfwd(obs_pert)(jnp.asarray(eta_true))) / sigma_eps
-        J_multi = np.vstack([J_base, J_pert])
+        rep_base = fisher_report([obs_base], eta_true, noise_sigma=sigma_eps)
+        rep_multi = fisher_report([obs_base, obs_pert], eta_true, noise_sigma=sigma_eps)
+        gain_multi = protocol_gain(rep_base, rep_multi)
 
-        _, sv_base, vh_base = np.linalg.svd(J_base, full_matrices=False)
-        _, sv_multi, _ = np.linalg.svd(J_multi, full_matrices=False)
+        _, _, vh_base = np.linalg.svd(rep_base.jacobian, full_matrices=False)
+        sv_base = rep_base.singular_values
+        sv_multi = rep_multi.singular_values
 
         # Pure feedforward (alpha=0) single-condition Jacobian for exact (s, sigma) null mode
         eta_ff = eta_true.copy()
         eta_ff[4] = np.log(1e-12)
-        J_base_ff = np.asarray(jax.jacfwd(obs_base)(jnp.asarray(eta_ff)))[:, :4] / sigma_eps
-        _, sv_ff, vh_ff = np.linalg.svd(J_base_ff, full_matrices=False)
+        rep_ff = fisher_report(
+            [lambda e4: obs_base(jnp.concatenate([e4, jnp.array([eta_ff[4]], dtype=e4.dtype)]))],
+            eta_ff[:4],
+            noise_sigma=sigma_eps,
+        )
+        sv_ff = rep_ff.singular_values
+        _, _, vh_ff = np.linalg.svd(rep_ff.jacobian, full_matrices=False)
         e_scale_5 = np.array([1.0, 1.0, 0.0, 0.0, 0.0]) / np.sqrt(2.0)
         e_scale_4 = np.array([1.0, 1.0, 0.0, 0.0]) / np.sqrt(2.0)
         null_align_base = float(np.abs(np.dot(vh_base[-1], e_scale_5)))
         null_align_ff = float(np.abs(np.dot(vh_ff[-1], e_scale_4)))
 
-        cond_base = float(sv_base[0] / max(sv_base[-1], 1e-15))
-        cond_multi = float(sv_multi[0] / max(sv_multi[-1], 1e-15))
+        cond_base = float(rep_base.condition)
+        cond_multi = float(rep_multi.condition)
 
         # 4. Inverse recovery from noisy LFP alone (4 models)
         y_base_obs_j = jnp.asarray(y_base_obs)
@@ -454,7 +461,7 @@ def run_flagship_experiment(out_json: Path | None = DEFAULT_OUT_JSON) -> dict[st
                 "sv_feedforward_single": sv_ff.tolist(),
                 "cond_single": cond_base,
                 "cond_multi": cond_multi,
-                "sv_min_gain": float(sv_multi[-1] / max(sv_base[-1], 1e-15)),
+                "sv_min_gain": float(gain_multi["sv_min_gain"]),
                 "null_align_single_scale": null_align_base,
                 "null_align_ff_scale": null_align_ff,
             },

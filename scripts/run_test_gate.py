@@ -1716,6 +1716,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--base applies to the impact gate only")
     if args.list_only and args.gate != "impact":
         parser.error("--list-only applies to the impact gate only")
+    if not args.list_only:
+        try:
+            _git_head = subprocess.check_output(
+                ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except Exception:
+            _git_head = "unknown"
+        print(f"[gate-provenance] root={ROOT} git_head={_git_head} python={sys.executable}", flush=True)
     if args.gate == "wheel-smoke":
         gate_wheel_smoke(venv_python=args.venv_python, expected_version=args.expected_version)
     elif args.gate == "paper-lanes":
