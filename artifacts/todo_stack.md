@@ -1,13 +1,14 @@
 # todo stack
 
-Ordered by release milestone (`0.5.11` through `0.5.17+`, temporally optimal: prerequisites above dependents, smallest ready items first). `→` is the next step, `⇒` a branch on the outcome.
+Ordered by release milestone (temporally optimal: prerequisites above dependents, smallest ready items first). `→` is the next step, `⇒` a branch on the outcome.
 `[A]` agent, `[H]` Hamm. Each item names the command that closes it. A `∥` item runs beside the path in its own
 lane (at most 3 lanes, one writer per file set, clones at `/home/hamm/.cache/claude-tmp/_wt/<lane>`).
 Done items are deleted; history is in git.
 
 Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-B8:
 `control/harness/evidence_and_workflow_rules.md`; paper goal G-0: `programme/design/plans/arxiv_paper_plan.md`;
-long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and
+release roadmap `0.5.18–0.5.25` (proposed 2026-12-20, awaiting Hamm's rulings): `programme/design/plans/roadmap_0.5.18-0.5.25.md`;
+earlier long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and
 archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
 
 ## Published 0.5.x Milestones (closed)
