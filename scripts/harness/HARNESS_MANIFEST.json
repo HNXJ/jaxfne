@@ -3,11 +3,11 @@
   "harness_version": "2.1.0",
   "task_schema_version": 1,
   "scope": "project",
-  "generated_at": "2026-12-20T20:37:13",
+  "generated_at": "2026-12-21T12:54:17",
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
-      "sha256": "247bee39e25bc8a6b8ec21a52b00bdbb583d2c9ba47ef7d5af728766d899efe6"
+      "sha256": "752782da74cb6f5eb5318e5a998c2d87e2790d4913d20990ace48c72079fb066"
     },
     "canonical_skills": {
       "jaxfne-audit": "53f245b9f8adb2d9f761f22d04cc0db72791b8790eb46f361473eb7b8bf16b82",
