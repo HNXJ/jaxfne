@@ -21,6 +21,9 @@ Executing any model.
 - A realization is compiled at the run's `dt_ms` (delay steps depend on it).
 - Nonzero delays need the edge_list backend; the dense backend rejects them.
 - Chunked runs pass the full returned state (including `delay_state`) as `continuation`.
+- **Numerics & precision:** Pass `dtype` explicitly and assert realized `sig.V_m.dtype`. On GPU, `float32` matmul defaults to TF32 (`~1e-1` error vs `float64`); JaxFNE guards its internal contractions, so set `JAX_DEFAULT_MATMUL_PRECISION=highest` for precision-sensitive user-side contractions.
+- **Pre-simulation `dt` & drive checks:** Verify (i) ZOH vs per-step tonic drive (`zoh_lif_drive_step`, `phi_step_avg`), (ii) Poisson scaling (`p = lambda * dt` and impulse vs current units), (iii) exact fan-out accounting (`count_outgoing_synaptic_events`), and (iv) refractory discretization (`round(Tref_ms / dt_ms)` steps). Route emitter stiffness/integrators to `jaxfne-model`.
+- **Multirate `simulate_coupled_system` contract:** Each node's `dt` must divide `dt_macro`; slow inputs are held constant across substeps; default reducer is `mean` (use `sum` for extensive quantities such as spike counts); zero-delay cycles are refused; delay buffers start at zero; unit checks compare strings.
 
 ## STEPS
 1. `run = jaxfne.agent.simulate(obj, duration_ms=..., dt_ms=..., seed=...)`.

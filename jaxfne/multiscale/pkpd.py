@@ -308,7 +308,14 @@ def make_pkpd_node(
         for target_name, spec in pd_targets.items():
             ec50 = node_params[spec["ec50_key"]] if "ec50_key" in spec else spec["ec50"]
             gain = node_params[spec["gain_key"]] if "gain_key" in spec else spec["gain"]
-            occ = hill_occupancy(c_e, ec50, spec.get("hill_n", 1.0), spec.get("e_max", 1.0))
+            occ = hill_occupancy(
+                c_e,
+                ec50,
+                spec.get("hill_n", 1.0),
+                spec.get("e_max", 1.0),
+                grad_mode=spec.get("grad_mode", "exact"),
+                c_eps=spec.get("c_eps", 0.0),
+            )
             obs[f"{target_name}_occ"] = occ
             obs[target_name] = allosteric_modulation(
                 spec["base"], occ, gain, mode=spec.get("mode", "multiplicative")
