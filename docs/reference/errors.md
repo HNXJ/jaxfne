@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2989 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2991 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -412,6 +412,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `param_overrides[{...}][{...}]={...} is not realized: it takes a finite real number` |
 | `ValueError` | `param_overrides[{...}] is not realized: it matches no neuron of the built population` |
 | `ValueError` | `scan connection {...}={...} is unmapped: resolution 'event_scan' compiles no edges, so declaring {..` |
+| `ValueError` | `local_inhibition resolution 'event_scan' replays a net of 'simple' and 'complex' cells, but the tens` |
 | `ValueError` | `lif route has no free Izhikevich bridge name for {...} (types in use: {...}); the bridge samples the` |
 | `ValueError` | `lif route inherits a non-finite drive from the bridge` |
 | `ValueError` | `local_inhibition declares distinct specs {...}; the lif route executes one grouped cap per step — de` |
@@ -2403,6 +2404,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `PseudoGenome mechanism_tau_ms[{...}] must be finite and > 0; got {...}` |
 | `ValueError` | `PseudoGenome.name must be non-empty` |
 | `ValueError` | `PseudoGenome must declare at least one area` |
+| `ValueError` | `weight_reference_n must be in [1e-60, 1e60]; got {...}` |
 | `ValueError` | `duplicate area name {...}` |
 | `ValueError` | `area {...} must declare at least one layer` |
 | `ValueError` | `duplicate layer name {...} in area {...}` |
