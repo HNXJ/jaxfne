@@ -251,6 +251,7 @@ def test_substep_events_refusal_checks_every_cell_against_every_step():
         ([0.05, 0.05], 0.1),  # the margin is relative to dt_ms, not dt_ms squared
         ([0.3, 0.3], jnp.array([1.0, 1.0])),  # a per-cell step array
         ([2.0, 0.3], jnp.array([1.0, 1.0])),
+        ([1.0, 1.0], jnp.array([1.0, 2.0])),  # short only against the step of the second cell
     ]
     for tref, dt_ms in refused:
         with pytest.raises(ValueError, match=r"substep_events.*Tref_ms"):
