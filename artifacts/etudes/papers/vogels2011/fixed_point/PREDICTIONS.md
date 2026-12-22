@@ -44,3 +44,12 @@ Revised expectation: excess rises with N at fixed in-degree as the shared-input 
 The per-second E rate wanders by 0.3 to 0.5 Hz at N = 1000, so the tolerances of 0.15 Hz in prediction c cannot be resolved by one run; c is judged against a block bootstrap standard error over the window, and counts as "unchanged" when the difference is within 2 standard errors.
 Runs A (baseline), B (K_I 160, w0 = 2.64/4), C (eta / 4), D (dt 0.05 ms) at N = 1000, seed 21, 150 s, last 50 s, all start from w0 near the equilibrium weight 2.64 nS to shorten the transient.
 Predictions stand: B excess = 0.25 x A (0.15 to 0.40); C and D within 2 standard errors of A.
+
+## Amendment 2 (2026-12-22, after A, B, C and the 10 000-cell run were read; D still running)
+
+Read before this amendment: n500, n1000, n2000, n10000, A1000, B1000, C1000 analyses and progress logs. D1000 not read.
+- B1000 (K_I 160 at N 1000, shared inhibition fraction 0.8): the E rate jumps between 0.05 and 3 Hz (population volleys) and connected and unconnected pairs carry the same covariance. It changes shared input, not single-synapse strength. Prediction b2 is untested, not refuted.
+- C1000 (eta / 4): not settled (4 times slower learning needs about 4 times the transient). The eta part of prediction c is not resolved by C.
+- Clean b2 test: K_I raised with the shared fraction K_I / N_I held at 0.2. Runs E2000 (N 2000, K_I 40, N_I 400, w0 2.5 nS) and F2000 (N 2000, K_I 80, p_IE 0.2, w0 1.25 nS), seed 22, 150 s, last 50 s.
+- Prediction b2' (primary statistic, independent of stationarity): `excess_from_connected_pairs_hz` (F) / (E) = 0.5, accepted range 0.35 to 0.7. Secondary: measured E rate excess ratio 0.5 over the same range, judged only if both runs pass the stationarity check (second minus first half of the window < 0.15 Hz in magnitude and w slope < 0.0005 nS/s).
+- Stationarity check added to every analysis (first against second half of the window, per-cell rate correlation between halves, weight slope, measured rate minus the identity).

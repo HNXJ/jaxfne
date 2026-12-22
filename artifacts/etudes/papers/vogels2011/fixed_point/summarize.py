@@ -33,6 +33,12 @@ def main(items):
         print("%-8s %5d %6.3f %6.3f %6.2f | %7.3f %7.3f %7.3f | %6.3f %6.3f" % (
             lab, d["n_e"], d["e_rate_mean_hz"], se, d["e_rate_median_hz"], c, u, c - u,
             d["pred_rate_connected_cellmean_hz"], d["w_final_mean_nS"]))
+        s = d.get("stationarity")
+        if s:
+            print("         stationarity: 2nd-1st half %+.3f Hz | cell-rate corr halves %.2f | w slope %s nS/s | measured-identity %+.3f Hz" % (
+                s["half_difference_hz"], s["cell_rate_corr_halves"],
+                "n/a" if s["w_mean_slope_nS_per_s"] is None else "%+.5f" % s["w_mean_slope_nS_per_s"],
+                s["measured_minus_identity_hz"]))
 
 
 if __name__ == "__main__":

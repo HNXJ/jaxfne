@@ -153,6 +153,20 @@ def main(run_dir, out_json, seed=20):
     allpos = cell_min_w > 1e-9
     res["frac_cells_with_any_zero_weight"] = float(1.0 - allpos.mean())
     res["e_rate_mean_cells_all_weights_positive_hz"] = float(r_e[allpos].mean()) if allpos.any() else None
+    # stationarity check (the covariance identity holds only at stationarity)
+    h = steps // 2
+    r1 = sp[:h][:, e_idx].sum(0) / (h * dt * 1e-3)
+    r2 = sp[h:2 * h][:, e_idx].sum(0) / (h * dt * 1e-3)
+    seg_n = max(1, int(round(float(meta.get("window", T)) / float(meta.get("segment", 5.0)))))
+    wseg = np.asarray(meta["w_ie_mean_per_seg"][-seg_n:], float)
+    wslope = float(np.polyfit(np.arange(wseg.size) * float(meta.get("segment", 5.0)), wseg, 1)[0]) if wseg.size > 2 else None
+    res["stationarity"] = {
+        "e_rate_first_half_hz": float(r1.mean()), "e_rate_second_half_hz": float(r2.mean()),
+        "half_difference_hz": float(r2.mean() - r1.mean()),
+        "cell_rate_corr_halves": float(np.corrcoef(r1, r2)[0, 1]),
+        "w_mean_slope_nS_per_s": wslope,
+        "measured_minus_identity_hz": float(r_e.mean() - np.nanmean(cell_pred)),
+    }
     Path(out_json).write_text(json.dumps(res, indent=1))
     for k, v in res.items():
         print(k, v)
