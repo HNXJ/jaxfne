@@ -45,7 +45,7 @@ the rules those releases were held to and are historical context for readers.
 - `simulate_adex_hdp_registered` returns `state["step"]` as a 0-D `jnp.int32` array instead of a Python `int`, so the call traces under `jax.jit`. It accepts that array, a Python `int` or a NumPy integer as `state["step"]` on input. Code that uses the returned step as a dictionary key needs `int(state["step"])`.
 - `export_report(..., figures=...)` stops emitting the `DeprecationWarning` of the deprecated `save_figure` for each figure. It writes the same `figures/<name>.png` files as before; a test or script that expected the warning now sees none.
 - The `jnwb` extra requires `jnwb>=0.3.4` (it was `>=0.2.19`) on Python 3.12 and later. An older `jnwb` in the same environment conflicts with `pip install "jaxfne[jnwb]"`.
-- The recompilation guard counts compiles per Model on the routes that compile per Model. A key compiled twice by one Model still alerts. A key that another Model already compiled with the same shapes and settings gives a `UserWarning` and never an exception. Shared routes and shape alerts stay process-wide.
+- The recompilation guard counts compiles per Model on the routes that compile per Model. A key compiled twice by one Model still alerts. A key that another Model already compiled with the same shapes and settings gives a `UserWarning`, also where the guard is set to raise. Shared routes and shape alerts stay process-wide.
 - With `optax` absent, `Model.tune` and `tune_handles` name that as the reason, in the warning `optax_not_installed_gradient_loop_not_run`.
 
 ### Fixed
