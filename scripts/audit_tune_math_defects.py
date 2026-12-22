@@ -26,6 +26,8 @@ import jaxfne as jtfne  # noqa: E402
 from jaxfne._model_evaluate import _evaluate_soft_rate_targets  # noqa: E402
 from jaxfne.optim.core import _run_agsdr_optimization_loop  # noqa: E402
 
+assert "site-packages" not in jtfne.__file__, ("P-025: jaxfne resolved outside repo", jtfne.__file__)
+
 
 def audit_soft_rate() -> dict[str, Any]:
     duration_ms = 50.0
