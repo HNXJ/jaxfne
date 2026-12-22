@@ -736,7 +736,8 @@ def test_fixed_arrays_are_checked_inside_jit_as_outside(form, name):
         return s * simulate_adex(params, **kw, source_feedback=feedback)["V_mV"]
 
     np.testing.assert_allclose(
-        np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)), rtol=1e-6)
+        np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)),
+        rtol=0 if jax.default_backend() == "cpu" else 1e-6)
     with pytest.raises(ValueError, match=f"{name}.*finite"):
         run(bad, 1.0)
     with pytest.raises(ValueError, match=f"{name}.*finite"):
