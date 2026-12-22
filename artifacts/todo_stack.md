@@ -40,6 +40,9 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
   `stream` built from its two endpoints (area, layer, cell type), its mechanism and a counter among rules that share them. The
   compiler keys a labelled rule by the construct seed and a hash of the label, never by its place. Absent: every hash,
   phenotype and edge stays as it is.
+  Amended after review of `6b5cd440`, before the held-out run: the label also names the declaring list and counts within
+  it, because an appended explicit link redrew a derived one; `merge_neuronal_tensors` suffixes a label an earlier input
+  used, because two labelled tensors could not be merged and built. The criteria are unchanged.
   Pass criteria, fixed before the code:
   (1) on `izhikevich`, `rate`, `lif` and `adex`, appending an area that has rules of its own and sends nothing back leaves every
   edge among the original areas identical (pairs, delays, and weights with `weight_reference_n` at `N1 = 4 N0`), links included;

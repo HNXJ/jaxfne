@@ -283,9 +283,10 @@ def _compile_connection_rules(
             )
         if rule.get("stream") is not None:
             raise ValueError(
-                f"connection rule {rule.get('name')!r} declares stream={rule['stream']!r} but no "
-                "resolvable mechanism; the sign-only fallback draws from the rule's seed and "
-                "would ignore it — declare a resolvable mechanism= or drop stream"
+                f"connection rule {rule.get('name')!r} declares stream={rule['stream']!r}; drop "
+                "stream. This sign-only compiler, which also serves connect(), draws from the "
+                "rule's seed and would ignore it; a Configuration rule is keyed by stream only "
+                "with a resolvable mechanism="
             )
         if (
             rule.get("weight_std") is not None

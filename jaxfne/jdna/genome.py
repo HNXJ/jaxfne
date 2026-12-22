@@ -167,8 +167,9 @@ class PseudoGenome:
     weight_reference_n: Optional[float] = None
     # What fixes the random draws of a connection (None = undeclared = its place
     # in the rule list, so appending an area with rules of its own redraws the
-    # links between areas). "endpoints" keys them by the two ends (area, layer,
-    # cell type), the mechanism and a counter among rules that share those.
+    # links between areas). "endpoints" keys them by the declaring list, the two
+    # ends (area, layer, cell type), the mechanism and a counter among rules of
+    # that list that share those.
     connection_streams: Optional[str] = None
 
 
@@ -976,8 +977,9 @@ def develop(
     count, which cancels the ``1 / sqrt(N)`` applied at construction.
 
     With ``connection_streams = "endpoints"`` declared, each connection gets a
-    ``stream`` label naming its ends, mechanism and occurrence, so its edges
-    no longer depend on which other rules the genome has.
+    ``stream`` label naming its declaring list, ends, mechanism and occurrence
+    in that list, so its random draws no longer depend on the rules of other
+    lists, or on rules with other ends or mechanisms.
 
     A declared ``emitter`` (with ``emitter_params``) and the layer ``drive``
     become the matching ``NeuronType`` fields, so ``construct`` needs a
@@ -1106,7 +1108,7 @@ def develop(
                 probability=c.probability,
                 sampling=c.sampling,
                 in_degree=c.in_degree,
-                stream=_stream(area.name, c.source_layer, c.source_neuron_type,
+                stream=_stream("inter_connections", area.name, c.source_layer, c.source_neuron_type,
                                area.name, c.target_layer, c.target_neuron_type, c.mechanism),
             )
             for c in area.inter_connections
@@ -1144,7 +1146,8 @@ def develop(
                 sampling=raw.get("sampling"),
                 in_degree=raw.get("in_degree"),
                 plastic=PlasticParams(w_mech=gain * float(raw.get("w_mech", 1.0))),
-                stream=_stream(*ends.values(), mechanism),
+                stream=_stream("area_connection_rules" if "rule_index" in raw else "area_connections",
+                               *ends.values(), mechanism),
             )
         )
         if "rule_index" in raw:

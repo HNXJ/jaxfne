@@ -1810,6 +1810,9 @@ def merge_neuronal_tensors(
     placed via its ``Pose3D``. Area name collisions across inputs are resolved
     by suffixing (``"V1"`` -> ``"V1_1"``); any ``AreaConnection`` inside a given
     input tensor has its ``source_area``/``target_area`` renamed to match.
+    A connection's ``stream`` label that an earlier input already used is
+    suffixed the same way, so that copy draws its own pairs; a label repeated
+    within one input stays repeated and is refused at construction.
 
     Parameters
     ----------
@@ -1850,9 +1853,21 @@ def merge_neuronal_tensors(
     merged_areas: list[Area] = []
     merged_connections: list[AreaConnection] = []
     seen_names: set[str] = set()
+    seen_streams: set[str] = set()
     pose_idx = 0
     for tensor in tensors:
         rename_map: dict[str, str] = {}
+        streams = {
+            c.stream
+            for conns in (*(a.inter_connections for a in tensor.areas), tensor.area_connections)
+            for c in conns if c.stream is not None}
+        stream_map: dict[str, str] = {}
+        for stream in sorted(streams & seen_streams):
+            suffix = 1
+            while f"{stream}_{suffix}" in seen_streams | streams:
+                suffix += 1
+            stream_map[stream] = f"{stream}_{suffix}"
+        seen_streams |= {stream_map.get(s, s) for s in streams}
         for area in tensor.areas:
             new_name = area.name
             suffix = 1
@@ -1877,7 +1892,15 @@ def merge_neuronal_tensors(
                     inter_connections=_UNSPECIFIED_CONNECTIONS,
                 )
             else:
-                merged = replace(area, name=new_name, pose=pose)
+                merged = replace(
+                    area,
+                    name=new_name,
+                    pose=pose,
+                    inter_connections=[
+                        replace(c, stream=stream_map[c.stream]) if c.stream in stream_map else c
+                        for c in area.inter_connections
+                    ],
+                )
             object.__setattr__(merged, "_pose_specified", pose_specified)
             merged_areas.append(merged)
         for ac in tensor.area_connections:
@@ -1886,6 +1909,7 @@ def merge_neuronal_tensors(
                     ac,
                     source_area=rename_map.get(ac.source_area, ac.source_area),
                     target_area=rename_map.get(ac.target_area, ac.target_area),
+                    stream=stream_map.get(ac.stream, ac.stream),
                 )
             )
     merged_mode: ConnectivityMode = (

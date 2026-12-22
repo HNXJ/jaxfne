@@ -243,7 +243,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} selector declares both {...} and {...}; declare one` |
 | `ValueError` | `connection rule {...} declares delay_ms but no dt_ms is known at construction; a delay cannot be rea` |
 | `ValueError` | `connection rule {...} sampling must be 'density' or 'bernoulli'; got {...}` |
-| `ValueError` | `connection rule {...} declares stream={...} but no resolvable mechanism; the sign-only fallback draw` |
+| `ValueError` | `connection rule {...} declares stream={...}; drop stream. This sign-only compiler, which also serves` |
 | `ValueError` | `connection rule {...} declares a per-edge spread (weight_std={...}, delay_std_ms={...}, weight_range` |
 | `ValueError` | `connection rule(s) {...} declare delay_ms but no dt_ms is known at construction; a delay cannot be r` |
 | `ValueError` | `connect() requires at least two models` |

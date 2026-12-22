@@ -260,8 +260,10 @@ class InterConnection:
   keeps zero-step self edges.
 - `stream`: Random-stream label (`None` = undeclared = the connection draws by
   its place in the rule list). When declared, its random draws depend on the
-  construct seed and this label only, so adding or reordering other connections
-  leaves its edges unchanged. A label used by two connections of one tensor is
+  construct seed and this label only. Adding or reordering other connections then
+  keeps its pairs and delays while its population sizes are unchanged. Weights
+  still scale with the network size unless the genome that built the tensor
+  declares `weight_reference_n`. A label used by two connections of one tensor is
   refused, since both would draw the same pairs.
 
 ---
@@ -539,6 +541,10 @@ area list (N areas across M inputs become one `NeuronalTensor`).
 
 **Area name collision:** a later duplicate area name is suffixed
 (`"V1"` → `"V1_1"`); `AreaConnection` references in that tensor are rewritten to match.
+
+**Stream label collision:** a `stream` that an earlier input already used is
+suffixed the same way, so the later copy draws its own pairs. A label repeated
+within one input is kept and refused at construction.
 
 > **Cross-tensor `AreaConnection`s are NOT inferred.** Only connections
 > declared explicitly on the result link areas from different inputs.

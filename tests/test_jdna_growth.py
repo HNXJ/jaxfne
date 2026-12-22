@@ -28,7 +28,12 @@ from jaxfne.jdna import (
     pseudogenome_from_dict,
     save_pseudogenome,
 )
-from jaxfne.neuronal_tensor import load_neuronal_tensor, save_neuronal_tensor
+from jaxfne.neuronal_tensor import (
+    PlasticParams,
+    load_neuronal_tensor,
+    merge_neuronal_tensors,
+    save_neuronal_tensor,
+)
 
 ROUTES = ("izhikevich", "rate", "lif", "adex")
 N0 = 40
@@ -254,21 +259,26 @@ def test_endpoint_streams_are_independent_of_each_other():
             assert abs(len(sets[x] & sets[y]) - mean) < 5 * math.sqrt(var)
 
 
-def test_endpoint_streams_name_both_ends_the_mechanism_and_a_counter(tmp_path):
+def _derived(**extra):
+    """A distance rule linking the E cells of A and B both ways, at 5 ms."""
+    return {"kind": "exponential_distance", "positions": {"A": 0.0, "B": 1.0}, "p_max": 0.5, "decay": 1.0,
+            "traversal_ms": 5.0, "source": {"layer": "L", "neuron_type": "E"},
+            "targets": [{"layer": "L", "neuron_type": "E"}], "mechanism": "AMPA", **extra}
+
+
+def test_endpoint_streams_name_the_list_both_ends_the_mechanism_and_a_counter(tmp_path):
     a = _area("A", 20)
     a["inter_connections"].append(copy.deepcopy(a["inter_connections"][0]))
-    rule = {"kind": "exponential_distance", "positions": {"A": 0.0, "B": 1.0}, "p_max": 0.5, "decay": 1.0,
-            "traversal_ms": 5.0, "source": {"layer": "L", "neuron_type": "E"},
-            "targets": [{"layer": "L", "neuron_type": "E"}], "mechanism": "AMPA"}
-    raw = _raw(a, _area("B", 30), area_connections=[_link("A", "B")], area_connection_rules=[rule])
+    raw = _raw(a, _area("B", 30), area_connections=[_link("A", "B")], area_connection_rules=[_derived()])
     bare, keyed = (pseudogenome_from_dict(r) for r in (raw, {**raw, **ENDPOINTS}))
     tensor = develop(keyed)
+    inter, link, rule = "inter_connections", "area_connections", "area_connection_rules"
     assert [json.loads(c.stream) for c in tensor.areas[0].inter_connections] == [
-        ["A", "L", "E", "A", "L", "PV", "AMPA", 0], ["A", "L", "PV", "A", "L", "E", "GABA_A", 0],
-        ["A", "L", "E", "A", "L", "PV", "AMPA", 1]]
+        [inter, "A", "L", "E", "A", "L", "PV", "AMPA", 0], [inter, "A", "L", "PV", "A", "L", "E", "GABA_A", 0],
+        [inter, "A", "L", "E", "A", "L", "PV", "AMPA", 1]]
     assert [json.loads(c.stream) for c in tensor.area_connections] == [
-        ["A", "L", "E", "B", "L", "E", "AMPA", 0], ["A", "L", "E", "B", "L", "E", "AMPA", 1],
-        ["B", "L", "E", "A", "L", "E", "AMPA", 0]]
+        [link, "A", "L", "E", "B", "L", "E", "AMPA", 0], [rule, "A", "L", "E", "B", "L", "E", "AMPA", 0],
+        [rule, "B", "L", "E", "A", "L", "E", "AMPA", 0]]
     # Saved only when declared, by the genome and by the tensor.
     assert bare.connection_streams is None and genome_rules_hash(bare) != genome_rules_hash(keyed)
     assert '"stream"' not in json.dumps(develop(bare).to_dict())
@@ -279,6 +289,81 @@ def test_endpoint_streams_name_both_ends_the_mechanism_and_a_counter(tmp_path):
     loaded = load_neuronal_tensor(path)
     assert phenotype_sha256(loaded) == phenotype_sha256(tensor)
     assert [c.stream for c in loaded.area_connections] == [c.stream for c in tensor.area_connections]
+
+
+def test_appending_an_explicit_link_keeps_the_pairs_of_a_derived_one():
+    """Same ends and mechanism; the delay tells the derived link (5 ms) from the explicit one (3 ms)."""
+    pairs = []
+    for links in ([], [_link("A", "B", delay_ms=3.0, w_mech=4.0)]):
+        raw = _raw(_area("A", N0), _area("B", N0), area_connections=links,
+                   area_connection_rules=[_derived()], **ENDPOINTS)
+        pre, post, _, delay = _edges(_model(raw, "adex"), ("A", "B"))
+        keep = (pre < N0) & (post >= N0) & np.isclose(delay, 5.0)
+        pairs.append(set(zip(pre[keep].tolist(), post[keep].tolist())))
+    assert pairs[0] == pairs[1] and len(pairs[0]) > 100
+
+
+def _linked(**link):
+    raw = _raw(_area("A", 20), _area("B", 20), area_connections=[_link("A", "B", **link)])
+    return develop(pseudogenome_from_dict({**raw, **ENDPOINTS}))
+
+
+def _labels(tensor):
+    return [c.stream for a in tensor.areas for c in a.inter_connections] + [
+        c.stream for c in tensor.area_connections]
+
+
+@pytest.mark.parametrize("route", ("lif", "adex"))
+def test_merging_two_labelled_tensors_suffixes_the_repeated_labels(route):
+    tensor = _linked()
+
+    def pairs(t):
+        model = J.construct(t, J.RuntimeConfiguration(seed=3, duration_ms=5.0, dt_ms=0.1, emitter=route))
+        pre, post, _, delay = _edges(model, [a.name for a in t.areas])
+        return set(zip(pre.tolist(), post.tolist(), delay.tolist()))
+
+    alone, both = pairs(tensor), pairs(merge_neuronal_tensors([tensor, tensor]))
+    first = {e for e in both if max(e[:2]) < 40}
+    second = {(a - 40, b - 40, d) for a, b, d in both if min(a, b) >= 40}
+    assert first == alone and len(alone) > 100 and len(first) + len(second) == len(both)
+    assert second and second != first
+
+
+def test_merge_renames_only_the_labels_of_earlier_tensors():
+    tensor = _linked()
+    names = _labels(tensor)
+    merged = _labels(merge_neuronal_tensors([tensor, tensor, tensor]))
+    assert sorted(merged) == sorted([*names, *(f"{n}_1" for n in names), *(f"{n}_2" for n in names)])
+    # A suffix never takes a label the same input already has.
+    link = tensor.area_connections[0]
+    own = dataclasses.replace(tensor, area_connections=[
+        dataclasses.replace(link, stream="s"), dataclasses.replace(link, stream="s_1"),
+        dataclasses.replace(link, stream=None)])
+    assert [c.stream for c in merge_neuronal_tensors([own, own]).area_connections] == [
+        "s", "s_1", None, "s_2", "s_1_1", None]
+    # One input that repeats a label is still refused.
+    twice = dataclasses.replace(tensor, area_connections=[
+        link, dataclasses.replace(link, target_neuron_type="PV")])
+    with pytest.raises(ValueError, match="stream.*already"):
+        J.construct(merge_neuronal_tensors([tensor, twice]),
+                    J.RuntimeConfiguration(seed=3, duration_ms=5.0, dt_ms=0.1, emitter="lif"))
+
+
+def test_weight_and_delay_spreads_follow_the_label():
+    tensor = _linked()
+    link = dataclasses.replace(tensor.area_connections[0], delay_std_ms=1.0,
+                               plastic=PlasticParams(w_mech=2.0, w_std=0.5))
+    links = [dataclasses.replace(link, stream="x"),
+             dataclasses.replace(link, target_neuron_type="PV", stream="y")]
+    drawn = []
+    for order in (links, links[::-1]):
+        model = J.construct(dataclasses.replace(tensor, area_connections=order),
+                            J.RuntimeConfiguration(seed=3, duration_ms=5.0, dt_ms=0.1, emitter="lif"))
+        pre, post, w, delay = _edges(model, ("A", "B"))
+        crossing = (pre < 20) & (post >= 20)
+        assert len(np.unique(w[crossing])) > 20 and len(np.unique(delay[crossing])) > 5
+        drawn.append(set(zip(*(x.tolist() for x in (pre, post, w, delay)))))
+    assert drawn[0] == drawn[1]
 
 
 @pytest.mark.parametrize("bad", ["position", "", 1, True, ["endpoints"]])
