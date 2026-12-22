@@ -64,13 +64,18 @@ def _peak_normalized(x: jax.Array, axes: tuple[int, ...]) -> jax.Array:
     The scale is a constant for differentiation: every quantity built from the result is
     homogeneous of degree 0 in ``x``, so no derivative is lost.
     """
+    return x / _peak_scale(x, axes)
+
+
+def _peak_scale(x: jax.Array, axes: tuple[int, ...]) -> jax.Array:
+    """The divisor of :func:`_peak_normalized`: the peak magnitude of ``x`` over ``axes`` rounded down to a power of two (1 for an all-zero slice)."""
     peak = jnp.max(jnp.abs(jax.lax.stop_gradient(x)), axis=axes, keepdims=True)
     # Clearing the mantissa bits is exact on every backend; ``jnp.ldexp`` is not (float64 on the GPU).
     info = jnp.finfo(peak.dtype)
     bits = jnp.maximum(peak, info.tiny).view(f"uint{info.bits}")
     power_of_two = (bits >> info.nmant << info.nmant).view(peak.dtype)
     scale = jnp.where(jnp.isfinite(peak), power_of_two, peak)
-    return x / jnp.where(peak == 0, jnp.ones_like(peak), scale)
+    return jnp.where(peak == 0, jnp.ones_like(peak), scale)
 
 
 def _safe_sqrt(x: jax.Array) -> jax.Array:
@@ -292,7 +297,11 @@ def cross_to_self_power_ratio(
         With ``n`` populations ``-1 <= M <= n - 1``: ``M = 0`` for one population, ``n - 1`` for ``n``
         identical ones, ``-1`` for two opposite ones, and the mean over independent random phases is 0.
         ``M`` is dimensionless and unchanged by a common scale of the field and by relabelling the
-        populations. Where ``P_self = 0`` the ratio is undefined and ``M`` is NaN (``P_cross`` is then
+        populations. It is computed from the field divided by its peak magnitude (as the neighbouring
+        functions do), so it stays valid for fields whose squares would leave the floating-point range,
+        such as volts of order 1e-25 in float32. ``P_self`` and ``P_cross`` are returned in the units of
+        the input (power = field squared); where that range is left they underflow to 0 or overflow to
+        ``inf`` in the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio is undefined and ``M`` is NaN (``P_cross`` is then
         0 as well); the gradient is finite wherever ``P_self > 0``.
 
     Raises
@@ -320,17 +329,21 @@ def cross_to_self_power_ratio(
 
     rdt = _real_dtype(phi)
     prec = jax.lax.Precision.HIGHEST
-    Phi_pop = jnp.sum(phi, axis=(2, 5))  # (K, P, C, F)
+    # Powers are built from the field divided by its peak (a power of two, so exact): |phi|^2 of a field in
+    # volts can leave the float range although the ratio is fine. The powers are rescaled at the end.
+    scale = _peak_scale(phi, tuple(range(6)))
+    Phi_pop = jnp.sum(phi / scale, axis=(2, 5))  # (K, P, C, F)
     G = _pair_power(Phi_pop, Phi_pop)  # (C, F, P, P): mean_k Re(Phi_q conj(Phi_p))
     eye = jnp.eye(G.shape[-1], dtype=G.dtype)
     P_self_cf = jnp.sum(G * eye, axis=(2, 3))
     P_cross_cf = jnp.sum(G * (1.0 - eye), axis=(2, 3))
     wl, wb = wl.astype(rdt), wb.astype(rdt)
-    P_self = jnp.einsum("lc,cf,bf->lb", wl, P_self_cf, wb, precision=prec)
-    P_cross = jnp.einsum("lc,cf,bf->lb", wl, P_cross_cf, wb, precision=prec)
-    undefined = P_self == 0
-    M = jnp.where(undefined, jnp.nan, P_cross / jnp.where(undefined, jnp.ones_like(P_self), P_self))
-    return {"M": M, "P_self": P_self, "P_cross": P_cross}
+    S_n = jnp.einsum("lc,cf,bf->lb", wl, P_self_cf, wb, precision=prec)
+    X_n = jnp.einsum("lc,cf,bf->lb", wl, P_cross_cf, wb, precision=prec)
+    undefined = S_n == 0
+    M = jnp.where(undefined, jnp.nan, X_n / jnp.where(undefined, jnp.ones_like(S_n), S_n))
+    scale = scale.reshape(())
+    return {"M": M, "P_self": S_n * scale * scale, "P_cross": X_n * scale * scale}
 
 
 def classify_pair_cancellation(

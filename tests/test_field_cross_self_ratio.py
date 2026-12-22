@@ -114,6 +114,31 @@ def test_scale_and_relabel_invariance_and_cell_move_control():
     assert np.max(np.abs(_m(moved) - ref)) > 1e-3
 
 
+def test_ratio_survives_float32_scales_whose_square_leaves_the_range():
+    rng = np.random.default_rng(7)
+    phi = _phi(rng, dtype=np.complex64)
+    ref = _m(phi)
+    for s in (1e-25, 1e25):  # |phi|^2 is 1e-50 or 1e50: underflow or overflow in float32 without normalizing
+        out = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(s), LAYERS, BANDS)
+        np.testing.assert_allclose(np.asarray(out["M"]), ref, rtol=1e-5)
+        assert np.all(np.isfinite(np.asarray(out["M"])))
+    # Out of range, the powers are the float32 value of the true power: 0 below it, inf above it.
+    low = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(1e-25), LAYERS, BANDS)
+    high = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(1e25), LAYERS, BANDS)
+    assert np.all(np.asarray(low["P_self"]) == 0.0) and np.all(np.asarray(low["P_cross"]) == 0.0)
+    assert np.all(np.isinf(np.asarray(high["P_self"])))
+
+
+def test_powers_are_in_the_callers_units():
+    rng = np.random.default_rng(8)
+    phi = _phi(rng, dtype=np.complex64)
+    base = cross_to_self_power_ratio(jnp.asarray(phi), LAYERS, BANDS)
+    for s in (1e-9, 1e9, 3.7):
+        out = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(s), LAYERS, BANDS)
+        for key in ("P_self", "P_cross"):
+            np.testing.assert_allclose(np.asarray(out[key]), np.asarray(base[key]) * s**2, rtol=1e-5)
+
+
 def test_independent_random_phases_average_zero_and_a_shared_phase_does_not():
     rng = np.random.default_rng(4)
     amp = rng.uniform(0.5, 2.0, size=(1, 3, 1, 1, 1, 1))
