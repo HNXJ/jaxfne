@@ -1018,7 +1018,11 @@ def memory_report(
     engaged (``w`` iff ``record_weight_trace``). ``"advice"`` names the
     dominant component and the cheapest flag/stride that shrinks it.
     Byte counts are host-side ``nbytes`` of the stacked arrays.
+
+    Describes models with an ``IzhikevichParams`` emitter; any other emitter raises a
+    ``ValueError`` that names it.
     """
+    from .emitters import IzhikevichParams
     from .hdp_rule import hdp_is_engaged
 
     rec = dict(recorder or {})
@@ -1037,6 +1041,11 @@ def memory_report(
         itemsize = 4
 
     emitter = model.params["emitter"]
+    if not isinstance(emitter, IzhikevichParams):
+        raise ValueError(
+            f"memory_report describes only models with an IzhikevichParams emitter; this model "
+            f"carries {type(emitter).__name__}"
+        )
     n_neurons = int(emitter.n_neurons)
     edges = model.params.get("edge_list")
     n_edges = int(edges.n_edges) if edges is not None else 0

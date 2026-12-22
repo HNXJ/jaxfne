@@ -10,6 +10,8 @@ import numpy as np
 import pytest
 
 import jaxfne as jtfne
+from jaxfne import neuronal_tensor as nt
+from jaxfne.pcl_topology import build_s1_scan_tensor
 from jaxfne._pipeline import (
     compile_step_fn,
     continuation_state_from_model,
@@ -99,6 +101,87 @@ def test_strided_delayed_registered_noisy_exact():
     for f, k in zip(full_out, kept):
         np.testing.assert_array_equal(np.asarray(k), np.asarray(f)[idx_np])
     _states_equal(end_state, full_state)
+
+
+def _hh_cfg():
+    return (
+        jtfne.configuration()
+        .network(n=4, cell_types={"E": 0.5, "Ig": 0.25, "Il": 0.25})
+        .emitter(family="hh")
+        .mechanisms(name="ampa", kind="receptor",
+                    params={"tau_ms": 2.0, "reversal_mV": 0.0, "tau_r_ms": 0.2,
+                            "slope_mV": 5.0, "v_th_mV": -20.0, "s0": 0.1})
+        .connections(name="e_all", source={"cell_type": "E"}, target={},
+                     probability=None, weight=2.5, mechanism="ampa", sign="excitatory")
+        .connectivity(edge_seed=0)
+    )
+
+
+def _adex2comp_cfg():
+    return (
+        jtfne.Configuration()
+        .network(name="V1", n=6, cell_types={"E": 0.5, "PV": 0.5})
+        .emitter(family="adex2comp", adex_decay="exp")
+        .cell_params({"cell_type": "E"}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+        .cell_params({"cell_type": "PV"}, {"alpha_soma": 1.0, "g_c_nS": 0.0})
+        .runtime(seed=0)
+    )
+
+
+def _rate_model():
+    types = [nt.NeuronType.make("E", fraction=0.5, emitter="rate"),
+             nt.NeuronType.make("I", fraction=0.5, emitter="rate")]
+    conn = nt.InterConnection(
+        source_layer="L4", source_neuron_type="E", target_layer="L4", target_neuron_type="I",
+        mechanism="AMPA", static=nt.StaticParams(dT_ms=2.0), delay_ms=1.0)
+    tensor = nt.NeuronalTensor(
+        name="rate-test",
+        areas=[nt.Area(name="V1", layers=[nt.Layer(name="L4", n_neurons=4, neuron_types=types)],
+                       inter_connections=[conn])])
+    return jtfne.construct(tensor, nt.RuntimeConfiguration(
+        seed=0, duration_ms=100.0, dt_ms=0.5, emitter="rate"))
+
+
+def _lif_model():
+    return jtfne.construct(
+        build_s1_scan_tensor(ns=2, nc=1),
+        nt.RuntimeConfiguration(seed=0, dt_ms=0.5, duration_ms=0.5, emitter="lif"))
+
+
+_REFUSED = {
+    "AdExParams": lambda: jtfne.construct(
+        jtfne.Configuration()
+        .network(name="adex", n=6, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="adex", adex_decay="exp")),
+    "AdEx2CompParams": lambda: jtfne.construct(_adex2comp_cfg()),
+    "HHParams": lambda: jtfne.construct(_hh_cfg()),
+    "JansenRitColumnParams": lambda: jtfne.construct(
+        jtfne.configuration().network(n=4).emitter(family="jansen_rit")),
+    "HomeostaticEIParams": lambda: jtfne.construct(
+        jtfne.configuration().network(n=4).emitter(family="homeostatic_ei").field().probe(name="p")),
+    "RateNetworkParams": _rate_model,
+    "LIFNetworkParams": _lif_model,
+}
+
+
+@pytest.mark.parametrize("emitter_name", sorted(_REFUSED))
+def test_memory_report_names_the_emitter_it_does_not_describe(emitter_name):
+    model = _REFUSED[emitter_name]()
+    assert type(model.params["emitter"]).__name__ == emitter_name, "fixture must carry the emitter"
+    with pytest.raises(ValueError, match=rf"only.*IzhikevichParams.*carries {emitter_name}") as exc:
+        memory_report(model)
+    assert "AttributeError" not in repr(exc.value)
+
+
+def test_memory_report_describes_the_izhikevich_emitter():
+    for cfg in (
+        jtfne.suite2_net1_config(seed=1, n=6, duration_ms=20.0, dt_ms=1.0),
+        jtfne.Configuration().network(n=6, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="izhikevich").field().probe(name="p"),
+    ):
+        model = jtfne.construct(cfg)
+        assert type(model.params["emitter"]).__name__ == "IzhikevichParams"
+        assert memory_report(model)["n_neurons"] == 6
 
 
 @pytest.mark.parametrize("bad", [0, -3, 2.5, True])

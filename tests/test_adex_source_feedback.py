@@ -401,15 +401,21 @@ def test_replay_mode_returns_q_replay_and_matches_zero_self_closed_loop():
     params, kw = _base_network_args(n_steps=30, ext_mode="none")
     N = int(params.C_pF.shape[0])
     n_r = len(kw["receptor_tau_ms"])
-    # Source only on cell 0, feedback only onto cell 1, 3 -> self_t == 0 identically
+    # Source only on cell 2 (it has incoming edges, so q is not zero), feedback only onto
+    # cells 1 and 3 -> diag(C R) == 0, the self term is identically zero
     R_mat = np.zeros((1, N, n_r), dtype=np.float32)
-    R_mat[0, 0, :] = 1.0
+    R_mat[0, 2, :] = 1.0
     C_mat = np.zeros((N, 1), dtype=np.float32)
     C_mat[1, 0] = 0.5
     C_mat[3, 0] = -0.3
 
     cl = simulate_adex(params, **kw, source_feedback={"R": R_mat, "C": C_mat, "lag_steps": 2})
     rep = simulate_adex(params, **kw, source_feedback={"C": C_mat, "q_replay": np.asarray(cl["q"], dtype=np.float64), "lag_steps": 2})
+
+    q_cl = np.asarray(cl["q"])
+    assert np.abs(q_cl).max() > 0.0, "fixture must carry a nonzero source signal"
+    absent_v = np.asarray(simulate_adex(params, **kw)["V_mV"])
+    assert np.abs(np.asarray(cl["V_mV"]) - absent_v).max() > 1e-3, "feedback must act on the targets"
 
     assert rep["q"].dtype == params.C_pF.dtype
     assert rep["q"].shape == (30, 1)
@@ -677,6 +683,72 @@ def test_kernel_validation_refusals():
     for spec in bad_specs:
         with pytest.raises(ValueError):
             simulate_adex(params, **kw, source_feedback=spec)
+
+
+@pytest.mark.parametrize("name", ["R", "C", "q_replay"])
+@pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
+def test_complex_arrays_are_refused_by_dtype(name, dtype):
+    params, kw = _base_network_args(n_steps=10, ext_mode="none")
+    N = int(params.C_pF.shape[0])
+    n_r = len(kw["receptor_tau_ms"])
+    good = {"R": np.ones((2, N, n_r), np.float32), "C": np.ones((N, 2), np.float32),
+            "q_replay": np.ones((10, 2), np.float32)}
+    spec = {"closed_loop": {"R": good["R"], "C": good["C"]},
+            "replay": {"C": good["C"], "q_replay": good["q_replay"]}}[
+        "replay" if name == "q_replay" else "closed_loop"]
+    spec[name] = good[name].astype(dtype) * (1 + 0.5j)
+    with pytest.raises(ValueError, match=rf"source_feedback\['{name}'\].*complex"):
+        simulate_adex(params, **kw, source_feedback=spec)
+
+
+def test_complex_traced_array_is_refused_by_dtype():
+    params, kw = _base_network_args(n_steps=10, ext_mode="none")
+    N = int(params.C_pF.shape[0])
+    n_r = len(kw["receptor_tau_ms"])
+    R = np.ones((2, N, n_r), np.float32)
+
+    @jax.jit
+    def run(c):
+        return simulate_adex(params, **kw, source_feedback={"R": R, "C": c})["q"]
+
+    with pytest.raises(ValueError, match=r"source_feedback\['C'\].*complex"):
+        run(jnp.ones((N, 2), jnp.complex64))
+    assert np.all(np.isfinite(np.asarray(run(jnp.ones((N, 2), jnp.float32)))))
+
+
+@pytest.mark.parametrize("name", ["R", "C", "q_replay"])
+@pytest.mark.parametrize("form", [np.array, jnp.asarray, np.ndarray.tolist])
+def test_fixed_arrays_are_checked_inside_jit_as_outside(form, name):
+    params, kw = _base_network_args(n_steps=12)
+    arrays = {"R": np.full((1, 4, 2), 1e-3), "C": np.full((4, 1), 0.5), "q_replay": np.ones((12, 1))}
+    keys = {"R": ("R",), "C": ("R", "C"), "q_replay": ("C", "q_replay")}[name]
+    good = {k: form(arrays[k]) for k in keys}
+    arrays[name][0] = np.nan
+    bad = {**good, name: form(arrays[name])}
+
+    def run(feedback, s):
+        return s * simulate_adex(params, **kw, source_feedback=feedback)["V_mV"]
+
+    np.testing.assert_array_equal(np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)))
+    with pytest.raises(ValueError, match=f"{name}.*finite"):
+        run(bad, 1.0)
+    with pytest.raises(ValueError, match=f"{name}.*finite"):
+        jax.jit(lambda s: run(bad, s))(1.0)
+
+
+def test_record_only_refuses_an_explicit_lag_other_than_the_default():
+    params, kw = _base_network_args(n_steps=10, ext_mode="none")
+    N = int(params.C_pF.shape[0])
+    n_r = len(kw["receptor_tau_ms"])
+    R = np.ones((2, N, n_r), np.float32)
+    with pytest.raises(ValueError, match=r"lag_steps.*record_only"):
+        simulate_adex(params, **kw, source_feedback={"R": R, "lag_steps": 3})
+    a = simulate_adex(params, **kw, source_feedback={"R": R})
+    b = simulate_adex(params, **kw, source_feedback={"R": R, "lag_steps": 1})
+    np.testing.assert_array_equal(np.asarray(a["q"]), np.asarray(b["q"]))
+    # a closed loop and a replay keep their lag
+    C = np.ones((N, 2), np.float32)
+    simulate_adex(params, **kw, source_feedback={"R": R, "C": C, "lag_steps": 3})
 
 
 def test_hdp_registered_and_batch_and_non_adex_families_refuse_source_feedback():
