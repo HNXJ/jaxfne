@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3039 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3040 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1996,6 +1996,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `plasticity must be 'off', 'float' or 'byte'; got {...}` |
 | `ValueError` | `ring length * cells * receptors must be < 2**31 (int32 index)` |
 | `ValueError` | `all inputs of a cell arriving at once could reach {...} units >= 2**31; lower frac_bits or the weigh` |
+| `ValueError` | `v_init must be 'rest' or 'spread'; got {...}` |
 
 **`jaxfne/fields/diagnostics.py`**
 

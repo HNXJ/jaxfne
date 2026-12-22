@@ -50,6 +50,8 @@ class CellType:
     excitatory: bool
     i_ext_pA: float = 0.0
     i_jitter: float = 0.0  # relative half-width of a hashed per-cell spread of ``i_ext_pA``
+    ext_rate_hz: float = 0.0  # external excitatory events per second per cell (hash-based, binomial per step)
+    ext_weight_nS: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -502,6 +504,7 @@ class SimConfig:
     record_spikes: bool = False
     record_v: bool = False
     seed: int = 0
+    v_init: str = "rest"  # "rest": V = EL; "spread": V uniform in [EL, VT) by a cell hash (no onset burst)
 
 
 def _cell_hash_uniform(n: int, seed: int, salt: int) -> np.ndarray:
@@ -535,6 +538,8 @@ class FractalSim:
         for r in net.rules:
             wmax = r.w_max_units if r.plastic else r.w_lo + r.w_span
             k_in[r.dst, r.receptor] += r.k_in * wmax
+        for ti, c in enumerate(genome.module):  # up to 4 external events per step, receptor 0
+            k_in[ti, 0] += 4 * c.ext_weight_nS * 2.0**genome.frac_bits
         self.arrival_bound = float(k_in.max())
         if self.arrival_bound >= 2**31:
             raise ValueError(
@@ -556,6 +561,13 @@ class FractalSim:
         i_j = np.array([c.i_jitter for c in genome.module])
         u = _cell_hash_uniform(self.N, genome.seed, 0x1EA7)
         self.i_ext = i_t[tidx] * (1.0 + i_j[tidx] * (2.0 * u - 1.0))
+        # external events: 4 hashed Bernoulli trials per cell and step (binomial), receptor 0
+        rate = np.array([c.ext_rate_hz for c in genome.module])
+        p_trial = np.minimum(rate * genome.dt_ms * 1e-3 / 4.0, 1.0)
+        self._has_ext = bool((rate > 0).any())
+        self.ext_thr = np.minimum(np.floor(p_trial[tidx] * 2.0**32), 2.0**32 - 1).astype(np.uint32)
+        wext = np.array([c.ext_weight_nS for c in genome.module])
+        self.ext_w = np.round(wext[tidx] * 2.0**genome.frac_bits).astype(np.int32)
         self._run = jax.jit(self._chunk, static_argnums=(1,), donate_argnums=(0,))
 
     # ---- state ----
@@ -599,8 +611,16 @@ class FractalSim:
                         w = w.astype(jnp.float64)
                     W[r.rid] = w
         n_types = len(self.net.type_count)
+        if self.cfg.v_init == "spread":
+            el = np.asarray(self._param_cols["EL_mV"], np.float64)
+            vt = np.asarray(self._param_cols["VT_mV"], np.float64)
+            V0 = jnp.asarray(el + (vt - el) * _cell_hash_uniform(self.N, self.genome.seed, 0x5EED), self.dtype)
+        elif self.cfg.v_init == "rest":
+            V0 = jnp.array(params.EL_mV, self.dtype, copy=True)  # not the buffer of params (donation)
+        else:
+            raise ValueError(f"v_init must be 'rest' or 'spread'; got {self.cfg.v_init!r}")
         return {
-            "V": jnp.array(params.EL_mV, self.dtype, copy=True),  # not the buffer of params (donation)
+            "V": V0,
             "w": jnp.zeros((self.N,), self.dtype),
             "ref": jnp.zeros((self.N,), jnp.int32),
             "g": jnp.zeros((self.N, self.R), self.dtype),
@@ -610,7 +630,10 @@ class FractalSim:
             "W": W,
             "params": {k: jnp.array(v, copy=True) for k, v in self._param_cols.items()},
             "i_ext": jnp.asarray(self.i_ext, self.dtype),
+            "ext_thr": jnp.asarray(self.ext_thr),
+            "ext_w": jnp.asarray(self.ext_w),
             "mod_counts": jnp.zeros((self.net.n_modules, n_types), jnp.int32),
+            "cell_counts": jnp.zeros((self.N,), jnp.int32),
         }
 
     def run(self, state, n_steps: int):
@@ -656,7 +679,16 @@ class FractalSim:
         arr = jax.lax.dynamic_slice(st["ring"], (base,), (NR,))
         ovf_range = jnp.any(arr < 0).astype(jnp.int32)
         ring = jax.lax.dynamic_update_slice(st["ring"], jnp.zeros((NR,), jnp.int32), (base,))
-        gcond = st["g"] * decay[None, :] + (arr.astype(dt) * scale).reshape(N, R)
+        arr2 = arr.reshape(N, R)
+        if self._has_ext:
+            cell = jnp.arange(N, dtype=jnp.uint32)
+            salt = _mix(jnp, t.astype(jnp.uint32) * 4 + jnp.uint32(g_.seed % _U32))
+            cnt = jnp.zeros((N,), jnp.int32)
+            for j in range(4):
+                h = _mix(jnp, cell * jnp.uint32(0x9E3779B1) + _mix(jnp, salt + jnp.uint32(j)))
+                cnt = cnt + (h < st["ext_thr"]).astype(jnp.int32)
+            arr2 = arr2.at[:, 0].add(cnt * st["ext_w"])
+        gcond = st["g"] * decay[None, :] + (arr2.astype(dt) * scale)
         # 3-4 current and cells
         V0 = st["V"]
         I_tot = jnp.sum(gcond * (rev[None, :] - V0[:, None]), axis=1) + st["i_ext"]
@@ -701,7 +733,9 @@ class FractalSim:
         )
         new = {
             "V": V, "w": w, "ref": ref, "g": gcond, "ring": ring, "x": x, "t": t + 1, "W": W,
-            "params": st["params"], "i_ext": st["i_ext"], "mod_counts": st["mod_counts"] + counts,
+            "params": st["params"], "i_ext": st["i_ext"], "ext_thr": st["ext_thr"],
+            "ext_w": st["ext_w"], "mod_counts": st["mod_counts"] + counts,
+            "cell_counts": st["cell_counts"] + spk.astype(jnp.int32),
         }
         out = {
             "n_spikes": jnp.stack(n_spk), "events": events, "overflow_spikes": ovf_spk,
