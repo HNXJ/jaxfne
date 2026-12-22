@@ -335,11 +335,12 @@ def main():
     jtfne.vis.close_all()
     print(f"  Saved: {regime_path}")
 
-    # Copy to docs-stable _static/figures
+    # Copy to docs-stable _static/figures (skip when src and dst are identical)
     static_heatmap = STATIC_FIGS / "v0302_sweep_heatmap.png"
     static_regime = STATIC_FIGS / "v0302_regime_lines.png"
-    shutil.copy2(heatmap_path, static_heatmap)
-    shutil.copy2(regime_path, static_regime)
+    for src, dst in ((heatmap_path, static_heatmap), (regime_path, static_regime)):
+        if src.resolve() != dst.resolve():
+            shutil.copy2(src, dst)
     print(f"  Copied to _static: {static_heatmap}")
     print(f"  Copied to _static: {static_regime}")
 

@@ -699,11 +699,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `compact edge_list weight has no magnitude metadata` |
 | `ValueError` | `Either 'objective' (legacy) or 'objectives' (public) must be provided` |
+| `ValueError` | `tune() reevaluate_seeds must be an integer >= 1, got {...}` |
+| `ValueError` | `tune() option(s) {...} not used with optimizer {...}: {...}` |
 | `ValueError` | `generations must be >= 1, got {...}` |
 | `ValueError` | `population_size must be >= 1, got {...}` |
 | `ValueError` | `tune() bounds for parameter {...} must be a (lo, hi) pair; got {...}` |
 | `ValueError` | `EdgeParameterSpec currently uses the black-box AGSDR path; inner gradient refinement is not wired to` |
 | `ValueError` | `Matrix inner-gradient refinement of parameter(s) {...} is linear-only; log-scale (lo, hi, "log") bou` |
+| `ValueError` | `tune() option(s) {...} not used with optimizer {...}: the matrix inner-gradient path (inner_optimize` |
 | `ValueError` | `Unsupported tunable parameter: {...}. Supported parameters: {...}` |
 | `ValueError` | `Unknown mask type for parameter {...}: {...}. Supported: E_to_E, E_to_I, I_to_E, excitatory_to_all, ` |
 | `ValueError` | `Edge parameter {...} requires a model with an EdgeList` |

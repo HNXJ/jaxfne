@@ -13,6 +13,7 @@ Test suite for v0.3.3 Two-Neuron E/I Multimodal Tutorial.
 import json
 import os
 import pathlib
+import subprocess
 import sys
 
 import pytest
@@ -503,6 +504,22 @@ def test_v033_all_8_figures_exist_in_static(v033_produced):
         fig_path = figures_dir / fig_name
         assert fig_path.exists(), f"Producer fixture did not generate {fig_name}"
         assert fig_path.stat().st_size > 0, f"Figure is empty: {fig_name}"
+
+
+@pytest.mark.parametrize("script", [
+    "v031_single_izhikevich_neuron.py",
+    "v032_single_neuron_parameter_sweep.py",
+    "v033_two_neuron_ei_multimodal.py",
+])
+def test_tutorial_script_runs_with_default_settings(script, tmp_path):
+    """With no static directory set, figures already sit at their destination."""
+    pytest.importorskip("matplotlib")
+    env = {k: v for k, v in os.environ.items() if k != "JAXFNE_TUTORIAL_STATIC_DIR"}
+    env["MPLBACKEND"] = "Agg"
+    path = pathlib.Path(__file__).parent.parent / "examples" / script
+    run = subprocess.run([sys.executable, str(path)], cwd=tmp_path, env=env,
+                         capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0, run.stderr[-2000:]
 
 
 def test_v033_manifest_has_8_figure_entries(v033_produced):

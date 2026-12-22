@@ -628,14 +628,18 @@ def main():
         static_coupled_vs_uncoupled = STATIC_FIGS / "v0303_two_neuron_ei_coupled_vs_uncoupled.png"
         static_circuit_schematic = STATIC_FIGS / "v0303_two_neuron_ei_circuit_schematic.png"
 
-        shutil.copy2(voltage_fig_path, static_voltage)
-        shutil.copy2(raster_fig_path, static_raster)
-        shutil.copy2(coupling_fig_path, static_coupling)
-        shutil.copy2(source_fig_path, static_source)
-        shutil.copy2(lfp_fig_path, static_lfp)
-        shutil.copy2(csd_fig_path, static_csd)
-        shutil.copy2(coupled_vs_uncoupled_fig_path, static_coupled_vs_uncoupled)
-        shutil.copy2(circuit_schematic_fig_path, static_circuit_schematic)
+        for src, dst in (
+            (voltage_fig_path, static_voltage),
+            (raster_fig_path, static_raster),
+            (coupling_fig_path, static_coupling),
+            (source_fig_path, static_source),
+            (lfp_fig_path, static_lfp),
+            (csd_fig_path, static_csd),
+            (coupled_vs_uncoupled_fig_path, static_coupled_vs_uncoupled),
+            (circuit_schematic_fig_path, static_circuit_schematic),
+        ):
+            if src.resolve() != dst.resolve():
+                shutil.copy2(src, dst)
 
         print(f"  Copied to _static: {static_voltage}")
         print(f"  Copied to _static: {static_raster}")
