@@ -64,11 +64,16 @@ Prediction b2' (ratio of `excess_from_connected_pairs_hz` F/E = 0.5, range 0.35 
 cuts the excess to a quarter, and F's identity is exact (3.207 against 3.211 measured). So the excess depends strongly on the strength of the individual synapse, as the mechanism needs, but not linearly: between these two points it scales like w^1.8
 (derived from one pair of runs, one seed). The linear-response argument behind the 0.5 is therefore incomplete; I did not test why (candidates, unchecked: a threshold nonlinearity of the target's response, and K_I also changes the inhibitory conductance noise). F's per-cell rates are not reproducible between halves (correlation -0.06), so the cell-to-cell rate spread in F is below the counting noise of a 25 s half (about 75 spikes per cell).
 
+**Post hoc reading (written after the result, by someone other than the author of the runs).** "conn" adds two things: what the synapse does to its own target, and the
+covariance that any I-E pair has through shared input. The unconnected pairs measure the second, and it is not the same in the two runs (-0.15 and -0.37 Hz). The part due to the
+synapse, c-u, is 0.95 and 0.57 Hz: a ratio of 0.60 for a weight ratio of 0.46, inside the range predicted for "conn" (0.35 to 0.7). So w^1.8 describes the sum of two
+terms of opposite sign, not the synapse. The prediction as committed stays refuted, because it named "conn". A new pair of runs with other seeds, predicted for c-u, would test this reading.
+
 ## 5. What stays unknown
 
 - The paper's reported rate (text not readable).
 - A stationary 10 000-cell window of this study; the remaining 0.15 to 0.25 Hz of the converged excess.
-- The eta dependence (C unresolved) and why the K_I scaling is w^1.8 and not w (4a).
+- The eta dependence (C unresolved), and why the shared-input term grows when K_I doubles at the same shared fraction (4a).
 - Whether the weight fluctuation contributes: not separated.
 
 Which replications use the rule: `vogels2011` (lane `vogels2011_api.py`, `p6/run_p6_public_api.py`); `scripts/replications/papers_circuits.py` (`run_r05_vogels_2011`, a small current-based check with its own eta and drive, not the 3 Hz estimand); the plasticity and port-parity check scorers (`scripts/score_plasticity_checks.py`, `scripts/score_port_parity_checks.py`); tests `tests/test_istdp_vogels2011.py`, `tests/test_adex_hdp_segments.py`, `tests/test_adex_vip_and_p056_controls.py`, `tests/test_hdp_discrete_map_dt.py`, `tests/test_hdp_reduction_identity.py`. No other paper replication in the tree registers it. Nothing to change in the code.
