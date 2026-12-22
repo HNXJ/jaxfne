@@ -68,11 +68,22 @@ the original circuit unchanged at the same seeds. If they also send it no input,
 it runs as it did alone, up to float32 rounding. Poisson input
 keeps this on `adex`; `izhikevich`, `lif` and `rate` draw it for the whole network at
 once, so the input itself changes with size. Placing a new area before the
-original circuit can redraw its cell counts, positions and edges. Links between
-areas are redrawn, with the same declared probability, whenever a new rule comes
-before them, because each rule's random stream follows its place in the list:
-within-area rules first, then `area_connections`, then the expanded distance
-rules.
+original circuit can redraw its cell counts, positions and edges.
+
+Links between areas need a second field. By default a rule's random stream
+follows its place in the list (within-area rules, then `area_connections`, then
+the expanded distance rules), so an appended area with rules of its own redraws
+every link after them, with the same declared probability. With
+`connection_streams` set to `"endpoints"`, `develop` labels each connection with
+its source and target (area, layer, cell type), its mechanism and a counter among
+rules that share all of these. Its edges then follow the construct seed and that
+label, so appended areas and reordered rules leave them unchanged. Three limits:
+
+- Declaring the field on an existing genome redraws its edges once.
+- Renaming an area, layer or cell type, or changing a mechanism, redraws the
+  connections that name it.
+- Rules that share both ends and the mechanism are told apart only by their
+  order, so inserting one before another redraws the later ones.
 
 **Unknown keys** are refused at every level by `develop`, so a misspelled or
 unsupported declaration fails instead of being dropped. `validate_genome` runs the

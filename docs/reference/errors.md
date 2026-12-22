@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2991 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2994 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -243,6 +243,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} selector declares both {...} and {...}; declare one` |
 | `ValueError` | `connection rule {...} declares delay_ms but no dt_ms is known at construction; a delay cannot be rea` |
 | `ValueError` | `connection rule {...} sampling must be 'density' or 'bernoulli'; got {...}` |
+| `ValueError` | `connection rule {...} declares stream={...} but no resolvable mechanism; the sign-only fallback draw` |
 | `ValueError` | `connection rule {...} declares a per-edge spread (weight_std={...}, delay_std_ms={...}, weight_range` |
 | `ValueError` | `connection rule(s) {...} declare delay_ms but no dt_ms is known at construction; a delay cannot be r` |
 | `ValueError` | `connect() requires at least two models` |
@@ -1147,6 +1148,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} references unknown mechanism {...}; declared mechanisms: {...}` |
 | `ValueError` | `fixed_indegree in_degree={...} exceeds the {...} available presynaptic neurons for post neuron {...}` |
 | `ValueError` | `multinomial sampling draws K>0 synapses but every (pre, post) pair of the rule is a refused self pai` |
+| `ValueError` | `{...} stream must be a non-empty string; got {...}` |
 | `ValueError` | `connection {...} scalar weight must be finite` |
 | `ValueError` | `connection {...} weight must be a number or WeightInitSpec mapping` |
 | `ValueError` | `connection {...} scalar value must be finite` |
@@ -1160,6 +1162,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `mechanism declaration missing 'name'` |
 | `ValueError` | `mechanism {...} is the tau -> 0 limit: declare tau_ms=0.0; got {...}` |
 | `ValueError` | `mechanism {...} tau_ms must be finite and positive; got {...}` |
+| `ValueError` | `connection {...} declares stream={...}, already declared by connection {...}; both would draw the sa` |
 | `ValueError` | `connection {...} declares intra_step_rounds={...}: the intra-step fixed point is realized on the ade` |
 | `ValueError` | `connection {...} sampling must be 'density', 'bernoulli', 'capped_bernoulli', 'fixed_indegree' or 'm` |
 | `ValueError` | `connection {...} declares sampling='fixed_indegree' without in_degree; the fixed-indegree sampler dr` |
@@ -1183,9 +1186,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} declares weight_std={...} with a non-scalar weight={...}; the spread draws around o` |
 | `ValueError` | `connection {...} declares delay_std_ms={...} without delay_ms; the spread draws around one scalar me` |
 | `ValueError` | `compiled edge weights contain non-finite values` |
+| `ValueError` | `rule {...} must exist exactly once to declare {...}; found {...}` |
 | `ValueError` | `allow_self_connections for rule {...} must be a bool; got {...}` |
-| `ValueError` | `rule {...} must exist exactly once to opt into allow_self_connections; found {...}` |
-| `ValueError` | `rule {...} must exist exactly once to declare local_inhibition; found {...}` |
 
 **`jaxfne/emitter_registry.py`**
 
@@ -2405,6 +2407,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `PseudoGenome.name must be non-empty` |
 | `ValueError` | `PseudoGenome must declare at least one area` |
 | `ValueError` | `weight_reference_n must be in [1e-60, 1e60]; got {...}` |
+| `ValueError` | `connection_streams must be one of {...}; got {...}` |
 | `ValueError` | `duplicate area name {...}` |
 | `ValueError` | `area {...} must declare at least one layer` |
 | `ValueError` | `duplicate layer name {...} in area {...}` |

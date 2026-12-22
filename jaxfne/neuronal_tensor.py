@@ -62,6 +62,7 @@ from .io import save_json, load_json
 from .core import Configuration, Model, construct
 from ._config import check_n_contacts
 from ._runtime_config import is_real_scalar
+from .connectivity import _with_rule_key, validate_stream
 from .emitters import DEFAULT_HDP_SIZE_SCALE_BY_CELL_TYPE, _resolved_edge_weight
 from .emitter_registry import check_emitter_params, is_registered_emitter
 from .pcl_topology import validate_footprint, validate_local_inhibition, validate_weight_sharing
@@ -710,8 +711,13 @@ class InterConnection:
     # all-to-all). Same semantics and exclusions as AreaConnection.probability.
     # Trailing field so existing positional constructions keep their bindings.
     probability: "float | None" = None
+    # Random-stream label (None = undeclared = the rule draws by its place in
+    # the rule list). Declared, its pairs depend on the construct seed and this
+    # label alone; no two connections of a tensor may share one.
+    stream: "str | None" = None
 
     def __post_init__(self) -> None:
+        validate_stream(self.stream, label="InterConnection")
         if self.delay_ms is not None:
             try:
                 ms = float(self.delay_ms)
@@ -1005,10 +1011,13 @@ class AreaConnection:
     # (adex) route, so a declared value there is refused.
     delay_std_ms: "float | None" = None
     target_compartment: "str | None" = None
+    # Random-stream label (None = undeclared). Same semantics as InterConnection.stream.
+    stream: "str | None" = None
 
     def __post_init__(self) -> None:
         import math as _math
 
+        validate_stream(self.stream, label="AreaConnection")
         if self.target_compartment is not None and self.target_compartment not in ("soma", "dendrite"):
             raise ValueError(
                 f"AreaConnection target_compartment must be None, 'soma', or 'dendrite'; "
@@ -1506,6 +1515,7 @@ _CONNECTION_DEFAULTS_056 = {
     "local_inhibition": None,
     "target_compartment": None,
     "delay_std_ms": None,
+    "stream": None,
 }
 # AreaConnection has always written ``probability`` (null included), so only
 # the within-area field is dropped at its default.
@@ -1706,6 +1716,7 @@ def _load_neuronal_tensor_impl(
                 weight_sharing=ac.get("weight_sharing"),
                 local_inhibition=ac.get("local_inhibition"),
                 target_compartment=ac.get("target_compartment"),
+                stream=ac.get("stream"),
             )
             for ac in raw_area_connections
         ]
@@ -1748,6 +1759,7 @@ def _load_neuronal_tensor_impl(
                         local_inhibition=ic.get("local_inhibition"),
                         target_compartment=ic.get("target_compartment"),
                         probability=ic.get("probability"),
+                        stream=ic.get("stream"),
                     )
                     for ic in a.get("inter_connections", [])
                 ]
@@ -3386,6 +3398,8 @@ def _wire_connection(
 
         spec = getattr(conn, "local_inhibition")
         cfg = with_rule_local_inhibition(cfg, rule_name, spec)
+    if conn.stream is not None:
+        cfg = _with_rule_key(cfg, rule_name, "stream", conn.stream)
     return cfg
 
 
@@ -3582,6 +3596,8 @@ def _wire_adex_connection(
         return_cfg = with_rule_allow_self_connections(
             return_cfg, rule_name, bool(getattr(conn, "allow_self"))
         )
+    if conn.stream is not None:
+        return_cfg = _with_rule_key(return_cfg, rule_name, "stream", conn.stream)
     return return_cfg
 
 

@@ -281,6 +281,12 @@ def _compile_connection_rules(
                 f"connection rule {rule.get('name')!r} sampling must be 'density' "
                 f"or 'bernoulli'; got {sampling!r}"
             )
+        if rule.get("stream") is not None:
+            raise ValueError(
+                f"connection rule {rule.get('name')!r} declares stream={rule['stream']!r} but no "
+                "resolvable mechanism; the sign-only fallback draws from the rule's seed and "
+                "would ignore it — declare a resolvable mechanism= or drop stream"
+            )
         if (
             rule.get("weight_std") is not None
             or rule.get("delay_std_ms") is not None
