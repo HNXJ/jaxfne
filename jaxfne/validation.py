@@ -1494,3 +1494,29 @@ def _is_traced(val: Any) -> bool:
     import jax
 
     return isinstance(val, jax.core.Tracer)
+
+
+def _holds_tracer(*values: Any) -> bool:
+    """Return True when a leaf of ``values`` is a tracer.
+
+    An input that holds none is fixed. Inside ``jax.jit`` a ``jnp`` operation on it is traced all the
+    same, so a check of it runs under ``jax.ensure_compile_time_eval`` or on the host.
+    """
+    import jax
+
+    return any(_is_traced(leaf) for value in values for leaf in jax.tree_util.tree_leaves(value))
+
+
+def _asarray_fixed(value: Any, dtype: Any = None) -> Any:
+    """``jnp.asarray(value, dtype)`` that keeps a fixed ``value`` concrete inside ``jax.jit``.
+
+    A value that holds no tracer is converted at compile time, so later host checks see it whatever its
+    type; a tracer, or a list holding one, is converted as usual.
+    """
+    import jax
+    import jax.numpy as jnp
+
+    if _holds_tracer(value):
+        return jnp.asarray(value, dtype)
+    with jax.ensure_compile_time_eval():
+        return jnp.asarray(value, dtype)

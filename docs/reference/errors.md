@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2991 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3024 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -243,6 +243,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} selector declares both {...} and {...}; declare one` |
 | `ValueError` | `connection rule {...} declares delay_ms but no dt_ms is known at construction; a delay cannot be rea` |
 | `ValueError` | `connection rule {...} sampling must be 'density' or 'bernoulli'; got {...}` |
+| `ValueError` | `connection rule {...} declares stream={...}; drop stream. This sign-only compiler, which also serves` |
 | `ValueError` | `connection rule {...} declares a per-edge spread (weight_std={...}, delay_std_ms={...}, weight_range` |
 | `ValueError` | `connection rule(s) {...} declare delay_ms but no dt_ms is known at construction; a delay cannot be r` |
 | `ValueError` | `connect() requires at least two models` |
@@ -698,11 +699,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `compact edge_list weight has no magnitude metadata` |
 | `ValueError` | `Either 'objective' (legacy) or 'objectives' (public) must be provided` |
+| `ValueError` | `tune() reevaluate_seeds must be an integer >= 1, got {...}` |
+| `ValueError` | `tune() option(s) {...} not used with optimizer {...}: {...}` |
 | `ValueError` | `generations must be >= 1, got {...}` |
 | `ValueError` | `population_size must be >= 1, got {...}` |
 | `ValueError` | `tune() bounds for parameter {...} must be a (lo, hi) pair; got {...}` |
 | `ValueError` | `EdgeParameterSpec currently uses the black-box AGSDR path; inner gradient refinement is not wired to` |
 | `ValueError` | `Matrix inner-gradient refinement of parameter(s) {...} is linear-only; log-scale (lo, hi, "log") bou` |
+| `ValueError` | `tune() option(s) {...} not used with optimizer {...}: the matrix inner-gradient path (inner_optimize` |
 | `ValueError` | `Unsupported tunable parameter: {...}. Supported parameters: {...}` |
 | `ValueError` | `Unknown mask type for parameter {...}: {...}. Supported: E_to_E, E_to_I, I_to_E, excitatory_to_all, ` |
 | `ValueError` | `Edge parameter {...} requires a model with an EdgeList` |
@@ -775,6 +779,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `drive_schedule must have shape (n_steps, n_neurons)` |
 | `ValueError` | `drive_schedule must have n_steps > 0` |
 | `ValueError` | `recorder stride must be a positive integer; got {...}` |
+| `ValueError` | `memory_report describes only models with an IzhikevichParams emitter; this model carries {...}` |
 
 **`jaxfne/_runtime_config.py`**
 
@@ -922,6 +927,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} must be finite` |
 | `ValueError` | `phi_contrib must have shape (K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps), got ndim={...` |
 | `ValueError` | `phi_contrib dimensions must all be positive, got {...}` |
+| `ValueError` | `classify_pair_cancellation arguments must not be NaN` |
 | `ValueError` | `K_transfer must have shape (Q_pops, M_cells, C_channels, F_freqs), got ndim={...}` |
 | `ValueError` | `I_spectra must have shape (K_tapers, Q_pops, M_cells, F_freqs), got ndim={...}` |
 | `ValueError` | `K_transfer shape {...} incompatible with I_spectra shape {...}` |
@@ -1147,6 +1153,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} references unknown mechanism {...}; declared mechanisms: {...}` |
 | `ValueError` | `fixed_indegree in_degree={...} exceeds the {...} available presynaptic neurons for post neuron {...}` |
 | `ValueError` | `multinomial sampling draws K>0 synapses but every (pre, post) pair of the rule is a refused self pai` |
+| `ValueError` | `{...} stream must be a non-empty string that UTF-8 can encode; got {...}` |
 | `ValueError` | `connection {...} scalar weight must be finite` |
 | `ValueError` | `connection {...} weight must be a number or WeightInitSpec mapping` |
 | `ValueError` | `connection {...} scalar value must be finite` |
@@ -1160,6 +1167,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `mechanism declaration missing 'name'` |
 | `ValueError` | `mechanism {...} is the tau -> 0 limit: declare tau_ms=0.0; got {...}` |
 | `ValueError` | `mechanism {...} tau_ms must be finite and positive; got {...}` |
+| `ValueError` | `connection {...} declares stream={...}, already declared by connection {...}; both would draw the sa` |
 | `ValueError` | `connection {...} declares intra_step_rounds={...}: the intra-step fixed point is realized on the ade` |
 | `ValueError` | `connection {...} sampling must be 'density', 'bernoulli', 'capped_bernoulli', 'fixed_indegree' or 'm` |
 | `ValueError` | `connection {...} declares sampling='fixed_indegree' without in_degree; the fixed-indegree sampler dr` |
@@ -1183,9 +1191,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} declares weight_std={...} with a non-scalar weight={...}; the spread draws around o` |
 | `ValueError` | `connection {...} declares delay_std_ms={...} without delay_ms; the spread draws around one scalar me` |
 | `ValueError` | `compiled edge weights contain non-finite values` |
+| `ValueError` | `rule {...} must exist exactly once to declare {...}; found {...}` |
 | `ValueError` | `allow_self_connections for rule {...} must be a bool; got {...}` |
-| `ValueError` | `rule {...} must exist exactly once to opt into allow_self_connections; found {...}` |
-| `ValueError` | `rule {...} must exist exactly once to declare local_inhibition; found {...}` |
 
 **`jaxfne/emitter_registry.py`**
 
@@ -1310,7 +1317,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be a finite real number` |
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
+| `ValueError` | `state['step'] must be an int step counter; got {...}` |
+| `ValueError` | `state['step'] must be an int step counter; got {...}` |
+| `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
+| `ValueError` | `adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; got Tref_ms in` |
 | `ValueError` | `integrator must be 'euler' or 'exp', got {...}` |
 | `ValueError` | `{...} must be a number; got {...}` |
 | `ValueError` | `{...} must be a finite float >= 0; got {...}` |
@@ -1383,9 +1394,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `source_feedback has unknown key(s) {...}; allowed keys are {...}` |
 | `ValueError` | `source_feedback must select exactly one mode: record_only (R only), closed_loop (R and C), or replay` |
 | `ValueError` | `source_feedback['lag_steps'] must be an integer >= 1; got {...}` |
+| `ValueError` | `source_feedback['lag_steps']={...} has no effect in record_only mode (R only, nothing is fed back); ` |
 | `ValueError` | `source_feedback[{...}] must be a numeric array, not bool` |
 | `ValueError` | `source_feedback[{...}] must be a numeric array; got {...}` |
 | `ValueError` | `source_feedback[{...}] must be a numeric array, not bool` |
+| `ValueError` | `source_feedback[{...}] must be a real array, not complex ({...})` |
 | `ValueError` | `source_feedback[{...}] could not be cast to {...}` |
 | `ValueError` | `source_feedback[{...}] must have ndim == {...}; got shape {...}` |
 | `ValueError` | `source_feedback[{...}] must be numeric; got dtype {...}` |
@@ -1495,9 +1508,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `ext_t_start_steps/ext_t_stop_steps do not combine with state; a window is per call, while a state co` |
 | `ValueError` | `a per-step ext_lambda schedule does not combine with state; it is indexed per call, while a state co` |
 | `ValueError` | `state['hdp_key'] must be a JAX PRNG key` |
-| `ValueError` | `state['step'] must be an int step counter; got {...}` |
-| `ValueError` | `state['step'] must be an int step counter; got {...}` |
-| `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `state carry shape {...} does not match this network (expected {...})` |
 | `ValueError` | `chunk_steps must be a positive integer, got {...}` |
 | `ValueError` | `sim.n_steps must be >= 1, got {...}` |
@@ -1980,20 +1990,28 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} must be finite and strictly positive` |
 | `ValueError` | `{...} must be finite` |
 | `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
+| `ValueError` | `tol must be finite and >= 0, got {...}` |
+| `ValueError` | `plane_weights must be real, got dtype {...}` |
 | `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
-| `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\|={...} > tol={...}` |
+| `ValueError` | `plane_weights must be finite` |
+| `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\| / sum \|w\| = {...} > {...} (row {...}` |
+| `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
+| `ValueError` | `plane_weights must be real, got dtype {...}` |
 | `ValueError` | `source_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `source_radius_um shape {...} must match source_z_um shape {...}` |
 | `ValueError` | `obs_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `obs_slabs_um must have shape (K_obs, 2), got {...}` |
-| `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
 | `ValueError` | `field_op must be 2D (K_obs, M_src), got shape {...}` |
+| `ValueError` | `obs_index must be an integer array (not bool or float), got dtype {...}` |
+| `ValueError` | `obs_index must lie in [0, {...}), the K_obs axis of field_op` |
 | `ValueError` | `obs_index and gL_nS must be 1D with matching length, got {...} vs {...}` |
 | `ValueError` | `k_eph_mm shape {...} must match gL_nS shape {...}` |
+| `ValueError` | `alpha must be a scalar or have shape {...}, got {...}` |
+| `ValueError` | `gL_nS must be >= 0` |
 | `ValueError` | `local_mask shape {...} must match C shape {...}` |
 | `ValueError` | `field_op and coupling_matrix must be 2D arrays` |
 | `ValueError` | `source_matrix must be 2D, got shape {...}` |
-| `ValueError` | `coupling_matrix shape {...} incompatible with source_matrix shape {...}` |
+| `ValueError` | `coupling_matrix has {...} planes (axis 1, shape {...}) but source_matrix has {...} planes (axis 1, s` |
 | `ValueError` | `Effective return operator must be square for spectral stability analysis, got {...}` |
 
 **`jaxfne/fields/hagen2016_cells.py`**
@@ -2246,8 +2264,22 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `positions must be (N, D), got shape {...}` |
 | `ValueError` | `sigma and cutoff must be > 0, got sigma={...}, cutoff={...}` |
 | `ValueError` | `normalize must be 'row' or 'none', got {...}` |
+| `ValueError` | `ephaptic_field {...} must be a finite real scalar, got a traced {...} array of shape {...}` |
+| `ValueError` | `ephaptic_field {...} must be a finite real number, got {...}` |
+| `ValueError` | `ephaptic_field {...} must be real and finite, got {...} {...}` |
+| `ValueError` | `kernel 'n' must be a non-negative integer scalar, got {...}` |
+| `ValueError` | `kernel 'weight' must be real, got complex values` |
+| `ValueError` | `kernel weight must be finite` |
+| `ValueError` | `ephaptic_field kernel {...} holds ids in {...}, outside [0, {...}) of the kernel's {...} positions. ` |
+| `ValueError` | `ephaptic_field kernel {...} holds ids in {...}, outside [0, {...}) of the model's {...} neurons` |
+| `ValueError` | `kernel {...} must be a 1-d integer array, got {...} of shape {...}` |
+| `ValueError` | `kernel {...} must be a 1-d integer array, got dtype {...} of shape {...}` |
+| `ValueError` | `kernel {...} holds a negative id ({...})` |
+| `ValueError` | `kernel {...} holds an id ({...}) beyond int32` |
 | `ValueError` | `kernel lacks {...}; build it with ephaptic_kernel` |
+| `ValueError` | `kernel src, dst and weight must have equal length, got {...}` |
 | `ValueError` | `ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params` |
+| `ValueError` | `ephaptic_field kernel was built for {...} positions but the model has {...} neurons; a kernel for a ` |
 
 **`jaxfne/hdp_rules_multiscale.py`**
 
@@ -2405,6 +2437,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `PseudoGenome.name must be non-empty` |
 | `ValueError` | `PseudoGenome must declare at least one area` |
 | `ValueError` | `weight_reference_n must be in [1e-60, 1e60]; got {...}` |
+| `ValueError` | `connection_streams must be one of {...}; got {...}` |
 | `ValueError` | `duplicate area name {...}` |
 | `ValueError` | `area {...} must declare at least one layer` |
 | `ValueError` | `duplicate layer name {...} in area {...}` |

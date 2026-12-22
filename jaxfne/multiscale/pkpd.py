@@ -30,21 +30,43 @@ class CompartmentPKParams:
     volumes_L: jax.Array
 
 
+def _scalar_refused(value: Any) -> bool:
+    """True when a scalar parameter is negative or not finite.
+
+    A fixed value is evaluated at compile time, so it is judged inside ``jax.jit`` as it is eagerly.
+    A traced value is judged when it carries a concrete value (``jax.grad``, ``jax.jvp``) and passes when it
+    does not (``jax.jit``).
+    """
+    if isinstance(value, jax.core.Tracer):
+        try:
+            return bool(value < 0.0 or not jnp.isfinite(value))
+        except jax.errors.ConcretizationTypeError:
+            return False
+    with jax.ensure_compile_time_eval():
+        return bool(value < 0.0 or not jnp.isfinite(value))
+
+
 def validate_pk_params(params: CompartmentPKParams) -> None:
-    """Eagerly validate positivity and finiteness of ``CompartmentPKParams``."""
+    """Eagerly validate positivity and finiteness of ``CompartmentPKParams``.
+
+    A fixed parameter is checked inside ``jax.jit`` too. A traced one is checked when it carries a
+    concrete value (``jax.grad``, ``jax.jvp``) and passes inside ``jax.jit``.
+    """
     A = jnp.asarray(params.rate_matrix_per_s)
     V = jnp.asarray(params.volumes_L)
     if A.ndim != 2 or A.shape[0] != A.shape[1] or A.shape[0] < 1:
         raise ValueError(f"rate_matrix_per_s must be square (K, K) with K>=1, got {A.shape}")
     if V.shape != (A.shape[0],):
         raise ValueError(f"volumes_L must have shape ({A.shape[0]},), got {V.shape}")
-    if not isinstance(A, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(A))):
-        raise ValueError("rate_matrix_per_s must be finite")
-    if not isinstance(V, jax.core.Tracer) and (not bool(jnp.all(jnp.isfinite(V))) or not bool(jnp.all(V > 0.0))):
-        raise ValueError("volumes_L must be finite and strictly positive")
-    if params.input_scale < 0.0 or not jnp.isfinite(params.input_scale):
+    # Inside jit a jnp operation on a fixed array is traced unless it is evaluated at compile time.
+    with jax.ensure_compile_time_eval():
+        if not isinstance(A, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(A))):
+            raise ValueError("rate_matrix_per_s must be finite")
+        if not isinstance(V, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(V) & (V > 0.0))):
+            raise ValueError("volumes_L must be finite and strictly positive")
+    if _scalar_refused(params.input_scale):
         raise ValueError(f"input_scale must be finite and >= 0, got {params.input_scale}")
-    if params.k_e0_per_s < 0.0 or not jnp.isfinite(params.k_e0_per_s):
+    if _scalar_refused(params.k_e0_per_s):
         raise ValueError(f"k_e0_per_s must be finite and >= 0, got {params.k_e0_per_s}")
 
 

@@ -1,1 +1,0 @@
-- `construct` on the `lif` route refuses a `local_inhibition` connection with `resolution="event_scan"` by name when the tensor has neither `simple` nor `complex` cells. It raised a bare `KeyError: 'rounds'`.

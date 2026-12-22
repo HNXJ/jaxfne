@@ -6,9 +6,11 @@ from typing import Any
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from jaxfne.fields.head import eeg_sphere_leadfield
 from jaxfne.fields.solvers import experimental_poisson_1d
+from jaxfne.validation import _holds_tracer
 
 _VALID_SOURCE_CLASSES = frozenset({"physical_dipolar", "neural_mass_dipole_proxy"})
 
@@ -33,8 +35,14 @@ def conserved_dipole_sources(
     zs = jnp.asarray(z_soma_m, dtype=i_ax.dtype)
     zd = jnp.asarray(z_dend_m, dtype=i_ax.dtype)
     dz = zd - zs
-    if not isinstance(dz, jax.core.Tracer) and bool(jnp.any(dz == 0.0)):
-        raise ValueError("z_dend_m and z_soma_m must be distinct for a non-degenerate dipole")
+    if not _holds_tracer(z_soma_m, z_dend_m):
+        # ``dz`` is traced inside ``jax.jit`` even for fixed depths, so the depths are compared at compile time,
+        # as NumPy arrays because the two may sit on different devices.
+        with jax.ensure_compile_time_eval(), np.errstate(invalid="ignore"):
+            soma, dend = (np.asarray(jnp.asarray(z, dtype=i_ax.dtype)) for z in (z_soma_m, z_dend_m))
+            degenerate = bool(np.any(dend - soma == 0.0))
+        if degenerate:
+            raise ValueError("z_dend_m and z_soma_m must be distinct for a non-degenerate dipole")
     currents = jnp.stack([-i_ax, i_ax], axis=-1)
     net = jnp.sum(currents, axis=-1)
     dipole_Am = i_ax * jnp.asarray(1e-9, dtype=i_ax.dtype) * dz
@@ -152,11 +160,20 @@ def population_dipole_from_psp(
     psp = jnp.asarray(psp_mV)
     scale = jnp.asarray(dipole_moment_scale_Am_per_mV, dtype=psp.dtype)
     ori = jnp.asarray(orientation_vec, dtype=psp.dtype)
-    if not isinstance(scale, jax.core.Tracer) and (not bool(jnp.isfinite(scale)) or float(scale) <= 0.0):
-        raise ValueError(f"dipole_moment_scale_Am_per_mV must be finite and > 0, got {scale}")
+    # Inside ``jax.jit`` the converted arrays are traced even when the inputs are fixed: judge those at compile time.
+    if not _holds_tracer(dipole_moment_scale_Am_per_mV):
+        with jax.ensure_compile_time_eval():
+            fixed_scale = jnp.asarray(dipole_moment_scale_Am_per_mV, dtype=psp.dtype)
+            scale_refused = not bool(jnp.isfinite(fixed_scale)) or float(fixed_scale) <= 0.0
+        if scale_refused:
+            raise ValueError(f"dipole_moment_scale_Am_per_mV must be finite and > 0, got {fixed_scale}")
     norm = jnp.linalg.norm(ori)
-    if not isinstance(norm, jax.core.Tracer) and (not bool(jnp.isfinite(norm)) or float(norm) <= 0.0):
-        raise ValueError("orientation_vec must be finite with positive norm")
+    if not _holds_tracer(orientation_vec):
+        with jax.ensure_compile_time_eval():
+            fixed_norm = jnp.linalg.norm(jnp.asarray(orientation_vec, dtype=psp.dtype))
+            norm_refused = not bool(jnp.isfinite(fixed_norm)) or float(fixed_norm) <= 0.0
+        if norm_refused:
+            raise ValueError("orientation_vec must be finite with positive norm")
     ori_unit = ori / norm
     dipole_Am = psp * scale
     return {

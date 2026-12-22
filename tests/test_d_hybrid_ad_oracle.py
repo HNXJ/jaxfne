@@ -198,3 +198,73 @@ def test_combined_exp_and_substep_post_reset_refractory_and_grad_convergence():
             assert errs_v_exp[-1] < 0.05, f"Free post-reset V error too large: {errs_v_exp}"
         assert errs_w_exp[-1] < 0.2, f"Post-reset w error too large: {errs_w_exp}"
         assert abs(grads_w[-1] - grads_w[-2]) < 0.5, f"dw/dI failed to converge: {grads_w}"
+
+
+def test_substep_events_refuses_a_refractory_time_shorter_than_the_step():
+    """With 0 < Tref_ms < dt_ms a spiking cell stays clamped for the rest of its step, so the next
+    spike comes late (Tref 0.3 ms, dt 1 ms: ISI 9.0 ms against 8.4 ms at a 0.005 ms step). The
+    option refuses concrete values by name; traced values pass; Tref == 0 and Tref >= dt run."""
+    import pytest
+
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    base = _make_lif_adex(fdtype)
+    st = (jnp.array([-50.5], dtype=fdtype), jnp.array([0.0], dtype=fdtype), jnp.array([0], dtype=jnp.int32))
+    iv = jnp.array([600.0], dtype=fdtype)
+
+    def run(tref, dt_ms=1.0):
+        p = base._replace(Tref_ms=jnp.array([tref], dtype=fdtype))
+        return adex_step(st, iv, p, dt_ms, integrator="exp", substep_events=True)
+
+    for bad in (0.3, 0.99):
+        with pytest.raises(ValueError, match=r"substep_events.*Tref_ms"):
+            run(bad)
+    # Control: a refusal that fires for every value would hide a broken condition.
+    for ok in (0.0, 1.0, 2.0):
+        _, spk = run(ok)
+        assert bool(spk[0])
+    # Tref == dt is valid at every step size: float32(0.7) and float32(0.9) lie just below 0.7 and 0.9.
+    for same in (0.1, 0.7, 0.9):
+        run(same, dt_ms=same)
+    # Without the option the same cell is not refused.
+    adex_step(st, iv, base._replace(Tref_ms=jnp.array([0.3], dtype=fdtype)), 1.0)
+    # A traced Tref_ms cannot be checked and passes.
+    traced = jax.jit(
+        lambda t: adex_step(st, iv, base._replace(Tref_ms=t), 1.0, integrator="exp", substep_events=True)[1]
+    )
+    assert bool(traced(jnp.array([0.3], dtype=fdtype))[0])
+
+
+def _two_cell_step(tref, dt_ms):
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    p = make_adex_params(["E", "E"])._replace(Tref_ms=jnp.asarray(tref, dtype=fdtype))
+    st = (jnp.full((2,), -50.5, dtype=fdtype), jnp.zeros((2,), dtype=fdtype), jnp.zeros((2,), dtype=jnp.int32))
+    iv = jnp.full((2,), 600.0, dtype=fdtype)
+    return adex_step(st, iv, p, dt_ms, integrator="exp", substep_events=True)
+
+
+def test_substep_events_refusal_checks_every_cell_against_every_step():
+    import pytest
+
+    refused = [
+        ([0.0, 0.5], 1.0),  # a mixed population: one short cell is enough
+        ([2.0, 0.5], 1.0),  # the short cell is the second one
+        ([0.05, 0.05], 0.1),  # the margin is relative to dt_ms, not dt_ms squared
+        ([0.3, 0.3], jnp.array([1.0, 1.0])),  # a per-cell step array
+        ([2.0, 0.3], jnp.array([1.0, 1.0])),
+        ([1.0, 1.0], jnp.array([1.0, 2.0])),  # short only against the step of the second cell
+    ]
+    for tref, dt_ms in refused:
+        with pytest.raises(ValueError, match=r"substep_events.*Tref_ms"):
+            _two_cell_step(tref, dt_ms)
+    for tref, dt_ms in (([0.0, 2.0], 1.0), ([1.0, 2.0], 1.0), ([0.0, 0.0], jnp.array([1.0, 2.0])), ([2.0, 2.0], jnp.array([1.0, 2.0]))):
+        _two_cell_step(tref, dt_ms)
+    # Tref equal to dt passes at the float32 rounding of the value.
+    _two_cell_step([0.7, 0.7], 0.7)
+    # A traced dt_ms is not checked.
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    # (the parameters are built outside the jitted function, so Tref_ms itself is concrete)
+    p = make_adex_params(["E", "E"])._replace(Tref_ms=jnp.asarray([0.3, 0.3], dtype=fdtype))
+    st = (jnp.full((2,), -50.5, dtype=fdtype), jnp.zeros((2,), dtype=fdtype), jnp.zeros((2,), dtype=jnp.int32))
+    iv = jnp.full((2,), 600.0, dtype=fdtype)
+    jitted = jax.jit(lambda dt: adex_step(st, iv, p, dt, integrator="exp", substep_events=True)[1])
+    assert jitted(jnp.asarray(1.0, dtype=fdtype)).shape == (2,)

@@ -42,8 +42,8 @@ def step_agsdr_transform(
     ``alpha_adaptive`` fields, this does NOT implement genetic deselection or
     adaptive two-phase search -- ``state`` is passed through unchanged, none
     of its extra fields are read or updated. For canonical Optax-compliant
-    nested AGSDR use :func:`agsdr_optax_transform` (which is accepted directly
-    by ``Model.tune(optimizer=...)`` via ``_resolve_optimizer``).
+    nested AGSDR use :func:`agsdr_optax_transform` (``Model.tune(optimizer=...)``
+    takes it only with ``mode="supervised"``; see that function).
     Kept for backward compatibility with any caller
     using the lower-level ``step(u_t, grad_l, state, hyperparams)``
     signature.
@@ -157,7 +157,21 @@ def agsdr_optax_transform(
     weight_scale: float = 1.0,
     activity_scale: float = 0.5,
 ) -> Any:
-    """Create a CANONICAL pure-JAX Optax ``GradientTransformationExtraArgs`` for nested AGSDR."""
+    """Create a CANONICAL pure-JAX Optax ``GradientTransformationExtraArgs`` for nested AGSDR.
+
+    Outside ``mode="supervised"`` the transform mixes the gradient with ``aux_updates``, which
+    you pass in ``tx.update(updates, state, params, aux_updates=...)``. Called without
+    ``aux_updates``, ``tx.update`` applies the plain update of ``inner_optimizer`` in every mode.
+
+    ``Model.tune(optimizer=tx)`` does not pass ``aux_updates``: it accepts the transform only
+    with ``mode="supervised"`` (a plain update of ``inner_optimizer``) and raises ``ValueError``
+    for any other mode; for those, call ``tx.update`` yourself. Even in ``"supervised"`` mode
+    ``Model.tune`` resolves a bare transform to ``differentiability_status="not_checked"``
+    and returns a blocked result without tuning. To run it, pass
+    ``OptimizerSpec(optimizer="optax_custom", optimizer_class="differentiable",
+    differentiability_status="differentiable", surrogate_status="not_applicable",
+    optax_transform=tx)``.
+    """
     if mode not in VALID_AGSDR_MODES:
         raise ValueError(f"Unknown AGSDR mode {mode!r}; expected one of {sorted(VALID_AGSDR_MODES)}")
     if int(k_aux) < 1 or int(k_alpha) < 1:

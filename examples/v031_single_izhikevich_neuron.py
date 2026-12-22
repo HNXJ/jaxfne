@@ -349,11 +349,12 @@ def main():
     print(f"  Saved: {voltage_fig_path}")
     print(f"  Saved: {raster_fig_path}")
 
-    # Copy to docs-stable _static/figures (committed paths referenced in docs)
+    # Copy to docs-stable _static/figures (skip when src and dst are identical)
     static_voltage = STATIC_FIGS / "v0301_single_neuron_voltage.png"
     static_raster = STATIC_FIGS / "v0301_single_neuron_raster.png"
-    shutil.copy2(voltage_fig_path, static_voltage)
-    shutil.copy2(raster_fig_path, static_raster)
+    for src, dst in ((voltage_fig_path, static_voltage), (raster_fig_path, static_raster)):
+        if src.resolve() != dst.resolve():
+            shutil.copy2(src, dst)
     print(f"  Copied to _static: {static_voltage}")
     print(f"  Copied to _static: {static_raster}")
 

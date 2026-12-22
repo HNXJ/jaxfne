@@ -21,6 +21,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from .validation import _asarray_fixed, _is_traced
+
 _STEP_ORDERS = ("default", "brian2")
 _DECAYS = ("exp", "euler")
 # State keys `simulate_adex_hdp_registered` writes under `return_state=True`
@@ -231,6 +233,26 @@ def _check_physical_adex_override(ctype: str, type_fields: Mapping[str, float]) 
             )
 
 
+def _checked_state_step(step):
+    """Return ``step`` when it is a traced value or a concrete integer >= 0, else raise ``ValueError``.
+
+    A concrete value is a Python or NumPy integer, or a 0-d integer array (``bool`` is refused).
+    """
+    if _is_traced(step):
+        return step
+    if isinstance(step, (jax.Array, np.ndarray)):
+        if step.ndim != 0 or not jnp.issubdtype(step.dtype, jnp.integer):
+            raise ValueError(f"state['step'] must be an int step counter; got {step!r}")
+        value = int(step)
+    elif isinstance(step, bool) or not isinstance(step, (int, np.integer)):
+        raise ValueError(f"state['step'] must be an int step counter; got {step!r}")
+    else:
+        value = int(step)
+    if value < 0:
+        raise ValueError(f"state['step'] must be >= 0; got {value}")
+    return step
+
+
 def adex_step(
     state,
     I_pA,
@@ -256,11 +278,27 @@ def adex_step(
       ``delta_ms = dt_ms * (v_thr - V) / (v_cand - V)``, resets at ``t + delta_ms``
       (applying ``b_pA`` to ``w`` at crossing), and propagates the remaining
       ``dt_ms - delta_ms`` with the selected ``integrator`` (including
-      ``exp_current`` at ``Vreset_mV``). Valid for ``Tref_ms == 0`` or
-      ``dt_ms <= Tref_ms`` (integer refractory step clamp).
+      ``exp_current`` at ``Vreset_mV``). The crossing time is sub-step; the refractory
+      period stays a whole number of steps (``round(Tref_ms / dt_ms)``), counted from the
+      next step, so the next spike comes about one step late, up to one and a half. A cell with
+      ``0 < Tref_ms < dt_ms`` would stay clamped for the rest of its step and lose most of
+      its free evolution, so ``substep_events=True`` refuses it with ``ValueError``. The
+      check compares every cell against ``dt_ms`` (a scalar, or an array that broadcasts
+      against the cells) with a relative margin of 1e-6 for float32 rounding; a traced
+      ``Tref_ms`` or ``dt_ms`` passes unchecked.
     """
     if step_order not in _STEP_ORDERS:
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
+    if substep_events and not (_is_traced(params.Tref_ms) or _is_traced(dt_ms)):
+        _tref = np.asarray(params.Tref_ms, dtype=np.float64)
+        _dt = np.asarray(dt_ms, dtype=np.float64)
+        # The margin covers float32 rounding: float32(0.7) is just below 0.7.
+        if bool(np.any((_tref > 0.0) & (_tref < _dt * (1.0 - 1e-6)))):
+            raise ValueError(
+                "adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; "
+                f"got Tref_ms in (0, dt_ms={dt_ms}): the cell would stay clamped for the rest "
+                "of its step. Use a smaller dt_ms or substep_events=False"
+            )
     if integrator not in _DECAYS:
         raise ValueError(f"integrator must be 'euler' or 'exp', got {integrator!r}")
     V, w, ref = state
@@ -944,7 +982,9 @@ def _validate_source_feedback(
     """Validate and normalize ``source_feedback`` for ``simulate_adex``.
 
     Admits three modes: ``record_only`` (``R``), ``closed_loop`` (``R`` + ``C``),
-    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1).
+    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1;
+    ``record_only`` accepts only 1). ``R``, ``C`` and ``q_replay`` are real arrays: bool and
+    complex dtypes are refused. Equations: :func:`simulate_adex`.
     """
     if not isinstance(source_feedback, Mapping):
         raise ValueError(
@@ -993,6 +1033,11 @@ def _validate_source_feedback(
                 f"source_feedback['lag_steps'] must be an integer >= 1; got {lag_raw!r}"
             )
         lag_steps = int(lag_raw)
+        if mode == "record_only" and lag_steps != 1:
+            raise ValueError(
+                f"source_feedback['lag_steps']={lag_steps} has no effect in record_only mode "
+                "(R only, nothing is fed back); omit it"
+            )
     else:
         lag_steps = 1
 
@@ -1000,16 +1045,20 @@ def _validate_source_feedback(
         if isinstance(raw, bool):
             raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
         try:
-            raw_j = jnp.asarray(raw)
+            raw_j = _asarray_fixed(raw)
         except (TypeError, ValueError) as exc:
             raise ValueError(
                 f"source_feedback[{name!r}] must be a numeric array; got {raw!r}"
             ) from exc
         if raw_j.dtype == jnp.bool_:
             raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
+        if jnp.issubdtype(raw_j.dtype, jnp.complexfloating):
+            raise ValueError(
+                f"source_feedback[{name!r}] must be a real array, not complex ({raw_j.dtype})"
+            )
         if dtype is not None:
             try:
-                arr_j = jnp.asarray(raw_j, dtype)
+                arr_j = _asarray_fixed(raw_j, dtype)
             except (TypeError, ValueError) as exc:
                 raise ValueError(
                     f"source_feedback[{name!r}] could not be cast to {dtype}"
@@ -1211,7 +1260,9 @@ def simulate_adex(
     (``artifacts/etudes/papers/caminos/caminos_jax.py`` lines 812, 840-846).
     ``None`` (the default) takes the historical path bit-identically; an onset
     without a mask, a wrong shape or dtype, or an onset outside
-    ``[0, n_steps)`` is refused.
+    ``[0, n_steps)`` is refused. With ``state=``, the onset is compared with the global step
+    count but must lie in ``[0, n_steps)`` of the current call, so an onset in a later block
+    cannot be reproduced by block runs.
 
     ``spike_replace_mask`` (bool ``[N]``) with ``spike_replace_lam`` (float
     ``[N]``, the mean Poisson count per step of each cell, every entry
@@ -1270,6 +1321,29 @@ def simulate_adex(
     without the six drive arguments, they are refused rather than silently
     ignored.
 
+    ``return_state=True`` adds ``state`` to the result: ``V_mV``, ``w_pA``, ``ref_steps``,
+    ``g_nS``, ``delay_ring`` (spikes of the last ``ring_length`` steps), ``ext_ring`` (pending
+    external counts), ``step`` (a 0-d ``int32`` count of steps run), ``ext_key`` (the drive key as
+    it stood after the last step) and the sizes ``n_neurons``, ``n_receptors``, ``ring_length`` and
+    ``n_ext_targets``. ``state=`` resumes from such a mapping with the same network and drive
+    arguments; the key chain continues from ``state["ext_key"]``, so ``key`` is not used again.
+    Run in blocks, the spikes and voltages equal those of one unsegmented run
+    (``tests/test_emitters_adex.py``, ``simulate_adex_chunks``). Arrays indexed by step
+    (``I_ext_pA`` of shape ``[n_steps, N]``) start at index 0 in every call, so pass each block its own
+    slice. ``state`` or ``return_state`` is refused with ``edge_delivery="event"``,
+    ``source_feedback``, ``spike_replace_*`` and ``edge_gain_schedule``; ``state`` is also
+    refused with ``V0_mV`` (the state holds ``V``), a per-step ``ext_lambda`` schedule (1-d or
+    2-d), a 2-d ``extm_lambda`` schedule and an ``ext_t_start_steps`` / ``ext_t_stop_steps``
+    window, and when its sizes differ from this network's, when ``step`` is missing or is not
+    an integer >= 0 (a traced value passes), when ``ext_key`` is missing, or, with an external
+    drive, when ``ext_key`` is neither a PRNG key nor a ``uint32`` array of shape ``(2,)``
+    (``(n_entries, 2)`` with the multi-target drive).
+
+    ``checkpoint_every=K`` (None by default) recomputes the scan in blocks of ``K`` steps
+    (``jax.checkpoint``) during reverse-mode differentiation, which lowers the memory a gradient
+    through a long run needs and leaves the forward result unchanged. ``K`` must be a positive
+    divisor of ``n_steps``; it is refused with ``source_feedback`` and with delay-0 edges.
+
     ``I_ext_pA`` is None, shape ``[N]`` (every step), or ``[n_steps, N]``. ``V0_mV`` is None
     (rest at ``EL``) or shape ``[N]``. ``edge_*`` arrays are all given or all None. Edge
     delays must be integers >= 1.
@@ -1301,6 +1375,24 @@ def simulate_adex(
     the two are bit-identical on CPU; otherwise they may differ in rounding of the
     per-target sum. Delay-0 fixed-point rounds read all ``edge0_*`` edges
     under both.
+
+    ``source_feedback`` (a mapping, default None) records source signals ``q`` and can feed
+    them back. Let ``I[n, r](t) = g[n, r](t) * (E_r - V[n](t))`` be the receptor current of
+    cell ``n`` in step ``t`` (pA; step 4 above, ``V(t)`` the voltage entering the step, positive
+    depolarizes). ``R`` (``[M, N, n_r]``, q-unit per pA) gives ``q[m](t) = sum_{n,r}
+    R[m, n, r] * I[n, r](t)``, returned as ``q`` (``[n_steps, M]``, units of ``R`` times pA).
+    ``C`` (``[N, M]``, pA per q-unit) returns it: with ``lag_steps = L`` (integer >= 1, default
+    1), cell ``n`` gets the extra current ``I_fb[n](t) = sum_m C[n, m] * q[m](t - L) -
+    sum_r D[n, r] * I[n, r](t - L)`` (pA, signed, zero for ``t < L``), added to the synaptic
+    current of step ``t``, with ``D[n, r] = sum_m C[n, m] * R[m, n, r]``: a cell's own
+    contribution is left out. Three modes: ``record_only`` (``R``; ``lag_steps``, when given,
+    is 1), ``closed_loop`` (``R`` and ``C``) and ``replay`` (``C`` and ``q_replay``,
+    ``[n_steps, M]``: ``I_fb[n](t) = sum_m C[n, m] * q_replay[t - L, m]``; the cell's own
+    contribution is included, and ``q`` is returned unchanged). Replaying the ``q`` of a
+    closed-loop run therefore reproduces that run only when ``D = 0`` (for one receptor
+    ``diag(C R) = 0``). With delay-0 edges, ``q`` uses the conductances after the delay-0
+    rounds of the step. ``R``, ``C`` and ``q_replay`` must be real, finite and numeric
+    (traced values pass).
 
     Returns a dict: ``spikes`` (bool ``[n_steps, N]``), ``V_mV`` (``[n_steps, N]``, after each
     step's update, only if ``record_v``: 4.6 GB in float32 at 9500 cells and 120000 steps),
@@ -2070,6 +2162,7 @@ def simulate_adex(
             raise ValueError(f"simulate_adex: state n_ext_targets={state['n_ext_targets']} != M={M}")
         if "step" not in state or state["step"] is None:
             raise ValueError("simulate_adex: state['step'] is required and must be an integer")
+        _checked_state_step(state["step"])
         if "ext_key" not in state or state["ext_key"] is None:
             raise ValueError("simulate_adex: state['ext_key'] is required")
         ext_key_val = state["ext_key"]
@@ -2122,7 +2215,8 @@ def simulate_adex(
             return next_carry, out
 
         if checkpoint_every is not None:
-            ck = int(checkpoint_every)
+            is_int = isinstance(checkpoint_every, (int, np.integer)) and not isinstance(checkpoint_every, bool)
+            ck = int(checkpoint_every) if is_int else 0
             if ck < 1 or (int(n_steps) % ck) != 0:
                 raise ValueError(
                     f"checkpoint_every must be a positive divisor of n_steps ({n_steps}); got {checkpoint_every!r}"
@@ -2596,21 +2690,7 @@ def simulate_adex_hdp_registered(
         except Exception:
             raise ValueError("state['hdp_key'] must be a JAX PRNG key") from None
         rule_base = state["hdp_key"]
-        t0 = state["step"]
-        if isinstance(t0, jax.Array):
-            if t0.ndim != 0 or not jnp.issubdtype(t0.dtype, jnp.integer) or jnp.issubdtype(t0.dtype, jnp.bool_):
-                raise ValueError(
-                    f"state['step'] must be an int step counter; got {t0!r}"
-                )
-            t0 = int(t0)
-        elif isinstance(t0, bool) or not isinstance(t0, (int, np.integer)):
-            raise ValueError(
-                f"state['step'] must be an int step counter; got {t0!r}"
-            )
-        else:
-            t0 = int(t0)
-        if t0 < 0:
-            raise ValueError(f"state['step'] must be >= 0; got {t0}")
+        t0 = int(_checked_state_step(state["step"]))
         carry_from_state = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),

@@ -218,7 +218,8 @@ def test_sphere_forward_applies_and_reports():
     pos, ori = folded_sphere_surface(30)
     fwd = SphereForward("meg", meg_sphere_leadfield(sens, nrm, pos, ori), "sarvas_1987_sphere", "T/(A m)")
     p = jnp.asarray(np.random.default_rng(6).normal(size=(5, 30)) * 1e-9)
-    assert_allclose(np.asarray(fwd.apply(p)), np.asarray(p @ fwd.W.T), rtol=1e-6)
+    want = np.asarray(p, np.float64) @ np.asarray(fwd.W, np.float64).T  # ``p @ W.T`` is low precision on the GPU
+    assert_allclose(np.asarray(fwd.apply(p)), want, rtol=0, atol=1e-6 * np.abs(want).max())
     rep = fwd.report()
     assert rep["modality"] == "meg" and rep["physical_amplitude_calibrated"] is False
     with pytest.raises(ValueError):

@@ -75,3 +75,48 @@ def test_explicit_simulation_object_still_works():
     sim = jtfne.Simulation(duration_ms=200.0, dt_ms=0.5, seed=1)
     sig = jtfne.simulate(model, sim)
     assert np.asarray(sig.V_m).shape[0] == int(200.0 / 0.5)
+
+
+def _conductance_model(family, seed):
+    """Ten cells of ``family`` with E->all edges drawn at p = 0.5 from the Configuration seed."""
+    cell_types, receptor = {"E": 0.8, "PV": 0.2}, {"tau_ms": 2.0, "reversal_mV": 0.0}
+    emitter, edge = {"adex_decay": "exp"}, {"delay_ms": 1.0}
+    if family == "hh":
+        cell_types, emitter, edge = {"E": 0.6, "Ig": 0.2, "Il": 0.2}, {}, {"sign": "excitatory"}
+        receptor.update(tau_r_ms=0.2, slope_mV=5.0, v_th_mV=-20.0, s0=0.1)
+    cfg = (jtfne.configuration()
+           .network(n=10, cell_types=cell_types)
+           .emitter(family=family, **emitter)
+           .runtime(seed=seed)
+           .mechanisms(name="ampa", kind="receptor", params=receptor)
+           .connections(name="e_all", source={"cell_type": "E"}, target={}, probability=0.5,
+                        weight=2.5, mechanism="ampa", **edge))
+    if family == "adex2comp":
+        for cell_type in ("E", "PV"):
+            cfg = cfg.cell_params({"cell_type": cell_type}, {"alpha_soma": 0.5, "g_c_nS": 10.0})
+    return jtfne.construct(cfg)
+
+
+@pytest.mark.parametrize("family", ["adex", "adex2comp", "hh"])
+def test_a_construction_seed_is_not_handed_to_a_route_that_takes_no_run_seed(family):
+    """``simulate(model)`` filled in the Configuration seed itself, then refused it as the caller's."""
+    run = {"duration_ms": 5.0, "dt_ms": 0.05}
+    model = _conductance_model(family, seed=7)
+    inherited = jtfne.simulate(model, **run)
+    assert np.array_equal(inherited.V_m, jtfne.simulate(model, seed=0, **run).V_m)
+    # The seed did its work at construction: another one draws other edges.
+    edges = [np.asarray(_conductance_model(family, seed=s).static[family]["pre"]) for s in (7, 8)]
+    assert not np.array_equal(*edges)
+    # A seed the caller does pass is still refused.
+    with pytest.raises(ValueError, match="seed"):
+        jtfne.simulate(model, seed=7, **run)
+    with pytest.raises(ValueError, match="seed"):
+        jtfne.simulate(model, runtime=jtfne.RuntimeConfig(seed=7), **run)
+
+
+def test_a_route_that_takes_a_run_seed_still_inherits_the_configuration_seed():
+    model = _build({"seed": 7})
+    run = {"duration_ms": 50.0, "dt_ms": 0.5}
+    inherited, seven, zero = (np.asarray(jtfne.simulate(model, **run, **kw).V_m)
+                              for kw in ({}, {"seed": 7}, {"seed": 0}))
+    assert np.array_equal(inherited, seven) and not np.array_equal(inherited, zero)

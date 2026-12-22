@@ -7,13 +7,12 @@ Each line has its todo row, named in the line.
 
 ## Owner-Held / Blocked Decisions
 
-- O-JDNA-LINK-STREAMS adding an area with rules of its own redraws the links a genome already has between areas (same probability, other pairs). Options, best first: (1) an opt-in genome field that keys each rule's random stream by its endpoints (area names included), its mechanism and an occurrence index among rules that share them, so existing genomes keep their realizations; (2) leave it documented; (3) change the default key, which redraws every pinned circuit with random connectivity, JDNA or not (`task-jdna-link-streams`) | Hamm | since 2026-12-21 | closes when Hamm picks one
 - O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv
 - O-0518-DOC0510 `G-6` (`<= 2,828`) met at `2,774` files (`40` docs, `7` scripts, `297` unpinned `b2_0510` receipts relocated to `jaxfne-research`); remaining pinned Wave 2 (`32` `artifacts/legacy/`, `28` `artifacts/archive/`, `73` `artifacts/e2/preregistration/`) awaits owner record-relocation policy in `scripts/record_hashes.json` (`72` `artifacts/protocol_*` frozen-cited `KEEP_PINNED`) | Hamm | since 2026-12-17 | closes when owner rules on pinned relocation policy (`task-0518-doc0510`, `G-7`)
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
 
-- O-0518-FIELD [Rank 1 — LANSA E0/E1] Remaining LANSA delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`) & calibrated finite-coherence coupling (`O-0518-LANSA-ADEX` closed 2026-12-18; `LANSA-SCZ`/`SCZ` has 0 `jaxfne` blocker, blocked on Mulvey 2025 `media-2.xlsx`; `Fixation-GLO` has 0 active `jaxfne` blocker) | agent | since 2026-12-17 | closes when self/cross spectral & calibrated coupling helpers pass conservation/reciprocity/PSD tests (`task-0518-field`)
+- O-0518-FIELD [Rank 1 — LANSA E0/E1] Remaining LANSA delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`, defined by HN 2026-12-22, in work) & calibrated finite-coherence coupling (definitions missing) (`O-0518-LANSA-ADEX` closed 2026-12-18; `LANSA-SCZ`/`SCZ` has 0 `jaxfne` blocker, blocked on Mulvey 2025 `media-2.xlsx`; `Fixation-GLO` has 0 active `jaxfne` blocker) | agent | since 2026-12-17 | closes when self/cross spectral & calibrated coupling helpers pass conservation/reciprocity/PSD tests (`task-0518-field`)
 
 ## Deferred (0.5.18 — No Active Consumer Blocker)
 

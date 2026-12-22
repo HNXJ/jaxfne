@@ -675,3 +675,74 @@ def test_o_t1_no_float64_truncation_warnings_when_x64_disabled():
     assert out_psd["psd_per_hz"].dtype == jnp.float32
     node = jms.hdp_rule_to_subsystem_node("stdp_test", "trace_stdp", dt_ms=0.5)
     assert node.init_state["H"].dtype == jnp.float32
+
+
+# Forward values of the three modes coincide at hill_n == 1 (regularized is a shifted Hill
+# curve for any other exponent, by design).
+_PKPD_MODES = (("exact", 0.0), ("surrogate_zero", 0.0), ("regularized", 1e-3))
+
+
+def _simulate_pkpd(**rule_params):
+    import jaxfne as jtfne
+    import jaxfne.hdp_rules_pkpd  # noqa: F401  (registers pkpd_modulation)
+
+    cfg = (
+        jtfne.build_laminar_column(n=40, ei_profile="canonical")
+        .runtime(enable_hdp=True, hdp_params={"hdp_rule": "pkpd_modulation", "hdp_rule_params": rule_params})
+        .set_emitter("izhikevich", "cortical_eig")
+        .probes(["spikes", "V_m"], n_contacts=4)
+        .field(domain="laminar_column", conductivity="proxy", boundary="mean_zero_neumann")
+    )
+    return np.asarray(jtfne.simulate(jtfne.construct(cfg), duration_ms=100.0, dt_ms=0.5, seed=0).V_m)
+
+
+def test_pkpd_rule_grad_modes_pass_validation_and_simulate_alike():
+    from jaxfne.hdp_rule import check_hdp_rule_params
+
+    base = {"infusion_rate": 50.0, "ec50": 0.01, "gain_w": 2.0, "k_e0_per_s": 50.0}
+    traces = []
+    for mode, c_eps in _PKPD_MODES:
+        merged = check_hdp_rule_params("pkpd_modulation", {"grad_mode": mode, "c_eps": c_eps})
+        assert (merged["grad_mode"], merged["c_eps"]) == (mode, c_eps)
+        traces.append(_simulate_pkpd(**base, grad_mode=mode, c_eps=c_eps))
+    # The GPU differs in the last float32 digit.
+    np.testing.assert_allclose(traces[1], traces[0], rtol=0 if jax.default_backend() == "cpu" else 1e-6)
+    np.testing.assert_allclose(traces[2], traces[0], atol=1e-2)
+    assert not np.allclose(traces[0], _simulate_pkpd(**{**base, "infusion_rate": 0.0}), atol=1e-2)
+
+
+def test_pkpd_rule_refuses_an_unknown_grad_mode_by_name():
+    with pytest.raises(ValueError, match="grad_mode must be one of"):
+        _simulate_pkpd(grad_mode="surogate_zero")
+
+
+def test_pkpd_rule_grad_mode_changes_the_derivative_at_the_cusp():
+    """At c_e == 0 with 0 < hill_n < 1: exact is unbounded, surrogate_zero 0, regularized finite."""
+    from jaxfne.hdp_rule import HDPRuleContext, check_hdp_rule_params, get_hdp_rule
+    import jaxfne.hdp_rules_pkpd  # noqa: F401
+
+    desc, step = get_hdp_rule("pkpd_modulation")
+
+    def occupancy_slope(mode, c_eps):
+        params = check_hdp_rule_params(
+            "pkpd_modulation", {"hill_n": 0.5, "grad_mode": mode, "c_eps": c_eps}
+        )
+
+        def occ(infusion):
+            zero = jnp.zeros((1,), dtype=jnp.float32)
+            ctx = HDPRuleContext(
+                H=zero, aux=jnp.zeros((len(desc.aux_coords),), dtype=jnp.float32),
+                v=zero, u=zero, spikes=zero, prev_spikes=zero, syn_state=zero,
+                w=jnp.ones((1,), dtype=jnp.float32), pre=jnp.zeros((1,), dtype=jnp.int32),
+                post=jnp.zeros((1,), dtype=jnp.int32), exc_mask=jnp.zeros((1,), dtype=bool),
+                dt=jnp.float32(50.0), n_neurons=1,
+                rule_params={**params, "infusion_rate": infusion}, key=jax.random.PRNGKey(0),
+            )
+            return step(ctx).j_aux[4]
+
+        return float(jax.jit(jax.grad(occ))(jnp.float32(0.0)))
+
+    assert occupancy_slope("surrogate_zero", 0.0) == 0.0
+    assert not np.isfinite(occupancy_slope("exact", 0.0))
+    regularized = occupancy_slope("regularized", 1e-3)
+    assert np.isfinite(regularized) and regularized > 0.0

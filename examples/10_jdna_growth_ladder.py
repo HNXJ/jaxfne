@@ -144,8 +144,7 @@ def run(raw: dict, *, input_layer: str | None = None, duration_ms: float = 1200.
         ampa = next(r for r in static["receptor_names"] if r.startswith("AMPA"))
         drive = {"target_cell_types": ["E"], "target_layers": [input_layer], "n_sources": 100,
                  "rate_hz": 20.0, "weight_nS": 0.8, "mechanism": ampa, "delay_ms": 1.0, "seed": seed}
-    # The Poisson input carries its own seed; the adex run takes none.
-    spikes = np.asarray(J.simulate(model, seed=0, poisson_drive=drive).spikes)
+    spikes = np.asarray(J.simulate(model, poisson_drive=drive).spikes)
     keys = [(r["area"], r["layer"], r["cell_type"]) for r in model.neuron_table()]
     kept = spikes[round(BURN_MS / dt_ms):]
     hz = kept.sum(axis=0) / (kept.shape[0] * dt_ms / 1000.0)

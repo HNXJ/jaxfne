@@ -22,6 +22,7 @@ import numpy as np
 # diagnostics.py. They are imported (not redefined) here so that
 # ``fields.proxy.<name>`` continues to resolve and the public
 # ``jtfne.validate_projection_invariants`` has exactly one definition.
+from ..validation import _holds_tracer
 from .diagnostics import (
     _dtype_name,
     _finite_bool,
@@ -1077,11 +1078,18 @@ def spectrolaminar_bandpower(
 
     freqs_arr = jnp.asarray(freqs, dtype=jnp.float32)
     psd_arr = jnp.asarray(psd, dtype=jnp.float32)
+    # Fixed frequencies give the masks on the host, so a traced ``psd`` can be jitted and differentiated.
+    host_freqs = None
+    if not _holds_tracer(freqs):
+        host_freqs = np.asarray(freqs, dtype=np.float32)
 
     bandpower = {}
     for band_name, (f_min, f_max) in bands.items():
-        mask = (freqs_arr >= f_min) & (freqs_arr <= f_max)
-        if jnp.any(mask):
+        if host_freqs is None:
+            mask = (freqs_arr >= f_min) & (freqs_arr <= f_max)
+        else:
+            mask = (host_freqs >= f_min) & (host_freqs <= f_max)
+        if mask.any():
             power = jnp.mean(psd_arr[mask, :], axis=0)
             bandpower[band_name] = jnp.asarray(power, dtype=jnp.float32)
         else:

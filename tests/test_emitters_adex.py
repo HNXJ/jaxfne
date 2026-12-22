@@ -1018,3 +1018,98 @@ def test_packet_b_adex_chunks_fail_closed_bfloat16_record_v_and_state_guards():
     np.testing.assert_array_equal(spk_multi, np.asarray(ref_multi.spikes, dtype=bool))
 
 
+def _small_network(**extra):
+    kw = dict(
+        dt_ms=DT_MS,
+        edge_pre=np.array([0, 1], dtype=np.int32),
+        edge_post=np.array([1, 2], dtype=np.int32),
+        edge_weight_nS=np.array([2.0, 2.0], dtype=np.float32),
+        edge_receptor=np.array([0, 0], dtype=np.int32),
+        edge_delay_steps=np.array([2, 3], dtype=np.int32),
+        receptor_reversal_mV=(0.0,),
+        receptor_tau_ms=(2.0,),
+        decay="exp",
+        I_ext_pA=np.array([300.0, 100.0, 0.0], dtype=np.float32),
+    )
+    kw.update(extra)
+    return make_adex_params(["E", "PV", "E"]), kw
+
+
+@pytest.mark.parametrize("bad", [1.5, -5, True, -1, np.float32(2.0)])
+def test_simulate_adex_state_step_must_be_a_nonnegative_integer(bad):
+    params, kw = _small_network()
+    first = simulate_adex(params, n_steps=10, return_state=True, **kw)
+    with pytest.raises(ValueError, match=r"state\['step'\]"):
+        simulate_adex(params, n_steps=10, state=dict(first["state"], step=bad), **kw)
+
+
+def test_simulate_adex_state_step_accepts_integers_and_traced_values():
+    params, kw = _small_network()
+    first = simulate_adex(params, n_steps=10, return_state=True, **kw)
+    for good in (0, 7, np.int64(3), jnp.int32(4)):
+        simulate_adex(params, n_steps=10, state=dict(first["state"], step=good), **kw)
+    # Control: the continuation from the returned counter is unchanged.
+    direct = simulate_adex(params, n_steps=10, state=first["state"], **kw)
+    # A state that went through np.savez holds every entry as an array, 0-d for the counters.
+    restored = {k: v if v is None else np.asarray(v) for k, v in first["state"].items()}
+    resumed = simulate_adex(params, n_steps=10, state=restored, **kw)
+    np.testing.assert_array_equal(np.asarray(resumed["V"]), np.asarray(direct["V"]))
+
+    def run(step):
+        out = simulate_adex(params, n_steps=10, state=dict(first["state"], step=step), **kw)
+        return out["V"]
+
+    jax.jit(run)(jnp.int32(5))
+
+
+def test_simulate_adex_state_step_that_is_not_a_scalar_integer_is_refused():
+    params, kw = _small_network()
+    first = simulate_adex(params, n_steps=10, return_state=True, **kw)
+    with pytest.raises(ValueError, match=r"state\['step'\]"):
+        simulate_adex(params, n_steps=10, state=dict(first["state"], step=[1]), **kw)
+
+
+def test_hdp_registered_state_step_uses_the_same_check():
+    from jaxfne.emitters_adex import _checked_state_step
+
+    assert _checked_state_step(3) == 3
+    assert _checked_state_step(jnp.int32(3)) == 3
+    assert _checked_state_step(np.asarray(3, dtype=np.int32)) == 3
+    for bad in (1.5, -5, True, np.float32(1.0), jnp.float32(1.0), jnp.zeros((2,), jnp.int32), "3",
+                np.asarray(3.0), np.asarray(True), np.asarray([3]), np.asarray(-3)):
+        with pytest.raises(ValueError, match=r"state\['step'\]"):
+            _checked_state_step(bad)
+
+
+@pytest.mark.parametrize("bad", [3, 0, -2, 11, 1.5, 5.0, True])
+def test_checkpoint_every_must_be_a_positive_divisor_of_n_steps(bad):
+    params, kw = _small_network()
+    with pytest.raises(ValueError, match=r"checkpoint_every.*positive divisor"):
+        simulate_adex(params, n_steps=10, checkpoint_every=bad, **kw)
+    # Control: a divisor runs and matches the plain run.
+    plain = simulate_adex(params, n_steps=10, **kw)
+    blocked = simulate_adex(params, n_steps=10, checkpoint_every=5, **kw)
+    np.testing.assert_array_equal(np.asarray(plain["V"]), np.asarray(blocked["V"]))
+
+
+def test_checkpoint_every_refuses_source_feedback():
+    params, kw = _small_network()
+    feedback = {"R": np.zeros((10, 3, 1), dtype=np.float32)}
+    with pytest.raises(ValueError, match="checkpoint_every"):
+        simulate_adex(params, n_steps=10, checkpoint_every=5, source_feedback=feedback, **kw)
+    simulate_adex(params, n_steps=10, source_feedback=feedback, **kw)
+
+
+def test_checkpoint_every_refuses_delay_zero_edges():
+    params, kw = _small_network(
+        edge0_pre=np.array([0], dtype=np.int32),
+        edge0_post=np.array([2], dtype=np.int32),
+        edge0_weight_nS=np.array([1.0], dtype=np.float32),
+        edge0_receptor=np.array([0], dtype=np.int32),
+        intra_step_rounds=2,
+    )
+    with pytest.raises(ValueError, match="checkpoint_every.*delay-0"):
+        simulate_adex(params, n_steps=10, checkpoint_every=5, **kw)
+    simulate_adex(params, n_steps=10, **kw)
+
+

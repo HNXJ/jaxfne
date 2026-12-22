@@ -55,8 +55,8 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
         p["ec50"],
         p["hill_n"],
         e_max=1.0,
-        grad_mode=p.get("grad_mode", "exact"),
-        c_eps=p.get("c_eps", 0.0),
+        grad_mode=p["grad_mode"],
+        c_eps=p["c_eps"],
     )
     min_w_scale = jnp.asarray(raw_min_scale, dtype=ctx.v.dtype)
     w_scale_next = jnp.maximum(
@@ -116,6 +116,8 @@ register_hdp_rule(
             "gain_w": 0.0,
             "gain_bias": 0.0,
             "min_w_scale": 1e-4,
+            "grad_mode": "exact",
+            "c_eps": 0.0,
             "target_edge_mask": None,
             "target_neuron_mask": None,
         },
