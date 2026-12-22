@@ -65,7 +65,7 @@ every `w_mech` by $\sqrt{N/N_{ref}}$, so an edge weighs `w_mech / sqrt(N_ref)` a
 every network size; at `1` it weighs `w_mech` itself. Areas appended after the
 existing ones then leave the cells, positions, within-area edges and weights of
 the original circuit unchanged at the same seeds. If they also send it no input,
-it runs as it did alone, up to float32 rounding of the weights. Poisson input
+it runs as it did alone, up to float32 rounding. Poisson input
 keeps this on `adex`; `izhikevich`, `lif` and `rate` draw it for the whole network at
 once, so the input itself changes with size. Placing a new area before the
 original circuit can redraw its cell counts, positions and edges. Links between
