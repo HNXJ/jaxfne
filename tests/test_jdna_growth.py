@@ -13,12 +13,13 @@ import dataclasses
 import json
 import math
 
+import jax
 import numpy as np
 import pytest
 
 import jaxfne as J
 from jaxfne._construct_connectivity import _compile_connection_rules
-from jaxfne.connectivity import compile_connection_rules
+from jaxfne.connectivity import _rule_key, compile_connection_rules
 from jaxfne.emitters import resolve_edge_weight
 from jaxfne.jdna import (
     develop,
@@ -259,6 +260,12 @@ def test_endpoint_streams_are_independent_of_each_other():
             assert abs(len(sets[x] & sets[y]) - mean) < 5 * math.sqrt(var)
 
 
+def test_a_label_always_gives_the_same_key():
+    # Another derivation would silently redraw every labelled circuit.
+    with jax.default_prng_impl("threefry2x32"):
+        assert _rule_key(jax.random.PRNGKey(3), 0, "abc").tolist() == [1179789041, 2101374753]
+
+
 def _derived(**extra):
     """A distance rule linking the E cells of A and B both ways, at 5 ms."""
     return {"kind": "exponential_distance", "positions": {"A": 0.0, "B": 1.0}, "p_max": 0.5, "decay": 1.0,
@@ -304,7 +311,7 @@ def test_appending_an_explicit_link_keeps_the_pairs_of_a_derived_one():
 
 
 def _linked(**link):
-    raw = _raw(_area("A", 20), _area("B", 20), area_connections=[_link("A", "B", **link)])
+    raw = _raw(_area("A", 20), _area("B", 20), area_connections=[_link("A", "B", **link)], weight_reference_n=40)
     return develop(pseudogenome_from_dict({**raw, **ENDPOINTS}))
 
 
@@ -319,14 +326,16 @@ def test_merging_two_labelled_tensors_suffixes_the_repeated_labels(route):
 
     def pairs(t):
         model = J.construct(t, J.RuntimeConfiguration(seed=3, duration_ms=5.0, dt_ms=0.1, emitter=route))
-        pre, post, _, delay = _edges(model, [a.name for a in t.areas])
-        return set(zip(pre.tolist(), post.tolist(), delay.tolist()))
+        pre, post, w, delay = _edges(model, [a.name for a in t.areas])
+        return dict(zip(zip(pre.tolist(), post.tolist(), delay.tolist()), w.tolist()))
 
     alone, both = pairs(tensor), pairs(merge_neuronal_tensors([tensor, tensor]))
     first = {e for e in both if max(e[:2]) < 40}
     second = {(a - 40, b - 40, d) for a, b, d in both if min(a, b) >= 40}
-    assert first == alone and len(alone) > 100 and len(first) + len(second) == len(both)
+    assert first == set(alone) and len(alone) > 100 and len(first) + len(second) == len(both)
     assert second and second != first
+    # The reference size belongs to the genome: twice the cells weaken each synapse by sqrt(2).
+    np.testing.assert_allclose([both[e] / alone[e] for e in alone], math.sqrt(0.5), rtol=1e-6)
 
 
 def test_merge_renames_only_the_labels_of_earlier_tensors():
@@ -341,6 +350,12 @@ def test_merge_renames_only_the_labels_of_earlier_tensors():
         dataclasses.replace(link, stream=None)])
     assert [c.stream for c in merge_neuronal_tensors([own, own]).area_connections] == [
         "s", "s_1", None, "s_2", "s_1_1", None]
+    first = dataclasses.replace(tensor, area_connections=own.area_connections[:1])
+    assert [c.stream for c in merge_neuronal_tensors([first, own]).area_connections] == [
+        "s", "s_2", "s_1", None]
+    # An input whose labels are free comes back as it was given.
+    area = dataclasses.replace(tensor.areas[0], inter_connections=tuple(tensor.areas[0].inter_connections))
+    assert merge_neuronal_tensors([dataclasses.replace(tensor, areas=[area])]).areas[0] == area
     # One input that repeats a label is still refused.
     twice = dataclasses.replace(tensor, area_connections=[
         link, dataclasses.replace(link, target_neuron_type="PV")])
@@ -377,7 +392,7 @@ def test_a_stream_that_would_be_ignored_or_shared_is_refused():
         _link("A", "B")]), **ENDPOINTS}))
     link, inner = tensor.area_connections[0], tensor.areas[0].inter_connections[0]
     for conn in (link, inner):
-        for bad in ("", 3, True):
+        for bad in ("", 3, True, "\ud800"):
             with pytest.raises(ValueError, match="stream"):
                 dataclasses.replace(conn, stream=bad)
     # One label on two rules would draw the same pairs for both.

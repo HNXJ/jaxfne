@@ -1892,15 +1892,11 @@ def merge_neuronal_tensors(
                     inter_connections=_UNSPECIFIED_CONNECTIONS,
                 )
             else:
-                merged = replace(
-                    area,
-                    name=new_name,
-                    pose=pose,
-                    inter_connections=[
-                        replace(c, stream=stream_map[c.stream]) if c.stream in stream_map else c
-                        for c in area.inter_connections
-                    ],
-                )
+                merged = replace(area, name=new_name, pose=pose)
+                if stream_map:
+                    merged = replace(merged, inter_connections=[
+                        replace(c, stream=stream_map.get(c.stream, c.stream))
+                        for c in area.inter_connections])
             object.__setattr__(merged, "_pose_specified", pose_specified)
             merged_areas.append(merged)
         for ac in tensor.area_connections:

@@ -1148,7 +1148,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `connection {...} references unknown mechanism {...}; declared mechanisms: {...}` |
 | `ValueError` | `fixed_indegree in_degree={...} exceeds the {...} available presynaptic neurons for post neuron {...}` |
 | `ValueError` | `multinomial sampling draws K>0 synapses but every (pre, post) pair of the rule is a refused self pai` |
-| `ValueError` | `{...} stream must be a non-empty string; got {...}` |
+| `ValueError` | `{...} stream must be a non-empty string that UTF-8 can encode; got {...}` |
 | `ValueError` | `connection {...} scalar weight must be finite` |
 | `ValueError` | `connection {...} weight must be a number or WeightInitSpec mapping` |
 | `ValueError` | `connection {...} scalar value must be finite` |

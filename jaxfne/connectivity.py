@@ -1169,8 +1169,10 @@ def _candidate_pairs_localized(
 
 def validate_stream(stream: Any, *, label: str) -> Optional[str]:
     """Check a connection's random-stream label (None = undeclared = keyed by place in the list)."""
-    if stream is not None and (not isinstance(stream, str) or not stream):
-        raise ValueError(f"{label} stream must be a non-empty string; got {stream!r}")
+    if stream is not None and (
+        not isinstance(stream, str) or not stream or any("\ud800" <= c <= "\udfff" for c in stream)
+    ):
+        raise ValueError(f"{label} stream must be a non-empty string that UTF-8 can encode; got {stream!r}")
     return stream
 
 

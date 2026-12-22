@@ -81,6 +81,8 @@ random draws then follow the construct seed and that label. While the population
 sizes it connects are unchanged, appended areas and reordered rules keep its
 pairs and delays. Appended areas keep its weights only with `weight_reference_n`.
 Merging two tensors suffixes repeated labels, so each copy draws its own pairs.
+`weight_reference_n` holds for the size the genome was developed at: merging or
+extending the tensor afterwards weakens its synapses, so add areas to the genome.
 Three limits:
 
 - Declaring the field on an existing genome redraws its edges once.
