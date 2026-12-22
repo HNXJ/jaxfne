@@ -19,7 +19,6 @@ import math
 import jax
 import jax.numpy as jnp
 import numpy as np
-import pytest
 
 from jaxfne._model_evaluate import _evaluate_soft_rate_targets
 from jaxfne.emitters_adex import adex_step, make_adex_params
