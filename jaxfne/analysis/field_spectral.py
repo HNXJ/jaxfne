@@ -20,16 +20,34 @@ Conventions shared by every function here:
 * A relative closure error is the largest absolute mismatch divided by the largest magnitude
   among the quantities compared. It is computed from the returned powers, not the normalized
   ones: it is NaN where these overflow and 0 where all of them underflow to 0. A closure error
-  does not bound the relative error of ``P_total`` when the parts nearly cancel.
+  does not bound the relative error of ``P_total`` when the parts nearly cancel. It is one
+  number per call, relative to the largest power in the call, so a defect confined to a
+  frequency that carries a small fraction of that power gives a value near rounding level;
+  compare frequency by frequency when a weak band matters.
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 
 from ..validation import _is_traced
+
+
+def _array(x: Any, dtype: Any = None) -> jax.Array:
+    """``jnp.asarray(x, dtype)``, concrete when ``x`` holds no tracer.
+
+    Inside ``jit`` every ``jnp`` operation is traced, also on a fixed argument. An argument
+    that holds no tracer is converted at compile time, so the host checks see it whatever its
+    type; a traced argument, or a list holding a tracer, is converted as usual.
+    """
+    if any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(x)):
+        return jnp.asarray(x, dtype=dtype)
+    with jax.ensure_compile_time_eval():
+        return jnp.asarray(x, dtype=dtype)
 
 
 def _check_finite_eager(arr: jax.Array, name: str) -> None:
@@ -40,9 +58,9 @@ def _check_finite_eager(arr: jax.Array, name: str) -> None:
 
 def _inexact(x) -> jax.Array:
     """Array view of ``x``, with integer and boolean input promoted to floating."""
-    arr = jnp.asarray(x)
+    arr = _array(x)
     if not jnp.issubdtype(arr.dtype, jnp.inexact):
-        arr = jnp.asarray(arr, dtype=jnp.result_type(float))
+        arr = _array(arr, jnp.result_type(float))
     return arr
 
 
@@ -51,13 +69,20 @@ def _real_dtype(*arrays: jax.Array):
 
 
 def _peak_normalized(x: jax.Array, axes: tuple[int, ...]) -> jax.Array:
-    """``x`` divided by its peak magnitude over ``axes``; an all-zero slice stays zero.
+    """``x`` divided by its peak magnitude over ``axes``, rounded down to a power of two; an all-zero slice stays zero.
+
+    A power of two makes the division exact, so integer-valued input that cancels still cancels
+    to exactly 0; the largest magnitude of the result lies in ``[1, 2)``. A NaN or infinite peak
+    is kept as the scale, so the slice becomes NaN as with an unrounded peak.
 
     The scale is a constant for differentiation: every quantity built from the result is
     homogeneous of degree 0 in ``x``, so no derivative is lost.
     """
     peak = jnp.max(jnp.abs(jax.lax.stop_gradient(x)), axis=axes, keepdims=True)
-    return x / jnp.where(peak == 0, jnp.ones_like(peak), peak)
+    _, exponent = jnp.frexp(peak)
+    power_of_two = jnp.ldexp(jnp.ones_like(peak), exponent - 1)
+    scale = jnp.where(jnp.isfinite(peak), power_of_two, peak)
+    return x / jnp.where(peak == 0, jnp.ones_like(peak), scale)
 
 
 def _safe_sqrt(x: jax.Array) -> jax.Array:
@@ -329,7 +354,7 @@ def decompose_population_pair_cross_spectra(
 
     rdt = _real_dtype(K_tr, I_sp)
     if polarity is not None:
-        pol = jnp.asarray(polarity, dtype=rdt)
+        pol = _array(polarity, rdt)
         if pol.shape != (K_tr.shape[0],):
             raise ValueError(f"polarity must have shape ({K_tr.shape[0]},), got {pol.shape}")
         _check_finite_eager(pol, "polarity")
@@ -440,15 +465,14 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
         s_sum = jnp.sum(spectra, axis=1)  # (K, F)
         p_sum = jnp.mean(jnp.real(s_sum * jnp.conj(s_sum)), axis=0)  # (F,)
         p_auto = jnp.sum(s_cell, axis=0)  # (F,)
-        c_mn = jnp.einsum("kmf,knf->fmn", spectra, jnp.conj(spectra), precision=prec) / K_tap  # (F, M, M)
-        return s_cell, p_sum, p_auto, c_mn
+        return s_cell, p_sum, p_auto
 
-    _, P_sum, P_auto, _ = moments(I_sp)
+    _, P_sum, P_auto = moments(I_sp)
     P_cross = P_sum - P_auto  # (F,)
     max_rel_closure_err = _endogenous_closure_error(P_sum, P_auto, P_cross, I_sp)
 
     # rho_endog and cross_power_frac: one scale per frequency, so the cells stay comparable.
-    _, P_sum_n, P_auto_n, _ = moments(_peak_normalized(I_sp, (0, 1)))
+    _, P_sum_n, P_auto_n = moments(_peak_normalized(I_sp, (0, 1)))
     P_cross_n = P_sum_n - P_auto_n
     rho_endog = _safe_ratio(P_cross_n, (M_f - 1.0) * P_auto_n)
     silent = P_auto_n == 0
@@ -463,7 +487,9 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
         ),
     )
     # msc: each cell is divided by its own peak over tapers, so a weak cell keeps its coherence.
-    S_cell_n, _, _, C_n = moments(_peak_normalized(I_sp, (0,)))
+    I_cell_n = _peak_normalized(I_sp, (0,))
+    S_cell_n, _, _ = moments(I_cell_n)
+    C_n = jnp.einsum("kmf,knf->fmn", I_cell_n, jnp.conj(I_cell_n), precision=prec) / K_tap  # (F, M, M)
     root = _safe_sqrt(S_cell_n.T)  # (F, M)
     coh = _safe_ratio(_safe_abs(C_n), root[:, :, None] * root[:, None, :])
     msc = jnp.sum(coh * coh * off_mask[None, :, :], axis=(1, 2)) / (M_f * (M_f - 1.0))
@@ -533,9 +559,9 @@ def spectral_field_observation(
 
     prec = jax.lax.Precision.HIGHEST
     out_c_dtype = jnp.result_type(G, B_mat, S, jnp.complex64)
-    G = jnp.asarray(G, dtype=out_c_dtype)
-    B_mat = jnp.asarray(B_mat, dtype=out_c_dtype)
-    S = jnp.asarray(S, dtype=out_c_dtype)
+    G = _array(G, out_c_dtype)
+    B_mat = _array(B_mat, out_c_dtype)
+    S = _array(S, out_c_dtype)
 
     if G.ndim == 2:
         A_2d = jnp.einsum("cm,mn->cn", G, B_mat, precision=prec)

@@ -15,6 +15,7 @@ as the package stores them, are passed to these functions as ``z = -depth``.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from typing import Any
 
@@ -23,6 +24,24 @@ import jax.numpy as jnp
 import numpy as np
 
 from ..validation import _is_traced
+
+
+def _eager_when_fixed(*args: Any):
+    """Context for an operation on arguments as the caller gave them.
+
+    Inside ``jit`` every ``jnp`` operation is traced, also on a fixed argument. When no argument
+    holds a tracer the operation runs at compile time, so its result stays concrete and the host
+    checks below see it; otherwise the operation is traced as usual.
+    """
+    if any(_is_traced(leaf) for arg in args for leaf in jax.tree_util.tree_leaves(arg)):
+        return contextlib.nullcontext()
+    return jax.ensure_compile_time_eval()
+
+
+def _array(x: Any, dtype: Any = None) -> jax.Array:
+    """``jnp.asarray(x, dtype)``, concrete when ``x`` holds no tracer."""
+    with _eager_when_fixed(x):
+        return jnp.asarray(x, dtype=dtype)
 
 
 def _check_positive_finite_eager(arr: jax.Array, name: str) -> None:
@@ -59,17 +78,16 @@ def disc_on_axis_potential_v(
     without the cancellation of the difference form far from the disc. The gradient at
     ``delta_um == 0`` is 0, and an invalid radius or conductivity gives NaN when traced.
     """
-    d_um = jnp.asarray(delta_um)
-    r_um = jnp.asarray(radius_um)
-    curr = jnp.asarray(current_pA)
-    sig = jnp.asarray(sigma_s_per_m)
-    out_dtype = jnp.result_type(d_um, r_um, curr, sig)
-    if not jnp.issubdtype(out_dtype, jnp.floating):
-        out_dtype = jnp.result_type(out_dtype, jnp.float32)
-    d_um = jnp.asarray(d_um, dtype=out_dtype)
-    r_um = jnp.asarray(r_um, dtype=out_dtype)
-    curr = jnp.asarray(current_pA, dtype=out_dtype)
-    sig = jnp.asarray(sigma_s_per_m, dtype=out_dtype)
+    d_um = _array(delta_um)
+    r_um = _array(radius_um)
+    curr = _array(current_pA)
+    sig = _array(sigma_s_per_m)
+    # At least float32: the 1e-12 pA-to-A factor underflows in float16.
+    out_dtype = jnp.promote_types(jnp.result_type(d_um, r_um, curr, sig), jnp.float32)
+    d_um = _array(d_um, out_dtype)
+    r_um = _array(r_um, out_dtype)
+    curr = _array(curr, out_dtype)
+    sig = _array(sig, out_dtype)
 
     _check_finite_eager(d_um, "delta_um")
     _check_finite_eager(curr, "current_pA")
@@ -100,22 +118,23 @@ def slab_mean_axial_field_mv_per_mm(
 
     ``z`` increases toward the pia and ``E_axis = +dPhi/dz``; pass depths below the pia as ``-depth``.
     """
-    z_d = jnp.asarray(z_disc_um)
-    a_um = jnp.asarray(slab_lo_um)
-    b_um = jnp.asarray(slab_hi_um)
-    out_dtype = jnp.result_type(
-        z_d,
-        jnp.asarray(radius_um),
-        a_um,
-        b_um,
-        jnp.asarray(current_pA),
-        jnp.asarray(sigma_s_per_m),
+    z_d = _array(z_disc_um)
+    a_um = _array(slab_lo_um)
+    b_um = _array(slab_hi_um)
+    out_dtype = jnp.promote_types(
+        jnp.result_type(
+            z_d,
+            _array(radius_um),
+            a_um,
+            b_um,
+            _array(current_pA),
+            _array(sigma_s_per_m),
+        ),
+        jnp.float32,
     )
-    if not jnp.issubdtype(out_dtype, jnp.floating):
-        out_dtype = jnp.result_type(out_dtype, jnp.float32)
-    z_d = jnp.asarray(z_d, dtype=out_dtype)
-    a_um = jnp.asarray(a_um, dtype=out_dtype)
-    b_um = jnp.asarray(b_um, dtype=out_dtype)
+    z_d = _array(z_d, out_dtype)
+    a_um = _array(a_um, out_dtype)
+    b_um = _array(b_um, out_dtype)
 
     _check_finite_eager(z_d, "z_disc_um")
     _check_finite_eager(a_um, "slab_lo_um")
@@ -124,8 +143,12 @@ def slab_mean_axial_field_mv_per_mm(
 
     valid_slab = jnp.isfinite(a_um) & jnp.isfinite(b_um) & (b_um > a_um)
     safe_dz_m = jnp.where(valid_slab, (b_um - a_um) * 1e-6, jnp.asarray(1.0, dtype=out_dtype))
-    phi_a = disc_on_axis_potential_v(a_um - z_d, radius_um, current_pA, sigma_s_per_m)
-    phi_b = disc_on_axis_potential_v(b_um - z_d, radius_um, current_pA, sigma_s_per_m)
+    with _eager_when_fixed(a_um, z_d):
+        delta_a = a_um - z_d
+    with _eager_when_fixed(b_um, z_d):
+        delta_b = b_um - z_d
+    phi_a = disc_on_axis_potential_v(delta_a, radius_um, current_pA, sigma_s_per_m)
+    phi_b = disc_on_axis_potential_v(delta_b, radius_um, current_pA, sigma_s_per_m)
     mean_ez = (phi_a - phi_b) / safe_dz_m  # V/m == mV/mm
     return jnp.where(valid_slab, -mean_ez, jnp.asarray(jnp.nan, dtype=out_dtype))
 
@@ -150,7 +173,9 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
         tol_f = float(tol)
         if not math.isfinite(tol_f) or tol_f < 0.0:
             raise ValueError(f"tol must be finite and >= 0, got {tol_f}")
-    if not tol_traced and not any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(plane_weights)):
+    if not any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(plane_weights)):
+        # Fixed weights get their shape, dtype and finiteness checked on the host even when ``tol``
+        # is traced; the conservation test depends on ``tol``.
         given = np.asarray(jax.device_get(plane_weights))
         if np.iscomplexobj(given):
             raise ValueError(f"plane_weights must be real, got dtype {given.dtype}")
@@ -159,20 +184,21 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
         values = np.asarray(given, dtype=np.float64)
         if not np.all(np.isfinite(values)):
             raise ValueError("plane_weights must be finite")
-        eps = float(jnp.finfo(given.dtype).eps) if jnp.issubdtype(given.dtype, jnp.floating) else float(np.finfo(np.float64).eps)
-        threshold = max(tol_f, min(4.0 * given.shape[1] * eps, 0.01))
-        scale = np.sum(np.abs(values), axis=1)
-        excess = np.abs(np.sum(values, axis=1)) - threshold * scale
-        if np.any(excess > 0.0):
-            worst = int(np.argmax(excess))
-            rel = float(np.abs(np.sum(values[worst])) / scale[worst])
-            raise ValueError(
-                "Kirchhoff conservation violated in plane_weights: "
-                f"max |row sum| / sum |w| = {rel:.3e} > {threshold:.3e} (row {worst})"
-            )
-        return jnp.asarray(plane_weights)
+        if not tol_traced:
+            eps = float(jnp.finfo(given.dtype).eps) if jnp.issubdtype(given.dtype, jnp.floating) else float(np.finfo(np.float64).eps)
+            threshold = max(tol_f, min(4.0 * given.shape[1] * eps, 0.01))
+            scale = np.sum(np.abs(values), axis=1)
+            excess = np.abs(np.sum(values, axis=1)) - threshold * scale
+            if np.any(excess > 0.0):
+                worst = int(np.argmax(excess))
+                rel = float(np.abs(np.sum(values[worst])) / scale[worst])
+                raise ValueError(
+                    "Kirchhoff conservation violated in plane_weights: "
+                    f"max |row sum| / sum |w| = {rel:.3e} > {threshold:.3e} (row {worst})"
+                )
+            return jnp.asarray(plane_weights)
 
-    w = jnp.asarray(plane_weights)
+    w = _array(plane_weights)
     if w.ndim != 2 or w.shape[0] <= 0 or w.shape[1] <= 0:
         raise ValueError(f"plane_weights must be a non-empty 2D array, got shape {w.shape}")
     if jnp.issubdtype(w.dtype, jnp.complexfloating):
@@ -181,9 +207,9 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
         eps = float(jnp.finfo(w.dtype).eps)
     else:
         eps = float(np.finfo(np.float64).eps)
-        w = jnp.asarray(w, dtype=jnp.result_type(float))
+        w = _array(w, jnp.result_type(float))
     acc = jnp.promote_types(w.dtype, jnp.float32)
-    w_acc = jnp.asarray(w, dtype=acc)
+    w_acc = _array(w, acc)
     threshold = jnp.maximum(jnp.asarray(tol, dtype=acc), min(4.0 * w.shape[1] * eps, 0.01))
     row_ok = jnp.abs(jnp.sum(w_acc, axis=1)) <= threshold * jnp.sum(jnp.abs(w_acc), axis=1)
     row_ok = row_ok & jnp.all(jnp.isfinite(w), axis=1)
@@ -197,13 +223,14 @@ def disc_potential_matrix(
     sigma_s_per_m: jax.Array | float = 0.3,
 ) -> jax.Array:
     """Build on-axis disc potential matrix ``G_sigma[K_obs, M_src]`` in ``V / pA``."""
-    z_src = jnp.asarray(source_z_um)
-    r_src = jnp.asarray(source_radius_um)
-    z_obs = jnp.asarray(obs_z_um)
+    z_src = _array(source_z_um)
+    r_src = _array(source_radius_um)
+    z_obs = _array(obs_z_um)
     if z_src.ndim != 1 or z_src.shape[0] <= 0:
         raise ValueError(f"source_z_um must be 1D non-empty, got shape {z_src.shape}")
     if r_src.ndim == 0:
-        r_src = jnp.broadcast_to(r_src, z_src.shape)
+        with _eager_when_fixed(r_src):
+            r_src = jnp.broadcast_to(r_src, z_src.shape)
     elif r_src.shape != z_src.shape:
         raise ValueError(
             f"source_radius_um shape {r_src.shape} must match source_z_um shape {z_src.shape}"
@@ -211,17 +238,20 @@ def disc_potential_matrix(
     if z_obs.ndim != 1 or z_obs.shape[0] <= 0:
         raise ValueError(f"obs_z_um must be 1D non-empty, got shape {z_obs.shape}")
 
-    out_dtype = jnp.result_type(z_src, r_src, z_obs, jnp.asarray(sigma_s_per_m))
-    if not jnp.issubdtype(out_dtype, jnp.floating):
-        out_dtype = jnp.result_type(out_dtype, jnp.float32)
-    z_src = jnp.asarray(z_src, dtype=out_dtype)
-    r_src = jnp.asarray(r_src, dtype=out_dtype)
-    z_obs = jnp.asarray(z_obs, dtype=out_dtype)
-    sig = jnp.asarray(sigma_s_per_m, dtype=out_dtype)
+    sig = _array(sigma_s_per_m)
+    out_dtype = jnp.promote_types(jnp.result_type(z_src, r_src, z_obs, sig), jnp.float32)
+    z_src = _array(z_src, out_dtype)
+    r_src = _array(r_src, out_dtype)
+    z_obs = _array(z_obs, out_dtype)
+    sig = _array(sig, out_dtype)
 
+    with _eager_when_fixed(z_src, z_obs):
+        delta = z_obs[:, None] - z_src[None, :]
+    with _eager_when_fixed(r_src):
+        radius_row = r_src[None, :]
     return disc_on_axis_potential_v(
-        z_obs[:, None] - z_src[None, :],
-        r_src[None, :],
+        delta,
+        radius_row,
         current_pA=jnp.asarray(1.0, dtype=out_dtype),
         sigma_s_per_m=sig,
     )
@@ -237,7 +267,7 @@ def planar_ephaptic_field_operator(
 
     ``z`` increases toward the pia and ``E_axis = +dPhi/dz``; pass depths below the pia as ``-depth``.
     """
-    slabs = jnp.asarray(obs_slabs_um)
+    slabs = _array(obs_slabs_um)
     if slabs.ndim != 2 or slabs.shape[1] != 2 or slabs.shape[0] <= 0:
         raise ValueError(f"obs_slabs_um must have shape (K_obs, 2), got {slabs.shape}")
     _check_finite_eager(slabs, "obs_slabs_um")
@@ -245,9 +275,12 @@ def planar_ephaptic_field_operator(
         edges = np.asarray(jax.device_get(slabs))
         _check_slab_edges_eager(edges[:, 0], edges[:, 1])
 
-    phi_a = disc_potential_matrix(source_z_um, source_radius_um, slabs[:, 0], sigma_s_per_m)
-    phi_b = disc_potential_matrix(source_z_um, source_radius_um, slabs[:, 1], sigma_s_per_m)
-    dz_m = jnp.asarray(slabs[:, 1] - slabs[:, 0], dtype=phi_a.dtype) * 1e-6
+    with _eager_when_fixed(slabs):
+        lo_um, hi_um = slabs[:, 0], slabs[:, 1]
+    phi_a = disc_potential_matrix(source_z_um, source_radius_um, lo_um, sigma_s_per_m)
+    phi_b = disc_potential_matrix(source_z_um, source_radius_um, hi_um, sigma_s_per_m)
+    # Each edge is cast before the subtraction, so low-precision edges are not differenced in low precision.
+    dz_m = (jnp.asarray(hi_um, dtype=phi_a.dtype) - jnp.asarray(lo_um, dtype=phi_a.dtype)) * 1e-6
     valid_slab = jnp.isfinite(dz_m) & (dz_m > 0.0)
     safe_dz_m = jnp.where(valid_slab, dz_m, jnp.asarray(1.0, dtype=phi_a.dtype))
     e = -(phi_a - phi_b) / safe_dz_m[:, None]
@@ -276,10 +309,10 @@ def planar_ephaptic_coupling_matrix(
     of range or a negative (or NaN) ``gL_nS`` gives a NaN row; other non-finite values
     propagate by ordinary arithmetic.
     """
-    e = jnp.asarray(field_op)
-    gL = jnp.asarray(gL_nS)
-    k_mm = jnp.asarray(k_eph_mm)
-    alp = jnp.asarray(alpha)
+    e = _array(field_op)
+    gL = _array(gL_nS)
+    k_mm = _array(k_eph_mm)
+    alp = _array(alpha)
     if e.ndim != 2:
         raise ValueError(f"field_op must be 2D (K_obs, M_src), got shape {e.shape}")
     idx_traced = any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(obs_index))
@@ -289,13 +322,15 @@ def planar_ephaptic_coupling_matrix(
     if not idx_traced and given_idx.size and (int(given_idx.min()) < 0 or int(given_idx.max()) >= e.shape[0]):
         raise ValueError(f"obs_index must lie in [0, {e.shape[0]}), the K_obs axis of field_op")
     idx = jnp.asarray(given_idx)
-    idx = idx.astype(jnp.result_type(idx.dtype, jnp.int32))
+    # int32, or int64 when x64 is on: result_type(uint64, int32) is a float.
+    idx = idx.astype(jax.dtypes.canonicalize_dtype(jnp.int64))
     if idx.ndim != 1 or gL.shape != idx.shape:
         raise ValueError(
             f"obs_index and gL_nS must be 1D with matching length, got {idx.shape} vs {gL.shape}"
         )
     if k_mm.ndim == 0:
-        k_mm = jnp.broadcast_to(k_mm, gL.shape)
+        with _eager_when_fixed(k_mm):
+            k_mm = jnp.broadcast_to(k_mm, gL.shape)
     elif k_mm.shape != gL.shape:
         raise ValueError(f"k_eph_mm shape {k_mm.shape} must match gL_nS shape {gL.shape}")
     if alp.ndim > 1 or (alp.ndim == 1 and alp.shape != gL.shape):
@@ -304,10 +339,10 @@ def planar_ephaptic_coupling_matrix(
     dtype = jnp.result_type(e, gL, k_mm, alp)
     if not jnp.issubdtype(dtype, jnp.floating):
         dtype = jnp.result_type(dtype, jnp.float32)
-    e = jnp.asarray(e, dtype=dtype)
-    gL = jnp.asarray(gL, dtype=dtype)
-    k_mm = jnp.asarray(k_mm, dtype=dtype)
-    alp = jnp.asarray(alp, dtype=dtype)
+    e = _array(e, dtype)
+    gL = _array(gL, dtype)
+    k_mm = _array(k_mm, dtype)
+    alp = _array(alp, dtype)
 
     _check_finite_eager(e, "field_op")
     _check_finite_eager(gL, "gL_nS")
@@ -321,7 +356,7 @@ def planar_ephaptic_coupling_matrix(
     gain = alp * gL * k_mm
     C = gain[:, None] * e[jnp.where(in_range, idx, 0), :]
     if local_mask is not None:
-        mask = jnp.asarray(local_mask)
+        mask = _array(local_mask)
         if mask.shape != C.shape:
             raise ValueError(f"local_mask shape {mask.shape} must match C shape {C.shape}")
         _check_finite_eager(mask, "local_mask")

@@ -1677,3 +1677,354 @@ def test_fixed_arguments_are_still_checked_inside_jit():
     K = jnp.full((2, 2, 1, 1), jnp.nan, dtype=jnp.complex64)
     with pytest.raises(ValueError, match="K_transfer must be finite"):
         jax.jit(lambda s: decompose_population_pair_cross_spectra(K, s))(jnp.ones((1, 2, 2, 1), dtype=jnp.complex64))
+
+
+# ---------------------------------------------------------------------------
+# Low-precision floats, integer index dtypes, exact cancellation, the cell-by-cell matrix
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("jitted", [False, True])
+@pytest.mark.parametrize("dtype", [jnp.float16, jnp.bfloat16])
+def test_low_precision_floats_are_computed_in_float32(dtype, jitted):
+    def low(v):
+        return jnp.asarray(v, dtype=dtype)
+
+    def rounded(v):  # the inputs as the low-precision type holds them, in float32
+        return jnp.asarray(low(v), dtype=jnp.float32)
+
+    def exact(v):
+        return jnp.asarray(v, dtype=jnp.float32)
+
+    z, slab = [0.0, -500.0], [[-300.0, -100.0]]
+    cases = (
+        (disc_on_axis_potential_v, (10.0, 50.0, 1.0, 0.3), 8.70e-9),
+        (slab_mean_axial_field_mv_per_mm, (-500.0, 50.0, -300.0, -100.0, 1.0, 0.3), -3.23e-6),
+        (disc_potential_matrix, (z, 50.0, [10.0, 20.0], 0.3), None),
+        (planar_ephaptic_field_operator, (z, 50.0, slab, 0.3), 8.13e-6),
+    )
+    tol = 3e-3 if dtype == jnp.float16 else 1.5e-2
+    for fn, args, headline in cases:
+        run = jax.jit(fn) if jitted else fn
+        got = run(*(low(a) for a in args))
+        assert got.dtype == jnp.float32, fn.__name__
+        # Same values as float32 arithmetic on the rounded inputs, and close to the unrounded ones.
+        np.testing.assert_allclose(
+            np.asarray(got), np.asarray(fn(*(rounded(a) for a in args))), rtol=1e-6, err_msg=fn.__name__
+        )
+        np.testing.assert_allclose(
+            np.asarray(got), np.asarray(fn(*(exact(a) for a in args))), rtol=tol, err_msg=fn.__name__
+        )
+        if headline is not None:
+            assert float(np.ravel(np.asarray(got))[0]) == pytest.approx(headline, rel=5e-3), fn.__name__
+
+
+@pytest.mark.parametrize("x64", [False, True])
+@pytest.mark.parametrize("dtype", [np.int32, np.int64])
+def test_integer_inputs_are_computed_in_float32(dtype, x64):
+    with jax.enable_x64(x64):
+
+        def ints(*values):
+            return tuple(np.asarray(v, dtype) for v in values)
+
+        def floats(*values):
+            return tuple(np.asarray(v, np.float32) for v in values)
+
+        for fn, values in (
+            (disc_on_axis_potential_v, (10, 50, 1, 1)),
+            (slab_mean_axial_field_mv_per_mm, (-500, 50, -300, -100, 1, 1)),
+            (disc_potential_matrix, ([0, -500], 50, [10, 20], 1)),
+            (planar_ephaptic_field_operator, ([0, -500], 50, [[-300, -100]], 1)),
+        ):
+            got = fn(*ints(*values))
+            assert got.dtype == jnp.float32, fn.__name__
+            np.testing.assert_allclose(np.asarray(got), np.asarray(fn(*floats(*values))), rtol=1e-6, err_msg=fn.__name__)
+
+
+_INTEGER_DTYPES = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64)
+
+
+@pytest.mark.parametrize("x64", [False, True])
+@pytest.mark.parametrize("dtype", _INTEGER_DTYPES)
+def test_obs_index_accepts_every_integer_dtype(dtype, x64):
+    with jax.enable_x64(x64):
+        e, gL = jnp.arange(12.0).reshape(6, 2), jnp.array([1.0, 2.0])
+        want = np.asarray(gL)[:, None] * 0.1 * np.asarray(e)[[1, 5]]
+        idx = np.array([1, 5], dtype)
+        jitted = jax.jit(lambda i: planar_ephaptic_coupling_matrix(e, i, gL, 0.1))
+        for got in (
+            planar_ephaptic_coupling_matrix(e, idx, gL, 0.1),
+            planar_ephaptic_coupling_matrix(e, jnp.asarray(idx), gL, 0.1),
+            jitted(idx),
+            jitted(jnp.asarray(idx)),
+            jax.jit(lambda: planar_ephaptic_coupling_matrix(e, idx, gL, 0.1))(),
+        ):
+            np.testing.assert_allclose(np.asarray(got), want, rtol=1e-6)
+
+
+@pytest.mark.parametrize("x64", [False, True])
+def test_complete_cancellation_gives_minus_inf_for_integer_valued_cells(x64):
+    """300 frequencies, each with four integer-valued cells that cancel in every taper."""
+    rng = np.random.default_rng(3003)
+    K, F = 3, 300
+    cells = rng.integers(-60, 61, (K, 3, F)) + 1j * rng.integers(-60, 61, (K, 3, F))
+    cells = cells * rng.integers(1, 1000, (1, 1, F))  # peaks that no power of two divides exactly
+    src = np.concatenate([cells, -cells.sum(axis=1, keepdims=True)], axis=1)
+    with jax.enable_x64(x64):
+        out = endogenous_cross_covariance_metrics(jnp.asarray(src))
+        P_sum, P_auto = np.asarray(out["P_sum"]), np.asarray(out["P_auto"])
+        frac = np.asarray(out["cross_power_frac"])
+        assert np.all(P_auto > 0.0) and np.all(P_sum == 0.0)
+        assert np.all(frac == -np.inf), int(np.sum(frac != -np.inf))
+        np.testing.assert_allclose(np.asarray(out["rho_endog"]), -1.0 / 3.0, atol=1e-6)  # -P_auto / ((M - 1) P_auto)
+
+
+def test_normalization_survives_extreme_and_non_power_of_two_peaks():
+    rng = np.random.default_rng(3004)
+    base = _cplx(rng, (5, 4, 3))
+    info = np.finfo(np.float32)
+
+    def metrics(scale):
+        src = jnp.asarray(np.asarray(base.real * scale, np.float32) + 1j * np.asarray(base.imag * scale, np.float32))
+        out = endogenous_cross_covariance_metrics(src)
+        return {k: np.asarray(out[k], dtype=np.float64) for k in _ENDO_KEYS}
+
+    unit = metrics(1.0)
+    for scale in (3.7, 1e-3 / 7, 1e-30, float(info.max) / 32):
+        for key, got in metrics(scale).items():
+            np.testing.assert_allclose(got, unit[key], atol=2e-5, err_msg=(key, scale))
+    for key, got in metrics(float(info.tiny) * 1e-3).items():  # subnormal peak: finite and in range
+        assert np.all(np.isfinite(got)), key
+    for key in _ENDO_KEYS:
+        assert np.all(np.asarray(endogenous_cross_covariance_metrics(jnp.zeros((5, 4, 3)))[key]) == 0.0), key
+    nan_in = jnp.asarray(base, dtype=jnp.complex64).at[0, 1, 1].set(jnp.nan)
+    out = jax.jit(endogenous_cross_covariance_metrics)(nan_in)
+    for key in _ENDO_KEYS:
+        got = np.asarray(out[key])
+        assert np.isnan(got[1]) and np.all(np.isfinite(got[[0, 2]])), key
+
+
+def test_endogenous_metrics_build_the_cell_by_cell_matrix_where_it_is_used(monkeypatch):
+    calls = []
+    original = jnp.einsum
+
+    def counting(subscripts, *operands, **kwargs):
+        calls.append(subscripts)
+        return original(subscripts, *operands, **kwargs)
+
+    monkeypatch.setattr(jnp, "einsum", counting)
+    endogenous_cross_covariance_metrics(jnp.asarray(_cplx(np.random.default_rng(3005), (4, 3, 5)), dtype=jnp.complex64))
+    # One for the closure error (raw spectra) and one for msc (spectra divided by each cell's peak).
+    assert calls.count("kmf,knf->fmn") == 2, calls
+
+
+def test_kirchhoff_traced_rows_with_an_infinite_entry_become_nan():
+    f = jax.jit(kirchhoff_planar_source_matrix)
+    inf = jnp.inf
+    rows = jnp.array([[inf, 1.0], [-inf, 1.0], [inf, -inf], [1.0, -1.0]])
+    for out in (f(rows), f(rows, 1e-3), f(rows, 0.5)):
+        out = np.asarray(out)
+        assert np.all(np.isnan(out[:3])), out
+        np.testing.assert_array_equal(out[3], [1.0, -1.0])
+
+
+# ---------------------------------------------------------------------------
+# A fixed argument gets the same check inside jit as eagerly, whatever its type
+# ---------------------------------------------------------------------------
+
+
+def _with(values, index, value):
+    out = np.array(values)
+    out[index] = value
+    return out
+
+
+def _fixed_argument_cases():
+    """``name -> (function, valid arguments, [(argument, bad value, message[, traced argument])])``.
+
+    The traced argument defaults to the next one; ``None`` traces nothing but a dummy.
+    """
+    rng = np.random.default_rng(404)
+    nan, inf = float("nan"), float("inf")
+
+    def cplx(*shape):
+        return jnp.asarray(_cplx(rng, shape))
+
+    z = jnp.asarray([0.0, -500.0])
+    r, sig, slab = jnp.asarray(50.0), jnp.asarray(0.3), jnp.asarray([[-300.0, -100.0]])
+    w = np.array([[1.0, -0.6, -0.4]])
+    phi, K, I4, I3 = cplx(3, 2, 2, 2, 2, 2), cplx(2, 2, 2, 3), cplx(3, 2, 2, 3), cplx(3, 2, 2)
+    G, B, S = cplx(2, 2), cplx(2, 2), cplx(3, 2, 2)
+    complex_w = np.array([[1.0 + 0j, -0.6 + 0j, -0.4 + 0j]])
+    return {
+        "disc": (
+            disc_on_axis_potential_v,
+            (jnp.asarray([10.0, 20.0]), r, jnp.asarray(1.0), sig),
+            [
+                (0, [10.0, nan], "delta_um"),
+                (1, -5.0, "radius_um"),
+                (1, 0.0, "radius_um"),
+                (2, inf, "current_pA"),
+                (3, 0.0, "sigma_s_per_m"),
+                (3, -1.0, "sigma_s_per_m"),
+            ],
+        ),
+        "slab": (
+            slab_mean_axial_field_mv_per_mm,
+            (jnp.asarray(-500.0), r, jnp.asarray(-300.0), jnp.asarray(-100.0), jnp.asarray(1.0), sig),
+            [
+                (0, nan, "z_disc_um"),
+                (1, -5.0, "radius_um"),
+                (2, inf, "slab_lo_um"),
+                (3, -400.0, "slab_hi_um"),
+                (4, nan, "current_pA"),
+                (5, -1.0, "sigma_s_per_m"),
+            ],
+        ),
+        "potential_matrix": (
+            disc_potential_matrix,
+            (z, r, jnp.asarray([50.0, 60.0]), sig),
+            [
+                (0, [nan, -500.0], "delta_um"),
+                (1, -5.0, "radius_um"),
+                (2, [50.0, inf], "delta_um"),
+                (3, 0.0, "sigma_s_per_m"),
+            ],
+        ),
+        "field_operator": (
+            planar_ephaptic_field_operator,
+            (z, r, slab, sig),
+            [
+                (0, [0.0, nan], "delta_um"),
+                (1, -5.0, "radius_um"),
+                (1, -5.0, "radius_um", 0),
+                (2, [[-300.0, nan]], "obs_slabs_um"),
+                (2, [[-100.0, -300.0]], "slab_hi_um"),
+                (3, 0.0, "sigma_s_per_m"),
+            ],
+        ),
+        "kirchhoff": (
+            kirchhoff_planar_source_matrix,
+            (jnp.asarray(w), jnp.asarray(1e-6)),
+            [
+                (0, _with(w, (0, 1), inf), "finite"),
+                (0, complex_w, "real"),
+                (0, [1.0, -1.0], "2D"),
+                (0, [[1.0, -0.5, -0.4]], "Kirchhoff conservation violated", None),
+                (1, -1.0, "tol", 0),
+                (1, nan, "tol", 0),
+                (1, inf, "tol", 0),
+            ],
+        ),
+        "coupling": (
+            planar_ephaptic_coupling_matrix,
+            (
+                jnp.ones((3, 2)),
+                jnp.asarray([0, 2]),
+                jnp.asarray([1.0, 2.0]),
+                jnp.asarray([0.1, 0.2]),
+                jnp.asarray([1.0, 0.5]),
+                jnp.asarray([[1.0, 0.5], [0.0, 1.0]]),
+            ),
+            [
+                (0, [[1.0, 1.0], [nan, 1.0], [1.0, 1.0]], "field_op"),
+                (1, [0, 3], "obs_index"),
+                (1, [0.0, 1.0], "obs_index"),
+                (2, [1.0, -1.0], "gL_nS"),
+                (3, [0.1, nan], "k_eph_mm"),
+                (3, nan, "k_eph_mm"),
+                (4, [1.0, inf], "alpha"),
+                (5, [[1.0, nan], [0.0, 1.0]], "local_mask"),
+            ],
+        ),
+        "four_components": (decompose_extracellular_power_4comp, (phi,), [(0, _with(phi, (0,) * 6, nan), "phi_contrib")]),
+        "pair": (
+            decompose_population_pair_cross_spectra,
+            (K, I4, jnp.asarray([1.0, -1.0])),
+            [
+                (0, _with(K, (0, 0, 0, 0), nan), "K_transfer"),
+                (1, _with(I4, (0, 0, 0, 0), nan), "I_spectra"),
+                (2, [1.0, nan], "polarity"),
+            ],
+        ),
+        "endogenous": (endogenous_cross_covariance_metrics, (I3,), [(0, _with(I3, (0, 0, 0), nan), "I_spectra")]),
+        "observation": (
+            spectral_field_observation,
+            (G, B, S),
+            [
+                (0, _with(G, (0, 0), nan), "G_sigma"),
+                (1, _with(B, (0, 0), nan), "B"),
+                (2, _with(S, (0, 0, 0), nan), "S_I"),
+            ],
+        ),
+    }
+
+
+def _forms(value):
+    """The value as a Python scalar or list, a NumPy array and a JAX array."""
+    arr = np.asarray(value)
+    return {"python": arr.tolist(), "numpy": arr, "jax": jnp.asarray(arr)}
+
+
+_BAD_FIXED = [
+    (name, i, form)
+    for name, (_, _, bads) in _fixed_argument_cases().items()
+    for i in range(len(bads))
+    for form in ("python", "numpy", "jax")
+]
+
+
+@pytest.mark.parametrize("inside_jit", [False, True])
+@pytest.mark.parametrize(("name", "which", "form"), _BAD_FIXED)
+def test_a_bad_fixed_argument_raises_inside_jit_as_it_does_eagerly(name, which, form, inside_jit):
+    fn, args, bads = _fixed_argument_cases()[name]
+    bad = bads[which]
+    index, value, message = bad[:3]
+    traced = bad[3] if len(bad) > 3 else (index + 1) % len(args) if len(args) > 1 else None
+    call = list(args)
+    call[index] = _forms(value)[form]
+    if not inside_jit:
+        with pytest.raises(ValueError, match=message):
+            fn(*call)
+        return
+    if traced is None:
+        with pytest.raises(ValueError, match=message):
+            jax.jit(lambda dummy: fn(*call))(0.0)
+        return
+
+    def run(x):
+        return fn(*(x if i == traced else a for i, a in enumerate(call)))
+
+    with pytest.raises(ValueError, match=message):
+        jax.jit(run)(args[traced])
+
+
+_GOOD_FIXED = [
+    (name, traced, form)
+    for name, (_, args, _) in _fixed_argument_cases().items()
+    for traced in range(len(args))
+    for form in ("python", "numpy", "jax")
+]
+
+
+@pytest.mark.parametrize(("name", "traced", "form"), _GOOD_FIXED)
+def test_good_fixed_arguments_of_any_type_match_the_all_traced_result(name, traced, form):
+    fn, args, _ = _fixed_argument_cases()[name]
+    want = jax.tree_util.tree_leaves(jax.jit(fn)(*args))
+    fixed = [_forms(a)[form] for a in args]
+
+    def run(x):
+        return fn(*(x if i == traced else a for i, a in enumerate(fixed)))
+
+    got = jax.tree_util.tree_leaves(jax.jit(run)(args[traced]))
+    assert len(got) == len(want)
+    for a, b in zip(got, want, strict=True):
+        scale = float(np.nanmax(np.abs(np.asarray(b)), initial=0.0))  # entries that cancel have no useful relative error
+        np.testing.assert_allclose(np.asarray(a), np.asarray(b), rtol=1e-5, atol=1e-5 * scale, equal_nan=True)
+
+
+def test_a_list_holding_a_tracer_is_traced_as_a_whole():
+    e = jnp.ones((3, 2))
+    two = jnp.array([1.0, 1.0])
+    out = jax.jit(lambda i: planar_ephaptic_coupling_matrix(e, [i, 1], two, 1.0))(5)
+    assert np.all(np.isnan(np.asarray(out)[0])) and np.all(np.isfinite(np.asarray(out)[1]))
