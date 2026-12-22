@@ -7,6 +7,7 @@ control. Wiring seeds here are 1-9; the held-out seeds 401-405 and 411 are not u
 from __future__ import annotations
 
 import dataclasses
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -73,58 +74,84 @@ def test_c1_bijection_small_and_large_rules():
 
 
 # ---------------------------------------------------------------- criterion 2
-@pytest.mark.parametrize("seed", [1, 2, 3])
-def test_c2_degrees_and_levels(seed):
-    g = small_genome(seed=seed, b=3, d=2, nE=40, nI=10, k0=12, rho=0.7)
-    net = fj.compile_genome(g)
-    edges = fj.enumerate_edges(g)
-    n = net.n_cells
-    nm = net.n_mod
+def _degree_violations(g, net, edges):
+    """Every way an edge list departs from the declared degrees, types and tree distances."""
+    bad = []
+    n, nm = net.n_cells, net.n_mod
     ty_pre = fj.type_of_cells(net, edges["pre"])
     ty_post = fj.type_of_cells(net, edges["post"])
     mod_pre, mod_post = edges["pre"] // nm, edges["post"] // nm
     for r in net.rules:
         sel = edges["rule"] == r.rid
         pre, post = edges["pre"][sel], edges["post"][sel]
-        outd = np.bincount(pre, minlength=n)
-        ind = np.bincount(post, minlength=n)
-        src_cells = ty_pre == r.src
-        assert sel.sum() == r.total
-        assert (outd[type_cells(net, r.src)] == r.k_out).all()
-        assert (ind[type_cells(net, r.dst)] == r.k_in).all()
-        assert (ty_pre[sel] == r.src).all() and (ty_post[sel] == r.dst).all()
-        # every synapse of distance h joins modules whose lowest common ancestor has height h
-        mp, mq = mod_pre[sel], mod_post[sel]
-        height = np.zeros(mp.shape, np.int64)
-        a, c = mp.copy(), mq.copy()
-        while True:
-            diff = a != c
-            if not diff.any():
-                break
-            height += diff
+        if sel.sum() != r.total:
+            bad.append((r.rid, "count"))
+        if not (np.bincount(pre, minlength=n)[type_cells(net, r.src)] == r.k_out).all():
+            bad.append((r.rid, "out-degree"))
+        if not (np.bincount(post, minlength=n)[type_cells(net, r.dst)] == r.k_in).all():
+            bad.append((r.rid, "in-degree"))
+        if not ((ty_pre[sel] == r.src).all() and (ty_post[sel] == r.dst).all()):
+            bad.append((r.rid, "types"))
+        # a synapse of distance h joins modules whose lowest common ancestor has height h
+        height = np.zeros(pre.shape, np.int64)
+        a, c = mod_pre[sel].copy(), mod_post[sel].copy()
+        while (a != c).any():
+            height += a != c
             a, c = a // g.b, c // g.b
-        assert (height == r.level).all()
-        assert src_cells.any()
+        if not (height == r.level).all():
+            bad.append((r.rid, "level"))
+    return bad
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_c2_degrees_and_levels(seed):
+    g = small_genome(seed=seed, b=3, d=2, nE=40, nI=10, k0=12, rho=0.7)
+    net = fj.compile_genome(g)
+    edges = fj.enumerate_edges(g)
+    assert _degree_violations(g, net, edges) == []
+    # negative controls: the check flags a moved target and a source from the wrong tree distance
+    r = net.rules[3]
+    sel = np.nonzero(edges["rule"] == r.rid)[0]
+    moved = {k: v.copy() for k, v in edges.items()}
+    tc = type_cells(net, r.dst)
+    cur = moved["post"][sel[0]]
+    moved["post"][sel[0]] = tc[0] if tc[0] != cur else tc[1]
+    assert any(what == "in-degree" for _, what in _degree_violations(g, net, moved))
+    far = {k: v.copy() for k, v in edges.items()}
+    rl1 = next(x for x in net.rules if x.level == 1)
+    i = np.nonzero(far["rule"] == rl1.rid)[0][0]
+    far["pre"][i] = (far["pre"][i] + net.n_mod * g.b) % net.n_cells  # one block of b modules away
+    assert any(what == "level" for _, what in _degree_violations(g, net, far))
     # jax and numpy agree bit for bit on outgoing and incoming
     import jax.numpy as jnp
 
-    ids = np.arange(0, n, 7, dtype=np.uint32)
+    ids = np.arange(0, net.n_cells, 7, dtype=np.uint32)
     for r in net.rules:
         for fn in (fj.outgoing, fj.incoming):
             a = fn(r, ids, np)
             b = fn(r, jnp.asarray(ids), jnp)
             for x, y in zip(a, b):
                 assert np.array_equal(np.asarray(x), np.asarray(y))
-    # incoming inverts outgoing: the same synapse numbers and partners
-    r = net.rules[3]
-    tgt = np.array([nm * 2 + net.type_off[r.dst] + 3], dtype=np.uint32)
-    syn_i, src_i, v = fj.incoming(r, tgt, np)
-    sel = (edges["rule"] == r.rid) & (edges["post"] == int(tgt[0]))
-    assert sorted(syn_i[0]) == sorted(edges["synapse"][sel])
-    assert sorted(src_i[0]) == sorted(edges["pre"][sel])
-    # negative control: a wrong declared degree is caught by the same check
-    assert not (np.bincount(edges["post"][edges["rule"] == r.rid], minlength=n)[
-        type_cells(net, r.dst)] == r.k_in + 1).all()
+
+
+@pytest.mark.parametrize("b,d", [(2, 2), (3, 2), (4, 2)])
+def test_incoming_equals_enumerated_edges_for_every_target(b, d):
+    """``incoming`` returns exactly the edges that ``outgoing`` enumerated, for every rule and target.
+    Defect caught: a wrong sibling digit in ``incoming`` (invisible at b = 2, where k = b - k)."""
+    g = small_genome(seed=3, b=b, d=d, nE=12, nI=4, k0=10, rho=0.8)
+    net = fj.compile_genome(g)
+    ed = fj.enumerate_edges(g)
+    for r in net.rules:
+        tg = type_cells(net, r.dst).astype(np.uint32)
+        syn, par, ok = fj.incoming(r, tg, np)
+        assert ok.all()
+        sel = ed["rule"] == r.rid
+        want = np.lexsort((ed["pre"][sel], ed["synapse"][sel], ed["post"][sel]))
+        got_post = np.repeat(tg.astype(np.int64), syn.shape[1])
+        got = np.lexsort((par.reshape(-1), syn.reshape(-1).astype(np.int64), got_post))
+        assert np.array_equal(ed["post"][sel][want], got_post[got])
+        assert np.array_equal(ed["synapse"][sel][want], syn.reshape(-1).astype(np.int64)[got])
+        assert np.array_equal(ed["pre"][sel][want], par.reshape(-1).astype(np.int64)[got])
 
 
 def type_cells(net, t):
@@ -221,16 +248,16 @@ def _x64():
 
 
 # ---------------------------------------------------------------- criteria 4 and 5 helpers
-def sim_genome(seed=11, **kw):
-    """2000 cells (two modules of 800 E + 200 PV), two delays (levels 0 and 1), E->E plastic."""
-    g = small_genome(seed=seed, b=2, d=1, nE=800, nI=200, k0=50, rho=0.5, **kw)
+def sim_genome(seed=11, b=3, d=2, nE=176, nI=44, **kw):
+    """1980 cells (nine modules of 176 E + 44 PV, b = 3), three delays (levels 0-2), E->E plastic."""
+    g = small_genome(seed=seed, b=b, d=d, nE=nE, nI=nI, k0=50, rho=0.5, **kw)
     return dataclasses.replace(
         g,
         a_plus=0.01,
         a_minus=0.0105,
         module=(
-            CellType("E", "E", 800, True, i_ext_pA=400.0, i_jitter=0.25),
-            CellType("PV", "PV", 200, False, i_ext_pA=200.0, i_jitter=0.25),
+            CellType("E", "E", nE, True, i_ext_pA=400.0, i_jitter=0.25),
+            CellType("PV", "PV", nI, False, i_ext_pA=200.0, i_jitter=0.25),
         ),
         conns=(
             Conn("E", "E", 50, 0.6, plastic=True, w_max_nS=1.8),
@@ -241,7 +268,7 @@ def sim_genome(seed=11, **kw):
     )
 
 
-def reference_run(g, sim, n_steps, plastic):
+def reference_run(g, sim, n_steps, plastic, byte=False):
     """Float64 NumPy edge-list simulation: ``adex_step`` for the cells, the definition of the module
     docstring (stage C comment block) for delivery, traces and plasticity."""
     import jax
@@ -254,11 +281,32 @@ def reference_run(g, sim, n_steps, plastic):
     W = ed["weight_units"].astype(np.float64)
     wmax = np.zeros(W.shape)
     is_pl = np.zeros(W.shape, bool)
+    bsc = np.ones(W.shape)
+    wkey = np.zeros(W.shape, np.uint32)
     for r in net.rules:
         if r.plastic:
             sel = ed["rule"] == r.rid
             is_pl[sel] = True
             wmax[sel] = r.w_max_units
+            bsc[sel] = r.byte_scale
+            wkey[sel] = r.wkey
+    if byte:  # weights held as bytes (value = byte * byte_scale), updated by stochastic rounding
+        W = np.where(is_pl, W // bsc, W)
+        def deliver(e):
+            return np.where(is_pl[e], W[e] * bsc[e], np.rint(W[e]))
+
+        def update(e, a, trace, t, direction):
+            delta = (np.float32(a * 255.0) * trace.astype(np.float32)).astype(np.float32)
+            salt = fj._mix(np, np.uint32((t * 2 + direction) & 0xFFFFFFFF) + wkey[e])
+            u = (fj._mix(np, ed["synapse"][e].astype(np.uint32) ^ salt) >> 8).astype(np.float32)
+            u = u * np.float32(2.0**-24)
+            W[e] = np.clip(W[e] + np.floor(delta + u), 0, 255)
+    else:
+        def deliver(e):
+            return np.rint(W[e])
+
+        def update(e, a, trace, t, direction):
+            W[e] = np.clip(W[e] + (a * wmax[e]) * trace, 0.0, wmax[e])
     N, L = net.n_cells, net.ring_len
     params = sim.adex_params()
     stepf = jax.jit(lambda V, w, ref, cur: adex_step((V, w, ref), cur, params, g.dt_ms, "default"))
@@ -280,82 +328,115 @@ def reference_run(g, sim, n_steps, plastic):
         V, w, ref, spk = np.asarray(V), np.asarray(w), np.asarray(ref), np.asarray(spk)
         spikes[t], Vrec[t] = spk, V
         e = np.nonzero(spk[pre])[0]
-        np.add.at(ring, ((t + dly[e]) % L, post[e], rec[e]), np.rint(W[e]))
+        np.add.at(ring, ((t + dly[e]) % L, post[e], rec[e]), deliver(e))
         xd = x * dtr
         if plastic:
             e = np.nonzero(spk[pre] & is_pl)[0]  # depression
-            W[e] = np.clip(W[e] - g.a_minus * wmax[e] * xd[post[e]], 0.0, wmax[e])
+            update(e, -g.a_minus, xd[post[e]], t, 0)
             e = np.nonzero(spk[post] & is_pl)[0]  # potentiation
-            W[e] = np.clip(W[e] + g.a_plus * wmax[e] * xd[pre[e]], 0.0, wmax[e])
+            update(e, g.a_plus, xd[pre[e]], t, 1)
         x = xd + spk
     return spikes, Vrec, W, ed
 
 
 # ---------------------------------------------------------------- criterion 4
-@pytest.mark.x64
-def test_c4_same_simulation_as_simulate_adex():
+def _run_vs_simulate_adex(g, n_steps, dtype, i_ext=None):
+    """The fractal simulator and ``simulate_adex`` on the enumerated edge list, same currents."""
     from jaxfne.emitters_adex import simulate_adex
 
+    sim = fj.FractalSim(
+        g, fj.SimConfig(dtype=dtype, record_spikes=True, record_v=True, block=64, max_spikes=2000)
+    )
+    if i_ext is not None:
+        sim.i_ext = i_ext  # same currents for a different wiring: only the wiring then differs
+    _, out = sim.run(sim.init(), n_steps)
+    ed = fj.enumerate_edges(g)
+    ref = simulate_adex(
+        sim.adex_params(), n_steps=n_steps, dt_ms=g.dt_ms,
+        edge_pre=ed["pre"], edge_post=ed["post"], edge_weight_nS=ed["weight_nS"],
+        edge_receptor=ed["receptor"], edge_delay_steps=ed["delay_steps"],
+        receptor_reversal_mV=g.receptor_reversal_mV, receptor_tau_ms=g.receptor_tau_ms,
+        decay="exp", I_ext_pA=sim.i_ext, record_v=True,
+    )
+    return (
+        {k: np.asarray(v) for k, v in out.items()},
+        np.asarray(ref["spikes"]), np.asarray(ref["V_mV"]), ed, sim.i_ext,
+    )
+
+
+@pytest.mark.x64
+def test_c4_same_simulation_as_simulate_adex():
     n_steps = 2000  # 200 ms at dt 0.1 ms
-
-    def run(g):
-        with _x64():
-            sim = fj.FractalSim(
-                g, fj.SimConfig(dtype="float64", record_spikes=True, record_v=True, block=64,
-                                max_spikes=2000)
-            )
-            _, out = sim.run(sim.init(), n_steps)
-            ed = fj.enumerate_edges(g)
-            ref = simulate_adex(
-                sim.adex_params(), n_steps=n_steps, dt_ms=g.dt_ms,
-                edge_pre=ed["pre"], edge_post=ed["post"], edge_weight_nS=ed["weight_nS"],
-                edge_receptor=ed["receptor"], edge_delay_steps=ed["delay_steps"],
-                receptor_reversal_mV=g.receptor_reversal_mV, receptor_tau_ms=g.receptor_tau_ms,
-                decay="exp", I_ext_pA=sim.i_ext, record_v=True,
-            )
-            return (
-                {k: np.asarray(v) for k, v in out.items()},
-                np.asarray(ref["spikes"]), np.asarray(ref["V_mV"]), ed,
-            )
-
     g = sim_genome(seed=11)
-    out, rs, rv, ed = run(g)
-    assert len(set(ed["delay_steps"])) >= 2 and set(ed["receptor"]) == {0, 1}
+    out, rs, rv, ed, i_ext = _run_vs_simulate_adex(g, n_steps, "float64")
+    assert len(set(ed["delay_steps"])) >= 3 and set(ed["receptor"]) == {0, 1}
     assert out["spikes"].sum() > 2000, "network silent: the test would prove nothing"
     assert out["overflow_spikes"].sum() == 0 and out["overflow_range"].sum() == 0
     assert np.array_equal(out["spikes"], rs), "spikes differ from simulate_adex"
     assert np.abs(out["V"] - rv).max() < 1e-3
-    # negative control: another wiring seed gives other spikes
-    out2, _, _, _ = run(dataclasses.replace(g, seed=12))
+    # negative control: another wiring seed with the SAME currents gives other spikes, so the
+    # wiring alone decides the spikes (the earlier control also changed the currents)
+    out2, _, _, _, _ = _run_vs_simulate_adex(dataclasses.replace(g, seed=12), n_steps, "float64", i_ext)
     assert not np.array_equal(out2["spikes"], rs)
+    assert (out2["spikes"] != rs).sum() > 20
+
+
+def test_c4_float32_against_simulate_adex_in_float32():
+    """Float32 against float32 on this network (measured): spikes identical for all 2000 steps and
+    the voltages bit-identical (max |dV| = 0 mV): integer ring sums are exact in float32 here."""
+    n_steps = 2000
+    g = sim_genome(seed=11)
+    out, rs, rv, _, _ = _run_vs_simulate_adex(g, n_steps, "float32")
+    assert out["spikes"].sum() > 2000
+    diff = np.nonzero((out["spikes"] != rs).any(axis=1))[0]
+    first = int(diff[0]) if diff.size else n_steps
+    vd = np.abs(out["V"][:first] - rv[:first]).max() if first else 0.0
+    print(f"float32: spikes agree for {first} of {n_steps} steps; max |dV| before = {vd:.3g} mV")
+    assert first == n_steps
+    assert vd < 1e-6
 
 
 # ---------------------------------------------------------------- criterion 5
 @pytest.mark.x64
 def test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased():
     n_steps = 2000
-    g = sim_genome(seed=13)
-    with _x64():
-        sim = fj.FractalSim(
-            g, fj.SimConfig(dtype="float64", plasticity="float", record_spikes=True, block=64,
-                            max_spikes=2000)
+    g = sim_genome(seed=13)  # b = 3: incoming() uses sibling digits 1 and 2
+
+    def sim_run(g, mode, dtype="float64"):
+        s = fj.FractalSim(
+            g, fj.SimConfig(dtype=dtype, plasticity=mode, record_spikes=True, block=64, max_spikes=2000)
         )
-        st, out = sim.run(sim.init(), n_steps)
-        rs, _, Wref, ed = reference_run(g, sim, n_steps, plastic=True)
-        assert np.array_equal(np.asarray(out["spikes"]), rs), "spikes differ from the reference"
-        W0 = ed["weight_units"].astype(np.float64)
-        for r in sim.net.rules:
-            if not r.plastic:
-                continue
+        return s, *s.run(s.init(), n_steps)
+
+    sim, st, out = sim_run(g, "float")
+    rs, _, Wref, ed = reference_run(g, sim, n_steps, plastic=True)
+    assert np.array_equal(np.asarray(out["spikes"]), rs), "spikes differ from the reference"
+    W0 = ed["weight_units"].astype(np.float64)
+    for r in sim.net.rules:
+        if not r.plastic:
+            continue
+        sel = ed["rule"] == r.rid
+        Wsim = np.asarray(st["W"][r.rid], dtype=np.float64)[ed["synapse"][sel]]
+        assert np.allclose(Wsim, Wref[sel], rtol=1e-5, atol=1e-9)
+        moved = np.abs(Wref[sel] - W0[sel]).max()
+        assert moved > 0.01 * r.w_max_units, "weights barely moved: the test would prove nothing"
+    # negative control: a simulation with another a_plus must NOT match the reference weights
+    sim2, st2, _ = sim_run(dataclasses.replace(g, a_plus=2 * g.a_plus), "float")
+    r0 = next(r for r in sim.net.rules if r.plastic)
+    sel = ed["rule"] == r0.rid
+    W2 = np.asarray(st2["W"][r0.rid], dtype=np.float64)[ed["synapse"][sel]]
+    assert not np.allclose(W2, Wref[sel], rtol=1e-5, atol=1e-9)
+    # byte weights against a NumPy reference that holds bytes and rounds with the same hash
+    simb, stb, outb = sim_run(g, "byte")
+    rsb, _, Bref, _ = reference_run(g, simb, n_steps, plastic=True, byte=True)
+    assert np.array_equal(np.asarray(outb["spikes"]), rsb), "byte spikes differ from the reference"
+    for r in simb.net.rules:
+        if r.plastic:
             sel = ed["rule"] == r.rid
-            Wsim = np.asarray(st["W"][r.rid], dtype=np.float64)[ed["synapse"][sel]]
-            assert np.allclose(Wsim, Wref[sel], rtol=1e-5, atol=1e-9)
-            moved = np.abs(Wref[sel] - W0[sel]).max()
-            assert moved > 0.01 * r.w_max_units, "weights barely moved: the test would prove nothing"
-        # negative control: with plasticity off the reference weights stay at their initial values
-        _, _, Woff, _ = reference_run(g, sim, 300, plastic=False)
-        assert np.array_equal(Woff, W0)
-    # bytes with stochastic rounding: the mean weight change agrees with the float run
+            got = np.asarray(stb["W"][r.rid], dtype=np.float64)[ed["synapse"][sel]]
+            assert np.array_equal(got, Bref[sel]), "bytes differ from the reference"
+            assert (Bref[sel] != W0[sel] // r.byte_scale).any()
+    # bytes with stochastic rounding: the mean weight change agrees with the float run (float32)
     changes = {}
     for mode in ("float", "byte"):
         s = fj.FractalSim(g, fj.SimConfig(dtype="float32", plasticity=mode, block=64, max_spikes=2000))
@@ -374,10 +455,217 @@ def test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased():
     assert abs(cf.mean()) > 3 * se, "mean change not distinguishable from zero"
 
 
+# ---------------------------------------------------------------- byte rounding
+def _round_bias(step_fn, delta, n):
+    """Mean of (new - cur) - delta over n synapses at one step, and its standard error."""
+    import jax.numpy as jnp
+
+    syn = jnp.arange(n, dtype=jnp.uint32) * jnp.uint32(2654435761) + jnp.uint32(12345)
+    cur = jnp.full((n,), 100.0, jnp.float32)
+    new = step_fn(cur, jnp.full((n,), delta, jnp.float32), syn)
+    err = np.asarray(new - cur, np.float64) - delta
+    frac = delta - np.floor(delta)
+    return err.mean(), np.sqrt(frac * (1 - frac) / n)
+
+
+def test_byte_rounding_bias_is_below_the_stated_detection_limit():
+    """Rounding bias per update, measured per synapse set with the exact variance of floor(delta + u).
+
+    With n = 2e6 updates per delta the standard error is at most 0.5 / sqrt(2e6) = 3.5e-4 byte, so a
+    bias of 0.005 byte is 14 standard errors away and the 4-standard-error limit is 1.4e-3 byte.
+    Defect caught: an offset of +0.005 added to ``u`` (checked below with the detector itself).
+    """
+    import jax.numpy as jnp
+
+    n = 2_000_000
+    deltas = (0.3, 0.012, 0.9, -0.3, -0.012, -2.7, 1.5)
+    good = lambda cur, d, s: fj._byte_step(cur, d, s, 7, 0, 99)  # noqa: E731
+    for delta in deltas:
+        bias, se = _round_bias(good, delta, n)
+        assert abs(bias) < 4 * se + 1e-9, (delta, bias, se)
+    biased = lambda cur, d, s: fj._byte_step(cur, d + 0.005, s, 7, 0, 99)  # noqa: E731
+    bias, se = _round_bias(biased, 0.3, n)
+    assert abs(bias) > 4 * se, "the detector cannot see a bias of 0.005 byte"
+    # the stream differs between steps and directions (no reuse of one uniform)
+    syn = jnp.arange(1000, dtype=jnp.uint32)
+    cur = jnp.full((1000,), 100.0, jnp.float32)
+    d = jnp.full((1000,), 0.5, jnp.float32)
+    a = np.asarray(fj._byte_step(cur, d, syn, 7, 0, 99))
+    assert not np.array_equal(a, np.asarray(fj._byte_step(cur, d, syn, 8, 0, 99)))
+    assert not np.array_equal(a, np.asarray(fj._byte_step(cur, d, syn, 7, 1, 99)))
+
+
+# ---------------------------------------------------------------- compiled rules against hand numbers
+def test_compiled_rules_match_hand_written_numbers():
+    """Hand computation for b = 3, d = 2, rho = 0.5, module 40 E + 20 PV, k0 = 24 everywhere,
+    delay 5 + 7 h steps, weights 0.05 / 0.08 / 0.3 / 0.3 nS.
+
+    In-degree per level (level 0: one group; levels 1, 2: b - 1 = 2 sibling groups):
+    E->E and PV->PV 24, 12, 6; E->PV 24, 12, 8 (units of 2 cells: 12 -> 24; 3 -> 6; 1.5 units
+    rounds to 2 -> 4 per sibling); PV->E 24, 12, 6. Out-degree = in-degree * n_dst / n_src.
+    Weight units are round(w * 65536): 3277, 5243, 19661, 19661."""
+    g = FractalGenome(
+        name="hand", seed=9, b=3, d=2, rho=0.5,
+        module=(CellType("E", "E", 40, True), CellType("PV", "PV", 20, False)),
+        conns=(Conn("E", "E", 24, 0.05, plastic=True), Conn("E", "PV", 24, 0.08),
+               Conn("PV", "E", 24, 0.3), Conn("PV", "PV", 24, 0.3)),
+        delay_base_steps=5, delay_per_level_steps=7,
+    )
+    net = fj.compile_genome(g)
+    expect = {  # (level, conn): (k_in, k_out, receptor, weight_units)
+        (0, 0): (24, 24, 0, 3277), (0, 1): (24, 12, 0, 5243), (0, 2): (24, 48, 1, 19661),
+        (0, 3): (24, 24, 1, 19661),
+        (1, 0): (12, 12, 0, 3277), (1, 1): (12, 6, 0, 5243), (1, 2): (12, 24, 1, 19661),
+        (1, 3): (12, 12, 1, 19661),
+        (2, 0): (6, 6, 0, 3277), (2, 1): (8, 4, 0, 5243), (2, 2): (6, 12, 1, 19661),
+        (2, 3): (6, 6, 1, 19661),
+    }
+    assert len(net.rules) == len(expect)
+    ed = fj.enumerate_edges(g)
+    for r in net.rules:
+        k_in, k_out, rec, wu = expect[(r.level, r.conn)]
+        assert (r.k_in, r.k_out, r.receptor, r.weight_units) == (k_in, k_out, rec, wu), r
+        assert r.delay == 5 + 7 * r.level
+        sel = ed["rule"] == r.rid
+        assert (ed["delay_steps"][sel] == 5 + 7 * r.level).all()
+        assert (ed["receptor"][sel] == rec).all()
+        # realised weights: uniform in [0.5, 1.5) of the nominal, mean at the nominal within 2 %
+        w = ed["weight_units"][sel].astype(float)
+        lo, hi = (0.5 * wu - 1, 1.5 * wu + r.byte_scale)
+        assert w.min() >= lo and w.max() <= hi, (r.rid, w.min(), w.max(), wu)
+        assert abs(w.mean() / wu - 1.0) < 0.02, (r.rid, w.mean() / wu)
+    # the report lists the same degrees (and the rounding of E->PV at level 2)
+    got = {(x.level, x.conn): x.realized for x in net.in_degrees}
+    assert got == {k: v[0] for k, v in expect.items()}
+
+
+def test_dropped_levels_are_reported_with_wanted_and_realized_degree():
+    g = small_genome(seed=2, b=3, d=2, nE=12, nI=4, k0=3, rho=0.3)
+    net = fj.compile_genome(g)
+    dropped = [x for x in net.in_degrees if not x.kept]
+    assert dropped and all(x.realized == 0 and 0 < x.wanted < 3 for x in dropped)
+    kept = {(x.level, x.conn) for x in net.in_degrees if x.kept}
+    assert kept == {(r.level, r.conn) for r in net.rules}
+    assert {x.wanted for x in net.in_degrees if x.level == 2} == {3 * 0.3**2}
+
+
+# ---------------------------------------------------------------- external drive and initial voltage
+def _drive_np(cell, t, seed, thr):
+    with np.errstate(over="ignore"):
+        return fj._drive_counts(np, cell, np.asarray(t, np.uint32), seed, thr)
+
+
+def test_drive_statistics_and_seed_independence():
+    n_cells, T, rate, dt = 1000, 400, 4000.0, 0.1
+    p = rate * dt * 1e-3 / 4.0
+    thr = np.uint32(np.floor(p * 2.0**32))
+    cell = np.arange(n_cells, dtype=np.uint32)
+    C = np.stack([_drive_np(cell, t, 1, thr) for t in range(T)]).astype(np.float64)
+    n = C.size
+    mean_exp, var_exp = 4 * p, 4 * p * (1 - p)
+    assert abs(C.mean() - mean_exp) < 4 * np.sqrt(var_exp / n)
+    assert abs(C.var() - var_exp) < 4 * var_exp * np.sqrt(2.0 / n) * 2
+    X = C - mean_exp
+    for lag in (1, 2, 3):  # steps
+        z = (X[lag:] * X[:-lag]).mean() / var_exp * np.sqrt((T - lag) * n_cells)
+        assert abs(z) < 4.5, ("step lag", lag, z)
+    for lag in (1, 2, 7, 100):  # cells
+        z = (X[:, lag:] * X[:, :-lag]).mean() / var_exp * np.sqrt(T * (n_cells - lag))
+        assert abs(z) < 4.5, ("cell lag", lag, z)
+    # the rate in the simulator is the genome's: threshold from rate * dt / 4 trials
+    g = small_genome(seed=1, b=2, d=0, nE=50, nI=10)
+    g = dataclasses.replace(g, module=(
+        CellType("E", "E", 50, True, ext_rate_hz=4000.0, ext_weight_nS=0.2),
+        CellType("PV", "PV", 10, False, ext_rate_hz=2000.0, ext_weight_nS=0.1)), conns=())
+    sim = fj.FractalSim(g, fj.SimConfig())
+    assert abs(sim.ext_thr[0] / 2.0**32 * 4 / (g.dt_ms * 1e-3) - 4000.0) < 1.0
+    assert abs(sim.ext_thr[-1] / 2.0**32 * 4 / (g.dt_ms * 1e-3) - 2000.0) < 1.0
+
+
+def test_drive_streams_of_different_seeds_are_uncorrelated_at_small_lags():
+    """Seeds 1, 5, 401, 405 through the drive hash alone (no network is built with them)."""
+    n_cells, T, thr = 2000, 60, np.uint32(0.1 * 2.0**32)
+    cell = np.arange(n_cells, dtype=np.uint32)
+    seeds = (1, 5, 401, 405)
+    S = {s: np.stack([_drive_np(cell, t, s, thr) for t in range(T)]).astype(np.float64) for s in seeds}
+    var = 4 * 0.1 * 0.9
+    zmax = 0.0
+    for a in seeds:
+        for b in seeds:
+            for lag in range(5):
+                if a == b and lag == 0:
+                    continue
+                x, y = S[a][lag:] - 0.4, S[b][: T - lag] - 0.4
+                zmax = max(zmax, abs((x * y).mean() / var * np.sqrt(x.size)))
+    assert zmax < 4.5, zmax
+    # negative control: the earlier hash (salt = 4 t + seed) makes seed 5 at step t equal seed 1 at t + 1
+    def old(t, seed):
+        with np.errstate(over="ignore"):
+            salt = fj._mix(np, np.asarray(t * 4 + seed, np.uint32))
+            return sum((fj._mix(np, cell * np.uint32(0x9E3779B1) + fj._mix(np, salt + np.uint32(j))) < thr
+                        ).astype(np.int64) for j in range(4))
+    assert np.array_equal(old(3, 5), old(4, 1))
+    assert not np.array_equal(_drive_np(cell, 3, 5, thr), _drive_np(cell, 4, 1, thr))
+
+
+def test_sim_step_uses_the_hashed_drive_and_spread_voltages_cover_the_range():
+    g = small_genome(seed=5, b=2, d=0, nE=300, nI=100)
+    g = dataclasses.replace(
+        g,
+        module=(CellType("E", "E", 300, True, ext_rate_hz=4000.0, ext_weight_nS=0.5),
+                CellType("PV", "PV", 100, False, ext_rate_hz=1000.0, ext_weight_nS=0.25)),
+        conns=(), receptor_tau_ms=(1e-3, 1e-3),  # g forgets within a step: g[:, 0] / w is the count
+    )
+    sim = fj.FractalSim(g, fj.SimConfig(v_init="spread"))
+    st = sim.init()
+    thr = sim.ext_thr
+    cell = np.arange(sim.N, dtype=np.uint32)
+    v0 = np.asarray(st["V"], np.float64)
+    el, vt = np.asarray(sim._param_cols["EL_mV"]), np.asarray(sim._param_cols["VT_mV"])
+    assert (v0 >= el).all() and (v0 < vt).all()
+    assert len(np.unique(v0)) > 0.95 * sim.N
+    for ti in range(2):
+        m = sim.type_index == ti
+        frac = (v0[m] - el[m]) / (vt[m] - el[m])
+        assert abs(frac.mean() - 0.5) < 0.08 and frac.min() < 0.1 and frac.max() > 0.9
+    for t in range(5):
+        st, _ = sim.run(st, 1)
+        count = np.rint(np.asarray(st["g"][:, 0]) / np.where(sim.type_index == 0, 0.5, 0.25))
+        assert np.array_equal(count.astype(np.int32), _drive_np(cell, t, g.seed, thr)), t
+
+
+# ---------------------------------------------------------------- the spike cap and the delivery counter
+def test_spike_cap_overflow_is_exactly_the_number_of_undelivered_spikes():
+    n_steps, B, cap_in = 300, 2, 4
+    g = sim_genome(seed=11)
+    sim = fj.FractalSim(g, fj.SimConfig(dtype="float32", record_spikes=True, block=B, max_spikes=cap_in))
+    _, out = sim.run(sim.init(), n_steps)
+    spk = np.asarray(out["spikes"])
+    cap = -(-cap_in // B) * B
+    n_by_type = np.stack([spk[:, sim.type_index == s].sum(1) for s in range(2)], axis=1)
+    expected = np.maximum(n_by_type - cap, 0).sum(1)
+    assert expected.sum() > 20, "cap never reached: the test would prove nothing"
+    assert np.array_equal(np.asarray(out["overflow_spikes"]), expected)
+    # deliveries are those of the processed spikes only: min(n, cap) per type times its out-degree
+    k_out = [sum(r.k_out for r in sim.net.rules if r.src == s) for s in range(2)]
+    ev = (np.minimum(n_by_type, cap) * np.asarray(k_out)).sum(1)
+    assert np.array_equal(np.asarray(out["events"]), ev)
+    assert (ev <= sim.events_bound).all()
+
+
+def test_delivery_counter_is_bounded_by_max_spikes_and_refused_beyond_int32():
+    g = FractalGenome.load(
+        Path(__file__).resolve().parents[1] / "artifacts/etudes/jdna/fractal/genome_v2.json"
+    )
+    net = fj.compile_genome(g)
+    k_out = [sum(r.k_out for r in net.rules if r.src == s) for s in range(2)]
+    assert sum(32768 * k for k in k_out) < 2**31  # the default cap of run_scale.py is safe
+    with pytest.raises(ValueError, match="int32"):
+        fj.FractalSim(g, fj.SimConfig(max_spikes=10**6))
+
+
 def test_shipped_genome_round_trip_and_size():
     """Genome v2 (a few hundred bytes of numbers) compiles to >= 1e9 synapses, >= 5e8 plastic (no run)."""
-    from pathlib import Path
-
     path = Path(__file__).resolve().parents[1] / "artifacts/etudes/jdna/fractal/genome_v2.json"
     g = FractalGenome.load(path)
     assert FractalGenome.from_json(g.to_json()) == g
