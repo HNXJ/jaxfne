@@ -9,6 +9,15 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+### Added
+
+- `cross_to_self_power_ratio(phi_contrib, layer_masks, band_masks)` in `jaxfne.analysis.field_spectral` returns `M_L(b)`: per layer and frequency band, the interference between populations divided by the summed power that each population produces alone. It lies between -1 and the number of populations minus 1, and it is NaN where the self power is 0.
+
+### Changed
+
+- The recompilation guard counts compiles per Model on the routes that compile per Model. A key compiled twice by one Model still alerts. A key that another Model already compiled with the same shapes and settings gives a `UserWarning` and never an exception. Shared routes and shape alerts stay process-wide.
+- With `optax` absent, `Model.tune` and `tune_handles` name that as the reason, in the warning `optax_not_installed_gradient_loop_not_run`.
+
 ## v0.5.18 (2026-12-22)
 
 ### Added
