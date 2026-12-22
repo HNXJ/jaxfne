@@ -22,10 +22,16 @@ from jaxfne.emitters_adex import adex_step, make_adex_params
 TAU, DT, REV_E, REV_I, JITTER = 5.0, 0.1, 0.0, -80.0, 0.5
 
 
-def rates(adex: str, ge, gi, we: float, wi: float, n: int, warm_s: float, meas_s: float, seed: int):
-    """Mean rate (Hz) and its standard error over cells, per pair ``(ge, gi)`` of mean conductances (nS)."""
-    ge, gi = np.repeat(ge, n), np.repeat(gi, n)
+def window_counts(adex: str, ge, gi, we: float, wi: float, n: int, warm_s: float, window_s: float, windows: int, seed: int,
+                  g_rec=0.0, w_rec: float = 0.05, paired: bool = False):
+    """Spike counts ``(windows, points, n)`` of ``n`` unconnected cells per pair ``(ge, gi)`` of mean conductances (nS).
+
+    ``g_rec`` adds excitation from recurrent synapses: Poisson events of mean weight ``w_rec`` with the genome's spread.
+    ``paired`` gives cell ``k`` of every point the same random numbers.
+    """
+    ge, gi = np.repeat(np.asarray(ge, float), n), np.repeat(np.asarray(gi, float), n)
     m = ge.size
+    g_rec = np.repeat(np.broadcast_to(np.asarray(g_rec, float), m // n), n)
     params = make_adex_params([adex] * m)
     decay = np.exp(-DT / TAU)
     # a mean conductance G is held by arrivals of mean G (1 - decay) / decay per step (added after the decay)
@@ -33,27 +39,71 @@ def rates(adex: str, ge, gi, we: float, wi: float, n: int, warm_s: float, meas_s
     mean_e, mean_i = ge * (1 - decay), gi * (1 - decay)
     # excitation is treated as the kernel's external drive: 4 Bernoulli trials per step, one fixed weight
     p_trial = np.minimum(mean_e / we / 4.0, 1.0)
-    sd_e, sd_i = np.sqrt(mean_e * we * (1.0 - p_trial)), np.sqrt(mean_i * wi * spread)
+    var_rec = g_rec * (1 - decay) * w_rec * spread
+    sd_e, sd_i = np.sqrt(mean_e * we * (1.0 - p_trial) + var_rec), np.sqrt(mean_i * wi * spread)
+    mean_e = mean_e + g_rec * (1 - decay)
     mean_e, mean_i, sd_e, sd_i = (jnp.asarray(x, jnp.float32) for x in (mean_e, mean_i, sd_e, sd_i))
     key0 = jax.random.PRNGKey(seed)
 
     def step(carry, t):
         V, w, ref, g_e, g_i, cnt = carry
-        z = jax.random.normal(jax.random.fold_in(key0, t), (2, m), jnp.float32)
+        z = jax.random.normal(jax.random.fold_in(key0, t), (2, n if paired else m), jnp.float32)
+        if paired:
+            z = jnp.tile(z, (1, m // n))
         g_e = jnp.maximum(g_e * decay + mean_e + sd_e * z[0], 0.0)
         g_i = jnp.maximum(g_i * decay + mean_i + sd_i * z[1], 0.0)
         cur = g_e * (REV_E - V) + g_i * (REV_I - V)
         (V, w, ref), spk = adex_step((V, w, ref), cur, params, DT, "default")
-        cnt = cnt + jnp.where(t >= warm, spk, False).astype(jnp.int32)
+        cnt = cnt + spk.astype(jnp.int32)
         return (V, w, ref, g_e, g_i, cnt), None
 
-    warm = int(round(warm_s * 1e3 / DT))
-    total = warm + int(round(meas_s * 1e3 / DT))
+    warm, per = int(round(warm_s * 1e3 / DT)), int(round(window_s * 1e3 / DT))
     z0 = jnp.zeros((m,), jnp.float32)
-    init = (jnp.full((m,), -60.0, jnp.float32), z0, jnp.zeros((m,), jnp.int32), z0, z0, jnp.zeros((m,), jnp.int32))
-    out, _ = jax.jit(lambda c: jax.lax.scan(step, c, jnp.arange(total)))(init)
-    r = np.asarray(out[-1]).reshape(-1, n) / meas_s
+    none = jnp.zeros((m,), jnp.int32)
+    start = jax.jit(lambda c: jax.lax.scan(step, c, jnp.arange(warm))[0])(
+        (jnp.full((m,), -60.0, jnp.float32), z0, none, z0, z0, none))
+
+    def window(c, k):
+        c, _ = jax.lax.scan(step, (*c[:5], none), warm + k * per + jnp.arange(per))
+        return c, c[5]
+
+    counts = jax.jit(lambda c: jax.lax.scan(window, c, jnp.arange(windows)))(start)[1]
+    return np.asarray(counts).reshape(windows, -1, n)
+
+
+def rates(adex: str, ge, gi, we: float, wi: float, n: int, warm_s: float, meas_s: float, seed: int):
+    """Mean rate (Hz) and its standard error over cells, per pair ``(ge, gi)`` of mean conductances (nS)."""
+    r = window_counts(adex, ge, gi, we, wi, n, warm_s, meas_s, 1, seed)[0] / meas_s
     return r.mean(1), r.std(1, ddof=1) / np.sqrt(n)
+
+
+def fano(adex: str, ge: float, gi: float, we: float, wi: float, n: int, window_s: float, windows: int, seed: int):
+    """Fano factor of the count of one unconnected cell in ``window_s``, its standard error over cells, and the rate."""
+    c = window_counts(adex, [ge], [gi], we, wi, n, 1.5, window_s, windows, seed)[:, 0, :].astype(float)
+    v = c.var(0, ddof=1) / c.mean()
+    return float(v.mean()), float(v.std(ddof=1) / np.sqrt(n)), float(c.mean() / window_s)
+
+
+def slopes(adex: str, ge: float, gi: float, share: float, we: float, wi: float, w_rec: float, n: int, seconds: float,
+           seed: int, h: float = 0.01) -> dict:
+    """``d ln r / d ln g`` at one point for external excitation, recurrent excitation and inhibition, with standard errors.
+
+    ``share`` is the recurrent part of the excitation. Each slope is per relative change of the TOTAL excitatory (or
+    inhibitory) conductance. All seven runs use the same random numbers, so the differences are paired per cell.
+    """
+    ext, rec = ge * (1 - share), ge * share
+    points = [(0, 0, 0), (h, 0, 0), (-h, 0, 0), (0, h, 0), (0, -h, 0), (0, 0, h), (0, 0, -h)]
+    e = np.array([ext + ge * p[0] for p in points])
+    r = np.array([rec + ge * p[1] for p in points])
+    i = np.array([gi * (1 + p[2]) for p in points])
+    c = window_counts(adex, e, i, we, wi, n, 1.5, seconds, 1, seed, g_rec=r, w_rec=w_rec, paired=True)[0].astype(float) / seconds
+    base = c[0].mean()
+    out = {"rate_hz": base, "rate_se": c[0].std(ddof=1) / np.sqrt(n)}
+    for k, name in enumerate(("external", "recurrent", "inhibition")):
+        diff = (c[1 + 2 * k] - c[2 + 2 * k]) / (2 * h)
+        mid = (c[1 + 2 * k].mean() + c[2 + 2 * k].mean()) / 2
+        out[name], out[name + "_se"] = float(diff.mean() / mid), float(diff.std(ddof=1) / np.sqrt(n) / mid)
+    return out
 
 
 def main() -> None:
