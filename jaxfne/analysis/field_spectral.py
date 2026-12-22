@@ -303,8 +303,8 @@ def cross_to_self_power_ratio(
         the input (power = field squared); where that range is left they underflow to 0 or overflow to
         ``inf`` in the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio
         is undefined and ``M`` is NaN (``P_cross`` is then 0 as well). A layer and band whose field is
-        about 1e-19 of the peak over all layers and bands, or weaker, also gives NaN in float32, because
-        its normalized power underflows. The gradient is finite wherever ``M`` is.
+        about 1e-19 of the peak of the whole ``phi_contrib``, or weaker, also gives NaN in float32,
+        because its normalized power underflows. The gradient is finite wherever ``M`` is.
 
     Raises
     ------
