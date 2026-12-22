@@ -25,6 +25,9 @@ from .emitters import (
     make_edge_list_from_dense,
     make_eig_network,
 )
+from .emitters_adex import AdExParams
+from .emitters_adex2comp import AdEx2CompParams
+from .emitters_hh import HHParams
 from .emitters_homeostatic_ei import (
     ACTIVATION_RULES,
     CONDUCTANCE_RULES,
@@ -121,6 +124,8 @@ def simulate(
     ``recurrent_backend``, ``jit``, ``backend``, ``synaptic_kernel``) is
     inherited, so ``cfg.runtime(dtype="float64")`` / ``recurrent_backend="edge_list"``
     actually take effect. A ``dtype=`` keyword overrides the inherited dtype.
+    The Configuration ``seed`` is inherited too, except on ``adex``, ``adex2comp``
+    and ``hh``, where it sets the edges at construction and the run takes none.
     """
     if sim is None:
         cfg_meta = getattr(getattr(model, "cfg", None), "metadata", None) or {}
@@ -131,7 +136,10 @@ def simulate(
             if override_dtype is not None:
                 runtime_cfg = replace(runtime_cfg, dtype=str(override_dtype), dtype_primary=None)
             kwargs["runtime"] = runtime_cfg
-            if "seed" not in kwargs and cfg_meta.get("seed") is not None:
+            # These routes refuse a run seed (adex2comp takes one with a plasticity runtime= only).
+            no_run_seed = isinstance(
+                model.params["emitter"], (AdExParams, AdEx2CompParams, HHParams))
+            if "seed" not in kwargs and cfg_meta.get("seed") is not None and not no_run_seed:
                 kwargs["seed"] = cfg_meta["seed"]
         elif "dtype" in kwargs:
             raise ValueError(
