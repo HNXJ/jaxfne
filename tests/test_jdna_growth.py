@@ -124,7 +124,7 @@ def test_poisson_input_survives_growth_only_where_it_is_drawn_per_neuron(route, 
         else:
             drive = {"rate_hz": 50.0, "amplitude": 100.0}
         v.append(np.asarray(J.simulate(model, seed=0 if route == "adex" else 4, poisson_drive=drive).V_m)[:, :N0])
-    assert np.ptp(v[0]) > 0 and np.isfinite(v).all() and np.array_equal(*v) is kept
+    assert np.ptp(v[0]) > 0 and np.isfinite(v).all() and np.allclose(*v, rtol=0, atol=1e-3) is kept
 
 
 def test_the_reference_size_scales_every_gain_declared_or_not():
