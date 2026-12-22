@@ -193,9 +193,11 @@ def test_second_model_with_one_config_warns_once_and_never_raises(route):
         run(second)
     again = _again(caught)
     assert len(again) == 1, [str(w.message) for w in caught]
-    assert f"Function '{name}' {_AGAIN} with the same configuration (2 compiles in this process)" in str(
-        again[0].message)
-    assert "reuse the Model to compile once" in str(again[0].message)
+    text = str(again[0].message)
+    assert f"Function '{name}' {_AGAIN} with the same shapes and settings (2 compiles in this process)" in text
+    # true for a rebuilt Model and for a sweep with one Model per parameter value alike
+    assert "One Model reused across runs compiles once" in text
+    assert "Models with different parameters each compile for themselves" in text
 
 
 @pytest.mark.parametrize("route", sorted(_PER_MODEL_ROUTES))

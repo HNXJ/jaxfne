@@ -1395,7 +1395,7 @@ class CompilationRegistry:
         compile_cache : object with a ``compile_counts`` dict, optional
             A Model's own compile cache. The per-key count that raises "compiled N times" is kept on
             it, so it is freed with the Model; a key first traced in this cache that another
-            cache traced before gives a ``UserWarning`` (a rebuilt Model compiles again), never an
+            cache traced before gives a ``UserWarning`` (every Model compiles for itself), never an
             exception. Without it (the process-wide shared cache) the registry's count decides.
             ``traced_signatures`` and the shape baseline stay process-wide.
         """
@@ -1448,8 +1448,9 @@ class CompilationRegistry:
             import warnings
 
             warnings.warn(
-                f"Function '{name}' was compiled again for another Model with the same configuration "
-                f"({n_process} compiles in this process); reuse the Model to compile once.",
+                f"Function '{name}' was compiled again for another Model with the same shapes and settings "
+                f"({n_process} compiles in this process). One Model reused across runs compiles once; "
+                "Models with different parameters each compile for themselves.",
                 UserWarning,
             )
 
