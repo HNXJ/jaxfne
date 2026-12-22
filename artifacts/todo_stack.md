@@ -45,9 +45,14 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
   field the same comparison fails by `sqrt(N0/N1)` (positive control); (4) the growth ladder drops its own scaling
   helper and prints the same numbers. Held out until the code is final: `canonical-v1-column-1000n` and
   `g20-hierarchy-v2` as base circuits, construct seeds 101 to 105, `dt_ms = 0.05`.
-  Closes when: the four criteria pass on the held-out set, the broad gate has 0 failures and a non-writer accepts.
-- task-jdna-link-streams [A then H] Appending an area to a genome that already has between-area links redraws those
-  links (same count, other pairs): `compile_connection_rules` keys each rule's stream by its index
+  Amended after the first held-out run (2026-12-21: 35 of 35 runnable cases exact, one base refused at
+  construction): `adex` has no `SST` type, so the canonical genome runs there with `SST` renamed `SOM`; the script
+  adds a constant drive, a 1 ms delay and reversal potentials to both genomes; the `lif` drive falls from 12 to
+  1 mV per step because at 12 it swamps the synapses; each case also shows that the undeclared run diverges.
+  Closes when: criteria 1 to 3 pass on the held-out set and criterion 4 on the ladder, the broad gate has
+  0 failures and a non-writer accepts.
+- task-jdna-link-streams [A then H] Appending an area that brings within-area rules of its own redraws the between-area
+  links a genome already has (same count, other pairs): `compile_connection_rules` keys each rule's stream by its index
   (`jaxfne/connectivity.py`, `fold_in(base_key, rule_id)`) and the new area's own rules come first. Within-area edges
   are kept. A stable key per rule would change every pinned realization, so it needs an opt-in and Hamm's ruling.
   Closes when: the limit is documented in `jdna.md` with a test, and Hamm rules on the opt-in.
