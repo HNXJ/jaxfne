@@ -54,6 +54,11 @@ def _collect_one_development(genome, seed: int, *, construct_seed: int = 7, dura
     from jaxfne.jdna import declared_constraints, genome_rules_hash, phenotype_sha256
     from jaxfne.jdna.genome import develop
 
+    emitter = genome.emitter or "izhikevich"
+    if emitter == "adex":
+        raise ValueError(
+            "the pseudogenome viewer reads params['edge_list'], which the adex route does not "
+            "build; inspect model.static['adex'] instead")
     tensor = develop(genome, seed=int(seed))
     pheno_hash = phenotype_sha256(tensor)
     genome_hash = genome_rules_hash(genome)
@@ -104,7 +109,7 @@ def _collect_one_development(genome, seed: int, *, construct_seed: int = 7, dura
 
     # construct to get positions + edges (realized under K_S = construct_seed)
     # duration short (200ms) to keep edge realization at same counts but fast; n_edges does not depend on duration
-    model = jtfne.construct(tensor, jtfne.neuronal_tensor.RuntimeConfiguration(seed=int(construct_seed), duration_ms=float(duration_ms), dt_ms=float(dt_ms)))
+    model = jtfne.construct(tensor, jtfne.neuronal_tensor.RuntimeConfiguration(seed=int(construct_seed), duration_ms=float(duration_ms), dt_ms=float(dt_ms), emitter=emitter))
     rows = model.neuron_table()
     n_model = len(rows)
     xs = np.asarray([float(r.get("x", 0.0)) for r in rows], dtype=float) if rows else np.zeros(0)
@@ -332,8 +337,8 @@ def render_pseudogenome_development_viewer(
     # genome JSON pretty for <pre>
     import html as _html
 
-    from jaxfne.jdna.genome import _RULE_OPTIONAL_KEYS
-    genome_pre = _html.escape(json.dumps(genome_rules, indent=2, sort_keys=False))
+    from jaxfne.jdna.genome import _RULE_OPTIONAL_KEYS, _area_to_dict_outer
+    genome_pre = _html.escape(json.dumps(_area_to_dict_outer(genome), indent=2, sort_keys=False))
     # constraints table rows
     def _fmt(v: Any) -> str:
         if v is None:
@@ -349,9 +354,9 @@ def render_pseudogenome_development_viewer(
             tol = ", ".join(f"{k} [{_fmt(v[0])},{_fmt(v[1])}]" for k, v in lg["fraction_tolerance"].items()) or "— (exact)"
             fracs = ", ".join(f"{k} {_fmt(v)}" for k, v in lg["cell_type_fractions"].items())
             rules_rows += f"<tr><td>{_html.escape(ar['name'])}</td><td>{_html.escape(lg['name'])}</td><td>{lg['n_neurons']}</td><td>[{_fmt(lg['depth_band'][0])}, {_fmt(lg['depth_band'][1])}]</td><td style='max-width:280px;overflow-wrap:break-word'>{_html.escape(fracs)}</td><td style='max-width:320px;overflow-wrap:break-word'>{_html.escape(tol)}</td><td>{_html.escape(lg['geometry'].get('distribution',''))} x:{_fmt(lg['geometry'].get('x_range'))} y:{_fmt(lg['geometry'].get('y_range'))}</td></tr>"
-    all_to_all = not any(
-        key in c for ar in genome_rules["areas"] for c in ar["inter_connections"]
-        for key in ("probability", "in_degree"))
+    rules = [c for ar in d0["tensor"].areas for c in ar.inter_connections]
+    rules += d0["tensor"].area_connections
+    all_to_all = all(c.probability in (None, 1.0) and c.in_degree is None for c in rules)
     pairing_note = " (full bipartite per rule, p=1.0)" if all_to_all else ""
     degree_note = ("Full bipartite per rule drives degree ≈ population-size dependent." if all_to_all
                    else "Degree follows each rule's declared probability or in-degree.")
@@ -443,7 +448,7 @@ def render_pseudogenome_development_viewer(
 <header>
   <h1>{_html.escape(title)}</h1>
   <p>G → D(K<sub>D</sub>) → N — configured rules develop into a realized NeuronalTensor; same genome, different K<sub>D</sub> → different phenotype within bands. Genome stores rules, never positions/edges (Δscience=0).</p>
-  <p class="note">Canonical { _html.escape(genome.name) } · genome hash <code>{data["genome_rules_hash"][:12]}</code> · K<sub>D</sub> ∈ {{{",".join(str(s) for s in seeds_list)}}} · K<sub>S</sub> (construct) = {construct_seed} held fixed so differences are attributable to development only · N=1000 · rules {n_rules_inter} typed connection schemes</p>
+  <p class="note">Canonical { _html.escape(genome.name) } · genome hash <code>{data["genome_rules_hash"][:12]}</code> · K<sub>D</sub> ∈ {{{",".join(str(s) for s in seeds_list)}}} · K<sub>S</sub> (construct) = {construct_seed} held fixed so differences are attributable to development only · N={d0["n_model"]} · rules {n_rules_inter} typed connection schemes</p>
 </header>
 <div class="wrap">
 
@@ -451,14 +456,14 @@ def render_pseudogenome_development_viewer(
 
   <div class="card">
     <h2>Configured (G) — genome JSON rules (generative, not storage)</h2>
-    <p class="note">The genome declares counts, fractions with tolerance bands, depth bands, geometry, and typed connection rules. It never stores positions, edges, weights, or delays. Those are realized arrays in N/M.</p>
+    <p class="note">The genome declares counts, fractions with tolerance bands, depth bands, geometry, and typed connection rules. It never stores positions or edges; those, and each edge's weight and delay, are realized arrays in N/M.</p>
     <div class="grid grid-2">
       <div>
         <h3>Layer rules</h3>
         <table><thead><tr><th>Area</th><th>Layer</th><th>n_neurons</th><th>depth_band</th><th>base fractions</th><th>tolerance band</th><th>geometry</th></tr></thead><tbody>{rules_rows}</tbody></table>
         <h3>Typed connection rules (inter_connections)</h3>
         <table><thead><tr><th>Area</th><th>Source</th><th></th><th>Target</th><th>Mechanism</th></tr></thead><tbody>{conn_rows}</tbody></table>
-        <p class="note">Total rules: {data["total_rules_n"]} neurons (6 layers), {n_rules_inter} inter-connection schemes, {len(genome_rules["areas"][0]["layers"]) if genome_rules["areas"] else 0} geometries. Every phenotype must respect integer count bands floor/ceil.</p>
+        <p class="note">Total rules: {data["total_rules_n"]} neurons in {len(d0["layer_realized"])} layer(s), {n_rules_inter} inter-connection schemes. Every phenotype must respect integer count bands floor/ceil.</p>
       </div>
       <div>
         <h3>Development parameters & provenance</h3>
@@ -515,7 +520,7 @@ def render_pseudogenome_development_viewer(
 
   <div class="grid grid-3">
     <div class="card"><h2>Weights — realized EdgeList.weight</h2><div id="wHist0" style="height:240px"></div><div id="wHist1" style="height:240px"></div><p class="note">K<sub>D</sub>={seeds_list[0]} mean {_fmt(d0["weight_mean"])} vs K<sub>D</sub>={seeds_list[1]} mean {_fmt(d1["weight_mean"])}; edge counts differ because population sizes differ{pairing_note}.</p></div>
-    <div class="card"><h2>Delays — realized EdgeList.delay_steps</h2><div id="dHist0" style="height:240px"></div><div id="dHist1" style="height:240px"></div><p class="note">Delays are K<sub>S</sub>-realized (instantaneous unless delay kernel declared). Unique steps: seed {seeds_list[0]} {sorted(np.unique(d0["delay_steps"]).tolist())[:6]} · seed {seeds_list[1]} {sorted(np.unique(d1["delay_steps"]).tolist())[:6]}.</p></div>
+    <div class="card"><h2>Delays — realized EdgeList.delay_steps</h2><div id="dHist0" style="height:240px"></div><div id="dHist1" style="height:240px"></div><p class="note">Delays are K<sub>S</sub>-realized (instantaneous unless a rule declares a delay). Unique steps: seed {seeds_list[0]} {sorted(np.unique(d0["delay_steps"]).tolist())[:6]} · seed {seeds_list[1]} {sorted(np.unique(d1["delay_steps"]).tolist())[:6]}.</p></div>
     <div class="card"><h2>Degree — realized in/out degree</h2><div id="degHist0" style="height:240px"></div><div id="degHist1" style="height:240px"></div><p class="note">Mean in-degree seed {seeds_list[0]} {_fmt(float(np.mean(d0["in_deg"])) if d0["in_deg"].size else 0)} vs seed {seeds_list[1]} {_fmt(float(np.mean(d1["in_deg"])) if d1["in_deg"].size else 0)}. {degree_note}</p></div>
   </div>
 

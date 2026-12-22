@@ -60,8 +60,9 @@ refuses `in_degree`. A constructed edge weighs `w_mech / sqrt(N)`, where `N` cou
 to add layers or areas without weakening the synapses already declared, scale
 `w_mech` by `sqrt(N)`.
 
-**Unknown keys** are refused at every level by `validate_genome`, which `develop`
-runs, so a misspelled or unsupported declaration fails instead of being dropped.
+**Unknown keys** are refused at every level by `develop`, so a misspelled or
+unsupported declaration fails instead of being dropped. `validate_genome` runs the
+same checks except the one on `development_parameters`.
 The loaders already refuse those of the genome, its areas, layers and within-area
 rules. Top-level `provenance` and
 `*_provenance` notes are admitted and are not part of the genome. A layer's
