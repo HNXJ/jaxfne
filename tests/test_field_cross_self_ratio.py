@@ -39,17 +39,15 @@ def _reference(phi, layers, bands):
                 p_self[c, f] += sum(abs(x) ** 2 for x in pop) / K
                 p_total[c, f] += abs(sum(pop)) ** 2 / K
     p_cross = p_total - p_self
-    out = np.zeros((layers.shape[0], bands.shape[0]))
+    self_, cross = np.zeros((2, layers.shape[0], bands.shape[0]))
     for li in range(layers.shape[0]):
         for bi in range(bands.shape[0]):
-            s = c_ = 0.0
             for c in range(C):
                 for f in range(F):
                     w = layers[li, c] * bands[bi, f]
-                    s += w * p_self[c, f]
-                    c_ += w * p_cross[c, f]
-            out[li, bi] = c_ / s
-    return out
+                    self_[li, bi] += w * p_self[c, f]
+                    cross[li, bi] += w * p_cross[c, f]
+    return {"M": cross / self_, "P_self": self_, "P_cross": cross}
 
 
 def _m(phi, layers=LAYERS, bands=BANDS):
@@ -91,7 +89,18 @@ def test_matches_independent_numpy_loop_with_unequal_layers_and_two_bands(dtype,
         phi = _phi(rng, dtype=dtype)
         out = cross_to_self_power_ratio(jnp.asarray(phi), LAYERS, BANDS)
         assert out["M"].shape == (3, 2) and out["P_self"].shape == (3, 2) and out["P_cross"].shape == (3, 2)
-        np.testing.assert_allclose(np.asarray(out["M"]), _reference(phi, LAYERS, BANDS), rtol=rtol)
+        ref = _reference(phi, LAYERS, BANDS)
+        np.testing.assert_allclose(np.asarray(out["M"]), ref["M"], rtol=rtol)
+        # populations of very different strength (the strongest is not the first), overlapping fractional
+        # weights: ratio and both powers
+        phi = phi * np.array([1.0, 1e-3, 40.0], dtype=dtype).reshape(1, 3, 1, 1, 1, 1)
+        layers = np.random.default_rng(20).uniform(0.1, 2.0, LAYERS.shape) * (LAYERS + 0.5)
+        bands = np.random.default_rng(21).uniform(0.1, 2.0, BANDS.shape)
+        out, ref = cross_to_self_power_ratio(jnp.asarray(phi), layers, bands), _reference(phi, layers, bands)
+        binary = _reference(phi, np.ones_like(layers), np.ones_like(bands))
+        assert np.max(np.abs(ref["M"] - binary["M"])) > 1e-3  # the weights matter here
+        for key in ("M", "P_self", "P_cross"):
+            np.testing.assert_allclose(np.asarray(out[key]), ref[key], rtol=10 * rtol, err_msg=key)
 
     if x64:
         with jax.enable_x64():
@@ -122,11 +131,24 @@ def test_ratio_survives_float32_scales_whose_square_leaves_the_range():
         out = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(s), LAYERS, BANDS)
         np.testing.assert_allclose(np.asarray(out["M"]), ref, rtol=1e-5)
         assert np.all(np.isfinite(np.asarray(out["M"])))
+    # The peak is taken over all populations: one that is 1e25 times stronger leaves no interference.
+    lopsided = phi * np.array([1.0, 1.0, 1e25], dtype=np.complex64).reshape(1, 3, 1, 1, 1, 1)
+    np.testing.assert_allclose(_m(lopsided), 0.0, atol=1e-5)
     # Out of range, the powers are the float32 value of the true power: 0 below it, inf above it.
     low = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(1e-25), LAYERS, BANDS)
     high = cross_to_self_power_ratio(jnp.asarray(phi) * np.complex64(1e25), LAYERS, BANDS)
     assert np.all(np.asarray(low["P_self"]) == 0.0) and np.all(np.asarray(low["P_cross"]) == 0.0)
     assert np.all(np.isinf(np.asarray(high["P_self"])))
+
+
+def test_a_layer_far_below_the_peak_is_nan_in_float32_and_stays_finite_above_the_limit():
+    phi = np.ones((1, 2, 1, 2, 1, 1), dtype=np.complex64)  # two identical populations: M = 1
+    layers, bands = np.eye(2), np.ones((1, 1))
+    for weak, finite in ((1e-18, True), (1e-24, False)):
+        phi[:, :, :, 1] = weak
+        m = np.asarray(cross_to_self_power_ratio(jnp.asarray(phi), layers, bands)["M"])[:, 0]
+        assert m[0] == pytest.approx(1.0)
+        assert (m[1] == pytest.approx(1.0)) if finite else np.isnan(m[1]), weak
 
 
 def test_powers_are_in_the_callers_units():
@@ -195,12 +217,15 @@ def test_bad_arguments_are_refused_by_name_also_inside_jit():
     rng = np.random.default_rng(6)
     phi = jnp.asarray(_phi(rng, dtype=np.complex64))
     ok_l, ok_b = LAYERS, BANDS
+    one_negative = ok_l.copy()
+    one_negative[2, 5] = -0.5  # the layer's total weight stays positive
     bad_cases = [
         ("phi_contrib", dict(phi_contrib=phi[0], layer_masks=ok_l, band_masks=ok_b)),
         ("layer_masks", dict(phi_contrib=phi, layer_masks=ok_l[:, :5], band_masks=ok_b)),
         ("band_masks", dict(phi_contrib=phi, layer_masks=ok_l, band_masks=ok_b[:, :5])),
         ("layer_masks", dict(phi_contrib=phi, layer_masks=ok_l[0], band_masks=ok_b)),
         ("layer_masks", dict(phi_contrib=phi, layer_masks=-ok_l, band_masks=ok_b)),
+        ("layer_masks", dict(phi_contrib=phi, layer_masks=one_negative, band_masks=ok_b)),
         ("band_masks", dict(phi_contrib=phi, layer_masks=ok_l, band_masks=np.where(ok_b > 0, np.nan, 0.0))),
         ("band_masks", dict(phi_contrib=phi, layer_masks=ok_l, band_masks=np.where(ok_b > 0, np.inf, 0.0))),
         ("layer_masks", dict(phi_contrib=phi, layer_masks=np.zeros_like(ok_l), band_masks=ok_b)),

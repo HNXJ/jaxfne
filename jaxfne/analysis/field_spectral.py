@@ -301,8 +301,10 @@ def cross_to_self_power_ratio(
         functions do), so it stays valid for fields whose squares would leave the floating-point range,
         such as volts of order 1e-25 in float32. ``P_self`` and ``P_cross`` are returned in the units of
         the input (power = field squared); where that range is left they underflow to 0 or overflow to
-        ``inf`` in the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio is undefined and ``M`` is NaN (``P_cross`` is then
-        0 as well); the gradient is finite wherever ``P_self > 0``.
+        ``inf`` in the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio
+        is undefined and ``M`` is NaN (``P_cross`` is then 0 as well). A layer and band whose field is
+        about 1e-19 of the peak over all layers and bands, or weaker, also gives NaN in float32, because
+        its normalized power underflows. The gradient is finite wherever ``M`` is.
 
     Raises
     ------
