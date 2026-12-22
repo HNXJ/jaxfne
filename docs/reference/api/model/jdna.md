@@ -68,11 +68,29 @@ the original circuit unchanged at the same seeds. If they also send it no input,
 it runs as it did alone, up to float32 rounding. Poisson input
 keeps this on `adex`; `izhikevich`, `lif` and `rate` draw it for the whole network at
 once, so the input itself changes with size. Placing a new area before the
-original circuit can redraw its cell counts, positions and edges. Links between
-areas are redrawn, with the same declared probability, whenever a new rule comes
-before them, because each rule's random stream follows its place in the list:
-within-area rules first, then `area_connections`, then the expanded distance
-rules.
+original circuit can redraw its cell counts, positions and edges.
+
+Links between areas need a second field. By default a rule's random stream
+follows its place in the list (within-area rules, then `area_connections`, then
+the expanded distance rules), so an appended area with rules of its own redraws
+every link after them, with the same declared probability. With
+`connection_streams` set to `"endpoints"`, `develop` labels each connection with
+the genome list that declares it, its source and target (area, layer, cell type),
+its mechanism and a counter among rules of that list that share all of these. Its
+random draws then follow the construct seed and that label. While the population
+sizes it connects are unchanged, appended areas and reordered rules keep its
+pairs and delays. Appended areas keep its weights only with `weight_reference_n`.
+Merging two tensors suffixes repeated labels, so each copy draws its own pairs.
+`weight_reference_n` holds for the size the genome was developed at: merging or
+extending the tensor afterwards weakens its synapses, so add areas to the genome.
+Three limits:
+
+- Declaring the field on an existing genome redraws its edges once.
+- Renaming an area, layer or cell type, or changing a mechanism, redraws the
+  connections that name it.
+- Rules of one list that share both ends and the mechanism are told apart by
+  their order in that list. Inserting one before another redraws the later ones.
+  Appending one is safe.
 
 **Unknown keys** are refused at every level by `develop`, so a misspelled or
 unsupported declaration fails instead of being dropped. `validate_genome` runs the

@@ -638,7 +638,7 @@ def test_lif_event_scan_tensor_route_matches_edge_kernel():
     assert bool(np.isnan(np.asarray(signals.V_m)).all())
 
 
-@pytest.mark.parametrize("key,value", [("delay_ms", 1.0), ("probability", 0.1)])
+@pytest.mark.parametrize("key,value", [("delay_ms", 1.0), ("probability", 0.1), ("stream", "s")])
 def test_lif_event_scan_connection_refuses_edge_keys(key, value):
     """The scan compiles no edges, so a declared edge key is refused, not dropped."""
     _, tensor, _ = _tiny_scan_case()

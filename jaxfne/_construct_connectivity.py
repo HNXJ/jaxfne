@@ -281,6 +281,13 @@ def _compile_connection_rules(
                 f"connection rule {rule.get('name')!r} sampling must be 'density' "
                 f"or 'bernoulli'; got {sampling!r}"
             )
+        if rule.get("stream") is not None:
+            raise ValueError(
+                f"connection rule {rule.get('name')!r} declares stream={rule['stream']!r}; drop "
+                "stream. This sign-only compiler, which also serves connect(), draws from the "
+                "rule's seed and would ignore it; a Configuration rule is keyed by stream only "
+                "with a resolvable mechanism="
+            )
         if (
             rule.get("weight_std") is not None
             or rule.get("delay_std_ms") is not None

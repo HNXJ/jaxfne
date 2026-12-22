@@ -222,6 +222,7 @@ class InterConnection:
     max_in_degree: int | None = None
     allow_self: bool | None = None
     probability: float | None = None
+    stream: str | None = None
 ```
 
 **Within-area** connection from `(source_layer, source_neuron_type)` to
@@ -257,6 +258,14 @@ class InterConnection:
   `conduction_velocity_m_per_s` is refused (a zero-distance self edge
   realizes to 0 delay steps); on the current-based route the combination
   keeps zero-step self edges.
+- `stream`: Random-stream label (`None` = undeclared = the connection draws by
+  its place in the rule list). When declared, its random draws depend on the
+  construct seed and this label only. Adding or reordering other connections then
+  keeps its pairs and delays while its population sizes are unchanged. Weights
+  still scale with the network size. A genome's `weight_reference_n` cancels this
+  for the size it was developed at, so grow the genome, not the tensor, to keep
+  them. A label used by two connections of one tensor is refused, since both would
+  draw the same pairs.
 
 ---
 
@@ -334,6 +343,7 @@ class AreaConnection:
     spatial_sigma: float | None = None
     max_in_degree: int | None = None
     allow_self: bool | None = None
+    stream: str | None = None
 ```
 
 **Between-area** connection with the full
@@ -348,9 +358,9 @@ Unlike `InterConnection`, `mechanism` defaults to
   undeclared = `1.0`, full bipartite between the declared layer × cell-type pair).
   Mutually exclusive with `max_in_degree` (declare one or neither).
 - `conduction_velocity_m_per_s` / `length_unit`, `spatial_sigma` /
-  `max_in_degree`, `allow_self`: same semantics as `InterConnection`
-  (geometry-derived delays, localized sampling, self-edge opt-in with the
-  same refusals).
+  `max_in_degree`, `allow_self`, `stream`: same semantics as `InterConnection`
+  (geometry-derived delays, localized sampling, self-edge opt-in and random-stream
+  label, with the same refusals).
 
 ---
 
@@ -532,6 +542,14 @@ area list (N areas across M inputs become one `NeuronalTensor`).
 
 **Area name collision:** a later duplicate area name is suffixed
 (`"V1"` → `"V1_1"`); `AreaConnection` references in that tensor are rewritten to match.
+
+**Stream label collision:** a `stream` that an earlier input already used is
+suffixed the same way, so the later copy draws its own pairs. A label repeated
+within one input is kept and refused at construction.
+
+**Weights:** a constructed edge is divided by $\sqrt{N}$ of the merged network, so
+every input's synapses are weaker than when it is constructed alone, also when its
+genome declared `weight_reference_n`.
 
 > **Cross-tensor `AreaConnection`s are NOT inferred.** Only connections
 > declared explicitly on the result link areas from different inputs.

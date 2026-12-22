@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections import Counter
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
@@ -164,8 +165,15 @@ class PseudoGenome:
     # sqrt(N / N_ref), so an edge weighs w_mech / sqrt(N_ref) at every size and
     # adding layers or areas does not weaken existing synapses (None = undeclared).
     weight_reference_n: Optional[float] = None
+    # What fixes the random draws of a connection (None = undeclared = its place
+    # in the rule list, so appending an area with rules of its own redraws the
+    # links between areas). "endpoints" keys them by the declaring list, the two
+    # ends (area, layer, cell type), the mechanism and a counter among rules of
+    # that list that share those.
+    connection_streams: Optional[str] = None
 
 
+CONNECTION_STREAMS = ("endpoints",)
 AREA_CONNECTION_RULE_KINDS = ("exponential_distance",)
 _EXPONENTIAL_DISTANCE_KEYS = (
     "positions", "p_max", "decay", "traversal_ms", "source", "targets", "mechanism")
@@ -346,6 +354,8 @@ def _declared_optional_fields(genome: PseudoGenome) -> dict[str, Any]:
         out["emitter_params"] = {str(k): dict(v) for k, v in genome.emitter_params.items()}
     if genome.weight_reference_n is not None:
         out["weight_reference_n"] = float(genome.weight_reference_n)
+    if genome.connection_streams is not None:
+        out["connection_streams"] = genome.connection_streams
     return out
 
 
@@ -502,6 +512,7 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
         emitter=raw.get("emitter"),
         emitter_params={str(k): dict(v) for k, v in raw.get("emitter_params", {}).items()},
         weight_reference_n=raw.get("weight_reference_n"),
+        connection_streams=raw.get("connection_streams"),
     )
 
 
@@ -579,6 +590,9 @@ def validate_genome(genome: PseudoGenome) -> None:
         # Keeps 1 / sqrt(N_ref) well inside float32: far beyond it every edge would weigh 0 or inf.
         if not 1e-60 <= _finite("weight_reference_n", genome.weight_reference_n) <= 1e60:
             raise ValueError(f"weight_reference_n must be in [1e-60, 1e60]; got {genome.weight_reference_n!r}")
+    if genome.connection_streams is not None and genome.connection_streams not in CONNECTION_STREAMS:
+        raise ValueError(
+            f"connection_streams must be one of {list(CONNECTION_STREAMS)}; got {genome.connection_streams!r}")
     area_names: set[str] = set()
     for area in genome.areas:
         if area.name in area_names:
@@ -962,6 +976,11 @@ def develop(
     multiplied by ``sqrt(N / weight_reference_n)``, ``N`` the developed neuron
     count, which cancels the ``1 / sqrt(N)`` applied at construction.
 
+    With ``connection_streams = "endpoints"`` declared, each connection gets a
+    ``stream`` label naming its declaring list, ends, mechanism and occurrence
+    in that list, so its random draws no longer depend on the rules of other
+    lists, or on rules with other ends or mechanisms.
+
     A declared ``emitter`` (with ``emitter_params``) and the layer ``drive``
     become the matching ``NeuronType`` fields, so ``construct`` needs a
     ``RuntimeConfiguration`` naming the same emitter.
@@ -1002,6 +1021,15 @@ def develop(
     if genome.weight_reference_n is not None:
         n_total = sum(layer.n_neurons for area in genome.areas for layer in area.layers)
         gain = math.sqrt(n_total / float(genome.weight_reference_n))
+
+    occurrences: Counter[tuple[str, ...]] = Counter()
+
+    def _stream(*rule: str) -> Optional[str]:
+        """JSON, since a joined string could read the same for two different sets of names."""
+        if genome.connection_streams is None:
+            return None
+        occurrences[rule] += 1
+        return json.dumps([*rule, occurrences[rule] - 1])
 
     key = jax.random.PRNGKey(int(seed))
     areas: list[Area] = []
@@ -1080,6 +1108,8 @@ def develop(
                 probability=c.probability,
                 sampling=c.sampling,
                 in_degree=c.in_degree,
+                stream=_stream("inter_connections", area.name, c.source_layer, c.source_neuron_type,
+                               area.name, c.target_layer, c.target_neuron_type, c.mechanism),
             )
             for c in area.inter_connections
         ]
@@ -1103,14 +1133,12 @@ def develop(
     derived = expand_area_connection_rules(genome)
     for i, raw in enumerate([*genome.area_connections, *derived]):
         mechanism = str(raw.get("mechanism", "monotonic_cable_synapse"))
+        ends = {k: str(raw[k]) for k in (
+            "source_area", "source_layer", "source_neuron_type",
+            "target_area", "target_layer", "target_neuron_type")}
         area_connections.append(
             AreaConnection(
-                source_area=str(raw["source_area"]),
-                source_layer=str(raw["source_layer"]),
-                source_neuron_type=str(raw["source_neuron_type"]),
-                target_area=str(raw["target_area"]),
-                target_layer=str(raw["target_layer"]),
-                target_neuron_type=str(raw["target_neuron_type"]),
+                **ends,
                 mechanism=mechanism,
                 static=_static_for(mechanism, f"area_connections[{i}]"),
                 delay_ms=raw.get("delay_ms"),
@@ -1118,6 +1146,8 @@ def develop(
                 sampling=raw.get("sampling"),
                 in_degree=raw.get("in_degree"),
                 plastic=PlasticParams(w_mech=gain * float(raw.get("w_mech", 1.0))),
+                stream=_stream("area_connection_rules" if "rule_index" in raw else "area_connections",
+                               *ends.values(), mechanism),
             )
         )
         if "rule_index" in raw:

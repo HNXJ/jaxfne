@@ -33,12 +33,31 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## JDNA growth (HN 2026-12-21: small genome to complex circuit, `ocma-research-mathcode`)
 
-- task-jdna-link-streams [H] (`O-JDNA-LINK-STREAMS`) Appending an area that brings within-area rules of its own redraws the between-area
-  links a genome already has (same count, other pairs): `compile_connection_rules` keys each rule's stream by its index
-  (`jaxfne/connectivity.py`, `fold_in(base_key, rule_id)`) and the new area's own rules come first. Within-area edges
-  are kept. A stable key per rule would change every pinned realization, so it needs an opt-in and Hamm's ruling.
-  The limit is documented in `jdna.md` and tested in `tests/test_jdna_growth.py`.
-  Closes when: Hamm rules on the opt-in and, if it is chosen, it lands with a test.
+- task-jdna-link-streams [A] (HN 2026-12-22: opt-in) Appending an area with rules of its own redraws the between-area links a
+  genome already has, because `compile_connection_rules` keys each rule's random stream by its place in the list
+  (`jaxfne/connectivity.py`, `fold_in(base_key, rule_id)`) and within-area rules come first.
+  Spec: optional genome field `connection_streams`; its one value `"endpoints"` makes `develop` label every connection with a
+  `stream` built from its two endpoints (area, layer, cell type), its mechanism and a counter among rules that share them. The
+  compiler keys a labelled rule by the construct seed and a hash of the label, never by its place. Absent: every hash,
+  phenotype and edge stays as it is.
+  Amended after review of `6b5cd440`, before the held-out run: the label also names the declaring list and counts within
+  it, because an appended explicit link redrew a derived one; `merge_neuronal_tensors` suffixes a label an earlier input
+  used, because two labelled tensors could not be merged and built. The criteria are unchanged.
+  Pass criteria, fixed before the code:
+  (1) on `izhikevich`, `rate`, `lif` and `adex`, appending an area that has rules of its own and sends nothing back leaves every
+  edge among the original areas identical (pairs, delays, and weights with `weight_reference_n` at `N1 = 4 N0`), links included;
+  without the field the links change (positive control).
+  (2) in the same comparison the original areas' spikes are identical and their voltages agree within 1e-3 mV.
+  (3) reordering rules with distinct endpoints leaves the set of edges unchanged; without the field it does not.
+  (4) streams are independent: rules of equal size and probability draw different pairs, two rules with the same endpoints and
+  mechanism included, with an overlap consistent with chance, and edge counts match the unlabelled ones.
+  (5) without the field, hashes, phenotypes and edges of the canonical genome, `g20-hierarchy-v2` and the growth ladder equal
+  those of `dev@f1b2e7d7`.
+  (6) refused by name: an unknown value, an empty or non-string label, one label on two rules, a label on an `event_scan`
+  connection or on the sign-only compiler, which would ignore it.
+  Held out until the code is final: `g20-hierarchy-v2`, and two linked copies of the canonical column, construct seeds 301 to
+  305, `dt_ms = 0.05`, inputs as in `task-jdna-growth-invariance`.
+  Closes when: criteria 1 to 6 pass, the broad gate has 0 failures and a non-writer accepts.
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
