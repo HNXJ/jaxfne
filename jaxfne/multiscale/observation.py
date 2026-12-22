@@ -6,6 +6,7 @@ from typing import Any
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from jaxfne.fields.head import eeg_sphere_leadfield
 from jaxfne.fields.solvers import experimental_poisson_1d
@@ -39,9 +40,11 @@ def conserved_dipole_sources(
     zd = jnp.asarray(z_dend_m, dtype=i_ax.dtype)
     dz = zd - zs
     if _is_fixed(z_soma_m, z_dend_m):
-        # ``dz`` is traced inside ``jax.jit`` even for fixed depths, so the depths are compared at compile time.
-        with jax.ensure_compile_time_eval():
-            degenerate = bool(jnp.any(jnp.asarray(z_dend_m, dtype=i_ax.dtype) - jnp.asarray(z_soma_m, dtype=i_ax.dtype) == 0.0))
+        # ``dz`` is traced inside ``jax.jit`` even for fixed depths, so the depths are compared at compile time,
+        # as NumPy arrays because the two may sit on different devices.
+        with jax.ensure_compile_time_eval(), np.errstate(invalid="ignore"):
+            soma, dend = (np.asarray(jnp.asarray(z, dtype=i_ax.dtype)) for z in (z_soma_m, z_dend_m))
+            degenerate = bool(np.any(dend - soma == 0.0))
         if degenerate:
             raise ValueError("z_dend_m and z_soma_m must be distinct for a non-degenerate dipole")
     currents = jnp.stack([-i_ax, i_ax], axis=-1)

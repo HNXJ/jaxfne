@@ -47,6 +47,11 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     return jnp.matmul(q, z - z.mean(), precision=jax.lax.Precision.HIGHEST)
 
 
+def _number(value: jax.Array) -> Any:
+    """A fixed scalar as a Python float, so that two arrays on different devices compare; a tracer unchanged."""
+    return value if isinstance(value, jax.core.Tracer) else float(value)
+
+
 def _host_bool(condition: Any, *given: Any) -> bool | None:
     """``bool(condition())``, or ``None`` when an input in ``given`` is traced and its value is unknown.
 
@@ -312,8 +317,8 @@ def meg_sphere_leadfield(
         raise ValueError("sensor_pos and sensor_ori must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
     enclosed = _host_bool(
-        lambda: jnp.min(jnp.linalg.norm(jnp.asarray(sensor_pos), axis=1))
-        <= jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1)),
+        lambda: _number(jnp.min(jnp.linalg.norm(jnp.asarray(sensor_pos), axis=1)))
+        <= _number(jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1))),
         sensor_pos, dipole_pos,
     )
     if enclosed is True:
@@ -378,7 +383,7 @@ def eeg_sphere_leadfield(
     ) is True:
         raise ValueError("electrodes must lie on one sphere centred at the origin")
     if _host_bool(
-        lambda: jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1)) >= host_radii()[1],
+        lambda: _number(jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1))) >= _number(host_radii()[1]),
         dipole_pos, electrode_pos,
     ) is True:
         raise ValueError("every dipole must lie inside the electrode sphere")

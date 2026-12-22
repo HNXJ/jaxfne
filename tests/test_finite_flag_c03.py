@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import functools
+import os
+import subprocess
+import sys
 
 import jax
 import jax.numpy as jnp
@@ -245,6 +248,7 @@ _FIXED_CASES = [
     ("meg_dipoles", _meg_case, {"dipole_pos": _DIP[0].at[0, 0].set(_NAN)}, "dipole_pos and dipole_ori must be finite"),
     ("meg_enclosed", _meg_case, {"dipole_pos": 6.0 * _DIP[0]}, "farther from the centre"),
     ("eeg_electrodes", _eeg_case, {"electrode_pos": _SENSORS[0].at[0, 0].set(_NAN)}, "electrode_pos must be finite"),
+    ("eeg_radius", _eeg_case, {"electrode_pos": 0.0 * _SENSORS[0]}, "radius must be > 0"),
     ("eeg_sphere", _eeg_case, {"electrode_pos": _SENSORS[0].at[0, 2].set(0.2)}, "one sphere"),
     ("eeg_inside", _eeg_case, {"dipole_pos": 6.0 * _DIP[0]}, "inside the electrode sphere"),
     ("line_dendrite", _line_case, {"dendrite_length": _a([_NAN, 1e-4])}, "dendrite_length"),
@@ -351,6 +355,47 @@ def test_head_gradients_of_valid_geometry_are_finite(make, argument, value):
     grad, jitted = jax.grad(total)(value), jax.jit(jax.grad(total))(value)
     assert np.all(np.isfinite(np.asarray(grad)))
     np.testing.assert_allclose(np.asarray(jitted), np.asarray(grad), rtol=1e-3, atol=1e-5 * float(jnp.abs(grad).max()))
+
+
+_TWO_DEVICES = """
+import jax, jax.numpy as jnp, numpy as np
+from jaxfne.fields.head import eeg_sphere_leadfield, meg_sphere_leadfield
+from jaxfne.multiscale.observation import conserved_dipole_sources
+
+first, second = jax.devices("cpu")
+on = lambda values, device: jax.device_put(jnp.asarray(values), device)
+sensors = [[0.0, 0.0, 0.1], [0.1, 0.0, 0.0], [0.0, 0.1, 0.0]]
+dipoles, moments = [[0.0, 0.0, 0.02], [0.01, 0.0, 0.0]], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+outside = [[0.0, 0.0, 0.2], [0.01, 0.0, 0.0]]
+cases = {
+    "meg": ((sensors, sensors), (dipoles, moments), outside, meg_sphere_leadfield, "farther from the centre"),
+    "eeg": ((sensors,), (dipoles, moments), outside,
+            lambda e, d, m: eeg_sphere_leadfield(e, d, m, conductivity_s_per_m=0.33), "inside the electrode sphere"),
+    "depths": ((1e-4,), (0.0,), 1e-4, lambda zd, zs: conserved_dipole_sources(np.arange(4.0), zs, zd)["dipole_Am"],
+               "must be distinct"),
+}
+for name, (left, right, bad, run, message) in cases.items():
+    fixed = [on(v, first) for v in left]  # built outside the jitted function
+    results = []
+    for device in (second, first):
+        other = [on(v, device) for v in right]
+        results.append(np.asarray(jax.jit(lambda s: s * run(*fixed, *other))(1.0)))
+    np.testing.assert_array_equal(*results, err_msg=name)
+    refused = [on(bad, second), *(on(v, second) for v in right[1:])]
+    try:
+        jax.jit(lambda s: s * run(*fixed, *refused))(1.0)
+    except ValueError as error:
+        assert message in str(error), (name, error)
+    else:
+        raise AssertionError(name + " was accepted")
+print("ok")
+"""
+
+
+def test_fixed_arrays_on_two_devices_are_judged_inside_jit():
+    env = {**os.environ, "JAX_PLATFORMS": "cpu", "XLA_FLAGS": "--xla_force_host_platform_device_count=2"}
+    done = subprocess.run([sys.executable, "-c", _TWO_DEVICES], env=env, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0 and done.stdout.strip() == "ok", done.stderr[-2000:]
 
 
 def test_observation_traced_current_with_fixed_depths_is_checked():
