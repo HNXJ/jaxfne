@@ -922,7 +922,7 @@ def test_e02_configuration_and_neuronal_tensor_dataclass_field_completeness():
             "mechanism", "static", "plastic", "delay_ms", "conduction_velocity_m_per_s",
             "length_unit", "spatial_sigma", "spatial_radius", "max_in_degree", "in_degree",
             "allow_self", "sampling", "footprint", "weight_sharing", "local_inhibition",
-            "target_compartment",
+            "target_compartment", "probability",
         },
         nt.Pose3D: {"plane", "rotation_deg", "translation", "value_tag"},
         nt.Area: {"name", "layers", "inter_connections", "pose", "connectivity_mode"},

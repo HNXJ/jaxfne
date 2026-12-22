@@ -565,6 +565,46 @@ def _check_connection_in_degree(
     return _validate_fixed_in_degree_value(label, in_degree)
 
 
+def _check_connection_probability(probability: "float | None", *, label: str) -> "float | None":
+    """Validate a per-pair connection probability (None = undeclared = 1.0)."""
+    if probability is None:
+        return None
+    try:
+        p = float(probability)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} probability must be a number; got {probability!r}")
+    if not (math.isfinite(p) and 0.0 < p <= 1.0):
+        raise ValueError(f"{label} probability must be in (0, 1]; got {probability!r}")
+    return p
+
+
+def _refuse_probability_and_sampler(conn: "InterConnection | AreaConnection", *, label: str) -> None:
+    """Refuse a declared probability beside a rule that selects pairs another way."""
+    if conn.probability is None:
+        return
+    if conn.max_in_degree is not None:
+        raise ValueError(
+            f"{label} declares both max_in_degree="
+            f"{conn.max_in_degree!r} and probability={conn.probability!r}; "
+            "localized sampling and the density path are mutually exclusive "
+            "sampling modes — declare one or neither"
+        )
+    if conn.in_degree is not None:
+        raise ValueError(
+            f"{label} declares both in_degree="
+            f"{conn.in_degree!r} and probability={conn.probability!r}; "
+            "the fixed-indegree sampler draws an exact per-post-cell "
+            "count, not a density fraction — declare one or neither"
+        )
+    if conn.footprint is not None:
+        raise ValueError(
+            f"{label} declares both footprint="
+            f"{conn.footprint!r} and probability={conn.probability!r}; "
+            "the footprint rule selects pairs deterministically — "
+            "declare one or neither"
+        )
+
+
 def _check_triple_drive(drive: "float | None", *, label: str) -> "float | None":
     """Validate a per-(area, layer, type) drive declaration.
 
@@ -666,6 +706,10 @@ class InterConnection:
     # declared depth visit order; delay 0 means "resolved inside the step".
     local_inhibition: "dict | None" = None
     target_compartment: "str | None" = None
+    # Per-pair connection probability in (0, 1] (None = undeclared = 1.0,
+    # all-to-all). Same semantics and exclusions as AreaConnection.probability.
+    # Trailing field so existing positional constructions keep their bindings.
+    probability: "float | None" = None
 
     def __post_init__(self) -> None:
         if self.delay_ms is not None:
@@ -730,6 +774,11 @@ class InterConnection:
             self, "local_inhibition",
             validate_local_inhibition(self.local_inhibition, label="InterConnection"),
         )
+        object.__setattr__(
+            self, "probability",
+            _check_connection_probability(self.probability, label="InterConnection"),
+        )
+        _refuse_probability_and_sampler(self, label="InterConnection")
         if self.target_compartment is not None and self.target_compartment not in ("soma", "dendrite"):
             raise ValueError(
                 f"InterConnection target_compartment must be None, 'soma', or 'dendrite'; "
@@ -1008,18 +1057,10 @@ class AreaConnection:
         _refuse_delay_and_velocity(
             self.delay_ms, self.conduction_velocity_m_per_s, label="AreaConnection"
         )
-        if self.probability is not None:
-            try:
-                p = float(self.probability)
-            except (TypeError, ValueError):
-                raise ValueError(
-                    f"AreaConnection probability must be a number; got {self.probability!r}"
-                )
-            if not (_math.isfinite(p) and 0.0 < p <= 1.0):
-                raise ValueError(
-                    f"AreaConnection probability must be in (0, 1]; got {self.probability!r}"
-                )
-            object.__setattr__(self, "probability", p)
+        object.__setattr__(
+            self, "probability",
+            _check_connection_probability(self.probability, label="AreaConnection"),
+        )
         object.__setattr__(
             self, "spatial_sigma",
             _check_connection_spatial_sigma(self.spatial_sigma, label="AreaConnection"),
@@ -1032,25 +1073,11 @@ class AreaConnection:
             self, "max_in_degree",
             _check_connection_max_in_degree(self.max_in_degree, label="AreaConnection"),
         )
-        if self.max_in_degree is not None and self.probability is not None:
-            raise ValueError(
-                "AreaConnection declares both max_in_degree="
-                f"{self.max_in_degree!r} and probability={self.probability!r}; "
-                "localized sampling and the density path are mutually exclusive "
-                "sampling modes — declare one or neither"
-            )
         object.__setattr__(
             self, "in_degree",
             _check_connection_in_degree(
                 self.in_degree, label="AreaConnection", sampling=self.sampling),
         )
-        if self.in_degree is not None and self.probability is not None:
-            raise ValueError(
-                "AreaConnection declares both in_degree="
-                f"{self.in_degree!r} and probability={self.probability!r}; "
-                "the fixed-indegree sampler draws an exact per-post-cell "
-                "count, not a density fraction — declare one or neither"
-            )
         object.__setattr__(
             self, "allow_self",
             _check_connection_allow_self(self.allow_self, label="AreaConnection"),
@@ -1071,13 +1098,7 @@ class AreaConnection:
             self, "local_inhibition",
             validate_local_inhibition(self.local_inhibition, label="AreaConnection"),
         )
-        if self.footprint is not None and self.probability is not None:
-            raise ValueError(
-                "AreaConnection declares both footprint="
-                f"{self.footprint!r} and probability={self.probability!r}; "
-                "the footprint rule selects pairs deterministically — "
-                "declare one or neither"
-            )
+        _refuse_probability_and_sampler(self, label="AreaConnection")
         if self.footprint is not None and self.max_in_degree is not None:
             raise ValueError(
                 "AreaConnection declares both footprint="
@@ -1439,7 +1460,7 @@ class NeuronalTensor:
                 for nt_d in layer.get("neuron_types", []):
                     _drop_defaults(nt_d, _NEURON_TYPE_DEFAULTS_056)
             for conn in area.get("inter_connections", []):
-                _drop_defaults(conn, _CONNECTION_DEFAULTS_056)
+                _drop_defaults(conn, _INTER_CONNECTION_DEFAULTS)
                 _drop_defaults(conn.get("plastic", {}), _PLASTIC_DEFAULTS_056)
         for conn in d.get("area_connections", []):
             _drop_defaults(conn, _CONNECTION_DEFAULTS_056)
@@ -1486,6 +1507,9 @@ _CONNECTION_DEFAULTS_056 = {
     "target_compartment": None,
     "delay_std_ms": None,
 }
+# AreaConnection has always written ``probability`` (null included), so only
+# the within-area field is dropped at its default.
+_INTER_CONNECTION_DEFAULTS = {**_CONNECTION_DEFAULTS_056, "probability": None}
 
 
 def _drop_defaults(d: dict, defaults: dict) -> None:
@@ -1723,6 +1747,7 @@ def _load_neuronal_tensor_impl(
                         weight_sharing=ic.get("weight_sharing"),
                         local_inhibition=ic.get("local_inhibition"),
                         target_compartment=ic.get("target_compartment"),
+                        probability=ic.get("probability"),
                     )
                     for ic in a.get("inter_connections", [])
                 ]
