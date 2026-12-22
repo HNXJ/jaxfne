@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 import jaxfne as J
+from jaxfne.augment import AugmentationSpec, ThetaC, augment
 from jaxfne.jdna import (
     develop,
     genome_rules_hash,
@@ -23,6 +24,7 @@ from jaxfne.jdna import (
     save_pseudogenome,
 )
 from jaxfne.neuronal_tensor import InterConnection, load_neuronal_tensor, save_neuronal_tensor
+from jaxfne.vis.pseudogenome_viewer import collect_pseudogenome_development_data
 
 
 def _rule(src, tgt, mech, **extra):
@@ -82,6 +84,27 @@ def test_within_area_in_degree_is_exact_per_target_cell():
     assert set(fan_in.tolist()) == {4}
 
 
+def test_within_area_sampling_changes_the_realized_fan_in():
+    raw = _raw(rule_extra={"in_degree": 4, "sampling": "multinomial"})
+    fan_in = np.bincount([e["post"] for e in _model(raw).edge_table()], minlength=100)
+    # A mean of 4 per target, not exactly 4 as without the declared sampling.
+    assert fan_in.sum() == 400 and len(set(fan_in.tolist())) > 1
+
+
+@pytest.mark.parametrize("key", ["probability", "delay_ms", "w_mech", "in_degree"])
+@pytest.mark.parametrize("value", ["1", True, float("nan")])
+def test_rule_values_that_are_not_finite_numbers_are_refused(key, value):
+    with pytest.raises(ValueError, match=f"{key} must be a finite number"):
+        pseudogenome_from_dict(_raw(rule_extra={key: value}))
+
+
+@pytest.mark.parametrize("key", ["probability", "delay_ms", "w_mech", "in_degree"])
+def test_equal_rule_values_give_one_genome_hash(key):
+    hashes = {genome_rules_hash(pseudogenome_from_dict(_raw(rule_extra={key: v})))
+              for v in (1, 1.0, np.float32(1.0), np.int64(1))}
+    assert len(hashes) == 1
+
+
 @pytest.mark.parametrize("extra,match", [
     ({"probability": 0.0}, "probability must be in"),
     ({"probability": 1.5}, "probability must be in"),
@@ -107,6 +130,8 @@ def test_invalid_within_area_values_are_refused(extra, match):
     (("areas", 0, "inter_connections", 0), "prob"),
     (("area_connections", 0), "conduction_velocity_m_per_s"),
     (("area_connection_rules", 0), "pmin"),
+    (("area_connection_rules", 0, "source"), "area"),
+    (("area_connection_rules", 0, "targets", 0), "area"),
 ])
 def test_unknown_genome_key_is_refused(path, key):
     raw = copy.deepcopy(_raw())
@@ -198,6 +223,20 @@ def test_inter_connection_probability_excludes_other_samplers(other):
         InterConnection("L", "E", "L", "E", "AMPA", probability=0.5, **other)
 
 
+def test_theta_c_scales_a_declared_within_area_probability():
+    tensor = develop(pseudogenome_from_dict(_raw(rule_extra={"probability": 0.4})), seed=0)
+    varied, _ = augment(tensor, AugmentationSpec(transforms=(ThetaC(probability_factor=0.5),)))
+    assert [c.probability for c in varied.areas[0].inter_connections] == [0.2, 0.2]
+
+
+def test_viewer_data_carries_every_declared_rule_field():
+    raw = _raw(rule_extra={"probability": 0.4, "delay_ms": 2.0}, layer_extra={"drive": {"E": 5.0}})
+    area = collect_pseudogenome_development_data(pseudogenome_from_dict(raw))["genome_rules"]["areas"][0]
+    assert area["inter_connections"][0]["probability"] == 0.4
+    assert area["inter_connections"][0]["delay_ms"] == 2.0
+    assert area["layers"][0]["drive"] == {"E": 5.0}
+
+
 # --- a genome alone reaches the conductance route ---------------------------- #
 
 
@@ -223,6 +262,7 @@ def test_genome_reaches_the_adex_kernel_with_its_declared_values():
     ({"emitter_params": {"E": {"not_a_field": 1.0}}}, "not_a_field"),
     ({"emitter_params": {"SOM": {"b_pA": 1.0}}}, "SOM"),
     ({"layer_extra": {"drive": {"SOM": 1.0}}}, "SOM"),
+    ({"layer_extra": {"relative_sizes": {"SOM": 1.0}}}, "SOM"),
     ({"layer_extra": {"drive": {"E": float("nan")}}}, "drive"),
     ({"mechanism_reversal_mV": {"AMPA": 0.0, "GABAA": -80.0}}, "GABAA"),
     ({"mechanism_reversal_mV": {"AMPA": float("inf")}}, "mechanism_reversal_mV"),

@@ -29,10 +29,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 import numpy as np
 
+from ..emitters import resolve_edge_delay_steps, resolve_edge_tau_ms, resolve_edge_weight
 from .core import is_E_cell_type as _is_E
 from .column_viewer import _classify_edge as _edge_category
 
@@ -119,9 +120,12 @@ def _collect_one_development(genome, seed: int, *, construct_seed: int = 7, dura
         raise ValueError("model.params['edge_list'] missing — construct must have run")
     pre = np.asarray(edge_list.pre, dtype=np.int64)
     post = np.asarray(edge_list.post, dtype=np.int64)
-    weight = np.asarray(edge_list.weight, dtype=float)
-    tau_ms = np.asarray(edge_list.tau_ms, dtype=float)
-    delay_steps = np.asarray(edge_list.delay_steps, dtype=int)
+    # Edge values may be stored compactly, so read them through the resolvers.
+    weight = np.asarray(resolve_edge_weight(
+        edge_list, edge_list.weight.dtype,
+        presynaptic_sign=getattr(model.params.get("emitter"), "sign", None)), dtype=float)
+    tau_ms = np.asarray(resolve_edge_tau_ms(edge_list, edge_list.weight.dtype), dtype=float)
+    delay_steps = np.asarray(resolve_edge_delay_steps(edge_list), dtype=int)
     n_edges = int(pre.shape[0])
     # degree
     out_deg = np.bincount(pre, minlength=n_model) if n_edges and n_model else np.zeros(n_model, dtype=int)
@@ -175,6 +179,7 @@ def collect_pseudogenome_development_data(genome, seeds: Sequence[int] = (0, 1),
     Returns a JSON-safe dict plus raw arrays for the renderer.
     """
     from jaxfne.jdna import genome_rules_hash, declared_constraints
+    from jaxfne.jdna.genome import _area_to_dict
 
     rules_hash = genome_rules_hash(genome)
     constraints = declared_constraints(genome)
@@ -188,23 +193,7 @@ def collect_pseudogenome_development_data(genome, seeds: Sequence[int] = (0, 1),
         "areas": [],
     }
     for area in genome.areas:
-        area_rules: dict[str, Any] = {
-            "name": area.name,
-            "pose": dict(area.pose),
-            "layers": [],
-            "inter_connections": [dict(c) if isinstance(c, Mapping) else {"source_layer": c.source_layer, "source_neuron_type": c.source_neuron_type, "target_layer": c.target_layer, "target_neuron_type": c.target_neuron_type, "mechanism": c.mechanism} for c in area.inter_connections],
-        }
-        for lg in area.layers:
-            area_rules["layers"].append({
-                "name": lg.name,
-                "n_neurons": int(lg.n_neurons),
-                "depth_band": list(lg.depth_band),
-                "cell_type_fractions": dict(lg.cell_type_fractions),
-                "fraction_tolerance": {k: list(v) for k, v in lg.fraction_tolerance.items()},
-                "geometry": dict(lg.geometry),
-                "relative_sizes": dict(lg.relative_sizes),
-            })
-        genome_rules["areas"].append(area_rules)
+        genome_rules["areas"].append(_area_to_dict(area))
     # count rules
     total_rules_n = sum(lg["n_neurons"] for ar in genome_rules["areas"] for lg in ar["layers"])
     n_rules_inter = sum(len(ar["inter_connections"]) for ar in genome_rules["areas"])
@@ -342,6 +331,8 @@ def render_pseudogenome_development_viewer(
 
     # genome JSON pretty for <pre>
     import html as _html
+
+    from jaxfne.jdna.genome import _RULE_OPTIONAL_KEYS
     genome_pre = _html.escape(json.dumps(genome_rules, indent=2, sort_keys=False))
     # constraints table rows
     def _fmt(v: Any) -> str:
@@ -358,11 +349,17 @@ def render_pseudogenome_development_viewer(
             tol = ", ".join(f"{k} [{_fmt(v[0])},{_fmt(v[1])}]" for k, v in lg["fraction_tolerance"].items()) or "— (exact)"
             fracs = ", ".join(f"{k} {_fmt(v)}" for k, v in lg["cell_type_fractions"].items())
             rules_rows += f"<tr><td>{_html.escape(ar['name'])}</td><td>{_html.escape(lg['name'])}</td><td>{lg['n_neurons']}</td><td>[{_fmt(lg['depth_band'][0])}, {_fmt(lg['depth_band'][1])}]</td><td style='max-width:280px;overflow-wrap:break-word'>{_html.escape(fracs)}</td><td style='max-width:320px;overflow-wrap:break-word'>{_html.escape(tol)}</td><td>{_html.escape(lg['geometry'].get('distribution',''))} x:{_fmt(lg['geometry'].get('x_range'))} y:{_fmt(lg['geometry'].get('y_range'))}</td></tr>"
+    all_to_all = not any(
+        key in c for ar in genome_rules["areas"] for c in ar["inter_connections"]
+        for key in ("probability", "in_degree"))
+    pairing_note = " (full bipartite per rule, p=1.0)" if all_to_all else ""
+    degree_note = ("Full bipartite per rule drives degree ≈ population-size dependent." if all_to_all
+                   else "Degree follows each rule's declared probability or in-degree.")
     # inter-connections rows (genome)
     conn_rows = ""
     for ar in genome_rules["areas"]:
         for c in ar["inter_connections"]:
-            conn_rows += f"<tr><td>{_html.escape(ar['name'])}</td><td>{_html.escape(str(c.get('source_layer')))}:{_html.escape(str(c.get('source_neuron_type')))}</td><td>→</td><td>{_html.escape(str(c.get('target_layer')))}:{_html.escape(str(c.get('target_neuron_type')))}</td><td>{_html.escape(str(c.get('mechanism')))}</td></tr>"
+            conn_rows += f"<tr><td>{_html.escape(ar['name'])}</td><td>{_html.escape(str(c.get('source_layer')))}:{_html.escape(str(c.get('source_neuron_type')))}</td><td>→</td><td>{_html.escape(str(c.get('target_layer')))}:{_html.escape(str(c.get('target_neuron_type')))}</td><td>{_html.escape(', '.join([str(c.get('mechanism')), *(f'{k}={_fmt(c[k])}' for k in _RULE_OPTIONAL_KEYS if k in c)]))}</td></tr>"
     if not conn_rows:
         conn_rows = "<tr><td colspan=5 class='note'>no inter_connections declared</td></tr>"
 
@@ -517,9 +514,9 @@ def render_pseudogenome_development_viewer(
   </div>
 
   <div class="grid grid-3">
-    <div class="card"><h2>Weights — realized EdgeList.weight</h2><div id="wHist0" style="height:240px"></div><div id="wHist1" style="height:240px"></div><p class="note">K<sub>D</sub>={seeds_list[0]} mean {_fmt(d0["weight_mean"])} vs K<sub>D</sub>={seeds_list[1]} mean {_fmt(d1["weight_mean"])}; edge counts differ because population sizes differ (full bipartite per rule, p=1.0).</p></div>
+    <div class="card"><h2>Weights — realized EdgeList.weight</h2><div id="wHist0" style="height:240px"></div><div id="wHist1" style="height:240px"></div><p class="note">K<sub>D</sub>={seeds_list[0]} mean {_fmt(d0["weight_mean"])} vs K<sub>D</sub>={seeds_list[1]} mean {_fmt(d1["weight_mean"])}; edge counts differ because population sizes differ{pairing_note}.</p></div>
     <div class="card"><h2>Delays — realized EdgeList.delay_steps</h2><div id="dHist0" style="height:240px"></div><div id="dHist1" style="height:240px"></div><p class="note">Delays are K<sub>S</sub>-realized (instantaneous unless delay kernel declared). Unique steps: seed {seeds_list[0]} {sorted(np.unique(d0["delay_steps"]).tolist())[:6]} · seed {seeds_list[1]} {sorted(np.unique(d1["delay_steps"]).tolist())[:6]}.</p></div>
-    <div class="card"><h2>Degree — realized in/out degree</h2><div id="degHist0" style="height:240px"></div><div id="degHist1" style="height:240px"></div><p class="note">Mean in-degree seed {seeds_list[0]} {_fmt(float(np.mean(d0["in_deg"])) if d0["in_deg"].size else 0)} vs seed {seeds_list[1]} {_fmt(float(np.mean(d1["in_deg"])) if d1["in_deg"].size else 0)}. Full bipartite per rule drives degree ≈ population-size dependent.</p></div>
+    <div class="card"><h2>Degree — realized in/out degree</h2><div id="degHist0" style="height:240px"></div><div id="degHist1" style="height:240px"></div><p class="note">Mean in-degree seed {seeds_list[0]} {_fmt(float(np.mean(d0["in_deg"])) if d0["in_deg"].size else 0)} vs seed {seeds_list[1]} {_fmt(float(np.mean(d1["in_deg"])) if d1["in_deg"].size else 0)}. {degree_note}</p></div>
   </div>
 
   <div class="card">

@@ -24,6 +24,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 
 import jax
 
+from .._runtime_config import is_finite_real_scalar
 from ..io import save_json, load_json
 from .completion import (
     ORIGIN_DECLARED,
@@ -97,6 +98,17 @@ class ConnectionRuleGenome:
     sampling: Optional[str] = None
     in_degree: Optional[float] = None
 
+    def __post_init__(self) -> None:
+        # Plain numbers, so equal declarations hash equally (1, 1.0, np.float32(1)).
+        for name in ("probability", "delay_ms", "w_mech", "in_degree"):
+            value = getattr(self, name)
+            if value is None:
+                continue
+            value = _finite(f"connection rule {name}", value)
+            if name == "in_degree" and value.is_integer():
+                value = int(value)
+            object.__setattr__(self, name, value)
+
 
 @dataclass(frozen=True)
 class AreaGenome:
@@ -141,7 +153,7 @@ class PseudoGenome:
     mechanism_tau_ms: Mapping[str, float] = field(default_factory=dict)
     # {mechanism_kind: E_rev_mV}, put into StaticParams.reversal_potentials_mV.
     # The conductance (adex) route requires it; current-based routes carry it
-    # as metadata.
+    # as metadata. As in mechanism_tau_ms, an entry no connection uses is allowed.
     mechanism_reversal_mV: Mapping[str, float] = field(default_factory=dict)
     # One registered emitter for the whole genome (None = undeclared = the
     # RuntimeConfiguration's choice) and its {cell_type: {param: value}}.
@@ -183,9 +195,8 @@ def _field_names(cls: type) -> frozenset[str]:
 
 
 def _finite(ref: str, value: Any) -> float:
-    """A finite real number (not bool/str)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) \
-            or not math.isfinite(value):
+    """A finite real number (not bool/str) as a plain float."""
+    if not is_finite_real_scalar(value):
         raise ValueError(f"{ref} must be a finite number; got {value!r}")
     return float(value)
 
@@ -421,9 +432,11 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
 
     Unknown schema versions are rejected explicitly (no silent
     interpretation as v1); a registered migration path is the only way to
-    consume a future schema. A key no field consumes is refused at every
-    level; only top-level ``provenance`` and ``*_provenance`` notes are
-    admitted, and they are not part of the genome.
+    consume a future schema. A key that no genome, area, layer or
+    within-area rule field consumes is refused here; keys inside ``geometry``,
+    ``pose`` and the between-area entries are checked by
+    :func:`validate_genome`, which ``develop`` runs. Top-level ``provenance``
+    and ``*_provenance`` notes are admitted and are not part of the genome.
     """
     declared = str(raw.get("schema_version", PSEUDOGENOME_SCHEMA_VERSION))
     if declared != PSEUDOGENOME_SCHEMA_VERSION:
@@ -1041,7 +1054,7 @@ def develop(
                     f"{c.source_layer}.{c.source_neuron_type}->"
                     f"{c.target_layer}.{c.target_neuron_type}",
                 ),
-                plastic=PlasticParams(w_mech=1.0 if c.w_mech is None else float(c.w_mech)),
+                plastic=PlasticParams(w_mech=1.0 if c.w_mech is None else c.w_mech),
                 delay_ms=c.delay_ms,
                 probability=c.probability,
                 sampling=c.sampling,

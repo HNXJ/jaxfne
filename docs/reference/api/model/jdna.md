@@ -43,7 +43,8 @@ declared tolerance bands, geometry, and typed connection schemes.
 - `area_connection_rules`: compact between-area rules, expanded by `develop`.
 - `mechanism_tau_ms`: `{mechanism: tau_ms}`, required for every mechanism used.
 - `mechanism_reversal_mV`: `{mechanism: E_rev_mV}`. Required by the conductance
-  (`adex`) route; metadata on the current-based routes.
+  (`adex`) route; metadata on the current-based routes. Both tables may list a
+  mechanism that no connection uses.
 - `emitter`, `emitter_params`: one registered emitter for the whole genome and
   its `{cell_type: {param: value}}`. `RuntimeConfiguration(emitter=...)` must
   name the same emitter.
@@ -53,13 +54,16 @@ declared tolerance bands, geometry, and typed connection schemes.
 
 **Connection fields.** Within-area rules and `area_connections` entries take the
 same optional fields: `probability`, `delay_ms`, `w_mech`, `sampling` and
-`in_degree`. Undeclared, a rule is all-to-all with unit gain and no delay. A
-constructed edge weighs `w_mech / sqrt(N)`, where `N` counts the whole network:
+`in_degree`. Undeclared, a rule is all-to-all with unit gain and no delay. The
+`adex` route is stricter: `construct` needs a `delay_ms` on every rule there and
+refuses `in_degree`. A constructed edge weighs `w_mech / sqrt(N)`, where `N` counts the whole network:
 to add layers or areas without weakening the synapses already declared, scale
 `w_mech` by `sqrt(N)`.
 
-**Unknown keys** are refused at every level, so a misspelled or unsupported
-declaration fails instead of being dropped. Top-level `provenance` and
+**Unknown keys** are refused at every level by `validate_genome`, which `develop`
+runs, so a misspelled or unsupported declaration fails instead of being dropped.
+The loaders already refuse those of the genome, its areas, layers and within-area
+rules. Top-level `provenance` and
 `*_provenance` notes are admitted and are not part of the genome. A layer's
 `z_range` is refused because its depth comes from `depth_band`.
 
@@ -148,7 +152,7 @@ signals = jtfne.simulate(model)
 ```
 
 `examples/10_jdna_growth_ladder.py` grows one circuit from a single cell to a
-three-area hierarchy, with a control beside each step.
+three-area hierarchy, checking each step against a kernel call or a control.
 
 ## Provenance
 

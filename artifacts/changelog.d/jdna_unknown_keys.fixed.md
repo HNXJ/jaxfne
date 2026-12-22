@@ -1,1 +1,2 @@
-- `pseudogenome_from_dict` and `validate_genome` refuse genome keys that `develop` does not consume. Before, a `probability` or `delay_ms` on a within-area rule, a layer `drive`, a layer `z_range` or any misspelled key was dropped silently and the circuit was built without it.
+- `develop` refuses genome keys it does not consume (`pseudogenome_from_dict` and `validate_genome` do the checking). Before, a `probability` or `delay_ms` on a within-area rule, a layer `drive`, a layer `z_range` or any misspelled key was dropped silently and the circuit was built without it.
+- The pseudogenome development viewer works again: it read compact edge storage as raw arrays and raised `IndexError` for every genome. It also shows every declared rule field.

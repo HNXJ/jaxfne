@@ -1,6 +1,6 @@
 """Grow one circuit through JDNA, from a single cell to a three-area hierarchy.
 
-Each rung is a genome that adds declarations to the one before it:
+Each rung is a larger genome than the one before it:
 
 1. ``cell``       one E cell with a constant drive
 2. ``pair``       + one PV cell, coupled both ways
@@ -9,9 +9,9 @@ Each rung is a genome that adds declarations to the one before it:
 5. ``hierarchy``  + a relay area and three copies of the column at declared distances
 
 The genome alone carries the structure, emitter, kinetics and synapses; only the
-Poisson input is a simulation argument. Each rung is run beside a control with the
-same edges and one pathway's gain muted, and the script exits non-zero if a check
-fails. Synaptic strengths were chosen so that activity propagates: the ladder shows
+Poisson input is a simulation argument. The single cell is compared with a direct
+kernel call; every later rung is run beside a control with the same edges and one
+pathway's gain muted. The script exits non-zero if a check fails. Synaptic strengths were chosen so that activity propagates: the ladder shows
 that declarations reach the circuit and matter there, not that the rates match any
 recording.
 """
