@@ -12,7 +12,7 @@ Each line has its todo row, named in the line.
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
 
-- O-0518-FIELD [Rank 1 — LANSA E0/E1] Remaining LANSA delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`) & calibrated finite-coherence coupling (`O-0518-LANSA-ADEX` closed 2026-12-18; `LANSA-SCZ`/`SCZ` has 0 `jaxfne` blocker, blocked on Mulvey 2025 `media-2.xlsx`; `Fixation-GLO` has 0 active `jaxfne` blocker) | agent | since 2026-12-17 | closes when self/cross spectral & calibrated coupling helpers pass conservation/reciprocity/PSD tests (`task-0518-field`)
+- O-0518-FIELD [Rank 1 — LANSA E0/E1] Remaining LANSA delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`, defined by HN 2026-12-22, in work) & calibrated finite-coherence coupling (definitions missing) (`O-0518-LANSA-ADEX` closed 2026-12-18; `LANSA-SCZ`/`SCZ` has 0 `jaxfne` blocker, blocked on Mulvey 2025 `media-2.xlsx`; `Fixation-GLO` has 0 active `jaxfne` blocker) | agent | since 2026-12-17 | closes when self/cross spectral & calibrated coupling helpers pass conservation/reciprocity/PSD tests (`task-0518-field`)
 
 ## Deferred (0.5.18 — No Active Consumer Blocker)
 

@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` patch candidate prepared on `dev` after merging `origin/main` 2026-12-20; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; `main`/tag/PyPI owner-held) · 2026-12-21
+Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` candidate on `dev` 2026-12-22; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; `main`/tag/PyPI owner-held) · 2026-12-22
 Version: 0.5.18 (candidate; PyPI live: 0.5.17)
 Posture: maintenance_only
 Target milestone: `v0.5.18` patch candidate qualified on `dev` (awaiting owner authorization for `main`/tag/PyPI)
@@ -8,6 +8,16 @@ Target milestone: `v0.5.18` patch candidate qualified on `dev` (awaiting owner a
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **0.5.18 candidate: links that survive growth, and input checks on the AdEx and field paths (`2026-12-22`, `_temp_integration_0518` off `dev@f1b2e7d7`; `posture: maintenance_only` preserved; `temp/release-v0518@ad260d72` untouched):**
+  - **`connection_streams="endpoints"` (`jaxfne/jdna/genome.py`, `jaxfne/connectivity.py`):** a genome that declares it keys every connection's random stream by its endpoints, its mechanism and its list, so an appended area leaves the links already there as they were. Undeclared genomes keep every hash, phenotype and edge: 70 digests and 2,735,180 edges equal `dev@f1b2e7d7` at `dddc1491`. Held out (`g20-hierarchy-v2` and two linked canonical columns, four routes, construct seeds 301 to 305, at `967245b3`): 40 of 40 cases pass; those seeds are used up.
+  - **Release sync:** fixes that existed on `main` and the release branch alone are on `dev`; the changelog section for 0.5.18 states what a user of 0.5.17 sees.
+  - **Field operators and feedback (`jaxfne/fields/ephaptic.py`, `jaxfne/analysis/field_spectral.py`, `jaxfne/hdp_rules_ephaptic.py`, `source_feedback` of `simulate_adex`):** wrong inputs are refused by name, and two results that were wrong are corrected (the operator diagnostics used the source matrix the wrong way round; coherences depended on the units of the sources).
+  - **Checks inside `jax.jit`:** a check of a fixed input gives there the answer it gives eagerly; it raised a tracer error, or let a bad input pass. 0.5.17 has the same defect.
+  - **`simulate(model)` (`jaxfne/_construct_core.py`):** a model built with a non-zero seed runs on `adex`, `adex2comp` and `hh`, where the construction seed was refused as if the caller had passed it.
+  - **Evidence:** broad gate at `7353044c`: `10,151 passed, 54 skipped, 0 failed`, 16 of 16 paper lanes; GPU RTX A4000, 15 files at `dddc1491`: 1100 passed, 1 skipped; Python 3.15 with JAX 0.11.2, the 19 changed test files at `8579ca8a`: 1376 passed, 1 skipped; wheel at `5132d65e` in two clean environments (base, viz) PASS.
+  - **Non-writer reviews:** link streams ACCEPT (merge `f2064f1a`); release sync ACCEPT (`e873d400`); field operators and `ephaptic_field` ACCEPT at `3072103c` with `b58728b2`, merged tree included; feedback checks ACCEPT at `92168b8e` and `38e16055`; seed fix and stacks REVISE at `8579ca8a`, then ACCEPT for `38e16055..7353044c`.
+  - **Next:** hosted `CI (Release)` on the candidate, then the owner decision on `main`, tag and PyPI.
 
 - **A genome can grow without weakening its synapses (`2026-12-21`, `_temp_jdna_growth_invariance` off `dev@261b3918`; `posture: maintenance_only` preserved):**
   - **`weight_reference_n` (`jaxfne/jdna/genome.py`):** an edge weighs `w_mech / sqrt(N)`, `N` the whole network, so an appended area weakened every synapse already there. With `N_ref` declared, `develop` scales every `w_mech` by `sqrt(N/N_ref)` and an edge weighs `w_mech / sqrt(N_ref)` at any size. Undeclared, hashes and phenotypes are unchanged. The growth ladder uses it in place of its own helper and prints the same numbers.
