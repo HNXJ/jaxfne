@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3024 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3029 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -925,6 +925,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `{...} must be finite` |
+| `ValueError` | `phi_contrib must have shape (K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps), got ndim={...` |
+| `ValueError` | `phi_contrib dimensions must all be positive, got {...}` |
+| `ValueError` | `{...} must have shape (n_{...}s >= 1, {...}), got {...}` |
+| `ValueError` | `{...} must be finite and non-negative` |
+| `ValueError` | `{...} has an empty {...}: every row needs a positive weight` |
 | `ValueError` | `phi_contrib must have shape (K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps), got ndim={...` |
 | `ValueError` | `phi_contrib dimensions must all be positive, got {...}` |
 | `ValueError` | `classify_pair_cancellation arguments must not be NaN` |
