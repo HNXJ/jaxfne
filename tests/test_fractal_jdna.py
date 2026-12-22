@@ -196,6 +196,23 @@ def test_c7_growth_keeps_every_synapse():
     assert sum(other.get(k) == v for k, v in m1.items()) < 0.1 * len(m1)
 
 
+def test_first_level_drops_only_the_levels_below_it():
+    base = small_genome(seed=5, b=3, d=2, nE=30, nI=10, k0=9, rho=0.8)
+    longer = dataclasses.replace(
+        base, conns=(dataclasses.replace(base.conns[0], first_level=1), *base.conns[1:])
+    )
+    full, cut = _edge_map(base), _edge_map(longer)
+    n_conns = len(base.conns)
+    dropped = {k: v for k, v in full.items() if k not in cut}
+    assert dropped and all(rid == 0 for rid, _ in dropped)  # rule 0: connection 0 at level 0
+    assert sum(rid % n_conns == 0 for rid, _ in cut) > 0  # its higher levels are there
+    assert all(full[k] == v for k, v in cut.items())  # and every synapse kept is unchanged
+    with pytest.raises(ValueError, match="first_level"):
+        fj.compile_genome(
+            dataclasses.replace(base, conns=(dataclasses.replace(base.conns[0], first_level=-1),))
+        )
+
+
 def _x64():
     """x64 comes from the ``x64`` marker (conftest); the context is a no-op placeholder."""
     import contextlib

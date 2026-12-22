@@ -56,7 +56,11 @@ class CellType:
 
 @dataclass(frozen=True)
 class Conn:
-    """In-degree ``k0 * rho**h`` per target cell of type ``dst`` from type ``src`` at level ``h``."""
+    """In-degree ``k0 * rho**h`` per target cell of type ``dst`` from type ``src`` at level ``h``.
+
+    ``rho = 0`` gives a local connection; ``first_level = 1`` leaves out the module's own circuit;
+    ``rho = b`` with ``first_level = 1`` spreads the sources evenly over all other modules.
+    """
 
     src: str
     dst: str
@@ -65,6 +69,7 @@ class Conn:
     plastic: bool = False
     rho: float | None = None  # None: the genome rho
     w_max_nS: float | None = None  # plastic bound; None: 3 * weight_nS
+    first_level: int = 0  # levels below this one get no synapses
 
 
 @dataclass(frozen=True)
@@ -268,6 +273,10 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
         for ci, c in enumerate(g.conns):
             if c.src not in names or c.dst not in names:
                 raise ValueError(f"connection {c.src}->{c.dst} names a cell type not in {names}")
+            if c.first_level < 0:
+                raise ValueError(f"connection {c.src}->{c.dst}: first_level must be >= 0; got {c.first_level}")
+            if level < c.first_level:
+                continue
             a, bi = names.index(c.src), names.index(c.dst)
             nA, nB = counts[a], counts[bi]
             grp = 1 if level == 0 else g.b - 1
