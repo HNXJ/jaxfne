@@ -26,40 +26,10 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 - task-0518-agsdr [A] (`O-0518-AGSDR`) `agsdr_optax_transform` & `AGSDRStatsState` landed (`185181ad`); remaining: optional `aux_updates` wiring in `Model.tune()`. Closes when: `alpha_t == 1` inner-optimizer identity + adaptive-mixing unit tests pass.
 - task-0518-doc0510 [H] (`O-0518-DOC0510`, `G-7`) `G-6` (`<= 2,828`) met at `2,774` files (2026-12-18: `40` pre-`0.5.10` docs, `7` dead scripts, `297` unpinned `b2_0510` receipts relocated to `jaxfne-research@5ecd4ce8`/`1929a925`/`853dd254`); remaining pinned Wave 2 (`32` `artifacts/legacy/` incl. `2+1` legacy skills, `28` `artifacts/archive/`, `73` `artifacts/e2/preregistration/`) awaits owner record-relocation policy in `scripts/record_hashes.json` (`72` `artifacts/protocol_*` frozen-cited `KEEP_PINNED`). Closes when: owner rules on pinned relocation policy and `check_record_integrity.py --check` PASS.
 - task-0518-perf [A] (`O-0518-PERF`) Close `task-post0515-jax-scan-unroll`, `task-post0515-jax-workload-defaults`, and global `compilation_registry` key gap (`O1-04`, `jaxfne/validation.py:1405`) exposed by `jaxfne-research` multi-area LIF runs and `1000 ms` GPU benchmarks. Closes when: numerical-equivalence & `G-5` cache tests (`tests/test_jit_cache_call_values.py`, `tests/test_v0320_recompilation_guards.py`) pass.
-- task-0518-field [A] (`O-0518-FIELD`) Remaining LANSA/SCZ delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`), calibrated finite-coherence ephaptic coupling, and biological-density population-conservation helpers. Not implementable as worded (audit 2026-12-22): define `M`, `L`, `b`, whether "self" is a cell, a population or a layer, whether coherence acts on the field or on its variance, the calibration target, and which quantity a density change conserves (coherent power goes as N^2, incoherent as N). Reciprocity holds for the disc-averaged potential, not the on-axis one with unequal radii. Closes when: those are written down, then conservation, reciprocity, and PSD tests pass.
-- task-0518-field-fixes [A] Correct the shipped field operators (audit 2026-12-22, defects reproduced). Criteria, fixed before the code: (1) the diagnostics' return operator is `C @ B.T` with `B[n_sources, n_planes]`, tested against hand-computed radii 0 and 3.6 and a 2-cell 4-plane case; (2) coherence, phase cosines and normalized covariance do not change when all sources are scaled by 1e-12 to 1e12, and have finite gradients with a silent cell; (3) each closure error fails when its own term is scaled by 0.9; (4) correct float32 weights pass the Kirchhoff check, `tol` is relative; (5) an out-of-range or non-integer observation index, negative `gL` and a misshapen `alpha` are refused; (6) float32 disc potential within 1e-6 of float64 out to 100 mm; (7) the z direction (toward the pia) is stated and tested; (8) 16 named wrong versions are each caught by a test. Existing keys and well-scaled values stay. Closes when: all eight hold and a non-writer accepts.
-- task-0518-reps [A then H] (`O-0518-REPS`) Close/bound `v0.5.18` adaptive replication gaps (`brunel2000` `dt=0.1 ms` `BRU-E2`, `jansenrit1995` `Configuration` registration, `vogels2011` `4.13 Hz` full-scale check); the `jnwb` extra floor is ruled (HN 2026-12-20: `jnwb >= latest`, set to `>=0.3.3`, the latest on PyPI; bump to `0.3.4` once it is published). Closes when: `check_replications.py --check` & targeted replication tests pass. 2026-12-20: (1) `brunel2000` `BRU-E2` @ `dt=0.1 ms` DONE (`p6/score_p6_dt0p1.json`, `9/9`, `BRU-E2` `183.0 Hz`, reviewer ACCEPT; `dt=0.5 ms` receipt preserved); (2) `jansenrit1995` `Configuration` registration DONE (`jansen_rit` family, design approved by Hamm 2026-12-20; `p6/score_p6_route.json`, reviewer REVISE then fixed); remaining: (3) `vogels2011` `4.13 Hz` bound, unclaimed.
-- task-0518-feedback-checks [A] AdEx `source_feedback` and the `ephaptic_field` rule (audit 2026-12-22: step, lag and sign agree with an independent loop to 3.5e-5 mV). Criteria, fixed before the code: (1) a kernel built for another network size, non-integer or negative ids, complex `R`/`C`/`q_replay` and non-finite or non-numeric `alpha`/`v_rest` are refused by name; (2) the replay test runs on a non-zero `q` and fails when the replay sign or delay is changed; (3) the guide states the timing measured on all three routes; (4) `source_feedback` is documented with its equation, units and the condition under which replay equals closed loop; (5) `memory_report` names an emitter it does not describe; (6) every run valid at `f1b2e7d7` is bit-identical. Closes when: all six hold and a non-writer accepts.
+- task-0518-field [A] (`O-0518-FIELD`) Remaining LANSA/SCZ delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`), calibrated finite-coherence ephaptic coupling, and biological-density population-conservation helpers. Left out of the `0.5.18` candidate. Not implementable as worded (audit 2026-12-22): define `M`, `L`, `b`, whether "self" is a cell, a population or a layer, whether coherence acts on the field or on its variance, the calibration target, and which quantity a density change conserves (coherent power goes as N^2, incoherent as N). Reciprocity holds for the disc-averaged potential, not the on-axis one with unequal radii. Closes when: those are written down, then conservation, reciprocity, and PSD tests pass.
+- task-0518-reps [A then H] (`O-0518-REPS`) Close/bound `v0.5.18` adaptive replication gaps (`brunel2000` `dt=0.1 ms` `BRU-E2`, `jansenrit1995` `Configuration` registration, `vogels2011` `4.13 Hz` full-scale check); the `jnwb` extra floor is ruled (HN 2026-12-20: `jnwb >= latest`, `>=0.3.4`, the latest on PyPI). Closes when: `check_replications.py --check` & targeted replication tests pass. 2026-12-20: (1) `brunel2000` `BRU-E2` @ `dt=0.1 ms` DONE (`p6/score_p6_dt0p1.json`, `9/9`, `BRU-E2` `183.0 Hz`, reviewer ACCEPT; `dt=0.5 ms` receipt preserved); (2) `jansenrit1995` `Configuration` registration DONE (`jansen_rit` family, design approved by Hamm 2026-12-20; `p6/score_p6_route.json`, reviewer REVISE then fixed); remaining: (3) `vogels2011` `4.13 Hz` bound, unclaimed.
 - `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.
 - `v0.5.20+` [A] Remaining incomplete replications (`caminos-cellrep`, `izhikevich2003` `LEDGER.md`, `hh-at01`, `pcl-fig2`) and prioritized OCMA `study-list` studies + W6 prospective agent utility benchmark (`Code` vs `Code+Docs` vs `Code+Docs+Skills`).
-
-## JDNA growth (HN 2026-12-21: small genome to complex circuit, `ocma-research-mathcode`)
-
-- task-jdna-link-streams [A] (HN 2026-12-22: opt-in) Appending an area with rules of its own redraws the between-area links a
-  genome already has, because `compile_connection_rules` keys each rule's random stream by its place in the list
-  (`jaxfne/connectivity.py`, `fold_in(base_key, rule_id)`) and within-area rules come first.
-  Spec: optional genome field `connection_streams`; its one value `"endpoints"` makes `develop` label every connection with a
-  `stream` built from its two endpoints (area, layer, cell type), its mechanism and a counter among rules that share them. The
-  compiler keys a labelled rule by the construct seed and a hash of the label, never by its place. Absent: every hash,
-  phenotype and edge stays as it is.
-  Amended after review of `6b5cd440`, before the held-out run: the label also names the declaring list and counts within
-  it, because an appended explicit link redrew a derived one; `merge_neuronal_tensors` suffixes a label an earlier input
-  used, because two labelled tensors could not be merged and built. The criteria are unchanged.
-  Pass criteria, fixed before the code:
-  (1) on `izhikevich`, `rate`, `lif` and `adex`, appending an area that has rules of its own and sends nothing back leaves every
-  edge among the original areas identical (pairs, delays, and weights with `weight_reference_n` at `N1 = 4 N0`), links included;
-  without the field the links change (positive control).
-  (2) in the same comparison the original areas' spikes are identical and their voltages agree within 1e-3 mV.
-  (3) reordering rules with distinct endpoints leaves the set of edges unchanged; without the field it does not.
-  (4) streams are independent: rules of equal size and probability draw different pairs, two rules with the same endpoints and
-  mechanism included, with an overlap consistent with chance, and edge counts match the unlabelled ones.
-  (5) without the field, hashes, phenotypes and edges of the canonical genome, `g20-hierarchy-v2` and the growth ladder equal
-  those of `dev@f1b2e7d7`.
-  (6) refused by name: an unknown value, an empty or non-string label, one label on two rules, a label on an `event_scan`
-  connection or on the sign-only compiler, which would ignore it.
-  Held out until the code is final: `g20-hierarchy-v2`, and two linked copies of the canonical column, construct seeds 301 to
-  305, `dt_ms = 0.05`, inputs as in `task-jdna-growth-invariance`.
-  Closes when: criteria 1 to 6 pass, the broad gate has 0 failures and a non-writer accepts.
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
@@ -173,6 +143,8 @@ Moved by Hamm's rulings (`2026-11-25` for `T-11`/`T-RG`; `2026-12-01` `O-0511` f
 33. ∥ [A] task-misc-parallel (legacy `T-10b`, `T-42`, `T-49`) jnwb proxy-claim wording gate or a dated drop; CI plan steps at the first rc; closed lane folders by kind.
 
 ### Deferred triggers & open directions
+
+compact-grammar etude (`etudes/jdna/jdna-compact-grammar/`, hash-frozen): `inherit` and `use` rebuild a genome with the fields of the etude's date, so a parent's `emitter`, `weight_reference_n`, `connection_streams` and layer `drive` are lost, trigger: the etude is reopened.
 
 experiment_a b0/b1/b3 receipts (P-066 review minor, z now in mm), trigger: their next regeneration; re-record them then.
 
