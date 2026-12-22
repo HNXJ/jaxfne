@@ -108,7 +108,7 @@ def test_a_fourfold_network_reproduces_the_original_circuit_bit_for_bit(route):
     assert not np.array_equal(alone[1], undeclared[1])
 
 
-@pytest.mark.parametrize("route,kept", [("adex", True), ("izhikevich", False), ("lif", False)])
+@pytest.mark.parametrize("route,kept", [("adex", True), ("izhikevich", False), ("lif", False), ("rate", False)])
 def test_poisson_input_survives_growth_only_where_it_is_drawn_per_neuron(route, kept):
     """The documented scope: adex keys each neuron's input, the others draw one array."""
     v = []
@@ -121,17 +121,22 @@ def test_poisson_input_survives_growth_only_where_it_is_drawn_per_neuron(route, 
         else:
             drive = {"rate_hz": 50.0, "amplitude": 100.0}
         v.append(np.asarray(J.simulate(model, seed=0 if route == "adex" else 4, poisson_drive=drive).V_m)[:, :N0])
-    assert np.ptp(v[0]) > 0 and np.array_equal(*v) is kept
+    assert np.ptp(v[0]) > 0 and np.isfinite(v).all() and np.array_equal(*v) is kept
 
 
-def test_the_reference_size_scales_between_area_gains_too():
+def test_the_reference_size_scales_every_gain_declared_or_not():
+    """N counts every layer, and an undeclared w_mech means 1 (the shipped canonical genome declares none)."""
     rule = {"kind": "exponential_distance", "positions": {"A": 0.0, "B": 1.0}, "p_max": 0.5, "decay": 1.0,
             "traversal_ms": 5.0, "source": {"layer": "L", "neuron_type": "PV"},
             "targets": [{"layer": "L", "neuron_type": "PV"}], "mechanism": "GABA_A", "w_mech": 6.0}
-    raw = _raw(_area("A", 20), _area("B", 30), area_connections=[_link("A", "B")], area_connection_rules=[rule])
+    a, bare = _area("A", 12), _link("A", "B")
+    a["layers"][0]["depth_band"] = [0.0, 0.5]
+    a["layers"].append({**a["layers"][0], "name": "M", "n_neurons": 8, "depth_band": [0.5, 1.0]})
+    del a["inter_connections"][0]["w_mech"], bare["w_mech"]
+    raw = _raw(a, _area("B", 30), area_connections=[_link("A", "B"), bare], area_connection_rules=[rule])
     tensor = develop(pseudogenome_from_dict({**raw, "weight_reference_n": 2.0}), seed=0)
-    assert [c.plastic.w_mech for c in tensor.area_connections] == [10.0, 30.0, 30.0]
-    assert [c.plastic.w_mech for a in tensor.areas for c in a.inter_connections] == [15.0, 35.0] * 2
+    assert [c.plastic.w_mech for c in tensor.area_connections] == [10.0, 5.0, 30.0, 30.0]
+    assert [c.plastic.w_mech for a in tensor.areas for c in a.inter_connections] == [5.0, 35.0, 15.0, 35.0]
 
 
 def test_an_undeclared_reference_size_changes_nothing(tmp_path):
@@ -146,7 +151,8 @@ def test_an_undeclared_reference_size_changes_nothing(tmp_path):
         assert genome_rules_hash(load_pseudogenome(path)) == genome_rules_hash(g)
 
 
-@pytest.mark.parametrize("bad", [0, -4.0, float("nan"), float("inf"), "20", True])
+@pytest.mark.parametrize("bad", [0, -4.0, float("nan"), float("inf"), "20", True, 5e-324, 1e300,
+                                 pytest.param(10**400, id="beyond-float")])
 def test_an_invalid_reference_size_is_refused(bad):
     with pytest.raises(ValueError, match="weight_reference_n"):
         develop(pseudogenome_from_dict({**_raw(_area("A", 20)), "weight_reference_n": bad}))

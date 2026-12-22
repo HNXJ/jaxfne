@@ -445,7 +445,10 @@ def is_real_scalar(value) -> bool:
 
 def is_finite_real_scalar(value) -> bool:
     """True for a finite real number that is not a bool."""
-    return is_real_scalar(value) and math.isfinite(float(value))
+    try:
+        return is_real_scalar(value) and math.isfinite(float(value))
+    except OverflowError:  # an int beyond the float range
+        return False
 
 
 def _jaxlib_version() -> str:

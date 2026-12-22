@@ -575,9 +575,10 @@ def validate_genome(genome: PseudoGenome) -> None:
         raise ValueError("PseudoGenome.name must be non-empty")
     if not genome.areas:
         raise ValueError("PseudoGenome must declare at least one area")
-    if genome.weight_reference_n is not None \
-            and _finite("weight_reference_n", genome.weight_reference_n) <= 0.0:
-        raise ValueError(f"weight_reference_n must be > 0; got {genome.weight_reference_n!r}")
+    if genome.weight_reference_n is not None:
+        # Outside this range 1 / sqrt(N_ref) leaves float32, so every edge would weigh 0 or inf.
+        if not 1e-60 <= _finite("weight_reference_n", genome.weight_reference_n) <= 1e60:
+            raise ValueError(f"weight_reference_n must be in [1e-60, 1e60]; got {genome.weight_reference_n!r}")
     area_names: set[str] = set()
     for area in genome.areas:
         if area.name in area_names:

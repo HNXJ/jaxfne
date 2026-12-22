@@ -2404,7 +2404,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `PseudoGenome mechanism_tau_ms[{...}] must be finite and > 0; got {...}` |
 | `ValueError` | `PseudoGenome.name must be non-empty` |
 | `ValueError` | `PseudoGenome must declare at least one area` |
-| `ValueError` | `weight_reference_n must be > 0; got {...}` |
+| `ValueError` | `weight_reference_n must be in [1e-60, 1e60]; got {...}` |
 | `ValueError` | `duplicate area name {...}` |
 | `ValueError` | `area {...} must declare at least one layer` |
 | `ValueError` | `duplicate layer name {...} in area {...}` |

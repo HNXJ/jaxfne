@@ -66,12 +66,13 @@ every network size; at `1` it weighs `w_mech` itself. Areas appended after the
 existing ones then leave the cells, positions, within-area edges and weights of
 the original circuit unchanged at the same seeds. If they also send it no input,
 it runs as it did alone, up to float32 rounding of the weights. Poisson input
-keeps this on `adex`; `izhikevich` and `lif` draw it for the whole network at
+keeps this on `adex`; `izhikevich`, `lif` and `rate` draw it for the whole network at
 once, so the input itself changes with size. Placing a new area before the
-original circuit redraws all of it. Links between areas are redrawn, with the same
-declared probability, whenever a new rule comes before them, because each rule's
-random stream follows its place in the list: within-area rules first, then
-`area_connections`, then the expanded distance rules.
+original circuit can redraw its cell counts, positions and edges. Links between
+areas are redrawn, with the same declared probability, whenever a new rule comes
+before them, because each rule's random stream follows its place in the list:
+within-area rules first, then `area_connections`, then the expanded distance
+rules.
 
 **Unknown keys** are refused at every level by `develop`, so a misspelled or
 unsupported declaration fails instead of being dropped. `validate_genome` runs the
