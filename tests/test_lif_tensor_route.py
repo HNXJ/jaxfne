@@ -650,6 +650,23 @@ def test_lif_event_scan_connection_refuses_edge_keys(key, value):
         _lif_model(tensor)
 
 
+@pytest.mark.parametrize("between_areas", [False, True])
+def test_lif_event_scan_without_pcl_cell_types_is_refused_by_name(between_areas):
+    """The replay accepts only simple and complex cells, so E/PV cells can never run it."""
+    spec = {"order": "ascending", "resolution": "event_scan"}
+    tensor = _inhibition_tensor(None if between_areas else spec)
+    if between_areas:
+        v1 = tensor.areas[0]
+        v2 = nt.Area(name="V2", layers=v1.layers, inter_connections=v1.inter_connections)
+        link = nt.AreaConnection(
+            source_area="V1", source_layer="L4", source_neuron_type="E",
+            target_area="V2", target_layer="L4", target_neuron_type="E",
+            mechanism="AMPA", static=nt.StaticParams(dT_ms=5.0), local_inhibition=spec)
+        tensor = nt.NeuronalTensor(name="lif-scan-link", areas=[v1, v2], area_connections=[link])
+    with pytest.raises(ValueError, match="event_scan.*simple.*complex.*'E', 'PV'"):
+        _lif_model(tensor)
+
+
 def test_lif_event_scan_refuses_unmapped_inputs_by_name():
     """The mapped scan case refuses schedule/poisson/absent/HDP channels."""
     drive, tensor, n_steps = _tiny_scan_case()
