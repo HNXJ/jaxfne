@@ -13,6 +13,8 @@ from typing import Any, Optional, Union
 import jax
 import jax.numpy as jnp
 
+from ..validation import _asarray_fixed
+
 
 # Item 3 (0.5.2 ENGINE): single source representation Q.
 #
@@ -46,7 +48,7 @@ class CanonicalSource:
                 f"(representation={self.representation!r}); physical units require "
                 "an explicit calibration transform (0.5.2 item 4), not a relabeled Q."
             )
-        data = jnp.asarray(self.data)
+        data = _asarray_fixed(self.data)
         if data.ndim != 2:
             raise ValueError(f"CanonicalSource Q must be 2D [T, N]; got shape {data.shape}")
         if not isinstance(data, jax.core.Tracer):
@@ -65,7 +67,7 @@ def canonical_source(
 ) -> CanonicalSource:
     """Build the single source representation Q from a ``[T, N]`` array."""
     return CanonicalSource(
-        data=jnp.asarray(data),
+        data=data,
         representation=CANONICAL_SOURCE_REPRESENTATION,
         source_mode=str(source_mode),
         provenance=dict(provenance) if provenance is not None else None,

@@ -9,6 +9,7 @@ from typing import Any
 import jax
 import jax.numpy as jnp
 
+from ..validation import _asarray_fixed
 from .coupling import SubsystemNode
 
 
@@ -52,8 +53,8 @@ def validate_pk_params(params: CompartmentPKParams) -> None:
     A fixed parameter is checked inside ``jax.jit`` too. A traced one is checked when it carries a
     concrete value (``jax.grad``, ``jax.jvp``) and passes inside ``jax.jit``.
     """
-    A = jnp.asarray(params.rate_matrix_per_s)
-    V = jnp.asarray(params.volumes_L)
+    A = _asarray_fixed(params.rate_matrix_per_s)
+    V = _asarray_fixed(params.volumes_L)
     if A.ndim != 2 or A.shape[0] != A.shape[1] or A.shape[0] < 1:
         raise ValueError(f"rate_matrix_per_s must be square (K, K) with K>=1, got {A.shape}")
     if V.shape != (A.shape[0],):
