@@ -23,7 +23,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ..validation import _is_traced
+from ..validation import _asarray_fixed as _array, _holds_tracer, _is_traced
 
 
 def _eager_when_fixed(*args: Any):
@@ -33,15 +33,9 @@ def _eager_when_fixed(*args: Any):
     holds a tracer the operation runs at compile time, so its result stays concrete and the host
     checks below see it; otherwise the operation is traced as usual.
     """
-    if any(_is_traced(leaf) for arg in args for leaf in jax.tree_util.tree_leaves(arg)):
+    if _holds_tracer(*args):
         return contextlib.nullcontext()
     return jax.ensure_compile_time_eval()
-
-
-def _array(x: Any, dtype: Any = None) -> jax.Array:
-    """``jnp.asarray(x, dtype)``, concrete when ``x`` holds no tracer."""
-    with _eager_when_fixed(x):
-        return jnp.asarray(x, dtype=dtype)
 
 
 def _check_positive_finite_eager(arr: jax.Array, name: str) -> None:
@@ -169,7 +163,7 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
         tol_f = float(tol)
         if not math.isfinite(tol_f) or tol_f < 0.0:
             raise ValueError(f"tol must be finite and >= 0, got {tol_f}")
-    if not any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(plane_weights)):
+    if not _holds_tracer(plane_weights):
         # Fixed weights get their shape, dtype and finiteness checked on the host even when ``tol``
         # is traced; the conservation test depends on ``tol``.
         given = np.asarray(jax.device_get(plane_weights))
@@ -313,7 +307,7 @@ def planar_ephaptic_coupling_matrix(
     alp = _array(alpha)
     if e.ndim != 2:
         raise ValueError(f"field_op must be 2D (K_obs, M_src), got shape {e.shape}")
-    idx_traced = any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(obs_index))
+    idx_traced = _holds_tracer(obs_index)
     given_idx = jnp.asarray(obs_index) if idx_traced else np.asarray(jax.device_get(obs_index))
     if not jnp.issubdtype(given_idx.dtype, jnp.integer):
         raise ValueError(f"obs_index must be an integer array (not bool or float), got dtype {given_idx.dtype}")

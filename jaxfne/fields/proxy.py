@@ -22,6 +22,7 @@ import numpy as np
 # diagnostics.py. They are imported (not redefined) here so that
 # ``fields.proxy.<name>`` continues to resolve and the public
 # ``jtfne.validate_projection_invariants`` has exactly one definition.
+from ..validation import _holds_tracer
 from .diagnostics import (
     _dtype_name,
     _finite_bool,
@@ -1079,7 +1080,7 @@ def spectrolaminar_bandpower(
     psd_arr = jnp.asarray(psd, dtype=jnp.float32)
     # Fixed frequencies give the masks on the host, so a traced ``psd`` can be jitted and differentiated.
     host_freqs = None
-    if not any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(freqs)):
+    if not _holds_tracer(freqs):
         host_freqs = np.asarray(freqs, dtype=np.float32)
 
     bandpower = {}

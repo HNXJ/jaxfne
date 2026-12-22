@@ -27,6 +27,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ..validation import _holds_tracer
+
 MU0 = 4e-7 * np.pi
 
 
@@ -60,7 +62,7 @@ def _host_bool(condition: Any, *given: Any) -> bool | None:
     itself traced. A traced input is judged when it carries a concrete value (``jax.grad``, ``jax.jvp``) and
     gives ``None`` when it does not (``jax.jit``, ``jax.vmap``).
     """
-    if any(isinstance(leaf, jax.core.Tracer) for value in given for leaf in jax.tree_util.tree_leaves(value)):
+    if _holds_tracer(*given):
         try:
             return bool(condition())
         except jax.errors.ConcretizationTypeError:

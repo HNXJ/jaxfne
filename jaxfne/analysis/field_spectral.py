@@ -28,26 +28,11 @@ Conventions shared by every function here:
 
 from __future__ import annotations
 
-from typing import Any
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ..validation import _is_traced
-
-
-def _array(x: Any, dtype: Any = None) -> jax.Array:
-    """``jnp.asarray(x, dtype)``, concrete when ``x`` holds no tracer.
-
-    Inside ``jit`` every ``jnp`` operation is traced, also on a fixed argument. An argument
-    that holds no tracer is converted at compile time, so the host checks see it whatever its
-    type; a traced argument, or a list holding a tracer, is converted as usual.
-    """
-    if any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(x)):
-        return jnp.asarray(x, dtype=dtype)
-    with jax.ensure_compile_time_eval():
-        return jnp.asarray(x, dtype=dtype)
+from ..validation import _asarray_fixed as _array, _is_traced
 
 
 def _check_finite_eager(arr: jax.Array, name: str) -> None:

@@ -38,6 +38,8 @@ import jax.errors
 import jax.numpy as jnp
 import numpy as np
 
+from .validation import _holds_tracer
+
 # PORT_SPEC.md A1: reference HH values (jaxley channels/hh.py, read as data).
 HH_CELL_TYPE_DEFAULTS: dict[str, dict[str, float]] = {
     "E": {
@@ -169,18 +171,13 @@ def _exp_euler_gate(x, dt_ms, alpha, beta):
     return x * e + x_inf * one_minus_e
 
 
-def _is_fixed(value: Any) -> bool:
-    """True when no leaf of ``value`` is a tracer (``None`` and plain Python values are fixed)."""
-    return not any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(value))
-
-
 def _host_all(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
     """``bool(all(predicate(x)))`` for an input of ``simulate_hh``.
 
     A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
     eagerly (``converted`` is traced there). A traced input is judged on ``converted`` as before.
     """
-    if _is_fixed(given):
+    if not _holds_tracer(given):
         with jax.ensure_compile_time_eval():
             return bool(jnp.all(predicate(jnp.asarray(given, dtype))))
     return bool(jnp.all(predicate(converted)))
@@ -847,7 +844,7 @@ def simulate_hh(
         sig_j = sig_j * jnp.asarray(gain, dtype)
         # Noise is live only when a key is given and the effective sigma
         # (ou_sigma times noise_gain) is nonzero; only a live run needs ou_tau.
-        if _is_fixed(ou_sigma):
+        if not _holds_tracer(ou_sigma):
             # ``sig_j`` is traced inside ``jax.jit`` even for a fixed ``ou_sigma``: judge liveness on the host.
             with jax.ensure_compile_time_eval():
                 fixed_sigma = jnp.zeros((N,), dtype) if ou_sigma is None else jnp.asarray(ou_sigma, dtype)

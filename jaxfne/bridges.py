@@ -312,6 +312,8 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
     import jax
     import jax.numpy as jnp
 
+    from .validation import _holds_tracer
+
     x_jax = jnp.asarray(x)
 
     if x_jax.ndim != 2:
@@ -319,7 +321,7 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
             f"trace must be 2D array, got shape {x_jax.shape} (rank {x_jax.ndim})"
         )
 
-    if any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(x)):
+    if _holds_tracer(x):
         finite = bool(jnp.all(jnp.isfinite(x_jax)))
     else:
         # A fixed trace inside ``jax.jit`` is judged at compile time, as it is eagerly.

@@ -46,6 +46,7 @@ import numpy as np
 
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .emitters import CELL_TYPE_SIGN
+from .validation import _holds_tracer
 
 NEVER = -1.0e30  # no spike yet; spiked state is t_last > HAS_SPIKED
 HAS_SPIKED = -1.0e29
@@ -95,8 +96,7 @@ def _host_bool(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
     A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
     eagerly (``converted`` is traced there). A traced input is judged on ``converted`` as before.
     """
-    leaves = jax.tree_util.tree_leaves(given)
-    if not any(isinstance(leaf, jax.core.Tracer) for leaf in leaves):
+    if not _holds_tracer(given):
         with jax.ensure_compile_time_eval():
             return bool(predicate(jnp.asarray(given, dtype)))
     return bool(predicate(converted))

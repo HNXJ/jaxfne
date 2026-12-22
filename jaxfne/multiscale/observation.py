@@ -10,13 +10,9 @@ import numpy as np
 
 from jaxfne.fields.head import eeg_sphere_leadfield
 from jaxfne.fields.solvers import experimental_poisson_1d
+from jaxfne.validation import _holds_tracer
 
 _VALID_SOURCE_CLASSES = frozenset({"physical_dipolar", "neural_mass_dipole_proxy"})
-
-
-def _is_fixed(*values: Any) -> bool:
-    """True when no leaf of ``values`` is a tracer: such an input can be judged at compile time inside ``jax.jit``."""
-    return not any(isinstance(leaf, jax.core.Tracer) for v in values for leaf in jax.tree_util.tree_leaves(v))
 
 
 def conserved_dipole_sources(
@@ -39,7 +35,7 @@ def conserved_dipole_sources(
     zs = jnp.asarray(z_soma_m, dtype=i_ax.dtype)
     zd = jnp.asarray(z_dend_m, dtype=i_ax.dtype)
     dz = zd - zs
-    if _is_fixed(z_soma_m, z_dend_m):
+    if not _holds_tracer(z_soma_m, z_dend_m):
         # ``dz`` is traced inside ``jax.jit`` even for fixed depths, so the depths are compared at compile time,
         # as NumPy arrays because the two may sit on different devices.
         with jax.ensure_compile_time_eval(), np.errstate(invalid="ignore"):
@@ -165,14 +161,14 @@ def population_dipole_from_psp(
     scale = jnp.asarray(dipole_moment_scale_Am_per_mV, dtype=psp.dtype)
     ori = jnp.asarray(orientation_vec, dtype=psp.dtype)
     # Inside ``jax.jit`` the converted arrays are traced even when the inputs are fixed: judge those at compile time.
-    if _is_fixed(dipole_moment_scale_Am_per_mV):
+    if not _holds_tracer(dipole_moment_scale_Am_per_mV):
         with jax.ensure_compile_time_eval():
             fixed_scale = jnp.asarray(dipole_moment_scale_Am_per_mV, dtype=psp.dtype)
             scale_refused = not bool(jnp.isfinite(fixed_scale)) or float(fixed_scale) <= 0.0
         if scale_refused:
             raise ValueError(f"dipole_moment_scale_Am_per_mV must be finite and > 0, got {fixed_scale}")
     norm = jnp.linalg.norm(ori)
-    if _is_fixed(orientation_vec):
+    if not _holds_tracer(orientation_vec):
         with jax.ensure_compile_time_eval():
             fixed_norm = jnp.linalg.norm(jnp.asarray(orientation_vec, dtype=psp.dtype))
             norm_refused = not bool(jnp.isfinite(fixed_norm)) or float(fixed_norm) <= 0.0

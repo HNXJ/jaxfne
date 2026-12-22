@@ -1508,7 +1508,11 @@ def _holds_tracer(*values: Any) -> bool:
 
 
 def _asarray_fixed(value: Any, dtype: Any = None) -> Any:
-    """``jnp.asarray(value, dtype)`` that keeps a fixed ``value`` concrete inside ``jax.jit``."""
+    """``jnp.asarray(value, dtype)`` that keeps a fixed ``value`` concrete inside ``jax.jit``.
+
+    A value that holds no tracer is converted at compile time, so later host checks see it whatever its
+    type; a tracer, or a list holding one, is converted as usual.
+    """
     import jax
     import jax.numpy as jnp
 
