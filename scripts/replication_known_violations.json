@@ -1,13 +1,6 @@
 [
   {
     "rule": "R1",
-    "path": "artifacts/etudes/papers/izhikevich2003",
-    "message": "stage P6 paper 'izhikevich2003' lacks the P5 record LEDGER.md",
-    "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
-    "todo": "T-30"
-  },
-  {
-    "rule": "R1",
     "path": "artifacts/etudes/papers/pcl",
     "message": "stage P5 paper 'pcl-fig3' lacks the P5 record RESULT_P3*.md",
     "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
@@ -58,7 +51,7 @@
   {
     "rule": "R6",
     "path": "artifacts/etudes/papers/izhikevich2003",
-    "message": "holds 14 files (at most 7)",
+    "message": "holds 15 files (at most 7)",
     "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
     "todo": "T-30"
   },
