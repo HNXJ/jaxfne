@@ -1315,6 +1315,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be a finite real number` |
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
+| `ValueError` | `state['step'] must be an int step counter; got {...}` |
+| `ValueError` | `state['step'] must be an int step counter; got {...}` |
+| `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
 | `ValueError` | `adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; got Tref_ms in` |
 | `ValueError` | `integrator must be 'euler' or 'exp', got {...}` |
@@ -1501,9 +1504,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `ext_t_start_steps/ext_t_stop_steps do not combine with state; a window is per call, while a state co` |
 | `ValueError` | `a per-step ext_lambda schedule does not combine with state; it is indexed per call, while a state co` |
 | `ValueError` | `state['hdp_key'] must be a JAX PRNG key` |
-| `ValueError` | `state['step'] must be an int step counter; got {...}` |
-| `ValueError` | `state['step'] must be an int step counter; got {...}` |
-| `ValueError` | `state['step'] must be >= 0; got {...}` |
 | `ValueError` | `state carry shape {...} does not match this network (expected {...})` |
 | `ValueError` | `chunk_steps must be a positive integer, got {...}` |
 | `ValueError` | `sim.n_steps must be >= 1, got {...}` |

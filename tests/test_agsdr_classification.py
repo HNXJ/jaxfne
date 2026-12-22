@@ -291,6 +291,66 @@ def test_r04_agsdr_transform_refused_on_model_tune_path() -> None:
     assert spec.optimizer == "optax_custom"
 
 
+def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> None:
+    """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
+    import math
+
+    import optax
+    import pytest
+    import jaxfne
+    from jaxfne.optim import OptimizerSpec
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    tx = agsdr_optax_transform(optax.adam(0.05), mode="supervised")
+    # Control: without surrogate_status the spec is refused.
+    with pytest.raises(TypeError, match="surrogate_status"):
+        OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="differentiable",
+            optax_transform=tx,
+        )
+    spec = OptimizerSpec(
+        optimizer="optax_custom",
+        optimizer_class="differentiable",
+        differentiability_status="differentiable",
+        surrogate_status="not_applicable",
+        optax_transform=tx,
+    )
+
+    cfg = (
+        jaxfne.configuration()
+        .network(n=20, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="izhikevich", preset="cortical_eig")
+        .field(domain="laminar_column", conductivity="proxy", boundary="mean_zero_neumann")
+        .probe(name="probe", modes=["spikes", "V_m"])
+    )
+    model = jaxfne.construct(cfg)
+    sim = jaxfne.simulation(duration_ms=20.0, dt_ms=0.1, seed=0)
+    baseline = model.simulate(sim)
+    target = float(abs(baseline.field.source_proxy).mean()) * 2.0
+    objective = jaxfne.objective().loss("hit_target", metric="source_proxy_abs_mean", target=target)
+    res = model.tune(objectives=objective, optimizer=spec, simulation=sim, steps=10)
+    assert res.summary["tuning_status"] == "differentiable_source_scale_loop_v0.1"
+    assert math.isfinite(res.best_score)
+    assert res.history[-1]["loss"] < res.history[0]["loss"]
+
+
+def test_agsdr_update_without_aux_updates_is_the_inner_update_in_every_mode() -> None:
+    import numpy as np
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    params = jnp.asarray([1.0, -0.5], dtype=jnp.float32)
+    grad = jnp.asarray([0.3, 0.1], dtype=jnp.float32)
+    inner = optax.adam(0.05)
+    expected, _ = inner.update(grad, inner.init(params), params)
+    for mode in ("supervised", "AGSDR-H", "static_gsdr"):
+        tx = agsdr_optax_transform(optax.adam(0.05), mode=mode)
+        got, _ = tx.update(grad, tx.init(params), params)
+        np.testing.assert_array_equal(np.asarray(got), np.asarray(expected))
+
+
 def test_r07_agsdr_x64_lax_scan_preserves_float64_leaf_dtypes() -> None:
     import jax
     import jax.numpy as jnp

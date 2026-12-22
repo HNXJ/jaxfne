@@ -937,7 +937,8 @@ def _bundled_skills_root() -> "tuple[Any, tuple[str, ...]] | None":
     names = [p.name for p in repo_skills.iterdir() if (p / "SKILL.md").is_file()]
     pyproject = here.parents[1] / "pyproject.toml"
     if pyproject.is_file():
-        wheel = tomllib.loads(pyproject.read_text(encoding="utf-8"))["tool"]["hatch"]["build"]["targets"]["wheel"]
+        config = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        wheel = config.get("tool", {}).get("hatch", {}).get("build", {}).get("targets", {}).get("wheel", {})
         bundled = {
             Path(dest).name
             for dest in wheel.get("force-include", {}).values()

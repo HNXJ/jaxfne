@@ -21,6 +21,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from .validation import _is_traced
+
 _STEP_ORDERS = ("default", "brian2")
 _DECAYS = ("exp", "euler")
 # State keys `simulate_adex_hdp_registered` writes under `return_state=True`
@@ -231,6 +233,26 @@ def _check_physical_adex_override(ctype: str, type_fields: Mapping[str, float]) 
             )
 
 
+def _checked_state_step(step):
+    """Return ``step`` when it is a traced value or a concrete integer >= 0, else raise ``ValueError``.
+
+    A concrete value is a Python or NumPy integer, or a 0-d integer array (``bool`` is refused).
+    """
+    if _is_traced(step):
+        return step
+    if isinstance(step, (jax.Array, np.ndarray)):
+        if step.ndim != 0 or not jnp.issubdtype(step.dtype, jnp.integer):
+            raise ValueError(f"state['step'] must be an int step counter; got {step!r}")
+        value = int(step)
+    elif isinstance(step, bool) or not isinstance(step, (int, np.integer)):
+        raise ValueError(f"state['step'] must be an int step counter; got {step!r}")
+    else:
+        value = int(step)
+    if value < 0:
+        raise ValueError(f"state['step'] must be >= 0; got {value}")
+    return step
+
+
 def adex_step(
     state,
     I_pA,
@@ -258,24 +280,23 @@ def adex_step(
       ``dt_ms - delta_ms`` with the selected ``integrator`` (including
       ``exp_current`` at ``Vreset_mV``). The crossing time is sub-step; the refractory
       period stays a whole number of steps (``round(Tref_ms / dt_ms)``), counted from the
-      next step, so the next spike can come up to about one step late. A cell with
+      next step, so the next spike comes about one step late, up to one and a half. A cell with
       ``0 < Tref_ms < dt_ms`` would stay clamped for the rest of its step and lose most of
-      its free evolution, so ``substep_events=True`` refuses it with ``ValueError`` when
-      ``Tref_ms`` is concrete; a traced ``Tref_ms`` cannot be checked and passes.
+      its free evolution, so ``substep_events=True`` refuses it with ``ValueError``. The
+      check compares every cell against ``dt_ms`` (a scalar, or an array that broadcasts
+      against the cells) with a relative margin of 1e-6 for float32 rounding; a traced
+      ``Tref_ms`` or ``dt_ms`` passes unchecked.
     """
     if step_order not in _STEP_ORDERS:
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
-    if substep_events:
-        try:
-            _tref = np.asarray(jax.device_get(params.Tref_ms), dtype=np.float64)
-            _dt = float(dt_ms)
-        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
-            _tref = None  # traced: cannot be checked here
+    if substep_events and not (_is_traced(params.Tref_ms) or _is_traced(dt_ms)):
+        _tref = np.asarray(params.Tref_ms, dtype=np.float64)
+        _dt = np.asarray(dt_ms, dtype=np.float64)
         # The margin covers float32 rounding: float32(0.7) is just below 0.7.
-        if _tref is not None and bool(np.any((_tref > 0.0) & (_tref < _dt * (1.0 - 1e-6)))):
+        if bool(np.any((_tref > 0.0) & (_tref < _dt * (1.0 - 1e-6)))):
             raise ValueError(
                 "adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; "
-                f"got Tref_ms in (0, dt_ms={_dt}): the cell would stay clamped for the rest "
+                f"got Tref_ms in (0, dt_ms={dt_ms}): the cell would stay clamped for the rest "
                 "of its step. Use a smaller dt_ms or substep_events=False"
             )
     if integrator not in _DECAYS:
@@ -1228,7 +1249,9 @@ def simulate_adex(
     (``artifacts/etudes/papers/caminos/caminos_jax.py`` lines 812, 840-846).
     ``None`` (the default) takes the historical path bit-identically; an onset
     without a mask, a wrong shape or dtype, or an onset outside
-    ``[0, n_steps)`` is refused.
+    ``[0, n_steps)`` is refused. With ``state=``, the onset is compared with the global step
+    count but must lie in ``[0, n_steps)`` of the current call, so an onset in a later block
+    cannot be reproduced by block runs.
 
     ``spike_replace_mask`` (bool ``[N]``) with ``spike_replace_lam`` (float
     ``[N]``, the mean Poisson count per step of each cell, every entry
@@ -1300,9 +1323,10 @@ def simulate_adex(
     ``source_feedback``, ``spike_replace_*`` and ``edge_gain_schedule``; ``state`` is also
     refused with ``V0_mV`` (the state holds ``V``), a per-step ``ext_lambda`` schedule (1-d or
     2-d), a 2-d ``extm_lambda`` schedule and an ``ext_t_start_steps`` / ``ext_t_stop_steps``
-    window, and when its sizes differ from this network's, when ``step`` or ``ext_key`` is
-    missing, or, with an external drive, when ``ext_key`` is neither a PRNG key nor a ``uint32``
-    array of shape ``(2,)`` (``(n_entries, 2)`` with the multi-target drive).
+    window, and when its sizes differ from this network's, when ``step`` is missing or is not
+    an integer >= 0 (a traced value passes), when ``ext_key`` is missing, or, with an external
+    drive, when ``ext_key`` is neither a PRNG key nor a ``uint32`` array of shape ``(2,)``
+    (``(n_entries, 2)`` with the multi-target drive).
 
     ``checkpoint_every=K`` (None by default) recomputes the scan in blocks of ``K`` steps
     (``jax.checkpoint``) during reverse-mode differentiation, which lowers the memory a gradient
@@ -2109,6 +2133,7 @@ def simulate_adex(
             raise ValueError(f"simulate_adex: state n_ext_targets={state['n_ext_targets']} != M={M}")
         if "step" not in state or state["step"] is None:
             raise ValueError("simulate_adex: state['step'] is required and must be an integer")
+        _checked_state_step(state["step"])
         if "ext_key" not in state or state["ext_key"] is None:
             raise ValueError("simulate_adex: state['ext_key'] is required")
         ext_key_val = state["ext_key"]
@@ -2161,7 +2186,8 @@ def simulate_adex(
             return next_carry, out
 
         if checkpoint_every is not None:
-            ck = int(checkpoint_every)
+            is_int = isinstance(checkpoint_every, (int, np.integer)) and not isinstance(checkpoint_every, bool)
+            ck = int(checkpoint_every) if is_int else 0
             if ck < 1 or (int(n_steps) % ck) != 0:
                 raise ValueError(
                     f"checkpoint_every must be a positive divisor of n_steps ({n_steps}); got {checkpoint_every!r}"
@@ -2635,21 +2661,7 @@ def simulate_adex_hdp_registered(
         except Exception:
             raise ValueError("state['hdp_key'] must be a JAX PRNG key") from None
         rule_base = state["hdp_key"]
-        t0 = state["step"]
-        if isinstance(t0, jax.Array):
-            if t0.ndim != 0 or not jnp.issubdtype(t0.dtype, jnp.integer) or jnp.issubdtype(t0.dtype, jnp.bool_):
-                raise ValueError(
-                    f"state['step'] must be an int step counter; got {t0!r}"
-                )
-            t0 = int(t0)
-        elif isinstance(t0, bool) or not isinstance(t0, (int, np.integer)):
-            raise ValueError(
-                f"state['step'] must be an int step counter; got {t0!r}"
-            )
-        else:
-            t0 = int(t0)
-        if t0 < 0:
-            raise ValueError(f"state['step'] must be >= 0; got {t0}")
+        t0 = int(_checked_state_step(state["step"]))
         carry_from_state = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),

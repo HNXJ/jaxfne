@@ -33,3 +33,31 @@ def test_checkout_reads_a_bundled_skill_and_refuses_a_folder_the_wheel_leaves_ou
         read_bundled_skill("vocabulary-audit")
     with pytest.raises(ValueError):
         read_bundled_skill("../x")
+
+
+def _skill(folder: Path, name: str, with_file: bool = True) -> None:
+    (folder / name).mkdir(parents=True)
+    if with_file:
+        (folder / name / "SKILL.md").write_text(f"# {name}\n", encoding="utf-8")
+
+
+def test_wheel_layout_lists_and_reads_skills_and_skips_folders_without_skill_file(tmp_path, monkeypatch):
+    from jaxfne import public_surface
+
+    _skill(tmp_path / "jaxfne" / "_skills", "alpha")
+    _skill(tmp_path / "jaxfne" / "_skills", "beta")
+    _skill(tmp_path / "jaxfne" / "_skills", "empty", with_file=False)
+    monkeypatch.setattr(public_surface, "__file__", str(tmp_path / "jaxfne" / "public_surface.py"))
+    assert list_bundled_skills() == ("alpha", "beta")
+    assert read_bundled_skill("beta") == "# beta\n"
+    with pytest.raises(FileNotFoundError):
+        read_bundled_skill("empty")
+
+
+def test_pyproject_without_hatch_tables_lists_no_skills(tmp_path, monkeypatch):
+    from jaxfne import public_surface
+
+    _skill(tmp_path / "artifacts" / "control" / "skills", "alpha")
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "other"\n', encoding="utf-8")
+    monkeypatch.setattr(public_surface, "__file__", str(tmp_path / "jaxfne" / "public_surface.py"))
+    assert list_bundled_skills() == ()

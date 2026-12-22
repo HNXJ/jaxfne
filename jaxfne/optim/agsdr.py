@@ -160,7 +160,8 @@ def agsdr_optax_transform(
     """Create a CANONICAL pure-JAX Optax ``GradientTransformationExtraArgs`` for nested AGSDR.
 
     Outside ``mode="supervised"`` the transform mixes the gradient with ``aux_updates``, which
-    you pass in ``tx.update(updates, state, params, aux_updates=...)``.
+    you pass in ``tx.update(updates, state, params, aux_updates=...)``. Called without
+    ``aux_updates``, ``tx.update`` applies the plain update of ``inner_optimizer`` in every mode.
 
     ``Model.tune(optimizer=tx)`` does not pass ``aux_updates``: it accepts the transform only
     with ``mode="supervised"`` (a plain update of ``inner_optimizer``) and raises ``ValueError``
@@ -168,7 +169,8 @@ def agsdr_optax_transform(
     ``Model.tune`` resolves a bare transform to ``differentiability_status="not_checked"``
     and returns a blocked result without tuning. To run it, pass
     ``OptimizerSpec(optimizer="optax_custom", optimizer_class="differentiable",
-    differentiability_status="differentiable", optax_transform=tx)``.
+    differentiability_status="differentiable", surrogate_status="not_applicable",
+    optax_transform=tx)``.
     """
     if mode not in VALID_AGSDR_MODES:
         raise ValueError(f"Unknown AGSDR mode {mode!r}; expected one of {sorted(VALID_AGSDR_MODES)}")

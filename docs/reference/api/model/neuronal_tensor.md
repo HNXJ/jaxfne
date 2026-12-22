@@ -263,8 +263,8 @@ class InterConnection:
   construct seed and this label only. Adding or reordering other connections then
   keeps its pairs and delays while its population sizes are unchanged. Weights
   still scale with the network size. A genome's `weight_reference_n` cancels this
-  for the size it was developed at, so grow the genome, not the tensor, to keep
-  them. A label used by two connections of one tensor is refused, since both would
+  for the size it was developed at, so grow the genome instead of the tensor to
+  keep them. A label used by two connections of one tensor is refused, since both would
   draw the same pairs.
 
 ---

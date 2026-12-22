@@ -232,3 +232,38 @@ def test_substep_events_refuses_a_refractory_time_shorter_than_the_step():
         lambda t: adex_step(st, iv, base._replace(Tref_ms=t), 1.0, integrator="exp", substep_events=True)[1]
     )
     assert bool(traced(jnp.array([0.3], dtype=fdtype))[0])
+
+
+def _two_cell_step(tref, dt_ms):
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    p = make_adex_params(["E", "E"])._replace(Tref_ms=jnp.asarray(tref, dtype=fdtype))
+    st = (jnp.full((2,), -50.5, dtype=fdtype), jnp.zeros((2,), dtype=fdtype), jnp.zeros((2,), dtype=jnp.int32))
+    iv = jnp.full((2,), 600.0, dtype=fdtype)
+    return adex_step(st, iv, p, dt_ms, integrator="exp", substep_events=True)
+
+
+def test_substep_events_refusal_checks_every_cell_against_every_step():
+    import pytest
+
+    refused = [
+        ([0.0, 0.5], 1.0),  # a mixed population: one short cell is enough
+        ([2.0, 0.5], 1.0),  # the short cell is the second one
+        ([0.05, 0.05], 0.1),  # the margin is relative to dt_ms, not dt_ms squared
+        ([0.3, 0.3], jnp.array([1.0, 1.0])),  # a per-cell step array
+        ([2.0, 0.3], jnp.array([1.0, 1.0])),
+    ]
+    for tref, dt_ms in refused:
+        with pytest.raises(ValueError, match=r"substep_events.*Tref_ms"):
+            _two_cell_step(tref, dt_ms)
+    for tref, dt_ms in (([0.0, 2.0], 1.0), ([1.0, 2.0], 1.0), ([0.0, 0.0], jnp.array([1.0, 2.0])), ([2.0, 2.0], jnp.array([1.0, 2.0]))):
+        _two_cell_step(tref, dt_ms)
+    # Tref equal to dt passes at the float32 rounding of the value.
+    _two_cell_step([0.7, 0.7], 0.7)
+    # A traced dt_ms is not checked.
+    fdtype = jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
+    # (the parameters are built outside the jitted function, so Tref_ms itself is concrete)
+    p = make_adex_params(["E", "E"])._replace(Tref_ms=jnp.asarray([0.3, 0.3], dtype=fdtype))
+    st = (jnp.full((2,), -50.5, dtype=fdtype), jnp.zeros((2,), dtype=fdtype), jnp.zeros((2,), dtype=jnp.int32))
+    iv = jnp.full((2,), 600.0, dtype=fdtype)
+    jitted = jax.jit(lambda dt: adex_step(st, iv, p, dt, integrator="exp", substep_events=True)[1])
+    assert jitted(jnp.asarray(1.0, dtype=fdtype)).shape == (2,)
