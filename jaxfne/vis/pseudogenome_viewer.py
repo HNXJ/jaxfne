@@ -55,10 +55,10 @@ def _collect_one_development(genome, seed: int, *, construct_seed: int = 7, dura
     from jaxfne.jdna.genome import develop
 
     emitter = genome.emitter or "izhikevich"
-    if emitter == "adex":
+    if emitter in ("adex", "adex2comp"):
         raise ValueError(
-            "the pseudogenome viewer reads params['edge_list'], which the adex route does not "
-            "build; inspect model.static['adex'] instead")
+            "the pseudogenome viewer reads params['edge_list'], which the "
+            f"{emitter} route does not build; inspect model.static['{emitter}'] instead")
     tensor = develop(genome, seed=int(seed))
     pheno_hash = phenotype_sha256(tensor)
     genome_hash = genome_rules_hash(genome)
@@ -356,10 +356,11 @@ def render_pseudogenome_development_viewer(
             rules_rows += f"<tr><td>{_html.escape(ar['name'])}</td><td>{_html.escape(lg['name'])}</td><td>{lg['n_neurons']}</td><td>[{_fmt(lg['depth_band'][0])}, {_fmt(lg['depth_band'][1])}]</td><td style='max-width:280px;overflow-wrap:break-word'>{_html.escape(fracs)}</td><td style='max-width:320px;overflow-wrap:break-word'>{_html.escape(tol)}</td><td>{_html.escape(lg['geometry'].get('distribution',''))} x:{_fmt(lg['geometry'].get('x_range'))} y:{_fmt(lg['geometry'].get('y_range'))}</td></tr>"
     rules = [c for ar in d0["tensor"].areas for c in ar.inter_connections]
     rules += d0["tensor"].area_connections
-    all_to_all = all(c.probability in (None, 1.0) and c.in_degree is None for c in rules)
+    all_to_all = all(c.probability in (None, 1.0) and c.in_degree is None
+                     and c.sampling != "multinomial" for c in rules)
     pairing_note = " (full bipartite per rule, p=1.0)" if all_to_all else ""
     degree_note = ("Full bipartite per rule drives degree ≈ population-size dependent." if all_to_all
-                   else "Degree follows each rule's declared probability or in-degree.")
+                   else "Degree follows each rule's declared probability, in-degree or sampling.")
     # inter-connections rows (genome)
     conn_rows = ""
     for ar in genome_rules["areas"]:

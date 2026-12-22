@@ -253,31 +253,34 @@ def test_viewer_edges_match_the_models_edge_table():
     assert set(shown["tau_ms"].tolist()) == {2.0, 5.0} and set(shown["delay_steps"].tolist()) == {4}
 
 
-def _two_area_raw(probability):
+def _two_area_raw(area_extra):
     raw = _raw(n=20)
     raw["areas"].append({**copy.deepcopy(raw["areas"][0]), "name": "B"})
     raw["area_connections"] = [{
         "source_area": "A", "source_layer": "L", "source_neuron_type": "E",
         "target_area": "B", "target_layer": "L", "target_neuron_type": "E",
-        "mechanism": "AMPA", **({} if probability is None else {"probability": probability})}]
+        "mechanism": "AMPA", **area_extra}]
     return raw
 
 
-@pytest.mark.parametrize("probability,all_to_all", [(None, True), (0.1, False)])
+@pytest.mark.parametrize("area_extra,all_to_all", [
+    ({}, True), ({"probability": 0.1}, False), ({"sampling": "multinomial"}, False),
+    ({"in_degree": 3}, False)])
 def test_viewer_claims_full_pairing_only_when_every_rule_is_all_to_all(
-        tmp_path, probability, all_to_all):
-    genome = pseudogenome_from_dict(_two_area_raw(probability))
+        tmp_path, area_extra, all_to_all):
+    genome = pseudogenome_from_dict(_two_area_raw(area_extra))
     path, _ = render_pseudogenome_development_viewer(genome, output_path=tmp_path / "v.html")
     text = path.read_text(encoding="utf-8")
     assert ("p=1.0" in text) is all_to_all
     assert "N=40 " in text and "N=1000" not in text
 
 
-def test_viewer_develops_a_declared_emitter_and_refuses_adex():
+def test_viewer_develops_a_declared_emitter_and_refuses_the_adex_routes():
     shown = collect_pseudogenome_development_data(pseudogenome_from_dict(_raw(emitter="rate")))
     assert shown["developments"][0]["n_edges"] > 0
-    with pytest.raises(ValueError, match="viewer.*adex"):
-        collect_pseudogenome_development_data(pseudogenome_from_dict(_adex_raw()))
+    for emitter in ("adex", "adex2comp"):
+        with pytest.raises(ValueError, match=f"viewer.*the {emitter} route"):
+            collect_pseudogenome_development_data(pseudogenome_from_dict(_adex_raw(emitter=emitter)))
 
 
 # --- a genome alone reaches the conductance route ---------------------------- #
