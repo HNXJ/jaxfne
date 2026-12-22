@@ -847,6 +847,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
+                        scope=id(self),
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1063,6 +1064,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
+                        scope=id(self),
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1236,6 +1238,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=shared_key,
+                        scope=id(self),
                     )
                     shared_fn = jax.jit(target_fn)
                     _SHARED_COMPILED_CACHE[shared_key] = shared_fn
@@ -1359,6 +1362,7 @@ def _simulate_arrays(
                 target_fn = make_recompilation_guard(
                     target_fn, name="simulate", recompilation_guard=guard_mode, B=B, Z=Z, C=C, T=T,
                     cache_key=shared_key,
+                    scope=id(self),
                 )
                 shared_fn = jax.jit(target_fn)
                 _SHARED_COMPILED_CACHE[shared_key] = shared_fn
@@ -2458,6 +2462,7 @@ def _run_cached_adex_sim(
                 C=int(n_neurons),
                 T=int(n_steps),
                 cache_key=cache_key,
+                scope=id(self),
             )
             compiled = jax.jit(guarded)
             self._compiled_cache[cache_key] = compiled
@@ -3953,6 +3958,7 @@ def _simulate_lif(
                     C=int(n_neurons),
                     T=int(sim.n_steps),
                     cache_key=cache_key,
+                    scope=id(self),
                 )
                 self._compiled_cache[cache_key] = jax.jit(target_fn)
                 import time as _time
@@ -4519,6 +4525,7 @@ def simulate_batch(
                         C=C,
                         T=T,
                         cache_key=cache_key,
+                        scope=id(self),
                     )
                     self._compiled_cache[cache_key] = jax.jit(run_mapped)
                     t0 = time.perf_counter()

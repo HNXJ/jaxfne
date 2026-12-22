@@ -1373,7 +1373,11 @@ class CompilationRegistry:
         self.mode = mode
 
     def track_trace(
-        self, name: str, signature: tuple[int, int, int, int], cache_key: tuple | None = None
+        self,
+        name: str,
+        signature: tuple[int, int, int, int],
+        cache_key: tuple | None = None,
+        scope: Any = None,
     ) -> None:
         """Track a tracer evaluation (compilation) for a function and check invariants.
 
@@ -1388,6 +1392,10 @@ class CompilationRegistry:
             shape; the N_compile <= 1 check counts per cache key when one is given
             (``traced_cache_keys``), so two entries that share a shape but differ in dtype,
             backend or parameters are two expected compiles.
+        scope : hashable, optional
+            Owner of the compile cache. The per-key compile count is kept per ``(name, scope)``;
+            ``traced_signatures`` and the shape baseline stay process-wide, so a shape sweep across
+            Models is still reported.
         """
         if self.mode == "off":
             return
@@ -1397,7 +1405,7 @@ class CompilationRegistry:
         if cache_key is None:
             n_compiles = self.traced_signatures[key]
         else:
-            ck = (name, cache_key)
+            ck = (name, cache_key) if scope is None else (name, cache_key, scope)
             self.traced_cache_keys[ck] = self.traced_cache_keys.get(ck, 0) + 1
             n_compiles = self.traced_cache_keys[ck]
 
@@ -1443,6 +1451,7 @@ def make_recompilation_guard(
     C: int,
     T: int,
     cache_key: tuple | None = None,
+    scope: Any = None,
 ) -> Any:
     """Wrap a Python function to track and guard compilation trace-time bounds.
 
@@ -1478,13 +1487,16 @@ def make_recompilation_guard(
         Time simulation steps.
     cache_key : tuple, optional
         The caller's compile-cache key; compiles are counted per key (``track_trace``).
+    scope : hashable, optional
+        Owner of the compile cache (a Model's ``id``). The compile count and the shape baseline are
+        counted per scope, so another Model's compile is not a re-compile of this one.
     """
     def wrapped(*args, **kwargs):
         # Runs once per genuine JAX retrace ONLY if this function is itself
         # passed to jax.jit before being called -- see the docstring above.
         """Documented public function `wrapped`."""
         compilation_registry.set_mode(recompilation_guard)
-        compilation_registry.track_trace(name, (B, Z, C, T), cache_key)
+        compilation_registry.track_trace(name, (B, Z, C, T), cache_key, scope)
         return fn(*args, **kwargs)
     return wrapped
 

@@ -127,6 +127,30 @@ def test_paradigm_switch_is_two_expected_compiles(route):
     assert max(compilation_registry.traced_cache_keys.values()) == 1, "a cache key was traced more than once"
 
 
+@pytest.mark.parametrize("route", sorted(_PARADIGM_ROUTES))
+def test_two_models_with_one_config_do_not_alert_each_other(route):
+    """The registry is process-global and each Model compiles for itself: a second Model with the same
+    config is its own compile, not a second trace of the first Model's function."""
+    sim = _guarded(**_PARADIGM_ROUTES[route])
+    compilation_registry.reset()
+    compilation_registry.set_mode("exception")
+    first, second = _base_model(), _base_model()
+    first.simulate(sim)
+    second.simulate(sim)
+    assert {k[0] for k in second._compiled_cache} == {route}, "fixture must run the named route"
+
+
+def test_one_model_traced_twice_at_one_key_still_alerts():
+    """Counting per Model must not hide a real re-compile: one key traced twice on one scope alerts."""
+    compilation_registry.reset()
+    compilation_registry.set_mode("exception")
+    sig, key = (1, 16, 4, 10), ("simulate", "float32")
+    compilation_registry.track_trace("simulate", sig, key, scope=1)
+    compilation_registry.track_trace("simulate", sig, key, scope=2)
+    with pytest.raises(ValueError, match="compiled 2 times"):
+        compilation_registry.track_trace("simulate", sig, key, scope=1)
+
+
 @pytest.mark.x64
 def test_float64_drive_dtype_is_a_cache_key():
     """On a float64 run a poisson drive with a paradigm is a float64 drive array, and the poisson drive
