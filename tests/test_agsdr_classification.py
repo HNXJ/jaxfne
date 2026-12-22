@@ -407,3 +407,56 @@ def test_r16_optax_adamw_config_and_duck_type_status() -> None:
     spec = _resolve_optimizer(optax.adam(1e-3))
     assert spec.differentiability_status == "not_checked"
     assert spec.surrogate_status == "not_applicable"
+
+
+def test_agsdr_alpha_one_mixing_equals_inner_optimizer_exactly() -> None:
+    """With alpha_t == 1 the mixed gradient is the plain one, whatever aux_updates say."""
+    import numpy as np
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    params = jnp.asarray([1.0, -0.5, 0.25], dtype=jnp.float32)
+    grads = [jnp.asarray(v, dtype=jnp.float32) for v in ([0.3, 0.1, -0.2], [0.1, -0.4, 0.5], [-0.2, 0.2, 0.1])]
+    auxes = [jnp.asarray(v, dtype=jnp.float32) for v in ([9.0, -9.0, 9.0], [-7.0, 3.0, 1.0], [5.0, 5.0, -5.0])]
+    inner = optax.adam(0.05)
+    tx = agsdr_optax_transform(optax.adam(0.05), mode="static_gsdr", static_alpha=1.0)
+    st_ref, st_tx = inner.init(params), tx.init(params)
+    for g, r in zip(grads, auxes):
+        u_ref, st_ref = inner.update(g, st_ref, params)
+        u_tx, st_tx = tx.update(g, st_tx, params, aux_updates=r)
+        assert float(st_tx.cached_alpha) == 1.0
+        np.testing.assert_array_equal(np.asarray(u_tx), np.asarray(u_ref))
+
+
+def test_agsdr_v_mixing_follows_documented_alpha_formula() -> None:
+    """AGSDR-V: alpha = clip((v_r - c)/(v_s + v_r - 2c)) with c = 0, EMA-debiased variances, by hand."""
+    import numpy as np
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    s0, s1 = np.array([1.0, 0.0, 0.0]), np.array([1.0, 1.0, 0.0])
+    r0, r1 = np.array([0.0, 0.0, 1.0]), np.array([0.0, 0.0, 3.0])
+    # Step 0 has no variance yet: fallback alpha = 1 (v_s <= v_r). At step 1 the EMA is debiased
+    # by (1 - decay), so v_s = |s1 - s0|^2 = 1 and v_r = |r1 - r0|^2 = 4 exactly; c = 0 by definition.
+    v_s, v_r = float(np.sum((s1 - s0) ** 2)), float(np.sum((r1 - r0) ** 2))
+    alpha1 = v_r / (v_s + v_r)
+    assert alpha1 == pytest.approx(0.8)
+    expected_step0 = -s0
+    expected_step1 = -(alpha1 * s1 + (1.0 - alpha1) * r1)
+
+    tx = agsdr_optax_transform(optax.sgd(1.0), mode="AGSDR-V", ema_decay=0.9)
+    params = jnp.zeros(3, dtype=jnp.float32)
+    st = tx.init(params)
+
+    def f32(a):
+        return jnp.asarray(a, dtype=jnp.float32)
+
+    u0, st = tx.update(f32(s0), st, params, aux_updates=f32(r0))
+    np.testing.assert_allclose(np.asarray(u0), expected_step0, rtol=1e-6, atol=1e-7)
+    assert float(st.cached_alpha) == 1.0
+    u1, st = tx.update(f32(s1), st, params, aux_updates=f32(r1))
+    # The debiased EMA variances themselves (without the debias they would be (1 - 0.9) times these).
+    assert float(st.v_s) == pytest.approx(v_s, rel=1e-5)
+    assert float(st.v_r) == pytest.approx(v_r, rel=1e-5)
+    assert float(st.cached_alpha) == pytest.approx(alpha1, rel=1e-5)
+    np.testing.assert_allclose(np.asarray(u1), expected_step1, rtol=1e-5, atol=1e-6)

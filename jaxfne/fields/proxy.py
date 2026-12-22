@@ -22,7 +22,7 @@ import numpy as np
 # diagnostics.py. They are imported (not redefined) here so that
 # ``fields.proxy.<name>`` continues to resolve and the public
 # ``jtfne.validate_projection_invariants`` has exactly one definition.
-from ..validation import _holds_tracer
+from ..validation import _asarray_fixed, _holds_tracer
 from .diagnostics import (
     _dtype_name,
     _finite_bool,
@@ -1529,7 +1529,7 @@ def cable_filter_sources(
     else:
         jdtype = _resolve_proxy_dtype(dtype, name="cable_filter_sources")
     sources = jnp.asarray(sources, dtype=jdtype)
-    tau_s = jnp.asarray(tau_s, dtype=jdtype)
+    tau_s = _asarray_fixed(tau_s, jdtype)
     if sources.ndim != 2:
         raise ValueError(f"sources must be 2D [T, N], got shape {sources.shape}")
     if tau_s.shape[0] != sources.shape[1]:

@@ -57,7 +57,7 @@ A: Call `jtfne.enable_x64()` (or set `JAX_ENABLE_X64=1`) **before** creating any
 
 **Q: Why does `recompilation_guard` warn or raise?**
 
-A: `RuntimeConfig(recompilation_guard="warning" | "exception" | "off")` flags repeated JIT compilations for distinct shapes or static keys. Keep `(n_steps, n_units, batch)` fixed across repeated calls or pass `jit=True` with `Model.simulate_batch` / `Model.tune(..., batch_candidates=True)`.
+A: `RuntimeConfig(recompilation_guard="warning" | "exception" | "off")` flags repeated JIT compilations: the same key compiled twice by one Model (raises in `"exception"` mode), a new shape in the process, and, as a warning only, a Model compiling a key another Model already compiled (every Model compiles for itself, so reuse one Model across runs where its parameters allow). Keep `(n_steps, n_units, batch)` fixed across repeated calls or pass `jit=True` with `Model.simulate_batch` / `Model.tune(..., batch_candidates=True)`.
 
 **Q: Why did `delay_ms` fail grid alignment?**
 

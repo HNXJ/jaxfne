@@ -527,9 +527,7 @@ def _optax_unavailable_result(
             "acceptance_decision": "REVISE",
             "optax_status": optax_status,
             "same_model_unchanged": True,
-            "warnings": [
-                "differentiable_loop_not_enabled_for_spiking_reset_without_explicit_surrogate_kernel"
-            ],
+            "warnings": ["optax_not_installed_gradient_loop_not_run"],
         }
         return TuneResult(
             best_parameters={}, best_score=float("inf"), history=[],

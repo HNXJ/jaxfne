@@ -269,13 +269,13 @@ solver that now exists, `jaxfne.fields.experimental_poisson_1d`, is documented i
 
 ## JAX Re-compilation Guard
 
-### `CompilationRegistry` / `compilation_registry` (`:1240`, singleton at `:1317`)
+### `CompilationRegistry` / `compilation_registry` (`:1340`, singleton at `:1459`)
 
 Tracks shape signatures `(B, Z, C, T)` across JIT traces and warns/raises on an unexpected
 retrace. `.reset()` clears counters; `.set_mode("warning"|"exception"|"off")` controls
 alert behavior.
 
-### `make_recompilation_guard(fn, name, recompilation_guard, B, Z, C, T) -> wrapped` (`:1320`)
+### `make_recompilation_guard(fn, name, recompilation_guard, B, Z, C, T, cache_key=None, compile_cache=None) -> wrapped` (`:1462`)
 
 Wraps `fn` to count trace/compile events. **Constraint (verified 2026-07-05):** the returned
 `wrapped` must be passed directly into `jax.jit(...)` before ever being called, and only the

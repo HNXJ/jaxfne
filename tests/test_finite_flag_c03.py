@@ -94,6 +94,72 @@ def test_checks_of_fixed_arrays_run_inside_jit():
     assert float(jax.jit(lambda s: checked(s, input_scale=s))(0.5)) == 0.5
 
 
+def _pk_node(**change):
+    from jaxfne.multiscale.pkpd import CompartmentPKParams, make_pkpd_node
+
+    base = {"rate_matrix_per_s": [[-0.1]], "input_scale": 1.0, "k_e0_per_s": 0.01, "volumes_L": [5.0]}
+    make_pkpd_node("pk", CompartmentPKParams(**{**base, **change}), {"g": {"base": 1.0, "ec50": 1.0, "gain": 1.0}}, 1.0)
+
+
+def _source(data):
+    from jaxfne.fields.probes import CanonicalSource
+
+    return CanonicalSource(data=data)
+
+
+def _source_helper(data):
+    from jaxfne.fields.probes import canonical_source
+
+    return canonical_source(data)
+
+
+def _cable(tau_s):
+    from jaxfne.fields.proxy import cable_filter_sources
+
+    return cable_filter_sources(jnp.ones((4, 2)), tau_s, dt_ms=1.0)
+
+
+@pytest.mark.parametrize("inside_jit", [False, True], ids=["eager", "jit"])
+@pytest.mark.parametrize("form", [np.asarray, np.ndarray.tolist, jnp.asarray], ids=["numpy", "list", "jax"])
+@pytest.mark.parametrize("call, good, bad, match", [
+    (_source, [[1.0, 1.0], [1.0, 1.0]], [[1.0, np.nan], [1.0, 1.0]], "finite"),
+    (_source_helper, [[1.0, 1.0], [1.0, 1.0]], [[1.0, np.inf], [1.0, 1.0]], "finite"),
+    (lambda v: _pk(rate_matrix_per_s=v), [[-0.1]], [[np.nan]], "rate_matrix_per_s"),
+    (lambda v: _pk(volumes_L=v), [5.0], [0.0], "volumes_L"),
+    (lambda v: _pk_node(rate_matrix_per_s=v), [[-0.1]], [[np.inf]], "rate_matrix_per_s"),
+    (lambda v: _pk_node(volumes_L=v), [5.0], [np.nan], "volumes_L"),
+    (_cable, [0.01, 0.01], [0.01, 0.0], "tau_s"),
+], ids=["source", "source-helper", "pk-rates", "pk-volumes", "node-rates", "node-volumes", "cable-tau"])
+def test_fixed_value_is_judged_whatever_its_type(call, good, bad, match, form, inside_jit):
+    """jnp.asarray inside a compiled function traces a NumPy array or a list, which used to skip the check."""
+    def run(value):
+        value = form(np.asarray(value, np.float32))
+
+        def body(x):
+            call(value)
+            return 2.0 * x
+
+        return float((jax.jit(body) if inside_jit else body)(1.0))
+
+    assert run(good) == 2.0
+    with pytest.raises(ValueError, match=match):
+        run(bad)
+
+
+def test_traced_value_passes_the_fixed_value_checks():
+    """A tracer, or a list that holds one, has no value to judge, so a bad one passes instead of raising."""
+    cases = (
+        lambda x: _source(jnp.full((2, 2), x)).data.sum(),
+        lambda x: _source([[1.0, x], [1.0, 1.0]]).data.sum(),
+        lambda x: (_pk(rate_matrix_per_s=[[x]], volumes_L=[x]), x)[1],
+        lambda x: _cable([0.01, x]).sum(),
+    )
+    for fn in cases:
+        assert np.isnan(float(jax.jit(fn)(jnp.nan)))
+        assert np.isfinite(float(jax.jit(fn)(0.02)))
+    assert float(jax.grad(cases[1])(3.0)) == 1.0
+
+
 def _pk(**change):
     from jaxfne.multiscale.pkpd import CompartmentPKParams, validate_pk_params
 
