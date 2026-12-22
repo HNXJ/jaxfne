@@ -140,6 +140,40 @@ def test_two_models_with_one_config_do_not_alert_each_other(route):
     assert {k[0] for k in second._compiled_cache} == {route}, "fixture must run the named route"
 
 
+def test_shared_cache_route_compiles_once_across_models_and_alerts_when_the_entry_is_lost():
+    """The shared cache belongs to the process: a second Model reuses the entry (no trace, no alert); if
+    the entry is gone and a second Model compiles the same key, that is a true sharing failure."""
+    from jaxfne import _model_simulate as sim_mod
+
+    sim = _guarded(recurrent_backend="edge_list")
+    compilation_registry.reset()
+    compilation_registry.set_mode("exception")
+    first, second = _base_model(), _base_model()
+    first.simulate(sim)
+    second.simulate(sim)
+    assert {k[0] for k in second._compiled_cache} == {"simulate_recurrent"}
+    assert len(sim_mod._SHARED_COMPILED_CACHE) == 1, "fixture: one shared entry for both Models"
+    sim_mod._SHARED_COMPILED_CACHE.clear()
+    with pytest.raises(ValueError, match="compiled 2 times"):
+        _base_model().simulate(sim)
+
+
+def test_compile_scopes_are_never_shared_and_follow_the_cache():
+    """The scope belongs to the compile cache, not to the allocator: distinct caches never share one,
+    and a shallow copy that shares the cache shares the scope."""
+    import copy
+
+    sim = _guarded()
+    models = [_base_model() for _ in range(5)]
+    for m in models:
+        m.simulate(sim)
+    scopes = [m._compiled_cache.scope for m in models]
+    assert len(set(scopes)) == len(scopes)
+    clone = copy.copy(models[0])
+    assert clone._compiled_cache is models[0]._compiled_cache
+    assert clone._compiled_cache.scope == models[0]._compiled_cache.scope
+
+
 def test_one_model_traced_twice_at_one_key_still_alerts():
     """Counting per Model must not hide a real re-compile: one key traced twice on one scope alerts."""
     compilation_registry.reset()

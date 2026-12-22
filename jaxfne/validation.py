@@ -1488,8 +1488,9 @@ def make_recompilation_guard(
     cache_key : tuple, optional
         The caller's compile-cache key; compiles are counted per key (``track_trace``).
     scope : hashable, optional
-        Owner of the compile cache (a Model's ``id``). The compile count and the shape baseline are
-        counted per scope, so another Model's compile is not a re-compile of this one.
+        Owner of a per-Model compile cache (its never-reused ``scope``); omit it for the shared,
+        process-wide cache. The per-key compile count is kept per ``(name, scope)``, so another
+        Model's compile is not a re-compile of this one. The shape baseline is process-wide.
     """
     def wrapped(*args, **kwargs):
         # Runs once per genuine JAX retrace ONLY if this function is itself

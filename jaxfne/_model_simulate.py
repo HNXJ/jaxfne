@@ -12,6 +12,7 @@ these as thin wrapper methods. Import from ``jaxfne.core`` or
 
 from __future__ import annotations
 
+import itertools as _itertools
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
@@ -470,6 +471,24 @@ def _drive_cache_suffix(sched) -> tuple:
     return (("drive", tuple(int(d) for d in sched.shape), str(sched.dtype)),)
 
 
+_COMPILE_SCOPES = _itertools.count(1)
+
+
+class _CompiledCache(dict):
+    """A Model's compile cache, tagged with a scope that is never reused.
+
+    The recompilation guard counts compiles per scope; the scope follows this dict, so a
+    shallow copy that shares the cache shares the scope, and a new cache never inherits a dead
+    one's count (``id`` can be reused after garbage collection). Not a pytree leaf, not hashed.
+    """
+
+    __slots__ = ("scope",)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.scope = next(_COMPILE_SCOPES)
+
+
 _SHARED_COMPILED_CACHE: dict[tuple, Any] = {}
 
 
@@ -810,7 +829,7 @@ def _simulate_arrays(
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
         if effective_jit:
             if not hasattr(self, "_compiled_cache"):
-                object.__setattr__(self, "_compiled_cache", {})
+                object.__setattr__(self, "_compiled_cache", _CompiledCache())
             from .validation import make_recompilation_guard
 
             B = 1
@@ -847,7 +866,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
-                        scope=id(self),
+                        scope=self._compiled_cache.scope,
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1025,7 +1044,7 @@ def _simulate_arrays(
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
         if effective_jit:
             if not hasattr(self, "_compiled_cache"):
-                object.__setattr__(self, "_compiled_cache", {})
+                object.__setattr__(self, "_compiled_cache", _CompiledCache())
             from .validation import make_recompilation_guard
 
             B = 1
@@ -1064,7 +1083,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
-                        scope=id(self),
+                        scope=self._compiled_cache.scope,
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1155,7 +1174,7 @@ def _simulate_arrays(
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
         if effective_jit:
             if not hasattr(self, "_compiled_cache"):
-                object.__setattr__(self, "_compiled_cache", {})
+                object.__setattr__(self, "_compiled_cache", _CompiledCache())
             from .validation import make_recompilation_guard
 
             B = 1
@@ -1238,7 +1257,6 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=shared_key,
-                        scope=id(self),
                     )
                     shared_fn = jax.jit(target_fn)
                     _SHARED_COMPILED_CACHE[shared_key] = shared_fn
@@ -1314,7 +1332,7 @@ def _simulate_arrays(
     effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
     if effective_jit:
         if not hasattr(self, "_compiled_cache"):
-            object.__setattr__(self, "_compiled_cache", {})
+            object.__setattr__(self, "_compiled_cache", _CompiledCache())
         from .validation import make_recompilation_guard
 
         B = 1
@@ -1362,7 +1380,6 @@ def _simulate_arrays(
                 target_fn = make_recompilation_guard(
                     target_fn, name="simulate", recompilation_guard=guard_mode, B=B, Z=Z, C=C, T=T,
                     cache_key=shared_key,
-                    scope=id(self),
                 )
                 shared_fn = jax.jit(target_fn)
                 _SHARED_COMPILED_CACHE[shared_key] = shared_fn
@@ -2447,7 +2464,7 @@ def _run_cached_adex_sim(
     from .validation import make_recompilation_guard
 
     if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
     if not hasattr(self, "_warmup_times"):
         object.__setattr__(self, "_warmup_times", [])
 
@@ -2462,7 +2479,7 @@ def _run_cached_adex_sim(
                 C=int(n_neurons),
                 T=int(n_steps),
                 cache_key=cache_key,
-                scope=id(self),
+                scope=self._compiled_cache.scope,
             )
             compiled = jax.jit(guarded)
             self._compiled_cache[cache_key] = compiled
@@ -3931,7 +3948,7 @@ def _simulate_lif(
             out = _run_lif_kernel(drive_2d, _lif_base_key)
     elif effective_jit:
         if not hasattr(self, "_compiled_cache"):
-            object.__setattr__(self, "_compiled_cache", {})
+            object.__setattr__(self, "_compiled_cache", _CompiledCache())
         from .validation import make_recompilation_guard
 
         n_edges = int(edge_pre.shape[0])
@@ -3958,7 +3975,7 @@ def _simulate_lif(
                     C=int(n_neurons),
                     T=int(sim.n_steps),
                     cache_key=cache_key,
-                    scope=id(self),
+                    scope=self._compiled_cache.scope,
                 )
                 self._compiled_cache[cache_key] = jax.jit(target_fn)
                 import time as _time
@@ -4486,7 +4503,7 @@ def simulate_batch(
     effective_vmap = runtime_cfg.resolve_vmap(int(n_seeds))
     if effective_vmap:
         if not hasattr(self, "_compiled_cache"):
-            object.__setattr__(self, "_compiled_cache", {})
+            object.__setattr__(self, "_compiled_cache", _CompiledCache())
         B = int(n_seeds)
         Z = int(self.static.get("n_contacts", 16))
         C = int(emitter.n_neurons)
@@ -4525,7 +4542,7 @@ def simulate_batch(
                         C=C,
                         T=T,
                         cache_key=cache_key,
-                        scope=id(self),
+                        scope=self._compiled_cache.scope,
                     )
                     self._compiled_cache[cache_key] = jax.jit(run_mapped)
                     t0 = time.perf_counter()
@@ -4691,7 +4708,7 @@ def _run_cached_lax_map(
 ) -> Any:
     """Compile once and execute ``jax.jit(jax.lax.map(one_fn, ...))`` under ``_device_scope``."""
     if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
     with _device_scope(backend):
         if cache_key not in self._compiled_cache:
             self._compiled_cache[cache_key] = jax.jit(lambda xs: jax.lax.map(one_fn, xs))
@@ -5064,7 +5081,7 @@ def _simulate_scalar_candidate_batch(
     vals = jnp.asarray([float(c) for c in candidates], dtype=emitter.v0.dtype)
     keys = jnp.stack([jax.random.PRNGKey(int(s)) for s in seeds])
     if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
         "simulate_scalar_candidate_batch",
         len(candidates),
