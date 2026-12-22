@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+import os
+import subprocess
+import sys
 from decimal import Decimal, localcontext
 
 import jax
@@ -1885,9 +1888,11 @@ def _fixed_argument_cases():
             disc_potential_matrix,
             (z, r, jnp.asarray([50.0, 60.0]), sig),
             [
-                (0, [nan, -500.0], "delta_um"),
+                (0, [nan, -500.0], "source_z_um"),
+                (0, [nan, -500.0], "source_z_um", 2),
                 (1, -5.0, "radius_um"),
-                (2, [50.0, inf], "delta_um"),
+                (2, [50.0, inf], "obs_z_um"),
+                (2, [50.0, inf], "obs_z_um", 0),
                 (3, 0.0, "sigma_s_per_m"),
             ],
         ),
@@ -1895,7 +1900,8 @@ def _fixed_argument_cases():
             planar_ephaptic_field_operator,
             (z, r, slab, sig),
             [
-                (0, [0.0, nan], "delta_um"),
+                (0, [0.0, nan], "source_z_um"),
+                (0, [0.0, nan], "source_z_um", 2),
                 (1, -5.0, "radius_um"),
                 (1, -5.0, "radius_um", 0),
                 (2, [[-300.0, nan]], "obs_slabs_um"),
@@ -2021,6 +2027,35 @@ def test_good_fixed_arguments_of_any_type_match_the_all_traced_result(name, trac
     for a, b in zip(got, want, strict=True):
         scale = float(np.nanmax(np.abs(np.asarray(b)), initial=0.0))  # entries that cancel have no useful relative error
         np.testing.assert_allclose(np.asarray(a), np.asarray(b), rtol=1e-5, atol=1e-5 * scale, equal_nan=True)
+
+
+_TWO_DEVICES = """
+import jax, jax.numpy as jnp, numpy as np
+from jaxfne.fields import ephaptic as E
+
+first, second = jax.devices("cpu")
+on = lambda values, device: jax.device_put(jnp.asarray(values), device)
+z, obs, slab = [0.0, -500.0], [50.0, 60.0], [[-300.0, -100.0]]
+cases = {
+    "matrix": (z, [obs], lambda src, o, s: E.disc_potential_matrix(src, 50.0, o, s)),
+    "slab": (-500.0, [-300.0, -100.0], lambda src, lo, hi, s: E.slab_mean_axial_field_mv_per_mm(src, 50.0, lo, hi, 1.0, s)),
+    "operator": (z, [slab], lambda src, o, s: E.planar_ephaptic_field_operator(src, 50.0, o, s)),
+}
+for name, (source, others, run) in cases.items():
+    fixed = [on(o, first) for o in others]  # built outside the jitted function
+    results = []
+    for device in (second, first):
+        src = on(source, device)
+        results.append(np.asarray(jax.jit(lambda s: run(src, *fixed, s))(0.3)))
+    np.testing.assert_array_equal(*results, err_msg=name)
+print("ok")
+"""
+
+
+def test_fixed_arrays_on_two_devices_run_inside_jit():
+    env = {**os.environ, "JAX_PLATFORMS": "cpu", "XLA_FLAGS": "--xla_force_host_platform_device_count=2"}
+    done = subprocess.run([sys.executable, "-c", _TWO_DEVICES], env=env, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0 and done.stdout.strip() == "ok", done.stderr[-2000:]
 
 
 def test_a_list_holding_a_tracer_is_traced_as_a_whole():

@@ -143,12 +143,8 @@ def slab_mean_axial_field_mv_per_mm(
 
     valid_slab = jnp.isfinite(a_um) & jnp.isfinite(b_um) & (b_um > a_um)
     safe_dz_m = jnp.where(valid_slab, (b_um - a_um) * 1e-6, jnp.asarray(1.0, dtype=out_dtype))
-    with _eager_when_fixed(a_um, z_d):
-        delta_a = a_um - z_d
-    with _eager_when_fixed(b_um, z_d):
-        delta_b = b_um - z_d
-    phi_a = disc_on_axis_potential_v(delta_a, radius_um, current_pA, sigma_s_per_m)
-    phi_b = disc_on_axis_potential_v(delta_b, radius_um, current_pA, sigma_s_per_m)
+    phi_a = disc_on_axis_potential_v(a_um - z_d, radius_um, current_pA, sigma_s_per_m)
+    phi_b = disc_on_axis_potential_v(b_um - z_d, radius_um, current_pA, sigma_s_per_m)
     mean_ez = (phi_a - phi_b) / safe_dz_m  # V/m == mV/mm
     return jnp.where(valid_slab, -mean_ez, jnp.asarray(jnp.nan, dtype=out_dtype))
 
@@ -245,12 +241,14 @@ def disc_potential_matrix(
     z_obs = _array(z_obs, out_dtype)
     sig = _array(sig, out_dtype)
 
-    with _eager_when_fixed(z_src, z_obs):
-        delta = z_obs[:, None] - z_src[None, :]
+    # Each position is checked by itself: their difference is traced as soon as one of them is, and
+    # two fixed arrays on different devices can be subtracted inside ``jit`` but not eagerly.
+    _check_finite_eager(z_src, "source_z_um")
+    _check_finite_eager(z_obs, "obs_z_um")
     with _eager_when_fixed(r_src):
         radius_row = r_src[None, :]
     return disc_on_axis_potential_v(
-        delta,
+        z_obs[:, None] - z_src[None, :],
         radius_row,
         current_pA=jnp.asarray(1.0, dtype=out_dtype),
         sigma_s_per_m=sig,
