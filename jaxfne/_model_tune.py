@@ -485,7 +485,9 @@ def tune(
             "optax_status": optax_status,
             "same_model_unchanged": True,
             "warnings": [
-                "differentiable_loop_not_enabled_for_spiking_reset_without_explicit_surrogate_kernel"
+                "optax_not_installed_gradient_loop_not_run"
+                if optax_status == "unavailable"
+                else "differentiable_loop_not_enabled_for_spiking_reset_without_explicit_surrogate_kernel"
             ],
         }
         return TuneResult(
