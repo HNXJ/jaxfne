@@ -239,6 +239,100 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
     }
 
 
+def _nonnegative_weights(x, n_cols: int, name: str, what: str) -> jax.Array:
+    """Weights ``x`` as a real ``(rows, n_cols)`` array; refused unless finite, non-negative, one row at least, none all zero."""
+    w = _array(x)
+    if w.dtype == jnp.bool_:
+        w = w.astype(jnp.result_type(float))
+    elif not jnp.issubdtype(w.dtype, jnp.floating):
+        w = _array(w, jnp.result_type(float))
+    if w.ndim != 2 or w.shape[0] < 1 or w.shape[1] != n_cols:
+        raise ValueError(f"{name} must have shape (n_{what}s >= 1, {n_cols}), got {w.shape}")
+    if not _is_traced(w):
+        w_np = np.asarray(jax.device_get(w), dtype=np.float64)
+        if not np.all(np.isfinite(w_np)) or np.any(w_np < 0.0):
+            raise ValueError(f"{name} must be finite and non-negative")
+        if np.any(np.sum(w_np, axis=1) <= 0.0):
+            raise ValueError(f"{name} has an empty {what}: every row needs a positive weight")
+    return w
+
+
+def cross_to_self_power_ratio(
+    phi_contrib: jax.Array,
+    layer_masks: jax.Array,
+    band_masks: jax.Array,
+) -> dict[str, jax.Array]:
+    """Cross-to-self power ratio ``M_L(b)`` of the extracellular field per layer and frequency band.
+
+    With ``Phi_p = sum_{m,r} phi`` the field of population ``p``::
+
+        P_self(c,f)  = mean_k sum_p |Phi_p|^2
+        P_cross(c,f) = mean_k sum_{p != q} Re(Phi_p conj(Phi_q)) = P_total - P_self
+        M_L(b)       = sum_{c in L, f in b} P_cross / sum_{c in L, f in b} P_self
+
+    The sums over channels and frequencies come first, then the ratio (never a mean of ratios).
+    ``P_cross`` is summed over pairs directly, not as ``P_total - P_self``, so antiphase
+    populations that cancel in ``P_total`` still give ``P_cross = -P_self`` without a difference of
+    two large numbers. ``P_cross`` equals the sum of ``P_cross_pop_coherence`` of
+    :func:`decompose_extracellular_power_4comp`.
+
+    Parameters
+    ----------
+    phi_contrib : jax.Array
+        Complex field contributions, shape ``(K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps)``.
+    layer_masks : jax.Array
+        Non-negative weights ``(L, C_channels)``; boolean masks are allowed. One row per layer.
+    band_masks : jax.Array
+        Non-negative weights ``(B, F_freqs)``; boolean masks are allowed. One row per band.
+
+    Returns
+    -------
+    dict[str, jax.Array]
+        ``M`` (shape ``(L, B)``), ``P_self`` and ``P_cross`` (the weighted sums, shape ``(L, B)``).
+        With ``n`` populations ``-1 <= M <= n - 1``: ``M = 0`` for one population, ``n - 1`` for ``n``
+        identical ones, ``-1`` for two opposite ones, and the mean over independent random phases is 0.
+        ``M`` is dimensionless and unchanged by a common scale of the field and by relabelling the
+        populations. Where ``P_self = 0`` the ratio is undefined and ``M`` is NaN (``P_cross`` is then
+        0 as well); the gradient is finite wherever ``P_self > 0``.
+
+    Raises
+    ------
+    ValueError
+        By argument name: ``phi_contrib`` not 6-D, empty or non-finite; ``layer_masks`` or ``band_masks``
+        of the wrong shape, negative, non-finite, or with a layer or band of zero weight.
+        A fixed argument is checked the same way inside ``jax.jit`` as outside.
+    """
+    from ..fields.ephaptic import _eager_when_fixed
+
+    with _eager_when_fixed(phi_contrib, layer_masks, band_masks):
+        phi = _inexact(phi_contrib)
+        if phi.ndim != 6:
+            raise ValueError(
+                "phi_contrib must have shape (K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps), "
+                f"got ndim={phi.ndim}"
+            )
+        if any(dim <= 0 for dim in phi.shape):
+            raise ValueError(f"phi_contrib dimensions must all be positive, got {phi.shape}")
+        _check_finite_eager(phi, "phi_contrib")
+        n_chan, n_freq = phi.shape[3], phi.shape[4]
+        wl = _nonnegative_weights(layer_masks, n_chan, "layer_masks", "layer")
+        wb = _nonnegative_weights(band_masks, n_freq, "band_masks", "band")
+
+    rdt = _real_dtype(phi)
+    prec = jax.lax.Precision.HIGHEST
+    Phi_pop = jnp.sum(phi, axis=(2, 5))  # (K, P, C, F)
+    G = _pair_power(Phi_pop, Phi_pop)  # (C, F, P, P): mean_k Re(Phi_q conj(Phi_p))
+    eye = jnp.eye(G.shape[-1], dtype=G.dtype)
+    P_self_cf = jnp.sum(G * eye, axis=(2, 3))
+    P_cross_cf = jnp.sum(G * (1.0 - eye), axis=(2, 3))
+    wl, wb = wl.astype(rdt), wb.astype(rdt)
+    P_self = jnp.einsum("lc,cf,bf->lb", wl, P_self_cf, wb, precision=prec)
+    P_cross = jnp.einsum("lc,cf,bf->lb", wl, P_cross_cf, wb, precision=prec)
+    undefined = P_self == 0
+    M = jnp.where(undefined, jnp.nan, P_cross / jnp.where(undefined, jnp.ones_like(P_self), P_self))
+    return {"M": M, "P_self": P_self, "P_cross": P_cross}
+
+
 def classify_pair_cancellation(
     p_tot: float,
     t_real: float,
