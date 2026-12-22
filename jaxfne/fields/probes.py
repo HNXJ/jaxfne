@@ -50,7 +50,9 @@ class CanonicalSource:
         if data.ndim != 2:
             raise ValueError(f"CanonicalSource Q must be 2D [T, N]; got shape {data.shape}")
         if not isinstance(data, jax.core.Tracer):
-            if not bool(jnp.all(jnp.isfinite(data))):
+            with jax.ensure_compile_time_eval():  # fixed data inside jit is still checked now
+                finite = bool(jnp.all(jnp.isfinite(data)))
+            if not finite:
                 raise ValueError("CanonicalSource Q must be finite.")
         object.__setattr__(self, "data", data)
 

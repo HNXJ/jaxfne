@@ -42,6 +42,47 @@ def test_finite_flag_preserves_jit_and_vmap_traced_booleans():
     assert [bool(out[0]), bool(out[1])] == [True, False]
 
 
+def test_checks_of_fixed_arrays_run_inside_jit():
+    """A check of a fixed array inside a compiled function gives the eager answer.
+
+    There a jnp operation is traced even when its operands are fixed, so forcing its result to a
+    Python bool raised TracerBoolConversionError.
+    """
+    from jaxfne.fields.probes import CanonicalSource
+    from jaxfne.multiscale.pkpd import CompartmentPKParams, validate_pk_params
+
+    clean = jnp.ones((4, 2), dtype=jnp.float32)
+    dirty = clean.at[2, 1].set(jnp.nan)
+    big = jnp.ones((40_003, 101), dtype=jnp.float32)
+    for arr, want in ((clean, True), (dirty, False), (big, True), (big.at[40_002, 3].set(jnp.nan), False)):
+        assert float(jax.jit(lambda x, arr=arr: x * _finite_flag(arr))(1.0)) == float(want)
+
+    got = jax.jit(lambda x: x * CanonicalSource(data=clean).data)(2.0)
+    np.testing.assert_array_equal(np.asarray(got), 2.0 * np.ones((4, 2)))
+    with pytest.raises(ValueError, match="finite"):
+        jax.jit(lambda x: x * CanonicalSource(data=dirty).data)(2.0)
+
+    A, V = jnp.array([[-0.1]]), jnp.array([5.0])
+
+    def checked(x, **change):
+        validate_pk_params(CompartmentPKParams(**{
+            "rate_matrix_per_s": A, "input_scale": 1.0, "k_e0_per_s": 0.01, "volumes_L": V, **change}))
+        return x
+
+    assert float(jax.jit(checked)(3.0)) == 3.0
+    bad = (
+        ("rate_matrix_per_s", A * jnp.nan), ("volumes_L", -V), ("volumes_L", V * jnp.inf),
+        ("input_scale", -1.0), ("input_scale", float("nan")), ("k_e0_per_s", -1.0), ("k_e0_per_s", float("inf")),
+    )
+    for field, value in bad:
+        for call in (checked, jax.jit(lambda x, f=field, v=value: checked(x, **{f: v}))):
+            with pytest.raises(ValueError, match=field):
+                call(3.0) if call is not checked else checked(3.0, **{field: value})
+    # A traced parameter is not checked, so a gradient with respect to it can be taken.
+    assert float(jax.grad(lambda k: checked(2.0 * k, k_e0_per_s=k))(0.01)) == 2.0
+    assert float(jax.jit(lambda s: checked(s, input_scale=s))(0.5)) == 0.5
+
+
 def test_record_weight_trace_false_parity_and_refusal():
     import jaxfne as jtfne
     from jaxfne.emitters import simulate_edge_recurrent_izhikevich_homeostatic

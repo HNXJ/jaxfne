@@ -54,6 +54,7 @@ the rules those releases were held to and are historical context for readers.
 - An `inter_connections` entry of a tensor file that carried a `probability` key was loaded with the key dropped. It is now applied, so such a file builds a sparser network than before.
 - The pseudogenome development viewer works again (`collect_pseudogenome_development_data` and `render_pseudogenome_development_viewer` in `jaxfne.vis.pseudogenome_viewer`): it read compact edge storage as raw arrays and raised `IndexError` on the bundled `canonical-v1-column-1000n` genome. It also shows every declared rule field and uses the genome's declared emitter; an `adex` or `adex2comp` genome is refused, since those routes lack the edge list the viewer draws.
 - `construct` on the `lif` route refuses a `local_inhibition` connection with `resolution="event_scan"` by name when the tensor has neither `simple` nor `complex` cells. It raised a bare `KeyError: 'rounds'`.
+- `CanonicalSource`, `make_pkpd_node` and `validate_pk_params` work inside a `jax.jit` function when their arrays are fixed; the check of a fixed array used to raise `TracerBoolConversionError` there. A traced `input_scale` or `k_e0_per_s` is accepted, so gradients with respect to them can be taken.
 
 ## v0.5.17 (2026-12-16)
 

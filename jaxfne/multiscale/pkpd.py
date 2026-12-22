@@ -31,21 +31,27 @@ class CompartmentPKParams:
 
 
 def validate_pk_params(params: CompartmentPKParams) -> None:
-    """Eagerly validate positivity and finiteness of ``CompartmentPKParams``."""
+    """Eagerly validate positivity and finiteness of ``CompartmentPKParams``.
+
+    A traced parameter is not checked; a fixed one is checked inside ``jax.jit`` too.
+    """
     A = jnp.asarray(params.rate_matrix_per_s)
     V = jnp.asarray(params.volumes_L)
     if A.ndim != 2 or A.shape[0] != A.shape[1] or A.shape[0] < 1:
         raise ValueError(f"rate_matrix_per_s must be square (K, K) with K>=1, got {A.shape}")
     if V.shape != (A.shape[0],):
         raise ValueError(f"volumes_L must have shape ({A.shape[0]},), got {V.shape}")
-    if not isinstance(A, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(A))):
-        raise ValueError("rate_matrix_per_s must be finite")
-    if not isinstance(V, jax.core.Tracer) and (not bool(jnp.all(jnp.isfinite(V))) or not bool(jnp.all(V > 0.0))):
-        raise ValueError("volumes_L must be finite and strictly positive")
-    if params.input_scale < 0.0 or not jnp.isfinite(params.input_scale):
-        raise ValueError(f"input_scale must be finite and >= 0, got {params.input_scale}")
-    if params.k_e0_per_s < 0.0 or not jnp.isfinite(params.k_e0_per_s):
-        raise ValueError(f"k_e0_per_s must be finite and >= 0, got {params.k_e0_per_s}")
+    # Inside jit a jnp operation on a fixed array is traced unless it is evaluated at compile time.
+    with jax.ensure_compile_time_eval():
+        if not isinstance(A, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(A))):
+            raise ValueError("rate_matrix_per_s must be finite")
+        if not isinstance(V, jax.core.Tracer) and not bool(jnp.all(jnp.isfinite(V) & (V > 0.0))):
+            raise ValueError("volumes_L must be finite and strictly positive")
+        scale, k_e0 = params.input_scale, params.k_e0_per_s
+        if not isinstance(scale, jax.core.Tracer) and not (scale >= 0.0 and jnp.isfinite(scale)):
+            raise ValueError(f"input_scale must be finite and >= 0, got {params.input_scale}")
+        if not isinstance(k_e0, jax.core.Tracer) and not (k_e0 >= 0.0 and jnp.isfinite(k_e0)):
+            raise ValueError(f"k_e0_per_s must be finite and >= 0, got {params.k_e0_per_s}")
 
 
 def step_compartment_pk(
