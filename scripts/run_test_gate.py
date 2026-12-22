@@ -150,6 +150,7 @@ RELEASE_EXAMPLES = [
     "examples/v032_single_neuron_parameter_sweep.py",
     "examples/v033_two_neuron_ei_multimodal.py",
     "examples/08_neuronal_tensor_first.py",
+    "examples/10_jdna_growth_ladder.py",
 ]
 
 CHECK_FAMILIES = {

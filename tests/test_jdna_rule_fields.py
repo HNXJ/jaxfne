@@ -131,6 +131,17 @@ def test_unknown_genome_key_is_refused(path, key):
         develop(pseudogenome_from_dict(raw), seed=0)
 
 
+@pytest.mark.parametrize("where", ["geometry", "pose"])
+def test_value_tag_that_development_would_overwrite_is_refused(where):
+    raw = _raw()
+    node = raw["areas"][0] if where == "pose" else raw["areas"][0]["layers"][0]
+    node[where] = {"value_tag": "relative"}
+    develop(pseudogenome_from_dict(raw), seed=0)
+    node[where] = {"value_tag": "calibrated"}
+    with pytest.raises(ValueError, match="value_tag"):
+        develop(pseudogenome_from_dict(raw), seed=0)
+
+
 def test_provenance_notes_are_admitted():
     note = {"provenance": {"source": "x"}, "mechanism_tau_ms_provenance": "why 2 ms"}
     g = pseudogenome_from_dict(_raw(**note))

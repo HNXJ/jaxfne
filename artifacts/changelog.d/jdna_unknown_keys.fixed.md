@@ -1,0 +1,1 @@
+- `pseudogenome_from_dict` and `validate_genome` refuse genome keys that `develop` does not consume. Before, a `probability` or `delay_ms` on a within-area rule, a layer `drive`, a layer `z_range` or any misspelled key was dropped silently and the circuit was built without it.

@@ -171,6 +171,13 @@ def _refuse_unknown_keys(ref: str, raw: Iterable[str], allowed: frozenset[str]) 
         raise ValueError(f"{ref}: unknown key(s) {unknown}; allowed: {sorted(allowed)}")
 
 
+def _check_placement(ref: str, raw: Mapping[str, Any], allowed: frozenset[str]) -> None:
+    """Check a geometry or pose mapping; development places everything relatively."""
+    _refuse_unknown_keys(ref, raw, allowed)
+    if raw.get("value_tag", "relative") != "relative":
+        raise ValueError(f"{ref}: value_tag must be 'relative'; got {raw['value_tag']!r}")
+
+
 def _field_names(cls: type) -> frozenset[str]:
     return frozenset(f.name for f in fields(cls))
 
@@ -552,7 +559,7 @@ def validate_genome(genome: PseudoGenome) -> None:
         if area.name in area_names:
             raise ValueError(f"duplicate area name {area.name!r}")
         area_names.add(area.name)
-        _refuse_unknown_keys(f"area {area.name!r} pose", area.pose, _POSE_KEYS)
+        _check_placement(f"area {area.name!r} pose", area.pose, _POSE_KEYS)
         if not area.layers:
             raise ValueError(f"area {area.name!r} must declare at least one layer")
         layer_names: set[str] = set()
@@ -597,8 +604,7 @@ def validate_genome(genome: PseudoGenome) -> None:
                         f"layer {layer.name!r}: base fraction {ct!r}={base} lies outside "
                         f"its declared tolerance band {(tlo, thi)}"
                     )
-            _refuse_unknown_keys(
-                f"layer {layer.name!r} geometry", layer.geometry, _GEOMETRY_KEYS)
+            _check_placement(f"layer {layer.name!r} geometry", layer.geometry, _GEOMETRY_KEYS)
             for what, table in (("relative_sizes", layer.relative_sizes), ("drive", layer.drive)):
                 for ct in table:
                     if ct not in layer.cell_type_fractions:

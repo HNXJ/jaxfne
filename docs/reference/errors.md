@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2981 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2988 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2387,6 +2387,9 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `{...}: unknown key(s) {...}; allowed: {...}` |
+| `ValueError` | `{...}: value_tag must be 'relative'; got {...}` |
+| `ValueError` | `{...} must be a finite number; got {...}` |
 | `ValueError` | `{...}: {...} must be in {...}; got {...}` |
 | `ValueError` | `{...}: w_mech must be finite and > 0; got {...}` |
 | `ValueError` | `{...}: kind must be one of {...}` |
@@ -2410,11 +2413,15 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `layer {...}: tolerance for undeclared cell type {...}` |
 | `ValueError` | `layer {...}: tolerance band {...} must satisfy 0 <= lo <= hi <= 1, got {...}` |
 | `ValueError` | `layer {...}: base fraction {...}={...} lies outside its declared tolerance band {...}` |
+| `ValueError` | `layer {...}: {...} for undeclared cell type {...}` |
 | `ValueError` | `layer {...}: tolerance bands jointly infeasible (sum lo={...}, sum hi={...}); a feasible probability` |
 | `ValueError` | `area {...}: connection rule references unknown {...} {...}` |
 | `ValueError` | `area {...}: connection rule references unknown {...} {...} in layer {...}` |
 | `ValueError` | `genome mechanism_tau_ms[{...}] must be a number in ms; got {...}` |
 | `ValueError` | `genome mechanism_tau_ms[{...}] must be finite and > 0; got {...}` |
+| `ValueError` | `genome mechanism_reversal_mV names {...}, which has no mechanism_tau_ms entry; declared: {...}` |
+| `ValueError` | `genome declares emitter_params without an emitter` |
+| `ValueError` | `genome emitter_params for undeclared cell type {...}` |
 | `ValueError` | `area_connections entries must be mappings, got {...}` |
 | `ValueError` | `area_connections entry references unknown {...} {...}` |
 | `ValueError` | `area_connections entry references unknown {...} {...} in area {...}` |
@@ -2545,6 +2552,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} sampling must be one of {...}; got {...}` |
 | `ValueError` | `{...} max_in_degree must be a positive integer; got {...}` |
 | `ValueError` | `{...} max_in_degree must be a positive integer; got {...}` |
+| `ValueError` | `{...} probability must be a number; got {...}` |
+| `ValueError` | `{...} probability must be in (0, 1]; got {...}` |
+| `ValueError` | `{...} declares both max_in_degree={...} and probability={...}; localized sampling and the density pa` |
+| `ValueError` | `{...} declares both in_degree={...} and probability={...}; the fixed-indegree sampler draws an exact` |
+| `ValueError` | `{...} declares both footprint={...} and probability={...}; the footprint rule selects pairs determin` |
 | `ValueError` | `{...} drive must be a finite real number; got {...}` |
 | `ValueError` | `{...} drive must be finite; got {...}` |
 | `ValueError` | `InterConnection delay_ms must be a number in ms; got {...}` |
@@ -2566,11 +2578,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `AreaConnection delay_ms must be finite and >= 0; got {...}` |
 | `ValueError` | `AreaConnection declares delay_std_ms={...} without delay_ms; the spread draws around one scalar mean` |
 | `ValueError` | `AreaConnection declares delay_std_ms={...} with conduction_velocity_m_per_s={...}; one constant mean` |
-| `ValueError` | `AreaConnection probability must be a number; got {...}` |
-| `ValueError` | `AreaConnection probability must be in (0, 1]; got {...}` |
-| `ValueError` | `AreaConnection declares both max_in_degree={...} and probability={...}; localized sampling and the d` |
-| `ValueError` | `AreaConnection declares both in_degree={...} and probability={...}; the fixed-indegree sampler draws` |
-| `ValueError` | `AreaConnection declares both footprint={...} and probability={...}; the footprint rule selects pairs` |
 | `ValueError` | `AreaConnection declares both footprint={...} and max_in_degree={...}; the footprint rule selects pai` |
 | `ValueError` | `AreaConnection declares both footprint={...} and in_degree={...}; the footprint rule selects pairs d` |
 | `ValueError` | `AreaConnection declares both in_degree={...} and max_in_degree={...}; exact fixed in-degree and loca` |

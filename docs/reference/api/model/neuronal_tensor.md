@@ -221,6 +221,7 @@ class InterConnection:
     spatial_sigma: float | None = None
     max_in_degree: int | None = None
     allow_self: bool | None = None
+    probability: float | None = None
 ```
 
 **Within-area** connection from `(source_layer, source_neuron_type)` to
@@ -236,6 +237,9 @@ class InterConnection:
   `delay_ms = pairwise distance / velocity` from the constructed positions.
   `length_unit` names the distance unit: tensor positions are mm, so only
   `"mm"` is accepted and any other value is refused.
+- `probability`: Per-pair connection probability in `(0.0, 1.0]` (`None` =
+  undeclared = `1.0`, full bipartite between the declared layer × cell-type pair).
+  Mutually exclusive with `max_in_degree`, `in_degree` and `footprint`.
 - `spatial_sigma` / `max_in_degree`: Localized distance-weighted sampling
   (`None` = undeclared = the `probability` density path). `max_in_degree`
   is a positive integer fan-in cap per post neuron; when set, the rule
@@ -571,10 +575,8 @@ Returns a `Configuration` for `jaxfne.construct`.
   `w_mech × g_mech / √total_n`. Sign follows the P-023 mechanism vocabulary
   (see [Time constants are required](#time-constants-are-required)):
   excitatory `{AMPA, NMDA}` from E sources, inhibitory `{GABA_A, GABA_B}`
-  from non-E sources. `InterConnection` probability is `1.0`
-  (full bipartite between the declared layer × cell-type pair);
-  `AreaConnection.probability` is forwarded when declared (`None` means
-  `1.0`). For explicit
+  from non-E sources. `probability` is forwarded when declared (`None` means
+  `1.0`, full bipartite between the declared layer × cell-type pair). For explicit
   tensor connectivity, these are the complete executable edges; implicit
   recurrent defaults are not added.
 

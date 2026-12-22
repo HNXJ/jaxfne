@@ -1,0 +1,3 @@
+- JDNA genomes declare within-area connections as fully as between-area ones: `probability`, `delay_ms`, `w_mech`, `sampling` and `in_degree`, plus a per-layer `drive`. `InterConnection` gains the matching `probability` field.
+- A `PseudoGenome` can declare its `emitter`, `emitter_params` and `mechanism_reversal_mV`, so a genome alone reaches the conductance (`adex`) route. Genomes that do not use the new fields keep their hashes.
+- `examples/10_jdna_growth_ladder.py` grows one circuit through JDNA from a single cell to a three-area hierarchy, with a control beside each step.
