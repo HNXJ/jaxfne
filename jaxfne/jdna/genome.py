@@ -18,12 +18,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 import jax
 
+from .._runtime_config import is_finite_real_scalar
 from ..io import save_json, load_json
 from .completion import (
     ORIGIN_DECLARED,
@@ -31,6 +32,7 @@ from .completion import (
     ORIGIN_DERIVED,
     ORIGIN_SAMPLED,
 )
+from ..emitter_registry import check_emitter_params
 from ..neuronal_tensor import (
     Area,
     AreaConnection,
@@ -55,6 +57,8 @@ class LayerGenome:
     ``fraction_tolerance`` (optional, per cell type, absolute band in [0, 1])
     declares the developmental constraint within which the realized
     composition may vary. Counts are allocated to exactly ``n_neurons``.
+    ``drive`` (optional, per cell type) becomes ``NeuronType.drive``: a
+    constant input in the emitter's own unit (pA on ``adex``).
     """
 
     name: str
@@ -71,17 +75,39 @@ class LayerGenome:
         }
     )
     relative_sizes: Mapping[str, float] = field(default_factory=dict)
+    drive: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class ConnectionRuleGenome:
-    """Declared within-area connection rule (a typed synapse scheme)."""
+    """Declared within-area connection rule (a typed synapse scheme).
+
+    The optional fields are the ones ``area_connections`` entries accept, with
+    the same meaning; None is undeclared and leaves the tensor default
+    (all-to-all, no delay, unit gain).
+    """
 
     source_layer: str
     source_neuron_type: str
     target_layer: str
     target_neuron_type: str
     mechanism: str
+    probability: Optional[float] = None
+    delay_ms: Optional[float] = None
+    w_mech: Optional[float] = None
+    sampling: Optional[str] = None
+    in_degree: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        # Plain numbers, so equal declarations hash equally (1, 1.0, np.float32(1)).
+        for name in ("probability", "delay_ms", "w_mech", "in_degree"):
+            value = getattr(self, name)
+            if value is None:
+                continue
+            value = _finite(f"connection rule {name}", value)
+            if name == "in_degree" and value.is_integer():
+                value = int(value)
+            object.__setattr__(self, name, value)
 
 
 @dataclass(frozen=True)
@@ -125,11 +151,54 @@ class PseudoGenome:
     # ``develop`` puts each connection's mechanism tau into its
     # StaticParams.dT_ms and refuses a mechanism with no entry here.
     mechanism_tau_ms: Mapping[str, float] = field(default_factory=dict)
+    # {mechanism_kind: E_rev_mV}, put into StaticParams.reversal_potentials_mV.
+    # The conductance (adex) route requires it; current-based routes carry it
+    # as metadata. As in mechanism_tau_ms, an entry no connection uses is allowed.
+    mechanism_reversal_mV: Mapping[str, float] = field(default_factory=dict)
+    # One registered emitter for the whole genome (None = undeclared = the
+    # RuntimeConfiguration's choice) and its {cell_type: {param: value}}.
+    emitter: Optional[str] = None
+    emitter_params: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 AREA_CONNECTION_RULE_KINDS = ("exponential_distance",)
 _EXPONENTIAL_DISTANCE_KEYS = (
     "positions", "p_max", "decay", "traversal_ms", "source", "targets", "mechanism")
+_AREA_RULE_KEYS = frozenset({"kind", *_EXPONENTIAL_DISTANCE_KEYS, "p_min", "w_mech"})
+_AREA_RULE_END_KEYS = frozenset({"layer", "neuron_type"})
+_RULE_OPTIONAL_KEYS = ("probability", "delay_ms", "w_mech", "sampling", "in_degree")
+_AREA_CONNECTION_KEYS = frozenset({
+    "source_area", "source_layer", "source_neuron_type",
+    "target_area", "target_layer", "target_neuron_type",
+    "mechanism", *_RULE_OPTIONAL_KEYS})
+# z_range is absent: a layer's z always comes from its depth_band.
+_GEOMETRY_KEYS = frozenset({"distribution", "x_range", "y_range", "value_tag"})
+_POSE_KEYS = frozenset({"plane", "rotation_deg", "translation", "value_tag"})
+
+
+def _refuse_unknown_keys(ref: str, raw: Iterable[str], allowed: frozenset[str]) -> None:
+    """Refuse a key ``develop`` would not consume, instead of dropping it."""
+    unknown = sorted(str(k) for k in raw if k not in allowed)
+    if unknown:
+        raise ValueError(f"{ref}: unknown key(s) {unknown}; allowed: {sorted(allowed)}")
+
+
+def _check_placement(ref: str, raw: Mapping[str, Any], allowed: frozenset[str]) -> None:
+    """Check a geometry or pose mapping; development places everything relatively."""
+    _refuse_unknown_keys(ref, raw, allowed)
+    if raw.get("value_tag", "relative") != "relative":
+        raise ValueError(f"{ref}: value_tag must be 'relative'; got {raw['value_tag']!r}")
+
+
+def _field_names(cls: type) -> frozenset[str]:
+    return frozenset(f.name for f in fields(cls))
+
+
+def _finite(ref: str, value: Any) -> float:
+    """A finite real number (not bool/str) as a plain float."""
+    if not is_finite_real_scalar(value):
+        raise ValueError(f"{ref} must be a finite number; got {value!r}")
+    return float(value)
 
 
 def _unit_float(rule_ref: str, name: str, value: Any, lo: float, hi: float,
@@ -172,6 +241,7 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
         ref = f"area_connection_rules[{k}]"
         if not isinstance(rule, Mapping) or rule.get("kind") not in AREA_CONNECTION_RULE_KINDS:
             raise ValueError(f"{ref}: kind must be one of {AREA_CONNECTION_RULE_KINDS}")
+        _refuse_unknown_keys(ref, rule, _AREA_RULE_KEYS)
         missing = [key for key in _EXPONENTIAL_DISTANCE_KEYS if key not in rule]
         if missing:
             raise ValueError(f"{ref}: missing {missing}")
@@ -190,6 +260,8 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
         p_min = _unit_float(ref, "p_min", rule.get("p_min", 0.0), 0.0, 1.0)
         w_mech = _positive_gain(ref, rule.get("w_mech", 1.0))
         src = dict(rule["source"])
+        for role, end in [("source", src), *(("targets", t) for t in rule["targets"])]:
+            _refuse_unknown_keys(f"{ref}.{role}", end, _AREA_RULE_END_KEYS)
         for a in positions:
             for b in positions:
                 if a == b:
@@ -244,6 +316,7 @@ def genome_rules_hash(genome: PseudoGenome) -> str:
         payload["area_connection_rules"] = [dict(r) for r in genome.area_connection_rules]
     if genome.mechanism_tau_ms:  # absent key keeps tau-free genomes' hashes stable
         payload["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
+    payload.update(_declared_emitter_fields(genome))
     blob = json.dumps(_canonical(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
 
@@ -254,6 +327,24 @@ def phenotype_sha256(tensor: NeuronalTensor) -> str:
     payload.pop("provenance", None)
     blob = json.dumps(_canonical(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
+
+
+def _declared_emitter_fields(genome: PseudoGenome) -> dict[str, Any]:
+    """Emitter-side genome fields, present only when declared (stable hashes)."""
+    out: dict[str, Any] = {}
+    if genome.mechanism_reversal_mV:
+        out["mechanism_reversal_mV"] = {
+            str(k): float(v) for k, v in genome.mechanism_reversal_mV.items()}
+    if genome.emitter is not None:
+        out["emitter"] = genome.emitter
+    if genome.emitter_params:
+        out["emitter_params"] = {str(k): dict(v) for k, v in genome.emitter_params.items()}
+    return out
+
+
+def _declared_rule_fields(rule: ConnectionRuleGenome) -> dict[str, Any]:
+    """Optional rule fields, present only when declared (stable hashes)."""
+    return {k: getattr(rule, k) for k in _RULE_OPTIONAL_KEYS if getattr(rule, k) is not None}
 
 
 def _area_to_dict(area: AreaGenome) -> dict[str, Any]:
@@ -271,6 +362,8 @@ def _area_to_dict(area: AreaGenome) -> dict[str, Any]:
                 },
                 "geometry": dict(layer.geometry),
                 "relative_sizes": dict(layer.relative_sizes),
+                **({"drive": {k: float(v) for k, v in layer.drive.items()}}
+                   if layer.drive else {}),
             }
             for layer in area.layers
         ],
@@ -281,6 +374,7 @@ def _area_to_dict(area: AreaGenome) -> dict[str, Any]:
                 "target_layer": c.target_layer,
                 "target_neuron_type": c.target_neuron_type,
                 "mechanism": c.mechanism,
+                **_declared_rule_fields(c),
             }
             for c in area.inter_connections
         ],
@@ -288,6 +382,7 @@ def _area_to_dict(area: AreaGenome) -> dict[str, Any]:
 
 
 def _parse_layer(raw: Mapping[str, Any]) -> LayerGenome:
+    _refuse_unknown_keys(f"layer {raw.get('name')!r}", raw, _field_names(LayerGenome))
     return LayerGenome(
         name=str(raw["name"]),
         n_neurons=int(raw["n_neurons"]),
@@ -298,14 +393,15 @@ def _parse_layer(raw: Mapping[str, Any]) -> LayerGenome:
         },
         geometry=_canonical_geometry(dict(raw.get("geometry", {}))),
         relative_sizes=dict(raw.get("relative_sizes", {})),
+        drive=dict(raw.get("drive", {})),
     )
 
 
 def _canonical_geometry(geometry: Mapping[str, Any]) -> dict[str, Any]:
-    """Normalize geometry range values (``x_range``/``y_range``/``z_range``)
+    """Normalize geometry range values (``x_range``/``y_range``)
     to tuples so a load(save(G)) roundtrip is semantically equal to G."""
     out = dict(geometry)
-    for key in ("x_range", "y_range", "z_range"):
+    for key in ("x_range", "y_range"):
         if key in out and not isinstance(out[key], tuple):
             out[key] = tuple(float(x) for x in out[key])
     return out
@@ -320,12 +416,14 @@ def _canonical_pose(pose: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _parse_rule(raw: Mapping[str, Any]) -> ConnectionRuleGenome:
+    _refuse_unknown_keys("connection rule", raw, _field_names(ConnectionRuleGenome))
     return ConnectionRuleGenome(
         source_layer=str(raw["source_layer"]),
         source_neuron_type=str(raw["source_neuron_type"]),
         target_layer=str(raw["target_layer"]),
         target_neuron_type=str(raw["target_neuron_type"]),
         mechanism=str(raw["mechanism"]),
+        **{k: raw.get(k) for k in _RULE_OPTIONAL_KEYS},
     )
 
 
@@ -334,7 +432,11 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
 
     Unknown schema versions are rejected explicitly (no silent
     interpretation as v1); a registered migration path is the only way to
-    consume a future schema.
+    consume a future schema. A key that no genome, area, layer or
+    within-area rule field consumes is refused here; keys inside ``geometry``,
+    ``pose`` and the between-area entries are checked by
+    :func:`validate_genome`, which ``develop`` runs. Top-level ``provenance``
+    and ``*_provenance`` notes are admitted and are not part of the genome.
     """
     declared = str(raw.get("schema_version", PSEUDOGENOME_SCHEMA_VERSION))
     if declared != PSEUDOGENOME_SCHEMA_VERSION:
@@ -343,8 +445,14 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
             f"this package only supports {PSEUDOGENOME_SCHEMA_VERSION!r}. "
             f"Register a migration path to load future schemas."
         )
+    _refuse_unknown_keys(
+        f"PseudoGenome {str(raw.get('name', ''))!r}",
+        [k for k in raw if k != "provenance" and not str(k).endswith("_provenance")],
+        _field_names(PseudoGenome))
     areas = []
     for area_raw in raw.get("areas", []):
+        _refuse_unknown_keys(
+            f"area {area_raw.get('name')!r}", area_raw, _field_names(AreaGenome))
         areas.append(
             AreaGenome(
                 name=str(area_raw["name"]),
@@ -383,6 +491,9 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
         development_parameters=dict(raw.get("development_parameters", {})),
         area_connection_rules=tuple(dict(r) for r in raw.get("area_connection_rules", [])),
         mechanism_tau_ms=mechanism_tau_ms,
+        mechanism_reversal_mV=dict(raw.get("mechanism_reversal_mV", {})),
+        emitter=raw.get("emitter"),
+        emitter_params={str(k): dict(v) for k, v in raw.get("emitter_params", {}).items()},
     )
 
 
@@ -441,6 +552,7 @@ def _area_to_dict_outer(genome: PseudoGenome) -> dict[str, Any]:
         out["area_connection_rules"] = [dict(r) for r in genome.area_connection_rules]
     if genome.mechanism_tau_ms:
         out["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
+    out.update(_declared_emitter_fields(genome))
     return out
 
 
@@ -460,6 +572,7 @@ def validate_genome(genome: PseudoGenome) -> None:
         if area.name in area_names:
             raise ValueError(f"duplicate area name {area.name!r}")
         area_names.add(area.name)
+        _check_placement(f"area {area.name!r} pose", area.pose, _POSE_KEYS)
         if not area.layers:
             raise ValueError(f"area {area.name!r} must declare at least one layer")
         layer_names: set[str] = set()
@@ -504,6 +617,14 @@ def validate_genome(genome: PseudoGenome) -> None:
                         f"layer {layer.name!r}: base fraction {ct!r}={base} lies outside "
                         f"its declared tolerance band {(tlo, thi)}"
                     )
+            _check_placement(f"layer {layer.name!r} geometry", layer.geometry, _GEOMETRY_KEYS)
+            for what, table in (("relative_sizes", layer.relative_sizes), ("drive", layer.drive)):
+                for ct in table:
+                    if ct not in layer.cell_type_fractions:
+                        raise ValueError(
+                            f"layer {layer.name!r}: {what} for undeclared cell type {ct!r}")
+            for ct, value in layer.drive.items():
+                _finite(f"layer {layer.name!r}: drive[{ct!r}]", value)
             frac_lower_sum = sum(
                 float(layer.fraction_tolerance.get(ct, (f, f))[0])
                 for ct, f in layer.cell_type_fractions.items()
@@ -537,6 +658,8 @@ def validate_genome(genome: PseudoGenome) -> None:
                         f"area {area.name!r}: connection rule references unknown "
                         f"{role} {getattr(rule, role)!r} in layer {lname!r}"
                     )
+            if rule.w_mech is not None:
+                _positive_gain(f"area {area.name!r} connection rule", rule.w_mech)
 
     for kind, tau in dict(genome.mechanism_tau_ms).items():
         try:
@@ -549,6 +672,24 @@ def validate_genome(genome: PseudoGenome) -> None:
             raise ValueError(
                 f"genome mechanism_tau_ms[{kind!r}] must be finite and > 0; got {tau!r}"
             )
+
+    for kind, reversal in genome.mechanism_reversal_mV.items():
+        _finite(f"genome mechanism_reversal_mV[{kind!r}]", reversal)
+        if kind not in genome.mechanism_tau_ms:
+            raise ValueError(
+                f"genome mechanism_reversal_mV names {kind!r}, which has no "
+                f"mechanism_tau_ms entry; declared: {sorted(genome.mechanism_tau_ms)}")
+
+    if genome.emitter is None and genome.emitter_params:
+        raise ValueError("genome declares emitter_params without an emitter")
+    if genome.emitter is not None:
+        check_emitter_params(genome.emitter, None)
+        declared_types = {
+            ct for a in genome.areas for layer in a.layers for ct in layer.cell_type_fractions}
+        for ct, emitter_params in genome.emitter_params.items():
+            if ct not in declared_types:
+                raise ValueError(f"genome emitter_params for undeclared cell type {ct!r}")
+            check_emitter_params(genome.emitter, emitter_params)
 
     # Derived entries are checked exactly like declared ones.
     for raw in [*genome.area_connections, *expand_area_connection_rules(genome)]:
@@ -593,6 +734,8 @@ def validate_genome(genome: PseudoGenome) -> None:
                     f"in layer {lname!r}"
                 )
         _positive_gain("area_connections entry", raw.get("w_mech", 1.0))
+    for i, raw in enumerate(genome.area_connections):
+        _refuse_unknown_keys(f"area_connections[{i}]", raw, _AREA_CONNECTION_KEYS)
 
 
 def declared_constraints(genome: PseudoGenome) -> dict[str, Any]:
@@ -799,7 +942,13 @@ def develop(
     Kinetics (P-023) come from the genome's ``mechanism_tau_ms`` table: each
     developed connection carries its mechanism's tau in
     ``StaticParams.dT_ms``. A connection whose mechanism has no table entry
-    is refused (``ValueError``) rather than defaulted.
+    is refused (``ValueError``) rather than defaulted. A declared
+    ``mechanism_reversal_mV`` entry goes to
+    ``StaticParams.reversal_potentials_mV`` beside it.
+
+    A declared ``emitter`` (with ``emitter_params``) and the layer ``drive``
+    become the matching ``NeuronType`` fields, so ``construct`` needs a
+    ``RuntimeConfiguration`` naming the same emitter.
     """
     validate_genome(genome)
     tau_table = {str(k): float(v) for k, v in dict(genome.mechanism_tau_ms).items()}
@@ -811,6 +960,15 @@ def develop(
                 "mechanism_tau_ms; time constants are required, never defaulted"
             )
         return tau_table[mechanism]
+
+    def _static_for(mechanism: str, ref: str) -> StaticParams:
+        reversal = genome.mechanism_reversal_mV
+        return StaticParams(
+            dT_ms=_tau_for(mechanism, ref),
+            reversal_potentials_mV=(
+                {mechanism: float(reversal[mechanism])} if mechanism in reversal else {}),
+        )
+
     params = dict(genome.development_parameters)
     if development_parameters is not None:
         params.update(development_parameters)
@@ -860,6 +1018,9 @@ def develop(
                     ct,
                     relative_size=layer.relative_sizes.get(ct),
                     fraction=count / total,
+                    emitter=genome.emitter,
+                    emitter_params=genome.emitter_params.get(ct),
+                    drive=layer.drive.get(ct),
                 )
                 for ct, count in counts.items()
             ]
@@ -887,14 +1048,17 @@ def develop(
                 target_layer=c.target_layer,
                 target_neuron_type=c.target_neuron_type,
                 mechanism=c.mechanism,
-                static=StaticParams(
-                    dT_ms=_tau_for(
-                        c.mechanism,
-                        f"area {area.name!r} inter_connection "
-                        f"{c.source_layer}.{c.source_neuron_type}->"
-                        f"{c.target_layer}.{c.target_neuron_type}",
-                    )
+                static=_static_for(
+                    c.mechanism,
+                    f"area {area.name!r} inter_connection "
+                    f"{c.source_layer}.{c.source_neuron_type}->"
+                    f"{c.target_layer}.{c.target_neuron_type}",
                 ),
+                plastic=PlasticParams(w_mech=1.0 if c.w_mech is None else c.w_mech),
+                delay_ms=c.delay_ms,
+                probability=c.probability,
+                sampling=c.sampling,
+                in_degree=c.in_degree,
             )
             for c in area.inter_connections
         ]
@@ -927,7 +1091,7 @@ def develop(
                 target_layer=str(raw["target_layer"]),
                 target_neuron_type=str(raw["target_neuron_type"]),
                 mechanism=mechanism,
-                static=StaticParams(dT_ms=_tau_for(mechanism, f"area_connections[{i}]")),
+                static=_static_for(mechanism, f"area_connections[{i}]"),
                 delay_ms=raw.get("delay_ms"),
                 probability=raw.get("probability"),
                 sampling=raw.get("sampling"),

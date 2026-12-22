@@ -12,7 +12,6 @@ import math
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 
 from jaxfne._exp_integrators import _surrogate_sigmoid_width_mV
 from jaxfne.analysis.fisher_design import fisher_report

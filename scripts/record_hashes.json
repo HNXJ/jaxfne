@@ -1,6 +1,6 @@
 {
   "counts": {
-    "archive": 26,
+    "archive": 28,
     "benchmark": 1,
     "dated": 58,
     "frozen": 28,
@@ -30,6 +30,8 @@
     "artifacts/archive/0.5.x/todo_055_sections_2026-10-13.md": "d8ca6a63b2cf679480f3973379f7320c992ba316ca61d6cc5b13f63abc30eec0",
     "artifacts/archive/0.5.x/todo_stack_2026-09-27.md": "00ab29791683afd288ba75175ee21792e5a66d57d4669744dc11b32218dc88da",
     "artifacts/archive/roadmap/ROADMAP_0422_0424.md": "877da4037e438463082458748b7e1902d650ad8d4c9f3cef9d1763b1eb4c54d4",
+    "artifacts/archive/roadmap/w16_scientific_developmental_definition.md": "6c10adffa4aafcba5469d53dd483e4ce756812f4ddbe288e5971356d3138dbbc",
+    "artifacts/archive/roadmap/w17_mechanism_semantics_surfaces.md": "5566974354720cfb382dbe50e785a9579129fad6324c37ad2a514f94020ecf33",
     "artifacts/archive/science/SCIENTIFIC_WORKBENCH_STATE.md": "422ad340329f1d59d3dbfb43220e21f01fe72983768e06acd9146b8121e4c2f4",
     "artifacts/archive/scripts/audit_semantic_negatives.py": "d26fa913f1270108bd4c0427e74e1ab6216d4d9d54eaf6ee2685d7215b0a6c93",
     "artifacts/archive/scripts/generate_mechanism_tutorials.py": "6827f507827bf816b1c5138f2369dffb7ff2b11a78da88aa73eade4ef354e77d",

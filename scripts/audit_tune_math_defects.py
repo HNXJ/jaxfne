@@ -7,7 +7,6 @@ Run BEFORE applying Block D.2 repairs to preserve exact red-first evidence.
 from __future__ import annotations
 
 import json
-import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -18,14 +17,16 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import jax
+import jax  # noqa: E402
 
 jax.config.update("jax_enable_x64", True)
-import jax.numpy as jnp
+import jax.numpy as jnp  # noqa: E402
 
-import jaxfne as jtfne
-from jaxfne._model_evaluate import _evaluate_soft_rate_targets
-from jaxfne.optim.core import _run_agsdr_optimization_loop
+import jaxfne as jtfne  # noqa: E402
+from jaxfne._model_evaluate import _evaluate_soft_rate_targets  # noqa: E402
+from jaxfne.optim.core import _run_agsdr_optimization_loop  # noqa: E402
+
+assert "site-packages" not in jtfne.__file__, ("P-025: jaxfne resolved outside repo", jtfne.__file__)
 
 
 def audit_soft_rate() -> dict[str, Any]:

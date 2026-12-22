@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
 
 import jaxfne as jtfne
 from jaxfne._model import Model

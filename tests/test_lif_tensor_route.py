@@ -638,6 +638,18 @@ def test_lif_event_scan_tensor_route_matches_edge_kernel():
     assert bool(np.isnan(np.asarray(signals.V_m)).all())
 
 
+@pytest.mark.parametrize("key,value", [("delay_ms", 1.0), ("probability", 0.1)])
+def test_lif_event_scan_connection_refuses_edge_keys(key, value):
+    """The scan compiles no edges, so a declared edge key is refused, not dropped."""
+    _, tensor, _ = _tiny_scan_case()
+    conn = next(c for a in tensor.areas for c in a.inter_connections
+                if (c.local_inhibition or {}).get("resolution") == "event_scan")
+    _lif_model(tensor)  # builds without the key
+    object.__setattr__(conn, key, value)
+    with pytest.raises(ValueError, match=f"scan connection {key}="):
+        _lif_model(tensor)
+
+
 def test_lif_event_scan_refuses_unmapped_inputs_by_name():
     """The mapped scan case refuses schedule/poisson/absent/HDP channels."""
     drive, tensor, n_steps = _tiny_scan_case()

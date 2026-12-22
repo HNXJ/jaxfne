@@ -3639,7 +3639,7 @@ def poisson_bg_conductance_step(
       variance correction ``sqrt(k * psi) * xi`` where
       ``psi = (1 - exp(-2*x)) / (2*x) - phi^2`` (Taylor-guarded for ``|x| < 1e-2``),
       restoring exact Campbell variance across every ``dt_ms / tau_ms > 0`` while
-      preserving exact mean and exact lag-``h`` autocorrelation ``exp(-h * x)``.
+      preserving exact mean and exact lag-``h`` autocorrelation ``exp(-h * dt_ms / tau_ms)``.
     Pure JAX and JIT-safe.
     """
     g0 = jnp.asarray(g_prev)

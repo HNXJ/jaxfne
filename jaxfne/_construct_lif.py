@@ -194,6 +194,7 @@ def _lif_bridge_alias_tensor(
         "footprint", "weight_sharing", "max_in_degree", "in_degree", "sampling",
         "spatial_sigma", "spatial_radius", "delay_ms", "delay_std_ms",
         "conduction_velocity_m_per_s", "target_compartment", "allow_self",
+        "probability",
     )
 
     def _is_scan_connection(conn: "Any") -> bool:
