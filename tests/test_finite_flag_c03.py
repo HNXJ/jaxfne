@@ -146,6 +146,20 @@ def test_fixed_value_is_judged_whatever_its_type(call, good, bad, match, form, i
         run(bad)
 
 
+def test_traced_value_passes_the_fixed_value_checks():
+    """A tracer, or a list that holds one, has no value to judge, so a bad one passes instead of raising."""
+    cases = (
+        lambda x: _source(jnp.full((2, 2), x)).data.sum(),
+        lambda x: _source([[1.0, x], [1.0, 1.0]]).data.sum(),
+        lambda x: (_pk(rate_matrix_per_s=[[x]], volumes_L=[x]), x)[1],
+        lambda x: _cable([0.01, x]).sum(),
+    )
+    for fn in cases:
+        assert np.isnan(float(jax.jit(fn)(jnp.nan)))
+        assert np.isfinite(float(jax.jit(fn)(0.02)))
+    assert float(jax.grad(cases[1])(3.0)) == 1.0
+
+
 def _pk(**change):
     from jaxfne.multiscale.pkpd import CompartmentPKParams, validate_pk_params
 
