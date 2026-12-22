@@ -357,5 +357,19 @@ def test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased():
     assert abs(cf.mean()) > 3 * se, "mean change not distinguishable from zero"
 
 
+def test_shipped_genome_round_trip_and_size():
+    """Genome v2 (a few hundred bytes of numbers) compiles to >= 1e9 synapses, >= 5e8 plastic (no run)."""
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "artifacts/etudes/jdna/fractal/genome_v2.json"
+    g = FractalGenome.load(path)
+    assert FractalGenome.from_json(g.to_json()) == g
+    net = fj.compile_genome(g)
+    assert net.n_cells == 1_024_000
+    assert net.n_synapses >= 10**9
+    assert sum(r.total for r in net.rules if r.plastic) >= 5 * 10**8
+    assert len(g.to_json().encode()) < 4000
+
+
 def r_scale(sim, rid):
     return next(r.byte_scale for r in sim.net.rules if r.rid == rid)

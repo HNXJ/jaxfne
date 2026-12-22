@@ -10,6 +10,7 @@ is rewritten after every chunk, so an interrupted run leaves its last complete c
 from __future__ import annotations
 
 import argparse
+import hashlib
 import dataclasses
 import json
 import os
@@ -21,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 import jax
+import jax.numpy as jnp
 
 from jaxfne.experimental_hpc import fractal_jdna as fj
 
@@ -33,6 +35,19 @@ def _git_sha() -> str:
         ).stdout.strip()
     except Exception:  # not a git checkout
         return "unknown"
+
+
+def _wstats(state) -> dict:
+    """Mean byte and the fractions at the two bounds, per plastic rule (byte weights only)."""
+    out = {}
+    for rid, W in state["W"].items():
+        if W.dtype != jnp.uint8:
+            continue
+        out[str(rid)] = {
+            "mean_byte": float(jnp.mean(W.astype(jnp.float32))),
+            "frac_at_0": float(jnp.mean(W == 0)), "frac_at_255": float(jnp.mean(W == 255)),
+        }
+    return out
 
 
 def _mem() -> dict:
@@ -122,6 +137,7 @@ def main(argv=None) -> int:
     )
     receipt["build_s"] = time.perf_counter() - t0
     receipt["memory_after_build"] = _mem()
+    receipt["weights_initial"] = _wstats(state)
     write()
 
     chunk_steps = max(1, int(round(args.chunk_ms / genome.dt_ms)))
@@ -199,6 +215,9 @@ def main(argv=None) -> int:
             write()
             return 2
     receipt["memory_peak"] = _mem()
+    receipt["weights_final"] = _wstats(state)
+    receipt["cell_counts_sha256"] = hashlib.sha256(
+        np.asarray(state["cell_counts"]).tobytes()).hexdigest()
     write()
     return 0
 
