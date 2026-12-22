@@ -194,3 +194,168 @@ def test_c7_growth_keeps_every_synapse():
     # negative control: another wiring seed does not contain the smaller network
     other = _edge_map(dataclasses.replace(small, seed=6, d=2))
     assert sum(other.get(k) == v for k, v in m1.items()) < 0.1 * len(m1)
+
+
+def _x64():
+    """x64 comes from the ``x64`` marker (conftest); the context is a no-op placeholder."""
+    import contextlib
+
+    return contextlib.nullcontext()
+
+
+# ---------------------------------------------------------------- criteria 4 and 5 helpers
+def sim_genome(seed=11, **kw):
+    """2000 cells (two modules of 800 E + 200 PV), two delays (levels 0 and 1), E->E plastic."""
+    g = small_genome(seed=seed, b=2, d=1, nE=800, nI=200, k0=50, rho=0.5, **kw)
+    return dataclasses.replace(
+        g,
+        a_plus=0.01,
+        a_minus=0.0105,
+        module=(
+            CellType("E", "E", 800, True, i_ext_pA=400.0, i_jitter=0.25),
+            CellType("PV", "PV", 200, False, i_ext_pA=200.0, i_jitter=0.25),
+        ),
+        conns=(
+            Conn("E", "E", 50, 0.6, plastic=True, w_max_nS=1.8),
+            Conn("E", "PV", 50, 0.6),
+            Conn("PV", "E", 50, 1.0),
+            Conn("PV", "PV", 50, 1.0),
+        ),
+    )
+
+
+def reference_run(g, sim, n_steps, plastic):
+    """Float64 NumPy edge-list simulation: ``adex_step`` for the cells, the definition of the module
+    docstring (stage C comment block) for delivery, traces and plasticity."""
+    import jax
+
+    from jaxfne.emitters_adex import adex_step
+
+    net = sim.net
+    ed = fj.enumerate_edges(g)
+    pre, post, rec, dly = ed["pre"], ed["post"], ed["receptor"], ed["delay_steps"]
+    W = ed["weight_units"].astype(np.float64)
+    wmax = np.zeros(W.shape)
+    is_pl = np.zeros(W.shape, bool)
+    for r in net.rules:
+        if r.plastic:
+            sel = ed["rule"] == r.rid
+            is_pl[sel] = True
+            wmax[sel] = r.w_max_units
+    N, L = net.n_cells, net.ring_len
+    params = sim.adex_params()
+    stepf = jax.jit(lambda V, w, ref, cur: adex_step((V, w, ref), cur, params, g.dt_ms, "default"))
+    decay = np.exp(-g.dt_ms / np.asarray(g.receptor_tau_ms))
+    rev = np.asarray(g.receptor_reversal_mV)
+    dtr = np.exp(-g.dt_ms / g.tau_trace_ms)
+    scale = 2.0 ** -g.frac_bits
+    ring = np.zeros((L, N, 2))
+    gc = np.zeros((N, 2))
+    V, w, ref = np.asarray(params.EL_mV), np.zeros(N), np.zeros(N, np.int32)
+    x = np.zeros(N)
+    spikes = np.zeros((n_steps, N), bool)
+    Vrec = np.zeros((n_steps, N))
+    for t in range(n_steps):
+        gc = gc * decay[None, :] + ring[t % L] * scale
+        ring[t % L] = 0.0
+        cur = np.sum(gc * (rev[None, :] - V[:, None]), axis=1) + sim.i_ext
+        (V, w, ref), spk = stepf(V, w, ref, cur)
+        V, w, ref, spk = np.asarray(V), np.asarray(w), np.asarray(ref), np.asarray(spk)
+        spikes[t], Vrec[t] = spk, V
+        e = np.nonzero(spk[pre])[0]
+        np.add.at(ring, ((t + dly[e]) % L, post[e], rec[e]), np.rint(W[e]))
+        xd = x * dtr
+        if plastic:
+            e = np.nonzero(spk[pre] & is_pl)[0]  # depression
+            W[e] = np.clip(W[e] - g.a_minus * wmax[e] * xd[post[e]], 0.0, wmax[e])
+            e = np.nonzero(spk[post] & is_pl)[0]  # potentiation
+            W[e] = np.clip(W[e] + g.a_plus * wmax[e] * xd[pre[e]], 0.0, wmax[e])
+        x = xd + spk
+    return spikes, Vrec, W, ed
+
+
+# ---------------------------------------------------------------- criterion 4
+@pytest.mark.x64
+def test_c4_same_simulation_as_simulate_adex():
+    from jaxfne.emitters_adex import simulate_adex
+
+    n_steps = 2000  # 200 ms at dt 0.1 ms
+
+    def run(g):
+        with _x64():
+            sim = fj.FractalSim(
+                g, fj.SimConfig(dtype="float64", record_spikes=True, record_v=True, block=64,
+                                max_spikes=2000)
+            )
+            _, out = sim.run(sim.init(), n_steps)
+            ed = fj.enumerate_edges(g)
+            ref = simulate_adex(
+                sim.adex_params(), n_steps=n_steps, dt_ms=g.dt_ms,
+                edge_pre=ed["pre"], edge_post=ed["post"], edge_weight_nS=ed["weight_nS"],
+                edge_receptor=ed["receptor"], edge_delay_steps=ed["delay_steps"],
+                receptor_reversal_mV=g.receptor_reversal_mV, receptor_tau_ms=g.receptor_tau_ms,
+                decay="exp", I_ext_pA=sim.i_ext, record_v=True,
+            )
+            return (
+                {k: np.asarray(v) for k, v in out.items()},
+                np.asarray(ref["spikes"]), np.asarray(ref["V_mV"]), ed,
+            )
+
+    g = sim_genome(seed=11)
+    out, rs, rv, ed = run(g)
+    assert len(set(ed["delay_steps"])) >= 2 and set(ed["receptor"]) == {0, 1}
+    assert out["spikes"].sum() > 2000, "network silent: the test would prove nothing"
+    assert out["overflow_spikes"].sum() == 0 and out["overflow_range"].sum() == 0
+    assert np.array_equal(out["spikes"], rs), "spikes differ from simulate_adex"
+    assert np.abs(out["V"] - rv).max() < 1e-3
+    # negative control: another wiring seed gives other spikes
+    out2, _, _, _ = run(dataclasses.replace(g, seed=12))
+    assert not np.array_equal(out2["spikes"], rs)
+
+
+# ---------------------------------------------------------------- criterion 5
+@pytest.mark.x64
+def test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased():
+    n_steps = 2000
+    g = sim_genome(seed=13)
+    with _x64():
+        sim = fj.FractalSim(
+            g, fj.SimConfig(dtype="float64", plasticity="float", record_spikes=True, block=64,
+                            max_spikes=2000)
+        )
+        st, out = sim.run(sim.init(), n_steps)
+        rs, _, Wref, ed = reference_run(g, sim, n_steps, plastic=True)
+        assert np.array_equal(np.asarray(out["spikes"]), rs), "spikes differ from the reference"
+        W0 = ed["weight_units"].astype(np.float64)
+        for r in sim.net.rules:
+            if not r.plastic:
+                continue
+            sel = ed["rule"] == r.rid
+            Wsim = np.asarray(st["W"][r.rid], dtype=np.float64)[ed["synapse"][sel]]
+            assert np.allclose(Wsim, Wref[sel], rtol=1e-5, atol=1e-9)
+            moved = np.abs(Wref[sel] - W0[sel]).max()
+            assert moved > 0.01 * r.w_max_units, "weights barely moved: the test would prove nothing"
+        # negative control: with plasticity off the reference weights stay at their initial values
+        _, _, Woff, _ = reference_run(g, sim, 300, plastic=False)
+        assert np.array_equal(Woff, W0)
+    # bytes with stochastic rounding: the mean weight change agrees with the float run
+    changes = {}
+    for mode in ("float", "byte"):
+        s = fj.FractalSim(g, fj.SimConfig(dtype="float32", plasticity=mode, block=64, max_spikes=2000))
+        s0 = s.init()
+        w0 = {k: np.asarray(v, np.float64) * (r_scale(s, k) if mode == "byte" else 1.0)
+              for k, v in s0["W"].items()}
+        s1, _ = s.run(s0, n_steps)
+        d = []
+        for k, v in s1["W"].items():
+            wn = np.asarray(v, np.float64) * (r_scale(s, k) if mode == "byte" else 1.0)
+            d.append((wn - w0[k]) / next(r.w_max_units for r in s.net.rules if r.rid == k))
+        changes[mode] = np.concatenate(d)
+    cf, cb = changes["float"], changes["byte"]
+    se = np.sqrt(cf.var() / cf.size + cb.var() / cb.size)
+    assert abs(cf.mean() - cb.mean()) < 3 * se, (cf.mean(), cb.mean(), se)
+    assert abs(cf.mean()) > 3 * se, "mean change not distinguishable from zero"
+
+
+def r_scale(sim, rid):
+    return next(r.byte_scale for r in sim.net.rules if r.rid == rid)

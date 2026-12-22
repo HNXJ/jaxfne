@@ -469,3 +469,319 @@ def enumerate_edges(genome: FractalGenome) -> dict[str, np.ndarray]:
     out = {k: (np.concatenate(v) if v else np.zeros(0, np.int64)) for k, v in cols.items()}
     out["weight_nS"] = out["weight_units"].astype(np.float64) * 2.0 ** -genome.frac_bits
     return out
+
+
+# ----------------------------------------------------------------------------------------------
+# Simulation (stages B and C)
+# ----------------------------------------------------------------------------------------------
+# One step, in the order of ``simulate_adex`` (``jaxfne/emitters_adex.py``, ``_body_impl``):
+#   1. arrivals: the ring slot of step ``t`` holds int32 fixed-point conductance (units of
+#      2**-frac_bits nS) summed from spikes ``delay`` steps old; it is read and cleared;
+#   2. ``g = g * decay + arrivals * 2**-frac_bits`` (decay = exp(-dt / tau), per receptor);
+#   3. ``I = sum_r g[:, r] (E_r - V) + I_ext``; 4. ``adex_step``;
+#   5. spikes are delivered: each spiking cell regenerates its outgoing synapses and adds its
+#      weight into the slot of step ``t + delay`` (integer sums are order independent);
+#   6. plasticity (stage C), then the traces are updated.
+# Plasticity per step ``t`` (``plasticity`` = "float" or "byte"), with the trace ``xd = x * exp(-dt /
+# tau_trace)`` holding spikes up to step ``t - 1`` (the spikes of step ``t`` are not in it):
+#   a. deliveries of step ``t`` use the weights as they stood after step ``t - 1``;
+#   b. depression: each spiking presynaptic cell lowers its outgoing plastic weights by
+#      ``a_minus * w_max * xd[post]``; then potentiation: each spiking postsynaptic cell raises its
+#      incoming plastic weights by ``a_plus * w_max * xd[pre]`` (found with ``incoming``); every
+#      change is clipped to ``[0, w_max]``; a synapse whose two cells both spike at ``t`` gets both,
+#      depression first;
+#   c. ``x = xd + spikes``. Axonal delays do not enter plasticity (spike times are emission times).
+# Bytes (``w_max = 255 * byte_scale`` units) change by ``floor(delta_byte + u)`` with ``u`` uniform in
+# [0, 1) from a hash of (synapse, step, direction): stochastic rounding, unbiased, deterministic.
+@dataclass(frozen=True)
+class SimConfig:
+    dtype: str = "float32"
+    plasticity: str = "off"  # "off" | "float" | "byte"
+    block: int = 128  # spiking cells handled per loop iteration
+    max_spikes: int = 4096  # per source type and step; more is reported, never dropped silently
+    record_spikes: bool = False
+    record_v: bool = False
+    seed: int = 0
+
+
+def _cell_hash_uniform(n: int, seed: int, salt: int) -> np.ndarray:
+    ids = np.arange(n, dtype=np.uint32)
+    with np.errstate(over="ignore"):
+        h = _mix(np, ids ^ _mix(np, np.asarray([(seed * 0x9E3779B1 + salt) % _U32], np.uint32)))
+    return h.astype(np.float64) * 2.0**-32
+
+
+class FractalSim:
+    """Compiled network plus a jitted chunk runner. ``init()`` -> state; ``run(state, n)`` -> (state, out)."""
+
+    def __init__(self, genome: FractalGenome, config: SimConfig = SimConfig()):
+        import jax  # local: the wiring functions above need only jax.numpy
+
+        from ..emitters_adex import make_adex_params
+
+        self.jax = jax
+        self.genome = genome
+        self.cfg = config
+        if config.plasticity not in ("off", "float", "byte"):
+            raise ValueError(f"plasticity must be 'off', 'float' or 'byte'; got {config.plasticity!r}")
+        net = self.net = compile_genome(genome)
+        self.dtype = jnp.dtype(config.dtype)
+        self.N, self.R = net.n_cells, 2
+        self.L = net.ring_len
+        if self.L * self.N * self.R >= 2**31:
+            raise ValueError("ring length * cells * receptors must be < 2**31 (int32 index)")
+        # bound on one cell's arrival per step: all its inputs at once, at the largest weight
+        k_in = np.zeros((len(genome.module), 2))
+        for r in net.rules:
+            wmax = r.w_max_units if r.plastic else r.w_lo + r.w_span
+            k_in[r.dst, r.receptor] += r.k_in * wmax
+        self.arrival_bound = float(k_in.max())
+        if self.arrival_bound >= 2**31:
+            raise ValueError(
+                f"all inputs of a cell arriving at once could reach {self.arrival_bound:.3g} units "
+                ">= 2**31; lower frac_bits or the weights"
+            )
+        names = [c.name for c in genome.module]
+        base = make_adex_params([c.adex for c in genome.module])
+        tidx = np.tile(np.repeat(np.arange(len(names)), net.type_count), net.n_modules)
+        self.type_index = tidx.astype(np.int32)
+        cols = {}
+        for f in base._fields:
+            if f == "labels":
+                continue
+            cols[f] = jnp.asarray(np.asarray(getattr(base, f))[tidx], self.dtype)
+        self._param_cols = cols
+        self._base_labels = base.labels
+        i_t = np.array([c.i_ext_pA for c in genome.module])
+        i_j = np.array([c.i_jitter for c in genome.module])
+        u = _cell_hash_uniform(self.N, genome.seed, 0x1EA7)
+        self.i_ext = i_t[tidx] * (1.0 + i_j[tidx] * (2.0 * u - 1.0))
+        self._run = jax.jit(self._chunk, static_argnums=(1,), donate_argnums=(0,))
+
+    # ---- state ----
+    def adex_params(self, state=None):
+        from ..emitters_adex import AdExParams
+
+        cols = self._param_cols if state is None else state["params"]
+        return AdExParams(labels=self._base_labels, **cols)
+
+    def initial_weights(self, rid: int):
+        """Initial plastic weights of one rule as an array ``[total]`` (uint8; float32 if mode float)."""
+        jax = self.jax
+        rule = next(r for r in self.net.rules if r.rid == rid)
+        chunk = 1 << 24
+        out = jnp.zeros((rule.total,), jnp.uint8)
+
+        @jax.jit
+        def fill(out, start):
+            idx = start + jnp.arange(chunk, dtype=jnp.uint32)
+            ok = idx < rule.total
+            w = initial_weight_units(rule, jnp.where(ok, idx, 0), jnp) // rule.byte_scale
+            cur = jnp.where(ok, w.astype(jnp.uint8), 0)
+            return jax.lax.dynamic_update_slice(out, cur, (start.astype(jnp.int32),))
+
+        padded = jnp.zeros((rule.total + chunk,), jnp.uint8)
+        for s in range(0, rule.total, chunk):
+            padded = fill(padded, jnp.uint32(s))
+        out = padded[: rule.total]
+        if self.cfg.plasticity == "float":
+            out = out.astype(jnp.float32 if self.dtype == jnp.float32 else self.dtype) * rule.byte_scale
+        return out
+
+    def init(self):
+        params = self.adex_params()
+        W = {}
+        if self.cfg.plasticity != "off":
+            for r in self.net.rules:
+                if r.plastic:
+                    w = self.initial_weights(r.rid)
+                    if self.cfg.plasticity == "float" and self.dtype == jnp.float64:
+                        w = w.astype(jnp.float64)
+                    W[r.rid] = w
+        n_types = len(self.net.type_count)
+        return {
+            "V": jnp.array(params.EL_mV, self.dtype, copy=True),  # not the buffer of params (donation)
+            "w": jnp.zeros((self.N,), self.dtype),
+            "ref": jnp.zeros((self.N,), jnp.int32),
+            "g": jnp.zeros((self.N, self.R), self.dtype),
+            "ring": jnp.zeros((self.L * self.N * self.R,), jnp.int32),
+            "x": jnp.zeros((self.N,), self.dtype),
+            "t": jnp.int32(0),
+            "W": W,
+            "params": {k: jnp.array(v, copy=True) for k, v in self._param_cols.items()},
+            "i_ext": jnp.asarray(self.i_ext, self.dtype),
+            "mod_counts": jnp.zeros((self.net.n_modules, n_types), jnp.int32),
+        }
+
+    def run(self, state, n_steps: int):
+        """Run ``n_steps``; the input state is donated. Returns ``(state, out)``.
+
+        ``out``: ``n_spikes`` ``[n_steps, n_types]``, ``events`` ``[n_steps]`` (synapse deliveries),
+        ``overflow_spikes`` ``[n_steps]`` (spikes beyond ``max_spikes``: not delivered), ``overflow_range``
+        ``[n_steps]`` (negative fixed-point sums), plus ``spikes``/``V`` if recorded.
+        """
+        return self._run(state, int(n_steps))
+
+    # ---- one chunk ----
+    def _chunk(self, state, n_steps):
+        jax = self.jax
+        state, out = jax.lax.scan(lambda c, _: self._step(c), state, None, length=n_steps)
+        return state, out
+
+    def _weight_units(self, rule: Rule, syn, W, mode):
+        if rule.plastic and mode != "off":
+            cur = W[rule.rid][syn.astype(jnp.int32)]
+            if mode == "byte":
+                return cur.astype(jnp.int32) * rule.byte_scale
+            return jnp.rint(cur).astype(jnp.int32)
+        return initial_weight_units(rule, syn, jnp).astype(jnp.int32)
+
+    def _step(self, st):
+        jax = self.jax
+        from ..emitters_adex import adex_step
+
+        g_ = self.genome
+        cfg, net, N, R, L = self.cfg, self.net, self.N, self.R, self.L
+        dt = self.dtype
+        mode = cfg.plasticity
+        NR = N * R
+        t = st["t"]
+        params = self.adex_params(st)
+        tau = np.asarray(g_.receptor_tau_ms, np.float64)
+        decay = jnp.asarray(np.exp(-g_.dt_ms / tau), dt)
+        rev = jnp.asarray(np.asarray(g_.receptor_reversal_mV, np.float64), dt)
+        scale = 2.0**-g_.frac_bits
+        # 1-2 arrivals
+        base = (t % L) * NR
+        arr = jax.lax.dynamic_slice(st["ring"], (base,), (NR,))
+        ovf_range = jnp.any(arr < 0).astype(jnp.int32)
+        ring = jax.lax.dynamic_update_slice(st["ring"], jnp.zeros((NR,), jnp.int32), (base,))
+        gcond = st["g"] * decay[None, :] + (arr.astype(dt) * scale).reshape(N, R)
+        # 3-4 current and cells
+        V0 = st["V"]
+        I_tot = jnp.sum(gcond * (rev[None, :] - V0[:, None]), axis=1) + st["i_ext"]
+        (V, w, ref), spk = adex_step((V0, st["w"], st["ref"]), I_tot, params, g_.dt_ms, "default")
+        # 5 delivery (and depression)
+        B = cfg.block
+        cap = -(-cfg.max_spikes // B) * B
+        n_types = len(net.type_count)
+        loc = jnp.asarray(self.type_index)
+        W = dict(st["W"])
+        xd = st["x"] * jnp.asarray(np.exp(-g_.dt_ms / g_.tau_trace_ms), dt)
+        events = jnp.int32(0)
+        ovf_spk = jnp.int32(0)
+        n_spk = []
+        pending_ltp = []
+        for s in range(n_types):
+            mask = spk & (loc == s)
+            n = jnp.sum(mask).astype(jnp.int32)
+            n_spk.append(n)
+            n_eff = jnp.minimum(n, cap)
+            ovf_spk = ovf_spk + (n - n_eff)
+            ids = jnp.nonzero(mask, size=cap, fill_value=0)[0].astype(jnp.uint32)
+            nb = (n_eff + B - 1) // B
+            rules_s = [r for r in net.rules if r.src == s]
+            if rules_s:
+                ring, W, ev = self._pass1(rules_s, ids, n_eff, nb, ring, W, xd, t, mode)
+                events = events + ev
+            pending_ltp.append((s, ids, n_eff, nb))
+        # potentiation after every delivery and depression
+        if mode != "off":
+            for s, ids, n_eff, nb in pending_ltp:
+                rules_d = [r for r in net.rules if r.dst == s and r.plastic]
+                if rules_d:
+                    W = self._pass2(rules_d, ids, n_eff, nb, W, xd, t, mode)
+        x = xd + spk.astype(dt)
+        counts = jnp.stack(
+            [
+                spk.reshape(net.n_modules, net.n_mod)[:, o : o + c].sum(axis=1, dtype=jnp.int32)
+                for o, c in zip(net.type_off, net.type_count)
+            ],
+            axis=1,
+        )
+        new = {
+            "V": V, "w": w, "ref": ref, "g": gcond, "ring": ring, "x": x, "t": t + 1, "W": W,
+            "params": st["params"], "i_ext": st["i_ext"], "mod_counts": st["mod_counts"] + counts,
+        }
+        out = {
+            "n_spikes": jnp.stack(n_spk), "events": events, "overflow_spikes": ovf_spk,
+            "overflow_range": ovf_range,
+        }
+        if cfg.record_spikes:
+            out["spikes"] = spk
+        if cfg.record_v:
+            out["V"] = V
+        return new, out
+
+    def _block_ids(self, ids, n_eff, i):
+        B = self.cfg.block
+        blk = self.jax.lax.dynamic_slice(ids, (i * B,), (B,))
+        valid = (jnp.arange(B, dtype=jnp.int32) + i * B) < n_eff
+        return blk, valid
+
+    def _pass1(self, rules, ids, n_eff, nb, ring, W, xd, t, mode):
+        jax = self.jax
+        R, L, N = self.R, self.L, self.N
+        g_ = self.genome
+
+        def body(c):
+            i, ring, W, ev = c
+            blk, valid = self._block_ids(ids, n_eff, i)
+            W = dict(W)
+            for r in rules:
+                syn, partner, ok = outgoing(r, blk, jnp)
+                ok = ok & valid[:, None]
+                wu = self._weight_units(r, syn, W, mode)
+                slot = (t + r.delay) % L
+                flat = slot * (N * R) + partner.astype(jnp.int32) * R + r.receptor
+                ring = ring.at[flat.reshape(-1)].add(
+                    jnp.where(ok, wu, 0).reshape(-1), mode="drop"
+                )
+                ev = ev + jnp.sum(ok, dtype=jnp.int32)
+                if r.plastic and mode != "off":
+                    post_tr = xd[partner.astype(jnp.int32)]
+                    W[r.rid] = self._update(
+                        r, W[r.rid], syn, ok, -g_.a_minus, post_tr, t, 0, mode
+                    )
+            return i + 1, ring, W, ev
+
+        _, ring, W, ev = jax.lax.while_loop(
+            lambda c: c[0] < nb, body, (jnp.int32(0), ring, dict(W), jnp.int32(0))
+        )
+        return ring, W, ev
+
+    def _pass2(self, rules, ids, n_eff, nb, W, xd, t, mode):
+        jax = self.jax
+        g_ = self.genome
+
+        def body(c):
+            i, W = c
+            blk, valid = self._block_ids(ids, n_eff, i)
+            W = dict(W)
+            for r in rules:
+                syn, partner, ok = incoming(r, blk, jnp)
+                ok = ok & valid[:, None]
+                pre_tr = xd[partner.astype(jnp.int32)]
+                W[r.rid] = self._update(r, W[r.rid], syn, ok, g_.a_plus, pre_tr, t, 1, mode)
+            return i + 1, W
+
+        _, W = jax.lax.while_loop(lambda c: c[0] < nb, body, (jnp.int32(0), dict(W)))
+        return W
+
+    def _update(self, r, Wr, syn, ok, a, trace, t, direction, mode):
+        """Apply ``a * w_max * trace`` (signed ``a``) to the weights of synapses ``syn`` where ``ok``."""
+        idx = jnp.where(ok, syn.astype(jnp.int32), Wr.shape[0]).reshape(-1)
+        sidx = jnp.where(ok, syn.astype(jnp.int32), 0)
+        cur = Wr[sidx]
+        if mode == "float":
+            wmax = float(r.w_max_units)
+            new = jnp.clip(cur + (a * wmax) * trace, 0.0, wmax).astype(cur.dtype)
+        else:
+            delta = (a * 255.0) * trace.astype(jnp.float32)
+            salt = _mix(jnp, t.astype(jnp.uint32) * 2 + jnp.uint32(direction) + jnp.uint32(r.wkey))
+            h = _mix(jnp, syn ^ salt)
+            u = (h >> 8).astype(jnp.float32) * jnp.float32(2.0**-24)
+            new = jnp.clip(cur.astype(jnp.float32) + jnp.floor(delta + u), 0.0, 255.0).astype(
+                jnp.uint8
+            )
+        return Wr.at[idx].set(new.reshape(-1), mode="drop")
