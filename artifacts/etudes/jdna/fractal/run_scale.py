@@ -37,6 +37,17 @@ def _git_sha() -> str:
         return "unknown"
 
 
+def _whash(state) -> dict:
+    """sha256 of the weight bytes of every plastic rule, read back in chunks."""
+    out = {}
+    for rid, W in state["W"].items():
+        h = hashlib.sha256()
+        for s in range(0, W.shape[0], 1 << 26):
+            h.update(np.asarray(W[s : s + (1 << 26)]).tobytes())
+        out[str(rid)] = h.hexdigest()
+    return out
+
+
 def _wstats(state) -> dict:
     """Mean byte and the fractions at the two bounds, per plastic rule (byte weights only)."""
     out = {}
@@ -44,7 +55,7 @@ def _wstats(state) -> dict:
         if W.dtype != jnp.uint8:
             continue
         out[str(rid)] = {
-            "mean_byte": float(jnp.mean(W.astype(jnp.float32))),
+            "mean_byte": float(jnp.mean(W, dtype=jnp.float32)),
             "frac_at_0": float(jnp.mean(W == 0)), "frac_at_255": float(jnp.mean(W == 255)),
         }
     return out
@@ -116,7 +127,7 @@ def main(argv=None) -> int:
 
     t0 = time.perf_counter()
     cfg = fj.SimConfig(dtype=args.dtype, plasticity=args.plasticity, block=args.block,
-                       max_spikes=args.max_spikes, seed=genome.seed, v_init="spread")
+                       max_spikes=args.max_spikes, v_init="spread")
     sim = fj.FractalSim(genome, cfg)
     net = sim.net
     state = sim.init()
@@ -124,6 +135,10 @@ def main(argv=None) -> int:
     receipt["n_cells"] = net.n_cells
     receipt["n_synapses"] = net.n_synapses
     receipt["n_plastic_synapses"] = sum(r.total for r in net.rules if r.plastic)
+    receipt["in_degrees"] = [dataclasses.asdict(x) for x in net.in_degrees]
+    print("level conn  src->dst   wanted  realized")
+    for x in net.in_degrees:
+        print(f"{x.level:5d} {x.conn:4d}  {x.src}->{x.dst}  {x.wanted:8.2f}  {x.realized:6d}" + ("" if x.kept else "  DROPPED"))
     receipt["rules"] = [
         {"rid": r.rid, "level": r.level, "src": genome.module[r.src].name,
          "dst": genome.module[r.dst].name, "k_in": r.k_in, "k_out": r.k_out, "delay_steps": r.delay,
@@ -216,6 +231,7 @@ def main(argv=None) -> int:
             return 2
     receipt["memory_peak"] = _mem()
     receipt["weights_final"] = _wstats(state)
+    receipt["weights_final_sha256"] = _whash(state)
     receipt["cell_counts_sha256"] = hashlib.sha256(
         np.asarray(state["cell_counts"]).tobytes()).hexdigest()
     write()

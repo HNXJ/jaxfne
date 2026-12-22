@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3040 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3042 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1989,12 +1989,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `a Feistel network needs at least 1 round (use >= 6 for random wiring)` |
 | `ValueError` | `w_jitter must lie in [0, 1); got {...}` |
 | `ValueError` | `connection {...}->{...} names a cell type not in {...}` |
+| `ValueError` | `connection {...}->{...}: first_level must be >= 0; got {...}` |
 | `ValueError` | `rule {...}->{...} level {...} has M = {...} >= 2**32; split it` |
 | `ValueError` | `rule {...}->{...} level {...}: M = {...} factors as {...} x {...}; change a degree so that M has two` |
 | `ValueError` | `rule {...}->{...} level {...} has {...} synapses, >= 2**31 (int32 index)` |
 | `ValueError` | `weight below 2 units: raise frac_bits` |
 | `ValueError` | `plasticity must be 'off', 'float' or 'byte'; got {...}` |
 | `ValueError` | `ring length * cells * receptors must be < 2**31 (int32 index)` |
+| `ValueError` | `max_spikes={...} could deliver {...} synapse events in one step, >= 2**31 (int32 counter): lower max` |
 | `ValueError` | `all inputs of a cell arriving at once could reach {...} units >= 2**31; lower frac_bits or the weigh` |
 | `ValueError` | `v_init must be 'rest' or 'spread'; got {...}` |
 
