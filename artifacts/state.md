@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` patch candidate prepared on `dev` after merging `origin/main` 2026-12-20; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; `main`/tag/PyPI owner-held) · 2026-12-20
+Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.17` PUBLISHED 2026-12-16: `main` `155e02a4` / PR `#145`, tag `v0.5.17` `3acca94c` on `13d516db`, tree `fedb0189`, PyPI `0.5.17` via `publish.yml` `#49944454163`, `release-dist` `17062746799`; `v0.5.18` patch candidate prepared on `dev` after merging `origin/main` 2026-12-20; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; `main`/tag/PyPI owner-held) · 2026-12-21
 Version: 0.5.18 (candidate; PyPI live: 0.5.17)
 Posture: maintenance_only
 Target milestone: `v0.5.18` patch candidate qualified on `dev` (awaiting owner authorization for `main`/tag/PyPI)
@@ -8,6 +8,14 @@ Target milestone: `v0.5.18` patch candidate qualified on `dev` (awaiting owner a
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **JDNA from one cell to a hierarchy (`2026-12-21`, `_temp_jdna_growth` off `dev@2ce867dc`; HN tasked it, `posture: maintenance_only` preserved; `temp/release-v0518@ad260d72` untouched):**
+  - **Declarations reach the circuit or are refused (`jaxfne/jdna/genome.py`, `jaxfne/neuronal_tensor.py`):** within-area rules take `probability`, `delay_ms`, `w_mech`, `sampling`, `in_degree`; layers take `drive`; a genome declares `emitter`, `emitter_params`, `mechanism_reversal_mV`, so it reaches `adex` alone. Unknown keys are refused at every level (before, they were dropped). `InterConnection.probability` added; `event_scan` connections refuse it. Genomes without the new fields keep their hashes.
+  - **Growth ladder (`examples/10_jdna_growth_ladder.py`, a release example):** cell, pair, 100-cell local circuit, 300-cell column, 1000-cell hierarchy, each against a kernel call or a same-edge muted control; at most 15.5 Hz in any E population.
+  - **Viewer:** the pseudogenome viewer raised `IndexError` for every genome; it renders again, with edge values tested against `Model.edge_table()`.
+  - **Failures found on `dev@2ce867dc` and cleared here:** ruff (9 errors), docs orphan, the P-025 assert in `scripts/audit_tune_math_defects.py`, the 7-file limit in `programme/design/plans` (W16 and W17 archived and pinned), the B6 docstring.
+  - **Evidence:** broad gate at `2699d753`: `9335 passed, 54 skipped, 0 failed`; four rounds of non-writer review (REJECT, then ACCEPT three times, the last on `2699d753`); 20 of 20 mutants killed.
+  - **Open:** `O-LIF-SCAN-ROUNDS`. **Next:** `task-jdna-growth-invariance`, `task-jdna-link-streams`.
 
 - **Mathematical Substrate Closure & Pending Backlog (`2026-12-20`, `_temp_math_qual_closure` off `dev@83f790de`, `posture: maintenance_only` preserved; `temp/release-v0518@ad260d72` untouched):**
   - **P1 (`coupling.py` & `test_d_exp_oracle.py`):** Removed `and n_sub > 1` guard in `simulate_coupled_system(..., coupling_order=2)` so `"mean"` reducers average `0.5 * (half_obs + val_full)` uniformly for all `n_sub >= 1`, `"sum"` conserves extensive quantities, and `"last"` returns `obs_full`. Added analytical linear-rate $r(t) = a + bt$ oracle (`single` & `sub4`, orders `1` & `2`) plus non-dividing substep rejection check.

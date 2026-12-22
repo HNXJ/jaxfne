@@ -26,11 +26,31 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 - task-0518-agsdr [A] (`O-0518-AGSDR`) `agsdr_optax_transform` & `AGSDRStatsState` landed (`185181ad`); remaining: optional `aux_updates` wiring in `Model.tune()`. Closes when: `alpha_t == 1` inner-optimizer identity + adaptive-mixing unit tests pass.
 - task-0518-doc0510 [H] (`O-0518-DOC0510`, `G-7`) `G-6` (`<= 2,828`) met at `2,774` files (2026-12-18: `40` pre-`0.5.10` docs, `7` dead scripts, `297` unpinned `b2_0510` receipts relocated to `jaxfne-research@5ecd4ce8`/`1929a925`/`853dd254`); remaining pinned Wave 2 (`32` `artifacts/legacy/` incl. `2+1` legacy skills, `28` `artifacts/archive/`, `73` `artifacts/e2/preregistration/`) awaits owner record-relocation policy in `scripts/record_hashes.json` (`72` `artifacts/protocol_*` frozen-cited `KEEP_PINNED`). Closes when: owner rules on pinned relocation policy and `check_record_integrity.py --check` PASS.
 - task-0518-perf [A] (`O-0518-PERF`) Close `task-post0515-jax-scan-unroll`, `task-post0515-jax-workload-defaults`, and global `compilation_registry` key gap (`O1-04`, `jaxfne/validation.py:1405`) exposed by `jaxfne-research` multi-area LIF runs and `1000 ms` GPU benchmarks. Closes when: numerical-equivalence & `G-5` cache tests (`tests/test_jit_cache_call_values.py`, `tests/test_v0320_recompilation_guards.py`) pass.
-- task-lif-scan-rounds [A] (`O-LIF-SCAN-ROUNDS`) Decide by test whether an `event_scan` connection between compiled cells is replayed or refused by name; it must never compile into ordinary edges. Closes when: a new case in `tests/test_lif_tensor_route.py` passes that raises `KeyError: 'rounds'` today.
+- task-lif-scan-rounds [A] (`O-LIF-SCAN-ROUNDS`) Decide by test whether an `event_scan` connection in a tensor with no lif-only cell type is stripped and replayed, as it is beside one, or refused by name; it must never compile into ordinary edges. Closes when: a new case in `tests/test_lif_tensor_route.py` passes that raises `KeyError: 'rounds'` today.
 - task-0518-field [A] (`O-0518-FIELD`) Remaining LANSA/SCZ delta beyond `v0.5.16` `field_spectral`/`ephaptic`: unified self-vs-cross spectral power (`M_L(b)`), calibrated finite-coherence ephaptic coupling, and biological-density population-conservation helpers. Closes when: conservation, reciprocity, and PSD tests pass.
 - task-0518-reps [A then H] (`O-0518-REPS`) Close/bound `v0.5.18` adaptive replication gaps (`brunel2000` `dt=0.1 ms` `BRU-E2`, `jansenrit1995` `Configuration` registration, `vogels2011` `4.13 Hz` full-scale check); the `jnwb` extra floor is ruled (HN 2026-12-20: `jnwb >= latest`, set to `>=0.3.3`, the latest on PyPI; bump to `0.3.4` once it is published). Closes when: `check_replications.py --check` & targeted replication tests pass. 2026-12-20: (1) `brunel2000` `BRU-E2` @ `dt=0.1 ms` DONE (`p6/score_p6_dt0p1.json`, `9/9`, `BRU-E2` `183.0 Hz`, reviewer ACCEPT; `dt=0.5 ms` receipt preserved); (2) `jansenrit1995` `Configuration` registration DONE (`jansen_rit` family, design approved by Hamm 2026-12-20; `p6/score_p6_route.json`, reviewer REVISE then fixed); remaining: (3) `vogels2011` `4.13 Hz` bound, unclaimed.
 - `v0.5.19` [A] Repair & re-adjudicate `P3` failing/incomplete cortical networks: `potjans2014`, `destexhe2009`, `gsdr2026`.
 - `v0.5.20+` [A] Remaining incomplete replications (`caminos-cellrep`, `izhikevich2003` `LEDGER.md`, `hh-at01`, `pcl-fig2`) and prioritized OCMA `study-list` studies + W6 prospective agent utility benchmark (`Code` vs `Code+Docs` vs `Code+Docs+Skills`).
+
+## JDNA growth (HN 2026-12-21: small genome to complex circuit, `ocma-research-mathcode`)
+
+- task-jdna-growth-invariance [A] Growing a genome must not weaken the synapses it already has. An edge weighs
+  `w_mech / sqrt(N)`, `N` the whole network, so appending an area scales every existing weight by `sqrt(N0/N1)`.
+  Spec: optional genome field `weight_reference_n` (`N_ref`, finite, > 0); `develop` multiplies each `w_mech` by
+  `sqrt(N/N_ref)`, so an edge weighs `w_mech / sqrt(N_ref)` at every size. Absent: hashes and phenotypes stay
+  byte-identical. No sampler, kernel or default changes.
+  Oracle: the small genome run alone. Pass criteria, fixed before the code: (1) on `izhikevich`, `rate`, `lif` and
+  `adex`, weights of the original circuit agree within `2**-22` relative after appending an area that sends nothing
+  back; (2) at `N1 = 4 N0`, where the factor is a power of two, weights and spikes are bit-identical; (3) without the
+  field the same comparison fails by `sqrt(N0/N1)` (positive control); (4) the growth ladder drops its own scaling
+  helper and prints the same numbers. Held out until the code is final: `canonical-v1-column-1000n` and
+  `g20-hierarchy-v2` as base circuits, construct seeds 101 to 105, `dt_ms = 0.05`.
+  Closes when: the four criteria pass on the held-out set, the broad gate has 0 failures and a non-writer accepts.
+- task-jdna-link-streams [A then H] Appending an area to a genome that already has between-area links redraws those
+  links (same count, other pairs): `compile_connection_rules` keys each rule's stream by its index
+  (`jaxfne/connectivity.py`, `fold_in(base_key, rule_id)`) and the new area's own rules come first. Within-area edges
+  are kept. A stable key per rule would change every pinned realization, so it needs an opt-in and Hamm's ruling.
+  Closes when: the limit is documented in `jdna.md` with a test, and Hamm rules on the opt-in.
 
 ## Post-0.5.15 Scientific Development (isolated feature branches)
 
