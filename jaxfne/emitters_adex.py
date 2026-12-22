@@ -21,6 +21,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from .validation import _asarray_fixed
+
 _STEP_ORDERS = ("default", "brian2")
 _DECAYS = ("exp", "euler")
 # State keys `simulate_adex_hdp_registered` writes under `return_state=True`
@@ -1007,7 +1009,7 @@ def _validate_source_feedback(
         if isinstance(raw, bool):
             raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
         try:
-            raw_j = jnp.asarray(raw)
+            raw_j = _asarray_fixed(raw)
         except (TypeError, ValueError) as exc:
             raise ValueError(
                 f"source_feedback[{name!r}] must be a numeric array; got {raw!r}"
@@ -1020,7 +1022,7 @@ def _validate_source_feedback(
             )
         if dtype is not None:
             try:
-                arr_j = jnp.asarray(raw_j, dtype)
+                arr_j = _asarray_fixed(raw_j, dtype)
             except (TypeError, ValueError) as exc:
                 raise ValueError(
                     f"source_feedback[{name!r}] could not be cast to {dtype}"

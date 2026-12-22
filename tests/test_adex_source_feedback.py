@@ -716,6 +716,26 @@ def test_complex_traced_array_is_refused_by_dtype():
     assert np.all(np.isfinite(np.asarray(run(jnp.ones((N, 2), jnp.float32)))))
 
 
+@pytest.mark.parametrize("name", ["R", "C", "q_replay"])
+@pytest.mark.parametrize("form", [np.array, jnp.asarray, np.ndarray.tolist])
+def test_fixed_arrays_are_checked_inside_jit_as_outside(form, name):
+    params, kw = _base_network_args(n_steps=12)
+    arrays = {"R": np.full((1, 4, 2), 1e-3), "C": np.full((4, 1), 0.5), "q_replay": np.ones((12, 1))}
+    keys = {"R": ("R",), "C": ("R", "C"), "q_replay": ("C", "q_replay")}[name]
+    good = {k: form(arrays[k]) for k in keys}
+    arrays[name][0] = np.nan
+    bad = {**good, name: form(arrays[name])}
+
+    def run(feedback, s):
+        return s * simulate_adex(params, **kw, source_feedback=feedback)["V_mV"]
+
+    np.testing.assert_array_equal(np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)))
+    with pytest.raises(ValueError, match=f"{name}.*finite"):
+        run(bad, 1.0)
+    with pytest.raises(ValueError, match=f"{name}.*finite"):
+        jax.jit(lambda s: run(bad, s))(1.0)
+
+
 def test_record_only_refuses_an_explicit_lag_other_than_the_default():
     params, kw = _base_network_args(n_steps=10, ext_mode="none")
     N = int(params.C_pF.shape[0])

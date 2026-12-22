@@ -2254,6 +2254,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `ephaptic_field {...} must be real and finite, got {...} {...}` |
 | `ValueError` | `kernel 'n' must be a non-negative integer scalar, got {...}` |
 | `ValueError` | `kernel 'weight' must be real, got complex values` |
+| `ValueError` | `kernel weight must be finite` |
 | `ValueError` | `ephaptic_field kernel {...} holds ids in {...}, outside [0, {...}) of the kernel's {...} positions. ` |
 | `ValueError` | `ephaptic_field kernel {...} holds ids in {...}, outside [0, {...}) of the model's {...} neurons` |
 | `ValueError` | `kernel {...} must be a 1-d integer array, got {...} of shape {...}` |
@@ -2262,7 +2263,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `kernel {...} holds an id ({...}) beyond int32` |
 | `ValueError` | `kernel lacks {...}; build it with ephaptic_kernel` |
 | `ValueError` | `kernel src, dst and weight must have equal length, got {...}` |
-| `ValueError` | `kernel weight must be finite` |
 | `ValueError` | `ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params` |
 | `ValueError` | `ephaptic_field kernel was built for {...} positions but the model has {...} neurons; a kernel for a ` |
 

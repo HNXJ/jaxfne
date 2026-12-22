@@ -31,14 +31,13 @@ coordinate ``phi`` (``aux_layout="per_neuron"``, ``b_bounds=(-inf, inf)``). Note
 
 from __future__ import annotations
 
-import contextlib
-
 import jax
 import jax.numpy as jnp
 import numpy as np
 from scipy.spatial import cKDTree
 
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule
+from .validation import _asarray_fixed, _holds_tracer
 
 #: Registry name of the rule.
 EPHAPTIC_RULE_NAME = "ephaptic_field"
@@ -85,27 +84,36 @@ def _is_real(dtype):
     return jnp.issubdtype(dtype, jnp.floating) or jnp.issubdtype(dtype, jnp.integer)
 
 
+def _host_array(value):
+    """``value`` as a NumPy array; entries such as ``Fraction`` or ``Decimal`` become float64."""
+    arr = np.asarray(value)
+    if arr.dtype == object and not any(isinstance(x, (bool, np.bool_, str, bytes)) for x in arr.flat):
+        try:
+            arr = np.array([float(x) for x in arr.flat], np.float64).reshape(arr.shape)
+        except (TypeError, ValueError, OverflowError):
+            pass  # the dtype stays object, which the callers refuse
+    return arr
+
+
 def _check_scalar(name, value):
     """Return ``value`` as a float when it is a finite real number; a traced real value passes."""
-    if isinstance(value, jax.core.Tracer):
-        if value.shape != () or not _is_real(value.dtype):
+    if _holds_tracer(value):
+        arr = jnp.asarray(value)
+        if arr.shape != () or not _is_real(arr.dtype):
             raise ValueError(f"ephaptic_field {name} must be a finite real scalar, got a traced "
-                             f"{value.dtype} array of shape {value.shape}")
+                             f"{arr.dtype} array of shape {arr.shape}")
         return value
-    arr = np.asarray(value)
-    try:  # object dtype: a number such as Fraction or Decimal converts, None does not
-        out = float(arr) if arr.ndim == 0 and (_is_real(arr.dtype) or arr.dtype == object) else None
-    except (TypeError, ValueError):
-        out = None
+    arr = _host_array(value)
+    out = float(arr) if arr.ndim == 0 and _is_real(arr.dtype) else None
     if out is None or not np.isfinite(out):
         raise ValueError(f"ephaptic_field {name} must be a finite real number, got {value!r}")
     return out
 
 
 def _check_finite_real(name, value):
-    """Refuse a value of any shape that is not real or, when concrete, not finite."""
-    traced = isinstance(value, jax.core.Tracer)
-    arr = value if traced else np.asarray(value)
+    """Refuse a value of any shape that is not real or, when fixed, not finite."""
+    traced = _holds_tracer(value)
+    arr = jnp.asarray(value) if traced else _host_array(value)
     if not _is_real(arr.dtype) or (not traced and not np.all(np.isfinite(arr))):
         raise ValueError(f"ephaptic_field {name} must be real and finite, got {arr.dtype} {value!r}")
 
@@ -120,9 +128,12 @@ def _check_n(n):
     return int(arr)
 
 
-def _check_real_weight(weight):
-    if np.iscomplexobj(weight):
+def _check_weight(weight):
+    """Refuse complex weights and, when fixed, weights that are not finite."""
+    if any(np.iscomplexobj(leaf) for leaf in jax.tree_util.tree_leaves(weight)):
         raise ValueError("kernel 'weight' must be real, got complex values")
+    if not _holds_tracer(weight) and not np.all(np.isfinite(np.asarray(weight, np.float64))):
+        raise ValueError("kernel weight must be finite")
 
 
 def _check_id_range(name, ids, n, n_given):
@@ -141,10 +152,11 @@ def _check_id_range(name, ids, n, n_given):
 
 def _check_ids(name, value):
     """Return the ids as a numpy array (``None`` when traced) after the integer and sign checks."""
-    if isinstance(value, jax.core.Tracer):
-        if value.ndim != 1 or value.dtype.kind not in "iu":
-            raise ValueError(f"kernel {name!r} must be a 1-d integer array, got {value.dtype} "
-                             f"of shape {value.shape}")
+    if _holds_tracer(value):
+        arr = jnp.asarray(value)
+        if arr.ndim != 1 or arr.dtype.kind not in "iu":
+            raise ValueError(f"kernel {name!r} must be a 1-d integer array, got {arr.dtype} "
+                             f"of shape {arr.shape}")
         return None
     arr = np.asarray(value)
     if arr.size == 0 and arr.ndim == 1:
@@ -163,11 +175,12 @@ def ephaptic_rule_params(kernel, *, alpha, v_rest):
     """``hdp_rule_params`` for ``ephaptic_field`` from a kernel and the two scalars.
 
     Refuses ids that are not integers (bool and float included) or are negative, arrays of
-    unequal length, complex or non-finite weights, and ``alpha`` or ``v_rest`` that is not a
-    finite real number (a traced value passes; a number that converts to a finite float, such
-    as ``Fraction`` or ``Decimal``, does). The kernel's number of positions ``n`` (an integer
-    scalar, concrete or traced) is carried when given and left out when not; the rule compares
-    a concrete ``n`` with the model's neuron count, and a traced ``n`` cannot be compared.
+    unequal length (one scalar ``weight`` serves every pair), complex or non-finite weights, and
+    ``alpha`` or ``v_rest`` that is not a finite real number (a traced value passes, and so does a
+    number that converts to a finite float, such as ``Fraction`` or ``Decimal``). The kernel's
+    number of positions ``n`` (an integer scalar, concrete or traced) is carried when given and
+    left out when not; the rule compares a concrete ``n`` with the model's neuron count, and a
+    traced ``n`` cannot be compared.
     """
     missing = [k for k in _KERNEL_KEYS if k not in kernel]
     if missing:
@@ -175,26 +188,19 @@ def ephaptic_rule_params(kernel, *, alpha, v_rest):
     alpha = _check_scalar("alpha", alpha)
     v_rest = _check_scalar("v_rest", v_rest)
     ids = {k: _check_ids(k, kernel[k]) for k in ("src", "dst")}
-    _check_real_weight(kernel["weight"])
-    fixed = not any(isinstance(w, jax.core.Tracer) for w in jax.tree_util.tree_leaves(kernel["weight"]))
-    # Inside jit a conversion is traced; fixed weights are converted now, so the check below sees them.
-    with jax.ensure_compile_time_eval() if fixed else contextlib.nullcontext():
-        weight = jnp.asarray(
-            kernel["weight"],
-            dtype=jnp.float64 if bool(jax.config.jax_enable_x64) else jnp.float32,
-        )
-    lengths = {"src": np.shape(kernel["src"]), "dst": np.shape(kernel["dst"]), "weight": weight.shape}
+    _check_weight(kernel["weight"])
+    # Fixed arrays stay concrete inside jit, so the rule can check them there as well.
+    arrays = {
+        "src": _asarray_fixed(kernel["src"], jnp.int32),
+        "dst": _asarray_fixed(kernel["dst"], jnp.int32),
+        "weight": _asarray_fixed(
+            kernel["weight"], jnp.float64 if bool(jax.config.jax_enable_x64) else jnp.float32),
+    }
+    _check_weight(arrays["weight"])  # a finite float64 weight may overflow float32
+    lengths = {k: a.shape for k, a in arrays.items() if k != "weight" or a.ndim > 0}
     if len(set(lengths.values())) != 1:
         raise ValueError(f"kernel src, dst and weight must have equal length, got {lengths}")
-    if not isinstance(weight, jax.core.Tracer) and not bool(np.all(np.isfinite(np.asarray(weight)))):
-        raise ValueError("kernel weight must be finite")
-    params = {
-        "alpha": alpha,
-        "v_rest": v_rest,
-        "src": jnp.asarray(kernel["src"], jnp.int32),
-        "dst": jnp.asarray(kernel["dst"], jnp.int32),
-        "weight": weight,
-    }
+    params = {"alpha": alpha, "v_rest": v_rest, **arrays}
     n = _check_n(kernel.get("n"))
     if n is not None:
         if isinstance(n, int):
@@ -217,7 +223,7 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
         raise ValueError("ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params")
     _check_finite_real("alpha", p["alpha"])
     _check_finite_real("v_rest", p["v_rest"])
-    _check_real_weight(p["weight"])
+    _check_weight(p["weight"])
     n_model = int(ctx.n_neurons)
     n_kernel = _check_n(p.get("n"))
     if isinstance(n_kernel, int) and n_kernel != n_model:
@@ -225,7 +231,7 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
                          f"model has {n_model} neurons; a kernel for a block of a larger model "
                          "needs n set to the model's neuron count")
     for k in ("src", "dst"):
-        if not isinstance(p[k], jax.core.Tracer):
+        if not _holds_tracer(p[k]):
             _check_id_range(k, np.asarray(p[k]), n_model, n_kernel is not None)
     phi = ephaptic_field(ctx.v, src=p["src"], dst=p["dst"], weight=p["weight"],
                          alpha=p["alpha"], v_rest=p["v_rest"])

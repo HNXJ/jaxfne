@@ -18,6 +18,7 @@ from jaxfne._model_simulate import simulate_adex_seed_batch
 from jaxfne._runtime_config import RuntimeConfig
 from jaxfne.emitters import EdgeList, IzhikevichParams
 from jaxfne.emitters_adex import AdExParams, make_adex_params, simulate_adex_hdp_registered
+from jaxfne.emitters_adex2comp import simulate_adex2comp_hdp_registered
 from jaxfne.emitters_hh import HHParams
 from jaxfne.emitters_homeostatic_ei import HomeostaticEIParams
 from jaxfne.emitters_lif import LIF_CELL_TYPE_DEFAULTS, make_lif_params, simulate_lif_edge
@@ -1138,6 +1139,15 @@ def _timing_run_adex(alpha, v_rest):
     return np.asarray(out["V_mV"], np.float64), 0, v0
 
 
+def _timing_run_adex2comp(alpha, v_rest):
+    n, v0 = 3, np.array([-60.0, -55.0])
+    out = simulate_adex2comp_hdp_registered(
+        make_adex_params(("E", "E")), n_steps=n, dt_ms=1.0, decay="exp", alpha_soma=0.5, g_c_nS=10.0,
+        I_ext_s_pA=np.zeros((n, 2)), V0_mV=v0, record_v=True, hdp_rule=EPHAPTIC_RULE_NAME,
+        hdp_rule_params=ephaptic_rule_params(_pair_kernel(), alpha=alpha, v_rest=v_rest))
+    return np.asarray(out["V_s_mV"], np.float64), 0, v0
+
+
 def _pair_kernel():
     return ephaptic_kernel(np.array([[0.0, 0.0], [1.0, 0.0]]), sigma=1.0, cutoff=2.0)
 
@@ -1145,8 +1155,9 @@ def _pair_kernel():
 @pytest.mark.x64
 @pytest.mark.parametrize("run, v_rests", [(_timing_run_lif, (0.0, -10.0)),
                                           (_timing_run_izh, (-65.0, -90.0)),
-                                          (_timing_run_adex, (-70.0, -90.0))],
-                         ids=["lif", "izhikevich", "adex"])
+                                          (_timing_run_adex, (-70.0, -90.0)),
+                                          (_timing_run_adex2comp, (-70.0, -90.0))],
+                         ids=["lif", "izhikevich", "adex", "adex2comp"])
 def test_coupling_set_during_step_t_reads_the_voltages_after_step_t(run, v_rests):
     """The coupling of step 1 is model-free read off two v_rest values: delta = k (v_used - v_rest)."""
     a, b = v_rests
@@ -1250,9 +1261,14 @@ def test_scalars_that_convert_to_a_finite_float_are_accepted():
     rp = ephaptic_rule_params(_kernel_of(4), alpha=Fraction(1, 10), v_rest=Decimal("-65"))
     assert rp["alpha"] == 0.1 and rp["v_rest"] == -65.0
     assert isinstance(rp["alpha"], float) and isinstance(rp["v_rest"], float)
-    for bad in (Decimal("NaN"), Decimal("Infinity"), 1j):
+    by_hand = _pair_params(alpha=Fraction(1, 10), v_rest=Decimal("0"))
+    np.testing.assert_array_equal(np.asarray(_pair_v(by_hand)), np.asarray(_pair_v(_pair_params())))
+    for bad in (Decimal("NaN"), Decimal("Infinity"), 1j, 10**400, np.array("0.1", dtype=object),
+                np.array(True, dtype=object), np.array(None)):
         with pytest.raises(ValueError, match="alpha"):
             ephaptic_rule_params(_kernel_of(4), alpha=bad, v_rest=-65.0)
+        with pytest.raises(ValueError, match="alpha"):
+            _pair_v(_pair_params(alpha=bad))
 
 
 _N_FORMS = {"int": int, "np.int32": np.int32, "np.int64": np.int64, "np.uint8": np.uint8,
@@ -1385,3 +1401,83 @@ def test_ids_outside_the_given_n_say_what_n_means():
     rp = _pair_params(src=jnp.asarray([0, 5], jnp.int32), n=2)
     with pytest.raises(ValueError, match=r"kernel's own number of positions.*neuron count"):
         _pair_v(rp)
+
+
+# A list may hold traced values, and a fixed array is judged inside jit as outside.
+
+
+_TRANSFORMS = {"grad": jax.grad, "jit": jax.jit,
+               "jvp": lambda f: lambda x: jax.jvp(f, (x,), (jnp.ones_like(x),))}
+
+
+@pytest.mark.parametrize("transform", sorted(_TRANSFORMS))
+@pytest.mark.parametrize("name", ["alpha", "v_rest", "weight", "kernel weight"])
+def test_a_list_that_holds_a_traced_value_runs_like_the_array(name, transform):
+    lif = make_lif_params(("simple",) * 2)
+
+    def total(x, form):
+        pair = form([x, 0.25])
+        if name == "kernel weight":
+            rp = ephaptic_rule_params({**_pair_kernel(), "weight": pair}, alpha=0.1, v_rest=0.0)
+        else:
+            rp = _pair_params(**{name: pair})
+        return jnp.sum(_pair_v(rp, lif=lif))
+
+    listed, array = (_TRANSFORMS[transform](lambda x: total(x, form))(jnp.asarray(0.5)) for form in (list, jnp.asarray))
+    np.testing.assert_array_equal(np.asarray(listed), np.asarray(array))
+    assert np.all(np.isfinite(np.asarray(listed))) and np.all(np.asarray(listed) != 0.0)
+
+
+def test_a_list_of_ids_may_hold_a_traced_value():
+    lif = make_lif_params(("simple",) * 2)
+
+    def run(i):
+        kernel = {"src": [i, 1], "dst": [1, 0], "weight": [1.0, 1.0]}
+        return _pair_v(ephaptic_rule_params(kernel, alpha=0.1, v_rest=0.0), lif=lif)
+
+    np.testing.assert_array_equal(np.asarray(jax.jit(run)(0)), np.asarray(run(0)))
+
+
+def test_a_scalar_that_is_a_list_holding_a_traced_value_is_refused_by_name():
+    with pytest.raises(ValueError, match="alpha must be a finite real scalar"):
+        jax.jit(lambda a: ephaptic_rule_params(_pair_kernel(), alpha=[a], v_rest=0.0)["alpha"])(0.1)
+
+
+@pytest.mark.parametrize("name", ["src", "dst"])
+@pytest.mark.parametrize("form", [list, np.array, jnp.asarray])
+def test_fixed_ids_are_checked_inside_jit_as_outside(form, name):
+    lif = make_lif_params(("simple",) * 2)
+
+    def run(ids, s):
+        kernel = {"src": [0, 1], "dst": [1, 0], "weight": [1.0, 1.0], name: ids}
+        return _pair_v(ephaptic_rule_params(kernel, alpha=0.1 * s, v_rest=0.0), lif=lif)
+
+    good, bad = form([1, 0]), form([0, 5])
+    np.testing.assert_array_equal(np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)))
+    with pytest.raises(ValueError, match=f"{name!r} holds ids in .*2 neurons"):
+        run(bad, 1.0)
+    with pytest.raises(ValueError, match=f"{name!r} holds ids in .*2 neurons"):
+        jax.jit(lambda s: run(bad, s))(1.0)
+
+
+def test_a_negative_id_in_params_written_by_hand_is_refused():
+    with pytest.raises(ValueError, match=r"'src' holds ids in \[-1, 0\]"):
+        _pair_v(_pair_params(src=jnp.asarray([0, -1], jnp.int32)))
+
+
+@pytest.mark.parametrize("form", [list, np.array, jnp.asarray])
+def test_weights_that_are_not_finite_are_refused_in_params_written_by_hand(form):
+    lif, bad = make_lif_params(("simple",) * 2), form([0.5, np.nan])
+    with pytest.raises(ValueError, match="weight must be finite"):
+        _pair_v(_pair_params(weight=bad), lif=lif)
+    with pytest.raises(ValueError, match="weight must be finite"):
+        jax.jit(lambda s: s * _pair_v(_pair_params(weight=bad), lif=lif))(1.0)
+
+
+@pytest.mark.parametrize("weight", [0.5, np.float32(0.5), jnp.asarray(0.5)])
+def test_one_scalar_weight_serves_every_pair(weight):
+    ids = {"src": [0, 1], "dst": [1, 0]}
+    one, per_pair = (ephaptic_rule_params({**ids, "weight": w}, alpha=0.1, v_rest=0.0) for w in (weight, [0.5, 0.5]))
+    np.testing.assert_array_equal(np.asarray(_pair_v(one)), np.asarray(_pair_v(per_pair)))
+    with pytest.raises(ValueError, match="weight must be finite"):
+        ephaptic_rule_params({**ids, "weight": float("nan")}, alpha=0.1, v_rest=0.0)

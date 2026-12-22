@@ -373,7 +373,8 @@ number that converts to a finite float, such as `Fraction`); in a params dict wr
 `alpha` may be per neuron and `v_rest` per pair. A kernel built for another number of positions
 than the model has neurons is refused: `ephaptic_kernel` returns that number as `n`, and a kernel
 for a block of a larger model needs `n` set to the model's neuron count. Non-integer or negative
-ids, unequal array lengths, complex weights and non-finite weights are refused as well. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
+ids, unequal array lengths (one scalar `weight` serves every pair), complex weights and
+non-finite weights are refused as well. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
 \(M_{ij}=e^{-d_{ij}^2/2\sigma^2}\) for \(0<d_{ij}\le\) cutoff (coincident positions give no
 pair), rows normalized to 1 by default (a row whose weights all underflow stays 0;
 `normalize="none"` keeps the raw Gaussian). \(\alpha=0\) leaves `drive_bias` at 0 and
