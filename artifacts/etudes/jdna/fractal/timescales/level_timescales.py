@@ -423,9 +423,9 @@ def aggregate(shards):
     """Merge raw shards of equal (b, d, R) and summarise; then the answer table."""
     groups = {}
     for s in shards:
-        groups.setdefault((s["b"], s["d"], s["R"]), []).append(s)
+        groups.setdefault((s["b"], s["d"], s["R"], s["cv"], s["tau_max"]), []).append(s)
     points = []
-    for (b, d, R), ss in sorted(groups.items()):
+    for (b, d, R, _, _), ss in sorted(groups.items()):
         pt = dict(b=b, d=d, R=R, a_lr=_r(ss[0]["a_lr"], 5), tau_max=ss[0]["tau_max"], cv=ss[0]["cv"], conds={})
         for cname, _ in CONDS:
             c0 = ss[0]["conds"][cname]
@@ -458,6 +458,8 @@ def answer(points, level=0.95):
     """Per d and duration: smallest R (of those run) with every condition decided right in >= level of seeds."""
     table = {}
     for p in points:
+        if (p["cv"], p["tau_max"]) != (0.2, 0.5):  # sensitivity runs are reported in `points` only
+            continue
         durs = p["conds"]["r*"]["durations"]
         for T in durs:
             if "main" not in durs[T]:
