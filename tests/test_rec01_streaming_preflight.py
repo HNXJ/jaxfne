@@ -101,6 +101,19 @@ def test_strided_delayed_registered_noisy_exact():
     _states_equal(end_state, full_state)
 
 
+def test_memory_report_names_the_emitter_it_does_not_describe():
+    model = jtfne.construct(
+        jtfne.Configuration()
+        .network(name="adex", n=6, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="adex", adex_decay="exp")
+    )
+    emitter_name = type(model.params["emitter"]).__name__
+    assert emitter_name == "AdExParams", "fixture must be the adex family"
+    with pytest.raises(ValueError, match=r"AdExParams.*IzhikevichParams.*LIFNetworkParams") as exc:
+        memory_report(model)
+    assert "AttributeError" not in repr(exc.value)
+
+
 @pytest.mark.parametrize("bad", [0, -3, 2.5, True])
 def test_strided_rejects_bad_stride(bad):
     model, step_fn, sched, _ = _stride_case()

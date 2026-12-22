@@ -361,12 +361,15 @@ receives a coupling term from its neighbours' membrane potentials:
 
 $$\Phi_i=\alpha\sum_j M_{ij}\,(v_j-v_{\mathrm{rest}}).$$
 
-\(\Phi\) enters the membrane through `drive_bias` (Izhikevich and LIF routes): set
-during step \(t\) and applied at step \(t+1\), from the voltages after step \(t\) on LIF
-and the voltages entering step \(t\) on Izhikevich. \(\alpha\) carries the route's
-input unit per mV: `1/ms` on Izhikevich, and physical rate (`mV/ms` per mV = `1/ms`) on
-LIF via exact zero-order-hold (ZOH) injection (`jaxfne/hdp_rules_ephaptic.py`). `v_rest` has no
-default. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
+\(\Phi\) enters the membrane through `drive_bias` (AdEx, Izhikevich and LIF routes): the
+coupling set during step \(t\) is computed from the voltages after step \(t\) on all three
+routes and applied at step \(t+1\). \(\alpha\) carries the route's input unit per mV: `1/ms`
+on Izhikevich, and physical rate (`mV/ms` per mV = `1/ms`) on LIF via exact zero-order-hold
+(ZOH) injection; on AdEx the input is the capacitance-scaled current `C_pF * drive_bias`
+(pA; `jaxfne/hdp_rules_ephaptic.py`). `v_rest` has no
+default. `alpha` and `v_rest` must be finite real numbers (a traced value passes). A kernel built for
+another number of positions than the model has neurons is refused, as are non-integer or
+negative ids, unequal array lengths and non-finite weights. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
 \(M_{ij}=e^{-d_{ij}^2/2\sigma^2}\) for \(0<d_{ij}\le\) cutoff (coincident positions give no
 pair), rows normalized to 1 by default (a row whose weights all underflow stays 0;
 `normalize="none"` keeps the raw Gaussian). \(\alpha=0\) leaves `drive_bias` at 0 and

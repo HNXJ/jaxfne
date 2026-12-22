@@ -1,0 +1,4 @@
+- The `ephaptic_field` rule refuses a kernel built for another number of positions than the model has neurons (AdEx, Izhikevich and LIF). Before, it ran and gave wrong voltages without a message. `ephaptic_kernel` now also returns that number as `n`; a hand-built kernel without `n` is checked by its id range.
+- `ephaptic_rule_params` refuses ids that are negative or not integers, arrays of unequal length, non-finite weights, and an `alpha` or `v_rest` that is not a finite real number.
+- `simulate_adex(source_feedback=...)` refuses complex `R`, `C` and `q_replay`, whose imaginary part was dropped, and a `lag_steps` other than 1 when only `R` is given, where the lag has no effect. The docstring and the emitters page now state the equations, units, sign and lag, and when replaying a recorded `q` reproduces the closed-loop run.
+- `memory_report` on an AdEx model raises a `ValueError` that names the emitters it covers, instead of an `AttributeError`.

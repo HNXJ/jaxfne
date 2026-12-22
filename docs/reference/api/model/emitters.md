@@ -808,6 +808,19 @@ print(signals.V_m.shape)
   `simulate_adex` takes `I_ext_pA` and `V0_mV` directly, and it takes the external
   conductance drive through `ext_targets`, `ext_lambda`, `ext_weight_nS`, `ext_receptor`,
   `ext_delay_steps` and `key` (all given or all None; see `simulate_adex`).
+- `Simulation(source_feedback=...)` (`simulate_adex(source_feedback=...)`) records source signals
+  `q` and can feed them back. With `I[n, r](t) = g[n, r](t) * (E_r - V[n](t))` the receptor
+  current of cell `n` in step `t` (pA; `V(t)` is the voltage entering the step, positive
+  depolarizes), `R` (`[M, N, n_r]`, q-unit per pA) gives `q[m](t) = sum_{n,r} R[m,n,r] * I[n,r](t)`,
+  returned as `q` (`[n_steps, M]`, units of `R` times pA). `C` (`[N, M]`, pA per q-unit) returns it:
+  with `lag_steps = L` (integer >= 1, default 1), cell `n` gets the extra current
+  `I_fb[n](t) = sum_m C[n,m] * q[m](t - L) - sum_r D[n,r] * I[n,r](t - L)` (pA, signed, zero for
+  `t < L`), added to the synaptic current of step `t`, with `D[n,r] = sum_m C[n,m] * R[m,n,r]`: a
+  cell's own contribution is left out. Modes: `record_only` (`R`; `lag_steps` has no effect and a
+  value other than 1 is refused), `closed_loop` (`R` and `C`), `replay` (`C` and `q_replay`,
+  `[n_steps, M]`: `I_fb[n](t) = sum_m C[n,m] * q_replay[t - L, m]`, no self term). Replaying the
+  `q` of a closed-loop run reproduces that run only when `D = 0` (for one receptor
+  `diag(C R) = 0`). The arrays must be real and finite.
 - `Simulation(poisson_drive=...)` drives the cells. It carries exactly the keys `n_sources`
   (int >= 1), `rate_hz` (> 0), `weight_nS` (>= 0), `mechanism` (a declared mechanism name),
   `target_cell_types` (a non-empty list of declared cell types), `delay_ms` and `seed`

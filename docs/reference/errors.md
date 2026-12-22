@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2991 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3006 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -775,6 +775,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `drive_schedule must have shape (n_steps, n_neurons)` |
 | `ValueError` | `drive_schedule must have n_steps > 0` |
 | `ValueError` | `recorder stride must be a positive integer; got {...}` |
+| `ValueError` | `memory_report does not describe the {...} emitter; it covers the emitters that expose n_neurons (Izh` |
 
 **`jaxfne/_runtime_config.py`**
 
@@ -1383,9 +1384,11 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `source_feedback has unknown key(s) {...}; allowed keys are {...}` |
 | `ValueError` | `source_feedback must select exactly one mode: record_only (R only), closed_loop (R and C), or replay` |
 | `ValueError` | `source_feedback['lag_steps'] must be an integer >= 1; got {...}` |
+| `ValueError` | `source_feedback['lag_steps']={...} has no effect in record_only mode (R only, nothing is fed back); ` |
 | `ValueError` | `source_feedback[{...}] must be a numeric array, not bool` |
 | `ValueError` | `source_feedback[{...}] must be a numeric array; got {...}` |
 | `ValueError` | `source_feedback[{...}] must be a numeric array, not bool` |
+| `ValueError` | `source_feedback[{...}] must be a real array, not complex ({...})` |
 | `ValueError` | `source_feedback[{...}] could not be cast to {...}` |
 | `ValueError` | `source_feedback[{...}] must have ndim == {...}; got shape {...}` |
 | `ValueError` | `source_feedback[{...}] must be numeric; got dtype {...}` |
@@ -2246,8 +2249,20 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `positions must be (N, D), got shape {...}` |
 | `ValueError` | `sigma and cutoff must be > 0, got sigma={...}, cutoff={...}` |
 | `ValueError` | `normalize must be 'row' or 'none', got {...}` |
+| `ValueError` | `ephaptic_field {...} must be a finite real scalar, got a traced {...} array of shape {...}` |
+| `ValueError` | `ephaptic_field {...} must be a finite real number, got {...}` |
+| `ValueError` | `kernel {...} must be a 1-d integer array, got {...} of shape {...}` |
+| `ValueError` | `kernel {...} must be a 1-d integer array, got dtype {...} of shape {...}` |
+| `ValueError` | `kernel {...} holds a negative id ({...})` |
+| `ValueError` | `kernel {...} holds an id ({...}) beyond int32` |
 | `ValueError` | `kernel lacks {...}; build it with ephaptic_kernel` |
+| `ValueError` | `kernel src, dst and weight must have equal length, got {...}` |
+| `ValueError` | `kernel weight must be finite` |
+| `ValueError` | `kernel 'n' must be a non-negative integer, got {...}` |
+| `ValueError` | `kernel {...} holds id {...}, outside [0, {...}) for a kernel of {...} positions` |
 | `ValueError` | `ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params` |
+| `ValueError` | `ephaptic_field kernel was built for {...} positions but the model has {...} neurons` |
+| `ValueError` | `ephaptic_field kernel {...} holds ids in [{...}, {...}], outside [0, {...}) of the model's {...} neu` |
 
 **`jaxfne/hdp_rules_multiscale.py`**
 

@@ -944,7 +944,9 @@ def _validate_source_feedback(
     """Validate and normalize ``source_feedback`` for ``simulate_adex``.
 
     Admits three modes: ``record_only`` (``R``), ``closed_loop`` (``R`` + ``C``),
-    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1).
+    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1;
+    ``record_only`` accepts only 1). ``R``, ``C`` and ``q_replay`` are real arrays: bool and
+    complex dtypes are refused. Equations: :func:`simulate_adex`.
     """
     if not isinstance(source_feedback, Mapping):
         raise ValueError(
@@ -993,6 +995,11 @@ def _validate_source_feedback(
                 f"source_feedback['lag_steps'] must be an integer >= 1; got {lag_raw!r}"
             )
         lag_steps = int(lag_raw)
+        if mode == "record_only" and lag_steps != 1:
+            raise ValueError(
+                f"source_feedback['lag_steps']={lag_steps} has no effect in record_only mode "
+                "(R only, nothing is fed back); omit it"
+            )
     else:
         lag_steps = 1
 
@@ -1007,6 +1014,10 @@ def _validate_source_feedback(
             ) from exc
         if raw_j.dtype == jnp.bool_:
             raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
+        if jnp.issubdtype(raw_j.dtype, jnp.complexfloating):
+            raise ValueError(
+                f"source_feedback[{name!r}] must be a real array, not complex ({raw_j.dtype})"
+            )
         if dtype is not None:
             try:
                 arr_j = jnp.asarray(raw_j, dtype)
@@ -1301,6 +1312,23 @@ def simulate_adex(
     the two are bit-identical on CPU; otherwise they may differ in rounding of the
     per-target sum. Delay-0 fixed-point rounds read all ``edge0_*`` edges
     under both.
+
+    ``source_feedback`` (a mapping, default None) records source signals ``q`` and can feed
+    them back. Let ``I[n, r](t) = g[n, r](t) * (E_r - V[n](t))`` be the receptor current of
+    cell ``n`` in step ``t`` (pA; step 4 above, ``V(t)`` the voltage entering the step, positive
+    depolarizes). ``R`` (``[M, N, n_r]``, q-unit per pA) gives ``q[m](t) = sum_{n,r}
+    R[m, n, r] * I[n, r](t)``, returned as ``q`` (``[n_steps, M]``, units of ``R`` times pA).
+    ``C`` (``[N, M]``, pA per q-unit) returns it: with ``lag_steps = L`` (integer >= 1, default
+    1), cell ``n`` gets the extra current ``I_fb[n](t) = sum_m C[n, m] * q[m](t - L) -
+    sum_r D[n, r] * I[n, r](t - L)`` (pA, signed, zero for ``t < L``), added to the synaptic
+    current of step ``t``, with ``D[n, r] = sum_m C[n, m] * R[m, n, r]``: a cell's own
+    contribution is left out. Three modes: ``record_only`` (``R``; ``lag_steps`` has no
+    effect and a value other than 1 is refused), ``closed_loop`` (``R`` and ``C``) and
+    ``replay`` (``C`` and ``q_replay``, ``[n_steps, M]``: ``I_fb[n](t) = sum_m C[n, m] *
+    q_replay[t - L, m]``, no self term, ``q`` returned unchanged). Replaying the ``q`` of a
+    closed-loop run therefore reproduces that run only when ``D = 0`` (for one receptor
+    ``diag(C R) = 0``). ``R``, ``C`` and ``q_replay`` must be real, finite and numeric
+    (traced values pass).
 
     Returns a dict: ``spikes`` (bool ``[n_steps, N]``), ``V_mV`` (``[n_steps, N]``, after each
     step's update, only if ``record_v``: 4.6 GB in float32 at 9500 cells and 120000 steps),
