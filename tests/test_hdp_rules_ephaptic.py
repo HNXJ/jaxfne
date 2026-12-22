@@ -1481,6 +1481,19 @@ def test_weights_that_are_not_finite_are_refused_in_params_written_by_hand(form)
         jax.jit(lambda s: s * _pair_v(_pair_params(weight=bad), lif=lif))(1.0)
 
 
+def test_a_weight_too_large_for_float32_is_refused_by_the_builder():
+    kernel = {"src": [0, 1], "dst": [1, 0], "weight": np.array([1e300, 1.0])}
+
+    def build(s):
+        return s * ephaptic_rule_params(kernel, alpha=0.1, v_rest=0.0)["weight"]
+
+    with jax.enable_x64(False), np.errstate(over="ignore"):
+        with pytest.raises(ValueError, match="weight must be finite"):
+            build(1.0)
+        with pytest.raises(ValueError, match="weight must be finite"):
+            jax.jit(build)(1.0)
+
+
 @pytest.mark.parametrize("weight", [0.5, np.float32(0.5), jnp.asarray(0.5)])
 def test_one_scalar_weight_serves_every_pair(weight):
     ids = {"src": [0, 1], "dst": [1, 0]}

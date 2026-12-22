@@ -718,8 +718,12 @@ def test_complex_traced_array_is_refused_by_dtype():
     assert np.all(np.isfinite(np.asarray(run(jnp.ones((N, 2), jnp.float32)))))
 
 
+def _jax_float16(x):
+    return jnp.asarray(x, jnp.float16)
+
+
 @pytest.mark.parametrize("name", ["R", "C", "q_replay"])
-@pytest.mark.parametrize("form", [np.array, jnp.asarray, np.ndarray.tolist])
+@pytest.mark.parametrize("form", [np.array, jnp.asarray, np.ndarray.tolist, np.float16, _jax_float16])
 def test_fixed_arrays_are_checked_inside_jit_as_outside(form, name):
     params, kw = _base_network_args(n_steps=12)
     arrays = {"R": np.full((1, 4, 2), 1e-3), "C": np.full((4, 1), 0.5), "q_replay": np.ones((12, 1))}
