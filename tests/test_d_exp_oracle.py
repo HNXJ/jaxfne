@@ -80,12 +80,17 @@ def test_adex_exp_integrator_exact_for_linear_subthreshold_vw():
         Vreset_mV=p.Vreset_mV.astype(fdtype),
         Tref_ms=p.Tref_ms.astype(fdtype),
     )
-    C = float(p.C_pF[0]); gL = float(p.gL_nS[0]); EL = float(p.EL_mV[0])
-    a = float(p.a_nS[0]); tauw = float(p.tauw_ms[0]); I_pA = 120.0
+    C = float(p.C_pF[0])
+    gL = float(p.gL_nS[0])
+    EL = float(p.EL_mV[0])
+    a = float(p.a_nS[0])
+    tauw = float(p.tauw_ms[0])
+    I_pA = 120.0
     A = np.array([[-gL / C, -1.0 / C], [a / tauw, -1.0 / tauw]], dtype=np.float64)
     b = np.array([(gL * EL + I_pA) / C, -a * EL / tauw], dtype=np.float64)
     M = np.zeros((3, 3), dtype=np.float64)
-    M[:2, :2] = A; M[:2, 2] = b
+    M[:2, :2] = A
+    M[:2, 2] = b
     t_total = 20.0
     exact = (expm(M * t_total) @ np.array([EL, 0.0, 1.0]))[:2]
 
@@ -150,8 +155,10 @@ def test_coupled_system_strang_order_two():
         fs, _ = simulate_coupled_system(nodes, edges, {}, {}, n_steps, dt_macro, coupling_order=order)
         return abs(float(fs["B"]) - exact_y)
 
-    err1_c = _run(0.2, 1); err1_f = _run(0.05, 1)
-    err2_c = _run(0.2, 2); err2_f = _run(0.05, 2)
+    err1_c = _run(0.2, 1)
+    err1_f = _run(0.05, 1)
+    err2_c = _run(0.2, 2)
+    err2_f = _run(0.05, 2)
     slope1 = math.log(err1_c / max(err1_f, 1e-15)) / math.log(4.0)
     slope2 = math.log(err2_c / max(err2_f, 1e-15)) / math.log(4.0)
     assert err2_f < 0.05 * err1_f, f"order-2 ({err2_f:.4e}) should crush order-1 ({err1_f:.4e})"

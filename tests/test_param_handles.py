@@ -411,6 +411,50 @@ def test_model_tune_handle_optax_unavailable_returns_revise(monkeypatch):
     )
     assert result.summary["tuning_status"] == "optax_guarded_path_no_loop_v0.0.8"
     assert result.summary["acceptance_decision"] == "REVISE"
+    # The reason is the missing package, not a claim about spiking resets.
+    assert result.summary["warnings"] == ["optax_not_installed_gradient_loop_not_run"]
+
+
+def test_tune_handles_optax_unavailable_reports_missing_package(monkeypatch):
+    """The handles loop's own stub (``_optax_unavailable_result``), reached through ``tune_handles``."""
+    import jaxfne.optim.handles as handles_mod
+
+    def _missing():
+        raise ImportError("This feature requires optional dependency 'optax'.")
+
+    monkeypatch.setattr(handles_mod, "require_optax", _missing)
+    result = jtfne.tune_handles(
+        _izh_model(),
+        objectives=_rate_objective(12, 10.0),
+        parameters={"cells.izhikevich.a[all]": (0.005, 0.08)},
+        optimizer=jtfne.optax_adam(learning_rate=0.05, differentiability_status="declared_surrogate"),
+        simulation=_izh_sim(),
+        steps=3,
+        seed=0,
+    )
+    assert result.summary["tuning_status"] == "optax_guarded_path_no_loop_v0.0.8"
+    assert result.summary["optax_status"] == "unavailable"
+    assert result.summary["warnings"] == ["optax_not_installed_gradient_loop_not_run"]
+
+
+def test_model_tune_scalar_optax_unavailable_reports_missing_package(monkeypatch):
+    import jaxfne.optim as optim_pkg
+
+    def _missing():
+        raise ImportError("This feature requires optional dependency 'optax'.")
+
+    monkeypatch.setattr(optim_pkg, "require_optax", _missing)
+    result = _izh_model().tune(
+        objectives=_rate_objective(12, 10.0),
+        optimizer=jtfne.optax_adam(learning_rate=0.05, differentiability_status="declared_surrogate"),
+        parameter="drive_gain",
+        steps=3,
+        seed=0,
+        simulation=_izh_sim(),
+        strict=False,
+    )
+    assert result.summary["optax_status"] == "unavailable"
+    assert result.summary["warnings"] == ["optax_not_installed_gradient_loop_not_run"]
 
 
 def test_optax_surrogate_soft_rate_loop_runs():
