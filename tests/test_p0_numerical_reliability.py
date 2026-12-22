@@ -468,3 +468,43 @@ def test_optax_adamw_root_export() -> None:
     assert hasattr(jaxfne, "optax_adamw") and callable(jaxfne.optax_adamw)
     spec = jaxfne.optax_adamw(learning_rate=1e-2)
     assert spec.optimizer == "optax_adamw"
+
+
+def test_macro_bridge_rate_is_spike_count_over_elapsed_time_at_every_macro_update() -> None:
+    """With macro_stride > 1 the micro rate handed to the macro model is the masked spike count
+    divided by (masked cells * elapsed time), by hand: the first update has one step elapsed, later
+    ones a whole stride."""
+    spec = CustomPopulationSpec(
+        name="_test_macro_rate",
+        init_fn=lambda p: jnp.zeros((1,), dtype=jnp.float32),
+        step_fn=lambda st, inputs, dt_ms, params: (
+            jnp.array([inputs["r_in"]], dtype=st.dtype), {"y": inputs["r_in"]}),
+    )
+    stride, dt_ms = 4, 0.5
+    desc = register_macro_bridge_rule(
+        "_test_macro_rate_rule", spec, n_macro_state=1, macro_stride=stride,
+        macro_input_key="r_in", output_key="y", delay_steps=0,
+    )
+    _, rule_fn = get_hdp_rule(desc.name)
+    mask = jnp.array([1.0, 1.0, 1.0, 0.0], dtype=jnp.float32)  # three micro cells; cell 3 must not count
+    masked_counts = [2, 1, 3, 0, 1]  # spikes of the three masked cells at steps 0..4
+    aux = jnp.zeros((len(desc.aux_coords),), dtype=jnp.float32)
+    rates = {}
+    for step, count in enumerate(masked_counts):
+        spikes = jnp.array([1.0 if i < count else 0.0 for i in range(3)] + [1.0], dtype=jnp.float32)
+        ctx = HDPRuleContext(
+            H=jnp.zeros((4,), dtype=jnp.float32), aux=aux, v=jnp.zeros((4,), dtype=jnp.float32),
+            u=jnp.zeros((4,), dtype=jnp.float32), spikes=spikes,
+            prev_spikes=jnp.zeros((4,), dtype=jnp.float32), syn_state=jnp.zeros((4,), dtype=jnp.float32),
+            w=jnp.zeros((1,), dtype=jnp.float32), pre=jnp.array([0], dtype=jnp.int32),
+            post=jnp.array([1], dtype=jnp.int32), exc_mask=jnp.ones((1,), dtype=bool),
+            dt=jnp.float32(dt_ms), n_neurons=4,
+            rule_params={**desc.default_params, "micro_mask": mask, "w_fb": 0.0},
+            key=jax.random.PRNGKey(0),
+        )
+        aux = ctx.aux + rule_fn(ctx).j_aux
+        if step in (0, stride):
+            rates[step] = float(aux[0])
+    # step 0: 2 spikes, one step (0.5 ms) elapsed; step 4: steps 1..4 hold 1+3+0+1 = 5 spikes over 2.0 ms
+    assert rates[0] == pytest.approx(2 / (3 * 0.5e-3), rel=1e-5)
+    assert rates[stride] == pytest.approx(5 / (3 * 2.0e-3), rel=1e-5)

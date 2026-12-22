@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2994 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2998 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1316,6 +1316,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
 | `ValueError` | `overrides for cell type {...}: {...}={...} must be {...} for the kernel to integrate it` |
 | `ValueError` | `step_order must be 'default' or 'brian2', got {...}` |
+| `ValueError` | `adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; got Tref_ms in` |
 | `ValueError` | `integrator must be 'euler' or 'exp', got {...}` |
 | `ValueError` | `{...} must be a number; got {...}` |
 | `ValueError` | `{...} must be a finite float >= 0; got {...}` |

@@ -256,11 +256,28 @@ def adex_step(
       ``delta_ms = dt_ms * (v_thr - V) / (v_cand - V)``, resets at ``t + delta_ms``
       (applying ``b_pA`` to ``w`` at crossing), and propagates the remaining
       ``dt_ms - delta_ms`` with the selected ``integrator`` (including
-      ``exp_current`` at ``Vreset_mV``). Valid for ``Tref_ms == 0`` or
-      ``dt_ms <= Tref_ms`` (integer refractory step clamp).
+      ``exp_current`` at ``Vreset_mV``). The crossing time is sub-step; the refractory
+      period stays a whole number of steps (``round(Tref_ms / dt_ms)``), counted from the
+      next step, so the next spike can come up to about one step late. A cell with
+      ``0 < Tref_ms < dt_ms`` would stay clamped for the rest of its step and lose most of
+      its free evolution, so ``substep_events=True`` refuses it with ``ValueError`` when
+      ``Tref_ms`` is concrete; a traced ``Tref_ms`` cannot be checked and passes.
     """
     if step_order not in _STEP_ORDERS:
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
+    if substep_events:
+        try:
+            _tref = np.asarray(jax.device_get(params.Tref_ms), dtype=np.float64)
+            _dt = float(dt_ms)
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError, ValueError):
+            _tref = None  # traced: cannot be checked here
+        # The margin covers float32 rounding: float32(0.7) is just below 0.7.
+        if _tref is not None and bool(np.any((_tref > 0.0) & (_tref < _dt * (1.0 - 1e-6)))):
+            raise ValueError(
+                "adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; "
+                f"got Tref_ms in (0, dt_ms={_dt}): the cell would stay clamped for the rest "
+                "of its step. Use a smaller dt_ms or substep_events=False"
+            )
     if integrator not in _DECAYS:
         raise ValueError(f"integrator must be 'euler' or 'exp', got {integrator!r}")
     V, w, ref = state
@@ -1269,6 +1286,28 @@ def simulate_adex(
     inside the window reproduce the all-steps drive run bit-for-bit. Given
     without the six drive arguments, they are refused rather than silently
     ignored.
+
+    ``return_state=True`` adds ``state`` to the result: ``V_mV``, ``w_pA``, ``ref_steps``,
+    ``g_nS``, ``delay_ring`` (spikes of the last ``ring_length`` steps), ``ext_ring`` (pending
+    external counts), ``step`` (a 0-d ``int32`` count of steps run), ``ext_key`` (the drive key as
+    it stood after the last step) and the sizes ``n_neurons``, ``n_receptors``, ``ring_length`` and
+    ``n_ext_targets``. ``state=`` resumes from such a mapping with the same network and drive
+    arguments; the key chain continues from ``state["ext_key"]``, so ``key`` is not used again.
+    Run in blocks, the spikes and voltages equal those of one unsegmented run
+    (``tests/test_emitters_adex.py``, ``simulate_adex_chunks``). Arrays indexed by step
+    (``I_ext_pA`` of shape ``[n_steps, N]``) start at index 0 in every call, so pass each block its own
+    slice. ``state`` or ``return_state`` is refused with ``edge_delivery="event"``,
+    ``source_feedback``, ``spike_replace_*`` and ``edge_gain_schedule``; ``state`` is also
+    refused with ``V0_mV`` (the state holds ``V``), a per-step ``ext_lambda`` schedule (1-d or
+    2-d), a 2-d ``extm_lambda`` schedule and an ``ext_t_start_steps`` / ``ext_t_stop_steps``
+    window, and when its sizes differ from this network's, when ``step`` or ``ext_key`` is
+    missing, or, with an external drive, when ``ext_key`` is neither a PRNG key nor a ``uint32``
+    array of shape ``(2,)`` (``(n_entries, 2)`` with the multi-target drive).
+
+    ``checkpoint_every=K`` (None by default) recomputes the scan in blocks of ``K`` steps
+    (``jax.checkpoint``) during reverse-mode differentiation, which lowers the memory a gradient
+    through a long run needs and leaves the forward result unchanged. ``K`` must be a positive
+    divisor of ``n_steps``; it is refused with ``source_feedback`` and with delay-0 edges.
 
     ``I_ext_pA`` is None, shape ``[N]`` (every step), or ``[n_steps, N]``. ``V0_mV`` is None
     (rest at ``EL``) or shape ``[N]``. ``edge_*`` arrays are all given or all None. Edge
