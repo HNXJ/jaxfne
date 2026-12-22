@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal, localcontext
 
 import jax
 import jax.numpy as jnp
@@ -266,7 +267,7 @@ def test_ephaptic_four_property_separation_and_closed_loop_stability():
         assert diag_uneq["potential_reciprocity_rel_err"] > 1e-4
 
         # 3. Closed-loop stability: rho < 1 converges to (I - M)^{-1} u; rho > 1 diverges
-        M_ok = np.asarray(C_stable) @ np.asarray(B_consv)
+        M_ok = np.asarray(C_stable) @ np.asarray(B_consv).T
         u = np.array([1.0, -0.5, 0.25], dtype=np.float64)
         x = np.zeros(3, dtype=np.float64)
         for _ in range(40):
@@ -286,7 +287,7 @@ def test_ephaptic_four_property_separation_and_closed_loop_stability():
             e_sym, C_unstable, potential_matrix=G_sym, source_matrix=B_consv
         )
         assert diag_unstable["static_operator_contraction_margin"] < -1.0
-        M_bad = np.asarray(C_unstable) @ np.asarray(B_consv)
+        M_bad = np.asarray(C_unstable) @ np.asarray(B_consv).T
         x_bad = np.zeros(3, dtype=np.float64)
         for _ in range(25):
             x_bad = M_bad @ x_bad + u
@@ -536,7 +537,7 @@ def test_static_operator_contraction_vs_delayed_nonlinear_instability():
         assert diag["guarantees_nonlinear_spiking_stability"] is False
 
         # Coupled delayed nonlinear recurrence sustains large oscillations despite static contraction
-        M_op = np.asarray(C) @ np.asarray(B)
+        M_op = np.asarray(C) @ np.asarray(B).T
         hist = [np.array([0.05, -0.02, 0.03], dtype=np.float64) for _ in range(4)]
         for _ in range(200):
             x_now = hist[-1]
@@ -545,3 +546,660 @@ def test_static_operator_contraction_vs_delayed_nonlinear_instability():
             hist.append(x_next)
         tail = np.stack(hist[-60:], axis=0)
         assert float(np.std(tail)) > 0.3
+
+
+# ---------------------------------------------------------------------------
+# Return operator of the ephaptic loop
+# ---------------------------------------------------------------------------
+
+
+def test_diagnostics_return_operator_hand_cases():
+    # Loop: cell current -> plane current via B.T -> cell feedback via C; M = C @ B.T.
+    field = np.zeros((2, 2))
+    B = np.array([[1.0, -1.0], [1.0, -1.0]])
+    # Every plane sees the same field and the sources conserve current: no feedback.
+    C_null = 0.9 * np.array([[1.0, 1.0], [-1.0, -1.0]])
+    d_null = ephaptic_operator_diagnostics(field, C_null, source_matrix=B)
+    assert d_null["static_operator_spectral_radius"] == pytest.approx(0.0, abs=1e-12)
+    assert d_null["static_operator_contraction_margin"] == pytest.approx(1.0, abs=1e-12)
+    # Planes with opposite field: M = 1.8 * ones((2, 2)), eigenvalues 3.6 and 0.
+    C_amp = 0.9 * np.array([[1.0, -1.0], [1.0, -1.0]])
+    d_amp = ephaptic_operator_diagnostics(field, C_amp, source_matrix=B)
+    assert d_amp["static_operator_spectral_radius"] == pytest.approx(3.6, rel=1e-12)
+    assert d_amp["static_operator_contraction_margin"] == pytest.approx(-2.6, rel=1e-12)
+
+
+def test_diagnostics_two_cells_four_planes_match_plane_loop():
+    rng = np.random.default_rng(3)
+    C = rng.standard_normal((2, 4))
+    B = rng.standard_normal((2, 4))
+    field = rng.standard_normal((3, 4))
+    M = np.zeros((2, 2))
+    for i in range(2):
+        for j in range(2):
+            M[i, j] = sum(C[i, p] * B[j, p] for p in range(4))
+    out = ephaptic_operator_diagnostics(field, C, source_matrix=B)
+    assert out["static_operator_spectral_radius"] == pytest.approx(
+        float(np.max(np.abs(np.linalg.eigvals(M)))), rel=1e-12
+    )
+
+
+def test_diagnostics_refuses_wrong_plane_count():
+    field = np.zeros((2, 2))
+    with pytest.raises(ValueError, match="plane"):
+        ephaptic_operator_diagnostics(field, np.ones((2, 3)), source_matrix=np.ones((2, 4)))
+    # C[3, 2] with B[2, 3]: the plane axes (2 and 3) differ even though C.shape[1] == B.shape[0].
+    with pytest.raises(ValueError, match="plane"):
+        ephaptic_operator_diagnostics(np.zeros((3, 3)), np.ones((3, 2)), source_matrix=np.ones((2, 3)))
+
+
+def test_diagnostics_field_symmetry_and_margin_statements():
+    eye = np.eye(2)
+    anti = ephaptic_operator_diagnostics(np.array([[0.0, 1.0], [-1.0, 0.0]]), eye)
+    sym = ephaptic_operator_diagnostics(np.array([[1.0, 2.0], [2.0, 3.0]]), eye)
+    assert anti["field_symmetry_rel_err"] == pytest.approx(2.0, rel=1e-12)
+    assert sym["field_symmetry_rel_err"] == pytest.approx(0.0, abs=1e-12)
+    # The margin is 1 - spectral radius although the norms of this operator exceed 1.
+    nilp = np.array([[0.0, 5.0], [0.0, 0.0]])
+    out = ephaptic_operator_diagnostics(eye, nilp)
+    assert out["static_operator_spectral_radius"] == pytest.approx(0.0, abs=1e-12)
+    assert out["static_operator_contraction_margin"] == pytest.approx(1.0)
+    assert out["l1_norm"] == pytest.approx(5.0)
+    assert out["linf_norm"] == pytest.approx(5.0)
+
+
+# ---------------------------------------------------------------------------
+# Kirchhoff source matrix
+# ---------------------------------------------------------------------------
+
+
+def test_kirchhoff_conservation_judged_on_given_values():
+    rows = [[1.0, -0.6, -0.4]]
+    for given in (rows, np.asarray(rows, dtype=np.float64), np.asarray(rows, dtype=np.float32)):
+        assert kirchhoff_planar_source_matrix(given).shape == (1, 3)
+    rng = np.random.default_rng(1)
+    w = rng.standard_normal((500, 6))
+    w[:, -1] = -np.sum(w[:, :-1], axis=1)
+    assert kirchhoff_planar_source_matrix(w).shape == (500, 6)
+    assert kirchhoff_planar_source_matrix(np.array([[0.0, 0.0]])).shape == (1, 2)
+    assert kirchhoff_planar_source_matrix(np.array([[2, -2]])).shape == (1, 2)
+    # Relative to sum |w|: a tiny row that does not conserve is refused.
+    with pytest.raises(ValueError, match="Kirchhoff conservation violated"):
+        kirchhoff_planar_source_matrix(np.array([[1e-13, 1e-13]]))
+
+
+def test_kirchhoff_tolerance_domain():
+    with pytest.raises(ValueError, match="tol"):
+        kirchhoff_planar_source_matrix(np.array([[1.0, 1.0]]), tol=float("nan"))
+    with pytest.raises(ValueError, match="tol"):
+        kirchhoff_planar_source_matrix(np.array([[1.0, -1.0]]), tol=-1e-3)
+    with pytest.raises(ValueError, match="tol"):
+        kirchhoff_planar_source_matrix(np.array([[1.0, -1.0]]), tol=float("inf"))
+    # A loose tolerance admits a row that is conserved only to 10 percent.
+    assert kirchhoff_planar_source_matrix(np.array([[1.0, -0.95]]), tol=0.1).shape == (1, 2)
+
+
+def test_kirchhoff_traced_rows_fail_closed_and_gradient_is_unchanged():
+    f = jax.jit(kirchhoff_planar_source_matrix)
+    assert bool(jnp.all(jnp.isnan(f(jnp.array([[1.0, 1.0]])))))
+    np.testing.assert_allclose(np.asarray(f(jnp.array([[1.0, -1.0]]))), [[1.0, -1.0]])
+    mixed = np.asarray(f(jnp.array([[1.0, -1.0], [1.0, 1.0]])))
+    assert np.all(np.isfinite(mixed[0])) and np.all(np.isnan(mixed[1]))
+    w = jnp.array([[0.5, -0.25, -0.25]])
+    g = jax.grad(lambda x: jnp.sum(kirchhoff_planar_source_matrix(x) ** 2))(w)
+    np.testing.assert_allclose(np.asarray(g), 2.0 * np.asarray(w))
+
+
+# ---------------------------------------------------------------------------
+# Coupling matrix
+# ---------------------------------------------------------------------------
+
+
+def test_coupling_obs_index_must_be_valid_integers():
+    e = jnp.ones((3, 2))
+    gL = jnp.array([10.0])
+    for bad in (jnp.array([7]), jnp.array([-1]), np.array([1.9]), np.array([True])):
+        with pytest.raises(ValueError, match="obs_index"):
+            planar_ephaptic_coupling_matrix(e, bad, gL, 0.12)
+
+
+def test_coupling_integer_field_operator_keeps_gains():
+    C = planar_ephaptic_coupling_matrix(
+        jnp.array([[2]]), jnp.array([0]), jnp.array([10.5]), 0.12, alpha=0.5
+    )
+    np.testing.assert_allclose(float(C[0, 0]), 1.26, rtol=1e-6)
+
+
+def test_coupling_alpha_scalar_or_per_cell_only():
+    e = jnp.ones((2, 2))
+    idx = jnp.array([0])
+    gL = jnp.array([10.0])
+    with pytest.raises(ValueError, match="alpha"):
+        planar_ephaptic_coupling_matrix(e, idx, gL, 0.12, alpha=jnp.ones(3))
+    with pytest.raises(ValueError, match="alpha"):
+        planar_ephaptic_coupling_matrix(e, idx, gL, 0.12, alpha=jnp.ones((1, 1)))
+    ok = planar_ephaptic_coupling_matrix(e, idx, gL, 0.12, alpha=jnp.array([2.0]))
+    np.testing.assert_allclose(np.asarray(ok), 2.4)
+
+
+def test_coupling_gain_and_mask_domains():
+    e = jnp.ones((2, 2))
+    idx = jnp.array([0])
+    with pytest.raises(ValueError, match="gL_nS"):
+        planar_ephaptic_coupling_matrix(e, idx, jnp.array([-1.0]), 0.12)
+    with pytest.raises(ValueError, match="local_mask"):
+        planar_ephaptic_coupling_matrix(e, idx, jnp.array([1.0]), 0.12, local_mask=jnp.array([[1.0, jnp.nan]]))
+    C = planar_ephaptic_coupling_matrix(
+        e, idx, jnp.array([10.0]), 0.1, local_mask=np.array([[True, False]])
+    )
+    np.testing.assert_allclose(np.asarray(C), [[1.0, 0.0]], rtol=1e-6)
+
+
+def test_coupling_entries_match_explicit_loop():
+    with jax.enable_x64():
+        rng = np.random.default_rng(8)
+        K_obs, M_src, N = 4, 3, 5
+        e = rng.standard_normal((K_obs, M_src)) + 2.0
+        idx = np.array([3, 0, 2, 0, 1])
+        gL = rng.uniform(2.0, 9.0, N)
+        k_mm = rng.uniform(0.05, 0.5, N)
+        alpha = rng.uniform(0.3, 3.0, N)
+        mask = rng.choice([0.0, 0.3, 0.7, 1.0], size=(N, M_src))
+        C = planar_ephaptic_coupling_matrix(
+            jnp.asarray(e), jnp.asarray(idx), jnp.asarray(gL), jnp.asarray(k_mm), alpha=jnp.asarray(alpha),
+            local_mask=jnp.asarray(mask),
+        )
+        want = np.zeros((N, M_src))
+        for i in range(N):
+            for m in range(M_src):
+                want[i, m] = alpha[i] * gL[i] * k_mm[i] * e[idx[i], m] * mask[i, m]
+        np.testing.assert_allclose(np.asarray(C), want, rtol=1e-13, atol=1e-15)
+
+
+def test_coupling_traced_invalid_rows_are_nan():
+    f = jax.jit(planar_ephaptic_coupling_matrix)
+    e = jnp.ones((3, 2))
+    out = np.asarray(f(e, jnp.array([0, 7]), jnp.array([1.0, 1.0]), 0.12))
+    assert np.all(np.isfinite(out[0])) and np.all(np.isnan(out[1]))
+    out = np.asarray(f(e, jnp.array([0, 1]), jnp.array([1.0, -1.0]), 0.12))
+    assert np.all(np.isfinite(out[0])) and np.all(np.isnan(out[1]))
+
+
+# ---------------------------------------------------------------------------
+# Disc potential without cancellation, and the sign convention
+# ---------------------------------------------------------------------------
+
+
+def _disc_potential_exact(d_um, r_um, curr_pA, sigma):
+    """Thin-disc on-axis potential (V) from the defining difference, in 60-digit decimal arithmetic."""
+    with localcontext() as ctx:
+        ctx.prec = 60
+        pi = Decimal("3.14159265358979323846264338327950288419716939937510582097494")
+        r = Decimal(r_um) * Decimal("1e-6")
+        d = abs(Decimal(d_um)) * Decimal("1e-6")
+        dens = Decimal(curr_pA) * Decimal("1e-12") / (pi * r * r)
+        return float(dens / (2 * Decimal(sigma)) * ((r * r + d * d).sqrt() - d))
+
+
+def test_disc_on_axis_potential_float32_has_no_cancellation():
+    for d_um in (1.0e3, 2.0e4, 1.0e5):
+        got = float(
+            disc_on_axis_potential_v(
+                jnp.float32(d_um), jnp.float32(42.0), jnp.float32(1.0), jnp.float32(0.5)
+            )
+        )
+        want = _disc_potential_exact(d_um, 42.0, 1.0, 0.5)
+        assert abs(got - want) / want <= 1e-6, (d_um, got, want)
+
+
+def test_disc_on_axis_potential_matches_difference_form_in_x64():
+    with jax.enable_x64():
+        r_um, curr, sigma = 42.0, 7.0, 0.3
+        for d_um in (0.0, 1.0, 10.0, -42.0, 3.0 * r_um, 10.0 * r_um, -10.0 * r_um):
+            got = float(disc_on_axis_potential_v(d_um, r_um, curr, sigma))
+            r_m, d_m = r_um * 1e-6, abs(d_um) * 1e-6
+            old = curr * 1e-12 / (2.0 * math.pi * r_m * r_m * sigma) * (math.sqrt(r_m * r_m + d_m * d_m) - d_m)
+            assert abs(got - old) <= 1e-12 * abs(old)
+
+
+def test_disc_on_axis_potential_gradient_finite_for_valid_entries():
+    with jax.enable_x64():
+        d = jnp.array([0.0, 50.0, -50.0, 10.0])
+        r = jnp.array([100.0, 100.0, 100.0, -5.0])
+
+        def total(dd, rr):
+            return jnp.nansum(disc_on_axis_potential_v(dd, rr, 1.0, 0.3))
+
+        g = np.asarray(jax.jit(jax.grad(total))(d, r))
+        assert np.all(np.isfinite(g))
+        assert g[0] == 0.0
+        h = 1e-5
+        fd = (float(disc_on_axis_potential_v(50.0 + h, 100.0)) - float(disc_on_axis_potential_v(50.0 - h, 100.0))) / (2 * h)
+        np.testing.assert_allclose(g[1], fd, rtol=1e-6)
+        assert g[1] < 0.0 < g[2]
+
+
+def test_field_sign_convention_z_versus_depth():
+    # z increases toward the pia and E_axis = +dPhi/dz. A cell 500 um below the pia, observed
+    # in a slab 100-300 um below the pia (above the source), is passed with z = -depth.
+    with jax.enable_x64():
+        depth_src = jnp.array([500.0])
+        depth_slab = jnp.array([[100.0, 300.0]])
+        e_z = planar_ephaptic_field_operator(-depth_src, 100.0, -depth_slab[:, ::-1])
+        assert float(e_z[0, 0]) < 0.0  # potential falls away from a positive source, toward the pia
+        # The same numbers passed as depth (wrong axis) put the slab below the source.
+        e_depth = planar_ephaptic_field_operator(depth_src, 100.0, depth_slab)
+        assert float(e_depth[0, 0]) > 0.0
+        np.testing.assert_allclose(float(e_depth[0, 0]), -float(e_z[0, 0]), rtol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# Spectral decompositions: explicit NumPy references
+# ---------------------------------------------------------------------------
+
+
+def _cplx(rng, shape):
+    return rng.standard_normal(shape) + 1j * rng.standard_normal(shape)
+
+
+def _pair_loop_reference(K, src, pol):
+    Q, M, C, F = K.shape
+    T = src.shape[0]
+    Kbar = np.zeros((Q, C, F), dtype=complex)
+    for q in range(Q):
+        for c in range(C):
+            for f in range(F):
+                Kbar[q, c, f] = sum(K[q, m, c, f] for m in range(M)) / M
+    Phi = np.zeros((T, Q, C, F), dtype=complex)
+    Phi_coh = np.zeros_like(Phi)
+    Phi_res = np.zeros_like(Phi)
+    I_sum = np.zeros((T, Q, F), dtype=complex)
+    for k in range(T):
+        for q in range(Q):
+            for f in range(F):
+                I_sum[k, q, f] = sum(src[k, q, m, f] for m in range(M))
+                for c in range(C):
+                    Phi[k, q, c, f] = sum(K[q, m, c, f] * src[k, q, m, f] for m in range(M))
+                    Phi_coh[k, q, c, f] = Kbar[q, c, f] * I_sum[k, q, f]
+                    Phi_res[k, q, c, f] = sum((K[q, m, c, f] - Kbar[q, c, f]) * src[k, q, m, f] for m in range(M))
+    ref = {name: np.zeros((C, F, Q, Q)) for name in ("P_pair", "P_coh", "P_disp", "proj_cos")}
+    S = np.zeros((F, Q, Q), dtype=complex)
+    ref["coherency"] = np.zeros((F, Q, Q))
+    ref["src_cos"] = np.zeros((F, Q, Q))
+    ref["src_cos_polarity_aligned"] = np.zeros((F, Q, Q))
+    for f in range(F):
+        for q in range(Q):
+            for p in range(Q):
+                S[f, q, p] = np.mean([I_sum[k, q, f] * np.conj(I_sum[k, p, f]) for k in range(T)])
+    for f in range(F):
+        for q in range(Q):
+            for p in range(Q):
+                ref["coherency"][f, q, p] = abs(S[f, q, p]) / math.sqrt(S[f, q, q].real * S[f, p, p].real)
+                ref["src_cos"][f, q, p] = S[f, q, p].real / abs(S[f, q, p])
+                ref["src_cos_polarity_aligned"][f, q, p] = pol[q] * pol[p] * ref["src_cos"][f, q, p]
+                for c in range(C):
+                    H = Kbar[q, c, f] * np.conj(Kbar[p, c, f])
+                    ref["proj_cos"][c, f, q, p] = H.real / abs(H)
+                    ref["P_pair"][c, f, q, p] = np.mean(
+                        [(Phi[k, q, c, f] * np.conj(Phi[k, p, c, f])).real for k in range(T)]
+                    )
+                    ref["P_coh"][c, f, q, p] = (H * S[f, q, p]).real
+                    ref["P_disp"][c, f, q, p] = np.mean(
+                        [
+                            (
+                                Phi_coh[k, q, c, f] * np.conj(Phi_res[k, p, c, f])
+                                + Phi_res[k, q, c, f] * np.conj(Phi_coh[k, p, c, f])
+                                + Phi_res[k, q, c, f] * np.conj(Phi_res[k, p, c, f])
+                            ).real
+                            for k in range(T)
+                        ]
+                    )
+    return ref
+
+
+def _endogenous_loop_reference(src):
+    T, M, F = src.shape
+    S = np.zeros((F, M, M), dtype=complex)
+    for f in range(F):
+        for m in range(M):
+            for n in range(M):
+                S[f, m, n] = np.mean([src[k, m, f] * np.conj(src[k, n, f]) for k in range(T)])
+    ref = {key: np.zeros(F) for key in ("P_sum", "P_auto", "P_cross", "rho_endog", "msc", "cross_power_frac")}
+    for f in range(F):
+        P_auto = sum(S[f, m, m].real for m in range(M))
+        P_sum = sum(S[f, m, n].real for m in range(M) for n in range(M))
+        P_cross = sum(S[f, m, n].real for m in range(M) for n in range(M) if m != n)
+        ref["P_sum"][f] = P_sum
+        ref["P_auto"][f] = P_auto
+        ref["P_cross"][f] = P_cross
+        ref["rho_endog"][f] = P_cross / ((M - 1) * P_auto)
+        ref["cross_power_frac"][f] = P_cross / P_sum
+        ref["msc"][f] = sum(
+            abs(S[f, m, n]) ** 2 / (S[f, m, m].real * S[f, n, n].real)
+            for m in range(M)
+            for n in range(M)
+            if m != n
+        ) / (M * (M - 1))
+    return ref
+
+
+def _four_comp_loop_reference(phi):
+    T, P, M, C, F, R = phi.shape
+    ref = {
+        "P_total": np.zeros((C, F)),
+        "P_within_cell_same_comp": np.zeros((C, F)),
+        "P_within_cell_cross_comp": np.zeros((C, F)),
+        "P_within_pop_rxr": np.zeros((C, F, R, R)),
+        "P_cross_pop_rxr": np.zeros((C, F, R, R)),
+    }
+    for c in range(C):
+        for f in range(F):
+            tot = np.array([sum(phi[k, p, m, c, f, r] for p in range(P) for m in range(M) for r in range(R)) for k in range(T)])
+            ref["P_total"][c, f] = np.mean(np.abs(tot) ** 2)
+            same = sum(np.mean(np.abs(phi[:, p, m, c, f, r]) ** 2) for p in range(P) for m in range(M) for r in range(R))
+            cell = sum(
+                np.mean(np.abs(np.array([sum(phi[k, p, m, c, f, r] for r in range(R)) for k in range(T)])) ** 2)
+                for p in range(P)
+                for m in range(M)
+            )
+            ref["P_within_cell_same_comp"][c, f] = same
+            ref["P_within_cell_cross_comp"][c, f] = cell - same
+            for i in range(R):
+                for j in range(R):
+                    t_within = 0.0
+                    a_within = 0.0
+                    for p in range(P):
+                        pop_i = np.array([sum(phi[k, p, m, c, f, i] for m in range(M)) for k in range(T)])
+                        pop_j = np.array([sum(phi[k, p, m, c, f, j] for m in range(M)) for k in range(T)])
+                        t_within += np.mean(pop_i * np.conj(pop_j))
+                        for m in range(M):
+                            a_within += np.mean(phi[:, p, m, c, f, i] * np.conj(phi[:, p, m, c, f, j]))
+                    all_i = np.array([sum(phi[k, p, m, c, f, i] for p in range(P) for m in range(M)) for k in range(T)])
+                    all_j = np.array([sum(phi[k, p, m, c, f, j] for p in range(P) for m in range(M)) for k in range(T)])
+                    ref["P_within_pop_rxr"][c, f, i, j] = (t_within - a_within).real
+                    ref["P_cross_pop_rxr"][c, f, i, j] = (np.mean(all_i * np.conj(all_j)) - t_within).real
+    return ref
+
+
+def test_pair_spectra_match_numpy_loop():
+    with jax.enable_x64():
+        rng = np.random.default_rng(101)
+        Q, M, C, F, T = 3, 3, 2, 3, 5
+        K = _cplx(rng, (Q, M, C, F))
+        src = _cplx(rng, (T, Q, M, F))
+        pol = np.array([1.0, -0.5, 2.0])
+        out = decompose_population_pair_cross_spectra(jnp.asarray(K), jnp.asarray(src), jnp.asarray(pol))
+        ref = _pair_loop_reference(K, src, pol)
+        for key, want in ref.items():
+            np.testing.assert_allclose(np.asarray(out[key]), want, rtol=1e-10, atol=1e-12, err_msg=key)
+        assert float(out["max_pair_rel_closure_err"]) < 1e-13
+        assert float(out["max_coh_disp_rel_closure_err"]) < 1e-13
+
+
+def test_endogenous_metrics_match_numpy_loop():
+    with jax.enable_x64():
+        rng = np.random.default_rng(102)
+        shared = _cplx(rng, (7, 1, 3))
+        src = shared + 0.7 * _cplx(rng, (7, 4, 3))
+        out = endogenous_cross_covariance_metrics(jnp.asarray(src))
+        ref = _endogenous_loop_reference(src)
+        for key, want in ref.items():
+            np.testing.assert_allclose(np.asarray(out[key]), want, rtol=1e-10, atol=1e-12, err_msg=key)
+        assert float(out["max_rel_closure_err"]) < 1e-13
+
+
+def test_four_component_decomposition_matches_numpy_loop():
+    with jax.enable_x64():
+        rng = np.random.default_rng(103)
+        phi = _cplx(rng, (3, 2, 3, 2, 2, 2))
+        out = decompose_extracellular_power_4comp(jnp.asarray(phi))
+        ref = _four_comp_loop_reference(phi)
+        for key, want in ref.items():
+            np.testing.assert_allclose(np.asarray(out[key]), want, rtol=1e-10, atol=1e-12, err_msg=key)
+        np.testing.assert_allclose(
+            np.asarray(out["P_within_pop_coherence"]), ref["P_within_pop_rxr"].sum(axis=(2, 3)), rtol=1e-10, atol=1e-12
+        )
+        np.testing.assert_allclose(
+            np.asarray(out["P_cross_pop_coherence"]), ref["P_cross_pop_rxr"].sum(axis=(2, 3)), rtol=1e-10, atol=1e-12
+        )
+        assert float(out["max_rel_closure_err"]) < 1e-13
+
+
+# ---------------------------------------------------------------------------
+# Scale invariance, zero power and gradients of the dimensionless outputs
+# ---------------------------------------------------------------------------
+
+_SCALES = (1e-12, 1e-6, 1.0, 1e6, 1e12)
+_PAIR_KEYS = ("coherency", "proj_cos", "src_cos", "src_cos_polarity_aligned")
+_ENDO_KEYS = ("msc", "rho_endog", "cross_power_frac")
+
+
+def _scaled_outputs(K, I4, I3, phi, pol, scale, cdtype):
+    pair = decompose_population_pair_cross_spectra(
+        jnp.asarray(K, dtype=cdtype), jnp.asarray(scale * I4, dtype=cdtype), jnp.asarray(pol)
+    )
+    endo = endogenous_cross_covariance_metrics(jnp.asarray(scale * I3, dtype=cdtype))
+    four = decompose_extracellular_power_4comp(jnp.asarray(scale * phi, dtype=cdtype))
+    values = {k: np.asarray(pair[k], dtype=np.float64) for k in _PAIR_KEYS}
+    values.update({k: np.asarray(endo[k], dtype=np.float64) for k in _ENDO_KEYS})
+    closures = [
+        float(pair["max_pair_rel_closure_err"]),
+        float(pair["max_coh_disp_rel_closure_err"]),
+        float(endo["max_rel_closure_err"]),
+        float(four["max_rel_closure_err"]),
+    ]
+    return values, closures
+
+
+def _scale_data():
+    rng = np.random.default_rng(104)
+    K = _cplx(rng, (3, 3, 2, 3))
+    I4 = _cplx(rng, (6, 3, 3, 3))
+    I3 = _cplx(rng, (6, 4, 3)) + _cplx(rng, (6, 1, 3))
+    phi = _cplx(rng, (4, 2, 3, 2, 3, 2))
+    return K, I4, I3, phi, np.array([1.0, -1.0, 0.5])
+
+
+def test_dimensionless_outputs_are_scale_invariant_x64():
+    with jax.enable_x64():
+        K, I4, I3, phi, pol = _scale_data()
+        base, _ = _scaled_outputs(K, I4, I3, phi, pol, 1.0, jnp.complex128)
+        for s in _SCALES:
+            got, closures = _scaled_outputs(K, I4, I3, phi, pol, s, jnp.complex128)
+            for key, want in base.items():
+                assert np.max(np.abs(got[key] - want)) <= 1e-10, (key, s)
+            assert max(closures) < 1e-10, (s, closures)
+
+
+def test_dimensionless_outputs_are_scale_invariant_float32():
+    K, I4, I3, phi, pol = _scale_data()
+    base, _ = _scaled_outputs(K, I4, I3, phi, pol, 1.0, jnp.complex64)
+    for s in _SCALES:
+        got, closures = _scaled_outputs(K, I4, I3, phi, pol, s, jnp.complex64)
+        for key, want in base.items():
+            assert np.max(np.abs(got[key] - want)) <= 1e-4, (key, s)
+        assert max(closures) < 1e-4, (s, closures)
+
+
+def test_zero_power_gives_zero_dimensionless_outputs():
+    with jax.enable_x64():
+        K, I4, I3, phi, pol = _scale_data()
+        zeros, closures = _scaled_outputs(K, I4, I3, phi, pol, 0.0, jnp.complex128)
+        for key in _PAIR_KEYS[0:1] + _PAIR_KEYS[2:] + _ENDO_KEYS:
+            assert np.all(zeros[key] == 0.0), key
+        assert closures == [0.0, 0.0, 0.0, 0.0]
+        silent_transfer = decompose_population_pair_cross_spectra(
+            jnp.zeros_like(jnp.asarray(K)), jnp.asarray(I4), jnp.asarray(pol)
+        )
+        assert np.all(np.asarray(silent_transfer["proj_cos"]) == 0.0)
+
+
+def _gradient_cases():
+    rng = np.random.default_rng(105)
+    Q, M, C, F, T = 3, 3, 2, 3, 6
+    K = _cplx(rng, (Q, M, C, F))
+    src = _cplx(rng, (T, Q, M, F))
+    return K, src
+
+
+def test_dimensionless_pair_gradients_finite_and_match_finite_difference():
+    with jax.enable_x64():
+        K0, I0 = _gradient_cases()
+        pol = jnp.array([1.0, -1.0, 0.5])
+        rng = np.random.default_rng(106)
+
+        def make(key, shape):
+            w = jnp.asarray(rng.standard_normal(shape))
+
+            def f(x):
+                kr, ki, ir, ii = x
+                out = decompose_population_pair_cross_spectra(kr + 1j * ki, ir + 1j * ii, pol)
+                return jnp.sum(w * out[key])
+
+            return f
+
+        K_silent_pop = K0.copy()
+        K_silent_pop[1] = 0.0
+        I_silent_pop = I0.copy()
+        I_silent_pop[:, 1] = 0.0
+        I_silent_cell = I0.copy()
+        I_silent_cell[:, 0, 0, :] = 0.0
+        for key in _PAIR_KEYS:
+            shape = np.asarray(
+                decompose_population_pair_cross_spectra(jnp.asarray(K0), jnp.asarray(I0), pol)[key]
+            ).shape
+            f = make(key, shape)
+            for K, src in ((K0, I_silent_pop), (K_silent_pop, I0), (K0, I_silent_cell)):
+                x = (jnp.asarray(K.real), jnp.asarray(K.imag), jnp.asarray(src.real), jnp.asarray(src.imag))
+                grads = jax.grad(f)(x)
+                assert all(bool(jnp.all(jnp.isfinite(g))) for g in grads), key
+            x = (jnp.asarray(K0.real), jnp.asarray(K0.imag), jnp.asarray(I0.real), jnp.asarray(I0.imag))
+            direction = tuple(jnp.asarray(rng.standard_normal(a.shape)) for a in x)
+            grads = jax.grad(f)(x)
+            dd = sum(float(jnp.sum(g * d)) for g, d in zip(grads, direction))
+            h = 1e-6
+            plus = f(tuple(a + h * d for a, d in zip(x, direction)))
+            minus = f(tuple(a - h * d for a, d in zip(x, direction)))
+            np.testing.assert_allclose(dd, float((plus - minus) / (2 * h)), rtol=1e-6, atol=1e-8, err_msg=key)
+
+
+def test_dimensionless_endogenous_gradients_finite_and_match_finite_difference():
+    with jax.enable_x64():
+        rng = np.random.default_rng(107)
+        I0 = _cplx(rng, (6, 4, 3)) + _cplx(rng, (6, 1, 3))
+        I_silent = I0.copy()
+        I_silent[:, 0, :] = 0.0
+        for key in _ENDO_KEYS:
+            w = jnp.asarray(rng.standard_normal(3))
+
+            def f(x, key=key, w=w):
+                out = endogenous_cross_covariance_metrics(x[0] + 1j * x[1])
+                return jnp.sum(w * out[key])
+
+            x = (jnp.asarray(I_silent.real), jnp.asarray(I_silent.imag))
+            assert all(bool(jnp.all(jnp.isfinite(g))) for g in jax.grad(f)(x)), key
+            x = (jnp.asarray(I0.real), jnp.asarray(I0.imag))
+            direction = tuple(jnp.asarray(rng.standard_normal(a.shape)) for a in x)
+            grads = jax.grad(f)(x)
+            dd = sum(float(jnp.sum(g * d)) for g, d in zip(grads, direction))
+            h = 1e-6
+            plus = f(tuple(a + h * d for a, d in zip(x, direction)))
+            minus = f(tuple(a - h * d for a, d in zip(x, direction)))
+            np.testing.assert_allclose(dd, float((plus - minus) / (2 * h)), rtol=1e-6, atol=1e-8, err_msg=key)
+
+
+# ---------------------------------------------------------------------------
+# Positive-semidefinite diagnostics
+# ---------------------------------------------------------------------------
+
+
+def test_psd_violation_relative_to_largest_eigenvalue():
+    with jax.enable_x64():
+        # Sources far apart: G is close to diagonal and about 5e-9 V/pA.
+        G = disc_potential_matrix(
+            jnp.array([-5000.0, 0.0, 5000.0]), 100.0, jnp.array([-5000.0, 0.0, 5000.0]), 0.3
+        )
+        eye = jnp.eye(3, dtype=jnp.complex128)
+        S_indef = jnp.broadcast_to(jnp.diag(jnp.array([2.0, 1.0, -1.5], dtype=jnp.complex128)), (2, 3, 3))
+        out = spectral_field_observation(G, eye, S_indef)
+        assert float(out["psd_violation"]) < 1e-12
+        assert float(out["psd_violation_rel"]) > 0.1
+        np.testing.assert_allclose(
+            float(out["psd_violation_rel"]),
+            float(out["psd_violation"]) / float(jnp.max(jnp.abs(jnp.linalg.eigvalsh(out["S_phi"])))),
+            rtol=1e-12,
+        )
+
+        # A valid rank-2 source in units 1e10 larger is positive semidefinite up to rounding.
+        rng = np.random.default_rng(108)
+        G2 = jnp.asarray(rng.standard_normal((3, 3)), dtype=jnp.complex128)
+        L = jnp.asarray(_cplx(rng, (4, 3, 2)))
+        S_rank2 = 1e10 * jnp.einsum("fij,fkj->fik", L, jnp.conj(L))
+        out2 = spectral_field_observation(G2, eye, S_rank2)
+        assert float(out2["psd_violation_rel"]) < 1e-12
+
+        zero = spectral_field_observation(G2, eye, jnp.zeros((2, 3, 3), dtype=jnp.complex128))
+        assert float(zero["psd_violation_rel"]) == 0.0
+        assert float(zero["hermitian_rel_err"]) == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Integer input
+# ---------------------------------------------------------------------------
+
+
+def test_integer_spectra_are_promoted_before_squaring():
+    src = jnp.full((1, 2, 1), 50000, dtype=jnp.int32)  # two identical cells, one taper
+    out = endogenous_cross_covariance_metrics(src)
+    assert float(out["P_auto"][0]) == 5e9
+    assert float(out["P_sum"][0]) == 1e10
+    assert float(out["rho_endog"][0]) == pytest.approx(1.0)
+
+
+def test_integer_transfer_keeps_fractional_polarity():
+    K = jnp.ones((2, 1, 1, 1), dtype=jnp.int32)
+    src = jnp.ones((2, 2, 1, 1), dtype=jnp.complex64)
+    out = decompose_population_pair_cross_spectra(K, src, polarity=jnp.array([0.5, 1.0]))
+    assert float(out["src_cos_polarity_aligned"][0, 0, 1]) == pytest.approx(0.5)
+
+
+def test_integer_inputs_match_float_inputs():
+    rng = np.random.default_rng(109)
+    K_i = rng.integers(-3, 4, (2, 2, 2, 2))
+    I_i = rng.integers(-3, 4, (3, 2, 2, 2))
+    phi_i = rng.integers(-3, 4, (3, 2, 2, 2, 2, 2))
+    G_i = rng.integers(-3, 4, (2, 2))
+    S_i = rng.integers(-3, 4, (2, 2, 2))
+    pairs = (
+        (decompose_population_pair_cross_spectra(jnp.asarray(K_i), jnp.asarray(I_i)),
+         decompose_population_pair_cross_spectra(jnp.asarray(K_i, dtype=jnp.float32), jnp.asarray(I_i, dtype=jnp.float32))),
+        (decompose_extracellular_power_4comp(jnp.asarray(phi_i)),
+         decompose_extracellular_power_4comp(jnp.asarray(phi_i, dtype=jnp.float32))),
+        (spectral_field_observation(jnp.asarray(G_i), jnp.asarray(G_i), jnp.asarray(S_i)),
+         spectral_field_observation(jnp.asarray(G_i, dtype=jnp.float32), jnp.asarray(G_i, dtype=jnp.float32), jnp.asarray(S_i, dtype=jnp.float32))),
+    )
+    for got, want in pairs:
+        for key in want:
+            np.testing.assert_allclose(np.asarray(got[key]), np.asarray(want[key]), rtol=1e-5, atol=1e-6, err_msg=key)
+
+
+# ---------------------------------------------------------------------------
+# Pair cancellation labels
+# ---------------------------------------------------------------------------
+
+
+def test_classify_pair_cancellation_labels_and_nan_refusal():
+    # Negative pair term although the coherent part is not negative: transfer dispersion.
+    assert classify_pair_cancellation(-1.0, 2.0, -0.5, 0.9, 0.9) == "transfer_dispersion"
+    assert classify_pair_cancellation(-1.0, 0.0, 0.0, -0.9, 0.9) == "transfer_dispersion"
+    # Existing labels for a negative coherent part.
+    assert classify_pair_cancellation(-2.0, -1.0, -3.0, 0.5, 0.5) == "quadrature_phase_interaction"
+    assert classify_pair_cancellation(-2.0, -2.0, 0.1, -0.9, 0.8) == "opposite_projection_inphase_current"
+    assert classify_pair_cancellation(-2.0, -2.0, 0.1, 0.9, -0.8) == "same_projection_antiphase_current"
+    assert classify_pair_cancellation(-2.0, -2.0, 0.1, 0.9, 0.8) == "quadrature_phase_interaction"
+    assert classify_pair_cancellation(0.0, 0.0, 0.0, 0.0, 0.0) == "positive"
+    for position in range(5):
+        args = [-1.0, -1.0, -1.0, 0.5, 0.5]
+        args[position] = float("nan")
+        with pytest.raises(ValueError, match="NaN"):
+            classify_pair_cancellation(*args)
