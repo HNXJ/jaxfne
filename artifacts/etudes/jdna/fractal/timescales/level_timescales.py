@@ -495,6 +495,7 @@ def main():
     m = sub.add_parser("merge", help="summarise raw shard files into the json")
     m.add_argument("shards", nargs="+")
     m.add_argument("--out", required=True)
+    m.add_argument("--commit", default="", help="commit of the frozen estimator, recorded in the json")
     a = ap.parse_args()
     if a.cmd == "run":
         lo, hi = map(int, a.seeds.split(":"))
@@ -507,8 +508,13 @@ def main():
         print(f"d={a.d} R={a.R} seeds {lo}:{hi} done in {res['seconds']:.0f} s -> {a.out}")
     else:
         out = aggregate([json.loads(Path(p).read_text()) for p in a.shards])
-        out["config"] = dict(PAR, conds=[c for c, _ in CONDS], limits=[LO, HI], note="see level_timescales.py")
-        Path(a.out).write_text(json.dumps(out, indent=1))
+        out["config"] = dict(PAR, conds=[c for c, _ in CONDS], limits=[LO, HI], estimator_commit=a.commit,
+                             decision="top (level d, mean over modules) over bottom (level 0) timescale; rises > 1.25, "
+                                      "falls < 0.8; permuted control uses levels d-1 and 0",
+                             unit="seconds; log errors are log(estimate / exact) per level 0..d")
+        pts = ",\n".join(json.dumps(p, separators=(",", ":")) for p in out["points"])
+        Path(a.out).write_text('{"config":%s,\n"answer":%s,\n"points":[\n%s\n]}\n' % (
+            json.dumps(out["config"], separators=(",", ":")), json.dumps(out["answer"], separators=(",", ":")), pts))
         print(f"merged {len(a.shards)} shards -> {a.out}")
 
 
