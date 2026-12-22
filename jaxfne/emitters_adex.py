@@ -1322,12 +1322,13 @@ def simulate_adex(
     1), cell ``n`` gets the extra current ``I_fb[n](t) = sum_m C[n, m] * q[m](t - L) -
     sum_r D[n, r] * I[n, r](t - L)`` (pA, signed, zero for ``t < L``), added to the synaptic
     current of step ``t``, with ``D[n, r] = sum_m C[n, m] * R[m, n, r]``: a cell's own
-    contribution is left out. Three modes: ``record_only`` (``R``; ``lag_steps`` has no
-    effect and a value other than 1 is refused), ``closed_loop`` (``R`` and ``C``) and
-    ``replay`` (``C`` and ``q_replay``, ``[n_steps, M]``: ``I_fb[n](t) = sum_m C[n, m] *
-    q_replay[t - L, m]``, no self term, ``q`` returned unchanged). Replaying the ``q`` of a
+    contribution is left out. Three modes: ``record_only`` (``R``; ``lag_steps``, when given,
+    is 1), ``closed_loop`` (``R`` and ``C``) and ``replay`` (``C`` and ``q_replay``,
+    ``[n_steps, M]``: ``I_fb[n](t) = sum_m C[n, m] * q_replay[t - L, m]``; the cell's own
+    contribution is included, and ``q`` is returned unchanged). Replaying the ``q`` of a
     closed-loop run therefore reproduces that run only when ``D = 0`` (for one receptor
-    ``diag(C R) = 0``). ``R``, ``C`` and ``q_replay`` must be real, finite and numeric
+    ``diag(C R) = 0``). With delay-0 edges, ``q`` uses the conductances after the delay-0
+    rounds of the step. ``R``, ``C`` and ``q_replay`` must be real, finite and numeric
     (traced values pass).
 
     Returns a dict: ``spikes`` (bool ``[n_steps, N]``), ``V_mV`` (``[n_steps, N]``, after each

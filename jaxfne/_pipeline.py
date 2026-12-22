@@ -1019,8 +1019,10 @@ def memory_report(
     dominant component and the cheapest flag/stride that shrinks it.
     Byte counts are host-side ``nbytes`` of the stacked arrays.
 
-    Raises ``ValueError`` naming the emitter for an emitter without ``n_neurons`` (AdEx).
+    Describes models with an ``IzhikevichParams`` emitter; any other emitter raises a
+    ``ValueError`` that names it.
     """
+    from .emitters import IzhikevichParams
     from .hdp_rule import hdp_is_engaged
 
     rec = dict(recorder or {})
@@ -1039,11 +1041,10 @@ def memory_report(
         itemsize = 4
 
     emitter = model.params["emitter"]
-    if getattr(emitter, "n_neurons", None) is None:
+    if not isinstance(emitter, IzhikevichParams):
         raise ValueError(
-            f"memory_report does not describe the {type(emitter).__name__} emitter; it covers "
-            "the emitters that expose n_neurons (IzhikevichParams, EIGNetwork, LIFNetworkParams, "
-            "RateNetworkParams, HomeostaticEIParams)"
+            f"memory_report describes only models with an IzhikevichParams emitter; this model "
+            f"carries {type(emitter).__name__}"
         )
     n_neurons = int(emitter.n_neurons)
     edges = model.params.get("edge_list")
