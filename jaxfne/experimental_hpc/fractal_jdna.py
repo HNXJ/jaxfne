@@ -15,6 +15,15 @@ digit distance ``k = 1 .. b-1``, from the sibling block ``k`` digits below it in
 ``mix(rule key, instance number)`` and neither depends on the depth ``d``, so adding a level leaves
 every existing synapse, weight and delay as it was (criterion 7).
 
+Properties of this wiring (stated, not hidden). The map is a random bijection on synapse numbers, so the
+wiring is a multigraph: in genome v2 about 11 % of synapses (sampled, 4000 targets per rule) repeat a
+source-target pair already present in their rule, and a cell can connect to itself (level 0 only; about
+0.44 such synapses per cell in v2). Each repeat is a separate synapse with its own weight. A rule with
+``M >= 2**32`` synapses per instance, or with ``>= 2**31`` synapses in all, is refused with ``ValueError``
+rather than split (the spec said split; see "Amendments after the review" in ``SPEC.md``). A connection
+whose wanted in-degree at some level rounds to no synapse gets no rule there; ``CompiledNet.in_degrees``
+lists wanted and realized in-degree for every connection and level, dropped ones included.
+
 All index arithmetic is exact ``uint32``: a rule instance has ``M < 2**32`` and each Feistel half
 ``< 2**31``, so no sum or product wraps; the mixer wraps by design and is identical in NumPy and JAX.
 """
@@ -227,6 +236,22 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class InDegree:
+    """Wanted (``k0 * rho**level``) and realized in-degree of one connection at one level.
+
+    ``realized`` is 0 where the wanted degree rounds to no synapse (the rule is then absent).
+    """
+
+    level: int
+    conn: int
+    src: str
+    dst: str
+    wanted: float
+    realized: int
+    kept: bool
+
+
+@dataclass(frozen=True)
 class CompiledNet:
     genome: FractalGenome
     rules: tuple[Rule, ...]
@@ -236,6 +261,7 @@ class CompiledNet:
     type_off: tuple[int, ...]
     type_count: tuple[int, ...]
     ring_len: int  # max delay
+    in_degrees: tuple["InDegree", ...] = ()  # wanted and realized in-degree of every connection and level
 
     @property
     def n_synapses(self) -> int:
@@ -269,6 +295,7 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
     n_mod = int(sum(counts))
     n_modules = g.b**g.d
     rules: list[Rule] = []
+    report: list[InDegree] = []
     for level in range(g.d + 1):
         for ci, c in enumerate(g.conns):
             if c.src not in names or c.dst not in names:
@@ -285,8 +312,10 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
             unit = nA // math.gcd(nA, nB)  # q_in must be a multiple so that q_out is an integer
             n_units = int(round(k_target / grp / unit))
             if n_units < 1:
+                report.append(InDegree(level, ci, c.src, c.dst, k_target, 0, False))
                 continue
             qi = n_units * unit
+            report.append(InDegree(level, ci, c.src, c.dst, k_target, grp * qi, True))
             qo = qi * nB // nA
             bs = 1 if level == 0 else g.b ** (level - 1)
             n_s, n_t = bs * nA, bs * nB
@@ -335,7 +364,7 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
             )
     ring_len = max((r.delay for r in rules), default=1)
     return CompiledNet(
-        genome=g, rules=tuple(rules), n_mod=n_mod, n_modules=n_modules, n_cells=n_mod * n_modules,
+        genome=g, rules=tuple(rules), in_degrees=tuple(report), n_mod=n_mod, n_modules=n_modules, n_cells=n_mod * n_modules,
         type_off=offs, type_count=counts, ring_len=ring_len,
     )
 
@@ -512,7 +541,6 @@ class SimConfig:
     max_spikes: int = 4096  # per source type and step; more is reported, never dropped silently
     record_spikes: bool = False
     record_v: bool = False
-    seed: int = 0
     v_init: str = "rest"  # "rest": V = EL; "spread": V uniform in [EL, VT) by a cell hash (no onset burst)
 
 
@@ -521,6 +549,34 @@ def _cell_hash_uniform(n: int, seed: int, salt: int) -> np.ndarray:
     with np.errstate(over="ignore"):
         h = _mix(np, ids ^ _mix(np, np.asarray([(seed * 0x9E3779B1 + salt) % _U32], np.uint32)))
     return h.astype(np.float64) * 2.0**-32
+
+
+def _byte_step(cur, delta, syn, t, direction: int, wkey: int):
+    """Stochastic rounding of a byte weight: ``clip(cur + floor(delta + u), 0, 255)``, float32.
+
+    ``u`` is uniform in [0, 1) from a hash of (synapse, step, direction, rule key), so
+    ``E[floor(delta + u)] = delta`` for any real ``delta`` while the result stays deterministic.
+    """
+    salt = _mix(jnp, jnp.asarray(t).astype(jnp.uint32) * 2 + jnp.uint32(direction) + jnp.uint32(wkey))
+    h = _mix(jnp, syn ^ salt)
+    u = (h >> 8).astype(jnp.float32) * jnp.float32(2.0**-24)
+    return jnp.clip(cur.astype(jnp.float32) + jnp.floor(delta + u), 0.0, 255.0)
+
+
+def _drive_counts(xp, cell, t, seed: int, thr):
+    """External events (0..4) per cell at step ``t``: four hashed Bernoulli trials.
+
+    The seed is hashed on its own, then combined with the step, so no two (seed, step) pairs share a
+    stream by construction of ``4 t + seed`` (the earlier form made seed s + 4 at step t equal seed s
+    at step t + 1).
+    """
+    base = _mix_int((int(seed) * 0x9E3779B1 + 0xD1B54A35) % _U32)
+    salt = _mix(xp, xp.asarray(t).astype(xp.uint32) * xp.uint32(0x85EBCA6B) + xp.uint32(base))
+    cnt = xp.zeros(cell.shape, xp.int32)
+    for j in range(4):
+        h = _mix(xp, cell * xp.uint32(0x9E3779B1) + _mix(xp, salt + xp.uint32(j)))
+        cnt = cnt + (h < thr).astype(xp.int32)
+    return cnt
 
 
 class FractalSim:
@@ -550,6 +606,18 @@ class FractalSim:
         for ti, c in enumerate(genome.module):  # up to 4 external events per step, receptor 0
             k_in[ti, 0] += 4 * c.ext_weight_nS * 2.0**genome.frac_bits
         self.arrival_bound = float(k_in.max())
+        # deliveries per step are counted in int32: at most ``cap`` processed spikes per source type,
+        # each with at most the summed out-degree of that type's rules (spikes beyond the cap are not
+        # delivered, so the cap bounds the count)
+        cap = -(-config.max_spikes // config.block) * config.block
+        self.events_bound = sum(
+            cap * sum(r.k_out for r in net.rules if r.src == s) for s in range(len(net.type_count))
+        )
+        if self.events_bound >= 2**31:
+            raise ValueError(
+                f"max_spikes={config.max_spikes} could deliver {self.events_bound} synapse events in "
+                "one step, >= 2**31 (int32 counter): lower max_spikes"
+            )
         if self.arrival_bound >= 2**31:
             raise ValueError(
                 f"all inputs of a cell arriving at once could reach {self.arrival_bound:.3g} units "
@@ -691,11 +759,7 @@ class FractalSim:
         arr2 = arr.reshape(N, R)
         if self._has_ext:
             cell = jnp.arange(N, dtype=jnp.uint32)
-            salt = _mix(jnp, t.astype(jnp.uint32) * 4 + jnp.uint32(g_.seed % _U32))
-            cnt = jnp.zeros((N,), jnp.int32)
-            for j in range(4):
-                h = _mix(jnp, cell * jnp.uint32(0x9E3779B1) + _mix(jnp, salt + jnp.uint32(j)))
-                cnt = cnt + (h < st["ext_thr"]).astype(jnp.int32)
+            cnt = _drive_counts(jnp, cell, t, g_.seed, st["ext_thr"])
             arr2 = arr2.at[:, 0].add(cnt * st["ext_w"])
         gcond = st["g"] * decay[None, :] + (arr2.astype(dt) * scale)
         # 3-4 current and cells
@@ -821,10 +885,5 @@ class FractalSim:
             new = jnp.clip(cur + (a * wmax) * trace, 0.0, wmax).astype(cur.dtype)
         else:
             delta = (a * 255.0) * trace.astype(jnp.float32)
-            salt = _mix(jnp, t.astype(jnp.uint32) * 2 + jnp.uint32(direction) + jnp.uint32(r.wkey))
-            h = _mix(jnp, syn ^ salt)
-            u = (h >> 8).astype(jnp.float32) * jnp.float32(2.0**-24)
-            new = jnp.clip(cur.astype(jnp.float32) + jnp.floor(delta + u), 0.0, 255.0).astype(
-                jnp.uint8
-            )
+            new = _byte_step(cur, delta, syn, t, direction, r.wkey).astype(jnp.uint8)
         return Wr.at[idx].set(new.reshape(-1), mode="drop")

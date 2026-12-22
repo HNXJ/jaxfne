@@ -91,3 +91,10 @@ Held out until the code is final: wiring seeds 401 to 405 for criteria 2 to 5, a
 
 This is a circuit with some properties of cortex, tested one at a time. It is not a model of a mammalian brain, and no result here may be
 worded as one.
+
+## Amendments after the review
+
+The criteria above are unchanged.
+
+- 2026-12-22. Section 2 says a rule with `M >= 2^32` is split. The implementation refuses it with `ValueError` instead (and refuses a rule with `2^31` synapses or more in all, because synapse numbers index int32 arrays). Reason: no rule of the shipped genomes comes near the limit (largest instance `M` = 1.4e6), and splitting would add a key dimension that nothing exercises yet. A genome that needs it must change a degree or the module size.
+- 2026-12-22. The wiring is a multigraph: about 11 % of the synapses of genome v2 repeat a source-target pair of their rule and some cells connect to themselves (see the module docstring). Section 2 promised exact in- and out-degree, which holds; it did not promise distinct pairs.
