@@ -144,7 +144,7 @@ Moved by Hamm's rulings (`2026-11-25` for `T-11`/`T-RG`; `2026-12-01` `O-0511` f
 
 ### Deferred triggers & open directions
 
-compact-grammar etude (`etudes/jdna/jdna-compact-grammar/`, hash-frozen): `inherit` and `use` rebuild a genome with the fields of the etude's date, so a parent's `emitter`, `weight_reference_n`, `connection_streams` and layer `drive` are lost, trigger: the etude is reopened.
+compact-grammar etude (`etudes/jdna/jdna-compact-grammar/`, hash-frozen): `inherit` and `use` rebuild a genome with the fields of the etude's date, so a parent's `emitter`, `emitter_params`, `mechanism_reversal_mV`, `mechanism_tau_ms`, `area_connection_rules`, `weight_reference_n` and `connection_streams` are lost, and layer `drive` in the layers it rebuilds, trigger: the etude is reopened.
 
 experiment_a b0/b1/b3 receipts (P-066 review minor, z now in mm), trigger: their next regeneration; re-record them then.
 
