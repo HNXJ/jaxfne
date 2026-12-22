@@ -1,0 +1,1 @@
+- Gradient-based tuning to firing-rate targets now counts upward threshold crossings of the membrane voltage instead of the time spent above threshold, so the estimated rate no longer grows as `dt_ms` shrinks and a resting trace counts as zero. Tuned values and losses differ from earlier versions.
