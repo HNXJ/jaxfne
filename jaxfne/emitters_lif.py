@@ -89,6 +89,19 @@ class LIFParams(NamedTuple):
     labels: tuple[str, ...]
 
 
+def _host_bool(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
+    """``bool(predicate(x))`` for an array input of ``simulate_lif_edge``.
+
+    A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
+    eagerly (``converted`` is traced there). A traced input is judged on ``converted`` as before.
+    """
+    leaves = jax.tree_util.tree_leaves(given)
+    if not any(isinstance(leaf, jax.core.Tracer) for leaf in leaves):
+        with jax.ensure_compile_time_eval():
+            return bool(predicate(jnp.asarray(given, dtype)))
+    return bool(predicate(converted))
+
+
 def _check_t_ref_ms(value: float, *, label: str) -> float:
     """Hard-refractory window in ms: finite and >= 0 (0.0 = today's behaviour).
 
@@ -3098,7 +3111,7 @@ def simulate_lif_edge(
                 f"feed_current must be None or shape ({n_steps}, {N}); "
                 f"got {tuple(F_cur.shape)}"
             )
-        if not bool(jnp.all(jnp.isfinite(F_cur))):
+        if not _host_bool(feed_current, dtype, F_cur, lambda a: jnp.all(jnp.isfinite(a))):
             raise ValueError("feed_current must be finite (got NaN/inf)")
     if feed_arrivals is None:
         F_arr = None
@@ -3109,11 +3122,11 @@ def simulate_lif_edge(
                 f"feed_arrivals must be None or shape ({n_steps}, {N}); "
                 f"got {tuple(F_arr.shape)}"
             )
-        if not bool(jnp.all(jnp.isfinite(F_arr))):
+        if not _host_bool(feed_arrivals, dtype, F_arr, lambda a: jnp.all(jnp.isfinite(a))):
             raise ValueError("feed_arrivals must be finite (got NaN/inf)")
-        if bool((F_arr < 0).any()):
+        if _host_bool(feed_arrivals, dtype, F_arr, lambda a: (a < 0).any()):
             raise ValueError("feed_arrivals must hold non-negative event counts")
-        if not bool((F_arr == jnp.floor(F_arr)).all()):
+        if not _host_bool(feed_arrivals, dtype, F_arr, lambda a: (a == jnp.floor(a)).all()):
             raise ValueError("feed_arrivals must hold whole event counts")
 
     if H0 is not None and hdp_rule is None:

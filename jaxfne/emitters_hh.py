@@ -169,6 +169,23 @@ def _exp_euler_gate(x, dt_ms, alpha, beta):
     return x * e + x_inf * one_minus_e
 
 
+def _is_fixed(value: Any) -> bool:
+    """True when no leaf of ``value`` is a tracer (``None`` and plain Python values are fixed)."""
+    return not any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(value))
+
+
+def _host_all(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
+    """``bool(all(predicate(x)))`` for an input of ``simulate_hh``.
+
+    A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
+    eagerly (``converted`` is traced there). A traced input is judged on ``converted`` as before.
+    """
+    if _is_fixed(given):
+        with jax.ensure_compile_time_eval():
+            return bool(jnp.all(predicate(jnp.asarray(given, dtype))))
+    return bool(jnp.all(predicate(converted)))
+
+
 def _require_finite_dt(value: Any, name: str) -> None:
     """Refuse ``value`` unless it is finite and > 0 (eager calls only).
 
@@ -810,7 +827,7 @@ def simulate_hh(
         # Shared input: with _prevalidated its finiteness was checked on the
         # host (element 0 runs the full serial validation), and the
         # jnp.asarray above is a tracer under the batch jit.
-        if not _prevalidated and not bool(jnp.all(jnp.isfinite(sig_j))):
+        if not _prevalidated and not _host_all(ou_sigma, dtype, sig_j, jnp.isfinite):
             raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
     if _prevalidated:
         # Batch path: this element's gain was validated on the host and the
@@ -830,7 +847,13 @@ def simulate_hh(
         sig_j = sig_j * jnp.asarray(gain, dtype)
         # Noise is live only when a key is given and the effective sigma
         # (ou_sigma times noise_gain) is nonzero; only a live run needs ou_tau.
-        eff_nonzero = bool(jnp.any(sig_j != 0.0))
+        if _is_fixed(ou_sigma):
+            # ``sig_j`` is traced inside ``jax.jit`` even for a fixed ``ou_sigma``: judge liveness on the host.
+            with jax.ensure_compile_time_eval():
+                fixed_sigma = jnp.zeros((N,), dtype) if ou_sigma is None else jnp.asarray(ou_sigma, dtype)
+                eff_nonzero = bool(jnp.any(fixed_sigma * jnp.asarray(gain, dtype) != 0.0))
+        else:
+            eff_nonzero = bool(jnp.any(sig_j != 0.0))
     if ou_tau is None:
         if ou_key is not None and eff_nonzero:
             raise ValueError(
@@ -844,7 +867,9 @@ def simulate_hh(
         if tau_j.shape != (N,):
             raise ValueError(f"ou_tau must be None or shape ({N},); got {tau_j.shape}")
         # Shared input, same batch rationale as ou_sigma above.
-        if not _prevalidated and (not bool(jnp.all(jnp.isfinite(tau_j))) or bool(jnp.any(tau_j <= 0.0))):
+        if not _prevalidated and not (
+            _host_all(ou_tau, dtype, tau_j, jnp.isfinite) and _host_all(ou_tau, dtype, tau_j, lambda t: t > 0.0)
+        ):
             raise ValueError(f"ou_tau must be finite and > 0; got {ou_tau!r}")
     if eff_nonzero and ou_key is None:
         raise ValueError("ou_key is required when ou_sigma * noise_gain is nonzero")

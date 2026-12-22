@@ -1077,11 +1077,18 @@ def spectrolaminar_bandpower(
 
     freqs_arr = jnp.asarray(freqs, dtype=jnp.float32)
     psd_arr = jnp.asarray(psd, dtype=jnp.float32)
+    # Fixed frequencies give the masks on the host, so a traced ``psd`` can be jitted and differentiated.
+    host_freqs = None
+    if not any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(freqs)):
+        host_freqs = np.asarray(freqs, dtype=np.float32)
 
     bandpower = {}
     for band_name, (f_min, f_max) in bands.items():
-        mask = (freqs_arr >= f_min) & (freqs_arr <= f_max)
-        if jnp.any(mask):
+        if host_freqs is None:
+            mask = (freqs_arr >= f_min) & (freqs_arr <= f_max)
+        else:
+            mask = (host_freqs >= f_min) & (host_freqs <= f_max)
+        if mask.any():
             power = jnp.mean(psd_arr[mask, :], axis=0)
             bandpower[band_name] = jnp.asarray(power, dtype=jnp.float32)
         else:
