@@ -49,6 +49,11 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
   construction): `adex` has no `SST` type, so the canonical genome runs there with `SST` renamed `SOM`; the script
   adds a constant drive, a 1 ms delay and reversal potentials to both genomes; the `lif` drive falls from 12 to
   1 mV per step because at 12 it swamps the synapses; each case also shows that the undeclared run diverges.
+  Second amendment, written before the third run (2026-12-21): run 2 was exact in all 40 cases, but the five
+  canonical `lif` controls did not diverge and `rate` ran away (|dV| up to 1e33). On `lif` only `E` cells are now
+  driven, as in the development test: driven together, all cells spike in one step, and each arrival then subtracts
+  a refractory term far above its weight. On `rate` every `w_mech` is scaled so that the largest summed excitatory
+  weight per cell is 0.5, which bounds the rates by `(1 + drive) / (1 - 0.5)`. Pass criteria are unchanged.
   Closes when: criteria 1 to 3 pass on the held-out set and criterion 4 on the ladder, the broad gate has
   0 failures and a non-writer accepts.
 - task-jdna-link-streams [A then H] Appending an area that brings within-area rules of its own redraws the between-area

@@ -54,7 +54,8 @@ def layer(name: str, n: int, band: tuple[float, float], fractions: dict, **extra
 
 
 def genome(name: str, areas: list[dict], **extra) -> dict:
-    return {"name": name, "emitter": "adex", "areas": areas,
+    # At reference size 1 an edge weighs w_mech itself (nS on adex) however far the circuit grows.
+    return {"name": name, "emitter": "adex", "areas": areas, "weight_reference_n": 1,
             "mechanism_tau_ms": {"AMPA": 5.0, "GABA_A": 5.0},
             "mechanism_reversal_mV": {"AMPA": 0.0, "GABA_A": -80.0}, **extra}
 
@@ -117,20 +118,6 @@ def hierarchy() -> dict:
             "mechanism": "AMPA", "w_mech": 4.0}])
 
 
-def scaled(raw: dict) -> dict:
-    """Turn the per-synapse nS above into ``w_mech``.
-
-    A constructed edge weighs ``w_mech / sqrt(N)`` with N the whole network, so an
-    unscaled genome would weaken every existing synapse each time it grew.
-    """
-    out = copy.deepcopy(raw)
-    root_n = math.sqrt(sum(la["n_neurons"] for a in out["areas"] for la in a["layers"]))
-    entries = [r for a in out["areas"] for r in a.get("inter_connections", [])]
-    for entry in [*entries, *out.get("area_connections", []), *out.get("area_connection_rules", [])]:
-        entry["w_mech"] *= root_n
-    return out
-
-
 def expected_edges(tensor) -> tuple[float, float]:
     """Mean and standard deviation of the edge count the tensor declares."""
     n = {(a.name, la.name, nt.name): round(la.n_neurons * nt.fraction)
@@ -148,7 +135,7 @@ def expected_edges(tensor) -> tuple[float, float]:
 def run(raw: dict, *, input_layer: str | None = None, duration_ms: float = 1200.0,
         seed: int = 1, dt_ms: float = DT_MS) -> dict:
     """Develop, construct and simulate one genome; rates in Hz per (area, layer, type)."""
-    tensor = develop(pseudogenome_from_dict(scaled(raw)), seed=0)
+    tensor = develop(pseudogenome_from_dict(raw), seed=0)
     model = J.construct(tensor, J.RuntimeConfiguration(
         seed=seed, duration_ms=duration_ms, dt_ms=dt_ms, emitter="adex"))
     static = model.static["adex"]

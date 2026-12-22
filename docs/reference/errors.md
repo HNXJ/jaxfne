@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2989 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+2990 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2403,6 +2403,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `PseudoGenome mechanism_tau_ms[{...}] must be finite and > 0; got {...}` |
 | `ValueError` | `PseudoGenome.name must be non-empty` |
 | `ValueError` | `PseudoGenome must declare at least one area` |
+| `ValueError` | `weight_reference_n must be > 0; got {...}` |
 | `ValueError` | `duplicate area name {...}` |
 | `ValueError` | `area {...} must declare at least one layer` |
 | `ValueError` | `duplicate layer name {...} in area {...}` |

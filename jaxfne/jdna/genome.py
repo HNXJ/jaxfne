@@ -159,6 +159,11 @@ class PseudoGenome:
     # RuntimeConfiguration's choice) and its {cell_type: {param: value}}.
     emitter: Optional[str] = None
     emitter_params: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    # Network size at which each w_mech is declared. A constructed edge weighs
+    # w_mech / sqrt(N); with N_ref declared, ``develop`` scales every w_mech by
+    # sqrt(N / N_ref), so an edge weighs w_mech / sqrt(N_ref) at every size and
+    # adding layers or areas does not weaken existing synapses (None = undeclared).
+    weight_reference_n: Optional[float] = None
 
 
 AREA_CONNECTION_RULE_KINDS = ("exponential_distance",)
@@ -316,7 +321,7 @@ def genome_rules_hash(genome: PseudoGenome) -> str:
         payload["area_connection_rules"] = [dict(r) for r in genome.area_connection_rules]
     if genome.mechanism_tau_ms:  # absent key keeps tau-free genomes' hashes stable
         payload["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
-    payload.update(_declared_emitter_fields(genome))
+    payload.update(_declared_optional_fields(genome))
     blob = json.dumps(_canonical(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
 
@@ -329,8 +334,8 @@ def phenotype_sha256(tensor: NeuronalTensor) -> str:
     return hashlib.sha256(blob).hexdigest()
 
 
-def _declared_emitter_fields(genome: PseudoGenome) -> dict[str, Any]:
-    """Emitter-side genome fields, present only when declared (stable hashes)."""
+def _declared_optional_fields(genome: PseudoGenome) -> dict[str, Any]:
+    """Optional genome fields, present only when declared (stable hashes)."""
     out: dict[str, Any] = {}
     if genome.mechanism_reversal_mV:
         out["mechanism_reversal_mV"] = {
@@ -339,6 +344,8 @@ def _declared_emitter_fields(genome: PseudoGenome) -> dict[str, Any]:
         out["emitter"] = genome.emitter
     if genome.emitter_params:
         out["emitter_params"] = {str(k): dict(v) for k, v in genome.emitter_params.items()}
+    if genome.weight_reference_n is not None:
+        out["weight_reference_n"] = float(genome.weight_reference_n)
     return out
 
 
@@ -494,6 +501,7 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
         mechanism_reversal_mV=dict(raw.get("mechanism_reversal_mV", {})),
         emitter=raw.get("emitter"),
         emitter_params={str(k): dict(v) for k, v in raw.get("emitter_params", {}).items()},
+        weight_reference_n=raw.get("weight_reference_n"),
     )
 
 
@@ -552,7 +560,7 @@ def _area_to_dict_outer(genome: PseudoGenome) -> dict[str, Any]:
         out["area_connection_rules"] = [dict(r) for r in genome.area_connection_rules]
     if genome.mechanism_tau_ms:
         out["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
-    out.update(_declared_emitter_fields(genome))
+    out.update(_declared_optional_fields(genome))
     return out
 
 
@@ -567,6 +575,9 @@ def validate_genome(genome: PseudoGenome) -> None:
         raise ValueError("PseudoGenome.name must be non-empty")
     if not genome.areas:
         raise ValueError("PseudoGenome must declare at least one area")
+    if genome.weight_reference_n is not None \
+            and _finite("weight_reference_n", genome.weight_reference_n) <= 0.0:
+        raise ValueError(f"weight_reference_n must be > 0; got {genome.weight_reference_n!r}")
     area_names: set[str] = set()
     for area in genome.areas:
         if area.name in area_names:
@@ -946,6 +957,10 @@ def develop(
     ``mechanism_reversal_mV`` entry goes to
     ``StaticParams.reversal_potentials_mV`` beside it.
 
+    With ``weight_reference_n`` declared, each connection's ``w_mech`` is
+    multiplied by ``sqrt(N / weight_reference_n)``, ``N`` the developed neuron
+    count, which cancels the ``1 / sqrt(N)`` applied at construction.
+
     A declared ``emitter`` (with ``emitter_params``) and the layer ``drive``
     become the matching ``NeuronType`` fields, so ``construct`` needs a
     ``RuntimeConfiguration`` naming the same emitter.
@@ -981,6 +996,11 @@ def develop(
     sigma = float(params.get("fraction_jitter_sigma", 0.0))
     if sigma < 0.0:
         raise ValueError(f"fraction_jitter_sigma must be >= 0; got {sigma!r}")
+
+    gain = 1.0
+    if genome.weight_reference_n is not None:
+        n_total = sum(layer.n_neurons for area in genome.areas for layer in area.layers)
+        gain = math.sqrt(n_total / float(genome.weight_reference_n))
 
     key = jax.random.PRNGKey(int(seed))
     areas: list[Area] = []
@@ -1054,7 +1074,7 @@ def develop(
                     f"{c.source_layer}.{c.source_neuron_type}->"
                     f"{c.target_layer}.{c.target_neuron_type}",
                 ),
-                plastic=PlasticParams(w_mech=1.0 if c.w_mech is None else c.w_mech),
+                plastic=PlasticParams(w_mech=gain * (1.0 if c.w_mech is None else c.w_mech)),
                 delay_ms=c.delay_ms,
                 probability=c.probability,
                 sampling=c.sampling,
@@ -1096,7 +1116,7 @@ def develop(
                 probability=raw.get("probability"),
                 sampling=raw.get("sampling"),
                 in_degree=raw.get("in_degree"),
-                plastic=PlasticParams(w_mech=float(raw.get("w_mech", 1.0))),
+                plastic=PlasticParams(w_mech=gain * float(raw.get("w_mech", 1.0))),
             )
         )
         if "rule_index" in raw:

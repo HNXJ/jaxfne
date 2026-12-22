@@ -56,9 +56,22 @@ declared tolerance bands, geometry, and typed connection schemes.
 same optional fields: `probability`, `delay_ms`, `w_mech`, `sampling` and
 `in_degree`. Undeclared, a rule is all-to-all with unit gain and no delay. The
 `adex` route is stricter: `construct` needs a `delay_ms` on every rule there and
-refuses `in_degree`. A constructed edge weighs `w_mech / sqrt(N)`, where `N` counts the whole network:
-to add layers or areas without weakening the synapses already declared, scale
-`w_mech` by `sqrt(N)`.
+refuses `in_degree`. A constructed edge weighs `w_mech / sqrt(N)`, where `N` counts the whole network,
+so adding an area weakens every synapse already there. Declare
+`weight_reference_n` to prevent it.
+
+**Growth.** With `weight_reference_n` ($N_{ref}$) declared, `develop` multiplies
+every `w_mech` by $\sqrt{N/N_{ref}}$, so an edge weighs `w_mech / sqrt(N_ref)` at
+every network size; at `1` it weighs `w_mech` itself. Areas appended after the
+existing ones then leave the cells, positions, within-area edges and weights of
+the original circuit unchanged at the same seeds. If they also send it no input,
+it runs as it did alone, up to float32 rounding of the weights. Poisson input
+keeps this on `adex`; `izhikevich` and `lif` draw it for the whole network at
+once, so the input itself changes with size. Placing a new area before the
+original circuit redraws all of it. Links between areas are redrawn, with the same
+declared probability, whenever a new rule comes before them, because each rule's
+random stream follows its place in the list: within-area rules first, then
+`area_connections`, then the expanded distance rules.
 
 **Unknown keys** are refused at every level by `develop`, so a misspelled or
 unsupported declaration fails instead of being dropped. `validate_genome` runs the
