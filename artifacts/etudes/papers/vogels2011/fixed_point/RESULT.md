@@ -51,13 +51,24 @@ se: block bootstrap (5 s blocks) of the per-second rate, within one run (not see
 ## 4. Runs that did not test their prediction
 
 - C1000 (eta 2.5e-3, from A's weights): not settled. Cell rate 10th to 90th percentile spans wider than A, half difference -0.14 Hz, measured minus identity +0.65 Hz (A: +0.10): learning 4 times slower needs about 4 times the transient. The 4.38 against 3.74 Hz difference (95 % interval +0.54 to +0.74) is a transient, not a fixed point; it neither supports nor excludes the weight-fluctuation alternative (which predicts a lower rate at C's fixed point). Resolving it needs about 600 s of simulation at N = 1000 (about 2 h of CPU per run on this board), not more seconds of window. Not run.
-- B1000 (K_I 160 at N 1000): the E rate jumps between 0.05, 1 and 3 Hz (population volleys, connected and unconnected pairs carry the same covariance, shared inhibition fraction 0.8). It changed shared input, not single-synapse strength. Prediction b2 is untested, not refuted. The clean version (E2000 with K_I 40, F2000 with K_I 80 at constant shared fraction 0.2, prediction ratio 0.5 in 0.35 to 0.7) was submitted; see the end of this file for its outcome.
+- B1000 (K_I 160 at N 1000): the E rate jumps between 0.05, 1 and 3 Hz (population volleys, connected and unconnected pairs carry the same covariance, shared inhibition fraction 0.8). It changed shared input, not single-synapse strength. Prediction b2 is untested, not refuted. The clean version (E2000 with K_I 40, F2000 with K_I 80 at constant shared fraction 0.2, prediction ratio 0.5 in 0.35 to 0.7) was run (section 4a).
+
+### 4a. K_I scaling at constant shared fraction (N 2000, seed 22, 150 s, last 50 s; both stationary)
+
+| run | K_I | E mean (se) Hz | conn Hz | unconn Hz | c-u Hz | identity Hz | 2nd - 1st half | mean I-to-E w nS |
+|---|---|---|---|---|---|---|---|---|
+| E2000 | 40 | 4.02 (0.02) | 0.80 | -0.15 | 0.95 | 3.85 | +0.003 | 2.83 |
+| F2000 | 80 | 3.21 (0.02) | 0.20 | -0.37 | 0.57 | 3.21 | -0.045 | 1.29 |
+
+Prediction b2' (ratio of `excess_from_connected_pairs_hz` F/E = 0.5, range 0.35 to 0.7) is refuted in magnitude: observed 0.197 / 0.803 = 0.25 (measured-rate excess 0.21 / 1.02 = 0.21). The direction holds: halving the single-synapse weight (1.29 / 2.83 = 0.46)
+cuts the excess to a quarter, and F's identity is exact (3.207 against 3.211 measured). So the excess depends strongly on the strength of the individual synapse, as the mechanism needs, but not linearly: between these two points it scales like w^1.8
+(derived from one pair of runs, one seed). The linear-response argument behind the 0.5 is therefore incomplete; I did not test why (candidates, unchecked: a threshold nonlinearity of the target's response, and K_I also changes the inhibitory conductance noise). F's per-cell rates are not reproducible between halves (correlation -0.06), so the cell-to-cell rate spread in F is below the counting noise of a 25 s half (about 75 spikes per cell).
 
 ## 5. What stays unknown
 
 - The paper's reported rate (text not readable).
 - A stationary 10 000-cell window of this study; the remaining 0.15 to 0.25 Hz of the converged excess.
-- The eta dependence (C unresolved) and the K_I scaling (E, F pending or not run).
+- The eta dependence (C unresolved) and why the K_I scaling is w^1.8 and not w (4a).
 - Whether the weight fluctuation contributes: not separated.
 
 Which replications use the rule: `vogels2011` (lane `vogels2011_api.py`, `p6/run_p6_public_api.py`); `scripts/replications/papers_circuits.py` (`run_r05_vogels_2011`, a small current-based check with its own eta and drive, not the 3 Hz estimand); the plasticity and port-parity check scorers (`scripts/score_plasticity_checks.py`, `scripts/score_port_parity_checks.py`); tests `tests/test_istdp_vogels2011.py`, `tests/test_adex_hdp_segments.py`, `tests/test_adex_vip_and_p056_controls.py`, `tests/test_hdp_discrete_map_dt.py`, `tests/test_hdp_reduction_identity.py`. No other paper replication in the tree registers it. Nothing to change in the code.
