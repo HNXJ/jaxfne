@@ -119,6 +119,7 @@ def test_pk_scalar_traced_passes_and_fixed_inside_jit_matches_eager(field):
         return 2.0 * v
 
     assert float(jax.grad(probe)(0.5)) == 2.0
+    assert float(jax.grad(probe)(0.0)) == 2.0  # zero is allowed
     assert float(jax.jit(probe)(0.5)) == 1.0
     _pk(**{field: 0})
     jax.jit(lambda x: (_pk(**{field: 0}), x)[1])(1.0)
@@ -310,6 +311,46 @@ def test_head_traced_dipoles_run_with_fixed_sensors_checked():
         jax.jit(lambda p: meg_sphere_leadfield(bad, sensor_ori, p, _DIP[1]))(_DIP[0])
     with pytest.raises(ValueError, match="sensor_pos and sensor_ori must be finite"):
         jax.jit(lambda o: meg_sphere_leadfield(bad, o, *_DIP))(sensor_ori)
+
+
+_HEAD_REFUSED_UNDER_AD = [
+    ("meg_sensor_nan", _meg_case, "sensor_pos", _SENSORS[0].at[0, 0].set(_NAN), "sensor_pos and sensor_ori must be finite"),
+    ("meg_dipole_nan", _meg_case, "dipole_pos", _DIP[0].at[0, 0].set(_NAN), "dipole_pos and dipole_ori must be finite"),
+    ("meg_sensor_inside", _meg_case, "sensor_pos", 0.01 * _SENSORS[0], "farther from the centre"),
+    ("meg_dipole_outside", _meg_case, "dipole_pos", 6.0 * _DIP[0], "farther from the centre"),
+    ("eeg_electrode_nan", _eeg_case, "electrode_pos", _SENSORS[0].at[0, 0].set(_NAN), "electrode_pos must be finite"),
+    ("eeg_electrode_off", _eeg_case, "electrode_pos", _SENSORS[0].at[0, 2].set(0.2), "one sphere"),
+    ("eeg_dipole_outside", _eeg_case, "dipole_pos", 6.0 * _DIP[0], "inside the electrode sphere"),
+    ("line_dendrite_nan", _line_case, "dendrite_length", _a([_NAN, 1e-4]), "dendrite_length"),
+]
+
+
+@pytest.mark.parametrize("name,make,argument,bad,message", _HEAD_REFUSED_UNDER_AD, ids=[c[0] for c in _HEAD_REFUSED_UNDER_AD])
+def test_head_geometry_is_refused_under_grad_and_jvp(name, make, argument, bad, message):
+    """A traced input that carries a concrete value is judged; the same input under jit passes unjudged."""
+
+    def total(value):
+        return jnp.sum(make(**{argument: value})())
+
+    with pytest.raises(ValueError, match=message):
+        jax.grad(total)(bad)
+    with pytest.raises(ValueError, match=message):
+        jax.jvp(total, (bad,), (jnp.ones_like(bad),))
+    jax.jit(total)(bad)
+
+
+@pytest.mark.parametrize("make,argument,value", [
+    (_meg_case, "sensor_pos", _SENSORS[0]), (_meg_case, "dipole_pos", _DIP[0]),
+    (_eeg_case, "electrode_pos", _SENSORS[0]), (_eeg_case, "dipole_pos", _DIP[0]),
+    (_line_case, "dendrite_length", _LINE),
+])
+def test_head_gradients_of_valid_geometry_are_finite(make, argument, value):
+    def total(v):
+        return jnp.sum(make(**{argument: v})() ** 2)
+
+    grad, jitted = jax.grad(total)(value), jax.jit(jax.grad(total))(value)
+    assert np.all(np.isfinite(np.asarray(grad)))
+    np.testing.assert_allclose(np.asarray(jitted), np.asarray(grad), rtol=1e-3, atol=1e-5 * float(jnp.abs(grad).max()))
 
 
 def test_observation_traced_current_with_fixed_depths_is_checked():

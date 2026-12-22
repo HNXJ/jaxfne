@@ -48,14 +48,18 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
 
 
 def _host_bool(condition: Any, *given: Any) -> bool | None:
-    """``bool(condition())`` evaluated at compile time, or ``None`` when an input in ``given`` is traced.
+    """``bool(condition())``, or ``None`` when an input in ``given`` is traced and its value is unknown.
 
-    ``condition`` takes no arguments and builds its arrays from the inputs the caller gave, which are fixed
-    here. Inside ``jax.jit`` an array computed from them in the traced function is itself traced, so the
-    condition is evaluated under ``jax.ensure_compile_time_eval`` and a fixed input is judged as it is eagerly.
+    ``condition`` takes no arguments and builds its arrays from the inputs the caller gave. Fixed inputs are
+    judged under ``jax.ensure_compile_time_eval``, because inside ``jax.jit`` an array computed from them is
+    itself traced. A traced input is judged when it carries a concrete value (``jax.grad``, ``jax.jvp``) and
+    gives ``None`` when it does not (``jax.jit``, ``jax.vmap``).
     """
     if any(isinstance(leaf, jax.core.Tracer) for value in given for leaf in jax.tree_util.tree_leaves(value)):
-        return None
+        try:
+            return bool(condition())
+        except jax.errors.ConcretizationTypeError:
+            return None
     with jax.ensure_compile_time_eval():
         return bool(condition())
 
