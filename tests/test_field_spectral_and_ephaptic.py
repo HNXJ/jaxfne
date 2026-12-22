@@ -10,6 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from jaxfne.analysis import field_spectral as fs
 from jaxfne.analysis.field_spectral import (
     classify_pair_cancellation,
     decompose_extracellular_power_4comp,
@@ -1203,3 +1204,476 @@ def test_classify_pair_cancellation_labels_and_nan_refusal():
         args[position] = float("nan")
         with pytest.raises(ValueError, match="NaN"):
             classify_pair_cancellation(*args)
+
+
+# ---------------------------------------------------------------------------
+# NaN and overflow are not zero
+# ---------------------------------------------------------------------------
+
+
+def _closure_data():
+    rng = np.random.default_rng(110)
+    K = _cplx(rng, (3, 3, 2, 3))
+    I4 = _cplx(rng, (6, 3, 3, 3)) + 2.0 * _cplx(rng, (6, 3, 1, 3))
+    I3 = _cplx(rng, (6, 4, 3)) + 2.0 * _cplx(rng, (6, 1, 3))
+    phi = _cplx(rng, (4, 2, 3, 2, 3, 2)) + 2.0 * _cplx(rng, (4, 1, 1, 2, 3, 1))
+    return tuple(jnp.asarray(a) for a in (K, I4, I3, phi))
+
+
+def test_nan_input_is_not_read_as_zero_under_jit():
+    K, I4, I3, phi = _closure_data()
+    nan = jnp.nan
+    pair = jax.jit(decompose_population_pair_cross_spectra)(K, I4.at[0, 1, 0, 1].set(nan))
+    for key in ("coherency", "src_cos", "src_cos_polarity_aligned"):
+        got = np.asarray(pair[key])  # (F, Q, Q)
+        assert np.all(np.isnan(got[1, 1, :])) and np.all(np.isnan(got[1, :, 1])), key
+    assert np.isnan(float(pair["max_pair_rel_closure_err"]))
+    assert np.isnan(float(pair["max_coh_disp_rel_closure_err"]))
+
+    pair_k = jax.jit(decompose_population_pair_cross_spectra)(K.at[1, 0, 0, 2].set(nan), I4)
+    proj = np.asarray(pair_k["proj_cos"])  # (C, F, Q, Q)
+    assert np.all(np.isnan(proj[0, 2, 1, :])) and np.all(np.isnan(proj[0, 2, :, 1]))
+    assert np.isnan(float(pair_k["max_pair_rel_closure_err"]))
+    assert np.isnan(float(pair_k["max_coh_disp_rel_closure_err"]))
+
+    endo = jax.jit(endogenous_cross_covariance_metrics)(I3.at[0, 1, 1].set(nan))
+    for key in _ENDO_KEYS:
+        assert np.isnan(float(endo[key][1])), key
+    assert np.isnan(float(endo["max_rel_closure_err"]))
+
+    four = jax.jit(decompose_extracellular_power_4comp)(phi.at[0, 0, 0, 0, 0, 0].set(nan))
+    assert np.isnan(float(four["max_rel_closure_err"]))
+
+    eye = jnp.eye(2, dtype=jnp.complex64)
+    S = jnp.broadcast_to(jnp.diag(jnp.array([2.0, 1.0], dtype=jnp.complex64)), (2, 2, 2))
+    obs = jax.jit(spectral_field_observation)(eye, eye, S.at[1, 0, 1].set(nan))
+    assert np.isnan(float(obs["hermitian_rel_err"]))
+    assert np.isnan(float(obs["psd_violation_rel"]))
+
+
+def test_float32_overflow_gives_a_non_finite_closure_error():
+    K, I4, I3, phi = _closure_data()
+    big = 1e20
+    c64 = jnp.complex64
+    pair = decompose_population_pair_cross_spectra(jnp.asarray(K, c64), jnp.asarray(big * I4, c64))
+    endo = endogenous_cross_covariance_metrics(jnp.asarray(big * I3, c64))
+    four = decompose_extracellular_power_4comp(jnp.asarray(big * phi, c64))
+    for name, err in (
+        ("pair", pair["max_pair_rel_closure_err"]),
+        ("dispersion", pair["max_coh_disp_rel_closure_err"]),
+        ("endogenous", endo["max_rel_closure_err"]),
+        ("four", four["max_rel_closure_err"]),
+    ):
+        assert not np.isfinite(float(err)), name
+
+
+def test_gradients_finite_with_silent_cell_and_population_in_each_precision():
+    for dtype, x64 in ((np.float32, False), (np.float64, True)):
+        with jax.enable_x64(x64):
+            K0, I0 = _gradient_cases()
+            rng = np.random.default_rng(112)
+            pol = jnp.array([1.0, -1.0, 0.5], dtype=dtype)
+            I_pop = I0.copy()
+            I_pop[:, 1] = 0.0
+            I_cell = I0.copy()
+            I_cell[:, 0, 0, :] = 0.0
+            K_pop = K0.copy()
+            K_pop[1] = 0.0
+
+            def real(a, dtype=dtype):
+                return jnp.asarray(a, dtype=dtype)
+
+            for K, src in ((K0, I_pop), (K_pop, I0), (K0, I_cell)):
+                x = (real(K.real), real(K.imag), real(src.real), real(src.imag))
+                w = real(rng.standard_normal((3, 3)))
+
+                def f(x, w=w):
+                    out = decompose_population_pair_cross_spectra(x[0] + 1j * x[1], x[2] + 1j * x[3], pol)
+                    return sum(jnp.sum(w * out[k][0]) for k in _PAIR_KEYS[:1] + _PAIR_KEYS[2:]) + jnp.sum(
+                        out["proj_cos"][0, 0] * w
+                    )
+
+                assert all(bool(jnp.all(jnp.isfinite(g))) for g in jax.grad(f)(x)), (dtype, "pair")
+            I3 = _cplx(rng, (6, 4, 3)) + _cplx(rng, (6, 1, 3))
+            for silent in (None, 0):
+                src = I3.copy()
+                if silent is not None:
+                    src[:, silent, :] = 0.0
+                x = (real(src.real), real(src.imag))
+
+                def g(x):
+                    out = endogenous_cross_covariance_metrics(x[0] + 1j * x[1])
+                    return sum(jnp.sum(out[k]) for k in _ENDO_KEYS)
+
+                assert all(bool(jnp.all(jnp.isfinite(v))) for v in jax.grad(g)(x)), (dtype, "endogenous")
+
+
+def test_cross_power_frac_at_complete_cancellation():
+    rng = np.random.default_rng(113)
+    base = _cplx(rng, (5, 1, 3))
+    src = np.concatenate([base, -base], axis=1)  # two exactly antiphase cells
+    src[:, :, 1] = 0.0  # silent frequency
+    src[:, :, 2] = _cplx(rng, (5, 2, 1))[:, :, 0]  # independent cells
+    out = endogenous_cross_covariance_metrics(jnp.asarray(src))
+    cpf = np.asarray(out["cross_power_frac"])
+    assert cpf[0] == -np.inf
+    assert np.asarray(out["rho_endog"])[0] == pytest.approx(-1.0, abs=1e-6)
+    assert cpf[1] == 0.0 and np.asarray(out["rho_endog"])[1] == 0.0
+    assert np.isfinite(cpf[2])
+
+    def loss(x):
+        res = endogenous_cross_covariance_metrics(x[0] + 1j * x[1])
+        return jnp.sum(res["rho_endog"]) + res["cross_power_frac"][1] + res["cross_power_frac"][2]
+
+    grads = jax.grad(loss)((jnp.asarray(src.real), jnp.asarray(src.imag)))
+    assert all(bool(jnp.all(jnp.isfinite(g))) for g in grads)
+
+
+# ---------------------------------------------------------------------------
+# Closure errors must be shown to fail
+# ---------------------------------------------------------------------------
+
+
+def test_closure_errors_are_the_helper_of_the_returned_terms():
+    K, I4, I3, phi = _closure_data()
+    pair = decompose_population_pair_cross_spectra(K, I4)
+    assert float(pair["max_pair_rel_closure_err"]) == float(
+        fs._pair_closure_error(pair["P_total"], pair["P_pair"])
+    )
+    assert float(pair["max_coh_disp_rel_closure_err"]) == float(
+        fs._dispersion_closure_error(pair["P_pair"], pair["P_coh"], pair["P_disp"], K, I4)
+    )
+    endo = endogenous_cross_covariance_metrics(I3)
+    assert float(endo["max_rel_closure_err"]) == float(
+        fs._endogenous_closure_error(endo["P_sum"], endo["P_auto"], endo["P_cross"], I3)
+    )
+    four = decompose_extracellular_power_4comp(phi)
+    total = fs._four_comp_total_closure_error(
+        four["P_total"],
+        four["P_within_cell_same_comp"],
+        four["P_within_cell_cross_comp"],
+        four["P_within_pop_coherence"],
+        four["P_cross_pop_coherence"],
+    )
+    within = fs._within_pop_closure_error(four["P_within_pop_coherence"], phi)
+    assert float(four["max_rel_closure_err"]) == max(float(total), float(within))
+
+
+def test_closure_helpers_fail_when_any_checked_term_is_wrong():
+    K, I4, I3, phi = _closure_data()
+    pair = decompose_population_pair_cross_spectra(K, I4)
+    for key in ("P_total", "P_pair"):
+        terms = {k: pair[k] for k in ("P_total", "P_pair")}
+        terms[key] = 0.9 * terms[key]
+        assert float(fs._pair_closure_error(terms["P_total"], terms["P_pair"])) > 1e-3, key
+    for key in ("P_pair", "P_coh", "P_disp"):
+        terms = {k: pair[k] for k in ("P_pair", "P_coh", "P_disp")}
+        terms[key] = 0.9 * terms[key]
+        err = fs._dispersion_closure_error(terms["P_pair"], terms["P_coh"], terms["P_disp"], K, I4)
+        assert float(err) > 1e-3, key
+    endo = endogenous_cross_covariance_metrics(I3)
+    for key in ("P_sum", "P_auto", "P_cross"):
+        terms = {k: endo[k] for k in ("P_sum", "P_auto", "P_cross")}
+        terms[key] = 0.9 * terms[key]
+        err = fs._endogenous_closure_error(terms["P_sum"], terms["P_auto"], terms["P_cross"], I3)
+        assert float(err) > 1e-3, key
+    # Terms wrong by one common factor agree with each other but not with the fields.
+    err = fs._dispersion_closure_error(0.9 * pair["P_pair"], 0.9 * pair["P_coh"], 0.9 * pair["P_disp"], K, I4)
+    assert float(err) > 1e-3
+    err = fs._endogenous_closure_error(0.9 * endo["P_sum"], 0.9 * endo["P_auto"], 0.9 * endo["P_cross"], I3)
+    assert float(err) > 1e-3
+    four = decompose_extracellular_power_4comp(phi)
+    names = (
+        "P_total",
+        "P_within_cell_same_comp",
+        "P_within_cell_cross_comp",
+        "P_within_pop_coherence",
+        "P_cross_pop_coherence",
+    )
+    for key in names:
+        terms = {k: four[k] for k in names}
+        terms[key] = 0.9 * terms[key]
+        assert float(fs._four_comp_total_closure_error(*(terms[k] for k in names))) > 1e-3, key
+    assert float(fs._within_pop_closure_error(0.9 * four["P_within_pop_coherence"], phi)) > 1e-3
+
+
+def test_public_closure_errors_return_the_helper_values(monkeypatch):
+    K, I4, I3, phi = _closure_data()
+    sentinel = lambda value: (lambda *args: jnp.asarray(value))  # noqa: E731
+    monkeypatch.setattr(fs, "_pair_closure_error", sentinel(3.0))
+    monkeypatch.setattr(fs, "_dispersion_closure_error", sentinel(4.0))
+    monkeypatch.setattr(fs, "_endogenous_closure_error", sentinel(5.0))
+    pair = decompose_population_pair_cross_spectra(K, I4)
+    assert float(pair["max_pair_rel_closure_err"]) == 3.0
+    assert float(pair["max_coh_disp_rel_closure_err"]) == 4.0
+    assert float(endogenous_cross_covariance_metrics(I3)["max_rel_closure_err"]) == 5.0
+    monkeypatch.setattr(fs, "_four_comp_total_closure_error", sentinel(8.0))
+    monkeypatch.setattr(fs, "_within_pop_closure_error", sentinel(0.0))
+    assert float(decompose_extracellular_power_4comp(phi)["max_rel_closure_err"]) == 8.0
+    monkeypatch.setattr(fs, "_four_comp_total_closure_error", sentinel(0.0))
+    monkeypatch.setattr(fs, "_within_pop_closure_error", sentinel(7.0))
+    assert float(decompose_extracellular_power_4comp(phi)["max_rel_closure_err"]) == 7.0
+
+
+# ---------------------------------------------------------------------------
+# Integer promotion, weak populations, positive-semidefinite ratio
+# ---------------------------------------------------------------------------
+
+
+def test_int64_spectra_promote_to_float64_under_x64():
+    with jax.enable_x64():
+        rng = np.random.default_rng(114)
+        K_i = rng.integers(-50, 51, (2, 3, 2, 2))
+        I4_i = rng.integers(-50, 51, (4, 2, 3, 2))
+        I3_i = rng.integers(-50, 51, (4, 3, 2))
+        phi_i = rng.integers(-50, 51, (3, 2, 2, 2, 2, 2))
+        G_i = rng.integers(-5, 6, (2, 2))
+        S_i = rng.integers(-50, 51, (2, 2, 2))
+        cases = (
+            (decompose_population_pair_cross_spectra, (K_i, I4_i)),
+            (endogenous_cross_covariance_metrics, (I3_i,)),
+            (decompose_extracellular_power_4comp, (phi_i,)),
+            (spectral_field_observation, (G_i, G_i, S_i)),
+        )
+        for fn, args in cases:
+            got = fn(*(jnp.asarray(a, dtype=jnp.int64) for a in args))
+            want = fn(*(jnp.asarray(a, dtype=jnp.float64) for a in args))
+            for key in want:
+                assert got[key].dtype == want[key].dtype, (fn.__name__, key)
+                np.testing.assert_allclose(
+                    np.asarray(got[key]), np.asarray(want[key]), rtol=1e-12, atol=1e-12, err_msg=key
+                )
+
+
+def _weak_pair_data(weak):
+    rng = np.random.default_rng(111)
+    sig = _cplx(rng, (6, 1, 3)).astype(np.complex64)
+    I4 = np.zeros((6, 3, 2, 3), dtype=np.complex64)
+    I4[:, 0] = _cplx(rng, (6, 2, 3))
+    I4[:, 1] = weak * sig
+    I4[:, 2] = -weak * sig
+    K = _cplx(rng, (3, 2, 2, 3)).astype(np.complex64)
+    return K, I4
+
+
+def test_weak_coherent_populations_keep_their_cosines_in_float32():
+    for weak in (1e-10, 1e-20):
+        K, I4 = _weak_pair_data(weak)
+        out = decompose_population_pair_cross_spectra(jnp.asarray(K), jnp.asarray(I4))
+        np.testing.assert_allclose(np.asarray(out["src_cos"])[:, 1, 2], -1.0, atol=1e-5, err_msg=str(weak))
+        np.testing.assert_allclose(np.asarray(out["src_cos"])[:, 2, 1], -1.0, atol=1e-5, err_msg=str(weak))
+        np.testing.assert_allclose(np.asarray(out["coherency"])[:, 1, 2], 1.0, atol=1e-5, err_msg=str(weak))
+
+        def f(x, K=K):
+            res = decompose_population_pair_cross_spectra(jnp.asarray(K), x[0] + 1j * x[1])
+            return jnp.sum(res["src_cos"]) + jnp.sum(res["coherency"])
+
+        grads = jax.grad(f)((jnp.asarray(I4.real), jnp.asarray(I4.imag)))
+        assert all(bool(jnp.all(jnp.isfinite(g))) for g in grads), weak
+
+
+def test_weak_cell_keeps_its_msc_in_float32():
+    rng = np.random.default_rng(115)
+    sig = _cplx(rng, (6, 1, 3)).astype(np.complex64)
+    for weak in (1e-10, 1e-20):
+        src = sig * np.array([weak, 1.0, 0.5], dtype=np.float32)[None, :, None]
+        out = endogenous_cross_covariance_metrics(jnp.asarray(src, dtype=jnp.complex64))
+        np.testing.assert_allclose(np.asarray(out["msc"]), 1.0, atol=1e-5, err_msg=str(weak))
+
+        def f(x):
+            return jnp.sum(endogenous_cross_covariance_metrics(x[0] + 1j * x[1])["msc"])
+
+        grads = jax.grad(f)((jnp.asarray(src.real), jnp.asarray(src.imag)))
+        assert all(bool(jnp.all(jnp.isfinite(g))) for g in grads), weak
+
+
+def test_tiny_transfer_keeps_projection_cosine_in_float32():
+    rng = np.random.default_rng(116)
+    K = _cplx(rng, (2, 2, 1, 3))
+    K_bar = K.mean(axis=1)
+    H = K_bar[0] * np.conj(K_bar[1])
+    want = H.real / np.abs(H)  # (C, F)
+    src = jnp.ones((2, 2, 2, 3), dtype=jnp.complex64)
+    for scales in ((1.0, 1e-30), (1e-30, 1e-30), (1e-30, 1.0)):
+        K_s = K * np.array(scales)[:, None, None, None]
+        out = decompose_population_pair_cross_spectra(jnp.asarray(K_s, dtype=jnp.complex64), src)
+        np.testing.assert_allclose(np.asarray(out["proj_cos"])[:, :, 0, 1], want, atol=1e-5, err_msg=str(scales))
+
+
+def test_psd_violation_rel_is_the_worst_frequency_over_its_own_magnitude():
+    eye = jnp.eye(2, dtype=jnp.complex64)
+    # Frequency 0 is indefinite; frequency 1 is valid and 1e8 times stronger.
+    S = jnp.stack([jnp.diag(jnp.array([2.0, -1.5])), 1e8 * jnp.diag(jnp.array([3.0, 1.0]))]).astype(jnp.complex64)
+    out = spectral_field_observation(eye, eye, S)
+    assert float(out["psd_violation_rel"]) == pytest.approx(0.75, rel=1e-5)
+    # The most negative eigenvalue is larger in magnitude than the largest one.
+    S = jnp.stack([jnp.diag(jnp.array([1.0, -3.0])), jnp.diag(jnp.array([5.0, 1.0]))]).astype(jnp.complex64)
+    out = spectral_field_observation(eye, eye, S)
+    assert float(out["psd_violation_rel"]) == pytest.approx(1.0, rel=1e-5)
+    # The worst frequency is not the last one.
+    S = jnp.stack([jnp.diag(jnp.array([4.0, -1.0])), jnp.diag(jnp.array([4.0, -0.5]))]).astype(jnp.complex64)
+    assert float(spectral_field_observation(eye, eye, S)["psd_violation_rel"]) == pytest.approx(0.25, rel=1e-5)
+
+
+# ---------------------------------------------------------------------------
+# Index dtypes, sign of the coupling, Kirchhoff on low precision, pinned diagnostics
+# ---------------------------------------------------------------------------
+
+
+def test_coupling_small_integer_index_dtypes_do_not_wrap():
+    e = jnp.arange(600.0).reshape(300, 2)
+    gL = jnp.array([1.0])
+    jitted = jax.jit(planar_ephaptic_coupling_matrix)
+    for idx in (np.array([200], np.uint8), np.array([5], np.int8), np.array([100], np.int8)):
+        want = planar_ephaptic_coupling_matrix(e, np.array([int(idx[0])], np.int32), gL, 1.0)
+        np.testing.assert_allclose(np.asarray(want)[0], np.asarray(e)[int(idx[0])])
+        np.testing.assert_array_equal(np.asarray(planar_ephaptic_coupling_matrix(e, idx, gL, 1.0)), np.asarray(want))
+        np.testing.assert_array_equal(np.asarray(jitted(e, idx, gL, 1.0)), np.asarray(want))
+    # A list that holds a traced index is traced as a whole.
+    two = jnp.array([1.0, 1.0])
+    mixed = jax.jit(lambda i: planar_ephaptic_coupling_matrix(e, [i, 5], two, 1.0))
+    np.testing.assert_array_equal(np.asarray(mixed(200)), np.asarray(e)[[200, 5]])
+    assert np.all(np.isnan(np.asarray(mixed(300))[0]))
+    for bad in (np.array([300], np.int16), np.array([300], np.int32), np.array([2**32], np.int64)):
+        with pytest.raises(ValueError, match="obs_index"):
+            planar_ephaptic_coupling_matrix(e, bad, gL, 1.0)
+    with jax.enable_x64():
+        with pytest.raises(ValueError, match="obs_index"):
+            planar_ephaptic_coupling_matrix(e, np.array([2**32], np.int64), gL, 1.0)
+
+
+def test_coupling_sign_for_a_positive_source_below_and_above_the_slab():
+    slab = jnp.array([[-300.0, -100.0]])
+    gL = jnp.array([10.0])
+    for z_src, sign in ((-500.0, -1.0), (0.0, 1.0)):
+        e = planar_ephaptic_field_operator(jnp.array([z_src]), 100.0, slab)
+        C = planar_ephaptic_coupling_matrix(e, jnp.array([0]), gL, 0.12)
+        assert sign * float(C[0, 0]) > 0.0, z_src
+
+
+def test_coupling_traced_rows_for_nan_and_non_finite_gains():
+    f = jax.jit(planar_ephaptic_coupling_matrix)
+    e = jnp.ones((3, 2))
+    idx = jnp.array([0, 1])
+    out = np.asarray(f(e, idx, jnp.array([1.0, jnp.nan]), 0.12))
+    assert np.all(np.isfinite(out[0])) and np.all(np.isnan(out[1]))
+    out = np.asarray(f(e, idx, jnp.array([1.0, jnp.inf]), 0.12))
+    assert np.all(np.isinf(out[1]))
+
+
+def test_kirchhoff_refuses_complex_weights_and_bad_static_tol_for_traced_weights():
+    with pytest.raises(ValueError, match="real"):
+        kirchhoff_planar_source_matrix(np.array([[1.0 + 0j, -1.0 + 0j]]))
+    with pytest.raises(ValueError, match="real"):
+        jax.jit(kirchhoff_planar_source_matrix)(jnp.array([[1.0 + 0j, -1.0 + 0j]]))
+    w = jnp.array([[1.0, -1.0]])
+    for bad in (-1.0, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="tol"):
+            jax.jit(lambda x, bad=bad: kirchhoff_planar_source_matrix(x, tol=bad))(w)
+
+
+def test_kirchhoff_low_precision_never_passes_a_row_that_does_not_conserve():
+    ones = np.ones((1, 256), dtype=np.float16)
+    with pytest.raises(ValueError, match="Kirchhoff conservation violated"):
+        kirchhoff_planar_source_matrix(ones)
+    assert bool(jnp.all(jnp.isnan(jax.jit(kirchhoff_planar_source_matrix)(jnp.asarray(ones)))))
+    row = np.array([[1.0, -1.0] * 128], dtype=np.float16)
+    assert kirchhoff_planar_source_matrix(row).shape == (1, 256)
+    np.testing.assert_array_equal(np.asarray(jax.jit(kirchhoff_planar_source_matrix)(jnp.asarray(row))), row)
+
+
+def test_kirchhoff_traced_rows_use_the_rounding_allowance_and_tol():
+    f = jax.jit(kirchhoff_planar_source_matrix)
+    # Relative error 2.5e-7: above eps (1.2e-7) and below the allowance 4 * 3 * eps (1.4e-6).
+    near = jnp.array([[1.0, -0.5, -0.4999995]], dtype=jnp.float32)
+    assert bool(jnp.all(jnp.isfinite(f(near))))
+    off = jnp.array([[1.0, -0.9]])  # relative error 0.0526
+    assert bool(jnp.all(jnp.isnan(jax.jit(lambda x: kirchhoff_planar_source_matrix(x, tol=1e-3))(off))))
+    np.testing.assert_allclose(
+        np.asarray(jax.jit(lambda x: kirchhoff_planar_source_matrix(x, tol=0.1))(off)), np.asarray(off)
+    )
+    assert bool(jnp.all(jnp.isnan(f(off, 1e-3))))  # traced tol
+    assert bool(jnp.all(jnp.isfinite(f(off, 0.1))))
+
+
+def test_diagnostics_pinned_reciprocity_and_norms():
+    # G - G.T = [[0, 2], [-2, 0]]: ||.||_F = sqrt(8); ||G||_F = sqrt(6).
+    G = np.array([[1.0, 2.0], [0.0, 1.0]])
+    # Column sums of |M| are 4 and 6, row sums 3 and 7.
+    M = np.array([[1.0, -2.0], [3.0, 4.0]])
+    out = ephaptic_operator_diagnostics(np.zeros((2, 2)), M, potential_matrix=G)
+    assert out["potential_reciprocity_rel_err"] == pytest.approx(math.sqrt(8.0 / 6.0), rel=1e-12)
+    assert out["l1_norm"] == pytest.approx(6.0, rel=1e-12)
+    assert out["linf_norm"] == pytest.approx(7.0, rel=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# One argument traced, the others fixed
+# ---------------------------------------------------------------------------
+
+
+def _partial_trace_cases():
+    rng = np.random.default_rng(117)
+
+    def c64(*shape):
+        return jnp.asarray(_cplx(rng, shape), dtype=jnp.complex64)
+
+    z, r, sig = jnp.array([0.0, -500.0]), jnp.array(50.0), jnp.array(0.3)
+    return {
+        "disc": (disc_on_axis_potential_v, (jnp.array([10.0, 20.0]), r, jnp.array(1.0), sig)),
+        "slab": (
+            slab_mean_axial_field_mv_per_mm,
+            (jnp.array(-500.0), r, jnp.array(-300.0), jnp.array(-100.0), jnp.array(1.0), sig),
+        ),
+        "potential_matrix": (disc_potential_matrix, (z, r, jnp.array([50.0, 60.0]), sig)),
+        "field_operator": (planar_ephaptic_field_operator, (z, r, jnp.array([[-300.0, -100.0]]), sig)),
+        "kirchhoff": (kirchhoff_planar_source_matrix, (jnp.array([[1.0, -1.0]]), jnp.array(1e-6))),
+        "coupling": (
+            planar_ephaptic_coupling_matrix,
+            (
+                jnp.ones((3, 2)),
+                jnp.array([0, 2]),
+                jnp.array([1.0, 2.0]),
+                jnp.array([0.1, 0.2]),
+                jnp.array([1.0, 0.5]),
+                jnp.array([[1.0, 0.5], [0.0, 1.0]]),
+            ),
+        ),
+        "four_components": (decompose_extracellular_power_4comp, (c64(3, 2, 2, 2, 2, 2),)),
+        "pair": (
+            decompose_population_pair_cross_spectra,
+            (c64(2, 2, 2, 3), c64(3, 2, 2, 3), jnp.array([1.0, -1.0])),
+        ),
+        "endogenous": (endogenous_cross_covariance_metrics, (c64(3, 2, 2),)),
+        "observation": (spectral_field_observation, (c64(2, 2), c64(2, 2), c64(3, 2, 2))),
+    }
+
+
+@pytest.mark.parametrize("name", list(_partial_trace_cases()))
+def test_fixed_arguments_are_accepted_inside_jit(name):
+    """Fixed arrays beside a traced one, for example a fixed transfer and a varying source."""
+    fn, args = _partial_trace_cases()[name]
+    want = jax.tree_util.tree_leaves(fn(*args))
+    for traced in (None, *range(len(args))):
+
+        def g(x, traced=traced):
+            return fn(*(x if i == traced else a for i, a in enumerate(args)))
+
+        got = jax.tree_util.tree_leaves(jax.jit(g)(args[traced or 0]))
+        for a, b in zip(got, want, strict=True):
+            np.testing.assert_allclose(np.asarray(a), np.asarray(b), rtol=1e-4, atol=1e-5, err_msg=str(traced))
+
+
+def test_fixed_arguments_are_still_checked_inside_jit():
+    e, idx, gL = jnp.ones((3, 2)), jnp.array([0, 1]), jnp.array([1.0, -1.0])
+    with pytest.raises(ValueError, match="gL_nS"):
+        jax.jit(lambda x: planar_ephaptic_coupling_matrix(x, idx, gL, 0.1))(e)
+    # The fixed arrays are built outside: a slice or jnp.array inside the function is traced.
+    z, slab, lo, hi = jnp.array([0.0]), jnp.array([[1.0, 0.0]]), jnp.array([1.0]), jnp.array([0.0])
+    with pytest.raises(ValueError, match="slab_hi_um"):
+        jax.jit(lambda s: planar_ephaptic_field_operator(z, 50.0, slab, s))(0.3)
+    with pytest.raises(ValueError, match="slab_hi_um"):
+        jax.jit(lambda s: slab_mean_axial_field_mv_per_mm(z, 50.0, lo, hi, 1.0, s))(0.3)
+    K = jnp.full((2, 2, 1, 1), jnp.nan, dtype=jnp.complex64)
+    with pytest.raises(ValueError, match="K_transfer must be finite"):
+        jax.jit(lambda s: decompose_population_pair_cross_spectra(K, s))(jnp.ones((1, 2, 2, 1), dtype=jnp.complex64))

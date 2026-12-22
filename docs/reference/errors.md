@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2999 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3000 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1982,22 +1982,23 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} must be finite` |
 | `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
 | `ValueError` | `tol must be finite and >= 0, got {...}` |
+| `ValueError` | `plane_weights must be real, got dtype {...}` |
 | `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
 | `ValueError` | `plane_weights must be finite` |
 | `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\| / sum \|w\| = {...} > {...} (row {...}` |
 | `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
+| `ValueError` | `plane_weights must be real, got dtype {...}` |
 | `ValueError` | `source_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `source_radius_um shape {...} must match source_z_um shape {...}` |
 | `ValueError` | `obs_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `obs_slabs_um must have shape (K_obs, 2), got {...}` |
-| `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
 | `ValueError` | `field_op must be 2D (K_obs, M_src), got shape {...}` |
 | `ValueError` | `obs_index must be an integer array (not bool or float), got dtype {...}` |
+| `ValueError` | `obs_index must lie in [0, {...}), the K_obs axis of field_op` |
 | `ValueError` | `obs_index and gL_nS must be 1D with matching length, got {...} vs {...}` |
 | `ValueError` | `k_eph_mm shape {...} must match gL_nS shape {...}` |
 | `ValueError` | `alpha must be a scalar or have shape {...}, got {...}` |
 | `ValueError` | `gL_nS must be >= 0` |
-| `ValueError` | `obs_index must lie in [0, {...}), the K_obs axis of field_op` |
 | `ValueError` | `local_mask shape {...} must match C shape {...}` |
 | `ValueError` | `field_op and coupling_matrix must be 2D arrays` |
 | `ValueError` | `source_matrix must be 2D, got shape {...}` |

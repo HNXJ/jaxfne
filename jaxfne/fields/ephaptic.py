@@ -7,9 +7,10 @@ conductance), pure JAX operations with ``Precision.HIGHEST`` contractions, and
 automatic-differentiation-safe boundaries at ``delta_um = 0``.
 
 Sign convention. The axis ``z`` increases toward the pia. The axial field is
-``E_axis = -E_z = +dPhi/dz``, so a positive gain depolarizes a cell whose apical
-dendrite points toward the pia. Depths in micrometers below the pia, as the package
-stores them, are passed to these functions as ``z = -depth``.
+``E_axis = -E_z = +dPhi/dz``. With a positive gain, a positive ``E_axis`` gives a
+depolarizing current at the soma of a cell whose apical dendrite points toward the pia;
+a negative ``E_axis`` gives a hyperpolarizing one. Depths in micrometers below the pia,
+as the package stores them, are passed to these functions as ``z = -depth``.
 """
 
 from __future__ import annotations
@@ -36,6 +37,13 @@ def _check_finite_eager(arr: jax.Array, name: str) -> None:
         arr_np = np.asarray(jax.device_get(arr), dtype=np.float64)
         if not np.all(np.isfinite(arr_np)):
             raise ValueError(f"{name} must be finite")
+
+
+def _check_slab_edges_eager(lo_um: jax.Array, hi_um: jax.Array) -> None:
+    # On the host, as above: inside jit a jnp comparison of fixed arrays is traced.
+    if not _is_traced(lo_um) and not _is_traced(hi_um):
+        if not np.all(np.asarray(jax.device_get(hi_um)) > np.asarray(jax.device_get(lo_um))):
+            raise ValueError("slab_hi_um must be strictly greater than slab_lo_um")
 
 
 def disc_on_axis_potential_v(
@@ -112,9 +120,7 @@ def slab_mean_axial_field_mv_per_mm(
     _check_finite_eager(z_d, "z_disc_um")
     _check_finite_eager(a_um, "slab_lo_um")
     _check_finite_eager(b_um, "slab_hi_um")
-    if not _is_traced(a_um) and not _is_traced(b_um):
-        if not bool(jnp.all(b_um > a_um)):
-            raise ValueError("slab_hi_um must be strictly greater than slab_lo_um")
+    _check_slab_edges_eager(a_um, b_um)
 
     valid_slab = jnp.isfinite(a_um) & jnp.isfinite(b_um) & (b_um > a_um)
     safe_dz_m = jnp.where(valid_slab, (b_um - a_um) * 1e-6, jnp.asarray(1.0, dtype=out_dtype))
@@ -128,27 +134,33 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
     """Validate and return Kirchhoff-conserving planar source weights ``(n_sources, n_planes)``.
 
     Conservation is judged on the values as given, before any cast to the JAX default
-    dtype. A row passes when ``|sum_p w_{r,p}| <= max(tol, 4 * n_planes * eps) * sum_p |w_{r,p}|``,
+    dtype. A row passes when
+    ``|sum_p w_{r,p}| <= max(tol, min(4 * n_planes * eps, 0.01)) * sum_p |w_{r,p}|``,
     where ``eps`` is the machine epsilon of the input dtype (float64 for integer input), so
-    ``tol`` is relative to the row's ``sum |w|``. An all-zero row passes.
+    ``tol`` is relative to the row's ``sum |w|`` and the rounding allowance never exceeds one
+    percent, whatever the dtype. An all-zero row passes.
 
-    Raises ``ValueError`` if ``tol`` is not finite and ``>= 0``, if ``plane_weights`` is
-    non-2D, nonfinite, or has a row that fails. For traced input a row that fails becomes
-    NaN, as in the disc functions.
+    Raises ``ValueError`` if ``tol`` is not finite and ``>= 0`` (whenever ``tol`` itself is not
+    traced), if ``plane_weights`` is complex, non-2D, nonfinite, or has a row that fails. For
+    traced input a row that fails becomes NaN, as in the disc functions; its sums are taken in
+    at least float32.
     """
-    traced = _is_traced(tol) or any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(plane_weights))
-    if not traced:
+    tol_traced = _is_traced(tol)
+    if not tol_traced:
         tol_f = float(tol)
         if not math.isfinite(tol_f) or tol_f < 0.0:
             raise ValueError(f"tol must be finite and >= 0, got {tol_f}")
+    if not tol_traced and not any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(plane_weights)):
         given = np.asarray(jax.device_get(plane_weights))
+        if np.iscomplexobj(given):
+            raise ValueError(f"plane_weights must be real, got dtype {given.dtype}")
         if given.ndim != 2 or given.shape[0] <= 0 or given.shape[1] <= 0:
             raise ValueError(f"plane_weights must be a non-empty 2D array, got shape {given.shape}")
         values = np.asarray(given, dtype=np.float64)
         if not np.all(np.isfinite(values)):
             raise ValueError("plane_weights must be finite")
         eps = float(jnp.finfo(given.dtype).eps) if jnp.issubdtype(given.dtype, jnp.floating) else float(np.finfo(np.float64).eps)
-        threshold = max(tol_f, 4.0 * given.shape[1] * eps)
+        threshold = max(tol_f, min(4.0 * given.shape[1] * eps, 0.01))
         scale = np.sum(np.abs(values), axis=1)
         excess = np.abs(np.sum(values, axis=1)) - threshold * scale
         if np.any(excess > 0.0):
@@ -163,10 +175,17 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
     w = jnp.asarray(plane_weights)
     if w.ndim != 2 or w.shape[0] <= 0 or w.shape[1] <= 0:
         raise ValueError(f"plane_weights must be a non-empty 2D array, got shape {w.shape}")
-    if not jnp.issubdtype(w.dtype, jnp.floating):
-        w = jnp.asarray(w, dtype=jnp.result_type(w.dtype, jnp.float32))
-    threshold = jnp.maximum(jnp.asarray(tol, dtype=w.dtype), 4.0 * w.shape[1] * float(jnp.finfo(w.dtype).eps))
-    row_ok = jnp.abs(jnp.sum(w, axis=1)) <= threshold * jnp.sum(jnp.abs(w), axis=1)
+    if jnp.issubdtype(w.dtype, jnp.complexfloating):
+        raise ValueError(f"plane_weights must be real, got dtype {w.dtype}")
+    if jnp.issubdtype(w.dtype, jnp.floating):
+        eps = float(jnp.finfo(w.dtype).eps)
+    else:
+        eps = float(np.finfo(np.float64).eps)
+        w = jnp.asarray(w, dtype=jnp.result_type(float))
+    acc = jnp.promote_types(w.dtype, jnp.float32)
+    w_acc = jnp.asarray(w, dtype=acc)
+    threshold = jnp.maximum(jnp.asarray(tol, dtype=acc), min(4.0 * w.shape[1] * eps, 0.01))
+    row_ok = jnp.abs(jnp.sum(w_acc, axis=1)) <= threshold * jnp.sum(jnp.abs(w_acc), axis=1)
     row_ok = row_ok & jnp.all(jnp.isfinite(w), axis=1)
     return jnp.where(row_ok[:, None], w, jnp.asarray(jnp.nan, dtype=w.dtype))
 
@@ -222,8 +241,9 @@ def planar_ephaptic_field_operator(
     if slabs.ndim != 2 or slabs.shape[1] != 2 or slabs.shape[0] <= 0:
         raise ValueError(f"obs_slabs_um must have shape (K_obs, 2), got {slabs.shape}")
     _check_finite_eager(slabs, "obs_slabs_um")
-    if not _is_traced(slabs) and not bool(jnp.all(slabs[:, 1] > slabs[:, 0])):
-        raise ValueError("slab_hi_um must be strictly greater than slab_lo_um")
+    if not _is_traced(slabs):
+        edges = np.asarray(jax.device_get(slabs))
+        _check_slab_edges_eager(edges[:, 0], edges[:, 1])
 
     phi_a = disc_potential_matrix(source_z_um, source_radius_um, slabs[:, 0], sigma_s_per_m)
     phi_b = disc_potential_matrix(source_z_um, source_radius_um, slabs[:, 1], sigma_s_per_m)
@@ -245,23 +265,31 @@ def planar_ephaptic_coupling_matrix(
     """Build dimensionless ephaptic feedback coupling matrix ``C[N_cells, M_src]`` in ``pA/pA``.
 
     ``C[i, m] = alpha_i * gL_i * k_i * e[obs_index[i], m] * local_mask[i, m]``. ``z`` increases
-    toward the pia and ``E_axis = +dPhi/dz``, so a positive gain depolarizes a cell whose apical
-    dendrite points toward the pia.
+    toward the pia and ``E_axis = +dPhi/dz``. With a positive gain, a positive ``E_axis`` gives a
+    depolarizing current at the soma of a cell whose apical dendrite points toward the pia; a
+    negative ``E_axis`` gives a hyperpolarizing one.
 
-    ``obs_index`` is an integer array in ``[0, K_obs)`` (not bool, not float); ``alpha`` is a
-    scalar or has shape ``(N_cells,)``; ``gL_nS >= 0``; ``local_mask`` is finite (a boolean mask
-    is accepted). Floating inputs are promoted to a common floating dtype. Eager violations
-    raise ``ValueError``; for traced input the affected rows of ``C`` are NaN.
+    ``obs_index`` is an integer array in ``[0, K_obs)`` (not bool, not float), checked on the
+    values as given; ``alpha`` is a scalar or has shape ``(N_cells,)``; ``gL_nS >= 0``;
+    ``local_mask`` is finite (a boolean mask is accepted). Floating inputs are promoted to a
+    common floating dtype. Eager violations raise ``ValueError``. For traced input an index out
+    of range or a negative (or NaN) ``gL_nS`` gives a NaN row; other non-finite values
+    propagate by ordinary arithmetic.
     """
     e = jnp.asarray(field_op)
-    idx = jnp.asarray(obs_index)
     gL = jnp.asarray(gL_nS)
     k_mm = jnp.asarray(k_eph_mm)
     alp = jnp.asarray(alpha)
     if e.ndim != 2:
         raise ValueError(f"field_op must be 2D (K_obs, M_src), got shape {e.shape}")
-    if not jnp.issubdtype(idx.dtype, jnp.integer):
-        raise ValueError(f"obs_index must be an integer array (not bool or float), got dtype {idx.dtype}")
+    idx_traced = any(_is_traced(leaf) for leaf in jax.tree_util.tree_leaves(obs_index))
+    given_idx = jnp.asarray(obs_index) if idx_traced else np.asarray(jax.device_get(obs_index))
+    if not jnp.issubdtype(given_idx.dtype, jnp.integer):
+        raise ValueError(f"obs_index must be an integer array (not bool or float), got dtype {given_idx.dtype}")
+    if not idx_traced and given_idx.size and (int(given_idx.min()) < 0 or int(given_idx.max()) >= e.shape[0]):
+        raise ValueError(f"obs_index must lie in [0, {e.shape[0]}), the K_obs axis of field_op")
+    idx = jnp.asarray(given_idx)
+    idx = idx.astype(jnp.result_type(idx.dtype, jnp.int32))
     if idx.ndim != 1 or gL.shape != idx.shape:
         raise ValueError(
             f"obs_index and gL_nS must be 1D with matching length, got {idx.shape} vs {gL.shape}"
@@ -285,10 +313,8 @@ def planar_ephaptic_coupling_matrix(
     _check_finite_eager(gL, "gL_nS")
     _check_finite_eager(k_mm, "k_eph_mm")
     _check_finite_eager(alp, "alpha")
-    if not _is_traced(gL) and bool(jnp.any(gL < 0.0)):
+    if not _is_traced(gL) and np.any(np.asarray(jax.device_get(gL)) < 0.0):
         raise ValueError("gL_nS must be >= 0")
-    if not _is_traced(idx) and bool(jnp.any((idx < 0) | (idx >= e.shape[0]))):
-        raise ValueError(f"obs_index must lie in [0, {e.shape[0]}), the K_obs axis of field_op")
 
     in_range = (idx >= 0) & (idx < e.shape[0])
     row_ok = in_range & (gL >= 0.0)
@@ -319,8 +345,9 @@ def ephaptic_operator_diagnostics(
     plane axes of ``C`` and ``B`` (axis 1 of both) must have equal length. Without
     ``source_matrix`` the return operator is ``C``.
 
-    ``z`` increases toward the pia and ``E_axis = +dPhi/dz``; a positive gain depolarizes a cell
-    whose apical dendrite points toward the pia.
+    ``z`` increases toward the pia and ``E_axis = +dPhi/dz``. With a positive gain, a positive
+    ``E_axis`` gives a depolarizing current at the soma of a cell whose apical dendrite points
+    toward the pia; a negative ``E_axis`` gives a hyperpolarizing one.
 
     Reciprocity (``potential_reciprocity_rel_err``) is meaningful only when sources and
     observers sit at the same positions. ``field_symmetry_rel_err`` is

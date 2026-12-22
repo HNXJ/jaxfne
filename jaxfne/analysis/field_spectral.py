@@ -7,26 +7,34 @@ end-to-end differentiability.
 Conventions shared by every function here:
 
 * Spectra are used as given. Tapers are averaged with equal weight, so the caller supplies
-  the taper normalization; one-sided power needs the usual factor 2 from the caller.
+  the taper normalization. One-sided power needs the usual factor 2 from the caller, except
+  at DC and, for an even-length transform, at the Nyquist bin.
 * Integer input is promoted to floating (or complex) on entry.
-* Dimensionless outputs (coherences, cosines, ratios, relative closure errors) are computed
-  from inputs divided by their peak magnitude, so none depends on the units of the sources
-  and no fixed floor decides a value. Zero power gives 0 for each of them, and their
-  gradients stay finite when a population or a cell is silent.
+* Dimensionless outputs (coherences, cosines, ratios) are computed from inputs divided by
+  their peak magnitude (each population's summed current, each cell's current and each
+  transfer entry by its own peak where the output compares them), so none depends on the
+  units of the sources and no fixed floor decides a value. Zero power gives 0 for each of
+  them, and their gradients stay finite when a population or a cell is silent.
+* Only an exact zero denominator gives 0: NaN input gives NaN in every output that depends
+  on it.
 * A relative closure error is the largest absolute mismatch divided by the largest magnitude
-  among the quantities compared, and is 0 when all of them are 0.
+  among the quantities compared. It is computed from the returned powers, not the normalized
+  ones: it is NaN where these overflow and 0 where all of them underflow to 0. A closure error
+  does not bound the relative error of ``P_total`` when the parts nearly cancel.
 """
 
 from __future__ import annotations
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from ..validation import _is_traced
 
 
 def _check_finite_eager(arr: jax.Array, name: str) -> None:
-    if not _is_traced(arr) and not bool(jnp.all(jnp.isfinite(arr))):
+    # On the host: inside jit a jnp operation is traced even when ``arr`` itself is fixed.
+    if not _is_traced(arr) and not np.all(np.isfinite(np.asarray(jax.device_get(arr)))):
         raise ValueError(f"{name} must be finite")
 
 
@@ -34,7 +42,7 @@ def _inexact(x) -> jax.Array:
     """Array view of ``x``, with integer and boolean input promoted to floating."""
     arr = jnp.asarray(x)
     if not jnp.issubdtype(arr.dtype, jnp.inexact):
-        arr = jnp.asarray(arr, dtype=jnp.result_type(arr.dtype, jnp.float32))
+        arr = jnp.asarray(arr, dtype=jnp.result_type(float))
     return arr
 
 
@@ -48,13 +56,14 @@ def _peak_normalized(x: jax.Array, axes: tuple[int, ...]) -> jax.Array:
     The scale is a constant for differentiation: every quantity built from the result is
     homogeneous of degree 0 in ``x``, so no derivative is lost.
     """
-    peak = jax.lax.stop_gradient(jnp.max(jnp.abs(jax.lax.stop_gradient(x)), axis=axes, keepdims=True))
-    return x / jnp.where(peak > 0, peak, jnp.ones_like(peak))
+    peak = jnp.max(jnp.abs(jax.lax.stop_gradient(x)), axis=axes, keepdims=True)
+    return x / jnp.where(peak == 0, jnp.ones_like(peak), peak)
 
 
 def _safe_sqrt(x: jax.Array) -> jax.Array:
-    positive = x > 0
-    return jnp.where(positive, jnp.sqrt(jnp.where(positive, x, jnp.ones_like(x))), jnp.zeros_like(x))
+    """``sqrt(x)`` with 0 for ``x == 0`` and a finite gradient there; NaN stays NaN."""
+    zero = x == 0
+    return jnp.where(zero, jnp.zeros_like(x), jnp.sqrt(jnp.where(zero, jnp.ones_like(x), x)))
 
 
 def _safe_abs(z: jax.Array) -> jax.Array:
@@ -63,22 +72,74 @@ def _safe_abs(z: jax.Array) -> jax.Array:
 
 
 def _safe_ratio(num: jax.Array, den: jax.Array) -> jax.Array:
-    """``num / den`` where ``den > 0``, else 0, with finite gradients in both cases."""
-    positive = den > 0
-    return jnp.where(positive, num / jnp.where(positive, den, jnp.ones_like(den)), jnp.zeros_like(num))
-
-
-def _unit_phasor(z: jax.Array) -> jax.Array:
-    """``z / |z|`` with 0 for ``z == 0``."""
-    mag = _safe_abs(z)
-    positive = mag > 0
-    return jnp.where(positive, z / jnp.where(positive, mag, jnp.ones_like(mag)), jnp.zeros_like(z))
+    """``num / den``, with 0 where ``den == 0`` and finite gradients in both cases; NaN stays NaN."""
+    zero = den == 0
+    return jnp.where(zero, jnp.zeros_like(num), num / jnp.where(zero, jnp.ones_like(den), den))
 
 
 def _relative_closure_error(abs_err: jax.Array, *compared: jax.Array) -> jax.Array:
     """Largest ``abs_err`` over the largest magnitude among ``compared``; 0 when that is 0."""
     scale = jnp.max(jnp.stack([jnp.max(jnp.abs(a)) for a in compared]))
     return _safe_ratio(jnp.max(jnp.abs(abs_err)), scale)
+
+
+def _pair_power(a: jax.Array, b: jax.Array) -> jax.Array:
+    """Taper-averaged real part of ``a_q conj(b_p)``, shape ``(C, F, Q, Q)``, from ``(K, Q, C, F)`` fields."""
+    return jnp.einsum("kqcf,kpcf->cfqp", a, jnp.conj(b), precision=jax.lax.Precision.HIGHEST).real / a.shape[0]
+
+
+def _four_comp_total_closure_error(
+    P_total: jax.Array,
+    P_same: jax.Array,
+    P_cross_comp: jax.Array,
+    P_within: jax.Array,
+    P_cross_pop: jax.Array,
+) -> jax.Array:
+    """``P_total``, from the summed field, against the sum of the four components."""
+    recon = P_same + P_cross_comp + P_within + P_cross_pop
+    return _relative_closure_error(P_total - recon, P_total, P_same, P_cross_comp, P_within, P_cross_pop)
+
+
+def _within_pop_closure_error(P_within: jax.Array, phi: jax.Array) -> jax.Array:
+    """``P_within`` against ``mean_k sum_p (|sum_{m,r} phi|^2 - sum_m |sum_r phi|^2)`` computed from ``phi``."""
+    Phi_pop = jnp.sum(phi, axis=(2, 5))  # (K, P, C, F)
+    Phi_cell = jnp.sum(phi, axis=5)  # (K, P, M, C, F)
+    pop_power = jnp.sum(jnp.mean(jnp.real(Phi_pop * jnp.conj(Phi_pop)), axis=0), axis=0)  # (C, F)
+    cell_power = jnp.sum(jnp.mean(jnp.real(Phi_cell * jnp.conj(Phi_cell)), axis=0), axis=(0, 1))  # (C, F)
+    return _relative_closure_error(P_within - (pop_power - cell_power), pop_power, cell_power, P_within)
+
+
+def _pair_closure_error(P_total: jax.Array, P_pair: jax.Array) -> jax.Array:
+    """``P_total``, from the summed field, against the sum of ``P_pair`` over the population pairs."""
+    return _relative_closure_error(P_total - jnp.sum(P_pair, axis=(2, 3)), P_total, P_pair)
+
+
+def _dispersion_closure_error(
+    P_pair: jax.Array, P_coh: jax.Array, P_disp: jax.Array, K_tr: jax.Array, I_sp: jax.Array
+) -> jax.Array:
+    """``P_pair - P_coh`` and ``P_disp`` against the dispersion built from the fields.
+
+    With ``Phi_coh = K_bar * I_sum`` and ``Phi_res = sum_m (K - K_bar) I`` the dispersion is
+    ``coh res* + res coh* + res res*``.
+    """
+    K_bar = jnp.mean(K_tr, axis=1)  # (Q, C, F)
+    I_sum = jnp.sum(I_sp, axis=2)  # (K, Q, F)
+    Phi_coh = K_bar[None, :, :, :] * I_sum[:, :, None, :]  # (K, Q, C, F)
+    Phi_res = jnp.sum((K_tr - K_bar[:, None, :, :])[None] * I_sp[:, :, :, None, :], axis=2)  # (K, Q, C, F)
+    direct = _pair_power(Phi_coh, Phi_res) + _pair_power(Phi_res, Phi_coh) + _pair_power(Phi_res, Phi_res)
+    return _relative_closure_error(
+        jnp.stack([P_pair - P_coh - direct, P_disp - direct]), P_pair, P_coh, P_disp, direct
+    )
+
+
+def _endogenous_closure_error(P_sum: jax.Array, P_auto: jax.Array, P_cross: jax.Array, I_sp: jax.Array) -> jax.Array:
+    """``P_sum - P_auto`` and ``P_cross`` against the off-diagonal real parts of the cross-spectral matrix."""
+    M = I_sp.shape[1]
+    c_mn = jnp.einsum("kmf,knf->fmn", I_sp, jnp.conj(I_sp), precision=jax.lax.Precision.HIGHEST) / I_sp.shape[0]
+    off_diag_sum = jnp.sum(jnp.real(c_mn) * (1.0 - jnp.eye(M, dtype=P_sum.dtype))[None, :, :], axis=(1, 2))
+    return _relative_closure_error(
+        jnp.stack([P_sum - P_auto - off_diag_sum, P_cross - off_diag_sum]), P_sum, P_auto, P_cross, off_diag_sum
+    )
 
 
 def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax.Array]:
@@ -124,12 +185,6 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
         jnp.mean(jnp.real(phi * jnp.conj(phi)), axis=0), axis=(0, 1, 4)
     )  # (C, F)
 
-    Phi_cell = jnp.sum(phi, axis=5)  # (K, P, M, C, F)
-    P_within_cell_tot = jnp.sum(
-        jnp.mean(jnp.real(Phi_cell * jnp.conj(Phi_cell)), axis=0), axis=(0, 1)
-    )  # (C, F)
-    P_within_cell_cross_comp = P_within_cell_tot - P_same_comp
-
     Phi_pop_comp = jnp.sum(phi, axis=2)  # (K, P, C, F, R)
     T_within_rxr = (
         jnp.einsum("kpcfi,kpcfj->cfij", Phi_pop_comp, jnp.conj(Phi_pop_comp), precision=prec).real
@@ -138,6 +193,9 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
     A_within_rxr = (
         jnp.einsum("kpmcfi,kpmcfj->cfij", phi, jnp.conj(phi), precision=prec).real / K_tap
     )
+    P_within_cell_cross_comp = jnp.sum(
+        A_within_rxr * (1.0 - jnp.eye(phi.shape[5], dtype=A_within_rxr.dtype)), axis=(2, 3)
+    )  # (C, F)
     P_within_pop_rxr = T_within_rxr - A_within_rxr
     P_within_pop_coherence = jnp.sum(P_within_pop_rxr, axis=(2, 3))
 
@@ -149,24 +207,12 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
     P_cross_pop_rxr = T_all_rxr - T_within_rxr
     P_cross_pop_coherence = jnp.sum(P_cross_pop_rxr, axis=(2, 3))
 
-    P_recon = P_same_comp + P_within_cell_cross_comp + P_within_pop_coherence + P_cross_pop_coherence
-    total_err = _relative_closure_error(
-        P_total - P_recon,
-        P_total,
-        P_same_comp,
-        P_within_cell_cross_comp,
-        P_within_pop_coherence,
-        P_cross_pop_coherence,
+    max_rel_closure_err = jnp.maximum(
+        _four_comp_total_closure_error(
+            P_total, P_same_comp, P_within_cell_cross_comp, P_within_pop_coherence, P_cross_pop_coherence
+        ),
+        _within_pop_closure_error(P_within_pop_coherence, phi),
     )
-
-    # Within-population coherence from the population-summed and the per-cell field directly.
-    Phi_pop_all = jnp.sum(Phi_pop_comp, axis=4)  # (K, P, C, F)
-    pop_power = jnp.sum(jnp.mean(jnp.real(Phi_pop_all * jnp.conj(Phi_pop_all)), axis=0), axis=0)  # (C, F)
-    within_direct = pop_power - P_within_cell_tot
-    within_err = _relative_closure_error(
-        P_within_pop_coherence - within_direct, pop_power, P_within_cell_tot, P_within_pop_coherence
-    )
-    max_rel_closure_err = jnp.maximum(total_err, within_err)
 
     return {
         "P_total": P_total,
@@ -254,7 +300,10 @@ def decompose_population_pair_cross_spectra(
         ``coherency`` is the magnitude ``|S_pq| / sqrt(S_qq S_pp)``; with one taper it is 1
         by construction. ``proj_cos`` and ``src_cos`` are the cosines of the phases of
         ``H_pq`` and ``S_pq``. All three, and the polarity-aligned cosine, are dimensionless
-        and 0 for zero power. ``max_pair_rel_closure_err`` compares ``P_total`` with the sum
+        and 0 for zero power. Each population's summed current is divided by its own peak over
+        tapers (per frequency) before ``coherency`` and ``src_cos`` are formed, and each entry
+        of ``K_bar`` by its own magnitude before ``proj_cos``, so a weak population keeps its
+        phase. ``max_pair_rel_closure_err`` compares ``P_total`` with the sum
         of ``P_pair``. ``max_coh_disp_rel_closure_err`` compares ``P_disp = P_pair - P_coh``
         with the dispersion built from ``Phi_coh = K_bar * I_sum`` and
         ``Phi_res = sum_m (K - K_bar) I`` as ``coh res* + res coh* + res res*``.
@@ -295,10 +344,7 @@ def decompose_population_pair_cross_spectra(
     Phi_tot = jnp.sum(Phi_pop, axis=1)  # (K, C, F)
     P_total = jnp.mean(jnp.real(Phi_tot * jnp.conj(Phi_tot)), axis=0)  # (C, F)
 
-    def pair_power(a: jax.Array, b: jax.Array) -> jax.Array:
-        return jnp.einsum("kqcf,kpcf->cfqp", a, jnp.conj(b), precision=prec).real / K_tap
-
-    P_pair = pair_power(Phi_pop, Phi_pop)  # (C, F, Q, Q)
+    P_pair = _pair_power(Phi_pop, Phi_pop)  # (C, F, Q, Q)
 
     K_bar = jnp.mean(K_tr, axis=1)  # (Q, C, F)
     I_sum = jnp.sum(I_sp, axis=2)  # (K, Q, F)
@@ -310,27 +356,20 @@ def decompose_population_pair_cross_spectra(
     P_coh = T_real + T_quad
     P_disp = P_pair - P_coh
 
-    Phi_coh = K_bar[None, :, :, :] * I_sum[:, :, None, :]  # (K, Q, C, F)
-    Phi_res = jnp.sum((K_tr - K_bar[:, None, :, :])[None] * I_sp[:, :, :, None, :], axis=2)  # (K, Q, C, F)
-    P_disp_direct = pair_power(Phi_coh, Phi_res) + pair_power(Phi_res, Phi_coh) + pair_power(Phi_res, Phi_res)
+    max_pair_rel_closure_err = _pair_closure_error(P_total, P_pair)
+    max_coh_disp_rel_closure_err = _dispersion_closure_error(P_pair, P_coh, P_disp, K_tr, I_sp)
 
-    max_pair_rel_closure_err = _relative_closure_error(
-        P_total - jnp.sum(P_pair, axis=(2, 3)), P_total, P_pair
-    )
-    max_coh_disp_rel_closure_err = _relative_closure_error(
-        P_disp_direct - P_disp, P_pair, P_coh, P_disp, P_disp_direct
-    )
-
-    # Dimensionless quantities from peak-normalized inputs (per frequency / per channel and frequency).
-    I_n = _peak_normalized(I_sp, (0, 1, 2))
-    I_sum_n = jnp.sum(I_n, axis=2)
+    # Dimensionless quantities: each population's summed current is divided by its own peak over
+    # tapers, and each entry of K_bar by its own magnitude, so a weak population keeps its phase.
+    I_sum_n = _peak_normalized(I_sum, (0,))
     S_n = jnp.einsum("kqf,kpf->fqp", I_sum_n, jnp.conj(I_sum_n), precision=prec) / K_tap
     root = _safe_sqrt(jnp.diagonal(S_n.real, axis1=1, axis2=2))  # (F, Q)
     S_mag = _safe_abs(S_n)
     coherency = _safe_ratio(S_mag, root[:, :, None] * root[:, None, :])
     src_cos = _safe_ratio(S_n.real, S_mag)
     src_cos_pol = (pol[:, None] * pol[None, :])[None, :, :] * src_cos
-    phasor = _unit_phasor(_peak_normalized(K_bar, (0,)))  # (Q, C, F)
+    K_bar_n = _peak_normalized(K_bar, ())
+    phasor = _safe_ratio(K_bar_n, _safe_abs(K_bar_n))  # (Q, C, F)
     proj_cos = jnp.transpose(jnp.real(phasor[:, None] * jnp.conj(phasor[None, :])), (2, 3, 0, 1))
 
     return {
@@ -371,6 +410,10 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
         ``rho_endog = P_cross / ((M - 1) P_auto)``, ``cross_power_frac = P_cross / P_sum``
         and ``msc`` (the mean over ordered cell pairs of the magnitude-squared coherence;
         1 by construction with one taper) are dimensionless and 0 for zero power.
+        ``rho_endog`` and ``cross_power_frac`` use one scale per frequency; ``msc`` divides each
+        cell by its own peak over tapers, so a weak cell keeps its coherence.
+        ``cross_power_frac`` is 0 only when ``P_auto`` is 0; when ``P_sum`` is 0 and ``P_auto``
+        is not (complete cancellation) it is ``-inf``.
         ``max_rel_closure_err`` compares ``P_cross = P_sum - P_auto`` with the sum of the
         off-diagonal real parts of the cross-spectral matrix ``C_mn``.
     """
@@ -400,18 +443,27 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
         c_mn = jnp.einsum("kmf,knf->fmn", spectra, jnp.conj(spectra), precision=prec) / K_tap  # (F, M, M)
         return s_cell, p_sum, p_auto, c_mn
 
-    S_cell, P_sum, P_auto, C_mn = moments(I_sp)
+    _, P_sum, P_auto, _ = moments(I_sp)
     P_cross = P_sum - P_auto  # (F,)
-    off_diag_sum = jnp.sum(jnp.real(C_mn) * off_mask[None, :, :], axis=(1, 2))
-    max_rel_closure_err = _relative_closure_error(
-        P_cross - off_diag_sum, P_sum, P_auto, P_cross, off_diag_sum
-    )
+    max_rel_closure_err = _endogenous_closure_error(P_sum, P_auto, P_cross, I_sp)
 
-    # Dimensionless quantities from peak-normalized spectra (per frequency).
-    S_cell_n, P_sum_n, P_auto_n, C_n = moments(_peak_normalized(I_sp, (0, 1)))
+    # rho_endog and cross_power_frac: one scale per frequency, so the cells stay comparable.
+    _, P_sum_n, P_auto_n, _ = moments(_peak_normalized(I_sp, (0, 1)))
     P_cross_n = P_sum_n - P_auto_n
     rho_endog = _safe_ratio(P_cross_n, (M_f - 1.0) * P_auto_n)
-    cross_power_frac = _safe_ratio(P_cross_n, P_sum_n)
+    silent = P_auto_n == 0
+    cancelled = P_sum_n == 0
+    cross_power_frac = jnp.where(
+        silent,
+        jnp.zeros_like(P_sum_n),
+        jnp.where(
+            cancelled,
+            jnp.full_like(P_sum_n, -jnp.inf),
+            P_cross_n / jnp.where(silent | cancelled, jnp.ones_like(P_sum_n), P_sum_n),
+        ),
+    )
+    # msc: each cell is divided by its own peak over tapers, so a weak cell keeps its coherence.
+    S_cell_n, _, _, C_n = moments(_peak_normalized(I_sp, (0,)))
     root = _safe_sqrt(S_cell_n.T)  # (F, M)
     coh = _safe_ratio(_safe_abs(C_n), root[:, :, None] * root[:, None, :])
     msc = jnp.sum(coh * coh * off_mask[None, :, :], axis=(1, 2)) / (M_f * (M_f - 1.0))
@@ -455,8 +507,9 @@ def spectral_field_observation(
         * ``min_eig``: smallest eigenvalue at each frequency, shape ``(F_freqs,)``;
         * ``min_eig_global``: smallest eigenvalue over all frequencies;
         * ``psd_violation``: ``max(-min_eig_global, 0)``, in the units of ``S_phi``;
-        * ``psd_violation_rel``: ``psd_violation / max |eig|`` over all frequencies
-          (0 when every eigenvalue is 0), independent of the units of ``S_phi``.
+        * ``psd_violation_rel``: the maximum over frequencies of
+          ``max(-min_eig(f), 0) / max |eig(f)|`` (0 for a frequency whose eigenvalues are all 0),
+          independent of the units of ``S_phi`` and of the strength of the other frequencies.
     """
     G = _inexact(G_sigma)
     B_mat = _inexact(B)
@@ -500,8 +553,9 @@ def spectral_field_observation(
     eigs = jnp.linalg.eigvalsh(S_sym)
     min_eig = jnp.min(eigs, axis=1)
     min_eig_global = jnp.min(eigs)
-    psd_violation = jnp.maximum(-min_eig_global, jnp.asarray(0.0, dtype=P_phi.dtype))
-    psd_violation_rel = _safe_ratio(psd_violation, jnp.max(jnp.abs(eigs)))
+    zero = jnp.asarray(0.0, dtype=P_phi.dtype)
+    psd_violation = jnp.maximum(-min_eig_global, zero)
+    psd_violation_rel = jnp.max(_safe_ratio(jnp.maximum(-min_eig, zero), jnp.max(jnp.abs(eigs), axis=1)))
 
     return {
         "S_phi": S_phi,
