@@ -1377,7 +1377,7 @@ class CompilationRegistry:
         name: str,
         signature: tuple[int, int, int, int],
         cache_key: tuple | None = None,
-        scope: Any = None,
+        compile_cache: Any = None,
     ) -> None:
         """Track a tracer evaluation (compilation) for a function and check invariants.
 
@@ -1392,22 +1392,30 @@ class CompilationRegistry:
             shape; the N_compile <= 1 check counts per cache key when one is given
             (``traced_cache_keys``), so two entries that share a shape but differ in dtype,
             backend or parameters are two expected compiles.
-        scope : hashable, optional
-            Owner of the compile cache. The per-key compile count is kept per ``(name, scope)``;
-            ``traced_signatures`` and the shape baseline stay process-wide, so a shape sweep across
-            Models is still reported.
+        compile_cache : object with a ``compile_counts`` dict, optional
+            A Model's own compile cache. The per-key count that raises "compiled N times" is kept on
+            it, so it is freed with the Model; a key first traced in this cache that another
+            cache traced before gives a ``UserWarning`` (a rebuilt Model compiles again), never an
+            exception. Without it (the process-wide shared cache) the registry's count decides.
+            ``traced_signatures`` and the shape baseline stay process-wide.
         """
         if self.mode == "off":
             return
 
         key = (name, signature)
         self.traced_signatures[key] = self.traced_signatures.get(key, 0) + 1
+        compiled_elsewhere = False
         if cache_key is None:
             n_compiles = self.traced_signatures[key]
         else:
-            ck = (name, cache_key) if scope is None else (name, cache_key, scope)
-            self.traced_cache_keys[ck] = self.traced_cache_keys.get(ck, 0) + 1
-            n_compiles = self.traced_cache_keys[ck]
+            ck = (name, cache_key)
+            self.traced_cache_keys[ck] = n_process = self.traced_cache_keys.get(ck, 0) + 1
+            if compile_cache is None:
+                n_compiles = n_process
+            else:
+                counts = compile_cache.compile_counts
+                counts[ck] = n_compiles = counts.get(ck, 0) + 1
+                compiled_elsewhere = n_compiles == 1 and n_process > 1
 
         # 1. Establish/Validate Baseline Signature
         if name not in self.baselines:
@@ -1436,6 +1444,14 @@ class CompilationRegistry:
             else:
                 import warnings
                 warnings.warn(msg, UserWarning)
+        elif compiled_elsewhere:
+            import warnings
+
+            warnings.warn(
+                f"Function '{name}' was compiled again for another Model with the same configuration "
+                f"({n_process} compiles in this process); reuse the Model to compile once.",
+                UserWarning,
+            )
 
 
 # Global singleton instance of compilation registry
@@ -1451,7 +1467,7 @@ def make_recompilation_guard(
     C: int,
     T: int,
     cache_key: tuple | None = None,
-    scope: Any = None,
+    compile_cache: Any = None,
 ) -> Any:
     """Wrap a Python function to track and guard compilation trace-time bounds.
 
@@ -1487,17 +1503,17 @@ def make_recompilation_guard(
         Time simulation steps.
     cache_key : tuple, optional
         The caller's compile-cache key; compiles are counted per key (``track_trace``).
-    scope : hashable, optional
-        Owner of a per-Model compile cache (its never-reused ``scope``); omit it for the shared,
-        process-wide cache. The per-key compile count is kept per ``(name, scope)``, so another
-        Model's compile is not a re-compile of this one. The shape baseline is process-wide.
+    compile_cache : object with a ``compile_counts`` dict, optional
+        The Model's own compile cache; omit it for the shared, process-wide cache. See
+        ``CompilationRegistry.track_trace``: a repeat within one cache alerts, a first compile of a key
+        another Model's cache already compiled warns. The shape baseline is process-wide.
     """
     def wrapped(*args, **kwargs):
         # Runs once per genuine JAX retrace ONLY if this function is itself
         # passed to jax.jit before being called -- see the docstring above.
         """Documented public function `wrapped`."""
         compilation_registry.set_mode(recompilation_guard)
-        compilation_registry.track_trace(name, (B, Z, C, T), cache_key, scope)
+        compilation_registry.track_trace(name, (B, Z, C, T), cache_key, compile_cache)
         return fn(*args, **kwargs)
     return wrapped
 

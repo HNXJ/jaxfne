@@ -12,7 +12,6 @@ these as thin wrapper methods. Import from ``jaxfne.core`` or
 
 from __future__ import annotations
 
-import itertools as _itertools
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
@@ -471,22 +470,19 @@ def _drive_cache_suffix(sched) -> tuple:
     return (("drive", tuple(int(d) for d in sched.shape), str(sched.dtype)),)
 
 
-_COMPILE_SCOPES = _itertools.count(1)
-
-
 class _CompiledCache(dict):
-    """A Model's compile cache, tagged with a scope that is never reused.
+    """A Model's compile cache; it also holds how often each guarded key was traced in it.
 
-    The recompilation guard counts compiles per scope; the scope follows this dict, so a
-    shallow copy that shares the cache shares the scope, and a new cache never inherits a dead
-    one's count (``id`` can be reused after garbage collection). Not a pytree leaf, not hashed.
+    The recompilation guard counts traces per key here, not in the process-wide registry, so the
+    count is freed with the Model and a new Model's cache starts at zero. Not a pytree leaf, not
+    hashed; a shallow copy that shares the cache shares the counts, a deep copy copies them.
     """
 
-    __slots__ = ("scope",)
+    __slots__ = ("compile_counts",)
 
     def __init__(self) -> None:
         super().__init__()
-        self.scope = next(_COMPILE_SCOPES)
+        self.compile_counts: dict[tuple, int] = {}
 
 
 _SHARED_COMPILED_CACHE: dict[tuple, Any] = {}
@@ -866,7 +862,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
-                        scope=self._compiled_cache.scope,
+                        compile_cache=self._compiled_cache,
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1083,7 +1079,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
-                        scope=self._compiled_cache.scope,
+                        compile_cache=self._compiled_cache,
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -2479,7 +2475,7 @@ def _run_cached_adex_sim(
                 C=int(n_neurons),
                 T=int(n_steps),
                 cache_key=cache_key,
-                scope=self._compiled_cache.scope,
+                compile_cache=self._compiled_cache,
             )
             compiled = jax.jit(guarded)
             self._compiled_cache[cache_key] = compiled
@@ -3975,7 +3971,7 @@ def _simulate_lif(
                     C=int(n_neurons),
                     T=int(sim.n_steps),
                     cache_key=cache_key,
-                    scope=self._compiled_cache.scope,
+                    compile_cache=self._compiled_cache,
                 )
                 self._compiled_cache[cache_key] = jax.jit(target_fn)
                 import time as _time
@@ -4542,7 +4538,7 @@ def simulate_batch(
                         C=C,
                         T=T,
                         cache_key=cache_key,
-                        scope=self._compiled_cache.scope,
+                        compile_cache=self._compiled_cache,
                     )
                     self._compiled_cache[cache_key] = jax.jit(run_mapped)
                     t0 = time.perf_counter()

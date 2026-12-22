@@ -455,5 +455,8 @@ def test_agsdr_v_mixing_follows_documented_alpha_formula() -> None:
     np.testing.assert_allclose(np.asarray(u0), expected_step0, rtol=1e-6, atol=1e-7)
     assert float(st.cached_alpha) == 1.0
     u1, st = tx.update(f32(s1), st, params, aux_updates=f32(r1))
+    # The debiased EMA variances themselves (without the debias they would be (1 - 0.9) times these).
+    assert float(st.v_s) == pytest.approx(v_s, rel=1e-5)
+    assert float(st.v_r) == pytest.approx(v_r, rel=1e-5)
     assert float(st.cached_alpha) == pytest.approx(alpha1, rel=1e-5)
     np.testing.assert_allclose(np.asarray(u1), expected_step1, rtol=1e-5, atol=1e-6)
