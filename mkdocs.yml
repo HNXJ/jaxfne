@@ -41,6 +41,7 @@ exclude_docs: |
   reference/project/zenodo_doi.md
   theory/notes/biophysical_model_comparison.md
   reference/glossary_of_methods.md
+  plans/bounded_numerical_substrate_blocks.md
 
 theme:
   name: material
