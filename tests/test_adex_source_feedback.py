@@ -537,8 +537,11 @@ def test_traced_c_inside_jax_jit_no_recompilation():
     R_mat[0, 1, 0] = 1.0
     R_mat[1, 2, 0] = 1.0
 
+    traces = []  # one entry per trace; ``_cache_size()`` drops to 0 when other tests fill the shared cache
+
     @jax.jit
     def run_with_c(C_arr):
+        traces.append(C_arr.shape)
         res = simulate_adex(params, **kw, source_feedback={"R": R_mat, "C": C_arr, "lag_steps": 1})
         return res["V_mV"], res["q"], res["spikes"]
 
@@ -549,9 +552,8 @@ def test_traced_c_inside_jax_jit_no_recompilation():
     )
 
     V_z, q_z, spk_z = run_with_c(C_zero)
-    assert run_with_c._cache_size() == 1
     V_nz, q_nz, _ = run_with_c(C_nonzero)
-    assert run_with_c._cache_size() == 1  # single compile!
+    assert len(traces) == 1  # single compile!
 
     # Zero traced C numerical parity vs absent mode
     absent = simulate_adex(params, **kw)
@@ -729,7 +731,8 @@ def test_fixed_arrays_are_checked_inside_jit_as_outside(form, name):
     def run(feedback, s):
         return s * simulate_adex(params, **kw, source_feedback=feedback)["V_mV"]
 
-    np.testing.assert_array_equal(np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)))
+    np.testing.assert_allclose(
+        np.asarray(jax.jit(lambda s: run(good, s))(1.0)), np.asarray(run(good, 1.0)), rtol=1e-6)
     with pytest.raises(ValueError, match=f"{name}.*finite"):
         run(bad, 1.0)
     with pytest.raises(ValueError, match=f"{name}.*finite"):

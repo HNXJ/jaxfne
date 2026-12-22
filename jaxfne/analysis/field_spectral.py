@@ -57,15 +57,18 @@ def _peak_normalized(x: jax.Array, axes: tuple[int, ...]) -> jax.Array:
     """``x`` divided by its peak magnitude over ``axes``, rounded down to a power of two; an all-zero slice stays zero.
 
     A power of two makes the division exact, so integer-valued input that cancels still cancels
-    to exactly 0; the largest magnitude of the result lies in ``[1, 2)``. A NaN or infinite peak
-    is kept as the scale, so the slice becomes NaN as with an unrounded peak.
+    to exactly 0; the largest magnitude of the result lies in ``[1, 2)``, or below 1 for a peak
+    smaller than the smallest normal number. A NaN or infinite peak is kept as the scale, so the
+    slice becomes NaN as with an unrounded peak.
 
     The scale is a constant for differentiation: every quantity built from the result is
     homogeneous of degree 0 in ``x``, so no derivative is lost.
     """
     peak = jnp.max(jnp.abs(jax.lax.stop_gradient(x)), axis=axes, keepdims=True)
-    _, exponent = jnp.frexp(peak)
-    power_of_two = jnp.ldexp(jnp.ones_like(peak), exponent - 1)
+    # Clearing the mantissa bits is exact on every backend; ``jnp.ldexp`` is not (float64 on the GPU).
+    info = jnp.finfo(peak.dtype)
+    bits = jnp.maximum(peak, info.tiny).view(f"uint{info.bits}")
+    power_of_two = (bits >> info.nmant << info.nmant).view(peak.dtype)
     scale = jnp.where(jnp.isfinite(peak), power_of_two, peak)
     return x / jnp.where(peak == 0, jnp.ones_like(peak), scale)
 
