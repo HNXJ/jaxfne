@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-2998 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3007 raise sites in 134 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -926,6 +926,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} must be finite` |
 | `ValueError` | `phi_contrib must have shape (K_tapers, P_pops, M_cells, C_channels, F_freqs, R_comps), got ndim={...` |
 | `ValueError` | `phi_contrib dimensions must all be positive, got {...}` |
+| `ValueError` | `classify_pair_cancellation arguments must not be NaN` |
 | `ValueError` | `K_transfer must have shape (Q_pops, M_cells, C_channels, F_freqs), got ndim={...}` |
 | `ValueError` | `I_spectra must have shape (K_tapers, Q_pops, M_cells, F_freqs), got ndim={...}` |
 | `ValueError` | `K_transfer shape {...} incompatible with I_spectra shape {...}` |
@@ -1986,20 +1987,28 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} must be finite and strictly positive` |
 | `ValueError` | `{...} must be finite` |
 | `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
+| `ValueError` | `tol must be finite and >= 0, got {...}` |
+| `ValueError` | `plane_weights must be real, got dtype {...}` |
 | `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
-| `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\|={...} > tol={...}` |
+| `ValueError` | `plane_weights must be finite` |
+| `ValueError` | `Kirchhoff conservation violated in plane_weights: max \|row sum\| / sum \|w\| = {...} > {...} (row {...}` |
+| `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
+| `ValueError` | `plane_weights must be real, got dtype {...}` |
 | `ValueError` | `source_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `source_radius_um shape {...} must match source_z_um shape {...}` |
 | `ValueError` | `obs_z_um must be 1D non-empty, got shape {...}` |
 | `ValueError` | `obs_slabs_um must have shape (K_obs, 2), got {...}` |
-| `ValueError` | `slab_hi_um must be strictly greater than slab_lo_um` |
 | `ValueError` | `field_op must be 2D (K_obs, M_src), got shape {...}` |
+| `ValueError` | `obs_index must be an integer array (not bool or float), got dtype {...}` |
+| `ValueError` | `obs_index must lie in [0, {...}), the K_obs axis of field_op` |
 | `ValueError` | `obs_index and gL_nS must be 1D with matching length, got {...} vs {...}` |
 | `ValueError` | `k_eph_mm shape {...} must match gL_nS shape {...}` |
+| `ValueError` | `alpha must be a scalar or have shape {...}, got {...}` |
+| `ValueError` | `gL_nS must be >= 0` |
 | `ValueError` | `local_mask shape {...} must match C shape {...}` |
 | `ValueError` | `field_op and coupling_matrix must be 2D arrays` |
 | `ValueError` | `source_matrix must be 2D, got shape {...}` |
-| `ValueError` | `coupling_matrix shape {...} incompatible with source_matrix shape {...}` |
+| `ValueError` | `coupling_matrix has {...} planes (axis 1, shape {...}) but source_matrix has {...} planes (axis 1, s` |
 | `ValueError` | `Effective return operator must be square for spectral stability analysis, got {...}` |
 
 **`jaxfne/fields/hagen2016_cells.py`**
