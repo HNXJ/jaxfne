@@ -35,3 +35,12 @@ Not the paper's wiring statistics: the fraction of shared inputs between two cel
 ## P3 (10 000 cells, one run, seed 20)
 
 Same as the B8 pilot: converged rate 4.1 to 4.2 Hz; connected-minus-unconnected decomposition as in P2 prediction b with the same 70 % rule.
+
+## Amendment 1 (2026-12-22, after the P1 and first-N scan, before the B, C, D runs)
+
+Observed before this amendment (seed 20, w0 1.8 nS, 100 s, last 20 s): P1 passed (slope 0.00401, zero crossing 3.0000 Hz). N = 500: E mean 3.33 Hz (excess 0.33); N = 1000: 4.09 Hz (excess 1.09).
+Prediction e failed at N = 500 (0.33 vs 1.1 +- 0.4): at epsilon 0.4 the shared-input positive covariance of unconnected pairs is larger than at 0.02 and cancels part of the suppression.
+Revised expectation: excess rises with N at fixed in-degree as the shared-input term falls; the connected-minus-unconnected part (the causal one) stays about constant.
+The per-second E rate wanders by 0.3 to 0.5 Hz at N = 1000, so the tolerances of 0.15 Hz in prediction c cannot be resolved by one run; c is judged against a block bootstrap standard error over the window, and counts as "unchanged" when the difference is within 2 standard errors.
+Runs A (baseline), B (K_I 160, w0 = 2.64/4), C (eta / 4), D (dt 0.05 ms) at N = 1000, seed 21, 150 s, last 50 s, all start from w0 near the equilibrium weight 2.64 nS to shorten the transient.
+Predictions stand: B excess = 0.25 x A (0.15 to 0.40); C and D within 2 standard errors of A.
