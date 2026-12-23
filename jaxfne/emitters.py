@@ -1099,6 +1099,15 @@ def resolve_receptor_index(edges: EdgeList) -> jax.Array:
     return edges.receptor_index.astype(jnp.int32)
 
 
+def _excitatory_edges(weight: jax.Array, receptor_index: jax.Array) -> jax.Array:
+    """Per-edge excitatory mask from the sign of the baseline weight.
+
+    The receptor index is the position of a mechanism in the declared table, so index 0 can be
+    GABA_A and NMDA can be index 1. It decides only for a weight of exactly zero (0 = excitatory).
+    """
+    return jnp.where(weight == 0, receptor_index == 0, weight > 0)
+
+
 # Name of the mechanism whose ``tau_ms`` is the tau -> 0 limit (P-051, ruled 2026-10-28).
 # Its edge current at step t is the weighted sum of presynaptic spikes at t-1, with no
 # carry-over: the dense backend's ``weights @ prev_spikes``. It is the only mechanism
@@ -3705,16 +3714,16 @@ def simulate_edge_recurrent_izhikevich_hdp(
     outcome, which is only known after step 4.
 
     jaxfne's native synapse model is current-based: each edge carries one
-    signed scalar weight (``edges.weight``) added directly to input current,
-    with a binary ``edges.receptor_index`` (0 = excitatory, 1 = inhibitory).
-    The four declarative :func:`standard_receptor_specs` receptor classes
-    (AMPA, NMDA, GABA_A, GABA_B) are metadata only and are not instantiated as
+    signed scalar weight (``edges.weight``) added directly to input current.
+    ``edges.receptor_index`` is the position of the edge's mechanism in the
+    declared receptor table. The four declarative
+    :func:`standard_receptor_specs` receptor classes (AMPA, NMDA, GABA_A, GABA_B) are metadata only and are not instantiated as
     separate synapse populations in the constructed network, and there is no
     conductance/reversal-potential term in the dynamics. HDP's excitatory
-    weight class is therefore ``receptor_index == 0`` (the AMPA+NMDA role) and
-    its inhibitory weight class is ``receptor_index == 1`` (the GABA_A+GABA_B
-    role) -- the weight ODEs operate on the edge's existing signed native
-    weight, not on a separately-modeled conductance. ``W_i`` is computed from
+    weight class is therefore the edges with a positive baseline weight and its
+    inhibitory class those with a negative one; an edge of weight zero counts as
+    excitatory at ``receptor_index == 0`` -- the weight ODEs operate on
+    the edge's existing signed native weight, not on a separately-modeled conductance. ``W_i`` is computed from
     a neuron's *outgoing* edges (``edges.pre == i``); ``I_syn_i`` from its
     *incoming* edges (``edges.post == i``, the existing ``syn`` term).
 
@@ -3886,7 +3895,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
     decay = jnp.exp(-dt / tau_syn_ms)
     n_neurons = params.v0.shape[0]
     resolved_edge_weight = _resolved_edge_weight(edges, jdtype, params)
-    exc_mask = resolve_receptor_index(edges) == 0
+    exc_mask = _excitatory_edges(resolved_edge_weight, resolve_receptor_index(edges))
 
     if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, (int, np.integer)):
         raise ValueError("h_state_dim must be a positive integer")

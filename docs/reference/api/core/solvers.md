@@ -46,7 +46,8 @@ class EulerSolver:
     ...
 ```
 
-Forward Euler integrator using `JAX` over `jax.lax.scan`; the default backend for jaxfne simulations.
+Forward Euler integrator over `jax.lax.scan`; the default method of `SolverConfig`. `simulate` runs the
+step functions of each model family and does not use this class.
 
 **Method:**
 
@@ -71,8 +72,8 @@ Optional Runge-Kutta solver using [diffrax](https://github.com/patrick-kidger/di
 (lazily imported). Provides higher-order integration at the cost of more
 function evaluations per step.
 
-> **Requires:** `pip install diffrax`. Raises `ImportError` at construction
-> time if diffrax is not installed.
+> **Requires:** `pip install diffrax`. `solve()` raises `ImportError` if diffrax
+> is missing; the constructor succeeds without it.
 
 **Method:**
 

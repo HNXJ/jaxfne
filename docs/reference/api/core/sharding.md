@@ -12,15 +12,16 @@ from jaxfne.sharding_utils import (
 ```
 
 These utilities enable distributing parameter sweeps across JAX devices.
-On single-device environments (CPU, single GPU), all functions return `None`
-so downstream code can gate sharding with a simple `if ctx is not None` check.
+On a single device (CPU, one GPU), `make_population_mesh` and `get_sharding_context` return `None`,
+so downstream code can gate sharding with `if ctx is not None`. The two `make_*_sharding` functions
+need a mesh and return a `NamedSharding`.
 
 **Stub status:** per `jaxfne/sharding_utils.py`'s own module docstring, these
 functions are stubs; they set up the mesh/`PartitionSpec` topology but do not
 yet drive any real multi-device dispatch in the canonical AGSDR optimization
 loop (`jaxfne.optim.core._run_agsdr_optimization_loop`). Do not assume calling these already parallelizes an
 AGSDR sweep across devices; the canonical AGSDR engine remains
-single-device as of 0.4.17.
+single-device.
 
 ---
 
