@@ -96,11 +96,34 @@ def _check_worked_examples() -> None:
     )
 
 
+def _check_tuning_losses() -> None:
+    """Compare the Model.tune() losses printed in main.tex (text and Fig. 10C caption) with a run of example 5."""
+    import jaxfne
+    from paper.source_to_field import worked_examples as we
+
+    r5 = we.example_5_parameter_estimation()
+    want = tuple(f"{r5[k]:.3f}" for k in ("tune_loss_start", "tune_loss_end", "best_score"))
+    text = (BASE / "main.tex").read_text(encoding="utf-8")
+    places = {
+        "text": r"objective loss from \$([\d.]+)\$ to \$([\d.]+)\$(?: \(lowest \$([\d.]+)\$)?",
+        "Fig. 10C caption": r"\(\$([\d.]+) \\to ([\d.]+)\$ over 12 steps(?:, lowest \$([\d.]+)\$)?",
+    }
+    for place, pattern in places.items():
+        found = re.findall(pattern, text)
+        if found != [want]:
+            raise RuntimeError(
+                f"main.tex {place}: tuning losses (first, last, lowest) {found} differ from "
+                f"{want} computed with jaxfne {jaxfne.__version__}"
+            )
+    print(f"[PASS] tuning_losses: first, last, lowest = {', '.join(want)} (jaxfne {jaxfne.__version__})")
+
+
 def main() -> int:
     require_logs = "--require-logs" in sys.argv[1:]
     _check_style()
     _check_figures()
     _check_worked_examples()
+    _check_tuning_losses()
     _check_pdffonts()
     _check_latex_logs(require_logs=require_logs)
     print("VERIFY_MANUSCRIPT_PARITY_OK")

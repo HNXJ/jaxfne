@@ -791,7 +791,7 @@ def build_fig09(out_dir: Path) -> tuple[int, list[str]]:
 
 
 def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
-    """Fig 10: Automatic Differentiation & Parameter Estimation (Worked Example 5)."""
+    """Fig 10: Automatic Differentiation Checks & a Short Tuning Run (Worked Example 5)."""
     fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.9), constrained_layout=True)
 
     # A: Poisson 1D AD vs Central FD
@@ -880,10 +880,18 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
     )
     hist = res_t.summary.get("gradient_history", [])
     losses = [float(h["loss"]) for h in hist if "loss" in h and np.isfinite(h["loss"])]
-    ax.plot(np.arange(1, len(losses) + 1), losses, "o-", color=PURPLE, ms=3.5)
+    steps_t = np.arange(1, len(losses) + 1)
+    ax.plot(steps_t, losses, "o-", color=PURPLE, ms=3.5)
+    ax.set_ylim(0.0, 1.2 * max(losses))  # from zero: the change is about 2%
+    ax.set_yticks([0.0, 0.1, 0.2])
     ax.set_xlabel("Optimization Step")
     ax.set_ylabel("Objective Loss")
     ax.set_title("Model.tune() Optax Trajectory")
+    ins = ax.inset_axes([0.24, 0.17, 0.70, 0.42])
+    style_ax(ins, grid=True)
+    ins.plot(steps_t, losses, "o-", color=PURPLE, ms=2.5, lw=1.0)
+    ins.set_title("Enlarged loss axis", fontsize=6.5, fontweight="normal", pad=2)
+    ins.tick_params(labelsize=6)
     panel_label(ax, "C")
 
     # D: AD Verification Summary across Operators (live computed)
