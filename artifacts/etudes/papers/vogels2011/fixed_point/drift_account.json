@@ -1,0 +1,72 @@
+{
+ "n500": {
+  "rate_cell_mean_hz": 3.3272500000000003,
+  "rate_synapse_mean_hz": 3.223837132763483,
+  "fixed_point_hz": 3.05861118477962,
+  "weight_drift_hz": 0.16610157918357837,
+  "rest_hz": -0.0008756311997154542
+ },
+ "n1000": {
+  "rate_cell_mean_hz": 4.094437500000001,
+  "rate_synapse_mean_hz": 3.9404639607432923,
+  "fixed_point_hz": 3.689019000980125,
+  "weight_drift_hz": 0.2507279953308373,
+  "rest_hz": 0.0007169644323301028
+ },
+ "n2000": {
+  "rate_cell_mean_hz": 4.2285625,
+  "rate_synapse_mean_hz": 4.069522063297609,
+  "fixed_point_hz": 3.7655193660353965,
+  "weight_drift_hz": 0.30190405194168285,
+  "rest_hz": 0.0020986453205296685
+ },
+ "n10000": {
+  "rate_cell_mean_hz": 4.328099999999999,
+  "rate_synapse_mean_hz": 4.14380018340011,
+  "fixed_point_hz": 3.896665080738896,
+  "weight_drift_hz": 0.24704525501556696,
+  "rest_hz": 8.984764564690106e-05
+ },
+ "A1000": {
+  "rate_cell_mean_hz": 3.744275,
+  "rate_synapse_mean_hz": 3.654351926887114,
+  "fixed_point_hz": 3.606432600089795,
+  "weight_drift_hz": 0.04738300379986512,
+  "rest_hz": 0.0005363229974536879
+ },
+ "B1000": {
+  "rate_cell_mean_hz": 1.2602250000000002,
+  "rate_synapse_mean_hz": 1.2593830648335,
+  "fixed_point_hz": 0.5445262891579472,
+  "weight_drift_hz": 0.7648556279820706,
+  "rest_hz": -0.049998852306517794
+ },
+ "C1000": {
+  "rate_cell_mean_hz": 4.3839500000000005,
+  "rate_synapse_mean_hz": 4.016686984554282,
+  "fixed_point_hz": 3.65900815164799,
+  "weight_drift_hz": 0.3573420165990624,
+  "rest_hz": 0.00033681630722903755
+ },
+ "D1000": {
+  "rate_cell_mean_hz": 3.79115,
+  "rate_synapse_mean_hz": 3.6959652528284277,
+  "fixed_point_hz": 3.625191034063674,
+  "weight_drift_hz": 0.07162672912698359,
+  "rest_hz": -0.0008525103622300523
+ },
+ "E2000": {
+  "rate_cell_mean_hz": 4.0211375,
+  "rate_synapse_mean_hz": 3.900397486263996,
+  "fixed_point_hz": 3.802864852099715,
+  "weight_drift_hz": 0.09719668379436808,
+  "rest_hz": 0.00033595036991318494
+ },
+ "F2000": {
+  "rate_cell_mean_hz": 3.2112625,
+  "rate_synapse_mean_hz": 3.199266081305866,
+  "fixed_point_hz": 3.1968742009912154,
+  "weight_drift_hz": 0.0024888939924800494,
+  "rest_hz": -9.701367782928658e-05
+ }
+}
