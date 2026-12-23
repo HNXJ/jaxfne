@@ -36,8 +36,8 @@ parameters, which makes it available to a gradient.
 | `min_w_scale` | `1e-4` | lower bound of the synaptic scale. The magnitude of every synapse is also clipped to `[1e-4, 50]` whenever the rule is on |
 | `grad_mode`, `c_eps` | `"exact"`, 0 | as in `hill_occupancy` |
 
-The `adex` and `adex2comp` families take the rule at run time through `RuntimeConfig` and need a
-`target_edge_mask`: see [On AdEx cells](../../../guides/models/pharmacology.md#on-adex-cells).
+The `adex` and `adex2comp` families take the rule at run time through `RuntimeConfig`, and synaptic
+scaling there needs a `target_edge_mask`: see [On AdEx cells](../../../guides/models/pharmacology.md#on-adex-cells).
 
 ## Coupled systems
 
