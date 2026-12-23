@@ -52,10 +52,10 @@ to the signed CV row; it does not rise with s (L6E 0.694, 0.648, 0.655).
 - P4: b > 0 holds, but the intercept is negative, so there is no plateau of that form.
 - By the rule fixed in advance the mechanism named in E-FS (shared input falling as 1/s) is **not supported**, because P3 fails, although the rates move toward the paper.
 - Reading: the rates of L2/3E and L5E fall with scale, as a finite-size effect would have it (L5E enters its band at s = 0.2,
-  e 0.115; L2/3E is at e 0.35 at s = 0.2); the exact 1/s law is not what the data show (steeper), so the extrapolated
+  e 0.115; L2/3E is at e 0.35 at s = 0.2); the correlations fall faster than 1/s, and the rates do not decide between laws, so the extrapolated
   z_inf and the scale needed are model-dependent. From the 1/s fit, L2/3E needs s of about 0.27 (c / (1.032 - z_inf)), L5E about
   0.14. The 0.3 point followed (`SCALE_PILOT_RESULT_03.md`): L2/3E is still 0.04 Hz above its band, and the law stays undetermined.
 - Smallest change to the replication, if the owner wishes: scale 0.3 or larger. Needs about 15 GB host RAM (extrapolated
-  from 3.4, 5.6, 10.1 GB at 0.05, 0.1, 0.2), a VRAM cap above 6 GB (0.2 fits, 0.3 did not), segments of 0.25 s, and a new
+  from 3.4, 5.6, 10.1 GB at 0.05, 0.1, 0.2), 8 GB of VRAM with segments of 0.125 s (0.25 s did not fit), and a new
   preregistration that changes SCORE_SCALE and the resource budget only; criteria, bands and seeds stay. CV at L6 does
   not improve with scale in this pilot, so that scored failure is not explained by finite size.

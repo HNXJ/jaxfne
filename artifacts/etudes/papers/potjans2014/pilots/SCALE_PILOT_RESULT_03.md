@@ -40,18 +40,18 @@ Every observed mean lies inside both prediction intervals. Against the standard 
 closer for L2/3E (5.5 against 16.6 se), L5E (0.5 against 3.3) and L6E (1.6 against 2.3); L4E is flat under both. By the rule
 of the prediction file the steeper law is favoured for L2/3E and L5E, with 2 seeds where the rule names 3. **The pilots do not tell the laws apart.** Those standard errors leave out the uncertainty of the fitted
 law. With it (`refit_scale.py`, written after a review), the 1/s law misses the L2/3E mean by t = 0.63 (p = 0.55) and the 1/s^1.5 law by t = -0.24; even 1/s^2 stays at t = -0.97. A free
-exponent over all 11 points is 1.4 +- 0.6 for L2/3E and 1.5 +- 1.0 for L5E. Other: L5 PV 9.0 Hz above L5E 8.0-8.2 (the O-IE order holds
+exponent over all 11 points is 1.4 +- 0.6 (standard error) for L2/3E and 1.5 +- 1.0 for L5E. Other: L5 PV 9.0 Hz above L5E 8.0-8.2 (the O-IE order holds
 at 0.3 in both seeds); 3 ms spike-count correlation L2/3E 0.007-0.011, L5E 0.012-0.013.
 
 ## Smallest adequate scale
 
 None among 0.05, 0.1, 0.2, 0.3. At 0.3, L4E, L5E and L6E are inside their bands with margins above one sd; L2/3E is 0.042 Hz above
 its band edge, so the rule fails. Where L2/3E would enter depends on the law, which is not determined: fitted to all 11 points, s = 0.30 (1/s), 0.59 (1/s^1.5), never (1/s^2, z_inf 1.10).
-The largest scale that fits in 8 GB is 0.3. No preregistration draft for a rescore was written, since the condition for it (an adequate scale that fits) is not met.
+The largest scale that fits in 8 GB is 0.3 (0.4 is estimated at 9.4 GB; not run). No preregistration draft for a rescore was written, since the condition for it (an adequate scale that fits) is not met.
 
 ## Limits of the comparison
 
-- In-degrees keep their full-size values at every scale, with fixed weights and no compensating current. For L2/3E to L2/3E that is 2203 synapses from 2.1, 1.06, 0.53 and 0.36 times
-  as few cells, so at s = 0.05 and 0.1 a cell receives several synapses from one partner, and the points that dominate the fits are the least like the full network.
-- The 0.3 runs use segments of 0.125 s, all others 0.5 s. One seed at 0.1 gave 1.40 Hz with the long and 1.57 Hz with the short segments. Different realizations explain such a difference, but
-  a systematic effect is not excluded; it would be larger than the 0.067 Hz between the 1/s law and the observation.
+- In-degrees keep their full-size values at every scale, with fixed weights and no compensating current. For L2/3E to L2/3E the in-degree is 2.1, 1.06, 0.53 and 0.36 times
+  the number of source cells at s = 0.05, 0.1, 0.2 and 0.3. At the two smallest a cell therefore receives several synapses from one partner, the mean recurrent input changes with scale, and the points that dominate the fits are the least like the full network.
+- The 0.3 runs use segments of 0.125 s, all others 0.5 s. One seed at 0.1 gave 1.40 Hz with the long and 1.57 Hz with the short segments. Different realizations can explain that, but
+  with one seed a systematic effect is not excluded, and the difference (0.17 Hz) exceeds the 0.067 Hz between the 1/s law and the observation.
