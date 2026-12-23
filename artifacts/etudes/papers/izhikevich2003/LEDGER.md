@@ -1,8 +1,8 @@
 # izhikevich2003 claim ledger
 
 One row per scored criterion, pass or fail (B2). Source: Izhikevich 2003, Figs. 2 and 3. Every row is copied from
-`RESULT_P3.md` (P3, signed v7; v8 post hoc) or `RESULT_P6.md` (P6, signed v2); no value is new. Fig. 1 (rat motor
-cortex recordings) and the Fig. 3 voltage trace were never compared.
+`RESULT_P3.md` (P3, signed v7; v8 post hoc) or `RESULT_P6.md` (P6, signed v2); no value is new. Fig. 1 and the
+Fig. 3 voltage trace have no scored row. `partial` is this ledger's word: the v8 receipts say pass, under rules chosen after the v7 failure.
 
 | id | claim (paper) | prereg | verdict | value | reason | evidence |
 |---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 """Unscored potjans2014 scale pilot: one (seed, scale) run, summary statistics to JSON.
 
-Usage: run_scale_pilot.py SEED SCALE T_S OUT_JSON [--segment-s 0.5]
+Usage: POT_SEG=0.5 run_scale_pilot.py SEED SCALE T_S OUT_JSON   (POT_SEG: segment length in s; 0.5 up to scale 0.2, 0.125 at 0.3)
 Prediction: artifacts/etudes/papers/potjans2014/pilots/SCALE_PREDICTION.md
 """
 import json

@@ -1,7 +1,7 @@
 # potjans2014 scale pilot 2: memory at 0.2 and 0.3, and the 0.3 rates (unscored)
 
 Predictions: `SCALE_PREDICTION_03_04.md` (commit afedd9bb, sha256 9098e4a460db58c8bd38556e6e05a2804db5d3936ad01e0faaff221828de0d41), written before any run at 0.3.
-Receipts: `scale_pilot_results.json` (`runs`, `memory_probes_seed20_1p5s`). VRAM budget 8 GB through `suite_lock.py`,
+Segment length: environment variable `POT_SEG` of `run_scale_pilot.py`. Receipts: `scale_pilot_results.json` (`runs`, `memory_probes_seed20_1p5s`). VRAM budget 8 GB through `suite_lock.py`,
 `XLA_PYTHON_CLIENT_PREALLOCATE=false`. Seed 22 at 0.3 never left the lock queue within the 3 h limit; 0.3 has seeds 20 and 21 only.
 
 ## Peak device memory (`memory_stats()['peak_bytes_in_use']`, seed 20)
@@ -38,13 +38,20 @@ index)`, the same process in another realization (its docstring). At 0.1, seed 2
 
 Every observed mean lies inside both prediction intervals. Against the standard error of the 2-seed mean the 1/s^1.5 law is
 closer for L2/3E (5.5 against 16.6 se), L5E (0.5 against 3.3) and L6E (1.6 against 2.3); L4E is flat under both. By the rule
-of the prediction file the steeper law is favoured for L2/3E and L5E. Other: L5 PV 9.0 Hz above L5E 8.0-8.2 (the O-IE order holds
+of the prediction file the steeper law is favoured for L2/3E and L5E, with 2 seeds where the rule names 3. **The pilots do not tell the laws apart.** Those standard errors leave out the uncertainty of the fitted
+law. With it (`refit_scale.py`, written after a review), the 1/s law misses the L2/3E mean by t = 0.63 (p = 0.55) and the 1/s^1.5 law by t = -0.24; even 1/s^2 stays at t = -0.97. A free
+exponent over all 11 points is 1.4 +- 0.6 for L2/3E and 1.5 +- 1.0 for L5E. Other: L5 PV 9.0 Hz above L5E 8.0-8.2 (the O-IE order holds
 at 0.3 in both seeds); 3 ms spike-count correlation L2/3E 0.007-0.011, L5E 0.012-0.013.
 
 ## Smallest adequate scale
 
 None among 0.05, 0.1, 0.2, 0.3. At 0.3, L4E, L5E and L6E are inside their bands with margins above one sd; L2/3E is 0.042 Hz above
-its band edge, so the rule fails. With the steeper law (pre-0.3 fit z_inf 1.008, c/s^1.5) L2/3E reaches 1.032 only near
-s = 0.7, about 2.1e8 edges and over 16 GB of device memory by the figures above: not available in 8 GB. The 1/s law, which put
-that crossing at about 0.27, is refuted for L2/3E (observed 1.074 against 1.007, 16.6 se). No preregistration draft for a
-rescore was written, since the condition for it (an adequate scale that fits) is not met.
+its band edge, so the rule fails. Where L2/3E would enter depends on the law, which is not determined: fitted to all 11 points, s = 0.30 (1/s), 0.59 (1/s^1.5), never (1/s^2, z_inf 1.10).
+The largest scale that fits in 8 GB is 0.3. No preregistration draft for a rescore was written, since the condition for it (an adequate scale that fits) is not met.
+
+## Limits of the comparison
+
+- In-degrees keep their full-size values at every scale, with fixed weights and no compensating current. For L2/3E to L2/3E that is 2203 synapses from 2.1, 1.06, 0.53 and 0.36 times
+  as few cells, so at s = 0.05 and 0.1 a cell receives several synapses from one partner, and the points that dominate the fits are the least like the full network.
+- The 0.3 runs use segments of 0.125 s, all others 0.5 s. One seed at 0.1 gave 1.40 Hz with the long and 1.57 Hz with the short segments. Different realizations explain such a difference, but
+  a systematic effect is not excluded; it would be larger than the 0.067 Hz between the 1/s law and the observation.

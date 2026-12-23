@@ -50,10 +50,11 @@ to the signed CV row; it does not rise with s (L6E 0.694, 0.648, 0.655).
 - P2: L4E holds (c_rel -0.02); L6E gives c_rel 0.13 (limit 0.10; c not significant, p 0.085): marginal failure.
 - P3: fails as written. L2/3E and L5E correlations fall faster than 1/s (exponent about -1.5); L4E and L6E fall about as 1/s.
 - P4: b > 0 holds, but the intercept is negative, so there is no plateau of that form.
-- Reading: the finite-size explanation is supported in direction and size for L2/3E and L5E (L5E enters its band at s = 0.2,
+- By the rule fixed in advance the mechanism named in E-FS (shared input falling as 1/s) is **not supported**, because P3 fails, although the rates move toward the paper.
+- Reading: the rates of L2/3E and L5E fall with scale, as a finite-size effect would have it (L5E enters its band at s = 0.2,
   e 0.115; L2/3E is at e 0.35 at s = 0.2); the exact 1/s law is not what the data show (steeper), so the extrapolated
-  z_inf and the scale needed are model-dependent. From the fit, L2/3E needs s of about 0.27 (c / (1.032 - z_inf)), L5E about
-  0.14. The 0.3 point that would test this was not obtained.
+  z_inf and the scale needed are model-dependent. From the 1/s fit, L2/3E needs s of about 0.27 (c / (1.032 - z_inf)), L5E about
+  0.14. The 0.3 point followed (`SCALE_PILOT_RESULT_03.md`): L2/3E is still 0.04 Hz above its band, and the law stays undetermined.
 - Smallest change to the replication, if the owner wishes: scale 0.3 or larger. Needs about 15 GB host RAM (extrapolated
   from 3.4, 5.6, 10.1 GB at 0.05, 0.1, 0.2), a VRAM cap above 6 GB (0.2 fits, 0.3 did not), segments of 0.25 s, and a new
   preregistration that changes SCORE_SCALE and the resource budget only; criteria, bands and seeds stay. CV at L6 does
