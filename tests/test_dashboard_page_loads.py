@@ -136,6 +136,12 @@ def test_page_renders_from_committed_data_without_errors(browser, tmp_path):
         assert page.text_content("#devsha") == "build dev@" + dev_sha[:7]
         assert page.get_attribute("#devsha", "href") == "https://github.com/hnxj/jaxfne/commit/" + dev_sha
 
+        # The overview matrix copies every criterion once, with its own verdict mark.
+        marks = {"pass": "✓", "fail": "✗", "pending": "…"}
+        expected = sorted(marks[c["verdict"]] for p in data["papers"] for c in p.get("criteria") or [])
+        assert expected, "fixture: replications.json must hold criteria"
+        assert sorted(page.locator("table.matrix .matrix-cell").all_text_contents()) == expected
+
         # Check 1: every tab, clicked in turn, renders with no page error and no console error.
         tabs = page.eval_on_selector_all("#tabs a", "els => els.map(e => e.dataset.tab)")
         assert tabs == ["overview", "models", "validation", "figures", "notebooks", "roadmap", "method"], tabs
