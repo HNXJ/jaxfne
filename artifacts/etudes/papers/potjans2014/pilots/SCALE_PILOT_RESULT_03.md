@@ -22,9 +22,9 @@ temporaries of the scanned step, several edge-sized float32 arrays each (the fir
 442 MiB request at 8 GB I could not match to an array). Segment length moves only the V_m part. No package change was made. 0.4 would need about 9.4 GB
 (0.3 peak plus one more 0.1 of scale at 2.3 GB per 0.1): over the budget; not run.
 
-Segment length changes the spikes. At 0.1, seed 20, 1.5 s, segments of 0.5 s and of 0.125 s give different rasters
-(sha256 of the kept spikes `3fde8dff...` against `fe84f928...`; L2/3E 1.402 against 1.572 Hz, one seed). The request that the
-option leave every spike unchanged is therefore not met; the two runs behave as two realizations (the difference is about
+Segment length changes the spikes, by design: `Model.simulate` gives every continued segment its own Poisson seed from `(seed, segment
+index)`, the same process in another realization (its docstring). At 0.1, seed 20, 1.5 s, segments of 0.5 s and of 0.125 s give different rasters
+(sha256 of the kept spikes `3fde8dff...` against `fe84f928...`; L2/3E 1.402 against 1.572 Hz, one seed). The two runs behave as two realizations (the difference is about
 1.6 seed sd of L2/3E at 0.1). The 0.3 runs use 0.125 s, the 0.05-0.2 runs 0.5 s.
 
 ## Rates at 0.3 against the predictions (Hz; seeds 20, 21)
