@@ -57,13 +57,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("table", type=Path)
     ap.add_argument("designs", type=Path, nargs="+", help="json files of design.py")
+    ap.add_argument("--extra", type=float, default=0.0, help="relative change of the excitation of all E cells")
     a = ap.parse_args()
     table = json.loads(a.table.read_text())
     for path in a.designs:
         d = json.loads(path.read_text())
         print(f"{path.name}: r* {d['r_star']:.2f}, B {d['B']:.2f}, D {d['D']:.2f}")
         for row in d["rows"]:
-            x, F, rI, pts = fixed_points(d, table, row)
+            x, F, rI, pts = fixed_points(d, table, row, (a.extra, 0.0))
             seen = x[np.isfinite(F)]
             txt = ", ".join(f"{p:.1f} Hz ({k})" for p, k in pts) or "none"
             print(f"  C/A {row['ratio_over_r_star']:g} r*: fixed points {txt}; searched up to {seen[-1]:.1f} Hz")

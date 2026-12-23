@@ -55,16 +55,21 @@ def measured(counts: np.ndarray, b: int, d: int, bin_ms: float, window_ms: float
     return np.array([v.var(1, ddof=1).mean() for v in y]) / x.mean(), np.array([v.shape[0] * (n - 1) for v in y])
 
 
-def at_point(design: dict, cells: dict, rates=None) -> dict:
-    """The design with the slopes and Fano factors of ``transfer.slopes`` / ``fano`` and the mean rates of a run."""
+def at_point(design: dict, cells: dict, rates=None, in_network=(1.0, 1.0)) -> dict:
+    """The design with the slopes and Fano factors of ``transfer.slopes`` / ``fano`` and the mean rates of a run.
+
+    ``in_network``: slope of an E and of an inhibitory cell inside its network over that of an unconnected cell
+    (``insitu_slope.py``). It multiplies every input of the cell, inhibition included, which was not measured on its own.
+    """
+    k_e, k_i = in_network
     a = design["args"]
     e, i = cells["E"], cells["I"]
     re0, ri0 = float(a["re"]), float(a["ri"])
     re, ri = (re0, ri0) if rates is None else map(float, rates)
     return {**design, "rates": (re, ri), "f0": (e["f0"], i["f0"]),
-            "gain_a": e["recurrent"] / design["slopes_E"][0] * re / re0,
-            "gain_c": i["recurrent"] / design["slopes_I"][0] * ri / ri0,
-            "B": -(re / ri) * e["inhibition"], "D": -i["inhibition"]}
+            "gain_a": k_e * e["recurrent"] / design["slopes_E"][0] * re / re0,
+            "gain_c": k_i * i["recurrent"] / design["slopes_I"][0] * ri / ri0,
+            "B": -k_e * (re / ri) * e["inhibition"], "D": -k_i * i["inhibition"]}
 
 
 def couplings(design: dict, ratio: float, shuffled: bool = False):
@@ -117,6 +122,26 @@ def predicted(design: dict, ratio: float, shuffled: bool = False, window_ms: flo
             w = 2 * window_ms * np.sinc(f * window_ms) ** 2
             out.append(np.trapezoid(S * w, f) + f0[0] * (1 - np.trapezoid(w, f)))
     return np.array(out)
+
+
+def amplification(design: dict, ratio: float, shuffled: bool = False) -> np.ndarray:
+    """``chi_l = (1 + D) / det_l``: steady E response of level ``l`` per unit of open-loop change on that level."""
+    return (1 + design["D"]) / dets(design, ratio, shuffled)
+
+
+def response(design: dict, ratio: float, shuffled: bool = False) -> np.ndarray:
+    """Steady relative change of the E rate at tree distance ``h`` from a driven module, per unit of open-loop change.
+
+    Level ``l`` amplifies its part of the input by ``chi_l``. The parts are projections on block means,
+    so at ``r*``, where every ``chi_l`` is the same, they add up to the driven module alone.
+    """
+    b, d = design["args"]["b"], design["args"]["d"]
+    chi = amplification(design, ratio, shuffled)
+    out = np.zeros(d + 1)
+    for h in range(d + 1):
+        for lev in range(d + 1):
+            out[h] += chi[lev] * ((h <= lev) / b**lev - (lev < d and h <= lev + 1) / b ** (lev + 1))
+    return out
 
 
 def main() -> None:

@@ -2,11 +2,14 @@
 import numpy as np
 import pytest
 
+import evaluate_response
+import insitu_slope
 import ladder
+import level_response
 
 DESIGN = {"args": {"b": 3, "d": 2, "a0": 0.1, "al": 0.9, "rho": 0.6, "re": 4.0, "ri": 8.0, "gi_e": 9.0, "gi_i": 9.0},
           "r_star": 1.8, "Ge_E": 7.0, "Ge_I": 7.5, "slopes_E": [14.0, -9.0], "slopes_I": [12.0, -7.0]}
-CELLS = {"E": {"recurrent": 14.0, "inhibition": -9.0, "f0": 0.8}, "I": {"recurrent": 12.0, "inhibition": -7.0, "f0": 0.7}}
+CELLS = {"E": {"external": 14.0, "recurrent": 14.0, "inhibition": -9.0, "f0": 0.8}, "I": {"recurrent": 12.0, "inhibition": -7.0, "f0": 0.7}}
 
 
 def test_contrasts_are_an_orthonormal_basis():
@@ -49,8 +52,101 @@ def test_prediction_against_a_direct_solution_of_the_whole_network():
         cov = (M @ noise @ M.T)[:n, :n] / (3.6 / ladder.N_E)
         want = [np.diag(H @ cov @ H.T).mean() for H in (ladder.contrasts(np.eye(n), b, d, lev) for lev in range(d + 1))]
         np.testing.assert_allclose(ladder.predicted(des, 0.7, shuffled), want, rtol=1e-10)
+        # the driven module is number 4: 3 and 5 are its siblings, the other six are one level further away
+        np.testing.assert_allclose(ladder.response(des, 0.7, shuffled), M[[4, 3, 0], 4], rtol=1e-10)
+
+
+def test_at_the_critical_ratio_the_response_stays_in_the_driven_module():
+    des = ladder.at_point(DESIGN, CELLS)
+    des["r_star"] = (1 + des["D"]) / des["B"]
+    chi = (1 + des["D"]) / ladder.dets(des, 1.0)
+    np.testing.assert_allclose(chi, chi[0], rtol=1e-12)
+    np.testing.assert_allclose(ladder.response(des, 1.0), [chi[0], 0, 0], atol=1e-12)
+    assert ladder.response(des, 0.5)[1] > 0.1 and ladder.response(des, 2.0)[1] < -0.1
+
+
+@pytest.mark.parametrize("b,d", [(2, 4), (3, 3)])
+def test_a_stimulus_pattern_lives_on_one_level(b, d):
+    rng = np.random.default_rng(1)
+    for lev in range(d + 1):
+        s = level_response.pattern(b, d, lev, rng)
+        power = [float((ladder.contrasts(s[:, None], b, d, q) ** 2).sum()) for q in range(d + 1)]
+        np.testing.assert_allclose(power, np.where(np.arange(d + 1) == lev, s @ s, 0.0), atol=1e-12)
+        assert s @ s == (b**d if lev == d or b == 2 else 2 * b ** (d - 1))
+
+
+def test_level_patterns_of_the_whole_network_are_amplified_by_chi():
+    """Every module written out: a pattern of level ``l`` comes back multiplied by ``chi_l``, and ``project`` reads it."""
+    des = ladder.at_point(DESIGN, CELLS, (3.6, 8.4))
+    b, d, n = 3, 2, 9
+    rng = np.random.default_rng(2)
+    for ratio, shuffled in ((0.5, False), (2.0, False), (0.5, True)):
+        a, c = ladder.couplings(des, ratio, shuffled)
+        h = np.array([[0 if i == j else 1 if i // b == j // b else 2 for j in range(n)] for i in range(n)])
+        count = np.array([1, 2, 6])
+        eye = np.eye(n)
+        M = np.linalg.inv(np.block([[eye - (a / count)[h], des["B"] * eye], [-(c / count)[h], (1 + des["D"]) * eye]]))
+        for lev, chi in enumerate(ladder.amplification(des, ratio, shuffled)):
+            s = level_response.pattern(b, d, lev, rng)
+            x = 0.05 * M[:n, :n] @ s
+            np.testing.assert_allclose(x, 0.05 * chi * s, atol=1e-12)
+            assert level_response.project(100 * (1 + x), 100 * (1 - x), s) == pytest.approx(0.05 * chi)
 
 
 def test_long_windows_reach_the_zero_frequency_value():
     des = ladder.at_point(DESIGN, CELLS)
     np.testing.assert_allclose(ladder.predicted(des, 0.5, window_ms=5000.0), ladder.predicted(des, 0.5), rtol=0.03)
+
+
+def test_slopes_in_the_network_scale_every_input_of_the_cell():
+    """With both ratios at ``k`` the couplings are ``k`` times those of unconnected cells, inhibition included."""
+    one, k = ladder.at_point(DESIGN, CELLS), ladder.at_point(DESIGN, CELLS, None, (1.3, 0.8))
+    want = ladder.level_lambda(one, 0.7, 1, 0.0)[0] * np.array([[1.3], [0.8]])
+    np.testing.assert_allclose(ladder.level_lambda(k, 0.7, 1, 0.0)[0], want, rtol=1e-12)
+
+
+def test_halves_leave_the_drive_of_every_module_and_type_unchanged():
+    s = insitu_slope.halves((80, 20), 9, np.random.default_rng(0))
+    assert s.shape == (9, 100) and set(np.unique(s)) == {-1.0, 1.0}
+    assert (s[:, :80].sum(1) == 0).all() and (s[:, 80:].sum(1) == 0).all()
+    assert not np.array_equal(s[0], s[1])
+    with pytest.raises(ValueError, match="odd"):
+        insitu_slope.halves((81, 20), 9, np.random.default_rng(0))
+
+
+CASES = ((0.5, False), (1.0, False), (2.0, False), (0.5, True))
+
+
+def _rows(design, case, noise, rng, k=(1.25, 1.1)):
+    """Three seeds of a network that obeys the theory with slope ratios ``k``."""
+    rows = []
+    for seed in (7, 8, 9):
+        r, q = evaluate_response.prediction(design, CELLS, (4.0, 8.0), case, 0.004, k)
+        r1, q1 = evaluate_response.prediction(design, CELLS, (4.0, 8.0), case, 0.004)
+        rows.append({"seed": seed, "rates": [4.0, 8.0], "response": r * np.exp(noise * rng.standard_normal(r.size)), "se": noise * r,
+                     "i_over_e": q + 0.2 * noise * rng.standard_normal(r.size), "network": r, "network_i_over_e": q, "unconnected": r1, "unconnected_i_over_e": q1})
+    return rows
+
+
+def test_response_criteria_pass_on_the_theory_and_fail_on_its_rivals():
+    des = ladder.at_point(DESIGN, CELLS, None, (1.25, 1.1))
+    design = {**DESIGN, "r_star": (1 + des["D"]) / des["B"]}
+    des["r_star"] = design["r_star"]
+    rng = np.random.default_rng(0)
+    data = {c: _rows(design, c, 0.02, rng) for c in CASES}
+    fano = {c: ladder.predicted(des, *c) for c in CASES}
+    names = ("S1", "S2", "S3", "S4", "S5", "S6")
+
+    def verdicts(rows, f=fano, seeds=(7, 8, 9), cases=CASES):
+        res = evaluate_response.evaluate(rows, seeds, cases, f)
+        return {k for k in names if res[k]["pass"]}
+
+    assert verdicts(data) == set(names)
+    assert verdicts(data, seeds=(7, 8, 9, 10)) == set() and verdicts(data, cases=(*CASES, (3.0, False))) == set()
+    flat = {c: [{**r, "response": np.full(3, 0.07)} for r in rows] for c, rows in data.items()}
+    assert verdicts(flat) == {"S3", "S6"}
+    alone = {c: [{**r, "response": r["unconnected"]} for r in rows] for c, rows in data.items()}
+    assert not {"S2", "S4"} & verdicts(alone)
+    off = {c: [{**r, "i_over_e": 1.2 * r["i_over_e"]} for r in rows] for c, rows in data.items()}
+    assert verdicts(off) == set(names) - {"S6"}
+    assert "S5" not in verdicts(data, {c: v[::-1] for c, v in fano.items()})

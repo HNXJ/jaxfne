@@ -60,11 +60,52 @@ size". Design B decides whether the theory generalizes; design A alone does not.
   every start tried: full drive, working conductances, a ramp from 90 % drive, and a ramp from silence through 85 %. It was dropped.
 - Every module oscillates at about 70 Hz (E and inhibitory cells). The static theory does not contain this; `modes_delay.py` puts a damped mode there.
 
+## Second question: how much does each level amplify a stimulus?
+
+Status: criteria S1 to S6 and T fixed 2026-12-22, before any stimulated run on seeds 7 to 9.
+
+The same theory says that a weak input whose pattern lives on level `l` alone comes back multiplied by `chi_l = (1 + D) / det_l`
+(`ladder.amplification`), so that the relative E response is `gain * slope * chi_l`, and `response_l^2 / F_l` is the same for every level.
+`level_response.py` drives one level at a time: +0.4 % and -0.4 % of the total excitation of the E cells, 500 ms each, ten pairs per level.
+
+**Slopes in the network.** The pilots missed the prediction from unconnected cells by up to a factor 1.5. `insitu_slope.py` measures the
+slope of the cells where they are: a random half of the E cells and of the inhibitory cells of every module gets more drive, the other half
+less, so the recurrent input stays the same to first order. One number per cell type and genome results, `k_E` and `k_I`: the slope in the network
+over that of an unconnected cell. The theory uses it for every input of the cell, inhibition included, which is an assumption.
+Nothing is fitted to a level response.
+
+| pilot, seed 1 | `k_E`, `k_I` | response by level, measured | with slopes in the network | with unconnected cells |
+|---|---|---|---|---|
+| A, 2 `r*` | 1.13, 1.13 | .243 .062 .043 .037 .033 .033 | .248 .063 .043 .037 .033 .031 | .160 .056 .040 .035 .032 .030 |
+| B, 0.5 `r*` | 1.17, 1.13 | .068 .096 .134 .222 | .067 .095 .136 .224 | .057 .077 .103 .146 |
+
+The correction was found after the misses were seen, so these two runs are no evidence for it. Why the slopes differ is not known.
+
+**Runs.** Seeds 7, 8, 9 (wiring, drive and patterns); design A at `r*` and 2 `r*`, design B at 0.5, 1 and 2 `r*` and shuffled: 18 runs, each used once.
+`k_E` and `k_I` of each genome come from seed 1 and are fixed before the runs. An E rate above three times its target stops a run; a stopped
+run fails every criterion of its design.
+
+- **S1, direction.** Top over bottom level: above 2 in every seed at 0.5 `r*`, below 0.5 in every seed at 2 `r*`, seed mean within a factor 1.25 of 1 at `r*`.
+- **S2, size.** At every level the seed mean is within a factor 1.12 of the prediction with the slopes in the network; the median factor is at most 1.05.
+- **S3, wiring.** In the shuffled network of design B the levels 0 to `d - 1` respond alike, within a factor 1.25.
+- **S4, against rivals.** The root mean square of the log error is less than half that of the same theory with unconnected cells, and less
+  than a quarter of that of a response equal at every level (best constant for each network).
+- **S5, fluctuation and response.** `ln(response_l^2 / F_l)`, with `F_l` from the spontaneous runs of seeds 2 to 6, has a standard deviation of at most
+  ln 1.5 over all levels and genomes of a design, and less than a third of that of `ln F_l`.
+- **S6, inhibitory cells.** Their rate change over that of the E cells (Hz per Hz) is within 0.03 of `C_l / (1 + D)` at every level.
+- **T, tipping.** `meanfield.py` gives design A at 0.5 `r*` a tipping point at 9.8 Hz, and the low state is gone when all E cells get
+  0.4 % more excitation. Prediction: under the same stimulus design A at 0.5 `r*` leaves the low state in all three seeds, its shuffled network in at least two,
+  design B in none. In the pilots the two networks of A left after 1 and 5 pairs, B at 0.5 `r*` stayed for all 41.
+
+S1 to S4 and S6 in both designs support "single cells in the network and the genome predict the response of every level". An earlier version of the
+stimulus, one driven module at +1 %, was dropped: one module excites all levels at once, and design A at 0.5 `r*` left the low state after about 20 s.
+
 ## Files
 
 `transfer.py` rates of unconnected cells; `design.py` genomes from them; `trim.py` drive correction; `slopes.py` precise slopes and `f0`;
-`network_run.py` one run; `ladder.py` measured and predicted `F_l` (`test_ladder.py`); `evaluate.py` the criteria; `meanfield.py`,
-`modes_delay.py` fixed points and modes. `genomes/A`, `genomes/B`: the eight genomes as run (drives trimmed); `data/`: the transfer table, the
+`network_run.py` one run; `ladder.py` measured and predicted `F_l` and `chi_l` (`test_ladder.py`); `evaluate.py` the criteria R1 to R4;
+`level_response.py`, `insitu_slope.py`, `evaluate_response.py` the stimulated runs, the slopes in the network and the criteria S1 to S6;
+`meanfield.py`, `modes_delay.py` fixed points and modes. `genomes/A`, `genomes/B`: the eight genomes as run (drives trimmed); `data/`: the transfer table, the
 designs (before the trim) and the single-cell slopes.
 
 This is a statement about a circuit model with these cells and this wiring, not about a brain.
