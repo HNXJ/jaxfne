@@ -4,7 +4,7 @@ Rules, predictions and amendments: `SPEC.md`. Raw numbers: `data/`. Nothing here
 
 ## Stage 1: why recall fails with size (2026-12-23, commit `4756bbbb`)
 
-**Decision by the rule fixed before the runs: H1 is supported.** The common 4 Hz rhythm of the large network depends on the learned E→E input a cell gets from its own group. That input is number times weight (halving the bytes also stops the rhythm); the weight per synapse does not grow with depth, so the number is what changes with size. Account R5 is not refuted by its rule.
+**Decision by the rule fixed before the runs: H1 is supported.** The common 4 Hz rhythm of the large network depends on the learned E→E input a cell gets from its own group. That input is number times weight (halving the bytes also stops the rhythm); the weight per synapse does not grow with depth, so the number is what changes with size. Account R5 is not refuted by its rule, but a direct test added afterwards speaks against it.
 
 No spike was lost, every matched leg is valid, the published depth 4 numbers are reproduced exactly.
 
@@ -75,13 +75,37 @@ D in the eight trials of the contest order, from the same state (Hz):
 - With random gaps and sham cues: B minus sham -1.0 Hz (95 % interval -6.3 to 4.2, 20 trials), D minus sham 1.2 Hz (-0.7 to 3.1, 110 trials). Recall is not detectable in this network, and the pre-registered verdict on D is **undetermined**.
 - Therefore the 3 of 3 passes of G274 at d 14 in the contest records are not evidence of learning at that size.
 
+### Added controls (d 12, commit `a69f0939`, declared in SPEC.md section 15 after stage 1)
+
+| Frozen copy | sd, seeds 1 and 2 (Hz) | sd of the PV rate in 5 ms bins (Hz) |
+|---|---|---|
+| untouched | 4.94, 4.92 | 15.0, 15.1 |
+| PV cells out of step, equal currents | 5.08, 5.04 | 0.6, 0.5 |
+| every byte at the mean of its block | 7.24, 7.03 | 15.0, 15.1 |
+
+- The rhythm does not need PV cells in step. The spread of the PV currents therefore acts through something else, most likely the unequal PV rates and with them unequal inhibition of the E cells; that was not tested.
+- Without any strong synapse the rhythm grows. A few strong synapses are not its cause (R5).
+
 ### What was not predicted
 
 - Seven levels are already quiet; the linear theory put the sd at 1.6 Hz.
 - The spread of the PV currents removes almost all of the rhythm. The linear gain falls only from 1.13 to 0.93, so linear theory does not explain the size of the effect.
-- The spread does two things at once: PV cells get out of step, and they get unequal rates. A reviewer separated the two on smaller, more strongly coupled networks (frozen, on the CPU): PV cells put out of step at equal currents left the rhythm unchanged (d 4 with `k0` 3: 5.68 → 5.78 Hz; d 6 with `k0` 2: 5.38 → 5.34 Hz), the spread lowered it (2.93 and 1.93 Hz). So unequal PV rates, not lost synchrony, seem to do it. The same control for G274 at d 12 is under "Added controls".
+- The spread does two things at once: PV cells get out of step, and they get unequal rates. A reviewer separated the two on smaller, more strongly coupled networks (frozen, on the CPU): PV cells put out of step at equal currents left the rhythm unchanged (d 4 with `k0` 3: 5.68 → 5.78 Hz; d 6 with `k0` 2: 5.38 → 5.34 Hz), the spread lowered it (2.93 and 1.93 Hz). So unequal PV rates, not lost synchrony, seem to do it. "Added controls" shows the same for G274 at d 12.
 - `k0` 2 (gain 1.31) gives 2.5-2.8 Hz at d 4, while G274 at d 12 (gain 1.13) gives 4.9 Hz: the gain alone does not set the sd.
 
 ### Limits
 
 One genome, one benchmark, seeds that also shaped the diagnosis. The copies are frozen: that a spread copy is quiet does not show that a network with spread currents learns. The phase test has one seed.
+
+## Check of the strict score on G274 (2026-12-23, commit `a69f0939`)
+
+Limit 4 was set on other cue schedules of the same genome (SPEC.md, section 15). Three seeds per depth.
+
+| d | cells | strict passes | B (Hz) | d' | sd (Hz) | contest passes |
+|---|---|---|---|---|---|---|
+| 4 | 1,296 | 3 of 3 | 6.8, 9.0, 5.6 | 2.48, 2.80, 1.64 | 1.0, 1.0, 0.8 | 3 of 3 |
+| 8 | 20,736 | 0 of 3 | 4.0, 4.8, 2.3 | 0.74, 0.36, 0.31 | 1.2, 2.2, 2.1 | 3 of 3 |
+| 10 | 82,944 | 0 of 3 | 6.5, 4.8, 7.1 | 0.35, 0.65, 0.77 | 3.9, 3.9, 3.9 | 1 of 3 |
+| 12 | 331,776 | 0 of 3 | -0.4, 2.6, 2.1 | -0.19, 0.03, 0.14 | 4.9, 4.9, 4.9 | 0 of 3 |
+
+The check is passed: 3 of 3 at d 4, none at d 10 and d 12. At d 8, which carried no condition, the contest score passes all three networks and the strict score none: with random gaps the recall of G274 is already unreliable at 20,736 cells.
