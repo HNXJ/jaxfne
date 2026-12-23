@@ -6,6 +6,7 @@ import evaluate_response
 import insitu_slope
 import ladder
 import level_response
+import sources
 
 DESIGN = {"args": {"b": 3, "d": 2, "a0": 0.1, "al": 0.9, "rho": 0.6, "re": 4.0, "ri": 8.0, "gi_e": 9.0, "gi_i": 9.0},
           "r_star": 1.8, "Ge_E": 7.0, "Ge_I": 7.5, "slopes_E": [14.0, -9.0], "slopes_I": [12.0, -7.0]}
@@ -150,3 +151,25 @@ def test_response_criteria_pass_on_the_theory_and_fail_on_its_rivals():
     off = {c: [{**r, "i_over_e": 1.2 * r["i_over_e"]} for r in rows] for c, rows in data.items()}
     assert verdicts(off) == set(names) - {"S6"}
     assert "S5" not in verdicts(data, {c: v[::-1] for c, v in fano.items()})
+
+
+def test_the_two_source_theory_agrees_with_the_ladder_and_with_simulated_counts(tmp_path):
+    des = ladder.at_point(DESIGN, CELLS, (3.6, 8.4))
+    for shuffled in (False, True):
+        P = sources.theory(des, 0.7, shuffled, 200.0)
+        np.testing.assert_allclose(P[:, 0], ladder.predicted(des, 0.7, shuffled, 200.0), rtol=1e-10)
+        # windows of 20 and 40 s, extrapolated to an endless one: the zero-frequency matrix of each level
+        endless = 2 * sources.theory(des, 0.7, shuffled, 4e4) - sources.theory(des, 0.7, shuffled, 2e4)
+        for lev, got in enumerate(endless):
+            M = np.linalg.inv(np.eye(2) - ladder.level_lambda(des, 0.7, lev, 0.0, shuffled)[0].real)
+            C = M @ np.diag([0.8 * 3.6 / ladder.N_E, 0.7 * 8.4 / ladder.N_I]) @ M.T
+            want = C[0, 0] * ladder.N_E / 3.6, C[1, 1] * ladder.N_I / 8.4, C[0, 1] / np.sqrt(C[0, 0] * C[1, 1])
+            np.testing.assert_allclose(got, want, rtol=5e-3)
+    # independent Poisson counts of two types, then the same with a shared part
+    rng = np.random.default_rng(3)
+    for shared, F, corr in ((0.0, (1.0, 1.0), 0.0), (2.0, (1.0, 1.0), 2 / np.sqrt(8 * 6))):
+        c = np.stack([rng.poisson(8.0 - shared, (9, 40_000)), rng.poisson(6.0 - shared, (9, 40_000))], 1) + rng.poisson(shared, (9, 1, 40_000))
+        np.savez(tmp_path / "x_s1.npz", counts=c, meta='{"bin_ms": 2.0}')
+        S, rates = sources.moments([tmp_path / "x_s1.npz"], 3, 2, 2.0)
+        np.testing.assert_allclose(S, np.tile([*F, corr], (3, 1)), atol=0.03)
+        np.testing.assert_allclose(rates, [8.0 / 800 / 2e-3, 6.0 / 200 / 2e-3], rtol=0.01)

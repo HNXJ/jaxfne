@@ -78,8 +78,14 @@ the mean rates printed on the way, and were started again with the same seed and
 
 **After the scoring (exploratory).** With the slopes in the network, measured for the second question, the well-conditioned levels (determinant at least 3)
 all miss by nearly the same factor: 0.76 in design A (14 levels, standard deviation of ln 0.08; its shuffled network has no measured slopes) and 0.80 in
-design B (14 levels, 0.05). So the slopes seem to account for the dependence on the level, and the source of the fluctuations, `f0` of unconnected
-cells, would be about 20 to 25 % too large in both. This was read off the scored runs; it needs new seeds, and a measurement of `f0` under the input of the network.
+design B (14 levels, 0.05). The slopes thus seem to account for the dependence on the level. `sources.py` looks at the rest (`data/sources_A.json`,
+`data/sources_B.json`): for windows of 100, 200 and 500 ms the same theory gives the variance of the inhibitory rate within 8 % on average over the levels, and the
+correlation of the E and inhibitory rates within 0.19 at every level. Only the E variance is too high, by 17 to 38 %. To match it, the noise of an E cell
+would have to be 0.0 to 0.5 instead of 0.80, while that of an inhibitory cell stays at 0.61 to 0.77 (unconnected cells 0.63 and 0.66).
+
+One error of the theory is known: `f0` was measured with Poisson recurrent input, whose noise the network equations add again. Without that part `f0` is
+0.55 to 0.57 (E) and 0.31 to 0.40 (inhibitory). This is not the explanation, because it lowers the inhibitory noise as well, which was right before. What
+lowers the noise of the E cells alone is **open**. All of this was read off the scored runs and needs new seeds.
 
 ## What the pilots showed (seed 1, not evidence)
 
@@ -153,7 +159,7 @@ stimulus, one driven module at +1 %, was dropped: one module excites all levels 
 `transfer.py` rates of unconnected cells; `design.py` genomes from them; `trim.py` drive correction; `slopes.py` precise slopes and `f0`;
 `network_run.py` one run; `ladder.py` measured and predicted `F_l` and `chi_l` (`test_ladder.py`); `evaluate.py` the criteria R1 to R4;
 `level_response.py`, `insitu_slope.py`, `evaluate_response.py` the stimulated runs, the slopes in the network and the criteria S1 to S6;
-`replay_cells.py`, `self_connections.py` why the slopes differ;
+`replay_cells.py`, `self_connections.py` why the slopes differ; `sources.py` the noise that the theory needs;
 `meanfield.py`, `modes_delay.py` fixed points and modes. `genomes/A`, `genomes/B`: the eight genomes as run (drives trimmed); `data/`: the transfer table, the
 designs (before the trim), the single-cell slopes, the slopes in the network, the scores and the replays.
 
