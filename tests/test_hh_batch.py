@@ -147,8 +147,8 @@ def test_batch_multi_path_matches_serial():
 
 @pytest.mark.x64
 def test_batch_multi_path_matches_serial_float64():
-    """The strict batch check. The float64 gap is at most 4.9e-11 mV (Linux CPU, jax 0.10.2, 0.11.2
-    and 0.12.1); the bound is 10 times that (O-NUM procedure). A weight wrong by one part in a
+    """The strict batch check. The float64 gap is at most 4.84e-11 mV (one Linux CPU, jax 0.10.2,
+    0.11.2 and 0.12.1); the bound is 10 times that (O-NUM procedure). A weight wrong by one part in a
     million exceeds it in every row."""
     atol_mv = 5e-10
     for batch_v, serial_v in _multi_path_voltages():

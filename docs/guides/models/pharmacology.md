@@ -55,17 +55,19 @@ g_scale = allosteric_modulation(1.0, occupancy, gain=0.5)
 print(float(c_effect[299]), float(occupancy[299]), float(g_scale[299]))  # near 2, 2/3 and 4/3
 ```
 
-With elimination rate \(k\), the concentration settles at \(I/(V_1 k)=2\). An \(EC_{50}\) of 1 then gives an
+With elimination rate \(k\), the concentration settles at \(s\,I/(V_1 k)=2\). An \(EC_{50}\) of 1 then gives an
 occupancy of 2/3, and a gain of 0.5 raises the conductance by a third.
 
-`integrator="exp"` uses the matrix exponential and stays exact for a constant infusion at any
-step. The default `"rk4"` needs a step that is short against the fastest rate.
+`integrator="exp"` uses the matrix exponential, which is exact for a constant infusion up to
+rounding. In float32 it overflows to NaN at extreme steps (seen at `dt_s=1e6`). The default `"rk4"` needs a step that is short against the fastest rate.
 
 ## In a network
 
 The rule `pkpd_modulation` runs the same three steps inside a simulation. It scales the inhibitory
-synapses by default; `target_edge_mask` picks other synapses, and `gain_bias` with
-`target_neuron_mask` shifts the drive of chosen neurons.
+synapses (those of negative weight) by default; `target_edge_mask` picks other synapses, and
+`gain_bias` with `target_neuron_mask` shifts the drive of chosen neurons. The `adex` and `adex2comp`
+families store every weight as a positive conductance, so the rule scales nothing there until you pass
+`target_edge_mask`.
 
 ```python
 import jaxfne as jtfne
@@ -92,8 +94,8 @@ print(float(abs(control.V_m - drug.V_m).max()))  # above 0: the drug changes the
 Compare against the run with `infusion_rate=0.0` and the same seed. The rates here are fast so
 that the effect appears within 100 ms.
 
-**Limit.** The rule keeps every scaled synapse above `min_w_scale` (default `1e-4`), so a full block
-and a change of sign are outside its range. See
+**Limit.** The rule keeps the scale factor at or above `min_w_scale` (default `1e-4`) and each weight
+magnitude in `[1e-4, 50]`, so a full block and a change of sign are outside its range. See
 [the lower-bound constraint](../state/hdp.md#pkpd_modulation-lower-bound-constraint).
 
 ## Fit a dose

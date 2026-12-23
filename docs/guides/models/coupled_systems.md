@@ -55,6 +55,9 @@ The drug raises the inhibition by a third, from 10 to 13.3, so the rate falls fr
   steps per macro step are averaged; `output_reducers` can ask for `"sum"` or `"last"`.
 - **Units.** Every edge names the unit at both ends, and a mismatch is refused
   (`strict_units=True`).
+- **Delays.** Until a delay of `n` macro steps has passed, the edge delivers `transform_fn(0, params)`. An
+  input that multiplies, such as a conductance scale, therefore starts at 0; send the occupancy and
+  build the scale in the receiving node, or let `transform_fn` add the baseline.
 - **Loops.** A loop needs at least one edge with `delay_steps >= 1`.
 - **Accuracy.** `coupling_order=2` uses a symmetric split step in place of the sequential one.
 

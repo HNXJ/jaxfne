@@ -17,11 +17,12 @@ def _nav_pages(node) -> list[str]:
     return [page for child in children for page in _nav_pages(child)]
 
 
-def test_menu_lists_each_page_once_and_every_page_exists():
-    pages = _nav_pages(yaml.safe_load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"))["nav"])
-    assert len(pages) > 60
-    assert sorted(set(pages)) == sorted(pages), "a page is listed twice"
-    assert [p for p in pages if not (DOCS / p).is_file()] == []
+def test_menu_lists_every_published_page_once():
+    config = yaml.safe_load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"))
+    excluded = config["exclude_docs"].split()
+    assert [p for p in excluded if set(p) & set("*?!")] == [], "patterns need a real matcher here"
+    published = {p.relative_to(DOCS).as_posix() for p in DOCS.rglob("*.md")} - set(excluded)
+    assert sorted(_nav_pages(config["nav"])) == sorted(published)
 
 
 def test_multiscale_page_names_every_public_symbol():
@@ -32,18 +33,14 @@ def test_multiscale_page_names_every_public_symbol():
 
 
 def test_neuron_model_table_matches_the_routes():
-    """The table's families and routes against the construct dispatch and the emitter registry."""
-    from jaxfne import _construct_core as core
-    from jaxfne import emitter_registry as registry
+    """The table's families and routes against the two sets that `construct` checks."""
+    from jaxfne._construct_core import _SUPPORTED_EMITTER_FAMILIES
+    from jaxfne.neuronal_tensor import ROUTABLE_TENSOR_EMITTER_FAMILIES
 
     text = (DOCS / "guides/models/neuron_models.md").read_text(encoding="utf-8")
     table = dict(re.findall(r"^\| `(\w+)` \|.*\| ([^|]+) \|$", text, re.MULTILINE))
-    source = Path(core.__file__).read_text(encoding="utf-8")
-    own_route = set(re.findall(r'get\("family"\) == "(\w+)"', source))
-    by_configuration = own_route | set(core._SUPPORTED_EMITTER_FAMILIES)
-    assert {f for f, route in table.items() if "`Configuration`" in route} == by_configuration
-    routed = re.search(r"``izhikevich``.*?\nroute", registry.__doc__, re.DOTALL).group(0)
-    assert {f for f, route in table.items() if "`NeuronalTensor`" in route} == set(re.findall(r"``(\w+)``", routed))
+    assert {f for f, route in table.items() if "`Configuration`" in route} == _SUPPORTED_EMITTER_FAMILIES
+    assert {f for f, route in table.items() if "`NeuronalTensor`" in route} == ROUTABLE_TENSOR_EMITTER_FAMILIES
 
 
 @pytest.mark.parametrize("guide", GUIDES)

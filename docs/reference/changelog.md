@@ -22,8 +22,9 @@ the rules those releases were held to and are historical context for readers.
 
 ### Fixed
 
+- Plasticity on the Izhikevich edge-list route keeps the sign of every weight. It took excitation and inhibition from the receptor index, which is the position of a mechanism in the declared table: with AMPA and NMDA declared, NMDA weights turned negative at the first plastic step, and with GABA_A declared first both classes swapped. This applied to the default rule and to registered rules such as `pkpd_modulation`. The class now follows the sign of the weight. Circuits that declare AMPA first and GABA_A second keep their numbers.
 - `cross_to_self_power_ratio` gives the ratio of a weak layer or band beside a strong one in float32; about 1e-19 of the strongest field and below it returned NaN.
-- The docstrings of `simulate_adex_seed_batch` and `simulate_lif_seed_batch` promised bit-identical results. They now say what holds: spikes and random draws are exact, and the membrane potential agrees to float32 rounding. On AdEx it differed by up to 2.3e-4 mV in the last steps before a spike (jax 0.11.2, 192 seeds).
+- The docstrings of `simulate_adex_seed_batch` and `simulate_lif_seed_batch` promised bit-identical results. They now say what holds: spikes and random draws are exact, and the membrane potential has a declared contract of 1e-4 mV. On AdEx with jax 0.11.2, 11 of 192 seeds exceed that contract just before a spike, with a largest gap of 2.3e-4 mV.
 
 ## v0.5.18 (2026-12-22)
 

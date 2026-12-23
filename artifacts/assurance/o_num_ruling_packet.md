@@ -185,20 +185,24 @@ test. "No FMA" is jax 0.12.1 with `--xla_cpu_max_isa=AVX`. Spikes, `ref` and `g`
 | MCC `V_m` (mV) | 0 | 0 | 1.1e-5 | 0 | 3.0e-4 (noise scale x 1.001) | 1.1e-4 | yes |
 | HH `V_mV` peak, float32 (mV) | 1.1e-2 | 4.6e-3 | 4.2e-2 | 2.4e-4 | 1.8e-2 (weight x 1.001) | 0.42 | no |
 | HH `V_mV` 99th percentile, float32 (mV) | 1.8e-3 | 8.8e-4 | 8.0e-3 | 1.3e-4 | 1.3e-2 (weight x 1.001) | 8.0e-2 | no |
-| HH `V_mV` peak, float64 (mV) | 4.4e-12 | 4.8e-11 | 2.5e-11 | not run | above 5e-10 (weight x 1.000001) | 4.8e-10 | yes |
+| HH `V_mV` peak, float64 (mV) | 4.4e-12 | 4.8e-11 | 2.5e-11 | not run | 1.8e-5 (weight x 1.000001) | 4.8e-10 | yes |
 
-Defect columns give the smallest deviation over 12 seeds (AdEx), 32 seeds (MCC) or 3 rows (HH).
+Defect columns give the smallest deviation over 12 seeds (AdEx), 32 seeds (MCC) or 3 rows (HH). The float64 HH
+defect is the largest gap of each row, 1.8e-5 to 3.0e-5 mV; `test_batch_multi_path_matches_serial_float64` checks it
+against the bound. All runs used one CPU; no bound was measured on another machine.
 
 Reading:
 - Rounding explains the HH gap: it falls by a factor of about 1e9 in float64 and the spikes agree. For AdEx and MCC
-  the gap is one unit in the last place of `w` and `sources`. Without FMA or without XLA optimization the AdEx gap
+  the gap is one unit in the last place of `w` and `sources` (two for `w` without FMA or without XLA optimization). Without FMA or without XLA optimization the AdEx gap
   stays, so FMA alone does not cause it (cause in the compiled code: unknown).
+- Without XLA optimization the MCC `V_m` gap is 1.26e-4 mV, above the 1.1e-4 mV proposed below, and ten times it
+  exceeds the smallest defect. The proposed `V_m` bound holds for default compiler settings only.
 - The exact `w` test passes on jax 0.11.2, inside the supported range, because of its three seeds: 11 of 96 seeds
   differ by one unit in the last place. The exact MCC `sources` test likewise: 12 of 32 seeds differ.
 - AdEx `V_m` over all 500 steps of 192 seeds exceeds the 1e-4 mV contract on 0 seeds with jax 0.10.2, on 11 with 0.11.2
   (at most 2.3e-4 mV) and on 5 with 0.12.1 (at most 1.4e-4 mV). The excess is inside the supported range already; the
-  tests' own seeds stay below the bound. In the 16 largest cases the cell is on its upstroke (V near -40 mV, slope 6 to
-  10 mV/ms), where the exponential term amplifies a rounding error; the gap equals a time shift of at most 3.2e-5 ms,
+  tests' own seeds stay below the bound. In the 8 largest cases of each of 0.11.2 and 0.12.1 the cell is on its upstroke
+  (V near -40 mV, slope 6 to 10 mV/ms), where the exponential term would amplify a rounding error (inferred); the gap equals a time shift of at most 3.2e-5 ms,
   and no spike moves. HN's ruling "do NOT raise on a future failure" stands, so the bound is unchanged and this is
   reported for a ruling.
 
@@ -209,4 +213,5 @@ float32 asserts spikes and the 0.1 mV peak, and the float64 test `test_batch_mul
 
 Not covered: the six tests against stored values and the position digest, which hold on the recording CPU target only.
 
-Scripts and raw numbers: `/mnt/e/archive/jax012_route_differences_2026-12-23/` on vlix.
+Scripts and raw numbers: `/mnt/e/archive/jax012_route_differences_2026-12-23/` on vlix (the scripts
+name their clone and output folders as absolute paths).

@@ -4715,8 +4715,9 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
     """Run one compiled AdEx seed batch; member i is keyed PRNGKey(seeds[i]).
 
     Matches N serial ``simulate`` runs whose ``poisson_drive["seed"]`` is ``seeds[i]``:
-    spikes and random draws exactly, ``V_m`` to float32 rounding (at most 2.3e-4 mV seen,
-    just before a spike). The template's own drive seed is replaced per member; ``sim.seed`` must stay 0 (the route
+    spikes and random draws exactly, ``V_m`` to float32 rounding. The declared ``V_m`` contract is
+    1e-4 mV; on jax 0.11.2 11 of 192 seeds exceeded it just before a spike (largest gap 2.3e-4 mV).
+    The template's own drive seed is replaced per member; ``sim.seed`` must stay 0 (the route
     consumes no Simulation seed, so a non-default value is refused, never ignored).
     Duplicate seeds are allowed and give identical members; without a drive every member
     repeats the serial run. Members run sequentially inside one compiled program
@@ -4805,7 +4806,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
     """Run one compiled LIF seed batch; member i rides serial seed seeds[i].
 
     Matches N serial ``simulate`` runs with ``Simulation(seed=seeds[i])``: spikes and
-    random draws exactly, ``V_m`` to float32 rounding. The
+    random draws exactly, ``V_m`` within the declared contract of 1e-4 mV. The
     Poisson drive is rebuilt per member with ``poisson_chunk_seed(seeds[i] + 7919, 0)``
     and the HDP key is ``PRNGKey(seeds[i])``, exactly as the serial path. The template's
     ``sim.seed`` must stay 0; a template pinning ``poisson_drive["seed"]`` is refused
