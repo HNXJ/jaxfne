@@ -1,6 +1,8 @@
 """Stage 1 of SPEC.md: why does recall fail with size? Copies of one trained network (1a), separate networks (1b), phase of the test (1c).
 
-usage: stage1.py check|copies|networks|phase --out OUT.json [--seeds ...] [--depth ...] [--share 0.25]
+``controls`` was added after stage 1 (SPEC.md, section 15).
+
+usage: stage1.py check|copies|networks|phase|controls --out OUT.json [--seeds ...] [--depth ...] [--share 0.25]
 Without options every mode runs the seeds and depths of SPEC.md. The output is written after every arm.
 """
 from __future__ import annotations
@@ -24,7 +26,7 @@ import jax.numpy as jnp  # noqa: E402
 import trained as tr  # noqa: E402
 
 SETTLE, WATCH = 200, 600  # bins of 5 ms: 1 s, 3 s
-PLAN = {"check": ([1, 2], 4), "copies": ([1, 2], 12), "networks": ([1, 2, 3], None), "phase": ([1], 14)}
+PLAN = {"check": ([1, 2], 4), "copies": ([1, 2], 12), "networks": ([1, 2, 3], None), "phase": ([1], 14), "controls": ([1, 2], 12)}
 NETWORKS = (("G274", 4, True), ("K1_2", 4, True), ("K1_3", 4, True), ("G274", 8, True), ("K2_d12", 12, True), ("G274", 12, False))
 
 
@@ -127,6 +129,34 @@ def copies(bench, seed, depth, save):
     return out
 
 
+def controls(bench, seed, depth, save):
+    """Two frozen copies that stage 1 lacked: PV cells out of step at equal currents, and every byte at the mean of its block."""
+    lab, _, st = tr.train(bench, tr.genome("G274").with_depth(depth), seed)
+    fz, rng = tr.frozen_lab(bench, lab), np.random.default_rng(4000 + seed)
+    pv, rules = cells_of(fz, False), {r.rid: r for r in tr.plastic_rules(lab)}
+    out = {"genome": "G274", "seed": seed, "depth": depth, "copies": {}}
+
+    def out_of_step(s):
+        s, snaps = {**tr.copy(s), "i_ext": jnp.asarray(fz.base)}, []
+        for _ in range(50):  # 1 ms apart, one period of the PV cells
+            snaps.append({k: np.asarray(s[k]) for k in ("V", "w", "ref")})
+            s, _ = fz.sim.run(s, 10)
+        pick, at = rng.integers(0, 50, pv.size), np.arange(pv.size)
+        return {**s, **{k: jnp.asarray(np.where(pv, np.stack([x[k] for x in snaps])[pick, at], np.asarray(s[k]))) for k in ("V", "w", "ref")}}
+
+    def level(rid, w):
+        r = rules[rid]
+        x = np.asarray(w).reshape(r.n_inst, r.M)
+        return jnp.asarray(np.floor(x.mean(1, keepdims=True) + rng.random(x.shape)).astype(np.uint8).reshape(-1))
+
+    for name, make in (("untouched", tr.copy), ("PV_out_of_step", out_of_step), ("bytes_at_block_mean", lambda s: tr.with_bytes(s, level))):
+        s = make(st)
+        r = out["copies"][name] = {"bytes": tr.byte_table(lab, s), **watch(fz, s)}
+        save(out)
+        say(f"seed {seed} {name:20s} sd {r['sd_hz']:.2f} Hz, peak {r['peak_hz']:.2f} Hz, share 3-6 Hz {r['share_of_power']['3_6']:.2f}, E {r['rate_E']:.2f}, PV {r['rate_I']:.2f} Hz, sd of the PV rate in 5 ms {r['sd_rate_I_5ms']:.2f} Hz, lost {r['lost']}")
+    return out
+
+
 def network(bench, name, depth, seed, learn=True):
     g = tr.genome(name).with_depth(depth)
     if not learn:
@@ -217,6 +247,8 @@ def main():
             rows.append(check(bench, seed))
         elif a.what == "copies":
             rows.append(copies(bench, seed, depth, write))
+        elif a.what == "controls":
+            rows.append(controls(bench, seed, depth, write))
         elif a.what == "phase":
             rows.append(phase(bench, seed, depth, write))
         else:

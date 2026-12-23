@@ -238,3 +238,54 @@ Seen before these changes: the known positive at d 4 (it reproduces the publishe
 - **Phase test (1c).** With cues every 300 ms the mean over eight trials cancels a rhythm of 3.75 or 5 Hz, so an unmoved D gives no verdict. The same trained state therefore also gets the random schedule of section 6. After the five blocks, blocks with six C and six sham cues follow until the 95 % interval of D minus sham is at most ±1.5 Hz wide, at most 15 such blocks; the stop depends on the width only, never on the mean. Verdict: the whole interval inside ±2 Hz means the contest's -3 Hz depends on the test schedule; a mean of -2 Hz or less with an interval below 0 means C suppresses D; anything else is undetermined, which is a likely outcome if the group sd is 5 Hz. "Depends on the schedule" does not mean phase: in the contest every C cue follows an A cue by 100 ms, so an after-effect of A gives the same result. Therefore the contest test is also run from the same state with the C cue left out: a D near -3 Hz in these empty slots means after-effect or timing, not an answer to C. A frozen copy is watched without cues at d 14 as in 1a. The rests of 20, 22 and 24 units are reported without a verdict. 1c does not enter the decision on H1.
 - **Known positive.** Same genome (`winner_with_local_inhibition` in `grown.json`), B before, B after and D after within 0.5 Hz, t at least 4.
 - **Seed 1.** Its untouched copy at d 12 repeats a published recording. New evidence are the cut levels, K1, K2 and seed 2.
+
+## 15. Amendments after stage 1 and before any stage 2 run (2026-12-23)
+
+**Seen before these changes.** All of stage 1 (`RESULTS.md`). The strict score of G274 at d 4 and d 10, seeds 1 to 3. From a reviewer, on the CPU: candidate J at d 4, seeds 1 and 2 (contest B 2.6 and 0.8 Hz, strict d' 0.6), and small frozen networks with spread PV currents. No other candidate has been run.
+
+**H1 is supported, so stage 2 goes ahead.**
+
+### The strict score, revised once
+
+The check of section 6 failed. G274 at d 4 missed limit 4 (d' ≥ 2.0) in 3 of 3 seeds and no other limit. Two causes:
+- The limit was set with d' = t/√8 of the contest schedule, but limit 4 uses √(var B + var D). With that formula the contest data give 1.6 to 2.4 at d 8, not ≥ 2.3. The random gaps lower d' further.
+- The code did not subtract the sham trials from B-D. Fixed; the sham trials now also enter the lower bound of limit 3.
+
+Corrected d' of G274: 1.41, 1.95, 1.56 at d 4; 0.59, 0.14, 0.33 at d 10.
+
+- **New limit 4: d' ≥ 1.0**, the midpoint between the lowest value at d 4 and the highest at d 10. Only G274 was used. All other limits stay.
+- **Check on data not used for the limit:** G274 with new cue schedules (seed 5000 plus network seed) at d 4 and d 10, and at d 12 with the normal schedule. It must pass in at least 2 of 3 seeds at d 4 and fail in at least 2 of 3 at d 10 and at d 12. d 8 is run and reported without a condition.
+- **If this check fails, stage 2 stops.** There is no second revision.
+- **Meaning:** d' ≥ 1 says that the mean answer to a cue is at least one standard deviation; single cues are often misjudged. Confirmed genomes learn, they do not answer every cue.
+- d' is noisy: one trained network gave 1.6, 2.3 and 2.4 with three schedules (reviewer, CPU, old formula).
+
+### Candidates
+
+- **J** = G274 with a spread of ±10 % on the PV currents. Added because this spread took the sd of a frozen copy at d 12 from 4.9 to 0.5 Hz. The reviewer's runs suggest that J hardly learns at d 4, so it will probably be dropped there. It is run as declared.
+- **V** = W with `first_level` 3. Added because halved bytes were quiet at d 12 (0.39 Hz) and 7 levels at full weight too (0.63 Hz), while 9 were not (3.2 Hz). At d 14 V has 10 learned in-group levels at 0.63 of the weight, about 6 levels at full weight; W has 13, about 8, which lies between the quiet and the restless copy. V has no spread of PV currents.
+
+```json
+{"name":"J","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177,"i_jitter":0.1}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":80},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
+{"name":"V","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.06,"plastic":true,"w_max_nS":50,"first_level":3},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
+```
+
+- **Concern noted beforehand:** L, T and C have the same PV spread as J. If the spread is what stops learning, they fail at d 4 too.
+- **Prediction for V:** strict B 2 to 5 Hz at d 4, sd ≤ 1 Hz up to d 14. **For W:** sd rises at d 14 to 1 to 3 Hz. For J the prediction before the reviewer's runs was B 6 to 10 Hz at d 4.
+- **C becomes eligible** and stays a control: it runs at d 10 and d 12 in any case. Its bursts at d 12 are in doubt because of the spread; the prediction of section 5 is left as it stands.
+- Eligible: J, L, T, W, V, C. More candidates raise the chance of a lucky pass on the development seeds; the held-out seeds decide.
+- **Llow** replaces L if the median strict B of L at d 4 over seeds 1 to 3 is below 2 Hz. It then runs d 4 on the same seeds. The clause on a 20-25 Hz peak is dropped, because the sd over 50 ms windows cannot see such a peak.
+
+### Order and choice
+
+1. d 4: J, L, T, W, V, C on seeds 1 to 3, N on 1 and 2. Two or more strict passes of 3 are needed to go on.
+2. d 10: the candidates left, and C. Three of 3 are needed to go on.
+3. d 12: the candidates left, at most three, and C. If more than three are left, those with the largest worst-case d' over d 4 and 10. Three of 3 are needed.
+4. Worst-case d' = minimum over the depths of the median over seeds. **Choice:** among all eligible genomes whose worst-case d' is within 20 % of the largest, the one with the fewest bytes; if equal, the larger d'.
+
+### Details left open before
+
+- The schedule seed is 3000 plus the network seed, the same before and after learning. sd is measured on a frozen copy (1 s to settle, 3 s). "Alive" and "calm" come from the contest test of the same network.
+- The contest cues repeat every 300 ms and seem to entrain a rhythm near 3.3 Hz, so in a bursting network the eight trials are not independent and t is inflated. The contest score is reported; the choice uses the strict score only.
+- **Held-out seeds (section 7).** SHA-256 over the bytes of `SPEC.md` followed by the bytes of the chosen genome's file, at the commit that names the choice. The hex digest is read in groups of four digits; each gives 1000 + (value mod 9000). Skip excluded seeds, repeats, and a parity that already has three. If the digest runs out, hash the hex digest and go on. Take the first five.
+- **Added controls for stage 1 (d 12, seeds 1 and 2, frozen):** PV cells put out of step at equal currents, and every byte at the mean of its block (a real test of R5). They do not change the decision on H1.
+- **Budget.** Stage 1 took about two hours of wall time on a shared GPU. The cap of 35 hours stays.
