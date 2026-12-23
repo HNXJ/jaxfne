@@ -450,22 +450,36 @@ def cmd_fig2():
     return res
 
 
-def cmd_fig34():
+def cmd_fig34(cache):
+    """All Fig. 3/4 runs; each finished run is appended to ``cache`` (restartable)."""
     res = {"scored": {}, "readings": {}, "controls": {}, "sensitivity": {}}
+    done = {}
+    if cache.exists():
+        done = dict(json.loads(line) for line in cache.read_text().splitlines() if line)
+
+    def five(tag, n, **kw):
+        rows = []
+        for s in NET_SEEDS:
+            key = "%s|%d|%d" % (tag, n, s)
+            if key not in done:
+                done[key] = score_thalamus(n, s, **kw)
+                with cache.open("a") as f:
+                    f.write(json.dumps([key, done[key]]) + "\n")
+                print(key, done[key]["last_spike_s"], done[key]["pass"], flush=True)
+            rows.append(done[key])
+        return rows
+
     for n in PRINTED:
         for reading in ("caption", "rescaled", "counts"):
-            rows = [score_thalamus(n, s, reading=reading) for s in NET_SEEDS]
+            rows = five("scored " + reading, n, reading=reading)
             key = "scored" if reading == "caption" else "readings"
             name = str(n) if reading == "caption" else "%s N=%d" % (reading, n)
             res[key][name] = {"verdict": net_verdict(rows), "rows": rows}
-            print(reading, n, net_verdict(rows), flush=True)
     for n in PRINTED:
         for reading in ("caption", "rescaled", "counts"):
             tag = "%s N=%d" % (reading, n)
-            res["controls"]["K6 gi = 0, " + tag] = [
-                score_thalamus(n, s, reading=reading, g=(6.0, 0.0)) for s in NET_SEEDS]
-            res["controls"]["K7 ge = 0, " + tag] = [
-                score_thalamus(n, s, reading=reading, g=(0.0, 67.0)) for s in NET_SEEDS]
+            for label, g in (("K6 gi = 0, ", (6.0, 0.0)), ("K7 ge = 0, ", (0.0, 67.0))):
+                res["controls"][label + tag] = five(label + reading, n, reading=reading, g=g)
     print("controls done", flush=True)
     variants = {
         "dt=0.025": {"dt_ms": 0.025}, "kick 200 Hz": {"rate_hz": 200.0},
@@ -478,8 +492,8 @@ def cmd_fig34():
     for label, kw in variants.items():
         for n in PRINTED:
             for reading in ("caption", "rescaled", "counts"):
-                res["sensitivity"]["%s, %s N=%d" % (label, reading, n)] = [
-                    score_thalamus(n, s, reading=reading, **kw) for s in NET_SEEDS]
+                res["sensitivity"]["%s, %s N=%d" % (label, reading, n)] = five(
+                    "%s %s" % (label, reading), n, reading=reading, **kw)
         print(label, "done", flush=True)
     return res
 
@@ -504,7 +518,7 @@ def main(argv=None):
     if args.command == "fig1":
         res = cmd_fig1(json.loads(FIG1_JSON.read_text())["fig1"])
     else:
-        res = cmd_fig2() if args.command == "fig2" else cmd_fig34()
+        res = cmd_fig2() if args.command == "fig2" else cmd_fig34(out / "fig34_runs.jsonl")
     res["git_sha"] = lane_kit.git_sha(_ROOT)
     res["jax"] = __import__("jax").__version__
     path = out / (args.command + ".json")
