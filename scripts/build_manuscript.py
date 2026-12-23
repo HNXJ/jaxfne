@@ -352,13 +352,13 @@ def build(out: Path, backend: str = "auto") -> Path:
         # For generic/unspecified suffix fallback, use pdf_out derived above
         pass
 
-    doc = SimpleDocTemplate(str(pdf_out), pagesize=letter, title="JaxFNE Manuscript (v0.5.13)", author="Hamed Nejat")
+    doc = SimpleDocTemplate(str(pdf_out), pagesize=letter, title="JaxFNE Manuscript (v0.5.13)", author="HN")
     # When want_pdf is false but we fell through, ensure we don't overwrite a .html expectation with pdf at wrong path;
     # contract prefers pdf at pdf_out. Normalize: if out.suffix.lower() == ".html" and backend reportlab fallback requested html, we already handled.
     # For pdf contract, use pdf_out.
     target = pdf_out if want_pdf else (out if out.suffix.lower() == ".pdf" else pdf_out)
     if str(target) != str(pdf_out):
-        doc = SimpleDocTemplate(str(target), pagesize=letter, title="JaxFNE Manuscript (v0.5.13)", author="Hamed Nejat")
+        doc = SimpleDocTemplate(str(target), pagesize=letter, title="JaxFNE Manuscript (v0.5.13)", author="HN")
         pdf_out = target
     styles = getSampleStyleSheet()
     # set all styles to DejaVu to ensure embedding and Greek coverage; keep Symbol only for missing glyphs via fallback
