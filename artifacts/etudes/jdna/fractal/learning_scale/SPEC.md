@@ -1,0 +1,226 @@
+# Pre-registered spec: one JDNA genome that learns as reliably at 1.3 million cells as at 1,296
+
+Status: fixed on 2026-12-23, before any spiking run for it. The contest is `docs/subprojects/jdna-contest/` in `HNXJ/jaxfne-research`. Sources: **[R]** read from data or code; **[C]** computed (linear theory, compiler or synthetic data; no network); **[A]** assumed. The genomes are in `genomes/`. Nothing here is a model of a brain.
+
+## 1. Question and estimand
+
+**Question.** Is there one genome, with only `d` changed, whose circuit learns the A-B pairing at every depth d = 4, 6, 8, 10, 12, 14 (1,296 to 1,327,104 cells)?
+
+- **Unit of inference:** the network (one seed), never the cue.
+- **Primary:** share of held-out networks that pass the strict score (section 6) at each depth.
+- **Secondary:** d' = mean(B-D)/sd(B-D) per cue; its change with depth; sd of a group's E rate without cues, after learning.
+- **Claim allowed at most:** "d 4 to 14, this benchmark". Not "every size": the A-B link of depth d is an in-group level of depth d+1, so a constant positive net gain per level ends at some depth.
+
+## 2. What is known about the base genome G274
+
+| d | B (Hz) [R] | D (Hz) [R] | d' per cue = t/√8 [C] | group sd after learning (Hz) [R, 1 seed] | contest score [R] |
+|---|---|---|---|---|---|
+| 4 | 6.6-9.9 | 1.3-1.7 | 2.3-9.9 | 0.8-1.1 | 3/3 |
+| 6 | 6.1-7.0 | 1.0-1.5 | 3.1-5.4 | 0.5-0.7 | 3/3 |
+| 8 | 5.7-6.2 | 0.2-0.5 | 2.6-4.1 | 1.1-1.8 | 3/3 |
+| 10 | 7.7-8.1 | 0.3-2.2 | 1.1-1.6 | 3.8-4.5 | 1/3 |
+| 12 | 9.9-10.4 | 2.1-3.7 | 1.2-1.3 | 5.0-5.3 | 0/3 |
+| 14 | 9.4-10.0 | -3.3 to -3.2 | 1.9-2.0 | not measured | 3/3, not evidence |
+
+B does not shrink with size; the cue-to-cue noise grows. All plastic weights start at byte 0 and PV→E is local, so at t = 0 the modules are uncoupled [C].
+
+## 3. Diagnosis and rivals
+
+**Diagnosis H1.** The number of learned E→E synapses inside a group grows as d-1. Together with the E cells' own resonance near 4 Hz this turns into a common 4-5 Hz rhythm. One learned synapse is 1.49 nS (0.41 pA/Hz) with the weight measured at d 4 [R/C]. Worst linear loop gain of G274 (1 or more is unstable): 0.66, 0.84, 0.94, 1.07, 1.13, 1.31 at d 4, 6, 8, 10, 12, 14 [C]. With slopes 15 % higher it crosses 1 just above d 6, with weights 15 % lower at about d 12-13. **The crossing is therefore "d 6 to 14", not "d 9-10".** The learned weight at d ≥ 8 was never measured.
+
+| Account | Refuted if (stage 1) |
+|---|---|
+| H1: number of learned in-group synapses, 4-5 Hz rhythm | the sd at d 12 stays ≥ 3.5 Hz with only 3 in-group levels left; or there is no 3-6 Hz peak in the untouched copy |
+| R1: weights run away at depth | mean in-group byte at d 12 is ≤ 1.7 times that at d 4 (≥ 3 times supports R1; between: both) |
+| R2: size or delay alone | K2 (331,776 cells, 3 in-group synapses) has sd ≤ 1.5 Hz |
+| R3: common 20 Hz clock of identical PV cells is sufficient | the copy with cut levels is quiet although the clock is intact |
+| R4: slow static runaway | the power peaks at 3-6 Hz, not below 1 Hz |
+| R5: a few strong synapses | shuffling bytes within each level changes the sd by less than 30 % |
+| R6: the cue sequence itself | the same sequence without learning leaves sd ≤ 1.5 Hz |
+
+**Fluctuation of 0.5 Hz before learning.** Most likely the common onset of identical E cells: an unconnected ensemble gives 0.69 Hz with clocked PV phases and still 0.45 Hz with uniform ones [C]. Two proposals blamed the PV clock; the physics critic considers that unlikely. Not needed for the main claim.
+
+## 4. Stage 1: mechanism test on G274
+
+Seeds 1 and 2 for 1a; seeds 1-3 for 1b. Record group E and PV rates in 5 ms bins, mean byte per tree level, spectrum, lost spikes.
+
+**1a. One trained network at d 12, then copies.** Train as in the contest and freeze the copies. Let each settle 1 s, watch 3 s without cues.
+
+| Copy | Linear gain [C] | Predicted sd (Hz) [A, from sd = 0.5/(1-0.097m)] |
+|---|---|---|
+| all 11 in-group levels | 1.13 | about 5 |
+| m = 9 kept (lowest levels zeroed) | 0.94 | about 3.9 |
+| m = 7 | 0.75 | about 1.6 |
+| m = 5 | 0.57 | about 1.0 |
+| m = 3 | 0.38 | about 0.7 |
+| m = 3 and 5, E rate restored by a uniform current | - | as without the restoring current |
+| all bytes halved | 0.57 | ≤ 1.5 |
+| PV currents spread by ±10 % | 0.93 | lower than untouched, not quiet |
+| all PV currents shifted, to match the PV and E rates of the spread copy | - | near untouched |
+| bytes shuffled within each level | 1.13 | near untouched |
+| A-B level alone zeroed | - | reported, no prediction |
+
+**1b. Separate networks.**
+- K1: G274 at d 4 with E→E `k0` 2 and 3 (gain 1.31 and 1.97 [C]). H1 predicts a clear rise of the group sd above the 1 Hz of G274, to ≥ 3 Hz at `k0` 3.
+- K2: G274 at d 12 with E→E `first_level` 8 (3 in-group synapses, 1 on the A-B link; gain 0.38 [C]). H1 predicts sd ≤ 1.5 Hz.
+- G274 at d 12 with `a_plus` = `a_minus` = 0 throughout, same cues (R6).
+
+**1c. Phase test at d 14**, one seed, one trained state: contest test after a rest of 20, 22 and 24 units of 50 ms. A rhythm moves D by more than 2 Hz; a fixed inhibitory answer leaves it near -3 Hz.
+
+**Decision.** H1 is supported if, in both seeds, the sd is ≥ 3.5 Hz untouched and ≤ 1.5 Hz at m = 3 (also with the rate restored), and K2 is quiet in at least 2 of 3 seeds. If not, stop and rewrite the diagnosis. The arms below assume H1.
+
+**Traps in the code [R].**
+- `bench.Lab.run` rewrites `i_ext` from `lab.base` in every unit: change `lab.base`, not the state.
+- `SimConfig(plasticity="off")` uses the initial weights, not the learned bytes. Freeze with a second simulator, `a_plus = a_minus = 0`, byte mode; first check that the bytes stay identical.
+- Plasticity is on during warm-up and tests.
+
+## 5. Stage 2: screen
+
+**New element (from the physics critic):** `first_level: 3` on E→E. Levels 0-2 get no learned synapse and the A-B link (level d-1) exists for every d ≥ 4. A group then has d-4 learned inputs instead of d-1. This moves the limit by three levels; it does not remove it. Below d 4 the genome has no A-B link.
+
+**Candidates (three):** L = balance inside the module. T = weak balance on every tree level (0.04 nS, about 0.37 of full cancellation). W = only weaker learning.
+**Controls, never eligible:** G274; C = L without E→PV, PV current trimmed to the same rate; N = full balance on every level.
+
+All start at byte 0. L, T, C, N and G274 were compiled in the merge step, W in the proposal; all pass the contest shape check at d 4-5 [C].
+
+```json
+{"name":"L","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":355},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":169,"i_jitter":0.1}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":120,"first_level":3},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9},{"src":"E","dst":"PV","k0":24,"rho":0,"weight_nS":0.3}]}
+{"name":"T","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":355},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177,"i_jitter":0.1}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":120,"first_level":3},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9},{"src":"E","dst":"PV","k0":8,"weight_nS":0.04}]}
+{"name":"W","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.06,"plastic":true,"w_max_nS":50},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
+{"name":"C","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":355},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177,"i_jitter":0.1}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":120,"first_level":3},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
+{"name":"N","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":355},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":169,"i_jitter":0.1}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":80},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9},{"src":"E","dst":"PV","k0":8,"weight_nS":0.1}]}
+{"name":"G274","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":80},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
+```
+
+| Arm | bytes | synapses at d 14 | gain at d 4, 10, 12, 14 | gain at d 14, weights +25 % | linear recall at d 4, 14 (G274 at d 4 = 1) |
+|---|---|---|---|---|---|
+| L | 356 | 23,592,960 | 0.59, 0.48, 0.45, 0.59 | 0.93 | 0.59, 0.77 |
+| T | 348 | 37,748,736 | 0.10, 0.53, 0.68, 0.85 | 1.16 | 0.57, 0.60 |
+| W | 275 | 23,592,960 | 0.41, 0.67, 0.71, 0.82 | 1.03 | 0.57, 0.38 |
+| C | 306 | 20,054,016 | 0.16, 0.86, 1.06, 1.29 | 1.61 | 0.90, unstable |
+| N | 330 | 41,287,680 | 0.27, 0.53, 0.61, 0.71 | 0.66 | -0.14, -0.11 |
+
+All values [C], linear, using the d 4 learned weight. L's gain at small d sits near 23 Hz and reaches 0.78 at d 4 if all slopes are 15 % higher.
+
+**Predictions.**
+- L: B about 2.5-4.6 Hz at d 4 (rough, includes that A's own PV cells brake the cue to about 0.8 of its rate), somewhat larger at d 14; sd ≤ 1 Hz.
+- T: B about 3-6 Hz, sd rising with d. W: B falls with d, to about 2.5-3.8 Hz at d 14.
+- C: quiet at d 4, bursts at d 12. If C stays quiet at d 12, the local loop is not the cause of L's success.
+- N: B between -1 and +1 Hz already at d 4.
+
+**Order.** Strict score, development seeds 1, 2, 3 (already seen: 1-3 and 21-23).
+1. d 4: L, T, W, C, G274; N on seeds 1 and 2 only. A candidate that passes in fewer than 2 of 3 is dropped.
+2. d 10: the remaining candidates, C and G274.
+3. d 12: the best two candidates and C.
+
+**One declared fallback.** Only if L at d 4 has B < 2 Hz or a 20-25 Hz peak that takes the sd above B/3: replace L once by **Llow** = L with `w_max_nS` 100, E→PV `weight_nS` 0.2, PV `i_ext_pA` 171 (356 bytes; gain 0.40, 0.32, 0.42, 0.62; recall 0.57 to 0.66 [C]; the 171 pA is interpolated [A]). No other tuning.
+
+**Choice of ONE genome.** Eligible: strict passes in 3 of 3 at d 10 and at d 12, and at least 2 of 3 at d 4. Among these take the largest worst-case d', that is the minimum over d 4, 10, 12 of the median over seeds. If two differ by less than 10 %, take fewer bytes. No d 14 run before the choice. Commit genome, code, limits and this spec, then draw the held-out seeds.
+
+**Stop.** No eligible genome: stop, report the null, no held-out seeds. Any lost spike or non-finite voltage: raise the spike limit and repeat that run once, with the same seed.
+
+## 6. Scores
+
+**Contest score, unchanged.** `bench.py` as committed (d 4 and d 5); at larger depths `judge()` through `grow.py`.
+
+**Strict score**, one value per network. Before and after learning, on copies: 20 cues to A, 20 to C, 20 sham (same windows, no current), 50 ms each, in random order, gaps of 100-300 ms in 10 ms steps, 5 blocks each starting from a fresh copy after a random 100-600 ms. The schedule has its own seed. Answers are rate during minus rate 50 ms before, minus the mean of the sham trials. After learning also 3 s without cues. All must hold:
+
+1. B ≥ 2 Hz and B ≥ 3 times B before learning.
+2. |D| ≤ B/3 (a negative D counts like a positive one).
+3. One-sided 95 % lower bound of (B-D) after minus (B-D) before is above 0.
+4. d' = mean(B-D)/√(var B + var D) ≥ 2.0. More cues do not raise it.
+5. sd of the group E rate (50 ms windows, no cues, mean of the four groups) ≤ B/3.
+6. The contest limits "alive" and "calm".
+
+Limits 4 and 5 were set on known G274 data: d' is ≥ 2.3 in all nine networks at d 4-8 and ≤ 1.6 in all six at d 10-12. At d 14 one of three G274 networks (B 9.98, D -3.15, d' 2.01) would pass 1, 2 and 4 in the contest schedule, so sham cues, random gaps and limit 5 are all needed.
+
+Pass rates on 3,000 synthetic networks each, common 4 Hz rhythm of unknown phase [C; the rhythm's form is assumed; trials independent of blocks]:
+
+| Synthetic case | contest score (its recall part) | strict |
+|---|---|---|
+| learned, B 7, D 1, sd 0.5 / 1.0 / 1.5 Hz | 1.00 / 0.99 / 0.87 | 1.00 / 1.00 / 0.83 |
+| learned weakly, B 4, D 0.5, sd 0.5 / 0.8 / 1.0 Hz | 0.99 / 0.89 / 0.66 | 1.00 / 0.85 / 0.40 |
+| B 3, D 0.3, sd 0.5 Hz | 0.96 | 0.93 |
+| like G274 at d 10 / d 12 | 0.10 / 0.08 | 0 / 0 |
+| nothing learned, sd 5 Hz | 0.02 | 0 |
+| D suppressed to -4 Hz, quiet | 1.00 | 0 |
+
+So a genome with B near 4 Hz has to keep its sd below about 0.8 Hz. **Before stage 2, check the score on G274:** it should pass at d 4 and fail at d 10. If not, revise the score openly before any candidate is run.
+
+## 7. Stage 3: confirmation
+
+- **Seeds:** five, from SHA-256 of the committed spec and genome, at least two odd and two even (parity swaps the halves). Excluded: 1-3, 21-23, 401-405, 411, 1377 and every seed in the contest records. Each is used once per depth.
+- **Runs:** d 4, 6, 8, 10, 12, 14, all five seeds, both scores: 30 networks. Plus the full `bench.py` at d 4 (five seeds) with growth to d 5 (first two seeds).
+
+**Confirmed for d 4 to 14** only if all hold:
+1. `bench.py` passes completely.
+2. Contest score at d 6 to 14: at most one failure per depth and at most two in all.
+3. Strict score: at most one failure per depth, at most two of 30, and **5 of 5 at d 14**.
+4. The unpaired controls (section 8) all fail.
+
+**"As reliable at 1.3 million"** is a separate, stronger claim. It needs in addition the one-sided 95 % lower bound of the ratio d'(d 14)/d'(d 4), from the regression of ln d' on d over the 30 networks, to be ≥ 0.8. Otherwise write "learns at all six sizes; equal reliability not shown". Five of five alone only shows a pass rate above 55 % (one-sided 95 %).
+
+Report every network, raw B, D, d', sd, E and PV rates, bytes per level, and all arms tried.
+
+## 8. Controls
+
+| Control | Where | Expected |
+|---|---|---|
+| Unpaired: same number of cues, A and B never together | chosen genome, d 4, 10, 12, two development seeds | strict score fails |
+| No learning (`a_plus` = `a_minus` = 0) | chosen genome, d 4 and 12, one seed | fails (weak control: B is near 0 anyway) |
+| Loop removed (C) | stage 2, d 4, 10, 12 | bursts at d 12 |
+| Full balance (N) | stage 2, d 4 only | no recall |
+| All four groups read for both cues | every strict run | a burst "everywhere" is seen as such |
+| Longer learning, 40 rounds instead of 20 | chosen genome, d 12, one seed | reported; weights keep growing, so margins may vanish |
+
+## 9. GPU budget
+
+From logged G274 wall times per contest run (12.4 s simulated), on a shared GPU: d 4 85-282 s, d 6 43-118, d 8 33-197, d 10 50-149, d 12 142-326, d 14 499-1,202 [R]. A strict run simulates about 47 s, 3.8 times as much [C]; scaling everything is an upper estimate, because compile time is fixed.
+
+| Stage | GPU hours, for 24M synapses at d 14 |
+|---|---|
+| 1 | 1 to 2.5 |
+| 2 | 4 to 11 |
+| 3 with controls | 7 to 18 |
+| **Total** | **12 to 32** |
+
+T would cost up to 1.6 times more in stage 3 (synapse count, [A]). Peak memory of G274 is 2.0 GB at d 14 [R]. One job at a time. Hard cap 35 h; if it is reached, report the runs made and claim nothing for missing sizes.
+
+## 10. What a null would mean
+
+- **Stage 1 fails:** the bursts do not come from the number of learned in-group synapses, and the arms have no basis.
+- **No arm passes d 4:** what keeps large networks quiet also removes recall in small ones.
+- **Arms quiet at d 12 but B < 2 Hz:** stability was bought with less learning; not a success.
+- **L and C both quiet:** `first_level` and the current spread suffice; the loop is superfluous.
+- **L and W equal at equal measured sd:** only the net gain counts, inhibition is nothing special.
+- **Stage 3 fails only at d 14:** a finite working depth, as the theory allows. Report that depth.
+- No null excludes other genomes of this grammar; only three were tried.
+
+## 11. Where the critics disagree
+
+- **Weak balance on every level with a common PV clock (0.04 nS):** the physics critic calls it refuted (rough 20 Hz loop gain of 2.6-3.3 at d 12-14); the logic critic keeps it as an arm. T uses it only with spread PV currents.
+- **0.08 nS on every level and learned E→PV:** the physics critic rejects both. The logic critic also rejects the first, and allows learned E→PV only after a fixed balance works. Left out.
+- **Stage 1 at d 10 or d 12:** d 12 was chosen because the bursts are saturated there and give a longer dose curve.
+- **Start weights of W:** the physics critic says 0.1 nS starts at byte 0. The kernel rounds to the nearest byte, so with `w_max` 50 some start at byte 1 [R/C]; W therefore uses 0.06 nS.
+
+## 12. Limits
+
+- All gains are linear, use single-cell responses and the d 4 learned weight; B in Hz is a scaling with about ±40 % error. No arm has been simulated.
+- The margin at d 14 is small: with 25 % larger weights L reaches 0.93, W 1.03 and T 1.16.
+- L differs from G274 in several numbers; only C isolates its local loop, and L and C also differ in PV current (169 against 177 pA).
+- `first_level` 3 is tied to the smallest tree used (d 4).
+- Development seeds 1-3 also shaped the diagnosis; only stage 3 is independent.
+- The strict score punishes weak but real learning: B 4 Hz with sd 1 Hz passes only 40 % of the time.
+- Every arm but W is longer than 274 bytes by 32 to 82; none is a contest entry on size.
+
+## 13. Points fixed before the runs that the sections above leave open
+
+- **Kept levels (1a).** "m kept" zeroes the bytes of the lowest in-group levels and keeps the m highest ones, next to the A-B level.
+- **Restored rate (1a).** One uniform current for all E cells, found by at most four secant steps of 2 s each, until the E rate without cues is within 5 % of the untouched copy. The current and the reached rate are reported.
+- **Shifted PV currents (1a).** The shift matches the PV rate of the spread copy by the same method. The E rate is reported, not matched, because one number cannot match two rates.
+- **Frozen copies.** Byte mode with `a_plus = a_minus = 0`. The run stops if one byte changes.
+- **Group sd.** Standard deviation over 60 windows of 50 ms of a group's E rate, mean of the four groups. "In both seeds" means this mean, per seed.
+- **Peak.** Largest value above 0.5 Hz of the mean periodogram of the four group rates (5 ms bins, 3 s, mean removed; resolution 0.33 Hz).
+- **R1.** The learned in-group byte is the mean over the levels 0 to d-2 of the A and B halves, at d 4, 8 and 12.
+- **Known positive.** The training and contest test in the new code must reproduce the published G274 numbers (`grown.json` of the contest) at d 4 for seeds 1 and 2 before any stage 1 result is read.
+- **Lost spikes.** At most a quarter of the cells of a type may spike in one step, as in the contest runs; a lost spike triggers the rule of section 5.

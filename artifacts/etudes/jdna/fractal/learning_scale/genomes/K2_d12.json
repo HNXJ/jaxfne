@@ -1,0 +1,1 @@
+{"name":"K2_d12","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":80,"first_level":8},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
