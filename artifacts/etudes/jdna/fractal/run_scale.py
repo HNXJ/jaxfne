@@ -138,7 +138,7 @@ def main(argv=None) -> int:
     receipt["in_degrees"] = [dataclasses.asdict(x) for x in net.in_degrees]
     print("level conn  src->dst   wanted  realized")
     for x in net.in_degrees:
-        print(f"{x.level:5d} {x.conn:4d}  {x.src}->{x.dst}  {x.wanted:8.2f}  {x.realized:6d}" + ("" if x.kept else "  DROPPED"))
+        print(f"{x.level:5d} {x.conn:4d}  {x.src}->{x.dst}  {x.wanted:8.2f}  {x.realized:6d}" + ("" if x.kept else f"  DROPPED ({x.reason})"))
     receipt["rules"] = [
         {"rid": r.rid, "level": r.level, "src": genome.module[r.src].name,
          "dst": genome.module[r.dst].name, "k_in": r.k_in, "k_out": r.k_out, "delay_steps": r.delay,

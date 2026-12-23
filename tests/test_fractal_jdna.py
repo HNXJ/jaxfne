@@ -248,8 +248,10 @@ def _x64():
 
 
 # ---------------------------------------------------------------- criteria 4 and 5 helpers
-def sim_genome(seed=11, b=3, d=2, nE=176, nI=44, **kw):
-    """1980 cells (nine modules of 176 E + 44 PV, b = 3), three delays (levels 0-2), E->E plastic."""
+def sim_genome(seed=11, b=3, d=2, nE=180, nI=45, **kw):
+    """2025 cells (nine modules of 180 E + 45 PV, b = 3), three delays (levels 0-2), E->E plastic,
+    unequal receptor decay times (3 and 9 ms)."""
+    kw.setdefault("receptor_tau_ms", (3.0, 9.0))
     g = small_genome(seed=seed, b=b, d=d, nE=nE, nI=nI, k0=50, rho=0.5, **kw)
     return dataclasses.replace(
         g,
@@ -583,10 +585,10 @@ def test_drive_statistics_and_seed_independence():
 
 
 def test_drive_streams_of_different_seeds_are_uncorrelated_at_small_lags():
-    """Seeds 1, 5, 401, 405 through the drive hash alone (no network is built with them)."""
+    """Seeds 1, 5, 6, 9 through the drive hash alone."""
     n_cells, T, thr = 2000, 60, np.uint32(0.1 * 2.0**32)
     cell = np.arange(n_cells, dtype=np.uint32)
-    seeds = (1, 5, 401, 405)
+    seeds = (1, 5, 6, 9)
     S = {s: np.stack([_drive_np(cell, t, s, thr) for t in range(T)]).astype(np.float64) for s in seeds}
     var = 4 * 0.1 * 0.9
     zmax = 0.0
@@ -678,3 +680,189 @@ def test_shipped_genome_round_trip_and_size():
 
 def r_scale(sim, rid):
     return next(r.byte_scale for r in sim.net.rules if r.rid == rid)
+
+
+# ---------------------------------------------------------------- second review: keys, weights, counters
+def _two_equal_rules_genome(**kw):
+    return FractalGenome(
+        name="twins", seed=3, b=3, d=1, rho=0.5,
+        module=(CellType("E", "E", 40, True), CellType("PV", "PV", 20, False)),
+        conns=(Conn("E", "E", 24, 0.05), Conn("E", "E", 24, 0.05)), **kw,
+    )
+
+
+def test_wiring_keys_differ_between_modules_sibling_groups_and_equal_rules():
+    """Permutations of two instances agree on about one synapse by chance (M * 1/M); identical keys
+    would agree on all M. Defects caught: the instance number dropped from ``_instance_key``; the rule
+    id dropped from the rule key."""
+    net = fj.compile_genome(_two_equal_rules_genome())
+    r0, r1 = net.rules[0], net.rules[1]  # level 0, same shape, rid 0 and 1
+    assert (r0.n_s, r0.n_t, r0.M) == (r1.n_s, r1.n_t, r1.M) and r0.rid != r1.rid
+    agree = lambda a, b: int((a == b).sum())  # noqa: E731
+    limit = 12  # chance is ~1; 12 is far in the tail
+    assert agree(_perm_np(r0, 0), _perm_np(r0, 1)) <= limit  # two modules (level 0, instances 0, 1)
+    assert agree(_perm_np(r0, 0), _perm_np(r1, 0)) <= limit  # two rules of equal shape
+    rl1 = next(r for r in net.rules if r.level == 1)  # level 1: instances 0 and 1 are k = 1, 2 of one block
+    assert rl1.G == 2
+    assert agree(_perm_np(rl1, 0), _perm_np(rl1, 1)) <= limit  # two sibling groups
+    assert agree(_perm_np(rl1, 0), _perm_np(rl1, 2)) <= limit  # two target blocks
+    assert agree(_perm_np(r0, 0), _perm_np(r0, 0)) == r0.M  # the test can see equality
+
+
+def test_weights_spread_differ_between_rules_and_wmax_by_hand():
+    g = FractalGenome(
+        name="w", seed=4, b=3, d=1, rho=0.5,
+        module=(CellType("E", "E", 40, True), CellType("PV", "PV", 20, False)),
+        conns=(Conn("E", "PV", 40, 0.08), Conn("E", "PV", 40, 0.08),
+               Conn("E", "E", 24, 0.05, plastic=True),
+               Conn("E", "E", 24, 0.05, plastic=True, w_max_nS=0.06)),
+    )
+    net = fj.compile_genome(g)
+    ed = fj.enumerate_edges(g)
+    wu = 5243  # round(0.08 * 65536)
+    sel0 = (ed["rule"] == 0)
+    w0 = ed["weight_units"][sel0] / wu
+    assert abs(w0.std() / w0.mean() - 0.2887) < 0.012, w0.std() / w0.mean()  # uniform on [0.5, 1.5)
+    assert w0.min() < 0.51 and w0.max() > 1.49 and abs(w0.mean() - 1.0) < 0.01
+    w1 = ed["weight_units"][ed["rule"] == 1]
+    syn_eq = (ed["synapse"][sel0] == ed["synapse"][ed["rule"] == 1]).all()
+    assert syn_eq and (ed["weight_units"][sel0] == w1).mean() < 0.02  # rules draw their own weights
+    # w_max by hand: default 3 x 0.05 nS -> round(0.15 * 65536 / 255) = 39 units per byte, 9945 in all;
+    # explicit 0.06 nS -> round(0.06 * 65536 / 255) = 15 units per byte, 3825 in all (0.0584 nS)
+    rd = next(r for r in net.rules if r.conn == 2 and r.level == 0)
+    rx = next(r for r in net.rules if r.conn == 3 and r.level == 0)
+    assert (rd.byte_scale, rd.w_max_units) == (39, 9945)
+    assert (rx.byte_scale, rx.w_max_units) == (15, 3825)
+
+
+def test_counters_equal_counts_from_the_recorded_spikes():
+    n_steps = 400
+    g = sim_genome(seed=11)
+    sim = fj.FractalSim(g, fj.SimConfig(dtype="float32", record_spikes=True, block=64, max_spikes=2000))
+    st, out = sim.run(sim.init(), n_steps)
+    spk = np.asarray(out["spikes"])
+    assert spk.sum() > 500
+    types = sim.type_index
+    per_type = np.stack([spk[:, types == s].sum(1) for s in range(2)], axis=1)
+    assert np.array_equal(np.asarray(out["n_spikes"]), per_type)
+    assert per_type[:, 0].sum() != per_type[:, 1].sum()  # types cannot be swapped unseen
+    assert np.array_equal(np.asarray(st["cell_counts"]), spk.sum(0))
+    mod = spk.reshape(n_steps, sim.net.n_modules, sim.net.n_mod)
+    want = np.stack(
+        [mod[:, :, o : o + c].sum(axis=(0, 2)) for o, c in zip(sim.net.type_off, sim.net.type_count)], axis=1
+    )
+    assert np.array_equal(np.asarray(st["mod_counts"]), want)
+    # accumulated over chunks, not reset: a second call continues the counts
+    st2, out2 = sim.run(st, 100)
+    assert np.asarray(st2["mod_counts"]).sum() == want.sum() + int(np.asarray(out2["n_spikes"]).sum())
+
+
+def test_overflow_range_fires_on_a_negative_sum_and_bound_uses_the_rounded_cap():
+    g = FractalGenome(
+        name="hand", seed=9, b=3, d=2, rho=0.5,
+        module=(CellType("E", "E", 40, True), CellType("PV", "PV", 20, False)),
+        conns=(Conn("E", "E", 24, 0.05, plastic=True), Conn("E", "PV", 24, 0.08),
+               Conn("PV", "E", 24, 0.3), Conn("PV", "PV", 24, 0.3)),
+        delay_base_steps=5, delay_per_level_steps=7,
+    )
+    # out-degrees by hand (see test_compiled_rules_match_hand_written_numbers): E 64, PV 126;
+    # max_spikes 9 with block 8 is a cap of 16 per type, so at most 16 * (64 + 126) = 3040 events
+    sim = fj.FractalSim(g, fj.SimConfig(max_spikes=9, block=8))
+    assert sim.events_bound == 3040
+    _, out = sim.run(sim.init(), 1)
+    assert int(np.asarray(out["overflow_range"]).sum()) == 0
+    st = sim.init()
+    st["ring"] = st["ring"].at[3].set(-5)  # slot of step 0, cell 1, receptor 1
+    _, out = sim.run(st, 1)
+    assert int(np.asarray(out["overflow_range"])[0]) == 1
+
+
+def test_source_block_k_digits_below_by_hand_at_b3():
+    """b = 3, d = 1, level 1: group k of a target in module m draws from module (m - k) mod 3, and a
+    source in module m sends group k to module (m + k) mod 3. Defect: direction reversed in both."""
+    g = FractalGenome(
+        name="dir", seed=2, b=3, d=1, rho=0.5,
+        module=(CellType("E", "E", 20, True),), conns=(Conn("E", "E", 12, 0.05),),
+    )
+    net = fj.compile_genome(g)
+    r = next(x for x in net.rules if x.level == 1)
+    qi, qo = r.qi, r.qo
+    assert r.G == 2 and r.k_in == 2 * qi
+    nm = net.n_mod
+    for m, (m1, m2) in {0: (2, 1), 1: (0, 2), 2: (1, 0)}.items():  # modules of group k = 1, 2
+        tgt = np.array([m * nm + 5], np.uint32)
+        _, src, ok = fj.incoming(r, tgt, np)
+        assert ok.all()
+        assert (src[0, :qi] // nm == m1).all() and (src[0, qi:] // nm == m2).all(), (m, src[0] // nm)
+    for m, (m1, m2) in {0: (1, 2), 1: (2, 0), 2: (0, 1)}.items():
+        _, dst, ok = fj.outgoing(r, np.array([m * nm + 7], np.uint32), np)
+        assert (dst[0, :qo] // nm == m1).all() and (dst[0, qo:] // nm == m2).all(), (m, dst[0] // nm)
+
+
+def test_default_rounds_and_large_synapse_numbers_in_the_last_modules_of_v2():
+    assert FractalGenome.__dataclass_fields__["rounds"].default == 8
+    g2 = FractalGenome.load(Path(__file__).resolve().parents[1] / "artifacts/etudes/jdna/fractal/genome_v2.json")
+    assert all(r.rounds == 8 for r in fj.compile_genome(g2).rules)
+    # no rule of v2 has 2**28 synapses (the largest has 2.2e8), so use the same genome with E->E at k0 = 400:
+    # its level-0 rule has 3.3e8 synapses
+    g = dataclasses.replace(g2, conns=(dataclasses.replace(g2.conns[0], k0=400), *g2.conns[1:]))
+    net = fj.compile_genome(g)
+    rng = np.random.default_rng(5)
+    biggest = 0
+    with np.errstate(over="ignore"):
+        for r in net.rules:
+            last = net.n_cells - net.n_mod * 2 + np.arange(net.n_mod * 2)  # the last two modules
+            src = last[(last % net.n_mod >= r.offA) & (last % net.n_mod < r.offA + r.nA)]
+            src = rng.choice(src, 6, replace=False).astype(np.uint32)
+            syn, par, ok = fj.outgoing(r, src, np)
+            assert ok.all() and syn.max() < r.total
+            biggest = max(biggest, int(syn.max()))
+            pick = rng.integers(0, syn.shape[1], 25)
+            for i, s in enumerate(src):
+                tg = par[i, pick]
+                syn_i, src_i, _ = fj.incoming(r, tg, np)
+                hit = (syn_i == syn[i, pick][:, None]) & (src_i == s)
+                assert hit.any(axis=1).all(), (r.rid, "incoming does not return the outgoing synapse")
+    assert biggest > 2**28, "no synapse number above 2**28 was exercised"
+
+
+def test_in_degree_report_has_a_row_for_a_connection_below_its_first_level():
+    g = _two_equal_rules_genome()
+    g = dataclasses.replace(g, conns=(dataclasses.replace(g.conns[0], first_level=5), g.conns[1]))
+    net = fj.compile_genome(g)  # d = 1: levels 0 and 1 are both below first_level 5
+    rows = [x for x in net.in_degrees if x.conn == 0]
+    assert [(x.level, x.realized, x.kept, x.reason) for x in rows] == [
+        (0, 0, False, "below first_level"), (1, 0, False, "below first_level")]
+    assert rows[0].wanted == 24 and rows[1].wanted == 12
+    assert not any(r.conn == 0 for r in net.rules)
+    assert {x.level for x in net.in_degrees if x.conn == 1 and x.kept} == {0, 1}
+
+
+def test_drive_salt_pairs_of_seeds_are_not_shifted_copies():
+    """200 seeds x 40,000 steps: salts coincide only by chance and never in two consecutive steps.
+    Defect: salt = mix(t C + base(seed)), under which seed 503 at step 5329 equals seed 920 at step 7."""
+    steps = np.arange(40_000, dtype=np.uint32)
+    seeds = list(range(1, 201))  # held-out seeds 401-405 are not touched
+    with np.errstate(over="ignore"):
+        salts = np.concatenate([_drive_salt_np(steps, s) for s in seeds])
+    owner = np.repeat(np.arange(len(seeds)), steps.size)
+    where = np.tile(steps.astype(np.int64), len(seeds))
+    order = np.argsort(salts, kind="stable")
+    ss = salts[order]
+    dup = np.nonzero(ss[1:] == ss[:-1])[0]
+    hits = {(int(owner[order[i]]), int(where[order[i]]), int(owner[order[i + 1]]), int(where[order[i + 1]]))
+            for i in dup}
+    assert len(hits) < 4 * (salts.size**2 / 2 / 2.0**32)  # chance: 7.4e3 for 8e6 salts, 4x margin
+    assert not any((a, t + 1, b, u + 1) in hits for a, t, b, u in hits), "a shifted copy: two in a row"
+    with np.errstate(over="ignore"):
+        assert _drive_salt_np(np.asarray([5329], np.uint32), 503) != _drive_salt_np(np.asarray([7], np.uint32), 920)
+
+    def old(t, s):  # the formula of the first review fix
+        base = fj._mix_int((s * 0x9E3779B1 + 0xD1B54A35) % 2**32)
+        with np.errstate(over="ignore"):
+            return fj._mix(np, t * np.uint32(0x85EBCA6B) + np.uint32(base))
+    assert old(np.asarray([5329], np.uint32), 503) == old(np.asarray([7], np.uint32), 920)
+
+
+def _drive_salt_np(t, seed):
+    return fj._drive_salt(np, t, seed)

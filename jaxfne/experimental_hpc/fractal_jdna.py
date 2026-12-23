@@ -77,7 +77,9 @@ class Conn:
     weight_nS: float
     plastic: bool = False
     rho: float | None = None  # None: the genome rho
-    w_max_nS: float | None = None  # plastic bound; None: 3 * weight_nS
+    # plastic bound; None: 3 * weight_nS. It is rounded to 255 steps of whole weight units (one step =
+    # round(w_max * 2**frac_bits / 255) units): 0.06 nS becomes 255 * 15 units = 0.0584 nS at frac_bits 16.
+    w_max_nS: float | None = None
     first_level: int = 0  # levels below this one get no synapses
 
 
@@ -239,7 +241,8 @@ class Rule:
 class InDegree:
     """Wanted (``k0 * rho**level``) and realized in-degree of one connection at one level.
 
-    ``realized`` is 0 where the wanted degree rounds to no synapse (the rule is then absent).
+    ``realized`` is 0 where the wanted degree rounds to no synapse or the level lies below the
+    connection's ``first_level`` (the rule is then absent; ``reason`` says which).
     """
 
     level: int
@@ -249,6 +252,7 @@ class InDegree:
     wanted: float
     realized: int
     kept: bool
+    reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -302,7 +306,11 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
                 raise ValueError(f"connection {c.src}->{c.dst} names a cell type not in {names}")
             if c.first_level < 0:
                 raise ValueError(f"connection {c.src}->{c.dst}: first_level must be >= 0; got {c.first_level}")
-            if level < c.first_level:
+            if level < c.first_level:  # reported, not silent
+                rho_c = g.rho if c.rho is None else c.rho
+                report.append(
+                    InDegree(level, ci, c.src, c.dst, c.k0 * rho_c**level, 0, False, "below first_level")
+                )
                 continue
             a, bi = names.index(c.src), names.index(c.dst)
             nA, nB = counts[a], counts[bi]
@@ -312,10 +320,10 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
             unit = nA // math.gcd(nA, nB)  # q_in must be a multiple so that q_out is an integer
             n_units = int(round(k_target / grp / unit))
             if n_units < 1:
-                report.append(InDegree(level, ci, c.src, c.dst, k_target, 0, False))
+                report.append(InDegree(level, ci, c.src, c.dst, k_target, 0, False, "rounds to no synapse"))
                 continue
             qi = n_units * unit
-            report.append(InDegree(level, ci, c.src, c.dst, k_target, grp * qi, True))
+            report.append(InDegree(level, ci, c.src, c.dst, k_target, grp * qi, True, "kept"))
             qo = qi * nB // nA
             bs = 1 if level == 0 else g.b ** (level - 1)
             n_s, n_t = bs * nA, bs * nB
@@ -541,7 +549,7 @@ class SimConfig:
     max_spikes: int = 4096  # per source type and step; more is reported, never dropped silently
     record_spikes: bool = False
     record_v: bool = False
-    v_init: str = "rest"  # "rest": V = EL; "spread": V uniform in [EL, VT) by a cell hash (no onset burst)
+    v_init: str = "rest"  # "rest": V = EL; "spread": V uniform in [EL, VT) by a cell hash (does NOT remove the onset burst, see REGIME.md row 7)
 
 
 def _cell_hash_uniform(n: int, seed: int, salt: int) -> np.ndarray:
@@ -563,15 +571,24 @@ def _byte_step(cur, delta, syn, t, direction: int, wkey: int):
     return jnp.clip(cur.astype(jnp.float32) + jnp.floor(delta + u), 0.0, 255.0)
 
 
+def _drive_salt(xp, t, seed: int):
+    """Stream key of one (seed, step): the step and the seed are hashed separately, then xor-ed."""
+    base = _mix_int((int(seed) * 0x9E3779B1 + 0xD1B54A35) % _U32)
+    return _mix(
+        xp, _mix(xp, xp.asarray(t).astype(xp.uint32) * xp.uint32(0x85EBCA6B)) ^ xp.uint32(base)
+    )
+
+
 def _drive_counts(xp, cell, t, seed: int, thr):
     """External events (0..4) per cell at step ``t``: four hashed Bernoulli trials.
 
-    The seed is hashed on its own, then combined with the step, so no two (seed, step) pairs share a
-    stream by construction of ``4 t + seed`` (the earlier form made seed s + 4 at step t equal seed s
-    at step t + 1).
+    The step and the seed are each hashed on their own and then combined by xor, so two seeds are not
+    one stream shifted by a fixed number of steps. (``4 t + seed`` made seed s + 4 at step t equal seed s
+    at step t + 1; ``mix(t C + base(seed))`` still made every pair of seeds one stream shifted by
+    ``(base_a - base_b) / C`` steps.) A coincidence of two salts between different (seed, step) pairs
+    remains possible, with chance 2**-32 per pair of salts, and is not consecutive in the step.
     """
-    base = _mix_int((int(seed) * 0x9E3779B1 + 0xD1B54A35) % _U32)
-    salt = _mix(xp, xp.asarray(t).astype(xp.uint32) * xp.uint32(0x85EBCA6B) + xp.uint32(base))
+    salt = _drive_salt(xp, t, seed)
     cnt = xp.zeros(cell.shape, xp.int32)
     for j in range(4):
         h = _mix(xp, cell * xp.uint32(0x9E3779B1) + _mix(xp, salt + xp.uint32(j)))
