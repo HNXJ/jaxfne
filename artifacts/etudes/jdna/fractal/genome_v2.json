@@ -1,0 +1,28 @@
+{
+  "name": "fractal_v2",
+  "seed": 1,
+  "b": 4,
+  "d": 5,
+  "rho": 0.6,
+  "module": [
+    {"name": "E", "adex": "E", "count": 800, "excitatory": true, "i_ext_pA": 0.0, "i_jitter": 0.0, "ext_rate_hz": 4000.0, "ext_weight_nS": 0.2},
+    {"name": "PV", "adex": "PV", "count": 200, "excitatory": false, "i_ext_pA": 0.0, "i_jitter": 0.0, "ext_rate_hz": 4000.0, "ext_weight_nS": 0.15}
+  ],
+  "conns": [
+    {"src": "E", "dst": "E", "k0": 270, "weight_nS": 0.02, "plastic": true, "rho": null, "w_max_nS": 0.06},
+    {"src": "E", "dst": "PV", "k0": 270, "weight_nS": 0.03, "plastic": false, "rho": null, "w_max_nS": null},
+    {"src": "PV", "dst": "E", "k0": 170, "weight_nS": 0.05, "plastic": false, "rho": null, "w_max_nS": null},
+    {"src": "PV", "dst": "PV", "k0": 170, "weight_nS": 0.05, "plastic": false, "rho": null, "w_max_nS": null}
+  ],
+  "delay_base_steps": 5,
+  "delay_per_level_steps": 5,
+  "dt_ms": 0.1,
+  "receptor_tau_ms": [5.0, 5.0],
+  "receptor_reversal_mV": [0.0, -80.0],
+  "frac_bits": 16,
+  "w_jitter": 0.5,
+  "rounds": 8,
+  "a_plus": 0.05,
+  "a_minus": 0.052,
+  "tau_trace_ms": 20.0
+}

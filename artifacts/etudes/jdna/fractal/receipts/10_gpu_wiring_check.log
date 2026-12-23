@@ -1,0 +1,6 @@
+backend gpu
+cells 1024000 synapses 1070899200 plastic 525926400
+rules 24 mismatching arrays CPU(numpy) vs GPU: 0
+largest M 1433600 level 5
+GPU pi^-1(pi(e)) == e for 1e6: True
+GPU pi == numpy pi: True
