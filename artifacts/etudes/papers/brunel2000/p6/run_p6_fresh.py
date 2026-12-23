@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing as mp
+import os
 import subprocess
 import sys
 import time
@@ -93,6 +94,8 @@ def one(job):
     from jaxfne import neuronal_tensor as nt
 
     path = Path(raster_dir) / ("spikes_seed%d_%s_dt%g.npz" % (seed, point, dt_ms))
+    if path.with_suffix(".json").exists():  # finished by an earlier or parallel lease
+        return json.loads(path.with_suffix(".json").read_text())
     t0 = time.perf_counter()
     model = J.construct(build_spec(point=point, n=12500, seed=seed),
                         nt.RuntimeConfiguration(seed=seed, duration_ms=2500.0, dt_ms=dt_ms,
@@ -103,8 +106,10 @@ def one(job):
     assert bool(jnp.isfinite(signals.V_m).all()), "non-finite V_m at %s seed %d" % (point, seed)
     dtype = str(signals.V_m.dtype)
     del signals, model
-    np.savez_compressed(path, spikes=spikes)
-    r = row(score(spikes, dt_ms, burn_in_ms=500.0, freq_res_hz=1.0), seed)
+    tmp = path.with_name("%d_%s" % (os.getpid(), path.name))
+    np.savez_compressed(tmp, spikes=spikes)
+    os.replace(tmp, path)
+    r =row(score(spikes, dt_ms, burn_in_ms=500.0, freq_res_hz=1.0), seed)
     r.update(point=point, dt_ms=dt_ms, dtype=dtype, backend=jax.default_backend(),
              wall_s=round(time.perf_counter() - t0, 1), raster=str(path))
     path.with_suffix(".json").write_text(json.dumps(r) + "\n")
@@ -169,5 +174,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--raster-dir", required=True)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--only", nargs="+", default=None, metavar="SEED:POINT:DT",
+                    help="simulate these points into the raster directory and stop (no score)")
     a = ap.parse_args()
-    main(a.raster_dir, a.workers)
+    if a.only:
+        Path(a.raster_dir).mkdir(parents=True, exist_ok=True)
+        todo = [(int(s), p, float(d), a.raster_dir) for s, p, d in (x.split(":") for x in a.only)]
+        with mp.get_context("spawn").Pool(a.workers, maxtasksperchild=1) as pool:
+            pool.map(one, todo, chunksize=1)
+    else:
+        main(a.raster_dir, a.workers)
