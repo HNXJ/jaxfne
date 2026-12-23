@@ -5,7 +5,7 @@ metrics, and provenance metadata in one strict JSON-safe package.
 
 ## Structure
 
-A run receipt, `model.run_receipt(signals).to_dict()`, holds (jaxfne 0.5.17, a 2-neuron run):
+A run receipt, `model.run_receipt(signals).to_dict()`, holds (here from jaxfne 0.5.17, a 2-neuron run):
 
 ```python
 {
