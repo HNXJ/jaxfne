@@ -141,14 +141,25 @@ def test_ratio_survives_float32_scales_whose_square_leaves_the_range():
     assert np.all(np.isinf(np.asarray(high["P_self"])))
 
 
-def test_a_layer_far_below_the_peak_is_nan_in_float32_and_stays_finite_above_the_limit():
-    phi = np.ones((1, 2, 1, 2, 1, 1), dtype=np.complex64)  # two identical populations: M = 1
-    layers, bands = np.eye(2), np.ones((1, 1))
-    for weak, finite in ((1e-18, True), (1e-24, False)):
-        phi[:, :, :, 1] = weak
-        m = np.asarray(cross_to_self_power_ratio(jnp.asarray(phi), layers, bands)["M"])[:, 0]
-        assert m[0] == pytest.approx(1.0)
-        assert (m[1] == pytest.approx(1.0)) if finite else np.isnan(m[1]), weak
+@pytest.mark.parametrize("weak", [1e-10, 1e-18, 1e-19, 7e-20, 1e-24, 1e-33])
+def test_a_weak_layer_beside_a_strong_one_keeps_its_ratio_in_float32(weak):
+    """Scaling by the peak of the whole field made the ratio 71 % wrong at 1e-19, 0 at 7e-20 and NaN below."""
+    rng = np.random.default_rng(11)
+    phi = _phi(rng)
+    ref = _reference(phi, LAYERS, BANDS)["M"]
+    phi[:, :, :, 2:5] *= weak  # the second layer
+    np.testing.assert_allclose(_m(phi.astype(np.complex64)), ref, rtol=2e-5, atol=2e-6)
+    # the strong part 1e10 times stronger still: the weak layer itself stays a normal float32 number
+    phi[:, :, :, [0, 1, 5, 6, 7, 8]] *= 1e10
+    np.testing.assert_allclose(_m(phi.astype(np.complex64)), ref, rtol=2e-5, atol=2e-6)
+
+
+def test_a_strong_channel_whose_cells_cancel_does_not_hide_a_weak_one():
+    phi = np.zeros((1, 2, 2, 2, 1, 1), dtype=np.complex64)
+    phi[0, :, 0, 0], phi[0, :, 1, 0] = 1.0, -1.0  # channel 0: the two cells of each population cancel exactly
+    phi[0, :, :, 1] = 1e-24  # channel 1: two identical populations
+    out = cross_to_self_power_ratio(jnp.asarray(phi), np.ones((1, 2)), np.ones((1, 1)))
+    assert float(out["M"][0, 0]) == pytest.approx(1.0)
 
 
 def test_powers_are_in_the_callers_units():
@@ -244,3 +255,38 @@ def test_bad_arguments_are_refused_by_name_also_inside_jit():
         np.asarray(cross_to_self_power_ratio(phi, ok_l > 0, ok_b > 0)["M"]),
         np.asarray(cross_to_self_power_ratio(phi, ok_l, ok_b)["M"]),
     )
+
+
+def test_cross_to_self_power_ratio_is_exported_from_analysis():
+    import jaxfne.analysis as analysis
+
+    assert analysis.cross_to_self_power_ratio is cross_to_self_power_ratio
+    assert "cross_to_self_power_ratio" in analysis.__all__
+
+
+def test_every_public_function_of_the_module_is_in_its_all():
+    import inspect
+
+    from jaxfne.analysis import field_spectral as module
+
+    public = {n for n, f in vars(module).items() if inspect.isfunction(f) and f.__module__ == module.__name__ and not n.startswith("_")}
+    assert public == set(module.__all__)
+
+
+def test_msc_with_one_taper_counts_only_pairs_of_active_cells():
+    from jaxfne.analysis import endogenous_cross_covariance_metrics
+
+    spectra = np.array([[[1.0 + 2.0j], [0.5 - 1.0j], [0.3 + 0.1j]]], dtype=np.complex64)
+    np.testing.assert_allclose(np.asarray(endogenous_cross_covariance_metrics(spectra)["msc"]), 1.0, rtol=1e-6)
+    spectra[0, 2] = 0.0  # one of three cells is silent: 2 of 6 ordered pairs remain
+    np.testing.assert_allclose(np.asarray(endogenous_cross_covariance_metrics(spectra)["msc"]), 1.0 / 3.0, rtol=1e-6)
+
+
+def test_a_traced_negative_weight_is_not_dropped():
+    # out of contract, but the sum has to stay the sum
+    phi = _phi(np.random.default_rng(5), dtype=np.complex64)
+    layers = np.asarray(LAYERS, dtype=np.float32).copy()
+    first = int(np.flatnonzero(layers[0])[0])
+    layers[0, first] = -0.5
+    got = jax.jit(cross_to_self_power_ratio)(phi, layers, np.asarray(BANDS, dtype=np.float32))["M"]
+    np.testing.assert_allclose(np.asarray(got), _reference(phi, layers, BANDS)["M"], rtol=1e-4)

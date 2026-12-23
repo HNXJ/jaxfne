@@ -172,6 +172,7 @@ nav:
       - Source schema: reference/api/readout/source_schema.md
       - Field schema: reference/api/readout/field_schema.md
       - Fields: reference/api/readout/fields.md
+      - Field spectral and ephaptic: reference/api/readout/field_spectral.md
       - Probes: reference/api/readout/probes.md
       - Objectives: reference/api/readout/objectives.md
       - NeuronalTensor: reference/api/model/neuronal_tensor.md
