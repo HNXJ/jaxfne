@@ -251,3 +251,21 @@ def test_cross_to_self_power_ratio_is_exported_from_analysis():
 
     assert analysis.cross_to_self_power_ratio is cross_to_self_power_ratio
     assert "cross_to_self_power_ratio" in analysis.__all__
+
+
+def test_every_public_function_of_the_module_is_in_its_all():
+    import inspect
+
+    from jaxfne.analysis import field_spectral as module
+
+    public = {n for n, f in vars(module).items() if inspect.isfunction(f) and f.__module__ == module.__name__ and not n.startswith("_")}
+    assert public == set(module.__all__)
+
+
+def test_msc_with_one_taper_counts_only_pairs_of_active_cells():
+    from jaxfne.analysis import endogenous_cross_covariance_metrics
+
+    spectra = np.array([[[1.0 + 2.0j], [0.5 - 1.0j], [0.3 + 0.1j]]], dtype=np.complex64)
+    np.testing.assert_allclose(np.asarray(endogenous_cross_covariance_metrics(spectra)["msc"]), 1.0, rtol=1e-6)
+    spectra[0, 2] = 0.0  # one of three cells is silent: 2 of 6 ordered pairs remain
+    np.testing.assert_allclose(np.asarray(endogenous_cross_covariance_metrics(spectra)["msc"]), 1.0 / 3.0, rtol=1e-6)

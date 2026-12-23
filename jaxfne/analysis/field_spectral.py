@@ -14,9 +14,10 @@ Conventions shared by every function here:
   their peak magnitude (each population's summed current, each cell's current and each
   transfer entry by its own peak where the output compares them), so none depends on the
   units of the sources and no fixed floor decides a value. Zero power gives 0 for each of
-  them, and their gradients stay finite when a population or a cell is silent.
-* Only an exact zero denominator gives 0: NaN input gives NaN in every output that depends
-  on it.
+  them except ``M`` of ``cross_to_self_power_ratio``, which is NaN there, and their gradients
+  stay finite when a population or a cell is silent.
+* Only an exact zero denominator is replaced: NaN input gives NaN in every output that
+  depends on it.
 * A relative closure error is the largest absolute mismatch divided by the largest magnitude
   among the quantities compared. It is computed from the returned powers, not the normalized
   ones: it is NaN where these overflow and 0 where all of them underflow to 0. A closure error
@@ -530,8 +531,10 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
         arrays of shape ``(F_freqs,)`` except ``max_rel_closure_err`` scalar).
 
         ``rho_endog = P_cross / ((M - 1) P_auto)``, ``cross_power_frac = P_cross / P_sum``
-        and ``msc`` (the mean over ordered cell pairs of the magnitude-squared coherence;
-        1 by construction with one taper) are dimensionless and 0 for zero power.
+        and ``msc`` (the mean over ordered cell pairs of the magnitude-squared coherence) are
+        dimensionless and 0 for zero power. With one taper every pair of active cells has
+        coherence 1 by construction, so ``msc`` is the share of such pairs; a pair with a silent
+        cell counts as 0.
         ``rho_endog`` and ``cross_power_frac`` use one scale per frequency; ``msc`` divides each
         cell by its own peak over tapers, so a weak cell keeps its coherence.
         ``cross_power_frac`` is 0 only when ``P_auto`` is 0; when ``P_sum`` is 0 and ``P_auto``
@@ -693,6 +696,7 @@ def spectral_field_observation(
 
 __all__ = [
     "classify_pair_cancellation",
+    "cross_to_self_power_ratio",
     "decompose_extracellular_power_4comp",
     "decompose_population_pair_cross_spectra",
     "endogenous_cross_covariance_metrics",

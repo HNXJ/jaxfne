@@ -13,7 +13,7 @@ Shared conventions of `field_spectral`:
 
 - Spectra are used as given. Tapers are averaged with equal weight, so the caller supplies the taper normalization. One-sided power needs the usual factor 2 from the caller, except at DC and at the Nyquist bin of an even-length transform.
 - Integer input is promoted to floating point on entry.
-- Dimensionless outputs (coherences, cosines, ratios) are computed from inputs divided by their peak magnitude. They do not depend on the units of the sources. Zero power gives 0.
+- Dimensionless outputs (coherences, cosines, ratios) are computed from inputs divided by their peak magnitude. They do not depend on the units of the sources. Zero power gives 0, except for `M` of `cross_to_self_power_ratio`, which is NaN there.
 - NaN input gives NaN in every output that depends on it. Fixed (non-traced) input is also checked for finite values and raises `ValueError`.
 - A `max_*rel_closure_err` value is the largest absolute mismatch divided by the largest magnitude among the compared quantities. It is one number per call and is relative to the largest power in the call. A defect at a weak frequency gives a value near rounding level, so compare frequency by frequency when a weak band matters.
 
@@ -180,7 +180,7 @@ msc              = mean over ordered cell pairs (m != n) of |C_mn|^2 / (C_mm C_n
 
 **Returns.** `P_sum`, `P_auto`, `P_cross`, `rho_endog`, `msc`, `cross_power_frac`, each of shape `(F,)`, and the scalar `max_rel_closure_err`. The error compares `P_cross` with the sum of the off-diagonal real parts of `C_mn`.
 
-`rho_endog`, `msc` and `cross_power_frac` are dimensionless and 0 for zero power. `rho_endog` and `cross_power_frac` use one scale per frequency. `msc` divides each cell by its own peak over tapers, so a weak cell keeps its coherence. `msc` is 1 with one taper. When `P_sum` is 0 and `P_auto` is not (complete cancellation), `cross_power_frac` is `-inf`.
+`rho_endog`, `msc` and `cross_power_frac` are dimensionless and 0 for zero power. `rho_endog` and `cross_power_frac` use one scale per frequency. `msc` divides each cell by its own peak over tapers, so a weak cell keeps its coherence. With one taper every pair of active cells has coherence 1, so `msc` is the share of such pairs; a pair with a silent cell counts as 0. When `P_sum` is 0 and `P_auto` is not (complete cancellation), `cross_power_frac` is `-inf`.
 
 **Refuses.** `ValueError` when `I_spectra` is not 3-D, when `K < 1`, `M < 2` or `F < 1`, and when it holds a non-finite value.
 
