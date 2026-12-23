@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy import linalg, optimize, signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -108,3 +109,48 @@ def test_estimator_and_controls_on_one_circuit():
     assert lt.decide(single) != "rises"
     lag0, _ = lt.estimate_levels(counts, b, d, DT, lag0=True)
     assert np.abs(np.log(lag0 / exact)).mean() > np.abs(np.log(tau / exact)).mean()  # lag 0 adds bias
+
+
+def test_standard_error_and_spread_on_a_known_process():
+    """150 records of one timescale in white noise: the stated error is the spread, near that of the best estimator."""
+    tau, N, nb = 0.1, 20000, 4
+    r = np.exp(-DT / tau)
+    rng = np.random.default_rng(5)
+    est, se = [], []
+    for _ in range(150):
+        w = rng.standard_normal((nb, N)) * np.sqrt(1 - r * r)
+        w[:, 0] = rng.standard_normal(nb)
+        x = signal.lfilter([1.0], [1.0, -r], w, axis=-1) + 0.3 * rng.standard_normal((nb, N))
+        fit = lt.fit_slow(lt.mean_acov(x, 2000), N, nb, DT)
+        est.append(np.log(fit["tau"] / tau))
+        se.append(fit["se_log"])
+        assert fit["kmax"] == int(np.clip(4 * fit["tau"] / DT, 30, 2000))
+        assert fit["tau_f"] <= 0.9 * fit["tau"]
+    sd, best = np.std(est, ddof=1), np.sqrt(2 * tau / (N * nb * DT))  # the second: noise-free record of one exponential
+    assert 0.75 < np.mean(se) / sd < 1.33
+    assert abs(np.mean(est)) < 3 * sd / np.sqrt(150) + 0.02
+    assert 0.85 * best < sd < 2.5 * best  # 1.9; with weights that ignore the covariance of the lags 6.4
+
+
+def test_summary_on_hand_made_estimates():
+    exact = np.array([0.1, 0.2, 0.4])
+    taus = [[0.1, 0.2, 0.4], [0.1, 0.2, 0.2], [0.2, 0.2, 0.1]]  # top over bottom 4, 2, 0.5
+    out = lt._agg(taus, np.full((3, 3), 0.5), exact, "rises", "rises")
+    assert out["ratio_median"] == 2.0 and out["decisions"] == {"rises": 2, "flat": 0, "falls": 1}
+    assert out["frac_correct"] == pytest.approx(2 / 3, abs=1e-4)
+    np.testing.assert_allclose(out["mean_log_err"], np.array([1, 0, -3]) * np.log(2) / 3, atol=1e-4)
+    low = lt._agg(taus, np.full((3, 3), 0.5), exact, "rises", "rises", drop_top=True)  # levels 1 and 0: 2, 2, 1
+    assert low["ratio_median"] == 2.0 and low["decisions"] == {"rises": 2, "flat": 1, "falls": 0}
+
+
+def test_answer_needs_every_condition():
+    def point(R, right, top="rises"):
+        conds = {c: {"durations": {"100": {"main": {"frac_correct": f}}}, "exact_decision": lt.INTENDED[c], "intended": lt.INTENDED[c]}
+                 for c, f in zip(lt.INTENDED, right)}
+        conds["0.5r*"]["exact_decision"] = top
+        return {"d": 4, "R": R, "cv": 0.2, "tau_max": 0.5, "conds": conds}
+
+    pts = [point(1.5, (1.0, 1.0, 1.0), top="flat"), point(2.0, (1.0, 0.94, 1.0)), point(3.0, (0.95, 0.95, 0.96)), point(4.0, (1.0, 1.0, 1.0))]
+    out = lt.answer(pts)["d=4"]["100"]
+    assert out["smallest_R_all_ok"] == 3.0
+    assert [r["all_ok"] for r in out["rows"]] == [False, False, True, True]
