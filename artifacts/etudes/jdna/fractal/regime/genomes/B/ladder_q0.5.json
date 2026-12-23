@@ -1,0 +1,98 @@
+{
+  "name": "ladder_q0.5",
+  "seed": 1,
+  "b": 3,
+  "d": 3,
+  "rho": 0.7,
+  "module": [
+    {
+      "name": "E",
+      "adex": "PV",
+      "count": 800,
+      "excitatory": true,
+      "i_ext_pA": 0.0,
+      "i_jitter": 0.0,
+      "ext_rate_hz": 6616.7,
+      "ext_weight_nS": 0.2
+    },
+    {
+      "name": "PV",
+      "adex": "PV",
+      "count": 200,
+      "excitatory": false,
+      "i_ext_pA": 0.0,
+      "i_jitter": 0.0,
+      "ext_rate_hz": 8864.4,
+      "ext_weight_nS": 0.2
+    }
+  ],
+  "conns": [
+    {
+      "src": "E",
+      "dst": "E",
+      "k0": 48.96,
+      "weight_nS": 0.05,
+      "plastic": false,
+      "rho": 0.0,
+      "w_max_nS": null,
+      "first_level": 0
+    },
+    {
+      "src": "E",
+      "dst": "E",
+      "k0": 351.3238,
+      "weight_nS": 0.05,
+      "plastic": true,
+      "rho": 0.7,
+      "w_max_nS": null,
+      "first_level": 1
+    },
+    {
+      "src": "E",
+      "dst": "PV",
+      "k0": 269.463,
+      "weight_nS": 0.05,
+      "plastic": false,
+      "rho": 0.7,
+      "w_max_nS": null,
+      "first_level": 1
+    },
+    {
+      "src": "PV",
+      "dst": "E",
+      "k0": 225.0,
+      "weight_nS": 0.8,
+      "plastic": false,
+      "rho": 0.0,
+      "w_max_nS": null,
+      "first_level": 0
+    },
+    {
+      "src": "PV",
+      "dst": "PV",
+      "k0": 300.0,
+      "weight_nS": 0.8,
+      "plastic": false,
+      "rho": 0.0,
+      "w_max_nS": null,
+      "first_level": 0
+    }
+  ],
+  "delay_base_steps": 5,
+  "delay_per_level_steps": 5,
+  "dt_ms": 0.1,
+  "receptor_tau_ms": [
+    5.0,
+    5.0
+  ],
+  "receptor_reversal_mV": [
+    0.0,
+    -80.0
+  ],
+  "frac_bits": 16,
+  "w_jitter": 0.5,
+  "rounds": 8,
+  "a_plus": 0.002,
+  "a_minus": 0.0021,
+  "tau_trace_ms": 20.0
+}
