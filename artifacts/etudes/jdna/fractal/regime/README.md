@@ -10,7 +10,7 @@ With all inhibition local (`B` onto E, `D` onto inhibitory cells),
 
     det_l = (1 - A_l)(1 + D) + B C_l ,        F_l = [f0_E (1 + D)^2 + f0_I B^2 (r_I/N_I)/(r_E/N_E)] / det_l^2 .
 
-This `F_l` holds at frequency zero. All predictions below integrate the same expression over the 500 ms window (`ladder.predicted`), which changes it by up to 13 %.
+This `F_l` holds at frequency zero. All predictions of `F_l` integrate the same expression over the 500 ms window (`ladder.predicted`), which changes it by up to 13 % (17 % with the slopes in the network); the responses of the second question use frequency zero.
 
 Estimand: `F_l`, the variance of the E spike count of a level-`l` contrast in windows of 500 ms over the mean count of one module.
 Independent Poisson cells give 1. If long-range E to I drive over E to E drive equals `r* = (1 + D)/B`, `det_l` is the same at every level;
@@ -131,7 +131,7 @@ Slope as relative rate change per relative change of the total excitation, in br
 | in the network | 16.6 ± .1 | 12.9 ± .1 | 17.2 ± .1 | 12.5 ± .1 |
 
 For E cells the whole recorded input accounts for the slope. The steps between the rows mix two effects, because the rate falls as well and a slower cell is more sensitive: `slopes.py` has 14.7
-at 3.95 Hz for the Poisson input of design A. On a straight line through the two Poisson points the rate explains about a quarter of the rise from the first to the fourth row in A and somewhat less than half in B;
+at 3.95 Hz for the Poisson input of design A. On a straight line through the two Poisson points the rate explains just under 30 % of the rise from the first to the fourth row in A and 45 % in B (there the line is extended below its points);
 common fluctuations, spectrum and timing share the rest. For inhibitory cells the
 replay is 10 % too steep. Expected cause: self-connections (1.4 to 1.5 per inhibitory cell), whose inhibition follows the cell in the network and stays fixed in a
 replay. `self_connections.py` sorts the cells by them. The replayed slope does rise with self-inhibition (12.2, 13.2, 15.4 in A; 11.9, 12.8, 14.8 in B), the slope in the
@@ -206,17 +206,18 @@ first run, `f_E` at most 0.55 and `f_I` between 0.58 and 0.78, **fails for both 
 Like for like: the counts of a cell in the network vary slightly less than those of an unconnected cell (`F_private` .76 to .79 against .80 for E, .58 to .60 against .63 to .66 for inhibitory cells), and
 the source, without what recurrent spikes add, is somewhat larger in the network (last but one row).
 
-With these sources in the theory (`sources.py --private`, `data/sources_*.json`) the excess of the E variance is gone, but the inhibitory variance, which was right, is now too small. Predicted over
+With these sources in the theory (`sources.py --private`, `data/sources_*.json`) the E variance agrees within 3 to 11 %, but the inhibitory variance, which was right, is now too small. Predicted over
 measured, geometric mean over the well-conditioned levels, 500 ms:
 
-| network | E, with `f0` | E, with the measured source | inhibitory, with `f0` | inhibitory, with the measured source |
-|---|---|---|---|---|
-| A, `r*` | 1.38 | .97 | 1.07 | .75 |
-| A, 2 `r*` | 1.31 | .90 | .92 | .63 |
-| B, 0.5 `r*` | 1.25 | .90 | 1.00 | .67 |
-| B, `r*` | 1.28 | .89 | 1.02 | .68 |
+| network | E, with `f0` | E, `f_E` alone measured | E, `f_I` alone measured | E, both measured | inhibitory, with `f0` | inhibitory, both measured |
+|---|---|---|---|---|---|---|
+| A, `r*` | 1.38 | 1.28 | 1.06 | .97 | 1.07 | .75 |
+| A, 2 `r*` | 1.31 | 1.23 | .99 | .90 | .92 | .63 |
+| B, 0.5 `r*` | 1.25 | 1.16 | 1.00 | .90 | 1.00 | .67 |
+| B, `r*` | 1.28 | 1.17 | 1.00 | .89 | 1.02 | .68 |
 
-So the noise of the E cells is explained, and 25 to 37 % of the variance of the inhibitory rate is missing: no pair of sources that agrees with single cells fits both. Where this variance comes from is **open**.
+Most of the change in the E variance comes from the smaller source of the inhibitory cells, the same change that takes away 25 to 37 % of the inhibitory variance. If that were put back, most of the E excess would return, so
+the agreement for E may be two errors that cancel. No pair of sources that agrees with single cells fits both variances; what the theory misses is **open**.
 Limits: four of the eight genomes, one seed; the largest part of the correction uses a slope for inhibition in the network that is assumed (`k`), never measured; the counts of single cells were not kept.
 
 ## Files

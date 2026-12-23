@@ -247,19 +247,20 @@ def test_runs_are_read_by_level_and_scored_with_their_own_rates(tmp_path):
     np.testing.assert_allclose(row["i_over_e"], np.array([-0.02 / 0.11, 0.03 / 0.21, 0.08 / 0.32]) * 8.4 / 3.6)
     np.testing.assert_allclose(row["se"], [0.01, 0.01, 0.02])
     np.testing.assert_allclose(row["network"], evaluate_response.prediction(DESIGN, UNEVEN, (3.6, 8.4), (0.5, False), 0.004, (1.25, 1.1))[0])
+    np.testing.assert_allclose(row["unconnected"], evaluate_response.prediction(DESIGN, UNEVEN, (3.6, 8.4), (0.5, False), 0.004)[0])
     (other,) = evaluate_response.load(DESIGN, UNEVEN, [tmp_path / "ladder_q0.5_s7.npz"], k, {"ladder_q0.5": (4.0, 8.0)})[(0.5, False)]
     np.testing.assert_allclose(other["network"], evaluate_response.prediction(DESIGN, UNEVEN, (4.0, 8.0), (0.5, False), 0.004, (1.25, 1.1))[0])
     np.testing.assert_allclose(other["i_over_e"], row["i_over_e"])
 
 
 def test_size_criterion_uses_the_levels_with_a_determinant_of_at_least_three(tmp_path):
-    """Counts of independent Poisson modules, seeds 2 and 3: the levels that count are those of ``dets`` at the target rates."""
+    """Counts of independent Poisson modules, seeds 2 and 3, at rates off the target: the levels that count are those of ``dets`` at the target rates."""
     des = json.loads((Path(__file__).parent / "data/design_B.json").read_text())
     cells = json.loads((Path(__file__).parent / "data/cells_B.json").read_text())
     b, d, rng = des["args"]["b"], des["args"]["d"], np.random.default_rng(4)
     for name in ("ladder_q0.5", "ladder_q1", "ladder_q2", "ladder_q0.5_shuffled"):
         for seed in (2, 3):
-            meta = {"genome": {"name": name, "seed": seed, "b": b, "d": d}, "bin_ms": 50.0, "rates_hz": [4.0, 10.0]}
+            meta = {"genome": {"name": name, "seed": seed, "b": b, "d": d}, "bin_ms": 50.0, "rates_hz": [3.0, 9.0]}
             np.savez(tmp_path / f"{name}_s{seed}.npz", counts=rng.poisson(160.0, (b**d, 1, 400)), meta=json.dumps(meta))
     res = evaluate.evaluate(des, cells, sorted(tmp_path.glob("*.npz")))
     det = {c: ladder.dets(ladder.at_point(des, cells), *c) for c in evaluate.CASES}
@@ -267,6 +268,8 @@ def test_size_criterion_uses_the_levels_with_a_determinant_of_at_least_three(tmp
     assert res["R2"]["levels"] == 4 * (d + 1) - sum(low) and sum(low) == 2
     F, P = (np.array([v[k] for v in res["cases"].values()]) for k in ("F_mean", "F_predicted"))
     np.testing.assert_allclose(F, 1, atol=0.6)
+    np.testing.assert_allclose(P, [ladder.predicted(ladder.at_point(des, cells, (3.0, 9.0)), *c, 500.0) for c in evaluate.CASES])
+    assert any(((ladder.dets(ladder.at_point(des, cells, (3.0, 9.0)), *c) < 3) != (det[c] < 3)).any() for c in evaluate.CASES)
     off = np.abs(np.log(F / P))[np.array(list(det.values())) >= 3]
     assert res["R2"]["largest_factor"] == pytest.approx(np.exp(off.max())) and res["R2"]["median_factor"] == pytest.approx(np.exp(np.median(off)))
     assert not (res["R1"]["pass"] or res["R2"]["pass"] or res["R4"]["pass"])
@@ -281,3 +284,19 @@ def test_private_variance_with_few_windows_and_few_cells_is_unbiased():
     np.testing.assert_allclose(priv, [0.5, 0.3], rtol=0.02)
     np.testing.assert_allclose(raw, [0.5 + common**2 / 100, 0.3 + common**2 / 100], rtol=0.03)
     assert max(se) < 0.004
+
+
+def test_the_stored_variances_with_measured_sources_follow_from_the_stored_runs():
+    here = Path(__file__).parent / "data"
+    for d, rows in json.loads((here / "private_noise.json").read_text()).items():
+        design, cells, held, table = (json.loads((here / f"{x}_{d}.json").read_text()) for x in ("design", "cells", "heldout", "sources"))
+        for v in rows:
+            ratio = float(v["genome"].split("_")[1][1:])
+            k = json.loads((here / f"in_network_{d}" / f"{v['genome']}.json").read_text())["ratio"]
+            pt = ladder.at_point(design, cells, np.mean(held["cases"][f"{ratio:g}"]["rates_hz"], 0), k)
+            use = ladder.dets(ladder.at_point(design, cells, None, k), ratio) >= 3
+            got = table["genomes"][v["genome"]]["windows"]["500"]
+            S = np.array(got["measured"])[use, :2]
+            for label, f in (("f_E and f_I", (v["f_E"], v["f_I"])), ("f_E alone", (v["f_E"], pt["f0"][1])), ("f_I alone", (pt["f0"][0], v["f_I"]))):
+                want = np.exp(np.log(sources.theory({**pt, "f0": f}, ratio, False, 500.0)[use, :2] / S).mean(0))
+                np.testing.assert_allclose(got["with_private_noise_over_measured"][label], want, rtol=2e-3)

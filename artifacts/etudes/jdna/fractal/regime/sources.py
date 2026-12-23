@@ -103,9 +103,12 @@ def main() -> None:
             print(f"{name:22s} {T:5g} ms: with f0, predicted over measured F_E {v['with_f0_over_measured'][0]:.2f}, F_I {v['with_f0_over_measured'][1]:.2f}, "
                   f"largest error of the correlation {v['with_f0_largest_corr_error']:.2f}; needs f_E {f[0]:.2f}, f_I {f[1]:.2f}", flush=True)
             if T == 500 and name in private:
-                Q = theory({**pt, "f0": private[name]}, ratio, shuffled, T)
-                v["with_private_noise_over_measured"] = np.exp(np.log(Q[use, :2] / S[use, :2]).mean(0)).tolist()
-                print(f"{'':22s} with the noise of single cells in the network, predicted over measured F_E {v['with_private_noise_over_measured'][0]:.2f}, F_I {v['with_private_noise_over_measured'][1]:.2f}")
+                f_new, f_old = private[name], pt["f0"]
+                v["with_private_noise_over_measured"] = {}
+                for label, f in (("f_E and f_I", f_new), ("f_E alone", (f_new[0], f_old[1])), ("f_I alone", (f_old[0], f_new[1]))):
+                    Q = theory({**pt, "f0": f}, ratio, shuffled, T)
+                    v["with_private_noise_over_measured"][label] = q = np.exp(np.log(Q[use, :2] / S[use, :2]).mean(0)).tolist()
+                    print(f"{'':22s} {label} from single cells in the network: predicted over measured F_E {q[0]:.2f}, F_I {q[1]:.2f}")
         print(f"{'':22s} f0 {np.round(out['f0'], 2)}, less recurrent spikes {np.round(res['f0_less_recurrent'], 2)}")
         out["genomes"][name] = res
     a.out.write_text(json.dumps(out, indent=1) + "\n")
