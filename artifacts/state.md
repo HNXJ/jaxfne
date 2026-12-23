@@ -9,15 +9,16 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
-- **0.5.19, in integration (`2026-12-22`, `_temp_integration_0519` off `dev@e876dbdc`; HN tasked the lanes, `posture: maintenance_only` preserved):**
+- **0.5.19, on `dev` at `2ddfc372` (`2026-12-23`, not released; HN tasked the lanes, `posture: maintenance_only` preserved):**
   - **Fractal kernel (`jaxfne/experimental_hpc/fractal_jdna.py`, `artifacts/etudes/jdna/fractal/`):** held out on seeds not used before, criteria 2 to 6 and 8 of `SPEC.md` are met; 1.07e9 synapses (5.26e8 plastic, one byte each) peak at 1.43 GB under a 7.87 GB limit without a lost spike. Not a public export.
   - **Modes of a self-similar E-I circuit (`EI_MODES.md`, `timescales/`):** closed forms per tree level, with an estimator validated on simulated trees. The limits P1 hold for slow networks only.
   - **Replication lanes, unscored:** `potjans2014` rates against network scale (finite size explains most of the L2/3E and L5E excess; seed 22 at scale 0.3 not run); `vogels2011` E rate above `rho0` is the covariance term of the rule; `izhikevich2003/LEDGER.md` written.
   - **Field spectral page and `cross_to_self_power_ratio`:** a weak layer beside a strong one keeps its ratio in float32.
   - **Non-writer reviews:** each lane ACCEPT or ACCEPT WITH MINORS, minors fixed (field-spectral lane `4536e1cf`).
-  - **Regime study (`artifacts/etudes/jdna/fractal/regime/`, `9e086510`, non-writer ACCEPT after two REVISE):** which way activity grows along the tree. The variance criteria R1, R3 and R4 pass in both designs, R2 fails in both; the response of every level to a stimulus follows the theory within 6.1 %, which uses the measured mean rates of the scored runs.
+  - **Regime study (`artifacts/etudes/jdna/fractal/regime/`, `9e086510`, non-writer ACCEPT after two REVISE):** which way activity grows along the tree. The variance criteria R1, R3 and R4 pass in both designs, R2 fails in both; in the networks that stayed in the low state, the response of all 28 levels to a stimulus follows the theory within 6.1 %, which uses the measured mean rates of the scored runs.
   - **Regions (`FractalGenome.region_levels`, `25a55560`, reviewed in another session):** a region that grows keeps its internal synapses, weights and delays.
-  - **Broad gate at `f771e548`:** 4 failed (repository rules, fixed since), 10263 passed, 54 skipped. On vmac 11 numeric tests fail besides at the same commit; they pass on vlix (open).
+  - **Broad gate at `2ddfc372` (vlix, jax 0.10.2):** 10276 passed, 54 skipped, 0 failed, every paper lane PASS. Non-writer review of the integration commit: ACCEPT WITH MINORS, fixed.
+  - **Eleven numeric tests that failed on vmac:** its jax 0.12.1 is outside the declared `jax<0.12`. On vlix all eleven pass with jax 0.10.2 and 0.11.2, ten fail with 0.12.1; see `task-0519-jax012`.
 
 - **0.5.18, published: links that survive growth, and input checks on the AdEx and field paths (`2026-12-22`, `_temp_integration_0518` off `dev@f1b2e7d7`; `posture: maintenance_only` preserved; `temp/release-v0518@ad260d72` untouched):**
   - **`connection_streams="endpoints"` (`jaxfne/jdna/genome.py`, `jaxfne/connectivity.py`):** a genome that declares it keys every connection's random stream by its endpoints, its mechanism and its list, so an appended area leaves the links already there as they were. Undeclared genomes keep every hash, phenotype and edge: 70 digests and 2,735,180 edges equal `dev@f1b2e7d7` at `dddc1491`. Held out (`g20-hierarchy-v2` and two linked canonical columns, four routes, construct seeds 301 to 305, at `967245b3`): 40 of 40 cases pass; those seeds are used up.
