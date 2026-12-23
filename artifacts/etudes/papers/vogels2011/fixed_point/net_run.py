@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
+import subprocess
 import sys
 import time
 from collections import deque
@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
+import jax  # noqa: E402
 import numpy as np  # noqa: E402
 
 import jaxfne as J  # noqa: E402
@@ -130,8 +131,9 @@ def main(argv=None):
     meta = vars(a) | {"kie": kie, "n_steps": n_steps, "dt_ms": a.dt, "e_rate_per_s_hz": e_rate,
                       "i_rate_per_s_hz": i_rate, "w_ie_mean_per_seg": w_mean, "w_ie_frac_zero_per_seg": w_zero,
                       "n_plastic": int(mask.sum()), "wall_s": time.perf_counter() - t0,
-                      "backend": __import__("jax").default_backend(),
-                      "git_sha": os.popen("git -C %s rev-parse HEAD" % Path(__file__).parent).read().strip()}
+                      "backend": jax.default_backend(),
+                      "git_sha": subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "HEAD"],
+                                                capture_output=True, text=True).stdout.strip()}
     (out / "run.json").write_text(json.dumps(meta, indent=1))
     print("done", out)
     return 0

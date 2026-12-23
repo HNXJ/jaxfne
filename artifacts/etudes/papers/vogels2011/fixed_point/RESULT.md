@@ -59,10 +59,12 @@ The usual mean over cells is higher, because cells with fewer inhibitory inputs 
 | F2000 | 3.211 | 3 | 0.197 | 0.002 | 0.012 | 0.000 |
 
 B1000 leaves -0.050 Hz: its volleys push up to 2 % of the weights to the floor for a time, where the account does not hold. The zeros check the code of the rule, the recording and the analysis
-against each other. They are not evidence for a cause; that rests on the difference between connected and unconnected pairs.
+against each other. The account is an identity, and `weighting` is defined by subtraction, so only a rest other than zero would carry information. The zeros are not evidence
+for a cause; that rests on the difference between connected and unconnected pairs.
 
-The shared-input term follows the shared fraction `K_I / N_I` (0.4, 0.2, 0.1, 0.02): `unconn = -1.56 Hz x fraction` fits all eight runs with `K_I` 40 within 0.025 Hz. The E inputs are shared
-in the same proportion in these runs, so the two sources are not separated.
+The shared-input term follows the shared fraction `K_I / N_I` (0.4, 0.2, 0.1, 0.02): `unconn = -1.56 Hz x fraction` fits all eight runs with `K_I` 40 within 0.025 Hz. The slope is fitted to
+those same runs, which have four distinct fractions. Outside them it fails: F2000 (`K_I` 80, fraction 0.2) has -0.37 against -0.31 Hz, so `K_I` matters too. The E inputs are shared
+in the same proportion in the eight runs, so the two sources are not separated.
 
 ## 3. Explanations
 
@@ -93,7 +95,8 @@ What the runs do show, after the fact: the shared-input term went from -0.15 to 
 a ratio of 0.59 (95 % interval 0.58 to 0.61 from blocks of 5 s within one run each) for a weight ratio of 0.46, so weaker than proportional. Against A1000, which has the same shared fraction as F2000 but another size and seed, the ratio is
 0.63 (0.62 to 0.65). This reading takes c-u to be the synapse alone, that is, connected and unconnected pairs to share the same background covariance. A pair of runs at one shared fraction with new seeds, predicted for c-u, would test it.
 
-The errors come from 5 s blocks of a single run (`pair_blocks.py`): they contain no variation between wirings or seeds.
+The errors come from 5 s blocks of a single run (`pair_blocks.py`): they contain no variation between wirings or seeds. The blocks are also centred one by one, which gives c-u 0.934 for E2000
+against 0.950 over the whole window; the quoted errors do not include that difference.
 
 ## 5. What stays unknown
 

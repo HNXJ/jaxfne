@@ -83,7 +83,6 @@ def main(run_dir, out_json, seed=20):
         conn[gi[p_], ge[q_]] = True
 
     def decompose(sel):
-        rate = n_pre[:, None] * mean_a_post[None, :] + n_post[None, :] * mean_a_pre[:, None]
         cov1 = term1 - n_pre[:, None] * mean_a_post[None, :]
         cov2 = term2 - n_post[None, :] * mean_a_pre[:, None]
         cov = (cov1 + cov2) / T
