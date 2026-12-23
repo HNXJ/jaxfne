@@ -85,7 +85,7 @@ would have to be 0.0 to 0.5 instead of 0.80, while that of an inhibitory cell st
 
 One error of the theory is known: `f0` was measured with Poisson recurrent input, whose noise the network equations add again. Without that part `f0` is
 0.55 to 0.57 (E) and 0.31 to 0.40 (inhibitory). This is not the explanation, because it lowers the inhibitory noise as well, which was right before. What
-lowers the noise of the E cells alone is **open**. All of this was read off the scored runs and needs new seeds.
+lowers the noise of the E cells alone is **open** (a test on single cells: The noise of a cell in its network, below). All of this was read off the scored runs and needs new seeds.
 
 ## What the pilots showed (seed 1, not evidence)
 
@@ -98,7 +98,7 @@ lowers the noise of the E cells alone is **open**. All of this was read off the 
 
 ## Second question: how much does each level amplify a stimulus?
 
-Status: criteria S1 to S6 and T fixed 2026-12-22, before any stimulated run on seeds 7 to 9.
+Status: criteria S1 to S6 and T fixed 2026-12-22, before any stimulated run on seeds 7 to 9. Scored once, the same day: all hold in both designs (see Result of the stimulus).
 
 The same theory says that a weak input whose pattern lives on level `l` alone comes back multiplied by `chi_l = (1 + D) / det_l`
 (`ladder.amplification`), so that the relative E response is `gain * slope * chi_l`, and `response_l^2 / F_l` is the same for every level.
@@ -154,12 +154,58 @@ run fails every criterion of its design.
 S1 to S4 and S6 in both designs support "single cells in the network and the genome predict the response of every level". An earlier version of the
 stimulus, one driven module at +1 %, was dropped: one module excites all levels at once, and design A at 0.5 `r*` left the low state after about 20 s.
 
+### Result of the stimulus
+
+Relative E response to 0.4 % more excitation on one level, seed means, level 0 first (`data/response_A.json`, `data/response_B.json`):
+
+| network | measured | predicted, slopes in the network | predicted, unconnected cells |
+|---|---|---|---|
+| A, `r*` | .079 .080 .080 .081 .082 .080 | .078 .080 .081 .081 .081 .082 | .068 .070 .071 .071 .072 .072 |
+| A, 2 `r*` | .233 .066 .044 .038 .034 .031 | .245 .063 .043 .037 .033 .031 | .159 .056 .040 .035 .032 .030 |
+| B, 0.5 `r*` | .069 .100 .140 .208 | .067 .094 .133 .212 | .057 .077 .101 .141 |
+| B, 0.5 `r*`, shuffled | .078 .075 .075 .231 | .075 .075 .075 .225 | .063 .063 .063 .147 |
+| B, `r*` | .076 .074 .077 .075 | .075 .076 .077 .078 | .065 .066 .067 .068 |
+| B, 2 `r*` | .112 .055 .040 .031 | .109 .054 .040 .032 | .088 .049 .037 .031 |
+
+| criterion | design A | design B |
+|---|---|---|
+| S1: top over bottom at 0.5 `r*`; 2 `r*`; seed mean at `r*` | not run to the end; 0.13 to 0.14; 1.01: pass | 2.99 to 3.05; 0.28 to 0.28; 0.98: pass |
+| S2: largest factor (limit 1.12); median (limit 1.05) | 1.054; 1.017: pass | 1.060; 1.025: pass |
+| S3: spread of the lower levels, shuffled (limit 1.25) | not run to the end | 1.04: pass |
+| S4: error of the theory; with unconnected cells; equal levels (root mean square of ln) | 0.025; 0.158; 0.486: pass | 0.030; 0.227; 0.396: pass |
+| S5: standard deviation of `ln(response^2 / F)`; of `ln F` | 0.077; 1.014: pass | 0.108; 0.932: pass |
+| S6: largest difference, inhibitory over E (limit 0.03) | 0.018: pass | 0.008: pass |
+| T: left the low state | 3 of 3 at 0.5 `r*`, 3 of 3 shuffled: as predicted | 0 of 12: as predicted |
+
+With two numbers per genome, measured on single cells of seed 1, the theory gives the response of all 28 levels within 6.1 %. The two networks of design A at 0.5 `r*` left the
+low state in pair 1, 3 and 2 (seeds 7, 8, 9), the first pair in which all modules got more drive at once; they give no response by level, so design B alone tests the case below `r*`.
+
+S5 says that the count variance of a level goes with the square of its response. The couplings thus account for the dependence on the level in both questions; what the first one
+missed, a factor of about 0.78 common to the well-conditioned levels, has to come from the noise.
+
+Two runs (design B, 2 `r*`, seeds 7 and 8) were cut off by a time limit after 30 of their 40 pairs. They left the mean rates printed on the way and no response, and were started again with the
+same seed and command.
+
+**The noise of a cell in its network.** `private_noise.py` measures it from the counts of single cells (seed 1, 40 s; `data/private_noise.json`). The prediction written into the script before the
+first run, `f_E` at most 0.55 and `f_I` between 0.58 and 0.78, **fails for both cell types**:
+
+| network | `f_E` | `f_I` |
+|---|---|---|
+| A: `r*`; 2 `r*` | .62; .62 | .44; .42 |
+| B: 0.5 `r*`; `r*` | .65; .62 | .41; .40 |
+| unconnected cells, A; B | .80; .80 | .66; .63 |
+| the same without recurrent spikes | .55 to .57 | .31 to .40 |
+| asked for by the count variances | .00 to .50 | .61 to .77 |
+
+A cell in the network is less noisy than an unconnected one, for both types, about as expected once the recurrent spikes are no longer counted twice. The count variances ask for the
+opposite in the inhibitory cells. The strength of the sources thus does not explain the E variance that the theory gives in excess. A linear theory with independent sources misses something else; what, is **open**.
+
 ## Files
 
 `transfer.py` rates of unconnected cells; `design.py` genomes from them; `trim.py` drive correction; `slopes.py` precise slopes and `f0`;
 `network_run.py` one run; `ladder.py` measured and predicted `F_l` and `chi_l` (`test_ladder.py`); `evaluate.py` the criteria R1 to R4;
 `level_response.py`, `insitu_slope.py`, `evaluate_response.py` the stimulated runs, the slopes in the network and the criteria S1 to S6;
-`replay_cells.py`, `self_connections.py` why the slopes differ; `sources.py` the noise that the theory needs;
+`replay_cells.py`, `self_connections.py` why the slopes differ; `sources.py` the noise that the theory needs, `private_noise.py` the noise that a cell has;
 `meanfield.py`, `modes_delay.py` fixed points and modes. `genomes/A`, `genomes/B`: the eight genomes as run (drives trimmed); `data/`: the transfer table, the
 designs (before the trim), the single-cell slopes, the slopes in the network, the scores and the replays.
 

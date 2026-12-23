@@ -1,4 +1,7 @@
 """Checks of ladder.py on counts and couplings whose answer is known."""
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -6,6 +9,7 @@ import evaluate_response
 import insitu_slope
 import ladder
 import level_response
+import private_noise
 import sources
 
 DESIGN = {"args": {"b": 3, "d": 2, "a0": 0.1, "al": 0.9, "rho": 0.6, "re": 4.0, "ri": 8.0, "gi_e": 9.0, "gi_i": 9.0},
@@ -173,3 +177,41 @@ def test_the_two_source_theory_agrees_with_the_ladder_and_with_simulated_counts(
         S, rates = sources.moments([tmp_path / "x_s1.npz"], 3, 2, 2.0)
         np.testing.assert_allclose(S, np.tile([*F, corr], (3, 1)), atol=0.03)
         np.testing.assert_allclose(rates, [8.0 / 800 / 2e-3, 6.0 / 200 / 2e-3], rtol=0.01)
+
+
+def test_private_noise_gives_back_the_sources_of_a_linear_network():
+    """Cells written out: random wiring with the genome's weight spread, a source of known size in every cell, and a fluctuation common to all."""
+    rng = np.random.default_rng(5)
+    N, r, f = (400, 200), np.array([4.0, 8.0]), (0.6, 0.4)
+    slope = {"EE": 1.5, "EI": -3.0, "IE": 1.2, "II": -3.5}
+    edge = {"E": slice(0, N[0]), "I": slice(N[0], sum(N))}
+    W = np.zeros((sum(N), sum(N)))
+    for name, s in slope.items():  # name: target, source
+        post, pre = edge[name[0]], edge[name[1]]
+        for i in range(post.start, post.stop):
+            j = pre.start + rng.integers(0, pre.stop - pre.start, 40)
+            np.add.at(W[i], j, s * (1 + rng.uniform(-0.5, 0.5, 40)) / 40)
+    rate = np.repeat(r, N)
+    W = W * rate[:, None] / rate  # relative changes to counts
+    mean = rate * 0.5
+    M = np.linalg.inv(np.eye(sum(N)) - W)
+    noise = rng.standard_normal((1500, sum(N))) * np.sqrt(np.repeat(f, N) * mean) + 0.2 * rng.standard_normal((1500, 1)) * mean
+    x = mean + noise @ M.T
+    priv, _, raw = private_noise.private_fano([np.stack([x[:, edge[q]]] * 2, 1) for q in "EI"])
+    cells = {"E": {"inhibition": slope["EI"], "recurrent": slope["EE"]}, "I": {"inhibition": slope["II"], "recurrent": slope["IE"]}}
+    row = {"k_IE": 40, "k_EE": [40], "k_II": 40, "k_EI_from_E": [40], "recurrent_share_E": 1.0, "recurrent_share_I": 1.0}
+    got = private_noise.source(priv, private_noise.gains(cells, row, (1.0, 1.0), r))
+    np.testing.assert_allclose(got, f, rtol=0.03)
+    assert priv[0] > 1.1 * f[0] and raw[0] > priv[0] and priv[1] > 1.1 * f[1]  # neither step is idle
+
+
+def test_the_stored_sources_follow_from_the_stored_counts():
+    here = Path(__file__).parent / "data"
+    for d, rows in json.loads((here / "private_noise.json").read_text()).items():
+        design, cells = (json.loads((here / f"{x}_{d}.json").read_text()) for x in ("design", "cells"))
+        for v in rows:
+            row = next(q for q in design["rows"] if q["ratio_over_r_star"] == float(v["genome"].split("_")[1][1:]))
+            k = json.loads((here / f"in_network_{d}" / f"{v['genome']}.json").read_text())["ratio"]
+            P = private_noise.gains(cells, row, k, v["rates_hz"])
+            np.testing.assert_allclose([P[x] for x in ("EI", "EE", "II", "IE")], [v["P"][x] for x in ("EI", "EE", "II", "IE")], rtol=1e-9)
+            np.testing.assert_allclose(private_noise.source(v["F_private"], P), [v["f_E"], v["f_I"]], rtol=1e-9)
