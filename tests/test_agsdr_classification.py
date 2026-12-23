@@ -36,6 +36,8 @@ class TestClassificationRegistry:
         assert isinstance(AGSDR_SURFACE_CLASSIFICATION, dict)
         expected = {
             "agsdr": "CANONICAL",
+            "agsdr_optax_transform": "CANONICAL",
+            "AGSDRStatsState": "CANONICAL",
             "AGSDROptimizerSpec": "CANONICAL",
             "OptimizerSpec": "CANONICAL",
             "_resolve_optimizer": "CANONICAL",
@@ -60,6 +62,8 @@ class TestClassificationRegistry:
 
         namespaces = {
             "agsdr": jtfne,
+            "agsdr_optax_transform": jopt,
+            "AGSDRStatsState": jopt,
             "AGSDROptimizerSpec": jopt,
             "OptimizerSpec": jopt,
             "_resolve_optimizer": jopt,
@@ -124,11 +128,12 @@ class TestCanonicalDispatch:
             transform.update(None, transform.init(1.0))
 
     def test_raw_transform_object_not_dispatchable_by_string(self):
-        """A raw GradientTransformation is not Model.tune's AGSDR path."""
+        """A raw GradientTransformation resolves to optax_custom, not Model.tune's blackbox AGSDR path."""
         pytest.importorskip("optax")
         transform = agsdr_transform()
         resolved = _resolve_optimizer(transform)
-        assert resolved.optimizer == "unknown"
+        assert resolved.optimizer == "optax_custom"
+        assert resolved.optimizer != "AGSDR"
 
 
 class TestCompatMisnomerLocks:
@@ -183,13 +188,6 @@ class TestDocsClassification:
         text = (REPO_ROOT / "docs/reference/api/core/sharding.md").read_text(encoding="utf-8")
         assert "_run_agsdr_optimization_loop" in text
 
-    def test_tutorial_11_labels_tutorial_variant(self):
-        text = (REPO_ROOT / "docs/archive/tutorials/readouts/11_multi_laminar_cortical_agsdr.md").read_text(
-            encoding="utf-8"
-        )
-        assert "TUTORIAL variant" in text
-        assert "not the canonical AGSDR" in text
-
     def test_source_uses_canonical_acronym_only(self):
         """No hyphenated 'Genetic-Stochastic' variant survives in jaxfne/."""
         hits = []
@@ -198,3 +196,267 @@ class TestDocsClassification:
             if "Genetic-Stochastic" in text:
                 hits.append(str(py_path))
         assert hits == [], f"Found non-canonical acronym variant in: {hits}"
+
+
+class TestOptaxAndCanonicalAGSDROptaxV0518:
+    """Native optax.GradientTransformation dispatch & Optax-compliant agsdr_optax_transform."""
+
+    def test_resolve_optimizer_accepts_adamw_and_raw_optax_transform(self):
+        optax = pytest.importorskip("optax")
+        from jaxfne.optim import optax_adamw
+        from jaxfne.optim.core import _resolve_optax_tx
+
+        sp_aw = _resolve_optimizer("OPTAX_ADAMW")
+        assert sp_aw.optimizer == "optax_adamw"
+        assert sp_aw.is_differentiable_path()
+
+        sp_aw2 = optax_adamw(learning_rate=2e-3, weight_decay=5e-4, differentiability_status="differentiable")
+        assert sp_aw2.gradient_path_safe()
+        tx_aw2 = _resolve_optax_tx(sp_aw2)
+        assert hasattr(tx_aw2, "init") and hasattr(tx_aw2, "update")
+
+        chain_tx = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(1e-2, weight_decay=1e-4))
+        sp_custom = _resolve_optimizer(chain_tx)
+        assert sp_custom.optimizer == "optax_custom"
+        assert sp_custom.differentiability_status == "not_checked"
+        assert sp_custom.surrogate_status == "not_applicable"
+        assert sp_custom.to_dict()["metadata"]["optax_transform"] == type(chain_tx).__name__
+        assert _resolve_optax_tx(sp_custom) is chain_tx
+
+        with pytest.raises(ValueError) as exc_info:
+            _resolve_optimizer("SDR")
+        assert "'SDR'" not in str(exc_info.value).split("expected one of", 1)[1]
+
+    def test_agsdr_optax_transform_alpha1_identity_and_adaptive_kr(self):
+        optax = pytest.importorskip("optax")
+        import jax
+        from jaxfne.optim import agsdr_optax_transform
+
+        p = jnp.array([1.0, -2.0, 0.5], dtype=jnp.float32)
+        g = jnp.array([0.2, -0.3, 0.4], dtype=jnp.float32)
+        r = jnp.array([-5.0, 5.0, -5.0], dtype=jnp.float32)
+
+        for base in (optax.sgd(0.05, momentum=0.9), optax.adamw(1e-2, weight_decay=1e-3)):
+            ag = agsdr_optax_transform(base, mode="supervised")
+            u_ref, _ = base.update(g, base.init(p), p)
+            u_ag, _ = ag.update(g, ag.init(p), p, aux_updates=r)
+            assert jnp.array_equal(u_ref, u_ag)
+
+        tx = agsdr_optax_transform(optax.adamw(0.05), mode="AGSDR-H", adaptive_kr=True, eps_budget=0.5, k_min=1, k_max=6)
+        st0 = tx.init(p)
+
+        def _step(carry, _):
+            w, st = carry
+            u, st_n = tx.update(0.1 * w, st, w, aux_updates=0.1 * w)
+            return (optax.apply_updates(w, u), st_n), None
+
+        (_, st_f), _ = jax.lax.scan(_step, (p, st0), jnp.arange(10))
+        assert 1 <= int(st_f.aux_evals) < 10
+
+
+def test_r01_optax_adamw_and_chain_pass_params_with_weight_decay() -> None:
+    import jax.numpy as jnp
+    import optax
+    from jaxfne.optim.core import _run_optax_clipped_loop
+
+    def loss_fn(th):
+        return jnp.sum((th - 2.0) ** 2)
+
+    tx_wd = optax.chain(optax.clip_by_global_norm(10.0), optax.adamw(learning_rate=0.05, weight_decay=0.5))
+    tx_no_wd = optax.chain(optax.clip_by_global_norm(10.0), optax.adamw(learning_rate=0.05, weight_decay=0.0))
+    th_wd, _, _, fb_wd = _run_optax_clipped_loop(
+        loss_fn=loss_fn, init_theta=jnp.asarray([0.5, 0.5], dtype=jnp.float32), lo=0.0, hi=5.0, tx=tx_wd, n_steps=20, scalar=False
+    )
+    th_no, _, _, fb_no = _run_optax_clipped_loop(
+        loss_fn=loss_fn, init_theta=jnp.asarray([0.5, 0.5], dtype=jnp.float32), lo=0.0, hi=5.0, tx=tx_no_wd, n_steps=20, scalar=False
+    )
+    assert fb_wd == 0 and fb_no == 0
+    # Weight decay pulls parameters closer to zero than zero-WD AdamW
+    assert float(th_wd[0]) < float(th_no[0])
+
+
+def test_r04_agsdr_transform_refused_on_model_tune_path() -> None:
+    import optax
+    import pytest
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+    from jaxfne.optim.core import _resolve_optimizer
+
+    tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-H")
+    with pytest.raises(ValueError, match="aux_updates"):
+        _resolve_optimizer(tx)
+
+    # mode='supervised' is allowed
+    tx_sup = agsdr_optax_transform(optax.adam(1e-2), mode="supervised")
+    spec = _resolve_optimizer(tx_sup)
+    assert spec.optimizer == "optax_custom"
+
+
+def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> None:
+    """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
+    import math
+
+    import optax
+    import pytest
+    import jaxfne
+    from jaxfne.optim import OptimizerSpec
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    tx = agsdr_optax_transform(optax.adam(0.05), mode="supervised")
+    # Control: without surrogate_status the spec is refused.
+    with pytest.raises(TypeError, match="surrogate_status"):
+        OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="differentiable",
+            optax_transform=tx,
+        )
+    spec = OptimizerSpec(
+        optimizer="optax_custom",
+        optimizer_class="differentiable",
+        differentiability_status="differentiable",
+        surrogate_status="not_applicable",
+        optax_transform=tx,
+    )
+
+    cfg = (
+        jaxfne.configuration()
+        .network(n=20, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="izhikevich", preset="cortical_eig")
+        .field(domain="laminar_column", conductivity="proxy", boundary="mean_zero_neumann")
+        .probe(name="probe", modes=["spikes", "V_m"])
+    )
+    model = jaxfne.construct(cfg)
+    sim = jaxfne.simulation(duration_ms=20.0, dt_ms=0.1, seed=0)
+    baseline = model.simulate(sim)
+    target = float(abs(baseline.field.source_proxy).mean()) * 2.0
+    objective = jaxfne.objective().loss("hit_target", metric="source_proxy_abs_mean", target=target)
+    res = model.tune(objectives=objective, optimizer=spec, simulation=sim, steps=10)
+    assert res.summary["tuning_status"] == "differentiable_source_scale_loop_v0.1"
+    assert math.isfinite(res.best_score)
+    assert res.history[-1]["loss"] < res.history[0]["loss"]
+
+
+def test_agsdr_update_without_aux_updates_is_the_inner_update_in_every_mode() -> None:
+    import numpy as np
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    params = jnp.asarray([1.0, -0.5], dtype=jnp.float32)
+    grad = jnp.asarray([0.3, 0.1], dtype=jnp.float32)
+    inner = optax.adam(0.05)
+    expected, _ = inner.update(grad, inner.init(params), params)
+    for mode in ("supervised", "AGSDR-H", "static_gsdr"):
+        tx = agsdr_optax_transform(optax.adam(0.05), mode=mode)
+        got, _ = tx.update(grad, tx.init(params), params)
+        np.testing.assert_array_equal(np.asarray(got), np.asarray(expected))
+
+
+def test_r07_agsdr_x64_lax_scan_preserves_float64_leaf_dtypes() -> None:
+    import jax
+    import jax.numpy as jnp
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    with jax.enable_x64():
+        tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-H")
+        p0 = jnp.asarray([1.0, -0.5], dtype=jnp.float64)
+        st0 = tx.init(p0)
+        assert st0.cached_alpha.dtype == jnp.float64
+        assert st0.v_s.dtype == jnp.float64
+
+        def _body(carry, i):
+            p, st = carry
+            gs = jnp.asarray([0.1 * i, -0.2], dtype=jnp.float64)
+            gr = jnp.asarray([0.05, -0.1 * i], dtype=jnp.float64)
+            upd, st_n = tx.update(gs, st, p, aux_updates=gr)
+            return (optax.apply_updates(p, upd), st_n), st_n.cached_alpha
+
+        (pf, stf), alphas = jax.lax.scan(_body, (p0, st0), jnp.arange(1, 6, dtype=jnp.float64))
+        assert pf.dtype == jnp.float64
+        assert stf.cached_alpha.dtype == jnp.float64
+        assert alphas.dtype == jnp.float64
+
+
+def test_r09_k_alpha_debias_converges_on_constant_variance_stream() -> None:
+    import jax
+    import jax.numpy as jnp
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-B", ema_decay=0.9, k_alpha=3)
+    p = jnp.zeros((4,), dtype=jnp.float32)
+    st = tx.init(p)
+    key = jax.random.PRNGKey(0)
+    for _ in range(300):
+        key, k1, k2 = jax.random.split(key, 3)
+        gs = jax.random.normal(k1, (4,), dtype=jnp.float32)
+        gr = jax.random.normal(k2, (4,), dtype=jnp.float32)
+        _, st = tx.update(gs, st, p, aux_updates=gr)
+    # 99 EMA updates at d=0.9 -> ema_step == 99, v_s near E[||gs - mu||^2] ~ 4.0 (not biased down)
+    assert int(st.ema_step) == 99
+    assert 2.5 < float(st.v_s) < 6.5
+
+
+def test_r16_optax_adamw_config_and_duck_type_status() -> None:
+    import optax
+    from jaxfne._config import Configuration
+    from jaxfne.optim.core import _resolve_optimizer
+
+    cfg = Configuration().optimizer(optimizer_family="optax_adamw")
+    assert cfg is not None
+    spec = _resolve_optimizer(optax.adam(1e-3))
+    assert spec.differentiability_status == "not_checked"
+    assert spec.surrogate_status == "not_applicable"
+
+
+def test_agsdr_alpha_one_mixing_equals_inner_optimizer_exactly() -> None:
+    """With alpha_t == 1 the mixed gradient is the plain one, whatever aux_updates say."""
+    import numpy as np
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    params = jnp.asarray([1.0, -0.5, 0.25], dtype=jnp.float32)
+    grads = [jnp.asarray(v, dtype=jnp.float32) for v in ([0.3, 0.1, -0.2], [0.1, -0.4, 0.5], [-0.2, 0.2, 0.1])]
+    auxes = [jnp.asarray(v, dtype=jnp.float32) for v in ([9.0, -9.0, 9.0], [-7.0, 3.0, 1.0], [5.0, 5.0, -5.0])]
+    inner = optax.adam(0.05)
+    tx = agsdr_optax_transform(optax.adam(0.05), mode="static_gsdr", static_alpha=1.0)
+    st_ref, st_tx = inner.init(params), tx.init(params)
+    for g, r in zip(grads, auxes):
+        u_ref, st_ref = inner.update(g, st_ref, params)
+        u_tx, st_tx = tx.update(g, st_tx, params, aux_updates=r)
+        assert float(st_tx.cached_alpha) == 1.0
+        np.testing.assert_array_equal(np.asarray(u_tx), np.asarray(u_ref))
+
+
+def test_agsdr_v_mixing_follows_documented_alpha_formula() -> None:
+    """AGSDR-V: alpha = clip((v_r - c)/(v_s + v_r - 2c)) with c = 0, EMA-debiased variances, by hand."""
+    import numpy as np
+    import optax
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+
+    s0, s1 = np.array([1.0, 0.0, 0.0]), np.array([1.0, 1.0, 0.0])
+    r0, r1 = np.array([0.0, 0.0, 1.0]), np.array([0.0, 0.0, 3.0])
+    # Step 0 has no variance yet: fallback alpha = 1 (v_s <= v_r). At step 1 the EMA is debiased
+    # by (1 - decay), so v_s = |s1 - s0|^2 = 1 and v_r = |r1 - r0|^2 = 4 exactly; c = 0 by definition.
+    v_s, v_r = float(np.sum((s1 - s0) ** 2)), float(np.sum((r1 - r0) ** 2))
+    alpha1 = v_r / (v_s + v_r)
+    assert alpha1 == pytest.approx(0.8)
+    expected_step0 = -s0
+    expected_step1 = -(alpha1 * s1 + (1.0 - alpha1) * r1)
+
+    tx = agsdr_optax_transform(optax.sgd(1.0), mode="AGSDR-V", ema_decay=0.9)
+    params = jnp.zeros(3, dtype=jnp.float32)
+    st = tx.init(params)
+
+    def f32(a):
+        return jnp.asarray(a, dtype=jnp.float32)
+
+    u0, st = tx.update(f32(s0), st, params, aux_updates=f32(r0))
+    np.testing.assert_allclose(np.asarray(u0), expected_step0, rtol=1e-6, atol=1e-7)
+    assert float(st.cached_alpha) == 1.0
+    u1, st = tx.update(f32(s1), st, params, aux_updates=f32(r1))
+    # The debiased EMA variances themselves (without the debias they would be (1 - 0.9) times these).
+    assert float(st.v_s) == pytest.approx(v_s, rel=1e-5)
+    assert float(st.v_r) == pytest.approx(v_r, rel=1e-5)
+    assert float(st.cached_alpha) == pytest.approx(alpha1, rel=1e-5)
+    np.testing.assert_allclose(np.asarray(u1), expected_step1, rtol=1e-5, atol=1e-6)

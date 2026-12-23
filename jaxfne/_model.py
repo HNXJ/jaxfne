@@ -312,7 +312,7 @@ class TuneResult:
         yield self.summary
 
 
-_JAXFNE_VERSION = "0.5.17"
+_JAXFNE_VERSION = "0.5.18"
 _RECEIPT_SCHEMA_VERSION = "run_receipt_v0.0.21"
 _MANIFEST_SCHEMA_VERSION = "manifest.v0.0.21"
 
@@ -535,7 +535,7 @@ def _restored_delay_steps(archive) -> "jnp.ndarray":
     return jnp.zeros(archive["edge_pre"].shape[0], dtype=jnp.int32)
 
 
-def _adex_refused(reason: str):
+def _adex_refused(reason: str, *, jansen_rit_reason: "str | None" = None):
     """Wrap a Model method so an adex model refuses it by name before the method runs.
 
     ``reason`` says what the method reads that the adex route does not have. The wrapper keeps
@@ -545,6 +545,10 @@ def _adex_refused(reason: str):
     def wrap(fn):
         @functools.wraps(fn)
         def refused(self, *args, **kwargs):
+            if jansen_rit_reason is not None and self.static.get("jansen_rit") is not None:
+                raise NotImplementedError(
+                    f"Model.{fn.__name__}() is not realized for emitter family 'jansen_rit': {jansen_rit_reason}"
+                )
             family = (
                 "adex"
                 if self.static.get("adex") is not None
@@ -1155,19 +1159,24 @@ class Model:
     _evaluate_group_rate_targets = _evaluate_group_rate_targets_impl
     tune = _adex_refused(
         "tune() sets Izhikevich scalar parameters (source_scale, drive_gain, synaptic_gain, gAMPA), "
-        "and this route has none"
+        "and this route has none",
+        jansen_rit_reason="tune() sets Izhikevich scalar parameters, and the Jansen-Rit columns have none",
     )(_tune_impl)
     _tune_multiparameter = _tune_multiparameter_impl
     with_emitter_parameters = _with_emitter_parameters_method_impl
     with_hdp_initial_state = _adex_refused(
-        "the adex Model.simulate() route does not realize with_hdp_initial_state / hdp_initial_*"
+        "the adex Model.simulate() route does not realize with_hdp_initial_state / hdp_initial_*",
+        jansen_rit_reason="the route has no HDP state, so the initial state would never be applied",
     )(_with_hdp_initial_state_impl)
     with_recurrent_coupling = _adex_refused(
-        "the route does not read static['recurrent_coupling'], so the coupling would never be applied"
+        "the route does not read static['recurrent_coupling'], so the coupling would never be applied",
+        jansen_rit_reason="columns are independent and the route reads no recurrent coupling, so it would never be applied",
     )(_with_recurrent_coupling_impl)
     manifest = _adex_refused(
         "it reads params['edge_list'] and the recurrent backend, which this route does not have; "
-        "Signals.metadata records the run"
+        "Signals.metadata records the run",
+        jansen_rit_reason="it reads params['edge_list'] and the recurrent backend, which this route does not have; "
+        "Signals.metadata records the run",
     )(_manifest_impl)
 
 

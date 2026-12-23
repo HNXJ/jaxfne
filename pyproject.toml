@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jaxfne"
-version = "0.5.17"
+version = "0.5.18"
 description = "Biophysical source-field modeling: neural activity and biophysical state with plasticity, geometry, and population- and field-scale dynamics."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -61,10 +61,10 @@ viz = ["matplotlib>=3.10.9,<3.12", "scipy==1.17.1; python_version < '3.15'", "sc
 io = ["pyyaml", "zarr", "h5py"]
 # jnwb needs Python >= 3.12; on 3.11 the extra installs only pynwb, so
 # pynwb_compat.write_nwb works and jaxfne.jnwb_view returns numpy views.
-# Released floor >=0.2.19 provides jnwb.jaxfne.write_simulation_view_nwb;
-# 6-channel AdEx2Comp/q persistence (XFER-08) and JnwbTrials batch/source_contract
-# extensions (XFER-11) require jnwb>=0.2.20 (available on PyPI; floor bump is a release decision).
-jnwb = ["jnwb>=0.2.19; python_version >= '3.12'", "pynwb>=3.1"]
+# The floor tracks the latest jnwb on PyPI (HN 2026-12-20: "jnwb >= latest"); it covers
+# jnwb.jaxfne.write_simulation_view_nwb, 6-channel AdEx2Comp/q persistence (XFER-08) and
+# JnwbTrials batch/source_contract extensions (XFER-11).
+jnwb = ["jnwb>=0.3.4; python_version >= '3.12'", "pynwb>=3.1"]
 # The frozen publication figures are renderer-versioned receipts: matplotlib 3.11
 # changes bbox_inches="tight" text extents, shifting rendered dimensions by 1-8 px
 # and failing scripts/publication_figures/equivalence_gate.py. The dev extra runs
@@ -216,6 +216,16 @@ exclude = [
 [tool.hatch.build.targets.wheel.force-include]
 "jaxfne/configs" = "jaxfne/configs"
 "jaxfne/jdna/genomes" = "jaxfne/jdna/genomes"
+"artifacts/control/skills/jaxfne-core" = "jaxfne/_skills/jaxfne-core"
+"artifacts/control/skills/jaxfne-workflow" = "jaxfne/_skills/jaxfne-workflow"
+"artifacts/control/skills/jaxfne-model" = "jaxfne/_skills/jaxfne-model"
+"artifacts/control/skills/jaxfne-network" = "jaxfne/_skills/jaxfne-network"
+"artifacts/control/skills/jaxfne-state" = "jaxfne/_skills/jaxfne-state"
+"artifacts/control/skills/jaxfne-plasticity" = "jaxfne/_skills/jaxfne-plasticity"
+"artifacts/control/skills/jaxfne-fields" = "jaxfne/_skills/jaxfne-fields"
+"artifacts/control/skills/jaxfne-simulate" = "jaxfne/_skills/jaxfne-simulate"
+"artifacts/control/skills/jaxfne-inspect" = "jaxfne/_skills/jaxfne-inspect"
+"artifacts/control/skills/jaxfne-verify" = "jaxfne/_skills/jaxfne-verify"
 
 [tool.hatch.build.targets.sdist]
 exclude = [
@@ -229,7 +239,6 @@ exclude = [
   "/AGENTS.md",
   "/node_modules",
   "/receipts",
-  "/docs/tutorials_v030",
   "/internal_docs",
   "/outputs",
   "/test_execution_output",
@@ -240,11 +249,21 @@ exclude = [
   "artifacts/.lab",
   "artifacts/legacy/**",
   "artifacts/legacy",
-  "artifacts/msvc_hdp_diagnostic",
   "artifacts/tutorials",
   "artifacts/programme/receipts",
-  "scripts/hdp_mvc_*.py",
 ]
+
+[tool.hatch.build.targets.sdist.force-include]
+"artifacts/control/skills/jaxfne-core" = "artifacts/control/skills/jaxfne-core"
+"artifacts/control/skills/jaxfne-workflow" = "artifacts/control/skills/jaxfne-workflow"
+"artifacts/control/skills/jaxfne-model" = "artifacts/control/skills/jaxfne-model"
+"artifacts/control/skills/jaxfne-network" = "artifacts/control/skills/jaxfne-network"
+"artifacts/control/skills/jaxfne-state" = "artifacts/control/skills/jaxfne-state"
+"artifacts/control/skills/jaxfne-plasticity" = "artifacts/control/skills/jaxfne-plasticity"
+"artifacts/control/skills/jaxfne-fields" = "artifacts/control/skills/jaxfne-fields"
+"artifacts/control/skills/jaxfne-simulate" = "artifacts/control/skills/jaxfne-simulate"
+"artifacts/control/skills/jaxfne-inspect" = "artifacts/control/skills/jaxfne-inspect"
+"artifacts/control/skills/jaxfne-verify" = "artifacts/control/skills/jaxfne-verify"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

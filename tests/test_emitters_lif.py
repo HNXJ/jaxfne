@@ -2228,3 +2228,231 @@ def test_o_t4_lif_seed_batch_no_poisson_and_izhikevich_zero_noise_parity():
         )()
     )
     assert "threefry" not in jaxpr_str and "rng_bit_generator" not in jaxpr_str
+
+
+def test_zoh_lif_drive_step_and_phi_step_avg_analytical_dt_invariance():
+    """zoh_lif_drive_step & phi_step_avg match exact continuous-time ODE across dt refinement."""
+    import jax
+    from jaxfne.emitters_lif import phi_step_avg, zoh_lif_drive_step
+
+    tau_m = 20.0
+    u = 1.5  # mV/ms
+    t_total = 40.0
+    v_exact = u * tau_m * (1.0 - float(np.exp(-t_total / tau_m)))
+
+    for dt in (2.0, 1.0, 0.5, 0.25):
+        n_steps = int(round(t_total / dt))
+        decay = float(np.exp(-dt / tau_m))
+        dv = float(zoh_lif_drive_step(u, dt, tau_m))
+        v = 0.0
+        for _ in range(n_steps):
+            v = v * decay + dv
+        assert np.isclose(v, v_exact, rtol=1e-5, atol=1e-5), f"dt={dt}: {v} vs {v_exact}"
+
+    # phi_step_avg: exact analytical value and small-x Taylor continuity + JIT/grad
+    assert np.isclose(float(phi_step_avg(2.0, 10.0)), (10.0 / 2.0) * (1.0 - np.exp(-0.2)), rtol=1e-6)
+    assert np.isclose(float(phi_step_avg(1e-7, 10.0)), 1.0 - 0.5e-8, rtol=1e-6)
+    jitted_phi = jax.jit(phi_step_avg)
+    assert np.isclose(float(jitted_phi(0.5, 5.0)), float(phi_step_avg(0.5, 5.0)), rtol=1e-6)
+    g_dt = float(jax.grad(lambda d: phi_step_avg(d, 5.0))(0.5))
+    assert np.isfinite(g_dt) and g_dt < 0.0
+
+
+def test_count_outgoing_synaptic_events_exact_fanout():
+    """count_outgoing_synaptic_events counts exact outgoing nonzero fan-out under JIT."""
+    import jax
+    from jaxfne.emitters_lif import count_outgoing_synaptic_events
+
+    # weights shape (N_post=4, N_pre=3): out-degrees are [2, 1, 3]
+    weights = jnp.asarray(
+        [
+            [0.5, 0.0, -0.2],
+            [0.0, 0.3, 0.1],
+            [-0.4, 0.0, 0.8],
+            [0.0, 0.0, 0.0],
+        ],
+        dtype=jnp.float32,
+    )
+    # spikes shape (T=2, N_pre=3): pre-0 spikes twice (2*2=4), pre-1 once (1*1=1), pre-2 once (1*3=3) -> 8
+    spikes = jnp.asarray([[True, False, True], [True, True, False]])
+    total = int(jax.jit(count_outgoing_synaptic_events)(spikes, weights))
+    assert total == 8
+    # With tol=0.25: out-degrees become [2, 1, 1] -> 2*2 + 1*1 + 1*1 = 6
+    total_tol = int(count_outgoing_synaptic_events(spikes, weights, tol=0.25))
+    assert total_tol == 6
+
+
+def test_delay_ring_push_pop_and_poisson_bg_conductance_step():
+    """delay_ring_push_pop enforces exact D-step delay; poisson_bg_conductance_step is dt-invariant in mean."""
+    import jax
+    from jaxfne.emitters_lif import delay_ring_push_pop, poisson_bg_conductance_step
+
+    # Ring buffer with D=3, N=2
+    ring = jnp.zeros((3, 2), dtype=jnp.float32)
+    inp = [jnp.asarray([1.0, 0.0]), jnp.asarray([0.0, 2.0]), jnp.asarray([3.0, 4.0]), jnp.asarray([5.0, 6.0])]
+    outs = []
+    jit_ring = jax.jit(delay_ring_push_pop)
+    for t, x in enumerate(inp):
+        delayed, ring = jit_ring(ring, x, t)
+        outs.append(np.asarray(delayed))
+    np.testing.assert_array_equal(outs[0], [0.0, 0.0])
+    np.testing.assert_array_equal(outs[1], [0.0, 0.0])
+    np.testing.assert_array_equal(outs[2], [0.0, 0.0])
+    np.testing.assert_array_equal(outs[3], [1.0, 0.0])
+
+    # Poisson background conductance steady-state mean E[g] = rate_hz * 1e-3 * weight * tau_ms
+    rate_hz, weight, tau_ms = 500.0, 0.2, 5.0
+    expected_mean = rate_hz * 1e-3 * weight * tau_ms  # 0.5
+    jit_bg = jax.jit(poisson_bg_conductance_step)
+    for dt_ms in (1.0, 0.25):
+        n_steps = int(round(40.0 / dt_ms))
+        g = jnp.zeros((2048,), dtype=jnp.float32)
+        key = jax.random.PRNGKey(7)
+        for _ in range(n_steps):
+            key, sub = jax.random.split(key)
+            g, g_avg = jit_bg(sub, g, rate_hz, dt_ms, weight, tau_ms)
+        assert abs(float(jnp.mean(g_avg)) - expected_mean) < 0.04, f"dt={dt_ms}: {float(jnp.mean(g_avg))}"
+
+
+def test_poisson_bg_conductance_second_moments_autocov_and_prng():
+    """Verify exact discrete variance, Campbell O((dt/tau)^2) boundary, lag-h autocov, and PRNG independence."""
+    import jax
+    from jaxfne.emitters_lif import phi_step_avg, poisson_bg_conductance_step
+
+    rate_hz, weight, tau_ms = 500.0, 0.2, 5.0
+    lam_ms = rate_hz * 1e-3  # 0.5 / ms
+    mean_exact = lam_ms * weight * tau_ms  # 0.5
+    var_campbell = 0.5 * lam_ms * (weight ** 2) * tau_ms  # 0.05
+    jit_bg = jax.jit(poisson_bg_conductance_step)
+
+    # 1. Variance vs analytical lumped-Poisson factor 2*tanh(x/2)/x and Campbell boundary
+    n_ens = 16384
+    for dt_ms in (0.25, 1.0, 5.0):
+        x = dt_ms / tau_ms
+        shrink = float(2.0 * np.tanh(0.5 * x) / x)
+        var_discrete_exact = var_campbell * shrink
+        phi = float(phi_step_avg(dt_ms, tau_ms))
+        avg_imp = (1.0 - phi) / x
+        var_avg_exact = (phi ** 2) * var_discrete_exact + lam_ms * dt_ms * (weight ** 2) * (avg_imp ** 2)
+
+        n_burn = int(round(50.0 / dt_ms))
+        key = jax.random.PRNGKey(101 + int(round(dt_ms * 100)))
+        g0 = jnp.zeros((n_ens,), dtype=jnp.float32)
+
+        def _scan_body(carry, _):
+            k, g = carry
+            k, sub = jax.random.split(k)
+            g_next, g_avg = poisson_bg_conductance_step(sub, g, rate_hz, dt_ms, weight, tau_ms)
+            return (k, g_next), g_avg
+
+        (_, g_final), g_avgs = jax.lax.scan(_scan_body, (key, g0), None, length=n_burn)
+        g_np = np.asarray(g_final, dtype=np.float64)
+        g_avg_np = np.asarray(g_avgs[-1], dtype=np.float64)
+
+        assert abs(g_np.mean() - mean_exact) < 0.015
+        assert abs(g_avg_np.mean() - mean_exact) < 0.015
+        assert np.isclose(g_np.var(ddof=1), var_discrete_exact, rtol=0.05), (
+            f"dt={dt_ms}: emp var={g_np.var(ddof=1):.5f} vs exact={var_discrete_exact:.5f}"
+        )
+        assert np.isclose(g_avg_np.var(ddof=1), var_avg_exact, rtol=0.05), (
+            f"dt={dt_ms}: emp avg var={g_avg_np.var(ddof=1):.5f} vs exact={var_avg_exact:.5f}"
+        )
+        if dt_ms == 5.0:
+            # Disclosed x=1.0 lumped-Poisson shrinkage (~0.9242, i.e. -7.58% vs Campbell)
+            ratio = g_np.var(ddof=1) / var_campbell
+            assert 0.89 < ratio < 0.96, f"expected ~0.9242 Campbell shrinkage at x=1, got {ratio:.4f}"
+
+    # 2. Lag-h autocovariance & cross-step / cross-unit PRNG independence
+    dt_ms = 1.0
+    x = dt_ms / tau_ms
+    var_disc = var_campbell * float(2.0 * np.tanh(0.5 * x) / x)
+    key = jax.random.PRNGKey(2025)
+    g = jnp.zeros((8192,), dtype=jnp.float32)
+
+    def _body_all(carry, _):
+        k, g_cur = carry
+        k, sub = jax.random.split(k)
+        g_next, _ = poisson_bg_conductance_step(sub, g_cur, rate_hz, dt_ms, weight, tau_ms)
+        return (k, g_next), g_next
+
+    (_, _), traj = jax.lax.scan(_body_all, (key, g), None, length=58)
+    tail = np.asarray(traj[-8:], dtype=np.float64)  # shape (8, 8192)
+    g_t0 = tail[0] - tail[0].mean()
+    for lag in (1, 2, 4):
+        g_tl = tail[lag] - tail[lag].mean()
+        cov_emp = float(np.mean(g_t0 * g_tl))
+        cov_exact = var_disc * float(np.exp(-lag * dt_ms / tau_ms))
+        assert np.isclose(cov_emp, cov_exact, rtol=0.06), (
+            f"lag={lag}: emp cov={cov_emp:.5f} vs exact={cov_exact:.5f}"
+        )
+
+    # Cross-step increment independence: inc_t = g_{t+1} - exp(-dt/tau) * g_t
+    decay = float(np.exp(-dt_ms / tau_ms))
+    inc0 = tail[1] - decay * tail[0]
+    inc1 = tail[2] - decay * tail[1]
+    corr_inc = float(np.corrcoef(inc0, inc1)[0, 1])
+    assert abs(corr_inc) < 0.04, f"unexpected serial increment correlation {corr_inc:.4f}"
+
+    # Cross-unit independence across adjacent units in the same draw (500 independent draws)
+    keys = jax.random.split(jax.random.PRNGKey(77), 500)
+    g_zero = jnp.zeros((16,), dtype=jnp.float32)
+    draws = jax.vmap(lambda k: jit_bg(k, g_zero, rate_hz, dt_ms, weight, tau_ms)[0])(keys)
+    corr_mat = np.corrcoef(np.asarray(draws, dtype=np.float64), rowvar=False)
+    off_diag = corr_mat[~np.eye(16, dtype=bool)]
+    assert float(np.mean(np.abs(off_diag))) < 0.06, f"mean |off-diag corr|={np.mean(np.abs(off_diag)):.4f}"
+
+    # Bitwise reproducibility on identical key vs distinct draws on split keys
+    k_a = jax.random.PRNGKey(999)
+    k_b, k_c = jax.random.split(k_a)
+    out1 = jit_bg(k_b, g_zero, rate_hz, dt_ms, weight, tau_ms)
+    out2 = jit_bg(k_b, g_zero, rate_hz, dt_ms, weight, tau_ms)
+    out3 = jit_bg(k_c, g_zero, rate_hz, dt_ms, weight, tau_ms)
+    np.testing.assert_array_equal(np.asarray(out1[0]), np.asarray(out2[0]))
+    assert not np.array_equal(np.asarray(out1[0]), np.asarray(out3[0]))
+
+
+
+
+
+def test_packet_c_lif_count_overflow_edgelist_and_zoh_grad() -> None:
+    """Packet C: R-08 overflow guard + edgelist parity, R-14 shape errors & zoh_lif_drive_step jit/grad."""
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    import pytest
+    from jaxfne.emitters_lif import (
+        count_outgoing_synaptic_events,
+        count_outgoing_synaptic_events_edgelist,
+        zoh_lif_drive_step,
+    )
+
+    # Dense vs edgelist exact parity
+    w = np.array([[0.0, 1.0, 0.0, 2.0], [3.0, 0.0, 0.0, 1.0], [0.0, 2.0, 0.0, 0.0]], dtype=np.float32)
+    spk = np.array([[1, 0, 1, 1], [0, 1, 0, 1], [1, 1, 0, 0]], dtype=np.int32)
+    nz_post, nz_pre = np.nonzero(w)
+    c_dense = int(count_outgoing_synaptic_events(spk, w))
+    c_edge = int(count_outgoing_synaptic_events_edgelist(spk, nz_pre, n_pre=4))
+    assert c_dense == c_edge == 10
+
+    # R-14: shape error checks
+    with pytest.raises(ValueError, match="2D"):
+        count_outgoing_synaptic_events(spk, np.zeros((4,), dtype=np.float32))
+    with pytest.raises(ValueError, match="N_pre"):
+        count_outgoing_synaptic_events(spk, np.zeros((3, 5), dtype=np.float32))
+    with pytest.raises(ValueError, match="1D"):
+        count_outgoing_synaptic_events_edgelist(spk, np.zeros((2, 2), dtype=np.int32), n_pre=4)
+
+    # R-08: overflow guard under x64=False (50000 * 50000 = 2.5e9 > 2^31 - 1)
+    if not jax.config.jax_enable_x64:
+        big_spk = jnp.ones((50000, 1), dtype=jnp.int8)
+        big_edge = jnp.zeros((50000,), dtype=jnp.int32)
+        with pytest.raises(OverflowError, match="int32"):
+            count_outgoing_synaptic_events_edgelist(big_spk, big_edge, n_pre=1)
+
+    # R-14: zoh_lif_drive_step jit + grad vs exact analytical derivative
+    dt, tau = 0.2, 20.0
+    decay = np.exp(-dt / tau)
+    expected_du = tau * (1.0 - decay)
+    grad_fn = jax.jit(jax.grad(lambda u: zoh_lif_drive_step(u, dt, tau)))
+    got_du = float(grad_fn(jnp.asarray(1.5)))
+    assert abs(got_du - expected_du) < 1e-5

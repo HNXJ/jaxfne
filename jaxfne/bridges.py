@@ -309,7 +309,10 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
     ValueError
         If layout is unknown, rank != 2, or array is non-finite.
     """
+    import jax
     import jax.numpy as jnp
+
+    from .validation import _holds_tracer
 
     x_jax = jnp.asarray(x)
 
@@ -318,7 +321,13 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
             f"trace must be 2D array, got shape {x_jax.shape} (rank {x_jax.ndim})"
         )
 
-    if not jnp.all(jnp.isfinite(x_jax)):
+    if _holds_tracer(x):
+        finite = bool(jnp.all(jnp.isfinite(x_jax)))
+    else:
+        # A fixed trace inside ``jax.jit`` is judged at compile time, as it is eagerly.
+        with jax.ensure_compile_time_eval():
+            finite = bool(jnp.all(jnp.isfinite(jnp.asarray(x))))
+    if not finite:
         raise ValueError("trace contains non-finite values (NaN/Inf)")
 
     if layout == "time_by_unit":

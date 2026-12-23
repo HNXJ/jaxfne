@@ -1,0 +1,72 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.17",
+  "version": "0.5.17",
+  "status": "published",
+  "seal_verdict": "PUBLISHED: broad CPU gate (9,177 passed, 55 skipped, 0 failed + 16/16 paper lanes 605 passed, 14 skipped, 0 failed in clean shared clone on 13d516db), RTX A4000 CUDA GPU suite (156 passed, 2 warnings, 0 failed), dual-profile isolated-wheel consumer workflow PASS (base 399/406, viz 406/406, catalog_count=406), non-writer audits (149d2327 on S0, 3bd2fb34 on eb05a88d and 35c52dcc) VERDICT: ACCEPT, and hosted release_ci.yml 7/7 PASS (49920414863) on 13d516db; Stage B O-V0517 authorized (Hamm 2026-12-16); tag v0.5.17 (3acca94c) on 13d516db, GitHub Release and PyPI upload (publish.yml 49944454163, disabled immediately after); main reaches exact tree fedb0189 via merge commit 155e02a4 (PR #145). Software release complete; JaxFNE returned to consumer-driven maintenance (posture: maintenance_only; no automatic v0.5.18 campaign); O-FIG05, O-ARXIV, G-0, Paper #4, and Phase C holds preserved.",
+  "receipt_timestamp_utc": "2026-12-17T00:50:00Z",
+  "published_predecessor": "v0.5.16",
+  "supersedes": "artifacts/release/v0_5_16_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "13d516db48f2b29fd886c0168dadeb2fc92865e3",
+  "tested_tree_sha": "fedb018932cc5d7f03a0d749b433392dc189a1fb",
+  "tagged_sha": "13d516db48f2b29fd886c0168dadeb2fc92865e3",
+  "tagged_tree_sha": "fedb018932cc5d7f03a0d749b433392dc189a1fb",
+  "main_sha": "155e02a4fb21771d2f30db9d898c6c8bc6101e1c",
+  "main_tree_sha": "fedb018932cc5d7f03a0d749b433392dc189a1fb",
+  "tree_identity": "tested, tagged, and main trees are one exact tree fedb018932cc5d7f03a0d749b433392dc189a1fb; dev PACK_SHA 28f4869f differs from 13d516db only in metadata/decision-packet stamp",
+  "branch": "main",
+  "scope": "v0.5.17: base-vs-[viz] capability discovery (406 declared entries, base 399/406, viz 406/406), warning-preserving path-sanitized notebook exports, Mazzoni (2015) LIF ZOH tonic-drive + hard refractory dt-invariance fix & examples/09_lif_timestep_drive_diagnostic.py, scoped P3 v2 held-out evaluations (seeds 20-24) for mejias2016 (local-two-area PASS; 30-area BLOCKED), mazzoni2015 (surrogate-cable PASS; Dryad physical reference BLOCKED), and lee2025 (Track1+Track2 PASS; full MNIST/Fig7 DEFERRED), post-hoc true-float64 audit addendum, OCMA Enhancement Tournament (O-T1..O-T9 closed, warning reduction 2367->343), and EdgeList pytree array-in-aux repair.",
+  "receipt_commit_note": "The post-publish receipt commit on dev updates docs/start/{install,colab,faq}.md, docs/reference/api/core/runtime.md, docs/reference/changelog.md, scripts/tree_size_allowlist.json, and artifacts/{state.md,todo_stack.md,release/v0_5_17_release_receipt.json} without altering main or tag v0.5.17.",
+  "boundaries": {
+    "arXiv_hold": "O-ARXIV preprint upload and 100/100 acceptance remain owner-held; software release is independent of manuscript submission.",
+    "cpu_skips": "55 local main skips (+14 pcl) are reconciled environment/matrix/contract guards.",
+    "gpu_scope": "156 targeted CUDA tests on RTX A4000 at 13d516db.",
+    "replication_boundaries": "Mejias 30-area model BLOCKED; Mazzoni Dryad physical reference BLOCKED; Lee full MNIST and exact Fig. 7 DEFERRED.",
+    "preserved_holds": "O-FIG05, O-ARXIV, G-0, Paper #4, and Phase C / Ca2+ / bAP remain in force."
+  },
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu python scripts/run_test_gate.py broad --no-stamp in clean shared clone at 13d516db",
+      "verdict": "9177 passed, 55 skipped, 343 warnings, 0 failed (1471.46s) + 16/16 paper lanes 605 passed, 14 skipped, 0 failed, rc 0"
+    },
+    "gpu_suite": {
+      "command": "XLA_PYTHON_CLIENT_PREALLOCATE=false pytest across 9 targeted GPU/core/paper suites on RTX A4000 at 13d516db",
+      "verdict": "156 passed, 2 warnings, 0 failed in 612.17s"
+    },
+    "static_and_smokes": {
+      "command": "report, ruff, check_tree_size.py, check_record_integrity.py, mkdocs build --strict, twine check, verify_wheel_consumer_workflows.py (base & viz)",
+      "verdict": "all PASS (312/312 pinned, mkdocs 3.14s, PUBLIC_EXPORTS=209, catalog_count=406, base 399/406, viz 406/406)"
+    },
+    "final_independent_eval": "Non-writer auditors: 149d2327 (S0) ACCEPT; 3bd2fb34 (eb05a88d & 35c52dcc) VERDICT: ACCEPT"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "13d516db48f2b29fd886c0168dadeb2fc92865e3",
+      "Release CI": {
+        "run_id": 49920414863,
+        "conclusion": "success",
+        "jobs": "7/7 (static-docs, release-test 3.11, release-test 3.15, paper-lanes, publication, release-build, release-gate)",
+        "artifact_id": 17062746799,
+        "artifact": "release-dist (wheel sha256 8990b5ea239d62d300169a96c07cba49d95677fbb3c7bf61ebd067ef1193cbaa, sdist sha256 52a6f7d05f2f5b9a9b66cad7e6a9529e45b3fd3710677d559b5b99826220eaea)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/145",
+      "head": "13d516db48f2b29fd886c0168dadeb2fc92865e3",
+      "merge_commit": "155e02a4fb21771d2f30db9d898c6c8bc6101e1c"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.17 (annotated 3acca94c7ff56cbb19d64f2ed8437786e6e15c3c, message 'jaxfne 0.5.17') on 13d516db48f2b29fd886c0168dadeb2fc92865e3",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.17",
+    "publish_workflow": "publish.yml (ID 279583621) enabled before release publish, triggered on release:published event, then immediately disabled_manually again",
+    "pypi": "jaxfne 0.5.17 uploaded by publish.yml run 49944454163 (release event, head 13d516db); PyPI sha256 verified equal to release-dist artifact 17062746799: wheel 8990b5ea239d62d300169a96c07cba49d95677fbb3c7bf61ebd067ef1193cbaa (1207618 B), sdist 52a6f7d05f2f5b9a9b66cad7e6a9529e45b3fd3710677d559b5b99826220eaea (40246919 B); clean-venv pip install --no-cache-dir jaxfne==0.5.17 (base 399/406) and jaxfne[viz]==0.5.17 (viz 406/406) import 0.5.17 from site-packages (direct_url.json absent, pip check clean, verify_wheel_consumer_workflows.py PASS)"
+  },
+  "cross_project_consolidations": {
+    "fixation_lansa": "jchat transfer to agy.bc34388d (8cb47062b3bb412bae13bbd187a1fda9)",
+    "jynx": "HNXJ/jynx@dev@ed03af14cf6780f42c124fb26932afa3387e00c1 (367 passed, artifacts_check ACCEPT, skills_aligned 0 findings, observational-only)",
+    "ocma": "HNXJ/ocma@dev@efba967cb8189d394a736651e891bafffc91bea7 (196 passed, observational-only)"
+  },
+  "blockers_to_seal": []
+}

@@ -28,8 +28,9 @@ seven emitter families are supported:
 | `"homeostatic_ei"` | `Configuration` | Izhikevich scaffold with homeostatic activity-trace scaling (`_construct_core.py`) |
 | `"adex"` | `Configuration(emitter="adex")` / `NeuronalTensor(emitter="adex")` | `C_pF * dV/dt = gL*(EL - V) + gL*Delta*exp((V - VT)/Delta) - w + I_pA` (`V` in `mV`, `w`/`I_pA` in `pA`, `C_pF` in `pF`; `pA/pF = mV/ms`); HDP `drive_bias` enters as `I_bias_pA = C_pF * b` |
 | `"adex2comp"` | `Configuration().emitter(family="adex2comp", adex_decay=...)` / `NeuronalTensor(emitter="adex2comp")` | Two-compartment somatic–dendritic AdEx (`Cs_pF`, `Cd_pF`, `gLs_nS`, `gLd_nS`, `gc_nS` explicit); cancellation-free 2x2 semi-implicit voltage and `I_ax_solved` solve (`pA`, `pF*mV = fC`); exposes `Signals.V_d`, `I_ax_solved`, `I_ax_active`, `I_reset` (`Signals.sources = None` default unless `Simulation.axial_source_mode` is set); HDP `drive_bias` enters soma as `I_bias_s_pA = Cs_pF * b` |
-| `"lif"` | `NeuronalTensor(emitter="lif")` | Exponential-decay LIF (`V*exp(-dt/tau_m)`), synaptic current filter `tau_syn_ms`, ZOH HDP `drive_bias` injection `-tau_m * expm1(-dt/tau_m) * b` (`mV/ms` -> `mV`) |
+| `"lif"` | `NeuronalTensor(emitter="lif")` | Exponential-decay LIF (`V*exp(-dt/tau_m)`), PCL refractory rule (each arrival, whatever its weight, also subtracts `eta_rp*exp(-(t - t_last)/tau_rp) + A` from a cell that has spiked, so many weak synapses can act as net inhibition), synaptic current filter `tau_syn_ms`, ZOH HDP `drive_bias` injection `-tau_m * expm1(-dt/tau_m) * b` (`mV/ms` -> `mV`) |
 | `"hh"` | `Configuration(emitter="hh")` / `NeuronalTensor(emitter="hh")` | Hodgkin-Huxley split step: exact exponential-Euler gates `(m, h, n)` + backward-Euler voltage `(v + dt*c_tot/Cm) / (1 + dt*g_tot/Cm)` (`mV`, `mS/cm^2`, `uF/cm^2`, `EL = -54.3 mV`) |
+| `"jansen_rit"` | `Configuration().emitter(family="jansen_rit", jansen_rit_params=..., jansen_rit_drive=...)` | Jansen-Rit neural-mass column (`n` independent columns of three populations): per-synapse second-order PSPs `y'' = G S(.) - 2 c y' - c^2 y` with `(G, c) = (A a, a)` or `(B b, b)`, `S(v) = 2 e0 / (1 + exp(r (v0 - v)))`, input `p(t)` (pulses/s, uniform draws held `hold_ms`, seeded by `Simulation.seed`), `C1..C4 = C, 0.8 C, 0.25 C, 0.25 C`; fixed-step RK4 with `dt` in seconds (`A`, `B`, `v0` in `mV`, `a`, `b` in `1/s`, `r` in `1/mV`). `V_m` is the EEG-like proxy `y1 - y2` (`mV`); `spikes` is an all-False placeholder and spike metrics report `no_spikes` |
 | `"rate"` | `NeuronalTensor(emitter="rate")` | Wilson-Cowan / Mejias / Lee rate unit `tau_ms * dr/dt = -r + phi(I_rec + I_ext) + noise`, unit-baseline `phi(0)=1` (`threshold_linear`, `sigmoid`, `x_over_one_minus_exp`) or zero-intercept `phi(0)=0` (`relu`) |
 
 `preset` is a free-form string tag on `"izhikevich"`; per-neuron behavior differences come from **reduced-class label** (`E/PV/SST/VIP/Inl/Ing`-like), rather than from `preset`. Treat `preset="cortical_eig"` as the conventional default tag, rather than a switch between named dynamical regimes.
@@ -807,6 +808,20 @@ print(signals.V_m.shape)
   `simulate_adex` takes `I_ext_pA` and `V0_mV` directly, and it takes the external
   conductance drive through `ext_targets`, `ext_lambda`, `ext_weight_nS`, `ext_receptor`,
   `ext_delay_steps` and `key` (all given or all None; see `simulate_adex`).
+- `Simulation(source_feedback=...)` (`simulate_adex(source_feedback=...)`) records source signals
+  `q` and can feed them back. With `I[n, r](t) = g[n, r](t) * (E_r - V[n](t))` the receptor
+  current of cell `n` in step `t` (pA; `V(t)` is the voltage entering the step, positive
+  depolarizes), `R` (`[M, N, n_r]`, q-unit per pA) gives `q[m](t) = sum_{n,r} R[m,n,r] * I[n,r](t)`,
+  returned as `q` (`[n_steps, M]`, units of `R` times pA). `C` (`[N, M]`, pA per q-unit) returns it:
+  with `lag_steps = L` (integer >= 1, default 1), cell `n` gets the extra current
+  `I_fb[n](t) = sum_m C[n,m] * q[m](t - L) - sum_r D[n,r] * I[n,r](t - L)` (pA, signed, zero for
+  `t < L`), added to the synaptic current of step `t`, with `D[n,r] = sum_m C[n,m] * R[m,n,r]`: a
+  cell's own contribution is left out. Modes: `record_only` (`R`; `lag_steps`, when given, is 1),
+  `closed_loop` (`R` and `C`), `replay` (`C` and `q_replay`, `[n_steps, M]`:
+  `I_fb[n](t) = sum_m C[n,m] * q_replay[t - L, m]`; the cell's own contribution is included).
+  Replaying the `q` of a closed-loop run reproduces that run only when `D = 0` (for one receptor
+  `diag(C R) = 0`). With delay-0 edges, `q` uses the conductances after the delay-0 rounds of the
+  step. The arrays must be real and finite.
 - `Simulation(poisson_drive=...)` drives the cells. It carries exactly the keys `n_sources`
   (int >= 1), `rate_hz` (> 0), `weight_nS` (>= 0), `mechanism` (a declared mechanism name),
   `target_cell_types` (a non-empty list of declared cell types), `delay_ms` and `seed`

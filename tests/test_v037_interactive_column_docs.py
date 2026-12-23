@@ -164,135 +164,6 @@ class TestInteractiveManifest:
         assert "Q" in equations["probe_readout"], "Malformed probe_readout equation"
 
 
-class TestDocumentationIntegration:
-    """Validate documentation page integration."""
-
-    def test_docs_page_exists(self):
-        """Assert tutorial documentation page exists."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        assert docs_path.exists(), f"Expected {docs_path}"
-
-    def test_docs_page_contains_scope(self):
-        """Assert docs page declares scope clearly."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        assert "computational_scaffold" in content, "Missing scope declaration"
-        assert "simulated_proxy" in content, "Missing readout status"
-        assert "proxy" in content and "convolution" in content, \
-            "Missing field computation explanation"
-
-    def test_docs_page_embeds_html(self):
-        """Assert docs page references the interactive HTML."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        assert "v037_source_column_3d.html" in content or "source_column_3d" in content, \
-            "Missing reference to 3D visualization HTML"
-        assert "iframe" in content.lower() or "href" in content, \
-            "Missing iframe or link embedding"
-
-    def test_docs_page_contains_equations(self):
-        """Assert docs page documents the three equations."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        # Check for equation descriptions (LaTeX or text)
-        assert ("S(t)" in content or "source" in content.lower()), \
-            "Missing source bookkeeping equation"
-        assert ("Y(t)" in content or "field" in content.lower()), \
-            "Missing field handoff equation"
-        assert ("R" in content and "Q" in content) or "readout" in content.lower(), \
-            "Missing probe readout equation"
-
-    def test_docs_page_no_negative_prose(self):
-        """Assert documentation uses positive language."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        # Check for negative patterns (case-insensitive, but exclude code blocks)
-        lines = content.split('\n')
-        prose_lines = [
-            line for line in lines
-            if not line.startswith('```') and not line.startswith('    ')
-        ]
-        prose_text = '\n'.join(prose_lines)
-
-        # Count negative patterns in public prose (exclude explanations of what's NOT done)
-        # Allow "not biophysical", "not PDE-solved", etc. when explaining scope
-        negative_count = prose_text.lower().count(" not ") + \
-                        prose_text.lower().count(" no ") + \
-                        prose_text.lower().count("does not")
-
-        # Should be low (mostly in scope explanations)
-        # Allow up to 12 for scope clarifications (e.g., "not PDE-solved", "not calibrated")
-        assert negative_count <= 12, \
-            f"Too many negative patterns ({negative_count}) in public prose"
-
-    def test_docs_references_api(self):
-        """Assert documentation references the Configuration API."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        api_terms = [
-            "Configuration",
-            "construct",
-            "simulate",
-            "probes",
-            "emitter",
-            "signals",
-        ]
-
-        for term in api_terms:
-            assert term in content, f"Missing API reference: {term}"
-
-
-class TestPublicWording:
-    """Validate public-facing language."""
-
-    def test_approved_scope_language_in_docs(self):
-        """Assert approved scope language appears in docs."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        approved_terms = [
-            "computational scaffold",
-            "simulated proxy",
-            "tutorial-scale",
-        ]
-
-        for term in approved_terms:
-            assert term in content, f"Missing approved scope term: {term}"
-
-    def test_no_internal_terminology_in_docs(self):
-        """Assert internal terminology is not in public prose (fenced code blocks are exempt)."""
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        prose_lines = []
-        in_code = False
-        for line in content.split('\n'):
-            if line.startswith('```'):
-                in_code = not in_code
-            elif not in_code:
-                prose_lines.append(line)
-        assert prose_lines, "no prose lines parsed; fence tracking failed"
-
-        forbidden_terms = [
-            "claim_level",
-            "claim_gate",
-            "receipt",
-            "gamma",
-        ]
-        hits = [
-            (term, line)
-            for term in forbidden_terms
-            for line in prose_lines
-            if term in line.lower()
-        ]
-        assert not hits, f"internal terms in public prose: {hits}"
-
-
 # ============================================================================
 # Integration Tests
 # ============================================================================
@@ -312,25 +183,13 @@ class TestEndToEndIntegration:
         assert script_path.stat().st_mode & _stat.S_IXUSR, "Script not executable"
 
     def test_all_artifacts_exist(self, built_outputs):
-        """Assert the tracked docs page and builder exist, and the builder writes both outputs."""
+        """Assert the builder exists and writes both outputs."""
         html_path, manifest_path = built_outputs
         artifacts = [
             html_path,
             manifest_path,
-            Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md"),
             Path("scripts/build_v037_source_column_3d.py"),
         ]
 
         for artifact in artifacts:
             assert artifact.exists(), f"Missing artifact: {artifact}"
-
-    def test_mkdocs_integration_ready(self):
-        """Assert documentation can be built with mkdocs."""
-        # Check that the markdown file is valid
-        docs_path = Path("docs/archive/tutorials/basics/07_v037_source_bookkeeping.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        # Basic markdown structure checks
-        assert content.startswith("#"), "Markdown should start with heading"
-        assert content.count("\n##") > 0, "Markdown should have subheadings"
-        assert "---" in content or "---" in content, "Markdown should have section breaks"

@@ -7,10 +7,19 @@ Follows the ``QuantityKind`` (``B -> R -> E``) grammar:
 - ``E`` (effective): multiplicative modulation ``w_eff = w_base * (1 + gain_w * occ)``
   on targeted edges (default: inhibitory edges ``~ctx.exc_mask``) and optional
   additive ``drive_bias`` modulation ``gain_bias * occ`` on targeted neurons.
+
+Lower-bound modeling constraint:
+  Because incremental multiplicative updates ``(w_scale_next / w_scale_prev) - 1``
+  require strictly positive scaling factors for reversible washout and recovery,
+  ``w_scale_next`` is clamped from below at ``min_w_scale > 0`` (default ``1e-4``,
+  matching ``w_bounds = (1e-4, 50.0)``). Consequently, ``pkpd_modulation`` cannot
+  represent exact zero conductance (``w_eff == 0``) or sign inversion
+  (``gain_w * occ <= -1``); strong inhibition saturates at ``min_w_scale * |w_base|``.
 """
 
 from __future__ import annotations
 
+import jax
 import jax.numpy as jnp
 
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule
@@ -21,6 +30,11 @@ PKPD_RULE_NAME = "pkpd_modulation"
 
 def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     p = ctx.rule_params
+    raw_min_scale = p.get("min_w_scale", 1e-4)
+    if not isinstance(raw_min_scale, jax.core.Tracer) and float(raw_min_scale) <= 0.0:
+        raise ValueError(
+            f"pkpd_modulation requires strictly positive min_w_scale for reversible ratio updates, got {raw_min_scale!r}"
+        )
     dt_s = ctx.dt * jnp.asarray(1e-3, dtype=ctx.v.dtype)
 
     # Unpack 3-compartment PK + effect-site state from aux[0:4]
@@ -36,8 +50,19 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     infusion = jnp.asarray(p["infusion_rate"], dtype=ctx.v.dtype)
     pk_next, c_e = step_compartment_pk(pk_state, infusion, dt_s, pk_params)
 
-    occ = hill_occupancy(c_e, p["ec50"], p["hill_n"], e_max=1.0)
-    w_scale_next = allosteric_modulation(1.0, occ, p["gain_w"], mode="multiplicative")
+    occ = hill_occupancy(
+        c_e,
+        p["ec50"],
+        p["hill_n"],
+        e_max=1.0,
+        grad_mode=p["grad_mode"],
+        c_eps=p["c_eps"],
+    )
+    min_w_scale = jnp.asarray(raw_min_scale, dtype=ctx.v.dtype)
+    w_scale_next = jnp.maximum(
+        allosteric_modulation(1.0, occ, p["gain_w"], mode="multiplicative"),
+        min_w_scale,
+    )
     w_scale_prev = jnp.where(ctx.aux[5] > 0.0, ctx.aux[5], jnp.asarray(1.0, dtype=ctx.v.dtype))
 
     # Multiplicative edge-weight update preserving w_base without drift
@@ -90,6 +115,9 @@ register_hdp_rule(
             "hill_n": 1.0,
             "gain_w": 0.0,
             "gain_bias": 0.0,
+            "min_w_scale": 1e-4,
+            "grad_mode": "exact",
+            "c_eps": 0.0,
             "target_edge_mask": None,
             "target_neuron_mask": None,
         },

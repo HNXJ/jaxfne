@@ -49,7 +49,7 @@ Use **`NeuronalTensor` → `construct` → `simulate`** for new code:
 | Layer | Canonical Choice | Key Units / Notes |
 |------|------|---------|
 | Circuit specification | `NeuronalTensor` + `RuntimeConfiguration` | Areas, layers, `NeuronType`, `InterConnection` |
-| Emitters (`F`) | `adex`, `adex2comp`, `lif`, `hh`, `rate`, `jansen_rit`, `izhikevich` | `adex`/`adex2comp`/`lif`/`hh` emit `mV`/`pA`/`nS`; `izhikevich`/`rate` are uncalibrated relative units |
+| Emitters (`F`) | `adex`, `adex2comp`, `lif`, `hh`, `rate`, `izhikevich` | `adex`/`adex2comp`/`lif`/`hh` emit `mV`/`pA`/`nS`; `izhikevich`/`rate` are uncalibrated relative units (Jansen–Rit runs standalone via `jaxfne.emitters_jansen_rit.simulate_jansen_rit`) |
 | Field & probe (`L_σ φ = s`, `H`) | `project_laminar_sources`, `line_source_lfp`, `kernel_lfp`, `experimental_poisson_1d`, `meg_sphere_leadfield`, `eeg_sphere_leadfield` | Relative proxies unless calibrated via `CalibrationTransform` + `apply_calibration` |
 | Fluent builder (legacy/tuning) | `laminar_cortex_config` / `Configuration` → `construct` → `simulate` | Used for `Model.tune()` (`AGSDR`/`GSDR`) and legacy suites |
 

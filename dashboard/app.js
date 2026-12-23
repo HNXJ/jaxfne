@@ -594,7 +594,7 @@ var CLASSES = [
   { id: "mixed", label: "Mixed", chip: "chip-partial", symbol: "◑",
     def: "A signed preregistration scored with some primary criteria reproduced and others missed, named beside the class." },
   { id: "pending", label: "Pending", chip: "chip-incomplete", symbol: "◔",
-    def: "A signed preregistration scored without a pass. The paper stays open until a failure is proven; failed criteria and panels are shown (B2)." },
+    def: "A signed preregistration scored without a pass. The paper stays open until a failure is proven; failed criteria and panels are shown." },
   { id: "in progress", label: "In progress", chip: "chip-incomplete", symbol: "…",
     def: "On the replication pipeline (P0–P7) with no signed preregistration scored yet; the stage track shows how far it is." },
   { id: "not started", label: "Not started", chip: "chip-incomplete", symbol: "○",
@@ -1179,7 +1179,7 @@ function renderMethod(view) {
   [
     "Preregistered criteria and their pass or fail stay visible under every class.",
     "The page computes no verdict: values and verdicts are copied by scripts/build_dashboard_data.py from scorer files at pinned commits, and its --check runs in CI.",
-    "Failures carry the same prominence as passes (B2).",
+    "Failures carry the same prominence as passes.",
     "Agreement with a paper is claimed only where a paper value sits beside ours in the table.",
     "A replication counts as done with jaxfne only when it runs through the library (B1); a standalone port is labelled as one."
   ].forEach(function (t) { rules.appendChild(el("li", t)); });

@@ -160,7 +160,7 @@ model = jtfne.construct(cfg)
 signals = jtfne.simulate(model, seed=7)
 ```
 
-**Property (CPU, the 0.5.16 acceptance backend):** With same seed and configuration, simulations produce identical outputs, bitwise, on the same hardware and JAX version. Bounded GPU qualification on RTX A4000 (`D`, `HI`, `HF` regimes) is documented below; unrestricted GPU bit-for-bit reproducibility is outside the release guarantee.
+**Property (CPU, the 0.5.17 acceptance backend):** With same seed and configuration, simulations produce identical outputs, bitwise, on the same hardware and JAX version. Bounded GPU qualification on RTX A4000 (`D`, `HI`, `HF` regimes) is documented below; unrestricted GPU bit-for-bit reproducibility is outside the release guarantee.
 
 ### Deterministic Simulation
 
@@ -190,7 +190,7 @@ assert (signals_1.V_m == signals_2.V_m).all()  # Bitwise identical
   - **Regime `HI` (`JAX_DEFAULT_MATMUL_PRECISION=highest`, default ops):** Preserves `0.36–0.92 s` execution on tested `N=100..1000` cells without scatter serialization.
   - **Regime `HF` (`highest` + `XLA_FLAGS=--xla_gpu_deterministic_ops=true`):** Removes scatter-add nondeterminism at **`9.30x` slowdown** on `M1 N=10000 f32` (`9.18 s -> 85.35 s`) and **`5.29x`** on `M2 N=1000 f32` (`1.37 s -> 7.27 s`).
 - **`Model.tune(batch_candidates=True)` crossover:** `23.4–26.0x` CPU and `19.3–21.8x` GPU speedup at `N=100`, tapering to `1.63–2.99x` CPU and `1.23–1.48x` GPU at `N=1000`.
-- **`1000 ms` C++/CUDA vs JAX Izhikevich receipt (`2026-12-13`, RTX A4000, JAX 0.12.1, `artifacts/runs/benchmark/cuda_vs_jax_1000ms/CONSOLIDATED_REPORT.md`):** At `B=1` (`N <= 3000`, `dt=0.1 ms`), persistent single-kernel CUDA achieved `0.21x–1.16x` vs best JAX GPU (below the `3.0x` threshold), so pure JAX is retained for `v0.5.15`. Unrolling `jax.lax.scan` (`unroll=10..20`) reduced small/medium-`N` GPU latency `2–3x` (`122–135 ms -> 28–48 ms` at `N=100`, `161–178 ms -> 74–109 ms` at `N=500`, trading higher XLA compile time), while CPU `unroll=1` remained fastest at `N=100` (`9.26 ms` `float32`). Batched `B=16, 64` cells hit wall-time and shared-VRAM caps (`392–1102 MiB` free) and remain queued for uncontended follow-up.
+- **`1000 ms` C++/CUDA vs JAX Izhikevich receipt (`2026-12-13`, RTX A4000, recorded receipt, `artifacts/runs/benchmark/cuda_vs_jax_1000ms/CONSOLIDATED_REPORT.md`):** At `B=1` (`N <= 3000`, `dt=0.1 ms`), persistent single-kernel CUDA achieved `0.21x–1.16x` vs best JAX GPU (below the `3.0x` threshold), so pure JAX is retained. Unrolling `jax.lax.scan` (`unroll=10..20`) reduced small/medium-`N` GPU latency `2–3x` (`122–135 ms -> 28–48 ms` at `N=100`, `161–178 ms -> 74–109 ms` at `N=500`, trading higher XLA compile time), while CPU `unroll=1` remained fastest at `N=100` (`9.26 ms` `float32`). Batched `B=16, 64` cells hit wall-time and shared-VRAM caps (`392–1102 MiB` free) and remain queued for uncontended follow-up.
 
 ### Varying Trials with Different Seeds
 

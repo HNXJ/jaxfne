@@ -62,7 +62,7 @@ definition above. The authoritative source is
 | Class | Members | Relationship |
 |---|---|---|
 | **CANONICAL** | `agsdr()`, `AGSDROptimizerSpec`, `OptimizerSpec`, `_resolve_optimizer`, `_run_agsdr_optimization_loop`, `_agsdr_candidates_from_noise` | The multi-parameter `Model.tune` AGSDR engine (population + delta-rule center update + elitist anchor). |
-| **EXPERIMENTAL** | `agsdr_transform` | Optax `GradientTransformation` variant; NOT on the `Model.tune(optimizer="AGSDR")` path; exercised only by tests. |
+| **EXPERIMENTAL** | `agsdr_transform`, `agsdr_optax_transform` | Optax `GradientTransformation` / `GradientTransformationExtraArgs` variants; non-`supervised` `agsdr_optax_transform` is refused by `Model.tune()` (call `tx.update(updates, state, params, aux_updates=...)` directly). Both `_tune_source_scale_optax` and `_run_optax_clipped_loop` pair each `best_theta` with its own `best_loss` (evaluating the final post-update point) and preserve `theta.dtype` under `x64=True`. `OPTAX_ADAMW` / `optax_adamw` are supported directly in `Model.tune()`. |
 | **COMPATIBILITY** | `AGSDR`, `AGSDRState`, `step_agsdr_transform`, `propose_blackbox_candidates` | Legacy surfaces retained for old notebooks/tests. `AGSDRState`/`step_agsdr_transform` are documented misnomers: they back a plain gradient-descent step and do not implement canonical AGSDR. `propose_blackbox_candidates` is the legacy single-parameter two-phase shrinking-radius search; related to the canonical engine, rather than equivalent to it (fixed center, no population, no delta-rule update). |
 | **HYBRID** | `_tune_matrix_agsdr_optax` | Matrix/two-level path: canonical AGSDR outer proposals with an inner Optax (Adam) refinement surrogate; NOT mathematically identical to canonical AGSDR. |
 | **TUTORIAL** | `tune_laminar_agsdr` | Tutorial convenience wrapper; not the canonical engine. |
@@ -92,7 +92,7 @@ definition above. The authoritative source is
 
 The 350/500-generation Fig. 6 fits ran without MCDP; their manifests record
 `mcdp_applied: False` with the authors' settings under
-`authors_optimizer_settings_not_used` (P-039; erratum in the lane
+`authors_optimizer_settings_not_used` (erratum in the lane
 `CALIBRATION.md`).
 
 ## Tune

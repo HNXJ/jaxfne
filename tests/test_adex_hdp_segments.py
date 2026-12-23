@@ -126,3 +126,16 @@ def test_state_from_another_network_size_is_refused():
     )
     with pytest.raises(ValueError, match="n_neurons"):
         simulate_adex_hdp_registered(other, **dict(other_kw, state=first["state"]))
+
+
+def test_state_step_must_be_a_nonnegative_integer():
+    params = _params()
+    first = simulate_adex_hdp_registered(params, **dict(_kw(10), return_state=True))
+    for bad in (1.5, -5, True):
+        with pytest.raises(ValueError, match=r"state\['step'\]"):
+            simulate_adex_hdp_registered(params, **dict(_kw(10), state=dict(first["state"], step=bad)))
+    # Control: the counter as np.load returns it resumes like the returned one.
+    want = simulate_adex_hdp_registered(params, **dict(_kw(10), state=first["state"]))
+    got = simulate_adex_hdp_registered(
+        params, **dict(_kw(10), state=dict(first["state"], step=np.asarray(first["state"]["step"]))))
+    np.testing.assert_array_equal(np.asarray(got["V"]), np.asarray(want["V"]))

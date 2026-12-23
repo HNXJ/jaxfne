@@ -62,7 +62,8 @@ def test_manifest_with_tuning_report_json_safe():
     """manifest() with tuning report produces JSON-safe output."""
     model, signals, readout = _model_signals_readout()
     obj = jtfne.Objective(name="test_tune_obj")
-    _, tune_report = model.tune(obj, optimizer="GSDR", steps=0)
+    _tune_res = model.tune(obj, optimizer="GSDR", steps=0)
+    _, tune_report = _tune_res.model, _tune_res.summary
 
     mf = model.manifest(signals=signals, readout=readout, tuning=tune_report)
     assert "tuning" in mf
@@ -79,7 +80,8 @@ def test_manifest_preserves_truth_gates_with_v005_metadata():
     paradigm = jtfne.standard_visual_omission()
     obj = jtfne.objective()
     eval_report = model.evaluate(signals, obj)
-    _, tune_report = model.tune(obj, optimizer="AGSDR", steps=0)
+    _tune_res = model.tune(obj, optimizer="AGSDR", steps=0)
+    _, tune_report = _tune_res.model, _tune_res.summary
 
     mf = model.manifest(
         signals=signals,
@@ -164,7 +166,8 @@ def test_manifest_no_empirical_or_mechanism_claim():
     paradigm = jtfne.standard_visual_omission()
     obj = jtfne.Objective(name="smoke").loss("rate", target=20.0, metric="spike_rate_hz_mean")
     eval_report = model.evaluate(signals, obj)
-    _, tune_report = model.tune(obj, optimizer="GSDR", steps=0)
+    _tune_res = model.tune(obj, optimizer="GSDR", steps=0)
+    _, tune_report = _tune_res.model, _tune_res.summary
 
     mf = model.manifest(
         signals=signals, readout=readout,

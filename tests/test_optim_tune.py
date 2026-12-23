@@ -99,7 +99,8 @@ def test_gsgd_path_requires_differentiable_or_surrogate():
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
     spec = jtfne.gsgd(learning_rate=0.02)  # differentiability_status="not_checked"
 
-    same_model, report = model.tune(obj, optimizer=spec, steps=10)
+    _tune_res = model.tune(obj, optimizer=spec, steps=10)
+    same_model, report = _tune_res.model, _tune_res.summary
     assert same_model is model
     assert report["tuning_status"] == "blocked_non_differentiable_path"
     assert report["acceptance_decision"] == "REVISE"
@@ -162,7 +163,8 @@ def test_optax_path_requires_differentiable_or_surrogate():
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
     spec = jtfne.optax_adam(learning_rate=1e-3)  # differentiability_status="not_checked"
 
-    same_model, report = model.tune(obj, optimizer=spec, steps=10)
+    _tune_res = model.tune(obj, optimizer=spec, steps=10)
+    same_model, report = _tune_res.model, _tune_res.summary
     assert same_model is model
     assert report["tuning_status"] == "blocked_non_differentiable_path"
     assert report["acceptance_decision"] == "REVISE"
@@ -173,7 +175,8 @@ def test_model_tune_gsdr_metadata_only():
     """Model.tune() with GSDR steps=0 must return metadata_only_no_steps_requested and unchanged model."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    same_model, report = model.tune(obj, optimizer="GSDR", steps=0)
+    _tune_res = model.tune(obj, optimizer="GSDR", steps=0)
+    same_model, report = _tune_res.model, _tune_res.summary
 
     assert same_model is model
     assert report["tuning_status"] == "metadata_only_no_steps_requested"
@@ -188,7 +191,8 @@ def test_model_tune_agsdr_metadata_only():
     model = _model()
     obj = jtfne.objective()
     spec = jtfne.agsdr(alpha=0.6)
-    same_model, report = model.tune(obj, optimizer=spec, steps=0)
+    _tune_res = model.tune(obj, optimizer=spec, steps=0)
+    same_model, report = _tune_res.model, _tune_res.summary
 
     assert same_model is model
     assert report["tuning_status"] == "metadata_only_no_steps_requested"
@@ -200,7 +204,8 @@ def test_model_tune_random_search_metadata_only():
     """Model.tune() with random_search steps=0 returns metadata_only_no_steps_requested."""
     model = _model()
     obj = jtfne.objective()
-    same_model, report = model.tune(obj, optimizer="random_search", steps=0)
+    _tune_res = model.tune(obj, optimizer="random_search", steps=0)
+    same_model, report = _tune_res.model, _tune_res.summary
 
     assert same_model is model
     assert report["tuning_status"] == "metadata_only_no_steps_requested"
@@ -222,7 +227,8 @@ def test_model_tune_optax_unavailable_non_strict_status():
     # Temporarily hide optax if present to test the unavailable path
     optax_mod = sys.modules.pop("optax", None)
     try:
-        same_model, report = model.tune(obj, optimizer=spec, steps=5, strict=False)
+        _tune_res = model.tune(obj, optimizer=spec, steps=5, strict=False)
+        same_model, report = _tune_res.model, _tune_res.summary
         # v0.0.6+: optax path always returns optax_guarded_path_no_loop_v0.0.8
         assert same_model is model
         assert report["tuning_status"] == "optax_guarded_path_no_loop_v0.0.8"
@@ -240,7 +246,8 @@ def test_model_tune_preserves_model_unchanged():
     static_before = str(model.static)
 
     # steps=0 → metadata-only path, always returns self unchanged
-    same_model, report = model.tune(obj, optimizer="GSDR", steps=0)
+    _tune_res = model.tune(obj, optimizer="GSDR", steps=0)
+    same_model, report = _tune_res.model, _tune_res.summary
 
     assert same_model is model
     assert str(model.params) == params_before
@@ -252,7 +259,8 @@ def test_tuning_report_json_safe():
     """Tuning report must serialize to JSON with allow_nan=False."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    _, report = model.tune(obj, optimizer="AGSDR", steps=5)
+    _tune_res = model.tune(obj, optimizer="AGSDR", steps=5)
+    _, report = _tune_res.model, _tune_res.summary
 
     json_str = json.dumps(report, allow_nan=False)
     assert isinstance(json_str, str)
@@ -265,7 +273,8 @@ def test_tuning_report_json_safe():
 def test_tuning_report_preserves_truth_gates():
     """Tuning report must always embed frozen truth gates."""
     model = _model()
-    _, report = model.tune(jtfne.objective(), optimizer="GSDR")
+    _tune_res = model.tune(jtfne.objective(), optimizer="GSDR")
+    _, report = _tune_res.model, _tune_res.summary
 
     assert report["claim_level"] == "computational_scaffold"
     assert report["field_claim_level"] == "proxy_readout"
@@ -279,7 +288,8 @@ def test_no_gradient_claim_for_spiking_reset_without_surrogate():
 
     # Explicitly non-differentiable; no surrogate declared
     spec = jtfne.optax_adam(differentiability_status="non_differentiable", surrogate_status="none")
-    same_model, report = model.tune(obj, optimizer=spec, steps=10)
+    _tune_res = model.tune(obj, optimizer=spec, steps=10)
+    same_model, report = _tune_res.model, _tune_res.summary
 
     assert same_model is model
     assert report["tuning_status"] == "blocked_non_differentiable_path"
@@ -297,7 +307,8 @@ def test_scalar_tune_report_includes_candidate_diagnostics():
     """Model.tune() blackbox path must include candidate_values, candidate_scores, score_variance, n_unique_scores."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    _, report = model.tune(obj, optimizer="AGSDR", steps=5, seed=42)
+    _tune_res = model.tune(obj, optimizer="AGSDR", steps=5, seed=42)
+    _, report = _tune_res.model, _tune_res.summary
 
     assert "candidate_values" in report
     assert "candidate_scores" in report
@@ -336,7 +347,7 @@ def test_tune_parameter_propagation_source_scale():
     """Tuning source_scale parameter must be supported and vary candidates."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    best_model, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="AGSDR",
         steps=3,
@@ -344,6 +355,7 @@ def test_tune_parameter_propagation_source_scale():
         parameter="source_scale",
         bounds=(0.5, 2.0),
     )
+    report = _tune_res.summary
 
     assert report["parameter"] == "source_scale"
     assert report["bounds"] == [0.5, 2.0]
@@ -357,7 +369,7 @@ def test_tune_parameter_propagation_drive_gain():
     """Tuning drive_gain parameter must be supported and vary candidates."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    best_model, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="random_search",
         steps=3,
@@ -365,6 +377,7 @@ def test_tune_parameter_propagation_drive_gain():
         parameter="drive_gain",
         bounds=(0.5, 2.0),
     )
+    report = _tune_res.summary
 
     assert report["parameter"] == "drive_gain"
     assert len(report["candidate_values"]) == 3
@@ -374,7 +387,7 @@ def test_tune_parameter_propagation_synaptic_gain():
     """Tuning synaptic_gain parameter must be supported and vary candidates."""
     model = _model()
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
-    best_model, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="GSDR",
         steps=3,
@@ -382,6 +395,7 @@ def test_tune_parameter_propagation_synaptic_gain():
         parameter="synaptic_gain",
         bounds=(0.1, 2.0),
     )
+    report = _tune_res.summary
 
     assert report["parameter"] == "synaptic_gain"
     assert len(report["candidate_values"]) == 3

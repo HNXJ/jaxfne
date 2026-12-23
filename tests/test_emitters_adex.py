@@ -814,3 +814,302 @@ def test_hdp_constant_schedule_matches_scalar_run():
         params, ext_lambda=np.full(100, 1.0), **kw
     )
     np.testing.assert_array_equal(np.asarray(sched["spikes"]), np.asarray(ref["spikes"]))
+
+
+def test_simulate_adex_state_continuation_bitwise_parity():
+    """Chunked simulate_adex(state=..., return_state=True) matches monolithic run bit-for-bit."""
+    params = make_adex_params(("E",) * 16 + ("PV",) * 4)
+    kw = dict(
+        dt_ms=DT_MS,
+        edge_pre=[0, 1, 2, 16, 17],
+        edge_post=[1, 2, 16, 0, 1],
+        edge_weight_nS=[4.0, 4.0, 3.0, 2.0, 2.0],
+        edge_receptor=[0, 0, 0, 1, 1],
+        edge_delay_steps=[5, 10, 8, 4, 6],
+        receptor_reversal_mV=(0.0, -80.0),
+        receptor_tau_ms=(2.0, 5.0),
+        decay="exp",
+        ext_targets=list(range(20)),
+        ext_lambda=1.2,
+        ext_weight_nS=1.5,
+        ext_receptor=0,
+        ext_delay_steps=4,
+        key=jax.random.PRNGKey(13),
+    )
+    full = simulate_adex(params, n_steps=200, record_v=True, **kw)
+    assert int(np.asarray(full["spikes"]).sum()) > 0, "fixture must spike"
+
+    c1 = simulate_adex(params, n_steps=100, record_v=True, return_state=True, **kw)
+    c2 = simulate_adex(params, n_steps=100, record_v=True, state=c1["state"], return_state=True, **kw)
+    spk_cat = np.concatenate([np.asarray(c1["spikes"]), np.asarray(c2["spikes"])], axis=0)
+    v_cat = np.concatenate([np.asarray(c1["V_mV"]), np.asarray(c2["V_mV"])], axis=0)
+    np.testing.assert_array_equal(spk_cat, np.asarray(full["spikes"]))
+    np.testing.assert_array_equal(v_cat, np.asarray(full["V_mV"]))
+    for k in ("V", "w", "ref", "g"):
+        np.testing.assert_array_equal(np.asarray(c2[k]), np.asarray(full[k]))
+
+    # Fail-closed checks
+    with pytest.raises(ValueError, match="V0_mV"):
+        simulate_adex(params, n_steps=10, V0_mV=np.full(20, -65.0), state=c1["state"], **kw)
+    bad_state = dict(c1["state"], n_neurons=19)
+    with pytest.raises(ValueError, match="n_neurons"):
+        simulate_adex(params, n_steps=10, state=bad_state, **kw)
+    with pytest.raises(ValueError, match="source_feedback"):
+        simulate_adex(
+            params,
+            n_steps=10,
+            state=c1["state"],
+            source_feedback={"mode": "record_only", "R": np.zeros((1, 20, 2), dtype=np.float32)},
+            **kw,
+        )
+
+
+def test_simulate_adex_chunks_public_helper_parity_and_no_v():
+    """Public simulate_adex_chunks matches model.simulate bit-for-bit without V allocation or HDP w_bounds."""
+    import jaxfne as jtfne
+    from jaxfne.emitters_adex import simulate_adex_chunks
+
+    cfg = (
+        jtfne.configuration()
+        .network(name="V1", n=8, cell_types={"E": 0.75, "PV": 0.25})
+        .emitter(family="adex", adex_decay="exp")
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+        .connections(
+            name="e_e",
+            source={"cell_type": "E"},
+            target={"cell_type": "E"},
+            probability=0.5,
+            weight=60.0,
+            mechanism="AMPA",
+            delay_ms=0.5,
+        )
+    )
+    model = jtfne.construct(cfg)
+    sim = jtfne.simulation(
+        duration_ms=10.0,
+        dt_ms=0.1,
+        poisson_drive={
+            "n_sources": 4,
+            "rate_hz": 300.0,
+            "weight_nS": 2.0,
+            "mechanism": "AMPA",
+            "target_cell_types": ["E", "PV"],
+            "delay_ms": 0.4,
+            "seed": 5,
+        },
+    )
+    ref = model.simulate(sim)
+    chunks = list(simulate_adex_chunks(model, sim, chunk_steps=40, record_v=False))
+    assert len(chunks) == 3  # 40 + 40 + 20 = 100 steps
+    assert all("V_mV" not in c for c in chunks)
+    spk_cat = np.concatenate([c["spikes"] for c in chunks], axis=0)
+    np.testing.assert_array_equal(spk_cat, np.asarray(ref.spikes, dtype=bool))
+
+
+def test_packet_b_adex_chunks_fail_closed_bfloat16_record_v_and_state_guards():
+    """Packet B: R-02, R-03, R-05, R-06, R-10, R-12, R-13, and R-14 record_v=True parity."""
+    import jaxfne as jtfne
+    from jaxfne.emitters_adex import simulate_adex_chunks
+
+    cfg = (
+        jtfne.configuration()
+        .network(name="V1", n=8, cell_types={"E": 0.75, "PV": 0.25})
+        .emitter(family="adex", adex_decay="exp")
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+        .connections(
+            name="e_e",
+            source={"cell_type": "E"},
+            target={"cell_type": "E"},
+            probability=0.5,
+            weight=60.0,
+            mechanism="AMPA",
+            delay_ms=0.5,
+        )
+    )
+    model = jtfne.construct(cfg)
+    pdrive = {
+        "n_sources": 4,
+        "rate_hz": 300.0,
+        "weight_nS": 2.0,
+        "mechanism": "AMPA",
+        "target_cell_types": ["E", "PV"],
+        "delay_ms": 0.4,
+        "seed": 5,
+    }
+    sim = jtfne.simulation(duration_ms=10.0, dt_ms=0.1, poisson_drive=pdrive)
+
+    # R-13: eager validation without calling next()
+    with pytest.raises(ValueError, match="chunk_steps"):
+        simulate_adex_chunks(model, sim, chunk_steps=0)
+
+    # R-02: fail-closed on unsupported Simulation manipulations & RuntimeConfig
+    sim_ev = jtfne.simulation(duration_ms=5.0, dt_ms=0.1, runtime=jtfne.RuntimeConfig(edge_delivery="event"))
+    with pytest.raises(ValueError, match="edge_delivery"):
+        simulate_adex_chunks(model, sim_ev, chunk_steps=10)
+    sim_hdp = jtfne.simulation(duration_ms=5.0, dt_ms=0.1, runtime=jtfne.RuntimeConfig(enable_hdp=True))
+    with pytest.raises(ValueError, match="enable_hdp"):
+        simulate_adex_chunks(model, sim_hdp, chunk_steps=10)
+
+    # R-05: fail-closed on drive windows
+    sim_win = jtfne.simulation(
+        duration_ms=5.0, dt_ms=0.1, poisson_drive={**pdrive, "t_start_ms": 1.0, "t_stop_ms": 4.0}
+    )
+    with pytest.raises(ValueError, match="time windows"):
+        simulate_adex_chunks(model, sim_win, chunk_steps=10)
+
+    # R-06: bfloat16 uses compute_dtype (float32, matching default simulate) rather than actual_dtype
+    sim_bf16 = jtfne.simulation(
+        duration_ms=5.0, dt_ms=0.1, poisson_drive=pdrive, runtime=jtfne.RuntimeConfig(dtype="bfloat16")
+    )
+    sim_f32_5 = jtfne.simulation(duration_ms=5.0, dt_ms=0.1, poisson_drive=pdrive)
+    res_f32_5 = model.simulate(sim_f32_5)
+    chunks_bf16 = list(simulate_adex_chunks(model, sim_bf16, chunk_steps=20, record_v=True))
+    assert chunks_bf16[0]["V_mV"].dtype == np.float32
+    spk_bf16 = np.concatenate([c["spikes"] for c in chunks_bf16], axis=0)
+    np.testing.assert_array_equal(spk_bf16, np.asarray(res_f32_5.spikes, dtype=bool))
+
+    # R-14: record_v=True chunk parity
+    res_v = model.simulate(sim)
+    chunks_v = list(simulate_adex_chunks(model, sim, chunk_steps=35, record_v=True))
+    v_cat = np.concatenate([c["V_mV"] for c in chunks_v], axis=0)
+    np.testing.assert_array_equal(v_cat, np.asarray(res_v.V_m))
+
+    # R-10 & R-12: step is jnp.int32 (JIT-traceable) and malformed ext_key raises ValueError
+    params = make_adex_params(["E"] * 4)
+    base_kw = dict(
+        dt_ms=0.1,
+        decay="exp",
+        edge_pre=np.zeros(0, dtype=np.int32),
+        edge_post=np.zeros(0, dtype=np.int32),
+        edge_weight_nS=np.zeros(0, dtype=np.float32),
+        edge_receptor=np.zeros(0, dtype=np.int32),
+        edge_delay_steps=np.zeros(0, dtype=np.int32),
+        receptor_reversal_mV=(0.0,),
+        receptor_tau_ms=(2.0,),
+        ext_targets=np.arange(4, dtype=np.int32),
+        ext_weight_nS=2.0,
+        ext_receptor=0,
+        ext_delay_steps=2,
+        key=jax.random.PRNGKey(1),
+    )
+    c1 = simulate_adex(params, n_steps=10, ext_lambda=0.05, return_state=True, **base_kw)
+    assert isinstance(c1["state"]["step"], jax.Array)
+    bad_key_state = dict(c1["state"], ext_key="not_a_key")
+    with pytest.raises(ValueError, match="ext_key"):
+        simulate_adex(params, n_steps=10, ext_lambda=0.05, state=bad_key_state, **base_kw)
+    # R-03: 1D ext_lambda schedule and drive windows refused with state=
+    with pytest.raises(ValueError, match="ext_lambda"):
+        simulate_adex(params, n_steps=10, ext_lambda=np.full(10, 0.05), state=c1["state"], **base_kw)
+    with pytest.raises(ValueError, match="ext_t_start_steps"):
+        simulate_adex(params, n_steps=10, ext_lambda=0.05, ext_t_start_steps=2, ext_t_stop_steps=8, state=c1["state"], **base_kw)
+
+    # R-12 multi-drive (extm) chunked parity test
+    sim_multi = jtfne.simulation(
+        duration_ms=5.0,
+        dt_ms=0.1,
+        poisson_drive=[
+            {**pdrive, "target_cell_types": ["E"], "seed": 5},
+            {**pdrive, "target_cell_types": ["PV"], "seed": 6},
+        ],
+    )
+    ref_multi = model.simulate(sim_multi)
+    chunks_multi = list(simulate_adex_chunks(model, sim_multi, chunk_steps=20, record_v=False))
+    spk_multi = np.concatenate([c["spikes"] for c in chunks_multi], axis=0)
+    np.testing.assert_array_equal(spk_multi, np.asarray(ref_multi.spikes, dtype=bool))
+
+
+def _small_network(**extra):
+    kw = dict(
+        dt_ms=DT_MS,
+        edge_pre=np.array([0, 1], dtype=np.int32),
+        edge_post=np.array([1, 2], dtype=np.int32),
+        edge_weight_nS=np.array([2.0, 2.0], dtype=np.float32),
+        edge_receptor=np.array([0, 0], dtype=np.int32),
+        edge_delay_steps=np.array([2, 3], dtype=np.int32),
+        receptor_reversal_mV=(0.0,),
+        receptor_tau_ms=(2.0,),
+        decay="exp",
+        I_ext_pA=np.array([300.0, 100.0, 0.0], dtype=np.float32),
+    )
+    kw.update(extra)
+    return make_adex_params(["E", "PV", "E"]), kw
+
+
+@pytest.mark.parametrize("bad", [1.5, -5, True, -1, np.float32(2.0)])
+def test_simulate_adex_state_step_must_be_a_nonnegative_integer(bad):
+    params, kw = _small_network()
+    first = simulate_adex(params, n_steps=10, return_state=True, **kw)
+    with pytest.raises(ValueError, match=r"state\['step'\]"):
+        simulate_adex(params, n_steps=10, state=dict(first["state"], step=bad), **kw)
+
+
+def test_simulate_adex_state_step_accepts_integers_and_traced_values():
+    params, kw = _small_network()
+    first = simulate_adex(params, n_steps=10, return_state=True, **kw)
+    for good in (0, 7, np.int64(3), jnp.int32(4)):
+        simulate_adex(params, n_steps=10, state=dict(first["state"], step=good), **kw)
+    # Control: the continuation from the returned counter is unchanged.
+    direct = simulate_adex(params, n_steps=10, state=first["state"], **kw)
+    # A state that went through np.savez holds every entry as an array, 0-d for the counters.
+    restored = {k: v if v is None else np.asarray(v) for k, v in first["state"].items()}
+    resumed = simulate_adex(params, n_steps=10, state=restored, **kw)
+    np.testing.assert_array_equal(np.asarray(resumed["V"]), np.asarray(direct["V"]))
+
+    def run(step):
+        out = simulate_adex(params, n_steps=10, state=dict(first["state"], step=step), **kw)
+        return out["V"]
+
+    jax.jit(run)(jnp.int32(5))
+
+
+def test_simulate_adex_state_step_that_is_not_a_scalar_integer_is_refused():
+    params, kw = _small_network()
+    first = simulate_adex(params, n_steps=10, return_state=True, **kw)
+    with pytest.raises(ValueError, match=r"state\['step'\]"):
+        simulate_adex(params, n_steps=10, state=dict(first["state"], step=[1]), **kw)
+
+
+def test_hdp_registered_state_step_uses_the_same_check():
+    from jaxfne.emitters_adex import _checked_state_step
+
+    assert _checked_state_step(3) == 3
+    assert _checked_state_step(jnp.int32(3)) == 3
+    assert _checked_state_step(np.asarray(3, dtype=np.int32)) == 3
+    for bad in (1.5, -5, True, np.float32(1.0), jnp.float32(1.0), jnp.zeros((2,), jnp.int32), "3",
+                np.asarray(3.0), np.asarray(True), np.asarray([3]), np.asarray(-3)):
+        with pytest.raises(ValueError, match=r"state\['step'\]"):
+            _checked_state_step(bad)
+
+
+@pytest.mark.parametrize("bad", [3, 0, -2, 11, 1.5, 5.0, True])
+def test_checkpoint_every_must_be_a_positive_divisor_of_n_steps(bad):
+    params, kw = _small_network()
+    with pytest.raises(ValueError, match=r"checkpoint_every.*positive divisor"):
+        simulate_adex(params, n_steps=10, checkpoint_every=bad, **kw)
+    # Control: a divisor runs and matches the plain run.
+    plain = simulate_adex(params, n_steps=10, **kw)
+    blocked = simulate_adex(params, n_steps=10, checkpoint_every=5, **kw)
+    np.testing.assert_array_equal(np.asarray(plain["V"]), np.asarray(blocked["V"]))
+
+
+def test_checkpoint_every_refuses_source_feedback():
+    params, kw = _small_network()
+    feedback = {"R": np.zeros((10, 3, 1), dtype=np.float32)}
+    with pytest.raises(ValueError, match="checkpoint_every"):
+        simulate_adex(params, n_steps=10, checkpoint_every=5, source_feedback=feedback, **kw)
+    simulate_adex(params, n_steps=10, source_feedback=feedback, **kw)
+
+
+def test_checkpoint_every_refuses_delay_zero_edges():
+    params, kw = _small_network(
+        edge0_pre=np.array([0], dtype=np.int32),
+        edge0_post=np.array([2], dtype=np.int32),
+        edge0_weight_nS=np.array([1.0], dtype=np.float32),
+        edge0_receptor=np.array([0], dtype=np.int32),
+        intra_step_rounds=2,
+    )
+    with pytest.raises(ValueError, match="checkpoint_every.*delay-0"):
+        simulate_adex(params, n_steps=10, checkpoint_every=5, **kw)
+    simulate_adex(params, n_steps=10, **kw)
+
+

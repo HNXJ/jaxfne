@@ -14,6 +14,11 @@ Any run where weights change: HDP rules, masks, frozen controls, clamps.
 2. Live code: `jaxfne.hdp_network` (`projection_mask`, `enable_plasticity`,
    `disable_plasticity`, `clamp_plasticity`, `pin_projection_weights`), `Configuration.hdp`.
 
+## TUNE
+- API: `jaxfne.optim`, `jaxfne.objectives` (`Objective`, `rate_targets`, `EdgeParameterSpec`/`MatrixParameterSpec`, `Model.tune()`), provenance frozen via `with_trained_weights`.
+- `Model.tune()` accepts `optax_adam`, `optax_adamw`, `optax_sgd`, or raw `optax.GradientTransformation`; non-`supervised` `agsdr_optax_transform` modes are refused by `Model.tune()` (and `supervised` is pass-through) — use a direct loop passing `aux_updates=...`.
+- Black-box optimizers (`agsdr` / evolutionary) score each candidate with its own simulation seed unless shared seeds are requested; always re-evaluate `best_parameters` on fresh independent seeds before claiming improvement. Route verification to `jaxfne-verify`.
+
 ## RULES
 - Every plastic result needs a fixed-W control on the identical realized network.
 - Masks select edges by realized ownership (`jaxfne.ensemble_edge_ownership` for ensembles);

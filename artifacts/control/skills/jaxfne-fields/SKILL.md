@@ -10,8 +10,8 @@ metadata:
 Computing LFP, CSD, `phi_e`, EEG/MEG sphere leadfields, 1D Poisson solves, or calibrated physical field outputs ($s = \mathcal C(z,\dot z,u;\theta)$, $\mathcal L_\sigma \phi = s$, $y = \mathcal H(z,\phi) + \epsilon$).
 
 ## AUTHORITIES
-1. Field operators (`jaxfne.fields`): `project_laminar_sources` (`proxy`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head`), `kernel_lfp`, `experimental_poisson_1d` (`solvers`), `CalibrationTransform` / `apply_calibration` / `EpistemicRefusal` (`probes`), `disc_potential_matrix` / `kirchhoff_planar_source_matrix` (`ephaptic`).
-2. Spectral & agent surfaces: `jaxfne.analysis.field_spectral`, `jaxfne.jnwb_view` (`to_jnwb`, `jnwb_series_units`), `jaxfne.agent` (`observe`).
+1. Field operators (`jaxfne.fields`): `project_laminar_sources` (`proxy`), `line_source_lfp`, `column_dipole`, `meg_sphere_leadfield`, `eeg_sphere_leadfield`, `SphereForward` (`head`), `kernel_lfp`, `experimental_poisson_1d` (`solvers`), `CalibrationTransform` / `apply_calibration` / `EpistemicRefusal` (`probes`).
+2. Spectral, ephaptic & agent surfaces: query `jaxfne.public_surface.discover_capabilities("field")` for the full live inventory (`jaxfne.analysis.{spectral,field_spectral,granger}`, `jaxfne.fields.ephaptic`, `jaxfne.jnwb_view`, lazy `jaxfne.vis` `[viz]`, `jaxfne.agent.observe`). Granger directionality is predictive dependence, not causal synaptic proof. `coherence_limited_lfp_power` realizes coherence radius via an anchored spatial patch grid.
 
 ## RULES
 - Every uncalibrated projection is a `RELATIVE_PROXY` (never physical Volts/Teslas); physical amplitudes require an explicit `CalibrationTransform` applied via `apply_calibration()` (direct relabeling raises `EpistemicRefusal`).

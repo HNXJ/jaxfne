@@ -21,6 +21,7 @@ if str(_PAPER_DIR) not in sys.path:
     sys.path.insert(0, str(_PAPER_DIR))
 
 import jax
+import jax.numpy as jnp
 import jaxfne as J
 import numpy as np
 
@@ -39,8 +40,19 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
-def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5, dt_ms: float = DT_MS) -> dict:
-    """Execute points A-D via jaxfne.construct + jaxfne.simulate and score against PREREG_P3_v4."""
+def run_p6(
+    *,
+    seeds: tuple[int, ...] = (100,),
+    n: int = 12500,
+    t_s: float = 2.5,
+    dt_ms: float = DT_MS,
+    out_suffix: str = "",
+) -> dict:
+    """Execute points A-D via jaxfne.construct + jaxfne.simulate and score against PREREG_P3_v4.
+
+    ``out_suffix`` names a separate receipt pair (``score_p6<suffix>.json``, ``manifest<suffix>.json``)
+    so a run at another ``dt_ms`` never overwrites the preserved default-``dt`` receipt.
+    """
     t0 = time.perf_counter()
     points = ("A", "B", "C", "D")
     per_point: dict[str, list[dict]] = {pt: [] for pt in points}
@@ -60,9 +72,10 @@ def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5,
             sim = build_sim(point=pt, n=n, T_s=t_s, dt_ms=float(dt_ms), seed=seed, dtype="float32")
             signals = model.simulate(sim)
             spikes = np.asarray(signals.spikes, dtype=bool)
-            v_m = np.asarray(signals.V_m)
-            assert bool(np.isfinite(v_m).all()), f"non-finite V_m at point {pt} seed {seed}"
-            realized_dtype = str(v_m.dtype)
+            # Finite check and dtype on the device array: no second host copy of V_m at dt=0.1 ms.
+            assert bool(jnp.isfinite(signals.V_m).all()), f"non-finite V_m at point {pt} seed {seed}"
+            realized_dtype = str(signals.V_m.dtype)
+            del signals, model
             reg = score(spikes, float(dt_ms), burn_in_ms=500.0, freq_res_hz=1.0)
             per_point[pt].append(
                 {
@@ -122,11 +135,18 @@ def run_p6(*, seeds: tuple[int, ...] = (100,), n: int = 12500, t_s: float = 2.5,
         "seeds": list(seeds),
         "regime": "brunel2000_p6_public_api_fresh_seeds",
     }
-    (_HERE / "score_p6.json").write_text(json.dumps(score_payload, indent=2) + "\n", encoding="utf-8")
-    (_HERE / "manifest.json").write_text(json.dumps(manifest_payload, indent=2) + "\n", encoding="utf-8")
+    (_HERE / f"score_p6{out_suffix}.json").write_text(json.dumps(score_payload, indent=2) + "\n", encoding="utf-8")
+    (_HERE / f"manifest{out_suffix}.json").write_text(json.dumps(manifest_payload, indent=2) + "\n", encoding="utf-8")
     return score_payload
 
 
 if __name__ == "__main__":
-    res = run_p6()
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dt-ms", type=float, default=DT_MS)
+    ap.add_argument("--suffix", default="")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[100])
+    args = ap.parse_args()
+    res = run_p6(seeds=tuple(args.seeds), dt_ms=args.dt_ms, out_suffix=args.suffix)
     print(json.dumps({"verdict": res["verdict"], "elapsed_s": res["elapsed_s"], "pass": {k: v["pass"] for k, v in res["criteria"].items()}}, indent=2))

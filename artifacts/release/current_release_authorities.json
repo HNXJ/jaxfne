@@ -1,8 +1,8 @@
 {
   "schema": "jaxfne.current_release_authorities.v1",
-  "release_target_version": "0.5.16",
-  "notes": "v0.5.16 published 2026-12-15 (tag v0.5.16 c5495dc6 on 84757c9f, main PR #144 at cde0397e, GitHub Release, PyPI 0.5.16 via publish.yml #49617911080); receipt below. Published predecessor v0.5.15. JaxFNE returned to consumer-driven maintenance (posture: maintenance_only).",
-  "release_receipt": "artifacts/release/v0_5_16_release_receipt.json",
+  "release_target_version": "0.5.18",
+  "notes": "v0.5.18 release candidate on dev (published predecessor v0.5.17: receipt artifacts/release/v0_5_17_release_receipt.json, tag v0.5.17 3acca94c on 13d516db, main 155e02a4, PyPI 0.5.17). main promotion, tag and PyPI publication remain owner-held.",
+  "release_receipt": "artifacts/release/v0_5_18_release_receipt.json",
   "programme_entry": "artifacts/programme/receipts/v0_4_23/v0_4_23_entry_receipt.md",
   "acceptance_goals": "artifacts/assurance/private_acceptance/jaxfne_v0_4_22_programme_acceptance.md",
   "acceptance_goal_count": 5,

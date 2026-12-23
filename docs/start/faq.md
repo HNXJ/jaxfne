@@ -11,7 +11,7 @@ A: jaxfne requires Python 3.11 or later (supports 3.11-3.15). Blocking CI valida
 
 **Q: Can I run jaxfne on GPU?**
 
-A: JAX can place jaxfne computations on a GPU through its device configuration. Examples are CPU-first, and 0.5.16 release acceptance is CPU-scoped with bounded RTX A4000 GPU qualification across Regimes `D`, `HI`, and `HF`. Unrestricted GPU numerical equivalence and deterministic behaviour remain outside release acceptance; see the GPU findings in the runtime reference.
+A: JAX can place jaxfne computations on a GPU through its device configuration. Examples are CPU-first, and 0.5.17 release acceptance is CPU-scoped with bounded RTX A4000 GPU qualification across Regimes `D`, `HI`, and `HF`. Unrestricted GPU numerical equivalence and deterministic behaviour remain outside release acceptance; see the GPU findings in the runtime reference.
 
 **Q: How do I install JAX with GPU support?**
 
@@ -57,7 +57,7 @@ A: Call `jtfne.enable_x64()` (or set `JAX_ENABLE_X64=1`) **before** creating any
 
 **Q: Why does `recompilation_guard` warn or raise?**
 
-A: `RuntimeConfig(recompilation_guard="warning" | "exception" | "off")` flags repeated JIT compilations for distinct shapes or static keys. Keep `(n_steps, n_units, batch)` fixed across repeated calls or pass `jit=True` with `Model.simulate_batch` / `Model.tune(..., batch_candidates=True)`.
+A: `RuntimeConfig(recompilation_guard="warning" | "exception" | "off")` flags repeated JIT compilations: the same key compiled twice by one Model (raises in `"exception"` mode), a new shape in the process, and, as a warning only, a Model compiling a key another Model already compiled (every Model compiles for itself, so reuse one Model across runs where its parameters allow). Keep `(n_steps, n_units, batch)` fixed across repeated calls or pass `jit=True` with `Model.simulate_batch` / `Model.tune(..., batch_candidates=True)`.
 
 **Q: Why did `delay_ms` fail grid alignment?**
 

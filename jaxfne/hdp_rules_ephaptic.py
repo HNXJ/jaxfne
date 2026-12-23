@@ -37,6 +37,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, register_hdp_rule
+from .validation import _asarray_fixed, _holds_tracer
 
 #: Registry name of the rule.
 EPHAPTIC_RULE_NAME = "ephaptic_field"
@@ -51,8 +52,9 @@ def ephaptic_kernel(positions, *, sigma, cutoff, normalize="row"):
     ``positions``. Self pairs and coincident positions (``d_ij^2 = 0`` in float64) are excluded.
     ``normalize="row"`` scales each row to sum 1; a row without neighbours, or whose
     weights all underflow to 0, stays 0. ``"none"`` keeps the raw Gaussian.
-    Returns ``{"src", "dst", "weight"}`` as numpy arrays; entry k adds
-    ``weight[k] * (v[src[k]] - v_rest)`` to neuron ``dst[k]``.
+    Returns ``{"src", "dst", "weight", "n"}``: numpy arrays, entry k adds
+    ``weight[k] * (v[src[k]] - v_rest)`` to neuron ``dst[k]``, and ``n`` is the number of
+    positions, which the rule compares with the model's neuron count.
     """
     pos = np.asarray(positions, dtype=np.float64)
     if pos.ndim != 2:
@@ -72,24 +74,141 @@ def ephaptic_kernel(positions, *, sigma, cutoff, normalize="row"):
         row = np.bincount(dst, weights=weight, minlength=pos.shape[0])[dst]
         # A row whose weights all underflow to 0 stays 0 instead of 0/0.
         weight = np.divide(weight, row, out=np.zeros_like(weight), where=row > 0.0)
-    return {"src": src, "dst": dst, "weight": weight}
+    return {"src": src, "dst": dst, "weight": weight, "n": int(pos.shape[0])}
+
+
+_INT32_MAX = int(np.iinfo(np.int32).max)
+
+
+def _is_real(dtype):
+    return jnp.issubdtype(dtype, jnp.floating) or jnp.issubdtype(dtype, jnp.integer)
+
+
+def _host_array(value):
+    """``value`` as a NumPy array; entries such as ``Fraction`` or ``Decimal`` become float64."""
+    arr = np.asarray(value)
+    if arr.dtype == object and not any(isinstance(x, (bool, np.bool_, str, bytes)) for x in arr.flat):
+        try:
+            arr = np.array([float(x) for x in arr.flat], np.float64).reshape(arr.shape)
+        except (TypeError, ValueError, OverflowError):
+            pass  # the dtype stays object, which the callers refuse
+    return arr
+
+
+def _check_scalar(name, value):
+    """Return ``value`` as a float when it is a finite real number; a traced real value passes."""
+    if _holds_tracer(value):
+        arr = jnp.asarray(value)
+        if arr.shape != () or not _is_real(arr.dtype):
+            raise ValueError(f"ephaptic_field {name} must be a finite real scalar, got a traced "
+                             f"{arr.dtype} array of shape {arr.shape}")
+        return value
+    arr = _host_array(value)
+    out = float(arr) if arr.ndim == 0 and _is_real(arr.dtype) else None
+    if out is None or not np.isfinite(out):
+        raise ValueError(f"ephaptic_field {name} must be a finite real number, got {value!r}")
+    return out
+
+
+def _check_finite_real(name, value):
+    """Refuse a value of any shape that is not real or, when fixed, not finite."""
+    traced = _holds_tracer(value)
+    arr = jnp.asarray(value) if traced else _host_array(value)
+    if not _is_real(arr.dtype) or (not traced and not np.all(np.isfinite(arr))):
+        raise ValueError(f"ephaptic_field {name} must be real and finite, got {arr.dtype} {value!r}")
+
+
+def _check_n(n):
+    """``n`` as an int, or as the traced integer scalar; ``None`` stays ``None``."""
+    if n is None or isinstance(n, jax.core.Tracer) and n.shape == () and n.dtype.kind in "iu":
+        return n
+    arr = None if isinstance(n, jax.core.Tracer) else np.asarray(n)
+    if arr is None or arr.ndim != 0 or arr.dtype.kind not in "iu" or int(arr) < 0:
+        raise ValueError(f"kernel 'n' must be a non-negative integer scalar, got {n!r}")
+    return int(arr)
+
+
+def _check_weight(weight):
+    """Refuse complex weights and, when fixed, weights that are not finite."""
+    if any(np.iscomplexobj(leaf) for leaf in jax.tree_util.tree_leaves(weight)):
+        raise ValueError("kernel 'weight' must be real, got complex values")
+    if not _holds_tracer(weight) and not np.all(np.isfinite(np.asarray(weight, np.float64))):
+        raise ValueError("kernel weight must be finite")
+
+
+def _check_id_range(name, ids, n, n_given):
+    """Refuse concrete ids outside ``[0, n)``; ``n_given`` says whether ``n`` is the kernel's own."""
+    if np.size(ids) == 0 or (int(np.min(ids)) >= 0 and int(np.max(ids)) < n):
+        return
+    span = f"[{int(np.min(ids))}, {int(np.max(ids))}]"
+    if n_given:
+        raise ValueError(f"ephaptic_field kernel {name!r} holds ids in {span}, outside [0, {n}) of "
+                         f"the kernel's {n} positions. n is the kernel's own number of positions; "
+                         "a kernel for a block of a larger model needs n set to the model's "
+                         "neuron count")
+    raise ValueError(f"ephaptic_field kernel {name!r} holds ids in {span}, outside [0, {n}) of "
+                     f"the model's {n} neurons")
+
+
+def _check_ids(name, value):
+    """Return the ids as a numpy array (``None`` when traced) after the integer and sign checks."""
+    if _holds_tracer(value):
+        arr = jnp.asarray(value)
+        if arr.ndim != 1 or arr.dtype.kind not in "iu":
+            raise ValueError(f"kernel {name!r} must be a 1-d integer array, got {arr.dtype} "
+                             f"of shape {arr.shape}")
+        return None
+    arr = np.asarray(value)
+    if arr.size == 0 and arr.ndim == 1:
+        return arr.astype(np.int32)
+    if arr.ndim != 1 or arr.dtype.kind not in "iu":
+        raise ValueError(f"kernel {name!r} must be a 1-d integer array, got dtype {arr.dtype} "
+                         f"of shape {arr.shape}")
+    if int(arr.min()) < 0:
+        raise ValueError(f"kernel {name!r} holds a negative id ({int(arr.min())})")
+    if int(arr.max()) > _INT32_MAX:
+        raise ValueError(f"kernel {name!r} holds an id ({int(arr.max())}) beyond int32")
+    return arr
 
 
 def ephaptic_rule_params(kernel, *, alpha, v_rest):
-    """``hdp_rule_params`` for ``ephaptic_field`` from a kernel and the two scalars."""
+    """``hdp_rule_params`` for ``ephaptic_field`` from a kernel and the two scalars.
+
+    Refuses ids that are not integers (bool and float included) or are negative, arrays of
+    unequal length (one scalar ``weight`` serves every pair), complex or non-finite weights, and
+    ``alpha`` or ``v_rest`` that is not a finite real number (a traced value passes, and so does a
+    number that converts to a finite float, such as ``Fraction`` or ``Decimal``). The kernel's
+    number of positions ``n`` (an integer scalar, concrete or traced) is carried when given and
+    left out when not; the rule compares a concrete ``n`` with the model's neuron count, and a
+    traced ``n`` cannot be compared.
+    """
     missing = [k for k in _KERNEL_KEYS if k not in kernel]
     if missing:
         raise ValueError(f"kernel lacks {missing}; build it with ephaptic_kernel")
-    return {
-        "alpha": alpha if isinstance(alpha, jax.core.Tracer) else float(alpha),
-        "v_rest": v_rest if isinstance(v_rest, jax.core.Tracer) else float(v_rest),
-        "src": jnp.asarray(kernel["src"], jnp.int32),
-        "dst": jnp.asarray(kernel["dst"], jnp.int32),
-        "weight": jnp.asarray(
-            kernel["weight"],
-            dtype=jnp.float64 if bool(jax.config.jax_enable_x64) else jnp.float32,
-        ),
+    alpha = _check_scalar("alpha", alpha)
+    v_rest = _check_scalar("v_rest", v_rest)
+    ids = {k: _check_ids(k, kernel[k]) for k in ("src", "dst")}
+    _check_weight(kernel["weight"])
+    # Fixed arrays stay concrete inside jit, so the rule can check them there as well.
+    arrays = {
+        "src": _asarray_fixed(kernel["src"], jnp.int32),
+        "dst": _asarray_fixed(kernel["dst"], jnp.int32),
+        "weight": _asarray_fixed(
+            kernel["weight"], jnp.float64 if bool(jax.config.jax_enable_x64) else jnp.float32),
     }
+    _check_weight(arrays["weight"])  # a finite float64 weight may overflow float32
+    lengths = {k: a.shape for k, a in arrays.items() if k != "weight" or a.ndim > 0}
+    if len(set(lengths.values())) != 1:
+        raise ValueError(f"kernel src, dst and weight must have equal length, got {lengths}")
+    params = {"alpha": alpha, "v_rest": v_rest, **arrays}
+    n = _check_n(kernel.get("n"))
+    if n is not None:
+        if isinstance(n, int):
+            for k, arr in ids.items():
+                if arr is not None:
+                    _check_id_range(k, arr, n, True)
+        params["n"] = n
+    return params
 
 
 def ephaptic_field(v, *, src, dst, weight, alpha, v_rest):
@@ -102,6 +221,18 @@ def _step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     p = ctx.rule_params
     if any(p[k] is None for k in (*_KERNEL_KEYS, "v_rest")):
         raise ValueError("ephaptic_field needs src, dst, weight and v_rest; use ephaptic_rule_params")
+    _check_finite_real("alpha", p["alpha"])
+    _check_finite_real("v_rest", p["v_rest"])
+    _check_weight(p["weight"])
+    n_model = int(ctx.n_neurons)
+    n_kernel = _check_n(p.get("n"))
+    if isinstance(n_kernel, int) and n_kernel != n_model:
+        raise ValueError(f"ephaptic_field kernel was built for {n_kernel} positions but the "
+                         f"model has {n_model} neurons; a kernel for a block of a larger model "
+                         "needs n set to the model's neuron count")
+    for k in ("src", "dst"):
+        if not _holds_tracer(p[k]):
+            _check_id_range(k, np.asarray(p[k]), n_model, n_kernel is not None)
     phi = ephaptic_field(ctx.v, src=p["src"], dst=p["dst"], weight=p["weight"],
                          alpha=p["alpha"], v_rest=p["v_rest"])
     jump = phi - ctx.aux
@@ -117,7 +248,8 @@ register_hdp_rule(
         aux_layout="per_neuron",
         scope="node",
         b_bounds=(-float("inf"), float("inf")),
-        default_params={"alpha": 0.0, "v_rest": None, "src": None, "dst": None, "weight": None},
+        default_params={"alpha": 0.0, "v_rest": None, "src": None, "dst": None, "weight": None,
+                        "n": None},
     ),
     _step,
 )

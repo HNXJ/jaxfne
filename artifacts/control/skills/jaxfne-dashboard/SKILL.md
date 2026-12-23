@@ -8,7 +8,7 @@ metadata:
 
 ## WHEN
 After a push to `dev` that touches `artifacts/etudes/papers/`, `dashboard/`, `artifacts/todo_stack.md`,
-`artifacts/open_stack.md` or saved outputs under `artifacts/`; or when Hamm asks for a refresh.
+`artifacts/open_stack.md` or saved outputs under `artifacts/`; or when HN asks for a refresh.
 
 ## AUTHORITIES
 `scripts/lane_dashboard/jaxfne_dashboard.py` (data), `scripts/lane_dashboard/template/` (page),
@@ -26,7 +26,7 @@ After a push to `dev` that touches `artifacts/etudes/papers/`, `dashboard/`, `ar
    exits non-zero when one is over).
 5. Publish: Artifact publish with `file_path` `<scratch>/pub/index.html`, `url` the existing dashboard
    artifact (keeps its link), `files` {`app.js`, `lanes.json`, `analyses.json`} from `<scratch>/pub/`.
-   A first publish (no url) needs Hamm's ask; never pin unless he asks.
+   A first publish (no url) needs HN's ask; never pin unless requested.
 6. Report: the link, lane and analysis row counts, the commit read, and the generator's not-found lines.
 
 ## RULES

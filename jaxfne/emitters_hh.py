@@ -38,6 +38,8 @@ import jax.errors
 import jax.numpy as jnp
 import numpy as np
 
+from .validation import _holds_tracer
+
 # PORT_SPEC.md A1: reference HH values (jaxley channels/hh.py, read as data).
 HH_CELL_TYPE_DEFAULTS: dict[str, dict[str, float]] = {
     "E": {
@@ -167,6 +169,18 @@ def _exp_euler_gate(x, dt_ms, alpha, beta):
     e = _save_exp(-ratio)
     one_minus_e = jnp.where(ratio < 1e-3, -jnp.expm1(-ratio), 1.0 - e)
     return x * e + x_inf * one_minus_e
+
+
+def _host_all(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
+    """``bool(all(predicate(x)))`` for an input of ``simulate_hh``.
+
+    A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
+    eagerly (``converted`` is traced there). A traced input is judged on ``converted`` as before.
+    """
+    if not _holds_tracer(given):
+        with jax.ensure_compile_time_eval():
+            return bool(jnp.all(predicate(jnp.asarray(given, dtype))))
+    return bool(jnp.all(predicate(converted)))
 
 
 def _require_finite_dt(value: Any, name: str) -> None:
@@ -329,22 +343,28 @@ def graded_syn_current(g, s, v_post, e_rev):
 
 
 def ou_step(n, key, mean: float = 0.0, sigma: float = HH_OU_SIGMA_DEFAULT,
-            tau: float = HH_OU_TAU_FALLBACK_MS, dt: float = 0.1):
+            tau: float = HH_OU_TAU_FALLBACK_MS, dt: float = 0.1,
+            *, exact: bool = False):
     """One Ornstein-Uhlenbeck step (the reference ``Inoise.update_states``).
 
+    Default (``exact=False``) preserves bit-exact Euler-Maruyama compatibility:
     ``n += (mean - n)/tau * dt + sigma * sqrt(2/tau) * xi * sqrt(dt)`` with
     ``xi ~ N(0, 1)`` drawn from ``key``; the noise current is ``-n``
-    (outward-positive). Shape follows ``n``. ``sigma`` defaults to the Fig. 6
-    run clip upper (PORT_SPEC.md section 3); ``tau`` defaults to the
-    lane-local 20 ms fallback (PORT_SPEC.md gives a U(10, 50) range, not a
-    single value). A non-finite update keeps the old ``n`` (the reference
-    float32 barrier). ``dt`` is validated by the caller (:func:`simulate_hh`
-    refuses a non-finite or non-positive ``dt``); the stepper itself stays
-    pure ``jax.numpy`` (jittable). The reference noise channel
-    current is in mA/cm2; callers working in uA/cm2 scale ``sigma`` by 1000.
+    (outward-positive). When ``exact=True``, uses the exact OU transition law
+    ``mean + (n - mean) * exp(-dt/tau) + sigma * sqrt(1 - exp(-2*dt/tau)) * xi``,
+    preserving exact stationary variance ``sigma^2`` and lag-1 autocorrelation
+    ``exp(-dt/tau)`` for every ``dt > 0``. A non-finite update keeps the old ``n``.
     """
-    xi = jax.random.normal(key, shape=jnp.shape(n), dtype=jnp.asarray(n).dtype)
-    new_n = n + (mean - n) / tau * dt + sigma * jnp.sqrt(2.0 / tau) * xi * jnp.sqrt(dt)
+    dtype = jnp.asarray(n).dtype
+    xi = jax.random.normal(key, shape=jnp.shape(n), dtype=dtype)
+    if exact:
+        x = jnp.asarray(dt, dtype=dtype) / jnp.asarray(tau, dtype=dtype)
+        decay = jnp.exp(-x)
+        std = jnp.asarray(sigma, dtype=dtype) * jnp.sqrt(jnp.maximum(-jnp.expm1(-2.0 * x), 0.0))
+        mean_j = jnp.asarray(mean, dtype=dtype)
+        new_n = mean_j + (n - mean_j) * decay + std * xi
+    else:
+        new_n = n + (mean - n) / tau * dt + sigma * jnp.sqrt(2.0 / tau) * xi * jnp.sqrt(dt)
     return jnp.where(jnp.isfinite(new_n), new_n, n)
 
 
@@ -804,7 +824,7 @@ def simulate_hh(
         # Shared input: with _prevalidated its finiteness was checked on the
         # host (element 0 runs the full serial validation), and the
         # jnp.asarray above is a tracer under the batch jit.
-        if not _prevalidated and not bool(jnp.all(jnp.isfinite(sig_j))):
+        if not _prevalidated and not _host_all(ou_sigma, dtype, sig_j, jnp.isfinite):
             raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
     if _prevalidated:
         # Batch path: this element's gain was validated on the host and the
@@ -824,7 +844,13 @@ def simulate_hh(
         sig_j = sig_j * jnp.asarray(gain, dtype)
         # Noise is live only when a key is given and the effective sigma
         # (ou_sigma times noise_gain) is nonzero; only a live run needs ou_tau.
-        eff_nonzero = bool(jnp.any(sig_j != 0.0))
+        if not _holds_tracer(ou_sigma):
+            # ``sig_j`` is traced inside ``jax.jit`` even for a fixed ``ou_sigma``: judge liveness on the host.
+            with jax.ensure_compile_time_eval():
+                fixed_sigma = jnp.zeros((N,), dtype) if ou_sigma is None else jnp.asarray(ou_sigma, dtype)
+                eff_nonzero = bool(jnp.any(fixed_sigma * jnp.asarray(gain, dtype) != 0.0))
+        else:
+            eff_nonzero = bool(jnp.any(sig_j != 0.0))
     if ou_tau is None:
         if ou_key is not None and eff_nonzero:
             raise ValueError(
@@ -838,7 +864,9 @@ def simulate_hh(
         if tau_j.shape != (N,):
             raise ValueError(f"ou_tau must be None or shape ({N},); got {tau_j.shape}")
         # Shared input, same batch rationale as ou_sigma above.
-        if not _prevalidated and (not bool(jnp.all(jnp.isfinite(tau_j))) or bool(jnp.any(tau_j <= 0.0))):
+        if not _prevalidated and not (
+            _host_all(ou_tau, dtype, tau_j, jnp.isfinite) and _host_all(ou_tau, dtype, tau_j, lambda t: t > 0.0)
+        ):
             raise ValueError(f"ou_tau must be finite and > 0; got {ou_tau!r}")
     if eff_nonzero and ou_key is None:
         raise ValueError("ou_key is required when ou_sigma * noise_gain is nonzero")

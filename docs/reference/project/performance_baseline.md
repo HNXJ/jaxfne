@@ -257,7 +257,7 @@ All reserved work will maintain `local_environment_receipt_only` framing and avo
 
 ## References and Related Docs
 
-- `docs/archive/tutorials/readouts/tutorial_outputs.md`: tutorial runtime contracts
+- `tutorial_outputs.md` (archived to `HNXJ/jaxfne-research` `docs/archive_jaxfne_pre0510/`): tutorial runtime contracts
 - `scripts/benchmark_jaxfne.py`: benchmark source code
 - `scripts/benchmarks/scaling_benchmark.py`: N=100/1,000/10,000 scaling-evidence source code
 - `scripts/validate_json_safe.py`: JSON safety validator

@@ -27,6 +27,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ..validation import _holds_tracer
+
 MU0 = 4e-7 * np.pi
 
 
@@ -47,11 +49,26 @@ def column_dipole(source: jax.Array, positions: jax.Array, axis: int = 2) -> jax
     return jnp.matmul(q, z - z.mean(), precision=jax.lax.Precision.HIGHEST)
 
 
-def _host_bool(cond_arr: jax.Array) -> bool | None:
-    """Return bool(cond_arr) if concrete, else None when inside a JAX trace."""
-    if isinstance(cond_arr, jax.core.Tracer):
-        return None
-    return bool(cond_arr)
+def _number(value: jax.Array) -> Any:
+    """A fixed scalar as a Python float, so that two arrays on different devices compare; a tracer unchanged."""
+    return value if isinstance(value, jax.core.Tracer) else float(value)
+
+
+def _host_bool(condition: Any, *given: Any) -> bool | None:
+    """``bool(condition())``, or ``None`` when an input in ``given`` is traced and its value is unknown.
+
+    ``condition`` takes no arguments and builds its arrays from the inputs the caller gave. Fixed inputs are
+    judged under ``jax.ensure_compile_time_eval``, because inside ``jax.jit`` an array computed from them is
+    itself traced. A traced input is judged when it carries a concrete value (``jax.grad``, ``jax.jvp``) and
+    gives ``None`` when it does not (``jax.jit``, ``jax.vmap``).
+    """
+    if _holds_tracer(*given):
+        try:
+            return bool(condition())
+        except jax.errors.ConcretizationTypeError:
+            return None
+    with jax.ensure_compile_time_eval():
+        return bool(condition())
 
 
 def _validate_dendrite_length(dendrite_length: Any, n: int, dtype: Any) -> jax.Array:
@@ -61,7 +78,7 @@ def _validate_dendrite_length(dendrite_length: Any, n: int, dtype: Any) -> jax.A
         length = jnp.full((n,), length)
     if length.shape != (n,):
         raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
-    fin = _host_bool(jnp.all(jnp.isfinite(length)))
+    fin = _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(dendrite_length, dtype=dtype))), dendrite_length)
     if fin is False:
         raise ValueError(f"dendrite_length must be a finite scalar or [{n}], got shape {length.shape}")
     return length
@@ -276,8 +293,8 @@ def _check_dipoles(dipole_pos: jax.Array, dipole_ori: jax.Array) -> tuple[jax.Ar
         raise ValueError(f"dipole_pos and dipole_ori must both be [M, 3], got {pos.shape} and {ori.shape}")
     if pos.shape[0] == 0:
         raise ValueError("dipole_pos and dipole_ori must be non-empty")
-    fin = _host_bool(jnp.all(jnp.isfinite(pos)) & jnp.all(jnp.isfinite(ori)))
-    if fin is False:
+    fin = [_host_bool(lambda a=a: jnp.all(jnp.isfinite(jnp.asarray(a))), a) for a in (dipole_pos, dipole_ori)]
+    if False in fin:
         raise ValueError("dipole_pos and dipole_ori must be finite")
     return pos, ori
 
@@ -297,11 +314,15 @@ def meg_sphere_leadfield(
         raise ValueError(f"sensor_pos and sensor_ori must both be [S, 3], got {rs.shape} and {ns.shape}")
     if rs.shape[0] == 0:
         raise ValueError("sensor_pos and sensor_ori must be non-empty")
-    fin = _host_bool(jnp.all(jnp.isfinite(rs)) & jnp.all(jnp.isfinite(ns)))
-    if fin is False:
+    fin = [_host_bool(lambda a=a: jnp.all(jnp.isfinite(jnp.asarray(a))), a) for a in (sensor_pos, sensor_ori)]
+    if False in fin:
         raise ValueError("sensor_pos and sensor_ori must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
-    enclosed = _host_bool(jnp.min(jnp.linalg.norm(rs, axis=1)) <= jnp.max(jnp.linalg.norm(r0, axis=1)))
+    enclosed = _host_bool(
+        lambda: _number(jnp.min(jnp.linalg.norm(jnp.asarray(sensor_pos), axis=1)))
+        <= _number(jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1))),
+        sensor_pos, dipole_pos,
+    )
     if enclosed is True:
         raise ValueError("every sensor must lie farther from the centre than every dipole")
 
@@ -346,17 +367,27 @@ def eeg_sphere_leadfield(
         raise ValueError(f"electrode_pos must be [E, 3], got {re.shape}")
     if re.shape[0] == 0:
         raise ValueError("electrode_pos must be non-empty")
-    fin_re = _host_bool(jnp.all(jnp.isfinite(re)))
+    fin_re = _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(electrode_pos))), electrode_pos)
     if fin_re is False:
         raise ValueError("electrode_pos must be finite")
     r0, q = _check_dipoles(dipole_pos, dipole_ori)
     radii = jnp.linalg.norm(re, axis=1)
     big_r = jnp.mean(radii)
-    if _host_bool(jnp.min(radii) <= 0.0) is True:
+
+    def host_radii():
+        host = jnp.linalg.norm(jnp.asarray(electrode_pos), axis=1)
+        return host, jnp.mean(host)
+
+    if _host_bool(lambda: jnp.min(host_radii()[0]) <= 0.0, electrode_pos) is True:
         raise ValueError("electrode sphere radius must be > 0")
-    if _host_bool(jnp.max(jnp.abs(radii - big_r)) > 1e-3 * big_r) is True:
+    if _host_bool(
+        lambda: jnp.max(jnp.abs(host_radii()[0] - host_radii()[1])) > 1e-3 * host_radii()[1], electrode_pos
+    ) is True:
         raise ValueError("electrodes must lie on one sphere centred at the origin")
-    if _host_bool(jnp.max(jnp.linalg.norm(r0, axis=1)) >= big_r) is True:
+    if _host_bool(
+        lambda: _number(jnp.max(jnp.linalg.norm(jnp.asarray(dipole_pos), axis=1))) >= _number(host_radii()[1]),
+        dipole_pos, electrode_pos,
+    ) is True:
         raise ValueError("every dipole must lie inside the electrode sphere")
 
     def one(r0_m, q_m):

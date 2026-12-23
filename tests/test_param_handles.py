@@ -411,6 +411,50 @@ def test_model_tune_handle_optax_unavailable_returns_revise(monkeypatch):
     )
     assert result.summary["tuning_status"] == "optax_guarded_path_no_loop_v0.0.8"
     assert result.summary["acceptance_decision"] == "REVISE"
+    # The reason is the missing package, not a claim about spiking resets.
+    assert result.summary["warnings"] == ["optax_not_installed_gradient_loop_not_run"]
+
+
+def test_tune_handles_optax_unavailable_reports_missing_package(monkeypatch):
+    """The handles loop's own stub (``_optax_unavailable_result``), reached through ``tune_handles``."""
+    import jaxfne.optim.handles as handles_mod
+
+    def _missing():
+        raise ImportError("This feature requires optional dependency 'optax'.")
+
+    monkeypatch.setattr(handles_mod, "require_optax", _missing)
+    result = jtfne.tune_handles(
+        _izh_model(),
+        objectives=_rate_objective(12, 10.0),
+        parameters={"cells.izhikevich.a[all]": (0.005, 0.08)},
+        optimizer=jtfne.optax_adam(learning_rate=0.05, differentiability_status="declared_surrogate"),
+        simulation=_izh_sim(),
+        steps=3,
+        seed=0,
+    )
+    assert result.summary["tuning_status"] == "optax_guarded_path_no_loop_v0.0.8"
+    assert result.summary["optax_status"] == "unavailable"
+    assert result.summary["warnings"] == ["optax_not_installed_gradient_loop_not_run"]
+
+
+def test_model_tune_scalar_optax_unavailable_reports_missing_package(monkeypatch):
+    import jaxfne.optim as optim_pkg
+
+    def _missing():
+        raise ImportError("This feature requires optional dependency 'optax'.")
+
+    monkeypatch.setattr(optim_pkg, "require_optax", _missing)
+    result = _izh_model().tune(
+        objectives=_rate_objective(12, 10.0),
+        optimizer=jtfne.optax_adam(learning_rate=0.05, differentiability_status="declared_surrogate"),
+        parameter="drive_gain",
+        steps=3,
+        seed=0,
+        simulation=_izh_sim(),
+        strict=False,
+    )
+    assert result.summary["optax_status"] == "unavailable"
+    assert result.summary["warnings"] == ["optax_not_installed_gradient_loop_not_run"]
 
 
 def test_optax_surrogate_soft_rate_loop_runs():
@@ -514,8 +558,11 @@ def test_narrow_source_scale_optax_unchanged():
     result = model.tune(objectives=obj, optimizer=opt, simulation=sim, steps=5)
     history = result.summary["gradient_history"]
     assert len(history) == 5
-    np.testing.assert_allclose(history[-1]["source_scale"], 1.2485201358795166, rtol=1e-6)
+    # B1 fix: history records evaluated pre-update scales; best_parameters holds the best stepped value.
+    np.testing.assert_allclose(result.best_parameters["source_scale"], 1.2485201358795166, rtol=1e-6)
     np.testing.assert_allclose(history[-1]["loss"], 278.07080078125, rtol=1e-6)
+    re_eval_last = float((history[-1]["source_scale"] * base_val - base_val * 2.0) ** 2)
+    np.testing.assert_allclose(re_eval_last, history[-1]["loss"], rtol=1e-5)
 
 
 # ---------------------------------------------------------------------------

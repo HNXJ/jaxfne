@@ -88,8 +88,8 @@ def test_runtime_capability_catalog_reproducible():
     viz_available = bool(diag["availability"]["viz_available"])
     root_names = {r["name"] for r in cat if r["root_export"]}
     assert root_names == set(PUBLIC_EXPORTS)
-    assert len(PUBLIC_EXPORTS) == 209
-    assert len(cat) == 406
+    assert len(PUBLIC_EXPORTS) == 210
+    assert len(cat) == 407
 
     for fn in SPECTRO_REQUIRED:
         hits = discover_capabilities(fn)
@@ -174,7 +174,7 @@ def test_capability_catalog_optional_vs_required_module_errors(monkeypatch):
 
 
 def test_capability_catalog_optional_viz_root_exports_without_matplotlib(monkeypatch):
-    """Base installs without [viz] keep 209 PUBLIC_EXPORTS and report explicit diagnostics."""
+    """Base installs without [viz] keep 210 PUBLIC_EXPORTS and report explicit diagnostics."""
     import importlib
 
     import jaxfne as jtfne
@@ -196,7 +196,7 @@ def test_capability_catalog_optional_viz_root_exports_without_matplotlib(monkeyp
     entries = diag["entries"]
     root_names = {r["name"] for r in entries if r["root_export"]}
     assert root_names == set(PUBLIC_EXPORTS)
-    assert len(PUBLIC_EXPORTS) == 209
+    assert len(PUBLIC_EXPORTS) == 210
 
     expected_unavail = {
         "plot_raster",

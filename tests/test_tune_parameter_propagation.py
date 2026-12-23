@@ -283,7 +283,8 @@ def test_tune_report_parameter_field():
     model = _model_and_signals("source_scale", 1.0)[0]
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
 
-    _, report = model.tune(obj, optimizer="AGSDR", steps=3, parameter="synaptic_gain")
+    _tune_res = model.tune(obj, optimizer="AGSDR", steps=3, parameter="synaptic_gain")
+    _, report = _tune_res.model, _tune_res.summary
 
     assert "parameter" in report
     assert report["parameter"] == "synaptic_gain"
@@ -295,13 +296,14 @@ def test_tune_report_bounds_field():
     obj = jtfne.objective().loss("rate_loss", target=20.0, metric="spike_rate_hz_mean")
 
     bounds = (0.1, 2.0)
-    _, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer="AGSDR",
         steps=3,
         parameter="synaptic_gain",
         bounds=bounds,
     )
+    report = _tune_res.summary
 
     assert "bounds" in report
     assert report["bounds"] == list(bounds)

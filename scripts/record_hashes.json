@@ -1,12 +1,12 @@
 {
   "counts": {
-    "archive": 26,
+    "archive": 28,
     "benchmark": 1,
     "dated": 58,
     "frozen": 28,
     "legacy": 32,
     "prereg": 149,
-    "receipts": 18
+    "receipts": 19
   },
   "paths": {
     "artifacts/archive/0.5.x/ISSUE_LOG_2026-09-27.md": "8bba084e6ba9a9cc17af8086642a57678db88f6d2c7f7fbf40c7cb145ebfb98c",
@@ -30,6 +30,8 @@
     "artifacts/archive/0.5.x/todo_055_sections_2026-10-13.md": "d8ca6a63b2cf679480f3973379f7320c992ba316ca61d6cc5b13f63abc30eec0",
     "artifacts/archive/0.5.x/todo_stack_2026-09-27.md": "00ab29791683afd288ba75175ee21792e5a66d57d4669744dc11b32218dc88da",
     "artifacts/archive/roadmap/ROADMAP_0422_0424.md": "877da4037e438463082458748b7e1902d650ad8d4c9f3cef9d1763b1eb4c54d4",
+    "artifacts/archive/roadmap/w16_scientific_developmental_definition.md": "6c10adffa4aafcba5469d53dd483e4ce756812f4ddbe288e5971356d3138dbbc",
+    "artifacts/archive/roadmap/w17_mechanism_semantics_surfaces.md": "5566974354720cfb382dbe50e785a9579129fad6324c37ad2a514f94020ecf33",
     "artifacts/archive/science/SCIENTIFIC_WORKBENCH_STATE.md": "422ad340329f1d59d3dbfb43220e21f01fe72983768e06acd9146b8121e4c2f4",
     "artifacts/archive/scripts/audit_semantic_negatives.py": "d26fa913f1270108bd4c0427e74e1ab6216d4d9d54eaf6ee2685d7215b0a6c93",
     "artifacts/archive/scripts/generate_mechanism_tutorials.py": "6827f507827bf816b1c5138f2369dffb7ff2b11a78da88aa73eade4ef354e77d",
@@ -284,6 +286,7 @@
     "artifacts/release/v0_5_14_release_receipt.json": "ca09b408d4d48df39a817e3428b7fe27279b77f95ba4c6973c22e5cc8a58a493",
     "artifacts/release/v0_5_15_release_receipt.json": "581918414a90874e827bd11100d9701c36a4e0a860df546f66cdbac013b2bb3c",
     "artifacts/release/v0_5_16_release_receipt.json": "6f734263d3b88334a415a3d660e2abcae9acdfc64dc512ce75788160d40dce73",
+    "artifacts/release/v0_5_17_release_receipt.json": "da34f3ecb73b21b3108c9c096c9ad316e5ba4823b7db7717df4038f0234ede64",
     "artifacts/release/v0_5_5_seal_notes_draft.md": "2e53c2587b258f457771b5667e6ed8406200ce9cc827c2b69d4e387a5f1871bd",
     "artifacts/release/v0_5_6_release_receipt.json": "e55ed2ac568c0bf171c1abeb684a178ff0dca623c88951c2da26eb1bcf19ab81",
     "artifacts/release/v0_5_7_release_receipt.json": "6cee1c8075918a2aeb0478d2a9acf26dea944082600d91f7479f35157535d96c",

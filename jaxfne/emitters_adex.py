@@ -21,6 +21,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from .validation import _asarray_fixed, _is_traced
+
 _STEP_ORDERS = ("default", "brian2")
 _DECAYS = ("exp", "euler")
 # State keys `simulate_adex_hdp_registered` writes under `return_state=True`
@@ -231,28 +233,74 @@ def _check_physical_adex_override(ctype: str, type_fields: Mapping[str, float]) 
             )
 
 
-def adex_step(state, I_pA, params: AdExParams, dt_ms: float, step_order: str = "default"):
-    """One explicit-Euler step of the AdEx equations for a vector of cells.
+def _checked_state_step(step):
+    """Return ``step`` when it is a traced value or a concrete integer >= 0, else raise ``ValueError``.
+
+    A concrete value is a Python or NumPy integer, or a 0-d integer array (``bool`` is refused).
+    """
+    if _is_traced(step):
+        return step
+    if isinstance(step, (jax.Array, np.ndarray)):
+        if step.ndim != 0 or not jnp.issubdtype(step.dtype, jnp.integer):
+            raise ValueError(f"state['step'] must be an int step counter; got {step!r}")
+        value = int(step)
+    elif isinstance(step, bool) or not isinstance(step, (int, np.integer)):
+        raise ValueError(f"state['step'] must be an int step counter; got {step!r}")
+    else:
+        value = int(step)
+    if value < 0:
+        raise ValueError(f"state['step'] must be >= 0; got {value}")
+    return step
+
+
+def adex_step(
+    state,
+    I_pA,
+    params: AdExParams,
+    dt_ms: float,
+    step_order: str = "default",
+    *,
+    integrator: str = "euler",
+    substep_events: bool = False,
+    return_crossing_dt: bool = False,
+):
+    """One step of the AdEx equations for a vector of cells.
 
     Cell model: Brette & Gerstner (2005), doi:10.1152/jn.00686.2005; the refractory
     clamp and the spike threshold ``VT + 5 * Delta`` follow Tahvili et al. (2026).
 
-    ``state`` is ``(V, w, ref)``: membrane voltage (mV), adaptation (pA), and refractory
-    steps remaining (int). ``I_pA`` is injected current. A cell with ``ref > 0`` is clamped
-    at ``Vreset`` while ``w`` keeps evolving with ``V = Vreset``. An active cell spikes when
-    its updated V reaches ``Vpeak`` where declared (per-cell ``params.Vpeak_mV``, NaN =
-    absent), else the reference ``VT + 5 * Delta``; on spike V is reset, ``w += b``, and
-    ``ref`` is set to ``round(Tref / dt)`` (one fewer under ``step_order="brian2"``).
-
-    A per-cell ``Delta_mV`` of exactly ``0.0`` runs the conductance-LIF limit: the
-    exponential term vanishes and the (undeclared-``Vpeak``) threshold binds at
-    ``VT``. Positive ``Delta_mV`` steps the reference equations bit-identically.
-
-    Returns ``((V, w, ref), spk)`` with boolean spike vector ``spk``. Pure ``jax.numpy``;
-    dtype follows the inputs.
+    Default (``integrator="euler"``, ``substep_events=False``) preserves bit-exact
+    explicit-Euler grid compatibility. Opt-in modes:
+    - ``integrator="exp"``: exact closed-form 2x2 exponential propagation of the
+      linear ``(V, w)`` subsystem (``exp_current`` held across step) and exact 1D
+      exponential decay of ``w`` during refractory periods.
+    - ``substep_events=True``: computes linear threshold-crossing offset
+      ``delta_ms = dt_ms * (v_thr - V) / (v_cand - V)``, resets at ``t + delta_ms``
+      (applying ``b_pA`` to ``w`` at crossing), and propagates the remaining
+      ``dt_ms - delta_ms`` with the selected ``integrator`` (including
+      ``exp_current`` at ``Vreset_mV``). The crossing time is sub-step; the refractory
+      period stays a whole number of steps (``round(Tref_ms / dt_ms)``), counted from the
+      next step, so the next spike comes about one step late, up to one and a half. A cell with
+      ``0 < Tref_ms < dt_ms`` would stay clamped for the rest of its step and lose most of
+      its free evolution, so ``substep_events=True`` refuses it with ``ValueError``. The
+      check compares every cell against ``dt_ms`` (a scalar, or an array that broadcasts
+      against the cells) with a relative margin of 1e-6 for float32 rounding; a traced
+      ``Tref_ms`` or ``dt_ms`` passes unchecked.
     """
     if step_order not in _STEP_ORDERS:
         raise ValueError(f"step_order must be 'default' or 'brian2', got {step_order!r}")
+    if substep_events and not (_is_traced(params.Tref_ms) or _is_traced(dt_ms)):
+        _tref = np.asarray(params.Tref_ms, dtype=np.float64)
+        _dt = np.asarray(dt_ms, dtype=np.float64)
+        # The margin covers float32 rounding: float32(0.7) is just below 0.7.
+        if bool(np.any((_tref > 0.0) & (_tref < _dt * (1.0 - 1e-6)))):
+            raise ValueError(
+                "adex_step: substep_events=True needs Tref_ms == 0 or Tref_ms >= dt_ms for every cell; "
+                f"got Tref_ms in (0, dt_ms={dt_ms}): the cell would stay clamped for the rest "
+                "of its step. Use a smaller dt_ms or substep_events=False"
+            )
+    if integrator not in _DECAYS:
+        raise ValueError(f"integrator must be 'euler' or 'exp', got {integrator!r}")
     V, w, ref = state
     p = params
     v_thr = jnp.where(
@@ -268,23 +316,112 @@ def adex_step(state, I_pA, params: AdExParams, dt_ms: float, step_order: str = "
     exp_current = jnp.where(
         is_lif, jnp.zeros_like(arg), p.gL_nS * p.Delta_mV * jnp.exp(arg)
     )
-    dV = (
-        p.gL_nS * (p.EL_mV - V)
-        + exp_current
-        - w
-        + I_pA
-    ) / p.C_pF * dt_ms
-    dw_act = (p.a_nS * (V - p.EL_mV) - w) / p.tauw_ms * dt_ms
-    dw_ref = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w) / p.tauw_ms * dt_ms
+    if integrator == "exp":
+        from ._exp_integrators import expm_2x2_step
+
+        inv_c = 1.0 / p.C_pF
+        inv_tw = 1.0 / p.tauw_ms
+        v_cand, w_act = expm_2x2_step(
+            -p.gL_nS * inv_c,
+            -inv_c,
+            p.a_nS * inv_tw,
+            -inv_tw,
+            (p.gL_nS * p.EL_mV + exp_current + I_pA) * inv_c,
+            -p.a_nS * p.EL_mV * inv_tw,
+            V,
+            w,
+            dt_ms,
+        )
+        decay_w = jnp.exp(-dt_ms * inv_tw)
+        w_ss = p.a_nS * (p.Vreset_mV - p.EL_mV)
+        w_ref = w_ss + (w - w_ss) * decay_w
+    else:
+        dV = (
+            p.gL_nS * (p.EL_mV - V)
+            + exp_current
+            - w
+            + I_pA
+        ) / p.C_pF * dt_ms
+        dw_act = (p.a_nS * (V - p.EL_mV) - w) / p.tauw_ms * dt_ms
+        dw_ref = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w) / p.tauw_ms * dt_ms
+        v_cand = V + dV
+        w_act = w + dw_act
+        w_ref = w + dw_ref
+
     n_ref = jnp.round(p.Tref_ms / dt_ms).astype(jnp.int32)
     if step_order == "brian2":
         n_ref = n_ref - jnp.int32(1)
     active = ref <= 0
-    v_cand = V + dV
     spk = active & (v_cand >= v_thr)
-    V_new = jnp.where(spk, p.Vreset_mV, jnp.where(active, v_cand, p.Vreset_mV))
-    w_new = jnp.where(active, w + dw_act + jnp.where(spk, p.b_pA, 0.0), w + dw_ref)
+    dv_cross = v_cand - V
+    safe_dv = jnp.where(dv_cross > 1e-12, dv_cross, jnp.ones_like(dv_cross))
+    delta_ms = jnp.where(
+        spk,
+        jnp.clip(dt_ms * (v_thr - V) / safe_dv, 0.0, dt_ms),
+        jnp.full_like(v_cand, dt_ms),
+    )
+    if substep_events:
+        # 1. Propagate (V, w) to crossing time delta_ms and apply adaptation jump b_pA at crossing
+        rem_dt = jnp.where(spk, jnp.maximum(dt_ms - delta_ms, 0.0), jnp.zeros_like(delta_ms))
+        no_ref = p.Tref_ms <= 0.0
+        arg_reset = jnp.minimum((p.Vreset_mV - p.VT_mV) / safe_delta, _EXP_ARG_MAX)
+        exp_curr_reset = jnp.where(
+            is_lif, jnp.zeros_like(arg_reset), p.gL_nS * p.Delta_mV * jnp.exp(arg_reset)
+        )
+        if integrator == "exp":
+            from ._exp_integrators import expm_2x2_step
+
+            inv_c = 1.0 / p.C_pF
+            inv_tw = 1.0 / p.tauw_ms
+            _, w_at_spike = expm_2x2_step(
+                -p.gL_nS * inv_c,
+                -inv_c,
+                p.a_nS * inv_tw,
+                -inv_tw,
+                (p.gL_nS * p.EL_mV + exp_current + I_pA) * inv_c,
+                -p.a_nS * p.EL_mV * inv_tw,
+                V,
+                w,
+                delta_ms,
+            )
+            w_reset = w_at_spike + p.b_pA
+            v_post_free, w_post_free = expm_2x2_step(
+                -p.gL_nS * inv_c,
+                -inv_c,
+                p.a_nS * inv_tw,
+                -inv_tw,
+                (p.gL_nS * p.EL_mV + exp_curr_reset + I_pA) * inv_c,
+                -p.a_nS * p.EL_mV * inv_tw,
+                p.Vreset_mV,
+                w_reset,
+                rem_dt,
+            )
+            decay_w_rem = jnp.exp(-rem_dt * inv_tw)
+            w_ss = p.a_nS * (p.Vreset_mV - p.EL_mV)
+            w_post_ref = w_ss + (w_reset - w_ss) * decay_w_rem
+        else:
+            frac = delta_ms / dt_ms
+            w_at_spike = w + (w_act - w) * frac
+            w_reset = w_at_spike + p.b_pA
+            dv_post = (
+                p.gL_nS * (p.EL_mV - p.Vreset_mV) + exp_curr_reset - w_reset + I_pA
+            ) / p.C_pF * rem_dt
+            dw_post = (p.a_nS * (p.Vreset_mV - p.EL_mV) - w_reset) / p.tauw_ms * rem_dt
+            v_post_free = p.Vreset_mV + dv_post
+            w_post_free = w_reset + dw_post
+            w_post_ref = w_reset + dw_post
+        V_new = jnp.where(
+            spk, jnp.where(no_ref, v_post_free, p.Vreset_mV), jnp.where(active, v_cand, p.Vreset_mV)
+        )
+        w_new = jnp.where(
+            spk, jnp.where(no_ref, w_post_free, w_post_ref), jnp.where(active, w_act, w_ref)
+        )
+    else:
+        V_new = jnp.where(spk, p.Vreset_mV, jnp.where(active, v_cand, p.Vreset_mV))
+        w_new = jnp.where(active, w_act + jnp.where(spk, p.b_pA, 0.0), w_ref)
     ref_new = jnp.where(spk, n_ref, jnp.maximum(ref - 1, 0))
+    if return_crossing_dt:
+        return (V_new, w_new, ref_new), spk, delta_ms
     return (V_new, w_new, ref_new), spk
 
 
@@ -845,7 +982,9 @@ def _validate_source_feedback(
     """Validate and normalize ``source_feedback`` for ``simulate_adex``.
 
     Admits three modes: ``record_only`` (``R``), ``closed_loop`` (``R`` + ``C``),
-    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1).
+    or ``replay`` (``C`` + ``q_replay``), with optional ``lag_steps >= 1`` (default 1;
+    ``record_only`` accepts only 1). ``R``, ``C`` and ``q_replay`` are real arrays: bool and
+    complex dtypes are refused. Equations: :func:`simulate_adex`.
     """
     if not isinstance(source_feedback, Mapping):
         raise ValueError(
@@ -894,6 +1033,11 @@ def _validate_source_feedback(
                 f"source_feedback['lag_steps'] must be an integer >= 1; got {lag_raw!r}"
             )
         lag_steps = int(lag_raw)
+        if mode == "record_only" and lag_steps != 1:
+            raise ValueError(
+                f"source_feedback['lag_steps']={lag_steps} has no effect in record_only mode "
+                "(R only, nothing is fed back); omit it"
+            )
     else:
         lag_steps = 1
 
@@ -901,16 +1045,20 @@ def _validate_source_feedback(
         if isinstance(raw, bool):
             raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
         try:
-            raw_j = jnp.asarray(raw)
+            raw_j = _asarray_fixed(raw)
         except (TypeError, ValueError) as exc:
             raise ValueError(
                 f"source_feedback[{name!r}] must be a numeric array; got {raw!r}"
             ) from exc
         if raw_j.dtype == jnp.bool_:
             raise ValueError(f"source_feedback[{name!r}] must be a numeric array, not bool")
+        if jnp.issubdtype(raw_j.dtype, jnp.complexfloating):
+            raise ValueError(
+                f"source_feedback[{name!r}] must be a real array, not complex ({raw_j.dtype})"
+            )
         if dtype is not None:
             try:
-                arr_j = jnp.asarray(raw_j, dtype)
+                arr_j = _asarray_fixed(raw_j, dtype)
             except (TypeError, ValueError) as exc:
                 raise ValueError(
                     f"source_feedback[{name!r}] could not be cast to {dtype}"
@@ -1051,6 +1199,9 @@ def simulate_adex(
     edge0_gain_mask=None,
     edge_delivery: str = "all_edges",
     source_feedback: Mapping[str, Any] | None = None,
+    state: Mapping[str, Any] | None = None,
+    return_state: bool = False,
+    checkpoint_every: int | None = None,
 ) -> dict[str, Any]:
     """Simulate conductance-based AdEx cells on a sparse edge list.
 
@@ -1109,7 +1260,9 @@ def simulate_adex(
     (``artifacts/etudes/papers/caminos/caminos_jax.py`` lines 812, 840-846).
     ``None`` (the default) takes the historical path bit-identically; an onset
     without a mask, a wrong shape or dtype, or an onset outside
-    ``[0, n_steps)`` is refused.
+    ``[0, n_steps)`` is refused. With ``state=``, the onset is compared with the global step
+    count but must lie in ``[0, n_steps)`` of the current call, so an onset in a later block
+    cannot be reproduced by block runs.
 
     ``spike_replace_mask`` (bool ``[N]``) with ``spike_replace_lam`` (float
     ``[N]``, the mean Poisson count per step of each cell, every entry
@@ -1168,6 +1321,29 @@ def simulate_adex(
     without the six drive arguments, they are refused rather than silently
     ignored.
 
+    ``return_state=True`` adds ``state`` to the result: ``V_mV``, ``w_pA``, ``ref_steps``,
+    ``g_nS``, ``delay_ring`` (spikes of the last ``ring_length`` steps), ``ext_ring`` (pending
+    external counts), ``step`` (a 0-d ``int32`` count of steps run), ``ext_key`` (the drive key as
+    it stood after the last step) and the sizes ``n_neurons``, ``n_receptors``, ``ring_length`` and
+    ``n_ext_targets``. ``state=`` resumes from such a mapping with the same network and drive
+    arguments; the key chain continues from ``state["ext_key"]``, so ``key`` is not used again.
+    Run in blocks, the spikes and voltages equal those of one unsegmented run
+    (``tests/test_emitters_adex.py``, ``simulate_adex_chunks``). Arrays indexed by step
+    (``I_ext_pA`` of shape ``[n_steps, N]``) start at index 0 in every call, so pass each block its own
+    slice. ``state`` or ``return_state`` is refused with ``edge_delivery="event"``,
+    ``source_feedback``, ``spike_replace_*`` and ``edge_gain_schedule``; ``state`` is also
+    refused with ``V0_mV`` (the state holds ``V``), a per-step ``ext_lambda`` schedule (1-d or
+    2-d), a 2-d ``extm_lambda`` schedule and an ``ext_t_start_steps`` / ``ext_t_stop_steps``
+    window, and when its sizes differ from this network's, when ``step`` is missing or is not
+    an integer >= 0 (a traced value passes), when ``ext_key`` is missing, or, with an external
+    drive, when ``ext_key`` is neither a PRNG key nor a ``uint32`` array of shape ``(2,)``
+    (``(n_entries, 2)`` with the multi-target drive).
+
+    ``checkpoint_every=K`` (None by default) recomputes the scan in blocks of ``K`` steps
+    (``jax.checkpoint``) during reverse-mode differentiation, which lowers the memory a gradient
+    through a long run needs and leaves the forward result unchanged. ``K`` must be a positive
+    divisor of ``n_steps``; it is refused with ``source_feedback`` and with delay-0 edges.
+
     ``I_ext_pA`` is None, shape ``[N]`` (every step), or ``[n_steps, N]``. ``V0_mV`` is None
     (rest at ``EL``) or shape ``[N]``. ``edge_*`` arrays are all given or all None. Edge
     delays must be integers >= 1.
@@ -1199,6 +1375,24 @@ def simulate_adex(
     the two are bit-identical on CPU; otherwise they may differ in rounding of the
     per-target sum. Delay-0 fixed-point rounds read all ``edge0_*`` edges
     under both.
+
+    ``source_feedback`` (a mapping, default None) records source signals ``q`` and can feed
+    them back. Let ``I[n, r](t) = g[n, r](t) * (E_r - V[n](t))`` be the receptor current of
+    cell ``n`` in step ``t`` (pA; step 4 above, ``V(t)`` the voltage entering the step, positive
+    depolarizes). ``R`` (``[M, N, n_r]``, q-unit per pA) gives ``q[m](t) = sum_{n,r}
+    R[m, n, r] * I[n, r](t)``, returned as ``q`` (``[n_steps, M]``, units of ``R`` times pA).
+    ``C`` (``[N, M]``, pA per q-unit) returns it: with ``lag_steps = L`` (integer >= 1, default
+    1), cell ``n`` gets the extra current ``I_fb[n](t) = sum_m C[n, m] * q[m](t - L) -
+    sum_r D[n, r] * I[n, r](t - L)`` (pA, signed, zero for ``t < L``), added to the synaptic
+    current of step ``t``, with ``D[n, r] = sum_m C[n, m] * R[m, n, r]``: a cell's own
+    contribution is left out. Three modes: ``record_only`` (``R``; ``lag_steps``, when given,
+    is 1), ``closed_loop`` (``R`` and ``C``) and ``replay`` (``C`` and ``q_replay``,
+    ``[n_steps, M]``: ``I_fb[n](t) = sum_m C[n, m] * q_replay[t - L, m]``; the cell's own
+    contribution is included, and ``q`` is returned unchanged). Replaying the ``q`` of a
+    closed-loop run therefore reproduces that run only when ``D = 0`` (for one receptor
+    ``diag(C R) = 0``). With delay-0 edges, ``q`` uses the conductances after the delay-0
+    rounds of the step. ``R``, ``C`` and ``q_replay`` must be real, finite and numeric
+    (traced values pass).
 
     Returns a dict: ``spikes`` (bool ``[n_steps, N]``), ``V_mV`` (``[n_steps, N]``, after each
     step's update, only if ``record_v``: 4.6 GB in float32 at 9500 cells and 120000 steps),
@@ -1940,37 +2134,114 @@ def simulate_adex(
             spk, V, n_unres, n_done
         )
 
-    if ext is not None:
-        rkey0 = ext["key"]
-        ering0 = jnp.zeros((L, M), jnp.int32)
-    elif extm is not None:
-        rkey0 = mkey0
-        ering0 = jnp.zeros((L, M), jnp.int32)
+    if state is not None or return_state:
+        if edge_delivery == "event":
+            raise ValueError("simulate_adex: state/return_state is not supported with edge_delivery='event'")
+        if sf_mode is not None:
+            raise ValueError("simulate_adex: state/return_state is not supported with source_feedback")
+        if spike_replace_mask is not None or spike_replace_lam is not None or spike_replace_key is not None:
+            raise ValueError("simulate_adex: state/return_state is not supported with spike_replace_*")
+        if edge_gain_schedule is not None:
+            raise ValueError("simulate_adex: state/return_state is not supported with edge_gain_schedule")
+    if state is not None:
+        if V0_mV is not None:
+            raise ValueError("simulate_adex: V0_mV cannot be combined with state")
+        if ext is not None and (lam_1d is not None or lam_2d is not None):
+            raise ValueError("simulate_adex: 1D/2D per-step ext_lambda schedule is not supported with state")
+        if window is not None:
+            raise ValueError("simulate_adex: ext_t_start_steps/ext_t_stop_steps window is not supported with state")
+        if extm is not None and mlam_2d is not None:
+            raise ValueError("simulate_adex: 2D per-step extm_lambda schedule is not supported with state")
+        if int(state["n_neurons"]) != N:
+            raise ValueError(f"simulate_adex: state n_neurons={state['n_neurons']} != N={N}")
+        if int(state["n_receptors"]) != R:
+            raise ValueError(f"simulate_adex: state n_receptors={state['n_receptors']} != R={R}")
+        if int(state["ring_length"]) != L:
+            raise ValueError(f"simulate_adex: state ring_length={state['ring_length']} != L={L}")
+        if int(state["n_ext_targets"]) != M:
+            raise ValueError(f"simulate_adex: state n_ext_targets={state['n_ext_targets']} != M={M}")
+        if "step" not in state or state["step"] is None:
+            raise ValueError("simulate_adex: state['step'] is required and must be an integer")
+        _checked_state_step(state["step"])
+        if "ext_key" not in state or state["ext_key"] is None:
+            raise ValueError("simulate_adex: state['ext_key'] is required")
+        ext_key_val = state["ext_key"]
+        if ext is not None or extm is not None:
+            if not (hasattr(ext_key_val, "shape") and hasattr(ext_key_val, "dtype")):
+                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected JAX PRNG key array, got {type(ext_key_val).__name__}")
+            expected_shape = (len(extm["entry_sizes"]), 2) if extm is not None else (2,)
+            if not (jax.dtypes.issubdtype(ext_key_val.dtype, jax.dtypes.prng_key) or (ext_key_val.dtype == jnp.uint32 and ext_key_val.shape == expected_shape)):
+                raise ValueError(f"simulate_adex: malformed state['ext_key']: expected PRNG key or uint32{expected_shape}, got dtype={ext_key_val.dtype}, shape={ext_key_val.shape}")
+        base_carry0 = (
+            jnp.asarray(state["V_mV"], dtype),
+            jnp.asarray(state["w_pA"], dtype),
+            jnp.asarray(state["ref_steps"], jnp.int32),
+            jnp.asarray(state["g_nS"], dtype),
+            jnp.asarray(state["delay_ring"], bool),
+            jnp.asarray(state["ext_ring"], jnp.int32),
+            jnp.asarray(state["step"], jnp.int32),
+            ext_key_val,
+        )
     else:
-        rkey0 = jnp.zeros((), jnp.int32)
-        ering0 = jnp.zeros((0,), jnp.int32)
-    base_carry0 = (
-        V0,
-        jnp.zeros((N,), dtype),
-        jnp.zeros((N,), jnp.int32),
-        jnp.zeros((N, R), dtype),
-        jnp.zeros((L, N), bool),
-        ering0,
-        jnp.int32(0),
-        rkey0,
-    )
+        if ext is not None:
+            rkey0 = ext["key"]
+            ering0 = jnp.zeros((L, M), jnp.int32)
+        elif extm is not None:
+            rkey0 = mkey0
+            ering0 = jnp.zeros((L, M), jnp.int32)
+        else:
+            rkey0 = jnp.zeros((), jnp.int32)
+            ering0 = jnp.zeros((0,), jnp.int32)
+        base_carry0 = (
+            V0,
+            jnp.zeros((N,), dtype),
+            jnp.zeros((N,), jnp.int32),
+            jnp.zeros((N, R), dtype),
+            jnp.zeros((L, N), bool),
+            ering0,
+            jnp.int32(0),
+            rkey0,
+        )
     step_impl = (
         _body0_impl if (ext is not None and d_ext == 0)
         else (_bodyM_impl if use_multi else _body_impl)
     )
+    ringf = eringf = tf = rkeyf = None
+    if checkpoint_every is not None and sf_mode is not None:
+        raise ValueError("checkpoint_every is currently supported only when source_feedback is None")
     if sf_mode is None:
         def scan_body(carry, I_t):
             next_carry, _, _, out = step_impl(carry, I_t, None)
             return next_carry, out
 
-        (V, w, ref, g, _, _, _, _), ys = jax.lax.scan(
-            scan_body, base_carry0, I_all, length=n_steps
-        )
+        if checkpoint_every is not None:
+            is_int = isinstance(checkpoint_every, (int, np.integer)) and not isinstance(checkpoint_every, bool)
+            ck = int(checkpoint_every) if is_int else 0
+            if ck < 1 or (int(n_steps) % ck) != 0:
+                raise ValueError(
+                    f"checkpoint_every must be a positive divisor of n_steps ({n_steps}); got {checkpoint_every!r}"
+                )
+            if has_zero:
+                raise ValueError("checkpoint_every is not supported with delay-0 fixed-point edges")
+            n_chunks = int(n_steps) // ck
+            I_chunks = (
+                None if I_all is None else I_all.reshape((n_chunks, ck, *I_all.shape[1:]))
+            )
+
+            @jax.checkpoint
+            def _chunk_fn(carry, chunk_I):
+                return jax.lax.scan(scan_body, carry, chunk_I, length=ck)
+
+            (V, w, ref, g, ringf, eringf, tf, rkeyf), ys_chunks = jax.lax.scan(
+                _chunk_fn, base_carry0, I_chunks, length=n_chunks
+            )
+            ys = jax.tree_util.tree_map(
+                lambda a: a.reshape((int(n_steps), *a.shape[2:])), ys_chunks
+            )
+        else:
+            (V, w, ref, g, ringf, eringf, tf, rkeyf), ys = jax.lax.scan(
+                scan_body, base_carry0, I_all, length=n_steps
+            )
         q_trace = None
     elif sf_mode == "record_only":
         assert sf_R_j is not None
@@ -2032,6 +2303,21 @@ def simulate_adex(
     }
     if record_v:
         result["V_mV"] = ys[1]
+    if return_state:
+        result["state"] = {
+            "V_mV": V,
+            "w_pA": w,
+            "ref_steps": ref,
+            "g_nS": g,
+            "delay_ring": ringf,
+            "ext_ring": eringf,
+            "step": jnp.asarray(tf, dtype=jnp.int32),
+            "ext_key": rkeyf,
+            "n_neurons": N,
+            "n_receptors": R,
+            "ring_length": L,
+            "n_ext_targets": M,
+        }
     if q_trace is not None:
         result["q"] = q_trace
     if event_info is not None:
@@ -2404,14 +2690,7 @@ def simulate_adex_hdp_registered(
         except Exception:
             raise ValueError("state['hdp_key'] must be a JAX PRNG key") from None
         rule_base = state["hdp_key"]
-        t0 = state["step"]
-        if isinstance(t0, bool) or not isinstance(t0, (int, np.integer)):
-            raise ValueError(
-                f"state['step'] must be an int step counter; got {t0!r}"
-            )
-        t0 = int(t0)
-        if t0 < 0:
-            raise ValueError(f"state['step'] must be >= 0; got {t0}")
+        t0 = int(_checked_state_step(state["step"]))
         carry_from_state = (
             jnp.asarray(state["V_mV"], dtype),
             jnp.asarray(state["w_pA"], dtype),
@@ -2558,7 +2837,7 @@ def simulate_adex_hdp_registered(
             "g_nS": gf,
             "delay_ring": ringf,
             "ext_ring": eringf,
-            "step": int(tf),
+            "step": jnp.asarray(tf, dtype=jnp.int32),
             "ext_key": rkeyf,
             "hdp_key": rule_base,
             "H": Hf,
@@ -2577,3 +2856,92 @@ def simulate_adex_hdp_registered(
     if record_w_trace:
         result["w_trace_nS"] = ys[3]
     return result
+
+
+def simulate_adex_chunks(
+    model: Any,
+    sim: Any,
+    *,
+    chunk_steps: int,
+    record_v: bool = False,
+) -> Any:
+    """Stream chunked host spike (and optional ``V_mV``) blocks for an AdEx ``Model``.
+
+    Avoids full-run membrane-voltage allocation (e.g. ``53 GB`` for 66k cells × 20 s)
+    and eliminates any need to import private ``_construct_adex`` helpers or use a
+    dummy HDP rule. Carries the full :func:`simulate_adex` state bit-for-bit across
+    chunks with no HDP weight-bound restriction. Validates all arguments eagerly
+    before returning the generator.
+
+    Yields
+    ------
+    dict[str, Any]
+        Per-chunk dictionary containing ``spikes`` (bool ndarray), ``step_start``,
+        ``step_stop``, and optionally ``V_mV`` when ``record_v=True``.
+    """
+    from ._construct_adex import adex_external_drive_kwargs, adex_kernel_args
+
+    if not (isinstance(chunk_steps, (int, np.integer)) and int(chunk_steps) >= 1):
+        raise ValueError(f"chunk_steps must be a positive integer, got {chunk_steps!r}")
+    if int(sim.n_steps) < 1:
+        raise ValueError(f"sim.n_steps must be >= 1, got {sim.n_steps!r}")
+    emitter = getattr(model, "params", {}).get("emitter")
+    if not isinstance(emitter, AdExParams):
+        raise ValueError("simulate_adex_chunks requires an AdEx Model (emitter must be AdExParams)")
+
+    # R-02: Fail-closed on unsupported Simulation manipulations and RuntimeConfig settings
+    for fld in ("silence", "replace", "edge_gain", "source_feedback"):
+        val = getattr(sim, fld, None)
+        if val is not None and (not isinstance(val, (list, tuple, dict)) or len(val) > 0):
+            raise ValueError(f"simulate_adex_chunks does not support Simulation.{fld}; use model.simulate() instead")
+    rt = getattr(sim, "runtime", None) or getattr(sim, "resolved_runtime", None)
+    if getattr(rt, "edge_delivery", None) == "event":
+        raise ValueError("simulate_adex_chunks does not support edge_delivery='event'")
+    if bool(getattr(rt, "enable_hdp", False)):
+        raise ValueError("simulate_adex_chunks does not support enable_hdp=True")
+
+    # R-05: Eagerly refuse time-varying rate_schedule_hz or drive windows
+    pdrive = getattr(sim, "poisson_drive", None)
+    if pdrive is not None:
+        drives = pdrive if isinstance(pdrive, (list, tuple)) else [pdrive]
+        for drv in drives:
+            _get = (lambda k, d=drv: d.get(k)) if isinstance(drv, dict) else (lambda k, d=drv: getattr(d, k, None))
+            if _get("rate_schedule_hz") is not None:
+                raise ValueError("simulate_adex_chunks does not support poisson_drive.rate_schedule_hz")
+            if _get("t_start_ms") is not None or _get("t_stop_ms") is not None:
+                raise ValueError("simulate_adex_chunks does not support poisson_drive time windows (t_start_ms/t_stop_ms)")
+
+    # R-06: Use compute_dtype (matching model.simulate) rather than actual_dtype
+    dtype = getattr(getattr(sim, "resolved_runtime", None), "compute_dtype", jnp.float32)
+    kk = adex_kernel_args(model, sim.dt_ms, dtype=dtype)
+    dk = adex_external_drive_kwargs(model, sim) if pdrive is not None else {}
+
+    def _gen():
+        state = None
+        done = 0
+        total = int(sim.n_steps)
+        step_chunk = int(chunk_steps)
+        while done < total:
+            n = min(step_chunk, total - done)
+            out = simulate_adex(
+                **kk,
+                **dk,
+                n_steps=n,
+                dt_ms=sim.dt_ms,
+                record_v=record_v,
+                state=state,
+                return_state=True,
+            )
+            state = out["state"]
+            chunk: dict[str, Any] = {
+                "spikes": np.asarray(out["spikes"], dtype=bool),
+                "step_start": done,
+                "step_stop": done + n,
+            }
+            if record_v:
+                chunk["V_mV"] = np.asarray(out["V_mV"])
+            del out
+            done += n
+            yield chunk
+
+    return _gen()

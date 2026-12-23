@@ -52,7 +52,7 @@ def test_blackbox_candidate_generation_is_deterministic_and_bounded():
 def test_model_tune_runs_blackbox_loop_and_returns_json_safe_report():
     model = jtfne.construct(_cfg())
     obj = jtfne.objective().loss("rate", target=10.0, metric="spike_rate_hz_mean")
-    tuned, report = model.tune(
+    _tune_res = model.tune(
         obj,
         optimizer=jtfne.random_search(),
         steps=3,
@@ -61,6 +61,7 @@ def test_model_tune_runs_blackbox_loop_and_returns_json_safe_report():
         parameter="source_scale",
         bounds=(0.5, 1.5),
     )
+    tuned, report = _tune_res.model, _tune_res.summary
     assert report["tuning_status"] == "blackbox_loop_v0.0.6"
     assert len(report["candidate_history"]) == 3
     assert report["physical_amplitude_calibrated"] is False
@@ -73,7 +74,8 @@ def test_model_tune_runs_blackbox_loop_and_returns_json_safe_report():
 def test_model_tune_zero_steps_stays_metadata_only():
     model = jtfne.construct(_cfg())
     obj = jtfne.objective().gate("rate", threshold=1000.0, metric="spike_rate_hz_mean")
-    same, report = model.tune(obj, optimizer="GSDR", steps=0)
+    _tune_res = model.tune(obj, optimizer="GSDR", steps=0)
+    same, report = _tune_res.model, _tune_res.summary
     assert same is model
     assert report["tuning_status"] == "metadata_only_no_steps_requested"
     assert report["same_model_unchanged"] is True
@@ -83,7 +85,8 @@ def test_model_tune_zero_steps_stays_metadata_only():
 def test_optax_path_remains_guarded_and_truth_safe():
     model = jtfne.construct(_cfg())
     obj = jtfne.objective().loss("rate", target=10.0, metric="spike_rate_hz_mean")
-    same, report = model.tune(obj, optimizer=jtfne.optax_adam(), steps=2, strict=False)
+    _tune_res = model.tune(obj, optimizer=jtfne.optax_adam(), steps=2, strict=False)
+    same, report = _tune_res.model, _tune_res.summary
     assert same is model
     assert report["tuning_status"] == "blocked_non_differentiable_path"
     assert "spiking_reset_not_differentiable_without_surrogate" in report["warnings"]
@@ -104,7 +107,8 @@ def test_manifest_accepts_dataset_and_tuning_loop_report():
     signals = model.simulate(sim)
     readout = model.probe(signals, modes=["spikes", "V_m", "CSD", "LFP"])
     obj = jtfne.objective().loss("rate", target=10.0, metric="spike_rate_hz_mean")
-    tuned, report = model.tune(obj, optimizer="AGSDR", steps=2, seed=1, simulation=sim)
+    _tune_res = model.tune(obj, optimizer="AGSDR", steps=2, seed=1, simulation=sim)
+    report = _tune_res.summary
     dataset = jtfne.dataset_spec(name="schema_only", modality="SPK", source_format="npy")
     manifest = model.manifest(
         signals=signals,

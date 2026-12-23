@@ -104,13 +104,11 @@ The generator checks `config_hash` before writing and aborts on drift, so a
 change to the canonical column needs an explicit decision. PNG rasterization needs `kaleido` (`pip install ".[viz]"`);
 `--html-only` skips it.
 
-### A note on panel 6's name
+### A note on `state_summary` vs `operating_point`
 
-Panel 6 is `state_summary`, distinct from `operating_point`. It reports the time-averaged
-firing rate per cell type and the share of silent units over the simulated
-window. That is a descriptive summary of the realized trajectory: no fixed
-point is solved for, no equilibrium condition is checked, and no stationarity
-or burn-in rule is applied. Genuine operating-point analysis --
-linearization about an equilibrium across a tonic-drive grid -- lives in
-`jaxfne.w3a_stability_analysis.analyze_operating_point`, and the two must not be
-confused.
+In older atlas tables, `state_summary` (descriptive time-averaged firing rate
+per cell type and share of silent units over the simulated window) was distinct
+from `operating_point` (linearization about an equilibrium across a tonic-drive
+grid). In the current 7-panel canonical suite (table above), Panel 6 is
+`hdp.html` (homeostatic and HDP state trajectories); no equilibrium fixed point
+or stationarity condition is solved for in the descriptive atlas panels.

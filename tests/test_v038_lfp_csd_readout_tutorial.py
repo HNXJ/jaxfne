@@ -232,60 +232,6 @@ class TestPublicWording:
         assert has_approved, f"Missing approved scope language from {approved_terms}"
 
 
-class TestDocumentation:
-    """Validate documentation page."""
-
-    def test_docs_page_exists(self):
-        """Assert tutorial documentation page exists."""
-        docs_path = Path("docs/archive/tutorials/readouts/08_v038_lfp_csd_readout.md")
-        assert docs_path.exists(), f"Expected {docs_path}"
-
-    def test_docs_page_has_content(self):
-        """Assert docs page has substantive content."""
-        docs_path = Path("docs/archive/tutorials/readouts/08_v038_lfp_csd_readout.md")
-        content = docs_path.read_text(encoding='utf-8')
-        assert len(content) > 1000, "Documentation page too short"
-
-    def test_docs_mentions_examples(self):
-        """Assert docs page covers all examples."""
-        docs_path = Path("docs/archive/tutorials/readouts/08_v038_lfp_csd_readout.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        examples = ["Example 1", "Example 2", "Example 3", "Single Neuron", "Laminar"]
-        for example in examples:
-            assert example in content, f"Missing {example} in docs"
-
-    def test_docs_includes_equations(self):
-        """Assert docs page includes mathematical equations."""
-        docs_path = Path("docs/archive/tutorials/readouts/08_v038_lfp_csd_readout.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        # Check for LaTeX math delimiters or equation references
-        assert "$$" in content or "\\(" in content or "Equation" in content, \
-            "Missing equations in documentation"
-
-    def test_docs_includes_configuration_examples(self):
-        """Assert docs page shows configuration examples."""
-        docs_path = Path("docs/archive/tutorials/readouts/08_v038_lfp_csd_readout.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        assert "Configuration()" in content, "Missing Configuration() example"
-        assert ".probes(" in content, "Missing .probes() example"
-
-
-class TestMkdocsIntegration:
-    """Validate mkdocs.yml integration."""
-
-    def test_mkdocs_includes_new_tutorial(self):
-        """Assert v0.3.8 tutorial is in mkdocs nav."""
-        mkdocs_path = Path("mkdocs.yml")
-        content = mkdocs_path.read_text(encoding='utf-8')
-
-        # Check for tutorial reference (flexible pattern for YAML structure)
-        assert "08" in content or "v038" in content or "0.3.8" in content, \
-            "v0.3.8 tutorial not referenced in mkdocs.yml"
-
-
 class TestTutorialIndexIntegration:
     """Validate docs/tutorials/index.md integration."""
 
@@ -476,14 +422,3 @@ class TestExecutionSmoke:
         for i, cell in enumerate(content["cells"]):
             assert "cell_type" in cell, f"Cell {i} missing cell_type"
             assert "source" in cell, f"Cell {i} missing source"
-
-    def test_docs_markdown_valid(self):
-        """Assert documentation page is valid markdown."""
-        docs_path = Path("docs/archive/tutorials/readouts/08_v038_lfp_csd_readout.md")
-        content = docs_path.read_text(encoding='utf-8')
-
-        # Basic markdown checks
-        assert content.startswith("#"), "Markdown should start with heading"
-        assert content.count("#") >= 2, "Markdown should have multiple sections"
-        assert "python" in content.lower() or "code" in content.lower(), \
-            "Documentation should include code examples"

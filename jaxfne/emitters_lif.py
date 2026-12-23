@@ -46,6 +46,7 @@ import numpy as np
 
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .emitters import CELL_TYPE_SIGN
+from .validation import _holds_tracer
 
 NEVER = -1.0e30  # no spike yet; spiked state is t_last > HAS_SPIKED
 HAS_SPIKED = -1.0e29
@@ -87,6 +88,18 @@ class LIFParams(NamedTuple):
     t_ref_ms: jax.Array
     tau_syn_ms: jax.Array
     labels: tuple[str, ...]
+
+
+def _host_bool(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
+    """``bool(predicate(x))`` for an array input of ``simulate_lif_edge``.
+
+    A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
+    eagerly (``converted`` is traced there). A traced input is judged on ``converted`` as before.
+    """
+    if not _holds_tracer(given):
+        with jax.ensure_compile_time_eval():
+            return bool(predicate(jnp.asarray(given, dtype)))
+    return bool(predicate(converted))
 
 
 def _check_t_ref_ms(value: float, *, label: str) -> float:
@@ -3098,7 +3111,7 @@ def simulate_lif_edge(
                 f"feed_current must be None or shape ({n_steps}, {N}); "
                 f"got {tuple(F_cur.shape)}"
             )
-        if not bool(jnp.all(jnp.isfinite(F_cur))):
+        if not _host_bool(feed_current, dtype, F_cur, lambda a: jnp.all(jnp.isfinite(a))):
             raise ValueError("feed_current must be finite (got NaN/inf)")
     if feed_arrivals is None:
         F_arr = None
@@ -3109,11 +3122,11 @@ def simulate_lif_edge(
                 f"feed_arrivals must be None or shape ({n_steps}, {N}); "
                 f"got {tuple(F_arr.shape)}"
             )
-        if not bool(jnp.all(jnp.isfinite(F_arr))):
+        if not _host_bool(feed_arrivals, dtype, F_arr, lambda a: jnp.all(jnp.isfinite(a))):
             raise ValueError("feed_arrivals must be finite (got NaN/inf)")
-        if bool((F_arr < 0).any()):
+        if _host_bool(feed_arrivals, dtype, F_arr, lambda a: (a < 0).any()):
             raise ValueError("feed_arrivals must hold non-negative event counts")
-        if not bool((F_arr == jnp.floor(F_arr)).all()):
+        if not _host_bool(feed_arrivals, dtype, F_arr, lambda a: (a == jnp.floor(a)).all()):
             raise ValueError("feed_arrivals must hold whole event counts")
 
     if H0 is not None and hdp_rule is None:
@@ -3373,3 +3386,304 @@ def simulate_lif_edge(
             "step_index": int(_lif_start + n_steps),
         }
     return result
+
+
+# ---------------------------------------------------------------------------
+# Timestep-invariant conductance-LIF & synaptic-event helpers (O-0518-LIF)
+# ---------------------------------------------------------------------------
+
+
+def zoh_lif_drive_step(
+    drive_rate_mv_per_ms: jax.Array | float,
+    dt_ms: jax.Array | float,
+    tau_m_ms: jax.Array | float,
+) -> jax.Array:
+    """Exact zero-order-hold voltage increment for a leaky integrator.
+
+    For ``dV/dt = -(V - E_L) / tau_m + u`` with constant drive rate ``u`` (mV/ms)
+    over ``[t, t + dt]``, the exact discrete-time voltage increment is:
+
+        ``delta_V = u * tau_m * (1 - exp(-dt / tau_m))``.
+
+    Pure JAX, JIT-safe, and differentiable with respect to all inputs.
+    """
+    u = jnp.asarray(drive_rate_mv_per_ms)
+    dt = jnp.asarray(dt_ms, dtype=jnp.result_type(u, jnp.float32))
+    tau = jnp.asarray(tau_m_ms, dtype=dt.dtype)
+    return u * tau * (-jnp.expm1(-dt / tau))
+
+
+def phi_step_avg(
+    dt_ms: jax.Array | float,
+    tau_ms: jax.Array | float,
+) -> jax.Array:
+    """Exact step-averaged exponential decay factor ``(tau / dt) * (1 - exp(-dt / tau))``.
+
+    Eliminates ``O(dt / tau)`` discretization bias when integrating conductance
+    currents over a timestep ``dt_ms`` with decay constant ``tau_ms``. Uses a
+    4th-order Taylor expansion for ``|dt / tau| < 1e-4`` to preserve floating-point
+    accuracy near zero. Pure JAX, JIT-safe, and differentiable.
+    """
+    dt = jnp.asarray(dt_ms, dtype=jnp.result_type(dt_ms, tau_ms, jnp.float32))
+    tau = jnp.asarray(tau_ms, dtype=dt.dtype)
+    x = dt / tau
+    small = jnp.abs(x) < jnp.asarray(1e-4, dtype=dt.dtype)
+    safe_x = jnp.where(small, jnp.ones_like(x), x)
+    exact = -jnp.expm1(-safe_x) / safe_x
+    taylor = 1.0 - 0.5 * x + (x * x) / 6.0 - (x * x * x) / 24.0
+    return jnp.where(small, taylor, exact)
+
+
+_INT32_MAX_U32 = 2**31 - 1
+_EVENT_COUNT_OVERFLOW_SENTINEL = -1
+
+
+def _u32_mul_wide(a: jax.Array, b: jax.Array) -> tuple[jax.Array, jax.Array]:
+    """Exact unsigned 32x32 -> 64-bit product represented as ``(hi, lo)`` ``uint32`` arrays."""
+    mask = jnp.uint32(0xFFFF)
+    shift = jnp.uint32(16)
+    a_u = a.astype(jnp.uint32)
+    b_u = b.astype(jnp.uint32)
+    a_lo = a_u & mask
+    a_hi = a_u >> shift
+    b_lo = b_u & mask
+    b_hi = b_u >> shift
+
+    p0 = a_lo * b_lo
+    p1 = a_lo * b_hi
+    p2 = a_hi * b_lo
+    p3 = a_hi * b_hi
+
+    mid = (p0 >> shift) + (p1 & mask) + (p2 & mask)
+    lo = (p0 & mask) | (mid << shift)
+    hi = p3 + (p1 >> shift) + (p2 >> shift) + (mid >> shift)
+    return hi, lo
+
+
+def _u64_pair_add(
+    triple_a: tuple[jax.Array, jax.Array, jax.Array],
+    triple_b: tuple[jax.Array, jax.Array, jax.Array],
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """Associative unsigned 64-bit ``(hi, lo, ovf)`` addition with sticky ``2^64`` overflow bit."""
+    hi_a, lo_a, ovf_a = triple_a
+    hi_b, lo_b, ovf_b = triple_b
+    lo = lo_a + lo_b
+    carry = (lo < lo_a).astype(jnp.uint32)
+    hi1 = hi_a + hi_b
+    c_hi1 = hi1 < hi_a
+    hi = hi1 + carry
+    c_hi2 = hi < hi1
+    ovf = ovf_a | ovf_b | c_hi1 | c_hi2
+    return hi, lo, ovf
+
+
+def _safe_int_dot_sum(
+    spk_counts: jax.Array,
+    out_degree: jax.Array,
+    *,
+    return_overflow: bool = False,
+) -> jax.Array | tuple[jax.Array, jax.Array]:
+    """Compute ``sum(spk_counts * out_degree)`` with exact overflow detection.
+
+    Requires non-negative integer inputs (negative inputs raise ``ValueError`` eagerly
+    or mark ``overflow=True`` / sentinel ``int32(-1)`` under JIT).
+
+    - Under ``jax_enable_x64=True``: exact ``int64`` accumulation (``overflow=False``
+      for non-negative inputs).
+    - Under ``jax_enable_x64=False``: exact 64-bit unsigned ``(hi, lo, ovf)`` ``uint32``
+      limb multiplication and associative carry-reduction with a sticky ``2^64``
+      overflow bit (zero ``float32`` rounding gap: ``2^31 - 1`` is exact and valid;
+      ``2^31`` and ``>= 2^64`` both overflow cleanly).
+      - If ``return_overflow=True``: returns ``(count_or_sentinel, overflow)`` where
+        ``count_or_sentinel`` is ``int32(-1)`` whenever ``overflow`` is ``True``
+        (identical across eager and ``jax.jit``).
+      - If ``return_overflow=False``: eager calls raise ``OverflowError`` on overflow;
+        traced (``jax.jit``) calls return the fail-closed sentinel ``int32(-1)`` rather
+        than saturating to a valid-looking ``2^31 - 1``.
+    """
+    neg_input = jnp.any(spk_counts < 0) | jnp.any(out_degree < 0)
+    if not isinstance(neg_input, jax.core.Tracer) and bool(neg_input):
+        raise ValueError("spk_counts and out_degree must be non-negative for synaptic event counting")
+
+    if jax.config.jax_enable_x64:
+        total = jnp.sum(spk_counts.astype(jnp.int64) * out_degree.astype(jnp.int64), dtype=jnp.int64)
+        total = jnp.where(neg_input, jnp.int64(_EVENT_COUNT_OVERFLOW_SENTINEL), total)
+        if return_overflow:
+            return total, neg_input
+        return total
+
+    hi_terms, lo_terms = _u32_mul_wide(spk_counts, out_degree)
+    if hi_terms.ndim == 0:
+        sum_hi, sum_lo, sum_ovf = hi_terms, lo_terms, jnp.asarray(False)
+    else:
+        sum_hi, sum_lo, sum_ovf = jax.lax.reduce(
+            (hi_terms, lo_terms, jnp.zeros(hi_terms.shape, dtype=bool)),
+            (jnp.uint32(0), jnp.uint32(0), jnp.asarray(False)),
+            _u64_pair_add,
+            tuple(range(hi_terms.ndim)),
+        )
+    overflow = neg_input | sum_ovf | (sum_hi > jnp.uint32(0)) | (sum_lo > jnp.uint32(_INT32_MAX_U32))
+    safe_count = jnp.where(
+        overflow,
+        jnp.int32(_EVENT_COUNT_OVERFLOW_SENTINEL),
+        sum_lo.astype(jnp.int32),
+    )
+    if return_overflow:
+        return safe_count, overflow
+    if not isinstance(overflow, jax.core.Tracer) and bool(overflow):
+        if bool(sum_ovf):
+            raise OverflowError(
+                "Outgoing synaptic event count exceeds 64-bit unsigned range (>= 2^64) under x64=False; "
+                "enable jax_enable_x64=True for exact int64 counting or pass return_overflow=True."
+            )
+        exact = int(sum_hi) * (1 << 32) + int(sum_lo)
+        raise OverflowError(
+            f"Outgoing synaptic event count ({exact}) exceeds int32 range under x64=False; "
+            "enable jax_enable_x64=True for exact int64 counting or pass return_overflow=True."
+        )
+    return safe_count
+
+
+def count_outgoing_synaptic_events(
+    spikes: jax.Array,
+    weights: jax.Array,
+    *,
+    tol: float = 0.0,
+    return_overflow: bool = False,
+) -> jax.Array | tuple[jax.Array, jax.Array]:
+    """Exact count of outgoing nonzero synaptic fan-out events.
+
+    Given ``spikes`` of shape ``(..., N_pre)`` (bool or 0/1 numeric) and dense
+    synaptic ``weights`` of shape ``(N_post, N_pre)``, returns the scalar sum
+    ``sum_{..., i} spikes[..., i] * |{j : |weights[j, i]| > tol}|``.
+    Pure JAX and JIT-safe. Under ``x64=False``, overflow is detected exactly via
+    64-bit unsigned ``(hi, lo)`` ``uint32`` accumulation: eager calls raise
+    ``OverflowError``, traced calls return the fail-closed sentinel ``int32(-1)``,
+    and ``return_overflow=True`` returns ``(count_or_sentinel, overflow)`` consistently.
+    """
+    spk = jnp.asarray(spikes)
+    w = jnp.asarray(weights)
+    if w.ndim != 2:
+        raise ValueError(f"weights must be 2D (N_post, N_pre), got shape {w.shape}")
+    if spk.shape[-1] != w.shape[1]:
+        raise ValueError(
+            f"spikes last dim ({spk.shape[-1]}) must match weights N_pre ({w.shape[1]})"
+        )
+    int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
+    out_degree = jnp.sum(jnp.abs(w) > tol, axis=0, dtype=int_dtype)
+    spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
+    return _safe_int_dot_sum(spk_counts, out_degree, return_overflow=return_overflow)
+
+
+def count_outgoing_synaptic_events_edgelist(
+    spikes: jax.Array,
+    edge_pre: jax.Array,
+    n_pre: int | None = None,
+    *,
+    return_overflow: bool = False,
+) -> jax.Array | tuple[jax.Array, jax.Array]:
+    """Exact count of outgoing synaptic events from a sparse ``edge_pre`` index list.
+
+    Uses ``jnp.bincount(edge_pre, length=N_pre)`` to compute per-neuron out-degree
+    without materializing a dense ``(N_post, N_pre)`` weight matrix. Pure JAX and
+    JIT-safe; matches :func:`count_outgoing_synaptic_events` identically, including
+    exact 64-bit overflow detection, ``int32(-1)`` JIT sentinel, and ``return_overflow=True``.
+    """
+    spk = jnp.asarray(spikes)
+    ep = jnp.asarray(edge_pre, dtype=jnp.int32)
+    if ep.ndim != 1:
+        raise ValueError(f"edge_pre must be 1D, got shape {ep.shape}")
+    n_p = int(spk.shape[-1]) if n_pre is None else int(n_pre)
+    if spk.shape[-1] != n_p:
+        raise ValueError(f"spikes last dim ({spk.shape[-1]}) must match n_pre ({n_p})")
+    int_dtype = jnp.int64 if jax.config.jax_enable_x64 else jnp.int32
+    out_degree = jnp.bincount(ep, length=n_p).astype(int_dtype)
+    spk_counts = jnp.sum(spk != 0, axis=tuple(range(spk.ndim - 1)), dtype=int_dtype)
+    return _safe_int_dot_sum(spk_counts, out_degree, return_overflow=return_overflow)
+
+
+def delay_ring_push_pop(
+    ring: jax.Array,
+    new_spikes: jax.Array,
+    step_idx: jax.Array | int,
+) -> tuple[jax.Array, jax.Array]:
+    """Fixed-size ring buffer push/pop for multi-area axonal delays.
+
+    ``ring`` has shape ``(D, ...)`` where ``D >= 1`` is the delay in timesteps
+    and ``new_spikes`` has shape ``(...)``. At ``step_idx``, returns
+    ``(delayed_spikes, next_ring)`` where ``delayed_spikes = ring[step_idx % D]``
+    and ``next_ring`` overwrites slot ``step_idx % D`` with ``new_spikes``.
+    Pure JAX and JIT-safe.
+    """
+    ring_arr = jnp.asarray(ring)
+    if ring_arr.ndim < 1 or ring_arr.shape[0] < 1:
+        raise ValueError(f"ring must have leading delay dim D >= 1, got shape {ring_arr.shape}")
+    slot = jnp.asarray(step_idx) % ring_arr.shape[0]
+    delayed = ring_arr[slot]
+    next_ring = ring_arr.at[slot].set(jnp.asarray(new_spikes, dtype=ring_arr.dtype))
+    return delayed, next_ring
+
+
+def poisson_bg_conductance_step(
+    key: jax.Array,
+    g_prev: jax.Array,
+    rate_hz: jax.Array | float,
+    dt_ms: jax.Array | float,
+    weight: jax.Array | float,
+    tau_ms: jax.Array | float,
+    *,
+    exact_variance: bool = False,
+) -> tuple[jax.Array, jax.Array]:
+    """Exact-mean Poisson background conductance update over ``dt_ms``.
+
+    Draws exact integer Poisson spike counts ``k ~ Poisson(rate_hz * 1e-3 * dt_ms)``
+    (independent across elements of ``g_prev.shape``; callers must pass a fresh
+    split PRNG key each step for cross-step independence), decays ``g_prev``
+    exactly by ``exp(-dt_ms / tau_ms)``, and weights lumped within-step arrivals
+    by their uniform-arrival expectations so both outputs are exact in mean:
+
+        ``E[g_inf] = E[g_step_avg] = (rate_hz * 1e-3) * weight * tau_ms``.
+
+    Stochastic semantics (second moments, ``x = dt_ms / tau_ms``):
+    - Exact continuous-time Campbell variance is ``Var_exact = 0.5 * lam * w^2 * tau_ms``.
+    - Default (``exact_variance=False``) preserves bit-exact lumped arrivals:
+      ``Var[g_next] = Var_exact * (2 * tanh(x / 2) / x)`` (``-7.58%`` at ``x = 1.0``).
+    - When ``exact_variance=True``, adds the exact zero-mean within-step arrival-time
+      variance correction ``sqrt(k * psi) * xi`` where
+      ``psi = (1 - exp(-2*x)) / (2*x) - phi^2`` (Taylor-guarded for ``|x| < 1e-2``),
+      restoring exact Campbell variance across every ``dt_ms / tau_ms > 0`` while
+      preserving exact mean and exact lag-``h`` autocorrelation ``exp(-h * dt_ms / tau_ms)``.
+    Pure JAX and JIT-safe.
+    """
+    g0 = jnp.asarray(g_prev)
+    dtype = jnp.result_type(g0, jnp.float32)
+    dt = jnp.asarray(dt_ms, dtype=dtype)
+    tau = jnp.asarray(tau_ms, dtype=dtype)
+    lam = jnp.asarray(rate_hz, dtype=dtype) * jnp.asarray(1e-3, dtype=dtype) * dt
+    if exact_variance:
+        k_pois, k_gauss = jax.random.split(key)
+        k = jax.random.poisson(k_pois, lam, shape=g0.shape).astype(dtype)
+        xi = jax.random.normal(k_gauss, shape=g0.shape, dtype=dtype)
+    else:
+        k = jax.random.poisson(key, lam, shape=g0.shape).astype(dtype)
+        xi = None
+    w = jnp.asarray(weight, dtype=dtype)
+    decay = jnp.exp(-dt / tau)
+    phi = phi_step_avg(dt, tau).astype(dtype)
+    x = dt / tau
+    small = jnp.abs(x) < jnp.asarray(1e-4, dtype=dtype)
+    safe_x = jnp.where(small, jnp.ones_like(x), x)
+    avg_impulse = jnp.where(small, 0.5 - x / 6.0 + (x * x) / 24.0, (1.0 - phi) / safe_x)
+    if exact_variance:
+        small_psi = jnp.abs(x) < jnp.asarray(1e-2, dtype=dtype)
+        safe_x_psi = jnp.where(small_psi, jnp.ones_like(x), x)
+        psi_exact = (-jnp.expm1(-2.0 * safe_x_psi)) / (2.0 * safe_x_psi) - phi * phi
+        psi_taylor = (x * x) / 12.0 - (x * x * x) / 12.0 + (17.0 * (x ** 4)) / 360.0
+        psi = jnp.maximum(jnp.where(small_psi, psi_taylor, psi_exact), jnp.asarray(0.0, dtype=dtype))
+        g_next = g0 * decay + w * (k * phi + jnp.sqrt(k * psi) * xi)
+    else:
+        g_next = g0 * decay + w * k * phi
+    g_step_avg = g0 * phi + w * k * avg_impulse
+    return g_next, g_step_avg
+
+

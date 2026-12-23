@@ -381,7 +381,7 @@ def _refuse_gaussian_drive_family(self: "Model", sim: Simulation) -> None:
         LIFNetworkParams: "lif",
         RateNetworkParams: "rate",
         HomeostaticEIParams: "homeostatic_ei",
-    }.get(type(emitter), type(emitter).__name__)
+    }.get(type(emitter), "jansen_rit" if type(emitter).__name__ == "JansenRitColumnParams" else type(emitter).__name__)
     raise ValueError(
         "Simulation.gaussian_drive is realized only on the Izhikevich construct routes; "
         f"emitter route {route!r} takes no noise_scale -- drop gaussian_drive or use the "
@@ -468,6 +468,21 @@ def _drive_cache_suffix(sched) -> tuple:
     if sched is None:
         return (("drive", None),)
     return (("drive", tuple(int(d) for d in sched.shape), str(sched.dtype)),)
+
+
+class _CompiledCache(dict):
+    """A Model's compile cache; it also holds how often each guarded key was traced in it.
+
+    The recompilation guard counts traces per key here, not in the process-wide registry, so the
+    count is freed with the Model and a new Model's cache starts at zero. Not a pytree leaf, not
+    hashed; a shallow copy that shares the cache shares the counts, a deep copy copies them.
+    """
+
+    __slots__ = ("compile_counts",)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.compile_counts: dict[tuple, int] = {}
 
 
 _SHARED_COMPILED_CACHE: dict[tuple, Any] = {}
@@ -810,7 +825,7 @@ def _simulate_arrays(
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
         if effective_jit:
             if not hasattr(self, "_compiled_cache"):
-                object.__setattr__(self, "_compiled_cache", {})
+                object.__setattr__(self, "_compiled_cache", _CompiledCache())
             from .validation import make_recompilation_guard
 
             B = 1
@@ -847,6 +862,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
+                        compile_cache=self._compiled_cache,
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1024,7 +1040,7 @@ def _simulate_arrays(
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
         if effective_jit:
             if not hasattr(self, "_compiled_cache"):
-                object.__setattr__(self, "_compiled_cache", {})
+                object.__setattr__(self, "_compiled_cache", _CompiledCache())
             from .validation import make_recompilation_guard
 
             B = 1
@@ -1063,6 +1079,7 @@ def _simulate_arrays(
                         C=C,
                         T=T,
                         cache_key=cache_key,
+                        compile_cache=self._compiled_cache,
                     )
                     self._compiled_cache[cache_key] = jax.jit(target_fn)
                     t0 = time.perf_counter()
@@ -1153,7 +1170,7 @@ def _simulate_arrays(
         effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
         if effective_jit:
             if not hasattr(self, "_compiled_cache"):
-                object.__setattr__(self, "_compiled_cache", {})
+                object.__setattr__(self, "_compiled_cache", _CompiledCache())
             from .validation import make_recompilation_guard
 
             B = 1
@@ -1311,7 +1328,7 @@ def _simulate_arrays(
     effective_jit = runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons)
     if effective_jit:
         if not hasattr(self, "_compiled_cache"):
-            object.__setattr__(self, "_compiled_cache", {})
+            object.__setattr__(self, "_compiled_cache", _CompiledCache())
         from .validation import make_recompilation_guard
 
         B = 1
@@ -1852,6 +1869,26 @@ def simulate(
         return _simulate_adex2comp(self, sim, runtime_cfg)
     _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
 
+    from ._construct_jansen_rit import JansenRitColumnParams
+
+    if isinstance(self.params["emitter"], JansenRitColumnParams):
+        if continuation is not None:
+            raise ValueError(
+                "simulate(continuation=...) is not realized for emitter family 'jansen_rit': "
+                "the route has no full-state continuation"
+            )
+        if return_state:
+            raise ValueError(
+                "simulate(return_state=True) is not realized for emitter family 'jansen_rit': "
+                "the route has no full-state continuation"
+            )
+        if paradigm is not None:
+            raise ValueError(
+                "simulate(paradigm=...) is not realized for emitter family 'jansen_rit': the "
+                "declared input is emitter(jansen_rit_drive=...)"
+            )
+        return _simulate_jansen_rit(self, sim, runtime_cfg)
+
     if isinstance(self.params["emitter"], HHParams):
         if continuation is not None or return_state:
             raise ValueError(
@@ -2305,6 +2342,8 @@ def _non_adex_family_name(emitter: Any) -> str:
         return "izhikevich"
     if isinstance(emitter, HHParams):
         return "hh"
+    if type(emitter).__name__ == "JansenRitColumnParams":
+        return "jansen_rit"
     if isinstance(emitter, LIFNetworkParams):
         return "lif"
     if isinstance(emitter, RateNetworkParams):
@@ -2421,7 +2460,7 @@ def _run_cached_adex_sim(
     from .validation import make_recompilation_guard
 
     if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
     if not hasattr(self, "_warmup_times"):
         object.__setattr__(self, "_warmup_times", [])
 
@@ -2436,6 +2475,7 @@ def _run_cached_adex_sim(
                 C=int(n_neurons),
                 T=int(n_steps),
                 cache_key=cache_key,
+                compile_cache=self._compiled_cache,
             )
             compiled = jax.jit(guarded)
             self._compiled_cache[cache_key] = compiled
@@ -3302,6 +3342,88 @@ def _simulate_rate(
     )
 
 
+def _simulate_jansen_rit(
+    self: "Model",
+    sim: Simulation,
+    runtime_cfg: RuntimeConfig,
+) -> Signals:
+    """The jansen_rit emitter family's ``simulate()`` path (``jaxfne.emitters_jansen_rit``).
+
+    Runs :func:`jaxfne.emitters_jansen_rit.simulate_jansen_rit` once per column with the
+    column's p(t) (``_construct_jansen_rit.jansen_rit_drive_array``, seeded by
+    ``Simulation.seed``). ``V_m`` is ``y1 - y2`` per column, ``(n_steps, n_columns)`` in mV;
+    the route has no neurons, so ``spikes`` is an all-False array and no sources or field
+    are recorded. The kernel integrates in float64 when ``jax_enable_x64`` is on and float32
+    otherwise (the function-level rule); ``V_m`` is stored in the runtime dtype.
+    """
+    import jax
+
+    from ._construct_jansen_rit import (
+        FAMILY,
+        jansen_rit_drive_array,
+        refuse_jansen_rit_simulation,
+    )
+    from .emitters_jansen_rit import simulate_jansen_rit
+
+    refuse_jansen_rit_simulation(sim, self.cfg)
+    if bool(getattr(runtime_cfg, "enable_hdp", False)):
+        raise ValueError("RuntimeConfig(enable_hdp=True) is not realized for emitter family 'jansen_rit'")
+    if bool(getattr(runtime_cfg, "enable_homeostasis", False)):
+        raise ValueError("RuntimeConfig(enable_homeostasis=True) is not realized for emitter family 'jansen_rit'")
+    if bool(runtime_cfg.resolve_vmap(1)):
+        raise ValueError(
+            f"RuntimeConfig(vmap={runtime_cfg.vmap!r}) is not realized for emitter family 'jansen_rit': "
+            "columns run in sequence"
+        )
+    static = self.static[FAMILY]
+    p = static["params"]
+    drive = static["drive"]
+    n_cols = int(static["n_columns"])
+    dt_s = float(sim.dt_ms) / 1000.0
+    eeg = []
+    for col in range(n_cols):
+        out = simulate_jansen_rit(
+            p["A"], p["B"], p["a"], p["b"], p["C1"], p["C2"], p["C3"], p["C4"],
+            p["e0"], p["v0"], p["r"], dt_s, sim.n_steps,
+            jansen_rit_drive_array(drive, seed=int(sim.seed), column=col, n_steps=sim.n_steps, dt_ms=sim.dt_ms),
+        )
+        eeg.append(out["eeg"])
+    eeg_arr = _np_host.stack(eeg, axis=1)
+    time_ms = jnp.arange(sim.n_steps, dtype=runtime_cfg.jnp_compute_dtype) * jnp.asarray(
+        sim.dt_ms, dtype=runtime_cfg.jnp_compute_dtype
+    )
+    metadata: dict[str, Any] = {
+        "config_hash": config_hash(self.cfg),
+        "emitter_family": FAMILY,
+        "network": static["network"],
+        "network_kind": static["network_kind"],
+        "n_columns": n_cols,
+        "source_calibration_status": "not_applicable_neural_mass_no_sources",
+        "V_m_storage_dtype": runtime_cfg.actual_dtype,
+        "jansen_rit_params": dict(p),
+        "jansen_rit_drive": dict(drive),
+        "duration_ms": float(sim.duration_ms),
+        "dt_ms": float(sim.dt_ms),
+        "n_steps": int(sim.n_steps),
+        "seed": int(sim.seed),
+        "runtime": runtime_cfg.runtime_report(effective_jit=True),
+        "kernel_dtype": "float64" if jax.config.jax_enable_x64 else "float32",
+        "physical_amplitude_calibrated": False,
+        "V_m_unit": "mV",
+        "V_m_readout": "y1 - y2 of the Jansen-Rit column (EEG-like proxy; not a calibrated scalp potential)",
+        "spikes": "empty (a neural mass emits no spikes)",
+        "not_recorded": ["sources", "field", "y"],
+    }
+    return Signals(
+        time_ms=time_ms,
+        V_m=jnp.asarray(eeg_arr, dtype=runtime_cfg.jnp_dtype),
+        spikes=jnp.zeros(eeg_arr.shape, dtype=bool),
+        sources=None,
+        field=None,
+        metadata=metadata,
+    )
+
+
 def _refuse_lif_inputs(
     model: "Model", sim: Simulation, paradigm: Any, continuation: Any, return_state: bool
 ) -> None:
@@ -3822,7 +3944,7 @@ def _simulate_lif(
             out = _run_lif_kernel(drive_2d, _lif_base_key)
     elif effective_jit:
         if not hasattr(self, "_compiled_cache"):
-            object.__setattr__(self, "_compiled_cache", {})
+            object.__setattr__(self, "_compiled_cache", _CompiledCache())
         from .validation import make_recompilation_guard
 
         n_edges = int(edge_pre.shape[0])
@@ -3849,6 +3971,7 @@ def _simulate_lif(
                     C=int(n_neurons),
                     T=int(sim.n_steps),
                     cache_key=cache_key,
+                    compile_cache=self._compiled_cache,
                 )
                 self._compiled_cache[cache_key] = jax.jit(target_fn)
                 import time as _time
@@ -4154,6 +4277,11 @@ def simulate_condition(
             "simulate_condition(condition=...) is not realized for emitter family 'adex': it "
             "drives a paradigm, and the adex route consumes no input current"
         )
+    if self.static.get("jansen_rit") is not None:
+        raise ValueError(
+            "simulate_condition(condition=...) is not realized for emitter family 'jansen_rit': "
+            "it drives a paradigm, and the declared input is emitter(jansen_rit_drive=...)"
+        )
     if isinstance(self.params["emitter"], LIFNetworkParams):
         raise ValueError(
             "simulate_condition(condition=...) is not realized for emitter family 'lif': "
@@ -4371,7 +4499,7 @@ def simulate_batch(
     effective_vmap = runtime_cfg.resolve_vmap(int(n_seeds))
     if effective_vmap:
         if not hasattr(self, "_compiled_cache"):
-            object.__setattr__(self, "_compiled_cache", {})
+            object.__setattr__(self, "_compiled_cache", _CompiledCache())
         B = int(n_seeds)
         Z = int(self.static.get("n_contacts", 16))
         C = int(emitter.n_neurons)
@@ -4410,6 +4538,7 @@ def simulate_batch(
                         C=C,
                         T=T,
                         cache_key=cache_key,
+                        compile_cache=self._compiled_cache,
                     )
                     self._compiled_cache[cache_key] = jax.jit(run_mapped)
                     t0 = time.perf_counter()
@@ -4575,7 +4704,7 @@ def _run_cached_lax_map(
 ) -> Any:
     """Compile once and execute ``jax.jit(jax.lax.map(one_fn, ...))`` under ``_device_scope``."""
     if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
     with _device_scope(backend):
         if cache_key not in self._compiled_cache:
             self._compiled_cache[cache_key] = jax.jit(lambda xs: jax.lax.map(one_fn, xs))
@@ -4948,7 +5077,7 @@ def _simulate_scalar_candidate_batch(
     vals = jnp.asarray([float(c) for c in candidates], dtype=emitter.v0.dtype)
     keys = jnp.stack([jax.random.PRNGKey(int(s)) for s in seeds])
     if not hasattr(self, "_compiled_cache"):
-        object.__setattr__(self, "_compiled_cache", {})
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
         "simulate_scalar_candidate_batch",
         len(candidates),

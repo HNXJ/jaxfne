@@ -25,6 +25,9 @@ from .emitters import (
     make_edge_list_from_dense,
     make_eig_network,
 )
+from .emitters_adex import AdExParams
+from .emitters_adex2comp import AdEx2CompParams
+from .emitters_hh import HHParams
 from .emitters_homeostatic_ei import (
     ACTIVATION_RULES,
     CONDUCTANCE_RULES,
@@ -121,6 +124,8 @@ def simulate(
     ``recurrent_backend``, ``jit``, ``backend``, ``synaptic_kernel``) is
     inherited, so ``cfg.runtime(dtype="float64")`` / ``recurrent_backend="edge_list"``
     actually take effect. A ``dtype=`` keyword overrides the inherited dtype.
+    The Configuration ``seed`` is inherited too, except on ``adex``, ``adex2comp``
+    and ``hh``, where it sets the edges at construction and the run takes none.
     """
     if sim is None:
         cfg_meta = getattr(getattr(model, "cfg", None), "metadata", None) or {}
@@ -131,7 +136,10 @@ def simulate(
             if override_dtype is not None:
                 runtime_cfg = replace(runtime_cfg, dtype=str(override_dtype), dtype_primary=None)
             kwargs["runtime"] = runtime_cfg
-            if "seed" not in kwargs and cfg_meta.get("seed") is not None:
+            # These routes refuse a run seed (adex2comp takes one with a plasticity runtime= only).
+            no_run_seed = isinstance(
+                model.params["emitter"], (AdExParams, AdEx2CompParams, HHParams))
+            if "seed" not in kwargs and cfg_meta.get("seed") is not None and not no_run_seed:
                 kwargs["seed"] = cfg_meta["seed"]
         elif "dtype" in kwargs:
             raise ValueError(
@@ -529,14 +537,14 @@ def _homeostasis_params_cache_fingerprint(hp: Mapping[str, Any]) -> tuple:
     return tuple(items)
 
 
-_SUPPORTED_EMITTER_FAMILIES = frozenset({"izhikevich", "homeostatic_ei", "adex", "adex2comp", "hh"})
+_SUPPORTED_EMITTER_FAMILIES = frozenset({"izhikevich", "homeostatic_ei", "adex", "adex2comp", "hh", "jansen_rit"})
 
 
 def _construct_validate_config(cfg: "Configuration") -> None:
     """``construct()`` stage: validate config + fail loudly on unsupported emitter family."""
     issues = cfg.validate()["issues"]
-    if cfg.emitters and cfg.emitters[0].get("family") in ("adex", "adex2comp", "hh"):
-        # The adex, adex2comp, and hh routes refuse field() and probe() at construct, so the generic
+    if cfg.emitters and cfg.emitters[0].get("family") in ("adex", "adex2comp", "hh", "jansen_rit"):
+        # The adex, adex2comp, hh, and jansen_rit routes refuse field() and probe() at construct, so the generic
         # requirement that one be declared does not apply to them.
         issues = [i for i in issues if i not in ("no_field_declared", "no_probes_declared")]
     if issues:
@@ -1592,6 +1600,15 @@ def _construct_from_configuration(
                 "its cells sit at zero positions and no geometry is read"
             )
         return construct_hh_model(cfg)
+    if cfg.emitters and cfg.emitters[0].get("family") == "jansen_rit":
+        if geometry is not None:
+            raise ValueError(
+                f"construct(geometry={geometry!r}) is not realized on the jansen_rit route: "
+                "its columns sit at zero positions and no geometry is read"
+            )
+        from ._construct_jansen_rit import construct_jansen_rit_model
+
+        return construct_jansen_rit_model(cfg)
     # An absent gpu/tpu device fails here, not later at simulate() time.
     _require_metadata_backend_available(cfg.metadata)
     net = cfg.networks[0]

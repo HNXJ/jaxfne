@@ -150,6 +150,7 @@ RELEASE_EXAMPLES = [
     "examples/v032_single_neuron_parameter_sweep.py",
     "examples/v033_two_neuron_ei_multimodal.py",
     "examples/08_neuronal_tensor_first.py",
+    "examples/10_jdna_growth_ladder.py",
 ]
 
 CHECK_FAMILIES = {
@@ -589,15 +590,9 @@ def _local_package_version() -> str:
 
 def run_release_examples() -> None:
     """Run every RELEASE_EXAMPLES entry (family ``examples_smoke``)."""
-    try:
-        for example in RELEASE_EXAMPLES:
-            _run([sys.executable, example], family="examples_smoke")
-            print(f"PASS: {example}", flush=True)
-    finally:
-        # Restore static docs figures that examples mirror to keep tree clean, also after a failure
-        subprocess.run(
-            ["git", "checkout", "--", "docs/archive/tutorials_v030/_static/figures"], cwd=ROOT, check=False
-        )
+    for example in RELEASE_EXAMPLES:
+        _run([sys.executable, example], family="examples_smoke")
+        print(f"PASS: {example}", flush=True)
 
 
 def run_isolated_wheel_smoke(
@@ -642,7 +637,7 @@ def gate_wheel_smoke(
 
 def gate_dev() -> None:
     _run(
-        [sys.executable, "-m", "compileall", "-q", "jaxfne", "tests", "scripts"],
+        [sys.executable, "-m", "compileall", "-q", "jaxfne", "tests", "scripts", "examples"],
         family="compileall",
     )
     _run(
@@ -1722,6 +1717,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--base applies to the impact gate only")
     if args.list_only and args.gate != "impact":
         parser.error("--list-only applies to the impact gate only")
+    if not args.list_only:
+        try:
+            _git_head = subprocess.check_output(
+                ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except Exception:
+            _git_head = "unknown"
+        print(f"[gate-provenance] root={ROOT} git_head={_git_head} python={sys.executable}", flush=True)
     if args.gate == "wheel-smoke":
         gate_wheel_smoke(venv_python=args.venv_python, expected_version=args.expected_version)
     elif args.gate == "paper-lanes":

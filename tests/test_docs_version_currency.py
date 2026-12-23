@@ -73,7 +73,7 @@ def stale_claims(text: str, current: tuple[int, int]) -> list[str]:
 
 def test_fixture_lists_split_the_docs():
     skip = _excluded_and_archived()
-    assert "archive/tutorials/readouts/tutorial_outputs.md" in skip, "the Archive nav must be read"
+    assert "etudes/multiscale_observation.md" in skip, "the Archive nav must be read"
     assert "reference/project/zenodo_doi.md" in skip, "exclude_docs must be read"
     assert "index.md" not in skip and len(current_pages()) > 50
 

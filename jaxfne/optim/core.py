@@ -25,7 +25,7 @@ import jax.numpy as jnp
 from .._runtime_config import _serialize_bound
 
 _BLACKBOX_OPTIMIZERS: frozenset[str] = frozenset({"GSDR", "AGSDR", "random_search"})
-_DIFFERENTIABLE_OPTIMIZERS: frozenset[str] = frozenset({"optax_adam", "optax_sgd", "GSGD"})
+_DIFFERENTIABLE_OPTIMIZERS: frozenset[str] = frozenset({"optax_adam", "optax_adamw", "optax_sgd", "optax_custom", "GSGD"})
 _ALL_KNOWN_OPTIMIZERS: frozenset[str] = _BLACKBOX_OPTIMIZERS | _DIFFERENTIABLE_OPTIMIZERS
 
 _VALID_DIFFERENTIABILITY: frozenset[str] = frozenset({
@@ -119,6 +119,8 @@ class OptimizerSpec:
     learning_rate: Optional[float] = None
     # Free-form metadata (JSON-safe values only).
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Optional live Optax GradientTransformation (not serialized into to_dict()).
+    optax_transform: Any = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         """Documented public function `to_dict`."""
@@ -371,6 +373,26 @@ def optax_adam(
     )
 
 
+def optax_adamw(
+    learning_rate: float = 1e-3,
+    weight_decay: float = 1e-4,
+    differentiability_status: str = "not_checked",
+    surrogate_status: str = "none",
+    metadata: Optional[dict[str, Any]] = None,
+) -> OptimizerSpec:
+    """Return an OptimizerSpec for Optax AdamW (decoupled weight decay)."""
+    meta = dict(metadata or {})
+    meta.setdefault("weight_decay", float(weight_decay))
+    return OptimizerSpec(
+        optimizer="optax_adamw",
+        optimizer_class="differentiable",
+        differentiability_status=differentiability_status,
+        surrogate_status=surrogate_status,
+        learning_rate=learning_rate,
+        metadata=meta,
+    )
+
+
 def optax_sgd(
     learning_rate: float = 1e-3,
     differentiability_status: str = "not_checked",
@@ -456,14 +478,33 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
             return random_search()
         if name in {"ADAM", "OPTAX_ADAM"}:
             return optax_adam()
+        if name in {"ADAMW", "OPTAX_ADAMW"}:
+            return optax_adamw()
         if name in {"SGD", "OPTAX_SGD"}:
             return optax_sgd()
         if name in {"GSGD"}:
             return gsgd()
         raise ValueError(
             f"Unknown optimizer={optimizer!r}; expected one of "
-            "'AGSDR', 'GSDR', 'SDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_SGD', 'GSGD', "
-            "or an OptimizerSpec/AGSDROptimizerSpec instance"
+            "'AGSDR', 'GSDR', 'RANDOM_SEARCH', 'OPTAX_ADAM', 'OPTAX_ADAMW', 'OPTAX_SGD', 'GSGD', "
+            "or an OptimizerSpec/AGSDROptimizerSpec/optax.GradientTransformation instance"
+        )
+    # Raw optax.GradientTransformation / GradientTransformationExtraArgs duck-type
+    if callable(getattr(optimizer, "init", None)) and callable(getattr(optimizer, "update", None)):
+        upd = getattr(optimizer, "update", None)
+        if getattr(upd, "_is_jaxfne_agsdr", False) and getattr(upd, "_agsdr_mode", "") != "supervised":
+            raise ValueError(
+                "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
+                "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
+            )
+        return OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="not_checked",
+            surrogate_status="not_applicable",
+            learning_rate=None,
+            metadata={"optax_transform": type(optimizer).__name__},
+            optax_transform=optimizer,
         )
     # Legacy: AGSDR dataclass from v0.0.4
     if hasattr(optimizer, "status"):
@@ -1926,6 +1967,20 @@ def _tune_learning_rate(spec: "OptimizerSpec") -> float:
     return lr
 
 
+def _resolve_optax_tx(spec: "OptimizerSpec") -> Any:
+    """Resolve an OptimizerSpec to an Optax GradientTransformation."""
+    optax = require_optax()
+    if getattr(spec, "optax_transform", None) is not None:
+        return spec.optax_transform
+    lr = _tune_learning_rate(spec)
+    if spec.optimizer == "optax_adam":
+        return optax.adam(lr)
+    if spec.optimizer == "optax_adamw":
+        wd = float((spec.metadata or {}).get("weight_decay", 1e-4))
+        return optax.adamw(lr, weight_decay=wd)
+    return optax.sgd(lr)
+
+
 def _tune_source_scale_optax(
     model: Any,
     simulation: Any,
@@ -1959,7 +2014,7 @@ def _tune_source_scale_optax(
         )
     base_report = {**base_report, "seed": int(simulation.seed)}
 
-    optax = require_optax()
+    require_optax()
 
     from jaxfne.core import TuneResult, json_safe, _model_with_scalar_parameter
 
@@ -1988,6 +2043,7 @@ def _tune_source_scale_optax(
         return TuneResult(best_parameters={}, best_score=float("inf"), history=[], summary=json_safe(report), model=model)
 
     raw = jax.lax.stop_gradient(signals.field.source_proxy) / old_scale
+    optax = require_optax()
 
     def loss_fn(scale: jax.Array) -> jax.Array:
         proxy = scale * raw
@@ -1995,8 +2051,7 @@ def _tune_source_scale_optax(
         return weight * (value - target) ** 2
 
     scale = jnp.asarray(old_scale, dtype=raw.dtype)
-    lr = _tune_learning_rate(spec)
-    tx = optax.adam(lr) if spec.optimizer == "optax_adam" else optax.sgd(lr)
+    tx = _resolve_optax_tx(spec)
     opt_state = tx.init(scale)
 
     lo, hi = float(bounds[0]), float(bounds[1])
@@ -2004,21 +2059,26 @@ def _tune_source_scale_optax(
     best_scale = float(scale)
     best_loss = float(loss_fn(scale))
     for step in range(int(n_steps)):
-        loss_val, grad = jax.value_and_grad(loss_fn)(scale)
-        updates, opt_state = tx.update(grad, opt_state)
-        scale = optax.apply_updates(scale, updates)
+        scale_cur = scale
+        loss_val, grad = jax.value_and_grad(loss_fn)(scale_cur)
+        updates, opt_state = tx.update(grad, opt_state, params=scale_cur)
+        scale = optax.apply_updates(scale_cur, updates)
         scale = jnp.clip(scale, lo, hi)
         loss_val = float(loss_val)
         grad_val = float(grad)
         if _math.isfinite(loss_val) and loss_val < best_loss:
             best_loss = loss_val
-            best_scale = float(scale)
+            best_scale = float(scale_cur)
         history.append({
             "step": step,
-            "source_scale": float(scale),
+            "source_scale": float(scale_cur),
             "loss": _math.nan if not _math.isfinite(loss_val) else loss_val,
             "gradient": grad_val,
         })
+    final_loss = float(loss_fn(scale))
+    if _math.isfinite(final_loss) and final_loss < best_loss:
+        best_loss = final_loss
+        best_scale = float(scale)
 
     best_model = _model_with_scalar_parameter(model, "source_scale", best_scale)
 
@@ -2073,10 +2133,11 @@ def _run_optax_clipped_loop(
     jit_val_grad = jax.jit(val_and_grad)
     use_jit = True
     for step in range(int(n_steps)):
+        theta_cur = theta
         try:
             if use_jit:
                 try:
-                    loss_val, grad = jit_val_grad(theta)
+                    loss_val, grad = jit_val_grad(theta_cur)
                 except (
                     TypeError,
                     jax.errors.JAXTypeError,
@@ -2084,15 +2145,15 @@ def _run_optax_clipped_loop(
                     jax.errors.TracerArrayConversionError,
                 ):
                     use_jit = False
-                    loss_val, grad = val_and_grad(theta)
+                    loss_val, grad = val_and_grad(theta_cur)
             else:
-                loss_val, grad = val_and_grad(theta)
+                loss_val, grad = val_and_grad(theta_cur)
             loss_val = float(loss_val)
             if scalar:
                 grad_val: Any = float(grad)
                 grad_norm = grad_val
             else:
-                grad_val = jnp.asarray(grad, dtype=jnp.float32)
+                grad_val = jnp.asarray(grad, dtype=theta_cur.dtype)
                 grad_norm = float(jnp.sum(jnp.abs(grad_val)))
         except _CANDIDATE_FAILURES:
             fallback_count += 1
@@ -2102,25 +2163,36 @@ def _run_optax_clipped_loop(
         if grad_val is None or grad_norm == 0.0 or not _math.isfinite(grad_norm):
             fallback_count += 1
         else:
-            grad_in = jnp.asarray(grad_val) if scalar else grad_val
-            updates, opt_state = tx.update(grad_in, opt_state)
-            theta = optax.apply_updates(theta, updates)
+            grad_in = jnp.asarray(grad_val, dtype=theta_cur.dtype) if scalar else grad_val
+            updates, opt_state = tx.update(grad_in, opt_state, params=theta_cur)
+            theta = optax.apply_updates(theta_cur, updates)
             theta = jnp.clip(theta, lo, hi)
         if _math.isfinite(loss_val) and loss_val < best_loss:
             best_loss = loss_val
+            best_theta = (
+                float(theta_cur)
+                if scalar
+                else [float(v) for v in jnp.asarray(theta_cur).reshape(-1)]
+            )
+        history.append(
+            {
+                "step": step,
+                "theta": float(theta_cur) if scalar else [float(v) for v in jnp.asarray(theta_cur).reshape(-1)],
+                "loss": loss_val,
+                "grad_norm": float(grad_norm),
+            }
+        )
+    try:
+        final_loss = float(jit_val_grad(theta)[0] if use_jit else loss_fn(theta))
+        if _math.isfinite(final_loss) and final_loss < best_loss:
+            best_loss = final_loss
             best_theta = (
                 float(theta)
                 if scalar
                 else [float(v) for v in jnp.asarray(theta).reshape(-1)]
             )
-        history.append(
-            {
-                "step": step,
-                "theta": float(theta) if scalar else [float(v) for v in jnp.asarray(theta).reshape(-1)],
-                "loss": loss_val,
-                "grad_norm": float(grad_norm),
-            }
-        )
+    except _CANDIDATE_FAILURES:
+        pass
     return best_theta, best_loss, history, fallback_count
 
 
@@ -2164,7 +2236,7 @@ def _tune_scalar_soft_rate_optax(
         )
     base_report = {**base_report, "seed": int(simulation.seed)}
 
-    optax = require_optax()
+    require_optax()
 
     from jaxfne.core import TuneResult, json_safe, _model_with_scalar_parameter, _evaluate_soft_rate_targets
 
@@ -2217,8 +2289,7 @@ def _tune_scalar_soft_rate_optax(
     # The start is 1.0 clipped to the declared bounds (it is returned when no step improves).
     init_value = min(max(1.0, float(bounds[0])), float(bounds[1]))
     value = jnp.asarray(init_value, dtype=jnp.float32)
-    lr = _tune_learning_rate(spec)
-    tx = optax.adam(lr) if spec.optimizer == "optax_adam" else optax.sgd(lr)
+    tx = _resolve_optax_tx(spec)
     lo, hi = float(bounds[0]), float(bounds[1])
     best_value, best_loss, raw_history, fallback_count = _run_optax_clipped_loop(
         loss_fn=loss_fn,

@@ -1,6 +1,6 @@
 """Visual suites for laminar column tutorials (Etude No. 1).
 
-Docs: ``docs/tutorials/`` + ``docs/plotly_visualization.md``
+Docs: ``docs/tutorials/`` + ``docs/guides/interop/plotly_visualization.md``
 (https://jaxfne.readthedocs.io/en/latest/tutorials/): update when these suites change.
 """
 from __future__ import annotations

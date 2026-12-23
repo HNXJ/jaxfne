@@ -268,6 +268,7 @@ _CANONICAL: Final[frozenset[str]] = frozenset(
         "gsgd",
         "matrix_parameter",
         "optax_adam",
+        "optax_adamw",
         "optax_sgd",
         "random_search",
         "require_optax",
@@ -914,3 +915,53 @@ def render_capability_catalog_markdown(*, include_advanced: bool = False) -> str
         mod = row["module"] or "jaxfne"
         lines.append(f"| `{row['name']}` | {row['tier']} | `{mod}` | {summary} |")
     return "\n".join(lines) + "\n"
+
+
+def _bundled_skills_root() -> "tuple[Any, tuple[str, ...]] | None":
+    """The folder holding the bundled skills and their names, or None when there is none.
+
+    An installed wheel carries ``jaxfne/_skills``. A source checkout reads
+    ``artifacts/control/skills`` but keeps only the folders that ``pyproject.toml`` copies
+    into the wheel (``[tool.hatch.build.targets.wheel.force-include]``), so both list the same skills.
+    """
+    import tomllib
+    from pathlib import Path
+
+    here = Path(__file__).resolve()
+    pkg_skills = here.parent / "_skills"
+    if pkg_skills.is_dir():
+        return pkg_skills, tuple(sorted(p.name for p in pkg_skills.iterdir() if (p / "SKILL.md").is_file()))
+    repo_skills = here.parents[1] / "artifacts" / "control" / "skills"
+    if not repo_skills.is_dir():
+        return None
+    names = [p.name for p in repo_skills.iterdir() if (p / "SKILL.md").is_file()]
+    pyproject = here.parents[1] / "pyproject.toml"
+    if pyproject.is_file():
+        config = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        wheel = config.get("tool", {}).get("hatch", {}).get("build", {}).get("targets", {}).get("wheel", {})
+        bundled = {
+            Path(dest).name
+            for dest in wheel.get("force-include", {}).values()
+            if str(dest).startswith("jaxfne/_skills/")
+        }
+        names = [n for n in names if n in bundled]
+    return repo_skills, tuple(sorted(names))
+
+
+def list_bundled_skills() -> tuple[str, ...]:
+    """Return sorted names of the consumer skills bundled in the wheel.
+
+    A source checkout lists the same skills, read from ``artifacts/control/skills``.
+    """
+    found = _bundled_skills_root()
+    return () if found is None else found[1]
+
+
+def read_bundled_skill(name: str) -> str:
+    """Read the markdown text of a bundled consumer skill by directory name."""
+    if not name or "/" in name or "\\" in name or ".." in name:
+        raise ValueError(f"Invalid skill name: {name!r}")
+    found = _bundled_skills_root()
+    if found is not None and name in found[1]:
+        return (found[0] / name / "SKILL.md").read_text(encoding="utf-8")
+    raise FileNotFoundError(f"Bundled skill {name!r} not found; available: {list_bundled_skills()}")

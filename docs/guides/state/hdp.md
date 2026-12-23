@@ -330,7 +330,7 @@ rate `j / dt`). On the Izhikevich route the input current
 `drive + schedule + drive_bias + syn + noise` enters $\dot v$ directly, so
 `drive_bias` is in mV/ms (the Izhikevich equation's current unit) and
 `edge_weight` is that current per unit of the edge's synaptic trace.
-The AdEx route accepts `edge_weight` rules only.
+The AdEx `construct()` route currently refuses `enable_hdp` (`jaxfne/_construct_adex.py`); use the direct AdEx kernel or registered `edge_weight` rules on supported routes.
 Select it with `hdp_params={"hdp_rule": name, "hdp_rule_params": {...}}`.
 Registration and run-time checks reject bad input:
 
@@ -361,18 +361,25 @@ receives a coupling term from its neighbours' membrane potentials:
 
 $$\Phi_i=\alpha\sum_j M_{ij}\,(v_j-v_{\mathrm{rest}}).$$
 
-\(\Phi\) enters the membrane through `drive_bias` (Izhikevich and LIF routes): set
-during step \(t\) and applied at step \(t+1\), from the voltages after step \(t\) on LIF
-and the voltages entering step \(t\) on Izhikevich. \(\alpha\) carries the route's
-input unit per mV: 1/ms on Izhikevich; per step on the PCL LIF, where the input is a
-per-step voltage increment, so the coupling scales with `dt_ms`. `v_rest` has no
-default. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
+\(\Phi\) enters the membrane through `drive_bias` (AdEx, two-compartment AdEx, Izhikevich and
+LIF routes): the coupling set during step \(t\) is computed from the voltages after step \(t\)
+on all four routes and applied at step \(t+1\). \(\alpha\) carries the route's input unit per
+mV: `1/ms` on Izhikevich, and physical rate (`mV/ms` per mV = `1/ms`) on LIF via exact
+zero-order-hold (ZOH) injection; on AdEx the input is the capacitance-scaled current
+`C_pF * drive_bias` (pA; `Cs_pF * drive_bias` on the soma of two-compartment AdEx;
+`jaxfne/hdp_rules_ephaptic.py`). `v_rest` has no
+default. `alpha` and `v_rest` must be finite real numbers (a traced value passes, and so does a
+number that converts to a finite float, such as `Fraction`); in a params dict written by hand,
+`alpha` may be per neuron and `v_rest` per pair. A kernel built for another number of positions
+than the model has neurons is refused: `ephaptic_kernel` returns that number as `n`, and a kernel
+for a block of a larger model needs `n` set to the model's neuron count. Non-integer or negative
+ids, unequal array lengths (one scalar `weight` serves every pair), complex weights and
+non-finite weights are refused as well. \(M\) is sparse: `ephaptic_kernel(positions, sigma=..., cutoff=...)` gives
 \(M_{ij}=e^{-d_{ij}^2/2\sigma^2}\) for \(0<d_{ij}\le\) cutoff (coincident positions give no
 pair), rows normalized to 1 by default (a row whose weights all underflow stays 0;
 `normalize="none"` keeps the raw Gaussian). \(\alpha=0\) leaves `drive_bias` at 0 and
 reproduces the rule-free run on the same backend: through `simulate()`, the rule-free run with
-`recurrent_backend="edge_list"`, since an engaged rule always runs the edge-list kernel (ISSUE_LOG P-057,
-P-062). An imposed (exogenous) field enters as a drive schedule.
+`recurrent_backend="edge_list"`, since an engaged rule always runs the edge-list kernel. An imposed (exogenous) field enters as a drive schedule.
 
 ```python
 from jaxfne.hdp_rules_ephaptic import ephaptic_kernel, ephaptic_rule_params
@@ -381,6 +388,17 @@ k = ephaptic_kernel(positions, sigma=15.0, cutoff=40.0)
 hdp_params = {"hdp_rule": "ephaptic_field",
               "hdp_rule_params": ephaptic_rule_params(k, alpha=0.02, v_rest=0.0)}
 ```
+
+### `pkpd_modulation` lower-bound constraint
+
+`pkpd_modulation` applies incremental multiplicative edge-weight updates
+`(w_scale_next / w_scale_prev) - 1`, which require strictly positive scaling
+factors for reversible washout and recovery. `w_scale_next` is therefore
+clamped from below at `min_w_scale > 0` (default `1e-4`, aligned with
+`w_bounds = (1e-4, 50.0)`), and concrete `min_w_scale <= 0` raises `ValueError`.
+As a modeling constraint, this rule cannot represent exact zero conductance
+(`w_eff == 0`) or sign inversion (`gain_w * occ <= -1`); strong inhibition
+saturates at `min_w_scale * |w_base|`.
 
 ## Stability
 

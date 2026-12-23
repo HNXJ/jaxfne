@@ -183,8 +183,8 @@ class GeometryTransform:
 
 @dataclass(frozen=True)
 class ThetaC:
-    """Connectivity/rule-parameter variation: scale ``delay_ms`` (every
-    connection kind) and ``probability`` (``AreaConnection`` only).
+    """Connectivity/rule-parameter variation: scale ``delay_ms`` and
+    ``probability`` on every connection that declares them.
 
     ``delay_factor`` / ``probability_factor`` are deterministic multipliers
     (finite, > 0); ``delay_jitter`` / ``probability_jitter`` are the
@@ -1046,9 +1046,7 @@ def _apply_theta_c(
                         origin=_field_origin(record.delay_jitter),
                     )
                 )
-        # Only AreaConnection carries probability; other kinds have no such
-        # attribute, so getattr defaulting to None skips them with no entry.
-        raw_prob = getattr(conn, "probability", None)
+        raw_prob = conn.probability
         new_prob: Optional[float] = None
         prob_touched = False
         if raw_prob is not None:  # None = undeclared: left untouched, no entry

@@ -102,6 +102,9 @@ def _validate_rule_delay_ms(rule_name: str, delay: Any) -> "float | None":
 _WEIGHT_SPREAD_FOLD = 2
 _DELAY_SPREAD_FOLD = 3
 _WEIGHT_RANGE_FOLD = 4
+# Folded into the seed before a declared ``stream``, so labelled rules never share a key with
+# rules keyed by their place in the list.
+_STREAM_FOLD = 0x5354524D
 
 
 def _validate_spread_std(rule_name: str, value: Any, key: str) -> "float | None":
@@ -1164,6 +1167,28 @@ def _candidate_pairs_localized(
     return pairs
 
 
+def validate_stream(stream: Any, *, label: str) -> Optional[str]:
+    """Check a connection's random-stream label (None = undeclared = keyed by place in the list)."""
+    if stream is not None and (
+        not isinstance(stream, str) or not stream or any("\ud800" <= c <= "\udfff" for c in stream)
+    ):
+        raise ValueError(f"{label} stream must be a non-empty string that UTF-8 can encode; got {stream!r}")
+    return stream
+
+
+def _rule_key(base_key: jax.Array, rule_id: int, stream: Optional[str]) -> jax.Array:
+    """The key one rule draws from: its place in the list, or its ``stream`` wherever it stands.
+
+    64 bits of sha256 fill the whole threefry key, so distinct labels collide with probability 2^-64.
+    """
+    if stream is None:
+        return jax.random.fold_in(base_key, rule_id)
+    key = jax.random.fold_in(base_key, _STREAM_FOLD)
+    for word in np.frombuffer(hashlib.sha256(stream.encode("utf-8")).digest()[:8], dtype=">u4"):
+        key = jax.random.fold_in(key, np.uint32(word))
+    return key
+
+
 def _stable_fold(seed: Any) -> int:
     """Deterministic 31-bit fold value from a weight-spec ``seed``.
 
@@ -1315,7 +1340,7 @@ def compile_connection_rules(
     mechanisms:
         Mechanism declaration dicts (``metadata["circuit"]["mechanisms"]``).
     seed:
-        Base PRNG seed; each rule folds in its index for deterministic sampling.
+        Base PRNG seed; each rule folds in its index, or its ``stream`` label if it has one.
     allow_empty:
         If False (default), a rule whose pre/post selector matches zero neurons
         raises; if True, the rule is skipped and recorded in diagnostics.
@@ -1361,6 +1386,11 @@ def compile_connection_rules(
     ``edge_delay_ms``, and recorded on the connection-table row. Realization
     to integer steps happens at construction via :func:`delay_steps_from_ms`
     (0.5.2 decision 0b), where ``dt`` is known; never here.
+
+    A rule may set ``stream`` (a non-empty string, None = undeclared): its random
+    draws (pairs, weight and delay spreads) then depend on ``seed`` and that label,
+    not on its place in ``connections``, so adding or reordering other rules leaves
+    them unchanged. Two rules with one label would draw the same pairs and are refused.
 
     A rule may set ``intra_step_rounds`` (None = undeclared): the declared
     intra-step fixed point for zero-delay edges, realized on the adex route
@@ -1425,9 +1455,19 @@ def compile_connection_rules(
             if isinstance(_side, Mapping):
                 _sel_fields.update(k for k, v in _side.items() if k != "ids" and v is not None)
     _sel_index = _SelectionIndex(neurons, _sel_fields)
+    stream_owner: dict[str, str] = {}
 
     for rule_id, rule in enumerate(connections):
         rname = rule.get("name", f"rule_{rule_id}")
+        stream = validate_stream(rule.get("stream"), label=f"connection {rname!r}")
+        if stream in stream_owner:
+            raise ValueError(
+                f"connection {rname!r} declares stream={stream!r}, already declared by "
+                f"connection {stream_owner[stream]!r}; both would draw the same pairs -- "
+                "give each rule its own label"
+            )
+        if stream is not None:
+            stream_owner[stream] = rname
         rule_self = bool(rule.get("allow_self_connections", allow_self_connections))
         # Configured delay (ms) is a per-rule constant: validated once here,
         # fanned out per edge below, realized to steps at construction.
@@ -1595,7 +1635,7 @@ def compile_connection_rules(
             continue
 
         mech_idx = _resolve_mechanism(rule.get("mechanism"), mech_index, rname)
-        rkey = jax.random.fold_in(base_key, rule_id)
+        rkey = _rule_key(base_key, rule_id, stream)
         max_in_degree = rule.get("max_in_degree")
         sharing_groups: list[int] | None = None
         pair_arrays: tuple[np.ndarray, np.ndarray] | None = None
@@ -1946,6 +1986,26 @@ def compile_connection_rules(
     )
 
 
+def _with_rule_key(cfg: Any, rule_name: str, key: str, value: Any) -> Any:
+    """Return a copy of ``cfg`` with ``key`` set on the one rule named ``rule_name``.
+
+    For rule keys :meth:`Configuration.connections` has no kwarg for; everything
+    else is copied unchanged. The rule must exist exactly once.
+    """
+    metadata = dict(cfg.metadata)
+    circuit = {k: list(v) for k, v in dict(metadata.get("circuit", {})).items()}
+    rules = list(circuit.get("connections", []))
+    hits = [i for i, rule in enumerate(rules) if rule.get("name") == rule_name]
+    if len(hits) != 1:
+        raise ValueError(
+            f"rule {rule_name!r} must exist exactly once to declare {key}; found {len(hits)}")
+    rules[hits[0]] = {**rules[hits[0]], key: value}
+    circuit["connections"] = rules
+    metadata["circuit"] = circuit
+    metadata["circuit_compiled"] = False
+    return _dc_replace(cfg, metadata=metadata)
+
+
 def with_rule_allow_self_connections(cfg: Any, rule_name: str, value: bool = True) -> Any:
     """Return a copy of ``cfg`` with ``allow_self_connections`` set on one rule.
 
@@ -1963,21 +2023,7 @@ def with_rule_allow_self_connections(cfg: Any, rule_name: str, value: bool = Tru
         raise ValueError(
             f"allow_self_connections for rule {rule_name!r} must be a bool; got {value!r}"
         )
-    metadata = dict(cfg.metadata)
-    circuit = {k: list(v) for k, v in dict(metadata.get("circuit", {})).items()}
-    rules = list(circuit.get("connections", []))
-    hits = [i for i, rule in enumerate(rules) if rule.get("name") == rule_name]
-    if len(hits) != 1:
-        raise ValueError(
-            f"rule {rule_name!r} must exist exactly once to opt into "
-            f"allow_self_connections; found {len(hits)}"
-        )
-    patched = dict(rules[hits[0]], allow_self_connections=value)
-    rules[hits[0]] = patched
-    circuit["connections"] = rules
-    metadata["circuit"] = circuit
-    metadata["circuit_compiled"] = False
-    return _dc_replace(cfg, metadata=metadata)
+    return _with_rule_key(cfg, rule_name, "allow_self_connections", value)
 
 
 def with_rule_local_inhibition(cfg: Any, rule_name: str, spec: Any) -> Any:
@@ -1996,24 +2042,7 @@ def with_rule_local_inhibition(cfg: Any, rule_name: str, spec: Any) -> Any:
     """
     normalized = validate_local_inhibition(spec, label=f"rule {rule_name!r}")
     assert normalized is not None
-    metadata = dict(cfg.metadata)
-    circuit = {k: list(v) for k, v in dict(metadata.get("circuit", {})).items()}
-    rules = list(circuit.get("connections", []))
-    hits = [i for i, rule in enumerate(rules) if rule.get("name") == rule_name]
-    if len(hits) != 1:
-        raise ValueError(
-            f"rule {rule_name!r} must exist exactly once to declare "
-            f"local_inhibition; found {len(hits)}"
-        )
-    patched = dict(
-        rules[hits[0]],
-        local_inhibition=dict(normalized),
-    )
-    rules[hits[0]] = patched
-    circuit["connections"] = rules
-    metadata["circuit"] = circuit
-    metadata["circuit_compiled"] = False
-    return _dc_replace(cfg, metadata=metadata)
+    return _with_rule_key(cfg, rule_name, "local_inhibition", dict(normalized))
 
 
 @partial(jax.jit, static_argnums=(4,))

@@ -321,6 +321,7 @@ _EMITTER_KEYS = (
     "family", "preset", "homeostatic_ei_rules", "homeostatic_ei_bound_mode",
     "homeostatic_ei_x_min", "homeostatic_ei_x_max",
     "adex_decay", "adex_step_order", "izhikevich_update_order",
+    "jansen_rit_params", "jansen_rit_drive",
 )
 _ADEX_DECAYS = ("exp", "euler")
 _ADEX_STEP_ORDERS = ("default", "brian2")
@@ -541,6 +542,12 @@ class Configuration:
             _refuse_unrealized("emitter", "adex_decay", kwargs["adex_decay"], _ADEX_DECAYS)
         if kwargs.get("adex_step_order") is not None:
             _refuse_unrealized("emitter", "adex_step_order", kwargs["adex_step_order"], _ADEX_STEP_ORDERS)
+        jr_keys = sorted(k for k in kwargs if k.startswith("jansen_rit_"))
+        if jr_keys and kwargs.get("family") != "jansen_rit":
+            raise ValueError(
+                f"emitter({jr_keys[0]}=...) is not realized for family={kwargs.get('family')!r}: "
+                "construct reads it for family='jansen_rit' only"
+            )
         izhi_keys = sorted(k for k in kwargs if k.startswith("izhikevich_"))
         if izhi_keys and kwargs.get("family") not in ("izhikevich", None):
             raise ValueError(
@@ -2108,6 +2115,7 @@ class Configuration:
             "GSDR",
             "random_search",
             "optax_adam",
+            "optax_adamw",
             "optax_sgd",
         )
         if optimizer_family not in allowed_families:

@@ -4,10 +4,10 @@ Demonstrates the v0.0.5-P2/P3 Objective/evaluate/tune API.  The simulation
 uses a small network (n=8, 5ms) so the example runs quickly on CPU.
 No Optax is required: the tuning smoke uses the GSDR blackbox path.
 
-Model.tune() in v0.0.5 is a metadata-only scaffold:
+Model.tune() with steps=0 is a metadata-only scaffold:
   - No parameter mutation occurs.
   - The returned model is the same object (same_model is model).
-  - tuning_status = 'metadata_only_v0.0.5'
+  - tuning_status = 'metadata_only_no_steps_requested'
 
 Scientific status:
   run_status: tutorial_scaffold
@@ -92,7 +92,8 @@ def main():
     assert isinstance(eval_json, str)
 
     # --- Tune metadata smoke (GSDR blackbox, steps=0 → metadata-only path) ---
-    same_model, tune_report = model.tune(obj, optimizer="GSDR", steps=0, strict=False)
+    tune_res = model.tune(obj, optimizer="GSDR", steps=0, strict=False)
+    same_model, tune_report = tune_res.model, tune_res.summary
 
     print("\n=== Tuning metadata report ===")
     print(f"  tuning_status: {tune_report['tuning_status']!r}")

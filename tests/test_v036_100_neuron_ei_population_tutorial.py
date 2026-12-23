@@ -32,10 +32,6 @@ class TestTutorialFileExistence:
         """v0.3.6 notebook exists at expected path."""
         assert TUTORIAL_NOTEBOOK.exists(), f"Notebook not found: {TUTORIAL_NOTEBOOK}"
 
-    def test_docs_exists(self):
-        """Tutorial documentation exists."""
-        assert TUTORIAL_DOCS.exists(), f"Docs not found: {TUTORIAL_DOCS}"
-
     def test_notebook_is_valid_json(self):
         """Notebook is valid JSON."""
         with open(TUTORIAL_NOTEBOOK, 'r', encoding='utf-8') as f:
@@ -222,55 +218,6 @@ class TestNotebookStructure:
             "Notebook should iterate over readout list"
 
 
-class TestDocumentationContent:
-    """Test tutorial documentation content."""
-
-    def test_docs_contains_colab_link(self):
-        """Documentation includes Colab link."""
-        with open(TUTORIAL_DOCS, 'r', encoding='utf-8') as f:
-            content = f.read()
-        assert "colab.research.google.com" in content, "Colab link missing"
-        assert "jaxfne_v036_100_neuron_ei_population" in content, "Correct notebook not referenced"
-
-    def test_docs_contains_configuration_example(self):
-        """Documentation includes configuration code example."""
-        with open(TUTORIAL_DOCS, 'r', encoding='utf-8') as f:
-            content = f.read()
-        assert "cfg = jtfne.Configuration()" in content, "Configuration example missing"
-        assert "cfg.runtime(" in content, "runtime example missing"
-        assert "cfg.column(" in content, "column example missing"
-
-    def test_docs_contains_results_table(self):
-        """Documentation includes expected results table."""
-        with open(TUTORIAL_DOCS, 'r', encoding='utf-8') as f:
-            content = f.read()
-        assert "Excitatory rate" in content or "firing rate" in content, "Results table missing"
-
-    def test_docs_avoids_forbidden_claims(self):
-        """Documentation avoids forbidden scientific claims: a line naming one must carry a negation or ✗."""
-        with open(TUTORIAL_DOCS, 'r', encoding='utf-8') as f:
-            content = f.read()
-        assert content.strip(), "tutorial doc is empty"
-
-        forbidden_terms = [
-            "biophysically realistic",
-            "validates",
-            "validated field solver",
-            "real recording",
-            "Maxwell solver",
-            "Poisson solver",
-            "inverse problem",
-        ]
-        # A scope note may name a forbidden term only when the line negates it.
-        offending = [
-            (term, line)
-            for term in forbidden_terms
-            for line in content.split('\n')
-            if term in line and not any(marker in line for marker in ("NOT", "not", "✗"))
-        ]
-        assert not offending, f"forbidden claims without a negation: {offending}"
-
-
 @pytest.mark.data_gated
 @pytest.mark.skipif(not ARTIFACT_GATED, reason="Artifact tests gated by JAXFNE_VALIDATE_TUTORIAL_OUTPUTS")
 class TestTutorialOutputs:
@@ -429,23 +376,6 @@ class TestPublicWordingScan:
             for cell in nb["cells"][:3]
         ])
         assert "colab.research.google.com" in first_cells_content, "Colab badge missing from notebook"
-
-    def test_notebook_title_matches_docs(self):
-        """Notebook and docs have matching titles."""
-        with open(TUTORIAL_NOTEBOOK, 'r', encoding='utf-8') as f:
-            nb = json.load(f)
-
-        notebook_title = "\n".join([
-            "\n".join(cell["source"]) if cell["source"] else ""
-            for cell in nb["cells"][:2]
-        ])
-
-        with open(TUTORIAL_DOCS, 'r', encoding='utf-8') as f:
-            f.read()
-
-        assert "v0.3.6" in notebook_title, "Notebook title missing v0.3.6"
-        assert "100-Neuron" in notebook_title, "Notebook title missing neuron count"
-
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

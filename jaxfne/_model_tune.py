@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import numbers
 import warnings as _warnings
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Optional
@@ -175,6 +176,9 @@ def tune(
     # New plural form for public API
     objectives: Optional["Objective"] = None,
     batch_candidates: bool = False,
+    common_random_numbers: bool = False,
+    reevaluate_winner: bool = False,
+    reevaluate_seeds: int = 1,
 ) -> "TuneResult":
     """Run black-box tuning loop (single or multi-parameter).
 
@@ -211,6 +215,36 @@ def tune(
     cfg_meta = self.cfg.metadata
     spec = _resolve_optimizer(optimizer)
     sim = simulation or Simulation(duration_ms=10.0, dt_ms=0.1, seed=seed)
+
+    if (
+        isinstance(reevaluate_seeds, bool)
+        or not isinstance(reevaluate_seeds, numbers.Integral)
+        or reevaluate_seeds < 1
+    ):
+        raise ValueError(f"tune() reevaluate_seeds must be an integer >= 1, got {reevaluate_seeds!r}")
+
+    seed_options = [
+        name
+        for name, is_set in (
+            ("common_random_numbers", bool(common_random_numbers)),
+            ("reevaluate_winner", bool(reevaluate_winner)),
+            ("reevaluate_seeds", reevaluate_seeds != 1),
+        )
+        if is_set
+    ]
+
+    def refuse_seed_options(names: list[str], reason: str) -> None:
+        if names:
+            raise ValueError(
+                f"tune() option(s) {', '.join(names)} not used with optimizer "
+                f"{spec.optimizer!r}: {reason}"
+            )
+
+    if not reevaluate_winner:
+        refuse_seed_options(
+            [n for n in seed_options if n == "reevaluate_seeds"],
+            "reevaluate_seeds needs reevaluate_winner=True",
+        )
 
     # Detect multi-parameter path: either explicit parameters dict, or AGSDROptimizerSpec
     # If optimizer is an AGSDROptimizerSpec, extract parameters from it
@@ -264,6 +298,9 @@ def tune(
             seed=int(actual_seed),
             strict=strict,
             simulation=sim,
+            common_random_numbers=bool(common_random_numbers),
+            reevaluate_winner=bool(reevaluate_winner),
+            reevaluate_seeds=int(reevaluate_seeds),
         )
 
     # Single-parameter path (backward compat)
@@ -328,6 +365,7 @@ def tune(
     }
 
     if spec.is_differentiable_path():
+        refuse_seed_options(seed_options, "the gradient path has no candidate or re-evaluation seeds")
         if not spec.gradient_path_safe():
             report = {
                 **base_report,
@@ -447,7 +485,9 @@ def tune(
             "optax_status": optax_status,
             "same_model_unchanged": True,
             "warnings": [
-                "differentiable_loop_not_enabled_for_spiking_reset_without_explicit_surrogate_kernel"
+                "optax_not_installed_gradient_loop_not_run"
+                if optax_status == "unavailable"
+                else "differentiable_loop_not_enabled_for_spiking_reset_without_explicit_surrogate_kernel"
             ],
         }
         return TuneResult(
@@ -459,6 +499,7 @@ def tune(
         )
 
     if n_steps <= 0:
+        refuse_seed_options(seed_options, "steps=0 runs no candidate")
         report = {
             **base_report,
             "tuning_status": "metadata_only_no_steps_requested",
@@ -480,12 +521,17 @@ def tune(
         seed=int(seed),
         bounds=(float(bounds[0]), float(bounds[1])),
     )
+    opt_sim_seeds: list[int] = []
     batched_signals = None
     candidate_batch_mode = "serial"
     if batch_candidates:
         from ._model_simulate import _simulate_scalar_candidate_batch
 
-        candidate_seeds = [_candidate_sim_seed(int(seed), 0, idx) for idx in range(len(candidates))]
+        candidate_seeds = [
+            _candidate_sim_seed(int(seed), 0, 0 if common_random_numbers else idx)
+            for idx in range(len(candidates))
+        ]
+        opt_sim_seeds.extend(int(s) for s in candidate_seeds)
         batched_signals = _simulate_scalar_candidate_batch(
             self,
             sim,
@@ -506,9 +552,10 @@ def tune(
         if batched_signals is not None:
             candidate_signals = batched_signals[idx]
         else:
-            candidate_signals = candidate_model.simulate(
-                sim.with_seed(_candidate_sim_seed(int(seed), 0, idx))
-            )
+            cand_row = 0 if common_random_numbers else idx
+            cand_sim_seed = _candidate_sim_seed(int(seed), 0, cand_row)
+            opt_sim_seeds.append(int(cand_sim_seed))
+            candidate_signals = candidate_model.simulate(sim.with_seed(cand_sim_seed))
         candidate_report = candidate_model.evaluate(candidate_signals, objective, strict=strict)
         score = candidate_report.get("total_loss")
         gates_pass = bool(candidate_report.get("all_gates_pass", False))
@@ -553,8 +600,49 @@ def tune(
         score_variance = float(jnp.var(jnp.asarray(finite_scores)))
         n_unique_scores = len(set(finite_scores))
 
+    reeval_fields: dict[str, Any] = {}
+    if common_random_numbers or reevaluate_winner:
+        reeval_fields["common_random_numbers"] = bool(common_random_numbers)
+    if reevaluate_winner and best_loss is not None and math.isfinite(best_loss):
+        n_re = int(reevaluate_seeds)
+        opt_seed_set = frozenset(opt_sim_seeds)
+        seen_re_seeds: set[int] = set()
+        reeval_seed_list: list[int] = []
+        reeval_scores: list[float] = []
+        re_gen = 1_000_000
+        while len(reeval_seed_list) < n_re:
+            re_seed = int(_candidate_sim_seed(int(seed), re_gen, 0))
+            re_gen += 1
+            if re_seed in opt_seed_set or re_seed in seen_re_seeds:
+                continue
+            seen_re_seeds.add(re_seed)
+            reeval_seed_list.append(re_seed)
+            re_sigs = best_model.simulate(sim.with_seed(re_seed))
+            re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
+            re_val = re_rep.get("total_loss")
+            if re_val is None:
+                re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
+            reeval_scores.append(float(re_val))
+        assert set(reeval_seed_list).isdisjoint(opt_seed_set)
+        finite_re = [s for s in reeval_scores if math.isfinite(s)]
+        mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
+        reeval_fields.update({
+            "reevaluated_scores": [_finite_or_none(s) for s in reeval_scores],
+            "reevaluated_best_score": _finite_or_none(mean_re),
+            "selection_optimism_gap": _finite_or_none(mean_re - float(best_loss)) if math.isfinite(mean_re) else None,
+            "reevaluation_sim_count": int(n_re),
+            "reevaluation_seeds_disjoint": True,
+        })
+    elif reevaluate_winner:  # no finite score, so no winner to score again
+        reeval_fields.update({
+            "reevaluated_best_score": None,
+            "selection_optimism_gap": None,
+            "reevaluation_sim_count": 0,
+        })
+
     report = {
         **base_report,
+        **reeval_fields,
         "same_model_unchanged": best_model is self,
         "tuning_status": "blackbox_loop_v0.0.6",
         "acceptance_decision": "ACCEPT_CANDIDATE" if best_loss is not None else "REVISE",
@@ -596,6 +684,9 @@ def _tune_multiparameter(
     seed: int,
     strict: bool,
     simulation: "Simulation",
+    common_random_numbers: bool = False,
+    reevaluate_winner: bool = False,
+    reevaluate_seeds: int = 1,
 ) -> "TuneResult":
     """Run multi-parameter AGSDR optimization loop.
 
@@ -691,6 +782,21 @@ def _tune_multiparameter(
                 "is linear-only; log-scale (lo, hi, \"log\") bounds need the "
                 "black-box AGSDR path (no inner_optimizer)"
             )
+        unused = [
+            name
+            for name, is_set in (
+                ("common_random_numbers", common_random_numbers),
+                ("reevaluate_winner", reevaluate_winner),
+                ("reevaluate_seeds", reevaluate_seeds != 1),
+            )
+            if is_set
+        ]
+        if unused:
+            raise ValueError(
+                f"tune() option(s) {', '.join(unused)} not used with optimizer "
+                f"{spec.optimizer!r}: the matrix inner-gradient path (inner_optimizer) "
+                "has no candidate or re-evaluation seed options"
+            )
         return _tune_matrix_agsdr_optax(
             model=self,
             objective=objective,
@@ -715,6 +821,7 @@ def _tune_multiparameter(
     # Call counter mapping evaluate_fn calls to (generation, row) in the order
     # _run_agsdr_optimization_loop calls them (row-major over the population).
     _candidate_calls = [0]
+    _opt_sim_seeds: list[int] = []
 
     # Define scoring function for AGSDR loop
     def evaluate_fn(candidate_params: dict[str, float]) -> float:
@@ -731,8 +838,11 @@ def _tune_multiparameter(
                 candidate_params,
                 param_specs if param_specs else None,
             )
+            cand_row = 0 if common_random_numbers else row
+            cand_sim_seed = int(_candidate_sim_seed(int(seed), gen, cand_row))
+            _opt_sim_seeds.append(cand_sim_seed)
             candidate_signals = candidate_model.simulate(
-                simulation.with_seed(_candidate_sim_seed(int(seed), gen, row))
+                simulation.with_seed(cand_sim_seed)
             )
             state_diagnostics = candidate_model.last_hdp_diagnostics()
             if state_diagnostics is None:
@@ -849,9 +959,54 @@ def _tune_multiparameter(
             else self
         )
 
+        reeval_fields: dict[str, Any] = {}
+        if common_random_numbers or reevaluate_winner:
+            reeval_fields["common_random_numbers"] = bool(common_random_numbers)
+        if reevaluate_winner and best_parameters and math.isfinite(best_score):
+            n_re = int(reevaluate_seeds)
+            opt_seed_set = frozenset(_opt_sim_seeds)
+            seen_re_seeds: set[int] = set()
+            reeval_seed_list: list[int] = []
+            reeval_scores: list[float] = []
+            re_gen = max(1_000_000, int(generations) + 1)
+            while len(reeval_seed_list) < n_re:
+                re_seed = int(_candidate_sim_seed(int(seed), re_gen, 0))
+                re_gen += 1
+                if re_seed in opt_seed_set or re_seed in seen_re_seeds:
+                    continue
+                seen_re_seeds.add(re_seed)
+                reeval_seed_list.append(re_seed)
+                re_sigs = best_model.simulate(simulation.with_seed(re_seed))
+                re_diag = best_model.last_hdp_diagnostics()
+                if re_diag is None:
+                    re_rep = best_model.evaluate(re_sigs, objective, strict=strict)
+                else:
+                    re_rep = best_model.evaluate(re_sigs, objective, strict=strict, state_diagnostics=re_diag)
+                re_val = re_rep.get("total_loss")
+                if re_val is None:
+                    re_val = 0.0 if bool(re_rep.get("all_gates_pass", False)) else float("inf")
+                reeval_scores.append(float(re_val))
+            assert set(reeval_seed_list).isdisjoint(opt_seed_set)
+            finite_re = [s for s in reeval_scores if math.isfinite(s)]
+            mean_re = float(sum(finite_re) / len(finite_re)) if finite_re else float("inf")
+            reeval_fields.update({
+                "reevaluated_scores": [_finite_or_none(s) for s in reeval_scores],
+                "reevaluated_best_score": _finite_or_none(mean_re),
+                "selection_optimism_gap": _finite_or_none(mean_re - float(best_score)) if math.isfinite(mean_re) else None,
+                "reevaluation_sim_count": int(n_re),
+                "reevaluation_seeds_disjoint": True,
+            })
+        elif reevaluate_winner:  # no finite score, so no winner to score again
+            reeval_fields.update({
+                "reevaluated_best_score": None,
+                "selection_optimism_gap": None,
+                "reevaluation_sim_count": 0,
+            })
+
         # Build detailed report
         report = {
             **base_report,
+            **reeval_fields,
             "same_model_unchanged": False,
             "tuning_status": "multiparameter_agsdr_v0.0.7",
             "acceptance_decision": "ACCEPT_CANDIDATE" if math.isfinite(best_score) else "REVISE",

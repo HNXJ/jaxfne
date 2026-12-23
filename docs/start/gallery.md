@@ -31,7 +31,7 @@ All panels represent computational proxies and relative uncalibrated states (`ca
 ![03 Fast State Vm](../_static/gallery/03_fast_state_vm.png)
 
 **Configuration:** `suite2_net1_config(n=100)` · **Seed:** `10`  
-**Status:** `native_izhikevich_millivolts`  
+**Status:** `native_izhikevich_uncalibrated_relative_units`  
 **Description:** Membrane potential traces demonstrating fast spiking dynamics and subthreshold integration.
 
 ---
@@ -266,7 +266,7 @@ State `validated` · N=12 · edges=132 · steps=2000 · config `a07c380b8304` ·
 
 ### `atlas` — Canonical V1 Column (1000n)
 
-State `validated` · N=1000 · edges=215785 · steps=2000 · config `91f037cf383e` · jaxfne 0.5.17
+State `validated` · N=1000 · edges=215785 · steps=2000 · config `91f037cf383e` · jaxfne 0.5.18
 
 === "Still"
 

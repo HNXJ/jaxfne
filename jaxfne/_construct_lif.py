@@ -174,7 +174,8 @@ def _lif_bridge_alias_tensor(
 
     Returns ``(bridge_tensor, restore)`` with ``restore`` mapping
     alias -> original. Without lif-only types the tensor is returned as-is
-    with an empty map (the historical path byte-identically).
+    with an empty map (the historical path byte-identically), except that
+    an ``event_scan`` connection there is refused: no cell could replay it.
 
     Connections declaring ``local_inhibition`` ``resolution="event_scan"``
     are stripped from the bridge (they compile no edges: the scan replays
@@ -194,6 +195,7 @@ def _lif_bridge_alias_tensor(
         "footprint", "weight_sharing", "max_in_degree", "in_degree", "sampling",
         "spatial_sigma", "spatial_radius", "delay_ms", "delay_std_ms",
         "conduction_velocity_m_per_s", "target_compartment", "allow_self",
+        "probability", "stream",
     )
 
     def _is_scan_connection(conn: "Any") -> bool:
@@ -224,6 +226,14 @@ def _lif_bridge_alias_tensor(
         if name in LIF_CELL_TYPE_DEFAULTS and name not in IZHIKEVICH_CELL_TYPE_DEFAULTS
     ]
     if not lif_only:
+        for conn in [*(c for a in tensor.areas for c in a.inter_connections), *tensor.area_connections]:
+            if _is_scan_connection(conn):
+                _refuse_scan_edge_keys(conn)
+                raise ValueError(
+                    "local_inhibition resolution 'event_scan' replays a net of 'simple' "
+                    f"and 'complex' cells, but the tensor declares only {sorted(used)}; "
+                    "use those cell types or another resolution"
+                )
         return tensor, {}
     free = [name for name in IZHIKEVICH_CELL_TYPE_DEFAULTS if name not in used]
     alias: dict[str, str] = {}

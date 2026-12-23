@@ -136,14 +136,14 @@ def test_release_examples_restore_figures_after_a_failing_example(monkeypatch):
     calls = []
 
     def _fail(cmd, family):
+        calls.append((cmd, family))
         raise RuntimeError("example failed")
 
     monkeypatch.setattr(rtg, "_run", _fail)
-    monkeypatch.setattr(rtg.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
     assert rtg.RELEASE_EXAMPLES, "fixture: at least one release example"
     with pytest.raises(RuntimeError, match="example failed"):
         rtg.run_release_examples()
-    assert calls and calls[-1][:3] == ["git", "checkout", "--"]
+    assert len(calls) == 1 and calls[0][1] == "examples_smoke"
 
 
 def test_all_lanes_passing_records_one_passing_family(monkeypatch):

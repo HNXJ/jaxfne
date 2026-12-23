@@ -42,7 +42,7 @@ import jaxfne as jtfne
 OUT = Path("outputs/v030_02_single_neuron_parameter_sweep")
 # Docs-stable figures directory
 STATIC_FIGS = Path(
-    os.environ.get("JAXFNE_TUTORIAL_STATIC_DIR", "docs/archive/tutorials_v030/_static/figures")
+    os.environ.get("JAXFNE_TUTORIAL_STATIC_DIR", str(OUT / "figures"))
 )
 
 # Sweep grid
@@ -335,11 +335,12 @@ def main():
     jtfne.vis.close_all()
     print(f"  Saved: {regime_path}")
 
-    # Copy to docs-stable _static/figures
+    # Copy to docs-stable _static/figures (skip when src and dst are identical)
     static_heatmap = STATIC_FIGS / "v0302_sweep_heatmap.png"
     static_regime = STATIC_FIGS / "v0302_regime_lines.png"
-    shutil.copy2(heatmap_path, static_heatmap)
-    shutil.copy2(regime_path, static_regime)
+    for src, dst in ((heatmap_path, static_heatmap), (regime_path, static_regime)):
+        if src.resolve() != dst.resolve():
+            shutil.copy2(src, dst)
     print(f"  Copied to _static: {static_heatmap}")
     print(f"  Copied to _static: {static_regime}")
 

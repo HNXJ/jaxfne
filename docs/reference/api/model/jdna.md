@@ -37,10 +37,68 @@ declared tolerance bands, geometry, and typed connection schemes.
 - `schema_version`: `"pseudogenome_v1"` (JSON schema version).
 - `description`: free prose; excluded from the rules hash.
 - `areas`: tuple of `AreaGenome` (layers + within-area connection scheme + pose).
+  A layer may declare `drive` (`{cell_type: value}`), a constant input in the
+  emitter's own unit (pA on `adex`).
 - `area_connections`: declared between-area rules.
+- `area_connection_rules`: compact between-area rules, expanded by `develop`.
+- `mechanism_tau_ms`: `{mechanism: tau_ms}`, required for every mechanism used.
+- `mechanism_reversal_mV`: `{mechanism: E_rev_mV}`. Required by the conductance
+  (`adex`) route; metadata on the current-based routes. Both tables may list a
+  mechanism that no connection uses.
+- `emitter`, `emitter_params`: one registered emitter for the whole genome and
+  its `{cell_type: {param: value}}`. `RuntimeConfiguration(emitter=...)` must
+  name the same emitter.
 - `development_parameters`: global development knobs, e.g.
   `{"fraction_jitter_sigma": 0.01}` (std of the Gaussian jitter applied to
   cell-type base fractions before integer allocation).
+
+**Connection fields.** Within-area rules and `area_connections` entries take the
+same optional fields: `probability`, `delay_ms`, `w_mech`, `sampling` and
+`in_degree`. Undeclared, a rule is all-to-all with unit gain and no delay. The
+`adex` route is stricter: `construct` needs a `delay_ms` on every rule there and
+refuses `in_degree`. A constructed edge weighs `w_mech / sqrt(N)`, where `N` counts the whole network,
+so adding an area weakens every synapse already there. Declare
+`weight_reference_n` to prevent it.
+
+**Growth.** With `weight_reference_n` ($N_{ref}$) declared, `develop` multiplies
+every `w_mech` by $\sqrt{N/N_{ref}}$, so an edge weighs `w_mech / sqrt(N_ref)` at
+every network size; at `1` it weighs `w_mech` itself. Areas appended after the
+existing ones then leave the cells, positions, within-area edges and weights of
+the original circuit unchanged at the same seeds. If they also send it no input,
+it runs as it did alone, up to float32 rounding. Poisson input
+keeps this on `adex`; `izhikevich`, `lif` and `rate` draw it for the whole network at
+once, so the input itself changes with size. Placing a new area before the
+original circuit can redraw its cell counts, positions and edges.
+
+Links between areas need a second field. By default a rule's random stream
+follows its place in the list (within-area rules, then `area_connections`, then
+the expanded distance rules), so an appended area with rules of its own redraws
+every link after them, with the same declared probability. With
+`connection_streams` set to `"endpoints"`, `develop` labels each connection with
+the genome list that declares it, its source and target (area, layer, cell type),
+its mechanism and a counter among rules of that list that share all of these. Its
+random draws then follow the construct seed and that label. While the population
+sizes it connects are unchanged, appended areas and reordered rules keep its
+pairs and delays. Appended areas keep its weights only with `weight_reference_n`.
+Merging two tensors suffixes repeated labels, so each copy draws its own pairs.
+`weight_reference_n` holds for the size the genome was developed at: merging or
+extending the tensor afterwards weakens its synapses, so add areas to the genome.
+Three limits:
+
+- Declaring the field on an existing genome redraws its edges once.
+- Renaming an area, layer or cell type, or changing a mechanism, redraws the
+  connections that name it.
+- Rules of one list that share both ends and the mechanism are told apart by
+  their order in that list. Inserting one before another redraws the later ones.
+  Appending one is safe.
+
+**Unknown keys** are refused at every level by `develop`, so a misspelled or
+unsupported declaration fails instead of being dropped. `validate_genome` runs the
+same checks except the one on `development_parameters`.
+The loaders already refuse those of the genome, its areas, layers and within-area
+rules. Top-level `provenance` and
+`*_provenance` notes are admitted and are not part of the genome. A layer's
+`z_range` is refused because its depth comes from `depth_band`.
 
 **Output semantics.** `PseudoGenome` is not executable itself; pass it to
 `develop`.
@@ -125,6 +183,9 @@ model = jtfne.construct(
 )
 signals = jtfne.simulate(model)
 ```
+
+`examples/10_jdna_growth_ladder.py` grows one circuit from a single cell to a
+three-area hierarchy, checking each step against a kernel call or a control.
 
 ## Provenance
 

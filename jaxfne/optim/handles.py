@@ -48,7 +48,6 @@ from .core import (
     _SOURCE_SCALE_LINEAR_METRICS,
     _resolve_optimizer,
     _run_agsdr_optimization_loop,
-    _tune_learning_rate,
     _tune_source_scale_optax,
     require_optax,
 )
@@ -421,7 +420,7 @@ def _tune_handles_soft_rate_optax(
     from .._model import TuneResult
     from .._model_evaluate import _evaluate_soft_rate_targets
 
-    optax = require_optax()
+    require_optax()
 
     groups, targets_hz = _rate_targets_groups(objective)
     if not groups or not targets_hz:
@@ -457,10 +456,9 @@ def _tune_handles_soft_rate_optax(
             dt_ms=float(simulation.dt_ms),
         )
 
-    from .core import _run_optax_clipped_loop
+    from .core import _resolve_optax_tx, _run_optax_clipped_loop
 
-    lr = _tune_learning_rate(spec)
-    tx = optax.adam(lr) if spec.optimizer == "optax_adam" else optax.sgd(lr)
+    tx = _resolve_optax_tx(spec)
     best_theta, best_loss, raw_history, fallback_count = _run_optax_clipped_loop(
         loss_fn=loss_fn,
         init_theta=theta,
@@ -529,9 +527,7 @@ def _optax_unavailable_result(
             "acceptance_decision": "REVISE",
             "optax_status": optax_status,
             "same_model_unchanged": True,
-            "warnings": [
-                "differentiable_loop_not_enabled_for_spiking_reset_without_explicit_surrogate_kernel"
-            ],
+            "warnings": ["optax_not_installed_gradient_loop_not_run"],
         }
         return TuneResult(
             best_parameters={}, best_score=float("inf"), history=[],

@@ -121,14 +121,6 @@ class TestPublicDocsHardRules:
         "docs/reference/project/limitations_and_future_plans.md",
         "docs/tutorials/index.md",
         "docs/tutorials/notebook_standard.md",
-        "docs/archive/tutorials/basics/01_single_neuron_multimodal.md",
-        "docs/archive/tutorials/basics/02_two_neuron_ei.md",
-        "docs/archive/tutorials/basics/03_network_100_ei.md",
-        "docs/archive/tutorials/basics/04_v1_column.md",
-        "docs/archive/tutorials/basics/05_v1_pfc_dual_column.md",
-        "docs/archive/suites/06_jaxfne_suite_no_1_computational_biophysics.md",
-        "docs/archive/suites/07_jaxfne_suite_no_2_spectrolaminar_motif.md",
-        "docs/archive/tutorials/readouts/09_v0310_eeg_meg_emm_proxy_bundle.md",
         "docs/guides/index.md",
         "docs/guides/interop/showcases.md",
         "docs/guides/grammar/configuration_grammar.md",
@@ -494,17 +486,7 @@ class TestColabLinkCoverage:
     """Test that active tutorial docs and notebooks have Colab links."""
 
     ACTIVE_MARKDOWN_TUTORIALS = [
-        "docs/archive/tutorials/basics/01_single_neuron_multimodal.md",
-        "docs/archive/tutorials/basics/02_two_neuron_ei.md",
-        "docs/archive/tutorials/basics/03_network_100_ei.md",
-        "docs/archive/tutorials/basics/04_v1_column.md",
-        # 05_v1_pfc_dual_column.md intentionally excluded: labeled
-        # ASPIRATIONAL / NOT YET IMPLEMENTED (2026-07-03, no backing
-        # notebook or implementation exists), not an active tutorial.
-        # Re-add once a real paradigm/notebook lands for it.
-        "docs/archive/suites/06_jaxfne_suite_no_1_computational_biophysics.md",
-        "docs/archive/suites/07_jaxfne_suite_no_2_spectrolaminar_motif.md",
-        "docs/archive/suites/08_jaxfne_suite_no_3_low_frequency_scaling.md",
+        "docs/start/colab.md",
     ]
 
     ACTIVE_NOTEBOOKS = [

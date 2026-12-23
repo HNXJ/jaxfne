@@ -87,6 +87,7 @@ ADEX_CONSUMED = (
     ("Configuration", "metadata", "circuit", "connections", "*", "intra_step_rounds"),
     ("Configuration", "metadata", "circuit", "connections", "*", "allow_self_connections"),
     ("Configuration", "metadata", "circuit", "connections", "*", "sampling"),
+    ("Configuration", "metadata", "circuit", "connections", "*", "stream"),
     ("Configuration", "metadata", "circuit", "connections", "*", "status"),
     # Builder bookkeeping: mechanisms() and connections() write these; _BUILDER_FLAGS checks the value.
     ("Configuration", "metadata", "circuit_declared"),
