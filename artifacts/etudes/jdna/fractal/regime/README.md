@@ -10,6 +10,8 @@ With all inhibition local (`B` onto E, `D` onto inhibitory cells),
 
     det_l = (1 - A_l)(1 + D) + B C_l ,        F_l = [f0_E (1 + D)^2 + f0_I B^2 (r_I/N_I)/(r_E/N_E)] / det_l^2 .
 
+This `F_l` holds at frequency zero. All predictions below integrate the same expression over the 500 ms window (`ladder.predicted`), which changes it by up to 13 %.
+
 Estimand: `F_l`, the variance of the E spike count of a level-`l` contrast in windows of 500 ms over the mean count of one module.
 Independent Poisson cells give 1. If long-range E to I drive over E to E drive equals `r* = (1 + D)/B`, `det_l` is the same at every level;
 below `r*` large scales fluctuate most, above `r*` small ones do.
@@ -77,15 +79,15 @@ Six runs were cut off by time limits of the queue (seed 4: A `r*`, B 0.5 `r*`; s
 the mean rates printed on the way, and were started again with the same seed and command.
 
 **After the scoring (exploratory).** With the slopes in the network, measured for the second question, the well-conditioned levels (determinant at least 3)
-all miss by nearly the same factor: 0.76 in design A (14 levels, standard deviation of ln 0.08; its shuffled network has no measured slopes) and 0.80 in
-design B (14 levels, 0.05). The slopes thus seem to account for the dependence on the level. `sources.py` looks at the rest (`data/sources_A.json`,
+all miss by a similar factor: 0.76 in design A (14 levels, 0.66 to 0.83, standard deviation of ln 0.08; its shuffled network has no measured slopes) and 0.80 in
+design B (14 levels, 0.74 to 0.84, 0.05). The slopes thus seem to account for the dependence on the level. `sources.py` looks at the rest (`data/sources_A.json`,
 `data/sources_B.json`): for windows of 100, 200 and 500 ms the same theory gives the variance of the inhibitory rate within 8 % on average over the levels, and the
 correlation of the E and inhibitory rates within 0.19 at every level. Only the E variance is too high, by 17 to 38 %. To match it, the noise of an E cell
 would have to be 0.0 to 0.5 instead of 0.80, while that of an inhibitory cell stays at 0.61 to 0.77 (unconnected cells 0.63 and 0.66).
 
 One error of the theory is known: `f0` was measured with Poisson recurrent input, whose noise the network equations add again. Without that part `f0` is
-0.55 to 0.57 (E) and 0.31 to 0.40 (inhibitory). This is not the explanation, because it lowers the inhibitory noise as well, which was right before. What
-lowers the noise of the E cells alone is **open** (a test on single cells: The noise of a cell in its network, below). All of this was read off the scored runs and needs new seeds.
+0.55 to 0.57 (E) and 0.31 to 0.40 (inhibitory). This alone is not the explanation, because it lowers the inhibitory noise as well, which was right before. What
+would lower the noise of the E cells alone is **open** (measured on single cells: The noise of a cell in its network, below). All of this was read off the scored runs and needs new seeds.
 
 ## What the pilots showed (seed 1, not evidence)
 
@@ -98,7 +100,7 @@ lowers the noise of the E cells alone is **open** (a test on single cells: The n
 
 ## Second question: how much does each level amplify a stimulus?
 
-Status: criteria S1 to S6 and T fixed 2026-12-22, before any stimulated run on seeds 7 to 9. Scored once, the same day: all hold in both designs (see Result of the stimulus).
+Status: criteria S1 to S6 and T fixed 2026-12-22, before any stimulated run on seeds 7 to 9. Scored once, the same day: all that could be evaluated hold (see Result of the stimulus; design A gives no S3 and no S1 below `r*`, because these networks left the low state, as T predicts).
 
 The same theory says that a weak input whose pattern lives on level `l` alone comes back multiplied by `chi_l = (1 + D) / det_l`
 (`ladder.amplification`), so that the relative E response is `gain * slope * chi_l`, and `response_l^2 / F_l` is the same for every level.
@@ -118,17 +120,19 @@ Nothing is fitted to a level response.
 The correction was found after the misses were seen, so these two runs are no evidence for it.
 
 **Why the slopes differ.** `replay_cells.py` gives unconnected cells the conductances recorded in the network (seed 1, A at 2 `r*` and B at 0.5 `r*`).
-Slope as relative rate change per relative change of the total excitation:
+Slope as relative rate change per relative change of the total excitation, in brackets the mean rate in Hz:
 
 | input of the unconnected cell | A, E | A, inhibitory | B, E | B, inhibitory |
 |---|---|---|---|---|
-| Poisson, as in `slopes.py` | 13.7 | 11.2 | 13.6 | 10.6 |
-| recorded module means, private part white with the recorded variance | 14.4 | 11.6 | 15.0 | 11.7 |
-| recorded module means, private part with the recorded spectrum | 15.3 | 12.7 | 16.4 | 12.2 |
-| all recorded | 16.7 ± .1 | 14.2 ± .2 | 17.4 ± .1 | 13.8 ± .2 |
+| Poisson, as in `slopes.py` | 13.7 (4.43) | 11.2 (8.06) | 13.6 (4.46) | 10.6 (10.11) |
+| recorded module means, private part white with the recorded variance | 14.4 (4.52) | 11.6 (8.18) | 15.0 (4.13) | 11.7 (10.03) |
+| recorded module means, private part with the recorded spectrum | 15.3 (4.28) | 12.7 (8.06) | 16.4 (3.79) | 12.2 (9.93) |
+| all recorded | 16.7 ± .1 (4.02) | 14.2 ± .2 (8.01) | 17.4 ± .1 (3.63) | 13.8 ± .2 (9.95) |
 | in the network | 16.6 ± .1 | 12.9 ± .1 | 17.2 ± .1 | 12.5 ± .1 |
 
-For E cells the recorded input accounts for the slope: common fluctuations, spectrum and what remains of the timing each add a part. For inhibitory cells the
+For E cells the whole recorded input accounts for the slope. The steps between the rows mix two effects, because the rate falls as well and a slower cell is more sensitive: `slopes.py` has 14.7
+at 3.95 Hz for the Poisson input of design A. On a straight line through the two Poisson points the rate explains about a quarter of the rise from the first to the fourth row in A and somewhat less than half in B;
+common fluctuations, spectrum and timing share the rest. For inhibitory cells the
 replay is 10 % too steep. Expected cause: self-connections (1.4 to 1.5 per inhibitory cell), whose inhibition follows the cell in the network and stays fixed in a
 replay. `self_connections.py` sorts the cells by them. The replayed slope does rise with self-inhibition (12.2, 13.2, 15.4 in A; 11.9, 12.8, 14.8 in B), the slope in the
 network hardly changes (13.3, 12.9, 12.8; 12.7, 12.8, 12.4), but the prediction written down before, agreement within 2 standard errors for cells without
@@ -177,11 +181,13 @@ Relative E response to 0.4 % more excitation on one level, seed means, level 0 f
 | S6: largest difference, inhibitory over E (limit 0.03) | 0.018: pass | 0.008: pass |
 | T: left the low state | 3 of 3 at 0.5 `r*`, 3 of 3 shuffled: as predicted | 0 of 12: as predicted |
 
-With two numbers per genome, measured on single cells of seed 1, the theory gives the response of all 28 levels within 6.1 %. The two networks of design A at 0.5 `r*` left the
+The theory gives the response of all 28 levels within 6.1 %. From the network it uses the two slopes of each genome, measured in seed 1, and the mean rates of the scored run; with the mean
+rates of seed 1 instead, the largest error is 8.4 % and S2 still holds (`evaluate_response.py --seed-1-rates`). With the target rates it would be 38 %, at the top level of design B at 0.5 `r*`,
+which is close to its critical point and runs at 3.6 instead of 4 Hz. The two networks of design A at 0.5 `r*` left the
 low state in pair 1, 3 and 2 (seeds 7, 8, 9), the first pair in which all modules got more drive at once; they give no response by level, so design B alone tests the case below `r*`.
 
-S5 says that the count variance of a level goes with the square of its response. The couplings thus account for the dependence on the level in both questions; what the first one
-missed, a factor of about 0.78 common to the well-conditioned levels, has to come from the noise.
+S5 says that the count variance of a level goes with the square of its response. The couplings thus account for the dependence on the level in both questions; the factor of about 0.78 that the
+first one missed is common to the well-conditioned levels, so it does not lie in the long-range couplings.
 
 Two runs (design B, 2 `r*`, seeds 7 and 8) were cut off by a time limit after 30 of their 40 pairs. They left the mean rates printed on the way and no response, and were started again with the
 same seed and command.
@@ -197,8 +203,21 @@ first run, `f_E` at most 0.55 and `f_I` between 0.58 and 0.78, **fails for both 
 | the same without recurrent spikes | .55 to .57 | .31 to .40 |
 | asked for by the count variances | .00 to .50 | .61 to .77 |
 
-A cell in the network is less noisy than an unconnected one, for both types, about as expected once the recurrent spikes are no longer counted twice. The count variances ask for the
-opposite in the inhibitory cells. The strength of the sources thus does not explain the E variance that the theory gives in excess. A linear theory with independent sources misses something else; what, is **open**.
+Like for like: the counts of a cell in the network vary slightly less than those of an unconnected cell (`F_private` .76 to .79 against .80 for E, .58 to .60 against .63 to .66 for inhibitory cells), and
+the source, without what recurrent spikes add, is somewhat larger in the network (last but one row).
+
+With these sources in the theory (`sources.py --private`, `data/sources_*.json`) the excess of the E variance is gone, but the inhibitory variance, which was right, is now too small. Predicted over
+measured, geometric mean over the well-conditioned levels, 500 ms:
+
+| network | E, with `f0` | E, with the measured source | inhibitory, with `f0` | inhibitory, with the measured source |
+|---|---|---|---|---|
+| A, `r*` | 1.38 | .97 | 1.07 | .75 |
+| A, 2 `r*` | 1.31 | .90 | .92 | .63 |
+| B, 0.5 `r*` | 1.25 | .90 | 1.00 | .67 |
+| B, `r*` | 1.28 | .89 | 1.02 | .68 |
+
+So the noise of the E cells is explained, and 25 to 37 % of the variance of the inhibitory rate is missing: no pair of sources that agrees with single cells fits both. Where this variance comes from is **open**.
+Limits: four of the eight genomes, one seed; the largest part of the correction uses a slope for inhibition in the network that is assumed (`k`), never measured; the counts of single cells were not kept.
 
 ## Files
 

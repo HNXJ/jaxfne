@@ -23,8 +23,11 @@ def prediction(design: dict, cells: dict, rates, case, gain: float, k=(1.0, 1.0)
     return gain * k[0] * cells["E"]["external"] * ladder.amplification(at, *case), c / (1 + at["D"])
 
 
-def load(design: dict, cells: dict, runs: list[Path], in_network: dict) -> dict:
-    """Case ``(ratio, shuffled)`` to one row per seed; ``in_network``: genome name to the two slope ratios of ``insitu_slope.py``."""
+def load(design: dict, cells: dict, runs: list[Path], in_network: dict, rates_of: dict | None = None) -> dict:
+    """Case ``(ratio, shuffled)`` to one row per seed; ``in_network``: genome name to the two slope ratios of ``insitu_slope.py``.
+
+    The prediction takes the mean rates from the run itself, or from ``rates_of`` (genome name to rates).
+    """
     out: dict = {}
     for path in sorted(runs):
         z = np.load(path)
@@ -36,7 +39,7 @@ def load(design: dict, cells: dict, runs: list[Path], in_network: dict) -> dict:
         row = {"seed": g["seed"], "rates": rates, "response": m[:, 0], "se": x[:, :, 0].std(1, ddof=1) / np.sqrt(x.shape[1]),
                "i_over_e": m[:, 1] * rates[1] / (m[:, 0] * rates[0])}
         for label, k in (("network", in_network[g["name"]]), ("unconnected", (1.0, 1.0))):
-            row[label], row[label + "_i_over_e"] = prediction(design, cells, rates, case, meta["gain"], k)
+            row[label], row[label + "_i_over_e"] = prediction(design, cells, rates_of[g["name"]] if rates_of else rates, case, meta["gain"], k)
         out.setdefault(case, []).append(row)
     return out
 
@@ -102,15 +105,17 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, nargs="+", required=True)
     ap.add_argument("--cases", nargs="+", required=True, help="0.5, 1, 2 or 0.5s (shuffled)")
     ap.add_argument("--fano", type=Path, help="output of evaluate.py for the same design")
+    ap.add_argument("--seed-1-rates", action="store_true", help="predict with the mean rates of the slope runs instead of those of the scored runs")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     design, cells = json.loads(a.design.read_text()), json.loads(a.cells.read_text())
-    k = {s["genome"]: s["ratio"] for s in (json.loads(p.read_text()) for p in a.in_network.glob("*.json"))}
+    slopes = [json.loads(p.read_text()) for p in a.in_network.glob("*.json")]
+    k = {s["genome"]: s["ratio"] for s in slopes}
     fano = None
     if a.fano:
         fano = {(float(c.split()[0]), "shuffled" in c): np.array(v["F_mean"]) for c, v in json.loads(a.fano.read_text())["cases"].items()}
     cases = [(float(c.rstrip("s")), c.endswith("s")) for c in a.cases]
-    res = evaluate(load(design, cells, list(a.runs.glob("*.npz")), k), a.seeds, cases, fano)
+    res = evaluate(load(design, cells, list(a.runs.glob("*.npz")), k, {s["genome"]: s["rates_hz"] for s in slopes} if a.seed_1_rates else None), a.seeds, cases, fano)
     print("complete:", res["complete"])
     for name, v in res["cases"].items():
         print(f"{name}: seeds {v['seeds']}, top over bottom {np.round(v['top_over_bottom'], 2)}, direction as predicted: {v['direction']}")

@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import evaluate
 import evaluate_response
 import insitu_slope
 import ladder
@@ -215,3 +216,68 @@ def test_the_stored_sources_follow_from_the_stored_counts():
             P = private_noise.gains(cells, row, k, v["rates_hz"])
             np.testing.assert_allclose([P[x] for x in ("EI", "EE", "II", "IE")], [v["P"][x] for x in ("EI", "EE", "II", "IE")], rtol=1e-9)
             np.testing.assert_allclose(private_noise.source(v["F_private"], P), [v["f_E"], v["f_I"]], rtol=1e-9)
+
+
+UNEVEN = {"E": {"external": 16.0, "recurrent": 15.4, "inhibition": -9.0, "f0": 0.8}, "I": {"recurrent": 10.8, "inhibition": -7.0, "f0": 0.7}}
+
+
+def test_gains_and_level_responses_worked_out_by_hand():
+    """Rates 3.6 and 8.4 Hz where the design wants 4 and 8; slopes in the network 1.25 and 1.1 times those of unconnected cells."""
+    des = ladder.at_point(DESIGN, UNEVEN, (3.6, 8.4), (1.25, 1.1))
+    # E to E: 1.25 * 15.4/14 * 3.6/4; E to inhibitory: 1.1 * 10.8/12 * 8.4/8; B: 1.25 * 3.6/8.4 * 9; D: 1.1 * 7
+    np.testing.assert_allclose([des["gain_a"], des["gain_c"], des["B"], des["D"]], [1.2375, 1.0395, 4.8214286, 7.7], rtol=1e-7)
+    # shares .1 at home, .9 * (.625, .375) of the long-range part at distance 1 and 2; E to inhibitory .5 * 1.8 of that
+    near, far = 0.5625, 0.3375
+    A = 1.2375 * np.array([0.1 - near / 2, 0.1 + near - far / 2, 1.0])
+    C = 1.0395 * 0.9 * np.array([-near / 2, near - far / 2, 0.9])
+    want = 0.004 * 1.25 * 16.0 * 8.7 / ((1 - A) * 8.7 + 4.8214286 * C)
+    got, inhibitory = evaluate_response.prediction(DESIGN, UNEVEN, (3.6, 8.4), (0.5, False), 0.004, (1.25, 1.1))
+    np.testing.assert_allclose(got, want, rtol=1e-6)
+    np.testing.assert_allclose(inhibitory, C / 8.7, rtol=1e-6)
+
+
+def test_runs_are_read_by_level_and_scored_with_their_own_rates(tmp_path):
+    level = np.array([2, 0, 1, 0, 1, 2])
+    x = np.array([[0.30, 0.06], [0.10, -0.01], [0.20, 0.02], [0.12, -0.03], [0.22, 0.04], [0.34, 0.10]])
+    meta = {"genome": {"name": "ladder_q0.5", "seed": 7, "d": 2}, "gain": 0.004, "rates_hz": [3.6, 8.4]}
+    np.savez(tmp_path / "ladder_q0.5_s7.npz", level=level, response=x, meta=json.dumps(meta))
+    k = {"ladder_q0.5": (1.25, 1.1)}
+    (row,) = evaluate_response.load(DESIGN, UNEVEN, [tmp_path / "ladder_q0.5_s7.npz"], k)[(0.5, False)]
+    np.testing.assert_allclose(row["response"], [0.11, 0.21, 0.32])
+    np.testing.assert_allclose(row["i_over_e"], np.array([-0.02 / 0.11, 0.03 / 0.21, 0.08 / 0.32]) * 8.4 / 3.6)
+    np.testing.assert_allclose(row["se"], [0.01, 0.01, 0.02])
+    np.testing.assert_allclose(row["network"], evaluate_response.prediction(DESIGN, UNEVEN, (3.6, 8.4), (0.5, False), 0.004, (1.25, 1.1))[0])
+    (other,) = evaluate_response.load(DESIGN, UNEVEN, [tmp_path / "ladder_q0.5_s7.npz"], k, {"ladder_q0.5": (4.0, 8.0)})[(0.5, False)]
+    np.testing.assert_allclose(other["network"], evaluate_response.prediction(DESIGN, UNEVEN, (4.0, 8.0), (0.5, False), 0.004, (1.25, 1.1))[0])
+    np.testing.assert_allclose(other["i_over_e"], row["i_over_e"])
+
+
+def test_size_criterion_uses_the_levels_with_a_determinant_of_at_least_three(tmp_path):
+    """Counts of independent Poisson modules, seeds 2 and 3: the levels that count are those of ``dets`` at the target rates."""
+    des = json.loads((Path(__file__).parent / "data/design_B.json").read_text())
+    cells = json.loads((Path(__file__).parent / "data/cells_B.json").read_text())
+    b, d, rng = des["args"]["b"], des["args"]["d"], np.random.default_rng(4)
+    for name in ("ladder_q0.5", "ladder_q1", "ladder_q2", "ladder_q0.5_shuffled"):
+        for seed in (2, 3):
+            meta = {"genome": {"name": name, "seed": seed, "b": b, "d": d}, "bin_ms": 50.0, "rates_hz": [4.0, 10.0]}
+            np.savez(tmp_path / f"{name}_s{seed}.npz", counts=rng.poisson(160.0, (b**d, 1, 400)), meta=json.dumps(meta))
+    res = evaluate.evaluate(des, cells, sorted(tmp_path.glob("*.npz")))
+    det = {c: ladder.dets(ladder.at_point(des, cells), *c) for c in evaluate.CASES}
+    low = [int((v < 3).sum()) for v in det.values()]
+    assert res["R2"]["levels"] == 4 * (d + 1) - sum(low) and sum(low) == 2
+    F, P = (np.array([v[k] for v in res["cases"].values()]) for k in ("F_mean", "F_predicted"))
+    np.testing.assert_allclose(F, 1, atol=0.6)
+    off = np.abs(np.log(F / P))[np.array(list(det.values())) >= 3]
+    assert res["R2"]["largest_factor"] == pytest.approx(np.exp(off.max())) and res["R2"]["median_factor"] == pytest.approx(np.exp(np.median(off)))
+    assert not (res["R1"]["pass"] or res["R2"]["pass"] or res["R4"]["pass"])
+
+
+def test_private_variance_with_few_windows_and_few_cells_is_unbiased():
+    """Ten windows and twelve cells: a wrong degree of freedom shifts the result by 8 % or more."""
+    rng = np.random.default_rng(6)
+    n, common = 6000, 3.0
+    parts = [100 + common * rng.standard_normal((10, n, 1)) + np.sqrt(f * 100) * rng.standard_normal((10, n, 12)) for f in (0.5, 0.3)]
+    priv, se, raw = private_noise.private_fano(parts)
+    np.testing.assert_allclose(priv, [0.5, 0.3], rtol=0.02)
+    np.testing.assert_allclose(raw, [0.5 + common**2 / 100, 0.3 + common**2 / 100], rtol=0.03)
+    assert max(se) < 0.004

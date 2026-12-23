@@ -4,6 +4,7 @@ With the slopes measured in the network (``insitu_slope.py``) the theory gives, 
 inhibitory rate and their correlation. The two variances are linear in the source Fano factors ``f_E`` and ``f_I``, which are fitted here to the
 levels with a determinant of at least 3; the correlation is left out and serves as a check. ``f0`` is the Fano factor of an unconnected cell.
 ``f0 less recurrent`` removes the part of ``f0`` that comes from recurrent spikes, which the network equations add a second time.
+``--private``: the same theory with the sources that ``private_noise.py`` measured in single cells of the network (windows of 500 ms), nothing fitted.
 """
 
 from __future__ import annotations
@@ -74,8 +75,10 @@ def main() -> None:
     ap.add_argument("in_network", type=Path)
     ap.add_argument("runs", type=Path)
     ap.add_argument("--windows-ms", type=float, nargs="+", default=[100.0, 200.0, 500.0])
+    ap.add_argument("--private", nargs=2, metavar=("FILE", "DESIGN"), help="output of private_noise.py, and A or B")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    private = {v["genome"]: (v["f_E"], v["f_I"]) for v in json.loads(Path(a.private[0]).read_text())[a.private[1]]} if a.private else {}
     design, cells = json.loads(a.design.read_text()), json.loads(a.cells.read_text())
     out = {"f0": [cells["E"]["f0"], cells["I"]["f0"]], "genomes": {}}
     for path in sorted(a.in_network.glob("*.json")):
@@ -99,6 +102,10 @@ def main() -> None:
             v = res["windows"][f"{T:g}"]
             print(f"{name:22s} {T:5g} ms: with f0, predicted over measured F_E {v['with_f0_over_measured'][0]:.2f}, F_I {v['with_f0_over_measured'][1]:.2f}, "
                   f"largest error of the correlation {v['with_f0_largest_corr_error']:.2f}; needs f_E {f[0]:.2f}, f_I {f[1]:.2f}", flush=True)
+            if T == 500 and name in private:
+                Q = theory({**pt, "f0": private[name]}, ratio, shuffled, T)
+                v["with_private_noise_over_measured"] = np.exp(np.log(Q[use, :2] / S[use, :2]).mean(0)).tolist()
+                print(f"{'':22s} with the noise of single cells in the network, predicted over measured F_E {v['with_private_noise_over_measured'][0]:.2f}, F_I {v['with_private_noise_over_measured'][1]:.2f}")
         print(f"{'':22s} f0 {np.round(out['f0'], 2)}, less recurrent spikes {np.round(res['f0_less_recurrent'], 2)}")
         out["genomes"][name] = res
     a.out.write_text(json.dumps(out, indent=1) + "\n")
