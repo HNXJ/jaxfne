@@ -7,6 +7,7 @@ control. The held-out seeds 401-405 and 411 are not used.
 from __future__ import annotations
 
 import dataclasses
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -134,11 +135,11 @@ def test_c2_degrees_and_levels(seed):
                 assert np.array_equal(np.asarray(x), np.asarray(y))
 
 
-@pytest.mark.parametrize("b,d", [(2, 2), (3, 2), (4, 2)])
-def test_incoming_equals_enumerated_edges_for_every_target(b, d):
+@pytest.mark.parametrize("b,d,region_levels", [(2, 2, 0), (3, 2, 0), (4, 2, 0), (3, 2, 1)])
+def test_incoming_equals_enumerated_edges_for_every_target(b, d, region_levels):
     """``incoming`` returns exactly the edges that ``outgoing`` enumerated, for every rule and target.
     Defect caught: a wrong sibling digit in ``incoming`` (invisible at b = 2, where k = b - k)."""
-    g = small_genome(seed=3, b=b, d=d, nE=12, nI=4, k0=10, rho=0.8)
+    g = small_genome(seed=3, b=b, d=d, nE=12, nI=4, k0=10, rho=0.8, region_levels=region_levels)
     net = fj.compile_genome(g)
     ed = fj.enumerate_edges(g)
     for r in net.rules:
@@ -872,3 +873,109 @@ def test_drive_salt_pairs_of_seeds_are_not_shifted_copies():
 
 def _drive_salt_np(t, seed):
     return fj._drive_salt(np, t, seed)
+
+
+# ---------------------------------------------------------------- regions: the top levels of the tree
+def _synapses(g, n_regions):
+    """Synapses inside each of ``n_regions`` equal regions, as one multiset per region of (rule, source,
+    target, weight, delay) with the cells numbered inside the region; and all synapses between regions."""
+    net, e = fj.compile_genome(g), fj.enumerate_edges(g)
+    per = net.n_cells // n_regions
+    pre, post = e["pre"], e["post"]
+    rows = np.stack([e["rule"], pre % per, post % per, e["weight_units"], e["delay_steps"]], axis=1)
+    inside = [
+        Counter(map(tuple, rows[(pre // per == r) & (post // per == r)].tolist())) for r in range(n_regions)
+    ]
+    far = pre // per != post // per
+    # a pair of regions and the cells inside each, without the rule and the delay: both name the level
+    between = Counter(zip((pre // per)[far].tolist(), (post // per)[far].tolist(),
+                          (pre % per)[far].tolist(), (post % per)[far].tolist()))
+    return inside, between
+
+
+def _kept(small, large):
+    return 1.0 - sum((small - large).values()) / sum(small.values())
+
+
+@pytest.mark.parametrize("region_levels", [1, 2])
+def test_a_region_that_grows_keeps_its_synapses_whatever_the_other_regions_do(region_levels):
+    """Three or nine regions of 3 modules grow to 9 modules each. Defects caught: the global number of an
+    instance in the wiring key, or of a synapse in the weight hash; a wrong number of regions."""
+    n, d = 3**region_levels, region_levels + 1
+    g = small_genome(seed=5, b=3, d=d, nE=30, nI=10, k0=9, rho=0.8, region_levels=region_levels)
+    small, small_between = _synapses(g, n)
+    large, large_between = _synapses(g.with_depth(d + 1), n)
+    assert [_kept(a, c) for a, c in zip(small, large)] == [1.0] * n
+    assert all(sum(c.values()) > sum(a.values()) for a, c in zip(small, large))
+    # regions are not copies of each other
+    assert max(_kept(small[0], small[1]), _kept(small[1], small[2])) < 0.05
+    # synapses between regions are not kept: regions are joined at their final size
+    assert sum(small_between.values()) > 1000 and _kept(small_between, large_between) < 0.1
+    # negative control: without regions only the first block of modules keeps its synapses
+    plain = dataclasses.replace(g, region_levels=0)
+    small, large = _synapses(plain, n)[0], _synapses(plain.with_depth(d + 1), n)[0]
+    kept = [_kept(a, c) for a, c in zip(small, large)]
+    assert kept[0] == 1.0 and max(kept[1:]) < 0.05
+
+
+def test_regions_keep_degrees_levels_and_the_first_region():
+    g = small_genome(seed=2, b=3, d=2, nE=40, nI=10, k0=12, rho=0.7, region_levels=1)
+    net = fj.compile_genome(g)
+    assert _degree_violations(g, net, fj.enumerate_edges(g)) == []
+    assert [r.regions for r in net.rules if r.conn == 0] == [3, 3, 1]  # level 2 joins the regions
+    # the first region, and every synapse between regions, are those of the genome without regions
+    plain = dataclasses.replace(g, region_levels=0)
+    (first, second, _), between = _synapses(g, 3)
+    (first0, second0, _), between0 = _synapses(plain, 3)
+    assert first == first0 and between == between0 and _kept(second, second0) < 0.05
+    import jax.numpy as jnp
+
+    ids = np.arange(0, net.n_cells, 7, dtype=np.uint32)
+    for r in net.rules:
+        for fn in (fj.outgoing, fj.incoming):
+            a, c = fn(r, ids, np), fn(r, jnp.asarray(ids), jnp)
+            assert all(np.array_equal(np.asarray(x), np.asarray(y)) for x, y in zip(a, c))
+            w = fj.initial_weight_units(r, a[0].reshape(-1), np)
+            assert np.array_equal(w, np.asarray(fj.initial_weight_units(r, c[0].reshape(-1), jnp)))
+
+
+def test_hash_numbers_are_distinct_and_do_not_depend_on_the_size_of_a_region():
+    ids = {per: fj._key_index(np, np.arange(9 * per, dtype=np.uint32), 9 * per, 9).reshape(9, per) for per in (4, 36)}
+    assert np.array_equal(ids[4], ids[36][:, :4])
+    assert len(np.unique(ids[36])) == ids[36].size and np.array_equal(ids[36][0], np.arange(36))
+    # the last item of the largest array a rule may have: no wrap in uint32
+    total = 3 * (2**31 // 3)
+    last = int(fj._key_index(np, np.array([total - 1], np.uint32), total, 3)[0])
+    assert last == 2 * (2**32 // 3) + total // 3 - 1 < 2**32
+
+
+@pytest.mark.parametrize("region_levels", [1, 0])
+def test_cells_of_a_region_run_the_same_when_the_other_region_grows(region_levels):
+    """Two regions of 2 modules grow to 4 modules each, with a rho at which nothing joins them. Drive,
+    current spread, first voltages, weights and byte rounding of the second region stay as they were.
+    ``region_levels = 0`` is the negative control."""
+    g = small_genome(seed=8, b=2, d=2, nE=180, nI=45, k0=50, rho=0.05, region_levels=region_levels, a_plus=0.05)
+    g = dataclasses.replace(
+        g, module=tuple(dataclasses.replace(c, ext_rate_hz=3000.0, ext_weight_nS=1.0) for c in g.module)
+    )
+    spikes, weights = [], []
+    for d in (2, 3):
+        sim = fj.FractalSim(g.with_depth(d), fj.SimConfig(plasticity="byte", v_init="spread", record_spikes=True))
+        assert {r.level for r in sim.net.rules} == {0, 1}
+        state, out = sim.run(sim.init(), 1000)
+        first = sim.N // 2
+        spikes.append(np.asarray(out["spikes"])[:, first : first + 2 * sim.net.n_mod])
+        r0 = sim.net.rules[0]
+        w = np.asarray(state["W"][r0.rid])[r0.total // 2 :][: 2 * r0.M]
+        w0 = np.asarray(sim.initial_weights(r0.rid))[r0.total // 2 :][: 2 * r0.M]
+        assert (w != w0).mean() > 0.05, "no weight changed: the test would prove nothing"
+        weights.append(w)
+    assert spikes[0].sum() > 1000, "region silent: the test would prove nothing"
+    same = np.array_equal(*spikes) and np.array_equal(*weights)
+    assert same == bool(region_levels)
+
+
+@pytest.mark.parametrize("region_levels", [-1, 3])
+def test_region_levels_outside_the_tree_are_refused(region_levels):
+    with pytest.raises(ValueError, match="region_levels"):
+        fj.compile_genome(small_genome(b=2, d=2, region_levels=region_levels))
