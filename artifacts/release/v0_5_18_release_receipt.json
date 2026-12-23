@@ -1,0 +1,82 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.18",
+  "version": "0.5.18",
+  "status": "published",
+  "seal_verdict": "PUBLISHED",
+  "receipt_timestamp_utc": "2026-12-23T02:53:02Z",
+  "published_predecessor": "v0.5.17",
+  "supersedes": "artifacts/release/v0_5_17_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "d03407abda3e0d01dd3917a7d872bf2a4e20ac38",
+  "tested_tree_sha": "5925fc188834fc3246bb5aaa40b367e1c7ae4cf8",
+  "tagged_sha": "d03407abda3e0d01dd3917a7d872bf2a4e20ac38",
+  "tagged_tree_sha": "5925fc188834fc3246bb5aaa40b367e1c7ae4cf8",
+  "main_sha": "80f62be8763826ae80885a1408e569c27c5eb254",
+  "main_tree_sha": "5925fc188834fc3246bb5aaa40b367e1c7ae4cf8",
+  "tree_identity": "the tested, tagged and main trees are one tree; later commits on dev change records, documentation and version mentions",
+  "branch": "main",
+  "authorization": "HN, 2026-12-22: 'GO' to the question whether to release d03407ab as 0.5.18 by moving main to it, tagging it v0.5.18 and publishing the GitHub release, which uploads it to PyPI",
+  "scope": "docs/reference/changelog.md, section v0.5.18; summary in artifacts/release/v0_5_18_owner_decision_packet.md",
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu python scripts/run_test_gate.py broad in a clean clone at d03407ab (Python 3.14, JAX 0.10.2)",
+      "verdict": "10227 passed, 54 skipped, 0 failed; 16 of 16 paper lanes passed"
+    },
+    "gpu_suite": {
+      "command": "pytest on the 10 test files of the changed parts, RTX A4000, at d03407ab",
+      "verdict": "759 passed, 1 skipped, 1 failed",
+      "failure": "tests/test_multiscale.py::test_pkpd_rule_grad_modes_pass_validation_and_simulate_alike asks for 1e-6 relative agreement, less than the GPU's own difference between two runs; it failed in 4 of 12 further runs at d03407ab. The limit is corrected after the release (3c607131): 14 of 14 tests of the file pass on the GPU at 58726993"
+    },
+    "wheel_consumer": {
+      "command": "tests/verify_wheel_consumer_workflows.py in clean Python 3.15 environments, base and viz",
+      "verdict": "PASS for the local wheel and again for the files installed from PyPI (viz catalog 407 of 407)"
+    },
+    "independent_reviews": "verdicts and commits in artifacts/state.md; the merged range 6f2e2e5b..d03407ab: ACCEPT"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "d03407abda3e0d01dd3917a7d872bf2a4e20ac38",
+      "Release CI": {
+        "run_id": 51196899476,
+        "conclusion": "success",
+        "jobs": "7/7",
+        "tests": "10349 on Python 3.11 (71 skipped) and on 3.15 (59 skipped), 0 failed",
+        "artifact_id": 17612601960,
+        "artifact": "release-dist (wheel sha256 514e79b0ff8c93d9a857c5f6194e439b13d1441d0c77dd96183e9acbbb618992, sdist sha256 85c0a6239bbf0e9762fdb486ff71bae5f2c8a2556cb4b769a1522e2f5586294e)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/146",
+      "head": "d03407abda3e0d01dd3917a7d872bf2a4e20ac38",
+      "run_id": 51217221418,
+      "merge_commit": "80f62be8763826ae80885a1408e569c27c5eb254",
+      "conclusion": "success (static-docs, release-test on 3.11 and 3.15, release-build, release-gate); publication and paper-lanes skipped by design on a pull request"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.18 (annotated cf206c2678d99a5fce447dd5910d24863642459a) on d03407abda3e0d01dd3917a7d872bf2a4e20ac38",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.18",
+    "publish_workflow": "publish.yml (ID 279583621), enabled for the upload and disabled again afterwards; run 51217378575, success, head d03407ab",
+    "pypi": {
+      "uploaded_utc": "2026-12-23T01:20:56Z (wheel), 2026-12-23T01:20:59Z (sdist)",
+      "wheel": {
+        "sha256": "514e79b0ff8c93d9a857c5f6194e439b13d1441d0c77dd96183e9acbbb618992",
+        "bytes": 1269662
+      },
+      "sdist": {
+        "sha256": "85c0a6239bbf0e9762fdb486ff71bae5f2c8a2556cb4b769a1522e2f5586294e",
+        "bytes": 39902394
+      },
+      "identical_to": "release-dist artifact 17612601960 and the local build, byte for byte",
+      "install_check": "jaxfne==0.5.18 and jaxfne[viz]==0.5.18 from PyPI in clean Python 3.15 environments: pip check clean, consumer check PASS"
+    }
+  },
+  "boundaries": {
+    "python": "3.11 and 3.15 on the hosted runner, 3.14 in the local gate; 3.12 and 3.13 untested",
+    "platforms": "Linux CPU; the GPU scope is the 10 files above; macOS untested",
+    "not_included": "no manual publication of the documentation site; the push to main starts dashboard.yml (standing since 2026-10-12, HN), which updates /dashboard/ and /figures/ on gh-pages from the released tree (run 51232317259, in progress when this was written)",
+    "preserved_holds": "O-FIG05, O-ARXIV, G-0, Paper #4, Phase C, O-0518-DOC0510"
+  },
+  "blockers_to_seal": []
+}
