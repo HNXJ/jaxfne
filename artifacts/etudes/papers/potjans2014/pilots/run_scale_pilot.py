@@ -47,6 +47,18 @@ def main():
     t_construct = time.perf_counter() - t0
     el = model.params["edge_list"]
     n_edges = int(np.asarray(el.pre).shape[0])
+    dev = a.jax.devices()[0]
+
+    def _mem():
+        try:
+            m = dev.memory_stats() or {}
+        except Exception:
+            m = {}
+        return {k: int(m[k]) for k in ("bytes_in_use", "peak_bytes_in_use") if k in m}
+
+    edge_bytes = {nm: int(getattr(el, nm).nbytes) for nm in ("pre", "post", "weight", "receptor_index", "tau_ms", "delay_steps")
+                  if getattr(el, nm, None) is not None}
+    gpu = {"after_construct": _mem(), "edge_array_bytes": edge_bytes, "segments": []}
     sim = a.build_sim(T_s=t_s, seed=seed)
     seg_steps = int(round(seg_s * 1000.0 / DT))
     parts, state, remaining = [], None, sim.n_steps
@@ -60,6 +72,7 @@ def main():
             sig, state = model.simulate(seg, return_state=True)
         else:
             sig, state = model.simulate(seg, continuation=state, return_state=True)
+        gpu["segments"].append(dict(_mem(), steps=int(k), v_m_bytes=int(np.prod(sig.V_m.shape)) * 4))
         assert bool(np.isfinite(np.asarray(sig.V_m)).all())
         parts.append(np.asarray(sig.spikes, dtype=bool))
         remaining -= k
@@ -110,6 +123,10 @@ def main():
             "input_mean_3ms": float(inp.mean()), "input_var_3ms": float(inp.var(axis=0).mean()),
             "n_in_edges_sampled": int(m.sum()),
         }
+    import hashlib
+    result["gpu"] = gpu
+    result["seg_s"] = seg_s
+    result["spike_sha256_kept"] = hashlib.sha256(np.packbits(kept, axis=None).tobytes()).hexdigest()
     result["peak_rss_MB"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
     Path(out).write_text(json.dumps(result, indent=1))
     print("seed %d scale %s cells %d edges %d construct %.0fs simulate %.0fs peak_rss %.0f MB"
