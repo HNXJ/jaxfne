@@ -141,14 +141,25 @@ def test_ratio_survives_float32_scales_whose_square_leaves_the_range():
     assert np.all(np.isinf(np.asarray(high["P_self"])))
 
 
-def test_a_layer_far_below_the_peak_is_nan_in_float32_and_stays_finite_above_the_limit():
-    phi = np.ones((1, 2, 1, 2, 1, 1), dtype=np.complex64)  # two identical populations: M = 1
-    layers, bands = np.eye(2), np.ones((1, 1))
-    for weak, finite in ((1e-18, True), (1e-24, False)):
-        phi[:, :, :, 1] = weak
-        m = np.asarray(cross_to_self_power_ratio(jnp.asarray(phi), layers, bands)["M"])[:, 0]
-        assert m[0] == pytest.approx(1.0)
-        assert (m[1] == pytest.approx(1.0)) if finite else np.isnan(m[1]), weak
+@pytest.mark.parametrize("weak", [1e-10, 1e-18, 1e-19, 7e-20, 1e-24, 1e-33])
+def test_a_weak_layer_beside_a_strong_one_keeps_its_ratio_in_float32(weak):
+    """Scaling by the peak of the whole field made the ratio 71 % wrong at 1e-19, 0 at 7e-20 and NaN below."""
+    rng = np.random.default_rng(11)
+    phi = _phi(rng)
+    ref = _reference(phi, LAYERS, BANDS)["M"]
+    phi[:, :, :, 2:5] *= weak  # the second layer
+    np.testing.assert_allclose(_m(phi.astype(np.complex64)), ref, rtol=2e-5, atol=2e-6)
+    # the strong part 1e10 times stronger still: the weak layer itself stays a normal float32 number
+    phi[:, :, :, [0, 1, 5, 6, 7, 8]] *= 1e10
+    np.testing.assert_allclose(_m(phi.astype(np.complex64)), ref, rtol=2e-5, atol=2e-6)
+
+
+def test_a_strong_channel_whose_cells_cancel_does_not_hide_a_weak_one():
+    phi = np.zeros((1, 2, 2, 2, 1, 1), dtype=np.complex64)
+    phi[0, :, 0, 0], phi[0, :, 1, 0] = 1.0, -1.0  # channel 0: the two cells of each population cancel exactly
+    phi[0, :, :, 1] = 1e-24  # channel 1: two identical populations
+    out = cross_to_self_power_ratio(jnp.asarray(phi), np.ones((1, 2)), np.ones((1, 1)))
+    assert float(out["M"][0, 0]) == pytest.approx(1.0)
 
 
 def test_powers_are_in_the_callers_units():

@@ -45,7 +45,7 @@ P_within_pop_coherence   = sum_p ( <|sum_{m,r} phi|^2> - sum_m <|sum_r phi|^2> )
 P_cross_pop_coherence    = P_total - the other three
 ```
 
-The four components add up to `P_total`. Each can be negative.
+The four components add up to `P_total`. `P_within_cell_same_comp` is never negative; the other three can be.
 
 **Returns.** A dict with these keys.
 
@@ -88,14 +88,14 @@ The sums over channels and frequencies come first, then the ratio. A mask row we
 
 **Returns.** `M`, `P_self` and `P_cross`, each of shape `(L, B)`. `P_self` and `P_cross` are the weighted sums, in the units of the input squared.
 
-For `n` populations `-1 <= M <= n - 1`. `M = 0` for one population, `n - 1` for `n` identical ones, and `-1` for two opposite ones. The mean over independent random phases is 0. `M` does not change under a common scale of the field or a relabelling of the populations. It is computed from the field divided by its peak magnitude, so it stays valid for fields whose squares leave the floating-point range. `P_self` and `P_cross` then underflow to 0 or overflow to `inf` in the input dtype while `M` stays correct.
+For `n` populations `-1 <= M <= n - 1`. `M = 0` for one population, `n - 1` for `n` identical ones, and `-1` for two opposite ones. The mean over independent random phases is 0. `M` does not change under a common scale of the field or a relabelling of the populations. It is computed from the field divided by its peak at each channel and frequency, so it stays valid for fields whose squares leave the floating-point range and for a weak layer beside a strong one, as long as the field itself is a normal number of its dtype. `P_self` and `P_cross` then underflow to 0 or overflow to `inf` in the input dtype while `M` stays correct.
 
 **Refuses.** `ValueError` naming the argument when `phi_contrib` is not 6-D, empty or non-finite, and when `layer_masks` or `band_masks` has the wrong shape, a negative or non-finite entry, no row, or a row of zero total weight. A fixed argument is checked the same way inside `jax.jit`.
 
 **Limits.**
 
 - Where `P_self = 0` the ratio is undefined and `M` is NaN. `P_cross` is then 0.
-- A layer and band whose field is about 1e-19 of the peak of the whole `phi_contrib`, or weaker, gives NaN in float32.
+- The values of traced arguments are not checked. The bounds of `M` need non-negative weights.
 - The gradient is finite wherever `M` is.
 
 ---
@@ -148,14 +148,14 @@ P_disp       = P_pair - P_coh
 | `P_pair`, `P_coh`, `P_disp`, `T_real`, `T_quad` | `(C, F, Q, Q)` | terms above |
 | `H_pq` | `(C, F, Q, Q)` | complex transfer product |
 | `S_pq` | `(F, Q, Q)` | complex source cross-spectrum |
-| `coherency` | `(F, Q, Q)` | `abs(S_pq) / sqrt(S_qq S_pp)`. With one taper it is 1 |
+| `coherency` | `(F, Q, Q)` | `abs(S_pq) / sqrt(S_qq S_pp)`. With one taper it is 1 for two active populations and 0 with a silent one |
 | `proj_cos` | `(C, F, Q, Q)` | cosine of the phase of `H_pq` |
 | `src_cos` | `(F, Q, Q)` | cosine of the phase of `S_pq` |
 | `src_cos_polarity_aligned` | `(F, Q, Q)` | `polarity_q * polarity_p * src_cos` |
 | `max_pair_rel_closure_err` | scalar | `P_total` against the sum of `P_pair` |
 | `max_coh_disp_rel_closure_err` | scalar | `P_disp` against the dispersion built from the fields as `coh res* + res coh* + res res*` |
 
-`coherency`, the cosines and the polarity-aligned cosine are dimensionless and 0 for zero power. Each population's summed current is divided by its own peak over tapers, per frequency, before `coherency` and `src_cos` are formed. Each entry of `K_bar` is divided by its own magnitude before `proj_cos`. A weak population keeps its phase.
+`coherency`, the cosines and the polarity-aligned cosine are dimensionless. `coherency`, `src_cos` and the polarity-aligned cosine are 0 where the source power is 0, `proj_cos` where `K_bar` is 0. Each population's summed current is divided by its own peak over tapers, per frequency, before `coherency` and `src_cos` are formed. Each entry of `K_bar` is divided by its own magnitude before `proj_cos`. A weak population keeps its phase.
 
 **Refuses.** `ValueError` when `K_transfer` or `I_spectra` is not 4-D, when `Q`, `M` or `F` differ between them, when any axis has length 0, when either holds a non-finite value, and when `polarity` is not of shape `(Q,)` or is non-finite.
 
@@ -331,9 +331,9 @@ Checks that the rows of a source weight matrix conserve current, and returns the
 
 with `eps` the machine epsilon of the input dtype (float64 for integer input). The test uses the values as given, before any cast to the JAX default dtype. The rounding allowance never exceeds one percent. An all-zero row passes.
 
-**Returns.** The weights, unchanged. For traced input a failing row becomes NaN. The sums are taken in at least float32.
+**Returns.** The weights as a JAX array in the default dtype. For traced input a failing row becomes NaN. The sums are taken in at least float32.
 
-**Refuses.** `ValueError` when `plane_weights` is complex, not 2-D, empty, non-finite, or has a row that fails the condition. It also refuses a `tol` that is not finite and `>= 0`, whenever `tol` is not traced.
+**Refuses.** `ValueError` when `plane_weights` is complex, not 2-D, empty, non-finite, or has a row that fails the condition. It also refuses a `tol` that is negative or not finite, whenever `tol` is not traced.
 
 ---
 
@@ -419,7 +419,7 @@ Reports properties of the operators as Python floats, computed with NumPy on the
 | `stability_caveat` | text of the scope of the two stability keys |
 | `units` | dict of the units of the four matrices |
 
-**Refuses.** `ValueError` when `field_op` or `coupling_matrix` is not 2-D, `source_matrix` is not 2-D, the plane axes (axis 1) of `coupling_matrix` and `source_matrix` differ in length, or the return operator is not square.
+**Refuses.** `ValueError` when `field_op` or `coupling_matrix` is not 2-D, `source_matrix` is not 2-D, the plane axes (axis 1) of `coupling_matrix` and `source_matrix` differ in length, or the return operator is not square. Non-finite entries are not checked; NumPy then raises `LinAlgError`.
 
 **Limits.**
 
