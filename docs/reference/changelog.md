@@ -12,6 +12,11 @@ the rules those releases were held to and are historical context for readers.
 ### Added
 
 - Reference page `reference/api/readout/field_spectral.md` for the functions of `jaxfne.analysis.field_spectral` and `jaxfne.fields.ephaptic`; `cross_to_self_power_ratio` is exported from `jaxfne.analysis`.
+- `jaxfne.experimental_hpc.fractal_jdna` (experimental, imported by its full path): a genome of a few numbers that compiles to a tree of modules of AdEx cells. The wiring is computed from a key when it is needed, a plastic weight takes one byte, plasticity is pair-based, and the genome text keeps its length as the network grows.
+
+### Fixed
+
+- `cross_to_self_power_ratio` gives the ratio of a weak layer or band beside a strong one in float32; about 1e-19 of the strongest field and below it returned NaN.
 
 ## v0.5.18 (2026-12-22)
 
