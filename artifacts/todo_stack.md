@@ -7,7 +7,7 @@ Done items are deleted; history is in git.
 
 Problems: `open_stack.md`; issues: `assurance/issue_log/ISSUE_LOG.md`; rules B1-B8:
 `control/harness/evidence_and_workflow_rules.md`; paper goal G-0: `programme/design/plans/arxiv_paper_plan.md`;
-release roadmap `0.5.18–0.5.25` (proposed 2026-12-20, awaiting Hamm's rulings): `programme/design/plans/roadmap_0.5.18-0.5.25.md`;
+release roadmap `0.5.18–0.5.25` (proposed 2026-12-20, awaiting Hamm's rulings; `0.5.18` is published): `programme/design/plans/roadmap_0.5.18-0.5.25.md`;
 earlier long-term roadmap (`0.5.10–0.5.15`): `programme/design/plans/ocma/ocma_jaxfne_0.5.10-0.5.15.md` and
 archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/meta/plans/release_plan_0.5.9-0.6.0.md`.
 
@@ -18,7 +18,8 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 ## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
 
 - `v0.5.17` [CLOSED] Published to PyPI (`13d516db` / `main` `155e02a4` / tag `v0.5.17` `3acca94c`, receipt `artifacts/release/v0_5_17_release_receipt.json`); returned to `maintenance_only` (no automatic `v0.5.18` campaign).
-- `v0.5.18` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
+- `v0.5.18` [CLOSED] Published 2026-12-22 (`d03407ab` / `main` `80f62be8` / tag `v0.5.18` `cf206c26`, receipt `artifacts/release/v0_5_18_release_receipt.json`).
+- `v0.5.19` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
 
 ### `v0.5.18` Hunted Backlog (from `0.5.17` maintenance & `jaxfne-research` consumer usage, 2026-12-17)
 

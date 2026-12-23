@@ -79,7 +79,7 @@ Genomes without the new fields are unchanged: 70 digests and 2,735,180 edges at 
 
 "Local" files are on vlix in `~/.cache/claude-tmp/jdna/`, not in the repository.
 
-Reviews by someone other than the writer: link streams, release sync, field operators and feedback checks: ACCEPT. The seed fix with its tests and stacks: REVISE, then ACCEPT after repair. The recompilation guard with the optax reason, and the cross-to-self ratio: ACCEPT each. The merged range `6f2e2e5b..d03407ab`: ACCEPT. This packet: REVISE on its first form (`6f2e2e5b`), REVISE on its second (`7838f521`: two statements were false or too strong, several changes were missing), and this third form has not been re-checked yet. Verdicts and commits are in `artifacts/state.md`.
+Reviews by someone other than the writer: link streams, release sync, field operators and feedback checks: ACCEPT. The seed fix with its tests and stacks: REVISE, then ACCEPT after repair. The recompilation guard with the optax reason, and the cross-to-self ratio: ACCEPT each. The merged range `6f2e2e5b..d03407ab`: ACCEPT. This packet: REVISE on its first form (`6f2e2e5b`), REVISE on its second (`7838f521`: two statements were false or too strong, several changes were missing), ACCEPT WITH MINORS on its third (`b5d1d72c`); the minor points are repaired since. Verdicts and commits are in `artifacts/state.md`.
 
 ## Known limits
 
@@ -88,7 +88,7 @@ Reviews by someone other than the writer: link streams, release sync, field oper
 - A fixed list whose items sit on two devices is refused by JAX itself; float ids in a rule dictionary written by hand raise JAX's own `TypeError`.
 - The extended AdEx/ephaptic design with pharmacological factors is not in this release and stays open.
 - `task-0518-field`: finite-coherence coupling and density conservation need definitions.
-- On the GPU the package does not repeat a run bit for bit, probably because of the order of scatter sums (not isolated); bitwise equality is claimed for the CPU alone. One test (`test_multiscale.py`, two gradient modes of `pkpd_modulation`, in the source distribution alone) allows 1e-6 relative, less than that difference. In 12 separate runs at the candidate it failed 4 times. In 12 repeats of its 40-cell column, 47 of 132 pairs of runs with one mode and 48 of 144 pairs with two modes differ by more than the limit, by up to 2.3e-5 mV in both, so the two modes do not differ more than one mode from itself. At `dddc1491` the shares were alike (40 of 132, 40 of 144) and the largest difference smaller (9.5e-6 mV); why is not known.
+- On the GPU the package does not repeat a run bit for bit, probably because of the order of scatter sums (not isolated); bitwise equality is claimed for the CPU alone. One test (`test_multiscale.py`, two gradient modes of `pkpd_modulation`, in the source distribution alone) allows 1e-6 relative, less than that difference. In 12 separate runs at the candidate it failed 4 times. In 12 repeats of its 40-cell column, 47 of 132 pairs of runs with one mode and 48 of 144 pairs with two modes differ by more than the limit, by up to 2.3e-5 mV in both, so the two modes do not differ more than one mode from itself; one of the 12 separate runs differed by 8.4e-5 mV. At `dddc1491` the shares were alike (40 of 132, 40 of 144) and the largest difference smaller (9.5e-6 mV); why is not known.
 - Python 3.12 and 3.13 are untested; 3.14 passed the local gate alone.
 - macOS is untested.
 - Holds unchanged: `O-ARXIV`, `O-FIG05`, `G-0`, Paper #4, Phase C, `O-0518-DOC0510`.
