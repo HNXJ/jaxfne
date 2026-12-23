@@ -53,3 +53,7 @@ Read before this amendment: n500, n1000, n2000, n10000, A1000, B1000, C1000 anal
 - Clean b2 test: K_I raised with the shared fraction K_I / N_I held at 0.2. Runs E2000 (N 2000, K_I 40, N_I 400, w0 2.5 nS) and F2000 (N 2000, K_I 80, p_IE 0.2, w0 1.25 nS), seed 22, 150 s, last 50 s.
 - Prediction b2' (primary statistic, independent of stationarity): `excess_from_connected_pairs_hz` (F) / (E) = 0.5, accepted range 0.35 to 0.7. Secondary: measured E rate excess ratio 0.5 over the same range, judged only if both runs pass the stationarity check (second minus first half of the window < 0.15 Hz in magnitude and w slope < 0.0005 nS/s).
 - Stationarity check added to every analysis (first against second half of the window, per-cell rate correlation between halves, weight slope, measured rate minus the identity).
+
+## Correction (2026-12-22, after all runs; found by a non-writer review)
+
+Amendment 2 says that E2000 and F2000 share one fraction `K_I / N_I` of 0.2. E2000 has 40 / 400 = 0.10. The condition of prediction b2' was not met, so b2' is untested in the form above. The text above is left as committed.
