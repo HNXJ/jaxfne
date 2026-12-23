@@ -66,4 +66,10 @@ P1 fails if the levels keep their order at `r*`, or if the flat point lies outsi
 to criticality, and a spiking circuit at the working point may be far from it. The range of the ladder is `(1 - lambda_0)/(1 - lambda_d)`, so it is computed from the measured
 gains before the run and the test is made only where it exceeds 1.5.
 
+Two clarifications of 2026-12-22, made before any test of P1; the limits stand. "Ratio of top to bottom" is the timescale of level `d` over that of
+level 0. At `r*` the determinants of all levels are equal, the timescales only nearly so: the exact ratio is 0.99 to 0.88 for ladder ranges 1.5 to 6
+(`timescales/`), which lies inside the limits. The first spiking networks also oscillate at about 70 Hz inside every module, which the two-exponential
+estimator does not describe, so the first test of the direction uses the slow count variance of each level, `F_l ~ 1/det_l^2`, instead of its
+timescale (`regime/README.md`).
+
 Linear theory leaves out: synaptic delays and receptor time constants, adaptation (which adds a slow negative feedback of its own), spiking noise that changes with the rate, and plasticity. Runs are made with plasticity off.
