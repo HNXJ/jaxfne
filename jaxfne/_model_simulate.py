@@ -4714,14 +4714,14 @@ def _run_cached_lax_map(
 def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[str, Any]:
     """Run one compiled AdEx seed batch; member i is keyed PRNGKey(seeds[i]).
 
-    Bit-identical to N serial ``simulate`` runs whose ``poisson_drive["seed"]`` is
-    ``seeds[i]`` (``PRNGKey(seed)`` on both paths, same one-split-per-step stream). The
-    template's own drive seed is replaced per member; ``sim.seed`` must stay 0 (the route
+    Matches N serial ``simulate`` runs whose ``poisson_drive["seed"]`` is ``seeds[i]``:
+    spikes and random draws exactly, ``V_m`` to float32 rounding (at most 2.3e-4 mV seen,
+    just before a spike). The template's own drive seed is replaced per member; ``sim.seed`` must stay 0 (the route
     consumes no Simulation seed, so a non-default value is refused, never ignored).
     Duplicate seeds are allowed and give identical members; without a drive every member
     repeats the serial run. Members run sequentially inside one compiled program
     (``jax.lax.map``, not ``vmap``: batch-dim vectorization changes float32 codegen by
-    ~1 ulp, so sequential mapping preserves bit-identity). Steady-state is one
+    ~1 ulp, and sequential mapping keeps the gap small). Steady-state is one
     dispatch and beats N serial dispatches (3-member probe on this box: 0.002s vs
     1.29s warm serial); the first call pays the one jit compile. continuation is
     not realized here (no chunk cursor, no
@@ -4804,18 +4804,18 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
 def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[str, Any]:
     """Run one compiled LIF seed batch; member i rides serial seed seeds[i].
 
-    Bit-identical to N serial ``simulate`` runs with ``Simulation(seed=seeds[i])``: the
+    Matches N serial ``simulate`` runs with ``Simulation(seed=seeds[i])``: spikes and
+    random draws exactly, ``V_m`` to float32 rounding. The
     Poisson drive is rebuilt per member with ``poisson_chunk_seed(seeds[i] + 7919, 0)``
     and the HDP key is ``PRNGKey(seeds[i])``, exactly as the serial path. The template's
     ``sim.seed`` must stay 0; a template pinning ``poisson_drive["seed"]`` is refused
     (per-member keying needs the seed to ride the seeds argument). Duplicate seeds are
     allowed and give identical members. Members run sequentially inside one compiled
     program (``jax.lax.map``, not ``vmap``: batch-dim vectorization changes float32
-    codegen, so sequential mapping preserves bit-identity). ``local_inhibition``
+    codegen, and sequential mapping keeps the gap small). ``local_inhibition``
     resolutions other than ``whole_step`` are not realized here (event replay stays
     serial), and model HDP diagnostics are untouched: per-member ``H_final``/``w_final``
-    ride this output. continuation is not realized here either: continue through
-    serial ``simulate``.
+    ride this output. Continue through serial ``simulate``: no continuation here.
     """
     from ._construct_lif import lif_edge_arrays, refuse_lif_simulation
     from .emitters_lif import simulate_lif_edge

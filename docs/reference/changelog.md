@@ -23,6 +23,7 @@ the rules those releases were held to and are historical context for readers.
 ### Fixed
 
 - `cross_to_self_power_ratio` gives the ratio of a weak layer or band beside a strong one in float32; about 1e-19 of the strongest field and below it returned NaN.
+- The docstrings of `simulate_adex_seed_batch` and `simulate_lif_seed_batch` promised bit-identical results. They now say what holds: spikes and random draws are exact, and the membrane potential agrees to float32 rounding. On AdEx it differed by up to 2.3e-4 mV in the last steps before a spike (jax 0.11.2, 192 seeds).
 
 ## v0.5.18 (2026-12-22)
 
