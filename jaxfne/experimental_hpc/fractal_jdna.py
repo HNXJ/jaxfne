@@ -13,7 +13,16 @@ rule instance per module). At level ``h >= 1`` a target block of ``b^(h-1)`` mod
 digit distance ``k = 1 .. b-1``, from the sibling block ``k`` digits below it in the same block of
 ``b^h`` modules (one rule instance per ``(target block, k)``). The key of an instance is
 ``mix(rule key, instance number)`` and neither depends on the depth ``d``, so adding a level leaves
-every existing synapse, weight and delay as it was (criterion 7).
+every existing synapse, weight and delay as it was (criterion 7; with regions, those inside a region).
+
+Regions. With ``region_levels = T`` the top ``T`` levels of the tree join ``b^T`` equal regions, and a larger
+``d`` makes every region larger. Modules are numbered consecutively, so all regions but the first then move to
+other cell ids. External drive, current spread and first voltages, and the wiring keys, weights and byte rounding
+of the synapses inside a region, are therefore hashed from a number that depends only on the region and the index
+inside it (``_key_index``), and a region that grows keeps its internal synapses, weights and delays. Synapses
+between regions are not kept: their level, and with it their delay and in-degree, moves up with the size of the
+regions, and their bijection runs over all cells of a region. Join regions at their final size. ``T = 0`` is one
+region, the plain tree.
 
 Properties of this wiring (stated, not hidden). The map is a random bijection on synapse numbers, so the
 wiring is a multigraph: in genome v2 about 11 % of synapses (sampled, 4000 targets per rule) repeat a
@@ -103,6 +112,11 @@ class FractalGenome:
     a_plus: float = 0.002  # plasticity: fraction of w_max per unit trace
     a_minus: float = 0.0021
     tau_trace_ms: float = 20.0
+    region_levels: int = 0  # the top levels of the tree join b**region_levels regions (module docstring)
+
+    @property
+    def n_regions(self) -> int:
+        return self.b**self.region_levels
 
     # ---- JSON ----
     def to_dict(self) -> dict[str, Any]:
@@ -156,6 +170,18 @@ def _mix(xp, x):
 def _mix_int(x: int) -> int:
     with np.errstate(over="ignore"):
         return int(_mix(np, np.asarray([x % _U32], dtype=np.uint32))[0])
+
+
+def _key_index(xp, x, count: int, regions: int):
+    """The number under which item ``x`` of ``count`` (uint32) is hashed, for ``regions`` equal regions.
+
+    It is the index inside the region plus ``2**32 // regions`` for each region before it: distinct for
+    every item, the same whatever the size of the regions, and ``x`` itself in the first region.
+    """
+    if regions == 1:
+        return x
+    per = count // regions
+    return x % per + x // per * _u32(xp, _U32 // regions)
 
 
 def _feistel(xp, e, ikey, p: int, q: int, rounds: int, inverse: bool):
@@ -223,6 +249,7 @@ class Rule:
     wkey: int
     n_inst: int
     total: int  # n_inst * M synapses of this rule in the compiled network
+    regions: int  # equal regions whose instances are keyed apart; 1 for a rule that joins regions
 
     @property
     def k_out(self) -> int:
@@ -275,6 +302,8 @@ class CompiledNet:
 def _check_genome(g: FractalGenome) -> None:
     if g.b < 2 or g.d < 0:
         raise ValueError(f"fractal genome needs b >= 2 and d >= 0; got b={g.b}, d={g.d}")
+    if not 0 <= g.region_levels <= g.d:
+        raise ValueError(f"region_levels must lie in [0, d]; got {g.region_levels} at d={g.d}")
     if not 0.0 < g.rho <= 1.0:
         raise ValueError(f"fractal genome needs 0 < rho <= 1; got {g.rho}")
     if not g.module or any(c.count < 1 for c in g.module):
@@ -368,6 +397,7 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
                     key=_mix_int((g.seed * 0x9E3779B1 + rid * 0x85EBCA6B + 0x51ED27) % _U32),
                     wkey=_mix_int((g.seed * 0xC2B2AE35 + rid * 0x27D4EB2F + 0x165667B1) % _U32),
                     n_inst=n_inst, total=total,
+                    regions=g.n_regions if level <= g.d - g.region_levels else 1,
                 )
             )
     ring_len = max((r.delay for r in rules), default=1)
@@ -381,6 +411,7 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
 # Wiring functions (pure; xp = jax.numpy by default, numpy for the CPU reference)
 # ----------------------------------------------------------------------------------------------
 def _instance_key(xp, rule: Rule, inst):
+    inst = _key_index(xp, inst, rule.n_inst, rule.regions)
     return _mix(xp, _u32(xp, rule.key) ^ _mix(xp, inst + _u32(xp, 0x632BE5AB)))
 
 
@@ -472,7 +503,8 @@ def incoming(rule: Rule, target, xp=jnp):
 
 def initial_weight_units(rule: Rule, syn, xp=jnp):
     """Static weight, or initial plastic weight, of synapses ``syn`` in 2**-frac_bits nS (uint32)."""
-    h = _mix(xp, _u32(xp, syn) ^ _u32(xp, rule.wkey)) % rule.w_span
+    num = _key_index(xp, _u32(xp, syn), rule.total, rule.regions)
+    h = _mix(xp, num ^ _u32(xp, rule.wkey)) % rule.w_span
     w = h + rule.w_lo
     if rule.plastic:
         s = rule.byte_scale
@@ -552,8 +584,8 @@ class SimConfig:
     v_init: str = "rest"  # "rest": V = EL; "spread": V uniform in [EL, VT) by a cell hash (does NOT remove the onset burst, see REGIME.md row 7)
 
 
-def _cell_hash_uniform(n: int, seed: int, salt: int) -> np.ndarray:
-    ids = np.arange(n, dtype=np.uint32)
+def _cell_hash_uniform(n: int, seed: int, salt: int, regions: int = 1) -> np.ndarray:
+    ids = _key_index(np, np.arange(n, dtype=np.uint32), n, regions)
     with np.errstate(over="ignore"):
         h = _mix(np, ids ^ _mix(np, np.asarray([(seed * 0x9E3779B1 + salt) % _U32], np.uint32)))
     return h.astype(np.float64) * 2.0**-32
@@ -653,7 +685,7 @@ class FractalSim:
         self._base_labels = base.labels
         i_t = np.array([c.i_ext_pA for c in genome.module])
         i_j = np.array([c.i_jitter for c in genome.module])
-        u = _cell_hash_uniform(self.N, genome.seed, 0x1EA7)
+        u = _cell_hash_uniform(self.N, genome.seed, 0x1EA7, genome.n_regions)
         self.i_ext = i_t[tidx] * (1.0 + i_j[tidx] * (2.0 * u - 1.0))
         # external events: 4 hashed Bernoulli trials per cell and step (binomial), receptor 0
         rate = np.array([c.ext_rate_hz for c in genome.module])
@@ -708,7 +740,8 @@ class FractalSim:
         if self.cfg.v_init == "spread":
             el = np.asarray(self._param_cols["EL_mV"], np.float64)
             vt = np.asarray(self._param_cols["VT_mV"], np.float64)
-            V0 = jnp.asarray(el + (vt - el) * _cell_hash_uniform(self.N, self.genome.seed, 0x5EED), self.dtype)
+            u = _cell_hash_uniform(self.N, self.genome.seed, 0x5EED, self.genome.n_regions)
+            V0 = jnp.asarray(el + (vt - el) * u, self.dtype)
         elif self.cfg.v_init == "rest":
             V0 = jnp.array(params.EL_mV, self.dtype, copy=True)  # not the buffer of params (donation)
         else:
@@ -775,7 +808,7 @@ class FractalSim:
         ring = jax.lax.dynamic_update_slice(st["ring"], jnp.zeros((NR,), jnp.int32), (base,))
         arr2 = arr.reshape(N, R)
         if self._has_ext:
-            cell = jnp.arange(N, dtype=jnp.uint32)
+            cell = _key_index(jnp, jnp.arange(N, dtype=jnp.uint32), N, g_.n_regions)
             cnt = _drive_counts(jnp, cell, t, g_.seed, st["ext_thr"])
             arr2 = arr2.at[:, 0].add(cnt * st["ext_w"])
         gcond = st["g"] * decay[None, :] + (arr2.astype(dt) * scale)
@@ -902,5 +935,6 @@ class FractalSim:
             new = jnp.clip(cur + (a * wmax) * trace, 0.0, wmax).astype(cur.dtype)
         else:
             delta = (a * 255.0) * trace.astype(jnp.float32)
-            new = _byte_step(cur, delta, syn, t, direction, r.wkey).astype(jnp.uint8)
+            num = _key_index(jnp, syn, r.total, r.regions)
+            new = _byte_step(cur, delta, num, t, direction, r.wkey).astype(jnp.uint8)
         return Wr.at[idx].set(new.reshape(-1), mode="drop")

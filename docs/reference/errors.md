@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3047 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3048 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1987,6 +1987,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `fractal genome needs b >= 2 and d >= 0; got b={...}, d={...}` |
+| `ValueError` | `region_levels must lie in [0, d]; got {...} at d={...}` |
 | `ValueError` | `fractal genome needs 0 < rho <= 1; got {...}` |
 | `ValueError` | `fractal genome needs a module with at least one cell of every type` |
 | `ValueError` | `cell type names must be unique; got {...}` |

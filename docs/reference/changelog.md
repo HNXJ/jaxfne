@@ -13,6 +13,7 @@ the rules those releases were held to and are historical context for readers.
 
 - Reference page `reference/api/readout/field_spectral.md` for the functions of `jaxfne.analysis.field_spectral` and `jaxfne.fields.ephaptic`; `cross_to_self_power_ratio` is exported from `jaxfne.analysis`.
 - `jaxfne.experimental_hpc.fractal_jdna` (experimental, imported by its full path): a genome of a few numbers that compiles to a tree of modules of AdEx cells. The wiring is computed from a key when it is needed, a plastic weight takes one byte, plasticity is pair-based, and the genome text keeps its length as the network grows.
+- `FractalGenome.region_levels` (same module, default 0): the top levels of the tree join equal regions, and a region that grows keeps its internal synapses, weights and delays. Synapses between regions change when regions grow.
 
 ### Fixed
 
