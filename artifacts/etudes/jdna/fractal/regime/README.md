@@ -1,6 +1,6 @@
 # Which way does activity grow along the tree? (question Q1 of SPEC.md)
 
-Status: criteria fixed 2026-12-22, before any run on seeds 2 to 6 and before any look at the count variance of design B.
+Status: criteria fixed 2026-12-22, before any run on seeds 2 to 6 and before any look at the count variance of design B. Scored once, the same day: R1, R3 and R4 pass in both designs, **R2 fails in both** (see Result).
 
 ## Question and estimand
 
@@ -51,6 +51,36 @@ used once. A run with an undelivered spike or a mean rate more than 15 % from it
 R1 and R3 in both designs support "the ratio decides the direction". R2 and R4 in both support "single cells and the genome predict the
 size". Design B decides whether the theory generalizes; design A alone does not.
 
+## Result
+
+Seed means of `F_l`, level 0 first (`data/heldout_A.json`, `data/heldout_B.json`); the ratio is measured over predicted, `*` marks a determinant below 3.
+
+| network | A: `F_l` | A: ratio | B: `F_l` | B: ratio |
+|---|---|---|---|---|
+| 0.5 `r*` | 1.6 4.0 8.6 19 40 96 | .79 .89 .99 1.25 1.70* 2.57* | 1.5 3.0 5.1 12 | .86 .97 .99 1.30* |
+| `r*` | 2.9 2.8 2.7 2.6 2.8 3.0 | .86 .80 .74 .70 .74 .80 | 2.1 2.0 2.0 2.2 | .87 .80 .77 .82 |
+| 2 `r*` | 23 1.9 .94 .62 .50 .52 | 1.34 .84 .76 .66 .61 .70 | 4.1 1.1 .55 .40 | .96 .76 .66 .69 |
+| 0.5 `r*`, shuffled | 2.8 2.8 2.7 2.8 2.7 66 | .85 .86 .84 .85 .82 1.81* | 2.0 1.9 1.9 17 | .91 .89 .90 1.61* |
+
+| criterion | design A | design B |
+|---|---|---|
+| R1: top over bottom at 0.5 `r*`; bottom over top at 2 `r*`; mean top over bottom at `r*` | 35 to 75; 36 to 50; 1.06: pass | 5.7 to 11.7; 6.3 to 15.4; 1.04: pass |
+| R2: largest factor (limit 1.5); median (limit 1.25) | 1.65; 1.249: **fail** | 1.51; 1.15: **fail** |
+| R3: spread of the lower levels, shuffled | 1.05: pass | 1.02: pass |
+| R4: error of the theory; equal levels; `F = 1` (root mean square of ln) | 0.35; 1.13; 1.94: pass | 0.24; 0.75; 1.25: pass |
+
+The ratio of long-range drives decides which scale fluctuates most, and spreading the same connections over all modules removes the ladder. The size is not
+predicted to the accuracy asked for: levels 3 and 4 of design A and level 2 of design B at 2 `r*` miss the limit, all with less variance than predicted.
+All rates stayed within 15 % of their targets and no spike was lost (a run stops at the first one).
+
+Six runs were cut off by time limits of the queue (seed 4: A `r*`, B 0.5 `r*`; seed 5: A `r*`, B `r*`; seed 6: A `r*`, A 2 `r*`). They left no data, only
+the mean rates printed on the way, and were started again with the same seed and command.
+
+**After the scoring (exploratory).** With the slopes in the network, measured for the second question, the well-conditioned levels (determinant at least 3)
+all miss by nearly the same factor: 0.76 in design A (14 levels, standard deviation of ln 0.08; its shuffled network has no measured slopes) and 0.80 in
+design B (14 levels, 0.05). So the slopes seem to account for the dependence on the level, and the source of the fluctuations, `f0` of unconnected
+cells, would be about 20 to 25 % too large in both. This was read off the scored runs; it needs new seeds, and a measurement of `f0` under the input of the network.
+
 ## What the pilots showed (seed 1, not evidence)
 
 - Design A after trimming, 20 s: 0.5 `r*` 1.7, 4.1, 9.5, 23, 37, 114 against 2.1, 4.7, 9.7, 18, 29, 50 predicted; `r*` 3.1, 2.9, 3.4, 1.6, 3.7, 3.3
@@ -79,7 +109,25 @@ Nothing is fitted to a level response.
 | A, 2 `r*` | 1.13, 1.13 | .243 .062 .043 .037 .033 .033 | .248 .063 .043 .037 .033 .031 | .160 .056 .040 .035 .032 .030 |
 | B, 0.5 `r*` | 1.17, 1.13 | .068 .096 .134 .222 | .067 .095 .136 .224 | .057 .077 .103 .146 |
 
-The correction was found after the misses were seen, so these two runs are no evidence for it. Why the slopes differ is not known.
+The correction was found after the misses were seen, so these two runs are no evidence for it.
+
+**Why the slopes differ.** `replay_cells.py` gives unconnected cells the conductances recorded in the network (seed 1, A at 2 `r*` and B at 0.5 `r*`).
+Slope as relative rate change per relative change of the total excitation:
+
+| input of the unconnected cell | A, E | A, inhibitory | B, E | B, inhibitory |
+|---|---|---|---|---|
+| Poisson, as in `slopes.py` | 13.7 | 11.2 | 13.6 | 10.6 |
+| recorded module means, private part white with the recorded variance | 14.4 | 11.6 | 15.0 | 11.7 |
+| recorded module means, private part with the recorded spectrum | 15.3 | 12.7 | 16.4 | 12.2 |
+| all recorded | 16.7 ± .1 | 14.2 ± .2 | 17.4 ± .1 | 13.8 ± .2 |
+| in the network | 16.6 ± .1 | 12.9 ± .1 | 17.2 ± .1 | 12.5 ± .1 |
+
+For E cells the recorded input accounts for the slope: common fluctuations, spectrum and what remains of the timing each add a part. For inhibitory cells the
+replay is 10 % too steep. Expected cause: self-connections (1.4 to 1.5 per inhibitory cell), whose inhibition follows the cell in the network and stays fixed in a
+replay. `self_connections.py` sorts the cells by them. The replayed slope does rise with self-inhibition (12.2, 13.2, 15.4 in A; 11.9, 12.8, 14.8 in B), the slope in the
+network hardly changes (13.3, 12.9, 12.8; 12.7, 12.8, 12.4), but the prediction written down before, agreement within 2 standard errors for cells without
+self-connections, fails: the replay of these cells is too shallow, by 4 standard errors in each design. A replay is therefore no clean measurement for inhibitory cells, and
+their slope stays unexplained.
 
 **Runs.** Seeds 7, 8, 9 (wiring, drive and patterns); design A at `r*` and 2 `r*`, design B at 0.5, 1 and 2 `r*` and shuffled: 18 runs, each used once.
 `k_E` and `k_I` of each genome come from seed 1 and are fixed before the runs. An E rate above three times its target stops a run; a stopped
@@ -105,7 +153,8 @@ stimulus, one driven module at +1 %, was dropped: one module excites all levels 
 `transfer.py` rates of unconnected cells; `design.py` genomes from them; `trim.py` drive correction; `slopes.py` precise slopes and `f0`;
 `network_run.py` one run; `ladder.py` measured and predicted `F_l` and `chi_l` (`test_ladder.py`); `evaluate.py` the criteria R1 to R4;
 `level_response.py`, `insitu_slope.py`, `evaluate_response.py` the stimulated runs, the slopes in the network and the criteria S1 to S6;
+`replay_cells.py`, `self_connections.py` why the slopes differ;
 `meanfield.py`, `modes_delay.py` fixed points and modes. `genomes/A`, `genomes/B`: the eight genomes as run (drives trimmed); `data/`: the transfer table, the
-designs (before the trim) and the single-cell slopes.
+designs (before the trim), the single-cell slopes, the slopes in the network, the scores and the replays.
 
 This is a statement about a circuit model with these cells and this wiring, not about a brain.
