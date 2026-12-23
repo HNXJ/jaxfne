@@ -59,6 +59,8 @@ def test_guide_code_runs_and_gives_the_stated_numbers(guide):
             assert float(scope[name][299]) == pytest.approx(value, rel=1e-3)
             assert float(scope[name][-1]) < float(scope[name][299]), "washout must lower it"
         assert float(abs(scope["control"].V_m - scope["drug"].V_m).max()) > 1e-2
+        assert scope["g_final"][scope["is_gaba"]].mean() == pytest.approx(6.0, rel=0.02)
+        assert scope["g_final"][~scope["is_gaba"]].mean() == pytest.approx(1.0, rel=1e-6)
     else:
         assert float(scope["rate"][-1]) == pytest.approx(20 - 10 * 4 / 3, rel=1e-3)
         assert 9.0 < float(scope["rate"][50]) < 10.0

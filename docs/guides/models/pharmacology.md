@@ -65,9 +65,7 @@ rounding. In float32 it overflows to NaN at extreme steps (seen at `dt_s=1e6`). 
 
 The rule `pkpd_modulation` runs the same three steps inside a simulation. It scales the inhibitory
 synapses (those of negative weight) by default; `target_edge_mask` picks other synapses, and
-`gain_bias` with `target_neuron_mask` shifts the drive of chosen neurons. The `adex` and `adex2comp`
-families store every weight as a positive conductance, so the rule scales nothing there until you pass
-`target_edge_mask`.
+`gain_bias` with `target_neuron_mask` shifts the drive of chosen neurons.
 
 ```python
 import jaxfne as jtfne
@@ -94,9 +92,42 @@ print(float(abs(control.V_m - drug.V_m).max()))  # above 0: the drug changes the
 Compare against the run with `infusion_rate=0.0` and the same seed. The rates here are fast so
 that the effect appears within 100 ms.
 
-**Limit.** The rule keeps the scale factor at or above `min_w_scale` (default `1e-4`) and each weight
-magnitude in `[1e-4, 50]`, so a full block and a change of sign are outside its range. See
+**Limits.** The rule keeps the scale factor at or above `min_w_scale` (default `1e-4`), so a full block
+and a change of sign are outside its range. Once the rule is on, the magnitude of every synapse is clipped to
+`[1e-4, 50]`, at any dose and for synapses outside the target too: a weight of 0 becomes `1e-4` and one of 80
+becomes 50. Keep the weights inside that range, because the control run is clipped in the same way. See
 [the lower-bound constraint](../state/hdp.md#pkpd_modulation-lower-bound-constraint).
+
+### On AdEx cells
+
+`construct` refuses `enable_hdp` for the `adex` and `adex2comp` families. Pass the rule at run time, in the
+`RuntimeConfig` of the simulation. These families store every weight as a positive conductance, so the default
+target is empty and `target_edge_mask` has to name the synapses:
+
+```python
+import numpy as np
+
+adex = jtfne.construct(
+    jtfne.Configuration()
+    .network(name="pair", n=20, cell_types={"E": 0.8, "PV": 0.2})
+    .emitter(family="adex", adex_decay="exp", adex_step_order="default")
+    .mechanisms(name="ampa", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+    .mechanisms(name="gaba", kind="receptor", params={"tau_ms": 5.0, "reversal_mV": -80.0})
+    .connections(name="e_pv", source={"cell_type": "E"}, target={"cell_type": "PV"},
+                 probability=0.5, weight=1.0, mechanism="ampa", delay_ms=1.0, sampling="bernoulli")
+    .connections(name="pv_e", source={"cell_type": "PV"}, target={"cell_type": "E"},
+                 probability=0.5, weight=2.0, mechanism="gaba", delay_ms=1.0, sampling="bernoulli")
+    .connectivity(edge_seed=1)
+)
+is_gaba = np.asarray(adex.static["adex"]["receptor"]) == 1  # second mechanism declared
+rule = {"infusion_rate": 50.0, "ec50": 0.01, "gain_w": 2.0, "k_e0_per_s": 50.0,
+        "target_edge_mask": is_gaba}
+runtime = jtfne.RuntimeConfig(
+    enable_hdp=True, hdp_params={"hdp_rule": "pkpd_modulation", "hdp_rule_params": rule})
+adex.simulate(jtfne.Simulation(duration_ms=100.0, dt_ms=0.1, runtime=runtime))
+g_final = np.asarray(adex.last_hdp_diagnostics()["w_final"])
+print(g_final[is_gaba].mean(), g_final[~is_gaba].mean())  # GABA rises from 2 to near 6 nS; AMPA stays 1
+```
 
 ## Fit a dose
 

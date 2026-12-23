@@ -188,7 +188,7 @@ test. "No FMA" is jax 0.12.1 with `--xla_cpu_max_isa=AVX`. Spikes, `ref` and `g`
 | HH `V_mV` peak, float64 (mV) | 4.4e-12 | 4.8e-11 | 2.5e-11 | not run | 1.8e-5 (weight x 1.000001) | 4.8e-10 | yes |
 
 Defect columns give the smallest deviation over 12 seeds (AdEx), 32 seeds (MCC) or 3 rows (HH). The float64 HH
-defect is the largest gap of each row, 1.8e-5 to 3.0e-5 mV; `test_batch_multi_path_matches_serial_float64` checks it
+defect is the largest gap of each row, 1.8e-5 to 3.0e-5 mV on all three versions (`hh_x64_defect.log`); `test_batch_multi_path_matches_serial_float64` checks it
 against the bound. All runs used one CPU; no bound was measured on another machine.
 
 Reading:
@@ -213,5 +213,5 @@ float32 asserts spikes and the 0.1 mV peak, and the float64 test `test_batch_mul
 
 Not covered: the six tests against stored values and the position digest, which hold on the recording CPU target only.
 
-Scripts and raw numbers: `/mnt/e/archive/jax012_route_differences_2026-12-23/` on vlix (the scripts
+Measured on `bdbec1f4` (the float64 defect on `55c89f8b`). Scripts and raw numbers: `/mnt/e/archive/jax012_route_differences_2026-12-23/` on vlix (the scripts
 name their clone and output folders as absolute paths).

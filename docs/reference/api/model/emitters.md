@@ -329,7 +329,7 @@ until a future calibration bridge.
 | `pre` | `jax.Array` | Presynaptic neuron index per edge, shape `(n_edges,)` |
 | `post` | `jax.Array` | Postsynaptic neuron index per edge, shape `(n_edges,)` |
 | `weight` | `jax.Array` | Signed internal weight per edge |
-| `receptor_index` | `jax.Array` | Integer receptor channel per edge (`0`=excitatory, `1`=inhibitory in the recurrent kernels) |
+| `receptor_index` | `jax.Array` | Position of the edge's mechanism in the declared receptor table. HDP takes excitation and inhibition from the sign of `weight`; the index decides only for a weight of zero (`0`=excitatory) |
 | `tau_ms` | `jax.Array` | Per-edge synaptic decay time constant (ms) |
 | `source_calibration_status` | `str` | Default `"uncalibrated_izhikevich_native_current"` |
 

@@ -33,11 +33,11 @@ parameters, which makes it available to a gradient.
 | `ec50`, `hill_n` | 1, 1 | occupancy curve |
 | `gain_w`, `target_edge_mask` | 0, synapses of negative weight | synaptic scaling and its targets |
 | `gain_bias`, `target_neuron_mask` | 0, all neurons | drive shift and its targets |
-| `min_w_scale` | `1e-4` | lower bound of the synaptic scale. The weight magnitude itself is also kept in `[1e-4, 50]` |
+| `min_w_scale` | `1e-4` | lower bound of the synaptic scale. The magnitude of every synapse is also clipped to `[1e-4, 50]` whenever the rule is on |
 | `grad_mode`, `c_eps` | `"exact"`, 0 | as in `hill_occupancy` |
 
-The `adex` and `adex2comp` routes store weights as positive conductances, so the default target is empty
-there: pass `target_edge_mask`.
+The `adex` and `adex2comp` families take the rule at run time through `RuntimeConfig` and need a
+`target_edge_mask`: see [On AdEx cells](../../../guides/models/pharmacology.md#on-adex-cells).
 
 ## Coupled systems
 

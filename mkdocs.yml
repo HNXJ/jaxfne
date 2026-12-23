@@ -118,14 +118,14 @@ nav:
 
   - Guides:
       - Overview: guides/index.md
-      - Circuits:
+      - Circuits and neuron models:
           - Configuration grammar: guides/grammar/configuration_grammar.md
           - PseudoGenome (JDNA): guides/grammar/jdna.md
           - Model inspection: guides/grammar/model_inspection.md
-      - Neuron models:
           - Choose a neuron model: guides/models/neuron_models.md
+      - Pharmacology and multiple scales:
+          - Drug effects: guides/models/pharmacology.md
           - Couple models across scales: guides/models/coupled_systems.md
-      - Pharmacology (drug effects): guides/models/pharmacology.md
       - State and plasticity:
           - H-state, HDP and ephaptic coupling: guides/state/hdp.md
           - Homeostasis: guides/state/homeostasis.md
