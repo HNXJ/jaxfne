@@ -14,11 +14,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import RectBivariateSpline
 from scipy.optimize import brentq
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
 TAU_S = 5e-3
 N_E, N_I = 800, 200

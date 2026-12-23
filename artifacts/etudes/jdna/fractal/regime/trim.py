@@ -10,11 +10,16 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from jaxfne.experimental_hpc.fractal_jdna import FractalGenome
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from jaxfne.experimental_hpc.fractal_jdna import FractalGenome  # noqa: E402
+
+assert "site-packages" not in sys.modules["jaxfne"].__file__, ("P-025: jaxfne resolved outside the repo", sys.modules["jaxfne"].__file__)
 
 TAU_S = 5e-3
 

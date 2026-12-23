@@ -15,12 +15,15 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
 
-from sources import SPREAD
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from sources import SPREAD  # noqa: E402
 
 
 def private_fano(parts):

@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
-from design import TAU_S, Phi
-from scipy.optimize import brentq
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from design import TAU_S, Phi  # noqa: E402
+from scipy.optimize import brentq  # noqa: E402
 
 
 def fixed_points(design: dict, table: dict, row: dict, trim=(0.0, 0.0), n: int = 400):

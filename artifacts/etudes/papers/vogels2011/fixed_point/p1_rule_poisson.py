@@ -23,6 +23,8 @@ jax.config.update("jax_enable_x64", True)
 from jaxfne.hdp_rule import HDPRuleContext, get_hdp_rule  # noqa: E402
 from jaxfne.istdp_vogels2011 import ISTDP_RULE_NAME  # noqa: E402
 
+assert "site-packages" not in sys.modules["jaxfne"].__file__, ("P-025: jaxfne resolved outside the repo", sys.modules["jaxfne"].__file__)
+
 DT_MS = 0.1
 R_PRE_HZ = 10.0
 R_POST_HZ = (1.0, 2.0, 3.0, 4.0, 6.0)

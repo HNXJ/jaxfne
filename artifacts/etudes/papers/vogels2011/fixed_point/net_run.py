@@ -34,6 +34,8 @@ from jaxfne._construct_adex import adex_kernel_args  # noqa: E402
 from jaxfne.emitters_adex import simulate_adex_hdp_registered  # noqa: E402
 from jaxfne.istdp_vogels2011 import ISTDP_RULE_NAME, istdp_plasticity_mask  # noqa: E402
 
+assert "site-packages" not in sys.modules["jaxfne"].__file__, ("P-025: jaxfne resolved outside the repo", sys.modules["jaxfne"].__file__)
+
 LIF = dict(EL_mV=-60.0, VT_mV=-50.0, Vreset_mV=-60.0, Delta_mV=0.0, a_nS=0.0, b_pA=0.0)
 
 

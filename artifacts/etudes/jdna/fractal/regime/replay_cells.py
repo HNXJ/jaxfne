@@ -18,9 +18,12 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
 DT, TAU, STEP, CHUNK = 0.1, 5.0, 0.01, 2000  # ms, ms, relative change of the total excitation, steps
 CONDITIONS = ("poisson", "white", "modulated", "spectrum", "own")

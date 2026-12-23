@@ -6,13 +6,18 @@ import argparse
 import dataclasses
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import jax
 import numpy as np
 
-from jaxfne.experimental_hpc import fractal_jdna as fj
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from jaxfne.experimental_hpc import fractal_jdna as fj  # noqa: E402
+
+assert "site-packages" not in sys.modules["jaxfne"].__file__, ("P-025: jaxfne resolved outside the repo", sys.modules["jaxfne"].__file__)
 
 
 def main() -> None:

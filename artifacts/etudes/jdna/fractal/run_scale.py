@@ -24,7 +24,11 @@ import numpy as np
 import jax
 import jax.numpy as jnp
 
-from jaxfne.experimental_hpc import fractal_jdna as fj
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+
+from jaxfne.experimental_hpc import fractal_jdna as fj  # noqa: E402
+
+assert "site-packages" not in sys.modules["jaxfne"].__file__, ("P-025: jaxfne resolved outside the repo", sys.modules["jaxfne"].__file__)
 
 
 def _git_sha() -> str:

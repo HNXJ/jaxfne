@@ -1,17 +1,20 @@
 """Checks of ladder.py on counts and couplings whose answer is known."""
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-import evaluate
-import evaluate_response
-import insitu_slope
-import ladder
-import level_response
-import private_noise
-import sources
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+import evaluate  # noqa: E402
+import evaluate_response  # noqa: E402
+import insitu_slope  # noqa: E402
+import ladder  # noqa: E402
+import level_response  # noqa: E402
+import private_noise  # noqa: E402
+import sources  # noqa: E402
 
 DESIGN = {"args": {"b": 3, "d": 2, "a0": 0.1, "al": 0.9, "rho": 0.6, "re": 4.0, "ri": 8.0, "gi_e": 9.0, "gi_i": 9.0},
           "r_star": 1.8, "Ge_E": 7.0, "Ge_I": 7.5, "slopes_E": [14.0, -9.0], "slopes_I": [12.0, -7.0]}

@@ -87,6 +87,15 @@ EXEMPT_FOLDERS = {
                                  "split when the lane closes",
     "etudes/papers/vogels2011": "open replication lane (signed P3 v4 scored driver and scorer); "
                                 "split when the lane closes",
+    "etudes/papers/vogels2011/fixed_point": "open lane: one series of network runs (run and analysis receipt per "
+                                            "network) beside the scripts that read it by relative path",
+    "etudes/papers/potjans2014/pilots": "open lane: two predictions, their results and the pilot scripts side by "
+                                        "side; split when the lane closes",
+    "etudes/jdna/fractal": "open lane: SPEC.md, REGIME.md and EI_MODES.md cite the genomes, scripts and receipts "
+                           "beside them; split when the lane closes",
+    "etudes/jdna/fractal/receipts": "one numbered receipt series (00-17), cited by number in SPEC.md",
+    "etudes/jdna/fractal/regime": "one study: its scripts import each other as siblings",
+    "etudes/jdna/fractal/regime/data": "one data series of that study, read by name in its evaluation and tests",
     "etudes/bundles/hdp_balance": "preregistered stage record: README declares each confirmatory "
                                   "output path; docs/_static/atlas_registry.json copies the figures",
     "etudes/bundles/multiscale_observation": "one generated bundle: "

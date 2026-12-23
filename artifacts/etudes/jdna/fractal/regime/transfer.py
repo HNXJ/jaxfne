@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -17,7 +18,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters_adex import adex_step, make_adex_params
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from jaxfne.emitters_adex import adex_step, make_adex_params  # noqa: E402
+
+assert "site-packages" not in sys.modules["jaxfne"].__file__, ("P-025: jaxfne resolved outside the repo", sys.modules["jaxfne"].__file__)
 
 TAU, DT, REV_E, REV_I, JITTER = 5.0, 0.1, 0.0, -80.0, 0.5
 
