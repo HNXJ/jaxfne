@@ -244,3 +244,10 @@ def test_bad_arguments_are_refused_by_name_also_inside_jit():
         np.asarray(cross_to_self_power_ratio(phi, ok_l > 0, ok_b > 0)["M"]),
         np.asarray(cross_to_self_power_ratio(phi, ok_l, ok_b)["M"]),
     )
+
+
+def test_cross_to_self_power_ratio_is_exported_from_analysis():
+    import jaxfne.analysis as analysis
+
+    assert analysis.cross_to_self_power_ratio is cross_to_self_power_ratio
+    assert "cross_to_self_power_ratio" in analysis.__all__

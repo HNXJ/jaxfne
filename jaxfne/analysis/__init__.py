@@ -80,6 +80,7 @@ from .spectral import (
 )
 from .field_spectral import (
     classify_pair_cancellation,
+    cross_to_self_power_ratio,
     decompose_extracellular_power_4comp,
     decompose_population_pair_cross_spectra,
     endogenous_cross_covariance_metrics,
@@ -120,6 +121,7 @@ __all__ = [
     "ref42_phase_delay",
     "pairwise_phase_consistency",
     "classify_pair_cancellation",
+    "cross_to_self_power_ratio",
     "decompose_extracellular_power_4comp",
     "decompose_population_pair_cross_spectra",
     "endogenous_cross_covariance_metrics",
