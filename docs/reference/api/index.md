@@ -59,6 +59,8 @@ Configuration builders, `RuntimeConfiguration`, `construct`, `simulate`,
 | Configuration & simulation | [Core](core/core.md) |
 | Runtime & `enable_x64` | [Runtime](core/runtime.md) |
 | Validation helpers | [Validation](core/validation.md) |
+| Solver backends | [Solvers](core/solvers.md) |
+| Several devices | [Sharding](core/sharding.md) |
 
 Representative symbols: `Configuration`, `RuntimeConfiguration`, `Model`,
 `Signals`, `construct`, `simulate`, `Paradigm`, `RunReceipt`, `validate_model`,
@@ -73,6 +75,9 @@ loaders, and bridges into `Configuration`.
 |----------|------|
 | Tensor circuit model | [NeuronalTensor](model/neuronal_tensor.md) |
 | Emitter kernels & specs | [Emitters](model/emitters.md) |
+| Drug effects, coupled systems, custom channels | [Pharmacology and multiscale](model/multiscale.md) |
+| Spike-timing plasticity | [Plasticity](model/plasticity.md) |
+| Jaxley models | [Bridges](model/bridges.md) |
 | PseudoGenome (JDNA) | [JDNA](model/jdna.md) |
 | Controlled tensor augmentation | [Augment](core/augment.md) |
 

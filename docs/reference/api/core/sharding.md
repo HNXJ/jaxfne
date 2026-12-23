@@ -20,7 +20,7 @@ functions are stubs; they set up the mesh/`PartitionSpec` topology but do not
 yet drive any real multi-device dispatch in the canonical AGSDR optimization
 loop (`jaxfne.optim.core._run_agsdr_optimization_loop`). Do not assume calling these already parallelizes an
 AGSDR sweep across devices; the canonical AGSDR engine remains
-single-device as of 0.4.17.
+single-device.
 
 ---
 

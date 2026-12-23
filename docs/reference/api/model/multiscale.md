@@ -1,0 +1,73 @@
+# Pharmacology and multiscale API
+
+```python
+import jaxfne.multiscale as jms
+```
+
+Four groups of building blocks in pure JAX. Guides: [Drug effects](../../../guides/models/pharmacology.md)
+and [Couple models across scales](../../../guides/models/coupled_systems.md).
+
+## Drug concentration and effect
+
+| Name | Purpose |
+|---|---|
+| `CompartmentPKParams(rate_matrix_per_s, input_scale, k_e0_per_s, volumes_L)` | Linear compartments plus an effect site. The matrix is `(K, K)` in 1/s, with the central compartment at index 0; `volumes_L` is `(K,)` |
+| `validate_pk_params(params)` | Raises `ValueError` for a wrong shape, a non-finite value, a negative rate `k_e0_per_s` or a volume that is zero or below |
+| `step_compartment_pk(state, infusion_rate, dt_s, params, *, integrator="rk4")` | Advances the `(K + 1,)` state and returns `(next_state, c_effect)`. `integrator` is `"rk4"` or `"exp"` (matrix exponential) |
+| `hill_occupancy(c_e, ec50, hill_n=1.0, e_max=1.0, *, grad_mode="exact", c_eps=0.0)` | Receptor occupancy. `grad_mode` is `"exact"`, `"regularized"` (needs `c_eps > 0`) or `"surrogate_zero"` |
+| `allosteric_modulation(base_value, occupancy, gain, *, mode="multiplicative")` | `base * (1 + gain * occupancy)`, or `base + gain * occupancy` with `mode="additive"` |
+| `make_pkpd_node(name, pk_params, pd_targets, dt_ms)` | Wraps the three steps as a node. Outputs: `c_effect`, and per target its value and `<target>_occ`. Input: `infusion` |
+
+Each entry of `pd_targets` holds `base`, `ec50` (or `ec50_key`), `gain` (or `gain_key`), and optional
+`hill_n`, `e_max`, `mode`, `grad_mode`, `c_eps` and `unit`. A `*_key` reads the value from the node's
+parameters, which makes it available to a gradient.
+
+### Rule `pkpd_modulation`
+
+`import jaxfne.hdp_rules_pkpd` registers it. It runs up to three compartments inside a network simulation.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `rate_matrix_per_s`, `volumes_L` | elimination 0.5 1/s, 1 L | the `(3, 3)` rate matrix and three volumes |
+| `input_scale`, `infusion_rate`, `k_e0_per_s` | 1, 0, 0.5 | input and effect-site rate |
+| `ec50`, `hill_n` | 1, 1 | occupancy curve |
+| `gain_w`, `target_edge_mask` | 0, inhibitory synapses | synaptic scaling and its targets |
+| `gain_bias`, `target_neuron_mask` | 0, all neurons | drive shift and its targets |
+| `min_w_scale` | `1e-4` | lower bound of the synaptic scale |
+| `grad_mode`, `c_eps` | `"exact"`, 0 | as in `hill_occupancy` |
+
+## Coupled systems
+
+| Name | Purpose |
+|---|---|
+| `SubsystemNode(name, step_fn, dt_ms, init_state, output_units={}, input_units={}, output_reducers={})` | A model with its own time step. `step_fn(state, inputs, dt_ms, params)` returns `(state, outputs)` |
+| `CouplingEdge(src, dst, src_key, dst_key, transform_fn, delay_steps=0, units_src="", units_dst="")` | One directed connection. `transform_fn(value, params)` maps the output to the input |
+| `simulate_coupled_system(nodes, edges, params, external_inputs, n_macro_steps, dt_macro_ms, *, strict_units=True, coupling_order=1)` | Runs all nodes and returns `(final_states, history)` |
+| `hdp_rule_to_subsystem_node(name, rule_name, *, dt_ms, ...)` | Lifts a registered state rule into a node |
+
+## Cells from ion channels
+
+| Name | Purpose |
+|---|---|
+| `ChannelSpec(name, n_gates, e_rev_mV, init_gates, step_gates, conductance)` | One channel: its gates, reversal potential and conductance (mS/cm²) |
+| `build_conductance_cell_step(channels, *, ..., integrator="semi_implicit")` | Returns `(init_fn, step_fn)` of a one-compartment cell, or of a two-compartment cell when `g_axial_mS_cm2 > 0`. `integrator="exponential_midpoint"` is second order |
+| `step_kinetic_synapse(s, v_pre_mV, dt_ms, alpha_per_ms, beta_per_ms, v_half_mV=0.0, slope_mV=5.0)` | One step of a kinetic synapse, bounded in [0, 1] |
+| `CustomPopulationSpec(name, init_fn, step_fn, output_units={}, input_units={})` | Declares a population model of your own |
+
+`spike_mode` is `"hard"`, `"ste"` or `"smooth"`; the last two give a gradient through a spike.
+
+## Fields of coupled models
+
+| Name | Purpose |
+|---|---|
+| `conserved_dipole_sources(i_axial_nA, z_soma_m, z_dend_m)` | Soma and dendrite currents that sum to zero, and their dipole (A·m) |
+| `laminar_csd_from_dipole(i_axial_nA, dz_bin_m, n_bins, idx_soma, idx_dend, sigma_S_m=0.3, *, column_area_m2=None)` | Current source density and potential on a depth grid. SI units need `column_area_m2`; the default stays an unscaled proxy |
+| `population_dipole_from_psp(psp_mV, dipole_moment_scale_Am_per_mV, orientation_vec)` | A dipole proxy from a neural-mass potential |
+| `combine_multiscale_eeg(dipoles_Am, positions_m, orientations, sensor_positions_m, source_classes, *, sigma_S_m=0.33, average_reference=True)` | EEG of physical and proxy dipoles, with a subtotal for each class |
+| `onesided_psd_and_bandpower(signal, dt_s, f_lo_hz, f_hi_hz)` | Spectrum whose bins sum to the variance, and the power in a band |
+
+## See also
+
+- [Emitters API](emitters.md)
+- [Field spectral and ephaptic](../readout/field_spectral.md)
+- [Ephaptic lateral voltage coupling](../../../guides/state/hdp.md#ephaptic-lateral-voltage-coupling-ephaptic_field)

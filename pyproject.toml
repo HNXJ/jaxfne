@@ -251,6 +251,7 @@ exclude = [
   "artifacts/legacy",
   "artifacts/tutorials",
   "artifacts/programme/receipts",
+  "artifacts/etudes/jdna/fractal/receipts",
 ]
 
 [tool.hatch.build.targets.sdist.force-include]
