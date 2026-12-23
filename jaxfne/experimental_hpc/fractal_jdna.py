@@ -585,8 +585,8 @@ def _drive_counts(xp, cell, t, seed: int, thr):
     The step and the seed are each hashed on their own and then combined by xor, so two seeds are not
     one stream shifted by a fixed number of steps. (``4 t + seed`` made seed s + 4 at step t equal seed s
     at step t + 1; ``mix(t C + base(seed))`` still made every pair of seeds one stream shifted by
-    ``(base_a - base_b) / C`` steps.) A coincidence of two salts between different (seed, step) pairs
-    remains possible, with chance 2**-32 per pair of salts, and is not consecutive in the step.
+    ``(base_a - base_b) / C`` steps.) Two salts of different (seed, step) pairs still coincide at
+    the chance rate, 2**-32 per pair; by the symmetry of xor, seed a at t = seed b at u implies a at u = b at t.
     """
     salt = _drive_salt(xp, t, seed)
     cnt = xp.zeros(cell.shape, xp.int32)

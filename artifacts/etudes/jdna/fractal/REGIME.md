@@ -25,7 +25,7 @@ The population rate is not stationary: measured chunks of 100 ms range from 0.78
 
 Known limits of this regime: coupling is weak (rates barely depend on depth), so questions Q1 and Q3 of the spec cannot be answered with it;
 modules are almost identical in rate (level-0 range 1.21 to 1.26 Hz). A regime with `g` near 1 needs a larger recurrent weight with the external drive lowered.
-There are four v2 runs (`06_` 64k bytes, `07_`, `08_`, `09_` repeat), not three; they record git SHA 84eb3265, the parent of the commit that added the weight statistics to `run_scale.py`. After the review the drive hash changed (seed hashed on its own), so the old receipts are not reproducible with the current code; `11_` and `12_` are the current ones (seed 1, memory limit 7.87e9 bytes, git bc481ff6): see below.
+There are four v2 runs (`06_` 64k bytes, `07_`, `08_`, `09_` repeat), not three; they record git SHA 84eb3265, the parent of the commit that added the weight statistics to `run_scale.py`. After the review the drive hash changed (seed hashed on its own), so the old receipts are not reproducible with the current code (current ones: next section).
 
 ## Current receipts (after the second review: drive hash `mix(mix(t C) ^ base(seed))`)
 

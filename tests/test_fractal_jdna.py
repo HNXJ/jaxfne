@@ -1,7 +1,7 @@
 """Tests for the fractal JDNA wiring, simulation and plasticity (``jaxfne/experimental_hpc/fractal_jdna.py``).
 
 One test per criterion 1-5 and 7 of ``artifacts/etudes/jdna/fractal/SPEC.md``, each with its negative
-control. Wiring seeds here are 1-9; the held-out seeds 401-405 and 411 are not used.
+control. The held-out seeds 401-405 and 411 are not used.
 """
 
 from __future__ import annotations
@@ -539,6 +539,7 @@ def test_compiled_rules_match_hand_written_numbers():
     # the report lists the same degrees (and the rounding of E->PV at level 2)
     got = {(x.level, x.conn): x.realized for x in net.in_degrees}
     assert got == {k: v[0] for k, v in expect.items()}
+    assert {(x.level, x.conn): x.wanted for x in net.in_degrees} == {k: 24 / 2 ** k[0] for k in expect}
 
 
 def test_dropped_levels_are_reported_with_wanted_and_realized_degree():
@@ -674,6 +675,7 @@ def test_shipped_genome_round_trip_and_size():
     net = fj.compile_genome(g)
     assert net.n_cells == 1_024_000
     assert net.n_synapses >= 10**9
+    assert {(r.level, r.delay) for r in net.rules} == {(0, 5), (1, 10), (2, 15), (3, 20), (4, 25), (5, 30)}
     assert sum(r.total for r in net.rules if r.plastic) >= 5 * 10**8
     assert len(g.to_json().encode()) < 4000
 
