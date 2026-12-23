@@ -27,13 +27,17 @@ Known limits of this regime: coupling is weak (rates barely depend on depth), so
 modules are almost identical in rate (level-0 range 1.21 to 1.26 Hz). A regime with `g` near 1 needs a larger recurrent weight with the external drive lowered.
 There are four v2 runs (`06_` 64k bytes, `07_`, `08_`, `09_` repeat), not three; they record git SHA 84eb3265, the parent of the commit that added the weight statistics to `run_scale.py`. After the review the drive hash changed (seed hashed on its own), so the old receipts are not reproducible with the current code; `11_` and `12_` are the current ones (seed 1, memory limit 7.87e9 bytes, git bc481ff6): see below.
 
-## Current receipts (after the review fixes)
+## Current receipts (after the second review: drive hash `mix(mix(t C) ^ base(seed))`)
 
 Genome v2, seed 1, 1,024,000 cells, 1.0709e9 synapses, 0.5 s warm-up then 3 s measured, preallocated with `XLA_PYTHON_CLIENT_MEM_FRACTION=0.47` (limit 7.873e9 bytes).
 
 | run | E Hz | PV Hz | silent cells | max cell Hz | s per simulated s | events per s | peak bytes | overflow |
 |---|---|---|---|---|---|---|---|---|
-| bytes (`11_`) | 1.2334 | 5.7663 | 0 | 10.0 | 37.3 | 8.5e7 | 1.43e9 | 0 |
-| off (`12_`) | 1.2335 | 5.7664 | 0 | 10.0 | 35.0 | 9.1e7 | 3.9e8 | 0 |
+| bytes (`13_`, git dd83810e) | 1.2328 | 5.7671 | 0 | 10.0 | 35.6 | 8.9e7 | 1.43e9 | 0 |
+| off (`14_`, git dd83810e) | 1.2330 | 5.7674 | 0 | 10.0 | 29.3 | 1.09e8 | 3.9e8 | 0 |
+| bytes (`11_`, drive hash `mix(t C + base)`, git bc481ff6) | 1.2334 | 5.7663 | 0 | 10.0 | 37.3 | 8.5e7 | 1.43e9 | 0 |
+| off (`12_`, drive hash `mix(t C + base)`, git bc481ff6) | 1.2335 | 5.7664 | 0 | 10.0 | 35.0 | 9.1e7 | 3.9e8 | 0 |
 
-Mean byte, rule 0: 87.401 at the start, 87.146 at the end (0.3 %). Weight bytes at the end are hashed per rule (`weights_final_sha256`). Spike-count hash: bytes `2fa47746...`, off `d79994aa...`. Onset: first 100 ms E 11.8 Hz, PV 14.5 Hz.
+Receipts `00_` to `12_` were made with earlier drive hashes (`00_` to `10_`: `4 t + seed`; `11_`, `12_`: `mix(t C + base(seed))`); they are kept as records and are not reproducible with the current code. `13_` and `14_` are the current ones. The limit and the peak are those of JAX's allocator (`memory_stats()`); CUDA context memory is outside both. `w_max` is rounded to 255 whole steps of weight units: 0.06 nS becomes 0.0584 nS.
+
+Mean byte, rule 0 (`13_`): 87.401 at the start, 87.146 at the end (0.3 %). Measured chunks of E rate: 0.78 to 1.64 Hz. Weight bytes at the end are hashed per rule (`weights_final_sha256`). Spike-count hash (`13_`): bytes `ef2de0c2...`, off `878efda0...`. Onset: first 100 ms E 11.8 Hz, PV 14.5 Hz.
