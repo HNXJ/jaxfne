@@ -3,7 +3,9 @@
     HELDOUT_SEED=401 PYTHONPATH=.:artifacts/etudes/jdna/fractal python -m pytest -p heldout_seed tests/test_fractal_jdna.py \
         -k "test_c2_degrees_and_levels and 1 or test_c3 or test_c4 or test_c5"
 
-``small_genome`` makes every genome of these tests (``sim_genome`` calls it). The seeds really used are printed.
+``small_genome`` makes every genome of these tests (``sim_genome`` calls it). The seeds really used are printed, and a test that
+never calls it fails, since it would have run with its ordinary seed. A test that compares two seeds of ``small_genome`` cannot be
+selected: both would become ``HELDOUT_SEED``.
 """
 
 import os
@@ -24,7 +26,10 @@ def _heldout_seed(request, monkeypatch):
         return g
 
     monkeypatch.setattr(request.module, "small_genome", with_seed)
+    before = len(used)
     yield
+    if len(used) == before:
+        pytest.fail(f"{request.node.name} did not build its genome with small_genome: the held-out seed was not used")
 
 
 def pytest_terminal_summary(terminalreporter):

@@ -677,6 +677,10 @@ def test_shipped_genome_round_trip_and_size():
     assert net.n_synapses >= 10**9
     assert {(r.level, r.delay) for r in net.rules} == {(0, 5), (1, 10), (2, 15), (3, 20), (4, 25), (5, 30)}
     assert sum(r.total for r in net.rules if r.plastic) >= 5 * 10**8
+    # the wanted in-degree is reported before rounding: 270 * 0.6**2 = 97.2 E->E synapses from level 2, 96 made
+    e_to_e = {x.level: x for x in net.in_degrees if x.conn == 0}
+    assert [e_to_e[h].wanted for h in range(6)] == pytest.approx([270 * 0.6**h for h in range(6)], rel=1e-12)
+    assert e_to_e[2].realized == 96
     assert len(g.to_json().encode()) < 4000
 
 

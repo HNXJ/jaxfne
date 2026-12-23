@@ -112,8 +112,8 @@ The held-out genomes were run once each, at commit `5d59541b`, after the code wa
 | bytes (`16_`) | 1.2335 | 5.7669 | 0 | 9.67 | yes | 0 | 1.435e9 | 7.873e9 |
 | off (`17_`) | 1.2338 | 5.7672 | 0 | 9.67 | yes | 0 | 3.94e8 | 7.873e9 |
 
-  Both criteria are met. Plasticity changes the mean rates by less than 0.03 %, so this regime shows that the plastic network runs, not that
+  Both criteria are met; the memory is that of JAX's allocator, as criterion 6 asks, without the CUDA context. Plasticity changes the mean rates by less than 0.03 %, so this regime shows that the plastic network runs, not that
   plasticity does anything useful in it.
 - **Criterion 9** (no threshold; other jobs shared the GPU and the CPU, so the times are upper estimates): 43.8 s of computing per simulated second with
-  bytes and 34.7 s without; 7.3e7 and 9.2e7 synaptic events per second; compile time 10.8 s and 7.9 s. Written out as JSON with every default, the genome has
+  bytes and 34.7 s without; 7.3e7 and 9.2e7 synaptic events per second of computing; compile time 10.8 s and 7.9 s. Written out as JSON with every default, the genome has
   1522 bytes; an edge list at 12 bytes per synapse would have 1.285e10.
