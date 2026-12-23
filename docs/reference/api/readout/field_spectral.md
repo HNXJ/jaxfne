@@ -96,6 +96,7 @@ For `n` populations `-1 <= M <= n - 1`. `M = 0` for one population, `n - 1` for 
 
 - Where `P_self = 0` the ratio is undefined and `M` is NaN. `P_cross` is then 0.
 - The values of traced arguments are not checked. The bounds of `M` need non-negative weights.
+- Contributions that cancel within one channel and frequency leave a rounding residue, and that residue counts as field. A sum below about 1e-19 (float32) of the largest contribution counts as 0.
 - The gradient is finite wherever `M` is.
 
 ---
@@ -331,9 +332,9 @@ Checks that the rows of a source weight matrix conserve current, and returns the
 
 with `eps` the machine epsilon of the input dtype (float64 for integer input). The test uses the values as given, before any cast to the JAX default dtype. The rounding allowance never exceeds one percent. An all-zero row passes.
 
-**Returns.** The weights as a JAX array in the default dtype. For traced input a failing row becomes NaN. The sums are taken in at least float32.
+**Returns.** The weights as a JAX array. `float64` input is cast to `float32` unless x64 is on; other dtypes are kept. For traced input a failing row becomes NaN. The sums are taken in at least float32.
 
-**Refuses.** `ValueError` when `plane_weights` is complex, not 2-D, empty, non-finite, or has a row that fails the condition. It also refuses a `tol` that is negative or not finite, whenever `tol` is not traced.
+**Refuses.** `ValueError` when `plane_weights` is not 2-D, is complex, empty or non-finite, or has a row that fails the condition. It also refuses a `tol` that is negative or not finite, whenever `tol` is not traced.
 
 ---
 
@@ -419,7 +420,7 @@ Reports properties of the operators as Python floats, computed with NumPy on the
 | `stability_caveat` | text of the scope of the two stability keys |
 | `units` | dict of the units of the four matrices |
 
-**Refuses.** `ValueError` when `field_op` or `coupling_matrix` is not 2-D, `source_matrix` is not 2-D, the plane axes (axis 1) of `coupling_matrix` and `source_matrix` differ in length, or the return operator is not square. Non-finite entries are not checked; NumPy then raises `LinAlgError`.
+**Refuses.** `ValueError` when `field_op` or `coupling_matrix` is not 2-D, `source_matrix` is not 2-D, the plane axes (axis 1) of `coupling_matrix` and `source_matrix` differ in length, or the return operator is not square. Non-finite entries are not checked: in `coupling_matrix` or `source_matrix` NumPy raises `LinAlgError`, in `field_op` or `potential_matrix` the error key that uses them is NaN.
 
 **Limits.**
 

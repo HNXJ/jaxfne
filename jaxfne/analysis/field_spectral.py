@@ -269,7 +269,7 @@ def _scaled_sums(weights: jax.Array, own: jax.Array, cross: jax.Array, scale: ja
     ``top`` is the largest scale (a power of two) among the terms with a weight and with ``own != 0``, so no term that
     matters leaves the floating-point range; 1 where there is none.
     """
-    used = (weights[:, :, None] > 0) & (own != 0)  # (m, n, k)
+    used = (weights[:, :, None] != 0) & (own != 0)  # (m, n, k)
     scale = jnp.where(used, scale, 0.0)
     top = jnp.max(scale, axis=1)
     top = jnp.where(top == 0, jnp.ones_like(top), top)
@@ -316,7 +316,9 @@ def cross_to_self_power_ratio(
         populations. It is computed from the field divided by its peak at each channel and frequency, so
         it stays valid for fields whose squares would leave the floating-point range, such as volts of
         order 1e-25 in float32, and for a weak layer beside a strong one, as long as the field itself is
-        a normal number of its dtype. ``P_self`` and ``P_cross`` are returned in the units of the input
+        a normal number of its dtype. Contributions that cancel within one channel and frequency leave a
+        rounding residue, which counts as field; a sum below about 1e-19 (float32) of the largest
+        contribution counts as 0. ``P_self`` and ``P_cross`` are returned in the units of the input
         (power = field squared); where that range is left they underflow to 0 or overflow to ``inf`` in
         the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio is undefined
         and ``M`` is NaN (``P_cross`` is then 0 as well). The gradient is finite wherever ``M`` is.

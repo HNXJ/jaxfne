@@ -280,3 +280,13 @@ def test_msc_with_one_taper_counts_only_pairs_of_active_cells():
     np.testing.assert_allclose(np.asarray(endogenous_cross_covariance_metrics(spectra)["msc"]), 1.0, rtol=1e-6)
     spectra[0, 2] = 0.0  # one of three cells is silent: 2 of 6 ordered pairs remain
     np.testing.assert_allclose(np.asarray(endogenous_cross_covariance_metrics(spectra)["msc"]), 1.0 / 3.0, rtol=1e-6)
+
+
+def test_a_traced_negative_weight_is_not_dropped():
+    # out of contract, but the sum has to stay the sum
+    phi = _phi(np.random.default_rng(5), dtype=np.complex64)
+    layers = np.asarray(LAYERS, dtype=np.float32).copy()
+    first = int(np.flatnonzero(layers[0])[0])
+    layers[0, first] = -0.5
+    got = jax.jit(cross_to_self_power_ratio)(phi, layers, np.asarray(BANDS, dtype=np.float32))["M"]
+    np.testing.assert_allclose(np.asarray(got), _reference(phi, layers, BANDS)["M"], rtol=1e-4)
