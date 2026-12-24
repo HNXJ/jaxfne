@@ -1,7 +1,13 @@
 """Fractal JDNA: a genome of a few numbers that compiles to a very large wired circuit.
 
 Experimental; not exported from ``jaxfne``. Design and pass criteria:
-``artifacts/etudes/jdna/fractal/SPEC.md``.
+``artifacts/etudes/jdna/fractal/SPEC.md`` in the repository, which also holds the genomes.
+
+Usage::
+
+    genome = FractalGenome.load("genome_v2.json").with_depth(1)  # 4000 cells, 2,822,400 synapses
+    sim = FractalSim(genome, SimConfig(plasticity="byte"))
+    state, out = sim.run(sim.init(), 20)  # 20 steps; out["n_spikes"] is [steps, cell types]
 
 Wiring (stage A). A rule joins ``n_s`` sources to ``n_t`` targets through ``M = n_s K_out = n_t K_in``
 numbered synapses ``e``. A keyed bijection ``pi`` on ``[0, M)`` (a Feistel network on ``Z_p x Z_q``,

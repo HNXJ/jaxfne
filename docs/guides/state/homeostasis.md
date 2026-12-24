@@ -68,7 +68,9 @@ diag = model.last_homeostasis_diagnostics()   # {"g_bias": ..., "r_trace": ...}
 | `r_max` | Activity-trace ceiling |
 | `eta` | Rate of synaptic scaling, `dw/dt = eta (r_star - r_post) x_pre` (default `0`: weights stay fixed) |
 | `tau_x_ms` | Time constant of the presynaptic trace `x_pre` (default `100`) |
-| `w_min`, `w_max` | Weight bounds when `eta` is on (default `-10`, `10`). A weight stops at zero and keeps its sign |
+| `w_min`, `w_max` | Weight bounds when `eta` is on (default `-10`, `10`). A weight stops at zero and keeps its sign: excitatory weights use the part of `[w_min, w_max]` above zero, inhibitory weights the part below. `w_min > 0` therefore sets all inhibitory weights to 0, and `w_max < 0` all excitatory ones |
+
+With `eta > 0` this rule lowers weights. The rate trace starts at `r_star`, each spike raises it, and it decays back to `r_star`, so `r_star - r_post` is zero or negative: excitatory weights shrink toward zero and inhibitory weights grow stronger. Weights rise only while the trace is below `r_star`, as in a run resumed from such a state.
 
 `model.last_homeostasis_diagnostics()` returns per-neuron `g_bias` and
 `r_trace` from the latest `enable_homeostasis=True` run (or `None` if the

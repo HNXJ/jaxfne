@@ -31,6 +31,7 @@ from ._hdp_adaptive import (
 )
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
+from .validation import _holds_tracer
 
 
 def _source_proxy_from_components(
@@ -3120,6 +3121,15 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             high-k_gain result as a smooth target.
         g_min, g_max: clipped excitability bias bounds (default [-12, 8])
         r_max: clipped trace bound (default 1.0)
+        eta: rate of synaptic scaling, ``dw/dt = eta (r_star - r_post) x_pre`` (default 0: weights
+            stay fixed). Must be a concrete number; it selects the code path.
+        tau_x_ms: time constant of the presynaptic trace ``x_pre`` in ms (default 100)
+        w_min, w_max: weight bounds when ``eta != 0`` (defaults -10, 10), scalars or one value per
+            edge. Each weight keeps its sign: a positive weight stays in ``[w_min, w_max]`` with
+            both ends raised to at least 0, a negative one with both ends lowered to at most 0.
+            So ``w_min > 0`` sets every inhibitory weight to 0, and ``w_max < 0`` every
+            excitatory one. ``w_min > w_max`` raises ``ValueError``; the check is skipped when a
+            bound is traced.
 
     Returns:
         (voltages, spikes, sources, diagnostics_dict) where diagnostics_dict includes
@@ -3221,7 +3231,8 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # so this is a trace-time branch (no jit conditional).
     enable_plasticity = float(eta) != 0.0
     if enable_plasticity:
-        if float(w_min) > float(w_max):
+        # A traced bound (jit, grad or vmap over w_min or w_max) has no value to check here.
+        if not _holds_tracer(w_min, w_max) and np.any(np.asarray(w_min) > np.asarray(w_max)):
             raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
         eta_arr = jnp.asarray(eta, dtype=jdtype)
         decay_x = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
