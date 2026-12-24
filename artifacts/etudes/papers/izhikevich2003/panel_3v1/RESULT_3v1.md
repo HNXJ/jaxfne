@@ -1,5 +1,8 @@
 # Izhikevich 2003 panel "3 v1(t)": result
 
+Script, receipt and log paths are relative to the paper folder (`../`). The receipt's reference arm is
+reproduced by `run/gate_ref_3v1.py`; the scoring script no longer imports the reference.
+
 Criteria: `PREREG_3v1.md` (**draft, not owner-signed**, committed at 95cffea7 before any voltage
 trace was looked at). Script `run/score_3v1.py`, receipt `scores/3v1_score.json` (code f7428b80,
 jax 0.10.2, CPU). The voltage traces of cell 1 are not committed (`.npz` is ignored by the

@@ -1,4 +1,4 @@
-"""Fig. 2: GSDR, GD and SGD on the noisy Rastrigin function (criteria: ../PREREG_fig2.md, draft).
+"""Fig. 2: GSDR, GD and SGD on the noisy Rastrigin function (criteria: ../fig2/PREREG_fig2.md, draft).
 
 The optimizers are the ones in ``jaxfne.optim``; only the test function and the loop are local.
 """

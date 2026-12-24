@@ -1,11 +1,10 @@
-"""Panel "3 v1(t)": voltage trace of cell 1 of the Fig. 3 network (criteria: ../PREREG_3v1.md, draft).
+"""Panel "3 v1(t)": voltage trace of cell 1 of the Fig. 3 network (criteria: ../panel_3v1/PREREG_3v1.md, draft).
 
 Repeats the P6 library run (``core/run_izh_core.py``), which stored scores only, and scores cell 1.
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import subprocess
 import sys
@@ -14,21 +13,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LANE = HERE.parent
 _REPO_ROOT = Path(__file__).resolve().parents[5]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "core"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
 import numpy as np  # noqa: E402
 
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-core = _load("izh_core_for_3v1", LANE / "core" / "run_izh_core.py")
-ref = _load("izh_ref_for_3v1", LANE / "net_reference.py")
+import run_izh_core as core  # noqa: E402
 
 SEEDS = (2, 3, 4, 5, 6)
 T_S = 10.2
@@ -67,15 +57,6 @@ def summarize(v, s):
     }
 
 
-def reference_seed(seed):
-    rng = np.random.default_rng(seed)
-    net = ref.build_network(rng)
-    s = ref.simulate(net, 1000, rng)["spikes"]
-    counts = s[:, :core.N_E].sum(axis=0)
-    return {"n_spikes_cell1": int(counts[0]),
-            "share_E_cells_in_band": float(np.mean((counts >= BAND[0]) & (counts <= BAND[1])))}
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--traces", required=True, help="directory for the cell-1 trace files")
@@ -91,7 +72,7 @@ def main():
     out = {"criteria": "PREREG_3v1.md (draft, not owner-signed)", "code_sha": sha,
            "jax": jax.__version__, "backend": jax.devices()[0].platform,
            "V1": "pass",  # run_seed stops the run when cell 1 is not excitatory
-           "seeds": {}, "controls": {}, "reference_arm": {}}
+           "seeds": {}, "controls": {}}
     for seed in SEEDS:
         v, s = run_seed(seed)
         rec = summarize(v, s)
@@ -118,7 +99,6 @@ def main():
         core.NOISE_STD.update(noise)
         core.W_RANGE["I"] = w_i
 
-    out["reference_arm"] = {str(s): reference_seed(s) for s in SEEDS}
     n_pass = sum(r["v2"] == "pass" for r in out["seeds"].values())
     gates = all(r["g0"] == "pass" for r in out["seeds"].values())
     out["n_seeds_v2_pass"] = n_pass
@@ -126,7 +106,7 @@ def main():
                       "pass" if n_pass == 5 else "partial" if n_pass >= 3 else "fail")
     out["controls_failed_as_required"] = all(r["v2"] == "fail" for c in out["controls"].values() for r in c.values())
     Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
-    print(out["verdict"], n_pass, out["controls_failed_as_required"], out["reference_arm"])
+    print(out["verdict"], n_pass, out["controls_failed_as_required"])
 
 
 if __name__ == "__main__":
