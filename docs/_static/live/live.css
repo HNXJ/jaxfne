@@ -1,0 +1,154 @@
+/* Live model widgets (live.js). Colors follow the page scheme: Material sets data-md-color-scheme on
+   <body>. Series colors are a blue, an orange and a purple that stay apart for the common forms of
+   color blindness; the scalp map uses a blue-white-red diverging scale. */
+.live {
+  --live-fg: #222;
+  --live-mut: #595959;
+  --live-grid: #d4d0c4;
+  --live-bg: #fff;
+  --live-s1: #1f5fa8;
+  --live-s2: #b8570b;
+  --live-s3: #7b3fa0;
+  --live-focus: #7d5f14;
+  border: 1px solid var(--live-grid);
+  border-radius: 4px;
+  padding: 0.6rem;
+  margin: 1rem 0;
+  color: var(--live-fg);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+[data-md-color-scheme="slate"] .live {
+  --live-fg: #e8e8e8;
+  --live-mut: #b4b4b4;
+  --live-grid: #444;
+  --live-bg: #1b1b1b;
+  --live-s1: #7db7f0;
+  --live-s2: #f0a35e;
+  --live-s3: #c4a0ee;
+  --live-focus: #c3aa5f;
+}
+.live-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.3rem 0.9rem;
+  margin-bottom: 0.5rem;
+}
+.live-ctl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+.live-ctl input[type="range"] {
+  grid-column: 1 / 3;
+  width: 100%;
+  margin: 0.1rem 0 0.2rem;
+  accent-color: var(--live-s1);
+}
+.live-ctl output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.live-unit {
+  color: var(--live-mut);
+}
+.live-presets {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+.live-check {
+  grid-column: 1 / -1;
+}
+.live button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--live-mut);
+  border-radius: 3px;
+  padding: 0.15rem 0.55rem;
+  cursor: pointer;
+}
+.live button[aria-pressed="true"] {
+  background: var(--live-fg);
+  color: var(--live-bg);
+}
+.live :focus-visible {
+  outline: 2px solid var(--live-focus);
+  outline-offset: 2px;
+}
+.live-plots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.6rem;
+  align-items: start;
+}
+.live svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.live svg text {
+  fill: var(--live-mut);
+  font-size: 11.5px;
+  font-family: inherit;
+}
+.live svg .axis,
+.live svg .box {
+  stroke: var(--live-mut);
+  fill: none;
+}
+.live svg .grid {
+  stroke: var(--live-grid);
+  stroke-width: 0.6;
+}
+.live svg path[data-series] {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.live svg .s1 { stroke: var(--live-s1); fill: var(--live-s1); }
+.live svg .s2 { stroke: var(--live-s2); fill: var(--live-s2); }
+.live svg .s3 { stroke: var(--live-s3); fill: var(--live-s3); }
+.live svg path.s1, .live svg path.s2, .live svg path.s3 { fill: none; }
+.live svg text.s1, .live svg text.s2, .live svg text.s3 { stroke: none; }
+.live svg .dash { stroke-dasharray: 5 3; }
+.live svg .rug { stroke: var(--live-s2); stroke-width: 1; }
+.live canvas {
+  width: 100%;
+  max-width: 17rem;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.live-bar {
+  height: 0.7rem;
+  max-width: 17rem;
+  margin: 0.3rem auto 0;
+  border: 1px solid var(--live-mut);
+}
+.live-barlab {
+  display: flex;
+  justify-content: space-between;
+  max-width: 17rem;
+  margin: 0 auto;
+  color: var(--live-mut);
+  font-variant-numeric: tabular-nums;
+}
+.live-read,
+.live-note {
+  margin: 0.4rem 0 0;
+  color: var(--live-mut);
+}
+.live-read {
+  color: var(--live-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .live * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

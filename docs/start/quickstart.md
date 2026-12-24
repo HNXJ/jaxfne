@@ -144,6 +144,8 @@ setup → config → construct → simulate → visualize → tune/objective →
 
 See [H-state / HDP guide](../guides/state/hdp.md) and the [controllability étude](../etudes/hdp_controllability_reachability.md).
 
+To see what the Izhikevich parameters do, [run a neuron in your browser](../guides/models/neuron_models.md#try-a-neuron).
+
 ## Interactive 3D circuit view
 
 ```python

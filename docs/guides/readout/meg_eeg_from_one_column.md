@@ -84,6 +84,14 @@ cancel.
 *Welch spectra, each normalized to its maximum between 2 and 100 Hz. The sensors keep the column's
 peaks above 30 Hz and carry more power below 30 Hz.*
 
+## Try one dipole
+
+Change the depth and the tilt of one dipole and switch on a second one of opposite sign. A radial
+dipole gives a round scalp pattern and a tangential dipole gives a pair of poles. The second
+dipole lowers the largest potential when the pair is deep and gives two lobes when it is shallow.
+
+<div data-live="dipole">This widget needs JavaScript. It solves the sphere model in the browser and gives no replication evidence.</div>
+
 ## Assumptions
 
 - The head is one homogeneous sphere; skull and scalp layers are not modelled, so EEG is larger and
