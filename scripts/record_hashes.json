@@ -2,7 +2,7 @@
   "counts": {
     "archive": 28,
     "benchmark": 1,
-    "dated": 58,
+    "dated": 59,
     "frozen": 28,
     "legacy": 32,
     "prereg": 149,
@@ -268,6 +268,7 @@
     "artifacts/publication/pec_consolidation_receipt.json": "fe8f5b1b43167f259ef65fc835093bdd97b8adb4d65bffd7b876edf3209f27b7",
     "artifacts/publication/pec_consolidation_spec.json": "8e46ada96f257fbd9be28a2139f954662851fc8723c977019aafe94bc1c2f9b2",
     "artifacts/publication/publication_evidence_index.json": "67fc691dff28feca1e7a58c7106c50987b9e4e887d101b09b2a77021f22262cd",
+    "artifacts/ref/handout_2026-12-23.md": "924578a65e8ad1547c929f7220e4fa1e9286d3bcc178acd70e575adfe208b122",
     "artifacts/release/budget_amendment_2026-10-23.md": "c52e830bf5e7c61ed39314fc35da7899df64be06f794960c5e88e1b7f6d1a0bc",
     "artifacts/release/class7_cut_provenance_2026-12-02.md": "1aae66a9a2f434bfcd54ec077aa3cc8927608e94e79d61b8b835d9bf2b083a96",
     "artifacts/release/handout_2026-12-01.md": "a5f71b45034ac3db188a364b99db6cdab2f59680af533a2ab940290bfd61501c",
