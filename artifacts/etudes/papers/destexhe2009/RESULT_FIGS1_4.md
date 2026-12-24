@@ -37,15 +37,26 @@ Readings `rescaled` and `counts` of Figs. 3-4 are also FAIL at every N. `counts`
   at N = 100. No control reaches PASS (4 of 5). That one K7 seed shows that meeting CV and CC does not by itself show
   that the TC-RE loop is at work.
 
-## Why Fig. 2 dies (checked outside jaxfne)
+## Fig. 2 silence: what it does and does not show
+
+Post-result, not scored. `probes_figs1_4.py probes` -> `results_figs1_4/probes.json`.
 
 - A plain numpy Euler of the four cells with the printed equations gives the same spike times as the core kernel from
-  one deterministic start (TC0 at 0.0 ms, both RE at 1.5 ms, then silence). The silence is not a kernel wiring fault.
+  one deterministic start (TC0 at 0.0 ms, both RE at 1.5 ms, then silence; `numpy_vs_kernel`).
 - With `tauw` = 600 ms and TC `a` = 40 nS, one 30 nS GABA event from rest moves `w` to -19.5 pA (two events: -28.3 pA),
   and V returns to -58.5 mV at most (-57.8). A TC cell with no input needs `w` below -75 pA to reach -50 mV. So one
-  inhibitory event cannot make a rebound spike at these values. (Derived for the isolated cell; a train of events can.)
-- Post-result exploratory, not scored (`Fig. 2` sensitivity table and scratch probes): longer kicks (200-1000 ms),
-  `gi` 30-200 nS and RE `b` 0 or 30 pA did not give a self-sustained state.
+  such event makes no rebound spike in the isolated cell (`one_tc_gaba`; longer trains were not tested there).
+- With Poisson kicks, no self-sustained state was found: kicks of 200-1000 ms (`long_kicks`) and `gi` 30-200 nS with
+  RE `b` 0 or 30 pA after the 50 ms kick (`gi_re_b`).
+- **Stronger conductances do sustain activity from other starting states.** Without a kick, from TC0 `w` = -400 pA
+  (numpy), `ge`/`gi` = 30/100, 30/200 and 60/60 nS are alive at 5 s (TC 14.5-18.3 Hz, RE 17.3-34 Hz; 60/60 also at
+  20 s and at dt 0.01). The core kernel does the same after a 3 s, -250 pA step on TC0. Of 150 random initial states
+  (`V` -70 to -50 mV, `w` -400 to 200 pA), 121, 129 and 104 stay alive at those three settings, **0 at the printed
+  30/30**. No sustained state found here has the RE rate F2b asks for (9.0-13.2 Hz). Other conductance pairs were not
+  scanned from these states.
+
+So the Fig. 2 FAIL holds at the printed 30 nS. The silence seen at other conductances in the sensitivity runs below
+belongs to initiation by Poisson kick and does not show that the circuit cannot sustain activity there.
 
 ## Sensitivity (prereg ranges)
 
@@ -55,12 +66,15 @@ Readings `rescaled` and `counts` of Figs. 3-4 are also FAIL at every N. `counts`
   -75 mV 1A is FAIL and 1C PARTIAL. They also depend on spike detection at -50 mV (-45 or -37.5: PARTIAL). 1C needs
   FS `a` <= 2 nS (at 5 nS: FAIL).
 - 1D FAIL is narrow on the claim (ISI ratio 1.19 against 1.2): PARTIAL at dt 0.025 and at detection -45 or -37.5.
-  The spike count is far off (16-29 against 10) in every variant.
+  The spike count is far off (16-31 against 10) in every variant, prereg and extra. **The thresholds of the Fig. 1
+  claims (r >= 2, r >= 1.2, r <= 1.25, and the rebound and burst counts) are this lane's choice in prereg section 3,
+  not printed numbers;** the paper states the behaviour in words. The model does adapt with `b` = 0 and rebounds
+  (4 spikes), so whether 1D is "fail" rests on the 1.2 threshold. HN decides it when signing v1.
 - 1F PARTIAL depends on reading G2 (units swapped): with `a` = 30 nS, `b` = 80 pA it is FAIL.
 - dt 0.01, pulse 390/395 ms, refractory 2.6 ms, RS-weak `a` change no other verdict.
 
-**Fig. 2:** 0 of 5 alive under all of: dt 0.025, kick 200/400 Hz, kick 6 nS, both TC, one RE, `g` 25/35/60,
-detection -37.5, RE as printed, 20 s. FAIL does not depend on any of these.
+**Fig. 2** (all with a Poisson kick): 0 of 5 alive under all of: dt 0.025, kick 200/400 Hz, kick 6 nS, both TC, one
+RE, `g` 25/35/60, detection -37.5, RE as printed, 20 s. The verdict is FAIL in each (for `g` see the section above).
 
 **Figs. 3-4** (alive/pass of 5; `caption` and `rescaled`: 0 alive in every prereg variant, so their FAIL depends on
 none of them). Under `counts`:
@@ -82,13 +96,20 @@ none of them). Under `counts`:
 So the FAIL of panels 3 and 4 **depends on the unstated kick weight (G5) together with the wiring reading**: with
 30 nS and `counts` both are PARTIAL (self-sustained, statistics not met).
 
+**Kick on 5 % of cells** (post-result; `probes_figs1_4.py init5` -> `results_figs1_4/init5.json`). Departure of v1:
+the port choice in `SOURCE_P1.md` G5 is 5 %, and prereg v1 took 10 % without saying so (both inside the paper's
+2-10 %). At 5 % (1, 2, 3, 5 cells for N = 20, 40, 60, 100; other settings as scored) 0 of 60 runs are alive, so
+all three readings are FAIL at every N, `counts` included. No primary verdict changes.
+
 ## Extra sensitivities for gaps the prereg left "not varied" (post-result, same criteria)
 
 `sens_extra_figs1_4.py` -> `results_figs1_4/sens_extra.json` (640 network runs and Fig. 1 reruns). Ranges are this
 lane's choice: `Delta` 2 and 5 mV, `VT` -52 and -48 mV (G7, set for all types together), initial `V` uniform -70 to -50
-mV, delay 1 and 2 ms (F1), RE self-edges at the RE-RE probability (G10), TC fraction 0.33 and 0.67 (G11).
+mV, delay 1 and 2 ms (F1), RE self-edges at the RE-RE probability (G10), TC fraction 0.33 and 0.67 (G11). The TC
+fraction variants change composition **and** afferent counts together under `counts`: `p` is still set from `n`/2, so
+a cell receives in expectation 1.3 (TC->RE) and 10.7 (RE->) afferents at 0.33, and 2.7 and 5.3 at 0.67, not 2 and 8.
 
-- **Fig. 2:** 0 of 5 alive in all eight applicable variants. FAIL depends on none.
+- **Fig. 2** (Poisson kick): 0 of 5 alive in all eight applicable variants. FAIL depends on none.
 - **Figs. 3-4, `caption` (primary):** 0 alive in all ten variants at every N. FAIL depends on none.
 - **Figs. 3-4, `rescaled`:** all FAIL (one seed alive at N = 40 with `Delta` 5).
 - **Figs. 3-4, `counts`:** panel 3 is PARTIAL with `Delta` 5 (4 of 5 alive); panel 4 is PARTIAL with `Delta` 5 or
@@ -106,7 +127,7 @@ the two TC cells in Fig. 2 (drawn, not printed).
 
 ## Exploratory, after the results (not a criterion, not a paper value)
 
-In the R-FIG setting, Fig. 1B's 9 spikes are matched by `b` = 10 pA (printed 5 pA). Fig. 1D is nearer the drawing with
+(`probes.json: b_scan`.) In the R-FIG setting, Fig. 1B's 9 spikes are matched by `b` = 10 pA (printed 5 pA). Fig. 1D is nearer the drawing with
 `b` = 20 pA (9 spikes, 2 rebound) than with the printed 0 (29, 4). This suggests the figure was drawn with other `b`
 values than printed (inferred); it does not identify them.
 
