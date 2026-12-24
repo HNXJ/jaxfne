@@ -2,10 +2,10 @@
 
 Criteria `prereg/FIGS1_4_v1.md`, unchanged; no v2 and no new seeds. Outputs `results_figs1_4/fig1.json`, `fig2.json`,
 `fig34.json` hold every number of every run. Fig. 1 and 2 at code SHA `0e84218a`; the 780 runs of Figs. 3-4 started
-on `4209df86` (restartable cache, no model change), the first 195 in one process and 585 in four processes through a
-scratch launcher that calls `score_thalamus` with the key list of `cmd_fig34`; `fig34.json` was assembled by
-`run_figs1_4.py fig34` from that cache. jax 0.10.2, CPU, float32, dt 0.1 ms, seeds 101-105. These are proposals:
-`dashboard/sources.json` is not changed.
+on `4209df86` (restartable cache, no model change), and `fig34.json` was assembled by `run_figs1_4.py fig34` from that
+cache. Part of that cache was filled by a parallel launcher that was not committed, so all 780 runs were repeated with
+`probes_figs1_4.py replay`: 780 of 780 rows are identical (`results_figs1_4/replay.json`). jax 0.10.2, CPU, float32,
+dt 0.1 ms, seeds 101-105. These are proposals: `dashboard/sources.json` is not changed.
 
 ## Verdicts
 
@@ -134,5 +134,7 @@ values than printed (inferred); it does not identify them.
 ## Proposed for `dashboard/sources.json` (HN decides; nothing changed)
 
 1A partial, 1B partial, 1C partial, 1D fail, 1E partial, 1F partial, 2 fail, 3 fail, 4 fail (primary readings).
-If HN takes R-FIG for A-C: 1A pass, 1C pass. Open for HN: signing v1; R-TEXT or R-FIG; thalamic wiring reading; the
+If HN takes R-FIG for A-C: 1A pass, 1C pass. 1D is "fail" by the letter of v1 and would be "partial" if HN does not
+keep the lane-chosen r >= 1.2 (model 1.19; spike count 29 against 10 either way). 3 and 4 are conditional on the
+`caption` wiring reading. Open for HN: signing v1; the 1D threshold; R-TEXT or R-FIG; thalamic wiring reading; the
 kick weight.
