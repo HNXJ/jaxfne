@@ -1,7 +1,8 @@
 """GSDR-MCDP departures from the authors' optimizer, as explicit options.
 
-Defaults keep the old numbers bit for bit; each option follows the authors'
-public ``optimizers.py`` (GSDR) on one point: the walked weight ``a`` is used
+Defaults keep the old numbers bit for bit and depart from the authors' public
+``optimizers.py`` (GSDR) on three points; each option (except ``a_rule="judged"``,
+a variant not in their code) follows it on one point: the walked weight ``a`` is used
 in the step that draws it (``a_rule``), the step multiplier is
 ``t**2 * (1 - exp(-t / tau))`` with ``t`` the steps since the last best
 (``lambda_schedule``), and a reset also restores the inner optimizer state

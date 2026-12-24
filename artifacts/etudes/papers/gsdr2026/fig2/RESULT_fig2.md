@@ -109,4 +109,6 @@ reach, and the credit is for the baselines being stuck at our step.
 - The authors' `optimizers.py` multiplies the step by $t^2 (1 - e^{-t/10})$, $t$ iterations since
   the last best. `gsdr_mcdp_transform` holds `lambda_d` constant and its docstring says no
   functional form is recorded. Not tested here; whether Fig. 2 used that schedule is unknown.
+  Note 2026-12-24: the option `lambda_schedule="authors"` now exists and is off by default, and the
+  docstring records the form; the Fig. 2 run used the constant. No number or status above changed.
 - Steps, $C$, $a$, the SGD noise and the loss are questions for the authors (HN is one).

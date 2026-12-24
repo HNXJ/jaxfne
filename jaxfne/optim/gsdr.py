@@ -265,8 +265,10 @@ def gsdr_mcdp_transform(
     best; by default only the parameters return and the inner state (for
     example momentum) is kept; ``reset_inner_state=True`` restores it as
     the authors do. Defaults reproduce the earlier numbers bit for bit;
-    ``a_rule``, ``lambda_schedule`` and ``reset_inner_state`` are the three
-    departures from the authors' code, each off by default.
+    the defaults depart from the authors' code on ``a_rule``, ``lambda_schedule``
+    and ``reset_inner_state``; ``a_rule="authors"``, ``lambda_schedule="authors"``
+    and ``reset_inner_state=True`` follow it, while ``a_rule="judged"`` is a
+    variant that is not in their code.
     ``mcdp=None`` voids the
     epoch
     (the NaN-batch case in the lane): zero updates, state unchanged.

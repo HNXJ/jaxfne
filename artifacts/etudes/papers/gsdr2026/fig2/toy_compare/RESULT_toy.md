@@ -26,17 +26,25 @@ workers. Code: the working tree of the branch that added the options.
 
 Secondary comparisons by the same rule: on Rastrigin, corrected is better than SGD (ratio 0.27) and not
 different from random search (0.64); old is not different from SGD or random search. On the quadratic,
-corrected is worse than SGD, better than random search; old is better than random search, and its
-difference from SGD is not resolved because both best losses sit at or below the $10^{-12}$ floor.
+corrected is worse than SGD, better than random search; old is better than random search. Old against SGD:
+no difference by the rule (median ratio 0.60 after flooring at $10^{-12}$); the floor truncates most old runs
+(91 of 100) and 36 SGD runs, so the size of the difference is not resolved.
 
 ## Reading
 
 - On Rastrigin the primary rule gives a null: the median paired ratio is 0.97. The corrected arm wins on
-  73 of 100 seeds and reaches the global well on 38 against 14 (both descriptive, not part of the rule), so
-  the effect is on the lower tail of the distribution, not the median. The options were not run one at a
+  73 of 100 seeds and has 38 runs with best loss $\le 1$ against 14 (both descriptive, not part of the rule), so
+  the effect is on the lower tail of the distribution, not the median. That threshold also admits the four
+  local minima next to the origin (loss 0.995), so the preregistered phrase "the global well" was wrong for
+  it. Post hoc, runs below 0.99 (the global well): corrected 18, old 4, SGD 0, random search 2. Of the
+  38 corrected runs, 20 lie in $[0.99, 1]$; all 8 SGD runs do. The options were not run one at a
   time, so which of the three carries it is unknown.
 - On the quadratic the corrected arm is clearly worse (median best loss 3.4e-3, upper quartile 8.6e-2).
   The likely cause (inferred, not isolated by a run) is the authors' factor $t^2 (1 - e^{-t/10})$, which
   is about 10 at $t = 5$ and 63 at $t = 10$: with an inner step size chosen for a unit multiplier the steps
   overshoot. That is a mismatch of step size and schedule, not a test of the authors' tuned setting.
+- Arm identity: the corrected arm used `a_rule="judged"`, `lambda_schedule="authors"` and
+  `reset_inner_state=True`. `"judged"` is the writer's accept/revert variant, not the authors' rule, contrary
+  to the wording of `PREREG_toy.md`; `a_rule="authors"` was not run. These results are not a test of the
+  authors' algorithm as published.
 - Two functions in 2-D and one budget: nothing here supports a claim for the Fig. 2 or Fig. 6 settings.
