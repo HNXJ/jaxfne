@@ -3936,9 +3936,9 @@
             "text": "Synchrony is highest in L5e and lowest in L6.",
             "discriminating": true,
             "evidence": {
-              "record": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
-              "state": "not tested",
-              "note": "The reported row used a per-cell Fano factor where the preregistration asks for the Fano factor of the summed count, so it does not measure synchrony. The reading that L2/3e is the most synchronous, so the small network is too synchronous, is invalid: the variance-to-mean ratio of a summed count grows with the number of cells (L5e has fewer cells at scale 0.1), and per cell L5e is still highest. On the summed count, L6 is lowest only loosely: L6e is 1.14 to 1.36, but L6i at 1.19 to 1.48 overlaps L4i and L5i at 1.45 to 1.93 (independent check). The valid evidence for excess synchrony is that correlations fall with scale in the recorded pilots (L2/3E 0.112, 0.036, 0.013; pilots/SCALE_PILOT_RESULT.md)."
+              "record": "artifacts/etudes/papers/potjans2014/run/p3_v2_rescore_syn_post_hoc_unsigned_2026-12-24.json",
+              "state": "holds with a condition",
+              "note": "Post hoc and unsigned: the Fano factor of the summed count of 100 cells, which the preregistration asks for, puts L5e highest (6.68) and L6 lowest (L6e 1.34, L6i 1.36) on the five signed rasters. L6 is lowest only loosely, since L4i and L5i are at 1.58 and 1.59. The signed run reported a per-cell Fano factor, which cannot see synchrony. Correlations fall with scale in the recorded pilots (L2/3E 0.112, 0.036, 0.013; pilots/SCALE_PILOT_RESULT.md)."
             }
           },
           {
@@ -4061,7 +4061,7 @@
           {
             "id": "6D",
             "status": "not run",
-            "note": "synchrony reported, never scored (P3 v2 secondary): a per-cell Fano factor, not the summed count the preregistration asks for, so the order (L5E lowest, L6E highest) does not measure synchrony"
+            "note": "synchrony reported, never scored (P3 v2 secondary). The signed run used a per-neuron Fano factor, which does not measure synchrony (2026-12-24). An unsigned rescore with the summed count of 100 cells puts L5E highest and L6 lowest"
           },
           {
             "id": "7A",
@@ -4841,7 +4841,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/mejias2016/p3_v2/score_p3_v2.json",
               "state": "holds with a condition",
-              "note": "Directed asymmetry averages +0.3565 in gamma and -0.4712 in alpha over seeds 20 to 24 (5 of 5 seeds pass the gate), but on fresh seed 101 the gamma value is -0.0443 (seed 100 gives +0.365), and the gate asks only for a positive mean."
+              "note": "Directed asymmetry averages +0.3565 in gamma and -0.4712 in alpha over seeds 20 to 24 (5 of 5 seeds pass the gate), but on fresh seed 101 the gamma value is -0.0443 (seed 100 gives +0.365), and the gate asks only for a positive mean. On seeds 30 to 39 the combined index is 0.39 (SD 0.13) with the connections and -0.03 (SD 0.12) without them."
             }
           },
           {
@@ -4849,9 +4849,19 @@
             "text": "Driving V1 raises V4 superficial gamma, and driving V4 lowers V1 superficial gamma and raises V1 deep alpha (Fig. 4).",
             "discriminating": true,
             "evidence": {
-              "record": "artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
-              "state": "not tested",
-              "note": "No criterion was declared or scored for the stimulation experiment."
+              "record": "artifacts/etudes/papers/mejias2016/fig4/RESULT_FIG4.md",
+              "state": "holds with a condition",
+              "note": "Peak power over rest, 30 trials: V4 gamma 3.53, V1 gamma 0.35 and V1 alpha 1.63 in jaxfne; 3.58, 0.58 and 1.32 in a NumPy transcription of the authors' code. Without the connections all are 0.94 to 0.98 and none is significant. The criteria were committed before the run and are unsigned."
+            }
+          },
+          {
+            "id": "synchrony-share",
+            "text": "Part of the V4 gamma rise needs the rhythm of the V1 input, not only its mean (Fig. 4B).",
+            "discriminating": true,
+            "evidence": {
+              "record": "artifacts/etudes/papers/mejias2016/fig4/RESULT_FIG4.md",
+              "state": "holds",
+              "note": "Stimulation gives more V4 gamma than a constant input of the same mean (p 5e-14 in jaxfne, 1e-12 in the authors' loop). The constant input gives 0.41 and 0.44 of the rise, under the 0.5 set for the paper's \"major part\", so that criterion fails."
             }
           },
           {
@@ -4898,7 +4908,15 @@
           },
           {
             "kind": "scoring",
-            "text": "Granger asymmetry: no uncoupled or shuffled control in the scored run."
+            "text": "Granger asymmetry: the unconnected control was run later, on seeds 30 to 39, under unsigned criteria whose order before the run cannot be shown."
+          },
+          {
+            "kind": "engine",
+            "text": "Fig. 4: jaxfne holds rates at or above 0 and the authors' code does not. The same floor in the authors' loop moves the V1 gamma ratio from 0.58 to 0.33 and the alpha ratio from 1.32 to 1.56."
+          },
+          {
+            "kind": "scoring",
+            "text": "Fig. 4: the V1 gamma drop is reproduced by a constant input of the same mean, so it shows feedback inhibition and not a travelling rhythm. For the V1 alpha rise the two routes disagree on the share of mean input (0.82 in jaxfne, 0.25 in the authors' loop)."
           }
         ]
       },
@@ -4933,19 +4951,23 @@
           },
           {
             "id": "4B",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
           },
           {
             "id": "4C",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
           },
           {
             "id": "4E",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
           },
           {
             "id": "4F",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
           },
           {
             "id": "5B",
@@ -5095,7 +5117,7 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20–24, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). The 30-area run is not done. Unsigned `prereg/P3_v2_draft.md` awaits owner signature. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
+      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20\u201324, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). The 30-area run is not done. Unsigned `prereg/P3_v2_draft.md` awaits owner signature. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
       "preregs": [],
       "files": {},
       "criteria": [],
@@ -5111,7 +5133,7 @@
       "title": "Mazzoni et al. 2015 RWS LFP proxy, Figs. 4\u20137",
       "citation": "Mazzoni, Lind\u00e9n, Cuntz, Lansner, Panzeri and Einevoll, PLoS Comput Biol 11(12):e1004584",
       "replica": {
-        "scope": "Main-text Figs. 4–7 (PLoS Comput Biol 2015, doi:10.1371/journal.pcbi.1004584). P6 public-API + scoped P3 v2 surrogate-cable PASS (seeds 20–24) under S-GT1a/S-GT1b/M-GT1; Dryad physical reference BLOCKED.",
+        "scope": "Main-text Figs. 4\u20137 (PLoS Comput Biol 2015, doi:10.1371/journal.pcbi.1004584). P6 public-API + scoped P3 v2 surrogate-cable PASS (seeds 20\u201324) under S-GT1a/S-GT1b/M-GT1; Dryad physical reference BLOCKED.",
         "panels": [
           {
             "id": "4F",
@@ -5205,7 +5227,7 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20–24`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
+      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
       "preregs": [],
       "files": {},
       "criteria": [],
@@ -5308,7 +5330,7 @@
       "title": "Lee, Pennartz and Mejias 2025 predictive coding motifs, Figs. 4, 6 and 7",
       "citation": "Lee, Pennartz and Mejias, PLoS Comput Biol 21(9):e1013469",
       "replica": {
-        "scope": "Main-text Figs. 2, 4, 5, 6 and 7 (PLoS Comput Biol 2025, doi:10.1371/journal.pcbi.1013469). Stage-0 motif search + P6 + scoped P3 v2 Track 1+2 PASS (seeds 20–24); Stage-0 173/512 and full MNIST Stage-1 DEFERRED.",
+        "scope": "Main-text Figs. 2, 4, 5, 6 and 7 (PLoS Comput Biol 2025, doi:10.1371/journal.pcbi.1013469). Stage-0 motif search + P6 + scoped P3 v2 Track 1+2 PASS (seeds 20\u201324); Stage-0 173/512 and full MNIST Stage-1 DEFERRED.",
         "panels": [
           {
             "id": "2",
