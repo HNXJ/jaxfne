@@ -87,8 +87,8 @@ settings of the sensitivity table it is inferred).
 
 ## Which claims depend on the choices
 
-- "Gradient methods stay in local minima": GD does not reach at any step tried, SGD only at step
-  0.05 (0.90) and rarely at 0.1 (0.03). It depends on the SGD step, which the paper does not state.
+- "Gradient methods stay in local minima": GD does not reach at any step tried; SGD reaches in
+  0.90 at step 0.05, 0.03 at 0.1 and 0.00 at the smaller steps. It depends on the SGD step, which the paper does not state.
 - "GSDR reaches the global minimum": depends on $a$, $C$ and the stochastic scale; at large $a$ also
   on the minimum being at the origin. At the library defaults it is not reproduced as a typical
   outcome.

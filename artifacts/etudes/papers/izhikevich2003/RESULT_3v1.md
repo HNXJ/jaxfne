@@ -8,7 +8,8 @@ repository); the script writes them again, and the receipt holds every spike tim
 Earlier runs of the script, before it was committed, did not finish; their logs are
 `run/receipts/3v1_run{1,2,3}.log` (run 1 stopped at a 900 s cap, run 2 crashed in K2 on the weight
 range (0, 0), run 3 has the seed lines only). The K2 range was changed to (0, 1e-9) after run 2. The
-receipt comes from a later run of the committed script; the five cell-1 counts are the same in all
+V1 assertion was added to the script before it was committed; when, relative to these runs, is not
+recorded. The receipt comes from a later run of the committed script; the five cell-1 counts are the same in all
 four.
 
 ## Criterion outcome: V2 pass in 5 of 5 seeds; proposed panel status `partial`
