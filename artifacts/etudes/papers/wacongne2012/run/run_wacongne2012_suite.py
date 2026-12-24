@@ -49,6 +49,27 @@ COL_B = "#1f77b4"
 COL_DIFF = "#2ca02c"
 
 
+def post_hoc_name(name: str, standard_selection: str) -> str:
+    """Output file name for a run made with a stated standard selection (never the recorded receipt name)."""
+    stem, dot, ext = name.rpartition(".")
+    return f"{stem}_post_hoc_{standard_selection}{dot}{ext}"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--diagnostics-only", action="store_true")
+    parser.add_argument("--full-1to1", action="store_true")
+    parser.add_argument("--lineages", action="store_true")
+    parser.add_argument("--canonical", action="store_true")
+    parser.add_argument(
+        "--standard-selection",
+        choices=("early", "time_matched"),
+        default="time_matched",
+        help="which standards the oddball and alternation contrasts use; outputs get post hoc file names",
+    )
+    return parser
+
+
 def _add_ref_panel(ax: plt.Axes, ref_path: Path, title: str) -> None:
     img = mpimg.imread(ref_path)
     ax.imshow(img)
@@ -461,13 +482,13 @@ def _plot_supp_ablations(
     plt.close(fig)
 
 
-def main() -> None:
+def main(standard_selection: str = "time_matched") -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
     base_dir = Path(__file__).resolve().parents[1]
     ref_dir = base_dir / "reference_figures"
     out_dir = base_dir / "results"
-    atlas_dir = out_dir / "atlas"
+    atlas_dir = out_dir / f"atlas_post_hoc_{standard_selection}"
     atlas_dir.mkdir(parents=True, exist_ok=True)
 
     c2 = run_c2_weber_delay_line_control(cfg, n_trials=10)
@@ -479,11 +500,11 @@ def main() -> None:
     fig7 = run_fig7_omission_study(cfg, n_seeds=8)
     print(f"[V5] Fig. 7 (n=8) done ({time.perf_counter()-t0:.1f}s)", flush=True)
 
-    fig2_4 = run_fig2_fig4_oddball_study(cfg, n_seeds=5)
+    fig2_4 = run_fig2_fig4_oddball_study(cfg, n_seeds=5, standard_selection=standard_selection)
     print(f"[V1] Fig. 2 & 4 (n=5) done ({time.perf_counter()-t0:.1f}s)", flush=True)
 
-    fig5_200 = run_fig5_alternating_study(cfg, n_seeds=5, isi_ms=200.0)
-    fig5_150 = run_fig5_alternating_study(cfg, n_seeds=3, isi_ms=150.0)
+    fig5_200 = run_fig5_alternating_study(cfg, n_seeds=5, isi_ms=200.0, standard_selection=standard_selection)
+    fig5_150 = run_fig5_alternating_study(cfg, n_seeds=3, isi_ms=150.0, standard_selection=standard_selection)
     print(f"[V3] Fig. 5 (200ms & 150ms) done ({time.perf_counter()-t0:.1f}s)", flush=True)
 
     fig6 = run_fig6_local_global_study(cfg, n_seeds=5)
@@ -495,7 +516,7 @@ def main() -> None:
     fig9 = run_fig9_prediction_vs_habituation_study(cfg, n_seeds=5)
     print(f"[V7] Fig. 9 (n=5) done ({time.perf_counter()-t0:.1f}s)", flush=True)
 
-    ab = run_ablations_study(cfg, n_seeds=3)
+    ab = run_ablations_study(cfg, n_seeds=3, standard_selection=standard_selection)
     print(f"[A1-A3] Ablations done ({time.perf_counter()-t0:.1f}s)", flush=True)
 
     _plot_atlas_fig2(ref_dir, atlas_dir, fig2_4)
@@ -510,6 +531,8 @@ def main() -> None:
     receipts = {
         "baseline_sha": "cf317cc80b0a6e8f662e4f0ece9f7e853249d85d",
         "config": asdict(cfg),
+        "standard_selection": standard_selection,
+        "status": "post hoc, unsigned",
         "elapsed_s": float(time.perf_counter() - t0),
         "c2_weber_delay_line": c2,
         "fig7_omission": fig7,
@@ -526,7 +549,7 @@ def main() -> None:
         "fig9_prediction_vs_habituation": fig9,
         "ablations": ab,
     }
-    rec_path = out_dir / "wacongne2012_receipts.json"
+    rec_path = out_dir / post_hoc_name("wacongne2012_receipts.json", standard_selection)
     rec_path.write_text(json.dumps(receipts, separators=(",", ":")), encoding="utf-8")
     print(f"Completed full suite in {receipts['elapsed_s']:.1f}s; receipts={rec_path.stat().st_size} bytes", flush=True)
 
@@ -648,17 +671,17 @@ def _plot_supp_mechanistic_diagnostics(atlas_dir: Path, diag: dict[str, Any]) ->
     plt.close(fig)
 
 
-def run_diagnostics_only() -> None:
+def run_diagnostics_only(standard_selection: str = "time_matched") -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
     base_dir = Path(__file__).resolve().parents[1]
     out_dir = base_dir / "results"
-    atlas_dir = out_dir / "atlas"
+    atlas_dir = out_dir / f"atlas_post_hoc_{standard_selection}"
     atlas_dir.mkdir(parents=True, exist_ok=True)
 
-    d1 = run_diag1_scaling_identifiability(cfg, n_seeds=3)
+    d1 = run_diag1_scaling_identifiability(cfg, n_seeds=3, standard_selection=standard_selection)
     print(f"[D1] Scaling identifiability done ({time.perf_counter()-t0:.1f}s)", flush=True)
-    d2 = run_diag2_physiological_mg_qualification(cfg, n_seeds=3)
+    d2 = run_diag2_physiological_mg_qualification(cfg, n_seeds=3, standard_selection=standard_selection)
     print(f"[D2] Physiological Mg2+ qualification done ({time.perf_counter()-t0:.1f}s)", flush=True)
     d3 = run_diag3_delay_line_secondary_peak(cfg, n_seeds=5)
     print(f"[D3] 540-neuron delay line done ({time.perf_counter()-t0:.1f}s)", flush=True)
@@ -670,6 +693,8 @@ def run_diagnostics_only() -> None:
     diag = {
         "baseline_sha": "cf317cc80b0a6e8f662e4f0ece9f7e853249d85d",
         "config": asdict(cfg),
+        "standard_selection": standard_selection,
+        "status": "post hoc, unsigned",
         "elapsed_s": float(time.perf_counter() - t0),
         "d1_scaling_identifiability": d1,
         "d2_physiological_mg": d2,
@@ -678,7 +703,7 @@ def run_diagnostics_only() -> None:
         "d5_generalization": d5,
     }
     _plot_supp_mechanistic_diagnostics(atlas_dir, diag)
-    diag_path = out_dir / "wacongne2012_mechanistic_diagnostics.json"
+    diag_path = out_dir / post_hoc_name("wacongne2012_mechanistic_diagnostics.json", standard_selection)
     diag_path.write_text(json.dumps(diag, separators=(",", ":")), encoding="utf-8")
     print(
         f"Completed diagnostics in {diag['elapsed_s']:.1f}s; receipts={diag_path.stat().st_size} bytes",
@@ -686,39 +711,45 @@ def run_diagnostics_only() -> None:
     )
 
 
-def run_full_1to1_only() -> None:
+def run_full_1to1_only(standard_selection: str = "time_matched") -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
     out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
-    res = run_full_1to1_investigation(cfg)
+    res = run_full_1to1_investigation(cfg, standard_selection=standard_selection)
     res["elapsed_s"] = float(time.perf_counter() - t0)
     res["baseline_sha"] = "cf317cc80b0a6e8f662e4f0ece9f7e853249d85d"
-    out_path = out_dir / "wacongne2012_full1to1_receipts.json"
+    res["standard_selection"] = standard_selection
+    res["status"] = "post hoc, unsigned"
+    out_path = out_dir / post_hoc_name("wacongne2012_full1to1_receipts.json", standard_selection)
     out_path.write_text(json.dumps(res, separators=(",", ":")), encoding="utf-8")
     print(f"Completed full 1:1 investigation in {res['elapsed_s']:.1f}s; receipts={out_path.stat().st_size} bytes", flush=True)
 
 
-def run_lineages_only() -> None:
+def run_lineages_only(standard_selection: str = "time_matched") -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
     out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
-    res = run_lineage_investigation(cfg)
+    res = run_lineage_investigation(cfg, standard_selection=standard_selection)
     res["elapsed_s"] = float(time.perf_counter() - t0)
     res["baseline_sha"] = "cd0de05464c33daff21185bcee10883ec3314625"
-    out_path = out_dir / "wacongne2012_lineage_investigation.json"
+    res["standard_selection"] = standard_selection
+    res["status"] = "post hoc, unsigned"
+    out_path = out_dir / post_hoc_name("wacongne2012_lineage_investigation.json", standard_selection)
     out_path.write_text(json.dumps(res, separators=(",", ":")), encoding="utf-8")
     print(f"Completed lineage investigation in {res['elapsed_s']:.1f}s; receipts={out_path.stat().st_size} bytes", flush=True)
 
 
-def run_canonical_only() -> None:
+def run_canonical_only(standard_selection: str = "time_matched") -> None:
     t0 = time.perf_counter()
     cfg = WacongneConfig(dt_ms=0.5)
     out_dir = Path(__file__).resolve().parents[1] / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
-    res = run_canonical_single_config_audit(cfg)
+    res = run_canonical_single_config_audit(cfg, standard_selection=standard_selection)
     res["elapsed_s"] = float(time.perf_counter() - t0)
+    res["standard_selection"] = standard_selection
+    res["status"] = "post hoc, unsigned"
     try:
         res["baseline_sha"] = subprocess.check_output(
             ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True
@@ -731,25 +762,20 @@ def run_canonical_only() -> None:
     except Exception:
         res["baseline_sha"] = "unknown"
         res["dirty_working_tree"] = True
-    out_path = out_dir / "wacongne2012_canonical_single_config.json"
+    out_path = out_dir / post_hoc_name("wacongne2012_canonical_single_config.json", standard_selection)
     out_path.write_text(json.dumps(res, separators=(",", ":")), encoding="utf-8")
     print(f"Completed canonical single-config audit in {res['elapsed_s']:.1f}s; receipts={out_path.stat().st_size} bytes", flush=True)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--diagnostics-only", action="store_true")
-    parser.add_argument("--full-1to1", action="store_true")
-    parser.add_argument("--lineages", action="store_true")
-    parser.add_argument("--canonical", action="store_true")
-    args = parser.parse_args()
+    args = build_parser().parse_args()
     if args.diagnostics_only:
-        run_diagnostics_only()
+        run_diagnostics_only(args.standard_selection)
     elif args.full_1to1:
-        run_full_1to1_only()
+        run_full_1to1_only(args.standard_selection)
     elif args.lineages:
-        run_lineages_only()
+        run_lineages_only(args.standard_selection)
     elif args.canonical:
-        run_canonical_only()
+        run_canonical_only(args.standard_selection)
     else:
-        main()
+        main(args.standard_selection)

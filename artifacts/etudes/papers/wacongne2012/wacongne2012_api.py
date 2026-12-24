@@ -1469,7 +1469,7 @@ def run_fig9_prediction_vs_habituation_study(
     }
 
 
-def run_ablations_study(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str, Any]:
+def run_ablations_study(cfg: WacongneConfig, n_seeds: int = 3, standard_selection: str = "early") -> dict[str, Any]:
     """Run Ablations A1 (strict literal L0), A2 (3-way Mg2+), and A3 (3-way m08 STDP)."""
     from dataclasses import replace
 
@@ -1511,7 +1511,7 @@ def run_ablations_study(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str, Any]
     a3_out = {}
     for m08_m in ("literal_sym", "anticausal_ltd", "causal_only"):
         c_m = replace(cfg, m08_mode=m08_m)
-        f2_m = run_fig2_fig4_oddball_study(c_m, n_seeds=n_seeds, n_tones=160)
+        f2_m = run_fig2_fig4_oddball_study(c_m, n_seeds=n_seeds, n_tones=160, standard_selection=standard_selection)
         p10 = f2_m["by_prob"]["10pct"]
         w_aa = np.asarray(f2_m["w_mp_by_prob"]["10pct"]["A_to_A"])
         w_ba = np.asarray(f2_m["w_mp_by_prob"]["10pct"]["B_to_A"])
@@ -1533,7 +1533,9 @@ def _jacobian_cond(J: np.ndarray) -> dict[str, Any]:
     return {"J": np.round(J, 4).tolist(), "singular_values": np.round(svals, 4).tolist(), "cond": cond}
 
 
-def run_diag1_scaling_identifiability(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str, Any]:
+def run_diag1_scaling_identifiability(
+    cfg: WacongneConfig, n_seeds: int = 3, standard_selection: str = "early"
+) -> dict[str, Any]:
     """D1: Test identifiability of (nmda_dp_scale, ca_scale) along iso-product 17.5 and off-product."""
     from dataclasses import replace
 
@@ -1552,7 +1554,8 @@ def run_diag1_scaling_identifiability(cfg: WacongneConfig, n_seeds: int = 3) -> 
         n_steps = int(round((50.0 + n_tones * soa_ms + 200.0) / dt))
         sched = make_tone_schedule(n_steps, dt, events, c.tone_amp, c.tone_dur_ms)
         dev_onsets = [50.0 + i * soa_ms for i in dev_idx]
-        std_onsets = [50.0 + i * soa_ms for i in std_idx[: max(len(dev_idx) * 2, 20)]]
+        std_pick = select_standards(std_idx, dev_idx, max(len(dev_idx) * 2, 20), standard_selection)
+        std_onsets = [50.0 + i * soa_ms for i in std_pick]
         nets0 = [build_network(c, seed=200 + s) for s in range(n_seeds)]
         res_list = simulate_protocol_batch(c, nets0, sched, plasticity_on=True, seeds=[300 + s for s in range(n_seeds)])
         dev_p_peak, smmn_layer, w_ma_pb_pk = [], [], []
@@ -1611,7 +1614,9 @@ def run_diag1_scaling_identifiability(cfg: WacongneConfig, n_seeds: int = 3) -> 
     }
 
 
-def run_diag2_physiological_mg_qualification(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str, Any]:
+def run_diag2_physiological_mg_qualification(
+    cfg: WacongneConfig, n_seeds: int = 3, standard_selection: str = "early"
+) -> dict[str, Any]:
     """D2: Qualify physiological Mg2+ (mM & Brunel-Wang) via active-state g_NMDA compensation."""
     from dataclasses import replace
 
@@ -1649,7 +1654,8 @@ def run_diag2_physiological_mg_qualification(cfg: WacongneConfig, n_seeds: int =
         n_steps = int(round((50.0 + 160 * 200.0 + 200.0) / dt))
         sched = make_tone_schedule(n_steps, dt, events, c_m.tone_amp, c_m.tone_dur_ms)
         dev_onsets = [50.0 + i * 200.0 for i in dev_idx]
-        std_onsets = [50.0 + i * 200.0 for i in std_idx[: max(len(dev_idx) * 2, 20)]]
+        std_pick = select_standards(std_idx, dev_idx, max(len(dev_idx) * 2, 20), standard_selection)
+        std_onsets = [50.0 + i * 200.0 for i in std_pick]
         nets0 = [build_network(c_m, seed=200 + s) for s in range(n_seeds)]
         res_list = simulate_protocol_batch(c_m, nets0, sched, plasticity_on=True, seeds=[300 + s for s in range(n_seeds)])
         nets_l = [with_learned_weights(nets0[s], res_list[s]["W_MP_final"], c_m.nmda_ampa_ratio) for s in range(n_seeds)]
@@ -1689,7 +1695,9 @@ def run_diag3_delay_line_secondary_peak(cfg: WacongneConfig, n_seeds: int = 5) -
 
     c_ext = replace(cfg, n_mem_groups=135)
     c2_ext = run_c2_weber_delay_line_control(c_ext, n_trials=6)
-    f2_ext = run_fig2_fig4_oddball_study(c_ext, n_seeds=n_seeds, n_tones=240, soa_ms=200.0)
+    f2_ext = run_fig2_fig4_oddball_study(
+        c_ext, n_seeds=n_seeds, n_tones=240, soa_ms=200.0, standard_selection=standard_selection
+    )
     # Re-run per-seed W_MP profiles at 10% for paired secondary-peak vs trough stats
     dt = c_ext.dt_ms
     n_mem_e = _layout(c_ext)[0]
@@ -1873,7 +1881,7 @@ def run_diag5_generalization(cfg: WacongneConfig, n_seeds: int = 3) -> dict[str,
     }
 
 
-def run_full_1to1_investigation(cfg: WacongneConfig) -> dict[str, Any]:
+def run_full_1to1_investigation(cfg: WacongneConfig, standard_selection: str = "early") -> dict[str, Any]:
     """G1: Investigate literal NMDA/Ca (50 ms tones, ca_scale=1.0), 400-E delay span, original trial counts, and Fig. 9 equilibrium."""
     from dataclasses import asdict, replace
 
@@ -1950,7 +1958,13 @@ def run_full_1to1_investigation(cfg: WacongneConfig) -> dict[str, Any]:
         n_steps = int(round((50.0 + 2000 * 200.0 + 250.0) / dt))
         sched = make_tone_schedule(n_steps, dt, events, cfg_1to1.tone_amp, cfg_1to1.tone_dur_ms)
         dev_onsets = [50.0 + i * 200.0 for i in dev_idx if i >= 200]
-        std_onsets = [50.0 + i * 200.0 for i in std_idx if i >= 200][: max(len(dev_onsets) * 2, 40)]
+        std_pick = select_standards(
+            [i for i in std_idx if i >= 200],
+            [i for i in dev_idx if i >= 200],
+            max(len(dev_onsets) * 2, 40),
+            standard_selection,
+        )
+        std_onsets = [50.0 + i * 200.0 for i in std_pick]
         nets0 = [build_network(cfg_1to1, seed=200 + s) for s in range(ns)]
         res_list = simulate_protocol_batch(cfg_1to1, nets0, sched, plasticity_on=True, seeds=[300 + s for s in range(ns)])
         dev_r, std_r, dev_n, std_n, smmn_l, w_aa_p1, w_ba_p1, w_ba_p2, w_trough = [], [], [], [], [], [], [], [], []
@@ -2001,7 +2015,9 @@ def run_full_1to1_investigation(cfg: WacongneConfig) -> dict[str, Any]:
     fig7_1500_compact = {k: v for k, v in fig7_1500.items() if k != "traces"}
 
     # I3c: Alternating Fig. 5 at 1500 pairs (3000 tones, 200 ms SOA, n=5)
-    fig5_1500 = run_fig5_alternating_study(cfg_1to1, n_seeds=5, n_tones=3000, isi_ms=200.0)
+    fig5_1500 = run_fig5_alternating_study(
+        cfg_1to1, n_seeds=5, n_tones=3000, isi_ms=200.0, standard_selection=standard_selection
+    )
     fig5_1500_compact = {
         "n_seeds": fig5_1500["n_seeds"],
         "n_tones": 3000,
@@ -2033,7 +2049,7 @@ def run_full_1to1_investigation(cfg: WacongneConfig) -> dict[str, Any]:
     }
 
 
-def run_lineage_investigation(cfg: WacongneConfig) -> dict[str, Any]:
+def run_lineage_investigation(cfg: WacongneConfig, standard_selection: str = "early") -> dict[str, Any]:
     """Investigate distinct Wacongne (2012) lineages: L0 (literal), L1 (ca_scale=1.0), M1 (Fig.5 fix), M2 (Fig.9)."""
     dt = cfg.dt_ms
     n_mem_e, _, _, _, _, _, _, _ = _layout(cfg)
@@ -2099,10 +2115,12 @@ def run_lineage_investigation(cfg: WacongneConfig) -> dict[str, Any]:
     print("[L1c] c_d threshold sweep done", flush=True)
 
     # M1: Corrected Fig. 5 (even-index alt_idx -> tone A)
-    m1_200 = run_fig5_alternating_study(cfg, n_seeds=5, n_tones=240, isi_ms=200.0)
-    m1_150 = run_fig5_alternating_study(cfg, n_seeds=5, n_tones=240, isi_ms=150.0)
+    m1_200 = run_fig5_alternating_study(cfg, n_seeds=5, n_tones=240, isi_ms=200.0, standard_selection=standard_selection)
+    m1_150 = run_fig5_alternating_study(cfg, n_seeds=5, n_tones=240, isi_ms=150.0, standard_selection=standard_selection)
     c_1to1 = replace(cfg, w_M_chain=4.5)
-    m1_1500 = run_fig5_alternating_study(c_1to1, n_seeds=5, n_tones=1000, isi_ms=200.0)
+    m1_1500 = run_fig5_alternating_study(
+        c_1to1, n_seeds=5, n_tones=1000, isi_ms=200.0, standard_selection=standard_selection
+    )
     m1 = {
         "w55_240tones_200ms": {"stats_D_A_rate": m1_200["stats_D_A_rate"], "stats_P_A_nmda": m1_200["stats_P_A_nmda"]},
         "w55_240tones_150ms": {"stats_D_A_rate": m1_150["stats_D_A_rate"], "stats_P_A_nmda": m1_150["stats_P_A_nmda"]},
@@ -2195,7 +2213,7 @@ def run_lineage_investigation(cfg: WacongneConfig) -> dict[str, Any]:
     }
 
 
-def run_canonical_single_config_audit(cfg: WacongneConfig) -> dict[str, Any]:
+def run_canonical_single_config_audit(cfg: WacongneConfig, standard_selection: str = "early") -> dict[str, Any]:
     """Evaluate ONE single frozen canonical configuration across ALL 8 paradigms (Figs. 2-9).
 
     First pilots C_canon_A (ca_scale=1.0, ca_tau_ms=20.0) vs C_canon_B (ca_scale=3.5, ca_tau_ms=0.0)
@@ -2207,7 +2225,7 @@ def run_canonical_single_config_audit(cfg: WacongneConfig) -> dict[str, Any]:
 
     pilot: dict[str, Any] = {}
     for label, c_cand in (("C_canon_A_ca1_tau20", c_a), ("C_canon_B_ca35_inst", c_b)):
-        f2_p = run_fig2_fig4_oddball_study(c_cand, n_seeds=3, n_tones=240)
+        f2_p = run_fig2_fig4_oddball_study(c_cand, n_seeds=3, n_tones=240, standard_selection=standard_selection)
         f7_p = run_fig7_omission_study(c_cand, n_seeds=3, n_train_pairs=120, n_test_pairs=80, isi_ms=200.0, pair_soa_ms=550.0)
         pilot[label] = {
             "fig2_10pct_D_rate_d": f2_p["by_prob"]["10pct"]["stats_D_rate"]["cohens_d"],
@@ -2224,8 +2242,8 @@ def run_canonical_single_config_audit(cfg: WacongneConfig) -> dict[str, Any]:
     print(f"[Canonical] Selected frozen C_canon={chosen_label}", flush=True)
 
     f3 = run_c2_weber_delay_line_control(c_canon, n_trials=10)
-    f2_4 = run_fig2_fig4_oddball_study(c_canon, n_seeds=5, n_tones=2000)
-    f5 = run_fig5_alternating_study(c_canon, n_seeds=5, n_tones=1000, isi_ms=200.0)
+    f2_4 = run_fig2_fig4_oddball_study(c_canon, n_seeds=5, n_tones=2000, standard_selection=standard_selection)
+    f5 = run_fig5_alternating_study(c_canon, n_seeds=5, n_tones=1000, isi_ms=200.0, standard_selection=standard_selection)
     f6 = run_fig6_local_global_study(c_canon, n_seeds=5)
     f7 = run_fig7_omission_study(c_canon, n_seeds=5, n_train_pairs=300, n_test_pairs=150, isi_ms=200.0, pair_soa_ms=550.0)
     f8 = run_fig8_duration_and_irregularity_study(c_canon, n_seeds=5)

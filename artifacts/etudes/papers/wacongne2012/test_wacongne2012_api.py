@@ -272,3 +272,93 @@ def test_oddball_study_records_standard_selection():
     new = run_fig2_fig4_oddball_study(cfg, n_seeds=1, n_tones=80, standard_selection="time_matched")
     assert new["standard_selection"] == "time_matched"
     assert np.isfinite(new["by_prob"]["10pct"]["stats_D_rate"]["mean_a"])
+
+
+class _Stop(Exception):
+    pass
+
+
+def _record_selection(monkeypatch, api):
+    seen: list[str] = []
+
+    def _rec(std_idx, dev_idx, n, mode="early"):
+        seen.append(mode)
+        raise _Stop
+
+    monkeypatch.setattr(api, "select_standards", _rec)
+    return seen
+
+
+def test_diagnostic_oddballs_route_through_select_standards(monkeypatch):
+    """diag1 and diag2 pass standard_selection to select_standards (stubbed simulator)."""
+    import inspect
+
+    import pytest
+
+    from artifacts.etudes.papers.wacongne2012 import wacongne2012_api as api
+
+    monkeypatch.setattr(api, "run_fig7_omission_study", lambda *a, **k: {})
+    monkeypatch.setattr(
+        api,
+        "run_fig3_oddball_snapshot",
+        lambda *a, **k: {"t_rel_ms": np.arange(-50.0, 300.0), "B": {"P": {"mean_v": np.zeros(350)}}},
+    )
+    monkeypatch.setattr(api, "build_network", lambda *a, **k: None)
+    monkeypatch.setattr(api, "make_tone_schedule", lambda *a, **k: None)
+    monkeypatch.setattr(api, "simulate_protocol_batch", lambda *a, **k: [])
+    cfg = WacongneConfig(dt_ms=0.5)
+    for fn in (api.run_diag1_scaling_identifiability, api.run_diag2_physiological_mg_qualification):
+        assert inspect.signature(fn).parameters["standard_selection"].default == "early"
+        for mode in ("early", "time_matched"):
+            seen = _record_selection(monkeypatch, api)
+            with pytest.raises(_Stop):
+                fn(cfg, n_seeds=1, standard_selection=mode)
+            assert seen == [mode], f"{fn.__name__} ignored standard_selection={mode}"
+
+
+def test_full_1to1_and_canonical_pass_standard_selection(monkeypatch):
+    import inspect
+
+    import pytest
+
+    from artifacts.etudes.papers.wacongne2012 import wacongne2012_api as api
+
+    cfg = WacongneConfig(dt_ms=0.5)
+    n_mem_e = api._layout(cfg)[0]
+    fake = {"W_MP_final": np.zeros((2 * n_mem_e, 2 * api.N_SUB)), "I_NMDA_P_B": np.zeros(2000)}
+    monkeypatch.setattr(api, "build_network", lambda *a, **k: None)
+    monkeypatch.setattr(api, "make_tone_schedule", lambda *a, **k: None)
+    monkeypatch.setattr(api, "simulate_protocol_batch", lambda *a, **k: [fake] * 5)
+    monkeypatch.setattr(api, "run_c2_weber_delay_line_control", lambda *a, **k: {"stage_latency_stats": {}, "rest_spk_mean": 0.0})
+    assert inspect.signature(api.run_full_1to1_investigation).parameters["standard_selection"].default == "early"
+    for mode in ("early", "time_matched"):
+        seen = _record_selection(monkeypatch, api)
+        with pytest.raises(_Stop):
+            api.run_full_1to1_investigation(cfg, standard_selection=mode)
+        assert seen == [mode]
+
+    calls: list[str] = []
+
+    def _fig2(*a, **k):
+        calls.append(k.get("standard_selection", "early"))
+        raise _Stop
+
+    monkeypatch.setattr(api, "run_fig2_fig4_oddball_study", _fig2)
+    assert inspect.signature(api.run_canonical_single_config_audit).parameters["standard_selection"].default == "early"
+    with pytest.raises(_Stop):
+        api.run_canonical_single_config_audit(cfg, standard_selection="time_matched")
+    assert calls == ["time_matched"]
+
+
+def test_suite_runner_defaults_to_time_matched_and_post_hoc_names():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "run" / "run_wacongne2012_suite.py"
+    spec = importlib.util.spec_from_file_location("_w12_suite_runner", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    args = mod.build_parser().parse_args([])
+    assert args.standard_selection == "time_matched"
+    assert mod.post_hoc_name("wacongne2012_receipts.json", "time_matched") == "wacongne2012_receipts_post_hoc_time_matched.json"
+    assert mod.post_hoc_name("wacongne2012_receipts.json", "early") == "wacongne2012_receipts_post_hoc_early.json"
