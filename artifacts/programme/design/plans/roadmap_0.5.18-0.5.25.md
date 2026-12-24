@@ -66,7 +66,7 @@ to a version, except C2 (refreeze at the paper tag) and C9 (reproducibility), wh
    plan only.
 3. **R3** Accept this order. The change from the todo: consumer field work (0.5.19) goes ahead of cortical P3
    repair (0.5.20), because LANSA ranks it first and it needs no signature.
-4. **R4** G-7 wave 2: the relocation policy for pinned records (O-0518-DOC0510).
+4. **R4** Ruled 2026-12-24: the pinned records stay in jaxfne (closes O-0518-DOC0510).
 5. **R5** Ruled 2026-12-20: `jnwb >= latest` and `jaxfne >= latest`; floors track each latest PyPI release.
 6. **R6** The arXiv baseline: stay on v0.5.15, or refreeze at a later tag (decides C2/C9 and D9).
 7. **R7** P3 preregistration signatures (lee2025, mazzoni2015, mejias2016 now; potjans2014, destexhe2009 and

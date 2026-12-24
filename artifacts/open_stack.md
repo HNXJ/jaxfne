@@ -8,7 +8,6 @@ Each line has its todo row, named in the line.
 ## Owner-Held / Blocked Decisions
 
 - O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv
-- O-0518-DOC0510 `G-6` (`<= 2,828`) met at `2,774` files (`40` docs, `7` scripts, `297` unpinned `b2_0510` receipts relocated to `jaxfne-research`); remaining pinned Wave 2 (`32` `artifacts/legacy/`, `28` `artifacts/archive/`, `73` `artifacts/e2/preregistration/`) awaits owner record-relocation policy in `scripts/record_hashes.json` (`72` `artifacts/protocol_*` frozen-cited `KEEP_PINNED`) | Hamm | since 2026-12-17 | closes when owner rules on pinned relocation policy (`task-0518-doc0510`, `G-7`)
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
 
