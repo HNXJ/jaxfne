@@ -29,4 +29,4 @@ unreachable supplement, login-walled anatomy files).
 
 ## Status
 
-P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) local/two-area PASS** (`p3_v2/score_p3_v2.json`: `5/5` finite, `float64` diff `0.0`, `VAR(12)` stable, `5/5` seed-level pass, `mean_DAI_gamma=+0.3565`, `mean_DAI_alpha=-0.4712`, `mean_mDAI=+0.4139`; `17/17` + `2/2` P6 tests). 30-area `core-nets.org` FLN/SLN matrix remains `BLOCKED`.
+P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) local/two-area PASS** (`p3_v2/score_p3_v2.json`: `5/5` finite, `float64` diff `3.07e-9` (the recorded `0.0` came from a float32 run; corrected 2026-12-24), `VAR(12)` stable, `5/5` seed-level pass, `mean_DAI_gamma=+0.3565`, `mean_DAI_alpha=-0.4712`, `mean_mDAI=+0.4139`; `17/17` + `2/2` P6 tests). 30-area `core-nets.org` FLN/SLN matrix remains `BLOCKED`.
