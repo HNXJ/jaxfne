@@ -171,7 +171,7 @@ supplied reports and did not rerun the checks.
 - No frozen receipt or prereg changes. The izh2003 receipts gain fields: this is an S23 repin, listed for approval.
 - Work: one lane, about one day including the evidence matrix runs.
 
-## jax 0.12 (measured 2026-12-23; proposal, HN rules)
+## jax 0.12 (measured 2026-12-23; bounds ruled 2026-12-24)
 
 Question: which of the four route comparisons that fail on jax 0.12.1 need a bound before the cap `jax<0.12` rises.
 No assertion is relaxed here. Linux CPU, float32, one thread. AdEx: 96 drive seeds; the models of
@@ -206,12 +206,12 @@ Reading:
   and no spike moves. HN's ruling "do NOT raise on a future failure" stands, so the bound is unchanged and this is
   reported for a ruling.
 
-Proposal, applied only when the cap rises: `w` atol 3e-4 pA; MCC `sources` atol 1.9e-5 and `V_m` atol 1.1e-4 mV; HH
+Ruled (HN, 2026-12-24: "yes proceed" to these limits, to take effect only when jaxfne starts allowing jax 0.12): `w` atol 3e-4 pA; MCC `sources` atol 1.9e-5 and `V_m` atol 1.1e-4 mV; HH
 float32 asserts spikes and the 0.1 mV peak, and the float64 test `test_batch_multi_path_matches_serial_float64`
 (added now, a new check) carries the strict comparison. The one-ulp boundary control on `w` in
 `test_simulate_seed_determinism` would change with the bound; `g` and `ref` stay bitwise.
 
-Not covered: the six tests against stored values and the position digest, which hold on the recording CPU target only.
+Not ruled: the 1e-4 mV contract on AdEx `V_m`, and the six tests against stored values and the position digest, which hold on the recording CPU target only.
 
 Measured on `bdbec1f4` (the float64 defect on `55c89f8b`). The scripts and raw numbers are archived outside the repository, in
 `jax012_route_differences_2026-12-23` (ask the maintainers).
