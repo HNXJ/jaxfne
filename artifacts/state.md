@@ -13,7 +13,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
   - **Contents:** the entries below on the fractal kernel, the field spectral page, the documentation menu, the sign of HDP weights and `task-0520-homeostatic-sign`. The field coupling (`O-0518-FIELD`) came later and is on `dev` alone.
   - **Found in review:** the check of `w_min` against `w_max` broke `jit`, `grad` and `vmap` over the bounds (repaired with tests); the homeostasis page said that the built-in controller lifts silent cells and that `k_gain = 0` is always a null control (it is one when `eta = 0`).
 
-- **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/ref/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
+- **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/release/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
   - **`PR #147` (`main@b065907a`):** cherry-picked `c34a8855` (initials-only `HN` manuscript PDFs) onto `v0.5.18` `main` (`5/5` `CI (Release)` checks passed; zero unreleased `0.5.19` commits pulled).
   - **`task-0520-homeostatic-sign` (`dev@6c4038b1`):** sign-preserving bounds in `simulate_edge_recurrent_izhikevich_homeostatic` (`2,520 -> 0` positive flips; `eta == 0` untouched; `33 passed`; audit `ACCEPT`).
   - **`O-0518-FIELD` (`dev@6c17011b`):** added `disc_averaged_potential_v`, `disc_averaged_potential_matrix`, `density_conservation_scale`, and `finite_coherence_ephaptic_calibration` in `jaxfne/fields/ephaptic.py` + API docs (`518` tests passing across batch + regression suite; audit `ACCEPT` after `d2222545`).
