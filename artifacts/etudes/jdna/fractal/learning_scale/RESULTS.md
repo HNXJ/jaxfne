@@ -157,10 +157,14 @@ Three development seeds per genome and depth. Six candidates and one fallback of
 | 10 | 82,944 | 3 of 3 | 4.0, 3.7, 3.5 | 1.2, 1.0, 0.8 | 0.299, 0.282, 0.238 | 1.96, 1.54, 1.97 | 0.28, 0.25, 0.25 |
 | 12 | 331,776 | 3 of 3 | 3.6, 3.5, 3.1 | 1.2, 1.0, 0.7 | 0.330, 0.299, 0.225 | 1.85, 1.44, 1.94 | 0.24, 0.25, 0.24 |
 
-At d 4 the same rule gives G274 itself, which passes in 3 of 3 on two cue schedules.
+- **These are about three independent observations, not six.** d 10 and d 12 used the same three cue schedules, and their single answers correlate at 0.92 to 0.99.
+- Predicted for d 12: B 3.5 to 5 Hz and d' 1.5 to 3. Seed 3 missed B (3.13 Hz), seed 2 missed d' (1.44).
+- **The rule is not reliable at d 4,** where it gives G274 itself. Seeds 1 to 3 pass on a new cue schedule, but of six other seeds only 2 pass (reviewer, CPU). With 100 cues 3 of these 6 meet the limits for B, D/B and d'. Seeds 1 to 3 are unusually good.
+- **Three in-group levels are not shown to be needed.** With the A-B link alone, seeds 1 to 3 pass at d 4, and at d 6 with the delays of d 12 two of two (reviewer, CPU). What the data support: few learned in-group inputs do no harm, many do.
+- **Size adds nothing here.** One network of 5,184 cells with the delays of d 12 gives nearly the same answers cue by cue (r 0.84 to 0.93, reviewer, CPU).
 
 **How safe the passes are** (bootstrap over the 20 answers of each kind, exploratory). The error of D/B for one network is 0.04 to 0.06, and the group that was never paired answers with 0.23 to 0.33 of B. New cues would let a network of d 10 or 12 pass with a probability of 0.53 to 0.95, 0.78 on average. Seed 1 at d 12 (D/B 0.330) is a coin toss. The recall itself is not in doubt: the lower bound of the gain is 1.7 to 2.2 Hz in all six.
 
-**Consequence for a confirmation.** If the true pass rates are like these, the rule of SPEC.md section 7 (30 networks, at most two failures, none at d 14) would be met with a probability of about 0.03 with 20 cues and 0.25 with 80. It has to be redesigned before held-out seeds are used.
+**Consequence for a confirmation.** If the true pass rates are like these, the rule of SPEC.md section 7 (30 networks, at most two failures, none at d 14) would be met with a probability of about 0.03 with 20 cues. With 80 cues the large sizes alone would give between 0.2 and 0.9, depending on the true D/B, which these runs do not fix; d 4 fails too often for any number of cues. **No confirmation is run**, because a pass at d 14 would add little to what 5,184 cells already show.
 
-**What this does not show.** The genome is not one genome for all sizes yet: the present grammar counts levels from the bottom, so each depth needs its own number. The circuit is not nested either, because the lower levels carry no learned synapse and a new level changes which synapses learn. d 14 was not run. Seeds 1 to 3 also shaped the hypothesis.
+**What this does not show.** The genome is not one genome for all sizes yet: the present grammar counts levels from the bottom, so each depth needs its own number. The circuit is not nested either, because the lower levels carry no learned synapse and a new level changes which synapses learn. d 14 was not run. Seeds 1 to 3 also shaped the hypothesis. K2 has five learned synapses per E cell at every depth, so it does not lead to 10⁹ plastic synapses: at d 16 it has 24 million.

@@ -294,7 +294,7 @@ Corrected d' of G274: 1.41, 1.95, 1.56 at d 4; 0.59, 0.14, 0.33 at d 10.
 
 Stage 2 stays a null and V, W and C are not scored again.
 
-**Why no more seeds for V or W.** Every learned level adds about the same coupling w (relative to G274), whatever the depth. Quiet needs the sum over the in-group levels, w(d-1-L) with L the first learned level, to stay below about 5 to 7; recall through the single A-B level needs w of about 0.5 to 0.6 or more. So each genome of this grammar with equal levels works in a limited window of depths. V reaches 6.25 at d 14 and W 8.1. This is a linear argument from few points, with an error of perhaps two levels.
+**Why no more seeds for V or W.** Every learned level adds about the same coupling w (relative to G274), whatever the depth. Quiet needs the sum over the in-group levels, w(d-1-L) with L the first learned level, to stay below about 5 to 7; recall through the single A-B level needs w of about 0.5 to 0.6 or more. So each genome of this grammar with equal levels works in a limited window of depths. V reaches 6.25 at d 14 and W 8.1. This is a linear argument from few points, with an error of perhaps two levels. (Added 2026-12-24 after the runs: it assumes that the learned synapses form a loop; see section 17.)
 
 **Hypothesis H2.** Recall is reliable at any size if a fixed number of in-group levels learns at full weight. The rule "first learned level = d - 4" keeps three such levels: it is G274 itself at d 4 and K2 at d 12.
 
@@ -312,3 +312,41 @@ Stage 2 stays a null and V, W and C are not scored again.
 **Prediction.** 3 of 3 at d 12 with probability 0.65. B 3.5 to 5 Hz, d' 1.5 to 3. The most likely failure is specificity (contest D/B 0.24-0.25).
 
 **What success would not show.** Such a genome is no longer nested: adding a level changes which synapses learn, and the lower levels carry no learned synapse. The claim would be "this learning motif works at any size tested", not "a self-similar circuit keeps learning as it grows". That is a change of the question in section 1 and would be stated with every result.
+
+## 17. Balanced learning and two controls (fixed 2026-12-24, before their runs)
+
+HN, 2026-12-24: connections should be balanced in learning; do what is mathematically justified.
+
+**The argument.** In a nested circuit every level is first the link that recalls and later an in-group level. So every level needs the full coupling w, and the learned in-group input (d-1)w grows without limit. A linear tree model (`balance.py model`) then leaves few ways out:
+
+| Balance | Stable at every depth | Recall kept | Nested |
+|---|---|---|---|
+| fixed local inhibition, or a fixed amount per level | no, or recall is lost | no | yes |
+| learned input per cell held constant | yes | falls as 1/d | yes |
+| few in-group levels learn (H2) | yes | yes | no |
+| **local inhibition that grows with the learned in-group input** | yes | yes | yes |
+| **no loop: learned synapses only from senders to receivers** | yes | yes | yes |
+
+Local inhibition acts on a module's own activity, so it cancels the loop and leaves the link alone. The model has no delays and no spikes; inhibition that follows E cells can start a fast rhythm of its own.
+
+**Seen before these tests.** Everything above; F9 and the link alone on the CPU up to d 6 (seeds 1 to 3; F9 also at d 4 on six other seeds, 1 of 6 strict passes).
+
+```json
+{"name":"LinkOnly_d12","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":80,"first_level":11},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9}]}
+{"name":"F9","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"S","adex":"E","count":24,"excitatory":true,"i_ext_pA":300},{"name":"R","adex":"E","count":48,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"S","dst":"R","k0":3,"weight_nS":0.1,"plastic":true,"w_max_nS":80},{"src":"PV","dst":"S","k0":5,"rho":0,"weight_nS":9},{"src":"PV","dst":"R","k0":5,"rho":0,"weight_nS":9}]}
+{"name":"G274P","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":80},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9},{"src":"E","dst":"PV","k0":24,"rho":0,"weight_nS":0.001}]}
+```
+
+**Test 1, link alone.** `LinkOnly_d12` at d 12, strict score, seeds 1 to 3, schedule 3000. 3 of 3: "three in-group levels" is dropped from H2, one learned link is enough. Two or more failures: in-group levels are needed at size. One failure: undetermined. Prediction: 3 of 3.
+
+**Test 2, no loop.** F9, unchanged, at d 12, seeds 21 to 23, schedule 11000 plus the network seed. A network passes with sd ≤ 1 Hz, "alive" and "calm", B ≥ 2 Hz and B ≥ 3 times B before learning. D/B and d' are reported and do not decide, because F9 already fails them at d 4 on new seeds. Only after 3 of 3: d 14 with schedule 12000. Two or more failures in a step end this route; one is undetermined. No tuning. Prediction: no peak of 3-6 Hz in the rate, B 3 to 4 Hz.
+
+**Test 3, balance.** G274P is G274 with 24 local E→PV inputs of 0.001 nS per PV cell. It is trained at d 12 (seeds 1 and 2), frozen, and only this weight is raised to 0.1, 0.3 and 0.6 nS; the PV current is lowered until the PV rate is within 2 % of the first copy. sd over 3 s, then the 20 cues of each kind of the strict schedule.
+- **The idea is supported** if one and the same weight gives, in both seeds, sd ≤ 1.5 Hz, B ≥ 2 Hz and |D| ≤ B/3, and the first copy bursts (sd ≥ 3.5 Hz). Then a learning rule for the inhibition is worth writing.
+- **It is refuted in this form** if no weight takes the sd to 1.5 Hz in either seed, or if every weight that does leaves B below 2 Hz.
+- Anything else is undetermined. d' and the peak above 12 Hz are reported.
+- An arm whose PV rate is not matched does not count.
+- Prediction: 0.3 nS is enough for the sd; B falls to 2 to 4 Hz. The most likely failure is specificity.
+
+A frozen copy shows what matched inhibition does to weights learned without it. It does not show that a network learns with it.
+
