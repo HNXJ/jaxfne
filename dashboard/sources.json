@@ -3015,7 +3015,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
               "state": "partly",
-              "note": "On the two seeds that stay alive CV is 2.604 and 2.606 (e 0.054 and 0.055 against a band of 0.05) and the correlation 0.0069 and 0.0085, at 46 Hz. The signed row E4 expects RS in 1 to 10 Hz and PY 1 to 3 Hz (inset), reported not gated, while the paper's small-network text notes about 40 Hz; the tree disagrees with itself and Fig. 6B's inset has not been read. The lane's own record calls the 40 to 50 Hz of the surviving seeds a hyperactive attractor, not the paper's state (CALIBRATION.md, step 6), so only CV and correlation are shown, not the rate."
+              "note": "On the two seeds that stay alive CV is 2.604 and 2.606 (e 0.054 and 0.055 against a band of 0.05) and the correlation 0.0069 and 0.0085, at 46 Hz. The signed row E4 expects RS in 1 to 10 Hz and PY 1 to 3 Hz (inset), reported not gated, and Fig. 6B's inset has not been read. The rates near 40 Hz in the paper (44 Hz in Fig. 10D) are for the thalamocortical network, not for the cortical network of Fig. 6B, so they do not support 46 Hz here. The lane's own record calls the 40 to 50 Hz of the surviving seeds a hyperactive attractor, not the paper's state (CALIBRATION.md, step 6), so only CV and correlation are shown, not the rate."
             }
           },
           {
@@ -3938,7 +3938,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
               "state": "not tested",
-              "note": "The reported row used a per-cell Fano factor where the preregistration asks for the Fano factor of the summed count, so it does not measure synchrony. The reading that L2/3e is the most synchronous, so the small network is too synchronous, is invalid: the variance-to-mean ratio of a summed count grows with the number of cells (L5e has fewer cells at scale 0.1), and per cell L5e is still highest. The valid evidence is that correlations fall with scale in the recorded pilots (L2/3E 0.112, 0.036, 0.013; pilots/SCALE_PILOT_RESULT.md)."
+              "note": "The reported row used a per-cell Fano factor where the preregistration asks for the Fano factor of the summed count, so it does not measure synchrony. The reading that L2/3e is the most synchronous, so the small network is too synchronous, is invalid: the variance-to-mean ratio of a summed count grows with the number of cells (L5e has fewer cells at scale 0.1), and per cell L5e is still highest. On the summed count, L6 is lowest only loosely: L6e is 1.14 to 1.36, but L6i at 1.19 to 1.48 overlaps L4i and L5i at 1.45 to 1.93 (independent check). The valid evidence for excess synchrony is that correlations fall with scale in the recorded pilots (L2/3E 0.112, 0.036, 0.013; pilots/SCALE_PILOT_RESULT.md)."
             }
           },
           {
@@ -3981,7 +3981,7 @@
           },
           {
             "kind": "scoring",
-            "text": "L2/3e is the real quantitative miss: 1.51 against 0.86 Hz at scale 0.1 (e 0.75), and it is still outside at scale 0.3. The layer order of rates is loose in layer 6: L6e is lowest of the excitatory rates, but L6i overlaps the other inhibitory rates (independent check)."
+            "text": "L2/3e is the real quantitative miss: 1.51 against 0.86 Hz at scale 0.1 (e 0.75), and it is still outside at scale 0.3."
           },
           {
             "kind": "scoring",
@@ -5260,7 +5260,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/lee2025/CALIBRATION.md",
               "state": "holds with a condition",
-              "note": "135 of 512 connectivities are universal across all contrasts and up to 215 depend on the contrast. A search with the authors' code settings gives 78 (p6/score_p6.json), and the paper's 173 counts combinations of one wiring and two input patterns, where this tree finds 1,836 or 2,494 (CALIBRATION.md), about ten times more, so the mismatch is larger than the [135, 215] range implies. This is an existence result and does not establish replication, because the authors' stimulus magnitudes are unreported."
+              "note": "135 of 512 connectivities support both error types at every contrast tested, 80 more only at some contrasts, and the count reaches 215 at the most extreme one. A search with the authors' code settings gives 78 (p6/score_p6.json), and the paper's 173 counts combinations of one wiring and two input patterns, where this tree finds 1,836 or 2,494 (CALIBRATION.md), about ten times more, so the mismatch is larger than the [135, 215] range implies. This is an existence result and does not establish replication, because the authors' stimulus magnitudes are unreported."
             }
           },
           {

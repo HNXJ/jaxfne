@@ -102,7 +102,7 @@ p.lede, .small { color: var(--muted); }
 }
 
 /* Cards and KPI cards. */
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap); margin: 12px 0 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--gap); margin: 12px 0 24px; }
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 14px; cursor: pointer; color: inherit; width: 100%; font: inherit; text-align: left;
@@ -148,6 +148,7 @@ tr.group-row th { background: var(--bg); }
 .chip-conditional { background: var(--chip-conditional-bg); color: var(--chip-conditional-fg); }
 .chip-accent { background: var(--chip-accent-bg); color: var(--chip-accent-fg); }
 .chip-class { margin-right: 4px; }
+.card .chip { white-space: normal; max-width: 100%; }
 .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
 
 /* Main lesson: box on a paper page, state line and filter on the overview, claim on a card. */

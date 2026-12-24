@@ -299,6 +299,22 @@ def test_every_chip_class_the_script_names_is_styled():
     assert "chip-conditional" in js
 
 
+@pytest.mark.parametrize("width", (1280, 390))
+def test_no_chip_runs_out_of_its_card(browser, tmp_path, width):
+    site = _build_site(tmp_path)
+    with _session(browser, site) as (page, _errors):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_function(HEADING_IS, arg="Overview", timeout=15000)
+        n_chips, over = page.evaluate("""() => {
+            const chips = [...document.querySelectorAll('#view a.card .chip')];
+            const past = chips.filter(c => c.getBoundingClientRect().right
+                > c.closest('a.card').getBoundingClientRect().right);
+            return [chips.length, past.map(c => c.closest('a.card').getAttribute('href') + ' ' + c.textContent)];
+        }""")
+        assert n_chips > 0, "no chip on any card: the check would be empty"
+        assert over == [], f"at {width} px: {over}"
+
+
 def test_lesson_chips_on_cards_and_paper_pages_equal_the_data_and_the_filter_works(browser, tmp_path):
     data = json.loads(DATA.read_text(encoding="utf-8"))
     papers = {p["id"]: p for p in data["papers"]}
