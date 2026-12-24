@@ -81,9 +81,9 @@ def test_disc_averaged_reciprocity_and_limits_f64():
             assert abs(g12 - g21) / max(abs(g12), 1e-30) < 1e-14
 
         # Exact coplanar self-resistance: 4 I / (3 pi^2 sigma R)
-        R, I, sig = 75.0, 2.5, 0.33
-        expected_self = (4.0 * I * 1e-12) / (3.0 * (math.pi ** 2) * sig * (R * 1e-6))
-        got_self = float(disc_averaged_potential_v(0.0, R, R, current_pA=I, sigma_s_per_m=sig))
+        R, cur, sig = 75.0, 2.5, 0.33
+        expected_self = (4.0 * cur * 1e-12) / (3.0 * (math.pi ** 2) * sig * (R * 1e-6))
+        got_self = float(disc_averaged_potential_v(0.0, R, R, current_pA=cur, sigma_s_per_m=sig))
         np.testing.assert_allclose(got_self, expected_self, rtol=1e-14, atol=0.0)
 
         # Point-receiver limit matches on-axis disc potential
