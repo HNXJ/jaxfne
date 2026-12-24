@@ -91,71 +91,81 @@ mean field sits at a stable fixed point, where the network still oscillates (39.
 form: the fixed-point solver did not converge at ratios 2.5, 2.75, 3 and 4 (residual 7.8-9.3), so `fixed_E_hz` is not
 valid there; frequency and amplitude come from the main run and do not use the fixed point.
 
-## Figs. 4B, 5A, 5B against `CRITERIA_MF45.md` (draft, not owner-signed)
+## Figs. 4B, 5A, 5B (criteria drafts in `mf45/`, not owner-signed; every verdict here is post hoc for version 2)
 
-`run_mf45.py` at 58072ba5, CPU. Receipts `scores/mf45/{score_4b,score_5,sensitivity_5b}.json`. Deterministic ODEs, no
-seeds. Harness check: the pulse integrator equals `simulate_meanfield` exactly (difference 0.0 Hz).
+**In short.** With the printed T_v weighting the port fails Fig. 4B bottom and Fig. 5B. With the T_v weighting of the
+authors' code it reproduces Fig. 5B as printed and passes Fig. 4B. "Printed" means the printed T_v line only: both
+forms take the Table 3 coefficient order from the code (Fig 1D section). The code form stays dimensionally
+inconsistent, and which form the paper should have used is not decided here.
 
-### Fig. 5A: POST HOC
+Version 1 (`mf45/CRITERIA_MF45.md`, `mf45/run_mf45.py`, run at 58072ba5; receipts
+`scores/mf45/{score_4b,score_5,sensitivity_5b}.json`) is kept as scored. Two of its statements are wrong: Fig. 4B's
+top panel plots the transient, and Fig. 5 plots the end points and traces. Version 2 (`mf45/CRITERIA_MF45_v2.md`,
+committed at 99542ce0 before its run; `mf45/run_mf45_v2.py`, run at bd0cd387; receipts
+`scores/mf45/score_v2_{4b,5}.json`) uses them. CPU, deterministic, no seeds. It lists the figure readings, how each
+was made and its error, and what was already known when it was written.
 
-The criteria were written after the data existed and were read, so these verdicts can only be proposed as post hoc.
-Column order checked against the receipts and the Fig. 5 caption: left is PV->SOM, right is SOM->SOM; the table above
-(printed T_v before code T_v) matches its receipts.
+### Fig. 4B: the plotted pulse (G_EE 2.0 to 2.8 nS, 40 ms)
 
-| Panel | A1 amplitude not rising | A2 first stable g, printed / code | A3 PV->SOM ends first | Verdict (post hoc) |
-|---|---|---|---|---|
-| 5A left | pass, falls at every step | 0.8 / 0.8 nS | pass (0.8 < 1.4; 0.8 < 1.7) | pass |
-| 5A right | pass, falls at every step | 1.4 / 1.7 nS | pass | pass |
+Harness: the pulse integrator equals `simulate_meanfield` (difference 0.0 Hz). No control (A = 0 or -0.4) reaches
+200 Hz in either form.
 
-Must-fail check: A1 on the Fig. 4A ratio sweep fails (rises by up to 0.97 Hz between points). The end points are not
-scored, since the paper prints none.
+| At the read onset phase | Figure | Printed T_v | Code T_v |
+|---|---|---|---|
+| ratio 4, E / PV / SOM 460 ms after the pulse (Hz) | 481 / 168 / 472 | 0.8 / 5.9 / 4.8 | 480 / 167 / 471 |
+| ratio 4, E peak (Hz) | 483 | 41 | 483 |
+| ratio 1, E / PV / SOM peaks (Hz) | 4.9 / 15 / 54 | 5.2 / 13 / 58 | 4.6 / 15 / 54 |
+| P1: ratio 4 seizure-like (read phase, and +- its error) | yes | no, no, no | yes, yes, yes |
+| P2: ratio 1 below 200 Hz (read phase, and +- its error) | yes | yes, yes, yes | yes, yes, yes |
+| 4B bottom | | **fail** | pass |
+| 4B middle | | partial (the pulse does not separate the ratios) | pass |
 
-### Fig. 4B: transient E-E increase (square pulse of our choosing)
+- Onset phase matters. Code T_v: ratio 4 is seizure-like at 9 of 20 phases (0.55 to 0.95 of the cycle, the read phase
+  0.82 among them); ratio 1 at none. Printed T_v: neither ratio at any of the 20 phases, ratio 4 peaks at 19-41 Hz.
+- Widths 35 and 45 ms, A 0.39 and 0.41 and dt 0.05 ms change no outcome in either form.
+- The high state does not last. Code T_v, read phase: the last second of a 4 s run averages 3.6 Hz, and no scanned
+  phase is still high then. E stays above 200 Hz until about 1.1 s after the pulse (one extra run, in no receipt). The
+  figure shows 460 ms, so it neither supports nor contradicts this.
+- The text's 1/T_ref is 200 Hz; the figure and the code form reach about 480 Hz.
+- Seen after the run, not scored: before the pulse the figure's ratio-4 cycle peaks at E 19.7, PV 87, SOM 117 Hz. The
+  A = 0 runs give 20.8, 86, 117 Hz (code T_v) and 19.5, 54, 114 Hz (printed T_v).
 
-| Run | A* ratio 4 | A* ratio 1 | B1 | B2 |
-|---|---|---|---|---|
-| primary (D 200 ms, 50 Hz) | 0.5 (peak 50.3 Hz) | 0.7 | pass | pass (ratio 1 peaks at 17.2 Hz at A 0.5) |
-| D 100 / 500 / 1000 ms | 0.6 / 0.5 / 0.5 | 0.9 / 0.6 / 0.6 | pass | pass |
-| onset + 7 / 14 / 21 ms | 0.5 each | 0.7 each | pass | pass |
-| threshold 30 Hz | 0.2 | 0.6 | pass | pass |
-| **threshold 100 Hz** | 0.9 | 0.8 | pass | **fail** |
-| code T_v | 0.2 | 0.6 | pass | pass |
-| dt 0.05 ms | 0.6 | 0.7 | pass | pass |
-
-Must-fail controls hold: at A = 0 and -0.5 neither ratio passes 50 Hz (ratio 1 peaks 2.2 and 2.4 Hz, ratio 4 19.6 and
-20.2 Hz).
-
-Panels: 4B middle pass and 4B bottom pass on the drafted criteria; proposed `partial` for both, and the evidence is weak:
-
-- The ordering depends on the runaway threshold: it reverses at 100 Hz.
-- Ratio 4 starts from a larger cycle (peak 19.6 against 2.2 Hz). At A = 0.5 its peak grows 2.6-fold and ratio 1's
-  7.8-fold, so a relative threshold could order them the other way (observation after the run, not scored).
-- Printed T_v (all its variants): no persistent transition. At A*, and at every amplitude scanned, the mean E rate over
-  the last 1 s is near its baseline (ratio 4 5.1-5.5 Hz, ratio 1 about 1.55 Hz).
-- Code T_v: **ratio 1**, not ratio 4, ends in a persistent high state (A = 0.6: peak 482 Hz, last 1 s 461 Hz). Ratio 4
-  passes 100 Hz at A = 0.3 (peak 485 Hz) and returns (4.5 Hz). This is against the paper's direction. B1 and B2 still
-  pass there because they score only the 50 Hz crossing.
-- Each scan stops at the first 100 Hz peak, so larger pulses were not tried. The paper's "phase transition" at ratio 4
-  is not reproduced here.
-- Not varied: the pulse shape (square only).
+Version 1's `partial` for 4B bottom is withdrawn under the printed T_v. Its pass was a 50 Hz crossing (peak 50.3 Hz,
+back to baseline) under a pulse of our choosing, which is not the printed panel.
 
 ### Fig. 5B: reduced system
 
-| Panel | Criterion | Result (printed T_v, the drafted choice) | Verdict |
+| | Figure | Printed T_v | Code T_v |
 |---|---|---|---|
-| 5B top | T1 oscillates; T2 35 Hz +- 15 %; T3 PV leads SOM | stable point, E 0.50, PV 3.28, SOM 0.015 Hz; all three fail | fail |
-| 5B bottom left | L1-L3 | no oscillation at 0 nS; L1 fails, L2 and L3 have nothing to test | fail |
-| 5B bottom right | R1-R3 | same | fail |
+| state at 0 nS | oscillates, 33.5 Hz | stable (E 0.50, PV 3.28, SOM 0.015 Hz) | 33.5 Hz, SOM 3.0 ms behind PV |
+| E, PV, SOM min-max (Hz) | 0.4-1.6, 0.3-1.35, 2.7-9.4 | no cycle | 0.47-1.57, 0.28-1.33, 2.70-9.44 |
+| PV->SOM, oscillation ends (nS) | 3.01 | no cycle | 3.0 |
+| SOM->SOM, oscillation ends (nS) | 0.31 | no cycle | 0.3 |
+| T1-T3, L1-L3, R1-R3, F1-F4 | | all 13 fail | all 13 pass |
 
-Must-fail control holds (drive 0 Hz does not oscillate), though with the primary run also stable it discriminates
-nothing.
+The drive-0 control does not oscillate in either form. The printed-form sweep points are identical to version 1's.
+Under the printed T_v none of version 1's variants oscillates either (tau_d 2 ms, dt 0.05 ms, a kept, start at 1 Hz,
+drive 0.75 and 1.5 Hz, SOM E_L -70 and -80 mV). The spiking raster of 5B top is not run. The height of the sweep
+panels' amplitude axis (about 0.35 at 0 nS, by eye) is not our half peak-to-peak (0.55); its definition is not stated
+and it is not compared.
 
-Sensitivity: **the verdict depends on the T_v form.** With the code T_v (the authors' notebook weighting) the reduced
-system oscillates at 33.5 Hz with SOM 3.0 ms behind PV, so T1-T3 would pass; mean rates are E 0.86, PV 0.68, SOM 5.96 Hz
-(SOM above PV), and oscillation ends at 3.0 nS for PV->SOM and 0.3 nS for SOM->SOM (bisection; monotonicity of the
-amplitude not checked). No other variant oscillates under printed T_v: tau_d 2 ms, dt 0.05 ms, a kept, start at 1 Hz,
-drive 0.75 and 1.5 Hz, SOM E_L -70 and -80 mV. The paper's figure may well come from the code form; scoring it would
-need a new criteria version, and it would be post hoc (no fresh seeds exist for a deterministic model).
+### Fig. 5A
 
-Proposed to HN, `dashboard/sources.json` unchanged: 5A left, 5A right `pass` labelled post hoc; 4B middle, 4B bottom
-`partial`; 5B top, 5B bottom left, 5B bottom right `fail` (printed T_v; the spiking raster of 5B top not run).
+Version 1's A1-A3 (post hoc; the runner now reads the sweep receipts from `scores/mf45/`) pass for both couplings in
+both forms: the amplitude falls at every step, first stable g is 0.8 nS for PV->SOM and 1.4 (printed) or 1.7 nS
+(code) for SOM->SOM, and the A1 control on the Fig. 4A ratio sweep fails as it must. Against the figure end points
+(version 2): PV->SOM 0.75 nS matches in both forms; SOM->SOM 1.72 nS matches the code form only, and **the printed
+form ends 0.3 nS early**.
+
+### Proposed to HN (`dashboard/sources.json` unchanged)
+
+| Panel | Proposed | Note |
+|---|---|---|
+| 5A left | pass, post hoc | both forms |
+| 5A right | pass, post hoc | text criteria; the plotted end point is met by the code form only |
+| 4B middle | partial | printed T_v; pass with the code form |
+| 4B bottom | fail, printed T_v | pass with the code form (post hoc) |
+| 5B bottom left, right | fail, printed T_v | pass with the code form (post hoc) |
+| 5B top | fail, printed T_v | code form: mean field passes, raster not run, at most partial |
+
+For HN: whether a code-form pass counts for a panel's status, or is recorded only as a declared variant.
