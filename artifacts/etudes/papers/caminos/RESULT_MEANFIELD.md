@@ -103,10 +103,10 @@ Version 1 (`mf45/CRITERIA_MF45.md`, `mf45/run_mf45.py`, run at 58072ba5; receipt
 `scores/mf45/{score_4b,score_5,sensitivity_5b}.json`) is kept as scored. Two of its statements are wrong: Fig. 4B's
 top panel plots the transient, and Fig. 5 plots the end points and traces. Version 2 (`mf45/CRITERIA_MF45_v2.md`,
 committed at 99542ce0 before its run; `mf45/run_mf45_v2.py`, run at bd0cd387; receipts
-`scores/mf45/score_v2_{4b,5}.json`) uses them. CPU, deterministic, no seeds. It lists the figure readings, how each
+`scores/mf45/v2_v3/score_v2_{4b,5}.json`) uses them. CPU, deterministic, no seeds. It lists the figure readings, how each
 was made and its error, and what was already known when it was written. Version 2 scored Fig. 5A on its end points only;
 version 3 (`mf45/CRITERIA_MF45_v3.md`, committed at 4a29e756 before scoring; `mf45/run_mf45_v3.py`, run at
-1370f8c7; receipt `scores/mf45/score_v3_5a.json`; no new simulation) replaces its 5A part.
+1370f8c7; receipt `scores/mf45/v2_v3/score_v3_5a.json`; no new simulation) replaces its 5A part.
 
 ### Fig. 4B: the plotted pulse (G_EE 2.0 to 2.8 nS, 40 ms)
 

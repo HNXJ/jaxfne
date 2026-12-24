@@ -1,6 +1,6 @@
 """Scoring run of CRITERIA_MF45_v3.md (post hoc, draft): PLoS CB Fig. 5A from the committed sweep receipts.
 
-Usage: python mf45/run_mf45_v3.py   writes scores/mf45/score_v3_5a.json (no simulation)
+Usage: python mf45/run_mf45_v3.py   writes scores/mf45/v2_v3/score_v3_5a.json (no simulation)
 """
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def main():
             assert not p["must_fail_other_panel_H"], "control passed: %s %s" % (tv, panel)
             print(tv, panel, p["verdict"], " ".join("%s=%d" % (k, p[k]) for k in ("A1", "A2", "A3", "G", "H", "E", "F")),
                   "max_dev", {k: round(v, 4) for k, v in p["max_dev"].items()})
-    (V1._OUT / "score_v3_5a.json").write_text(json.dumps(out, indent=1) + "\n")
+    (V1._OUT / "v2_v3" / "score_v3_5a.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
 if __name__ == "__main__":

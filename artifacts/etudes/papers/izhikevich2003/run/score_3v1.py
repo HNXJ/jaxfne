@@ -60,7 +60,7 @@ def summarize(v, s):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--traces", required=True, help="directory for the cell-1 trace files")
-    ap.add_argument("--out", default=str(LANE / "scores" / "3v1_score.json"))
+    ap.add_argument("--out", default=str(LANE / "panel_3v1" / "3v1_score.json"))
     a = ap.parse_args()
     traces = Path(a.traces)
     traces.mkdir(parents=True, exist_ok=True)

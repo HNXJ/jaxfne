@@ -1,4 +1,4 @@
-"""Fig. 2: GSDR, GD and SGD on the noisy Rastrigin function (criteria: ../fig2/PREREG_fig2.md, draft).
+"""Fig. 2: GSDR, GD and SGD on the noisy Rastrigin function (criteria: ../PREREG_fig2.md, draft).
 
 The optimizers are the ones in ``jaxfne.optim``; only the test function and the loop are local.
 """
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-_REPO_ROOT = Path(__file__).resolve().parents[5]
+_REPO_ROOT = Path(__file__).resolve().parents[6]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 

@@ -12,9 +12,15 @@ import argparse
 import importlib.util
 import json
 import multiprocessing as mp
+import sys
 from pathlib import Path
 
-import numpy as np
+# P-025 repo-root guard: pull jaxfne from this checkout, never site-packages.
+_ROOT = str(Path(__file__).resolve().parents[5])
+if sys.path[:1] != [_ROOT]:
+    sys.path.insert(0, _ROOT)
+
+import numpy as np  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 

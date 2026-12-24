@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[6]))
 
 import numpy as np  # noqa: E402
 
@@ -43,7 +43,7 @@ def sign_test_p(a, b):
 
 
 def main():
-    root = Path(__file__).resolve().parents[5]
+    root = Path(__file__).resolve().parents[6]
     sha = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
                          capture_output=True, text=True, check=True).stdout.strip()
     stored = json.loads((HERE / "fig2_score.json").read_text())

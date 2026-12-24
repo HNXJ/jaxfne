@@ -1,6 +1,6 @@
 # GSDR 2026 Fig. 2: result
 
-Script and receipt paths are relative to the paper folder (`../`).
+Script and receipt paths are relative to this folder.
 
 Criteria: `PREREG_fig2.md` (**draft, not owner-signed**, committed at 95cffea7 before any optimizer
 run). Script `run/run_fig2.py`, receipt `run/fig2_score.json`; jax 0.10.2, CPU float32. The script

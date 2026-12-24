@@ -1,6 +1,6 @@
 """Scoring run of CRITERIA_MF45_v2.md (post hoc, draft): PLoS CB Figs. 4B, 5A, 5B.
 
-Usage: python mf45/run_mf45_v2.py [--workers 4] [--parts 4b 5]   writes scores/mf45/score_v2_{4b,5}.json
+Usage: python mf45/run_mf45_v2.py [--workers 4] [--parts 4b 5]   writes scores/mf45/v2_v3/score_v2_{4b,5}.json
 """
 from __future__ import annotations
 
@@ -168,13 +168,13 @@ def main(workers, parts):
             jobs = jobs_4b()
             runs = dict(zip(jobs, pool.map(pulse_run, list(jobs.values()), chunksize=1)))
             judged = {tv: judge_4b(runs, tv) for tv in FORMS}
-            (V1._OUT / "score_v2_4b.json").write_text(json.dumps(
+            (V1._OUT / "v2_v3" / "score_v2_4b.json").write_text(json.dumps(
                 {**meta, "harness_max_abs_diff_hz": harness, "judged": judged, "runs": runs}, indent=1) + "\n")
             print("4B done", flush=True)
         if "5" in parts:
             points = pool.map(point_job, [(tv, c, g) for tv in FORMS for c in ("PVSOM", "SOMSOM")
                                           for g in V1.G_GRID], chunksize=1)
-            (V1._OUT / "score_v2_5.json").write_text(json.dumps(
+            (V1._OUT / "v2_v3" / "score_v2_5.json").write_text(json.dumps(
                 {**meta, "fig5a": judge_5a(), "fig5b": {tv: judge_5b(tv, points) for tv in FORMS}},
                 indent=1) + "\n")
             print("5 done", flush=True)
