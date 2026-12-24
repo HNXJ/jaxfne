@@ -19,17 +19,40 @@ The paper finds a large gamma rise, a gamma drop, an alpha rise, and a small alp
 jaxfne holds rates at or above 0; the authors' code does not, and the driven V1 superficial cells sit near 0. The
 prediction was that a floor at 0 moves the authors' loop to the jaxfne value. It does: the V1 gamma ratio goes from 0.58
 to 0.33 [0.30, 0.36], the alpha ratio from 1.32 to 1.56, and the mean V1 superficial rate from 0.114 to 0.200 (jaxfne 0.200).
-Post hoc, `check_floor.py`.
+Post hoc, `checks/check_floor.py`.
+
+## Mean input or synchrony?
+
+The paper replaces the other area by a constant input of the same mean and reports that this gives most of the gamma
+rise and most of the alpha rise, and that synchrony between the areas adds a substantial part of the gamma rise.
+Criteria and code were committed before this run (`c2b26c30`), in `checks/mean_input.py`. Share of each effect that the
+constant input gives, with a 95 % bootstrap interval over trials (the intervals are post hoc):
+
+| Effect | jaxfne | Authors' loop | Authors' loop, floor at 0 (post hoc) |
+|---|---|---|---|
+| V4 gamma rise | 0.41 [0.36, 0.45] | 0.44 [0.37, 0.51] | 0.44 [0.38, 0.51] |
+| V1 gamma drop | 1.00 [1.00, 1.01] | 1.00 [0.99, 1.00] | 1.00 [0.99, 1.00] |
+| V1 alpha rise | 0.82 [0.65, 1.00] | 0.25 [-0.09, 0.44] | 0.49 [0.36, 0.61] |
+
+- **V4 gamma, synchrony part: passes on both routes** (p 5e-14 and 1e-12). More than half of the rise needs the rhythmic input.
+- **V4 gamma, constant part: fails on both routes.** The constant input doubles gamma (x2.02 and x2.13), but its share is
+  below the 0.5 set here for the paper's "major part". That number is this lane's reading, not the paper's.
+- **V1 alpha, constant part: unresolved.** It passes in jaxfne and fails in the authors' loop (p 0.14). The floor on
+  rates explains part of the gap, not all of it.
+- **V1 gamma drop:** entirely mean input. It is evidence for feedback inhibition, not for a rhythm that travels.
 
 ## Direction index without connections
 
 The scored P3 v2 run gives the frequency asymmetry index (mDAI) only for connected areas. On seeds 30-39 it is
 0.39 (SD 0.13; 10 of 10 above 0.05) with the connections and -0.03 (SD 0.12; p 0.37 against 0) without them; Welch
-p 3e-7. Unsigned, `granger_null.py`, criteria in its header.
+p 3e-7. Unsigned, `checks/granger_null.py`, criteria in its header.
 
 ## Limits
 
 - The 30-area hierarchy, the other half of the lesson, is not run.
 - That gamma is superficial and alpha deep follows from the chosen time constants; the test here is the direction of influence.
-- The paper also attributes part of the gamma rise to synchrony beyond the mean input (its constant-input control). Not run.
-- `run/check_floor.json` and `run/granger_null.json` were made from scripts committed with this file, after `0dc84b85`.
+- The authors' `periodogram` pads each trial with zeros to a power of two; this scorer does not. A reviewer's trial with
+  padding on the NumPy loop gave 3.25, 0.57 and 1.38 for the three gated ratios, with the same conclusions.
+- `run/trials_jaxfne.json` lists trials in worker order (0, 4, 8, ..., 1, 5, ...). Rest and stimulation stay paired.
+- `run/check_floor.json` and `run/granger_null.json` were made from scripts first committed together with their output, so
+  git cannot show that their predictions came first.

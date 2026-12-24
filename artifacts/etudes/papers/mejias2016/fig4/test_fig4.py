@@ -116,3 +116,13 @@ def test_the_mean_input_scorer_fails_when_the_constant_input_does_nothing():
     assert not none["GAMMA-MEAN"] and not none["ALPHA-MEAN"] and none["GAMMA-SYNC"]
     all_mean = M.score(trials, {p: trials[f"{p}/stim/coupled"] for p in F.PROTOCOLS})["criteria"]
     assert not all_mean["GAMMA-SYNC"]
+
+
+@pytest.mark.parametrize("route", ("jaxfne", "authors"))
+def test_the_stored_mean_input_score_follows_from_the_stored_trials(route):
+    stored = json.loads((HERE / "run" / f"mean_input_{route}.json").read_text())
+    trials = json.loads((HERE / "run" / f"trials_{route}.json").read_text())
+    again = M.score(trials, stored["const_trials"])
+    assert again["criteria"] == stored["criteria"]
+    for k, c in stored["contrasts"].items():
+        assert again["contrasts"][k]["share_of_constant_input"] == pytest.approx(c["share_of_constant_input"], rel=1e-12)

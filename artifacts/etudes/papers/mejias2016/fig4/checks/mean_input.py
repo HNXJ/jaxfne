@@ -13,6 +13,7 @@ With REST and STIM the stored connected trials, CONST the isolated area, and sha
 Reported, not gated: V1 L2/3 gamma under feedback. A failure is a result and is recorded.
 
     python checks/mean_input.py --route authors|jaxfne --workers 4
+    python checks/mean_input.py --post-hoc     # after the scored run: share intervals; authors' loop with a floor at 0
 """
 
 import argparse
@@ -63,10 +64,10 @@ def jaxfne_trials(protocol, extra, ks):
         F.fig4_spec = original
 
 
-def authors_trials(protocol, extra):
+def authors_trials(protocol, extra, floor=None):
     cur = np.array(extra)
     cur[:, [0, 2]] += F.currents(protocol, "stim")
-    e = AP.simulate(cur, N, T_S, [F.SEED0["stim"], list(F.PROTOCOLS).index(protocol), 1], gw=0.0)
+    e = AP.simulate(cur, N, T_S, [F.SEED0["stim"], list(F.PROTOCOLS).index(protocol), 1], gw=0.0, floor=floor)
     return [F.features(e[:, k]) for k in range(N)]
 
 
@@ -90,11 +91,45 @@ def score(trials, const):
     return {"criteria": crit, "contrasts": out}
 
 
+def share_interval(trials, const, name):
+    """95 % bootstrap interval, over trials, of the share due to constant input."""
+    proto, a, lay, _, _ = F.CONTRASTS[name]
+    rest, stim, con = (np.array([r[f"{a}{lay}"][0] for r in rows]) for rows in
+                       (trials[f"{proto}/rest/coupled"], trials[f"{proto}/stim/coupled"], const[proto]))
+    ix = np.random.default_rng(0).integers(0, N, (4000, N))
+    r, s, c = (x[ix].mean(axis=1) for x in (rest, stim, con))
+    return [float(q) for q in np.quantile((c - r) / (s - r), (0.025, 0.975))]
+
+
+def post_hoc():
+    out = {"status": "post hoc, not gated"}
+    for route in ("authors", "jaxfne"):
+        trials = json.loads((FIG4 / "run" / f"trials_{route}.json").read_text())
+        const = json.loads((FIG4 / "run" / f"mean_input_{route}.json").read_text())["const_trials"]
+        out[route] = {k: share_interval(trials, const, k) for k in F.GATED}
+    trials = {}
+    for proto in F.PROTOCOLS:
+        for cond in ("rest", "stim"):
+            cur = np.zeros((2, 4))
+            cur[:, [0, 2]] = F.currents(proto, cond)
+            e = AP.simulate(cur, N, T_S, [F.SEED0[cond], list(F.PROTOCOLS).index(proto), 1], floor=0.0)
+            trials[f"{proto}/{cond}/coupled"] = [F.features(e[:, k]) for k in range(N)]
+    const = {p: authors_trials(p, mean_input(trials, p), floor=0.0) for p in F.PROTOCOLS}
+    out["authors_floor_0"] = {**score(trials, const), "share_ci95": {k: share_interval(trials, const, k) for k in F.GATED}}
+    (FIG4 / "run" / "mean_input_post_hoc.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(out, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--route", choices=("jaxfne", "authors"), required=True)
+    ap.add_argument("--route", choices=("jaxfne", "authors"))
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--post-hoc", action="store_true")
     a = ap.parse_args()
+    if a.post_hoc:
+        return post_hoc()
+    if a.route is None:
+        ap.error("--route or --post-hoc is required")
     trials = json.loads((FIG4 / "run" / f"trials_{a.route}.json").read_text())
     extra = {p: mean_input(trials, p) for p in F.PROTOCOLS}
     # The stored jaxfne trials are in worker order (0, 4, 8, ..., 1, 5, ...); keep the same order so trials pair by seed.
