@@ -1,6 +1,6 @@
 """Scoring run of CRITERIA_MF45_v2.md (post hoc, draft): PLoS CB Figs. 4B, 5A, 5B.
 
-Usage: python mf45/run_mf45_v2.py [--workers 4]   writes scores/mf45/score_v2_{4b,5}.json
+Usage: python mf45/run_mf45_v2.py [--workers 4] [--parts 4b 5]   writes scores/mf45/score_v2_{4b,5}.json
 """
 from __future__ import annotations
 
@@ -157,27 +157,32 @@ def judge_5a():
     return out
 
 
-def main(workers):
+def main(workers, parts):
     sha = subprocess.run(["git", "-C", str(V1._HERE), "rev-parse", "HEAD"], capture_output=True, text=True,
                          check=True).stdout.strip()
     meta = {"git_sha": sha, "criteria": "CRITERIA_MF45_v2.md", "owner_signed": False, "post_hoc": True}
-    harness = harness_check()
-    assert harness < 1e-9, "harness check failed: %g Hz" % harness
-    jobs = jobs_4b()
     with mp.get_context("spawn").Pool(workers) as pool:
-        runs = dict(zip(jobs, pool.map(pulse_run, list(jobs.values()), chunksize=1)))
-        judged = {tv: judge_4b(runs, tv) for tv in FORMS}
-        (V1._OUT / "score_v2_4b.json").write_text(json.dumps(
-            {**meta, "harness_max_abs_diff_hz": harness, "judged": judged, "runs": runs}, indent=1) + "\n")
-        print("4B done", flush=True)
-        points = pool.map(point_job, [(tv, c, g) for tv in FORMS for c in ("PVSOM", "SOMSOM")
-                                      for g in V1.G_GRID], chunksize=1)
-    (V1._OUT / "score_v2_5.json").write_text(json.dumps(
-        {**meta, "fig5a": judge_5a(), "fig5b": {tv: judge_5b(tv, points) for tv in FORMS}}, indent=1) + "\n")
-    print("5 done", flush=True)
+        if "4b" in parts:
+            harness = harness_check()
+            assert harness < 1e-9, "harness check failed: %g Hz" % harness
+            jobs = jobs_4b()
+            runs = dict(zip(jobs, pool.map(pulse_run, list(jobs.values()), chunksize=1)))
+            judged = {tv: judge_4b(runs, tv) for tv in FORMS}
+            (V1._OUT / "score_v2_4b.json").write_text(json.dumps(
+                {**meta, "harness_max_abs_diff_hz": harness, "judged": judged, "runs": runs}, indent=1) + "\n")
+            print("4B done", flush=True)
+        if "5" in parts:
+            points = pool.map(point_job, [(tv, c, g) for tv in FORMS for c in ("PVSOM", "SOMSOM")
+                                          for g in V1.G_GRID], chunksize=1)
+            (V1._OUT / "score_v2_5.json").write_text(json.dumps(
+                {**meta, "fig5a": judge_5a(), "fig5b": {tv: judge_5b(tv, points) for tv in FORMS}},
+                indent=1) + "\n")
+            print("5 done", flush=True)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--workers", type=int, default=4)
-    main(ap.parse_args().workers)
+    ap.add_argument("--parts", nargs="+", choices=("4b", "5"), default=("4b", "5"))
+    a = ap.parse_args()
+    main(a.workers, a.parts)
