@@ -1,14 +1,17 @@
 # Homeostasis
 
 jaxfne includes a **homeostatic excitability controller**: a minimal computational
-control that moves each neuron's firing rate toward a set-point by adapting an
-intrinsic excitability bias. One extra parameter per emitter; switching
-it on does three things at once:
+control that adapts an intrinsic excitability bias of each neuron to its recent
+firing, relative to a target (`r_star`, or `target_rate_hz` on the Jaxley emitter). One gain, `k_gain`, sets its
+strength. Its effects:
 
-- **Counters hyperactivity**: pulls runaway/saturated units back down.
-- **Counters hypoactivity**: nudges silent units into working range. This applies where the rate trace can fall
-  below its target: the Jaxley emitter below, or a built-in run resumed from such a state. In a fresh built-in run
-  with default settings the bias is zero or negative, so the controller acts as a damper of firing above the target.
+- **Counters hyperactivity**: lowers the input of units above the target. In the built-in kernel any spike puts a unit
+  above it, and with default settings the bias is at most 0.95 in magnitude (`k_gain * (r_max - r_star)`), so strongly
+  driven units stay fast.
+- **Counters hypoactivity** (Jaxley emitter): nudges silent units into working range. In the built-in kernel the trace
+  of a silent cell rests at `r_star`, where the bias is zero. In a fresh built-in run with default settings the bias is
+  zero or negative: any spike lifts the trace above `r_star`, so the controller damps firing at any rate, and fast
+  cells most.
 - **Models short-term adaptation**: the slow rate trace yields spike-frequency
   adaptation.
 
@@ -29,9 +32,9 @@ g  = clip(k_gain · (r_star − r), g_min, g_max)   # over-active → g < 0, und
 I  ← I + g                                        # built-in; Jaxley adds a scaled g and clips the current
 ```
 
-`k_gain` is the single dial. **`k_gain = 0` disables the controller; a clean
-null control** for ablation runs. The default `k_gain = 1.0` is a gentle
-in-band nudge.
+`k_gain` sets the strength of the bias. **With `eta = 0` (the default), `k_gain = 0` disables the controller; a clean
+null control** for ablation runs. With `eta != 0` the weights still change at `k_gain = 0`. The default is `1.0` for the
+built-in kernel and `0.2` for the Jaxley emitter.
 
 ## Built-in emitter (per-step kernel)
 
@@ -63,8 +66,8 @@ diag = model.last_homeostasis_diagnostics()   # {"g_bias": ..., "r_trace": ...}
 
 | Key | Meaning |
 |-----|---------|
-| `r_star` | Target of the activity trace; firing above it is damped, and the trace rests at it in a silent cell |
-| `k_gain` | Restoring gain (`0` = disabled / null; default `1.0`) |
+| `r_star` | Level the activity trace starts at and relaxes to; the bias is negative while the trace is above it |
+| `k_gain` | Restoring gain (`0` = zero bias; default `1.0`). The weight rule set by `eta` acts at any `k_gain` |
 | `tau_r_ms` | Time constant of the slow rate trace |
 | `alpha` | Jump of the rate trace at each spike (default `1.0`) |
 | `g_min`, `g_max` | Clamp on the excitability bias |
@@ -95,7 +98,7 @@ signals, diag = bridge.simulate_homeostatic(
     duration_ms=400.0,
     base_current_nA=0.01,
     target_rate_hz=40.0,    # set-point in Hz
-    k_gain=0.2,             # 0 = null
+    k_gain=0.2,             # 0 = null (this route has fixed weights)
     window_ms=20.0,
     return_diagnostics=True,
 )
@@ -103,8 +106,8 @@ signals, diag = bridge.simulate_homeostatic(
 ```
 
 The injected current is hard-bounded (`current_clip_nA`) and finiteness is
-verified (`strict_finite=True` raises rather than masking). The controller holds
-the implicit solver in a finite regime under heterogeneous drive. See
+verified (`strict_finite=True` raises rather than masking). The current clip
+bounds the drive to the implicit solver, at any `k_gain`. See
 `JaxleyBridge.simulate_homeostatic` in the Bridges API (`docs/reference/api/model/bridges.md`: repository-internal reference, excluded from the built site).
 
 !!! warning "Stay in the monotonic f-I band (Jaxley path)"
@@ -117,13 +120,13 @@ the implicit solver in a finite regime under heterogeneous drive. See
 
 Both paths are float32-safe: the built-in kernel hard-bounds its state
 (`v`/`u`/synaptic variables) so dynamics stay finite under extreme drive,
-and the Jaxley path hard-bounds injected current and checks finiteness. The
-controller thus also keeps the numerics finite.
+and the Jaxley path hard-bounds injected current and checks finiteness. These
+bounds act at any `k_gain`, including 0.
 
 ## Using it as evidence
 
-Because `k_gain = 0` is a true null, comparisons stay clean: run with `k_gain = 0` and `k_gain > 0`, hold everything else fixed,
-and attribute the difference (damped hyperactive units; with the Jaxley emitter also silent units recovering) to the controller. Report the null alongside the result.
+With `eta = 0`, `k_gain = 0` is a true null, so comparisons stay clean: run with `k_gain = 0` and `k_gain > 0`, hold everything else fixed,
+and attribute the difference (damped firing; with the Jaxley emitter also silent units recovering) to the controller. Report the null alongside the result.
 
 ## Interactive atlas (dark)
 
