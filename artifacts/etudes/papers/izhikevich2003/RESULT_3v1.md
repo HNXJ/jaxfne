@@ -5,7 +5,13 @@ trace was looked at). Script `run/score_3v1.py`, receipt `scores/3v1_score.json`
 jax 0.10.2, CPU). The voltage traces of cell 1 are not committed (`.npz` is ignored by the
 repository); the script writes them again, and the receipt holds every spike time of the window.
 
-## Verdict: pass (V2 in 5 of 5 seeds)
+Earlier runs of the script, before it was committed, did not finish; their logs are
+`run/receipts/3v1_run{1,2,3}.log` (run 1 stopped at a 900 s cap, run 2 crashed in K2 on the weight
+range (0, 0), run 3 has the seed lines only). The K2 range was changed to (0, 1e-9) after run 2. The
+receipt comes from a later run of the committed script; the five cell-1 counts are the same in all
+four.
+
+## Criterion outcome: V2 pass in 5 of 5 seeds; proposed panel status `partial`
 
 A pass says the spike count of cell 1 fits "around 8 Hz". It says nothing about the voltage shape:
 the figure has no voltage axis.
@@ -32,7 +38,7 @@ below 1, in line with the failed network criterion N2.
 
 | Departure or gap | Result | Does the pass depend on it |
 |---|---|---|
-| which cell is "v1" | 0.966 to 0.976 of the 800 E cells are in band | no, for a typical cell; 2 to 3 % of cells would not pass |
+| which cell is "v1" | 0.966 to 0.976 of the 800 E cells are in band | no, for a typical cell; 2.4 to 3.4 % of cells would not pass |
 | which 1000 ms | all 50 windows (10 per seed) of cell 1 are in band, 5 to 11 spikes | no |
 | update order, dt and precision (`net.m` order, 1 ms, float64) | 6 to 12 spikes, pass in 5 of 5; share 0.996 to 1.000 | no |
 | band width (factor two is ours) | derived from the counts: any band containing 7 to 10 gives the same verdict | no |
@@ -42,8 +48,13 @@ stated: the voltage shape of the panel is **not scorable**.
 
 ## Proposed status (HN decides; `dashboard/sources.json` unchanged)
 
-`3 v1(t)`: `pass`, evidence this file, note "spike count of cell 1 only (V2, 5 of 5 seeds); voltage
-shape not scorable; criteria unsigned". With the current inventory the Izhikevich score would go
-from 58 to 65. `partial` (score 62) is the choice if a count alone should not carry a trace panel.
+`3 v1(t)`: `partial`, evidence this file, note "spike count of cell 1 only (V2, 5 of 5 seeds);
+voltage shape not scorable; criteria unsigned". With the current inventory the Izhikevich score would
+go from 58 to 62.
+
+The criteria give `pass` on V2. We propose less because the panel shows a trace, its shape is not
+scored, and the count is nearly implied by the network rate already scored (96.6 to 97.6 % of E cells
+are in the band, so almost any choice of "cell 1" passes). `pass` (score 65) needs HN's word that a
+count alone passes a trace panel.
 
 The `LEDGER.md` row is not written: it waits for signed criteria.

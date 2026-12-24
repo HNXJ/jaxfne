@@ -22,10 +22,10 @@ Should panels `1 RS`, `1 IB`, `1 FS` be moved to `excluded`?
 
 ## Options
 
-| Option | Denominator | Score now | Score if `3 v1(t)` passes |
-|---|---|---|---|
-| **A (recommended)**: keep the three; count the model trace only | 13 | 58 | 65 |
-| B: exclude the three | 10 | 75 | 85 |
+| Option | Denominator | Score now | `3 v1(t)` partial (proposed) | `3 v1(t)` pass |
+|---|---|---|---|---|
+| **A (recommended)**: keep the three; count the model trace only | 13 | 58 | 62 | 65 |
+| B: exclude the three | 10 | 75 | 80 | 85 |
 
 Scores are computed with the dashboard rule (pass 1, partial 0.5, not run 0); 58 is the value in
 `dashboard/data/replications.json`, the others are derived from the panel statuses.
