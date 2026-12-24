@@ -455,15 +455,38 @@ def score_by_population(spikes, pop_ids, dt_ms=DT_MS):
     return out
 
 
+SYN_N_CELLS = 100  # prereg P3_v2_signed line 46: summed count of 100 cells
+SYN_WINDOW_S = 5.0  # same line: 5 s per population
+
+
+def population_fano_factor(spikes, bin_size_ms, dt_ms=DT_MS):
+    """Variance over mean of the summed binned spike count of all cells.
+
+    ``spikes`` is ``(n_time, n_cells)``. The core ``fano_factor`` averages
+    per-neuron ratios, which sit near 1 whether or not cells fire together;
+    here the cells are summed first and the core estimator reads that one
+    count series, so lockstep firing raises the value.
+    """
+    from jaxfne.analysis import fano_factor as _fano_factor
+
+    import numpy as np
+
+    counts = np.asarray(spikes, dtype=float).sum(axis=1)[None, :]
+    return float(_fano_factor(counts, bin_size_ms=bin_size_ms, dt_ms=float(dt_ms)))
+
+
 def p3v2_estimands(spikes, pop_ids, dt_ms=DT_MS, t_s=None):
     """P3_v2 estimands from a raster, estimators from ``jaxfne.analysis`` only.
 
     Returns the primary rows R-* (relative error against Table 6), O-IE,
-    O-ORD and CV, plus the secondary SYN row: ``fano_factor`` per population
-    (up to 100 cells, 3 ms bins; the core estimator is the per-neuron mean
-    ratio, ``metrics.fano_factor``). Rates and CV read the kept window (first
-    0.5 s dropped when the run is longer than that); the window is recorded.
-    SYN is reported, never scored.
+    O-ORD and CV, plus the secondary SYN rows. ``SYN_popfano_3ms`` is the
+    prereg estimand: the Fano factor of the summed count of up to 100 cells
+    per population, 3 ms bins, the first 5 s of the kept window.
+    ``SYN_fano_3ms`` keeps the earlier per-neuron mean ratio (up to 100 cells,
+    whole kept window) so old receipts stay reproducible; it does not measure
+    synchrony. Rates and CV read the kept window (first 0.5 s dropped when the
+    run is longer than that); the window is recorded. SYN is reported, never
+    scored.
     """
     from jaxfne.analysis import fano_factor as _fano_factor
 
@@ -501,18 +524,24 @@ def p3v2_estimands(spikes, pop_ids, dt_ms=DT_MS, t_s=None):
     ord_row["pass"] = bool(all(ord_row.values()))
     cv_row = {"cv_isi": {k: cvs[k] for k in sorted(cvs)},
               "pass": bool(all(v > 0.8 for v in cvs.values()))}
-    syn = {}
+    syn, syn_pop = {}, {}
+    syn_steps = int(round(SYN_WINDOW_S * 1000.0 / float(dt_ms)))
     for pop in sorted(set(pop_ids)):
-        cols = [i for i, q in enumerate(pop_ids) if q == pop][:100]
+        cols = [i for i, q in enumerate(pop_ids) if q == pop][:SYN_N_CELLS]
         sub = np.asarray(kept[:, cols].T, dtype=float)
         syn["%s%s" % pop] = float(_fano_factor(sub, bin_size_ms=3.0, dt_ms=float(dt_ms)))
+        syn_pop["%s%s" % pop] = population_fano_factor(
+            kept[:syn_steps, cols], bin_size_ms=3.0, dt_ms=dt_ms)
     return {"window_s": {"dropped_s": drop_steps * float(dt_ms) / 1000.0,
                          "kept_s": float(kept.shape[0]) * float(dt_ms) / 1000.0},
             "rates_hz": rates, "R": rows, "O-IE": oi_e,
             "O-ORD": ord_row, "CV": cv_row,
+            "SYN_popfano_3ms": syn_pop,
             "SYN_fano_3ms": syn,
-            "SYN_note": "reported, never scored; core fano_factor is the "
-                        "per-neuron mean ratio over up to 100 cells"}
+            "SYN_note": "reported, never scored; SYN_popfano_3ms is the prereg "
+                        "estimand (summed count of up to 100 cells, first 5 s "
+                        "kept); SYN_fano_3ms is the per-neuron mean ratio and "
+                        "does not measure synchrony"}
 
 
 def run(seed, tag, out_dir, *, n=800, scale=None, T_s=1.0, signed=False,
@@ -652,8 +681,8 @@ def _pilot(args):
               % (layer, row["e_hz"], row["i_hz"], "PASS" if row["pass"] else "FAIL"))
     print("O-ORD: %s" % ("PASS" if est["O-ORD"]["pass"] else "FAIL"))
     print("CV: %s" % ("PASS" if est["CV"]["pass"] else "FAIL"))
-    print("SYN_fano_3ms (reported, never scored): %s"
-          % ", ".join("%s=%.3f" % (k, v) for k, v in sorted(est["SYN_fano_3ms"].items())))
+    print("SYN_popfano_3ms (reported, never scored): %s"
+          % ", ".join("%s=%.3f" % (k, v) for k, v in sorted(est["SYN_popfano_3ms"].items())))
     print("receipt: %s/manifest.json" % args.out)
     return 0
 
@@ -689,8 +718,8 @@ def _score(args):
               % (layer, row["e_hz"], row["i_hz"], "PASS" if row["pass"] else "FAIL"))
     print("O-ORD: %s" % ("PASS" if est["O-ORD"]["pass"] else "FAIL"))
     print("CV: %s" % ("PASS" if est["CV"]["pass"] else "FAIL"))
-    print("SYN_fano_3ms (reported, never scored): %s"
-          % ", ".join("%s=%.3f" % (k, v) for k, v in sorted(est["SYN_fano_3ms"].items())))
+    print("SYN_popfano_3ms (reported, never scored): %s"
+          % ", ".join("%s=%.3f" % (k, v) for k, v in sorted(est["SYN_popfano_3ms"].items())))
     print("receipt: %s/manifest.json" % args.out)
     return 0
 

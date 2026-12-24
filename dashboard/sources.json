@@ -3176,7 +3176,7 @@
           {
             "id": "6D",
             "status": "not run",
-            "note": "synchrony reported, never scored (P3 v2 secondary): L5E lowest Fano, L6E highest"
+            "note": "synchrony reported, never scored (P3 v2 secondary). The signed run used a per-neuron Fano factor, which does not measure synchrony (2026-12-24). An unsigned rescore with the summed count of 100 cells puts L5E highest and L6 lowest"
           },
           {
             "id": "7A",
