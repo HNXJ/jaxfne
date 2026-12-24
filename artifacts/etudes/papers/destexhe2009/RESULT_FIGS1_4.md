@@ -82,6 +82,23 @@ none of them). Under `counts`:
 So the FAIL of panels 3 and 4 **depends on the unstated kick weight (G5) together with the wiring reading**: with
 30 nS and `counts` both are PARTIAL (self-sustained, statistics not met).
 
+## Extra sensitivities for gaps the prereg left "not varied" (post-result, same criteria)
+
+`sens_extra_figs1_4.py` -> `results_figs1_4/sens_extra.json` (640 network runs and Fig. 1 reruns). Ranges are this
+lane's choice: `Delta` 2 and 5 mV, `VT` -52 and -48 mV (G7, set for all types together), initial `V` uniform -70 to -50
+mV, delay 1 and 2 ms (F1), RE self-edges at the RE-RE probability (G10), TC fraction 0.33 and 0.67 (G11).
+
+- **Fig. 2:** 0 of 5 alive in all eight applicable variants. FAIL depends on none.
+- **Figs. 3-4, `caption` (primary):** 0 alive in all ten variants at every N. FAIL depends on none.
+- **Figs. 3-4, `rescaled`:** all FAIL (one seed alive at N = 40 with `Delta` 5).
+- **Figs. 3-4, `counts`:** panel 3 is PARTIAL with `Delta` 5 (4 of 5 alive); panel 4 is PARTIAL with `Delta` 5 or
+  `VT` -52. All other variants FAIL. So under `counts` these FAILs also **depend on G7**.
+- **Fig. 1:** 1A PASS (R-FIG) also **depends on `VT`** (-48 or -52: PARTIAL); 1C PASS also **depends on `Delta`**
+  (5 mV: PARTIAL). 1D's claim holds (PARTIAL) with `Delta` 2 or `VT` -48. 1B, 1E, 1F keep PARTIAL.
+- **CC binning and pairing** (the two alive scored-condition runs, both `counts`): 2 ms bins give CC -0.013 and
+  -0.001; pairing seeds 1-4 give -0.059 to -0.041 (N = 20) and -0.007 to 0.010 (N = 100). No verdict changes.
+- Not varied: statistics window and run length (the dead networks are silent long before the window).
+
 ## Not scorable
 
 Fig. 3B phase plot and Fig. 4 rate histograms (no printed number); "aperiodic up to 100 s" (not tested); antiphase of
