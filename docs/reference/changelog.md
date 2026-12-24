@@ -14,6 +14,7 @@ the rules those releases were held to and are historical context for readers.
 - `disc_averaged_potential_v` and `disc_averaged_potential_matrix` in `jaxfne.fields`: the extracellular potential of a source disc averaged over a coaxial receiving disc, reciprocal for unequal radii.
 - `density_conservation_scale` in `jaxfne.fields`: the current scale per cell when `n_sim` cells stand for `n_bio`, for a declared conserved quantity (total current, coherent or incoherent power, power at a finite coherence, or current per cell).
 - `finite_coherence_ephaptic_calibration` in `jaxfne.fields`: scales `planar_ephaptic_coupling_matrix` for the coherence of the sources, or to a target RMS field.
+- `gsdr_mcdp_transform` gains three options, all off by default (default results are unchanged): `a_rule` (`"judged"` or `"authors"`: use the walked mixing weight in the step that draws it), `lambda_schedule="authors"` (step factor `t**2 * (1 - exp(-t / lambda_tau))`, `t` the steps since the last best loss) and `reset_inner_state` (a reset also restores the inner optimizer state). `a_rule="authors"`, `lambda_schedule="authors"` and `reset_inner_state` follow the authors' public code.
 
 ## v0.5.19 (2026-12-24)
 
