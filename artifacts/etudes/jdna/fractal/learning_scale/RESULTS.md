@@ -109,3 +109,41 @@ Limit 4 was set on other cue schedules of the same genome (SPEC.md, section 15).
 | 12 | 331,776 | 0 of 3 | -0.4, 2.6, 2.1 | -0.19, 0.03, 0.14 | 4.9, 4.9, 4.9 | 0 of 3 |
 
 The check is passed: 3 of 3 at d 4, none at d 10 and d 12. At d 8, which carried no condition, the contest score passes all three networks and the strict score none: with random gaps the recall of G274 is already unreliable at 20,736 cells.
+
+## Stage 2: screen of the candidates (2026-12-23, commit `cbb05654`)
+
+**No genome is eligible. By the rule of SPEC.md section 5, stage 3 is not run and no held-out seed is used.** V came closest: it needed 3 of 3 strict passes at d 10 and has 2; seed 2 missed d' ≥ 1.0 with 0.986.
+
+Seeds 1, 2, 3 in this order; N on two seeds.
+
+| Genome | d | strict | contest | B (Hz) | D (Hz) | d' | sd (Hz) |
+|---|---|---|---|---|---|---|---|
+| V | 4 | 2 of 3 | 3 of 3 | 3.2, 3.7, 2.9 | 1.3, 0.1, 0.3 | 1.135, 1.513, 1.351 | 0.84, 0.97, 0.85 |
+| W | 4 | 1 of 3 | 2 of 3 | 4.0, 4.0, 2.9 | 1.6, 0.4, 0.6 | 0.997, 1.312, 0.955 | 0.75, 0.93, 0.73 |
+| C | 4 | 0 of 3 | 1 of 3 | 2.4, 2.9, 2.3 | 0.9, 1.3, 0.6 | 1.00, 0.76, 0.83 | 0.93, 0.92, 0.90 |
+| J | 4 | 0 of 3 | 1 of 3 | 1.5, 3.0, 1.5 | 0.5, 0.7, 0.9 | 0.66, 1.07, 0.27 | 1.07, 1.01, 0.99 |
+| T | 4 | 0 of 3 | 0 of 3 | 1.6, 0.6, 1.5 | -0.3, 0.6, -0.7 | 1.11, 0.01, 1.02 | 0.82, 0.78, 0.87 |
+| L | 4 | 0 of 3 | 0 of 3 | 1.6, 0.6, 1.6 | 1.1, 1.1, 0.6 | 0.41, -0.38, 0.61 | 0.86, 0.84, 0.85 |
+| Llow | 4 | 0 of 3 | 0 of 3 | 1.0, 1.2, 1.7 | 0.7, 0.7, 1.1 | 0.17, 0.27, 0.45 | 0.85, 0.89, 0.81 |
+| N | 4 | 0 of 2 | 0 of 2 | -0.8, -2.0 | -2.2, -0.6 | 0.70, -0.58 | 1.03, 1.01 |
+| V | 10 | 2 of 3 | 3 of 3 | 3.0, 2.3, 2.1 | 1.0, 0.7, 0.5 | 1.534, 0.986, 1.177 | 0.31, 0.31, 0.30 |
+| C | 10 | 0 of 3 | 3 of 3 | 3.7, 3.5, 3.1 | 1.3, 1.5, 1.1 | 2.04, 1.78, 1.73 | 0.20, 0.18, 0.17 |
+| C | 12 | 1 of 3 | 3 of 3 | 3.4, 3.9, 3.7 | 0.9, 2.7, 1.1 | 0.95, 0.63, 1.28 | 0.14, 0.13, 0.13 |
+| G274, for comparison, cue schedule 5000 | 10 | 0 of 3 | 1 of 3 | 6.5, 4.8, 7.1 | 3.9, -0.2, 1.6 | 0.35, 0.65, 0.77 | 3.90, 3.86, 3.88 |
+| G274, for comparison | 12 | 0 of 3 | 0 of 3 | -0.4, 2.6, 2.1 | 1.5, 2.3, 0.5 | -0.19, 0.03, 0.14 | 4.94, 4.92, 4.85 |
+
+What the runs show:
+
+- **The rhythm that runs without cues can be removed.** C has an sd of 0.13-0.14 Hz at d 12 and passes the contest score there in 3 of 3; G274 has 4.9 Hz and passes in 0 of 3. V has 0.31 Hz at d 10 against 3.9 Hz. The pre-registered prediction that C bursts at d 12 is wrong. The free sd does not measure how well an answer dies away, see below.
+- **The spread of the PV currents weakens learning in the small network.** J is G274 with this spread and nothing else changed; its strict B at d 4 is 1.5-3.0 Hz against 5.2-8.5 Hz with the same cue schedule, and its learned A-B byte is 2.9-3.1 against 4.7-5.9. A reviewer crossed weights and networks (frozen, CPU): most of the loss comes from the weaker weights, a smaller part from a weaker answer to the same weights. C, T, L and Llow have the spread too and fail at d 4, but they differ from G274 in other ways as well.
+- **Why they fail.** At d 4 the genomes with the spread have too small a B: 14 of their 15 networks miss sd ≤ B/3 and 12 miss the recall limit. At d 10 and 12 no network of V or C misses the sd limit; there specificity and d' fail. C at d 10 fails by specificity alone (D/B 0.35, 0.43, 0.37; the limit is 0.33).
+- V and W differ by less than the measurement error of d', which is 0.24 to 0.43 for one network with 20 cues (bootstrap, reviewer). V at d 10 missed the limit with 0.986. W at d 4 had 0.997 and 0.955; its first network also missed specificity. The rule was kept; it does not show that V is better than W.
+
+Exploratory, not pre-registered:
+
+- **In C a cue leaves an echo that later answers pick up.** Sham answers have an sd of 1.1-1.9 Hz at d 12, against about 0.2 Hz expected from the fluctuation without cues. Linear models of the earlier cues, fitted by two reviewers and tested on left-out data, explain about 60 to 80 % of the variance of B and D at d 12. The effect of an earlier cue swings with a period of 200 to 250 ms and is larger at d 12 than at d 10. It looks like the rhythm of G274 in a damped form, set off by cues; that it is the same resonance was not tested.
+- In V at d 10 earlier cues explain only about 20 to 45 % of that variance. What limits V is not settled.
+
+### Limits
+
+Three development seeds per genome and depth. Six candidates and one fallback of one grammar were tried; the null does not exclude others. The limit d' ≥ 1.0 was set on G274, whose noise is spontaneous, not on a quiet network with echoes of cues.

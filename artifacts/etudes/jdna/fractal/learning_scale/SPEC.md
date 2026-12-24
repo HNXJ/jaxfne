@@ -289,3 +289,26 @@ Corrected d' of G274: 1.41, 1.95, 1.56 at d 4; 0.59, 0.14, 0.33 at d 10.
 - **Held-out seeds (section 7).** SHA-256 over the bytes of `SPEC.md` followed by the bytes of the chosen genome's file, at the commit that names the choice. The hex digest is read in groups of four digits; each gives 1000 + (value mod 9000). Skip excluded seeds, repeats, and a parity that already has three. If the digest runs out, hash the hex digest and go on. Take the first five.
 - **Added controls for stage 1 (d 12, seeds 1 and 2, frozen):** PV cells put out of step at equal currents, and every byte at the mean of its block (a real test of R5). They do not change the decision on H1.
 - **Budget.** Stage 1 took about two hours of wall time on a shared GPU. The cap of 35 hours stays.
+
+## 16. After the null of stage 2: one cheap test (fixed 2026-12-24, before its runs)
+
+Stage 2 stays a null and V, W and C are not scored again.
+
+**Why no more seeds for V or W.** Every learned level adds about the same coupling w (relative to G274), whatever the depth. Quiet needs the sum over the in-group levels, w(d-1-L) with L the first learned level, to stay below about 5 to 7; recall through the single A-B level needs w of about 0.5 to 0.6 or more. So each genome of this grammar with equal levels works in a limited window of depths. V reaches 6.25 at d 14 and W 8.1. This is a linear argument from few points, with an error of perhaps two levels.
+
+**Hypothesis H2.** Recall is reliable at any size if a fixed number of in-group levels learns at full weight. The rule "first learned level = d - 4" keeps three such levels: it is G274 itself at d 4 and K2 at d 12.
+
+**Seen before this test.** K2 at d 12, seeds 1 to 3, in stage 1: sd 0.24-0.25 Hz, contest B 4.6-4.8 Hz, D 1.1-1.2 Hz. From a reviewer on the CPU: the member at d 6, seeds 1 and 2, passes the strict score. K2 was picked after these results, so only held-out seeds could confirm it.
+
+**Test.** The strict score of section 15, unchanged, schedule 3000, seeds 1 to 3.
+1. `K2_d12` at d 12.
+2. Only after 3 of 3: `K2_d10` (first learned level 6) at d 10.
+
+**Decision.**
+- Two or three failures in one step: H2 is refuted at that depth. The line of work ends with the null.
+- Exactly one failure in a step: undetermined. The three networks of that step are run again with 80 cues of each kind instead of 20, with the limits unchanged, and that run decides: 3 of 3 or refuted.
+- 3 of 3 in both: H2 is supported on development seeds. The next step would be a genome that counts levels from the top, a new spec and held-out seeds.
+
+**Prediction.** 3 of 3 at d 12 with probability 0.65. B 3.5 to 5 Hz, d' 1.5 to 3. The most likely failure is specificity (contest D/B 0.24-0.25).
+
+**What success would not show.** Such a genome is no longer nested: adding a level changes which synapses learn, and the lower levels carry no learned synapse. The claim would be "this learning motif works at any size tested", not "a self-similar circuit keeps learning as it grows". That is a change of the question in section 1 and would be stated with every result.
