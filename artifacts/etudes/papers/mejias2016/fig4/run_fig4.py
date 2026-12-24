@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
-import subprocess
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -21,11 +20,12 @@ from scipy import signal, stats
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
-for p in (str(ROOT), str(HERE.parent), str(HERE)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
 
 import authors_port as AP  # noqa: E402
+from scripts import lane_kit  # noqa: E402
 
 DT_MS, BURN_S = 0.2, 5.0
 # E current (V1 L2/3, V1 L5/6, V4 L2/3, V4 L5/6) at rest, and the area that gets +15.
@@ -79,10 +79,10 @@ def fig4_spec(cur, coupled):
         rules.append(r)
     spec.area_connections = rules
     for a, area in enumerate(spec.areas):
-        for l, layer in enumerate(area.layers):
+        for lay, layer in enumerate(area.layers):
             for t in layer.neuron_types:
                 if t.name == "E":
-                    t.drive = float(cur[a, l])
+                    t.drive = float(cur[a, lay])
     return spec
 
 
@@ -102,7 +102,7 @@ def jaxfne_trials(protocol, condition, coupled, trials, t_s):
         x = np.asarray(sig.V_m)
         tab = model.neuron_table()
         e = np.stack([np.stack([x[:, [i for i, r in enumerate(tab) if (r["area"], r["layer"], r["cell_type"]) ==
-                                      (a, l, "E")]].mean(axis=1) for l in ("L23", "L56")], axis=-1)
+                                      (a, lay, "E")]].mean(axis=1) for lay in ("L23", "L56")], axis=-1)
                       for a in ("V1", "V4")], axis=1)
         rows.append(features(e))
     return rows
@@ -114,9 +114,9 @@ def features(e):
     assert np.isfinite(e).all()
     out = {}
     for a in (0, 1):
-        for l, fmin in ((0, 30.0), (1, 3.0)):
-            p, f = peak_power(e[:, a, l], fmin)
-            out[f"{a}{l}"] = [p, f, float(e[:, a, l].mean())]
+        for lay, fmin in ((0, 30.0), (1, 3.0)):
+            p, f = peak_power(e[:, a, lay], fmin)
+            out[f"{a}{lay}"] = [p, f, float(e[:, a, lay].mean())]
     return out
 
 
@@ -129,8 +129,8 @@ def authors_trials(protocol, condition, coupled, n, t_s):
 
 
 def contrast(data, name, coupled):
-    proto, a, l, _, sign = CONTRASTS[name]
-    rest, stim = (np.array([r[f"{a}{l}"] for r in data[f"{proto}/{c}/{'coupled' if coupled else 'uncoupled'}"]])
+    proto, a, lay, _, sign = CONTRASTS[name]
+    rest, stim = (np.array([r[f"{a}{lay}"] for r in data[f"{proto}/{c}/{'coupled' if coupled else 'uncoupled'}"]])
                   for c in ("rest", "stim"))
     t, p = stats.ttest_rel(stim[:, 0], rest[:, 0])
     rng = np.random.default_rng(0)
@@ -176,10 +176,7 @@ def main():
     full = a.trials == 30 and a.t_s == 40.0
     res = {"paper": "mejias2016", "figure": "4", "route": a.route, "criteria_file": "CRITERIA_FIG4.md",
            "status": "draft criteria, unsigned" if full else "smoke run, not scored",
-           "code_sha": subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
-                                      check=True).stdout.strip(),
-           "code_dirty": bool(subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "-uno"],
-                                             capture_output=True, text=True, check=True).stdout.strip()),
+           "code_sha": lane_kit.git_sha(ROOT),
            "trials": a.trials, "t_s": a.t_s, "burn_s": BURN_S, "dt_ms": DT_MS, "seeds": SEED0,
            "elapsed_s": round(time.perf_counter() - t0, 1), **score(data)}
     a.out.mkdir(parents=True, exist_ok=True)

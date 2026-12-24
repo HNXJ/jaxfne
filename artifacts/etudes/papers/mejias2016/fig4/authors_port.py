@@ -18,8 +18,10 @@ FB = np.array([S, 0.5, 1.0 - S, 0.5])  # V4 L5/6 E onto the four units of V1
 FF = np.array([1.0, 0.0, 0.0, 0.0])    # V1 L2/3 E onto the four units of V4
 
 
-def simulate(i_ext, n_trials, t_s, seed, gw=1.0):
-    """E rates of shape (steps, trials, area, layer); ``i_ext`` has shape (area, 4)."""
+def simulate(i_ext, n_trials, t_s, seed, gw=1.0, floor=None):
+    """E rates of shape (steps, trials, area, layer); ``i_ext`` has shape (area, 4).
+
+    ``floor`` is not in the authors' code: 0.0 clips the rates as the jaxfne kernel does (see check_floor.py)."""
     rng = np.random.default_rng(seed)
     n = int(round(t_s / DT_S))
     a, b = DT_S / TAU_S, np.sqrt(DT_S * SIGMA ** 2 / TAU_S)
@@ -32,4 +34,6 @@ def simulate(i_ext, n_trials, t_s, seed, gw=1.0):
         x[:, 1] += gw * FF * r[:, 0, 0:1]
         phi = np.where(np.abs(x) < 1e-9, 1.0, x / -np.expm1(-x))
         r = r + a * (phi - r) + b * rng.standard_normal(r.shape)
+        if floor is not None:
+            r = np.maximum(r, floor)
     return out

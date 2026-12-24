@@ -1,5 +1,6 @@
 """The Fig. 4 circuit equals the authors' tables, and the scorer can fail."""
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -8,11 +9,11 @@ os.environ.setdefault("JAX_PLATFORMS", "cpu")
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import numpy as np
-import pytest
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
 
-import authors_port as AP
-import run_fig4 as F
+import authors_port as AP  # noqa: E402
+import run_fig4 as F  # noqa: E402
 
 
 def _matrix(coupled):
@@ -23,7 +24,7 @@ def _matrix(coupled):
 
     model = J.construct(F.fig4_spec(F.currents("FF", "stim"), coupled),
                         nt.RuntimeConfiguration(seed=0, duration_ms=10.0, dt_ms=F.DT_MS, emitter="rate"))
-    order = [(a, l, t) for a in ("V1", "V4") for l in ("L23", "L56") for t in ("E", "PV")]
+    order = [(a, lay, t) for a in ("V1", "V4") for lay in ("L23", "L56") for t in ("E", "PV")]
     idx = [order.index((r["area"], r["layer"], r["cell_type"])) for r in model.neuron_table()]
     e = rate_edge_arrays(model)
     m = np.zeros((8, 8))
@@ -53,6 +54,16 @@ def test_peak_power_finds_the_line_above_the_floor_frequency():
     x = 3.0 * np.sin(2 * np.pi * 10 * t) + np.sin(2 * np.pi * 45 * t)
     assert F.peak_power(x, 30.0)[1] == pytest.approx(45.0, abs=0.2)
     assert F.peak_power(x, 3.0)[1] == pytest.approx(10.0, abs=0.2)
+
+
+@pytest.mark.parametrize("route", ("jaxfne", "authors"))
+def test_the_stored_scores_follow_from_the_stored_trials(route):
+    data = json.loads((HERE / "run" / f"trials_{route}.json").read_text())
+    stored = json.loads((HERE / "run" / f"score_{route}.json").read_text())
+    again = F.score(data)
+    assert again["criteria"] == stored["criteria"] and again["lesson_test_holds"] is stored["lesson_test_holds"]
+    for k, c in stored["contrasts"]["coupled"].items():
+        assert again["contrasts"]["coupled"][k]["ratio"] == pytest.approx(c["ratio"], rel=1e-12)
 
 
 def _planted(gamma_up, null_effect=False):
