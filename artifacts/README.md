@@ -58,8 +58,8 @@ Add an item before starting it, with an `open` line:
 ```
 
 `value` is L = 1, 0.5 or 0.1 (the main lesson is untested or absent, passes conditionally, or only extra panels remain);
-`unblocks` names open ledger items this one releases; `hours` is a recorded run time or a trivially small job, otherwise `null`
-(the item is listed under `needs_hours`, unranked); `forecast` is the probability of a decisive answer and is never edited
+`unblocks` names open ledger items this one releases (those that wait for HN add no value); `hours` is a recorded run time or an
+estimate that `hours_basis` calls one, otherwise `null` (the item is listed under `needs_hours`, unranked); `forecast` is the probability of a decisive answer and is never edited
 afterwards. Close it when the work ends, whatever the outcome, failed tries included:
 
 ```json

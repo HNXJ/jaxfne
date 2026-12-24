@@ -4,7 +4,8 @@
 Reads ``artifacts/programme/gaps/next_steps_ledger.jsonl`` and writes ``dashboard/data/next_steps.json``.
 It only proposes: it edits no stack, verdict, criterion or sources file.
 
-Score = V * q / C.  V = L * (1 + open items this one unblocks), L = 1 / 0.5 / 0.1 for
+Score = V * q / C.  V = L * (1 + open items this one unblocks, not counting items that wait for
+HN), L = 1 / 0.5 / 0.1 for
 untested_or_absent / conditional / extra.  q = (decisive + 1) / (closed + 2) per kind, a clean
 negative (``absent``) counts as decisive.  C = hours * median(actual / estimated) of the kind.
 Until 20 items have closed, q is shown but not used (rank by V / C).  Every fifth place goes to
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -38,7 +40,7 @@ class Refusal(Exception):
 
 
 def _num(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
 
 
 def read_ledger(path: Path):
@@ -138,7 +140,7 @@ def build(opens, closes, weights=L_WEIGHTS):
             no_hours.append({k: d[k] for k in ("id", "kind", "lesson", "hours_basis")})
         else:
             k = d["kind"]
-            unblocked = sum(u not in closes for u in d["unblocks"])
+            unblocked = sum(u not in closes and not opens[u]["waits_for"] for u in d["unblocks"])
             L = weights[d["value"]]
             V = L * (1 + unblocked)
             q = (decisive[k] + 1) / (closed_by_kind[k] + 2)
@@ -150,6 +152,7 @@ def build(opens, closes, weights=L_WEIGHTS):
                          "terms": {"L": L, "unblocked": unblocked, "V": V, "q": round(q, 9), "q_used": use_q,
                                    "hours": d["hours"], "cost_ratio": round(ratio, 9), "C": round(C, 9)}})
     ranked = _order(rows, closed_by_kind)
+    kinds = {r["kind"] for r in rows}
     for n, r in enumerate(ranked, 1):
         r["rank"] = n
     by_score = {}
@@ -158,6 +161,8 @@ def build(opens, closes, weights=L_WEIGHTS):
     return {"ranked": ranked, "waiting_for_HN": waiting, "needs_hours": no_hours,
             "ties": [ids for ids in by_score.values() if len(ids) > 1],
             "closures": n_closed, "closed_by_kind": closed_by_kind,
+            "least_tried_ranked_kind": min(kinds, key=lambda k: (closed_by_kind[k], k)) if kinds else None,
+            "unranked_kinds": [k for k in KINDS if k not in kinds],
             "q_used": use_q,
             "note": ("q is used" if use_q else f"q is shown but not used: {n_closed} of {MIN_CLOSURES} closures; "
                      "ranked by V / C")}
@@ -176,7 +181,6 @@ def report(ledger: Path):
     return {"inputs": {"ledger": ledger.relative_to(ROOT).as_posix() if ledger.is_relative_to(ROOT) else ledger.name,
                        "sha256": hashlib.sha256(ledger.read_bytes()).hexdigest()},
             "weights": L_WEIGHTS, "every_nth_place_to_least_tried_kind": EVERY,
-            "least_tried_kind": min(KINDS, key=lambda k: (out["closed_by_kind"][k], k)),
             **out, "top5_sensitivity": sens,
             "proposal_only": "this file proposes an order; it changes no stack, verdict, criterion or sources file"}
 

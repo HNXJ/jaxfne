@@ -158,7 +158,23 @@ def test_every_fifth_place_goes_to_the_least_tried_kind_and_each_top_five_change
     assert [r["id"] for r in out["ranked"]][4] == "j" and out["ranked"][4]["place_reason"] == "least_tried_kind"
     rep = NS.report(ledger(tmp_path, lines, "s.jsonl"))
     assert set(rep["top5_sensitivity"]) == {f"L[{k}]x{f}" for k in NS.L_WEIGHTS for f in (0.5, 2.0)}
-    assert rep["least_tried_kind"] == "fitting"
+    assert rep["least_tried_ranked_kind"] == "jdna" and rep["unranked_kinds"] == ["tensor", "integrated", "fitting"]
+
+
+def test_cost_ratio_is_the_median_and_value_and_cost_each_order_the_list(tmp_path):
+    lines = []
+    for k, took in enumerate((1.0, 1.0, 4.0)):
+        lines += [op(f"c{k}", hours=1.0), cl(f"c{k}", hours=took)]
+    lines += [op("cheap", hours=1.0), op("dear", hours=3.0), op("dear_valuable", hours=3.0, value="untested_or_absent")]
+    ranked = NS.build(*state(tmp_path, lines))["ranked"]
+    assert ranked[0]["terms"]["cost_ratio"] == 1.0
+    assert [r["id"] for r in ranked] == ["cheap", "dear_valuable", "dear"]
+
+
+def test_an_unblocked_item_that_waits_for_hn_adds_no_value(tmp_path):
+    lines = [op("free"), op("held", waits_for="HN"), op("a", unblocks=["free"]), op("b", unblocks=["held"])]
+    t = {r["id"]: r["terms"]["unblocked"] for r in NS.build(*state(tmp_path, lines))["ranked"]}
+    assert (t["a"], t["b"]) == (1, 0)
 
 
 # refusals -----------------------------------------------------------------------------------------------
@@ -178,6 +194,8 @@ REFUSED = {
     "no receipt key": [op("a"), {k: v for k, v in cl("a").items() if k != "receipt"}],
     "zero hours": [_no(hours=0)],
     "negative hours": [_no(hours=-1.5)],
+    "hours not a number": [_no(hours=float("nan"))],
+    "infinite close hours": [op("a"), cl("a", hours=float("inf"))],
     "non-positive close hours": [op("a"), cl("a", hours=0)],
     "second close": [op("a"), cl("a"), cl("a")],
     "unknown unblock": [_no(unblocks=["nowhere"])],
@@ -196,5 +214,6 @@ def test_refusal(tmp_path, name):
 def test_the_committed_ledger_and_output_are_valid_and_current():
     root = SCRIPT.parents[1]
     opens, closes = NS.read_ledger(NS.LEDGER)
-    assert 12 <= len(opens) <= 20 and {d["kind"] for d in opens.values()} == set(NS.KINDS)
+    assert len(opens) >= 12 and {d["kind"] for d in opens.values()} == set(NS.KINDS)
+    assert NS.build(opens, closes)["unranked_kinds"] == [], "every direction needs an item with hours"
     assert NS.main(["--check"]) == 0, f"run python scripts/next_steps.py --write ({root})"

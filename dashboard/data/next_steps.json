@@ -1,7 +1,7 @@
 {
  "inputs": {
   "ledger": "artifacts/programme/gaps/next_steps_ledger.jsonl",
-  "sha256": "05747cc17a62abee60cae3f0c523c523afa7a44c3a91659a0ef1fdaeed76562f"
+  "sha256": "f7ea402de2fc31c9e28a85d6ec9e35aa17ef6ee15c0265a3d0a0b97b6aaa27be"
  },
  "weights": {
   "untested_or_absent": 1.0,
@@ -9,27 +9,7 @@
   "extra": 0.1
  },
  "every_nth_place_to_least_tried_kind": 5,
- "least_tried_kind": "fitting",
  "ranked": [
-  {
-   "id": "ns-potjans-rescore",
-   "kind": "replication",
-   "lesson": "The full-scale column gives asynchronous irregular activity with the published layer rates; the synchrony measure in the first score was biased.",
-   "falsifier": "After the synchrony estimator is fixed, the saved rasters of five seeds still fail the asynchrony criterion, or the layer rates are unchanged.",
-   "score": 6.666666667,
-   "terms": {
-    "L": 0.5,
-    "unblocked": 1,
-    "V": 1.0,
-    "q": 0.5,
-    "q_used": false,
-    "hours": 0.15,
-    "cost_ratio": 1.0,
-    "C": 0.15
-   },
-   "place_reason": "score",
-   "rank": 1
-  },
   {
    "id": "ns-destexhe-lts-7b",
    "kind": "replication",
@@ -47,7 +27,7 @@
     "C": 0.25
    },
    "place_reason": "score",
-   "rank": 2
+   "rank": 1
   },
   {
    "id": "ns-mejias-r1r2",
@@ -64,6 +44,25 @@
     "hours": 0.25,
     "cost_ratio": 1.0,
     "C": 0.25
+   },
+   "place_reason": "score",
+   "rank": 2
+  },
+  {
+   "id": "ns-potjans-rescore",
+   "kind": "replication",
+   "lesson": "The full-scale column gives asynchronous irregular activity with the published layer rates; the synchrony measure in the first score was biased.",
+   "falsifier": "After the synchrony estimator is fixed, the saved rasters of five seeds still fail the asynchrony criterion, or the layer rates are unchanged.",
+   "score": 3.333333333,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.15,
+    "cost_ratio": 1.0,
+    "C": 0.15
    },
    "place_reason": "score",
    "rank": 3
@@ -88,6 +87,25 @@
    "rank": 4
   },
   {
+   "id": "ns-fit-recovery",
+   "kind": "fitting",
+   "lesson": "Model.tune recovers known parameters of a small circuit from the circuit's own output.",
+   "falsifier": "On ten targets simulated with known parameters, the fitted parameters are no closer to the truth than random search with the same number of evaluations, scored on seeds not used in the fit.",
+   "score": 0.333333333,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 3.0,
+    "cost_ratio": 1.0,
+    "C": 3.0
+   },
+   "place_reason": "least_tried_kind",
+   "rank": 5
+  },
+  {
    "id": "ns-lee-long-presentation",
    "kind": "replication",
    "lesson": "The two-area E-PV-SST-VIP predictive-coding network oscillates near 6 Hz and its three interneuron silencings have distinct signatures.",
@@ -104,7 +122,7 @@
     "C": 0.5
    },
    "place_reason": "score",
-   "rank": 5
+   "rank": 6
   },
   {
    "id": "ns-pcl-fig2-controls",
@@ -123,7 +141,26 @@
     "C": 0.25
    },
    "place_reason": "score",
-   "rank": 6
+   "rank": 7
+  },
+  {
+   "id": "ns-izh-10k-timed",
+   "kind": "tensor",
+   "lesson": "The jaxfne library runs 10,000 two-variable neurons in real time at the paper's 1 ms step.",
+   "falsifier": "One timed 10,000-neuron, 1e6-synapse run at 1 ms takes longer than real time (at 0.1 ms and about 1e7 synapses the library took 20.7 s for 1 s, a dedicated kernel 0.147 s).",
+   "score": 1.0,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.5,
+    "cost_ratio": 1.0,
+    "C": 0.5
+   },
+   "place_reason": "score",
+   "rank": 8
   },
   {
    "id": "ns-wacongne-prospective",
@@ -142,13 +179,51 @@
     "C": 1.0
    },
    "place_reason": "score",
-   "rank": 7
+   "rank": 9
+  },
+  {
+   "id": "ns-tune-batch-defaults",
+   "kind": "fitting",
+   "lesson": "Batched candidates at B = 16 and 64 are faster than B = 1 without changing results.",
+   "falsifier": "Targeted batched receipts at B = 16 and 64 differ from B = 1 beyond the declared numerical equivalence, or are not faster.",
+   "score": 0.333333333,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 3.0,
+    "cost_ratio": 1.0,
+    "C": 3.0
+   },
+   "place_reason": "least_tried_kind",
+   "rank": 10
+  },
+  {
+   "id": "ns-mejias-30area",
+   "kind": "integrated",
+   "lesson": "Across 30 anatomically wired areas the functional hierarchy follows the anatomical one.",
+   "falsifier": "With published FLN and SLN weights, a shuffled-SLN control gives the same hierarchy order as the real SLN.",
+   "score": 0.333333333,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 3.0,
+    "cost_ratio": 1.0,
+    "C": 3.0
+   },
+   "place_reason": "score",
+   "rank": 11
   },
   {
    "id": "ns-brunel-ai-independent",
    "kind": "replication",
-   "lesson": "The asynchronous irregular state of the Brunel network has the published cell regularity at point C.",
-   "falsifier": "An independent implementation of point C (one seed) gives a CV and kappa that differ from the published 0.40 and 0.20 by more than the declared tolerance, or from the jaxfne values.",
+   "lesson": "The regular firing of the cells at point C (CV 0.40) belongs to the Brunel network, not to the jaxfne kernel.",
+   "falsifier": "An independent implementation of point C (one seed) gives a CV or kappa outside the spread of the jaxfne seeds (CV 0.40-0.41, kappa 0.20).",
    "score": 0.25,
    "terms": {
     "L": 0.1,
@@ -161,7 +236,64 @@
     "C": 0.4
    },
    "place_reason": "score",
-   "rank": 8
+   "rank": 12
+  },
+  {
+   "id": "ns-optax-scan-loops",
+   "kind": "fitting",
+   "lesson": "Model.tune runs its optimizer loop as a jit lax.scan, not as a no-loop handle stub.",
+   "falsifier": "tests/test_optim_tune.py and the CPU/GPU parity tests fail with the scan loop in place of the v0.0.8 stubs.",
+   "score": 0.25,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 4.0,
+    "cost_ratio": 1.0,
+    "C": 4.0
+   },
+   "place_reason": "score",
+   "rank": 13
+  },
+  {
+   "id": "ns-mixfam",
+   "kind": "tensor",
+   "lesson": "Two cell families in one tensor run through one factorization.",
+   "falsifier": "A two-family circuit does not run through field() and probe() with a test; today it is refused.",
+   "score": 0.166666667,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 6.0,
+    "cost_ratio": 1.0,
+    "C": 6.0
+   },
+   "place_reason": "score",
+   "rank": 14
+  },
+  {
+   "id": "ns-jdna-learning-at-scale",
+   "kind": "jdna",
+   "lesson": "One genome of a few numbers whose circuit learns as well at 1e6 cells as at 1e3.",
+   "falsifier": "With long-range excitation of the inhibitory cells at the ratio r* or a plastic input that converges with depth, recall still fails from 82,944 cells on, at depths 4 to 14 with three seeds each.",
+   "score": 0.125,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 8.0,
+    "cost_ratio": 1.0,
+    "C": 8.0
+   },
+   "place_reason": "score",
+   "rank": 15
   }
  ],
  "waiting_for_HN": [
@@ -202,44 +334,7 @@
    "waits_for": "HN"
   }
  ],
- "needs_hours": [
-  {
-   "id": "ns-mejias-30area",
-   "kind": "integrated",
-   "lesson": "Across 30 anatomically wired areas the functional hierarchy follows the anatomical one.",
-   "hours_basis": "none recorded for a 30-area run"
-  },
-  {
-   "id": "ns-jdna-learning-at-scale",
-   "kind": "jdna",
-   "lesson": "One genome of a few numbers whose circuit learns as well at 1e6 cells as at 1e3.",
-   "hours_basis": "none recorded for the learning benchmark (the kernel alone runs 1M cells in about 8 s, receipt 11)"
-  },
-  {
-   "id": "ns-mixfam",
-   "kind": "tensor",
-   "lesson": "Two cell families in one tensor run through one factorization.",
-   "hours_basis": "none recorded"
-  },
-  {
-   "id": "ns-izh-10k-timed",
-   "kind": "tensor",
-   "lesson": "Tens of thousands of two-variable neurons run in real time.",
-   "hours_basis": "none: no recorded run time exists for that size (map_results)"
-  },
-  {
-   "id": "ns-optax-scan-loops",
-   "kind": "fitting",
-   "lesson": "Model.tune runs its optimizer loop as a jit lax.scan, not as a no-loop handle stub.",
-   "hours_basis": "none recorded"
-  },
-  {
-   "id": "ns-tune-batch-defaults",
-   "kind": "fitting",
-   "lesson": "Batched candidates at B = 16 and 64 are faster than B = 1 without changing results.",
-   "hours_basis": "none recorded; needs an uncontended GPU"
-  }
- ],
+ "needs_hours": [],
  "ties": [
   [
    "ns-destexhe-lts-7b",
@@ -249,6 +344,15 @@
    "ns-izh-rz-step",
    "ns-lee-long-presentation",
    "ns-pcl-fig2-controls"
+  ],
+  [
+   "ns-fit-recovery",
+   "ns-tune-batch-defaults",
+   "ns-mejias-30area"
+  ],
+  [
+   "ns-brunel-ai-independent",
+   "ns-optax-scan-loops"
   ]
  ],
  "closures": 0,
@@ -259,32 +363,34 @@
   "integrated": 0,
   "fitting": 0
  },
+ "least_tried_ranked_kind": "fitting",
+ "unranked_kinds": [],
  "q_used": false,
  "note": "q is shown but not used: 0 of 20 closures; ranked by V / C",
  "top5_sensitivity": {
   "L[untested_or_absent]x0.5": {
-   "entering": [
-    "ns-pcl-fig2-controls"
-   ],
-   "leaving": [
-    "ns-lee-long-presentation"
-   ]
+   "entering": [],
+   "leaving": []
   },
   "L[untested_or_absent]x2.0": {
-   "entering": [],
-   "leaving": []
-  },
-  "L[conditional]x0.5": {
-   "entering": [],
-   "leaving": []
-  },
-  "L[conditional]x2.0": {
    "entering": [
-    "ns-pcl-fig2-controls"
+    "ns-lee-long-presentation"
    ],
    "leaving": [
-    "ns-lee-long-presentation"
+    "ns-izh-rz-step"
    ]
+  },
+  "L[conditional]x0.5": {
+   "entering": [
+    "ns-lee-long-presentation"
+   ],
+   "leaving": [
+    "ns-izh-rz-step"
+   ]
+  },
+  "L[conditional]x2.0": {
+   "entering": [],
+   "leaving": []
   },
   "L[extra]x0.5": {
    "entering": [],

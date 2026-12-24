@@ -148,6 +148,8 @@ def test_parsing_edge_cases(repo):
                                     "Next.\n", encoding="utf-8")
     assert D.readme_fields(lane)[:2] == ("Fence", "See e.g. Fig. 3 vs. Eq. 2 here.")
     assert D.named_by(["pcl"], [("T-1", "the pcl-port lane"), ("T-2", "pcl runs")]) == ["T-2"]
+    (root / "dashboard" / "data" / "replications.json").write_text(json.dumps({"papers": []}), encoding="utf-8")
+    assert _row(D, "demo2001")["standing"] == "demo-fig2 registered, no row in replications.json"
 
 
 def test_todo_rows_with_task_ids_are_found(repo):
@@ -162,8 +164,6 @@ def test_todo_rows_with_task_ids_are_found(repo):
     assert [a for a in items if a.startswith("task-")] == [
         "task-0519-replication-gaps", "task-aaai27-kit", "task-dashboard-sync"], list(items)
     assert items["task-0519-replication-gaps"].endswith("continued demo2001.")
-    (root / "dashboard" / "data" / "replications.json").write_text(json.dumps({"papers": []}), encoding="utf-8")
-    assert _row(D, "demo2001")["standing"] == "demo-fig2 registered, no row in replications.json"
 
 
 def test_untracked_render_uses_file_time_and_says_so(repo):
