@@ -1,0 +1,83 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.19",
+  "version": "0.5.19",
+  "status": "published",
+  "seal_verdict": "PUBLISHED",
+  "receipt_timestamp_utc": "2026-12-24T15:40:00Z",
+  "published_predecessor": "v0.5.18",
+  "supersedes": "artifacts/release/v0_5_18_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "835f816a5eb3a06c744b062118cdd89c1b735a79",
+  "tested_tree_sha": "5ad522332536bcba47d8971832d96cd44574a599",
+  "tagged_sha": "835f816a5eb3a06c744b062118cdd89c1b735a79",
+  "tagged_tree_sha": "5ad522332536bcba47d8971832d96cd44574a599",
+  "main_sha": "2a361d867cc42740b7a9563e63bb6c0fddbd2461",
+  "main_tree_sha": "5ad522332536bcba47d8971832d96cd44574a599",
+  "tree_identity": "the tested, tagged and main trees are one tree; later commits on dev change records, documentation and version mentions, and dev also holds the field coupling that came after the candidate",
+  "branch": "main",
+  "authorization": "HN, 2026-12-24: 'yes go' to the question whether to release exactly 835f816a as 0.5.19 by updating main to it, tagging it v0.5.19, publishing the GitHub release, which uploads to PyPI, and updating the public docs site",
+  "scope": "docs/reference/changelog.md, section v0.5.19; summary in artifacts/release/v0_5_19_owner_decision_packet.md",
+  "gates": {
+    "broad_gate": {
+      "command": "JAX_PLATFORMS=cpu python scripts/run_test_gate.py broad in a clean clone at 835f816a (Python 3.14, jax 0.10.2)",
+      "verdict": "10305 passed, 54 skipped, 0 failed; 16 of 16 paper lanes passed",
+      "note": "a time limit of the session ended the run after 13 lanes; soplata2017, vogels2011 and wacongne2012 ran on their own with 'run_test_gate.py paper-lanes --lane ...' on the same commit"
+    },
+    "gpu_suite": {
+      "command": "pytest on the 6 test files of the changed parts, RTX A4000, jax 0.10.2, at 835f816a",
+      "verdict": "118 passed, 0 failed",
+      "note": "at 18242534 two of these tests failed because they asked for bit-for-bit equality of two runs; they allow 1e-3 on a GPU since and are exact on the CPU. 20 identical calls differ by up to 2.3e-5 mV on the GPU, on 0.5.18 as well, and agree with deterministic GPU operations"
+    },
+    "wheel_consumer": {
+      "command": "tests/verify_wheel_consumer_workflows.py in clean Python 3.15 environments, base and viz",
+      "verdict": "PASS for the local wheel and again for the files installed from PyPI"
+    },
+    "independent_reviews": "listed in artifacts/release/v0_5_19_owner_decision_packet.md, section Checks"
+  },
+  "ci": {
+    "candidate": {
+      "commit": "835f816a5eb3a06c744b062118cdd89c1b735a79",
+      "Release CI": {
+        "run_id": 51532210268,
+        "conclusion": "success",
+        "jobs": "7/7",
+        "tests": "10356 on Python 3.11 with jax 0.10.2 (71 skipped) and 10368 on 3.15 with jax 0.11.2 (59 skipped), 0 failed",
+        "artifact_id": 17753640415,
+        "artifact": "release-dist (wheel sha256 8f5a368dc60b98f8f510f9e582fab406301b7bdaa7c1e7e1fc8cfe708a10c65f, sdist sha256 2f632069bd2f4166c8c1e3c8b4fbd0927f7eb723fe86ee94510a164d9e30fa0f)"
+      }
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/150",
+      "head": "835f816a5eb3a06c744b062118cdd89c1b735a79",
+      "run_id": 51604804409,
+      "merge_commit": "2a361d867cc42740b7a9563e63bb6c0fddbd2461",
+      "conclusion": "success (static-docs, release-test on 3.11 and 3.15, release-build, release-gate); publication and paper-lanes skipped by design on a pull request"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.19 (annotated e235562fe7455938fed082747c2db3a8614f26e4) on 835f816a5eb3a06c744b062118cdd89c1b735a79",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.19",
+    "publish_workflow": "publish.yml (ID 279583621), enabled for the upload and disabled again afterwards; run 51614950535, success, head 835f816a. It ran before the run of the pull request finished: fetch_release_artifacts.sh takes the newest successful run of the commit, and the build of a pull request names its merge commit",
+    "pypi": {
+      "uploaded_utc": "2026-12-24T15:29:18Z (wheel), 2026-12-24T15:29:20Z (sdist)",
+      "wheel": {
+        "sha256": "8f5a368dc60b98f8f510f9e582fab406301b7bdaa7c1e7e1fc8cfe708a10c65f",
+        "bytes": 1284725
+      },
+      "sdist": {
+        "sha256": "2f632069bd2f4166c8c1e3c8b4fbd0927f7eb723fe86ee94510a164d9e30fa0f",
+        "bytes": 40170526
+      },
+      "identical_to": "release-dist artifact 17753640415 and the local build, byte for byte",
+      "install_check": "jaxfne==0.5.19 and jaxfne[viz]==0.5.19 from PyPI in clean Python 3.15 environments (jax 0.11.2): pip check clean, consumer check PASS"
+    }
+  },
+  "boundaries": {
+    "python": "3.11 and 3.15 on the hosted runner, 3.14 in the local gate; 3.12 and 3.13 untested",
+    "platforms": "Linux CPU; the GPU scope is the 6 files above; macOS and Windows untested",
+    "documentation": "Read the Docs built 'stable' from the tag (835f816a, success); it builds 'latest' from main. The push to main started dashboard.yml (run 51616553020), which updates /dashboard/ and /figures/ on gh-pages",
+    "preserved_holds": "O-FIG05, O-ARXIV, G-0, Paper #4, Phase C, O-0518-DOC0510"
+  },
+  "blockers_to_seal": []
+}

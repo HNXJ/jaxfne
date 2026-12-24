@@ -4,7 +4,7 @@
 - **Candidate:** `835f816a5eb3a06c744b062118cdd89c1b735a79` on `_temp_release_0519` (tree `5ad522332536bcba47d8971832d96cd44574a599`)
 - **Publishable artifact:** `release-dist` (artifact `17753640415`, 41,447,891 bytes, kept by GitHub until 2027-03-24) from hosted `CI (Release)` run `51532210268` on the candidate
 - **After the candidate:** the commit that adds this packet changes `artifacts/` alone, so it is not part of what was tested or built.
-- **Decided:** open; waits for HN.
+- **Decided:** HN, 2026-12-24: "yes go" for this commit on `main`, the tag `v0.5.19`, the GitHub release with its PyPI upload, and the public docs site. Published the same day; `artifacts/release/v0_5_19_release_receipt.json` has the hashes and runs.
 - **Replaces** `18242534`, which passed its own hosted run (`51498953788`) and the broad gate. Its `jnwb` floor was behind PyPI, its homeostasis page had false statements, and two of its tests failed on the GPU because they required bit-for-bit equality. Those two tests now allow 1e-3 away from the CPU. The package code under `jaxfne/` is the same in both.
 
 ## Decision

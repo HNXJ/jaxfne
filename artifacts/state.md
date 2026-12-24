@@ -1,13 +1,17 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.18` PUBLISHED 2026-12-22: `main` `80f62be8` / PR `#146`, tag `v0.5.18` `cf206c26` on `d03407ab`, tree `5925fc18`, PyPI `0.5.18` via `publish.yml` `#51217378575`, `release-dist` `17612601960`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-22
-Version: 0.5.18 (published)
+Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-24
+Version: 0.5.19 (published)
 Posture: maintenance_only
-Target milestone: 0.5.19; candidate on `_temp_release_0519`, release held for HN
+Target milestone: none declared
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **0.5.19, published (`2026-12-24`, `835f816a`; receipt and packet above; `posture: maintenance_only` preserved):**
+  - **Contents:** the entries below on the fractal kernel, the field spectral page, the documentation menu, the sign of HDP weights and `task-0520-homeostatic-sign`. The field coupling (`O-0518-FIELD`) came later and is on `dev` alone.
+  - **Found in review:** the check of `w_min` against `w_max` broke `jit`, `grad` and `vmap` over the bounds (repaired with tests); the homeostasis page said that the built-in controller lifts silent cells and that `k_gain = 0` is always a null control (it is one when `eta = 0`).
 
 - **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/ref/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
   - **`PR #147` (`main@b065907a`):** cherry-picked `c34a8855` (initials-only `HN` manuscript PDFs) onto `v0.5.18` `main` (`5/5` `CI (Release)` checks passed; zero unreleased `0.5.19` commits pulled).
@@ -15,7 +19,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
   - **`O-0518-FIELD` (`dev@6c17011b`):** added `disc_averaged_potential_v`, `disc_averaged_potential_matrix`, `density_conservation_scale`, and `finite_coherence_ephaptic_calibration` in `jaxfne/fields/ephaptic.py` + API docs (`518` tests passing across batch + regression suite; audit `ACCEPT` after `d2222545`).
   - **`O-0518-REPS` (`dev@c4f130d2`):** closed stale row after confirming all 3 receipts (`check_replications.py --check` `findings=27 known=27 unlisted=0 stale=0`; `17 passed`; `task-0519-replication-gaps` preserved).
 
-- **0.5.19, on `dev` at `2ddfc372` (`2026-12-23`, not released; HN tasked the lanes, `posture: maintenance_only` preserved):**
+- **0.5.19 lanes, integrated at `2ddfc372` (`2026-12-23`, released with 0.5.19; HN tasked the lanes, `posture: maintenance_only` preserved):**
   - **Fractal kernel (`jaxfne/experimental_hpc/fractal_jdna.py`, `artifacts/etudes/jdna/fractal/`):** held out on seeds not used before, criteria 2 to 6 and 8 of `SPEC.md` are met; 1.07e9 synapses (5.26e8 plastic, one byte each) peak at 1.43 GB under a 7.87 GB limit without a lost spike. Not a public export.
   - **Modes of a self-similar E-I circuit (`EI_MODES.md`, `timescales/`):** closed forms per tree level, with an estimator validated on simulated trees. The limits P1 hold for slow networks only.
   - **Replication lanes, unscored:** `potjans2014` rates against network scale (finite size explains most of the L2/3E and L5E excess; seed 22 at scale 0.3 not run); `vogels2011` E rate above `rho0` is the covariance term of the rule; `izhikevich2003/LEDGER.md` written.
@@ -26,7 +30,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
   - **Broad gate at `2ddfc372` (vlix, jax 0.10.2):** 10276 passed, 54 skipped, 0 failed, every paper lane PASS. Non-writer review of the integration commit: ACCEPT WITH MINORS, fixed.
   - **Eleven numeric tests that failed on vmac:** its jax 0.12.1 is outside the declared `jax<0.12`. On vlix all eleven pass with jax 0.10.2 and 0.11.2, ten fail with 0.12.1; see `task-0519-jax012`.
 
-- **Documentation menu and the sign of HDP weights (`2026-12-23`, `_temp_docs_menu` off `dev@960e98ed`; not released, the public site is unchanged):**
+- **Documentation menu and the sign of HDP weights (`2026-12-23`, `_temp_docs_menu` off `dev@960e98ed`; released with 0.5.19):**
   - **Menu:** grouped by topic, every published page listed once (`tests/test_docs_menu.py`); new pages for neuron models, drug effects, coupled systems and the `jaxfne.multiscale` API.
   - **HDP on the Izhikevich edge-list route (`_excitatory_edges` in `jaxfne/emitters.py`):** excitation and inhibition follow the sign of the baseline weight. They followed the receptor index, which turned NMDA negative when declared second and swapped both classes with GABA_A declared first. `tests/test_hdp_weight_sign.py` failed in 6 cases before the fix. Where index and sign agree the arrays are bitwise equal to `960e98ed`.
   - **jax 0.12 (`task-0519-jax012`):** route differences measured; proposal in the last section of `artifacts/assurance/o_num_ruling_packet.md`, HN rules.
@@ -89,7 +93,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture (`2026-12-18`):** `posture: maintenance_only` — `v0.5.18` published (receipt `artifacts/release/v0_5_18_release_receipt.json`).
+- **Active posture (`2026-12-18`):** `posture: maintenance_only` — `v0.5.19` published (receipt `artifacts/release/v0_5_19_release_receipt.json`).
 - **Cycle 3 closure qualifications:** `Precision.HIGHEST` is a backend precision request (backend-specific qualification & repeated timings required per op); `cable_filter_sources` piecewise `x_ratio < 1e-4` branch preserves frozen `receipt_durability_manifest_2026-12-02.json` and requires explicit boundary/gradient qualification on future touch; ontology `86` `STALE_VERSION` rows distinguish $\operatorname{Valid}(c,v_{\mathrm{historical}})$ from $\operatorname{Applicable}(c,v_{\mathrm{current}})$ (next ontology step demand-driven, no speculative expansion); `JNWB 0.2.20` interop qualified against historical RC `8a802dd4` (requalify on new RC).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `55` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 

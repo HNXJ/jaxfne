@@ -2,11 +2,11 @@
   "counts": {
     "archive": 28,
     "benchmark": 1,
-    "dated": 58,
+    "dated": 59,
     "frozen": 28,
     "legacy": 32,
     "prereg": 149,
-    "receipts": 20
+    "receipts": 21
   },
   "paths": {
     "artifacts/archive/0.5.x/ISSUE_LOG_2026-09-27.md": "8bba084e6ba9a9cc17af8086642a57678db88f6d2c7f7fbf40c7cb145ebfb98c",
@@ -268,6 +268,7 @@
     "artifacts/publication/pec_consolidation_receipt.json": "fe8f5b1b43167f259ef65fc835093bdd97b8adb4d65bffd7b876edf3209f27b7",
     "artifacts/publication/pec_consolidation_spec.json": "8e46ada96f257fbd9be28a2139f954662851fc8723c977019aafe94bc1c2f9b2",
     "artifacts/publication/publication_evidence_index.json": "67fc691dff28feca1e7a58c7106c50987b9e4e887d101b09b2a77021f22262cd",
+    "artifacts/ref/handout_2026-12-23.md": "924578a65e8ad1547c929f7220e4fa1e9286d3bcc178acd70e575adfe208b122",
     "artifacts/release/budget_amendment_2026-10-23.md": "c52e830bf5e7c61ed39314fc35da7899df64be06f794960c5e88e1b7f6d1a0bc",
     "artifacts/release/class7_cut_provenance_2026-12-02.md": "1aae66a9a2f434bfcd54ec077aa3cc8927608e94e79d61b8b835d9bf2b083a96",
     "artifacts/release/handout_2026-12-01.md": "a5f71b45034ac3db188a364b99db6cdab2f59680af533a2ab940290bfd61501c",
@@ -288,6 +289,7 @@
     "artifacts/release/v0_5_16_release_receipt.json": "6f734263d3b88334a415a3d660e2abcae9acdfc64dc512ce75788160d40dce73",
     "artifacts/release/v0_5_17_release_receipt.json": "da34f3ecb73b21b3108c9c096c9ad316e5ba4823b7db7717df4038f0234ede64",
     "artifacts/release/v0_5_18_release_receipt.json": "fa431909f6cb3adef6c1d2b9dd1b1f265d9b4928bf6a50316e1b4cb37506e892",
+    "artifacts/release/v0_5_19_release_receipt.json": "a8ebdf38e581dfce9376b224214aa992bbfacbec5dc0d3e27ebc8d2e438c1ec1",
     "artifacts/release/v0_5_5_seal_notes_draft.md": "2e53c2587b258f457771b5667e6ed8406200ce9cc827c2b69d4e387a5f1871bd",
     "artifacts/release/v0_5_6_release_receipt.json": "e55ed2ac568c0bf171c1abeb684a178ff0dca623c88951c2da26eb1bcf19ab81",
     "artifacts/release/v0_5_7_release_receipt.json": "6cee1c8075918a2aeb0478d2a9acf26dea944082600d91f7479f35157535d96c",
