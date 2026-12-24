@@ -23,8 +23,8 @@ from jaxfne.emitters_homeostatic_ei import HomeostaticEIParams, simulate_homeost
 
 N_STEPS = int(6000 / 0.5)
 DT_MS = 0.5
-# N=8 needs the finer step: x reaches about 3.5, past the 2.6 stability limit of explicit Euler on
-# -x^3 at 0.5 ms (tau_x 5 ms), where 11 of 40 seeds diverge. At 0.25 and 0.1 ms none of 40 does.
+# N=8 needs the finer step: at 0.5 ms (tau_x 5 ms) its resting |x| of about 2.6 is at the stability limit
+# of explicit Euler on -x^3, x swings to 4.9, and 11 of 40 seeds diverge. At 0.25 and 0.1 ms none of 40 does.
 DT_N8_MS = 0.25
 N_STEPS_N8 = int(6000 / DT_N8_MS)
 
@@ -83,8 +83,10 @@ def test_h_reaches_interior_equilibrium_at_n8_with_tightened_g_bounds():
 
     Seeds 4, 11, 13 and 17 diverge at the 0.5 ms step. H settles at 0.13, the same at 0.25,
     0.1 and 0.05 ms and after 20 s; 0.16 at 0.5 ms was a step-size error. Since 0.13 is close to
-    the floor of 0.1, the check is that the floor repels H: with H set to H_min and the settled
-    x, dH is positive. The linear rule, which drains H to the floor, must fail that check."""
+    the floor of 0.1, one check is that the floor repels H: with H set to H_min and the settled
+    x, dH is positive. The linear rule, which drains H to the floor, must fail that check. The
+    settled value itself is checked too: a restoring term of half, double or linear strength
+    moves it to 0.121, 0.198 or 0.165."""
     params = _make_params(8)
     for seed in (0, 4, 11, 13, 17):
         voltages, _, _, _, H_hist, diag = simulate_homeostatic_ei(
@@ -97,6 +99,7 @@ def test_h_reaches_interior_equilibrium_at_n8_with_tightened_g_bounds():
         assert bool(jnp.all(H_late > float(params.H_min) + 0.02)), (
             f"seed {seed}: H must not collapse to the H_min floor, got {H_late}"
         )
+        assert bool(jnp.all(jnp.abs(H_late - 0.132) < 0.005)), f"seed {seed}: settled H moved, got {H_late}"
         at_floor = jnp.full_like(H_late, params.H_min)
         assert bool(jnp.all(HOMEOSTASIS_RULES["cubic_penalty"](x_late, at_floor) > 0.0))
         assert not bool(jnp.all(HOMEOSTASIS_RULES["linear"](x_late, at_floor) > 0.0))
