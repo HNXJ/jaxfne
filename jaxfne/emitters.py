@@ -3068,7 +3068,9 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # Homeostatic synaptic plasticity (off when eta == 0):
     #   dw_{j->i} = eta * (r_star - r_i) * x_j   (homeostatic sign: inputs to an
     #   over-active post-neuron i downscale; to a silent one upscale). x_j is a
-    #   presynaptic activity trace (tau_x_ms). Weights are clipped to [w_min, w_max].
+    #   presynaptic activity trace (tau_x_ms). Clipping preserves each edge's
+    #   baseline sign: [max(w_min, 0), max(w_max, 0)] for excitatory edges and
+    #   [min(w_min, 0), min(w_max, 0)] for inhibitory edges.
     eta: float = 0.0,
     tau_x_ms: float = 100.0,
     w_min: float = -10.0,
@@ -3219,10 +3221,16 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # so this is a trace-time branch (no jit conditional).
     enable_plasticity = float(eta) != 0.0
     if enable_plasticity:
+        if float(w_min) > float(w_max):
+            raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
         eta_arr = jnp.asarray(eta, dtype=jdtype)
         decay_x = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
         w_min_arr = jnp.asarray(w_min, dtype=jdtype)
         w_max_arr = jnp.asarray(w_max, dtype=jdtype)
+        exc_mask = _excitatory_edges(weight, resolve_receptor_index(edges))
+        zero = jnp.asarray(0.0, dtype=jdtype)
+        w_lo = jnp.where(exc_mask, jnp.maximum(w_min_arr, zero), jnp.minimum(w_min_arr, zero))
+        w_hi = jnp.where(exc_mask, jnp.maximum(w_max_arr, zero), jnp.minimum(w_max_arr, zero))
         if init_state is not None and "w" in init_state:
             w0 = jnp.asarray(init_state["w"], dtype=jdtype)
         else:
@@ -3259,9 +3267,9 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
                 r_star_arr + (r - r_star_arr) * decay_r + alpha_arr * spikes, 0.0, r_max_arr
             )
             x_next = x * decay_x + spikes  # presynaptic trace
-            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped.
+            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped without crossing zero.
             dw = eta_arr * (r_star_arr - r_next[post]) * x_next[pre]
-            w_next = jnp.clip(w + dt * dw, w_min_arr, w_max_arr)
+            w_next = jnp.clip(w + dt * dw, w_lo, w_hi)
             v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
