@@ -750,8 +750,8 @@ outlier was a collapse on the one-compartment cell; none occurred here.)
 
 ### 6.14 Batch against serial: the disagreement is rounding, amplified on `single` (OBSERVED + INFERRED)
 
-`fit/test_fit_gsdr_batch.py::test_batch_matches_serial_losses_and_spikes`
-fails on CPU with jax 0.11.2: candidate 1 gives 6728.0 batched against
+`fit/test_fit_gsdr_batch.py::test_batch_matches_serial_losses_and_spikes`,
+then on `single`, failed on CPU with jax 0.11.2: candidate 1 gave 6728.0 batched against
 7528.3 serial (10.6 %; the declared tolerance is 1 %, Hamm 2026-11-06).
 All of it is the PSD term; the spike counts differ by at most 2.
 
@@ -801,8 +801,9 @@ between candidates are the size of this rounding spread under stub labels.
 The spread under the data labels is not measured. The scored P3 verdict
 (FAIL on G2 and G3) does not rest on the loss.
 
-OPEN (Hamm): what the declared tolerance should apply to on `single`. The
-failing assertion is unchanged.
+Ruling (Hamm 2026-12-24): the declared tolerance applies to `reference`,
+and that test now runs there with its limits unchanged. Batched `single`
+runs are exploratory only.
 
 ## Erratum 2026-10-19 — fit manifests recorded MCDP that never ran (P-039)
 

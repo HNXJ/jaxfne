@@ -5,6 +5,9 @@ window [500, 600] ms both hold >= 1 kappa bin), the batched path returns
 per-candidate losses that agree with the serial ``candidate_loss`` path under the
 declared tolerance (Hamm 2026-11-06: opt-in with tolerance): loss relative
 difference < 1e-2, the same candidate ranking, spike counts within 2 per trial.
+The tolerance applies to the ``reference`` morphology (Hamm 2026-12-24). On
+``single`` one float32 step in the conductances moves the serial loss by more than
+that (CALIBRATION.md 6.14), so batched ``single`` runs are exploratory only.
 Bit-equality does not hold: the vmapped float32 HH trajectory leaves the serial one
 after about 200 steps (rounding amplified by the dynamics), so ``--batch`` serves
 pilots and sweeps; signed and scored fits stay on the serial path.
@@ -64,6 +67,7 @@ def _candidates():
 
 
 def test_batch_matches_serial_losses_and_spikes():
+    morphology = "reference"
     y = _stub_y()
     cands = _candidates()
     trials = [(0.0, 1)] + [(0.6, s) for s in FIT_SEEDS]
@@ -72,7 +76,7 @@ def test_batch_matches_serial_losses_and_spikes():
     serial_losses, serial_comps = [], []
     for g in cands:
         loss, comp = candidate_loss(
-            g, rg, y, fit_seeds=FIT_SEEDS, morphology="single",
+            g, rg, y, fit_seeds=FIT_SEEDS, morphology=morphology,
             t_max_ms=T_MAX_MS)
         serial_losses.append(loss)
         serial_comps.append(comp)
@@ -80,7 +84,7 @@ def test_batch_matches_serial_losses_and_spikes():
 
     t0 = time.time()
     batch_losses, batch_comps = candidate_losses_batch(
-        cands, rg, y, fit_seeds=FIT_SEEDS, morphology="single",
+        cands, rg, y, fit_seeds=FIT_SEEDS, morphology=morphology,
         t_max_ms=T_MAX_MS)
     batch_wall = time.time() - t0
     print("SERIALvsBATCH candidates=%d trials=%d serial=%.1fs batch=%.1fs" % (
@@ -99,11 +103,11 @@ def test_batch_matches_serial_losses_and_spikes():
     for amp, ou in trials:
         serial_vs = [rg.run_trial(amp, g_seed=ou, ou_seed=ou,
                                   g_override=np.asarray(g, dtype=np.float32),
-                                  morphology="single",
+                                  morphology=morphology,
                                   t_max_ms=T_MAX_MS)[1]["v"]
                      for g in cands]
         batch_v = np.asarray(batch_trial_vs(
-            cands, rg, amp, ou, morphology="single", t_max_ms=T_MAX_MS))
+            cands, rg, amp, ou, morphology=morphology, t_max_ms=T_MAX_MS))
         assert batch_v.shape == (N_CANDS,) + np.shape(serial_vs[0]), \
             "batch V must stack the serial shapes, got %s" % (batch_v.shape,)
         for b in range(N_CANDS):
