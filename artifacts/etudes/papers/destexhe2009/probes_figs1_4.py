@@ -166,7 +166,7 @@ def probe_gi_b(r):
 def probe_starting_states(r):
     """No kick: conductances against the state the circuit starts in."""
     res = {"tc0_hyperpolarized_numpy": [], "tc0_current_pulse_kernel": [], "random_states": {}}
-    grid = ((30.0, 30.0), (30.0, 100.0), (30.0, 200.0), (60.0, 60.0))
+    grid = ((30.0, 30.0), (30.0, 100.0), (30.0, 200.0), (60.0, 60.0), (25.0, 25.0), (35.0, 35.0))
     V0, w0 = np.full((1, 4), -60.0), np.array([[-400.0, 0.0, 0.0, 0.0]])
     cases = [(ge, gi, 5000.0, DT) for ge, gi in grid]
     cases += [(60.0, 60.0, 20000.0, DT), (60.0, 60.0, 5000.0, 0.01)]
