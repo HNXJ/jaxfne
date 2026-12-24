@@ -14,7 +14,7 @@
   "tagged_tree_sha": "5ad522332536bcba47d8971832d96cd44574a599",
   "main_sha": "2a361d867cc42740b7a9563e63bb6c0fddbd2461",
   "main_tree_sha": "5ad522332536bcba47d8971832d96cd44574a599",
-  "tree_identity": "the tested, tagged and main trees are one tree; later commits on dev change records, documentation and version mentions, and dev also holds the field coupling that came after the candidate",
+  "tree_identity": "the tested, tagged and main trees are one tree; dev differs from it in records and their hash manifest, documentation, version mentions, and the field coupling that came after the candidate (jaxfne/fields and its tests)",
   "branch": "main",
   "authorization": "HN, 2026-12-24: 'yes go' to the question whether to release exactly 835f816a as 0.5.19 by updating main to it, tagging it v0.5.19, publishing the GitHub release, which uploads to PyPI, and updating the public docs site",
   "scope": "docs/reference/changelog.md, section v0.5.19; summary in artifacts/release/v0_5_19_owner_decision_packet.md",
