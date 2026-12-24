@@ -12,6 +12,8 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 - **0.5.19, published (`2026-12-24`, `835f816a`; receipt and packet above; `posture: maintenance_only` preserved):**
   - **Contents:** the entries below on the fractal kernel, the field spectral page, the documentation menu, the sign of HDP weights and `task-0520-homeostatic-sign`. The field coupling (`O-0518-FIELD`) came later and is on `dev` alone.
   - **Found in review:** the check of `w_min` against `w_max` broke `jit`, `grad` and `vmap` over the bounds (repaired with tests); the homeostasis page said that the built-in controller lifts silent cells and that `k_gain = 0` is always a null control (it is one when `eta = 0`).
+  - **After the push to `main` (`2a361d86`):** `CI (Release)` `51616553235` 7/7 with the paper lanes, `Dashboard` `51616553020` success; Read the Docs built `stable` from the tag and `latest` from `main`, both with the new menu.
+  - **Repaired on `dev` while merging:** a lint error (E741), the capability catalog count (408 to 412, the four `O-0518-FIELD` functions) and the place of the 2026-12-23 handout (`artifacts/release/`). They failed on `dev` before the merge and are absent from 0.5.19.
 
 - **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/release/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
   - **`PR #147` (`main@b065907a`):** cherry-picked `c34a8855` (initials-only `HN` manuscript PDFs) onto `v0.5.18` `main` (`5/5` `CI (Release)` checks passed; zero unreleased `0.5.19` commits pulled).
