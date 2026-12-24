@@ -32,9 +32,10 @@ def curves(rows, reading):
               "port": [at[g]["max_E_hz"], at[g]["min_E_hz"], at[g]["freq_hz"]], "figure": list(v)}
              for g, v in CYCLE[reading].items()]
     h = max(abs(p["port"] - p["figure"]) for p in fixed)
-    e = max(abs(p["port"][i] - p["figure"][i]) for p in cycle for i in (0, 1))
-    f = max(abs(p["port"][2] - p["figure"][2]) for p in cycle)
-    osc = all(p["oscillating"] for p in cycle)
+    on = [p for p in cycle if p["oscillating"]]  # a deviation is defined at oscillating points only
+    e = max(abs(p["port"][i] - p["figure"][i]) for p in on for i in (0, 1))
+    f = max(abs(p["port"][2] - p["figure"][2]) for p in on)
+    osc = len(on) == len(cycle)
     return {"H": bool(h <= TOL_RATE_HZ + EPS and all(p["residual"] < RESIDUAL_MAX for p in fixed)),
             "E": bool(osc and e <= TOL_RATE_HZ + EPS), "F": bool(osc and f <= TOL_FREQ_HZ + EPS),
             "max_dev": {"H_hz": h, "E_hz": e, "F_hz": f}, "fixed": fixed, "cycle": cycle}
