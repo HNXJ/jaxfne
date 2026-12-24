@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 8 canonical reproducible gallery figures using repository code only.
+"""Generate the 9 canonical reproducible gallery figures using repository code only.
 
 Target Panels:
   01: Realized Network (3D positions and cell classes)
@@ -10,6 +10,7 @@ Target Panels:
   06: Finite-Delay Timing (membrane response under heterogeneous axonal delays)
   07: Multi-Area / Laminar Network (inter-area laminar connectivity matrix)
   08: Fast vs Slow State (phase portrait: fast V_m vs slow recovery u)
+  09: Three-Area Hierarchy (V1-V4-PFC positions and cell classes)
 
 Outputs saved to: docs/_static/gallery/
 Metadata saved to: docs/_static/gallery/gallery_manifest.json
@@ -60,9 +61,10 @@ def generate_gallery(output_dir: Path) -> dict:
     for ct, color in colors.items():
         mask = labels == ct
         if np.any(mask):
-            ax.scatter(pos[mask, 0] * 1e3, pos[mask, 2] * 1e3, c=color, label=ct, alpha=0.7, s=20)
+            ax.scatter(pos[mask, 0], pos[mask, 2], c=color, label=ct, alpha=0.7, s=20)
     ax.set_xlabel("X position (mm)")
     ax.set_ylabel("Depth Z (mm)")
+    ax.invert_yaxis()  # z = 0 is the superficial end (L1)
     ax.set_title("01: Realized Network Structure (V1-V4 Multi-Area)")
     ax.legend(frameon=True)
     fig.tight_layout()
@@ -375,6 +377,49 @@ def generate_gallery(output_dir: Path) -> dict:
         "output": str(p8.name),
         "caption": "Co-registered multiscale trajectories: sub-millisecond membrane state X (V_m) alongside slower hidden biophysical state H (RBD dynamics) and plastic synaptic weight coupling W (HDP).",
         "calibration_status": "multiscale_state_coupling",
+    })
+
+    # -------------------------------------------------------------
+    # 09: Three-Area Hierarchy (V1-V4-PFC)
+    # -------------------------------------------------------------
+    areas, n_per_area = ["V1", "V4", "PFC"], 100
+    cfg9 = (
+        jtfne.build_multi_area_columns(areas, n_per_area=n_per_area, ei_profile="canonical")
+        .runtime(seed=0)
+        .set_emitter("izhikevich", "cortical_eig")
+        .probes(["spikes", "V_m"])
+        .field(domain="laminar_column", conductivity="proxy")
+    )
+    model9 = jtfne.construct(cfg9)
+    pos = np.asarray(model9.params["positions"])
+    labels = np.asarray(model9.params["emitter"].labels)
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+    for k, (area, marker) in enumerate(zip(areas, ["o", "s", "^"])):
+        block = np.arange(labels.size) // n_per_area == k  # areas are contiguous index blocks
+        for ct, color in colors.items():
+            mask = block & (labels == ct)
+            if np.any(mask):
+                ax.scatter(pos[mask, 0], pos[mask, 2], c=color, marker=marker,
+                           label=f"{area}-{ct}", alpha=0.7, s=22)
+    ax.set_xlabel("X position (mm)")
+    ax.set_ylabel("Depth Z (mm)")
+    ax.invert_yaxis()
+    ax.set_title("09: Three-Area Hierarchy (V1-V4-PFC, 100/area)")
+    ax.legend(frameon=True, fontsize=7, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.14))
+    fig.tight_layout()
+    fig.savefig(output_dir / "09_three_area_hierarchy.png", dpi=150)
+    plt.close(fig)
+
+    manifest["figures"].append({
+        "id": "09_three_area_hierarchy",
+        "script": "scripts/generate_release_gallery.py",
+        "seed": 0,
+        "configuration": 'build_multi_area_columns(["V1","V4","PFC"], n_per_area=100, ei_profile="canonical")',
+        "output": "09_three_area_hierarchy.png",
+        "atlas_dir": "docs/_static/atlas_three_area",
+        "caption": "Realized spatial locations and cell-class identities in a three-area laminar hierarchy with bidirectional feedforward/feedback connectivity.",
+        "calibration_status": "relative_proxy_coordinates"
     })
 
     # Save manifest

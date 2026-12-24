@@ -2,7 +2,7 @@
   "counts": {
     "archive": 28,
     "benchmark": 1,
-    "dated": 59,
+    "dated": 60,
     "frozen": 28,
     "legacy": 32,
     "prereg": 153,
@@ -121,6 +121,7 @@
     "artifacts/e2/preregistration/e2_ssa_spec_v6_amendment_receipt.json": "1e3f21a8033faad38161234c063e49fa0e91be5f13bb37132a24ad99a01aa3b1",
     "artifacts/e2/preregistration/e2_ssa_spec_v6_amendment_receipt_CORRECTION.json": "efe7ae49fa44dc95eb6f8f26b04dee73a716e16fcc55e96d8d39e5a2a61f0c2b",
     "artifacts/etudes/jdna/jdna-compact-grammar-preregistration.md": "afb00e54587b4634b354542858030a8f2d4f9e4936b993087af827e4b92ce3ea",
+    "artifacts/etudes/meta/lesson_ruling_2026-12-24.md": "cc157979200af71b71bd69a787e895459a23a3dabaf0af208332caa8a5b0502b",
     "artifacts/etudes/papers/brunel2000/PREREG_P3.md": "795e6d2e72e373c94b6ab568313529b883ffd9516a96ce317f1f483b805337c1",
     "artifacts/etudes/papers/brunel2000/PREREG_P3_v2.md": "a28001c45fa44a78640d783238c54e0b1468f93dcfd7b46620674cc559dce75b",
     "artifacts/etudes/papers/brunel2000/PREREG_P3_v3.md": "14be9b4c93853b1b4fe6360b44f122a9a36659fdf34ddce8cf169d27ea35b5de",

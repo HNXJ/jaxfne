@@ -29,4 +29,6 @@ unreachable supplement, login-walled anatomy files).
 
 ## Status
 
-P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) local/two-area PASS** (`p3_v2/score_p3_v2.json`: `5/5` finite, `float64` diff `0.0`, `VAR(12)` stable, `5/5` seed-level pass, `mean_DAI_gamma=+0.3565`, `mean_DAI_alpha=-0.4712`, `mean_mDAI=+0.4139`; `17/17` + `2/2` P6 tests). 30-area `core-nets.org` FLN/SLN matrix remains `BLOCKED`.
+P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) local/two-area PASS** (`p3_v2/score_p3_v2.json`: `5/5` finite, `VAR(12)` stable, `5/5` seed-level pass, `mean_DAI_gamma=+0.3565`, `mean_DAI_alpha=-0.4712`, `mean_mDAI=+0.4139`; `17/17` + `2/2` P6 tests). The recorded float32-versus-float64 difference of `0.0` was vacuous (the run used float32); the float64 audit gives a relative difference of `3.07e-9` (seed 20) and `3.28e-9` (seed 100) (`p3_v2/float64_audit_addendum.json`).
+
+The 30-area run is not done. The authors' public repository holds the weighted feedforward and feedback fractions for the 30 areas; only the inter-area distances are missing.
