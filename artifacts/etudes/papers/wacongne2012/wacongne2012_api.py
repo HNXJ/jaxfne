@@ -1689,7 +1689,9 @@ def run_diag2_physiological_mg_qualification(
     return {"V_P_rest_mV": v_rest, "V_P_active_mV": v_active, "modes": modes_out}
 
 
-def run_diag3_delay_line_secondary_peak(cfg: WacongneConfig, n_seeds: int = 5) -> dict[str, Any]:
+def run_diag3_delay_line_secondary_peak(
+    cfg: WacongneConfig, n_seeds: int = 5, standard_selection: str = "early"
+) -> dict[str, Any]:
     """D3: Extend delay line to 135 groups (540 E, ~485 ms) and test ~400 ms Fig. 4 secondary peak."""
     from dataclasses import replace
 

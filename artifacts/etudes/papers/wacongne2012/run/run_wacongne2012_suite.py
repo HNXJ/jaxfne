@@ -683,7 +683,7 @@ def run_diagnostics_only(standard_selection: str = "time_matched") -> None:
     print(f"[D1] Scaling identifiability done ({time.perf_counter()-t0:.1f}s)", flush=True)
     d2 = run_diag2_physiological_mg_qualification(cfg, n_seeds=3, standard_selection=standard_selection)
     print(f"[D2] Physiological Mg2+ qualification done ({time.perf_counter()-t0:.1f}s)", flush=True)
-    d3 = run_diag3_delay_line_secondary_peak(cfg, n_seeds=5)
+    d3 = run_diag3_delay_line_secondary_peak(cfg, n_seeds=5, standard_selection=standard_selection)
     print(f"[D3] 540-neuron delay line done ({time.perf_counter()-t0:.1f}s)", flush=True)
     d4 = run_diag4_fig9_reversal_dissection(cfg, n_seeds=5)
     print(f"[D4] Fig. 9 reversal dissection done ({time.perf_counter()-t0:.1f}s)", flush=True)

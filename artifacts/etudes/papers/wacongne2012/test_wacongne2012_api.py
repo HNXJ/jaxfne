@@ -362,3 +362,90 @@ def test_suite_runner_defaults_to_time_matched_and_post_hoc_names():
     assert args.standard_selection == "time_matched"
     assert mod.post_hoc_name("wacongne2012_receipts.json", "time_matched") == "wacongne2012_receipts_post_hoc_time_matched.json"
     assert mod.post_hoc_name("wacongne2012_receipts.json", "early") == "wacongne2012_receipts_post_hoc_early.json"
+
+
+def _suite_runner():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "run" / "run_wacongne2012_suite.py"
+    spec = importlib.util.spec_from_file_location("_w12_suite_runner", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _sites_that_drop_the_option(source, takers):
+    """(caller, callee) of each call to a function in ``takers`` that does not pass on its own standard_selection."""
+    import ast
+
+    bad, seen = [], 0
+    for fn in (n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)):
+        has = "standard_selection" in [a.arg for a in fn.args.args + fn.args.kwonlyargs]
+        for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)):
+            if call.func.id == "select_standards":
+                values = call.args[3:4]
+            elif call.func.id in takers:
+                values = [k.value for k in call.keywords if k.arg == "standard_selection"]
+            else:
+                continue
+            seen += 1
+            if not (has and values and isinstance(values[0], ast.Name) and values[0].id == "standard_selection"):
+                bad.append((fn.name, call.func.id))
+    return bad, seen
+
+
+def test_every_call_site_passes_standard_selection_on():
+    import inspect
+    from pathlib import Path
+
+    from artifacts.etudes.papers.wacongne2012 import wacongne2012_api as api
+
+    takers = {n for n, f in vars(api).items() if inspect.isfunction(f)
+              and "standard_selection" in inspect.signature(f).parameters}
+    assert "run_diag3_delay_line_secondary_peak" in takers
+    assert all(inspect.signature(getattr(api, n)).parameters["standard_selection"].default == "early" for n in takers)
+    for path in (Path(api.__file__), Path(_suite_runner().__file__)):
+        source = path.read_text(encoding="utf-8")
+        bad, seen = _sites_that_drop_the_option(source, takers)
+        assert seen >= 8 and bad == [], (path.name, seen, bad)
+    # The check can fail: a call without the option, and a caller that has no such parameter.
+    assert _sites_that_drop_the_option("def f(standard_selection):\n    g(1)\n", {"g"})[0] == [("f", "g")]
+    assert _sites_that_drop_the_option("def f():\n    g(standard_selection=standard_selection)\n", {"g"})[0]
+
+
+def test_each_runner_mode_passes_the_option_and_writes_only_post_hoc_files(monkeypatch, tmp_path):
+    import inspect
+    import json
+
+    mod = _suite_runner()
+    stats = {"n_seeds": 1, "isi_ms": 150.0, "stats_D_A_rate": {}, "stats_P_A_nmda": {}}
+    got = []
+
+    def stub(name, takes):
+        def f(*a, **k):
+            if takes:
+                got.append((name, k.get("standard_selection")))
+            return dict(stats)
+        return f
+
+    for name, f in list(vars(mod).items()):
+        if name.startswith("_plot_"):
+            monkeypatch.setattr(mod, name, lambda *a, **k: None)
+        elif inspect.isfunction(f) and name.startswith("run_") and f.__module__ != mod.__name__:
+            monkeypatch.setattr(mod, name, stub(name, "standard_selection" in inspect.signature(f).parameters))
+    monkeypatch.setattr(mod, "__file__", str(tmp_path / "run" / "run_wacongne2012_suite.py"))
+    modes = {"main": "wacongne2012_receipts", "run_diagnostics_only": "wacongne2012_mechanistic_diagnostics",
+             "run_full_1to1_only": "wacongne2012_full1to1_receipts",
+             "run_lineages_only": "wacongne2012_lineage_investigation",
+             "run_canonical_only": "wacongne2012_canonical_single_config"}
+    for mode, stem in modes.items():
+        for selection in ("time_matched", "early"):
+            got.clear()
+            before = set(tmp_path.rglob("*.json"))
+            getattr(mod, mode)(selection)
+            assert got and all(s == selection for _, s in got), (mode, got)
+            new = set(tmp_path.rglob("*.json")) - before
+            assert [q.name for q in new] == [f"{stem}_post_hoc_{selection}.json"], (mode, new)
+            record = json.loads(new.pop().read_text())
+            assert record["standard_selection"] == selection and record["status"] == "post hoc, unsigned"
