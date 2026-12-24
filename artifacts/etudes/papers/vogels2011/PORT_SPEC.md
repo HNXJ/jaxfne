@@ -74,4 +74,4 @@ carries reversals as metadata only (`jaxfne/emitters.py`;
 - Scale decision (P2): full N=10000 (~2M edges at epsilon=0.02) is deferred
   to the P3 protocol; the pilot settles the route, not the scale.
 
-Note 2026-12-24: the paper text was later read (accepted manuscript); see `NOTE_2026-12-24_manuscript_read.md`. Open question on the weights; no parameter changed.
+Note 2026-12-24: the paper text was later read (accepted manuscript); see `notes/NOTE_2026-12-24_manuscript_read.md`. Open question on the weights; no parameter changed.

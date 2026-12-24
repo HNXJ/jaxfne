@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 
 _HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(_HERE.parents[3]))
-sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE.parents[4]))
+sys.path.insert(0, str(_HERE.parent))
 
 import potjans2014_api as L  # noqa: E402
 
