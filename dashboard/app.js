@@ -726,6 +726,55 @@ function replicaPanels(r) {
   return box;
 }
 
+/* One row per entry, one cell per criterion; verdicts are copied, never computed. */
+var MATRIX_MARKS = ["pass", "fail", "pending", "incomplete"].map(function (v) {
+  return chipSymbol(v) + " " + v;
+}).join(", ");
+
+function criteriaMatrix(papers, label) {
+  var table = el("table");
+  table.className = "matrix";
+  table.setAttribute("aria-label", label);
+  var body = el("tbody");
+  CLASSES.forEach(function (c) {
+    papers.forEach(function (p) {
+      if (p["class"] !== c.id || !(p.criteria || []).length) return;
+      var row = el("tr");
+      var head = el("th");
+      head.scope = "row";
+      head.appendChild(link("#model/" + p.id, p.title));
+      row.appendChild(head);
+      var kind = el("td");
+      kind.appendChild(classChip(p["class"]));
+      row.appendChild(kind);
+      var holder = el("td");
+      var cells = el("div");
+      cells.className = "matrix-cells";
+      p.criteria.forEach(function (k) {
+        var cell = link("#model/" + p.id, chipSymbol(k.verdict), "matrix-cell " + chipClass(k.verdict));
+        var text = k.id + " " + k.verdict + (k.claim ? ": " + k.claim : "");
+        cell.title = text;
+        cell.setAttribute("aria-label", text);
+        cells.appendChild(cell);
+      });
+      holder.appendChild(cells);
+      row.appendChild(holder);
+      body.appendChild(row);
+    });
+  });
+  table.appendChild(body);
+  return table;
+}
+
+function appendMatrix(view, papers, title, caption) {
+  view.appendChild(el("h3", title));
+  view.appendChild(el("p", caption)).className = "small";
+  var wrap = el("div");
+  wrap.className = "table-wrap";
+  wrap.appendChild(criteriaMatrix(papers, title));
+  view.appendChild(wrap);
+}
+
 function renderOverview(view, data) {
   var papers = data.papers || [];
   view.appendChild(el("h2", "Overview"));
@@ -749,6 +798,14 @@ function renderOverview(view, data) {
   var v = countVerdicts(scored(papers));
   kpis.appendChild(kpi(v.pass + " / " + v.fail + " / " + v.pending, "preregistered criteria pass / fail / pending"));
   view.appendChild(kpis);
+  function isCore(p) { return p["class"] === "core method"; }
+  appendMatrix(view, papers.filter(function (p) { return !isCore(p); }), "Criteria at a glance",
+    "Each square is one criterion of a paper replication: " + MATRIX_MARKS + ". The criteria are preregistered, " +
+    "except in rows marked In progress: those have no signed preregistration scored yet and are not in the " +
+    "preregistered count above. Replications without criteria are listed below.");
+  appendMatrix(view, papers.filter(isCore), "Core-method checks",
+    "Each square is one check of a core method against a reference: " + MATRIX_MARKS +
+    ". These are not paper replications and are not preregistered.");
   CLASSES.forEach(function (c) {
     var group = papers.filter(function (p) { return p["class"] === c.id; });
     if (!group.length && !extra(c)) return;
@@ -1205,14 +1262,24 @@ function figMatches(fig, query) {
   return hay.indexOf(query) >= 0;
 }
 
+/* A still that follows the theme: the manifest names a light and a dark PNG. */
+function figImage(fig, alt) {
+  var img = document.createElement("img");
+  img.dataset.light = "../figures/" + fig.png;
+  img.dataset.dark = "../figures/" + (fig.png_dark || fig.png);
+  img.setAttribute("src", effectiveTheme() === "dark" ? img.dataset.dark : img.dataset.light);
+  img.alt = alt;
+  img.loading = "lazy";
+  figureImages.push(img);
+  return img;
+}
+
 function figCard(fig) {
   var card = el("article");
   card.className = "fig-card";
-  var img = document.createElement("img");
-  img.src = "../figures/" + fig.png;
-  img.alt = fig.title || ((fig.slug || "") + " " + (fig.panel || ""));
-  img.loading = "lazy";
-  card.appendChild(img);
+  var full = link("../figures/" + fig.html, null);
+  full.appendChild(figImage(fig, fig.title || ((fig.slug || "") + " " + (fig.panel || ""))));
+  card.appendChild(full);
   card.appendChild(el("h4", fig.panel || ""));
   var inter = el("p");
   inter.appendChild(link("../figures/" + fig.html, "Interactive"));
@@ -1233,6 +1300,7 @@ function figCard(fig) {
 
 function paintFigList(box, manifest, query) {
   clear(box);
+  figureImages = [];
   var seen = {};
   var slugs = [];
   (manifest.figures || []).forEach(function (fig) {
@@ -1247,23 +1315,39 @@ function paintFigList(box, manifest, query) {
   }
   slugs.forEach(function (slug) {
     var group = seen[slug];
-    var first = null;
-    group.forEach(function (fig) { if (!first && fig.status === "available") first = fig; });
-    if (!first) first = group[0];
-    box.appendChild(el("h3", slug + " — " + (first.title || first.panel || "")));
-    var grid = el("div");
-    grid.className = "fig-grid";
-    group.forEach(function (fig) {
-      if (fig.status === "available" && fig.png) grid.appendChild(figCard(fig));
-    });
-    if (grid.firstChild) box.appendChild(grid);
+    var shown = group.filter(function (fig) { return fig.status === "available" && fig.png; });
+    var first = shown[0] || group[0];
+    var section = el("details");
+    section.className = "fig-group";
+    var summary = el("summary");
+    if (shown.length) summary.appendChild(figImage(shown[0], ""));
+    var name = el("span");
+    name.appendChild(el("strong", slug));
+    name.appendChild(el("span", " — " + (first.title || first.panel || "")));
     var omitted = group.filter(function (fig) { return fig.status !== "available" || !fig.png; })
       .map(function (fig) { return fig.panel; });
+    var count = el("span", shown.length + (shown.length === 1 ? " figure" : " figures") +
+      (omitted.length ? " · " + omitted.length + " omitted" : ""));
+    count.className = "small fig-count";
+    name.appendChild(count);
+    summary.appendChild(name);
+    section.appendChild(summary);
+    var grid = el("div");
+    grid.className = "fig-grid";
+    section.appendChild(grid);
+    // Cards are built on first open, so a closed group loads only its cover still.
+    function fill() {
+      if (!section.open || grid.firstChild) return;
+      shown.forEach(function (fig) { grid.appendChild(figCard(fig)); });
+    }
+    section.addEventListener("toggle", fill);
     if (omitted.length) {
       var line = el("p", "Omitted: " + omitted.join(", "));
       line.className = "small";
-      box.appendChild(line);
+      section.appendChild(line);
     }
+    if (query) { section.open = true; fill(); }
+    box.appendChild(section);
   });
 }
 
