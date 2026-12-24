@@ -7,7 +7,7 @@ HN's words:
 Applied meaning:
 
 - A paper passes conditionally only when its main lesson, stated from the paper itself, is shown by checks that could have failed. A check that would pass without the lesson being true, or that follows from the parameters by construction, does not count.
-- Departures (engine, seed, parameter, scale, numerics, protocol, scoring) are listed as conditions beside the state.
+- Departures (engine, seed, parameter, scale, numerics, protocol, scoring) are listed as conditions beside the state. A test whose holding depends on a listed condition reads "holds with a condition".
 - Strict verdicts stay visible beside the lesson state: criteria, panel scores and classes are unchanged.
 - Where the lesson is absent from our runs, the record says so ("not shown"). The ruling makes no failure into a pass.
 - It signs no draft criteria and changes no class, score or verdict.
