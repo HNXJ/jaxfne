@@ -28,7 +28,7 @@ registry, `assurance/issue_log/ISSUE_LOG.md` (high severity is the problem view;
 | `publication/` | manuscript figure specs, receipts, claim ledger, `frozen_manifest.json` | frozen + harness |
 | `figures/` | publication figure renders | `publication/` fig01–fig07 frozen |
 | `etudes/` | `experiment_a/` frozen canonical bundle (stays: cited frozen path, `jaxfne/` defaults), paper replications (`papers/`: 19 reference-model and literature lane directories), standalone bundles (`bundles/`), theory checks (`theory/`), compact-grammar lane (`jdna/`), core method checks (`core_checks/`), lane records (`meta/`) | cited by publication |
-| `programme/` | plans (`design/plans/`), gap reports (`gaps/`), capabilities and inventories (`design/capabilities/`), live coverage triple (`coverage/`: `atlas_coverage.json`, `claim_ledger_055.md`, `methods_055.md`), receipts by version and family (`receipts/`), 3 dated files at root (kept paths) | release authorities |
+| `programme/` | plans (`design/plans/`), gap reports (`gaps/`), capabilities and inventories (`design/capabilities/`), live coverage triple (`coverage/`: `atlas_coverage.json`, `claim_ledger_055.md`, `methods_055.md`), receipts by version and family (`receipts/`), 3 dated files at root (kept paths); `gaps/` also holds `next_steps_ledger.jsonl` (see "Next-steps ledger" below) | release authorities |
 | `protocol_c/` | Protocol C (waves) specs and receipts (stays: `jaxfne/` runtime defaults, FROZEN supplement rows) | cited by publication |
 | `protocol_d_biological_rbs/` | Protocol D (biological RBS) specs and receipts | cited by publication |
 | `protocol_e_integration/` | Protocol E (integration) specs and receipts | cited by publication |
@@ -43,6 +43,33 @@ registry, `assurance/issue_log/ISSUE_LOG.md` (high severity is the problem view;
 | `.lab/` | Labyrinth API graph nodes in `bundle.json`, read by `scripts/lab_balance.py` | |
 
 The HTML view pages of atlas bundles AT-01 to AT-10 (including AT-04-R2) were removed on 2026-12-01; they are listed with their sha256 in `publication/atlas/view_pages_removed_2026-12-01.sha256.txt`, and each is read with `git show v0.5.10:<path>`.
+
+## Next-steps ledger
+
+`programme/gaps/next_steps_ledger.jsonl` holds the candidates for the next work, one JSON object per line, append-only (it sits in
+`gaps/` because the `programme/` root is pinned to its 3 dated files by `tests/test_artifacts_root_layout.py`; no new folder). `python scripts/next_steps.py --write` ranks them into
+`dashboard/data/next_steps.json`; `--check` fails when that file is stale. The script only proposes an order: it edits no stack,
+verdict, criterion or sources file, and an item with `waits_for` "HN" is listed apart and never ranked.
+
+Add an item before starting it, with an `open` line:
+
+```json
+{"op":"open","id":"ns-<key>","kind":"replication|jdna|tensor|integrated|fitting","lesson":"one sentence","falsifier":"what would show it absent","value":"untested_or_absent|conditional|extra","unblocks":["ns-<other>"],"hours":0.5,"hours_basis":"where the number comes from","forecast":0.6,"waits_for":null}
+```
+
+`value` is L = 1, 0.5 or 0.1 (the main lesson is untested or absent, passes conditionally, or only extra panels remain);
+`unblocks` names open ledger items this one releases (those that wait for HN add no value); `hours` is a recorded run time or an
+estimate that `hours_basis` calls one, otherwise `null` (the item is listed under `needs_hours`, unranked); `forecast` is the probability of a decisive answer and is never edited
+afterwards. Close it when the work ends, whatever the outcome, failed tries included:
+
+```json
+{"op":"close","id":"ns-<key>","result":"present|absent|undecided","hours":0.7,"sha":"<commit>","receipt":"<path of the receipt>"}
+```
+
+`absent` is a decisive result. The script refuses a missing falsifier, an unknown kind, a duplicate open, a close without an open
+or without a receipt path, and hours that are not positive. Until 20 items have closed, the chance of a decisive answer per kind
+is shown but not used; the cost of an open item is its hours times the median of actual over estimated hours for its kind. Every
+fifth place goes to the least-tried kind.
 
 Untracked: `attestations/` (gitignored test XML), `developer/` (local notes).
 
