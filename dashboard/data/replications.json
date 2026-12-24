@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-16T18:58:35Z",
-    "dev_sha": "f75dc1677a440e9609e69e165d10a5708f6162bc",
-    "data_revision": "fd1ea2b6c1f2657c6ae12ad14529126f9f68cb81e4964663b29c020e2e79d912"
+    "utc": "2026-12-24T21:55:28Z",
+    "dev_sha": "1806d2aff369451b18fb44722372bef8719dbb9d",
+    "data_revision": "e9a5fcf9bf9c3c31aa3b109b4ccdd750ece1adb5eb358bcdf3bf11cf290f3513"
   },
   "papers": [
     {
@@ -14,6 +14,7 @@
       "class": "mixed",
       "question": "Does the E–PV–SOM AdEx network give about 35 Hz gamma, SOM after PV, PV > SOM > E and an onset above a critical p?",
       "page": "models/caminos.md",
+      "notebook": "notebooks/caminos-plos-2026.html",
       "release": "0.5.7",
       "tier": "T-jaxfne",
       "stage": "P6",
@@ -1386,6 +1387,121 @@
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
           }
         ]
+      },
+      "lesson": {
+        "claim": "A mean-field-tractable network of excitatory, PV and SOM cells makes about 35 Hz gamma with PV leading SOM. The rhythm comes from the cell-type connectivity (absent or weak PV-to-SOM and SOM-to-SOM coupling), not from synaptic or adaptation timescales, and PV and SOM perturbations act differently.",
+        "source": "Abstract and Figs. 1 to 6 of the article.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "gamma",
+            "text": "The network makes about 35 Hz gamma and the rates are ordered PV > SOM > E (Fig. 1).",
+            "discriminating": true,
+            "state": "holds",
+            "note": "every one of 2 scored rows passes (R1, R3).",
+            "criteria": [
+              "R1",
+              "R3"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "lag",
+            "text": "SOM fires after PV by about 8.5 ms in each cycle (Fig. 1).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "SOM does follow PV, but by 7.22 ms (P3 estimator) and 6.47 ms (ref. 42 method), 15 to 24 % short of 8.5 ms, and the band is off on both.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/CALIBRATION.md"
+          },
+          {
+            "id": "linear",
+            "text": "In the linear mean-field model the oscillation and the PV lead over SOM follow from the connectivity alone (Fig. 6).",
+            "discriminating": false,
+            "state": "holds",
+            "note": "All four Fig. 6 panels pass: 37.33 Hz against about 40 Hz, PV leads SOM by 4.06 ms against 4 ms.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
+          },
+          {
+            "id": "coupling",
+            "text": "Adding PV-to-SOM or SOM-to-SOM coupling ends the oscillation (Fig. 5A, mean field).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "The oscillation ends at 0.7 to 0.8 nS of PV-to-SOM coupling (paper about 0.7) and at 1.6 to 1.7 nS of SOM-to-SOM coupling with the authors' code form (1.3 to 1.4 nS with the printed form; paper about 1.7).",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
+          },
+          {
+            "id": "timescales",
+            "text": "The oscillation survives removal of synaptic timescales, delay and adaptation (Fig. 5B).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "With the authors' code form of the mean-field weighting all 13 criteria pass (33.5 Hz, SOM 3.0 ms behind PV); with the printed form all 13 fail, and the spiking raster was not run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
+          },
+          {
+            "id": "pv",
+            "text": "Silencing PV slows the rhythm, raises the largest E rate and gives a seizure-like state with larger amplitude (Fig. 2A).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "Frequency falls from 34.1 to 5.1 Hz and the largest E rate rises from 8.0 to 319.6 Hz, both monotonic, but the larger amplitude fails (peak |X| 0.68 to 0.98 up to 80 % silenced, 1.27 at 90 %) and the transition comes at 40 to 60 % against 70 %.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md"
+          },
+          {
+            "id": "som",
+            "text": "Silencing or randomizing SOM lowers the oscillation progressively and then abolishes it (Figs. 2B, 3D).",
+            "discriminating": true,
+            "state": "fails",
+            "note": "In the spiking network band power stays at 1.00 to 1.30 of baseline and peak |X| at 0.90 to 1.10 while SOM rate falls to 0.61 Hz; at 90 % silenced the band ratio is 1.054, 0.942 and 0.993 on three seeds, although the mean field agrees with the paper.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scoring",
+            "text": "The PV-to-SOM lag is 6.3 to 7.2 ms against the stated 8.5 ms, depending on the estimator."
+          },
+          {
+            "kind": "parameter",
+            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes them but stays dimensionally inconsistent, and which form the paper should have used is not decided."
+          },
+          {
+            "kind": "scoring",
+            "text": "The mean-field Fig. 4B, 5A and 5B criteria are unsigned and the figure tolerances were set after the runs."
+          },
+          {
+            "kind": "parameter",
+            "text": "Table 3 polynomial coefficients follow the order in the authors' code, not the printed column headers."
+          },
+          {
+            "kind": "parameter",
+            "text": "The onset sweep assumes the external drive scales with the connection probability; with 560 fixed sources it fails."
+          },
+          {
+            "kind": "engine",
+            "text": "The 40 % PV-silenced network and mean field disagree on rates and frequency (26.7 against 20.0 Hz)."
+          },
+          {
+            "kind": "numerics",
+            "text": "float32; the effective delay is one step shorter and the refractory period one step longer than in the reference simulator."
+          },
+          {
+            "kind": "protocol",
+            "text": "Private Poisson drive sources and no autapses; the mean-field initial state is assumed."
+          }
+        ]
       }
     },
     {
@@ -1395,6 +1511,7 @@
       "class": "in progress",
       "question": "Does the E–PV–SOM network reproduce the paper's figure claims on drive, silencing, spike-time randomization, PV–SOM connectivity and the SOM/PV ratio?",
       "page": "models/caminos_cellrep.md",
+      "notebook": "notebooks/caminos-cellrep.html",
       "release": "0.5.9",
       "tier": "T-port",
       "stage": "P2",
@@ -1520,6 +1637,96 @@
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
           }
         ]
+      },
+      "lesson": {
+        "claim": "PV cells set the oscillation frequency and network stability, and SOM cells set the oscillation amplitude. Asymmetric PV-SOM connectivity is essential for stochastic gamma, and a higher SOM density lowers the frequency and raises seizure susceptibility.",
+        "source": "Title and abstract of the Cell Reports article; its figure claims are quoted in the replication record.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "som-silence",
+            "text": "Silencing SOM lowers gamma amplitude gradually without destabilizing the network (Fig. 3A).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Band power falls to 81, 67, 51 and 38 % of baseline at 25, 50, 75 and 100 % silenced, but the frequency rises 11 % at 50 and 75 %, past the 10 % tolerance.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+          },
+          {
+            "id": "pv-perturb",
+            "text": "Perturbing PV moves the network to slow synchrony and then to a seizure-like state (Fig. 3B).",
+            "discriminating": true,
+            "state": "holds",
+            "note": "f_pk is 30.9 Hz at 55 %, 23.5 +/- 5.8 Hz at 60 % and 14.5 Hz at 70 % silenced, with peak |X| 3.3 times baseline; at 90 % the largest E rate is 309 Hz with a 153 Hz component.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+          },
+          {
+            "id": "randomize",
+            "text": "Replacing PV or SOM spikes with Poisson trains at the same rate lowers the frequency for PV and the amplitude for SOM (Fig. 4).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "SOM replacement lowers band power by 15, 30, 41 and 58 % with the largest E rate unchanged at 4.2 to 4.6 Hz, and PV replacement lowers f_pk to 28.1, 20.8, 12.2 and 5.3 Hz, but at full SOM replacement the frequency is unstable (23.8 +/- 15.8 Hz) and the PV amplitude claim fails on the paper's band-power metric.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+          },
+          {
+            "id": "coupling",
+            "text": "Adding PV-to-SOM coupling abolishes gamma, while SOM-to-SOM coupling has a minor effect (Fig. 5A, 5B).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "Band power falls to 0.40 of baseline at 10 nS of PV-to-SOM coupling (reduced by 60 %, not abolished) and to 0.72 with SOM-to-SOM coupling, past the 20 % tolerance for minor; the order of the two effects holds.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+          },
+          {
+            "id": "ratio",
+            "text": "A higher SOM/PV ratio slows the rhythm and raises its amplitude (Fig. 6A).",
+            "discriminating": true,
+            "state": "holds",
+            "note": "f_pk falls from 38.2 to 18.0 Hz over ratio 0.3 to 4 (paper about 40 to 15 Hz) and peak |X| rises from 1.0 to 4.4 times baseline.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+          },
+          {
+            "id": "seizure",
+            "text": "A higher SOM density raises seizure susceptibility (Fig. 6B).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "Fig. 6B was not run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scoring",
+            "text": "Scoring is descriptive: tolerances were set after the runs and no criteria are signed."
+          },
+          {
+            "kind": "seed",
+            "text": "Three seeds of 12 s."
+          },
+          {
+            "kind": "numerics",
+            "text": "A delay of zero runs as one step (0.1 ms); float32."
+          },
+          {
+            "kind": "protocol",
+            "text": "Private Poisson drive and no autapses."
+          },
+          {
+            "kind": "scoring",
+            "text": "The Fig. 4B amplitude depends on the metric: band power falls, peak |X| rises only at 75 %."
+          }
+        ]
       }
     },
     {
@@ -1529,6 +1736,7 @@
       "class": "pending",
       "question": "Do the trained network's simple and complex cells show the paper's orientation, spatial-frequency and phase tuning?",
       "page": "models/pcl_fig3.md",
+      "notebook": null,
       "release": "0.5.6",
       "tier": "T-port",
       "stage": "P5",
@@ -2627,6 +2835,82 @@
             "note": "T4 median L complex -0.19 above simple -1.02, null 99th 0.42"
           }
         ]
+      },
+      "lesson": {
+        "claim": "After unsupervised training with predictive inhibition, the network's cells behave like V1 cells: simple cells are tuned to orientation, spatial frequency and phase; complex cells are tuned to orientation and spatial frequency, nearly phase invariant, and double their frequency relative to simple cells.",
+        "source": "Fig. 3 and its Results text in the article; the paper gives no thresholds.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "orientation",
+            "text": "Simple and complex cells are both orientation tuned.",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "With local inhibition on, R_ori is 3.57 (simple) and 5.30 (complex), both above 2 and above both nulls; with it off, simple cells give 38.11 and complex cells 1.19, which fails.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md"
+          },
+          {
+            "id": "spatial-frequency",
+            "text": "Both sets are tuned to spatial frequency.",
+            "discriminating": true,
+            "state": "fails",
+            "note": "With local inhibition on, R_sf is 1.45 (simple) and 1.46 (complex), above both nulls but under our ratio of 2; with local inhibition off R_sf is 1.65 and 1.13, which fails as well.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md"
+          },
+          {
+            "id": "phase",
+            "text": "Simple cells are phase modulated and complex cells are nearly phase invariant.",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Median excess modulation is 0.53 for simple and -0.12 for complex cells with local inhibition on; with it off (0.473 and -0.172) the complex cells are barely orientation tuned, so their phase invariance means little.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md"
+          },
+          {
+            "id": "doubling",
+            "text": "Complex cells double their frequency under counterphase gratings, relative to simple cells.",
+            "discriminating": true,
+            "state": "partly",
+            "note": "With local inhibition on, complex minus simple log amplitude ratio is +0.83 against a null of 0.42, but the complex median is -0.19, so there is no absolute doubling; with it off the difference is -0.165, the wrong direction.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md"
+          },
+          {
+            "id": "training",
+            "text": "Unsupervised training with predictive inhibition produces these properties.",
+            "discriminating": true,
+            "state": "fails",
+            "note": "The Fig. 3 runs use the authors' trained weights frozen; training our own small network (16 features, 7 x 7 fields) removes 43 to 71 % of simple-cell spikes and keeps decoding above random removal, but gives no orientation tuning: median OSI 0.05 to 0.09 against the 0.3 criterion and 0.05 to 0.08 for the untrained network, on 3 of 3 seeds.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/README.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "parameter",
+            "text": "The more favourable result needs local inhibition switched on, by reading the word 'static' in the authors' configuration as 'local'; the authors' released C++ code runs it without local inhibition."
+          },
+          {
+            "kind": "protocol",
+            "text": "The Fig. 3 runs use the authors' trained weights frozen; the training test ran on our own much smaller network, so its failure may reflect that scale."
+          },
+          {
+            "kind": "scoring",
+            "text": "All numerical thresholds are ours, and the later signed protocol replaced the absolute frequency-doubling criterion by a comparison of complex against simple cells."
+          },
+          {
+            "kind": "engine",
+            "text": "The jaxfne core and the reference port differ in event timing on 1922 of 3168 files, with the same pass and fail flags."
+          }
+        ]
       }
     },
     {
@@ -2636,6 +2920,7 @@
       "class": "in progress",
       "question": "Are learned inhibitory weights and spike suppression ordered by predictability?",
       "page": "models/pcl_fig2.md",
+      "notebook": null,
       "release": "0.5.6",
       "tier": "T-port",
       "stage": "P1",
@@ -2676,6 +2961,68 @@
         "same_as": null,
         "scope": null,
         "items": []
+      },
+      "lesson": {
+        "claim": "Inhibitory spike-timing-dependent plasticity grows stronger inhibition onto neurons whose spikes are more predictable, and that inhibition removes the predictable spikes.",
+        "source": "Fig. 2 and its Results text in the article.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "weights",
+            "text": "Learned inhibitory weights are ordered by predictability: 90 % above 50 % above 10 %.",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Standalone weights are 38.08, 23.87 and 15.15 mV on 3 of 3 networks; on the jaxfne kernel the order holds on 3 of 3 fresh seeds only for the weight averaged over the last epoch, a readout chosen after the end-of-epoch snapshot failed on one network.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/README.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
+          },
+          {
+            "id": "suppression",
+            "text": "Spike suppression at test is ordered by predictability.",
+            "discriminating": false,
+            "state": "holds",
+            "note": "Suppression is 0.693, 0.482 and 0.315 standalone and ordered on every network; no equal-weight control was run, so the order may come from the weights alone.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/README.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
+          },
+          {
+            "id": "selective",
+            "text": "The spikes that inhibition removes are the predictable ones, not spikes in general.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "Standalone neuron 3 loses 32 % of its spikes though only 10 % are predictable, so the inhibition also removes unpredictable spikes; no split into predicted and other spikes was scored.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/README.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
+          },
+          {
+            "id": "start",
+            "text": "The learned weights do not depend on the starting weight.",
+            "discriminating": false,
+            "state": "holds",
+            "note": "Starting weights of 0.1, 1, 5 and 20 give identical final weights in the standalone model; no equal-weight control was run, so this checks the fixed point of the rule.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/pcl/README.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "engine",
+            "text": "On the jaxfne kernel suppression is about half the standalone value (0.39, 0.20 and 0.08 against 0.69, 0.48 and 0.32)."
+          },
+          {
+            "kind": "protocol",
+            "text": "On that kernel the weight is read as a time average over the last epoch, a rule declared after the end-of-epoch snapshot failed on one network and run on fresh seeds 10 to 12."
+          },
+          {
+            "kind": "scoring",
+            "text": "The paper's Fig. 2d values were not available, so no numerical comparison is made; three networks."
+          }
+        ]
       }
     },
     {
@@ -2685,6 +3032,7 @@
       "class": "in progress",
       "question": "How closely does a reduced jaxfne neuron follow a Hodgkin–Huxley cell under the same current step?",
       "page": "models/hh_at01.md",
+      "notebook": null,
       "release": "0.5.5",
       "tier": "T-reference",
       "stage": "P3",
@@ -2889,7 +3237,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "qlearning",
@@ -2898,6 +3247,7 @@
       "class": "in progress",
       "question": "Can a linear Q-learner on network spike counts learn the optimal policy of chain5 and corridor7?",
       "page": "models/qlearning.md",
+      "notebook": null,
       "release": "0.5.6",
       "tier": "T-task",
       "stage": "P3",
@@ -2938,7 +3288,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "izhikevich2003",
@@ -2947,6 +3298,7 @@
       "class": "pending",
       "question": "Does jaxfne's existing Izhikevich kernel reproduce the paper's single-cell firing patterns (Fig. 2) and the 1000-cell network rhythm (Fig. 3)?",
       "page": "models/izhikevich2003.md",
+      "notebook": null,
       "release": "0.5.7",
       "tier": "T-jaxfne",
       "stage": "P6",
@@ -3546,6 +3898,85 @@
             "status": "not run"
           }
         ]
+      },
+      "lesson": {
+        "claim": "One two-variable model with four parameters reproduces the spiking and bursting patterns of known cortical neurons, combining the plausibility of Hodgkin-Huxley-type models with the cost of integrate-and-fire, so that tens of thousands of neurons can run in real time.",
+        "source": "Abstract and Figs. 2 and 3 of the 2003 article; the abstract's efficiency claim is not recorded in the tree.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "repertoire",
+            "text": "Known cell types give their firing patterns by changing only a, b, c and d (Fig. 2).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "some of 8 scored rows pass (C1, C2, C3, C4, C5, C6, C7, C8).",
+            "criteria": [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "fast-spiking",
+            "text": "Fast-spiking cells fire fast with practically no adaptation.",
+            "discriminating": true,
+            "state": "partly",
+            "note": "FS fires at 133 Hz and adapts least (last/first ISI 1.857 against 2.534 for RS and 4.387 for LTS), but its ISI still lengthens 86 % at I = 10 from rest, over our limit of 1.2; only a relative estimand chosen after the failure passes.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/izhikevich2003/DIAGNOSTIC_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/izhikevich2003/DIAGNOSTIC_P3.md"
+          },
+          {
+            "id": "network",
+            "text": "A 1000-neuron network fires near 8 Hz with alpha and gamma rhythms (Fig. 3).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Rate is 8.48 to 8.83 Hz, the alpha peak 9.0 to 9.5 Hz and the gamma peak 36 to 42 Hz on 5 of 5 seeds, but the published program gives 7.05 to 7.23 Hz and misses the alpha band on every seed, its peak sitting at the 8.0 to 8.5 Hz edge.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/izhikevich2003/RESULT_P3.md"
+          },
+          {
+            "id": "efficiency",
+            "text": "A network of 10,000 neurons runs in real time.",
+            "discriminating": true,
+            "state": "partly",
+            "note": "An event-driven GPU kernel runs 10,000 cells for 1 s of model time at a 0.1 ms step in 147 ms (6.8 times real time), but the jaxfne library route takes 20.7 s; the paper's 1 ms step was not run.",
+            "criteria": null,
+            "record": "artifacts/runs/benchmark/cuda_vs_jax_1000ms/pass2_event/REPORT_PASS2.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/runs/benchmark/cuda_vs_jax_1000ms/pass2_event/REPORT_PASS2.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scoring",
+            "text": "The signed scoring fails the FS and RZ panels; the passes that exist (v8.2) are post hoc and count as partial."
+          },
+          {
+            "kind": "parameter",
+            "text": "The RZ pulse amplitude is not drawn in the figure and was assumed (5 for 1 ms); a pulse of 2 for 1 ms gives the damped response the paper describes."
+          },
+          {
+            "kind": "scoring",
+            "text": "Spike irregularity in the network (median CV 0.40 to 0.41) is under the 0.6 to 1.5 band set from the paper's statement of Poisson-like trains; the published program gives the same, so no port change can fix it."
+          },
+          {
+            "kind": "numerics",
+            "text": "float32 on CPU; the network runs at a 0.5 ms step."
+          },
+          {
+            "kind": "engine",
+            "text": "The efficiency figure belongs to a dedicated kernel, and its network has about 1e7 synapses at a 0.1 ms step."
+          }
+        ]
       }
     },
     {
@@ -3554,7 +3985,8 @@
       "citation": "Nejat, Sherfey and Bastos, PLOS One 2026",
       "class": "pending",
       "question": "Does GSDR fit the 50-neuron Hodgkin–Huxley circuit to the recorded spectra when the circuit and the optimizer run in jaxfne?",
-      "page": null,
+      "page": "models/gsdr2026.md",
+      "notebook": "notebooks/gsdr-2026.html",
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": "P3",
@@ -4175,6 +4607,90 @@
             "note": "post-fit PSTH of the panel-F network; G2 and G3 fail on 5 of 5 seeds"
           }
         ]
+      },
+      "lesson": {
+        "claim": "GSDR, a genetic stochastic delta rule, trains spiking circuit models toward oscillatory targets without hand tuning: it escapes local minima where gradient descent and SGD stick (Fig. 2), meets conditional spectral objectives (Figs. 3, 4), and fits a 50-neuron circuit to macaque spectra whose network desynchronizes during the stimulus (Fig. 6).",
+        "source": "Per-figure claims in the source record (title: a genetic algorithm for self-supervised models of oscillatory neurodynamics).",
+        "chosen": "2026-12-24",
+        "state": "not shown",
+        "tests": [
+          {
+            "id": "rastrigin",
+            "text": "On the noisy Rastrigin function GSDR reaches the global minimum where gradient descent and SGD stay stuck (Fig. 2).",
+            "discriminating": true,
+            "state": "fails",
+            "note": "GSDR reaches it on 0.20 of 100 seeds, 0.12 with the stochastic term removed (p = 0.20), and SGD at step 0.05 reaches it on 0.90 of 30 seeds; on the three shown seeds GSDR ends at 0.146, 0.130 and 2.861 from the minimum while GD and SGD stay near 5.4.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md"
+          },
+          {
+            "id": "loss-falls",
+            "text": "Fitting the E, PV and SST circuit lowers the spectral loss toward the macaque data (Fig. 6).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The best loss falls from 4493.76 to 4233 to 4398 (2.1 to 5.8 %) on 5 of 5 seeds, but a best-so-far loss cannot rise, so this check cannot fail; the loss also contains rate and synchrony terms.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md"
+          },
+          {
+            "id": "desync",
+            "text": "The fitted network desynchronizes during the stimulus (Fig. 6).",
+            "discriminating": true,
+            "state": "fails",
+            "note": "Synchrony kappa is 0.595 to 0.597 against our limit of 0.1 on 0 of 5 seeds, and 0.991 and 0.927 on the single-compartment morphology that was fitted.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md"
+          },
+          {
+            "id": "rate",
+            "text": "The fitted network fires at 5 to 50 Hz.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The scored 69.4 to 69.5 Hz belongs to the reference morphology, which was never fitted; on the fitted one the rate is 23.7 and 24.1 Hz on the two seeds checked, in band.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md"
+          },
+          {
+            "id": "targets",
+            "text": "GSDR meets conditional beta/gamma ratio objectives and yields the reported top-down gains (Figs. 3, 4).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "No run of these figures exists.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/gsdr2026/SOURCE_P1.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/SOURCE_P1.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "engine",
+            "text": "The optimizer and loss we ran differ from the authors' public code, which multiplies the step by a schedule where ours holds lambda_d constant, and differ in the inner optimizer, the loss form and the MCDP correlation; a failure here is not evidence against the paper."
+          },
+          {
+            "kind": "parameter",
+            "text": "The paper leaves the step sizes, C, the mixing weight, the SGD noise and the loss unstated for Fig. 2, so the comparison depends on our choices."
+          },
+          {
+            "kind": "scale",
+            "text": "Thirty generations of population 6, against 500 epochs in the authors' run."
+          },
+          {
+            "kind": "protocol",
+            "text": "The fits ran on a reduced single-compartment morphology and were scored on the reference morphology."
+          },
+          {
+            "kind": "numerics",
+            "text": "An antithetic evolution-strategies gradient; float32 on CPU."
+          },
+          {
+            "kind": "protocol",
+            "text": "The stimulus differs (0.6 nA on every other E cell, against 1 nA on a random half), and the kappa limit of 0.1 is our threshold."
+          }
+        ]
       }
     },
     {
@@ -4183,7 +4699,8 @@
       "citation": "Destexhe, J Comput Neurosci 2009",
       "class": "pending",
       "question": "Does the jaxfne AdEx core, at the paper's parameters, sustain the asynchronous irregular state of Fig. 6B with its rates, CV_ISI and pairwise correlation?",
-      "page": null,
+      "page": "models/destexhe2009.md",
+      "notebook": "notebooks/destexhe-2009.html",
       "release": "0.5.9",
       "tier": "T-port",
       "stage": "P3",
@@ -4948,6 +5465,79 @@
             "status": "not run"
           }
         ]
+      },
+      "lesson": {
+        "claim": "Networks of adaptive exponential neurons can hold asynchronous irregular activity without any input, and intrinsic cell properties control it. Strong spike-frequency adaptation makes the state transient, weak adaptation lets it sustain, and rebound-bursting cells make it possible in much smaller networks.",
+        "source": "Figure claims in the source record.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "adaptation",
+            "text": "Strong adaptation silences the network and weak adaptation lets it persist (Fig. 6A against 6B).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "some of 6 scored rows pass (C1, E1).",
+            "criteria": [
+              "C1",
+              "E1"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "irregular",
+            "text": "While active, the state is asynchronous and irregular (paper: CV 2.47, pairwise correlation 0.005).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "On the two seeds that stay alive CV is 2.604 and 2.606 (e 0.054 and 0.055 against a band of 0.05) and the correlation 0.0069 and 0.0085, at 46 Hz.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/destexhe2009/RESULT_P3.md"
+          },
+          {
+            "id": "lts",
+            "text": "Rebound-bursting cells sustain the state in small cortical networks (Figs. 7, 9).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The panels for this are not run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/destexhe2009/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/destexhe2009/CALIBRATION.md"
+          },
+          {
+            "id": "thalamic",
+            "text": "Thalamic networks of a few tens of cells sustain irregular activity (Figs. 2 to 4).",
+            "discriminating": true,
+            "state": "fails",
+            "note": "Under the primary caption reading 0 of 5 (Fig. 2), 0 of 5 (Fig. 3) and 0 of 15 (Fig. 4) networks stay alive; under the afferent-count reading 1 of 5 stays alive at N = 20 and at N = 100; the criteria are an unsigned draft.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "protocol",
+            "text": "Weak-adaptation networks stay alive to 10 s on 2 of 5 scored seeds (3 die) and the strong-adaptation control dies by 10 s; the state exists but its lifetime is finite and seed dependent."
+          },
+          {
+            "kind": "scoring",
+            "text": "Figs. 1 to 4 are scored against unsigned draft criteria, and the Fig. 6 verdict stays failed (0 of 5 seeds pass the signed criteria); the coefficient of variation misses its band by 0.004 to 0.005 on the two seeds that stay alive."
+          },
+          {
+            "kind": "parameter",
+            "text": "The kick (25 % of cells at 286 Hz) follows the authors' code."
+          },
+          {
+            "kind": "numerics",
+            "text": "float32 on CPU; step 0.1 ms."
+          },
+          {
+            "kind": "scale",
+            "text": "Up and Down states, the thalamocortical and two-layer networks, and the rebound-burst effect are not run."
+          }
+        ]
       }
     },
     {
@@ -4957,6 +5547,7 @@
       "class": "reproduced (conditional)",
       "question": "Does the jaxfne LIF core, at the paper's parameters, reproduce the Fig. 8 rates, regularity and global frequencies of the SR, SI fast, AI and SI slow states?",
       "page": "models/brunel2000.md",
+      "notebook": "notebooks/brunel-2000.html",
       "release": "0.5.7",
       "tier": "T-jaxfne",
       "stage": "P5",
@@ -5295,6 +5886,76 @@
         "same_as": null,
         "scope": null,
         "items": []
+      },
+      "lesson": {
+        "claim": "A sparse random network of identical leaky integrate-and-fire cells has distinct collective states: synchronous regular, asynchronous with stationary global activity and irregular cells, and fast or slow synchronous irregular, where the population oscillates while single cells fire irregularly and more slowly than the rhythm. The balance of inhibition to excitation and the external drive select the state.",
+        "source": "Fig. 8 and Fig. 2 claims in the source record.",
+        "chosen": "2026-12-24",
+        "state": "shown with conditions",
+        "tests": [
+          {
+            "id": "states",
+            "text": "The synchronous regular point A and the synchronous irregular points B and D fall in different regimes when only the inhibition ratio and the drive change (Fig. 8).",
+            "discriminating": true,
+            "state": "holds",
+            "note": "every one of 3 scored rows passes (Q1, Q2B, Q2D).",
+            "criteria": [
+              "Q1",
+              "Q2B",
+              "Q2D"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "fast",
+            "text": "In the fast synchronous irregular state the population rhythm is about three times faster than the cells fire (about 180 Hz against 60.7 Hz).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "The global frequency is 182.4 +/- 4.4 Hz against 59.33 Hz for the cells, and 183.5 and 59.49 Hz on fresh seeds, but at a 0.5 ms step the frequency is 200 Hz, so 0.1 ms is required.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/brunel2000/RESULT_P3.md"
+          },
+          {
+            "id": "slow",
+            "text": "In the slow synchronous irregular state a rhythm near 22 Hz appears while cells fire near 5.5 Hz.",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Cells fire at 5.63 Hz with a rhythm at 20.6 +/- 2.9 Hz (5.50 and 22.75 Hz on fresh seeds), but at N = 6250 the oscillatory label is lost on all 5 seeds and a 64 ms analysis window loses it on all 4 fresh seeds.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/brunel2000/RESULT_P3.md"
+          },
+          {
+            "id": "async",
+            "text": "In the asynchronous state the global activity is stationary and single cells are irregular at 37.7 Hz.",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "The rate is 37.87 Hz with no spectral peak (excess 2.95 to 3.27 against a floor of 5) and CV 0.40 to 0.41, but the classifier's asynchronous label fails on every seed (CV 0.40 to 0.41 under its 0.7 bound, kappa 0.20 over its 0.1 bound).",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/brunel2000/RESULT_P3.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scoring",
+            "text": "The asynchronous criterion reads the paper as stationary global activity with irregular cells (CV above 0.1, no spectral peak); the classifier's stricter asynchronous label fails at point C and is reported beside it."
+          },
+          {
+            "kind": "scoring",
+            "text": "The overall verdict is conditional on the band for the slow-state frequency (relative error 0.064 against a template band of 0.05)."
+          },
+          {
+            "kind": "numerics",
+            "text": "A step of 0.1 ms is required (at 0.5 ms the fast rhythm reads 200 Hz and fails); the paper states no step, integrator, run length or seeds; float32."
+          },
+          {
+            "kind": "protocol",
+            "text": "Only the four Fig. 8 points were run; the boundaries of Figs. 1 to 3 and the second model (separate E and I cells) were not."
+          }
+        ]
       }
     },
     {
@@ -5304,6 +5965,7 @@
       "class": "pending",
       "question": "Does the jaxfne core reproduce the microcircuit's spontaneous AI state: layer-specific rates, CV above 0.8 and L6-lowest synchrony?",
       "page": "models/potjans2014.md",
+      "notebook": "notebooks/potjans-2014.html",
       "release": "0.5.9",
       "tier": "T-jaxfne",
       "stage": "P3",
@@ -5753,6 +6415,103 @@
             "status": "not run"
           }
         ]
+      },
+      "lesson": {
+        "claim": "When the cell-type specific connectivity of a cortical column is compiled into one map and simulated at full scale, simple identical neurons produce asynchronous irregular activity with layer- and type-specific rates like those in awake animals, including very low rates in layer 2/3 excitatory cells. The same circuit also shapes the flow of a brief thalamic input.",
+        "source": "Spontaneous-state and thalamic-transient claims in the source record.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "order",
+            "text": "Excitatory rates are ordered by layer: L5e highest, and L2/3e and L6e below L4e.",
+            "discriminating": true,
+            "state": "holds",
+            "note": "every one of 1 scored rows passes (O-ORD).",
+            "criteria": [
+              "O-ORD"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "rates",
+            "text": "Layer-specific excitatory rates match the reference values within 20 %.",
+            "discriminating": true,
+            "state": "partly",
+            "note": "some of 4 scored rows pass (R-L23E, R-L4E, R-L5E, R-L6E).",
+            "criteria": [
+              "R-L23E",
+              "R-L4E",
+              "R-L5E",
+              "R-L6E"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "inhibition",
+            "text": "Inhibitory cells fire faster than excitatory cells in every layer.",
+            "discriminating": true,
+            "state": "fails",
+            "note": "no scored row passes (O-IE).",
+            "criteria": [
+              "O-IE"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "irregular",
+            "text": "Firing is irregular: mean CV above 0.8 in all eight populations.",
+            "discriminating": true,
+            "state": "fails",
+            "note": "no scored row passes (CV).",
+            "criteria": [
+              "CV"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "synchrony",
+            "text": "Synchrony is highest in L5e and lowest in L6.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The reported row used a per-cell Fano factor where the preregistration asks for the Fano factor of the summed count, so it does not measure synchrony.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/potjans2014/RESULT_P3.md"
+          },
+          {
+            "id": "thalamic",
+            "text": "The circuit shapes the flow of a brief thalamic input.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The port has no thalamic population and no thalamic transient was run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/potjans2014/SOURCE_P1.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/potjans2014/SOURCE_P1.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scale",
+            "text": "Scale 0.1 (7,717 of 77,169 cells) with the in-degree held; at scale 0.3 an unscored pilot puts L5e at 8.10 Hz (in band) and L2/3e at 1.074 Hz (0.042 Hz above its band)."
+          },
+          {
+            "kind": "protocol",
+            "text": "CV is read over 9.5 s of model time against the paper's 60 s; the two populations that fail sit at 0.797 against a bound of 0.8."
+          },
+          {
+            "kind": "scoring",
+            "text": "The inhibitory-above-excitatory order fails only in layer 5 at scale 0.1 (9.66 against 9.90 Hz); at scale 0.3 the layer 5 inhibitory rate (9.0 Hz) is above the excitatory one (8.0 to 8.2 Hz)."
+          },
+          {
+            "kind": "numerics",
+            "text": "float32; step 0.1 ms."
+          }
+        ]
       }
     },
     {
@@ -5762,6 +6521,7 @@
       "class": "reproduced (conditional)",
       "question": "Does the jaxfne Jansen-Rit emitter reproduce the Fig. 3 regime sequence of the single column across the C sweep, the alpha sharpening between C = 128 and C = 135, the spike-wave slowing between C = 270 and C = 675, and the EEG level at C = 135?",
       "page": "models/jansenrit1995.md",
+      "notebook": "notebooks/jansen-rit-1995.html",
       "release": "0.5.10",
       "tier": "T-jaxfne",
       "stage": "P3",
@@ -5938,6 +6698,86 @@
         "same_as": null,
         "scope": null,
         "items": []
+      },
+      "lesson": {
+        "claim": "A lumped cortical-column model with anatomically acceptable parameters produces a wide variety of EEG-like rhythms. Coupling two columns with delays gives alpha and beta activity and more realistic visual evoked potentials.",
+        "source": "Title and abstract of the 1995 article; the Fig. 3 claims are in the source record.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "regimes",
+            "text": "Raising the connectivity constant C takes a single column through noise, alpha, spike-wave and back to noise (Fig. 3).",
+            "discriminating": true,
+            "state": "holds",
+            "note": "The classes are noise, alpha, alpha, spike-wave, spike-wave, noise at C 68, 128, 135, 270, 675 and 1350 on 5 of 5 seeds; the closest margins are a noise oscillation index of 0.26 against 0.4 and a spike-wave SD of 11.8 mV against 5 mV.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/jansenrit1995/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/jansenrit1995/RESULT_P3.md"
+          },
+          {
+            "id": "sharpening",
+            "text": "Alpha sharpens from C 128 to 135, spike-wave slows from C 270 to 675, and the mean EEG stays at 5 to 10 mV.",
+            "discriminating": true,
+            "state": "holds",
+            "note": "every one of 3 scored rows passes (E2, E3, E4).",
+            "criteria": [
+              "E2",
+              "E3",
+              "E4"
+            ],
+            "record": null,
+            "record_url": null
+          },
+          {
+            "id": "sweeps",
+            "text": "Sweeps of A, B and v0 give the same family of regimes.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "This is stage S2 of the port plan and has not been run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md"
+          },
+          {
+            "id": "coupled",
+            "text": "Two delay-coupled columns give alpha and beta activity as the coupling constants vary.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "This is stage S3 of the port plan and has not been run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md"
+          },
+          {
+            "id": "evoked",
+            "text": "Coupled columns give more realistic evoked potentials than a single column, partly by phase reordering of ongoing activity.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "No evoked-potential run exists.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scoring",
+            "text": "The class thresholds (oscillation index 0.4, SD 5 mV) were set after pilot runs, and the scorer was written after the scored rows were printed."
+          },
+          {
+            "kind": "numerics",
+            "text": "RK4 at 0.1 ms in place of the paper's integrator; the input noise is held for 2 ms, a hold the paper does not state."
+          },
+          {
+            "kind": "seed",
+            "text": "The five seeds share one parameter set, so they test robustness to input noise only."
+          },
+          {
+            "kind": "scale",
+            "text": "Only a single column, Fig. 3, is covered; the coupled-column and evoked-potential half of the title is untested."
+          }
+        ]
       }
     },
     {
@@ -5947,6 +6787,7 @@
       "class": "pending",
       "question": "Does the jaxfne core, at the authors' parameters, reproduce the inhibitory-plasticity balance: the Fig. 4 network driven to its target rate and the Figs. 1-2 single-cell detailed balance?",
       "page": "models/vogels2011.md",
+      "notebook": "notebooks/vogels-2011.html",
       "release": "0.5.9",
       "tier": "T-jaxfne",
       "stage": "P3",
@@ -6191,6 +7032,82 @@
             "status": "not run"
           }
         ]
+      },
+      "lesson": {
+        "claim": "A simple Hebbian plasticity rule on inhibitory synapses, with a target rate, lets networks balance excitation and inhibition by themselves. It gives sparse responses and detailed co-tuning in single cells, drives a recurrent network from high-rate synchronous firing into a low-rate asynchronous irregular state, and lets stored excitatory memories sit silent until recalled.",
+        "source": "Abstract and Fig. 4 of the accepted manuscript.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "settle",
+            "text": "With inhibitory plasticity on, a recurrent network that starts at high rates settles at a low, stationary rate; without plasticity it does not.",
+            "discriminating": true,
+            "state": "holds",
+            "note": "The excitatory rate falls from 160.50 Hz to 4.126 Hz (ratio 38.9) and converges on 5 of 5 seeds; the pilot with plasticity off stays at 162.1 Hz.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/vogels2011/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/RESULT_P3.md"
+          },
+          {
+            "id": "irregular",
+            "text": "The settled state is asynchronous and irregular (Fig. 4B).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "CV is 0.65 to 0.67 and kappa 0.022 to 0.024 (secondary, unscored); the classifier labels three seeds irregular and two oscillatory.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/vogels2011/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/RESULT_P3.md"
+          },
+          {
+            "id": "range",
+            "text": "The settled rate lies in the 3 to 15 Hz range the paper reports for the asynchronous irregular state.",
+            "discriminating": false,
+            "state": "holds",
+            "note": "Seed means are 4.04 to 4.19 Hz, but the rule sets the rate near its target, so this follows from the parameters; the strict row against the paper's 3 Hz is off (error 0.375 against a 0.20 band).",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/vogels2011/RESULT_P3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/RESULT_P3.md"
+          },
+          {
+            "id": "target",
+            "text": "The target parameter sets the settled rate.",
+            "discriminating": false,
+            "state": "holds",
+            "note": "A target of 3 Hz gives 4.241 Hz and 6 Hz gives 6.928 Hz (one seed each), and the rule alone crosses zero at 3.0000 Hz, so this checks the implementation.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/vogels2011/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/CALIBRATION.md"
+          },
+          {
+            "id": "memory",
+            "text": "Detailed balance per input channel and silent, recallable memories.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "Neither the single-cell balance nor the memory recall was run.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/vogels2011/PORT_SPEC.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/PORT_SPEC.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scale",
+            "text": "Only the recurrent rate homeostasis and the asynchronous irregular state are tested; detailed balance, sparse sensory responses and memory recall are not run."
+          },
+          {
+            "kind": "scoring",
+            "text": "The strict verdict is off: the rate settles at 4.13 Hz against the paper's 3 Hz (error 0.375, band 0.20); only the 3 to 15 Hz range holds."
+          },
+          {
+            "kind": "protocol",
+            "text": "150 s of plasticity on 10,000 cells, after 1 s without; the rate is read at the end and checked for convergence by slope."
+          },
+          {
+            "kind": "numerics",
+            "text": "float32 on GPU; the solver and version of the authors' code are not stated."
+          }
+        ]
       }
     },
     {
@@ -6200,6 +7117,7 @@
       "class": "in progress",
       "question": "Does the jaxfne core reproduce the laminar circuit's gamma/alpha rhythms, their interlaminar coupling, and the 30-area functional hierarchy from frequency-dependent Granger causality?",
       "page": "models/mejias2016.md",
+      "notebook": "notebooks/mejias-2016.html",
       "release": "0.5.9",
       "tier": "T-jaxfne",
       "stage": "P2",
@@ -6270,13 +7188,13 @@
       ],
       "verdict": null,
       "verdict_note": null,
-      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20–24, `local-two-area PASS; 30-area BLOCKED`: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). Unsigned `prereg/P3_v2_draft.md` awaits owner signature; 30-area `core-nets.org` FLN/SLN remains login-walled.",
+      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20–24, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). The 30-area run is not done. Unsigned `prereg/P3_v2_draft.md` awaits owner signature. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
       "preregs": [],
       "criteria": [],
       "sensitivity": [],
       "charts": [],
       "open": [
-        "OpenSourceBrain/MejiasEtAl2016 `fig2/3/5` weights and `emitter='rate'` + `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py`; 30-area `core-nets.org` FLN/SLN matrix remains login-walled (`BLOCKED`)."
+        "OpenSourceBrain/MejiasEtAl2016 `fig2/3/5` weights and `emitter='rate'` + `jaxfne.analysis.granger_spectral` are wired in `mejias2016_api.py`. The 30-area run is not done: the authors' public repository holds the weighted feedforward and feedback fractions for the 30 areas, and only the inter-area distances are missing."
       ],
       "verdict_summary": {
         "kind": "paper",
@@ -6404,6 +7322,86 @@
             "status": "not run"
           }
         ]
+      },
+      "lesson": {
+        "claim": "In a laminar cortical network, superficial layers produce gamma and deep layers produce alpha and low beta rhythms, so feedforward influence travels in gamma and feedback in alpha. Across 30 areas wired by anatomy this gives a functional hierarchy that follows the anatomical one and can change with input.",
+        "source": "Figure claims in the source record (Figs. 2 to 7).",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "layers",
+            "text": "Superficial excitatory activity is richer in gamma and deep activity is dominated by alpha (Fig. 2).",
+            "discriminating": false,
+            "state": "holds",
+            "note": "Gamma share is 0.449 to 0.513 in L2/3 against 0.028 to 0.036 in L5/6, and alpha share 0.736 to 0.810 in L5/6 against 0.223 to 0.285 in L2/3, but the two modules are tuned to those rhythms by their time constants, so this largely follows from the parameters.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/mejias2016/p3_v2/score_p3_v2.json",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/p3_v2/score_p3_v2.json"
+          },
+          {
+            "id": "granger",
+            "text": "Between V1 and V4, feedforward Granger influence dominates in gamma and feedback in alpha (Fig. 5).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Directed asymmetry averages +0.3565 in gamma and -0.4712 in alpha over seeds 20 to 24 (5 of 5 seeds pass the gate), but on fresh seed 101 the gamma value is -0.0443 (seed 100 gives +0.365), and the gate asks only for a positive mean.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/mejias2016/p3_v2/score_p3_v2.json",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/p3_v2/score_p3_v2.json"
+          },
+          {
+            "id": "stimulation",
+            "text": "Driving V1 raises V4 superficial gamma, and driving V4 lowers V1 superficial gamma and raises V1 deep alpha (Fig. 4).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "No criterion was declared or scored for the stimulation experiment.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/mejias2016/PORT_SPEC.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/PORT_SPEC.md"
+          },
+          {
+            "id": "deep-drive",
+            "text": "Stronger deep-layer drive lowers superficial gamma, and gamma amplitude follows alpha phase (Fig. 3).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The draft items for this were never scored.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/mejias2016/p6/LEDGER.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/p6/LEDGER.md"
+          },
+          {
+            "id": "hierarchy",
+            "text": "In 30 areas the hierarchy of directed asymmetry correlates with the anatomical feedforward fraction (Fig. 6) and shifts with the laminar target of the input (Fig. 7).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The 30-area part was recorded as blocked; the public repository holds weighted feedforward and feedback fractions, and only the inter-area distances are missing.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/mejias2016/p3_v2/RESULT_P3_V2.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/p3_v2/RESULT_P3_V2.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scale",
+            "text": "Two areas (V1, V4) instead of 30, so the hierarchy half of the lesson is untested."
+          },
+          {
+            "kind": "parameter",
+            "text": "Weights for the two areas come from the authors' public repository, not only from the paper."
+          },
+          {
+            "kind": "seed",
+            "text": "Five seeds of 12 s with a 2 s burn-in; these seeds are consumed."
+          },
+          {
+            "kind": "numerics",
+            "text": "Granger from a VAR(12) fit; float32, and a float64 audit differs by 3.07e-9 (seed 20) and 3.28e-9 (seed 100)."
+          },
+          {
+            "kind": "scoring",
+            "text": "The seed-level gate requires only a positive mean asymmetry, and the preregistration is unsigned."
+          }
+        ]
       }
     },
     {
@@ -6413,6 +7411,7 @@
       "class": "in progress",
       "question": "Does the jaxfne core reproduce the Reference Weighted Sum (RWS) LFP proxy (alpha=1.65, tau_AMPA=6 ms, tau_GABA=0 ms) explaining > 90% of multicompartment LFP variance and gamma peak tracking?",
       "page": "models/mazzoni2015.md",
+      "notebook": "notebooks/mazzoni-2015.html",
       "release": "0.5.17",
       "tier": "T-jaxfne",
       "stage": "P2",
@@ -6541,7 +7540,8 @@
             "status": "not run"
           }
         ]
-      }
+      },
+      "lesson": null
     },
     {
       "id": "lee2025",
@@ -6550,6 +7550,7 @@
       "class": "in progress",
       "question": "Does the jaxfne core reproduce the 173/32,768 PE+/PE- E-PV-SST-VIP microcircuits (Fig. 7), ~6 Hz oscillations (Fig. 4), and Fig. 6 interneuron silencing classes?",
       "page": "models/lee2025.md",
+      "notebook": "notebooks/lee-2025.html",
       "release": "0.5.17",
       "tier": "T-jaxfne",
       "stage": "P2",
@@ -6687,6 +7688,78 @@
             "status": "not run"
           }
         ]
+      },
+      "lesson": {
+        "claim": "A two-area hierarchy of E-PV-SST-VIP microcircuits with Hebbian learning performs predictive coding: it reconstructs its input by reducing prediction error. The network shows damped oscillations of about 6 Hz, an oddball deviant raises prediction error, and silencing PV, SST or VIP each disrupts inference in a different way.",
+        "source": "Results and Figs. 4 to 7 of the article, as listed in the source notes.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "reconstruct",
+            "text": "Hebbian-learned weights reconstruct the input better than shuffled or untrained weights.",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "Mean error is 0.02618 trained against 0.03599 shuffled and 0.03432 untrained on 5 of 5 seeds, at toy scale; the paper reports 0.00538 for its control.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
+          },
+          {
+            "id": "silence",
+            "text": "Silencing PV, SST or VIP each disrupts inference in a different way (Fig. 6).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "On seed 20 reconstruction error rises from 0.02267 (control) to 0.02337 (PV off), 0.02575 (SST off) and 0.03221 (VIP off), the paper's order; prediction error rises from 0.05 to 0.62 with PV off and falls to 0.0025 with VIP off, as reported, but SST off raises error only slightly where the paper reports no reconstruction, the oscillation classes are not scored, and every effect is far smaller than the paper's.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json"
+          },
+          {
+            "id": "oscillation",
+            "text": "Representation and error cells show a damped oscillation of about 6 Hz whose frequency depends on the time constant (Fig. 4).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "No spectrum or trace is scored.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
+          },
+          {
+            "id": "motif",
+            "text": "One microcircuit wiring can act as a positive or negative error unit depending only on its input pattern, and is silent when bottom-up equals top-down (Fig. 7).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "135 of 512 connectivities are universal across all contrasts and up to 215 depend on the contrast; the paper's 173 lies in that range, which does not establish replication because the authors' stimulus magnitudes are unreported.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/lee2025/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/CALIBRATION.md"
+          },
+          {
+            "id": "oddball",
+            "text": "An oddball deviant raises prediction error, and an earlier deviant gives a larger peak (Fig. 5).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "No oddball run exists; the full-scale run is deferred.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "scale",
+            "text": "16 input and 8 hidden units instead of the paper's 784 or more; four block patterns, 12 training and 8 test items, 80 epochs."
+          },
+          {
+            "kind": "protocol",
+            "text": "The held-out seeds 20 to 24 are consumed: they were scored once."
+          },
+          {
+            "kind": "engine",
+            "text": "The training loop is NumPy; jaxfne supplies the Hebbian weight update and the single-motif test."
+          }
+        ]
       }
     },
     {
@@ -6696,6 +7769,7 @@
       "class": "core method",
       "question": "Does the spherical-head MEG/EEG forward code agree with independent analytic references?",
       "page": null,
+      "notebook": null,
       "release": "0.5.7",
       "tier": "T-jaxfne",
       "stage": null,
@@ -6948,7 +8022,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "emitter-closed-form",
@@ -6957,6 +8032,7 @@
       "class": "core method",
       "question": "Do the LIF, AdEx, HH, graded-synapse and rate emitter kernels agree with independent closed-form references?",
       "page": null,
+      "notebook": null,
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": null,
@@ -7161,7 +8237,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "field-invariants",
@@ -7170,6 +8247,7 @@
       "class": "core method",
       "question": "Do the field and probe operators satisfy their stated invariants against independent references?",
       "page": null,
+      "notebook": null,
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": null,
@@ -7354,7 +8432,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "granger-geweke",
@@ -7363,6 +8442,7 @@
       "class": "core method",
       "question": "Does granger_spectral recover the analytic spectral Granger causality of a known VAR(1), and read the reverse direction near zero?",
       "page": null,
+      "notebook": null,
       "release": "0.5.10",
       "tier": "T-jaxfne",
       "stage": null,
@@ -7453,7 +8533,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "plasticity-hand-values",
@@ -7462,6 +8543,7 @@
       "class": "core method",
       "question": "Does the plasticity core agree with hand-computed updates, derived fixed points and a closed-form relaxation?",
       "page": null,
+      "notebook": null,
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": null,
@@ -7645,7 +8727,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "objective-optimizer-references",
@@ -7654,6 +8737,7 @@
       "class": "core method",
       "question": "Do the objective-stage nulls, synchrony and score formulas, the parameter-bounds projection and the four quadratic transforms agree with closed forms and independent references?",
       "page": null,
+      "notebook": null,
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": null,
@@ -7953,7 +9037,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "numerics-references",
@@ -7962,6 +9047,7 @@
       "class": "core method",
       "question": "Do the core integrator and the declared differentiable path agree with independent references?",
       "page": null,
+      "notebook": null,
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": null,
@@ -8075,7 +9161,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "port-oracle-parity",
@@ -8084,6 +9171,7 @@
       "class": "core method",
       "question": "Do jaxfne core routes agree with independent implementations of the same equations?",
       "page": null,
+      "notebook": null,
       "release": "0.5.8",
       "tier": "T-jaxfne",
       "stage": null,
@@ -8218,7 +9306,8 @@
         "same_as": null,
         "scope": null,
         "items": []
-      }
+      },
+      "lesson": null
     },
     {
       "id": "wacongne2012",
@@ -8227,6 +9316,7 @@
       "class": "mixed",
       "question": "Does a 1,320-neuron Izhikevich predictive-coding column with delay-line working memory and calcium-gated NMDA plasticity reproduce oddball MMN, alternating/local-global violations, omission responses, and Fig. 9 prediction-vs-habituation?",
       "page": "models/wacongne2012.md",
+      "notebook": "notebooks/wacongne-2012.html",
       "release": "0.5.16",
       "tier": "T-jaxfne",
       "stage": "P6",
@@ -8697,6 +9787,86 @@
             "note": "AA < AB direction reversal preserved"
           }
         ]
+      },
+      "lesson": {
+        "claim": "A layered spiking predictive-coding column with a memory of recent input and NMDA-dependent plasticity learns to predict the next tone. It then reproduces the main mismatch negativity properties: responses to rare deviants, to unexpected repeats and to omissions, with NMDA dependence. The mismatch negativity therefore reflects active prediction, not passive habituation.",
+        "source": "Abstract of the article; the tree records only the title and the figure targets.",
+        "chosen": "2026-12-24",
+        "state": "partly shown",
+        "tests": [
+          {
+            "id": "deviant",
+            "text": "A rare deviant drives prediction-error cells more than the standard does, and more strongly the rarer it is (Fig. 2).",
+            "discriminating": false,
+            "state": "holds",
+            "note": "The 10 % deviant gives 17.46 against 13.59 Hz (p = 1.15e-4, 5 seeds) and the mismatch signal falls from 0.653 to 0.404 as the deviant gets commoner, but the first configuration failed this panel and the plasticity scale was raised to pass it, so it is not an independent check.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md"
+          },
+          {
+            "id": "omission",
+            "text": "After learning AB pairs, omitting B evokes a predictive response that an A-only history does not (Fig. 7).",
+            "discriminating": true,
+            "state": "holds with a condition",
+            "note": "The B-predicting population responds more after omission over 5 seeds (rate d = 3.20, p = 0.0020), but on fresh seeds the strict all-seeds check fails (1.15 against 0.77 Hz; the 3-seed mean passes, one seed misses on a 4-trial subset) and the configuration was calibrated on this panel, not prospective.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md"
+          },
+          {
+            "id": "repeat",
+            "text": "In an alternating sequence an unexpected repeat evokes an error response (Fig. 5).",
+            "discriminating": true,
+            "state": "partly",
+            "note": "On fresh seeds the strict per-seed check fails (+0.61 Hz); the calibrated configuration has the right direction but a weak effect (NMDA readout p = 0.0382, error rate +1.38 Hz, p = 0.0513).",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/RESULT_P6.md"
+          },
+          {
+            "id": "prediction",
+            "text": "A repeat that violates a learned pair evokes more than the expected pair, which habituation alone does not give (Fig. 9, AA above AB).",
+            "discriminating": true,
+            "state": "fails",
+            "note": "On fresh seeds AA is 0.98 Hz below AB; the calibrated configuration gives AA above AB by 2.24 Hz (p = 0.0389) but its readout scale was doubled to resolve this very panel.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/RESULT_P6.md"
+          },
+          {
+            "id": "nmda",
+            "text": "Blocking NMDA during learning abolishes the omission response, while blocking it at expression leaves the learned AMPA prediction.",
+            "discriminating": false,
+            "state": "holds",
+            "note": "The record gives 98.7 % for the expression block and -71.6 % for the learning block, but the equations nearly guarantee this, so it checks the implementation rather than the lesson.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md"
+          }
+        ],
+        "conditions": [
+          {
+            "kind": "parameter",
+            "text": "The favourable results come from one configuration (chain weight 4.5, calcium scale 3.5, readout scale 2) chosen after an earlier configuration failed the oddball and omission panels, and the readout scale was set on Fig. 9."
+          },
+          {
+            "kind": "parameter",
+            "text": "Tone amplitude is 5.0 against 1.9 in the paper, and the noise values the paper prints as variances are used as standard deviations."
+          },
+          {
+            "kind": "parameter",
+            "text": "At the printed magnesium concentration the NMDA block is almost off (0.997 unblocked)."
+          },
+          {
+            "kind": "scoring",
+            "text": "Equations m04 to m06 carry sign fixes, and m08 is changed to anticausal depression because the printed form diverges."
+          },
+          {
+            "kind": "numerics",
+            "text": "Time step 0.5 ms; the literal printed parameters fail the first gate (NMDA readout 0.116 against 1.5)."
+          }
+        ]
       }
     },
     {
@@ -8706,6 +9876,7 @@
       "class": "mixed",
       "question": "Does a 50-TC + 50-RE Hodgkin-Huxley thalamocortical network reproduce propofol-induced alpha emergence, high-dose slowing, (gH, Iapp) parameter-plane expansion, and trough-max to peak-max PAC reversal?",
       "page": "models/soplata2017.md",
+      "notebook": "notebooks/soplata-2017.html",
       "release": "0.5.16",
       "tier": "T-jaxfne",
       "stage": "P6",
@@ -9100,7 +10271,8 @@
             "note": "Triple-switch PAC state transition passes"
           }
         ]
-      }
+      },
+      "lesson": null
     },
     {
       "id": "liang2015_pknmm",
@@ -9109,6 +10281,7 @@
       "class": "mixed",
       "question": "Does a coupled Schnider PK and Steyn-Ross cortical NMM reproduce the 9-volunteer effect-site concentrations, lambda=1.49 collapse, smooth upper steady-state branch, absence of frontal alpha without thalamus, and unconsciousness permutation-entropy drop?",
       "page": "models/liang2015_pknmm.md",
+      "notebook": "notebooks/liang-2015-pknmm.html",
       "release": "0.5.16",
       "tier": "T-jaxfne",
       "stage": "P6",
@@ -9415,7 +10588,8 @@
             "note": "Literal adiabatic elimination keeps PE flat ~0.936 vs 0.80"
           }
         ]
-      }
+      },
+      "lesson": null
     }
   ],
   "overview": {
@@ -9930,7 +11104,7 @@
     {
       "reference": "Jansen, B. H., & Rit, V. G. (1995). Electroencephalogram and visual evoked potential generation in a mathematical model of coupled cortical columns. *Biological Cybernetics* 73(4), 357-366.",
       "doi": "10.1007/BF00199471",
-      "result": "Alpha-rhythm EEG and the visual evoked potential from the coupled-column neural mass",
+      "result": "Alpha-rhythm EEG from a single neural-mass column (Fig. 3); the coupled-column evoked potential of the title is not run",
       "status": "reproduced (conditional)",
       "status_note": null,
       "where": "[Dashboard](https://hnxj.github.io/jaxfne/dashboard/#model/jansenrit1995), `artifacts/etudes/papers/jansenrit1995/`. The neural-mass emitter is in the core. Opens the EEG/MEG lane (Hamm 2026-10-20)"

@@ -20,9 +20,48 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "class", "lane", "preregs", "criteria", "charts", "stage_artifacts", "verdict_summary", "replica"],
+        "required": ["id", "class", "lane", "preregs", "criteria", "charts", "stage_artifacts", "verdict_summary", "replica", "lesson"],
         "properties": {
           "id": {"type": "string"},
+          "notebook": {"type": ["string", "null"]},
+          "lesson": {
+            "type": ["object", "null"],
+            "required": ["claim", "source", "chosen", "state", "tests", "conditions"],
+            "properties": {
+              "claim": {"type": "string"},
+              "source": {"type": "string"},
+              "chosen": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+              "state": {"type": "string", "enum": ["shown", "shown with conditions", "partly shown", "not shown", "not tested"]},
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "text", "discriminating", "state", "note", "criteria", "record", "record_url"],
+                  "properties": {
+                    "id": {"type": "string"},
+                    "text": {"type": "string"},
+                    "discriminating": {"type": "boolean"},
+                    "state": {"type": "string", "enum": ["holds", "holds with a condition", "partly", "fails", "not tested"]},
+                    "note": {"type": "string"},
+                    "criteria": {"type": ["array", "null"], "items": {"type": "string"}},
+                    "record": {"type": ["string", "null"]},
+                    "record_url": {"type": ["string", "null"]}
+                  }
+                }
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["kind", "text"],
+                  "properties": {
+                    "kind": {"type": "string", "enum": ["engine", "seed", "parameter", "scale", "numerics", "protocol", "scoring"]},
+                    "text": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
           "class": {
             "type": "string",
             "enum": ["reproduced", "reproduced (conditional)", "mixed", "pending", "in progress", "not started", "core method"]

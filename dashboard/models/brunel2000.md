@@ -23,6 +23,8 @@ uniform delay, unstated simulation numerics, authors' code unknown).
 
 ## Status
 
-P1: source record only, no scored run. Next per rule B8: pilot, then signature, then fresh seeds.
-
-**P3 & v0.5.16 P6 qualification:** Signed `P3 v4` (`dt=0.1 ms`, seeds `4–8`) reproduced `9/9` criteria (`reproduced (conditional)` in `artifacts/etudes/papers/brunel2000/RESULT_P3.md`). Fresh-seed `P6` public-API qualification (`seed=100`, `N=12500`, `DT_MS=0.5 ms`, GPU `float32`) passes `8/9` via `jaxfne.construct` + `model.simulate`, with `BRU-E2` (`200.0 vs 180.0 Hz`, `e=0.111 > 0.06`) failing honestly at `dt=0.5 ms` (`artifacts/etudes/papers/brunel2000/p6/RESULT_P6.md`). Interactive notebook: [brunel-2000](../notebooks/brunel-2000.html).
+Scored. The signed run (time step 0.1 ms, seeds 4 to 8) passes all nine criteria, as a conditional pass
+(`artifacts/etudes/papers/brunel2000/RESULT_P3.md`). Through the public API, one fresh seed at a 0.5 ms step passes eight of nine: the fast rhythm
+reads 200 Hz against about 180 Hz. At 0.1 ms it passes nine of nine, and fresh seeds 101 to 104 also pass all nine
+(`artifacts/etudes/papers/brunel2000/p6/RESULT_P6.md`, `p6/RESULT_P6_FRESH.md`). Figs. 1 to 3 and the second model are not run.
+Interactive notebook: [brunel-2000](notebooks/brunel-2000.html).

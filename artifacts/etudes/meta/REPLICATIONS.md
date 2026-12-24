@@ -38,6 +38,10 @@ Decisions (Hamm 2026-10-13; CAMINOS ruling 2026-10-14; status tags 2026-10-16):
   unscored pilots, kept visible (B2). Next per B8: pilot, then signature, then fresh seeds.
   Both in progress, ship in 0.5.8.
 
+- Main lesson (HN 2026-12-24, `lesson_ruling_2026-12-24.md`): each paper's main lesson and the checks that could
+  have failed are recorded beside the strict verdict; a paper passes conditionally only where that lesson is shown.
+  No class, score or verdict changes.
+
 B1: library-path attempts: CAMINOS P6 v2 ran through the public API (mixed verdict per §10); PCL has none yet.
 
 ## Queue
