@@ -343,6 +343,12 @@ def test_lesson_chips_on_cards_and_paper_pages_equal_the_data_and_the_filter_wor
             assert rows.count() == len(lesson["tests"]), pid
             for i, t in enumerate(lesson["tests"]):
                 assert rows.nth(i).locator(".chip").text_content() == LESSON_CHIP_TEXT[t["state"]], (pid, t["id"])
+                # The flag says what the field means; it never claims the test cannot fail.
+                flag = rows.nth(i).locator("td").first.locator(".extra.small")
+                assert flag.count() == (0 if t["discriminating"] else 1), (pid, t["id"])
+                if not t["discriminating"]:
+                    assert flag.text_content() == ("Would pass even if the lesson were false, or follows from "
+                                                   "the parameters: does not count toward shown."), (pid, t["id"])
             assert box.locator(".lesson-conditions li").count() == len(lesson["conditions"]), pid
             assert page.locator("#view .detail-card > *").nth(2).get_attribute("class") == "lesson-box"
 

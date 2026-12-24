@@ -470,7 +470,7 @@ function lessonTests(lesson) {
     var text = document.createElement("td");
     text.appendChild(el("span", t.text));
     if (!t.discriminating) {
-      var flag = el("span", "Cannot fail: does not count toward shown.");
+      var flag = el("span", "Would pass even if the lesson were false, or follows from the parameters: does not count toward shown.");
       flag.className = "extra small";
       text.appendChild(flag);
     }

@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-24T22:06:11Z",
-    "dev_sha": "b976013bc046967d4a746147bc0a4dcc53103b41",
-    "data_revision": "17357ce35093df2c6ded8e32dfe2fd1c0e658b2858ce817a88341f1e1b61588a"
+    "utc": "2026-12-24T22:53:06Z",
+    "dev_sha": "25ffda490814913fe1383d0cd9a890f0c164bb6a",
+    "data_revision": "b518c7673c9d184bbdc85616224504e61f107e4c7033dfb5928329dbb06c26e1"
   },
   "papers": [
     {
@@ -1500,6 +1500,22 @@
           {
             "kind": "protocol",
             "text": "Private Poisson drive sources and no autapses; the mean-field initial state is assumed."
+          },
+          {
+            "kind": "scoring",
+            "text": "The Fig. 5B pass with the authors' code form of the mean-field weighting is post hoc, and whether a code-form pass counts for the panel is left to HN (RESULT_MEANFIELD.md); it is not promoted here. The 5B raster was not run."
+          },
+          {
+            "kind": "engine",
+            "text": "The SOM-silencing failure in the spiking network follows the paper's stated 2 ms delay: with a delay of 0 the band ratio at 90 % silenced falls to 0.374, 0.392 and 0.512 on seeds 1 to 3 (RESULT_PLOS_FIGS.md). The paper says network amplitude does not reach zero because of finite-size fluctuations (independent check), so a criterion should not demand zero in the network."
+          },
+          {
+            "kind": "engine",
+            "text": "At 90 % PV silenced the mean field gives a 10 Hz limit cycle at a mean E rate of 13 Hz, not the paper's high-rate fixed point; whether a second, high-rate fixed point exists was not tested."
+          },
+          {
+            "kind": "scoring",
+            "text": "Band power is taken over 25 to 45 Hz and f_pk reaches 42.8 to 43.0 Hz at 80 to 90 % SOM silenced, close to the band edge; peak |X| over 5 to 60 Hz (0.90 to 1.10) gives the same verdict."
           }
         ]
       }
@@ -1725,6 +1741,26 @@
           {
             "kind": "scoring",
             "text": "The Fig. 4B amplitude depends on the metric: band power falls, peak |X| rises only at 75 %."
+          },
+          {
+            "kind": "engine",
+            "text": "The figures ran on the lane's own kernel (caminos_jax.py) only, not on the reference simulator."
+          },
+          {
+            "kind": "scoring",
+            "text": "The Fig. 5C swap shows that firing order follows network position, not cell parameters; it supports timing from connectivity but does not show that asymmetry is needed for gamma (PPC is higher after the swap, 0.30 to 0.75)."
+          },
+          {
+            "kind": "scoring",
+            "text": "The abstract's precise PV phase locking is only partial: PV has the highest PPC in every seed, but the full order PV > SOM > E holds in 1 of 3 seeds."
+          },
+          {
+            "kind": "scoring",
+            "text": "SOM silencing shifts the frequency by +11 % at 50 % and +14 % at 90 %, past the 10 % tolerance, and at 100 % f_pk is 17.6 +/- 20.9 Hz."
+          },
+          {
+            "kind": "scoring",
+            "text": "f_pk is searched over 5 to 100 Hz in cellrep_figures.py although RESULT_FIGURES.md states 25 to 45 Hz; the 5.3 Hz value at full PV replacement cannot come from a 25 to 45 Hz search."
           }
         ]
       }
@@ -2857,7 +2893,7 @@
             "text": "Both sets are tuned to spatial frequency.",
             "discriminating": true,
             "state": "fails",
-            "note": "With local inhibition on, R_sf is 1.45 (simple) and 1.46 (complex), above both nulls but under our ratio of 2; with local inhibition off R_sf is 1.65 and 1.13, which fails as well.",
+            "note": "With local inhibition on, R_sf is 1.45 (simple) and 1.46 (complex), above both nulls but under our ratio of 2; with local inhibition off R_sf is 1.65 and 1.13, which fails as well. The cells are weakly tuned and the curve shape is not matched, which is more accurate than untuned; the paper gives no threshold.",
             "criteria": null,
             "record": "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md"
@@ -2867,7 +2903,7 @@
             "text": "Simple cells are phase modulated and complex cells are nearly phase invariant.",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "Median excess modulation is 0.53 for simple and -0.12 for complex cells with local inhibition on; with it off (0.473 and -0.172) the complex cells are barely orientation tuned, so their phase invariance means little.",
+            "note": "Median excess modulation is 0.53 for simple and -0.12 for complex cells with local inhibition on; with it off (0.473 and -0.172) the complex cells are barely orientation tuned, so their phase invariance means little; 25 of the 128 complex cells (19.5 %) were excluded from the phase test.",
             "criteria": null,
             "record": "artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/prereg/P3_fig3_result.md"
@@ -2904,11 +2940,19 @@
           },
           {
             "kind": "scoring",
-            "text": "All numerical thresholds are ours, and the later signed protocol replaced the absolute frequency-doubling criterion by a comparison of complex against simple cells."
+            "text": "All numerical thresholds are ours, and the later signed protocol replaced the absolute frequency-doubling criterion by a comparison of complex against simple cells, a criterion adopted after these numbers were known."
           },
           {
             "kind": "engine",
             "text": "The jaxfne core and the reference port differ in event timing on 1922 of 3168 files, with the same pass and fail flags."
+          },
+          {
+            "kind": "scale",
+            "text": "Fig. 3 is one figure of the paper; the paper's overall lesson is closer to Fig. 2 (inhibition removes predictable spikes), and all of Fig. 3 uses the authors' trained weights, so learning is untested here."
+          },
+          {
+            "kind": "parameter",
+            "text": "Inference from the authors' archive (independent check, not yet recorded in the tree): its trained weight files include local-inhibition weights for both layers with row sums equal to the configured norms and a coefficient of variation of 0.235 and 0.240 against about 0.58 for the code's uniform random initialisation, so they look learned, and in the released code those weights change only when local inhibitory events arrive. Local inhibition was therefore probably active during at least part of training. This supports the local-on reading and does not prove which setting made Fig. 3."
           }
         ]
       }
@@ -2973,7 +3017,7 @@
             "text": "Learned inhibitory weights are ordered by predictability: 90 % above 50 % above 10 %.",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "Standalone weights are 38.08, 23.87 and 15.15 mV on 3 of 3 networks; on the jaxfne kernel the order holds on 3 of 3 fresh seeds only for the weight averaged over the last epoch, a readout chosen after the end-of-epoch snapshot failed on one network.",
+            "note": "Standalone weights are 38.08, 23.87 and 15.15 mV on 3 of 3 networks; on the jaxfne kernel the order holds on 3 of 3 fresh seeds only for the weight averaged over the last epoch, a readout chosen after the end-of-epoch snapshot failed on one network (seed 10: 19.65, 22.51 and 18.32 mV).",
             "criteria": null,
             "record": "artifacts/etudes/papers/pcl/README.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
@@ -2983,7 +3027,7 @@
             "text": "Spike suppression at test is ordered by predictability.",
             "discriminating": false,
             "state": "holds",
-            "note": "Suppression is 0.693, 0.482 and 0.315 standalone and ordered on every network; no equal-weight control was run, so the order may come from the weights alone.",
+            "note": "Suppression is 0.693, 0.482 and 0.315 standalone and ordered on every network; no equal-weight control was run: copied spikes arrive 1 ms after the inhibition, so equal weights on all three neurons would probably also give this order (inferred), and the result does not show that the learned differences matter.",
             "criteria": null,
             "record": "artifacts/etudes/papers/pcl/README.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
@@ -3003,7 +3047,7 @@
             "text": "The learned weights do not depend on the starting weight.",
             "discriminating": false,
             "state": "holds",
-            "note": "Starting weights of 0.1, 1, 5 and 20 give identical final weights in the standalone model; no equal-weight control was run, so this checks the fixed point of the rule.",
+            "note": "Starting weights of 0.1, 1, 5 and 20 give identical final weights in the standalone model; the runs share seeds and therefore inputs and the soft-bounded rule contracts to one value, so this checks the fixed point of the rule; the comparison is stated only in README.md and fig2.json holds w0 = 1 alone.",
             "criteria": null,
             "record": "artifacts/etudes/papers/pcl/README.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/pcl/README.md"
@@ -3021,6 +3065,14 @@
           {
             "kind": "scoring",
             "text": "The paper's Fig. 2d values were not available, so no numerical comparison is made; three networks."
+          },
+          {
+            "kind": "parameter",
+            "text": "L1 normalisation of the weights is absent from this model (a declared departure, README.md); whether it explains the excess spike loss on neuron 3 is unknown."
+          },
+          {
+            "kind": "numerics",
+            "text": "Inhibitory events still pending at the end of a one-second test sample are dropped because the state resets per sample; the effect should be small (inferred)."
           }
         ]
       }
@@ -3928,8 +3980,8 @@
             "id": "fast-spiking",
             "text": "Fast-spiking cells fire fast with practically no adaptation.",
             "discriminating": true,
-            "state": "partly",
-            "note": "FS fires at 133 Hz and adapts least (last/first ISI 1.857 against 2.534 for RS and 4.387 for LTS), but its ISI still lengthens 86 % at I = 10 from rest, over our limit of 1.2; only a relative estimand chosen after the failure passes.",
+            "state": "holds with a condition",
+            "note": "FS fires at 133 Hz and adapts least (last/first ISI 1.857 against 2.534 for RS and 4.387 for LTS). Its ISI lengthens 86 % at I = 10 from rest, over our limit of 1.2, but that is an onset transient: the ISIs are 4.2, 5.8 and 7.2 ms and then 7.6 to 7.8 ms to the end (steady within 13.6 ms). The 1.2 limit is ours and the strict C4 failure stands.",
             "criteria": null,
             "record": "artifacts/etudes/papers/izhikevich2003/DIAGNOSTIC_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/izhikevich2003/DIAGNOSTIC_P3.md"
@@ -3939,7 +3991,7 @@
             "text": "A 1000-neuron network fires near 8 Hz with alpha and gamma rhythms (Fig. 3).",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "Rate is 8.48 to 8.83 Hz, the alpha peak 9.0 to 9.5 Hz and the gamma peak 36 to 42 Hz on 5 of 5 seeds, but the published program gives 7.05 to 7.23 Hz and misses the alpha band on every seed, its peak sitting at the 8.0 to 8.5 Hz edge.",
+            "note": "Rate is 8.48 to 8.83 Hz, the alpha peak 9.0 to 9.5 Hz and the gamma peak 36 to 42 Hz on 5 of 5 seeds, but the published program gives 7.05 to 7.23 Hz and misses the alpha band on every seed, its peak sitting at the 8.0 to 8.5 Hz edge, and in the public-API run seed 2 has a peak excess of 3.53, under the threshold of 4 (RESULT_P6.md). Gamma is the robust part.",
             "criteria": null,
             "record": "artifacts/etudes/papers/izhikevich2003/RESULT_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/izhikevich2003/RESULT_P3.md"
@@ -3949,7 +4001,7 @@
             "text": "A network of 10,000 neurons runs in real time.",
             "discriminating": true,
             "state": "partly",
-            "note": "An event-driven GPU kernel runs 10,000 cells for 1 s of model time at a 0.1 ms step in 147 ms (6.8 times real time), but the jaxfne library route takes 20.7 s; the paper's 1 ms step was not run.",
+            "note": "An event-driven GPU kernel runs 10,000 cells for 1 s of model time at a 0.1 ms step in 147 ms (6.8 times real time), but the jaxfne library route takes 20.7 s; the paper's 1 ms step was not run. At 1000 cells the library route takes 112 ms for 1 s (about 9 times real time), at 10,000 cells it is 0.05 times real time.",
             "criteria": null,
             "record": "artifacts/runs/benchmark/cuda_vs_jax_1000ms/pass2_event/REPORT_PASS2.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/runs/benchmark/cuda_vs_jax_1000ms/pass2_event/REPORT_PASS2.md"
@@ -3961,8 +4013,8 @@
             "text": "The signed scoring fails the FS and RZ panels; the passes that exist (v8.2) are post hoc and count as partial."
           },
           {
-            "kind": "parameter",
-            "text": "The RZ pulse amplitude is not drawn in the figure and was assumed (5 for 1 ms); a pulse of 2 for 1 ms gives the damped response the paper describes."
+            "kind": "protocol",
+            "text": "The paper's RZ panel (p. 1570) uses a sustained step with a brief pulse on top and shows a damped oscillation after the step and a switch to repetitive spiking after the pulse (independent check, from the rendered page); our run applies 0, then 5 for 1 ms, then 0 (run_izh.py), so the switch to spiking is never tested and the panel is not tested as drawn. The strict C8 failure stays visible."
           },
           {
             "kind": "scoring",
@@ -3975,6 +4027,14 @@
           {
             "kind": "engine",
             "text": "The efficiency figure belongs to a dedicated kernel, and its network has about 1e7 synapses at a 0.1 ms step."
+          },
+          {
+            "kind": "scoring",
+            "text": "The FS reading of 'practically no adaptation' rests on a relative estimand and an onset transient; the ISI-ratio limit of 1.2 is ours and the strict C4 failure stands."
+          },
+          {
+            "kind": "scoring",
+            "text": "The paper describes the network rhythms as occasional synchronized episodes, which a whole-run spectral peak does not test directly."
           }
         ]
       }
@@ -4610,7 +4670,7 @@
       },
       "lesson": {
         "claim": "GSDR, a genetic stochastic delta rule, trains spiking circuit models toward oscillatory targets without hand tuning: it escapes local minima where gradient descent and SGD stick (Fig. 2), meets conditional spectral objectives (Figs. 3, 4), and fits a 50-neuron circuit to macaque spectra whose network desynchronizes during the stimulus (Fig. 6).",
-        "source": "Per-figure claims in the source record (title: a genetic algorithm for self-supervised models of oscillatory neurodynamics).",
+        "source": "Per-figure claims in the source record (title: a genetic algorithm for self-supervised models of oscillatory neurodynamics). The independent check reads the abstract as calling predictive routing a motivating case study, not a completed functional proof, so the lesson is the fitting method that lowers manual tuning, with the phenotypes secondary; the abstract is not recorded in the tree.",
         "chosen": "2026-12-24",
         "state": "not shown",
         "tests": [
@@ -4619,7 +4679,7 @@
             "text": "On the noisy Rastrigin function GSDR reaches the global minimum where gradient descent and SGD stay stuck (Fig. 2).",
             "discriminating": true,
             "state": "fails",
-            "note": "GSDR reaches it on 0.20 of 100 seeds, 0.12 with the stochastic term removed (p = 0.20), and SGD at step 0.05 reaches it on 0.90 of 30 seeds; on the three shown seeds GSDR ends at 0.146, 0.130 and 2.861 from the minimum while GD and SGD stay near 5.4.",
+            "note": "GSDR reaches it on 0.20 of 100 seeds, 0.12 with the stochastic term removed (p = 0.20; 0.75 against 0.81 come within 0.5 of the minimum at some iteration), and SGD at step 0.05 reaches it on 0.90 of 30 seeds; on the three shown seeds GSDR ends at 0.146, 0.130 and 2.861 from the minimum while GD and SGD stay near 5.4.",
             "criteria": null,
             "record": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md"
@@ -4627,9 +4687,9 @@
           {
             "id": "loss-falls",
             "text": "Fitting the E, PV and SST circuit lowers the spectral loss toward the macaque data (Fig. 6).",
-            "discriminating": true,
+            "discriminating": false,
             "state": "not tested",
-            "note": "The best loss falls from 4493.76 to 4233 to 4398 (2.1 to 5.8 %) on 5 of 5 seeds, but a best-so-far loss cannot rise, so this check cannot fail; the loss also contains rate and synchrony terms.",
+            "note": "The best loss falls from 4493.76 to 4233 to 4398 (2.1 to 5.8 %) on 5 of 5 seeds, but a best-so-far loss cannot rise, so this check cannot fail; the loss also contains rate and synchrony terms, including a kappa term that the authors' Fig. 6 loss lacks. In seed 11 (independent check, receipts outside the repository) the PSD term falls from 4.44 to 4.19 (5.7 %) while the firing-rate penalty rises from about 0 to 3.50 and mean rates fall to 3.25 Hz in two of four trials. No random-search or zero-step control exists.",
             "criteria": null,
             "record": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md"
@@ -4663,6 +4723,16 @@
             "criteria": null,
             "record": "artifacts/etudes/papers/gsdr2026/SOURCE_P1.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/SOURCE_P1.md"
+          },
+          {
+            "id": "izhikevich",
+            "text": "The method also fits an Izhikevich-neuron circuit (the paper's Izhikevich robustness analysis).",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "SOURCE_P1.md lists supplements S16 to S18 as an Izhikevich baseline, stimulus and PSD match; no run of it exists in the paper's folder (the independent check found none either, not searched exhaustively).",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/gsdr2026/SOURCE_P1.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/gsdr2026/SOURCE_P1.md"
           }
         ],
         "conditions": [
@@ -4689,6 +4759,22 @@
           {
             "kind": "protocol",
             "text": "The stimulus differs (0.6 nA on every other E cell, against 1 nA on a random half), and the kappa limit of 0.1 is our threshold."
+          },
+          {
+            "kind": "engine",
+            "text": "In jaxfne/optim/gsdr.py (lines 341 to 360) the proposed value of a is stored and judged at the next call, after a step that did not use it, so a stays near 0: the independent check read a = 0 over all 30 generations on seeds 9, 10 and 12 in the receipts (outside the repository), and the stochastic term then contributes nothing. This departs from the authors' code and from the paper's account of retaining or reverting a."
+          },
+          {
+            "kind": "engine",
+            "text": "The state describes our port, not the authors' algorithm, which is not tested: the lambda_d schedule is constant here (the authors use t squared times 1 - exp(-t/10)), the inner optimizer is optax SGD on the raw gradient (the authors' is the sign of the momentum with smoothed noise), the MCDP correlation is a squared Pearson r (the authors' is num squared over den + 1e-6), the loss form follows one of two forms in the authors' files and which made Fig. 6 is unknown (the Fig. 6 script was unavailable), the fit loss carries a 100 x |kappa - kappa_y| term absent from misc/main.py, and on reset the authors also restore the inner optimizer state saved at the best loss where the port keeps the current momentum."
+          },
+          {
+            "kind": "numerics",
+            "text": "Noise is drawn per compartment, while the authors' channel shares one draw per cell and step (inferred); this can affect only the reference-morphology evaluation. Three antithetic directions serve 2230 parameters (population 6)."
+          },
+          {
+            "kind": "protocol",
+            "text": "The paper claims a relative fall of kappa during the stimulus, where our test uses an absolute limit of 0.1; kappa stays 0.93 to 0.99 on the fitted morphology, so the conclusion survives."
           }
         ]
       }
@@ -5489,8 +5575,8 @@
             "id": "irregular",
             "text": "While active, the state is asynchronous and irregular (paper: CV 2.47, pairwise correlation 0.005).",
             "discriminating": true,
-            "state": "holds with a condition",
-            "note": "On the two seeds that stay alive CV is 2.604 and 2.606 (e 0.054 and 0.055 against a band of 0.05) and the correlation 0.0069 and 0.0085, at 46 Hz.",
+            "state": "partly",
+            "note": "On the two seeds that stay alive CV is 2.604 and 2.606 (e 0.054 and 0.055 against a band of 0.05) and the correlation 0.0069 and 0.0085, at 46 Hz. The signed row E4 expects RS in 1 to 10 Hz and PY 1 to 3 Hz (inset), reported not gated, while the paper's small-network text notes about 40 Hz; the tree disagrees with itself and Fig. 6B's inset has not been read. The lane's own record calls the 40 to 50 Hz of the surviving seeds a hyperactive attractor, not the paper's state (CALIBRATION.md, step 6), so only CV and correlation are shown, not the rate.",
             "criteria": null,
             "record": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/destexhe2009/RESULT_P3.md"
@@ -5510,7 +5596,7 @@
             "text": "Thalamic networks of a few tens of cells sustain irregular activity (Figs. 2 to 4).",
             "discriminating": true,
             "state": "fails",
-            "note": "Under the primary caption reading 0 of 5 (Fig. 2), 0 of 5 (Fig. 3) and 0 of 15 (Fig. 4) networks stay alive; under the afferent-count reading 1 of 5 stays alive at N = 20 and at N = 100; the criteria are an unsigned draft.",
+            "note": "Under the primary caption reading 0 of 5 (Fig. 2), 0 of 5 (Fig. 3) and 0 of 15 (Fig. 4) networks stay alive; under the afferent-count reading 1 of 5 stays alive at N = 20 and at N = 100; the criteria are an unsigned draft. The thalamic controls are vacuous under the primary reading, since the scored networks are dead too (RESULT_FIGS1_4.md).",
             "criteria": null,
             "record": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md"
@@ -5536,6 +5622,26 @@
           {
             "kind": "scale",
             "text": "Up and Down states, the thalamocortical and two-layer networks, and the rebound-burst effect are not run."
+          },
+          {
+            "kind": "parameter",
+            "text": "Every surviving state depends on spike detection at -50 mV taken from the authors' demo script: with the core default (threshold plus 5 Delta) seeds 1 to 3 all die within about 2 s (CALIBRATION.md, sensitivity table). This is the most important condition."
+          },
+          {
+            "kind": "protocol",
+            "text": "Survival is about half: 7 of 14 distinct seeds (0 to 13) are alive at 10 s (CALIBRATION.md steps 6 and 7, RESULT_P3.md) and seed 7 is collapsing in its last second, so it is not a stable property at N = 2000."
+          },
+          {
+            "kind": "protocol",
+            "text": "The adaptation contrast shows direction only: with strong adaptation the network goes silent about 0.1 s after the kick (last spike at 0.096 to 0.156 s on 4 of 4 seeds, CV 0.35 to 0.74, below the irregular bound of 1; independent check, from the rasters), so it does not reproduce the transient irregular state of up to a few seconds that the paper describes. It shows that strong adaptation prevents the state, not that it makes it transient."
+          },
+          {
+            "kind": "scoring",
+            "text": "CV and correlation are computed over the whole raster, silent tail included; an independent check's rescoring over the active period moves the correlation on the dead seeds 9, 12 and 13 from 0.08 to 0.14 down to 0.006 to 0.016 and leaves the signed fail unchanged. That rescoring is post hoc, and conditioning on the active period makes the correlation test easier, so it must be preregistered with survival time as its own estimand."
+          },
+          {
+            "kind": "numerics",
+            "text": "Explicit Euler at 0.1 ms; no Fig. 6 run varies the step, which matters because survival is marginal (inferred suspicion, not a found bug)."
           }
         ]
       }
@@ -5954,6 +6060,34 @@
           {
             "kind": "protocol",
             "text": "Only the four Fig. 8 points were run; the boundaries of Figs. 1 to 3 and the second model (separate E and I cells) were not."
+          },
+          {
+            "kind": "scoring",
+            "text": "C against D rests on a narrow margin: the spectral-excess floor of 5 separates C (2.4 to 4.0) from D (5.1 to 7.9) only for a floor in (4.00, 5.19] on seeds 101 to 104, and by kappa the order is reversed (C 0.20, D 0.08 to 0.11), so the two rest on the spectral peak and the rates. The four regimes are firmer for A and B than for C against D."
+          },
+          {
+            "kind": "scoring",
+            "text": "The irregularity floor CV > 0.1 can hardly fail for a noise-driven point (observed 0.40 to 0.83): it only excludes the regular firing of A, so 'irregular cells' at C is weak support."
+          },
+          {
+            "kind": "scoring",
+            "text": "The slow-state band is 0.32 and the D rhythm moves between 20.5 and 28.75 Hz with the burn-in and frequency grid (the spectrum has no sharp peak), so the 22 Hz match is weak evidence."
+          },
+          {
+            "kind": "protocol",
+            "text": "All cells start at V0 = 0 and a random start was never run (the lane does not expose it), so the full synchrony at A (kappa 1.000) may be partly inherited from the identical start: A shows that synchrony persists, not that it arises."
+          },
+          {
+            "kind": "protocol",
+            "text": "The fresh-seed protocol (seeds 101 to 104) is a draft, not owner-signed: it passes on the four-seed mean, and one seed alone misses E3 (seed 103, e 0.01003 against 0.01)."
+          },
+          {
+            "kind": "numerics",
+            "text": "The CV at B depends on the step: 0.78 to 0.83 at 0.1 ms and 0.93 to 0.97 at 0.05 ms (seeds 4 and 5). At 0.05 ms the asynchronous criterion Q3 is lost on one of three seeds (seed 4 reads oscillatory, excess 5.46), so 0.1 ms is needed for the fast rhythm but is not a step at which every criterion is stable."
+          },
+          {
+            "kind": "engine",
+            "text": "The CV at C (0.40 to 0.41) is far below the mean-field value (0.675 from an independent check's own integral, which reproduces the paper's 38 Hz); a halved step leaves it at 0.409 (seed 101, 0.05 ms). The cause is unknown and an independent simulator is the next check."
           }
         ]
       }
@@ -6352,7 +6486,7 @@
           {
             "id": "6D",
             "status": "not run",
-            "note": "synchrony reported, never scored (P3 v2 secondary): L5E lowest Fano, L6E highest"
+            "note": "synchrony reported, never scored (P3 v2 secondary): a per-cell Fano factor, not the summed count the preregistration asks for, so the order (L5E lowest, L6E highest) does not measure synchrony"
           },
           {
             "id": "7A",
@@ -6478,7 +6612,7 @@
             "text": "Synchrony is highest in L5e and lowest in L6.",
             "discriminating": true,
             "state": "not tested",
-            "note": "The reported row used a per-cell Fano factor where the preregistration asks for the Fano factor of the summed count, so it does not measure synchrony.",
+            "note": "The reported row used a per-cell Fano factor where the preregistration asks for the Fano factor of the summed count, so it does not measure synchrony. The reading that L2/3e is the most synchronous, so the small network is too synchronous, is invalid: the variance-to-mean ratio of a summed count grows with the number of cells (L5e has fewer cells at scale 0.1), and per cell L5e is still highest. The valid evidence is that correlations fall with scale in the recorded pilots (L2/3E 0.112, 0.036, 0.013; pilots/SCALE_PILOT_RESULT.md).",
             "criteria": null,
             "record": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/potjans2014/RESULT_P3.md"
@@ -6492,6 +6626,16 @@
             "criteria": null,
             "record": "artifacts/etudes/papers/potjans2014/SOURCE_P1.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/potjans2014/SOURCE_P1.md"
+          },
+          {
+            "id": "specific-map",
+            "text": "The cell-type specific map, rather than any balanced map, gives the layer rates.",
+            "discriminating": true,
+            "state": "not tested",
+            "note": "The only control removes the L5i-to-L5e connection (L5e 318.1 Hz, one seed at scale 0.1), which shows that the L5e criterion can fail and nothing more; no run replaces the map by another balanced map.",
+            "criteria": null,
+            "record": "artifacts/etudes/papers/potjans2014/CALIBRATION.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/potjans2014/CALIBRATION.md"
           }
         ],
         "conditions": [
@@ -6510,6 +6654,18 @@
           {
             "kind": "numerics",
             "text": "float32; step 0.1 ms."
+          },
+          {
+            "kind": "scoring",
+            "text": "L2/3e is the real quantitative miss: 1.51 against 0.86 Hz at scale 0.1 (e 0.75), and it is still outside at scale 0.3. The layer order of rates is loose in layer 6: L6e is lowest of the excitatory rates, but L6i overlaps the other inhibitory rates (independent check)."
+          },
+          {
+            "kind": "scoring",
+            "text": "The CV miss is a window effect: an independent check's rescoring gives L6E about 0.66, 0.73 and 0.80 at 2.4, 4.75 and 9.5 s of window; for L6I, cells with 10 or more spikes still give 0.79 to 0.81, so a longer run may not clear 0.8 there."
+          },
+          {
+            "kind": "numerics",
+            "text": "The external drive has no 0.5 ms synaptic filter (each arrival deposits 0.1756 mV at once, PORT_SPEC.md row 12; the effect is estimated at 0.07 Hz at most, not verified), and delays are folded to positive values and truncated to one step (row 10; the effect is unknown)."
           }
         ]
       }
@@ -6734,7 +6890,7 @@
             "text": "Sweeps of A, B and v0 give the same family of regimes.",
             "discriminating": true,
             "state": "not tested",
-            "note": "This is stage S2 of the port plan and has not been run.",
+            "note": "This is stage S2 of the port plan and has not been run. The independent check reads the paper's Fig. 4 as a four-parameter map in which hypoactive noise, 2 to 3 Hz and 8 to 9 Hz quasi-periodic output, alpha, noisy alpha and hyperactive noise always appear in the same order, a sharper target than 'the same family of regimes' (SOURCE_P1.md calls Figs. 4 and 5 coupling sweeps, so the figure numbering is to be settled against the paper). The C sweep alone does not show the 'large variety' claim.",
             "criteria": null,
             "record": "artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md"
@@ -6754,7 +6910,7 @@
             "text": "Coupled columns give more realistic evoked potentials than a single column, partly by phase reordering of ongoing activity.",
             "discriminating": true,
             "state": "not tested",
-            "note": "No evoked-potential run exists.",
+            "note": "No evoked-potential run exists. The paper's wording is 'at least partially due to a phase reordering' and 'more realistic than a single model', so a single-column evoked potential is the control arm that this test needs.",
             "criteria": null,
             "record": "artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/jansenrit1995/PORT_SPEC.md"
@@ -7043,8 +7199,8 @@
             "id": "settle",
             "text": "With inhibitory plasticity on, a recurrent network that starts at high rates settles at a low, stationary rate; without plasticity it does not.",
             "discriminating": true,
-            "state": "holds",
-            "note": "The excitatory rate falls from 160.50 Hz to 4.126 Hz (ratio 38.9) and converges on 5 of 5 seeds; the pilot with plasticity off stays at 162.1 Hz.",
+            "state": "holds with a condition",
+            "note": "The excitatory rate falls from 160.50 Hz to 4.126 Hz (ratio 38.9) and converges on 5 of 5 seeds; the control with plasticity off stays at 162.1 Hz (one seed, seed 0; CALIBRATION.md, not RESULT_P3.md), so the drop is due to plasticity, not to time.",
             "criteria": null,
             "record": "artifacts/etudes/papers/vogels2011/RESULT_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/RESULT_P3.md"
@@ -7054,7 +7210,7 @@
             "text": "The settled state is asynchronous and irregular (Fig. 4B).",
             "discriminating": true,
             "state": "partly",
-            "note": "CV is 0.65 to 0.67 and kappa 0.022 to 0.024 (secondary, unscored); the classifier labels three seeds irregular and two oscillatory.",
+            "note": "CV is 0.65 to 0.67 and kappa 0.022 to 0.024 (secondary, unscored); the classifier labels three seeds irregular and two oscillatory. CV is below the paper's 'near 1' and is read over a 1 s window of about 6,000 to 6,250 of the 8,000 excitatory cells (independent check, from the saved rasters).",
             "criteria": null,
             "record": "artifacts/etudes/papers/vogels2011/RESULT_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/RESULT_P3.md"
@@ -7064,7 +7220,7 @@
             "text": "The settled rate lies in the 3 to 15 Hz range the paper reports for the asynchronous irregular state.",
             "discriminating": false,
             "state": "holds",
-            "note": "Seed means are 4.04 to 4.19 Hz, but the rule sets the rate near its target, so this follows from the parameters; the strict row against the paper's 3 Hz is off (error 0.375 against a 0.20 band).",
+            "note": "Seed means are 4.04 to 4.19 Hz, but the rule sets the rate near its target, so this follows from the parameters; the range was chosen after the result and is not preregistered, and the strict row against 3 Hz is off (error 0.375 against a 0.20 band).",
             "criteria": null,
             "record": "artifacts/etudes/papers/vogels2011/RESULT_P3.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/vogels2011/RESULT_P3.md"
@@ -7097,7 +7253,7 @@
           },
           {
             "kind": "scoring",
-            "text": "The strict verdict is off: the rate settles at 4.13 Hz against the paper's 3 Hz (error 0.375, band 0.20); only the 3 to 15 Hz range holds."
+            "text": "The strict verdict is off: the rate settles at 4.13 Hz against 3 Hz (error 0.375, band 0.20); only the 3 to 15 Hz range holds. The 3 Hz is the authors' demo target, not a rate the paper reports for Fig. 4, and the 3 to 15 Hz range must be preregistered before it counts."
           },
           {
             "kind": "protocol",
@@ -7106,6 +7262,14 @@
           {
             "kind": "numerics",
             "text": "float32 on GPU; the solver and version of the authors' code are not stated."
+          },
+          {
+            "kind": "protocol",
+            "text": "All cells start from rest with the same constant current, so the synchronous start is partly set by the identical start (inferred, not tested); the paper's own protocol begins from an already asynchronous network whose inhibitory-to-excitatory weights are set to zero (independent check). The eta 0 control is one seed."
+          },
+          {
+            "kind": "parameter",
+            "text": "The lane uses the authors' demo values (eta 1e-2, alpha 0.12); the printed sources disagree (the manuscript's Table 2, its Methods text and the demo give different weights, eta and alpha, and SOURCE_P1.md lists eta 0.001 and 1e-2), and which set made Fig. 4 is unknown. Table 2 also caps the plastic weight at 3 inhibitory unit weights where the lane caps at 100; the cap is not active here (final mean 1.84 nS)."
           }
         ]
       }
@@ -7400,6 +7564,10 @@
           {
             "kind": "scoring",
             "text": "The seed-level gate requires only a positive mean asymmetry, and the preregistration is unsigned."
+          },
+          {
+            "kind": "scoring",
+            "text": "Granger asymmetry: no uncoupled or shuffled control in the scored run."
           }
         ]
       }
@@ -7700,7 +7868,7 @@
             "text": "Hebbian-learned weights reconstruct the input better than shuffled or untrained weights.",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "Mean error is 0.02618 trained against 0.03599 shuffled and 0.03432 untrained on 5 of 5 seeds, at toy scale; the paper reports 0.00538 for its control.",
+            "note": "Mean error is 0.02618 trained against 0.03599 shuffled and 0.03432 untrained on 5 of 5 seeds, at toy scale; the paper reports 0.00538 for its control. Shuffled training is worse than no training, so it is a lenient control and the untrained network is the useful one. Absolute quality is poor: the independent check puts the error of predicting zero at about 0.058 (its own calculation from the generator, not a run), so the trained network leaves about 45 % of input power unexplained.",
             "criteria": null,
             "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
@@ -7710,7 +7878,7 @@
             "text": "Silencing PV, SST or VIP each disrupts inference in a different way (Fig. 6).",
             "discriminating": true,
             "state": "partly",
-            "note": "On seed 20 reconstruction error rises from 0.02267 (control) to 0.02337 (PV off), 0.02575 (SST off) and 0.03221 (VIP off), the paper's order; prediction error rises from 0.05 to 0.62 with PV off and falls to 0.0025 with VIP off, as reported, but SST off raises error only slightly where the paper reports no reconstruction, the oscillation classes are not scored, and every effect is far smaller than the paper's.",
+            "note": "On seed 20 reconstruction error rises from 0.02267 (control) to 0.02337 (PV off), 0.02575 (SST off) and 0.03221 (VIP off), the paper's order; prediction error rises from 0.05 to 0.62 with PV off and falls to 0.0025 with VIP off, as reported, but SST off raises error only slightly where the paper reports no reconstruction, the oscillation classes are not scored, and every effect is far smaller than the paper's. Only final values are scored: the PV-off rise in prediction error and the VIP-off shutdown agree, but the SST-off signature (persistent undamped oscillation) and all rhythm effects are untested, and the error order PV < SST < VIP was found after the run, not declared as a gate.",
             "criteria": null,
             "record": "artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json"
@@ -7720,7 +7888,7 @@
             "text": "Representation and error cells show a damped oscillation of about 6 Hz whose frequency depends on the time constant (Fig. 4).",
             "discriminating": true,
             "state": "not tested",
-            "note": "No spectrum or trace is scored.",
+            "note": "No spectrum or trace is scored. A sweep of the time constant cannot fail, since all units share one time constant and the dynamics depend on time over tau (frequency scales as 1/tau); the informative test is whether a damped oscillation exists at all, with its cycles and damping, over about 100 time constants of presentation.",
             "criteria": null,
             "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
@@ -7730,7 +7898,7 @@
             "text": "One microcircuit wiring can act as a positive or negative error unit depending only on its input pattern, and is silent when bottom-up equals top-down (Fig. 7).",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "135 of 512 connectivities are universal across all contrasts and up to 215 depend on the contrast; the paper's 173 lies in that range, which does not establish replication because the authors' stimulus magnitudes are unreported.",
+            "note": "135 of 512 connectivities are universal across all contrasts and up to 215 depend on the contrast. A search with the authors' code settings gives 78 (p6/score_p6.json), and the paper's 173 counts combinations of one wiring and two input patterns, where this tree finds 1,836 or 2,494 (CALIBRATION.md), about ten times more, so the mismatch is larger than the [135, 215] range implies. This is an existence result and does not establish replication, because the authors' stimulus magnitudes are unreported.",
             "criteria": null,
             "record": "artifacts/etudes/papers/lee2025/CALIBRATION.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/CALIBRATION.md"
@@ -7758,6 +7926,22 @@
           {
             "kind": "engine",
             "text": "The training loop is NumPy; jaxfne supplies the Hebbian weight update and the single-motif test."
+          },
+          {
+            "kind": "protocol",
+            "text": "The inference block runs 120 steps of 1 ms at a time constant of 10 ms, that is 12 time constants, against about 100 in the paper (independent check). The time constant is 10 ms against the paper's 20 ms, but with one shared time constant 120 ms at 10 ms equals 240 ms at 20 ms, so the time constant is not the cause of the missing rhythm; presentation length is the departure."
+          },
+          {
+            "kind": "protocol",
+            "text": "The unsigned draft named evaluation seeds 10 to 14 and the run used 20 to 24."
+          },
+          {
+            "kind": "scoring",
+            "text": "The public motif test drives only E and VIP, and E stays active at equal bottom-up and top-down input (active set [0, 1, 3] in all three contrasts), so it verifies a ReLU fixed point, not a prediction-error computation (independent check). The paper is inconsistent on whether stronger bottom-up input is negative or positive; the code follows its main usage."
+          },
+          {
+            "kind": "scoring",
+            "text": "p6/RESULT_P6.md does not match its receipt p6/score_p6.json (trained error 0.03058 against 0.03731; PV off +4.26e-7 against +0.00121): they come from different runs. The values quoted here come from p3_v2 and the receipt."
           }
         ]
       }
@@ -9799,7 +9983,7 @@
             "text": "A rare deviant drives prediction-error cells more than the standard does, and more strongly the rarer it is (Fig. 2).",
             "discriminating": false,
             "state": "holds",
-            "note": "The 10 % deviant gives 17.46 against 13.59 Hz (p = 1.15e-4, 5 seeds) and the mismatch signal falls from 0.653 to 0.404 as the deviant gets commoner, but the first configuration failed this panel and the plasticity scale was raised to pass it, so it is not an independent check.",
+            "note": "The 10 % deviant gives 17.46 against 13.59 Hz (p = 1.15e-4, 5 seeds) and the mismatch signal falls from 0.653 to 0.404 as the deviant gets commoner, but the first configuration failed this panel and the plasticity scale was raised to pass it, so it is not an independent check. It is also not discriminating: it compares a rested column B with a column A repeated every 200 ms, so adaptation alone can produce it, and the tree's zero-weight no-plasticity arm gives the non-repeated tone 2.11 Hz above the repeated one (p = 0.011, RESULT_P3.md D4), as large as the whole P6 oddball effect (1.91 Hz). Grading with rarity is also expected from adaptation (inferred).",
             "criteria": null,
             "record": "artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md"
@@ -9809,7 +9993,7 @@
             "text": "After learning AB pairs, omitting B evokes a predictive response that an A-only history does not (Fig. 7).",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "The B-predicting population responds more after omission over 5 seeds (rate d = 3.20, p = 0.0020), but on fresh seeds the strict all-seeds check fails (1.15 against 0.77 Hz; the 3-seed mean passes, one seed misses on a 4-trial subset) and the configuration was calibrated on this panel, not prospective.",
+            "note": "The B-predicting population responds more after omission over 5 seeds (rate d = 3.20, p = 0.0020), but on fresh seeds the strict all-seeds check fails (1.15 against 0.77 Hz; the 3-seed mean passes, one seed misses on a 4-trial subset) and the configuration was calibrated on this panel, not prospective. The response is the predictive component (population P_B), not an error response: the paper calls it not a prediction error per se, and the error population D_B stays near silent (0.35 Hz) (independent check).",
             "criteria": null,
             "record": "artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md"
@@ -9829,7 +10013,7 @@
             "text": "A repeat that violates a learned pair evokes more than the expected pair, which habituation alone does not give (Fig. 9, AA above AB).",
             "discriminating": true,
             "state": "fails",
-            "note": "On fresh seeds AA is 0.98 Hz below AB; the calibrated configuration gives AA above AB by 2.24 Hz (p = 0.0389) but its readout scale was doubled to resolve this very panel.",
+            "note": "On fresh seeds AA is 0.98 Hz below AB; the calibrated configuration gives AA above AB by 2.24 Hz (p = 0.0389) but its readout scale was doubled to resolve this very panel. On the NMDA readout, the paper's MMN signal, AA against AB is not significant (0.229, p = 0.080) and BA exceeds BB (0.377, p = 0.040) where the paper predicts equality (independent check); RESULT_P3.md calls Fig. 9 a pass on the D-rate comparison alone (BA against BB, p = 0.283).",
             "criteria": null,
             "record": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/RESULT_P6.md"
@@ -9839,7 +10023,7 @@
             "text": "Blocking NMDA during learning abolishes the omission response, while blocking it at expression leaves the learned AMPA prediction.",
             "discriminating": false,
             "state": "holds",
-            "note": "The record gives 98.7 % for the expression block and -71.6 % for the learning block, but the equations nearly guarantee this, so it checks the implementation rather than the lesson.",
+            "note": "The record gives 98.7 % for the expression block and -71.6 % for the learning block, but the equations nearly guarantee this, so it checks the implementation rather than the lesson: the 89.7 % reduction is near tautological because the NMDA scale multiplies the recorded NMDA current itself, and the learned weight is exactly 0 on 5 of 5 seeds under the learning block (independent check). A better statement is that after the learning block the response returns to the A-only level (0.65 against 0.62 Hz).",
             "criteria": null,
             "record": "artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/wacongne2012/run/CALIBRATION.md"
@@ -9865,6 +10049,26 @@
           {
             "kind": "numerics",
             "text": "Time step 0.5 ms; the literal printed parameters fail the first gate (NMDA readout 0.116 against 1.5)."
+          },
+          {
+            "kind": "protocol",
+            "text": "The Fig. 9 canonical run (+2.24 Hz) used 1500 AB pre-training pairs and then plasticity off in the test; the result holds only under that protocol."
+          },
+          {
+            "kind": "parameter",
+            "text": "The fresh-seed scored run (P6) used the library default configuration, not the canonical one (chain weight 4.5, readout scale 2), as its preregistration declared; it is a scope mismatch, not a coding bug."
+          },
+          {
+            "kind": "protocol",
+            "text": "Standards are taken from the earliest trials and deviants from the whole run (wacongne2012_api.py), which probably shrinks the effect (inferred); the P6 oddball sequence is an independent random draw per tone and so permits consecutive deviants, which the older suite excludes (_generate_oddball_sequence)."
+          },
+          {
+            "kind": "numerics",
+            "text": "The second half-step of the Izhikevich update reuses a synaptic current computed at the old voltage (independent check); the effect size was not measured."
+          },
+          {
+            "kind": "scoring",
+            "text": "The P6 gates are looser than their preregistration: P6-API-FS was declared as an exact spike match at 0.5 ms, while the code runs 0.1 ms and accepts a difference of 1 (27 against 26 spikes), which fails the preregistration as written; the D(B) half of the omission gate compares no tone (0.46 Hz) with a tone (9.56 Hz) and can hardly fail, and its text says AB below A-only where the code compares with AB present."
           }
         ]
       }

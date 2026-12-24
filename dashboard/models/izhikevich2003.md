@@ -43,7 +43,7 @@ count as partial.
 ## Reproduce
 
 ```
-python artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py scored --seeds 2 3 4 5 6 --t-s 10.2 --signed
+python artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py scored --seeds 2 3 4 5 6 --t-s 10.2 --signed --out <folder>
 ```
 
 The signed command and its receipt are described in `RESULT_P6.md`.
