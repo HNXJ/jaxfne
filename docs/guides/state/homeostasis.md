@@ -1,14 +1,14 @@
 # Homeostasis
 
 jaxfne includes a **homeostatic excitability controller**: a minimal computational
-control that holds each neuron's firing rate near a set-point by adapting an
+control that moves each neuron's firing rate toward a set-point by adapting an
 intrinsic excitability bias. One extra parameter per emitter; switching
 it on does three things at once:
 
 - **Counters hyperactivity**: pulls runaway/saturated units back down.
 - **Counters hypoactivity**: nudges silent units into working range. This applies where the rate trace can fall
   below its target: the Jaxley emitter below, or a built-in run resumed from such a state. In a fresh built-in run
-  with default settings the bias is zero or negative, so the controller acts as a damper.
+  with default settings the bias is zero or negative, so the controller acts as a damper of firing above the target.
 - **Models short-term adaptation**: the slow rate trace yields spike-frequency
   adaptation.
 
@@ -26,7 +26,7 @@ adds to the input current:
 r ← clip(r_star + decay · (r − r_star) + alpha · spike, 0, r_max)   # built-in kernel, starts at r_star
 r ← decay · r + (1 − decay) · window_rate                           # Jaxley emitter
 g  = clip(k_gain · (r_star − r), g_min, g_max)   # over-active → g < 0, under-active → g > 0
-I  ← I + g                                        # excitability bias into the input current
+I  ← I + g                                        # built-in; Jaxley adds a scaled g and clips the current
 ```
 
 `k_gain` is the single dial. **`k_gain = 0` disables the controller; a clean
@@ -63,7 +63,7 @@ diag = model.last_homeostasis_diagnostics()   # {"g_bias": ..., "r_trace": ...}
 
 | Key | Meaning |
 |-----|---------|
-| `r_star` | Target activity set-point the controller restores toward |
+| `r_star` | Target of the activity trace; firing above it is damped, and the trace rests at it in a silent cell |
 | `k_gain` | Restoring gain (`0` = disabled / null; default `1.0`) |
 | `tau_r_ms` | Time constant of the slow rate trace |
 | `alpha` | Jump of the rate trace at each spike (default `1.0`) |
@@ -73,7 +73,7 @@ diag = model.last_homeostasis_diagnostics()   # {"g_bias": ..., "r_trace": ...}
 | `tau_x_ms` | Time constant of the presynaptic trace `x_pre` (default `100`) |
 | `w_min`, `w_max` | Weight bounds when `eta` is on (default `-10`, `10`). A weight stops at zero and keeps its sign: excitatory weights use the part of `[w_min, w_max]` above zero, inhibitory weights the part below. `w_min > 0` therefore sets all inhibitory weights to 0, and `w_max < 0` all excitatory ones |
 
-With `eta > 0`, `alpha >= 0` and `r_star <= r_max`, the rule itself lowers weights in a fresh run. The rate trace starts at `r_star`, each spike raises it, and it decays back to `r_star`, so `r_star - r_post` is zero or negative: excitatory weights shrink toward zero and inhibitory weights grow stronger. The rule raises weights while the trace is below `r_star`: a run resumed from such a state, `r_star > r_max`, or `alpha < 0`. A weight that starts outside its bounds moves to the nearest bound at the first step.
+With `eta > 0`, `alpha >= 0` and `r_star <= r_max`, the rule itself lowers weights in a fresh run. The rate trace starts at `r_star`, each spike raises it, and it decays back to `r_star`, so `r_star - r_post` is zero or negative: excitatory weights shrink toward zero and inhibitory weights grow stronger. The rule raises weights while the trace is below `r_star`: a run resumed from such a state, `r_star > r_max`, or `alpha < 0`. Each step clips the weights to their bounds, so a weight that starts outside moves inside at the first step.
 
 `model.last_homeostasis_diagnostics()` returns per-neuron `g_bias` and
 `r_trace` from the latest `enable_homeostasis=True` run (or `None` if the
@@ -123,8 +123,7 @@ controller thus also keeps the numerics finite.
 ## Using it as evidence
 
 Because `k_gain = 0` is a true null, comparisons stay clean: run with `k_gain = 0` and `k_gain > 0`, hold everything else fixed,
-and attribute the difference (rate spread collapsing toward the set-point, silent
-units recovering) to the controller. Report the null alongside the result.
+and attribute the difference (damped hyperactive units; with the Jaxley emitter also silent units recovering) to the controller. Report the null alongside the result.
 
 ## Interactive atlas (dark)
 

@@ -21,6 +21,12 @@ from jaxfne.emitters import (
 )
 
 
+def _assert_same_run(actual, expected):
+    """Bitwise on the CPU. A GPU sums scattered inputs in varying order, so identical calls differ by rounding."""
+    atol = 0 if jax.default_backend() == "cpu" else 1e-3
+    np.testing.assert_allclose(np.asarray(actual), np.asarray(expected), rtol=0, atol=atol)
+
+
 def _toy_network(weights, receptor_index, *, drive=25.0):
     n = 4
     params = IzhikevichParams(
@@ -219,12 +225,9 @@ def test_init_state_resume_exact_with_eta_nonzero():
         noise_schedule=noise[100:], init_state=d1,
         eta=0.5, r_star=0.05, record_weight_trace=True,
     )
-    np.testing.assert_array_equal(np.asarray(v_full), np.concatenate([v1, v2], axis=0))
+    _assert_same_run(v_full, np.concatenate([v1, v2], axis=0))
     np.testing.assert_array_equal(np.asarray(s_full), np.concatenate([s1, s2], axis=0))
-    np.testing.assert_array_equal(
-        np.asarray(d_full["w_trace"]),
-        np.concatenate([d1["w_trace"], d2["w_trace"]], axis=0),
-    )
+    _assert_same_run(d_full["w_trace"], np.concatenate([d1["w_trace"], d2["w_trace"]], axis=0))
 
 
 def test_eta_zero_ignores_weight_bounds_and_runs_unchanged():
@@ -236,5 +239,6 @@ def test_eta_zero_ignores_weight_bounds_and_runs_unchanged():
     bounded = hk(params, edges, 200, 0.5, jax.random.PRNGKey(0), eta=0.0, w_min=2.0, w_max=1.0)
     assert "w_trace" not in bounded[3]
     assert np.asarray(default[1]).sum() > 0
-    for x, y in zip(default[:3], bounded[:3]):
-        np.testing.assert_array_equal(np.asarray(x), np.asarray(y))
+    np.testing.assert_array_equal(np.asarray(default[1]), np.asarray(bounded[1]))
+    _assert_same_run(bounded[0], default[0])
+    _assert_same_run(bounded[2], default[2])
