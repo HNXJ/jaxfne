@@ -147,3 +147,20 @@ Exploratory, not pre-registered:
 ### Limits
 
 Three development seeds per genome and depth. Six candidates and one fallback of one grammar were tried; the null does not exclude others. The limit d' ≥ 1.0 was set on G274, whose noise is spontaneous, not on a quiet network with echoes of cues.
+
+## Test of H2: three in-group levels that learn (2026-12-24, commit `d237bb9a`)
+
+**H2 is supported on development seeds by the rule of SPEC.md section 16.** With "first learned level = d - 4" and full weight, all six networks pass the strict score and the contest score. G274 passes the strict score in 0 of 3 at each of these depths.
+
+| d | cells | strict | B (Hz) | D (Hz) | D/B (limit 0.333) | d' (limit 1.0) | sd (Hz) |
+|---|---|---|---|---|---|---|---|
+| 10 | 82,944 | 3 of 3 | 4.0, 3.7, 3.5 | 1.2, 1.0, 0.8 | 0.299, 0.282, 0.238 | 1.96, 1.54, 1.97 | 0.28, 0.25, 0.25 |
+| 12 | 331,776 | 3 of 3 | 3.6, 3.5, 3.1 | 1.2, 1.0, 0.7 | 0.330, 0.299, 0.225 | 1.85, 1.44, 1.94 | 0.24, 0.25, 0.24 |
+
+At d 4 the same rule gives G274 itself, which passes in 3 of 3 on two cue schedules.
+
+**How safe the passes are** (bootstrap over the 20 answers of each kind, exploratory). The error of D/B for one network is 0.04 to 0.06, and the group that was never paired answers with 0.23 to 0.33 of B. New cues would let a network of d 10 or 12 pass with a probability of 0.53 to 0.95, 0.78 on average. Seed 1 at d 12 (D/B 0.330) is a coin toss. The recall itself is not in doubt: the lower bound of the gain is 1.7 to 2.2 Hz in all six.
+
+**Consequence for a confirmation.** If the true pass rates are like these, the rule of SPEC.md section 7 (30 networks, at most two failures, none at d 14) would be met with a probability of about 0.03 with 20 cues and 0.25 with 80. It has to be redesigned before held-out seeds are used.
+
+**What this does not show.** The genome is not one genome for all sizes yet: the present grammar counts levels from the bottom, so each depth needs its own number. The circuit is not nested either, because the lower levels carry no learned synapse and a new level changes which synapses learn. d 14 was not run. Seeds 1 to 3 also shaped the hypothesis.
