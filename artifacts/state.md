@@ -9,6 +9,12 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/ref/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
+  - **`PR #147` (`main@b065907a`):** cherry-picked `c34a8855` (initials-only `HN` manuscript PDFs) onto `v0.5.18` `main` (`5/5` `CI (Release)` checks passed; zero unreleased `0.5.19` commits pulled).
+  - **`task-0520-homeostatic-sign` (`dev@6c4038b1`):** sign-preserving bounds in `simulate_edge_recurrent_izhikevich_homeostatic` (`2,520 -> 0` positive flips; `eta == 0` untouched; `33 passed`; audit `ACCEPT`).
+  - **`O-0518-FIELD` (`dev@6c17011b`):** added `disc_averaged_potential_v`, `disc_averaged_potential_matrix`, `density_conservation_scale`, and `finite_coherence_ephaptic_calibration` in `jaxfne/fields/ephaptic.py` + API docs (`518` tests passing across batch + regression suite; audit `ACCEPT` after `d2222545`).
+  - **`O-0518-REPS` (`dev@c4f130d2`):** closed stale row after confirming all 3 receipts (`check_replications.py --check` `findings=27 known=27 unlisted=0 stale=0`; `17 passed`; `task-0519-replication-gaps` preserved).
+
 - **0.5.19, on `dev` at `2ddfc372` (`2026-12-23`, not released; HN tasked the lanes, `posture: maintenance_only` preserved):**
   - **Fractal kernel (`jaxfne/experimental_hpc/fractal_jdna.py`, `artifacts/etudes/jdna/fractal/`):** held out on seeds not used before, criteria 2 to 6 and 8 of `SPEC.md` are met; 1.07e9 synapses (5.26e8 plastic, one byte each) peak at 1.43 GB under a 7.87 GB limit without a lost spike. Not a public export.
   - **Modes of a self-similar E-I circuit (`EI_MODES.md`, `timescales/`):** closed forms per tree level, with an estimator validated on simulated trees. The limits P1 hold for slow networks only.
