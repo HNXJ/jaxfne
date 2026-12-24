@@ -190,10 +190,12 @@
 
   /* ---- Jansen-Rit column: RK4 with a constant drive p, from rest ------------------------------ */
   function jansenRit(root) {
-    var DT = 0.001, N = 2560, NFFT = 2048, t = new Float64Array(N), i;
-    for (i = 0; i < N; i++) t[i] = (i + 1) * DT;
+    var DT = 0.001, N = 20000, NFFT = 8192, SHOW = 2000, i;
+    var t = new Float64Array(SHOW);
+    for (i = 0; i < SHOW; i++) t[i] = (N - SHOW + i + 1) * DT;
     var f = frame(root, NS_NOTE + " The other constants are a = 100/s, b = 50/s, e0 = 2.5/s, v0 = 6 mV, r = 0.56/mV, " +
-      "and C1..C4 = C, 0.8 C, 0.25 C, 0.25 C. The run starts from rest with a constant input p.");
+      "and C1..C4 = C, 0.8 C, 0.25 C, 0.25 C. The run starts from rest with a constant input p and lasts 20 s; " +
+      "the plots and the readout use only the last 8.2 s, after the start-up transient has gone.");
     var go = scheduler(draw), box = f.controls;
     var S = {
       C: slider(box, { label: "C", unit: "connectivity", min: 50, max: 300, step: 1, value: 135 }, go),
@@ -206,19 +208,22 @@
     function draw() {
       var P = M.jrParams({ C: S.C.get(), A: S.A.get(), B: S.B.get() });
       var r = M.jrSimulate(P, DT, N, S.p.get());
-      var sp = M.ampSpectrum(r.eeg, DT, NFFT), fs = [], am = [], k, best = -1, top = 0;
+      var tail = r.eeg.subarray(N - NFFT), rh = M.rhythm(tail, DT), shown = r.eeg.subarray(N - SHOW);
+      var sp = M.ampSpectrum(r.eeg, DT, NFFT), fs = [], am = [], k, top = 0, near = -1;
       for (k = 0; k < sp.f.length && sp.f[k] <= 50; k++) {
         fs.push(sp.f[k]); am.push(sp.amp[k]);
-        if (sp.f[k] >= 2 && sp.amp[k] > top) { top = sp.amp[k]; best = k; }
+        if (sp.amp[k] > top) top = sp.amp[k];
+        if (rh.freq > 0 && (near < 0 || Math.abs(sp.f[k] - rh.freq) < Math.abs(sp.f[near] - rh.freq))) near = k;
       }
-      var lo = Math.min.apply(null, r.eeg), hi = Math.max.apply(null, r.eeg);
-      plot(svgT, { title: "Model EEG, y1 minus y2, against time", xlabel: "time (s)", ylabel: "y1 - y2 (mV)",
-        x: [0, N * DT], y: span(lo, hi, 0.5), series: [{ x: t, y: r.eeg, cls: "s1" }] });
-      plot(svgS, { title: "Amplitude spectrum of the last two seconds", xlabel: "frequency (Hz)", ylabel: "amplitude (mV)",
+      var live = rh.swing > 0.05, lo = Math.min.apply(null, shown), hi = Math.max.apply(null, shown);
+      plot(svgT, { title: "Model EEG, y1 minus y2, against time", xlabel: "time into the run (s)", ylabel: "y1 - y2 (mV)",
+        x: [(N - SHOW) * DT, N * DT], y: span(lo, hi, 0.5), series: [{ x: t, y: shown, cls: "s1" }] });
+      plot(svgS, { title: "Amplitude spectrum of the last 8.2 seconds", xlabel: "frequency (Hz)", ylabel: "amplitude (mV)",
         x: [0, 50], y: [0, Math.max(top * 1.1, 0.1)], series: [{ x: fs, y: am, cls: "s1" }],
-        marks: best >= 0 && top > 0.01 ? [{ x: fs[best], y: top, cls: "mk s2" }] : [] });
-      f.read.textContent = top > 0.01 ? "Spectral peak " + fs[best].toFixed(1) + " Hz, amplitude " + top.toFixed(2) + " mV."
-        : "No rhythm: the column settles to a steady level.";
+        marks: live && near >= 0 ? [{ x: fs[near], y: am[near], cls: "mk s2" }] : [] });
+      f.read.textContent = !live ? "No rhythm: the column settles to a steady level."
+        : "Rhythm at " + rh.freq.toFixed(1) + " Hz, peak-to-peak swing " + rh.swing.toFixed(1) + " mV" +
+          (rh.trend < 0.8 ? "; it is still dying out." : ".");
     }
     draw();
   }
@@ -233,7 +238,8 @@
   function dipole(root) {
     var RAD = 0.09, SIGMA = 0.33, N = 192, TMAX = 98.6, MOM = 1e-9, SEP = 0.012;
     var f = frame(root, NS_NOTE + " One homogeneous sphere of radius 90 mm and 0.33 S/m, 64 electrodes, average reference, " +
-      "a moment of 1 nA m per dipole. Tilt 0 is radial and 90 is tangential. The second dipole has the opposite sign, 24 mm away.");
+      "a moment of 1 nA m per dipole. Tilt 0 is along the local radius and 90 is tangential to the sphere. One dipole sits on the " +
+      "axis below the top of the head. With the second dipole on, the pair sits 24 mm apart on the same depth shell, centred on the axis, with opposite signs.");
     var go = scheduler(draw), box = f.controls;
     var S = {
       depth: slider(box, { label: "Depth below the scalp", unit: "mm", min: 10, max: 60, step: 1, value: 20 }, go),
@@ -262,10 +268,8 @@
     }
 
     function draw() {
-      var tilt = S.tilt.get() * Math.PI / 180, z0 = RAD - S.depth.get() / 1000, two = chk.checked;
-      var q = [MOM * Math.sin(tilt), 0, MOM * Math.cos(tilt)];
-      var pos = [[-SEP, 0, z0]], ori = [q];
-      if (two) { pos.push([SEP, 0, z0]); ori.push([-q[0], -q[1], -q[2]]); }
+      var two = chk.checked, g = M.dipoleSetup(RAD, S.depth.get() / 1000, S.tilt.get(), two, 2 * SEP, MOM);
+      var pos = g.pos, ori = g.ori;
       var mean = 0, k;
       var vp = M.eegSphere(pts, pos, ori, SIGMA, false), ve0 = M.eegSphere(elec, pos, ori, SIGMA, false);
       for (k = 0; k < ve0.length; k++) mean += ve0[k] / ve0.length;

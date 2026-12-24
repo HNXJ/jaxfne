@@ -140,6 +140,26 @@
     return { f: f, amp: amp };
   }
 
+  /* Swing, trend and frequency of x (samples dt seconds apart): swing is max - min; trend is the swing
+     of the second half over that of the first (below 1 while the oscillation dies out); freq counts
+     upward crossings of the mid level through a band of 10% of the swing (0 with under three). */
+  function rhythm(x, dt) {
+    var n = x.length, lo = Infinity, hi = -Infinity, i, a, b;
+    function half(from, to) {
+      var l = Infinity, h = -Infinity;
+      for (var k = from; k < to; k++) { if (x[k] < l) l = x[k]; if (x[k] > h) h = x[k]; }
+      return h - l;
+    }
+    for (i = 0; i < n; i++) { if (x[i] < lo) lo = x[i]; if (x[i] > hi) hi = x[i]; }
+    var mid = (lo + hi) / 2, band = 0.1 * (hi - lo), up = x[0] > mid, first = -1, last = -1, count = 0;
+    for (i = 1; i < n; i++) {
+      if (!up && x[i] > mid + band) { up = true; count++; if (first < 0) first = i; last = i; }
+      else if (up && x[i] < mid - band) up = false;
+    }
+    a = half(0, n >> 1); b = half(n >> 1, n);
+    return { swing: hi - lo, trend: b / Math.max(a, 1e-12), freq: count > 2 ? (count - 1) / ((last - first) * dt) : 0 };
+  }
+
   /* n points on a Fibonacci cap of the given radius, up to maxPolarDeg from the +z axis. */
   function fibonacciCap(n, radius, maxPolarDeg) {
     var out = [], cosMax = Math.cos(maxPolarDeg * Math.PI / 180);
@@ -177,10 +197,26 @@
     return V;
   }
 
+  /* Dipoles of the dipole widget in a sphere of radius rad: one dipole on the z axis at the given depth
+     below the surface, or (two) a pair on the sphere of radius rad - depth at polar angles -+delta, a
+     chord sep apart. The moment is mom times (cos tilt) the local radial plus (sin tilt) the local
+     tangential unit vector, with its sign flipped for the second dipole. Lengths in m. */
+  function dipoleSetup(rad, depth, tiltDeg, two, sep, mom) {
+    var r0 = rad - depth, tilt = tiltDeg * Math.PI / 180, ang = two ? [-Math.asin(sep / 2 / r0), Math.asin(sep / 2 / r0)] : [0];
+    var pos = [], ori = [];
+    ang.forEach(function (th, n) {
+      var sgn = n ? -1 : 1, er = [Math.sin(th), 0, Math.cos(th)], et = [Math.cos(th), 0, -Math.sin(th)];
+      pos.push([r0 * er[0], 0, r0 * er[2]]);
+      ori.push([0, 1, 2].map(function (k) { return sgn * mom * (Math.cos(tilt) * er[k] + Math.sin(tilt) * et[k]); }));
+    });
+    return { pos: pos, ori: ori };
+  }
+
   var models = {
+    dipoleSetup: dipoleSetup,
     izhPresets: IZH_PRESETS, izhTrace: izhTrace, izhRate: izhRate,
     jrParams: jrParams, jrRhs: jrRhs, jrSimulate: jrSimulate, ampSpectrum: ampSpectrum,
-    fibonacciCap: fibonacciCap, eegSphere: eegSphere
+    rhythm: rhythm, fibonacciCap: fibonacciCap, eegSphere: eegSphere
   };
   root.JaxfneLive = root.JaxfneLive || {};
   root.JaxfneLive.models = models;

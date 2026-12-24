@@ -65,7 +65,8 @@ The drug raises the inhibition by a third, from 10 to 13.3, so the rate falls fr
 
 The `jansen_rit` family (see [Choose a neuron model](neuron_models.md)) is one cortical column of
 three populations. Move the connectivity C, the synaptic gains A and B and the input p, and watch
-the rhythm.
+the rhythm. The page runs 20 s from rest and reads the last 8 s, so a slow start-up transient does not
+count as a rhythm; where the column settles to a steady level it says so.
 
 <div data-live="jansen_rit">This widget needs JavaScript. It solves the column equations in the browser and gives no replication evidence.</div>
 

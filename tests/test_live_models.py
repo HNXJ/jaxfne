@@ -55,7 +55,13 @@ MUTATIONS = {
     "izh_coefficient": ("izh", "0.04 * v * v", "0.0401 * v * v"),
     "jr_coefficient": ("jr", "A * a * (p + C2 * se)", "A * a * (p + C1 * se)"),
     "eeg_coefficient": ("eeg", "2 * dv[k] / d3", "2.1 * dv[k] / d3"),
+    "geom_tilt_from_axis": ("geom", "Math.cos(tilt) * er[k] + Math.sin(tilt) * et[k]",
+                            "Math.cos(tilt) * (k === 2 ? 1 : 0) + Math.sin(tilt) * (k === 0 ? 1 : 0)"),
+    "rhythm_extra_cycle": ("rhythm", "(count - 1) / ((last - first) * dt)", "count / ((last - first) * dt)"),
 }
+
+FAMILIES = ["izh", "jr", "eeg", "cap", "geom", "rhythm"]
+WELL_CONDITIONED_MV = 1e-10  # rounding floor under which the whole 200 ms trace is held to V_TOL_MV
 
 STATS: dict[str, float] = {}
 
@@ -132,11 +138,27 @@ def _izh_reference():
         for j, row in enumerate(rows):
             case = {"a": float(row[0]), "b": float(row[1]), "c": float(row[2]), "d": float(row[3]),
                     "I": float(row[4]), "dt": dt, "steps": steps}
+            spikes = np.flatnonzero(spk[:, j] > 0.5)
             cases.append({
-                "input": case, "v": volt[:, j], "spikes": np.flatnonzero(spk[:, j] > 0.5), "name": row[5],
-                "floor": _rounding_floor_mv(case),
+                "input": case, "v": volt[:, j], "spikes": spikes, "name": row[5],
+                "floor": _rounding_floor_mv(case), "onestep": _state_before_each_step(case, volt[:, j], spikes),
             })
     return cases
+
+
+def _state_before_each_step(case, v, spikes):
+    """The input of the one-step check: (v, u) before every step along jaxfne's own v trace, with u
+    rebuilt from that trace by the model's update (u does not enter the stored output)."""
+    spike_at = set(int(s) for s in spikes)
+    vp, up = -65.0, case["b"] * -65.0
+    vprev, uprev = [], []
+    for i in range(case["steps"]):
+        vprev.append(vp)
+        uprev.append(up)
+        un = up + case["dt"] * case["a"] * (case["b"] * vp - up)
+        up = un + case["d"] if i in spike_at else un
+        vp = float(v[i])
+    return {**case, "vprev": vprev, "uprev": uprev}
 
 
 def _rounding_floor_mv(case, seeds=4):
@@ -146,7 +168,8 @@ def _rounding_floor_mv(case, seeds=4):
     dt = 0.1) two correct float64 implementations differ by far more than 1e-9 mV in a few samples
     (the jaxfne run differs from a plain Python loop of the same formulas as much as that loop moves
     under this perturbation). The floor is the largest change over ``seeds`` perturbed runs; ``inf``
-    when a perturbation moves a spike step.
+    when a perturbation moves a spike step. It only sorts the cases into well-conditioned ones, whose
+    whole trace is held to 1e-9 mV, and the rest; no tolerance is scaled by it.
     """
     import random
 
@@ -232,6 +255,29 @@ def _eeg_reference():
     return cases
 
 
+GEOM_RAD, GEOM_MOM, GEOM_SEP = 0.09, 1e-9, 0.024
+GEOM_ARGS = [[GEOM_RAD, depth, tilt, two, GEOM_SEP, GEOM_MOM]
+             for depth in (0.01, 0.02, 0.04, 0.06) for tilt in (0.0, 30.0, 45.0, 90.0) for two in (False, True)]
+
+
+def _rhythm_cases():
+    """Series for ``rhythm``: three synthetic ones with known answers, then the last 8192 samples of
+    20 s Jansen-Rit runs from rest (default column; p = 115, 220 and 400) from jaxfne."""
+    from jaxfne.emitters_jansen_rit import simulate_jansen_rit
+
+    dt = 0.001
+    t = np.arange(8192) * dt
+    cases = [
+        {"name": "sine", "x": 2.0 * np.sin(2 * np.pi * 1.5 * t), "dt": dt, "swing": 4.0, "freq": 1.5, "trend": 1.0},
+        {"name": "dying", "x": np.exp(-t / 2) * np.sin(2 * np.pi * 6.0 * t), "dt": dt, "freq": 6.0, "trend": 0.1},
+        {"name": "flat", "x": np.full(t.shape, 3.0), "dt": dt, "swing": 0.0, "freq": 0.0},
+    ]
+    for p, freq in ((115.0, (1.3, 1.7)), (220.0, (10.5, 11.5)), (400.0, None)):
+        out = simulate_jansen_rit(**_jr_params(135.0, 3.25, 22.0), dt=dt, n_steps=20000, drive=np.full(20000, p))
+        cases.append({"name": f"jr_p{int(p)}", "x": np.asarray(out["eeg"])[-8192:], "dt": dt, "band": freq})
+    return cases
+
+
 def _plain(obj):
     """JSON text of the case inputs, numpy arrays as lists."""
     return json.loads(json.dumps(obj, default=lambda o: o.tolist() if hasattr(o, "tolist") else float(o)))
@@ -296,20 +342,28 @@ def browser_run(tmp_path_factory):
 
     source = MODELS_JS.read_text(encoding="utf-8")
     variants = {"base": str(MODELS_JS)}
-    for name, (_, old, new) in MUTATIONS.items():
+    families = {"base": FAMILIES}
+    for name, (family, old, new) in MUTATIONS.items():
         mutated = tmp / f"{name}.js"
         mutated.write_text(source.replace(old, new), encoding="utf-8")
         variants[name] = str(mutated)
+        families[name] = [family]  # a planted defect needs only the family it changes
+    with jax.enable_x64():
+        rhythm = _rhythm_cases()
     spec = {
         "variants": variants,
+        "families": families,
         "cases": _plain({
             "izh": [c["input"] for c in izh],
+            "izh1": [c["onestep"] for c in izh],
+            "geom": GEOM_ARGS,
+            "rhythm": [{"x": c["x"], "dt": c["dt"]} for c in rhythm],
             "jr": [{k: c[k] for k in ("params", "dt", "n", "drive")} for c in jr],
             "eeg": [{k: c[k] for k in ("electrodes", "pos", "ori", "sigma", "avg")} for c in eeg],
             "cap": {"n": 64, "radius": 0.09, "maxPolarDeg": 98.6},
         }),
     }
-    return {"out": _run_browser(tmp, spec), "izh": izh, "jr": jr, "eeg": eeg, "cap": cap}
+    return {"out": _run_browser(tmp, spec), "izh": izh, "jr": jr, "eeg": eeg, "cap": cap, "rhythm": rhythm}
 
 
 @pytest.fixture(scope="module")
@@ -324,29 +378,40 @@ def ui_run(tmp_path_factory):
 # ---------------------------------------------------------------------------- comparisons
 
 
-def _izh_error(run, got):
-    """Spike-step mismatches and v errors. A case is within tolerance when |dv| <= max(1e-9, 10 floor),
-    where the rounding floor (``_rounding_floor_mv``) is nonzero only where one-ulp noise moves v.
+def _izh_error(run, got, onestep):
+    """Three checks on every neuron case; none has a tolerance scaled by noise.
 
-    Returns a dict: wrong_spikes, violations (cases over tolerance), strict (cases with a floor under
-    1e-10 mV, so the tolerance is 1e-9), strict_worst (their largest |dv|), amplified (the other
-    cases) and amplified_worst (their largest |dv| over the floor).
+    1. Spike steps of the whole run are equal (all cases).
+    2. One step from jaxfne's own (v, u) at every step: v within 1e-9 mV and the same spike or no
+       spike (all cases). This holds even where a spike upstroke amplifies rounding.
+    3. The whole v trace within 1e-9 mV on the well-conditioned cases, those whose rounding floor
+       (``_rounding_floor_mv``) is at most 1e-10 mV.
+
+    Returns a dict of counts of failures (``wrong_spikes``, ``onestep_bad``, ``trace_bad``), the
+    number of cases in each check (``cases``, ``well``) and the worst |dv| of checks 2 and 3.
     """
-    out = {"wrong_spikes": 0, "violations": 0, "strict": 0, "strict_worst": 0.0,
-           "amplified": 0, "amplified_worst": 0.0}
-    for ref, res in zip(run["izh"], got):
+    out = {"cases": 0, "well": 0, "wrong_spikes": 0, "onestep_bad": 0, "onestep_worst": 0.0,
+           "trace_bad": 0, "trace_worst": 0.0, "steps": 0}
+    for ref, res, one in zip(run["izh"], got["izh"], onestep):
+        out["cases"] += 1
         if list(res["spikes"]) != [int(s) for s in ref["spikes"]]:
             out["wrong_spikes"] += 1
-        v = np.asarray(res["v"], dtype=np.float64)
-        err = float(np.max(np.abs(v - ref["v"]))) if v.shape == ref["v"].shape else np.inf
-        if not err <= max(V_TOL_MV, 10 * ref["floor"]):
-            out["violations"] += 1
-        if 10 * ref["floor"] <= V_TOL_MV:
-            out["strict"] += 1
-            out["strict_worst"] = max(out["strict_worst"], err)
+        v1 = np.asarray(one["v"], dtype=np.float64)
+        flags = np.zeros(len(ref["v"]), dtype=int)
+        flags[[int(s) for s in ref["spikes"]]] = 1
+        out["steps"] += len(flags)
+        if v1.shape != ref["v"].shape or list(one["sp"]) != list(flags):
+            out["onestep_bad"] += 1
         else:
-            out["amplified"] += 1
-            out["amplified_worst"] = max(out["amplified_worst"], err / ref["floor"])
+            err = float(np.max(np.abs(v1 - ref["v"])))
+            out["onestep_worst"] = max(out["onestep_worst"], err)
+            out["onestep_bad"] += not err <= V_TOL_MV
+        if ref["floor"] <= WELL_CONDITIONED_MV:
+            out["well"] += 1
+            v = np.asarray(res["v"], dtype=np.float64)
+            err = float(np.max(np.abs(v - ref["v"]))) if v.shape == ref["v"].shape else np.inf
+            out["trace_worst"] = max(out["trace_worst"], err)
+            out["trace_bad"] += not err <= V_TOL_MV
     return out
 
 
@@ -380,6 +445,53 @@ def _eeg_error(run, got):
     return worst_ratio, worst_rel
 
 
+def _geom_problems(got):
+    """What is wrong with the dipole set-ups: radius, axis, separation, size and angle of the moment."""
+    bad = []
+    for (rad, depth, tilt, two, sep, mom), res in zip(GEOM_ARGS, got["geom"]):
+        pos, ori, r0 = np.asarray(res["pos"]), np.asarray(res["ori"]), rad - depth
+        tag = f"depth {depth} tilt {tilt} two {two}"
+        if pos.shape != (2 if two else 1, 3):
+            bad.append(f"{tag}: {pos.shape[0]} dipoles")
+            continue
+        if not np.allclose(np.linalg.norm(pos, axis=1), r0, rtol=1e-12, atol=0):
+            bad.append(f"{tag}: |pos| {np.linalg.norm(pos, axis=1)} is not {r0}")
+        if not np.allclose(pos[:, 1], 0, atol=1e-15) or not np.allclose(ori[:, 1], 0, atol=1e-18):
+            bad.append(f"{tag}: not in the x-z plane")
+        if not np.allclose(np.linalg.norm(ori, axis=1), mom, rtol=1e-12, atol=0):
+            bad.append(f"{tag}: |moment| is not {mom}")
+        cos = np.sum(ori * pos, axis=1) / (np.linalg.norm(ori, axis=1) * np.linalg.norm(pos, axis=1))
+        want = np.cos(np.radians(tilt)) * np.array([1.0, -1.0])[: len(pos)]
+        if not np.allclose(cos, want, atol=1e-12):
+            bad.append(f"{tag}: cos(moment, radius) {cos} is not {want}")
+        if two:
+            if not (np.isclose(np.linalg.norm(pos[1] - pos[0]), sep, rtol=1e-12)
+                    and np.isclose(pos[0, 0], -pos[1, 0], rtol=1e-12) and np.isclose(pos[0, 2], pos[1, 2], rtol=1e-12)):
+                bad.append(f"{tag}: pair is not {sep} m apart and centred on the axis")
+        elif not (np.isclose(pos[0, 0], 0, atol=1e-15) and np.isclose(pos[0, 2], r0, rtol=1e-12)):
+            bad.append(f"{tag}: the single dipole is not on the axis at depth {depth}")
+    return bad
+
+
+def _rhythm_problems(run, got):
+    bad = []
+    for ref, res in zip(run["rhythm"], got["rhythm"]):
+        name, x = ref["name"], np.asarray(ref["x"])
+        if not np.isclose(res["swing"], np.ptp(x), rtol=1e-12, atol=1e-15):
+            bad.append(f"{name}: swing {res['swing']} vs {np.ptp(x)}")
+        if "freq" in ref and not np.isclose(res["freq"], ref["freq"], rtol=0.02, atol=1e-12):
+            bad.append(f"{name}: freq {res['freq']} vs {ref['freq']}")
+        if name == "sine" and not 0.95 < res["trend"] < 1.05:
+            bad.append(f"{name}: trend {res['trend']}")
+        if name == "dying" and not res["trend"] < 0.5:
+            bad.append(f"{name}: trend {res['trend']}")
+        if ref.get("band") and not ref["band"][0] <= res["freq"] <= ref["band"][1]:
+            bad.append(f"{name}: freq {res['freq']} outside {ref['band']}")
+        if name == "jr_p400" and not res["swing"] < 0.05:
+            bad.append(f"{name}: swing {res['swing']} mV is not a settled column")
+    return bad
+
+
 def _variant(run, name):
     entry = run["out"]["variants"][name]
     assert entry["errors"] == [], f"{name}: page errors {entry['errors']}"
@@ -387,21 +499,22 @@ def _variant(run, name):
 
 
 def test_izhikevich_matches_jaxfne_float64(browser_run):
-    got = _variant(browser_run, "base")["izh"]
-    err = _izh_error(browser_run, got)
+    got = _variant(browser_run, "base")
+    err = _izh_error(browser_run, got, got["izh1"])
     n_spikes = sum(len(c["spikes"]) for c in browser_run["izh"])
     STATS["izhikevich"] = (
-        f"{len(got)} cases, {n_spikes} spikes, {err['wrong_spikes']} cases with different spike steps; "
-        f"{err['strict']} cases with largest |dv| {err['strict_worst']:.3e} mV (limit 1e-9); "
-        f"{err['amplified']} cases where rounding noise alone moves v by over 1e-10 mV, "
-        f"largest |dv| {err['amplified_worst']:.3g} of that noise (limit 10)")
+        f"{err['cases']} cases, {n_spikes} spikes, {err['wrong_spikes']} cases with different spike steps; "
+        f"one step from the reference state: {err['steps']} steps, largest |dv| {err['onestep_worst']:.3e} mV "
+        f"(limit 1e-9), {err['onestep_bad']} bad cases; whole trace on {err['well']} well-conditioned cases: "
+        f"largest |dv| {err['trace_worst']:.3e} mV (limit 1e-9), {err['trace_bad']} bad cases")
     print("\nLIVE izhikevich:", STATS["izhikevich"])
     assert n_spikes > 1000, "the grid must contain spikes for the spike-step check to mean anything"
     assert any(c["name"] == "RS" and len(c["spikes"]) == 0 for c in browser_run["izh"]), "grid needs a silent case"
-    assert err["strict"] >= 150, "most of the grid must be held to 1e-9 mV"
+    assert err["cases"] == 216 and len(got["izh1"]) == 216
+    assert err["well"] >= 150, "most of the grid must be held to 1e-9 mV over the whole trace"
     assert err["wrong_spikes"] == 0
-    assert err["violations"] == 0
-    assert err["strict_worst"] <= V_TOL_MV
+    assert err["onestep_bad"] == 0 and err["onestep_worst"] <= V_TOL_MV
+    assert err["trace_bad"] == 0 and err["trace_worst"] <= V_TOL_MV
 
 
 def test_jansen_rit_matches_jaxfne_float64(browser_run):
@@ -425,6 +538,21 @@ def test_dipole_potential_matches_jaxfne_float64(browser_run):
     assert ratio <= 1.0
 
 
+def test_dipole_setup_geometry(browser_run):
+    """Tilt 0 is along the local radius, depth is the real depth, the pair is centred on the axis."""
+    bad = _geom_problems(_variant(browser_run, "base"))
+    print(f"\nLIVE dipole geometry: {len(GEOM_ARGS)} set-ups, {len(bad)} problems")
+    assert bad == []
+
+
+def test_rhythm_readout_matches_settled_jansen_rit_runs(browser_run):
+    got = _variant(browser_run, "base")
+    bad = _rhythm_problems(browser_run, got)
+    seen = {c["name"]: (round(r["swing"], 3), round(r["freq"], 2)) for c, r in zip(browser_run["rhythm"], got["rhythm"])}
+    print("\nLIVE rhythm (swing mV, freq Hz):", seen)
+    assert bad == []
+
+
 def test_electrode_cap_matches_sphere_sensor_cap(browser_run):
     got = np.asarray(_variant(browser_run, "base")["cap"], dtype=np.float64)
     assert got.shape == browser_run["cap"].shape
@@ -436,9 +564,16 @@ def test_planted_defect_fails(browser_run, name):
     family = MUTATIONS[name][0]
     got = _variant(browser_run, name)
     if family == "izh":
-        err = _izh_error(browser_run, got["izh"])
-        failed = err["wrong_spikes"] > 0 or err["violations"] > 0
-        seen = f"{err['wrong_spikes']} cases with other spike steps, {err['violations']} cases over tolerance"
+        err = _izh_error(browser_run, got, got["izh1"])
+        failed = err["wrong_spikes"] > 0 or err["onestep_bad"] > 0 or err["trace_bad"] > 0
+        seen = (f"{err['wrong_spikes']} cases with other spike steps, {err['onestep_bad']} one-step cases and "
+                f"{err['trace_bad']} whole-trace cases over 1e-9 mV")
+    elif family == "geom":
+        bad = _geom_problems(got)
+        failed, seen = bool(bad), f"{len(bad)} problems, first: {bad[:1]}"
+    elif family == "rhythm":
+        bad = _rhythm_problems(browser_run, got)
+        failed, seen = bool(bad), f"{len(bad)} problems, first: {bad[:1]}"
     elif family == "jr":
         ratio, _ = _jr_error(browser_run, got["jr"])
         failed, seen = ratio > 1.0, f"{ratio:.3e} of the allowed error"
@@ -475,6 +610,18 @@ def test_every_control_changes_the_plot_and_the_page_is_plain(ui_run):
     neuron_text = " ".join(next(w for w in ui["1280_light"]["widgets"] if w["kind"] == "neuron")["labels"])
     assert "mV" in neuron_text and "ms" in neuron_text and "Hz" in neuron_text, neuron_text
     assert "uncalibrated" in next(w for w in ui["1280_light"]["widgets"] if w["kind"] == "neuron")["note"]
+
+
+def test_jansen_rit_readout_is_settled_and_redraws_fast(ui_run):
+    """The readout describes the settled column (not the start-up transient) and a slider move redraws
+    in well under 200 ms despite the 20 s run."""
+    probe = {json.dumps(p["set"], sort_keys=True): p for p in ui_run["jr_probe"]}
+    print("\nLIVE jansen-rit readout:", [(p["set"], round(p["ms"]), p["text"]) for p in ui_run["jr_probe"]])
+    assert probe['{"p": 400}']["text"].startswith("No rhythm")
+    assert probe['{"p": 115}']["text"].startswith("Rhythm at 1.5 Hz")
+    assert probe['{"C": 200, "p": 110}']["text"].startswith("Rhythm at 1.9 Hz")
+    assert probe['{"p": 220}']["text"].startswith("Rhythm at 10.9 Hz")
+    assert max(p["ms"] for p in probe.values()) < 200, [p["ms"] for p in probe.values()]
 
 
 def test_theme_keyboard_and_reduced_motion(ui_run):
