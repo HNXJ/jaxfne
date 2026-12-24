@@ -35,6 +35,8 @@ class GSDRMCDPState(BaseSDRState):
     stagnant: int = 0
     a: float = 0.0
     a_proposed: float = 0.0
+    last_improve_step: int = 0
+    best_inner_state: Any = None
 
 
 def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
@@ -209,6 +211,10 @@ def gsdr_mcdp_transform(
     lambda_d: float = 1.0,
     checkpoint_n: int = 5,
     w_max: Optional[float] = None,
+    a_rule: str = "legacy",
+    lambda_schedule: str = "constant",
+    lambda_tau: float = 10.0,
+    reset_inner_state: bool = False,
 ) -> Any:
     """Return an Optax-compatible GradientTransformation for GSDR with MCDP.
 
@@ -221,9 +227,13 @@ def gsdr_mcdp_transform(
 
         update = lambda_d * (a * delta + (1 - a) * inner)
 
-    ``lambda_d`` is a constant multiplier here: the lane records name an
-    ``effective_lambda`` schedule but give no functional form, so none is
-    implemented. ``stochastic_scale`` scales the stochastic delta term only
+    ``lambda_d`` is a constant multiplier by default. The authors' code
+    (``gsdr/optimizers.py``, ``GSDR``) instead multiplies the step by
+    ``t**2 * (1 - exp(-t / 10))``, with ``t`` the number of steps since the
+    last best loss (0 right after an improvement or a reset), and does not
+    use ``lambda_d``; ``lambda_schedule="authors"`` applies that factor
+    (with ``lambda_tau`` in place of the 10) on top of ``lambda_d``, so the
+    two agree at ``lambda_d=1``. ``stochastic_scale`` scales the stochastic delta term only
     (the lane's exploration-magnitude knob: 1.0 keeps the oracle-matched
     delta, 0.0 reduces the update to the scaled inner step); it exists so a
     caller can shrink or grow exploration without touching the inner step.
@@ -234,6 +244,14 @@ def gsdr_mcdp_transform(
     ``a`` and the proposed ``a``; at each update with a loss, the proposal
     is accepted when the loss improves on the previous best loss and
     otherwise the accepted ``a`` is kept; then a new proposal is drawn.
+    By default (``a_rule="legacy"``) the step uses the accepted ``a``, so a
+    proposal is judged on a step that did not use it. Two options change
+    that: ``a_rule="judged"`` uses the new proposal in the step that draws
+    it, and at the next update keeps it only if that step improved the
+    loss, else reverts to the accepted ``a``; ``a_rule="authors"`` follows
+    the authors' code, which uses the walked ``a`` in the same step and
+    always keeps it (no revert; their ``a_opt`` is stored but never read).
+    With either option a proposal is not judged when the step was a reset.
     ``w_max`` clamps the update so ``params + update`` lies in ``[0, w_max]``
     (``None`` means no clamp). Selection tracks the best loss and
     parameters: a C-threshold revert
@@ -242,7 +260,14 @@ def gsdr_mcdp_transform(
     revert each return ``best_params - params`` deltas, mirroring
     :func:`jaxfne.optim.core.gsdr_transform`. The C-threshold comparison is
     ``>`` (the authors' code); the paper text says ``>=`` -- the sources
-    differ and the code follows the authors' code. ``mcdp=None`` voids the
+    differ and the code follows the authors' code. On a reset the authors'
+    code also restores the inner optimizer state to the one held at the
+    best; by default only the parameters return and the inner state (for
+    example momentum) is kept; ``reset_inner_state=True`` restores it as
+    the authors do. Defaults reproduce the earlier numbers bit for bit;
+    ``a_rule``, ``lambda_schedule`` and ``reset_inner_state`` are the three
+    departures from the authors' code, each off by default.
+    ``mcdp=None`` voids the
     epoch
     (the NaN-batch case in the lane): zero updates, state unchanged.
     ``update`` requires an explicit ``key``. Like
@@ -271,13 +296,29 @@ def gsdr_mcdp_transform(
         raise ValueError("a_step must lie in [0, 1], got %r" % (a_step,))
     if w_max is not None and float(w_max) <= 0:
         raise ValueError("w_max must be positive, got %r" % (w_max,))
+    if a_rule not in ("legacy", "judged", "authors"):
+        raise ValueError(
+            "a_rule must be 'legacy', 'judged' or 'authors', got %r" % (a_rule,)
+        )
+    if lambda_schedule not in ("constant", "authors"):
+        raise ValueError(
+            "lambda_schedule must be 'constant' or 'authors', got %r" % (lambda_schedule,)
+        )
+    if lambda_tau <= 0:
+        raise ValueError("lambda_tau must be positive, got %r" % (lambda_tau,))
 
     if inner_optimizer is None:
         inner_optimizer = optax.sgd(learning_rate=0.1, momentum=0.4)
 
     def init(params: Any) -> tuple[GSDRMCDPState, Any]:
         inner_state = inner_optimizer.init(params)
-        return GSDRMCDPState(step=0, best_param=params, a=float(a_init), a_proposed=float(a_init)), inner_state
+        return GSDRMCDPState(
+            step=0,
+            best_param=params,
+            a=float(a_init),
+            a_proposed=float(a_init),
+            best_inner_state=inner_state if reset_inner_state else None,
+        ), inner_state
 
     def _broadcast_mcdp(template: Any, mcdp: Any) -> Any:
         factors = jnp.asarray(mcdp)
@@ -316,6 +357,7 @@ def gsdr_mcdp_transform(
         if mcdp is None:
             return jax.tree_util.tree_map(jnp.zeros_like, template), state
 
+        inner_state_before = inner_state
         inner_updates, inner_state = inner_optimizer.update(grads, inner_state, params)
 
         key_delta, key_walk = jax.random.split(key)
@@ -342,22 +384,45 @@ def gsdr_mcdp_transform(
         if a_dynamic and loss is not None:
             # Keep the walked `a` only when the step improved: accept the
             # previously proposed `a` on improvement, else revert to the
-            # accepted one; then propose a new walk step.
-            accepted = gsdr_state.a_proposed if improves else gsdr_state.a
+            # accepted one; then propose a new walk step. a_rule "authors"
+            # always keeps it; "judged" and "authors" use the new proposal
+            # in this step (the proposal kept above was used in the last).
+            if a_rule == "authors":
+                accepted = gsdr_state.a_proposed
+            else:
+                accepted = gsdr_state.a_proposed if improves else gsdr_state.a
             step_walk = jax.random.uniform(
                 key_walk, shape=(), minval=-a_step, maxval=a_step
             )
             proposed = float(jnp.clip(accepted + step_walk, 0.0, 1.0))
+            used_a = accepted if a_rule == "legacy" else proposed
         else:
             proposed = accepted
+            used_a = accepted
+
+        current_step = gsdr_state.step + 1
+        last_improve = (
+            current_step
+            if improves and params is not None
+            else gsdr_state.last_improve_step
+        )
+        step_scale = lambda_d
+        if lambda_schedule == "authors":
+            since_best = current_step - last_improve
+            step_scale = lambda_d * since_best**2 * (
+                1.0 - math.exp(-since_best / lambda_tau)
+            )
 
         combined = jax.tree_util.tree_map(
-            lambda d, u: lambda_d * (accepted * d + (1.0 - accepted) * u)
+            lambda d, u: step_scale * (used_a * d + (1.0 - used_a) * u)
             if hasattr(u, "dtype")
             else u,
             delta,
             inner_updates,
         )
+        best_inner = gsdr_state.best_inner_state
+        if reset_inner_state and improves and params is not None:
+            best_inner = inner_state_before
 
         new_best_loss = gsdr_state.best_loss
         new_best_param = gsdr_state.best_param
@@ -383,6 +448,11 @@ def gsdr_mcdp_transform(
                     lambda p_use, p: p_use - p, new_best_param, params
                 )
                 stagnant = 0
+                last_improve = current_step
+                if a_rule != "legacy":
+                    proposed = accepted  # the proposal was not used by a step
+                if reset_inner_state and best_inner is not None:
+                    inner_state = best_inner
             reset_counter = gsdr_state.reset_counter + (1 if should_reset else 0)
         if w_max is not None and params is not None:
             cap = float(w_max)
@@ -404,6 +474,8 @@ def gsdr_mcdp_transform(
             var_sup_ema=gsdr_state.var_sup_ema,
             var_unsup_ema=gsdr_state.var_unsup_ema,
             ema_decay=gsdr_state.ema_decay,
+            last_improve_step=last_improve,
+            best_inner_state=best_inner,
         )
 
         return combined, (new_state, inner_state)

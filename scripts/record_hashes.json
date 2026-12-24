@@ -5,7 +5,7 @@
     "dated": 59,
     "frozen": 28,
     "legacy": 32,
-    "prereg": 152,
+    "prereg": 153,
     "receipts": 21
   },
   "paths": {
@@ -137,6 +137,7 @@
     "artifacts/etudes/papers/gsdr2026/PREREG_P3_fit.md": "6da4824224fd58f4313354b3ee9aea81b2809861743aa4f907e6920a804b68e4",
     "artifacts/etudes/papers/gsdr2026/PREREG_P3_fit_signed.md": "4dc8c272b9e24d4020104c1031d211c65c23d9dd36e472992568afccea4a5c38",
     "artifacts/etudes/papers/gsdr2026/fig2/PREREG_fig2.md": "f214a1b67e14e2a0ef1bf3a4728d53cf5bce19b4ced294f5bf0da31ee9f90c09",
+    "artifacts/etudes/papers/gsdr2026/fig2/toy_compare/PREREG_toy.md": "08cb049d006006a1c31f6b78d00d41c20c856b22471e846e26c954695039da5b",
     "artifacts/etudes/papers/izhikevich2003/PREREG_P3.md": "cc429c492120a4375a65928dfe835e2aaa3e8a87c677f378bea49747d9de00cd",
     "artifacts/etudes/papers/izhikevich2003/PREREG_P3_v8.md": "7ce8b7d1310ca4c670a66c339fe3b5554f792d5ce2247a2a88bc8bf48dffd429",
     "artifacts/etudes/papers/izhikevich2003/PREREG_P3b.md": "01caa9b8bac4204d8f89a2d25c94b2c55c27d43812bf0a4f4efe5cad574ae095",
