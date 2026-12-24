@@ -15,6 +15,12 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
   - **After the push to `main` (`2a361d86`):** `CI (Release)` `51616553235` 7/7 with the paper lanes, `Dashboard` `51616553020` success; Read the Docs built `stable` from the tag and `latest` from `main`, both with the new menu.
   - **Repaired on `dev` while merging:** a lint error (E741), the capability catalog count (408 to 412, the four `O-0518-FIELD` functions) and the place of the 2026-12-23 handout (`artifacts/release/`). They failed on `dev` before the merge and are absent from 0.5.19.
 
+- **Replication lanes, unscored (`2026-12-24`, `_temp_repl_r1`, `_temp_repl_r2`, `_temp_repl_r3`; every criterion is a draft without HN's signature, `dashboard/sources.json` unchanged; each lane ACCEPT by a non-writer after at least one REVISE):**
+  - **`destexhe2009` Figs. 1-4:** 1A, 1B, 1C, 1E, 1F partial, 1D fail, Figs. 2, 3, 4 fail (no self-sustained activity at the printed values).
+  - **`gsdr2026` Fig. 2:** partial at most; the optimizer reaches the minimum in 20 of 100 seeds. **`izhikevich2003` 3 v1(t):** partial, spike count only.
+  - **`brunel2000` Fig. 8:** 9 of 9 criteria on four new seeds; proposed 8A, 8B pass, 8C, 8D partial.
+  - **`caminos` Figs. 4B, 5A, 5B (mean field, post hoc):** the printed T_v equation fails 4B bottom, 5A right and 5B; the weighting in the authors' code matches them.
+
 - **`O-0518-DOC0510` / `task-0518-doc0510` closed (HN 2026-12-24, ruling relayed by the mac-live session):** the 133 pinned records (32 `artifacts/legacy/`, 28 `artifacts/archive/`, 73 `artifacts/e2/preregistration/`) stay in jaxfne; nothing is relocated and their hashes in `scripts/record_hashes.json` do not change.
 
 - **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/release/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
