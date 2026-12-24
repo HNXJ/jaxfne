@@ -1304,7 +1304,7 @@
           "dtype": "float32",
           "backend": "cpu",
           "wall_s": 2658.2,
-          "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_A_dt0.05.npz"
+          "raster": "spikes_seed101_A_dt0.05.npz"
         },
         {
           "seed": 101,
@@ -1319,7 +1319,7 @@
           "dtype": "float32",
           "backend": "cpu",
           "wall_s": 2360.5,
-          "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_B_dt0.05.npz"
+          "raster": "spikes_seed101_B_dt0.05.npz"
         },
         {
           "seed": 101,
@@ -1334,7 +1334,7 @@
           "dtype": "float32",
           "backend": "cpu",
           "wall_s": 2526.3,
-          "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_C_dt0.05.npz"
+          "raster": "spikes_seed101_C_dt0.05.npz"
         },
         {
           "seed": 101,
@@ -1349,7 +1349,7 @@
           "dtype": "float32",
           "backend": "cpu",
           "wall_s": 2486.9,
-          "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_D_dt0.05.npz"
+          "raster": "spikes_seed101_D_dt0.05.npz"
         }
       ]
     }

@@ -1,6 +1,6 @@
 # Brunel (2000) Fig. 8: public-API runs on fresh seeds 101-104
 
-Protocol: `../CRITERIA_P6_FRESH.md` (**draft, not owner-signed**); estimands and bands of the signed
+Protocol: `CRITERIA_P6_FRESH.md` (**draft, not owner-signed**); estimands and bands of the signed
 `../PREREG_P3_v4.md`, unchanged. Nothing here rescored a registry entry.
 
 **Result: all 9 criteria pass** (E1-E5 on the four-seed mean, Q1-Q3 on every seed), with the same conditions

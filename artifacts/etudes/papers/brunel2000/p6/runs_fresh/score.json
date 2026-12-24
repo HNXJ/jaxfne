@@ -282,7 +282,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1085.2,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_A_dt0.1.npz"
+        "raster": "spikes_seed101_A_dt0.1.npz"
       },
       {
         "seed": 102,
@@ -297,7 +297,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1163.3,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed102_A_dt0.1.npz"
+        "raster": "spikes_seed102_A_dt0.1.npz"
       },
       {
         "seed": 103,
@@ -312,7 +312,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1183.2,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed103_A_dt0.1.npz"
+        "raster": "spikes_seed103_A_dt0.1.npz"
       },
       {
         "seed": 104,
@@ -327,7 +327,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1344.0,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed104_A_dt0.1.npz"
+        "raster": "spikes_seed104_A_dt0.1.npz"
       }
     ],
     "B": [
@@ -344,7 +344,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1200.5,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_B_dt0.1.npz"
+        "raster": "spikes_seed101_B_dt0.1.npz"
       },
       {
         "seed": 102,
@@ -359,7 +359,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1223.7,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed102_B_dt0.1.npz"
+        "raster": "spikes_seed102_B_dt0.1.npz"
       },
       {
         "seed": 103,
@@ -374,7 +374,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1221.1,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed103_B_dt0.1.npz"
+        "raster": "spikes_seed103_B_dt0.1.npz"
       },
       {
         "seed": 104,
@@ -389,7 +389,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1388.9,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed104_B_dt0.1.npz"
+        "raster": "spikes_seed104_B_dt0.1.npz"
       }
     ],
     "C": [
@@ -406,7 +406,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1176.1,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_C_dt0.1.npz"
+        "raster": "spikes_seed101_C_dt0.1.npz"
       },
       {
         "seed": 102,
@@ -421,7 +421,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1241.5,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed102_C_dt0.1.npz"
+        "raster": "spikes_seed102_C_dt0.1.npz"
       },
       {
         "seed": 103,
@@ -436,7 +436,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1445.9,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed103_C_dt0.1.npz"
+        "raster": "spikes_seed103_C_dt0.1.npz"
       },
       {
         "seed": 104,
@@ -451,7 +451,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1022.7,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed104_C_dt0.1.npz"
+        "raster": "spikes_seed104_C_dt0.1.npz"
       }
     ],
     "D": [
@@ -468,7 +468,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1159.2,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed101_D_dt0.1.npz"
+        "raster": "spikes_seed101_D_dt0.1.npz"
       },
       {
         "seed": 102,
@@ -483,7 +483,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1221.3,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed102_D_dt0.1.npz"
+        "raster": "spikes_seed102_D_dt0.1.npz"
       },
       {
         "seed": 103,
@@ -498,7 +498,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1297.6,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed103_D_dt0.1.npz"
+        "raster": "spikes_seed103_D_dt0.1.npz"
       },
       {
         "seed": 104,
@@ -513,7 +513,7 @@
         "dtype": "float32",
         "backend": "cpu",
         "wall_s": 1011.7,
-        "raster": "/home/hamm/.cache/claude-tmp/repl/rasters/spikes_seed104_D_dt0.1.npz"
+        "raster": "spikes_seed104_D_dt0.1.npz"
       }
     ]
   }

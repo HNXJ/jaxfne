@@ -17,9 +17,10 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _PAPER_DIR = _HERE.parent
 _REPO_ROOT = Path(__file__).resolve().parents[5]
-for _p in (str(_REPO_ROOT), str(_PAPER_DIR)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+if str(_PAPER_DIR) not in sys.path:
+    sys.path.insert(0, str(_PAPER_DIR))
 
 import numpy as np
 
@@ -85,6 +86,13 @@ def row(reg, seed):
             "spectral_excess": reg["spectral_peak_excess"], "label": reg["label"]}
 
 
+def stored_row(path):
+    """A saved per-point row, its raster named by basename (under the raster directory)."""
+    r = json.loads(path.read_text())
+    r["raster"] = Path(r["raster"]).name
+    return r
+
+
 def one(job):
     seed, point, dt_ms, raster_dir = job
     import jax
@@ -94,8 +102,8 @@ def one(job):
     from jaxfne import neuronal_tensor as nt
 
     path = Path(raster_dir) / ("spikes_seed%d_%s_dt%g.npz" % (seed, point, dt_ms))
-    if path.with_suffix(".json").exists():  # finished by an earlier or parallel lease
-        return json.loads(path.with_suffix(".json").read_text())
+    if path.with_suffix(".json").exists():  # finished by an earlier or parallel run
+        return stored_row(path.with_suffix(".json"))
     t0 = time.perf_counter()
     model = J.construct(build_spec(point=point, n=12500, seed=seed),
                         nt.RuntimeConfiguration(seed=seed, duration_ms=2500.0, dt_ms=dt_ms,
@@ -109,9 +117,9 @@ def one(job):
     tmp = path.with_name("%d_%s" % (os.getpid(), path.name))
     np.savez_compressed(tmp, spikes=spikes)
     os.replace(tmp, path)
-    r =row(score(spikes, dt_ms, burn_in_ms=500.0, freq_res_hz=1.0), seed)
+    r = row(score(spikes, dt_ms, burn_in_ms=500.0, freq_res_hz=1.0), seed)
     r.update(point=point, dt_ms=dt_ms, dtype=dtype, backend=jax.default_backend(),
-             wall_s=round(time.perf_counter() - t0, 1), raster=str(path))
+             wall_s=round(time.perf_counter() - t0, 1), raster=path.name)
     path.with_suffix(".json").write_text(json.dumps(r) + "\n")
     print(json.dumps(r), flush=True)
     return r
@@ -122,7 +130,7 @@ def rescore(job):
     r, raster_dir = job
     import brunel2000_api as api
 
-    spikes = np.load(r["raster"])["spikes"]
+    spikes = np.load(Path(raster_dir) / r["raster"])["spikes"]
     out = {}
     for name, burn, res, window in (("burn250", 250.0, 1.0, 128.0), ("burn1000", 1000.0, 1.0, 128.0),
                                     ("grid0p5", 500.0, 0.5, 128.0), ("grid2", 500.0, 2.0, 128.0),
@@ -143,7 +151,7 @@ def main(raster_dir, workers):
 
     def cached(job):
         p = Path(raster_dir) / ("spikes_seed%d_%s_dt%g.json" % job[:3])
-        return json.loads(p.read_text()) if p.exists() else None
+        return stored_row(p) if p.exists() else None
 
     meta = {"git_sha": sha, "criteria_file": "CRITERIA_P6_FRESH.md", "owner_signed": False}
     with mp.get_context("spawn").Pool(workers, maxtasksperchild=1) as pool:
