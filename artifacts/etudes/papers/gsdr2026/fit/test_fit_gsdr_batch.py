@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 _HERE = Path(__file__).resolve().parent
 _RUN_DIR = _HERE.parent / "run"
@@ -33,6 +34,9 @@ import run_gsdr as rg  # noqa: E402
 T_MAX_MS = 600.0
 FIT_SEEDS = (1,)
 N_CANDS = 3
+# Mean |dV| over a 600 ms trial. One float32 step in the conductances gives at most
+# 7.4e-4 mV at the two settings below; a 1 % error in their scale gives at least 1.2e-2.
+MEAN_GAP_MV = 3e-3
 
 
 def _stub_y():
@@ -108,3 +112,33 @@ def test_batch_matches_serial_losses_and_spikes():
             assert abs(nb - ns) <= 2, \
                 "candidate %d trial (amp %s, ou %d): spike counts %d vs %d differ by > 2" % (
                     b, amp, ou, nb, ns)
+
+
+@pytest.mark.parametrize("morphology, scale", [("reference", 1.0), ("single", 0.02)])
+def test_batch_follows_serial_where_rounding_is_not_amplified(morphology, scale):
+    """Same traces and PSD terms from both paths, so a wrong batch input shows up here.
+
+    On ``single`` at scale 1 one float32 step in the conductances already moves the
+    serial loss by more than the declared tolerance (CALIBRATION.md 6.14), so a
+    disagreement there does not separate a batch defect from rounding. These two
+    settings do.
+    """
+    y = _stub_y()
+    cands = [np.asarray(g * scale, dtype=np.float32) for g in _candidates()]
+    for amp, ou, label in ((0.0, 1, y["baseline_psd"]), (0.6, 1, y["stim_psd"])):
+        batch_v = np.asarray(batch_trial_vs(
+            cands, rg, amp, ou, morphology=morphology, t_max_ms=T_MAX_MS))
+        serial_v = np.stack([
+            rg.run_trial(amp, g_seed=ou, ou_seed=ou, g_override=g,
+                         morphology=morphology, t_max_ms=T_MAX_MS)[1]["v"]
+            for g in cands])
+        apart = min(float(np.abs(serial_v[i] - serial_v[j]).max())
+                    for i in range(N_CANDS) for j in range(i))
+        assert apart > 10.0, "candidates must differ, or a swapped batch would pass"
+        for b in range(N_CANDS):
+            gap = float(np.abs(batch_v[b] - serial_v[b]).mean())
+            assert gap < MEAN_GAP_MV, \
+                "candidate %d amp %s: mean |dV| %.3g mV" % (b, amp, gap)
+            psd_b, psd_s = (rg.psd_loss(rg.psd_mean_voltage(v), label)
+                            for v in (batch_v[b], serial_v[b]))
+            assert np.isclose(psd_b, psd_s, rtol=1e-2), (b, amp, psd_b, psd_s)
