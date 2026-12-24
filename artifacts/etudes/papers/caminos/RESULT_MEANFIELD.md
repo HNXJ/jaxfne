@@ -171,10 +171,11 @@ minimum (bottom). Readings by pixel position, reading errors (r_E 0.02 Hz, frequ
 
 - The text's trends (version 1's A1-A3) hold for both couplings in both forms: the amplitude falls at every step,
   PV->SOM stops oscillating first, and the A1 control on the Fig. 4A ratio sweep fails as it must. Scoring either
-  form's sweep of one coupling against the other panel's r_E* readings fails too.
+  form's sweep of one coupling against the other panel's r_E* readings fails too; this says something only for code T_v,
+  SOM->SOM, because in the other three cases r_E* fails against its own panel as well.
 - Code T_v, 5A left: r_E* matches within 0.002 Hz at 0 and 3 nS and falls below the figure between them (1.31 against
-  1.36 Hz at 1 nS). The miss is 2.7 times the reading error; it would pass at a tolerance of 0.054 Hz or more. The
-  tolerance was fixed before scoring and is kept. The cause is unknown.
+  1.36 Hz at 1 nS). The miss is 2.7 times the reading error, but it exceeds the tolerance by only 0.004 Hz, less
+  than that error, so the readings do not settle partial against pass. The tolerance was fixed before scoring and is kept. The cause is unknown.
 - The top panels' amplitude axis has no stated definition and is not compared.
 
 ### Proposed to HN (`dashboard/sources.json` unchanged)
