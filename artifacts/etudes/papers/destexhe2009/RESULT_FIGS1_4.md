@@ -1,0 +1,100 @@
+# destexhe2009 Figs. 1-4: result under criteria v1 (DRAFT, NOT OWNER-SIGNED)
+
+Criteria `prereg/FIGS1_4_v1.md`, unchanged; no v2 and no new seeds. Outputs `results_figs1_4/fig1.json`, `fig2.json`,
+`fig34.json` hold every number of every run. Fig. 1 and 2 at code SHA `0e84218a`; the 780 runs of Figs. 3-4 started
+on `4209df86` (restartable cache, no model change), the first 195 in one process and 585 in four processes through a
+scratch launcher that calls `score_thalamus` with the key list of `cmd_fig34`; `fig34.json` was assembled by
+`run_figs1_4.py fig34` from that cache. jax 0.10.2, CPU, float32, dt 0.1 ms, seeds 101-105. These are proposals:
+`dashboard/sources.json` is not changed.
+
+## Verdicts
+
+| Panel | Criterion | Number (model / paper) | Verdict | Condition |
+|---|---|---|---|---|
+| 1A | claim + D1-D4 | 3/4 spikes, latency 29.9/30.4 ms, ISI 79.4/87.8 ms | **PASS** | R-FIG (`EL` -70 mV) |
+| 1A | same | 7/4, 9.7/30.4, 52.4/87.8 (D1-D4 fail) | PARTIAL | R-TEXT, **primary** |
+| 1B | same | 12/9, 29.9/30.4, 32.1/44.8 (D1, D3 fail) | PARTIAL | R-FIG |
+| 1B | same | 25/9, 9.7/30.4, 16.2/44.8 (D1-D4 fail) | PARTIAL | R-TEXT, **primary** |
+| 1C | same | 16/16, 29.9/30.4, 23.2/24.3 | **PASS** | R-FIG |
+| 1C | same | 32/16, 9.7/30.4, 12.4/24.3 (D1-D4 fail) | PARTIAL | R-TEXT, **primary** |
+| 1D | claim + D1-D4, H1-H3 | 29/10, 9.8/20.5, 13.7/35.7, rebound 4/2; ISI ratio 1.19 < 1.2 | **FAIL** | both |
+| 1E | same | 25/25, 9.8/7.8, 15.5/15.4; rebound 7/3, min V -20.3/-16.2 mV (H1, H3 fail) | PARTIAL | both |
+| 1F | same | 4/5, 9.9/8.3, 20.4/20.5; rebound 3/3, min V -18.3/-21.9 mV (H3 fails) | PARTIAL | both |
+| 2 | F2a-F2d, >= 4 of 5 seeds | 0 of 5 alive: RE 0 Hz (paper about 10-12 Hz) | **FAIL** | all-to-all, 30 nS |
+| 3 | alive, CV, CC, >= 4 of 5 | 0 of 5 alive (last spike <= 133 ms of 60 s); paper CV 1.36, CC 0.025 | **FAIL** | `caption`, primary |
+| 4 | same, N = 40, 60, 100 | 0 of 15 alive (last spike <= 256 ms); paper CV 1.45/1.35/1.47 | **FAIL** | `caption`, primary |
+
+Readings `rescaled` and `counts` of Figs. 3-4 are also FAIL at every N. `counts` keeps 1 of 5 seeds alive at N = 20
+(CV 1.87, CC -0.023) and at N = 100 (CV 1.53, CC -0.004).
+
+## Controls
+
+- Fig. 1: K1 (zero current) and K2 (swapped type) give FAIL on all six panels in both readings; K3 (`a` = 0, D-F)
+  gives FAIL on D, E, F. None gives PASS. (The A-C entries in the K3 row of the JSON are the unchanged panels.)
+- Fig. 2: K4 and K5 give FAIL, but the scored circuit is dead too, so **these controls test nothing**.
+- Figs. 3-4: under `caption` and `rescaled`, K6/K7 are dead like the scored runs (vacuous). Under `counts`, K6
+  (`gi` = 0) is dead on all seeds; K7 (`ge` = 0, no TC to RE) keeps 1 seed alive at N = 40, which meets CV and CC, and 1
+  at N = 100. No control reaches PASS (4 of 5). That one K7 seed shows that meeting CV and CC does not by itself show
+  that the TC-RE loop is at work.
+
+## Why Fig. 2 dies (checked outside jaxfne)
+
+- A plain numpy Euler of the four cells with the printed equations gives the same spike times as the core kernel from
+  one deterministic start (TC0 at 0.0 ms, both RE at 1.5 ms, then silence). The silence is not a kernel wiring fault.
+- With `tauw` = 600 ms and TC `a` = 40 nS, one 30 nS GABA event from rest moves `w` to -19.5 pA (two events: -28.3 pA),
+  and V returns to -58.5 mV at most (-57.8). A TC cell with no input needs `w` below -75 pA to reach -50 mV. So one
+  inhibitory event cannot make a rebound spike at these values. (Derived for the isolated cell; a train of events can.)
+- Post-result exploratory, not scored (`Fig. 2` sensitivity table and scratch probes): longer kicks (200-1000 ms),
+  `gi` 30-200 nS and RE `b` 0 or 30 pA did not give a self-sustained state.
+
+## Sensitivity (prereg ranges)
+
+**Fig. 1** (full table `fig1.json: sensitivity`):
+
+- 1A and 1C PASS **depend on R-FIG**, an inference from the drawing: at `EL` = -60 or -65 mV they are PARTIAL, at
+  -75 mV 1A is FAIL and 1C PARTIAL. They also depend on spike detection at -50 mV (-45 or -37.5: PARTIAL). 1C needs
+  FS `a` <= 2 nS (at 5 nS: FAIL).
+- 1D FAIL is narrow on the claim (ISI ratio 1.19 against 1.2): PARTIAL at dt 0.025 and at detection -45 or -37.5.
+  The spike count is far off (16-29 against 10) in every variant.
+- 1F PARTIAL depends on reading G2 (units swapped): with `a` = 30 nS, `b` = 80 pA it is FAIL.
+- dt 0.01, pulse 390/395 ms, refractory 2.6 ms, RS-weak `a` change no other verdict.
+
+**Fig. 2:** 0 of 5 alive under all of: dt 0.025, kick 200/400 Hz, kick 6 nS, both TC, one RE, `g` 25/35/60,
+detection -37.5, RE as printed, 20 s. FAIL does not depend on any of these.
+
+**Figs. 3-4** (alive/pass of 5; `caption` and `rescaled`: 0 alive in every prereg variant, so their FAIL depends on
+none of them). Under `counts`:
+
+| variant | N=20 | N=40 | N=60 | N=100 | panel 3 / panel 4 |
+|---|---|---|---|---|---|
+| scored (kick 300 Hz, 6 nS, 10 %) | 1/0 | 0/0 | 0/0 | 1/0 | FAIL / FAIL |
+| dt 0.025 | 1/0 | 1/0 | 1/0 | 0/0 | FAIL / FAIL |
+| kick 200 Hz | 0/0 | 1/1 | 0/0 | 0/0 | FAIL / FAIL |
+| kick 400 Hz | 1/0 | 2/0 | 1/0 | 1/0 | FAIL / FAIL |
+| kick 2 % | 0/0 | 0/0 | 0/0 | 0/0 | FAIL / FAIL |
+| kick 50 % | 2/0 | 0/0 | 2/0 | 2/0 | FAIL / FAIL |
+| kick 100 % | 0/0 | 0/0 | 0/0 | 2/1 | FAIL / FAIL |
+| **kick 30 nS** | 5/0 | 3/1 | 5/1 | 5/1 | **PARTIAL / PARTIAL** |
+| density sampling | 2/0 | 2/0 | 1/1 | 0/0 | FAIL / FAIL |
+| detection -37.5 mV | 0/0 | 0/0 | 0/0 | 0/0 | FAIL / FAIL |
+| RE as printed | 0/0 | 0/0 | 0/0 | 0/0 | FAIL / FAIL |
+
+So the FAIL of panels 3 and 4 **depends on the unstated kick weight (G5) together with the wiring reading**: with
+30 nS and `counts` both are PARTIAL (self-sustained, statistics not met).
+
+## Not scorable
+
+Fig. 3B phase plot and Fig. 4 rate histograms (no printed number); "aperiodic up to 100 s" (not tested); antiphase of
+the two TC cells in Fig. 2 (drawn, not printed).
+
+## Exploratory, after the results (not a criterion, not a paper value)
+
+In the R-FIG setting, Fig. 1B's 9 spikes are matched by `b` = 10 pA (printed 5 pA). Fig. 1D is nearer the drawing with
+`b` = 20 pA (9 spikes, 2 rebound) than with the printed 0 (29, 4). This suggests the figure was drawn with other `b`
+values than printed (inferred); it does not identify them.
+
+## Proposed for `dashboard/sources.json` (HN decides; nothing changed)
+
+1A partial, 1B partial, 1C partial, 1D fail, 1E partial, 1F partial, 2 fail, 3 fail, 4 fail (primary readings).
+If HN takes R-FIG for A-C: 1A pass, 1C pass. Open for HN: signing v1; R-TEXT or R-FIG; thalamic wiring reading; the
+kick weight.
