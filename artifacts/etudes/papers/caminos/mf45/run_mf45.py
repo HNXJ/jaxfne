@@ -1,6 +1,7 @@
 """Mean-field runs for PLoS CB Figs. 4B, 5B and the post hoc Fig. 5A check (CRITERIA_MF45.md).
 
-Usage: python run_mf45.py [--workers 4]   writes scores/mf45/{score,sensitivity}.json
+Usage: python mf45/run_mf45.py [--workers 4]   writes scores/mf45/{score_4b,score_5,sensitivity_5b}.json
+The Fig. 5A check reads the sweep receipts committed in scores/mf45/.
 """
 from __future__ import annotations
 
@@ -8,15 +9,18 @@ import argparse
 import json
 import multiprocessing as mp
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 
-import caminos_meanfield as M
-
 _HERE = Path(__file__).resolve().parent
-_OUT = _HERE / "scores" / "mf45"
-_PLOS = Path("/mnt/f/warehouse/caminos/plos_text")
+if str(_HERE.parent) not in sys.path:
+    sys.path.insert(0, str(_HERE.parent))
+
+import caminos_meanfield as M  # noqa: E402
+
+_OUT = _HERE.parent / "scores" / "mf45"
 RUNAWAY_HZ = 50.0
 A_GRID = [round(0.1 * k, 1) for k in range(1, 41)]
 G_GRID = [round(0.1 * k, 1) for k in range(51)]
@@ -183,7 +187,7 @@ def judge_sweep(rows):
 def fig5a_posthoc():
     out = {}
     for tv, name in (("printed", "fig5a_sweep_8516c721.json"), ("code", "fig5a_sweep_tvcode_8a6ccfc4.json")):
-        data = json.loads((_PLOS / name).read_text())
+        data = json.loads((_OUT / name).read_text())
         res = {}
         for c in ("PVSOM", "SOMSOM"):
             rows = [{"g": x["g_ns"], "oscillating": not x["stable"] and x["freq_hz"] > 0,
@@ -191,7 +195,7 @@ def fig5a_posthoc():
             res[c] = judge_sweep(rows)
         res["A3"] = bool(res["PVSOM"]["first_stable_ns"] < res["SOMSOM"]["first_stable_ns"])
         out[tv] = {"receipt": name, **res}
-    ratio = json.loads((_PLOS / "fig4a_sweep_b0ea3f66.json").read_text())
+    ratio = json.loads((_OUT / "fig4a_sweep_b0ea3f66.json").read_text())
     key = "printed" if "printed" in ratio else next(k for k in ratio if not k.startswith("_"))
     node = ratio[key]
     while "results" not in node:
