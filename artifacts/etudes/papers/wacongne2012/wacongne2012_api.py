@@ -999,6 +999,39 @@ def _generate_oddball_sequence(
     return seq, std_idx, dev_idx
 
 
+STANDARD_SELECTIONS = ("early", "time_matched")
+
+
+def select_standards(std_idx: list[int], dev_idx: list[int], n: int, mode: str = "early") -> list[int]:
+    """Pick ``n`` standard trial indices to compare with the deviants.
+
+    ``"early"`` is the first ``n`` standards (the selection that produced the
+    earlier receipts); it mixes learning stage with condition, because the
+    deviants span the whole run. ``"time_matched"`` gives each deviant, in
+    order, its nearest unused standard, and goes round again until ``n`` are
+    taken, so the chosen standards follow the deviants through the run.
+    Returns a sorted list; a pool shorter than ``n`` is returned whole.
+    """
+    if mode not in STANDARD_SELECTIONS:
+        raise ValueError(f"standard_selection must be one of {STANDARD_SELECTIONS}, got {mode!r}")
+    if mode == "early":
+        return list(std_idx[:n])
+    free = sorted(std_idx)
+    if n >= len(free):
+        return free
+    if not dev_idx:
+        return free[:n]
+    chosen: list[int] = []
+    devs = sorted(dev_idx)
+    while len(chosen) < n and free:
+        for d in devs:
+            if len(chosen) >= n or not free:
+                break
+            j = min(range(len(free)), key=lambda k: (abs(free[k] - d), free[k]))
+            chosen.append(free.pop(j))
+    return sorted(chosen)
+
+
 def _empirical_transitions(seq: list[str], max_dt_ms: float = 440.0, soa_ms: float = 200.0) -> dict[str, list[float]]:
     """Compute empirical P(Y(t) | X(t-dt)) across 0..max_dt_ms in 2 ms bins for Fig. 4."""
     bins = np.arange(0.0, max_dt_ms, 2.0)
@@ -1023,8 +1056,13 @@ def run_fig2_fig4_oddball_study(
     n_seeds: int = 5,
     n_tones: int = 240,
     soa_ms: float = 200.0,
+    standard_selection: str = "early",
 ) -> dict[str, Any]:
-    """Reproduce Figs. 2 & 4 (5/10/20/30% oddball, full 0-250ms traces, 4x4 W_MP, NMDA block)."""
+    """Reproduce Figs. 2 & 4 (5/10/20/30% oddball, full 0-250ms traces, 4x4 W_MP, NMDA block).
+
+    ``standard_selection`` ``"early"`` keeps the first standards (old receipts);
+    ``"time_matched"`` takes standards beside the deviants (``select_standards``).
+    """
     dt = cfg.dt_ms
     probs = (0.05, 0.10, 0.20, 0.30)
     out_probs: dict[str, Any] = {}
@@ -1046,7 +1084,8 @@ def run_fig2_fig4_oddball_study(
         n_steps = int(round((50.0 + n_tones * soa_ms + 200.0) / dt))
         sched = make_tone_schedule(n_steps, dt, events, cfg.tone_amp, cfg.tone_dur_ms)
         dev_onsets = [50.0 + i * soa_ms for i in dev_idx]
-        std_onsets = [50.0 + i * soa_ms for i in std_idx[: max(len(dev_idx) * 2, 20)]]
+        std_pick = select_standards(std_idx, dev_idx, max(len(dev_idx) * 2, 20), standard_selection)
+        std_onsets = [50.0 + i * soa_ms for i in std_pick]
 
         nets0 = [build_network(cfg, seed=200 + s) for s in range(n_seeds)]
         res_list = simulate_protocol_batch(
@@ -1110,6 +1149,7 @@ def run_fig2_fig4_oddball_study(
 
     return {
         "n_seeds": n_seeds,
+        "standard_selection": standard_selection,
         "by_prob": out_probs,
         "expr_nmda_oddball_reduction_frac": float(np.mean(nmda_blk_ratio)),
         "w_mp_by_prob": w_mp_by_prob,
@@ -1122,8 +1162,13 @@ def run_fig5_alternating_study(
     n_seeds: int = 5,
     n_tones: int = 240,
     isi_ms: float = 200.0,
+    standard_selection: str = "early",
 ) -> dict[str, Any]:
-    """Reproduce Fig. 5 (alternating ABAB... with rare AAA repetition, full 0-500ms traces)."""
+    """Reproduce Fig. 5 (alternating ABAB... with rare AAA repetition, full 0-500ms traces).
+
+    ``standard_selection`` is as in ``run_fig2_fig4_oddball_study``; the
+    repeats play the deviants.
+    """
     dt = cfg.dt_ms
     seq = ["A" if i % 2 == 0 else "B" for i in range(n_tones)]
     rep_idx = list(range(41, n_tones - 4, 24))
@@ -1143,10 +1188,11 @@ def run_fig5_alternating_study(
     )
 
     rep_onsets = [50.0 + i * isi_ms for i in rep_idx]
-    alt_onsets = [50.0 + i * isi_ms for i in alt_idx[: len(rep_idx) * 2]]
+    alt_pick = select_standards(alt_idx, rep_idx, len(rep_idx) * 2, standard_selection)
+    alt_onsets = [50.0 + i * isi_ms for i in alt_pick]
     # Pair-onset (previous tone A) for full 0..500ms Fig. 5 plot (tone1 at 100ms, tone2 at 100+isi)
     rep_pair_onsets = [50.0 + (i - 1) * isi_ms for i in rep_idx]
-    alt_pair_onsets = [50.0 + (i - 1) * isi_ms for i in alt_idx[: len(rep_idx) * 2]]
+    alt_pair_onsets = [50.0 + (i - 1) * isi_ms for i in alt_pick]
     win = (-100.0, 400.0)
 
     rep_DA_rates, alt_DA_rates, rep_PA_nmda, alt_PA_nmda = [], [], [], []
@@ -1163,6 +1209,7 @@ def run_fig5_alternating_study(
     return {
         "n_seeds": n_seeds,
         "isi_ms": isi_ms,
+        "standard_selection": standard_selection,
         "stats_D_A_rate": _paired_stats(rep_DA_rates, alt_DA_rates),
         "stats_P_A_nmda": _paired_stats(rep_PA_nmda, alt_PA_nmda),
         "traces_freq": _average_bundles(freq_bundles),

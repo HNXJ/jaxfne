@@ -229,3 +229,46 @@ def test_fig5_alternating_indices_are_tone_A():
     ]
     assert all(seq[i] == "A" for i in rep_idx)
     assert all(seq[i] == "A" for i in alt_idx)
+
+
+def test_select_standards_time_matched_spans_the_run():
+    """Time-matched standards sit beside the deviants; the old slice takes the earliest ones."""
+    from artifacts.etudes.papers.wacongne2012.wacongne2012_api import select_standards
+
+    std_idx = list(range(20, 1000, 2))
+    dev_idx = [150, 400, 650, 900]
+    early = select_standards(std_idx, dev_idx, 8, "early")
+    matched = select_standards(std_idx, dev_idx, 8, "time_matched")
+    assert early == std_idx[:8], "old selection stays the first n standards"
+    assert len(matched) == 8 and len(set(matched)) == 8 and matched == sorted(matched)
+    assert set(matched) <= set(std_idx)
+    assert abs(np.mean(matched) - np.mean(dev_idx)) < 20.0, "centre of mass follows the deviants"
+    assert abs(np.mean(early) - np.mean(dev_idx)) > 300.0, "early standards do not"
+    for d in dev_idx:
+        assert min(abs(m - d) for m in matched) <= 2, "every deviant has a standard next to it"
+
+
+def test_select_standards_refuses_unknown_mode_and_short_pool():
+    import pytest
+
+    from artifacts.etudes.papers.wacongne2012.wacongne2012_api import select_standards
+
+    with pytest.raises(ValueError, match="standard_selection"):
+        select_standards([1, 2, 3], [2], 1, "latest")
+    assert select_standards([1, 2, 3], [2], 9, "time_matched") == [1, 2, 3], "short pool returns all"
+
+
+def test_oddball_study_records_standard_selection():
+    from artifacts.etudes.papers.wacongne2012.wacongne2012_api import run_fig2_fig4_oddball_study
+
+    import inspect
+
+    from artifacts.etudes.papers.wacongne2012.wacongne2012_api import run_fig5_alternating_study
+
+    for fn in (run_fig2_fig4_oddball_study, run_fig5_alternating_study):
+        default = inspect.signature(fn).parameters["standard_selection"].default
+        assert default == "early", f"{fn.__name__} default keeps the old selection"
+    cfg = WacongneConfig(dt_ms=0.5)
+    new = run_fig2_fig4_oddball_study(cfg, n_seeds=1, n_tones=80, standard_selection="time_matched")
+    assert new["standard_selection"] == "time_matched"
+    assert np.isfinite(new["by_prob"]["10pct"]["stats_D_rate"]["mean_a"])
