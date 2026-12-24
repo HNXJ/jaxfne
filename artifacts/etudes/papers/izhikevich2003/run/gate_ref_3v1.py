@@ -25,7 +25,7 @@ def reference_seed(seed):
 
 
 def main():
-    receipt = Path(__file__).resolve().parents[1] / "panel_3v1" / "3v1_score.json"
+    receipt = Path(__file__).resolve().parents[1] / "panel_3v1" / "scores" / "3v1_score.json"
     stored = json.loads(receipt.read_text())["reference_arm"]
     got = {str(s): reference_seed(s) for s in scored.SEEDS}
     print(got)
