@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the 8 canonical reproducible gallery figures using repository code only.
+"""Generate the 9 canonical reproducible gallery figures using repository code only.
 
 Target Panels:
   01: Realized Network (3D positions and cell classes)
@@ -10,6 +10,7 @@ Target Panels:
   06: Finite-Delay Timing (membrane response under heterogeneous axonal delays)
   07: Multi-Area / Laminar Network (inter-area laminar connectivity matrix)
   08: Fast vs Slow State (phase portrait: fast V_m vs slow recovery u)
+  09: Three-Area Hierarchy (V1-V4-PFC positions and cell classes)
 
 Outputs saved to: docs/_static/gallery/
 Metadata saved to: docs/_static/gallery/gallery_manifest.json

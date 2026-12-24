@@ -726,10 +726,15 @@ function replicaPanels(r) {
   return box;
 }
 
-/* One row per replication, one cell per preregistered criterion; verdicts are copied, never computed. */
-function criteriaMatrix(papers) {
+/* One row per entry, one cell per criterion; verdicts are copied, never computed. */
+var MATRIX_MARKS = ["pass", "fail", "pending", "incomplete"].map(function (v) {
+  return chipSymbol(v) + " " + v;
+}).join(", ");
+
+function criteriaMatrix(papers, label) {
   var table = el("table");
   table.className = "matrix";
+  table.setAttribute("aria-label", label);
   var body = el("tbody");
   CLASSES.forEach(function (c) {
     papers.forEach(function (p) {
@@ -761,6 +766,15 @@ function criteriaMatrix(papers) {
   return table;
 }
 
+function appendMatrix(view, papers, title, caption) {
+  view.appendChild(el("h3", title));
+  view.appendChild(el("p", caption)).className = "small";
+  var wrap = el("div");
+  wrap.className = "table-wrap";
+  wrap.appendChild(criteriaMatrix(papers, title));
+  view.appendChild(wrap);
+}
+
 function renderOverview(view, data) {
   var papers = data.papers || [];
   view.appendChild(el("h2", "Overview"));
@@ -784,12 +798,14 @@ function renderOverview(view, data) {
   var v = countVerdicts(scored(papers));
   kpis.appendChild(kpi(v.pass + " / " + v.fail + " / " + v.pending, "preregistered criteria pass / fail / pending"));
   view.appendChild(kpis);
-  view.appendChild(el("h3", "Criteria at a glance"));
-  view.appendChild(el("p", "Each square is one preregistered criterion: ✓ pass, ✗ fail, … pending. Replications without scored criteria are listed below.")).className = "small";
-  var wrap = el("div");
-  wrap.className = "table-wrap";
-  wrap.appendChild(criteriaMatrix(papers));
-  view.appendChild(wrap);
+  function isCore(p) { return p["class"] === "core method"; }
+  appendMatrix(view, papers.filter(function (p) { return !isCore(p); }), "Criteria at a glance",
+    "Each square is one criterion of a paper replication: " + MATRIX_MARKS + ". The criteria are preregistered, " +
+    "except in rows marked In progress: those have no signed preregistration scored yet and are not in the " +
+    "preregistered count above. Replications without criteria are listed below.");
+  appendMatrix(view, papers.filter(isCore), "Core-method checks",
+    "Each square is one check of a core method against a reference: " + MATRIX_MARKS +
+    ". These are not paper replications and are not preregistered.");
   CLASSES.forEach(function (c) {
     var group = papers.filter(function (p) { return p["class"] === c.id; });
     if (!group.length && !extra(c)) return;
@@ -1308,7 +1324,10 @@ function paintFigList(box, manifest, query) {
     var name = el("span");
     name.appendChild(el("strong", slug));
     name.appendChild(el("span", " — " + (first.title || first.panel || "")));
-    var count = el("span", shown.length + (shown.length === 1 ? " figure" : " figures"));
+    var omitted = group.filter(function (fig) { return fig.status !== "available" || !fig.png; })
+      .map(function (fig) { return fig.panel; });
+    var count = el("span", shown.length + (shown.length === 1 ? " figure" : " figures") +
+      (omitted.length ? " · " + omitted.length + " omitted" : ""));
     count.className = "small fig-count";
     name.appendChild(count);
     summary.appendChild(name);
@@ -1322,8 +1341,6 @@ function paintFigList(box, manifest, query) {
       shown.forEach(function (fig) { grid.appendChild(figCard(fig)); });
     }
     section.addEventListener("toggle", fill);
-    var omitted = group.filter(function (fig) { return fig.status !== "available" || !fig.png; })
-      .map(function (fig) { return fig.panel; });
     if (omitted.length) {
       var line = el("p", "Omitted: " + omitted.join(", "));
       line.className = "small";

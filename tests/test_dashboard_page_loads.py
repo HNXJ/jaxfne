@@ -7,6 +7,7 @@ integrity attributes, because a subresource-integrity check rejects any stub bod
 Chromium is not installed (per test, so every leg records the same JUnit nodes; ``optional_oracle`` lets the
 comparator classify the skip); any other failure fails the test.
 """
+import base64
 import http.server
 import json
 import re
@@ -32,6 +33,23 @@ STUBS = {
     "katex.min.js": "window.katex = {renderToString: function (tex) { return tex; }};",
 }
 CDN_STYLESHEETS = {"katex.min.css"}
+
+PNG_1PX = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+
+
+def _figure(slug, panel, status="available"):
+    stem = f"{slug}/{panel}"
+    shown = status == "available"
+    return {"slug": slug, "panel": panel, "title": f"{slug} title", "status": status, "docs_pages": [],
+            "html": f"{stem}.html" if shown else None, "png": f"{stem}.png" if shown else None,
+            "png_dark": f"{stem}.dark.png" if shown else None}
+
+
+# Two groups: alpha with two stills and one omitted panel, beta with one still.
+FIGURES = [_figure("alpha", "raster"), _figure("alpha", "rates"), _figure("alpha", "field", status="omitted"),
+           _figure("beta", "spectrum")]
 
 HEADING_IS = "label => { const h = document.querySelector('#view h2'); return h !== null && h.textContent === label; }"
 
@@ -72,14 +90,19 @@ def _serve(root):
 
 def _build_site(base, broken=False):
     """Copy dashboard/ to base/site/dashboard. The Figures tab fetches ../figures/manifest.json, so the
-    copy gets an empty manifest beside it; the repository has none (CI builds it into gh-pages)."""
+    copy gets a small manifest with 1-px stills beside it; the repository has none (CI builds it into gh-pages)."""
     site = base / "site"
     shutil.copytree(DASH, site / "dashboard")
     index = site / "dashboard" / "index.html"
     index.write_text(re.sub(r' integrity="[^"]*"', "", index.read_text(encoding="utf-8")), encoding="utf-8")
     manifest = site / "figures" / "manifest.json"
     manifest.parent.mkdir(parents=True)
-    manifest.write_text(json.dumps({"build_sha": "0" * 40, "figures": []}), encoding="utf-8")
+    manifest.write_text(json.dumps({"build_sha": "0" * 40, "figures": FIGURES}), encoding="utf-8")
+    for fig in FIGURES:
+        for name in filter(None, (fig["png"], fig["png_dark"])):
+            still = manifest.parent / name
+            still.parent.mkdir(exist_ok=True)
+            still.write_bytes(PNG_1PX)
     if broken:
         app = site / "dashboard" / "app.js"
         app.write_bytes(app.read_bytes() + b"\nthis is not valid javascript (((\n")
@@ -136,11 +159,18 @@ def test_page_renders_from_committed_data_without_errors(browser, tmp_path):
         assert page.text_content("#devsha") == "build dev@" + dev_sha[:7]
         assert page.get_attribute("#devsha", "href") == "https://github.com/hnxj/jaxfne/commit/" + dev_sha
 
-        # The overview matrix copies every criterion once, with its own verdict mark.
-        marks = {"pass": "✓", "fail": "✗", "pending": "…"}
-        expected = sorted(marks[c["verdict"]] for p in data["papers"] for c in p.get("criteria") or [])
-        assert expected, "fixture: replications.json must hold criteria"
-        assert sorted(page.locator("table.matrix .matrix-cell").all_text_contents()) == expected
+        # The two overview matrices copy every criterion once, with its own verdict mark: paper
+        # replications in the first, core-method checks (not preregistered) in the second.
+        marks = {"pass": "✓", "fail": "✗", "pending": "…", "incomplete": "◌"}
+        for label, core in (("Criteria at a glance", False), ("Core-method checks", True)):
+            expected = sorted(marks[c["verdict"]] for p in data["papers"] for c in p.get("criteria") or []
+                              if (p["class"] == "core method") == core)
+            assert expected, f"fixture: replications.json must hold criteria for {label!r}"
+            cells = page.locator(f'table.matrix[aria-label="{label}"] .matrix-cell')
+            assert sorted(cells.all_text_contents()) == expected, label
+            caption = page.locator("#view h3", has_text=label).locator("xpath=following-sibling::p[1]").text_content()
+            for verdict, mark in marks.items():
+                assert f"{mark} {verdict}" in caption, f"{label}: the caption must name {verdict}"
 
         # Check 1: every tab, clicked in turn, renders with no page error and no console error.
         tabs = page.eval_on_selector_all("#tabs a", "els => els.map(e => e.dataset.tab)")
@@ -157,6 +187,48 @@ def test_page_renders_from_committed_data_without_errors(browser, tmp_path):
         hrefs = page.eval_on_selector_all("#view a.card", "els => els.map(e => e.getAttribute('href'))")
         assert hrefs == ["#model/" + p["id"] for p in data["papers"]], hrefs
         assert errors == [], f"on the models view: {errors}"
+
+
+def test_figures_index_opens_filters_and_follows_the_theme(browser, tmp_path):
+    site = _build_site(tmp_path)
+    with _session(browser, site) as (page, errors):
+        page.click('#tabs a[data-tab="figures"]')
+        page.wait_for_function(HEADING_IS, arg="Figures", timeout=15000)
+        groups = page.locator("details.fig-group")
+        cards = page.locator(".fig-card")
+
+        # Groups render collapsed, with no cards built, and the summary counts the omitted panels.
+        assert groups.locator("summary strong").all_text_contents() == ["alpha", "beta"]
+        assert page.locator("details.fig-group[open]").count() == 0
+        assert cards.count() == 0, "a closed group builds no cards"
+        assert groups.locator(".fig-count").all_text_contents() == ["2 figures · 1 omitted", "1 figure"]
+
+        # Opening a group builds its cards and only its cards.
+        groups.nth(0).locator("summary").click()
+        cards.first.wait_for(timeout=15000)
+        assert cards.locator("h4").all_text_contents() == ["raster", "rates"]
+        assert groups.nth(1).locator(".fig-card").count() == 0
+
+        # The theme toggle swaps every still, covers and cards, between its light and dark source.
+        def sources():
+            return page.eval_on_selector_all("details.fig-group img", "els => els.map(e => e.getAttribute('src'))")
+
+        stems = ["alpha/raster", "alpha/raster", "alpha/rates", "beta/spectrum"]
+        light = [f"../figures/{stem}.png" for stem in stems]
+        dark = [f"../figures/{stem}.dark.png" for stem in stems]
+        seen = {}
+        for _ in range(3):  # the toggle cycles system, light and dark
+            page.click("#theme-toggle")
+            seen[page.get_attribute("html", "data-theme")] = sources()
+        assert seen == {"system": light, "light": light, "dark": dark}  # the context's system scheme is light
+
+        # The filter narrows the groups and opens the ones it keeps.
+        page.fill('input[type="search"]', "SPECTRUM")
+        assert groups.locator("summary strong").all_text_contents() == ["beta"]
+        assert page.locator("details.fig-group[open]").count() == 1
+        assert cards.locator("h4").all_text_contents() == ["spectrum"]
+        page.wait_for_load_state("networkidle")
+        assert errors == [], f"on the figures tab: {errors}"
 
 
 def test_collector_reports_a_broken_app_js(browser, tmp_path):
