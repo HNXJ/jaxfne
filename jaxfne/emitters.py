@@ -31,6 +31,7 @@ from ._hdp_adaptive import (
 )
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
+from .validation import _holds_tracer
 
 
 def _source_proxy_from_components(
@@ -1097,6 +1098,15 @@ def sign_only_tau_inh_ms() -> float:
 def resolve_receptor_index(edges: EdgeList) -> jax.Array:
     """Return per-edge receptor indices as int32 regardless of storage width."""
     return edges.receptor_index.astype(jnp.int32)
+
+
+def _excitatory_edges(weight: jax.Array, receptor_index: jax.Array) -> jax.Array:
+    """Per-edge excitatory mask from the sign of the baseline weight.
+
+    The receptor index is the position of a mechanism in the declared table, so index 0 can be
+    GABA_A and NMDA can be index 1. It decides only for a weight of exactly zero (0 = excitatory).
+    """
+    return jnp.where(weight == 0, receptor_index == 0, weight > 0)
 
 
 # Name of the mechanism whose ``tau_ms`` is the tau -> 0 limit (P-051, ruled 2026-10-28).
@@ -3059,7 +3069,9 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # Homeostatic synaptic plasticity (off when eta == 0):
     #   dw_{j->i} = eta * (r_star - r_i) * x_j   (homeostatic sign: inputs to an
     #   over-active post-neuron i downscale; to a silent one upscale). x_j is a
-    #   presynaptic activity trace (tau_x_ms). Weights are clipped to [w_min, w_max].
+    #   presynaptic activity trace (tau_x_ms). Clipping preserves each edge's
+    #   baseline sign: [max(w_min, 0), max(w_max, 0)] for excitatory edges and
+    #   [min(w_min, 0), min(w_max, 0)] for inhibitory edges.
     eta: float = 0.0,
     tau_x_ms: float = 100.0,
     w_min: float = -10.0,
@@ -3109,6 +3121,15 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             high-k_gain result as a smooth target.
         g_min, g_max: clipped excitability bias bounds (default [-12, 8])
         r_max: clipped trace bound (default 1.0)
+        eta: rate of synaptic scaling, ``dw/dt = eta (r_star - r_post) x_pre`` (default 0: weights
+            stay fixed). Must be a concrete number; it selects the code path.
+        tau_x_ms: time constant of the presynaptic trace ``x_pre`` in ms (default 100)
+        w_min, w_max: weight bounds when ``eta != 0`` (defaults -10, 10), scalars or one value per
+            edge. Each weight keeps its sign: a positive weight stays in ``[w_min, w_max]`` with
+            both ends raised to at least 0, a negative one with both ends lowered to at most 0.
+            So ``w_min > 0`` sets every inhibitory weight to 0, and ``w_max < 0`` every
+            excitatory one. ``w_min > w_max`` raises ``ValueError``; the check is skipped when a
+            bound is traced.
 
     Returns:
         (voltages, spikes, sources, diagnostics_dict) where diagnostics_dict includes
@@ -3210,10 +3231,17 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # so this is a trace-time branch (no jit conditional).
     enable_plasticity = float(eta) != 0.0
     if enable_plasticity:
+        # A traced bound (jit, grad or vmap over w_min or w_max) has no value to check here.
+        if not _holds_tracer(w_min, w_max) and np.any(np.asarray(w_min) > np.asarray(w_max)):
+            raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
         eta_arr = jnp.asarray(eta, dtype=jdtype)
         decay_x = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
         w_min_arr = jnp.asarray(w_min, dtype=jdtype)
         w_max_arr = jnp.asarray(w_max, dtype=jdtype)
+        exc_mask = _excitatory_edges(weight, resolve_receptor_index(edges))
+        zero = jnp.asarray(0.0, dtype=jdtype)
+        w_lo = jnp.where(exc_mask, jnp.maximum(w_min_arr, zero), jnp.minimum(w_min_arr, zero))
+        w_hi = jnp.where(exc_mask, jnp.maximum(w_max_arr, zero), jnp.minimum(w_max_arr, zero))
         if init_state is not None and "w" in init_state:
             w0 = jnp.asarray(init_state["w"], dtype=jdtype)
         else:
@@ -3250,9 +3278,9 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
                 r_star_arr + (r - r_star_arr) * decay_r + alpha_arr * spikes, 0.0, r_max_arr
             )
             x_next = x * decay_x + spikes  # presynaptic trace
-            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped.
+            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped without crossing zero.
             dw = eta_arr * (r_star_arr - r_next[post]) * x_next[pre]
-            w_next = jnp.clip(w + dt * dw, w_min_arr, w_max_arr)
+            w_next = jnp.clip(w + dt * dw, w_lo, w_hi)
             v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype
@@ -3705,16 +3733,16 @@ def simulate_edge_recurrent_izhikevich_hdp(
     outcome, which is only known after step 4.
 
     jaxfne's native synapse model is current-based: each edge carries one
-    signed scalar weight (``edges.weight``) added directly to input current,
-    with a binary ``edges.receptor_index`` (0 = excitatory, 1 = inhibitory).
-    The four declarative :func:`standard_receptor_specs` receptor classes
-    (AMPA, NMDA, GABA_A, GABA_B) are metadata only and are not instantiated as
+    signed scalar weight (``edges.weight``) added directly to input current.
+    ``edges.receptor_index`` is the position of the edge's mechanism in the
+    declared receptor table. The four declarative
+    :func:`standard_receptor_specs` receptor classes (AMPA, NMDA, GABA_A, GABA_B) are metadata only and are not instantiated as
     separate synapse populations in the constructed network, and there is no
     conductance/reversal-potential term in the dynamics. HDP's excitatory
-    weight class is therefore ``receptor_index == 0`` (the AMPA+NMDA role) and
-    its inhibitory weight class is ``receptor_index == 1`` (the GABA_A+GABA_B
-    role) -- the weight ODEs operate on the edge's existing signed native
-    weight, not on a separately-modeled conductance. ``W_i`` is computed from
+    weight class is therefore the edges with a positive baseline weight and its
+    inhibitory class those with a negative one; an edge of weight zero counts as
+    excitatory at ``receptor_index == 0`` -- the weight ODEs operate on
+    the edge's existing signed native weight, not on a separately-modeled conductance. ``W_i`` is computed from
     a neuron's *outgoing* edges (``edges.pre == i``); ``I_syn_i`` from its
     *incoming* edges (``edges.post == i``, the existing ``syn`` term).
 
@@ -3886,7 +3914,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
     decay = jnp.exp(-dt / tau_syn_ms)
     n_neurons = params.v0.shape[0]
     resolved_edge_weight = _resolved_edge_weight(edges, jdtype, params)
-    exc_mask = resolve_receptor_index(edges) == 0
+    exc_mask = _excitatory_edges(resolved_edge_weight, resolve_receptor_index(edges))
 
     if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, (int, np.integer)):
         raise ValueError("h_state_dim must be a positive integer")

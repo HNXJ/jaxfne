@@ -1,0 +1,26 @@
+{
+ "E": {
+  "rate_hz": 3.9589,
+  "rate_se": 0.0063,
+  "external": 14.6516,
+  "external_se": 0.0455,
+  "recurrent": 14.4461,
+  "recurrent_se": 0.0452,
+  "inhibition": -9.403,
+  "inhibition_se": 0.0363,
+  "f0": 0.7979,
+  "f0_se": 0.0041
+ },
+ "I": {
+  "rate_hz": 10.0225,
+  "rate_se": 0.009,
+  "external": 11.0875,
+  "external_se": 0.0235,
+  "recurrent": 11.0092,
+  "recurrent_se": 0.0234,
+  "inhibition": -7.7083,
+  "inhibition_se": 0.0202,
+  "f0": 0.6301,
+  "f0_se": 0.0031
+ }
+}

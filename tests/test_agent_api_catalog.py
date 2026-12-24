@@ -89,7 +89,7 @@ def test_runtime_capability_catalog_reproducible():
     root_names = {r["name"] for r in cat if r["root_export"]}
     assert root_names == set(PUBLIC_EXPORTS)
     assert len(PUBLIC_EXPORTS) == 210
-    assert len(cat) == 407
+    assert len(cat) == 408
 
     for fn in SPECTRO_REQUIRED:
         hits = discover_capabilities(fn)

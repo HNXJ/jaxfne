@@ -1,0 +1,46 @@
+Criteria 2 to 5 with the held-out genome seeds 401 to 405, each run once at commit 5d59541b on the CPU.
+
+== seed 401
+.....                                                                    [100%]
+test_c2_degrees_and_levels[1]: genome seed 1 -> 401
+test_c3_randomness_and_one_round_control: genome seed 4 -> 401
+test_c4_same_simulation_as_simulate_adex: genome seed 11 -> 401
+test_c4_float32_against_simulate_adex_in_float32: genome seed 11 -> 401
+test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased: genome seed 13 -> 401
+5 passed, 25 deselected in 78.42s (0:01:18)
+
+== seed 402
+.....                                                                    [100%]
+test_c2_degrees_and_levels[1]: genome seed 1 -> 402
+test_c3_randomness_and_one_round_control: genome seed 4 -> 402
+test_c4_same_simulation_as_simulate_adex: genome seed 11 -> 402
+test_c4_float32_against_simulate_adex_in_float32: genome seed 11 -> 402
+test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased: genome seed 13 -> 402
+5 passed, 25 deselected in 78.28s (0:01:18)
+
+== seed 403
+.....                                                                    [100%]
+test_c2_degrees_and_levels[1]: genome seed 1 -> 403
+test_c3_randomness_and_one_round_control: genome seed 4 -> 403
+test_c4_same_simulation_as_simulate_adex: genome seed 11 -> 403
+test_c4_float32_against_simulate_adex_in_float32: genome seed 11 -> 403
+test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased: genome seed 13 -> 403
+5 passed, 25 deselected in 78.21s (0:01:18)
+
+== seed 404
+.....                                                                    [100%]
+test_c2_degrees_and_levels[1]: genome seed 1 -> 404
+test_c3_randomness_and_one_round_control: genome seed 4 -> 404
+test_c4_same_simulation_as_simulate_adex: genome seed 11 -> 404
+test_c4_float32_against_simulate_adex_in_float32: genome seed 11 -> 404
+test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased: genome seed 13 -> 404
+5 passed, 25 deselected in 77.84s (0:01:17)
+
+== seed 405
+.....                                                                    [100%]
+test_c2_degrees_and_levels[1]: genome seed 1 -> 405
+test_c3_randomness_and_one_round_control: genome seed 4 -> 405
+test_c4_same_simulation_as_simulate_adex: genome seed 11 -> 405
+test_c4_float32_against_simulate_adex_in_float32: genome seed 11 -> 405
+test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased: genome seed 13 -> 405
+5 passed, 25 deselected in 77.89s (0:01:17)

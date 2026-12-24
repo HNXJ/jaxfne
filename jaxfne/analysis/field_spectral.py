@@ -14,9 +14,10 @@ Conventions shared by every function here:
   their peak magnitude (each population's summed current, each cell's current and each
   transfer entry by its own peak where the output compares them), so none depends on the
   units of the sources and no fixed floor decides a value. Zero power gives 0 for each of
-  them, and their gradients stay finite when a population or a cell is silent.
-* Only an exact zero denominator gives 0: NaN input gives NaN in every output that depends
-  on it.
+  them except ``M`` of ``cross_to_self_power_ratio``, which is NaN there, and their gradients
+  stay finite when a population or a cell is silent.
+* Only an exact zero denominator is replaced: NaN input gives NaN in every output that
+  depends on it.
 * A relative closure error is the largest absolute mismatch divided by the largest magnitude
   among the quantities compared. It is computed from the returned powers, not the normalized
   ones: it is NaN where these overflow and 0 where all of them underflow to 0. A closure error
@@ -262,6 +263,21 @@ def _nonnegative_weights(x, n_cols: int, name: str, what: str) -> jax.Array:
     return w
 
 
+def _scaled_sums(weights: jax.Array, own: jax.Array, cross: jax.Array, scale: jax.Array):
+    """``sum_n w[m,n] scale[n,k]^2 (own, cross)[n,k]`` for every row ``m``, in units of ``top[m,k]^2``, and ``top``.
+
+    ``top`` is the largest scale (a power of two) among the terms with a weight and with ``own != 0``, so no term that
+    matters leaves the floating-point range; 1 where there is none.
+    """
+    used = (weights[:, :, None] != 0) & (own != 0)  # (m, n, k)
+    scale = jnp.where(used, scale, 0.0)
+    top = jnp.max(scale, axis=1)
+    top = jnp.where(top == 0, jnp.ones_like(top), top)
+    share = (scale / top[:, None, :]) ** 2
+    prec = jax.lax.Precision.HIGHEST
+    return (*(jnp.einsum("mn,mnk,nk->mk", weights, share, x, precision=prec) for x in (own, cross)), top)
+
+
 def cross_to_self_power_ratio(
     phi_contrib: jax.Array,
     layer_masks: jax.Array,
@@ -297,21 +313,23 @@ def cross_to_self_power_ratio(
         With ``n`` populations ``-1 <= M <= n - 1``: ``M = 0`` for one population, ``n - 1`` for ``n``
         identical ones, ``-1`` for two opposite ones, and the mean over independent random phases is 0.
         ``M`` is dimensionless and unchanged by a common scale of the field and by relabelling the
-        populations. It is computed from the field divided by its peak magnitude (as the neighbouring
-        functions do), so it stays valid for fields whose squares would leave the floating-point range,
-        such as volts of order 1e-25 in float32. ``P_self`` and ``P_cross`` are returned in the units of
-        the input (power = field squared); where that range is left they underflow to 0 or overflow to
-        ``inf`` in the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio
-        is undefined and ``M`` is NaN (``P_cross`` is then 0 as well). A layer and band whose field is
-        about 1e-19 of the peak of the whole ``phi_contrib``, or weaker, also gives NaN in float32,
-        because its normalized power underflows. The gradient is finite wherever ``M`` is.
+        populations. It is computed from the field divided by its peak at each channel and frequency, so
+        it stays valid for fields whose squares would leave the floating-point range, such as volts of
+        order 1e-25 in float32, and for a weak layer beside a strong one, as long as the field itself is
+        a normal number of its dtype. Contributions that cancel within one channel and frequency leave a
+        rounding residue, which counts as field; a sum below about 1e-19 (float32) of the largest
+        contribution counts as 0. ``P_self`` and ``P_cross`` are returned in the units of the input
+        (power = field squared); where that range is left they underflow to 0 or overflow to ``inf`` in
+        the dtype of the input, while ``M`` is still correct. Where ``P_self = 0`` the ratio is undefined
+        and ``M`` is NaN (``P_cross`` is then 0 as well). The gradient is finite wherever ``M`` is.
 
     Raises
     ------
     ValueError
         By argument name: ``phi_contrib`` not 6-D, empty or non-finite; ``layer_masks`` or ``band_masks``
         of the wrong shape, negative, non-finite, or with a layer or band of zero weight.
-        A fixed argument is checked the same way inside ``jax.jit`` as outside.
+        A fixed argument is checked the same way inside ``jax.jit`` as outside. The values of a traced
+        argument are not checked; the bounds of ``M`` need non-negative weights.
     """
     from ..fields.ephaptic import _eager_when_fixed
 
@@ -330,22 +348,23 @@ def cross_to_self_power_ratio(
         wb = _nonnegative_weights(band_masks, n_freq, "band_masks", "band")
 
     rdt = _real_dtype(phi)
-    prec = jax.lax.Precision.HIGHEST
-    # Powers are built from the field divided by its peak (a power of two, so exact): |phi|^2 of a field in
-    # volts can leave the float range although the ratio is fine. The powers are rescaled at the end.
-    scale = _peak_scale(phi, tuple(range(6)))
+    # Powers are built from the field divided by its peak at the same channel and frequency (a power of two, so
+    # exact): |phi|^2 of a field in volts, or of a weak layer beside a strong one, can leave the float range
+    # although the ratio is fine.
+    scale = _peak_scale(phi, (0, 1, 2, 5))
     Phi_pop = jnp.sum(phi / scale, axis=(2, 5))  # (K, P, C, F)
     G = _pair_power(Phi_pop, Phi_pop)  # (C, F, P, P): mean_k Re(Phi_q conj(Phi_p))
     eye = jnp.eye(G.shape[-1], dtype=G.dtype)
     P_self_cf = jnp.sum(G * eye, axis=(2, 3))
     P_cross_cf = jnp.sum(G * (1.0 - eye), axis=(2, 3))
     wl, wb = wl.astype(rdt), wb.astype(rdt)
-    S_n = jnp.einsum("lc,cf,bf->lb", wl, P_self_cf, wb, precision=prec)
-    X_n = jnp.einsum("lc,cf,bf->lb", wl, P_cross_cf, wb, precision=prec)
+    # Channels first, then frequencies; each sum is taken relative to its strongest term that carries power.
+    S_lf, X_lf, top_lf = _scaled_sums(wl, P_self_cf, P_cross_cf, scale.reshape(n_chan, n_freq))
+    S_bl, X_bl, top_bl = _scaled_sums(wb, S_lf.T, X_lf.T, top_lf.T)
+    S_n, X_n, top = S_bl.T, X_bl.T, top_bl.T  # (L, B)
     undefined = S_n == 0
     M = jnp.where(undefined, jnp.nan, X_n / jnp.where(undefined, jnp.ones_like(S_n), S_n))
-    scale = scale.reshape(())
-    return {"M": M, "P_self": S_n * scale * scale, "P_cross": X_n * scale * scale}
+    return {"M": M, "P_self": S_n * top * top, "P_cross": X_n * top * top}
 
 
 def classify_pair_cancellation(
@@ -420,9 +439,10 @@ def decompose_population_pair_cross_spectra(
         ``max_coh_disp_rel_closure_err``.
 
         ``coherency`` is the magnitude ``|S_pq| / sqrt(S_qq S_pp)``; with one taper it is 1
-        by construction. ``proj_cos`` and ``src_cos`` are the cosines of the phases of
-        ``H_pq`` and ``S_pq``. All three, and the polarity-aligned cosine, are dimensionless
-        and 0 for zero power. Each population's summed current is divided by its own peak over
+        by construction for two active populations. ``proj_cos`` and ``src_cos`` are the
+        cosines of the phases of ``H_pq`` and ``S_pq``. All three, and the polarity-aligned
+        cosine, are dimensionless; they are 0 where the source power is 0, ``proj_cos`` where
+        the mean transfer is 0. Each population's summed current is divided by its own peak over
         tapers (per frequency) before ``coherency`` and ``src_cos`` are formed, and each entry
         of ``K_bar`` by its own magnitude before ``proj_cos``, so a weak population keeps its
         phase. ``max_pair_rel_closure_err`` compares ``P_total`` with the sum
@@ -530,8 +550,10 @@ def endogenous_cross_covariance_metrics(I_spectra: jax.Array) -> dict[str, jax.A
         arrays of shape ``(F_freqs,)`` except ``max_rel_closure_err`` scalar).
 
         ``rho_endog = P_cross / ((M - 1) P_auto)``, ``cross_power_frac = P_cross / P_sum``
-        and ``msc`` (the mean over ordered cell pairs of the magnitude-squared coherence;
-        1 by construction with one taper) are dimensionless and 0 for zero power.
+        and ``msc`` (the mean over ordered cell pairs of the magnitude-squared coherence) are
+        dimensionless and 0 for zero power. With one taper every pair of active cells has
+        coherence 1 by construction, so ``msc`` is the share of such pairs; a pair with a silent
+        cell counts as 0.
         ``rho_endog`` and ``cross_power_frac`` use one scale per frequency; ``msc`` divides each
         cell by its own peak over tapers, so a weak cell keeps its coherence.
         ``cross_power_frac`` is 0 only when ``P_auto`` is 0; when ``P_sum`` is 0 and ``P_auto``
@@ -693,6 +715,7 @@ def spectral_field_observation(
 
 __all__ = [
     "classify_pair_cancellation",
+    "cross_to_self_power_ratio",
     "decompose_extracellular_power_4comp",
     "decompose_population_pair_cross_spectra",
     "endogenous_cross_covariance_metrics",

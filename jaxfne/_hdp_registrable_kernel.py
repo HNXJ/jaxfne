@@ -42,7 +42,7 @@ from .emitters import (
     resolve_edge_tau_ms,
     resolve_receptor_index,
 )
-from .emitters import _resolved_edge_weight
+from .emitters import _excitatory_edges, _resolved_edge_weight
 from .hdp_rule import (
     HDPRuleContext,
     check_hdp_rule_params,
@@ -162,8 +162,7 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
     pre = edges.pre.astype(jnp.int32)
     post = edges.post.astype(jnp.int32)
     w_baseline = _resolved_edge_weight(edges, jdtype, params)
-    ri = resolve_receptor_index(edges)
-    exc_mask = ri == 0
+    exc_mask = _excitatory_edges(w_baseline, resolve_receptor_index(edges))
     tau_ms = jnp.maximum(resolve_edge_tau_ms(edges, jdtype), jnp.asarray(1e-6, dtype=jdtype))
     decay = jnp.exp(-dt / tau_ms)
     n_neurons = int(params.v0.shape[0])

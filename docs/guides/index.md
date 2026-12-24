@@ -10,6 +10,12 @@ field proxies, tuning objectives, and exporting manifests.
 - **[PseudoGenome (JDNA)](grammar/jdna.md)**: declarative genome specification and expansion to `NeuronalTensor`
 - **[Model inspection](grammar/model_inspection.md)**: inspecting constructed `Model` state, parameters, and manifests
 
+## Neuron models and pharmacology
+
+- **[Choose a neuron model](models/neuron_models.md)**: the model families, what one unit is in each, and how to declare it
+- **[Drug effects](models/pharmacology.md)**: from an infusion to a concentration, a receptor occupancy and a change in the circuit
+- **[Couple models across scales](models/coupled_systems.md)**: slow and fast models in one simulation, each at its own time step
+
 ## Plasticity and homeostasis
 
 - **[Homeostasis](state/homeostasis.md)**: the minimal computational excitability controller (single `k_gain` dial)
