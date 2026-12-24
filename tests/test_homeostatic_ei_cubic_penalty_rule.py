@@ -23,6 +23,10 @@ from jaxfne.emitters_homeostatic_ei import HomeostaticEIParams, simulate_homeost
 
 N_STEPS = int(6000 / 0.5)
 DT_MS = 0.5
+# N=8 needs the finer step: x reaches about 3.5, past the 2.6 stability limit of explicit Euler on
+# -x^3 at 0.5 ms (tau_x 5 ms), where 11 of 40 seeds diverge. At 0.25 and 0.1 ms none of 40 does.
+DT_N8_MS = 0.25
+N_STEPS_N8 = int(6000 / DT_N8_MS)
 
 
 def _make_params(n: int, G_max: float | None = None):
@@ -75,18 +79,27 @@ def test_h_reaches_interior_equilibrium_at_n8_with_tightened_g_bounds():
     principled derivation (aggregate per-row feedback ceiling n*G_max held
     constant across n), not a change to the shipped construct.py default,
     which stays a flat 5.0 for the hebbian/linear combination it actually
-    ships with."""
+    ships with.
+
+    Seeds 4, 11, 13 and 17 diverge at the 0.5 ms step. H settles at 0.13, the same at 0.25,
+    0.1 and 0.05 ms and after 20 s; 0.16 at 0.5 ms was a step-size error. Since 0.13 is close to
+    the floor of 0.1, the check is that the floor repels H: with H set to H_min and the settled
+    x, dH is positive. The linear rule, which drains H to the floor, must fail that check."""
     params = _make_params(8)
-    voltages, _, _, _, H_hist, diag = simulate_homeostatic_ei(
-        params, n_steps=N_STEPS, dt_ms=DT_MS, key=jax.random.PRNGKey(0),
-        activation_rule="cubic", conductance_rule="hebbian", homeostasis_rule="cubic_penalty",
-    )
-    assert not bool(diag["error"])
-    assert bool(jnp.all(jnp.isfinite(voltages)))
-    H_final = H_hist[-1]
-    assert bool(jnp.all(H_final > float(params.H_min) + 0.05)), (
-        f"H must not collapse to the H_min floor, got {H_final}"
-    )
+    for seed in (0, 4, 11, 13, 17):
+        voltages, _, _, _, H_hist, diag = simulate_homeostatic_ei(
+            params, n_steps=N_STEPS_N8, dt_ms=DT_N8_MS, key=jax.random.PRNGKey(seed),
+            activation_rule="cubic", conductance_rule="hebbian", homeostasis_rule="cubic_penalty",
+        )
+        assert not bool(diag["error"]), f"seed {seed} diverged"
+        assert bool(jnp.all(jnp.isfinite(voltages)))
+        H_late, x_late = H_hist[-1000:].mean(axis=0), voltages[-1000:].mean(axis=0)
+        assert bool(jnp.all(H_late > float(params.H_min) + 0.02)), (
+            f"seed {seed}: H must not collapse to the H_min floor, got {H_late}"
+        )
+        at_floor = jnp.full_like(H_late, params.H_min)
+        assert bool(jnp.all(HOMEOSTASIS_RULES["cubic_penalty"](x_late, at_floor) > 0.0))
+        assert not bool(jnp.all(HOMEOSTASIS_RULES["linear"](x_late, at_floor) > 0.0))
 
 
 def test_h_final_state_is_a_genuine_fixed_point_of_the_rule():
@@ -98,15 +111,16 @@ def test_h_final_state_is_a_genuine_fixed_point_of_the_rule():
     empirically: converged late-window max|dH| is ~0.01 (n=2) / ~0.002 (n=8),
     vs. ~0.2-0.27 during the early/mid transient -- the 0.03 tolerance below
     has real discriminating power, not just headroom padding."""
-    for n in (2, 8):
+    for n, n_steps, dt_ms in ((2, N_STEPS, DT_MS), (8, N_STEPS_N8, DT_N8_MS)):
         params = _make_params(n)
+        late = int(250 / dt_ms)
         voltages, _, _, _, H_hist, diag = simulate_homeostatic_ei(
-            params, n_steps=N_STEPS, dt_ms=DT_MS, key=jax.random.PRNGKey(0),
+            params, n_steps=n_steps, dt_ms=dt_ms, key=jax.random.PRNGKey(0),
             activation_rule="cubic", conductance_rule="hebbian", homeostasis_rule="cubic_penalty",
         )
         assert not bool(diag["error"])
-        x_late = voltages[-500:].mean(axis=0)
-        H_late = H_hist[-500:].mean(axis=0)
+        x_late = voltages[-late:].mean(axis=0)
+        H_late = H_hist[-late:].mean(axis=0)
         dH = HOMEOSTASIS_RULES["cubic_penalty"](x_late, H_late)
         max_dH = float(jnp.max(jnp.abs(dH)))
         assert max_dH < 0.03, (
