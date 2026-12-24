@@ -742,8 +742,12 @@ def finite_coherence_ephaptic_calibration(
     - ``"rms_field"`` when both ``target_rms_mv_per_mm`` and ``model_rms_mv_per_mm`` are given:
       ``alpha_calibrated = target_rms_mv_per_mm / model_rms_mv_per_mm``.
     - ``"variance_scaling"`` when neither RMS argument is given:
-      ``alpha_calibrated = sqrt(1 + M_bio) * density_scale``.
-    Passing only one of the two RMS arguments raises ``ValueError``.
+      ``power_factor = finite_coherence_power_ratio * density_scale^2`` and
+      ``alpha_calibrated = sqrt(power_factor)``. Under ``conserve="finite_coherence_power"``
+      this equals ``1.0`` (variance conserved); under ``conserve="per_cell_current"`` with
+      ``n_sim == n_bio`` and ``coherence_sim == 0`` it equals ``sqrt(1 + M_bio)``.
+    Passing only one of the two RMS arguments, both ``cross_to_self_ratio`` and
+    ``coherence_bio``, or ``cross_to_self_ratio > n_bio - 1`` raises ``ValueError``.
     """
     if (target_rms_mv_per_mm is None) != (model_rms_mv_per_mm is None):
         raise ValueError("Provide both target_rms_mv_per_mm and model_rms_mv_per_mm, or neither")
@@ -751,28 +755,50 @@ def finite_coherence_ephaptic_calibration(
         raise ValueError("Provide either cross_to_self_ratio or coherence_bio, not both")
 
     nb_arg = n_sim if n_bio is None else n_bio
-    beta = density_conservation_scale(
-        n_sim,
-        nb_arg,
-        conserve=conserve,
-        coherence_sim=coherence_sim,
-        coherence_bio=coherence_bio,
+    out_dtype = jnp.promote_types(
+        jnp.result_type(
+            _array(n_sim),
+            _array(nb_arg),
+            _array(coherence_sim),
+            _array(0.0 if coherence_bio is None else coherence_bio),
+            _array(0.0 if cross_to_self_ratio is None else cross_to_self_ratio),
+        ),
+        jnp.float32,
     )
-    ns = _array(n_sim, beta.dtype)
-    nb = _array(nb_arg, beta.dtype)
-    c_s = _array(coherence_sim, beta.dtype)
+    ns = _array(n_sim, out_dtype)
+    nb = _array(nb_arg, out_dtype)
+    c_s = _array(coherence_sim, out_dtype)
 
+    # Derive effective biological pairwise coherence BEFORE calling density_conservation_scale
+    # so cross_to_self_ratio = c * (n_bio - 1) and coherence_bio = c are strictly identical.
     if cross_to_self_ratio is not None:
-        m_bio = _array(cross_to_self_ratio, beta.dtype)
+        m_bio = _array(cross_to_self_ratio, out_dtype)
         _check_nonneg_finite_eager(m_bio, "cross_to_self_ratio")
+        if not _is_traced(m_bio) and not _is_traced(nb):
+            mb_np = np.asarray(jax.device_get(m_bio), dtype=np.float64)
+            nb_np = np.asarray(jax.device_get(nb), dtype=np.float64)
+            max_m = np.maximum(nb_np - 1.0, 0.0)
+            if np.any(mb_np > max_m):
+                raise ValueError("cross_to_self_ratio must be <= max(n_bio - 1, 0)")
         c_b_eff = jnp.where(nb > 1.0, m_bio / jnp.maximum(nb - 1.0, 1.0), 0.0)
     else:
-        c_b_eff = c_s if coherence_bio is None else _array(coherence_bio, beta.dtype)
+        c_b_eff = c_s if coherence_bio is None else _array(coherence_bio, out_dtype)
         if not _is_traced(c_b_eff):
             cb_np = np.asarray(jax.device_get(c_b_eff), dtype=np.float64)
             if not np.all(np.isfinite(cb_np)) or not np.all((cb_np >= 0.0) & (cb_np <= 1.0)):
                 raise ValueError("coherence_bio must be finite and in [0, 1]")
         m_bio = c_b_eff * jnp.maximum(nb - 1.0, 0.0)
+
+    beta = density_conservation_scale(
+        ns,
+        nb,
+        conserve=conserve,
+        coherence_sim=c_s,
+        coherence_bio=c_b_eff,
+    )
+    finite_coh_power_ratio = (nb * (1.0 + m_bio)) / (
+        ns * (1.0 + c_s * jnp.maximum(ns - 1.0, 0.0))
+    )
 
     if target_rms_mv_per_mm is not None and model_rms_mv_per_mm is not None:
         t_rms = _array(target_rms_mv_per_mm, beta.dtype)
@@ -785,7 +811,7 @@ def finite_coherence_ephaptic_calibration(
         rms_factor = alpha_cal
     else:
         calibration_mode = "variance_scaling"
-        power_factor = (1.0 + m_bio) * (beta * beta)
+        power_factor = finite_coh_power_ratio * (beta * beta)
         rms_factor = jnp.sqrt(power_factor)
         alpha_cal = rms_factor
 
@@ -801,7 +827,7 @@ def finite_coherence_ephaptic_calibration(
         "density_scale": beta,
         "coherent_power_ratio": (nb * nb) / (ns * ns),
         "incoherent_power_ratio": nb / ns,
-        "finite_coherence_power_ratio": (nb * (1.0 + m_bio)) / (ns * (1.0 + c_s * jnp.maximum(ns - 1.0, 0.0))),
+        "finite_coherence_power_ratio": finite_coh_power_ratio,
         "rms_amplitude_factor": rms_factor,
         "power_factor": power_factor,
         "units": {

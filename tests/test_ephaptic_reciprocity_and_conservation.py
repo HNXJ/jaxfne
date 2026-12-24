@@ -244,10 +244,29 @@ def test_finite_coherence_ephaptic_calibration_modes_and_guards():
     np.testing.assert_allclose(float(cal_rms["alpha_calibrated"]), 4.0, rtol=1e-6)
     np.testing.assert_allclose(float(cal_rms["power_factor"]), 16.0, rtol=1e-6)
 
+    # Equivalence of cross_to_self_ratio = c * (n_bio - 1) and coherence_bio = c under default conserve
+    c_bio = 0.05
+    m_bio = c_bio * (100.0 - 1.0)
+    cal_by_m = finite_coherence_ephaptic_calibration(
+        e, idx, gL, 0.05, n_sim=100.0, n_bio=100.0, coherence_sim=0.0, cross_to_self_ratio=m_bio
+    )
+    cal_by_c = finite_coherence_ephaptic_calibration(
+        e, idx, gL, 0.05, n_sim=100.0, n_bio=100.0, coherence_sim=0.0, coherence_bio=c_bio
+    )
+    np.testing.assert_allclose(float(cal_by_m["density_scale"]), float(cal_by_c["density_scale"]), rtol=1e-6)
+    np.testing.assert_allclose(float(cal_by_m["alpha_calibrated"]), float(cal_by_c["alpha_calibrated"]), rtol=1e-6)
+    np.testing.assert_allclose(float(cal_by_m["power_factor"]), 1.0, rtol=1e-6)
+    np.testing.assert_allclose(float(cal_by_c["power_factor"]), 1.0, rtol=1e-6)
+    np.testing.assert_allclose(np.asarray(cal_by_m["coupling_matrix"]), np.asarray(cal_by_c["coupling_matrix"]), rtol=1e-6)
+
     # Guards
     with pytest.raises(ValueError, match="target_rms_mv_per_mm"):
         finite_coherence_ephaptic_calibration(e, idx, gL, 0.05, n_sim=100.0, target_rms_mv_per_mm=1.0)
     with pytest.raises(ValueError, match="cross_to_self_ratio"):
         finite_coherence_ephaptic_calibration(
             e, idx, gL, 0.05, n_sim=100.0, cross_to_self_ratio=2.0, coherence_bio=0.1
+        )
+    with pytest.raises(ValueError, match="cross_to_self_ratio"):
+        finite_coherence_ephaptic_calibration(
+            e, idx, gL, 0.05, n_sim=100.0, n_bio=10.0, cross_to_self_ratio=10.0
         )

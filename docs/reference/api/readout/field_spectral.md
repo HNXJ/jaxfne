@@ -440,7 +440,7 @@ Builds the reciprocal `(K_obs, M_src)` matrix `G_avg` in `V / pA` from `disc_ave
 
 ### `density_conservation_scale(n_sim, n_bio, *, conserve, coherence_sim=0.0, coherence_bio=None) -> Array`
 
-Per-cell current scaling factor `beta` conserving the declared population quantity:
+Per-cell current scaling factor `beta` conserving the declared population quantity (`coherence_bio=None` defaults to `coherence_sim`):
 
 | `conserve` | `beta` | Conserved quantity |
 |---|---|---|
@@ -451,7 +451,7 @@ Per-cell current scaling factor `beta` conserving the declared population quanti
 
 ### `finite_coherence_ephaptic_calibration(field_op, obs_index, gL_nS, k_eph_mm, *, n_sim, n_bio=None, coherence_sim=0.0, coherence_bio=None, cross_to_self_ratio=None, target_rms_mv_per_mm=None, model_rms_mv_per_mm=None, conserve="finite_coherence_power", local_mask=None) -> dict`
 
-Calibrates `planar_ephaptic_coupling_matrix` with explicit separation between field power / variance (`coherence_acts_on = "field_variance_power"`) and RMS field amplitude (`sqrt`). When both `target_rms_mv_per_mm` and `model_rms_mv_per_mm` are supplied, `calibration_mode = "rms_field"` and `alpha_calibrated = target_rms_mv_per_mm / model_rms_mv_per_mm`. When neither is supplied, `calibration_mode = "variance_scaling"` and `alpha_calibrated = sqrt(1 + M_bio) * density_scale` where `M_bio = cross_to_self_ratio` or `coherence_bio * (n_bio - 1)` (matching `cross_to_self_power_ratio`). Passing only one RMS argument or both `cross_to_self_ratio` and `coherence_bio` raises `ValueError`.
+Calibrates `planar_ephaptic_coupling_matrix` with explicit separation between field power / variance (`coherence_acts_on = "field_variance_power"`) and RMS field amplitude (`sqrt`). When both `target_rms_mv_per_mm` and `model_rms_mv_per_mm` are supplied, `calibration_mode = "rms_field"` and `alpha_calibrated = target_rms_mv_per_mm / model_rms_mv_per_mm`. When neither is supplied, `calibration_mode = "variance_scaling"`, `power_factor = finite_coherence_power_ratio * density_scale^2`, and `alpha_calibrated = sqrt(power_factor)`, where `M_bio = cross_to_self_ratio` or `coherence_bio * (n_bio - 1)` (matching `cross_to_self_power_ratio`). Passing only one RMS argument, both `cross_to_self_ratio` and `coherence_bio`, or `cross_to_self_ratio > max(n_bio - 1, 0)` raises `ValueError`.
 
 ---
 
