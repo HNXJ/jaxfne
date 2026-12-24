@@ -1,7 +1,7 @@
 """Is the feedforward-gamma / feedback-alpha asymmetry index zero when the two areas are not connected?
 
 The scored P3 v2 run reports the index only for the connected pair. This repeats its per-seed function on seeds
-30-39, connected and with the interareal weights removed. Unsigned; criteria written before the run:
+30-39, connected and with the interareal weights removed. Unsigned; criteria (git cannot show that they came before the run):
   CONNECTED  mDAI > 0.05 on at least 9 of 10 seeds
   NULL       mean mDAI without connections is compatible with 0 (one-sample t, p >= 0.01)
   CONTRAST   connected exceeds unconnected, Welch t, p < 0.001
@@ -15,9 +15,9 @@ import numpy as np
 from scipy import stats
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[4]))
-sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE.parent / "p3_v2"))
+sys.path.insert(0, str(HERE.parents[5]))
+sys.path.insert(0, str(HERE.parents[1]))
+sys.path.insert(0, str(HERE.parents[1] / "p3_v2"))
 
 import run_p3_v2 as R  # noqa: E402
 
@@ -44,7 +44,7 @@ def main():
            "mean_sd": {"connected": [c.mean(), c.std(ddof=1)], "unconnected": [u.mean(), u.std(ddof=1)]},
            "p_null": float(stats.ttest_1samp(u, 0.0).pvalue),
            "p_contrast": float(stats.ttest_ind(c, u, equal_var=False).pvalue), "seeds": out}
-    (HERE / "run" / "granger_null.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+    (HERE.parent / "run" / "granger_null.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({k: res[k] for k in ("criteria", "mean_sd", "p_null", "p_contrast")}, indent=1))
 
 

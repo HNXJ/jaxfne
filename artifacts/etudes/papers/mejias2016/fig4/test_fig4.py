@@ -8,11 +8,13 @@ from pathlib import Path
 os.environ.setdefault("JAX_PLATFORMS", "cpu")
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / "checks"))
 
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 import authors_port as AP  # noqa: E402
+import mean_input as M  # noqa: E402
 import run_fig4 as F  # noqa: E402
 
 
@@ -92,3 +94,25 @@ def test_the_scorer_passes_the_papers_pattern_and_refuses_its_opposite_and_an_un
     assert not wrong["criteria"]["FF-GAMMA"] and not wrong["lesson_test_holds"]
     leak = F.score(_planted(True, null_effect=True))
     assert not leak["criteria"]["NULL"] and not leak["lesson_test_holds"]
+
+
+def test_the_constant_input_is_the_mean_the_other_area_sends_and_reaches_every_unit():
+    trials = json.loads((HERE / "run" / "trials_authors.json").read_text())
+    extra = M.mean_input(trials, "FB")
+    deep = np.mean([r["11"][2] for r in trials["FB/stim/coupled"]])
+    np.testing.assert_allclose(extra[0], np.array([0.1, 0.5, 0.9, 0.5]) * deep)
+    spec = M.constant_spec("FB", extra)
+    assert all(r.source_area == r.target_area for r in spec.area_connections)
+    got = [[t.drive for layer in area.layers for t in layer.neuron_types] for area in spec.areas]
+    base = np.zeros((2, 4))
+    base[:, [0, 2]] = F.currents("FB", "stim")
+    np.testing.assert_allclose(got, base + extra)
+
+
+def test_the_mean_input_scorer_fails_when_the_constant_input_does_nothing():
+    trials = _planted(True)
+    same = {p: trials[f"{p}/rest/coupled"] for p in F.PROTOCOLS}
+    none = M.score(trials, same)["criteria"]
+    assert not none["GAMMA-MEAN"] and not none["ALPHA-MEAN"] and none["GAMMA-SYNC"]
+    all_mean = M.score(trials, {p: trials[f"{p}/stim/coupled"] for p in F.PROTOCOLS})["criteria"]
+    assert not all_mean["GAMMA-SYNC"]
