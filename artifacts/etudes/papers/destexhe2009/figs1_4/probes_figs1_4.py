@@ -311,7 +311,9 @@ def main():
     else:
         res = cmd_replay(out / "fig34.json", Path(args.cache), args.workers)
     res["git_sha"] = r.lane_kit.git_sha(r._ROOT)
-    res["jax"] = __import__("jax").__version__
+    import jax
+
+    res["jax"] = jax.__version__
     path = out / (args.command + ".json")
     path.write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
     print("wrote", path)

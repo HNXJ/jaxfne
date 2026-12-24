@@ -129,7 +129,7 @@
    "tc_hz": 0.0
   }
  ],
- "git_sha": "91d8609b57925fa617383d295f62d0424a2beaaa",
+ "git_sha": "918793018dd77380ecf4543234f4636ac3a4bebb",
  "jax": "0.10.2",
  "long_kicks": [
   {
@@ -289,6 +289,12 @@
  },
  "starting_states": {
   "random_states": {
+   "ge=25 gi=25": {
+    "alive": 0,
+    "alive_re_hz": [],
+    "alive_tc_hz": [],
+    "n": 150
+   },
    "ge=30 gi=100": {
     "alive": 121,
     "alive_re_hz": [
@@ -327,6 +333,12 @@
     "n": 150
    },
    "ge=30 gi=30": {
+    "alive": 0,
+    "alive_re_hz": [],
+    "alive_tc_hz": [],
+    "n": 150
+   },
+   "ge=35 gi=35": {
     "alive": 0,
     "alive_re_hz": [],
     "alive_tc_hz": [],
@@ -393,6 +405,26 @@
     "pulse_pA": -250.0,
     "re_hz": 34.0,
     "tc_hz": 17.0
+   },
+   {
+    "alive": false,
+    "ge_nS": 25.0,
+    "gi_nS": 25.0,
+    "last_spike_ms": 3440.6,
+    "pulse_ms": 3000.0,
+    "pulse_pA": -250.0,
+    "re_hz": 0.0,
+    "tc_hz": 0.0
+   },
+   {
+    "alive": false,
+    "ge_nS": 35.0,
+    "gi_nS": 35.0,
+    "last_spike_ms": 3574.4,
+    "pulse_ms": 3000.0,
+    "pulse_pA": -250.0,
+    "re_hz": 0.0,
+    "tc_hz": 0.0
    }
   ],
   "tc0_hyperpolarized_numpy": [
@@ -435,6 +467,26 @@
     "last_spike_ms": 4955.9,
     "re_hz": 34.0,
     "tc_hz": 17.0
+   },
+   {
+    "alive": false,
+    "dt_ms": 0.1,
+    "dur_ms": 5000.0,
+    "ge_nS": 25.0,
+    "gi_nS": 25.0,
+    "last_spike_ms": 877.1,
+    "re_hz": 0.0,
+    "tc_hz": 0.0
+   },
+   {
+    "alive": false,
+    "dt_ms": 0.1,
+    "dur_ms": 5000.0,
+    "ge_nS": 35.0,
+    "gi_nS": 35.0,
+    "last_spike_ms": 1251.4,
+    "re_hz": 0.0,
+    "tc_hz": 0.0
    },
    {
     "alive": true,

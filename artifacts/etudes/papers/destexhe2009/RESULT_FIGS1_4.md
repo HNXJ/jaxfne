@@ -1,7 +1,8 @@
 # destexhe2009 Figs. 1-4: result under criteria v1 (DRAFT, NOT OWNER-SIGNED)
 
 Criteria `prereg/FIGS1_4_v1.md`, unchanged; no v2 and no new seeds. Outputs `results_figs1_4/fig1.json`, `fig2.json`,
-`fig34.json` hold every number of every run. Fig. 1 and 2 at code SHA `0e84218a`; the 780 runs of Figs. 3-4 started
+`fig34.json` hold every number of every run. The scripts named below and `fig1_digitized.json` are in `figs1_4/` (moved
+there after the runs; the recorded SHAs have them one level up). Fig. 1 and 2 at code SHA `0e84218a`; the 780 runs of Figs. 3-4 started
 on `4209df86` (restartable cache, no model change), and `fig34.json` was assembled by `run_figs1_4.py fig34` from that
 cache. Part of that cache was filled by a parallel launcher that was not committed, so all 780 runs were repeated with
 `probes_figs1_4.py replay`: 780 of 780 rows are identical (`results_figs1_4/replay.json`). jax 0.10.2, CPU, float32,
@@ -55,8 +56,10 @@ Post-result, not scored. `probes_figs1_4.py probes` -> `results_figs1_4/probes.j
   30/30**. No sustained state found here has the RE rate F2b asks for (9.0-13.2 Hz). Other conductance pairs were not
   scanned from these states.
 
-So the Fig. 2 FAIL holds at the printed 30 nS. The silence seen at other conductances in the sensitivity runs below
-belongs to initiation by Poisson kick and does not show that the circuit cannot sustain activity there.
+So the Fig. 2 FAIL holds at the printed 30 nS. At 60 nS the silence in the sensitivity runs below belongs to
+initiation by Poisson kick. At 25/25 and 35/35 nS the same three starting-state probes (TC0 `w` = -400 pA, the
+-250 pA step, the 150 random states) were run and none is alive at the end (0 of 150 at each). So their silence is not
+attributed to the kick; these probes do not show that no sustained state exists there.
 
 ## Sensitivity (prereg ranges)
 

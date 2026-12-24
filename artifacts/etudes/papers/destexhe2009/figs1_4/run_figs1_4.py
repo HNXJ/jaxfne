@@ -16,10 +16,11 @@ import sys
 from pathlib import Path
 
 # P-025 repo-root guard: pull jaxfne from this checkout, never site-packages.
-_ROOT = str(Path(__file__).resolve().parents[4])
+_ROOT = str(Path(__file__).resolve().parents[5])
 if sys.path[:1] != [_ROOT]:
     sys.path.insert(0, _ROOT)
 
+import jax  # noqa: E402
 import numpy as np  # noqa: E402
 
 import jaxfne as jtfne  # noqa: E402
@@ -520,7 +521,7 @@ def main(argv=None):
     else:
         res = cmd_fig2() if args.command == "fig2" else cmd_fig34(out / "fig34_runs.jsonl")
     res["git_sha"] = lane_kit.git_sha(_ROOT)
-    res["jax"] = __import__("jax").__version__
+    res["jax"] = jax.__version__
     path = out / (args.command + ".json")
     path.write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
     print("wrote", path)
