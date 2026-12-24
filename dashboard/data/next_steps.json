@@ -1,0 +1,299 @@
+{
+ "inputs": {
+  "ledger": "artifacts/programme/gaps/next_steps_ledger.jsonl",
+  "sha256": "05747cc17a62abee60cae3f0c523c523afa7a44c3a91659a0ef1fdaeed76562f"
+ },
+ "weights": {
+  "untested_or_absent": 1.0,
+  "conditional": 0.5,
+  "extra": 0.1
+ },
+ "every_nth_place_to_least_tried_kind": 5,
+ "least_tried_kind": "fitting",
+ "ranked": [
+  {
+   "id": "ns-potjans-rescore",
+   "kind": "replication",
+   "lesson": "The full-scale column gives asynchronous irregular activity with the published layer rates; the synchrony measure in the first score was biased.",
+   "falsifier": "After the synchrony estimator is fixed, the saved rasters of five seeds still fail the asynchrony criterion, or the layer rates are unchanged.",
+   "score": 6.666666667,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 1,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.15,
+    "cost_ratio": 1.0,
+    "C": 0.15
+   },
+   "place_reason": "score",
+   "rank": 1
+  },
+  {
+   "id": "ns-destexhe-lts-7b",
+   "kind": "replication",
+   "lesson": "Rebound-bursting cells let asynchronous irregular activity survive in a much smaller network (Fig. 7B).",
+   "falsifier": "At N = 500 with 5 % LTS cells against 0 %, on 10 fresh seeds each, survival time under the preregistered rule is not longer with LTS cells.",
+   "score": 4.0,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 1.0,
+    "C": 0.25
+   },
+   "place_reason": "score",
+   "rank": 2
+  },
+  {
+   "id": "ns-mejias-r1r2",
+   "kind": "replication",
+   "lesson": "Superficial layers make gamma and deep layers alpha/low-beta, in the two-area network, on fresh seeds.",
+   "falsifier": "With deep drive raised from 6 to 10 on fresh seeds, superficial gamma or phase-amplitude coupling does not exceed an uncoupled null.",
+   "score": 4.0,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 1,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 1.0,
+    "C": 0.25
+   },
+   "place_reason": "score",
+   "rank": 3
+  },
+  {
+   "id": "ns-izh-rz-step",
+   "kind": "replication",
+   "lesson": "One two-variable model with four parameters reproduces the resonator (RZ) damped oscillation and its switch to repetitive spiking.",
+   "falsifier": "With a small sustained step plus a brief pulse, the 0.3 s single-cell run shows no damped oscillation, or no switch to repetitive spiking at the declared step size.",
+   "score": 2.0,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 1.0,
+    "C": 0.25
+   },
+   "place_reason": "score",
+   "rank": 4
+  },
+  {
+   "id": "ns-lee-long-presentation",
+   "kind": "replication",
+   "lesson": "The two-area E-PV-SST-VIP predictive-coding network oscillates near 6 Hz and its three interneuron silencings have distinct signatures.",
+   "falsifier": "With a 2 s presentation (about 100 tau) and recorded traces, there is no damped oscillation or an autocorrelation peak near 6 Hz, or the silencing order differs from the declared one.",
+   "score": 2.0,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.5,
+    "cost_ratio": 1.0,
+    "C": 0.5
+   },
+   "place_reason": "score",
+   "rank": 5
+  },
+  {
+   "id": "ns-pcl-fig2-controls",
+   "kind": "replication",
+   "lesson": "Inhibitory plasticity grows inhibition onto predictable neurons and that inhibition removes the predictable spikes; only the first half is shown.",
+   "falsifier": "With the same learned weights, jittering neuron 0's spikes by about 50 ms removes no less suppression than leaving them aligned, or the removed spikes are all independent ones, or an equal-weight control suppresses as much.",
+   "score": 2.0,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 1.0,
+    "C": 0.25
+   },
+   "place_reason": "score",
+   "rank": 6
+  },
+  {
+   "id": "ns-wacongne-prospective",
+   "kind": "replication",
+   "lesson": "The mismatch response reflects active prediction, not passive habituation: it needs NMDA-dependent plasticity.",
+   "falsifier": "On 5 fresh seeds, a zero-weight (W = 0) arm shows the same oddball, alternation and omission responses as the trained network, or AA vs AB and BA vs BB do not differ on NMDA.",
+   "score": 0.5,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 1.0,
+    "cost_ratio": 1.0,
+    "C": 1.0
+   },
+   "place_reason": "score",
+   "rank": 7
+  },
+  {
+   "id": "ns-brunel-ai-independent",
+   "kind": "replication",
+   "lesson": "The asynchronous irregular state of the Brunel network has the published cell regularity at point C.",
+   "falsifier": "An independent implementation of point C (one seed) gives a CV and kappa that differ from the published 0.40 and 0.20 by more than the declared tolerance, or from the jaxfne values.",
+   "score": 0.25,
+   "terms": {
+    "L": 0.1,
+    "unblocked": 0,
+    "V": 0.1,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.4,
+    "cost_ratio": 1.0,
+    "C": 0.4
+   },
+   "place_reason": "score",
+   "rank": 8
+  }
+ ],
+ "waiting_for_HN": [
+  {
+   "id": "ns-potjans-scale03",
+   "kind": "replication",
+   "lesson": "At scale 0.3 with fresh seeds the column keeps the published rates and asynchronous irregular activity.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-caminos-fig5b",
+   "kind": "replication",
+   "lesson": "PV and SOM perturbations act differently on the gamma rhythm (Fig. 5B).",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-caminos-cellrep-seeds",
+   "kind": "replication",
+   "lesson": "PV cells set the oscillation frequency and SOM cells its amplitude.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-pcl-fig3-static",
+   "kind": "replication",
+   "lesson": "After predictive-inhibition training the cells behave like V1 simple and complex cells.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-t90-deep-rhythm",
+   "kind": "integrated",
+   "lesson": "A kernel-LFP column with realistic layers shows deep-layer power with a rhythmic peak.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-active-dendrites",
+   "kind": "integrated",
+   "lesson": "Calcium plateau spikes and back-propagating spikes can be added to the two-compartment cell without breaking its Phase B invariants.",
+   "waits_for": "HN"
+  }
+ ],
+ "needs_hours": [
+  {
+   "id": "ns-mejias-30area",
+   "kind": "integrated",
+   "lesson": "Across 30 anatomically wired areas the functional hierarchy follows the anatomical one.",
+   "hours_basis": "none recorded for a 30-area run"
+  },
+  {
+   "id": "ns-jdna-learning-at-scale",
+   "kind": "jdna",
+   "lesson": "One genome of a few numbers whose circuit learns as well at 1e6 cells as at 1e3.",
+   "hours_basis": "none recorded for the learning benchmark (the kernel alone runs 1M cells in about 8 s, receipt 11)"
+  },
+  {
+   "id": "ns-mixfam",
+   "kind": "tensor",
+   "lesson": "Two cell families in one tensor run through one factorization.",
+   "hours_basis": "none recorded"
+  },
+  {
+   "id": "ns-izh-10k-timed",
+   "kind": "tensor",
+   "lesson": "Tens of thousands of two-variable neurons run in real time.",
+   "hours_basis": "none: no recorded run time exists for that size (map_results)"
+  },
+  {
+   "id": "ns-optax-scan-loops",
+   "kind": "fitting",
+   "lesson": "Model.tune runs its optimizer loop as a jit lax.scan, not as a no-loop handle stub.",
+   "hours_basis": "none recorded"
+  },
+  {
+   "id": "ns-tune-batch-defaults",
+   "kind": "fitting",
+   "lesson": "Batched candidates at B = 16 and 64 are faster than B = 1 without changing results.",
+   "hours_basis": "none recorded; needs an uncontended GPU"
+  }
+ ],
+ "ties": [
+  [
+   "ns-destexhe-lts-7b",
+   "ns-mejias-r1r2"
+  ],
+  [
+   "ns-izh-rz-step",
+   "ns-lee-long-presentation",
+   "ns-pcl-fig2-controls"
+  ]
+ ],
+ "closures": 0,
+ "closed_by_kind": {
+  "replication": 0,
+  "jdna": 0,
+  "tensor": 0,
+  "integrated": 0,
+  "fitting": 0
+ },
+ "q_used": false,
+ "note": "q is shown but not used: 0 of 20 closures; ranked by V / C",
+ "top5_sensitivity": {
+  "L[untested_or_absent]x0.5": {
+   "entering": [
+    "ns-pcl-fig2-controls"
+   ],
+   "leaving": [
+    "ns-lee-long-presentation"
+   ]
+  },
+  "L[untested_or_absent]x2.0": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[conditional]x0.5": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[conditional]x2.0": {
+   "entering": [
+    "ns-pcl-fig2-controls"
+   ],
+   "leaving": [
+    "ns-lee-long-presentation"
+   ]
+  },
+  "L[extra]x0.5": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[extra]x2.0": {
+   "entering": [],
+   "leaving": []
+  }
+ },
+ "proposal_only": "this file proposes an order; it changes no stack, verdict, criterion or sources file"
+}
