@@ -1,0 +1,83 @@
+"""The Fig. 4 circuit equals the authors' tables, and the scorer can fail."""
+
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("JAX_PLATFORMS", "cpu")
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import numpy as np
+import pytest
+
+import authors_port as AP
+import run_fig4 as F
+
+
+def _matrix(coupled):
+    """Realized weights as an 8 x 8 (post, pre) matrix in the authors' unit order, V1 then V4."""
+    import jaxfne as J
+    from jaxfne import neuronal_tensor as nt
+    from jaxfne._construct_rate import rate_edge_arrays
+
+    model = J.construct(F.fig4_spec(F.currents("FF", "stim"), coupled),
+                        nt.RuntimeConfiguration(seed=0, duration_ms=10.0, dt_ms=F.DT_MS, emitter="rate"))
+    order = [(a, l, t) for a in ("V1", "V4") for l in ("L23", "L56") for t in ("E", "PV")]
+    idx = [order.index((r["area"], r["layer"], r["cell_type"])) for r in model.neuron_table()]
+    e = rate_edge_arrays(model)
+    m = np.zeros((8, 8))
+    for pre, post, w in zip(np.asarray(e["pre"]), np.asarray(e["post"]), np.asarray(e["weight"])):
+        m[idx[int(post)], idx[int(pre)]] += float(w)
+    return m
+
+
+@pytest.mark.parametrize("coupled", (True, False))
+def test_realized_weights_equal_the_authors_tables(coupled):
+    want = np.zeros((8, 8))
+    want[:4, :4] = want[4:, 4:] = AP.J
+    if coupled:
+        want[:4, 6] = AP.FB  # V4 L5/6 E onto V1
+        want[4:, 0] = AP.FF  # V1 L2/3 E onto V4
+    np.testing.assert_allclose(_matrix(coupled), want, atol=1e-6)
+
+
+def test_currents_are_the_captions_values():
+    assert F.currents("FF", "rest").tolist() == [[2, 4], [2, 4]]
+    assert F.currents("FF", "stim").tolist() == [[17, 19], [2, 4]]
+    assert F.currents("FB", "stim").tolist() == [[1, 1], [16, 16]]
+
+
+def test_peak_power_finds_the_line_above_the_floor_frequency():
+    t = np.arange(0, 10, F.DT_MS / 1000.0)
+    x = 3.0 * np.sin(2 * np.pi * 10 * t) + np.sin(2 * np.pi * 45 * t)
+    assert F.peak_power(x, 30.0)[1] == pytest.approx(45.0, abs=0.2)
+    assert F.peak_power(x, 3.0)[1] == pytest.approx(10.0, abs=0.2)
+
+
+def _planted(gamma_up, null_effect=False):
+    rng = np.random.default_rng(1)
+    data = {}
+    for p in F.PROTOCOLS:
+        for c in ("rest", "stim"):
+            for k in ("coupled", "uncoupled"):
+                rows = []
+                for _ in range(30):
+                    r = {u: [float(v), 40.0, 5.0] for u, v in zip(("00", "01", "10", "11"), rng.gamma(20, 0.05, 4))}
+                    if c == "stim" and (k == "coupled" or null_effect):
+                        if p == "FF":
+                            r["10"][0] *= 3.0 if gamma_up else 1 / 3.0
+                        else:
+                            r["00"][0] /= 3.0
+                            r["01"][0] *= 3.0
+                    rows.append(r)
+                data[f"{p}/{c}/{k}"] = rows
+    return data
+
+
+def test_the_scorer_passes_the_papers_pattern_and_refuses_its_opposite_and_an_uncoupled_effect():
+    assert F.score(_planted(True))["lesson_test_holds"]
+    wrong = F.score(_planted(False))
+    assert not wrong["criteria"]["FF-GAMMA"] and not wrong["lesson_test_holds"]
+    leak = F.score(_planted(True, null_effect=True))
+    assert not leak["criteria"]["NULL"] and not leak["lesson_test_holds"]
