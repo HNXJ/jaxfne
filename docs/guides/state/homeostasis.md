@@ -6,7 +6,9 @@ intrinsic excitability bias. One extra parameter per emitter; switching
 it on does three things at once:
 
 - **Counters hyperactivity**: pulls runaway/saturated units back down.
-- **Counters hypoactivity**: nudges silent units into working range.
+- **Counters hypoactivity**: nudges silent units into working range. This applies where the rate trace can fall
+  below its target: the Jaxley emitter below, or a built-in run resumed from such a state. In a fresh built-in run
+  with default settings the bias is zero or negative, so the controller acts as a damper.
 - **Models short-term adaptation**: the slow rate trace yields spike-frequency
   adaptation.
 
@@ -21,7 +23,8 @@ Per neuron, a slow activity trace `r` tracks recent firing; a restoring bias `g`
 adds to the input current:
 
 ```
-r ← decay · r + (1 − decay) · activity          # slow rate trace
+r ← clip(r_star + decay · (r − r_star) + alpha · spike, 0, r_max)   # built-in kernel, starts at r_star
+r ← decay · r + (1 − decay) · window_rate                           # Jaxley emitter
 g  = clip(k_gain · (r_star − r), g_min, g_max)   # over-active → g < 0, under-active → g > 0
 I  ← I + g                                        # excitability bias into the input current
 ```
@@ -63,14 +66,14 @@ diag = model.last_homeostasis_diagnostics()   # {"g_bias": ..., "r_trace": ...}
 | `r_star` | Target activity set-point the controller restores toward |
 | `k_gain` | Restoring gain (`0` = disabled / null; default `1.0`) |
 | `tau_r_ms` | Time constant of the slow rate trace |
-| `alpha` | Trace update mixing factor |
+| `alpha` | Jump of the rate trace at each spike (default `1.0`) |
 | `g_min`, `g_max` | Clamp on the excitability bias |
 | `r_max` | Activity-trace ceiling |
 | `eta` | Rate of synaptic scaling, `dw/dt = eta (r_star - r_post) x_pre` (default `0`: weights stay fixed) |
 | `tau_x_ms` | Time constant of the presynaptic trace `x_pre` (default `100`) |
 | `w_min`, `w_max` | Weight bounds when `eta` is on (default `-10`, `10`). A weight stops at zero and keeps its sign: excitatory weights use the part of `[w_min, w_max]` above zero, inhibitory weights the part below. `w_min > 0` therefore sets all inhibitory weights to 0, and `w_max < 0` all excitatory ones |
 
-With `eta > 0` this rule lowers weights. The rate trace starts at `r_star`, each spike raises it, and it decays back to `r_star`, so `r_star - r_post` is zero or negative: excitatory weights shrink toward zero and inhibitory weights grow stronger. Weights rise only while the trace is below `r_star`, as in a run resumed from such a state.
+With `eta > 0`, `alpha >= 0` and `r_star <= r_max`, the rule itself lowers weights in a fresh run. The rate trace starts at `r_star`, each spike raises it, and it decays back to `r_star`, so `r_star - r_post` is zero or negative: excitatory weights shrink toward zero and inhibitory weights grow stronger. The rule raises weights while the trace is below `r_star`: a run resumed from such a state, `r_star > r_max`, or `alpha < 0`. A weight that starts outside its bounds moves to the nearest bound at the first step.
 
 `model.last_homeostasis_diagnostics()` returns per-neuron `g_bias` and
 `r_trace` from the latest `enable_homeostasis=True` run (or `None` if the

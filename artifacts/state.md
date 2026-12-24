@@ -3,7 +3,7 @@
 Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.18` PUBLISHED 2026-12-22: `main` `80f62be8` / PR `#146`, tag `v0.5.18` `cf206c26` on `d03407ab`, tree `5925fc18`, PyPI `0.5.18` via `publish.yml` `#51217378575`, `release-dist` `17612601960`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-22
 Version: 0.5.18 (published)
 Posture: maintenance_only
-Target milestone: none declared; the work for 0.5.19 is on `_temp_*` branches
+Target milestone: 0.5.19; candidate on `_temp_release_0519`, release held for HN
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 

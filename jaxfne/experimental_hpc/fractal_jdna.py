@@ -3,9 +3,12 @@
 Experimental; not exported from ``jaxfne``. Design and pass criteria:
 ``artifacts/etudes/jdna/fractal/SPEC.md`` in the repository, which also holds the genomes.
 
-Usage::
+Usage, from the root of the repository::
 
-    genome = FractalGenome.load("genome_v2.json").with_depth(1)  # 4000 cells, 2,822,400 synapses
+    from jaxfne.experimental_hpc.fractal_jdna import FractalGenome, FractalSim, SimConfig
+
+    genome = FractalGenome.load("artifacts/etudes/jdna/fractal/genome_v2.json")
+    genome = genome.with_depth(1)  # 4000 cells, 2,822,400 synapses
     sim = FractalSim(genome, SimConfig(plasticity="byte"))
     state, out = sim.run(sim.init(), 20)  # 20 steps; out["n_spikes"] is [steps, cell types]
 
