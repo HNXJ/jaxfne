@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3048 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3049 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1276,6 +1276,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `i_ref must be > 0` |
 | `ValueError` | `H0 must have shape ({...},), got {...}` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
+| `ValueError` | `w_min ({...}) must be <= w_max ({...})` |
 | `ValueError` | `record_stride must be a positive integer; got {...}` |
 | `ValueError` | `record_stride must be a positive integer; got {...}` |
 | `ValueError` | `{...} must be a 1D integer index array; got shape {...} dtype {...}` |

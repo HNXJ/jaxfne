@@ -66,6 +66,9 @@ diag = model.last_homeostasis_diagnostics()   # {"g_bias": ..., "r_trace": ...}
 | `alpha` | Trace update mixing factor |
 | `g_min`, `g_max` | Clamp on the excitability bias |
 | `r_max` | Activity-trace ceiling |
+| `eta` | Rate of synaptic scaling, `dw/dt = eta (r_star - r_post) x_pre` (default `0`: weights stay fixed) |
+| `tau_x_ms` | Time constant of the presynaptic trace `x_pre` (default `100`) |
+| `w_min`, `w_max` | Weight bounds when `eta` is on (default `-10`, `10`). A weight stops at zero and keeps its sign |
 
 `model.last_homeostasis_diagnostics()` returns per-neuron `g_bias` and
 `r_trace` from the latest `enable_homeostasis=True` run (or `None` if the

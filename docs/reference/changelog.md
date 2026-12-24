@@ -9,6 +9,8 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+## v0.5.19 (2026-12-24)
+
 ### Added
 
 - Reference page `reference/api/readout/field_spectral.md` for the functions of `jaxfne.analysis.field_spectral` and `jaxfne.fields.ephaptic`; `cross_to_self_power_ratio` is exported from `jaxfne.analysis`.
@@ -23,6 +25,7 @@ the rules those releases were held to and are historical context for readers.
 ### Fixed
 
 - HDP on the Izhikevich edge-list route keeps the sign of every weight. It took excitation and inhibition from the receptor index, which is the position of a mechanism in the declared table: with AMPA and NMDA declared, NMDA weights turned negative at the first plastic step, with GABA_A declared first both classes swapped, and negative weights on the first mechanism (inhibitory cells wired through a single AMPA mechanism, for example) turned positive. This applied to the default rule and to registered rules such as `pkpd_modulation`. The class now follows the sign of the weight. Numbers are unchanged where every positive weight has receptor index 0 and every negative weight index 1.
+- `simulate_edge_recurrent_izhikevich_homeostatic` with `eta != 0` (`homeostasis_params={"eta": ...}`) stops each weight at zero. Weights were clipped to `[w_min, w_max]` alone, so with the default bounds `[-10, 10]` excitatory weights turned inhibitory and the other way round. Runs in which a weight reached zero give other numbers. `w_min > w_max` raises `ValueError`. With `eta = 0`, the default, nothing changes.
 - `cross_to_self_power_ratio` gives the ratio of a weak layer or band beside a strong one in float32; about 1e-19 of the strongest field and below it returned NaN.
 - The docstrings of `simulate_adex_seed_batch` and `simulate_lif_seed_batch` promised bit-identical results. They now say what holds: spikes and random draws are exact, and the membrane potential has a declared contract of 1e-4 mV. On AdEx with jax 0.11.2, 11 of 192 seeds exceed that contract just before a spike, with a largest gap of 2.3e-4 mV.
 
