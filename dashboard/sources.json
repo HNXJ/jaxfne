@@ -1747,7 +1747,7 @@
         "The authors compute neither an sf selectivity index nor F1/F0; T2's ratio and T4's log ratio are the prereg's (diagnostic, unscored).",
         "21 % of complex cells prefer the lowest tested sf.",
         "The authors' tuning-curve data archive is not opened (Hamm's call).",
-        "P6 library path not attempted (B1)."
+        "Library path: the jaxfne core event scan ran all 3168 grating files with local inhibition off (R5-approximate) and fails the same tests as the standalone port; a public-API run is not done."
       ]
     },
     {
@@ -3741,8 +3741,8 @@
       "sensitivity": [],
       "charts": [],
       "open": [
-        "Sensitivity set S1 (N = 6250, fixed in-degrees) needs a lane option and has not run; S2 (5 s window) and S3 (dt 0.05 ms) ran unscored on seeds 4-5: labels hold except point C seed 4 at dt 0.05 (RESULT_P3).",
-        "Library path P6 and the P7 insight page.",
+        "Sensitivity runs are unscored: S1 (N = 6250) loses the oscillatory label at point D on all five seeds; S2 (5 s window) holds; S3 (dt 0.05 ms) holds except point C seed 4 (RESULT_P3).",
+        "Library path: a public-API run at dt 0.5 ms passes 8 of 9 (the fast rhythm reads 200 Hz), at dt 0.1 ms 9 of 9, and fresh seeds 101 to 104 pass all nine (p6/RESULT_P6.md, p6/RESULT_P6_FRESH.md). The P7 insight page is not written.",
         "No replica score: the panel inventory needs the figure legends, and the Springer page refused access (2026-11-03)."
       ]
     },
@@ -5222,7 +5222,7 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` ready; Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and Stage-1 Hebbian gap G2 remain open.",
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` is scored on held-out seeds 20 to 24: Hebbian learning (`rate_hebbian_weight_update`) beats shuffled and untrained weights at toy scale on 5 of 5 seeds. Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and the full-scale run remain open.",
       "preregs": [],
       "files": {},
       "criteria": [],
@@ -5230,7 +5230,7 @@
       "charts": [],
       "open": [
         "Core gap G1 (`relu` zero-intercept transfer) closed in `jaxfne/emitters_rate.py`; Stage-0 Fig. 7 original stimulus amplitudes (`173` vs `[135, 215]`) remain open.",
-        "Core gap G2: inter-area Hebbian learning rule Eq. 2 requires an HDP realization; training hyperparameters (`gamma_w`, `dt`, `W_init`) remain unknown from main text."
+        "Core gap G2 (inter-area Hebbian rule, Eq. 2) is closed by `rate_hebbian_weight_update`; the training hyperparameters (`gamma_w`, `dt`, `W_init`) of the paper-scale run remain unknown from the main text."
       ]
     },
     {
