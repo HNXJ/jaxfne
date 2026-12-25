@@ -3990,6 +3990,10 @@
           {
             "kind": "numerics",
             "text": "The external drive has no 0.5 ms synaptic filter (each arrival deposits 0.1756 mV at once, PORT_SPEC.md row 12; the effect is estimated at 0.07 Hz at most, not verified), and delays are folded to positive values and truncated to one step (row 10; the effect is unknown)."
+          },
+          {
+            "kind": "scoring",
+            "text": "The synchrony order rests on a post hoc, unsigned rescore of the signed rasters with the summed count of 100 cells; the signed run reported a statistic that cannot see synchrony."
           }
         ]
       },
@@ -4851,7 +4855,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/mejias2016/fig4/RESULT_FIG4.md",
               "state": "holds with a condition",
-              "note": "Peak power over rest, 30 trials: V4 gamma 3.53, V1 gamma 0.35 and V1 alpha 1.63 in jaxfne; 3.58, 0.58 and 1.32 in a NumPy transcription of the authors' code. Without the connections all are 0.94 to 0.98 and none is significant. The criteria were committed before the run and are unsigned."
+              "note": "Peak power over rest, 30 trials: V4 gamma 3.53, V1 gamma 0.35 and V1 alpha 1.63 in jaxfne; 3.58, 0.58 and 1.32 in a NumPy transcription of the authors' code. Without the connections they are 0.94 to 0.98 in jaxfne and 0.92 to 0.94 in the NumPy loop, and none reaches p < 0.001. The criteria were committed before the run and are unsigned."
             }
           },
           {

@@ -25,7 +25,8 @@ Post hoc, `checks/check_floor.py`.
 
 The paper replaces the other area by a constant input of the same mean and reports that this gives most of the gamma
 rise and most of the alpha rise, and that synchrony between the areas adds a substantial part of the gamma rise.
-Criteria and code were committed before this run (`c2b26c30`), in `checks/mean_input.py`. Share of each effect that the
+Criteria and code were committed before this run (`c2b26c30`), in `checks/mean_input.py`, but after a reviewer's trial on
+the NumPy loop had shown that a constant input raises V4 gamma, lowers V1 gamma and raises V1 alpha. Share of each effect that the
 constant input gives, with a 95 % bootstrap interval over trials (the intervals are post hoc):
 
 | Effect | jaxfne | Authors' loop | Authors' loop, floor at 0 (post hoc) |
@@ -34,7 +35,8 @@ constant input gives, with a 95 % bootstrap interval over trials (the intervals 
 | V1 gamma drop | 1.00 [1.00, 1.01] | 1.00 [0.99, 1.00] | 1.00 [0.99, 1.00] |
 | V1 alpha rise | 0.82 [0.65, 1.00] | 0.25 [-0.09, 0.44] | 0.49 [0.36, 0.61] |
 
-- **V4 gamma, synchrony part: passes on both routes** (p 5e-14 and 1e-12). More than half of the rise needs the rhythmic input.
+- **V4 gamma, synchrony part: passes on both routes** (p 5e-14 and 1e-12). The point
+  estimates put more than half of the rise on the rhythmic input; the interval of the authors' loop reaches one half.
 - **V4 gamma, constant part: fails on both routes.** The constant input doubles gamma (x2.02 and x2.13), but its share is
   below the 0.5 set here for the paper's "major part". That number is this lane's reading, not the paper's.
 - **V1 alpha, constant part: unresolved.** It passes in jaxfne and fails in the authors' loop (p 0.14). The floor on

@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T00:00:53Z",
-    "dev_sha": "482a7d58f67db44419e3494b192b70c23b387884",
-    "data_revision": "373b907c383043fda9ba3c6d03647b324a80b7498b3a92e9c7de855fea8b1ab9"
+    "utc": "2026-12-25T00:34:55Z",
+    "dev_sha": "941e5f17816bdf9a7f84a358f16330c1ac2eae80",
+    "data_revision": "4aaceebb2ac0a3eab22a3538f4757cc5bdbfe72c45b85a743272cf264e9e99cd"
   },
   "papers": [
     {
@@ -6666,6 +6666,10 @@
           {
             "kind": "numerics",
             "text": "The external drive has no 0.5 ms synaptic filter (each arrival deposits 0.1756 mV at once, PORT_SPEC.md row 12; the effect is estimated at 0.07 Hz at most, not verified), and delays are folded to positive values and truncated to one step (row 10; the effect is unknown)."
+          },
+          {
+            "kind": "scoring",
+            "text": "The synchrony order rests on a post hoc, unsigned rescore of the signed rasters with the summed count of 100 cells; the signed run reported a statistic that cannot see synchrony."
           }
         ]
       }
@@ -7522,7 +7526,7 @@
             "text": "Driving V1 raises V4 superficial gamma, and driving V4 lowers V1 superficial gamma and raises V1 deep alpha (Fig. 4).",
             "discriminating": true,
             "state": "holds with a condition",
-            "note": "Peak power over rest, 30 trials: V4 gamma 3.53, V1 gamma 0.35 and V1 alpha 1.63 in jaxfne; 3.58, 0.58 and 1.32 in a NumPy transcription of the authors' code. Without the connections all are 0.94 to 0.98 and none is significant. The criteria were committed before the run and are unsigned.",
+            "note": "Peak power over rest, 30 trials: V4 gamma 3.53, V1 gamma 0.35 and V1 alpha 1.63 in jaxfne; 3.58, 0.58 and 1.32 in a NumPy transcription of the authors' code. Without the connections they are 0.94 to 0.98 in jaxfne and 0.92 to 0.94 in the NumPy loop, and none reaches p < 0.001. The criteria were committed before the run and are unsigned.",
             "criteria": null,
             "record": "artifacts/etudes/papers/mejias2016/fig4/RESULT_FIG4.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/fig4/RESULT_FIG4.md"

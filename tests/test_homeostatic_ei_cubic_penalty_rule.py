@@ -23,8 +23,9 @@ from jaxfne.emitters_homeostatic_ei import HomeostaticEIParams, simulate_homeost
 
 N_STEPS = int(6000 / 0.5)
 DT_MS = 0.5
-# N=8 needs the finer step: at 0.5 ms (tau_x 5 ms) its resting |x| of about 2.6 is at the stability limit
-# of explicit Euler on -x^3, x swings to 4.9, and 11 of 40 seeds diverge. At 0.25 and 0.1 ms none of 40 does.
+# N=8 needs the finer step: its resting |x| of about 3.2 is past the stability limit (2.6) of explicit Euler on
+# -x^3 at 0.5 ms (tau_x 5 ms), so x oscillates, swings to 4.9, and 11 of 40 seeds diverge. At 0.25 and 0.1 ms
+# none of 40 does.
 DT_N8_MS = 0.25
 N_STEPS_N8 = int(6000 / DT_N8_MS)
 
@@ -85,8 +86,8 @@ def test_h_reaches_interior_equilibrium_at_n8_with_tightened_g_bounds():
     0.1 and 0.05 ms and after 20 s; 0.16 at 0.5 ms was a step-size error. Since 0.13 is close to
     the floor of 0.1, one check is that the floor repels H: with H set to H_min and the settled
     x, dH is positive. The linear rule, which drains H to the floor, must fail that check. The
-    settled value itself is checked too: a restoring term of half, double or linear strength
-    moves it to 0.121, 0.198 or 0.165."""
+    settled value itself is checked too: a restoring term of half or double strength, or one
+    linear in H - 1, moves it to 0.121, 0.198 or 0.165."""
     params = _make_params(8)
     for seed in (0, 4, 11, 13, 17):
         voltages, _, _, _, H_hist, diag = simulate_homeostatic_ei(
