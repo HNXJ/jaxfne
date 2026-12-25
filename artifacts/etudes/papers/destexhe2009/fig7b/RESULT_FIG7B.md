@@ -37,7 +37,8 @@ The kick is a new random draw at 0.05 ms.
   Over all 38 LTS networks firing at 5 s the two medians are 2.45 and 2.18. Neither the script nor the source record
   gives a window for the paper's value, so the window is a possible cause, not a shown one.
 - The kick reaches 100 of the 500 cells (20 %), as in the authors' script; the paper's text says 2 to 10 %. No other kick
-  was scored.
+  was scored. The paper also says (section 2.3) that other kicks were tried where activity was unstable, so its one network
+  is not a success rate to compare with 29 of 40.
 - Survival time on these seeds, not scored: at 0.1 ms LTS networks outlast those without in 34 of 40 seeds, with 6 ties
   (85 %, under the 90 % the first design asked for). At 0.05 ms it is 33 longer, 2 ties and 5 shorter; in four of the 5
   (seeds 302, 309, 336, 337) the LTS network dies first, by 0.3 to 1.9 s, and in seed 321 both are still firing.

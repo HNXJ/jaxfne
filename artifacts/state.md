@@ -9,6 +9,12 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **Replications and a tuning fix (`2026-12-25`, `468c1bcb` with this entry on top, on `dev@17516a22`; `posture: maintenance_only` preserved):**
+  - **Contents:** Lee 2025 at full size, Mejias Fig. 3, Destexhe Fig. 7B, the Izhikevich RZ step, the Brunel default step, Fig. 10C of the source-to-field paper, and gradient tuning that now follows the declared burn-in, window end and weights of `rate_targets`.
+  - **Destexhe Fig. 7B (`fig7b/`, unsigned):** with 5 % LTS cells 29 of 40 new networks of 500 cells hold irregular activity at 5 s, without them 0 of 40. The first registered rule failed (8 of 10, 9 needed), CV is 2.58 against 2.07, and Figs. 7A and 9 are not run; reading: partly.
+  - **Gate:** on `43d67d0a`, audits and `10447 passed, 58 skipped, 0 failed`, and the 16 paper lanes in a separate job, because a session job ends after two hours; on `468c1bcb` (adds Fig. 7B alone), audits and the tests that read its files, `2084 passed, 25 skipped, 0 failed`.
+  - **Review:** non-writer ACCEPT for each part. **Hosted CI:** not run on this commit.
+
 - **Main-lesson records and repairs (`2026-12-25`, `dev@0d6d91e4`, 43 commits; `posture: maintenance_only` preserved):**
   - **Contents:** a main-lesson record with a derived state for each paper, the ranked list of next steps, Mejias Fig. 4, the correction of the Mejias one-area weight scale, the Wacongne standards option, GSDR options, live model widgets, jax 0.12 bounds (not in effect).
   - **Gate, all on `0d6d91e4` and in three jobs, because a session job ends after two hours:** audits and `10423 passed, 58 skipped, 0 failed`; 13 paper lanes; then `soplata2017` and `vogels2011`; `wacongne2012` ran past the 3600 s step cap when serial and passed `22 of 22` on 4 workers.
