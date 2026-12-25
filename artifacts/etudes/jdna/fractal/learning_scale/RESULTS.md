@@ -314,6 +314,8 @@ E is the network after training, L the same after 8 s more with plasticity on an
 
 **By the rule of SPEC.md section 22: supported.** 12 of 12 paired networks pass, none is near the sd limit, and all 12 unpaired networks meet their limits. 12 of 12 shows a pass rate above 0.78 (one-sided 95 %) for networks of this small model: 5,184 cells with the learned input of d 12. It is a reason to test the rule at size, no evidence about size.
 
+**This is a repeat with a changed baseline.** Test 7 stays undetermined: 4 of 6, because two networks missed B ≥ 3 times B before, where B before was one noisy readout. After that failure the baseline was changed to the untrained network averaged over the same four times, and the test was run on new seeds. The change did not make the result: with the old single readout (-0.65 to 0.71 Hz) all 12 networks also pass. With the new one (at most 0.21 Hz) the limit that decides is B ≥ 2 Hz.
+
 | Over 12 networks | paired | unpaired | untrained |
 |---|---|---|---|
 | B, mean of four times (Hz) | 2.95 (sd 0.48, 2.20 to 3.84; limit 2) | -0.07 to 0.26 | -0.49 to 0.21 |
@@ -323,7 +325,7 @@ E is the network after training, L the same after 8 s more with plasticity on an
 | A-B byte at 32 s | 3.20 to 3.33 | 0.08 to 0.09 | below 0.01 |
 | C-D byte at 32 s | 0.03 to 0.05 | 0.08 to 0.10 | below 0.01 |
 
-- **The weights hold.** From 1 to 32 s with plasticity on, no in-group, A-B or C-D mean of a trained network moved by more than 0.0004 byte. Without cues at most 0.000012 of the E spikes passed the gate.
-- **The resting weight is where the derivation puts it:** 3.3 bytes for links whose partner fired just before, below 0.1 for the others.
-- **The price stays.** 20 cues to B alone take the A→B byte from 2.78 to 3.61 to 0.93 to 1.11 and B to 0.46 to 1.34 Hz. After 60 cues to A alone B is still 2.18 to 3.61 Hz, but most of B→A is gone.
-- Not tested: other depths, all links learned at once, noise at every cell, and any larger network.
+- **The weights hold.** From 1 to 32 s with plasticity on, no in-group, A-B or C-D mean of a trained network moved by as much as 0.0005 byte. In the frozen readouts, over 3 s without cues, fewer than 0.000013 of the E spikes passed the gate; it was not counted during the 32 s themselves.
+- **The resting weight is where the derivation puts it:** about 3.3 bytes for links whose partner fired just before. The two directions of the pair differ from network to network: A→B 2.78 to 3.61, B→A 2.86 to 3.62. Links that were never paired have 0.03 to 0.13; the highest is A→B of the unpaired networks (0.10 to 0.13), where A was cued just before B.
+- **The price stays.** Cues to a receiver without its partner erase the link into it. After 20 cues to B alone the A→B byte is 0.93-1.11 (before: 2.78-3.61) and B is 0.46-1.34 Hz. After 60 cues to A alone B is still 2.18 to 3.61 Hz, but most of B→A is gone.
+- Not tested: other depths, all links learned at once, noise at every cell, and any larger network. The numbers of the rule were chosen on other seeds of this same model, the margin above 3.3 bytes is small (networks with 4 to 5 bytes everywhere burst), and a constant c needs inhibition that grows with depth (SPEC.md, section 21). The model is a C program of its own that was checked against the kernel's cells and bytes; the rule was not in the kernel at that time.
