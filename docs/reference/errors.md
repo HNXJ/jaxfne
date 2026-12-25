@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3063 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3064 raise sites in 136 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -548,6 +548,12 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `ParadigmEvent {...} sets metadata['target_layer']={...} but no layer_labels were provided; pass laye` |
 | `ValueError` | `ParadigmEvent {...} sets metadata['target_layer']={...} but no neuron has that layer label.` |
 | `ValueError` | `Unknown checkpoint schema: {...} (supported: {...})` |
+
+**`jaxfne/_model_evaluate.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `empty rate window: burn_in_ms={...}, window_end_ms={...} leave no step of a {...} ms run` |
 
 **`jaxfne/_model_simulate.py`**
 
