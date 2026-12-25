@@ -36,6 +36,7 @@ def _set(rows, arm, count, value):
     (_rows(none=5000.0), "fails"),
     (_set(_rows(), "none", 1, 5000.0), "holds"),
     (_set(_rows(), "none", 2, 5000.0), "fails"),
+    (_set(_rows(), "none", 3, 4900.0), "holds with a condition"),
 ])
 def test_lesson_follows_the_registered_rules(rows, lesson):
     assert F.score(rows)["lesson"] == lesson
@@ -54,6 +55,56 @@ def test_measure_reads_the_last_spike_and_the_end_state():
     assert row["alive"] is False
     spikes[49000, 7] = True
     assert F.measure(spikes, 0.1, 1)["alive"] is True
+
+
+def test_end_state_and_windows_use_the_registered_times():
+    cells = F.N_E + F.N_I
+    for step, alive in ((47999, False), (48000, True)):
+        spikes = np.zeros((50000, cells), dtype=bool)
+        spikes[step, 0] = True
+        assert F.measure(spikes, 0.1, 1)["alive"] is alive
+    rng = np.random.default_rng(0)
+    spikes = np.zeros((50000, cells), dtype=bool)
+    spikes[:30000:200, :40] = True
+    spikes[30000:, :40] = rng.uniform(size=(20000, 40)) < 0.005
+    row = F.measure(spikes, 0.1, 1)
+    for name, start in (("cv", 500), ("late_cv", 30000)):
+        assert row[name] == F.D.cv_isi(spikes[start:], 0.1)
+    for name, start in (("cc", 500), ("late_cc", 30000)):
+        assert row[name] == F.D.pairwise_cc(spikes[start:], 0.1, seed=1)
+    assert row["cv"] != F.D.cv_isi(spikes, 0.1) and row["late_cv"] > 0.9 > row["cv"]
+
+
+def test_registered_values_are_the_authors():
+    assert F.ARMS == {"none": (1.0, 5.0), "lts": (20.0, 0.0), "b0": (1.0, 0.0)}
+    assert (F.P_LTS, F.PROBABILITY, F.N_E, F.N_I, F.T_MS) == (0.05, 0.08, 400, 100, 5000.0)
+    marked = [F.marked_cells(s).size for s in range(1000, 1200)]
+    assert np.mean(marked) == pytest.approx(20.0, abs=1.0)
+
+
+@pytest.mark.parametrize("dt_ms", [0.1, 0.05])
+def test_kernel_receives_the_registered_network_and_kick(monkeypatch, dt_ms):
+    from jaxfne import emitters_adex
+
+    seen = {}
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return {"spikes": np.zeros((1, 1))}
+
+    monkeypatch.setattr(emitters_adex, "simulate_adex", spy)
+    base = F.D.build_spec(n_rs=F.N_E, n_fs=F.N_I, seed=901, probability=F.PROBABILITY)
+    F.simulate(base, 901, dt_ms, 5000.0)
+    assert np.array_equal(seen["ext_targets"], np.arange(100))
+    assert np.allclose(seen["ext_lambda"], 20 * dt_ms / 70.0)
+    assert np.allclose(seen["ext_weight_nS"], 6.0)
+    assert int(np.max(seen["ext_t_start_steps"])) == 0
+    assert int(np.max(seen["ext_t_stop_steps"])) == round(50.0 / dt_ms)
+    assert set(np.asarray(seen["edge_delay_steps"]).tolist()) == {round(0.1 / dt_ms)}
+    from_e = np.asarray(seen["edge_pre"]) < 400
+    weight = np.asarray(seen["edge_weight_nS"])
+    assert np.allclose(weight[from_e], 6.0) and np.allclose(weight[~from_e], 67.0)
+    assert seen["n_steps"] == round(5000.0 / dt_ms)
 
 
 def test_arms_change_only_the_marked_cells():
@@ -109,9 +160,18 @@ GOOD = {("lts", 0.1): 30, ("lts", 0.05): 30, ("none", 0.1): 5, ("none", 0.05): 5
     ({("none", 0.05): 28}, 2.0, "partly"),
     ({("none", 0.1): 28}, 2.0, "fails"),
     ({("none", 0.1): 40}, 2.0, "fails"),
+    ({("none", 0.1): 24}, 2.0, "fails"),
+    ({("none", 0.1): 20}, 2.0, "holds with a condition"),
 ])
 def test_followup_lesson_follows_its_rules(change, cv, lesson):
     assert F.score_followup(_followup({**GOOD, **change}, cv))["lesson"] == lesson
+
+
+def test_followup_median_uses_the_sustained_lts_runs():
+    rows = _followup(GOOD)
+    for r in rows:
+        r["cv"] = 1.9 + 0.01 * (r["seed"] - F.FOLLOWUP_SEEDS[0])
+    assert F.score_followup(rows)["median_cv"] == pytest.approx(1.9 + 0.01 * 14.5)
 
 
 @pytest.mark.parametrize("change, expected", [

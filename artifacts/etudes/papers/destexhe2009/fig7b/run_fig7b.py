@@ -205,6 +205,8 @@ def main(argv=None):
             row = {"seed": seed, "arm": arm, "dt_ms": dt_ms, "n_marked": int(marked_cells(seed).size),
                    **measure(spikes, dt_ms, seed)}
             rows.append(row)
+            with target.with_suffix(".jsonl").open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row) + "\n")
             print(json.dumps({**row, "wall_s": round(time.time() - start, 1)}), flush=True)
     result = {"criteria": design["criteria"] if scored else None, "git_sha": D.lane_kit.git_sha(ROOT),
               "t_ms": args.t_ms, "rows": rows}
