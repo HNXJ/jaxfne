@@ -218,3 +218,19 @@ Seed 1, seed 2. The PV rate without cues is matched within 0.3 %.
 - In a small bursting network (K1_3 with the E→PV synapse, d 4, 1,296 cells, CPU, seeds 1 and 2) the inhibition has to follow the E cells. Live it gives an sd of 0.8-1.6 Hz. The same conductance of the PV cells replayed from another time gives 4.9-6.0 Hz, a constant one 4.3-5.2 Hz. This control was not run at d 12.
 - The model had been misread: local inhibition also lowers a module's answer to the link (SPEC.md section 18). Measured B/A at d 12 is 0.10 for the link alone, 0.05 at 0.3 nS and 0.04 at 0.6 nS.
 - D/B near 0.3 starts from the learned bytes: the C-D link, never paired, ends at about 0.17 of the A-B link (0.12 in F9). Inhibition that is equal in both halves cannot change that ratio in the linear model.
+
+## Test 4: learning with local inhibition present (2026-12-25, commit `9bb3b0ff`)
+
+**Refuted in this form by the rule of SPEC.md section 18: H passes in 0 of 3 networks at d 12.** The route of a fixed inhibition ends, d 14 was not run. The control is valid: H0 bursts in both networks, and the PV rates before learning differ by 1.3 % at most. No spike was lost.
+
+| Genome | d | seeds | passes | sd (Hz, limit 1) | B before (Hz) | B (Hz, limit 2) | gain at least (Hz) | d' (limit 1) | D/B | contest |
+|---|---|---|---|---|---|---|---|---|---|---|
+| H | 12 | 21, 22, 23 | 0 of 3 | 0.09, 0.10, 0.09 | 0.54, 0.31, 0.77 | 3.79, 3.28, 3.22 | 1.12, 1.57, -0.51 | 0.93, 0.93, 0.41 | 0.37, 0.23, 0.62 | 3 of 3 |
+| H0 | 12 | 21, 22 | 0 of 2 | 6.34, 6.31 | 1.30, 1.27 | 6.04, 3.36 | -2.33, -6.31 | 0.26, -0.03 | 0.44, 1.09 | 1 of 2 |
+| H | 4 | 21 | 1 of 1 | 0.64 | 0.94 | 4.10 | 2.58 | 1.51 | 0.24 | 1 of 1 |
+
+- **The circuit learns on every level and does not burst.** The sd falls from 6.3 Hz in H0 to 0.1 Hz, and all three networks recall with 3.2 to 3.8 Hz. As predicted.
+- **The answers vary too much from cue to cue.** d' misses its limit in all three, twice by little (0.93). In seed 23 the gain is not above noise either. Section 18 gave 3 of 3 a probability of 0.6 and did not name this failure.
+- The variation is there without a cue of its own. Sham answers have an sd of 1.1-3.8 Hz after learning. Before learning it is 2.2-3.6 Hz in the groups that are cued (A, C) and 0.7-1.0 Hz in the others. The link alone and F9 have 0.3-1.2 Hz throughout. So the activity after a cue seems to disturb the next answers; the sd without cues does not show it.
+- The single d 4 network was a test of the code and is no evidence about size.
+- This refutes one inhibition (0.3 nS, 9 nS, one PV type) at one weight limit, not balance in general.
