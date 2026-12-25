@@ -21,7 +21,7 @@ pip install -e ".[dev,viz]"
 
 Use **`python3`** (3.11 and 3.15 tested). Canonical import: `import jaxfne as jtfne`.
 
-For agent-assisted contributions, start with the bundled consumer skills (`jaxfne.public_surface.list_bundled_skills()` / `read_bundled_skill(name)`), `jaxfne.agent`, and the contributor subagent spec at `artifacts/control/subagents/contributor.md`.
+For agent-assisted contributions, start with the bundled consumer skills (`jaxfne.public_surface.list_bundled_skills()` / `read_bundled_skill(name)`), `jaxfne.agent`, and the contributor subagent spec at `artifacts/control/subagents/workflows/contributor.md`.
 
 ## Before you open a PR
 
