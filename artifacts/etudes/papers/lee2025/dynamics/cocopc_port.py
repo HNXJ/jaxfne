@@ -61,16 +61,18 @@ def simulate(
     *,
     silence: str | None = None,
     feedback: float = 1.0,
+    state: dict | None = None,
     dt_ms: float = DT_MS,
     tau_ms: float = TAU_MS,
     isi_steps: int = ISI_STEPS,
     stim_steps: int = STIM_STEPS,
-) -> dict[str, np.ndarray]:
+) -> dict:
     """Present each ``(batch, n_in)`` array of ``sequence`` for ``stim_steps``, after ``isi_steps`` of blank input.
 
     ``silence`` sets one interneuron type to zero in both error circuits. ``feedback`` scales the prediction; 0 opens the
     loop between the areas. Units update in the authors' order, each from the newest values. Returns population means
-    ``rep``, ``ppe`` and ``npe``, shape ``(steps, batch)``, and the last prediction, shape ``(batch, n_in)``.
+    ``rep``, ``ppe`` and ``npe``, shape ``(steps, batch)``, the last prediction, shape ``(batch, n_in)``, and ``state``.
+    ``state`` (from an earlier result) continues that run; without it all rates start at 0.
     """
     n_hid, n_in = W.shape
     batch = sequence[0].shape[0]
@@ -78,6 +80,9 @@ def simulate(
     r = {f"{pe}_{c}": np.zeros((n_in, batch)) for pe in ("p", "n") for c in PE_CELLS}
     e0 = np.zeros((n_in, batch))
     e1, i1, rep = (np.zeros((n_hid, batch)) for _ in range(3))
+    if state is not None:
+        r = dict(state["r"])
+        e0, e1, i1, rep = state["rest"]
     traces = {name: [] for name in ("rep", "ppe", "npe")}
 
     def step(old, inp):
@@ -107,4 +112,5 @@ def simulate(
             traces["rep"].append(rep.mean(0))
             traces["ppe"].append(r["p_pyr"].mean(0))
             traces["npe"].append(r["n_pyr"].mean(0))
-    return {**{name: np.array(v) for name, v in traces.items()}, "pred": (W.T @ rep).T}
+    return {**{name: np.array(v) for name, v in traces.items()}, "pred": (W.T @ rep).T,
+            "state": {"r": r, "rest": (e0, e1, i1, rep)}}

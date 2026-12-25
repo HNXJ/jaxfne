@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parents[4]))
 
 import cocopc_port as port  # noqa: E402
 import jaxfne_route as route  # noqa: E402
@@ -40,6 +40,17 @@ def test_every_fixed_connection_matters(monkeypatch, drop):
     """The routes stop converging when any one fixed connection is missing from one of them."""
     monkeypatch.setattr(route, "WITHIN", route.WITHIN[:drop] + route.WITHIN[drop + 1:])
     assert _gap(0.125) > 0.6 * _gap(0.5) > 0
+
+
+@pytest.mark.parametrize("sim", (port, route))
+def test_a_run_continues_exactly_from_its_state(sim):
+    W, seq = _small()
+    kw = {"isi_steps": 5, "stim_steps": 40}
+    whole = sim.simulate(W, seq, **kw)
+    first = sim.simulate(W, seq[:1], **kw)
+    second = sim.simulate(W, seq[1:], state=first["state"], **kw)
+    np.testing.assert_array_equal(np.concatenate([first["ppe"], second["ppe"]]), whole["ppe"])
+    np.testing.assert_array_equal(second["pred"], whole["pred"])
 
 
 def test_foreign_objects_and_wrong_files_are_refused(tmp_path):

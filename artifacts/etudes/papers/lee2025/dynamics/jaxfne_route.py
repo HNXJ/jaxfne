@@ -7,11 +7,19 @@ the previous step. The two agree as the time step goes to zero (``test_dynamics.
 from __future__ import annotations
 
 import dataclasses
+import sys
+from pathlib import Path
 
 import numpy as np
-from cocopc_port import DT_MS, ISI_STEPS, STIM_STEPS, TAU_MS
 
-from jaxfne.emitters_rate import make_rate_params, simulate_rate_edge
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import jaxfne  # noqa: E402
+from cocopc_port import DT_MS, ISI_STEPS, STIM_STEPS, TAU_MS  # noqa: E402
+from jaxfne.emitters_rate import make_rate_params, simulate_rate_edge  # noqa: E402
+
+assert "site-packages" not in jaxfne.__file__, jaxfne.__file__
 
 INPUT_GROUPS = ("e0", "p_pyr", "p_pv", "p_sst", "p_vip", "n_pyr", "n_pv", "n_sst", "n_vip")
 HIDDEN_GROUPS = ("e1", "i1", "rep")
@@ -62,11 +70,12 @@ def simulate(
     *,
     silence: str | None = None,
     feedback: float = 1.0,
+    state: np.ndarray | None = None,
     dt_ms: float = DT_MS,
     tau_ms: float = TAU_MS,
     isi_steps: int = ISI_STEPS,
     stim_steps: int = STIM_STEPS,
-) -> dict[str, np.ndarray]:
+) -> dict:
     """Same arguments and results as ``cocopc_port.simulate``; the images of a batch run one by one."""
     n_hid, n_in = W.shape
     at, n, pre, post, weight = build_edges(W, silence=silence, feedback=feedback)
@@ -77,16 +86,18 @@ def simulate(
     )
     delay = np.ones(pre.shape, dtype=np.int64)
     span = isi_steps + stim_steps
-    out = {"rep": [], "ppe": [], "npe": [], "pred": []}
+    out = {"rep": [], "ppe": [], "npe": [], "pred": [], "state": []}
     for b in range(sequence[0].shape[0]):
         ext = np.zeros((span * len(sequence), n))
         for k, image in enumerate(sequence):
             ext[k * span + isi_steps:(k + 1) * span, at["e0"]:at["e0"] + n_in] = image[b]
+        start = params if state is None else dataclasses.replace(params, r0=state[b])
         rates = simulate_rate_edge(
-            params, n_steps=ext.shape[0], dt_ms=dt_ms, edge_pre=pre, edge_post=post, edge_weight=weight,
+            start, n_steps=ext.shape[0], dt_ms=dt_ms, edge_pre=pre, edge_post=post, edge_weight=weight,
             edge_delay_steps=delay, drive=np.zeros(n), poisson=ext,
         )["rates"]
         for key, group, size in (("rep", "rep", n_hid), ("ppe", "p_pyr", n_in), ("npe", "n_pyr", n_in)):
             out[key].append(rates[:, at[group]:at[group] + size].mean(1))
+        out["state"].append(rates[-1])
         out["pred"].append(rates[-1, at["rep"]:at["rep"] + n_hid] @ W)
-    return {k: np.array(v) if k == "pred" else np.array(v).T for k, v in out.items()}
+    return {k: np.array(v) if k in ("pred", "state") else np.array(v).T for k, v in out.items()}
