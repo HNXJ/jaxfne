@@ -122,6 +122,8 @@ class FractalGenome:
     a_minus: float = 0.0021
     tau_trace_ms: float = 20.0
     region_levels: int = 0  # the top levels of the tree join b**region_levels regions (module docstring)
+    instar_rate: float = 0.0  # > 0: the gated rule replaces the pair rule (comment block "Simulation"); a_minus is unused
+    instar_gate: float = 0.2  # own trace a postsynaptic cell needs before its spike for a gated update
 
     @property
     def n_regions(self) -> int:
@@ -129,7 +131,12 @@ class FractalGenome:
 
     # ---- JSON ----
     def to_dict(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        """All fields; those of the gated rule only when they differ from their defaults, so older texts stay the same."""
+        out = dataclasses.asdict(self)
+        for f in dataclasses.fields(self):
+            if f.name in ("instar_rate", "instar_gate") and out[f.name] == f.default:
+                del out[f.name]
+        return out
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), indent=2, sort_keys=False)
@@ -326,6 +333,8 @@ def _check_genome(g: FractalGenome) -> None:
         raise ValueError("a Feistel network needs at least 1 round (use >= 6 for random wiring)")
     if not 0.0 <= g.w_jitter < 1.0:
         raise ValueError(f"w_jitter must lie in [0, 1); got {g.w_jitter}")
+    if not 0.0 <= g.instar_rate <= 1.0 or not g.instar_gate >= 0.0:
+        raise ValueError(f"instar_rate must lie in [0, 1] and instar_gate be >= 0; got {g.instar_rate}, {g.instar_gate}")
 
 
 def compile_genome(g: FractalGenome) -> CompiledNet:
@@ -580,6 +589,11 @@ def enumerate_edges(genome: FractalGenome) -> dict[str, np.ndarray]:
 #      change is clipped to ``[0, w_max]``; a synapse whose two cells both spike at ``t`` gets both,
 #      depression first;
 #   c. ``x = xd + spikes``. Axonal delays do not enter plasticity (spike times are emission times).
+# Gated rule (``instar_rate`` h > 0) in place of b, for every plastic connection: only a postsynaptic
+#   spike with ``xd[post] >= instar_gate`` changes its incoming weights, by
+#   ``a_plus * w_max * min(xd[pre], 1) - h * w``; nothing happens at presynaptic spikes. The weight is
+#   drawn to ``w_max * a_plus / h`` times the mean capped trace of its source at such spikes. It holds
+#   its value while the cell fires without close spikes, and falls when the cell is driven without the source.
 # Bytes (``w_max = 255 * byte_scale`` units) change by ``floor(delta_byte + u)`` with ``u`` uniform in
 # [0, 1) from a hash of (synapse, step, direction): stochastic rounding, unbiased, deterministic.
 @dataclass(frozen=True)
@@ -904,7 +918,7 @@ class FractalSim:
                     jnp.where(ok, wu, 0).reshape(-1), mode="drop"
                 )
                 ev = ev + jnp.sum(ok, dtype=jnp.int32)
-                if r.plastic and mode != "off":
+                if r.plastic and mode != "off" and not g_.instar_rate:
                     post_tr = xd[partner.astype(jnp.int32)]
                     W[r.rid] = self._update(
                         r, W[r.rid], syn, ok, -g_.a_minus, post_tr, t, 0, mode
@@ -928,22 +942,30 @@ class FractalSim:
                 syn, partner, ok = incoming(r, blk, jnp)
                 ok = ok & valid[:, None]
                 pre_tr = xd[partner.astype(jnp.int32)]
-                W[r.rid] = self._update(r, W[r.rid], syn, ok, g_.a_plus, pre_tr, t, 1, mode)
+                if g_.instar_rate:
+                    ok = ok & (xd[blk.astype(jnp.int32)] >= g_.instar_gate)[:, None]
+                    pre_tr = jnp.minimum(pre_tr, 1.0)
+                W[r.rid] = self._update(r, W[r.rid], syn, ok, g_.a_plus, pre_tr, t, 1, mode, g_.instar_rate)
             return i + 1, W
 
         _, W = jax.lax.while_loop(lambda c: c[0] < nb, body, (jnp.int32(0), dict(W)))
         return W
 
-    def _update(self, r, Wr, syn, ok, a, trace, t, direction, mode):
-        """Apply ``a * w_max * trace`` (signed ``a``) to the weights of synapses ``syn`` where ``ok``."""
+    def _update(self, r, Wr, syn, ok, a, trace, t, direction, mode, rate=0.0):
+        """Add ``a * w_max * trace - rate * w`` (signed ``a``) to the weights of synapses ``syn`` where ``ok``."""
         idx = jnp.where(ok, syn.astype(jnp.int32), Wr.shape[0]).reshape(-1)
         sidx = jnp.where(ok, syn.astype(jnp.int32), 0)
         cur = Wr[sidx]
         if mode == "float":
             wmax = float(r.w_max_units)
-            new = jnp.clip(cur + (a * wmax) * trace, 0.0, wmax).astype(cur.dtype)
+            new = cur + (a * wmax) * trace
+            if rate:
+                new = new - rate * cur
+            new = jnp.clip(new, 0.0, wmax).astype(cur.dtype)
         else:
             delta = (a * 255.0) * trace.astype(jnp.float32)
+            if rate:
+                delta = delta - rate * cur.astype(jnp.float32)
             num = _key_index(jnp, syn, r.total, r.regions)
             new = _byte_step(cur, delta, num, t, direction, r.wkey).astype(jnp.uint8)
         return Wr.at[idx].set(new.reshape(-1), mode="drop")

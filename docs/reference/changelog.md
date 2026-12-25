@@ -15,6 +15,7 @@ the rules those releases were held to and are historical context for readers.
 - `density_conservation_scale` in `jaxfne.fields`: the current scale per cell when `n_sim` cells stand for `n_bio`, for a declared conserved quantity (total current, coherent or incoherent power, power at a finite coherence, or current per cell).
 - `finite_coherence_ephaptic_calibration` in `jaxfne.fields`: scales `planar_ephaptic_coupling_matrix` for the coherence of the sources, or to a target RMS field.
 - `gsdr_mcdp_transform` gains three options, all off by default (default results are unchanged): `a_rule` (`"judged"` or `"authors"`: use the walked mixing weight in the step that draws it), `lambda_schedule="authors"` (step factor `t**2 * (1 - exp(-t / lambda_tau))`, `t` the steps since the last best loss) and `reset_inner_state` (a reset also restores the inner optimizer state). `a_rule="authors"`, `lambda_schedule="authors"` and `reset_inner_state` follow the authors' public code.
+- `FractalGenome.instar_rate` and `instar_gate` in `jaxfne.experimental_hpc.fractal_jdna` (experimental, off by default): a plasticity rule with a resting weight. A plastic weight changes at a postsynaptic spike that follows another spike of the same cell closely, and is drawn to a value set by how recently its source fired. Genomes that leave the rule off keep their text and their results.
 - Live model widgets in the documentation: an Izhikevich neuron, a Jansen-Rit column and a current dipole in a sphere solve the jaxfne kernel equations in the browser.
 
 ### Fixed
