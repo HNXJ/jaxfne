@@ -37,7 +37,7 @@ either grammar.
 | Repository policy and work queue | `artifacts/AGENTS.md`, `artifacts/todo_stack.md` |
 | Human-authorized stable facts | `artifacts/fact_stack.md` (agents read only; human edit) |
 | Canonical prose vocabulary | `artifacts/control/vocabulary/JAXFNE_VOCABULARY.md` |
-| Reusable agent workflows | `artifacts/control/skills/` — in a repository checkout; not carried in the source distribution |
+| Reusable agent workflows | `artifacts/control/skills/` — 10 consumer skills are bundled in both wheel and sdist via `pyproject.toml`; maintainer skills live in a repository checkout only |
 | Which checks block a release? | `scripts/run_test_gate.py` |
 | CI, branch and documentation policy | `docs/reference/project/ci_policy.md` |
 

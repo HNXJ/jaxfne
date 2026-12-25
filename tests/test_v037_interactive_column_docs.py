@@ -12,6 +12,7 @@ Validates:
 import json
 import sys
 import pytest
+pytest.importorskip("plotly")
 from pathlib import Path
 
 

@@ -1,6 +1,6 @@
 # Interactive Tutorial Visualizations
 
-**Scope:** static-PNG default + opt-in Plotly HTML (jaxfne 0.5.0).
+**Scope:** static-PNG default + opt-in Plotly HTML (jaxfne 0.5.19+).
 
 ## Overview
 
