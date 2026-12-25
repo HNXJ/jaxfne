@@ -791,11 +791,16 @@ def build_fig09(out_dir: Path) -> tuple[int, list[str]]:
 
 
 def ad_relative_error(g_ad: np.ndarray, g_fd: np.ndarray) -> np.ndarray:
-    """|AD - FD| / |FD|, NaN where the derivative is zero: |AD| below 1e-9 of its largest value.
+    """|AD - FD| / |FD|, NaN where both gradients are zero: |AD| below 1e-9 and |FD| below 1e-6 of the largest |FD|.
 
-    A relative error has no meaning there; it only divides rounding noise by itself or by a floor."""
+    A relative error has no meaning there; it only divides rounding noise by itself. FD keeps rounding noise near
+    1e-8, so its limit is looser. A point where only one of the two is zero keeps its (large) error, and a value
+    that is not finite raises."""
     g_ad, g_fd = np.asarray(g_ad), np.asarray(g_fd)
-    zero = np.abs(g_ad) < 1e-9 * np.max(np.abs(g_ad))
+    if not (np.isfinite(g_ad).all() and np.isfinite(g_fd).all()):
+        raise ValueError(f"gradient not finite: AD {g_ad}, FD {g_fd}")
+    top = np.max(np.abs(g_fd))
+    zero = (np.abs(g_ad) < 1e-9 * top) & (np.abs(g_fd) < 1e-6 * top)
     return np.where(zero, np.nan, np.abs(g_ad - g_fd) / np.maximum(np.abs(g_fd), 1e-300))
 
 

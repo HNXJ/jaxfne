@@ -8,6 +8,8 @@ Method: the same scripts in clean clones of the tags `v0.5.15` and `v0.5.19`, an
 only, on one CPU, jax 0.10.2. A second agent checked the results and repeated most of the runs. It did not repeat
 Fig. 2B, Fig. 9B, the CPU inputs of Fig. S17 or the Poisson gradient of Example 5.
 
+Figure numbers here follow the file names: `fig10.pdf` is Figure 11 in the compiled `main.pdf`.
+
 ## Changes
 
 | Item | 0.5.15 | 0.5.18 and 0.5.19 |
@@ -31,7 +33,7 @@ These were wrong or unclear on 0.5.15 and 0.5.19 alike; no solver result changed
 | Fig. 10B | maximum 3.39e-7 | 2.73e-7, recomputed; the reason for the old number is unknown |
 | Fig. S19 | below 2e-7 at all grid indices | below 2e-7 at 20 of the 21 sampled indices; the derivative at index 20 is zero |
 
-`verify_manuscript_parity.py` now compares these numbers and counts with a fresh run.
+`verify_manuscript_parity.py` now compares these numbers, counts and left-out points with a fresh run.
 
 ## No change between 0.5.15 and 0.5.19
 

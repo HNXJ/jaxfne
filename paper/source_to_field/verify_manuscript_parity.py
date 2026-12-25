@@ -148,10 +148,10 @@ def _check_tuning_numbers() -> None:
 
 
 def _check_ad_numbers() -> None:
-    """Compare the AD-vs-FD errors and point counts printed in the captions of Figs. 10 and S19 with a fresh run.
+    """Compare the AD-vs-FD errors and points printed for fig10.pdf and figS19.pdf with a fresh run.
 
-    The errors are finite-difference rounding, which can differ between machines, so a printed maximum may be
-    off by a factor of 1.5; the counts of points must match exactly."""
+    A printed maximum must lie within 5 % of the computed one and a printed bound must hold (0.5 % for the rounding
+    of the print). The errors are finite-difference rounding: a failure on another machine alone can be that."""
     import numpy as np
 
     from paper.source_to_field.build_main_figures import ad_relative_error, hines_ad_errors, poisson_face_gradients
@@ -168,25 +168,35 @@ def _check_ad_numbers() -> None:
 
     faces = ad_relative_error(*poisson_face_gradients())
     _, hines = hines_ad_errors()
-    _, g_ad, g_fd = poisson_source_gradients()
+    idxs, g_ad, g_fd = poisson_source_gradients()
     s19 = ad_relative_error(g_ad, g_fd)
     num = r"\$([\d.]+)\\times 10\^\{(-\d+)\}\$"
     a = one(r"max relative error " + num + r" over \$(\d+)\$ of \$(\d+)\$ faces", main_text, "Fig. 10A caption")
     b = one(r"Hines tree \(max " + num + r"\)", main_text, "Fig. 10B caption")
     text = one(r"finite differences to \$\\le ([\d.]+)\\times 10\^\{(-\d+)\}\$", main_text, "main text")
     s = one(r"\(\$< ([\d.]+)\\times 10\^\{(-\d+)\}\$ at \$(\d+)\$ of the \$(\d+)\$ sampled", supp_text, "Fig. S19 caption")
-    for label, printed, value in (("Fig. 10A", a, np.nanmax(faces)), ("Fig. 10B", b, np.nanmax(hines)),
-                                  ("main text", text, max(np.nanmax(faces), np.nanmax(hines)))):
+    if not np.isfinite(hines).all():
+        raise RuntimeError(f"Fig. 10B: a cell type has no relative error: {hines}")
+    for label, printed, value in (("Fig. 10A", a, np.nanmax(faces)), ("Fig. 10B", b, np.max(hines))):
         want = float(f"{printed[0]}e{printed[1]}")
-        if not want / 1.5 <= value <= want * 1.5:
+        if not abs(value / want - 1.0) <= 0.05:
             raise RuntimeError(f"{label}: printed {want:.3g}, computed {value:.3g}")
-    if not np.nanmax(s19) < float(f"{s[0]}e{s[1]}"):
-        raise RuntimeError(f"Fig. S19: computed {np.nanmax(s19):.3g} is not below the printed bound")
+    for label, printed, value in (("main text", text, max(np.nanmax(faces), np.max(hines))),
+                                  ("Fig. S19", s, np.nanmax(s19))):
+        bound = float(f"{printed[0]}e{printed[1]}")
+        if not value <= bound * 1.005:
+            raise RuntimeError(f"{label}: computed {value:.3g} is above the printed bound {bound:.3g}")
+    face = one(r"the derivative at face~(\d+) is zero", main_text, "Fig. 10A left-out face")
+    index = one(r"the derivative at index \$(\d+)\$ is zero", supp_text, "Fig. S19 left-out index")
+    for label, printed, left_out in (("Fig. 10A", face, np.flatnonzero(np.isnan(faces))),
+                                     ("Fig. S19", index, idxs[np.isnan(s19)])):
+        if [int(printed[0])] != left_out.tolist():
+            raise RuntimeError(f"{label}: printed point {printed[0]} left out, computed {left_out.tolist()}")
     for label, printed, rel in (("Fig. 10A", a[2:], faces), ("Fig. S19", s[2:], s19)):
         counts = (str(int(np.isfinite(rel).sum())), str(rel.size))
         if printed != counts:
             raise RuntimeError(f"{label}: printed {printed} points, computed {counts}")
-    print(f"[PASS] ad_numbers: 10A {np.nanmax(faces):.2e}, 10B {np.nanmax(hines):.2e}, S19 {np.nanmax(s19):.2e}")
+    print(f"[PASS] ad_numbers: 10A {np.nanmax(faces):.2e}, 10B {np.max(hines):.2e}, S19 {np.nanmax(s19):.2e}")
 
 
 def main() -> int:
