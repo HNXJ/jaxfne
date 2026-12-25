@@ -1469,6 +1469,10 @@ def test_same_as_reads_the_states_and_open_block_of_its_source(tmp_path):
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence=".")}, "is not a file inside the repository"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="/etc/passwd")},
      "is not a file inside the repository"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, no_public_code=[])}, "must be a non-empty list of panel ids"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, no_public_code="A")}, "must be a non-empty list of panel ids"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, no_public_code=["Z"])}, "names unknown panel(s) ['Z']"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, no_code=["A"])}, "open block has unknown key(s) ['no_code']"),
     ({"id": "A", "status": "pass", "condition": ["only with 30 nS"]}, {}, "unknown key(s) ['condition']"),
     ({"id": "A", "status": "fail", "recovry": RECOVERY}, {}, "unknown key(s) ['recovry']"),
 ])
@@ -1484,6 +1488,32 @@ def test_evidence_that_leaves_the_repository_is_refused(tmp_path):
     panel = {"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="../outside.json")}
     root, proc = build_states(tmp_path, state_block([panel]))
     assert proc.returncode == 1 and "is not a file inside the repository" in proc.stderr, proc.stderr
+
+
+def test_an_absolute_path_to_a_file_inside_the_repository_is_refused(tmp_path):
+    inside = str(tmp_path / "repo" / "scores" / "main.json")
+    panel = {"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence=inside)}
+    root, proc = build_states(tmp_path, state_block([panel]))
+    assert Path(inside).is_file(), "the case needs a real file"
+    assert proc.returncode == 1 and "use a relative path without '..'" in proc.stderr, proc.stderr
+
+
+@pytest.mark.parametrize("outside", [True, False])
+def test_evidence_through_a_symlink_is_refused(tmp_path, outside):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"val": 1.5}})
+    (tmp_path / "outside.json").write_text("{}", encoding="utf-8")
+    (root / "scores" / "link.json").symlink_to(tmp_path / "outside.json" if outside else root / "scores" / "main.json")
+    panel = {"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="scores/link.json")}
+    write_sources(root, [paper(sha, replica=state_block([panel]))])
+    proc = run(root)
+    assert proc.returncode == 1 and "is not a file inside the repository" in proc.stderr, proc.stderr
+
+
+def test_a_failed_panel_without_public_code_of_its_model_stays_fail(tmp_path):
+    panels = [{"id": "A", "status": "fail"}, {"id": "B", "status": "fail"}]
+    got, states = derived(tmp_path, state_block(panels, open=dict(OPEN_BLOCK, no_public_code=["B"])))
+    assert states == {"A": "recovery open", "B": "fail"}, states
 
 
 def test_the_real_sources_store_no_state_and_every_item_carries_one():
@@ -1509,6 +1539,9 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
                                                                           "partial", "recovery open"), c
     assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
+    assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
+    assert {states["gsdr2026"][k] for k in ("6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
+    assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
 
 
 def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_criteria():

@@ -321,8 +321,14 @@
         ],
         "open": {
           "paper": "PLoS Comput Biol 22(6):e1014378 (2026), PMC13286281, CC-BY",
-          "code": "Zenodo 10.5281/zenodo.20391404, CC-BY 4.0 (mean-field code only; location of the spiking-network code unknown)",
-          "evidence": "artifacts/etudes/papers/caminos/SOURCE_P1.md"
+          "code": "Zenodo 10.5281/zenodo.20391404, CC-BY 4.0 (the mean-field model; its notebook runs Fig. 1D only)",
+          "evidence": "artifacts/etudes/papers/caminos/SOURCE_P1.md",
+          "no_public_code": [
+            "2B",
+            "2C",
+            "3B",
+            "3F"
+          ]
         }
       },
       "class": "mixed",
@@ -1949,7 +1955,7 @@
             "key": "verdicts.rate.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley"
         },
         {
           "id": "v_peak",
@@ -1967,7 +1973,7 @@
             "key": "verdicts.v_peak.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley"
         },
         {
           "id": "v_rest",
@@ -1985,7 +1991,7 @@
             "key": "verdicts.v_rest.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley"
         },
         {
           "id": "spike_time",
@@ -2003,7 +2009,7 @@
             "key": "verdicts.spike_time.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley"
         }
       ],
       "sensitivity": [],
@@ -2778,7 +2784,12 @@
             "id": "5C",
             "reason": "recorded MT/MST data"
           }
-        ]
+        ],
+        "open": {
+          "paper": "PLoS One 21(8):e0354021 (2026), doi:10.1371/journal.pone.0354021, open access",
+          "code": "github.com/HNXJ/GSDR (main.py is the Fig. 6 run; no licence file)",
+          "evidence": "artifacts/etudes/papers/gsdr2026/SOURCE_P1.md"
+        }
       },
       "class": "pending",
       "question": "Does GSDR fit the 50-neuron Hodgkin\u2013Huxley circuit to the recorded spectra when the circuit and the optimizer run in jaxfne?",
@@ -3250,7 +3261,7 @@
         ],
         "open": {
           "paper": "arXiv:0809.0654 (free full text)",
-          "code": "ModelDB 126466",
+          "code": "ModelDB 126466 (the network model; its demos cover Figs. 7 and 13 only)",
           "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md"
         }
       },
@@ -4207,7 +4218,12 @@
             "id": "12",
             "reason": "pathway diagrams"
           }
-        ]
+        ],
+        "open": {
+          "paper": "Cereb Cortex 24(3):785-806 (2014), PMC3920768, CC-BY-NC 3.0",
+          "code": "github.com/INM-6/microcircuit-PD14-model (reference PyNEST implementation; GPL-2.0-or-later)",
+          "evidence": "artifacts/etudes/papers/potjans2014/SOURCE_P1.md"
+        }
       },
       "class": "pending",
       "question": "Does the jaxfne core reproduce the microcircuit's spontaneous AI state: layer-specific rates, CV above 0.8 and L6-lowest synchrony?",

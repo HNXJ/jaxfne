@@ -175,7 +175,8 @@
               "same_as": {"type": ["string", "null"]},
               "open": {
                 "type": ["object", "null"],
-                "properties": {"paper": {"type": "string"}, "code": {"type": "string"}, "evidence": {"type": "string"}}
+                "properties": {"paper": {"type": "string"}, "code": {"type": "string"}, "evidence": {"type": "string"},
+                               "no_public_code": {"type": "array", "items": {"type": "string"}}}
               },
               "items": {
                 "type": "array",

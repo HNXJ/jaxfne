@@ -17,7 +17,13 @@ HN's words:
 | recovery pass (minimal or considerable) | an explained adjustment recovers the result, the paper's mechanism is kept, and removing that mechanism breaks the result |
 | recovery open | an open paper whose first strict run failed and that has no working recovery yet (HN chose this name) |
 | missing | data or settings needed for a run are not available |
-| fail | inferred: left for papers that are not open |
+| fail | left for panels that are not open: the article is not free, or we found no public code of the panel's model |
+
+A panel counts as open when the article is free to read and the code of the model behind that panel is public; a
+public script that draws the panel is not needed (HN, 2026-12-25, two answers). Effect: GSDR 2026 6E-6G and Potjans
+2014 6C read "recovery open"; CAMINOS 2B, 2C, 3B and 3F read "fail" until code of the spiking network is found. The
+public code of Destexhe 2009 has demos for Figs. 7 and 13 only, and the CAMINOS notebook runs Fig. 1D only; the other
+panels of those models still count as open.
 
 The first strict result stays readable beside the state. A panel becomes a recovery pass only after the recovery works.
 

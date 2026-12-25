@@ -839,24 +839,37 @@ PANEL_KEYS = ("id", "status", "note", "evidence", "recovery", "conditions", "mis
 
 
 def check_evidence(owner, label, path):
-    """Evidence must be a regular file inside the repository, named by a relative path without '..'."""
+    """Evidence must be a regular file inside the repository, named by a plain relative path (no '..', no link)."""
     if Path(path).is_absolute() or ".." in Path(path).parts:
         raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository: "
                          "use a relative path without '..'")
     target = (ROOT / path).resolve()
     if not target.exists():
         raise BuildError(f"{owner}: {label} {path!r} does not exist")
-    if not target.is_file() or not target.is_relative_to(ROOT.resolve()):
+    if not target.is_file() or target != ROOT.resolve() / path:
         raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository")
 
 
-def check_open_block(pid, block):
-    """The replica's open block ({paper, code, evidence}) or None; an incomplete one raises."""
+def check_open_block(pid, block, panels):
+    """The replica's open block or None; an incomplete one raises.
+
+    Keys: paper, code and evidence, and optionally no_public_code, the ids of the panels whose model has
+    no public code that we found. Those panels do not count as open."""
     if block is None:
         return None
     if not isinstance(block, dict) or not all(is_text(block.get(k)) for k in OPEN_KEYS):
         raise BuildError(f"paper {pid}: replica open block is incomplete (needs {list(OPEN_KEYS)})")
+    extra = sorted(set(block) - set(OPEN_KEYS) - {"no_public_code"})
+    if extra:
+        raise BuildError(f"paper {pid}: replica open block has unknown key(s) {extra}")
     check_evidence(f"paper {pid}", "replica open evidence", block["evidence"])
+    if "no_public_code" in block:
+        ids = block["no_public_code"]
+        if not isinstance(ids, list) or not ids or not all(is_text(i) for i in ids):
+            raise BuildError(f"paper {pid}: replica open no_public_code must be a non-empty list of panel ids")
+        absent = sorted(set(ids) - {item["id"] for item in panels})
+        if absent:
+            raise BuildError(f"paper {pid}: replica open no_public_code names unknown panel(s) {absent}")
     return block
 
 
@@ -899,7 +912,8 @@ def panel_state(pid, item, open_block):
     if check_recovery(pid, pan, item):
         return f"recovery pass ({item['recovery']['size']})"
     if status == "fail":
-        return "recovery open" if open_block is not None else "fail"
+        is_open = open_block is not None and pan not in open_block.get("no_public_code", [])
+        return "recovery open" if is_open else "fail"
     if status == "pass" and conditions:
         return "conditional pass"
     if status == "not run" and "missing" in item:
@@ -954,7 +968,7 @@ def build_replica(spec, specs_by_id):
             raise BuildError(f"paper {pid}: replica same_as {same_as!r} names no paper with panels")
         source = target
     panels, excluded = replica_panels(pid, source)
-    open_block = check_open_block(pid, source.get("open"))
+    open_block = check_open_block(pid, source.get("open"), panels)
     items = [{**item, "state": panel_state(pid, item, open_block)} for item in panels]
     states = {s: 0 for s in STATE_ORDER}
     for item in items:

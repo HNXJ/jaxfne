@@ -907,9 +907,9 @@ var STATE_LEGEND = [
   ["recovery pass", "the strict result failed; a stated adjustment (minimal or considerable) recovers the result, " +
     "the paper's mechanism is kept and a check shows that removing it breaks the result."],
   ["partial", "some criteria close, some do not."],
-  ["recovery open", "the strict result failed, a free paper and public code are recorded, and no working recovery " +
+  ["recovery open", "the strict result failed, a free paper and public code of the panel's model are recorded, and no working recovery " +
     "exists yet. A pass with the authors' code form is stated in the note only; it is not a recovery of this run."],
-  ["fail", "the strict result failed, and a free full text with public code is not recorded here; " +
+  ["fail", "the strict result failed, and a free full text with public code of the panel's model is not recorded here; " +
     "the paper may still be open."],
   ["missing", "data or settings needed for a run are not available."],
   ["not run", "no run yet."]
@@ -946,7 +946,8 @@ function replicaPanels(r) {
   var box = el("details");
   box.appendChild(el("summary", "Result panels"));
   if (r.open) {
-    var open = el("p", "Open paper: " + r.open.paper + ". Code: " + r.open.code + ". Evidence: " + r.open.evidence + ".");
+    var open = el("p", "Open paper: " + r.open.paper + ". Code: " + r.open.code + ". Evidence: " + r.open.evidence + "." +
+      (r.open.no_public_code ? " No public code found for: " + r.open.no_public_code.join(", ") + "." : ""));
     open.className = "small";
     box.appendChild(open);
   }

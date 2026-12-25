@@ -137,9 +137,9 @@ def render(sources: dict, audit: dict | None = None) -> str:
         "",
         "Each result panel also has a state beside its strict result (the verdict under the written criteria,",
         "without any adjustment): conditional pass, recovery pass (minimal or considerable adjustment), recovery",
-        "open (a free paper and public code are recorded and no working recovery exists yet), missing, or the",
-        "strict result itself; a failed panel reads fail when no such record is listed here, though the paper may",
-        "still be open. The dashboard explains them; the replica score counts only the strict result.",
+        "open (a free paper and public code of the panel's model are recorded and no working recovery exists yet),",
+        "missing, or the strict result itself; a failed panel reads fail when no such record is listed here, though",
+        "the paper may still be open. The dashboard explains them; the replica score counts only the strict result.",
     ]
     papers = [p for p in sources["papers"] if p["class"] != "core method"]
     core = [p for p in sources["papers"] if p["class"] == "core method"]
