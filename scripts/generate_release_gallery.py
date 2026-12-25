@@ -26,7 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import json
 
 import matplotlib
-matplotlib.rcdefaults()  # a machine's matplotlibrc must not change the committed images
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -35,6 +34,8 @@ import jax.numpy as jnp
 import jaxfne as jtfne
 from jaxfne.emitters import EdgeList, IzhikevichParams
 from scripts._eol import write_text_keep_eol  # noqa: E402
+
+matplotlib.rcdefaults()  # a machine's matplotlibrc must not change the committed images
 
 assert "site-packages" not in sys.modules["jaxfne"].__file__, (
     "P-025: expected the repo jaxfne on sys.path, not site-packages"
