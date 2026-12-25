@@ -1,8 +1,8 @@
 {
   "schema": "jaxfne.current_release_authorities.v1",
-  "release_target_version": "0.5.18",
-  "notes": "v0.5.18 published 2026-12-22 (tag v0.5.18 cf206c26 on d03407ab, main 80f62be8 by PR 146, GitHub release, PyPI 0.5.18). Published predecessor v0.5.17: receipt artifacts/release/v0_5_17_release_receipt.json, tag v0.5.17 3acca94c on 13d516db, main 155e02a4. main promotion, tag and PyPI publication of later versions remain owner-held.",
-  "release_receipt": "artifacts/release/v0_5_18_release_receipt.json",
+  "release_target_version": "0.5.19",
+  "notes": "v0.5.19 published 2026-12-24 (tag v0.5.19 e235562f on 835f816a, main 2a361d86 by PR 150, GitHub release, PyPI 0.5.19). Published predecessor v0.5.18: receipt artifacts/release/v0_5_18_release_receipt.json, tag v0.5.18 cf206c26 on d03407ab, main 80f62be8. main promotion, tag and PyPI publication of later versions remain owner-held.",
+  "release_receipt": "artifacts/release/v0_5_19_release_receipt.json",
   "programme_entry": "artifacts/programme/receipts/v0_4_23/v0_4_23_entry_receipt.md",
   "acceptance_goals": "artifacts/assurance/private_acceptance/jaxfne_v0_4_22_programme_acceptance.md",
   "acceptance_goal_count": 5,

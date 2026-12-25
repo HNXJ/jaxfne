@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3048 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3063 raise sites in 135 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1276,6 +1276,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `i_ref must be > 0` |
 | `ValueError` | `H0 must have shape ({...},), got {...}` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
+| `ValueError` | `w_min ({...}) must be <= w_max ({...})` |
 | `ValueError` | `record_stride must be a positive integer; got {...}` |
 | `ValueError` | `record_stride must be a positive integer; got {...}` |
 | `ValueError` | `{...} must be a 1D integer index array; got shape {...} dtype {...}` |
@@ -2042,6 +2043,20 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `source_matrix must be 2D, got shape {...}` |
 | `ValueError` | `coupling_matrix has {...} planes (axis 1, shape {...}) but source_matrix has {...} planes (axis 1, s` |
 | `ValueError` | `Effective return operator must be square for spectral stability analysis, got {...}` |
+| `ValueError` | `{...} must be finite and >= 0` |
+| `ValueError` | `source_z_um must be 1D non-empty, got shape {...}` |
+| `ValueError` | `source_radius_um shape {...} must match source_z_um shape {...}` |
+| `ValueError` | `obs_z_um must be 1D non-empty, got shape {...}` |
+| `ValueError` | `obs_radius_um shape {...} must match obs_z_um shape {...}` |
+| `ValueError` | `conserve must be one of {...}, got {...}` |
+| `ValueError` | `n_sim must be finite and >= 1 for finite_coherence_power` |
+| `ValueError` | `n_bio must be finite and >= 1 for finite_coherence_power` |
+| `ValueError` | `coherence_sim must be finite and in [0, 1]` |
+| `ValueError` | `coherence_bio must be finite and in [0, 1]` |
+| `ValueError` | `Provide both target_rms_mv_per_mm and model_rms_mv_per_mm, or neither` |
+| `ValueError` | `Provide either cross_to_self_ratio or coherence_bio, not both` |
+| `ValueError` | `cross_to_self_ratio must be <= max(n_bio - 1, 0)` |
+| `ValueError` | `coherence_bio must be finite and in [0, 1]` |
 
 **`jaxfne/fields/hagen2016_cells.py`**
 

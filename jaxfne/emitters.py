@@ -31,6 +31,7 @@ from ._hdp_adaptive import (
 )
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
+from .validation import _holds_tracer
 
 
 def _source_proxy_from_components(
@@ -3068,7 +3069,9 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # Homeostatic synaptic plasticity (off when eta == 0):
     #   dw_{j->i} = eta * (r_star - r_i) * x_j   (homeostatic sign: inputs to an
     #   over-active post-neuron i downscale; to a silent one upscale). x_j is a
-    #   presynaptic activity trace (tau_x_ms). Weights are clipped to [w_min, w_max].
+    #   presynaptic activity trace (tau_x_ms). Clipping preserves each edge's
+    #   baseline sign: [max(w_min, 0), max(w_max, 0)] for excitatory edges and
+    #   [min(w_min, 0), min(w_max, 0)] for inhibitory edges.
     eta: float = 0.0,
     tau_x_ms: float = 100.0,
     w_min: float = -10.0,
@@ -3118,6 +3121,15 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             high-k_gain result as a smooth target.
         g_min, g_max: clipped excitability bias bounds (default [-12, 8])
         r_max: clipped trace bound (default 1.0)
+        eta: rate of synaptic scaling, ``dw/dt = eta (r_star - r_post) x_pre`` (default 0: weights
+            stay fixed). Must be a concrete number; it selects the code path.
+        tau_x_ms: time constant of the presynaptic trace ``x_pre`` in ms (default 100)
+        w_min, w_max: weight bounds when ``eta != 0`` (defaults -10, 10), scalars or one value per
+            edge. Each weight keeps its sign: a positive weight stays in ``[w_min, w_max]`` with
+            both ends raised to at least 0, a negative one with both ends lowered to at most 0.
+            So ``w_min > 0`` sets every inhibitory weight to 0, and ``w_max < 0`` every
+            excitatory one. ``w_min > w_max`` raises ``ValueError``; the check is skipped when a
+            bound is traced.
 
     Returns:
         (voltages, spikes, sources, diagnostics_dict) where diagnostics_dict includes
@@ -3219,10 +3231,17 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # so this is a trace-time branch (no jit conditional).
     enable_plasticity = float(eta) != 0.0
     if enable_plasticity:
+        # A traced bound (jit, grad or vmap over w_min or w_max) has no value to check here.
+        if not _holds_tracer(w_min, w_max) and np.any(np.asarray(w_min) > np.asarray(w_max)):
+            raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
         eta_arr = jnp.asarray(eta, dtype=jdtype)
         decay_x = jnp.exp(-dt / jnp.asarray(tau_x_ms, dtype=jdtype))
         w_min_arr = jnp.asarray(w_min, dtype=jdtype)
         w_max_arr = jnp.asarray(w_max, dtype=jdtype)
+        exc_mask = _excitatory_edges(weight, resolve_receptor_index(edges))
+        zero = jnp.asarray(0.0, dtype=jdtype)
+        w_lo = jnp.where(exc_mask, jnp.maximum(w_min_arr, zero), jnp.minimum(w_min_arr, zero))
+        w_hi = jnp.where(exc_mask, jnp.maximum(w_max_arr, zero), jnp.minimum(w_max_arr, zero))
         if init_state is not None and "w" in init_state:
             w0 = jnp.asarray(init_state["w"], dtype=jdtype)
         else:
@@ -3259,9 +3278,9 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
                 r_star_arr + (r - r_star_arr) * decay_r + alpha_arr * spikes, 0.0, r_max_arr
             )
             x_next = x * decay_x + spikes  # presynaptic trace
-            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped.
+            # Homeostatic synaptic scaling: dw = eta*(r* - r_post)*x_pre, clipped without crossing zero.
             dw = eta_arr * (r_star_arr - r_next[post]) * x_next[pre]
-            w_next = jnp.clip(w + dt * dw, w_min_arr, w_max_arr)
+            w_next = jnp.clip(w + dt * dw, w_lo, w_hi)
             v_reset, u_reset, syn_next = _bound_state(v_reset, u_reset, syn_next)
             source_proxy = _source_proxy_from_components(
                 current_native, spikes, source_scale, dtype=jdtype

@@ -213,5 +213,5 @@ float32 asserts spikes and the 0.1 mV peak, and the float64 test `test_batch_mul
 
 Not covered: the six tests against stored values and the position digest, which hold on the recording CPU target only.
 
-Measured on `bdbec1f4` (the float64 defect on `55c89f8b`). Scripts and raw numbers: `/mnt/e/archive/jax012_route_differences_2026-12-23/` on vlix (the scripts
-name their clone and output folders as absolute paths).
+Measured on `bdbec1f4` (the float64 defect on `55c89f8b`). The scripts and raw numbers are archived outside the repository, in
+`jax012_route_differences_2026-12-23` (ask the maintainers).
