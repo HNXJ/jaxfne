@@ -131,11 +131,12 @@ class FractalGenome:
 
     # ---- JSON ----
     def to_dict(self) -> dict[str, Any]:
-        """All fields; those of the gated rule only when they differ from their defaults, so older texts stay the same."""
+        """All fields; without the gated rule its two fields are left out (a changed gate is kept), so older texts stay the same."""
         out = dataclasses.asdict(self)
-        for f in dataclasses.fields(self):
-            if f.name in ("instar_rate", "instar_gate") and out[f.name] == f.default:
-                del out[f.name]
+        if not self.instar_rate:
+            del out["instar_rate"]
+            if self.instar_gate == type(self).instar_gate:
+                del out["instar_gate"]
         return out
 
     def to_json(self) -> str:
@@ -333,8 +334,8 @@ def _check_genome(g: FractalGenome) -> None:
         raise ValueError("a Feistel network needs at least 1 round (use >= 6 for random wiring)")
     if not 0.0 <= g.w_jitter < 1.0:
         raise ValueError(f"w_jitter must lie in [0, 1); got {g.w_jitter}")
-    if not 0.0 <= g.instar_rate <= 1.0 or not g.instar_gate >= 0.0:
-        raise ValueError(f"instar_rate must lie in [0, 1] and instar_gate be >= 0; got {g.instar_rate}, {g.instar_gate}")
+    if not 0.0 <= g.instar_rate <= 1.0 or not 0.0 <= g.instar_gate < math.inf:
+        raise ValueError(f"instar_rate must lie in [0, 1] and instar_gate be finite and >= 0; got {g.instar_rate}, {g.instar_gate}")
 
 
 def compile_genome(g: FractalGenome) -> CompiledNet:
@@ -591,8 +592,9 @@ def enumerate_edges(genome: FractalGenome) -> dict[str, np.ndarray]:
 #   c. ``x = xd + spikes``. Axonal delays do not enter plasticity (spike times are emission times).
 # Gated rule (``instar_rate`` h > 0) in place of b, for every plastic connection: only a postsynaptic
 #   spike with ``xd[post] >= instar_gate`` changes its incoming weights, by
-#   ``a_plus * w_max * min(xd[pre], 1) - h * w``; nothing happens at presynaptic spikes. The weight is
-#   drawn to ``w_max * a_plus / h`` times the mean capped trace of its source at such spikes. It holds
+#   ``a_plus * w_max * min(xd[pre], 1) - h * w``, clipped to ``[0, w_max]``; nothing happens at
+#   presynaptic spikes. For ``a_plus <= h`` the weight is drawn to ``w_max * a_plus / h`` times the mean
+#   capped trace of its source at such spikes; for a larger ``a_plus`` the clip can hold it lower. It holds
 #   its value while the cell fires without close spikes, and falls when the cell is driven without the source.
 # Bytes (``w_max = 255 * byte_scale`` units) change by ``floor(delta_byte + u)`` with ``u`` uniform in
 # [0, 1) from a hash of (synapse, step, direction): stochastic rounding, unbiased, deterministic.

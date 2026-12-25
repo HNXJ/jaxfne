@@ -539,6 +539,30 @@ def test_gated_rule_rests_at_the_capped_presynaptic_trace(trace, rest):
         assert (end[others] == start).all(), "a synapse of a silent receiver changed"
 
 
+@pytest.mark.parametrize("mode", ["float", "byte"])
+def test_gated_rule_opens_at_the_gate_and_stops_at_w_max(mode):
+    """One update of one receiver: a trace equal to the gate counts, a lower one does not, and no weight passes ``w_max``."""
+    import jax.numpy as jnp
+
+    def step(gate, own, a_plus, rate, start):
+        g = dataclasses.replace(sim_genome(b=2, d=0), a_plus=a_plus, instar_rate=rate, instar_gate=gate)
+        sim = fj.FractalSim(g, fj.SimConfig(plasticity=mode, block=64))
+        r = next(r for r in sim.net.rules if r.plastic)
+        top = 255 if mode == "byte" else r.w_max_units
+        syn = np.asarray(fj.incoming(r, np.asarray([r.offB], np.uint32), np)[0]).reshape(-1)
+        xd = jnp.ones((sim.N,), jnp.float32).at[r.offB].set(own)
+        W = {r.rid: jnp.full((r.total,), int(start * top), jnp.uint8 if mode == "byte" else sim.init()["W"][r.rid].dtype)}
+        ids = jnp.full((64,), r.offB, jnp.uint32)
+        return np.asarray(sim._pass2([r], ids, jnp.int32(1), jnp.int32(1), W, xd, jnp.int32(0), mode)[r.rid], np.float64)[syn], int(start * top), top
+
+    for gate, own, opens in ((0.5, 0.5, True), (0.0, 0.0, True), (0.5, 0.49, False)):
+        w, start, top = step(gate, own, 0.1, 0.1, 0.5)  # moves by 0.05 of the way to w_max
+        assert (w > start).all() if opens else (w == start).all()
+        assert (w < top).all()
+    w, _, top = step(0.0, 0.0, 5.0, 0.001, 0.9)
+    assert (w == top).all()
+
+
 def test_gated_rule_changes_nothing_while_no_cell_passes_the_gate():
     def run(gate):
         g = dataclasses.replace(sim_genome(seed=13, tau_trace_ms=100.0), instar_rate=0.1, instar_gate=gate)
@@ -561,14 +585,18 @@ def test_genome_text_names_the_gated_rule_only_when_it_is_used():
         "receptor_tau_ms", "receptor_reversal_mV", "frac_bits", "w_jitter", "rounds", "a_plus", "a_minus",
         "tau_trace_ms", "region_levels",
     ]
-    for new in (dict(instar_rate=0.1), dict(instar_rate=0.1, instar_gate=0.3)):
+    both = {"instar_rate", "instar_gate"}  # with the rule on the gate is always named, default or not
+    for new, named in ((dict(instar_rate=0.1), both), (dict(instar_rate=0.1, instar_gate=0.3), both), (dict(instar_gate=0.3), {"instar_gate"})):
         h = dataclasses.replace(g, **new)
-        assert set(h.to_dict()) - set(g.to_dict()) == set(new)
+        assert set(h.to_dict()) - set(g.to_dict()) == named
         assert FractalGenome.from_json(h.to_json()) == h
     assert FractalGenome.from_json(g.to_json()) == g
 
 
-@pytest.mark.parametrize("bad", [dict(instar_rate=-0.1), dict(instar_rate=1.1), dict(instar_rate=0.1, instar_gate=-1.0)])
+@pytest.mark.parametrize(
+    "bad",
+    [dict(instar_rate=x) for x in (-0.1, 1.1, float("nan"))] + [dict(instar_rate=0.1, instar_gate=x) for x in (-1.0, float("nan"), float("inf"))],
+)
 def test_gated_rule_refuses_values_outside_its_range(bad):
     with pytest.raises(ValueError, match="instar"):
         fj.compile_genome(dataclasses.replace(small_genome(), **bad))
