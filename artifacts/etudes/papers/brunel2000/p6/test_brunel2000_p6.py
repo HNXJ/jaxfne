@@ -50,6 +50,17 @@ def test_brunel2000_p6_dt0p1_receipt_closes_bru_e2():
     assert old["dt_ms"] == 0.5 and old["criteria"]["BRU-E2"]["pass"] is False
 
 
+def test_brunel2000_p6_runner_default_dt_matches_its_preserved_receipt():
+    """A no-argument rerun writes score_p6.json, so it must keep that receipt's dt."""
+    import inspect
+
+    sys.path.insert(0, str(HERE))
+    from run_p6_public_api import run_p6
+
+    old = json.loads((HERE / "score_p6.json").read_text(encoding="utf-8"))
+    assert inspect.signature(run_p6).parameters["dt_ms"].default == old["dt_ms"] == 0.5
+
+
 def test_brunel2000_p6_live_public_api_smoke():
     model = J.construct(
         build_spec(point="C", n=100, seed=100),
