@@ -1,4 +1,6 @@
-"""Mejias et al. (2016), Fig. 3: deep drive and alpha-gamma coupling in one area, scored by CRITERIA_FIG3.md.
+"""Mejias et al. (2016), Fig. 3: deep drive and alpha-gamma coupling in one area.
+
+Scored by CRITERIA_FIG3.md; ``--design followup`` is scored by CRITERIA_FIG3_FOLLOWUP.md.
 
     python run_fig3.py --route jaxfne|authors --out DIR
     python run_fig3.py --route authors --trials 3 --t-s 12 --out DIR   # smoke; never scored
@@ -28,6 +30,11 @@ import run_fig4 as F  # noqa: E402
 L23_INPUT = 6.0
 DEEP = {"low": 6.0, "high": 10.0, "pac": 8.0}
 SEED0 = {"low": 3000, "high": 4000, "pac": 5000}
+DESIGNS = {
+    "registered": {"criteria": "CRITERIA_FIG3.md", "t_s": 40.0, "deep": DEEP, "seeds": SEED0},
+    "followup": {"criteria": "CRITERIA_FIG3_FOLLOWUP.md", "t_s": 160.0, "deep": {**DEEP, "low": 4.0},
+                 "seeds": {"low": 13000, "high": 14000, "pac": 15000}},
+}
 P_MAX = 1e-3
 FS = 1000.0 / F.DT_MS
 
@@ -73,15 +80,15 @@ def area_spec(deep, coupled):
     return spec
 
 
-def jaxfne_trials(cond, coupled, ks, t_s):
+def jaxfne_trials(deep, seed0, coupled, ks, t_s):
     import jaxfne as J
     from jaxfne import neuronal_tensor as nt
 
     assert "site-packages" not in J.__file__, J.__file__
     rows, ms = [], t_s * 1000.0
     for k in ks:
-        seed = SEED0[cond] + k
-        model = J.construct(area_spec(DEEP[cond], coupled),
+        seed = seed0 + k
+        model = J.construct(area_spec(deep, coupled),
                             nt.RuntimeConfiguration(seed=seed, duration_ms=ms, dt_ms=F.DT_MS, emitter="rate"))
         sig = model.simulate(J.Simulation(duration_ms=ms, dt_ms=F.DT_MS, seed=seed,
                                           runtime=J.RuntimeConfig(recurrent_backend="edge_list")))
@@ -92,14 +99,14 @@ def jaxfne_trials(cond, coupled, ks, t_s):
     return rows
 
 
-def authors_trials(cond, coupled, ks, t_s):
+def authors_trials(deep, seed0, coupled, ks, t_s):
     cur = np.zeros((2, 4))
-    cur[:, 0], cur[:, 2] = L23_INPUT, DEEP[cond]
+    cur[:, 0], cur[:, 2] = L23_INPUT, deep
     j = AP.J.copy()
     if not coupled:
         j[2, 0] = j[1, 2] = 0.0
-    e = AP.simulate(cur, len(ks), t_s, [SEED0[cond], int(coupled), ks[0]], gw=0.0, j=j)
-    return [features(e[:, i, 0], SEED0[cond] + k) for i, k in enumerate(ks)]
+    e = AP.simulate(cur, len(ks), t_s, [seed0, int(coupled), ks[0]], gw=0.0, j=j)
+    return [features(e[:, i, 0], seed0 + k) for i, k in enumerate(ks)]
 
 
 def paired(a, b):
@@ -133,27 +140,31 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--route", choices=("jaxfne", "authors"), required=True)
     ap.add_argument("--trials", type=int, default=30)
-    ap.add_argument("--t-s", type=float, default=40.0)
+    ap.add_argument("--design", choices=tuple(DESIGNS), default="registered")
+    ap.add_argument("--t-s", type=float, help="trial length; any value but the design's own is a smoke run")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     t0 = time.perf_counter()
-    full = a.trials == 30 and a.t_s == 40.0
+    design = DESIGNS[a.design]
+    a.t_s = a.t_s or design["t_s"]
+    full = a.trials == 30 and a.t_s == design["t_s"]
     ks = [k + (0 if full else 500) for k in range(a.trials)]  # a smoke run never touches the scored seeds
     run, parts = authors_trials, [ks]
     if a.route == "jaxfne":
         run, parts = jaxfne_trials, [ks[w::a.workers] for w in range(a.workers)]
     data = {}
     with ProcessPoolExecutor(a.workers) as ex:
-        futs = {(c, k): [ex.submit(run, c, k, p, a.t_s) for p in parts if p] for c in DEEP for k in (True, False)}
+        futs = {(c, k): [ex.submit(run, design["deep"][c], design["seeds"][c], k, p, a.t_s) for p in parts if p]
+                for c in design["deep"] for k in (True, False)}
         for (c, k), fs in futs.items():
             rows = [r for f in fs for r in f.result()]
             data[f"{c}/{'coupled' if k else 'uncoupled'}"] = sorted(rows, key=lambda r: r["seed"])
             print(c, k, round(time.perf_counter() - t0), "s", flush=True)
-    res = {"paper": "mejias2016", "figure": "3B, 3C", "route": a.route, "criteria_file": "CRITERIA_FIG3.md",
+    res = {"paper": "mejias2016", "figure": "3B, 3C", "route": a.route, "criteria_file": design["criteria"],
            "status": "draft criteria, unsigned" if full else "smoke run, not scored",
            "code_sha": F.lane_kit.git_sha(ROOT), "trials": a.trials, "t_s": a.t_s, "burn_s": F.BURN_S, "dt_ms": F.DT_MS,
-           "l23_input": L23_INPUT, "deep_input": DEEP, "seeds": SEED0,
+           "l23_input": L23_INPUT, "deep_input": design["deep"], "seeds": design["seeds"],
            "elapsed_s": round(time.perf_counter() - t0, 1), **score(data)}
     a.out.mkdir(parents=True, exist_ok=True)
     name = f"{a.route}{'' if full else '_smoke'}"

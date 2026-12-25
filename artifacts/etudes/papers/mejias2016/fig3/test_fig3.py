@@ -49,12 +49,13 @@ def test_the_coupling_index_sees_planted_coupling_and_its_phase_and_nothing_with
     assert mi < 5 * null
 
 
-def _planted(effect=True, leak=False):
+def _planted(effect=True, leak=False, reverse=False):
     rng, data = np.random.default_rng(2), {}
     for cond in G.DEEP:
         for arm in ("coupled", "uncoupled"):
+            strong = "low" if reverse else "high"
             on = (effect and arm == "coupled") or (leak and arm == "uncoupled")
-            g, r, a = (0.4, 0.8, 2.0) if on and cond == "high" else (1.0, 1.0, 1.0)
+            g, r, a = (0.4, 0.8, 2.0) if on and cond == strong else (1.0, 1.0, 1.0)
             data[f"{cond}/{arm}"] = [
                 {"seed": k, "gamma": [g * rng.gamma(20, 0.05), 40.0], "alpha": [a * rng.gamma(20, 0.05), 9.0],
                  "rate": [r * rng.normal(5, 0.1), 5.0],
@@ -66,16 +67,19 @@ def test_the_scorer_passes_the_papers_pattern_and_refuses_no_effect_and_a_leak()
     assert G.score(_planted())["lesson_test_holds"]
     none = G.score(_planted(effect=False))["criteria"]
     assert not any(none[k] for k in ("DEEP-GAMMA", "DEEP-RATE", "DEEP-ALPHA", "PAC")) and none["NULL"]
+    wrong = G.score(_planted(reverse=True))["criteria"]
+    assert not any(wrong[k] for k in ("DEEP-GAMMA", "DEEP-RATE", "DEEP-ALPHA"))
     leak = G.score(_planted(leak=True))
     assert not leak["criteria"]["NULL"] and not leak["lesson_test_holds"]
 
 
+@pytest.mark.parametrize("folder", ("run", "run_followup"))
 @pytest.mark.parametrize("route", ("jaxfne", "authors"))
-def test_the_stored_scores_follow_from_the_stored_trials(route):
-    path = HERE / "run" / f"trials_{route}.json"
+def test_the_stored_scores_follow_from_the_stored_trials(route, folder):
+    path = HERE / folder / f"trials_{route}.json"
     if not path.exists():
         pytest.skip("not run yet")
-    stored = json.loads((HERE / "run" / f"score_{route}.json").read_text())
+    stored = json.loads((HERE / folder / f"score_{route}.json").read_text())
     again = G.score(json.loads(path.read_text()))
     assert again["criteria"] == stored["criteria"]
     for k, c in stored["contrasts"]["coupled"].items():
