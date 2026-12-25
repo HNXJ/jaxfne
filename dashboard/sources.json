@@ -1949,7 +1949,7 @@
             "key": "verdicts.rate.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
         },
         {
           "id": "v_peak",
@@ -1967,7 +1967,7 @@
             "key": "verdicts.v_peak.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
         },
         {
           "id": "v_rest",
@@ -1985,7 +1985,7 @@
             "key": "verdicts.v_rest.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
         },
         {
           "id": "spike_time",
@@ -2003,7 +2003,7 @@
             "key": "verdicts.spike_time.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step"
         }
       ],
       "sensitivity": [],

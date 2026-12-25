@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T20:51:02Z",
-    "dev_sha": "9cdc0988de6a72e2a004cca1447378d72c22e536",
-    "data_revision": "0f0a38e1a6ba8d9eb5e14f04ce8f719be021665ccba06c8e4b8865d9db5676f8"
+    "utc": "2026-12-25T21:12:12Z",
+    "dev_sha": "c62039388b55230c292724813f6ae187d4f5cc8d",
+    "data_revision": "eb4a6866230d86a14eafbfe31e54af20751f7d4b53a820dedeb5a698f29b08db"
   },
   "papers": [
     {
@@ -3236,8 +3236,8 @@
           "extra": [],
           "verdict": "pass",
           "reason": "",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-          "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3259,8 +3259,8 @@
           "extra": [],
           "verdict": "fail",
           "reason": "",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-          "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3282,8 +3282,8 @@
           "extra": [],
           "verdict": "fail",
           "reason": "",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-          "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3305,8 +3305,8 @@
           "extra": [],
           "verdict": "fail",
           "reason": "",
-          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-          "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+          "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3341,8 +3341,8 @@
             "extra": [],
             "verdict": "fail",
             "reason": "",
-            "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-            "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+            "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+            "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
             "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
             "evidence": {
               "path": "artifacts/atlas/results/at01_055.json",
@@ -3364,8 +3364,8 @@
             "extra": [],
             "verdict": "fail",
             "reason": "",
-            "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-            "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+            "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+            "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
             "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
             "evidence": {
               "path": "artifacts/atlas/results/at01_055.json",
@@ -3387,8 +3387,8 @@
             "extra": [],
             "verdict": "fail",
             "reason": "",
-            "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
-            "reference_text": "Hodgkin-Huxley cell run through Jaxley, 10 uA step",
+            "reference": "Hodgkin-Huxley cell run through Jaxley, same current step",
+            "reference_text": "Hodgkin-Huxley cell run through Jaxley, same current step",
             "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
             "evidence": {
               "path": "artifacts/atlas/results/at01_055.json",

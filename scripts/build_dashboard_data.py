@@ -839,7 +839,10 @@ PANEL_KEYS = ("id", "status", "note", "evidence", "recovery", "conditions", "mis
 
 
 def check_evidence(owner, label, path):
-    """Evidence must be a regular file inside the repository; a folder, '..' or absolute path is refused."""
+    """Evidence must be a regular file inside the repository, named by a relative path without '..'."""
+    if Path(path).is_absolute() or ".." in Path(path).parts:
+        raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository: "
+                         "use a relative path without '..'")
     target = (ROOT / path).resolve()
     if not target.exists():
         raise BuildError(f"{owner}: {label} {path!r} does not exist")

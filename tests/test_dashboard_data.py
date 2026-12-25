@@ -1461,6 +1461,11 @@ def test_same_as_reads_the_states_and_open_block_of_its_source(tmp_path):
      "is not a file inside the repository"),
     ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="/etc/passwd")}, {},
      "is not a file inside the repository"),
+    # These resolve to a real file here, and would fail or print a local path in another clone.
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="scores/../scores/main.json")}, {},
+     "use a relative path without '..'"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="scores/../scores/main.json")},
+     "use a relative path without '..'"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence=".")}, "is not a file inside the repository"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="/etc/passwd")},
      "is not a file inside the repository"),
