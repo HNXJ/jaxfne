@@ -55,7 +55,7 @@
                   "type": "object",
                   "required": ["kind", "text"],
                   "properties": {
-                    "kind": {"type": "string", "enum": ["engine", "seed", "parameter", "scale", "numerics", "protocol", "scoring"]},
+                    "kind": {"type": "string", "enum": ["engine", "seed", "parameter", "scale", "numerics", "setup", "scoring"]},
                     "text": {"type": "string"}
                   }
                 }

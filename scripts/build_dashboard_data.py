@@ -600,7 +600,7 @@ def check_dev_lane(spec):
 # is derived here from its tests and conditions; it is never stored in the sources and signs nothing.
 LESSON_TEST_STATES = ("holds", "holds with a condition", "partly", "fails", "not tested")
 LESSON_HOLDING = ("holds", "holds with a condition")
-LESSON_CONDITION_KINDS = ("engine", "seed", "parameter", "scale", "numerics", "protocol", "scoring")
+LESSON_CONDITION_KINDS = ("engine", "seed", "parameter", "scale", "numerics", "setup", "scoring")
 LESSON_STATES = ("shown", "shown with conditions", "partly shown", "not shown", "not tested")
 LESSON_KEYS = ("claim", "source", "chosen", "tests", "conditions")
 LESSON_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")

@@ -27,5 +27,5 @@ for floor in (None, 0.0):
             data[f"{proto}/{cond}/coupled"] = [F.features(e[:, k]) for k in range(30)]
     out[f"floor={floor}"] = {k: {q: c[q] for q in ("ratio", "ratio_ci95", "p", "mean_rate")}
                              for k, c in ((k, F.contrast(data, k, True)) for k in F.CONTRASTS)}
-(HERE.parent / "run" / "check_floor.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+(HERE / "run" / "check_floor.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
 print(json.dumps(out, indent=1))

@@ -54,5 +54,5 @@ p 3e-7. Unsigned, `checks/granger_null.py`, criteria in its header.
 - The authors' `periodogram` pads each trial with zeros to a power of two; this scorer does not. A reviewer's trial with
   padding on the NumPy loop gave 3.25, 0.57 and 1.38 for the three gated ratios, with the same conclusions.
 - `run/trials_jaxfne.json` lists trials in worker order (0, 4, 8, ..., 1, 5, ...). Rest and stimulation stay paired.
-- `run/check_floor.json` and `run/granger_null.json` were made from scripts first committed together with their output, so
+- `checks/run/check_floor.json` and `checks/run/granger_null.json` were made from scripts first committed together with their output, so
   git cannot show that their predictions came first.

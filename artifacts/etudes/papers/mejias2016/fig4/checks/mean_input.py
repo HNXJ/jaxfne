@@ -105,7 +105,7 @@ def post_hoc():
     out = {"status": "post hoc, not gated"}
     for route in ("authors", "jaxfne"):
         trials = json.loads((FIG4 / "run" / f"trials_{route}.json").read_text())
-        const = json.loads((FIG4 / "run" / f"mean_input_{route}.json").read_text())["const_trials"]
+        const = json.loads((HERE / "run" / f"mean_input_{route}.json").read_text())["const_trials"]
         out[route] = {k: share_interval(trials, const, k) for k in F.GATED}
     trials = {}
     for proto in F.PROTOCOLS:
@@ -116,7 +116,7 @@ def post_hoc():
             trials[f"{proto}/{cond}/coupled"] = [F.features(e[:, k]) for k in range(N)]
     const = {p: authors_trials(p, mean_input(trials, p), floor=0.0) for p in F.PROTOCOLS}
     out["authors_floor_0"] = {**score(trials, const), "share_ci95": {k: share_interval(trials, const, k) for k in F.GATED}}
-    (FIG4 / "run" / "mean_input_post_hoc.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    (HERE / "run" / "mean_input_post_hoc.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
 
 
@@ -143,7 +143,7 @@ def main():
     res = {"paper": "mejias2016", "figure": "4B, 4E constant input", "route": a.route, "status": "unsigned",
            "code_sha": F.lane_kit.git_sha(F.ROOT), "mean_input": {p: x.tolist() for p, x in extra.items()},
            **score(trials, const), "const_trials": const}
-    (FIG4 / "run" / f"mean_input_{a.route}.json").write_text(json.dumps(res) + "\n", encoding="utf-8")
+    (HERE / "run" / f"mean_input_{a.route}.json").write_text(json.dumps(res) + "\n", encoding="utf-8")
     print(json.dumps({k: res[k] for k in ("criteria", "contrasts")}, indent=1))
 
 

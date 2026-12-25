@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-24T23:56:35Z",
-    "dev_sha": "ffd3626b6b77b50ece2b33dbb307f977e873d872",
-    "data_revision": "4dd756b201c97d9ffc0490a4b2c0b370c42c7652af2e46f8cc1c403d6bbac861"
+    "utc": "2026-12-25T00:00:53Z",
+    "dev_sha": "482a7d58f67db44419e3494b192b70c23b387884",
+    "data_revision": "373b907c383043fda9ba3c6d03647b324a80b7498b3a92e9c7de855fea8b1ab9"
   },
   "papers": [
     {
@@ -1498,7 +1498,7 @@
             "text": "float32; the effective delay is one step shorter and the refractory period one step longer than in the reference simulator."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "Private Poisson drive sources and no autapses; the mean-field initial state is assumed."
           },
           {
@@ -1735,7 +1735,7 @@
             "text": "A delay of zero runs as one step (0.1 ms); float32."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "Private Poisson drive and no autapses."
           },
           {
@@ -2935,7 +2935,7 @@
             "text": "The more favourable result needs local inhibition switched on, by reading the word 'static' in the authors' configuration as 'local'; the authors' released C++ code runs it without local inhibition."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The Fig. 3 runs use the authors' trained weights frozen; the training test ran on our own much smaller network, so its failure may reflect that scale."
           },
           {
@@ -3059,7 +3059,7 @@
             "text": "On the jaxfne kernel suppression is about half the standalone value (0.39, 0.20 and 0.08 against 0.69, 0.48 and 0.32)."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "On that kernel the weight is read as a time average over the last epoch, a rule declared after the end-of-epoch snapshot failed on one network and run on fresh seeds 10 to 12."
           },
           {
@@ -4013,7 +4013,7 @@
             "text": "The signed scoring fails the FS and RZ panels; the passes that exist (v8.2) are post hoc and count as partial."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The paper's RZ panel (p. 1570) uses a sustained step with a brief pulse on top and shows a damped oscillation after the step and a switch to repetitive spiking after the pulse (independent check, from the rendered page); our run applies 0, then 5 for 1 ms, then 0 (run_izh.py), so the switch to spiking is never tested and the panel is not tested as drawn. The strict C8 failure stays visible."
           },
           {
@@ -4749,7 +4749,7 @@
             "text": "Thirty generations of population 6, against 500 epochs in the authors' run."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The fits ran on a reduced single-compartment morphology and were scored on the reference morphology."
           },
           {
@@ -4757,7 +4757,7 @@
             "text": "An antithetic evolution-strategies gradient; float32 on CPU."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The stimulus differs (0.6 nA on every other E cell, against 1 nA on a random half), and the kappa limit of 0.1 is our threshold."
           },
           {
@@ -4773,7 +4773,7 @@
             "text": "Noise is drawn per compartment, while the authors' channel shares one draw per cell and step (inferred); this can affect only the reference-morphology evaluation. Three antithetic directions serve 2230 parameters (population 6)."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The paper claims a relative fall of kappa during the stimulus, where our test uses an absolute limit of 0.1; kappa stays 0.93 to 0.99 on the fitted morphology, so the conclusion survives."
           }
         ]
@@ -5604,7 +5604,7 @@
         ],
         "conditions": [
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "Weak-adaptation networks stay alive to 10 s on 2 of 5 scored seeds (3 die) and the strong-adaptation control dies by 10 s; the state exists but its lifetime is finite and seed dependent."
           },
           {
@@ -5628,11 +5628,11 @@
             "text": "Every surviving state depends on spike detection at -50 mV taken from the authors' demo script: with the core default (threshold plus 5 Delta) seeds 1 to 3 all die within about 2 s (CALIBRATION.md, sensitivity table). This is the most important condition."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "Survival is about half: 7 of 14 distinct seeds (0 to 13) are alive at 10 s (CALIBRATION.md steps 6 and 7, RESULT_P3.md) and seed 7 is collapsing in its last second, so it is not a stable property at N = 2000."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The adaptation contrast shows direction only: with strong adaptation the network goes silent about 0.1 s after the kick (last spike at 0.096 to 0.156 s on 4 of 4 seeds, CV 0.35 to 0.74, below the irregular bound of 1; independent check, from the rasters), so it does not reproduce the transient irregular state of up to a few seconds that the paper describes. It shows that strong adaptation prevents the state, not that it makes it transient."
           },
           {
@@ -6058,7 +6058,7 @@
             "text": "A step of 0.1 ms is required (at 0.5 ms the fast rhythm reads 200 Hz and fails); the paper states no step, integrator, run length or seeds; float32."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "Only the four Fig. 8 points were run; the boundaries of Figs. 1 to 3 and the second model (separate E and I cells) were not."
           },
           {
@@ -6074,11 +6074,11 @@
             "text": "The slow-state band is 0.32 and the D rhythm moves between 20.5 and 28.75 Hz with the burn-in and frequency grid (the spectrum has no sharp peak), so the 22 Hz match is weak evidence."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "All cells start at V0 = 0 and a random start was never run (the lane does not expose it), so the full synchrony at A (kappa 1.000) may be partly inherited from the identical start: A shows that synchrony persists, not that it arises."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The fresh-seed protocol (seeds 101 to 104) is a draft, not owner-signed: it passes on the four-seed mean, and one seed alone misses E3 (seed 103, e 0.01003 against 0.01)."
           },
           {
@@ -6644,7 +6644,7 @@
             "text": "Scale 0.1 (7,717 of 77,169 cells) with the in-degree held; at scale 0.3 an unscored pilot puts L5e at 8.10 Hz (in band) and L2/3e at 1.074 Hz (0.042 Hz above its band)."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "CV is read over 9.5 s of model time against the paper's 60 s; the two populations that fail sit at 0.797 against a bound of 0.8."
           },
           {
@@ -7256,7 +7256,7 @@
             "text": "The strict verdict is off: the rate settles at 4.13 Hz against 3 Hz (error 0.375, band 0.20); only the 3 to 15 Hz range holds. The 3 Hz is the authors' demo target, not a rate the paper reports for Fig. 4, and the 3 to 15 Hz range must be preregistered before it counts."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "150 s of plasticity on 10,000 cells, after 1 s without; the rate is read at the end and checked for convergence by slope."
           },
           {
@@ -7264,7 +7264,7 @@
             "text": "float32 on GPU; the solver and version of the authors' code are not stated."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "All cells start from rest with the same constant current, so the synchronous start is partly set by the identical start (inferred, not tested); the paper's own protocol begins from an already asynchronous network whose inhibitory-to-excitatory weights are set to zero (independent check). The eta 0 control is one seed."
           },
           {
@@ -7942,7 +7942,7 @@
             "text": "16 input and 8 hidden units instead of the paper's 784 or more; four block patterns, 12 training and 8 test items, 80 epochs."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The held-out seeds 20 to 24 are consumed: they were scored once."
           },
           {
@@ -7950,11 +7950,11 @@
             "text": "The training loop is NumPy; jaxfne supplies the Hebbian weight update and the single-motif test."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The inference block runs 120 steps of 1 ms at a time constant of 10 ms, that is 12 time constants, against about 100 in the paper (independent check). The time constant is 10 ms against the paper's 20 ms, but with one shared time constant 120 ms at 10 ms equals 240 ms at 20 ms, so the time constant is not the cause of the missing rhythm; presentation length is the departure."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The unsigned draft named evaluation seeds 10 to 14 and the run used 20 to 24."
           },
           {
@@ -10073,7 +10073,7 @@
             "text": "Time step 0.5 ms; the literal printed parameters fail the first gate (NMDA readout 0.116 against 1.5)."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "The Fig. 9 canonical run (+2.24 Hz) used 1500 AB pre-training pairs and then plasticity off in the test; the result holds only under that protocol."
           },
           {
@@ -10081,7 +10081,7 @@
             "text": "The fresh-seed scored run (P6) used the library default configuration, not the canonical one (chain weight 4.5, readout scale 2), as its preregistration declared; it is a scope mismatch, not a coding bug."
           },
           {
-            "kind": "protocol",
+            "kind": "setup",
             "text": "Standards are taken from the earliest trials and deviants from the whole run (wacongne2012_api.py), which probably shrinks the effect (inferred); the P6 oddball sequence is an independent random draw per tone and so permits consecutive deviants, which the older suite excludes (_generate_oddball_sequence)."
           },
           {

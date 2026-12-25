@@ -44,7 +44,7 @@ def main():
            "mean_sd": {"connected": [c.mean(), c.std(ddof=1)], "unconnected": [u.mean(), u.std(ddof=1)]},
            "p_null": float(stats.ttest_1samp(u, 0.0).pvalue),
            "p_contrast": float(stats.ttest_ind(c, u, equal_var=False).pvalue), "seeds": out}
-    (HERE.parent / "run" / "granger_null.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
+    (HERE / "run" / "granger_null.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({k: res[k] for k in ("criteria", "mean_sd", "p_null", "p_contrast")}, indent=1))
 
 

@@ -120,7 +120,7 @@ def test_the_mean_input_scorer_fails_when_the_constant_input_does_nothing():
 
 @pytest.mark.parametrize("route", ("jaxfne", "authors"))
 def test_the_stored_mean_input_score_follows_from_the_stored_trials(route):
-    stored = json.loads((HERE / "run" / f"mean_input_{route}.json").read_text())
+    stored = json.loads((HERE / "checks" / "run" / f"mean_input_{route}.json").read_text())
     trials = json.loads((HERE / "run" / f"trials_{route}.json").read_text())
     again = M.score(trials, stored["const_trials"])
     assert again["criteria"] == stored["criteria"]
