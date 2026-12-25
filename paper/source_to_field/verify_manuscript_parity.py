@@ -96,8 +96,8 @@ def _check_worked_examples() -> None:
     )
 
 
-def _check_tuning_losses() -> None:
-    """Compare the Model.tune() losses printed in main.tex (text and Fig. 10C caption) with a run of example 5."""
+def _check_tuning_numbers() -> None:
+    """Compare the Model.tune() numbers printed in main.tex (text and fig10.pdf caption) with a run of example 5."""
     import jaxfne
     from paper.source_to_field import worked_examples as we
 
@@ -115,7 +115,36 @@ def _check_tuning_losses() -> None:
                 f"main.tex {place}: tuning losses (first, last, lowest) {found} differ from "
                 f"{want} computed with jaxfne {jaxfne.__version__}"
             )
-    print(f"[PASS] tuning_losses: first, last, lowest = {', '.join(want)} (jaxfne {jaxfne.__version__})")
+    step = str(r5["best_step"])
+    change = f"{100 * (1 - r5['tune_loss_end'] / r5['tune_loss_start']):.0f}"
+    soft = {f"{r:.1f}" for r in r5["surrogate_rate_hz"]}
+    spike = {f"{r:.2f}" for r in r5["spike_rate_hz"]}
+    gains = tuple(f"{g:.2f}" for g in r5["drive_gain"][1:])
+    later = {f"{r:.2f}" for r in r5["later_spike_rate_hz"]}
+    counts = set(zip(map(str, r5["onset_spikes"]), map(str, r5["spikes"]), strict=True))
+    if not len(soft) == len(spike) == len(later) == len(counts) == 1:
+        raise RuntimeError(f"main.tex gives one value for every gain; computed {soft}, {spike}, {later}, {counts}")
+    ((n_onset, n_spikes),) = counts
+    checks = {
+        "step of the lowest loss": (r"at step (\d+)", [step, step]),
+        "loss change in percent": (r"change of about \$(\d+)\\%\$", [change, change]),
+        "surrogate rate": (r"surrogate rate \(\$([\d.]+)\$\\,Hz\)", [*soft, *soft]),
+        "spike rate": (r"spike rate(?:, which is| stays at) \$([\d.]+)\$\\,Hz", [*spike, *spike]),
+        "onset spikes": (r"\$(\d+)\$ of (?:the )?\$(\d+)\$ spikes", [(n_onset, n_spikes)] * 2),
+        "end of onset": (r"within the first \$([\d.]+)\$\\,ms", [f"{max(r5['onset_end_ms']):.1f}"]),
+        "later spikes": (
+            r"the other \$(\d+)\$ spikes give \$([\d.]+)\$\\,Hz", [(str(int(n_spikes) - int(n_onset)), *later)]
+        ),
+        "drive gains": (r"drive gain \(\$([\d.]+)\$ and \$([\d.]+)\$\)", [gains]),
+    }
+    for name, (pattern, expected) in checks.items():
+        found = re.findall(pattern, text)
+        if found != expected:
+            raise RuntimeError(f"main.tex {name}: {found} differs from {expected} (jaxfne {jaxfne.__version__})")
+    print(
+        f"[PASS] tuning_numbers: losses {', '.join(want)}; lowest at step {step}; surrogate {soft} Hz, "
+        f"spikes {spike} Hz (jaxfne {jaxfne.__version__})"
+    )
 
 
 def main() -> int:
@@ -123,7 +152,7 @@ def main() -> int:
     _check_style()
     _check_figures()
     _check_worked_examples()
-    _check_tuning_losses()
+    _check_tuning_numbers()
     _check_pdffonts()
     _check_latex_logs(require_logs=require_logs)
     print("VERIFY_MANUSCRIPT_PARITY_OK")
