@@ -1,8 +1,8 @@
 # Rulings (HN, 2026-12-25)
 
 HN answered these one at a time. No score, class or receipt is changed by this file; each ruling takes effect when
-the change named in its row lands. The rows for Mejias, Mazzoni, Lee and Wacongne and the GSDR optimizer line were not
-covered by the non-writer review of this file.
+the change named in its row lands. The rows for Mejias, Mazzoni, Lee and Wacongne were not independently
+reviewed; HN read them and let them stand as written.
 
 ## Verdict scale
 
@@ -29,9 +29,9 @@ The first strict result stays readable beside the state. A panel becomes a recov
 | Mazzoni 2015, P3 v2 | signed after the runs as a check of our method, not as a replication |
 | Lee 2025, P3 v2 | signed after the runs for the toy version only, with about 45 % of the input unexplained as a condition |
 | CAMINOS 4B, 5A, 5B | the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Conditions to name: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run. Panel 1D gets a similar note |
-| Destexhe 2009, Figs. 1-4 | primary (text) readings: 1A, 1B, 1C, 1E, 1F partial; first run of 1D, 2, 3, 4 failed. The ISI-ratio limit of 1D stays 1.2 (value 1.19; the spike count is also off, 29 against 10, and D1-D4 fail). The paper is open (arXiv:0809.0654, code on ModelDB 126466), so by the scale above the failed panels read "recovery open". Not asked yet: the wiring reading and the unstated kick weight of Figs. 3 and 4 (with `counts` wiring and 30 nS both are partial) |
+| Destexhe 2009, Figs. 1-4 | primary (text) readings: 1A, 1B, 1C, 1E, 1F partial; first run of 1D, 2, 3, 4 failed. The ISI-ratio limit of 1D stays 1.2 (value 1.19; the spike count is also off, 29 against 10, and D1, D2, D3 and H1 fail). The paper is open (arXiv:0809.0654, code on ModelDB 126466), so by the scale above the failed panels read "recovery open". Not asked yet: the wiring reading and the unstated kick weight of Figs. 3 and 4 (with `counts` wiring and 30 nS both are partial) |
 | GSDR 2026, Fig. 2 | HN: "score with best guess, rescale or adjust to recover ; conditional pass with recovery" |
-| Izhikevich 2003, 3 v1(t) | partial; **to be confirmed**, because the question put to HN described the evidence wrongly (58 to 62 is the change in the paper's score, not a figure reading). The evidence: spike count of cell 1 only, 5 of 5 seeds, 7 to 10 spikes against 10 in the figure; voltage shape not scorable |
+| Izhikevich 2003, 3 v1(t) | partial, confirmed after the evidence was put to HN again correctly. The evidence: spike count of cell 1 only, 5 of 5 seeds, 7 to 10 spikes against 10 in the figure; voltage shape not scorable |
 | Izhikevich 2003, Fig. 1 | option A: the three panels stay, the model trace alone is scored, criteria before the run |
 | Brunel 2000, Fig. 8 | reproduced (conditional); 8A, 8B pass, 8C, 8D partial |
 | Wacongne 2012, P6-API-FS | the pass stays, on the condition of the 0.1 ms step (27 against 26 spikes), with the fail under the signed rule (23 against 18 at 0.5 ms) shown beside it |
@@ -51,7 +51,5 @@ The first strict result stays readable beside the state. A panel becomes a recov
 
 ## Settled without a ruling
 
-- GSDR optimizer: the default stays. The corrected variant did better on part of the Rastrigin seeds and clearly worse on
-  the quadratic (`papers/gsdr2026/fig2/toy_compare/RESULT_toy.md`).
 - Destexhe 2009 Fig. 6B: reading E3 up to the last spike changes no verdict, so the signed result stands and the panel reads
   "recovery open".
