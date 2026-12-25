@@ -89,6 +89,14 @@ definition above. The authoritative source is
   revert (`deselection_threshold`), a stagnation reset (`checkpoint_n`) and a
   non-finite-loss revert each return `best_params - params` deltas. `update`
   requires an explicit `key`; `mcdp=None` voids the epoch with zero updates.
+  Three options are off by default; all but `a_rule="judged"` follow the
+  authors' code. `a_rule="judged"` uses the walked `a` in the step that draws
+  it and keeps it only if that step improved the loss (`"authors"` uses it
+  likewise and always keeps it); `lambda_schedule="authors"`
+  multiplies the step by `t**2 * (1 - exp(-t / lambda_tau))`, `t` the steps
+  since the last best loss; `reset_inner_state=True` restores the inner
+  optimizer state on a reset. By default `lambda_d` is constant, the step uses
+  the accepted `a`, and only the parameters return on a reset.
 
 The 350/500-generation Fig. 6 fits ran without MCDP; their manifests record
 `mcdp_applied: False` with the authors' settings under

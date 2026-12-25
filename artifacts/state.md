@@ -20,6 +20,9 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
   - **`gsdr2026` Fig. 2:** partial at most; the optimizer reaches the minimum in 20 of 100 seeds. **`izhikevich2003` 3 v1(t):** partial, spike count only.
   - **`brunel2000` Fig. 8:** 9 of 9 criteria on four new seeds; proposed 8A, 8B pass, 8C, 8D partial.
   - **`caminos` Figs. 4B, 5A, 5B (mean field, post hoc):** the printed T_v equation fails 4B bottom, 5A right and 5B; the weighting in the authors' code matches them in the mean field. 5A left is partial in both forms, and the spiking raster of 5B was not run.
+  - **Merged and gated:** in `dev` at `0c6b58c6`; `tests` 10310 passed, 54 skipped, 0 failed; all 16 paper lanes PASS (`wacongne2012` in a separate run on the same commit, after the broad run reached its time limit).
+  - **Follow-up fixes (`_temp_repl_fix`, `f145becb`, non-writer ACCEPT; no stored score changed):** `run_destexhe.py` also reports CC and rate up to the last spike, because the silent tail of a dead network raised CC (0.114 to 0.006 at seed 9; CV unaffected), the P3 v3 FAIL stands; the default step of `brunel2000_api.py` is 0.1 ms, the signed protocol's; the CAMINOS text gives the f_pk search band as 5-100 Hz.
+  - **`izhikevich2003` Fig. 2 RZ (`rz_step/`, draft criteria):** C8 pulsed from rest, the figure pulses on a step. With a step, a pulse switches rest to spiking at 2 of 10 step amplitudes, only with pulses at least 1.43 times the step; the figure draws a pulse of half the step. C8 keeps its FAIL.
 
 - **`O-0518-DOC0510` / `task-0518-doc0510` closed (HN 2026-12-24, ruling relayed by the mac-live session):** the 133 pinned records (32 `artifacts/legacy/`, 28 `artifacts/archive/`, 73 `artifacts/e2/preregistration/`) stay in jaxfne; nothing is relocated and their hashes in `scripts/record_hashes.json` do not change.
 

@@ -1075,3 +1075,257 @@ def test_audit_refuses_a_duplicated_line(tmp_path, monkeypatch):
 def test_short_reference_forms_by_author_count(cell, year, want):
     module = load_module(SCRIPT)
     assert module.short_reference(cell, {"first_author": "Alpha", "year": year}, 1) == want
+
+
+# ---- main lesson: the optional "lesson" block of a paper, its refusals and its derived state ----
+
+RECORD = "records/result.md"
+
+
+def lesson_test(tid="T1", state="holds", discriminating=True, **over):
+    """One lesson test that cites a record file; keyword arguments replace fields."""
+    test = {"id": tid, "text": f"test {tid}", "discriminating": discriminating,
+            "evidence": {"record": RECORD, "state": state, "note": "peak at 35 Hz in all seeds."}}
+    test.update(over)
+    return test
+
+
+def lesson_block(tests=None, conditions=None, **over):
+    block = {"claim": "The circuit makes gamma.", "source": "abstract", "chosen": "2026-12-24",
+             "tests": tests if tests is not None else [lesson_test()],
+             "conditions": conditions if conditions is not None else []}
+    block.update(over)
+    return block
+
+
+def lesson_run(tmp_path, lesson, criteria=None, scorer=None, **over):
+    """Build one in-progress paper carrying `lesson`; returns (proc, root)."""
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": scorer or {"ok": True, "val": 1.0}})
+    (root / RECORD).parent.mkdir(parents=True)
+    (root / RECORD).write_text("# result\n", encoding="utf-8")
+    spec = {"files": {"main": "scores/main.json"}, "criteria": criteria or [], "lesson": lesson}
+    spec.update(over)
+    write_sources(root, [paper(sha, **spec)])
+    return run(root), root
+
+
+def lesson_state_of(tmp_path, lesson, **kw):
+    proc, root = lesson_run(tmp_path, lesson, **kw)
+    assert proc.returncode == 0, proc.stderr
+    return load_out(root)["papers"][0]["lesson"]
+
+
+def test_a_paper_without_a_lesson_gets_null(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {}})
+    write_sources(root, [paper(sha)])
+    assert run(root).returncode == 0
+    assert load_out(root)["papers"][0]["lesson"] is None
+
+
+COND = [{"kind": "engine", "text": "our own LIF kernel"}]
+
+
+@pytest.mark.parametrize("tests, conditions, want", [
+    ([lesson_test("A"), lesson_test("B")], [], "shown"),
+    ([lesson_test("A"), lesson_test("B")], COND, "shown with conditions"),
+    ([lesson_test("A"), lesson_test("B", "holds with a condition")], COND, "shown with conditions"),
+    # one failed test must not read "shown"
+    ([lesson_test("A"), lesson_test("B", "fails")], [], "partly shown"),
+    ([lesson_test("A"), lesson_test("B", "fails")], COND, "partly shown"),
+    # a test that follows by construction never carries "shown"
+    ([lesson_test("A", discriminating=False)], [], "partly shown"),
+    ([lesson_test("A", discriminating=False), lesson_test("B", discriminating=False)], COND, "partly shown"),
+    ([lesson_test("A", "fails"), lesson_test("B", discriminating=False)], [], "partly shown"),
+    ([lesson_test("A"), lesson_test("B", discriminating=False)], [], "shown"),
+    ([lesson_test("A"), lesson_test("B", "not tested")], COND, "partly shown"),
+    ([lesson_test("A", "partly"), lesson_test("B", "not tested")], COND, "partly shown"),
+    ([lesson_test("A", "partly")], COND, "partly shown"),
+    ([lesson_test("A", "fails"), lesson_test("B", "fails")], [], "not shown"),
+    ([lesson_test("A", "fails"), lesson_test("B", "not tested")], [], "not shown"),
+    ([lesson_test("A", "not tested"), lesson_test("B", "not tested")], [], "not tested"),
+])
+def test_lesson_state_is_derived_from_the_tests(tmp_path, tests, conditions, want):
+    got = lesson_state_of(tmp_path, lesson_block(tests, conditions))
+    assert got["state"] == want, [t["state"] for t in got["tests"]]
+    assert [t["state"] for t in got["tests"]] == [t["evidence"]["state"] for t in tests]
+
+
+def test_a_stored_state_is_not_read(tmp_path):
+    block = lesson_block([lesson_test("A", "fails")], state="shown")
+    proc, _ = lesson_run(tmp_path, block)
+    assert proc.returncode == 1 and "state" in proc.stderr, proc.stderr
+
+
+def two_rows(first, second):
+    """Two criteria that share the id R1 (two seeds) plus a lone R2 that passes."""
+    base = {"claim": "c", "estimand": "e", "criterion": "k"}
+    return [criterion(id="R1", group="seed 1", verdict={"file": "main", "key": first},
+                      value={"file": "main", "key": "val"}, **base),
+            criterion(id="R1", group="seed 2", verdict={"file": "main", "key": second},
+                      value={"file": "main", "key": "val"}, **base),
+            criterion(id="R2", verdict={"file": "main", "key": "ok"}, value={"file": "main", "key": "val"}, **base)]
+
+
+@pytest.mark.parametrize("first, second, ids, want", [
+    (True, True, ["R1"], "holds"),
+    (True, False, ["R1"], "partly"),  # a repeated id holds only when every row passes
+    (False, False, ["R1"], "fails"),
+    (True, True, ["R1", "R2"], "holds"),
+    (True, False, ["R1", "R2"], "partly"),
+    (False, False, ["R1", "R2"], "partly"),
+    (False, False, ["R1"], "fails"),
+])
+def test_criteria_evidence_gives_the_state_from_the_scored_rows(tmp_path, first, second, ids, want):
+    scorer = {"a": first, "b": second, "ok": True, "val": 1.0}
+    test = lesson_test("A", evidence={"criteria": ids})
+    got = lesson_state_of(tmp_path, lesson_block([test]), criteria=two_rows("a", "b"), scorer=scorer)
+    assert got["tests"][0]["state"] == want
+    assert got["tests"][0]["criteria"] == ids and got["tests"][0]["record"] is None
+
+
+def test_a_failed_repeated_row_keeps_the_lesson_from_reading_shown(tmp_path):
+    scorer = {"a": True, "b": False, "ok": True, "val": 1.0}
+    test = lesson_test("A", evidence={"criteria": ["R1"]})
+    got = lesson_state_of(tmp_path, lesson_block([test]), criteria=two_rows("a", "b"), scorer=scorer)
+    assert got["state"] != "shown" and got["state"] == "partly shown"
+
+
+def test_a_pending_criterion_reads_not_tested(tmp_path):
+    scorer = {"a": None, "b": None, "ok": True, "val": 1.0}
+    test = lesson_test("A", evidence={"criteria": ["R1"]})
+    got = lesson_state_of(tmp_path, lesson_block([test]), criteria=two_rows("a", "b"), scorer=scorer)
+    assert got["tests"][0]["state"] == "not tested" and got["state"] == "not tested"
+
+
+def test_the_lesson_carries_its_texts_links_and_conditions(tmp_path):
+    block = lesson_block([lesson_test("A", "holds with a condition")], COND)
+    got = lesson_state_of(tmp_path, block)
+    assert (got["claim"], got["source"], got["chosen"]) == ("The circuit makes gamma.", "abstract", "2026-12-24")
+    assert got["conditions"] == COND
+    test = got["tests"][0]
+    assert test["record"] == RECORD and test["record_url"] == f"{REPO_URL}/blob/dev/{RECORD}"
+    assert test["note"] == "peak at 35 Hz in all seeds." and test["discriminating"] is True
+
+
+@pytest.mark.parametrize("mutate, needle", [
+    (lambda b: b.update(claim=""), "claim"),
+    (lambda b: b.update(claim="  "), "claim"),
+    (lambda b: b.pop("source"), "source"),
+    (lambda b: b.update(chosen="Dec 24"), "chosen"),
+    (lambda b: b.update(tests=[]), "tests"),
+    (lambda b: b.update(tests=[lesson_test("A"), lesson_test("A")]), "repeats"),
+    (lambda b: b.update(tests=[lesson_test("A", text="")]), "text"),
+    (lambda b: b.update(tests=[lesson_test("A", discriminating="yes")]), "discriminating"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"record": RECORD, "state": "holds"})]), "note"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"record": RECORD, "state": "passes", "note": "n"})]),
+     "state"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"record": "records/absent.md", "state": "holds",
+                                                           "note": "n"})]), "absent.md"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"criteria": ["NOPE"]})]), "NOPE"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"criteria": []})]), "criteria"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"criteria": ["R2", "R2"]})]), "R2"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={"criteria": ["R2"], "record": RECORD})]), "evidence"),
+    (lambda b: b.update(tests=[lesson_test("A", evidence={})]), "evidence"),
+    (lambda b: b.update(tests=[lesson_test("A", "holds with a condition")]), "condition"),
+    (lambda b: b.update(conditions=[{"kind": "weather", "text": "rain"}]), "kind"),
+    (lambda b: b.update(conditions=[{"kind": "engine", "text": ""}]), "text"),
+])
+def test_lesson_refuses_and_names_the_paper(tmp_path, mutate, needle):
+    block = lesson_block()
+    mutate(block)
+    scorer = {"ok": True, "val": 1.0}
+    proc, root = lesson_run(tmp_path, block, criteria=[criterion(id="R2", value={"file": "main", "key": "val"})],
+                            scorer=scorer)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "fixture" in proc.stderr and needle in proc.stderr, proc.stderr
+    assert not (root / REL_OUT).exists(), "no data file may be written on error"
+
+
+def test_a_core_method_row_takes_no_lesson(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": core_score()})
+    spec = core_paper(sha, [core_criterion("meg_radial")])
+    spec["lesson"] = lesson_block()
+    write_sources(root, [spec])
+    proc = run(root)
+    assert proc.returncode == 1 and "core-method" in proc.stderr and "lesson" in proc.stderr, proc.stderr
+
+
+def test_a_named_notebook_must_exist_and_is_linked(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {}})
+    write_sources(root, [paper(sha, notebook="fixture-nb")])
+    proc = run(root)
+    assert proc.returncode == 1 and "fixture-nb" in proc.stderr, proc.stderr
+    (root / "dashboard" / "notebooks").mkdir()
+    (root / "dashboard" / "notebooks" / "fixture-nb.html").write_text("<html></html>", encoding="utf-8")
+    assert run(root).returncode == 0
+    assert load_out(root)["papers"][0]["notebook"] == "notebooks/fixture-nb.html"
+
+
+def real_lessons():
+    return {p["id"]: p["lesson"] for p in real_doc()["papers"] if p.get("lesson")}
+
+
+LESSON_PAPERS = ("caminos", "caminos-cellrep", "jansenrit1995", "izhikevich2003", "gsdr2026", "wacongne2012",
+                 "lee2025", "pcl-fig3", "pcl-fig2", "mejias2016", "brunel2000", "vogels2011", "potjans2014",
+                 "destexhe2009")
+NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01", "qlearning")
+
+
+def test_the_committed_data_holds_a_lesson_for_the_listed_papers_only():
+    doc = real_doc()
+    got = {p["id"] for p in doc["papers"] if p["lesson"] is not None}
+    assert got == set(LESSON_PAPERS), got ^ set(LESSON_PAPERS)
+    for pid in NO_LESSON_YET:
+        assert real_paper(doc, pid)["lesson"] is None, pid
+    assert all(p["lesson"] is None for p in doc["papers"] if p["class"] == "core method")
+
+
+def test_every_committed_lesson_state_follows_its_tests_and_keeps_a_failed_test_visible():
+    module = load_module(SCRIPT)
+    for pid, lesson in real_lessons().items():
+        states = [t["state"] for t in lesson["tests"]]
+        assert lesson["state"] == module.lesson_state(lesson["tests"], lesson["conditions"]), pid
+        if lesson["state"] == "shown":
+            assert all(s == "holds" for s in states) and not lesson["conditions"], pid
+        if "fails" in states:
+            assert lesson["state"] != "shown" and lesson["state"] != "shown with conditions", pid
+        assert lesson["claim"].strip() and lesson["source"].strip(), pid
+        for t in lesson["tests"]:
+            if t["state"] == "holds with a condition":
+                assert lesson["conditions"], pid
+            if t["record"]:
+                assert (REPO / t["record"]).is_file(), (pid, t["record"])
+
+
+def test_a_lesson_never_changes_a_class_score_or_verdict():
+    # The ruling signs no criteria: every strict field of the data is what the sources and lanes give.
+    doc = real_doc()
+    for p in doc["papers"]:
+        if p["lesson"] is not None:
+            assert p["class"] in ("reproduced", "reproduced (conditional)", "mixed", "pending", "in progress")
+    assert real_paper(doc, "caminos")["class"] == "mixed"
+    assert real_paper(doc, "pcl-fig3")["class"] == "pending"
+    assert real_paper(doc, "gsdr2026")["class"] == "pending"
+
+
+def test_every_model_page_notebook_link_resolves_under_dashboard():
+    # The page is served from /dashboard/, so "../notebooks/x.html" reads /notebooks/x.html: a 404.
+    link = re.compile(r"\]\(([^)\s]*notebooks/[^)\s]*)\)|\b(?:href|src)=\"([^\"]*notebooks/[^\"]*)\"")
+    checked = 0
+    for page in sorted((REPO / "dashboard" / "models").glob("*.md")):
+        for m in link.finditer(page.read_text(encoding="utf-8")):
+            target = m.group(1) or m.group(2)
+            assert not target.startswith("."), f"{page.name}: {target} climbs out of /dashboard/"
+            assert (REPO / "dashboard" / target).is_file(), f"{page.name}: {target} does not resolve"
+            checked += 1
+    assert checked >= 7, checked
+
+
+def test_every_notebook_a_paper_names_exists():
+    for p in real_doc()["papers"]:
+        if p.get("notebook"):
+            assert (REPO / "dashboard" / p["notebook"]).is_file(), p["id"]

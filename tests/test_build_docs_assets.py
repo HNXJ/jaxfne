@@ -254,10 +254,10 @@ def test_atlas_link_must_name_a_built_file():
 
 
 def test_other_html_link_must_name_a_file_on_disk():
-    # Non-registry HTML paths are checked on disk; the tracked explorer page is
-    # such a file (the visuals/ HTML is an untracked build product since 2026-10-22).
-    target = "../../assets/interactive/izhikevich_single_emitter_explorer.html"
-    assert (REPO / "docs/assets/interactive/izhikevich_single_emitter_explorer.html").is_file(), "fixture needs a tracked page"
+    # Non-registry HTML paths are checked on disk; the dashboard page is such a tracked file
+    # (the visuals/ HTML is an untracked build product since 2026-10-22).
+    target = "../../../dashboard/index.html"
+    assert (REPO / "dashboard/index.html").is_file(), "fixture needs a tracked page"
     assert _link_problems("docs/etudes/p.md", f'<iframe src="{target}"></iframe>') == []
     missing = _link_problems("docs/etudes/p.md", '<iframe src="../../_static/etudes/none.html"></iframe>')
     assert len(missing) == 1 and "names no file" in missing[0], missing
@@ -604,6 +604,13 @@ def test_docs_figures_check_passes_on_tree(capsys):
     assert bda.docs_figures_check() == 0
     out = capsys.readouterr().out
     assert "docs-figures-check:" in out and "0 problems" in out
+
+
+def test_no_relative_figure_iframe_is_allowlisted():
+    # The one allowlisted page, a browser Euler explorer that clamped v and drew its own spike,
+    # is retired: the live widgets in docs/_static/live replace it.
+    assert bda.ALLOWLISTED_FIGURE_IFRAMES == set()
+    assert not (REPO / "docs/assets/interactive/izhikevich_single_emitter_explorer.html").exists()
 
 
 def test_docs_figures_check_fails_on_planted_iframe(tmp_path, monkeypatch, capsys):

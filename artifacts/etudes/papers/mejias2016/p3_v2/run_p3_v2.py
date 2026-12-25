@@ -45,13 +45,30 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
-def _run_seed(seed: int, *, t_total_s: float = 12.0, burn_s: float = 2.0, dt_ms: float = 0.2) -> dict:
+def float64_rel_diff(f32_row: dict, f64_row: dict) -> float:
+    """Relative difference of ``v1_l23_mean`` between a float32 run and a float64 run.
+
+    Refuses rows whose realized array dtype is not what the label says: the
+    first receipt ran its "float64" control in float32 and recorded 0.0.
+    """
+    if str(f64_row.get("dtype")) != "float64":
+        raise ValueError("float64 control ran as dtype %r, not float64" % (f64_row.get("dtype"),))
+    if str(f32_row.get("dtype")) != "float32":
+        raise ValueError("float32 baseline ran as dtype %r, not float32" % (f32_row.get("dtype"),))
+    a, b = float(f64_row["v1_l23_mean"]), float(f32_row["v1_l23_mean"])
+    return abs(a - b) / max(abs(a), 1e-12)
+
+
+def _run_seed(
+    seed: int, *, t_total_s: float = 12.0, burn_s: float = 2.0, dt_ms: float = 0.2, dtype: str = "float32"
+) -> dict:
     model = J.construct(
         build_mejias_original_rate_spec(two_area=True, s=0.05, gw=1.0, i_e=8.0, seed=seed),
         nt.RuntimeConfiguration(
             seed=int(seed),
             duration_ms=float(t_total_s) * 1000.0,
             dt_ms=float(dt_ms),
+            dtype=dtype,
             emitter="rate",
         ),
     )
@@ -59,7 +76,7 @@ def _run_seed(seed: int, *, t_total_s: float = 12.0, burn_s: float = 2.0, dt_ms:
         duration_ms=float(t_total_s) * 1000.0,
         dt_ms=float(dt_ms),
         seed=int(seed),
-        runtime=J.RuntimeConfig(recurrent_backend="edge_list"),
+        runtime=J.RuntimeConfig(recurrent_backend="edge_list", dtype=dtype),
     )
     sig = model.simulate(sim)
     rates = np.asarray(sig.V_m, dtype=np.float64)
@@ -144,9 +161,9 @@ def main() -> int:
     seed_rows = [_run_seed(s) for s in SEEDS]
 
     with jax.enable_x64():
-        f64_row = _run_seed(20)
+        f64_row = _run_seed(20, dtype="float64")
     f32_row = seed_rows[0]
-    f64_rel_diff = abs(f64_row["v1_l23_mean"] - f32_row["v1_l23_mean"]) / max(abs(f64_row["v1_l23_mean"]), 1e-12)
+    f64_rel_diff = float64_rel_diff(f32_row, f64_row)
 
     n_seed_pass = sum(1 for r in seed_rows if r["seed_level_pass"])
     mean_dai_g = float(np.mean([r["dai_gamma"] for r in seed_rows if r["dai_gamma"] is not None]))

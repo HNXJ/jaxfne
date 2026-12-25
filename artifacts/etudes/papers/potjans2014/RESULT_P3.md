@@ -28,3 +28,5 @@ the connectivity draw and the Poisson drive; every rate differs across seeds (va
 O-IE at layer 5 fails on the seed means (PV 9.66 against E 9.90 Hz); per seed, PV is below E on seeds 4 (by 0.004 Hz),
 5, 7 and 8 and above it on seed 6. CV at L6 sits 0.003 under its bound on the seed mean and crosses it on
 seeds 5–8 in at least one L6 population.
+
+Note 2026-12-24: the SYN row above is a per-neuron Fano factor, not the summed-count statistic the prereg names, and does not measure synchrony. See `notes/NOTE_2026-12-24_synchrony_estimator.md` (post hoc rescore: L5E highest, L6 lowest).
