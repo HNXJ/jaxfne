@@ -11,10 +11,12 @@ import multiprocessing as mp
 import os
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, str(Path(__file__).resolve().parents[6]))
 N_EVAL = 150          # loss evaluations per run (one value_and_grad call counts as one)
 N_SEEDS = 100
 OFFSET = 4.0          # the loss given to GSDR is f + OFFSET (as in the Fig. 2 run)
