@@ -1,6 +1,44 @@
 # Destexhe (2009), Fig. 7B: result
 
-Unsigned; criteria in `CRITERIA_FIG7B.md` (committed before the run). Rows and score: `fig7b.json`; code `a3931236`.
+**Do 5 % rebound-bursting (LTS) cells keep a cortical network of 500 cells active? Yes for its irregular activity over
+the 5 s that were run, on 29 of 40 new seeds against 0 of 40 without them; the CV is above the paper's.** The first design,
+which scored any firing, fails (S1 by one seed, S2 by two, and S4); the second was written after seeing it.
+
+Both designs are unsigned. Criteria: `CRITERIA_FIG7B.md` and `CRITERIA_FIG7B_FOLLOWUP.md`, each committed before its run.
+Rows and scores: `fig7b.json` (code `a3931236`) and `fig7b_followup.json` (code `c5c16461`).
+
+## Follow-up: holds with a condition
+
+Sustained: firing at 5 s, and over the last 2 s a CV above 1 and a correlation below 0.1 (the paper's limits). 40 seeds.
+The kick is a new random draw at 0.05 ms.
+
+| Network | Step | Sustained | Firing regularly at 5 s | Silent by 5 s |
+|---|---|---|---|---|
+| No LTS | 0.1 ms | 0 | 6 | 34 |
+| 5 % that only lose spike-triggered adaptation | 0.1 ms | 0 | 6 | 34 |
+| 5 % LTS | 0.1 ms | 29 | 9 | 2 |
+| No LTS | 0.05 ms | 0 | 5 | 35 |
+| 5 % LTS | 0.05 ms | 26 | 9 | 5 |
+
+| Rule | Got | |
+|---|---|---|
+| F1 LTS against no LTS | 29 seeds gained, 0 lost, p = 2e-9 | pass |
+| F2 LTS against cells that only lose adaptation | 29 gained, 0 lost, p = 2e-9 | pass |
+| F3 F1 at a step of 0.05 ms | 26 gained, 0 lost, p = 1.5e-8 | pass |
+| F4 more than half with LTS, fewer than half without | 29 and 0 of 40 | pass |
+| F5 CV within 10 % of 2.07; correlation 0 to 0.1; 50 to 5000 ms | median CV 2.58; correlation 0.04 | fail |
+
+- F5 is the condition. The sustained networks have a CV from 1.97 to 3.80 (middle half 2.31 to 2.79). The paper's 2.07
+  comes from one network and lies inside this range, near its low end. This window includes the start of the activity.
+  Over the last 2 s, not scored, the same networks have a median CV of 2.32 (1.75 to 2.73), still above the limit of 2.28.
+  The window behind the paper's value is not in `SOURCE_P1.md`, and the cause of the difference was not looked for.
+- F1 to F4 were expected to pass from the first run (see the criteria).
+- Without LTS cells the median network goes silent 1.0 s after the start.
+- 9 of 40 LTS networks settle into regular firing, as do 6 networks without LTS cells. This state is
+  not among the claims recorded for the figure (`SOURCE_P1.md`).
+- In the sustained networks excitatory cells fire at a median of 36 Hz and inhibitory cells at 41 Hz.
+- F2 does not show that rebound is the cause: the two arms differ in a, and a larger a also strengthens adaptation below
+  threshold.
 
 ## First design: fails
 

@@ -3023,9 +3023,9 @@
             "text": "Rebound-bursting cells sustain the state in small cortical networks (Figs. 7, 9).",
             "discriminating": true,
             "evidence": {
-              "record": "artifacts/etudes/papers/destexhe2009/CALIBRATION.md",
-              "state": "not tested",
-              "note": "The panels for this are not run."
+              "record": "artifacts/etudes/papers/destexhe2009/fig7b/RESULT_FIG7B.md",
+              "state": "partly",
+              "note": "Fig. 7B only; Figs. 7A and 9 are not run. 500 cells, 5 % of the excitatory cells rebound-bursting: irregular asynchronous activity is present at 5 s on 29 of 40 new seeds, against 0 of 40 without them (26 against 0 at half the step) and 0 of 40 when those cells only lose spike-triggered adaptation. Median CV is 2.58 over the run and 2.32 over the last 2 s, against the paper's 2.07. A first design that scored any firing failed (8 of 10 longer, 9 needed); the second measure was chosen after seeing it. Both are unsigned. The comparison does not separate rebound from the stronger adaptation below threshold that comes with it."
             }
           },
           {
@@ -3058,7 +3058,7 @@
           },
           {
             "kind": "scale",
-            "text": "Up and Down states, the thalamocortical and two-layer networks, and the rebound-burst effect are not run."
+            "text": "Up and Down states, the thalamocortical and two-layer networks, and the smallest size at each share of rebound-bursting cells (Fig. 9) are not run."
           },
           {
             "kind": "parameter",
@@ -3079,6 +3079,10 @@
           {
             "kind": "numerics",
             "text": "Explicit Euler at 0.1 ms; no Fig. 6 run varies the step, which matters because survival is marginal (inferred suspicion, not a found bug)."
+          },
+          {
+            "kind": "scoring",
+            "text": "Fig. 7B: the measure of the 40-seed run was chosen after a first run that failed its own rules; 9 of the 40 networks with rebound-bursting cells end in regular firing."
           }
         ]
       },
@@ -3146,7 +3150,8 @@
           },
           {
             "id": "7B",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig7b/RESULT_FIG7B.md), so not scored here"
           },
           {
             "id": "8",

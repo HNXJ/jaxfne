@@ -1,7 +1,7 @@
 {
  "inputs": {
   "ledger": "artifacts/programme/gaps/next_steps_ledger.jsonl",
-  "sha256": "e77151f8cbae25e7f4d80f335f520958bff9530765d4a5d2bd3a7b56c7352d80"
+  "sha256": "8ed0f05da4bba771b7cc5e36c757193ec37a4f06cef33813c9cb03701210128e"
  },
  "weights": {
   "untested_or_absent": 1.0,
@@ -11,42 +11,23 @@
  "every_nth_place_to_least_tried_kind": 5,
  "ranked": [
   {
-   "id": "ns-destexhe-lts-7b",
-   "kind": "replication",
-   "lesson": "Rebound-bursting cells let asynchronous irregular activity survive in a much smaller network (Fig. 7B).",
-   "falsifier": "At N = 500 with 5 % LTS cells against 0 %, on 10 fresh seeds each, survival time under the preregistered rule is not longer with LTS cells.",
-   "score": 1.515151515,
-   "terms": {
-    "L": 1.0,
-    "unblocked": 0,
-    "V": 1.0,
-    "q": 0.25,
-    "q_used": false,
-    "hours": 0.25,
-    "cost_ratio": 2.64,
-    "C": 0.66
-   },
-   "place_reason": "score",
-   "rank": 1
-  },
-  {
    "id": "ns-potjans-rescore",
    "kind": "replication",
    "lesson": "The full-scale column gives asynchronous irregular activity with the published layer rates; the synchrony measure in the first score was biased.",
    "falsifier": "After the synchrony estimator is fixed, the saved rasters of five seeds still fail the asynchrony criterion, or the layer rates are unchanged.",
-   "score": 1.262626263,
+   "score": 1.302083333,
    "terms": {
     "L": 0.5,
     "unblocked": 0,
     "V": 0.5,
-    "q": 0.25,
+    "q": 0.2,
     "q_used": false,
     "hours": 0.15,
-    "cost_ratio": 2.64,
-    "C": 0.396
+    "cost_ratio": 2.56,
+    "C": 0.384
    },
    "place_reason": "score",
-   "rank": 2
+   "rank": 1
   },
   {
    "id": "ns-izh-10k-timed",
@@ -65,23 +46,42 @@
     "C": 0.5
    },
    "place_reason": "score",
-   "rank": 3
+   "rank": 2
   },
   {
    "id": "ns-izh-rz-step",
    "kind": "replication",
    "lesson": "One two-variable model with four parameters reproduces the resonator (RZ) damped oscillation and its switch to repetitive spiking.",
    "falsifier": "With a small sustained step plus a brief pulse, the 0.3 s single-cell run shows no damped oscillation, or no switch to repetitive spiking at the declared step size.",
-   "score": 0.757575758,
+   "score": 0.78125,
    "terms": {
     "L": 0.5,
     "unblocked": 0,
     "V": 0.5,
-    "q": 0.25,
+    "q": 0.2,
     "q_used": false,
     "hours": 0.25,
-    "cost_ratio": 2.64,
-    "C": 0.66
+    "cost_ratio": 2.56,
+    "C": 0.64
+   },
+   "place_reason": "score",
+   "rank": 3
+  },
+  {
+   "id": "ns-pcl-fig2-controls",
+   "kind": "replication",
+   "lesson": "Inhibitory plasticity grows inhibition onto predictable neurons and that inhibition removes the predictable spikes; only the first half is shown.",
+   "falsifier": "With the same learned weights, jittering neuron 0's spikes by about 50 ms removes no less suppression than leaving them aligned, or the removed spikes are all independent ones, or an equal-weight control suppresses as much.",
+   "score": 0.78125,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 2.56,
+    "C": 0.64
    },
    "place_reason": "score",
    "rank": 4
@@ -102,27 +102,8 @@
     "cost_ratio": 1.0,
     "C": 3.0
    },
-   "place_reason": "least_tried_kind",
-   "rank": 5
-  },
-  {
-   "id": "ns-pcl-fig2-controls",
-   "kind": "replication",
-   "lesson": "Inhibitory plasticity grows inhibition onto predictable neurons and that inhibition removes the predictable spikes; only the first half is shown.",
-   "falsifier": "With the same learned weights, jittering neuron 0's spikes by about 50 ms removes no less suppression than leaving them aligned, or the removed spikes are all independent ones, or an equal-weight control suppresses as much.",
-   "score": 0.757575758,
-   "terms": {
-    "L": 0.5,
-    "unblocked": 0,
-    "V": 0.5,
-    "q": 0.25,
-    "q_used": false,
-    "hours": 0.25,
-    "cost_ratio": 2.64,
-    "C": 0.66
-   },
    "place_reason": "score",
-   "rank": 6
+   "rank": 5
   },
   {
    "id": "ns-mejias-30area",
@@ -141,7 +122,7 @@
     "C": 3.0
    },
    "place_reason": "score",
-   "rank": 7
+   "rank": 6
   },
   {
    "id": "ns-tune-batch-defaults",
@@ -160,7 +141,7 @@
     "C": 3.0
    },
    "place_reason": "score",
-   "rank": 8
+   "rank": 7
   },
   {
    "id": "ns-optax-scan-loops",
@@ -177,6 +158,25 @@
     "hours": 4.0,
     "cost_ratio": 1.0,
     "C": 4.0
+   },
+   "place_reason": "score",
+   "rank": 8
+  },
+  {
+   "id": "ns-wacongne-prospective",
+   "kind": "replication",
+   "lesson": "The mismatch response reflects active prediction, not passive habituation: it needs NMDA-dependent plasticity.",
+   "falsifier": "On 5 fresh seeds, a zero-weight (W = 0) arm shows the same oddball, alternation and omission responses as the trained network, or AA vs AB and BA vs BB do not differ on NMDA.",
+   "score": 0.1953125,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 1.0,
+    "cost_ratio": 2.56,
+    "C": 2.56
    },
    "place_reason": "score",
    "rank": 9
@@ -201,25 +201,6 @@
    "rank": 10
   },
   {
-   "id": "ns-wacongne-prospective",
-   "kind": "replication",
-   "lesson": "The mismatch response reflects active prediction, not passive habituation: it needs NMDA-dependent plasticity.",
-   "falsifier": "On 5 fresh seeds, a zero-weight (W = 0) arm shows the same oddball, alternation and omission responses as the trained network, or AA vs AB and BA vs BB do not differ on NMDA.",
-   "score": 0.189393939,
-   "terms": {
-    "L": 0.5,
-    "unblocked": 0,
-    "V": 0.5,
-    "q": 0.25,
-    "q_used": false,
-    "hours": 1.0,
-    "cost_ratio": 2.64,
-    "C": 2.64
-   },
-   "place_reason": "score",
-   "rank": 11
-  },
-  {
    "id": "ns-mixfam",
    "kind": "tensor",
    "lesson": "Two cell families in one tensor run through one factorization.",
@@ -236,26 +217,26 @@
     "C": 6.0
    },
    "place_reason": "score",
-   "rank": 12
+   "rank": 11
   },
   {
    "id": "ns-brunel-ai-independent",
    "kind": "replication",
    "lesson": "The regular firing of the cells at point C (CV 0.40) belongs to the Brunel network, not to the jaxfne kernel.",
    "falsifier": "An independent implementation of point C (one seed) gives a CV or kappa outside the spread of the jaxfne seeds (CV 0.40-0.41, kappa 0.20).",
-   "score": 0.09469697,
+   "score": 0.09765625,
    "terms": {
     "L": 0.1,
     "unblocked": 0,
     "V": 0.1,
-    "q": 0.25,
+    "q": 0.2,
     "q_used": false,
     "hours": 0.4,
-    "cost_ratio": 2.64,
-    "C": 1.056
+    "cost_ratio": 2.56,
+    "C": 1.024
    },
    "place_reason": "score",
-   "rank": 13
+   "rank": 12
   }
  ],
  "waiting_for_HN": [
@@ -308,9 +289,9 @@
    "ns-tune-batch-defaults"
   ]
  ],
- "closures": 2,
+ "closures": 3,
  "closed_by_kind": {
-  "replication": 2,
+  "replication": 3,
   "jdna": 0,
   "tensor": 0,
   "integrated": 0,
@@ -319,7 +300,7 @@
  "least_tried_ranked_kind": "fitting",
  "unranked_kinds": [],
  "q_used": false,
- "note": "q is shown but not used: 2 of 20 closures; ranked by V / C",
+ "note": "q is shown but not used: 3 of 20 closures; ranked by V / C",
  "top5_sensitivity": {
   "L[untested_or_absent]x0.5": {
    "entering": [],
