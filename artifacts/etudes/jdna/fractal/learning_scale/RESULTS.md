@@ -242,3 +242,27 @@ Seed 1, seed 2. The PV rate without cues is matched within 0.3 %.
 - **Adaptation is the likely origin.** In networks of 2,592 cells (one or two seeds), taking away the adaptation gained during the cue removes a quarter to a half of the ring, and adding it without a cue makes the group ring. PV cells set in step by the cue sharpen it. This was not tried at d 12.
 - **The 50 ms window is not the cause.** Windows as long as the PV period (45 ms) give the same variation.
 - The first cue of its kind in a block is answered with d' 2.97 (pooled). This was picked after seeing the data; it gives a question for a new test, not a pass.
+
+## Test 5: the same network with long and short gaps (2026-12-25, commit `cf727992`)
+
+**By the rule of SPEC.md section 19: recall with long gaps is supported, the cause of the failure of test 4 stays open.** All three H networks pass with gaps of 1.5 s, but they pass with gaps of 100-300 ms too, so the failure was not reproduced. Test 4 stays refuted. No spike was lost.
+
+| Network (d 12) | seed | gaps | limits of section 18 | B (Hz) | D (Hz) | D/B | d' (limit 1) | sd (Hz, limit 1) |
+|---|---|---|---|---|---|---|---|---|
+| H | 1 | 1.5 s | pass | 3.14 | 1.20 | 0.38 | 11.70 | 0.09 |
+| H | 1 | 100-300 ms | pass | 3.26 | 0.82 | 0.25 | 1.73 | 0.09 |
+| H | 2 | 1.5 s | pass | 3.18 | 1.23 | 0.39 | 9.60 | 0.08 |
+| H | 2 | 100-300 ms | pass | 3.35 | 1.20 | 0.36 | 1.44 | 0.08 |
+| H | 3 | 1.5 s | pass | 3.37 | 1.17 | 0.35 | 13.44 | 0.08 |
+| H | 3 | 100-300 ms | pass | 3.18 | 1.04 | 0.33 | 1.44 | 0.08 |
+| unpaired | 1 | 1.5 s | fail | 4.13 | 2.55 | 0.62 | 0.17 | 6.02 |
+| unpaired | 1 | 100-300 ms | fail | 0.95 | -1.58 | -1.67 | 0.41 | 6.02 |
+| unpaired | 2 | 1.5 s | fail | 6.04 | 0.59 | 0.10 | 0.53 | 6.42 |
+| unpaired | 2 | 100-300 ms | fail | 3.75 | 1.81 | 0.48 | 0.26 | 6.42 |
+
+- **From a settled state the recall is almost the same every time.** d' is 10 to 13, far above the prediction (1.5 to 3.5): the sd per cue of B and D together is 0.17-0.20 Hz.
+- **Specificity fails the strict limit, and here not by noise.** With long gaps D/B is 0.35 to 0.39 in all three networks (limit 0.33). H does not meet the strict score with long gaps.
+- Why short gaps worked here and not in test 4 is not known. Three things differ: the weights were frozen during the probe, the run went on without fresh copies, and the seeds.
+- **The control did not do its job.** Both unpaired networks miss d' ≥ 1, so the gate is met by the letter. They miss it because they burst (sd 6.0 and 6.4 Hz), which was not expected; a quiet network that learned the cues unpaired was not seen. That H learned the pairing rests on H itself: the A-B link has a mean byte of 4.1, the C-D link of 1.1, and B answers three times as strongly as D.
+
+**Why the control bursts matters more than the pass (exploratory).** Its genome and its inhibition are those of H. Its training was longer, 8 s of single cues instead of 6 s, and it learned more: the mean in-group byte is 4.98 and 5.03 against 4.30 to 4.31 in H, 16 % more. The A-B links differ too. So the fixed inhibition that keeps H quiet does not keep the same genome quiet after a little more learning. If the in-group input is the reason, d 14 (18 % more in-group levels) should burst as well. Neither was tested.
