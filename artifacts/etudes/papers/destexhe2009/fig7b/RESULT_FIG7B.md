@@ -1,8 +1,11 @@
 # Destexhe (2009), Fig. 7B: result
 
 **Do 5 % rebound-bursting (LTS) cells keep a cortical network of 500 cells active? Yes for its irregular activity over
-the 5 s that were run, on 29 of 40 new seeds against 0 of 40 without them; the CV is above the paper's.** The first design,
-which scored any firing, fails (S1 by one seed, S2 by two, and S4); the second was written after seeing it.
+the 5 s that were run, on 29 of 40 new seeds against 0 of 40 without them; the CV is above the paper's. The first design,
+which scored any firing, failed (S1 by one seed, S2 by two, and S4), and the second was written after seeing it.**
+
+Overall reading for the lesson on small networks (Figs. 7 and 9): partly. The registered survival rule failed, the
+follow-up holds with a condition, and Figs. 7A and 9 are not run.
 
 Both designs are unsigned. Criteria: `CRITERIA_FIG7B.md` and `CRITERIA_FIG7B_FOLLOWUP.md`, each committed before its run.
 Rows and scores: `fig7b.json` (code `a3931236`) and `fig7b_followup.json` (code `c5c16461`).
@@ -31,7 +34,13 @@ The kick is a new random draw at 0.05 ms.
 - F5 is the condition. The sustained networks have a CV from 1.97 to 3.80 (middle half 2.31 to 2.79). The paper's 2.07
   comes from one network and lies inside this range, near its low end. This window includes the start of the activity.
   Over the last 2 s, not scored, the same networks have a median CV of 2.32 (1.75 to 2.73), still above the limit of 2.28.
-  The window behind the paper's value is not in `SOURCE_P1.md`, and the cause of the difference was not looked for.
+  Over all 38 LTS networks firing at 5 s the two medians are 2.45 and 2.18. Neither the script nor the source record
+  gives a window for the paper's value, so the window is a possible cause, not a shown one.
+- The kick reaches 100 of the 500 cells (20 %), as in the authors' script; the paper's text says 2 to 10 %. No other kick
+  was scored.
+- Survival time on these seeds, not scored: at 0.1 ms LTS networks outlast those without in 34 of 40 seeds, with 6 ties
+  (85 %, under the 90 % the first design asked for). At 0.05 ms it is 33 longer, 2 ties and 5 shorter; in four of the 5
+  (seeds 302, 309, 336, 337) the LTS network dies first, by 0.3 to 1.9 s, and in seed 321 both are still firing.
 - F1 to F4 were expected to pass from the first run (see the criteria).
 - Without LTS cells the median network goes silent 1.0 s after the start.
 - 9 of 40 LTS networks settle into regular firing, as do 6 networks without LTS cells. This state is
@@ -70,3 +79,11 @@ Survival time in ms (5000 is the end of the run):
   at 24 to 64 Hz and inhibitory cells at 32 to 62 Hz.
 - The third arm differs from the LTS arm in one parameter, a (1 against 20 nS). A larger a gives rebound bursts and also
   stronger adaptation below threshold, so this comparison cannot show which of the two matters.
+
+## Differences from the authors' script
+
+- Refractory period 2.5 ms (script 2.6 ms) and explicit Euler steps (its NEURON backend is implicit). The random draws
+  differ, so no single network is the authors'.
+- A reviewer's separate NumPy version, on 40 other networks at 0.1 ms, gave 28 sustained with LTS cells and 0 without; with
+  a kick inside the paper's 2 to 10 % it gave 27 and 0, and with the script's refractory period or an implicit step 26 to
+  28 and 0. These are unscored checks and that code was not kept.

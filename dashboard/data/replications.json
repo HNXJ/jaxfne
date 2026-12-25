@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T16:25:22Z",
-    "dev_sha": "21bd9711caf6cd76175733c654a601d0a6d645b0",
-    "data_revision": "a978b9bae05f174b616e85651cc98cbf66a8eaf7b30073f9aa896df1b780bfa4"
+    "utc": "2026-12-25T16:44:13Z",
+    "dev_sha": "4b1e530a5818b6f3f4510827ac32673c9394799f",
+    "data_revision": "fcf55dde0127082e05685192184de8c47ce97f4d8f6a70675fde76e553576ac8"
   },
   "papers": [
     {
@@ -5587,7 +5587,7 @@
             "text": "Rebound-bursting cells sustain the state in small cortical networks (Figs. 7, 9).",
             "discriminating": true,
             "state": "partly",
-            "note": "Fig. 7B only; Figs. 7A and 9 are not run. 500 cells, 5 % of the excitatory cells rebound-bursting: irregular asynchronous activity is present at 5 s on 29 of 40 new seeds, against 0 of 40 without them (26 against 0 at half the step) and 0 of 40 when those cells only lose spike-triggered adaptation. Median CV is 2.58 over the run and 2.32 over the last 2 s, against the paper's 2.07. A first design that scored any firing failed (8 of 10 longer, 9 needed); the second measure was chosen after seeing it. Both are unsigned. The comparison does not separate rebound from the stronger adaptation below threshold that comes with it.",
+            "note": "Fig. 7B only; Figs. 7A and 9 are not run. 500 cells, 5 % of the excitatory cells rebound-bursting: irregular asynchronous activity is present at 5 s on 29 of 40 new seeds, against 0 of 40 without them (26 against 0 at half the step) and 0 of 40 when those cells only lose spike-triggered adaptation. In those 29 the median CV is 2.58 over the run and 2.32 over the last 2 s, against the paper's 2.07. A first design that scored any firing failed (8 of 10 longer, 9 needed); the second measure was chosen after seeing it. Both are unsigned. The comparison does not separate rebound from the stronger adaptation below threshold that comes with it.",
             "criteria": null,
             "record": "artifacts/etudes/papers/destexhe2009/fig7b/RESULT_FIG7B.md",
             "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/destexhe2009/fig7b/RESULT_FIG7B.md"
@@ -5614,7 +5614,7 @@
           },
           {
             "kind": "parameter",
-            "text": "The kick (25 % of cells at 286 Hz) follows the authors' code."
+            "text": "The kick reaches 25 % of the excitatory cells (20 % of all cells) at 286 Hz, as in the authors' code; the paper's text says 2 to 10 % of the cells. For Fig. 7B no other kick was scored."
           },
           {
             "kind": "numerics",
