@@ -1,0 +1,56 @@
+# Rulings (HN, 2026-12-25)
+
+HN answered these one at a time. No score, class or receipt is changed by this file; each ruling takes effect when
+the change named in its row lands.
+
+## Verdict scale
+
+HN's words:
+
+> if a paper is open source and open access, it should never fail by definition, instead could worst case pass with recovery, explained with what minimal or considerable adjustment it passed. that said, it is a logical approach to appreciate open science as openness considers transparent feedback on issues that might have been missed
+
+| State | Meaning |
+|---|---|
+| pass | the criteria close as written |
+| conditional pass | the main lesson holds, with listed conditions |
+| recovery pass (minimal or considerable) | an explained adjustment recovers the result, the paper's mechanism is kept, and removing that mechanism breaks the result |
+| recovery open | an open paper whose first strict run failed and that has no working recovery yet (HN chose this name) |
+| missing | data or settings needed for a run are not available |
+| fail | inferred: left for papers that are not open |
+
+The first strict result stays readable beside the state. A panel becomes a recovery pass only after the recovery works.
+
+## Papers and panels
+
+| Item | Ruling |
+|---|---|
+| Mejias 2016, P3 v2 | signed for the two-area model only, after the runs. The 30-area model stays not run. Known weak point: gamma effect -0.0443 at seed 101 |
+| Mazzoni 2015, P3 v2 | signed after the runs as a check of our method, not as a replication |
+| Lee 2025, P3 v2 | signed after the runs for the toy version only, with about 45 % of the input unexplained as a condition |
+| CAMINOS 4B, 5A, 5B | the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Panel 1D gets a similar note |
+| Destexhe 2009, Figs. 1-4 | primary (text) readings: 1A, 1B, 1C, 1E, 1F partial; first run of 1D, 2, 3, 4 failed. The ISI-ratio limit of 1D stays 1.2 (value 1.19). By the scale above, the failed panels read "recovery open" |
+| GSDR 2026, Fig. 2 | HN: "score with best guess, rescale or adjust to recover ; conditional pass with recovery" |
+| Izhikevich 2003, 3 v1(t) | partial, with the figure reading 58 to 62 noted |
+| Izhikevich 2003, Fig. 1 | option A: the three panels stay, the model trace alone is scored, criteria before the run |
+| Brunel 2000, Fig. 8 | reproduced (conditional); 8A, 8B pass, 8C, 8D partial |
+| Wacongne 2012, P6-API-FS | the pass stays, on the condition of the 0.1 ms step (27 against 26 spikes), with the fail under the signed rule (23 against 18 at 0.5 ms) shown beside it |
+| hh-at01 | moves to a "method checks" group, outside the replication score |
+| qlearning | moves to `HNXJ/jaxfne-research` as a study of its own, outside the replication score |
+
+## Library and project
+
+| Item | Ruling |
+|---|---|
+| AdEx seed batch | restate the promise: 1e-4 mV away from spikes; identical spikes and a time shift below 1e-4 ms on the upstroke. Existing test limits stay |
+| Tests against stored values (jax 0.12) | split: exact on the CPU type and jax version that recorded them; elsewhere exact spikes and a limit from measured rounding, shown to catch planted errors |
+| 0.5.20 | posture `active`; focus on recoveries, the verdict scale and the interactive dashboard |
+| Paper `source_to_field` | move to the latest release: rebuild every figure on 0.5.19 and list what changes. The upload stays with HN |
+| Hub names | a species or area name is earned by passing written tests against data of that species and area; until then a neutral name |
+| task-aaai27-kit | closed: HN says it is done and became the arXiv work |
+
+## Settled without a ruling
+
+- GSDR optimizer: the default stays. The corrected variant did better on part of the Rastrigin seeds and clearly worse on
+  the quadratic (`papers/gsdr2026/fig2/toy_compare/RESULT_toy.md`).
+- Destexhe 2009 Fig. 6B: reading E3 up to the last spike changes no verdict, so the signed result stands and the panel reads
+  "recovery open".
