@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T00:34:55Z",
-    "dev_sha": "941e5f17816bdf9a7f84a358f16330c1ac2eae80",
-    "data_revision": "4aaceebb2ac0a3eab22a3538f4757cc5bdbfe72c45b85a743272cf264e9e99cd"
+    "utc": "2026-12-25T02:59:09Z",
+    "dev_sha": "2816f1a5d318733cbea1facfa4ba7a01e29e07f6",
+    "data_revision": "120e64b14998fc9b8b5e6a7a223c88d47f3e607a9217c5df6a8c65fa4db495a0"
   },
   "papers": [
     {
@@ -7403,11 +7403,13 @@
           },
           {
             "id": "3B",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig3/RESULT_FIG3.md), so not scored here"
           },
           {
             "id": "3C",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig3/RESULT_FIG3.md), so not scored here"
           },
           {
             "id": "4B",
@@ -7545,11 +7547,11 @@
             "id": "deep-drive",
             "text": "Stronger deep-layer drive lowers superficial gamma, and gamma amplitude follows alpha phase (Fig. 3).",
             "discriminating": true,
-            "state": "not tested",
-            "note": "The draft items for this were never scored.",
+            "state": "partly",
+            "note": "Deep input 4 to 10, 30 trials of 160 s: superficial gamma falls to 0.73 in jaxfne and 0.76 in a NumPy transcription of the authors' code, and gamma follows alpha phase 5.3 and 5.0 times above its shifted null; without the connections between layers neither happens. The registered test also asks for a rise of deep alpha, which only jaxfne passes (1.32, p 3.5e-5, against 1.14, p 3.2e-3), and which is larger without the connections (1.58 and 1.53). A first run with input 6 to 10 and 40 s trials failed on deep alpha and left the coupling unresolved.",
             "criteria": null,
-            "record": "artifacts/etudes/papers/mejias2016/p6/LEDGER.md",
-            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/p6/LEDGER.md"
+            "record": "artifacts/etudes/papers/mejias2016/fig3/RESULT_FIG3.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/mejias2016/fig3/RESULT_FIG3.md"
           },
           {
             "id": "hierarchy",
@@ -7594,6 +7596,10 @@
           {
             "kind": "scoring",
             "text": "Fig. 4: the V1 gamma drop is reproduced by a constant input of the same mean, so it shows feedback inhibition and not a travelling rhythm. For the V1 alpha rise the two routes disagree on the share of mean input (0.82 in jaxfne, 0.25 in the authors' loop)."
+          },
+          {
+            "kind": "setup",
+            "text": "Fig. 3: the coupling is resolved only with 160 s trials, and the input step 4 to 10 was chosen after the first run (6 to 10, 40 s). The criteria are unsigned."
           }
         ]
       }
