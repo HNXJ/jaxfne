@@ -546,3 +546,49 @@ B and D are averaged because one readout is noisy (errors of 0.22 to 0.68 Hz wit
 **Prediction.** Supported 0.75, undetermined 0.2, refuted or no verdict 0.05. The most likely miss is B below 2 Hz.
 
 **Cost.** 36 runs of 10 to 25 min on one CPU each.
+
+## 23. Test 9: the rule with a resting weight at 331,776 cells (fixed 2026-12-25, before its runs)
+
+**Standing.** Section 22 allowed the rule into the kernel, off by default, and one test at d 12. This is that test. The small model carried the learned input of d 12 on 5,184 cells; here every level is built.
+
+**Genome.** HG (`genomes/HG.json`): H with `instar_rate` 0.1, `instar_gate` 0.2 and `a_plus` 0.1 * 5 / 255. These are the rule and the numbers of sections 21 and 22 (h 0.1, c 5 bytes, gate 0.2). Inhibition is fixed at 0.3 nS and 173 pA, as in H.
+
+**Networks** (`resting.py`), d 12. Seeds 62, 63, 64 paired (A+B, C, D) and seeds 62, 63 unpaired (A, B, C, D alone), 60 rounds each. None of them was used before in this study. No other run of HG at d 12 comes first. The program was tried at d 4 with seed 61, for errors; that seed is left out here, because part of its wiring returns at d 12.
+
+**Procedure.** 0.6 s to settle, a readout, 60 rounds, then 32 s with plasticity on and without cues, with a readout at 1, 8 and 32 s. A readout is a frozen copy: 2 s to settle, sd over 3 s after 1 s more, then the 24 trials of section 20 (8 cues to A, 8 to C, 8 sham, gaps of 1500 to 1700 ms, schedule seed 17000 + network seed). After the last readout the paired networks get 100 single cues with plasticity on, 25 to each of A, B, C and D in random order, one every 600 ms, 1 s without cues, and one more readout.
+
+**A paired network passes** if all of these hold:
+- sd ≤ 1 Hz at 1, 8 and 32 s, and again after the single cues;
+- E and PV rates between 0.5 and 30 Hz in all readouts after learning, and the E rate within a factor of 1.5 of that before learning;
+- in-group, A-B and C-D bytes at 8 and 32 s within 5 % of the A-B byte of their values at 1 s;
+- B, averaged over the three times, ≥ 2 Hz and ≥ 3 times B before learning;
+- the lower bound of the gain (section 6) at 32 s above 0;
+- |D| ≤ B/2, both averaged over the three times.
+
+One readout before learning is enough here: in test 6 B before was 0.31 to 0.35 Hz in the three networks, with an error of 0.03 to 0.04 Hz, so B ≥ 2 Hz is the limit that decides. "Quiet" refers to the frozen copies; the learning network itself is not recorded between readouts.
+
+**Failures.** A paired network fails if it misses a limit. An unpaired network fails if its sd exceeds 1 Hz in a readout after learning: it carries the same rule and in the small model the same in-group byte, so a burst there counts against the rule and is no broken control.
+
+**Decision**, in this order. Runs of another depth, commit or genome, or with uncommitted code, are not part of the test and are run again.
+1. Two or more of the five networks fail: refuted in this form, even if other runs are missing or the control fails.
+2. A run is missing or invalid: no verdict.
+3. An unpaired network has an A-B byte or an A→B byte above 0.8 (a quarter of 3.3), or a B above 1 Hz: no verdict, because the pairing is then not what is measured.
+4. One network fails: undetermined. None fails: supported.
+
+The test is not extended, and no number of the rule is tuned on these networks.
+
+**Runs.** All five from one commit, in a clone of its own, with nothing uncommitted. Each has 4 h. A run that ends early for any reason, the 4 h included, that lost spikes, or that has a voltage that is not finite, is repeated once from the start; after the last two with `--share` 0.5. The files of the first attempt are kept, and the verdict reads the repeat, whatever the first attempt showed. If the repeat has one of these faults too, the network counts as failed if a readout after learning saved by the repeat has an sd above 1 Hz, otherwise as missing.
+
+**What the outcomes mean.**
+- Supported: at this size and after this dose, the learned weights stay where training left them for 32 s without cues, and the network stays quiet, recalls the pair and keeps it specific, with fixed inhibition; it also stays quiet after 60 s of single cues. The weights are held because the gate stays shut without cues, not because something pulls them back. The present rule with a smaller dose (20 rounds) burst after 8 s (test 6); it is not run here, so this is a contrast between tests, not within one. The next question is depth, in a new section.
+- Refuted, with any failure by sd, rates or drifting weights: the learned excitation is not balanced at this size.
+- Refuted only by B, the gain or D: balanced, but too weak or not specific.
+- In both cases the rule stays in the kernel as an option that failed here, and the record says so.
+
+**Reported only.** The in-group byte against 3.3, the value in the small model; the A→B byte and the byte of the cross level at each readout; bytes and B after the single cues. Those cues erase links whose receiver is cued without its partner, so B is expected to fall there; that price is known and is no limit.
+
+**What it cannot show.** Another depth: the learned input grows as d - 1 while inhibition is fixed. Longer times than 32 s, noisy input, or many stored pairs. Three networks of one genome: 3 of 3 shows a pass rate above 0.37 (one-sided 95 %).
+
+**Prediction.** Supported 0.65, undetermined 0.1, refuted 0.2, no verdict 0.05. The most likely misses are B below 2 Hz, and a burst after the single cues. H had B 3.1 to 3.6 Hz with bytes of 4.1 to 4.3, so about 2.3 to 2.6 Hz is expected at 3.3. The networks are nearly alike at this size, so they will probably pass or fail together.
+
+**Cost.** About 1.5 h per paired and 1 h per unpaired network on the GPU, 5 GiB of its memory.
