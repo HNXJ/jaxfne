@@ -790,13 +790,17 @@ def build_fig09(out_dir: Path) -> tuple[int, list[str]]:
     return save_fig(fig, out_dir / "fig09.pdf")
 
 
-def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
-    """Fig 10: Automatic Differentiation Checks & a Short Tuning Run (Worked Example 5)."""
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.9), constrained_layout=True)
+def ad_relative_error(g_ad: np.ndarray, g_fd: np.ndarray) -> np.ndarray:
+    """|AD - FD| / |FD|, NaN where the derivative is zero: |AD| below 1e-9 of its largest value.
 
-    # A: Poisson 1D AD vs Central FD
-    ax = axes[0, 0]
-    style_ax(ax, grid=True)
+    A relative error has no meaning there; it only divides rounding noise by itself or by a floor."""
+    g_ad, g_fd = np.asarray(g_ad), np.asarray(g_fd)
+    zero = np.abs(g_ad) < 1e-9 * np.max(np.abs(g_ad))
+    return np.where(zero, np.nan, np.abs(g_ad - g_fd) / np.maximum(np.abs(g_fd), 1e-300))
+
+
+def poisson_face_gradients() -> tuple[np.ndarray, np.ndarray]:
+    """AD and central-FD gradients of the 1D Poisson loss with respect to the 40 face conductivities (Fig. 10A)."""
     from jaxfne.fields.solvers import experimental_poisson_1d
     with jax.enable_x64():
         n = 41
@@ -817,17 +821,11 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
             sp = sig0.at[i].add(eps)
             sm = sig0.at[i].add(-eps)
             g_fd[i] = (float(loss_p(sp)) - float(loss_p(sm))) / (2 * eps)
-    ax.plot(np.arange(n - 1), g_ad, color=BLUE, lw=1.5, label="AD (jax.grad)")
-    ax.plot(np.arange(n - 1)[::2], g_fd[::2], "o", color=ORANGE, ms=3.2, label="Central FD")
-    ax.set_xlabel("Face Index")
-    ax.set_ylabel(r"$\partial \mathcal{L} / \partial \sigma_{i+1/2}$")
-    ax.set_title("Poisson 1D Adjoint Gradient")
-    ax.legend(loc="lower right", fontsize=6.0)
-    panel_label(ax, "A")
+    return g_ad, g_fd
 
-    # B: Hines C=16 AD vs FD across cell types
-    ax = axes[0, 1]
-    style_ax(ax, grid=True)
+
+def hines_ad_errors() -> tuple[list[str], np.ndarray]:
+    """Cell types and their AD-vs-FD relative errors on the C=16 Hines tree (Fig. 10B)."""
     from jaxfne.emitters_hh import HHMorphology, make_hh_params, simulate_hh
     with jax.enable_x64():
         c_cnt = 16
@@ -847,7 +845,31 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
             ip = i_ext0.at[j].add(1e-6)
             im = i_ext0.at[j].add(-1e-6)
             g_hh_fd[j] = (float(loss_hh(ip)) - float(loss_hh(im))) / 2e-6
-        hh_rel = np.abs(g_hh_ad - g_hh_fd) / np.maximum(np.abs(g_hh_fd), 1e-12)
+        hh_rel = ad_relative_error(g_hh_ad, g_hh_fd)
+    return ctypes, hh_rel
+
+
+def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
+    """Fig 10: Automatic Differentiation Checks & a Short Tuning Run (Worked Example 5)."""
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.9), constrained_layout=True)
+
+    # A: Poisson 1D AD vs Central FD
+    ax = axes[0, 0]
+    style_ax(ax, grid=True)
+    g_ad, g_fd = poisson_face_gradients()
+    n = g_ad.size + 1
+    ax.plot(np.arange(n - 1), g_ad, color=BLUE, lw=1.5, label="AD (jax.grad)")
+    ax.plot(np.arange(n - 1)[::2], g_fd[::2], "o", color=ORANGE, ms=3.2, label="Central FD")
+    ax.set_xlabel("Face Index")
+    ax.set_ylabel(r"$\partial \mathcal{L} / \partial \sigma_{i+1/2}$")
+    ax.set_title("Poisson 1D Adjoint Gradient")
+    ax.legend(loc="lower right", fontsize=6.0)
+    panel_label(ax, "A")
+
+    # B: Hines C=16 AD vs FD across cell types
+    ax = axes[0, 1]
+    style_ax(ax, grid=True)
+    ctypes, hh_rel = hines_ad_errors()
     ax.bar(ctypes, hh_rel, color=[BLUE, CYAN, ORANGE], width=0.48)
     ax.set_xticks(np.arange(len(ctypes)))
     ax.set_xticklabels([r"$E$", r"$I_g$", r"$I_l$"])
@@ -923,7 +945,7 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
         eps_2c = 1e-6
         g_fd_2c = (float(adex_loss(gc0 + eps_2c)) - float(adex_loss(gc0 - eps_2c))) / (2.0 * eps_2c)
         adex2c_rel = abs(g_ad_2c - g_fd_2c) / max(abs(g_fd_2c), 1e-12)
-    p_rel = float(np.max(np.abs(g_ad - g_fd) / np.maximum(np.abs(g_fd), 1e-12)))
+    p_rel = float(np.nanmax(ad_relative_error(g_ad, g_fd)))
     ops = ["Poisson 1D", "Hines C=16", "AdEx2Comp", r"$x/(e^x-1)$"]
     errs_ad = [p_rel, float(np.max(hh_rel)), adex2c_rel, expm1_rel]
     ax.barh(ops, errs_ad, color=[BLUE, CYAN, ORANGE, GREEN], height=0.52)

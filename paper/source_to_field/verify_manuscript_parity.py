@@ -147,12 +147,55 @@ def _check_tuning_numbers() -> None:
     )
 
 
+def _check_ad_numbers() -> None:
+    """Compare the AD-vs-FD errors and point counts printed in the captions of Figs. 10 and S19 with a fresh run.
+
+    The errors are finite-difference rounding, which can differ between machines, so a printed maximum may be
+    off by a factor of 1.5; the counts of points must match exactly."""
+    import numpy as np
+
+    from paper.source_to_field.build_main_figures import ad_relative_error, hines_ad_errors, poisson_face_gradients
+    from paper.source_to_field.build_supp_figures import poisson_source_gradients
+
+    main_text = (BASE / "main.tex").read_text(encoding="utf-8")
+    supp_text = (BASE / "supplement.tex").read_text(encoding="utf-8")
+
+    def one(pattern: str, text: str, label: str) -> tuple[str, ...]:
+        found = [m.groups() for m in re.finditer(pattern, text)]
+        if len(found) != 1:
+            raise RuntimeError(f"{label}: expected one match, found {found}")
+        return found[0]
+
+    faces = ad_relative_error(*poisson_face_gradients())
+    _, hines = hines_ad_errors()
+    _, g_ad, g_fd = poisson_source_gradients()
+    s19 = ad_relative_error(g_ad, g_fd)
+    num = r"\$([\d.]+)\\times 10\^\{(-\d+)\}\$"
+    a = one(r"max relative error " + num + r" over \$(\d+)\$ of \$(\d+)\$ faces", main_text, "Fig. 10A caption")
+    b = one(r"Hines tree \(max " + num + r"\)", main_text, "Fig. 10B caption")
+    text = one(r"finite differences to \$\\le ([\d.]+)\\times 10\^\{(-\d+)\}\$", main_text, "main text")
+    s = one(r"\(\$< ([\d.]+)\\times 10\^\{(-\d+)\}\$ at \$(\d+)\$ of the \$(\d+)\$ sampled", supp_text, "Fig. S19 caption")
+    for label, printed, value in (("Fig. 10A", a, np.nanmax(faces)), ("Fig. 10B", b, np.nanmax(hines)),
+                                  ("main text", text, max(np.nanmax(faces), np.nanmax(hines)))):
+        want = float(f"{printed[0]}e{printed[1]}")
+        if not want / 1.5 <= value <= want * 1.5:
+            raise RuntimeError(f"{label}: printed {want:.3g}, computed {value:.3g}")
+    if not np.nanmax(s19) < float(f"{s[0]}e{s[1]}"):
+        raise RuntimeError(f"Fig. S19: computed {np.nanmax(s19):.3g} is not below the printed bound")
+    for label, printed, rel in (("Fig. 10A", a[2:], faces), ("Fig. S19", s[2:], s19)):
+        counts = (str(int(np.isfinite(rel).sum())), str(rel.size))
+        if printed != counts:
+            raise RuntimeError(f"{label}: printed {printed} points, computed {counts}")
+    print(f"[PASS] ad_numbers: 10A {np.nanmax(faces):.2e}, 10B {np.nanmax(hines):.2e}, S19 {np.nanmax(s19):.2e}")
+
+
 def main() -> int:
     require_logs = "--require-logs" in sys.argv[1:]
     _check_style()
     _check_figures()
     _check_worked_examples()
     _check_tuning_numbers()
+    _check_ad_numbers()
     _check_pdffonts()
     _check_latex_logs(require_logs=require_logs)
     print("VERIFY_MANUSCRIPT_PARITY_OK")

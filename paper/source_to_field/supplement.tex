@@ -446,7 +446,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS19.pdf}
-\caption{\textbf{End-to-end AD versus central finite-difference agreement on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
+\caption{\textbf{End-to-end AD versus central finite-difference agreement on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ at $20$ of the $21$ sampled indices, every second one; the derivative at index $20$ is zero, so it has no relative error and is left out).}
 \label{fig:figS19}
 \end{figure}
 
