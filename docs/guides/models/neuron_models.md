@@ -19,6 +19,14 @@ unit or a whole cortical column. The wiring, the stimulus and the readouts keep 
 `construct` refuses a family that has no route for the way it was declared, and names it in the
 error.
 
+## Try a neuron
+
+Pick a preset or move a slider. The presets are the classes of Izhikevich (2003): RS regular
+spiking, IB intrinsically bursting, CH chattering, FS fast spiking, LTS low-threshold spiking and
+RZ resonator.
+
+<div data-live="neuron">This widget needs JavaScript. It solves the neuron equations in the browser and gives no replication evidence.</div>
+
 ## Declare a family
 
 With a `Configuration`, name the family in `emitter`:

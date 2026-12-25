@@ -238,3 +238,141 @@ def test_collector_reports_a_broken_app_js(browser, tmp_path):
         page.wait_for_load_state("networkidle")
         page_errors = [e for e in errors if e.startswith("pageerror")]
         assert page_errors, f"the collector missed the syntax error: {errors}"
+
+
+# ---- main lesson: chip colors, the lesson box, the overview filter ----
+
+CSS = DASH / "style.css"
+
+
+def _block(css, selector):
+    start = css.index(selector + " {")
+    return css[start:css.index("}", start)]
+
+
+def _tokens(block):
+    return dict(re.findall(r"(--[\w-]+):\s*(#[0-9a-fA-F]{6})", block))
+
+
+def _luminance(hex6):
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex6[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def _contrast(a, b):
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_every_chip_reaches_4_5_to_1_in_light_and_dark():
+    css = CSS.read_text(encoding="utf-8")
+    light = _tokens(_block(css, ":root"))
+    dark = _tokens(_block(css, ':root[data-theme="dark"]'))
+    media = css[css.index("@media (prefers-color-scheme: dark)"):css.index(':root[data-theme="dark"]')]
+    system_dark = _tokens(media)
+    assert dark and system_dark
+    for scheme, tokens in (("light", light), ("dark", dark), ("system dark", {**light, **system_dark})):
+        pairs = [(f"chip-{name}", tokens[f"--chip-{name}-bg"], tokens[f"--chip-{name}-fg"])
+                 for name in ("pass", "conditional", "partial", "fail", "accent")]
+        pairs.append(("chip-incomplete", tokens["--surface"], tokens["--muted"]))
+        pairs.append(("tag", tokens["--accent-soft"], tokens["--accent"]))
+        for name, bg, fg in pairs:
+            assert _contrast(bg, fg) >= 4.5, f"{name} in {scheme}: {_contrast(bg, fg):.2f}:1"
+    # The check can fail: the old warn color with white text sat under 4.5:1.
+    assert _contrast("#c26d00", "#ffffff") < 4.5
+
+
+LESSON_CHIP_TEXT = {"holds": "✓ holds", "holds with a condition": "◐ holds with a condition", "partly": "◑ partly",
+                    "fails": "✗ fails", "not tested": "◌ not tested", "shown": "✓ shown",
+                    "shown with conditions": "◐ shown with conditions", "partly shown": "◑ partly shown",
+                    "not shown": "✗ not shown"}
+
+
+def test_every_chip_class_the_script_names_is_styled():
+    css = CSS.read_text(encoding="utf-8")
+    js = (DASH / "app.js").read_text(encoding="utf-8")
+    for cls in set(re.findall(r'"(chip-[a-z]+)"', js)):
+        assert "." + cls in css, cls
+    assert "chip-conditional" in js
+
+
+@pytest.mark.parametrize("width", (1280, 390))
+def test_no_chip_runs_out_of_its_card(browser, tmp_path, width):
+    site = _build_site(tmp_path)
+    with _session(browser, site) as (page, _errors):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_function(HEADING_IS, arg="Overview", timeout=15000)
+        n_chips, over = page.evaluate("""() => {
+            const chips = [...document.querySelectorAll('#view a.card .chip')];
+            const past = chips.filter(c => c.getBoundingClientRect().right
+                > c.closest('a.card').getBoundingClientRect().right);
+            return [chips.length, past.map(c => c.closest('a.card').getAttribute('href') + ' ' + c.textContent)];
+        }""")
+        assert n_chips > 0, "no chip on any card: the check would be empty"
+        assert over == [], f"at {width} px: {over}"
+
+
+def test_lesson_chips_on_cards_and_paper_pages_equal_the_data_and_the_filter_works(browser, tmp_path):
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    papers = {p["id"]: p for p in data["papers"]}
+    site = _build_site(tmp_path)
+    with _session(browser, site) as (page, errors):
+        page.wait_for_function(HEADING_IS, arg="Overview", timeout=15000)
+        for pid, paper in papers.items():
+            card = page.locator(f'#view a.card[href="#model/{pid}"]')
+            if paper["class"] == "core method":
+                assert card.locator(".card-lesson").count() == 0, pid
+                continue
+            want = LESSON_CHIP_TEXT[paper["lesson"]["state"]] if paper.get("lesson") else "○ main lesson not stated yet"
+            assert card.locator(".card-lesson .chip").text_content() == want, pid
+
+        # The filter keeps exactly the cards of one state and hides the class headings left empty.
+        state = "partly shown"
+        page.select_option("#lesson-filter", state)
+        kept = page.eval_on_selector_all("#view a.card:not([hidden])", "els => els.map(e => e.getAttribute('href'))")
+        assert sorted(kept) == sorted("#model/" + pid for pid, p in papers.items()
+                                      if p.get("lesson") and p["lesson"]["state"] == state)
+        headings = page.eval_on_selector_all("#view h3:not([hidden])", "els => els.map(e => e.textContent)")
+        assert "Core method checks" not in headings and "Not started" not in headings
+        assert "Showing " in page.text_content('#view [role="status"]')
+        page.select_option("#lesson-filter", "")
+        assert page.locator("#view a.card[hidden]").count() == 0
+
+        # The count line equals the data.
+        for s in ("shown", "partly shown", "not shown"):
+            n = sum(1 for p in papers.values() if p.get("lesson") and p["lesson"]["state"] == s
+                    and p["class"] != "core method")
+            assert page.locator(".lesson-counts .chip", has_text=f"{LESSON_CHIP_TEXT[s]} {n}").count() >= 1, s
+
+        # A paper page: the lesson box right after the title, state chip and test chips as in the data.
+        base = page.url.split("#")[0]
+        for pid in ("brunel2000", "gsdr2026", "pcl-fig2"):
+            page.goto(base + "#model/" + pid)
+            page.wait_for_selector(".lesson-box", timeout=15000)
+            lesson = papers[pid]["lesson"]
+            box = page.locator(".lesson-box")
+            assert box.locator(".lesson-state .chip").text_content() == LESSON_CHIP_TEXT[lesson["state"]], pid
+            rows = box.locator("table.lesson-tests tbody tr")
+            assert rows.count() == len(lesson["tests"]), pid
+            for i, t in enumerate(lesson["tests"]):
+                assert rows.nth(i).locator(".chip").text_content() == LESSON_CHIP_TEXT[t["state"]], (pid, t["id"])
+                # The flag says what the field means; it never claims the test cannot fail.
+                flag = rows.nth(i).locator("td").first.locator(".extra.small")
+                assert flag.count() == (0 if t["discriminating"] else 1), (pid, t["id"])
+                if not t["discriminating"]:
+                    assert flag.text_content() == ("Would pass even if the lesson were false, or follows from "
+                                                   "the parameters: does not count toward shown."), (pid, t["id"])
+            assert box.locator(".lesson-conditions li").count() == len(lesson["conditions"]), pid
+            assert page.locator("#view .detail-card > *").nth(2).get_attribute("class") == "lesson-box"
+
+        # A paper without a lesson says so; a paper without charts says so in one plain sentence.
+        none_id = next(pid for pid, p in papers.items() if p["class"] != "core method" and not p.get("lesson"))
+        page.goto(base + "#model/" + none_id)
+        page.wait_for_selector(".lesson-box", timeout=15000)
+        assert page.locator(".lesson-box .lesson-state .chip").text_content() == "○ main lesson not stated yet"
+        assert page.locator("#view p.empty", has_text="No charts for this paper yet.").count() == 1
+        page.wait_for_load_state("networkidle")
+        assert errors == [], errors

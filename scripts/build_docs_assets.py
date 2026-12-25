@@ -721,12 +721,10 @@ def check_site_figures(site: Path) -> list[str]:
 
 
 # Docs figures are Still / Interactive tab pairs whose iframe frames the
-# figure site; no relative iframe may remain (the one page below is the
-# explorer, a JavaScript app a still cannot show), and no relative link may
-# point at a figure page (atlas, etude or visual dirs).
-ALLOWLISTED_FIGURE_IFRAMES = {
-    "docs/assets/interactive/izhikevich_single_emitter_explorer.html",
-}
+# figure site; no relative iframe may remain (the live model widgets in
+# docs/_static/live are not iframes), and no relative link may point at a
+# figure page (atlas, etude or visual dirs).
+ALLOWLISTED_FIGURE_IFRAMES: set[str] = set()
 _IFRAME_SRC_RE = re.compile(r"<iframe\b[^>]*\bsrc\s*=\s*[\"']([^\"'#?]+?\.html)",
                             re.IGNORECASE | re.DOTALL)
 

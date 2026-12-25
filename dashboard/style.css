@@ -11,19 +11,37 @@
   --radius: 8px; --gap: 16px;
   --plot-grid: rgba(0, 0, 0, 0.15);
   --gold: #cfb87c;
+  /* Chip colors: each background and text pair reaches 4.5:1 (tests/test_dashboard_page_loads.py). */
+  --chip-pass-bg: #1e6b2e; --chip-pass-fg: #ffffff;
+  --chip-conditional-bg: #005f73; --chip-conditional-fg: #ffffff;
+  --chip-partial-bg: #8a4b00; --chip-partial-fg: #ffffff;
+  --chip-fail-bg: #a31515; --chip-fail-fg: #ffffff;
+  --chip-accent-bg: #2f49b0; --chip-accent-fg: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0f1216; --surface: #171b21; --border: #2a313a; --text: #e6e9ee; --muted: #9aa4b2;
     --accent: #7c9cff; --accent-soft: #1d2540; --ok: #69db7c; --warn: #ffa94d; --bad: #ff8787;
     --plot-grid: rgba(255, 255, 255, 0.2);
+    --chip-pass-bg: #69db7c; --chip-pass-fg: #0f1216;
+    --chip-conditional-bg: #4dd0e1; --chip-conditional-fg: #0f1216;
+    --chip-partial-bg: #ffa94d; --chip-partial-fg: #0f1216;
+    --chip-fail-bg: #ff8787; --chip-fail-fg: #0f1216;
+    --chip-accent-bg: #7c9cff; --chip-accent-fg: #0f1216;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1216; --surface: #171b21; --border: #2a313a; --text: #e6e9ee; --muted: #9aa4b2;
   --accent: #7c9cff; --accent-soft: #1d2540; --ok: #69db7c; --warn: #ffa94d; --bad: #ff8787;
   --plot-grid: rgba(255, 255, 255, 0.2);
+  --chip-pass-bg: #69db7c; --chip-pass-fg: #0f1216;
+  --chip-conditional-bg: #4dd0e1; --chip-conditional-fg: #0f1216;
+  --chip-partial-bg: #ffa94d; --chip-partial-fg: #0f1216;
+  --chip-fail-bg: #ff8787; --chip-fail-fg: #0f1216;
+  --chip-accent-bg: #7c9cff; --chip-accent-fg: #0f1216;
 }
+
+[hidden] { display: none !important; }
 
 * { box-sizing: border-box; }
 
@@ -84,7 +102,7 @@ p.lede, .small { color: var(--muted); }
 }
 
 /* Cards and KPI cards. */
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap); margin: 12px 0 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--gap); margin: 12px 0 24px; }
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 14px; cursor: pointer; color: inherit; width: 100%; font: inherit; text-align: left;
@@ -123,13 +141,32 @@ tr.group-row th { background: var(--bg); }
   padding: 0 8px; border-radius: 12px; font-weight: bold; white-space: nowrap;
   line-height: 22px; font-size: 13px;
 }
-.chip-pass { background: var(--ok); color: var(--bg); }
-.chip-fail { background: var(--bad); color: var(--bg); }
+.chip-pass { background: var(--chip-pass-bg); color: var(--chip-pass-fg); }
+.chip-fail { background: var(--chip-fail-bg); color: var(--chip-fail-fg); }
 .chip-pending, .chip-incomplete { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
-.chip-partial { background: var(--warn); color: var(--bg); }
-.chip-accent { background: var(--accent); color: var(--bg); }
+.chip-partial { background: var(--chip-partial-bg); color: var(--chip-partial-fg); }
+.chip-conditional { background: var(--chip-conditional-bg); color: var(--chip-conditional-fg); }
+.chip-accent { background: var(--chip-accent-bg); color: var(--chip-accent-fg); }
 .chip-class { margin-right: 4px; }
+.card .chip { white-space: normal; max-width: 100%; }
 .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+
+/* Main lesson: box on a paper page, state line and filter on the overview, claim on a card. */
+.lesson-box {
+  border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius);
+  background: var(--bg); padding: 12px 14px; margin: 12px 0 16px;
+}
+.lesson-box h3 { margin: 0 0 8px; }
+.lesson-box h4 { margin: 16px 0 6px; font-size: 15px; }
+.lesson-box p { margin: 6px 0; }
+.lesson-box .lesson-claim { font-size: 16px; }
+.lesson-conditions { padding-left: 20px; margin: 6px 0; }
+.lesson-conditions li { margin-bottom: 6px; }
+.lesson-tests td { min-width: 0; }
+.lesson-counts { line-height: 30px; }
+.lesson-counts .chip { margin-right: 2px; }
+.card-lesson { margin: 6px 0 2px; }
+#lesson-filter { max-width: 100%; }
 
 /* Detail card and model pages. */
 .detail-card {
@@ -194,7 +231,6 @@ table.matrix { width: 100%; margin-bottom: 24px; }
 table.matrix th { font-weight: 400; color: var(--text); }
 .matrix-cells { display: flex; flex-wrap: wrap; gap: 3px; }
 .matrix-cell { display: inline-block; width: 24px; height: 24px; line-height: 22px; border-radius: 4px; text-align: center; font-size: 13px; text-decoration: none; }
-.matrix-cell.chip-pass, .matrix-cell.chip-fail, .matrix-cell.chip-partial { color: var(--bg); }
 @media (max-width: 700px) {
   table.matrix, table.matrix tbody, table.matrix tr, table.matrix th, table.matrix td { display: block; }
   table.matrix th, table.matrix td { border: 0; padding: 2px 0; }
