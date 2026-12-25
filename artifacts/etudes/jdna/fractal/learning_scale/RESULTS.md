@@ -234,3 +234,11 @@ Seed 1, seed 2. The PV rate without cues is matched within 0.3 %.
 - The variation is there without a cue of its own. Sham answers have an sd of 1.1-3.8 Hz after learning. Before learning it is 2.2-3.6 Hz in the groups that are cued (A, C) and 0.7-1.0 Hz in the others. The link alone and F9 have 0.3-1.2 Hz throughout. So the activity after a cue seems to disturb the next answers; the sd without cues does not show it.
 - The single d 4 network was a test of the code and is no evidence about size.
 - This refutes one inhibition (0.3 nS, 9 nS, one PV type) at one weight limit, not balance in general.
+
+**Why the answers vary** (reviewers, exploratory; the cue times were rebuilt from the schedule).
+
+- **Earlier cues disturb later answers.** At d 12 they predict 65 % of the variance of A and C and 54 % of that of B and D on left-out blocks; for the link alone and F9 it is 2 to 3 % in B and D.
+- **A cued group is silent, then comes back together.** Without a new cue its answer is 0.0 Hz 150-250 ms after its last cue and about 8 Hz after 340-360 ms. After learning B does the same, because it has answered.
+- **Adaptation is the likely origin.** In networks of 2,592 cells (one or two seeds), taking away the adaptation gained during the cue removes a quarter to a half of the ring, and adding it without a cue makes the group ring. PV cells set in step by the cue sharpen it. This was not tried at d 12.
+- **The 50 ms window is not the cause.** Windows as long as the PV period (45 ms) give the same variation.
+- The first cue of its kind in a block is answered with d' 2.97 (pooled). This was picked after seeing the data; it gives a question for a new test, not a pass.

@@ -399,3 +399,40 @@ W (section 5, w_max 50, no inhibition) is the rival "weaker weights do the same"
 **Predictions.** H at d 12: sd 0.1 to 0.5 Hz, B 2.5 to 4 Hz, D/B 0.25 to 0.4; 3 of 3 with a probability of 0.6. H0: sd 5 to 9 Hz, peak at 3 to 4 Hz. H at d 14 (load 19.5, between quiet and bursting in the pilot): 3 of 3 with 0.45; a failure would be by sd. W at d 14: at least two failures with 0.65.
 
 **Limits.** Three development networks per point: 3 of 3 gives a lower 95 % bound of 0.37 for the pass rate. The pilot is small and overstates B. A pass at d 14 does not show "every size"; the argument itself predicts a limit.
+
+## 19. Test 5: is the pair stored but masked by earlier cues? (fixed 2026-12-25, before its runs)
+
+**Standing.** Test 4 stays refuted, whatever comes out here. No weight, current or limit changes. The schedule is slower, so a pass is a weaker claim than test 4 asked for, and every report says so. This is the last test of H: no second rescue.
+
+**Missing in section 18.** Its argument has a slow gain and a cue gain but no resonance. After a cue the E cells are silent for about 200 ms, because their adaptation has grown, and return together after about 350 ms (RESULTS.md, test 4). "sd without cues" does not show this.
+
+**Question.** Does the same frozen network that recalls unreliably with gaps of 100-300 ms recall reliably when at least 1.5 s lie between the cues?
+
+**Seen before.** All of test 4. In it the first cue of its kind in a block is answered cleanly (pooled d' 2.97, chosen after seeing the data), but sham answers still have an sd of 1.1-1.5 Hz 0.9-1.2 s after the last cue of their own group. A pilot on the CPU (2,592 cells with the learned in-group load of d 12, seeds 21, 22, 23, 1) gave with long gaps d' 1.26, 2.79, 0.94, 1.81, with short gaps 1.29, 1.23, 1.54, 0.91, and for networks that learned the same cues with A and B never together -0.12, -0.25, -0.37, 0.72. B was 3-5 Hz in those too, so B ≥ 2 Hz alone does not show that the pair was learned.
+
+**Networks**, all at d 12: H with seeds 1, 2, 3 (H was not run at d 12 with these), and the unpaired control, seeds 1 and 2: H trained for 20 rounds of A, B, C, D, each cue alone with 50 ms between.
+
+**Procedure** (`spacing.py`). Train, freeze, settle for 2 s. Record the sd without cues. Then two continuous runs from that same state, without fresh copies: 20 cues to A, 20 to C and 20 sham, five permuted blocks of 12, the same order in both.
+- Long arm: 1500 to 1700 ms from the end of a window to the next onset.
+- Short arm: 100 to 300 ms.
+- The short arm also on the frozen network from before learning, as the baseline of both arms. The unpaired networks use the baseline of H with the same seed.
+- Reported only: the ring, with minus without one cue from the same state. Two runs of a spiking network part for good after any kick, so it gives no settling time.
+
+**An arm of a network passes** by the limits of section 18, unchanged: sd ≤ 1 Hz, B ≥ 2 Hz and ≥ 3 times B before, lower bound of the gain above 0, d' ≥ 1, "alive" and "calm". D/B is reported beside every pass and does not decide.
+
+**Validity.**
+- Both unpaired networks have d' < 1 in the long arm. Otherwise the score does not measure the pairing: no verdict. A→B and C→D have the same timing in this control, so its expected d' is 0: the gate catches a faulty score, it is no hard test. Its B and D are reported beside those of H.
+- The short arm has d' < 1 in at least two of the three H networks. Otherwise the failure was not reproduced, and nothing is said about its cause. The short arm is not test 4 itself: here the network is frozen, runs on without fresh copies, and has other seeds.
+- Lost spikes: that run once more with a larger `--share`.
+
+**Decision.**
+- H 3 of 3 in the long arm, both validity points met, d' larger in the long than in the short arm in all three: at d 12 H stores the pair and recalls it from a settled state; in this frozen, continuous protocol, what earlier cues leave behind causes the failure at short gaps. This permits a new section on d 14 with this schedule. It does not permit an inhibitory learning rule.
+- H 3 of 3, but the failure is not reproduced or d' does not rise in all three: recall with long gaps is supported, the cause stays open.
+- Two or three failures: refuted. Work on learned loops with fixed inhibition ends in this grammar. No other gap is tried.
+- One failure: undetermined, no extension.
+
+**Power.** Three independent networks and two controls; the cues are repeats within a network. The standard error of one d' is about 0.25 at 1 and 0.28 at 1.5. The chance of 3 of 3 is about 0.003, 0.13, 0.89 and 0.99 for a true d' of 0.75, 1, 1.5 and 2. A rise in all three by chance has a probability of 1/8. 3 of 3 shows a pass rate above 0.37 (one-sided 95 %).
+
+**Prediction.** 3 of 3 with a probability of 0.6; B 3 to 4 Hz, d' 1.5 to 3.5 in the long and 0.4 to 1.0 in the short arm, D/B 0.25 to 0.45. The most likely failure is a ring that outlasts 1.5 s.
+
+**Cost.** 3 to 4 h on the GPU, cap 6 h; at the cap the finished networks are reported without a verdict.
