@@ -46,6 +46,7 @@ score; every value of both kinds is in `run/p3_v3_active_window.json`. Dead runs
 
 CV_ISI is the same in both on all 13 rasters: a silent tail adds no interspike interval. In the active window seeds
 9, 12 and 13 would meet E3, but each still fails E1, so no seed passes. The high CC of the dead seeds is therefore no
-evidence of a synchronous state. The runs of `CALIBRATION.md` that died have the same bias in their CC; their rasters
-were not found, so it is not quantified there. Figs. 1-4 (`RESULT_FIGS1_4.md`) are not affected: no stored dead run
-there has a CC.
+evidence of a synchronous state. The runs of `CALIBRATION.md` that died have the same bias in their CC. Their rasters
+were not found, except that step 6 seed 1 has the same per-second counts, CV, CC and RS/FS rates as pilot seed 1
+(same activity inferred): CC 0.1109 stored, 0.0108 active. The other dead runs there are not quantified. Figs. 1-4
+(`RESULT_FIGS1_4.md`) are not affected: no stored dead run there has a CC.
