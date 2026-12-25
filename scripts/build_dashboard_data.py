@@ -821,6 +821,76 @@ def build_library_path(p, spec):
 REPLICA_CREDIT = {"pass": 1.0, "partial": 0.5, "fail": 0.0, "not run": 0.0}
 
 
+# Panel states (verdict scale, HN 2026-12-25). The strict status above is never changed; the state is
+# derived from it plus the optional recovery, conditions and missing keys of a panel and the open block
+# of the replica. A source never stores a state.
+STATE_ORDER = ("pass", "conditional pass", "recovery pass (minimal)", "recovery pass (considerable)",
+               "partial", "recovery open", "fail", "missing", "not run")
+RECOVERY_SIZES = ("minimal", "considerable")
+RECOVERY_KEYS = ("adjustment", "size", "mechanism_kept", "mechanism_check", "evidence")
+OPEN_KEYS = ("paper", "code", "evidence")
+
+
+def is_text(v):
+    return isinstance(v, str) and bool(v.strip())
+
+
+def check_open_block(pid, block):
+    """The replica's open block ({paper, code, evidence}) or None; an incomplete one raises."""
+    if block is None:
+        return None
+    if not isinstance(block, dict) or not all(is_text(block.get(k)) for k in OPEN_KEYS):
+        raise BuildError(f"paper {pid}: replica open block is incomplete (needs {list(OPEN_KEYS)})")
+    if not (ROOT / block["evidence"]).exists():
+        raise BuildError(f"paper {pid}: replica open evidence {block['evidence']!r} does not exist")
+    return block
+
+
+def check_recovery(pid, pan, item):
+    """True when the panel carries a complete recovery whose evidence exists; raises on a bad block."""
+    rec = item.get("recovery")
+    if rec is None:
+        return False
+    if item["status"] != "fail":
+        raise BuildError(f"paper {pid}: replica panel {pan} has a recovery on a panel that did not fail")
+    if not isinstance(rec, dict) or not all(is_text(rec.get(k)) for k in RECOVERY_KEYS):
+        raise BuildError(f"paper {pid}: replica panel {pan} recovery is incomplete (needs {list(RECOVERY_KEYS)})")
+    if rec["size"] not in RECOVERY_SIZES:
+        raise BuildError(f"paper {pid}: replica panel {pan} recovery size {rec['size']!r} is not one of "
+                         f"{list(RECOVERY_SIZES)}")
+    if not (ROOT / rec["evidence"]).exists():
+        raise BuildError(f"paper {pid}: replica panel {pan} recovery evidence {rec['evidence']!r} does not exist")
+    return True
+
+
+def panel_state(pid, item, open_block):
+    """The derived state of one panel (see the verdict scale)."""
+    pan = item["id"]
+    status = item["status"]
+    if "state" in item:
+        raise BuildError(f"paper {pid}: replica panel {pan} stores a state; it is derived, not stored")
+    conditions = item.get("conditions")
+    if conditions is not None:
+        if status != "pass":
+            raise BuildError(f"paper {pid}: replica panel {pan} has conditions on a panel that did not pass")
+        if not isinstance(conditions, list) or not conditions or not all(is_text(c) for c in conditions):
+            raise BuildError(f"paper {pid}: replica panel {pan} conditions must be a non-empty list of texts")
+    if "missing" in item:
+        if status != "not run":
+            raise BuildError(f"paper {pid}: replica panel {pan} has missing on a panel that was run")
+        if not is_text(item["missing"]):
+            raise BuildError(f"paper {pid}: replica panel {pan} missing must be a non-empty text")
+    if check_recovery(pid, pan, item):
+        return f"recovery pass ({item['recovery']['size']})"
+    if status == "fail":
+        return "recovery open" if open_block is not None else "fail"
+    if status == "pass" and conditions:
+        return "conditional pass"
+    if status == "not run" and "missing" in item:
+        return "missing"
+    return status
+
+
 def replica_panels(pid, block):
     """Validated (panels, excluded) of a replica block that lists panels."""
     panels = block.get("panels")
@@ -857,8 +927,9 @@ def build_replica(spec, specs_by_id):
     block = spec.get("replica")
     counts = {s: 0 for s in REPLICA_CREDIT}
     if block is None:
-        return {"score": None, "panels": 0, "excluded": 0, "counts": counts, "same_as": None,
-                "scope": None, "items": []}
+        return {"score": None, "panels": 0, "excluded": 0, "counts": counts,
+                "states": {s: 0 for s in STATE_ORDER}, "same_as": None, "scope": None, "items": [],
+                "open": None}
     same_as = block.get("same_as")
     source = block
     if same_as is not None:
@@ -867,12 +938,17 @@ def build_replica(spec, specs_by_id):
             raise BuildError(f"paper {pid}: replica same_as {same_as!r} names no paper with panels")
         source = target
     panels, excluded = replica_panels(pid, source)
-    for item in panels:
+    open_block = check_open_block(pid, source.get("open"))
+    items = [{**item, "state": panel_state(pid, item, open_block)} for item in panels]
+    states = {s: 0 for s in STATE_ORDER}
+    for item in items:
         counts[item["status"]] += 1
+        states[item["state"]] += 1
     credit = sum(REPLICA_CREDIT[item["status"]] for item in panels)
     score = int(100.0 * credit / len(panels) + 0.5)
     return {"score": score, "panels": len(panels), "excluded": len(excluded), "counts": counts,
-            "same_as": same_as, "scope": source.get("scope"), "items": list(panels)}
+            "states": states, "same_as": same_as, "scope": source.get("scope"), "items": items,
+            "open": open_block}
 
 
 def build_verdict_summary(spec, criteria, library):

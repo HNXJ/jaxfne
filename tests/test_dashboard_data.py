@@ -1329,3 +1329,167 @@ def test_every_notebook_a_paper_names_exists():
     for p in real_doc()["papers"]:
         if p.get("notebook"):
             assert (REPO / "dashboard" / p["notebook"]).is_file(), p["id"]
+
+
+# ---- derived panel states (verdict scale, HN 2026-12-25) ----
+
+OPEN_BLOCK = {"paper": "arXiv:0000.0000", "code": "ModelDB 1", "evidence": "scores/main.json"}
+RECOVERY = {"adjustment": "kick weight 30 nS", "size": "minimal", "mechanism_kept": "thalamic loop",
+            "mechanism_check": "loop removed, activity dies", "evidence": "scores/main.json"}
+
+
+def state_block(panels, **over):
+    block = {"scope": "fixture paper", "panels": panels}
+    block.update(over)
+    return block
+
+
+def build_states(tmp_path, block):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"val": 1.5}})
+    write_sources(root, [paper(sha, replica=block)])
+    proc = run(root)
+    return root, proc
+
+
+def derived(tmp_path, block):
+    root, proc = build_states(tmp_path, block)
+    assert proc.returncode == 0, proc.stderr
+    got = load_out(root)["papers"][0]["replica"]
+    return got, {i["id"]: i["state"] for i in got["items"]}
+
+
+def test_state_falls_back_to_the_strict_status(tmp_path):
+    block = state_block([{"id": "A", "status": "pass"}, {"id": "B", "status": "partial"},
+                         {"id": "C", "status": "not run"}])
+    got, states = derived(tmp_path, block)
+    assert states == {"A": "pass", "B": "partial", "C": "not run"}, states
+
+
+def test_a_failed_panel_without_an_open_block_stays_fail(tmp_path):
+    got, states = derived(tmp_path, state_block([{"id": "A", "status": "fail"}]))
+    assert states == {"A": "fail"}, states
+
+
+def test_a_failed_panel_of_an_open_paper_reads_recovery_open(tmp_path):
+    got, states = derived(tmp_path, state_block([{"id": "A", "status": "fail"}, {"id": "B", "status": "pass"}],
+                                                open=OPEN_BLOCK))
+    assert states == {"A": "recovery open", "B": "pass"}, states
+
+
+@pytest.mark.parametrize("size", ["minimal", "considerable"])
+def test_a_complete_recovery_gives_a_recovery_pass_of_its_size(tmp_path, size):
+    panel = {"id": "A", "status": "fail", "recovery": dict(RECOVERY, size=size)}
+    got, states = derived(tmp_path, state_block([panel], open=OPEN_BLOCK))
+    assert states == {"A": f"recovery pass ({size})"}, states
+    assert got["items"][0]["status"] == "fail", "the strict status stays"
+
+
+def test_recovery_needs_no_open_block_to_count(tmp_path):
+    panel = {"id": "A", "status": "fail", "recovery": RECOVERY}
+    got, states = derived(tmp_path, state_block([panel]))
+    assert states == {"A": "recovery pass (minimal)"}, states
+
+
+def test_conditions_on_a_pass_give_conditional_pass(tmp_path):
+    panels = [{"id": "A", "status": "pass", "conditions": ["the 0.1 ms step"]}, {"id": "B", "status": "pass"}]
+    got, states = derived(tmp_path, state_block(panels))
+    assert states == {"A": "conditional pass", "B": "pass"}, states
+
+
+def test_missing_text_on_a_not_run_panel_gives_missing(tmp_path):
+    panels = [{"id": "A", "status": "not run", "missing": "recording not published"},
+              {"id": "B", "status": "not run"}]
+    got, states = derived(tmp_path, state_block(panels))
+    assert states == {"A": "missing", "B": "not run"}, states
+
+
+def test_states_are_counted_beside_the_strict_counts(tmp_path):
+    panels = [{"id": "A", "status": "fail", "recovery": RECOVERY}, {"id": "B", "status": "fail"},
+              {"id": "C", "status": "pass", "conditions": ["c"]}, {"id": "D", "status": "partial"}]
+    got, states = derived(tmp_path, state_block(panels))
+    assert got["counts"] == {"pass": 1, "partial": 1, "fail": 2, "not run": 0}, got["counts"]
+    assert got["states"]["recovery pass (minimal)"] == 1 and got["states"]["fail"] == 1, got["states"]
+    assert got["states"]["conditional pass"] == 1 and got["states"]["partial"] == 1, got["states"]
+    assert sum(got["states"].values()) == 4, got["states"]
+
+
+def test_states_never_change_the_replica_score(tmp_path):
+    plain = state_block([{"id": "A", "status": "fail"}, {"id": "B", "status": "pass"}])
+    rich = state_block([{"id": "A", "status": "fail", "recovery": RECOVERY},
+                        {"id": "B", "status": "pass", "conditions": ["c"]}], open=OPEN_BLOCK)
+    a, _ = derived(tmp_path / "a", plain)
+    b, _ = derived(tmp_path / "b", rich)
+    assert a["score"] == b["score"] == 50, (a["score"], b["score"])
+
+
+def test_same_as_reads_the_states_and_open_block_of_its_source(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"val": 1.5}})
+    first = paper(sha, id="paper-a", replica=state_block([{"id": "A", "status": "fail"}], open=OPEN_BLOCK))
+    second = paper(sha, id="paper-b", replica={"same_as": "paper-a"})
+    write_sources(root, [first, second])
+    proc = run(root)
+    assert proc.returncode == 0, proc.stderr
+    got = {p["id"]: p["replica"] for p in load_out(root)["papers"]}
+    assert got["paper-b"]["items"][0]["state"] == "recovery open", got["paper-b"]
+
+
+@pytest.mark.parametrize("panel, extra, needle", [
+    ({"id": "A", "status": "fail", "recovery": {k: v for k, v in RECOVERY.items() if k != "mechanism_check"}}, {},
+     "recovery is incomplete"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, adjustment="")}, {}, "recovery is incomplete"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, size="large")}, {}, "recovery size 'large'"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="scores/absent.json")}, {},
+     "recovery evidence 'scores/absent.json' does not exist"),
+    ({"id": "A", "status": "partial", "recovery": RECOVERY}, {}, "recovery on a panel that did not fail"),
+    ({"id": "A", "status": "pass", "recovery": RECOVERY}, {}, "recovery on a panel that did not fail"),
+    ({"id": "A", "status": "fail", "state": "recovery open"}, {}, "stores a state"),
+    ({"id": "A", "status": "pass", "conditions": []}, {}, "conditions must be a non-empty list"),
+    ({"id": "A", "status": "pass", "conditions": ["ok", ""]}, {}, "conditions must be a non-empty list"),
+    ({"id": "A", "status": "partial", "conditions": ["c"]}, {}, "conditions on a panel that did not pass"),
+    ({"id": "A", "status": "not run", "missing": ""}, {}, "missing must be a non-empty text"),
+    ({"id": "A", "status": "fail", "missing": "x"}, {}, "missing on a panel that was run"),
+    ({"id": "A", "status": "fail"}, {"open": {"paper": "p", "code": "c"}}, "open block is incomplete"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="scores/absent.json")},
+     "open evidence 'scores/absent.json' does not exist"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, code=" ")}, "open block is incomplete"),
+])
+def test_bad_state_inputs_are_refused_and_name_the_paper(tmp_path, panel, extra, needle):
+    root, proc = build_states(tmp_path, state_block([panel], **extra))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "fixture" in proc.stderr and needle in proc.stderr, proc.stderr
+    assert not (root / REL_OUT).exists(), "no data file may be written on error"
+
+
+def test_the_real_sources_store_no_state_and_every_item_carries_one():
+    sources = json.loads((REPO / "dashboard" / "sources.json").read_text(encoding="utf-8"))
+    for p in sources["papers"]:
+        for item in (p.get("replica") or {}).get("panels", []):
+            assert "state" not in item, (p["id"], item["id"])
+    for p in real_doc()["papers"]:
+        for item in p["replica"]["items"]:
+            assert item["state"], (p["id"], item["id"])
+        if p["replica"]["score"] is not None:
+            assert sum(p["replica"]["states"].values()) == p["replica"]["panels"], p["id"]
+
+
+def test_the_ruled_verdicts_are_in_the_sources():
+    doc = real_doc()
+    states = {p["id"]: {i["id"]: i["state"] for i in p["replica"]["items"]} for p in doc["papers"]}
+    d = states["destexhe2009"]
+    assert [d[k] for k in ("1A", "1B", "1C", "1E", "1F")] == ["partial"] * 5, d
+    assert [d[k] for k in ("1D", "2", "3", "4")] == ["recovery open"] * 4, d
+    assert states["izhikevich2003"]["3 v1(t)"] == "partial"
+    c = states["caminos"]
+    assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
+                                                                          "partial", "recovery open"), c
+    assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
+
+
+def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_criteria():
+    doc = real_doc()
+    hh = real_paper(doc, "hh-at01")
+    assert hh["class"] == "core method" and hh["replica"]["score"] is None
+    assert [c["verdict"] for c in hh["criteria"]].count("fail") == 3, [c["verdict"] for c in hh["criteria"]]
+    assert doc["overview"]["core_methods"]["rows"] == 9, doc["overview"]["core_methods"]

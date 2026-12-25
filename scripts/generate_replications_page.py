@@ -134,6 +134,11 @@ def render(sources: dict, audit: dict | None = None) -> str:
         "not tested). Strict result is the verdict",
         "from the signed criteria, unchanged. Replica is the share of the paper's result panels reproduced, out of 100",
         "(pass 1, partial 0.5, fail or not run 0).",
+        "",
+        "Each result panel also has a state beside its first strict result: conditional pass, recovery pass",
+        "(minimal or considerable adjustment), recovery open (the paper and code are open and no working recovery",
+        "exists yet), missing, or the strict result itself. The dashboard explains them; the replica score counts",
+        "only the strict result.",
     ]
     papers = [p for p in sources["papers"] if p["class"] != "core method"]
     core = [p for p in sources["papers"] if p["class"] == "core method"]

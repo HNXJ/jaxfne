@@ -885,15 +885,91 @@ function replicaText(r) {
   var c = r.counts || {};
   return "Replica score " + r.score + "/100 over " + r.panels + " result panels (" +
     (c.pass || 0) + " pass, " + (c.partial || 0) + " partial, " + (c.fail || 0) + " fail, " +
-    (c["not run"] || 0) + " not run)" + (r.same_as ? "; inventory of " + r.same_as : "");
+    (c["not run"] || 0) + " not run)" + (r.same_as ? "; inventory of " + r.same_as : "") + stateText(r);
+}
+
+/* Panel states (verdict scale): the strict status stays; the state says what a failed or conditional panel means.
+   Symbol plus text, never color alone. */
+var STATE_CHIPS = {
+  "pass": ["✓", "chip-pass"],
+  "conditional pass": ["◐", "chip-conditional"],
+  "recovery pass (minimal)": ["↻", "chip-accent"],
+  "recovery pass (considerable)": ["↻", "chip-accent"],
+  "partial": ["◑", "chip-partial"],
+  "recovery open": ["↺", "chip-incomplete"],
+  "fail": ["✗", "chip-fail"],
+  "missing": ["∅", "chip-incomplete"],
+  "not run": ["◌", "chip-incomplete"]
+};
+var STATE_LEGEND = [
+  ["pass", "the criteria close as written."],
+  ["conditional pass", "the main lesson holds, with the listed conditions."],
+  ["recovery pass", "the first strict run failed; a stated adjustment (minimal or considerable) recovers the result, " +
+    "the paper's mechanism is kept and a check shows that removing it breaks the result."],
+  ["partial", "some criteria close, some do not."],
+  ["recovery open", "the first strict run failed, the paper and its code are open, and no working recovery exists yet."],
+  ["fail", "the first strict run failed and the paper is not open."],
+  ["missing", "data or settings needed for a run are not available."],
+  ["not run", "no run yet."]
+];
+
+function stateChip(state) {
+  var hit = STATE_CHIPS[state] || ["?", "chip-incomplete"];
+  var span = el("span", hit[0] + " " + state);
+  span.className = "chip " + hit[1];
+  return span;
+}
+
+/* Count line for the states that differ from the strict status; empty when none does. */
+function stateText(r) {
+  var s = r.states || {};
+  var extra = ["conditional pass", "recovery pass (minimal)", "recovery pass (considerable)", "recovery open", "missing"]
+    .filter(function (k) { return s[k]; })
+    .map(function (k) { return s[k] + " " + k; });
+  return extra.length ? "; states: " + extra.join(", ") : "";
+}
+
+function stateLegend() {
+  var box = el("details");
+  box.appendChild(el("summary", "What the states mean"));
+  var list = el("ul");
+  STATE_LEGEND.forEach(function (row) { list.appendChild(el("li", row[0] + ": " + row[1])); });
+  box.appendChild(list);
+  box.appendChild(el("p", "The strict result is the verdict of the first run; it stays readable beside the state " +
+    "and is the only thing the replica score counts."));
+  return box;
 }
 
 function replicaPanels(r) {
   var box = el("details");
   box.appendChild(el("summary", "Result panels"));
+  if (r.open) {
+    var open = el("p", "Open paper. Paper: " + r.open.paper + ". Code: " + r.open.code + ".");
+    open.className = "small";
+    box.appendChild(open);
+  }
+  box.appendChild(stateLegend());
   var list = el("ul");
   (r.items || []).forEach(function (it) {
-    list.appendChild(el("li", it.id + ": " + it.status + (it.note ? " (" + it.note + ")" : "")));
+    var li = el("li");
+    li.appendChild(el("strong", it.id + " "));
+    li.appendChild(stateChip(it.state || it.status));
+    li.appendChild(el("span", " first strict result: " + it.status + (it.note ? " (" + it.note + ")" : "")));
+    var rec = it.recovery;
+    if (rec) {
+      var sub = el("ul");
+      sub.appendChild(el("li", "Adjustment (" + rec.size + "): " + rec.adjustment));
+      sub.appendChild(el("li", "Mechanism kept: " + rec.mechanism_kept));
+      sub.appendChild(el("li", "Check that removing it breaks the result: " + rec.mechanism_check));
+      li.appendChild(sub);
+    }
+    if ((it.conditions || []).length) {
+      var cond = el("ul");
+      it.conditions.forEach(function (c) { cond.appendChild(el("li", "Condition: " + c)); });
+      li.appendChild(cond);
+    }
+    if (it.missing) li.appendChild(el("div", "Not available: " + it.missing));
+    list.appendChild(li);
   });
   box.appendChild(list);
   return box;

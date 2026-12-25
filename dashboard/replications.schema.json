@@ -165,18 +165,27 @@
           },
           "replica": {
             "type": "object",
-            "required": ["score", "panels", "excluded", "counts", "same_as", "items"],
+            "required": ["score", "panels", "excluded", "counts", "states", "same_as", "open", "items"],
             "properties": {
               "score": {"type": ["integer", "null"]},
               "panels": {"type": "integer"},
               "excluded": {"type": "integer"},
+              "counts": {"type": "object"},
+              "states": {"type": "object"},
               "same_as": {"type": ["string", "null"]},
+              "open": {
+                "type": ["object", "null"],
+                "properties": {"paper": {"type": "string"}, "code": {"type": "string"}, "evidence": {"type": "string"}}
+              },
               "items": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["id", "status"],
-                  "properties": {"status": {"type": "string", "enum": ["pass", "partial", "fail", "not run"]}}
+                  "required": ["id", "status", "state"],
+                  "properties": {
+                    "status": {"type": "string", "enum": ["pass", "partial", "fail", "not run"]},
+                    "state": {"type": "string", "enum": ["pass", "conditional pass", "recovery pass (minimal)", "recovery pass (considerable)", "partial", "recovery open", "fail", "missing", "not run"]}
+                  }
                 }
               }
             }

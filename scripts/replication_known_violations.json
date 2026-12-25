@@ -28,13 +28,6 @@
     "todo": "T-30"
   },
   {
-    "rule": "R1",
-    "path": "dashboard/sources.json",
-    "message": "paper 'hh-at01' (stage P3) names no folder under artifacts/etudes/papers/",
-    "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
-    "todo": "T-30"
-  },
-  {
     "rule": "R6",
     "path": "artifacts/etudes/papers/brunel2000",
     "message": "holds 13 files (at most 7)",

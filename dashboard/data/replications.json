@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T16:44:13Z",
-    "dev_sha": "4b1e530a5818b6f3f4510827ac32673c9394799f",
-    "data_revision": "fcf55dde0127082e05685192184de8c47ce97f4d8f6a70675fde76e553576ac8"
+    "utc": "2026-12-25T20:34:55Z",
+    "dev_sha": "8cfc5ab4f07084d4a2ccf09d18061fd9c45c7581",
+    "data_revision": "7f57d71bc1f877b026adffdfd9d003b783b6971e5be4231a59e3aaad14176fe6"
   },
   "papers": [
     {
@@ -1223,14 +1223,25 @@
         "pending_criteria": []
       },
       "replica": {
-        "score": 48,
+        "score": 52,
         "panels": 28,
         "excluded": 3,
         "counts": {
           "pass": 10,
-          "partial": 7,
-          "fail": 4,
-          "not run": 7
+          "partial": 9,
+          "fail": 9,
+          "not run": 0
+        },
+        "states": {
+          "pass": 10,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 9,
+          "recovery open": 9,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
         },
         "same_as": null,
         "scope": "Main-text Figs. 1-6 of the PLoS CB article (PMC13286281), read 2026-10-31. The Cell Reports 2025 figures scored in RESULT_FIGURES.md belong to another paper and do not count here.",
@@ -1239,154 +1250,201 @@
             "id": "1B",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/LEDGER.md",
-            "note": "R2: SOM after PV, lag 7.04 ms; off against the paper's 8.5 ms (finding: needs X)"
+            "note": "R2: SOM after PV, lag 7.04 ms; off against the paper's 8.5 ms (finding: needs X)",
+            "state": "partial"
           },
           {
             "id": "1C",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/scores/score.json",
-            "note": "R1 about 35 Hz and R3 PV > SOM > E pass"
+            "note": "R1 about 35 Hz and R3 PV > SOM > E pass",
+            "state": "pass"
           },
           {
             "id": "1D",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms; Table 3 term order taken from the authors' Zenodo code"
+            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms; Table 3 term order taken from the authors' Zenodo code",
+            "state": "pass"
           },
           {
             "id": "1E",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/scores/score_v7.json",
-            "note": "R4 fails under v6; R4v7 passes under the p·NE drive assumption"
+            "note": "R4 fails under v6; R4v7 passes under the p·NE drive assumption",
+            "state": "partial"
           },
           {
             "id": "2A",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "frequency 34.1 to 5.1 Hz and max E rate pass; amplitude does not rise until 90 %; seizure-like from 60 %, not 70 %"
+            "note": "frequency 34.1 to 5.1 Hz and max E rate pass; amplitude does not rise until 90 %; seizure-like from 60 %, not 70 %",
+            "state": "partial"
           },
           {
             "id": "2B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "SOM silencing leaves gamma intact (band power 1.00-1.30 of baseline, SOM rate 0.61 Hz at 90 %); frequency rises 26 %"
+            "note": "SOM silencing leaves gamma intact (band power 1.00-1.30 of baseline, SOM rate 0.61 Hz at 90 %); frequency rises 26 %",
+            "state": "recovery open"
           },
           {
             "id": "2C",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "PV 40 %: network and mean field differ by 28-55 % in rate and 33 % in frequency; the gap exists at baseline"
+            "note": "PV 40 %: network and mean field differ by 28-55 % in rate and 33 % in frequency; the gap exists at baseline",
+            "state": "recovery open"
           },
           {
             "id": "2D",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "SOM 40 %: mean-field amplitude falls; network band power rises to 1.18"
+            "note": "SOM 40 %: mean-field amplitude falls; network band power rises to 1.18",
+            "state": "partial"
           },
           {
             "id": "2E",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "PV 90 %: network E at 18x baseline; the mean field cycles at 10 Hz instead of a high-rate fixed point"
+            "note": "PV 90 %: network E at 18x baseline; the mean field cycles at 10 Hz instead of a high-rate fixed point",
+            "state": "partial"
           },
           {
             "id": "2F",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "SOM 90 %: band power 0.996, within 0.4 % of the threshold; mean field flat"
+            "note": "SOM 90 %: band power 0.996, within 0.4 % of the threshold; mean field flat",
+            "state": "pass"
           },
           {
             "id": "3A",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "PV randomization like PV silencing: f_pk 23.7, 10.4 Hz; max E 312.8 Hz at 90 %"
+            "note": "PV randomization like PV silencing: f_pk 23.7, 10.4 Hz; max E 312.8 Hz at 90 %",
+            "state": "pass"
           },
           {
             "id": "3B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "SOM randomization like SOM silencing, but neither abolishes gamma (band power 1.21, 1.27)"
+            "note": "SOM randomization like SOM silencing, but neither abolishes gamma (band power 1.21, 1.27)",
+            "state": "recovery open"
           },
           {
             "id": "3C",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "PV randomized 40 %: frequency and band power fall as under silencing"
+            "note": "PV randomized 40 %: frequency and band power fall as under silencing",
+            "state": "pass"
           },
           {
             "id": "3D",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "SOM randomized 40 %: frequency and band power rise as under silencing"
+            "note": "SOM randomized 40 %: frequency and band power rise as under silencing",
+            "state": "pass"
           },
           {
             "id": "3E",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "PV randomized 90 %: moves as silencing; network E at 8.1x baseline, under the 10x bar"
+            "note": "PV randomized 90 %: moves as silencing; network E at 8.1x baseline, under the 10x bar",
+            "state": "partial"
           },
           {
             "id": "3F",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "SOM randomized 90 %: band power 1.27 against 0.996 under silencing"
+            "note": "SOM randomized 90 %: band power 1.27 against 0.996 under silencing",
+            "state": "recovery open"
           },
           {
             "id": "4A bottom",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_PLOS_FIGS.md",
-            "note": "frequency 39.4 to 21.1 Hz over SOM/PV 0.5-4 passes; amplitude rises to ratio 2, ratio 4 enters a high-rate state"
+            "note": "frequency 39.4 to 21.1 Hz over SOM/PV 0.5-4 passes; amplitude rises to ratio 2, ratio 4 enters a high-rate state",
+            "state": "partial"
           },
           {
             "id": "4B middle",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: the pulse does not separate the ratios; the authors' code form passes (post hoc, criteria unsigned)",
+            "state": "partial"
           },
           {
             "id": "4B bottom",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes (post hoc, criteria unsigned)",
+            "state": "recovery open"
           },
           {
             "id": "5A left",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: end point and text trends hold, plotted curves do not; the authors' code form is partial too (fixed point off by 0.054 Hz against 0.05)",
+            "state": "partial"
           },
           {
             "id": "5A right",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes (post hoc, criteria unsigned)",
+            "state": "recovery open"
           },
           {
             "id": "5B top",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run",
+            "state": "recovery open"
           },
           {
             "id": "5B bottom left",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: no cycle, all 13 criteria fail; the authors' code form passes them (post hoc, criteria unsigned)",
+            "state": "recovery open"
           },
           {
             "id": "5B bottom right",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: no cycle, all 13 criteria fail; the authors' code form passes them (post hoc, criteria unsigned)",
+            "state": "recovery open"
           },
           {
             "id": "6A",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "37.3 Hz, PV leads SOM by 4.06 ms"
+            "note": "37.3 Hz, PV leads SOM by 4.06 ms",
+            "state": "pass"
           },
           {
             "id": "6B",
             "status": "pass",
-            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "state": "pass"
           },
           {
             "id": "6C left",
             "status": "pass",
-            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "state": "pass"
           },
           {
             "id": "6C right",
             "status": "pass",
-            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md"
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "state": "pass"
           }
-        ]
+        ],
+        "open": {
+          "paper": "PLoS Comput Biol 22(6):e1014378 (2026), PMC13286281, CC-BY",
+          "code": "Zenodo 10.5281/zenodo.20391404, CC-BY 4.0",
+          "evidence": "artifacts/etudes/papers/caminos/SOURCE_P1.md"
+        }
       },
       "lesson": {
         "claim": "A mean-field-tractable network of excitatory, PV and SOM cells makes about 35 Hz gamma with PV leading SOM. The rhythm comes from the cell-type connectivity (absent or weak PV-to-SOM and SOM-to-SOM coupling), not from synaptic or adaptation timescales, and PV and SOM perturbations act differently.",
@@ -1567,6 +1625,17 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 6,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 8,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": "Main-text Figs. 1-6 of the Cell Reports article (mmc2 text). Verdicts are descriptive, with tolerances set after the data (RESULT_FIGURES.md).",
         "items": [
@@ -1574,85 +1643,100 @@
             "id": "1B",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "cellrep baseline oscillates at 33.7 Hz"
+            "note": "cellrep baseline oscillates at 33.7 Hz",
+            "state": "pass"
           },
           {
             "id": "1C",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "SOM lags PV by 6.8 ms (text: 6-7 ms); PPC: PV highest in 3/3 seeds, PV > SOM > E in 1/3"
+            "note": "SOM lags PV by 6.8 ms (text: 6-7 ms); PPC: PV highest in 3/3 seeds, PV > SOM > E in 1/3",
+            "state": "partial"
           },
           {
             "id": "2A top",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "trend and delay pass; f_pk 14-63 Hz, not 7-80"
+            "note": "trend and delay pass; f_pk 14-63 Hz, not 7-80",
+            "state": "partial"
           },
           {
             "id": "2B top",
             "status": "pass",
-            "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "state": "pass"
           },
           {
             "id": "3A",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "amplitude falls at 50 and 90%; frequency +11% and +14%"
+            "note": "amplitude falls at 50 and 90%; frequency +11% and +14%",
+            "state": "partial"
           },
           {
             "id": "3B",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "minor at 40%; 14.5 Hz synchrony at 70%; seizure-like at 90% with a 153 Hz component"
+            "note": "minor at 40%; 14.5 Hz synchrony at 70%; seizure-like at 90% with a 153 Hz component",
+            "state": "pass"
           },
           {
             "id": "3C top",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "gradual reduction passes; not abolished at 100%"
+            "note": "gradual reduction passes; not abolished at 100%",
+            "state": "partial"
           },
           {
             "id": "3C bottom",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "transition between 55 and 65%; seizure-like at 90 and 100%"
+            "note": "transition between 55 and 65%; seizure-like at 90 and 100%",
+            "state": "pass"
           },
           {
             "id": "4A",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "passes to 75%; frequency falls at 100%"
+            "note": "passes to 75%; frequency falls at 100%",
+            "state": "partial"
           },
           {
             "id": "4B",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "frequency trend passes; amplitude metric open"
+            "note": "frequency trend passes; amplitude metric open",
+            "state": "partial"
           },
           {
             "id": "5A",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "gamma reduced 60%, not abolished"
+            "note": "gamma reduced 60%, not abolished",
+            "state": "partial"
           },
           {
             "id": "5B",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "reduction 28%, past the minor tolerance"
+            "note": "reduction 28%, past the minor tolerance",
+            "state": "partial"
           },
           {
             "id": "5C",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
-            "note": "lead reverses; PPC 0.30-0.75 against -0.04 to 0.08 in the control"
+            "note": "lead reverses; PPC 0.30-0.75 against -0.04 to 0.08 in the control",
+            "state": "pass"
           },
           {
             "id": "6A bottom",
             "status": "pass",
-            "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md"
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_FIGURES.md",
+            "state": "pass"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "PV cells set the oscillation frequency and network stability, and SOM cells set the oscillation amplitude. Asymmetric PV-SOM connectivity is essential for stochastic gamma, and a higher SOM density lowers the frequency and raises seizure susceptibility.",
@@ -2814,63 +2898,88 @@
           "fail": 2,
           "not run": 1
         },
+        "states": {
+          "pass": 6,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 2,
+          "fail": 0,
+          "missing": 0,
+          "not run": 1
+        },
         "same_as": null,
         "scope": "Fig. 3 only, from the publisher's full-size image (read 2026-11-03); panels c and d split into their four PCL rows. The Gabor-filter and energy-model columns are the paper's reference models and are not scored. Figs. 1, 2 and 4-6 are not inventoried (the publisher page did not load).",
         "items": [
           {
             "id": "3b",
             "status": "not run",
-            "note": "receptive fields and Gabor fits of the trained network"
+            "note": "receptive fields and Gabor fits of the trained network",
+            "state": "not run"
           },
           {
             "id": "3c orientation",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T1 simple R_ori 3.57 (signed v4/v5)"
+            "note": "T1 simple R_ori 3.57 (signed v4/v5)",
+            "state": "pass"
           },
           {
             "id": "3c frequency",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T2 simple 10/16 points, SSE 1.50 x flat (signed v5)"
+            "note": "T2 simple 10/16 points, SSE 1.50 x flat (signed v5)",
+            "state": "recovery open"
           },
           {
             "id": "3c phase",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T3 simple median X 0.53"
+            "note": "T3 simple median X 0.53",
+            "state": "pass"
           },
           {
             "id": "3c time",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T4 frequency doubling, complex above simple (shared with 3d time)"
+            "note": "T4 frequency doubling, complex above simple (shared with 3d time)",
+            "state": "pass"
           },
           {
             "id": "3d orientation",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T1 complex R_ori 5.30"
+            "note": "T1 complex R_ori 5.30",
+            "state": "pass"
           },
           {
             "id": "3d frequency",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T2 complex 12/15 points, guard 0.52 x flat over 0.5"
+            "note": "T2 complex 12/15 points, guard 0.52 x flat over 0.5",
+            "state": "recovery open"
           },
           {
             "id": "3d phase",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T3 complex median X -0.12"
+            "note": "T3 complex median X -0.12",
+            "state": "pass"
           },
           {
             "id": "3d time",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T4 median L complex -0.19 above simple -1.02, null 99th 0.42"
+            "note": "T4 median L complex -0.19 above simple -1.02, null 99th 0.42",
+            "state": "pass"
           }
-        ]
+        ],
+        "open": {
+          "paper": "Nat Commun 16:8880 (2025), doi:10.1038/s41467-025-64234-z, open access",
+          "code": "github.com/comsee-research/Predictive-Coding-Light; Zenodo 10.5281/zenodo.16836801, CC-BY 4.0",
+          "evidence": "artifacts/etudes/papers/pcl/SOURCE_P1.md"
+        }
       },
       "lesson": {
         "claim": "After unsupervised training with predictive inhibition, the network's cells behave like V1 cells: simple cells are tuned to orientation, spatial frequency and phase; complex cells are tuned to orientation and spatial frequency, nearly phase invariant, and double their frequency relative to simple cells.",
@@ -3002,9 +3111,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": {
         "claim": "Inhibitory spike-timing-dependent plasticity grows stronger inhibition onto neurons whose spikes are more predictable, and that inhibition removes the predictable spikes.",
@@ -3081,14 +3202,16 @@
       "id": "hh-at01",
       "title": "Hodgkin–Huxley reference against a reduced jaxfne neuron (AT-01)",
       "citation": "Hodgkin and Huxley 1952, through Jaxley",
-      "class": "in progress",
+      "class": "core method",
       "question": "How closely does a reduced jaxfne neuron follow a Hodgkin–Huxley cell under the same current step?",
       "page": "models/hh_at01.md",
       "notebook": null,
       "release": "0.5.5",
       "tier": "T-reference",
-      "stage": "P3",
-      "grammar": null,
+      "stage": null,
+      "grammar": [
+        "Emitter"
+      ],
       "lane": {
         "branch": "dev",
         "sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7"
@@ -3113,8 +3236,8 @@
           "extra": [],
           "verdict": "pass",
           "reason": "",
-          "reference": null,
-          "reference_text": "—",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3136,8 +3259,8 @@
           "extra": [],
           "verdict": "fail",
           "reason": "",
-          "reference": null,
-          "reference_text": "—",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3159,8 +3282,8 @@
           "extra": [],
           "verdict": "fail",
           "reason": "",
-          "reference": null,
-          "reference_text": "—",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3182,8 +3305,8 @@
           "extra": [],
           "verdict": "fail",
           "reason": "",
-          "reference": null,
-          "reference_text": "—",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+          "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
           "evidence": {
             "path": "artifacts/atlas/results/at01_055.json",
@@ -3199,10 +3322,10 @@
         "One run; each arm fires one spike in 50 ms."
       ],
       "verdict_summary": {
-        "kind": "paper",
+        "kind": "core_method",
         "paper": null,
         "library": null,
-        "methods": null,
+        "methods": "fail",
         "failed_criteria": [
           {
             "id": "v_peak",
@@ -3218,8 +3341,8 @@
             "extra": [],
             "verdict": "fail",
             "reason": "",
-            "reference": null,
-            "reference_text": "—",
+            "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+            "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
             "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
             "evidence": {
               "path": "artifacts/atlas/results/at01_055.json",
@@ -3241,8 +3364,8 @@
             "extra": [],
             "verdict": "fail",
             "reason": "",
-            "reference": null,
-            "reference_text": "—",
+            "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+            "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
             "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
             "evidence": {
               "path": "artifacts/atlas/results/at01_055.json",
@@ -3264,8 +3387,8 @@
             "extra": [],
             "verdict": "fail",
             "reason": "",
-            "reference": null,
-            "reference_text": "—",
+            "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step",
+            "reference_text": "Hodgkin-Huxley cell run through Jaxley under the same current step",
             "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
             "evidence": {
               "path": "artifacts/atlas/results/at01_055.json",
@@ -3286,9 +3409,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -3337,9 +3472,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -3866,14 +4013,25 @@
         "pending_criteria": []
       },
       "replica": {
-        "score": 58,
+        "score": 62,
         "panels": 13,
         "excluded": 1,
         "counts": {
           "pass": 6,
-          "partial": 3,
+          "partial": 4,
           "fail": 0,
-          "not run": 4
+          "not run": 3
+        },
+        "states": {
+          "pass": 6,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 4,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 3
         },
         "same_as": null,
         "scope": "Figs. 1-3 of the article (izhikevich.org spikes.pdf, read 2026-10-31); one panel per labelled trace. Post hoc passes (v8.2) count as partial.",
@@ -3881,75 +4039,93 @@
           {
             "id": "1 RS",
             "status": "not run",
-            "note": "model against rat motor cortex recordings not compared"
+            "note": "model trace not scored; recording not compared (data not published)",
+            "state": "not run"
           },
           {
             "id": "1 IB",
-            "status": "not run"
+            "status": "not run",
+            "note": "model trace not scored; recording not compared (data not published)",
+            "state": "not run"
           },
           {
             "id": "1 FS",
-            "status": "not run"
+            "status": "not run",
+            "note": "model trace not scored; recording not compared (data not published)",
+            "state": "not run"
           },
           {
             "id": "2 RS",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "C1"
+            "note": "C1",
+            "state": "pass"
           },
           {
             "id": "2 IB",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "C2"
+            "note": "C2",
+            "state": "pass"
           },
           {
             "id": "2 CH",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "C3"
+            "note": "C3",
+            "state": "pass"
           },
           {
             "id": "2 FS",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v8_score.json",
-            "note": "C4 fails under v7; passes under the post hoc v8.2 rule"
+            "note": "C4 fails under v7; passes under the post hoc v8.2 rule",
+            "state": "partial"
           },
           {
             "id": "2 LTS",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "C5"
+            "note": "C5",
+            "state": "pass"
           },
           {
             "id": "2 TC tonic",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "C6"
+            "note": "C6",
+            "state": "pass"
           },
           {
             "id": "2 TC rebound",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "C7"
+            "note": "C7",
+            "state": "pass"
           },
           {
             "id": "2 RZ",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v8_score.json",
-            "note": "C8 fails under v7; passes under the post hoc v8.2 rule"
+            "note": "C8 fails under v7; passes under the post hoc v8.2 rule",
+            "state": "partial"
           },
           {
             "id": "3 raster",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/izhikevich2003/scores/p3_v7_score.json",
-            "note": "N1, N3, N4 pass; N2 (ISI CV) fails"
+            "note": "N1, N3, N4 pass; N2 (ISI CV) fails",
+            "state": "partial"
           },
           {
             "id": "3 v1(t)",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/panel_3v1/RESULT_3v1.md",
+            "note": "spike count of cell 1 only (5 of 5 seeds, 7 to 10 spikes against 10 in the figure); voltage shape not scorable; criteria unsigned",
+            "state": "partial"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "One two-variable model with four parameters reproduces the spiking and bursting patterns of known cortical neurons, combining the plausibility of Hodgkin-Huxley-type models with the cost of integrate-and-fire, so that tens of thousands of neurons can run in real time.",
@@ -4585,88 +4761,118 @@
           "fail": 3,
           "not run": 15
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 3,
+          "missing": 0,
+          "not run": 15
+        },
         "same_as": null,
         "scope": "Main-text Figs. 1-6, panel letters from the PLOS legends (read 2026-11-03).",
         "items": [
           {
             "id": "2A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6E",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
-            "note": "signed P3 fit, seeds 9-13: post-fit kappa 0.595-0.597 against G2 < 0.1"
+            "note": "signed P3 fit, seeds 9-13: post-fit kappa 0.595-0.597 against G2 < 0.1",
+            "state": "fail"
           },
           {
             "id": "6F",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
-            "note": "post-fit rate 69.4-69.5 Hz against G3 5-50 Hz"
+            "note": "post-fit rate 69.4-69.5 Hz against G3 5-50 Hz",
+            "state": "fail"
           },
           {
             "id": "6G",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
-            "note": "post-fit PSTH of the panel-F network; G2 and G3 fail on 5 of 5 seeds"
+            "note": "post-fit PSTH of the panel-F network; G2 and G3 fail on 5 of 5 seeds",
+            "state": "fail"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "GSDR, a genetic stochastic delta rule, trains spiking circuit models toward oscillatory targets without hand tuning: it escapes local minima where gradient descent and SGD stick (Fig. 2), meets conditional spectral objectives (Figs. 3, 4), and fits a 50-neuron circuit to macaque spectra whose network desynchronizes during the stimulus (Fig. 6).",
@@ -5442,116 +5648,173 @@
         "pending_criteria": []
       },
       "replica": {
-        "score": 4,
+        "score": 15,
         "panels": 23,
         "excluded": 1,
         "counts": {
           "pass": 1,
-          "partial": 0,
-          "fail": 1,
-          "not run": 21
+          "partial": 5,
+          "fail": 5,
+          "not run": 12
+        },
+        "states": {
+          "pass": 1,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 5,
+          "recovery open": 5,
+          "fail": 0,
+          "missing": 0,
+          "not run": 12
         },
         "same_as": null,
         "scope": "Figure claims recorded in SOURCE_P1.md (sections 2 and 5); panel letters of Figs. 2-5, 8, 9, 11 and 13 are not recorded, so each counts once.",
         "items": [
           {
             "id": "1A",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "text reading: 7 spikes against 4, first-spike latency 9.7 against 30.4 ms; the figure reading (EL -70 mV) passes",
+            "state": "partial"
           },
           {
             "id": "1B",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "text reading: 25 spikes against 9; the figure reading gives 12 against 9 and is partial too",
+            "state": "partial"
           },
           {
             "id": "1C",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "text reading: 32 spikes against 16; the figure reading (EL -70 mV) passes",
+            "state": "partial"
           },
           {
             "id": "1D",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by us, not printed); first run",
+            "state": "recovery open"
           },
           {
             "id": "1E",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "25 of 25 spikes; rebound 7 against 3 and minimum V -20.3 against -16.2 mV",
+            "state": "partial"
           },
           {
             "id": "1F",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "4 against 5 spikes; rebound 3 against 3, minimum V -18.3 against -21.9 mV",
+            "state": "partial"
           },
           {
             "id": "2",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "0 of 5 seeds alive at the printed 30 nS; RE 0 Hz against about 10-12 Hz; first run",
+            "state": "recovery open"
           },
           {
             "id": "3",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "0 of 5 seeds alive under the caption wiring; first run (with `counts` wiring and 30 nS kicks it is partial)",
+            "state": "recovery open"
           },
           {
             "id": "4",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with `counts` wiring and 30 nS kicks it is partial)",
+            "state": "recovery open"
           },
           {
             "id": "5",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6A",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3 control C1: the strong-adaptation network dies by 10 s on seeds 9 and 10"
+            "note": "signed P3 v3 control C1: the strong-adaptation network dies by 10 s on seeds 9 and 10",
+            "state": "pass"
           },
           {
             "id": "6B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05)"
+            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05)",
+            "state": "recovery open"
           },
           {
             "id": "7A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7B",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig7b/RESULT_FIG7B.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig7b/RESULT_FIG7B.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "8",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "9",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "11",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "12B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "13",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           }
-        ]
+        ],
+        "open": {
+          "paper": "arXiv:0809.0654 (free full text)",
+          "code": "ModelDB 126466",
+          "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md"
+        }
       },
       "lesson": {
         "claim": "Networks of adaptive exponential neurons can hold asynchronous irregular activity without any input, and intrinsic cell properties control it. Strong spike-frequency adaptation makes the state transient, weak adaptation lets it sustain, and rebound-bursting cells make it possible in much smaller networks.",
@@ -5994,9 +6257,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": {
         "claim": "A sparse random network of identical leaky integrate-and-fire cells has distinct collective states: synchronous regular, asynchronous with stationary global activity and irregular cells, and fast or slow synchronous irregular, where the population oscillates while single cells fire irregularly and more slowly than the rhythm. The balance of inhibition to excitation and the external drive select the state.",
@@ -6425,135 +6700,177 @@
           "fail": 1,
           "not run": 28
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 1,
+          "recovery open": 0,
+          "fail": 1,
+          "missing": 0,
+          "not run": 28
+        },
         "same_as": null,
         "scope": "Main-text Figs. 1-12 (publisher page, read 2026-10-31). Panel lists of Figs. 7-10 come from a summary of the page, not the legends, and Fig. 7's letters are unverified.",
         "items": [
           {
             "id": "2A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6B",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
-            "note": "signed P3 v2, seeds 4-8: R-L4E and R-L6E in band, R-L23E (e 0.75) and R-L5E (e 0.30) out; I above E fails at L5"
+            "note": "signed P3 v2, seeds 4-8: R-L4E and R-L6E in band, R-L23E (e 0.75) and R-L5E (e 0.30) out; I above E fails at L5",
+            "state": "partial"
           },
           {
             "id": "6C",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
-            "note": "CV above 0.8 holds in six populations; L6E and L6PV 0.797"
+            "note": "CV above 0.8 holds in six populations; L6E and L6PV 0.797",
+            "state": "fail"
           },
           {
             "id": "6D",
             "status": "not run",
-            "note": "synchrony reported, never scored (P3 v2 secondary). The signed run used a per-neuron Fano factor, which does not measure synchrony (2026-12-24). An unsigned rescore with the summed count of 100 cells puts L5E highest and L6 lowest"
+            "note": "synchrony reported, never scored (P3 v2 secondary). The signed run used a per-neuron Fano factor, which does not measure synchrony (2026-12-24). An unsigned rescore with the summed count of 100 cells puts L5E highest and L6 lowest",
+            "state": "not run"
           },
           {
             "id": "7A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "8A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "8B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "8C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "9A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "9B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "9C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "10F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "When the cell-type specific connectivity of a cortical column is compiled into one map and simulated at full scale, simple identical neurons produce asynchronous irregular activity with layer- and type-specific rates like those in awake animals, including very low rates in layer 2/3 excitatory cells. The same circuit also shapes the flow of a brief thalamic input.",
@@ -6860,9 +7177,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": {
         "claim": "A lumped cortical-column model with anatomically acceptable parameters produces a wide variety of EEG-like rhythms. Coupling two columns with delays gives alpha and beta activity and more realistic visual evoked potentials.",
@@ -7113,90 +7442,122 @@
           "fail": 0,
           "not run": 20
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 20
+        },
         "same_as": null,
         "scope": "Main-text Figs. 1-4 of the accepted manuscript (Imperial Spiral, Science_334_6062_2011.pdf), read 2026-10-31.",
         "items": [
           {
             "id": "1D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "1E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "1F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "1G",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2G",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2H",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "A simple Hebbian plasticity rule on inhibitory synapses, with a target rate, lets networks balance excitation and inhibition by themselves. It gives sparse responses and detailed co-tuning in single cells, drives a recurrent network from high-rate synchronous firing into a low-rate asynchronous irregular state, and lets stored excitatory memories sit silent until recalled.",
@@ -7387,120 +7748,158 @@
           "fail": 0,
           "not run": 26
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 26
+        },
         "same_as": null,
         "scope": "Main-text Figs. 1-7 (PMC5262462, read 2026-10-31). 2A and 3A pair a scheme with simulated traces and count as results.",
         "items": [
           {
             "id": "2A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "3B",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig3/RESULT_FIG3.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig3/RESULT_FIG3.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "3C",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig3/RESULT_FIG3.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig3/RESULT_FIG3.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "4B",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "4C",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "4E",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "4F",
             "status": "not run",
-            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here"
+            "note": "simulated under unsigned criteria (fig4/RESULT_FIG4.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "5B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6D",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6G",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6H",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7E",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7G",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7H",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7I",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "In a laminar cortical network, superficial layers produce gamma and deep layers produce alpha and low beta rhythms, so feedforward influence travels in gamma and feedback in alpha. Across 30 areas wired by anatomy this gives a functional hierarchy that follows the anatomical one and can change with input.",
@@ -7713,38 +8112,57 @@
           "fail": 0,
           "not run": 7
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 7
+        },
         "same_as": null,
         "scope": "Main-text Figs. 4–7 (PLoS Comput Biol 2015, doi:10.1371/journal.pcbi.1004584). P6 public-API + scoped P3 v2 surrogate-cable PASS (seeds 20–24) under S-GT1a/S-GT1b/M-GT1; Dryad physical reference BLOCKED.",
         "items": [
           {
             "id": "4F",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4G",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5A",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5B",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "5C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "6C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "7C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": null
     },
@@ -7853,53 +8271,74 @@
           "fail": 0,
           "not run": 9
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 9
+        },
         "same_as": null,
         "scope": "Main-text Figs. 2, 4, 5, 6 and 7 (PLoS Comput Biol 2025, doi:10.1371/journal.pcbi.1013469). Stage-0 motif search + P6 + scoped P3 v2 Track 1+2 PASS (seeds 20–24); Stage-0 173/512 and full MNIST Stage-1 DEFERRED.",
         "items": [
           {
             "id": "2",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           },
           {
             "id": "4C",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "4D",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "5C",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "6 control",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "6 PV off",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "6 SST off",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "6 VIP off",
             "status": "not run",
-            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here",
+            "state": "not run"
           },
           {
             "id": "7C",
-            "status": "not run"
+            "status": "not run",
+            "state": "not run"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "A two-area hierarchy of E-PV-SST-VIP microcircuits with Hebbian learning performs predictive coding: it reconstructs its input by reducing prediction error. The network shows damped oscillations of about 6 Hz, an oddball deviant raises prediction error, and silencing PV, SST or VIP each disrupts inference in a different way.",
@@ -8259,9 +8698,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -8474,9 +8925,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -8669,9 +9132,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -8770,9 +9245,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -8964,9 +9451,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -9274,9 +9773,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -9398,9 +9909,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -9543,9 +10066,21 @@
           "fail": 0,
           "not run": 0
         },
+        "states": {
+          "pass": 0,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 0,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": null,
-        "items": []
+        "items": [],
+        "open": null
       },
       "lesson": null
     },
@@ -9975,6 +10510,17 @@
           "fail": 1,
           "not run": 0
         },
+        "states": {
+          "pass": 4,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 3,
+          "recovery open": 0,
+          "fail": 1,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": "Main-text Figs. 2-9 of Wacongne, Changeux & Dehaene (2012) across RESULT_P3.md (v0.5.15) and RESULT_P6.md (v0.5.16).",
         "items": [
@@ -9982,51 +10528,60 @@
             "id": "Fig2",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
-            "note": "10%/20%/30% oddball scaling & NMDA block pass"
+            "note": "10%/20%/30% oddball scaling & NMDA block pass",
+            "state": "pass"
           },
           {
             "id": "Fig3",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
-            "note": "Delay-line Weber jitter & rest silence pass"
+            "note": "Delay-line Weber jitter & rest silence pass",
+            "state": "pass"
           },
           {
             "id": "Fig4",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
-            "note": "200 ms weight peak passes; 400 ms secondary peak absent"
+            "note": "200 ms weight peak passes; 400 ms secondary peak absent",
+            "state": "partial"
           },
           {
             "id": "Fig5",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
-            "note": "3-seed mean +0.61 Hz after 620564a9 alt_idx fix; strict per-seed fails"
+            "note": "3-seed mean +0.61 Hz after 620564a9 alt_idx fix; strict per-seed fails",
+            "state": "partial"
           },
           {
             "id": "Fig6",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
-            "note": "Local-global AAAAA vs AAAAB contrast passes"
+            "note": "Local-global AAAAA vs AAAAB contrast passes",
+            "state": "pass"
           },
           {
             "id": "Fig7",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
-            "note": "n=8 v0.5.15 passes; 4-trial strict per-seed v0.5.16 fails on 1 seed"
+            "note": "n=8 v0.5.15 passes; 4-trial strict per-seed v0.5.16 fails on 1 seed",
+            "state": "partial"
           },
           {
             "id": "Fig8",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P3.md",
-            "note": "Duration-dependent omission passes"
+            "note": "Duration-dependent omission passes",
+            "state": "pass"
           },
           {
             "id": "Fig9",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/wacongne2012/RESULT_P6.md",
-            "note": "AA < AB direction reversal preserved"
+            "note": "AA < AB direction reversal preserved",
+            "state": "fail"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": {
         "claim": "A layered spiking predictive-coding column with a memory of recent input and NMDA-dependent plasticity learns to predict the next tone. It then reproduces the main mismatch negativity properties: responses to rare deviants, to unexpected repeats and to omissions, with NMDA dependence. The mismatch negativity therefore reflects active prediction, not passive habituation.",
@@ -10485,6 +11040,17 @@
           "fail": 1,
           "not run": 0
         },
+        "states": {
+          "pass": 2,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 4,
+          "recovery open": 0,
+          "fail": 1,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": "Figs. 2-8 of Soplata et al. (2017) across RESULT_P3.md (v0.5.15) and RESULT_P6.md (v0.5.16).",
         "items": [
@@ -10492,45 +11058,53 @@
             "id": "Fig2",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
-            "note": "spm=3 alpha & slowing hold; strict spm=1/2 power bounds fail on 3000 ms fresh seeds"
+            "note": "spm=3 alpha & slowing hold; strict spm=1/2 power bounds fail on 3000 ms fresh seeds",
+            "state": "partial"
           },
           {
             "id": "Fig3",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
-            "note": "50+50 v0.5.15 passes 0->14 pts; compact 20+20 grid has 1 spm=1 pt"
+            "note": "50+50 v0.5.15 passes 0->14 pts; compact 20+20 grid has 1 spm=1 pt",
+            "state": "partial"
           },
           {
             "id": "Fig4",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
-            "note": "50+50 v0.5.15 reaches max gH=0.0266; compact 20+20 reaches 0.010"
+            "note": "50+50 v0.5.15 reaches max gH=0.0266; compact 20+20 reaches 0.010",
+            "state": "partial"
           },
           {
             "id": "Fig5",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
-            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)"
+            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)",
+            "state": "fail"
           },
           {
             "id": "Fig6",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
-            "note": "Monotonic high-dose alpha slowing passes"
+            "note": "Monotonic high-dose alpha slowing passes",
+            "state": "pass"
           },
           {
             "id": "Fig7",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
-            "note": "127.7 deg phase shift & spm=3 2.64x peak-max hold; spm=2 ratio 0.84"
+            "note": "127.7 deg phase shift & spm=3 2.64x peak-max hold; spm=2 ratio 0.84",
+            "state": "partial"
           },
           {
             "id": "Fig8",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
-            "note": "Triple-switch PAC state transition passes"
+            "note": "Triple-switch PAC state transition passes",
+            "state": "pass"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": null
     },
@@ -10820,6 +11394,17 @@
           "fail": 1,
           "not run": 0
         },
+        "states": {
+          "pass": 3,
+          "conditional pass": 0,
+          "recovery pass (minimal)": 0,
+          "recovery pass (considerable)": 0,
+          "partial": 0,
+          "recovery open": 0,
+          "fail": 1,
+          "missing": 0,
+          "not run": 0
+        },
         "same_as": null,
         "scope": "PK, steady-state branch, sEEG PSD, and PE/SFS across Liang et al. (2015) Table 2-3 & Figs. 5-10.",
         "items": [
@@ -10827,49 +11412,54 @@
             "id": "Fig5A",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
-            "note": "Upper steady-state branch h_e^0(-50.28 -> -57.06 mV) smooth"
+            "note": "Upper steady-state branch h_e^0(-50.28 -> -57.06 mV) smooth",
+            "state": "pass"
           },
           {
             "id": "Fig6",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
-            "note": "Cortical-only NMM PSD lacks frontal alpha peak (ratio 0.112)"
+            "note": "Cortical-only NMM PSD lacks frontal alpha peak (ratio 0.112)",
+            "state": "pass"
           },
           {
             "id": "Fig9-10",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
-            "note": "9-volunteer C_eff [3.92, 5.46] & lambda=1.49 collapse"
+            "note": "9-volunteer C_eff [3.92, 5.46] & lambda=1.49 collapse",
+            "state": "pass"
           },
           {
             "id": "PE-SFS",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/liang2015_pknmm/RESULT_P6.md",
-            "note": "Literal adiabatic elimination keeps PE flat ~0.936 vs 0.80"
+            "note": "Literal adiabatic elimination keeps PE flat ~0.936 vs 0.80",
+            "state": "fail"
           }
-        ]
+        ],
+        "open": null
       },
       "lesson": null
     }
   ],
   "overview": {
-    "papers": 19,
+    "papers": 18,
     "by_paper": {
       "mixed": 4,
-      "in progress": 7,
+      "in progress": 6,
       "pending": 6,
       "reproduced (conditional)": 2
     },
     "criteria": {
-      "pass": 51,
-      "fail": 46,
+      "pass": 50,
+      "fail": 43,
       "pending": 0
     },
     "core_methods": {
-      "rows": 8,
+      "rows": 9,
       "criteria": {
-        "pass": 48,
-        "fail": 0,
+        "pass": 49,
+        "fail": 3,
         "pending": 0
       }
     }

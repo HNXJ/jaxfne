@@ -243,31 +243,45 @@
           },
           {
             "id": "4B middle",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: the pulse does not separate the ratios; the authors' code form passes (post hoc, criteria unsigned)"
           },
           {
             "id": "4B bottom",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes (post hoc, criteria unsigned)"
           },
           {
             "id": "5A left",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: end point and text trends hold, plotted curves do not; the authors' code form is partial too (fixed point off by 0.054 Hz against 0.05)"
           },
           {
             "id": "5A right",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes (post hoc, criteria unsigned)"
           },
           {
             "id": "5B top",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run"
           },
           {
             "id": "5B bottom left",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: no cycle, all 13 criteria fail; the authors' code form passes them (post hoc, criteria unsigned)"
           },
           {
             "id": "5B bottom right",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
+            "note": "printed formula: no cycle, all 13 criteria fail; the authors' code form passes them (post hoc, criteria unsigned)"
           },
           {
             "id": "6A",
@@ -304,7 +318,12 @@
             "id": "4B top",
             "reason": "stimulation protocol"
           }
-        ]
+        ],
+        "open": {
+          "paper": "PLoS Comput Biol 22(6):e1014378 (2026), PMC13286281, CC-BY",
+          "code": "Zenodo 10.5281/zenodo.20391404, CC-BY 4.0",
+          "evidence": "artifacts/etudes/papers/caminos/SOURCE_P1.md"
+        }
       },
       "class": "mixed",
       "question": "Does the E\u2013PV\u2013SOM AdEx network give about 35 Hz gamma, SOM after PV, PV > SOM > E and an onset above a critical p?",
@@ -1178,7 +1197,12 @@
             "id": "3a",
             "reason": "stimulus examples (natural images, gratings)"
           }
-        ]
+        ],
+        "open": {
+          "paper": "Nat Commun 16:8880 (2025), doi:10.1038/s41467-025-64234-z, open access",
+          "code": "github.com/comsee-research/Predictive-Coding-Light; Zenodo 10.5281/zenodo.16836801, CC-BY 4.0",
+          "evidence": "artifacts/etudes/papers/pcl/SOURCE_P1.md"
+        }
       },
       "class": "pending",
       "question": "Do the trained network's simple and complex cells show the paper's orientation, spatial-frequency and phase tuning?",
@@ -1891,12 +1915,14 @@
       "id": "hh-at01",
       "title": "Hodgkin\u2013Huxley reference against a reduced jaxfne neuron (AT-01)",
       "citation": "Hodgkin and Huxley 1952, through Jaxley",
-      "class": "in progress",
+      "class": "core method",
       "question": "How closely does a reduced jaxfne neuron follow a Hodgkin\u2013Huxley cell under the same current step?",
+      "grammar": [
+        "Emitter"
+      ],
       "page": "models/hh_at01.md",
       "release": "0.5.5",
       "tier": "T-reference",
-      "stage": "P3",
       "lane": {
         "branch": "dev",
         "sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7"
@@ -1922,7 +1948,8 @@
             "file": "main",
             "key": "verdicts.rate.pass"
           },
-          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py"
+          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
         },
         {
           "id": "v_peak",
@@ -1939,7 +1966,8 @@
             "file": "main",
             "key": "verdicts.v_peak.pass"
           },
-          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py"
+          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
         },
         {
           "id": "v_rest",
@@ -1956,7 +1984,8 @@
             "file": "main",
             "key": "verdicts.v_rest.pass"
           },
-          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py"
+          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
         },
         {
           "id": "spike_time",
@@ -1973,7 +2002,8 @@
             "file": "main",
             "key": "verdicts.spike_time.pass"
           },
-          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py"
+          "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
+          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
         }
       ],
       "sensitivity": [],
@@ -2101,15 +2131,17 @@
           {
             "id": "1 RS",
             "status": "not run",
-            "note": "model against rat motor cortex recordings not compared"
+            "note": "model trace not scored; recording not compared (data not published)"
           },
           {
             "id": "1 IB",
-            "status": "not run"
+            "status": "not run",
+            "note": "model trace not scored; recording not compared (data not published)"
           },
           {
             "id": "1 FS",
-            "status": "not run"
+            "status": "not run",
+            "note": "model trace not scored; recording not compared (data not published)"
           },
           {
             "id": "2 RS",
@@ -2167,7 +2199,9 @@
           },
           {
             "id": "3 v1(t)",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/panel_3v1/RESULT_3v1.md",
+            "note": "spike count of cell 1 only (5 of 5 seeds, 7 to 10 spikes against 10 in the figure); voltage shape not scorable; criteria unsigned"
           }
         ],
         "excluded": [
@@ -3094,39 +3128,57 @@
         "panels": [
           {
             "id": "1A",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "text reading: 7 spikes against 4, first-spike latency 9.7 against 30.4 ms; the figure reading (EL -70 mV) passes"
           },
           {
             "id": "1B",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "text reading: 25 spikes against 9; the figure reading gives 12 against 9 and is partial too"
           },
           {
             "id": "1C",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "text reading: 32 spikes against 16; the figure reading (EL -70 mV) passes"
           },
           {
             "id": "1D",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by us, not printed); first run"
           },
           {
             "id": "1E",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "25 of 25 spikes; rebound 7 against 3 and minimum V -20.3 against -16.2 mV"
           },
           {
             "id": "1F",
-            "status": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "4 against 5 spikes; rebound 3 against 3, minimum V -18.3 against -21.9 mV"
           },
           {
             "id": "2",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "0 of 5 seeds alive at the printed 30 nS; RE 0 Hz against about 10-12 Hz; first run"
           },
           {
             "id": "3",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "0 of 5 seeds alive under the caption wiring; first run (with `counts` wiring and 30 nS kicks it is partial)"
           },
           {
             "id": "4",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with `counts` wiring and 30 nS kicks it is partial)"
           },
           {
             "id": "5",
@@ -3195,7 +3247,12 @@
             "id": "12A",
             "reason": "in vivo recording, no model output"
           }
-        ]
+        ],
+        "open": {
+          "paper": "arXiv:0809.0654 (free full text)",
+          "code": "ModelDB 126466",
+          "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md"
+        }
       },
       "class": "pending",
       "question": "Does the jaxfne AdEx core, at the paper's parameters, sustain the asynchronous irregular state of Fig. 6B with its rates, CV_ISI and pairwise correlation?",
