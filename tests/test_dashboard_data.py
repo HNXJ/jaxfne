@@ -1466,6 +1466,8 @@ def test_same_as_reads_the_states_and_open_block_of_its_source(tmp_path):
      "use a relative path without '..'"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="scores/../scores/main.json")},
      "use a relative path without '..'"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="scores/main.json/")},
+     "is not a file inside the repository"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence=".")}, "is not a file inside the repository"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="/etc/passwd")},
      "is not a file inside the repository"),
@@ -1533,7 +1535,9 @@ def test_the_ruled_verdicts_are_in_the_sources():
     states = {p["id"]: {i["id"]: i["state"] for i in p["replica"]["items"]} for p in doc["papers"]}
     d = states["destexhe2009"]
     assert [d[k] for k in ("1A", "1B", "1C", "1E", "1F")] == ["partial"] * 5, d
-    assert [d[k] for k in ("1D", "2", "3", "4")] == ["recovery open"] * 4, d
+    assert d["1D"] == d["6B"] == "recovery open", d
+    assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
+    assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
     c = states["caminos"]
     assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",

@@ -3261,8 +3261,13 @@
         ],
         "open": {
           "paper": "arXiv:0809.0654 (free full text)",
-          "code": "ModelDB 126466 (the network model; its demos cover Figs. 7 and 13 only)",
-          "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md"
+          "code": "ModelDB 126466 (cortical networks only, demos for Figs. 7 and 13; no thalamic cells)",
+          "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md",
+          "no_public_code": [
+            "2",
+            "3",
+            "4"
+          ]
         }
       },
       "class": "pending",
@@ -7399,7 +7404,12 @@
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P3.md",
             "note": "Triple-switch PAC state transition passes"
           }
-        ]
+        ],
+        "open": {
+          "paper": "PLoS Comput Biol 13(12):e1005879 (2017), open access",
+          "code": "github.com/asoplata/propofol-coupling-2017-mechanisms and propofol-coupling-2017-full (no licence file detected)",
+          "evidence": "artifacts/etudes/papers/soplata2017/SOURCE_P1.md"
+        }
       },
       "open": [
         "Fig. 5 baseline (Iapp=0.1, spm=1) grows instead of waning in both L0_literal and fresh-seed runs.",

@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T21:30:02Z",
-    "dev_sha": "b172aab71cbe57ea2a048d681ae78c3ea3e97f26",
-    "data_revision": "08ef8325d1926b08ce8a74fd6036a2e9aa65a5533275dbb09007cad469db14d5"
+    "utc": "2026-12-25T23:28:15Z",
+    "dev_sha": "512db5a7d5d006d799e87d226686ecdff9865300",
+    "data_revision": "ef97eed3c07070a19483b99a93d7686b9314331cf63f0463ac901aab18ae84e5"
   },
   "papers": [
     {
@@ -5673,8 +5673,8 @@
           "recovery pass (minimal)": 0,
           "recovery pass (considerable)": 0,
           "partial": 5,
-          "recovery open": 5,
-          "fail": 0,
+          "recovery open": 2,
+          "fail": 3,
           "missing": 0,
           "not run": 12
         },
@@ -5728,21 +5728,21 @@
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
             "note": "0 of 5 seeds alive at the printed 30 nS; RE 0 Hz against about 10-12 Hz; first run; criteria unsigned",
-            "state": "recovery open"
+            "state": "fail"
           },
           {
             "id": "3",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
             "note": "0 of 5 seeds alive under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned",
-            "state": "recovery open"
+            "state": "fail"
           },
           {
             "id": "4",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
             "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned",
-            "state": "recovery open"
+            "state": "fail"
           },
           {
             "id": "5",
@@ -5822,8 +5822,13 @@
         ],
         "open": {
           "paper": "arXiv:0809.0654 (free full text)",
-          "code": "ModelDB 126466 (the network model; its demos cover Figs. 7 and 13 only)",
-          "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md"
+          "code": "ModelDB 126466 (cortical networks only, demos for Figs. 7 and 13; no thalamic cells)",
+          "evidence": "artifacts/etudes/papers/destexhe2009/SOURCE_P1.md",
+          "no_public_code": [
+            "2",
+            "3",
+            "4"
+          ]
         }
       },
       "lesson": {
@@ -11060,8 +11065,8 @@
           "recovery pass (minimal)": 0,
           "recovery pass (considerable)": 0,
           "partial": 4,
-          "recovery open": 0,
-          "fail": 1,
+          "recovery open": 1,
+          "fail": 0,
           "missing": 0,
           "not run": 0
         },
@@ -11094,7 +11099,7 @@
             "status": "fail",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
             "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)",
-            "state": "fail"
+            "state": "recovery open"
           },
           {
             "id": "Fig6",
@@ -11118,7 +11123,11 @@
             "state": "pass"
           }
         ],
-        "open": null
+        "open": {
+          "paper": "PLoS Comput Biol 13(12):e1005879 (2017), open access",
+          "code": "github.com/asoplata/propofol-coupling-2017-mechanisms and propofol-coupling-2017-full (no licence file detected)",
+          "evidence": "artifacts/etudes/papers/soplata2017/SOURCE_P1.md"
+        }
       },
       "lesson": null
     },

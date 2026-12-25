@@ -20,10 +20,10 @@ HN's words:
 | fail | left for panels that are not open: the article is not free, or we found no public code of the panel's model |
 
 A panel counts as open when the article is free to read and the code of the model behind that panel is public; a
-public script that draws the panel is not needed (HN, 2026-12-25, two answers). Effect: GSDR 2026 6E-6G and Potjans
-2014 6C read "recovery open"; CAMINOS 2B, 2C, 3B and 3F read "fail" until code of the spiking network is found. The
-public code of Destexhe 2009 has demos for Figs. 7 and 13 only, and the CAMINOS notebook runs Fig. 1D only; the other
-panels of those models still count as open.
+public script that draws the panel is not needed (HN, 2026-12-25, three answers). Effect: GSDR 2026 6E-6G, Potjans
+2014 6C and Soplata 2017 Fig. 5 read "recovery open". CAMINOS 2B, 2C, 3B, 3F (spiking network) and Destexhe 2009 2, 3,
+4 (thalamic networks) read "fail" until code of those models is found. The CAMINOS notebook runs Fig. 1D only, but it
+holds the mean-field model of 4B, 5A and 5B, so those stay open; Destexhe 1D and 6B use cell types of the public code.
 
 The first strict result stays readable beside the state. A panel becomes a recovery pass only after the recovery works.
 
@@ -35,7 +35,7 @@ The first strict result stays readable beside the state. A panel becomes a recov
 | Mazzoni 2015, P3 v2 | signed after the runs as a check of our method, not as a replication |
 | Lee 2025, P3 v2 | signed after the runs for the toy version only, with about 45 % of the input unexplained as a condition |
 | CAMINOS 4B, 5A, 5B | the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Conditions to name: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run. Panel 1D gets a similar note |
-| Destexhe 2009, Figs. 1-4 | primary (text) readings: 1A, 1B, 1C, 1E, 1F partial; first run of 1D, 2, 3, 4 failed. The ISI-ratio limit of 1D stays 1.2 (value 1.19; the spike count is also off, 29 against 10, and D1, D2, D3 and H1 fail). The paper is open (arXiv:0809.0654, code on ModelDB 126466), so by the scale above the failed panels read "recovery open". Not asked yet: the wiring reading and the unstated kick weight of Figs. 3 and 4 (with `counts` wiring and 30 nS both are partial) |
+| Destexhe 2009, Figs. 1-4 | primary (text) readings: 1A, 1B, 1C, 1E, 1F partial; first run of 1D, 2, 3, 4 failed. The ISI-ratio limit of 1D stays 1.2 (value 1.19; the spike count is also off, 29 against 10, and D1, D2, D3 and H1 fail). The paper is open (arXiv:0809.0654, code on ModelDB 126466), so by the scale above 1D reads "recovery open"; 2, 3 and 4 read "fail", because that code has no thalamic cells. Not asked yet: the wiring reading and the unstated kick weight of Figs. 3 and 4 (with `counts` wiring and 30 nS both are partial) |
 | GSDR 2026, Fig. 2 | HN: "score with best guess, rescale or adjust to recover ; conditional pass with recovery" |
 | Izhikevich 2003, 3 v1(t) | partial, confirmed after the evidence was put to HN again correctly. The evidence: spike count of cell 1 only, 5 of 5 seeds, 7 to 10 spikes against 10 in the figure; voltage shape not scorable |
 | Izhikevich 2003, Fig. 1 | option A: the three panels stay, the model trace alone is scored, criteria before the run |
