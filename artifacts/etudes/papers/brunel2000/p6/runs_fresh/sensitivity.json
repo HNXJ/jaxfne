@@ -1,0 +1,1357 @@
+{
+  "git_sha": "ddd19f1023672fcf7e80ef4154f2e070d2c30bab",
+  "criteria_file": "CRITERIA_P6_FRESH.md",
+  "owner_signed": false,
+  "variants": {
+    "burn250": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 59.43763555555556,
+          "rel_err": 0.020796778326926585,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 183.5,
+          "rel_err": 0.019444444444444445,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 37.83611555555556,
+          "rel_err": 0.0036104921898025342,
+          "band": 0.01,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.457706666666667,
+          "rel_err": 0.007689696969696963,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 20.75,
+          "rel_err": 0.056818181818181816,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": false
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": true
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": {
+        "A": [
+          {
+            "seed": 101,
+            "rate_hz": 333.3280355555556,
+            "global_freq_hz": 187.0,
+            "cv_isi": 0.0007582417369266053,
+            "kappa": 1.0,
+            "spectral_excess": 110950.43656967697,
+            "label": "saturated"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 333.32696888888887,
+            "global_freq_hz": 162.0,
+            "cv_isi": 0.0007976106171738633,
+            "kappa": 1.0,
+            "spectral_excess": 118506.8673612871,
+            "label": "saturated"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 333.32,
+            "global_freq_hz": 148.0,
+            "cv_isi": 0.0009294918383249615,
+            "kappa": 1.0,
+            "spectral_excess": 113873.19407818066,
+            "label": "saturated"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 333.3275733333333,
+            "global_freq_hz": 187.0,
+            "cv_isi": 0.0006908491829031333,
+            "kappa": 1.0,
+            "spectral_excess": 139041.5058568802,
+            "label": "saturated"
+          }
+        ],
+        "B": [
+          {
+            "seed": 101,
+            "rate_hz": 59.546346666666665,
+            "global_freq_hz": 178.0,
+            "cv_isi": 0.8309778105500542,
+            "kappa": 0.304332202596059,
+            "spectral_excess": 124.82635187272858,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 59.312782222222225,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.757148652729207,
+            "kappa": 0.30187949601106673,
+            "spectral_excess": 90.51413575598279,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 59.479644444444446,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.8025590299878129,
+            "kappa": 0.3026800384892334,
+            "spectral_excess": 115.40566539983425,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 59.411768888888886,
+            "global_freq_hz": 184.0,
+            "cv_isi": 0.8106304990783957,
+            "kappa": 0.30263419446313583,
+            "spectral_excess": 105.64253999396769,
+            "label": "oscillatory"
+          }
+        ],
+        "C": [
+          {
+            "seed": 101,
+            "rate_hz": 37.94705777777778,
+            "global_freq_hz": 141.0,
+            "cv_isi": 0.4048351003991483,
+            "kappa": 0.2039929875857808,
+            "spectral_excess": 3.965084613623016,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 37.727715555555555,
+            "global_freq_hz": 149.0,
+            "cv_isi": 0.40755801641158,
+            "kappa": 0.20065957077323102,
+            "spectral_excess": 2.2921790785291605,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 38.02453333333333,
+            "global_freq_hz": 122.0,
+            "cv_isi": 0.40462740029019156,
+            "kappa": 0.20293259066635483,
+            "spectral_excess": 3.4233643305935963,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 37.645155555555554,
+            "global_freq_hz": 163.0,
+            "cv_isi": 0.40769458515559165,
+            "kappa": 0.20184840853318786,
+            "spectral_excess": 3.189256867327212,
+            "label": "irregular"
+          }
+        ],
+        "D": [
+          {
+            "seed": 101,
+            "rate_hz": 5.505706666666667,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.6438381403734932,
+            "kappa": 0.10023658589924099,
+            "spectral_excess": 5.462352215674223,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 5.828302222222222,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.6546049953058716,
+            "kappa": 0.10635286881276056,
+            "spectral_excess": 6.462066862899011,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 5.23488,
+            "global_freq_hz": 21.0,
+            "cv_isi": 0.637473867745206,
+            "kappa": 0.09168415658642112,
+            "spectral_excess": 6.203880888169697,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 5.261937777777778,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.658640653843274,
+            "kappa": 0.08835799554683574,
+            "spectral_excess": 6.050655173880506,
+            "label": "oscillatory"
+          }
+        ]
+      }
+    },
+    "burn1000": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 59.57666666666667,
+          "rel_err": 0.01850631521142232,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 183.5,
+          "rel_err": 0.019444444444444445,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 37.8476,
+          "rel_err": 0.003915119363395147,
+          "band": 0.01,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.640133333333333,
+          "rel_err": 0.02547878787878782,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 28.75,
+          "rel_err": 0.3068181818181818,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": false
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": false
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": {
+        "A": [
+          {
+            "seed": 101,
+            "rate_hz": 333.32970666666665,
+            "global_freq_hz": 162.0,
+            "cv_isi": 0.0005338272048189898,
+            "kappa": 1.0,
+            "spectral_excess": 137997.9846619815,
+            "label": "saturated"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 333.32693333333333,
+            "global_freq_hz": 193.0,
+            "cv_isi": 0.0006333988600791396,
+            "kappa": 1.0,
+            "spectral_excess": 128257.79432831088,
+            "label": "saturated"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 333.3273066666667,
+            "global_freq_hz": 199.0,
+            "cv_isi": 0.0005025741301406903,
+            "kappa": 1.0,
+            "spectral_excess": 161421.60286127473,
+            "label": "saturated"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 333.33002666666664,
+            "global_freq_hz": 163.0,
+            "cv_isi": 0.0004250666787900677,
+            "kappa": 1.0,
+            "spectral_excess": 162571.91577615967,
+            "label": "saturated"
+          }
+        ],
+        "B": [
+          {
+            "seed": 101,
+            "rate_hz": 59.87642666666667,
+            "global_freq_hz": 178.0,
+            "cv_isi": 0.8138217758226803,
+            "kappa": 0.30539543761662946,
+            "spectral_excess": 128.53162659605687,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 59.34762666666666,
+            "global_freq_hz": 187.0,
+            "cv_isi": 0.7429158059106584,
+            "kappa": 0.3016265726191409,
+            "spectral_excess": 119.14978154207724,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 59.50725333333333,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.7755396013633197,
+            "kappa": 0.302700433690803,
+            "spectral_excess": 102.40125878033788,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 59.57536,
+            "global_freq_hz": 183.0,
+            "cv_isi": 0.8064752635911531,
+            "kappa": 0.30222373572244243,
+            "spectral_excess": 117.6978713131097,
+            "label": "oscillatory"
+          }
+        ],
+        "C": [
+          {
+            "seed": 101,
+            "rate_hz": 37.960053333333335,
+            "global_freq_hz": 140.0,
+            "cv_isi": 0.40235930270818315,
+            "kappa": 0.2032901943507604,
+            "spectral_excess": 3.6276465508378695,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 37.805546666666665,
+            "global_freq_hz": 130.0,
+            "cv_isi": 0.40572735762812784,
+            "kappa": 0.2015322690845503,
+            "spectral_excess": 2.7541662901015873,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 38.16752,
+            "global_freq_hz": 123.0,
+            "cv_isi": 0.40296509537603514,
+            "kappa": 0.20416268122665568,
+            "spectral_excess": 3.7818408027121873,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 37.45728,
+            "global_freq_hz": 110.0,
+            "cv_isi": 0.4047044134555605,
+            "kappa": 0.19984383017806306,
+            "spectral_excess": 3.1953916974031573,
+            "label": "irregular"
+          }
+        ],
+        "D": [
+          {
+            "seed": 101,
+            "rate_hz": 5.90576,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.5951456986457617,
+            "kappa": 0.11539244680367565,
+            "spectral_excess": 4.885169907675848,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 5.930293333333333,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.600991319238591,
+            "kappa": 0.11340503467091101,
+            "spectral_excess": 6.037341808587402,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 5.41584,
+            "global_freq_hz": 47.0,
+            "cv_isi": 0.5956001842556734,
+            "kappa": 0.0877170478326039,
+            "spectral_excess": 6.097485277494217,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 5.30864,
+            "global_freq_hz": 26.0,
+            "cv_isi": 0.6022257657995393,
+            "kappa": 0.09067562002020493,
+            "spectral_excess": 6.560786330028955,
+            "label": "oscillatory"
+          }
+        ]
+      }
+    },
+    "grid0p5": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 59.4855,
+          "rel_err": 0.020008237232289967,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 183.125,
+          "rel_err": 0.017361111111111112,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 37.8215,
+          "rel_err": 0.0032228116710874668,
+          "band": 0.01,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.5011399999999995,
+          "rel_err": 0.00020727272727263178,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 28.25,
+          "rel_err": 0.2840909090909091,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": false
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": true
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": {
+        "A": [
+          {
+            "seed": 101,
+            "rate_hz": 333.24748,
+            "global_freq_hz": 193.5,
+            "cv_isi": 0.0006613264459937265,
+            "kappa": 1.0,
+            "spectral_excess": 125655.87420803565,
+            "label": "saturated"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 333.27016,
+            "global_freq_hz": 162.5,
+            "cv_isi": 0.0007162096145037355,
+            "kappa": 1.0,
+            "spectral_excess": 128947.77568867167,
+            "label": "saturated"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 333.23736,
+            "global_freq_hz": 195.5,
+            "cv_isi": 0.0006797307106440976,
+            "kappa": 1.0,
+            "spectral_excess": 136630.1596838117,
+            "label": "saturated"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 333.26652,
+            "global_freq_hz": 163.0,
+            "cv_isi": 0.0005498012701356898,
+            "kappa": 1.0,
+            "spectral_excess": 136004.39640066825,
+            "label": "saturated"
+          }
+        ],
+        "B": [
+          {
+            "seed": 101,
+            "rate_hz": 59.69052,
+            "global_freq_hz": 177.5,
+            "cv_isi": 0.8324687164657608,
+            "kappa": 0.3050225457834762,
+            "spectral_excess": 129.10138567375085,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 59.31628,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.7543690188130169,
+            "kappa": 0.3019487268381652,
+            "spectral_excess": 92.11630798807683,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 59.49464,
+            "global_freq_hz": 185.5,
+            "cv_isi": 0.8076722953135687,
+            "kappa": 0.30283990734000676,
+            "spectral_excess": 116.56428854946768,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 59.44056,
+            "global_freq_hz": 183.5,
+            "cv_isi": 0.8171517528794884,
+            "kappa": 0.30257445164347213,
+            "spectral_excess": 116.68842267850825,
+            "label": "oscillatory"
+          }
+        ],
+        "C": [
+          {
+            "seed": 101,
+            "rate_hz": 37.90676,
+            "global_freq_hz": 140.0,
+            "cv_isi": 0.40477813172604477,
+            "kappa": 0.203552346773799,
+            "spectral_excess": 3.9996762083322324,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 37.78116,
+            "global_freq_hz": 119.5,
+            "cv_isi": 0.4073639226046542,
+            "kappa": 0.20080731945417518,
+            "spectral_excess": 2.3728986638539884,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 38.07764,
+            "global_freq_hz": 123.5,
+            "cv_isi": 0.40427962396951045,
+            "kappa": 0.2035781320692282,
+            "spectral_excess": 3.321055643645711,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 37.52044,
+            "global_freq_hz": 163.5,
+            "cv_isi": 0.4072984996711163,
+            "kappa": 0.20132942378545488,
+            "spectral_excess": 3.300376530070627,
+            "label": "irregular"
+          }
+        ],
+        "D": [
+          {
+            "seed": 101,
+            "rate_hz": 5.5056,
+            "global_freq_hz": 24.0,
+            "cv_isi": 0.6179006557673993,
+            "kappa": 0.10507907406677426,
+            "spectral_excess": 5.1864750306488725,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 5.87616,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.642877155116267,
+            "kappa": 0.1072337681923896,
+            "spectral_excess": 5.725532168357075,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 5.36676,
+            "global_freq_hz": 47.0,
+            "cv_isi": 0.6309376744378119,
+            "kappa": 0.09408270728606766,
+            "spectral_excess": 5.843624048497668,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 5.25604,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.6437808568178081,
+            "kappa": 0.08811093789390273,
+            "spectral_excess": 6.097459883354515,
+            "label": "oscillatory"
+          }
+        ]
+      }
+    },
+    "grid2": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 59.4855,
+          "rel_err": 0.020008237232289967,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 182.5,
+          "rel_err": 0.013888888888888888,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 37.8215,
+          "rel_err": 0.0032228116710874668,
+          "band": 0.01,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.5011399999999995,
+          "rel_err": 0.00020727272727263178,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 20.5,
+          "rel_err": 0.06818181818181818,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": false
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": true
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": {
+        "A": [
+          {
+            "seed": 101,
+            "rate_hz": 333.24748,
+            "global_freq_hz": 174.0,
+            "cv_isi": 0.0006613264459937265,
+            "kappa": 1.0,
+            "spectral_excess": 125655.87420803565,
+            "label": "saturated"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 333.27016,
+            "global_freq_hz": 196.0,
+            "cv_isi": 0.0007162096145037355,
+            "kappa": 1.0,
+            "spectral_excess": 128947.77568867167,
+            "label": "saturated"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 333.23736,
+            "global_freq_hz": 190.0,
+            "cv_isi": 0.0006797307106440976,
+            "kappa": 1.0,
+            "spectral_excess": 136630.1596838117,
+            "label": "saturated"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 333.26652,
+            "global_freq_hz": 188.0,
+            "cv_isi": 0.0005498012701356898,
+            "kappa": 1.0,
+            "spectral_excess": 136004.39640066825,
+            "label": "saturated"
+          }
+        ],
+        "B": [
+          {
+            "seed": 101,
+            "rate_hz": 59.69052,
+            "global_freq_hz": 178.0,
+            "cv_isi": 0.8324687164657608,
+            "kappa": 0.3050225457834762,
+            "spectral_excess": 129.10138567375085,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 59.31628,
+            "global_freq_hz": 184.0,
+            "cv_isi": 0.7543690188130169,
+            "kappa": 0.3019487268381652,
+            "spectral_excess": 92.11630798807683,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 59.49464,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.8076722953135687,
+            "kappa": 0.30283990734000676,
+            "spectral_excess": 116.56428854946768,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 59.44056,
+            "global_freq_hz": 182.0,
+            "cv_isi": 0.8171517528794884,
+            "kappa": 0.30257445164347213,
+            "spectral_excess": 116.68842267850825,
+            "label": "oscillatory"
+          }
+        ],
+        "C": [
+          {
+            "seed": 101,
+            "rate_hz": 37.90676,
+            "global_freq_hz": 140.0,
+            "cv_isi": 0.40477813172604477,
+            "kappa": 0.203552346773799,
+            "spectral_excess": 3.9996762083322324,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 37.78116,
+            "global_freq_hz": 150.0,
+            "cv_isi": 0.4073639226046542,
+            "kappa": 0.20080731945417518,
+            "spectral_excess": 2.3728986638539884,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 38.07764,
+            "global_freq_hz": 124.0,
+            "cv_isi": 0.40427962396951045,
+            "kappa": 0.2035781320692282,
+            "spectral_excess": 3.321055643645711,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 37.52044,
+            "global_freq_hz": 124.0,
+            "cv_isi": 0.4072984996711163,
+            "kappa": 0.20132942378545488,
+            "spectral_excess": 3.300376530070627,
+            "label": "irregular"
+          }
+        ],
+        "D": [
+          {
+            "seed": 101,
+            "rate_hz": 5.5056,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.6179006557673993,
+            "kappa": 0.10507907406677426,
+            "spectral_excess": 5.1864750306488725,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 5.87616,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.642877155116267,
+            "kappa": 0.1072337681923896,
+            "spectral_excess": 5.725532168357075,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 5.36676,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.6309376744378119,
+            "kappa": 0.09408270728606766,
+            "spectral_excess": 5.843624048497668,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 5.25604,
+            "global_freq_hz": 18.0,
+            "cv_isi": 0.6437808568178081,
+            "kappa": 0.08811093789390273,
+            "spectral_excess": 6.097459883354515,
+            "label": "oscillatory"
+          }
+        ]
+      }
+    },
+    "window64": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 59.4855,
+          "rel_err": 0.020008237232289967,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 183.5,
+          "rel_err": 0.019444444444444445,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 37.8215,
+          "rel_err": 0.0032228116710874668,
+          "band": 0.01,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.5011399999999995,
+          "rel_err": 0.00020727272727263178,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 22.75,
+          "rel_err": 0.03409090909090909,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": false
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": {
+        "A": [
+          {
+            "seed": 101,
+            "rate_hz": 333.24748,
+            "global_freq_hz": 194.0,
+            "cv_isi": 0.0006613264459937265,
+            "kappa": 1.0,
+            "spectral_excess": 150100.5101490166,
+            "label": "saturated"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 333.27016,
+            "global_freq_hz": 180.0,
+            "cv_isi": 0.0007162096145037355,
+            "kappa": 1.0,
+            "spectral_excess": 116417.59567721341,
+            "label": "saturated"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 333.23736,
+            "global_freq_hz": 196.0,
+            "cv_isi": 0.0006797307106440976,
+            "kappa": 1.0,
+            "spectral_excess": 175225.79061124258,
+            "label": "saturated"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 333.26652,
+            "global_freq_hz": 190.0,
+            "cv_isi": 0.0005498012701356898,
+            "kappa": 1.0,
+            "spectral_excess": 156490.8434914597,
+            "label": "saturated"
+          }
+        ],
+        "B": [
+          {
+            "seed": 101,
+            "rate_hz": 59.69052,
+            "global_freq_hz": 178.0,
+            "cv_isi": 0.8324687164657608,
+            "kappa": 0.3050225457834762,
+            "spectral_excess": 77.68101020556196,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 59.31628,
+            "global_freq_hz": 187.0,
+            "cv_isi": 0.7543690188130169,
+            "kappa": 0.3019487268381652,
+            "spectral_excess": 68.91073731245774,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 59.49464,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.8076722953135687,
+            "kappa": 0.30283990734000676,
+            "spectral_excess": 80.5753444549063,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 59.44056,
+            "global_freq_hz": 183.0,
+            "cv_isi": 0.8171517528794884,
+            "kappa": 0.30257445164347213,
+            "spectral_excess": 81.16270331034355,
+            "label": "oscillatory"
+          }
+        ],
+        "C": [
+          {
+            "seed": 101,
+            "rate_hz": 37.90676,
+            "global_freq_hz": 140.0,
+            "cv_isi": 0.40477813172604477,
+            "kappa": 0.203552346773799,
+            "spectral_excess": 3.2163535763901483,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 37.78116,
+            "global_freq_hz": 130.0,
+            "cv_isi": 0.4073639226046542,
+            "kappa": 0.20080731945417518,
+            "spectral_excess": 1.7979920501753726,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 38.07764,
+            "global_freq_hz": 123.0,
+            "cv_isi": 0.40427962396951045,
+            "kappa": 0.2035781320692282,
+            "spectral_excess": 2.894028167072443,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 37.52044,
+            "global_freq_hz": 110.0,
+            "cv_isi": 0.4072984996711163,
+            "kappa": 0.20132942378545488,
+            "spectral_excess": 2.0119762347015833,
+            "label": "irregular"
+          }
+        ],
+        "D": [
+          {
+            "seed": 101,
+            "rate_hz": 5.5056,
+            "global_freq_hz": 23.0,
+            "cv_isi": 0.6179006557673993,
+            "kappa": 0.10507907406677426,
+            "spectral_excess": 3.9788108826987574,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 5.87616,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.642877155116267,
+            "kappa": 0.1072337681923896,
+            "spectral_excess": 3.569987548538171,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 5.36676,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.6309376744378119,
+            "kappa": 0.09408270728606766,
+            "spectral_excess": 3.9530924373400906,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 5.25604,
+            "global_freq_hz": 26.0,
+            "cv_isi": 0.6437808568178081,
+            "kappa": 0.08811093789390273,
+            "spectral_excess": 4.044594932332306,
+            "label": "irregular"
+          }
+        ]
+      }
+    },
+    "window256": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 59.4855,
+          "rel_err": 0.020008237232289967,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 183.5,
+          "rel_err": 0.019444444444444445,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 37.8215,
+          "rel_err": 0.0032228116710874668,
+          "band": 0.01,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.5011399999999995,
+          "rel_err": 0.00020727272727263178,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 22.75,
+          "rel_err": 0.03409090909090909,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": true
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": {
+        "A": [
+          {
+            "seed": 101,
+            "rate_hz": 333.24748,
+            "global_freq_hz": 194.0,
+            "cv_isi": 0.0006613264459937265,
+            "kappa": 1.0,
+            "spectral_excess": 2.5812124444092275,
+            "label": "saturated"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 333.27016,
+            "global_freq_hz": 180.0,
+            "cv_isi": 0.0007162096145037355,
+            "kappa": 1.0,
+            "spectral_excess": 3.2726387321166612,
+            "label": "saturated"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 333.23736,
+            "global_freq_hz": 196.0,
+            "cv_isi": 0.0006797307106440976,
+            "kappa": 1.0,
+            "spectral_excess": 2.649052873151712,
+            "label": "saturated"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 333.26652,
+            "global_freq_hz": 190.0,
+            "cv_isi": 0.0005498012701356898,
+            "kappa": 1.0,
+            "spectral_excess": 4.480301085694776,
+            "label": "saturated"
+          }
+        ],
+        "B": [
+          {
+            "seed": 101,
+            "rate_hz": 59.69052,
+            "global_freq_hz": 178.0,
+            "cv_isi": 0.8324687164657608,
+            "kappa": 0.3050225457834762,
+            "spectral_excess": 182.41621621830296,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 59.31628,
+            "global_freq_hz": 187.0,
+            "cv_isi": 0.7543690188130169,
+            "kappa": 0.3019487268381652,
+            "spectral_excess": 123.8124395506444,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 59.49464,
+            "global_freq_hz": 186.0,
+            "cv_isi": 0.8076722953135687,
+            "kappa": 0.30283990734000676,
+            "spectral_excess": 149.2681752454343,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 59.44056,
+            "global_freq_hz": 183.0,
+            "cv_isi": 0.8171517528794884,
+            "kappa": 0.30257445164347213,
+            "spectral_excess": 157.6110714173807,
+            "label": "oscillatory"
+          }
+        ],
+        "C": [
+          {
+            "seed": 101,
+            "rate_hz": 37.90676,
+            "global_freq_hz": 140.0,
+            "cv_isi": 0.40477813172604477,
+            "kappa": 0.203552346773799,
+            "spectral_excess": 4.811797583878842,
+            "label": "irregular"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 37.78116,
+            "global_freq_hz": 130.0,
+            "cv_isi": 0.4073639226046542,
+            "kappa": 0.20080731945417518,
+            "spectral_excess": 2.9691806907172595,
+            "label": "irregular"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 38.07764,
+            "global_freq_hz": 123.0,
+            "cv_isi": 0.40427962396951045,
+            "kappa": 0.2035781320692282,
+            "spectral_excess": 4.1952320445350555,
+            "label": "irregular"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 37.52044,
+            "global_freq_hz": 110.0,
+            "cv_isi": 0.4072984996711163,
+            "kappa": 0.20132942378545488,
+            "spectral_excess": 3.9965524056810344,
+            "label": "irregular"
+          }
+        ],
+        "D": [
+          {
+            "seed": 101,
+            "rate_hz": 5.5056,
+            "global_freq_hz": 23.0,
+            "cv_isi": 0.6179006557673993,
+            "kappa": 0.10507907406677426,
+            "spectral_excess": 7.60835341979969,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 102,
+            "rate_hz": 5.87616,
+            "global_freq_hz": 20.0,
+            "cv_isi": 0.642877155116267,
+            "kappa": 0.1072337681923896,
+            "spectral_excess": 10.089377497173407,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 103,
+            "rate_hz": 5.36676,
+            "global_freq_hz": 22.0,
+            "cv_isi": 0.6309376744378119,
+            "kappa": 0.09408270728606766,
+            "spectral_excess": 5.670186618590985,
+            "label": "oscillatory"
+          },
+          {
+            "seed": 104,
+            "rate_hz": 5.25604,
+            "global_freq_hz": 26.0,
+            "cv_isi": 0.6437808568178081,
+            "kappa": 0.08811093789390273,
+            "spectral_excess": 8.264229506025172,
+            "label": "oscillatory"
+          }
+        ]
+      }
+    },
+    "dt0p05_seed101": {
+      "criteria": {
+        "BRU-E1": {
+          "value": 60.69232,
+          "rel_err": 0.00012652388797365033,
+          "band": 0.08,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E2": {
+          "value": 179.0,
+          "rel_err": 0.005555555555555556,
+          "band": 0.06,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E3": {
+          "value": 38.08292,
+          "rel_err": 0.010157029177718794,
+          "band": 0.01,
+          "pass": false,
+          "pass_at_0p05": true
+        },
+        "BRU-E4": {
+          "value": 5.60564,
+          "rel_err": 0.01920727272727276,
+          "band": 0.18,
+          "pass": true,
+          "pass_at_0p05": true
+        },
+        "BRU-E5": {
+          "value": 19.0,
+          "rel_err": 0.13636363636363635,
+          "band": 0.32,
+          "pass": true,
+          "pass_at_0p05": false
+        },
+        "BRU-Q1": {
+          "pass": true
+        },
+        "BRU-Q2B": {
+          "pass": true
+        },
+        "BRU-Q2D": {
+          "pass": true
+        },
+        "BRU-Q3": {
+          "pass": true,
+          "pass_as_label_asynchronous": false
+        }
+      },
+      "per_point": [
+        {
+          "seed": 101,
+          "rate_hz": 333.255,
+          "global_freq_hz": 144.0,
+          "cv_isi": 0.0007412371909341408,
+          "kappa": 1.0,
+          "spectral_excess": 89363.00279488573,
+          "label": "saturated",
+          "point": "A",
+          "dt_ms": 0.05,
+          "dtype": "float32",
+          "backend": "cpu",
+          "wall_s": 2658.2,
+          "raster": "spikes_seed101_A_dt0.05.npz"
+        },
+        {
+          "seed": 101,
+          "rate_hz": 60.69232,
+          "global_freq_hz": 179.0,
+          "cv_isi": 0.8904137282205347,
+          "kappa": 0.31049934418447717,
+          "spectral_excess": 191.77701017749126,
+          "label": "oscillatory",
+          "point": "B",
+          "dt_ms": 0.05,
+          "dtype": "float32",
+          "backend": "cpu",
+          "wall_s": 2360.5,
+          "raster": "spikes_seed101_B_dt0.05.npz"
+        },
+        {
+          "seed": 101,
+          "rate_hz": 38.08292,
+          "global_freq_hz": 106.0,
+          "cv_isi": 0.4094162451595637,
+          "kappa": 0.2047633669276385,
+          "spectral_excess": 3.8279695525249138,
+          "label": "irregular",
+          "point": "C",
+          "dt_ms": 0.05,
+          "dtype": "float32",
+          "backend": "cpu",
+          "wall_s": 2526.3,
+          "raster": "spikes_seed101_C_dt0.05.npz"
+        },
+        {
+          "seed": 101,
+          "rate_hz": 5.60564,
+          "global_freq_hz": 19.0,
+          "cv_isi": 0.6347631688554703,
+          "kappa": 0.08828847321230006,
+          "spectral_excess": 7.408129003931326,
+          "label": "oscillatory",
+          "point": "D",
+          "dt_ms": 0.05,
+          "dtype": "float32",
+          "backend": "cpu",
+          "wall_s": 2486.9,
+          "raster": "spikes_seed101_D_dt0.05.npz"
+        }
+      ]
+    }
+  }
+}

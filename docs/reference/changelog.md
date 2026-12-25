@@ -11,13 +11,38 @@ the rules those releases were held to and are historical context for readers.
 
 ### Added
 
-- Reference page `reference/api/readout/field_spectral.md` for the functions of `jaxfne.analysis.field_spectral` and `jaxfne.fields.ephaptic`; `cross_to_self_power_ratio` is exported from `jaxfne.analysis`.
-- `jaxfne.experimental_hpc.fractal_jdna` (experimental, imported by its full path): a genome of a few numbers that compiles to a tree of modules of AdEx cells. The wiring is computed from a key when it is needed, a plastic weight takes one byte, plasticity is pair-based, and the genome text keeps its length as the network grows.
-- `FractalGenome.region_levels` (same module, default 0): the top levels of the tree join equal regions, and a region that grows keeps its internal synapses, weights and delays. Synapses between regions change when regions grow.
+- `disc_averaged_potential_v` and `disc_averaged_potential_matrix` in `jaxfne.fields`: the extracellular potential of a source disc averaged over a coaxial receiving disc, reciprocal for unequal radii.
+- `density_conservation_scale` in `jaxfne.fields`: the current scale per cell when `n_sim` cells stand for `n_bio`, for a declared conserved quantity (total current, coherent or incoherent power, power at a finite coherence, or current per cell).
+- `finite_coherence_ephaptic_calibration` in `jaxfne.fields`: scales `planar_ephaptic_coupling_matrix` for the coherence of the sources, or to a target RMS field.
+- `gsdr_mcdp_transform` gains three options, all off by default (default results are unchanged): `a_rule` (`"judged"` or `"authors"`: use the walked mixing weight in the step that draws it), `lambda_schedule="authors"` (step factor `t**2 * (1 - exp(-t / lambda_tau))`, `t` the steps since the last best loss) and `reset_inner_state` (a reset also restores the inner optimizer state). `a_rule="authors"`, `lambda_schedule="authors"` and `reset_inner_state` follow the authors' public code.
+- `FractalGenome.instar_rate` and `instar_gate` in `jaxfne.experimental_hpc.fractal_jdna` (experimental, off by default): a plasticity rule with a resting weight. A plastic weight changes at a postsynaptic spike that follows another spike of the same cell closely, and is drawn to a value set by how recently its source fired. Genomes that leave the rule off keep their text and their results.
+- Live model widgets in the documentation: an Izhikevich neuron, a Jansen-Rit column and a current dipole in a sphere solve the jaxfne kernel equations in the browser.
 
 ### Fixed
 
+- Gradient tuning to `rate_targets` follows the declared `burn_in_ms`, `window_end_ms` and `weights`. The score read them, but the loss of the three gradient routes (scalar parameters, `tune_handles` with `surrogate="soft_rate"`, and the inner loop of matrix tuning) used the whole run and equal weights. With a burn-in the inner loop of matrix tuning simulates up to 50 ms after it, where it stopped at 50 ms before. An empty window raises `ValueError` in the first two routes; the inner loop of matrix tuning counts it in `fallback_counts`. The gradient loss still divides by the target or 1 Hz, whichever is larger; `epsilon` applies to the score. Results are unchanged when none of the three is declared.
+
+## v0.5.19 (2026-12-24)
+
+### Added
+
+- Reference page `reference/api/readout/field_spectral.md` for the functions of `jaxfne.analysis.field_spectral` and `jaxfne.fields.ephaptic`; `cross_to_self_power_ratio` is exported from `jaxfne.analysis`.
+- `jaxfne.experimental_hpc.fractal_jdna` (experimental, imported by its full path): a genome of a few numbers that compiles to a tree of modules of AdEx cells. The wiring is computed from a key when it is needed, a plastic weight can be stored in one byte (`plasticity="byte"`), plasticity is pair-based, and the genome text keeps its length as the network grows.
+- `FractalGenome.region_levels` (same module, default 0): the top levels of the tree join equal regions, and a region that grows keeps its internal synapses, weights and delays. Synapses between regions change when regions grow.
+- Documentation for `jaxfne.multiscale` (drug concentration and effect, coupled systems, cells from ion channels) and for the choice of a neuron model.
+
+### Changed
+
+- The documentation menu is grouped by topic and its sections fold. The pages for solvers, sharding, plasticity and the Jaxley bridges are listed again.
+- The `jnwb` extra asks for `jnwb>=0.3.5` on Python 3.12 and later.
+- The homeostasis page is corrected: the built-in controller damps firing at any rate, silent cells are lifted by the Jaxley emitter, and `k_gain = 0` is a null control when `eta = 0`. It gives the trace equation of each route.
+
+### Fixed
+
+- HDP on the Izhikevich edge-list route keeps the sign of every weight. It took excitation and inhibition from the receptor index, which is the position of a mechanism in the declared table: with AMPA and NMDA declared, NMDA weights turned negative at the first plastic step, with GABA_A declared first both classes swapped, and negative weights on the first mechanism (inhibitory cells wired through a single AMPA mechanism, for example) turned positive. This applied to the default rule and to registered rules such as `pkpd_modulation`. The class now follows the sign of the weight. Numbers are unchanged where every positive weight has receptor index 0 and every negative weight index 1.
+- `simulate_edge_recurrent_izhikevich_homeostatic` with `eta != 0` (`homeostasis_params={"eta": ...}`) stops each weight at zero. Weights were clipped to `[w_min, w_max]` alone, so with the default bounds `[-10, 10]` excitatory weights that the rule lowered could turn inhibitory. Inhibitory weights turned excitatory where the rule raises weights (`eta < 0` in a fresh run, or `eta > 0` with the rate trace below `r_star`) or where `w_min > 0`. Runs in which a weight reached zero give other numbers. Excitatory weights use the part of `[w_min, w_max]` above zero and inhibitory weights the part below, so `w_min > 0` sets all inhibitory weights to 0 and `w_max < 0` all excitatory ones. `w_min > w_max` raises `ValueError` when neither bound is a JAX tracer; `jit`, `grad` and `vmap` over the bounds work as before. With `eta = 0`, the default, nothing changes.
 - `cross_to_self_power_ratio` gives the ratio of a weak layer or band beside a strong one in float32; about 1e-19 of the strongest field and below it returned NaN.
+- The docstrings of `simulate_adex_seed_batch` and `simulate_lif_seed_batch` promised bit-identical results. They now say what holds: spikes and random draws are exact, and the membrane potential has a declared contract of 1e-4 mV. On AdEx with jax 0.11.2, 11 of 192 seeds exceed that contract just before a spike, with a largest gap of 2.3e-4 mV.
 
 ## v0.5.18 (2026-12-22)
 

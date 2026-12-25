@@ -1,0 +1,32 @@
+2 9 pass 8.5648 8.5648
+3 7 pass 8.7807 8.7807
+4 8 pass 8.7952 8.7952
+5 8 pass 8.6617 8.6617
+6 10 pass 8.7072 8.7072
+K1_no_noise 2 0 fail
+K1_no_noise 3 0 fail
+K1_no_noise 4 0 fail
+K1_no_noise 5 0 fail
+K1_no_noise 6 0 fail
+Traceback (most recent call last):
+  File "artifacts/etudes/papers/izhikevich2003/run/score_3v1.py", line 131, in <module>
+    main()
+    ~~~~^^
+  File "artifacts/etudes/papers/izhikevich2003/run/score_3v1.py", line 113, in main
+    rec = summarize(*run_seed(seed))
+                     ~~~~~~~~^^^^^^
+  File "artifacts/etudes/papers/izhikevich2003/run/score_3v1.py", line 41, in run_seed
+    model = core.build_core_model(seed)
+  File "artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py", line 134, in build_core_model
+    .connections(name="i_all", source={"cell_type": "I"}, target={}, probability=1.0,
+     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 mechanism="instantaneous", weight_range=W_RANGE["I"])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "jaxfne/_config.py", line 1216, in connections
+    _range = _validate_weight_range(
+        name, weight_range, weight=weight, weight_std=weight_std
+    )
+  File "jaxfne/connectivity.py", line 182, in _validate_weight_range
+    raise ValueError(f"connection {rule_name!r} weight_range must satisfy lo < hi; got {value!r}")
+ValueError: connection 'i_all' weight_range must satisfy lo < hi; got (0.0, 0.0)
+rc=1

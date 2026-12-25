@@ -192,8 +192,7 @@ def summarize(model: "jtfne.core.Model", sig: "jtfne.Signals", diag: dict) -> di
 
     w_trace = np.asarray(diag["w_trace"])
     w_final = np.asarray(diag["w_final"])
-    edges = model.params["edge_list"]
-    exc_mask = np.asarray(edges.receptor_index) == 0
+    exc_mask = w_final > 0
     w_floor, w_ceiling = BASE_HDP_KWARGS_DEFAULT["w_floor"], BASE_HDP_KWARGS_DEFAULT["w_ceiling"]
     saturated = (np.abs(w_final) >= 0.999 * w_ceiling) | (np.abs(w_final) <= 1.001 * w_floor)
 

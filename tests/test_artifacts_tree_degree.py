@@ -93,7 +93,7 @@ EXEMPT_FOLDERS = {
                                         "side; split when the lane closes",
     "etudes/jdna/fractal": "open lane: SPEC.md, REGIME.md and EI_MODES.md cite the genomes, scripts and receipts "
                            "beside them; split when the lane closes",
-    "etudes/jdna/fractal/receipts": "one numbered receipt series (00-17), cited by number in SPEC.md",
+    "etudes/jdna/fractal/receipts": "one numbered receipt series (00-17), cited by number in REGIME.md and SPEC.md",
     "etudes/jdna/fractal/regime": "one study: its scripts import each other as siblings",
     "etudes/jdna/fractal/regime/data": "one data series of that study, read by name in its evaluation and tests",
     "etudes/bundles/hdp_balance": "preregistered stage record: README declares each confirmatory "

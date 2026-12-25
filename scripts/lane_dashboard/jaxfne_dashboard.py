@@ -105,7 +105,8 @@ def stack_items() -> list[tuple[str, str]]:
     lines, and O-n lines of the open stack, in file order."""
     items = []
     # todo rows: bullets or numbered steps, optionally marked beside the path (U+2225) or owner's ([H])
-    todo_pat = r"^(?:-|\d+\.) (?:" + "∥" + r" )?(?:\[H\] )?(T-[A-Z]?\d+[a-z]?)\b"
+    # ids are task-<key> now; the old T-<n> form still matches
+    todo_pat = r"^(?:-|\d+\.) (?:" + "∥" + r" )?(?:\[[AH]\] )?((?:task-[a-z0-9][a-z0-9-]*[a-z0-9])|(?:T-[A-Z]?\d+[a-z]?))\b"
     for name, pat in (("todo_stack.md", todo_pat), ("open_stack.md", r"^- (O-\d+)\b")):
         p = ARTIFACTS / name
         if not p.is_file():

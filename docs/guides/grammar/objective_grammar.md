@@ -91,11 +91,15 @@ and `.summary()`.
 nt = model.neuron_table()
 groups = {"E": [i for i, row in enumerate(nt) if row["cell_type"] == "E"]}
 objective = jtfne.rate_targets(groups, {"E": 10.0})
-# rate_targets(groups: dict, targets_hz: dict[str, float], weights: dict | None = None) -> Objective
+# rate_targets(groups: dict, targets_hz: dict[str, float], weights: dict | None = None, *,
+#              burn_in_ms: float = 0.0, window_end_ms: float | None = None, epsilon: float = 1e-6) -> Objective
 ```
 
 `jtfne.rate_targets(...)` always takes both `groups` *and* `targets_hz`.
-`targets_hz` is required. `jtfne.rate_synchrony_targets(...)` adds
+`targets_hz` is required. By default the initial potential is random and many
+Izhikevich neurons start above threshold and spike once at onset, which raises the
+rate of a short run. Set `burn_in_ms` to leave the onset out, or build the model with
+`runtime(random_v0=False)`. `jtfne.rate_synchrony_targets(...)` adds
 a synchrony (`kappa`) term to the same kind of objective.
 
 ### 7. tune()

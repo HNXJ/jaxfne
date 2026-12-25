@@ -554,6 +554,17 @@ def simulate_homeostatic_ei(
     - diagnostics: dict with "error" (bool, True if any non-finite value was
       produced) and "final_state" (dict of the last x/G/H).
 
+    Time step with ``activation_rule="cubic"`` and ``bound_mode="minimal"``: under
+    explicit Euler on ``-x^3`` a fixed point with ``|x| > sqrt(2 tau_x / (3 dt))`` is
+    unstable (2.6 at ``tau_x`` 5 ms and ``dt_ms`` 0.5), so ``x`` oscillates around it, and an
+    excursion past about ``sqrt(2 tau_x / dt)`` (4.5) can diverge. With hebbian adaptation,
+    cubic_penalty, noise 0.5 and N=8, ``|x|`` reaches 4.9 in the runs that stay finite at
+    0.5 ms and 11 of 40 seeds diverge; at 0.25 ms it reaches 3.8 and none of 40 does, nor at
+    0.1 ms (6 s each, jax 0.10.2 CPU). Use ``dt_ms <= 0.25`` there: H then settles at 0.13
+    for each step tried (0.16 at 0.5 ms is a step-size error). ``bound_mode="stable"`` also
+    stays finite, but it settles elsewhere and keeps moving as the step shrinks (H near 4.4,
+    4.5 and 4.7 at 0.5, 0.25 and 0.1 ms).
+
     Conductance-rule stability (freeze_G=False, homeostasis_rule=cubic_penalty,
     activation_rule=linear, bound_mode=minimal, dt_ms=1.0, noise_scale=0.0,
     N=2 canonical params, 30000 steps):

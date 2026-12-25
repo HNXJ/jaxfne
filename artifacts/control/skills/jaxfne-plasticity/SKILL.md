@@ -16,7 +16,8 @@ Any run where weights change: HDP rules, masks, frozen controls, clamps.
 
 ## TUNE
 - API: `jaxfne.optim`, `jaxfne.objectives` (`Objective`, `rate_targets`, `EdgeParameterSpec`/`MatrixParameterSpec`, `Model.tune()`), provenance frozen via `with_trained_weights`.
-- `Model.tune()` accepts `optax_adam`, `optax_adamw`, `optax_sgd`, or raw `optax.GradientTransformation`; non-`supervised` `agsdr_optax_transform` modes are refused by `Model.tune()` (and `supervised` is pass-through) — use a direct loop passing `aux_updates=...`.
+- `Model.tune()` accepts `optax_adam`, `optax_adamw`, `optax_sgd`, or raw `optax.GradientTransformation`; non-`supervised` `agsdr_optax_transform` modes are refused by `Model.tune()` (and `supervised` is pass-through) — use a direct loop passing `aux_updates=...`. For stochastic decentralized plasticity, `jaxfne.optim.gsdr.gsdr_mcdp_transform` provides the MCDP Optax transform.
+- `0.5.19+` sign-preserving HDP/homeostatic bounds: plasticity updates with `eta != 0` stop at zero instead of crossing sign, and E/I class is determined by weight sign rather than receptor index.
 - Black-box optimizers (`agsdr` / evolutionary) score each candidate with its own simulation seed unless shared seeds are requested; always re-evaluate `best_parameters` on fresh independent seeds before claiming improvement. Route verification to `jaxfne-verify`.
 
 ## RULES

@@ -330,7 +330,7 @@ rate `j / dt`). On the Izhikevich route the input current
 `drive + schedule + drive_bias + syn + noise` enters $\dot v$ directly, so
 `drive_bias` is in mV/ms (the Izhikevich equation's current unit) and
 `edge_weight` is that current per unit of the edge's synaptic trace.
-The AdEx `construct()` route currently refuses `enable_hdp` (`jaxfne/_construct_adex.py`); use the direct AdEx kernel or registered `edge_weight` rules on supported routes.
+The AdEx `construct()` route refuses `enable_hdp` in the `Configuration`; pass a registered rule at run time with `Simulation(runtime=RuntimeConfig(enable_hdp=True, hdp_params=...))` ([example](../models/pharmacology.md#on-adex-cells)).
 Select it with `hdp_params={"hdp_rule": name, "hdp_rule_params": {...}}`.
 Registration and run-time checks reject bad input:
 

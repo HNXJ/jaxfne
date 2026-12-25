@@ -28,10 +28,6 @@ exclude_docs: |
   theory/doctrine/rbs_rbd_hdp_inventory.md
   reference/project/ci_policy.md
   _generated/operator_inventory.md
-  reference/api/model/bridges.md
-  reference/api/model/plasticity.md
-  reference/api/core/sharding.md
-  reference/api/core/solvers.md
   reference/api/readout/tensor_operators.md
   guides/interop/jax_fem_interop.md
   guides/interop/plotly_visualization.md
@@ -48,7 +44,7 @@ theme:
   logo: assets/jaxfne-img.png
   favicon: assets/jaxfne-img.png
   features:
-    - navigation.sections
+    - navigation.path
     - navigation.top
     - navigation.indexes
     - search.suggest
@@ -74,12 +70,15 @@ theme:
 
 extra_css:
   - _static/theme_override.css
+  - _static/live/live.css
 
 extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
   - https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js
   - _static/mermaid_init.js
   - _static/figure_theme.js
+  - _static/live/models.js
+  - _static/live/live.js
 
 markdown_extensions:
   - admonition
@@ -104,45 +103,47 @@ nav:
       - Colab quick start: start/colab.md
       - Gallery: start/gallery.md
       - Replications: start/replications.md
-      - Public API: reference/public_surface_contract.md
-      - Scope & status: reference/project/scope_and_status.md
-      - Limitations & roadmap: reference/project/limitations_and_future_plans.md
-      - Migration guide: start/migration_guide.md
       - FAQ: start/faq.md
 
   - Tutorials:
       - Overview: tutorials/index.md
+      - Build and run a circuit:
+          - 1. Define (PseudoGenome): tutorials/construct/01_define_genome.md
+          - 2. Develop (G→N): tutorials/construct/02_develop_genome.md
+          - 3. Inspect (realized vs configured): tutorials/construct/03_inspect_tensor.md
+          - 4. Simulate (construct→Signals): tutorials/construct/04_simulate_tensor.md
+      - Observe, adapt and compare:
+          - 5. Observe (field & probe): tutorials/extend/05_observe_fields.md
+          - 6. Add state (H / RBS): tutorials/extend/06_add_state.md
+          - 7. Add dynamics (HDP): tutorials/extend/07_add_dynamics.md
+          - 8. Compare (nulls & lesions): tutorials/extend/08_compare_nulls.md
       - Notebook standard: tutorials/notebook_standard.md
-      - Canonical path (recommended, 1000n):
-          - Define (PseudoGenome): tutorials/construct/01_define_genome.md
-          - Develop (G→N): tutorials/construct/02_develop_genome.md
-          - Inspect (realized vs configured): tutorials/construct/03_inspect_tensor.md
-          - Simulate (construct→Signals): tutorials/construct/04_simulate_tensor.md
-          - Observe (field & probe): tutorials/extend/05_observe_fields.md
-          - Add state (H / RBS): tutorials/extend/06_add_state.md
-          - Add dynamics (HDP): tutorials/extend/07_add_dynamics.md
-          - Compare (nulls & lesions): tutorials/extend/08_compare_nulls.md
 
   - Guides:
       - Overview: guides/index.md
-      - Grammar:
+      - Circuits and neuron models:
           - Configuration grammar: guides/grammar/configuration_grammar.md
-          - Objective grammar: guides/grammar/objective_grammar.md
           - PseudoGenome (JDNA): guides/grammar/jdna.md
           - Model inspection: guides/grammar/model_inspection.md
-      - State and adaptation:
-          - H-state and HDP: guides/state/hdp.md
+          - Choose a neuron model: guides/models/neuron_models.md
+      - Pharmacology and multiple scales:
+          - Drug effects: guides/models/pharmacology.md
+          - Couple models across scales: guides/models/coupled_systems.md
+      - State and plasticity:
+          - H-state, HDP and ephaptic coupling: guides/state/hdp.md
           - Homeostasis: guides/state/homeostasis.md
-          - Calibration: guides/state/calibration.md
-      - Readout and outputs:
+      - Fields and recordings:
           - Probe operators: guides/readout/probe_operators.md
-          - Output bundles: guides/readout/output_bundles.md
           - Tensor-field workflows: guides/readout/tensor_field_workflows.md
           - Operator composition: guides/readout/operator_composition.md
           - MEG and EEG from one column: guides/readout/meg_eeg_from_one_column.md
-      - Interop and visualization:
-          - Jaxley interoperability: guides/interop/jaxley_interop.md
+          - Output bundles: guides/readout/output_bundles.md
+      - Fitting and calibration:
+          - Objective grammar: guides/grammar/objective_grammar.md
+          - Calibration: guides/state/calibration.md
+      - Figures and other tools:
           - Canonical Atlas Suite: guides/interop/atlas_suite.md
+          - Jaxley interoperability: guides/interop/jaxley_interop.md
 
   - Études:
       - Overview: etudes/index.md
@@ -150,41 +151,55 @@ nav:
       - Predictive Coding Light: etudes/pcl.md
       - CAMINOS reference model: etudes/models/caminos.md
 
-  - Theory and Experiments:
+  - Theory:
       - Foundations:
           - Fundamental laws: theory/fundamental_laws.md
           - Source and field equations: theory/source_field_equations.md
           - Computation basis: theory/computation_basis.md
           - Mathematical glossary: theory/mathematical_glossary_flow.md
-      - State, memory and composition:
+      - State and memory:
           - RBS, RBD and HDP: theory/doctrine/rbs_rbd_hdp.md
-          - TFNE Algebra: theory/doctrine/tfne_algebra.md
           - Relative Quantities: theory/doctrine/relative_quantity_grammar.md
+      - Composition:
+          - TFNE Algebra: theory/doctrine/tfne_algebra.md
           - TFNE Containment and Composition: theory/doctrine/tfne_containment_architecture.md
-          - Definition Map: theory/doctrine/definition_map.md
           - TFNE–JDNA Boundary: theory/doctrine/tfne_jdna_boundary.md
+          - Definition Map: theory/doctrine/definition_map.md
 
-  - API:
+  - API reference:
       - Overview: reference/api/index.md
-      - Core: reference/api/core/core.md
-      - Runtime: reference/api/core/runtime.md
-      - Emitters: reference/api/model/emitters.md
-      - Source schema: reference/api/readout/source_schema.md
-      - Field schema: reference/api/readout/field_schema.md
-      - Fields: reference/api/readout/fields.md
-      - Field spectral and ephaptic: reference/api/readout/field_spectral.md
-      - Probes: reference/api/readout/probes.md
+      - Build and run:
+          - Core: reference/api/core/core.md
+          - Runtime: reference/api/core/runtime.md
+          - Validation: reference/api/core/validation.md
+          - Solvers: reference/api/core/solvers.md
+          - Multi-device sharding: reference/api/core/sharding.md
+      - Circuits:
+          - NeuronalTensor: reference/api/model/neuronal_tensor.md
+          - JDNA: reference/api/model/jdna.md
+          - Augment: reference/api/core/augment.md
+      - Neurons and plasticity:
+          - Emitters: reference/api/model/emitters.md
+          - Plasticity: reference/api/model/plasticity.md
+          - Pharmacology and multiscale: reference/api/model/multiscale.md
+          - Jaxley bridges: reference/api/model/bridges.md
+      - Fields and recordings:
+          - Source schema: reference/api/readout/source_schema.md
+          - Field schema: reference/api/readout/field_schema.md
+          - Fields: reference/api/readout/fields.md
+          - Field spectral and ephaptic: reference/api/readout/field_spectral.md
+          - Probes: reference/api/readout/probes.md
+          - Visualization: reference/api/readout/vis.md
       - Objectives: reference/api/readout/objectives.md
-      - NeuronalTensor: reference/api/model/neuronal_tensor.md
-      - Augment: reference/api/core/augment.md
-      - Validation: reference/api/core/validation.md
-      - Visualization: reference/api/readout/vis.md
-      - JDNA: reference/api/model/jdna.md
-      - Errors: reference/errors.md
+      - Error catalog: reference/errors.md
 
-  - Appendix:
-      - References: reference/references.md
+  - Project:
+      - Scope & status: reference/project/scope_and_status.md
+      - Limitations & roadmap: reference/project/limitations_and_future_plans.md
+      - Public API contract: reference/public_surface_contract.md
       - Changelog: reference/changelog.md
+      - Migration guide: start/migration_guide.md
+      - References: reference/references.md
       - Citation: reference/citation.md
       - Contributing: reference/contributing.md
 
@@ -204,7 +219,7 @@ nav:
           - RBD State Memory: theory/memory/protocol_h_rbd_memory.md
           - HDP Parameter Memory: theory/memory/protocol_w_hdp_parameter_memory.md
 extra:
-  jaxfne_version: "0.5.18"
+  jaxfne_version: "0.5.19"
   redirect_maps:
     api/augment.md: reference/api/core/augment.md
     api/core.md: reference/api/core/core.md

@@ -170,3 +170,48 @@ supplied reports and did not rerun the checks.
   skip on darwin. No bound is introduced.
 - No frozen receipt or prereg changes. The izh2003 receipts gain fields: this is an S23 repin, listed for approval.
 - Work: one lane, about one day including the evidence matrix runs.
+
+## jax 0.12 (measured 2026-12-23; bounds ruled 2026-12-24)
+
+Question: which of the four route comparisons that fail on jax 0.12.1 need a bound before the cap `jax<0.12` rises.
+No assertion is relaxed here. Linux CPU, float32, one thread. AdEx: 96 drive seeds; the models of
+`test_adex_route` and `test_simulate_seed_determinism` give the same numbers. MCC: 32 seeds. HH: the three rows of the
+test. "No FMA" is jax 0.12.1 with `--xla_cpu_max_isa=AVX`. Spikes, `ref` and `g` differ nowhere.
+
+| Observable | 0.10.2 | 0.11.2 | 0.12.1 | 0.12.1 no FMA | Smallest relevant defect | 10 x largest | Admissible |
+|---|---|---|---|---|---|---|---|
+| AdEx final `w` (pA) | 0 | 1.5e-5 | 1.5e-5 | 3.1e-5 | 5.0e-4 (`tauw_ms` x 1.0001); 3.0e-2 (one step short) | 3.1e-4 | yes |
+| MCC `sources` | 0 | 4.8e-7 | 1.9e-6 | 0 | 3.2e-4 (noise scale x 1.001) | 1.9e-5 | yes |
+| MCC `V_m` (mV) | 0 | 0 | 1.1e-5 | 0 | 3.0e-4 (noise scale x 1.001) | 1.1e-4 | yes |
+| HH `V_mV` peak, float32 (mV) | 1.1e-2 | 4.6e-3 | 4.2e-2 | 2.4e-4 | 1.8e-2 (weight x 1.001) | 0.42 | no |
+| HH `V_mV` 99th percentile, float32 (mV) | 1.8e-3 | 8.8e-4 | 8.0e-3 | 1.3e-4 | 1.3e-2 (weight x 1.001) | 8.0e-2 | no |
+| HH `V_mV` peak, float64 (mV) | 4.4e-12 | 4.8e-11 | 2.5e-11 | not run | 1.8e-5 (weight x 1.000001) | 4.8e-10 | yes |
+
+Defect columns give the smallest deviation over 12 seeds (AdEx), 32 seeds (MCC) or 3 rows (HH). The float64 HH
+defect is the largest gap of each row, 1.8e-5 to 3.0e-5 mV on all three versions (`hh_x64_defect.log`); `test_batch_multi_path_matches_serial_float64` checks it
+against the bound. All runs used one CPU; no bound was measured on another machine.
+
+Reading:
+- Rounding explains the HH gap: it falls by a factor of about 1e9 in float64 and the spikes agree. For AdEx and MCC
+  the gap is one unit in the last place of `w` and `sources` (two for `w` without FMA or without XLA optimization). Without FMA or without XLA optimization the AdEx gap
+  stays, so FMA alone does not cause it (cause in the compiled code: unknown).
+- Without XLA optimization the MCC `V_m` gap is 1.26e-4 mV, above the 1.1e-4 mV proposed below, and ten times it
+  exceeds the smallest defect. The proposed `V_m` bound holds for default compiler settings only.
+- The exact `w` test passes on jax 0.11.2, inside the supported range, because of its three seeds: 11 of 96 seeds
+  differ by one unit in the last place. The exact MCC `sources` test likewise: 12 of 32 seeds differ.
+- AdEx `V_m` over all 500 steps of 192 seeds exceeds the 1e-4 mV contract on 0 seeds with jax 0.10.2, on 11 with 0.11.2
+  (at most 2.3e-4 mV) and on 5 with 0.12.1 (at most 1.4e-4 mV). The excess is inside the supported range already; the
+  tests' own seeds stay below the bound. In the 8 largest cases of each of 0.11.2 and 0.12.1 the cell is on its upstroke
+  (V near -40 mV, slope 6 to 10 mV/ms), where the exponential term would amplify a rounding error (inferred); the gap equals a time shift of at most 3.2e-5 ms,
+  and no spike moves. HN's ruling "do NOT raise on a future failure" stands, so the bound is unchanged and this is
+  reported for a ruling.
+
+Ruled (HN, 2026-12-24: "yes proceed" to these limits, to take effect only when jaxfne starts allowing jax 0.12): `w` atol 3e-4 pA; MCC `sources` atol 1.9e-5 and `V_m` atol 1.1e-4 mV; HH
+float32 asserts spikes and the 0.1 mV peak, and the float64 test `test_batch_multi_path_matches_serial_float64`
+(added now, a new check) carries the strict comparison. The one-ulp boundary control on `w` in
+`test_simulate_seed_determinism` would change with the bound; `g` and `ref` stay bitwise.
+
+Not ruled: the 1e-4 mV contract on AdEx `V_m`, and the six tests against stored values and the position digest, which hold on the recording CPU target only.
+
+Measured on `bdbec1f4` (the float64 defect on `55c89f8b`). The scripts and raw numbers are archived outside the repository, in
+`jax012_route_differences_2026-12-23` (ask the maintainers).

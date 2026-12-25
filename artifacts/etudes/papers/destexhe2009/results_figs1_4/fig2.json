@@ -1,0 +1,1089 @@
+{
+ "controls": {
+  "K4 TC a = 0": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "K5 gi = 0": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ]
+ },
+ "git_sha": "0e84218a55b31a9339418868b18125d78d299c3f",
+ "jax": "0.10.2",
+ "scored": [
+  {
+   "checks": {
+    "F2a alive": false,
+    "F2b RE rate 9.0-13.2 Hz": false,
+    "F2c TC/RE 0.45-0.55": false,
+    "F2d RE ISI CV < 0.05": false
+   },
+   "pass": false,
+   "ratio": null,
+   "re_hz": 0.0,
+   "re_isi_cv": null,
+   "seed": 101,
+   "tc_hz": 0.0
+  },
+  {
+   "checks": {
+    "F2a alive": false,
+    "F2b RE rate 9.0-13.2 Hz": false,
+    "F2c TC/RE 0.45-0.55": false,
+    "F2d RE ISI CV < 0.05": false
+   },
+   "pass": false,
+   "ratio": null,
+   "re_hz": 0.0,
+   "re_isi_cv": null,
+   "seed": 102,
+   "tc_hz": 0.0
+  },
+  {
+   "checks": {
+    "F2a alive": false,
+    "F2b RE rate 9.0-13.2 Hz": false,
+    "F2c TC/RE 0.45-0.55": false,
+    "F2d RE ISI CV < 0.05": false
+   },
+   "pass": false,
+   "ratio": null,
+   "re_hz": 0.0,
+   "re_isi_cv": null,
+   "seed": 103,
+   "tc_hz": 0.0
+  },
+  {
+   "checks": {
+    "F2a alive": false,
+    "F2b RE rate 9.0-13.2 Hz": false,
+    "F2c TC/RE 0.45-0.55": false,
+    "F2d RE ISI CV < 0.05": false
+   },
+   "pass": false,
+   "ratio": null,
+   "re_hz": 0.0,
+   "re_isi_cv": null,
+   "seed": 104,
+   "tc_hz": 0.0
+  },
+  {
+   "checks": {
+    "F2a alive": false,
+    "F2b RE rate 9.0-13.2 Hz": false,
+    "F2c TC/RE 0.45-0.55": false,
+    "F2d RE ISI CV < 0.05": false
+   },
+   "pass": false,
+   "ratio": null,
+   "re_hz": 0.0,
+   "re_isi_cv": null,
+   "seed": 105,
+   "tc_hz": 0.0
+  }
+ ],
+ "sensitivity": {
+  "RE as printed": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "Vpeak=-37.5": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "dt=0.025": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "duration 20 s": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "g=25": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "g=35": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "g=60": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "kick 200 Hz": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "kick 400 Hz": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "kick 6 nS": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "kick both TC": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ],
+  "kick one RE": [
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 101,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 102,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 103,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 104,
+    "tc_hz": 0.0
+   },
+   {
+    "checks": {
+     "F2a alive": false,
+     "F2b RE rate 9.0-13.2 Hz": false,
+     "F2c TC/RE 0.45-0.55": false,
+     "F2d RE ISI CV < 0.05": false
+    },
+    "pass": false,
+    "ratio": null,
+    "re_hz": 0.0,
+    "re_isi_cv": null,
+    "seed": 105,
+    "tc_hz": 0.0
+   }
+  ]
+ },
+ "verdict": "FAIL"
+}

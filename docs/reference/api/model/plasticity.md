@@ -45,7 +45,8 @@ class STDPState:
 ```
 
 State variables of the STDP synapse model: running pre/postsynaptic eligibility
-traces alongside the weight matrix, passed through `jax.lax.scan`.
+traces alongside the weight matrix. It is a plain dataclass that JAX does not register as a pytree:
+carry its three arrays, for example as a tuple, through `jax.lax.scan`.
 
 **Fields:**
 

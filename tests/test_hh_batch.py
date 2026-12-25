@@ -106,7 +106,9 @@ def _assert_multi_path_voltage_parity(out_v: np.ndarray, ref_v: np.ndarray, *, x
         assert float(np.quantile(diff, 0.99)) < 5e-3
 
 
-def test_batch_multi_path_matches_serial():
+def _multi_path_voltages(weight_factor: float = 1.0):
+    """(batch, serial) voltages per batch row, spikes checked equal; ``weight_factor`` scales the
+    serial weights (planted defect)."""
     params = make_hh_params(["E", "E"])
     morph = reference_4comp_morphology()
     n_steps, dt = 800, 0.025
@@ -123,20 +125,37 @@ def test_batch_multi_path_matches_serial():
     counts = np.asarray(out["spikes"]).sum(axis=(1, 2))
     assert all(int(c) > 0 for c in counts), \
         "every multi batch element must spike, got %r" % (counts,)
+    pairs = []
     for b in range(3):
         ref = simulate_hh(params, n_steps=n_steps, dt_ms=dt,
-                          I_ext_nA=nA[b], edge_weight_uS=uS[b], **shared)
+                          I_ext_nA=nA[b], edge_weight_uS=uS[b] * weight_factor, **shared)
         np.testing.assert_array_equal(np.asarray(out["spikes"][b]),
                                       np.asarray(ref["spikes"]))
-        # float32 rounding near steep AP upstroke steps differs between the
-        # vmapped and serial XLA programs (observed up to 0.0233 mV on Linux
-        # CPU jaxlib 0.11.2, release-test (3.15) run 49157459030), while 99%
-        # of trajectory samples stay within 5e-3 mV and spikes match exactly;
-        # under JAX_ENABLE_X64 the difference is < 1e-10 mV.
-        _assert_multi_path_voltage_parity(
-            np.asarray(out["V_mV"][b]), np.asarray(ref["V_mV"]),
-            x64=bool(jax.config.jax_enable_x64),
-        )
+        pairs.append((np.asarray(out["V_mV"][b]), np.asarray(ref["V_mV"])))
+    return pairs
+
+
+def test_batch_multi_path_matches_serial():
+    # float32 rounding near steep AP upstroke steps differs between the
+    # vmapped and serial XLA programs (observed up to 0.0233 mV on Linux
+    # CPU jaxlib 0.11.2, release-test (3.15) run 49157459030), while 99%
+    # of trajectory samples stay within 5e-3 mV and spikes match exactly;
+    # under JAX_ENABLE_X64 the difference is < 1e-10 mV.
+    for batch_v, serial_v in _multi_path_voltages():
+        _assert_multi_path_voltage_parity(batch_v, serial_v, x64=bool(jax.config.jax_enable_x64))
+
+
+@pytest.mark.x64
+def test_batch_multi_path_matches_serial_float64():
+    """The strict batch check. The float64 gap is at most 4.84e-11 mV (one Linux CPU, jax 0.10.2,
+    0.11.2 and 0.12.1); the bound is 10 times that (O-NUM procedure). A weight wrong by one part in a
+    million exceeds it in every row."""
+    atol_mv = 5e-10
+    for batch_v, serial_v in _multi_path_voltages():
+        assert batch_v.dtype == serial_v.dtype == np.float64
+        np.testing.assert_allclose(batch_v, serial_v, rtol=0, atol=atol_mv)
+    for batch_v, serial_v in _multi_path_voltages(weight_factor=1.0 + 1e-6):
+        assert float(np.max(np.abs(batch_v - serial_v))) > atol_mv
 
 
 def test_batch_multi_path_parity_catches_subthreshold_error():

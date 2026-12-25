@@ -147,7 +147,7 @@
   - `artifacts/changelog.d/`: empty; `v0.5.15` changelog block is hand-written in `docs/reference/changelog.md`.
   - Stage B SHA restamp across `v0_5_15_owner_decision_packet.md`, `jaxfne-0-5-15-full.md`, and `state.md` after Step 8 exact-SHA gates.
   - `ISSUE_LOG.md` bounded `P-052`/`P-056` vs `jaxfne-release/SKILL.md` open-section rule.
-  - `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`) and `todo_stack.md` owner queue (`task-neuroai-2027`): untouched owner-held rows.
+  - `open_stack.md` (`O-FIG05`, `O-V0515`, `O-ARXIV`): untouched owner-held rows.
   - `artifacts/memory.md` (`jaxfne.multiscale` row pending public-tier ruling) and `58` unpinned historical files outside `etudes/`/`runs/` (future warehouse archival pass).
 
 

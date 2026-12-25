@@ -1,0 +1,520 @@
+{
+  "git_sha": "ddd19f1023672fcf7e80ef4154f2e070d2c30bab",
+  "criteria_file": "CRITERIA_P6_FRESH.md",
+  "owner_signed": false,
+  "seeds": [
+    101,
+    102,
+    103,
+    104
+  ],
+  "dt_ms": 0.1,
+  "criteria": {
+    "BRU-E1": {
+      "value": 59.4855,
+      "rel_err": 0.020008237232289967,
+      "band": 0.08,
+      "pass": true,
+      "pass_at_0p05": true
+    },
+    "BRU-E2": {
+      "value": 183.5,
+      "rel_err": 0.019444444444444445,
+      "band": 0.06,
+      "pass": true,
+      "pass_at_0p05": true
+    },
+    "BRU-E3": {
+      "value": 37.8215,
+      "rel_err": 0.0032228116710874668,
+      "band": 0.01,
+      "pass": true,
+      "pass_at_0p05": true
+    },
+    "BRU-E4": {
+      "value": 5.5011399999999995,
+      "rel_err": 0.00020727272727263178,
+      "band": 0.18,
+      "pass": true,
+      "pass_at_0p05": true
+    },
+    "BRU-E5": {
+      "value": 22.75,
+      "rel_err": 0.03409090909090909,
+      "band": 0.32,
+      "pass": true,
+      "pass_at_0p05": true
+    },
+    "BRU-Q1": {
+      "pass": true
+    },
+    "BRU-Q2B": {
+      "pass": true
+    },
+    "BRU-Q2D": {
+      "pass": true
+    },
+    "BRU-Q3": {
+      "pass": true,
+      "pass_as_label_asynchronous": false
+    }
+  },
+  "per_seed": {
+    "101": {
+      "BRU-E1": {
+        "value": 59.69052,
+        "rel_err": 0.01663064250411867,
+        "band": 0.08,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E2": {
+        "value": 178.0,
+        "rel_err": 0.011111111111111112,
+        "band": 0.06,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E3": {
+        "value": 37.90676,
+        "rel_err": 0.005484350132625878,
+        "band": 0.01,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E4": {
+        "value": 5.5056,
+        "rel_err": 0.0010181818181818675,
+        "band": 0.18,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E5": {
+        "value": 23.0,
+        "rel_err": 0.045454545454545456,
+        "band": 0.32,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-Q1": {
+        "pass": true
+      },
+      "BRU-Q2B": {
+        "pass": true
+      },
+      "BRU-Q2D": {
+        "pass": true
+      },
+      "BRU-Q3": {
+        "pass": true,
+        "pass_as_label_asynchronous": false
+      }
+    },
+    "102": {
+      "BRU-E1": {
+        "value": 59.31628,
+        "rel_err": 0.022796046128500887,
+        "band": 0.08,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E2": {
+        "value": 187.0,
+        "rel_err": 0.03888888888888889,
+        "band": 0.06,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E3": {
+        "value": 37.78116,
+        "rel_err": 0.0021527851458885148,
+        "band": 0.01,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E4": {
+        "value": 5.87616,
+        "rel_err": 0.0683927272727272,
+        "band": 0.18,
+        "pass": true,
+        "pass_at_0p05": false
+      },
+      "BRU-E5": {
+        "value": 20.0,
+        "rel_err": 0.09090909090909091,
+        "band": 0.32,
+        "pass": true,
+        "pass_at_0p05": false
+      },
+      "BRU-Q1": {
+        "pass": true
+      },
+      "BRU-Q2B": {
+        "pass": true
+      },
+      "BRU-Q2D": {
+        "pass": true
+      },
+      "BRU-Q3": {
+        "pass": true,
+        "pass_as_label_asynchronous": false
+      }
+    },
+    "103": {
+      "BRU-E1": {
+        "value": 59.49464,
+        "rel_err": 0.01985766062602975,
+        "band": 0.08,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E2": {
+        "value": 186.0,
+        "rel_err": 0.03333333333333333,
+        "band": 0.06,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E3": {
+        "value": 38.07764,
+        "rel_err": 0.010016976127320942,
+        "band": 0.01,
+        "pass": false,
+        "pass_at_0p05": true
+      },
+      "BRU-E4": {
+        "value": 5.36676,
+        "rel_err": 0.02422545454545451,
+        "band": 0.18,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E5": {
+        "value": 22.0,
+        "rel_err": 0.0,
+        "band": 0.32,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-Q1": {
+        "pass": true
+      },
+      "BRU-Q2B": {
+        "pass": true
+      },
+      "BRU-Q2D": {
+        "pass": true
+      },
+      "BRU-Q3": {
+        "pass": true,
+        "pass_as_label_asynchronous": false
+      }
+    },
+    "104": {
+      "BRU-E1": {
+        "value": 59.44056,
+        "rel_err": 0.02074859967051079,
+        "band": 0.08,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E2": {
+        "value": 183.0,
+        "rel_err": 0.016666666666666666,
+        "band": 0.06,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E3": {
+        "value": 37.52044,
+        "rel_err": 0.004762864721485468,
+        "band": 0.01,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E4": {
+        "value": 5.25604,
+        "rel_err": 0.04435636363636371,
+        "band": 0.18,
+        "pass": true,
+        "pass_at_0p05": true
+      },
+      "BRU-E5": {
+        "value": 26.0,
+        "rel_err": 0.18181818181818182,
+        "band": 0.32,
+        "pass": true,
+        "pass_at_0p05": false
+      },
+      "BRU-Q1": {
+        "pass": true
+      },
+      "BRU-Q2B": {
+        "pass": true
+      },
+      "BRU-Q2D": {
+        "pass": true
+      },
+      "BRU-Q3": {
+        "pass": true,
+        "pass_as_label_asynchronous": false
+      }
+    }
+  },
+  "must_fail": {
+    "Q1_on_B": true,
+    "Q2_on_C": true,
+    "Q3_on_B": true,
+    "E3_on_B_rate": true
+  },
+  "per_point": {
+    "A": [
+      {
+        "seed": 101,
+        "rate_hz": 333.24748,
+        "global_freq_hz": 194.0,
+        "cv_isi": 0.0006613264459937265,
+        "kappa": 1.0,
+        "spectral_excess": 125655.87420803565,
+        "label": "saturated",
+        "point": "A",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1085.2,
+        "raster": "spikes_seed101_A_dt0.1.npz"
+      },
+      {
+        "seed": 102,
+        "rate_hz": 333.27016,
+        "global_freq_hz": 180.0,
+        "cv_isi": 0.0007162096145037355,
+        "kappa": 1.0,
+        "spectral_excess": 128947.77568867167,
+        "label": "saturated",
+        "point": "A",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1163.3,
+        "raster": "spikes_seed102_A_dt0.1.npz"
+      },
+      {
+        "seed": 103,
+        "rate_hz": 333.23736,
+        "global_freq_hz": 196.0,
+        "cv_isi": 0.0006797307106440976,
+        "kappa": 1.0,
+        "spectral_excess": 136630.1596838117,
+        "label": "saturated",
+        "point": "A",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1183.2,
+        "raster": "spikes_seed103_A_dt0.1.npz"
+      },
+      {
+        "seed": 104,
+        "rate_hz": 333.26652,
+        "global_freq_hz": 190.0,
+        "cv_isi": 0.0005498012701356898,
+        "kappa": 1.0,
+        "spectral_excess": 136004.39640066825,
+        "label": "saturated",
+        "point": "A",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1344.0,
+        "raster": "spikes_seed104_A_dt0.1.npz"
+      }
+    ],
+    "B": [
+      {
+        "seed": 101,
+        "rate_hz": 59.69052,
+        "global_freq_hz": 178.0,
+        "cv_isi": 0.8324687164657608,
+        "kappa": 0.3050225457834762,
+        "spectral_excess": 129.10138567375085,
+        "label": "oscillatory",
+        "point": "B",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1200.5,
+        "raster": "spikes_seed101_B_dt0.1.npz"
+      },
+      {
+        "seed": 102,
+        "rate_hz": 59.31628,
+        "global_freq_hz": 187.0,
+        "cv_isi": 0.7543690188130169,
+        "kappa": 0.3019487268381652,
+        "spectral_excess": 92.11630798807683,
+        "label": "oscillatory",
+        "point": "B",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1223.7,
+        "raster": "spikes_seed102_B_dt0.1.npz"
+      },
+      {
+        "seed": 103,
+        "rate_hz": 59.49464,
+        "global_freq_hz": 186.0,
+        "cv_isi": 0.8076722953135687,
+        "kappa": 0.30283990734000676,
+        "spectral_excess": 116.56428854946768,
+        "label": "oscillatory",
+        "point": "B",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1221.1,
+        "raster": "spikes_seed103_B_dt0.1.npz"
+      },
+      {
+        "seed": 104,
+        "rate_hz": 59.44056,
+        "global_freq_hz": 183.0,
+        "cv_isi": 0.8171517528794884,
+        "kappa": 0.30257445164347213,
+        "spectral_excess": 116.68842267850825,
+        "label": "oscillatory",
+        "point": "B",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1388.9,
+        "raster": "spikes_seed104_B_dt0.1.npz"
+      }
+    ],
+    "C": [
+      {
+        "seed": 101,
+        "rate_hz": 37.90676,
+        "global_freq_hz": 140.0,
+        "cv_isi": 0.40477813172604477,
+        "kappa": 0.203552346773799,
+        "spectral_excess": 3.9996762083322324,
+        "label": "irregular",
+        "point": "C",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1176.1,
+        "raster": "spikes_seed101_C_dt0.1.npz"
+      },
+      {
+        "seed": 102,
+        "rate_hz": 37.78116,
+        "global_freq_hz": 130.0,
+        "cv_isi": 0.4073639226046542,
+        "kappa": 0.20080731945417518,
+        "spectral_excess": 2.3728986638539884,
+        "label": "irregular",
+        "point": "C",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1241.5,
+        "raster": "spikes_seed102_C_dt0.1.npz"
+      },
+      {
+        "seed": 103,
+        "rate_hz": 38.07764,
+        "global_freq_hz": 123.0,
+        "cv_isi": 0.40427962396951045,
+        "kappa": 0.2035781320692282,
+        "spectral_excess": 3.321055643645711,
+        "label": "irregular",
+        "point": "C",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1445.9,
+        "raster": "spikes_seed103_C_dt0.1.npz"
+      },
+      {
+        "seed": 104,
+        "rate_hz": 37.52044,
+        "global_freq_hz": 110.0,
+        "cv_isi": 0.4072984996711163,
+        "kappa": 0.20132942378545488,
+        "spectral_excess": 3.300376530070627,
+        "label": "irregular",
+        "point": "C",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1022.7,
+        "raster": "spikes_seed104_C_dt0.1.npz"
+      }
+    ],
+    "D": [
+      {
+        "seed": 101,
+        "rate_hz": 5.5056,
+        "global_freq_hz": 23.0,
+        "cv_isi": 0.6179006557673993,
+        "kappa": 0.10507907406677426,
+        "spectral_excess": 5.1864750306488725,
+        "label": "oscillatory",
+        "point": "D",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1159.2,
+        "raster": "spikes_seed101_D_dt0.1.npz"
+      },
+      {
+        "seed": 102,
+        "rate_hz": 5.87616,
+        "global_freq_hz": 20.0,
+        "cv_isi": 0.642877155116267,
+        "kappa": 0.1072337681923896,
+        "spectral_excess": 5.725532168357075,
+        "label": "oscillatory",
+        "point": "D",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1221.3,
+        "raster": "spikes_seed102_D_dt0.1.npz"
+      },
+      {
+        "seed": 103,
+        "rate_hz": 5.36676,
+        "global_freq_hz": 22.0,
+        "cv_isi": 0.6309376744378119,
+        "kappa": 0.09408270728606766,
+        "spectral_excess": 5.843624048497668,
+        "label": "oscillatory",
+        "point": "D",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1297.6,
+        "raster": "spikes_seed103_D_dt0.1.npz"
+      },
+      {
+        "seed": 104,
+        "rate_hz": 5.25604,
+        "global_freq_hz": 26.0,
+        "cv_isi": 0.6437808568178081,
+        "kappa": 0.08811093789390273,
+        "spectral_excess": 6.097459883354515,
+        "label": "oscillatory",
+        "point": "D",
+        "dt_ms": 0.1,
+        "dtype": "float32",
+        "backend": "cpu",
+        "wall_s": 1011.7,
+        "raster": "spikes_seed104_D_dt0.1.npz"
+      }
+    ]
+  }
+}
