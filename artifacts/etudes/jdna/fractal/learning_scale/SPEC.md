@@ -436,3 +436,48 @@ W (section 5, w_max 50, no inhibition) is the rival "weaker weights do the same"
 **Prediction.** 3 of 3 with a probability of 0.6; B 3 to 4 Hz, d' 1.5 to 3.5 in the long and 0.4 to 1.0 in the short arm, D/B 0.25 to 0.45. The most likely failure is a ring that outlasts 1.5 s.
 
 **Cost.** 3 to 4 h on the GPU, cap 6 h; at the cap the finished networks are reported without a verdict.
+
+## 20. Test 6: must inhibition grow while plasticity stays on? (fixed 2026-12-25, before its runs)
+
+**Relation to sections 18 and 19.** Tests 4 and 5 stand. This is no rescue of H, and no outcome is reported as "H passes". No rule and no kernel code changes. Section 18 barred other weights under its own question; here two stronger fixed weights serve only to ask whether a fixed value can do the work of a growing one. The reason is HN's ruling that connections should be balanced in learning, and the finding that the weights are not at rest.
+
+**Question.** One network is read out soon after training (E) and after 8 s more with plasticity on and without cues (L). Does one fixed E→PV weight keep both quiet, recalling and specific? Does L need more inhibition than E can bear? Or does no inhibition bring the pair back in L?
+
+**Seen before.** All results at d 12. On the CPU (5,184 cells, seeds 1 and 2, 6 cues per point): L bursts at 0.3 nS (sd 10-11 Hz), is quiet at 0.9 nS (0.9, 0.8 Hz) with B 2.6 and 4.2 Hz and D/B 0.94 and 0.70; E at 0.9 nS has B 1.2 and 2.0 Hz.
+
+**Networks.** H at d 12, seeds 21, 22, 23, trained as in test 4. L is E plus 8 s with plasticity on and without cues.
+
+**Frozen copies** (`drift.py`), E and L at E→PV 0.3, 0.6 and 0.9 nS.
+- For 0.6 and 0.9 nS the PV current is matched once per network, on the untrained network, to its PV rate at 0.3 nS (within 2 %), and used for E and L alike.
+- Every copy starts from the untrained state settled for 2 s at its own weight. Only the bytes of E or L are put in, so L does not inherit a burst.
+- 2 s to settle, sd over 3 s (after 1 s more, on a copy; the trials start from the state after the 2 s), 24 trials (8 cues to A, 8 to C, 8 sham, two permuted blocks, gaps of 1500 to 1700 ms, schedule seed 17000 + network seed), 1 s without cues, sd over 3 s again. With a first sd above 1 Hz the copy has failed and the cues are skipped.
+- Baseline of B: the untrained network at 0.3 nS, same trials.
+- One more weight, fixed now: if no weight passes both, and the largest that passes E and the smallest that passes L are neighbours, their geometric mean (0.42 or 0.73 nS) is run on both. No other weight is tried.
+
+**A copy passes** with sd ≤ 1 Hz before and after the cues, B ≥ 2 Hz and ≥ 3 times B before, lower bound of the gain above 0, d' ≥ 1, rates between 0.5 and 30 Hz, an E rate within a factor of 1.5 of the untrained network, and D ≤ B/2. The last limit is new, because d' is almost empty at this size; it is looser than the strict 1/3, which H misses anyway and which is reported beside it.
+
+**Validity.**
+- E at 0.3 nS passes in all three networks (test 5 on other seeds). Otherwise no verdict.
+- The mean bytes per level of E equal those of test 4 within 0.01. Otherwise no verdict.
+- D is the control for the pairing, inside the same quiet network: C and D were cued as often as A and B, never together.
+- An unmatched PV current voids that weight, and the network gets no label. Lost spikes: that network once more with a larger `--share`.
+
+**Label of a network.** A: 0.3 nS passes E and L. B: another single weight passes both. C: none passes both, but some weight passes L. D: no weight passes L, and at a weight that E passes L is steady (both sd ≤ 1 Hz, rates in range) but has lost the pair (D > B/2). W: no weight passes L, and it is steady only where E fails too or where it misses another limit. N: L is steady at no weight.
+
+**Decision:** the same label in 3 of 3. For A and B: one weight that passes E and L in all three networks, the smallest if there are several. Anything else is undetermined and not extended.
+- **A:** 8 s of plasticity do not break H, no growth is needed at this dose. Next: longer time, not depth.
+- **B:** a stronger fixed value does the same work, no growing inhibition. Next, in a new section: a genome with that weight from the first step, on unused seeds.
+- **C:** inhibition has to be stronger later than it may be at the start. Next: inhibition that follows the learned input, driven from outside the kernel, against the best fixed weight, with plasticity left on.
+- **D:** inhibition can keep the network quiet but not the pair. Work on inhibitory rules stops; the next section is about an E→E rule with a resting point.
+- **W:** the inhibition that calms L costs the recall in any case. Nothing follows for the pair or for growing inhibition.
+- **N:** local inhibition up to 0.9 nS does not calm L; the E→E rule has to be bounded first.
+
+No outcome alone justifies a change of the kernel.
+
+**Limit.** The weights of L were learned at 0.3 nS, partly during bursts if there are any, so L is harder than what a stronger inhibition from the start would face. This favours C, D and N over B. C is a reason to test growth in a learning network, no proof of it.
+
+**Power.** Three networks: a label in 3 of 3 has a true rate above 0.37 (one-sided 95 %). Within a quiet network the error of B is about 0.05 Hz and that of D/B about 0.03.
+
+**Prediction.** L at 0.3 nS bursts with a probability of 0.8. E has B 3.2, 2.3 and 1.7 Hz at the three weights. Labels: D 0.35, C 0.15, W 0.10, B 0.08, A 0.07, N 0.05, no common label or no verdict 0.20.
+
+**Cost.** 3 to 4 h on the GPU, cap 6 h; at the cap the finished networks are reported without a verdict.

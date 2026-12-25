@@ -31,8 +31,8 @@ def plan(seed: int) -> dict:
     return {arm: list(zip(order, draw[arm].integers(lo, hi + 1, len(order)).tolist())) for arm, (lo, hi) in GAPS.items()}
 
 
-def probe(lab, st, trials) -> dict:
-    """One continuous run. An answer is the E rate of a group in the 50 ms of the cue minus that in the 50 ms before."""
+def probe(lab, st, trials, end=None) -> dict:
+    """One continuous run. An answer is the E rate of a group in the 50 ms of the cue minus that in the 50 ms before. The last state is appended to ``end``."""
     got, st, weights = {"A": [], "C": [], "": []}, tr.copy(st), tr.digest(st)
     times, now = {k: [] for k in got}, 0
 
@@ -54,6 +54,8 @@ def probe(lab, st, trials) -> dict:
         got[kind].append([lab.rate(during, k) - lab.rate(before, k) for k in "ABCD"])
     lab.finite &= bool(np.isfinite(np.asarray(st["V"])).all())
     assert tr.digest(st) == weights, "the frozen weights moved"
+    if end is not None:
+        end.append(st)
     return {"A": got["A"], "C": got["C"], "sham": got[""], "onset_ms": {"A": times["A"], "C": times["C"], "sham": times[""]}}
 
 
