@@ -68,7 +68,7 @@ def features(out, image):
 
 
 def one_image(route, data, standard, deviant):
-    """Every run with one standard image: first presentation, silencing, open loop, shuffled weights, oddball."""
+    """Every run with one standard image: first presentation, silencing, held prediction, shuffled weights, oddball."""
     sim = port.simulate
     if route == "jaxfne":
         import jaxfne_route
@@ -79,20 +79,20 @@ def one_image(route, data, standard, deviant):
     def present(k, W=W, **kw):
         out = sim(W, [X[k:k + 1]], **kw)
         cut = {c: out[c][port.ISI_STEPS:, 0] for c in CELLS}
-        return features({**cut, "pred": out["pred"][0]}, X[k]), out["state"], cut
+        return features({**cut, "pred": out["pred"][0]}, X[k]), out["state"], cut, out["pred"][0]
 
     row = {"standard_image": standard, "deviant_image": deviant}
-    row["control"], state, traces = present(standard)
+    row["control"], state, traces, final = present(standard)
     for name, kw in (("pv", {"silence": "pv"}), ("sst", {"silence": "sst"}), ("vip", {"silence": "vip"}),
-                     ("open_loop", {"feedback": 0.0}), ("shuffled", {"W": shuffled(W)})):
-        row[name], _, tr = present(standard, **kw)
+                     ("held", {"held": final[None]}), ("shuffled", {"W": shuffled(W)})):
+        row[name], _, tr, _ = present(standard, **kw)
         traces.update({f"{name}/{c}": x for c, x in tr.items()})
     row["standard"], row["deviant"] = {"1": {c: row["control"][c]["peak"] for c in CELLS}}, {}
     for place in range(2, max(PLACES) + 1):
         if place in PLACES:
             row["deviant"][str(place)] = {c: present(deviant, state=state)[0][c]["peak"] for c in CELLS}
         if place < max(PLACES):
-            got, state, _ = present(standard, state=state)
+            got, state, _, _ = present(standard, state=state)
             row["standard"][str(place)] = {c: got[c]["peak"] for c in CELLS}
     return row, {k: np.asarray(v[::10], dtype=np.float32) for k, v in traces.items()}
 
@@ -109,7 +109,8 @@ def score(rows):
     tests = {
         "RECON": lambda r: r["control"]["mse"] < r["shuffled"]["mse"],
         "OSC": lambda r: osc(r["control"], CELLS, 5.0, 7.5) and all(swing(r["control"], c) < 0.8 for c in CELLS),
-        "LOOP": lambda r: not any(r["open_loop"][c]["side_peak"][1] > 0.3 for c in PE),
+        "LOOP": lambda r: not any(r["held"][c]["side_peak"][1] > 0.3 for c in PE)
+        and 0.1 < sum(r["held"][c]["late_mean"] for c in PE) / sum(r["control"][c]["late_mean"] for c in PE) < 10,
         "PV-RAMP": lambda r: all(r["pv"][c]["late_mean"] > 10 * r["control"][c]["late_mean"]
                                  and r["pv"][c]["late_mean"] > r["pv"][c]["before_late_mean"] for c in PE),
         "PV-RHYTHM": lambda r: all(r["pv"][c]["late_sd_detrended"] < r["control"][c]["late_sd_detrended"] for c in PE),
@@ -119,7 +120,7 @@ def score(rows):
         "PV-COST": lambda r: r["pv"]["mse"] > r["control"]["mse"],
         # The same image as deviant (after another standard) and as fourth standard.
         "ODDBALL": lambda r: all(r["deviant"]["4"][c] > by_image[r["deviant_image"]]["standard"]["4"][c] for c in PE),
-        "EARLY": lambda r: r["deviant"]["2"]["ppe"] > r["deviant"]["6"]["ppe"],
+        "EARLY": lambda r: all(r["deviant"]["2"][c] > r["deviant"]["6"][c] for c in PE),
     }
     n = {k: sum(bool(t(r)) for r in rows) for k, t in tests.items()}
     need = int(np.ceil(0.9 * len(rows)))

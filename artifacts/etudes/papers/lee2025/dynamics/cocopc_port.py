@@ -60,7 +60,7 @@ def simulate(
     sequence: list[np.ndarray],
     *,
     silence: str | None = None,
-    feedback: float = 1.0,
+    held: np.ndarray | None = None,
     state: dict | None = None,
     dt_ms: float = DT_MS,
     tau_ms: float = TAU_MS,
@@ -69,8 +69,8 @@ def simulate(
 ) -> dict:
     """Present each ``(batch, n_in)`` array of ``sequence`` for ``stim_steps``, after ``isi_steps`` of blank input.
 
-    ``silence`` sets one interneuron type to zero in both error circuits. ``feedback`` scales the prediction; 0 opens the
-    loop between the areas. Units update in the authors' order, each from the newest values. Returns population means
+    ``silence`` sets one interneuron type to zero in both error circuits. ``held``, shape ``(batch, n_in)``, replaces the
+    prediction by a constant and so opens the loop between the areas. Units update in the authors' order, each from the newest values. Returns population means
     ``rep``, ``ppe`` and ``npe``, shape ``(steps, batch)``, the last prediction, shape ``(batch, n_in)``, and ``state``.
     ``state`` (from an earlier result) continues that run; without it all rates start at 0.
     """
@@ -97,7 +97,7 @@ def simulate(
             x = image.T if t >= isi_steps else np.zeros((n_in, batch))
             e0 = step(e0, x)
             pred = W.T @ rep
-            p = feedback * pred
+            p = pred if held is None else held.T
             cell("p_pyr", e0 - r["p_pv"] - r["p_sst"] + r["p_pyr"])
             cell("p_pv", r["p_pyr"] + p)
             cell("p_sst", r["p_pyr"] - r["p_vip"] + p)

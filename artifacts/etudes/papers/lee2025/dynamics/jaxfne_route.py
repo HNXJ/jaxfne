@@ -36,7 +36,7 @@ FORWARD = (("p_pyr", "e1"), ("n_pyr", "i1"))
 PREDICTED = ("p_pv", "p_sst", "p_vip", "n_pyr", "n_sst", "n_vip")
 
 
-def build_edges(W: np.ndarray, *, silence: str | None = None, feedback: float = 1.0):
+def build_edges(W: np.ndarray, *, silence: str | None = None, loop: bool = True):
     """Return ``(offsets, n_units, pre, post, weight)``. A silenced cell type loses its input and stays at 0."""
     n_hid, n_in = W.shape
     sizes = {**dict.fromkeys(INPUT_GROUPS, n_in), **dict.fromkeys(HIDDEN_GROUPS, n_hid)}
@@ -58,9 +58,9 @@ def build_edges(W: np.ndarray, *, silence: str | None = None, feedback: float = 
     w = W[hid, inp]
     for src, tgt in FORWARD:
         add(src, tgt, inp, hid, w)
-    if feedback:
+    if loop:
         for tgt in PREDICTED:
-            add("rep", tgt, hid, inp, feedback * w)
+            add("rep", tgt, hid, inp, w)
     return at, int(starts[-1]), np.concatenate(pre), np.concatenate(post), np.concatenate(weight)
 
 
@@ -69,7 +69,7 @@ def simulate(
     sequence: list[np.ndarray],
     *,
     silence: str | None = None,
-    feedback: float = 1.0,
+    held: np.ndarray | None = None,
     state: np.ndarray | None = None,
     dt_ms: float = DT_MS,
     tau_ms: float = TAU_MS,
@@ -78,7 +78,7 @@ def simulate(
 ) -> dict:
     """Same arguments and results as ``cocopc_port.simulate``; the images of a batch run one by one."""
     n_hid, n_in = W.shape
-    at, n, pre, post, weight = build_edges(W, silence=silence, feedback=feedback)
+    at, n, pre, post, weight = build_edges(W, silence=silence, loop=held is None)
     params = dataclasses.replace(
         make_rate_params([f"U{i}" for i in range(n)]),
         tau_ms=np.full(n, float(tau_ms)), transfer=("relu",) * n, gain=np.ones(n), sigma=np.zeros(n),
@@ -91,6 +91,10 @@ def simulate(
         ext = np.zeros((span * len(sequence), n))
         for k, image in enumerate(sequence):
             ext[k * span + isi_steps:(k + 1) * span, at["e0"]:at["e0"] + n_in] = image[b]
+        if held is not None:
+            for tgt in PREDICTED:
+                if tgt[2:] != silence:
+                    ext[:, at[tgt]:at[tgt] + n_in] += held[b]
         start = params if state is None else dataclasses.replace(params, r0=state[b])
         rates = simulate_rate_edge(
             start, n_steps=ext.shape[0], dt_ms=dt_ms, edge_pre=pre, edge_post=post, edge_weight=weight,
