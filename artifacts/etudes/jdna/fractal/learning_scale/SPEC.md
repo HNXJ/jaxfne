@@ -530,3 +530,19 @@ B and D are averaged because one readout is noisy (errors of 0.22 to 0.68 Hz wit
 **Prediction.** Supported 0.6, undetermined 0.2, refuted 0.1, no verdict 0.1. The most likely miss is B below 2 Hz. "stronger": C-D above half of A-B at 32 s, 0.8.
 
 **Cost.** 30 runs of 10 to 25 min on one CPU each.
+
+## 22. Test 8: test 7 again with a baseline that can be measured (fixed 2026-12-25, before its runs)
+
+**Standing.** Test 7 stays undetermined. Its two failures were at the limit B ≥ 3 times B before, where "before" was one readout with an error of 0.3 to 0.6 Hz in a network with a slow rhythm. This section repairs that measurement after seeing it fail, so it is a repeat on new networks, not a second reading of the old ones. The rule, its three numbers, the dose, the inhibition and every other limit are those of section 21. After this test there is no third.
+
+**Networks.** Seeds 41 to 52, not used before. Arms "paired" and "unpaired" of section 21, and "untrained": the same network and rule with 0 rounds. The present rule is not run again; it broke in 6 of 6 networks.
+
+**Two changes.** The present rule and its validity point are dropped, as said above. And "B before" is B of the untrained network with the same seed, averaged over the same four times (1, 8, 16, 32 s) as B after learning. Its error is about 0.2 Hz. The slow rhythm of the untrained network decays over these 32 s, so the average mixes a rhythmic and a calmer state, at the same times as after learning. The limit now binds only if B before exceeds 0.67 Hz, so B ≥ 2 Hz will decide in most networks.
+
+**Decision.** Every network is judged by the limits of section 21 with this baseline. Validity: all 12 unpaired networks meet their limits of section 21, and all 36 runs are there. Supported: at least 10 of 12 pass and no paired network fails by its sd. Refuted in this form: 6 or fewer. Else undetermined. The consequences are those of section 21.
+
+**Power.** In test 7 B had a mean of 2.64 and a sd of 0.51 Hz between networks, so about 0.89 of them lie above 2 Hz. With 0.88 per network, 10 of 12 is reached with a probability of 0.83; with 0.80 it is 0.56 and with 0.75 0.39, and the rate is known from six networks only. 10 of 12 shows a pass rate above 0.56 (one-sided 95 %).
+
+**Prediction.** Supported 0.75, undetermined 0.2, refuted or no verdict 0.05. The most likely miss is B below 2 Hz.
+
+**Cost.** 36 runs of 10 to 25 min on one CPU each.

@@ -289,3 +289,23 @@ E is the network after training, L the same after 8 s more with plasticity on an
 - **What differs between the labels is small.** L at 0.6 nS has D/B 0.49, 0.51, 0.57, on both sides of the limit of 0.5, with an error of about 0.03 per network (estimated in section 20). The direction is the same in all three: D/B rises from E to L at 0.6 and at 0.9 nS.
 - **The weights go the same way.** In-group byte 4.30, 4.30, 4.31 in E and 6.57, 6.59, 6.59 in L; A-B link 4.11, 4.12, 4.11 and 5.94, 5.99, 5.92; C-D link, never paired, 1.11, 1.11, 1.10 and 2.89, 2.92, 2.92. C-D over A-B goes from 0.27 to 0.49. All of this happens without a cue.
 - L was grown at 0.3 nS, partly during bursts. Whether the pair fades as fast under 0.6 nS from the start was not tested here.
+
+## Test 7: an E→E rule with a resting weight, in the small model (2026-12-25, commit `92408682`)
+
+**By the rule of SPEC.md section 21: undetermined.** 4 of 6 paired networks pass. Both validity points are met: the six unpaired networks are quiet, have no A-B link and do not recall, and the present rule bursts in 6 of 6. The model has 5,184 cells and carries the learned input of d 12; nothing here is evidence about size.
+
+| Seed | verdict | in-group / A-B / C-D byte at 32 s | largest sd (Hz, limit 1) | B, mean of four times (Hz, limit 2) | B before (Hz) | B, unpaired network (Hz) | D (Hz) |
+|---|---|---|---|---|---|---|---|
+| 31 | pass | 3.31 / 3.28 / 0.04 | 0.60 | 2.46 | -0.20 ± 0.40 | 0.17 | 0.16 |
+| 32 | fail: B < 3 x B before | 3.28 / 3.19 / 0.04 | 0.56 | 3.11 | 1.06 ± 0.43 | 0.42 | 0.08 |
+| 33 | pass | 3.30 / 3.17 / 0.05 | 0.59 | 2.04 | -0.12 ± 0.32 | 0.09 | 0.22 |
+| 34 | pass | 3.30 / 3.30 / 0.04 | 0.59 | 3.39 | -0.06 ± 0.42 | 0.09 | 0.09 |
+| 35 | pass | 3.30 / 3.22 / 0.03 | 0.61 | 2.25 | 0.19 ± 0.37 | 0.20 | 0.11 |
+| 36 | fail: B < 3 x B before | 3.32 / 3.30 / 0.03 | 0.58 | 2.58 | 0.99 ± 0.58 | 0.06 | 0.01 |
+
+- **Both failures are at the limit against the baseline, probably because that baseline is noisy (inferred).** B is 3.11 and 2.58 Hz, above its limit, but the one readout before learning gave 1.06 ± 0.43 and 0.99 ± 0.58 Hz. At that time every learned byte is 0 or 1 (mean below 0.01), so there is nothing to recall; the untrained network has a slow rhythm (sd about 2 Hz). The two values lie 2.4 and 1.7 standard errors from 0, and all six together fit noise around 0 (chi-square 9.5, 6 df). A real answer of these two untrained networks is not excluded; they were not probed again. The limit was fixed with this noise unnoticed. The verdict stands.
+- **Under the new rule the weights stay where training left them.** In the paired and unpaired networks no in-group, A-B or C-D mean changed by 0.001 byte or more between 1 and 32 s, and no cue-free spike passed the gate during the readouts.
+- **The present rule after the same 60 rounds** has an in-group byte of 10.4 to 11.0 at 1 s and 14.6 to 15.1 at 32 s; its sd is 2.0 to 2.4 Hz at 1 s and 23 to 33 Hz from 8 s on.
+- **A stronger fixed inhibition does not replace the rule (reported only).** The present rule with 0.6 nS and 20 rounds is quiet at 1 s in 6 of 6, passes 1 Hz by 8 s in 5 of 6 and bursts at 16 s in 6 of 6 (sd 12 to 19 Hz). C-D over A-B rises from 0.33 at 1 s to 0.48 at 8 s, before the large bursts.
+- **"together" did not do its job.** Cueing all four groups at once left a mean byte of 0.3 everywhere, so the worst case, all links learned, was not reached.
+- **Known price, seen.** 20 cues to B alone take the A→B byte from 2.8-3.6 to 1.0-1.1 and B to 0.5-1.1 Hz. 60 cues to A alone leave A→B as it was but erase most of B→A: the mean of both directions falls from 3.2-3.3 to 1.8-2.3.

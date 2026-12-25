@@ -1,11 +1,11 @@
-"""Test 7 (SPEC.md, section 21): an E->E rule with a resting weight, on the CPU.
+"""Tests 7 and 8 (SPEC.md, sections 21 and 22): an E->E rule with a resting weight, on the CPU.
 
 The network is genome H at depth 6 (5,184 cells) with the learned in-group inputs, the link and the cross level of depth 12:
 in-group levels 0..4 are the kernel's own, levels 5..10 are extra inputs from random cells of the same group with the delays of
 those levels, and the link and the cross level get the delays of levels 11 and 12. Cells, bytes, hashes and the additive rule are the kernel's.
 
-usage: surrogate.py run ARM SEED --out OUT.json      ARM: paired | unpaired | additive | stronger | together
-       surrogate.py verdict OUT.json ... --out OUT.json
+usage: surrogate.py run ARM SEED --out OUT.json      ARM: paired | unpaired | additive | stronger | together | untrained
+       surrogate.py verdict OUT.json ... --out OUT.json [--test 7 | 8]
 """
 from __future__ import annotations
 
@@ -36,8 +36,10 @@ ARMS = {
     "additive": (ADDITIVE, PAIRED, 60, (0.3, 173.0)),
     "stronger": (ADDITIVE, PAIRED, 20, (0.6, 161.0)),
     "together": (GATED, ALL, 60, (0.3, 173.0)),
+    "untrained": (GATED, PAIRED, 0, (0.3, 173.0)),
 }
-SEEDS = (31, 32, 33, 34, 35, 36)
+SEEDS = {7: tuple(range(31, 37)), 8: tuple(range(41, 53))}
+DECIDING = {7: ("paired", "unpaired", "additive"), 8: ("paired", "unpaired", "untrained")}
 TIMES = (1, 8, 16, 32)  # s of plasticity without cues after training
 TICK = 200  # windows of 5 ms per second
 
@@ -176,16 +178,16 @@ def quiet(r: dict) -> bool:
     return all(q["sd"] <= 1.0 for q in r["after"])
 
 
-def failed(r: dict) -> list:
+def failed(r: dict, B_before: float) -> list:
     """Limits of section 21 that one paired network misses."""
-    q, before = r["after"], r["before"]
+    q = r["after"]
     B, D = (float(np.mean([p[k] for p in q])) for k in "BD")
     link = q[0]["A_B"]
     limits = {
         "sd": quiet(r),
         "byte": all(3.3 / 1.3 <= p["in_group"] <= 3.3 * 1.3 for p in q),
         "held": all(abs(p[k] - q[0][k]) <= 0.05 * link for p in q for k in ("in_group", "A_B", "C_D")),
-        "B": B >= 2.0 and B >= 3 * before["B"],
+        "B": B >= 2.0 and B >= 3 * B_before,
         "last B": q[-1]["B"] > 1.65 * q[-1]["se_B"],
         "D": D <= B / 2,
     }
@@ -199,19 +201,22 @@ def unlearned(r: dict, paired: dict) -> bool:
     return quiet(r) and all(p["A_B"] <= first / 4 and p["into_B"] <= first / 4 for p in r["after"]) and B <= B_paired / 2
 
 
-def verdict(runs: list) -> dict:
-    """Section 21: paired networks that pass, and the two validity points."""
+def verdict(runs: list, test: int) -> dict:
+    """Sections 21 and 22: paired networks that pass, and the validity points."""
+    seeds = SEEDS[test]
     assert len({(r["arm"], r["seed"]) for r in runs}) == len(runs), "a network is given twice"
     by = {a: {r["seed"]: r for r in runs if r["arm"] == a} for a in ARMS}
-    if any(set(by[a]) != set(SEEDS) for a in ("paired", "unpaired", "additive")):
-        return dict(verdict="no verdict", reason="the three deciding arms need seeds 31 to 36")
-    misses = {s: failed(by["paired"][s]) for s in SEEDS}
-    unpaired = {s: unlearned(by["unpaired"][s], by["paired"][s]) for s in SEEDS}
+    if any(set(by[a]) != set(seeds) for a in DECIDING[test]):
+        return dict(verdict="no verdict", reason="a deciding arm lacks a seed or has another one")
+    before = {s: by["paired"][s]["before"]["B"] if test == 7 else float(np.mean([q["B"] for q in by["untrained"][s]["after"]])) for s in seeds}
+    misses = {s: failed(by["paired"][s], before[s]) for s in seeds}
+    unpaired = {s: unlearned(by["unpaired"][s], by["paired"][s]) for s in seeds}
     additive = {s: not quiet(r) or r["after"][-1]["in_group"] > 1.3 * r["after"][0]["in_group"] for s, r in by["additive"].items()}
-    n, valid = sum(not m for m in misses.values()), all(unpaired.values()) and sum(additive.values()) >= 5
+    n, valid = sum(not m for m in misses.values()), all(unpaired.values()) and (test == 8 or sum(additive.values()) >= 5)
     burst = any("sd" in m for m in misses.values())
-    label = "no verdict" if not valid else "supported" if n == 6 or (n == 5 and not burst) else "refuted" if n <= 3 else "undetermined"
-    return dict(verdict=label, passed=n, of=len(SEEDS), missed=misses, unpaired_valid=unpaired, additive_fails=additive)
+    enough = n == 6 or (n == 5 and not burst) if test == 7 else n >= 10 and not burst
+    label = "no verdict" if not valid else "supported" if enough else "refuted" if n <= len(seeds) // 2 else "undetermined"
+    return dict(test=test, verdict=label, passed=n, of=len(seeds), missed=misses, B_before=before, unpaired_valid=unpaired, additive_fails=additive)
 
 
 def main() -> None:
@@ -219,13 +224,14 @@ def main() -> None:
     p.add_argument("mode", choices=("run", "verdict"))
     p.add_argument("what", nargs="+")
     p.add_argument("--out", required=True)
+    p.add_argument("--test", type=int, choices=(7, 8), default=8)
     a = p.parse_args()
     if a.mode == "run":
         with tempfile.TemporaryDirectory() as folder:
             out = simulate(library(folder), a.what[0], int(a.what[1]))
     else:
         runs = [json.loads(Path(f).read_text()) for f in a.what]
-        out = dict(**verdict(runs), runs=runs)
+        out = dict(**verdict(runs, a.test), runs=runs)
         print(json.dumps({k: v for k, v in out.items() if k != "runs"}, indent=1))
     Path(a.out).write_text(json.dumps(out))
 
