@@ -168,3 +168,47 @@ Three development seeds per genome and depth. Six candidates and one fallback of
 **Consequence for a confirmation.** If the true pass rates are like these, the rule of SPEC.md section 7 (30 networks, at most two failures, none at d 14) would be met with a probability of about 0.03 with 20 cues. With 80 cues the large sizes alone would give between 0.2 and 0.9, depending on the true D/B, which these runs do not fix; d 4 fails too often for any number of cues. **No confirmation is run**, because a pass at d 14 would add little to what 5,184 cells already show.
 
 **What this does not show.** The genome is not one genome for all sizes yet: the present grammar counts levels from the bottom, so each depth needs its own number. The circuit is not nested either, because the lower levels carry no learned synapse and a new level changes which synapses learn. d 14 was not run. Seeds 1 to 3 also shaped the hypothesis. K2 has five learned synapses per E cell at every depth, so it does not lead to 10⁹ plastic synapses: at d 16 it has 24 million.
+
+## Balanced learning and two controls (2026-12-24, commit `8202d601`)
+
+Rules: SPEC.md section 17. No spike was lost.
+
+| Test | Verdict by the fixed rule |
+|---|---|
+| 1. The A-B link alone learns, d 12 | **undetermined**, 2 of 3 strict passes |
+| 2. No loop (F9), d 12 and d 14 | **passed**, 3 of 3 at both depths |
+| 3. Local E→PV→E inhibition added to frozen copies, d 12 | **undetermined** |
+
+### Tests 1 and 2
+
+| Genome | d | cells | rule of test 2 | strict | B before (Hz) | B (Hz) | D/B (limit 0.333) | d' (limit 1.0) | sd (Hz) |
+|---|---|---|---|---|---|---|---|---|---|
+| LinkOnly_d12 | 12 | 331,776 | not its rule | 2 of 3 | 0.11, 0.32, 0.16 | 3.35, 3.15, 3.29 | 0.369, 0.288, 0.115 | 1.55, 1.48, 2.32 | 0.57, 0.58, 0.58 |
+| F9 | 12 | 331,776 | 3 of 3 | 2 of 3 | 0.35, 0.63, 0.42 | 4.20, 3.95, 3.63 | 0.275, 0.181, 0.343 | 2.33, 2.61, 2.33 | 0.39, 0.38, 0.38 |
+| F9 | 14 | 1,327,104 | 3 of 3 | 3 of 3 | 0.44, 0.11, 0.59 | 3.81, 3.65, 3.76 | 0.117, 0.179, 0.166 | 2.52, 2.15, 2.13 | 0.44, 0.44, 0.44 |
+
+- **Test 1.** Seed 1 misses specificity alone. Recall is not in doubt, specificity is: with new cues seed 1 would pass with a probability of 0.3, seed 2 with 0.7 (bootstrap). Neither "one learned link is enough" nor "in-group levels are needed" may be concluded. The prediction (3 of 3) was missed.
+- **Test 2.** F9 learns on every level and recalls in networks of 331,776 and 1,327,104 cells (42 million synapses) with an sd of 0.4 Hz.
+- **F9 is quiet because it has no loop, not because it is balanced.** Learned synapses run from S to R, and R sends nothing. Nothing cancels the learned input. It grows with depth: from d 12 to d 14 the inputs per R cell rise by 15 %, the mean learned byte by 15 % (3.96 to 4.6), so the learned conductance by about a third. "Weight per synapse does not grow with depth" (stage 1, G274) does not hold for F9.
+- The price: a cue recalls one step. Chains (A→B→C) are impossible, because R has no output.
+- The rule of test 2 is loose. K2 and C at d 12 would meet it too, so the test does not show that the missing loop is the reason; that rests on the wiring. The two depths used different cue schedules, so a difference between them is not an effect of size.
+- F9 is not reliable at d 4 (1 of 6 strict passes on other seeds, before these tests). Of the predictions, "no peak of 3-6 Hz" holds in substance only: there is a peak at 5.7 Hz with under 1 % of the power (3-6 Hz together: 2 to 3 %).
+- A reviewer who had seen seeds 21 and 22 at d 14 forecast seed 23 before it was finished: B 3.7 ± 0.3 Hz, D/B 0.17, sd 0.44 Hz. Result: 3.76 Hz, 0.166, 0.44 Hz.
+
+### Test 3
+
+Seed 1, seed 2. The PV rate without cues is matched within 0.3 %.
+
+| E→PV (nS) | sd (Hz) | B (Hz) | D/B | d' | E rate (Hz) | PV current (pA) |
+|---|---|---|---|---|---|---|
+| 0.001 | 4.75, 4.77 | 4.82, 2.46 | -0.25, 0.99 | 0.75, 0.00 | 4.99, 5.01 | 0 |
+| 0.1 | 0.22, 0.18 | 2.36, 2.01 | -0.03, 0.40 | 1.39, 0.66 | 6.26, 6.26 | -3.3, -3.3 |
+| 0.3 | 0.06, 0.07 | 1.70, 1.77 | 0.31, 0.38 | 3.56, 2.43 | 6.24, 6.24 | -11.3, -11.3 |
+| 0.6 | 0.06, 0.05 | 1.23, 1.23 | 0.34, 0.38 | 4.68, 3.81 | 6.09, 6.09 | -23.2, -23.3 |
+
+- Not supported: no weight meets all limits in both seeds. At 0.1 nS seed 2 fails |D| ≤ B/3. Not refuted: at 0.1 nS B stays above 2 Hz in both seeds, in seed 2 by 0.007 Hz with a standard error of 0.44 Hz.
+- **The bursts vanish at every weight, and recall falls as the inhibition grows.** The second part contradicts the linear model of section 17, by which local inhibition leaves the link alone. At 0.3 and 0.6 nS the loss is far outside the error (B 1.70 ± 0.08 and 1.77 ± 0.11; 1.23 ± 0.04 twice).
+- At 0.3 and 0.6 nS the answers vary much less from cue to cue: d' rises to 2.4-4.7.
+- At 0.1 nS the network is quiet without cues (sd 0.2 Hz) but its sham answers have an sd of 1.3-1.7 Hz. The sd without cues does not measure how well an answer dies away.
+- The arms differ in more than inhibition: the E rate rises from 5.0 to 6.1-6.3 Hz, and in the 50 ms before a cue the PV rate is 3 to 4 % too low at 0.3 and 0.6 nS.
+- These copies learned without the inhibition. Whether a network learns with it is open.
