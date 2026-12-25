@@ -770,31 +770,37 @@ at amp 0.
 | single | 0.02 | 0, 1, 2 | 7818.8, 7512.4, 7940.6 | equal to within 0.01 | never |
 | reference | 1 | 1 | 404214.1 | 404213.8–404214.0 (2 draws) | 498, never |
 
-- With 12 draws, candidate 1's serial loss without the kappa term runs
-  from 6564 to 7452 (one-off probe). The serial path alone therefore does
-  not hold its own loss to 1 %.
+- With 12 draws (`--draws 12`), candidate 1's serial loss runs from 6612
+  to 7531. The serial path alone therefore does not hold its own loss to 1 %.
 - Batched, candidate 1 gives 6728.0 beside the other two candidates and
   7370.3 alone, from the same conductances.
+- In float64 the two paths agree on `single` at full scale (one-off probe):
+  mean |dV| at most 1.6e-5 mV over 600 ms, and PSD terms equal to 0.01. A
+  1.2e-7 relative change in the conductances still splits the float64 traces
+  in 5 of 6 runs (134–423 ms) and moves the PSD term by up to 4 %.
 - A finer step does not remove it: at dt 0.05 and 0.025 ms the split comes
-  at 90–230 ms. With the OU noise off there is no split in 400 ms.
-- float64 delays it: one float64 step splits two of the three candidates
-  by 404–540 ms, and a 1.2e-7 relative change still moves candidate 0's
-  PSD term by 3 %.
+  at 90–276 ms. With the OU noise off there is no split in 400 ms (one-off
+  probes).
 - Under the fit protocol (1500 ms, seeds 1–3; stub labels, no kappa term,
   one-off probe), the unperturbed run and 7 one-step draws have a loss SD
   of 94–157 (1.3–2.1 %) per candidate.
 - The reference row's loss is almost all rate penalty, so it is a weak
-  check by itself. Its traces are the stronger one: mean |dV| at most
-  7.4e-4 mV, PSD term within 8e-5 relative.
+  check by itself. Its traces are the stronger one. The largest batch-serial
+  mean |dV| seen is 5.2e-4 mV (jax 0.11.2, default CPU code) and 2.8e-3 mV
+  with CPU code limited to AVX; a 1 % conductance error gives at least 1.2e-2.
 
 Reading (inferred): the conductance conversion is the same on both paths,
 so the batch code does not mis-scale anything. The size of the synaptic
 density on the spiking compartment (S1/S2, §6.10: 1 µS = 397.9 mS/cm²) is
-what lets rounding grow, since weakening it 50-fold or moving the synapses
-to the distal compartment removes the effect. No batching that rounds
-differently from the serial path can meet the 1 % tolerance on `single` at
-full scale. `test_batch_follows_serial_where_rounding_is_not_amplified`
-checks the batch code at the two settings where rounding stays small.
+what lets rounding grow: weakening it 50-fold, or moving the synapses to
+the distal compartment, keeps the batch-serial mean |dV| below 3e-3 mV, and
+putting the reference cell's synapses on its spiking compartment brings the
+split back at 140–185 ms (one-off probe, one-step nudges). A
+float32 batch that rounds differently from the serial path cannot be relied
+on to meet the 1 % tolerance on `single` at full scale.
+`test_batch_follows_serial_where_rounding_is_not_amplified` checks the batch
+code at the two settings where rounding stays small: traces, PSD and kappa
+terms, and loss.
 
 Consequence (inferred): on `single`, loss differences of a few percent
 between candidates are the size of this rounding spread under stub labels.

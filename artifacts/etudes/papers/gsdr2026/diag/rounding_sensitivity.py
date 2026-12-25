@@ -22,11 +22,11 @@ from pathlib import Path
 
 import numpy as np
 
-_HERE = Path(__file__).resolve().parent
+_LANE = Path(__file__).resolve().parents[1]
 _repo_root = Path(__file__).resolve().parents[5]
-for _p in (_HERE.parent / "run", _HERE.parent / "fit", _repo_root):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+sys.path.insert(0, str(_LANE / "run"))
+sys.path.insert(0, str(_LANE / "fit"))
+sys.path.insert(0, str(_repo_root))
 
 import run_gsdr as rg  # noqa: E402
 from fit_gsdr import candidate_loss, candidate_losses_batch  # noqa: E402
