@@ -503,6 +503,7 @@ def test_site_writes_nothing_under_docs(tmp_path):
 def test_render_atlas_default_output_unchanged(tmp_path, monkeypatch):
     import datetime
 
+    pytest.importorskip("plotly")
     import jaxfne.vis.atlas_suite as suite
 
     real_datetime = datetime.datetime
@@ -545,7 +546,7 @@ def test_site_builds_a_docs_visual_slug(tmp_path, monkeypatch):
     import sys
     import types
 
-    import plotly.graph_objects as go
+    go = pytest.importorskip("plotly.graph_objects")
 
     import jaxfne.vis.exporters as exporters
 
@@ -765,7 +766,7 @@ def test_site_writes_a_light_and_a_dark_still_for_a_visual_slug(tmp_path, monkey
     import sys
     import types
 
-    import plotly.graph_objects as go
+    go = pytest.importorskip("plotly.graph_objects")
 
     from jaxfne.vis.figure_theme import DARK, LIGHT
 
@@ -787,7 +788,7 @@ def test_site_writes_a_light_and_a_dark_still_for_a_visual_slug(tmp_path, monkey
 
 
 def test_site_writes_a_light_and_a_dark_still_for_an_etude_panel(tmp_path, monkeypatch):
-    import plotly.graph_objects as go
+    go = pytest.importorskip("plotly.graph_objects")
 
     import scripts.rerun_etude_figures as rerun
     from jaxfne.vis.figure_theme import DARK, LIGHT
@@ -872,7 +873,7 @@ def _load_docs_visuals():
 
 
 def test_docs_visuals_write_a_light_and_a_dark_still(tmp_path, monkeypatch):
-    import plotly.graph_objects as go
+    go = pytest.importorskip("plotly.graph_objects")
 
     from jaxfne.vis.figure_theme import DARK, LIGHT
 

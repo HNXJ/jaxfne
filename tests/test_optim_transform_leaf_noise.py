@@ -8,8 +8,9 @@ every leaf and equal-shape leaves moved in lockstep.
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 import pytest
+
+optax = pytest.importorskip("optax")
 
 from jaxfne.optim.core import _leafwise_normal, agsdr_transform, gsdr_transform, sdr_transform
 

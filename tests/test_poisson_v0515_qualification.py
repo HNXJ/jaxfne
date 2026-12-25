@@ -7,7 +7,6 @@ import sys
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 import pytest
 from scipy.optimize import minimize
 
@@ -152,6 +151,7 @@ def test_07_autodiff_homogeneity_and_hessian_f64_subprocess():
 
 def test_08_traced_invalid_inputs_and_downstream_optimization_propagation():
     """Probe traced invalid inputs under jax.jit and downstream Optax / L-BFGS-B / residual behavior."""
+    optax = pytest.importorskip("optax")
     src = jnp.array([1.0, 0.0, -1.0], dtype=jnp.float32)
 
     @jax.jit
