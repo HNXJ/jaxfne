@@ -212,3 +212,9 @@ Seed 1, seed 2. The PV rate without cues is matched within 0.3 %.
 - At 0.1 nS the network is quiet without cues (sd 0.2 Hz) but its sham answers have an sd of 1.3-1.7 Hz. The sd without cues does not measure how well an answer dies away.
 - The arms differ in more than inhibition: the E rate rises from 5.0 to 6.1-6.3 Hz, and in the 50 ms before a cue the PV rate is 3 to 4 % too low at 0.3 and 0.6 nS.
 - These copies learned without the inhibition. Whether a network learns with it is open.
+
+**Why it calms and why recall falls** (reviewers, exploratory).
+
+- In a small bursting network (K1_3 with the E→PV synapse, d 4, 1,296 cells, CPU, seeds 1 and 2) the inhibition has to follow the E cells. Live it gives an sd of 0.8-1.6 Hz. The same conductance of the PV cells replayed from another time gives 4.9-6.0 Hz, a constant one 4.3-5.2 Hz. This control was not run at d 12.
+- The model had been misread: local inhibition also lowers a module's answer to the link (SPEC.md section 18). Measured B/A at d 12 is 0.10 for the link alone, 0.05 at 0.3 nS and 0.04 at 0.6 nS.
+- D/B near 0.3 starts from the learned bytes: the C-D link, never paired, ends at about 0.17 of the A-B link (0.12 in F9). Inhibition that is equal in both halves cannot change that ratio in the linear model.

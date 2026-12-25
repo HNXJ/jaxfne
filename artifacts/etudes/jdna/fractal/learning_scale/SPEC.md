@@ -350,3 +350,52 @@ Local inhibition acts on a module's own activity, so it cancels the loop and lea
 
 A frozen copy shows what matched inhibition does to weights learned without it. It does not show that a network learns with it.
 
+## 18. Test 4: learning with local inhibition present (fixed 2026-12-24, before its runs)
+
+**Correction of section 17.** "Local inhibition cancels the loop and leaves the link alone" is wrong as written. In the linear model a module with local inhibition of gain g answers a link w with w/(1 + g - (d-1)w). That is w only if g = (d-1)w; any inhibition above that costs recall. "No loop" is stable without being balanced: nothing cancels its learned input, which grows with depth.
+
+**Question.** Does a circuit that learns on every level recall the pair without bursts when local E→PV→E inhibition is present from the first step? If so, is a fixed inhibition enough up to d 14, or must it grow with the learned input?
+
+**Argument.** Let S be the slow gain of a module and P its gain for a 50 ms cue, both with inhibition g. Stability needs (d-1) w S < 1, recall is w P. So a fixed inhibition can move the depth limit, by raising P/S, but not remove it. An inhibitory learning rule is needed only where the fixed one fails by bursts. Vogels' rule on PV→E alone would not help G274: its PV cells get no input, so they cannot follow the E cells.
+
+**Seen before.** Section 17, and a pilot on the CPU: d 5 with 7 more learned inputs inside each module, so 11 learned in-group inputs as at d 12, schedule 3000. "Load" = learned in-group inputs per E cell times w_max/80.
+
+| E→PV (nS) | w_max | load | seeds | sd (Hz) | B (Hz) | d' |
+|---|---|---|---|---|---|---|
+| 0.3 | 120 | 16.5 | 1, 2, 3 | 1.04, 1.15, 1.08 | 5.4, 11.1, 9.2 | 1.39, 1.40, 0.94 |
+| 0.3 | 160 | 22 | 1 | 5.0 | 6.5 | 0.14 |
+| 0.3 | 120 | 25.5 | 1 | 5.0 | 9.5 | 0.37 |
+| none | 120 | 16.5 | 1 | 6.8 | 16.6 | 0.75 |
+| none | 50 | 6.9 | 1 | 1.8 | 6.3 | 1.02 |
+
+w_max 120 and 173 pA come from this pilot and from untrained d 4 networks (matched PV rate). Nothing is tuned further, and the PV current is the same at all depths.
+
+```json
+{"name":"H","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":173}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":120},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9},{"src":"E","dst":"PV","k0":24,"rho":0,"weight_nS":0.3}]}
+{"name":"H0","seed":1,"b":2,"d":4,"rho":1,"module":[{"name":"E","adex":"E","count":72,"excitatory":true,"i_ext_pA":345},{"name":"PV","adex":"PV","count":9,"excitatory":false,"i_ext_pA":177}],"conns":[{"src":"E","dst":"E","k0":1,"weight_nS":0.1,"plastic":true,"w_max_nS":120},{"src":"PV","dst":"E","k0":5,"rho":0,"weight_nS":9},{"src":"E","dst":"PV","k0":24,"rho":0,"weight_nS":0.001}]}
+```
+
+W (section 5, w_max 50, no inhibition) is the rival "weaker weights do the same".
+
+**Runs.** `strict.py` unchanged, network seeds 21 to 23.
+1. d 12, schedule 13000: H on three seeds, H0 on seeds 21 and 22.
+2. Only if H passes 3 of 3 and the control is valid: d 14, schedule 14000: H, then W, three seeds each.
+
+**A network passes** with sd ≤ 1 Hz, B ≥ 2 Hz and ≥ 3 times B before learning, a lower bound of the gain above 0, d' ≥ 1, "alive" and "calm". D/B and the strict score are reported beside every pass and do not decide: inhibition that is equal in both halves cannot change D/B in the linear model, and D/B lies near its limit in most quiet genomes. A pass means "recalls and tells the pair apart", not "meets the strict score".
+
+**Validity.** H0 has sd ≥ 3.5 Hz in both seeds; else step 1 is undetermined and step 2 is not run. The PV rate before learning (contest score) of H is within 5 % of H0 at the same seed; else H against H0 gets no verdict. Lost spikes: that run once more with a larger `--share`.
+
+**Decision, step 1.**
+- H 3 of 3: supported at d 12.
+- Two or more failures: refuted in this form, and the route of a fixed inhibition ends. No other weight is tried under this section.
+- One failure: undetermined, no step 2.
+
+**Decision, step 2.**
+- H 3 of 3: fixed inhibition is enough up to d 14, no learning rule is written for these sizes.
+- H fails in two or more networks by sd > 1 Hz (whatever else fails): the inhibition has to grow with the learned input. Only this justifies a change of the kernel.
+- Two or more failures of another kind: refuted at d 14, without a case for growing inhibition. One failure: undetermined.
+- W is read only if H passes 3 of 3. W fails in two or more: inhibition buys depth that weaker weights do not. W 3 of 3: inhibition is nothing special up to d 14. One failure: undetermined.
+
+**Predictions.** H at d 12: sd 0.1 to 0.5 Hz, B 2.5 to 4 Hz, D/B 0.25 to 0.4; 3 of 3 with a probability of 0.6. H0: sd 5 to 9 Hz, peak at 3 to 4 Hz. H at d 14 (load 19.5, between quiet and bursting in the pilot): 3 of 3 with 0.45; a failure would be by sd. W at d 14: at least two failures with 0.65.
+
+**Limits.** Three development networks per point: 3 of 3 gives a lower 95 % bound of 0.37 for the pass rate. The pilot is small and overstates B. A pass at d 14 does not show "every size"; the argument itself predicts a limit.
