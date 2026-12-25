@@ -1,7 +1,7 @@
 {
  "inputs": {
   "ledger": "artifacts/programme/gaps/next_steps_ledger.jsonl",
-  "sha256": "f7ea402de2fc31c9e28a85d6ec9e35aa17ef6ee15c0265a3d0a0b97b6aaa27be"
+  "sha256": "7e7d5dc87479b53ae3552c798e12dead24e9de4f1448decee21ef390a6199329"
  },
  "weights": {
   "untested_or_absent": 1.0,
@@ -15,54 +15,54 @@
    "kind": "replication",
    "lesson": "Rebound-bursting cells let asynchronous irregular activity survive in a much smaller network (Fig. 7B).",
    "falsifier": "At N = 500 with 5 % LTS cells against 0 %, on 10 fresh seeds each, survival time under the preregistered rule is not longer with LTS cells.",
-   "score": 4.0,
+   "score": 1.5625,
    "terms": {
     "L": 1.0,
     "unblocked": 0,
     "V": 1.0,
-    "q": 0.5,
+    "q": 0.333333333,
     "q_used": false,
     "hours": 0.25,
-    "cost_ratio": 1.0,
-    "C": 0.25
+    "cost_ratio": 2.56,
+    "C": 0.64
    },
    "place_reason": "score",
    "rank": 1
-  },
-  {
-   "id": "ns-mejias-r1r2",
-   "kind": "replication",
-   "lesson": "Superficial layers make gamma and deep layers alpha/low-beta, in the two-area network, on fresh seeds.",
-   "falsifier": "With deep drive raised from 6 to 10 on fresh seeds, superficial gamma or phase-amplitude coupling does not exceed an uncoupled null.",
-   "score": 4.0,
-   "terms": {
-    "L": 0.5,
-    "unblocked": 1,
-    "V": 1.0,
-    "q": 0.5,
-    "q_used": false,
-    "hours": 0.25,
-    "cost_ratio": 1.0,
-    "C": 0.25
-   },
-   "place_reason": "score",
-   "rank": 2
   },
   {
    "id": "ns-potjans-rescore",
    "kind": "replication",
    "lesson": "The full-scale column gives asynchronous irregular activity with the published layer rates; the synchrony measure in the first score was biased.",
    "falsifier": "After the synchrony estimator is fixed, the saved rasters of five seeds still fail the asynchrony criterion, or the layer rates are unchanged.",
-   "score": 3.333333333,
+   "score": 1.302083333,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.333333333,
+    "q_used": false,
+    "hours": 0.15,
+    "cost_ratio": 2.56,
+    "C": 0.384
+   },
+   "place_reason": "score",
+   "rank": 2
+  },
+  {
+   "id": "ns-izh-10k-timed",
+   "kind": "tensor",
+   "lesson": "The jaxfne library runs 10,000 two-variable neurons in real time at the paper's 1 ms step.",
+   "falsifier": "One timed 10,000-neuron, 1e6-synapse run at 1 ms takes longer than real time (at 0.1 ms and about 1e7 synapses the library took 20.7 s for 1 s, a dedicated kernel 0.147 s).",
+   "score": 1.0,
    "terms": {
     "L": 0.5,
     "unblocked": 0,
     "V": 0.5,
     "q": 0.5,
     "q_used": false,
-    "hours": 0.15,
+    "hours": 0.5,
     "cost_ratio": 1.0,
-    "C": 0.15
+    "C": 0.5
    },
    "place_reason": "score",
    "rank": 3
@@ -72,16 +72,16 @@
    "kind": "replication",
    "lesson": "One two-variable model with four parameters reproduces the resonator (RZ) damped oscillation and its switch to repetitive spiking.",
    "falsifier": "With a small sustained step plus a brief pulse, the 0.3 s single-cell run shows no damped oscillation, or no switch to repetitive spiking at the declared step size.",
-   "score": 2.0,
+   "score": 0.78125,
    "terms": {
     "L": 0.5,
     "unblocked": 0,
     "V": 0.5,
-    "q": 0.5,
+    "q": 0.333333333,
     "q_used": false,
     "hours": 0.25,
-    "cost_ratio": 1.0,
-    "C": 0.25
+    "cost_ratio": 2.56,
+    "C": 0.64
    },
    "place_reason": "score",
    "rank": 4
@@ -110,16 +110,16 @@
    "kind": "replication",
    "lesson": "The two-area E-PV-SST-VIP predictive-coding network oscillates near 6 Hz and its three interneuron silencings have distinct signatures.",
    "falsifier": "With a 2 s presentation (about 100 tau) and recorded traces, there is no damped oscillation or an autocorrelation peak near 6 Hz, or the silencing order differs from the declared one.",
-   "score": 2.0,
+   "score": 0.78125,
    "terms": {
     "L": 1.0,
     "unblocked": 0,
     "V": 1.0,
-    "q": 0.5,
+    "q": 0.333333333,
     "q_used": false,
     "hours": 0.5,
-    "cost_ratio": 1.0,
-    "C": 0.5
+    "cost_ratio": 2.56,
+    "C": 1.28
    },
    "place_reason": "score",
    "rank": 6
@@ -129,76 +129,19 @@
    "kind": "replication",
    "lesson": "Inhibitory plasticity grows inhibition onto predictable neurons and that inhibition removes the predictable spikes; only the first half is shown.",
    "falsifier": "With the same learned weights, jittering neuron 0's spikes by about 50 ms removes no less suppression than leaving them aligned, or the removed spikes are all independent ones, or an equal-weight control suppresses as much.",
-   "score": 2.0,
+   "score": 0.78125,
    "terms": {
     "L": 0.5,
     "unblocked": 0,
     "V": 0.5,
-    "q": 0.5,
+    "q": 0.333333333,
     "q_used": false,
     "hours": 0.25,
-    "cost_ratio": 1.0,
-    "C": 0.25
+    "cost_ratio": 2.56,
+    "C": 0.64
    },
    "place_reason": "score",
    "rank": 7
-  },
-  {
-   "id": "ns-izh-10k-timed",
-   "kind": "tensor",
-   "lesson": "The jaxfne library runs 10,000 two-variable neurons in real time at the paper's 1 ms step.",
-   "falsifier": "One timed 10,000-neuron, 1e6-synapse run at 1 ms takes longer than real time (at 0.1 ms and about 1e7 synapses the library took 20.7 s for 1 s, a dedicated kernel 0.147 s).",
-   "score": 1.0,
-   "terms": {
-    "L": 0.5,
-    "unblocked": 0,
-    "V": 0.5,
-    "q": 0.5,
-    "q_used": false,
-    "hours": 0.5,
-    "cost_ratio": 1.0,
-    "C": 0.5
-   },
-   "place_reason": "score",
-   "rank": 8
-  },
-  {
-   "id": "ns-wacongne-prospective",
-   "kind": "replication",
-   "lesson": "The mismatch response reflects active prediction, not passive habituation: it needs NMDA-dependent plasticity.",
-   "falsifier": "On 5 fresh seeds, a zero-weight (W = 0) arm shows the same oddball, alternation and omission responses as the trained network, or AA vs AB and BA vs BB do not differ on NMDA.",
-   "score": 0.5,
-   "terms": {
-    "L": 0.5,
-    "unblocked": 0,
-    "V": 0.5,
-    "q": 0.5,
-    "q_used": false,
-    "hours": 1.0,
-    "cost_ratio": 1.0,
-    "C": 1.0
-   },
-   "place_reason": "score",
-   "rank": 9
-  },
-  {
-   "id": "ns-tune-batch-defaults",
-   "kind": "fitting",
-   "lesson": "Batched candidates at B = 16 and 64 are faster than B = 1 without changing results.",
-   "falsifier": "Targeted batched receipts at B = 16 and 64 differ from B = 1 beyond the declared numerical equivalence, or are not faster.",
-   "score": 0.333333333,
-   "terms": {
-    "L": 1.0,
-    "unblocked": 0,
-    "V": 1.0,
-    "q": 0.5,
-    "q_used": false,
-    "hours": 3.0,
-    "cost_ratio": 1.0,
-    "C": 3.0
-   },
-   "place_reason": "least_tried_kind",
-   "rank": 10
   },
   {
    "id": "ns-mejias-30area",
@@ -217,26 +160,26 @@
     "C": 3.0
    },
    "place_reason": "score",
-   "rank": 11
+   "rank": 8
   },
   {
-   "id": "ns-brunel-ai-independent",
-   "kind": "replication",
-   "lesson": "The regular firing of the cells at point C (CV 0.40) belongs to the Brunel network, not to the jaxfne kernel.",
-   "falsifier": "An independent implementation of point C (one seed) gives a CV or kappa outside the spread of the jaxfne seeds (CV 0.40-0.41, kappa 0.20).",
-   "score": 0.25,
+   "id": "ns-tune-batch-defaults",
+   "kind": "fitting",
+   "lesson": "Batched candidates at B = 16 and 64 are faster than B = 1 without changing results.",
+   "falsifier": "Targeted batched receipts at B = 16 and 64 differ from B = 1 beyond the declared numerical equivalence, or are not faster.",
+   "score": 0.333333333,
    "terms": {
-    "L": 0.1,
+    "L": 1.0,
     "unblocked": 0,
-    "V": 0.1,
+    "V": 1.0,
     "q": 0.5,
     "q_used": false,
-    "hours": 0.4,
+    "hours": 3.0,
     "cost_ratio": 1.0,
-    "C": 0.4
+    "C": 3.0
    },
    "place_reason": "score",
-   "rank": 12
+   "rank": 9
   },
   {
    "id": "ns-optax-scan-loops",
@@ -255,7 +198,26 @@
     "C": 4.0
    },
    "place_reason": "score",
-   "rank": 13
+   "rank": 10
+  },
+  {
+   "id": "ns-wacongne-prospective",
+   "kind": "replication",
+   "lesson": "The mismatch response reflects active prediction, not passive habituation: it needs NMDA-dependent plasticity.",
+   "falsifier": "On 5 fresh seeds, a zero-weight (W = 0) arm shows the same oddball, alternation and omission responses as the trained network, or AA vs AB and BA vs BB do not differ on NMDA.",
+   "score": 0.1953125,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.333333333,
+    "q_used": false,
+    "hours": 1.0,
+    "cost_ratio": 2.56,
+    "C": 2.56
+   },
+   "place_reason": "score",
+   "rank": 11
   },
   {
    "id": "ns-mixfam",
@@ -274,7 +236,7 @@
     "C": 6.0
    },
    "place_reason": "score",
-   "rank": 14
+   "rank": 12
   },
   {
    "id": "ns-jdna-learning-at-scale",
@@ -293,7 +255,26 @@
     "C": 8.0
    },
    "place_reason": "score",
-   "rank": 15
+   "rank": 13
+  },
+  {
+   "id": "ns-brunel-ai-independent",
+   "kind": "replication",
+   "lesson": "The regular firing of the cells at point C (CV 0.40) belongs to the Brunel network, not to the jaxfne kernel.",
+   "falsifier": "An independent implementation of point C (one seed) gives a CV or kappa outside the spread of the jaxfne seeds (CV 0.40-0.41, kappa 0.20).",
+   "score": 0.09765625,
+   "terms": {
+    "L": 0.1,
+    "unblocked": 0,
+    "V": 0.1,
+    "q": 0.333333333,
+    "q_used": false,
+    "hours": 0.4,
+    "cost_ratio": 2.56,
+    "C": 1.024
+   },
+   "place_reason": "score",
+   "rank": 14
   }
  ],
  "waiting_for_HN": [
@@ -337,27 +318,19 @@
  "needs_hours": [],
  "ties": [
   [
-   "ns-destexhe-lts-7b",
-   "ns-mejias-r1r2"
-  ],
-  [
    "ns-izh-rz-step",
    "ns-lee-long-presentation",
    "ns-pcl-fig2-controls"
   ],
   [
    "ns-fit-recovery",
-   "ns-tune-batch-defaults",
-   "ns-mejias-30area"
-  ],
-  [
-   "ns-brunel-ai-independent",
-   "ns-optax-scan-loops"
+   "ns-mejias-30area",
+   "ns-tune-batch-defaults"
   ]
  ],
- "closures": 0,
+ "closures": 1,
  "closed_by_kind": {
-  "replication": 0,
+  "replication": 1,
   "jdna": 0,
   "tensor": 0,
   "integrated": 0,
@@ -366,7 +339,7 @@
  "least_tried_ranked_kind": "fitting",
  "unranked_kinds": [],
  "q_used": false,
- "note": "q is shown but not used: 0 of 20 closures; ranked by V / C",
+ "note": "q is shown but not used: 1 of 20 closures; ranked by V / C",
  "top5_sensitivity": {
   "L[untested_or_absent]x0.5": {
    "entering": [],

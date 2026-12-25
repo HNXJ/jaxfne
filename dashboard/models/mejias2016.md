@@ -34,3 +34,5 @@ P2 + P6 public-API qualification + **P3 v2 held-out (`seeds 20–24`) local/two-
 The 30-area run is not done. The authors' public repository holds the weighted feedforward and feedback fractions for the 30 areas; only the inter-area distances are missing.
 
 Fig. 4 (2026-12-24, unsigned criteria committed before the run): driving V1 raises V4 gamma, and driving V4 lowers V1 gamma and raises V1 alpha, in jaxfne and in a NumPy transcription of the authors' code; without the connections none of this happens. A constant input of the same mean gives 41 to 44 % of the V4 gamma rise, all of the V1 gamma drop, and a share of the V1 alpha rise on which the two routes disagree (`fig4/RESULT_FIG4.md`).
+
+Fig. 3 (2026-12-24, unsigned criteria committed before each run): with deep input raised from 4 to 10, superficial gamma and firing fall and superficial gamma follows deep alpha phase, on both routes and only with the connections between layers. The rise of deep alpha passes in jaxfne only and is larger without the connections. A first run with input 6 to 10 and shorter trials did not hold (`fig3/RESULT_FIG3.md`).
