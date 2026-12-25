@@ -137,6 +137,49 @@ def test_stage_and_verdict_wording_agree_across_the_records():
     assert examined == 3
 
 
+def test_promoted_section_groups_verified_papers_first_without_duplicates():
+    base = {"title": "T", "citation": "C", "release": "0.5.9", "stage": "P5"}
+    doc = {"papers": [
+        dict(base, id="active_one", **{"class": "in progress"}),
+        dict(base, id="cond_class", **{"class": "reproduced (conditional)"}),
+        dict(base, id="shown_lesson", **{"class": "mixed",
+                                         "lesson": {"claim": "Holds.", "state": "shown with conditions", "conditions": []}}),
+        dict(base, id="core_one", **{"class": "core method", "stage": None, "verdict": None}),
+    ]}
+    rendered = render(doc)
+    promo_idx = rendered.index("## Promoted and verified replications")
+    active_idx = rendered.index("## Active, partial, and in-progress replications")
+    core_idx = rendered.index("## Core method checks")
+    assert promo_idx < rendered.index("#model/cond_class)") < active_idx
+    assert promo_idx < rendered.index("#model/shown_lesson)") < active_idx
+    assert active_idx < rendered.index("#model/active_one)") < core_idx < rendered.index("#model/core_one)")
+    assert rendered.count("#model/cond_class)") == 1
+    assert rendered.count("#model/shown_lesson)") == 1
+
+    # Generated page keeps promoted rows above active rows and duplicates zero #model/ links.
+    page = OUT.read_text(encoding="utf-8")
+    links = [ln.split("#model/")[1].split(")")[0] for ln in page.splitlines() if "#model/" in ln]
+    assert len(links) == len(set(links)), f"duplicate #model/ links: {links}"
+    p_promo = page.index("## Promoted and verified replications")
+    p_active = page.index("## Active, partial, and in-progress replications")
+    p_core = page.index("## Core method checks")
+    assert p_promo < p_active < p_core
+    derived = json.loads((Path(__file__).resolve().parents[1] / "dashboard" / "data" / "replications.json")
+                         .read_text(encoding="utf-8"))["papers"]
+    for p in derived:
+        if p["class"] == "core method":
+            continue
+        pos = page.index(f"#model/{p['id']})")
+        is_promoted = (
+            p.get("class") in ("reproduced", "reproduced (conditional)")
+            or (p.get("lesson") or {}).get("state") in ("shown", "shown with conditions")
+        )
+        if is_promoted:
+            assert p_promo < pos < p_active, p["id"]
+        else:
+            assert p_active < pos < p_core, p["id"]
+
+
 def test_page_is_in_the_nav():
     nav = (Path(__file__).resolve().parents[1] / "mkdocs.yml").read_text(encoding="utf-8")
     assert "      - Replications: start/replications.md\n" in nav.replace("\r\n", "\n")

@@ -100,6 +100,23 @@ def audit_section(audit: dict) -> list:
     return lines
 
 
+def _is_promoted_verified(p: dict) -> bool:
+    """True when the strict class is reproduced (or conditional) or the lesson is shown (or with conditions)."""
+    return (
+        p.get("class") in ("reproduced", "reproduced (conditional)")
+        or (p.get("lesson") or {}).get("state") in ("shown", "shown with conditions")
+    )
+
+
+def _paper_row(p: dict) -> str:
+    lesson = p.get("lesson")
+    return (
+        f"| {title_cell(p)} | {cell(claim_line(lesson['claim'])) if lesson else NO_LESSON} "
+        f"| {cell(lesson['state']) if lesson else 'not stated'} | {conditions_cell(lesson)} "
+        f"| {cell(strict_result(p))} |"
+    )
+
+
 def render(sources: dict, audit: dict | None = None) -> str:
     lines = [
         "# Replications",
@@ -117,19 +134,33 @@ def render(sources: dict, audit: dict | None = None) -> str:
         "not tested). Strict result is the verdict",
         "from the signed criteria, unchanged. Replica is the share of the paper's result panels reproduced, out of 100",
         "(pass 1, partial 0.5, fail or not run 0).",
-        "",
-        "| Paper | Main lesson | State | Conditions | Strict result |",
-        "|---|---|---|---|---|",
     ]
     papers = [p for p in sources["papers"] if p["class"] != "core method"]
     core = [p for p in sources["papers"] if p["class"] == "core method"]
-    for p in papers:
-        lesson = p.get("lesson")
-        lines.append(
-            f"| {title_cell(p)} | {cell(claim_line(lesson['claim'])) if lesson else NO_LESSON} "
-            f"| {cell(lesson['state']) if lesson else 'not stated'} | {conditions_cell(lesson)} "
-            f"| {cell(strict_result(p))} |"
-        )
+    promoted = [p for p in papers if _is_promoted_verified(p)]
+    active = [p for p in papers if not _is_promoted_verified(p)]
+    table_head = [
+        "| Paper | Main lesson | State | Conditions | Strict result |",
+        "|---|---|---|---|---|",
+    ]
+    if promoted:
+        lines += [
+            "",
+            "## Promoted and verified replications",
+            "",
+            "Replications whose strict class is reproduced (including conditional) or whose main lesson is shown (including with conditions).",
+            "",
+            *table_head,
+            *[_paper_row(p) for p in promoted],
+        ]
+    if active:
+        lines += [
+            "",
+            "## Active, partial, and in-progress replications",
+            "",
+            *table_head,
+            *[_paper_row(p) for p in active],
+        ]
     if core:
         lines += ["", "## Core method checks", "",
                   "Checks of jaxfne's own code against closed forms and independent references. They have no paper "
