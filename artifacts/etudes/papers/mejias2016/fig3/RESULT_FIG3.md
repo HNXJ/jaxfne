@@ -50,4 +50,6 @@ everything else unchanged. Criteria and code were committed before the run (`a8c
   1e-7 on both. The rise comes from the drive itself, and the connections weaken it. It is no evidence of interaction.
 - Preferred phases agree across trials (locking 0.94 and 0.95; 0.12 and 0.31 without the connections).
 - The inputs and the length were changed after seeing the first result, so the follow-up stands beside it and does not
-  replace it. There is no third choice of inputs or length.
+  replace it. There is no third choice of inputs or length. The 0.001 line was not adjusted for the second look.
+- The follow-up criteria list the readings foreseen before the run. A split between the routes on DEEP-ALPHA was not among
+  them; it is unresolved under the rule in `CRITERIA_FIG3.md` for routes that disagree.
