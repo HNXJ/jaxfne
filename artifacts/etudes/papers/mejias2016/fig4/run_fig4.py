@@ -19,7 +19,7 @@ import numpy as np
 from scipy import signal, stats
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
