@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-25T02:59:09Z",
-    "dev_sha": "2816f1a5d318733cbea1facfa4ba7a01e29e07f6",
-    "data_revision": "120e64b14998fc9b8b5e6a7a223c88d47f3e607a9217c5df6a8c65fa4db495a0"
+    "utc": "2026-12-25T06:09:19Z",
+    "dev_sha": "657156944bc8649ceaab5f2fc52ac09a95147a74",
+    "data_revision": "fad817760f0cdb178753737b622e9503ba45a6254b0f7298b493a78927c2d274"
   },
   "papers": [
     {
@@ -7857,31 +7857,38 @@
           },
           {
             "id": "4C",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "4D",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "5C",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "6 control",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "6 PV off",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "6 SST off",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "6 VIP off",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (dynamics/RESULT_DYNAMICS.md), so not scored here"
           },
           {
             "id": "7C",
@@ -7910,20 +7917,20 @@
             "text": "Silencing PV, SST or VIP each disrupts inference in a different way (Fig. 6).",
             "discriminating": true,
             "state": "partly",
-            "note": "On seed 20 reconstruction error rises from 0.02267 (control) to 0.02337 (PV off), 0.02575 (SST off) and 0.03221 (VIP off), the paper's order; prediction error rises from 0.05 to 0.62 with PV off and falls to 0.0025 with VIP off, as reported, but SST off raises error only slightly where the paper reports no reconstruction, the oscillation classes are not scored, and every effect is far smaller than the paper's. Only final values are scored: the PV-off rise in prediction error and the VIP-off shutdown agree, but the SST-off signature (persistent undamped oscillation) and all rhythm effects are untested, and the error order PV < SST < VIP was found after the run, not declared as a gate.",
+            "note": "Full-size trained network, ten images, jaxfne and a NumPy transcription of the authors' code: PV off makes the error cells ramp up, SST off gives an undamped rhythm and VIP off silences them on 10 of 10 images on both routes; the paper's order of reconstruction error holds on 9 and 10. The rhythm does not shut down with PV off under the registered absolute measure (0 of 10 on both; the remaining variation is 0.4 % of the mean or less).",
             "criteria": null,
-            "record": "artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json",
-            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/score_p3_v2.json"
+            "record": "artifacts/etudes/papers/lee2025/dynamics/RESULT_DYNAMICS.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/dynamics/RESULT_DYNAMICS.md"
           },
           {
             "id": "oscillation",
             "text": "Representation and error cells show a damped oscillation of about 6 Hz whose frequency depends on the time constant (Fig. 4).",
             "discriminating": true,
-            "state": "not tested",
-            "note": "No spectrum or trace is scored. A sweep of the time constant cannot fail, since all units share one time constant and the dynamics depend on time over tau (frequency scales as 1/tau); the informative test is whether a damped oscillation exists at all, with its cycles and damping, over about 100 time constants of presentation.",
+            "state": "partly",
+            "note": "Every image has a side peak near 6 Hz (5.1 to 6.7 Hz) on both routes, and it disappears when the prediction is held constant (10 of 10). The registered test for a damped rhythm holds on 5 of 10 images in jaxfne and 6 of 10 in NumPy, with 9 needed: on some images the rhythm dies out too fast, on two in jaxfne it has not settled after 2 s. The dependence on the time constant is not scored, because it holds by construction.",
             "criteria": null,
-            "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
-            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
+            "record": "artifacts/etudes/papers/lee2025/dynamics/RESULT_DYNAMICS.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/dynamics/RESULT_DYNAMICS.md"
           },
           {
             "id": "motif",
@@ -7939,17 +7946,17 @@
             "id": "oddball",
             "text": "An oddball deviant raises prediction error, and an earlier deviant gives a larger peak (Fig. 5).",
             "discriminating": true,
-            "state": "not tested",
-            "note": "No oddball run exists; the full-scale run is deferred.",
+            "state": "fails",
+            "note": "The registered test needs a higher peak in both error cell types: 6 of 10 images on both routes, with 9 needed. PE+ alone is higher for the deviant on 7 (jaxfne) and 9 (NumPy) of 10, median ratio 1.39 and 1.48. An earlier deviant gives a higher peak in both types on 5 and 3 of 10. These are single images; the paper shows averages.",
             "criteria": null,
-            "record": "artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md",
-            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/p3_v2/RESULT_P3_V2.md"
+            "record": "artifacts/etudes/papers/lee2025/dynamics/RESULT_DYNAMICS.md",
+            "record_url": "https://github.com/hnxj/jaxfne/blob/dev/artifacts/etudes/papers/lee2025/dynamics/RESULT_DYNAMICS.md"
           }
         ],
         "conditions": [
           {
             "kind": "scale",
-            "text": "16 input and 8 hidden units instead of the paper's 784 or more; four block patterns, 12 training and 8 test items, 80 epochs."
+            "text": "Learning is shown only at toy size: 16 input and 8 hidden units instead of the paper's 784 or more; four block patterns, 12 training and 8 test items, 80 epochs."
           },
           {
             "kind": "setup",
@@ -7974,6 +7981,18 @@
           {
             "kind": "scoring",
             "text": "p6/RESULT_P6.md does not match its receipt p6/score_p6.json (trained error 0.03058 against 0.03731; PV off +4.26e-7 against +0.00121): they come from different runs. The values quoted here come from p3_v2 and the receipt."
+          },
+          {
+            "kind": "setup",
+            "text": "The full-size runs of Figs. 4 to 6 use the authors' trained weights, so they test the dynamics of the trained network and not learning."
+          },
+          {
+            "kind": "engine",
+            "text": "Figs. 4 to 6: jaxfne updates all units at once and the authors one cell group after another. This adds up to 1 ms of delay per connection and damps the rhythm less; the routes converge as the step shrinks."
+          },
+          {
+            "kind": "scoring",
+            "text": "Figs. 4 to 6: the criteria are unsigned; they were committed before the scored run and after a pilot on four other images."
           }
         ]
       }

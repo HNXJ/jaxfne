@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -128,3 +129,11 @@ def test_foreign_objects_and_wrong_files_are_refused(tmp_path):
 
     with pytest.raises(pickle.UnpicklingError, match="refused"):
         port._ArraysOnly(io.BytesIO(pickle.dumps(Path))).load()
+
+
+@pytest.mark.parametrize("name", ("authors", "jaxfne"))
+def test_stored_scores_follow_from_the_stored_rows(name):
+    stored = json.loads((HERE / "run" / f"score_{name}.json").read_text(encoding="utf-8"))
+    assert stored["images"] == [r["standard_image"] for r in stored["rows"]] and stored["n_images"] == 10
+    for key, value in run.score(stored["rows"]).items():
+        assert stored[key] == value, key
