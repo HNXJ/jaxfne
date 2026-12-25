@@ -16,9 +16,10 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
-import plotly
-import plotly.graph_objects as go
 import pytest
+
+plotly = pytest.importorskip("plotly")
+import plotly.graph_objects as go
 from plotly.io.json import to_json_plotly
 from plotly.subplots import make_subplots
 
