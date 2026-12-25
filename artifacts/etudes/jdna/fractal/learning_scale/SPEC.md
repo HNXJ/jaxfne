@@ -592,3 +592,13 @@ The test is not extended, and no number of the rule is tuned on these networks.
 **Prediction.** Supported 0.65, undetermined 0.1, refuted 0.2, no verdict 0.05. The most likely misses are B below 2 Hz, and a burst after the single cues. H had B 3.1 to 3.6 Hz with bytes of 4.1 to 4.3, so about 2.3 to 2.6 Hz is expected at 3.3. The networks are nearly alike at this size, so they will probably pass or fail together.
 
 **Cost.** About 1.5 h per paired and 1 h per unpaired network on the GPU, 5 GiB of its memory.
+
+### Note during the runs (2026-12-25, after the first two readouts of paired network 62; no rule above is changed)
+
+**What was seen.** Network 62 before learning: sd 1.97 Hz, B 0.86 with an error of 0.82 Hz. At 1 s: sd 0.07 Hz, in-group byte 3.26, B 2.60 with an error of 0.24 Hz, D 0.13 Hz. Nothing else.
+
+**The flaw.** The section says that one readout before learning is enough, from the 0.31 to 0.35 Hz of test 6. That does not carry over. In test 6 the untrained networks were quiet (sd 0.13 to 0.15 Hz); this one has a rhythm near 5 Hz, as the untrained networks of the small model had under this rule. The likely cause, not tested, is that the present rule already moves bytes in the first 0.6 s and the gated rule hardly does (mean byte 0.004). So the limits "B ≥ 3 times B before" and "gain above 0" rest on a noisy number, as in test 7. For network 62 the first of them asks for 2.58 Hz.
+
+**What follows.** The five runs go on, and the verdict is taken by the rules above, whatever this flaw does to it. It can make a network fail by chance, and with a low reading before learning it makes the limit weaker.
+
+**Secondary reading, fixed now.** After the five runs the same networks (seeds 62, 63, 64) are run with 0 rounds, with readouts at 1, 8 and 32 s. B before is then the mean of these three, as in section 22, for both limits; everything else stays. The result is given beside the verdict and called secondary. It does not replace the verdict: if the two differ, a new test on new seeds is needed.
