@@ -309,3 +309,21 @@ E is the network after training, L the same after 8 s more with plasticity on an
 - **A stronger fixed inhibition does not replace the rule (reported only).** The present rule with 0.6 nS and 20 rounds is quiet at 1 s in 6 of 6, passes 1 Hz by 8 s in 5 of 6 and bursts at 16 s in 6 of 6 (sd 12 to 19 Hz). C-D over A-B rises from 0.33 at 1 s to 0.48 at 8 s, before the large bursts.
 - **"together" did not do its job.** Cueing all four groups at once left a mean byte of 0.3 everywhere, so the worst case, all links learned, was not reached.
 - **Known price, seen.** 20 cues to B alone take the A→B byte from 2.8-3.6 to 1.0-1.1 and B to 0.5-1.1 Hz. 60 cues to A alone leave A→B as it was but erase most of B→A: the mean of both directions falls from 3.2-3.3 to 1.8-2.3.
+
+## Test 8: the rule with a resting weight on 12 new networks (2026-12-25, commit `9272cc34`)
+
+**By the rule of SPEC.md section 22: supported.** 12 of 12 paired networks pass, none is near the sd limit, and all 12 unpaired networks meet their limits. 12 of 12 shows a pass rate above 0.78 (one-sided 95 %) for networks of this small model: 5,184 cells with the learned input of d 12. It is a reason to test the rule at size, no evidence about size.
+
+| Over 12 networks | paired | unpaired | untrained |
+|---|---|---|---|
+| B, mean of four times (Hz) | 2.95 (sd 0.48, 2.20 to 3.84; limit 2) | -0.07 to 0.26 | -0.49 to 0.21 |
+| D, mean of four times (Hz) | -0.06 to 0.25 | -0.05 to 0.21 | -0.43 to 0.30 |
+| largest sd of a network (Hz) | 0.55 to 0.62 (limit 1) | 0.61 to 0.73 (limit 1) | 1.94 to 2.26 |
+| in-group byte at 32 s | 3.29 to 3.33 | 3.41 to 3.43 | below 0.01 |
+| A-B byte at 32 s | 3.20 to 3.33 | 0.08 to 0.09 | below 0.01 |
+| C-D byte at 32 s | 0.03 to 0.05 | 0.08 to 0.10 | below 0.01 |
+
+- **The weights hold.** From 1 to 32 s with plasticity on, no in-group, A-B or C-D mean of a trained network moved by more than 0.0004 byte. Without cues at most 0.000012 of the E spikes passed the gate.
+- **The resting weight is where the derivation puts it:** 3.3 bytes for links whose partner fired just before, below 0.1 for the others.
+- **The price stays.** 20 cues to B alone take the A→B byte from 2.78 to 3.61 to 0.93 to 1.11 and B to 0.46 to 1.34 Hz. After 60 cues to A alone B is still 2.18 to 3.61 Hz, but most of B→A is gone.
+- Not tested: other depths, all links learned at once, noise at every cell, and any larger network.
