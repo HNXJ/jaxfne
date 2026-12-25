@@ -624,6 +624,19 @@ def test_jansen_rit_readout_is_settled_and_redraws_fast(ui_run):
     assert max(p["ms"] for p in probe.values()) < 200, [p["ms"] for p in probe.values()]
 
 
+def test_the_drawn_dipoles_sit_where_the_note_says(ui_run):
+    """One dipole on the axis at the slider's depth; the pair 24 mm apart on the same depth shell."""
+    got = ui_run["dipole_probe"]
+    shell = 90.0 - got["depth"]
+    np.testing.assert_allclose(got["one"], [[0.0, -shell]], atol=1e-6)
+    two = np.array(got["two"])
+    assert two.shape == (2, 2)
+    np.testing.assert_allclose(np.linalg.norm(two, axis=1), shell, atol=1e-6)
+    assert np.linalg.norm(two[1] - two[0]) == pytest.approx(24.0, abs=1e-6)
+    note = next(w for w in ui_run["1280_light"]["widgets"] if w["kind"] == "dipole")["note"]
+    assert "24 mm apart" in note
+
+
 def test_theme_keyboard_and_reduced_motion(ui_run):
     ui = ui_run
     light = [w["stroke"] for w in ui["1280_light"]["widgets"]]

@@ -169,6 +169,23 @@ def main(spec_path: str, out_path: str) -> int:
     return 0
 
 
+# Centres (mm) of the arrows drawn in the side view at the default depth, with one dipole and with two.
+DIPOLE_PROBE = """
+async () => {
+  const root = document.querySelector('[data-live=dipole]');
+  const frames = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+  const centres = () => Array.from(root.querySelectorAll('svg line.s2, svg line.s3')).map((l) =>
+    [0, 1].map((k) => (Number(l.getAttribute('xy'[k] + '1')) + Number(l.getAttribute('xy'[k] + '2'))) / 2));
+  const depth = Number(root.querySelector('input[type=range]').value), box = root.querySelector('input[type=checkbox]');
+  const one = centres();
+  box.checked = true; box.dispatchEvent(new Event('change', {bubbles: true})); await frames();
+  const two = centres();
+  box.checked = false; box.dispatchEvent(new Event('change', {bubbles: true})); await frames();
+  return {depth, one, two};
+}
+"""
+
+
 def _ui(browser, page_url: str) -> dict:
     result: dict = {"requests": [], "errors": [], "console": []}
     for width in (1280, 390):
@@ -190,6 +207,7 @@ def _ui(browser, page_url: str) -> dict:
                 before = slider.input_value()
                 page.keyboard.press("ArrowRight")
                 result["jr_probe"] = page.evaluate(JR_PROBE)
+                result["dipole_probe"] = page.evaluate(DIPOLE_PROBE)
                 result["keyboard"] ={"before": before, "after": slider.input_value()}
                 result["transition"] = page.evaluate(
                     "getComputedStyle(document.querySelector('[data-live] button, [data-live] input')).transitionDuration"

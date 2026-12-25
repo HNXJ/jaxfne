@@ -195,7 +195,7 @@
     for (i = 0; i < SHOW; i++) t[i] = (N - SHOW + i + 1) * DT;
     var f = frame(root, NS_NOTE + " The other constants are a = 100/s, b = 50/s, e0 = 2.5/s, v0 = 6 mV, r = 0.56/mV, " +
       "and C1..C4 = C, 0.8 C, 0.25 C, 0.25 C. The run starts from rest with a constant input p and lasts 20 s; " +
-      "the plots and the readout use only the last 8.2 s, after the start-up transient has gone.");
+      "the plots and the readout use only the last 8.2 s, after most of the start-up transient has gone.");
     var go = scheduler(draw), box = f.controls;
     var S = {
       C: slider(box, { label: "C", unit: "connectivity", min: 50, max: 300, step: 1, value: 135 }, go),
