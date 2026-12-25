@@ -1454,12 +1454,31 @@ def test_same_as_reads_the_states_and_open_block_of_its_source(tmp_path):
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="scores/absent.json")},
      "open evidence 'scores/absent.json' does not exist"),
     ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, code=" ")}, "open block is incomplete"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence=".")}, {}, "is not a file inside the repository"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="scores")}, {},
+     "is not a file inside the repository"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="../")}, {},
+     "is not a file inside the repository"),
+    ({"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="/etc/passwd")}, {},
+     "is not a file inside the repository"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence=".")}, "is not a file inside the repository"),
+    ({"id": "A", "status": "fail"}, {"open": dict(OPEN_BLOCK, evidence="/etc/passwd")},
+     "is not a file inside the repository"),
+    ({"id": "A", "status": "pass", "condition": ["only with 30 nS"]}, {}, "unknown key(s) ['condition']"),
+    ({"id": "A", "status": "fail", "recovry": RECOVERY}, {}, "unknown key(s) ['recovry']"),
 ])
 def test_bad_state_inputs_are_refused_and_name_the_paper(tmp_path, panel, extra, needle):
     root, proc = build_states(tmp_path, state_block([panel], **extra))
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "fixture" in proc.stderr and needle in proc.stderr, proc.stderr
     assert not (root / REL_OUT).exists(), "no data file may be written on error"
+
+
+def test_evidence_that_leaves_the_repository_is_refused(tmp_path):
+    (tmp_path / "outside.json").write_text("{}", encoding="utf-8")
+    panel = {"id": "A", "status": "fail", "recovery": dict(RECOVERY, evidence="../outside.json")}
+    root, proc = build_states(tmp_path, state_block([panel]))
+    assert proc.returncode == 1 and "is not a file inside the repository" in proc.stderr, proc.stderr
 
 
 def test_the_real_sources_store_no_state_and_every_item_carries_one():

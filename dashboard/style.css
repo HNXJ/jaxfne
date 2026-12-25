@@ -144,6 +144,7 @@ tr.group-row th { background: var(--bg); }
 .chip-pass { background: var(--chip-pass-bg); color: var(--chip-pass-fg); }
 .chip-fail { background: var(--chip-fail-bg); color: var(--chip-fail-fg); }
 .chip-pending, .chip-incomplete { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+.chip-recovery-open { background: var(--surface); color: var(--text); border: 2px solid var(--bad); line-height: 20px; }
 .chip-partial { background: var(--chip-partial-bg); color: var(--chip-partial-fg); }
 .chip-conditional { background: var(--chip-conditional-bg); color: var(--chip-conditional-fg); }
 .chip-accent { background: var(--chip-accent-bg); color: var(--chip-accent-fg); }

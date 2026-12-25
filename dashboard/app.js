@@ -758,7 +758,7 @@ var CLASSES = [
   { id: "not started", label: "Not started", chip: "chip-incomplete", symbol: "○",
     def: "Planned for a release; no work on the pipeline yet." },
   { id: "core method", label: "Core method checks", chip: "chip-accent", symbol: "◈",
-    def: "Analytic checks of a core method against closed-form references, scored by a script; not a paper replication." }
+    def: "Analytic checks of a core method against independent references (closed forms, hand values, other simulators), scored by a script; not a paper replication." }
 ];
 var SCORED_CLASSES = ["reproduced", "reproduced (conditional)", "mixed", "pending"];
 var TABS = ["overview", "models", "validation", "figures", "notebooks", "roadmap", "method"];
@@ -873,7 +873,7 @@ function paperCard(paper) {
     card.appendChild(lessonRow);
     if (paper.lesson) card.appendChild(el("p", claimLine(paper.lesson.claim))).className = "lesson-claim small";
   }
-  if (paper.replica) card.appendChild(el("p", replicaText(paper.replica))).className = "small";
+  if (paper.replica && paper["class"] !== "core method") card.appendChild(el("p", replicaText(paper.replica))).className = "small";
   if (paper.question) card.appendChild(el("p", paper.question));
   if ((paper.criteria || []).length) card.appendChild(el("p", passCount(paper))).className = "pass-count";
   return card;
@@ -896,7 +896,7 @@ var STATE_CHIPS = {
   "recovery pass (minimal)": ["↻", "chip-accent"],
   "recovery pass (considerable)": ["↻", "chip-accent"],
   "partial": ["◑", "chip-partial"],
-  "recovery open": ["↺", "chip-incomplete"],
+  "recovery open": ["↺", "chip-recovery-open"],
   "fail": ["✗", "chip-fail"],
   "missing": ["∅", "chip-incomplete"],
   "not run": ["◌", "chip-incomplete"]
@@ -904,11 +904,13 @@ var STATE_CHIPS = {
 var STATE_LEGEND = [
   ["pass", "the criteria close as written."],
   ["conditional pass", "the main lesson holds, with the listed conditions."],
-  ["recovery pass", "the first strict run failed; a stated adjustment (minimal or considerable) recovers the result, " +
+  ["recovery pass", "the strict result failed; a stated adjustment (minimal or considerable) recovers the result, " +
     "the paper's mechanism is kept and a check shows that removing it breaks the result."],
   ["partial", "some criteria close, some do not."],
-  ["recovery open", "the first strict run failed, the paper and its code are open, and no working recovery exists yet."],
-  ["fail", "the first strict run failed and the paper is not open."],
+  ["recovery open", "the strict result failed, a free paper and public code are recorded, and no working recovery " +
+    "exists yet. A pass with the authors' code form is stated in the note only; it is not a recovery of this run."],
+  ["fail", "the strict result failed, and a free full text with public code is not recorded here; " +
+    "the paper may still be open."],
   ["missing", "data or settings needed for a run are not available."],
   ["not run", "no run yet."]
 ];
@@ -935,8 +937,8 @@ function stateLegend() {
   var list = el("ul");
   STATE_LEGEND.forEach(function (row) { list.appendChild(el("li", row[0] + ": " + row[1])); });
   box.appendChild(list);
-  box.appendChild(el("p", "The strict result is the verdict of the first run; it stays readable beside the state " +
-    "and is the only thing the replica score counts."));
+  box.appendChild(el("p", "The strict result is the verdict under the written criteria, without any adjustment; " +
+    "it stays readable beside the state and is the only thing the replica score counts."));
   return box;
 }
 
@@ -944,7 +946,7 @@ function replicaPanels(r) {
   var box = el("details");
   box.appendChild(el("summary", "Result panels"));
   if (r.open) {
-    var open = el("p", "Open paper. Paper: " + r.open.paper + ". Code: " + r.open.code + ".");
+    var open = el("p", "Open paper: " + r.open.paper + ". Code: " + r.open.code + ". Evidence: " + r.open.evidence + ".");
     open.className = "small";
     box.appendChild(open);
   }
@@ -954,13 +956,14 @@ function replicaPanels(r) {
     var li = el("li");
     li.appendChild(el("strong", it.id + " "));
     li.appendChild(stateChip(it.state || it.status));
-    li.appendChild(el("span", " first strict result: " + it.status + (it.note ? " (" + it.note + ")" : "")));
+    li.appendChild(el("span", " strict result: " + it.status + (it.note ? " (" + it.note + ")" : "")));
     var rec = it.recovery;
     if (rec) {
       var sub = el("ul");
       sub.appendChild(el("li", "Adjustment (" + rec.size + "): " + rec.adjustment));
       sub.appendChild(el("li", "Mechanism kept: " + rec.mechanism_kept));
       sub.appendChild(el("li", "Check that removing it breaks the result: " + rec.mechanism_check));
+      sub.appendChild(el("li", "Evidence: " + rec.evidence));
       li.appendChild(sub);
     }
     if ((it.conditions || []).length) {
@@ -1200,7 +1203,7 @@ function renderModel(view, data, paper) {
     if (paper.verdict_note) chips.appendChild(el("span", " " + paper.verdict_note));
   }
   card.appendChild(chips);
-  if (paper.replica) {
+  if (paper.replica && paper["class"] !== "core method") {
     card.appendChild(el("p", replicaText(paper.replica))).className = "small";
     if ((paper.replica.items || []).length) card.appendChild(replicaPanels(paper.replica));
   }

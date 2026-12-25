@@ -835,14 +835,25 @@ def is_text(v):
     return isinstance(v, str) and bool(v.strip())
 
 
+PANEL_KEYS = ("id", "status", "note", "evidence", "recovery", "conditions", "missing")
+
+
+def check_evidence(owner, label, path):
+    """Evidence must be a regular file inside the repository; a folder, '..' or absolute path is refused."""
+    target = (ROOT / path).resolve()
+    if not target.exists():
+        raise BuildError(f"{owner}: {label} {path!r} does not exist")
+    if not target.is_file() or not target.is_relative_to(ROOT.resolve()):
+        raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository")
+
+
 def check_open_block(pid, block):
     """The replica's open block ({paper, code, evidence}) or None; an incomplete one raises."""
     if block is None:
         return None
     if not isinstance(block, dict) or not all(is_text(block.get(k)) for k in OPEN_KEYS):
         raise BuildError(f"paper {pid}: replica open block is incomplete (needs {list(OPEN_KEYS)})")
-    if not (ROOT / block["evidence"]).exists():
-        raise BuildError(f"paper {pid}: replica open evidence {block['evidence']!r} does not exist")
+    check_evidence(f"paper {pid}", "replica open evidence", block["evidence"])
     return block
 
 
@@ -858,8 +869,7 @@ def check_recovery(pid, pan, item):
     if rec["size"] not in RECOVERY_SIZES:
         raise BuildError(f"paper {pid}: replica panel {pan} recovery size {rec['size']!r} is not one of "
                          f"{list(RECOVERY_SIZES)}")
-    if not (ROOT / rec["evidence"]).exists():
-        raise BuildError(f"paper {pid}: replica panel {pan} recovery evidence {rec['evidence']!r} does not exist")
+    check_evidence(f"paper {pid}", f"replica panel {pan} recovery evidence", rec["evidence"])
     return True
 
 
@@ -869,6 +879,9 @@ def panel_state(pid, item, open_block):
     status = item["status"]
     if "state" in item:
         raise BuildError(f"paper {pid}: replica panel {pan} stores a state; it is derived, not stored")
+    extra = sorted(set(item) - set(PANEL_KEYS))
+    if extra:
+        raise BuildError(f"paper {pid}: replica panel {pan} has unknown key(s) {extra}")
     conditions = item.get("conditions")
     if conditions is not None:
         if status != "pass":
@@ -907,8 +920,8 @@ def replica_panels(pid, block):
             raise BuildError(f"paper {pid}: replica panel {pan} status {item.get('status')!r} is not one of "
                              f"{list(REPLICA_CREDIT)}")
         ev = item.get("evidence")
-        if ev is not None and not (ROOT / ev).exists():
-            raise BuildError(f"paper {pid}: replica panel {pan} evidence {ev!r} does not exist")
+        if ev is not None:
+            check_evidence(f"paper {pid}", f"replica panel {pan} evidence", ev)
     for item in excluded:
         if item.get("id") in seen:
             raise BuildError(f"paper {pid}: replica id {item.get('id')!r} is both scored and excluded")

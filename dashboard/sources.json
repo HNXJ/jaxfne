@@ -155,7 +155,7 @@
             "id": "1D",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms; Table 3 term order taken from the authors' Zenodo code"
+            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms, with the Table 3 term order taken from the authors' Zenodo code; the printed header order gives 12.5 Hz with SOM above PV; tolerances set after the data (criteria unsigned); a transcription of the authors' code gives 35.0 Hz"
           },
           {
             "id": "1E",
@@ -245,43 +245,43 @@
             "id": "4B middle",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: the pulse does not separate the ratios; the authors' code form passes (post hoc, criteria unsigned)"
+            "note": "printed formula: the pulse does not separate the ratios; the authors' code form passes. Criteria unsigned, post hoc."
           },
           {
             "id": "4B bottom",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes (post hoc, criteria unsigned)"
+            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes. Criteria unsigned, post hoc. Version 1 partial withdrawn."
           },
           {
             "id": "5A left",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: end point and text trends hold, plotted curves do not; the authors' code form is partial too (fixed point off by 0.054 Hz against 0.05)"
+            "note": "printed formula: end point and text trends hold, plotted curves do not; the authors' code form is partial too (fixed point off by 0.054 Hz against 0.05). Criteria unsigned, post hoc."
           },
           {
             "id": "5A right",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes (post hoc, criteria unsigned)"
+            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes. Criteria unsigned, post hoc."
           },
           {
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run"
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run. Criteria unsigned, post hoc."
           },
           {
             "id": "5B bottom left",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle, all 13 criteria fail; the authors' code form passes them (post hoc, criteria unsigned)"
+            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc."
           },
           {
             "id": "5B bottom right",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle, all 13 criteria fail; the authors' code form passes them (post hoc, criteria unsigned)"
+            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc."
           },
           {
             "id": "6A",
@@ -321,7 +321,7 @@
         ],
         "open": {
           "paper": "PLoS Comput Biol 22(6):e1014378 (2026), PMC13286281, CC-BY",
-          "code": "Zenodo 10.5281/zenodo.20391404, CC-BY 4.0",
+          "code": "Zenodo 10.5281/zenodo.20391404, CC-BY 4.0 (mean-field code only; location of the spiking-network code unknown)",
           "evidence": "artifacts/etudes/papers/caminos/SOURCE_P1.md"
         }
       },
@@ -1949,7 +1949,7 @@
             "key": "verdicts.rate.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
         },
         {
           "id": "v_peak",
@@ -1967,7 +1967,7 @@
             "key": "verdicts.v_peak.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
         },
         {
           "id": "v_rest",
@@ -1985,7 +1985,7 @@
             "key": "verdicts.v_rest.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
         },
         {
           "id": "spike_time",
@@ -2003,7 +2003,7 @@
             "key": "verdicts.spike_time.pass"
           },
           "prereg": "tolerances declared in artifacts/atlas/at01_at06_052.py",
-          "reference": "Hodgkin-Huxley cell run through Jaxley under the same current step"
+          "reference": "Hodgkin-Huxley cell run through Jaxley, 10 uA step"
         }
       ],
       "sensitivity": [],
@@ -3130,55 +3130,55 @@
             "id": "1A",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "text reading: 7 spikes against 4, first-spike latency 9.7 against 30.4 ms; the figure reading (EL -70 mV) passes"
+            "note": "text reading: 7 spikes against 4, first-spike latency 9.7 against 30.4 ms; the figure reading (EL -70 mV) passes; criteria unsigned"
           },
           {
             "id": "1B",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "text reading: 25 spikes against 9; the figure reading gives 12 against 9 and is partial too"
+            "note": "text reading: 25 spikes against 9; the figure reading gives 12 against 9 and is partial too; criteria unsigned"
           },
           {
             "id": "1C",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "text reading: 32 spikes against 16; the figure reading (EL -70 mV) passes"
+            "note": "text reading: 32 spikes against 16; the figure reading (EL -70 mV) passes; criteria unsigned"
           },
           {
             "id": "1D",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by us, not printed); first run"
+            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned"
           },
           {
             "id": "1E",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "25 of 25 spikes; rebound 7 against 3 and minimum V -20.3 against -16.2 mV"
+            "note": "25 of 25 spikes; rebound 7 against 3 and minimum V -20.3 against -16.2 mV; criteria unsigned"
           },
           {
             "id": "1F",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "4 against 5 spikes; rebound 3 against 3, minimum V -18.3 against -21.9 mV"
+            "note": "4 against 5 spikes; rebound 3 against 3, minimum V -18.3 against -21.9 mV; partial only under the reading that swaps the units of a and b in the text (G2), as printed it fails; criteria unsigned"
           },
           {
             "id": "2",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 5 seeds alive at the printed 30 nS; RE 0 Hz against about 10-12 Hz; first run"
+            "note": "0 of 5 seeds alive at the printed 30 nS; RE 0 Hz against about 10-12 Hz; first run; criteria unsigned"
           },
           {
             "id": "3",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 5 seeds alive under the caption wiring; first run (with `counts` wiring and 30 nS kicks it is partial)"
+            "note": "0 of 5 seeds alive under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned"
           },
           {
             "id": "4",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with `counts` wiring and 30 nS kicks it is partial)"
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned"
           },
           {
             "id": "5",

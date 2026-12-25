@@ -278,6 +278,7 @@ def test_every_chip_reaches_4_5_to_1_in_light_and_dark():
         pairs = [(f"chip-{name}", tokens[f"--chip-{name}-bg"], tokens[f"--chip-{name}-fg"])
                  for name in ("pass", "conditional", "partial", "fail", "accent")]
         pairs.append(("chip-incomplete", tokens["--surface"], tokens["--muted"]))
+        pairs.append(("chip-recovery-open", tokens["--surface"], tokens["--text"]))
         pairs.append(("tag", tokens["--accent-soft"], tokens["--accent"]))
         for name, bg, fg in pairs:
             assert _contrast(bg, fg) >= 4.5, f"{name} in {scheme}: {_contrast(bg, fg):.2f}:1"
@@ -374,5 +375,47 @@ def test_lesson_chips_on_cards_and_paper_pages_equal_the_data_and_the_filter_wor
         page.wait_for_selector(".lesson-box", timeout=15000)
         assert page.locator(".lesson-box .lesson-state .chip").text_content() == "○ main lesson not stated yet"
         assert page.locator("#view p.empty", has_text="No charts for this paper yet.").count() == 1
+        page.wait_for_load_state("networkidle")
+        assert errors == [], errors
+
+
+def test_panel_states_render_with_recovery_conditions_missing_and_legend(browser, tmp_path):
+    """The committed data holds no recovery pass, conditional pass or missing panel, so one of each is planted
+    in the served copy of the data and the page must show the chip, the extra lines and the legend."""
+    site = _build_site(tmp_path)
+    served = site / "dashboard" / "data" / "replications.json"
+    data = json.loads(served.read_text(encoding="utf-8"))
+    paper = next(p for p in data["papers"] if len((p.get("replica") or {}).get("items") or []) >= 4)
+    items = paper["replica"]["items"]
+    items[0].update(state="recovery pass (considerable)", status="fail", recovery={
+        "adjustment": "PLANT-ADJ", "size": "considerable", "mechanism_kept": "PLANT-KEPT",
+        "mechanism_check": "PLANT-CHECK", "evidence": "PLANT/evidence.md"})
+    items[1].update(state="conditional pass", status="pass", conditions=["PLANT-COND-1", "PLANT-COND-2"])
+    items[2].update(state="missing", status="not run", missing="PLANT-MISSING")
+    items[3].update(state="recovery open", status="fail")
+    paper["replica"]["open"] = {"paper": "PLANT-PAPER", "code": "PLANT-CODE", "evidence": "PLANT/source.md"}
+    served.write_text(json.dumps(data), encoding="utf-8")
+    with _session(browser, site) as (page, errors):
+        page.goto(page.url.split("#")[0] + "#model/" + paper["id"])
+        page.wait_for_selector("#view details", timeout=15000)
+        page.locator("#view details > summary", has_text="Result panels").click()
+        rows = page.locator("#view details ul > li", has=page.locator(".chip"))
+        text = [rows.nth(i).text_content() for i in range(4)]
+        assert "recovery pass (considerable)" in text[0] and "↻" in text[0], text[0]
+        for needle in ("Adjustment (considerable): PLANT-ADJ", "Mechanism kept: PLANT-KEPT",
+                       "PLANT-CHECK", "Evidence: PLANT/evidence.md"):
+            assert needle in text[0], (needle, text[0])
+        assert "conditional pass" in text[1] and "Condition: PLANT-COND-1" in text[1] \
+            and "Condition: PLANT-COND-2" in text[1], text[1]
+        assert "missing" in text[2] and "Not available: PLANT-MISSING" in text[2], text[2]
+        assert "recovery open" in text[3] and "↺" in text[3], text[3]
+        assert page.locator("#view p.small", has_text="Open paper: PLANT-PAPER. Code: PLANT-CODE.").count() == 1
+        assert "PLANT/source.md" in page.locator("#view p.small", has_text="Open paper:").text_content()
+        page.locator("#view summary", has_text="What the states mean").click()
+        legend_text = page.locator("#view details details").first.text_content()
+        for state in ("conditional pass", "recovery pass", "recovery open", "fail", "missing", "not run"):
+            assert state + ": " in legend_text, state
+        assert "may still be open" in legend_text
+        assert "without any adjustment" in legend_text
         page.wait_for_load_state("networkidle")
         assert errors == [], errors
