@@ -9,6 +9,11 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **Main-lesson records and repairs (`2026-12-25`, `dev@0d6d91e4`, 43 commits; `posture: maintenance_only` preserved):**
+  - **Contents:** a main-lesson record with a derived state for each paper, the ranked list of next steps, Mejias Fig. 4, the correction of the Mejias one-area weight scale, the Wacongne standards option, GSDR options, live model widgets, jax 0.12 bounds (not in effect).
+  - **Gate, all on `0d6d91e4` and in three jobs, because a session job ends after two hours:** audits and `10423 passed, 58 skipped, 0 failed`; 13 paper lanes; then `soplata2017` and `vogels2011`; `wacongne2012` ran past the 3600 s step cap when serial and passed `22 of 22` on 4 workers.
+  - **Hosted CI:** not run on this commit.
+
 - **0.5.19, published (`2026-12-24`, `835f816a`; receipt and packet above; `posture: maintenance_only` preserved):**
   - **Contents:** the entries below on the fractal kernel, the field spectral page, the documentation menu, the sign of HDP weights and `task-0520-homeostatic-sign`. The field coupling (`O-0518-FIELD`) came later and is on `dev` alone.
   - **Found in review:** the check of `w_min` against `w_max` broke `jit`, `grad` and `vmap` over the bounds (repaired with tests); the homeostasis page said that the built-in controller lifts silent cells and that `k_gain = 0` is always a null control (it is one when `eta = 0`).
