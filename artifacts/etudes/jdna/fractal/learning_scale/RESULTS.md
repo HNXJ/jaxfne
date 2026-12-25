@@ -268,3 +268,24 @@ Seed 1, seed 2. The PV rate without cues is matched within 0.3 %.
 **The control bursts, for a reason not known (exploratory; corrected after review).** Its genome and its inhibition are those of H. Its mean in-group byte is 4.98 and 5.03 against 4.30 to 4.31 in H, 16 % more. It differs from H in three ways at once: the pairing, the length of a round (400 against 300 ms) and the total time (8 against 6 s). The bytes were read when the bursts may have begun, so part of the 16 % may be their result. In networks on the CPU with the in-group input of d 12 (5,184 to 82,944 cells, one to three seeds), 16 % more on the same bytes stays quiet, and paired training with rounds of 400 ms bursts like the unpaired one. None of this was run at d 12, and no forecast for d 14 follows.
 
 **"H is quiet" describes one moment, 1 s after training (exploratory).** The learning rule has no resting point near the trained bytes: its step does not depend on the weight. In networks of 5,184 cells (seeds 1 and 2), 8 s more with plasticity on and without a cue take the in-group byte from 4.3 to 6.7-7.0 and the sd from 0.7 to 10-11 Hz. The A-B link grows from 4.2 to 6.1, the C-D link, never paired, from 1.1 to 3.0. So the network not only bursts, it also loses the difference between the pairs. Not run at d 12.
+
+## Test 6: 8 s more of plasticity against three fixed inhibitions (2026-12-25, commit `47432607`)
+
+**By the rule of SPEC.md section 20: undetermined.** The labels are B, D, D, so they are not the same in all three networks, and no weight passes everywhere. The test is not extended. All validity points are met: E passes at 0.3 nS 3 of 3, the training of test 4 is reproduced, the PV currents are matched, no spike was lost.
+
+E is the network after training, L the same after 8 s more with plasticity on and without cues; both frozen.
+
+| E→PV (nS) | copy | passes | sd before the cues (Hz, limit 1) | B (Hz, limit 2) | D/B (limit 0.5) |
+|---|---|---|---|---|---|
+| 0.3 | E | 3 of 3 | 0.08, 0.08, 0.08 | 3.59, 3.14, 3.12 | 0.37, 0.43, 0.39 |
+| 0.3 | L | 0 of 3 | 10.89, 10.89, 10.77 | no cues, it bursts |  |
+| 0.6 | E | 3 of 3 | 0.07, 0.06, 0.07 | 2.70, 2.47, 2.37 | 0.34, 0.38, 0.41 |
+| 0.6 | L | 1 of 3 | 0.14, 0.14, 0.12 | 5.36, 5.13, 4.73 | 0.49, 0.51, 0.57 |
+| 0.9 | E | 1 of 3 | 0.07, 0.07, 0.06 | 2.00, 1.81, 1.65 | 0.33, 0.40, 0.41 |
+| 0.9 | L | 1 of 3 | 0.09, 0.09, 0.10 | 4.02, 3.70, 3.53 | 0.49, 0.52, 0.55 |
+
+- **At 0.3 nS, where H was trained, every network bursts after 8 s more of plasticity.** H does not stay as it was trained.
+- **At 0.6 nS both frozen copies are quiet in all three networks.** For quiet alone, with 8 s of growth, one fixed value is enough.
+- **What differs between the labels is small.** L at 0.6 nS has D/B 0.49, 0.51, 0.57, on both sides of the limit of 0.5, with an error of about 0.03 per network (estimated in section 20). The direction is the same in all three: D/B rises from E to L at 0.6 and at 0.9 nS.
+- **The weights go the same way.** In-group byte 4.30, 4.30, 4.31 in E and 6.57, 6.59, 6.59 in L; A-B link 4.11, 4.12, 4.11 and 5.94, 5.99, 5.92; C-D link, never paired, 1.11, 1.11, 1.10 and 2.89, 2.92, 2.92. C-D over A-B goes from 0.27 to 0.49. All of this happens without a cue.
+- L was grown at 0.3 nS, partly during bursts. Whether the pair fades as fast under 0.6 nS from the start was not tested here.
