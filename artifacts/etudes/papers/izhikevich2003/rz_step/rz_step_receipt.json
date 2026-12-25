@@ -1,0 +1,669 @@
+{
+ "schema": "izhikevich2003.rz_step.v1",
+ "criteria": "PREREG_RZ_step.md (draft, not owner-signed)",
+ "criteria_sha256": "44491163467a7706cdbc4d0ca348b3a3b68e8dca33b03a6516acda8a59a8c502",
+ "code_sha": "dcd2f15dd35f9a2770167809a0f8075076aa024c",
+ "kernel": "jaxfne.emitters.simulate_eig_izhikevich",
+ "dtype": "float32",
+ "backend": "cpu",
+ "jax": "0.10.2",
+ "params": {
+  "a": 0.1,
+  "b": 0.26,
+  "c": -65.0,
+  "d": 2.0
+ },
+ "I_hopf": 0.26249999999998863,
+ "v_hopf": -61.25,
+ "times_ms": {
+  "lead": 18.7,
+  "pulse_on_after_step": 111.0,
+  "pulse": 5.1,
+  "total": 1200.0,
+  "drawn_window": 98.7
+ },
+ "grid": {
+  "f": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9,
+   0.95
+  ],
+  "g": [
+   0.25,
+   0.5,
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "phases": 16
+ },
+ "runs": {
+  "0.1": {
+   "no_pulse": {
+    "0.1": {
+     "I0": 0.026249999999998865,
+     "v_rest": -62.39741957800358,
+     "period_ms": 41.36464705369447,
+     "n_spikes": 0,
+     "n_maxima": 1,
+     "first_two_maxima_mv": [
+      -62.30164337158203
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.2": {
+     "I0": 0.05249999999999773,
+     "v_rest": -62.29138126514913,
+     "period_ms": 41.79892767137593,
+     "n_spikes": 0,
+     "n_maxima": 0,
+     "first_two_maxima_mv": [],
+     "damped": false,
+     "sustained": false
+    },
+    "0.3": {
+     "I0": 0.07874999999999659,
+     "v_rest": -62.181509849889736,
+     "period_ms": 42.29999194805802,
+     "n_spikes": 0,
+     "n_maxima": 1,
+     "first_two_maxima_mv": [
+      -61.842262268066406
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.4": {
+     "I0": 0.10499999999999546,
+     "v_rest": -62.06735691739623,
+     "period_ms": 42.880955787144934,
+     "n_spikes": 0,
+     "n_maxima": 2,
+     "first_two_maxima_mv": [
+      -61.566158294677734,
+      -62.03347396850586
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.5": {
+     "I0": 0.13124999999999432,
+     "v_rest": -61.9483791431154,
+     "period_ms": 43.559078807357814,
+     "n_spikes": 0,
+     "n_maxima": 3,
+     "first_two_maxima_mv": [
+      -61.23923110961914,
+      -61.726417541503906
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.6": {
+     "I0": 0.15749999999999317,
+     "v_rest": -61.82390753524677,
+     "period_ms": 44.357616599501455,
+     "n_spikes": 0,
+     "n_maxima": 4,
+     "first_two_maxima_mv": [
+      -60.8251838684082,
+      -61.444427490234375
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.7": {
+     "I0": 0.18374999999999203,
+     "v_rest": -61.69310253571151,
+     "period_ms": 45.30880281942932,
+     "n_spikes": 0,
+     "n_maxima": 4,
+     "first_two_maxima_mv": [
+      -60.212120056152344,
+      -61.36403274536133
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.8": {
+     "I0": 0.20999999999999092,
+     "v_rest": -61.5548861143233,
+     "period_ms": 46.458880547973976,
+     "n_spikes": 28,
+     "n_maxima": 28,
+     "first_two_maxima_mv": [
+      14.385688781738281,
+      19.727651596069336
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.9": {
+     "I0": 0.23624999999998977,
+     "v_rest": -61.40783456270407,
+     "period_ms": 47.87709221946385,
+     "n_spikes": 30,
+     "n_maxima": 30,
+     "first_two_maxima_mv": [
+      19.258827209472656,
+      22.20013427734375
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.95": {
+     "I0": 0.2493749999999892,
+     "v_rest": -61.330414622136765,
+     "period_ms": 48.71861786341396,
+     "n_spikes": 30,
+     "n_maxima": 30,
+     "first_two_maxima_mv": [
+      14.616413116455078,
+      11.894049644470215
+     ],
+     "damped": false,
+     "sustained": false
+    }
+   },
+   "step_pulse": {
+    "0.1": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.2": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.3": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.4": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.5": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.6": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "SSSSSSSSSSSSSSSS",
+     "4": "SSSSSSSSSSSSSSSS",
+     "8": "SSSSSSSSSSSSSSSS",
+     "16": "SSSSSSSSSSSSSSSS",
+     "32": "SSSSSSSSSSSSSSSS"
+    },
+    "0.7": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNSSSSN",
+     "2": "SSSSSSSSSSSSSSSS",
+     "4": "SSSSSSSSSSSSSSSS",
+     "8": "SSSSSSSSSSSSSSSS",
+     "16": "SSSSSSSSSSSSSSSS",
+     "32": "SSSSSSSSSSSSSSSS"
+    },
+    "0.8": {
+     "0.25": "PPPPPPPPPPPPPPPP",
+     "0.5": "PPPPPPPPPPPPPPPP",
+     "1": "PPPPPPPPPPPPPPPP",
+     "2": "PPPPPPPPPPPPPPPP",
+     "4": "PPPPPPPPPPPPPPPP",
+     "8": "PPPPPPPPPPPPPPPP",
+     "16": "PPPPPPPPPPPPPPPP",
+     "32": "PPPPPPPPPPPPPPPP"
+    },
+    "0.9": {
+     "0.25": "PPPPPPPPPPPPPPPP",
+     "0.5": "PPPPPPPPPPPPPPPP",
+     "1": "PPPPPPPPPPPPPPPP",
+     "2": "PPPPPPPPPPPPPPPP",
+     "4": "PPPPPPPPPPPPPPPP",
+     "8": "PPPPPPPPPPPPPPPP",
+     "16": "PPPPPPPPPPPPPPPP",
+     "32": "PPPPPPPPPPPPPPPP"
+    },
+    "0.95": {
+     "0.25": "PPPPPPPPPPPPPPPP",
+     "0.5": "PPPPPPPPPPPPPPPP",
+     "1": "PPPPPPPPPPPPPPPP",
+     "2": "PPPPPPPPPPPPPPPP",
+     "4": "PPPPPPPPPPPPPPPP",
+     "8": "PPPPPPPPPPPPPPPP",
+     "16": "PPPPPPPPPPPPPPPP",
+     "32": "PPPPPPPPPPPPPPPP"
+    }
+   },
+   "no_step": {
+    "0.25": "NNNNNNNNNNNNNNNN",
+    "0.5": "NNNNNNNNNNNNNNNN",
+    "1": "NNNNNNNNNNNNNNNN",
+    "2": "NNNNNNNNNNNNNNNN",
+    "4": "TTTTTTTTTTTTTTTT",
+    "8": "TTTTTTTTTTTTTTTT",
+    "16": "TTTTTTTTTTTTTTTT",
+    "32": "TTTTTTTTTTTTTTTT"
+   },
+   "literal": {
+    "I": 10.0,
+    "n_spikes": 220,
+    "first_spike_ms_after_step": 2.3000000000000007
+   },
+   "second_pulse": {
+    "0.6": {
+     "first_pulse": {
+      "g": 2,
+      "k": 0
+     },
+     "isi_ms": 48.900000000000006,
+     "n_steps": 17236,
+     "cells": {
+      "+0.25": "................",
+      "+0.5": "....O...........",
+      "+1": "...OO...........",
+      "+2": "..OOO...........",
+      "+4": "..OO............",
+      "+8": ".OO.............",
+      "+16": "................",
+      "+32": "................",
+      "-0.25": ".......OOOOO....",
+      "-0.5": ".......OOOOOO...",
+      "-1": ".......OOOOOOO..",
+      "-2": "........OOOOOO..",
+      "-4": "...........OOOO.",
+      "-8": "................",
+      "-16": "................",
+      "-32": "................"
+     }
+    },
+    "0.7": {
+     "first_pulse": {
+      "g": 1,
+      "k": 11
+     },
+     "isi_ms": 43.900000000000006,
+     "n_steps": 17236,
+     "cells": {
+      "+0.25": "................",
+      "+0.5": "................",
+      "+1": "................",
+      "+2": "...OO...........",
+      "+4": "...O............",
+      "+8": "..O.............",
+      "+16": "................",
+      "+32": "................",
+      "-0.25": "................",
+      "-0.5": ".........OOO....",
+      "-1": ".........OOOO...",
+      "-2": ".........OOOOO..",
+      "-4": ".............OO.",
+      "-8": "................",
+      "-16": "................",
+      "-32": "................"
+     }
+    }
+   },
+   "drawn_window_spike_counts": {
+    "2": 84,
+    "3": 64,
+    "4": 16
+   }
+  },
+  "0.05": {
+   "no_pulse": {
+    "0.1": {
+     "I0": 0.026249999999998865,
+     "v_rest": -62.39741957800358,
+     "period_ms": 41.36464705369447,
+     "n_spikes": 0,
+     "n_maxima": 0,
+     "first_two_maxima_mv": [],
+     "damped": false,
+     "sustained": false
+    },
+    "0.2": {
+     "I0": 0.05249999999999773,
+     "v_rest": -62.29138126514913,
+     "period_ms": 41.79892767137593,
+     "n_spikes": 0,
+     "n_maxima": 1,
+     "first_two_maxima_mv": [
+      -62.08599853515625
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.3": {
+     "I0": 0.07874999999999659,
+     "v_rest": -62.181509849889736,
+     "period_ms": 42.29999194805802,
+     "n_spikes": 0,
+     "n_maxima": 1,
+     "first_two_maxima_mv": [
+      -61.84510803222656
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.4": {
+     "I0": 0.10499999999999546,
+     "v_rest": -62.06735691739623,
+     "period_ms": 42.880955787144934,
+     "n_spikes": 0,
+     "n_maxima": 2,
+     "first_two_maxima_mv": [
+      -61.57029724121094,
+      -61.94056701660156
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.5": {
+     "I0": 0.13124999999999432,
+     "v_rest": -61.9483791431154,
+     "period_ms": 43.559078807357814,
+     "n_spikes": 0,
+     "n_maxima": 2,
+     "first_two_maxima_mv": [
+      -61.245452880859375,
+      -61.73334503173828
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.6": {
+     "I0": 0.15749999999999317,
+     "v_rest": -61.82390753524677,
+     "period_ms": 44.357616599501455,
+     "n_spikes": 0,
+     "n_maxima": 3,
+     "first_two_maxima_mv": [
+      -60.834495544433594,
+      -61.4561882019043
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.7": {
+     "I0": 0.18374999999999203,
+     "v_rest": -61.69310253571151,
+     "period_ms": 45.30880281942932,
+     "n_spikes": 0,
+     "n_maxima": 3,
+     "first_two_maxima_mv": [
+      -60.22891616821289,
+      -61.014766693115234
+     ],
+     "damped": true,
+     "sustained": false
+    },
+    "0.8": {
+     "I0": 0.20999999999999092,
+     "v_rest": -61.5548861143233,
+     "period_ms": 46.458880547973976,
+     "n_spikes": 28,
+     "n_maxima": 28,
+     "first_two_maxima_mv": [
+      29.815288543701172,
+      24.05670928955078
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.9": {
+     "I0": 0.23624999999998977,
+     "v_rest": -61.40783456270407,
+     "period_ms": 47.87709221946385,
+     "n_spikes": 30,
+     "n_maxima": 30,
+     "first_two_maxima_mv": [
+      19.36772918701172,
+      29.133211135864258
+     ],
+     "damped": false,
+     "sustained": false
+    },
+    "0.95": {
+     "I0": 0.2493749999999892,
+     "v_rest": -61.330414622136765,
+     "period_ms": 48.71861786341396,
+     "n_spikes": 31,
+     "n_maxima": 31,
+     "first_two_maxima_mv": [
+      17.7794246673584,
+      20.47821617126465
+     ],
+     "damped": false,
+     "sustained": false
+    }
+   },
+   "step_pulse": {
+    "0.1": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.2": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.3": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.4": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.5": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "TTTTTTTTTTTTTTTT",
+     "4": "TTTTTTTTTTTTTTTT",
+     "8": "TTTTTTTTTTTTTTTT",
+     "16": "TTTTTTTTTTTTTTTT",
+     "32": "TTTTTTTTTTTTTTTT"
+    },
+    "0.6": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNNNNNN",
+     "2": "SSSSSSSSSSSSSSSS",
+     "4": "SSSSSSSSSSSSSSSS",
+     "8": "SSSSSSSSSSSSSSSS",
+     "16": "SSSSSSSSSSSSSSSS",
+     "32": "SSSSSSSSSSSSSSSS"
+    },
+    "0.7": {
+     "0.25": "NNNNNNNNNNNNNNNN",
+     "0.5": "NNNNNNNNNNNNNNNN",
+     "1": "NNNNNNNNNNNSSSNN",
+     "2": "SSSSSSSSSSSSSSSS",
+     "4": "SSSSSSSSSSSSSSSS",
+     "8": "SSSSSSSSSSSSSSSS",
+     "16": "SSSSSSSSSSSSSSSS",
+     "32": "SSSSSSSSSSSSSSSS"
+    },
+    "0.8": {
+     "0.25": "PPPPPPPPPPPPPPPP",
+     "0.5": "PPPPPPPPPPPPPPPP",
+     "1": "PPPPPPPPPPPPPPPP",
+     "2": "PPPPPPPPPPPPPPPP",
+     "4": "PPPPPPPPPPPPPPPP",
+     "8": "PPPPPPPPPPPPPPPP",
+     "16": "PPPPPPPPPPPPPPPP",
+     "32": "PPPPPPPPPPPPPPPP"
+    },
+    "0.9": {
+     "0.25": "PPPPPPPPPPPPPPPP",
+     "0.5": "PPPPPPPPPPPPPPPP",
+     "1": "PPPPPPPPPPPPPPPP",
+     "2": "PPPPPPPPPPPPPPPP",
+     "4": "PPPPPPPPPPPPPPPP",
+     "8": "PPPPPPPPPPPPPPPP",
+     "16": "PPPPPPPPPPPPPPPP",
+     "32": "PPPPPPPPPPPPPPPP"
+    },
+    "0.95": {
+     "0.25": "PPPPPPPPPPPPPPPP",
+     "0.5": "PPPPPPPPPPPPPPPP",
+     "1": "PPPPPPPPPPPPPPPP",
+     "2": "PPPPPPPPPPPPPPPP",
+     "4": "PPPPPPPPPPPPPPPP",
+     "8": "PPPPPPPPPPPPPPPP",
+     "16": "PPPPPPPPPPPPPPPP",
+     "32": "PPPPPPPPPPPPPPPP"
+    }
+   },
+   "no_step": {
+    "0.25": "NNNNNNNNNNNNNNNN",
+    "0.5": "NNNNNNNNNNNNNNNN",
+    "1": "NNNNNNNNNNNNNNNN",
+    "2": "NNNNNNNNNNNNNNNN",
+    "4": "TTTTTTTTTTTTTTTT",
+    "8": "TTTTTTTTTTTTTTTT",
+    "16": "TTTTTTTTTTTTTTTT",
+    "32": "TTTTTTTTTTTTTTTT"
+   },
+   "literal": {
+    "I": 10.0,
+    "n_spikes": 226,
+    "first_spike_ms_after_step": 2.3000000000000007
+   },
+   "second_pulse": {
+    "0.6": {
+     "first_pulse": {
+      "g": 2,
+      "k": 0
+     },
+     "isi_ms": 49.25,
+     "n_steps": 34601,
+     "cells": {
+      "+0.25": "................",
+      "+0.5": "...OO...........",
+      "+1": "...OO...........",
+      "+2": "..OOO...........",
+      "+4": "..OO............",
+      "+8": ".OO.............",
+      "+16": "................",
+      "+32": "................",
+      "-0.25": ".......OOOOO....",
+      "-0.5": ".......OOOOOO...",
+      "-1": ".......OOOOOOO..",
+      "-2": "........OOOOOOO.",
+      "-4": "...........OOOO.",
+      "-8": "...............O",
+      "-16": "................",
+      "-32": "................"
+     }
+    },
+    "0.7": {
+     "first_pulse": {
+      "g": 1,
+      "k": 11
+     },
+     "isi_ms": 43.900000000000006,
+     "n_steps": 34601,
+     "cells": {
+      "+0.25": "................",
+      "+0.5": "................",
+      "+1": "................",
+      "+2": "...OO...........",
+      "+4": "...O............",
+      "+8": "..O.............",
+      "+16": "................",
+      "+32": "................",
+      "-0.25": "................",
+      "-0.5": ".........OOO....",
+      "-1": "........OOOOO...",
+      "-2": ".........OOOOO..",
+      "-4": ".............OO.",
+      "-8": "................",
+      "-16": "................",
+      "-32": "................"
+     }
+    }
+   },
+   "drawn_window_spike_counts": {
+    "2": 83,
+    "3": 64,
+    "4": 16
+   }
+  }
+ },
+ "verdicts": {
+  "Z1_damped_subthreshold": true,
+  "Z2_switch_on_bistability": true,
+  "Z3_timing_matters": true,
+  "Z4_switch_off": true,
+  "figure_behaviour_Z1_and_Z2": true
+ }
+}

@@ -2,7 +2,7 @@
 
     python run_rz_step.py --out <new receipt.json>
 
-Refuses to overwrite a receipt, or to run when this file, the criteria or jaxfne/ differ from HEAD.
+Refuses to overwrite a receipt, or to run on a tree that differs from HEAD.
 """
 
 from __future__ import annotations
@@ -221,9 +221,10 @@ def _drawn_window_counts(first, dt):
     return hist
 
 
-def _git(*args):
-    return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
-                          check=True).stdout.strip()
+def tree_is_dirty(status):
+    """A tracked change anywhere, or an untracked file under rz_step/ or jaxfne/."""
+    return any(not line.startswith("??") or "rz_step/" in line or "jaxfne/" in line
+               for line in status.splitlines())
 
 
 def main(argv=None):
@@ -232,11 +233,13 @@ def main(argv=None):
     out = Path(ap.parse_args(argv).out)
     if out.exists():
         raise SystemExit(f"refusing to overwrite {out}")
-    own = [str(Path(__file__).resolve()), str(CRITERIA), str(HERE.parent / "izh_analysis.py")]
-    for path in own:
-        _git("ls-files", "--error-unmatch", path)
-    if _git("status", "--porcelain", "--", *own, str(REPO / "jaxfne")):
-        raise SystemExit("refusing to run: runner, criteria or jaxfne/ differ from HEAD")
+    status = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain",
+                             "--untracked-files=all"],
+                            capture_output=True, text=True, check=True).stdout
+    if tree_is_dirty(status):
+        raise SystemExit("refusing to run: the tree differs from HEAD")
+    code_sha = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, check=True).stdout.strip()
 
     import jax
 
@@ -261,7 +264,7 @@ def main(argv=None):
         "schema": "izhikevich2003.rz_step.v1",
         "criteria": "PREREG_RZ_step.md (draft, not owner-signed)",
         "criteria_sha256": hashlib.sha256(CRITERIA.read_bytes()).hexdigest(),
-        "code_sha": _git("rev-parse", "HEAD"),
+        "code_sha": code_sha,
         "kernel": "jaxfne.emitters.simulate_eig_izhikevich", "dtype": "float32",
         "backend": jax.devices()[0].platform, "jax": jax.__version__,
         "params": {"a": A, "b": B, "c": C, "d": D}, "I_hopf": I_HOPF, "v_hopf": V_HOPF,

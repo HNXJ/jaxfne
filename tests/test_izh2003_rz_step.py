@@ -48,14 +48,25 @@ def test_first_pulse_classes(rz, rows, code):
     assert rz.classify(rows, 1297, 12000, DT) == code
 
 
+@pytest.mark.parametrize("status, dirty", [
+    ("", False),
+    ("?? notes.txt", False),
+    (" M scripts/record_hashes.json", True),
+    ("?? artifacts/etudes/papers/izhikevich2003/rz_step/run_rz_step.py", True),
+    ("?? jaxfne/extra.py", True),
+])
+def test_run_is_refused_on_a_dirty_tree(rz, status, dirty):
+    assert rz.tree_is_dirty(status) is dirty
+
+
 def test_off_needs_silence_from_200_ms_after_the_second_onset(rz):
     assert rz.is_off([100, 5000, 7000], 5000, DT)
     assert not rz.is_off([100, 7001], 5000, DT)
 
 
 def test_verdicts_require_the_same_class_at_both_steps(rz):
-    cells = {"0.5": {"1": "SN" + "N" * 14}}
-    other = {"0.5": {"1": "NN" + "N" * 14}}
+    cells = {"0.5": {"1": "S".ljust(16, "N")}}
+    other = {"0.5": {"1": "N" * 16}}
     quiet = {"0.5": True}
     assert rz.on_verdicts(cells, cells, quiet, quiet) == (True, True)
     assert rz.on_verdicts(cells, other, quiet, quiet) == (False, False)
