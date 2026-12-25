@@ -1030,28 +1030,58 @@ function lessonSummary(view, papers, groups) {
     select.appendChild(o);
   });
   label.appendChild(select);
+  var verifiedBtn = el("button", "Verified & Promoted");
+  verifiedBtn.id = "verified-promoted-toggle";
+  verifiedBtn.type = "button";
+  verifiedBtn.setAttribute("aria-pressed", "false");
+  verifiedBtn.title = "Show only passed, conditionally passed, and core-method replications (default shows all, including failures).";
   var toolbar = el("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(label);
+  toolbar.appendChild(verifiedBtn);
   var shown = el("span");
   shown.className = "small";
   shown.setAttribute("role", "status");
   toolbar.appendChild(shown);
   view.appendChild(toolbar);
-  select.addEventListener("change", function () {
+  var VERIFIED_STATES = { "shown": true, "shown with conditions": true, "core": true };
+  var verifiedOnly = false;
+  function applyFilter() {
     var want = select.value;
     var visible = 0;
+    var totalShown = 0;
     groups.forEach(function (g) {
       var any = 0;
       Array.prototype.forEach.call(g.cards.children, function (card) {
-        var hide = want !== "" && card.dataset.lesson !== want;
+        var lesson = card.dataset.lesson;
+        var hide = verifiedOnly ? !VERIFIED_STATES[lesson] : (want !== "" && lesson !== want);
         card.hidden = hide;
-        if (!hide) any += 1;
-        if (!hide && card.dataset.lesson !== "planned" && card.dataset.lesson !== "core") visible += 1;
+        if (!hide) {
+          any += 1;
+          totalShown += 1;
+          if (lesson !== "planned" && lesson !== "core") visible += 1;
+        }
       });
       g.heading.hidden = g.def.hidden = g.cards.hidden = any === 0;
     });
-    shown.textContent = want === "" ? "" : "Showing " + visible + " of " + papers.length + " papers.";
+    if (verifiedOnly) {
+      shown.textContent = "Showing " + totalShown + " verified & promoted cards (failures remain visible when toggled off).";
+    } else {
+      shown.textContent = want === "" ? "" : "Showing " + visible + " of " + papers.length + " papers.";
+    }
+  }
+  select.addEventListener("change", function () {
+    if (verifiedOnly) {
+      verifiedOnly = false;
+      verifiedBtn.setAttribute("aria-pressed", "false");
+    }
+    applyFilter();
+  });
+  verifiedBtn.addEventListener("click", function () {
+    verifiedOnly = !verifiedOnly;
+    verifiedBtn.setAttribute("aria-pressed", verifiedOnly ? "true" : "false");
+    if (verifiedOnly) select.value = "";
+    applyFilter();
   });
 }
 
