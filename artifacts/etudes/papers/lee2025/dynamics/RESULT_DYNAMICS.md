@@ -39,10 +39,10 @@ Ten test images, one per class, the authors' trained weights. Images on which ea
   1.01 to 328 times. It is tiny against the mean, 0.03 to 0.4 %, because the mean has grown to 14 or more. The criterion
   measures the absolute size, so the paper's statement that the rhythm shuts down is not shown.
 - **ODDBALL.** The PE+ peak is higher for the deviant on 9 of 10 images in NumPy (median ratio 1.48) and 7 of 10 in jaxfne
-  (1.39). The PE- peak is higher on 6 of 10 on both (1.05 and 1.14). The three PE+ exceptions in
-  jaxfne (116, 964, 1491) are among the images whose rhythm settles most slowly.
-- **EARLY.** PE+ is higher at place 2 than at place 6 on 9 of 10 images on both routes, but the median gain is 3 % and 5 %.
-  PE- shows no consistent change (3 and 5 of 10).
+  (1.39). The PE- peak is higher on 6 of 10 on both (1.05 and 1.14). In jaxfne the PE+
+  exceptions are the deviants 1491, 964 and 116, shown after the standards 756, 1238 and 2553. Why they differ is not known.
+- **EARLY.** PE+ is higher at place 2 than at place 6 on 9 of 10 images on both routes, but the median gain is 5 % in
+  jaxfne and 3 % in NumPy. PE- shows no consistent change (5 of 10 in jaxfne, 3 in NumPy).
 
 ## Limits
 
