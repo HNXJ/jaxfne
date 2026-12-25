@@ -481,3 +481,52 @@ No outcome alone justifies a change of the kernel.
 **Prediction.** L at 0.3 nS bursts with a probability of 0.8. E has B 3.2, 2.3 and 1.7 Hz at the three weights. Labels: D 0.35, C 0.15, W 0.10, B 0.08, A 0.07, N 0.05, no common label or no verdict 0.20.
 
 **Cost.** 3 to 4 h on the GPU, cap 6 h; at the cap the finished networks are reported without a verdict.
+
+## 21. Test 7: an E→E rule with a resting weight, on the CPU (fixed 2026-12-25, before its runs)
+
+**Relation to test 6.** Independent of it: this section asks whether a rule does what it was derived for, in a small model. When it was written one of the three networks of test 6 was partly read (seed 21: 0.3 nS fails L, 0.6 nS passes E and L). Test 6 keeps its own rules and consequences.
+
+**Why the present rule cannot balance.** Potentiation and depression happen at different events. At rest the in-group trace sum is about 1.4 times larger for potentiation than for depression, in cues 1.02 to 1.04 times. A step below one byte is a step of a whole byte with that probability, and depression at byte 0 is lost, so even without any excess the mean byte grows as the square root of the number of steps. Both links grow, and the unpaired one catches up. Rules in which every spontaneous spike pair moves the weight (depression proportional to the weight, soft bounds) have a resting weight, but the same one for paired and unpaired links.
+
+**Rule.** At a spike of an E cell whose own 20 ms trace, before that spike, is at least 0.2 (one earlier spike at most 32 ms ago, or several a little earlier): dW = h (c min(x_pre, 1) - W), in bytes, with the byte step of the kernel. Nothing happens at presynaptic spikes. h = 0.1, c = 5.
+- Both terms belong to the same event, so they cancel at W* = c E[min(x_pre, 1)], whatever the rate: about 3.3 bytes for a partner that fired just before, about 0.05 for one that did not.
+- 0 ≤ W ≤ 5 for every history, so no sign change.
+- Without cues the gate stays shut. The weight is then held, not pulled back.
+- Known price: cues to a group without its partner erase the link into it.
+
+**Seen before.** The rule, the gate, c, the clip and the 60 rounds were chosen on seeds 1, 2, 3, 21, 22 and 23 of the same small model. There, after 60 or more rounds (seeds 1, 3 and 23), the in-group byte was 3.3, sd 0.5-0.7 Hz, B 1.96-3.1 Hz, D/B at most 0.28. Only seed 1 was followed to 32 s; its B there was 1.96 Hz. With frozen uniform bytes: in-group and paired links at 4 give sd 0.85 and 1.09 Hz, at 5 a burst; with the unpaired links raised as well, 3 is quiet and 4 bursts. The margin above 3.3 is therefore small, and smaller if all groups are linked.
+
+**Networks** (`surrogate.py`, `surrogate.c`): 5,184 cells with the learned input of d 12, new seeds 31 to 36, no lane on the GPU. Bytes, voltages and spikes of both rules agree with the code of the study before the first run.
+
+| Arm | Rule | Cues | Rounds | E→PV, PV current | Use |
+|---|---|---|---|---|---|
+| paired | gated | A+B, C, D | 60 | 0.3 nS, 173 pA | decides |
+| unpaired | gated | A, B, C, D | 60 | 0.3 nS, 173 pA | validity |
+| additive | present | A+B, C, D | 60 | 0.3 nS, 173 pA | validity |
+| stronger | present | A+B, C, D | 20 | 0.6 nS, 161 pA | reported |
+| together | gated | all four at once | 60 | 0.3 nS, 173 pA | reported |
+
+A cue is 200 pA for 50 ms, with 50 ms between the cues of a round. A round of the unpaired arm takes 400 ms instead of 300 ms; each group gets the same number of cues.
+
+**Procedure.** Train, then 32 s with plasticity on and without cues. At 1, 8, 16 and 32 s a frozen copy settles for 2 s; sd over 3 s; then 24 cues to A, 24 to C and 24 without current, 1.5 s apart. The same before learning. Reported only, for the paired arm: 60 cues to A alone and 20 to B alone, 0.6 s apart, with plasticity on.
+
+**A paired network passes** if all of these hold:
+- sd ≤ 1 Hz at each of the four times;
+- in-group byte within a factor of 1.3 of 3.3 at each time;
+- in-group, A-B and C-D bytes change by no more than 5 % of the A-B byte after the first readout;
+- B, averaged over the four times, ≥ 2 Hz and ≥ 3 times B before; at 32 s its lower bound (one-sided 95 %, 1.65 standard errors) is above 0;
+- D ≤ B/2, both averaged over the four times.
+
+B and D are averaged because one readout is noisy (errors of 0.22 to 0.68 Hz with 12 cues, so about 0.15 to 0.5 Hz with 24) and the frozen weights are nearly the same at all four times, which the third limit checks.
+
+**Validity.** Every unpaired network keeps sd ≤ 1 Hz, at each time has an A-B byte and an A→B byte of at most a quarter of the paired network's A-B byte, and its B, averaged over the four times, is at most half that of the paired network with the same seed. In this arm A always comes just before B, which works against the control. The present rule breaks (sd > 1 Hz, or an in-group byte that grows by more than a factor of 1.3 between 1 and 32 s) in at least 5 of 6 networks; otherwise the model does not show the fault that the rule is meant to remove.
+
+**Decision.** Supported: 6 of 6, or 5 of 6 if no paired network fails by its sd. Refuted in this form: 3 or fewer. Else undetermined. Without all six seeds in the three deciding arms there is no verdict. No second set of numbers is tried on these seeds.
+- Supported: the rule may be written into the kernel, off by default, old genomes bit-identical, its tests first, reviewed by someone else; then one test at d 12 in a new section. This is a reason to test it at size, no evidence about size.
+- Otherwise the kernel is not touched.
+
+**Limits.** One depth. The learned in-group input is W* (d - 1), so with fixed inhibition c would have to fall as 1/(d - 1), and recall with it; constant c needs inhibition that grows with d. That question comes after size. "stronger" is the rival of the rule: if it stays quiet, recalls and keeps C-D low for 32 s, a fixed stronger inhibition does the work without a new rule, and this is said beside the result. It has a third of the cues of the gated arm, because the present rule grows with every cue, so the two arms differ in dose as well as in inhibition.
+
+**Prediction.** Supported 0.6, undetermined 0.2, refuted 0.1, no verdict 0.1. The most likely miss is B below 2 Hz. "stronger": C-D above half of A-B at 32 s, 0.8.
+
+**Cost.** 30 runs of 10 to 25 min on one CPU each.
