@@ -19,7 +19,7 @@ the rules those releases were held to and are historical context for readers.
 
 ### Fixed
 
-- Gradient tuning to `rate_targets` follows the declared `burn_in_ms`, `window_end_ms` and `weights`. The score read them, but the loss of the three gradient routes (scalar parameters, `tune_handles` with `surrogate="soft_rate"`, and the inner loop of matrix tuning) used the whole run and equal weights. With a burn-in the inner loop of matrix tuning simulates up to 50 ms after it, where it stopped at 50 ms before. A window with no step in it raises `ValueError` in the first two routes; the inner loop of matrix tuning counts it in `fallback_counts`. The gradient loss still divides by the target or 1 Hz, whichever is larger, and does not use `epsilon`. Results are unchanged when none of the three is declared.
+- Gradient tuning to `rate_targets` follows the declared `burn_in_ms`, `window_end_ms` and `weights`. The score read them, but the loss of the three gradient routes (scalar parameters, `tune_handles` with `surrogate="soft_rate"`, and the inner loop of matrix tuning) used the whole run and equal weights. With a burn-in the inner loop of matrix tuning simulates up to 50 ms after it, where it stopped at 50 ms before. An empty window raises `ValueError` in the first two routes; the inner loop of matrix tuning counts it in `fallback_counts`. The gradient loss still divides by the target or 1 Hz, whichever is larger; `epsilon` applies to the score only. Results are unchanged when none of the three is declared.
 
 ## v0.5.19 (2026-12-24)
 
