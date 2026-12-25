@@ -1,8 +1,9 @@
 # Izhikevich 2003, Fig. 2 RZ under a step-plus-pulse input with the drawn times: result
 
 Criteria: `PREREG_RZ_step.md`, **draft, not owner-signed**, so every status here is a proposal.
-Receipt: `rz_step_receipt.json` (code `dcd2f15d`, float32, CPU). After the run only the runner's
-clean-tree guard was rewritten, to pass the replication audit; no numerical line changed.
+Receipt: `rz_step_receipt.json` (code `dcd2f15d`, float32, CPU). After the run the runner's clean-tree
+guard was rewritten (replication audit) and a repo-root import guard added (also in the float64 check); no
+numerical line changed.
 
 **The old test keeps its verdict.** IZH-C8 (one brief pulse from rest, signed v7) is not reproduced; the
 post hoc v8 pass stays partial. That input is not the one the figure draws: a sustained step, a small

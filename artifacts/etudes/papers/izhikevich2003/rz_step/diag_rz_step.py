@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
-import run_rz_step as rz
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))  # repo root, before any jaxfne import
+import run_rz_step as rz  # noqa: E402
 
 RECEIPT = rz.HERE / "rz_step_receipt.json"
 

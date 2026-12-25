@@ -20,6 +20,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[4]
 CRITERIA = HERE / "PREREG_RZ_step.md"
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))  # repo root, before any jaxfne import
 sys.path.insert(0, str(HERE.parent))
 import izh_analysis as izh  # noqa: E402
 
