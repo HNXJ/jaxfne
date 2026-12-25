@@ -787,13 +787,14 @@ at amp 0.
 - The reference row's loss is almost all rate penalty, so it is a weak
   check by itself. Its traces are the stronger one. The largest batch-serial
   mean |dV| seen is 5.2e-4 mV (jax 0.11.2, default CPU code) and 2.8e-3 mV
-  with CPU code limited to AVX; a 1 % conductance error gives at least 1.2e-2.
+  with CPU code limited to AVX; a 1 % conductance error gives at least 1.2e-2
+  in the baseline trial, and 2.5e-3 in the stimulus trial.
 
 Reading (inferred): the conductance conversion is the same on both paths,
 so the batch code does not mis-scale anything. The size of the synaptic
 density on the spiking compartment (S1/S2, §6.10: 1 µS = 397.9 mS/cm²) is
 what lets rounding grow: weakening it 50-fold, or moving the synapses to
-the distal compartment, keeps the batch-serial mean |dV| below 3e-3 mV, and
+the distal compartment, keeps the batch-serial mean |dV| below 4e-3 mV, and
 putting the reference cell's synapses on its spiking compartment brings the
 split back at 140–185 ms (one-off probe, one-step nudges). A
 float32 batch that rounds differently from the serial path cannot be relied

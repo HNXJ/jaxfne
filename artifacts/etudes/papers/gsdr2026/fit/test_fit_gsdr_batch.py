@@ -40,9 +40,10 @@ T_MAX_MS = 600.0
 FIT_SEEDS = (1,)
 N_CANDS = 3
 # (morphology, conductance scale, limit on mean |dV| in mV over a 600 ms trial). The
-# largest batch-serial gaps seen are 2.8e-3 and 1.5e-3 mV (jax 0.10.2 and 0.11.2, CPU
-# code with and without FMA); a 1 % error in the conductances gives at least 1.2e-2
-# and 4 mV.
+# largest batch-serial gaps seen are 2.8e-3 and 3.2e-3 mV (jax 0.10.2 and 0.11.2, CPU
+# code with and without FMA). A 1 % error in the conductances gives at least 1.2e-2 mV in
+# the reference baseline trial (2.5e-3 in its stimulus trial, under the limit) and at
+# least 0.7 mV on single at 0.02.
 QUIET = (("reference", 1.0, 6e-3), ("single", 0.02, 0.05))
 
 
@@ -149,7 +150,7 @@ def test_batch_follows_serial_where_rounding_is_not_amplified(morphology, scale,
             assert gap < limit_mv, \
                 "candidate %d amp %s: mean |dV| %.3g mV" % (b, amp, gap)
 
-    # Batch and serial agree within 3e-6 (loss) and 2e-5 (PSD term) on the CPUs tried.
+    # Batch and serial agree within 3e-6 (loss) and 2e-5 (PSD term), with and without FMA.
     kw = {"fit_seeds": (2,), "morphology": morphology, "t_max_ms": T_MAX_MS}
     batch_losses, batch = candidate_losses_batch(cands, rg, y, **kw)
     for b, g in enumerate(cands):
