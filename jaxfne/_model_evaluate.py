@@ -443,6 +443,20 @@ def _state_validity_report(
     }
 
 
+def _soft_rate_options(objective: Any) -> dict[str, Any]:
+    """The window and weights a ``rate_targets`` objective declares, as ``_evaluate_soft_rate_targets`` keywords."""
+    for gate in getattr(objective, "gates", []):
+        meta = gate.get("metadata", {}) if isinstance(gate, dict) else {}
+        if "groups" in meta:
+            end = meta.get("window_end_ms")
+            return {
+                "burn_in_ms": float(meta.get("burn_in_ms", 0.0)),
+                "window_end_ms": None if end is None else float(end),
+                "weights": dict(meta.get("weights") or {}),
+            }
+    return {}
+
+
 def _evaluate_soft_rate_targets(
     V_m: "jax.Array",
     groups: dict,
@@ -451,6 +465,9 @@ def _evaluate_soft_rate_targets(
     dt_ms: float,
     threshold: float = -45.0,
     temperature: float = 5.0,
+    burn_in_ms: float = 0.0,
+    window_end_ms: Optional[float] = None,
+    weights: Optional[dict] = None,
 ) -> "jax.Array":
     """Compute a differentiable soft firing-rate MSE loss using a sigmoid spike surrogate.
 
@@ -475,12 +492,31 @@ def _evaluate_soft_rate_targets(
         Spike threshold in mV (default -45 mV for Izhikevich scaffold).
     temperature : float
         Sigmoid sharpness (lower = sharper threshold, default 5.0).
+    burn_in_ms, window_end_ms : float
+        Measurement window, on the same grid as the spike count of ``Objective``
+        evaluation; the rate is taken over the window. Default: the whole run.
+    weights : dict, optional
+        Mapping from group name to loss weight (default 1.0 each).
 
     Returns
     -------
     jax.Array
         Scalar MSE loss (differentiable).
     """
+    if burn_in_ms > 0.0 or window_end_ms is not None:
+        from ._signals import _grid_step_index
+
+        n_steps = int(V_m.shape[0])
+        start = _grid_step_index(burn_in_ms, dt_ms)
+        end = n_steps if window_end_ms is None else min(n_steps, _grid_step_index(window_end_ms, dt_ms))
+        if end <= start:
+            raise ValueError(
+                f"empty rate window: burn_in_ms={burn_in_ms!r}, window_end_ms={window_end_ms!r} "
+                f"leave no step of a {duration_ms!r} ms run"
+            )
+        # The sample before the window is kept: a crossing into the first step belongs to the window.
+        V_m = V_m[max(start - 1, 0) : end]
+        duration_ms = (end - start) * dt_ms
     duration_s = duration_ms / 1000.0
     dtype = V_m.dtype if jnp.issubdtype(V_m.dtype, jnp.floating) else (
         jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
@@ -513,6 +549,8 @@ def _evaluate_soft_rate_targets(
         # Normalized MSE
         denom = jnp.maximum(jnp.abs(target_arr), jnp.asarray(1.0, dtype=dtype))
         loss_i = ((soft_rate_hz - target_arr) / denom) ** 2
+        if weights and float(weights.get(group_name, 1.0)) != 1.0:
+            loss_i = jnp.asarray(float(weights[group_name]), dtype=dtype) * loss_i
         total_loss = total_loss + loss_i
 
     return total_loss
