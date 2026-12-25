@@ -1,8 +1,9 @@
 """Destexhe (2009), Fig. 7B: do rebound-bursting cells keep a small cortical network active?
 
-Scored by CRITERIA_FIG7B.md.
+Scored by CRITERIA_FIG7B.md; ``--design followup`` is scored by CRITERIA_FIG7B_FOLLOWUP.md.
 
     python run_fig7b.py --out DIR                          # the registered design
+    python run_fig7b.py --out DIR --design followup
     python run_fig7b.py --out DIR --seeds 901 --t-ms 300   # smoke; never scored
 """
 
@@ -32,7 +33,9 @@ KICK_SOURCES = 20
 KICK_INTERVAL_MS = 70.0
 T_MS = 5000.0
 ALIVE_MS = 200.0
+LATE_MS = 2000.0
 SEEDS = tuple(range(201, 211))
+FOLLOWUP_SEEDS = tuple(range(301, 341))
 ARMS = {"none": (1.0, 5.0), "lts": (20.0, 0.0), "b0": (1.0, 0.0)}  # marked cells' (a nS, b pA)
 RUNS = (("none", 0.1), ("lts", 0.1), ("b0", 0.1), ("none", 0.05), ("lts", 0.05))
 PAPER_CV = 2.07
@@ -77,11 +80,14 @@ def measure(spikes, dt_ms, seed):
     active = np.flatnonzero(spikes.any(axis=1))
     free = spikes[int(round(D.KICK_MS / dt_ms)):]
     seconds = free.shape[0] * dt_ms / 1000.0
+    late = spikes[-int(round(LATE_MS / dt_ms)):]
     row = {
         "survival_ms": float((active[-1] + 1) * dt_ms) if active.size else 0.0,
         "alive": bool(spikes[-int(round(ALIVE_MS / dt_ms)):].any()),
         "cv": float(D.cv_isi(free, dt_ms)),
         "cc": float(D.pairwise_cc(free, dt_ms, seed=int(seed))),
+        "late_cv": float(D.cv_isi(late, dt_ms)),
+        "late_cc": float(D.pairwise_cc(late, dt_ms, seed=int(seed))),
         "rate_e_hz": float(free[:, :N_E].sum() / N_E / seconds),
         "rate_i_hz": float(free[:, N_E:].sum() / N_I / seconds),
         "spikes_sha256": hashlib.sha256(np.packbits(spikes).tobytes()).hexdigest(),
@@ -122,21 +128,76 @@ def score(rows):
             "median_cv": cv, "median_cc": cc, "longer_than_none_half_step": longer("none", 0.05)}
 
 
+def sustained(row):
+    """Asynchronous irregular activity at the end of the run, by the paper's own limits (CV above 1, correlation below 0.1)."""
+    return bool(row["alive"] and row["late_cv"] is not None and row["late_cv"] > 1.0
+                and row["late_cc"] is not None and row["late_cc"] < 0.1)
+
+
+def score_followup(rows):
+    """Apply CRITERIA_FIG7B_FOLLOWUP.md to the stored rows."""
+    from scipy.stats import binomtest
+
+    def states(arm, dt_ms):
+        kept = {r["seed"]: sustained(r) for r in rows if r["arm"] == arm and r["dt_ms"] == dt_ms}
+        if set(kept) != set(FOLLOWUP_SEEDS):
+            raise ValueError("the score needs every registered seed in every arm")
+        return kept
+
+    def paired(other, dt_ms):
+        lts, ref = states("lts", dt_ms), states(other, dt_ms)
+        gained = sum(lts[s] and not ref[s] for s in FOLLOWUP_SEEDS)
+        lost = sum(ref[s] and not lts[s] for s in FOLLOWUP_SEEDS)
+        p = float(binomtest(gained, gained + lost, 0.5, alternative="greater").pvalue) if gained + lost else 1.0
+        return {"gained": gained, "lost": lost, "p": p}
+
+    tests = {"none": paired("none", 0.1), "b0": paired("b0", 0.1), "none_half_step": paired("none", 0.05)}
+    count = {f"{arm}@{dt_ms}": sum(states(arm, dt_ms).values()) for arm, dt_ms in RUNS}
+    kept = [r for r in rows if r["arm"] == "lts" and r["dt_ms"] == 0.1 and sustained(r)]
+    cv = float(np.median([r["cv"] for r in kept])) if kept else None
+    cc = float(np.median([r["cc"] for r in kept])) if kept else None
+    n = len(FOLLOWUP_SEEDS)
+    rules = {
+        "F1": tests["none"]["p"] <= 0.01,
+        "F2": tests["b0"]["p"] <= 0.01,
+        "F3": tests["none_half_step"]["p"] <= 0.01,
+        "F4": count["lts@0.1"] > n / 2 and count["none@0.1"] < n / 2,
+        "F5": bool(kept) and abs(cv - PAPER_CV) <= 0.1 * PAPER_CV and 0.0 <= cc <= 0.1,
+    }
+    if not rules["F1"]:
+        lesson = "fails"
+    elif not (rules["F2"] and rules["F3"]):
+        lesson = "partly"
+    else:
+        lesson = "holds" if rules["F4"] and rules["F5"] else "holds with a condition"
+    return {"rules": rules, "lesson": lesson, "tests": tests, "sustained": count, "median_cv": cv, "median_cc": cc}
+
+
+DESIGNS = {
+    "registered": {"criteria": "CRITERIA_FIG7B.md", "seeds": SEEDS, "file": "fig7b.json", "score": score},
+    "followup": {"criteria": "CRITERIA_FIG7B_FOLLOWUP.md", "seeds": FOLLOWUP_SEEDS, "file": "fig7b_followup.json",
+                 "score": score_followup},
+}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
+    ap.add_argument("--design", choices=sorted(DESIGNS), default="registered")
+    ap.add_argument("--seeds", type=int, nargs="+", help="smoke runs only")
     ap.add_argument("--t-ms", type=float, default=T_MS)
     args = ap.parse_args(argv)
-    registered = tuple(args.seeds) == SEEDS and args.t_ms == T_MS
-    if set(args.seeds) & set(SEEDS) and not registered:
-        ap.error("registered seeds run only in the full registered design")
-    target = args.out / ("fig7b.json" if registered else "smoke.json")
+    design = DESIGNS[args.design]
+    scored = args.seeds is None and args.t_ms == T_MS
+    seeds = design["seeds"] if args.seeds is None else args.seeds
+    if not scored and set(seeds) & {*SEEDS, *FOLLOWUP_SEEDS}:
+        ap.error("scored seeds run only in their full design")
+    target = args.out / (design["file"] if scored else "smoke.json")
     if target.exists():
         ap.error(f"{target} exists")
     args.out.mkdir(parents=True, exist_ok=True)
     rows = []
-    for seed in args.seeds:
+    for seed in seeds:
         base = D.build_spec(n_rs=N_E, n_fs=N_I, seed=seed, probability=PROBABILITY)
         for arm, dt_ms in RUNS:
             start = time.time()
@@ -145,10 +206,10 @@ def main(argv=None):
                    **measure(spikes, dt_ms, seed)}
             rows.append(row)
             print(json.dumps({**row, "wall_s": round(time.time() - start, 1)}), flush=True)
-    result = {"criteria": "CRITERIA_FIG7B.md" if registered else None, "git_sha": D.lane_kit.git_sha(ROOT),
+    result = {"criteria": design["criteria"] if scored else None, "git_sha": D.lane_kit.git_sha(ROOT),
               "t_ms": args.t_ms, "rows": rows}
-    if registered:
-        result["score"] = score(rows)
+    if scored:
+        result["score"] = design["score"](rows)
         print(json.dumps(result["score"], indent=2))
     target.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
 

@@ -82,9 +82,46 @@ def test_kick_reaches_the_first_cells_and_stops():
     assert not spikes[1000:].any()
 
 
-def test_stored_score_follows_from_the_stored_rows():
-    path = FOLDER / "fig7b.json"
+@pytest.mark.parametrize("name", sorted(F.DESIGNS))
+def test_stored_score_follows_from_the_stored_rows(name):
+    design = F.DESIGNS[name]
+    path = FOLDER / design["file"]
     if not path.exists():
-        pytest.skip("the registered run is not recorded yet")
+        pytest.skip("this run is not recorded yet")
     stored = json.loads(path.read_text(encoding="utf-8"))
-    assert F.score(stored["rows"]) == stored["score"]
+    assert design["score"](stored["rows"]) == stored["score"]
+
+
+def _followup(good, cv=2.0):
+    """Rows where the first good[arm, step] seeds keep irregular activity; the rest end regular."""
+    return [{"seed": s, "arm": arm, "dt_ms": dt, "alive": True, "late_cv": 2.0 if i < good[arm, dt] else 0.2,
+             "late_cc": 0.03, "cv": cv, "cc": 0.03} for i, s in enumerate(F.FOLLOWUP_SEEDS) for arm, dt in F.RUNS]
+
+
+GOOD = {("lts", 0.1): 30, ("lts", 0.05): 30, ("none", 0.1): 5, ("none", 0.05): 5, ("b0", 0.1): 8}
+
+
+@pytest.mark.parametrize("change, cv, lesson", [
+    ({}, 2.0, "holds"),
+    ({}, 2.4, "holds with a condition"),
+    ({("lts", 0.1): 20}, 2.0, "holds with a condition"),
+    ({("b0", 0.1): 28}, 2.0, "partly"),
+    ({("none", 0.05): 28}, 2.0, "partly"),
+    ({("none", 0.1): 28}, 2.0, "fails"),
+    ({("none", 0.1): 40}, 2.0, "fails"),
+])
+def test_followup_lesson_follows_its_rules(change, cv, lesson):
+    assert F.score_followup(_followup({**GOOD, **change}, cv))["lesson"] == lesson
+
+
+@pytest.mark.parametrize("change, expected", [
+    ({}, True), ({"alive": False}, False), ({"late_cv": 0.2}, False), ({"late_cc": 0.2}, False), ({"late_cv": None}, False),
+])
+def test_regular_synchronous_or_silent_ends_are_not_sustained(change, expected):
+    assert F.sustained({"alive": True, "late_cv": 1.5, "late_cc": 0.05, **change}) is expected
+
+
+def test_scored_seeds_are_refused_in_a_smoke_run(tmp_path):
+    for seed in (F.SEEDS[0], F.FOLLOWUP_SEEDS[0]):
+        with pytest.raises(SystemExit):
+            F.main(["--out", str(tmp_path), "--seeds", str(seed)])
