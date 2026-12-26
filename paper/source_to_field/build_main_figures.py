@@ -800,6 +800,8 @@ def ad_relative_error(g_ad: np.ndarray, g_fd: np.ndarray) -> np.ndarray:
     if not (np.isfinite(g_ad).all() and np.isfinite(g_fd).all()):
         raise ValueError(f"gradient not finite: AD {g_ad}, FD {g_fd}")
     top = np.max(np.abs(g_fd))
+    if top == 0.0:
+        raise ValueError("every finite difference is zero: the loss does not depend on the parameter")
     zero = (np.abs(g_ad) < 1e-9 * top) & (np.abs(g_fd) < 1e-6 * top)
     return np.where(zero, np.nan, np.abs(g_ad - g_fd) / np.maximum(np.abs(g_fd), 1e-300))
 
