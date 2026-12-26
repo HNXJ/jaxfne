@@ -147,12 +147,71 @@ def _check_tuning_numbers() -> None:
     )
 
 
+def _check_ad_numbers() -> None:
+    """Compare the AD-vs-FD errors and points printed for fig10.pdf and figS19.pdf with a fresh run.
+
+    A printed maximum must lie within 5 % of the computed one and a printed bound must hold (0.5 % for the rounding
+    of the print). The errors are finite-difference rounding: a failure on another machine alone can be that."""
+    import numpy as np
+
+    from paper.source_to_field.build_main_figures import (
+        ad_relative_error,
+        adex2comp_ad_error,
+        hines_ad_errors,
+        poisson_face_gradients,
+    )
+    from paper.source_to_field.build_supp_figures import poisson_source_gradients
+
+    main_text = (BASE / "main.tex").read_text(encoding="utf-8")
+    supp_text = (BASE / "supplement.tex").read_text(encoding="utf-8")
+
+    def one(pattern: str, text: str, label: str) -> tuple[str, ...]:
+        found = [m.groups() for m in re.finditer(pattern, text)]
+        if len(found) != 1:
+            raise RuntimeError(f"{label}: expected one match, found {found}")
+        return found[0]
+
+    faces = ad_relative_error(*poisson_face_gradients())
+    _, hines = hines_ad_errors()
+    adex = adex2comp_ad_error()
+    idxs, g_ad, g_fd = poisson_source_gradients()
+    s19 = ad_relative_error(g_ad, g_fd)
+    num = r"\$([\d.]+)\\times 10\^\{(-\d+)\}\$"
+    a = one(r"max relative error " + num + r" over \$(\d+)\$ of \$(\d+)\$ faces", main_text, "Fig. 10A caption")
+    b = one(r"Hines tree \(max " + num + r"\)", main_text, "Fig. 10B caption")
+    text = one(r"finite differences to \$\\le ([\d.]+)\\times 10\^\{(-\d+)\}\$", main_text, "main text")
+    s = one(r"\(\$< ([\d.]+)\\times 10\^\{(-\d+)\}\$ at \$(\d+)\$ of the \$(\d+)\$ sampled", supp_text, "Fig. S19 caption")
+    if not (np.isfinite(hines).all() and np.isfinite(adex)):
+        raise RuntimeError(f"no relative error for a cell type or AdEx: {hines}, {adex}")
+    for label, printed, value in (("Fig. 10A", a, np.nanmax(faces)), ("Fig. 10B", b, np.max(hines))):
+        want = float(f"{printed[0]}e{printed[1]}")
+        if not abs(value / want - 1.0) <= 0.05:
+            raise RuntimeError(f"{label}: printed {want:.3g}, computed {value:.3g}")
+    for label, printed, value in (("main text", text, max(np.nanmax(faces), np.max(hines), adex)),
+                                  ("Fig. S19", s, np.nanmax(s19))):
+        bound = float(f"{printed[0]}e{printed[1]}")
+        if not value <= bound * 1.005:
+            raise RuntimeError(f"{label}: computed {value:.3g} is above the printed bound {bound:.3g}")
+    face = one(r"the derivative at face~(\d+) is zero", main_text, "Fig. 10A left-out face")
+    index = one(r"the derivative at index \$(\d+)\$ is zero", supp_text, "Fig. S19 left-out index")
+    for label, printed, left_out in (("Fig. 10A", face, np.flatnonzero(np.isnan(faces))),
+                                     ("Fig. S19", index, idxs[np.isnan(s19)])):
+        if [int(printed[0])] != left_out.tolist():
+            raise RuntimeError(f"{label}: printed point {printed[0]} left out, computed {left_out.tolist()}")
+    for label, printed, rel in (("Fig. 10A", a[2:], faces), ("Fig. S19", s[2:], s19)):
+        counts = (str(int(np.isfinite(rel).sum())), str(rel.size))
+        if printed != counts:
+            raise RuntimeError(f"{label}: printed {printed} points, computed {counts}")
+    print(f"[PASS] ad_numbers: 10A {np.nanmax(faces):.2e}, 10B {np.max(hines):.2e}, AdEx {adex:.2e}, S19 {np.nanmax(s19):.2e}")
+
+
 def main() -> int:
     require_logs = "--require-logs" in sys.argv[1:]
     _check_style()
     _check_figures()
     _check_worked_examples()
     _check_tuning_numbers()
+    _check_ad_numbers()
     _check_pdffonts()
     _check_latex_logs(require_logs=require_logs)
     print("VERIFY_MANUSCRIPT_PARITY_OK")
