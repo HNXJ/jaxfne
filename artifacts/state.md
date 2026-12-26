@@ -1,13 +1,21 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-24
+Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-24
 Version: 0.5.19 (published)
-Posture: maintenance_only
-Target milestone: none declared
+Posture: active
+Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-25)
 
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **Verdict states, paper corrections and a gated rule (`2026-12-25`, `be736918` with this entry on top, on `dev@2f81e6a3`):**
+  - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` and `qlearning` stand as method checks outside the score.
+  - **Paper `source_to_field`:** three derivative-check statements corrected, Figs. 10 and S19 rebuilt on 0.5.19, a check of the printed numbers added; what changes on 0.5.19: `etudes/meta/PAPER_FIGURES_0519.md`.
+  - **Kernel:** `FractalGenome.instar_rate` and `instar_gate`, off by default.
+  - **Repaired on `dev`:** five E402 errors that stopped the report audits, and a dotted name in the plasticity skill that does not resolve.
+  - **Gate:** whole main suite on `c81375a2`: `10546 passed, 59 skipped, 1 failed` (the skill name, repaired since); on `be736918` all report audits pass and the affected tests give `1681 passed, 28 skipped, 0 failed`. The paper lanes were not repeated: no lane or simulation code they use changed since they passed on `468c1bcb`.
+  - **Review:** non-writer ACCEPT for each part. **Hosted CI:** not run on this commit.
 
 - **Replications and a tuning fix (`2026-12-25`, `468c1bcb` with this entry on top, on `dev@17516a22`; `posture: maintenance_only` preserved):**
   - **Contents:** Lee 2025 at full size, Mejias Fig. 3, Destexhe Fig. 7B, the Izhikevich RZ step, the Brunel default step, Fig. 10C of the source-to-field paper, and gradient tuning that now follows the declared burn-in, window end and weights of `rate_targets`.
@@ -117,7 +125,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture (`2026-12-18`):** `posture: maintenance_only` — `v0.5.19` published (receipt `artifacts/release/v0_5_19_release_receipt.json`).
+- **Active posture (HN, `2026-12-25`):** `posture: active` for 0.5.20 — `v0.5.19` published (receipt `artifacts/release/v0_5_19_release_receipt.json`).
 - **Cycle 3 closure qualifications:** `Precision.HIGHEST` is a backend precision request (backend-specific qualification & repeated timings required per op); `cable_filter_sources` piecewise `x_ratio < 1e-4` branch preserves frozen `receipt_durability_manifest_2026-12-02.json` and requires explicit boundary/gradient qualification on future touch; ontology `86` `STALE_VERSION` rows distinguish $\operatorname{Valid}(c,v_{\mathrm{historical}})$ from $\operatorname{Applicable}(c,v_{\mathrm{current}})$ (next ontology step demand-driven, no speculative expansion); `JNWB 0.2.20` interop qualified against historical RC `8a802dd4` (requalify on new RC).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `55` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
@@ -127,7 +135,7 @@ Queue: `open_stack.md` (`O-FIG05`, `O-ARXIV`, `G-6` Wave 2 relocation choice: un
 
 ## Next
 
-1. **Consumer-driven maintenance (`2026-12-18`, `posture: maintenance_only`):** `v0.5.18` is published; the remaining `O-0518-*` improvements proceed on `dev` without an automatic release campaign. Preserved holds: `O-ARXIV` (external arXiv submission + `100/100` declaration), `G-0` manuscript freeze, Paper #4, Phase C, `O-FIG05`, and held `jomission` simulations.
+1. **0.5.20 (`posture: active`): recoveries of open replications and the dashboard.** `v0.5.19` is published; the remaining `O-0518-*` improvements proceed on `dev` without an automatic release campaign. Preserved holds: `O-ARXIV` (external arXiv submission + `100/100` declaration), `G-0` manuscript freeze, Paper #4, Phase C, `O-FIG05`, and held `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks
