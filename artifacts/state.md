@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-24
+Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-25
 Version: 0.5.19 (published)
 Posture: active
 Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-25)
@@ -10,11 +10,11 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 ## Works (with evidence)
 
 - **Verdict states, paper corrections and a gated rule (`2026-12-25`, `be736918` with this entry on top, on `dev@2f81e6a3`):**
-  - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` and `qlearning` stand as method checks outside the score.
+  - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` is now a method check without a score; `qlearning` has not moved yet.
   - **Paper `source_to_field`:** three derivative-check statements corrected, Figs. 10 and S19 rebuilt on 0.5.19, a check of the printed numbers added; what changes on 0.5.19: `etudes/meta/PAPER_FIGURES_0519.md`.
   - **Kernel:** `FractalGenome.instar_rate` and `instar_gate`, off by default.
   - **Repaired on `dev`:** five E402 errors that stopped the report audits, and a dotted name in the plasticity skill that does not resolve.
-  - **Gate:** whole main suite on `c81375a2`: `10546 passed, 59 skipped, 1 failed` (the skill name, repaired since); on `be736918` all report audits pass and the affected tests give `1681 passed, 28 skipped, 0 failed`. The paper lanes were not repeated: no lane or simulation code they use changed since they passed on `468c1bcb`.
+  - **Gate:** whole main suite on `c81375a2`: `10546 passed, 59 skipped, 1 failed` (the skill name, repaired since); on `be736918` all report audits pass and the affected tests give `1681 passed, 28 skipped, 0 failed`. The paper lanes were not repeated: none of the code they use changed since they passed on `43d67d0a` (Destexhe Fig. 7B, added after it, has its own test in the main suite).
   - **Review:** non-writer ACCEPT for each part. **Hosted CI:** not run on this commit.
 
 - **Replications and a tuning fix (`2026-12-25`, `468c1bcb` with this entry on top, on `dev@17516a22`; `posture: maintenance_only` preserved):**
