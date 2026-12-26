@@ -1,0 +1,245 @@
+\documentclass[aspectratio=169,10pt,t]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.95]{helvet}
+\usepackage{booktabs,array}
+\definecolor{ink}{HTML}{222222}
+\definecolor{blue}{HTML}{1565C0}
+\definecolor{tint}{HTML}{E9F5FC}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=blue}
+\setbeamercolor{structure}{fg=blue}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamertemplate{frametitle}{\vspace{2.5mm}\parbox[t][9mm][t]{146mm}{\raggedright\insertframetitle}}
+\setbeamertemplate{footline}{\hfill\scriptsize\color{ink}\insertframenumber\hspace{7mm}\vspace{3mm}}
+\setbeamertemplate{itemize item}{\color{blue}\raisebox{0.35ex}{\rule{0.9ex}{0.9ex}}}
+\setlength{\leftmargini}{4mm}
+\setlength{\parskip}{2mm}
+\newcommand{\fig}[1]{\includegraphics{fig/#1.pdf}}
+\newcommand{\key}[1]{{\color{blue}\bfseries #1}}
+\makeatletter\def\@minipagerestore{\setlength{\parskip}{2mm}}\makeatother
+\begin{document}
+
+\begin{frame}[plain]
+\vspace{16mm}
+{\color{blue}\LARGE\bfseries A small genome now grows a circuit\\[1mm] of 331,776 cells that learns a pair\\[1mm] and stays quiet\par}
+\vspace{5mm}
+{\large What the learning study on jaxfne has done so far\par}
+\vspace{16mm}
+26 December 2026\par
+All results are simulations. None of them is a model of a brain.
+\end{frame}
+
+\begin{frame}{The goal is a circuit of a billion synapses that learns, grown from a very small genome}
+\centering\fig{sizes}\par
+\vspace{1mm}\raggedright
+\begin{itemize}\setlength{\itemsep}{1.5mm}
+\item \key{Size is reached.} A different genome, 1,522 bytes, ran for 3.5 simulated seconds with 1.07 billion synapses in 1.43~GB of GPU memory. The goal was under 8~GB.
+\item \key{Learning is not.} At that size it has not been shown, and sensory input has not been tried. This talk is about the orange dot.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The genome is a growth rule: each level doubles the circuit and gives every excitatory cell one more learned input}
+\begin{columns}[c]
+\begin{column}{78mm}\fig{tree}\end{column}
+\begin{column}{65mm}
+The genome is 448 bytes of text: one block, its local wiring, and one rule that links copies of the block.
+
+\begin{tabular}{@{}rr@{}}\toprule
+levels & cells\\\midrule
+4 & 1,296\\ 6 & 5,184\\ 12 & 331,776\\\bottomrule
+\end{tabular}
+
+More levels mean more learned excitation per cell. \key{Local inhibition does not grow with it.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The test of learning: cue A and B together, wait, then ask whether A alone wakes B}
+\centering\fig{task}\par
+\vspace{1mm}\raggedright
+The network is split into four equal groups. The main limits in the later tests:
+\begin{itemize}\setlength{\itemsep}{1mm}
+\item \key{B}, the answer of group B to cue A: at least 2~Hz and 3 times its value before learning.
+\item \key{D}, the answer of group D to cue C, which were never paired: at most half of B.
+\item \key{sd}, how much a group's rate swings without any cue: at most 1~Hz.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{An early genome learned at 1,296 cells, but at 331,776 cells it fell into a common rhythm near 4 Hz}
+\centering\fig{problem}\par
+\vspace{-1mm}\raggedright
+Networks, out of three, that passed an earlier and stricter score:\par
+\begin{tabular}{@{}lcccc@{}}\toprule
+cells & 1,296 & 20,736 & 82,944 & 331,776\\\midrule
+passed & 3 & 0 & 0 & 0\\\bottomrule
+\end{tabular}\hspace{8mm}\parbox{60mm}{The three small ones were lucky: of six others with 1,296 cells, 2 passed.}
+\end{frame}
+
+\begin{frame}{The cause is the total learned input per cell, not the size of the network}
+\begin{columns}[c]
+\begin{column}{82mm}\fig{levels}\end{column}
+\begin{column}{62mm}
+\key{Large network, inputs removed.} Keep 5 of the 11 learned levels, and the rhythm is gone. It still has 331,776 cells.
+
+\key{Small network, inputs added.} Three learned inputs per level instead of one, and 1,296 cells swing by 5.1 to 5.8~Hz.
+
+Two trained networks are plotted; their lines coincide. Halving all weights also stops the rhythm.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Six other explanations did not hold up}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright}p{50mm}>{\raggedright}p{64mm}l@{}}\toprule
+Explanation & What we saw & Verdict\\\midrule
+Weights run away with size & mean weight is lower in the large network & refuted\\
+Size or delays alone & large, but only 3 learned levels: sd 0.24~Hz & refuted\\
+A common 20~Hz clock of inhibition & clock intact, 3 levels kept: quiet & not sufficient\\
+A slow drift & 0.05\,\% of the power lies below 1~Hz & refuted\\
+The cues themselves & same cues without learning: sd 0.89~Hz & refuted\\
+A few very strong synapses & all weights made equal: sd rises to 7~Hz & unlikely\\\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+The last one was not refuted by the limit set beforehand; a control added later speaks against it.
+\end{frame}
+
+\begin{frame}{Local inhibition calms the large network, but the old learning rule keeps raising the weights until it bursts}
+\centering\fig{drift}\par
+\vspace{1mm}\raggedright
+331,776 cells, three networks (left), one of them (right). New here: excitatory cells drive their local inhibition. In a first test recall was too variable, 0 of 3 passed; with long gaps between cues it passed. \key{After 8 s without cues all three burst}, and C--D has grown from 0.27 to 0.49 of A--B.
+\end{frame}
+
+\begin{frame}{The old rule cannot rest, because its steps do not depend on the weight}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{70mm}
+{\large
+\begin{align*}
+\text{receiver fires:}\quad & \Delta W = +a_{+}\,x_{\mathrm{pre}}\\[1mm]
+\text{sender fires:}\quad & \Delta W = -a_{-}\,x_{\mathrm{post}}
+\end{align*}}
+\end{column}
+\begin{column}{72mm}
+\vspace{2mm}
+$W$: weight, stored in one byte\par
+$x$: trace of recent spikes, decays in 20~ms\par
+$a_{+}, a_{-}$: step sizes
+\end{column}
+\end{columns}
+\vspace{4mm}
+\begin{itemize}\setlength{\itemsep}{2mm}
+\item $W$ is on neither right-hand side, so nothing pulls it toward a particular value.
+\item At rest, without cues, the summed trace for growth inside a group is about 1.4 times the one for decay. The weights climb.
+\item Even with both sides equal, random steps against the floor at zero would raise the mean.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The new rule puts growth and decay into one event, so the weight has a resting point}
+\begin{columns}[c]
+\begin{column}{72mm}
+\centering\fig{rule}
+\end{column}
+\begin{column}{72mm}
+When the receiver fires, and had fired within about the last 32~ms:
+\[ \Delta W = h\,\bigl(c\,\min(x_{\mathrm{pre}},1) - W\bigr) \]
+with $h = 0.1$ and $c = 5$ bytes. The mean step is zero at
+\[ W^{*} = c\,\bigl\langle \min(x_{\mathrm{pre}},1)\bigr\rangle . \]
+\key{3.3 bytes} if the sender fired just before, \key{about 0} if not. Without cues the condition is not met and the weight is held.
+
+The type of rule is known (Grossberg's instar rule).
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{In a small model the new rule held its weights and stayed quiet; the old rule burst in 6 of 6 networks}
+\centering\fig{rules_small}\par
+\vspace{1mm}\raggedright
+The model has 5,184 cells, but each cell gets the learned input of the large network. Six networks per rule. \key{Officially this test was undetermined:} only 4 of 6 networks passed, probably because the answer before learning, the baseline, was read once and was noisy.
+\end{frame}
+
+\begin{frame}{Repeated with a better baseline, all 12 new networks passed}
+\begin{columns}[c]
+\begin{column}{82mm}\fig{small}\end{column}
+\begin{column}{62mm}
+Each dot is one network. New random seeds, limits fixed before the runs.
+\begin{itemize}\setlength{\itemsep}{1.5mm}
+\item Paired: B is 2.95~Hz on average, 2.20 at the lowest.
+\item Not paired, or not trained: no answer.
+\item The change of baseline did not make the result. All 12 pass with the old one too.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{At 331,776 cells none of the five networks failed}
+\centering\fig{large}\par
+\vspace{1mm}\raggedright
+The sd is 0.06 to 0.08~Hz. From 1 to 32 seconds after training, with learning switched on, no mean weight moved by more than 0.0001 byte. \key{Verdict by the rules fixed before the runs: supported.}
+\end{frame}
+
+\begin{frame}{The price: cueing the groups one at a time erases the pair}
+\begin{columns}[c]
+\begin{column}{90mm}\fig{price}\end{column}
+\begin{column}{54mm}
+100 single cues in 60 seconds, learning on, three networks.
+
+If B fires while A is silent, $x_{\mathrm{pre}}$ is near zero, and the rule pulls the A--B weight down. Why C--D rises is not explained yet.
+
+The network stays quiet, but B no longer answers more than D beyond the error. \key{It keeps its balance and loses its memory.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The weakest point is one noisy number: the answer before learning}
+\begin{itemize}\setlength{\itemsep}{2mm}
+\item B must be at least 3 times its value before learning. In network 1 that value is 0.86~$\pm$~0.82~Hz.
+\item So the limit is 2.58~Hz, and B is 2.65~Hz: a pass by 0.07~Hz.
+\item A better baseline is being measured now. The first two of three new readings of network 1 are 0.96 and 0.97~Hz. If the third is similar, the limit rises to about 2.9~Hz and \key{network 1 misses it in this second reading.}
+\item The first verdict stands either way. If the two readings disagree, a new test on new networks is needed.
+\end{itemize}
+\vspace{2mm}
+Also limited: one genome, one size, three paired networks, 32 seconds.
+\end{frame}
+
+\begin{frame}{So far there is one main result; it is not yet a major finding}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l@{\hspace{6mm}}>{\raggedright\arraybackslash}p{120mm}@{}}\toprule
+\key{Main} & With the new rule a learned pair holds at 331,776 cells without bursts. It passed its test; the second baseline may not agree.\\
+\key{Smaller} & Learning failed with size because the learned input adds up, level by level.\\
+ & Under the old rule, doubled fixed inhibition only delays the bursts (small model).\\
+ & A model of 5,184 cells matched the large network's weights and answers, not its sd.\\
+\key{Negative} & Single cues erase the memory.\\
+ & No genome passed the first screen; training with inhibition passed in 0 of 3.\\
+ & Linear theory did not predict the size of several effects.\\\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+It is not major yet because the rule is of a known type, and one genome at one size was tested.
+\end{frame}
+
+\begin{frame}{Two problems come first on the way to a billion synapses that learn}
+\begin{columns}[T]
+\begin{column}{68mm}
+\key{Balance at any depth}
+
+Each new level adds learned excitation, while inhibition is fixed. At some depth the balance must break. Inhibition must follow the number of levels; a lower resting weight would also weaken recall.
+\end{column}
+\begin{column}{68mm}
+\key{Memories that last}
+
+A cue to one group should not erase what it learned with another. The rule needs a way to protect a stored link. Also untested: many pairs, noise, longer times.
+\end{column}
+\end{columns}
+\vspace{7mm}
+\key{Next steps, in order}
+\begin{enumerate}\setlength{\itemsep}{1mm}
+\item Finish the baseline check; if network 1 misses the limit, test new networks.
+\item Add levels with the new rule on, and find where it breaks.
+\item Try ways to protect a stored pair, first in the small model.
+\end{enumerate}
+\end{frame}
+\end{document}
