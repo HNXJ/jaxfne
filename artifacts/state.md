@@ -131,7 +131,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-FIG05`, `O-ARXIV`, `G-6` Wave 2 relocation choice: unpinned `b2_0510` `-297` vs owner `record_hashes.json` relocation policy for pinned `legacy/`/`archive/`/`e2/preregistration/`); release receipts: `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`.
+Queue: `open_stack.md` (`O-ARXIV`); `O-FIG05` moved to `todo_stack.md` (`task-fig05-macos`); `G-6` Wave 2 (`b2_0510` `-297` relocated in `d95c1074`, `O-0518-DOC0510` 133 pinned records closed 2026-12-24); release receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`.
 
 ## Next
 

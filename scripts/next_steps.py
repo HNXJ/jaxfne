@@ -171,7 +171,8 @@ def build(opens, closes, weights=L_WEIGHTS):
 def report(ledger: Path):
     opens, closes = read_ledger(ledger)
     out = build(opens, closes)
-    top = lambda o: [r["id"] for r in o["ranked"][:5]]
+    def top(o):
+        return [r["id"] for r in o["ranked"][:5]]
     base, sens = top(out), {}
     for key in L_WEIGHTS:
         for f in (0.5, 2.0):

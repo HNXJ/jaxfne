@@ -84,7 +84,8 @@ def test_value_over_cost_beats_file_order_and_random_and_not_when_shuffled():
     rng = random.Random(7)
     real = [_trial(rng, False) for _ in range(60)]
     shuf = [_trial(rng, True) for _ in range(60)]
-    m = lambda rows, k: statistics.mean(r[k] for r in rows)
+    def m(rows, k):
+        return statistics.mean(r[k] for r in rows)
     vc, file_, rand = m(real, 0), m(real, 1), m(real, 2)
     assert vc > 1.25 * file_ and vc > 1.25 * rand, (vc, file_, rand)
     gain, gain_shuffled = vc - rand, m(shuf, 0) - m(shuf, 2)
