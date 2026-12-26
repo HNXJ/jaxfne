@@ -19,11 +19,11 @@ from pathlib import Path
 import pytest
 
 plotly = pytest.importorskip("plotly")
-import plotly.graph_objects as go
-from plotly.io.json import to_json_plotly
-from plotly.subplots import make_subplots
+import plotly.graph_objects as go  # noqa: E402
+from plotly.io.json import to_json_plotly  # noqa: E402
+from plotly.subplots import make_subplots  # noqa: E402
 
-from jaxfne.vis.figure_theme import DARK, DIV_ID, LIGHT, themed_html
+from jaxfne.vis.figure_theme import DARK, DIV_ID, LIGHT, themed_html  # noqa: E402
 
 pytestmark = pytest.mark.optional_oracle
 

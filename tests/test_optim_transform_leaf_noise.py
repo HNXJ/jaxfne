@@ -12,7 +12,7 @@ import pytest
 
 optax = pytest.importorskip("optax")
 
-from jaxfne.optim.core import _leafwise_normal, agsdr_transform, gsdr_transform, sdr_transform
+from jaxfne.optim.core import _leafwise_normal, agsdr_transform, gsdr_transform, sdr_transform  # noqa: E402
 
 FACTORIES = {"sdr": sdr_transform, "gsdr": gsdr_transform, "agsdr": agsdr_transform}
 
