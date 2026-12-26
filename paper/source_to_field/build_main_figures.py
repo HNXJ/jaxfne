@@ -854,6 +854,29 @@ def hines_ad_errors() -> tuple[list[str], np.ndarray]:
     return ctypes, hh_rel
 
 
+def adex2comp_ad_error() -> float:
+    """AD-vs-FD relative error of the two-compartment AdEx loss with respect to the coupling gc (Fig. 10D)."""
+    from jaxfne.emitters_adex2comp import make_adex2comp_explicit_params, simulate_adex2comp
+    with jax.enable_x64():
+        p2_base = make_adex2comp_explicit_params(
+            ["E"], Cs_pF=np.array([150.0]), Cd_pF=np.array([100.0]),
+            gLs_nS=np.array([10.0]), gLd_nS=np.array([5.0]), gc_nS=np.array([25.0]),
+            ELs_mV=np.array([-65.0]), ELd_mV=np.array([-65.0]),
+        )
+        i_d_ad = jnp.full((20, 1), 180.0, dtype=jnp.float64)
+
+        def adex_loss(gc_val: jax.Array) -> jax.Array:
+            p2_mod = p2_base._replace(gc_nS=jnp.full((1,), gc_val, dtype=jnp.float64))
+            out_a = simulate_adex2comp(p2_mod, n_steps=20, dt_ms=0.1, decay="exp", I_ext_d_pA=i_d_ad, record_v=True)
+            return jnp.sum(out_a["I_ax_solved_pA"] ** 2)
+
+        gc0 = jnp.asarray(25.0, dtype=jnp.float64)
+        g_ad_2c = float(jax.grad(adex_loss)(gc0))
+        eps_2c = 1e-6
+        g_fd_2c = (float(adex_loss(gc0 + eps_2c)) - float(adex_loss(gc0 - eps_2c))) / (2.0 * eps_2c)
+    return float(ad_relative_error(np.array([g_ad_2c]), np.array([g_fd_2c]))[0])
+
+
 def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
     """Fig 10: Automatic Differentiation Checks & a Short Tuning Run (Worked Example 5)."""
     fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.9), constrained_layout=True)
@@ -924,7 +947,6 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
     # D: AD Verification Summary across Operators (live computed)
     ax = axes[1, 1]
     style_ax(ax, grid=True)
-    from jaxfne.emitters_adex2comp import make_adex2comp_explicit_params, simulate_adex2comp
     from jaxfne.emitters_hh import _x_over_expm1
     with jax.enable_x64():
         x_test = jnp.asarray(0.1, jnp.float64)
@@ -932,25 +954,8 @@ def build_fig10(out_dir: Path) -> tuple[int, list[str]]:
         ex = 0.1
         g_expm1_exact = (np.expm1(ex) - ex * np.exp(ex)) / (np.expm1(ex) ** 2)
         expm1_rel = abs(g_expm1_ad - g_expm1_exact) / abs(g_expm1_exact)
-
-        p2_base = make_adex2comp_explicit_params(
-            ["E"], Cs_pF=np.array([150.0]), Cd_pF=np.array([100.0]),
-            gLs_nS=np.array([10.0]), gLd_nS=np.array([5.0]), gc_nS=np.array([25.0]),
-            ELs_mV=np.array([-65.0]), ELd_mV=np.array([-65.0]),
-        )
-        i_d_ad = jnp.full((20, 1), 180.0, dtype=jnp.float64)
-
-        def adex_loss(gc_val: jax.Array) -> jax.Array:
-            p2_mod = p2_base._replace(gc_nS=jnp.full((1,), gc_val, dtype=jnp.float64))
-            out_a = simulate_adex2comp(p2_mod, n_steps=20, dt_ms=0.1, decay="exp", I_ext_d_pA=i_d_ad, record_v=True)
-            return jnp.sum(out_a["I_ax_solved_pA"] ** 2)
-
-        gc0 = jnp.asarray(25.0, dtype=jnp.float64)
-        g_ad_2c = float(jax.grad(adex_loss)(gc0))
-        eps_2c = 1e-6
-        g_fd_2c = (float(adex_loss(gc0 + eps_2c)) - float(adex_loss(gc0 - eps_2c))) / (2.0 * eps_2c)
-        adex2c_rel = abs(g_ad_2c - g_fd_2c) / max(abs(g_fd_2c), 1e-12)
     p_rel = float(np.nanmax(ad_relative_error(g_ad, g_fd)))
+    adex2c_rel = adex2comp_ad_error()
     ops = ["Poisson 1D", "Hines C=16", "AdEx2Comp", r"$x/(e^x-1)$"]
     errs_ad = [p_rel, float(np.max(hh_rel)), adex2c_rel, expm1_rel]
     ax.barh(ops, errs_ad, color=[BLUE, CYAN, ORANGE, GREEN], height=0.52)

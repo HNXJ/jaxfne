@@ -154,7 +154,12 @@ def _check_ad_numbers() -> None:
     of the print). The errors are finite-difference rounding: a failure on another machine alone can be that."""
     import numpy as np
 
-    from paper.source_to_field.build_main_figures import ad_relative_error, hines_ad_errors, poisson_face_gradients
+    from paper.source_to_field.build_main_figures import (
+        ad_relative_error,
+        adex2comp_ad_error,
+        hines_ad_errors,
+        poisson_face_gradients,
+    )
     from paper.source_to_field.build_supp_figures import poisson_source_gradients
 
     main_text = (BASE / "main.tex").read_text(encoding="utf-8")
@@ -168,6 +173,7 @@ def _check_ad_numbers() -> None:
 
     faces = ad_relative_error(*poisson_face_gradients())
     _, hines = hines_ad_errors()
+    adex = adex2comp_ad_error()
     idxs, g_ad, g_fd = poisson_source_gradients()
     s19 = ad_relative_error(g_ad, g_fd)
     num = r"\$([\d.]+)\\times 10\^\{(-\d+)\}\$"
@@ -175,13 +181,13 @@ def _check_ad_numbers() -> None:
     b = one(r"Hines tree \(max " + num + r"\)", main_text, "Fig. 10B caption")
     text = one(r"finite differences to \$\\le ([\d.]+)\\times 10\^\{(-\d+)\}\$", main_text, "main text")
     s = one(r"\(\$< ([\d.]+)\\times 10\^\{(-\d+)\}\$ at \$(\d+)\$ of the \$(\d+)\$ sampled", supp_text, "Fig. S19 caption")
-    if not np.isfinite(hines).all():
-        raise RuntimeError(f"Fig. 10B: a cell type has no relative error: {hines}")
+    if not (np.isfinite(hines).all() and np.isfinite(adex)):
+        raise RuntimeError(f"no relative error for a cell type or AdEx: {hines}, {adex}")
     for label, printed, value in (("Fig. 10A", a, np.nanmax(faces)), ("Fig. 10B", b, np.max(hines))):
         want = float(f"{printed[0]}e{printed[1]}")
         if not abs(value / want - 1.0) <= 0.05:
             raise RuntimeError(f"{label}: printed {want:.3g}, computed {value:.3g}")
-    for label, printed, value in (("main text", text, max(np.nanmax(faces), np.max(hines))),
+    for label, printed, value in (("main text", text, max(np.nanmax(faces), np.max(hines), adex)),
                                   ("Fig. S19", s, np.nanmax(s19))):
         bound = float(f"{printed[0]}e{printed[1]}")
         if not value <= bound * 1.005:
@@ -196,7 +202,7 @@ def _check_ad_numbers() -> None:
         counts = (str(int(np.isfinite(rel).sum())), str(rel.size))
         if printed != counts:
             raise RuntimeError(f"{label}: printed {printed} points, computed {counts}")
-    print(f"[PASS] ad_numbers: 10A {np.nanmax(faces):.2e}, 10B {np.max(hines):.2e}, S19 {np.nanmax(s19):.2e}")
+    print(f"[PASS] ad_numbers: 10A {np.nanmax(faces):.2e}, 10B {np.max(hines):.2e}, AdEx {adex:.2e}, S19 {np.nanmax(s19):.2e}")
 
 
 def main() -> int:
