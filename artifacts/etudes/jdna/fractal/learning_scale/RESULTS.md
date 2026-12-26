@@ -329,3 +329,23 @@ E is the network after training, L the same after 8 s more with plasticity on an
 - **The resting weight is where the derivation puts it:** about 3.3 bytes for links whose partner fired just before. The two directions of the pair differ from network to network: A→B 2.78 to 3.61, B→A 2.86 to 3.62. Links that were never paired have 0.03 to 0.13; the highest is A→B of the unpaired networks (0.10 to 0.13), where A was cued just before B.
 - **The price stays.** Cues to a receiver without its partner erase the link into it. After 20 cues to B alone the A→B byte is 0.93-1.11 (before: 2.78-3.61) and B is 0.46-1.34 Hz. After 60 cues to A alone B is still 2.18 to 3.61 Hz, but most of B→A is gone.
 - Not tested: other depths, all links learned at once, noise at every cell, and any larger network. The numbers of the rule were chosen on other seeds of this same model, the margin above 3.3 bytes is small (networks with 4 to 5 bytes everywhere burst), and a constant c needs inhibition that grows with depth (SPEC.md, section 21). The model is a C program of its own that was checked against the kernel's cells and bytes; the rule was not in the kernel at that time.
+
+## Test 9: the rule with a resting weight at 331,776 cells (2026-12-26, commit `9986258b`)
+
+**By the rule of SPEC.md section 23: supported.** None of the five networks fails, the unpaired networks do not learn the pair, no spike was lost. At this size and after 60 rounds the learned weights stay where training left them for 32 s with plasticity on and without cues, and the network stays quiet, recalls the pair and keeps it specific, with fixed inhibition. It also stays quiet after 60 s of single cues.
+
+| Network | largest sd, 1 to 32 s (Hz, limit 1) | B, mean of three (Hz, limit 2) | B before (Hz) | D, mean of three (Hz) | in-group / A-B / C-D byte at 32 s | sd after single cues (Hz, limit 1) | B after single cues (Hz) |
+|---|---|---|---|---|---|---|---|
+| paired 62 | 0.07 | 2.65 | 0.86 ± 0.82 | 0.10 | 3.26 / 3.23 / 0.04 | 0.08 | 0.49 |
+| paired 63 | 0.07 | 2.87 | -1.05 ± 1.13 | 0.04 | 3.26 / 3.22 / 0.04 | 0.08 | 0.61 |
+| paired 64 | 0.07 | 2.93 | -0.77 ± 1.23 | 0.07 | 3.26 / 3.24 / 0.04 | 0.07 | 0.67 |
+| unpaired 62 | 0.07 | 0.07 | 0.86 ± 0.82 | 0.11 | 3.42 / 0.08 / 0.09 | not done | not done |
+| unpaired 63 | 0.08 | 0.08 | -1.05 ± 1.13 | 0.11 | 3.42 / 0.09 / 0.09 | not done | not done |
+
+- **The weights hold.** From 1 to 32 s no in-group, A-B, C-D, A→B or cross mean moved by more than 5.4e-05 byte. They are held because the gate stays shut without cues, not because something pulls them back.
+- **The small model came close.** In-group byte 3.26 here, 3.29 to 3.33 in test 8; B 2.65 to 2.93 Hz here, 2.95 Hz (sd 0.48) there. The sd is much lower here (0.06 to 0.08 against about 0.6 Hz).
+- **The price is most of the memory.** 100 single cues in 60 s leave the A-B byte at 0.74-0.76 (before: 3.22-3.24) and B at 0.49-0.67 Hz. The never paired C-D link rises from 0.04 to 0.64-0.65 and the cross level to 0.63, so paired and unpaired links end up nearly alike and little of the pair is left. The spec named this price beforehand and set no limit on it.
+- **B before learning is noise.** Its error is 0.82 to 1.23 Hz, because the untrained networks have a rhythm near 5 Hz (sd 1.97 to 1.98 Hz). The section wrongly took one readout to be enough (note in section 23, written after two readouts of network 62). Network 62 meets "B ≥ 3 times B before" by 0.07 Hz only; for 63 and 64 that limit asks for nothing, because B before is negative. B ≥ 2 Hz is met in all three (error of one readout 0.19 to 0.25 Hz).
+- **Paired 64 is a repeat.** Its first attempt reached the limit of 4 h during the single cues, on a GPU shared with another job. Section 23 allows one repeat. Its readouts (before, 1, 8, 32 s) have the same rates, answers and mean bytes in the repeat; only the sd of the bytes differs in the last digit, which depends on the order of a sum on the GPU.
+- **Against the present rule.** In test 6 three networks of this size burst after 8 s of plasticity without cues, after 20 rounds. That is a contrast between tests with a different dose, not a control within this one.
+- Not tested: another depth, where the learned input grows as d - 1 while inhibition is fixed; more than 32 s; noisy input; several stored pairs; another genome. 3 of 3 paired networks shows a pass rate above 0.37 (one-sided 95 %), and networks of this size are nearly alike.
