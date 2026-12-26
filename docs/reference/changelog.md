@@ -9,6 +9,19 @@ the rules those releases were held to and are historical context for readers.
 
 ## [Unreleased]
 
+### Added
+
+- `disc_averaged_potential_v` and `disc_averaged_potential_matrix` in `jaxfne.fields`: the extracellular potential of a source disc averaged over a coaxial receiving disc, reciprocal for unequal radii.
+- `density_conservation_scale` in `jaxfne.fields`: the current scale per cell when `n_sim` cells stand for `n_bio`, for a declared conserved quantity (total current, coherent or incoherent power, power at a finite coherence, or current per cell).
+- `finite_coherence_ephaptic_calibration` in `jaxfne.fields`: scales `planar_ephaptic_coupling_matrix` for the coherence of the sources, or to a target RMS field.
+- `gsdr_mcdp_transform` gains three options, all off by default (default results are unchanged): `a_rule` (`"judged"` or `"authors"`: use the walked mixing weight in the step that draws it), `lambda_schedule="authors"` (step factor `t**2 * (1 - exp(-t / lambda_tau))`, `t` the steps since the last best loss) and `reset_inner_state` (a reset also restores the inner optimizer state). `a_rule="authors"`, `lambda_schedule="authors"` and `reset_inner_state` follow the authors' public code.
+- `FractalGenome.instar_rate` and `instar_gate` in `jaxfne.experimental_hpc.fractal_jdna` (experimental, off by default): a plasticity rule with a resting weight. A plastic weight changes at a postsynaptic spike that follows another spike of the same cell closely, and is drawn to a value set by how recently its source fired. Genomes that leave the rule off keep their text and their results.
+- Live model widgets in the documentation: an Izhikevich neuron, a Jansen-Rit column and a current dipole in a sphere solve the jaxfne kernel equations in the browser.
+
+### Fixed
+
+- Gradient tuning to `rate_targets` follows the declared `burn_in_ms`, `window_end_ms` and `weights`. The score read them, but the loss of the three gradient routes (scalar parameters, `tune_handles` with `surrogate="soft_rate"`, and the inner loop of matrix tuning) used the whole run and equal weights. With a burn-in the inner loop of matrix tuning simulates up to 50 ms after it, where it stopped at 50 ms before. An empty window raises `ValueError` in the first two routes; the inner loop of matrix tuning counts it in `fallback_counts`. The gradient loss still divides by the target or 1 Hz, whichever is larger; `epsilon` applies to the score. Results are unchanged when none of the three is declared.
+
 ## v0.5.19 (2026-12-24)
 
 ### Added

@@ -16,13 +16,14 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
-import plotly
-import plotly.graph_objects as go
 import pytest
-from plotly.io.json import to_json_plotly
-from plotly.subplots import make_subplots
 
-from jaxfne.vis.figure_theme import DARK, DIV_ID, LIGHT, themed_html
+plotly = pytest.importorskip("plotly")
+import plotly.graph_objects as go  # noqa: E402
+from plotly.io.json import to_json_plotly  # noqa: E402
+from plotly.subplots import make_subplots  # noqa: E402
+
+from jaxfne.vis.figure_theme import DARK, DIV_ID, LIGHT, themed_html  # noqa: E402
 
 pytestmark = pytest.mark.optional_oracle
 

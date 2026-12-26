@@ -132,7 +132,9 @@ def rate_targets(
     weights : Optional[dict[str, float]]
         Mapping from group names to loss weights (default: 1.0 each).
     burn_in_ms : float
-        Start of the measurement window in milliseconds.
+        Start of the measurement window in milliseconds. With the default random
+        initial potential many neurons start above threshold and spike once at
+        onset; a burn-in keeps those spikes out of the rate.
     window_end_ms : float, optional
         End of the measurement window in milliseconds. ``None`` uses the
         simulation end.

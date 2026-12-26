@@ -10,7 +10,7 @@ Schnider 3-compartment + effect-site PK (`CompartmentPKParams` / `step_compartme
 
 - Standalone JAX implementation: `artifacts/etudes/papers/liang2015_pknmm/liang2015_api.py`
 - Public-API `P6` qualification: `artifacts/etudes/papers/liang2015_pknmm/p6/run_p6_public_api.py`
-- Interactive notebook: [liang-2015-pknmm.html](../notebooks/liang-2015-pknmm.html)
+- Interactive notebook: [liang-2015-pknmm.html](notebooks/liang-2015-pknmm.html)
 
 ## Status
 

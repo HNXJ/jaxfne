@@ -748,6 +748,70 @@ labels; only the PSD term differs (at most 1.0e-4 absolute, 3.3e-5
 relative). Numerics do not drive the regime at this g*. (The §6.8 GPU
 outlier was a collapse on the one-compartment cell; none occurred here.)
 
+### 6.14 Batch against serial: the disagreement is rounding, amplified on `single` (OBSERVED + INFERRED)
+
+`fit/test_fit_gsdr_batch.py::test_batch_matches_serial_losses_and_spikes`,
+then on `single`, failed on CPU with jax 0.11.2: candidate 1 gave 6728.0 batched against
+7528.3 serial (10.6 %; the declared tolerance is 1 %, Hamm 2026-11-06).
+All of it is the PSD term; the spike counts differ by at most 2.
+
+Method: `diag/rounding_sensitivity.py` moves a random half of the nonzero
+conductances up by one float32 step (about 1e-7 relative) and reruns the
+serial `candidate_loss`. Stub labels and candidates of the test, 600 ms,
+CPU, 4 draws. "Split" is the first time any cell's V differs by over 1 mV
+at amp 0.
+
+| morphology | conductance × | cand. | serial loss | serial, one step (min–max) | split (ms) |
+|---|---|---|---|---|---|
+| single | 1 | 0 | 7650.2 | 7645.3–7647.3 | 180 |
+| single | 1 | 1 | 7528.3 | 7280.5–7516.7 | 48–136 |
+| single | 1 | 2 | 7632.3 | 7628.6–7646.6 | 134–224 |
+| single | 0.1 | 1 | 7341.5 | 7341.6–7391.1 | 238–305 |
+| single | 0.02 | 0, 1, 2 | 7818.8, 7512.4, 7940.6 | equal to within 0.01 | never |
+| reference | 1 | 1 | 404214.1 | 404213.8–404214.0 (2 draws) | 498, never |
+
+- With 12 draws (`--draws 12`), candidate 1's serial loss runs from 6612
+  to 7531. The serial path alone therefore does not hold its own loss to 1 %.
+- Batched, candidate 1 gives 6728.0 beside the other two candidates and
+  7370.3 alone, from the same conductances.
+- In float64 the two paths agree on `single` at full scale (one-off probe):
+  mean |dV| at most 1.6e-5 mV over 600 ms, and PSD terms equal to 0.01. A
+  1.2e-7 relative change in the conductances still splits the float64 traces
+  in 5 of 6 runs (134–423 ms) and moves the PSD term by up to 4 %.
+- A finer step does not remove it: at dt 0.05 and 0.025 ms the split comes
+  at 90–276 ms. With the OU noise off there is no split in 400 ms (one-off
+  probes).
+- Under the fit protocol (1500 ms, seeds 1–3; stub labels, no kappa term,
+  one-off probe), the unperturbed run and 7 one-step draws have a loss SD
+  of 94–157 (1.3–2.1 %) per candidate.
+- The reference row's loss is almost all rate penalty, so it is a weak
+  check by itself. Its traces are the stronger one. The largest batch-serial
+  mean |dV| seen is 5.2e-4 mV (jax 0.11.2, default CPU code) and 2.8e-3 mV
+  with CPU code limited to AVX; a 1 % conductance error gives at least 1.2e-2
+  in the baseline trial, and 2.5e-3 in the stimulus trial.
+
+Reading (inferred): the conductance conversion is the same on both paths,
+so the batch code does not mis-scale anything. The size of the synaptic
+density on the spiking compartment (S1/S2, §6.10: 1 µS = 397.9 mS/cm²) is
+what lets rounding grow: weakening it 50-fold, or moving the synapses to
+the distal compartment, keeps the batch-serial mean |dV| below 4e-3 mV, and
+putting the reference cell's synapses on its spiking compartment brings the
+split back at 140–185 ms (one-off probe, one-step nudges). A
+float32 batch that rounds differently from the serial path cannot be relied
+on to meet the 1 % tolerance on `single` at full scale.
+`test_batch_follows_serial_where_rounding_is_not_amplified` checks the batch
+code at the two settings where rounding stays small: traces, PSD and kappa
+terms, and loss.
+
+Consequence (inferred): on `single`, loss differences of a few percent
+between candidates are the size of this rounding spread under stub labels.
+The spread under the data labels is not measured. The scored P3 verdict
+(FAIL on G2 and G3) does not rest on the loss.
+
+Ruling (Hamm 2026-12-24): the declared tolerance applies to `reference`,
+and that test now runs there with its limits unchanged. Batched `single`
+runs are exploratory only.
+
 ## Erratum 2026-10-19 — fit manifests recorded MCDP that never ran (P-039)
 
 The Step-4 fit (`fit/fit_gsdr.py`) and the 350/500-generation fits

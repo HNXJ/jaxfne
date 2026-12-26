@@ -14,6 +14,8 @@ python paper/source_to_field/build_figures.py --all
 python paper/source_to_field/verify_manuscript_parity.py
 ```
 
+The check runs the `jaxfne` of this checkout, not an installed release, and prints its version. The `Model.tune()` numbers of Example 5 were computed with v0.5.19 (v0.5.18 gives the same); v0.5.15 gives different losses and fails the check.
+
 Optional flags:
 - `--data-dir <path>` (or env `JAXFNE_PREPRINT_DATA`): override the default `paper/source_to_field/data` input directory.
 - `--out-dir <path>`: override the output `paper/source_to_field/figures` directory.

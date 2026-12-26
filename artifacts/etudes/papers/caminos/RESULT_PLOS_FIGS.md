@@ -15,7 +15,7 @@ oscillation frequency; amplitude and maximum E rate are mean-field lines, checke
 - Scorer: `score_plos_figs.py`, summary `scores/plos/plos_figs_2_4.json` (input sha256 per file). Receipts
   `F:\warehouse\caminos\figP_out\` (p2a, p2b, p3a, p3b, p4a and logs). p2b reran after a CUDA illegal-address fault
   at SOM 80 %, seed 3 (`p2b_silence_som.crash1.log`); the rerun completed all 18 runs.
-- Metrics as in `RESULT_FIGURES.md`: f_pk (25-45 Hz argmax), band power 25-45 Hz and peak |X| (5-60 Hz) as ratios
+- Metrics as in `RESULT_FIGURES.md`: f_pk (5-100 Hz argmax), band power 25-45 Hz and peak |X| (5-60 Hz) as ratios
   to the seed's fraction-0 run, max E rate (1 ms-smoothed population rate per cell; it can exceed 1/Tref = 200 Hz
   and is not the mean-field fixed point).
 

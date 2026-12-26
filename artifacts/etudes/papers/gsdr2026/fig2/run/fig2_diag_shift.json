@@ -1,0 +1,62 @@
+{
+ "minimum (0.0, 0.0) defaults": {
+  "reach_share": 0.16666666666666666,
+  "median_distance_to_minimum": 1.4040777609017336,
+  "share_near_origin": 0.16666666666666666
+ },
+ "minimum (0.0, 0.0) a fixed 1": {
+  "reach_share": 0.9333333333333333,
+  "median_distance_to_minimum": 3.56875389239238e-05,
+  "share_near_origin": 0.9333333333333333
+ },
+ "minimum (0.0, 0.0) a from 1": {
+  "reach_share": 0.9666666666666667,
+  "median_distance_to_minimum": 3.5604716035987427e-05,
+  "share_near_origin": 0.9666666666666667
+ },
+ "minimum (0.0, 0.0) C 10": {
+  "reach_share": 0.5666666666666667,
+  "median_distance_to_minimum": 0.29881219123943314,
+  "share_near_origin": 0.5666666666666667
+ },
+ "minimum (2.0, 2.0) defaults": {
+  "reach_share": 0.3333333333333333,
+  "median_distance_to_minimum": 0.922321075642609,
+  "share_near_origin": 0.0
+ },
+ "minimum (2.0, 2.0) a fixed 1": {
+  "reach_share": 0.1,
+  "median_distance_to_minimum": 2.825748981179676,
+  "share_near_origin": 0.16666666666666666
+ },
+ "minimum (2.0, 2.0) a from 1": {
+  "reach_share": 0.0,
+  "median_distance_to_minimum": 2.7950063056008743,
+  "share_near_origin": 0.03333333333333333
+ },
+ "minimum (2.0, 2.0) C 10": {
+  "reach_share": 0.4666666666666667,
+  "median_distance_to_minimum": 0.72556197010832,
+  "share_near_origin": 0.0
+ },
+ "minimum (-2.0, 2.0) defaults": {
+  "reach_share": 0.3333333333333333,
+  "median_distance_to_minimum": 1.0882748043128578,
+  "share_near_origin": 0.06666666666666667
+ },
+ "minimum (-2.0, 2.0) a fixed 1": {
+  "reach_share": 0.03333333333333333,
+  "median_distance_to_minimum": 2.8329521823153536,
+  "share_near_origin": 0.8
+ },
+ "minimum (-2.0, 2.0) a from 1": {
+  "reach_share": 0.03333333333333333,
+  "median_distance_to_minimum": 2.806952987172001,
+  "share_near_origin": 0.7666666666666667
+ },
+ "minimum (-2.0, 2.0) C 10": {
+  "reach_share": 0.5666666666666667,
+  "median_distance_to_minimum": 0.48199866383693374,
+  "share_near_origin": 0.03333333333333333
+ }
+}

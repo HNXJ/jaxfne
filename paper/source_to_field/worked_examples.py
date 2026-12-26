@@ -1,6 +1,6 @@
 """Executable worked examples and multi-seed flagship analysis for the JaxFNE preprint.
 
-Verified against ``jaxfne==0.5.15``.
+Verified against ``jaxfne==0.5.15``; the ``Model.tune()`` results of example 5 are from v0.5.18.
 Usage:
   python paper/source_to_field/worked_examples.py --examples-only
   python paper/source_to_field/worked_examples.py --all
@@ -25,6 +25,7 @@ import jax.numpy as jnp
 import numpy as np
 
 import jaxfne as jtfne
+from jaxfne.core import _model_with_scalar_parameter
 from jaxfne.emitters_adex2comp import make_adex2comp_explicit_params, simulate_adex2comp
 from jaxfne.emitters_hh import HHMorphology, make_hh_params, simulate_hh
 from jaxfne.emitters_lif import lif_network_params_from_labels, simulate_lif_edge
@@ -163,14 +164,33 @@ def example_5_parameter_estimation() -> dict[str, Any]:
     )
     model = jtfne.construct(cfg)
     obj = jtfne.rate_targets({"all": list(range(32))}, {"all": 15.0})
+    sim = jtfne.simulation(duration_ms=50.0, dt_ms=0.1, seed=0)
     tuned = model.tune(
         objectives=obj,
         optimizer=jtfne.optax_adam(learning_rate=0.05, differentiability_status="declared_surrogate"),
-        simulation=jtfne.simulation(duration_ms=50.0, dt_ms=0.1, seed=0),
+        simulation=sim,
         parameter="drive_gain",
         steps=12,
     )
     hist = tuned.summary.get("gradient_history", [])
+
+    # The loss uses a sigmoid surrogate of the rate; compare it with the spikes at the first, best and last gain.
+    # The surrogate counts upward crossings of -45 mV, so it misses the first spike of a neuron that is above it at the
+    # first sample. Without Optax there is no history and nothing to compare.
+    best = min(range(len(hist)), key=lambda k: hist[k]["loss"]) if hist else None
+    gains = [float(hist[k]["value"]) for k in (0, best, -1)] if hist else []
+    neuron_s = 32 * 0.05
+    spikes, onset, onset_end_ms, surrogate_hz = [], [], [], []
+    for gain in gains:
+        signals = _model_with_scalar_parameter(model, "drive_gain", gain).simulate(sim)
+        s = jax.nn.sigmoid((signals.V_m + 45.0) / 5.0)
+        surrogate_hz.append(float(jnp.sum(jax.nn.relu(s[1:] - s[:-1]))) / neuron_s)
+        v, fired = np.asarray(signals.V_m), np.asarray(signals.spikes) > 0
+        crossed = np.cumsum((v[1:] >= -45.0) & (v[:-1] < -45.0), axis=0) > 0
+        at_onset = fired & ~np.vstack([np.zeros((1, v.shape[1]), dtype=bool), crossed])
+        spikes.append(int(fired.sum()))
+        onset.append(int(at_onset.sum()))
+        onset_end_ms.append(float(np.nonzero(at_onset.any(axis=1))[0].max()) * 0.1)
 
     # Direct AD through experimental_poisson_1d in float64
     with jax.enable_x64():
@@ -190,6 +210,14 @@ def example_5_parameter_estimation() -> dict[str, Any]:
         "tune_loss_start": float(hist[0]["loss"]) if hist else None,
         "tune_loss_end": float(hist[-1]["loss"]) if hist else None,
         "best_score": float(tuned.summary.get("best_score", float("inf"))),
+        "best_step": best + 1 if hist else None,
+        "drive_gain": gains,
+        "spikes": spikes,
+        "onset_spikes": onset,
+        "onset_end_ms": onset_end_ms,
+        "spike_rate_hz": [k / neuron_s for k in spikes],
+        "later_spike_rate_hz": [(k - o) / neuron_s for k, o in zip(spikes, onset, strict=True)],
+        "surrogate_rate_hz": surrogate_hz,
         "poisson_grad_norm": float(jnp.linalg.norm(g_sigma)),
     }
 

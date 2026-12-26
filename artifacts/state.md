@@ -1,15 +1,57 @@
 # state
 
-Stamp: jaxfne@dev (posture: maintenance_only; `v0.5.18` PUBLISHED 2026-12-22: `main` `80f62be8` / PR `#146`, tag `v0.5.18` `cf206c26` on `d03407ab`, tree `5925fc18`, PyPI `0.5.18` via `publish.yml` `#51217378575`, `release-dist` `17612601960`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-22
-Version: 0.5.18 (published)
-Posture: maintenance_only
-Target milestone: 0.5.19; candidate on `_temp_release_0519`, release held for HN
+Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-25
+Version: 0.5.19 (published)
+Posture: active
+Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-25)
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
 
-- **0.5.19, on `dev` at `2ddfc372` (`2026-12-23`, not released; HN tasked the lanes, `posture: maintenance_only` preserved):**
+- **Verdict states, paper corrections and a gated rule (`2026-12-25`, `be736918` with this entry on top, on `dev@2f81e6a3`):**
+  - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` is now a method check without a score; `qlearning` has not moved yet.
+  - **Paper `source_to_field`:** three derivative-check statements corrected, Figs. 10 and S19 rebuilt on 0.5.19, a check of the printed numbers added; what changes on 0.5.19: `etudes/meta/PAPER_FIGURES_0519.md`.
+  - **Kernel:** `FractalGenome.instar_rate` and `instar_gate`, off by default.
+  - **Repaired on `dev`:** five E402 errors that stopped the report audits, and a dotted name in the plasticity skill that does not resolve.
+  - **Gate:** whole main suite on `c81375a2`: `10546 passed, 59 skipped, 1 failed` (the skill name, repaired since); on `be736918` all report audits pass and the affected tests give `1681 passed, 28 skipped, 0 failed`. The paper lanes were not repeated: none of the code they use changed since they passed on `43d67d0a` (Destexhe Fig. 7B, added after it, has its own test in the main suite).
+  - **Review:** non-writer ACCEPT for each part. **Hosted CI:** not run on this commit.
+
+- **Replications and a tuning fix (`2026-12-25`, `468c1bcb` with this entry on top, on `dev@17516a22`; `posture: maintenance_only` preserved):**
+  - **Contents:** Lee 2025 at full size, Mejias Fig. 3, Destexhe Fig. 7B, the Izhikevich RZ step, the Brunel default step, Fig. 10C of the source-to-field paper, and gradient tuning that now follows the declared burn-in, window end and weights of `rate_targets`.
+  - **Destexhe Fig. 7B (`fig7b/`, unsigned):** with 5 % LTS cells 29 of 40 new networks of 500 cells hold irregular activity at 5 s, without them 0 of 40. The first registered rule failed (8 of 10, 9 needed), CV is 2.58 against 2.07, and Figs. 7A and 9 are not run; reading: partly.
+  - **Gate:** on `43d67d0a`, audits and `10447 passed, 58 skipped, 0 failed`, and the 16 paper lanes in a separate job, because a session job ends after two hours; on `468c1bcb` (adds Fig. 7B alone), audits and the tests that read its files, `2084 passed, 25 skipped, 0 failed`.
+  - **Review:** non-writer ACCEPT for each part. **Hosted CI:** not run on this commit.
+
+- **Main-lesson records and repairs (`2026-12-25`, `dev@0d6d91e4`, 43 commits; `posture: maintenance_only` preserved):**
+  - **Contents:** a main-lesson record with a derived state for each paper, the ranked list of next steps, Mejias Fig. 4, the correction of the Mejias one-area weight scale, the Wacongne standards option, GSDR options, live model widgets, jax 0.12 bounds (not in effect).
+  - **Gate, all on `0d6d91e4` and in three jobs, because a session job ends after two hours:** audits and `10423 passed, 58 skipped, 0 failed`; 13 paper lanes; then `soplata2017` and `vogels2011`; `wacongne2012` ran past the 3600 s step cap when serial and passed `22 of 22` on 4 workers.
+  - **Hosted CI:** not run on this commit.
+
+- **0.5.19, published (`2026-12-24`, `835f816a`; receipt and packet above; `posture: maintenance_only` preserved):**
+  - **Contents:** the entries below on the fractal kernel, the field spectral page, the documentation menu, the sign of HDP weights and `task-0520-homeostatic-sign`. The field coupling (`O-0518-FIELD`) came later and is on `dev` alone.
+  - **Found in review:** the check of `w_min` against `w_max` broke `jit`, `grad` and `vmap` over the bounds (repaired with tests); the homeostasis page said that the built-in controller lifts silent cells and that `k_gain = 0` is always a null control (it is one when `eta = 0`).
+  - **After the push to `main` (`2a361d86`):** `CI (Release)` `51616553235` 7/7 with the paper lanes, `Dashboard` `51616553020` success; Read the Docs built `stable` from the tag and `latest` from `main`, both with the new menu.
+  - **Repaired on `dev` while merging:** a lint error (E741), the capability catalog count (408 to 412, the four `O-0518-FIELD` functions) and the place of the 2026-12-23 handout (`artifacts/release/`). They failed on `dev` before the merge and are absent from 0.5.19.
+
+- **Replication lanes, unscored (`2026-12-24`, `_temp_repl_r1`, `_temp_repl_r2`, `_temp_repl_r3`; the new criteria are drafts without HN's signature; Brunel keeps the bands of the signed `PREREG_P3_v4.md`, only its fresh-seed protocol is a draft; `dashboard/sources.json` unchanged; each lane ACCEPT by a non-writer after at least one REVISE):**
+  - **`destexhe2009` Figs. 1-4:** 1A, 1B, 1C, 1E, 1F partial, 1D fail, Figs. 2, 3, 4 fail (no self-sustained activity at the printed values).
+  - **`gsdr2026` Fig. 2:** partial at most; the optimizer reaches the minimum in 20 of 100 seeds. **`izhikevich2003` 3 v1(t):** partial, spike count only.
+  - **`brunel2000` Fig. 8:** 9 of 9 criteria on four new seeds; proposed 8A, 8B pass, 8C, 8D partial.
+  - **`caminos` Figs. 4B, 5A, 5B (mean field, post hoc):** the printed T_v equation fails 4B bottom, 5A right and 5B; the weighting in the authors' code matches them in the mean field. 5A left is partial in both forms, and the spiking raster of 5B was not run.
+  - **Merged and gated:** in `dev` at `0c6b58c6`; `tests` 10310 passed, 54 skipped, 0 failed; all 16 paper lanes PASS (`wacongne2012` in a separate run on the same commit, after the broad run reached its time limit).
+  - **Follow-up fixes (`_temp_repl_fix`, `f145becb`, non-writer ACCEPT; no stored score changed):** `run_destexhe.py` also reports CC and rate up to the last spike, because the silent tail of a dead network raised CC (0.114 to 0.006 at seed 9; CV unaffected), the P3 v3 FAIL stands; the default step of `brunel2000_api.py` is 0.1 ms, the signed protocol's; the CAMINOS text gives the f_pk search band as 5-100 Hz.
+  - **`izhikevich2003` Fig. 2 RZ (`rz_step/`, draft criteria):** C8 pulsed from rest, the figure pulses on a step. With a step, a pulse switches rest to spiking at 2 of 10 step amplitudes, only with pulses at least 1.43 times the step; the figure draws a pulse of half the step. C8 keeps its FAIL.
+
+- **`O-0518-DOC0510` / `task-0518-doc0510` closed (HN 2026-12-24, ruling relayed by the mac-live session):** the 133 pinned records (32 `artifacts/legacy/`, 28 `artifacts/archive/`, 73 `artifacts/e2/preregistration/`) stay in jaxfne; nothing is relocated and their hashes in `scripts/record_hashes.json` do not change.
+
+- **2026-12-23 wrap-up (`dev@c4f130d2`, `main@b065907a`, handout: `artifacts/release/handout_2026-12-23.md`; `posture: maintenance_only` preserved):**
+  - **`PR #147` (`main@b065907a`):** cherry-picked `c34a8855` (initials-only `HN` manuscript PDFs) onto `v0.5.18` `main` (`5/5` `CI (Release)` checks passed; zero unreleased `0.5.19` commits pulled).
+  - **`task-0520-homeostatic-sign` (`dev@6c4038b1`):** sign-preserving bounds in `simulate_edge_recurrent_izhikevich_homeostatic` (`2,520 -> 0` positive flips; `eta == 0` untouched; `33 passed`; audit `ACCEPT`).
+  - **`O-0518-FIELD` (`dev@6c17011b`):** added `disc_averaged_potential_v`, `disc_averaged_potential_matrix`, `density_conservation_scale`, and `finite_coherence_ephaptic_calibration` in `jaxfne/fields/ephaptic.py` + API docs (`518` tests passing across batch + regression suite; audit `ACCEPT` after `d2222545`).
+  - **`O-0518-REPS` (`dev@c4f130d2`):** closed stale row after confirming all 3 receipts (`check_replications.py --check` `findings=27 known=27 unlisted=0 stale=0`; `17 passed`; `task-0519-replication-gaps` preserved).
+
+- **0.5.19 lanes, integrated at `2ddfc372` (`2026-12-23`, released with 0.5.19; HN tasked the lanes, `posture: maintenance_only` preserved):**
   - **Fractal kernel (`jaxfne/experimental_hpc/fractal_jdna.py`, `artifacts/etudes/jdna/fractal/`):** held out on seeds not used before, criteria 2 to 6 and 8 of `SPEC.md` are met; 1.07e9 synapses (5.26e8 plastic, one byte each) peak at 1.43 GB under a 7.87 GB limit without a lost spike. Not a public export.
   - **Modes of a self-similar E-I circuit (`EI_MODES.md`, `timescales/`):** closed forms per tree level, with an estimator validated on simulated trees. The limits P1 hold for slow networks only.
   - **Replication lanes, unscored:** `potjans2014` rates against network scale (finite size explains most of the L2/3E and L5E excess; seed 22 at scale 0.3 not run); `vogels2011` E rate above `rho0` is the covariance term of the rule; `izhikevich2003/LEDGER.md` written.
@@ -20,7 +62,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
   - **Broad gate at `2ddfc372` (vlix, jax 0.10.2):** 10276 passed, 54 skipped, 0 failed, every paper lane PASS. Non-writer review of the integration commit: ACCEPT WITH MINORS, fixed.
   - **Eleven numeric tests that failed on vmac:** its jax 0.12.1 is outside the declared `jax<0.12`. On vlix all eleven pass with jax 0.10.2 and 0.11.2, ten fail with 0.12.1; see `task-0519-jax012`.
 
-- **Documentation menu and the sign of HDP weights (`2026-12-23`, `_temp_docs_menu` off `dev@960e98ed`; not released, the public site is unchanged):**
+- **Documentation menu and the sign of HDP weights (`2026-12-23`, `_temp_docs_menu` off `dev@960e98ed`; released with 0.5.19):**
   - **Menu:** grouped by topic, every published page listed once (`tests/test_docs_menu.py`); new pages for neuron models, drug effects, coupled systems and the `jaxfne.multiscale` API.
   - **HDP on the Izhikevich edge-list route (`_excitatory_edges` in `jaxfne/emitters.py`):** excitation and inhibition follow the sign of the baseline weight. They followed the receptor index, which turned NMDA negative when declared second and swapped both classes with GABA_A declared first. `tests/test_hdp_weight_sign.py` failed in 6 cases before the fix. Where index and sign agree the arrays are bitwise equal to `960e98ed`.
   - **jax 0.12 (`task-0519-jax012`):** route differences measured; proposal in the last section of `artifacts/assurance/o_num_ruling_packet.md`, HN rules.
@@ -83,17 +125,17 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Broken or in flight
 
-- **Active posture (`2026-12-18`):** `posture: maintenance_only` — `v0.5.18` published (receipt `artifacts/release/v0_5_18_release_receipt.json`).
+- **Active posture (HN, `2026-12-25`):** `posture: active` for 0.5.20 — `v0.5.19` published (receipt `artifacts/release/v0_5_19_release_receipt.json`).
 - **Cycle 3 closure qualifications:** `Precision.HIGHEST` is a backend precision request (backend-specific qualification & repeated timings required per op); `cable_filter_sources` piecewise `x_ratio < 1e-4` branch preserves frozen `receipt_durability_manifest_2026-12-02.json` and requires explicit boundary/gradient qualification on future touch; ontology `86` `STALE_VERSION` rows distinguish $\operatorname{Valid}(c,v_{\mathrm{historical}})$ from $\operatorname{Applicable}(c,v_{\mathrm{current}})$ (next ontology step demand-driven, no speculative expansion); `JNWB 0.2.20` interop qualified against historical RC `8a802dd4` (requalify on new RC).
 - **Deferred / preserved boundaries:** `Cut 2`, `(b),(f)`, `11C`, `11G`, `task-fig05-macos`/`task-mac-validation`; `55` CPU skips, bounded GPU scope, unresolved `P-056` rhythmic generation, active `jomission` simulation hold, untested comparative OCMA efficiency.
 
 ## Open decisions for the owner
 
-Queue: `open_stack.md` (`O-FIG05`, `O-ARXIV`, `G-6` Wave 2 relocation choice: unpinned `b2_0510` `-297` vs owner `record_hashes.json` relocation policy for pinned `legacy/`/`archive/`/`e2/preregistration/`); release receipts: `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`.
+Queue: `open_stack.md` (`O-ARXIV`); `O-FIG05` moved to `todo_stack.md` (`task-fig05-macos`); `G-6` Wave 2 (`b2_0510` `-297` relocated in `d95c1074`, `O-0518-DOC0510` 133 pinned records closed 2026-12-24); release receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`.
 
 ## Next
 
-1. **Consumer-driven maintenance (`2026-12-18`, `posture: maintenance_only`):** `v0.5.18` is published; the remaining `O-0518-*` improvements proceed on `dev` without an automatic release campaign. Preserved holds: `O-ARXIV` (external arXiv submission + `100/100` declaration), `G-0` manuscript freeze, Paper #4, Phase C, `O-FIG05`, and held `jomission` simulations.
+1. **0.5.20 (`posture: active`): recoveries of open replications and the dashboard.** `v0.5.19` is published; the remaining `O-0518-*` improvements proceed on `dev` without an automatic release campaign. Preserved holds: `O-ARXIV` (external arXiv submission + `100/100` declaration), `G-0` manuscript freeze, Paper #4, Phase C, `O-FIG05`, and held `jomission` simulations.
 2. Code pushes to `dev`: `python scripts/run_test_gate.py broad` in `git clone --shared` (CPU) + outside review. No tag, `main`, or PyPI without Hamm's exact-SHA go.
 
 ## Generated files and their checks

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -38,7 +39,46 @@ def verdict_cells(p: dict) -> list:
     return [paper_v, library_v, summary.get("methods")]
 
 
-AUDIT_KEY = ("H1 mechanism realized in the core, H2 reproduction evidence, H3 dashboard readiness; each is "
+NO_LESSON = "main lesson not stated yet"
+
+
+def title_cell(p: dict) -> str:
+    return f"[{cell(p['title'])}]({DASHBOARD}#model/{p['id']})<br>{cell(p['citation'])}"
+
+
+def claim_line(claim: str) -> str:
+    """The first sentence of a lesson claim, as the dashboard card shows it (a figure number such as
+    "Fig. 2" does not end a sentence), cut at a word boundary after 200 characters."""
+    first = re.split(r"\.\s+(?=[A-Z])", claim)[0]
+    if len(first) <= 200:
+        return first + ("." if len(first) < len(claim) and not first.endswith(".") else "")
+    return re.sub(r"\s+\S*$", "", first[:200]) + "…"
+
+
+def conditions_cell(lesson: dict | None) -> str:
+    """How many conditions the pass carries and their kinds; the text is on the paper's page."""
+    conditions = (lesson or {}).get("conditions") or []
+    if not conditions:
+        return "—"
+    kinds = sorted({c["kind"] for c in conditions})
+    return f"{len(conditions)} ({', '.join(kinds)})"
+
+
+def strict_result(p: dict) -> str:
+    """Class, the paper verdict when it differs from the class, replica and library path."""
+    paper_v, library_v, _ = verdict_cells(p)
+    parts = [p["class"]]
+    if paper_v and paper_v != p["class"]:
+        parts.append(f"verdict {paper_v}")
+    score = (p.get("replica") or {}).get("score")
+    if score is not None:
+        parts.append(f"replica {score}/100")
+    if library_v:
+        parts.append(f"library {library_v}")
+    return "; ".join(parts)
+
+
+AUDIT_KEY =("H1 mechanism realized in the core, H2 reproduction evidence, H3 dashboard readiness; each is "
              "scored -1 to +1 by a three-model council. Action is the first rule of the OCMA glossary that the "
              "scores meet.")
 
@@ -60,6 +100,23 @@ def audit_section(audit: dict) -> list:
     return lines
 
 
+def _is_promoted_verified(p: dict) -> bool:
+    """True when the strict class is reproduced (or conditional) or the lesson is shown (or with conditions)."""
+    return (
+        p.get("class") in ("reproduced", "reproduced (conditional)")
+        or (p.get("lesson") or {}).get("state") in ("shown", "shown with conditions")
+    )
+
+
+def _paper_row(p: dict) -> str:
+    lesson = p.get("lesson")
+    return (
+        f"| {title_cell(p)} | {cell(claim_line(lesson['claim'])) if lesson else NO_LESSON} "
+        f"| {cell(lesson['state']) if lesson else 'not stated'} | {conditions_cell(lesson)} "
+        f"| {cell(strict_result(p))} |"
+    )
+
+
 def render(sources: dict, audit: dict | None = None) -> str:
     lines = [
         "# Replications",
@@ -71,29 +128,51 @@ def render(sources: dict, audit: dict | None = None) -> str:
         "",
         f"[Open the replication dashboard]({DASHBOARD})",
         "",
-        "Replica is the share of the paper's result panels reproduced, out of 100 (pass 1, partial 0.5,",
-        "fail or not run 0); 100 is a full replica. A dash means no panel inventory yet.",
+        "Main lesson is what the paper itself says its model shows. State says how far checks that could",
+        "have failed show it. It takes one of five values: shown, shown with conditions (the departures from the",
+        "paper are listed on its page), partly shown, or one of the two states that fall short (not shown and",
+        "not tested). Strict result is the verdict",
+        "from the signed criteria, unchanged. Replica is the share of the paper's result panels reproduced, out of 100",
+        "(pass 1, partial 0.5, fail or not run 0).",
         "",
-        "| Paper | Class | Release | Stage | Replica | Paper | Library | Methods |",
-        "|---|---|---|---|---|---|---|---|",
+        "Each result panel also has a state beside its strict result (the verdict under the written criteria,",
+        "without any adjustment): conditional pass, recovery pass (minimal or considerable adjustment), recovery",
+        "open (a free paper and public code of the panel's model are recorded and no working recovery exists yet),",
+        "missing, or the strict result itself; a failed panel reads fail when no such record is listed here, though",
+        "the paper may still be open. The dashboard explains them; the replica score counts only the strict result.",
     ]
-    for p in sources["papers"]:
-        verdict = p.get("verdict") or "—"
-        if p.get("verdict_note"):
-            verdict = f"{verdict}: {p['verdict_note']}"
-        paper_v, library_v, methods_v = verdict_cells(p)
-        if p.get("verdict_note"):
-            paper_v = f"{paper_v or '—'}: {p['verdict_note']}"
-        else:
-            paper_v = paper_v or "—"
-        title = f"[{cell(p['title'])}]({DASHBOARD}#model/{p['id']})"
-        score = (p.get("replica") or {}).get("score")
-        replica_v = "—" if score is None else f"{score}/100"
-        lines.append(
-            f"| {title}<br>{cell(p['citation'])} | {cell(p['class'])} | {cell(p['release'])} "
-            f"| {cell(p.get('stage') or '—')} | {replica_v} | {cell(paper_v)} "
-            f"| {cell(library_v or '—')} | {cell(methods_v or '—')} |"
-        )
+    papers = [p for p in sources["papers"] if p["class"] != "core method"]
+    core = [p for p in sources["papers"] if p["class"] == "core method"]
+    promoted = [p for p in papers if _is_promoted_verified(p)]
+    active = [p for p in papers if not _is_promoted_verified(p)]
+    table_head = [
+        "| Paper | Main lesson | State | Conditions | Strict result |",
+        "|---|---|---|---|---|",
+    ]
+    if promoted:
+        lines += [
+            "",
+            "## Promoted and verified replications",
+            "",
+            "Replications whose strict class is reproduced (including conditional) or whose main lesson is shown (including with conditions).",
+            "",
+            *table_head,
+            *[_paper_row(p) for p in promoted],
+        ]
+    if active:
+        lines += [
+            "",
+            "## Active, partial, and in-progress replications",
+            "",
+            *table_head,
+            *[_paper_row(p) for p in active],
+        ]
+    if core:
+        lines += ["", "## Core method checks", "",
+                  "Checks of jaxfne's own code against closed forms and independent references. They have no paper "
+                  "lesson.", "", "| Check | Release | Result |", "|---|---|---|"]
+        for p in core:
+            lines.append(f"| {title_cell(p)} | {cell(p['release'])} | {cell(verdict_cells(p)[2] or '—')} |")
     roadmap = sources.get("roadmap", [])
     if roadmap:
         lines += ["", "## Not started", "", "| Release | Model | Needs |", "|---|---|---|"]
@@ -124,6 +203,8 @@ def main(argv=None) -> int:
                 p["verdict_summary"] = built["verdict_summary"]
             # The derived score, so the page shows what the dashboard shows (same_as resolved).
             p["replica"] = built.get("replica")
+            # The lesson and its derived state come from the built data too.
+            p["lesson"] = built.get("lesson")
         audit = derived_doc.get("audit")
     text = render(sources, audit)
     if args.write:

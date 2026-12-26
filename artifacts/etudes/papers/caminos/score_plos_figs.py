@@ -2,7 +2,7 @@
 
 Usage: python score_plos_figs.py <figP_out dir> <out json>
 Reads p2a/silence_pv.json, p2b/silence_som.json, p3a/replace_pv.json, p3b/replace_som.json, p4a/fig6a.json.
-Per value: f_pk (25-45 Hz argmax), band power and peak |X| (5-60 Hz) as ratios to the seed's paired value at
+Per value: f_pk (5-100 Hz argmax), band power and peak |X| (5-60 Hz) as ratios to the seed's paired value at
 fraction 0 (Fig 4A: ratio 0.5), max E rate. Writes the summary with each input's sha256. Exit 0, or 2 on usage.
 """
 import hashlib

@@ -776,7 +776,7 @@ def test_suite_no1_rejects_group_specific_gampa_knobs():
 
 def _matrix_tune_with_failing_simulate(monkeypatch, exc):
     """Run a one-candidate matrix tune whose every Model.simulate raises ``exc``."""
-    import optax
+    optax = pytest.importorskip("optax")
 
     from jaxfne._model import Model
 
@@ -864,6 +864,7 @@ def test_unconsumed_transform_parameters_are_refused():
     """sdr_transform never reads alpha_min/alpha_max; gsdr_transform and
     agsdr_transform never read checkpoint_n_steps. Non-default values are
     refused; the defaults stay accepted."""
+    pytest.importorskip("optax")
     from jaxfne.optim.core import agsdr_transform, gsdr_transform, sdr_transform
 
     with pytest.raises(ValueError, match="alpha_min.*not consumed"):
@@ -908,7 +909,7 @@ def test_matrix_tune_refuses_placeholder_w_on_edge_backend():
     from dataclasses import replace
 
     import jax.numpy as jnp
-    import optax
+    optax = pytest.importorskip("optax")
 
     from jaxfne._model import Model
 

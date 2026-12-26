@@ -29,7 +29,9 @@ import jaxfne as jtfne  # noqa: E402
 from artifacts.etudes.papers.wacongne2012.wacongne2012_api import (  # noqa: E402
     WacongneConfig,
     build_network,
+    STANDARD_SELECTIONS,
     make_tone_schedule,
+    select_standards,
     simulate_protocol,
     simulate_single_neuron,
 )
@@ -41,8 +43,21 @@ def _git_sha() -> str:
     return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(ROOT), text=True).strip()
 
 
-def run_public_api_checks() -> dict[str, Any]:
-    """Verify jaxfne.construct() + .simulate() parity for RS, FS, and E/I subcircuit."""
+def parity_ok(api_spikes: int, ref_spikes: int, tol: int) -> bool:
+    """Spike-count parity: the counts differ by at most ``tol``."""
+    return abs(int(api_spikes) - int(ref_spikes)) <= int(tol)
+
+
+def run_public_api_checks(declared_rule: bool = False) -> dict[str, Any]:
+    """Verify jaxfne.construct() + .simulate() parity for RS, FS, and E/I subcircuit.
+
+    The default is the check as first recorded: FS at dt 0.1 ms, a spike-count
+    difference of at most 1 counts as a match. ``declared_rule=True`` applies
+    what ``prereg/P3_v1_prospective.md`` declares: FS at dt 0.5 ms and an
+    exact match (difference 0) for RS and FS.
+    """
+    tol = 0 if declared_rule else 1
+    fs_dt = 0.5 if declared_rule else 0.1
     # 1. RS single-cell via public API vs reference izhikevich_step
     cfg_rs = (
         jtfne.configuration()
@@ -69,10 +84,11 @@ def run_public_api_checks() -> dict[str, Any]:
         .field(domain="laminar_column", conductivity="proxy", boundary="mean_zero_neumann", gauge="mean_zero")
         .probe(name="p", modes=["spikes", "V_m"])
     )
-    sig_fs = jtfne.construct(cfg_fs).simulate(jtfne.Simulation(duration_ms=200.0, dt_ms=0.1, seed=0))
+    fs_steps = int(round(200.0 / fs_dt))
+    sig_fs = jtfne.construct(cfg_fs).simulate(jtfne.Simulation(duration_ms=200.0, dt_ms=fs_dt, seed=0))
     fs_api_spikes = int(np.sum(np.asarray(sig_fs.spikes) > 0))
     _, fs_ref_spk = simulate_single_neuron(
-        2000, jnp.full((2000,), 10.0), a=0.1, b=0.2, c=-65.0, d=2.0, dt_ms=0.1
+        fs_steps, jnp.full((fs_steps,), 10.0), a=0.1, b=0.2, c=-65.0, d=2.0, dt_ms=fs_dt
     )
     fs_ref_spikes = int(np.sum(np.asarray(fs_ref_spk) > 0))
 
@@ -100,17 +116,21 @@ def run_public_api_checks() -> dict[str, Any]:
 
     return {
         "P6-API-RS": {
-            "verdict": "pass" if (rs_finite and rs_api_spikes > 0 and abs(rs_api_spikes - rs_ref_spikes) <= 1) else "fail",
+            "verdict": "pass" if (rs_finite and rs_api_spikes > 0 and parity_ok(rs_api_spikes, rs_ref_spikes, tol)) else "fail",
             "api_spikes": rs_api_spikes,
             "ref_spikes": rs_ref_spikes,
             "diff": abs(rs_api_spikes - rs_ref_spikes),
             "finite": rs_finite,
+            "dt_ms": 0.5,
+            "tolerance": tol,
         },
         "P6-API-FS": {
-            "verdict": "pass" if (fs_api_spikes > rs_api_spikes and abs(fs_api_spikes - fs_ref_spikes) <= 1) else "fail",
+            "verdict": "pass" if (fs_api_spikes > rs_api_spikes and parity_ok(fs_api_spikes, fs_ref_spikes, tol)) else "fail",
             "api_spikes": fs_api_spikes,
             "ref_spikes": fs_ref_spikes,
             "diff": abs(fs_api_spikes - fs_ref_spikes),
+            "dt_ms": fs_dt,
+            "tolerance": tol,
         },
         "P6-API-EI": {
             "verdict": "pass" if (ei_finite and 0.0 < e_hz < 100.0 and 0.0 < i_hz < 150.0) else "fail",
@@ -125,8 +145,13 @@ def _epoch_indices(t_ms: float, lo_ms: float, hi_ms: float, dt_ms: float) -> sli
     return slice(int(round((t_ms + lo_ms) / dt_ms)), int(round((t_ms + hi_ms) / dt_ms)))
 
 
-def run_fresh_seed_protocols(seeds: list[int]) -> dict[str, Any]:
-    """Run fresh held-out seeds [100, 101, 102] under frozen WacongneConfig + negative controls."""
+def run_fresh_seed_protocols(seeds: list[int], standard_selection: str = "early") -> dict[str, Any]:
+    """Run fresh held-out seeds [100, 101, 102] under frozen WacongneConfig + negative controls.
+
+    ``standard_selection`` ``"early"`` takes the first standards of the run (the
+    selection behind ``score_p6.json``); ``"time_matched"`` takes standards
+    beside the deviants and repeats (``select_standards``).
+    """
     cfg = WacongneConfig(dt_ms=0.5)
     dt = cfg.dt_ms
 
@@ -135,7 +160,8 @@ def run_fresh_seed_protocols(seeds: list[int]) -> dict[str, Any]:
     odd_seq = ["B" if rng_odd.random() < 0.10 else "A" for _ in range(160)]
     odd_t = [100.0 + i * 200.0 for i in range(160)]
     odd_dev_idx = [i for i in range(40, 160) if odd_seq[i] == "B"]
-    odd_std_idx = [i for i in range(40, 160) if odd_seq[i] == "A" and i > 0 and odd_seq[i - 1] == "A"][:len(odd_dev_idx)]
+    odd_std_pool = [i for i in range(40, 160) if odd_seq[i] == "A" and i > 0 and odd_seq[i - 1] == "A"]
+    odd_std_idx = select_standards(odd_std_pool, odd_dev_idx, len(odd_dev_idx), standard_selection)
     dev_d_rates, std_d_rates = [], []
     pb_nmda, pa_nmda = [], []
     for s in seeds:
@@ -159,7 +185,8 @@ def run_fresh_seed_protocols(seeds: list[int]) -> dict[str, Any]:
     rep_idx = list(range(41, 236, 24))
     for idx in rep_idx:
         alt_seq[idx] = "A"
-    alt_idx = [i for i in range(42, 238, 2) if i not in rep_idx and (i - 1) not in rep_idx and (i + 1) not in rep_idx][: len(rep_idx) * 2]
+    alt_pool = [i for i in range(42, 238, 2) if i not in rep_idx and (i - 1) not in rep_idx and (i + 1) not in rep_idx]
+    alt_idx = select_standards(alt_pool, rep_idx, len(rep_idx) * 2, standard_selection)
     alt_t = [100.0 + i * 200.0 for i in range(240)]
     aaa_d, ab_d, aaa_n, ab_n = [], [], [], []
     for s in seeds:
@@ -291,13 +318,24 @@ def run_fresh_seed_protocols(seeds: list[int]) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true", help="Run public-API checks only")
+    parser.add_argument(
+        "--standard-selection",
+        choices=STANDARD_SELECTIONS,
+        default="time_matched",
+        help="standards beside the deviants (default), or the earliest ones as in score_p6.json",
+    )
+    parser.add_argument(
+        "--declared-rule",
+        action="store_true",
+        help="apply the preregistered parity rule (FS at dt 0.5 ms, exact spike match)",
+    )
     args = parser.parse_args()
 
     out_dir = Path(__file__).resolve().parent
     seeds = [100, 101, 102]
-    criteria = run_public_api_checks()
+    criteria = run_public_api_checks(declared_rule=args.declared_rule)
     if not args.smoke:
-        criteria.update(run_fresh_seed_protocols(seeds))
+        criteria.update(run_fresh_seed_protocols(seeds, standard_selection=args.standard_selection))
 
     lib_keys = ["P6-API-RS", "P6-API-FS", "P6-API-EI"] if args.smoke else [
         "P6-API-RS", "P6-API-FS", "P6-API-EI", "V1-ODDBALL", "V3-ALT", "V5-OMISSION"
@@ -309,6 +347,9 @@ def main() -> None:
         "stage": "P6",
         "prereg": "artifacts/etudes/papers/wacongne2012/prereg/P3_v1_prospective.md",
         "seeds": seeds,
+        "status": "post hoc, unsigned",
+        "standard_selection": args.standard_selection,
+        "declared_rule": args.declared_rule,
         "library_verdict": library_verdict,
         "criteria": criteria,
     }
@@ -322,8 +363,10 @@ def main() -> None:
     }
 
     if not args.smoke:
-        (out_dir / "score_p6.json").write_text(json.dumps(score, indent=2) + "\n", encoding="utf-8")
-        (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        # score_p6.json and manifest.json are the signed receipts: never overwritten here.
+        tag = args.standard_selection + ("_declared_rule" if args.declared_rule else "")
+        (out_dir / f"score_p6_post_hoc_unsigned_{tag}.json").write_text(json.dumps(score, indent=2) + "\n", encoding="utf-8")
+        (out_dir / f"manifest_post_hoc_unsigned_{tag}.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"library_verdict": library_verdict, "criteria": criteria}, indent=2))
 
 

@@ -38,6 +38,7 @@ function chipClass(verdict) {
   if (verdict === "pass" || verdict === "reproduced") return "chip-pass";
   if (verdict === "fail" || verdict === "not reproduced") return "chip-fail";
   if (verdict === "pending") return "chip-pending";
+  if (verdict === "reproduced (conditional)") return "chip-conditional";
   if (verdict === "mixed") return "chip-partial";
   return "chip-incomplete";
 }
@@ -46,8 +47,34 @@ function chipSymbol(verdict) {
   if (verdict === "pass" || verdict === "reproduced") return "✓";
   if (verdict === "fail" || verdict === "not reproduced") return "✗";
   if (verdict === "pending") return "…";
+  if (verdict === "reproduced (conditional)") return "◐";
   if (verdict === "mixed") return "◑";
   return "◌";
+}
+
+/* Main-lesson states, for one test and for the whole paper: symbol plus text, never color alone. */
+var LESSON_CHIPS = {
+  "holds": ["✓", "chip-pass"],
+  "holds with a condition": ["◐", "chip-conditional"],
+  "partly": ["◑", "chip-partial"],
+  "fails": ["✗", "chip-fail"],
+  "not tested": ["◌", "chip-incomplete"],
+  "shown": ["✓", "chip-pass"],
+  "shown with conditions": ["◐", "chip-conditional"],
+  "partly shown": ["◑", "chip-partial"],
+  "not shown": ["✗", "chip-fail"]
+};
+var LESSON_NONE = "main lesson not stated yet";
+
+function lessonChip(state) {
+  var hit = state ? LESSON_CHIPS[state] : null;
+  var span = el("span", (hit ? hit[0] : "○") + " " + (state || LESSON_NONE));
+  span.className = "chip " + (hit ? hit[1] : "chip-incomplete");
+  return span;
+}
+
+function lessonKey(paper) {
+  return paper.lesson ? paper.lesson.state : "none";
 }
 
 function verdictChip(verdict) {
@@ -395,6 +422,137 @@ function criteriaTable(paper) {
   return wrap;
 }
 
+/* Main lesson: what the paper set out to show, whether our checks show it, and what departs from the paper. */
+function lessonResultLink(paper) {
+  var found = null;
+  (paper.stage_artifacts || []).forEach(function (s) {
+    (s.items || []).forEach(function (a) {
+      if (String(a.label).indexOf("result") === 0) found = a;
+    });
+  });
+  return found;
+}
+
+function lessonEvidence(t) {
+  var cell = document.createElement("td");
+  if (t.note) cell.appendChild(el("span", t.note));
+  if (t.criteria && t.criteria.length) {
+    var ids = el("span", "Criteria " + t.criteria.join(", ") + " of the table below.");
+    ids.className = "extra small";
+    cell.appendChild(ids);
+  }
+  if (t.record_url) {
+    var rec = el("span");
+    rec.className = "extra";
+    rec.appendChild(link(t.record_url, t.record, "ev-link"));
+    cell.appendChild(rec);
+  }
+  return cell;
+}
+
+function lessonTests(lesson) {
+  var wrap = el("div");
+  wrap.className = "table-wrap";
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", "Lesson tests");
+  var table = el("table");
+  table.className = "criteria lesson-tests";
+  var labels = ["Test", "State", "Our evidence"];
+  var headRow = el("tr");
+  labels.forEach(function (h) { headRow.appendChild(el("th", h)); });
+  var head = el("thead");
+  head.appendChild(headRow);
+  table.appendChild(head);
+  var body = el("tbody");
+  lesson.tests.forEach(function (t) {
+    var row = el("tr");
+    var text = document.createElement("td");
+    text.appendChild(el("span", t.text));
+    if (!t.discriminating) {
+      var flag = el("span", "Would pass even if the lesson were false, or follows from the parameters: does not count toward shown.");
+      flag.className = "extra small";
+      text.appendChild(flag);
+    }
+    row.appendChild(text);
+    var state = document.createElement("td");
+    state.appendChild(lessonChip(t.state));
+    row.appendChild(state);
+    row.appendChild(lessonEvidence(t));
+    Array.prototype.forEach.call(row.children, function (td, i) {
+      var lab = el("span", labels[i] + ": ");
+      lab.className = "cell-label";
+      td.insertBefore(lab, td.firstChild);
+    });
+    body.appendChild(row);
+  });
+  table.appendChild(body);
+  wrap.appendChild(table);
+  return wrap;
+}
+
+function lessonBox(paper) {
+  var lesson = paper.lesson;
+  var box = el("section");
+  box.className = "lesson-box";
+  box.setAttribute("aria-label", "Main lesson");
+  box.appendChild(el("h3", "Main lesson"));
+  if (paper.question) {
+    var q = el("p");
+    q.appendChild(el("strong", "Question: "));
+    q.appendChild(el("span", paper.question));
+    box.appendChild(q);
+  }
+  var state = el("p");
+  state.className = "lesson-state";
+  state.appendChild(lessonChip(lesson ? lesson.state : null));
+  if (lesson) state.appendChild(el("span", " Lesson fixed " + lesson.chosen + " from the paper's own claims."));
+  box.appendChild(state);
+  if (lesson) {
+    var claim = el("p", lesson.claim);
+    claim.className = "lesson-claim";
+    box.appendChild(claim);
+    box.appendChild(el("p", "Source of the lesson: " + lesson.source)).className = "small";
+    box.appendChild(lessonTests(lesson));
+    box.appendChild(el("h4", "Conditions"));
+    if (lesson.conditions.length) {
+      var list = el("ul");
+      list.className = "lesson-conditions";
+      lesson.conditions.forEach(function (c) {
+        var item = el("li");
+        item.appendChild(el("span", c.kind)).className = "tag";
+        item.appendChild(el("span", " " + c.text));
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+    } else {
+      box.appendChild(el("p", "No conditions listed.")).className = "empty";
+    }
+  }
+  var strict = el("p");
+  strict.className = "lesson-strict";
+  strict.appendChild(el("strong", "Strict result: "));
+  strict.appendChild(classChip(paper["class"]));
+  if (paper.verdict && paper.verdict !== paper["class"]) {
+    strict.appendChild(el("span", " "));
+    strict.appendChild(verdictChip(paper.verdict));
+  }
+  var scoreLine = (paper.criteria || []).length ? passCount(paper)
+    : paper.replica ? replicaText(paper.replica) : "no criteria scored yet";
+  strict.appendChild(el("span", " " + scoreLine + "."));
+  box.appendChild(strict);
+  var links = el("p");
+  links.className = "lesson-links small";
+  if (paper.notebook) links.appendChild(link(paper.notebook, "Notebook", "ev-link"));
+  var res = lessonResultLink(paper);
+  if (res) {
+    if (links.firstChild) links.appendChild(el("span", " · "));
+    links.appendChild(link(res.url, "Result file", "ev-link"));
+  }
+  if (links.firstChild) box.appendChild(links);
+  return box;
+}
+
 /* Static PNG rendered from the same data by scripts/build_dashboard_figures.py.
  * Each figure ships as name.png plus name.dark.png; the src follows the theme. */
 function staticFigure(paper, chart) {
@@ -589,7 +747,7 @@ function openSection(paper) {
 var CLASSES = [
   { id: "reproduced", label: "Reproduced", chip: "chip-pass", symbol: "✓",
     def: "Every primary criterion of a signed preregistration passes." },
-  { id: "reproduced (conditional)", label: "Reproduced (conditional)", chip: "chip-partial", symbol: "◐",
+  { id: "reproduced (conditional)", label: "Reproduced (conditional)", chip: "chip-conditional", symbol: "◐",
     def: "A signed preregistration passes under a stated condition, shown beside the class." },
   { id: "mixed", label: "Mixed", chip: "chip-partial", symbol: "◑",
     def: "A signed preregistration scored with some primary criteria reproduced and others missed, named beside the class." },
@@ -600,7 +758,7 @@ var CLASSES = [
   { id: "not started", label: "Not started", chip: "chip-incomplete", symbol: "○",
     def: "Planned for a release; no work on the pipeline yet." },
   { id: "core method", label: "Core method checks", chip: "chip-accent", symbol: "◈",
-    def: "Analytic checks of a core method against closed-form references, scored by a script; not a paper replication." }
+    def: "Analytic checks of a core method against independent references (closed forms, hand values, other simulators), scored by a script; not a paper replication." }
 ];
 var SCORED_CLASSES = ["reproduced", "reproduced (conditional)", "mixed", "pending"];
 var TABS = ["overview", "models", "validation", "figures", "notebooks", "roadmap", "method"];
@@ -673,10 +831,18 @@ function renderMarkdown(text) {
   return box;
 }
 
+/* The lesson claim on a card: its first sentence, cut at a word boundary. */
+function claimLine(claim) {
+  var first = String(claim).split(/\.\s+(?=[A-Z])/)[0];
+  if (first.length <= 200) return first + (first.length < claim.length ? "." : "");
+  return first.slice(0, 200).replace(/\s+\S*$/, "") + "…";
+}
+
 function paperCard(paper) {
   var card = el("a");
   card.className = "card";
   card.href = "#model/" + paper.id;
+  card.dataset.lesson = paper["class"] === "core method" ? "core" : lessonKey(paper);
   card.appendChild(el("h3", paper.title));
   card.appendChild(el("p", (paper.citation || "") + " · release " + (paper.release || ""))).className = "small";
   var chips = el("p");
@@ -700,7 +866,14 @@ function paperCard(paper) {
     chips.appendChild(meth);
   }
   card.appendChild(chips);
-  if (paper.replica) card.appendChild(el("p", replicaText(paper.replica))).className = "small";
+  if (paper["class"] !== "core method") {
+    var lessonRow = el("p");
+    lessonRow.className = "card-lesson";
+    lessonRow.appendChild(lessonChip(paper.lesson ? paper.lesson.state : null));
+    card.appendChild(lessonRow);
+    if (paper.lesson) card.appendChild(el("p", claimLine(paper.lesson.claim))).className = "lesson-claim small";
+  }
+  if (paper.replica && paper["class"] !== "core method") card.appendChild(el("p", replicaText(paper.replica))).className = "small";
   if (paper.question) card.appendChild(el("p", paper.question));
   if ((paper.criteria || []).length) card.appendChild(el("p", passCount(paper))).className = "pass-count";
   return card;
@@ -712,18 +885,147 @@ function replicaText(r) {
   var c = r.counts || {};
   return "Replica score " + r.score + "/100 over " + r.panels + " result panels (" +
     (c.pass || 0) + " pass, " + (c.partial || 0) + " partial, " + (c.fail || 0) + " fail, " +
-    (c["not run"] || 0) + " not run)" + (r.same_as ? "; inventory of " + r.same_as : "");
+    (c["not run"] || 0) + " not run)" + (r.same_as ? "; inventory of " + r.same_as : "") + stateText(r);
+}
+
+/* Panel states (verdict scale): the strict status stays; the state says what a failed or conditional panel means.
+   Symbol plus text, never color alone. */
+var STATE_CHIPS = {
+  "pass": ["✓", "chip-pass"],
+  "conditional pass": ["◐", "chip-conditional"],
+  "recovery pass (minimal)": ["↻", "chip-accent"],
+  "recovery pass (considerable)": ["↻", "chip-accent"],
+  "partial": ["◑", "chip-partial"],
+  "recovery open": ["↺", "chip-recovery-open"],
+  "fail": ["✗", "chip-fail"],
+  "missing": ["∅", "chip-incomplete"],
+  "not run": ["◌", "chip-incomplete"]
+};
+var STATE_LEGEND = [
+  ["pass", "the criteria close as written."],
+  ["conditional pass", "the main lesson holds, with the listed conditions."],
+  ["recovery pass", "the strict result failed; a stated adjustment (minimal or considerable) recovers the result, " +
+    "the paper's mechanism is kept and a check shows that removing it breaks the result."],
+  ["partial", "some criteria close, some do not."],
+  ["recovery open", "the strict result failed, a free paper and public code of the panel's model are recorded, and no working recovery " +
+    "exists yet. A pass with the authors' code form is stated in the note only; it is not a recovery of this run."],
+  ["fail", "the strict result failed, and a free full text with public code of the panel's model is not recorded here; " +
+    "the paper may still be open."],
+  ["missing", "data or settings needed for a run are not available."],
+  ["not run", "no run yet."]
+];
+
+function stateChip(state) {
+  var hit = STATE_CHIPS[state] || ["?", "chip-incomplete"];
+  var span = el("span", hit[0] + " " + state);
+  span.className = "chip " + hit[1];
+  return span;
+}
+
+/* Count line for the states that differ from the strict status; empty when none does. */
+function stateText(r) {
+  var s = r.states || {};
+  var extra = ["conditional pass", "recovery pass (minimal)", "recovery pass (considerable)", "recovery open", "missing"]
+    .filter(function (k) { return s[k]; })
+    .map(function (k) { return s[k] + " " + k; });
+  return extra.length ? "; states: " + extra.join(", ") : "";
+}
+
+function stateLegend() {
+  var box = el("details");
+  box.appendChild(el("summary", "What the states mean"));
+  var list = el("ul");
+  STATE_LEGEND.forEach(function (row) { list.appendChild(el("li", row[0] + ": " + row[1])); });
+  box.appendChild(list);
+  box.appendChild(el("p", "The strict result is the verdict under the written criteria, without any adjustment; " +
+    "it stays readable beside the state and is the only thing the replica score counts."));
+  return box;
 }
 
 function replicaPanels(r) {
   var box = el("details");
   box.appendChild(el("summary", "Result panels"));
+  if (r.open) {
+    var open = el("p", "Open paper: " + r.open.paper + ". Code: " + r.open.code + ". Evidence: " + r.open.evidence + "." +
+      (r.open.no_public_code ? " No public code found for: " + r.open.no_public_code.join(", ") + "." : ""));
+    open.className = "small";
+    box.appendChild(open);
+  }
+  box.appendChild(stateLegend());
   var list = el("ul");
   (r.items || []).forEach(function (it) {
-    list.appendChild(el("li", it.id + ": " + it.status + (it.note ? " (" + it.note + ")" : "")));
+    var li = el("li");
+    li.appendChild(el("strong", it.id + " "));
+    li.appendChild(stateChip(it.state || it.status));
+    li.appendChild(el("span", " strict result: " + it.status + (it.note ? " (" + it.note + ")" : "")));
+    var rec = it.recovery;
+    if (rec) {
+      var sub = el("ul");
+      sub.appendChild(el("li", "Adjustment (" + rec.size + "): " + rec.adjustment));
+      sub.appendChild(el("li", "Mechanism kept: " + rec.mechanism_kept));
+      sub.appendChild(el("li", "Check that removing it breaks the result: " + rec.mechanism_check));
+      sub.appendChild(el("li", "Evidence: " + rec.evidence));
+      li.appendChild(sub);
+    }
+    if ((it.conditions || []).length) {
+      var cond = el("ul");
+      it.conditions.forEach(function (c) { cond.appendChild(el("li", "Condition: " + c)); });
+      li.appendChild(cond);
+    }
+    if (it.missing) li.appendChild(el("div", "Not available: " + it.missing));
+    list.appendChild(li);
   });
   box.appendChild(list);
   return box;
+}
+
+/* One row per entry, one cell per criterion; verdicts are copied, never computed. */
+var MATRIX_MARKS = ["pass", "fail", "pending", "incomplete"].map(function (v) {
+  return chipSymbol(v) + " " + v;
+}).join(", ");
+
+function criteriaMatrix(papers, label) {
+  var table = el("table");
+  table.className = "matrix";
+  table.setAttribute("aria-label", label);
+  var body = el("tbody");
+  CLASSES.forEach(function (c) {
+    papers.forEach(function (p) {
+      if (p["class"] !== c.id || !(p.criteria || []).length) return;
+      var row = el("tr");
+      var head = el("th");
+      head.scope = "row";
+      head.appendChild(link("#model/" + p.id, p.title));
+      row.appendChild(head);
+      var kind = el("td");
+      kind.appendChild(classChip(p["class"]));
+      row.appendChild(kind);
+      var holder = el("td");
+      var cells = el("div");
+      cells.className = "matrix-cells";
+      p.criteria.forEach(function (k) {
+        var cell = link("#model/" + p.id, chipSymbol(k.verdict), "matrix-cell " + chipClass(k.verdict));
+        var text = k.id + " " + k.verdict + (k.claim ? ": " + k.claim : "");
+        cell.title = text;
+        cell.setAttribute("aria-label", text);
+        cells.appendChild(cell);
+      });
+      holder.appendChild(cells);
+      row.appendChild(holder);
+      body.appendChild(row);
+    });
+  });
+  table.appendChild(body);
+  return table;
+}
+
+function appendMatrix(view, papers, title, caption) {
+  view.appendChild(el("h3", title));
+  view.appendChild(el("p", caption)).className = "small";
+  var wrap = el("div");
+  wrap.className = "table-wrap";
+  wrap.appendChild(criteriaMatrix(papers, title));
+  view.appendChild(wrap);
 }
 
 function renderOverview(view, data) {
@@ -749,23 +1051,124 @@ function renderOverview(view, data) {
   var v = countVerdicts(scored(papers));
   kpis.appendChild(kpi(v.pass + " / " + v.fail + " / " + v.pending, "preregistered criteria pass / fail / pending"));
   view.appendChild(kpis);
+  function isCore(p) { return p["class"] === "core method"; }
+  var lessonGroups = [];
+  lessonSummary(view, papers.filter(function (p) { return !isCore(p); }), lessonGroups);
+  appendMatrix(view, papers.filter(function (p) { return !isCore(p); }), "Criteria at a glance",
+    "Each square is one criterion of a paper replication: " + MATRIX_MARKS + ". The criteria are preregistered, " +
+    "except in rows marked In progress: those have no signed preregistration scored yet and are not in the " +
+    "preregistered count above. Replications without criteria are listed below.");
+  appendMatrix(view, papers.filter(isCore), "Core-method checks",
+    "Each square is one check of a core method against a reference: " + MATRIX_MARKS +
+    ". These are not paper replications and are not preregistered.");
   CLASSES.forEach(function (c) {
     var group = papers.filter(function (p) { return p["class"] === c.id; });
     if (!group.length && !extra(c)) return;
     var h = el("h3", c.label);
     view.appendChild(h);
-    view.appendChild(el("p", c.def)).className = "small";
+    var def = el("p", c.def);
+    def.className = "small";
+    view.appendChild(def);
     var cards = el("div");
     cards.className = "cards";
     group.forEach(function (p) { cards.appendChild(paperCard(p)); });
     if (extra(c)) planned.forEach(function (r) { cards.appendChild(plannedCard(r)); });
     view.appendChild(cards);
+    lessonGroups.push({ heading: h, def: def, cards: cards });
+  });
+}
+
+/* One line of state counts and a filter; the filter hides cards and any class heading left empty. */
+var LESSON_FILTER_STATES = ["shown", "shown with conditions", "partly shown", "not shown", "not tested", "none"];
+
+function lessonSummary(view, papers, groups) {
+  var counts = {};
+  LESSON_FILTER_STATES.forEach(function (s) { counts[s] = 0; });
+  papers.forEach(function (p) { counts[lessonKey(p)] += 1; });
+  view.appendChild(el("h3", "Main lesson"));
+  view.appendChild(el("p", "Each paper's main lesson, stated from the paper, is shown or not by checks that could have failed. " +
+    "Departures from the paper are listed as conditions; the strict result stays beside it.")).className = "small";
+  var line = el("p");
+  line.className = "lesson-counts";
+  line.setAttribute("aria-label", "Main lesson states over " + papers.length + " paper replications");
+  LESSON_FILTER_STATES.forEach(function (s) {
+    var chip = lessonChip(s === "none" ? null : s);
+    chip.appendChild(el("span", " " + counts[s]));
+    line.appendChild(chip);
+    line.appendChild(el("span", " "));
+  });
+  view.appendChild(line);
+  var label = el("label", "Filter by main lesson: ");
+  var select = el("select");
+  select.id = "lesson-filter";
+  var all = el("option", "All papers (" + papers.length + ")");
+  all.value = "";
+  select.appendChild(all);
+  LESSON_FILTER_STATES.forEach(function (s) {
+    var o = el("option", (s === "none" ? LESSON_NONE : s) + " (" + counts[s] + ")");
+    o.value = s;
+    select.appendChild(o);
+  });
+  label.appendChild(select);
+  var verifiedBtn = el("button", "Verified & Promoted");
+  verifiedBtn.id = "verified-promoted-toggle";
+  verifiedBtn.type = "button";
+  verifiedBtn.setAttribute("aria-pressed", "false");
+  verifiedBtn.title = "Show only passed, conditionally passed, and core-method replications (default shows all, including failures).";
+  var toolbar = el("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(label);
+  toolbar.appendChild(verifiedBtn);
+  var shown = el("span");
+  shown.className = "small";
+  shown.setAttribute("role", "status");
+  toolbar.appendChild(shown);
+  view.appendChild(toolbar);
+  var VERIFIED_STATES = { "shown": true, "shown with conditions": true, "core": true };
+  var verifiedOnly = false;
+  function applyFilter() {
+    var want = select.value;
+    var visible = 0;
+    var totalShown = 0;
+    groups.forEach(function (g) {
+      var any = 0;
+      Array.prototype.forEach.call(g.cards.children, function (card) {
+        var lesson = card.dataset.lesson;
+        var hide = verifiedOnly ? !VERIFIED_STATES[lesson] : (want !== "" && lesson !== want);
+        card.hidden = hide;
+        if (!hide) {
+          any += 1;
+          totalShown += 1;
+          if (lesson !== "planned" && lesson !== "core") visible += 1;
+        }
+      });
+      g.heading.hidden = g.def.hidden = g.cards.hidden = any === 0;
+    });
+    if (verifiedOnly) {
+      shown.textContent = "Showing " + totalShown + " verified & promoted cards (failures remain visible when toggled off).";
+    } else {
+      shown.textContent = want === "" ? "" : "Showing " + visible + " of " + papers.length + " papers.";
+    }
+  }
+  select.addEventListener("change", function () {
+    if (verifiedOnly) {
+      verifiedOnly = false;
+      verifiedBtn.setAttribute("aria-pressed", "false");
+    }
+    applyFilter();
+  });
+  verifiedBtn.addEventListener("click", function () {
+    verifiedOnly = !verifiedOnly;
+    verifiedBtn.setAttribute("aria-pressed", verifiedOnly ? "true" : "false");
+    if (verifiedOnly) select.value = "";
+    applyFilter();
   });
 }
 
 function plannedCard(r) {
   var card = el("a");
   card.className = "card";
+  card.dataset.lesson = "planned";
   card.href = "#roadmap";
   card.appendChild(el("h3", r.model || ""));
   card.appendChild(el("p", "release " + (r.release || ""))).className = "small";
@@ -792,6 +1195,7 @@ function renderModel(view, data, paper) {
     (paper.stage ? " · stage " + paper.stage : ""));
   sub.className = "sub";
   card.appendChild(sub);
+  if (paper["class"] !== "core method") card.appendChild(lessonBox(paper));
   var chips = el("p");
   chips.appendChild(classChip(paper["class"]));
   if (paper.verdict) {
@@ -800,7 +1204,7 @@ function renderModel(view, data, paper) {
     if (paper.verdict_note) chips.appendChild(el("span", " " + paper.verdict_note));
   }
   card.appendChild(chips);
-  if (paper.replica) {
+  if (paper.replica && paper["class"] !== "core method") {
     card.appendChild(el("p", replicaText(paper.replica))).className = "small";
     if ((paper.replica.items || []).length) card.appendChild(replicaPanels(paper.replica));
   }
@@ -847,10 +1251,9 @@ function renderModel(view, data, paper) {
   var unscoredClass = SCORED_CLASSES.indexOf(paper["class"]) < 0;
   card.appendChild(el("h3", unscoredClass ? "Declared checks" : "Original and replicated"));
   card.appendChild(criteriaTable(paper));
-  if ((paper.charts || []).length) {
-    card.appendChild(el("h3", "Figures"));
-    card.appendChild(chartsSection(paper));
-  }
+  card.appendChild(el("h3", "Figures"));
+  if ((paper.charts || []).length) card.appendChild(chartsSection(paper));
+  else card.appendChild(el("p", "No charts for this paper yet.")).className = "empty";
   if ((paper.sensitivity || []).length) {
     card.appendChild(el("h3", "Sensitivity"));
     card.appendChild(sensitivitySection(paper));
@@ -1205,14 +1608,24 @@ function figMatches(fig, query) {
   return hay.indexOf(query) >= 0;
 }
 
+/* A still that follows the theme: the manifest names a light and a dark PNG. */
+function figImage(fig, alt) {
+  var img = document.createElement("img");
+  img.dataset.light = "../figures/" + fig.png;
+  img.dataset.dark = "../figures/" + (fig.png_dark || fig.png);
+  img.setAttribute("src", effectiveTheme() === "dark" ? img.dataset.dark : img.dataset.light);
+  img.alt = alt;
+  img.loading = "lazy";
+  figureImages.push(img);
+  return img;
+}
+
 function figCard(fig) {
   var card = el("article");
   card.className = "fig-card";
-  var img = document.createElement("img");
-  img.src = "../figures/" + fig.png;
-  img.alt = fig.title || ((fig.slug || "") + " " + (fig.panel || ""));
-  img.loading = "lazy";
-  card.appendChild(img);
+  var full = link("../figures/" + fig.html, null);
+  full.appendChild(figImage(fig, fig.title || ((fig.slug || "") + " " + (fig.panel || ""))));
+  card.appendChild(full);
   card.appendChild(el("h4", fig.panel || ""));
   var inter = el("p");
   inter.appendChild(link("../figures/" + fig.html, "Interactive"));
@@ -1233,6 +1646,7 @@ function figCard(fig) {
 
 function paintFigList(box, manifest, query) {
   clear(box);
+  figureImages = [];
   var seen = {};
   var slugs = [];
   (manifest.figures || []).forEach(function (fig) {
@@ -1247,23 +1661,39 @@ function paintFigList(box, manifest, query) {
   }
   slugs.forEach(function (slug) {
     var group = seen[slug];
-    var first = null;
-    group.forEach(function (fig) { if (!first && fig.status === "available") first = fig; });
-    if (!first) first = group[0];
-    box.appendChild(el("h3", slug + " — " + (first.title || first.panel || "")));
-    var grid = el("div");
-    grid.className = "fig-grid";
-    group.forEach(function (fig) {
-      if (fig.status === "available" && fig.png) grid.appendChild(figCard(fig));
-    });
-    if (grid.firstChild) box.appendChild(grid);
+    var shown = group.filter(function (fig) { return fig.status === "available" && fig.png; });
+    var first = shown[0] || group[0];
+    var section = el("details");
+    section.className = "fig-group";
+    var summary = el("summary");
+    if (shown.length) summary.appendChild(figImage(shown[0], ""));
+    var name = el("span");
+    name.appendChild(el("strong", slug));
+    name.appendChild(el("span", " — " + (first.title || first.panel || "")));
     var omitted = group.filter(function (fig) { return fig.status !== "available" || !fig.png; })
       .map(function (fig) { return fig.panel; });
+    var count = el("span", shown.length + (shown.length === 1 ? " figure" : " figures") +
+      (omitted.length ? " · " + omitted.length + " omitted" : ""));
+    count.className = "small fig-count";
+    name.appendChild(count);
+    summary.appendChild(name);
+    section.appendChild(summary);
+    var grid = el("div");
+    grid.className = "fig-grid";
+    section.appendChild(grid);
+    // Cards are built on first open, so a closed group loads only its cover still.
+    function fill() {
+      if (!section.open || grid.firstChild) return;
+      shown.forEach(function (fig) { grid.appendChild(figCard(fig)); });
+    }
+    section.addEventListener("toggle", fill);
     if (omitted.length) {
       var line = el("p", "Omitted: " + omitted.join(", "));
       line.className = "small";
-      box.appendChild(line);
+      section.appendChild(line);
     }
+    if (query) { section.open = true; fill(); }
+    box.appendChild(section);
   });
 }
 

@@ -1,6 +1,6 @@
 {
-  "version": "0.4.22",
-  "output_dir": "docs\\_static\\gallery",
+  "version": "0.5.19",
+  "output_dir": "docs/_static/gallery",
   "figures": [
     {
       "id": "01_realized_network",
@@ -76,12 +76,11 @@
     },
     {
       "id": "09_three_area_hierarchy",
-      "script": "jaxfne.vis.build_atlas + gallery panel",
+      "script": "scripts/generate_release_gallery.py",
       "seed": 0,
-      "configuration": "build_multi_area_columns([V1, V4, PFC], n_per_area=100, ei_profile=canonical)",
+      "configuration": "build_multi_area_columns([\"V1\",\"V4\",\"PFC\"], n_per_area=100, ei_profile=\"canonical\")",
       "output": "09_three_area_hierarchy.png",
       "atlas_dir": "docs/_static/atlas_three_area",
-      "config_hash": "84f67ccf815ff923",
       "caption": "Realized spatial locations and cell-class identities in a three-area laminar hierarchy with bidirectional feedforward/feedback connectivity.",
       "calibration_status": "relative_proxy_coordinates"
     }

@@ -654,3 +654,37 @@ def test_signed_run_manifest_records_prereg(tmp_path):
     want = hashlib.sha256(
         (L._repo_root / L.PREREG_P3V2_SIGNED).read_bytes()).hexdigest()
     assert entry["prereg_sha256"] == want, "prereg sha256 computed at run time"
+
+
+def _sync_and_independent_raster(n_cells=100, n_steps=20000, p=0.02, seed=0):
+    """Two populations of 100 cells at the same rate: one in lockstep, one independent."""
+    rng = np.random.default_rng(seed)
+    common = rng.random(n_steps) < p
+    sync = np.repeat(common[:, None], n_cells, axis=1)
+    indep = rng.random((n_steps, n_cells)) < p
+    spikes = np.concatenate([sync, indep], axis=1)
+    pop_ids = [("L5", "E")] * n_cells + [("L6", "E")] * n_cells
+    return spikes, pop_ids
+
+
+def test_syn_row_uses_summed_count_of_100_cells():
+    """SYN is the Fano factor of the summed count of 100 cells (prereg P3_v2_signed line 46).
+
+    A population firing in lockstep and one firing independently at the same
+    rate must separate; the per-neuron mean Fano factor does not separate them.
+    """
+    spikes, pop_ids = _sync_and_independent_raster()
+    est = L.p3v2_estimands(spikes, pop_ids, dt_ms=1.0, t_s=20.0)
+    syn = est["SYN_popfano_3ms"]
+    assert syn["L5E"] > 10.0 * syn["L6E"], "lockstep cells read far above independent cells"
+    assert syn["L6E"] == pytest.approx(1.0, abs=0.3), "independent cells sit near Poisson"
+    old = est["SYN_fano_3ms"]
+    assert old["L5E"] < 2.0 * old["L6E"], "the per-neuron mean cannot tell them apart"
+
+
+def test_population_fano_known_counts():
+    """Summed count of n cells firing together in a bin has variance/mean n(1-p)."""
+    spikes = np.zeros((600, 100), dtype=bool)
+    spikes[::6, :] = True  # every second 3 ms bin holds 100 spikes, the rest none
+    f = L.population_fano_factor(spikes, bin_size_ms=3.0, dt_ms=1.0)
+    assert f == pytest.approx(50.0), "counts 100,0,100,0...: var 2500, mean 50"

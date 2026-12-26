@@ -957,10 +957,23 @@ CASES = [
 CASE_IDS = [c[0] for c in CASES]
 
 
+_PLOTLY_SCRIPT_REPORT_CASES = frozenset({
+    "script_reports.column_network_3d_scatter",
+    "script_reports.column_readout_panels",
+    "script_reports.spike_raster_plotly",
+    "script_reports.spectrolaminar_profile_bars_plotly",
+    "script_reports.tutorial_spike_raster_vlines_plotly",
+    "script_reports.tutorial_voltage_trace_plotly",
+    "script_reports.tutorial_firing_rate_plotly",
+})
+
+
 @pytest.mark.parametrize("name,case_fn", CASES, ids=CASE_IDS)
 def test_vis_smoke(name, case_fn):
     """Call each public plotting function with small synthetic data; assert
     no exception and a non-empty, correctly-typed figure result."""
+    if name.startswith("plotly.") or name in _PLOTLY_SCRIPT_REPORT_CASES:
+        pytest.importorskip("plotly")
     case_fn()
 
 

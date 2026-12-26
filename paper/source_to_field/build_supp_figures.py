@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 import numpy as np
 
+from .build_main_figures import ad_relative_error
 from .fig_style import (
     BLUE,
     CYAN,
@@ -413,10 +414,9 @@ def build_s18_memory_decimation(out_dir: Path) -> tuple[int, list[str]]:
     return save_fig(fig, out_dir / "figS18.pdf")
 
 
-def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
-    """S19: End-to-end AD vs Finite-Difference parity on Poisson 1D."""
+def poisson_source_gradients() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Every second grid index with the AD and central-FD gradients of the 1D Poisson loss there (Fig. S19)."""
     from jaxfne.fields.solvers import experimental_poisson_1d
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
     with jax.enable_x64():
         n = 41
         dx = 1.0 / n
@@ -433,9 +433,16 @@ def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
             float(loss(s0 + np.eye(1, n, i).ravel() * 1e-7) - loss(s0 - np.eye(1, n, i).ravel() * 1e-7)) / 2e-7
             for i in idxs
         ])
+    return idxs, g_ad[idxs], g_fd
+
+
+def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
+    """S19: End-to-end AD vs Finite-Difference parity on Poisson 1D."""
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
+    idxs, g_ad, g_fd = poisson_source_gradients()
     ax = axes[0]
     style_ax(ax, grid=True)
-    ax.plot(idxs, g_ad[idxs], "o", color=BLUE, ms=3.5, label="AD")
+    ax.plot(idxs, g_ad, "o", color=BLUE, ms=3.5, label="AD")
     ax.plot(idxs, g_fd, "x", color=RED, ms=4.0, label="FD")
     ax.set_xlabel("Grid Index")
     ax.set_ylabel(r"$\partial\mathcal{L}/\partial s$")
@@ -445,7 +452,7 @@ def build_s19_ad_summary(out_dir: Path) -> tuple[int, list[str]]:
 
     ax = axes[1]
     style_ax(ax, grid=True)
-    rel = np.abs(g_ad[idxs] - g_fd) / np.maximum(np.abs(g_fd), 1e-12)
+    rel = ad_relative_error(g_ad, g_fd)  # NaN, so a gap, at the zero derivative
     ax.semilogy(idxs, np.maximum(rel, 1e-14), "s-", color=PURPLE, ms=3.0)
     ax.margins(y=0.12)
     ax.set_xlabel("Grid Index")

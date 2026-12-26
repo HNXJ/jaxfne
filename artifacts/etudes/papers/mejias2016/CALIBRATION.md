@@ -51,8 +51,13 @@ prior to upstream code recovery). Verdict: runs (no score, no band).
 (`Matlab/fig{2,3,5}/parameters.m`, `trial.m`, `trialstat.m`) weights (`J=[[1.5, -3.25], [3.5, -2.5]]`,
 `J2e=1.0`, `J5i=0.75`, `FF V1_L23E->V4_L23E=1.0`, `FB` `2*s=0.1` / `1-s=0.95` / `0.5` / `0.5`,
 `tau=[6, 15, 30, 75] ms`, `dt=0.2 ms`, `I_E=8.0`) through `NeuronalTensor` + `AreaConnection`
-with `w_scale = 2 * sqrt(2)` and `allow_self=True` on self-loops, verified against
-`rate_edge_arrays(model)["weight"]` in `test_mejias_original_rate_spec_weight_parity_and_rhythm_separation`.
+with `w_scale = sqrt(total neurons)` (`2 * sqrt(2)` for two areas, `2` for one) and `allow_self=True` on
+self-loops, verified against `rate_edge_arrays(model)["weight"]` for two areas in
+`test_mejias_original_rate_spec_weight_parity_and_rhythm_separation` and for one area in `fig3/test_fig3.py`.
+
+Correction, 2026-12-24: until this date the one-area network also used `2 * sqrt(2)`, so its weights were `sqrt(2)`
+too large (1.5 became 2.12). Only the isolated-layer check in the first test above used it; every stored run of this
+builder has two areas and is unaffected.
 
 ## Linearized Eigenmode & Transfer-Function Analysis (`H(iw) = (iwI - J)^-1 B`)
 
