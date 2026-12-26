@@ -21,6 +21,9 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 - `v0.5.18` [CLOSED] Published 2026-12-22 (`d03407ab` / `main` `80f62be8` / tag `v0.5.18` `cf206c26`, receipt `artifacts/release/v0_5_18_release_receipt.json`).
 - `v0.5.19` [CLOSED] Published 2026-12-24 (`835f816a` / `main` `2a361d86` / tag `v0.5.19` `e235562f`, receipt `artifacts/release/v0_5_19_release_receipt.json`).
 - `v0.5.20+` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` (P6 at `dt=0.5 ms` `8/9` partial; `dt=0.1 ms` / full-scale `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain).
+- task-0520-cluster-profile-ci [A] Add a reusable cluster/session block-bootstrap profile-likelihood and Hessian-conditioning diagnostic helper for autocorrelated time-series parameter fits (preventing anti-conservative bin-level CIs). Closes when: helper and unit tests comparing i.i.d. vs. block-bootstrap coverage on planted AR(1) fixtures pass.
+- task-0520-kirchhoff-lfp-doc [A] Document and regression-test the explicit boundary between relative synaptic-current proxies and conservation-closed ($\sum I_m = 0$) multi-compartment / Rall-cable forward LFP projection operators, including the dispersion-decomposition identity ($P_{\mathrm{inc}} = P_{\mathrm{coh}} + P_{\mathrm{disp}}$). Closes when: docs and machine-precision closure tests pass.
+- task-0520-longhorizon-multiscale [A] Benchmark and regression-test continuous non-reset multi-timescale circuit integration (`200–900 s` streams coupling fast STD, slow SFA, and slow plasticity) for bounded memory and absence of `float32` ULP stalls. Closes when: CPU/GPU smoke benchmark and numerical equivalence tests pass.
 
 ### `v0.5.18` Hunted Backlog (from `0.5.17` maintenance & `jaxfne-research` consumer usage, 2026-12-17)
 
