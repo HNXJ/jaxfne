@@ -1,7 +1,8 @@
 """Test 9 (SPEC.md, section 23): genome H with the gated rule of the kernel at 331,776 cells.
 
-usage: resting.py run ARM SEED --out OUT.json [--depth 12]      ARM: paired | unpaired
+usage: resting.py run ARM SEED --out OUT.json [--depth 12]      ARM: paired | unpaired | untrained (0 rounds)
        resting.py verdict OUT.json ... --out OUT.json
+       resting.py secondary OUT.json ... --out OUT.json      paired and untrained runs, the reading of the note in section 23
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ import trained as tr
 
 ROUNDS, TIMES = 60, (1, 8, 32)  # rounds of cues; s of plasticity without cues after them
 LIVE = 25  # cues to each of A, B, C, D alone, one every 600 ms with plasticity on: 60 s
-CUES = {"paired": sp.PAIRED, "unpaired": sp.UNPAIRED}
+CUES = {"paired": sp.PAIRED, "unpaired": sp.UNPAIRED, "untrained": ()}
 NETWORKS = {"paired": (62, 63, 64), "unpaired": (62, 63)}
 QUIET_HZ, UNPAIRED_BYTE, UNPAIRED_B_HZ = 1.0, 0.8, 1.0
 HELD = 0.05  # largest change of a mean byte after the first readout, as a share of the A-B byte
@@ -91,10 +92,13 @@ def answers(r: dict) -> tuple[float, float]:
     return tuple(float(np.mean([x[k] for x in q])) for k in "BD")
 
 
-def failed(r: dict) -> list:
-    """Limits of section 23 that one finished paired network misses."""
+def failed(r: dict, untrained: dict | None = None) -> list:
+    """Limits of section 23 that one finished paired network misses. ``untrained``: take B before from the three readouts of this run (secondary reading)."""
     q, (B, D) = r["after"], answers(r)
     first, before, later = q[0]["bytes"], sc.recall(r["before"]["probe"]), [*q, r["live"]]
+    if untrained:
+        reads = [sc.recall(p["probe"]) for p in untrained["after"]]
+        before = {"B": float(np.mean([x["B"] for x in reads]))}
     e0 = r["before"]["free"]["rate_E"]
     end = sc.strict(r["before"]["probe"], q[-1]["probe"], q[-1]["free"]["sd_hz"], {"ok": {"alive": True, "calm": True}})
     limits = {
@@ -103,10 +107,23 @@ def failed(r: dict) -> list:
         "rates": all(0.5 <= p["free"][k] <= 30 for p in later for k in ("rate_E", "rate_I")) and all(e0 / 1.5 <= p["free"]["rate_E"] <= 1.5 * e0 for p in later),
         "held": all(abs(p["bytes"][k] - first[k]) <= HELD * first["A_B"] for p in q for k in ("in_group", "A_B", "C_D")),
         "recall": B >= 2 and B >= 3 * before["B"],
-        "learned": end["ok"]["learned"],
+        "learned": gain_bound(q[-1]["probe"], reads) > 0 if untrained else end["ok"]["learned"],
         "D_at_most_half_B": abs(D) <= B / 2,
     }
     return [k for k, ok in limits.items() if not ok]
+
+
+def gain_bound(after: dict, reads: list) -> float:
+    """Lower bound of the gain of section 6 against the mean of several readouts before learning."""
+    y, n = sc.recall(after), len(reads)
+    return float(y["difference"] - np.mean([x["difference"] for x in reads]) - sc.Z * np.sqrt(y["variance_of_mean"] + sum(x["variance_of_mean"] for x in reads) / n**2))
+
+
+def secondary(runs: list) -> dict:
+    """The note in section 23: the paired networks with B before from their untrained runs. It does not replace the verdict."""
+    by = {(r["arm"], r["seed"]): r for r in runs if "lost" in r and not r["lost"] and r["finite"] and r["depth"] == 12 and not r["uncommitted_changes"]}
+    assert set(by) == {(a, s) for a in ("paired", "untrained") for s in NETWORKS["paired"]}, "three finished paired and three finished untrained runs are needed"
+    return {s: {"missed": failed(by["paired", s], by["untrained", s]), "B": answers(by["paired", s])[0], "B_before": answers(by["untrained", s])[0]} for s in NETWORKS["paired"]}
 
 
 def bursts(r: dict) -> bool:
@@ -143,15 +160,15 @@ def verdict(runs: list) -> dict:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=("run", "verdict"))
+    ap.add_argument("mode", choices=("run", "verdict", "secondary"))
     ap.add_argument("what", nargs="+")
     ap.add_argument("--depth", type=int, default=12)
     ap.add_argument("--share", type=float, default=0.25, help="share of the cells of a type that may spike in one step")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
-    if a.mode == "verdict":
+    if a.mode != "run":
         runs = [json.loads(Path(f).read_text()) for f in a.what]
-        v = verdict(runs)
+        v = verdict(runs) if a.mode == "verdict" else {"secondary": secondary(runs)}
         a.out.write_text(json.dumps({**v, "runs": runs}) + "\n")
         return print(json.dumps(v, indent=1))
     arm, seed = a.what[0], int(a.what[1])
@@ -164,7 +181,7 @@ def main():
 
     head = {"genome": json.loads(tr.genome("HG").to_json()), "depth": a.depth, "commit": git("rev-parse", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--", ".", str(tr.HERE.parents[4] / "jaxfne"))), "share": a.share,
             "sha256": {Path(f).name: hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in (__file__, dr.__file__, sp.__file__, sc.__file__, s1.__file__, tr.__file__, tr.fj.__file__)}}
-    assert a.depth < 12 or (seed in NETWORKS[arm] and not head["uncommitted_changes"]), "not a network of the test, or uncommitted code"
+    assert a.depth < 12 or (seed in NETWORKS["paired" if arm == "untrained" else arm] and not head["uncommitted_changes"]), "not a network of the test, or uncommitted code"
     assert not a.out.exists(), f"{a.out} exists; move it aside, never overwrite a run"
     row = network(bench, g, arm, seed, lambda r: a.out.write_text(json.dumps({**head, **r}) + "\n"))
     assert row["finite"] and not row["lost"], "lost spikes or a voltage that is not finite: repeat with a larger --share"
