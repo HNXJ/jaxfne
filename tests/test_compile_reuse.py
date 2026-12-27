@@ -1,8 +1,10 @@
 """Repeated calls reuse compiled functions and never take stale weights or settings from them.
 
-Continuation segments, forced-spike segments, AdEx chunks, the seed loop of ``simulate_batch`` and the
-PRNG chain used to compile again on every call (each built a new closure or ``jax.jit``). The counts
-below are XLA backend compiles seen through ``jax.monitoring``.
+Continuation segments, forced-spike segments, AdEx chunks and the PRNG chain used to compile again on
+every call (each built a new closure or ``jax.jit``). The counts below are XLA backend compiles seen
+through ``jax.monitoring``. The ``simulate_batch`` loop over seeds (``vmap=False``) is not covered: it
+stays eager, because compiling it changes the last bit, and it still compiles a few small programs on
+every call.
 """
 
 from __future__ import annotations
