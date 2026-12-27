@@ -272,6 +272,74 @@ def test_route_reuses_tables_and_compiled_function():
     assert np.array_equal(np.asarray(a.spikes), np.asarray(eager.spikes))
 
 
+@pytest.mark.x64
+def test_the_plan_hash_holds_the_weights():
+    """Two edge lists that differ only in a weight are two plans, and each runs as the default does."""
+    params, edges = _net(n=60)
+    heavier = replace(edges, weight=edges.weight * 1.5)
+    cache: dict = {}
+    first = _izhikevich_event_plan(params, edges, "float64", DT_MS, cache=cache)
+    second = _izhikevich_event_plan(params, heavier, "float64", DT_MS, cache=cache)
+    assert second is not first and second.fingerprint != first.fingerprint and len(cache) == 2
+    assert _izhikevich_event_plan(params, edges, "float64", DT_MS, cache=cache) is first
+    for plan, e in ((first, edges), (second, heavier)):
+        ref = _run(params, e, 300, "all_edges")
+        got = _run(params, e, 300, "event", event_plan=plan)
+        assert np.asarray(ref[1]).sum() > 20 and np.array_equal(np.asarray(ref[1]), np.asarray(got[1]))
+
+
+def _edit_weights(model, factor):
+    """Scale the weights of a constructed model (its edge list stores one magnitude, not per-edge weights)."""
+    edges = model.params["edge_list"]
+    field = "weight_magnitude" if edges.weight_magnitude is not None else "mechanism_weight_magnitude_table"
+    edited = replace(edges, **{field: getattr(edges, field) * factor})
+    object.__setattr__(model, "params", {**model.params, "edge_list": edited})
+
+
+@pytest.mark.x64
+def test_edited_weights_reach_the_compiled_event_function():
+    """The compile key carries the plan's hash: the function closes over that plan's tables."""
+    model = _model()
+    first = model.simulate(_sim("event", steps=300, jit=True))
+    _edit_weights(model, 2.5)
+    got = model.simulate(_sim("event", steps=300, jit=True))
+    ref = model.simulate(_sim("all_edges", steps=300, jit=True))
+    assert not np.array_equal(np.asarray(first.spikes), np.asarray(got.spikes)), "the edit must act"
+    assert np.array_equal(np.asarray(got.spikes), np.asarray(ref.spikes))
+    assert len(model._event_plans) == 2
+
+
+def _column(n, seed):
+    cfg = (
+        jtfne.Configuration()
+        .runtime(duration_ms=50, dt_ms=DT_MS, seed=seed)
+        .column("V1", layers=["L2/3", "L4"], n=n)
+        .cell_types({"E": 0.8, "PV": 0.2})
+        .connectivity()
+        .set_emitter(family="izhikevich")
+        .probes(["spikes", "V_m"])
+    )
+    return jtfne.construct(cfg)
+
+
+@pytest.mark.x64
+def test_ensemble_members_keep_their_noise_domains_on_the_event_route():
+    """Each member draws its own noise rows from the run seed: the same as the default route, for
+    every seed, on one Model whose compiled event function is reused."""
+    model = jtfne.connect(_column(20, 1), _column(16, 2), namespace=("A", "B"))
+    spikes = {}
+    for seed in (3, 4):
+        runs = {}
+        for delivery in ("all_edges", "event"):
+            runtime = RuntimeConfig(recurrent_backend="edge_list", edge_delivery=delivery, dtype="float64", jit=True)
+            sim = jtfne.Simulation(duration_ms=150.0, dt_ms=DT_MS, seed=seed, runtime=runtime, record_fields=False)
+            runs[delivery] = np.asarray(model.simulate(sim).spikes)
+        assert runs["all_edges"].sum() > 50, "fixture must spike"
+        assert np.array_equal(runs["event"], runs["all_edges"])
+        spikes[seed] = runs["event"]
+    assert not np.array_equal(spikes[3], spikes[4]), "the seed must act"
+
+
 def test_model_pickles_after_an_event_run_and_rebuilds_its_tables():
     """The kept delivery tables hold local closures: they are left out of a pickled or copied Model."""
     model = _model(40)
