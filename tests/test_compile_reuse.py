@@ -7,6 +7,8 @@ below are XLA backend compiles seen through ``jax.monitoring``.
 
 from __future__ import annotations
 
+import dataclasses
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -15,6 +17,7 @@ from jax import monitoring
 
 import jaxfne as jt
 from jaxfne import _model_simulate as ms
+from jaxfne import hdp_rule
 from jaxfne._model_simulate import _clear_shared_compiled_cache
 from jaxfne._noise_blocks import chain_noise
 from jaxfne._pipeline import _advance_prng_key
@@ -290,3 +293,41 @@ def test_traced_noise_scale_runs_through_a_continuation_segment():
         np.testing.assert_allclose(np.asarray(batched[i]), np.asarray(concrete), atol=1e-5)
     assert not np.array_equal(np.asarray(batched[0]), np.asarray(batched[1]))  # the scales matter
     assert len(_segment_entries()) == 3  # the three concrete values are kept, one function each
+
+
+def test_compiled_segments_kept_are_bounded(monkeypatch):
+    monkeypatch.setattr(ms, "_SEGMENT_CACHE_MAX", 3)
+    model = _net()
+    _clear_shared_compiled_cache()
+
+    def run(scale):
+        return _compiles(
+            lambda: _continuation_v(model, _runtime(hdp_params={"noise_scale": scale}))
+        )[1]
+
+    scales = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+    for s in scales:
+        run(s)
+    assert len(_segment_entries()) == 3
+    assert run(scales[-1]) == 0  # the most recent are still there
+    assert run(scales[0]) > 0  # the oldest was dropped and compiles again
+    assert len(_segment_entries()) == 3
+
+
+def test_a_rule_registered_again_under_its_name_is_not_taken_from_the_cache(monkeypatch):
+    registry = hdp_rule._REGISTRY
+    descriptor, step = registry["synthetic_presyn_gain"]
+    model = _net()
+    runtime = _runtime(enable_hdp=True, hdp_params=dict(_REG))
+    _clear_shared_compiled_cache()
+    before, _ = _segments(model, runtime, n_segments=2)
+
+    def strong(ctx):
+        return dataclasses.replace(step(ctx), d_theta={"edge_weight": -50 * jnp.ones_like(ctx.w)})
+
+    monkeypatch.setitem(registry, "synthetic_presyn_gain", (descriptor, strong))
+    after, _ = _segments(model, runtime, n_segments=2)
+    _clear_shared_compiled_cache()
+    fresh, _ = _segments(model, runtime, n_segments=2)
+    assert _equal_runs(after, fresh)
+    assert not _equal_runs(before, after)  # the replaced rule acts, so the check is not vacuous

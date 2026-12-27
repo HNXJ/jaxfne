@@ -1497,11 +1497,59 @@ def _delay_values_to_close_over(edges):
     return edges.delay_steps
 
 
-def _segment_cache_key(self: "Model", kind: str, args, statics) -> tuple:
+class _ByIdentity:
+    """Hash and compare an object by identity, and keep it alive so that its id is not reused."""
+
+    __slots__ = ("obj",)
+
+    def __init__(self, obj) -> None:
+        self.obj = obj
+
+    def __hash__(self) -> int:
+        return id(self.obj)
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, _ByIdentity) and other.obj is self.obj
+
+
+def _registered_rule_identity(name) -> "tuple | None":
+    """The registry entry behind a rule name, by identity.
+
+    A rule registered again under the same name through the private registry is a different rule,
+    so it must be a different key.
+    """
+    from .hdp_rule import _REGISTRY, is_registered_hdp_rule
+
+    if not isinstance(name, str) or not is_registered_hdp_rule(name):
+        return None
+    return tuple(_ByIdentity(x) for x in _REGISTRY[name])
+
+
+# Compiled continuation segments kept for reuse. Each distinct setting adds one; the least recently
+# used beyond this many are dropped.
+_SEGMENT_CACHE_MAX = 32
+
+
+def _segment_cache_get(key):
+    fn = _SHARED_COMPILED_CACHE.pop(key, None)
+    if fn is not None:
+        _SHARED_COMPILED_CACHE[key] = fn  # the most recently used goes last
+    return fn
+
+
+def _segment_cache_put(key, fn) -> None:
+    _SHARED_COMPILED_CACHE[key] = fn
+    segment_keys = [k for k in _SHARED_COMPILED_CACHE if k[0] == "continuation_segment"]
+    for old in segment_keys[: max(0, len(segment_keys) - _SEGMENT_CACHE_MAX)]:
+        del _SHARED_COMPILED_CACHE[old]
+
+
+def _segment_cache_key(self: "Model", kind: str, args, statics, rule=None) -> tuple:
     """Key of a compiled continuation segment: every value the compiled function reads untraced.
 
     The emitter, edges, state, drive and noise enter as arguments (structure in the key); the step
-    settings and per-edge delays are baked in, so they are in the key by value.
+    settings and per-edge delays are baked in, so they are in the key by value, and a registered
+    HDP rule by the identity of its registry entry.
     """
     from ._pipeline import _ensemble_counts_of_model
 
@@ -1512,6 +1560,7 @@ def _segment_cache_key(self: "Model", kind: str, args, statics) -> tuple:
         "continuation_segment",
         kind,
         _tree_fingerprint(statics),
+        _registered_rule_identity(rule),
         _tree_fingerprint(delays) if delays is not None else None,
         tuple(counts) if counts is not None else None,
         _pytree_structural_sig(
@@ -1559,9 +1608,13 @@ def _run_cached_segment(
     hdp_h0 = self.params.get("hdp_initial_H")
     hdp_w0 = self.params.get("hdp_initial_w")
     key = _segment_cache_key(
-        self, "step", (state, schedule, noise_rows), (dt_ms, kernel, step_kwargs)
+        self,
+        "step",
+        (state, schedule, noise_rows),
+        (dt_ms, kernel, step_kwargs),
+        rule=step_kwargs.get("hdp_rule"),
     )
-    fn = _SHARED_COMPILED_CACHE.get(key)
+    fn = _segment_cache_get(key)
     if fn is None:
         # The checks of compile_step_fn (unknown kwargs, rule parameters, ensemble sizes) run here,
         # on the real model, before a function is cached.
@@ -1586,7 +1639,8 @@ def _run_cached_segment(
             final, outputs = scan_network(step_fn, state_a, sched_a, keys, rows_a)
             return final, outputs, next_key
 
-        fn = _SHARED_COMPILED_CACHE[key] = jax.jit(run)
+        fn = jax.jit(run)
+        _segment_cache_put(key, fn)
     final, outputs, next_key = fn(
         self.params["emitter"], edges, hdp_h0, hdp_w0, state, schedule, noise_rows
     )
@@ -1852,10 +1906,12 @@ def _simulate_continuation_arrays(
                 "forced",
                 (state, schedule, _forced_rows, _cont_noise_rows),
                 _forced_statics,
+                rule=_f_rule,
             )
-            _forced_fn = _SHARED_COMPILED_CACHE.get(_forced_key)
+            _forced_fn = _segment_cache_get(_forced_key)
             if _forced_fn is None:
-                _forced_fn = _SHARED_COMPILED_CACHE[_forced_key] = jax.jit(_forced_segment)
+                _forced_fn = jax.jit(_forced_segment)
+                _segment_cache_put(_forced_key, _forced_fn)
         _fin, _fouts, _fkey_next = _forced_fn(
             emitter, self.params["edge_list"], state, schedule, _forced_rows, _cont_noise_rows
         )
