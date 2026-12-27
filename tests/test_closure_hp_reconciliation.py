@@ -293,7 +293,7 @@ class TestDisconnectedNullHdpBoundary:
 # --------------------------------------------------------------------------- #
 
 class TestSdistHygiene:
-    @pytest.mark.slow
+    # Not marked slow (about 5 s): pull requests skip slow tests, and main must not be the first to run it.
     def test_sdist_excludes_harness_trees(self, tmp_path):
         import tarfile
         build = tmp_path / "build"
