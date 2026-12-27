@@ -271,8 +271,9 @@ def test_same_seed_reproduces_and_seed_1_differs(route):
 #
 # Tolerance: spikes are compared bitwise. V_m is compared with rtol 0 and atol 1e-4 mV, the
 # bound the seed-batch contract tests in tests/test_adex_route.py and tests/test_lif_tensor_route.py
-# already use for float32 codegen drift across jax builds. The route docstrings claim bit-identity;
-# this file asserts only the recorded bound.
+# already use for float32 codegen drift across jax builds. Restated AdEx promise (HN, 2026-12-25,
+# VERDICT_SCALE.md): 1e-4 mV away from spikes, identical spikes, and a time shift below 1e-4 ms
+# on the upstroke. Existing test limits stay unchanged.
 #
 # Gradients: neither route exposes a differentiable argument. A traced drive amplitude is refused
 # by the serial and the batch path alike (AdEx: the drive validation names ``weight_nS``; LIF: a
