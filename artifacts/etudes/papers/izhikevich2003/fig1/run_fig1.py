@@ -22,16 +22,13 @@ PRIMARY_I = 10.0
 SENSITIVITY_IS = (5.0, 7.5, 10.0, 14.0, 20.0)
 
 
-def _load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def _load_lane():
-    run_izh = _load_module("run_izh_for_fig1", LANE_DIR / "run_izh.py")
-    izh = _load_module("izh_analysis_for_fig1", LANE_DIR / "izh_analysis.py")
+    run_spec = importlib.util.spec_from_file_location("run_izh_for_fig1", LANE_DIR / "run_izh.py")
+    run_izh = importlib.util.module_from_spec(run_spec)
+    run_spec.loader.exec_module(run_izh)
+    izh_spec = importlib.util.spec_from_file_location("izh_analysis_for_fig1", LANE_DIR / "izh_analysis.py")
+    izh = importlib.util.module_from_spec(izh_spec)
+    izh_spec.loader.exec_module(izh)
     return run_izh, izh
 
 

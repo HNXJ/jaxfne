@@ -2136,18 +2136,21 @@
         "panels": [
           {
             "id": "1 RS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-RS pass (8 spikes, ISI ratio 2.534 >= 1.5; K1/K2 fail)"
           },
           {
             "id": "1 IB",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-IB pass (11 spikes, initial burst, 8 tail spikes; K1/K2 fail)"
           },
           {
             "id": "1 FS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs)"
           },
           {
             "id": "2 RS",

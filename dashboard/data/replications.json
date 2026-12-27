@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-27T23:00:41Z",
-    "dev_sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9",
-    "data_revision": "be04164c3b98cbdffda72740a889c960d3153a5f484b5b0ef5226ef789f4fdbe"
+    "utc": "2026-12-27T23:23:00Z",
+    "dev_sha": "779cc3de0463f15a83dbd0d68d8297f09dc7ecbd",
+    "data_revision": "5f5902f64bd4933678f28f40358627a04419506cdf117d5aa982e3c2569fdd17"
   },
   "papers": [
     {
@@ -4019,46 +4019,49 @@
         "pending_criteria": []
       },
       "replica": {
-        "score": 62,
+        "score": 69,
         "panels": 13,
         "excluded": 1,
         "counts": {
           "pass": 6,
-          "partial": 4,
-          "fail": 0,
-          "not run": 3
+          "partial": 6,
+          "fail": 1,
+          "not run": 0
         },
         "states": {
           "pass": 6,
           "conditional pass": 0,
           "recovery pass (minimal)": 0,
           "recovery pass (considerable)": 0,
-          "partial": 4,
+          "partial": 6,
           "recovery open": 0,
-          "fail": 0,
+          "fail": 1,
           "missing": 0,
-          "not run": 3
+          "not run": 0
         },
         "same_as": null,
         "scope": "Figs. 1-3 of the article (izhikevich.org spikes.pdf, read 2026-10-31); one panel per labelled trace. Post hoc passes (v8.2) count as partial.",
         "items": [
           {
             "id": "1 RS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)",
-            "state": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-RS pass (8 spikes, ISI ratio 2.534 >= 1.5; K1/K2 fail)",
+            "state": "partial"
           },
           {
             "id": "1 IB",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)",
-            "state": "not run"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-IB pass (11 spikes, initial burst, 8 tail spikes; K1/K2 fail)",
+            "state": "partial"
           },
           {
             "id": "1 FS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)",
-            "state": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs)",
+            "state": "fail"
           },
           {
             "id": "2 RS",
