@@ -1,0 +1,1 @@
+- `FractalGenome.instar_source` and `instar_slow` (experimental, off by default): below a chosen trace of the source, a step of the gated rule (`instar_rate`) is made smaller, so that a stored weight fades slowly when its receiver is driven while the source is silent.
