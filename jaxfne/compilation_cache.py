@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import stat
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -32,19 +33,38 @@ def _default_cache_dir() -> Path:
 def _private_cache_dir(cache_dir: "str | os.PathLike[str] | None") -> Path:
     """Create the folder with mode 0700, or accept an existing one only the user can write to."""
     path = (Path(cache_dir).expanduser() if cache_dir is not None else _default_cache_dir()).absolute()
-    created = not path.exists()
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    missing = []
+    for folder in (path, *path.parents):
+        if folder.exists():
+            break
+        missing.append(folder)
+    created = bool(missing)
+    for folder in reversed(missing):  # mkdir(parents=True) would give the parents the default mode
+        try:
+            folder.mkdir(mode=0o700)
+        except FileExistsError:
+            continue
+        if os.name == "posix":
+            os.chmod(folder, 0o700)  # the process umask can only remove bits from the mkdir mode
     info = os.stat(path)
     if not stat.S_ISDIR(info.st_mode):
         raise NotADirectoryError(f"compilation cache path is not a folder: {path}")
     if os.name == "posix":
-        if created:
-            os.chmod(path, 0o700)  # the process umask can only remove bits from the mkdir mode
-        elif info.st_uid != os.getuid() or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        if not created and (info.st_uid != os.getuid() or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)):
             raise PermissionError(
                 f"compilation cache folder {path} is writable by other users or owned by another user; "
                 "use a folder only you can write to (for example chmod 700)"
             )
+        for parent in path.parents:
+            mode = os.stat(parent).st_mode
+            if mode & (stat.S_IWGRP | stat.S_IWOTH) and not mode & stat.S_ISVTX:
+                warnings.warn(
+                    f"folder {parent} above the compilation cache is writable by other users; they can "
+                    f"replace {path} and so make your process run code",
+                    UserWarning,
+                    stacklevel=3,
+                )
+                break
     return path
 
 
@@ -68,7 +88,10 @@ def enable_compilation_cache(
     without checking where they came from. Anyone who can write to the folder can
     make your process run code. Use a folder only you can write to. A new folder
     is created with mode ``0700``; an existing folder that is owned by another
-    user or writable by group or others is refused (POSIX).
+    user or writable by group or others is refused (POSIX). Missing parent
+    folders are created with mode ``0700`` as well; an existing parent that group
+    or others can write to, without the sticky bit, gives a ``UserWarning``,
+    because its writers can replace the cache folder.
 
     Parameters
     ----------

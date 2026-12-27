@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import warnings
 
 import jax
 import pytest
@@ -160,3 +161,37 @@ def test_a_second_call_moves_an_already_active_cache(tmp_path):
     env = dict(os.environ, JAX_PLATFORMS="cpu")
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env)
     assert any(b.iterdir()), "the second folder got no entry"
+
+
+@posix_only
+def test_missing_parent_folders_are_private_too(tmp_path, restore_jax_cache_config):
+    old = os.umask(0)
+    try:
+        target = tmp_path / "p" / "q" / "cache"
+        enable_compilation_cache(target)
+    finally:
+        os.umask(old)
+    for folder in (tmp_path / "p", tmp_path / "p" / "q", target):
+        assert (os.stat(folder).st_mode & 0o777) == 0o700, folder
+
+
+@posix_only
+def test_existing_parent_writable_by_others_is_reported(tmp_path, restore_jax_cache_config):
+    open_parent = tmp_path / "open"
+    open_parent.mkdir()
+    os.chmod(open_parent, 0o777)
+    with pytest.warns(UserWarning, match="writable"):
+        enable_compilation_cache(open_parent / "cache")
+
+
+@posix_only
+def test_sticky_or_private_parents_are_not_reported(tmp_path, restore_jax_cache_config):
+    sticky = tmp_path / "sticky"
+    sticky.mkdir()
+    os.chmod(sticky, 0o1777)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        enable_compilation_cache(sticky / "cache")
+        enable_compilation_cache(tmp_path / "plain" / "cache")
+    # Folders above tmp_path belong to the machine; only the ones made here are checked.
+    assert not [w for w in caught if str(tmp_path) in str(w.message)]

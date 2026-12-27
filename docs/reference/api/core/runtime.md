@@ -416,8 +416,10 @@ JAX enforces with the `filelock` package. Returns `{cache_dir, max_size_bytes,
 min_compile_time_secs, status}`. It is an ADVANCED-tier root attribute.
 
 Cached entries are compiled executables that JAX loads and runs as they are, so anyone who can
-write to the folder can make your process run code. A new folder is created with mode `0700`; an
-existing folder owned by another user or writable by group or others raises `PermissionError`.
+write to the folder can make your process run code. A new folder, and any missing parent folder,
+is created with mode `0700`; an existing folder owned by another user or writable by group or
+others raises `PermissionError`. An existing parent folder that group or others can write to
+(without the sticky bit) gives a `UserWarning`, because its writers can replace the cache folder.
 
 ### `safe_jit(fn, strict=False, **jit_kwargs)` / `safe_vmap(fn, in_axes=0, strict=False, **vmap_kwargs)`
 
