@@ -59,6 +59,21 @@ def test_concrete_input_matches_the_jax_path_float64(threshold):
           _reference_jax(W, threshold, "float64"))
 
 
+@pytest.mark.parametrize("threshold", [0.0, 1e-45, -1e-42, -1.0, 1e-12])
+def test_subnormal_entries_are_flushed_like_the_jax_path_float32(threshold):
+    W = np.array([[0.0, 1e-40, 0.5], [-1e-42, 1.0, -1e-40], [-2.0, 3e-39, 0.0]])
+    _same(make_edge_list_from_dense(W, threshold=threshold), _reference_jax(W, threshold))
+    _same(make_edge_list_from_dense(W, threshold=1e-41), _reference_jax(W, 1e-41))
+
+
+@pytest.mark.x64
+@pytest.mark.parametrize("threshold", [0.0, -1e-312, -1.0, 1e-12])
+def test_subnormal_entries_are_flushed_like_the_jax_path_float64(threshold):
+    W = np.array([[0.0, 1e-310, 0.5], [-1e-312, 1.0, -1e-310], [-2.0, 3e-309, 0.0]])
+    _same(make_edge_list_from_dense(W, threshold=threshold, dtype="float64"),
+          _reference_jax(W, threshold, "float64"))
+
+
 def test_empty_and_dense_extremes():
     _same(make_edge_list_from_dense(np.zeros((5, 5))), _reference_jax(np.zeros((5, 5))))
     _same(make_edge_list_from_dense(np.ones((3, 3))), _reference_jax(np.ones((3, 3))))
