@@ -238,7 +238,7 @@ exclude = [
   "/.ipynb_checkpoints",
   "/AGENTS.md",
   "/node_modules",
-  "/receipts",
+  "receipts",  # run logs, at any depth
   "/internal_docs",
   "/outputs",
   "/test_execution_output",
@@ -250,8 +250,6 @@ exclude = [
   "artifacts/legacy/**",
   "artifacts/legacy",
   "artifacts/tutorials",
-  "artifacts/programme/receipts",
-  "artifacts/etudes/jdna/fractal/receipts",
 ]
 
 [tool.hatch.build.targets.sdist.force-include]
