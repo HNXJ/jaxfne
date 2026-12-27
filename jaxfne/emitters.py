@@ -29,6 +29,7 @@ from ._hdp_adaptive import (
     resolve_h_state_locality,
     theta_bounds,
 )
+from ._noise_blocks import NoiseChain, as_noise_input, scan_with_noise
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
 from .validation import _holds_tracer
@@ -1470,7 +1471,7 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         # 0.5.3 item 3 (P-010): chain-consistent draws supplied by the
         # caller (Model plain path); per-step continuation draws equal
         # these by construction, so chunked == continuous.
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(params.v0.shape[0])):
             raise ValueError(
                 "noise_schedule must have shape "
@@ -1565,7 +1566,7 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         return (v_reset, u_reset, spikes, syn_next, spike_hist_next), ys
 
     xs = (step_indices, sched, bulk_noise) if has_schedule else (step_indices, bulk_noise)
-    final, ys = jax.lax.scan(step_delayed, init, xs=xs)
+    final, ys = scan_with_noise(step_delayed, init, xs)
     spikes, presyn_trace = ys[0], ys[1]
     _idx = 2
     voltages = ys[_idx] if record_v else None
@@ -1713,7 +1714,7 @@ def simulate_edge_recurrent_izhikevich(
         # 0.5.3 item 3 (P-010): chain-consistent draws supplied by the
         # caller (Model plain path); per-step continuation draws equal
         # these by construction, so chunked == continuous.
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(params.v0.shape[0])):
             raise ValueError(
                 "noise_schedule must have shape "
@@ -1782,7 +1783,7 @@ def simulate_edge_recurrent_izhikevich(
             ys = ys + (edge_current, current_native, u_reset)
         return (v_reset, u_reset, spikes, syn_next), ys
 
-    final, ys = jax.lax.scan(step, init, xs=(sched, bulk_noise), length=int(n_steps))
+    final, ys = scan_with_noise(step, init, (sched, bulk_noise), length=int(n_steps))
     spikes = ys[0]
     _idx = 1
     voltages = ys[_idx] if record_v else None
@@ -3194,7 +3195,7 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
         # 0.5.3 item 3 (P-010 follow-up): chain-consistent draws supplied by
         # the Model path so the k_gain=0 null matches the baseline exactly.
         # None keeps the legacy bulk draw, bit-identical.
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(params.v0.shape[0])):
             raise ValueError(
                 "noise_schedule must have shape "
@@ -3291,17 +3292,17 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             return (v_reset, u_reset, spikes, syn_next, r_next, w_next, x_next), outputs
 
         if record_weight_trace:
-            final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = jax.lax.scan(
-                step_plastic, init_p, xs=(sched_p, bulk_noise)
+            final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = scan_with_noise(
+                step_plastic, init_p, (sched_p, bulk_noise)
             )
         else:
-            final, (voltages, spikes, sources, g_bias, r_trace) = jax.lax.scan(
-                step_plastic, init_p, xs=(sched_p, bulk_noise)
+            final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
+                step_plastic, init_p, (sched_p, bulk_noise)
             )
             w_trace = None
     else:
         if drive_schedule is None:
-            sched = jnp.zeros_like(bulk_noise)
+            sched = jnp.zeros((int(n_steps), n_neurons), dtype=jdtype)
         else:
             sched = drive_schedule.astype(jdtype)
 
@@ -3358,8 +3359,8 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
                 r_next,
             )
 
-        final, (voltages, spikes, sources, g_bias, r_trace) = jax.lax.scan(
-            step, init, xs=(sched, bulk_noise)
+        final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
+            step, init, (sched, bulk_noise)
         )
 
     final_state = {
@@ -3509,7 +3510,7 @@ def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: t
     never materialized. Falls back to flat scan + slice otherwise.
     """
     if stride <= 1 or n_steps % stride != 0:
-        final, scan_outputs = jax.lax.scan(step_fn, init, xs=xs)
+        final, scan_outputs = scan_with_noise(step_fn, init, xs)
         if stride > 1:
             hw_set = set(hw_indices)
             scan_outputs = tuple(
@@ -3520,6 +3521,8 @@ def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: t
 
     n_chunks = n_steps // stride
     hw_set = set(hw_indices)
+    # A strided H/W run keeps its two-level scan over a dense noise array.
+    xs = tuple(x.dense() if isinstance(x, NoiseChain) else x for x in xs)
     xs_chunks = jax.tree_util.tree_map(
         lambda a: a.reshape((n_chunks, stride) + a.shape[1:]), xs
     )
@@ -4089,7 +4092,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
             noise_key, shape=(int(n_steps), params.v0.shape[0]), dtype=jdtype
         )
     else:
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         expected_noise_shape = (int(n_steps), int(n_neurons))
         if bulk_noise.shape != expected_noise_shape:
             raise ValueError(

@@ -35,6 +35,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from .core import Configuration, Model, Signals
+from ._noise_blocks import NoiseChain, scan_with_noise
 from .io import json_safe
 from .neuronal_tensor import (
     NeuronalTensor,
@@ -791,17 +792,16 @@ def _ensemble_segment_schedule(
     ``continuation_noise_schedule(PRNGKey(ensemble_member_seed(base_seed,
     m, n)))``, the exact rows the continuous ensemble path draws, so
     chunked continuation reproduces continuous runs on ensembles.
-    Generation cost is O(start+length) random draws per segment.
+    A segment of at least two noise blocks returns a ``NoiseChain`` that draws its rows block by
+    block inside the scan (only the ``start + length`` step keys are generated up front);
+    shorter segments return the dense ``(length, n_neurons)`` array.
     """
-    from ._construct_connectivity import ensemble_member_seed
+    from ._noise_blocks import chain_noise, noise_block_plan
 
-    n = len(member_counts)
-    parts = []
-    for m, c in enumerate(member_counts):
-        member_key = jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n))
-        full = continuation_noise_schedule(member_key, int(start) + int(length), int(c), dtype)
-        parts.append(full[int(start) : int(start) + int(length)])
-    return jnp.concatenate(parts, axis=1)
+    window = chain_noise(
+        None, int(start) + int(length), sum(int(c) for c in member_counts), dtype, base_seed, member_counts
+    ).window(int(start), int(length))
+    return window if noise_block_plan(int(length)) is not None else window.dense()
 
 
 def scan_network(
@@ -838,14 +838,14 @@ def scan_network(
     if noise_rows is None:
         xs = (drive_schedule, keys, t_indices)
     else:
-        rows = jnp.asarray(noise_rows)
-        if rows.shape != (n_steps, int(drive_schedule.shape[1])):
+        rows = noise_rows if isinstance(noise_rows, NoiseChain) else jnp.asarray(noise_rows)
+        if tuple(rows.shape) != (n_steps, int(drive_schedule.shape[1])):
             raise ValueError(
                 "noise_rows must have shape "
                 f"({n_steps}, {int(drive_schedule.shape[1])}), got {rows.shape}"
             )
         xs = (drive_schedule, keys, t_indices, rows)
-    final_state, outputs = jax.lax.scan(step_fn, state0, xs)
+    final_state, outputs = scan_with_noise(step_fn, state0, xs)
     if isinstance(init, ContinuationState):
         return final_state, outputs
     return final_state.dynamic, outputs

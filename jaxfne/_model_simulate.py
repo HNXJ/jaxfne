@@ -41,6 +41,7 @@ from .emitters_lif import LIFNetworkParams
 from .emitters_rate import RateNetworkParams
 from .fields import project_laminar_sources
 from .io import config_hash, json_safe
+from ._noise_blocks import scan_with_noise
 from ._runtime_config import RuntimeConfig, _device_scope, _require_backend_available
 from ._signals import (
     Signals,
@@ -339,25 +340,15 @@ def _chain_noise_schedule(key, n_steps, n_neurons, jnp_dtype, base_seed=None, me
     schedule of ``PRNGKey(ensemble_member_seed(base_seed, m, n))``, so
     member ``m``'s slice of an ensemble run equals a solo run of that
     member with the derived seed, exactly. Size mismatch fails closed.
+
+    Runs of at least two noise blocks return a ``NoiseChain`` (per-step keys only; the kernels draw
+    each block of rows inside their time scan, bit-identical to the dense rows); shorter runs
+    return the dense ``(n_steps, n_neurons)`` array.
     """
-    from ._pipeline import continuation_noise_schedule
+    from ._noise_blocks import chain_noise, noise_block_plan
 
-    if not member_counts:
-        return continuation_noise_schedule(key, n_steps, n_neurons, jnp_dtype)
-    from ._construct_connectivity import ensemble_member_seed
-
-    counts = [int(c) for c in member_counts]
-    if sum(counts) != int(n_neurons):
-        raise ValueError(
-            "ensemble model_sizes sum to "
-            f"{sum(counts)} but the emitter carries {int(n_neurons)} neurons"
-        )
-    n = len(counts)
-    parts = []
-    for m, c in enumerate(counts):
-        member_key = jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n))
-        parts.append(continuation_noise_schedule(member_key, n_steps, int(c), jnp_dtype))
-    return jnp.concatenate(parts, axis=1)
+    chain = chain_noise(key, n_steps, n_neurons, jnp_dtype, base_seed, member_counts)
+    return chain if noise_block_plan(n_steps) is not None else chain.dense()
 
 
 def _ensemble_member_counts(model) -> "list[int] | None":
@@ -1733,7 +1724,7 @@ def _simulate_continuation_arrays(
             _fxs = (schedule, _fkeys, _f_tidx, _forced_rows)
         else:
             _fxs = (schedule, _fkeys, _f_tidx, _forced_rows, _cont_noise_rows)
-        _fin, _fouts = jax.lax.scan(jax.jit(_forced_cont_step_fn), state, _fxs)
+        _fin, _fouts = scan_with_noise(jax.jit(_forced_cont_step_fn), state, _fxs)
         if isinstance(_f_start, int):
             _f_next_index = _f_start + int(sim.n_steps)
         else:
@@ -4412,7 +4403,6 @@ def simulate_batch(
             # HDP engages the sparse-edge HDP kernel; per-step H_trace/w_trace
             # diagnostics are dropped here (batch is a seed-replicate statistics
             # utility -- use simulate() for full diagnostics passthrough).
-            from ._pipeline import continuation_noise_schedule
             from .hdp_rule import is_registered_hdp_rule
 
             kernel_kwargs = _hdp_kernel_kwargs(_hdp)
@@ -4444,7 +4434,7 @@ def simulate_batch(
                 sim.dt_ms,
                 k,
                 dtype=runtime_cfg.compute_dtype,
-                noise_schedule=continuation_noise_schedule(
+                noise_schedule=_chain_noise_schedule(
                     k, sim.n_steps, emitter.n_neurons, runtime_cfg.jnp_compute_dtype
                 ),
                 **kernel_kwargs,
