@@ -298,9 +298,9 @@ def reference_run(g, sim, n_steps, plastic, byte=False):
         def deliver(e):
             return np.where(is_pl[e], W[e] * bsc[e], np.rint(W[e]))
 
-        def update(e, a, trace, t, direction, rate=0.0):
+        def update(e, a, trace, t, direction, rate=0.0, part=1.0):
             delta = (np.float32(a * 255.0) * trace.astype(np.float32)).astype(np.float32)
-            delta = delta - np.float32(rate) * W[e].astype(np.float32)
+            delta = (delta - np.float32(rate) * W[e].astype(np.float32)) * np.float32(part)
             salt = fj._mix(np, np.uint32((t * 2 + direction) & 0xFFFFFFFF) + wkey[e])
             u = (fj._mix(np, ed["synapse"][e].astype(np.uint32) ^ salt) >> 8).astype(np.float32)
             u = u * np.float32(2.0**-24)
@@ -309,8 +309,8 @@ def reference_run(g, sim, n_steps, plastic, byte=False):
         def deliver(e):
             return np.rint(W[e])
 
-        def update(e, a, trace, t, direction, rate=0.0):
-            W[e] = np.clip(W[e] + (a * wmax[e]) * trace - rate * W[e], 0.0, wmax[e])
+        def update(e, a, trace, t, direction, rate=0.0, part=1.0):
+            W[e] = np.clip(W[e] + part * ((a * wmax[e]) * trace - rate * W[e]), 0.0, wmax[e])
     N, L = net.n_cells, net.ring_len
     params = sim.adex_params()
     stepf = jax.jit(lambda V, w, ref, cur: adex_step((V, w, ref), cur, params, g.dt_ms, "default"))
@@ -336,7 +336,8 @@ def reference_run(g, sim, n_steps, plastic, byte=False):
         xd = x * dtr
         if plastic and g.instar_rate > 0:  # only at postsynaptic spikes that follow an own spike closely
             e = np.nonzero(spk[post] & is_pl & (xd[post] >= g.instar_gate))[0]
-            update(e, g.a_plus, np.minimum(xd[pre[e]], 1.0), t, 1, g.instar_rate)
+            part = np.where(xd[pre[e]] >= g.instar_source, 1.0, g.instar_slow)
+            update(e, g.a_plus, np.minimum(xd[pre[e]], 1.0), t, 1, g.instar_rate, part)
         elif plastic:
             e = np.nonzero(spk[pre] & is_pl)[0]  # depression
             update(e, -g.a_minus, xd[post[e]], t, 0)
@@ -476,13 +477,14 @@ def _plastic_weights(sim, st, ed):
 
 @pytest.mark.x64
 @pytest.mark.parametrize("mode", ["float", "byte"])
-def test_gated_rule_matches_the_numpy_reference(mode):
-    """Spikes and weights equal the edge-list reference; other gates and the additive rule do not (controls).
+@pytest.mark.parametrize("partner", [{}, dict(instar_source=1.5, instar_slow=0.1)], ids=["plain", "slow_below_a_source_trace"])
+def test_gated_rule_matches_the_numpy_reference(mode, partner):
+    """Spikes and weights equal the edge-list reference; other gates, source traces and the additive rule do not (controls).
 
     With a trace time of 100 ms about a third of the E spikes pass a gate of 1, and most source traces exceed the cap of 1.
     """
     base = sim_genome(seed=13, tau_trace_ms=100.0)
-    g = dataclasses.replace(base, instar_rate=0.1, instar_gate=1.0)
+    g = dataclasses.replace(base, instar_rate=0.1, instar_gate=1.0, **partner)
 
     def go(g):
         s = fj.FractalSim(
@@ -501,7 +503,8 @@ def test_gated_rule_matches_the_numpy_reference(mode):
     assert same(st)
     start, _ = _plastic_weights(sim, sim.init(), ed)
     assert (np.abs(_plastic_weights(sim, st, ed)[0] - start) > 0).mean() > 0.05, "weights barely moved"
-    for other in (base, dataclasses.replace(g, instar_gate=0.0), dataclasses.replace(g, instar_gate=1.4)):
+    changed = [dict(instar_gate=0.0), dict(instar_gate=1.4), dict(instar_source=2.5, instar_slow=0.1), dict(instar_source=1.5, instar_slow=0.5)]
+    for other in (base, *(dataclasses.replace(g, **c) for c in changed)):
         assert not same(go(other)[1])
 
 
@@ -563,6 +566,38 @@ def test_gated_rule_opens_at_the_gate_and_stops_at_w_max(mode):
     assert (w == top).all()
 
 
+@pytest.mark.parametrize("mode", ["float", "byte"])
+def test_a_source_below_its_trace_moves_the_weight_by_the_slow_part_only(mode):
+    """One receiver: a source trace equal to ``instar_source`` counts as reached; below it a step, up or down, is ``instar_slow`` times as large."""
+    import jax
+    import jax.numpy as jnp
+
+    def moved(start, a_plus=0.1, **new):
+        """Mean single step from ``start`` as a fraction of w_max; many steps, so that the rounding of a byte averages out."""
+        g = dataclasses.replace(sim_genome(b=2, d=0), a_plus=a_plus, instar_rate=0.1, **new)
+        sim = fj.FractalSim(g, fj.SimConfig(plasticity=mode, block=64))
+        r = next(r for r in sim.net.rules if r.plastic)
+        top = 255 if mode == "byte" else r.w_max_units
+        syn = np.asarray(fj.incoming(r, np.asarray([r.offB], np.uint32), np)[0]).reshape(-1)
+        xd = jnp.full((sim.N,), 0.5, jnp.float32).at[r.offB].set(0.5)
+        ids, begin = jnp.full((64,), r.offB, jnp.uint32), int(start * top)
+        W = {r.rid: jnp.full((r.total,), begin, jnp.uint8 if mode == "byte" else sim.init()["W"][r.rid].dtype)}
+        _, after = jax.lax.scan(
+            lambda c, t: (c, sim._pass2([r], ids, jnp.int32(1), jnp.int32(1), W, xd, t, mode)[r.rid][syn]), 0, jnp.arange(8000, dtype=jnp.int32)
+        )
+        return (np.asarray(after, np.float64).mean() - begin) / top
+
+    for start in (0.2, 0.8):
+        full = 0.1 * (0.5 - start)  # towards half of w_max
+        assert moved(start) == pytest.approx(full, rel=0.03)
+        assert moved(start, instar_source=0.5, instar_slow=0.1) == pytest.approx(full, rel=0.03)
+        assert moved(start, instar_source=0.51, instar_slow=0.1) == pytest.approx(0.1 * full, rel=0.06)
+        assert moved(start, instar_source=0.51, instar_slow=0.01) == pytest.approx(0.01 * full, rel=0.15)  # below a tenth of a byte
+        assert moved(start, instar_source=0.51, instar_slow=0.0) == 0.0
+    # The full step of 0.41 would pass w_max from 0.9: it is made smaller first and clipped after that.
+    assert moved(0.9, a_plus=1.0, instar_source=0.51, instar_slow=0.1) == pytest.approx(0.041, rel=0.06)
+
+
 def test_gated_rule_changes_nothing_while_no_cell_passes_the_gate():
     def run(gate):
         g = dataclasses.replace(sim_genome(seed=13, tau_trace_ms=100.0), instar_rate=0.1, instar_gate=gate)
@@ -591,11 +626,18 @@ def test_genome_text_names_the_gated_rule_only_when_it_is_used():
         assert set(h.to_dict()) - set(g.to_dict()) == named
         assert FractalGenome.from_json(h.to_json()) == h
     assert FractalGenome.from_json(g.to_json()) == g
+    slow = dict(instar_source=1.0, instar_slow=0.01)
+    for new, named in ((dict(instar_rate=0.1, **slow), both | set(slow)), (slow, set(slow)), (dict(instar_source=1.0), set(slow)), (dict(instar_slow=0.5), set(slow))):
+        h = dataclasses.replace(g, **new)
+        assert set(h.to_dict()) - set(g.to_dict()) == named
+        assert FractalGenome.from_json(h.to_json()) == h
 
 
 @pytest.mark.parametrize(
     "bad",
-    [dict(instar_rate=x) for x in (-0.1, 1.1, float("nan"))] + [dict(instar_rate=0.1, instar_gate=x) for x in (-1.0, float("nan"), float("inf"))],
+    [dict(instar_source=x) for x in (-1.0, float("nan"), float("inf"))]
+    + [dict(instar_slow=x) for x in (-0.1, 1.1, float("nan"))]
+    + [dict(instar_rate=x) for x in (-0.1, 1.1, float("nan"))] + [dict(instar_rate=0.1, instar_gate=x) for x in (-1.0, float("nan"), float("inf"))],
 )
 def test_gated_rule_refuses_values_outside_its_range(bad):
     with pytest.raises(ValueError, match="instar"):
