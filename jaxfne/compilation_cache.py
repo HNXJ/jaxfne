@@ -56,16 +56,20 @@ def _private_cache_dir(cache_dir: "str | os.PathLike[str] | None") -> Path:
                 f"compilation cache folder {path} is writable by other users or owned by another user; "
                 "use a folder only you can write to (for example chmod 700)"
             )
-        for parent in path.parents:
-            mode = os.stat(parent).st_mode
-            if mode & (stat.S_IWGRP | stat.S_IWOTH) and not mode & stat.S_ISVTX:
-                warnings.warn(
-                    f"folder {parent} above the compilation cache is writable by other users; they can "
-                    f"replace {path} and so make your process run code",
-                    UserWarning,
-                    stacklevel=3,
-                )
-                break
+        reported = set()
+        for chain in dict.fromkeys((path, path.resolve())):  # the path as given, and where its links lead
+            for parent in chain.parents:
+                mode = os.stat(parent).st_mode
+                if mode & (stat.S_IWGRP | stat.S_IWOTH) and not mode & stat.S_ISVTX:
+                    if parent not in reported:
+                        reported.add(parent)
+                        warnings.warn(
+                            f"folder {parent} above the compilation cache is writable by other users; they "
+                            f"can replace {path} and so make your process run code",
+                            UserWarning,
+                            stacklevel=3,
+                        )
+                    break
     return path
 
 
@@ -92,7 +96,8 @@ def enable_compilation_cache(
     user or writable by group or others is refused (POSIX). Missing parent
     folders are created with mode ``0700`` as well; an existing parent that group
     or others can write to, without the sticky bit, gives a ``UserWarning``,
-    because its writers can replace the cache folder.
+    because its writers can replace the cache folder; the parents of the path with its
+    links resolved are checked as well.
 
     Parameters
     ----------

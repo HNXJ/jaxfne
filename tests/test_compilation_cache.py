@@ -205,6 +205,20 @@ def test_existing_parent_writable_by_others_is_reported(tmp_path, restore_jax_ca
 
 
 @posix_only
+def test_a_link_into_a_folder_below_a_writable_parent_reports_that_parent(tmp_path, restore_jax_cache_config):
+    open_parent = tmp_path / "open"
+    open_parent.mkdir()
+    private = open_parent / "private"
+    private.mkdir(mode=0o700)
+    os.chmod(open_parent, 0o777)
+    link = tmp_path / "link"
+    os.symlink(private, link)  # the link's own parents are private; the folder's real parent is not
+    with pytest.warns(UserWarning, match="writable") as caught:
+        enable_compilation_cache(link)
+    assert any(str(open_parent) in str(w.message) for w in caught)
+
+
+@posix_only
 def test_sticky_or_private_parents_are_not_reported(tmp_path, restore_jax_cache_config):
     sticky = tmp_path / "sticky"
     sticky.mkdir()
