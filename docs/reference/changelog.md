@@ -11,6 +11,7 @@ the rules those releases were held to and are historical context for readers.
 
 ### Added
 
+- `enable_compilation_cache` (ADVANCED-tier root attribute): opt-in JAX persistent compilation cache with a folder, a minimum compile time of 0 and a size limit. Off until called; the folder is created private to the user.
 - `disc_averaged_potential_v` and `disc_averaged_potential_matrix` in `jaxfne.fields`: the extracellular potential of a source disc averaged over a coaxial receiving disc, reciprocal for unequal radii.
 - `density_conservation_scale` in `jaxfne.fields`: the current scale per cell when `n_sim` cells stand for `n_bio`, for a declared conserved quantity (total current, coherent or incoherent power, power at a finite coherence, or current per cell).
 - `finite_coherence_ephaptic_calibration` in `jaxfne.fields`: scales `planar_ephaptic_coupling_matrix` for the coherence of the sources, or to a target RMS field.

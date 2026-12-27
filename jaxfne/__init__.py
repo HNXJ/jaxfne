@@ -449,6 +449,8 @@ from ._long_diagnostics import (
 from .inputs import XSource
 # Spike-train reader clamp (ADVANCED tier: root attr, not __all__).
 from ._signals import SpikeTrainInput
+# Opt-in persistent compilation cache (ADVANCED tier: root attr, not __all__).
+from .compilation_cache import enable_compilation_cache
 
 from .public_surface import PUBLIC_EXPORTS
 
