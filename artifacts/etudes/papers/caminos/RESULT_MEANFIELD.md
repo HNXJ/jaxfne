@@ -178,7 +178,7 @@ minimum (bottom). Readings by pixel position, reading errors (r_E 0.02 Hz, frequ
   than that error, so the readings do not settle partial against pass. The tolerance was fixed before scoring and is kept. The cause is unknown.
 - The top panels' amplitude axis has no stated definition and is not compared.
 
-### Proposed to HN (`dashboard/sources.json` unchanged)
+### HN ruling (2026-12-25, `artifacts/etudes/meta/VERDICT_SCALE.md`)
 
 | Panel | Proposed | Note |
 |---|---|---|
@@ -189,4 +189,4 @@ minimum (bottom). Readings by pixel position, reading errors (r_E 0.02 Hz, frequ
 | 5B bottom left, right | fail, printed T_v | pass with the code form (post hoc) |
 | 5B top | fail, printed T_v | code form: mean field passes, raster not run, at most partial |
 
-For HN: whether a code-form pass counts for a panel's status, or is recorded only as a declared variant.
+Ruling (HN, 2026-12-25): the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Conditions to name: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run. Panel 1D gets a similar note.
