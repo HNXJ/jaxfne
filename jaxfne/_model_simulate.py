@@ -826,20 +826,23 @@ def _simulate_arrays(
     if not hasattr(self, "_silence_masks"):
         object.__setattr__(self, "_silence_masks", {})
 
-    if ablation_mode == "E_silence":
-        if "E_silence" not in self._silence_masks:
-            mask_list = [0.0 if lbl.startswith("E") else 1.0 for lbl in emitter.labels]
-            self._silence_masks["E_silence"] = jnp.array(mask_list, dtype=jdtype)
-        silence_mask = self._silence_masks["E_silence"]
-    elif ablation_mode == "I_silence":
-        if "I_silence" not in self._silence_masks:
-            mask_list = [1.0 if lbl.startswith("E") else 0.0 for lbl in emitter.labels]
-            self._silence_masks["I_silence"] = jnp.array(mask_list, dtype=jdtype)
-        silence_mask = self._silence_masks["I_silence"]
-    else:
-        if "default" not in self._silence_masks:
-            self._silence_masks["default"] = jnp.ones((n_neurons,), dtype=jdtype)
-        silence_mask = self._silence_masks["default"]
+    # The Model keeps the masks for later calls. They are built from constants, which are tracers
+    # under an outer jit unless evaluated eagerly; a kept tracer fails every later plain call.
+    with jax.ensure_compile_time_eval():
+        if ablation_mode == "E_silence":
+            if "E_silence" not in self._silence_masks:
+                mask_list = [0.0 if lbl.startswith("E") else 1.0 for lbl in emitter.labels]
+                self._silence_masks["E_silence"] = jnp.array(mask_list, dtype=jdtype)
+            silence_mask = self._silence_masks["E_silence"]
+        elif ablation_mode == "I_silence":
+            if "I_silence" not in self._silence_masks:
+                mask_list = [1.0 if lbl.startswith("E") else 0.0 for lbl in emitter.labels]
+                self._silence_masks["I_silence"] = jnp.array(mask_list, dtype=jdtype)
+            silence_mask = self._silence_masks["I_silence"]
+        else:
+            if "default" not in self._silence_masks:
+                self._silence_masks["default"] = jnp.ones((n_neurons,), dtype=jdtype)
+            silence_mask = self._silence_masks["default"]
 
     if ablation_mode == "disconnected_null":
         if runtime_cfg.recurrent_backend == "edge_list":

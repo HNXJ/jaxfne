@@ -68,7 +68,8 @@ requested and actual dtype policy.
     plastic routes (homeostasis, HDP), the `receptor_exponential` kernel, the dense backend,
     continuation (`return_state`, `continuation`), `simulate_batch` and per-edge traces are refused.
     The edge arrays and emitter parameters must be concrete (the tables are built on the host), so
-    `Model.simulate` cannot be traced under `jit`, `vmap` or `grad` with this option; run metadata
+    `Model.simulate` refuses edges or emitter parameters that are `jit`, `vmap` or `grad` arguments
+    with this option (a `jit` that closes over a concrete model works); run metadata
     `edge_delivery` records `tiers`, `max_out_degree`, `n_sources` and `n_time_constants`. The
     model keeps its delivery tables and compiled function for repeated calls.
 - `synaptic_kernel` (str): `"exponential"` | `"receptor_exponential"`

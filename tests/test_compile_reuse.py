@@ -24,6 +24,7 @@ from jaxfne._model_simulate import _clear_shared_compiled_cache
 from jaxfne._noise_blocks import chain_noise
 from jaxfne._pipeline import _advance_prng_key
 from jaxfne.emitters_adex import simulate_adex_chunks
+from jaxfne.validation import _holds_tracer
 
 DT = 0.5
 _COMPILES = {"n": 0}
@@ -448,3 +449,52 @@ def test_an_adex_stream_started_under_jit_does_not_change_the_next_stream():
     for a, b in zip(again, reference):
         np.testing.assert_array_equal(a["V_mV"], b["V_mV"])
         np.testing.assert_array_equal(a["spikes"], b["spikes"])
+
+
+def _plain_v(model, runtime, ablation=None):
+    return jt.simulate(
+        model, duration_ms=15.0, dt_ms=DT, seed=3, runtime=runtime, ablation=ablation,
+        record_fields=False,
+    ).V_m
+
+
+def _plain_e_silence_v(model, runtime):
+    return _plain_v(model, runtime, ablation="E_silence")
+
+
+def _plain_forced_v(model, runtime):
+    n = int(model.params["emitter"].n_neurons)
+    sim = jt.simulation(duration_ms=10.0, dt_ms=DT, seed=5, runtime=runtime)
+    return jt.simulate(model, sim, jt.SpikeTrainInput({0: [3.0]}, n_neurons=n)).V_m
+
+
+def _plain_routes():
+    reg = _runtime(jit=True, enable_hdp=True, hdp_params=dict(_REG))
+    return {
+        "plain": (_net, _runtime(jit=True), _plain_v),
+        "plain_e_silence": (_net, _runtime(jit=True), _plain_e_silence_v),
+        "dense": (_net, jt.RuntimeConfig(recurrent_backend="dense", jit=True), _plain_v),
+        "receptor_exponential": (_net, _runtime(jit=True, synaptic_kernel="receptor_exponential"), _plain_v),
+        "homeostasis": (_net, _runtime(jit=True, enable_homeostasis=True), _plain_v),
+        "hdp": (_net, _runtime(jit=True, enable_hdp=True, hdp_params=dict(_HDP)), _plain_v),
+        "registered_rule": (_net, reg, _plain_v),
+        "forced": (lambda: _net(n=10), reg, _plain_forced_v),
+        "event": (_net, _runtime(jit=True, edge_delivery="event"), _plain_v),
+    }
+
+
+@pytest.mark.parametrize("route", list(_plain_routes()))
+def test_a_plain_first_run_under_jit_keeps_no_tracer_on_the_model(route):
+    # The first plain run of a Model inside jit used to store its silence mask as a tracer, and
+    # every later plain call on that Model raised UnexpectedTracerError.
+    make, runtime, run = _plain_routes()[route]
+    _clear_shared_compiled_cache()
+    reference = np.asarray(run(make(), runtime))
+    model = make()
+    try:
+        jax.jit(lambda s: s * jnp.mean(run(model, runtime)))(2.0)
+    except jax.errors.ConcretizationTypeError:
+        pass  # an HDP run reads its diagnostics on the host after the run, which a trace refuses
+    assert model._silence_masks, "the jit run did not reach the silence mask, so the check is vacuous"
+    assert not _holds_tracer(*model._silence_masks.values())
+    np.testing.assert_array_equal(np.asarray(run(model, runtime)), reference)
