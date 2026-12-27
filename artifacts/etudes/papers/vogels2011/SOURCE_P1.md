@@ -87,3 +87,5 @@ Have (observed): current-based LIF emitter family (`jaxfne/emitters_lif.py`); sh
 - G3 (observed): I-to-E weights start near zero (`1e-10`) and grow under plasticity with cap `gmax = 100`; the port declares init, growth and cap handling at P2.
 - G4 (inferred): a 10,000-cell sparse network through the public API is a P2 scale question, not a claim.
 - G5 (observed): no licence statement observed on the authors' code; reuse terms unknown.
+
+Note 2026-12-24: the accepted manuscript was later read, so "unreachable" above no longer holds. What it states, and an open question on the weights, is in `notes/NOTE_2026-12-24_manuscript_read.md`.

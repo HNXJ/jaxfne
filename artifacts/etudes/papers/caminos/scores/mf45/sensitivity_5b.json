@@ -1,0 +1,214 @@
+{
+ "git_sha": "58072ba563f251f7ac5382f60673224671c1922c",
+ "criteria": "CRITERIA_MF45.md",
+ "owner_signed": false,
+ "variants": {
+  "tvcode": {
+   "top": {
+    "oscillating": true,
+    "amplitude_hz": 0.5494109065864835,
+    "freq_hz": 33.49916252093698,
+    "mean_hz": [
+     0.8603492752514594,
+     0.6848497754985519,
+     5.962602781458153
+    ],
+    "lag_ms": 3.0,
+    "period_ms": 29.851492537313433
+   },
+   "criteria": {
+    "T1": true,
+    "T2": true,
+    "T3": true
+   },
+   "first_stable_ns": {
+    "PVSOM": 3.0,
+    "SOMSOM": 0.3
+   }
+  },
+  "delay2ms": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.5024414428447994,
+     3.2842092357202475,
+     0.015313004408210196
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "dt005": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.5024414428452859,
+     3.2842092357186115,
+     0.01531300440820351
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "keep_a": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 5.18716272461528e-06,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.11665175066641274,
+     1.9282102153619611,
+     1.0465086634805674e-19
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "start111": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.5024414428455412,
+     3.2842092357202506,
+     0.015313004408235286
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "drive075": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.01703617124557069,
+     1.8269307294253176,
+     6.566908975318733e-118
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "drive15": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0010141605619479188,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     1.081947621626189,
+     0.44009707153043603,
+     6.563324849265458
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "elsom70": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.46652014480937193,
+     2.9192190872553425,
+     0.2957421934278135
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  },
+  "elsom80": {
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.5044811095445244,
+     3.3042270781299425,
+     0.00018138311642877533
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false
+   },
+   "first_stable_ns": {
+    "PVSOM": null,
+    "SOMSOM": null
+   }
+  }
+ }
+}

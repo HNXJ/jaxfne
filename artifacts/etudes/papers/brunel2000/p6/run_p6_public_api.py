@@ -27,8 +27,11 @@ import numpy as np
 
 assert "site-packages" not in J.__file__, ("P-025: jaxfne resolved outside the repo", J.__file__)
 
-from brunel2000_api import DT_MS, build_sim, build_spec, score  # noqa: E402
+from brunel2000_api import build_sim, build_spec, score  # noqa: E402
 from jaxfne import neuronal_tensor as nt  # noqa: E402
+
+#: dt of the preserved ``score_p6.json`` receipt, which a no-argument run writes.
+RECEIPT_DT_MS = 0.5
 
 
 def _git_sha() -> str:
@@ -45,13 +48,13 @@ def run_p6(
     seeds: tuple[int, ...] = (100,),
     n: int = 12500,
     t_s: float = 2.5,
-    dt_ms: float = DT_MS,
+    dt_ms: float = RECEIPT_DT_MS,
     out_suffix: str = "",
 ) -> dict:
     """Execute points A-D via jaxfne.construct + jaxfne.simulate and score against PREREG_P3_v4.
 
     ``out_suffix`` names a separate receipt pair (``score_p6<suffix>.json``, ``manifest<suffix>.json``)
-    so a run at another ``dt_ms`` never overwrites the preserved default-``dt`` receipt.
+    so a run at another ``dt_ms`` never overwrites the preserved 0.5 ms receipt.
     """
     t0 = time.perf_counter()
     points = ("A", "B", "C", "D")
@@ -144,7 +147,7 @@ if __name__ == "__main__":
     import argparse
 
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dt-ms", type=float, default=DT_MS)
+    ap.add_argument("--dt-ms", type=float, default=RECEIPT_DT_MS)
     ap.add_argument("--suffix", default="")
     ap.add_argument("--seeds", type=int, nargs="+", default=[100])
     args = ap.parse_args()

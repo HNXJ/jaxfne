@@ -366,15 +366,15 @@ def build_mejias_original_rate_spec(
     """Build the exact ``OpenSourceBrain/MejiasEtAl2016`` (Fig. 2/3/5) rate network.
 
     Provenance: ``Matlab/fig{2,3,5}/parameters.m``, ``trial.m``, ``trialstat.m``.
-    ``AreaConnection`` bridge scaling scales ``PlasticParams.w_mech`` by ``1/(2*sqrt(2))``
-    for ``n_neurons=2`` per layer, so each target weight ``w`` is passed as
-    ``w_mech = 2 * sqrt(2) * w`` so the realized ``rate_edge_arrays(model)["weight"]``
-    matches Mejias's exact ``J`` and ``W``.
+    ``AreaConnection`` divides ``PlasticParams.w_mech`` by the square root of the
+    model's total neuron count (8 for two areas, 4 for one), so each target weight
+    ``w`` is passed as ``sqrt(total) * w`` and the realized
+    ``rate_edge_arrays(model)["weight"]`` matches Mejias's exact ``J`` and ``W``.
     """
     del seed  # wiring uses RuntimeConfiguration seed at construct time
     import math
-    w_scale = 2.0 * math.sqrt(2.0)
     area_names = ("V1", "V4") if two_area else ("V1",)
+    w_scale = math.sqrt(2 * len(_LAYERS) * len(area_names))
     local_j = {
         ("E", "E"): 1.5,
         ("E", "PV"): 3.5,

@@ -51,6 +51,22 @@ def test_lee2025_p6_score_and_manifest_schema():
     assert score["verdict"] == "in progress"
 
 
+def test_lee2025_p6_result_page_quotes_the_receipt():
+    """The Stage-1 numbers on RESULT_P6.md are the ones in score_p6.json."""
+    score = json.loads((HERE / "score_p6.json").read_text(encoding="utf-8"))["stage1_hebbian_pc"]
+    page = (HERE / "RESULT_P6.md").read_text(encoding="utf-8")
+    want = [
+        "unseen_mse_hebbian = %.5f" % score["unseen_mse_hebbian"],
+        "unseen_mse_shuffled = %.5f" % score["unseen_mse_shuffled"],
+        "unseen_mse_null_lr0 = %.5f" % score["unseen_mse_null_lr0"],
+    ]
+    for name in ("PV_off", "SST_off", "VIP_off"):
+        row = score["ablations_unseen"][name]
+        want.append("%s: %.5f (%+.5f)" % (name, row["recon_mse"], row["delta_mse_vs_control"]))
+    missing = [w for w in want if w not in page]
+    assert not missing, "RESULT_P6.md does not match score_p6.json: %s" % missing
+
+
 def test_lee2025_p6_live_relu_public_api_smoke():
     w0 = enumerate_connectivity_matrices()[0]
     model = J.construct(

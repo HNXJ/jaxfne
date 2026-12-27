@@ -93,7 +93,8 @@ Desktop at 1440 px; one column at 390 px with no horizontal scroll. Hash-routed 
    the Docs site and to `artifacts/etudes/meta/REPLICATIONS.md`, a sample banner when `sample` is
    true, and the tabs.
 2. **Overview** (`#overview`, default). KPI cards: models per class and the preregistered
-   criteria pass / fail / pending (scored classes only). Then the model cards grouped by
+   criteria pass / fail / pending (scored classes only). Two matrices show one marked square per
+   criterion, paper replications first and core-method checks apart. Then the model cards grouped by
    class, each with its class chip, its verdict chip where one exists, and its question.
 3. **Models** (`#models`; one model at `#model/<id>`; v1 links `#<id>` still open it): title,
    citation, class chip beside the preregistered verdict, stage track, code SHA, summary; the
@@ -101,6 +102,8 @@ Desktop at 1440 px; one column at 390 px with no horizontal scroll. Hash-routed 
    then the criteria table (paper value beside ours), figures (Plotly with the static PNG and a
    data table under each), sensitivity, preregistrations and open items.
 4. **Figures** (`#figures`): static PNGs and manifest summaries from `scripts/build_dashboard_figures.py`.
+   Each slug is a collapsed group with a cover still and its figure and omitted counts; its cards
+   are built on first open.
 5. **Notebooks** (`#notebooks`): executed replication and multiscale notebooks exported by `scripts/export_dashboard_notebook.py`.
 6. **Validation** (`#validation`): every criterion across models in one table, filtered by
    verdict.

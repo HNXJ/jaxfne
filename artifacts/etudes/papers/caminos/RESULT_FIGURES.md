@@ -9,8 +9,8 @@ no numbers, so the tolerances were chosen after seeing the data; they are not pr
   T 12 s, 2 s discard (10 s kept). Seeds 1, 2, 3. Fractions 0, 0.25, 0.5, 0.75, 1.0.
 - Silencing removes the fraction of the population (mmc2 439-445). Replacement swaps spikes for Poisson
   trains at the group's paired-baseline mean rate: PV 7.901 Hz, SOM 5.122 Hz (mmc2 1772-1774).
-- Metrics: f_pk = argmax of the LFP magnitude spectrum in 25-45 Hz; band power = integral of |X|^2 over
-  25-45 Hz (the paper's Fig 4 metric, `caminos_analysis.band_power`); max E rate.
+- Metrics: f_pk = argmax of the LFP magnitude spectrum in 5-100 Hz (`cellrep_figures.run_cell`); band power =
+  integral of |X|^2 over 25-45 Hz (the paper's Fig 4 metric, `caminos_analysis.band_power`); max E rate.
 
 ## Tolerances (set after the data)
 

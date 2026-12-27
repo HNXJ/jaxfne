@@ -31,7 +31,7 @@ from scripts import lane_kit
 # Paper constants (SOURCE_P1.md section 2; Fig. 8 set).
 J_MV = 0.1
 D_MS = 1.5
-DT_MS = 0.5
+DT_MS = 0.1  # signed PREREG_P3_v4 step; a 0.5 ms receipt's runner passes 0.5 itself
 TAU_MS = 20.0
 THETA_MV = 20.0
 VRESET_MV = 10.0

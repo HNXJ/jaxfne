@@ -12,3 +12,5 @@ One row per scored criterion across prospective `P3/P6 v1` (`seeds=[100, 101, 10
 | WAC-V5-OMISSION | Omission evokes `P(B)` predictive response (`AB > A`-only) and `D(B)` suppression (`AB < AB`-present) | P3/P6 v1 | not reproduced | `P_B`: 1.15 vs 0.77 Hz (`+0.37 Hz`); `D_B`: 0.46 vs 9.56 Hz | 3-seed mean passes, but strict all-3-seeds check fails on 1 of 3 seeds (4 omission trials) | `p6/score_p6.json` |
 | WAC-V7-FIG9-NEG | Fig. 9 120-pair `AA` > `AB` (`D` response) | P3/P6 v1 | not reproduced | `AA` 9.54 Hz vs `AB` 10.52 Hz (`-0.98 Hz`) | Preserved reversal under frozen `WacongneConfig` | `p6/score_p6.json` |
 | WAC-V0-LITERAL-L0 | Unscaled literal `L0` (`tone_amp=1, nmda_dp_scale=1, ca_scale=1`) produces oddball NMDA | P3/P6 v1 | not reproduced | `P_B NMDA = 0.116` (`< 1.5`) | Preserved literal negative result | `p6/score_p6.json` |
+
+Standards (2026-12-24): `run_diag3_delay_line_secondary_peak` also used the first standards and now takes `standard_selection`; it is missing from the list in `notes/NOTE_2026-12-24_standards_sites.md`.

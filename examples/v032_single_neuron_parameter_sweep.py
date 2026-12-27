@@ -4,7 +4,7 @@ v0.3.2 Single Neuron Parameter Sweep Tutorial
 
 Sweeps Izhikevich a and d parameters to show regime transitions
 (regular spiking → adaptation → high-excitability out-of-target).
-Uses jtfne.with_emitter_parameters() on the stable jaxfne==0.2.30 toolbox.
+Uses jtfne.with_emitter_parameters(); compatible with jaxfne 0.5.19+ (origin: v0.2.30).
 
 Writes atlas-compatible manifest to outputs/v030_02_single_neuron_parameter_sweep/
 for v0.3 collector validation (gate: 2 PASS, 0 FAIL alongside v0.3.1).

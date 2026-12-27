@@ -8,10 +8,11 @@ every leaf and equal-shape leaves moved in lockstep.
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 import pytest
 
-from jaxfne.optim.core import _leafwise_normal, agsdr_transform, gsdr_transform, sdr_transform
+optax = pytest.importorskip("optax")
+
+from jaxfne.optim.core import _leafwise_normal, agsdr_transform, gsdr_transform, sdr_transform  # noqa: E402
 
 FACTORIES = {"sdr": sdr_transform, "gsdr": gsdr_transform, "agsdr": agsdr_transform}
 

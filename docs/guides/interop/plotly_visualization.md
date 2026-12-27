@@ -361,6 +361,6 @@ fig.write_html("outputs/myrun/figures/trace.html")
 
 ---
 
-**Status:** v0.4.8 (development tree)  
+**Status:** 0.5.19+  
 **Last updated:** 2026-07-03  
 **Plotly:** Optional jaxfne addition for interactive visualizations

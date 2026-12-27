@@ -44,12 +44,14 @@ raises; the tensor route is the only lif path
 | 12 | Full-scale drive rates (up to Cext*nuext = 40 kHz at point B) | Per-train `p = nuext*dt/1000` stays small at every Fig. 8 point (B: 0.02 at dt=0.5), so all four points run; `prob > 1` still refused (`_make_poisson_drive` in `jaxfne/_signals.py`), and the lane re-checks it in `build_sim` | exact (guard retained, never fires on paper points) |
 | 13 | No constant background current (rest follows input only) | Undeclared triple drive defaults to 5.0 (E) / 3.0 mV per step (probe observed); lane declares `drive=0.0` on both types (probe: realized 0.0, silent no-drive run) | exact after declaration (pinned by `test_zero_drive_silent`) |
 | 14 | Synaptic time constant (delta currents: none) | `StaticParams.dT_ms` required by P-023 validation but inert on the lif route (probe: dT 2.0 vs 8.0 bit-identical edges and weights) | deviation (declared-but-inert; value 2.0 ms carried for inspection only) |
-| 15 | Integrator, dt, duration, seeds (paper: unknown, `SOURCE_P1.md` §2) | Exact exponential decay per step (`lif_step` in `jaxfne/emitters_lif.py`); dt=0.5 ms binary-exact; seed 0 pilots only | deviation G4 (declared; convergence check at P3) |
+| 15 | Integrator, dt, duration, seeds (paper: unknown, `SOURCE_P1.md` §2) | Exact exponential decay per step (`lif_step` in `jaxfne/emitters_lif.py`); lane default dt=0.1 ms (signed `PREREG_P3_v4.md`); P2 probes and pilots at 0.5 ms, seed 0 | deviation G4 (declared; convergence check at P3) |
 | 16 | Population sizes NE/NI = 0.8N/0.2N, sparse p=0.1 (`SOURCE_P1.md` §2) | Fractions 0.8/0.2 split counts exactly (probe: 40/10 at N=50); sparse wiring via `AreaConnection(probability=0.1)` (`AreaConnection` in `jaxfne/neuronal_tensor.py`); `InterConnection` has no probability (all-to-all, `InterConnection` in `jaxfne/neuronal_tensor.py`) so the lane uses same-area `AreaConnection`s | exact |
 | 17 | No autapses stated (paper silent) | Self-edges dropped by default (`allow_self` None) | deviation (declared; paper unknown) |
 | 18 | Estimands: single-cell rates, CV, global frequencies (Fig. 8, `SOURCE_P1.md` §3) | `activity_regime` rate_hz/cv_isi/label + `wang_buzsaki_kappa`, Welch peak via `spectral_peak_excess` (all `jaxfne.analysis`, checklist E3; no lane-local estimator) | exact (estimator choice; values scored at P3) |
 
 ## Numerics declared (G4)
+
+The P2 pilot below ran at 0.5 ms; to repeat it, pass `dt_ms=0.5`.
 
 - Clock-driven, one `lif_step` per 0.5 ms bin; decay `exp(-dt/tau)` exact in
   float32; ring-buffer delayed arrivals; no sub-step spike interpolation.

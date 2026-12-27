@@ -450,10 +450,403 @@ def ephaptic_operator_diagnostics(
     }
 
 
+_GL64_NODES_NP, _GL64_WEIGHTS_NP = np.polynomial.legendre.leggauss(64)
+_GL64_PSI_NP = (0.25 * math.pi) * (_GL64_NODES_NP + 1.0)
+_GL64_W_NP = (0.25 * math.pi) * _GL64_WEIGHTS_NP
+_GL64_COS_NP = np.cos(_GL64_PSI_NP)
+_GL64_SIN_NP = np.sin(_GL64_PSI_NP)
+_GL64_COS2_NP = np.cos(2.0 * _GL64_PSI_NP)
+_GL64_SIN2_NP = np.sin(2.0 * _GL64_PSI_NP)
+
+_DENSITY_CONSERVATION_MODES = frozenset({
+    "total_current",
+    "coherent_power",
+    "incoherent_power",
+    "finite_coherence_power",
+    "per_cell_current",
+})
+
+
+def _check_nonneg_finite_eager(arr: jax.Array, name: str) -> None:
+    if not _is_traced(arr):
+        arr_np = np.asarray(jax.device_get(arr), dtype=np.float64)
+        if not np.all(np.isfinite(arr_np)) or not np.all(arr_np >= 0.0):
+            raise ValueError(f"{name} must be finite and >= 0")
+
+
+def disc_averaged_potential_v(
+    delta_um: jax.Array | float,
+    source_radius_um: jax.Array | float,
+    obs_radius_um: jax.Array | float,
+    current_pA: jax.Array | float = 1.0,
+    sigma_s_per_m: jax.Array | float = 0.3,
+) -> jax.Array:
+    """Analytical coaxial disc-averaged mutual extracellular potential (V).
+
+    Averages the potential produced by a uniform thin source disc of radius
+    ``source_radius_um`` carrying ``current_pA`` over a coaxial receiving disc of
+    radius ``obs_radius_um`` separated axially by ``delta_um``. Unlike the on-axis
+    potential, this quantity is strictly reciprocal for unequal radii:
+    ``G_avg(delta, R1, R2) == G_avg(-delta, R2, R1)``.
+
+    Uses the exact decomposition of the circle-circle overlap integral evaluated
+    with 64-point Gauss-Legendre quadrature on ``(0, pi/2)``. The gradient with
+    respect to ``delta_um`` at ``0`` evaluates cleanly to ``0``. Invalid radii or
+    conductivity raise ``ValueError`` eagerly and return ``NaN`` when traced.
+    """
+    d_um = _array(delta_um)
+    r1_um = _array(source_radius_um)
+    r2_um = _array(obs_radius_um)
+    curr = _array(current_pA)
+    sig = _array(sigma_s_per_m)
+    out_dtype = jnp.promote_types(jnp.result_type(d_um, r1_um, r2_um, curr, sig), jnp.float32)
+    d_um = _array(d_um, out_dtype)
+    r1_um = _array(r1_um, out_dtype)
+    r2_um = _array(r2_um, out_dtype)
+    curr = _array(curr, out_dtype)
+    sig = _array(sig, out_dtype)
+
+    _check_finite_eager(d_um, "delta_um")
+    _check_finite_eager(curr, "current_pA")
+    _check_positive_finite_eager(r1_um, "source_radius_um")
+    _check_positive_finite_eager(r2_um, "obs_radius_um")
+    _check_positive_finite_eager(sig, "sigma_s_per_m")
+
+    valid = (
+        jnp.isfinite(r1_um) & (r1_um > 0.0)
+        & jnp.isfinite(r2_um) & (r2_um > 0.0)
+        & jnp.isfinite(sig) & (sig > 0.0)
+        & jnp.isfinite(d_um)
+        & jnp.isfinite(curr)
+    )
+    one = jnp.asarray(1.0, dtype=out_dtype)
+    zero = jnp.asarray(0.0, dtype=out_dtype)
+    safe_r1 = jnp.where(valid, r1_um, one)
+    safe_r2 = jnp.where(valid, r2_um, one)
+    safe_sig = jnp.where(valid, sig, one)
+    safe_d = jnp.where(valid, d_um, zero)
+
+    # Normalize lengths by max(R1, R2) so intermediate terms stay O(1) in float32 and float64.
+    r_scale_um = jnp.maximum(safe_r1, safe_r2)
+    u1 = safe_r1 / r_scale_um
+    u2 = safe_r2 / r_scale_um
+    ud = safe_d / r_scale_um
+    r_scale_m = r_scale_um * 1e-6
+
+    # Double-where guard on |ud| so jax.grad at delta_um == 0 evaluates cleanly to 0.
+    nz_d = ud != 0.0
+    abs_ud = jnp.where(nz_d, jnp.abs(ud), zero)
+    u_diff = u1 - u2
+    u_sum = u1 + u2
+    u_min = jnp.minimum(u1, u2)
+    ud_sq = ud * ud
+
+    # Inner region 0 <= s <= |R1 - R2| (cancellation-free rationalized form).
+    denom1 = jnp.sqrt(u_diff * u_diff + ud_sq) + abs_ud
+    nz_denom1 = denom1 > 0.0
+    safe_denom1 = jnp.where(nz_denom1, denom1, one)
+    i1_tilde = jnp.where(
+        nz_denom1,
+        (2.0 * (math.pi ** 2)) * (u_min * u_min) * (u_diff * u_diff) / safe_denom1,
+        zero,
+    )
+
+    # Outer region |R1 - R2| <= s <= R1 + R2 via 64-point Gauss-Legendre on (0, pi/2).
+    cos_p = jnp.asarray(_GL64_COS_NP, dtype=out_dtype)
+    sin_p = jnp.asarray(_GL64_SIN_NP, dtype=out_dtype)
+    cos2_p = jnp.asarray(_GL64_COS2_NP, dtype=out_dtype)
+    sin2_p = jnp.asarray(_GL64_SIN2_NP, dtype=out_dtype)
+    w_p = jnp.asarray(_GL64_W_NP, dtype=out_dtype)
+
+    u1_e = u1[..., None]
+    u2_e = u2[..., None]
+    u_diff_e = u_diff[..., None]
+    u_sum_e = u_sum[..., None]
+    ud_sq_e = ud_sq[..., None]
+
+    s_sq = (u_diff_e * cos_p) ** 2 + (u_sum_e * sin_p) ** 2
+    denom2 = jnp.sqrt(s_sq + ud_sq_e)
+    u12 = u1_e * u2_e
+    alpha1 = jnp.arctan2(u2_e * sin2_p, u1_e - u2_e * cos2_p)
+    alpha2 = jnp.arctan2(u1_e * sin2_p, u2_e - u1_e * cos2_p)
+    area_tilde = (u1_e * u1_e) * alpha1 + (u2_e * u2_e) * alpha2 - u12 * sin2_p
+    integrand = ((4.0 * math.pi) * u12 * sin2_p / denom2) * area_tilde
+    i2_tilde = jnp.sum(integrand * w_p, axis=-1)
+
+    prefactor = (curr * 1e-12) / (
+        (4.0 * (math.pi ** 3)) * safe_sig * r_scale_m * (u1 * u1) * (u2 * u2)
+    )
+    phi = prefactor * (i1_tilde + i2_tilde)
+    return jnp.where(valid, phi, jnp.asarray(jnp.nan, dtype=out_dtype))
+
+
+def disc_averaged_potential_matrix(
+    source_z_um: jax.Array,
+    source_radius_um: jax.Array | float,
+    obs_z_um: jax.Array,
+    obs_radius_um: jax.Array | float,
+    sigma_s_per_m: jax.Array | float = 0.3,
+) -> jax.Array:
+    """Build reciprocal coaxial disc-averaged potential matrix ``G_avg[K_obs, M_src]`` in ``V / pA``."""
+    z_src = _array(source_z_um)
+    r_src = _array(source_radius_um)
+    z_obs = _array(obs_z_um)
+    r_obs = _array(obs_radius_um)
+    if z_src.ndim != 1 or z_src.shape[0] <= 0:
+        raise ValueError(f"source_z_um must be 1D non-empty, got shape {z_src.shape}")
+    if r_src.ndim == 0:
+        with _eager_when_fixed(r_src):
+            r_src = jnp.broadcast_to(r_src, z_src.shape)
+    elif r_src.shape != z_src.shape:
+        raise ValueError(
+            f"source_radius_um shape {r_src.shape} must match source_z_um shape {z_src.shape}"
+        )
+    if z_obs.ndim != 1 or z_obs.shape[0] <= 0:
+        raise ValueError(f"obs_z_um must be 1D non-empty, got shape {z_obs.shape}")
+    if r_obs.ndim == 0:
+        with _eager_when_fixed(r_obs):
+            r_obs = jnp.broadcast_to(r_obs, z_obs.shape)
+    elif r_obs.shape != z_obs.shape:
+        raise ValueError(
+            f"obs_radius_um shape {r_obs.shape} must match obs_z_um shape {z_obs.shape}"
+        )
+
+    sig = _array(sigma_s_per_m)
+    out_dtype = jnp.promote_types(jnp.result_type(z_src, r_src, z_obs, r_obs, sig), jnp.float32)
+    z_src = _array(z_src, out_dtype)
+    r_src = _array(r_src, out_dtype)
+    z_obs = _array(z_obs, out_dtype)
+    r_obs = _array(r_obs, out_dtype)
+    sig = _array(sig, out_dtype)
+
+    _check_finite_eager(z_src, "source_z_um")
+    _check_finite_eager(z_obs, "obs_z_um")
+    with _eager_when_fixed(r_src):
+        r_src_row = r_src[None, :]
+    with _eager_when_fixed(r_obs):
+        r_obs_col = r_obs[:, None]
+    return disc_averaged_potential_v(
+        z_obs[:, None] - z_src[None, :],
+        r_src_row,
+        r_obs_col,
+        current_pA=jnp.asarray(1.0, dtype=out_dtype),
+        sigma_s_per_m=sig,
+    )
+
+
+def density_conservation_scale(
+    n_sim: jax.Array | float,
+    n_bio: jax.Array | float,
+    *,
+    conserve: str,
+    coherence_sim: jax.Array | float = 0.0,
+    coherence_bio: jax.Array | float | None = None,
+) -> jax.Array:
+    """Return per-cell current scaling factor ``beta`` conserving the declared population quantity.
+
+    Supported ``conserve`` modes:
+
+    - ``"total_current"`` / ``"coherent_power"``: ``beta = n_sim / n_bio``
+      (conserves ``N * beta`` and coherent field power ``N^2 * beta^2``).
+    - ``"incoherent_power"``: ``beta = sqrt(n_sim / n_bio)``
+      (conserves incoherent field power ``N * beta^2``).
+    - ``"finite_coherence_power"``:
+      ``beta = sqrt((n_sim * (1 + c_sim * (n_sim - 1))) / (n_bio * (1 + c_bio * (n_bio - 1))))``
+      (conserves total expected field power / variance under pairwise coherence ``c`` in ``[0, 1]``).
+    - ``"per_cell_current"``: ``beta = 1.0``.
+    """
+    if conserve not in _DENSITY_CONSERVATION_MODES:
+        raise ValueError(
+            f"conserve must be one of {sorted(_DENSITY_CONSERVATION_MODES)}, got {conserve!r}"
+        )
+    ns = _array(n_sim)
+    nb = _array(n_bio)
+    c_s = _array(coherence_sim)
+    c_b = c_s if coherence_bio is None else _array(coherence_bio)
+    out_dtype = jnp.promote_types(jnp.result_type(ns, nb, c_s, c_b), jnp.float32)
+    ns = _array(ns, out_dtype)
+    nb = _array(nb, out_dtype)
+    c_s = _array(c_s, out_dtype)
+    c_b = _array(c_b, out_dtype)
+
+    if conserve == "finite_coherence_power":
+        if not _is_traced(ns):
+            ns_np = np.asarray(jax.device_get(ns), dtype=np.float64)
+            if not np.all(np.isfinite(ns_np)) or not np.all(ns_np >= 1.0):
+                raise ValueError("n_sim must be finite and >= 1 for finite_coherence_power")
+        if not _is_traced(nb):
+            nb_np = np.asarray(jax.device_get(nb), dtype=np.float64)
+            if not np.all(np.isfinite(nb_np)) or not np.all(nb_np >= 1.0):
+                raise ValueError("n_bio must be finite and >= 1 for finite_coherence_power")
+        if not _is_traced(c_s):
+            cs_np = np.asarray(jax.device_get(c_s), dtype=np.float64)
+            if not np.all(np.isfinite(cs_np)) or not np.all((cs_np >= 0.0) & (cs_np <= 1.0)):
+                raise ValueError("coherence_sim must be finite and in [0, 1]")
+        if not _is_traced(c_b):
+            cb_np = np.asarray(jax.device_get(c_b), dtype=np.float64)
+            if not np.all(np.isfinite(cb_np)) or not np.all((cb_np >= 0.0) & (cb_np <= 1.0)):
+                raise ValueError("coherence_bio must be finite and in [0, 1]")
+        valid = (
+            jnp.isfinite(ns) & (ns >= 1.0)
+            & jnp.isfinite(nb) & (nb >= 1.0)
+            & jnp.isfinite(c_s) & (c_s >= 0.0) & (c_s <= 1.0)
+            & jnp.isfinite(c_b) & (c_b >= 0.0) & (c_b <= 1.0)
+        )
+        one = jnp.asarray(1.0, dtype=out_dtype)
+        safe_ns = jnp.where(valid, ns, one)
+        safe_nb = jnp.where(valid, nb, one)
+        safe_cs = jnp.where(valid, c_s, jnp.asarray(0.0, dtype=out_dtype))
+        safe_cb = jnp.where(valid, c_b, jnp.asarray(0.0, dtype=out_dtype))
+        num = safe_ns * (1.0 + safe_cs * (safe_ns - 1.0))
+        den = safe_nb * (1.0 + safe_cb * (safe_nb - 1.0))
+        return jnp.where(valid, jnp.sqrt(num / den), jnp.asarray(jnp.nan, dtype=out_dtype))
+
+    _check_positive_finite_eager(ns, "n_sim")
+    _check_positive_finite_eager(nb, "n_bio")
+    valid = jnp.isfinite(ns) & (ns > 0.0) & jnp.isfinite(nb) & (nb > 0.0)
+    one = jnp.asarray(1.0, dtype=out_dtype)
+    safe_ns = jnp.where(valid, ns, one)
+    safe_nb = jnp.where(valid, nb, one)
+    if conserve in {"total_current", "coherent_power"}:
+        val = safe_ns / safe_nb
+    elif conserve == "incoherent_power":
+        val = jnp.sqrt(safe_ns / safe_nb)
+    else:  # per_cell_current
+        val = jnp.broadcast_to(one, jnp.broadcast_shapes(safe_ns.shape, safe_nb.shape))
+    return jnp.where(valid, val, jnp.asarray(jnp.nan, dtype=out_dtype))
+
+
+def finite_coherence_ephaptic_calibration(
+    field_op: jax.Array,
+    obs_index: jax.Array,
+    gL_nS: jax.Array,
+    k_eph_mm: jax.Array | float,
+    *,
+    n_sim: jax.Array | float,
+    n_bio: jax.Array | float | None = None,
+    coherence_sim: jax.Array | float = 0.0,
+    coherence_bio: jax.Array | float | None = None,
+    cross_to_self_ratio: jax.Array | float | None = None,
+    target_rms_mv_per_mm: jax.Array | float | None = None,
+    model_rms_mv_per_mm: jax.Array | float | None = None,
+    conserve: str = "finite_coherence_power",
+    local_mask: jax.Array | None = None,
+) -> dict[str, Any]:
+    """Calibrate planar ephaptic coupling with explicit coherence-on-variance and density rules.
+
+    Coherence acts on the **field power / variance** (``M_L(b) = P_cross / P_self = c * (N - 1)``),
+    so the RMS field amplitude factor is ``sqrt(1 + M_L(b))``.
+
+    Calibration mode:
+
+    - ``"rms_field"`` when both ``target_rms_mv_per_mm`` and ``model_rms_mv_per_mm`` are given:
+      ``alpha_calibrated = target_rms_mv_per_mm / model_rms_mv_per_mm``.
+    - ``"variance_scaling"`` when neither RMS argument is given:
+      ``power_factor = finite_coherence_power_ratio * density_scale^2`` and
+      ``alpha_calibrated = sqrt(power_factor)``. Under ``conserve="finite_coherence_power"``
+      this equals ``1.0`` (variance conserved); under ``conserve="per_cell_current"`` with
+      ``n_sim == n_bio`` and ``coherence_sim == 0`` it equals ``sqrt(1 + M_bio)``.
+    Passing only one of the two RMS arguments, both ``cross_to_self_ratio`` and
+    ``coherence_bio``, or ``cross_to_self_ratio > n_bio - 1`` raises ``ValueError``.
+    """
+    if (target_rms_mv_per_mm is None) != (model_rms_mv_per_mm is None):
+        raise ValueError("Provide both target_rms_mv_per_mm and model_rms_mv_per_mm, or neither")
+    if cross_to_self_ratio is not None and coherence_bio is not None:
+        raise ValueError("Provide either cross_to_self_ratio or coherence_bio, not both")
+
+    nb_arg = n_sim if n_bio is None else n_bio
+    out_dtype = jnp.promote_types(
+        jnp.result_type(
+            _array(n_sim),
+            _array(nb_arg),
+            _array(coherence_sim),
+            _array(0.0 if coherence_bio is None else coherence_bio),
+            _array(0.0 if cross_to_self_ratio is None else cross_to_self_ratio),
+        ),
+        jnp.float32,
+    )
+    ns = _array(n_sim, out_dtype)
+    nb = _array(nb_arg, out_dtype)
+    c_s = _array(coherence_sim, out_dtype)
+
+    # Derive effective biological pairwise coherence BEFORE calling density_conservation_scale
+    # so cross_to_self_ratio = c * (n_bio - 1) and coherence_bio = c are strictly identical.
+    if cross_to_self_ratio is not None:
+        m_bio = _array(cross_to_self_ratio, out_dtype)
+        _check_nonneg_finite_eager(m_bio, "cross_to_self_ratio")
+        if not _is_traced(m_bio) and not _is_traced(nb):
+            mb_np = np.asarray(jax.device_get(m_bio), dtype=np.float64)
+            nb_np = np.asarray(jax.device_get(nb), dtype=np.float64)
+            max_m = np.maximum(nb_np - 1.0, 0.0)
+            if np.any(mb_np > max_m):
+                raise ValueError("cross_to_self_ratio must be <= max(n_bio - 1, 0)")
+        c_b_eff = jnp.where(nb > 1.0, m_bio / jnp.maximum(nb - 1.0, 1.0), 0.0)
+    else:
+        c_b_eff = c_s if coherence_bio is None else _array(coherence_bio, out_dtype)
+        if not _is_traced(c_b_eff):
+            cb_np = np.asarray(jax.device_get(c_b_eff), dtype=np.float64)
+            if not np.all(np.isfinite(cb_np)) or not np.all((cb_np >= 0.0) & (cb_np <= 1.0)):
+                raise ValueError("coherence_bio must be finite and in [0, 1]")
+        m_bio = c_b_eff * jnp.maximum(nb - 1.0, 0.0)
+
+    beta = density_conservation_scale(
+        ns,
+        nb,
+        conserve=conserve,
+        coherence_sim=c_s,
+        coherence_bio=c_b_eff,
+    )
+    finite_coh_power_ratio = (nb * (1.0 + m_bio)) / (
+        ns * (1.0 + c_s * jnp.maximum(ns - 1.0, 0.0))
+    )
+
+    if target_rms_mv_per_mm is not None and model_rms_mv_per_mm is not None:
+        t_rms = _array(target_rms_mv_per_mm, beta.dtype)
+        m_rms = _array(model_rms_mv_per_mm, beta.dtype)
+        _check_positive_finite_eager(t_rms, "target_rms_mv_per_mm")
+        _check_positive_finite_eager(m_rms, "model_rms_mv_per_mm")
+        calibration_mode = "rms_field"
+        alpha_cal = t_rms / m_rms
+        power_factor = alpha_cal * alpha_cal
+        rms_factor = alpha_cal
+    else:
+        calibration_mode = "variance_scaling"
+        power_factor = finite_coh_power_ratio * (beta * beta)
+        rms_factor = jnp.sqrt(power_factor)
+        alpha_cal = rms_factor
+
+    coupling = planar_ephaptic_coupling_matrix(
+        field_op, obs_index, gL_nS, k_eph_mm, alpha=alpha_cal, local_mask=local_mask
+    )
+    return {
+        "coupling_matrix": coupling,
+        "alpha_calibrated": alpha_cal,
+        "calibration_mode": calibration_mode,
+        "coherence_acts_on": "field_variance_power",
+        "conserved_quantity": conserve,
+        "density_scale": beta,
+        "coherent_power_ratio": (nb * nb) / (ns * ns),
+        "incoherent_power_ratio": nb / ns,
+        "finite_coherence_power_ratio": finite_coh_power_ratio,
+        "rms_amplitude_factor": rms_factor,
+        "power_factor": power_factor,
+        "units": {
+            "field_operator": "mV/mm per pA (= V/m per pA)",
+            "coupling_matrix": "pA/pA",
+            "alpha_calibrated": "dimensionless",
+            "density_scale": "dimensionless",
+        },
+    }
+
+
 __all__ = [
+    "density_conservation_scale",
+    "disc_averaged_potential_matrix",
+    "disc_averaged_potential_v",
     "disc_on_axis_potential_v",
     "disc_potential_matrix",
     "ephaptic_operator_diagnostics",
+    "finite_coherence_ephaptic_calibration",
     "kirchhoff_planar_source_matrix",
     "planar_ephaptic_coupling_matrix",
     "planar_ephaptic_field_operator",

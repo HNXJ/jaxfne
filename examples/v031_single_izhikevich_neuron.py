@@ -3,7 +3,7 @@
 v0.3.1 Single Izhikevich Neuron Tutorial
 
 Executable tutorial demonstrating a single Izhikevich neuron simulation
-using jaxfne v0.2.30 stable toolbox.
+compatible with jaxfne 0.5.19+ (origin: v0.2.30).
 
 Writes atlas-compatible manifest to outputs/v030_01_single_neuron_izhikevich/
 for v0.3 collector validation.

@@ -3,7 +3,7 @@
 v0.3.3 Two-Neuron E/I Multimodal Tutorial
 
 Demonstrates coupled excitatory/inhibitory neuron dynamics using Izhikevich models
-with jaxfne v0.2.30 stable toolbox. Uses simulate_dynamic_ei_coupling for genuine
+compatible with jaxfne 0.5.19+ (origin: v0.2.30). Uses simulate_dynamic_ei_coupling for genuine
 dynamic synaptic current injection (not post-hoc). Includes source aggregation,
 proxy field readouts, and all eight multimodal operators (SPK, Vm, source, LFP,
 CSD, EEG, MEG, EMM).

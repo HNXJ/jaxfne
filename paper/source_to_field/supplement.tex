@@ -89,7 +89,7 @@ In main-text Section~5, the 16 two-compartment neurons (\texttt{simulate\_adex2c
 \section{Complete Executable Code Listings}
 \label{sec:s_listings}
 
-Listings~\ref{lst:s_dend}--\ref{lst:s_fields} provide the remaining standalone examples referenced in main-text Section~2. All six examples (main-text Listings~1--3, Supplementary Listings~S1--S2, and the continuous source-to-field pipeline in Example~6) are distributed in \nolinkurl{paper/source_to_field/worked_examples.py} and verified against \texttt{pip install "jaxfne[opt]==0.5.15"} (base \texttt{jaxfne==0.5.15} suffices for Examples~1--4 and \texttt{jax.grad}).
+Listings~\ref{lst:s_dend}--\ref{lst:s_fields} provide the remaining standalone examples referenced in main-text Section~2. All six examples (main-text Listings~1--3, Supplementary Listings~S1--S2, and the continuous source-to-field pipeline in Example~6) are distributed in \nolinkurl{paper/source_to_field/worked_examples.py} and verified against \texttt{pip install "jaxfne[opt]==0.5.15"} (base \texttt{jaxfne==0.5.15} suffices for Examples~1--4 and \texttt{jax.grad}). The tuning results of Example~5 are from v0.5.19.
 
 \noindent\begin{minipage}{\textwidth}
 \begin{lstlisting}[caption={Passive 20-compartment Hines cable and two-compartment AdEx simulation.},label={lst:s_dend}]
@@ -446,7 +446,7 @@ Figures~\ref{fig:figS01}--\ref{fig:figS13} present quantitative validation resul
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figS19.pdf}
-\caption{\textbf{End-to-end AD versus central finite-difference agreement on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ across all grid indices).}
+\caption{\textbf{End-to-end AD versus central finite-difference agreement on Poisson 1D.} \textbf{(A)} Pointwise \texttt{jax.grad} versus FD gradient profile ($N=41$, \texttt{float64}). \textbf{(B)} Pointwise relative error ($< 2\times 10^{-7}$ at $20$ of the $21$ sampled indices, every second one; the derivative at index $20$ is zero, so it has no relative error and is left out).}
 \label{fig:figS19}
 \end{figure}
 

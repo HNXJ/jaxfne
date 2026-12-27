@@ -96,6 +96,7 @@ Target figure B: the integrated connection probability table (Table 5, connectiv
 
 - Paper licence: Creative Commons Attribution Non-Commercial 3.0 (Observed; PMC3920768 copyright notice). Commercial reuse needs the publisher's permission.
 - Authors' code location and licence: the paper states a reference wiring implementation (RandomPopulationConnect) and the network simulation will be made available with the next release of the NEST simulation tool, http://www.nest-initiative.org (Observed statement in Materials and Methods). The current location and its licence were not verified in this run (unknown); read as text only, never imported, when found (checklist S1).
+- Code location, added 2026-12-25 (observed on GitHub; read as text, not run): github.com/INM-6/microcircuit-PD14-model at `1c8aa080`, a reference PyNEST implementation of this model from the authors' institute (inferred from the INM-6 organisation). Licence texts in the repository: GPL-2.0-or-later and CC-BY-NC-SA-4.0. This replaces "unknown" above.
 - Data location and licence: the connectivity inputs are the published anatomical counts (Binzegger et al. 2004, their Fig. 12) and the paired-recording hit rates (Thomson, West et al. 2002, their Table 1, extended by the paper's Table 1) (Observed citations). Machine-readable supplementary tables (Suppl. Tables 1-3) are referenced at the publisher site; their current reachability was not verified in this run (unknown).
 - Experimental rate context: the awake-state studies listed in Table 6 (Observed citations in §3 C6).
 

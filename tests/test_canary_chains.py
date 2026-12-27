@@ -403,6 +403,7 @@ def _tune_model():
 
 
 def test_chain6_objective_and_one_optimizer_step():
+    pytest.importorskip("optax")
     model = _tune_model()
     sim = jtfne.simulation(duration_ms=20.0, dt_ms=0.1, seed=0)
     baseline = model.simulate(sim)

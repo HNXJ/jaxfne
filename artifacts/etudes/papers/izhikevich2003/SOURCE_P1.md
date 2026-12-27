@@ -30,6 +30,9 @@ plots and the text (p. 1570–1571):
 The figure's step amplitudes for TC (negative step) and RZ (brief pulse) are drawn, without
 values.
 
+Correction (2026-12-24): the RZ input is not a brief pulse alone. Fig. 2 draws a sustained step, a
+small pulse on top of it, and the step level again (`rz_step/PREREG_RZ_step.md`).
+
 ## Fig. 3: 1000-neuron pulse-coupled network (p. 1571)
 
 - 800 excitatory, 200 inhibitory. Excitatory: $(a, b) = (0.02, 0.2)$,

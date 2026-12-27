@@ -176,6 +176,27 @@ def test_score_alive_reads_last_second_of_time(tmp_path):
     assert rep["alive_last_s"] is True, "spikes in last 0.5 s: alive"
 
 
+def test_score_active_window_drops_silent_tail(tmp_path):
+    """A silent tail reads as synchrony over the free run; the active window drops it."""
+    steps, n = 100000, 40  # 10 s free run at dt = 0.1 ms
+    spikes = np.zeros((steps, n), bool)
+    spikes[:10000] = np.random.default_rng(0).random((10000, n)) < 0.005  # independent, 1 s
+    last = int(np.flatnonzero(spikes.any(axis=1))[-1])
+    end = (last // 50 + 1) * 50  # end of the 5 ms bin holding the last spike
+    rep = _score_raster(tmp_path, spikes)
+    assert rep["alive_last_s"] is False
+    assert rep["cc"] == D.pairwise_cc(spikes, 0.1, seed=1) > 0.15, "stored definition kept"
+    assert rep["mean_rate_hz"] == D.mean_rate_hz(spikes, 0.1)
+    win = rep["active_window"]
+    assert win["steps"] == [0, end] and win["ms"] == [0.0, end * 0.1]
+    assert abs(win["cc"]) < 0.05, "independent cells are not synchronous"
+    assert win["cv_isi"] == D.cv_isi(spikes[:end], 0.1) == rep["cv_isi"]
+    assert win["mean_rate_hz"] == D.mean_rate_hz(spikes[:end], 0.1)
+    silent = _score_raster(tmp_path, np.zeros((steps, n), bool))["active_window"]
+    assert silent == {"steps": [0, 0], "ms": [0.0, 0.0],
+                      "cv_isi": None, "cc": None, "mean_rate_hz": None}
+
+
 def test_run_continuous_writes_free_window_only(tmp_path):
     """Smoke the F2 continuous run at tiny scale through the core (CPU)."""
     import json

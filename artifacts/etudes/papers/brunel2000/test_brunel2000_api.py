@@ -159,7 +159,7 @@ def test_external_drive_counts():
     ne, _ = L._realized_counts(N_SMALL)
     cext = int(round(L.CONNECTIVITY_P * ne))
     for point in ("A", "B", "C", "D"):
-        sim = L.build_sim(point=point, n=N_SMALL, seed=0)
+        sim = L.build_sim(point=point, n=N_SMALL, seed=0, dt_ms=DT)
         pd = dict(sim.poisson_drive)
         _, eta = L.FIG8_POINTS[point]
         assert int(pd["counts"]) == cext, "lane declares Cext trains per cell"
@@ -172,7 +172,7 @@ def test_external_drive_counts():
             "each train arrives at amplitude J"
         model = _lif_model(n=N_SMALL, seed=1, point=point)
         signals = model.simulate(L.build_sim(point=point, n=N_SMALL, T_s=0.02,
-                                             seed=1))
+                                             seed=1, dt_ms=DT))
         assert int(signals.metadata["poisson_drive"]["counts"]) == cext, \
             "declared counts must reach the run receipt"
 
@@ -259,6 +259,12 @@ def test_run_manifest_declares_seeds_and_regime(tmp_path):
             == m["runs"][0]["regime"]["label"])
 
 
+def test_default_dt_is_the_signed_protocol_step(tmp_path):
+    """PREREG_P3_v4 scores at dt = 0.1 ms; a run that names no dt_ms must use that step."""
+    assert L.DT_MS == 0.1
+    assert L.run(0, "dtdef", tmp_path, point="D", n=50, T_s=0.02)["steps"] == 200
+
+
 def test_run_consumes_dt(tmp_path):
     """``run(dt_ms=...)`` sets the step count and the manifest dt (G4 convergence runs)."""
     import json
@@ -278,7 +284,7 @@ def test_run_consumes_dtype(tmp_path):
     prev = bool(jax.config.read("jax_enable_x64"))
     jax.config.update("jax_enable_x64", True)
     try:
-        out = L.run(0, "f64", tmp_path, point="D", n=50, T_s=0.02, dtype="float64")
+        out = L.run(0, "f64", tmp_path, point="D", n=50, T_s=0.02, dt_ms=DT, dtype="float64")
     finally:
         jax.config.update("jax_enable_x64", prev)
     assert out["steps"] == 40

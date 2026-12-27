@@ -152,6 +152,20 @@ def test_parsing_edge_cases(repo):
     assert _row(D, "demo2001")["standing"] == "demo-fig2 registered, no row in replications.json"
 
 
+def test_todo_rows_with_task_ids_are_found(repo):
+    """Todo rows are named task-<key> now (bullets and numbered queue rows); the old T-<n> pattern matched none."""
+    D, root = repo
+    (root / "artifacts" / "todo_stack.md").write_text(
+        "# todo\n\n- task-0519-replication-gaps [A then H] (`_temp_x`) pcl lane.\n"
+        "  continued demo2001.\n- `0.5.20+` [A] not a row.\n"
+        "31. [H] task-aaai27-kit (legacy `T-83`) owner.\n32. ∥ [A] task-dashboard-sync standing.\n",
+        encoding="utf-8")
+    items = dict(D.stack_items())
+    assert [a for a in items if a.startswith("task-")] == [
+        "task-0519-replication-gaps", "task-aaai27-kit", "task-dashboard-sync"], list(items)
+    assert items["task-0519-replication-gaps"].endswith("continued demo2001.")
+
+
 def test_untracked_render_uses_file_time_and_says_so(repo):
     D, root = repo
     _png(root / "artifacts" / "etudes" / "papers" / "orphan" / "local.png")

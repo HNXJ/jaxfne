@@ -30,6 +30,7 @@ import argparse
 import ast
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -96,7 +97,11 @@ DEV_PYTEST_TARGETS = [
 # a dev dependency). PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 in PYTEST_ENV means the
 # plugin must be loaded explicitly with -p. The notebook sweep stays serial:
 # its scoped paths exist for Windows kernel/zmq stability under load.
-PYTEST_XDIST_ARGS = ["-p", "xdist", "-n", "auto", "--dist", "worksteal"]
+PYTEST_XDIST_ARGS = (
+    ["-p", "xdist", "-n", "auto", "--dist", "worksteal"]
+    if importlib.util.find_spec("xdist") is not None
+    else []
+)
 
 # Marker selectors for the pytest sweeps.
 #
@@ -811,8 +816,9 @@ def discover_pytest_lanes() -> list[str]:
 
 # Lanes whose tests run under xdist (profiled 2026-10-27: pcl 542 s serial, 121 s with
 # xdist; caminos 247 s, 65 s; both pass the same tests). Short lanes stay serial, where
-# worker start-up would cost more than it saves.
-XDIST_LANES = {"pcl", "caminos"}
+# worker start-up would cost more than it saves. wacongne2012 passes in 1681 s on 4 workers
+# (2026-12-25, busy host) and ran past the 3600 s step cap when serial.
+XDIST_LANES = {"pcl", "caminos", "wacongne2012"}
 
 
 def _lane_argv(lane: str) -> list[str]:

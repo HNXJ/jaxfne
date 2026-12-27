@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 from dataclasses import dataclass
@@ -430,6 +431,9 @@ def render_atlas(
     placeholder panels have no Figure. The default (False) returns the
     manifest only and writes byte-identical output.
     """
+    if importlib.util.find_spec("plotly") is None:
+        raise ImportError("render_atlas requires plotly; install jaxfne[viz]")
+
     from jaxfne.vis import canonical as C
 
     if signals is None:

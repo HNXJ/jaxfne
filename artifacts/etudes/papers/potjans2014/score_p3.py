@@ -107,6 +107,10 @@ def _score_entries(entries):
     secondary = {"SYN_fano_3ms": {
         p: _mean([e["estimands_p3v2"]["SYN_fano_3ms"][p] for e in entries])
         for p in sorted(first["SYN_fano_3ms"])}}
+    if all("SYN_popfano_3ms" in e["estimands_p3v2"] for e in entries):
+        secondary["SYN_popfano_3ms"] = {
+            p: _mean([e["estimands_p3v2"]["SYN_popfano_3ms"][p] for e in entries])
+            for p in sorted(first["SYN_popfano_3ms"])}
     primary = [rows[k] for k in sorted(first["R"])]
     primary += [rows["O-IE"], rows["O-ORD"], rows["CV"]]
     verdict = "closes" if all(r["pass"] for r in primary) else "off"

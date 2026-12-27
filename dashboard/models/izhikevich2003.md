@@ -17,19 +17,33 @@ At $v \ge 30$ mV: $v \leftarrow c$, $u \leftarrow u + d$.
 
 ## Implementation
 
-The scored arm will be the existing dense kernel `jaxfne.emitters.simulate_eig_izhikevich` with
+The scored arm is the existing dense kernel `jaxfne.emitters.simulate_eig_izhikevich` with
 per-cell $a, b, c, d$ arrays (`PORT_SPEC.md`); a NumPy transcription of the paper's program is the
 reference arm. The table above lists the library's cell-type presets (`jaxfne/presets.py`,
 `CELL_TYPE_PRESETS`), which the module labels metadata only, with no biological calibration or
 empirical validation; drives are in native current units.
 
+## Results
+
+The signed run fails three of twelve criteria: the fast-spiking cell adapts more than the limit (ISI ratio
+1.857 against 1.2), the resonator fires one spike where none is expected, and the network's median ISI CV is
+0.40 to 0.41 against a band of 0.6 to 1.5. The network passes rate (8.48 to 8.83 Hz), alpha and gamma peaks
+(`artifacts/etudes/papers/izhikevich2003/RESULT_P3.md`). The same network through the public API passes
+its checks on five seeds, with the CV criterion still failing as a paper claim (`RESULT_P6.md`). Post hoc readings of the two failing cell types pass and
+count as partial.
+
 ## Deviations and limitations
 
-- No run compares a preset's firing pattern with the paper.
-- RS, FS and LTS match the paper's Fig. 2. `VIP_IS` does not appear in the paper, and its
-  `source` field says so (`artifacts/etudes/papers/izhikevich2003/SOURCE_P1.md`).
+- The preset table is library metadata; the scored runs use the cell parameters of the paper's Fig. 2.
+- `VIP_IS` does not appear in the paper, and its `source` field says so
+  (`artifacts/etudes/papers/izhikevich2003/SOURCE_P1.md`).
 - The mapping of patterns to PV, SST and VIP interneurons is the library's labelling.
+- The paper's panels of recorded neurons (Fig. 1) and its efficiency claim at 1 ms resolution are not run.
 
 ## Reproduce
 
-Nothing is scored yet. The commands arrive with the P4 build.
+```
+python artifacts/etudes/papers/izhikevich2003/core/run_izh_core.py scored --seeds 2 3 4 5 6 --t-s 10.2 --signed --out <folder>
+```
+
+The signed command and its receipt are described in `RESULT_P6.md`.

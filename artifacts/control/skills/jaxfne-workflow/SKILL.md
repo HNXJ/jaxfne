@@ -28,6 +28,10 @@ assert jaxfne.agent.verify(run, "finite")["status"] == "PASS"
 ```
 Declare `dtype` explicitly per protocol (`float32` default; `float64` when protocol requires x64). For optimization, use `Model.tune()` (`optax_adamw` / `optax_adam`; non-`supervised` `agsdr_optax_transform` requires a direct loop); export via `vis` (`[viz]`) or `jnwb_view.to_jnwb` (`[jnwb]`).
 
+## UNIFIED MICROSCALE + MACROSCALE AUTONOMOUS WORKFLOW
+1. Compose microscale (`NeuronalTensor` spiking/compartmental populations or optional `jaxley` morphologies) with macroscale (`jansen_rit`, `rate`, `multiscale.{pkpd,mechanisms,coupling}`) nodes and physical readouts (`SphereForward` EEG/MEG, `experimental_poisson_1d`, `line_source_lfp`, `kernel_lfp`, ephaptic disc/planar operators) in one canonical lifecycle (`CircuitSpec -> construct -> Model -> simulate -> Signals`).
+2. Route specialized contribution, simulation, and research roles to the predefined subagent specs in `artifacts/control/subagents/pool.md`.
+
 ## ROUTING (invoke, do not reimplement)
 **Consumer skills (wheel-bundled, 10):**
 | Stage | Skill | Gate before advancing |

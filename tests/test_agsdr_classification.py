@@ -256,7 +256,7 @@ class TestOptaxAndCanonicalAGSDROptaxV0518:
 
 def test_r01_optax_adamw_and_chain_pass_params_with_weight_decay() -> None:
     import jax.numpy as jnp
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.core import _run_optax_clipped_loop
 
     def loss_fn(th):
@@ -276,8 +276,8 @@ def test_r01_optax_adamw_and_chain_pass_params_with_weight_decay() -> None:
 
 
 def test_r04_agsdr_transform_refused_on_model_tune_path() -> None:
-    import optax
     import pytest
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.agsdr import agsdr_optax_transform
     from jaxfne.optim.core import _resolve_optimizer
 
@@ -295,8 +295,8 @@ def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> N
     """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
     import math
 
-    import optax
     import pytest
+    optax = pytest.importorskip("optax")
     import jaxfne
     from jaxfne.optim import OptimizerSpec
     from jaxfne.optim.agsdr import agsdr_optax_transform
@@ -338,7 +338,7 @@ def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> N
 
 def test_agsdr_update_without_aux_updates_is_the_inner_update_in_every_mode() -> None:
     import numpy as np
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.agsdr import agsdr_optax_transform
 
     params = jnp.asarray([1.0, -0.5], dtype=jnp.float32)
@@ -354,7 +354,7 @@ def test_agsdr_update_without_aux_updates_is_the_inner_update_in_every_mode() ->
 def test_r07_agsdr_x64_lax_scan_preserves_float64_leaf_dtypes() -> None:
     import jax
     import jax.numpy as jnp
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.agsdr import agsdr_optax_transform
 
     with jax.enable_x64():
@@ -380,7 +380,7 @@ def test_r07_agsdr_x64_lax_scan_preserves_float64_leaf_dtypes() -> None:
 def test_r09_k_alpha_debias_converges_on_constant_variance_stream() -> None:
     import jax
     import jax.numpy as jnp
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.agsdr import agsdr_optax_transform
 
     tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-B", ema_decay=0.9, k_alpha=3)
@@ -398,7 +398,7 @@ def test_r09_k_alpha_debias_converges_on_constant_variance_stream() -> None:
 
 
 def test_r16_optax_adamw_config_and_duck_type_status() -> None:
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne._config import Configuration
     from jaxfne.optim.core import _resolve_optimizer
 
@@ -412,7 +412,7 @@ def test_r16_optax_adamw_config_and_duck_type_status() -> None:
 def test_agsdr_alpha_one_mixing_equals_inner_optimizer_exactly() -> None:
     """With alpha_t == 1 the mixed gradient is the plain one, whatever aux_updates say."""
     import numpy as np
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.agsdr import agsdr_optax_transform
 
     params = jnp.asarray([1.0, -0.5, 0.25], dtype=jnp.float32)
@@ -431,7 +431,7 @@ def test_agsdr_alpha_one_mixing_equals_inner_optimizer_exactly() -> None:
 def test_agsdr_v_mixing_follows_documented_alpha_formula() -> None:
     """AGSDR-V: alpha = clip((v_r - c)/(v_s + v_r - 2c)) with c = 0, EMA-debiased variances, by hand."""
     import numpy as np
-    import optax
+    optax = pytest.importorskip("optax")
     from jaxfne.optim.agsdr import agsdr_optax_transform
 
     s0, s1 = np.array([1.0, 0.0, 0.0]), np.array([1.0, 1.0, 0.0])

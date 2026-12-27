@@ -430,6 +430,31 @@ Reports properties of the operators as Python floats, computed with NumPy on the
 
 ---
 
+### `disc_averaged_potential_v(delta_um, source_radius_um, obs_radius_um, current_pA=1.0, sigma_s_per_m=0.3) -> Array`
+
+Coaxial disc-averaged mutual extracellular potential (V) between a uniform thin source disc of radius `source_radius_um` and a coaxial receiving disc of radius `obs_radius_um` separated axially by `delta_um`. Strictly reciprocal for unequal radii: `G_avg(delta, R1, R2) == G_avg(-delta, R2, R1)`. Uses the exact circle-circle overlap integral evaluated with 64-point Gauss-Legendre quadrature on `(0, pi/2)`, normalized by `max(R1, R2)` to keep intermediates `O(1)` in float32 and float64. The gradient with respect to `delta_um` at `0` evaluates to `0`.
+
+### `disc_averaged_potential_matrix(source_z_um, source_radius_um, obs_z_um, obs_radius_um, sigma_s_per_m=0.3) -> Array`
+
+Builds the reciprocal `(K_obs, M_src)` matrix `G_avg` in `V / pA` from `disc_averaged_potential_v`. Unlike on-axis `disc_potential_matrix`, `G_avg` is symmetric when sources and observers share the same positions even with unequal disc radii.
+
+### `density_conservation_scale(n_sim, n_bio, *, conserve, coherence_sim=0.0, coherence_bio=None) -> Array`
+
+Per-cell current scaling factor `beta` conserving the declared population quantity (`coherence_bio=None` defaults to `coherence_sim`):
+
+| `conserve` | `beta` | Conserved quantity |
+|---|---|---|
+| `"total_current"` / `"coherent_power"` | `n_sim / n_bio` | `N * beta` and coherent field power `N^2 * beta^2` |
+| `"incoherent_power"` | `sqrt(n_sim / n_bio)` | incoherent field power `N * beta^2` |
+| `"finite_coherence_power"` | `sqrt((n_sim * (1 + c_sim * (n_sim - 1))) / (n_bio * (1 + c_bio * (n_bio - 1))))` | expected field variance / power under pairwise coherence `c` in `[0, 1]` |
+| `"per_cell_current"` | `1.0` | single-cell current amplitude |
+
+### `finite_coherence_ephaptic_calibration(field_op, obs_index, gL_nS, k_eph_mm, *, n_sim, n_bio=None, coherence_sim=0.0, coherence_bio=None, cross_to_self_ratio=None, target_rms_mv_per_mm=None, model_rms_mv_per_mm=None, conserve="finite_coherence_power", local_mask=None) -> dict`
+
+Calibrates `planar_ephaptic_coupling_matrix` with explicit separation between field power / variance (`coherence_acts_on = "field_variance_power"`) and RMS field amplitude (`sqrt`). When both `target_rms_mv_per_mm` and `model_rms_mv_per_mm` are supplied, `calibration_mode = "rms_field"` and `alpha_calibrated = target_rms_mv_per_mm / model_rms_mv_per_mm`. When neither is supplied, `calibration_mode = "variance_scaling"`, `power_factor = finite_coherence_power_ratio * density_scale^2`, and `alpha_calibrated = sqrt(power_factor)`, where `M_bio = cross_to_self_ratio` or `coherence_bio * (n_bio - 1)` (matching `cross_to_self_power_ratio`). Passing only one RMS argument, both `cross_to_self_ratio` and `coherence_bio`, or `cross_to_self_ratio > max(n_bio - 1, 0)` raises `ValueError`.
+
+---
+
 ### Example
 
 ```python

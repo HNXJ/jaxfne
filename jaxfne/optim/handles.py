@@ -418,7 +418,7 @@ def _tune_handles_soft_rate_optax(
     import jax.numpy as jnp
 
     from .._model import TuneResult
-    from .._model_evaluate import _evaluate_soft_rate_targets
+    from .._model_evaluate import _evaluate_soft_rate_targets, _soft_rate_options
 
     require_optax()
 
@@ -442,6 +442,7 @@ def _tune_handles_soft_rate_optax(
         [0.5 * (bounds[name][0] + bounds[name][1]) for name in names],
         dtype=jnp.float32,
     )
+    rate_options = _soft_rate_options(objective)
 
     def loss_fn(value: jax.Array) -> jax.Array:
         candidate = model
@@ -454,6 +455,7 @@ def _tune_handles_soft_rate_optax(
             targets_hz=targets_hz,
             duration_ms=float(simulation.duration_ms),
             dt_ms=float(simulation.dt_ms),
+            **rate_options,
         )
 
     from .core import _resolve_optax_tx, _run_optax_clipped_loop

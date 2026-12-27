@@ -6,7 +6,6 @@ import math
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 import pytest
 
 import jaxfne
@@ -25,6 +24,7 @@ from jaxfne.optim.core import _run_optax_clipped_loop
 
 def test_b1_run_optax_clipped_loop_matches_best_theta_and_best_loss() -> None:
     """B1: Under an overshooting LR, best_loss MUST equal loss_fn(best_theta) exactly."""
+    optax = pytest.importorskip("optax")
     def loss_fn(th: jax.Array) -> jax.Array:
         return jnp.sum((th - jnp.array([1.0, 1.0], dtype=th.dtype)) ** 2)
 
@@ -51,6 +51,7 @@ def test_b1_run_optax_clipped_loop_matches_best_theta_and_best_loss() -> None:
 
 def test_b2_tune_source_scale_optax_accepts_optax_adamw() -> None:
     """B2: _tune_source_scale_optax passes params=scale_cur so optax_adamw works and matches best_loss."""
+    pytest.importorskip("optax")
     cfg = (
         jaxfne.configuration()
         .network(n=20, cell_types={"E": 0.8, "PV": 0.2})
@@ -78,6 +79,7 @@ def test_b2_tune_source_scale_optax_accepts_optax_adamw() -> None:
 @pytest.mark.x64
 def test_b3_x64_no_float32_truncation_in_optim_and_agsdr() -> None:
     """B3: Under x64=True, _run_optax_clipped_loop and agsdr_optax_transform preserve float64 precision."""
+    optax = pytest.importorskip("optax")
     alpha_exact = 1.0 / 3.0
     tx = agsdr_optax_transform(optax.sgd(1.0), mode="static_gsdr", static_alpha=alpha_exact)
     params = jnp.array([1.0], dtype=jnp.float64)

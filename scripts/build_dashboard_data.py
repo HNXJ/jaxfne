@@ -596,6 +596,155 @@ def check_dev_lane(spec):
         raise BuildError(f"paper {spec['id']}: dev lane sha {lane['sha']} is not in HEAD's history")
 
 
+# Main lesson (HN 2026-12-24, artifacts/etudes/meta/lesson_ruling_2026-12-24.md). The state of a lesson
+# is derived here from its tests and conditions; it is never stored in the sources and signs nothing.
+LESSON_TEST_STATES = ("holds", "holds with a condition", "partly", "fails", "not tested")
+LESSON_HOLDING = ("holds", "holds with a condition")
+LESSON_CONDITION_KINDS = ("engine", "seed", "parameter", "scale", "numerics", "setup", "scoring")
+LESSON_STATES = ("shown", "shown with conditions", "partly shown", "not shown", "not tested")
+LESSON_KEYS = ("claim", "source", "chosen", "tests", "conditions")
+LESSON_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def lesson_state(tests, conditions):
+    """The state of a lesson from its built tests (dicts with state and discriminating) and its conditions.
+
+    shown: every test holds, no conditions. shown with conditions: every test holds or holds with a
+    condition. partly shown: some test holds or partly holds. not shown: none holds, one fails. Otherwise
+    not tested. A test that would pass without the lesson being true is not discriminating; with no
+    discriminating test that holds, the state cannot exceed partly shown."""
+    states = [t["state"] for t in tests]
+    every = all(s in LESSON_HOLDING for s in states)
+    discriminated = any(t["discriminating"] and t["state"] in LESSON_HOLDING for t in tests)
+    if every and discriminated:
+        return "shown" if all(s == "holds" for s in states) and not conditions else "shown with conditions"
+    if any(s in LESSON_HOLDING or s == "partly" for s in states):
+        return "partly shown"
+    if "fails" in states:
+        return "not shown"
+    return "not tested"
+
+
+def lesson_text(p, owner, value, what):
+    if not isinstance(value, str) or not value.strip():
+        raise BuildError(f"paper {p.id}: {owner} needs a non-empty {what}")
+    return value.strip()
+
+
+def criteria_test_state(p, owner, ids, criteria):
+    """State of a lesson test scored by criteria. A repeated id (groups, seeds) holds only when all its
+    rows pass; the test holds when every id holds, fails when none holds and one fails."""
+    if not isinstance(ids, list) or not ids:
+        raise BuildError(f"paper {p.id}: {owner} names no criteria")
+    if len(set(ids)) != len(ids):
+        raise BuildError(f"paper {p.id}: {owner} repeats a criterion id in {ids}")
+    known = sorted({c["id"] for c in criteria})
+    each = []
+    rows = 0
+    for cid in ids:
+        hits = [c["verdict"] for c in criteria if c["id"] == cid]
+        if not hits:
+            raise BuildError(f"paper {p.id}: {owner} names criterion id {cid!r}, which the paper does not "
+                             f"score (known: {known})")
+        rows += len(hits)
+        if all(v == "pass" for v in hits):
+            each.append("holds")
+        elif all(v == "pending" for v in hits):
+            each.append("not tested")
+        elif "pass" in hits:
+            each.append("partly")
+        else:
+            each.append("fails")
+    if all(s == "holds" for s in each):
+        return "holds", f"every one of {rows} scored rows passes ({', '.join(ids)})."
+    if all(s == "not tested" for s in each):
+        return "not tested", f"no scored row yet ({', '.join(ids)})."
+    if any(s in ("holds", "partly") for s in each):
+        return "partly", f"some of {rows} scored rows pass ({', '.join(ids)})."
+    return "fails", f"no scored row passes ({', '.join(ids)})."
+
+
+def build_lesson_test(p, spec, criteria, repo_url):
+    if not isinstance(spec, dict):
+        raise BuildError(f"paper {p.id}: a lesson test is not an object")
+    tid = lesson_text(p, "a lesson test", spec.get("id"), "id")
+    owner = f"lesson test {tid!r}"
+    text = lesson_text(p, owner, spec.get("text"), "text")
+    if not isinstance(spec.get("discriminating"), bool):
+        raise BuildError(f"paper {p.id}: {owner} needs discriminating true or false")
+    ev = spec.get("evidence")
+    if not isinstance(ev, dict) or ("criteria" in ev) == ("record" in ev):
+        raise BuildError(f"paper {p.id}: {owner} needs evidence with either criteria or a record")
+    if "criteria" in ev:
+        if set(ev) != {"criteria"}:
+            raise BuildError(f"paper {p.id}: {owner} evidence by criteria carries nothing else")
+        state, note = criteria_test_state(p, owner, ev["criteria"], criteria)
+        record, record_url, ids = None, None, list(ev["criteria"])
+    else:
+        if set(ev) != {"record", "state", "note"}:
+            raise BuildError(f"paper {p.id}: {owner} evidence by record has exactly record, state and note")
+        state = ev["state"]
+        if state not in LESSON_TEST_STATES:
+            raise BuildError(f"paper {p.id}: {owner} state {state!r} is not one of {list(LESSON_TEST_STATES)}")
+        note = lesson_text(p, owner, ev["note"], "note")
+        record = lesson_text(p, owner, ev["record"], "record path")
+        if not (ROOT / record).is_file():
+            raise BuildError(f"paper {p.id}: {owner} record {record} is not in the tree")
+        record_url, ids = f"{repo_url}/blob/dev/{record}", None
+    return {"id": tid, "text": text, "discriminating": spec["discriminating"], "state": state, "note": note,
+            "criteria": ids, "record": record, "record_url": record_url}
+
+
+def build_lesson(p, spec, criteria, repo_url):
+    """The main lesson of a paper (None without one). The state is derived from the tests and the listed
+    conditions; a lesson is refused on a core-method row, on an unknown or ambiguous criterion id, on an
+    unknown kind or state, on a missing record, and on 'holds with a condition' with no condition listed."""
+    block = spec.get("lesson")
+    if block is None:
+        return None
+    if spec.get("class") == "core method":
+        raise BuildError(f"paper {p.id}: a core-method entry carries no lesson")
+    if not isinstance(block, dict):
+        raise BuildError(f"paper {p.id}: lesson is not a block")
+    extra = sorted(set(block) - set(LESSON_KEYS))
+    if extra:
+        raise BuildError(f"paper {p.id}: lesson has unknown key(s) {extra}; its state is derived, not stored")
+    claim = lesson_text(p, "lesson", block.get("claim"), "claim")
+    source = lesson_text(p, "lesson", block.get("source"), "source")
+    chosen = block.get("chosen")
+    if not isinstance(chosen, str) or not LESSON_DATE.fullmatch(chosen):
+        raise BuildError(f"paper {p.id}: lesson chosen must be a date YYYY-MM-DD, not {chosen!r}")
+    specs = block.get("tests")
+    if not isinstance(specs, list) or not specs:
+        raise BuildError(f"paper {p.id}: lesson needs a non-empty tests list")
+    tests = [build_lesson_test(p, t, criteria, repo_url) for t in specs]
+    seen = set()
+    for t in tests:
+        if t["id"] in seen:
+            raise BuildError(f"paper {p.id}: lesson test id {t['id']!r} repeats")
+        seen.add(t["id"])
+    conditions = []
+    for c in block.get("conditions", []):
+        if not isinstance(c, dict) or c.get("kind") not in LESSON_CONDITION_KINDS:
+            raise BuildError(f"paper {p.id}: lesson condition kind must be one of {list(LESSON_CONDITION_KINDS)}")
+        conditions.append({"kind": c["kind"], "text": lesson_text(p, "lesson condition", c.get("text"), "text")})
+    if not conditions and any(t["state"] == "holds with a condition" for t in tests):
+        raise BuildError(f"paper {p.id}: a test holds with a condition but the lesson lists no conditions")
+    return {"claim": claim, "source": source, "chosen": chosen, "state": lesson_state(tests, conditions),
+            "tests": tests, "conditions": conditions}
+
+
+def notebook_link(spec):
+    """Dashboard-relative path of the paper's notebook, or None. A named notebook must exist."""
+    slug = spec.get("notebook")
+    if slug is None:
+        return None
+    rel = f"notebooks/{slug}.html"
+    if not re.fullmatch(r"[a-z0-9-]+", str(slug)) or not (ROOT / "dashboard" / rel).is_file():
+        raise BuildError(f"paper {spec['id']}: notebook {slug!r} is not a file dashboard/notebooks/<slug>.html")
+    return rel
+
+
 def build_paper(spec, files, repo_url, specs_by_id=None):
     check_dev_lane(spec)
     p = Paper(spec, files, repo_url)
@@ -609,6 +758,7 @@ def build_paper(spec, files, repo_url, specs_by_id=None):
         "class": cls,
         "question": spec.get("question", ""),
         "page": model_page(spec),
+        "notebook": notebook_link(spec),
         "release": spec["release"],
         "tier": spec["tier"],
         "stage": spec.get("stage"),
@@ -628,6 +778,7 @@ def build_paper(spec, files, repo_url, specs_by_id=None):
         "open": list(spec.get("open", [])),
         "verdict_summary": build_verdict_summary(spec, criteria, library),
         "replica": build_replica(spec, specs_by_id or {spec["id"]: spec}),
+        "lesson": build_lesson(p, spec, criteria, repo_url),
     }
 
 
@@ -670,6 +821,106 @@ def build_library_path(p, spec):
 REPLICA_CREDIT = {"pass": 1.0, "partial": 0.5, "fail": 0.0, "not run": 0.0}
 
 
+# Panel states (verdict scale, HN 2026-12-25). The strict status above is never changed; the state is
+# derived from it plus the optional recovery, conditions and missing keys of a panel and the open block
+# of the replica. A source never stores a state.
+STATE_ORDER = ("pass", "conditional pass", "recovery pass (minimal)", "recovery pass (considerable)",
+               "partial", "recovery open", "fail", "missing", "not run")
+RECOVERY_SIZES = ("minimal", "considerable")
+RECOVERY_KEYS = ("adjustment", "size", "mechanism_kept", "mechanism_check", "evidence")
+OPEN_KEYS = ("paper", "code", "evidence")
+
+
+def is_text(v):
+    return isinstance(v, str) and bool(v.strip())
+
+
+PANEL_KEYS = ("id", "status", "note", "evidence", "recovery", "conditions", "missing")
+
+
+def check_evidence(owner, label, path):
+    """Evidence must be a regular file inside the repository, named by a plain relative path (no '..', no link)."""
+    if Path(path).is_absolute() or ".." in Path(path).parts or path.endswith("/"):
+        raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository: "
+                         "use a relative path without '..'")
+    target = (ROOT / path).resolve()
+    if not target.exists():
+        raise BuildError(f"{owner}: {label} {path!r} does not exist")
+    if not target.is_file() or target != ROOT.resolve() / path:
+        raise BuildError(f"{owner}: {label} {path!r} is not a file inside the repository")
+
+
+def check_open_block(pid, block, panels):
+    """The replica's open block or None; an incomplete one raises.
+
+    Keys: paper, code and evidence, and optionally no_public_code, the ids of the panels whose model has
+    no public code that we found. Those panels do not count as open."""
+    if block is None:
+        return None
+    if not isinstance(block, dict) or not all(is_text(block.get(k)) for k in OPEN_KEYS):
+        raise BuildError(f"paper {pid}: replica open block is incomplete (needs {list(OPEN_KEYS)})")
+    extra = sorted(set(block) - set(OPEN_KEYS) - {"no_public_code"})
+    if extra:
+        raise BuildError(f"paper {pid}: replica open block has unknown key(s) {extra}")
+    check_evidence(f"paper {pid}", "replica open evidence", block["evidence"])
+    if "no_public_code" in block:
+        ids = block["no_public_code"]
+        if not isinstance(ids, list) or not ids or not all(is_text(i) for i in ids):
+            raise BuildError(f"paper {pid}: replica open no_public_code must be a non-empty list of panel ids")
+        absent = sorted(set(ids) - {item["id"] for item in panels})
+        if absent:
+            raise BuildError(f"paper {pid}: replica open no_public_code names unknown panel(s) {absent}")
+    return block
+
+
+def check_recovery(pid, pan, item):
+    """True when the panel carries a complete recovery whose evidence exists; raises on a bad block."""
+    rec = item.get("recovery")
+    if rec is None:
+        return False
+    if item["status"] != "fail":
+        raise BuildError(f"paper {pid}: replica panel {pan} has a recovery on a panel that did not fail")
+    if not isinstance(rec, dict) or not all(is_text(rec.get(k)) for k in RECOVERY_KEYS):
+        raise BuildError(f"paper {pid}: replica panel {pan} recovery is incomplete (needs {list(RECOVERY_KEYS)})")
+    if rec["size"] not in RECOVERY_SIZES:
+        raise BuildError(f"paper {pid}: replica panel {pan} recovery size {rec['size']!r} is not one of "
+                         f"{list(RECOVERY_SIZES)}")
+    check_evidence(f"paper {pid}", f"replica panel {pan} recovery evidence", rec["evidence"])
+    return True
+
+
+def panel_state(pid, item, open_block):
+    """The derived state of one panel (see the verdict scale)."""
+    pan = item["id"]
+    status = item["status"]
+    if "state" in item:
+        raise BuildError(f"paper {pid}: replica panel {pan} stores a state; it is derived, not stored")
+    extra = sorted(set(item) - set(PANEL_KEYS))
+    if extra:
+        raise BuildError(f"paper {pid}: replica panel {pan} has unknown key(s) {extra}")
+    conditions = item.get("conditions")
+    if conditions is not None:
+        if status != "pass":
+            raise BuildError(f"paper {pid}: replica panel {pan} has conditions on a panel that did not pass")
+        if not isinstance(conditions, list) or not conditions or not all(is_text(c) for c in conditions):
+            raise BuildError(f"paper {pid}: replica panel {pan} conditions must be a non-empty list of texts")
+    if "missing" in item:
+        if status != "not run":
+            raise BuildError(f"paper {pid}: replica panel {pan} has missing on a panel that was run")
+        if not is_text(item["missing"]):
+            raise BuildError(f"paper {pid}: replica panel {pan} missing must be a non-empty text")
+    if check_recovery(pid, pan, item):
+        return f"recovery pass ({item['recovery']['size']})"
+    if status == "fail":
+        is_open = open_block is not None and pan not in open_block.get("no_public_code", [])
+        return "recovery open" if is_open else "fail"
+    if status == "pass" and conditions:
+        return "conditional pass"
+    if status == "not run" and "missing" in item:
+        return "missing"
+    return status
+
+
 def replica_panels(pid, block):
     """Validated (panels, excluded) of a replica block that lists panels."""
     panels = block.get("panels")
@@ -686,8 +937,8 @@ def replica_panels(pid, block):
             raise BuildError(f"paper {pid}: replica panel {pan} status {item.get('status')!r} is not one of "
                              f"{list(REPLICA_CREDIT)}")
         ev = item.get("evidence")
-        if ev is not None and not (ROOT / ev).exists():
-            raise BuildError(f"paper {pid}: replica panel {pan} evidence {ev!r} does not exist")
+        if ev is not None:
+            check_evidence(f"paper {pid}", f"replica panel {pan} evidence", ev)
     for item in excluded:
         if item.get("id") in seen:
             raise BuildError(f"paper {pid}: replica id {item.get('id')!r} is both scored and excluded")
@@ -706,8 +957,9 @@ def build_replica(spec, specs_by_id):
     block = spec.get("replica")
     counts = {s: 0 for s in REPLICA_CREDIT}
     if block is None:
-        return {"score": None, "panels": 0, "excluded": 0, "counts": counts, "same_as": None,
-                "scope": None, "items": []}
+        return {"score": None, "panels": 0, "excluded": 0, "counts": counts,
+                "states": {s: 0 for s in STATE_ORDER}, "same_as": None, "scope": None, "items": [],
+                "open": None}
     same_as = block.get("same_as")
     source = block
     if same_as is not None:
@@ -716,12 +968,17 @@ def build_replica(spec, specs_by_id):
             raise BuildError(f"paper {pid}: replica same_as {same_as!r} names no paper with panels")
         source = target
     panels, excluded = replica_panels(pid, source)
-    for item in panels:
+    open_block = check_open_block(pid, source.get("open"), panels)
+    items = [{**item, "state": panel_state(pid, item, open_block)} for item in panels]
+    states = {s: 0 for s in STATE_ORDER}
+    for item in items:
         counts[item["status"]] += 1
+        states[item["state"]] += 1
     credit = sum(REPLICA_CREDIT[item["status"]] for item in panels)
     score = int(100.0 * credit / len(panels) + 0.5)
     return {"score": score, "panels": len(panels), "excluded": len(excluded), "counts": counts,
-            "same_as": same_as, "scope": source.get("scope"), "items": list(panels)}
+            "states": states, "same_as": same_as, "scope": source.get("scope"), "items": items,
+            "open": open_block}
 
 
 def build_verdict_summary(spec, criteria, library):

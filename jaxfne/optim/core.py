@@ -1607,6 +1607,7 @@ def _tune_matrix_agsdr_optax(
     import jax.numpy as jnp
     import numpy as np
 
+    from jaxfne._model_evaluate import _soft_rate_options
     from jaxfne.emitters import is_placeholder_dense_W
 
     emitter0 = model.params["emitter"]
@@ -1653,6 +1654,8 @@ def _tune_matrix_agsdr_optax(
                     targets_hz_for_inner = dict(meta.get("targets_hz", {}))
                     break
 
+    rate_options = _soft_rate_options(objective)
+
     def _inner_loss_fn(W_flat: jax.Array, candidate_model: Any) -> jax.Array:
         """Differentiable inner-loop loss using soft rate surrogate.
 
@@ -1663,7 +1666,9 @@ def _tune_matrix_agsdr_optax(
         # We cannot JIT over the full simulation easily, so use V_m from
         # a fast forward pass (no JIT, no spike reset in loss path).
         try:
-            fast_sim = _replace(simulation, duration_ms=min(float(simulation.duration_ms), 50.0))
+            # 50 ms of measured time: a declared burn-in comes on top of it.
+            fast_ms = rate_options.get("burn_in_ms", 0.0) + 50.0
+            fast_sim = _replace(simulation, duration_ms=min(float(simulation.duration_ms), fast_ms))
             sigs = candidate_model.simulate(fast_sim)
             if groups_for_inner:
                 loss = _evaluate_soft_rate_targets(
@@ -1672,6 +1677,7 @@ def _tune_matrix_agsdr_optax(
                     targets_hz=targets_hz_for_inner,
                     duration_ms=float(fast_sim.duration_ms),
                     dt_ms=float(fast_sim.dt_ms),
+                    **rate_options,
                 )
             else:
                 # Fallback: mean V_m should be near threshold
@@ -2239,6 +2245,7 @@ def _tune_scalar_soft_rate_optax(
     require_optax()
 
     from jaxfne.core import TuneResult, json_safe, _model_with_scalar_parameter, _evaluate_soft_rate_targets
+    from jaxfne._model_evaluate import _soft_rate_options
 
     # Edge-list-authoritative models (placeholder emitter.W, topology in
     # params["edge_list"]) scale through host-side numpy in
@@ -2275,6 +2282,8 @@ def _tune_scalar_soft_rate_optax(
         }
         return TuneResult(best_parameters={}, best_score=float("inf"), history=[], summary=json_safe(report), model=model)
 
+    rate_options = _soft_rate_options(objective)
+
     def loss_fn(value: jax.Array) -> jax.Array:
         candidate = _model_with_scalar_parameter(model, parameter, value)
         signals = candidate.simulate(simulation)
@@ -2284,6 +2293,7 @@ def _tune_scalar_soft_rate_optax(
             targets_hz=targets_hz,
             duration_ms=float(simulation.duration_ms),
             dt_ms=float(simulation.dt_ms),
+            **rate_options,
         )
 
     # The start is 1.0 clipped to the declared bounds (it is returned when no step improves).

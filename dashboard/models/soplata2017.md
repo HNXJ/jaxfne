@@ -10,7 +10,7 @@ Single-compartment HH-type TC (`I_Na, I_K, I_L, I_T, I_h`) and RE (`I_Na, I_K, I
 
 - Standalone JAX implementation: `artifacts/etudes/papers/soplata2017/soplata2017_api.py`
 - Public-API `P6` qualification: `artifacts/etudes/papers/soplata2017/p6/run_p6_public_api.py`
-- Interactive notebook: [soplata-2017.html](../notebooks/soplata-2017.html)
+- Interactive notebook: [soplata-2017.html](notebooks/soplata-2017.html)
 
 ## Status
 

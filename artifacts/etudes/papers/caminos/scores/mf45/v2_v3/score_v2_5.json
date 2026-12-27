@@ -1,0 +1,2814 @@
+{
+ "git_sha": "bd0cd387c7246bd3aa6bb85c25d9cd928b7e4af2",
+ "criteria": "CRITERIA_MF45_v2.md",
+ "owner_signed": false,
+ "post_hoc": true,
+ "fig5a": {
+  "printed": {
+   "receipt": "fig5a_sweep_8516c721.json",
+   "first_stable_ns": {
+    "PVSOM": 0.8,
+    "SOMSOM": 1.4
+   },
+   "G1": true,
+   "G2": false
+  },
+  "code": {
+   "receipt": "fig5a_sweep_tvcode_8a6ccfc4.json",
+   "first_stable_ns": {
+    "PVSOM": 0.8,
+    "SOMSOM": 1.7
+   },
+   "G1": true,
+   "G2": true
+  }
+ },
+ "fig5b": {
+  "printed": {
+   "criteria": {
+    "T1": false,
+    "T2": false,
+    "T3": false,
+    "L1": false,
+    "L2": false,
+    "L3": false,
+    "R1": false,
+    "R2": false,
+    "R3": false,
+    "F1": false,
+    "F2": false,
+    "F3": false,
+    "F4": false
+   },
+   "reproduces_printed_figure": false,
+   "must_fail_drive0_oscillates": false,
+   "top": {
+    "oscillating": false,
+    "amplitude_hz": 0.0,
+    "freq_hz": 0.0,
+    "mean_hz": [
+     0.5024414428447993,
+     3.2842092357202475,
+     0.015313004408208689
+    ],
+    "lag_ms": null,
+    "period_ms": null
+   },
+   "extrema_hz": {
+    "E": [
+     0.5024414428453223,
+     0.5024414428453223
+    ],
+    "PV": [
+     3.284209235722388,
+     3.284209235722388
+    ],
+    "SOM": [
+     0.015313004408219644,
+     0.015313004408219644
+    ]
+   },
+   "sweeps": {
+    "PVSOM": {
+     "oscillating_at_0": false,
+     "A1_amplitude_not_rising": true,
+     "A2_transition": true,
+     "first_stable_ns": 0.0,
+     "max_rise_hz": 0.0
+    },
+    "SOMSOM": {
+     "oscillating_at_0": false,
+     "A1_amplitude_not_rising": true,
+     "A2_transition": true,
+     "first_stable_ns": 0.0,
+     "max_rise_hz": 0.0
+    }
+   },
+   "points": {
+    "PVSOM": [
+     {
+      "g": 0.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024414428447993,
+       3.2842092357202475,
+       0.015313004408208689
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5032377700117472,
+       3.2920335201777537,
+       0.009395436847645459
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5037363475272285,
+       3.296926461556108,
+       0.005696913146585617
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5040426863378515,
+       3.2999305913225765,
+       0.003426903350998597
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5042284880495392,
+       3.301751844411168,
+       0.002050999726023407
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5043402167334755,
+       3.3028467249378797,
+       0.0012239545697307619
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5044070387252554,
+       3.3035014369660867,
+       0.0007294393395732247
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5044468776471407,
+       3.3038917346566983,
+       0.0004346542324213176
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5044705942201131,
+       3.304124069854757,
+       0.0002591802350744892
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5044847092434834,
+       3.3042623403855322,
+       0.00015475142014757652
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5044931151645865,
+       3.304344682938857,
+       9.256280458468779e-05
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5044981275848449,
+       3.304393782894315,
+       5.5480630498168314e-05
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045011217312516,
+       3.304423112320498,
+       3.332999828294972e-05
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504502914009207,
+       3.3044406686559884,
+       2.007085112728549e-05
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045039893303467,
+       3.3044512019870713,
+       1.211572792042183e-05
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045046360660568,
+       3.304457537088033,
+       7.331252630360296e-06
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045050260017765,
+       3.3044613567038885,
+       4.446554394023803e-06
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045052616890635,
+       3.3044636653760513,
+       2.7029735683710144e-06
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504505404489464,
+       3.3044650641706217,
+       1.6465558012740665e-06
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045054912127117,
+       3.304465913665709,
+       1.0049902953308703e-06
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045055439961635,
+       3.3044664307087754,
+       6.14504929798838e-07
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045055761887072,
+       3.304466746049185,
+       3.763477807852859e-07
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504505595860507,
+       3.304466938744784,
+       2.3081975931058697e-07
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056079019398,
+       3.304467056691619,
+       1.4174036316413904e-07
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056152836757,
+       3.3044671290001335,
+       8.712997898307231e-08
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504505619815279,
+       3.304467173394086,
+       5.360582264667177e-08
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056226005512,
+       3.3044672006763403,
+       3.3002308420500996e-08
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056243139827,
+       3.3044672174573284,
+       2.032749624604697e-08
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056253682354,
+       3.304467227789314,
+       1.252425362463931e-08
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056260180891,
+       3.3044672341502026,
+       7.717411885467556e-09
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056264184752,
+       3.304467238077457,
+       4.7552063980843314e-09
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504505626664836,
+       3.304467240493755,
+       2.929366043856383e-09
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504505626817286,
+       3.3044672419810244,
+       1.8039147864451753e-09
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056269115551,
+       3.30446724289859,
+       1.110275855689056e-09
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056269689329,
+       3.3044672434653273,
+       6.828975594822379e-10
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270042756,
+       3.3044672438127165,
+       4.196914989194481e-10
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270267902,
+       3.304467244029967,
+       2.576900929811571e-10
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270395315,
+       3.304467244161116,
+       1.5805344742610492e-10
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270479312,
+       3.30446724424544,
+       9.682720242715493e-11
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270536407,
+       3.304467244292195,
+       5.924190634254742e-11
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270562608,
+       3.3044672443219407,
+       3.619532506342233e-11
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270584815,
+       3.3044672443391185,
+       2.2081255063569612e-11
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270596056,
+       3.304467244351216,
+       1.3449345821567104e-11
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270606557,
+       3.304467244362025,
+       8.177964620386906e-12
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270609208,
+       3.3044672443647833,
+       4.9638493088431865e-12
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270610021,
+       3.3044672443655063,
+       3.007363223641521e-12
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.504505627061012,
+       3.304467244367504,
+       1.8185014788103712e-12
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270610264,
+       3.304467244367673,
+       1.0974134076294818e-12
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270610768,
+       3.3044672443681686,
+       6.608847911378134e-13
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270610779,
+       3.3044672443681824,
+       3.9714749699570354e-13
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 5.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5045056270610813,
+       3.304467244368214,
+       2.3813415819173575e-13
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     }
+    ],
+    "SOMSOM": [
+     {
+      "g": 0.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024414428447993,
+       3.2842092357202475,
+       0.015313004408208689
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024459817966745,
+       3.2842538654193194,
+       0.0152792392110565
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502450366991997,
+       3.284296982936249,
+       0.015246618195416633
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502454601036832,
+       3.28433861393939,
+       0.015215121937220173
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024586864237734,
+       3.284378782959684,
+       0.015184731858073482
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024626255361906,
+       3.284417513467771,
+       0.015155430191432165
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024664206525326,
+       3.2844548279098484,
+       0.01512719995143045
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024700739511693,
+       3.284490747723574,
+       0.015100024902883117
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502473587514374,
+       3.2845252933946547,
+       0.015073889533491631
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024769633285352,
+       3.2845584845081195,
+       0.015048779027392392
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502480203292736,
+       3.284590339739473,
+       0.01502467924030888
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024833092163661,
+       3.2846208769189937,
+       0.015001576676165907
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024862828282479,
+       3.2846501130516774,
+       0.01497945846495968
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024891257720078,
+       3.2846780643296483,
+       0.014958312342069107
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024918396160524,
+       3.2847047461846026,
+       0.014938126628521177
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024944258522998,
+       3.28473017330156,
+       0.014918890212583693
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5024968858961814,
+       3.284754359629232,
+       0.014900592532396045
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502499221095102,
+       3.28477731841781,
+       0.014883223559535795
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025014327242854,
+       3.284799062224881,
+       0.014866773783674398
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025035219926606,
+       3.2848196029524845,
+       0.014851234198013633
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025054900434925,
+       3.2848389518585974,
+       0.014836596285694295
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502507337956147,
+       3.2848571195500402,
+       0.014822852006963769
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025090667466177,
+       3.2848741160443575,
+       0.01480999378725319
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025106773715321,
+       3.2848899507509453,
+       0.014798014505797054
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025121707255441,
+       3.284904632483817,
+       0.014786907485133949
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025135476476904,
+       3.28491816949173,
+       0.014776666481348897
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025148089192327,
+       3.2849305694699016,
+       0.014767285674755454
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025159552664032,
+       3.284941839560105,
+       0.014758759661387242
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025169873584788,
+       3.2849519863520156,
+       0.01475108344501161
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025179058124672,
+       3.284961015920989,
+       0.014744252429866461
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025187111932611,
+       3.284968933831786,
+       0.014738262413740464
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025194040132354,
+       3.2849757451047576,
+       0.014733109581697889
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025199847321097,
+       3.284981454289599,
+       0.014728790500495649
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025204537618874,
+       3.284986065424881,
+       0.014725302113173624
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025208114624505,
+       3.28498958205472,
+       0.014722641734468377
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025210581446358,
+       3.284992007244913,
+       0.014720807046501246
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025211940723846,
+       3.284993343576169,
+       0.01471979609497641
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502521219458482,
+       3.2849935931480916,
+       0.014719607285893324
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025211344702509,
+       3.2849927576142046,
+       0.014720239382730501
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025209392257398,
+       3.284990838118558,
+       0.014721691503902066
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025206337958651,
+       3.2849878353745434,
+       0.014723963120824364
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025202182045234,
+       3.2849837496170884,
+       0.01472705405633958
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.50251969243037,
+       3.2849785806063125,
+       0.014730964483582408
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025190564024784,
+       3.2849723276704115,
+       0.014735694925207727
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025183100042355,
+       3.284964989638183,
+       0.014741246253084752
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025174530722318,
+       3.2849565649121173,
+       0.01474761968836737
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025164853956303,
+       3.284947051419215,
+       0.01475481680206406
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025154067177503,
+       3.2849364466119417,
+       0.014762839515820641
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025142167327326,
+       3.284924747495187,
+       0.014771690103380938
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.502512915089394,
+       3.284911950598333,
+       0.014781371192157207
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 5.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       0.5025115013883045,
+       3.2848980519774273,
+       0.01479188576552259
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     }
+    ]
+   }
+  },
+  "code": {
+   "criteria": {
+    "T1": true,
+    "T2": true,
+    "T3": true,
+    "L1": true,
+    "L2": true,
+    "L3": true,
+    "R1": true,
+    "R2": true,
+    "R3": true,
+    "F1": true,
+    "F2": true,
+    "F3": true,
+    "F4": true
+   },
+   "reproduces_printed_figure": true,
+   "must_fail_drive0_oscillates": false,
+   "top": {
+    "oscillating": true,
+    "amplitude_hz": 0.5494109065864835,
+    "freq_hz": 33.49916252093698,
+    "mean_hz": [
+     0.8603492752514594,
+     0.6848497754985519,
+     5.962602781458153
+    ],
+    "lag_ms": 3.0,
+    "period_ms": 29.851492537313433
+   },
+   "extrema_hz": {
+    "E": [
+     0.4731345996808352,
+     1.5719564128538022
+    ],
+    "PV": [
+     0.28274463380042464,
+     1.3320111505442687
+    ],
+    "SOM": [
+     2.6987830786053824,
+     9.442201689020715
+    ]
+   },
+   "sweeps": {
+    "PVSOM": {
+     "oscillating_at_0": true,
+     "A1_amplitude_not_rising": true,
+     "A2_transition": true,
+     "first_stable_ns": 3.0,
+     "max_rise_hz": -2.30827497748054e-05
+    },
+    "SOMSOM": {
+     "oscillating_at_0": true,
+     "A1_amplitude_not_rising": true,
+     "A2_transition": true,
+     "first_stable_ns": 0.3,
+     "max_rise_hz": -0.10030001085245788
+    }
+   },
+   "points": {
+    "PVSOM": [
+     {
+      "g": 0.0,
+      "oscillating": true,
+      "amplitude_hz": 0.5494109065864835,
+      "freq_hz": 33.49916252093698,
+      "mean_hz": [
+       0.8603492752514594,
+       0.6848497754985519,
+       5.962602781458153
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 29.851492537313433
+     },
+     {
+      "g": 0.1,
+      "oscillating": true,
+      "amplitude_hz": 0.5493878238367087,
+      "freq_hz": 33.74915627109323,
+      "mean_hz": [
+       0.8688582545719253,
+       0.6951862569230476,
+       5.9435290141765496
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 29.630370370370365
+     },
+     {
+      "g": 0.2,
+      "oscillating": true,
+      "amplitude_hz": 0.5491532913970169,
+      "freq_hz": 33.99915002124947,
+      "mean_hz": [
+       0.876202269107585,
+       0.7047389972419221,
+       5.923287502610989
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 29.412499999999998
+     },
+     {
+      "g": 0.3,
+      "oscillating": true,
+      "amplitude_hz": 0.548684712865232,
+      "freq_hz": 34.24914377140572,
+      "mean_hz": [
+       0.8857984557273102,
+       0.7163618555634073,
+       5.906467086109222
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 29.1978102189781
+     },
+     {
+      "g": 0.4,
+      "oscillating": true,
+      "amplitude_hz": 0.5479574231015963,
+      "freq_hz": 34.24914377140572,
+      "mean_hz": [
+       0.89501084287448,
+       0.7274768372883975,
+       5.881568092631556
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 29.1978102189781
+     },
+     {
+      "g": 0.5,
+      "oscillating": true,
+      "amplitude_hz": 0.5469438636894648,
+      "freq_hz": 34.49913752156196,
+      "mean_hz": [
+       0.9038997664841741,
+       0.7384191771355667,
+       5.8554247053603925
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 28.986231884057972
+     },
+     {
+      "g": 0.6,
+      "oscillating": true,
+      "amplitude_hz": 0.5456137112422799,
+      "freq_hz": 34.74913127171821,
+      "mean_hz": [
+       0.912731601736623,
+       0.7494302879210835,
+       5.830349379740169
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 28.777697841726614
+     },
+     {
+      "g": 0.7,
+      "oscillating": true,
+      "amplitude_hz": 0.5439331249565781,
+      "freq_hz": 34.999125021874455,
+      "mean_hz": [
+       0.9214577736011617,
+       0.7603798716700249,
+       5.802088711888845
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 28.572142857142854
+     },
+     {
+      "g": 0.8,
+      "oscillating": true,
+      "amplitude_hz": 0.5418642844193486,
+      "freq_hz": 35.249118772030705,
+      "mean_hz": [
+       0.9301806939782392,
+       0.7712603738380931,
+       5.76676947975077
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 28.369503546099285
+     },
+     {
+      "g": 0.9,
+      "oscillating": true,
+      "amplitude_hz": 0.5393646570003743,
+      "freq_hz": 35.74910627234319,
+      "mean_hz": [
+       0.9414834182421657,
+       0.7843766875975601,
+       5.736926900664802
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 27.972727272727273
+     },
+     {
+      "g": 1.0,
+      "oscillating": true,
+      "amplitude_hz": 0.5363861683842867,
+      "freq_hz": 35.99910002249944,
+      "mean_hz": [
+       0.9512949358854799,
+       0.7967466785793318,
+       5.710032959626718
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 27.77847222222222
+     },
+     {
+      "g": 1.1,
+      "oscillating": true,
+      "amplitude_hz": 0.5328741485850942,
+      "freq_hz": 36.249093772655684,
+      "mean_hz": [
+       0.9616103506850111,
+       0.809186526555995,
+       5.675357401714939
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 27.586896551724138
+     },
+     {
+      "g": 1.2,
+      "oscillating": true,
+      "amplitude_hz": 0.5287660032362609,
+      "freq_hz": 36.749081272968176,
+      "mean_hz": [
+       0.9736841071152245,
+       0.823437080453477,
+       5.645498014753559
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 27.21156462585034
+     },
+     {
+      "g": 1.3,
+      "oscillating": true,
+      "amplitude_hz": 0.5239896853980442,
+      "freq_hz": 36.999075023124426,
+      "mean_hz": [
+       0.9838391023119291,
+       0.8357507190436844,
+       5.604733967805798
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 27.027702702702697
+     },
+     {
+      "g": 1.4,
+      "oscillating": true,
+      "amplitude_hz": 0.5184614551628812,
+      "freq_hz": 37.49906252343692,
+      "mean_hz": [
+       0.9953445384611582,
+       0.8493074761407531,
+       5.56590184290585
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 26.667333333333332
+     },
+     {
+      "g": 1.5,
+      "oscillating": true,
+      "amplitude_hz": 0.5120830740475415,
+      "freq_hz": 37.99905002374941,
+      "mean_hz": [
+       1.0082798377869937,
+       0.864683286443146,
+       5.534200529877779
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 26.316447368421052
+     },
+     {
+      "g": 1.6,
+      "oscillating": true,
+      "amplitude_hz": 0.5047385409757706,
+      "freq_hz": 38.249043773905655,
+      "mean_hz": [
+       1.0213191543339886,
+       0.8797217608632997,
+       5.492575753793439
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 26.144444444444442
+     },
+     {
+      "g": 1.7,
+      "oscillating": true,
+      "amplitude_hz": 0.49628910386179165,
+      "freq_hz": 38.9990250243744,
+      "mean_hz": [
+       1.033795396355109,
+       0.894368989089822,
+       5.44994255956198
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 25.641666666666662
+     },
+     {
+      "g": 1.8,
+      "oscillating": true,
+      "amplitude_hz": 0.48656685788222925,
+      "freq_hz": 39.49901252468688,
+      "mean_hz": [
+       1.0466045733920095,
+       0.9088568642344206,
+       5.397632161673111
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 25.317088607594936
+     },
+     {
+      "g": 1.9,
+      "oscillating": true,
+      "amplitude_hz": 0.47536569479182744,
+      "freq_hz": 39.999000024999376,
+      "mean_hz": [
+       1.0607467029795055,
+       0.9247860938346246,
+       5.349649177811994
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 25.000625
+     },
+     {
+      "g": 2.0,
+      "oscillating": true,
+      "amplitude_hz": 0.4624283419781018,
+      "freq_hz": 40.74898127546812,
+      "mean_hz": [
+       1.075694969614299,
+       0.9416956654993869,
+       5.301521668532573
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 24.54049079754601
+     },
+     {
+      "g": 2.1,
+      "oscillating": true,
+      "amplitude_hz": 0.4474271330446411,
+      "freq_hz": 41.498962525936854,
+      "mean_hz": [
+       1.090774196089727,
+       0.958411158556012,
+       5.247925158623015
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 24.096987951807225
+     },
+     {
+      "g": 2.2,
+      "oscillating": true,
+      "amplitude_hz": 0.42993428867640765,
+      "freq_hz": 42.248943776405596,
+      "mean_hz": [
+       1.1069950188013282,
+       0.9762116096317314,
+       5.193388454630317
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 23.669230769230765
+     },
+     {
+      "g": 2.3,
+      "oscillating": true,
+      "amplitude_hz": 0.40937359470695284,
+      "freq_hz": 43.248918777030575,
+      "mean_hz": [
+       1.1243838607532821,
+       0.994932234343022,
+       5.135181430031344
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 23.121965317919074
+     },
+     {
+      "g": 2.4,
+      "oscillating": true,
+      "amplitude_hz": 0.38493655446617747,
+      "freq_hz": 44.24889377765556,
+      "mean_hz": [
+       1.1422019157301786,
+       1.013591820257627,
+       5.070281193620447
+      ],
+      "lag_ms": 2.9000000000000004,
+      "period_ms": 22.599435028248585
+     },
+     {
+      "g": 2.5,
+      "oscillating": true,
+      "amplitude_hz": 0.3554238289743434,
+      "freq_hz": 45.248868778280546,
+      "mean_hz": [
+       1.1606952049119057,
+       1.0327485836359462,
+       5.002315852761192
+      ],
+      "lag_ms": 2.8,
+      "period_ms": 22.099999999999998
+     },
+     {
+      "g": 2.6,
+      "oscillating": true,
+      "amplitude_hz": 0.3189065395262886,
+      "freq_hz": 46.498837529061774,
+      "mean_hz": [
+       1.180864193206438,
+       1.0530330659056748,
+       4.92867563140968
+      ],
+      "lag_ms": 2.8,
+      "period_ms": 21.505913978494625
+     },
+     {
+      "g": 2.7,
+      "oscillating": true,
+      "amplitude_hz": 0.27185943028227194,
+      "freq_hz": 47.99880002999925,
+      "mean_hz": [
+       1.2017111217747065,
+       1.073205418823642,
+       4.846588829969658
+      ],
+      "lag_ms": 2.8,
+      "period_ms": 20.833854166666665
+     },
+     {
+      "g": 2.8,
+      "oscillating": true,
+      "amplitude_hz": 0.20610958204420948,
+      "freq_hz": 49.74875628109298,
+      "mean_hz": [
+       1.2248927266357628,
+       1.0950068402550581,
+       4.760212351929676
+      ],
+      "lag_ms": 2.8,
+      "period_ms": 20.101005025125627
+     },
+     {
+      "g": 2.9,
+      "oscillating": true,
+      "amplitude_hz": 0.09142994081692357,
+      "freq_hz": 51.4987125321867,
+      "mean_hz": [
+       1.2492798794382522,
+       1.1174101805279921,
+       4.666297759639483
+      ],
+      "lag_ms": 2.8,
+      "period_ms": 19.417961165048542
+     },
+     {
+      "g": 3.0,
+      "oscillating": false,
+      "amplitude_hz": 0.002851161494420662,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.2673316216998318,
+       1.1609198774277631,
+       4.634551978941466
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.1,
+      "oscillating": false,
+      "amplitude_hz": 1.8371217857637845e-05,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.2851553172979064,
+       1.2151775567923986,
+       4.617248104850808
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.2,
+      "oscillating": false,
+      "amplitude_hz": 6.21386953003622e-08,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.3050510712076093,
+       1.2770003038472342,
+       4.596684027958075
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.3,
+      "oscillating": false,
+      "amplitude_hz": 9.990064331333315e-11,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.32762155406051,
+       1.3487185359695146,
+       4.571774820805016
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.4,
+      "oscillating": false,
+      "amplitude_hz": 7.849276784099857e-14,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.3537927317882843,
+       1.4339481168058863,
+       4.54082260513888
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.5,
+      "oscillating": false,
+      "amplitude_hz": 1.3322676295501878e-14,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.3850996877899162,
+       1.5387621463509011,
+       4.500932225173216
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.6,
+      "oscillating": false,
+      "amplitude_hz": 1.6542323066914832e-14,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.4244102390856281,
+       1.6746737871418576,
+       4.446523808291965
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.4783012561514037,
+       1.868540691745138,
+       4.364336072089465
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.8,
+      "oscillating": false,
+      "amplitude_hz": 2.277067423506196e-13,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.5711283533325258,
+       2.2220507070349647,
+       4.202975251080159
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.708458229168287,
+       8.189703718894092,
+       0.5471203772586917
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.7453036626384786,
+       8.426871414042212,
+       0.38336241100705676
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.7692156353619346,
+       8.582124897284386,
+       0.27570133230125005
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.7856319713569238,
+       8.689317387918615,
+       0.20116027989460547
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.7972652863536664,
+       8.765576281392564,
+       0.1480286405228253
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.805671705446559,
+       8.820835537223093,
+       0.10947586849726582
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.8118227709939205,
+       8.861350704737141,
+       0.08118201862939702
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.8163599409411844,
+       8.891279665991355,
+       0.060266168335598856
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.7,
+      "oscillating": false,
+      "amplitude_hz": 4.596323321948148e-14,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.8197235078082197,
+       8.913491183754083,
+       0.04473550665898132
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.8222241883017376,
+       8.930017872305989,
+       0.03317528456994081
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.8240857072095653,
+       8.942327778416178,
+       0.024562170047708564
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 5.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       2.825471516083462,
+       8.951495971414511,
+       0.018145905853432592
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     }
+    ],
+    "SOMSOM": [
+     {
+      "g": 0.0,
+      "oscillating": true,
+      "amplitude_hz": 0.5494109065864835,
+      "freq_hz": 33.49916252093698,
+      "mean_hz": [
+       0.8603492752514594,
+       0.6848497754985519,
+       5.962602781458153
+      ],
+      "lag_ms": 3.0,
+      "period_ms": 29.851492537313433
+     },
+     {
+      "g": 0.1,
+      "oscillating": true,
+      "amplitude_hz": 0.44911089573402563,
+      "freq_hz": 39.74900627484313,
+      "mean_hz": [
+       0.949907879781697,
+       0.7249980723849909,
+       5.454904875823234
+      ],
+      "lag_ms": 2.8,
+      "period_ms": 25.157861635220122
+     },
+     {
+      "g": 0.2,
+      "oscillating": true,
+      "amplitude_hz": 0.30363953382282755,
+      "freq_hz": 47.99880002999925,
+      "mean_hz": [
+       1.0471767313951656,
+       0.7609056415749585,
+       5.031047243938137
+      ],
+      "lag_ms": 2.7,
+      "period_ms": 20.833854166666665
+     },
+     {
+      "g": 0.3,
+      "oscillating": false,
+      "amplitude_hz": 0.00021916464328652907,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.1424824320900742,
+       0.8121845365564248,
+       4.724708413018968
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.4,
+      "oscillating": false,
+      "amplitude_hz": 8.770761894538737e-15,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.1808219334779984,
+       0.9132808428119847,
+       4.702939149991967
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.2178009433626935,
+       1.0158934566323496,
+       4.676913761416865
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.253373745877876,
+       1.1191914429093195,
+       4.6473401760841995
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.2875232289248237,
+       1.2224661167152102,
+       4.614869786942022
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.3202553705723548,
+       1.325128943832196,
+       4.580087407548204
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 0.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.3515940036501086,
+       1.4267032106580553,
+       4.5435075619395295
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.3815762007585042,
+       1.5268123274451164,
+       4.505575600865838
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.4102483814842848,
+       1.6251667741161373,
+       4.466671850034893
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.4376631408740645,
+       1.7215510307218291,
+       4.4271174335838115
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.4638767398355652,
+       1.8158113057883936,
+       4.387180815315551
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.4889471705828323,
+       1.907844491637735,
+       4.347084424984403
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.5129327028644706,
+       1.9975885164737226,
+       4.30701098186283
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.5358908206982282,
+       2.0850141001428883,
+       4.2671093012233205
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.5578774690729913,
+       2.1701178267404897,
+       4.2274994867805855
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.5789465420602715,
+       2.2529164001474613,
+       4.18827748668046
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 1.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.5991495557042588,
+       2.333441931405419,
+       4.149519035863904
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.618535460074776,
+       2.411738107315552,
+       4.111283032067018
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.6371505543356817,
+       2.4878571000435206,
+       4.0736144040331945
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.655038476695541,
+       2.561857092500941,
+       4.0365465337528725
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.6722402474772728,
+       2.6338003107767536,
+       4.0001032924634785
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.6887943488324162,
+       2.703751470965538,
+       3.964300745884812
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.7047368285695248,
+       2.77177656284358,
+       3.929148578315374
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.7201014188771608,
+       2.837941905734149,
+       3.894651279251499
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.7349196630755823,
+       2.902313423565181,
+       3.860809130300599
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.7492210454168275,
+       2.9649560955699243,
+       3.827619024609845
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 2.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.763033120449945,
+       3.025933547254012,
+       3.7950751463775405
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.776381639441893,
+       3.085307752974714,
+       3.763169533502844
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.7892906722260065,
+       3.1431388267775104,
+       3.7318925428230907
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8017827234285204,
+       3.1994848829229454,
+       3.7012332342984426
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.813878842411214,
+       3.254401950952131,
+       3.6711796877370038
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8255987266889464,
+       3.307943933193329,
+       3.641719263327536
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8369608186916961,
+       3.3601625951123855,
+       3.6128388155905626
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8479823960317325,
+       3.4111075806696167,
+       3.58452486849337
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8586796553848632,
+       3.460826446590478,
+       3.5567637583753795
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8690677903444723,
+       3.509364710597533,
+       3.52954175007097
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 3.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8791610635183618,
+       3.556765909756027,
+       3.5028451308182915
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8889728731965651,
+       3.603071665782287,
+       3.4766602857239035
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.1,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.8985158149723056,
+       3.648321755024093,
+       3.4509737578759707
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.2,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.9078017386432051,
+       3.6925541810930276,
+       3.4257722958255465
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.3,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.9168418007332628,
+       3.7358052488027775,
+       3.401042890498689
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.4,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.925646512963071,
+       3.778109638163502,
+       3.3767728034473956
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.5,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.9342257869662425,
+       3.819500477666784,
+       3.352949587937719
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.6,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.9425889755790697,
+       3.860009416210042,
+       3.3295611040673525
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.7,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.9507449109223614,
+       3.8996666930792214,
+       3.3065955290654707
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.8,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.9587019395843515,
+       3.9385012058216167,
+       3.2840413635867964
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 4.9,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.966467955101147,
+       3.9765405756279897,
+       3.2618874347828646
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     },
+     {
+      "g": 5.0,
+      "oscillating": false,
+      "amplitude_hz": 0.0,
+      "freq_hz": 0.0,
+      "mean_hz": [
+       1.974050427960402,
+       4.013811210131641,
+       3.2401228966637134
+      ],
+      "lag_ms": null,
+      "period_ms": null
+     }
+    ]
+   }
+  }
+ }
+}

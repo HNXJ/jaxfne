@@ -15,6 +15,9 @@ commit (checklist R2); verdicts use the status tags (checklist R3).
   Float64 appears only in the closed-form kernel test (checklist P3
   float64 check is due at scoring).
 
+The lane default step was 0.5 ms when the P2 calls below were run and is 0.1 ms now (`DT_MS`); to repeat a
+0.5 ms call, add `dt_ms=0.5`.
+
 ## P2 pilot (seed 0, unscored)
 
 `brunel2000_api.run(0, "pilot-D", "scratch/brunel2000_pilot", point="D",

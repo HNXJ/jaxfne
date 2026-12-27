@@ -80,7 +80,7 @@ the tensor route is the only lif path.
   `J=[[1.5, -3.25], [3.5, -2.5]]`, `J2e=1.0`, `J5i=0.75`, `Gw=1.0`, `s=0.05`,
   `Iext=8.0`, `eta=0.2`) recovered from `OpenSourceBrain/MejiasEtAl2016`
   (`Matlab/fig{2,3,5}/parameters.m`, `trial.m`, `trialstat.m`) via
-  `build_mejias_original_rate_spec` (verified with `w_scale = 2*sqrt(2)` against
+  `build_mejias_original_rate_spec` (verified with `w_scale = sqrt(total neurons)` against
   realized `rate_edge_arrays(model)["weight"]`). The 30-area `core-nets.org`
   SLN/FLN matrix (`MEJ-P3-PRESERVED`) remains unrecovered.
 

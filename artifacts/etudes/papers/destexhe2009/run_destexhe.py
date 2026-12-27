@@ -78,6 +78,33 @@ def cmd_fig6b_cont(args):
     )
 
 
+def active_window(spikes, dt_ms, seed):
+    """CV_ISI, CC and rate over the active part of a raster.
+
+    The window is steps ``[0, end)``: ``end`` closes the 5 ms CC bin (counted
+    from step 0) that holds the last spike of any cell, capped at the raster
+    length. A dead network (``alive_last_s`` false) gets the values of its
+    activity before death, not of a sustained state. With no spike at all the
+    window is ``[0, 0]`` and the three values are None; a value the estimator
+    leaves undefined is None too. CV_ISI equals the whole-run one: a silent
+    tail holds no interval.
+    """
+    import numpy as np
+
+    fired = np.flatnonzero(spikes.any(axis=1))
+    end = 0
+    values = {"cv_isi": None, "cc": None, "mean_rate_hz": None}
+    if fired.size:
+        width = int(round(5.0 / dt_ms))
+        end = min((int(fired[-1]) // width + 1) * width, spikes.shape[0])
+        win = spikes[:end]
+        raw = {"cv_isi": D.cv_isi(win, dt_ms),
+               "cc": D.pairwise_cc(win, dt_ms, seed=seed),
+               "mean_rate_hz": D.mean_rate_hz(win, dt_ms)}
+        values = {k: float(v) if np.isfinite(v) else None for k, v in raw.items()}
+    return {"steps": [0, end], "ms": [0.0, end * float(dt_ms)], **values}
+
+
 def cmd_score(args):
     import numpy as np
 
@@ -116,6 +143,7 @@ def cmd_score(args):
         "n": int(spikes.shape[1]),
         "steps": int(spikes.shape[0]),
         "activity_regime": activity_regime_report,
+        "active_window": active_window(spikes, dt_ms, args.seed),
     }
     print(json.dumps(report, indent=2))
     if args.report:

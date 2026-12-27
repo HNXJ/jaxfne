@@ -55,8 +55,10 @@ scored-dir refusal). Optimizers for the residual protocol:
 - F7: connection rule: authors' code caps in-degree per cell
   (C_E/C_I inputs, ordered scan); the core compiles capped Bernoulli
   (`sampling="capped_bernoulli"`, in-lane fidelity fix, CALIBRATION.md
-  step 6). Residual: ordered-scan vs independent-cap draw order is
-  unproven equivalent; ≈7% exc / ≈14% inh trim at N = 2000 stands.
+  step 6). Same rule as the script's ordered scan (each cell
+  keeps its first C hits in cell order), with other random draws, so
+  low-index cells, the kicked ones included, have more outputs in both;
+  ≈7% exc / ≈14% inh trim at N = 2000 stands.
 
 ## Module layout
 

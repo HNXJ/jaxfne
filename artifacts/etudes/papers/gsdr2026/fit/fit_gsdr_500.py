@@ -30,9 +30,10 @@ key and trajectory is bit-identical to before.
 ``--batch`` evaluates each generation's candidates as one
 ``simulate_hh_batch`` call per trial (``fit_gsdr.candidate_losses_batch``)
 instead of a serial ``candidate_loss`` loop. It is an opt-in fast path for
-pilots and sweeps (Hamm 2026-11-06): losses agree with the serial path within
-relative 1e-2 with the same ranking, spike counts within 2 per trial
-(``test_fit_gsdr_batch.py``); float32 vmap rounding leaves the serial trajectory
+pilots and sweeps (Hamm 2026-11-06): on ``reference``, losses agree with the
+serial path within relative 1e-2 with the same ranking, spike counts within 2
+per trial (``test_fit_gsdr_batch.py``). On ``single`` they do not, so batched
+``single`` runs are exploratory only (CALIBRATION.md 6.14); float32 vmap rounding leaves the serial trajectory
 after about 200 steps. The flag defaults off; signed and scored fits stay serial.
 """
 
@@ -543,7 +544,8 @@ def build_parser():
     ap.add_argument("--batch", action="store_true",
                     help="evaluate each generation as one simulate_hh_batch "
                          "call per trial; pilots and sweeps only, losses within "
-                         "rel 1e-2 of serial (default: serial candidate_loss)")
+                         "rel 1e-2 of serial on the reference morphology, not on "
+                         "single (default: serial candidate_loss)")
     return ap
 
 

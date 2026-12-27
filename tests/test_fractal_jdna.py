@@ -298,8 +298,9 @@ def reference_run(g, sim, n_steps, plastic, byte=False):
         def deliver(e):
             return np.where(is_pl[e], W[e] * bsc[e], np.rint(W[e]))
 
-        def update(e, a, trace, t, direction):
+        def update(e, a, trace, t, direction, rate=0.0):
             delta = (np.float32(a * 255.0) * trace.astype(np.float32)).astype(np.float32)
+            delta = delta - np.float32(rate) * W[e].astype(np.float32)
             salt = fj._mix(np, np.uint32((t * 2 + direction) & 0xFFFFFFFF) + wkey[e])
             u = (fj._mix(np, ed["synapse"][e].astype(np.uint32) ^ salt) >> 8).astype(np.float32)
             u = u * np.float32(2.0**-24)
@@ -308,8 +309,8 @@ def reference_run(g, sim, n_steps, plastic, byte=False):
         def deliver(e):
             return np.rint(W[e])
 
-        def update(e, a, trace, t, direction):
-            W[e] = np.clip(W[e] + (a * wmax[e]) * trace, 0.0, wmax[e])
+        def update(e, a, trace, t, direction, rate=0.0):
+            W[e] = np.clip(W[e] + (a * wmax[e]) * trace - rate * W[e], 0.0, wmax[e])
     N, L = net.n_cells, net.ring_len
     params = sim.adex_params()
     stepf = jax.jit(lambda V, w, ref, cur: adex_step((V, w, ref), cur, params, g.dt_ms, "default"))
@@ -333,7 +334,10 @@ def reference_run(g, sim, n_steps, plastic, byte=False):
         e = np.nonzero(spk[pre])[0]
         np.add.at(ring, ((t + dly[e]) % L, post[e], rec[e]), deliver(e))
         xd = x * dtr
-        if plastic:
+        if plastic and g.instar_rate > 0:  # only at postsynaptic spikes that follow an own spike closely
+            e = np.nonzero(spk[post] & is_pl & (xd[post] >= g.instar_gate))[0]
+            update(e, g.a_plus, np.minimum(xd[pre[e]], 1.0), t, 1, g.instar_rate)
+        elif plastic:
             e = np.nonzero(spk[pre] & is_pl)[0]  # depression
             update(e, -g.a_minus, xd[post[e]], t, 0)
             e = np.nonzero(spk[post] & is_pl)[0]  # potentiation
@@ -456,6 +460,146 @@ def test_c5_plasticity_matches_numpy_reference_and_bytes_are_unbiased():
     se = np.sqrt(cf.var() / cf.size + cb.var() / cb.size)
     assert abs(cf.mean() - cb.mean()) < 3 * se, (cf.mean(), cb.mean(), se)
     assert abs(cf.mean()) > 3 * se, "mean change not distinguishable from zero"
+
+
+# ---------------------------------------------------------------- the gated rule (instar_rate > 0)
+def _plastic_weights(sim, st, ed):
+    """Final plastic weights of a run in the order of the edge list, and which edges they are."""
+    out, plastic = np.zeros(len(ed["pre"])), np.zeros(len(ed["pre"]), bool)
+    for r in sim.net.rules:
+        if r.plastic:
+            sel = ed["rule"] == r.rid
+            plastic |= sel
+            out[sel] = np.asarray(st["W"][r.rid], np.float64)[ed["synapse"][sel]]
+    return out[plastic], plastic
+
+
+@pytest.mark.x64
+@pytest.mark.parametrize("mode", ["float", "byte"])
+def test_gated_rule_matches_the_numpy_reference(mode):
+    """Spikes and weights equal the edge-list reference; other gates and the additive rule do not (controls).
+
+    With a trace time of 100 ms about a third of the E spikes pass a gate of 1, and most source traces exceed the cap of 1.
+    """
+    base = sim_genome(seed=13, tau_trace_ms=100.0)
+    g = dataclasses.replace(base, instar_rate=0.1, instar_gate=1.0)
+
+    def go(g):
+        s = fj.FractalSim(
+            g, fj.SimConfig(dtype="float64", plasticity=mode, record_spikes=True, block=64, max_spikes=2000)
+        )
+        return s, *s.run(s.init(), 2000)
+
+    sim, st, out = go(g)
+    spikes, _, W, ed = reference_run(g, sim, 2000, plastic=True, byte=mode == "byte")
+    assert np.array_equal(np.asarray(out["spikes"]), spikes)
+
+    def same(st):
+        got, plastic = _plastic_weights(sim, st, ed)
+        return np.array_equal(got, W[plastic]) if mode == "byte" else np.allclose(got, W[plastic], rtol=1e-5, atol=1e-6)
+
+    assert same(st)
+    start, _ = _plastic_weights(sim, sim.init(), ed)
+    assert (np.abs(_plastic_weights(sim, st, ed)[0] - start) > 0).mean() > 0.05, "weights barely moved"
+    for other in (base, dataclasses.replace(g, instar_gate=0.0), dataclasses.replace(g, instar_gate=1.4)):
+        assert not same(go(other)[1])
+
+
+@pytest.mark.parametrize("trace,rest", [(0.7, 3.5), (3.0, 5.0), (0.0, 0.0)])
+def test_gated_rule_rests_at_the_capped_presynaptic_trace(trace, rest):
+    """One cell pair at a time: the byte settles at 255 * a_plus / instar_rate * min(trace, 1), from below and above.
+
+    The target is 5 bytes. The spread of a byte is about one step, so it stays near its rest and never below 0.
+    """
+    import jax
+    import jax.numpy as jnp
+
+    g = dataclasses.replace(sim_genome(b=2, d=0), a_plus=0.5 / 255, instar_rate=0.1)
+    sim = fj.FractalSim(g, fj.SimConfig(plasticity="byte", block=64))
+    r = next(r for r in sim.net.rules if r.plastic)
+    post = r.offB  # one receiver that has just spiked; all of its sources have the same trace
+    ids = jnp.full((64,), post, jnp.uint32)
+    syn = np.asarray(fj.incoming(r, np.asarray([post], np.uint32), np)[0]).reshape(-1)
+    xd = jnp.full((sim.N,), trace, jnp.float32).at[post].set(0.5)
+
+    def settle(start):
+        def f(W, t):
+            W = sim._pass2([r], ids, jnp.int32(1), jnp.int32(1), W, xd, t, "byte")
+            return W, W[r.rid][syn]
+
+        W = {r.rid: jnp.full((r.total,), start, jnp.uint8)}
+        W, path = jax.lax.scan(f, W, jnp.arange(4000, dtype=jnp.int32))
+        return np.asarray(W[r.rid]), np.asarray(path, np.float64)
+
+    for start in (0, 40):
+        end, path = settle(start)
+        assert path[1000:].mean() == pytest.approx(rest, abs=0.06)
+        assert path[1000:].max() <= 5
+        others = np.setdiff1d(np.arange(r.total), syn)
+        assert (end[others] == start).all(), "a synapse of a silent receiver changed"
+
+
+@pytest.mark.parametrize("mode", ["float", "byte"])
+def test_gated_rule_opens_at_the_gate_and_stops_at_w_max(mode):
+    """One update of one receiver: a trace equal to the gate counts, a lower one does not, and no weight passes ``w_max``."""
+    import jax.numpy as jnp
+
+    def step(gate, own, a_plus, rate, start):
+        g = dataclasses.replace(sim_genome(b=2, d=0), a_plus=a_plus, instar_rate=rate, instar_gate=gate)
+        sim = fj.FractalSim(g, fj.SimConfig(plasticity=mode, block=64))
+        r = next(r for r in sim.net.rules if r.plastic)
+        top = 255 if mode == "byte" else r.w_max_units
+        syn = np.asarray(fj.incoming(r, np.asarray([r.offB], np.uint32), np)[0]).reshape(-1)
+        xd = jnp.ones((sim.N,), jnp.float32).at[r.offB].set(own)
+        W = {r.rid: jnp.full((r.total,), int(start * top), jnp.uint8 if mode == "byte" else sim.init()["W"][r.rid].dtype)}
+        ids = jnp.full((64,), r.offB, jnp.uint32)
+        return np.asarray(sim._pass2([r], ids, jnp.int32(1), jnp.int32(1), W, xd, jnp.int32(0), mode)[r.rid], np.float64)[syn], int(start * top), top
+
+    for gate, own, opens in ((0.5, 0.5, True), (0.0, 0.0, True), (0.5, 0.49, False)):
+        w, start, top = step(gate, own, 0.1, 0.1, 0.5)  # moves by 0.05 of the way to w_max
+        assert (w > start).all() if opens else (w == start).all()
+        assert (w < top).all()
+    w, _, top = step(0.0, 0.0, 5.0, 0.001, 0.9)
+    assert (w == top).all()
+
+
+def test_gated_rule_changes_nothing_while_no_cell_passes_the_gate():
+    def run(gate):
+        g = dataclasses.replace(sim_genome(seed=13, tau_trace_ms=100.0), instar_rate=0.1, instar_gate=gate)
+        s = fj.FractalSim(g, fj.SimConfig(plasticity="byte", block=64, max_spikes=2000))
+        st = s.init()
+        before = {k: np.array(v) for k, v in st["W"].items()}
+        after, out = s.run(st, 1000)
+        assert int(out["n_spikes"].sum()) > 1000
+        return all(np.array_equal(before[k], np.asarray(v)) for k, v in after["W"].items())
+
+    assert run(50.0)
+    assert not run(1.0)
+
+
+def test_genome_text_names_the_gated_rule_only_when_it_is_used():
+    """The text of a genome is its identity, so a genome without the rule keeps the text it had before."""
+    g = small_genome()
+    assert list(g.to_dict()) == [
+        "name", "seed", "b", "d", "rho", "module", "conns", "delay_base_steps", "delay_per_level_steps", "dt_ms",
+        "receptor_tau_ms", "receptor_reversal_mV", "frac_bits", "w_jitter", "rounds", "a_plus", "a_minus",
+        "tau_trace_ms", "region_levels",
+    ]
+    both = {"instar_rate", "instar_gate"}  # with the rule on the gate is always named, default or not
+    for new, named in ((dict(instar_rate=0.1), both), (dict(instar_rate=0.1, instar_gate=0.3), both), (dict(instar_gate=0.3), {"instar_gate"})):
+        h = dataclasses.replace(g, **new)
+        assert set(h.to_dict()) - set(g.to_dict()) == named
+        assert FractalGenome.from_json(h.to_json()) == h
+    assert FractalGenome.from_json(g.to_json()) == g
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [dict(instar_rate=x) for x in (-0.1, 1.1, float("nan"))] + [dict(instar_rate=0.1, instar_gate=x) for x in (-1.0, float("nan"), float("inf"))],
+)
+def test_gated_rule_refuses_values_outside_its_range(bad):
+    with pytest.raises(ValueError, match="instar"):
+        fj.compile_genome(dataclasses.replace(small_genome(), **bad))
 
 
 # ---------------------------------------------------------------- byte rounding
