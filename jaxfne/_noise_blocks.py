@@ -174,6 +174,16 @@ def scan_with_noise(step, init, xs: tuple, length: "int | None" = None):
     block, n_blocks, rem = plan
     head = n_blocks * block
     others = xs[:p] + xs[p + 1 :]
+    # The plain scan refuses inputs of different lengths; the block reshape below would cut a longer
+    # one without a word.
+    lengths = {int(a.shape[0]) for a in jax.tree_util.tree_leaves(others)}
+    if length is not None:
+        lengths.add(int(length))
+    if lengths - {n}:
+        raise ValueError(
+            f"scan got a noise chain of {n} steps which disagrees with the leading axis sizes "
+            f"{sorted(lengths)} of its other inputs"
+        )
 
     def assemble(other_rows, rows):
         return other_rows[:p] + (rows,) + other_rows[p:]

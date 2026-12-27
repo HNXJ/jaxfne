@@ -175,6 +175,29 @@ def test_wrong_shape_chain_is_refused(small_blocks):
         izh(_params(8), _edges(8, 0), 40, DT, KEY, noise_schedule=_chain(40, 7))
 
 
+@pytest.mark.parametrize("n_steps", [40, 41])  # a block size divides 40; 41 keeps a short last block
+@pytest.mark.parametrize("extra", [6, -3])
+def test_inputs_of_another_length_than_the_chain_are_refused(small_blocks, n_steps, extra):
+    n = 4
+    chain = _chain(n_steps, n)
+    drive = jnp.zeros((n_steps + extra, n))
+
+    def step(c, xs):
+        d, z = xs
+        return c + d + z, c
+
+    with pytest.raises(ValueError, match="disagrees"):
+        nb.scan_with_noise(step, jnp.zeros(n), (drive, chain))
+    with pytest.raises(ValueError):  # the plain scan refuses the same input
+        jax.lax.scan(step, jnp.zeros(n), (drive, chain.dense()))
+    fit = jnp.zeros((n_steps, n))
+    with pytest.raises(ValueError, match="disagrees"):
+        nb.scan_with_noise(step, jnp.zeros(n), (fit, chain), length=n_steps - 1)
+    # the control: inputs of the chain's length run
+    _, ys = nb.scan_with_noise(step, jnp.zeros(n), (fit, chain), length=n_steps)
+    assert ys.shape == (n_steps, n)
+
+
 def _temp_bytes(n_steps, n, blocked):
     p, e = _params(n), _edges(n, 0)
 
