@@ -315,6 +315,42 @@ def _v_coefs(params: IzhikevichParams, dtype: Any) -> tuple[Any, Any]:
     return params.v_lin.astype(dtype), params.v_const.astype(dtype)
 
 
+def _barrier_with_identity_jvp(barrier):
+    """``barrier`` on the primal with the identity as its derivative (a barrier moves no value)."""
+
+    @jax.custom_jvp
+    def wrapped(x):
+        return barrier(x)
+
+    @wrapped.defjvp
+    def _jvp(primals, tangents):
+        (x,), (t,) = primals, tangents
+        return wrapped(x), t
+
+    return wrapped
+
+
+@lru_cache(maxsize=None)
+def _select_optimization_barrier(barrier):
+    """The barrier to use given ``jax.lax.optimization_barrier`` (None when the JAX in use lacks it).
+
+    ``jax.lax.optimization_barrier`` is missing before JAX 0.4.33 and has no differentiation rule
+    through 0.5.2. A missing barrier becomes the identity; one that cannot be differentiated is
+    wrapped so that its derivative is the identity. A barrier that differentiates is used as it is.
+    """
+    if barrier is None:
+        return lambda x: x
+    try:
+        jax.eval_shape(jax.grad(barrier), jax.ShapeDtypeStruct((), jnp.float32))
+    except Exception:  # no differentiation rule: NotImplementedError, or TypeError on a stand-in
+        return _barrier_with_identity_jvp(barrier)
+    return barrier
+
+
+def _optimization_barrier(x):
+    return _select_optimization_barrier(getattr(jax.lax, "optimization_barrier", None))(x)
+
+
 def _izhikevich_dv_du(v, u, current_native, a, b, h_k=1.0, vq=(IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)):
     """Izhikevich (2003) fast-subsystem derivatives -- shared by every scan-body
     closure in this module (F-028: was duplicated verbatim 11 times).
@@ -326,7 +362,7 @@ def _izhikevich_dv_du(v, u, current_native, a, b, h_k=1.0, vq=(IZH_V_LIN_STANDAR
     # The barrier keeps XLA from fusing the current into the voltage update differently when other
     # consumers of it (the source proxy) are not recorded: that one-ulp change in dv flips later
     # threshold crossings, so spikes would depend on the recording flags.
-    current_native = jax.lax.optimization_barrier(current_native)
+    current_native = _optimization_barrier(current_native)
     dv = 0.04 * v * v + v_lin * v + v_const - u + current_native
     du = a * (h_k * b * v - u)
     return dv, du

@@ -6,11 +6,14 @@ later in a long run. ``_izhikevich_dv_du`` takes ``current_native`` through an o
 so the update is the same program whichever outputs are kept.
 """
 
+import dataclasses
+
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from jaxfne import emitters
 from jaxfne.emitters import (
     EdgeList,
     IzhikevichParams,
@@ -69,3 +72,76 @@ def test_recording_flags_do_not_change_the_spikes(seed):
         got = _spikes(params, edges, n_steps, key, **flags)
         first = np.nonzero((ref != got).any(axis=1))[0][:1]
         assert not first.size, f"{flags}: spikes differ from step {first[0]}"
+
+
+# The barrier is missing before JAX 0.4.33 and has no differentiation rule through 0.5.2. The
+# stand-ins below reproduce both on the installed JAX, which has the rule.
+
+
+@jax.custom_jvp
+def _barrier_without_rule(x):
+    return x
+
+
+@_barrier_without_rule.defjvp
+def _no_rule(primals, tangents):
+    raise NotImplementedError("Differentiation rule for 'optimization_barrier' not implemented")
+
+
+def _dv_du_current_grad():
+    one = jnp.float32(1.0)
+    return jax.grad(lambda c: emitters._izhikevich_dv_du(-65.0 * one, -13.0 * one, c, 0.02, 0.2)[0])(
+        jnp.float32(3.0)
+    )
+
+
+def test_barrier_without_a_differentiation_rule_is_wrapped():
+    with pytest.raises(NotImplementedError):  # the stand-in fails as the old JAX does
+        jax.grad(_barrier_without_rule)(jnp.float32(2.0))
+    chosen = emitters._select_optimization_barrier(_barrier_without_rule)
+    assert chosen is not _barrier_without_rule
+    x = jnp.float32(2.0)
+    assert float(chosen(x)) == 2.0
+    assert float(jax.grad(lambda y: 3.0 * chosen(y) ** 2)(x)) == 12.0
+    assert float(jax.jvp(chosen, (x,), (jnp.float32(0.5),))[1]) == 0.5
+    assert float(jax.jit(jax.grad(lambda y: 3.0 * chosen(y) ** 2))(x)) == 12.0
+
+
+def test_missing_barrier_is_the_identity():
+    chosen = emitters._select_optimization_barrier(None)
+    x = jnp.arange(3.0)
+    np.testing.assert_array_equal(np.asarray(chosen(x)), np.asarray(x))
+
+
+def test_a_barrier_that_differentiates_is_used_as_it_is():
+    native = getattr(jax.lax, "optimization_barrier", None)
+    if native is None:
+        pytest.skip("this JAX has no optimization_barrier")
+    try:
+        jax.grad(native)(jnp.float32(1.0))
+    except Exception:
+        pytest.skip("this JAX has no differentiation rule for optimization_barrier")
+    assert emitters._select_optimization_barrier(native) is native
+
+
+@pytest.mark.parametrize("stand_in", ["no_rule", "missing"])
+def test_izhikevich_step_runs_and_differentiates_without_a_usable_barrier(monkeypatch, stand_in):
+    params, edges = _network(50, 0)
+    key = jax.random.PRNGKey(1)
+    noise = continuation_noise_schedule(key, 100, 50, jnp.float32)
+
+    def run(scale):
+        p = dataclasses.replace(params, drive=params.drive * scale)
+        return kernel(p, edges, 100, DT, key, noise_schedule=noise)[0]
+
+    reference = np.asarray(jax.jit(run)(1.0))
+    ref_grad = float(jax.jit(jax.grad(lambda s: jnp.mean(run(s))))(1.0))
+    if stand_in == "no_rule":
+        monkeypatch.setattr(jax.lax, "optimization_barrier", _barrier_without_rule)
+    else:
+        monkeypatch.delattr(jax.lax, "optimization_barrier")
+    got = np.asarray(jax.jit(run)(1.0))
+    got_grad = float(jax.jit(jax.grad(lambda s: jnp.mean(run(s))))(1.0))
+    np.testing.assert_allclose(got, reference, rtol=1e-4, atol=1e-4)
+    np.testing.assert_allclose(got_grad, ref_grad, rtol=1e-3)
+    assert float(_dv_du_current_grad()) == 1.0
