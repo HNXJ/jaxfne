@@ -88,8 +88,9 @@ class RuntimeConfig:
     seed: int = 0
     n_steps: int = 0
     recurrent_backend: str = "auto"  # "auto" | "dense" | "edge_list"
-    # "all_edges" | "event": AdEx delayed-edge delivery (jaxfne.emitters_adex.simulate_adex);
-    # "event" sums only the spiking sources' out-edges and is refused on every other route.
+    # "all_edges" | "event": edge delivery of the AdEx kernel (jaxfne.emitters_adex.simulate_adex) and
+    # of the plain Izhikevich edge-list kernel; "event" sums only the spiking sources' out-edges
+    # and is refused on every other route.
     edge_delivery: str = "all_edges"
     synaptic_kernel: str = "exponential"  # "exponential" | "receptor_exponential"
     recompilation_guard: str = "warning"  # "warning" | "exception" | "off"

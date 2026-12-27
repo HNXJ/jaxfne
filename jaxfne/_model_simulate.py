@@ -205,12 +205,13 @@ def _refuse_surrogate(runtime_cfg: RuntimeConfig, route: str) -> None:
 
 
 def _refuse_event_delivery(runtime_cfg: RuntimeConfig, route: str) -> None:
-    """``edge_delivery='event'`` is realized on the serial AdEx ``simulate`` route only."""
+    """``edge_delivery='event'`` is realized on the serial AdEx and the plain Izhikevich edge-list routes."""
     if runtime_cfg.edge_delivery != "all_edges":
         raise ValueError(
             f"RuntimeConfig(edge_delivery={runtime_cfg.edge_delivery!r}) is realized on the serial "
-            f"AdEx simulate route only; this run takes {route}. Drop edge_delivery or run "
-            "Model.simulate on emitter family 'adex'"
+            "AdEx simulate route and the plain Izhikevich edge-list simulate route (exponential "
+            f"kernel, no plasticity, no continuation) only; this run takes {route}. Drop "
+            "edge_delivery or run Model.simulate on one of those routes"
         )
 
 
@@ -622,6 +623,120 @@ def _noise_scale_cache_suffix(hdp_params) -> tuple:
     return _homeostasis_params_cache_fingerprint({"noise_scale": hdp_params["noise_scale"]})
 
 
+def _simulate_izhikevich_event(
+    self: "Model",
+    sim: Simulation,
+    key: jax.Array,
+    runtime_cfg: RuntimeConfig,
+    edges: EdgeList,
+    silence_mask: Any,
+    gauss: Any,
+    sched: Optional[jax.Array],
+    ablation_mode: Optional[str],
+    member_base_seed: Optional[int],
+    member_counts: "list[int] | None",
+    guard_mode: str,
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """The plain Izhikevich edge-list route with ``edge_delivery='event'``.
+
+    The delivery tables are built on the host from the concrete edges (and kept on the Model for
+    the next call), and the compiled function closes over them: its cache key carries their hash,
+    and the emitter parameters stay traced arguments as on the all-edges route. The tables' shape
+    record goes to ``self._last_event_delivery`` for the run metadata.
+    """
+    import time
+
+    from .emitters import _izhikevich_event_plan
+    from .validation import make_recompilation_guard
+
+    emitter: IzhikevichParams = self.params["emitter"]
+    if not hasattr(self, "_event_plans"):
+        object.__setattr__(self, "_event_plans", {})
+    plan = _izhikevich_event_plan(
+        emitter, edges, runtime_cfg.compute_dtype, sim.dt_ms, cache=self._event_plans
+    )
+    object.__setattr__(self, "_last_event_delivery", dict(plan.info))
+    extra_kw: dict[str, Any] = {}
+    if gauss is not None:
+        extra_kw["noise_scale"] = gauss
+    elif runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
+        extra_kw["noise_scale"] = runtime_cfg.hdp_params["noise_scale"]
+
+    def run(em, k, s, sm):
+        return simulate_edge_recurrent_izhikevich(
+            em,
+            edges,
+            sim.n_steps,
+            sim.dt_ms,
+            k,
+            dtype=runtime_cfg.compute_dtype,
+            drive_schedule=s,
+            silence_mask=sm,
+            noise_schedule=_chain_noise_schedule(
+                k, sim.n_steps, em.n_neurons, runtime_cfg.jnp_compute_dtype,
+                member_base_seed, member_counts,
+            ),
+            edge_delivery="event",
+            event_plan=plan,
+            **extra_kw,
+        )[:3]
+
+    if not runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons):
+        with _device_scope(runtime_cfg.selected_backend):
+            return run(emitter, key, sched, silence_mask)
+    if not hasattr(self, "_compiled_cache"):
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
+    Z = int(self.static.get("n_contacts", 16))
+    C = int(emitter.n_neurons)
+    T = int(sim.n_steps)
+    silence_sig = (
+        (tuple(int(d) for d in jnp.shape(silence_mask)), str(jnp.asarray(silence_mask).dtype))
+        if silence_mask is not None
+        else None
+    )
+    cache_key = (
+        "simulate_recurrent_event",
+        1,
+        Z,
+        C,
+        T,
+        runtime_cfg.actual_dtype,
+        ablation_mode,
+        runtime_cfg.selected_backend,
+        plan.fingerprint,
+        ("emitter_sig", _pytree_structural_sig(emitter)),
+        ("silence_sig", silence_sig),
+        ("member_counts", tuple(int(c) for c in member_counts) if member_counts is not None else None),
+    ) + (
+        _gaussian_cache_suffix(gauss)
+        + _noise_scale_cache_suffix(runtime_cfg.hdp_params)
+        + _call_cache_suffix(sim, runtime_cfg, member_base_seed)
+        + _drive_cache_suffix(sched)
+    )
+    with _device_scope(runtime_cfg.selected_backend):
+        if cache_key in self._compiled_cache:
+            return self._compiled_cache[cache_key](emitter, key, sched, silence_mask)
+        guarded = make_recompilation_guard(
+            run,
+            name="simulate",
+            recompilation_guard=guard_mode,
+            B=1,
+            Z=Z,
+            C=C,
+            T=T,
+            cache_key=cache_key,
+            compile_cache=self._compiled_cache,
+        )
+        self._compiled_cache[cache_key] = jax.jit(guarded)
+        t0 = time.perf_counter()
+        res = self._compiled_cache[cache_key](emitter, key, sched, silence_mask)
+        t1 = time.perf_counter()
+        if not hasattr(self, "_warmup_times"):
+            object.__setattr__(self, "_warmup_times", [])
+        self._warmup_times.append(t1 - t0)
+        return res
+
+
 def _simulate_arrays(
     self: "Model",
     sim: Simulation,
@@ -767,6 +882,7 @@ def _simulate_arrays(
         route="homeostasis" if _homeo else "izhikevich",
     )
     if _homeo:
+        _refuse_event_delivery(runtime_cfg, "the homeostasis kernel")
         if runtime_cfg.synaptic_kernel == "receptor_exponential":
             raise ValueError(
                 "enable_homeostasis is not supported with "
@@ -923,6 +1039,7 @@ def _simulate_arrays(
         use_hdp = hdp_is_engaged(hp_for_gate, self.params, enable_hdp=enable_hdp_flag)
 
     if use_hdp:
+        _refuse_event_delivery(runtime_cfg, "the HDP kernel")
         # HDP is sparse-edge based; edge_list always exists from construct().
         edges: EdgeList = self.params["edge_list"]
         if ablation_mode == "disconnected_null":
@@ -1155,6 +1272,11 @@ def _simulate_arrays(
 
     _refuse_dense_receptor_kernel(runtime_cfg)
     _refuse_dense_connection_rules(self, runtime_cfg)
+    if runtime_cfg.recurrent_backend != "edge_list":
+        _refuse_event_delivery(
+            runtime_cfg,
+            "the dense Izhikevich backend (set RuntimeConfig(recurrent_backend='edge_list'))",
+        )
     _decls = getattr(self.cfg, "emitters", None) or []
     update_order = (_decls[0].get("izhikevich_update_order", "default")
                     if _decls else "default") or "default"
@@ -1174,6 +1296,13 @@ def _simulate_arrays(
             from .emitters import edge_list_per_edge_zeros
 
             edges = edge_list_per_edge_zeros(edges, jdtype)
+        if runtime_cfg.edge_delivery == "event":
+            if runtime_cfg.synaptic_kernel == "receptor_exponential":
+                _refuse_event_delivery(runtime_cfg, "the receptor_exponential synaptic kernel")
+            return _simulate_izhikevich_event(
+                self, sim, key, runtime_cfg, edges, silence_mask, gauss, sched,
+                ablation_mode, _member_base_seed, _member_counts, guard_mode,
+            )
         kernel_fn = (
             simulate_receptor_exponential_izhikevich
             if runtime_cfg.synaptic_kernel == "receptor_exponential"
@@ -1706,6 +1835,7 @@ def _simulate_continuation_arrays(
         _ensemble_segment_schedule,
     )
 
+    _refuse_event_delivery(runtime_cfg, "the continuation path")
     if runtime_cfg.enable_homeostasis:
         raise ValueError(
             "full-state continuation currently supports recurrent and HDP "
@@ -2056,6 +2186,7 @@ def simulate(
     # HDP-on candidate on the same immutable model instance.
     object.__setattr__(self, "_last_hdp_diag", None)
     object.__setattr__(self, "_last_homeostasis_diag", None)
+    object.__setattr__(self, "_last_event_delivery", None)
     _refuse_gaussian_drive_family(self, sim)
     _refuse_background_noise_family(self, sim)
     _refuse_silence_family(self, sim)
@@ -2080,7 +2211,8 @@ def simulate(
     if isinstance(self.params["emitter"], AdEx2CompParams):
         _refuse_adex2comp_inputs(self, sim, paradigm, continuation, return_state)
         return _simulate_adex2comp(self, sim, runtime_cfg)
-    _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
+    if type(self.params["emitter"]) is not IzhikevichParams:
+        _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
 
     from ._construct_jansen_rit import JansenRitColumnParams
 
@@ -2422,6 +2554,8 @@ def simulate(
             # Recorded only when declared so default receipts stay unchanged.
             _poisson_receipt["counts"] = int(sim.poisson_drive["counts"])
         metadata["poisson_drive"] = _poisson_receipt
+    if runtime_cfg.edge_delivery == "event":
+        metadata["edge_delivery"] = {"mode": "event", **self._last_event_delivery}
     if getattr(runtime_cfg, "enable_homeostasis", False):
         diag = getattr(self, "_last_homeostasis_diag", None)
         metadata["homeostasis"] = _simulate_homeostasis_metadata(runtime_cfg, diag)
@@ -5244,7 +5378,8 @@ def _simulate_scalar_candidate_batch(
     if runtime_cfg.recurrent_backend not in ("auto", "dense"):
         return None
     if (
-        sim.poisson_drive is not None
+        runtime_cfg.edge_delivery != "all_edges"  # the serial route refuses it on the dense backend
+        or sim.poisson_drive is not None
         or sim.gaussian_drive is not None
         or sim.background_noise is not None
         or sim.ablation is not None
