@@ -656,11 +656,14 @@ def _simulate_izhikevich_event(
         emitter, edges, runtime_cfg.compute_dtype, sim.dt_ms, cache=self._event_plans
     )
     object.__setattr__(self, "_last_event_delivery", dict(plan.info))
+    # The compiled function kept below is traced again when JAX drops its code: it reads private
+    # copies, not the caller's containers, which the caller may edit in place.
     extra_kw: dict[str, Any] = {}
     if gauss is not None:
-        extra_kw["noise_scale"] = gauss
+        extra_kw["noise_scale"] = _private_copy(gauss)
     elif runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
-        extra_kw["noise_scale"] = runtime_cfg.hdp_params["noise_scale"]
+        extra_kw["noise_scale"] = _private_copy(runtime_cfg.hdp_params["noise_scale"])
+    member_counts = _private_copy(member_counts)
 
     def run(em, k, s, sm):
         return simulate_edge_recurrent_izhikevich(
@@ -899,7 +902,9 @@ def _simulate_arrays(
             from .emitters import edge_list_per_edge_zeros
 
             edges = edge_list_per_edge_zeros(edges, jdtype)
-        hp = dict(runtime_cfg.homeostasis_params or {})
+        # The compiled function below reads ``hp`` each time it is traced: a private copy, since the
+        # caller may edit its own arrays and dicts in place.
+        hp = _private_copy(dict(runtime_cfg.homeostasis_params or {}))
         _plastic_active = float(hp.get("eta", 0.0) or 0.0) != 0.0
         _record_w_trace = hp.get("record_weight_trace", True)
         if not isinstance(_record_w_trace, bool):
@@ -1049,7 +1054,9 @@ def _simulate_arrays(
             from .emitters import edge_list_per_edge_zeros
 
             edges = edge_list_per_edge_zeros(edges, jdtype)
-        hp = hp_for_gate
+        # The compiled function below reads ``hp`` each time it is traced: a private copy, since the
+        # caller may edit its own nested dicts and arrays in place.
+        hp = _private_copy(hp_for_gate)
         if hp.get("enable_boundary_stabilization", False):
             hp.setdefault("K_HDP", 0.0)
             hp.setdefault("K_w_ctrl", 0.0)
@@ -4160,7 +4167,9 @@ def _simulate_lif(
     if bool(getattr(runtime_cfg, "enable_hdp", False)):
         from .hdp_rule import is_registered_hdp_rule
 
-        hp = dict(runtime_cfg.hdp_params or {})
+        # The compiled kernel below reads the rule parameters and mask each time it is traced: a
+        # private copy, since the caller may edit its own dicts and arrays in place.
+        hp = _private_copy(dict(runtime_cfg.hdp_params or {}))
         hdp_rule_name = hp.get("hdp_rule")
         if not is_registered_hdp_rule(hdp_rule_name):
             from .hdp_rule import list_registered_hdp_rules
