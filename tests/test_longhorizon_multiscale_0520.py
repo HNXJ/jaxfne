@@ -199,7 +199,7 @@ def test_adex_chunks_20s_exact_parity_and_200s_bounded_memory():
 
 
 def test_float32_ulp_stall_positive_control_and_exact_exp_900s():
-    """Naive float32 Euler stalls at ultra-slow tau while exact exponential tracks exp(-T/tau) over 900 s."""
+    """Scalar analytical control: naive float32 Euler stalls at ultra-slow tau while exact exp tracks exp(-T/tau) over 900 s."""
     dt_ms = 0.5
     tau_ms = 2e7  # dt / tau = 2.5e-8 < 2^-25 (half-ULP below 1.0 in float32)
     duration_ms = 900_000.0  # 900 s = 1.8e6 steps
@@ -223,7 +223,7 @@ def test_float32_ulp_stall_positive_control_and_exact_exp_900s():
 
 def test_run_stdp_stream_multiscale_parity_and_no_ulp_stall():
     """Chunked run_stdp_stream matches single-chunk parity and updates slow weights without stalling."""
-    # 20 s parity check at dt=0.5 ms -> 4000 steps = 2000 ms (use 4000 steps = 2 s for fast test)
+    # 1 s parity check at dt=0.5 ms -> 2000 steps = 1000 ms
     n_steps_parity = 2000
     in_single = _build_stdp_inputs(n_neurons=12, n_steps=n_steps_parity, dt_ms=0.5, seed=7)
     in_multi = _build_stdp_inputs(n_neurons=12, n_steps=n_steps_parity, dt_ms=0.5, seed=7)

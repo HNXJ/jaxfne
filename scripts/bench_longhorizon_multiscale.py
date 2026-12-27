@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import resource
 import time
 
@@ -35,8 +36,15 @@ def main() -> int:
     ap.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
     args = ap.parse_args()
 
+    # Apply requested backend before importing/initializing JAX.
+    os.environ["JAX_PLATFORMS"] = args.backend
+
     import jax
     import jax.numpy as jnp
+
+    actual_backend = jax.default_backend()
+    if actual_backend != args.backend:
+        raise RuntimeError(f"Requested backend {args.backend!r} but JAX initialized {actual_backend!r}")
 
     import jaxfne as jtfne
     from jaxfne.emitters_adex import simulate_adex_chunks
@@ -131,6 +139,7 @@ def main() -> int:
         "rss_peak_mib": round(rss_peak, 2),
         "rss_delta_mib": round(rss_peak - rss_start, 2),
         "ulp_stall_detected": delta_w == 0.0,
+        "stdp_ulp_check_steps": 200,
         "max_abs_f32_vs_f64_diff": round(float(np.max(np.abs(w64 - w32))), 8),
     }
     print(json.dumps(out, indent=2))
