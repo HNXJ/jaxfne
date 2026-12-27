@@ -6,6 +6,7 @@ import subprocess
 import sys
 import textwrap
 import warnings
+from pathlib import Path
 
 import jax
 import pytest
@@ -227,5 +228,12 @@ def test_sticky_or_private_parents_are_not_reported(tmp_path, restore_jax_cache_
         warnings.simplefilter("always")
         enable_compilation_cache(sticky / "cache")
         enable_compilation_cache(tmp_path / "plain" / "cache")
-    # Folders above tmp_path belong to the machine; only the ones made here are checked.
-    assert not [w for w in caught if str(tmp_path) in str(w.message)]
+    # Folders above tmp_path belong to the machine (a --basetemp made under umask 002 is group
+    # writable): only a warning about tmp_path or a folder below it counts. The message names the
+    # cache path too, which is below tmp_path, so the offending folder is read from the message.
+    reported = [
+        Path(str(w.message)[len("folder "):].split(" above the compilation cache")[0])
+        for w in caught
+        if str(w.message).startswith("folder ")
+    ]
+    assert not [p for p in reported if p == tmp_path or tmp_path in p.parents]

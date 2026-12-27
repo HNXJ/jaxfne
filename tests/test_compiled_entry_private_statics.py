@@ -8,6 +8,8 @@ with the original values would hit the old key and run with the edited ones.
 
 from __future__ import annotations
 
+import dataclasses
+
 import jax
 import numpy as np
 import pytest
@@ -241,6 +243,60 @@ def test_a_retraced_lif_entry_does_not_read_an_edited_rule_parameter():
     assert not np.array_equal(first, run(model, runtime))  # the edit is a real change
     jax.clear_caches()
     np.testing.assert_array_equal(run(model, make()[0]), reference)
+
+
+def test_a_retraced_dense_entry_does_not_read_an_edited_noise_scale():
+    # The dense entry is shared by every Model: its settings are a copy of the caller's.
+    model = _model()
+
+    def run(runtime):
+        return np.asarray(
+            jt.simulate(model, duration_ms=40.0, dt_ms=0.5, seed=3, runtime=runtime, record_fields=False).V_m
+        )
+
+    def dense(noise):
+        return jt.RuntimeConfig(recurrent_backend="dense", hdp_params={"noise_scale": noise}, jit=True)
+
+    reference = run(dense(np.full((N,), 0.2, np.float32)))
+    _clear_shared_compiled_cache()
+    noise = np.full((N,), 0.2, np.float32)
+    runtime = dense(noise)
+    first = run(runtime)
+    noise[:] = 0.9
+    assert not np.array_equal(first, run(runtime))  # the edit is a real change
+    jax.clear_caches()
+    np.testing.assert_array_equal(run(dense(np.full((N,), 0.2, np.float32))), reference)
+
+
+def _numpy_delay_model():
+    model = _model()
+    edges = model.params["edge_list"]
+    delays = np.random.default_rng(0).integers(0, 7, int(edges.n_edges)).astype(np.int32)
+    object.__setattr__(
+        model, "params",
+        {**model.params, "edge_list": dataclasses.replace(edges, delay_steps=delays, delay_storage="per_edge")},
+    )
+    return model, delays
+
+
+def test_a_retraced_step_segment_does_not_read_edited_per_edge_delays():
+    runtime = jt.RuntimeConfig(recurrent_backend="edge_list", hdp_params={"noise_scale": 0.2})
+
+    def run(model):
+        sig, state = jt.simulate(
+            model, duration_ms=40.0, dt_ms=0.5, seed=3, runtime=runtime, record_fields=False,
+            return_state=True,
+        )
+        return np.concatenate([np.asarray(sig.V_m).ravel(), np.asarray(state.dynamic.w).ravel()])
+
+    reference = run(_numpy_delay_model()[0])
+    _clear_shared_compiled_cache()
+    model, delays = _numpy_delay_model()
+    first = run(model)
+    delays[:] = 0
+    assert not np.array_equal(first, run(model))  # the edit is a real change
+    jax.clear_caches()
+    np.testing.assert_array_equal(run(_numpy_delay_model()[0]), reference)
 
 
 def test_private_copy_separates_dicts_lists_and_arrays_and_keeps_the_rest():
