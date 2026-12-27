@@ -333,3 +333,86 @@ def test_a_rule_registered_again_under_its_name_is_not_taken_from_the_cache(monk
     fresh, _ = _segments(model, runtime, n_segments=2)
     assert _equal_runs(after, fresh)
     assert not _equal_runs(before, after)  # the replaced rule acts, so the check is not vacuous
+
+
+def _per_edge_delays(model):
+    edges = model.params["edge_list"]
+    delays = jnp.asarray(np.random.default_rng(0).integers(0, 7, int(edges.n_edges)), jnp.int32)
+    object.__setattr__(
+        model, "params",
+        {**model.params, "edge_list": dataclasses.replace(edges, delay_steps=delays, delay_storage="per_edge")},
+    )
+    return model
+
+
+def _forced_v(model, runtime):
+    n = int(model.params["emitter"].n_neurons)
+    sig, _ = jt.simulate(
+        model,
+        jt.simulation(duration_ms=10.0, dt_ms=DT, seed=5, runtime=runtime),
+        jt.SpikeTrainInput({0: [3.0]}, n_neurons=n),
+        return_state=True,
+    )
+    return sig.V_m
+
+
+def _jit_first_routes():
+    reg = _runtime(enable_hdp=True, hdp_params=dict(_REG))
+    ensemble = jt.connect(_column(20, 1), _column(16, 2), namespace=("A", "B"))
+    return {
+        "plain": (_net(), _runtime(), _continuation_v),
+        "per_edge_delays": (_per_edge_delays(_net()), _runtime(), _continuation_v),
+        "hdp": (_net(), _runtime(enable_hdp=True, hdp_params=dict(_HDP)), _continuation_v),
+        "registered_rule": (_net(), reg, _continuation_v),
+        "ensemble": (ensemble, _runtime(), _continuation_v),
+        "forced": (_net(n=10), reg, _forced_v),
+        "forced_per_edge_delays": (_per_edge_delays(_net(n=10)), reg, _forced_v),
+    }
+
+
+@pytest.mark.parametrize("route", list(_jit_first_routes()))
+def test_a_segment_first_run_under_jit_leaves_no_tracer_in_the_cache(route):
+    # Everything the cached function reads must be an argument or a value in its key: a jnp array
+    # built from constants while tracing is a tracer, and a later plain call with the same key would
+    # raise UnexpectedTracerError.
+    model, runtime, run = _jit_first_routes()[route]
+    _clear_shared_compiled_cache()
+    reference = np.asarray(run(model, runtime))
+    _clear_shared_compiled_cache()
+    try:
+        jax.jit(lambda s: s * jnp.mean(run(model, runtime)))(2.0)
+    except jax.errors.ConcretizationTypeError:
+        pass  # an HDP run reads its diagnostics on the host after the segment, which a trace refuses
+    assert _segment_entries(), "the jit run did not reach the cached segment, so the check is vacuous"
+    np.testing.assert_array_equal(np.asarray(run(model, runtime)), reference)
+
+
+def test_the_prng_chain_run_under_jit_first_equals_the_plain_chain():
+    key = jax.random.PRNGKey(4)
+    under_jit = jax.jit(lambda k: _advance_prng_key(k, 53))(key)
+    plain = _advance_prng_key(key, 53)
+    for a, b in zip(under_jit, plain):
+        np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
+    window = chain_noise(None, 1300, 8, jnp.float32, 7, [5, 3], window=(1250, 50))
+    under_jit = jax.jit(lambda: window.dense())()
+    np.testing.assert_array_equal(np.asarray(under_jit), np.asarray(window.dense()))
+
+
+def test_an_adex_stream_started_under_jit_does_not_change_the_next_stream():
+    # The scan cache lives in one stream, so a stream that fails under jit takes nothing with it.
+    model = _adex_model(60.0)
+    reference, _ = _adex_stream(model, 30)
+
+    def first_chunk(s):
+        gen = simulate_adex_chunks(model, _adex_sim(), chunk_steps=30, record_v=True)
+        return s * jnp.sum(next(gen)["V_mV"])
+
+    try:
+        jax.jit(first_chunk)(2.0)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
+        pass  # the chunks are NumPy arrays, which a trace cannot make
+    again, _ = _adex_stream(model, 30)
+    assert len(again) == len(reference) == 5
+    for a, b in zip(again, reference):
+        np.testing.assert_array_equal(a["V_mV"], b["V_mV"])
+        np.testing.assert_array_equal(a["spikes"], b["spikes"])

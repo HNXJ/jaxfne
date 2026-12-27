@@ -1809,10 +1809,10 @@ def _simulate_continuation_arrays(
         _f_stride = hdp_kwargs.get("record_stride", 1)
         _f_h_sub = hdp_kwargs.get("record_h_subset", None)
         _f_w_sub = hdp_kwargs.get("record_w_subset", None)
-        _f_silence = jnp.ones((n_neurons,), dtype=emitter.v0.dtype)
 
         def _forced_segment(emitter_a, edges_a, state_a, sched_a, forced_a, rows_a):
             """One forced segment; the emitter, edges, state and inputs are arguments, not closure."""
+            _f_silence = jnp.ones((n_neurons,), dtype=emitter_a.v0.dtype)
             if _delays_f is not None:
                 edges_a = replace(edges_a, delay_steps=_delays_f)
 
