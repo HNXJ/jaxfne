@@ -140,3 +140,23 @@ def test_a_fresh_process_writes_cache_entries(tmp_path):
     env = dict(os.environ, JAX_PLATFORMS="cpu")
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env)
     assert any(target.iterdir()), "no cache entry was written"
+
+
+@pytest.mark.skipif(importlib.util.find_spec("filelock") is None, reason="JAX needs filelock for the size limit")
+def test_a_second_call_moves_an_already_active_cache(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    script = textwrap.dedent(
+        f"""
+        import os, jax, jax.numpy as jnp
+        import jaxfne
+        jaxfne.enable_compilation_cache({str(a)!r})
+        jax.jit(lambda x: jnp.sin(x) * 3.0 + x ** 2)(jnp.arange(8.0)).block_until_ready()
+        n_a = len(os.listdir({str(a)!r}))
+        jaxfne.enable_compilation_cache({str(b)!r}, max_size_bytes=2 * 10**9)
+        jax.jit(lambda x: jnp.cos(x) * 5.0 + x ** 3)(jnp.arange(8.0)).block_until_ready()
+        assert len(os.listdir({str(a)!r})) == n_a, "the first folder kept growing"
+        """
+    )
+    env = dict(os.environ, JAX_PLATFORMS="cpu")
+    subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, env=env)
+    assert any(b.iterdir()), "the second folder got no entry"

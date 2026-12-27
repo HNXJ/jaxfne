@@ -57,8 +57,10 @@ def enable_compilation_cache(
     """Turn on JAX's persistent compilation cache for this process.
 
     Compiled programs are written to ``cache_dir`` and reused by later processes
-    that run the same code on the same JAX version and hardware. Call it once,
-    before the first computation. Nothing is cached unless this is called.
+    that run the same code on the same JAX version and hardware. Call it before
+    the first computation; a later call (or a cache already set through
+    ``JAX_COMPILATION_CACHE_DIR``) moves the cache to the new folder and limit.
+    Nothing is cached unless this is called.
 
     Needs the ``filelock`` package, which JAX uses to enforce the size limit.
 
@@ -104,6 +106,11 @@ def enable_compilation_cache(
     jax.config.update("jax_persistent_cache_min_compile_time_secs", float(min_compile_time_secs))
     jax.config.update("jax_compilation_cache_max_size", int(max_size_bytes))
     jax.config.update("jax_enable_compilation_cache", True)
+    # JAX opens its cache once and keeps it; reset it so a cache that was already
+    # active (an earlier call, or JAX_COMPILATION_CACHE_DIR) moves to this folder and limit.
+    from jax.experimental.compilation_cache import compilation_cache as _jax_cache
+
+    _jax_cache.reset_cache()
     return {
         "cache_dir": str(path),
         "max_size_bytes": int(max_size_bytes),

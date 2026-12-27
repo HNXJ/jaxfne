@@ -408,7 +408,8 @@ jtfne.enable_compilation_cache("~/.cache/jaxfne/jax_compilation_cache")
 Turns on JAX's persistent compilation cache for the process. Compiled programs are stored in
 `cache_dir` and reused by later processes that run the same code on the same JAX version and
 hardware, which removes most of the compile time of a repeated construction. The cache is off
-until this is called. Call it once, before the first computation. `cache_dir=None` selects
+until this is called. Call it before the first computation; a later call, or a cache already set
+through `JAX_COMPILATION_CACHE_DIR`, moves the cache to the new folder and limit. `cache_dir=None` selects
 `jaxfne/jax_compilation_cache` under `$XDG_CACHE_HOME` (default `~/.cache`). `min_compile_time_secs`
 defaults to `0.0` (every program is stored) and `max_size_bytes` is the folder size limit, which
 JAX enforces with the `filelock` package. Returns `{cache_dir, max_size_bytes,
