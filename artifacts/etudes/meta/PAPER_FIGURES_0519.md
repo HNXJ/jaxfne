@@ -47,13 +47,21 @@ On another machine: CPU only (Xeon, 2.8 GHz), jax 0.11.2, clean clones of the tw
 | Item | Result |
 |---|---|
 | R01-R13, `run_foundational_suite.py` | 13 of 13 confirmed on 0.5.19. Between 0.5.15 and 0.5.19 every stored array is bit-identical |
-| R01-R13 against the stored traces (recorded on a GPU) | Bit-identical: R07, R09. R04 differs: the FS and LTS voltage traces part late (FS fires 27 spikes against 22), rates by up to 3.5 %. R06 differs sample by sample, with regime mean rates within 1.5 %. R01 differs by up to 3.6e-4 of its range, the others by 1e-4 or less. The two releases agree, so the cause is the machine or the jax version |
+| R01-R13 against the stored traces (recorded on a GPU) | Bit-identical: R07, R09. R04: the FS and LTS voltage traces drift apart in spike timing with the same spike counts (34 and 24), and network rates differ by up to 3.7 %. R06 differs sample by sample, with regime mean rates within 1.5 %. R01 differs by up to 3.6e-4 of its largest absolute value, the others by 1e-4 or less. The two releases agree, so the cause is the machine or the jax version |
 | `flagship_closed_loop.py`, one seed | every number within 0.1 % except wall time and the size of the AD-against-FD error (at most 1.8e-8; stored 2.9e-8). The five-seed file was not rerun |
 | `worked_examples.py` with `jaxfne[opt]==0.5.19` from PyPI | 6 of 6 pass |
 | Rebuilt figures against the committed ones | 32 of 35 compared as images at 110 dpi. Left out: Fig. S17 (needs a GPU), `fig13_multiscale_propofol` and `fig_5model_ablation` (propofol, held below). The rounding panels 9B, 9C and S16B move; 9B stays below its 1e-3 mV bound. The rest differ by line smoothing only, apart from the new label of Fig. 11A |
 
-Fig. 11A called its fast bar "JaxFNE 0.5.15". Its data are from `4383937a` (2026-12-09), when the package was 0.5.13; the
-label now says so. The other stored files entered with `77afe849` (2026-12-11, package 0.5.14).
+Fig. 11A called its fast bar "JaxFNE 0.5.15"; it now reads "Optimized". Its file names commit `4383937a` (2026-12-09,
+package 0.5.13), which still has the slow solvers; the fast ones entered 16 minutes later in `877246a7`, so the run was
+probably made on uncommitted code. 0.5.14 is the first release with them.
+
+Package version when the other stored files entered: `scorecard.json` 0.5.13; the phase B, multiseed and Brunel files 0.5.14
+(`77afe849`); the propofol files 0.5.15. The benchmark files of the HH trees and of phase B name no commit themselves.
+
+`main.tex` said that a computed potential is never fed back. In 0.5.19 AdEx networks can do so: `source_feedback` applies a
+delayed linear operator, which `planar_ephaptic_coupling_matrix` builds. The text now says so, and that the paper does
+not use it.
 
 ## Not covered
 
