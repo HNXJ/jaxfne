@@ -24,3 +24,24 @@ def test_root_import_does_not_load_heavy_optional_modules():
     import json
     loaded_heavy = json.loads(result.stdout.strip())
     assert not loaded_heavy, f"Forbidden heavy packages loaded by root import: {loaded_heavy}"
+
+
+def test_root_import_does_not_load_scipy_signal():
+    """scipy.signal, optimize and fft load only inside the functions that use them."""
+    check_code = (
+        "import sys, json\n"
+        "import jaxfne\n"
+        "heavy = ('scipy.signal', 'scipy.optimize', 'scipy.fft')\n"
+        "print(json.dumps([m for m in heavy if m in sys.modules]))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", check_code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    import json
+
+    loaded = json.loads(result.stdout.strip())
+    assert not loaded, f"Root import loaded scipy submodules: {loaded}"

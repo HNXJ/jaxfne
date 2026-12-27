@@ -10,7 +10,6 @@ profiles, and similarity objectives.
 from functools import partial
 from typing import Dict
 import numpy as _np
-from scipy.optimize import curve_fit as _curve_fit
 
 import jax
 import jax.numpy as jnp
@@ -284,6 +283,8 @@ def fit_aperiodic(freqs, pxx, keep, *, k_min=0.0, chi_bounds=(0.0, 5.0),
     f = f[valid]
     y = _np.log10(_np.maximum(p_keep[valid], _np.finfo(float).tiny))
     a0 = float(_np.median(y) + _np.log10(init_k + _np.median(f) ** init_chi))
+    from scipy.optimize import curve_fit as _curve_fit
+
     popt, _ = _curve_fit(aperiodic_log10, f, y, p0=[a0, init_k, init_chi],
                          bounds=([-_np.inf, k_min, chi_bounds[0]],
                                  [_np.inf, _np.inf, chi_bounds[1]]),
