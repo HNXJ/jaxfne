@@ -30,6 +30,13 @@ DT = 0.5
 _COMPILES = {"n": 0}
 
 
+@pytest.fixture(autouse=True, params=["dense_noise", "noise_blocks"])
+def noise_form(request, monkeypatch):
+    """Small runs hold their noise as an array and large ones as step keys; both pass through the cached functions."""
+    if request.param == "noise_blocks":
+        monkeypatch.setattr("jaxfne._noise_blocks.NOISE_DENSE_MAX_VALUES", 0)
+
+
 def _count(event, duration, **kwargs):
     if event == "/jax/core/compile/backend_compile_duration":
         _COMPILES["n"] += 1

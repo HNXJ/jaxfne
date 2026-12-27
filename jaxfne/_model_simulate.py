@@ -344,14 +344,14 @@ def _chain_noise_schedule(key, n_steps, n_neurons, jnp_dtype, base_seed=None, me
     member ``m``'s slice of an ensemble run equals a solo run of that
     member with the derived seed, exactly. Size mismatch fails closed.
 
-    Runs of at least two noise blocks return a ``NoiseChain`` (per-step keys only; the kernels draw
-    each block of rows inside their time scan, bit-identical to the dense rows); shorter runs
-    return the dense ``(n_steps, n_neurons)`` array.
+    Large runs of at least two noise blocks return a ``NoiseChain`` (per-step keys only; the kernels
+    draw each block of rows inside their time scan, bit-identical to the dense rows); shorter runs
+    and small ones (``draws_in_blocks``) return the dense ``(n_steps, n_neurons)`` array.
     """
-    from ._noise_blocks import chain_noise, noise_block_plan
+    from ._noise_blocks import chain_noise, draws_in_blocks
 
     chain = chain_noise(key, n_steps, n_neurons, jnp_dtype, base_seed, member_counts)
-    return chain if noise_block_plan(n_steps) is not None else chain.dense()
+    return chain if draws_in_blocks(n_steps, n_neurons) else chain.dense()
 
 
 def _ensemble_member_counts(model) -> "list[int] | None":

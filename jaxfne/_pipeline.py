@@ -796,11 +796,11 @@ def _ensemble_segment_schedule(
     ``continuation_noise_schedule(PRNGKey(ensemble_member_seed(base_seed,
     m, n)))``, the exact rows the continuous ensemble path draws, so
     chunked continuation reproduces continuous runs on ensembles.
-    A segment of at least two noise blocks returns a ``NoiseChain`` that draws its rows block by
+    A large segment of at least two noise blocks returns a ``NoiseChain`` that draws its rows block by
     block inside the scan (only the step keys are generated up front);
-    shorter segments return the dense ``(length, n_neurons)`` array.
+    shorter and small segments return the dense ``(length, n_neurons)`` array.
     """
-    from ._noise_blocks import chain_noise, noise_block_plan
+    from ._noise_blocks import chain_noise, draws_in_blocks
 
     window = chain_noise(
         None,
@@ -811,7 +811,7 @@ def _ensemble_segment_schedule(
         member_counts,
         window=(int(start), int(length)),
     )
-    return window if noise_block_plan(int(length)) is not None else window.dense()
+    return window if draws_in_blocks(int(length), window.n_neurons) else window.dense()
 
 
 def scan_network(

@@ -27,6 +27,12 @@ DT = 0.5
 KEY = jax.random.PRNGKey(17)
 
 
+@pytest.fixture(autouse=True)
+def blocks_at_any_size(monkeypatch):
+    """The networks here are small: without the size limit they draw their noise in blocks too."""
+    monkeypatch.setattr(nb, "NOISE_DENSE_MAX_VALUES", 0)
+
+
 @pytest.fixture
 def small_blocks(monkeypatch):
     monkeypatch.setattr(nb, "NOISE_BLOCK_STEPS", 7)
@@ -287,3 +293,17 @@ def test_continuation_segments_of_an_ensemble_give_the_dense_result(monkeypatch)
         for name in ("V_m", "spikes", "sources"):
             np.testing.assert_array_equal(np.asarray(getattr(a, name)), np.asarray(getattr(b, name)))
     np.testing.assert_array_equal(np.asarray(st_b.dynamic.v), np.asarray(st_d.dynamic.v))
+
+
+def test_small_schedules_stay_dense_and_large_ones_are_drawn_in_blocks(monkeypatch):
+    """Blocks save memory on large runs only, and make a small uncompiled run compile longer on every call."""
+    from jaxfne._model_simulate import _chain_noise_schedule
+
+    monkeypatch.undo()
+    limit = nb.NOISE_DENSE_MAX_VALUES
+    assert isinstance(_chain_noise_schedule(KEY, 1000, limit // 1000, jnp.float32), jax.Array)
+    assert isinstance(_chain_noise_schedule(KEY, 1000, limit // 1000 + 1, jnp.float32), nb.NoiseChain)
+    members = [limit // 2000, limit // 2000]
+    assert isinstance(_pipeline._ensemble_segment_schedule(members, 5, 200, 1000, jnp.float32), jax.Array)
+    members[1] += 1
+    assert isinstance(_pipeline._ensemble_segment_schedule(members, 5, 200, 1000, jnp.float32), nb.NoiseChain)

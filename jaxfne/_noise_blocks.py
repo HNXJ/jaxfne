@@ -16,6 +16,10 @@ import jax.numpy as jnp
 # the exact program of the dense route).
 NOISE_BLOCK_STEPS = 50
 
+# Schedules of at most this many values (16 MB in float32) stay dense: blocks would save little
+# memory, and the nested scan takes longer to compile, which small uncompiled runs do on every call.
+NOISE_DENSE_MAX_VALUES = 4_000_000
+
 
 def noise_block_plan(n_steps: int) -> "tuple[int, int, int] | None":
     """``(block, n_blocks, remainder)`` for ``n_steps``, or None when the dense array is kept.
@@ -35,6 +39,11 @@ def noise_block_plan(n_steps: int) -> "tuple[int, int, int] | None":
     if best is not None:
         return best, n // best, 0
     return target, n // target, n % target
+
+
+def draws_in_blocks(n_steps: int, n_neurons: int) -> bool:
+    """Whether a run draws its noise in blocks inside the scan (else: one dense array before it)."""
+    return int(n_steps) * int(n_neurons) > NOISE_DENSE_MAX_VALUES and noise_block_plan(n_steps) is not None
 
 
 class NoiseChain:
