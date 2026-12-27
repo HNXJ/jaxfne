@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3084 raise sites in 137 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3085 raise sites in 137 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -2026,6 +2026,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `a Feistel network needs at least 1 round (use >= 6 for random wiring)` |
 | `ValueError` | `w_jitter must lie in [0, 1); got {...}` |
 | `ValueError` | `instar_rate must lie in [0, 1] and instar_gate be finite and >= 0; got {...}, {...}` |
+| `ValueError` | `instar_source must be finite and >= 0 and instar_slow lie in [0, 1]; got {...}, {...}` |
 | `ValueError` | `connection {...}->{...} names a cell type not in {...}` |
 | `ValueError` | `connection {...}->{...}: first_level must be >= 0; got {...}` |
 | `ValueError` | `rule {...}->{...} level {...} has M = {...} >= 2**32; split it` |
