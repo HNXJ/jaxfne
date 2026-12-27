@@ -26,7 +26,7 @@ Replications whose strict class is reproduced (including conditional) or whose m
 
 | Paper | Main lesson | State | Conditions | Strict result |
 |---|---|---|---|---|
-| [Brunel 2000, Fig. 8 (SR, SI fast, AI and SI slow states of a sparse LIF network)](https://hnxj.github.io/jaxfne/dashboard/#model/brunel2000)<br>Brunel, J Comput Neurosci 2000 | A sparse random network of identical leaky integrate-and-fire cells has distinct collective states: synchronous regular, asynchronous with stationary global activity and irregular cells, and fast or… | shown with conditions | 11 (engine, numerics, scoring, setup) | reproduced (conditional) |
+| [Brunel 2000, Fig. 8 (SR, SI fast, AI and SI slow states of a sparse LIF network)](https://hnxj.github.io/jaxfne/dashboard/#model/brunel2000)<br>Brunel, J Comput Neurosci 2000 | A sparse random network of identical leaky integrate-and-fire cells has distinct collective states: synchronous regular, asynchronous with stationary global activity and irregular cells, and fast or… | shown with conditions | 11 (engine, numerics, scoring, setup) | reproduced (conditional); replica 75/100 |
 | [Jansen and Rit 1995, Fig. 3 (regime sequence of the single-column model across the C sweep)](https://hnxj.github.io/jaxfne/dashboard/#model/jansenrit1995)<br>Jansen and Rit, Biol Cybern 73(4):357-366 (1995) | A lumped cortical-column model with anatomically acceptable parameters produces a wide variety of EEG-like rhythms. | partly shown | 4 (numerics, scale, scoring, seed) | reproduced (conditional) |
 
 ## Active, partial, and in-progress replications

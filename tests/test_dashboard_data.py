@@ -1546,6 +1546,16 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
     assert {states["gsdr2026"][k] for k in ("6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
+    brunel = real_paper(doc, "brunel2000")
+    assert brunel["replica"]["score"] == 75, brunel["replica"]
+    b = states["brunel2000"]
+    assert (b["8A"], b["8B"], b["8C"], b["8D"]) == ("pass", "pass", "partial", "partial"), b
+    for pid in ("mejias2016", "mazzoni2015", "lee2025"):
+        prs = real_paper(doc, pid)["preregs"]
+        assert len(prs) == 1, (pid, prs)
+        assert prs[0]["id"] == "v2" and prs[0]["signed"] == "2026-12-25", (pid, prs[0])
+        assert prs[0]["path"] == f"artifacts/etudes/papers/{pid}/prereg/P3_v2_signed.md", (pid, prs[0])
+        assert prs[0]["url"], (pid, prs[0])
 
 
 def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_criteria():
