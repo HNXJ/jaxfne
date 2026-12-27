@@ -2929,6 +2929,13 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 _adex_drive_fingerprint(drive_kwargs),
                 manip_fp,
             )
+            # The compiled function kept below is traced again when JAX drops its code: it reads
+            # private copies, since these arrays may be the caller's own (an edge_gain schedule).
+            static_drive = _private_copy(static_drive)
+            gain_call = _private_copy(gain_call)
+            silence_mask = _private_copy(silence_mask)
+            replace_mask = _private_copy(replace_mask)
+            replace_lam = _private_copy(replace_lam)
 
             def _run_adex(*args):
                 idx = 0
@@ -3335,6 +3342,9 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                 dyn_key is not None,
                 _adex_drive_fingerprint(drive_kwargs),
             )
+
+            # The compiled function kept below reads private copies of the drive arrays.
+            static_drive = _private_copy(static_drive)
 
             def _run_adex2comp(*args):
                 dk = {"key": args[0]} if args else {}

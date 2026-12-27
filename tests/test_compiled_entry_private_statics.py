@@ -245,6 +245,49 @@ def test_a_retraced_lif_entry_does_not_read_an_edited_rule_parameter():
     np.testing.assert_array_equal(run(model, make()[0]), reference)
 
 
+def test_a_retraced_adex_entry_does_not_read_an_edited_edge_gain_schedule():
+    cfg = (
+        jt.Configuration()
+        .network(name="adex60", n=60, cell_types={"E": 0.8, "PV": 0.1, "SOM": 0.1})
+        .emitter(family="adex", adex_decay="exp")
+        .mechanisms(name="ampa", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+        .mechanisms(name="gaba", kind="receptor", params={"tau_ms": 8.0, "reversal_mV": -80.0})
+        .connections(name="e_e", source={"cell_type": "E"}, target={"cell_type": "E"},
+                     probability=0.2, weight=0.5, mechanism="ampa", delay_ms=2.0, sampling="bernoulli")
+        .connections(name="e_som", source={"cell_type": "E"}, target={"cell_type": "SOM"},
+                     probability=0.2, weight=1.0, mechanism="ampa", delay_ms=1.3, sampling="bernoulli")
+        .connections(name="som_e", source={"cell_type": "SOM"}, target={"cell_type": "E"},
+                     probability=0.2, weight=1.0, mechanism="gaba", delay_ms=1.5, sampling="bernoulli")
+        .connectivity(edge_seed=11)
+    )
+    n_steps = 2000
+
+    def make():
+        schedule = np.full(n_steps, 1.0)
+        sim = jt.Simulation(
+            duration_ms=200.0, dt_ms=0.1, runtime=jt.RuntimeConfig(jit=True),
+            poisson_drive={
+                "n_sources": 560, "rate_hz": 4.0, "weight_nS": 2.5, "mechanism": "ampa",
+                "target_cell_types": ["E", "PV", "SOM"], "delay_ms": 2.0, "seed": 7,
+            },
+            edge_gain={"pre": "E", "post": "E", "schedule": schedule},
+        )
+        return sim, schedule
+
+    def run(model, sim):
+        return np.asarray(model.simulate(sim).V_m)
+
+    reference = run(jt.construct(cfg), make()[0])
+    jax.clear_caches()
+    model = jt.construct(cfg)
+    sim, schedule = make()
+    first = run(model, sim)
+    schedule[:] = 6.0
+    assert not np.array_equal(first, run(model, sim))  # the edit is a real change
+    jax.clear_caches()
+    np.testing.assert_array_equal(run(model, make()[0]), reference)
+
+
 def test_a_retraced_dense_entry_does_not_read_an_edited_noise_scale():
     # The dense entry is shared by every Model: its settings are a copy of the caller's.
     model = _model()
