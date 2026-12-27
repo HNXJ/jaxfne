@@ -90,7 +90,7 @@
           },
           {
             "kind": "parameter",
-            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes them but stays dimensionally inconsistent, and which form the paper should have used is not decided."
+            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes them but stays dimensionally inconsistent. Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict and the authors' code form stands beside it as a conditional lesson pass."
           },
           {
             "kind": "scoring",
@@ -118,7 +118,7 @@
           },
           {
             "kind": "scoring",
-            "text": "The Fig. 5B pass with the authors' code form of the mean-field weighting is post hoc, and whether a code-form pass counts for the panel is left to HN (RESULT_MEANFIELD.md); it is not promoted here. The 5B raster was not run."
+            "text": "Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict for Figs. 4B, 5A and 5B (and panel 1D carries a similar note); the authors' code form stands beside it and may carry a conditional lesson pass naming these conditions: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run."
           },
           {
             "kind": "engine",
@@ -155,7 +155,7 @@
             "id": "1D",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms, with the Table 3 term order taken from the authors' Zenodo code; the printed header order gives 12.5 Hz with SOM above PV; tolerances set after the data (criteria unsigned); a transcription of the authors' code gives 35.0 Hz"
+            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms, with the Table 3 term order taken from the authors' Zenodo code; the printed header order gives 12.5 Hz with SOM above PV; tolerances set after the data (criteria unsigned); a transcription of the authors' code gives 35.0 Hz. Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), panel 1D carries the same strict vs code-form note as Figs. 4B, 5A and 5B."
           },
           {
             "id": "1E",
@@ -3950,12 +3950,41 @@
           "prereg": "v4"
         }
       ],
+      "replica": {
+        "scope": "Fig. 8 (panels 8A-8D) of Brunel (2000, J Comput Neurosci 8:183-208), ruled 2026-12-25 (artifacts/etudes/meta/VERDICT_SCALE.md). Figs. 1-3 and the second model (separate E/I populations) are not run.",
+        "panels": [
+          {
+            "id": "8A",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "Q1: synchronous regular, 333 Hz, kappa 1.00, CV <= 0.0006 (V0 = 0)"
+          },
+          {
+            "id": "8B",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "E1, E2, Q2B: SI fast, 59.33 +/- 0.22 Hz cells, 182.4 +/- 4.4 Hz global, CV 0.78-0.83 (dt = 0.1 ms required)"
+          },
+          {
+            "id": "8C",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "E3, Q3: AI, 37.87 +/- 0.07 Hz, excess 2.95-3.27; classifier asynchronous label fails (CV 0.40-0.41, kappa 0.20, CV below mean-field 0.675)"
+          },
+          {
+            "id": "8D",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "E4, E5, Q2D: SI slow, 5.63 +/- 0.06 Hz cells, 20.6 +/- 2.9 Hz global, CV 0.63-0.64; oscillatory label lost at N = 6250 and 64 ms window, narrow excess margin vs 8C"
+          }
+        ]
+      },
       "sensitivity": [],
       "charts": [],
       "open": [
         "Sensitivity runs are unscored: S1 (N = 6250) loses the oscillatory label at point D on all five seeds; S2 (5 s window) holds; S3 (dt 0.05 ms) holds except point C seed 4 (RESULT_P3).",
         "Library path: a public-API run at dt 0.5 ms passes 8 of 9 (the fast rhythm reads 200 Hz), at dt 0.1 ms 9 of 9, and fresh seeds 101 to 104 pass all nine (p6/RESULT_P6.md, p6/RESULT_P6_FRESH.md). The P7 insight page is not written.",
-        "No replica score: the panel inventory needs the figure legends, and the Springer page refused access (2026-11-03)."
+        "Fig. 8A-8D are scored per HN's 2026-12-25 ruling (VERDICT_SCALE.md: 8A, 8B pass; 8C, 8D partial). Figs. 1-3 and the second model remain not run; the Springer page refused access (2026-11-03)."
       ]
     },
     {
@@ -5170,7 +5199,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
+        "sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9"
       },
       "stage_artifacts": {
         "P1": [
@@ -5210,8 +5239,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20\u201324, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). The 30-area run is not done. Unsigned `prereg/P3_v2_draft.md` awaits owner signature. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
-      "preregs": [],
+      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20\u201324, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) for the two-area model only; the 30-area run stays not run. Known weak point: gamma effect `-0.0443` at seed `101`. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
+      "preregs": [
+        {
+          "id": "v2",
+          "signed": "2026-12-25",
+          "path": "artifacts/etudes/papers/mejias2016/prereg/P3_v2_signed.md"
+        }
+      ],
       "files": {},
       "criteria": [],
       "sensitivity": [],
@@ -5280,7 +5315,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
+        "sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9"
       },
       "stage_artifacts": {
         "P1": [
@@ -5320,8 +5355,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
-      "preregs": [],
+      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) as a check of our method, not as a replication. Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
+      "preregs": [
+        {
+          "id": "v2",
+          "signed": "2026-12-25",
+          "path": "artifacts/etudes/papers/mazzoni2015/prereg/P3_v2_signed.md"
+        }
+      ],
       "files": {},
       "criteria": [],
       "sensitivity": [],
@@ -5500,7 +5541,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
+        "sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9"
       },
       "stage_artifacts": {
         "P1": [
@@ -5540,8 +5581,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` is scored on held-out seeds 20 to 24: Hebbian learning (`rate_hebbian_weight_update`) beats shuffled and untrained weights at toy scale on 5 of 5 seeds. Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and the full-scale run remain open.",
-      "preregs": [],
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) for the toy version only, with about 45 % of the input unexplained as a condition; on held-out seeds 20 to 24, Hebbian learning (`rate_hebbian_weight_update`) beats shuffled and untrained weights at toy scale on 5 of 5 seeds. Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and the full-scale run remain open.",
+      "preregs": [
+        {
+          "id": "v2",
+          "signed": "2026-12-25",
+          "path": "artifacts/etudes/papers/lee2025/prereg/P3_v2_signed.md"
+        }
+      ],
       "files": {},
       "criteria": [],
       "sensitivity": [],
