@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -170,6 +172,41 @@ def test_more_than_sixteen_time_constants_are_refused():
     params, edges = _net(n=60, dtype=jnp.float32, taus=tuple(range(1, 18)), fan_out=20)
     with pytest.raises(ValueError, match="at most 16"):
         _run(params, edges, 5, "event", dtype="float32")
+
+
+def test_a_plan_with_traced_edges_is_refused_not_a_zero_gradient():
+    """The plan holds the weights it was built from, so a traced weight would reach no output."""
+    params, edges = _net(n=30, dtype=jnp.float32)
+    plan = _izhikevich_event_plan(params, edges, "float32", DT_MS)
+
+    def total_v(w):
+        run = _run(params, replace(edges, weight=w), 20, "event", dtype="float32", event_plan=plan)
+        return jnp.sum(run[0])
+
+    with pytest.raises(ValueError, match="event_plan.*concrete"):
+        jax.grad(total_v)(edges.weight)
+    with pytest.raises(ValueError, match="event_plan.*concrete"):
+        jax.jit(total_v)(edges.weight)
+
+
+def test_a_plan_is_used_only_at_the_step_and_dtype_it_was_built_for():
+    params, edges = _net(n=30, dtype=jnp.float32)
+    plan = _izhikevich_event_plan(params, edges, "float32", DT_MS)
+    key = jax.random.PRNGKey(4)
+    with pytest.raises(ValueError, match="dt_ms"):
+        simulate_edge_recurrent_izhikevich(
+            params, edges, 5, DT_MS / 2, key, dtype="float32", edge_delivery="event", event_plan=plan
+        )
+    ok = _run(params, edges, 5, "event", dtype="float32", event_plan=plan)
+    assert np.array_equal(np.asarray(ok[1]), np.asarray(_run(params, edges, 5, "event", dtype="float32")[1]))
+
+
+@pytest.mark.x64
+def test_a_plan_is_not_used_at_another_dtype():
+    params, edges = _net(n=30, dtype=jnp.float64)
+    plan = _izhikevich_event_plan(params, edges, "float64", DT_MS)
+    with pytest.raises(ValueError, match="dtype"):
+        _run(params, edges, 5, "event", dtype="float32", event_plan=plan)
 
 
 # ---- Model.simulate ----------------------------------------------------------------------

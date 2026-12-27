@@ -1679,6 +1679,8 @@ class _IzhikevichEventPlan:
     n_tau: int
     bufsize: int
     fingerprint: str
+    dt_ms: float
+    dtype: str
     info: dict
 
 
@@ -1766,6 +1768,8 @@ def _izhikevich_event_plan(
         n_tau=n_tau,
         bufsize=bufsize,
         fingerprint=fingerprint,
+        dt_ms=float(dt_ms),
+        dtype=jnp.dtype(jdtype).name,
         info={
             "tiers": [int(k) for k in info["tiers"]],
             "max_out_degree": int(info["max_out_degree"]),
@@ -1816,13 +1820,31 @@ def _simulate_edge_recurrent_izhikevich_event(
         raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
     if not isinstance(record_sources, bool):
         raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
-    plan = event_plan if event_plan is not None else _izhikevich_event_plan(params, edges, dtype, dt_ms)
     n_neurons = int(params.v0.shape[0])
-    if plan.n_neurons != n_neurons:
-        raise ValueError(
-            f"event_plan was built for {plan.n_neurons} neurons; this run has {n_neurons}"
-        )
     jdtype = _dtype_from_policy(dtype)
+    if event_plan is None:
+        plan = _izhikevich_event_plan(params, edges, dtype, dt_ms)
+    else:
+        plan = event_plan
+        if _holds_tracer(edges):
+            raise ValueError(
+                "event_plan holds the edge weights, delays and time constants it was built from, "
+                "so the edges must be concrete values, not jit, vmap or grad arguments: a traced "
+                "edge array would reach no output (its gradient would be silently zero)"
+            )
+        if plan.n_neurons != n_neurons:
+            raise ValueError(
+                f"event_plan was built for {plan.n_neurons} neurons; this run has {n_neurons}"
+            )
+        if plan.dtype != jnp.dtype(jdtype).name:
+            raise ValueError(
+                f"event_plan was built for dtype {plan.dtype!r}; this run has "
+                f"{jnp.dtype(jdtype).name!r}"
+            )
+        if plan.dt_ms != float(dt_ms):
+            raise ValueError(
+                f"event_plan was built for dt_ms={plan.dt_ms}; this run has dt_ms={float(dt_ms)}"
+            )
     a = params.a.astype(jdtype)
     b = params.b.astype(jdtype)
     vq = _v_coefs(params, jdtype)
@@ -1997,7 +2019,9 @@ def simulate_edge_recurrent_izhikevich(
     refused, and the final state carries no per-edge entry (no ``syn_state``,
     ``presynaptic_drive_trace`` or ``edge_current_trace``). The edge arrays and emitter
     parameters must be concrete (the tables are built on the host); ``event_plan``
-    takes a plan built once from them.
+    takes a plan built once from them. The plan holds the edge weights, delays and time
+    constants, ``dt_ms`` and the dtype it was built for: traced edges, another ``dt_ms`` or
+    another dtype are refused.
     """
 
     if edge_delivery not in ("all_edges", "event"):

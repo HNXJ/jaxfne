@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3096 raise sites in 139 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3099 raise sites in 139 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1295,7 +1295,10 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `edge_delivery='event' keeps one synaptic state per target neuron and time constant, and this edge li` |
 | `ValueError` | `edge_delivery='event' does not take init_state or step_indices: a continuation carries the per-edge ` |
 | `ValueError` | `record_edge_current needs the per-edge synaptic state, which edge_delivery='event' does not keep (on` |
+| `ValueError` | `event_plan holds the edge weights, delays and time constants it was built from, so the edges must be` |
 | `ValueError` | `event_plan was built for {...} neurons; this run has {...}` |
+| `ValueError` | `event_plan was built for dtype {...}; this run has {...}` |
+| `ValueError` | `event_plan was built for dt_ms={...}; this run has dt_ms={...}` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `edge_delivery must be 'all_edges' or 'event', got {...}` |
 | `ValueError` | `event_plan is read only with edge_delivery='event'` |
