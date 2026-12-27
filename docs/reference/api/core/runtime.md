@@ -399,6 +399,29 @@ float32 rather than silently claiming float64. Call this once at startup, matchi
 project-wide rule that x64 is set at startup. Do not call it after arrays
 have already been built.
 
+### `enable_compilation_cache(cache_dir=None, *, max_size_bytes=2 * 1024**3, min_compile_time_secs=0.0)`
+
+```python
+jtfne.enable_compilation_cache("~/.cache/jaxfne/jax_compilation_cache")
+```
+
+Turns on JAX's persistent compilation cache for the process. Compiled programs are stored in
+`cache_dir` and reused by later processes that run the same code on the same JAX version and
+hardware, which removes most of the compile time of a repeated construction. The cache is off
+until this is called. Call it before the first computation; a later call, or a cache already set
+through `JAX_COMPILATION_CACHE_DIR`, moves the cache to the new folder and limit. `cache_dir=None` selects
+`jaxfne/jax_compilation_cache` under `$XDG_CACHE_HOME` (default `~/.cache`). `min_compile_time_secs`
+defaults to `0.0` (every program is stored) and `max_size_bytes` is the folder size limit, which
+JAX enforces with the `filelock` package; `jaxfne` does not install it, so the call raises
+`ImportError` until you run `pip install filelock` (the `dev` extra includes it). Returns `{cache_dir, max_size_bytes,
+min_compile_time_secs, status}`. It is an ADVANCED-tier root attribute.
+
+Cached entries are compiled executables that JAX loads and runs as they are, so anyone who can
+write to the folder can make your process run code. A new folder, and any missing parent folder,
+is created with mode `0700`; an existing folder owned by another user or writable by group or
+others raises `PermissionError`. An existing parent folder that group or others can write to
+(without the sticky bit) gives a `UserWarning`, because its writers can replace the cache folder.
+
 ### `safe_jit(fn, strict=False, **jit_kwargs)` / `safe_vmap(fn, in_axes=0, strict=False, **vmap_kwargs)`
 
 ```python

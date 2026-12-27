@@ -445,6 +445,8 @@ _ADVANCED: Final[frozenset[str]] = frozenset(
         # outside __all__ like the other engine utilities above.
         "boundedness_report",
         "stability_report",
+        # Opt-in persistent JAX compilation cache (off unless called).
+        "enable_compilation_cache",
     }
 )
 
@@ -521,6 +523,7 @@ ADVANCED_NAMESPACE: Final[dict[str, str]] = {
     "stability_report": "jaxfne._long_diagnostics",
     "XSource": "jaxfne.inputs",
     "SpikeTrainInput": "jaxfne._signals",
+    "enable_compilation_cache": "jaxfne.compilation_cache",
     "SanityDeltaConfig": "jaxfne.sanity_delta",
     "SurrogateConfig": "jaxfne._runtime_config",
     "surrogate_config": "jaxfne._runtime_config",

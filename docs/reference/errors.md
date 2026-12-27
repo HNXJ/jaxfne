@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3065 raise sites in 136 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3067 raise sites in 137 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1130,6 +1130,13 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `geometry='uniform3d' builds one 'uniform_3d' layer and reads no layer structure: drop layers/layer_f` |
 | `ValueError` | `cell_types fractions must sum to ~1.0; got {...}. Provided: {...}` |
 | `ValueError` | `Unknown emitter: {...}. Choose from: izhikevich, lif, glif` |
+
+**`jaxfne/compilation_cache.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `max_size_bytes must be a positive integer, got {...}` |
+| `ValueError` | `min_compile_time_secs must be a finite number >= 0, got {...}` |
 
 **`jaxfne/connectivity.py`**
 

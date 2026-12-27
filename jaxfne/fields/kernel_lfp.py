@@ -35,8 +35,6 @@ from typing import Mapping, Sequence
 import jax
 import jax.numpy as jnp
 import numpy as np
-import scipy.linalg
-from scipy.fft import next_fast_len
 
 __all__ = [
     "CableCell",
@@ -220,7 +218,9 @@ def passive_membrane_currents(
     m[:n, :n] = -(np.diag(gl_uS) + lap) / c_nF[:, None]
     m[:n, n] = w / c_nF
     m[n, n] = -1.0 / tau
-    phi = scipy.linalg.expm(m * dt)
+    from scipy.linalg import expm
+
+    phi = expm(m * dt)
     x = np.zeros(n + 1)
     x[n] = 1.0
     v = np.empty((n_steps, n))
@@ -299,6 +299,8 @@ def kernel_lfp(spike_counts: jax.Array, kernels: jax.Array) -> jax.Array:
 
     Hybrid scheme of Hagen et al. 2016, doi:10.1093/cercor/bhw237.
     """
+    from scipy.fft import next_fast_len
+
     t, k = spike_counts.shape[0], kernels.shape[-1]
     n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
@@ -338,6 +340,8 @@ def coherence_limited_lfp_power(spike_counts: jax.Array, kernels: jax.Array, pos
     patch = coherence_patches(positions_um, coherence_radius_um)
     if patch.shape[0] != spike_counts.shape[1] or patch.shape[0] != kernels.shape[0]:
         raise ValueError("positions_um, spike_counts columns and kernels must count the same sources")
+    from scipy.fft import next_fast_len
+
     t, k = spike_counts.shape[0], kernels.shape[-1]
     n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
