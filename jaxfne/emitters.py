@@ -323,6 +323,10 @@ def _izhikevich_dv_du(v, u, current_native, a, b, h_k=1.0, vq=(IZH_V_LIN_STANDAR
     ``vq`` is (v_lin, v_const) from :func:`_v_coefs` (P-054: class-1 cells use 4.1 and 108).
     """
     v_lin, v_const = vq
+    # The barrier keeps XLA from fusing the current into the voltage update differently when other
+    # consumers of it (the source proxy) are not recorded: that one-ulp change in dv flips later
+    # threshold crossings, so spikes would depend on the recording flags.
+    current_native = jax.lax.optimization_barrier(current_native)
     dv = 0.04 * v * v + v_lin * v + v_const - u + current_native
     du = a * (h_k * b * v - u)
     return dv, du
