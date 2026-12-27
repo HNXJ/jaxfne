@@ -38,14 +38,15 @@ def _private_cache_dir(cache_dir: "str | os.PathLike[str] | None") -> Path:
         if folder.exists():
             break
         missing.append(folder)
-    created = bool(missing)
+    created = False  # true only when this process made the folder itself
     for folder in reversed(missing):  # mkdir(parents=True) would give the parents the default mode
         try:
             folder.mkdir(mode=0o700)
-        except FileExistsError:
+        except FileExistsError:  # another process made it first: it is checked like any existing folder
             continue
         if os.name == "posix":
             os.chmod(folder, 0o700)  # the process umask can only remove bits from the mkdir mode
+        created = created or folder == path
     info = os.stat(path)
     if not stat.S_ISDIR(info.st_mode):
         raise NotADirectoryError(f"compilation cache path is not a folder: {path}")

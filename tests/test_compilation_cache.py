@@ -81,6 +81,26 @@ def test_existing_folder_writable_by_others_is_refused(tmp_path, restore_jax_cac
 
 
 @posix_only
+def test_a_folder_another_process_makes_first_is_checked_like_an_existing_one(
+    tmp_path, monkeypatch, restore_jax_cache_config
+):
+    target = tmp_path / "race"
+    real_mkdir = type(target).mkdir
+
+    def mkdir_after_a_rival(self, mode=0o777, **kwargs):
+        if self == target:  # the rival creates the leaf between the existence check and our mkdir
+            real_mkdir(self, 0o777)
+            os.chmod(self, 0o777)
+        return real_mkdir(self, mode, **kwargs)
+
+    monkeypatch.setattr(type(target), "mkdir", mkdir_after_a_rival)
+    before = _read("jax_compilation_cache_dir")
+    with pytest.raises(PermissionError, match="writable"):
+        enable_compilation_cache(target)
+    assert _read("jax_compilation_cache_dir") == before
+
+
+@posix_only
 def test_existing_private_folder_is_accepted_and_left_alone(tmp_path, restore_jax_cache_config):
     target = tmp_path / "mine"
     target.mkdir()
