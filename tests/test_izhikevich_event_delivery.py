@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 import jaxfne as jtfne
+from jaxfne._noise_blocks import NoiseChain, chain_noise, noise_block_plan
 from jaxfne._runtime_config import RuntimeConfig
 from jaxfne.emitters import (
     EdgeList,
@@ -129,6 +130,34 @@ def test_silence_mask_and_drive_schedule_are_honoured():
     mask = jnp.asarray((np.arange(120) % 5 != 0).astype(np.float64))
     sched = jnp.asarray(np.random.default_rng(2).uniform(0.0, 2.0, (300, 120)))
     _assert_same_run(params, edges, 300, silence_mask=mask, drive_schedule=sched)
+
+
+@pytest.mark.parametrize("n_steps", [240, 233], ids=["whole_blocks", "blocks_and_remainder"])
+def test_noise_blocks_give_the_event_kernel_the_dense_noise_rows(n_steps):
+    """A run of two or more noise blocks draws its rows inside the scan: the same rows as the array."""
+    params, edges = _net(n=60, dtype=jnp.float32, n_delay=2)
+    chain = chain_noise(jax.random.PRNGKey(7), n_steps, 60, jnp.float32)
+    assert isinstance(chain, NoiseChain) and noise_block_plan(n_steps) is not None
+    sched = jnp.asarray(np.random.default_rng(2).uniform(0.0, 2.0, (n_steps, 60)), jnp.float32)
+    for drive in (None, sched):  # the drive rows ride the same scan as the noise rows
+        blocked = _run(
+            params, edges, n_steps, "event", dtype="float32", noise_schedule=chain, drive_schedule=drive
+        )
+        dense = _run(
+            params, edges, n_steps, "event", dtype="float32", noise_schedule=chain.dense(), drive_schedule=drive
+        )
+        assert np.asarray(dense[1]).sum() > 20, "fixture must spike"
+        for a, b in zip(blocked[:3], dense[:3]):
+            assert np.array_equal(np.asarray(a), np.asarray(b))
+
+
+@pytest.mark.x64
+def test_route_with_a_block_remainder_equals_default():
+    model = _model()
+    ref = model.simulate(_sim("all_edges", steps=233))
+    got = model.simulate(_sim("event", steps=233))
+    assert np.asarray(ref.spikes).sum() > 50, "fixture must spike"
+    assert np.array_equal(np.asarray(got.spikes), np.asarray(ref.spikes))
 
 
 @pytest.mark.x64
