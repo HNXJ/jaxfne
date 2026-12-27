@@ -8,6 +8,7 @@ Each line has its todo row, named in the line.
 ## Owner-Held / Blocked Decisions
 
 - O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv
+- O-DESTEXHE34 (`task-0520-replication-rulings`) Destexhe 2009 Figs. 3 and 4: does the run with two choices the paper leaves open, `counts` wiring (2 and 8 afferents per cell) and a 30 nS start kick (scored: 6 nS), count as a recovery? With both, 18 of 20 networks stay active and 3 of 20 meet the full criteria, so both panels are partial (`etudes/papers/destexhe2009/RESULT_FIGS1_4.md`). HN ruled "fail" until code of the panels is found; this reading was not part of that question. Proposed: keep "fail" and report the partial result beside it | HN | since 2026-12-25, asked 2026-12-27 | closes when HN answers and `etudes/meta/VERDICT_SCALE.md` records it
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
 
