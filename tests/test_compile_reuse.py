@@ -1,0 +1,251 @@
+"""Repeated calls reuse compiled functions and never take stale weights or settings from them.
+
+Continuation segments, forced-spike segments, AdEx chunks, the seed loop of ``simulate_batch`` and the
+PRNG chain used to compile again on every call (each built a new closure or ``jax.jit``). The counts
+below are XLA backend compiles seen through ``jax.monitoring``.
+"""
+
+from __future__ import annotations
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+from jax import monitoring
+
+import jaxfne as jt
+from jaxfne._model_simulate import _clear_shared_compiled_cache
+from jaxfne._noise_blocks import chain_noise
+from jaxfne._pipeline import _advance_prng_key
+from jaxfne.emitters_adex import simulate_adex_chunks
+
+DT = 0.5
+_COMPILES = {"n": 0}
+
+
+def _count(event, duration, **kwargs):
+    if event == "/jax/core/compile/backend_compile_duration":
+        _COMPILES["n"] += 1
+
+
+monitoring.register_event_duration_secs_listener(_count)
+
+
+def _compiles(fn):
+    before = _COMPILES["n"]
+    out = fn()
+    return out, _COMPILES["n"] - before
+
+
+def _net(seed=11, n=20):
+    return jt.construct(jt.suite2_net1_config(seed=seed, n=n, duration_ms=50.0, dt_ms=DT))
+
+
+def _column(n, seed):
+    cfg = (
+        jt.Configuration()
+        .runtime(duration_ms=50, dt_ms=DT, seed=seed)
+        .column("V1", layers=["L2/3", "L4"], n=n)
+        .cell_types({"E": 0.8, "PV": 0.2})
+        .connectivity()
+        .set_emitter(family="izhikevich")
+        .probes(["spikes", "V_m"])
+    )
+    return jt.construct(cfg)
+
+
+_HDP = {
+    "K_HDP": 0.01, "K_ctrl": 0.15, "K_w_ctrl": 0.001, "tau_0_ms": 20.0, "alpha": 0.01,
+    "barrier_c": 0.01, "barrier_d": 0.01, "noise_scale": 0.2,
+}
+_REG = {
+    "hdp_rule": "synthetic_presyn_gain",
+    "hdp_rule_params": {"k_h": 0.01, "k_w": 0.02, "gamma": 0.0},
+    "noise_scale": 0.2,
+}
+
+
+def _runtime(**kw):
+    return jt.RuntimeConfig(recurrent_backend="edge_list", **kw)
+
+
+def _segments(model, runtime, n_segments=3, ms=10.0):
+    """Run chained segments; return the per-segment V hashes' arrays and the compiles of each."""
+    state, volts, counts = None, [], []
+    for i in range(n_segments):
+        kw = {} if state is None else {"continuation": state}
+
+        def run(i=i, kw=kw):
+            return jt.simulate(
+                model, duration_ms=ms, dt_ms=DT, seed=3 + i, runtime=runtime,
+                record_sources=True, record_fields=False, return_state=True, **kw,
+            )
+
+        (sig, state), n = _compiles(run)
+        volts.append(np.asarray(sig.V_m))
+        counts.append(n)
+    return volts, counts
+
+
+def _equal_runs(a, b):
+    return len(a) == len(b) and all(np.array_equal(x, y) for x, y in zip(a, b))
+
+
+@pytest.mark.parametrize(
+    "runtime",
+    [
+        _runtime(),
+        _runtime(enable_hdp=True, hdp_params=dict(_HDP)),
+        _runtime(enable_hdp=True, hdp_params=dict(_REG)),
+    ],
+    ids=["plain", "hdp", "registered_rule"],
+)
+def test_continuation_segments_after_the_first_compile_nothing(runtime):
+    _, counts = _segments(_net(), runtime)
+    assert counts[1:] == [0, 0]
+
+
+def test_ensemble_continuation_segments_after_the_first_compile_nothing():
+    ens = jt.connect(_column(20, 1), _column(16, 2), namespace=("A", "B"))
+    # 50-step segments take the blocked noise chain; each segment starts later in the run
+    _, counts = _segments(ens, _runtime(), n_segments=4, ms=25.0)
+    assert counts[1:] == [0, 0, 0]
+
+
+def test_prng_chain_second_call_compiles_nothing():
+    _advance_prng_key(jax.random.PRNGKey(0), 37)
+    _, n = _compiles(lambda: _advance_prng_key(jax.random.PRNGKey(1), 37))
+    assert n == 0
+
+
+def test_noise_window_equals_the_exact_length_chain():
+    counts = [5, 3]
+    key_args = (None, 1300, 8, jnp.float32, 7, counts)
+    # a window deep inside a chain longer than one bucket, and the same chain cut at its end
+    exact = chain_noise(*key_args).dense()
+    for start, length in ((1250, 50), (0, 50), (700, 600)):
+        window = chain_noise(*key_args, window=(start, length)).dense()
+        assert np.array_equal(np.asarray(window), np.asarray(exact[start : start + length]))
+
+
+def test_new_weights_are_not_taken_from_the_cache():
+    runtime = _runtime()
+    a, b = _net(11), _net(12)
+    _segments(a, runtime)
+    got_b, _ = _segments(b, runtime)  # same structure as a: a cache hit
+    _clear_shared_compiled_cache()
+    fresh_b, _ = _segments(b, runtime)
+    assert _equal_runs(got_b, fresh_b)
+    _clear_shared_compiled_cache()
+    got_a, _ = _segments(a, runtime)
+    assert not _equal_runs(got_a, got_b)  # the two models differ, so the check is not vacuous
+
+
+def test_new_settings_are_not_taken_from_the_cache():
+    model = _net()
+    low = _runtime(enable_hdp=True, hdp_params={**_HDP, "noise_scale": 0.2})
+    high = _runtime(enable_hdp=True, hdp_params={**_HDP, "noise_scale": 0.6})
+    got_low, _ = _segments(model, low)
+    got_high, _ = _segments(model, high)
+    _clear_shared_compiled_cache()
+    fresh_high, _ = _segments(model, high)
+    assert _equal_runs(got_high, fresh_high)
+    assert not _equal_runs(got_low, got_high)
+
+
+def _forced_segments(model, runtime, spike_ms, n_segments=3):
+    n = int(model.params["emitter"].n_neurons)
+    state, volts, counts = None, [], []
+    for i in range(n_segments):
+        kw = {} if state is None else {"continuation": state}
+
+        def run(i=i, kw=kw):
+            return jt.simulate(
+                model,
+                jt.simulation(duration_ms=10.0, dt_ms=DT, seed=5 + i, runtime=runtime),
+                jt.SpikeTrainInput({0: [spike_ms + i]}, n_neurons=n),
+                return_state=True,
+                **kw,
+            )
+
+        (sig, state), c = _compiles(run)
+        volts.append(np.asarray(sig.V_m))
+        counts.append(c)
+    return volts, counts
+
+
+def test_forced_spike_segments_after_the_first_compile_nothing():
+    runtime = _runtime(enable_hdp=True, hdp_params=dict(_REG))
+    _, counts = _forced_segments(_net(seed=11, n=10), runtime, 3.0)
+    assert counts[1:] == [0, 0]
+
+
+def test_forced_spike_times_are_not_taken_from_the_cache():
+    model = _net(seed=11, n=10)
+    runtime = _runtime(enable_hdp=True, hdp_params=dict(_REG))
+    early, _ = _forced_segments(model, runtime, 1.0)
+    late, _ = _forced_segments(model, runtime, 4.0)
+    _clear_shared_compiled_cache()
+    fresh_late, _ = _forced_segments(model, runtime, 4.0)
+    assert _equal_runs(late, fresh_late)
+    assert not _equal_runs(early, late)
+
+
+def _adex_model(weight):
+    cfg = (
+        jt.configuration()
+        .network(name="V1", n=40, cell_types={"E": 0.75, "PV": 0.25})
+        .emitter(family="adex", adex_decay="exp")
+        .mechanisms(name="AMPA", kind="receptor", params={"tau_ms": 2.0, "reversal_mV": 0.0})
+        .connections(
+            name="e_e", source={"cell_type": "E"}, target={"cell_type": "E"}, probability=0.5,
+            weight=weight, mechanism="AMPA", delay_ms=0.5,
+        )
+    )
+    return jt.construct(cfg)
+
+
+def _adex_sim():
+    return jt.simulation(
+        duration_ms=15.0, dt_ms=0.1,
+        poisson_drive={
+            "n_sources": 4, "rate_hz": 300.0, "weight_nS": 2.0, "mechanism": "AMPA",
+            "target_cell_types": ["E", "PV"], "delay_ms": 0.4, "seed": 5,
+        },
+    )
+
+
+def _adex_stream(model, chunk_steps):
+    gen = simulate_adex_chunks(model, _adex_sim(), chunk_steps=chunk_steps, record_v=True)
+    chunks, counts = [], []
+    while True:
+        try:
+            chunk, n = _compiles(lambda: next(gen))
+        except StopIteration:
+            break
+        chunks.append(chunk)
+        counts.append(n)
+    return chunks, counts
+
+
+def test_adex_chunks_of_one_length_compile_once():
+    chunks, counts = _adex_stream(_adex_model(60.0), 30)
+    assert len(chunks) == 5
+    assert counts[1:] == [0, 0, 0, 0]
+
+
+def test_adex_chunks_with_a_shorter_last_chunk_match_one_pass():
+    def stream(chunk_steps):
+        chunks, _ = _adex_stream(_adex_model(60.0), chunk_steps)
+        return chunks
+
+    once = stream(150)
+    chunked = stream(40)  # 40 + 40 + 40 + 30 steps: the last chunk has a length of its own
+    assert [c["step_stop"] - c["step_start"] for c in chunked] == [40, 40, 40, 30]
+    assert np.array_equal(
+        np.concatenate([c["V_mV"] for c in chunked], axis=0), once[0]["V_mV"]
+    )
+    assert np.array_equal(
+        np.concatenate([c["spikes"] for c in chunked], axis=0), once[0]["spikes"]
+    )
+    assert np.any(once[0]["spikes"])  # the comparison is not between empty runs

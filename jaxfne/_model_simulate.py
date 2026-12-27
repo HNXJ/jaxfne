@@ -1477,6 +1477,116 @@ def _maybe_poisson_final_step(self: "Model", sources: Any) -> "Optional[dict[str
         return {"applied_to": "final_timestep_only", "error": f"{type(exc).__name__}: {exc}"}
 
 
+class _ModelView:
+    """The two parameters and the config that a continuation step reads, with the arrays as arguments."""
+
+    __slots__ = ("params", "cfg")
+
+    def __init__(self, params, cfg) -> None:
+        self.params = params
+        self.cfg = cfg
+
+
+def _delay_values_to_close_over(edges):
+    """Per-edge delay steps that a compiled segment keeps as concrete values (None when compact)."""
+    if getattr(edges, "delay_steps", None) is None:
+        return None
+    if getattr(edges, "delay_storage", None) in ("uniform", "uniform_zero"):
+        return None
+    return edges.delay_steps
+
+
+def _segment_cache_key(self: "Model", kind: str, args, statics) -> tuple:
+    """Key of a compiled continuation segment: every value the compiled function reads untraced.
+
+    The emitter, edges, state, drive and noise enter as arguments (structure in the key); the step
+    settings and per-edge delays are baked in, so they are in the key by value.
+    """
+    from ._pipeline import _ensemble_counts_of_model
+
+    edges = self.params["edge_list"]
+    delays = _delay_values_to_close_over(edges)
+    counts = _ensemble_counts_of_model(self)
+    return (
+        "continuation_segment",
+        kind,
+        _tree_fingerprint(statics),
+        _tree_fingerprint(delays) if delays is not None else None,
+        tuple(counts) if counts is not None else None,
+        _pytree_structural_sig(
+            (
+                self.params["emitter"],
+                edges,
+                self.params.get("hdp_initial_H"),
+                self.params.get("hdp_initial_w"),
+            )
+        ),
+        _pytree_structural_sig(args),
+    )
+
+
+def _segment_tail(state, start, n_steps: int, final, next_key):
+    """The state after one segment: next key, step offset and chunk count (as run_continuation)."""
+    if isinstance(start, int):
+        next_index = start + int(n_steps)
+    else:
+        next_index = int(_np_host.asarray(jax.device_get(start))) + int(n_steps)
+    next_chunk = int(getattr(state, "chunk_index", 0) or 0) + 1
+    return final._replace(prng_key=next_key, step_index=next_index, chunk_index=next_chunk)
+
+
+def _run_cached_segment(
+    self: "Model", state, schedule, noise_rows, *, dt_ms, kernel: str, step_kwargs: dict
+):
+    """One continuation segment through a compiled function that later segments reuse.
+
+    ``compile_step_fn`` returns a new ``jax.jit`` each call, so every segment compiled again. Here
+    the function is built once per (settings, structure) and takes the model arrays, state, drive and
+    noise as arguments, so a changed weight, drive or setting reaches it as a value or as a new key.
+    """
+    from ._pipeline import _advance_prng_key, compile_step_fn, scan_network
+
+    schedule = jnp.asarray(schedule)
+    if schedule.ndim != 2:
+        raise ValueError("drive_schedule must have shape (n_steps, n_neurons)")
+    edges = self.params["edge_list"]
+    hdp_h0 = self.params.get("hdp_initial_H")
+    hdp_w0 = self.params.get("hdp_initial_w")
+    key = _segment_cache_key(
+        self, "step", (state, schedule, noise_rows), (dt_ms, kernel, step_kwargs)
+    )
+    fn = _SHARED_COMPILED_CACHE.get(key)
+    if fn is None:
+        # The checks of compile_step_fn (unknown kwargs, rule parameters, ensemble sizes) run here,
+        # on the real model, before a function is cached.
+        compile_step_fn(self, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
+        delays = _delay_values_to_close_over(edges)
+        cfg = self.cfg
+
+        def run(emitter_a, edges_a, h0_a, w0_a, state_a, sched_a, rows_a):
+            if delays is not None:
+                edges_a = replace(edges_a, delay_steps=delays)
+            view = _ModelView(
+                {
+                    "emitter": emitter_a,
+                    "edge_list": edges_a,
+                    "hdp_initial_H": h0_a,
+                    "hdp_initial_w": w0_a,
+                },
+                cfg,
+            )
+            step_fn, _ = compile_step_fn(view, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
+            next_key, keys = _advance_prng_key(state_a.prng_key, sched_a.shape[0])
+            final, outputs = scan_network(step_fn, state_a, sched_a, keys, rows_a)
+            return final, outputs, next_key
+
+        fn = _SHARED_COMPILED_CACHE[key] = jax.jit(run)
+    final, outputs, next_key = fn(
+        self.params["emitter"], edges, hdp_h0, hdp_w0, state, schedule, noise_rows
+    )
+    return _segment_tail(state, state.step_index, schedule.shape[0], final, next_key), outputs
+
+
 def _simulate_continuation_arrays(
     self: "Model",
     sim: Simulation,
@@ -1491,10 +1601,8 @@ def _simulate_continuation_arrays(
         DynamicState,
         _advance_prng_key,
         _continuation_init_dict_from_state,
-        compile_step_fn,
         continuation_state_from_model,
         model_requires_delay_state,
-        run_continuation,
         validate_continuation_delay_state,
         _ensemble_segment_schedule,
     )
@@ -1598,22 +1706,11 @@ def _simulate_continuation_arrays(
             hdp_kwargs = _hdp_kernel_kwargs(hp)
         if gauss is not None:
             hdp_kwargs["noise_scale"] = gauss
-        if _forced_rows is None:
-            step_fn, _ = compile_step_fn(
-                self,
-                dt_ms=sim.dt_ms,
-                kernel="hdp",
-                **hdp_kwargs,
-            )
+        _seg_kernel, _seg_kw = "hdp", hdp_kwargs
     else:
         if gauss is not None:
             baseline_kw["noise_scale"] = gauss
-        step_fn, _ = compile_step_fn(
-            self,
-            dt_ms=sim.dt_ms,
-            kernel="baseline",
-            **baseline_kw,
-        )
+        _seg_kernel, _seg_kw = "baseline", baseline_kw
 
     # 0.5.4 item 1: ensemble segments draw the continuous member streams,
     # so chunked continuation reproduces continuous ensemble runs (and,
@@ -1628,7 +1725,9 @@ def _simulate_continuation_arrays(
         )
 
     if _forced_rows is None:
-        next_state, outputs = run_continuation(step_fn, state, schedule, _cont_noise_rows)
+        next_state, outputs = _run_cached_segment(
+            self, state, schedule, _cont_noise_rows, dt_ms=sim.dt_ms, kernel=_seg_kernel, step_kwargs=_seg_kw
+        )
     else:
         # Forced-spike continuation: the shared step_fn has no clamp slot,
         # so a forced twin scans here directly (same per-step key chain as
@@ -1638,8 +1737,13 @@ def _simulate_continuation_arrays(
             simulate_edge_recurrent_izhikevich_hdp_registered as _forced_hdp_kernel,
         )
 
-        _edges_f = self.params["edge_list"]
+        _delays_f = _delay_values_to_close_over(self.params["edge_list"])
         _use_delays_f = model_requires_delay_state(self)
+        _f_dt = sim.dt_ms
+        _f_has_rows = _cont_noise_rows is not None
+        _f_rule = str(hp["hdp_rule"])
+        _f_rule_params = hp.get("hdp_rule_params", {})
+        _f_mask = hdp_kwargs.get("plasticity_mask")
         _f_rwt = bool(hdp_kwargs.get("record_weight_trace", True))
         _f_ns = hdp_kwargs.get("noise_scale", None)
         _f_stride = hdp_kwargs.get("record_stride", 1)
@@ -1647,94 +1751,103 @@ def _simulate_continuation_arrays(
         _f_w_sub = hdp_kwargs.get("record_w_subset", None)
         _f_silence = jnp.ones((n_neurons,), dtype=emitter.v0.dtype)
 
-        def _forced_cont_step_fn(state_in, xs_t):
-            if _cont_noise_rows is None:
-                _sched_t, _key_t, _t_idx, _forced_t = xs_t
-                _step_noise_kw: dict = {}
-            else:
-                _sched_t, _key_t, _t_idx, _forced_t, _noise_t = xs_t
-                _step_noise_kw = {"noise_schedule": _noise_t[None, :]}
-            _init_d = _continuation_init_dict_from_state(
-                state_in, include_step_offset=not _use_delays_f
-            )
-            _merged = {
-                **_init_d,
-                "H_final": state_in.dynamic.H,
-                "w_final": state_in.dynamic.w,
-                "b_final": state_in.dynamic.b,
-            }
-            _, _, _src1, _dg1 = _forced_hdp_kernel(
-                emitter,
-                _edges_f,
-                1,
-                sim.dt_ms,
-                _key_t,
-                dtype=str(emitter.v0.dtype),
-                drive_schedule=_sched_t[None, :],
-                silence_mask=_f_silence,
-                init_state=_merged,
-                hdp_rule=str(hp["hdp_rule"]),
-                hdp_rule_params=hp.get("hdp_rule_params", {}),
-                record_weight_trace=_f_rwt,
-                noise_scale=_f_ns,
-                record_stride=_f_stride,
-                record_h_subset=_f_h_sub,
-                record_w_subset=_f_w_sub,
-                step_indices=jnp.reshape(_t_idx, (1,)),
-                plasticity_mask=hdp_kwargs.get("plasticity_mask"),
-                forced_spikes=_forced_t[None, :],
-                **_step_noise_kw,
-            )
-            _new_dynamic = DynamicState(
-                v=_dg1["v"],
-                u=_dg1["u"],
-                prev_spikes=_dg1["prev_spikes"],
-                syn_state=_dg1["syn_state"],
-                H=_dg1.get("H_final", state_in.dynamic.H),
-                w=_dg1.get("w_final", state_in.dynamic.w),
-                theta_S=_dg1.get("theta_S_final", state_in.dynamic.theta_S),
-                aux=_dg1.get("aux_final", state_in.dynamic.aux),
-                b=_dg1.get("b_final", state_in.dynamic.b),
-            )
-            _delay_out = state_in.delay_state
-            if _use_delays_f:
-                _delay_out = _dg1.get("delay_state", _dg1.get("spike_history"))
-            _step_off = state_in.step_index + 1
-            if _use_delays_f and "continuation_step_offset" in _dg1:
-                _step_off = _dg1["continuation_step_offset"]
-            _new_state = state_in._replace(
-                dynamic=_new_dynamic,
-                step_index=_step_off,
-                delay_state=_delay_out,
-            )
-            _h_t = _dg1["H_trace"][0]
-            _w_t = _dg1["w_trace"][0] if _f_rwt else state_in.dynamic.w
-            if _f_rwt:
-                _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t, _w_t)
-            else:
-                _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t)
-            return _new_state, _outs
+        def _forced_segment(emitter_a, edges_a, state_a, sched_a, forced_a, rows_a):
+            """One forced segment; the emitter, edges, state and inputs are arguments, not closure."""
+            if _delays_f is not None:
+                edges_a = replace(edges_a, delay_steps=_delays_f)
 
-        _fkey_next, _fkeys = _advance_prng_key(state.prng_key, int(sim.n_steps))
-        _f_start = state.step_index
-        _f_tidx = jnp.arange(int(sim.n_steps), dtype=jnp.int32) + jnp.asarray(
-            _f_start, dtype=jnp.int32
+            def _forced_cont_step_fn(state_in, xs_t):
+                if not _f_has_rows:
+                    _sched_t, _key_t, _t_idx, _forced_t = xs_t
+                    _step_noise_kw: dict = {}
+                else:
+                    _sched_t, _key_t, _t_idx, _forced_t, _noise_t = xs_t
+                    _step_noise_kw = {"noise_schedule": _noise_t[None, :]}
+                _init_d = _continuation_init_dict_from_state(
+                    state_in, include_step_offset=not _use_delays_f
+                )
+                _merged = {
+                    **_init_d,
+                    "H_final": state_in.dynamic.H,
+                    "w_final": state_in.dynamic.w,
+                    "b_final": state_in.dynamic.b,
+                }
+                _, _, _src1, _dg1 = _forced_hdp_kernel(
+                    emitter_a,
+                    edges_a,
+                    1,
+                    _f_dt,
+                    _key_t,
+                    dtype=str(emitter_a.v0.dtype),
+                    drive_schedule=_sched_t[None, :],
+                    silence_mask=_f_silence,
+                    init_state=_merged,
+                    hdp_rule=_f_rule,
+                    hdp_rule_params=_f_rule_params,
+                    record_weight_trace=_f_rwt,
+                    noise_scale=_f_ns,
+                    record_stride=_f_stride,
+                    record_h_subset=_f_h_sub,
+                    record_w_subset=_f_w_sub,
+                    step_indices=jnp.reshape(_t_idx, (1,)),
+                    plasticity_mask=_f_mask,
+                    forced_spikes=_forced_t[None, :],
+                    **_step_noise_kw,
+                )
+                _new_dynamic = DynamicState(
+                    v=_dg1["v"],
+                    u=_dg1["u"],
+                    prev_spikes=_dg1["prev_spikes"],
+                    syn_state=_dg1["syn_state"],
+                    H=_dg1.get("H_final", state_in.dynamic.H),
+                    w=_dg1.get("w_final", state_in.dynamic.w),
+                    theta_S=_dg1.get("theta_S_final", state_in.dynamic.theta_S),
+                    aux=_dg1.get("aux_final", state_in.dynamic.aux),
+                    b=_dg1.get("b_final", state_in.dynamic.b),
+                )
+                _delay_out = state_in.delay_state
+                if _use_delays_f:
+                    _delay_out = _dg1.get("delay_state", _dg1.get("spike_history"))
+                _step_off = state_in.step_index + 1
+                if _use_delays_f and "continuation_step_offset" in _dg1:
+                    _step_off = _dg1["continuation_step_offset"]
+                _new_state = state_in._replace(
+                    dynamic=_new_dynamic,
+                    step_index=_step_off,
+                    delay_state=_delay_out,
+                )
+                _h_t = _dg1["H_trace"][0]
+                _w_t = _dg1["w_trace"][0] if _f_rwt else state_in.dynamic.w
+                if _f_rwt:
+                    _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t, _w_t)
+                else:
+                    _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t)
+                return _new_state, _outs
+
+            _fkey_next, _fkeys = _advance_prng_key(state_a.prng_key, sched_a.shape[0])
+            _f_tidx = jnp.arange(sched_a.shape[0], dtype=jnp.int32) + jnp.asarray(
+                state_a.step_index, dtype=jnp.int32
+            )
+            if not _f_has_rows:
+                _fxs = (sched_a, _fkeys, _f_tidx, forced_a)
+            else:
+                _fxs = (sched_a, _fkeys, _f_tidx, forced_a, rows_a)
+            _fin, _fouts = scan_with_noise(jax.jit(_forced_cont_step_fn), state_a, _fxs)
+            return _fin, _fouts, _fkey_next
+
+        _forced_key = _segment_cache_key(
+            self,
+            "forced",
+            (state, schedule, _forced_rows, _cont_noise_rows),
+            (_f_dt, _f_rule, _f_rule_params, _f_mask, _f_rwt, _f_ns, _f_stride, _f_h_sub, _f_w_sub),
         )
-        if _cont_noise_rows is None:
-            _fxs = (schedule, _fkeys, _f_tidx, _forced_rows)
-        else:
-            _fxs = (schedule, _fkeys, _f_tidx, _forced_rows, _cont_noise_rows)
-        _fin, _fouts = scan_with_noise(jax.jit(_forced_cont_step_fn), state, _fxs)
-        if isinstance(_f_start, int):
-            _f_next_index = _f_start + int(sim.n_steps)
-        else:
-            _f_next_index = int(_np_host.asarray(jax.device_get(_f_start))) + int(sim.n_steps)
-        _f_next_chunk = int(getattr(state, "chunk_index", 0) or 0) + 1
-        next_state = _fin._replace(
-            prng_key=_fkey_next,
-            step_index=_f_next_index,
-            chunk_index=_f_next_chunk,
+        _forced_fn = _SHARED_COMPILED_CACHE.get(_forced_key)
+        if _forced_fn is None:
+            _forced_fn = _SHARED_COMPILED_CACHE[_forced_key] = jax.jit(_forced_segment)
+        _fin, _fouts, _fkey_next = _forced_fn(
+            emitter, self.params["edge_list"], state, schedule, _forced_rows, _cont_noise_rows
         )
+        next_state = _segment_tail(state, state.step_index, int(sim.n_steps), _fin, _fkey_next)
         outputs = _fouts
     voltages, spikes, sources = outputs[:3]
     if use_hdp_cont:
@@ -2107,8 +2220,8 @@ def simulate(
     elif hasattr(paradigm, "to_dict"):
         paradigm_meta = paradigm.to_dict()
 
-    # Continuation segments always compile (compile_step_fn and the forced twin wrap
-    # jax.jit); the single call takes the _simulate_arrays decision, same arguments.
+    # Continuation segments always compile (the cached segment function and the forced twin
+    # are jitted); the single call takes the _simulate_arrays decision, same arguments.
     segment_jit = (
         True
         if (continuation is not None or return_state)

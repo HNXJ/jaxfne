@@ -400,9 +400,13 @@ def dynamic_state_from_model(
 
 
 def _model_edge_delay_host(model: Model) -> np.ndarray:
-    from .emitters import _edge_delay_steps_host
+    from .emitters import _edge_delay_steps_host, _uniform_delay_value
 
-    return _edge_delay_steps_host(model.params["edge_list"])
+    edges = model.params["edge_list"]
+    uniform = _uniform_delay_value(edges)
+    if uniform is not None:  # metadata only: also valid while the edges are traced
+        return np.full((int(edges.n_edges),), uniform, dtype=np.int32)
+    return _edge_delay_steps_host(edges)
 
 
 def model_requires_delay_state(model: Model) -> bool:
@@ -793,14 +797,20 @@ def _ensemble_segment_schedule(
     m, n)))``, the exact rows the continuous ensemble path draws, so
     chunked continuation reproduces continuous runs on ensembles.
     A segment of at least two noise blocks returns a ``NoiseChain`` that draws its rows block by
-    block inside the scan (only the ``start + length`` step keys are generated up front);
+    block inside the scan (only the step keys are generated up front);
     shorter segments return the dense ``(length, n_neurons)`` array.
     """
     from ._noise_blocks import chain_noise, noise_block_plan
 
     window = chain_noise(
-        None, int(start) + int(length), sum(int(c) for c in member_counts), dtype, base_seed, member_counts
-    ).window(int(start), int(length))
+        None,
+        int(start) + int(length),
+        sum(int(c) for c in member_counts),
+        dtype,
+        base_seed,
+        member_counts,
+        window=(int(start), int(length)),
+    )
     return window if noise_block_plan(int(length)) is not None else window.dense()
 
 
@@ -856,16 +866,17 @@ def _advance_prng_key(
     n_steps: int,
 ) -> tuple[jax.Array, jax.Array]:
     """Generate stable per-step keys and return the next continuation key."""
-
-    def split_once(carry, _):
-        next_key, step_key = jax.random.split(carry)
-        return next_key, step_key
-
     return jax.lax.scan(
-        split_once,
+        _split_once,
         key,
         jnp.zeros((int(n_steps),), dtype=jnp.int32),
     )
+
+
+def _split_once(carry, _):
+    # Module level: an eager scan reuses its compiled program only for the same body function.
+    next_key, step_key = jax.random.split(carry)
+    return next_key, step_key
 
 
 def continuation_state_from_model(

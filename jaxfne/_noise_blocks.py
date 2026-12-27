@@ -85,17 +85,50 @@ class NoiseChain:
         return self.rows(self.keys)
 
 
-def _member_noise_keys(key: jax.Array, n_steps: int) -> jax.Array:
+# A chain passes through jit as its keys; counts and dtypes are static.
+jax.tree_util.register_pytree_node(
+    NoiseChain,
+    lambda c: (c.keys, (c.counts, c.dtype, c.out_dtype)),
+    lambda aux, keys: NoiseChain(keys, *aux),
+)
+
+
+CHAIN_BUCKET_STEPS = 1024
+
+
+def _noise_key_of_step(step_key):
+    return jax.random.split(step_key)[1]
+
+
+def _member_noise_keys(key: jax.Array, n_steps: int, window: "tuple[int, int] | None" = None) -> jax.Array:
+    """Noise keys of steps ``[0, n_steps)``, or of ``window = (start, length)`` inside them.
+
+    A window is cut from a chain generated to the next multiple of ``CHAIN_BUCKET_STEPS`` steps: step
+    ``i`` depends only on steps before it, so the keys equal those of the exact-length chain, and
+    successive continuation segments (a longer prefix each time) reuse one compiled chain.
+    """
     from ._pipeline import _advance_prng_key  # lazy: _pipeline owns the chain
 
-    _, step_keys = _advance_prng_key(key, n_steps)
-    return jax.vmap(lambda step_key: jax.random.split(step_key)[1])(step_keys)
+    n = int(n_steps)
+    if window is not None:
+        n = -(-n // CHAIN_BUCKET_STEPS) * CHAIN_BUCKET_STEPS
+    _, step_keys = _advance_prng_key(key, n)
+    keys = jax.vmap(_noise_key_of_step)(step_keys)
+    if window is None:
+        return keys
+    start, length = int(window[0]), int(window[1])
+    return keys[start : start + length]
 
 
-def chain_noise(key, n_steps, n_neurons, dtype, base_seed=None, member_counts=None) -> NoiseChain:
-    """Chain-consistent unit-noise rows of a run, ensemble-aware (see ``_chain_noise_schedule``)."""
+def chain_noise(
+    key, n_steps, n_neurons, dtype, base_seed=None, member_counts=None, window=None
+) -> NoiseChain:
+    """Chain-consistent unit-noise rows of a run, ensemble-aware (see ``_chain_noise_schedule``).
+
+    ``window = (start, length)`` keeps only the rows of those steps (``start + length <= n_steps``).
+    """
     if not member_counts:
-        return NoiseChain([_member_noise_keys(key, int(n_steps))], [int(n_neurons)], dtype)
+        return NoiseChain([_member_noise_keys(key, int(n_steps), window)], [int(n_neurons)], dtype)
     from ._construct_connectivity import ensemble_member_seed
 
     counts = [int(c) for c in member_counts]
@@ -106,7 +139,9 @@ def chain_noise(key, n_steps, n_neurons, dtype, base_seed=None, member_counts=No
         )
     n = len(counts)
     keys = [
-        _member_noise_keys(jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n)), int(n_steps))
+        _member_noise_keys(
+            jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n)), int(n_steps), window
+        )
         for m in range(n)
     ]
     return NoiseChain(keys, counts, dtype)
