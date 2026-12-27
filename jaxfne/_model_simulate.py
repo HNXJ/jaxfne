@@ -42,6 +42,7 @@ from .emitters_rate import RateNetworkParams
 from .fields import project_laminar_sources
 from .io import config_hash, json_safe
 from ._noise_blocks import scan_with_noise
+from .validation import _holds_tracer
 from ._runtime_config import RuntimeConfig, _device_scope, _require_backend_available
 from ._signals import (
     Signals,
@@ -1544,12 +1545,17 @@ def _run_cached_segment(
     the function is built once per (settings, structure) and takes the model arrays, state, drive and
     noise as arguments, so a changed weight, drive or setting reaches it as a value or as a new key.
     """
-    from ._pipeline import _advance_prng_key, compile_step_fn, scan_network
+    from ._pipeline import _advance_prng_key, compile_step_fn, run_continuation, scan_network
 
+    edges = self.params["edge_list"]
+    if _holds_tracer(dt_ms, step_kwargs, _delay_values_to_close_over(edges)):
+        # A setting under grad, vmap or jit has no value to key on and must not be kept: a cached
+        # function would hold the tracer. Build the step function for this call alone.
+        step_fn, _ = compile_step_fn(self, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
+        return run_continuation(step_fn, state, schedule, noise_rows)
     schedule = jnp.asarray(schedule)
     if schedule.ndim != 2:
         raise ValueError("drive_schedule must have shape (n_steps, n_neurons)")
-    edges = self.params["edge_list"]
     hdp_h0 = self.params.get("hdp_initial_H")
     hdp_w0 = self.params.get("hdp_initial_w")
     key = _segment_cache_key(
@@ -1835,15 +1841,21 @@ def _simulate_continuation_arrays(
             _fin, _fouts = scan_with_noise(jax.jit(_forced_cont_step_fn), state_a, _fxs)
             return _fin, _fouts, _fkey_next
 
-        _forced_key = _segment_cache_key(
-            self,
-            "forced",
-            (state, schedule, _forced_rows, _cont_noise_rows),
-            (_f_dt, _f_rule, _f_rule_params, _f_mask, _f_rwt, _f_ns, _f_stride, _f_h_sub, _f_w_sub),
+        _forced_statics = (
+            _f_dt, _f_rule, _f_rule_params, _f_mask, _f_rwt, _f_ns, _f_stride, _f_h_sub, _f_w_sub
         )
-        _forced_fn = _SHARED_COMPILED_CACHE.get(_forced_key)
-        if _forced_fn is None:
-            _forced_fn = _SHARED_COMPILED_CACHE[_forced_key] = jax.jit(_forced_segment)
+        if _holds_tracer(_forced_statics, _delays_f):
+            _forced_fn = _forced_segment  # a setting under grad, vmap or jit: run it uncached
+        else:
+            _forced_key = _segment_cache_key(
+                self,
+                "forced",
+                (state, schedule, _forced_rows, _cont_noise_rows),
+                _forced_statics,
+            )
+            _forced_fn = _SHARED_COMPILED_CACHE.get(_forced_key)
+            if _forced_fn is None:
+                _forced_fn = _SHARED_COMPILED_CACHE[_forced_key] = jax.jit(_forced_segment)
         _fin, _fouts, _fkey_next = _forced_fn(
             emitter, self.params["edge_list"], state, schedule, _forced_rows, _cont_noise_rows
         )

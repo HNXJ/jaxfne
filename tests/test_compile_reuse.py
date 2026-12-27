@@ -14,6 +14,7 @@ import pytest
 from jax import monitoring
 
 import jaxfne as jt
+from jaxfne import _model_simulate as ms
 from jaxfne._model_simulate import _clear_shared_compiled_cache
 from jaxfne._noise_blocks import chain_noise
 from jaxfne._pipeline import _advance_prng_key
@@ -249,3 +250,43 @@ def test_adex_chunks_with_a_shorter_last_chunk_match_one_pass():
         np.concatenate([c["spikes"] for c in chunked], axis=0), once[0]["spikes"]
     )
     assert np.any(once[0]["spikes"])  # the comparison is not between empty runs
+
+
+def _segment_entries():
+    return [k for k in ms._SHARED_COMPILED_CACHE if k[0] == "continuation_segment"]
+
+
+def _continuation_v(model, runtime):
+    sig, _ = jt.simulate(
+        model, duration_ms=15.0, dt_ms=DT, seed=3, runtime=runtime,
+        record_sources=True, record_fields=False, return_state=True,
+    )
+    return sig.V_m
+
+
+def test_traced_noise_scale_runs_through_a_continuation_segment():
+    # Gradients and vmap over a noise scale worked before the segments were cached: a traced setting
+    # has no value to key on and must not be kept.
+    model = _net()
+    _clear_shared_compiled_cache()
+
+    def loss(s):
+        return jnp.mean(_continuation_v(model, _runtime(hdp_params={"noise_scale": s})))
+
+    value, grad = jax.value_and_grad(loss)(0.05)
+    assert np.isfinite(float(grad)) and float(grad) != 0.0
+    cell_grad = jax.grad(loss)(jnp.full((20,), 0.3))  # a noise scale per cell
+    assert cell_grad.shape == (20,) and np.all(np.isfinite(np.asarray(cell_grad)))
+    assert np.any(np.asarray(cell_grad) != 0.0)
+    scales = jnp.asarray([0.1, 0.2])
+    batched = jax.vmap(
+        lambda s: _continuation_v(model, _runtime(hdp_params={"noise_scale": s}))
+    )(scales)
+    assert _segment_entries() == []  # nothing holding a tracer was kept
+    # the traced runs equal the runs of concrete values
+    np.testing.assert_allclose(float(value), float(loss(0.05)), rtol=1e-6)
+    for i, s in enumerate((0.1, 0.2)):
+        concrete = _continuation_v(model, _runtime(hdp_params={"noise_scale": s}))
+        np.testing.assert_allclose(np.asarray(batched[i]), np.asarray(concrete), atol=1e-5)
+    assert not np.array_equal(np.asarray(batched[0]), np.asarray(batched[1]))  # the scales matter
+    assert len(_segment_entries()) == 3  # the three concrete values are kept, one function each
