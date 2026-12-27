@@ -316,6 +316,38 @@ def test_compiled_segments_kept_are_bounded(monkeypatch):
     assert len(_segment_entries()) == 3
 
 
+def test_the_segment_cache_survives_threads_using_it_at_once():
+    import sys
+    import threading
+
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    _clear_shared_compiled_cache()
+    errors = []
+
+    def use(t):
+        try:
+            for i in range(4000):
+                key = ("continuation_segment", (i * (t + 1)) % 60)
+                if ms._segment_cache_get(key) is None:
+                    ms._segment_cache_put(key, i)
+                if t == 0:  # entries of the other routes are added without the segment lock
+                    ms._SHARED_COMPILED_CACHE[("simulate_other", i % 7)] = i
+        except Exception as exc:  # noqa: BLE001 - any error from the bookkeeping fails the test
+            errors.append(repr(exc))
+
+    threads = [threading.Thread(target=use, args=(t,)) for t in range(4)]
+    try:
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+    finally:
+        sys.setswitchinterval(interval)
+        _clear_shared_compiled_cache()
+    assert errors == []
+
+
 def test_a_rule_registered_again_under_its_name_is_not_taken_from_the_cache(monkeypatch):
     registry = hdp_rule._REGISTRY
     descriptor, step = registry["synthetic_presyn_gain"]

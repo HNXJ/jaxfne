@@ -12,6 +12,7 @@ these as thin wrapper methods. Import from ``jaxfne.core`` or
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
@@ -1561,18 +1562,24 @@ def _registered_rule_identity(name) -> "tuple | None":
 _SEGMENT_CACHE_MAX = 32
 
 
+_SEGMENT_CACHE_LOCK = threading.Lock()
+
+
 def _segment_cache_get(key):
-    fn = _SHARED_COMPILED_CACHE.pop(key, None)
-    if fn is not None:
-        _SHARED_COMPILED_CACHE[key] = fn  # the most recently used goes last
+    with _SEGMENT_CACHE_LOCK:
+        fn = _SHARED_COMPILED_CACHE.pop(key, None)
+        if fn is not None:
+            _SHARED_COMPILED_CACHE[key] = fn  # the most recently used goes last
     return fn
 
 
 def _segment_cache_put(key, fn) -> None:
-    _SHARED_COMPILED_CACHE[key] = fn
-    segment_keys = [k for k in _SHARED_COMPILED_CACHE if k[0] == "continuation_segment"]
-    for old in segment_keys[: max(0, len(segment_keys) - _SEGMENT_CACHE_MAX)]:
-        del _SHARED_COMPILED_CACHE[old]
+    with _SEGMENT_CACHE_LOCK:
+        _SHARED_COMPILED_CACHE[key] = fn
+        # The other entries of the dict are added without this lock: take a snapshot of the keys.
+        segment_keys = [k for k in list(_SHARED_COMPILED_CACHE) if k[0] == "continuation_segment"]
+        for old in segment_keys[: max(0, len(segment_keys) - _SEGMENT_CACHE_MAX)]:
+            _SHARED_COMPILED_CACHE.pop(old, None)
 
 
 def _segment_cache_key(self: "Model", kind: str, args, statics, rule=None) -> tuple:
