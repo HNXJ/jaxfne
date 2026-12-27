@@ -17,6 +17,7 @@ from jaxfne.emitters import (
     _izhikevich_event_plan,
     simulate_edge_recurrent_izhikevich,
 )
+from jaxfne.validation import _holds_tracer
 
 DT_MS = 0.5
 
@@ -207,6 +208,25 @@ def test_a_plan_is_not_used_at_another_dtype():
     plan = _izhikevich_event_plan(params, edges, "float64", DT_MS)
     with pytest.raises(ValueError, match="dtype"):
         _run(params, edges, 5, "event", dtype="float32", event_plan=plan)
+
+
+def test_the_plan_builds_under_an_outer_jit_with_concrete_edges():
+    """Edges and parameters closed over by a jit are concrete: the tables are built, none a tracer."""
+    params, edges = _net(n=40, dtype=jnp.float32, n_delay=3)
+    eager = _run(params, edges, 30, "event", dtype="float32")
+    jitted = jax.jit(lambda: _run(params, edges, 30, "event", dtype="float32"))()
+    for a, b in zip(eager[:3], jitted[:3]):
+        assert np.array_equal(np.asarray(a), np.asarray(b))
+
+    cache: dict = {}
+    jax.jit(lambda: _run(
+        params, edges, 5, "event", dtype="float32",
+        event_plan=_izhikevich_event_plan(params, edges, "float32", DT_MS, cache=cache),
+    )[1])()
+    (plan,) = cache.values()
+    assert not _holds_tracer(plan.src_pre, plan.src_lag, plan.decay)
+    reused = _run(params, edges, 30, "event", dtype="float32", event_plan=plan)
+    assert np.array_equal(np.asarray(reused[1]), np.asarray(eager[1]))
 
 
 # ---- Model.simulate ----------------------------------------------------------------------

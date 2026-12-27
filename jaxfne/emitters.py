@@ -1705,15 +1705,25 @@ def _izhikevich_event_plan(
     ``cache`` (a dict the caller keeps) holds the last plans by a hash of the resolved edge
     arrays, so a repeated run rebuilds nothing.
     """
-    import hashlib
-
-    from .emitters_adex import _event_delivery
-
     if _holds_tracer(params, edges):
         raise ValueError(
             "edge_delivery='event' builds its delivery tables on the host, so the edges and "
             "the emitter parameters must be concrete values, not jit, vmap or grad arguments"
         )
+    # Under an outer jit every jnp operation yields a tracer, which a host table cannot be built
+    # from and a kept plan must not hold: evaluate eagerly.
+    with jax.ensure_compile_time_eval():
+        return _build_izhikevich_event_plan(params, edges, dtype, dt_ms, cache)
+
+
+def _build_izhikevich_event_plan(
+    params: IzhikevichParams, edges: EdgeList, dtype: str, dt_ms: float, cache: "dict | None"
+) -> _IzhikevichEventPlan:
+    """The host build of :func:`_izhikevich_event_plan`, for concrete inputs."""
+    import hashlib
+
+    from .emitters_adex import _event_delivery
+
     jdtype = _dtype_from_policy(dtype)
     _validate_edge_delays_nonnegative_eager(edges)
     n_neurons = int(params.v0.shape[0])
