@@ -412,7 +412,8 @@ until this is called. Call it before the first computation; a later call, or a c
 through `JAX_COMPILATION_CACHE_DIR`, moves the cache to the new folder and limit. `cache_dir=None` selects
 `jaxfne/jax_compilation_cache` under `$XDG_CACHE_HOME` (default `~/.cache`). `min_compile_time_secs`
 defaults to `0.0` (every program is stored) and `max_size_bytes` is the folder size limit, which
-JAX enforces with the `filelock` package. Returns `{cache_dir, max_size_bytes,
+JAX enforces with the `filelock` package; `jaxfne` does not install it, so the call raises
+`ImportError` until you run `pip install filelock` (the `dev` extra includes it). Returns `{cache_dir, max_size_bytes,
 min_compile_time_secs, status}`. It is an ADVANCED-tier root attribute.
 
 Cached entries are compiled executables that JAX loads and runs as they are, so anyone who can
