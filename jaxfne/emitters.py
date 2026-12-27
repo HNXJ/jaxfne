@@ -1299,6 +1299,22 @@ def make_edge_list_from_dense(
     """
 
     jdtype = _dtype_from_policy(dtype)
+    if not isinstance(weights, jax.core.Tracer):
+        # Concrete input: the same selection in NumPy (no op-by-op JAX dispatch or
+        # compilation); element values, order and dtypes equal the JAX path below.
+        ndtype = np.dtype(jdtype)
+        W = np.asarray(weights, dtype=ndtype)
+        post, pre = np.nonzero(np.abs(W) > np.asarray(threshold, dtype=ndtype))
+        signed_weight = W[post, pre]
+        receptor_index = (signed_weight < 0).astype(np.int32)
+        tau_ms = np.where(receptor_index == 0, ndtype.type(2.0), ndtype.type(5.0)).astype(ndtype)
+        return EdgeList(
+            pre=jnp.asarray(pre.astype(np.int32)),
+            post=jnp.asarray(post.astype(np.int32)),
+            weight=jnp.asarray(signed_weight),
+            receptor_index=jnp.asarray(receptor_index),
+            tau_ms=jnp.asarray(tau_ms),
+        )
     W = jnp.asarray(weights, dtype=jdtype)
     post, pre = jnp.nonzero(jnp.abs(W) > jnp.asarray(threshold, dtype=jdtype))
     signed_weight = W[post, pre].astype(jdtype)
