@@ -403,6 +403,48 @@ print(f"Physical amplitude calibrated: {signals.metadata.get('physical_amplitude
 
 ---
 
+## Proxy vs. Conservation-Closed Multicompartment Forward LFP and Dispersion Decomposition
+
+`jaxfne` exposes two mathematically distinct forward-field paths. Mixing their assumptions causes unphysical monopole tails or misattributed cross-spectral power.
+
+| Operator path | Module | Current balance | Far-field scaling | Calibration status |
+|---|---|---|---|---|
+| **Relative synaptic-current proxy** (`proxy_no_field_solve`) | `jaxfne.fields.proxy` | Unclosed ($\sum_i q_i(t) \neq 0$ in general) | Monopolar ($\propto r^{-1}$) if residual monopole is nonzero | `physical_amplitude_calibrated = False` |
+| **Passive Rall-cable line-source LFP** | `jaxfne.fields.kernel_lfp` (`passive_membrane_currents`, `line_source_matrix`, `synapse_kernel`, `kernel_lfp`) | Kirchhoff-closed ($\sum_k i_{m,k}(t) = 0$ per cell) | Dipolar ($\propto r^{-2}$) along the probe axis | Explicit biophysical units ($\mu\mathrm{m}, \mathrm{ms}, \mathrm{nA}, \mathrm{S/m}, \mathrm{mV}$) |
+| **Kirchhoff planar slab projection** | `jaxfne.fields.ephaptic.kirchhoff_planar_source_matrix` | Kirchhoff-closed row-wise ($\|\sum_p w_{r,p}\| \le \tau \sum_p \|w_{r,p}\|$) | Dipolar / multipolar (no net planar monopole) | Fail-closed validation (`ValueError` eager, `NaN` traced) |
+
+### 1. Why single-compartment proxies differ from conservation-closed LFP
+
+For the default proxy path,
+
+$$Q_t = s_{\mathrm{scale}}\,(I_{\mathrm{native}} + g_{\mathrm{spk}}\,s),$$
+
+there is no return compartment carrying the balancing axial current, so the net source sum $M(t) = \sum_i Q_i(t)$ is generally nonzero. At distance $r$ much larger than the column thickness, a nonzero monopole decays as $r^{-1}$. In contrast, a passive multicompartment cable satisfies
+
+$$C_i \frac{dV_i}{dt} = -g_{L,i} V_i + \sum_j g_{ij}(V_j - V_i) + I_i(t), \qquad i_{m,i} = \sum_j g_{ij}(V_j - V_i),$$
+
+so internal axial currents cancel identically over the cell: $\sum_k i_{m,k}(t) = 0$. Consequently, the monopole moment vanishes and the leading far-field contribution along the probe axis is dipolar ($\propto r^{-2}$).
+
+### 2. Dispersion-decomposition identity for heterogeneous transfer operators
+
+Given population-indexed complex transfer operators $K_{q,m}(c, \omega)$ (channels $c$, frequency $\omega$, cells $m = 1,\dots,M$ in population $q$) and complex source spectra $I_{k,q,m}(\omega)$ across tapers $k = 1,\dots,K_t$, write each cell's transfer operator as its population mean plus spatial fluctuation:
+
+$$K_{q,m}(c, \omega) = \bar{K}_q(c, \omega) + \delta K_{q,m}(c, \omega), \qquad \bar{K}_q = \frac{1}{M}\sum_{m=1}^M K_{q,m}, \qquad \sum_{m=1}^M \delta K_{q,m} = 0.$$
+
+The population pair cross-spectral power decomposes exactly (`jaxfne.analysis.field_spectral.decompose_population_pair_cross_spectra`) into:
+
+$$P_{\mathrm{pair}} = P_{\mathrm{coh}} + P_{\mathrm{disp}}, \qquad P_{\mathrm{coh}} = \operatorname{Re}\!\left(\bar{K}_q \bar{K}_p^*\,S_{qp}\right), \qquad P_{\mathrm{disp}} = P_{\mathrm{pair}} - P_{\mathrm{coh}},$$
+
+where $S_{qp}$ is the cross-spectrum of the population-summed currents $I_{\mathrm{sum},q} = \sum_m I_{q,m}$.
+
+For **incoherent (uncorrelated) uniform-power sources** with $\mathbb{E}[I_m I_n^*] = \delta_{mn} S(\omega)$ within a population, the cross-terms between distinct cells vanish, and the identity specializes to the exact variance decomposition:
+
+$$P_{\mathrm{inc}}(c, \omega) = S(\omega) \sum_{m=1}^M \lvert K_m(c, \omega)\rvert^2 = \underbrace{M\,S(\omega)\,\lvert \bar{K}(c, \omega)\rvert^2}_{P_{\mathrm{coh}}} + \underbrace{S(\omega) \sum_{m=1}^M \lvert K_m(c, \omega) - \bar{K}(c, \omega)\rvert^2}_{P_{\mathrm{disp}}}.$$
+
+In particular, $P_{\mathrm{disp}} \ge 0$ vanishes if and only if $K_m(c, \omega)$ is spatially uniform across cells; when cells share the same summed drive but sit at distinct depths or lateral radii, $P_{\mathrm{disp}}$ quantifies the extra extracellular power created purely by spatial transfer dispersion. Machine-precision closure tests live in `tests/test_kirchhoff_lfp_dispersion_closure.py`.
+
+---
+
 ## Audit Checklist
 
 Before releasing a model, verify:
