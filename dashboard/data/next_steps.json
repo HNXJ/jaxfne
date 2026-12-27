@@ -1,0 +1,331 @@
+{
+ "inputs": {
+  "ledger": "artifacts/programme/gaps/next_steps_ledger.jsonl",
+  "sha256": "8ed0f05da4bba771b7cc5e36c757193ec37a4f06cef33813c9cb03701210128e"
+ },
+ "weights": {
+  "untested_or_absent": 1.0,
+  "conditional": 0.5,
+  "extra": 0.1
+ },
+ "every_nth_place_to_least_tried_kind": 5,
+ "ranked": [
+  {
+   "id": "ns-potjans-rescore",
+   "kind": "replication",
+   "lesson": "The full-scale column gives asynchronous irregular activity with the published layer rates; the synchrony measure in the first score was biased.",
+   "falsifier": "After the synchrony estimator is fixed, the saved rasters of five seeds still fail the asynchrony criterion, or the layer rates are unchanged.",
+   "score": 1.302083333,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 0.15,
+    "cost_ratio": 2.56,
+    "C": 0.384
+   },
+   "place_reason": "score",
+   "rank": 1
+  },
+  {
+   "id": "ns-izh-10k-timed",
+   "kind": "tensor",
+   "lesson": "The jaxfne library runs 10,000 two-variable neurons in real time at the paper's 1 ms step.",
+   "falsifier": "One timed 10,000-neuron, 1e6-synapse run at 1 ms takes longer than real time (at 0.1 ms and about 1e7 synapses the library took 20.7 s for 1 s, a dedicated kernel 0.147 s).",
+   "score": 1.0,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 0.5,
+    "cost_ratio": 1.0,
+    "C": 0.5
+   },
+   "place_reason": "score",
+   "rank": 2
+  },
+  {
+   "id": "ns-izh-rz-step",
+   "kind": "replication",
+   "lesson": "One two-variable model with four parameters reproduces the resonator (RZ) damped oscillation and its switch to repetitive spiking.",
+   "falsifier": "With a small sustained step plus a brief pulse, the 0.3 s single-cell run shows no damped oscillation, or no switch to repetitive spiking at the declared step size.",
+   "score": 0.78125,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 2.56,
+    "C": 0.64
+   },
+   "place_reason": "score",
+   "rank": 3
+  },
+  {
+   "id": "ns-pcl-fig2-controls",
+   "kind": "replication",
+   "lesson": "Inhibitory plasticity grows inhibition onto predictable neurons and that inhibition removes the predictable spikes; only the first half is shown.",
+   "falsifier": "With the same learned weights, jittering neuron 0's spikes by about 50 ms removes no less suppression than leaving them aligned, or the removed spikes are all independent ones, or an equal-weight control suppresses as much.",
+   "score": 0.78125,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 0.25,
+    "cost_ratio": 2.56,
+    "C": 0.64
+   },
+   "place_reason": "score",
+   "rank": 4
+  },
+  {
+   "id": "ns-fit-recovery",
+   "kind": "fitting",
+   "lesson": "Model.tune recovers known parameters of a small circuit from the circuit's own output.",
+   "falsifier": "On ten targets simulated with known parameters, the fitted parameters are no closer to the truth than random search with the same number of evaluations, scored on seeds not used in the fit.",
+   "score": 0.333333333,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 3.0,
+    "cost_ratio": 1.0,
+    "C": 3.0
+   },
+   "place_reason": "score",
+   "rank": 5
+  },
+  {
+   "id": "ns-mejias-30area",
+   "kind": "integrated",
+   "lesson": "Across 30 anatomically wired areas the functional hierarchy follows the anatomical one.",
+   "falsifier": "With published FLN and SLN weights, a shuffled-SLN control gives the same hierarchy order as the real SLN.",
+   "score": 0.333333333,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 3.0,
+    "cost_ratio": 1.0,
+    "C": 3.0
+   },
+   "place_reason": "score",
+   "rank": 6
+  },
+  {
+   "id": "ns-tune-batch-defaults",
+   "kind": "fitting",
+   "lesson": "Batched candidates at B = 16 and 64 are faster than B = 1 without changing results.",
+   "falsifier": "Targeted batched receipts at B = 16 and 64 differ from B = 1 beyond the declared numerical equivalence, or are not faster.",
+   "score": 0.333333333,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 3.0,
+    "cost_ratio": 1.0,
+    "C": 3.0
+   },
+   "place_reason": "score",
+   "rank": 7
+  },
+  {
+   "id": "ns-optax-scan-loops",
+   "kind": "fitting",
+   "lesson": "Model.tune runs its optimizer loop as a jit lax.scan, not as a no-loop handle stub.",
+   "falsifier": "tests/test_optim_tune.py and the CPU/GPU parity tests fail with the scan loop in place of the v0.0.8 stubs.",
+   "score": 0.25,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 4.0,
+    "cost_ratio": 1.0,
+    "C": 4.0
+   },
+   "place_reason": "score",
+   "rank": 8
+  },
+  {
+   "id": "ns-wacongne-prospective",
+   "kind": "replication",
+   "lesson": "The mismatch response reflects active prediction, not passive habituation: it needs NMDA-dependent plasticity.",
+   "falsifier": "On 5 fresh seeds, a zero-weight (W = 0) arm shows the same oddball, alternation and omission responses as the trained network, or AA vs AB and BA vs BB do not differ on NMDA.",
+   "score": 0.1953125,
+   "terms": {
+    "L": 0.5,
+    "unblocked": 0,
+    "V": 0.5,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 1.0,
+    "cost_ratio": 2.56,
+    "C": 2.56
+   },
+   "place_reason": "score",
+   "rank": 9
+  },
+  {
+   "id": "ns-jdna-learning-at-scale",
+   "kind": "jdna",
+   "lesson": "One genome of a few numbers whose circuit learns as well at 1e6 cells as at 1e3.",
+   "falsifier": "With long-range excitation of the inhibitory cells at the ratio r* or a plastic input that converges with depth, recall still fails from 82,944 cells on, at depths 4 to 14 with three seeds each.",
+   "score": 0.125,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 8.0,
+    "cost_ratio": 1.0,
+    "C": 8.0
+   },
+   "place_reason": "least_tried_kind",
+   "rank": 10
+  },
+  {
+   "id": "ns-mixfam",
+   "kind": "tensor",
+   "lesson": "Two cell families in one tensor run through one factorization.",
+   "falsifier": "A two-family circuit does not run through field() and probe() with a test; today it is refused.",
+   "score": 0.166666667,
+   "terms": {
+    "L": 1.0,
+    "unblocked": 0,
+    "V": 1.0,
+    "q": 0.5,
+    "q_used": false,
+    "hours": 6.0,
+    "cost_ratio": 1.0,
+    "C": 6.0
+   },
+   "place_reason": "score",
+   "rank": 11
+  },
+  {
+   "id": "ns-brunel-ai-independent",
+   "kind": "replication",
+   "lesson": "The regular firing of the cells at point C (CV 0.40) belongs to the Brunel network, not to the jaxfne kernel.",
+   "falsifier": "An independent implementation of point C (one seed) gives a CV or kappa outside the spread of the jaxfne seeds (CV 0.40-0.41, kappa 0.20).",
+   "score": 0.09765625,
+   "terms": {
+    "L": 0.1,
+    "unblocked": 0,
+    "V": 0.1,
+    "q": 0.2,
+    "q_used": false,
+    "hours": 0.4,
+    "cost_ratio": 2.56,
+    "C": 1.024
+   },
+   "place_reason": "score",
+   "rank": 12
+  }
+ ],
+ "waiting_for_HN": [
+  {
+   "id": "ns-potjans-scale03",
+   "kind": "replication",
+   "lesson": "At scale 0.3 with fresh seeds the column keeps the published rates and asynchronous irregular activity.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-caminos-fig5b",
+   "kind": "replication",
+   "lesson": "PV and SOM perturbations act differently on the gamma rhythm (Fig. 5B).",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-caminos-cellrep-seeds",
+   "kind": "replication",
+   "lesson": "PV cells set the oscillation frequency and SOM cells its amplitude.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-pcl-fig3-static",
+   "kind": "replication",
+   "lesson": "After predictive-inhibition training the cells behave like V1 simple and complex cells.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-t90-deep-rhythm",
+   "kind": "integrated",
+   "lesson": "A kernel-LFP column with realistic layers shows deep-layer power with a rhythmic peak.",
+   "waits_for": "HN"
+  },
+  {
+   "id": "ns-active-dendrites",
+   "kind": "integrated",
+   "lesson": "Calcium plateau spikes and back-propagating spikes can be added to the two-compartment cell without breaking its Phase B invariants.",
+   "waits_for": "HN"
+  }
+ ],
+ "needs_hours": [],
+ "ties": [
+  [
+   "ns-izh-rz-step",
+   "ns-pcl-fig2-controls"
+  ],
+  [
+   "ns-fit-recovery",
+   "ns-mejias-30area",
+   "ns-tune-batch-defaults"
+  ]
+ ],
+ "closures": 3,
+ "closed_by_kind": {
+  "replication": 3,
+  "jdna": 0,
+  "tensor": 0,
+  "integrated": 0,
+  "fitting": 0
+ },
+ "least_tried_ranked_kind": "fitting",
+ "unranked_kinds": [],
+ "q_used": false,
+ "note": "q is shown but not used: 3 of 20 closures; ranked by V / C",
+ "top5_sensitivity": {
+  "L[untested_or_absent]x0.5": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[untested_or_absent]x2.0": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[conditional]x0.5": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[conditional]x2.0": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[extra]x0.5": {
+   "entering": [],
+   "leaving": []
+  },
+  "L[extra]x2.0": {
+   "entering": [],
+   "leaving": []
+  }
+ },
+ "proposal_only": "this file proposes an order; it changes no stack, verdict, criterion or sources file"
+}

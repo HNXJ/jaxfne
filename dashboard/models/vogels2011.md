@@ -25,6 +25,8 @@ code licence unknown).
 
 ## Status
 
-P1: source record only, no scored run. Next per rule B8: pilot, then signature, then fresh seeds.
-
-**P3 & v0.5.16 P6 qualification:** Full-scale `P3 v4` (`N=10,000, 150 s`) settled at `4.126 Hz` vs `3.0 Hz` (`off (R-E)` preserved in `artifacts/etudes/papers/vogels2011/RESULT_P3.md`). Compact `P6` public-API qualification (`N=500, 5 s`, fresh seeds `100, 101`) confirms `jaxfne.construct` + `model.simulate` + registered `istdp_vogels2011` execute cleanly while preserving `off (R-E)` (`artifacts/etudes/papers/vogels2011/p6/RESULT_P6.md`). Interactive notebook: [vogels-2011](../notebooks/vogels-2011.html).
+Scored. The signed run (10,000 cells, 150 s of plasticity, seeds 4 to 8) falls from 160.5 Hz to 4.126 Hz and converges on every seed, but the rate
+settles above the paper's 3 Hz, so the strict verdict is off
+(`artifacts/etudes/papers/vogels2011/RESULT_P3.md`). A compact public-API run (500 cells, 5 s, fresh seeds 100 and 101) executes cleanly and keeps
+that verdict (`artifacts/etudes/papers/vogels2011/p6/RESULT_P6.md`). Detailed balance and memory recall are not run.
+Interactive notebook: [vogels-2011](notebooks/vogels-2011.html).

@@ -38,12 +38,18 @@ spike train under counterphase gratings at $\omega$ ≈ 2 Hz.
 
 ## Implementation
 
-Standalone event-exact port on lane `pcl-port` (`artifacts/etudes/papers/pcl/port/`), numba on CPU,
-driven by `port/run_tuning.py`; it reproduces the C++ update order. It imports no jaxfne code,
-so under rule B1 the paper is not yet replicated *with jaxfne*.
+A standalone event-exact port (`artifacts/etudes/papers/pcl/port/`, numba on CPU, driven by
+`port/run_tuning.py`) reproduces the C++ update order and serves as the oracle. The jaxfne core
+event scan then ran all 3168 grating files with local inhibition off, the authors' C++ setting
+(`prereg/P3_fig3_r5_approx_result.md`). The two arms differ in event timing on 1922 of 3168 files
+(1246 are event-exact) and give the same pass and fail flags.
 
 ## Deviations and limitations
 
+- The first scored run used local inhibition on (the port's reading of the word "static"); the authors'
+  C++ runs without it. With it off, simple cells keep their orientation tuning (R_ori 38.11) but complex cells
+  lose theirs (1.19), spatial-frequency tuning stays under the ratio of 2, and the complex cells do not
+  double their frequency relative to simple cells (difference -0.165 against a null of 0.112). Both settings fail.
 - T2 (spatial frequency) is above both nulls in both sets and under the preregistered ratio
   of 2.
 - T4 orders the sets as predicted (the difference 0.83 beats its null, 0.42), and the complex

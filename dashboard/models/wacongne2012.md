@@ -10,7 +10,7 @@ Izhikevich spiking neurons (`dt = 0.5 ms`) with AMPA, GABA, and voltage-dependen
 
 - Standalone JAX implementation: `artifacts/etudes/papers/wacongne2012/wacongne2012_api.py`
 - Public-API `P6` qualification: `artifacts/etudes/papers/wacongne2012/p6/run_p6_public_api.py`
-- Interactive notebook: [wacongne-2012.html](../notebooks/wacongne-2012.html)
+- Interactive notebook: [wacongne-2012.html](notebooks/wacongne-2012.html)
 
 ## Status
 
