@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import pickle
 from dataclasses import replace
 
 import jax
@@ -268,6 +270,19 @@ def test_route_reuses_tables_and_compiled_function():
     assert (len(model._event_plans), len(model._compiled_cache)) == (n_plans, n_fns)
     eager = model.simulate(_sim("event", steps=80, jit=False))
     assert np.array_equal(np.asarray(a.spikes), np.asarray(eager.spikes))
+
+
+def test_model_pickles_after_an_event_run_and_rebuilds_its_tables():
+    """The kept delivery tables hold local closures: they are left out of a pickled or copied Model."""
+    model = _model(40)
+    sim = _sim("event", steps=30, dtype="float32", jit=False)
+    ref = model.simulate(sim)
+    assert model._event_plans, "the run must have kept its tables"
+    for clone in (pickle.loads(pickle.dumps(model)), copy.deepcopy(model)):
+        assert not getattr(clone, "_event_plans", None)
+        assert np.array_equal(np.asarray(clone.simulate(sim).spikes), np.asarray(ref.spikes))
+        assert clone._event_plans
+    assert model._event_plans, "pickling must not touch the original"
 
 
 @pytest.mark.x64

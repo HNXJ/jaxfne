@@ -580,6 +580,16 @@ class Model:
     params: dict[str, Any]
     static: dict[str, Any]
 
+    def __getstate__(self) -> dict[str, Any]:
+        """Pickle and copy without the event delivery tables, which hold local closures.
+
+        ``simulate`` with ``edge_delivery="event"`` keeps them on the Model; the next run rebuilds
+        them from the edges.
+        """
+        state = dict(self.__dict__)
+        state.pop("_event_plans", None)
+        return state
+
     @property
     def x_sources(self) -> tuple[Any, ...]:
         """Realized constant input sources, derived at access from executed state.
