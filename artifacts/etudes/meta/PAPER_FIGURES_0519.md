@@ -20,8 +20,8 @@ Cause: commit `c8d5ee01` changed `_evaluate_soft_rate_targets`. With the old fun
 losses return. On `dev`, commit `14ddd241` already rebuilt the figure with 0.5.18 and corrected the text and caption in
 `main.tex`, and 0.5.19 gives the same numbers. The tag `v0.5.19` still holds the old figure and text.
 
-Figs. 10 and S19 were rebuilt with 0.5.19 on 2026-12-25. Still to do for the move: `main.tex` names `jaxfne==0.5.15` as the
-software release, and the stored data are older.
+Figs. 10 and S19 were rebuilt with 0.5.19 on 2026-12-25. Since 2026-12-27 `main.tex` and
+`supplement.tex` name 0.5.19 as the release; the stored data are older (see the check below).
 
 ## Corrected statements (HN, 2026-12-25)
 
@@ -39,6 +39,21 @@ These were wrong or unclear on 0.5.15 and 0.5.19 alike; no solver result changed
 
 Examples 1, 2, 3, 4 and 6; the Poisson gradient norm of Example 5 (38.30); Figs. 2B, 9B, 9C, S14B, S15 and S16B. Example 4
 prints no value, so only its outputs were compared.
+
+## Check of the stored data on 0.5.19 (2026-12-27)
+
+On another machine: CPU only (Xeon, 2.8 GHz), jax 0.11.2, clean clones of the two tags. No stored file was replaced.
+
+| Item | Result |
+|---|---|
+| R01-R13, `run_foundational_suite.py` | 13 of 13 confirmed on 0.5.19. Between 0.5.15 and 0.5.19 every stored array is bit-identical |
+| R01-R13 against the stored traces (recorded on a GPU) | Bit-identical: R07, R09. R04 differs: the FS and LTS voltage traces part late (FS fires 27 spikes against 22), rates by up to 3.5 %. R06 differs sample by sample, with regime mean rates within 1.5 %. R01 differs by up to 3.6e-4 of its range, the others by 1e-4 or less. The two releases agree, so the cause is the machine or the jax version |
+| `flagship_closed_loop.py`, one seed | every number within 0.1 % except wall time and the size of the AD-against-FD error (at most 1.8e-8; stored 2.9e-8). The five-seed file was not rerun |
+| `worked_examples.py` with `jaxfne[opt]==0.5.19` from PyPI | 6 of 6 pass |
+| Rebuilt figures against the committed ones | 32 of 35 compared as images at 110 dpi. Left out: Fig. S17 (needs a GPU), `fig13_multiscale_propofol` and `fig_5model_ablation` (propofol, held below). The rounding panels 9B, 9C and S16B move; 9B stays below its 1e-3 mV bound. The rest differ by line smoothing only, apart from the new label of Fig. 11A |
+
+Fig. 11A called its fast bar "JaxFNE 0.5.15". Its data are from `4383937a` (2026-12-09), when the package was 0.5.13; the
+label now says so. The other stored files entered with `77afe849` (2026-12-11, package 0.5.14).
 
 ## Not covered
 
