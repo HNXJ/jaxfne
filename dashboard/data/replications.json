@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-27T23:23:59Z",
-    "dev_sha": "a8ac3bd84344e412e13539c30e93347161190a3d",
-    "data_revision": "471bcc2764c3ad5338cf81b012974c29970611019ab851829445ece0402c9b42"
+    "utc": "2026-12-27T23:25:26Z",
+    "dev_sha": "baebcf59ae14f6251c9ef8e55bd6d2bceef7d621",
+    "data_revision": "0be257c9f07af8cef09daa70c0f21e973f7bc357d2e341cd3d6d1dfd820a06eb"
   },
   "papers": [
     {
@@ -5734,14 +5734,14 @@
             "id": "3",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 5 seeds alive under the caption wiring; first run. A later run with two choices the paper leaves open (2 and 8 afferents per cell, 30 nS kicks) is partial: 5 of 5 stay active, 0 of 5 meet the criteria. It does not change the state; criteria unsigned",
+            "note": "0 of 5 seeds alive under the caption wiring; first run. A preregistered sensitivity run (2 and 8 afferents per cell, 30 nS kicks; the paper leaves both open) is partial: 5 of 5 stay active, 0 of 5 meet the criteria. It does not change the state; criteria unsigned",
             "state": "fail"
           },
           {
             "id": "4",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run. A later run with two choices the paper leaves open (2 and 8 afferents per cell, 30 nS kicks) is partial: 13 of 15 stay active, 3 of 15 meet the criteria. It does not change the state; criteria unsigned",
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run. A preregistered sensitivity run (2 and 8 afferents per cell, 30 nS kicks; the paper leaves both open) is partial: 13 of 15 stay active, 3 of 15 meet the criteria. It does not change the state; criteria unsigned",
             "state": "fail"
           },
           {
