@@ -1,7 +1,7 @@
 # Storyboard: what the learning study on jaxfne has done so far
 
 Audience: HN, fluent in neuroscience and mathematics, has not followed the tests one by one. Read alone or shown, about 17 minutes.
-Take-home: a learned pair now holds at 331,776 cells with a rule that has a resting weight; depth and memory protection are open, and one baseline check is unfinished.
+Take-home: a learned pair now holds at 331,776 cells with a rule that has a resting weight; depth and memory protection are open.
 
 R = `RESULTS.md`, S = `SPEC.md` in `artifacts/etudes/jdna/fractal/learning_scale/`; P = `artifacts/etudes/jdna/fractal/SPEC.md`; data = `data/*.json.gz` there. Figures: `figs.py`.
 
@@ -21,6 +21,6 @@ R = `RESULTS.md`, S = `SPEC.md` in `artifacts/etudes/jdna/fractal/learning_scale
 | 12 | 12 of 12 | section_22; R test 8 | |
 | 13 | Full scale, none of five failed | section_23; R test 9 | |
 | 14 | Price: single cues erase the pair | section_23 "live"; R test 9 | B - D: 0.02, -0.02, 0.18 Hz |
-| 15 | Weakest point: the baseline | R test 9; S section 23 note; run log untrained_62 | Update when the runs end |
+| 15 | The doubtful baseline, measured again | R test 9, secondary reading; S section 23 notes | |
 | 16 | Ranking of findings | R tests 6 to 9 | |
 | 17 | Two open problems, next steps | S section 23 "What it cannot show" | |

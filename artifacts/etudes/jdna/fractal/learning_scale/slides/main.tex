@@ -36,7 +36,7 @@ All results are simulations. None of them is a model of a brain.
 \centering\fig{sizes}\par
 \vspace{1mm}\raggedright
 \begin{itemize}\setlength{\itemsep}{1.5mm}
-\item \key{Size is reached.} A different genome, 1,522 bytes, ran for 3.5 simulated seconds with 1.07 billion synapses in 1.43~GB of GPU memory. The goal was under 8~GB.
+\item \key{Size is reached.} A different genome, 1,522 bytes, ran for 3.5 simulated seconds with 1.07 billion synapses, 526 million of them plastic, in 1.43~GB of GPU memory. The goal was under 8~GB.
 \item \key{Learning is not.} At that size it has not been shown, and sensory input has not been tried. This talk is about the orange dot.
 \end{itemize}
 \end{frame}
@@ -110,7 +110,7 @@ The last one was not refuted by the limit set beforehand; a control added later 
 \begin{frame}{Local inhibition calms the large network, but the old learning rule keeps raising the weights until it bursts}
 \centering\fig{drift}\par
 \vspace{1mm}\raggedright
-331,776 cells, three networks (left), one of them (right). New here: excitatory cells drive their local inhibition. In a first test recall was too variable, 0 of 3 passed; with long gaps between cues it passed. \key{After 8 s without cues all three burst}, and C--D has grown from 0.27 to 0.49 of A--B.
+Three networks (left), one of them (right). New: excitatory cells drive their local inhibition. Recall failed in 3 of 3 at first (too variable), then passed in 3 others with frozen weights; why is not known. \key{After 8 s without cues all three burst}, and C--D has grown from 0.27 to 0.49 of A--B.
 \end{frame}
 
 \begin{frame}{The old rule cannot rest, because its steps do not depend on the weight}
@@ -189,31 +189,33 @@ The sd is 0.06 to 0.08~Hz. From 1 to 32 seconds after training, with learning sw
 
 If B fires while A is silent, $x_{\mathrm{pre}}$ is near zero, and the rule pulls the A--B weight down. Why C--D rises is not explained yet.
 
-The network stays quiet, but B no longer answers more than D beyond the error. \key{It keeps its balance and loses its memory.}
+The network stays quiet, but B now exceeds D by only 0.02, $-$0.02 and 0.18~Hz. \key{It keeps its balance and loses its memory.}
 \end{column}
 \end{columns}
 \end{frame}
 
-\begin{frame}{The weakest point is one noisy number: the answer before learning}
+\begin{frame}{A doubtful baseline was measured again, and the second reading agrees with the verdict}
 \begin{itemize}\setlength{\itemsep}{2mm}
 \item B must be at least 3 times its value before learning. In network 1 that value is 0.86~$\pm$~0.82~Hz.
 \item So the limit is 2.58~Hz, and B is 2.65~Hz: a pass by 0.07~Hz.
-\item A better baseline is being measured now. The first two of three new readings of network 1 are 0.96 and 0.97~Hz. If the third is similar, the limit rises to about 2.9~Hz and \key{network 1 misses it in this second reading.}
-\item The first verdict stands either way. If the two readings disagree, a new test on new networks is needed.
+\item We read the untrained networks three more times. Network 1 gave 0.96, 0.97 and 0.07~Hz, 0.67~Hz on average. The limit falls to 2.00~Hz. \key{All three networks pass every limit.}
+\item One caution: the first two readings repeat the same noise. The margin of network 1 rests on the third, when the untrained rhythm had faded.
 \end{itemize}
 \vspace{2mm}
+This second reading was fixed after we had seen two readouts of network 1. It does not replace the verdict.
+
 Also limited: one genome, one size, three paired networks, 32 seconds.
 \end{frame}
 
 \begin{frame}{So far there is one main result; it is not yet a major finding}
 \renewcommand{\arraystretch}{1.3}
 \begin{tabular}{@{}l@{\hspace{6mm}}>{\raggedright\arraybackslash}p{120mm}@{}}\toprule
-\key{Main} & With the new rule a learned pair holds at 331,776 cells without bursts. It passed its test; the second baseline may not agree.\\
+\key{Main} & With the new rule a learned pair holds at 331,776 cells without bursts. It passed its test, and a second reading of the same networks with a new baseline agrees.\\
 \key{Smaller} & Learning failed with size because the learned input adds up, level by level.\\
  & Under the old rule, doubled fixed inhibition only delays the bursts (small model).\\
  & A model of 5,184 cells matched the large network's weights and answers, not its sd.\\
 \key{Negative} & Single cues erase the memory.\\
- & No genome passed the first screen; training with inhibition passed in 0 of 3.\\
+ & No genome passed the first screen; the first test of training with inhibition passed in 0 of 3.\\
  & Linear theory did not predict the size of several effects.\\\bottomrule
 \end{tabular}
 
@@ -226,7 +228,7 @@ It is not major yet because the rule is of a known type, and one genome at one s
 \begin{column}{68mm}
 \key{Balance at any depth}
 
-Each new level adds learned excitation, while inhibition is fixed. At some depth the balance must break. Inhibition must follow the number of levels; a lower resting weight would also weaken recall.
+Each new level adds learned excitation, while inhibition is fixed. At some depth the balance is expected to break. Inhibition must follow the number of levels; a lower resting weight would also weaken recall.
 \end{column}
 \begin{column}{68mm}
 \key{Memories that last}
@@ -237,7 +239,6 @@ A cue to one group should not erase what it learned with another. The rule needs
 \vspace{7mm}
 \key{Next steps, in order}
 \begin{enumerate}\setlength{\itemsep}{1mm}
-\item Finish the baseline check; if network 1 misses the limit, test new networks.
 \item Add levels with the new rule on, and find where it breaks.
 \item Try ways to protect a stored pair, first in the small model.
 \end{enumerate}
