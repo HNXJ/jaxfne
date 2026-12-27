@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-27T23:00:41Z",
-    "dev_sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9",
-    "data_revision": "be04164c3b98cbdffda72740a889c960d3153a5f484b5b0ef5226ef789f4fdbe"
+    "utc": "2026-12-27T23:23:59Z",
+    "dev_sha": "a8ac3bd84344e412e13539c30e93347161190a3d",
+    "data_revision": "471bcc2764c3ad5338cf81b012974c29970611019ab851829445ece0402c9b42"
   },
   "papers": [
     {
@@ -5734,14 +5734,14 @@
             "id": "3",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 5 seeds alive under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned",
+            "note": "0 of 5 seeds alive under the caption wiring; first run. A later run with two choices the paper leaves open (2 and 8 afferents per cell, 30 nS kicks) is partial: 5 of 5 stay active, 0 of 5 meet the criteria. It does not change the state; criteria unsigned",
             "state": "fail"
           },
           {
             "id": "4",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned",
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run. A later run with two choices the paper leaves open (2 and 8 afferents per cell, 30 nS kicks) is partial: 13 of 15 stay active, 3 of 15 meet the criteria. It does not change the state; criteria unsigned",
             "state": "fail"
           },
           {
