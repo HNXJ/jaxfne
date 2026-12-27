@@ -517,6 +517,25 @@ def _tree_fingerprint(tree) -> tuple:
     return tuple(out)
 
 
+def _private_copy(tree):
+    """A copy of the mutable containers in ``tree`` (dicts, lists, tuples, NumPy arrays).
+
+    A compiled function kept for reuse reads the values it closed over each time JAX traces it
+    again. It must not close over the caller's own containers: an in-place edit by the caller would
+    reach an entry that was keyed by the old values.
+    """
+    if isinstance(tree, dict):
+        return {k: _private_copy(v) for k, v in tree.items()}
+    if isinstance(tree, list):
+        return [_private_copy(v) for v in tree]
+    if isinstance(tree, tuple):
+        copied = [_private_copy(v) for v in tree]
+        return type(tree)(*copied) if hasattr(tree, "_fields") else tuple(copied)
+    if isinstance(tree, _np_host.ndarray):
+        return tree.copy()
+    return tree
+
+
 _HOST_ONLY_SIM_FIELDS = frozenset({"runtime", "record_sources", "record_fields"})
 _HOST_ONLY_RUNTIME_FIELDS = frozenset({"recompilation_guard", "jit"})
 
@@ -1202,9 +1221,21 @@ def _simulate_arrays(
                 if shared_key not in _SHARED_COMPILED_CACHE:
                     import time
 
+                    # The entry is shared by later calls: it keeps private copies of the caller's
+                    # containers, which the caller may edit in place.
+                    _entry_has_noise_scale = gauss is not None or bool(
+                        runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params
+                    )
+                    _entry_noise_scale = _private_copy(
+                        gauss if gauss is not None
+                        else runtime_cfg.hdp_params["noise_scale"] if _entry_has_noise_scale
+                        else None
+                    )
+                    _entry_delay_val = _private_copy(_hetero_delay_val)
+
                     def target_fn(em, ed, k, s, sm):
-                        if _hetero_delay_val is not None:
-                            ed = replace(ed, delay_steps=_hetero_delay_val)
+                        if _entry_delay_val is not None:
+                            ed = replace(ed, delay_steps=_entry_delay_val)
                         extra_kw: dict[str, Any] = {}
                         if kernel_fn is simulate_edge_recurrent_izhikevich:
                             # 0.5.3 item 3 (P-010): chain-consistent draws on
@@ -1220,10 +1251,8 @@ def _simulate_arrays(
                                 _member_counts,
                             )
                         # P-045: both edge kernels take noise_scale (receptor_exponential too).
-                        if gauss is not None:
-                            extra_kw["noise_scale"] = gauss
-                        elif runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
-                            extra_kw["noise_scale"] = runtime_cfg.hdp_params["noise_scale"]
+                        if _entry_has_noise_scale:
+                            extra_kw["noise_scale"] = _entry_noise_scale
                         return kernel_fn(
                             em,
                             ed,
@@ -1353,6 +1382,8 @@ def _simulate_arrays(
             if shared_key not in _SHARED_COMPILED_CACHE:
                 import time
 
+                _entry_dense_kw = _private_copy(dense_kw)  # the entry is shared: no caller containers
+
                 def target_fn(em, k, s, sm):
                     return simulate_eig_izhikevich(
                         em,
@@ -1362,7 +1393,7 @@ def _simulate_arrays(
                         dtype=runtime_cfg.compute_dtype,
                         drive_schedule=s,
                         silence_mask=sm,
-                        **dense_kw,
+                        **_entry_dense_kw,
                     )
 
                 target_fn = make_recompilation_guard(
@@ -1619,8 +1650,9 @@ def _run_cached_segment(
         # The checks of compile_step_fn (unknown kwargs, rule parameters, ensemble sizes) run here,
         # on the real model, before a function is cached.
         compile_step_fn(self, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
-        delays = _delay_values_to_close_over(edges)
+        delays = _private_copy(_delay_values_to_close_over(edges))
         cfg = self.cfg
+        step_kwargs = _private_copy(step_kwargs)  # the entry must not read the caller's containers
 
         def run(emitter_a, edges_a, h0_a, w0_a, state_a, sched_a, rows_a):
             if delays is not None:
@@ -1797,18 +1829,20 @@ def _simulate_continuation_arrays(
             simulate_edge_recurrent_izhikevich_hdp_registered as _forced_hdp_kernel,
         )
 
-        _delays_f = _delay_values_to_close_over(self.params["edge_list"])
+        _delays_f = _private_copy(_delay_values_to_close_over(self.params["edge_list"]))
         _use_delays_f = model_requires_delay_state(self)
         _f_dt = sim.dt_ms
         _f_has_rows = _cont_noise_rows is not None
         _f_rule = str(hp["hdp_rule"])
-        _f_rule_params = hp.get("hdp_rule_params", {})
-        _f_mask = hdp_kwargs.get("plasticity_mask")
+        # Private copies: the compiled segment is kept for reuse, so it must not read the caller's
+        # containers, which the caller may edit in place later.
+        _f_rule_params = _private_copy(hp.get("hdp_rule_params", {}))
+        _f_mask = _private_copy(hdp_kwargs.get("plasticity_mask"))
         _f_rwt = bool(hdp_kwargs.get("record_weight_trace", True))
-        _f_ns = hdp_kwargs.get("noise_scale", None)
+        _f_ns = _private_copy(hdp_kwargs.get("noise_scale", None))
         _f_stride = hdp_kwargs.get("record_stride", 1)
-        _f_h_sub = hdp_kwargs.get("record_h_subset", None)
-        _f_w_sub = hdp_kwargs.get("record_w_subset", None)
+        _f_h_sub = _private_copy(hdp_kwargs.get("record_h_subset", None))
+        _f_w_sub = _private_copy(hdp_kwargs.get("record_w_subset", None))
 
         def _forced_segment(emitter_a, edges_a, state_a, sched_a, forced_a, rows_a):
             """One forced segment; the emitter, edges, state and inputs are arguments, not closure."""
