@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3065 raise sites in 136 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3084 raise sites in 137 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -925,6 +925,30 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `duration_ms={...} is not a whole number of dt_ms={...} steps; the kernel would run {...} steps ({...` |
 | `ValueError` | `{...} was not recorded in this run (recorded: {...})` |
 | `ValueError` | `{...}_identity needs a TFNE run: {...}` |
+
+**`jaxfne/analysis/cluster_profile_ci.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `{...} must be a non-empty 1-D array; got shape {...}` |
+| `ValueError` | `{...} must contain only finite values` |
+| `ValueError` | `alpha must lie strictly in (0, 1); got {...}` |
+| `ValueError` | `rank_tol must be finite and non-negative; got {...}` |
+| `ValueError` | `Hessian must be finite with shape ({...}, {...}); got {...}` |
+| `ValueError` | `n_samples must be a positive integer; got {...}` |
+| `ValueError` | `Specify exactly one of block_size or cluster_ids` |
+| `ValueError` | `block_size must be a positive integer; got {...}` |
+| `ValueError` | `cluster_ids must be 1-D of length {...}; got shape {...}` |
+| `ValueError` | `n_boot must be an integer >= 2; got {...}` |
+| `ValueError` | `data must have at least 2 observations along axis 0; got shape {...}` |
+| `ValueError` | `Need at least 2 clusters/blocks to bootstrap; got {...}` |
+| `ValueError` | `fit_fn(data) returned non-finite estimate: {...}` |
+| `ValueError` | `dof must be a positive integer; got {...}` |
+| `ValueError` | `scale_factor must be finite and positive; got {...}` |
+| `ValueError` | `maxiter must be a positive integer; got {...}` |
+| `ValueError` | `param_index must be in [0, {...}]; got {...}` |
+| `ValueError` | `grid must contain at least 2 points` |
+| `ValueError` | `loss_fn(theta_hat) returned non-finite value: {...}` |
 
 **`jaxfne/analysis/field_spectral.py`**
 

@@ -417,9 +417,9 @@ print(f"Physical amplitude calibrated: {signals.metadata.get('physical_amplitude
 
 For the default proxy path,
 
-$$Q_t = s_{\mathrm{scale}}\,(I_{\mathrm{native}} + g_{\mathrm{spk}}\,s),$$
+$$Q_t = s_{\mathrm{scale}}\,(I_{\mathrm{model}} + g_{\mathrm{spk}}\,s),$$
 
-there is no return compartment carrying the balancing axial current, so the net source sum $M(t) = \sum_i Q_i(t)$ is generally nonzero. At distance $r$ much larger than the column thickness, a nonzero monopole decays as $r^{-1}$. In contrast, a passive multicompartment cable satisfies
+where $I_{\mathrm{model}}$ is the summed input current (`I_native` in the code), there is no return compartment carrying the balancing axial current, so the net source sum $M(t) = \sum_i Q_i(t)$ is generally nonzero. At distance $r$ much larger than the column thickness, a nonzero monopole decays as $r^{-1}$. In contrast, a passive multicompartment cable satisfies
 
 $$C_i \frac{dV_i}{dt} = -g_{L,i} V_i + \sum_j g_{ij}(V_j - V_i) + I_i(t), \qquad i_{m,i} = \sum_j g_{ij}(V_j - V_i),$$
 
