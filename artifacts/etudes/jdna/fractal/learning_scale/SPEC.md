@@ -602,3 +602,5 @@ The test is not extended, and no number of the rule is tuned on these networks.
 **What follows.** The five runs go on, and the verdict is taken by the rules above, whatever this flaw does to it. It can make a network fail by chance, and with a low reading before learning it makes the limit weaker.
 
 **Secondary reading, fixed now.** After the five runs the same networks (seeds 62, 63, 64) are run with 0 rounds, with readouts at 1, 8 and 32 s. B before is then the mean of these three, as in section 22, for both limits; everything else stays. The result is given beside the verdict and called secondary. It does not replace the verdict: if the two differ, a new test on new seeds is needed.
+
+**Longer limit for a repeat of an untrained run (2026-12-26, before any repeat).** Untrained 63 reached the limit of 4 h after its readout at 8 s, on a GPU shared with other jobs. B was -1.05, -1.05 and -1.03 Hz before learning, at 1 s and at 8 s; untrained 62 is finished (0.96, 0.97 and 0.07 Hz). An untrained run that reaches 4 h is repeated once from the start with a limit of 8 h. Only the time limit changes; the first attempt is kept, and the reading uses the repeat.
