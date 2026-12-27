@@ -301,6 +301,8 @@ def test_small_schedules_stay_dense_and_large_ones_are_drawn_in_blocks(monkeypat
 
     monkeypatch.undo()
     limit = nb.NOISE_DENSE_MAX_VALUES
+    assert not nb.draws_in_blocks(1000, 100)  # 0.4 MB of noise: a small run
+    assert nb.draws_in_blocks(4000, 20_000)  # 320 MB of noise: a large one
     assert isinstance(_chain_noise_schedule(KEY, 1000, limit // 1000, jnp.float32), jax.Array)
     assert isinstance(_chain_noise_schedule(KEY, 1000, limit // 1000 + 1, jnp.float32), nb.NoiseChain)
     members = [limit // 2000, limit // 2000]

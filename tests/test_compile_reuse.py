@@ -19,6 +19,7 @@ from jax import monitoring
 
 import jaxfne as jt
 from jaxfne import _model_simulate as ms
+from jaxfne import _noise_blocks as nb
 from jaxfne import hdp_rule
 from jaxfne._model_simulate import _clear_shared_compiled_cache
 from jaxfne._noise_blocks import chain_noise
@@ -32,9 +33,17 @@ _COMPILES = {"n": 0}
 
 @pytest.fixture(autouse=True, params=["dense_noise", "noise_blocks"])
 def noise_form(request, monkeypatch):
-    """Small runs hold their noise as an array and large ones as step keys; both pass through the cached functions."""
+    """Small runs hold their noise as an array and large ones as step keys; both pass through the cached functions.
+
+    The runs here have 20 to 50 steps, so blocks need a shorter block as well as no size limit. The
+    cache key does not carry these patched constants, so each form starts and ends with an empty cache.
+    """
     if request.param == "noise_blocks":
-        monkeypatch.setattr("jaxfne._noise_blocks.NOISE_DENSE_MAX_VALUES", 0)
+        monkeypatch.setattr(nb, "NOISE_DENSE_MAX_VALUES", 0)
+        monkeypatch.setattr(nb, "NOISE_BLOCK_STEPS", 10)
+    _clear_shared_compiled_cache()
+    yield request.param
+    _clear_shared_compiled_cache()
 
 
 def _count(event, duration, **kwargs):
@@ -121,7 +130,7 @@ def test_continuation_segments_after_the_first_compile_nothing(runtime):
 
 def test_ensemble_continuation_segments_after_the_first_compile_nothing():
     ens = jt.connect(_column(20, 1), _column(16, 2), namespace=("A", "B"))
-    # 50-step segments take the blocked noise chain; each segment starts later in the run
+    # each 50-step segment starts later in the run
     _, counts = _segments(ens, _runtime(), n_segments=4, ms=25.0)
     assert counts[1:] == [0, 0, 0]
 
@@ -488,6 +497,27 @@ def _plain_routes():
         "forced": (lambda: _net(n=10), reg, _plain_forced_v),
         "event": (_net, _runtime(jit=True, edge_delivery="event"), _plain_v),
     }
+
+
+@pytest.mark.parametrize("route", ["ensemble_segment", "plain", "hdp", "registered_rule", "event"])
+def test_the_runs_here_draw_their_noise_in_the_named_form(noise_form, monkeypatch, route):
+    drawn = []
+    rows = nb.NoiseChain.rows
+
+    def spy(self, keys_block):
+        drawn.append(int(keys_block[0].shape[0]))
+        return rows(self, keys_block)
+
+    monkeypatch.setattr(nb.NoiseChain, "rows", spy)
+    if route == "ensemble_segment":
+        make, runtime, run = lambda: _jit_first_routes()["ensemble"][0], _runtime(), _continuation_v
+    else:
+        make, runtime, run = _plain_routes()[route]
+    run(make(), runtime)  # 30 steps
+    if noise_form == "noise_blocks":
+        assert drawn and max(drawn) < 30
+    else:
+        assert all(n >= 30 for n in drawn)
 
 
 @pytest.mark.parametrize("route", list(_plain_routes()))
