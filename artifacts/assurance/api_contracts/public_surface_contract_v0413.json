@@ -3,11 +3,11 @@
   "version": "0.4.13-pass1",
   "counts": {
     "canonical": 197,
-    "advanced": 75,
+    "advanced": 76,
     "compatibility": 13,
     "experimental_internal": 13,
     "public_exports": 210,
-    "baseline_all": 298
+    "baseline_all": 299
   },
   "public_exports": [
     "AGSDR",

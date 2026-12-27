@@ -802,6 +802,31 @@ def _record_connectivity_compilation(
     return replace(cfg, metadata=metadata)
 
 
+def _packed_identities_are_unique(columns) -> bool:
+    """True when no row of the int64 ``columns`` repeats, decided from one packed key.
+
+    Each column is shifted to start at zero and the columns are combined as
+    mixed-radix digits into one int64 key; one sort then exposes repeats. When
+    the combined span does not fit in int64 the key could overflow, so this
+    returns False and the caller runs the general path. False also means "has a
+    repeat", which the caller examines itself.
+    """
+    import numpy as _np
+
+    lows = [int(c.min()) for c in columns]
+    spans = [int(c.max()) - lo + 1 for c, lo in zip(columns, lows)]
+    total = 1
+    for span in spans:
+        total *= span
+    if total > _np.iinfo(_np.int64).max:
+        return False
+    key = columns[0] - lows[0]
+    for col, lo, span in zip(columns[1:], lows[1:], spans[1:]):
+        key = key * span + (col - lo)
+    key.sort()
+    return not bool((key[1:] == key[:-1]).any())
+
+
 def _reject_duplicate_explicit_edges(edge_list: "EdgeList", *, exempt_ranges=None) -> None:
     """Reject accidental duplicate explicit synaptic identities.
 
@@ -816,14 +841,14 @@ def _reject_duplicate_explicit_edges(edge_list: "EdgeList", *, exempt_ranges=Non
 
     if edge_list.n_edges < 2:
         return
-    identities = _np.stack(
-        (
-            _np.asarray(edge_list.pre, dtype=_np.int64),
-            _np.asarray(edge_list.post, dtype=_np.int64),
-            _np.asarray(edge_list.receptor_index, dtype=_np.int64),
-        ),
-        axis=1,
+    columns = (
+        _np.asarray(edge_list.pre, dtype=_np.int64),
+        _np.asarray(edge_list.post, dtype=_np.int64),
+        _np.asarray(edge_list.receptor_index, dtype=_np.int64),
     )
+    if _packed_identities_are_unique(columns):
+        return
+    identities = _np.stack(columns, axis=1)
     n = identities.shape[0]
     block = _np.full(n, -1, dtype=_np.int64)
     if exempt_ranges:

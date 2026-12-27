@@ -886,7 +886,8 @@ def _event_delivery(src, n_src, seg, absw, gain_mask, n_out, dtype):
     """Per-step synaptic sum over the out-edges of active sources only.
 
     Edge ``e`` leaves source ``src[e]`` (in ``[0, n_src)``) and lands on flat
-    target ``seg[e]`` (in ``[0, n_out)``) with weight ``absw[e]``. Returns
+    target ``seg[e]`` (in ``[0, n_out)``) with weight ``absw[e]`` (the AdEx kernels pass
+    magnitudes, the Izhikevich edge-list kernel its signed weights). Returns
     ``(deliver, info)``; ``deliver(active, g_t)`` equals the all-edges sum
     ``segment_sum(where(active[src], w, 0), seg, n_out)`` with
     ``w = absw * where(gain_mask, g_t, 1)`` (``absw`` when ``gain_mask`` is None).
@@ -1202,6 +1203,7 @@ def simulate_adex(
     state: Mapping[str, Any] | None = None,
     return_state: bool = False,
     checkpoint_every: int | None = None,
+    _scan_cache: dict | None = None,
 ) -> dict[str, Any]:
     """Simulate conductance-based AdEx cells on a sparse edge list.
 
@@ -2239,6 +2241,10 @@ def simulate_adex(
                 lambda a: a.reshape((int(n_steps), *a.shape[2:])), ys_chunks
             )
         else:
+            if _scan_cache is not None:
+                # Chunks of one stream pass identical kernel arguments, so the first chunk's body
+                # serves them all and a chunk of a length already run reuses the compiled scan.
+                scan_body = _scan_cache.setdefault("scan_body", scan_body)
             (V, w, ref, g, ringf, eringf, tf, rkeyf), ys = jax.lax.scan(
                 scan_body, base_carry0, I_all, length=n_steps
             )
@@ -2918,6 +2924,7 @@ def simulate_adex_chunks(
 
     def _gen():
         state = None
+        scan_cache: dict = {}
         done = 0
         total = int(sim.n_steps)
         step_chunk = int(chunk_steps)
@@ -2931,6 +2938,7 @@ def simulate_adex_chunks(
                 record_v=record_v,
                 state=state,
                 return_state=True,
+                _scan_cache=scan_cache,
             )
             state = out["state"]
             chunk: dict[str, Any] = {

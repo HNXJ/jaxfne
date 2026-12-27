@@ -12,6 +12,7 @@ these as thin wrapper methods. Import from ``jaxfne.core`` or
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Mapping, Optional
 
@@ -41,6 +42,8 @@ from .emitters_lif import LIFNetworkParams
 from .emitters_rate import RateNetworkParams
 from .fields import project_laminar_sources
 from .io import config_hash, json_safe
+from ._noise_blocks import scan_with_noise
+from .validation import _holds_tracer
 from ._runtime_config import RuntimeConfig, _device_scope, _require_backend_available
 from ._signals import (
     Signals,
@@ -202,12 +205,13 @@ def _refuse_surrogate(runtime_cfg: RuntimeConfig, route: str) -> None:
 
 
 def _refuse_event_delivery(runtime_cfg: RuntimeConfig, route: str) -> None:
-    """``edge_delivery='event'`` is realized on the serial AdEx ``simulate`` route only."""
+    """``edge_delivery='event'`` is realized on the serial AdEx and the plain Izhikevich edge-list routes."""
     if runtime_cfg.edge_delivery != "all_edges":
         raise ValueError(
             f"RuntimeConfig(edge_delivery={runtime_cfg.edge_delivery!r}) is realized on the serial "
-            f"AdEx simulate route only; this run takes {route}. Drop edge_delivery or run "
-            "Model.simulate on emitter family 'adex'"
+            "AdEx simulate route and the plain Izhikevich edge-list simulate route (exponential "
+            f"kernel, no plasticity, no continuation) only; this run takes {route}. Drop "
+            "edge_delivery or run Model.simulate on one of those routes"
         )
 
 
@@ -339,25 +343,15 @@ def _chain_noise_schedule(key, n_steps, n_neurons, jnp_dtype, base_seed=None, me
     schedule of ``PRNGKey(ensemble_member_seed(base_seed, m, n))``, so
     member ``m``'s slice of an ensemble run equals a solo run of that
     member with the derived seed, exactly. Size mismatch fails closed.
+
+    Runs of at least two noise blocks return a ``NoiseChain`` (per-step keys only; the kernels draw
+    each block of rows inside their time scan, bit-identical to the dense rows); shorter runs
+    return the dense ``(n_steps, n_neurons)`` array.
     """
-    from ._pipeline import continuation_noise_schedule
+    from ._noise_blocks import chain_noise, noise_block_plan
 
-    if not member_counts:
-        return continuation_noise_schedule(key, n_steps, n_neurons, jnp_dtype)
-    from ._construct_connectivity import ensemble_member_seed
-
-    counts = [int(c) for c in member_counts]
-    if sum(counts) != int(n_neurons):
-        raise ValueError(
-            "ensemble model_sizes sum to "
-            f"{sum(counts)} but the emitter carries {int(n_neurons)} neurons"
-        )
-    n = len(counts)
-    parts = []
-    for m, c in enumerate(counts):
-        member_key = jax.random.PRNGKey(ensemble_member_seed(int(base_seed), m, n))
-        parts.append(continuation_noise_schedule(member_key, n_steps, int(c), jnp_dtype))
-    return jnp.concatenate(parts, axis=1)
+    chain = chain_noise(key, n_steps, n_neurons, jnp_dtype, base_seed, member_counts)
+    return chain if noise_block_plan(n_steps) is not None else chain.dense()
 
 
 def _ensemble_member_counts(model) -> "list[int] | None":
@@ -525,6 +519,25 @@ def _tree_fingerprint(tree) -> tuple:
     return tuple(out)
 
 
+def _private_copy(tree):
+    """A copy of the mutable containers in ``tree`` (dicts, lists, tuples, NumPy arrays).
+
+    A compiled function kept for reuse reads the values it closed over each time JAX traces it
+    again. It must not close over the caller's own containers: an in-place edit by the caller would
+    reach an entry that was keyed by the old values.
+    """
+    if isinstance(tree, dict):
+        return {k: _private_copy(v) for k, v in tree.items()}
+    if isinstance(tree, list):
+        return [_private_copy(v) for v in tree]
+    if isinstance(tree, tuple):
+        copied = [_private_copy(v) for v in tree]
+        return type(tree)(*copied) if hasattr(tree, "_fields") else tuple(copied)
+    if isinstance(tree, _np_host.ndarray):
+        return tree.copy()
+    return tree
+
+
 _HOST_ONLY_SIM_FIELDS = frozenset({"runtime", "record_sources", "record_fields"})
 _HOST_ONLY_RUNTIME_FIELDS = frozenset({"recompilation_guard", "jit"})
 
@@ -608,6 +621,123 @@ def _noise_scale_cache_suffix(hdp_params) -> tuple:
     from .core import _homeostasis_params_cache_fingerprint
 
     return _homeostasis_params_cache_fingerprint({"noise_scale": hdp_params["noise_scale"]})
+
+
+def _simulate_izhikevich_event(
+    self: "Model",
+    sim: Simulation,
+    key: jax.Array,
+    runtime_cfg: RuntimeConfig,
+    edges: EdgeList,
+    silence_mask: Any,
+    gauss: Any,
+    sched: Optional[jax.Array],
+    ablation_mode: Optional[str],
+    member_base_seed: Optional[int],
+    member_counts: "list[int] | None",
+    guard_mode: str,
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """The plain Izhikevich edge-list route with ``edge_delivery='event'``.
+
+    The delivery tables are built on the host from the concrete edges (and kept on the Model for
+    the next call), and the compiled function closes over them: its cache key carries their hash,
+    and the emitter parameters stay traced arguments as on the all-edges route. The tables' shape
+    record goes to ``self._last_event_delivery`` for the run metadata.
+    """
+    import time
+
+    from .emitters import _izhikevich_event_plan
+    from .validation import make_recompilation_guard
+
+    emitter: IzhikevichParams = self.params["emitter"]
+    if not hasattr(self, "_event_plans"):
+        object.__setattr__(self, "_event_plans", {})
+    plan = _izhikevich_event_plan(
+        emitter, edges, runtime_cfg.compute_dtype, sim.dt_ms, cache=self._event_plans
+    )
+    object.__setattr__(self, "_last_event_delivery", dict(plan.info))
+    # The compiled function kept below is traced again when JAX drops its code: it reads private
+    # copies, not the caller's containers, which the caller may edit in place.
+    extra_kw: dict[str, Any] = {}
+    if gauss is not None:
+        extra_kw["noise_scale"] = _private_copy(gauss)
+    elif runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
+        extra_kw["noise_scale"] = _private_copy(runtime_cfg.hdp_params["noise_scale"])
+    member_counts = _private_copy(member_counts)
+
+    def run(em, k, s, sm):
+        return simulate_edge_recurrent_izhikevich(
+            em,
+            edges,
+            sim.n_steps,
+            sim.dt_ms,
+            k,
+            dtype=runtime_cfg.compute_dtype,
+            drive_schedule=s,
+            silence_mask=sm,
+            noise_schedule=_chain_noise_schedule(
+                k, sim.n_steps, em.n_neurons, runtime_cfg.jnp_compute_dtype,
+                member_base_seed, member_counts,
+            ),
+            edge_delivery="event",
+            event_plan=plan,
+            **extra_kw,
+        )[:3]
+
+    if not runtime_cfg.resolve_jit(sim.n_steps, emitter.n_neurons):
+        with _device_scope(runtime_cfg.selected_backend):
+            return run(emitter, key, sched, silence_mask)
+    if not hasattr(self, "_compiled_cache"):
+        object.__setattr__(self, "_compiled_cache", _CompiledCache())
+    Z = int(self.static.get("n_contacts", 16))
+    C = int(emitter.n_neurons)
+    T = int(sim.n_steps)
+    silence_sig = (
+        (tuple(int(d) for d in jnp.shape(silence_mask)), str(jnp.asarray(silence_mask).dtype))
+        if silence_mask is not None
+        else None
+    )
+    cache_key = (
+        "simulate_recurrent_event",
+        1,
+        Z,
+        C,
+        T,
+        runtime_cfg.actual_dtype,
+        ablation_mode,
+        runtime_cfg.selected_backend,
+        plan.fingerprint,
+        ("emitter_sig", _pytree_structural_sig(emitter)),
+        ("silence_sig", silence_sig),
+        ("member_counts", tuple(int(c) for c in member_counts) if member_counts is not None else None),
+    ) + (
+        _gaussian_cache_suffix(gauss)
+        + _noise_scale_cache_suffix(runtime_cfg.hdp_params)
+        + _call_cache_suffix(sim, runtime_cfg, member_base_seed)
+        + _drive_cache_suffix(sched)
+    )
+    with _device_scope(runtime_cfg.selected_backend):
+        if cache_key in self._compiled_cache:
+            return self._compiled_cache[cache_key](emitter, key, sched, silence_mask)
+        guarded = make_recompilation_guard(
+            run,
+            name="simulate",
+            recompilation_guard=guard_mode,
+            B=1,
+            Z=Z,
+            C=C,
+            T=T,
+            cache_key=cache_key,
+            compile_cache=self._compiled_cache,
+        )
+        self._compiled_cache[cache_key] = jax.jit(guarded)
+        t0 = time.perf_counter()
+        res = self._compiled_cache[cache_key](emitter, key, sched, silence_mask)
+        t1 = time.perf_counter()
+        if not hasattr(self, "_warmup_times"):
+            object.__setattr__(self, "_warmup_times", [])
+        self._warmup_times.append(t1 - t0)
+        return res
 
 
 def _simulate_arrays(
@@ -699,20 +829,23 @@ def _simulate_arrays(
     if not hasattr(self, "_silence_masks"):
         object.__setattr__(self, "_silence_masks", {})
 
-    if ablation_mode == "E_silence":
-        if "E_silence" not in self._silence_masks:
-            mask_list = [0.0 if lbl.startswith("E") else 1.0 for lbl in emitter.labels]
-            self._silence_masks["E_silence"] = jnp.array(mask_list, dtype=jdtype)
-        silence_mask = self._silence_masks["E_silence"]
-    elif ablation_mode == "I_silence":
-        if "I_silence" not in self._silence_masks:
-            mask_list = [1.0 if lbl.startswith("E") else 0.0 for lbl in emitter.labels]
-            self._silence_masks["I_silence"] = jnp.array(mask_list, dtype=jdtype)
-        silence_mask = self._silence_masks["I_silence"]
-    else:
-        if "default" not in self._silence_masks:
-            self._silence_masks["default"] = jnp.ones((n_neurons,), dtype=jdtype)
-        silence_mask = self._silence_masks["default"]
+    # The Model keeps the masks for later calls. They are built from constants, which are tracers
+    # under an outer jit unless evaluated eagerly; a kept tracer fails every later plain call.
+    with jax.ensure_compile_time_eval():
+        if ablation_mode == "E_silence":
+            if "E_silence" not in self._silence_masks:
+                mask_list = [0.0 if lbl.startswith("E") else 1.0 for lbl in emitter.labels]
+                self._silence_masks["E_silence"] = jnp.array(mask_list, dtype=jdtype)
+            silence_mask = self._silence_masks["E_silence"]
+        elif ablation_mode == "I_silence":
+            if "I_silence" not in self._silence_masks:
+                mask_list = [1.0 if lbl.startswith("E") else 0.0 for lbl in emitter.labels]
+                self._silence_masks["I_silence"] = jnp.array(mask_list, dtype=jdtype)
+            silence_mask = self._silence_masks["I_silence"]
+        else:
+            if "default" not in self._silence_masks:
+                self._silence_masks["default"] = jnp.ones((n_neurons,), dtype=jdtype)
+            silence_mask = self._silence_masks["default"]
 
     if ablation_mode == "disconnected_null":
         if runtime_cfg.recurrent_backend == "edge_list":
@@ -755,6 +888,7 @@ def _simulate_arrays(
         route="homeostasis" if _homeo else "izhikevich",
     )
     if _homeo:
+        _refuse_event_delivery(runtime_cfg, "the homeostasis kernel")
         if runtime_cfg.synaptic_kernel == "receptor_exponential":
             raise ValueError(
                 "enable_homeostasis is not supported with "
@@ -768,7 +902,9 @@ def _simulate_arrays(
             from .emitters import edge_list_per_edge_zeros
 
             edges = edge_list_per_edge_zeros(edges, jdtype)
-        hp = dict(runtime_cfg.homeostasis_params or {})
+        # The compiled function below reads ``hp`` each time it is traced: a private copy, since the
+        # caller may edit its own arrays and dicts in place.
+        hp = _private_copy(dict(runtime_cfg.homeostasis_params or {}))
         _plastic_active = float(hp.get("eta", 0.0) or 0.0) != 0.0
         _record_w_trace = hp.get("record_weight_trace", True)
         if not isinstance(_record_w_trace, bool):
@@ -911,13 +1047,16 @@ def _simulate_arrays(
         use_hdp = hdp_is_engaged(hp_for_gate, self.params, enable_hdp=enable_hdp_flag)
 
     if use_hdp:
+        _refuse_event_delivery(runtime_cfg, "the HDP kernel")
         # HDP is sparse-edge based; edge_list always exists from construct().
         edges: EdgeList = self.params["edge_list"]
         if ablation_mode == "disconnected_null":
             from .emitters import edge_list_per_edge_zeros
 
             edges = edge_list_per_edge_zeros(edges, jdtype)
-        hp = hp_for_gate
+        # The compiled function below reads ``hp`` each time it is traced: a private copy, since the
+        # caller may edit its own nested dicts and arrays in place.
+        hp = _private_copy(hp_for_gate)
         if hp.get("enable_boundary_stabilization", False):
             hp.setdefault("K_HDP", 0.0)
             hp.setdefault("K_w_ctrl", 0.0)
@@ -1143,6 +1282,11 @@ def _simulate_arrays(
 
     _refuse_dense_receptor_kernel(runtime_cfg)
     _refuse_dense_connection_rules(self, runtime_cfg)
+    if runtime_cfg.recurrent_backend != "edge_list":
+        _refuse_event_delivery(
+            runtime_cfg,
+            "the dense Izhikevich backend (set RuntimeConfig(recurrent_backend='edge_list'))",
+        )
     _decls = getattr(self.cfg, "emitters", None) or []
     update_order = (_decls[0].get("izhikevich_update_order", "default")
                     if _decls else "default") or "default"
@@ -1162,6 +1306,13 @@ def _simulate_arrays(
             from .emitters import edge_list_per_edge_zeros
 
             edges = edge_list_per_edge_zeros(edges, jdtype)
+        if runtime_cfg.edge_delivery == "event":
+            if runtime_cfg.synaptic_kernel == "receptor_exponential":
+                _refuse_event_delivery(runtime_cfg, "the receptor_exponential synaptic kernel")
+            return _simulate_izhikevich_event(
+                self, sim, key, runtime_cfg, edges, silence_mask, gauss, sched,
+                ablation_mode, _member_base_seed, _member_counts, guard_mode,
+            )
         kernel_fn = (
             simulate_receptor_exponential_izhikevich
             if runtime_cfg.synaptic_kernel == "receptor_exponential"
@@ -1210,9 +1361,21 @@ def _simulate_arrays(
                 if shared_key not in _SHARED_COMPILED_CACHE:
                     import time
 
+                    # The entry is shared by later calls: it keeps private copies of the caller's
+                    # containers, which the caller may edit in place.
+                    _entry_has_noise_scale = gauss is not None or bool(
+                        runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params
+                    )
+                    _entry_noise_scale = _private_copy(
+                        gauss if gauss is not None
+                        else runtime_cfg.hdp_params["noise_scale"] if _entry_has_noise_scale
+                        else None
+                    )
+                    _entry_delay_val = _private_copy(_hetero_delay_val)
+
                     def target_fn(em, ed, k, s, sm):
-                        if _hetero_delay_val is not None:
-                            ed = replace(ed, delay_steps=_hetero_delay_val)
+                        if _entry_delay_val is not None:
+                            ed = replace(ed, delay_steps=_entry_delay_val)
                         extra_kw: dict[str, Any] = {}
                         if kernel_fn is simulate_edge_recurrent_izhikevich:
                             # 0.5.3 item 3 (P-010): chain-consistent draws on
@@ -1228,10 +1391,8 @@ def _simulate_arrays(
                                 _member_counts,
                             )
                         # P-045: both edge kernels take noise_scale (receptor_exponential too).
-                        if gauss is not None:
-                            extra_kw["noise_scale"] = gauss
-                        elif runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
-                            extra_kw["noise_scale"] = runtime_cfg.hdp_params["noise_scale"]
+                        if _entry_has_noise_scale:
+                            extra_kw["noise_scale"] = _entry_noise_scale
                         return kernel_fn(
                             em,
                             ed,
@@ -1361,6 +1522,8 @@ def _simulate_arrays(
             if shared_key not in _SHARED_COMPILED_CACHE:
                 import time
 
+                _entry_dense_kw = _private_copy(dense_kw)  # the entry is shared: no caller containers
+
                 def target_fn(em, k, s, sm):
                     return simulate_eig_izhikevich(
                         em,
@@ -1370,7 +1533,7 @@ def _simulate_arrays(
                         dtype=runtime_cfg.compute_dtype,
                         drive_schedule=s,
                         silence_mask=sm,
-                        **dense_kw,
+                        **_entry_dense_kw,
                     )
 
                 target_fn = make_recompilation_guard(
@@ -1486,6 +1649,182 @@ def _maybe_poisson_final_step(self: "Model", sources: Any) -> "Optional[dict[str
         return {"applied_to": "final_timestep_only", "error": f"{type(exc).__name__}: {exc}"}
 
 
+class _ModelView:
+    """The two parameters and the config that a continuation step reads, with the arrays as arguments."""
+
+    __slots__ = ("params", "cfg")
+
+    def __init__(self, params, cfg) -> None:
+        self.params = params
+        self.cfg = cfg
+
+
+def _delay_values_to_close_over(edges):
+    """Per-edge delay steps that a compiled segment keeps as concrete values (None when compact)."""
+    if getattr(edges, "delay_steps", None) is None:
+        return None
+    if getattr(edges, "delay_storage", None) in ("uniform", "uniform_zero"):
+        return None
+    return edges.delay_steps
+
+
+class _ByIdentity:
+    """Hash and compare an object by identity, and keep it alive so that its id is not reused."""
+
+    __slots__ = ("obj",)
+
+    def __init__(self, obj) -> None:
+        self.obj = obj
+
+    def __hash__(self) -> int:
+        return id(self.obj)
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, _ByIdentity) and other.obj is self.obj
+
+
+def _registered_rule_identity(name) -> "tuple | None":
+    """The registry entry behind a rule name, by identity.
+
+    A rule registered again under the same name through the private registry is a different rule,
+    so it must be a different key.
+    """
+    from .hdp_rule import _REGISTRY, is_registered_hdp_rule
+
+    if not isinstance(name, str) or not is_registered_hdp_rule(name):
+        return None
+    return tuple(_ByIdentity(x) for x in _REGISTRY[name])
+
+
+# Compiled continuation segments kept for reuse. Each distinct setting adds one; the least recently
+# used beyond this many are dropped.
+_SEGMENT_CACHE_MAX = 32
+
+
+_SEGMENT_CACHE_LOCK = threading.Lock()
+
+
+def _segment_cache_get(key):
+    with _SEGMENT_CACHE_LOCK:
+        fn = _SHARED_COMPILED_CACHE.pop(key, None)
+        if fn is not None:
+            _SHARED_COMPILED_CACHE[key] = fn  # the most recently used goes last
+    return fn
+
+
+def _segment_cache_put(key, fn) -> None:
+    with _SEGMENT_CACHE_LOCK:
+        _SHARED_COMPILED_CACHE[key] = fn
+        # The other entries of the dict are added without this lock: take a snapshot of the keys.
+        segment_keys = [k for k in list(_SHARED_COMPILED_CACHE) if k[0] == "continuation_segment"]
+        for old in segment_keys[: max(0, len(segment_keys) - _SEGMENT_CACHE_MAX)]:
+            _SHARED_COMPILED_CACHE.pop(old, None)
+
+
+def _segment_cache_key(self: "Model", kind: str, args, statics, rule=None) -> tuple:
+    """Key of a compiled continuation segment: every value the compiled function reads untraced.
+
+    The emitter, edges, state, drive and noise enter as arguments (structure in the key); the step
+    settings and per-edge delays are baked in, so they are in the key by value, and a registered
+    HDP rule by the identity of its registry entry.
+    """
+    from ._pipeline import _ensemble_counts_of_model
+
+    edges = self.params["edge_list"]
+    delays = _delay_values_to_close_over(edges)
+    counts = _ensemble_counts_of_model(self)
+    return (
+        "continuation_segment",
+        kind,
+        _tree_fingerprint(statics),
+        _registered_rule_identity(rule),
+        _tree_fingerprint(delays) if delays is not None else None,
+        tuple(counts) if counts is not None else None,
+        _pytree_structural_sig(
+            (
+                self.params["emitter"],
+                edges,
+                self.params.get("hdp_initial_H"),
+                self.params.get("hdp_initial_w"),
+            )
+        ),
+        _pytree_structural_sig(args),
+    )
+
+
+def _segment_tail(state, start, n_steps: int, final, next_key):
+    """The state after one segment: next key, step offset and chunk count (as run_continuation)."""
+    if isinstance(start, int):
+        next_index = start + int(n_steps)
+    else:
+        next_index = int(_np_host.asarray(jax.device_get(start))) + int(n_steps)
+    next_chunk = int(getattr(state, "chunk_index", 0) or 0) + 1
+    return final._replace(prng_key=next_key, step_index=next_index, chunk_index=next_chunk)
+
+
+def _run_cached_segment(
+    self: "Model", state, schedule, noise_rows, *, dt_ms, kernel: str, step_kwargs: dict
+):
+    """One continuation segment through a compiled function that later segments reuse.
+
+    ``compile_step_fn`` returns a new ``jax.jit`` each call, so every segment compiled again. Here
+    the function is built once per (settings, structure) and takes the model arrays, state, drive and
+    noise as arguments, so a changed weight, drive or setting reaches it as a value or as a new key.
+    """
+    from ._pipeline import _advance_prng_key, compile_step_fn, run_continuation, scan_network
+
+    edges = self.params["edge_list"]
+    if _holds_tracer(dt_ms, step_kwargs, _delay_values_to_close_over(edges)):
+        # A setting under grad, vmap or jit has no value to key on and must not be kept: a cached
+        # function would hold the tracer. Build the step function for this call alone.
+        step_fn, _ = compile_step_fn(self, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
+        return run_continuation(step_fn, state, schedule, noise_rows)
+    schedule = jnp.asarray(schedule)
+    if schedule.ndim != 2:
+        raise ValueError("drive_schedule must have shape (n_steps, n_neurons)")
+    hdp_h0 = self.params.get("hdp_initial_H")
+    hdp_w0 = self.params.get("hdp_initial_w")
+    key = _segment_cache_key(
+        self,
+        "step",
+        (state, schedule, noise_rows),
+        (dt_ms, kernel, step_kwargs),
+        rule=step_kwargs.get("hdp_rule"),
+    )
+    fn = _segment_cache_get(key)
+    if fn is None:
+        # The checks of compile_step_fn (unknown kwargs, rule parameters, ensemble sizes) run here,
+        # on the real model, before a function is cached.
+        compile_step_fn(self, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
+        delays = _private_copy(_delay_values_to_close_over(edges))
+        cfg = self.cfg
+        step_kwargs = _private_copy(step_kwargs)  # the entry must not read the caller's containers
+
+        def run(emitter_a, edges_a, h0_a, w0_a, state_a, sched_a, rows_a):
+            if delays is not None:
+                edges_a = replace(edges_a, delay_steps=delays)
+            view = _ModelView(
+                {
+                    "emitter": emitter_a,
+                    "edge_list": edges_a,
+                    "hdp_initial_H": h0_a,
+                    "hdp_initial_w": w0_a,
+                },
+                cfg,
+            )
+            step_fn, _ = compile_step_fn(view, dt_ms=dt_ms, kernel=kernel, **step_kwargs)
+            next_key, keys = _advance_prng_key(state_a.prng_key, sched_a.shape[0])
+            final, outputs = scan_network(step_fn, state_a, sched_a, keys, rows_a)
+            return final, outputs, next_key
+
+        fn = jax.jit(run)
+        _segment_cache_put(key, fn)
+    final, outputs, next_key = fn(
+        self.params["emitter"], edges, hdp_h0, hdp_w0, state, schedule, noise_rows
+    )
+    return _segment_tail(state, state.step_index, schedule.shape[0], final, next_key), outputs
+
+
 def _simulate_continuation_arrays(
     self: "Model",
     sim: Simulation,
@@ -1500,14 +1839,13 @@ def _simulate_continuation_arrays(
         DynamicState,
         _advance_prng_key,
         _continuation_init_dict_from_state,
-        compile_step_fn,
         continuation_state_from_model,
         model_requires_delay_state,
-        run_continuation,
         validate_continuation_delay_state,
         _ensemble_segment_schedule,
     )
 
+    _refuse_event_delivery(runtime_cfg, "the continuation path")
     if runtime_cfg.enable_homeostasis:
         raise ValueError(
             "full-state continuation currently supports recurrent and HDP "
@@ -1607,22 +1945,11 @@ def _simulate_continuation_arrays(
             hdp_kwargs = _hdp_kernel_kwargs(hp)
         if gauss is not None:
             hdp_kwargs["noise_scale"] = gauss
-        if _forced_rows is None:
-            step_fn, _ = compile_step_fn(
-                self,
-                dt_ms=sim.dt_ms,
-                kernel="hdp",
-                **hdp_kwargs,
-            )
+        _seg_kernel, _seg_kw = "hdp", hdp_kwargs
     else:
         if gauss is not None:
             baseline_kw["noise_scale"] = gauss
-        step_fn, _ = compile_step_fn(
-            self,
-            dt_ms=sim.dt_ms,
-            kernel="baseline",
-            **baseline_kw,
-        )
+        _seg_kernel, _seg_kw = "baseline", baseline_kw
 
     # 0.5.4 item 1: ensemble segments draw the continuous member streams,
     # so chunked continuation reproduces continuous ensemble runs (and,
@@ -1637,7 +1964,9 @@ def _simulate_continuation_arrays(
         )
 
     if _forced_rows is None:
-        next_state, outputs = run_continuation(step_fn, state, schedule, _cont_noise_rows)
+        next_state, outputs = _run_cached_segment(
+            self, state, schedule, _cont_noise_rows, dt_ms=sim.dt_ms, kernel=_seg_kernel, step_kwargs=_seg_kw
+        )
     else:
         # Forced-spike continuation: the shared step_fn has no clamp slot,
         # so a forced twin scans here directly (same per-step key chain as
@@ -1647,103 +1976,127 @@ def _simulate_continuation_arrays(
             simulate_edge_recurrent_izhikevich_hdp_registered as _forced_hdp_kernel,
         )
 
-        _edges_f = self.params["edge_list"]
+        _delays_f = _private_copy(_delay_values_to_close_over(self.params["edge_list"]))
         _use_delays_f = model_requires_delay_state(self)
+        _f_dt = sim.dt_ms
+        _f_has_rows = _cont_noise_rows is not None
+        _f_rule = str(hp["hdp_rule"])
+        # Private copies: the compiled segment is kept for reuse, so it must not read the caller's
+        # containers, which the caller may edit in place later.
+        _f_rule_params = _private_copy(hp.get("hdp_rule_params", {}))
+        _f_mask = _private_copy(hdp_kwargs.get("plasticity_mask"))
         _f_rwt = bool(hdp_kwargs.get("record_weight_trace", True))
-        _f_ns = hdp_kwargs.get("noise_scale", None)
+        _f_ns = _private_copy(hdp_kwargs.get("noise_scale", None))
         _f_stride = hdp_kwargs.get("record_stride", 1)
-        _f_h_sub = hdp_kwargs.get("record_h_subset", None)
-        _f_w_sub = hdp_kwargs.get("record_w_subset", None)
-        _f_silence = jnp.ones((n_neurons,), dtype=emitter.v0.dtype)
+        _f_h_sub = _private_copy(hdp_kwargs.get("record_h_subset", None))
+        _f_w_sub = _private_copy(hdp_kwargs.get("record_w_subset", None))
 
-        def _forced_cont_step_fn(state_in, xs_t):
-            if _cont_noise_rows is None:
-                _sched_t, _key_t, _t_idx, _forced_t = xs_t
-                _step_noise_kw: dict = {}
-            else:
-                _sched_t, _key_t, _t_idx, _forced_t, _noise_t = xs_t
-                _step_noise_kw = {"noise_schedule": _noise_t[None, :]}
-            _init_d = _continuation_init_dict_from_state(
-                state_in, include_step_offset=not _use_delays_f
-            )
-            _merged = {
-                **_init_d,
-                "H_final": state_in.dynamic.H,
-                "w_final": state_in.dynamic.w,
-                "b_final": state_in.dynamic.b,
-            }
-            _, _, _src1, _dg1 = _forced_hdp_kernel(
-                emitter,
-                _edges_f,
-                1,
-                sim.dt_ms,
-                _key_t,
-                dtype=str(emitter.v0.dtype),
-                drive_schedule=_sched_t[None, :],
-                silence_mask=_f_silence,
-                init_state=_merged,
-                hdp_rule=str(hp["hdp_rule"]),
-                hdp_rule_params=hp.get("hdp_rule_params", {}),
-                record_weight_trace=_f_rwt,
-                noise_scale=_f_ns,
-                record_stride=_f_stride,
-                record_h_subset=_f_h_sub,
-                record_w_subset=_f_w_sub,
-                step_indices=jnp.reshape(_t_idx, (1,)),
-                plasticity_mask=hdp_kwargs.get("plasticity_mask"),
-                forced_spikes=_forced_t[None, :],
-                **_step_noise_kw,
-            )
-            _new_dynamic = DynamicState(
-                v=_dg1["v"],
-                u=_dg1["u"],
-                prev_spikes=_dg1["prev_spikes"],
-                syn_state=_dg1["syn_state"],
-                H=_dg1.get("H_final", state_in.dynamic.H),
-                w=_dg1.get("w_final", state_in.dynamic.w),
-                theta_S=_dg1.get("theta_S_final", state_in.dynamic.theta_S),
-                aux=_dg1.get("aux_final", state_in.dynamic.aux),
-                b=_dg1.get("b_final", state_in.dynamic.b),
-            )
-            _delay_out = state_in.delay_state
-            if _use_delays_f:
-                _delay_out = _dg1.get("delay_state", _dg1.get("spike_history"))
-            _step_off = state_in.step_index + 1
-            if _use_delays_f and "continuation_step_offset" in _dg1:
-                _step_off = _dg1["continuation_step_offset"]
-            _new_state = state_in._replace(
-                dynamic=_new_dynamic,
-                step_index=_step_off,
-                delay_state=_delay_out,
-            )
-            _h_t = _dg1["H_trace"][0]
-            _w_t = _dg1["w_trace"][0] if _f_rwt else state_in.dynamic.w
-            if _f_rwt:
-                _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t, _w_t)
-            else:
-                _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t)
-            return _new_state, _outs
+        def _forced_segment(emitter_a, edges_a, state_a, sched_a, forced_a, rows_a):
+            """One forced segment; the emitter, edges, state and inputs are arguments, not closure."""
+            _f_silence = jnp.ones((n_neurons,), dtype=emitter_a.v0.dtype)
+            if _delays_f is not None:
+                edges_a = replace(edges_a, delay_steps=_delays_f)
 
-        _fkey_next, _fkeys = _advance_prng_key(state.prng_key, int(sim.n_steps))
-        _f_start = state.step_index
-        _f_tidx = jnp.arange(int(sim.n_steps), dtype=jnp.int32) + jnp.asarray(
-            _f_start, dtype=jnp.int32
+            def _forced_cont_step_fn(state_in, xs_t):
+                if not _f_has_rows:
+                    _sched_t, _key_t, _t_idx, _forced_t = xs_t
+                    _step_noise_kw: dict = {}
+                else:
+                    _sched_t, _key_t, _t_idx, _forced_t, _noise_t = xs_t
+                    _step_noise_kw = {"noise_schedule": _noise_t[None, :]}
+                _init_d = _continuation_init_dict_from_state(
+                    state_in, include_step_offset=not _use_delays_f
+                )
+                _merged = {
+                    **_init_d,
+                    "H_final": state_in.dynamic.H,
+                    "w_final": state_in.dynamic.w,
+                    "b_final": state_in.dynamic.b,
+                }
+                _, _, _src1, _dg1 = _forced_hdp_kernel(
+                    emitter_a,
+                    edges_a,
+                    1,
+                    _f_dt,
+                    _key_t,
+                    dtype=str(emitter_a.v0.dtype),
+                    drive_schedule=_sched_t[None, :],
+                    silence_mask=_f_silence,
+                    init_state=_merged,
+                    hdp_rule=_f_rule,
+                    hdp_rule_params=_f_rule_params,
+                    record_weight_trace=_f_rwt,
+                    noise_scale=_f_ns,
+                    record_stride=_f_stride,
+                    record_h_subset=_f_h_sub,
+                    record_w_subset=_f_w_sub,
+                    step_indices=jnp.reshape(_t_idx, (1,)),
+                    plasticity_mask=_f_mask,
+                    forced_spikes=_forced_t[None, :],
+                    **_step_noise_kw,
+                )
+                _new_dynamic = DynamicState(
+                    v=_dg1["v"],
+                    u=_dg1["u"],
+                    prev_spikes=_dg1["prev_spikes"],
+                    syn_state=_dg1["syn_state"],
+                    H=_dg1.get("H_final", state_in.dynamic.H),
+                    w=_dg1.get("w_final", state_in.dynamic.w),
+                    theta_S=_dg1.get("theta_S_final", state_in.dynamic.theta_S),
+                    aux=_dg1.get("aux_final", state_in.dynamic.aux),
+                    b=_dg1.get("b_final", state_in.dynamic.b),
+                )
+                _delay_out = state_in.delay_state
+                if _use_delays_f:
+                    _delay_out = _dg1.get("delay_state", _dg1.get("spike_history"))
+                _step_off = state_in.step_index + 1
+                if _use_delays_f and "continuation_step_offset" in _dg1:
+                    _step_off = _dg1["continuation_step_offset"]
+                _new_state = state_in._replace(
+                    dynamic=_new_dynamic,
+                    step_index=_step_off,
+                    delay_state=_delay_out,
+                )
+                _h_t = _dg1["H_trace"][0]
+                _w_t = _dg1["w_trace"][0] if _f_rwt else state_in.dynamic.w
+                if _f_rwt:
+                    _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t, _w_t)
+                else:
+                    _outs = (_dg1["v"], _dg1["prev_spikes"], _src1[0], _h_t)
+                return _new_state, _outs
+
+            _fkey_next, _fkeys = _advance_prng_key(state_a.prng_key, sched_a.shape[0])
+            _f_tidx = jnp.arange(sched_a.shape[0], dtype=jnp.int32) + jnp.asarray(
+                state_a.step_index, dtype=jnp.int32
+            )
+            if not _f_has_rows:
+                _fxs = (sched_a, _fkeys, _f_tidx, forced_a)
+            else:
+                _fxs = (sched_a, _fkeys, _f_tidx, forced_a, rows_a)
+            _fin, _fouts = scan_with_noise(jax.jit(_forced_cont_step_fn), state_a, _fxs)
+            return _fin, _fouts, _fkey_next
+
+        _forced_statics = (
+            _f_dt, _f_rule, _f_rule_params, _f_mask, _f_rwt, _f_ns, _f_stride, _f_h_sub, _f_w_sub
         )
-        if _cont_noise_rows is None:
-            _fxs = (schedule, _fkeys, _f_tidx, _forced_rows)
+        if _holds_tracer(_forced_statics, _delays_f):
+            _forced_fn = _forced_segment  # a setting under grad, vmap or jit: run it uncached
         else:
-            _fxs = (schedule, _fkeys, _f_tidx, _forced_rows, _cont_noise_rows)
-        _fin, _fouts = jax.lax.scan(jax.jit(_forced_cont_step_fn), state, _fxs)
-        if isinstance(_f_start, int):
-            _f_next_index = _f_start + int(sim.n_steps)
-        else:
-            _f_next_index = int(_np_host.asarray(jax.device_get(_f_start))) + int(sim.n_steps)
-        _f_next_chunk = int(getattr(state, "chunk_index", 0) or 0) + 1
-        next_state = _fin._replace(
-            prng_key=_fkey_next,
-            step_index=_f_next_index,
-            chunk_index=_f_next_chunk,
+            _forced_key = _segment_cache_key(
+                self,
+                "forced",
+                (state, schedule, _forced_rows, _cont_noise_rows),
+                _forced_statics,
+                rule=_f_rule,
+            )
+            _forced_fn = _segment_cache_get(_forced_key)
+            if _forced_fn is None:
+                _forced_fn = jax.jit(_forced_segment)
+                _segment_cache_put(_forced_key, _forced_fn)
+        _fin, _fouts, _fkey_next = _forced_fn(
+            emitter, self.params["edge_list"], state, schedule, _forced_rows, _cont_noise_rows
         )
+        next_state = _segment_tail(state, state.step_index, int(sim.n_steps), _fin, _fkey_next)
         outputs = _fouts
     voltages, spikes, sources = outputs[:3]
     if use_hdp_cont:
@@ -1843,6 +2196,7 @@ def simulate(
     # HDP-on candidate on the same immutable model instance.
     object.__setattr__(self, "_last_hdp_diag", None)
     object.__setattr__(self, "_last_homeostasis_diag", None)
+    object.__setattr__(self, "_last_event_delivery", None)
     _refuse_gaussian_drive_family(self, sim)
     _refuse_background_noise_family(self, sim)
     _refuse_silence_family(self, sim)
@@ -1867,7 +2221,8 @@ def simulate(
     if isinstance(self.params["emitter"], AdEx2CompParams):
         _refuse_adex2comp_inputs(self, sim, paradigm, continuation, return_state)
         return _simulate_adex2comp(self, sim, runtime_cfg)
-    _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
+    if type(self.params["emitter"]) is not IzhikevichParams:
+        _refuse_event_delivery(runtime_cfg, f"emitter family {type(self.params['emitter']).__name__}")
 
     from ._construct_jansen_rit import JansenRitColumnParams
 
@@ -2116,8 +2471,8 @@ def simulate(
     elif hasattr(paradigm, "to_dict"):
         paradigm_meta = paradigm.to_dict()
 
-    # Continuation segments always compile (compile_step_fn and the forced twin wrap
-    # jax.jit); the single call takes the _simulate_arrays decision, same arguments.
+    # Continuation segments always compile (the cached segment function and the forced twin
+    # are jitted); the single call takes the _simulate_arrays decision, same arguments.
     segment_jit = (
         True
         if (continuation is not None or return_state)
@@ -2209,6 +2564,8 @@ def simulate(
             # Recorded only when declared so default receipts stay unchanged.
             _poisson_receipt["counts"] = int(sim.poisson_drive["counts"])
         metadata["poisson_drive"] = _poisson_receipt
+    if runtime_cfg.edge_delivery == "event":
+        metadata["edge_delivery"] = {"mode": "event", **self._last_event_delivery}
     if getattr(runtime_cfg, "enable_homeostasis", False):
         diag = getattr(self, "_last_homeostasis_diag", None)
         metadata["homeostasis"] = _simulate_homeostasis_metadata(runtime_cfg, diag)
@@ -2572,6 +2929,13 @@ def _simulate_adex(self: "Model", sim: Simulation, runtime_cfg: RuntimeConfig) -
                 _adex_drive_fingerprint(drive_kwargs),
                 manip_fp,
             )
+            # The compiled function kept below is traced again when JAX drops its code: it reads
+            # private copies, since these arrays may be the caller's own (an edge_gain schedule).
+            static_drive = _private_copy(static_drive)
+            gain_call = _private_copy(gain_call)
+            silence_mask = _private_copy(silence_mask)
+            replace_mask = _private_copy(replace_mask)
+            replace_lam = _private_copy(replace_lam)
 
             def _run_adex(*args):
                 idx = 0
@@ -2978,6 +3342,9 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                 dyn_key is not None,
                 _adex_drive_fingerprint(drive_kwargs),
             )
+
+            # The compiled function kept below reads private copies of the drive arrays.
+            static_drive = _private_copy(static_drive)
 
             def _run_adex2comp(*args):
                 dk = {"key": args[0]} if args else {}
@@ -3810,7 +4177,9 @@ def _simulate_lif(
     if bool(getattr(runtime_cfg, "enable_hdp", False)):
         from .hdp_rule import is_registered_hdp_rule
 
-        hp = dict(runtime_cfg.hdp_params or {})
+        # The compiled kernel below reads the rule parameters and mask each time it is traced: a
+        # private copy, since the caller may edit its own dicts and arrays in place.
+        hp = _private_copy(dict(runtime_cfg.hdp_params or {}))
         hdp_rule_name = hp.get("hdp_rule")
         if not is_registered_hdp_rule(hdp_rule_name):
             from .hdp_rule import list_registered_hdp_rules
@@ -4412,7 +4781,6 @@ def simulate_batch(
             # HDP engages the sparse-edge HDP kernel; per-step H_trace/w_trace
             # diagnostics are dropped here (batch is a seed-replicate statistics
             # utility -- use simulate() for full diagnostics passthrough).
-            from ._pipeline import continuation_noise_schedule
             from .hdp_rule import is_registered_hdp_rule
 
             kernel_kwargs = _hdp_kernel_kwargs(_hdp)
@@ -4444,7 +4812,7 @@ def simulate_batch(
                 sim.dt_ms,
                 k,
                 dtype=runtime_cfg.compute_dtype,
-                noise_schedule=continuation_noise_schedule(
+                noise_schedule=_chain_noise_schedule(
                     k, sim.n_steps, emitter.n_neurons, runtime_cfg.jnp_compute_dtype
                 ),
                 **kernel_kwargs,
@@ -5032,7 +5400,8 @@ def _simulate_scalar_candidate_batch(
     if runtime_cfg.recurrent_backend not in ("auto", "dense"):
         return None
     if (
-        sim.poisson_drive is not None
+        runtime_cfg.edge_delivery != "all_edges"  # the serial route refuses it on the dense backend
+        or sim.poisson_drive is not None
         or sim.gaussian_drive is not None
         or sim.background_noise is not None
         or sim.ablation is not None

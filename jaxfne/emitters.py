@@ -29,6 +29,7 @@ from ._hdp_adaptive import (
     resolve_h_state_locality,
     theta_bounds,
 )
+from ._noise_blocks import NoiseChain, as_noise_input, scan_with_noise
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
 from .validation import _holds_tracer
@@ -314,6 +315,42 @@ def _v_coefs(params: IzhikevichParams, dtype: Any) -> tuple[Any, Any]:
     return params.v_lin.astype(dtype), params.v_const.astype(dtype)
 
 
+def _barrier_with_identity_jvp(barrier):
+    """``barrier`` on the primal with the identity as its derivative (a barrier moves no value)."""
+
+    @jax.custom_jvp
+    def wrapped(x):
+        return barrier(x)
+
+    @wrapped.defjvp
+    def _jvp(primals, tangents):
+        (x,), (t,) = primals, tangents
+        return wrapped(x), t
+
+    return wrapped
+
+
+@lru_cache(maxsize=None)
+def _select_optimization_barrier(barrier):
+    """The barrier to use given ``jax.lax.optimization_barrier`` (None when the JAX in use lacks it).
+
+    ``jax.lax.optimization_barrier`` is missing before JAX 0.4.33 and has no differentiation rule
+    through 0.5.2. A missing barrier becomes the identity; one that cannot be differentiated is
+    wrapped so that its derivative is the identity. A barrier that differentiates is used as it is.
+    """
+    if barrier is None:
+        return lambda x: x
+    try:
+        jax.eval_shape(jax.grad(barrier), jax.ShapeDtypeStruct((), jnp.float32))
+    except Exception:  # no differentiation rule: NotImplementedError, or TypeError on a stand-in
+        return _barrier_with_identity_jvp(barrier)
+    return barrier
+
+
+def _optimization_barrier(x):
+    return _select_optimization_barrier(getattr(jax.lax, "optimization_barrier", None))(x)
+
+
 def _izhikevich_dv_du(v, u, current_native, a, b, h_k=1.0, vq=(IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)):
     """Izhikevich (2003) fast-subsystem derivatives -- shared by every scan-body
     closure in this module (F-028: was duplicated verbatim 11 times).
@@ -322,6 +359,10 @@ def _izhikevich_dv_du(v, u, current_native, a, b, h_k=1.0, vq=(IZH_V_LIN_STANDAR
     ``vq`` is (v_lin, v_const) from :func:`_v_coefs` (P-054: class-1 cells use 4.1 and 108).
     """
     v_lin, v_const = vq
+    # The barrier keeps XLA from fusing the current into the voltage update differently when other
+    # consumers of it (the source proxy) are not recorded: that one-ulp change in dv flips later
+    # threshold crossings, so spikes would depend on the recording flags.
+    current_native = _optimization_barrier(current_native)
     dv = 0.04 * v * v + v_lin * v + v_const - u + current_native
     du = a * (h_k * b * v - u)
     return dv, du
@@ -1299,6 +1340,29 @@ def make_edge_list_from_dense(
     """
 
     jdtype = _dtype_from_policy(dtype)
+    if not isinstance(weights, jax.core.Tracer):
+        # Concrete input: the same selection in NumPy (no op-by-op JAX dispatch or
+        # compilation); element values, order and dtypes equal the JAX path below on
+        # CPU, whose comparisons flush subnormal numbers to zero. The comparisons
+        # here flush them too; the stored weight values are kept as they are.
+        ndtype = np.dtype(jdtype)
+        tiny = np.finfo(ndtype).tiny
+        W = np.asarray(weights, dtype=ndtype)
+        thr = np.asarray(threshold, dtype=ndtype)
+        thr = np.where(np.abs(thr) < tiny, ndtype.type(0.0), thr)
+        mag = np.abs(W)
+        mag = np.where(mag < tiny, ndtype.type(0.0), mag)
+        post, pre = np.nonzero(mag > thr)
+        signed_weight = W[post, pre]
+        receptor_index = ((signed_weight < 0) & (np.abs(signed_weight) >= tiny)).astype(np.int32)
+        tau_ms = np.where(receptor_index == 0, ndtype.type(2.0), ndtype.type(5.0)).astype(ndtype)
+        return EdgeList(
+            pre=jnp.asarray(pre.astype(np.int32)),
+            post=jnp.asarray(post.astype(np.int32)),
+            weight=jnp.asarray(signed_weight),
+            receptor_index=jnp.asarray(receptor_index),
+            tau_ms=jnp.asarray(tau_ms),
+        )
     W = jnp.asarray(weights, dtype=jdtype)
     post, pre = jnp.nonzero(jnp.abs(W) > jnp.asarray(threshold, dtype=jdtype))
     signed_weight = W[post, pre].astype(jdtype)
@@ -1470,7 +1534,7 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         # 0.5.3 item 3 (P-010): chain-consistent draws supplied by the
         # caller (Model plain path); per-step continuation draws equal
         # these by construction, so chunked == continuous.
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(params.v0.shape[0])):
             raise ValueError(
                 "noise_schedule must have shape "
@@ -1565,7 +1629,7 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         return (v_reset, u_reset, spikes, syn_next, spike_hist_next), ys
 
     xs = (step_indices, sched, bulk_noise) if has_schedule else (step_indices, bulk_noise)
-    final, ys = jax.lax.scan(step_delayed, init, xs=xs)
+    final, ys = scan_with_noise(step_delayed, init, xs)
     spikes, presyn_trace = ys[0], ys[1]
     _idx = 2
     voltages = ys[_idx] if record_v else None
@@ -1597,6 +1661,295 @@ def _simulate_edge_recurrent_izhikevich_delayed(
     return voltages, spikes, sources, final_state
 
 
+# ``edge_delivery="event"`` keeps one synaptic state per target neuron and distinct time constant;
+# more distinct time constants than this are refused.
+_EVENT_MAX_TIME_CONSTANTS = 16
+_EVENT_PLAN_KEEP = 2
+
+
+@dataclass(frozen=True)
+class _IzhikevichEventPlan:
+    """Host-built tables of ``edge_delivery="event"`` (see :func:`_izhikevich_event_plan`)."""
+
+    deliver: Any
+    src_pre: Any
+    src_lag: Any
+    decay: Any
+    n_neurons: int
+    n_tau: int
+    bufsize: int
+    fingerprint: str
+    dt_ms: float
+    dtype: str
+    info: dict
+
+
+def _izhikevich_event_plan(
+    params: IzhikevichParams,
+    edges: EdgeList,
+    dtype: str,
+    dt_ms: float,
+    *,
+    cache: "dict | None" = None,
+) -> _IzhikevichEventPlan:
+    """Delivery tables for the event-driven edge sum of the Izhikevich edge-list kernel.
+
+    Built on the host from concrete edges and emitter parameters; the result is closed over by a
+    jitted kernel, never passed through it. Each distinct ``(presynaptic cell, delay)`` pair is
+    one source, active at step ``t`` when its cell spiked ``delay`` steps earlier. The synaptic
+    state is kept per target neuron and distinct (floored) time constant: slot ``(n, k)`` holds
+    ``sum_e weight[e] * syn_state[e]`` over the edges into ``n`` that decay with ``tau[k]``, which
+    obeys ``S <- S * exp(-dt / tau[k]) + (weights of the edges whose source is active)``; the
+    current into ``n`` is ``sum_k S[n, k]``. The arrival sum is :func:`.emitters_adex._event_delivery`.
+
+    ``cache`` (a dict the caller keeps) holds the last plans by a hash of the resolved edge
+    arrays, so a repeated run rebuilds nothing.
+    """
+    if _holds_tracer(params, edges):
+        raise ValueError(
+            "edge_delivery='event' builds its delivery tables on the host, so the edges and "
+            "the emitter parameters must be concrete values, not jit, vmap or grad arguments"
+        )
+    # Under an outer jit every jnp operation yields a tracer, which a host table cannot be built
+    # from and a kept plan must not hold: evaluate eagerly.
+    with jax.ensure_compile_time_eval():
+        return _build_izhikevich_event_plan(params, edges, dtype, dt_ms, cache)
+
+
+def _build_izhikevich_event_plan(
+    params: IzhikevichParams, edges: EdgeList, dtype: str, dt_ms: float, cache: "dict | None"
+) -> _IzhikevichEventPlan:
+    """The host build of :func:`_izhikevich_event_plan`, for concrete inputs."""
+    import hashlib
+
+    from .emitters_adex import _event_delivery
+
+    jdtype = _dtype_from_policy(dtype)
+    _validate_edge_delays_nonnegative_eager(edges)
+    n_neurons = int(params.v0.shape[0])
+    pre = np.asarray(edges.pre, dtype=np.int64)
+    post = np.asarray(edges.post, dtype=np.int64)
+    weight = np.asarray(_resolved_edge_weight(edges, jdtype, params))
+    tau = np.asarray(
+        jnp.maximum(resolve_edge_tau_ms(edges, jdtype), jnp.asarray(1e-6, dtype=jdtype))
+    )
+    delay = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
+    n_edges = int(pre.size)
+    digest = hashlib.sha256(repr((n_neurons, str(dtype), float(dt_ms))).encode())
+    for arr in (pre, post, weight, tau, delay):
+        digest.update(np.ascontiguousarray(arr).tobytes())
+    fingerprint = digest.hexdigest()
+    if cache is not None and fingerprint in cache:
+        return cache[fingerprint]
+
+    bufsize = int(delay.max()) + 1 if n_edges else 1
+    taus, tau_of_edge = np.unique(tau, return_inverse=True)
+    if taus.size > _EVENT_MAX_TIME_CONSTANTS:
+        raise ValueError(
+            f"edge_delivery='event' keeps one synaptic state per target neuron and time "
+            f"constant, and this edge list carries {taus.size} distinct time constants "
+            f"(at most {_EVENT_MAX_TIME_CONSTANTS}); use edge_delivery='all_edges'"
+        )
+    n_tau = max(int(taus.size), 1)
+    decay = jnp.exp(
+        -jnp.asarray(dt_ms, dtype=jdtype) / jnp.asarray(taus if n_edges else [1.0], dtype=jdtype)
+    )
+    if n_edges:
+        src_key, src_of_edge = np.unique(pre * bufsize + delay, return_inverse=True)
+        # The weights are the signed ones: the arrival sum adds them as given.
+        deliver, info = _event_delivery(
+            src_of_edge.reshape(-1), int(src_key.size), post * n_tau + tau_of_edge.reshape(-1),
+            weight, None, n_neurons * n_tau, jdtype,
+        )
+        src_pre = jnp.asarray(src_key // bufsize, jnp.int32)
+        src_lag = jnp.asarray(src_key % bufsize, jnp.int32)
+    else:
+        def deliver(active, g_t=None):
+            return jnp.zeros((n_neurons * n_tau,), jdtype)
+
+        info = {"tiers": [], "max_out_degree": 0, "n_sources": 0}
+        src_pre = src_lag = jnp.zeros((0,), jnp.int32)
+    plan = _IzhikevichEventPlan(
+        deliver=deliver,
+        src_pre=src_pre,
+        src_lag=src_lag,
+        decay=decay,
+        n_neurons=n_neurons,
+        n_tau=n_tau,
+        bufsize=bufsize,
+        fingerprint=fingerprint,
+        dt_ms=float(dt_ms),
+        dtype=jnp.dtype(jdtype).name,
+        info={
+            "tiers": [int(k) for k in info["tiers"]],
+            "max_out_degree": int(info["max_out_degree"]),
+            "n_sources": int(info["n_sources"]),
+            "n_time_constants": n_tau,
+        },
+    )
+    if cache is not None:
+        while len(cache) >= _EVENT_PLAN_KEEP:
+            cache.pop(next(iter(cache)))
+        cache[fingerprint] = plan
+    return plan
+
+
+def _simulate_edge_recurrent_izhikevich_event(
+    params: IzhikevichParams,
+    edges: EdgeList,
+    n_steps: int,
+    dt_ms: float,
+    key: jax.Array,
+    *,
+    dtype: str,
+    drive_schedule: "jax.Array | None",
+    silence_mask: "jax.Array | None",
+    noise_scale: "jax.Array | float | None",
+    noise_schedule: "jax.Array | None",
+    init_state: "dict | None",
+    step_indices: "jax.Array | None",
+    record_edge_current: bool,
+    record_current_trace: bool,
+    record_u_trace: bool,
+    record_v: bool,
+    record_sources: bool,
+    event_plan: "_IzhikevichEventPlan | None",
+) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
+    """The edge-list kernel with ``edge_delivery="event"``; see :func:`simulate_edge_recurrent_izhikevich`."""
+    if init_state is not None or step_indices is not None:
+        raise ValueError(
+            "edge_delivery='event' does not take init_state or step_indices: a continuation "
+            "carries the per-edge synaptic state, which this delivery does not keep"
+        )
+    if record_edge_current:
+        raise ValueError(
+            "record_edge_current needs the per-edge synaptic state, which edge_delivery='event' "
+            "does not keep (one state per target neuron and time constant); use 'all_edges'"
+        )
+    if not isinstance(record_v, bool):
+        raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
+    if not isinstance(record_sources, bool):
+        raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
+    n_neurons = int(params.v0.shape[0])
+    jdtype = _dtype_from_policy(dtype)
+    if event_plan is None:
+        plan = _izhikevich_event_plan(params, edges, dtype, dt_ms)
+    else:
+        plan = event_plan
+        if _holds_tracer(edges):
+            raise ValueError(
+                "event_plan holds the edge weights, delays and time constants it was built from, "
+                "so the edges must be concrete values, not jit, vmap or grad arguments: a traced "
+                "edge array would reach no output (its gradient would be silently zero)"
+            )
+        if plan.n_neurons != n_neurons:
+            raise ValueError(
+                f"event_plan was built for {plan.n_neurons} neurons; this run has {n_neurons}"
+            )
+        if plan.dtype != jnp.dtype(jdtype).name:
+            raise ValueError(
+                f"event_plan was built for dtype {plan.dtype!r}; this run has "
+                f"{jnp.dtype(jdtype).name!r}"
+            )
+        if plan.dt_ms != float(dt_ms):
+            raise ValueError(
+                f"event_plan was built for dt_ms={plan.dt_ms}; this run has dt_ms={float(dt_ms)}"
+            )
+    a = params.a.astype(jdtype)
+    b = params.b.astype(jdtype)
+    vq = _v_coefs(params, jdtype)
+    c = params.c.astype(jdtype)
+    d = params.d.astype(jdtype)
+    drive = params.drive.astype(jdtype)
+    source_scale = params.source_scale.astype(jdtype)
+    dt = jnp.asarray(dt_ms, dtype=jdtype)
+    noise_coef = _noise_coef(noise_scale, dt_ms, jdtype)
+    if silence_mask is not None:
+        s_mask = silence_mask.astype(jdtype)
+    else:
+        s_mask = jnp.ones((n_neurons,), dtype=jdtype)
+
+    if noise_schedule is None:
+        if _is_concrete_zero(noise_scale):
+            bulk_noise = None
+        else:
+            key, noise_key = jax.random.split(key)
+            bulk_noise = jax.random.normal(noise_key, shape=(int(n_steps), n_neurons), dtype=jdtype)
+    else:
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
+        if bulk_noise.shape != (int(n_steps), n_neurons):
+            raise ValueError(
+                f"noise_schedule must have shape ({int(n_steps)}, {n_neurons}), got {bulk_noise.shape}"
+            )
+    sched = None if drive_schedule is None else drive_schedule.astype(jdtype)
+
+    n_tau, bufsize = plan.n_tau, plan.bufsize
+    deliver, src_pre, src_lag, decay = plan.deliver, plan.src_pre, plan.src_lag, plan.decay
+    init = (
+        params.v0.astype(jdtype),
+        params.u0.astype(jdtype),
+        jnp.zeros((n_neurons,), dtype=jdtype),
+        jnp.zeros((n_neurons, n_tau), dtype=jdtype),
+        jnp.zeros((bufsize if bufsize > 1 else 0, n_neurons), dtype=bool),
+    )
+
+    def step(carry, xs_t):
+        t_idx, sched_t, noise_t = xs_t
+        v, u, _prev, syn_state, hist = carry
+        current_native = drive
+        if sched_t is not None:
+            current_native = current_native + sched_t
+        current_native = current_native + jnp.sum(syn_state, axis=1)
+        if noise_t is not None:
+            current_native = current_native + noise_coef * noise_t
+        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
+        v_next = v + dt * dv
+        u_next = u + dt * du
+        v_next = jnp.where(s_mask > 0.5, v_next, c)
+        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+        v_reset = jnp.where(spikes_bool, c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+        if bufsize > 1:
+            hist = hist.at[jnp.mod(t_idx, bufsize)].set(spikes_bool)
+            active = hist[jnp.mod(t_idx - src_lag, bufsize), src_pre] & (t_idx >= src_lag)
+        else:
+            active = spikes_bool[src_pre]
+        arrivals = deliver(active, None).reshape(n_neurons, n_tau)
+        syn_next = syn_state * decay[None, :] + arrivals
+        ys: tuple[Any, ...] = (spikes,)
+        if record_v:
+            ys = ys + (v_reset,)
+        if record_sources:
+            ys = ys + (_source_proxy_from_components(current_native, spikes, source_scale, dtype=jdtype),)
+        if record_current_trace:
+            ys = ys + (current_native,)
+        if record_u_trace:
+            ys = ys + (u_reset,)
+        return (v_reset, u_reset, spikes, syn_next, hist), ys
+
+    steps = jnp.arange(int(n_steps), dtype=jnp.int32)
+    final, ys = scan_with_noise(step, init, (steps, sched, bulk_noise), length=int(n_steps))
+    spikes = ys[0]
+    idx = 1
+    voltages = ys[idx] if record_v else None
+    idx += int(record_v)
+    sources = ys[idx] if record_sources else None
+    idx += int(record_sources)
+    final_state = {
+        "v": final[0],
+        "u": final[1],
+        "prev_spikes": final[2],
+        "event_syn_state": final[3],
+    }
+    if record_current_trace:
+        final_state["current_trace"] = ys[idx]
+        idx += 1
+    if record_u_trace:
+        final_state["u_trace"] = ys[idx]
+    return voltages, spikes, sources, final_state
+
+
 def simulate_edge_recurrent_izhikevich(
     params: IzhikevichParams,
     edges: EdgeList,
@@ -1616,6 +1969,8 @@ def simulate_edge_recurrent_izhikevich(
     record_u_trace: bool = False,
     record_v: bool = True,
     record_sources: bool = True,
+    edge_delivery: str = "all_edges",
+    event_plan: "_IzhikevichEventPlan | None" = None,
 ) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
     """Simulate reduced Izhikevich emitters with sparse recurrent synapses.
 
@@ -1655,8 +2010,43 @@ def simulate_edge_recurrent_izhikevich(
     Nonzero ``edges.delay_steps`` select the finite-delay kernel; segmented
     continuation with positive delays requires full ``init_state`` including
     ``delay_state`` (legacy alias ``spike_history``).
+
+    ``edge_delivery`` selects how the synaptic current is formed. ``"all_edges"``
+    (default) is the per-edge state above. ``"event"`` visits only the out-edges of
+    the cells that spiked (one source per presynaptic cell and delay), in the capacity
+    tiers of :func:`jaxfne.emitters_adex._event_delivery`: a step with more active
+    sources than the largest tier runs the all-edges sum, so no spike is dropped. It
+    keeps one synaptic state per target neuron and distinct time constant (at most 16;
+    more are refused), ``event_syn_state`` of shape ``(n_neurons, n_time_constants)``,
+    the sum of ``weight * syn_state`` over the edges that share a target and a time
+    constant. That is the same linear filter as the per-edge state, so in exact
+    arithmetic the spikes are equal; the floating-point sums differ in rounding, so a
+    float32 run can part from the default after some steps, and a float64 run later,
+    once rounding differences of about 1e-16 have grown with the network's own
+    dynamics. The synaptic current never depends on the target voltage or on a
+    reversal potential, which is what lets one state stand for all edges of a target
+    and time constant. ``init_state``, ``step_indices`` and ``record_edge_current`` are
+    refused, and the final state carries no per-edge entry (no ``syn_state``,
+    ``presynaptic_drive_trace`` or ``edge_current_trace``). The edge arrays and emitter
+    parameters must be concrete (the tables are built on the host); ``event_plan``
+    takes a plan built once from them. The plan holds the edge weights, delays and time
+    constants, ``dt_ms`` and the dtype it was built for: traced edges, another ``dt_ms`` or
+    another dtype are refused.
     """
 
+    if edge_delivery not in ("all_edges", "event"):
+        raise ValueError(f"edge_delivery must be 'all_edges' or 'event', got {edge_delivery!r}")
+    if edge_delivery == "event":
+        return _simulate_edge_recurrent_izhikevich_event(
+            params, edges, n_steps, dt_ms, key,
+            dtype=dtype, drive_schedule=drive_schedule, silence_mask=silence_mask,
+            noise_scale=noise_scale, noise_schedule=noise_schedule, init_state=init_state,
+            step_indices=step_indices, record_edge_current=record_edge_current,
+            record_current_trace=record_current_trace, record_u_trace=record_u_trace,
+            record_v=record_v, record_sources=record_sources, event_plan=event_plan,
+        )
+    if event_plan is not None:
+        raise ValueError("event_plan is read only with edge_delivery='event'")
     _validate_edge_delays_nonnegative_eager(edges)
     if _edge_delays_any_positive(edges):
         return _simulate_edge_recurrent_izhikevich_delayed(
@@ -1713,7 +2103,7 @@ def simulate_edge_recurrent_izhikevich(
         # 0.5.3 item 3 (P-010): chain-consistent draws supplied by the
         # caller (Model plain path); per-step continuation draws equal
         # these by construction, so chunked == continuous.
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(params.v0.shape[0])):
             raise ValueError(
                 "noise_schedule must have shape "
@@ -1782,7 +2172,7 @@ def simulate_edge_recurrent_izhikevich(
             ys = ys + (edge_current, current_native, u_reset)
         return (v_reset, u_reset, spikes, syn_next), ys
 
-    final, ys = jax.lax.scan(step, init, xs=(sched, bulk_noise), length=int(n_steps))
+    final, ys = scan_with_noise(step, init, (sched, bulk_noise), length=int(n_steps))
     spikes = ys[0]
     _idx = 1
     voltages = ys[_idx] if record_v else None
@@ -3194,7 +3584,7 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
         # 0.5.3 item 3 (P-010 follow-up): chain-consistent draws supplied by
         # the Model path so the k_gain=0 null matches the baseline exactly.
         # None keeps the legacy bulk draw, bit-identical.
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(params.v0.shape[0])):
             raise ValueError(
                 "noise_schedule must have shape "
@@ -3291,17 +3681,17 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             return (v_reset, u_reset, spikes, syn_next, r_next, w_next, x_next), outputs
 
         if record_weight_trace:
-            final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = jax.lax.scan(
-                step_plastic, init_p, xs=(sched_p, bulk_noise)
+            final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = scan_with_noise(
+                step_plastic, init_p, (sched_p, bulk_noise)
             )
         else:
-            final, (voltages, spikes, sources, g_bias, r_trace) = jax.lax.scan(
-                step_plastic, init_p, xs=(sched_p, bulk_noise)
+            final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
+                step_plastic, init_p, (sched_p, bulk_noise)
             )
             w_trace = None
     else:
         if drive_schedule is None:
-            sched = jnp.zeros_like(bulk_noise)
+            sched = jnp.zeros((int(n_steps), n_neurons), dtype=jdtype)
         else:
             sched = drive_schedule.astype(jdtype)
 
@@ -3358,8 +3748,8 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
                 r_next,
             )
 
-        final, (voltages, spikes, sources, g_bias, r_trace) = jax.lax.scan(
-            step, init, xs=(sched, bulk_noise)
+        final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
+            step, init, (sched, bulk_noise)
         )
 
     final_state = {
@@ -3509,7 +3899,7 @@ def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: t
     never materialized. Falls back to flat scan + slice otherwise.
     """
     if stride <= 1 or n_steps % stride != 0:
-        final, scan_outputs = jax.lax.scan(step_fn, init, xs=xs)
+        final, scan_outputs = scan_with_noise(step_fn, init, xs)
         if stride > 1:
             hw_set = set(hw_indices)
             scan_outputs = tuple(
@@ -3520,6 +3910,8 @@ def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: t
 
     n_chunks = n_steps // stride
     hw_set = set(hw_indices)
+    # A strided H/W run keeps its two-level scan over a dense noise array.
+    xs = tuple(x.dense() if isinstance(x, NoiseChain) else x for x in xs)
     xs_chunks = jax.tree_util.tree_map(
         lambda a: a.reshape((n_chunks, stride) + a.shape[1:]), xs
     )
@@ -4089,7 +4481,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
             noise_key, shape=(int(n_steps), params.v0.shape[0]), dtype=jdtype
         )
     else:
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         expected_noise_shape = (int(n_steps), int(n_neurons))
         if bulk_noise.shape != expected_noise_shape:
             raise ValueError(

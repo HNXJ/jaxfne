@@ -12,8 +12,6 @@ import numpy as np
 import operator
 from typing import Union, TYPE_CHECKING
 
-from scipy.signal import welch
-
 if TYPE_CHECKING:
     import jax
 
@@ -598,6 +596,8 @@ def _spectral_peak_excess(
     segments = min(segments, n_points)
     if segments < 8:
         return float("nan")
+    from scipy.signal import welch
+
     freqs, power = welch(
         np.asarray(population_rate_hz, dtype=float),
         fs=1000.0 / dt_ms,
@@ -628,6 +628,8 @@ def _spectral_peak_hz(
     segments = min(segments, n_points)
     if segments < 8:
         return float("nan")
+    from scipy.signal import welch
+
     freqs, power = welch(
         np.asarray(population_rate_hz, dtype=float),
         fs=1000.0 / dt_ms,
