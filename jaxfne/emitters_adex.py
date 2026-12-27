@@ -886,7 +886,8 @@ def _event_delivery(src, n_src, seg, absw, gain_mask, n_out, dtype):
     """Per-step synaptic sum over the out-edges of active sources only.
 
     Edge ``e`` leaves source ``src[e]`` (in ``[0, n_src)``) and lands on flat
-    target ``seg[e]`` (in ``[0, n_out)``) with weight ``absw[e]``. Returns
+    target ``seg[e]`` (in ``[0, n_out)``) with weight ``absw[e]`` (the AdEx kernels pass
+    magnitudes, the Izhikevich edge-list kernel its signed weights). Returns
     ``(deliver, info)``; ``deliver(active, g_t)`` equals the all-edges sum
     ``segment_sum(where(active[src], w, 0), seg, n_out)`` with
     ``w = absw * where(gain_mask, g_t, 1)`` (``absw`` when ``gain_mask`` is None).

@@ -436,6 +436,13 @@ over time and `jax.ops.segment_sum` over edges (`jaxfne/emitters.py:532`). JIT/v
 **Returns:** `(voltages, spikes, sources, final_state)` where `final_state` is a dict with keys
 `v`, `u`, `prev_spikes`, `syn_state` — resumes a simulation.
 
+**`edge_delivery="event"`** (default `"all_edges"`): visits only the out-edges of the cells that
+spiked and keeps one synaptic state per target neuron and distinct time constant
+(`final_state["event_syn_state"]`, shape `(n_neurons, n_time_constants)`) in place of `syn_state`.
+It takes concrete edges and emitter parameters, refuses `init_state`, `step_indices`,
+`record_edge_current` and more than 16 time constants, and parts from the default by floating-point
+rounding (see [`RuntimeConfig`](../core/runtime.md)).
+
 ---
 
 ### `simulate_edge_recurrent_izhikevich_homeostatic(...) -> (voltages, spikes, sources, diagnostics_dict)`

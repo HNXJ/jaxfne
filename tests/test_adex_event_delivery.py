@@ -192,7 +192,7 @@ def test_route_default_delivery_is_all_edges():
 
 def test_event_refused_off_the_serial_adex_route():
     model = _adex_model()
-    with pytest.raises(ValueError, match="serial AdEx simulate route only"):
+    with pytest.raises(ValueError, match="plain Izhikevich edge-list simulate route"):
         simulate_adex_seed_batch(model, _route_sim("event"), [1, 2])
     izh = jtfne.construct(
         jtfne.configuration().network(n=12, cell_types={"E": 0.75, "PV": 0.25})
@@ -201,9 +201,10 @@ def test_event_refused_off_the_serial_adex_route():
     for backend in ("dense", "edge_list"):
         sim = jtfne.Simulation(duration_ms=5.0, dt_ms=DT_MS, runtime=jtfne.RuntimeConfig(
             recurrent_backend=backend, edge_delivery="event"))
-        with pytest.raises(ValueError, match="serial AdEx simulate route only"):
-            izh.simulate(sim)
-        with pytest.raises(ValueError, match="serial AdEx simulate route only"):
+        if backend == "dense":  # the Izhikevich edge-list route realizes it (tests/test_izhikevich_event_delivery.py)
+            with pytest.raises(ValueError, match="the dense Izhikevich backend"):
+                izh.simulate(sim)
+        with pytest.raises(ValueError, match="plain Izhikevich edge-list simulate route"):
             izh.simulate_batch(sim, n_seeds=2)
 
 
@@ -251,5 +252,5 @@ def test_route_event_with_auto_backend_and_lif_seed_batch_refusal():
         duration_ms=5.0, dt_ms=DT_MS,
         runtime=jtfne.RuntimeConfig(recurrent_backend="auto", edge_delivery="event"),
     )
-    with pytest.raises(ValueError, match="serial AdEx simulate route only"):
+    with pytest.raises(ValueError, match="plain Izhikevich edge-list simulate route"):
         simulate_lif_seed_batch(lif, lif_sim, [1, 2])

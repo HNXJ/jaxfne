@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3069 raise sites in 138 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3077 raise sites in 138 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -564,7 +564,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `recurrent_backend={...} cannot be realized: {...}. Drop the explicit recurrent_backend (auto then se` |
 | `ValueError` | `synaptic_kernel='receptor_exponential' runs only on recurrent_backend='edge_list'; the dense backend` |
 | `ValueError` | `RuntimeConfig(surrogate=...) is realized on the dense Izhikevich default-order route only; this run ` |
-| `ValueError` | `RuntimeConfig(edge_delivery={...}) is realized on the serial AdEx simulate route only; this run take` |
+| `ValueError` | `RuntimeConfig(edge_delivery={...}) is realized on the serial AdEx simulate route and the plain Izhik` |
 | `ValueError` | `{...} edge(s) compiled from connections() rules are not carried by the dense backend (it runs on emi` |
 | `ValueError` | `Simulation.gaussian_drive is realized only on the Izhikevich construct routes; emitter route {...} t` |
 | `ValueError` | `{...} is realized only on the Izhikevich construct routes; emitter {...} takes no event-current driv` |
@@ -1267,6 +1267,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `edge delay_steps must be >= 0` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `step_indices must have shape (n_steps,) when provided; got {...} for n_steps={...}` |
+| `ValueError` | `edge_delivery='event' builds its delivery tables on the host, so the edges and the emitter parameter` |
+| `ValueError` | `edge_delivery='event' keeps one synaptic state per target neuron and time constant, and this edge li` |
+| `ValueError` | `edge_delivery='event' does not take init_state or step_indices: a continuation carries the per-edge ` |
+| `ValueError` | `record_edge_current needs the per-edge synaptic state, which edge_delivery='event' does not keep (on` |
+| `ValueError` | `event_plan was built for {...} neurons; this run has {...}` |
+| `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
+| `ValueError` | `edge_delivery must be 'all_edges' or 'event', got {...}` |
+| `ValueError` | `event_plan is read only with edge_delivery='event'` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `static H_K recovery kernel requires zero edge delays; use simulate_edge_recurrent_izhikevich for del` |
 | `ValueError` | `h_k must have shape ({...},), got {...}` |
