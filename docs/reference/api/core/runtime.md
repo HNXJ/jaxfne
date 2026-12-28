@@ -48,12 +48,30 @@ requested and actual dtype policy.
   `"edge_list"` to override that model-level choice.
   Run metadata `recurrent_backend` records the backend that ran; the runtime report keeps the
   requested value.
-- `edge_delivery` (str): `"all_edges"` (default) | `"event"`; AdEx `Model.simulate` only, refused
-  elsewhere. `"event"` sums each step's delayed-edge arrivals over the out-edges of the cells that
-  spiked one delay earlier (capacity tiers, the all-edges sum when a step overflows them), so a step
-  costs about (spiking sources) x (max out-degree) instead of the edge count. When the edge list is
-  sorted by presynaptic cell within each target (`metadata["edge_delivery"]["order_exact"]`), the
-  run is bit-identical to `"all_edges"` on CPU; otherwise per-target sums may differ by rounding.
+- `edge_delivery` (str): `"all_edges"` (default) | `"event"`; realized on the AdEx `Model.simulate`
+  route and on the plain Izhikevich edge-list route (`recurrent_backend="edge_list"`, exponential
+  synaptic kernel), refused on every other route. `"event"` sums each step's delayed-edge arrivals
+  over the out-edges of the cells that spiked one delay earlier (capacity tiers, the all-edges sum
+  when a step overflows them, so a burst drops no spike), so a step costs about (spiking sources) x
+  (max out-degree) instead of the edge count.
+  - AdEx: when the edge list is sorted by presynaptic cell within each target
+    (`metadata["edge_delivery"]["order_exact"]`), the run is bit-identical to `"all_edges"` on CPU;
+    otherwise per-target sums may differ by rounding.
+  - Izhikevich: the synaptic state is kept once per target neuron and distinct time constant instead
+    of once per edge (at most 16 time constants; more are refused). The current is the same linear
+    filter of the same weighted spikes, so the spikes are equal in exact arithmetic, but the
+    floating-point sums differ in rounding from the per-edge sums: a float32 run parts from the
+    default after some steps (200 to 320 on the canonical 1,000-neuron column), and a float64 run
+    follows it longer, until rounding differences of about 1e-16 have grown with the network's own
+    dynamics (760 to 1,040 steps on the two canonical 1,000-neuron columns; no difference within
+    3,000 steps on most of the smaller networks tried). Compare rates and statistics over long runs; single spikes can differ. Uneven fan-out, mixed delays and several receptor time constants are handled;
+    plastic routes (homeostasis, HDP), the `receptor_exponential` kernel, the dense backend,
+    continuation (`return_state`, `continuation`), `simulate_batch` and per-edge traces are refused.
+    The edge arrays and emitter parameters must be concrete (the tables are built on the host), so
+    `Model.simulate` refuses edges or emitter parameters that are `jit`, `vmap` or `grad` arguments
+    with this option (a `jit` that closes over a concrete model works, except with `ablation="disconnected_null"`); run metadata
+    `edge_delivery` records `tiers`, `max_out_degree`, `n_sources` and `n_time_constants`. The
+    model keeps its delivery tables and compiled function for repeated calls.
 - `synaptic_kernel` (str): `"exponential"` | `"receptor_exponential"`
   (`"receptor_exponential"` runs on edge_list; an explicit `"dense"` with it raises)
 - `recompilation_guard` (str): `"warning"` | `"exception"` | `"off"`
@@ -398,6 +416,30 @@ without `enable_x64=True`, it warns (or raises under `JAXFNE_STRICT=1`) and fall
 float32 rather than silently claiming float64. Call this once at startup, matching the
 project-wide rule that x64 is set at startup. Do not call it after arrays
 have already been built.
+
+### `enable_compilation_cache(cache_dir=None, *, max_size_bytes=2 * 1024**3, min_compile_time_secs=0.0)`
+
+```python
+jtfne.enable_compilation_cache("~/.cache/jaxfne/jax_compilation_cache")
+```
+
+Turns on JAX's persistent compilation cache for the process. Compiled programs are stored in
+`cache_dir` and reused by later processes that run the same code on the same JAX version and
+hardware, which removes most of the compile time of a repeated construction. The cache is off
+until this is called. Call it before the first computation; a later call, or a cache already set
+through `JAX_COMPILATION_CACHE_DIR`, moves the cache to the new folder and limit. `cache_dir=None` selects
+`jaxfne/jax_compilation_cache` under `$XDG_CACHE_HOME` (default `~/.cache`). `min_compile_time_secs`
+defaults to `0.0` (every program is stored) and `max_size_bytes` is the folder size limit, which
+JAX enforces with the `filelock` package; `jaxfne` does not install it, so the call raises
+`ImportError` until you run `pip install filelock` (the `dev` extra includes it). Returns `{cache_dir, max_size_bytes,
+min_compile_time_secs, status}`. It is an ADVANCED-tier root attribute.
+
+Cached entries are compiled executables that JAX loads and runs as they are, so anyone who can
+write to the folder can make your process run code. A new folder, and any missing parent folder,
+is created with mode `0700`; an existing folder owned by another user or writable by group or
+others raises `PermissionError`. An existing parent folder that group or others can write to
+(without the sticky bit) gives a `UserWarning`, because its writers can replace the cache folder;
+the parents of the path with its links resolved are checked as well.
 
 ### `safe_jit(fn, strict=False, **jit_kwargs)` / `safe_vmap(fn, in_axes=0, strict=False, **vmap_kwargs)`
 

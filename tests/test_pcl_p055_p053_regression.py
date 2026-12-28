@@ -24,6 +24,8 @@ except ModuleNotFoundError:
     _nb.njit = lambda *a, **k: (lambda fn: fn)
     sys.modules["numba"] = _nb
 
+pytest.importorskip("h5py", reason="pcl_event_ref requires optional h5py")
+
 import pcl_event_ref as ref  # noqa: E402
 import run_tuning as rt  # noqa: E402
 import test_p053_sparse_fixture as fxt  # noqa: E402

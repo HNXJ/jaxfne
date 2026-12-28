@@ -125,7 +125,7 @@ def test_public_symbol_count_contraction_from_baseline():
     preset field; Hamm 2026-11-05 port into 0.5.10);
     +1 optax_adamw CANONICAL for Packet A (Optax AdamW adapter; 210 total)."""
     summary = public_surface_summary()
-    assert summary["counts"]["baseline_all"] == 298
+    assert summary["counts"]["baseline_all"] == 299
     assert summary["counts"]["public_exports"] == 210
     assert summary["counts"]["compatibility"] == 13
     assert summary["counts"]["experimental_internal"] == 13

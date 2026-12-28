@@ -59,7 +59,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
               "state": "holds with a condition",
-              "note": "With the authors' code form of the mean-field weighting all 13 criteria pass (33.5 Hz, SOM 3.0 ms behind PV); with the printed form all 13 fail, and the spiking raster was not run."
+              "note": "With the authors' code form of the mean-field weighting all 13 criteria pass (33.5 Hz, SOM 3.0 ms behind PV); with the printed form all 13 fail. The spiking raster, run later, oscillates at 24.67 Hz, outside the band around the figure's 33.5 Hz."
             }
           },
           {
@@ -90,7 +90,7 @@
           },
           {
             "kind": "parameter",
-            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes them but stays dimensionally inconsistent, and which form the paper should have used is not decided."
+            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes 4B, 5A right and the mean-field curves of 5B but stays dimensionally inconsistent. Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict; the authors' code form stands beside it and may carry a conditional lesson pass."
           },
           {
             "kind": "scoring",
@@ -118,7 +118,7 @@
           },
           {
             "kind": "scoring",
-            "text": "The Fig. 5B pass with the authors' code form of the mean-field weighting is post hoc, and whether a code-form pass counts for the panel is left to HN (RESULT_MEANFIELD.md); it is not promoted here. The 5B raster was not run."
+            "text": "Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict for Figs. 4B, 5A and 5B (and panel 1D carries a similar note); the authors' code form stands beside it and may carry a conditional lesson pass naming these conditions: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top was not run at the ruling. It was run afterwards and misses the figure's frequency (24.67 against 33.5 Hz)."
           },
           {
             "kind": "engine",
@@ -155,7 +155,7 @@
             "id": "1D",
             "status": "pass",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms, with the Table 3 term order taken from the authors' Zenodo code; the printed header order gives 12.5 Hz with SOM above PV; tolerances set after the data (criteria unsigned); a transcription of the authors' code gives 35.0 Hz"
+            "note": "33.5 Hz, PV > SOM > E, PV leads SOM by 7.8 ms, with the Table 3 term order taken from the authors' Zenodo code; the printed header order gives 12.5 Hz with SOM above PV; tolerances set after the data (criteria unsigned); a transcription of the authors' code gives 35.0 Hz. Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), panel 1D carries the same strict vs code-form note as Figs. 4B, 5A and 5B."
           },
           {
             "id": "1E",
@@ -269,7 +269,7 @@
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run. Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms, one rate bin), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc."
           },
           {
             "id": "5B bottom left",
@@ -2020,30 +2020,6 @@
       ]
     },
     {
-      "id": "qlearning",
-      "title": "Q-learning on jaxfne network features",
-      "citation": "Watkins and Dayan 1992 (learning rule)",
-      "class": "in progress",
-      "question": "Can a linear Q-learner on network spike counts learn the optimal policy of chain5 and corridor7?",
-      "page": "models/qlearning.md",
-      "release": "0.5.6",
-      "tier": "T-task",
-      "stage": "P3",
-      "lane": {
-        "branch": "dev",
-        "sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7"
-      },
-      "summary": "Network features reach and hold the corridor7 policy in 5 of 5 seeds, later than tabular (222\u2013486 episodes against 2\u201323) with about a third of its Q error; the flat control never learns it.",
-      "preregs": [],
-      "files": {},
-      "criteria": [],
-      "sensitivity": [],
-      "charts": [],
-      "open": [
-        "Why the network code has lower Q error is untested (no ablation)."
-      ]
-    },
-    {
       "id": "izhikevich2003",
       "lesson": {
         "claim": "One two-variable model with four parameters reproduces the spiking and bursting patterns of known cortical neurons, combining the plausibility of Hodgkin-Huxley-type models with the cost of integrate-and-fire, so that tens of thousands of neurons can run in real time.",
@@ -2136,18 +2112,21 @@
         "panels": [
           {
             "id": "1 RS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-RS pass (8 spikes, ISI ratio 2.534 >= 1.5; K1/K2 fail). The run repeats the signed Fig. 2 RS run (same parameters and step), so its outcome was known when these criteria were written."
           },
           {
             "id": "1 IB",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-IB pass (11 spikes, initial burst, 8 tail spikes; K1/K2 fail). The run repeats the signed Fig. 2 IB run (same parameters and step), so its outcome was known when these criteria were written."
           },
           {
             "id": "1 FS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs). The run repeats the signed Fig. 2 FS run (same parameters and step), so its outcome was known when these criteria were written."
           },
           {
             "id": "2 RS",
@@ -2215,7 +2194,12 @@
             "id": "2 top",
             "reason": "model equations and parameter maps"
           }
-        ]
+        ],
+        "open": {
+          "paper": "IEEE Trans Neural Netw 14:1569-1572 (2003), free author's copy at izhikevich.org/publications/spikes.pdf",
+          "code": "net.m on the same site, as printed on p. 1571",
+          "evidence": "artifacts/etudes/papers/izhikevich2003/SOURCE_P1.md"
+        }
       },
       "class": "pending",
       "question": "Does jaxfne's existing Izhikevich kernel reproduce the paper's single-cell firing patterns (Fig. 2) and the 1000-cell network rhythm (Fig. 3)?",
@@ -2682,15 +2666,21 @@
         "panels": [
           {
             "id": "2A",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated). Recovery run (artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md; a_rule='authors', reset_inner_state=True, C=10): held-out reach 0.81 of 100 seeds against 0.00 for GD and SGD at step 0.01 and 0.26 without the stochastic term (exact McNemar p=1.03e-11); seed 101 ends 6.15e-5 from the minimum, and 9.63e-4 without the stochastic term, so this seed alone does not show the mechanism; with the minimum moved to (2,2) or (-2,2), reach falls to 0.233 and 0.167. Its records were checked against the score file; its method has not been reviewed independently, so the panel reads recovery open (HN, 2026-12-28)."
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated). Recovery run (artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md; a_rule='authors', reset_inner_state=True, C=10): held-out reach 0.81 of 100 seeds against 0.00 for GD and SGD at step 0.01 and 0.26 without the stochastic term (exact McNemar p=1.03e-11); seed 102 ends 4.18e-5 from the minimum, and stays at 1.415 without the stochastic term; with the minimum moved to (2,2) or (-2,2), reach falls to 0.233 and 0.167. Its records were checked against the score file; its method has not been reviewed independently, so the panel reads recovery open (HN, 2026-12-28)."
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 103 stuck at 2.861). Recovery run (a_rule='authors', reset_inner_state=True, C=10) passed population R1 (0.81) and R3 (K_nostoch 0.26), but seed 103 stayed stuck at 1.415 (R2 fail), so 2C remains recovery open."
           },
           {
             "id": "3A",
@@ -3159,7 +3149,14 @@
             "id": "1D",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned"
+            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned",
+            "recovery": {
+              "adjustment": "Post hoc: values chosen by sweeps against the scored figure, recovery criteria unsigned. Vpeak_mV -50.0 to -40.0, VT_mV -50.0 to -48.0, a_nS 20.0 to 30.0 (b_pA=0.0 preserved; 7/7 checks pass: ISI ratio 2.3755 vs 2.29, D1 11/10, D2 20.0/20.5 ms, D3 34.3/35.74 ms, H1 2/2, H2 43.9/40.1 ms, H3 -20.97/-19.18 mV)",
+              "size": "considerable",
+              "mechanism_kept": "subthreshold adaptation conductance a_nS (b_pA=0.0 preserved)",
+              "mechanism_check": "K3 ablation (a_nS=0.0) fails claim (ISI ratio 1.0, 0 rebound spikes)",
+              "evidence": "artifacts/etudes/papers/destexhe2009/recovery/RESULT_recovery_1d6b.md"
+            }
           },
           {
             "id": "1E",
@@ -3183,13 +3180,13 @@
             "id": "3",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 5 seeds alive under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned"
+            "note": "0 of 5 seeds alive under the caption wiring; first run. A preregistered sensitivity run (2 and 8 afferents per cell, 30 nS kicks; the paper leaves both open) is partial: 5 of 5 stay active, 0 of 5 meet the criteria. It does not change the state; criteria unsigned"
           },
           {
             "id": "4",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned"
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run. A preregistered sensitivity run (2 and 8 afferents per cell, 30 nS kicks; the paper leaves both open) is partial: 13 of 15 stay active, 3 of 15 meet the criteria. It does not change the state; criteria unsigned"
           },
           {
             "id": "5",
@@ -3205,7 +3202,7 @@
             "id": "6B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05)"
+            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open."
           },
           {
             "id": "7A",
@@ -3950,12 +3947,41 @@
           "prereg": "v4"
         }
       ],
+      "replica": {
+        "scope": "Fig. 8 (panels 8A-8D) of Brunel (2000, J Comput Neurosci 8:183-208), ruled 2026-12-25 (artifacts/etudes/meta/VERDICT_SCALE.md). Figs. 1-3 and the second model (separate E/I populations) are not run.",
+        "panels": [
+          {
+            "id": "8A",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "Q1: synchronous regular, 333 Hz, kappa 1.00, CV <= 0.0006 (V0 = 0)"
+          },
+          {
+            "id": "8B",
+            "status": "pass",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "E1, E2, Q2B: SI fast, 59.33 +/- 0.22 Hz cells, 182.4 +/- 4.4 Hz global, CV 0.78-0.83 (dt = 0.1 ms required)"
+          },
+          {
+            "id": "8C",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "E3, Q3: AI, 37.87 +/- 0.07 Hz, excess 2.95-3.27; classifier asynchronous label fails (CV 0.40-0.41, kappa 0.20, CV below mean-field 0.675)"
+          },
+          {
+            "id": "8D",
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/brunel2000/RESULT_P3.md",
+            "note": "E4, E5, Q2D: SI slow, 5.63 +/- 0.06 Hz cells, 20.6 +/- 2.9 Hz global, CV 0.63-0.64; oscillatory label lost at N = 6250 and 64 ms window, narrow excess margin vs 8C"
+          }
+        ]
+      },
       "sensitivity": [],
       "charts": [],
       "open": [
         "Sensitivity runs are unscored: S1 (N = 6250) loses the oscillatory label at point D on all five seeds; S2 (5 s window) holds; S3 (dt 0.05 ms) holds except point C seed 4 (RESULT_P3).",
         "Library path: a public-API run at dt 0.5 ms passes 8 of 9 (the fast rhythm reads 200 Hz), at dt 0.1 ms 9 of 9, and fresh seeds 101 to 104 pass all nine (p6/RESULT_P6.md, p6/RESULT_P6_FRESH.md). The P7 insight page is not written.",
-        "No replica score: the panel inventory needs the figure legends, and the Springer page refused access (2026-11-03)."
+        "Fig. 8A-8D are scored per HN's 2026-12-25 ruling (VERDICT_SCALE.md: 8A, 8B pass; 8C, 8D partial). Figs. 1-3 and the second model remain not run; the Springer page refused access (2026-11-03)."
       ]
     },
     {
@@ -4991,7 +5017,7 @@
           },
           {
             "kind": "scoring",
-            "text": "The seed-level gate requires only a positive mean asymmetry, and the preregistration is unsigned."
+            "text": "The seed-level gate requires only a positive mean asymmetry. The preregistration was unsigned at the run and was signed after it, for the two-area model only."
           },
           {
             "kind": "scoring",
@@ -5170,7 +5196,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
+        "sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9"
       },
       "stage_artifacts": {
         "P1": [
@@ -5210,8 +5236,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20\u201324, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). The 30-area run is not done. Unsigned `prereg/P3_v2_draft.md` awaits owner signature. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
-      "preregs": [],
+      "summary": "P1/P2 + P6 public-API qualification + scoped P3 v2 held-out PASS (seeds 20\u201324, two areas only: `5/5` seeds, `VAR(12)` stable, `DAI_gamma=+0.3565`, `DAI_alpha=-0.4712`, `mDAI=+0.4139`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) for the two-area model only; the 30-area run stays not run. Known weak point: gamma effect `-0.0443` at seed `101`. The float64 audit gives a relative difference of 3.07e-9 (seed 20) and 3.28e-9 (seed 100); the recorded 0.0 was vacuous because that run used float32.",
+      "preregs": [
+        {
+          "id": "v2",
+          "signed": "2026-12-25",
+          "path": "artifacts/etudes/papers/mejias2016/prereg/P3_v2_signed.md"
+        }
+      ],
       "files": {},
       "criteria": [],
       "sensitivity": [],
@@ -5280,7 +5312,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
+        "sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9"
       },
       "stage_artifacts": {
         "P1": [
@@ -5320,8 +5352,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
-      "preregs": [],
+      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) as a check of our method, not as a replication. Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
+      "preregs": [
+        {
+          "id": "v2",
+          "signed": "2026-12-25",
+          "path": "artifacts/etudes/papers/mazzoni2015/prereg/P3_v2_signed.md"
+        }
+      ],
       "files": {},
       "criteria": [],
       "sensitivity": [],
@@ -5500,7 +5538,7 @@
       "stage": "P2",
       "lane": {
         "branch": "dev",
-        "sha": "ec4a0e4b8c3b11ac9655042fdf3b091ae23eb86f"
+        "sha": "cba2edf3638ebfceb6f868eef9a590e62e37faa9"
       },
       "stage_artifacts": {
         "P1": [
@@ -5540,8 +5578,14 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Unsigned `prereg/P3_v2_draft.md` is scored on held-out seeds 20 to 24: Hebbian learning (`rate_hebbian_weight_update`) beats shuffled and untrained weights at toy scale on 5 of 5 seeds. Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and the full-scale run remain open.",
-      "preregs": [],
+      "summary": "P1/P2 + P6 public-API qualification (`emitter=\"rate\"` with zero-intercept `transfer=\"relu\"` closing Core gap G1, KKT error `9.54e-8` across `(BU, TD)`, Stage-0 `135/76/4/297` of `512` matrices; `api-qualified`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) for the toy version only, with about 45 % of the input unexplained as a condition; on held-out seeds 20 to 24, Hebbian learning (`rate_hebbian_weight_update`) beats shuffled and untrained weights at toy scale on 5 of 5 seeds. Fig. 7 stimulus amplitudes (`173` vs `[135, 215]`) and the full-scale run remain open.",
+      "preregs": [
+        {
+          "id": "v2",
+          "signed": "2026-12-25",
+          "path": "artifacts/etudes/papers/lee2025/prereg/P3_v2_signed.md"
+        }
+      ],
       "files": {},
       "criteria": [],
       "sensitivity": [],

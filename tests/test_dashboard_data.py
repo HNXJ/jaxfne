@@ -1272,7 +1272,7 @@ def real_lessons():
 LESSON_PAPERS = ("caminos", "caminos-cellrep", "jansenrit1995", "izhikevich2003", "gsdr2026", "wacongne2012",
                  "lee2025", "pcl-fig3", "pcl-fig2", "mejias2016", "brunel2000", "vogels2011", "potjans2014",
                  "destexhe2009")
-NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01", "qlearning")
+NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01")
 
 
 def test_the_committed_data_holds_a_lesson_for_the_listed_papers_only():
@@ -1535,17 +1535,32 @@ def test_the_ruled_verdicts_are_in_the_sources():
     states = {p["id"]: {i["id"]: i["state"] for i in p["replica"]["items"]} for p in doc["papers"]}
     d = states["destexhe2009"]
     assert [d[k] for k in ("1A", "1B", "1C", "1E", "1F")] == ["partial"] * 5, d
-    assert d["1D"] == d["6B"] == "recovery open", d
+    assert d["1D"] == "recovery pass (considerable)", d
+    assert d["6B"] == "recovery open", d
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
     assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
+    assert (states["izhikevich2003"]["1 RS"], states["izhikevich2003"]["1 IB"],
+            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "recovery open")
     c = states["caminos"]
     assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
                                                                           "partial", "recovery open"), c
     assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
     assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
-    assert {states["gsdr2026"][k] for k in ("6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
+    # 2A and 2B stay open until the method of their recovery run is reviewed independently (HN, 2026-12-28).
+    assert {states["gsdr2026"][k] for k in ("2A", "2B", "2C", "6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
+    assert "qlearning" not in {p["id"] for p in doc["papers"]}
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
+    brunel = real_paper(doc, "brunel2000")
+    assert brunel["replica"]["score"] == 75, brunel["replica"]
+    b = states["brunel2000"]
+    assert (b["8A"], b["8B"], b["8C"], b["8D"]) == ("pass", "pass", "partial", "partial"), b
+    for pid in ("mejias2016", "mazzoni2015", "lee2025"):
+        prs = real_paper(doc, pid)["preregs"]
+        assert len(prs) == 1, (pid, prs)
+        assert prs[0]["id"] == "v2" and prs[0]["signed"] == "2026-12-25", (pid, prs[0])
+        assert prs[0]["path"] == f"artifacts/etudes/papers/{pid}/prereg/P3_v2_signed.md", (pid, prs[0])
+        assert prs[0]["url"], (pid, prs[0])
 
 
 def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_criteria():

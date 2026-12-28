@@ -16,6 +16,8 @@ allow_self, mixed-pose and non-mm length_unit refusals, plus a canonical
 bit-identity pin and a save/load round-trip for the new fields.
 """
 
+import base64
+
 import numpy as np
 import pytest
 
@@ -535,10 +537,53 @@ def test_zero_conductance_edge_refused_on_the_adex_route():
         _construct(tensor, emitter="adex")
 
 
+# Recorded canonical positions (Linux x86_64 FMA CPU, jax < 0.12): base64 of the
+# little-endian float32 (80, 3) array; its bytes hash to the digest pinned below.
+# Non-FMA AVX drift measured: 4/240 elements differ by 1 ULP (5.96e-8). The limit
+# 1e-7 admits 1 ULP and not 2 (1.19e-7) for the z values, which lie in [0.5, 1).
+CANONICAL_POS_SHAPE = (80, 3)
+CANONICAL_POS_B64 = (
+    "cHejPVCtcb22nlA/YNnYPPxlbT4U81g/RJppvpTaDj74R0M/vJ1/PvCpfr3m7Fs/4IZ6vbhId77a"
+    "sFg/eN8TviD8fT5oPVI/wOFNvOCYYL6gGFA/nHkSPpwAND4E8Fs/gG2xPZiDxr15+Fs/bEkTvli9"
+    "gL3yWD0/wH87vPDrTj0v5j0/iBwJPrCMcD0eH0k/0LDAvVB6ST1SElY/gO3XvSB4BD2dxUc/iLnk"
+    "vZRTTb5x0zw/ZBhTvkCfCr4dYT0/ZBE8PkCN0T15yk8/NAJzPsgCnD0l310/wK9HvjARaj41GkI/"
+    "PAI2PljTdL7n6FI/YC3OvEBdCLwJN14/4CTFPOCI37x/R08/KCV4vpjyzr13/E0/EG9RPnw/Tj6t"
+    "qD8/EKwAPkhkxD0FLFg/AIYjO+zEc75bh1w/gFuzPVADJb5a+0Y/mHE/PuBNojwfKEA/gE00POTT"
+    "FD6Q9Tg/QDUYvGjKjT0Mujs//BQzPkDjbL5sRVw/VP4hvpA8yb3sdkI/pDISPoidUr6oCEg/gHvf"
+    "PLhki726Bk8/MIshvnCHCT7tAEw/9KRjPiTcDb4+PFk/nEljPnQMHT5uxUk/HN8yvsgn0720zVk/"
+    "bCoWPmA5v73szkE/oBQTPUCLZjy6vFw/nBJNvgiVbr4rC0g/QHecvfBzDz7WG0s/MHSdvUgMTr46"
+    "Uz8/KIA9PsC7Mz0vjT8/uDzMPfwEVj4wfj0/zF4evvgHZb5NtFc/IE/8PZxSUD6ho0I/ONdQPgCF"
+    "3b3RX1g/wCwovKjhYr6/vV0/KD+QPSA0DL48IWA/gO9OvqAiEr35zkY/oEjdPcA0ED6Euls/bMoV"
+    "PkDrzDwIcUc/8EIevYx1DD4JVlg/7CNgvuBlyjxJYjs/GAbLvWDIvz0xjz0/QEssvaSrVT5sSEU/"
+    "EMX0vbzUFL6Jh0w/4JQdPQD48jlxQVY/sBJovtzFXb4b6VI/AEvLPdACAj1IrUs/CJi8vVhHsD3S"
+    "zmA/IOISvjjub74WZ0o/mHb7vSBPbb0gCUg/lKgnvuDtyjxeJ04/mDFQvhzWQz6tTUA/5AxvvgAF"
+    "7buUwlw/0MjaPWR2RL6z9Dw/wCS6vKDNkj3iElk/CIuEPTDsd77qq0k/+CI1PnhDPD5WDz8/8JYr"
+    "vYAS+Lu6fkI/YFR1PixsL760GFs/0NoTvsCDXr4mQ08/NOBHvni6h73hVzg/AECculSYNL7Jnks/"
+    "qCEWvhyVUD68PFk/OPyLvWAaqL36nTs/RF07PgCr7z1EFlU/mAdpvuSGer4NL1E/"
+)
+CANONICAL_POS_REF = np.frombuffer(
+    base64.b64decode(CANONICAL_POS_B64), dtype="<f4").reshape(CANONICAL_POS_SHAPE)
+CANONICAL_POS_FALLBACK_ATOL = 1e-7
+
+
+def check_canonical_positions_fallback(positions: np.ndarray) -> None:
+    """Non-recording-target check for canonical column positions."""
+    arr = np.asarray(positions)
+    assert arr.shape == CANONICAL_POS_SHAPE
+    assert arr.dtype == np.float32
+    assert bool(np.isfinite(arr).all())
+    np.testing.assert_allclose(
+        arr.astype(np.float64), CANONICAL_POS_REF.astype(np.float64),
+        rtol=0.0, atol=CANONICAL_POS_FALLBACK_ATOL, err_msg="positions",
+    )
+
+
 # Lane 6e: existing callers stay bit-identical; new fields round-trip.
 @pytest.mark.recorded_on("cpu")
 def test_canonical_default_column_build_is_bit_identical():
     import hashlib
+    from _stored_value_policy import is_recording_target
+
     tensor = jtfne.load_canonical_neuronal_tensor("default-column")
     model = _construct(tensor)
     edge = model.params["edge_list"]
@@ -550,9 +595,13 @@ def test_canonical_default_column_build_is_bit_identical():
     assert len(np.asarray(edge.pre)) == 3200
     assert edge_digest.hexdigest() == \
         "0bc6b793691cbe66cd10b5816515d9a53fd3b2d687b5ff5cf76a9b11de8914ab"
-    pos_digest = hashlib.sha256(np.ascontiguousarray(np.asarray(model.params["positions"])).tobytes())
-    assert pos_digest.hexdigest() == \
-        "94cb0202cb49e7b504ccd716ef1bee1b4f6530dac7135c084127338b4df60080"
+    positions = np.ascontiguousarray(np.asarray(model.params["positions"]))
+    if is_recording_target():
+        pos_digest = hashlib.sha256(positions.tobytes())
+        assert pos_digest.hexdigest() == \
+            "94cb0202cb49e7b504ccd716ef1bee1b4f6530dac7135c084127338b4df60080"
+    else:
+        check_canonical_positions_fallback(positions)
 
 
 def test_new_connection_fields_survive_save_load(tmp_path):

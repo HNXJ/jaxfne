@@ -8,7 +8,9 @@ of the sorted spike pairs: ``(step index, cell id)`` for the clocked chains and
 on the step grid. Floats are summaries compared with ``rtol=1e-5``; keys in mV
 also get ``atol=1e-4`` mV, the B3 cross-platform contract. Several floats are
 float32 summaries (the objective chain), so ``rtol=1e-6`` would risk a
-Linux-vs-Windows false red.
+Linux-vs-Windows false red. Off the recording target (see
+``_stored_value_policy``) the chains in ``FALLBACK_LIMITS`` widen only the
+listed float limits; every exact value, the raster hash included, stays exact.
 
 Each chain asserts its precondition (spikes, a moved weight sum or weights, a
 moved source scale) before it compares. Write the register once with
@@ -32,6 +34,7 @@ import pytest
 import jaxfne as jtfne
 from jaxfne import neuronal_tensor as nt
 from jaxfne.hdp_network import DEFAULT_HDP
+from _stored_value_policy import is_recording_target
 
 pytestmark = pytest.mark.canary
 
@@ -39,6 +42,20 @@ REGISTER = Path(__file__).resolve().parent / "canary_register.json"
 WRITE = os.environ.get("JAXFNE_CANARY_WRITE") == "1"
 RTOL = 1e-5
 ATOL_MV = 1e-4
+
+# Float limits off the recording target: chain -> key -> (rtol, atol), each
+# FALLBACK_MARGIN times the drift measured against the register without fused
+# multiply-add (XLA_FLAGS=--xla_cpu_max_isa=AVX). A key not listed keeps the
+# recording-target limit; so does hdp_plastic_w final_weight_sum, which showed
+# no drift attributable to that target.
+FALLBACK_MARGIN = 3.0
+FALLBACK_LIMITS = {
+    "hdp_plastic_w": {"mean_V_m_mV": (0.0, FALLBACK_MARGIN * 7.62e-3)},
+    "field_lfp_csd": {
+        "lfp_rms": (FALLBACK_MARGIN * 6.18e-5, 0.0),
+        "csd_rms": (FALLBACK_MARGIN * 1.04e-4, 0.0),
+    },
+}
 
 
 # --- register and comparison -------------------------------------------------
@@ -59,18 +76,8 @@ def _float_atol(key: str) -> float:
     return ATOL_MV if "_mV" in key else 0.0
 
 
-def _check(chain: str, exact: dict, floats: dict) -> None:
-    """Compare one chain to its register entry, or write it in write mode."""
-    reg = _read_register()
-    if WRITE:
-        reg.setdefault("chains", {})[chain] = {"exact": exact, "floats": floats}
-        _write_register(reg)
-        return
-    entry = reg.get("chains", {}).get(chain)
-    if entry is None:
-        pytest.fail(
-            f"canary chain {chain!r}: no register entry in {REGISTER.name}; "
-            "run once with JAXFNE_CANARY_WRITE=1")
+def _compare(chain: str, exact: dict, floats: dict, entry: dict, limits: dict) -> None:
+    """Exact values must match; floats use ``limits[key]`` or the recording limit."""
     for key in sorted(set(exact) | set(entry["exact"])):
         got = exact.get(key, "<absent>")
         want = entry["exact"].get(key, "<absent>")
@@ -83,12 +90,40 @@ def _check(chain: str, exact: dict, floats: dict) -> None:
             raise AssertionError(
                 f"canary chain {chain!r}: first differing key {key!r}: "
                 "present on one side only")
+        rtol, atol = limits.get(key, (RTOL, _float_atol(key)))
         try:
             np.testing.assert_allclose(
-                floats[key], entry["floats"][key], rtol=RTOL, atol=_float_atol(key))
+                floats[key], entry["floats"][key], rtol=rtol, atol=atol)
         except AssertionError as err:
             raise AssertionError(
                 f"canary chain {chain!r}: first differing key {key!r}: {err}") from None
+
+
+def check_chain_fallback(chain: str, exact: dict, floats: dict, entry: dict) -> None:
+    """Non-recording-target comparison: exact values + measured float limits.
+
+    The raster hash is an exact value, so a chain whose spike times move on this
+    target fails.
+    """
+    _compare(chain, exact, floats, entry, FALLBACK_LIMITS[chain])
+
+
+def _check(chain: str, exact: dict, floats: dict) -> None:
+    """Compare one chain to its register entry, or write it in write mode."""
+    reg = _read_register()
+    if WRITE:
+        reg.setdefault("chains", {})[chain] = {"exact": exact, "floats": floats}
+        _write_register(reg)
+        return
+    entry = reg.get("chains", {}).get(chain)
+    if entry is None:
+        pytest.fail(
+            f"canary chain {chain!r}: no register entry in {REGISTER.name}; "
+            "run once with JAXFNE_CANARY_WRITE=1")
+    if chain in FALLBACK_LIMITS and not is_recording_target():
+        check_chain_fallback(chain, exact, floats, entry)
+        return
+    _compare(chain, exact, floats, entry, {})
 
 
 def _summary(spikes, labels, populations=None) -> dict:
@@ -224,6 +259,10 @@ def test_chain3_hdp_run_with_plastic_w():
         "mean_V_m_mV": _finite("V_m", sig.V_m),
         "final_weight_sum": _finite("w_final", w_final.sum()),
     }
+    # Non-FMA AVX drift measured: mean_V_m_mV abs=7.62e-3 mV (rel=1.15e-4),
+    # final_weight_sum the same as on the recording target. Cell 4 shifts 1-6 steps
+    # late in the run with identical counts, so raster_sha256 differs and this
+    # chain fails on that target.
     _check("hdp_plastic_w", exact, floats)
 
 
@@ -384,6 +423,9 @@ def test_chain5_field_probe_lfp_and_csd():
     }
     assert np.isfinite(floats["lfp_rms"]) and floats["lfp_rms"] > 0.0, "fixture must carry LFP"
     assert np.isfinite(floats["csd_rms"]), "CSD must be finite"
+    # Non-FMA AVX drift measured: lfp_rms rel=6.18e-5, csd_rms rel=1.04e-4.
+    # Cell 4 shifts 1 step at index 22 with identical per-population counts, so
+    # raster_sha256 differs and this chain fails on that target.
     _check("field_lfp_csd", exact, floats)
 
 

@@ -1,0 +1,357 @@
+{
+  "prereg": "artifacts/etudes/papers/izhikevich2003/fig1/PREREG_fig1.md",
+  "code_sha": "779cc3de0463f15a83dbd0d68d8297f09dc7ecbd",
+  "backend": "cpu",
+  "kernel": "jaxfne.emitters.simulate_eig_izhikevich",
+  "dtype": "float32",
+  "dt_ms": 0.1,
+  "n_steps": 3200,
+  "event_row": 100,
+  "primary_I": 10.0,
+  "criteria": {
+    "F1-RS": {
+      "verdict": "pass",
+      "numbers": {
+        "n_spikes": 8,
+        "rate_hz": 26.666666666666668,
+        "isi_ratio": 2.533707865168539,
+        "isi_cv": 0.23193182219131955
+      },
+      "cell_type": "RS",
+      "I": 10.0,
+      "params": [
+        0.02,
+        0.2,
+        -65.0,
+        8.0
+      ]
+    },
+    "F1-IB": {
+      "verdict": "pass",
+      "numbers": {
+        "n_spikes": 11,
+        "rate_hz": 36.66666666666667,
+        "isi_ratio": 13.166666666666666,
+        "isi_cv": 0.44798431395113253,
+        "initial_burst": true,
+        "tail_n_spikes": 8
+      },
+      "cell_type": "IB",
+      "I": 10.0,
+      "params": [
+        0.02,
+        0.2,
+        -55.0,
+        4.0
+      ]
+    },
+    "F1-FS": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 40,
+        "rate_hz": 133.33333333333334,
+        "isi_ratio": 1.8571428571428572,
+        "isi_cv": 0.08370935763732941
+      },
+      "cell_type": "FS",
+      "I": 10.0,
+      "params": [
+        0.1,
+        0.2,
+        -65.0,
+        2.0
+      ]
+    }
+  },
+  "controls": {
+    "K1-RS": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 0,
+        "rate_hz": 0.0,
+        "isi_ratio": null,
+        "isi_cv": null
+      },
+      "target": "F1-RS",
+      "perturbation": "I=0.0",
+      "failed_as_required": true
+    },
+    "K1-IB": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 0,
+        "rate_hz": 0.0,
+        "isi_ratio": null,
+        "isi_cv": null,
+        "initial_burst": false,
+        "tail_n_spikes": 0
+      },
+      "target": "F1-IB",
+      "perturbation": "I=0.0",
+      "failed_as_required": true
+    },
+    "K1-FS": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 0,
+        "rate_hz": 0.0,
+        "isi_ratio": null,
+        "isi_cv": null
+      },
+      "target": "F1-FS",
+      "perturbation": "I=0.0",
+      "failed_as_required": true
+    },
+    "K2-RS": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 96,
+        "rate_hz": 320.0,
+        "isi_ratio": 1.0,
+        "isi_cv": 0.0
+      },
+      "target": "F1-RS",
+      "perturbation": "a=0.0, d=0.0 at I=10.0",
+      "failed_as_required": true
+    },
+    "K2-IB": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 8,
+        "rate_hz": 26.666666666666668,
+        "isi_ratio": 2.533707865168539,
+        "isi_cv": 0.23193182219131955,
+        "initial_burst": false,
+        "tail_n_spikes": 0
+      },
+      "target": "F1-IB",
+      "perturbation": "RS reset c=-65.0, d=8.0 at I=10.0",
+      "failed_as_required": true
+    },
+    "K2-FS": {
+      "verdict": "fail",
+      "numbers": {
+        "n_spikes": 0,
+        "rate_hz": 0.0,
+        "isi_ratio": null,
+        "isi_cv": null
+      },
+      "target": "F1-FS",
+      "perturbation": "low step I=1.0",
+      "failed_as_required": true
+    }
+  },
+  "panel_statuses": {
+    "1 RS": "partial",
+    "1 IB": "partial",
+    "1 FS": "fail"
+  },
+  "sensitivity_I": {
+    "RS": [
+      {
+        "I": 5.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 4,
+          "rate_hz": 13.333333333333334,
+          "isi_ratio": 1.1226190476190476,
+          "isi_cv": 0.05319708770751044
+        }
+      },
+      {
+        "I": 7.5,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 6,
+          "rate_hz": 20.0,
+          "isi_ratio": 1.4479418886198547,
+          "isi_cv": 0.1319073083778966
+        }
+      },
+      {
+        "I": 10.0,
+        "verdict": "pass",
+        "numbers": {
+          "n_spikes": 8,
+          "rate_hz": 26.666666666666668,
+          "isi_ratio": 2.533707865168539,
+          "isi_cv": 0.23193182219131955
+        }
+      },
+      {
+        "I": 14.0,
+        "verdict": "pass",
+        "numbers": {
+          "n_spikes": 11,
+          "rate_hz": 36.66666666666667,
+          "isi_ratio": 6.9361702127659575,
+          "isi_cv": 0.28534775863511613
+        }
+      },
+      {
+        "I": 20.0,
+        "verdict": "pass",
+        "numbers": {
+          "n_spikes": 15,
+          "rate_hz": 50.0,
+          "isi_ratio": 8.555555555555555,
+          "isi_cv": 0.32004549925815007
+        }
+      }
+    ],
+    "IB": [
+      {
+        "I": 5.0,
+        "verdict": "pass",
+        "numbers": {
+          "n_spikes": 5,
+          "rate_hz": 16.666666666666668,
+          "isi_ratio": 14.549019607843137,
+          "isi_cv": 0.5332004131426592,
+          "initial_burst": true,
+          "tail_n_spikes": 3
+        }
+      },
+      {
+        "I": 7.5,
+        "verdict": "pass",
+        "numbers": {
+          "n_spikes": 8,
+          "rate_hz": 26.666666666666668,
+          "isi_ratio": 14.466666666666667,
+          "isi_cv": 0.3756887794694364,
+          "initial_burst": true,
+          "tail_n_spikes": 6
+        }
+      },
+      {
+        "I": 10.0,
+        "verdict": "pass",
+        "numbers": {
+          "n_spikes": 11,
+          "rate_hz": 36.66666666666667,
+          "isi_ratio": 13.166666666666666,
+          "isi_cv": 0.44798431395113253,
+          "initial_burst": true,
+          "tail_n_spikes": 8
+        }
+      },
+      {
+        "I": 14.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 20,
+          "rate_hz": 66.66666666666667,
+          "isi_ratio": 2.9473684210526314,
+          "isi_cv": 0.8121434181160282,
+          "initial_burst": true,
+          "tail_n_spikes": 16
+        }
+      },
+      {
+        "I": 20.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 28,
+          "rate_hz": 93.33333333333334,
+          "isi_ratio": 2.6666666666666665,
+          "isi_cv": 0.8111652050957617,
+          "initial_burst": true,
+          "tail_n_spikes": 22
+        }
+      }
+    ],
+    "FS": [
+      {
+        "I": 5.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 14,
+          "rate_hz": 46.66666666666667,
+          "isi_ratio": 1.1306532663316582,
+          "isi_cv": 0.031151604701980303
+        }
+      },
+      {
+        "I": 7.5,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 26,
+          "rate_hz": 86.66666666666667,
+          "isi_ratio": 1.7246376811594204,
+          "isi_cv": 0.08309952054757772
+        }
+      },
+      {
+        "I": 10.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 40,
+          "rate_hz": 133.33333333333334,
+          "isi_ratio": 1.8571428571428572,
+          "isi_cv": 0.08370935763732941
+        }
+      },
+      {
+        "I": 14.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 62,
+          "rate_hz": 206.66666666666669,
+          "isi_ratio": 1.6896551724137931,
+          "isi_cv": 0.06689104879316174
+        }
+      },
+      {
+        "I": 20.0,
+        "verdict": "fail",
+        "numbers": {
+          "n_spikes": 92,
+          "rate_hz": 306.6666666666667,
+          "isi_ratio": 1.5714285714285714,
+          "isi_cv": 0.0553984805062273
+        }
+      }
+    ]
+  },
+  "fs_steady_state_diagnostic": {
+    "first_four_isis_ms": [
+      4.2,
+      5.8,
+      7.2,
+      7.6
+    ],
+    "n_tail_isis": 36,
+    "tail_isi_ratio": 1.0263157894736843,
+    "passes_1p2_after_3_isis": true
+  },
+  "float64_check": {
+    "F1-RS": {
+      "output_dtype": "float64",
+      "verdict": "pass",
+      "same_verdict_as_f32": true,
+      "n_spikes_f64": 8,
+      "n_spikes_f32": 8,
+      "isi_ratio_f64": 2.533707865168539,
+      "isi_ratio_f32": 2.533707865168539
+    },
+    "F1-IB": {
+      "output_dtype": "float64",
+      "verdict": "pass",
+      "same_verdict_as_f32": true,
+      "n_spikes_f64": 11,
+      "n_spikes_f32": 11,
+      "isi_ratio_f64": 13.166666666666666,
+      "isi_ratio_f32": 13.166666666666666
+    },
+    "F1-FS": {
+      "output_dtype": "float64",
+      "verdict": "fail",
+      "same_verdict_as_f32": true,
+      "n_spikes_f64": 40,
+      "n_spikes_f32": 40,
+      "isi_ratio_f64": 1.8095238095238095,
+      "isi_ratio_f32": 1.8571428571428572
+    }
+  }
+}

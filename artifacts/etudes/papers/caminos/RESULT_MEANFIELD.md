@@ -93,8 +93,8 @@ valid there; frequency and amplitude come from the main run and do not use the f
 
 **In short.** With the printed T_v weighting the port fails Fig. 4B bottom, Fig. 5A right and Fig. 5B, and Fig. 5A
 left is partial (its end point and the text's trends hold, its plotted curves do not). With the T_v weighting of the
-authors' code it passes Fig. 4B and Fig. 5A right, and reproduces the mean-field curves of Fig. 5B (the raster is
-not run). Fig. 5A left is partial there too: the end point, limit cycle and frequency match, the plotted fixed point
+authors' code it passes Fig. 4B and Fig. 5A right, and reproduces the mean-field curves of Fig. 5B (the raster,
+run later in `mf45/raster_5b/`, misses the frequency). Fig. 5A left is partial there too: the end point, limit cycle and frequency match, the plotted fixed point
 misses by up to 0.054 Hz against a tolerance of 0.05 Hz. "Printed" means the printed T_v line only: both
 forms take the Table 3 coefficient order from the code (Fig 1D section). The code form stays dimensionally
 inconsistent, and which form the paper should have used is not decided here.
@@ -147,7 +147,7 @@ back to baseline) under a pulse of our choosing, which is not the printed panel.
 
 The drive-0 control does not oscillate in either form. The printed-form sweep points are identical to version 1's.
 Under the printed T_v none of version 1's variants oscillates either (tau_d 2 ms, dt 0.05 ms, a kept, start at 1 Hz,
-drive 0.75 and 1.5 Hz, SOM E_L -70 and -80 mV). The spiking raster of 5B top is not run. The height of the sweep
+drive 0.75 and 1.5 Hz, SOM E_L -70 and -80 mV). The spiking raster of 5B top was run later (`mf45/raster_5b/`). The height of the sweep
 panels' amplitude axis (about 0.35 at 0 nS, by eye) is not our half peak-to-peak (0.55); its definition is not stated
 and it is not compared.
 
@@ -178,7 +178,7 @@ minimum (bottom). Readings by pixel position, reading errors (r_E 0.02 Hz, frequ
   than that error, so the readings do not settle partial against pass. The tolerance was fixed before scoring and is kept. The cause is unknown.
 - The top panels' amplitude axis has no stated definition and is not compared.
 
-### Proposed to HN (`dashboard/sources.json` unchanged)
+### Proposed panel verdicts, and HN's ruling (2026-12-25, `artifacts/etudes/meta/VERDICT_SCALE.md`)
 
 | Panel | Proposed | Note |
 |---|---|---|
@@ -187,6 +187,8 @@ minimum (bottom). Readings by pixel position, reading errors (r_E 0.02 Hz, frequ
 | 4B middle | partial | printed T_v; pass with the code form |
 | 4B bottom | fail, printed T_v | pass with the code form (post hoc) |
 | 5B bottom left, right | fail, printed T_v | pass with the code form (post hoc) |
-| 5B top | fail, printed T_v | code form: mean field passes, raster not run, at most partial |
+| 5B top | fail, printed T_v | code form: mean field passes; raster not run when this was proposed, run later and fails T2; at most partial |
 
-For HN: whether a code-form pass counts for a panel's status, or is recorded only as a declared variant.
+Ruling (HN, 2026-12-25): the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Conditions to name: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run. Panel 1D gets a similar note.
+
+After the ruling (2026-12-27; not part of it, criteria unsigned): the spiking raster of 5B top was run (`mf45/raster_5b/RESULT_5b_raster.md`). It oscillates at 24.67 Hz in synchronous bursts on 3 of 3 seeds, outside the band around the figure's 33.5 Hz (T1 and T3 pass 3/3, T2 fails 0/3).

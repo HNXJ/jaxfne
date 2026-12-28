@@ -43,6 +43,7 @@ from .emitters import (
     resolve_receptor_index,
 )
 from .emitters import _excitatory_edges, _resolved_edge_weight
+from ._noise_blocks import as_noise_input
 from .hdp_rule import (
     HDPRuleContext,
     check_hdp_rule_params,
@@ -202,7 +203,7 @@ def simulate_edge_recurrent_izhikevich_hdp_registered(
         # membrane keys as the continuation path, so chunked == continuous.
         from ._pipeline import _advance_prng_key  # lazy: _pipeline owns the chain
 
-        bulk_noise = jnp.asarray(noise_schedule, dtype=jdtype)
+        bulk_noise = as_noise_input(noise_schedule, jdtype)
         if bulk_noise.shape != (int(n_steps), int(n_neurons)):
             raise ValueError(
                 "noise_schedule must have shape "

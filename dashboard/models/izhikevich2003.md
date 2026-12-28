@@ -38,7 +38,8 @@ count as partial.
 - `VIP_IS` does not appear in the paper, and its `source` field says so
   (`artifacts/etudes/papers/izhikevich2003/SOURCE_P1.md`).
 - The mapping of patterns to PV, SST and VIP interneurons is the library's labelling.
-- The paper's panels of recorded neurons (Fig. 1) and its efficiency claim at 1 ms resolution are not run.
+- Of Fig. 1 only the model traces are scored (`fig1/RESULT_fig1.md`); the recorded neurons are not published and not
+  compared. The efficiency claim at 1 ms resolution is not run.
 
 ## Reproduce
 

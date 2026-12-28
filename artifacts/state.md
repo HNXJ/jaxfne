@@ -10,7 +10,7 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 ## Works (with evidence)
 
 - **Verdict states, paper corrections and a gated rule (`2026-12-25`, `be736918` with this entry on top, on `dev@2f81e6a3`):**
-  - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` is now a method check without a score; `qlearning` has not moved yet.
+  - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 2A-2C and 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` is now a method check without a score; `qlearning` moved to `HNXJ/jaxfne-research@dev@c4531db7` (`docs/subprojects/qlearning/`).
   - **Paper `source_to_field`:** three derivative-check statements corrected, Figs. 10 and S19 rebuilt on 0.5.19, a check of the printed numbers added; what changes on 0.5.19: `etudes/meta/PAPER_FIGURES_0519.md`.
   - **Kernel:** `FractalGenome.instar_rate` and `instar_gate`, off by default.
   - **Repaired on `dev`:** five E402 errors that stopped the report audits, and a dotted name in the plasticity skill that does not resolve.

@@ -106,16 +106,26 @@ def test_csd_is_negligible_next_to_projection():
     T, N, C = 2000, 800, 16
     src, _ = _synthetic_sources(T, N)
     pos = _positions(N)
-    t_full, out = _bench(lambda: project_laminar_sources(src, pos, n_contacts=C))
+    # Interleaved, fastest run of each after one warm call, as in the contact test above
+    # (a mean that included the first call failed under load: 17.7 ms against 4.1 ms).
+    out = project_laminar_sources(src, pos, n_contacts=C)
     phi = np.asarray(out.phi_e_proxy)
     dz = 1.0 / (C - 1)
-    t0 = time.perf_counter()
-    for _ in range(5):
-        c = csd_tensor(jnp.asarray(phi), dz)
-        jax.block_until_ready(c)
-    t_csd = (time.perf_counter() - t0) / 5
+    paths = {
+        "projection": lambda: project_laminar_sources(src, pos, n_contacts=C).lfp_proxy,
+        "csd": lambda: csd_tensor(jnp.asarray(phi), dz),
+    }
+    runs = {name: [] for name in paths}
+    for fn in paths.values():
+        jax.block_until_ready(fn())
+    for _ in range(7):
+        for name, fn in paths.items():
+            t0 = time.perf_counter()
+            jax.block_until_ready(fn())
+            runs[name].append(time.perf_counter() - t0)
+    t_full, t_csd = min(runs["projection"]), min(runs["csd"])
     print(f"\nprojection {t_full * 1e3:.2f}ms vs CSD {t_csd * 1e3:.2f}ms")
-    assert t_csd < 4.0 * t_full
+    assert t_csd < t_full  # about 0.25 when run alone
     assert np.isfinite(np.asarray(out.csd_proxy)).all()
 
 

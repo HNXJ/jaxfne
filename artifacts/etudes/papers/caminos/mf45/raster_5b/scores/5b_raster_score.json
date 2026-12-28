@@ -1,0 +1,520 @@
+{
+  "code_sha": "4ed31af12cb36536a861542c8dff15b5ba7dc1c4",
+  "backend": "cpu",
+  "dtype": "float32",
+  "owner_signed": false,
+  "prereg": "artifacts/etudes/papers/caminos/mf45/raster_5b/PREREG_5b_raster.md",
+  "params": {
+    "NE": 8000,
+    "NPV": 750,
+    "NSOM": 750,
+    "p": 0.07,
+    "dt_ms": 0.1,
+    "duration_s": 2.0,
+    "burn_in_s": 0.5,
+    "bin_ms": 1.0,
+    "nu_ext_hz": 1.0,
+    "ext_sources": 560,
+    "ext_weight_nS": 2.5,
+    "delay_steps": 20,
+    "a_nS": 0.0,
+    "b_pA": 0.0,
+    "E_L_SOM_mV": -75.0,
+    "Q_ext_PV_nS": 0.0,
+    "edge_delivery": "event",
+    "decay": "euler"
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "criteria": {
+    "std_floor_hz": 0.1,
+    "sustain_ratio": 0.8,
+    "spectral_dominance_min": 5.0,
+    "freq_min_hz": 29.75,
+    "freq_max_hz": 40.25
+  },
+  "fig5b_reference": {
+    "freq_hz": 33.5,
+    "E_min_hz": 0.4,
+    "E_max_hz": 1.6,
+    "PV_min_hz": 0.3,
+    "PV_max_hz": 1.35,
+    "SOM_min_hz": 2.7,
+    "SOM_max_hz": 9.4
+  },
+  "summary": {
+    "T1_pass_count": 3,
+    "T2_pass_count": 0,
+    "T3_pass_count": 3,
+    "T1_all": true,
+    "T2_all": false,
+    "T3_all": true,
+    "drive0_fails_T1": true,
+    "total_runtime_s": 149.78457070700824
+  },
+  "runs": [
+    {
+      "T1": true,
+      "T2": false,
+      "T3": true,
+      "freq_hz": 24.666666666666664,
+      "period_ms": 40.54054054054055,
+      "lag_ms": 1.0,
+      "e_peak_power_ratio": 234.77481841384497,
+      "populations": {
+        "E": {
+          "mean_hz": 13.736333333333333,
+          "min_hz": 0.0,
+          "max_hz": 652.625,
+          "std_h1_hz": 69.14369071883726,
+          "std_h2_hz": 73.86932622994924,
+          "std_ratio": 1.0683451441770455,
+          "ptp_h1_hz": 640.0,
+          "ptp_h2_hz": 652.625,
+          "ptp_ratio": 1.0197265625,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 234.77481841384497,
+          "sustained_std": true
+        },
+        "PV": {
+          "mean_hz": 24.914666666666665,
+          "min_hz": 0.0,
+          "max_hz": 912.0,
+          "std_h1_hz": 115.67071731620082,
+          "std_h2_hz": 124.78183962835712,
+          "std_ratio": 1.0787677514547598,
+          "ptp_h1_hz": 912.0,
+          "ptp_h2_hz": 897.3333333333334,
+          "ptp_ratio": 0.9839181286549707,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 249.31144553473518,
+          "sustained_std": true
+        },
+        "SOM": {
+          "mean_hz": 25.333333333333332,
+          "min_hz": 0.0,
+          "max_hz": 993.3333333333334,
+          "std_h1_hz": 134.42294336795229,
+          "std_h2_hz": 143.2329529640956,
+          "std_ratio": 1.0655394784209413,
+          "ptp_h1_hz": 993.3333333333334,
+          "ptp_h2_hz": 981.3333333333334,
+          "ptp_ratio": 0.9879194630872483,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 145.4315279922956,
+          "sustained_std": true
+        }
+      },
+      "label": "seed_1",
+      "seed": 1,
+      "nu_ext_hz": 1.0,
+      "delay_steps": 20,
+      "delay_ms": 2.0,
+      "n_edges": 6236952,
+      "runtime_s": 33.36169492499903,
+      "event_delivery": {
+        "tiers": [
+          8,
+          64,
+          512
+        ],
+        "max_out_degree": 777,
+        "n_sources": 9500,
+        "order_exact": true
+      },
+      "rates_5ms": {
+        "E": {
+          "mean_hz": 13.736333333333334,
+          "min_hz": 0.0,
+          "max_hz": 199.325
+        },
+        "PV": {
+          "mean_hz": 24.91466666666667,
+          "min_hz": 0.0,
+          "max_hz": 200.0
+        },
+        "SOM": {
+          "mean_hz": 25.333333333333332,
+          "min_hz": 0.0,
+          "max_hz": 200.0
+        }
+      },
+      "total_spikes_win": {
+        "E": 164836,
+        "PV": 28029,
+        "SOM": 28500
+      }
+    },
+    {
+      "T1": true,
+      "T2": false,
+      "T3": true,
+      "freq_hz": 24.666666666666664,
+      "period_ms": 40.54054054054055,
+      "lag_ms": 1.0,
+      "e_peak_power_ratio": 369.13043840484653,
+      "populations": {
+        "E": {
+          "mean_hz": 13.742333333333333,
+          "min_hz": 0.0,
+          "max_hz": 647.0,
+          "std_h1_hz": 74.52386735972577,
+          "std_h2_hz": 68.62880076521971,
+          "std_ratio": 0.9208969313676295,
+          "ptp_h1_hz": 647.0,
+          "ptp_h2_hz": 646.875,
+          "ptp_ratio": 0.999806800618238,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 369.13043840484653,
+          "sustained_std": true
+        },
+        "PV": {
+          "mean_hz": 24.936,
+          "min_hz": 0.0,
+          "max_hz": 909.3333333333334,
+          "std_h1_hz": 121.2423294048171,
+          "std_h2_hz": 117.07373215496018,
+          "std_ratio": 0.965617641377226,
+          "ptp_h1_hz": 897.3333333333334,
+          "ptp_h2_hz": 909.3333333333334,
+          "ptp_ratio": 1.013372956909361,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 423.6509080319804,
+          "sustained_std": true
+        },
+        "SOM": {
+          "mean_hz": 25.333333333333332,
+          "min_hz": 0.0,
+          "max_hz": 993.3333333333334,
+          "std_h1_hz": 134.61498854414668,
+          "std_h2_hz": 139.269996875241,
+          "std_ratio": 1.0345801636313903,
+          "ptp_h1_hz": 993.3333333333334,
+          "ptp_h2_hz": 990.6666666666666,
+          "ptp_ratio": 0.9973154362416107,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 273.07614379080763,
+          "sustained_std": true
+        }
+      },
+      "label": "seed_2",
+      "seed": 2,
+      "nu_ext_hz": 1.0,
+      "delay_steps": 20,
+      "delay_ms": 2.0,
+      "n_edges": 6231650,
+      "runtime_s": 34.74398354603909,
+      "event_delivery": {
+        "tiers": [
+          8,
+          64,
+          512
+        ],
+        "max_out_degree": 765,
+        "n_sources": 9500,
+        "order_exact": true
+      },
+      "rates_5ms": {
+        "E": {
+          "mean_hz": 13.742333333333333,
+          "min_hz": 0.0,
+          "max_hz": 199.2
+        },
+        "PV": {
+          "mean_hz": 24.936000000000003,
+          "min_hz": 0.0,
+          "max_hz": 200.0
+        },
+        "SOM": {
+          "mean_hz": 25.333333333333332,
+          "min_hz": 0.0,
+          "max_hz": 200.0
+        }
+      },
+      "total_spikes_win": {
+        "E": 164908,
+        "PV": 28053,
+        "SOM": 28500
+      }
+    },
+    {
+      "T1": true,
+      "T2": false,
+      "T3": true,
+      "freq_hz": 24.666666666666664,
+      "period_ms": 40.54054054054055,
+      "lag_ms": 1.0,
+      "e_peak_power_ratio": 440.12040928295903,
+      "populations": {
+        "E": {
+          "mean_hz": 13.746416666666667,
+          "min_hz": 0.0,
+          "max_hz": 643.625,
+          "std_h1_hz": 68.50912671235045,
+          "std_h2_hz": 72.40874094890448,
+          "std_ratio": 1.0569210910091928,
+          "ptp_h1_hz": 619.0,
+          "ptp_h2_hz": 643.625,
+          "ptp_ratio": 1.0397819063004847,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 440.12040928295903,
+          "sustained_std": true
+        },
+        "PV": {
+          "mean_hz": 24.87644444444444,
+          "min_hz": 0.0,
+          "max_hz": 882.6666666666666,
+          "std_h1_hz": 114.47604090780709,
+          "std_h2_hz": 122.5225077037876,
+          "std_ratio": 1.0702895272423048,
+          "ptp_h1_hz": 882.6666666666666,
+          "ptp_h2_hz": 880.0,
+          "ptp_ratio": 0.9969788519637462,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 363.8775046534178,
+          "sustained_std": true
+        },
+        "SOM": {
+          "mean_hz": 25.333333333333332,
+          "min_hz": 0.0,
+          "max_hz": 996.0,
+          "std_h1_hz": 136.2032816268607,
+          "std_h2_hz": 143.2520989439661,
+          "std_ratio": 1.0517521841831694,
+          "ptp_h1_hz": 996.0,
+          "ptp_h2_hz": 993.3333333333334,
+          "ptp_ratio": 0.997322623828648,
+          "freq_hz": 24.666666666666664,
+          "peak_power_ratio": 207.76309148980857,
+          "sustained_std": true
+        }
+      },
+      "label": "seed_3",
+      "seed": 3,
+      "nu_ext_hz": 1.0,
+      "delay_steps": 20,
+      "delay_ms": 2.0,
+      "n_edges": 6232959,
+      "runtime_s": 34.39921550510917,
+      "event_delivery": {
+        "tiers": [
+          8,
+          64,
+          512
+        ],
+        "max_out_degree": 769,
+        "n_sources": 9500,
+        "order_exact": true
+      },
+      "rates_5ms": {
+        "E": {
+          "mean_hz": 13.746416666666667,
+          "min_hz": 0.0,
+          "max_hz": 199.425
+        },
+        "PV": {
+          "mean_hz": 24.876444444444445,
+          "min_hz": 0.0,
+          "max_hz": 200.0
+        },
+        "SOM": {
+          "mean_hz": 25.333333333333332,
+          "min_hz": 0.0,
+          "max_hz": 200.0
+        }
+      },
+      "total_spikes_win": {
+        "E": 164957,
+        "PV": 27986,
+        "SOM": 28500
+      }
+    }
+  ],
+  "drive0_control": {
+    "T1": false,
+    "T2": false,
+    "T3": false,
+    "freq_hz": 0.0,
+    "period_ms": null,
+    "lag_ms": null,
+    "e_peak_power_ratio": 0.0,
+    "populations": {
+      "E": {
+        "mean_hz": 0.0,
+        "min_hz": 0.0,
+        "max_hz": 0.0,
+        "std_h1_hz": 0.0,
+        "std_h2_hz": 0.0,
+        "std_ratio": 0.0,
+        "ptp_h1_hz": 0.0,
+        "ptp_h2_hz": 0.0,
+        "ptp_ratio": 0.0,
+        "freq_hz": 0.0,
+        "peak_power_ratio": 0.0,
+        "sustained_std": false
+      },
+      "PV": {
+        "mean_hz": 0.0,
+        "min_hz": 0.0,
+        "max_hz": 0.0,
+        "std_h1_hz": 0.0,
+        "std_h2_hz": 0.0,
+        "std_ratio": 0.0,
+        "ptp_h1_hz": 0.0,
+        "ptp_h2_hz": 0.0,
+        "ptp_ratio": 0.0,
+        "freq_hz": 0.0,
+        "peak_power_ratio": 0.0,
+        "sustained_std": false
+      },
+      "SOM": {
+        "mean_hz": 0.0,
+        "min_hz": 0.0,
+        "max_hz": 0.0,
+        "std_h1_hz": 0.0,
+        "std_h2_hz": 0.0,
+        "std_ratio": 0.0,
+        "ptp_h1_hz": 0.0,
+        "ptp_h2_hz": 0.0,
+        "ptp_ratio": 0.0,
+        "freq_hz": 0.0,
+        "peak_power_ratio": 0.0,
+        "sustained_std": false
+      }
+    },
+    "label": "drive0_control",
+    "seed": 1,
+    "nu_ext_hz": 0.0,
+    "delay_steps": 20,
+    "delay_ms": 2.0,
+    "n_edges": 6236952,
+    "runtime_s": 14.48750904505141,
+    "event_delivery": {
+      "tiers": [
+        8,
+        64,
+        512
+      ],
+      "max_out_degree": 777,
+      "n_sources": 9500,
+      "order_exact": true
+    },
+    "rates_5ms": {
+      "E": {
+        "mean_hz": 0.0,
+        "min_hz": 0.0,
+        "max_hz": 0.0
+      },
+      "PV": {
+        "mean_hz": 0.0,
+        "min_hz": 0.0,
+        "max_hz": 0.0
+      },
+      "SOM": {
+        "mean_hz": 0.0,
+        "min_hz": 0.0,
+        "max_hz": 0.0
+      }
+    },
+    "total_spikes_win": {
+      "E": 0,
+      "PV": 0,
+      "SOM": 0
+    }
+  },
+  "delay0_sensitivity": {
+    "T1": true,
+    "T2": false,
+    "T3": true,
+    "freq_hz": 14.0,
+    "period_ms": 71.42857142857143,
+    "lag_ms": 6.0,
+    "e_peak_power_ratio": 103.05651136572887,
+    "populations": {
+      "E": {
+        "mean_hz": 14.05125,
+        "min_hz": 0.0,
+        "max_hz": 979.375,
+        "std_h1_hz": 111.42812901098576,
+        "std_h2_hz": 100.80859950655115,
+        "std_ratio": 0.9046961516926518,
+        "ptp_h1_hz": 979.125,
+        "ptp_h2_hz": 979.375,
+        "ptp_ratio": 1.000255330014043,
+        "freq_hz": 14.0,
+        "peak_power_ratio": 103.05651136572887,
+        "sustained_std": true
+      },
+      "PV": {
+        "mean_hz": 14.0,
+        "min_hz": 0.0,
+        "max_hz": 1000.0,
+        "std_h1_hz": 118.07940579997036,
+        "std_h2_hz": 111.20358107742952,
+        "std_ratio": 0.9417694840522092,
+        "ptp_h1_hz": 1000.0,
+        "ptp_h2_hz": 1000.0,
+        "ptp_ratio": 1.0,
+        "freq_hz": 14.0,
+        "peak_power_ratio": 92.27619360278631,
+        "sustained_std": true
+      },
+      "SOM": {
+        "mean_hz": 28.0,
+        "min_hz": 0.0,
+        "max_hz": 1000.0,
+        "std_h1_hz": 164.50816303060375,
+        "std_h2_hz": 152.2354355984567,
+        "std_ratio": 0.9253974562352633,
+        "ptp_h1_hz": 1000.0,
+        "ptp_h2_hz": 1000.0,
+        "ptp_ratio": 1.0,
+        "freq_hz": 14.0,
+        "peak_power_ratio": 267.37069064607755,
+        "sustained_std": true
+      }
+    },
+    "label": "delay0_1step_sensitivity",
+    "seed": 1,
+    "nu_ext_hz": 1.0,
+    "delay_steps": 1,
+    "delay_ms": 0.1,
+    "n_edges": 6236952,
+    "runtime_s": 31.30374192004092,
+    "event_delivery": {
+      "tiers": [
+        8,
+        64,
+        512
+      ],
+      "max_out_degree": 777,
+      "n_sources": 9500,
+      "order_exact": true
+    },
+    "rates_5ms": {
+      "E": {
+        "mean_hz": 14.05125,
+        "min_hz": 0.0,
+        "max_hz": 199.975
+      },
+      "PV": {
+        "mean_hz": 14.0,
+        "min_hz": 0.0,
+        "max_hz": 200.0
+      },
+      "SOM": {
+        "mean_hz": 28.0,
+        "min_hz": 0.0,
+        "max_hz": 200.0
+      }
+    },
+    "total_spikes_win": {
+      "E": 168615,
+      "PV": 15750,
+      "SOM": 31500
+    }
+  }
+}

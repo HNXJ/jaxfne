@@ -7,7 +7,7 @@ with no figure from a paper as its target.
 
 ## Formulation
 
-Reference (Jaxley HH, through `jaxfne.bridges.hh_jaxley_reference_trace`, 10 µA step):
+Reference (Jaxley HH, through `jaxfne.bridges.hh_jaxley_reference_trace`, `current_amplitude=10.0` → 0.1 nA step via `current_amplitude * 0.01`):
 
 $$C_m \frac{dV}{dt} = -\bar g_{Na} m^3 h (V - E_{Na}) - \bar g_K n^4 (V - E_K) - g_L (V - E_L) + I_{inj}$$
 

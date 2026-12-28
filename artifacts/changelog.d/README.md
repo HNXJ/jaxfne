@@ -19,3 +19,6 @@ P-071, P-072, P-073, P-077, the dashboard Notebooks tab and `BackgroundNoise`.
 They went into `hei_etude_digest_xbounds.changed`,
 `recurrent_backend_auto.changed`, `kernel_lfp.added` and `p069_hdp_refusals.fixed`.
 The record is in ISSUE_LOG P-072. The one-file-per-change rule above still holds.
+
+On 2026-12-27, with the file budget full again, the eleven 0.5.20 fragments were
+joined unchanged into `v0520.added`, `v0520.changed` and `v0520.fixed`.
