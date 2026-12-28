@@ -167,7 +167,7 @@ def test_multiscale_nonreset_hdp_continuation_4way_parity():
 def _check_released(earlier: list, chunk: dict) -> None:
     """Fail if an array of an earlier chunk is still alive, then track this chunk's.
 
-    Sees the yielded arrays and views of them; copies are left to the RSS bound.
+    Sees the yielded arrays and views of them, not copies or device arrays kept inside the stream.
     """
     held = sum(ref() is not None for ref in earlier)
     assert held == 0, f"stream retains {held} array(s) of earlier chunks"
@@ -229,8 +229,8 @@ def test_adex_chunks_20s_exact_parity_and_200s_bounded_memory():
     )
 
 
-def test_run_stdp_stream_multiscale_parity_and_no_ulp_stall():
-    """Chunked run_stdp_stream matches single-chunk parity and updates slow weights without stalling."""
+def test_run_stdp_stream_parity_and_weight_change():
+    """Chunked run_stdp_stream matches the single-chunk run and changes the weights."""
     # 1 s parity check at dt=0.5 ms -> 2000 steps = 1000 ms
     n_steps_parity = 2000
     in_single = _build_stdp_inputs(n_neurons=12, n_steps=n_steps_parity, dt_ms=0.5, seed=7)
@@ -250,7 +250,7 @@ def test_run_stdp_stream_multiscale_parity_and_no_ulp_stall():
     np.testing.assert_allclose(np.asarray(s1), np.asarray(s2), atol=1e-4)
     np.testing.assert_allclose(np.asarray(st1.W), np.asarray(st2.W), atol=1e-5)
 
-    # Confirm all finite and slow weights genuinely changed (no ULP stall)
+    # All finite, and the weights changed
     w_final = np.asarray(st2.W, dtype=np.float32)
     assert np.all(np.isfinite(w_final))
     assert float(np.max(np.abs(w_final - w_init))) > 0.0
