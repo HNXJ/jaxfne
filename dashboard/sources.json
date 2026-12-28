@@ -2136,18 +2136,21 @@
         "panels": [
           {
             "id": "1 RS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-RS pass (8 spikes, ISI ratio 2.534 >= 1.5; K1/K2 fail)"
           },
           {
             "id": "1 IB",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "partial",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-IB pass (11 spikes, initial burst, 8 tail spikes; K1/K2 fail)"
           },
           {
             "id": "1 FS",
-            "status": "not run",
-            "note": "model trace not scored; recording not compared (data not published)"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs)"
           },
           {
             "id": "2 RS",
@@ -2682,15 +2685,35 @@
         "panels": [
           {
             "id": "2A",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated)",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD 0.00; seed 101 distance 6.15e-5; caveat: shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact McNemar p=1.03e-11, n=100; note: on single seed 101 K_nostoch reaches 9.63e-4)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            }
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated)",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD 0.00; seed 102 distance 4.18e-5; caveat: shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact McNemar p=1.03e-11, n=100; seed 102 K_nostoch stuck at 1.415)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            }
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 103 stuck at 2.861). Recovery run (a_rule='authors', reset_inner_state=True, C=10) passed population R1 (0.81) and R3 (K_nostoch 0.26), but seed 103 stayed stuck at 1.415 (R2 fail), so 2C remains recovery open."
           },
           {
             "id": "3A",
@@ -3183,13 +3206,13 @@
             "id": "3",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 5 seeds alive under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned"
+            "note": "0 of 5 seeds alive under the caption wiring; first run. A preregistered sensitivity run (2 and 8 afferents per cell, 30 nS kicks; the paper leaves both open) is partial: 5 of 5 stay active, 0 of 5 meet the criteria. It does not change the state; criteria unsigned"
           },
           {
             "id": "4",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run (with the counts wiring and 30 nS kicks it is partial); criteria unsigned"
+            "note": "0 of 15 runs alive (N = 40, 60, 100) under the caption wiring; first run. A preregistered sensitivity run (2 and 8 afferents per cell, 30 nS kicks; the paper leaves both open) is partial: 13 of 15 stay active, 3 of 15 meet the criteria. It does not change the state; criteria unsigned"
           },
           {
             "id": "5",

@@ -1038,7 +1038,9 @@ def test_gsc_subset_drive_refuses_grouped_base():
 
 
 # T-32c seed batching: one compiled call over N drive seeds, each member keyed
-# PRNGKey(seed_i), bit-equal to N serial runs with poisson_drive seed=seed_i.
+# PRNGKey(seed_i), matching N serial runs with poisson_drive seed=seed_i: spikes exact,
+# V_m within 1e-4 mV away from spikes, and a time shift below 1e-4 ms on the upstroke
+# (HN, 2026-12-25, VERDICT_SCALE.md; existing test limits stay unchanged).
 
 
 # T-32c numerical contract (Hamm ruling 2026-10-23, option a): spikes bitwise
@@ -1086,7 +1088,10 @@ def test_adex_seed_batch_refuses_a_nondefault_simulation_seed():
 
 
 def test_adex_seed_batch_states_the_continuation_refusal():
-    assert "continuation" in simulate_adex_seed_batch.__doc__
+    doc = simulate_adex_seed_batch.__doc__
+    assert "continuation" in doc
+    assert "away from spikes" in doc
+    assert "1e-4 ms" in doc
 
 
 def test_adex_seed_batch_is_permutation_and_batch_size_invariant():

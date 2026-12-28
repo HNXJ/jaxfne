@@ -1539,12 +1539,18 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
     assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
+    assert (states["izhikevich2003"]["1 RS"], states["izhikevich2003"]["1 IB"],
+            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "fail")
     c = states["caminos"]
     assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
                                                                           "partial", "recovery open"), c
     assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
     assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
     assert {states["gsdr2026"][k] for k in ("6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
+    assert (states["gsdr2026"]["2A"], states["gsdr2026"]["2B"],
+            states["gsdr2026"]["2C"]) == ("recovery pass (considerable)",
+                                          "recovery pass (considerable)",
+                                          "recovery open"), states["gsdr2026"]
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
     brunel = real_paper(doc, "brunel2000")
     assert brunel["replica"]["score"] == 75, brunel["replica"]
