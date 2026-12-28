@@ -2685,15 +2685,35 @@
         "panels": [
           {
             "id": "2A",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated)",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD 0.00; seed 101 distance 6.15e-5; caveat: shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact McNemar p=1.03e-11, n=100; note: on single seed 101 K_nostoch reaches 9.63e-4)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            }
           },
           {
             "id": "2B",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated)",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD 0.00; seed 102 distance 4.18e-5; caveat: shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact McNemar p=1.03e-11, n=100; seed 102 K_nostoch stuck at 1.415)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            }
           },
           {
             "id": "2C",
-            "status": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 103 stuck at 2.861). Recovery run (a_rule='authors', reset_inner_state=True, C=10) passed population R1 (0.81) and R3 (K_nostoch 0.26), but seed 103 stayed stuck at 1.415 (R2 fail), so 2C remains recovery open."
           },
           {
             "id": "3A",

@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-27T23:26:51Z",
-    "dev_sha": "d98dd576e77076527fcf9bfac1515b1163ded0ac",
-    "data_revision": "c0893276b3ed15e06270973d9ab9e9598643c0a9263e49eefbf3948aa2525264"
+    "utc": "2026-12-28T00:10:49Z",
+    "dev_sha": "ebaa817128ba1dd2771600f8e4efb27b70debf0f",
+    "data_revision": "9d7571e8c6d02e514ea777207cd22ba0e39f09bc2034b0c770d5d4312a3350dd"
   },
   "papers": [
     {
@@ -4767,37 +4767,57 @@
         "counts": {
           "pass": 0,
           "partial": 0,
-          "fail": 3,
-          "not run": 15
+          "fail": 6,
+          "not run": 12
         },
         "states": {
           "pass": 0,
           "conditional pass": 0,
           "recovery pass (minimal)": 0,
-          "recovery pass (considerable)": 0,
+          "recovery pass (considerable)": 2,
           "partial": 0,
-          "recovery open": 3,
+          "recovery open": 4,
           "fail": 0,
           "missing": 0,
-          "not run": 15
+          "not run": 12
         },
         "same_as": null,
         "scope": "Main-text Figs. 1-6, panel letters from the PLOS legends (read 2026-11-03).",
         "items": [
           {
             "id": "2A",
-            "status": "not run",
-            "state": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated)",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD 0.00; seed 101 distance 6.15e-5; caveat: shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact McNemar p=1.03e-11, n=100; note: on single seed 101 K_nostoch reaches 9.63e-4)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            },
+            "state": "recovery pass (considerable)"
           },
           {
             "id": "2B",
-            "status": "not run",
-            "state": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated)",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD 0.00; seed 102 distance 4.18e-5; caveat: shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact McNemar p=1.03e-11, n=100; seed 102 K_nostoch stuck at 1.415)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            },
+            "state": "recovery pass (considerable)"
           },
           {
             "id": "2C",
-            "status": "not run",
-            "state": "not run"
+            "status": "fail",
+            "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 103 stuck at 2.861). Recovery run (a_rule='authors', reset_inner_state=True, C=10) passed population R1 (0.81) and R3 (K_nostoch 0.26), but seed 103 stayed stuck at 1.415 (R2 fail), so 2C remains recovery open.",
+            "state": "recovery open"
           },
           {
             "id": "3A",
