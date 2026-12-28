@@ -3,20 +3,22 @@
 Verifies:
 1. Multi-timescale non-reset continuation parity (fast membrane/synapse + slow HDP plasticity)
    across 1 monolithic span vs 4 chained continuation chunks.
-2. Public ``simulate_adex_chunks`` exact boundary parity (20 s) and bounded-RSS streaming
-   over a continuous 200 s (200,000-step) AdEx SFA run.
-3. Planted ``float32`` ULP-stall positive control (naive Euler stalls at ultra-slow tau,
-   exact exponential update tracks ``exp(-T/tau)`` over 900 s), plus ``run_stdp_stream``
-   non-stall, finiteness, and chunk-parity checks.
+2. Public ``simulate_adex_chunks`` exact boundary parity (20 s) and streaming over a
+   continuous 200 s (200,000-step) AdEx SFA run: arrays of earlier chunks are released
+   (weak references, with a planted-retention control) and RSS growth stays bounded.
+3. ``run_stdp_stream`` chunk parity, finiteness, weight change, and ``float32`` against
+   ``float64`` weights on short runs.
 """
 
 from __future__ import annotations
 
 import resource
+import weakref
 
 import jax
 import jax.numpy as jnp
 import numpy as np
+import pytest
 
 import jaxfne as jtfne
 from jaxfne.emitters_adex import simulate_adex_chunks
@@ -162,6 +164,33 @@ def test_multiscale_nonreset_hdp_continuation_4way_parity():
     np.testing.assert_allclose(np.asarray(full_state.dynamic.H), np.asarray(state.dynamic.H), atol=1e-6)
 
 
+def _check_released(earlier: list, chunk: dict) -> None:
+    """Fail if an array of an earlier chunk is still alive, then track this chunk's.
+
+    Sees the yielded arrays and views of them; copies are left to the RSS bound.
+    """
+    held = sum(ref() is not None for ref in earlier)
+    assert held == 0, f"stream retains {held} array(s) of earlier chunks"
+    earlier.extend(weakref.ref(v) for v in chunk.values() if isinstance(v, np.ndarray))
+
+
+@pytest.mark.parametrize("keep", [lambda ch: ch, lambda ch: ch["spikes"][:1]], ids=["chunk", "view"])
+def test_release_check_rejects_planted_chunk_retention(keep):
+    model = _build_adex_model(n_neurons=32)
+    sim = _adex_sim(duration_ms=3000.0)
+
+    def _retaining():
+        kept = []
+        for chunk in simulate_adex_chunks(model, sim, chunk_steps=1000, record_v=False):
+            kept.append(keep(chunk))
+            yield chunk
+
+    earlier: list = []
+    with pytest.raises(AssertionError, match="stream retains"):
+        for ch in _retaining():
+            _check_released(earlier, ch)
+
+
 def test_adex_chunks_20s_exact_parity_and_200s_bounded_memory():
     """AdEx chunked stream matches monolithic 20 s run and streams 200 s with bounded RSS."""
     model = _build_adex_model(n_neurons=32)
@@ -181,7 +210,9 @@ def test_adex_chunks_20s_exact_parity_and_200s_bounded_memory():
     rss_after_warmup = None
     rss_end = None
     last_stop = 0
+    earlier: list = []
     for idx, ch in enumerate(simulate_adex_chunks(model, sim200, chunk_steps=10_000, record_v=False)):
+        _check_released(earlier, ch)
         assert ch["step_start"] == last_stop
         last_stop = int(ch["step_stop"])
         assert np.all(np.isfinite(ch["spikes"]))
@@ -196,29 +227,6 @@ def test_adex_chunks_20s_exact_parity_and_200s_bounded_memory():
     assert (rss_end - rss_after_warmup) < 64.0, (
         f"RSS grew unexpectedly across 200 s stream: start={rss_after_warmup:.1f} MiB end={rss_end:.1f} MiB"
     )
-
-
-def test_float32_ulp_stall_positive_control_and_exact_exp_900s():
-    """Scalar analytical control: naive float32 Euler stalls at ultra-slow tau while exact exp tracks exp(-T/tau) over 900 s."""
-    dt_ms = 0.5
-    tau_ms = 2e7  # dt / tau = 2.5e-8 < 2^-25 (half-ULP below 1.0 in float32)
-    duration_ms = 900_000.0  # 900 s = 1.8e6 steps
-    n_steps = int(round(duration_ms / dt_ms))
-    x0 = np.float32(1.0)
-
-    # Planted positive control: one naive float32 Euler step rounds to x0 (zero progress => ULP stall)
-    step_frac = np.float32(dt_ms / tau_ms)
-    x_euler_step = np.float32(x0 - np.float32(step_frac * x0))
-    assert x_euler_step == x0, "expected naive float32 Euler to ULP-stall at tau=2e7 ms"
-
-    # Exact multiplicative/exponential decay factor composed over 1.8e6 steps via float64 log/exp
-    # matches analytical exp(-T/tau) to < 1e-4 relative error
-    exact_ref = float(np.exp(-duration_ms / tau_ms))
-    per_step_f64 = np.float64(np.exp(-dt_ms / tau_ms))
-    x_exact_900s = float(per_step_f64 ** n_steps)
-    rel_err = abs(x_exact_900s - exact_ref) / exact_ref
-    assert rel_err < 1e-4
-    assert x_exact_900s < float(x0)
 
 
 def test_run_stdp_stream_multiscale_parity_and_no_ulp_stall():

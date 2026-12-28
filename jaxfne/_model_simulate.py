@@ -5086,7 +5086,6 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
     spikes and random draws exactly, ``V_m`` within 1e-4 mV away from spikes, and a time shift
     below 1e-4 ms on the spike upstroke (on jax 0.11.2, 11 of 192 seeds exceeded 1e-4 mV just
     before a spike, with a largest voltage gap of 2.3e-4 mV, while spikes stayed identical).
-    Existing test limits stay unchanged.
     The template's own drive seed is replaced per member; ``sim.seed`` must stay 0 (the route
     consumes no Simulation seed, so a non-default value is refused, never ignored).
     Duplicate seeds are allowed and give identical members; without a drive every member
