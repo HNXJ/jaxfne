@@ -535,10 +535,46 @@ def test_zero_conductance_edge_refused_on_the_adex_route():
         _construct(tensor, emitter="adex")
 
 
+# Recorded position summary (float32, shape (80, 3)) on Linux x86_64 FMA CPU, jax < 0.12.
+# Non-FMA AVX drift measured: 4/240 elements differ by 1 ULP (5.96e-8); std max_diff=9.29e-10,
+# norm diff=4.58e-10, min/max/mean diff=0.0.
+CANONICAL_POS_SHAPE = (80, 3)
+CANONICAL_POS_REF = {
+    "min": np.array([-0.24232923984527588, -0.24465519189834595, 0.720090925693512]),
+    "max": np.array([0.24962514638900757, 0.2480320930480957, 0.8781558275222778]),
+    "mean": np.array([-0.007197630405426025, -0.020608172565698624, 0.8007233031094074]),
+    "std": np.array([0.145549914228187, 0.1490480882083566, 0.04572662865947535]),
+    "norm": np.array([7.414177475627898]),
+}
+CANONICAL_POS_FALLBACK_ATOL = 1e-7
+
+
+def check_canonical_positions_fallback(positions: np.ndarray) -> None:
+    """Non-recording-target check for canonical column positions."""
+    arr = np.asarray(positions)
+    assert arr.shape == CANONICAL_POS_SHAPE
+    assert arr.dtype == np.float32
+    assert bool(np.isfinite(arr).all())
+    arr64 = arr.astype(np.float64)
+    got = {
+        "min": arr64.min(axis=0),
+        "max": arr64.max(axis=0),
+        "mean": arr64.mean(axis=0),
+        "std": arr64.std(axis=0),
+        "norm": np.array([np.linalg.norm(arr64)]),
+    }
+    for key, expected in CANONICAL_POS_REF.items():
+        np.testing.assert_allclose(
+            got[key], expected, rtol=0.0, atol=CANONICAL_POS_FALLBACK_ATOL, err_msg=key,
+        )
+
+
 # Lane 6e: existing callers stay bit-identical; new fields round-trip.
 @pytest.mark.recorded_on("cpu")
 def test_canonical_default_column_build_is_bit_identical():
     import hashlib
+    from _stored_value_policy import is_recording_target
+
     tensor = jtfne.load_canonical_neuronal_tensor("default-column")
     model = _construct(tensor)
     edge = model.params["edge_list"]
@@ -550,9 +586,13 @@ def test_canonical_default_column_build_is_bit_identical():
     assert len(np.asarray(edge.pre)) == 3200
     assert edge_digest.hexdigest() == \
         "0bc6b793691cbe66cd10b5816515d9a53fd3b2d687b5ff5cf76a9b11de8914ab"
-    pos_digest = hashlib.sha256(np.ascontiguousarray(np.asarray(model.params["positions"])).tobytes())
-    assert pos_digest.hexdigest() == \
-        "94cb0202cb49e7b504ccd716ef1bee1b4f6530dac7135c084127338b4df60080"
+    positions = np.ascontiguousarray(np.asarray(model.params["positions"]))
+    if is_recording_target():
+        pos_digest = hashlib.sha256(positions.tobytes())
+        assert pos_digest.hexdigest() == \
+            "94cb0202cb49e7b504ccd716ef1bee1b4f6530dac7135c084127338b4df60080"
+    else:
+        check_canonical_positions_fallback(positions)
 
 
 def test_new_connection_fields_survive_save_load(tmp_path):

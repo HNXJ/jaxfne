@@ -18,6 +18,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from _stored_value_policy import is_recording_target
 from jaxfne.emitters import _simulate_edge_recurrent_izhikevich_delayed
 from jaxfne.h4_matrix import build_ring_params_edges
 
@@ -343,6 +344,31 @@ def _run(record: bool, with_schedule: bool) -> dict[str, np.ndarray]:
     return {key: np.asarray(value) for key, value in out.items()}
 
 
+VOLTAGES_FALLBACK_RTOL = 0.0
+VOLTAGES_FALLBACK_ATOL = 1e-3
+
+
+def check_pinned_array(
+    key: str,
+    actual: np.ndarray,
+    expected: np.ndarray,
+    *,
+    recording_target: bool,
+) -> None:
+    """Compare one scan output array against its recorded pin."""
+    if key == "spikes":
+        np.testing.assert_array_equal(actual, expected, err_msg=key)
+    elif recording_target or key != "voltages":
+        # Exact on Windows before and after Y3; float32 pins tolerate XLA builds on other OSes.
+        np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6, err_msg=key)
+    else:
+        # Non-FMA AVX drift measured on voltages: max_abs=3.05e-4, max_rel=2.73e-4.
+        np.testing.assert_allclose(
+            actual, expected,
+            rtol=VOLTAGES_FALLBACK_RTOL, atol=VOLTAGES_FALLBACK_ATOL, err_msg=key,
+        )
+
+
 @pytest.mark.parametrize(("name", "record", "with_schedule"), PATHS)
 @pytest.mark.recorded_on("cpu")
 def test_scan_path_reproduces_pinned_outputs(name, record, with_schedule):
@@ -350,12 +376,9 @@ def test_scan_path_reproduces_pinned_outputs(name, record, with_schedule):
     pinned = PINNED[name]
     assert set(out) == set(pinned), "scan output keys changed"
     assert float(out["spikes"].sum()) > 0, "fixture must spike on this path"
+    recording = is_recording_target()
     for key, expected in pinned.items():
         actual = out[key]
         assert actual.shape == SHAPES[key], key
         assert actual.dtype == np.float32, key
-        if key == "spikes":
-            np.testing.assert_array_equal(actual, expected, err_msg=key)
-        else:
-            # exact on Windows before and after Y3; float32 pins tolerate XLA builds on other OSes
-            np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-6, err_msg=key)
+        check_pinned_array(key, actual, expected, recording_target=recording)

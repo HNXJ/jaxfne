@@ -32,6 +32,7 @@ import pytest
 import jaxfne as jtfne
 from jaxfne import neuronal_tensor as nt
 from jaxfne.hdp_network import DEFAULT_HDP
+from _stored_value_policy import is_recording_target
 
 pytestmark = pytest.mark.canary
 
@@ -59,7 +60,46 @@ def _float_atol(key: str) -> float:
     return ATOL_MV if "_mV" in key else 0.0
 
 
-def _check(chain: str, exact: dict, floats: dict) -> None:
+def check_chain_fallback(
+    chain: str,
+    exact: dict,
+    floats: dict,
+    entry: dict,
+    *,
+    float_rtol: float,
+    float_atol_mv: float = ATOL_MV,
+) -> None:
+    """Non-recording-target comparison: exact counts + measured rounding bound."""
+    exact_keys = (set(exact) | set(entry["exact"])) - {"raster_sha256"}
+    for key in sorted(exact_keys):
+        got = exact.get(key, "<absent>")
+        want = entry["exact"].get(key, "<absent>")
+        if got != want:
+            raise AssertionError(
+                f"canary chain {chain!r}: first differing key {key!r}: "
+                f"got {got!r}, register {want!r}")
+    for key in sorted(set(floats) | set(entry["floats"])):
+        if key not in floats or key not in entry["floats"]:
+            raise AssertionError(
+                f"canary chain {chain!r}: first differing key {key!r}: "
+                "present on one side only")
+        atol = float_atol_mv if "_mV" in key else 0.0
+        try:
+            np.testing.assert_allclose(
+                floats[key], entry["floats"][key], rtol=float_rtol, atol=atol)
+        except AssertionError as err:
+            raise AssertionError(
+                f"canary chain {chain!r}: first differing key {key!r}: {err}") from None
+
+
+def _check(
+    chain: str,
+    exact: dict,
+    floats: dict,
+    *,
+    fallback_rtol: float | None = None,
+    fallback_atol_mv: float = ATOL_MV,
+) -> None:
     """Compare one chain to its register entry, or write it in write mode."""
     reg = _read_register()
     if WRITE:
@@ -71,6 +111,11 @@ def _check(chain: str, exact: dict, floats: dict) -> None:
         pytest.fail(
             f"canary chain {chain!r}: no register entry in {REGISTER.name}; "
             "run once with JAXFNE_CANARY_WRITE=1")
+    if fallback_rtol is not None and not is_recording_target():
+        check_chain_fallback(
+            chain, exact, floats, entry,
+            float_rtol=fallback_rtol, float_atol_mv=fallback_atol_mv)
+        return
     for key in sorted(set(exact) | set(entry["exact"])):
         got = exact.get(key, "<absent>")
         want = entry["exact"].get(key, "<absent>")
@@ -224,7 +269,9 @@ def test_chain3_hdp_run_with_plastic_w():
         "mean_V_m_mV": _finite("V_m", sig.V_m),
         "final_weight_sum": _finite("w_final", w_final.sum()),
     }
-    _check("hdp_plastic_w", exact, floats)
+    # Non-FMA AVX drift measured: mean_V_m_mV abs=7.62e-3 mV (rel=1.15e-4),
+    # final_weight_sum abs=0.0; cell 4 shifts 1-6 steps late in the run with identical counts.
+    _check("hdp_plastic_w", exact, floats, fallback_rtol=5e-4, fallback_atol_mv=2e-2)
 
 
 # --- chain 4: event-scan replay with a declared H and W update -------------
@@ -384,7 +431,9 @@ def test_chain5_field_probe_lfp_and_csd():
     }
     assert np.isfinite(floats["lfp_rms"]) and floats["lfp_rms"] > 0.0, "fixture must carry LFP"
     assert np.isfinite(floats["csd_rms"]), "CSD must be finite"
-    _check("field_lfp_csd", exact, floats)
+    # Non-FMA AVX drift measured: lfp_rms rel=6.18e-5, csd_rms rel=1.04e-4;
+    # cell 4 shifts 1 step at index 22 with identical per-population counts.
+    _check("field_lfp_csd", exact, floats, fallback_rtol=5e-4)
 
 
 # --- chain 6: objective and one optimizer step ------------------------------
