@@ -22,13 +22,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-_REPO_ROOT = Path(__file__).resolve().parent
-while _REPO_ROOT.parent != _REPO_ROOT and not (_REPO_ROOT / "pyproject.toml").exists():
-    _REPO_ROOT = _REPO_ROOT.parent
+_REPO_ROOT = Path(__file__).resolve().parents[6]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from jaxfne.emitters_adex import AdExParams, make_adex_params, simulate_adex  # noqa: E402
+
+assert "site-packages" not in sys.modules["jaxfne"].__file__, "P-025: jaxfne must come from this repository"
 
 NE, NPV, NSOM = 8000, 750, 750
 N_TOT = NE + NPV + NSOM
