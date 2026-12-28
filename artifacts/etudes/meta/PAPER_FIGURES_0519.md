@@ -56,8 +56,8 @@ Fig. 11A called its fast bar "JaxFNE 0.5.15"; it now reads "Optimized". Its file
 package 0.5.13), which still has the slow solvers; the fast ones entered 16 minutes later in `877246a7`, so the run was
 probably made on uncommitted code. 0.5.14 is the first release with them.
 
-Package version when the other stored files entered: `scorecard.json` 0.5.13; the phase B, multiseed and Brunel files 0.5.14
-(`77afe849`); the propofol files 0.5.15. The benchmark files of the HH trees and of phase B name no commit themselves.
+Package version when the stored files were last written: `scorecard.json` 0.5.13; the R01-R13 traces, both benchmark files, both
+HH-tree files, `flagship_closed_loop.json` and the phase B, multiseed and Brunel files 0.5.14 (`77afe849`); the propofol files 0.5.15. The benchmark files of the HH trees and of phase B name no commit themselves.
 
 `main.tex` said that a computed potential is never fed back. In 0.5.19 AdEx networks can do so: `source_feedback` applies a
 delayed linear operator, which `planar_ephaptic_coupling_matrix` builds. The text now says so, and that the paper does
