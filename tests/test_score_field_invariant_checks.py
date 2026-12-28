@@ -6,6 +6,33 @@ import numpy as np
 import pytest
 
 from _shared_fixtures import load_score
+from _stored_value_policy import is_recording_target
+
+# Measured non-FMA AVX abs drift on float32 field checks (others are 0.0).
+FIELD_FALLBACK_ABS_TOL = {
+    "cable_filter_transfer": 1e-7,      # measured 2.12e-8
+    "poisson_1d_flux_magnitude": 1e-7,  # measured 1.91e-8
+    "poisson_1d_flux_span": 2e-7,       # measured 6.86e-8
+}
+
+
+def check_field_score_fallback(want_doc: dict, got_doc: dict) -> None:
+    """Non-recording-target comparison for field invariant score rows."""
+    want = want_doc["checks"]
+    got = got_doc["checks"]
+    assert set(got) == set(CHECK_IDS)
+    for cid in CHECK_IDS:
+        assert got[cid]["pass"] is True, cid
+        assert got[cid]["error"] <= got[cid]["tolerance"], cid
+        we = float(want[cid]["error"])
+        ge = float(got[cid]["error"])
+        if cid in FIELD_FALLBACK_ABS_TOL:
+            bound = FIELD_FALLBACK_ABS_TOL[cid]
+            assert abs(ge - we) <= bound, (
+                f"{cid}: |{ge!r} - {we!r}| = {abs(ge - we)!r} > {bound!r}"
+            )
+        else:
+            np.testing.assert_allclose(ge, we, rtol=1e-9, atol=0.0, err_msg=cid)
 
 REPO = Path(__file__).resolve().parents[1]
 SCORER = REPO / "scripts" / "score_field_invariant_checks.py"
@@ -80,7 +107,12 @@ def test_tightened_tolerance_flips_a_pass_to_false(monkeypatch):
 def test_recompute_matches_within_rtol_1e_9():
     from scripts import score_field_invariant_checks as scorer
 
-    assert scorer.compare(load_score(SCORE), scorer.compute_all(), rtol=1e-9) == []
+    want_doc = load_score(SCORE)
+    got_doc = scorer.compute_all()
+    if is_recording_target():
+        assert scorer.compare(want_doc, got_doc, rtol=1e-9) == []
+    else:
+        check_field_score_fallback(want_doc, got_doc)
 
 
 def test_recompute_satisfies_physical_tolerances_and_cable_bound():

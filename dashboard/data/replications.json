@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-28T00:10:49Z",
-    "dev_sha": "ebaa817128ba1dd2771600f8e4efb27b70debf0f",
-    "data_revision": "9d7571e8c6d02e514ea777207cd22ba0e39f09bc2034b0c770d5d4312a3350dd"
+    "utc": "2026-12-28T01:48:21Z",
+    "dev_sha": "c6278547d943d56693256121ebead53f72a25992",
+    "data_revision": "562cabb7a6e4512edbe711fb20c9af15abb29fdb2ffd9d3da119a50aa492ce8c"
   },
   "papers": [
     {
@@ -1397,7 +1397,7 @@
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run. Criteria unsigned, post hoc.",
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc.",
             "state": "recovery open"
           },
           {
@@ -3403,69 +3403,6 @@
             }
           }
         ],
-        "pending_criteria": []
-      },
-      "replica": {
-        "score": null,
-        "panels": 0,
-        "excluded": 0,
-        "counts": {
-          "pass": 0,
-          "partial": 0,
-          "fail": 0,
-          "not run": 0
-        },
-        "states": {
-          "pass": 0,
-          "conditional pass": 0,
-          "recovery pass (minimal)": 0,
-          "recovery pass (considerable)": 0,
-          "partial": 0,
-          "recovery open": 0,
-          "fail": 0,
-          "missing": 0,
-          "not run": 0
-        },
-        "same_as": null,
-        "scope": null,
-        "items": [],
-        "open": null
-      },
-      "lesson": null
-    },
-    {
-      "id": "qlearning",
-      "title": "Q-learning on jaxfne network features",
-      "citation": "Watkins and Dayan 1992 (learning rule)",
-      "class": "in progress",
-      "question": "Can a linear Q-learner on network spike counts learn the optimal policy of chain5 and corridor7?",
-      "page": "models/qlearning.md",
-      "notebook": null,
-      "release": "0.5.6",
-      "tier": "T-task",
-      "stage": "P3",
-      "grammar": null,
-      "lane": {
-        "branch": "dev",
-        "sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7"
-      },
-      "stage_artifacts": [],
-      "verdict": null,
-      "verdict_note": null,
-      "summary": "Network features reach and hold the corridor7 policy in 5 of 5 seeds, later than tabular (222–486 episodes against 2–23) with about a third of its Q error; the flat control never learns it.",
-      "preregs": [],
-      "criteria": [],
-      "sensitivity": [],
-      "charts": [],
-      "open": [
-        "Why the network code has lower Q error is untested (no ablation)."
-      ],
-      "verdict_summary": {
-        "kind": "paper",
-        "paper": null,
-        "library": null,
-        "methods": null,
-        "failed_criteria": [],
         "pending_criteria": []
       },
       "replica": {
@@ -5694,9 +5631,9 @@
           "pass": 1,
           "conditional pass": 0,
           "recovery pass (minimal)": 0,
-          "recovery pass (considerable)": 0,
+          "recovery pass (considerable)": 1,
           "partial": 5,
-          "recovery open": 2,
+          "recovery open": 1,
           "fail": 3,
           "missing": 0,
           "not run": 12
@@ -5730,7 +5667,14 @@
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
             "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned",
-            "state": "recovery open"
+            "recovery": {
+              "adjustment": "Vpeak_mV -50.0 to -40.0, VT_mV -50.0 to -48.0, a_nS 20.0 to 30.0 (b_pA=0.0 preserved; 7/7 checks pass: ISI ratio 2.3755 vs 2.29, D1 11/10, D2 20.0/20.5 ms, D3 34.3/35.74 ms, H1 2/2, H2 43.9/40.1 ms, H3 -20.97/-19.18 mV)",
+              "size": "considerable",
+              "mechanism_kept": "subthreshold adaptation conductance a_nS (b_pA=0.0 preserved)",
+              "mechanism_check": "K3 ablation (a_nS=0.0) fails claim (ISI ratio 1.0, 0 rebound spikes)",
+              "evidence": "artifacts/etudes/papers/destexhe2009/recovery/RESULT_recovery_1d6b.md"
+            },
+            "state": "recovery pass (considerable)"
           },
           {
             "id": "1E",
@@ -5783,7 +5727,7 @@
             "id": "6B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05)",
+            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open.",
             "state": "recovery open"
           },
           {
@@ -11542,10 +11486,10 @@
     }
   ],
   "overview": {
-    "papers": 18,
+    "papers": 17,
     "by_paper": {
       "mixed": 4,
-      "in progress": 6,
+      "in progress": 5,
       "pending": 6,
       "reproduced (conditional)": 2
     },

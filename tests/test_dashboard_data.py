@@ -1272,7 +1272,7 @@ def real_lessons():
 LESSON_PAPERS = ("caminos", "caminos-cellrep", "jansenrit1995", "izhikevich2003", "gsdr2026", "wacongne2012",
                  "lee2025", "pcl-fig3", "pcl-fig2", "mejias2016", "brunel2000", "vogels2011", "potjans2014",
                  "destexhe2009")
-NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01", "qlearning")
+NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01")
 
 
 def test_the_committed_data_holds_a_lesson_for_the_listed_papers_only():
@@ -1535,7 +1535,8 @@ def test_the_ruled_verdicts_are_in_the_sources():
     states = {p["id"]: {i["id"]: i["state"] for i in p["replica"]["items"]} for p in doc["papers"]}
     d = states["destexhe2009"]
     assert [d[k] for k in ("1A", "1B", "1C", "1E", "1F")] == ["partial"] * 5, d
-    assert d["1D"] == d["6B"] == "recovery open", d
+    assert d["1D"] == "recovery pass (considerable)", d
+    assert d["6B"] == "recovery open", d
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
     assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
@@ -1551,6 +1552,7 @@ def test_the_ruled_verdicts_are_in_the_sources():
             states["gsdr2026"]["2C"]) == ("recovery pass (considerable)",
                                           "recovery pass (considerable)",
                                           "recovery open"), states["gsdr2026"]
+    assert "qlearning" not in {p["id"] for p in doc["papers"]}
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
     brunel = real_paper(doc, "brunel2000")
     assert brunel["replica"]["score"] == 75, brunel["replica"]
