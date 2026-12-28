@@ -1541,7 +1541,7 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
     assert (states["izhikevich2003"]["1 RS"], states["izhikevich2003"]["1 IB"],
-            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "fail")
+            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "recovery open")
     c = states["caminos"]
     assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
                                                                           "partial", "recovery open"), c

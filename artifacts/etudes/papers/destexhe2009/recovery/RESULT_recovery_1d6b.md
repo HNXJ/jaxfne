@@ -1,12 +1,12 @@
 # Destexhe 2009 Figs. 1D and 6B: recovery result
 
-Criteria: `PREREG_recovery_1d6b.md` (**draft, not owner-signed; frozen at `27330d7bf926ae7eaa3af71310d35c54ef90a75b` before confirmation**).
+Criteria: `PREREG_recovery_1d6b.md` (**draft, not owner-signed; frozen at `375ef343` before confirmation**). The receipt's `code_sha`, `27330d7bf926ae7eaa3af71310d35c54ef90a75b`, is the same freeze commit before it was rebased onto `dev`; it is not on the remote, and its criteria and runner files are identical to those of `375ef343`.
 Script: `run_recovery_1d6b.py` · Receipt: `scores/recovery_1d6b_score.json` · Backend: CPU (`float32`, `jax 0.10.2`, `dt = 0.1 ms`).
 Strict first runs preserved beside this result:
 - `1D`: `../RESULT_FIGS1_4.md` (`FAIL`: `29/10` spikes, first `9.8/20.5 ms`, mean ISI `13.69/35.74 ms`, rebound `4/2`, ISI ratio `1.192 < 1.2`).
 - `6B`: `../RESULT_P3.md` (`FAIL`: `0/5` seeds `9..13` pass `E1-E3`; 3 died, 2 alive at `46 Hz`, `CV 2.606/2.604`, `e = 0.055/0.054 > 0.05`).
 
-Destexhe Figs. 3 and 4 (`O-DESTEXHE34`) and `dashboard/sources.json` are untouched.
+Destexhe Figs. 3 and 4 are untouched.
 
 ## Summary verdicts (`VERDICT_SCALE.md`)
 
@@ -18,6 +18,8 @@ Destexhe Figs. 3 and 4 (`O-DESTEXHE34`) and `dashboard/sources.json` are untouch
 ## Panel `1D` (LTS single cell)
 
 Changes vs `DESTEXHE_CELL_DEFAULTS["LTS"]`: `Vpeak_mV: -50.0 → -40.0` (spike-detection threshold unstated in paper; baseline clipped exponential upstroke at `VT`), `VT_mV: -50.0 → -48.0` (paper §2.3 indexes `VT_i` by type without printing per-type values, gap `G7`), `a_nS: 20.0 → 30.0` (`+50%` over printed `0.02 uS`). All other parameters unchanged (`b = 0.0 pA` preserved, `EL = Vreset = -60 mV`, `gL = 10 nS`, `C = 200 pF`, `tauw = 600 ms`, `Delta = 2.5 mV`, `Tref = 2.5 ms`).
+
+**Post hoc.** The three values were chosen by sweeps scored against the same digitized Fig. 1D trace, and had passed 7/7 there before the criteria were frozen (`PREREG_recovery_1d6b.md`, prior exposure). The run is one deterministic cell, so it repeats that result and is no independent confirmation. The control `K3` is what shows the mechanism.
 
 | Arm | Verdict | `claim` | `ISI ratio` | `D1` spikes | `D2` first ms | `D3` mean ISI ms | `D4` reset-rest mV | `H1` rebound | `H2` latency ms | `H3` min V mV |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -47,7 +49,7 @@ Controls (seeds `20, 21`, both pass their negative expectation):
 
 Because the frozen `>= 4/5` held-out criterion is **not** met (`2/5` pass), **`6B` stays honestly `"recovery open"`**. The failure mode on the three non-passing held-out seeds is narrow: seed `20` extinguished at `2.39 s`, and seeds `21, 23` stayed alive and asynchronous (`CC = 0.0053, 0.0096`) but overshot `CV_ISI = 2.47` by `0.068–0.069` in relative error (limit `0.05`).
 
-## Recommended `dashboard/sources.json` state (not edited here)
+## `dashboard/sources.json` state
 
 - **`1D`:** `recovery pass (considerable)` (preserving strict first run `FAIL` beside it).
 - **`6B`:** `recovery open` (do NOT promote to `recovery pass`).

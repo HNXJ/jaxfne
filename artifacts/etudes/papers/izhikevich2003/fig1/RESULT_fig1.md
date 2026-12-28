@@ -4,13 +4,15 @@ Criteria: `PREREG_fig1.md` (**draft, not owner-signed; pinned and committed at `
 Script: `run_fig1.py` · Receipt: `scores/fig1_score.json` · Backend: CPU (`float32`, `dt_ms = 0.1`, `I = 10.0`, `3200` steps).
 Option A ruling (`artifacts/etudes/meta/VERDICT_SCALE.md`, HN `2026-12-25`): all three rows (`1 RS`, `1 IB`, `1 FS`) remain in the inventory and **only the model trace is scored**; the rat motor-cortex recordings are unpublished and not compared.
 
+**Known outcomes.** The three primary runs use the kernel, parameters, step and rules of the signed Fig. 2 runs `C1`, `C2` and `C4` and give the same numbers, so their outcomes were known when these criteria were written. They place the Fig. 1 panels on the scale; they are no new evidence.
+
 ## Primary outcomes (`I = 10.0`)
 
 | Panel | Criterion | Verdict | n_spikes | rate (Hz) | isi_ratio | Other | Panel status |
 |---|---|---|---|---|---|---|---|
 | `1 RS` | `F1-RS` (`eval_c1`) | **pass** | 8 | 26.67 | 2.534 | `isi_cv = 0.232` | **`partial`** |
 | `1 IB` | `F1-IB` (`eval_c2`) | **pass** | 11 | 36.67 | 13.167 | `initial_burst = true`, `tail_n_spikes = 8` | **`partial`** |
-| `1 FS` | `F1-FS` (`eval_c4`) | **fail** | 40 | 133.33 | 1.857 | `isi_cv = 0.084` (`isi_ratio > 1.2`) | **`fail`** |
+| `1 FS` | `F1-FS` (`eval_c4`) | **fail** | 40 | 133.33 | 1.857 | `isi_cv = 0.084` (`isi_ratio > 1.2`) | **`fail`**; shown as `recovery open`, because article and code are public (`VERDICT_SCALE.md`) |
 
 `1 RS` and `1 IB` are capped at **`partial`** (never `pass`) as pre-declared in `PREREG_fig1.md`: the rat motor-cortex recording is unpublished/uncompared, the Fig. 1 step amplitude is unstated in the article (`I = 10.0` is taken from Fig. 2), and the criteria are unsigned.
 
@@ -24,6 +26,8 @@ Option A ruling (`artifacts/etudes/meta/VERDICT_SCALE.md`, HN `2026-12-25`): all
 | `K2-RS` | `F1-RS` | `a = 0.0, d = 0.0` at `I = 10.0` | fail | 96 | `isi_ratio = 1.0`, `isi_cv = 0.0` |
 | `K2-IB` | `F1-IB` | `c = -65.0, d = 8.0` at `I = 10.0` | fail | 8 | `initial_burst = false`, `tail_n_spikes = 0` |
 | `K2-FS` | `F1-FS` | `I = 1.0` | fail | 0 | — |
+
+`K2-FS` gives no spikes, so it tests the same thing as `K1-FS`.
 
 ## Unscored diagnostics
 

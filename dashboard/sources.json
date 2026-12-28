@@ -59,7 +59,7 @@
             "evidence": {
               "record": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
               "state": "holds with a condition",
-              "note": "With the authors' code form of the mean-field weighting all 13 criteria pass (33.5 Hz, SOM 3.0 ms behind PV); with the printed form all 13 fail, and the spiking raster was not run."
+              "note": "With the authors' code form of the mean-field weighting all 13 criteria pass (33.5 Hz, SOM 3.0 ms behind PV); with the printed form all 13 fail. The spiking raster, run later, oscillates at 24.67 Hz, outside the band around the figure's 33.5 Hz."
             }
           },
           {
@@ -90,7 +90,7 @@
           },
           {
             "kind": "parameter",
-            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes them but stays dimensionally inconsistent. Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict and the authors' code form stands beside it as a conditional lesson pass."
+            "text": "In the mean field the printed time-constant weighting fails Figs. 4B, 5A right and 5B; the weighting in the authors' code passes 4B, 5A right and the mean-field curves of 5B but stays dimensionally inconsistent. Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict; the authors' code form stands beside it and may carry a conditional lesson pass."
           },
           {
             "kind": "scoring",
@@ -118,7 +118,7 @@
           },
           {
             "kind": "scoring",
-            "text": "Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict for Figs. 4B, 5A and 5B (and panel 1D carries a similar note); the authors' code form stands beside it and may carry a conditional lesson pass naming these conditions: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run."
+            "text": "Per HN's 2026-12-25 ruling (VERDICT_SCALE.md), the printed formula sets the strict verdict for Figs. 4B, 5A and 5B (and panel 1D carries a similar note); the authors' code form stands beside it and may carry a conditional lesson pass naming these conditions: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top was not run at the ruling. It was run afterwards and misses the figure's frequency (24.67 against 33.5 Hz)."
           },
           {
             "kind": "engine",
@@ -269,7 +269,7 @@
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms, one rate bin), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc."
           },
           {
             "id": "5B bottom left",
@@ -2114,19 +2114,19 @@
             "id": "1 RS",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
-            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-RS pass (8 spikes, ISI ratio 2.534 >= 1.5; K1/K2 fail)"
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-RS pass (8 spikes, ISI ratio 2.534 >= 1.5; K1/K2 fail). The run repeats the signed Fig. 2 RS run (same parameters and step), so its outcome was known when these criteria were written."
           },
           {
             "id": "1 IB",
             "status": "partial",
             "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
-            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-IB pass (11 spikes, initial burst, 8 tail spikes; K1/K2 fail)"
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-IB pass (11 spikes, initial burst, 8 tail spikes; K1/K2 fail). The run repeats the signed Fig. 2 IB run (same parameters and step), so its outcome was known when these criteria were written."
           },
           {
             "id": "1 FS",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
-            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs)"
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs). The run repeats the signed Fig. 2 FS run (same parameters and step), so its outcome was known when these criteria were written."
           },
           {
             "id": "2 RS",
@@ -2194,7 +2194,12 @@
             "id": "2 top",
             "reason": "model equations and parameter maps"
           }
-        ]
+        ],
+        "open": {
+          "paper": "IEEE Trans Neural Netw 14:1569-1572 (2003), free author's copy at izhikevich.org/publications/spikes.pdf",
+          "code": "net.m on the same site, as printed on p. 1571",
+          "evidence": "artifacts/etudes/papers/izhikevich2003/SOURCE_P1.md"
+        }
       },
       "class": "pending",
       "question": "Does jaxfne's existing Izhikevich kernel reproduce the paper's single-cell firing patterns (Fig. 2) and the 1000-cell network rhythm (Fig. 3)?",
@@ -3160,7 +3165,7 @@
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
             "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned",
             "recovery": {
-              "adjustment": "Vpeak_mV -50.0 to -40.0, VT_mV -50.0 to -48.0, a_nS 20.0 to 30.0 (b_pA=0.0 preserved; 7/7 checks pass: ISI ratio 2.3755 vs 2.29, D1 11/10, D2 20.0/20.5 ms, D3 34.3/35.74 ms, H1 2/2, H2 43.9/40.1 ms, H3 -20.97/-19.18 mV)",
+              "adjustment": "Post hoc: values chosen by sweeps against the scored figure, recovery criteria unsigned. Vpeak_mV -50.0 to -40.0, VT_mV -50.0 to -48.0, a_nS 20.0 to 30.0 (b_pA=0.0 preserved; 7/7 checks pass: ISI ratio 2.3755 vs 2.29, D1 11/10, D2 20.0/20.5 ms, D3 34.3/35.74 ms, H1 2/2, H2 43.9/40.1 ms, H3 -20.97/-19.18 mV)",
               "size": "considerable",
               "mechanism_kept": "subthreshold adaptation conductance a_nS (b_pA=0.0 preserved)",
               "mechanism_check": "K3 ablation (a_nS=0.0) fails claim (ISI ratio 1.0, 0 rebound spikes)",
@@ -5026,7 +5031,7 @@
           },
           {
             "kind": "scoring",
-            "text": "The seed-level gate requires only a positive mean asymmetry, and the preregistration is unsigned."
+            "text": "The seed-level gate requires only a positive mean asymmetry. The preregistration was unsigned at the run and was signed after it, for the two-area model only."
           },
           {
             "kind": "scoring",
