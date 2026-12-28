@@ -189,4 +189,4 @@ minimum (bottom). Readings by pixel position, reading errors (r_E 0.02 Hz, frequ
 | 5B bottom left, right | fail, printed T_v | pass with the code form (post hoc) |
 | 5B top | fail, printed T_v | code form: mean field passes, raster not run, at most partial |
 
-Ruling (HN, 2026-12-25): the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Conditions to name: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top is not run. Panel 1D gets a similar note.
+Ruling (HN, 2026-12-25): the printed formula sets the strict verdict; the result with the authors' code form stands beside it and may carry a conditional lesson pass. Conditions to name: the code-form passes are post hoc on unsigned criteria, 5A left is partial in both forms, and the spiking raster of 5B top (`mf45/raster_5b/RESULT_5b_raster.md`) runs at 24.67 Hz hyper-synchronously (T1/T3 pass 3/3, T2 fail 0/3 vs 33.5 Hz ref). Panel 1D gets a similar note.

@@ -269,7 +269,7 @@
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves, the spiking raster is not run. Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc."
           },
           {
             "id": "5B bottom left",
@@ -3158,7 +3158,14 @@
             "id": "1D",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_FIGS1_4.md",
-            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned"
+            "note": "29 spikes against 10; ISI ratio 1.19 against the limit 1.2 (chosen by the replicators, not printed); first run; criteria unsigned",
+            "recovery": {
+              "adjustment": "Vpeak_mV -50.0 to -40.0, VT_mV -50.0 to -48.0, a_nS 20.0 to 30.0 (b_pA=0.0 preserved; 7/7 checks pass: ISI ratio 2.3755 vs 2.29, D1 11/10, D2 20.0/20.5 ms, D3 34.3/35.74 ms, H1 2/2, H2 43.9/40.1 ms, H3 -20.97/-19.18 mV)",
+              "size": "considerable",
+              "mechanism_kept": "subthreshold adaptation conductance a_nS (b_pA=0.0 preserved)",
+              "mechanism_check": "K3 ablation (a_nS=0.0) fails claim (ISI ratio 1.0, 0 rebound spikes)",
+              "evidence": "artifacts/etudes/papers/destexhe2009/recovery/RESULT_recovery_1d6b.md"
+            }
           },
           {
             "id": "1E",
@@ -3204,7 +3211,7 @@
             "id": "6B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05)"
+            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open."
           },
           {
             "id": "7A",

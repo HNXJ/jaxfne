@@ -1535,7 +1535,8 @@ def test_the_ruled_verdicts_are_in_the_sources():
     states = {p["id"]: {i["id"]: i["state"] for i in p["replica"]["items"]} for p in doc["papers"]}
     d = states["destexhe2009"]
     assert [d[k] for k in ("1A", "1B", "1C", "1E", "1F")] == ["partial"] * 5, d
-    assert d["1D"] == d["6B"] == "recovery open", d
+    assert d["1D"] == "recovery pass (considerable)", d
+    assert d["6B"] == "recovery open", d
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
     assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
