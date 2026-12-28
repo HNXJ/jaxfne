@@ -262,3 +262,45 @@ def test_receipt_schema_sha_and_drive0_control():
     delay0 = receipt["delay0_sensitivity"]
     assert delay0["delay_steps"] == 1
     assert delay0["nu_ext_hz"] == 1.0
+
+
+# --- GSDR 2026 Fig. 2 held-out recovery receipt (consolidated from test_gsdr_fig2_recovery.py) ---
+
+
+def _gsdr_load_runner():
+    import importlib.util
+
+    runner = REPO_ROOT / "artifacts" / "etudes" / "papers" / "gsdr2026" / "fig2" / "recovery" / "run_fig2_recovery.py"
+    spec = importlib.util.spec_from_file_location("run_fig2_recovery_under_test", runner)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_gsdr_fig2_recovery_receipt_schema_and_controls():
+    import re
+
+    score_json = REPO_ROOT / "artifacts" / "etudes" / "papers" / "gsdr2026" / "fig2" / "recovery" / "scores" / "fig2_recovery_score.json"
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", saved["code_sha"])
+    assert saved["k_basin"]["reach"] is True
+    assert saved["criteria"]["R1_population_pass"] is True
+    assert saved["criteria"]["R3_nostoch_breaks_pass"] is True
+    assert saved["criteria"]["R6_k_basin_pass"] is True
+    assert saved["mcnemar_recovery_vs_nostoch"]["exact_two_sided_p"] < 0.001
+    assert saved["panel_verdicts"] == {
+        "2A": "recovery pass (considerable)",
+        "2B": "recovery pass (considerable)",
+        "2C": "recovery open",
+    }
+
+
+def test_gsdr_fig2_recovery_panel_seeds_reproduce():
+    score_json = REPO_ROOT / "artifacts" / "etudes" / "papers" / "gsdr2026" / "fig2" / "recovery" / "scores" / "fig2_recovery_score.json"
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    mod = _gsdr_load_runner()
+    for pid, seed in mod.PANEL_SEEDS.items():
+        fresh = mod.run_one(("recovery", seed, (0.0, 0.0), mod.START))
+        want = saved["panels"][pid]["recovery"]["distance"]
+        assert abs(fresh["distance"] - want) < 1e-5, (pid, fresh["distance"], want)
+        assert fresh["reach"] == saved["panels"][pid]["recovery"]["reach"], pid

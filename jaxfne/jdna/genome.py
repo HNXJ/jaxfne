@@ -1177,3 +1177,235 @@ def develop(
     tensor.provenance["phenotype_sha256"] = phenotype_sha256(tensor)
     _check_realized_constraints(genome, tensor)
     return tensor
+
+
+def _unwrap_neuronal_tensor(source: Any) -> NeuronalTensor:
+    """Accept a ``NeuronalTensor`` directly or a ``Model`` exposing one."""
+    if isinstance(source, NeuronalTensor):
+        return source
+    for attr in ("neuronal_tensor", "_neuronal_tensor", "tensor"):
+        cand = getattr(source, attr, None)
+        if isinstance(cand, NeuronalTensor):
+            return cand
+    raise TypeError(
+        f"compress_to_jdna expects a NeuronalTensor or a Model exposing one, got {type(source).__name__}"
+    )
+
+
+def compress_to_jdna(
+    source: Any,
+    *,
+    name: Optional[str] = None,
+    description: str = "",
+    fraction_tolerance_margin: float = 0.0,
+) -> PseudoGenome:
+    """Lossy structural/statistical compression of a ``NeuronalTensor`` (or ``Model``) to ``PseudoGenome``.
+
+    Extracts area/layer counts, depth bands, realized cell-type fractions, relative sizes,
+    per-type drives, within-area and between-area connection rules (probabilities, delays,
+    weight gains, sampling, in-degrees), mechanism kinetics/reversals, and emitter metadata.
+    Does **not** serialize individual synaptic edges bit-for-bit; evaluate round-trip fidelity
+    with :func:`jdna_compression_report`.
+    """
+    margin = float(fraction_tolerance_margin)
+    if margin < 0.0 or margin > 1.0 or not math.isfinite(margin):
+        raise ValueError(f"fraction_tolerance_margin must be in [0, 1], got {fraction_tolerance_margin}")
+
+    tensor = _unwrap_neuronal_tensor(source)
+    mech_tau: dict[str, float] = {}
+    mech_rev: dict[str, float] = {}
+    emitter_name: Optional[str] = None
+    emitter_params: dict[str, dict[str, Any]] = {}
+
+    def _collect_static(mechanism: str, static: StaticParams) -> None:
+        if mechanism not in mech_tau:
+            mech_tau[mechanism] = float(static.dT_ms)
+        if static.reversal_potentials_mV and mechanism in static.reversal_potentials_mV:
+            if mechanism not in mech_rev:
+                mech_rev[mechanism] = float(static.reversal_potentials_mV[mechanism])
+
+    areas: list[AreaGenome] = []
+    for area in tensor.areas:
+        layers: list[LayerGenome] = []
+        for layer in area.layers:
+            fracs: dict[str, float] = {}
+            rel_sizes: dict[str, float] = {}
+            drives: dict[str, float] = {}
+            tols: dict[str, tuple[float, float]] = {}
+            raw_fracs = [
+                float(nt.fraction) if nt.fraction is not None else 1.0 / max(1, len(layer.neuron_types))
+                for nt in layer.neuron_types
+            ]
+            f_sum = sum(raw_fracs) or 1.0
+            for nt, rf in zip(layer.neuron_types, raw_fracs):
+                f = rf / f_sum
+                fracs[nt.name] = f
+                if nt.relative_size is not None:
+                    rel_sizes[nt.name] = float(nt.relative_size)
+                if nt.drive is not None:
+                    drives[nt.name] = float(nt.drive)
+                if margin > 0.0:
+                    tols[nt.name] = (max(0.0, f - margin), min(1.0, f + margin))
+                if nt.emitter is not None and emitter_name is None:
+                    emitter_name = str(nt.emitter)
+                if nt.emitter_params:
+                    emitter_params.setdefault(nt.name, dict(nt.emitter_params))
+            geom = {
+                "distribution": str(layer.geometry.distribution),
+                "x_range": tuple(float(v) for v in layer.geometry.x_range),
+                "y_range": tuple(float(v) for v in layer.geometry.y_range),
+                "value_tag": str(layer.geometry.value_tag),
+            }
+            layers.append(
+                LayerGenome(
+                    name=layer.name,
+                    n_neurons=int(layer.n_neurons),
+                    depth_band=tuple(float(v) for v in layer.geometry.z_range),
+                    cell_type_fractions=fracs,
+                    fraction_tolerance=tols,
+                    geometry=geom,
+                    relative_sizes=rel_sizes,
+                    drive=drives,
+                )
+            )
+        rules: list[ConnectionRuleGenome] = []
+        for c in area.inter_connections:
+            _collect_static(c.mechanism, c.static)
+            rules.append(
+                ConnectionRuleGenome(
+                    source_layer=c.source_layer,
+                    source_neuron_type=c.source_neuron_type,
+                    target_layer=c.target_layer,
+                    target_neuron_type=c.target_neuron_type,
+                    mechanism=c.mechanism,
+                    probability=None if c.probability is None else float(c.probability),
+                    delay_ms=None if c.delay_ms is None else float(c.delay_ms),
+                    w_mech=float(c.plastic.w_mech),
+                    sampling=c.sampling,
+                    in_degree=None if c.in_degree is None else float(c.in_degree),
+                )
+            )
+        pose = {
+            "plane": str(area.pose.plane),
+            "rotation_deg": float(area.pose.rotation_deg),
+            "translation": tuple(float(v) for v in area.pose.translation),
+            "value_tag": str(area.pose.value_tag),
+        }
+        areas.append(AreaGenome(name=area.name, layers=tuple(layers), inter_connections=tuple(rules), pose=pose))
+
+    between_rules: list[dict[str, Any]] = []
+    for ac in tensor.area_connections:
+        _collect_static(ac.mechanism, ac.static)
+        entry: dict[str, Any] = {
+            "source_area": ac.source_area,
+            "source_layer": ac.source_layer,
+            "source_neuron_type": ac.source_neuron_type,
+            "target_area": ac.target_area,
+            "target_layer": ac.target_layer,
+            "target_neuron_type": ac.target_neuron_type,
+            "mechanism": ac.mechanism,
+            "w_mech": float(ac.plastic.w_mech),
+        }
+        if ac.probability is not None:
+            entry["probability"] = float(ac.probability)
+        if ac.delay_ms is not None:
+            entry["delay_ms"] = float(ac.delay_ms)
+        if ac.sampling is not None:
+            entry["sampling"] = str(ac.sampling)
+        if ac.in_degree is not None:
+            entry["in_degree"] = float(ac.in_degree)
+        between_rules.append(entry)
+
+    src_hash = phenotype_sha256(tensor)
+    desc = description or (
+        f"structural_statistical_lossy compression of {tensor.name!r} "
+        f"(source_phenotype_sha256={src_hash[:16]})"
+    )
+    genome = PseudoGenome(
+        name=name or f"{tensor.name}_compressed",
+        description=desc,
+        areas=tuple(areas),
+        area_connections=tuple(between_rules),
+        development_parameters={"fraction_jitter_sigma": 0.0},
+        mechanism_tau_ms=mech_tau,
+        mechanism_reversal_mV=mech_rev,
+        emitter=emitter_name,
+        emitter_params=emitter_params,
+    )
+    validate_genome(genome)
+    return genome
+
+
+def jdna_compression_report(
+    source_tensor: NeuronalTensor,
+    genome: PseudoGenome,
+    *,
+    dev_seed: int = 0,
+) -> dict[str, Any]:
+    """Evaluate canonical size and round-trip structural fidelity of ``develop(genome)`` vs source."""
+    reconstructed = develop(genome, seed=dev_seed)
+    canonical_payload = json.dumps(_area_to_dict_outer(genome), sort_keys=True, separators=(",", ":"))
+    genome_bytes = len(canonical_payload.encode("utf-8"))
+
+    src_layers = {(a.name, ly.name): ly for a in source_tensor.areas for ly in a.layers}
+    rec_layers = {(a.name, ly.name): ly for a in reconstructed.areas for ly in a.layers}
+    src_total = sum(ly.n_neurons for ly in src_layers.values())
+    rec_total = sum(ly.n_neurons for ly in rec_layers.values())
+    max_layer_count_err = max(
+        abs(src_layers[k].n_neurons - rec_layers[k].n_neurons) for k in src_layers
+    )
+    max_frac_err = 0.0
+    for k, ly_s in src_layers.items():
+        ly_r = rec_layers[k]
+        fs = {nt.name: float(nt.fraction or 0.0) for nt in ly_s.neuron_types}
+        fr = {nt.name: float(nt.fraction or 0.0) for nt in ly_r.neuron_types}
+        for ct in set(fs) | set(fr):
+            max_frac_err = max(max_frac_err, abs(fs.get(ct, 0.0) - fr.get(ct, 0.0)))
+
+    def _rule_map(t: NeuronalTensor) -> dict[tuple[str, ...], tuple[float | None, float, float | None]]:
+        rm: dict[tuple[str, ...], tuple[float | None, float, float | None]] = {}
+        for a in t.areas:
+            for c in a.inter_connections:
+                rm[(a.name, c.source_layer, c.source_neuron_type, a.name, c.target_layer, c.target_neuron_type, c.mechanism)] = (
+                    None if c.probability is None else float(c.probability),
+                    float(c.plastic.w_mech),
+                    None if c.delay_ms is None else float(c.delay_ms),
+                )
+        for ac in t.area_connections:
+            rm[(ac.source_area, ac.source_layer, ac.source_neuron_type, ac.target_area, ac.target_layer, ac.target_neuron_type, ac.mechanism)] = (
+                None if ac.probability is None else float(ac.probability),
+                float(ac.plastic.w_mech),
+                None if ac.delay_ms is None else float(ac.delay_ms),
+            )
+        return rm
+
+    src_rm = _rule_map(source_tensor)
+    rec_rm = _rule_map(reconstructed)
+    max_prob_err = 0.0
+    max_w_err = 0.0
+    max_delay_err = 0.0
+    for k, (sp, sw, sd) in src_rm.items():
+        rp, rw, rd = rec_rm[k]
+        if sp is not None and rp is not None:
+            max_prob_err = max(max_prob_err, abs(sp - rp))
+        max_w_err = max(max_w_err, abs(sw - rw))
+        if sd is not None and rd is not None:
+            max_delay_err = max(max_delay_err, abs(sd - rd))
+
+    return {
+        "compression_kind": "structural_statistical_lossy",
+        "genome_bytes": genome_bytes,
+        "source_phenotype_sha256": phenotype_sha256(source_tensor),
+        "reconstructed_phenotype_sha256": phenotype_sha256(reconstructed),
+        "n_neurons": src_total,
+        "n_areas": len(source_tensor.areas),
+        "n_layers": len(src_layers),
+        "n_within_rules": sum(len(a.inter_connections) for a in source_tensor.areas),
+        "n_between_rules": len(source_tensor.area_connections),
+        "total_neurons_match": src_total == rec_total,
+        "max_layer_count_err": int(max_layer_count_err),
+        "max_cell_type_fraction_err": float(max_frac_err),
+        "max_prob_err": float(max_prob_err),
+        "max_weight_err": float(max_w_err),
+        "max_delay_err": float(max_delay_err),
+    }

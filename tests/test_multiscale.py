@@ -746,3 +746,215 @@ def test_pkpd_rule_grad_mode_changes_the_derivative_at_the_cusp():
     assert not np.isfinite(occupancy_slope("exact", 0.0))
     regularized = occupancy_slope("regularized", 1e-3)
     assert np.isfinite(regularized) and regularized > 0.0
+
+
+# --- JOSS v0.6.0 multiscale modules: 3D probes, Nernst/clamp/NT, JDNA compression ---
+
+
+def _joss_sample_cell():
+    from jaxfne.fields import profile_cell
+
+    edges = np.linspace(1090.0, 290.0, 5)
+    return profile_cell(
+        soma_z_um=1100.0,
+        soma_diam_um=20.0,
+        soma_length_um=20.0,
+        branches=[{"edges_um": edges, "area_um2": np.full(4, np.pi * 3.0 * 200.0), "diam_um": np.full(4, 3.0)}],
+    )
+
+
+def test_dbc_and_neuropixels_probe_geometry_and_validation():
+    from jaxfne.fields import ElectrodeProbe, make_dbc_probe, make_neuropixels_probe
+
+    dbc = make_dbc_probe(n_contacts=8, pitch_um=50.0, tip_z_um=1000.0, angle_deg=0.0)
+    assert dbc.positions_um.shape == (8, 3)
+    assert np.allclose(dbc.positions_um[:, 0], 0.0)
+    assert np.allclose(dbc.positions_um[:, 1], 0.0)
+    assert np.allclose(dbc.positions_um[:, 2], 1000.0 - 50.0 * np.arange(8))
+
+    npx = make_neuropixels_probe(n_contacts=8, row_pitch_um=20.0, col_pitch_um=32.0, stagger_um=16.0, angle_deg=30.0)
+    assert npx.positions_um.shape == (8, 3)
+    assert np.max(np.abs(npx.positions_um[:, 0])) > 10.0
+
+    with pytest.raises(ValueError, match="non-negative|>= 0"):
+        ElectrodeProbe(name="bad", positions_um=np.zeros((2, 3)), contact_impedance_mohm=-1.0)
+    with pytest.raises(ValueError, match="> 0"):
+        ElectrodeProbe(name="bad", positions_um=np.zeros((2, 3)), input_impedance_mohm=0.0)
+
+
+def test_line_source_matrix_3d_matches_1d_vertical_limit():
+    from jaxfne.fields import line_source_matrix, line_source_matrix_3d, make_dbc_probe
+
+    cell = _joss_sample_cell()
+    radii = np.array([25.0, 60.0, 110.0])
+    cell_xy = np.column_stack([radii, np.zeros_like(radii)])
+    probe = make_dbc_probe(n_contacts=10, pitch_um=80.0, tip_z_um=1200.0, angle_deg=0.0)
+    m1 = line_source_matrix(cell, probe.positions_um[:, 2], radii_um=radii, sigma_S_m=0.3, min_distance_um=10.0)
+    m3 = line_source_matrix_3d(cell, probe, cell_xy_um=cell_xy, sigma_S_m=0.3, min_distance_um=10.0)
+    assert np.allclose(m1, m3, rtol=1e-12, atol=1e-12)
+
+
+def test_apply_probe_impedance_identity_dc_cutoff_and_grad():
+    from jaxfne.fields import apply_probe_impedance
+
+    dt_ms = 0.05
+    t = jnp.arange(0.0, 200.0, dt_ms)
+    sig = jnp.sin(2.0 * jnp.pi * 0.02 * t)
+
+    y0 = apply_probe_impedance(sig, dt_ms, contact_impedance_mohm=0.0, shunt_capacitance_pf=0.0)
+    assert np.allclose(np.asarray(y0), np.asarray(sig), atol=1e-7)
+
+    r_e, c_in, r_in = 100.0, 100.0, 1000.0
+    g_dc_expected = r_in / (r_e + r_in)
+    step = jnp.ones((4000,))
+    y_dc = apply_probe_impedance(step, dt_ms, contact_impedance_mohm=r_e, shunt_capacitance_pf=c_in, input_impedance_mohm=r_in)
+    assert abs(float(y_dc[-1]) - g_dc_expected) < 1e-4
+
+    tau_eff_s = (r_e * r_in / (r_e + r_in)) * c_in * 1e-6
+    f_c_khz = (1.0 / (2.0 * np.pi * tau_eff_s)) * 1e-3
+    tt = jnp.arange(0.0, 100.0, 0.01)
+    sine_fc = jnp.sin(2.0 * jnp.pi * f_c_khz * tt)
+    y_fc = apply_probe_impedance(sine_fc, 0.01, contact_impedance_mohm=r_e, shunt_capacitance_pf=c_in, input_impedance_mohm=r_in)
+    amp_ratio = float(jnp.max(jnp.abs(y_fc[-2000:]))) / (g_dc_expected / np.sqrt(2.0))
+    assert abs(amp_ratio - 1.0) < 0.03
+
+    def _loss(re_val):
+        y = apply_probe_impedance(sig, dt_ms, contact_impedance_mohm=re_val, shunt_capacitance_pf=50.0, input_impedance_mohm=1000.0)
+        return jnp.mean(y**2)
+
+    g = float(jax.grad(_loss)(jnp.asarray(10.0)))
+    assert np.isfinite(g) and g < 0.0
+
+
+def test_nernst_ion_pool_and_nt_pool():
+    from jaxfne.multiscale import IonPoolSpec, nernst_potential_mV, step_ion_concentration, step_neurotransmitter_pool
+
+    ek = float(nernst_potential_mV(3.5, 140.0, valence=1, temperature_K=310.15))
+    ena = float(nernst_potential_mV(145.0, 15.0, valence=1, temperature_K=310.15))
+    assert -100.0 < ek < -97.0
+    assert 59.0 < ena < 62.0
+
+    with pytest.raises(ValueError, match="non-zero"):
+        nernst_potential_mV(3.5, 140.0, valence=0)
+    with pytest.raises(ValueError, match="strictly positive"):
+        nernst_potential_mV(-1.0, 140.0, valence=1)
+
+    pool = IonPoolSpec(
+        ion_name="K+", valence=1, c_rest_mM=3.5, c_other_mM=140.0, is_extracellular=True,
+        tau_clear_ms=100.0, flux_scale_mM_per_uA_cm2_ms=0.05,
+    )
+    c_high, e_high = step_ion_concentration(jnp.asarray(3.5), jnp.asarray(10.0), 10.0, pool)
+    c_rel, _ = step_ion_concentration(jnp.asarray(6.0), jnp.asarray(0.0), 10.0, pool)
+    assert float(c_high) > 3.5 and float(e_high) > ek
+    assert 3.5 < float(c_rel) < 6.0
+
+    nt, r = step_neurotransmitter_pool(jnp.asarray(0.0), jnp.asarray(0.0), jnp.asarray(1.0), 0.5)
+    assert float(nt) > 0.0 and 0.0 <= float(r) <= 1.0
+    nt2, r2 = step_neurotransmitter_pool(nt, r, jnp.asarray(0.0), 50.0)
+    assert float(nt2) < float(nt) and float(r2) < float(r)
+
+
+def test_voltage_clamp_ohm_law_and_series_resistance_escape():
+    from jaxfne.multiscale import ChannelSpec, simulate_voltage_clamp
+
+    v_cmd = jnp.full((400,), -45.0)
+    ideal = simulate_voltage_clamp([], v_cmd, 0.1, g_leak_mS_cm2=0.3, e_leak_mV=-65.0, area_cm2=1e-4, r_series_mohm=0.0)
+    expected_nA = 0.3 * (-45.0 - (-65.0)) * 1e-4 * 1e3
+    assert abs(float(ideal["i_clamp_nA"][-1]) - expected_nA) < 1e-4
+
+    def _init(v, _p):
+        return jnp.zeros_like(v)[..., None]
+
+    def _step(g, v, dt, _p):
+        inf = jax.nn.sigmoid((v + 30.0) / 6.0)
+        return (inf + (g[..., 0] - inf) * jnp.exp(-dt / 1.0))[..., None]
+
+    def _cond(g, _v, _p):
+        return 20.0 * g[..., 0]
+
+    ch = [ChannelSpec("Na_simple", 1, 50.0, _init, _step, _cond)]
+    vc_step = jnp.where(jnp.arange(400) >= 50, 0.0, -70.0)
+    res_ideal = simulate_voltage_clamp(ch, vc_step, 0.05, r_series_mohm=0.0)
+    res_rs = simulate_voltage_clamp(ch, vc_step, 0.05, r_series_mohm=15.0)
+    assert np.allclose(
+        np.asarray(res_rs["i_clamp_nA"]),
+        (np.asarray(vc_step) - np.asarray(res_rs["v_m_mV"])) / 15.0,
+        atol=1e-4,
+    )
+    assert float(jnp.min(res_rs["i_channels_nA"]["Na_simple"])) > float(jnp.min(res_ideal["i_channels_nA"]["Na_simple"]))
+
+
+def test_ion_nernst_hdp_rule_registration_and_zero_gain_reduction():
+    from jaxfne.hdp_rule import HDPRuleContext, get_hdp_rule
+    from jaxfne.multiscale import ION_NERNST_RULE_NAME, register_ion_nernst_hdp_rule
+
+    desc = register_ion_nernst_hdp_rule()
+    assert desc.name == ION_NERNST_RULE_NAME
+    reg_desc, step_fn = get_hdp_rule(ION_NERNST_RULE_NAME)
+    assert reg_desc.aux_layout == "per_neuron"
+    assert reg_desc.theta_targets == ("drive_bias",)
+
+    n = 4
+    ctx_zero = HDPRuleContext(
+        H=jnp.ones((n,)),
+        aux=jnp.stack([jnp.full((n,), 3.5), jnp.zeros((n,))], axis=-1),
+        v=jnp.full((n,), -65.0),
+        u=jnp.zeros((n,)),
+        spikes=jnp.array([1.0, 0.0, 1.0, 0.0]),
+        prev_spikes=jnp.zeros((n,)),
+        syn_state=jnp.zeros((n,)),
+        w=jnp.ones((1,)),
+        pre=jnp.array([0], dtype=jnp.int32),
+        post=jnp.array([1], dtype=jnp.int32),
+        exc_mask=jnp.array([True]),
+        dt=jnp.asarray(0.5),
+        n_neurons=n,
+        rule_params={**reg_desc.default_params, "gain_bias_per_mV": 0.0},
+        key=jax.random.PRNGKey(0),
+    )
+    upd_zero = step_fn(ctx_zero)
+    assert np.allclose(np.asarray(upd_zero.j_theta["drive_bias"]), 0.0)
+    assert float(upd_zero.j_aux[0, 0]) > 0.0
+
+
+def test_jdna_compress_roundtrip_and_refusals():
+    from jaxfne.jdna import compress_to_jdna, develop, jdna_compression_report, load_canonical_pseudogenome
+
+    base = load_canonical_pseudogenome("canonical-v1-column-1000n")
+    tensor = develop(base, seed=0)
+    comp = compress_to_jdna(tensor, name="test_roundtrip")
+    rep = jdna_compression_report(tensor, comp, dev_seed=0)
+    assert rep["compression_kind"] == "structural_statistical_lossy"
+    assert rep["total_neurons_match"] is True
+    assert rep["max_layer_count_err"] == 0
+    assert rep["max_cell_type_fraction_err"] == 0.0
+    assert rep["max_prob_err"] == 0.0
+    assert rep["max_weight_err"] == 0.0
+    assert rep["genome_bytes"] > 0
+
+    with pytest.raises(TypeError, match="NeuronalTensor"):
+        compress_to_jdna({"not": "a tensor"})
+    with pytest.raises(ValueError, match="fraction_tolerance_margin"):
+        compress_to_jdna(tensor, fraction_tolerance_margin=1.5)
+
+
+def test_joss_showcase_smoke():
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "examples" / "joss_all_in_one_cortical_circuit.py"
+    spec = importlib.util.spec_from_file_location("joss_showcase", script)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec is not None and spec.loader is not None
+    spec.loader.exec_module(mod)
+    out = mod.run_showcase()
+    s = out["summary"]
+    assert s["dipole_net_current_max_abs_nA"] == 0.0
+    assert s["grad_recovery_rel_err"] < 1e-3
+    assert s["jdna_roundtrip"]["max_layer_count_err"] == 0
+    assert s["vc_peak_na_rs15_nA"] > s["vc_peak_na_ideal_nA"]
+    ht = s["hstate_toggles"]
+    assert ht["zero_gain_reduction_max_abs_mV"] < 1e-4
+    assert ht["pkpd_w_on_nS"] > ht["pkpd_w_off_nS"] + 0.1
+    assert ht["ion_vm_max_diff_mV"] > 1e-3
+    assert ht["macro_vm_max_diff_mV"] > 1e-3
