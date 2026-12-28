@@ -1,6 +1,6 @@
 """Executable worked examples and multi-seed flagship analysis for the JaxFNE preprint.
 
-Verified against ``jaxfne==0.5.15``; the ``Model.tune()`` results of example 5 are from v0.5.18.
+Verified against ``jaxfne==0.5.19``; v0.5.18 gives the same ``Model.tune()`` results in example 5.
 Usage:
   python paper/source_to_field/worked_examples.py --examples-only
   python paper/source_to_field/worked_examples.py --all
