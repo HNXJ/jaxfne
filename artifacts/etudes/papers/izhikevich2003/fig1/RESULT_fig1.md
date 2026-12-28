@@ -1,7 +1,7 @@
 # Izhikevich 2003 Fig. 1 (model traces only): result
 
 Criteria: `PREREG_fig1.md` (**draft, not owner-signed; pinned and committed at `779cc3de0463f15a83dbd0d68d8297f09dc7ecbd` before the run**).
-Script: `run_fig1.py` · Receipt: `scores/fig1_score.json` · Backend: CPU (`float32`, `dt_ms = 0.1`, `I = 10.0`, `3200` steps). Since then, the runner's import lines were changed on 2026-12-27, after the run, so that it always loads this repository's `jaxfne`; its functions and constants are those of the run.
+Script: `run_fig1.py` · Receipt: `scores/fig1_score.json` · Backend: CPU (`float32`, `dt_ms = 0.1`, `I = 10.0`, `3200` steps). `run_fig1.py` differs in two ways from the version at `779cc3de`, the commit named in the receipt: one loading helper is written out inline (since `e461675f`, which added the receipt), and the repository root is put on the import path at the top of the file (added after the run). The constants and criteria are unchanged.
 Option A ruling (`artifacts/etudes/meta/VERDICT_SCALE.md`, HN `2026-12-25`): all three rows (`1 RS`, `1 IB`, `1 FS`) remain in the inventory and **only the model trace is scored**; the rat motor-cortex recordings are unpublished and not compared.
 
 **Known outcomes.** The three primary runs use the kernel, parameters, step and rules of the signed Fig. 2 runs `C1`, `C2` and `C4` and give the same numbers, so their outcomes were known when these criteria were written. They place the Fig. 1 panels on the scale; they are no new evidence.

@@ -1,7 +1,7 @@
 # CAMINOS Fig. 5B top — Spiking Raster Result
 
 **Status:** Draft, not owner-signed (`owner_signed: false`).
-**Pre-run freeze:** [PREREG_5b_raster.md](PREREG_5b_raster.md) (`a69d8c0a`). The receipt's `code_sha`, `4ed31af12cb36536a861542c8dff15b5ba7dc1c4`, is the same freeze commit before it was rebased onto `dev`; it is not on the remote, and its criteria and runner files are identical to those of `a69d8c0a`. Since then, the runner's import lines were changed on 2026-12-27, after the run, so that it always loads this repository's `jaxfne`; its functions and constants are those of the run.
+**Pre-run freeze:** [PREREG_5b_raster.md](PREREG_5b_raster.md) (`a69d8c0a`). The receipt's `code_sha`, `4ed31af12cb36536a861542c8dff15b5ba7dc1c4`, is the same freeze commit before it was rebased onto `dev`; it is not on the remote, and its criteria and runner files are identical to those of `a69d8c0a`. After the run, the runner's lookup of the repository root was shortened and a check that `jaxfne` comes from this repository was added; its functions and constants are unchanged.
 **Receipt:** [scores/5b_raster_score.json](scores/5b_raster_score.json).
 **Runtime:** CPU-only `float32`, `edge_delivery="event"` (`order_exact=True`), `T = 2.0 s` (`0.5 s` burn-in, `1.5 s` analysis window), total `149.8 s`.
 Prepared by: HN.
