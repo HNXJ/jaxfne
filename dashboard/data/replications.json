@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-28T00:10:49Z",
-    "dev_sha": "ebaa817128ba1dd2771600f8e4efb27b70debf0f",
-    "data_revision": "9d7571e8c6d02e514ea777207cd22ba0e39f09bc2034b0c770d5d4312a3350dd"
+    "utc": "2026-12-28T00:46:39Z",
+    "dev_sha": "e5eec7af6baa08e24a2b00d12906d460bb2c73b8",
+    "data_revision": "94740cb9918f19b9d27b11138ad9bc8f08f47d65952ceaba8dfd7e03fe367272"
   },
   "papers": [
     {
@@ -3403,69 +3403,6 @@
             }
           }
         ],
-        "pending_criteria": []
-      },
-      "replica": {
-        "score": null,
-        "panels": 0,
-        "excluded": 0,
-        "counts": {
-          "pass": 0,
-          "partial": 0,
-          "fail": 0,
-          "not run": 0
-        },
-        "states": {
-          "pass": 0,
-          "conditional pass": 0,
-          "recovery pass (minimal)": 0,
-          "recovery pass (considerable)": 0,
-          "partial": 0,
-          "recovery open": 0,
-          "fail": 0,
-          "missing": 0,
-          "not run": 0
-        },
-        "same_as": null,
-        "scope": null,
-        "items": [],
-        "open": null
-      },
-      "lesson": null
-    },
-    {
-      "id": "qlearning",
-      "title": "Q-learning on jaxfne network features",
-      "citation": "Watkins and Dayan 1992 (learning rule)",
-      "class": "in progress",
-      "question": "Can a linear Q-learner on network spike counts learn the optimal policy of chain5 and corridor7?",
-      "page": "models/qlearning.md",
-      "notebook": null,
-      "release": "0.5.6",
-      "tier": "T-task",
-      "stage": "P3",
-      "grammar": null,
-      "lane": {
-        "branch": "dev",
-        "sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7"
-      },
-      "stage_artifacts": [],
-      "verdict": null,
-      "verdict_note": null,
-      "summary": "Network features reach and hold the corridor7 policy in 5 of 5 seeds, later than tabular (222–486 episodes against 2–23) with about a third of its Q error; the flat control never learns it.",
-      "preregs": [],
-      "criteria": [],
-      "sensitivity": [],
-      "charts": [],
-      "open": [
-        "Why the network code has lower Q error is untested (no ablation)."
-      ],
-      "verdict_summary": {
-        "kind": "paper",
-        "paper": null,
-        "library": null,
-        "methods": null,
-        "failed_criteria": [],
         "pending_criteria": []
       },
       "replica": {
@@ -11542,10 +11479,10 @@
     }
   ],
   "overview": {
-    "papers": 18,
+    "papers": 17,
     "by_paper": {
       "mixed": 4,
-      "in progress": 6,
+      "in progress": 5,
       "pending": 6,
       "reproduced (conditional)": 2
     },

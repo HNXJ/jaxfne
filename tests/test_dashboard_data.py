@@ -1272,7 +1272,7 @@ def real_lessons():
 LESSON_PAPERS = ("caminos", "caminos-cellrep", "jansenrit1995", "izhikevich2003", "gsdr2026", "wacongne2012",
                  "lee2025", "pcl-fig3", "pcl-fig2", "mejias2016", "brunel2000", "vogels2011", "potjans2014",
                  "destexhe2009")
-NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01", "qlearning")
+NO_LESSON_YET = ("soplata2017", "liang2015_pknmm", "mazzoni2015", "hh-at01")
 
 
 def test_the_committed_data_holds_a_lesson_for_the_listed_papers_only():
@@ -1551,6 +1551,7 @@ def test_the_ruled_verdicts_are_in_the_sources():
             states["gsdr2026"]["2C"]) == ("recovery pass (considerable)",
                                           "recovery pass (considerable)",
                                           "recovery open"), states["gsdr2026"]
+    assert "qlearning" not in {p["id"] for p in doc["papers"]}
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
     brunel = real_paper(doc, "brunel2000")
     assert brunel["replica"]["score"] == 75, brunel["replica"]

@@ -7,27 +7,6 @@
     "todo": "T-30"
   },
   {
-    "rule": "R1",
-    "path": "artifacts/etudes/papers/qlearning",
-    "message": "stage P3 paper 'qlearning' lacks the P1 record SOURCE_P1.md",
-    "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
-    "todo": "T-30"
-  },
-  {
-    "rule": "R1",
-    "path": "artifacts/etudes/papers/qlearning",
-    "message": "stage P3 paper 'qlearning' lacks the P2 record PORT_SPEC.md",
-    "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
-    "todo": "T-30"
-  },
-  {
-    "rule": "R1",
-    "path": "artifacts/etudes/papers/qlearning",
-    "message": "stage P3 paper 'qlearning' lacks the P3 record PREREG_P3*.md (or prereg/P3_*.md)",
-    "reason": "audit 2026-10-17. Hamm exception 2026-11-23 (G2, plan §10.3 item 4: outside 0.5.10 scope).",
-    "todo": "T-30"
-  },
-  {
     "rule": "R6",
     "path": "artifacts/etudes/papers/brunel2000",
     "message": "holds 13 files (at most 7)",

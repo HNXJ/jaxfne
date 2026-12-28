@@ -2020,30 +2020,6 @@
       ]
     },
     {
-      "id": "qlearning",
-      "title": "Q-learning on jaxfne network features",
-      "citation": "Watkins and Dayan 1992 (learning rule)",
-      "class": "in progress",
-      "question": "Can a linear Q-learner on network spike counts learn the optimal policy of chain5 and corridor7?",
-      "page": "models/qlearning.md",
-      "release": "0.5.6",
-      "tier": "T-task",
-      "stage": "P3",
-      "lane": {
-        "branch": "dev",
-        "sha": "517a6a2673c277bd589e91da7be8a8eeb83f01c7"
-      },
-      "summary": "Network features reach and hold the corridor7 policy in 5 of 5 seeds, later than tabular (222\u2013486 episodes against 2\u201323) with about a third of its Q error; the flat control never learns it.",
-      "preregs": [],
-      "files": {},
-      "criteria": [],
-      "sensitivity": [],
-      "charts": [],
-      "open": [
-        "Why the network code has lower Q error is untested (no ablation)."
-      ]
-    },
-    {
       "id": "izhikevich2003",
       "lesson": {
         "claim": "One two-variable model with four parameters reproduces the spiking and bursting patterns of known cortical neurons, combining the plausibility of Hodgkin-Huxley-type models with the cost of integrate-and-fire, so that tens of thousands of neurons can run in real time.",
