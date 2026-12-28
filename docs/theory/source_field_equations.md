@@ -441,7 +441,7 @@ For **incoherent (uncorrelated) uniform-power sources** with $\mathbb{E}[I_m I_n
 
 $$P_{\mathrm{inc}}(c, \omega) = S(\omega) \sum_{m=1}^M \lvert K_m(c, \omega)\rvert^2 = \underbrace{M\,S(\omega)\,\lvert \bar{K}(c, \omega)\rvert^2}_{P_{\mathrm{coh}}} + \underbrace{S(\omega) \sum_{m=1}^M \lvert K_m(c, \omega) - \bar{K}(c, \omega)\rvert^2}_{P_{\mathrm{disp}}}.$$
 
-In particular, $P_{\mathrm{disp}} \ge 0$ vanishes if and only if $K_m(c, \omega)$ is spatially uniform across cells; when cells share the same summed drive but sit at distinct depths or lateral radii, $P_{\mathrm{disp}}$ quantifies the extra extracellular power created purely by spatial transfer dispersion. Machine-precision closure tests live in `tests/test_kirchhoff_lfp_dispersion_closure.py`.
+In particular, $P_{\mathrm{disp}} \ge 0$ vanishes if and only if $K_m(c, \omega)$ is spatially uniform across cells; when cells share the same summed drive but sit at distinct depths or lateral radii, $P_{\mathrm{disp}}$ quantifies the extra extracellular power created purely by spatial transfer dispersion. Machine-precision closure tests live in `tests/test_lfp_spectrum_and_cluster_ci.py`.
 
 ---
 

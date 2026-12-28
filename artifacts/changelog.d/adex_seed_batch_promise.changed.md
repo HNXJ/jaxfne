@@ -1,1 +1,0 @@
-- Restated the `simulate_adex_seed_batch` contract in `jaxfne/_model_simulate.py`: spikes and random draws match serial runs exactly, `V_m` stays within `1e-4 mV` away from spikes, and the spike upstroke time shift stays below `1e-4 ms`; existing test limits remain unchanged.

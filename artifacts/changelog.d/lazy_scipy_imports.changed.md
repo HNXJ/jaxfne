@@ -1,1 +1,0 @@
-- `import jaxfne` no longer loads `scipy.signal`, `scipy.optimize` or `scipy.fft`; they load when the analysis or field function that needs them first runs (about 0.35 s faster in a fresh process on one CPU host, 1.5 s to 1.15 s). The functions return the same values.
