@@ -2,13 +2,15 @@
 
 Verifies the HN (2026-12-25) ruling: exact checks run on the recording target
 (Linux x86_64 FMA CPU, jax < 0.12), while non-recording targets keep exact
-spikes/counts/shapes/topology and a measured rounding bound that rejects small
-planted errors (wrong counts, small parameter drift, sign flips).
+spikes (raster hashes included)/counts/shapes/topology and a measured rounding
+bound that rejects small planted errors (moved spikes, wrong counts, small
+parameter drift, row swaps, sign flips).
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
 
 import numpy as np
 import pytest
@@ -53,55 +55,74 @@ import test_score_field_invariant_checks as field_scores
         (dict(system="Linux", machine="aarch64", backend="cpu", jax_version="0.10.2", xla_flags=""), False),
         (dict(system="Windows", machine="AMD64", backend="cpu", jax_version="0.10.2", xla_flags=""), False),
         (dict(system="Linux", machine="x86_64", backend="gpu", jax_version="0.10.2", xla_flags=""), False),
+        # An unparsable jax version selects the strict branch.
+        (dict(system="Linux", machine="x86_64", backend="cpu", jax_version="unknown", xla_flags=""), True),
+        (dict(system="Linux", machine="x86_64", backend="cpu", jax_version="", xla_flags=""), True),
+        # With repeated ISA flags the last one counts.
+        (
+            dict(
+                system="Linux", machine="x86_64", backend="cpu", jax_version="0.10.2",
+                xla_flags="--xla_cpu_max_isa=AVX --xla_cpu_max_isa=AVX2",
+            ),
+            True,
+        ),
+        (
+            dict(
+                system="Linux", machine="x86_64", backend="cpu", jax_version="0.10.2",
+                xla_flags="--xla_cpu_max_isa=AVX2 --xla_cpu_max_isa=AVX",
+            ),
+            False,
+        ),
     ],
 )
 def test_is_recording_target_classification(kwargs, expected):
     assert is_recording_target(**kwargs) is expected
 
 
-def test_canary_fallback_allows_sha_drift_and_rejects_planted_errors():
-    reg = canary._read_register()["chains"]
+# Limits written out here, so a loosened constant in the canary module fails below.
+CANARY_LIMITS = [
+    ("hdp_plastic_w", "mean_V_m_mV", 0.0, 3 * 7.62e-3),
+    ("hdp_plastic_w", "final_weight_sum", 1e-5, 0.0),
+    ("field_lfp_csd", "lfp_rms", 3 * 6.18e-5, 0.0),
+    ("field_lfp_csd", "csd_rms", 3 * 1.04e-4, 0.0),
+]
 
-    # hdp_plastic_w: changed raster_sha256 with identical counts and within-bound floats passes.
-    entry3 = reg["hdp_plastic_w"]
-    exact3 = dict(entry3["exact"], raster_sha256="0" * 64)
-    floats3 = dict(entry3["floats"], mean_V_m_mV=entry3["floats"]["mean_V_m_mV"] + 0.008)
-    canary.check_chain_fallback(
-        "hdp_plastic_w", exact3, floats3, entry3, float_rtol=5e-4, float_atol_mv=2e-2,
-    )
 
-    # Planted wrong spike count fails.
-    bad_count = dict(exact3)
+@pytest.mark.parametrize(("chain", "key", "rtol", "atol"), CANARY_LIMITS)
+def test_canary_fallback_float_limit_is_tight(chain, key, rtol, atol):
+    entry = canary._read_register()["chains"][chain]
+    want = entry["floats"][key]
+    limit = atol + rtol * abs(want)
+    for sign in (1.0, -1.0):
+        inside = dict(entry["floats"], **{key: want + sign * 0.9 * limit})
+        canary.check_chain_fallback(chain, dict(entry["exact"]), inside, entry)
+        outside = dict(entry["floats"], **{key: want + sign * 1.1 * limit})
+        with pytest.raises(AssertionError, match=key):
+            canary.check_chain_fallback(chain, dict(entry["exact"]), outside, entry)
+
+
+@pytest.mark.parametrize("chain", ["hdp_plastic_w", "field_lfp_csd"])
+def test_canary_fallback_rejects_changed_raster_and_count(chain):
+    entry = canary._read_register()["chains"][chain]
+    floats = dict(entry["floats"])
+    canary.check_chain_fallback(chain, dict(entry["exact"]), floats, entry)
+
+    # Moved spikes with identical counts and floats fail.
+    moved = dict(entry["exact"], raster_sha256="0" * 64)
+    with pytest.raises(AssertionError, match="raster_sha256"):
+        canary.check_chain_fallback(chain, moved, floats, entry)
+
+    bad_count = dict(entry["exact"])
     bad_count["spikes/E"] += 1
     with pytest.raises(AssertionError, match="spikes/E"):
-        canary.check_chain_fallback(
-            "hdp_plastic_w", bad_count, floats3, entry3, float_rtol=5e-4, float_atol_mv=2e-2,
-        )
+        canary.check_chain_fallback(chain, bad_count, floats, entry)
 
-    # Planted 0.5% weight perturbation fails.
-    bad_weight = dict(entry3["floats"], final_weight_sum=entry3["floats"]["final_weight_sum"] * 1.005)
-    with pytest.raises(AssertionError, match="final_weight_sum"):
-        canary.check_chain_fallback(
-            "hdp_plastic_w", exact3, bad_weight, entry3, float_rtol=5e-4, float_atol_mv=2e-2,
-        )
 
-    # Planted 0.1 mV shift fails.
-    bad_vm = dict(entry3["floats"], mean_V_m_mV=entry3["floats"]["mean_V_m_mV"] + 0.1)
-    with pytest.raises(AssertionError, match="mean_V_m_mV"):
-        canary.check_chain_fallback(
-            "hdp_plastic_w", exact3, bad_vm, entry3, float_rtol=5e-4, float_atol_mv=2e-2,
-        )
-
-    # field_lfp_csd: planted 0.5% LFP perturbation and sign flip on CSD both fail.
-    entry5 = reg["field_lfp_csd"]
-    exact5 = dict(entry5["exact"], raster_sha256="f" * 64)
-    bad_lfp = dict(entry5["floats"], lfp_rms=entry5["floats"]["lfp_rms"] * 1.005)
-    with pytest.raises(AssertionError, match="lfp_rms"):
-        canary.check_chain_fallback("field_lfp_csd", exact5, bad_lfp, entry5, float_rtol=5e-4)
-
-    bad_csd = dict(entry5["floats"], csd_rms=-entry5["floats"]["csd_rms"])
+def test_canary_fallback_rejects_csd_sign_flip():
+    entry = canary._read_register()["chains"]["field_lfp_csd"]
+    bad_csd = dict(entry["floats"], csd_rms=-entry["floats"]["csd_rms"])
     with pytest.raises(AssertionError, match="csd_rms"):
-        canary.check_chain_fallback("field_lfp_csd", exact5, bad_csd, entry5, float_rtol=5e-4)
+        canary.check_chain_fallback("field_lfp_csd", dict(entry["exact"]), bad_csd, entry)
 
 
 def test_consolidation_emitters_fallback_rejects_planted_errors():
@@ -138,7 +159,12 @@ def test_consolidation_emitters_fallback_rejects_planted_errors():
 
 
 def test_lane6b_positions_fallback_rejects_planted_errors():
-    # Obtain the live canonical positions on this target as a clean baseline.
+    # The stored array is the recorded one: it hashes to the pinned digest.
+    ref = lane6b.CANONICAL_POS_REF
+    assert hashlib.sha256(ref.tobytes()).hexdigest() == (
+        "94cb0202cb49e7b504ccd716ef1bee1b4f6530dac7135c084127338b4df60080")
+
+    # The live canonical positions on this target pass.
     import jaxfne as jtfne
 
     tensor = jtfne.load_canonical_neuronal_tensor("default-column")
@@ -146,25 +172,38 @@ def test_lane6b_positions_fallback_rejects_planted_errors():
     pos = np.ascontiguousarray(np.asarray(model.params["positions"]))
     lane6b.check_canonical_positions_fallback(pos)
 
-    # Planted small perturbation (1e-4 on a single coordinate) fails.
-    bad_pos = pos.copy()
+    # Controls start from the stored array, so they mean the same on every target.
+    check = lane6b.check_canonical_positions_fallback
+
+    def rejected(bad):
+        with pytest.raises(AssertionError):
+            check(bad)
+
+    # One ULP of a z value passes, two ULPs fail.
+    one_ulp = ref.copy()
+    one_ulp[0, 2] = np.nextafter(one_ulp[0, 2], np.float32(1.0))
+    check(one_ulp)
+    two_ulp = one_ulp.copy()
+    two_ulp[0, 2] = np.nextafter(two_ulp[0, 2], np.float32(1.0))
+    rejected(two_ulp)
+
+    # Swapped and shuffled rows keep every column summary and still fail.
+    swapped = ref.copy()
+    swapped[[0, 1]] = swapped[[1, 0]]
+    rejected(swapped)
+    shuffled = ref[np.random.default_rng(0).permutation(len(ref))]
+    assert not np.array_equal(shuffled, ref)
+    rejected(shuffled)
+
+    # Small perturbation, sign flip, wrong shape and NaN fail.
+    bad_pos = ref.copy()
     bad_pos[0, 0] += np.float32(1e-4)
-    with pytest.raises(AssertionError):
-        lane6b.check_canonical_positions_fallback(bad_pos)
-
-    # Sign flip fails.
-    with pytest.raises(AssertionError):
-        lane6b.check_canonical_positions_fallback(-pos)
-
-    # Wrong shape fails.
-    with pytest.raises(AssertionError):
-        lane6b.check_canonical_positions_fallback(pos[:-1])
-
-    # NaN fails.
-    nan_pos = pos.copy()
+    rejected(bad_pos)
+    rejected(-ref)
+    rejected(ref[:-1])
+    nan_pos = ref.copy()
     nan_pos[0, 0] = np.nan
-    with pytest.raises(AssertionError):
-        lane6b.check_canonical_positions_fallback(nan_pos)
+    rejected(nan_pos)
 
 
 def test_field_score_fallback_rejects_planted_errors():

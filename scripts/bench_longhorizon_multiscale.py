@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Smoke benchmark for continuous non-reset multi-timescale integration (200-900 s).
+"""Smoke benchmark for continuous non-reset integration.
+
+Streams an AdEx run of ``--duration-s`` in chunks and reports time and RSS.
+Separately, a fixed 200-step STDP run (independent of ``--duration-s``) reports
+whether its weights moved and how far float32 and float64 weights differ.
 
 Usage:
     python scripts/bench_longhorizon_multiscale.py --duration-s 200 --chunk-s 20 --n-neurons 32 --backend cpu
@@ -89,7 +93,7 @@ def main() -> int:
         rss_peak = max(rss_peak, _rss_mib())
     wall_s = time.perf_counter() - t0
 
-    # Quick float32 vs float64 STDP streaming ULP-stall check
+    # Fixed 200-step STDP run, float32 vs float64; --duration-s does not reach it.
     _, exc_mask, inh_mask, W = jtfne.make_ei_cloud_network(min(12, args.n_neurons), seed=7)
     n_stdp = W.shape[0]
     rng = np.random.default_rng(7)
@@ -138,9 +142,8 @@ def main() -> int:
         "rss_start_mib": round(rss_start, 2),
         "rss_peak_mib": round(rss_peak, 2),
         "rss_delta_mib": round(rss_peak - rss_start, 2),
-        "ulp_stall_detected": delta_w == 0.0,
-        "stdp_ulp_check_steps": 200,
-        "max_abs_f32_vs_f64_diff": round(float(np.max(np.abs(w64 - w32))), 8),
+        "stdp_200_step_w_unchanged": delta_w == 0.0,
+        "stdp_200_step_max_abs_w_f32_vs_f64": round(float(np.max(np.abs(w64 - w32))), 8),
     }
     print(json.dumps(out, indent=2))
     return 0
