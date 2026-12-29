@@ -8,13 +8,8 @@ Each line has its todo row, named in the line.
 ## Owner-Held / Blocked Decisions
 
 - O-ARXIV arXiv preprint upload & 100/100 acceptance for `paper/source_to_field/main.pdf` + `supplement.pdf` (*JaxFNE: A Differentiable Toolbox for Multiscale Neural Modeling and Extracellular Field Simulation*, `v0.5.15` clean-checkout baseline; private-review circulation independent) | Hamm | since 2026-12-10 | closes when Hamm declares 100/100 and approves/uploads to arXiv
+- O-JOSS-PAPER1 Owner metadata (`[OWNER-FILL]` / `[OWNER-CONFIRM]` in `paper/paper.md`), final manuscript approval, `main` promotion, release tag, and JOSS submission | HN | since 2026-12-29 | closes when HN fills metadata, approves `paper/paper.md`, and authorizes release/submission
 
 ## Consumer-Ranked Active (0.5.18 — LANSA / LANSA-SCZ / SCZ / Fixation)
 
 *(None — `O-0518-FIELD` closed on `dev`; `LANSA-SCZ`/`SCZ` blocked on Mulvey 2025 `media-2.xlsx`, `Fixation-GLO` has 0 active `jaxfne` blocker.)*
-
-## Deferred (0.5.18 — No Active Consumer Blocker)
-
-- O-0518-AGSDR [Deferred] `agsdr_optax_transform` landed (`185181ad`); optional `aux_updates` wiring in `Model.tune()` deferred until consumer request (`task-0518-agsdr`) | agent | since 2026-12-17 | closes when requested & verified
-- O-0518-OPTAX [Deferred] `optax_adamw` & raw `GradientTransformation` landed (`185181ad`); `v0.0.8` handle stubs (`_model_tune.py:483`, `handles.py:526`) & `core.py` slimming deferred (`task-0518-optax`) | agent | since 2026-12-17 | closes when consumer needs `Model.tune()` JIT `lax.scan`
-- O-0518-PERF [Deferred] `lax.scan` unroll/batch defaults deferred pending consumer bottleneck (`O1-04`, compiles counted per `Model`, done in `02496d1e`) (`task-0518-perf`) | agent | since 2026-12-17 | closes when equivalence & `G-5` cache tests pass

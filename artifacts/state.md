@@ -9,6 +9,11 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **JOSS Paper 1 + Modules 1–4 hardening (`2026-12-29`, integrated `9dd5cbe1` on `dev` + Sol-review closure on top of `2bfba696`; `main` stays `d2bdc0ada` owner-held):**
+  - **Contents:** 3D tilted probes/impedance (`jaxfne.fields.kernel_lfp`), dynamic ions/Nernst/NT/voltage-clamp (`jaxfne.multiscale.mechanisms`), `compress_to_jdna` (`jaxfne.jdna.genome`), `examples/joss_all_in_one_cortical_circuit.py` (unaugmented `simulate_adex2comp` baseline check `0.0 mV` across all three OFF rules; Neuropixels RC attenuation `0.591 -> 0.557 µV`, `5.689%`), `paper/paper.md` + `paper/fig1_architecture.png` + `paper/fig2_cortical_showcase.png` (14/14 BibTeX 1-to-1), and `artifacts/{open_stack,todo_stack}.md` hygiene cleanup.
+  - **Sol-review fixes (from 88/100):** shortened title (no unexplained JDNA acronym), qualified competitor comparison table, reconciled `26` registry entries (`17` staged literature studies + `9` analytical core-method suites; `23/23` audited), scoped universal parity/validation claims to tested configs, separated downstream `Y = O(X, Q)` from linear null `Q = 0 => Y = 0`, turned AI approval into `[OWNER-CONFIRM]`, verified `HNXJ/jaxfne-research` is `PUBLIC`, and added clean-install wheel showcase + exact-SHA 4-quarter full-suite qualification.
+  - **Owner-held (`O-JOSS-PAPER1`):** `[OWNER-FILL]`/`[OWNER-CONFIRM]` in `paper/paper.md`, `main` promotion, release tag, PyPI, and JOSS submission.
+
 - **Seal of `main` and `dev` (`2026-12-28`, both at `d2bdc0ada`; HN asked for `main == dev` and three permanent branches; no release, tag or PyPI upload):**
   - **Contents:** PR `#154` (all of `dev` since `v0.5.19`) and PR `#155` (`filelock` added to `.github/figure_env_lock.txt`, with a test that the lock covers what the `publication` job installs).
   - **Why two:** the push run of `main` after `#154` (`52389580138`) failed in `publication`, because `filelock` had entered the dev extra without the lock.

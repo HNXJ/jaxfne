@@ -174,6 +174,7 @@ def run_showcase() -> dict:
     import jaxfne.hdp_rules_pkpd as _pkpd_rule  # noqa: F401  (registers pkpd_modulation)
     from jaxfne.emitters_adex2comp import (
         make_adex2comp_explicit_params,
+        simulate_adex2comp,
         simulate_adex2comp_hdp_registered,
     )
     from jaxfne.hdp_rule import is_registered_hdp_rule
@@ -233,6 +234,22 @@ def run_showcase() -> dict:
             record_w_trace=record_w,
         )
 
+    out_base = simulate_adex2comp(
+        p2,
+        n_steps=h_steps,
+        dt_ms=h_dt,
+        decay="exp",
+        edge_pre=h_pre,
+        edge_post=h_post,
+        edge_weight_nS=h_w,
+        edge_receptor=h_rec,
+        edge_delay_steps=h_delay,
+        receptor_reversal_mV=(0.0, -80.0),
+        receptor_tau_ms=(2.0, 10.0),
+        receptor_comp=(0, 0),
+        I_ext_s_pA=h_i_ext,
+        record_v=True,
+    )
     out_pkpd_off = _run_h(
         "pkpd_modulation",
         {"infusion_rate": 0.0, "gain_w": 2.0, "target_edge_mask": np.array([False, True])},
@@ -248,7 +265,7 @@ def run_showcase() -> dict:
     out_macro_off = _run_h(macro_rule_name, {"w_fb": 0.0})
     out_macro_on = _run_h(macro_rule_name, {"w_fb": 5.0})
 
-    v_ref = np.asarray(out_pkpd_off["V_s_mV"], dtype=np.float64)
+    v_ref = np.asarray(out_base["V_s_mV"], dtype=np.float64)
     hstate_toggles = {
         "pkpd_w_off_nS": round(float(out_pkpd_off["w_final_nS"][1]), 5),
         "pkpd_w_on_nS": round(float(out_pkpd_on["w_final_nS"][1]), 5),
@@ -256,6 +273,7 @@ def run_showcase() -> dict:
         "macro_vm_max_diff_mV": round(float(np.max(np.abs(np.asarray(out_macro_on["V_s_mV"]) - np.asarray(out_macro_off["V_s_mV"])))), 5),
         "zero_gain_reduction_max_abs_mV": float(
             max(
+                np.max(np.abs(np.asarray(out_pkpd_off["V_s_mV"], dtype=np.float64) - v_ref)),
                 np.max(np.abs(np.asarray(out_ion_off["V_s_mV"], dtype=np.float64) - v_ref)),
                 np.max(np.abs(np.asarray(out_macro_off["V_s_mV"], dtype=np.float64) - v_ref)),
             )
@@ -383,6 +401,9 @@ def run_showcase() -> dict:
         g_hat = g_hat - 0.15 * gr / (float(jnp.mean(jnp.asarray(lfp_dbc[:, 4]) ** 2)) + 1e-8)
 
     elapsed_s = time.perf_counter() - t0
+    npx_ideal_peak_mV = float(np.max(np.abs(np.asarray(lfp_npx_ideal, dtype=np.float64))))
+    npx_imp_peak_mV = float(np.max(np.abs(np.asarray(lfp_npx_imp, dtype=np.float64))))
+    npx_imp_atten_pct = 100.0 * (1.0 - npx_imp_peak_mV / npx_ideal_peak_mV) if npx_ideal_peak_mV > 0.0 else 0.0
     summary = {
         "jaxfne_version": jtfne.__version__,
         "elapsed_s": round(elapsed_s, 3),
@@ -403,8 +424,11 @@ def run_showcase() -> dict:
         "vc_peak_na_ideal_nA": round(float(np.min(np.asarray(vc_ideal["i_channels_nA"]["Na"]))), 3),
         "vc_peak_na_rs15_nA": round(float(np.min(np.asarray(vc_rs15["i_channels_nA"]["Na"]))), 3),
         "lfp_dbc_peak_abs_mV": round(float(np.max(np.abs(lfp_dbc))), 4),
-        "lfp_npx_ideal_peak_abs_mV": round(float(np.max(np.abs(lfp_npx_ideal))), 4),
-        "lfp_npx_imp_peak_abs_mV": round(float(np.max(np.abs(lfp_npx_imp))), 4),
+        "lfp_npx_ideal_peak_abs_mV": round(npx_ideal_peak_mV, 4),
+        "lfp_npx_imp_peak_abs_mV": round(npx_imp_peak_mV, 4),
+        "lfp_npx_ideal_peak_abs_uV": round(npx_ideal_peak_mV * 1e3, 3),
+        "lfp_npx_imp_peak_abs_uV": round(npx_imp_peak_mV * 1e3, 3),
+        "lfp_npx_imp_peak_attenuation_pct": round(npx_imp_atten_pct, 3),
         "eeg_peak_abs_uV": round(float(np.max(np.abs(eeg_V)) * 1e6), 4),
         "grad_recovery_true_gain": true_gain,
         "grad_recovery_est_gain": round(float(g_hat), 5),
@@ -471,8 +495,8 @@ def _save_fig1_architecture(out_path: Path) -> None:
             ax.text((x1 + x2) / 2, (y1 + y2) / 2 + ly, label, ha="center", va="center",
                     fontsize=6.9, color=col, fontweight="bold")
 
-    ax.text(5.7, 4.66, "JaxFNE: One Shared Differentiable Core Across Scales, Probes, and JDNA",
-            ha="center", va="center", fontsize=11.6, fontweight="bold", color="#111827")
+    ax.text(5.7, 4.66, "JaxFNE: Differentiable Multiscale Neural Modeling & Extracellular Observation",
+            ha="center", va="center", fontsize=11.4, fontweight="bold", color="#111827")
 
     # Left: JDNA codec (clean separated top/bottom text)
     box(0.25, 1.72, 1.95, 1.92, "JDNA Codec", "", "#e8f1fa", "#1f5f99", title_y=0.16)
@@ -516,8 +540,8 @@ def _save_fig1_architecture(out_path: Path) -> None:
     for idx, line in enumerate(obs_items):
         yy = 3.68 - idx * 0.36
         ax.text(7.14, yy, line, ha="left", va="center", fontsize=7.6, color="#134e4a")
-    ax.text(9.02, 1.18, "Pure downstream readout: probe never mutates X  (Q = 0 => Y = 0)",
-            ha="center", va="center", fontsize=6.7, color="#0f766e", style="italic")
+    ax.text(9.02, 1.14, "Pure downstream readout Y = O(X, Q): no mutation of X\nLinear null-source invariance: Q = 0 => Y = 0",
+            ha="center", va="center", fontsize=6.3, color="#0f766e", style="italic", linespacing=1.3)
 
     # Bottom: Toggleable H-state / HDP sockets (completely non-overlapping band)
     ax.text(4.55, 1.32, "Toggleable H-State / HDP Rule Sockets:  (H, X, B, Theta) -> (dH, dTheta)",

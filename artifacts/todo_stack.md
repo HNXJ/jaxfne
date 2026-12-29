@@ -17,9 +17,6 @@ archived `/mnt/f/warehouse/jaxfne/archive_pre_v0514_2026-12-10/artifacts/etudes/
 
 ## Adaptive Replication & Consolidation Roadmap (`0.5.16+`, Hamm 2026-12-14)
 
-- `v0.5.17` [CLOSED] Published to PyPI (`13d516db` / `main` `155e02a4` / tag `v0.5.17` `3acca94c`, receipt `artifacts/release/v0_5_17_release_receipt.json`); returned to `maintenance_only` (no automatic `v0.5.18` campaign).
-- `v0.5.18` [CLOSED] Published 2026-12-22 (`d03407ab` / `main` `80f62be8` / tag `v0.5.18` `cf206c26`, receipt `artifacts/release/v0_5_18_release_receipt.json`).
-- `v0.5.19` [CLOSED] Published 2026-12-24 (`835f816a` / `main` `2a361d86` / tag `v0.5.19` `e235562f`, receipt `artifacts/release/v0_5_19_release_receipt.json`).
 - `v0.5.20+` [A] Close/promote core circuit benchmarks to `P6`: `brunel2000` `P6` at `dt=0.1 ms` `9/9` is closed (`p6/score_p6_dt0p1.json`, `brunel2000_api.DT_MS=0.1 ms`; `dt=0.5 ms` `8/9` preserved in `p6/score_p6.json`); `vogels2011` `R-E` `4.13 Hz` vs `3 Hz` & `jansenrit1995` `Configuration` registration remain.
 
 ### `v0.5.18` Hunted Backlog (from `0.5.17` maintenance & `jaxfne-research` consumer usage, 2026-12-17)
