@@ -48,7 +48,8 @@ On another machine: CPU only (Xeon, 2.8 GHz), jax 0.11.2, clean clones of the tw
 |---|---|
 | R01-R13, `run_foundational_suite.py` | 13 of 13 confirmed on 0.5.19. Between 0.5.15 and 0.5.19 every stored array is bit-identical |
 | R01-R13 against the stored traces (recorded on a GPU) | Bit-identical: R07, R09. R04: the FS and LTS voltage traces drift apart in spike timing with the same spike counts (34 and 24), and network rates differ by up to 3.7 %. R06 differs sample by sample, with regime mean rates within 1.5 %. R01 differs by up to 3.6e-4 of its largest absolute value, the others by 1e-4 or less. The two releases agree, so the cause is the machine or the jax version |
-| `flagship_closed_loop.py`, one seed | every number within 0.1 % except wall time and the size of the AD-against-FD error (at most 1.8e-8; stored 2.9e-8). The five-seed file was not rerun |
+| `flagship_closed_loop.py`, one seed | every number within 0.1 % except wall time and the size of the AD-against-FD error (at most 1.8e-8; stored 2.9e-8) |
+| Five-seed inverse study (seeds 42-46, Fig. 12E-F, Fig. S20, the inverse summary table), rerun 2026-12-29 | The result file agrees with the stored one to 2.1e-4 relative at worst (smallest Protocol 1 error of `g_c`, 0.0026 %) and to 1.9e-5 elsewhere, wall time aside; no number printed in the paper changes. Two runs on 0.5.19, one on 0.5.15 and one on `dev` at `d2bdc0ad` give identical numbers. The stored file stays |
 | `worked_examples.py` with `jaxfne[opt]==0.5.19` from PyPI | 6 of 6 pass |
 | Rebuilt figures against the committed ones | 32 of 35 compared as images at 110 dpi. Left out: Fig. S17 (needs a GPU), `fig13_multiscale_propofol` and `fig_5model_ablation` (propofol, held below). The rounding panels 9B, 9C and S16B move; 9B stays below its 1e-3 mV bound. The rest differ by line smoothing only, apart from the new label of Fig. 11A |
 
@@ -69,6 +70,7 @@ not use it.
 - Panels drawn from stored data: Figs. 2C-E, 3B-E, 4B-D, 5A-F, 6B-F, 7B-E, 8B-D, 9A, 9D, 11A-D, 11F, 12B, 12C, 12E, 12F,
   S1-S13, S14A, S16A, S18A and S20, and the typed benchmark tables of the supplement. A new release does not change them
   until their data are recorded again.
-- Held until HN decides: the derivative comparison of Fig. 12D, the R01-R13 traces, and the propofol values with
+- Decided by HN on 2026-12-29: the paper keeps the stored R01-R13 traces, recorded on a GPU.
+- Held until HN decides: the derivative comparison of Fig. 12D, and the propofol values with
   `fig_5model_ablation.pdf` (built by `propofol_macaque_multiscale/run_propofol_macaque_suite.py`). No number is given for
   them here.
