@@ -713,6 +713,19 @@ cell = hagen2016_cell("L5E", [0, 130, 1200, 1470, 1700, 2000], merge=5)   # 50 �
 
 `jaxfne.fields.hagen2016_cells` is loaded on explicit submodule import to keep top-level `jaxfne.fields` lightweight.
 
+### 3D tilted probes and contact impedance
+
+`jaxfne.fields.kernel_lfp` also provides 3D multi-shank/tilted probe geometry and a causal, differentiable RC electrode-amplifier voltage-divider filter:
+
+| Name | Purpose |
+|---|---|
+| `ElectrodeProbe(name, positions_um, angle_deg=0.0, azimuth_deg=0.0, tip_um=(0.0, 0.0, 0.0), contact_impedance_mohm=0.0, shunt_capacitance_pf=0.0, input_impedance_mohm=1000.0)` | 3D recording geometry (`[n_contacts, 3]` in µm) and linear RC impedance parameters (`MΩ`, `pF`) |
+| `make_dbc_probe(n_contacts=32, pitch_um=50.0, *, tip_z_um=1600.0, x_um=0.0, y_um=0.0, angle_deg=0.0, azimuth_deg=0.0, contact_impedance_mohm=0.5, shunt_capacitance_pf=15.0, input_impedance_mohm=1000.0, name="dbc_linear")` | Linear laminar probe extending upward from `(x_um, y_um, tip_z_um)` |
+| `make_neuropixels_probe(n_contacts=32, row_pitch_um=20.0, col_pitch_um=32.0, stagger_um=16.0, *, tip_z_um=1600.0, x_um=0.0, y_um=0.0, angle_deg=0.0, azimuth_deg=0.0, contact_impedance_mohm=0.15, shunt_capacitance_pf=12.0, input_impedance_mohm=1000.0, name="neuropixels_staggered")` | Staggered 2-column high-density probe geometry |
+| `line_source_matrix_3d(cell, probe, *, cell_xy_um, sigma_S_m, min_distance_um)` | 3D line-source potential matrix `[n_contacts, n_comp]` (mV/nA); reduces to `line_source_matrix` when vertical at `(0, 0)` |
+| `probe_synapse_kernel(cell, syn_weights, probe, *, tau_syn_ms, dt_ms, n_steps, cm_uF_cm2, rm_ohm_cm2, ra_ohm_cm, cell_xy_um, sigma_S_m, min_distance_um)` | 3D probe LFP kernel `[n_contacts, n_steps]` (mV) for one 1 nA peak synapse |
+| `apply_probe_impedance(signal, dt_ms, *, contact_impedance_mohm, shunt_capacitance_pf, input_impedance_mohm=1000.0, axis=-1)` | Causal, differentiable exponential-ZOH RC filter `H(ω) = G_DC / (1 + jωτ_eff)` via `jax.lax.scan`; reduces to `G_DC * signal` at `τ_eff == 0` |
+
 ## Boundary Conditions & Constraints
 
 ### Mean-Zero Constraint
