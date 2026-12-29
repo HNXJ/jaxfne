@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-25
+Stamp: jaxfne@dev (posture: active, HN 2026-12-25; sealed 2026-12-28: `main` `d2bdc0ada` / PR `#155`; `v0.5.19` PUBLISHED 2026-12-24: `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-29
 Version: 0.5.19 (published)
 Posture: active
 Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-25)
@@ -8,6 +8,13 @@ Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-2
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **Seal of `main` and `dev` (`2026-12-28`, both at `d2bdc0ada`; HN asked for `main == dev` and three permanent branches; no release, tag or PyPI upload):**
+  - **Contents:** PR `#154` (all of `dev` since `v0.5.19`) and PR `#155` (`filelock` added to `.github/figure_env_lock.txt`, with a test that the lock covers what the `publication` job installs).
+  - **Why two:** the push run of `main` after `#154` (`52389580138`) failed in `publication`, because `filelock` had entered the dev extra without the lock.
+  - **Gate:** whole suite on `9fede2240`, `10907 passed, 64 skipped, 0 failed`; hosted run of `main` on `d2bdc0ada` (`52422716394`), all jobs passed, `publication` and `paper-lanes` included.
+  - **Verdicts:** GSDR 2026 Fig. 2A and 2B stay "recovery open" until the method of the recovery run is reviewed (HN 2026-12-28).
+  - **Review:** non-writer ACCEPT for each part. `dev` has moved on since; compare with `main` in git.
 
 - **Verdict states, paper corrections and a gated rule (`2026-12-25`, `be736918` with this entry on top, on `dev@2f81e6a3`):**
   - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 2A-2C and 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` is now a method check without a score; `qlearning` moved to `HNXJ/jaxfne-research@dev@c4531db7` (`docs/subprojects/qlearning/`).
