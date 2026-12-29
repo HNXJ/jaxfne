@@ -39,7 +39,7 @@
     "harness_scripts": {
       "sync_skills": {
         "file": "scripts/harness/sync_skills.py",
-        "sha256": "4fcbde9309f682487bf4a93c2d9ed7a325fab0f707703980ff8d31d51538b80a"
+        "sha256": "38fcc4e81e913216627792688297118ad343115cdebbea46a2e51a74d345d052"
       },
       "check_harness_integrity": {
         "file": "scripts/harness/check_harness_integrity.py",

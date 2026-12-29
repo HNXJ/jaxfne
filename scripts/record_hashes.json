@@ -1,6 +1,6 @@
 {
   "counts": {
-    "archive": 28,
+    "archive": 31,
     "benchmark": 1,
     "dated": 68,
     "frozen": 28,
@@ -11,6 +11,9 @@
   "paths": {
     "artifacts/archive/0.5.x/ISSUE_LOG_2026-09-27.md": "8bba084e6ba9a9cc17af8086642a57678db88f6d2c7f7fbf40c7cb145ebfb98c",
     "artifacts/archive/0.5.x/decisions_and_caveats_2026-10-12.md": "a75f10621f53b15e9edf515ec8bdc691efdcad18eb78315caba9ccb5f528cbfc",
+    "artifacts/archive/0.5.x/docs/bounded_numerical_substrate_blocks.md": "88ba9422e0a9ad0509c7abb1297e57e7b6639a940498b4f330b3c8de7195c19f",
+    "artifacts/archive/0.5.x/docs/performance_baseline.md": "20cc0213be69e080c14aee44d845180ddc05cbe4f47e9164d44dc386d4fe7851",
+    "artifacts/archive/0.5.x/docs/solver_acceptance.md": "247b62b3d93573122cea1574a2e9b1abc618675ed37668c48a15956a35e2816e",
     "artifacts/archive/0.5.x/issues_closed.md": "22f44d9e9f052491a8fdece482225bc7bc0816f3f5f4b62269025ec172654a04",
     "artifacts/archive/0.5.x/issues_closed/2026-12/issues_closed_2026-12-01.md": "ca054ba4a00747ae18c09f252cafb08e340d60c603715739ee5b73acd16993b1",
     "artifacts/archive/0.5.x/issues_closed/2026-12/issues_closed_2026-12-02.md": "eb91f2c0b2b5eadbf41138f1ee467cfbb36305a28982ed6d128e0d55db209c6a",

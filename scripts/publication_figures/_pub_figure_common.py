@@ -131,12 +131,15 @@ def _describe_diff(old: Any, new: Any, at: str) -> str:
     return ""
 
 
-def write_json_strict(path: Path, obj: dict) -> None:
+def write_json_strict(path: Path, obj: dict, *, default=None) -> None:
     root = _REPO_ROOT
-    rel = path.resolve().relative_to(root).as_posix()
+    try:
+        rel = path.resolve().relative_to(root).as_posix()
+    except ValueError:
+        rel = ""
     if rel in _frozen_path_set() and path.is_file():
         existing = json.loads(path.read_text(encoding="utf-8"))
-        regenerated = json.loads(json.dumps(obj, indent=2, allow_nan=False))
+        regenerated = json.loads(json.dumps(obj, indent=2, allow_nan=False, default=default))
         drift = _describe_diff(existing, regenerated, "")
         if not drift:
             return
@@ -146,4 +149,4 @@ def write_json_strict(path: Path, obj: dict) -> None:
             "Restore with `git checkout -- <path>` before re-running."
         )
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(obj, indent=2, allow_nan=False, default=default) + "\n", encoding="utf-8")
