@@ -681,6 +681,7 @@ def _simulate_izhikevich_event(
             ),
             edge_delivery="event",
             event_plan=plan,
+            unroll=runtime_cfg.scan_unroll,
             **extra_kw,
         )[:3]
 
@@ -935,6 +936,7 @@ def _simulate_arrays(
                     _member_base_seed,
                     _member_counts,
                 ),
+                unroll=runtime_cfg.scan_unroll,
                 r_star=hp.get("r_star", 0.05),
                 tau_r_ms=hp.get("tau_r_ms", 300.0),
                 alpha=hp.get("alpha", 1.0),
@@ -1144,6 +1146,7 @@ def _simulate_arrays(
                         _member_base_seed,
                         _member_counts,
                     ),
+                    unroll=runtime_cfg.scan_unroll,
                     **kernel_kwargs,
                 )
             theta_trace = diag.get("theta_S_trace")
@@ -1390,6 +1393,7 @@ def _simulate_arrays(
                                 _member_base_seed,
                                 _member_counts,
                             )
+                            extra_kw["unroll"] = runtime_cfg.scan_unroll
                         # P-045: both edge kernels take noise_scale (receptor_exponential too).
                         if _entry_has_noise_scale:
                             extra_kw["noise_scale"] = _entry_noise_scale
@@ -1448,6 +1452,7 @@ def _simulate_arrays(
                     _member_base_seed,
                     _member_counts,
                 )
+                extra_kw["unroll"] = runtime_cfg.scan_unroll
             # P-045: both edge kernels take noise_scale (receptor_exponential too).
             if gauss is not None:
                 extra_kw["noise_scale"] = gauss
@@ -1464,7 +1469,7 @@ def _simulate_arrays(
                 silence_mask=silence_mask,
                 **extra_kw,
             )[:3]
-    dense_kw: dict[str, Any] = {"update_order": update_order}
+    dense_kw: dict[str, Any] = {"update_order": update_order, "unroll": runtime_cfg.scan_unroll}
     if update_order == "net_m":
         # Fail closed before the compile cache: nonzero noise never reaches it.
         if runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params:
@@ -3356,6 +3361,7 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                     dt_ms=sim.dt_ms,
                     record_v=True,
                     edge_delivery=edge_delivery,
+                    unroll=runtime_cfg.scan_unroll,
                 )
 
             dyn_args = (dyn_key,) if dyn_key is not None else ()
@@ -3378,6 +3384,7 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
                 dt_ms=sim.dt_ms,
                 record_v=True,
                 edge_delivery=edge_delivery,
+                unroll=runtime_cfg.scan_unroll,
             )
     else:
         if str(getattr(runtime_cfg, "edge_delivery", "ring")) == "event":
@@ -3421,6 +3428,7 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
             hdp_rule_params=hp.get("hdp_rule_params", {}),
             plasticity_mask=hp.get("plasticity_mask"),
             seed=sim.seed,
+            unroll=runtime_cfg.scan_unroll,
         )
 
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
@@ -4815,6 +4823,7 @@ def simulate_batch(
                 noise_schedule=_chain_noise_schedule(
                     k, sim.n_steps, emitter.n_neurons, runtime_cfg.jnp_compute_dtype
                 ),
+                unroll=runtime_cfg.scan_unroll,
                 **kernel_kwargs,
             )[:3]
         if homeo_on:
@@ -4844,8 +4853,12 @@ def simulate_batch(
                 u_abs_max=_hp.get("u_abs_max", 2000.0),
                 syn_abs_max=_hp.get("syn_abs_max", 1.0e4),
                 noise_scale=_hp.get("noise_scale"),
+                unroll=runtime_cfg.scan_unroll,
             )[:3]
         if runtime_cfg.recurrent_backend == "edge_list":
+            _ek = {"noise_scale": _hdp.get("noise_scale")}
+            if edge_kernel_fn is simulate_edge_recurrent_izhikevich:
+                _ek["unroll"] = runtime_cfg.scan_unroll
             return edge_kernel_fn(
                 emitter,
                 self.params["edge_list"],
@@ -4853,12 +4866,13 @@ def simulate_batch(
                 sim.dt_ms,
                 k,
                 dtype=runtime_cfg.compute_dtype,
-                noise_scale=_hdp.get("noise_scale"),
+                **_ek,
             )[:3]
         return simulate_eig_izhikevich(
             emitter, sim.n_steps, sim.dt_ms, k, dtype=runtime_cfg.compute_dtype,
             noise_scale=_hdp.get("noise_scale"),
             surrogate_beta=_batch_surrogate_beta,
+            unroll=runtime_cfg.scan_unroll,
         )
 
     # v0.0.21: honor runtime.vmap flag behaviorally.

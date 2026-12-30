@@ -365,3 +365,72 @@ def test_simulate_lif_records_warmup_and_keys_drive_cache():
     assert len(getattr(model, "_warmup_times", [])) == 1
     _sim(model, 20.0, 0.5, runtime=rt, poisson_drive=DRIVE)
     assert len(model._warmup_times) == 1
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, 1.5])
+def test_runtime_config_scan_unroll_rejects_invalid(bad):
+    with pytest.raises(ValueError, match="scan_unroll"):
+        jtfne.RuntimeConfig(scan_unroll=bad)
+
+
+@pytest.mark.parametrize("good", [1, 2, 4])
+def test_runtime_config_scan_unroll_accepts_positive_int(good):
+    assert jtfne.RuntimeConfig(scan_unroll=good).scan_unroll == good
+
+
+@pytest.mark.parametrize("backend", ["dense", "edge_list"])
+@pytest.mark.parametrize("unroll", [2, 4])
+def test_scan_unroll_equivalence_izhikevich(backend, unroll):
+    model = _col(recurrent_backend=backend)
+    ref = _sim(model, 20.0, 0.5, seed=3, runtime=jtfne.RuntimeConfig(recurrent_backend=backend, jit=True, scan_unroll=1))
+    out = _sim(model, 20.0, 0.5, seed=3, runtime=jtfne.RuntimeConfig(recurrent_backend=backend, jit=True, scan_unroll=unroll))
+    np.testing.assert_allclose(np.asarray(out.V_m), np.asarray(ref.V_m), atol=1e-6, rtol=0.0)
+    np.testing.assert_array_equal(np.asarray(out.spikes), np.asarray(ref.spikes))
+
+
+@pytest.mark.parametrize("unroll", [2, 4])
+def test_scan_unroll_equivalence_adex2comp(unroll):
+    from jaxfne.emitters_adex2comp import AdEx2CompParams, simulate_adex2comp
+
+    p = AdEx2CompParams(
+        Cs_pF=jnp.array([100.0, 100.0]),
+        Cd_pF=jnp.array([100.0, 100.0]),
+        gLs_nS=jnp.array([5.0, 5.0]),
+        gLd_nS=jnp.array([5.0, 5.0]),
+        ELs_mV=jnp.array([-70.0, -70.0]),
+        ELd_mV=jnp.array([-70.0, -70.0]),
+        gc_nS=jnp.array([5.0, 5.0]),
+        gL_exp_nS=jnp.array([10.0, 10.0]),
+        VT_mV=jnp.array([-50.0, -50.0]),
+        Delta_mV=jnp.array([2.0, 2.0]),
+        Vreset_mV=jnp.array([-58.0, -58.0]),
+        tauw_ms=jnp.array([100.0, 100.0]),
+        a_nS=jnp.array([2.0, 2.0]),
+        b_pA=jnp.array([0.0, 0.0]),
+        Tref_ms=jnp.array([2.0, 2.0]),
+        Vpeak_mV=jnp.array([0.0, 0.0]),
+        labels=("E", "E"),
+    )
+    kw = dict(
+        n_steps=20,
+        dt_ms=0.25,
+        decay="exp",
+        I_ext_s_pA=jnp.full((20, 2), 450.0),
+        record_v=True,
+        edge_delivery="all_edges",
+    )
+    ref = simulate_adex2comp(p, unroll=1, **kw)
+    out = simulate_adex2comp(p, unroll=unroll, **kw)
+    np.testing.assert_allclose(np.asarray(out["V_s_mV"]), np.asarray(ref["V_s_mV"]), atol=1e-6, rtol=0.0)
+    np.testing.assert_array_equal(np.asarray(out["spikes"]), np.asarray(ref["spikes"]))
+
+
+def test_scan_unroll_default_preserves_jit_cache_hits():
+    model = _col(recurrent_backend="edge_list")
+    rt_default = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True)
+    rt_one = jtfne.RuntimeConfig(recurrent_backend="edge_list", jit=True, scan_unroll=1)
+    _sim(model, 20.0, 0.5, seed=1, runtime=rt_default)
+    n_after_first = len(model._compiled_cache)
+    _sim(model, 20.0, 0.5, seed=2, runtime=rt_one)
+    assert len(model._compiled_cache) == n_after_first
+    assert n_after_first == 1

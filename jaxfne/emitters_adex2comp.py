@@ -593,8 +593,12 @@ def simulate_adex2comp(
     ext_delay_steps=None,
     key=None,
     edge_delivery: str = "event",
+    unroll: int = 1,
 ) -> dict[str, Any]:
     """Simulate 2-compartment AdEx cells on a sparse edge list with optional group streaming."""
+    from ._noise_blocks import validate_scan_unroll
+
+    unroll = validate_scan_unroll(unroll)
     if decay not in _DECAYS:
         raise ValueError(f"decay must be 'exp' or 'euler', got {decay!r}")
     if step_order not in _STEP_ORDERS:
@@ -895,7 +899,7 @@ def simulate_adex2comp(
 
     init = (V0_s, V0_d, w0, ref0, g0, g_ext0, ring0, ering0, jnp.int32(0), rkey0)
     (Vs_f, Vd_f, w_f, ref_f, g_f, _, _, _, _, _), seq = jax.lax.scan(
-        body, init, (Is_all, Id_all), length=n_steps_i
+        body, init, (Is_all, Id_all), length=n_steps_i, unroll=unroll
     )
 
     idx = 0
@@ -966,6 +970,7 @@ def simulate_adex2comp_hdp_registered(
     hdp_key=None,
     seed: int | None = None,
     record_w_trace: bool = True,
+    unroll: int = 1,
 ) -> dict[str, Any]:
     """Two-compartment AdEx conductance network with a registered HDP rule.
 
@@ -981,6 +986,9 @@ def simulate_adex2comp_hdp_registered(
         resolve_registered_rule,
     )
 
+    from ._noise_blocks import validate_scan_unroll
+
+    unroll = validate_scan_unroll(unroll)
     if decay not in _DECAYS:
         raise ValueError(f"decay must be 'exp' or 'euler', got {decay!r}")
     if step_order not in _STEP_ORDERS:
@@ -1297,7 +1305,7 @@ def simulate_adex2comp_hdp_registered(
         jnp.zeros((N,), dtype),
     )
     (Vs_f, Vd_f, w_f, ref_f, g_f, _, _, _, _, _, Hf, wmagf, auxf, biasf, _), ys = jax.lax.scan(
-        body_hdp, carry0, (Is_all, Id_all), length=n_steps_i
+        body_hdp, carry0, (Is_all, Id_all), length=n_steps_i, unroll=unroll
     )
     idx = 0
     result: dict[str, Any] = {
