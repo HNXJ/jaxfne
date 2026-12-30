@@ -9,6 +9,10 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **Wave-2 recovery wave (`2026-12-30`, `_temp_jaxfne_rec_wave2`, on `dev@8d1912d3`; `main` untouched):**
+  - **Soplata et al. (2017) `Fig5`:** Matching the authors' deterministic Fig. 5 spindling runscript (`soplata2017/recovery_fig5/RESULT_recovery_fig5.md`, `use_poisson=False, N=50+50, 8000 ms`, first-spindle `[0..1]` vs `[1..4] s`) passed on `3/3` held-out seeds (`201..203`) with `K_no_iH` and `K_no_gabaa` breaking (`METHOD_REVIEW_recovery_fig5.md`, `VERDICT: ACCEPT WITH CAVEATS`); `Fig5` now reads `recovery pass (minimal)` beside strict `S-FIG5-BASE-NEG: fail`.
+  - **Honest non-promotions (`ACCEPT` by method reviewer):** `caminos 5B top` (`mf45/raster_5b/DIAG_5b_raster.md`), `pcl-fig3 3c/3d frequency` (`diag/DIAG_fig3_sf.md`), and `potjans2014 6C` (`notes/DIAG_6c_duration.md`, `~39 min/seed` at `scale=0.1` for `60 s`) remain `recovery open`.
+
 - **Multi-paper recovery wave (`2026-12-30`, `_temp_jaxfne_rec_wave`, on `dev@e3d95e22`; `main` untouched):**
   - **CAMINOS (`4B bottom`, `5A right`, `5B bottom left`, `5B bottom right`):** `tv_form="code"` recovery (`caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md`, `float64` CPU, 6/6 mechanism-removal controls breaking as required) passed independent method review (`METHOD_REVIEW_recovery_tvcode.md`, `VERDICT: ACCEPT WITH CAVEATS`) and now reads `recovery pass (considerable)` beside strict `fail` with the dimensional-inconsistency and unsigned post-hoc caveats visible; `5A left` stays `partial` and `5B top` stays `recovery open`.
   - **Izhikevich 2003 (`1 FS`):** Post-transient steady-state recovery (`izhikevich2003/fig1/recovery/RESULT_fig1_fs_recovery.md`, skipping first 3 onset ISIs with exact same parameters, `float32` + `float64` passing, `K_FS_zeroI` / `K_FS_rs` / `K_FS_slow_a` failing) passed independent method review (`METHOD_REVIEW_fig1_fs_recovery.md`, `VERDICT: ACCEPT WITH CAVEATS`) and now reads `recovery pass (minimal)` beside strict `fail` with Option A caveats.

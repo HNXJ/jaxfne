@@ -63,7 +63,9 @@ recurrent step within rtol 1e-6 (`tests/test_emitters_adex.py`).
   `5B bottom right` read `recovery pass (considerable)` under `tv_form="code"` with 6/6
   mechanism-removal controls breaking as required; strict `tv_form="printed"` `fail` and the
   dimensional-inconsistency / unsigned post-hoc caveats remain visible beside each verdict;
-  `5A left` stays `partial` and `5B top` stays `recovery open`.
+  `5A left` stays `partial` and `5B top` stays `recovery open` (8-arm spiking diagnostic
+  `mf45/raster_5b/DIAG_5b_raster.md` confirms every active `Q(ext,PV)=0` arm saturates `PV/SOM` at
+  `200 Hz` and restoring `Q(ext,PV)=2.5 nS` drops `f` to `21.33 Hz` / `SOM 0.11 Hz`).
 
 ## Reproduce
 

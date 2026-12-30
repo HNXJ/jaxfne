@@ -1538,7 +1538,8 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert d["1D"] == "recovery pass (considerable)", d
     assert d["6B"] == "recovery open", d
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
-    assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
+    # Soplata Fig. 5 passed independent method review with caveats (METHOD_REVIEW_recovery_fig5.md, 2026-12-30).
+    assert states["soplata2017"]["Fig5"] == "recovery pass (minimal)", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
     # 1 FS passed independent method review with caveats (METHOD_REVIEW_fig1_fs_recovery.md, 2026-12-30).
     assert (states["izhikevich2003"]["1 RS"], states["izhikevich2003"]["1 IB"],

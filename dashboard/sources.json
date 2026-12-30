@@ -283,7 +283,7 @@
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms, one rate bin), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms, one rate bin), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc. Wave-2 diagnostic (mf45/raster_5b/DIAG_5b_raster.md, 8 arms, seed 1): every active Q(ext,PV)=0 arm saturates PV/SOM at 200 Hz (including a=4,b=0 at 37.33 Hz) and restoring Q(ext,PV)=2.5 nS drops f to 21.33 Hz / SOM 0.11 Hz, so 5B top stays recovery open."
           },
           {
             "id": "5B bottom left",
@@ -1187,7 +1187,7 @@
             "id": "3c frequency",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T2 simple 10/16 points, SSE 1.50 x flat (signed v5)"
+            "note": "T2 simple 10/16 points, SSE 1.50 x flat (signed v5). Wave-2 audit (diag/DIAG_fig3_sf.md): fails across all phase/column/window/inhibition choices compatible with complex tuning (flat panel vs v5 shape guard and simple/complex inhibition tradeoff), so 3c stays recovery open."
           },
           {
             "id": "3c phase",
@@ -1211,7 +1211,7 @@
             "id": "3d frequency",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T2 complex 12/15 points, guard 0.52 x flat over 0.5"
+            "note": "T2 complex 12/15 points, guard 0.52 x flat over 0.5. Wave-2 audit (diag/DIAG_fig3_sf.md): authors' literal tuningCurvesOutputSine phases 0-4 (S5) fail (0.733, 0.89), while S4/S7 clear 0.50 marginally (0.49/0.48), so 3d stays recovery open."
           },
           {
             "id": "3d phase",
@@ -4213,7 +4213,7 @@
             "id": "6C",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
-            "note": "CV above 0.8 holds in six populations; L6E and L6PV 0.797"
+            "note": "CV above 0.8 holds in six populations; L6E and L6PV 0.797. Wave-2 diagnostic (notes/DIAG_6c_duration.md): Fig. 6C 60 s window at scale=0.1 extrapolates to ~39 min/seed (~37 s/sim-s) and hit the 1800 s pilot cap, so 6C stays recovery open."
           },
           {
             "id": "6D",
@@ -7477,7 +7477,14 @@
             "id": "Fig5",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
-            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)"
+            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)",
+            "recovery": {
+              "adjustment": "Draft/unsigned post hoc criteria (committed at d2b8105a before held-out seeds 201-203); use_poisson=False, N=50+50, 8000 ms, first-spindle window [0..1] vs [1..4] s; sample_dt_ms=1.0 vs authors' 0.06 ms; population v_mean/rate rather than single-cell tc_neuron=20 -I_H/h_T traces; controls run on seed 201 only; strict S-FIG5-BASE-NEG fail preserved beside this recovery.",
+              "size": "minimal",
+              "mechanism_kept": "I_H-driven baseline waxing-waning spindle termination (spm=1: 3/3 seeds wane to 0.00 Hz in 2-4 s and rebound to 2.03-2.11 Hz in 6-8 s) vs GABA_A-potentiated sustained propofol alpha (spm=3: 3/3 seeds 125.57-126.49 mV^2, 21.26-21.82 Hz)",
+              "mechanism_check": "K_no_iH (gH=0.0, spm=1, seed 201) eliminates the second spindle rebound (rate [6..8]=0.0000 Hz, breaks); K_no_gabaa (g_gabaa_base=0.0, spm=3, seed 201) collapses sustained propofol alpha back to waning (alpha [4..8]=0.1371 mV^2, rate [2..4]=0.0000 Hz, breaks)",
+              "evidence": "artifacts/etudes/papers/soplata2017/recovery_fig5/RESULT_recovery_fig5.md"
+            }
           },
           {
             "id": "Fig6",

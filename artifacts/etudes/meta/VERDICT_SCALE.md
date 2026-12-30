@@ -59,3 +59,5 @@ The first strict result stays readable beside the state. A panel becomes a recov
 
 - Destexhe 2009 Fig. 6B: reading E3 up to the last spike changes no verdict, so the signed result stands and the panel reads
   "recovery open". Recovery v2 (`destexhe2009/recovery/RESULT_recovery_6b_v2.md`, `gi 67->78 nS`, fresh seeds `30..34`) gives `3/5` alive and `2/5` pass (`< 4/5` bar), so `6B` remains "recovery open".
+- Soplata 2017 Fig. 5: matching the authors' deterministic Fig. 5 spindling runscript (`soplata2017/recovery_fig5/RESULT_recovery_fig5.md`, `use_poisson=False, N=50+50, 8000 ms`, first-spindle window `[0..1]` vs `[1..4] s`) passed independent method review (`METHOD_REVIEW_recovery_fig5.md`, 2026-12-30, `VERDICT: ACCEPT WITH CAVEATS`) on `3/3` held-out seeds (`201-203`) with `K_no_iH` and `K_no_gabaa` breaking: `Fig5` reads `recovery pass (minimal)` beside strict `S-FIG5-BASE-NEG: fail`.
+- Wave-2 honest non-promotions (2026-12-30, independently reviewed `ACCEPT`): `caminos 5B top` (`mf45/raster_5b/DIAG_5b_raster.md`), `pcl-fig3 3c/3d frequency` (`diag/DIAG_fig3_sf.md`), and `potjans2014 6C` (`notes/DIAG_6c_duration.md`) stay `recovery open`.
