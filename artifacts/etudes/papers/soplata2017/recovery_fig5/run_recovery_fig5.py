@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 _HERE = Path(__file__).resolve().parent
-_REPO_ROOT = _HERE.parents[4]
+_REPO_ROOT = Path(__file__).resolve().parents[5]
 _SOPLATA_DIR = _HERE.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
