@@ -39,7 +39,10 @@ count as partial.
   (`artifacts/etudes/papers/izhikevich2003/SOURCE_P1.md`).
 - The mapping of patterns to PV, SST and VIP interneurons is the library's labelling.
 - Of Fig. 1 only the model traces are scored (`fig1/RESULT_fig1.md`); the recorded neurons are not published and not
-  compared. The efficiency claim at 1 ms resolution is not run.
+  compared. The efficiency claim at 1 ms resolution is not run. Under the post-transient recovery
+  (`fig1/recovery/RESULT_fig1_fs_recovery.md`, independently reviewed `ACCEPT WITH CAVEATS`), `1 FS`
+  reads `recovery pass (minimal)` after skipping the first 3 onset ISIs with the same parameters,
+  beside the strict full-window `fail` (`isi_ratio = 1.857`).
 
 ## Reproduce
 
