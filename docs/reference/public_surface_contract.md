@@ -1,7 +1,7 @@
 # Public API
 
-This page records the **public export contract** of jaxfne 0.5.19: 210 root symbols in
-`jaxfne.__all__` (the same 210 as in the published `0.5.18`), with tier membership defined in `jaxfne/public_surface.py`.
+This page records the **public export contract** of jaxfne 0.5.20: 210 root symbols in
+`jaxfne.__all__` (the same 210 as in the published `0.5.19`), with tier membership defined in `jaxfne/public_surface.py`.
 
 Machine-readable receipt: `artifacts/assurance/api_contracts/public_surface_contract_v0413.json`.
 
