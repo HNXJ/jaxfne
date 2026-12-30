@@ -412,3 +412,35 @@ def test_soplata_fig5_recovery_receipt():
     assert saved["controls"]["K_no_iH"]["breaks_as_required"] is True
     assert saved["controls"]["K_no_gabaa"]["breaks_as_required"] is True
     assert saved["panel_verdict"] == "recovery pass (minimal)"
+
+
+def test_destexhe_fig8_receipt():
+    score_json = (
+        REPO_ROOT
+        / "artifacts"
+        / "etudes"
+        / "papers"
+        / "destexhe2009"
+        / "fig7b"
+        / "scores"
+        / "fig8_score.json"
+    )
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", saved["code_sha"])
+    assert saved["backend"] == "cpu"
+    assert saved["dtype"] == "float32"
+    assert saved["scored"] is True
+    assert saved["heldout_seeds"] == [401, 402, 403, 404, 405]
+    assert len(saved["lts_runs"]) == 5
+    assert len(saved["control_K_no_lts"]) == 5
+    assert saved["criteria"] == {
+        "H1_alive": True,
+        "H2_peak_lag": False,
+        "H3_peak_above_null": True,
+        "H4_k_no_lts": True,
+    }
+    assert saved["summary"]["n_alive_lts"] == 4
+    assert saved["summary"]["n_pass_lts"] == 4
+    assert saved["summary"]["n_alive_no_lts"] == 1
+    assert saved["summary"]["n_pass_no_lts"] == 1
+    assert saved["verdict"] == "partial"
