@@ -169,6 +169,21 @@ pseudo-random (JAX PRNG), i.e. reproducible. Variation across seeds is
   `jaxfne/jdna/genomes/` (package data); supports with/without `.json` suffix.
 - `list_canonical_pseudogenomes()`: shipped genome names.
 
+## Compression (reverse codec)
+
+`jaxfne.jdna` provides deterministic, **lossy structural/statistical** reverse
+compression back to a schema-validated `PseudoGenome`:
+
+- `compress_to_jdna(source, *, name=None, description="", fraction_tolerance_margin=0.0) -> PseudoGenome`:
+  extracts areas, layers, depth bands, cell-type fractions, relative sizes,
+  per-type drives, within-/between-area rules, mechanism kinetics/reversals, and
+  emitter metadata from a `NeuronalTensor` (or `Model` exposing one). Does not
+  serialize individual synaptic edges bit-for-bit.
+- `jdna_compression_report(source_tensor, genome, *, dev_seed=0) -> dict`:
+  measures canonical JSON byte size and round-trip error of
+  `develop(genome, seed=dev_seed)` against `source_tensor` across layer counts,
+  cell-type fractions, probabilities, weights, and delays.
+
 **Minimal executable example**
 
 ```python

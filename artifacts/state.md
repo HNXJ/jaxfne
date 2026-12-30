@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.19` PUBLISHED 2026-12-24: `main` `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-25
+Stamp: jaxfne@dev (posture: active, HN 2026-12-25; sealed 2026-12-28: `main` `d2bdc0ada` / PR `#155`; `v0.5.19` PUBLISHED 2026-12-24: `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-29
 Version: 0.5.19 (published)
 Posture: active
 Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-25)
@@ -8,6 +8,18 @@ Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-2
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **JOSS Paper 1 + Modules 1–4 hardening (`2026-12-29`, integrated `9dd5cbe1` on `dev` + Sol-review closure on top of `2bfba696`; `main` stays `d2bdc0ada` owner-held):**
+  - **Contents:** 3D tilted probes/impedance (`jaxfne.fields.kernel_lfp`), dynamic ions/Nernst/NT/voltage-clamp (`jaxfne.multiscale.mechanisms`), `compress_to_jdna` (`jaxfne.jdna.genome`), `examples/joss_all_in_one_cortical_circuit.py` (unaugmented `simulate_adex2comp` baseline check `0.0 mV` across all three OFF rules; Neuropixels RC attenuation `0.591 -> 0.557 µV`, `5.689%`), `paper/paper.md` + `paper/fig1_architecture.png` + `paper/fig2_cortical_showcase.png` (14/14 BibTeX 1-to-1), and `artifacts/{open_stack,todo_stack}.md` hygiene cleanup.
+  - **Sol-review fixes (from 88/100):** shortened title (no unexplained JDNA acronym), qualified competitor comparison table, reconciled `26` registry entries (`17` staged literature studies + `9` analytical core-method suites; `23/23` audited), scoped universal parity/validation claims to tested configs, separated downstream `Y = O(X, Q)` from linear null `Q = 0 => Y = 0`, turned AI approval into `[OWNER-CONFIRM]`, verified `HNXJ/jaxfne-research` is `PUBLIC`, and added clean-install wheel showcase + exact-SHA 4-quarter full-suite qualification.
+  - **Owner-held (`O-JOSS-PAPER1`):** `[OWNER-FILL]`/`[OWNER-CONFIRM]` in `paper/paper.md`, `main` promotion, release tag, PyPI, and JOSS submission.
+
+- **Seal of `main` and `dev` (`2026-12-28`, both at `d2bdc0ada`; HN asked for `main == dev` and three permanent branches; no release, tag or PyPI upload):**
+  - **Contents:** PR `#154` (all of `dev` since `v0.5.19`) and PR `#155` (`filelock` added to `.github/figure_env_lock.txt`, with a test that the lock covers what the `publication` job installs).
+  - **Why two:** the push run of `main` after `#154` (`52389580138`) failed in `publication`, because `filelock` had entered the dev extra without the lock.
+  - **Gate:** whole suite on `9fede2240`, `10907 passed, 64 skipped, 0 failed`; hosted run of `main` on `d2bdc0ada` (`52422716394`), all jobs passed, `publication` and `paper-lanes` included.
+  - **Verdicts:** GSDR 2026 Fig. 2A and 2B stay "recovery open" until the method of the recovery run is reviewed (HN 2026-12-28).
+  - **Review:** non-writer ACCEPT for each part. `dev` has moved on since; compare with `main` in git.
 
 - **Verdict states, paper corrections and a gated rule (`2026-12-25`, `be736918` with this entry on top, on `dev@2f81e6a3`):**
   - **Dashboard:** each result panel shows a derived state beside its strict result (`etudes/meta/VERDICT_SCALE.md`). A panel is open when the article is free and the code of its model is public. GSDR 2026 2A-2C and 6E-6G, Potjans 6C and Soplata Fig. 5 read "recovery open"; CAMINOS 2B, 2C, 3B, 3F and Destexhe 2-4 read "fail". `hh-at01` is now a method check without a score; `qlearning` moved to `HNXJ/jaxfne-research@dev@c4531db7` (`docs/subprojects/qlearning/`).

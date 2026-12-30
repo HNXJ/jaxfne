@@ -59,6 +59,17 @@ scaling there needs a `target_edge_mask`: see [On AdEx cells](../../../guides/mo
 
 `spike_mode` is `"hard"`, `"ste"` or `"smooth"`; the last two give a gradient through a spike.
 
+## Ions, neurotransmitters, and voltage clamp
+
+| Name | Purpose |
+|---|---|
+| `IonPoolSpec(ion_name, valence, c_rest_mM, c_other_mM, is_extracellular, tau_clear_ms, flux_scale_mM_per_uA_cm2_ms, temperature_K=310.15, c_min_mM=1e-6)` | Single-compartment exponential ionic concentration pool with dynamic Nernst reversal |
+| `nernst_potential_mV(c_out_mM, c_in_mM, *, valence=1, temperature_K=310.15)` | Exact Nernst equilibrium potential in mV (`(R * T / (z * F)) * ln(c_out / c_in) * 1e3`) |
+| `step_ion_concentration(c_mM, i_ion_uA_cm2, dt_ms, spec)` | Exact exponential step for an ionic pool returning `(c_next_mM, e_rev_mV)` |
+| `step_neurotransmitter_pool(nt_mM, r_occ, drive_release, dt_ms, *, tau_clear_ms=2.0, release_gain_mM=1.0, alpha_per_mM_ms=1.1, beta_per_ms=0.19)` | Exponential cleft neurotransmitter clearance coupled to two-state receptor occupancy bounded in `[0, 1]` |
+| `simulate_voltage_clamp(channels, v_cmd_mV, dt_ms, *, c_m_uF_cm2=1.0, g_leak_mS_cm2=0.3, e_leak_mV=-65.0, area_cm2=1e-4, r_series_mohm=0.0, params=None)` | Pure-JAX patch/voltage-clamp protocol with ideal (`r_series_mohm=0`) or finite series resistance (`R_s` in MΩ) |
+| `register_ion_nernst_hdp_rule(name=ION_NERNST_RULE_NAME)` | Idempotently registers the per-neuron extracellular `[K+]_o` Nernst-shift rule (`ION_NERNST_RULE_NAME` = `"ion_nernst_k_accumulation"`) on `jaxfne.hdp_rule` |
+
 ## Fields of coupled models
 
 | Name | Purpose |

@@ -47,6 +47,12 @@ __all__ = [
     "kernel_lfp",
     "coherence_patches",
     "coherence_limited_lfp_power",
+    "ElectrodeProbe",
+    "make_dbc_probe",
+    "make_neuropixels_probe",
+    "line_source_matrix_3d",
+    "probe_synapse_kernel",
+    "apply_probe_impedance",
 ]
 
 
@@ -353,3 +359,234 @@ def coherence_limited_lfp_power(spike_counts: jax.Array, kernels: jax.Array, pos
     phi = jnp.fft.irfft(phi_f, n=n, axis=0)[:t]                 # [T, Q, P]
     spec = jnp.fft.rfft(phi, axis=0)
     return jnp.sum(spec.real**2 + spec.imag**2, axis=1)
+
+
+@dataclass(frozen=True)
+class ElectrodeProbe:
+    """3D extracellular recording probe geometry and linear RC impedance specification.
+
+    Contact coordinates are ``[n_contacts, 3]`` in um (``(x, y, z)``, ``z`` increasing downward
+    below the pia). Impedance parameters follow the series-contact / shunt-capacitance /
+    amplifier-input divider:
+
+        H(omega) = G_DC / (1 + j * omega * tau_eff),
+        G_DC = R_in / (R_e + R_in),  tau_eff = (R_e * R_in / (R_e + R_in)) * C_in.
+
+    Units: positions in um, resistances in MOhm, capacitance in pF (``1 MOhm * 1 pF = 1 us = 1e-3 ms``).
+    """
+
+    name: str
+    positions_um: np.ndarray
+    angle_deg: float = 0.0
+    azimuth_deg: float = 0.0
+    tip_um: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    contact_impedance_mohm: float = 0.0
+    shunt_capacitance_pf: float = 0.0
+    input_impedance_mohm: float = 1000.0
+
+    def __post_init__(self) -> None:
+        if not self.name:
+            raise ValueError("ElectrodeProbe.name must be non-empty")
+        pos = np.asarray(self.positions_um, dtype=np.float64)
+        if pos.ndim != 2 or pos.shape[1] != 3 or pos.shape[0] == 0:
+            raise ValueError(f"positions_um must be non-empty [n_contacts, 3], got {pos.shape}")
+        if not np.all(np.isfinite(pos)):
+            raise ValueError("positions_um must be finite")
+        if float(self.contact_impedance_mohm) < 0.0 or not np.isfinite(self.contact_impedance_mohm):
+            raise ValueError(f"contact_impedance_mohm must be finite and >= 0, got {self.contact_impedance_mohm}")
+        if float(self.shunt_capacitance_pf) < 0.0 or not np.isfinite(self.shunt_capacitance_pf):
+            raise ValueError(f"shunt_capacitance_pf must be finite and >= 0, got {self.shunt_capacitance_pf}")
+        if float(self.input_impedance_mohm) <= 0.0 or not np.isfinite(self.input_impedance_mohm):
+            raise ValueError(f"input_impedance_mohm must be finite and > 0, got {self.input_impedance_mohm}")
+        object.__setattr__(self, "positions_um", pos.copy())
+
+
+def _shank_frame(angle_deg: float, azimuth_deg: float) -> tuple[np.ndarray, np.ndarray]:
+    """Unit shank axis ``u`` (pointing downward at 0 deg) and horizontal lateral vector ``e_lat``."""
+    theta = np.deg2rad(float(angle_deg))
+    phi = np.deg2rad(float(azimuth_deg))
+    u = np.array([np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi), np.cos(theta)], dtype=np.float64)
+    e_lat = np.array([-np.sin(phi), np.cos(phi), 0.0], dtype=np.float64)
+    return u, e_lat
+
+
+def make_dbc_probe(
+    n_contacts: int = 32,
+    pitch_um: float = 50.0,
+    *,
+    tip_z_um: float = 1600.0,
+    x_um: float = 0.0,
+    y_um: float = 0.0,
+    angle_deg: float = 0.0,
+    azimuth_deg: float = 0.0,
+    contact_impedance_mohm: float = 0.5,
+    shunt_capacitance_pf: float = 15.0,
+    input_impedance_mohm: float = 1000.0,
+    name: str = "dbc_linear",
+) -> ElectrodeProbe:
+    """Linear laminar probe (DBC-style) extending upward from ``(x_um, y_um, tip_z_um)``."""
+    if n_contacts < 1:
+        raise ValueError(f"n_contacts must be >= 1, got {n_contacts}")
+    pitch = _positive("pitch_um", pitch_um)
+    tip = np.array([float(x_um), float(y_um), float(tip_z_um)], dtype=np.float64)
+    u, _ = _shank_frame(angle_deg, azimuth_deg)
+    s = np.arange(int(n_contacts), dtype=np.float64) * pitch
+    positions = tip[None, :] - s[:, None] * u[None, :]
+    return ElectrodeProbe(
+        name=name,
+        positions_um=positions,
+        angle_deg=float(angle_deg),
+        azimuth_deg=float(azimuth_deg),
+        tip_um=(float(x_um), float(y_um), float(tip_z_um)),
+        contact_impedance_mohm=float(contact_impedance_mohm),
+        shunt_capacitance_pf=float(shunt_capacitance_pf),
+        input_impedance_mohm=float(input_impedance_mohm),
+    )
+
+
+def make_neuropixels_probe(
+    n_contacts: int = 32,
+    row_pitch_um: float = 20.0,
+    col_pitch_um: float = 32.0,
+    stagger_um: float = 16.0,
+    *,
+    tip_z_um: float = 1600.0,
+    x_um: float = 0.0,
+    y_um: float = 0.0,
+    angle_deg: float = 0.0,
+    azimuth_deg: float = 0.0,
+    contact_impedance_mohm: float = 0.15,
+    shunt_capacitance_pf: float = 12.0,
+    input_impedance_mohm: float = 1000.0,
+    name: str = "neuropixels_staggered",
+) -> ElectrodeProbe:
+    """Staggered 2-column high-density probe (Neuropixels-style) extending upward from tip."""
+    if n_contacts < 1:
+        raise ValueError(f"n_contacts must be >= 1, got {n_contacts}")
+    rp = _positive("row_pitch_um", row_pitch_um)
+    cp = _positive("col_pitch_um", col_pitch_um)
+    if float(stagger_um) < 0.0 or not np.isfinite(stagger_um):
+        raise ValueError(f"stagger_um must be finite and >= 0, got {stagger_um}")
+    tip = np.array([float(x_um), float(y_um), float(tip_z_um)], dtype=np.float64)
+    u, e_lat = _shank_frame(angle_deg, azimuth_deg)
+    idx = np.arange(int(n_contacts), dtype=np.int64)
+    row = idx // 2
+    col = idx % 2
+    s = row.astype(np.float64) * rp
+    # Checkerboard lateral offset matching Neuropixels 1.0 staggered two-column layout.
+    sign = np.where(col == 0, -0.5, 0.5)
+    shift = np.where((row % 2) == 1, 0.5 * float(stagger_um), -0.5 * float(stagger_um))
+    lat = sign * cp + shift
+    positions = tip[None, :] - s[:, None] * u[None, :] + lat[:, None] * e_lat[None, :]
+    return ElectrodeProbe(
+        name=name,
+        positions_um=positions,
+        angle_deg=float(angle_deg),
+        azimuth_deg=float(azimuth_deg),
+        tip_um=(float(x_um), float(y_um), float(tip_z_um)),
+        contact_impedance_mohm=float(contact_impedance_mohm),
+        shunt_capacitance_pf=float(shunt_capacitance_pf),
+        input_impedance_mohm=float(input_impedance_mohm),
+    )
+
+
+def line_source_matrix_3d(
+    cell: CableCell,
+    probe: ElectrodeProbe,
+    *,
+    cell_xy_um: np.ndarray,
+    sigma_S_m: float,
+    min_distance_um: float,
+) -> np.ndarray:
+    """3D line-source potential matrix ``[n_contacts, n_comp]`` (mV / nA) for an ``ElectrodeProbe``.
+
+    Vertical cells lie at lateral coordinates ``cell_xy_um`` ``[n_cells, 2]`` (um). Reduces to
+    :func:`line_source_matrix` to machine precision when the probe is vertical at ``(0, 0)``.
+    """
+    sigma = _positive("sigma_S_m", sigma_S_m)
+    dmin = _positive("min_distance_um", min_distance_um)
+    cxy = np.asarray(cell_xy_um, dtype=np.float64)
+    if cxy.ndim != 2 or cxy.shape[1] != 2 or cxy.shape[0] == 0 or not np.all(np.isfinite(cxy)):
+        raise ValueError(f"cell_xy_um must be non-empty finite [n_cells, 2], got {cxy.shape}")
+    pos = probe.positions_um
+    dx = pos[:, 0:1] - cxy[None, :, 0]
+    dy = pos[:, 1:2] - cxy[None, :, 1]
+    rho = np.maximum(np.sqrt(dx * dx + dy * dy), dmin)[..., None]       # [P, M, 1]
+    zc = pos[:, 2].reshape(-1, 1, 1)                                    # [P, 1, 1]
+    lo, hi = np.minimum(cell.z0, cell.z1), np.maximum(cell.z0, cell.z1)
+    dz_mid = 0.5 * (lo + hi) - zc
+    r_mid = np.sqrt(rho * rho + dz_mid * dz_mid)
+    small = cell.length < 0.5 * r_mid
+    gl_x, gl_w = np.polynomial.legendre.leggauss(6)
+    z_gl = 0.5 * (lo + hi)[..., None] + 0.5 * cell.length[..., None] * gl_x
+    small_f = np.sum(gl_w / np.sqrt(rho[..., None] ** 2 + (z_gl - zc[..., None]) ** 2), axis=-1) * 0.5
+    arcsinh_f = (np.arcsinh((hi - zc) / rho) - np.arcsinh((lo - zc) / rho)) / cell.length
+    f = np.where(small, small_f, arcsinh_f)
+    return f.mean(1) / (4.0 * np.pi * sigma)
+
+
+def probe_synapse_kernel(
+    cell: CableCell,
+    syn_weights: np.ndarray,
+    probe: ElectrodeProbe,
+    *,
+    tau_syn_ms: float,
+    dt_ms: float,
+    n_steps: int,
+    cm_uF_cm2: float,
+    rm_ohm_cm2: float,
+    ra_ohm_cm: float,
+    cell_xy_um: np.ndarray,
+    sigma_S_m: float,
+    min_distance_um: float,
+) -> np.ndarray:
+    """3D probe LFP kernel ``[n_contacts, n_steps]`` (mV) of one 1 nA peak synapse."""
+    _, i_m = passive_membrane_currents(
+        cell, syn_weights, tau_syn_ms=tau_syn_ms, dt_ms=dt_ms, n_steps=n_steps,
+        cm_uF_cm2=cm_uF_cm2, rm_ohm_cm2=rm_ohm_cm2, ra_ohm_cm=ra_ohm_cm,
+    )
+    mat = line_source_matrix_3d(
+        cell, probe, cell_xy_um=cell_xy_um, sigma_S_m=sigma_S_m, min_distance_um=min_distance_um,
+    )
+    return mat @ i_m.T
+
+
+def apply_probe_impedance(
+    signal: jax.Array,
+    dt_ms: float,
+    *,
+    contact_impedance_mohm: float | jax.Array,
+    shunt_capacitance_pf: float | jax.Array,
+    input_impedance_mohm: float | jax.Array = 1000.0,
+    axis: int = -1,
+) -> jax.Array:
+    """Causal, differentiable RC electrode-amplifier voltage-divider filter.
+
+    Models ``H(omega) = G_DC / (1 + j * omega * tau_eff)`` with
+    ``G_DC = R_in / (R_e + R_in)`` and ``tau_eff_ms = (R_e * R_in / (R_e + R_in)) * C_in * 1e-3``.
+    Implemented as an exact exponential-ZOH ``jax.lax.scan`` (unconditionally stable, causal,
+    linear, zero wrap-around). Reduces identically to ``G_DC * signal`` when ``tau_eff == 0``.
+    """
+    x = jnp.asarray(signal)
+    dtype = x.dtype
+    dt = jnp.asarray(dt_ms, dtype=dtype)
+    r_e = jnp.asarray(contact_impedance_mohm, dtype=dtype)
+    c_in = jnp.asarray(shunt_capacitance_pf, dtype=dtype)
+    r_in = jnp.asarray(input_impedance_mohm, dtype=dtype)
+    g_dc = r_in / (r_e + r_in)
+    tau_ms = (r_e * r_in / (r_e + r_in)) * c_in * jnp.asarray(1e-3, dtype=dtype)
+    has_cap = tau_ms > jnp.asarray(1e-12, dtype=dtype)
+    safe_tau = jnp.where(has_cap, tau_ms, jnp.asarray(1.0, dtype=dtype))
+    a = jnp.exp(-dt / safe_tau)
+
+    x_moved = jnp.moveaxis(x, axis, 0)
+    y0 = g_dc * x_moved[0]
+
+    def _step(y_prev: jax.Array, x_t: jax.Array) -> tuple[jax.Array, jax.Array]:
+        y_rc = a * y_prev + g_dc * (jnp.asarray(1.0, dtype=dtype) - a) * x_t
+        y_next = jnp.where(has_cap, y_rc, g_dc * x_t)
+        return y_next, y_next
+
+    _, y_rest = jax.lax.scan(_step, y0, x_moved[1:])
+    y_all = jnp.concatenate([y0[None, ...], y_rest], axis=0)
+    return jnp.moveaxis(y_all, 0, axis)
