@@ -1547,8 +1547,12 @@ def test_the_ruled_verdicts_are_in_the_sources():
                                                                           "partial", "recovery open"), c
     assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
     assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
-    # 2A and 2B stay open until the method of their recovery run is reviewed independently (HN, 2026-12-28).
-    assert {states["gsdr2026"][k] for k in ("2A", "2B", "2C", "6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
+    # 2A and 2B passed independent method review with caveats (METHOD_REVIEW_fig2.md, 2026-12-30).
+    assert (states["gsdr2026"]["2A"], states["gsdr2026"]["2B"],
+            states["gsdr2026"]["2C"]) == ("recovery pass (considerable)",
+                                          "recovery pass (considerable)",
+                                          "recovery open"), states["gsdr2026"]
+    assert {states["gsdr2026"][k] for k in ("6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
     assert "qlearning" not in {p["id"] for p in doc["papers"]}
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
     brunel = real_paper(doc, "brunel2000")

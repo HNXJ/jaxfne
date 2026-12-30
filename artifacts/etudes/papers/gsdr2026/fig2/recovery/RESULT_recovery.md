@@ -4,9 +4,7 @@ Criteria: `PREREG_recovery.md` (**draft, not owner-signed; pinned and committed 
 Script: `run_fig2_recovery.py` · Receipt: `scores/fig2_recovery_score.json` · Backend: CPU (`float32`, `N_ITER = 1000`, `START = (-4.0, -3.9)`, `RADIUS = 0.5`).
 Strict first run preserved beside this result: `../RESULT_fig2.md` (`P: fail`, `0.20` reach over seeds `1000..1099`, `K1` confounded, hyperparameters unstated).
 
-**Label, 2026-12-28 (HN).** Panels `2A` and `2B` read `recovery open` on the dashboard until someone has reviewed the method of this
-run independently. So far a separate reader has checked only the records: the commit order, the disjoint seeds and the numbers
-against the receipt. The derived states below and in the receipt are those of the preregistered rule; no number has changed.
+**Label, 2026-12-28 (HN) — resolved 2026-12-30.** Panels `2A` and `2B` were held as `recovery open` until an independent method review ran. That review (`METHOD_REVIEW_fig2.md`, 2026-12-30) returned `VERDICT: ACCEPT WITH CAVEATS`: `2A` and `2B` read `recovery pass (considerable)` beside strict `fail` with all six caveats listed below; `2C` remains `recovery open`. No number in the receipt changed.
 
 ## Adjustment (`size`: `"considerable"`)
 

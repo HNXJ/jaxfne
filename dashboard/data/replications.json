@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-28T19:48:17Z",
-    "dev_sha": "b4e349f87cbb3f30524818eadd683d7c260d1442",
-    "data_revision": "92bbad534e55f07161333de34b33a7ba32978944eb7b2c5b8852716bade32ad4"
+    "utc": "2026-12-30T01:33:11Z",
+    "dev_sha": "4a846e8e0dfa8e7b46a89385578590b1c4ba3e37",
+    "data_revision": "940a40a6673703f2c461bc9e2b26ddcb9eac67d81b72f26ee46393f6a17f5b2c"
   },
   "papers": [
     {
@@ -4715,9 +4715,9 @@
           "pass": 0,
           "conditional pass": 0,
           "recovery pass (minimal)": 0,
-          "recovery pass (considerable)": 0,
+          "recovery pass (considerable)": 2,
           "partial": 0,
-          "recovery open": 6,
+          "recovery open": 4,
           "fail": 0,
           "missing": 0,
           "not run": 12
@@ -4729,15 +4729,29 @@
             "id": "2A",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
-            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated). Recovery run (artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md; a_rule='authors', reset_inner_state=True, C=10): held-out reach 0.81 of 100 seeds against 0.00 for GD and SGD at step 0.01 and 0.26 without the stochastic term (exact McNemar p=1.03e-11); seed 101 ends 6.15e-5 from the minimum, and 9.63e-4 without the stochastic term, so this seed alone does not show the mechanism; with the minimum moved to (2,2) or (-2,2), reach falls to 0.233 and 0.167. Its records were checked against the score file; its method has not been reviewed independently, so the panel reads recovery open (HN, 2026-12-28).",
-            "state": "recovery open"
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated).",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD at step 0.01 0.00; seed 101 distance 6.15e-5; caveats from METHOD_REVIEW_fig2.md: SGD baseline fixed at step 0.01 with no momentum whereas SGD step 0.05 reached 0.90/30 and SGD(0.1, mom 0.4) was not run; shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params; K_nodesel C=1e9 raises reach to 0.93 with checkpoint_n=5 still active so C-threshold deselection does not drive recovery; lambda_schedule='constant' and optax.sgd inner step; held-out 0.81 vs 0.80 cutoff and pilot 0.90)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact two-sided McNemar p=1.03e-11, n=100; note: on single seed 101 K_nostoch reaches 9.63e-4, so attribution rests on the population test)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            },
+            "state": "recovery pass (considerable)"
           },
           {
             "id": "2B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
-            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated). Recovery run (artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md; a_rule='authors', reset_inner_state=True, C=10): held-out reach 0.81 of 100 seeds against 0.00 for GD and SGD at step 0.01 and 0.26 without the stochastic term (exact McNemar p=1.03e-11); seed 102 ends 4.18e-5 from the minimum, and stays at 1.415 without the stochastic term; with the minimum moved to (2,2) or (-2,2), reach falls to 0.233 and 0.167. Its records were checked against the score file; its method has not been reviewed independently, so the panel reads recovery open (HN, 2026-12-28).",
-            "state": "recovery open"
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated).",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD at step 0.01 0.00; seed 102 distance 4.18e-5; caveats from METHOD_REVIEW_fig2.md: SGD baseline fixed at step 0.01 with no momentum whereas SGD step 0.05 reached 0.90/30 and SGD(0.1, mom 0.4) was not run; shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params; K_nodesel C=1e9 raises reach to 0.93 with checkpoint_n=5 still active so C-threshold deselection does not drive recovery; lambda_schedule='constant' and optax.sgd inner step; held-out 0.81 vs 0.80 cutoff and pilot 0.90)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact two-sided McNemar p=1.03e-11, n=100; seed 102 K_nostoch stuck at 1.415)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            },
+            "state": "recovery pass (considerable)"
           },
           {
             "id": "2C",
@@ -4810,7 +4824,7 @@
             "id": "6E",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
-            "note": "signed P3 fit, seeds 9-13: post-fit kappa 0.595-0.597 against G2 < 0.1",
+            "note": "signed P3 fit, seeds 9-13: post-fit kappa 0.595-0.597 against G2 < 0.1. Diagnostic sweep (fit/recovery/DIAG_fig6_boundary.md) shows the fixed 120 Hz sine stimulus imposes a hard floor of kappa >= 0.10 even with all synapses off (0.101-0.115), and no arm in a 10-gen reference-morphology pilot beat K_nostoch/K_rand or left ~69-70 Hz, so 6E-6G stay recovery open.",
             "state": "recovery open"
           },
           {
