@@ -29,7 +29,7 @@ The class sits beside the preregistered verdict, which always stays visible.
 | 2 | PCL Fig. 3 (N'dri et al. 2025, Nat Commun) | not reproduced: T1, T3 pass; T2, T4 fail (`pcl-port` 5640ce18) | prereg v4, scores, ledger, unscored diagnostic | equations block, static figure; paper criteria are qualitative, so no paper numbers |
 | 3 | PCL Fig. 2 (same paper) | demonstration: P0 PASS and K0b PASS against our own gates; the paper's Fig. 2d values were not available for a numeric comparison | `artifacts/etudes/papers/pcl/README.md`, `fig2*.json`, library kernel route for K0b | a scored comparison would need the paper's numbers |
 | 4 | Hodgkin-Huxley reference vs reduced neuron (AT-01) | demonstration (reference check): rate passes; v_peak, v_rest, first-spike time fail | `artifacts/atlas/results/at01_055.json`, `at_reduction_055.json`, library bridge | an overall verdict is not recorded; no seed |
-| 5 | Q-learning on chain5/corridor7 vs analytic Q* | demonstration | `artifacts/etudes/papers/qlearning/`, tests, seeds 0–4, command | no paper citation; no verdict word recorded |
+| 5 | Q-learning on chain5/corridor7 vs analytic Q* | moved | moved to `HNXJ/jaxfne-research@dev@c4531db7` (`docs/subprojects/qlearning/`) | removed from this repo |
 | 6 | Izhikevich 2003, Figs. 2 and 3 | in progress (P3) | `artifacts/etudes/papers/izhikevich2003/` P1 source, P2 port spec; library presets in `jaxfne/presets.py` | signed prereg, P4 build, P5 score |
 
 Planned and unimplemented (roadmap tab only): Brunel 2000 and Vogels et al. 2011 (0.5.7), PCL Fig. 4

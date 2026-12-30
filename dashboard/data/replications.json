@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-30T04:56:25Z",
-    "dev_sha": "d89aaff1cf24998c57ab194c92641731f25fe00c",
-    "data_revision": "0b77cb9c0c6bf2b9cec912cce103faa52b6b652da6e1880b8c34cb63ae61f7c8"
+    "utc": "2026-12-30T16:57:09Z",
+    "dev_sha": "75bf43225b44bf80de5c94b831826ebb184ec54f",
+    "data_revision": "94748e00f6472bd5afa880198a218744c3ceaf8221c69da3a0a04d234ce9fef2"
   },
   "papers": [
     {
@@ -7783,6 +7783,7 @@
           "signed": "2026-12-25",
           "path": "artifacts/etudes/papers/mejias2016/prereg/P3_v2_signed.md",
           "url": "https://github.com/hnxj/jaxfne/blob/cba2edf3638ebfceb6f868eef9a590e62e37faa9/artifacts/etudes/papers/mejias2016/prereg/P3_v2_signed.md",
+          "retrospective": true,
           "sha256": "af87ffcbfa4fe1d81ec8b75b57d3886fff77f947243166cc31dbdf2a54cc0573"
         }
       ],
@@ -8041,7 +8042,7 @@
           },
           {
             "kind": "seed",
-            "text": "Five seeds of 12 s with a 2 s burn-in; these seeds are consumed."
+            "text": "Five seeds of 12 s with a 2 s burn-in; these seeds are consumed. The unsigned draft (prereg/P3_v2_draft.md) named seeds 10 to 14, while the executed and retrospectively signed runs used seeds 20 to 24."
           },
           {
             "kind": "numerics",
@@ -8148,13 +8149,14 @@
       ],
       "verdict": null,
       "verdict_note": null,
-      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20–24`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) as a check of our method, not as a replication. Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
+      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20–24`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`; `prereg/P3_v2_draft.md` named seeds 10–14 while the executed runs used seeds 20–24). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) as a check of our method, not as a replication. Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
       "preregs": [
         {
           "id": "v2",
           "signed": "2026-12-25",
           "path": "artifacts/etudes/papers/mazzoni2015/prereg/P3_v2_signed.md",
           "url": "https://github.com/hnxj/jaxfne/blob/cba2edf3638ebfceb6f868eef9a590e62e37faa9/artifacts/etudes/papers/mazzoni2015/prereg/P3_v2_signed.md",
+          "retrospective": true,
           "sha256": "0498d1e3db1c59e405edb2aa922b73d85ff396b40c0d38710b663c8a1dc152ba"
         }
       ],
@@ -8321,6 +8323,7 @@
           "signed": "2026-12-25",
           "path": "artifacts/etudes/papers/lee2025/prereg/P3_v2_signed.md",
           "url": "https://github.com/hnxj/jaxfne/blob/cba2edf3638ebfceb6f868eef9a590e62e37faa9/artifacts/etudes/papers/lee2025/prereg/P3_v2_signed.md",
+          "retrospective": true,
           "sha256": "a333ac11364d5ddf2cf3b33d38465931e780b2b50825f306061214e4be56d10b"
         }
       ],
@@ -8511,6 +8514,10 @@
           {
             "kind": "engine",
             "text": "Figs. 4 to 6: jaxfne updates all units at once and the authors one cell group after another. This adds up to 1 ms of delay per connection and damps the rhythm less; the routes converge as the step shrinks."
+          },
+          {
+            "kind": "scoring",
+            "text": "P3_v2_signed.md was signed after the runs for the toy version only, leaving about 45 % of input power unexplained (mean error 0.02618 vs about 0.058 zero-prediction baseline; VERDICT_SCALE.md:36)."
           },
           {
             "kind": "scoring",

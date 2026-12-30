@@ -21,7 +21,7 @@ Decisions (Hamm 2026-10-13; CAMINOS ruling 2026-10-14; status tags 2026-10-16):
   mixed, pending, in progress, not started. No paper or model is "failed" through 0.6 (Hamm 2026-11-03): a signed
   preregistration scored without a pass makes the paper pending until a failure is proven; criteria and panels
   still pass or fail, and the scored criteria stay visible (B2). "Not reproduced" is no status. The former
-  demonstrations (PCL Fig. 2, HH AT-01, Q-learning) are in progress; CAMINOS stays mixed
+  demonstrations (PCL Fig. 2, HH AT-01) are in progress; Q-learning moved to `HNXJ/jaxfne-research@dev@c4531db7` (`docs/subprojects/qlearning/`); CAMINOS stays mixed
   (Hamm 2026-10-18); the dashboard separates the P6 library-path PASS from the paper verdict.
 
 - PCL Fig. 3 stays pending (Hamm 2026-10-13: it must replicate). The v4 FAIL stands as
