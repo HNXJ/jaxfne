@@ -109,6 +109,9 @@ RT_CASES = {
     # consumer: emitters.spike_sigmoid_beta in the dense kernel; it changes the gradient only
     # (tests/test_surrogate_gradient.py), so the forward run stays bit-identical
     "surrogate": ({}, {"surrogate": jtfne.SurrogateConfig(method="sigmoid_beta", beta=0.5)}, "policy"),
+    # consumer: RuntimeConfig.scan_unroll in _noise_blocks.py, emitters.py,
+    # emitters_adex2comp.py, _model_simulate.py, _pipeline.py; numerics-invariant policy
+    "scan_unroll": ({"scan_unroll": 1}, {"scan_unroll": 4}, "policy"),
 }
 
 

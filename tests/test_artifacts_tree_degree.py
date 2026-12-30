@@ -109,6 +109,7 @@ EXEMPT_FOLDERS = {
     "programme/paper/publication": "frozen G-0 publication packet: 7 records pinned by scripts/record_hashes.json plus evidence_checklist_path() and mkdocs redirect targets",
     "programme/paper/publication/g0_latex/figures": "frozen G-0 LaTeX figure series (8 vector PDFs + g0_figure_manifest.json) addressed directly by main.tex",
     "etudes/papers/wacongne2012/results/atlas": "one generated figure atlas series (Fig. 2-8 + supplementary ablations and diagnostics) cited by RESULT_P3.md",
+    "etudes/papers/destexhe2009/fig7b": "pinned PREREG_fig8.md (scripts/record_hashes.json) and Fig. 7B/Fig. 8 records cited by dashboard/sources.json; destexhe2009/ root is at the 7-folder limit",
 }
 
 
