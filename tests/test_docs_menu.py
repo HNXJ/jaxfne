@@ -29,7 +29,12 @@ def test_multiscale_page_names_every_public_symbol():
     import jaxfne.multiscale as jms
 
     text = (DOCS / "reference/api/model/multiscale.md").read_text(encoding="utf-8")
-    assert [name for name in jms.__all__ if f"`{name}(" not in text] == []
+    missing = [
+        name
+        for name in jms.__all__
+        if (f"`{name}(" if callable(getattr(jms, name)) else f"`{name}`") not in text
+    ]
+    assert missing == []
 
 
 def test_neuron_model_table_matches_the_routes():

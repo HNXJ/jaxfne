@@ -1,0 +1,214 @@
+{
+  "prereg": "artifacts/etudes/papers/soplata2017/recovery_fig5/PREREG_recovery_fig5.md",
+  "code_sha": "d2b8105a2a4a48578c46c205a74354e419b7e90a",
+  "backend": "cpu",
+  "dtype": "float64",
+  "adjustment": "use_poisson=False, N=50+50, 8000 ms, first-spindle window [0..1] vs [1..4] s (size: minimal)",
+  "heldout_seeds": [
+    201,
+    202,
+    203
+  ],
+  "baseline_spm1": [
+    {
+      "seed": 201,
+      "spm": 1.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        7.0,
+        0.12,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.86,
+        3.2
+      ],
+      "alpha_0_1_mV2": 22.163802,
+      "alpha_1_4_mV2": 0.150366,
+      "alpha_4_8_mV2": 0.231527,
+      "tc_rate_2_4_hz": 0.0,
+      "tc_rate_6_8_hz": 2.03,
+      "wall_s": 29.65,
+      "F5_WANE": true,
+      "F5_REBOUND": true
+    },
+    {
+      "seed": 202,
+      "spm": 1.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        6.94,
+        0.08,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.86,
+        3.34
+      ],
+      "alpha_0_1_mV2": 22.683177,
+      "alpha_1_4_mV2": 0.176203,
+      "alpha_4_8_mV2": 0.238954,
+      "tc_rate_2_4_hz": 0.0,
+      "tc_rate_6_8_hz": 2.1,
+      "wall_s": 33.5,
+      "F5_WANE": true,
+      "F5_REBOUND": true
+    },
+    {
+      "seed": 203,
+      "spm": 1.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        7.34,
+        0.1,
+        0.0,
+        0.0,
+        0.0,
+        0.02,
+        0.96,
+        3.26
+      ],
+      "alpha_0_1_mV2": 22.010999,
+      "alpha_1_4_mV2": 0.18586,
+      "alpha_4_8_mV2": 0.315202,
+      "tc_rate_2_4_hz": 0.0,
+      "tc_rate_6_8_hz": 2.11,
+      "wall_s": 34.7,
+      "F5_WANE": true,
+      "F5_REBOUND": true
+    }
+  ],
+  "propofol_spm3": [
+    {
+      "seed": 201,
+      "spm": 3.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        20.38,
+        20.48,
+        21.88,
+        20.64,
+        20.64,
+        20.64,
+        20.64,
+        20.64
+      ],
+      "alpha_0_1_mV2": 134.85857,
+      "alpha_1_4_mV2": 122.59833,
+      "alpha_4_8_mV2": 126.48748,
+      "tc_rate_2_4_hz": 21.26,
+      "tc_rate_6_8_hz": 20.64,
+      "wall_s": 29.27,
+      "F5_PROP_SUST": true
+    },
+    {
+      "seed": 202,
+      "spm": 3.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        20.36,
+        19.52,
+        22.9,
+        20.64,
+        20.64,
+        20.64,
+        20.64,
+        20.64
+      ],
+      "alpha_0_1_mV2": 137.674403,
+      "alpha_1_4_mV2": 118.723632,
+      "alpha_4_8_mV2": 125.569285,
+      "tc_rate_2_4_hz": 21.77,
+      "tc_rate_6_8_hz": 20.64,
+      "wall_s": 34.6,
+      "F5_PROP_SUST": true
+    },
+    {
+      "seed": 203,
+      "spm": 3.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        20.08,
+        19.28,
+        23.0,
+        20.64,
+        20.64,
+        20.64,
+        20.64,
+        20.64
+      ],
+      "alpha_0_1_mV2": 138.72626,
+      "alpha_1_4_mV2": 120.910196,
+      "alpha_4_8_mV2": 125.655489,
+      "tc_rate_2_4_hz": 21.82,
+      "tc_rate_6_8_hz": 20.64,
+      "wall_s": 34.3,
+      "F5_PROP_SUST": true
+    }
+  ],
+  "controls": {
+    "K_no_iH": {
+      "seed": 201,
+      "spm": 1.0,
+      "g_h": 0.0,
+      "g_gabaa_base": 0.069,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        5.36,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "alpha_0_1_mV2": 24.0249,
+      "alpha_1_4_mV2": 6e-06,
+      "alpha_4_8_mV2": 0.0,
+      "tc_rate_2_4_hz": 0.0,
+      "tc_rate_6_8_hz": 0.0,
+      "wall_s": 34.37,
+      "breaks_as_required": true
+    },
+    "K_no_gabaa": {
+      "seed": 201,
+      "spm": 3.0,
+      "g_h": 0.0032,
+      "g_gabaa_base": 0.0,
+      "iapp": 0.1,
+      "tc_rate_1s_bins_hz": [
+        7.84,
+        0.12,
+        0.0,
+        0.0,
+        0.0,
+        0.02,
+        0.94,
+        3.28
+      ],
+      "alpha_0_1_mV2": 25.183628,
+      "alpha_1_4_mV2": 0.193318,
+      "alpha_4_8_mV2": 0.137105,
+      "tc_rate_2_4_hz": 0.0,
+      "tc_rate_6_8_hz": 2.11,
+      "wall_s": 34.16,
+      "breaks_as_required": true
+    }
+  },
+  "panel_verdict": "recovery pass (minimal)"
+}

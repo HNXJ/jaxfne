@@ -12,7 +12,8 @@ Any run where weights change: HDP rules, masks, frozen controls, clamps.
 ## AUTHORITIES
 1. Live capability discovery: `jaxfne.public_surface.discover_capabilities("plasticity")` (HDP is `dW/dt = F_W(H, ...)`).
 2. Live code: `jaxfne.hdp_network` (`projection_mask`, `enable_plasticity`,
-   `disable_plasticity`, `clamp_plasticity`, `pin_projection_weights`), `Configuration.hdp`.
+   `disable_plasticity`, `clamp_plasticity`, `pin_projection_weights`), `Configuration.hdp`,
+   and registered `H`-state rules (`pkpd_modulation`, `ion_nernst_k_accumulation` via `jaxfne.multiscale.register_ion_nernst_hdp_rule`, `register_macro_bridge_rule`).
 
 ## TUNE
 - API: `jaxfne.optim`, `jaxfne.objectives` (`Objective`, `rate_targets`, `EdgeParameterSpec`/`MatrixParameterSpec`, `Model.tune()`), provenance frozen via `with_trained_weights`.

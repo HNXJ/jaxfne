@@ -723,7 +723,7 @@ function preregsSection(paper) {
   list.className = "preregs";
   preregs.forEach(function (p) {
     var item = document.createElement("li");
-    item.appendChild(el("span", (p.id || "") + " — signed " + (p.signed || "") + " — "));
+    item.appendChild(el("span", (p.id || "") + " — signed " + (p.signed || "") + (p.retrospective ? " (after the runs)" : "") + " — "));
     if (p.url) item.appendChild(link(p.url, p.path || p.url, "ev-link"));
     else item.appendChild(el("span", p.path || ""));
     list.appendChild(item);

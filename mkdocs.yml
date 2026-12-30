@@ -18,10 +18,8 @@ exclude_docs: |
   theory/notes/BASELINE_DRIVE_REFERENCE.md
   theory/notes/CORTEX_CALIBRATION_CHECKLIST.md
   theory/notes/NEURON_IO_CHARACTERIZATION.md
-  reference/project/performance_baseline.md
   theory/notes/brian2_benchmark_receipt.md
   theory/notes/conservation_proxy_diagnostics.md
-  guides/interop/interactive_visualizations.md
   theory/operator_doctrine.md
   theory/tensor_electromagnetics_scope.md
   theory/tensor_network_ancestry.md
@@ -33,11 +31,8 @@ exclude_docs: |
   guides/interop/plotly_visualization.md
   guides/internal/poisson_admissibility.md
   guides/interop/showcases.md
-  guides/internal/solver_acceptance.md
   reference/project/zenodo_doi.md
   theory/notes/biophysical_model_comparison.md
-  reference/glossary_of_methods.md
-  plans/bounded_numerical_substrate_blocks.md
 
 theme:
   name: material

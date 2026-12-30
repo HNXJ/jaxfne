@@ -1,8 +1,9 @@
 """Hybrid kernel LFP (jaxfne.fields.kernel_lfp): cable currents, line sources, kernels, convolution."""
 
+from __future__ import annotations
+
 import numpy as np
 import pytest
-
 from jaxfne.fields.kernel_lfp import (
     cable_cell,
     coherence_limited_lfp_power,
@@ -13,6 +14,14 @@ from jaxfne.fields.kernel_lfp import (
     profile_cell,
     synapse_kernel,
     synapse_weights_in_depth_range,
+)
+import jax.numpy as jnp
+from scipy.signal import get_window
+from jaxfne.analysis.spectral import spectrolaminar_psd_jax
+from _shared_fixtures import MockNeuronsDataFrame
+from jaxfne.fields import (
+    spectrolaminar_psd,
+    spectrolaminar_readout,
 )
 
 PASSIVE = dict(cm_uF_cm2=1.0, rm_ohm_cm2=20000.0, ra_ohm_cm=150.0)
@@ -284,3 +293,143 @@ def test_line_source_matrix_short_segment_point_source_limit():
     r_exact = np.hypot(50.0, 500.0 + 0.5e-12)
     ref = 1.0 / (4.0 * np.pi * 0.3 * r_exact)
     np.testing.assert_allclose(mat[0, 0], ref, rtol=1e-13, atol=0.0)
+
+
+# --- Consolidated from tests/test_binned_population_rate_offgrid.py ---
+
+
+DT_ON = 0.5
+DT_OFF = 0.3
+BIN_MS = 10.0
+
+
+def _fixture():
+    """Small fixed spike array (n_steps=40, n_units=3) with real spikes."""
+    arr = np.zeros((40, 3))
+    arr[0:4, 0] = 1.0
+    arr[10:12, 1] = 1.0
+    arr[20, 2] = 1.0
+    arr[35, 0] = 1.0
+    assert arr.sum() > 0
+    return arr
+
+
+def test_offgrid_bin_refused():
+    from jaxfne.vis.core import binned_population_rate_hz
+
+    with pytest.raises(ValueError, match="bin_ms"):
+        binned_population_rate_hz(_fixture(), DT_OFF, BIN_MS)
+
+
+def test_float32_grid_bin_accepted():
+    """The time grid is float32, so dt read back from it misses 1e-9 relative."""
+    from jaxfne.vis.core import binned_population_rate_hz
+
+    dt_f32 = float(np.float32(0.1))
+    arr = np.zeros((500, 3))
+    arr[::7, 0] = 1.0
+    arr[100:130, 1] = 1.0
+    assert arr.sum() > 0
+    centers, rate = binned_population_rate_hz(arr, dt_f32, BIN_MS)
+    hand = arr.reshape(5, 100, -1).mean(axis=(1, 2)) * (1000.0 / dt_f32)
+    assert rate.shape == (5,)
+    np.testing.assert_allclose(rate, hand, rtol=1e-6)
+
+
+def test_ongrid_bin_matches_hand_reshape_mean():
+    from jaxfne.vis.core import binned_population_rate_hz
+
+    arr = _fixture()
+    centers, rate = binned_population_rate_hz(arr, DT_ON, BIN_MS)
+    bin_steps = int(BIN_MS / DT_ON)  # 20
+    n_bins = arr.shape[0] // bin_steps  # 2
+    hand = arr[: n_bins * bin_steps].reshape(n_bins, bin_steps, -1).mean(axis=(1, 2)) * (1000.0 / DT_ON)
+    np.testing.assert_allclose(rate, hand)
+    np.testing.assert_allclose(centers, (np.arange(n_bins) + 0.5) * bin_steps * DT_ON)
+
+
+# --- Consolidated from tests/test_spectral_hann_periodic.py ---
+
+
+
+FS = 1000.0
+
+
+def test_hann_window_is_periodic():
+    n_trials, n_steps, n_contacts = 2, 256, 3
+    freqs = np.linspace(1.0, 150.0, 96, dtype=np.float32)
+    rng = np.random.default_rng(7)
+    signal = rng.standard_normal((n_trials, n_steps, n_contacts)).astype(np.float32)
+    # precondition: the tapered signal carries nonzero power
+    w32 = get_window("hann", n_steps, fftbins=True).astype(np.float32)
+    tapered_probe = signal * w32[None, :, None]
+    assert float((tapered_probe**2).sum()) > 0.0
+
+    got = np.asarray(
+        spectrolaminar_psd_jax(jnp.asarray(signal), FS, jnp.asarray(freqs), window="hann")
+    )
+
+    # same computation by hand with the periodic Hann taper (float64 reference)
+    w64 = get_window("hann", n_steps, fftbins=True).astype(np.float64)
+    tapered = signal.astype(np.float64) * w64[None, :, None]
+    basis = np.exp(
+        -1j * 2.0 * np.pi * (freqs.astype(np.float64)[:, None] / FS) * np.arange(n_steps)[None, :]
+    )
+    spec = np.einsum("fs,tsc->tfc", basis, tapered)
+    ref = np.abs(spec).mean(axis=0) / n_steps
+
+    assert got.shape == ref.shape == (freqs.size, n_contacts)
+    np.testing.assert_allclose(got, ref, rtol=1e-5)
+
+
+def test_hann_psd_integer_input_matches_float32_even_and_odd():
+    """O-T2: Hann taper must cast to floating out_dtype before multiplying integer signals."""
+    for n_steps in (100, 99):
+        sig_i = jnp.ones((1, n_steps, 2), dtype=jnp.int32)
+        sig_f = jnp.ones((1, n_steps, 2), dtype=jnp.float32)
+        got = spectrolaminar_psd_jax(sig_i, 1000.0, window="hann")
+        ref = spectrolaminar_psd_jax(sig_f, 1000.0, window="hann")
+        np.testing.assert_allclose(np.asarray(got), np.asarray(ref), atol=1e-6, rtol=1e-5)
+
+
+# --- Consolidated from tests/test_multi_area_spectrolaminar_readout.py ---
+
+
+
+
+def test_spectrolaminar_psd_sine_wave():
+    """Test that PSD correctly identifies sine wave frequencies."""
+    # Create sine wave at 20 Hz
+    dt_ms = 0.1
+    t = np.arange(1000) * dt_ms / 1000.0
+    signal = np.sin(2.0 * np.pi * 20.0 * t).reshape(-1, 1).astype(np.float32)
+
+    freqs, psd = spectrolaminar_psd(signal, dt_ms=dt_ms, n_freqs=128)
+
+    # Find peak frequency
+    peak_idx = np.argmax(psd[:, 0])
+    peak_freq = float(freqs[peak_idx])
+
+    # Should be close to 20 Hz
+    assert 18.0 < peak_freq < 22.0, f"Peak frequency {peak_freq:.1f} Hz not near 20 Hz"
+
+
+def test_spectrolaminar_readout_band_specific_content():
+    """Test that bands are computed for all contacts."""
+    # Create signal with both alpha and gamma components
+    dt_ms = 0.1
+    t = np.arange(1000) * dt_ms / 1000.0
+    alpha_signal = np.sin(2.0 * np.pi * 15.0 * t)  # 15 Hz = alpha/beta
+    gamma_signal = np.sin(2.0 * np.pi * 90.0 * t)  # 90 Hz = gamma
+    mixed_signal = (alpha_signal + 0.5 * gamma_signal).reshape(-1, 1).astype(np.float32)
+
+    neurons = MockNeuronsDataFrame(n=1, areas=["V1"])
+    readout = spectrolaminar_readout(mixed_signal, neurons, area="V1")
+
+    # Bands should sum to approximately 1 (normalized)
+    total = readout["alpha_beta"][0] + readout["gamma"][0]
+    assert 0.0 <= total <= 1.01, f"Band sum {total} out of normalized range"
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

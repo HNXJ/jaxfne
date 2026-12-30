@@ -358,6 +358,35 @@ fig.write_html("outputs/myrun/figures/trace.html")
 
 - [Probe operators](../readout/probe_operators.md): Operator descriptions with equations
 - [Tensor-field workflows](../readout/tensor_field_workflows.md): Full pipeline overview
+- [Tutorials](../../tutorials/index.md): Tutorial progression
+
+## Tutorial interactive CLI & validation
+
+Static PNG figures remain the default for tutorials (`jaxfne 0.5.19+`); interactive Plotly HTML is opt-in and derives from the exact same `figures/source_data.json` arrays (`amplitude_status=False`, `claim_level="computational_scaffold"`, `field_claim_level="proxy_readout"`). Install optional Plotly support with `pip install -e '.[viz]'`.
+
+```bash
+# Default (static PNG only — recommended for CI)
+python scripts/run_all_tutorials.py --smoke --write-figures --out-root outputs/
+python scripts/validate_tutorial_outputs.py outputs/
+
+# Opt-in static PNG + interactive HTML (manual/release checks; do not add to default CI)
+python scripts/run_all_tutorials.py --write-figures --write-interactive --out-root outputs/
+python scripts/validate_tutorial_outputs.py outputs/ --require-interactive
+```
+
+Each tutorial's `asset_hashes.json` records SHA-256 digests for contract JSON files, static PNGs, `figures/source_data.json`, and (when generated) interactive HTML (`figures/raster.html` or `figures/spectrolaminar_profile.html`). `--require-interactive` verifies each HTML exists, is non-empty, and matches its recorded hash.
+
+| Tutorial | Static PNG | Interactive HTML | `source_data_kind` |
+| --- | --- | --- | --- |
+| 02: Spectrolaminar Oddball Scaffold | `spectrolaminar_profile.png` | `spectrolaminar_profile.html` | `spectrolaminar_profile` |
+| 03: Single-Neuron Multimodal Probe | `raster.png` | `raster.html` | `spike_events` |
+| 04: Two-Neuron E/I Multimodal | `raster.png` | `raster.html` | `spike_events` |
+| 05: 100-Neuron E/I Multimodal | `raster.png` | `raster.html` | `spike_events` |
+
+**Troubleshooting:**
+- *"Plotly not installed"* (`status: skipped`): install `plotly` or `pip install -e '.[viz]'`.
+- *"Interactive HTML missing"* (under `--require-interactive`): install Plotly and re-run with `--write-interactive`.
+- *"Interactive HTML hash mismatch"*: HTML was edited or source data changed; regenerate with `python scripts/run_all_tutorials.py`.
 
 ---
 

@@ -58,6 +58,14 @@ recurrent step within rtol 1e-6 (`tests/test_emitters_adex.py`).
   band-edge rule.
 - The port reads an arrival in the same step's voltage update and clamps 50 steps after a
   spike; Brian2 differs by one step in each (sensitivity S5).
+- Mean-field recovery (`artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md`,
+  independently reviewed `ACCEPT WITH CAVEATS`): `4B bottom`, `5A right`, `5B bottom left`, and
+  `5B bottom right` read `recovery pass (considerable)` under `tv_form="code"` with 6/6
+  mechanism-removal controls breaking as required; strict `tv_form="printed"` `fail` and the
+  dimensional-inconsistency / unsigned post-hoc caveats remain visible beside each verdict;
+  `5A left` stays `partial` and `5B top` stays `recovery open` (8-arm spiking diagnostic
+  `mf45/raster_5b/DIAG_5b_raster.md` confirms every active `Q(ext,PV)=0` arm saturates `PV/SOM` at
+  `200 Hz` and restoring `Q(ext,PV)=2.5 nS` drops `f` to `21.33 Hz` / `SOM 0.11 Hz`).
 
 ## Reproduce
 

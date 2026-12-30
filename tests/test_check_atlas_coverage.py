@@ -5,6 +5,19 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import re
+from pathlib import Path
+from artifacts.atlas.manuscript_progression import SIM_ORDER, STAGES, check_progression
+from artifacts.atlas.figure_columns import COLUMNS, check_figure_spec
+import artifacts.atlas.at01_at06_052 as A
+import shutil
+import sys
+from scripts import check_claim_ledger_055
+import math
+import jaxfne as J
+from artifacts.atlas import g20_genome as G
+import numpy as np
+import pytest
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
@@ -56,3 +69,207 @@ def test_planned_in_sealed_release_fails_candidate_warns(tmp_path):
 def test_repository_coverage_valid():
     errors = cac.check(REPO / "artifacts" / "programme" / "coverage" / "atlas_coverage.json", REPO)
     assert errors == []
+
+
+# --- Consolidated from tests/test_atlas_manuscript_progression_055.py ---
+
+
+
+_ATLAS_MANUSCRIPT_PROGRESSION_055__ROOT = Path(__file__).resolve().parents[1]
+
+
+def _outline():
+    return [{"stage": n, "sims": list(s)} for n, s in STAGES]
+
+
+def test_progression_covers_every_coverage_sim_once_in_order():
+    rows = json.loads((_ATLAS_MANUSCRIPT_PROGRESSION_055__ROOT / "artifacts/programme/coverage/atlas_coverage.json").read_text())["requirements"]
+    sims = {r["sim"] for r in rows if re.fullmatch(r"S\d+", r["sim"])}
+    assert sims == set(SIM_ORDER) and len(SIM_ORDER) == len(set(SIM_ORDER)) == 10
+    assert SIM_ORDER == tuple(f"S{i}" for i in range(1, 11))
+
+
+def test_matching_outline_passes_and_swapped_or_missing_fail():
+    assert check_progression(_outline()) == []
+    swapped = _outline()
+    swapped[1], swapped[2] = swapped[2], swapped[1]
+    assert check_progression(swapped)
+    missing = _outline()
+    missing[3]["sims"] = ["S8"]
+    assert any("adaptive" in d for d in check_progression(missing))
+
+
+# --- Consolidated from tests/test_atlas_figure_columns_055.py ---
+
+
+
+_ATLAS_FIGURE_COLUMNS_055__ROOT = Path(__file__).resolve().parents[1]
+SRC = "artifacts/atlas/results/at10_n20_055.json"
+
+
+def _atlas_figure_columns_055__spec(cols, src=SRC):
+    return {"id": "F", "panels": [{"column": c, "source": src} for c in cols]}
+
+
+def test_order_is_the_declared_seven():
+    assert COLUMNS == (
+        "structure", "dynamics", "state_plasticity", "source", "field",
+        "observation", "computation",
+    )
+
+
+def test_conforming_subset_passes_and_existing_source_resolves():
+    assert check_figure_spec(_atlas_figure_columns_055__spec(["structure", "source", "computation"]), root=_ATLAS_FIGURE_COLUMNS_055__ROOT) == []
+
+
+def test_out_of_order_unknown_missing_and_empty_are_flagged():
+    assert any("out of order" in d for d in check_figure_spec(_atlas_figure_columns_055__spec(["field", "structure"])))
+    assert any("unknown column" in d for d in check_figure_spec(_atlas_figure_columns_055__spec(["lfp"])))
+    assert any("missing" in d for d in check_figure_spec(_atlas_figure_columns_055__spec(["structure"], "nope.json"), root=_ATLAS_FIGURE_COLUMNS_055__ROOT))
+    assert check_figure_spec({"id": "F", "panels": []}) == ["F: no panels"]
+
+
+# --- Consolidated from tests/test_atlas_at05_isolation_055.py ---
+
+
+
+def test_isolation_arm_structure_and_verdict_consistency(monkeypatch):
+    monkeypatch.setattr(A, "AT05_ISO_ARMS", {"n4_s7": {"n": 4, "seed": 7}})
+    monkeypatch.setattr(A, "AT05_ISO_GAINS", (10.0,))
+    out = A.run_at05_isolation()
+    arm = out["arms"]["n4_s7"]
+    assert arm["isolated"]["within_gain"] == 0.0
+    c = arm["coupled"]["10.0"]
+    assert c["rel_dev_from_isolated"] == abs(
+        c["a_phi_mid_contact"] / arm["isolated"]["a_phi_mid_contact"] - 1.0
+    )
+    assert c["superposition_holds"] == (c["rel_dev_from_isolated"] <= A.AT05_ISO_REL_TOL)
+    assert c["spikes_identical_to_isolated"] == (c["n_spikes"] == arm["isolated"]["n_spikes"])
+    assert out["tolerance_predeclared"]["rel_dev"] == 0.01
+    # within_gain must reach the field: a strong gain moves it off the isolated twin
+    assert c["rel_dev_from_isolated"] > 0.0
+    assert arm["isolated"]["a_phi_mid_contact"] != c["a_phi_mid_contact"]
+
+
+def test_gain_zero_is_the_isolated_twin_of_itself():
+    a = A._iso_arm(4, 7, 0.0)
+    b = A._iso_arm(4, 7, 0.0)
+    assert a == {**b, "within_gain": 0.0}
+
+
+def test_run_at05_is_unchanged_by_the_isolation_addition():
+    assert set(A.AT05_ARMS) == {"n8_s11", "n8_s7", "n4_s7", "n2_s7"}
+    assert A.AT05_RATIO_MARGIN == 1e-4
+
+
+# --- Consolidated from tests/test_claim_ledger_055.py ---
+
+
+_CLAIM_LEDGER_055__REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_CLAIM_LEDGER_055__REPO_ROOT / "scripts"))
+
+
+
+def test_checker_passes_on_repo():
+    assert check_claim_ledger_055.main([]) == 0
+
+
+def test_checker_fails_on_altered_state_in_temp_copy(tmp_path, capsys):
+    ledger = tmp_path / "claim_ledger_055.md"
+    coverage = tmp_path / "atlas_coverage.json"
+    shutil.copyfile(_CLAIM_LEDGER_055__REPO_ROOT / "artifacts" / "programme" / "coverage" / "claim_ledger_055.md", ledger)
+    shutil.copyfile(_CLAIM_LEDGER_055__REPO_ROOT / "artifacts" / "programme" / "coverage" / "atlas_coverage.json", coverage)
+    text = ledger.read_text(encoding="utf-8")
+    target = (
+        "| AT-10-R6 | Reduced fast model with very long T | RESULT | VALIDATED | "
+        "`artifacts/atlas/results/at10_r6_long_quiet_055.json` | yes | under the tested conditions |"
+    )
+    altered = target.replace("| RESULT | VALIDATED |", "| RESULT | SUPPORTED |")
+    assert target in text and altered != target
+    ledger.write_text(text.replace(target, altered), encoding="utf-8", newline="")
+
+    rc = check_claim_ledger_055.main(["--ledger", str(ledger), "--coverage", str(coverage)])
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "AT-10-R6" in out and "VALIDATED" in out
+
+
+# --- Consolidated from tests/test_atlas_g20_055.py ---
+
+
+
+
+def test_frozen_genome_equals_its_constants():
+    assert json.loads(G.GENOME_PATH.read_text(encoding="utf-8")) == G.genome_dict()
+
+
+def test_n20_realizes_the_declared_hierarchy():
+    g = G.load_g20()
+    t = G.develop_n20()
+    assert [a.name for a in t.areas] == G.area_names()
+    assert all(sum(L.n_neurons for L in a.layers) == G.G20_N_PER_AREA for a in t.areas)
+    h = g.area_connection_rules[0]["positions"]
+    by_pair = {}
+    for c in t.area_connections:
+        d = abs(h[c.source_area] - h[c.target_area])
+        assert math.isclose(c.probability, G.G20_P_MAX * math.exp(-d / G.G20_DECAY))
+        assert math.isclose(c.delay_ms, d * G.G20_TRAVERSAL_MS)
+        assert c.probability >= G.G20_P_MIN
+        assert c.plastic.w_mech == G.G20_CROSS_GAIN
+        by_pair[c.source_area, c.target_area] = c
+    assert ("H01", "H02") in by_pair and ("H01", "H20") not in by_pair  # p_min prunes far pairs
+    assert t.provenance["development_seed"] == G.G20_DEV_SEED
+
+
+def test_n20_constructs_with_delayed_cross_area_edges():
+    cfg = J.neuronal_tensor_to_configuration(G.develop_n20(), seed=5, duration_ms=10.0, dt_ms=0.5)
+    model = J.construct(cfg)
+    area = {r["neuron_id"]: r["area"] for r in model.neuron_table()}
+    assert len(area) == G.G20_N_AREAS * G.G20_N_PER_AREA
+    cross = [e for e in model.edge_table() if area[e["pre"]] != area[e["post"]]]
+    assert cross and min(e["delay_steps"] for e in cross) >= 2  # adjacent: 20/19 ms at 0.5 ms
+
+
+# --- Consolidated from tests/test_atlas_at01_extraction_055.py ---
+
+
+
+pytest.importorskip("jaxley")
+
+
+def test_default_trace_is_unchanged_3_tuple_and_currents_variant_agrees():
+    base = J.hh_jaxley_reference_trace(duration_ms=20.0, dt_ms=0.5, current_amplitude=2.0)
+    ext = J.hh_jaxley_reference_trace(
+        duration_ms=20.0, dt_ms=0.5, current_amplitude=2.0, return_currents=True
+    )
+    assert len(base) == 3 and len(ext) == 4
+    for a, b in zip(base, ext[:3]):
+        np.testing.assert_array_equal(a, b)
+    cur = ext[3]
+    assert set(("I_Na", "I_K", "I_L", "m", "h", "n", "params", "area_cm2")) <= set(cur)
+    assert "I_m" not in cur and cur["I_Na"].shape == ext[1].shape
+
+
+def test_extraction_spans_regimes_and_charge_balance_closes():
+    out = A.run_at01_extraction()
+    assert out["status"] == "OK" and out["sweep_spans_subthreshold_to_ap"]
+    assert out["I_m"]["state"] == "ABSENT"
+    for arm in out["arms"].values():
+        assert arm["closure_pass"] and arm["closure_rel"] <= A.AT01_CLOSURE_REL_TOL
+        assert set(arm["charge_uC_cm2"]) == {"I_Na", "I_K", "I_L"}
+    ap = [a for a in out["arms"].values() if a["regime"] == "action_potential"]
+    assert ap and all(a["peak_abs_current_mA_cm2"]["I_Na"] > 0.1 for a in ap)
+
+
+def test_phi_series_follow_the_ionic_current_and_closure_is_tight():
+    out = A.run_at01_extraction()
+    ap = next(a for a in out["arms"].values() if a["regime"] == "action_potential")
+    ph = ap["phi_e_relative"]["2.0"]["phi_rel_t"]
+    t, v, i_inj, cur = J.hh_jaxley_reference_trace(
+        duration_ms=A.AT01_DURATION_MS, dt_ms=A.DT_MS,
+        current_amplitude=ap["current_amplitude"], return_currents=True,
+    )
+    ion = 1e3 * (cur["I_Na"] + cur["I_K"] + cur["I_L"])
+    np.testing.assert_allclose(ph, ion / 2.0, rtol=1e-5, atol=1e-6)
+    # regression guard well inside the predeclared 0.10 tolerance
+    assert max(a["closure_rel"] for a in out["arms"].values()) < 0.03

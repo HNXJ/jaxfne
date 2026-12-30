@@ -1033,3 +1033,181 @@ def test_matrix_inner_loop_refuses_disjoint_declared_scales():
     )
     with pytest.raises(ValueError, match="no common value"):
         model.tune(objectives=obj, optimizer=opt, simulation=sim)
+
+
+# ---------------------------------------------------------------------------
+# Optax lax.scan parity, optax.adamw inner optimizer, and non-traceable fallback
+# ---------------------------------------------------------------------------
+
+
+def test_tune_source_scale_optax_scan_matches_eager_reference():
+    """lax.scan _tune_source_scale_optax matches the eager reference loop."""
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+
+    optax = pytest.importorskip("optax")
+    model, sim = _model_with_rate_objective(n=12, duration_ms=10.0)
+    # Build model with field output for source_proxy_abs_mean.
+    cfg = (
+        jtfne.configuration()
+        .network(n=12, cell_types={"E": 0.8, "PV": 0.2})
+        .emitter(family="izhikevich", preset="cortical_eig")
+        .field(domain="laminar_column", conductivity="proxy", boundary="mean_zero_neumann")
+        .probe(name="probe", modes=["spikes", "V_m"])
+    )
+    model = jtfne.construct(cfg)
+    baseline = model.simulate(sim)
+    old_scale = float(jnp.asarray(model.params["emitter"].source_scale))
+    raw = jax.lax.stop_gradient(baseline.field.source_proxy) / old_scale
+    target = float(abs(baseline.field.source_proxy).mean()) * 1.8
+
+    obj = jtfne.objective().loss("hit_target", metric="source_proxy_abs_mean", target=target)
+    spec = jtfne.optax_adamw(learning_rate=0.05, weight_decay=0.01, differentiability_status="declared_surrogate")
+    n_steps = 8
+    res = model.tune(objectives=obj, optimizer=spec, simulation=sim, steps=n_steps)
+
+    # Eager reference loop.
+    def loss_fn(s):
+        return (jnp.mean(jnp.abs(s * raw)) - target) ** 2
+
+    tx = optax.adamw(0.05, weight_decay=0.01)
+    scale = jnp.asarray(old_scale, dtype=raw.dtype)
+    state = tx.init(scale)
+    best_s = float(scale)
+    best_l = float(loss_fn(scale))
+    ref_hist = []
+    for step in range(n_steps):
+        lv, g = jax.value_and_grad(loss_fn)(scale)
+        upd, state = tx.update(g, state, params=scale)
+        scale_next = jnp.clip(optax.apply_updates(scale, upd), 0.1, 10.0)
+        if float(lv) < best_l:
+            best_l = float(lv)
+            best_s = float(scale)
+        ref_hist.append((float(scale), float(lv), float(g)))
+        scale = scale_next
+    final_l = float(loss_fn(scale))
+    if final_l < best_l:
+        best_l = final_l
+        best_s = float(scale)
+
+    np.testing.assert_allclose(res.best_parameters["source_scale"], best_s, rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(res.best_score, best_l, rtol=1e-5, atol=1e-6)
+    assert len(res.history) == n_steps
+    for entry, (s_ref, l_ref, g_ref) in zip(res.history, ref_hist):
+        np.testing.assert_allclose(entry["source_scale"], s_ref, rtol=1e-5, atol=1e-6)
+        np.testing.assert_allclose(entry["loss"], l_ref, rtol=1e-5, atol=1e-6)
+        np.testing.assert_allclose(entry["gradient"], g_ref, rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.parametrize("scalar", [False, True])
+def test_run_optax_clipped_loop_scan_matches_eager_reference(scalar):
+    """lax.scan _run_optax_clipped_loop matches the eager reference loop."""
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    from jaxfne.optim.core import _run_optax_clipped_loop
+
+    optax = pytest.importorskip("optax")
+    target = jnp.asarray(1.5, dtype=jnp.float32) if scalar else jnp.asarray([1.5, -0.5], dtype=jnp.float32)
+    init_theta = jnp.asarray(0.2, dtype=jnp.float32) if scalar else jnp.asarray([0.2, 0.3], dtype=jnp.float32)
+    lo = jnp.asarray(-1.0, dtype=jnp.float32) if scalar else jnp.asarray([-1.0, -1.0], dtype=jnp.float32)
+    hi = jnp.asarray(2.0, dtype=jnp.float32) if scalar else jnp.asarray([2.0, 2.0], dtype=jnp.float32)
+    tx = optax.adamw(0.15, weight_decay=0.02)
+    n_steps = 7
+
+    def loss_fn(th):
+        return jnp.sum((th - target) ** 2)
+
+    best_th, best_loss, hist, fb = _run_optax_clipped_loop(
+        loss_fn=loss_fn, init_theta=init_theta, lo=lo, hi=hi, tx=tx, n_steps=n_steps, scalar=scalar
+    )
+
+    # Eager reference.
+    th = init_theta
+    st = tx.init(th)
+    ref_best_th = th
+    ref_best_loss = float(loss_fn(th))
+    ref_hist = []
+    for _ in range(n_steps):
+        lv, g = jax.value_and_grad(loss_fn)(th)
+        gn = float(g) if scalar else float(jnp.sum(jnp.abs(g)))
+        upd, st = tx.update(g, st, params=th)
+        th_next = jnp.clip(optax.apply_updates(th, upd), lo, hi)
+        if float(lv) < ref_best_loss:
+            ref_best_loss = float(lv)
+            ref_best_th = th
+        ref_hist.append((th, float(lv), gn))
+        th = th_next
+    fl = float(loss_fn(th))
+    if fl < ref_best_loss:
+        ref_best_loss = fl
+        ref_best_th = th
+
+    assert fb == 0
+    np.testing.assert_allclose(best_th, np.asarray(ref_best_th), rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(best_loss, ref_best_loss, rtol=1e-5, atol=1e-6)
+    for row, (t_ref, l_ref, g_ref) in zip(hist, ref_hist):
+        np.testing.assert_allclose(row["theta"], np.asarray(t_ref), rtol=1e-5, atol=1e-6)
+        np.testing.assert_allclose(row["loss"], l_ref, rtol=1e-5, atol=1e-6)
+        np.testing.assert_allclose(row["grad_norm"], g_ref, rtol=1e-5, atol=1e-6)
+
+
+def test_matrix_tune_accepts_optax_adamw_inner_optimizer():
+    """_tune_matrix_agsdr_optax passes params=w_cur so optax.adamw works in lax.scan."""
+    optax = pytest.importorskip("optax")
+    import numpy as np
+
+    model, sim = _model_with_rate_objective(n=12, duration_ms=15.0)
+    obj = jtfne.rate_targets(
+        groups={"E": list(range(9)), "I": list(range(9, 12))},
+        targets_hz={"E": 10.0, "I": 5.0},
+    )
+    opt = jtfne.agsdr(
+        parameters={"gAMPA_w": jtfne.matrix_parameter(mask="E_to_E", bounds=(0.5, 2.0))},
+        inner_optimizer=optax.adamw(learning_rate=0.05, weight_decay=0.01),
+        inner_steps=3,
+        generations=1,
+        population_size=2,
+        seed=0,
+    )
+    res = model.tune(objectives=obj, optimizer=opt, simulation=sim)
+    assert res.summary["tuning_status"] == "matrix_agsdr_optax_v0.0.1"
+    assert res.summary["fallback_counts"]["inner_loop_step_failed"] == 0
+    assert res.summary["fallback_counts"]["candidate_refinement_failed"] == 0
+    W = np.asarray(res.best_parameters["gAMPA_w"], dtype=float)
+    assert np.isfinite(W).all()
+
+
+def test_run_optax_clipped_loop_non_traceable_loss_fallback():
+    """A non-traceable loss_fn falls back cleanly from lax.scan to the eager loop."""
+    import jax
+    import jax.numpy as jnp
+    from jaxfne.optim.core import _run_optax_clipped_loop
+
+    optax = pytest.importorskip("optax")
+    calls = {"scan_hit": False}
+
+    def non_traceable_loss(th):
+        # Raise ConcretizationTypeError on the initial lax.scan trace, then
+        # succeed cleanly on the eager value_and_grad fallback path.
+        if not calls["scan_hit"]:
+            calls["scan_hit"] = True
+            raise jax.errors.ConcretizationTypeError(th)
+        return jnp.sum((th - jnp.asarray([1.0, 2.0], dtype=th.dtype)) ** 2)
+
+    init_theta = jnp.asarray([0.0, 0.0], dtype=jnp.float32)
+    best_th, best_loss, hist, fb = _run_optax_clipped_loop(
+        loss_fn=non_traceable_loss,
+        init_theta=init_theta,
+        lo=jnp.asarray([-5.0, -5.0], dtype=jnp.float32),
+        hi=jnp.asarray([5.0, 5.0], dtype=jnp.float32),
+        tx=optax.sgd(0.25),
+        n_steps=6,
+        scalar=False,
+    )
+    assert calls["scan_hit"] is True
+    assert fb == 0
+    assert len(hist) == 6
+    assert best_loss < hist[0]["loss"]
+    assert len(best_th) == 2

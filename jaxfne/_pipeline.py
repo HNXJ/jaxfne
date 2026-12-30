@@ -820,6 +820,8 @@ def scan_network(
     drive_schedule: jax.Array,
     keys: jax.Array,
     noise_rows: "jax.Array | None" = None,
+    *,
+    unroll: int = 1,
 ) -> "tuple[DynamicState | ContinuationState, tuple]":
     """Thin, pure wrapper over ``jax.lax.scan`` -- no branching, no
     Python-side dispatch, no kwargs. All static config was captured at
@@ -855,7 +857,7 @@ def scan_network(
                 f"({n_steps}, {int(drive_schedule.shape[1])}), got {rows.shape}"
             )
         xs = (drive_schedule, keys, t_indices, rows)
-    final_state, outputs = scan_with_noise(step_fn, state0, xs)
+    final_state, outputs = scan_with_noise(step_fn, state0, xs, unroll=unroll)
     if isinstance(init, ContinuationState):
         return final_state, outputs
     return final_state.dynamic, outputs
@@ -912,6 +914,8 @@ def run_continuation(
     state: ContinuationState,
     drive_schedule: jax.Array,
     noise_rows: "jax.Array | None" = None,
+    *,
+    unroll: int = 1,
 ) -> "tuple[ContinuationState, tuple]":
     """Run a segment using the carried per-step PRNG sequence.
 
@@ -928,7 +932,7 @@ def run_continuation(
         raise ValueError("drive_schedule must have shape (n_steps, n_neurons)")
     next_key, keys = _advance_prng_key(state.prng_key, schedule.shape[0])
     start = state.step_index
-    final_state, outputs = scan_network(step_fn, state, schedule, keys, noise_rows)
+    final_state, outputs = scan_network(step_fn, state, schedule, keys, noise_rows, unroll=unroll)
     if isinstance(start, int):
         next_index = start + int(schedule.shape[0])
     else:
@@ -953,6 +957,7 @@ def run_continuation_strided(
     *,
     stride: int,
     noise_rows: "jax.Array | None" = None,
+    unroll: int = 1,
 ) -> "tuple[ContinuationState, tuple, jax.Array]":
     """Bounded-memory decimated capture over the continuation path (23-REC-01).
 
@@ -992,7 +997,7 @@ def run_continuation_strided(
     for start in range(0, total, stride):
         seg = schedule[start : start + stride]
         seg_noise = None if noise_rows is None else noise_rows[start : start + stride]
-        cur, seg_out = run_continuation(step_fn, cur, seg, seg_noise)
+        cur, seg_out = run_continuation(step_fn, cur, seg, seg_noise, unroll=unroll)
         frame = jax.tree_util.tree_map(lambda o: o[-1:], seg_out)
         kept_parts = (
             frame

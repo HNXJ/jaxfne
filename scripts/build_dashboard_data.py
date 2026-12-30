@@ -745,6 +745,17 @@ def notebook_link(spec):
     return rel
 
 
+def _build_prereg(p, pr):
+    out = {"id": pr["id"], "signed": pr["signed"], "path": pr["path"], "url": p.prereg_url(pr["path"])}
+    if "retrospective" in pr:
+        retro = pr["retrospective"]
+        if not isinstance(retro, bool):
+            raise BuildError(f"paper {p.id}: prereg {pr['id']!r} retrospective must be a bool, got {retro!r}")
+        if retro:
+            out["retrospective"] = True
+    return out
+
+
 def build_paper(spec, files, repo_url, specs_by_id=None):
     check_dev_lane(spec)
     p = Paper(spec, files, repo_url)
@@ -768,10 +779,7 @@ def build_paper(spec, files, repo_url, specs_by_id=None):
         "verdict": spec.get("verdict"),
         "verdict_note": spec.get("verdict_note"),
         "summary": spec["summary"],
-        "preregs": [
-            {"id": pr["id"], "signed": pr["signed"], "path": pr["path"], "url": p.prereg_url(pr["path"])}
-            for pr in spec.get("preregs", [])
-        ],
+        "preregs": [_build_prereg(p, pr) for pr in spec.get("preregs", [])],
         "criteria": criteria,
         "sensitivity": build_sensitivity(p, spec),
         "charts": [build_chart(p, ch) for ch in spec.get("charts", [])],

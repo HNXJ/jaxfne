@@ -8,7 +8,19 @@ Provides four composable, model-agnostic building blocks:
 """
 
 from .coupling import CouplingEdge, SubsystemNode, hdp_rule_to_subsystem_node, simulate_coupled_system
-from .mechanisms import ChannelSpec, CustomPopulationSpec, build_conductance_cell_step, step_kinetic_synapse
+from .mechanisms import (
+    ChannelSpec,
+    CustomPopulationSpec,
+    ION_NERNST_RULE_NAME,
+    IonPoolSpec,
+    build_conductance_cell_step,
+    nernst_potential_mV,
+    register_ion_nernst_hdp_rule,
+    simulate_voltage_clamp,
+    step_ion_concentration,
+    step_kinetic_synapse,
+    step_neurotransmitter_pool,
+)
 from .observation import (
     combine_multiscale_eeg,
     conserved_dipole_sources,
@@ -30,6 +42,13 @@ __all__ = [
     "CustomPopulationSpec",
     "build_conductance_cell_step",
     "step_kinetic_synapse",
+    "IonPoolSpec",
+    "nernst_potential_mV",
+    "step_ion_concentration",
+    "step_neurotransmitter_pool",
+    "simulate_voltage_clamp",
+    "ION_NERNST_RULE_NAME",
+    "register_ion_nernst_hdp_rule",
     "CompartmentPKParams",
     "validate_pk_params",
     "step_compartment_pk",

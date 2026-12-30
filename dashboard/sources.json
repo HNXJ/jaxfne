@@ -251,7 +251,14 @@
             "id": "4B bottom",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes. Criteria unsigned, post hoc. Version 1 partial withdrawn."
+            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes. Criteria unsigned, post hoc. Version 1 partial withdrawn.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "pulse-triggered seizure-like E/SOM/PV excursion at ratio=4 (peak E 482.68 Hz, window end 480.01 Hz, 9/20 scan phases seizure-like, 0/20 still >200 Hz after 4 s) with ratio=1 staying below 200 Hz",
+              "mechanism_check": "K_4B_nopulse (A=0 at ratio=4) peaks at 20.78 Hz (breaks); K_4B_ratio1 (ratio 4->1) reaches 200 Hz on 0/20 phases (breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "5A left",
@@ -263,25 +270,46 @@
             "id": "5A right",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes. Criteria unsigned, post hoc."
+            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes. Criteria unsigned, post hoc.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "SOM->SOM inhibition stabilizing gamma oscillations (A1/A2/A3/G/H/E/F all true, first_stable_ns=1.7 nS, max_dev H=0.0238, E=0.0097, F=0.1024 Hz)",
+              "mechanism_check": "K_5A_no_somsom (g=0 nS) stays oscillating at 35.00 Hz (breaks); K_5A_swap_pvsom (PV->SOM sweep vs SOM->SOM readings) fails H and G (0.8 vs target 1.72 nS, breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "5B top",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms, one rate bin), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle; the authors' code form reproduces the mean-field curves. Spiking raster (mf45/raster_5b/RESULT_5b_raster.md, T=2.0 s, 0.5 s burn-in, seeds 1-3): T1/T3 pass 3/3 (lag 1.0 ms, one rate bin), T2 fail 0/3 (24.67 Hz hyper-synchronous burst vs 33.5 Hz ref; drive=0 silent). Criteria unsigned, post hoc. Wave-2 diagnostic (mf45/raster_5b/DIAG_5b_raster.md, 8 arms, seed 1): every active Q(ext,PV)=0 arm saturates PV/SOM at 200 Hz (including a=4,b=0 at 37.33 Hz) and restoring Q(ext,PV)=2.5 nS drops f to 21.33 Hz / SOM 0.11 Hz, so 5B top stays recovery open."
           },
           {
             "id": "5B bottom left",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "reduced system (a=b=0) PV->SOM sweep reproducing 33.50 Hz oscillation, 3.0 ms lag, and first_stable_ns=3.0 nS (13/13 criteria true)",
+              "mechanism_check": "K_5B_nodrive (drive=0) yields no oscillation (0.0 Hz, breaks); K_5B_nosom (Q_SOM->E=Q_SOM->PV=0) yields no oscillation (0.0 Hz, SOM rises to 80.54 Hz, breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "5B bottom right",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "reduced system (a=b=0) SOM->SOM sweep reproducing 33.50 Hz oscillation, 3.0 ms lag, and first_stable_ns=0.3 nS (13/13 criteria true)",
+              "mechanism_check": "K_5B_nodrive (drive=0) yields no oscillation (0.0 Hz, breaks); K_5B_nosom (Q_SOM->E=Q_SOM->PV=0) yields no oscillation (0.0 Hz, SOM rises to 80.54 Hz, breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "6A",
@@ -1159,7 +1187,7 @@
             "id": "3c frequency",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T2 simple 10/16 points, SSE 1.50 x flat (signed v5)"
+            "note": "T2 simple 10/16 points, SSE 1.50 x flat (signed v5). Wave-2 audit (diag/DIAG_fig3_sf.md): fails across all phase/column/window/inhibition choices compatible with complex tuning (flat panel vs v5 shape guard and simple/complex inhibition tradeoff), so 3c stays recovery open."
           },
           {
             "id": "3c phase",
@@ -1183,7 +1211,7 @@
             "id": "3d frequency",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/pcl/prereg/P3_fig3_v5_result.md",
-            "note": "T2 complex 12/15 points, guard 0.52 x flat over 0.5"
+            "note": "T2 complex 12/15 points, guard 0.52 x flat over 0.5. Wave-2 audit (diag/DIAG_fig3_sf.md): authors' literal tuningCurvesOutputSine phases 0-4 (S5) fail (0.733, 0.89), while S4/S7 clear 0.50 marginally (0.49/0.48), so 3d stays recovery open."
           },
           {
             "id": "3d phase",
@@ -2126,7 +2154,14 @@
             "id": "1 FS",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
-            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs). The run repeats the signed Fig. 2 FS run (same parameters and step), so its outcome was known when these criteria were written."
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs). The run repeats the signed Fig. 2 FS run (same parameters and step), so its outcome was known when these criteria were written.",
+            "recovery": {
+              "adjustment": "evaluate eval_c4 isi_ratio after skipping first 3 onset ISIs (exact same parameters a=0.1, b=0.2, c=-65, d=2, I=10.0; caveats from METHOD_REVIEW_fig1_fs_recovery.md: Option A model trace only, rat motor-cortex recording unpublished and uncompared; Fig. 1 step current unprinted, I=10.0 taken from Fig. 2; skipping 3 onset ISIs is post hoc with prior exposure; one deterministic single cell; strict full-window F1-FS fail isi_ratio=1.857 remains beside this verdict; run_fig1_fs_recovery.py integrates 310 ms / 41 spikes vs izh_analysis.window_rows 300 ms / 40 spikes, same ISI ratios)",
+              "size": "minimal",
+              "mechanism_kept": "fast recovery rate a=0.1 sustaining non-adapting steady-state spiking (tail_isi_ratio 1.026 float32, 1.000 float64, 37 tail ISIs, 132.26 Hz)",
+              "mechanism_check": "K_FS_zeroI (I=0) yields 0 spikes (fails); K_FS_rs (a=0.02, d=8) yields 8 spikes / 25.81 Hz / 4 tail ISIs (fails); diagnostic K_FS_slow_a (a=0.02, d=2) fails tail_isi_ratio=1.232 > 1.2 while K_FS_high_d (a=0.1, d=8) passes at 74.19 Hz (tail_isi_ratio=1.0)",
+              "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/recovery/RESULT_fig1_fs_recovery.md"
+            }
           },
           {
             "id": "2 RS",
@@ -2668,13 +2703,27 @@
             "id": "2A",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
-            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated). Recovery run (artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md; a_rule='authors', reset_inner_state=True, C=10): held-out reach 0.81 of 100 seeds against 0.00 for GD and SGD at step 0.01 and 0.26 without the stochastic term (exact McNemar p=1.03e-11); seed 101 ends 6.15e-5 from the minimum, and 9.63e-4 without the stochastic term, so this seed alone does not show the mechanism; with the minimum moved to (2,2) or (-2,2), reach falls to 0.233 and 0.167. Its records were checked against the score file; its method has not been reviewed independently, so the panel reads recovery open (HN, 2026-12-28)."
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 101 reached 0.146; GD/SGD stuck at 5.40/5.47; K1 confounded; hyperparameters unstated).",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD at step 0.01 0.00; seed 101 distance 6.15e-5; caveats from METHOD_REVIEW_fig2.md: SGD baseline fixed at step 0.01 with no momentum whereas SGD step 0.05 reached 0.90/30 and SGD(0.1, mom 0.4) was not run; shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params; K_nodesel C=1e9 raises reach to 0.93 with checkpoint_n=5 still active so C-threshold deselection does not drive recovery; lambda_schedule='constant' and optax.sgd inner step; held-out 0.81 vs 0.80 cutoff and pilot 0.90)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact two-sided McNemar p=1.03e-11, n=100; note: on single seed 101 K_nostoch reaches 9.63e-4, so attribution rests on the population test)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            }
           },
           {
             "id": "2B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/fig2/RESULT_fig2.md",
-            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated). Recovery run (artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md; a_rule='authors', reset_inner_state=True, C=10): held-out reach 0.81 of 100 seeds against 0.00 for GD and SGD at step 0.01 and 0.26 without the stochastic term (exact McNemar p=1.03e-11); seed 102 ends 4.18e-5 from the minimum, and stays at 1.415 without the stochastic term; with the minimum moved to (2,2) or (-2,2), reach falls to 0.233 and 0.167. Its records were checked against the score file; its method has not been reviewed independently, so the panel reads recovery open (HN, 2026-12-28)."
+            "note": "strict first run (legacy defaults): P failed (0.20 reach over 100 seeds; seed 102 reached 0.130; GD/SGD stuck at 5.40/5.34; K1 confounded; hyperparameters unstated).",
+            "recovery": {
+              "adjustment": "a_rule='authors', reset_inner_state=True, deselection_threshold=10.0 (existing gsdr_mcdp_transform options; held-out seeds 2000-2099 reach 0.81 vs GD/SGD at step 0.01 0.00; seed 102 distance 4.18e-5; caveats from METHOD_REVIEW_fig2.md: SGD baseline fixed at step 0.01 with no momentum whereas SGD step 0.05 reached 0.90/30 and SGD(0.1, mom 0.4) was not run; shifted-minimum reach drops to 0.233 at (2,2) and 0.167 at (-2,2) due to multiplicative noise*params; K_nodesel C=1e9 raises reach to 0.93 with checkpoint_n=5 still active so C-threshold deselection does not drive recovery; lambda_schedule='constant' and optax.sgd inner step; held-out 0.81 vs 0.80 cutoff and pilot 0.90)",
+              "size": "considerable",
+              "mechanism_kept": "stochastic exploration (stochastic_scale=1.0) with authors' dynamic mixing-weight rule and inner-state reset",
+              "mechanism_check": "removing stochastic_scale (K_nostoch=0.0) cuts held-out reach from 0.81 to 0.26 (exact two-sided McNemar p=1.03e-11, n=100; seed 102 K_nostoch stuck at 1.415)",
+              "evidence": "artifacts/etudes/papers/gsdr2026/fig2/recovery/RESULT_recovery.md"
+            }
           },
           {
             "id": "2C",
@@ -2734,7 +2783,7 @@
             "id": "6E",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/gsdr2026/RESULT_P3_fit.md",
-            "note": "signed P3 fit, seeds 9-13: post-fit kappa 0.595-0.597 against G2 < 0.1"
+            "note": "signed P3 fit, seeds 9-13: post-fit kappa 0.595-0.597 against G2 < 0.1. Diagnostic sweep (fit/recovery/DIAG_fig6_boundary.md) shows the fixed 120 Hz sine stimulus imposes a hard floor of kappa >= 0.10 even with all synapses off (0.101-0.115), and no arm in a 10-gen reference-morphology pilot beat K_nostoch/K_rand or left ~69-70 Hz, so 6E-6G stay recovery open."
           },
           {
             "id": "6F",
@@ -3202,7 +3251,7 @@
             "id": "6B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open."
+            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open. Recovery v2 (recovery/RESULT_recovery_6b_v2.md, gi 67->78 nS, fresh seeds 30-34): 3/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B stays recovery open."
           },
           {
             "id": "7A",
@@ -3215,7 +3264,8 @@
           },
           {
             "id": "8",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig7b/RESULT_FIG8.md, N=500, 5% LTS, 50 s, seeds 401-405: partial — 4/5 alive vs 1/5 K_no_lts, 4/5 above circular-shift null_p99, median search peak lag 36.0 ms vs [40,100] ms), so not scored here"
           },
           {
             "id": "9",
@@ -4164,7 +4214,7 @@
             "id": "6C",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/potjans2014/RESULT_P3.md",
-            "note": "CV above 0.8 holds in six populations; L6E and L6PV 0.797"
+            "note": "CV above 0.8 holds in six populations; L6E and L6PV 0.797. Wave-2 diagnostic (notes/DIAG_6c_duration.md): Fig. 6C 60 s window at scale=0.1 extrapolates to ~39 min/seed (~37 s/sim-s) and hit the 1800 s pilot cap, so 6C stays recovery open."
           },
           {
             "id": "6D",
@@ -5009,7 +5059,7 @@
           },
           {
             "kind": "seed",
-            "text": "Five seeds of 12 s with a 2 s burn-in; these seeds are consumed."
+            "text": "Five seeds of 12 s with a 2 s burn-in; these seeds are consumed. The unsigned draft (prereg/P3_v2_draft.md) named seeds 10 to 14, while the executed and retrospectively signed runs used seeds 20 to 24."
           },
           {
             "kind": "numerics",
@@ -5241,6 +5291,7 @@
         {
           "id": "v2",
           "signed": "2026-12-25",
+          "retrospective": true,
           "path": "artifacts/etudes/papers/mejias2016/prereg/P3_v2_signed.md"
         }
       ],
@@ -5352,11 +5403,12 @@
           }
         ]
       },
-      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) as a check of our method, not as a replication. Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
+      "summary": "P1/P2 + P6 public-API + scoped P3 v2 surrogate-cable PASS (`seeds 20\u201324`, `5/5`, `R^2`: `S-GT1a=0.9822`, `S-GT1b=0.8088`, `M-GT1=0.9819`, ZOH LIF `dt` ratio `1.0064x`; `prereg/P3_v2_draft.md` named seeds 10\u201314 while the executed runs used seeds 20\u201324). Retrospectively signed `2026-12-25` (`prereg/P3_v2_signed.md`, `VERDICT_SCALE.md`) as a check of our method, not as a replication. Dryad `dryad.j5r51` 3D LFPy (`HTTP 401/403`) BLOCKED; `6 ms` RWS lag & `S-GT1b` gamma phase residual preserved.",
       "preregs": [
         {
           "id": "v2",
           "signed": "2026-12-25",
+          "retrospective": true,
           "path": "artifacts/etudes/papers/mazzoni2015/prereg/P3_v2_signed.md"
         }
       ],
@@ -5463,6 +5515,10 @@
           {
             "kind": "engine",
             "text": "Figs. 4 to 6: jaxfne updates all units at once and the authors one cell group after another. This adds up to 1 ms of delay per connection and damps the rhythm less; the routes converge as the step shrinks."
+          },
+          {
+            "kind": "scoring",
+            "text": "P3_v2_signed.md was signed after the runs for the toy version only, leaving about 45 % of input power unexplained (mean error 0.02618 vs about 0.058 zero-prediction baseline; VERDICT_SCALE.md:36)."
           },
           {
             "kind": "scoring",
@@ -5583,6 +5639,7 @@
         {
           "id": "v2",
           "signed": "2026-12-25",
+          "retrospective": true,
           "path": "artifacts/etudes/papers/lee2025/prereg/P3_v2_signed.md"
         }
       ],
@@ -7428,7 +7485,14 @@
             "id": "Fig5",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/soplata2017/RESULT_P6.md",
-            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)"
+            "note": "Baseline Iapp=0.1 grows rather than waning (preserved discrepancy)",
+            "recovery": {
+              "adjustment": "Draft/unsigned post hoc criteria (committed at d2b8105a before held-out seeds 201-203); use_poisson=False, N=50+50, 8000 ms, first-spindle window [0..1] vs [1..4] s; sample_dt_ms=1.0 vs authors' 0.06 ms; population v_mean/rate rather than single-cell tc_neuron=20 -I_H/h_T traces; controls run on seed 201 only; strict S-FIG5-BASE-NEG fail preserved beside this recovery.",
+              "size": "minimal",
+              "mechanism_kept": "I_H-driven baseline waxing-waning spindle termination (spm=1: 3/3 seeds wane to 0.00 Hz in 2-4 s and rebound to 2.03-2.11 Hz in 6-8 s) vs GABA_A-potentiated sustained propofol alpha (spm=3: 3/3 seeds 125.57-126.49 mV^2, 21.26-21.82 Hz)",
+              "mechanism_check": "K_no_iH (gH=0.0, spm=1, seed 201) eliminates the second spindle rebound (rate [6..8]=0.0000 Hz, breaks); K_no_gabaa (g_gabaa_base=0.0, spm=3, seed 201) collapses sustained propofol alpha back to waning (alpha [4..8]=0.1371 mV^2, rate [2..4]=0.0000 Hz, breaks)",
+              "evidence": "artifacts/etudes/papers/soplata2017/recovery_fig5/RESULT_recovery_fig5.md"
+            }
           },
           {
             "id": "Fig6",

@@ -395,6 +395,34 @@ When adding a new equation to jaxfne documentation:
 
 ---
 
+## Package-Level Methods & Objects
+
+*(Consolidated from `docs/reference/glossary_of_methods.md`.)*
+
+Canonical objective grammar:
+
+```text
+Emitter -> Source -> Field -> Probe -> Objective -> Optimizer -> Manifest
+```
+
+| Term | Meaning in `jaxfne` |
+|---|---|
+| `Emitter` | Local state generator for voltage, spikes, synaptic traces, or typed neural state. |
+| `Source` | Declared source tensor derived from emitter state under one source mode per run. |
+| `Field` | Fixed computational projection from source tensors to named proxy readouts. |
+| `Probe` | Selector and sampling operator for a readout family and channel layout. |
+| `Objective` | Metrics, gates, nulls, and scores computed from readouts. |
+| `Optimizer` | Bounded parameter search or gradient path over declared objectives. |
+| `Manifest` | Strict JSON receipt for runtime, artifacts, hashes, truth gates, and validation status. |
+
+**Runtime methods:** `jax.numpy` kernels, explicit PRNG keys, `jax.lax.scan` time loops, `jax.vmap` batch axes, pure `jax.jit` numerical kernels (I/O and plotting outside compiled functions), and `float32` default with `float64` opt-in via JAX x64.
+
+**Optimization methods:** `SDR` (spectral descent response), `GSDR` (generalized SDR), `AGSDR` (canonical multi-parameter engine `_run_agsdr_optimization_loop`; legacy scalar `propose_blackbox_candidates` is compatibility-only), and bounded random search.
+
+**Configuration objects:** `Config`/`Configuration`, `Model`/`Net`, `Signals`, `ReadoutResult`, and `RuntimeReport`.
+
+---
+
 ## See Also
 
 - [Source-Field Equations](source_field_equations.md): source bookkeeping, forbidden patterns

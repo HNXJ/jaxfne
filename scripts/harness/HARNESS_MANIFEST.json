@@ -3,7 +3,7 @@
   "harness_version": "2.1.0",
   "task_schema_version": 1,
   "scope": "project",
-  "generated_at": "2026-12-25T19:55:28",
+  "generated_at": "2026-12-29T15:58:03",
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
@@ -11,13 +11,13 @@
     },
     "canonical_skills": {
       "jaxfne-audit": "53f245b9f8adb2d9f761f22d04cc0db72791b8790eb46f361473eb7b8bf16b82",
-      "jaxfne-core": "b5d6c96f9b16cf63083e38862c6884b818982845ea33f92ed4849477bbb8e01b",
+      "jaxfne-core": "ff5cf6c92e7c3822d1df524ed1d78f3d36935b94c92f57c3124d311d6ec6b01f",
       "jaxfne-dashboard": "b1b2e72352e4fe156979bc2bd6626f6c225db70630129d682285d2fbad5dd839",
-      "jaxfne-fields": "534a70acc958753389cc6a3cb3a1c6b5c49cb69cfcc69bd7a8048fbfff221da2",
+      "jaxfne-fields": "9a8fdd2ad1995fe798de6aa4906cc769a3012aa29344305200fedc9136c5b513",
       "jaxfne-inspect": "546e1abd8d01f59ce8c4f221c12a7d86c9efdc92b922bc4e1a7536e5bcfcbfcd",
-      "jaxfne-model": "1f1d60398111a114ab637351228d2265bde8dc770a0d31e7bc4e69c264799386",
+      "jaxfne-model": "49de4e6aba4148967248674979e2b76bda9e1031200db7149a238873a3506c88",
       "jaxfne-network": "a2b0b911febcb99bd26f7e94e3affd54c9bd07a3535cd644abbdb022da29154b",
-      "jaxfne-plasticity": "dbb8ae7181f803ff06f81ee74fed3ce0d007228bda8daba933350a31973d4268",
+      "jaxfne-plasticity": "c887c04a5b3cd9e95fb9e4871af24f86860b666e5c7ab1f7150727fbeb827105",
       "jaxfne-release": "f9871d4692d5e54f2c622ce76bf3e3f8224f3998cf03f253947605b11c09c010",
       "jaxfne-repo": "cf639d409aff145259475250e5e38bfbf0545b2267f4fd8d2c8ff8b2981b46f2",
       "jaxfne-science": "8355dde9c8a72e3b2bd820c036969a9f533f4ecc9a5796b22680728fc5ca97c5",
@@ -39,7 +39,7 @@
     "harness_scripts": {
       "sync_skills": {
         "file": "scripts/harness/sync_skills.py",
-        "sha256": "4fcbde9309f682487bf4a93c2d9ed7a325fab0f707703980ff8d31d51538b80a"
+        "sha256": "38fcc4e81e913216627792688297118ad343115cdebbea46a2e51a74d345d052"
       },
       "check_harness_integrity": {
         "file": "scripts/harness/check_harness_integrity.py",

@@ -48,7 +48,8 @@ On another machine: CPU only (Xeon, 2.8 GHz), jax 0.11.2, clean clones of the tw
 |---|---|
 | R01-R13, `run_foundational_suite.py` | 13 of 13 confirmed on 0.5.19. Between 0.5.15 and 0.5.19 every stored array is bit-identical |
 | R01-R13 against the stored traces (recorded on a GPU) | Bit-identical: R07, R09. R04: the FS and LTS voltage traces drift apart in spike timing with the same spike counts (34 and 24), and network rates differ by up to 3.7 %. R06 differs sample by sample, with regime mean rates within 1.5 %. R01 differs by up to 3.6e-4 of its largest absolute value, the others by 1e-4 or less. The two releases agree, so the cause is the machine or the jax version |
-| `flagship_closed_loop.py`, one seed | every number within 0.1 % except wall time and the size of the AD-against-FD error (at most 1.8e-8; stored 2.9e-8). The five-seed file was not rerun |
+| `flagship_closed_loop.py`, one seed | every number within 0.1 % except wall time and the size of the AD-against-FD error (at most 1.8e-8; stored 2.9e-8) |
+| Five-seed inverse study (seeds 42-46, Figs. 12E-F and S20A, the inverse summary table and its text), rerun 2026-12-29 | The result file agrees with the stored one to 2.1e-4 relative at worst (smallest Protocol 1 error of `g_c`, 0.0026 %) and to 1.9e-5 elsewhere, wall time aside; no number printed in the paper changes. Two runs on 0.5.19, one on 0.5.15 and one on `dev` at `d2bdc0ad` give identical numbers. The stored file stays |
 | `worked_examples.py` with `jaxfne[opt]==0.5.19` from PyPI | 6 of 6 pass |
 | Rebuilt figures against the committed ones | 32 of 35 compared as images at 110 dpi. Left out: Fig. S17 (needs a GPU), `fig13_multiscale_propofol` and `fig_5model_ablation` (propofol, held below). The rounding panels 9B, 9C and S16B move; 9B stays below its 1e-3 mV bound. The rest differ by line smoothing only, apart from the new label of Fig. 11A |
 
@@ -65,10 +66,20 @@ not use it.
 
 ## Not covered
 
-- Fig. S17 compares CPU with GPU. Only its CPU inputs were compared; they are identical.
+- Fig. S17 compares CPU with GPU. Only its CPU inputs were compared in the 2026-12-27 pass; a read-only GPU parity check was run on 2026-12-30 (see below).
 - Panels drawn from stored data: Figs. 2C-E, 3B-E, 4B-D, 5A-F, 6B-F, 7B-E, 8B-D, 9A, 9D, 11A-D, 11F, 12B, 12C, 12E, 12F,
   S1-S13, S14A, S16A, S18A and S20, and the typed benchmark tables of the supplement. A new release does not change them
   until their data are recorded again.
-- Held until HN decides: the derivative comparison of Fig. 12D, the R01-R13 traces, and the propofol values with
+- Decided by HN on 2026-12-29: the paper keeps the stored R01-R13 traces, recorded on a GPU.
+- Held until HN decides: the derivative comparison of Fig. 12D, and the propofol values with
   `fig_5model_ablation.pdf` (built by `propofol_macaque_multiscale/run_propofol_macaque_suite.py`). No number is given for
   them here.
+
+## Verification on `dev` (2026-12-30)
+
+Read-only checks on `jaxfne 0.5.19` (`jax 0.10.2`), no manuscript PDFs or owner-held figures modified:
+
+| Check | Result |
+|---|---|
+| `paper/source_to_field/verify_manuscript_parity.py` (CPU) | `VERIFY_MANUSCRIPT_PARITY_OK`: style clean (`figS01..figS20` order valid); 35 referenced PDFs `< 500 KB`; worked examples `ex1 spikes=2`, `ex2 soma_depol=37.58 mV`, `ex3 rate=14.6 Hz`; tuning losses `0.247, 0.242, 0.241` (lowest at step `4`, surrogate `7.6 Hz`, spikes `21.25 Hz`); AD errors `10A 9.21e-07`, `10B 2.73e-07`, `AdEx 4.12e-08`, `S19 1.47e-07`; `pdffonts` `0` Type 3 fonts across 37 PDFs; clean checkout (no `.log` files) |
+| Fig. S17 read-only CPU vs GPU parity (`build_supp_figures.py` logic, `JAX_DEFAULT_MATMUL_PRECISION=highest`, `cpu:0` vs `cuda:0`) | Laminar CSD proxy (`project_laminar_sources`, float32, max `|CPU| = 396.56`): max `|GPU - CPU| = 7.25e-05` (max rel `5.20e-05`). Poisson 1D (`experimental_poisson_1d`, float32, max `|CPU| = 0.0500`): max `|GPU - CPU| = 7.45e-09` mV (mean `3.82e-09` mV, max rel `1.49e-07`, inside Panel B's `[5e-11, 1e-7]` axis range) |

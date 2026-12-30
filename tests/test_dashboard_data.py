@@ -1538,17 +1538,26 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert d["1D"] == "recovery pass (considerable)", d
     assert d["6B"] == "recovery open", d
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
-    assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
+    # Soplata Fig. 5 passed independent method review with caveats (METHOD_REVIEW_recovery_fig5.md, 2026-12-30).
+    assert states["soplata2017"]["Fig5"] == "recovery pass (minimal)", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
+    # 1 FS passed independent method review with caveats (METHOD_REVIEW_fig1_fs_recovery.md, 2026-12-30).
     assert (states["izhikevich2003"]["1 RS"], states["izhikevich2003"]["1 IB"],
-            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "recovery open")
+            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "recovery pass (minimal)")
     c = states["caminos"]
-    assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
-                                                                          "partial", "recovery open"), c
-    assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
+    # 4B bottom, 5A right, 5B bottom left/right passed independent method review with caveats
+    # (METHOD_REVIEW_recovery_tvcode.md, 2026-12-30); 5A left stays partial, 5B top stays recovery open.
+    assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == (
+        "partial", "recovery pass (considerable)", "partial", "recovery pass (considerable)"), c
+    assert c["5B top"] == "recovery open", c
+    assert {c["5B bottom left"], c["5B bottom right"]} == {"recovery pass (considerable)"}, c
     assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
-    # 2A and 2B stay open until the method of their recovery run is reviewed independently (HN, 2026-12-28).
-    assert {states["gsdr2026"][k] for k in ("2A", "2B", "2C", "6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
+    # 2A and 2B passed independent method review with caveats (METHOD_REVIEW_fig2.md, 2026-12-30).
+    assert (states["gsdr2026"]["2A"], states["gsdr2026"]["2B"],
+            states["gsdr2026"]["2C"]) == ("recovery pass (considerable)",
+                                          "recovery pass (considerable)",
+                                          "recovery open"), states["gsdr2026"]
+    assert {states["gsdr2026"][k] for k in ("6E", "6F", "6G")} == {"recovery open"}, states["gsdr2026"]
     assert "qlearning" not in {p["id"] for p in doc["papers"]}
     assert states["potjans2014"]["6C"] == "recovery open", states["potjans2014"]
     brunel = real_paper(doc, "brunel2000")
@@ -1559,8 +1568,11 @@ def test_the_ruled_verdicts_are_in_the_sources():
         prs = real_paper(doc, pid)["preregs"]
         assert len(prs) == 1, (pid, prs)
         assert prs[0]["id"] == "v2" and prs[0]["signed"] == "2026-12-25", (pid, prs[0])
+        assert prs[0].get("retrospective") is True, (pid, prs[0])
         assert prs[0]["path"] == f"artifacts/etudes/papers/{pid}/prereg/P3_v2_signed.md", (pid, prs[0])
         assert prs[0]["url"], (pid, prs[0])
+    caminos_prs = real_paper(doc, "caminos")["preregs"]
+    assert caminos_prs and all(not pr.get("retrospective") for pr in caminos_prs), caminos_prs
 
 
 def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_criteria():

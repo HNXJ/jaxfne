@@ -29,7 +29,7 @@ from ._hdp_adaptive import (
     resolve_h_state_locality,
     theta_bounds,
 )
-from ._noise_blocks import NoiseChain, as_noise_input, scan_with_noise
+from ._noise_blocks import NoiseChain, as_noise_input, scan_with_noise, validate_scan_unroll
 from ._runtime_config import is_real_scalar, refuse_float64_without_x64
 from .presets import CELL_TYPE_SIGN, DEFAULT_SPIKE_IMPULSE_GAIN
 from .validation import _holds_tracer
@@ -656,6 +656,7 @@ def simulate_eig_izhikevich(
     noise_scale: "jax.Array | float | None" = None,
     update_order: str = "default",
     surrogate_beta: float | None = None,
+    unroll: int = 1,
 ) -> tuple[jax.Array, jax.Array, jax.Array]:
     """Simulate a reduced EIG Izhikevich scaffold using ``jax.lax.scan``.
 
@@ -700,6 +701,7 @@ def simulate_eig_izhikevich(
     spike, whose gradient is zero.
     """
 
+    unroll = validate_scan_unroll(unroll)
     if update_order not in IZHIKEVICH_UPDATE_ORDERS:
         raise ValueError(
             f"update_order must be one of {list(IZHIKEVICH_UPDATE_ORDERS)}; "
@@ -763,6 +765,7 @@ def simulate_eig_izhikevich(
             (params.v0.astype(jdtype), params.u0.astype(jdtype)),
             sched,
             length=int(n_steps),
+            unroll=unroll,
         )
         return voltages, spikes, sources
 
@@ -827,7 +830,7 @@ def simulate_eig_izhikevich(
         return (v_reset, u_reset, spikes), (v_reset, spikes, source_proxy)
 
     _, (voltages, spikes, sources) = jax.lax.scan(
-        step, init, xs=(sched, bulk_noise), length=int(n_steps)
+        step, init, xs=(sched, bulk_noise), length=int(n_steps), unroll=unroll
     )
 
     return voltages, spikes, sources
@@ -1486,6 +1489,7 @@ def _simulate_edge_recurrent_izhikevich_delayed(
     record_u_trace: bool = False,
     record_v: bool = True,
     record_sources: bool = True,
+    unroll: int = 1,
 ) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
     """Finite edge-delay recurrent kernel (Protocol D).
 
@@ -1629,7 +1633,7 @@ def _simulate_edge_recurrent_izhikevich_delayed(
         return (v_reset, u_reset, spikes, syn_next, spike_hist_next), ys
 
     xs = (step_indices, sched, bulk_noise) if has_schedule else (step_indices, bulk_noise)
-    final, ys = scan_with_noise(step_delayed, init, xs)
+    final, ys = scan_with_noise(step_delayed, init, xs, unroll=unroll)
     spikes, presyn_trace = ys[0], ys[1]
     _idx = 2
     voltages = ys[_idx] if record_v else None
@@ -1814,6 +1818,7 @@ def _simulate_edge_recurrent_izhikevich_event(
     record_v: bool,
     record_sources: bool,
     event_plan: "_IzhikevichEventPlan | None",
+    unroll: int = 1,
 ) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
     """The edge-list kernel with ``edge_delivery="event"``; see :func:`simulate_edge_recurrent_izhikevich`."""
     if init_state is not None or step_indices is not None:
@@ -1929,7 +1934,9 @@ def _simulate_edge_recurrent_izhikevich_event(
         return (v_reset, u_reset, spikes, syn_next, hist), ys
 
     steps = jnp.arange(int(n_steps), dtype=jnp.int32)
-    final, ys = scan_with_noise(step, init, (steps, sched, bulk_noise), length=int(n_steps))
+    final, ys = scan_with_noise(
+        step, init, (steps, sched, bulk_noise), length=int(n_steps), unroll=unroll
+    )
     spikes = ys[0]
     idx = 1
     voltages = ys[idx] if record_v else None
@@ -1971,6 +1978,7 @@ def simulate_edge_recurrent_izhikevich(
     record_sources: bool = True,
     edge_delivery: str = "all_edges",
     event_plan: "_IzhikevichEventPlan | None" = None,
+    unroll: int = 1,
 ) -> tuple[jax.Array | None, jax.Array, jax.Array | None, dict[str, jax.Array]]:
     """Simulate reduced Izhikevich emitters with sparse recurrent synapses.
 
@@ -2034,6 +2042,7 @@ def simulate_edge_recurrent_izhikevich(
     another dtype are refused.
     """
 
+    unroll = validate_scan_unroll(unroll)
     if edge_delivery not in ("all_edges", "event"):
         raise ValueError(f"edge_delivery must be 'all_edges' or 'event', got {edge_delivery!r}")
     if edge_delivery == "event":
@@ -2044,6 +2053,7 @@ def simulate_edge_recurrent_izhikevich(
             step_indices=step_indices, record_edge_current=record_edge_current,
             record_current_trace=record_current_trace, record_u_trace=record_u_trace,
             record_v=record_v, record_sources=record_sources, event_plan=event_plan,
+            unroll=unroll,
         )
     if event_plan is not None:
         raise ValueError("event_plan is read only with edge_delivery='event'")
@@ -2067,6 +2077,7 @@ def simulate_edge_recurrent_izhikevich(
             record_u_trace=record_u_trace,
             record_v=record_v,
             record_sources=record_sources,
+            unroll=unroll,
         )
 
     jdtype = _dtype_from_policy(dtype)
@@ -2172,7 +2183,7 @@ def simulate_edge_recurrent_izhikevich(
             ys = ys + (edge_current, current_native, u_reset)
         return (v_reset, u_reset, spikes, syn_next), ys
 
-    final, ys = scan_with_noise(step, init, (sched, bulk_noise), length=int(n_steps))
+    final, ys = scan_with_noise(step, init, (sched, bulk_noise), length=int(n_steps), unroll=unroll)
     spikes = ys[0]
     _idx = 1
     voltages = ys[_idx] if record_v else None
@@ -3476,6 +3487,7 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     u_abs_max: float = 2000.0,
     syn_abs_max: float = 1.0e4,
     record_weight_trace: bool = True,
+    unroll: int = 1,
 ) -> tuple[jax.Array, jax.Array, jax.Array, dict[str, jax.Array]]:
     """Simulate Izhikevich emitters with sparse recurrent synapses and per-neuron homeostasis.
 
@@ -3682,11 +3694,11 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
 
         if record_weight_trace:
             final, (voltages, spikes, sources, g_bias, r_trace, w_trace) = scan_with_noise(
-                step_plastic, init_p, (sched_p, bulk_noise)
+                step_plastic, init_p, (sched_p, bulk_noise), unroll=unroll
             )
         else:
             final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
-                step_plastic, init_p, (sched_p, bulk_noise)
+                step_plastic, init_p, (sched_p, bulk_noise), unroll=unroll
             )
             w_trace = None
     else:
@@ -3749,7 +3761,7 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
             )
 
         final, (voltages, spikes, sources, g_bias, r_trace) = scan_with_noise(
-            step, init, (sched, bulk_noise)
+            step, init, (sched, bulk_noise), unroll=unroll
         )
 
     final_state = {
@@ -3890,7 +3902,9 @@ def _decimate_hw_traces(H_trace, w_trace, record_stride, h_idx, w_idx):
     return Hk, Wk
 
 
-def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: tuple[int, ...]):
+def _scan_hw_strided(
+    step_fn, init, xs, n_steps: int, stride: int, hw_indices: tuple[int, ...], *, unroll: int = 1
+):
     """Run ``jax.lax.scan`` while emitting H/W traces only every ``stride`` steps.
 
     When ``stride > 1`` and ``n_steps % stride == 0``, uses a two-level chunked
@@ -3898,8 +3912,9 @@ def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: t
     chunk (matching ``[::stride]``) so full-length ``H_trace`` / ``w_trace`` are
     never materialized. Falls back to flat scan + slice otherwise.
     """
+    unroll = validate_scan_unroll(unroll)
     if stride <= 1 or n_steps % stride != 0:
-        final, scan_outputs = scan_with_noise(step_fn, init, xs)
+        final, scan_outputs = scan_with_noise(step_fn, init, xs, unroll=unroll)
         if stride > 1:
             hw_set = set(hw_indices)
             scan_outputs = tuple(
@@ -3928,7 +3943,7 @@ def _scan_hw_strided(step_fn, init, xs, n_steps: int, stride: int, hw_indices: t
             c_next, o = step_fn(c, x)
             return c_next, tuple(o[i] for i in rest_idx)
 
-        carry, rest_tail = jax.lax.scan(_inner, carry, xs_rest)
+        carry, rest_tail = jax.lax.scan(_inner, carry, xs_rest, unroll=unroll)
         rest_chunk = jax.tree_util.tree_map(
             lambda a0, at: jnp.concatenate([a0[None, ...], at], axis=0),
             rest0,
@@ -4025,6 +4040,7 @@ def simulate_edge_recurrent_izhikevich_hdp(
     record_boundary_components: bool = False,
     step_indices: "jax.Array | None" = None,
     plasticity_mask: "jax.Array | None" = None,
+    unroll: int = 1,
 ) -> tuple[jax.Array, jax.Array, jax.Array, dict[str, jax.Array]]:
     """Simulate Izhikevich emitters with sparse recurrent synapses and HDP.
 
@@ -4967,11 +4983,23 @@ def simulate_edge_recurrent_izhikevich_hdp(
         hw_indices = (3, 4) if record_weight_trace else (3,)
     if has_nonzero_delay:
         final, scan_outputs = _scan_hw_strided(
-            step, init, (step_indices_arr, sched, bulk_noise), n_steps, int(record_stride_n), hw_indices
+            step,
+            init,
+            (step_indices_arr, sched, bulk_noise),
+            n_steps,
+            int(record_stride_n),
+            hw_indices,
+            unroll=unroll,
         )
     else:
         final, scan_outputs = _scan_hw_strided(
-            step, init, (sched, bulk_noise), n_steps, int(record_stride_n), hw_indices
+            step,
+            init,
+            (sched, bulk_noise),
+            n_steps,
+            int(record_stride_n),
+            hw_indices,
+            unroll=unroll,
         )
     if pop_layout is not None:
         if record_weight_trace:

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3100 raise sites in 139 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3126 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -730,6 +730,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | Class | Message |
 |---|---|
 | `ValueError` | `ensemble model_sizes sum to {...} but the emitter carries {...} neurons` |
+| `ValueError` | `unroll must be a positive integer (>= 1); got {...}` |
 | `ValueError` | `scan got a noise chain of {...} steps which disagrees with the leading axis sizes {...} of its other` |
 
 **`jaxfne/_param_handles.py`**
@@ -802,6 +803,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `synaptic_kernel must be one of {...}; got {...}` |
 | `ValueError` | `edge_delivery must be 'all_edges' or 'event'; got {...}` |
 | `ValueError` | `recompilation_guard must be one of {'warning', 'exception', 'off'}; got {...}` |
+| `ValueError` | `scan_unroll must be a positive integer (>= 1); got {...}` |
 | `ValueError` | `jit must be a boolean or 'auto'; got {...}` |
 | `ValueError` | `vmap must be a boolean or 'auto'; got {...}` |
 | `ValueError` | `enable_homeostasis and enable_hdp are mutually exclusive controllers; enable only one.` |
@@ -2190,6 +2192,16 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `positions_um must be [n_sources, 2], got shape {...}` |
 | `ValueError` | `positions_um must be non-empty` |
 | `ValueError` | `positions_um, spike_counts columns and kernels must count the same sources` |
+| `ValueError` | `ElectrodeProbe.name must be non-empty` |
+| `ValueError` | `positions_um must be non-empty [n_contacts, 3], got {...}` |
+| `ValueError` | `positions_um must be finite` |
+| `ValueError` | `contact_impedance_mohm must be finite and >= 0, got {...}` |
+| `ValueError` | `shunt_capacitance_pf must be finite and >= 0, got {...}` |
+| `ValueError` | `input_impedance_mohm must be finite and > 0, got {...}` |
+| `ValueError` | `n_contacts must be >= 1, got {...}` |
+| `ValueError` | `n_contacts must be >= 1, got {...}` |
+| `ValueError` | `stagger_um must be finite and >= 0, got {...}` |
+| `ValueError` | `cell_xy_um must be non-empty finite [n_cells, 2], got {...}` |
 
 **`jaxfne/fields/probes.py`**
 
@@ -2573,6 +2585,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `P-023: {...} uses mechanism {...} with no entry in genome mechanism_tau_ms; time constants are requi` |
 | `ValueError` | `unknown development parameter(s) {...}; develop consumes only {...}, and would record the others as ` |
 | `ValueError` | `fraction_jitter_sigma must be >= 0; got {...}` |
+| `ValueError` | `fraction_tolerance_margin must be in [0, 1], got {...}` |
 
 **`jaxfne/jnwb_view.py`**
 
@@ -2626,6 +2639,19 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `integrator must be one of {...}, got {...}` |
 | `ValueError` | `Membrane capacitances must be positive` |
 | `ValueError` | `area_cm2 must be positive` |
+| `ValueError` | `valence must be non-zero` |
+| `ValueError` | `temperature_K must be > 0, got {...}` |
+| `ValueError` | `concentrations c_out_mM and c_in_mM must be strictly positive` |
+| `ValueError` | `IonPoolSpec.ion_name must be non-empty` |
+| `ValueError` | `IonPoolSpec.valence must be non-zero` |
+| `ValueError` | `IonPoolSpec concentrations must be strictly positive` |
+| `ValueError` | `IonPoolSpec.tau_clear_ms must be > 0, got {...}` |
+| `ValueError` | `IonPoolSpec.temperature_K must be > 0, got {...}` |
+| `ValueError` | `dt_ms must be > 0, got {...}` |
+| `ValueError` | `c_m_uF_cm2 must be > 0, got {...}` |
+| `ValueError` | `area_cm2 must be > 0, got {...}` |
+| `ValueError` | `r_series_mohm must be >= 0, got {...}` |
+| `ValueError` | `v_cmd_mV must be non-empty 1D [T], got shape {...}` |
 
 **`jaxfne/multiscale/observation.py`**
 
@@ -2898,18 +2924,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `non-finite bounds for parameter {...}: {...}` |
 | `ValueError` | `degenerate bounds for parameter {...}: {...}` |
 | `ValueError` | `log-scale initial value for parameter {...} must be > 0; got {...}` |
-| `ValueError` | `sdr_transform: {...}={...} is not consumed by this transform; only the default {...} is accepted` |
-| `ValueError` | `SDR transform requires explicit PRNG key (key=jax.random.PRNGKey(...))` |
-| `ValueError` | `gsdr_transform: checkpoint_n_steps={...} is not consumed by this transform; only the default 50 is a` |
-| `ValueError` | `GSDR transform requires explicit PRNG key` |
-| `ValueError` | `agsdr_transform: checkpoint_n_steps={...} is not consumed by this transform; only the default 50 is ` |
-| `ValueError` | `AGSDR transform requires explicit PRNG key` |
-| `ValueError` | `matrix tune with an inner optimizer refuses a placeholder emitter.W (recurrent_backend='edge_list'):` |
-| `ValueError` | `declared matrix parameters overlap on entries whose scale bounds have no common value; the refined W` |
-| `ValueError` | `learning_rate must be > 0; got {...}: a zero step returns the initial value as tuned and a negative ` |
-| `ValueError` | `source_scale gradient loop reads no seed of its own: seed={...} applies only to the default simulati` |
-| `ValueError` | `scalar soft-rate gradient loop reads no seed of its own: seed={...} applies only to the default simu` |
-| `ValueError` | `Differentiable tuning of {...} is not supported for edge_list-authoritative models (placeholder emit` |
 
 **`jaxfne/optim/gsdr.py`**
 
@@ -2948,11 +2962,33 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `Gradient tuning of parameter path(s) {...} crosses the spiking dynamics and needs an explicit surrog` |
 | `ValueError` | `Unknown handles surrogate {...} for parameter path(s) {...}; expected one of {...}` |
 
+**`jaxfne/optim/optax_loops.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `matrix tune with an inner optimizer refuses a placeholder emitter.W (recurrent_backend='edge_list'):` |
+| `ValueError` | `declared matrix parameters overlap on entries whose scale bounds have no common value; the refined W` |
+| `ValueError` | `learning_rate must be > 0; got {...}: a zero step returns the initial value as tuned and a negative ` |
+| `ValueError` | `source_scale gradient loop reads no seed of its own: seed={...} applies only to the default simulati` |
+| `ValueError` | `scalar soft-rate gradient loop reads no seed of its own: seed={...} applies only to the default simu` |
+| `ValueError` | `Differentiable tuning of {...} is not supported for edge_list-authoritative models (placeholder emit` |
+
 **`jaxfne/optim/sdr.py`**
 
 | Class | Message |
 |---|---|
 | `ValueError` | `step_sdr_transform: unknown hyperparameter(s) {...}; this kernel reads only ['eta']` |
+
+**`jaxfne/optim/transforms.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `sdr_transform: {...}={...} is not consumed by this transform; only the default {...} is accepted` |
+| `ValueError` | `SDR transform requires explicit PRNG key (key=jax.random.PRNGKey(...))` |
+| `ValueError` | `gsdr_transform: checkpoint_n_steps={...} is not consumed by this transform; only the default 50 is a` |
+| `ValueError` | `GSDR transform requires explicit PRNG key` |
+| `ValueError` | `agsdr_transform: checkpoint_n_steps={...} is not consumed by this transform; only the default 50 is ` |
+| `ValueError` | `AGSDR transform requires explicit PRNG key` |
 
 **`jaxfne/paradigm.py`**
 

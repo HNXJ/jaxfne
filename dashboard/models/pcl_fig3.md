@@ -59,7 +59,8 @@ event scan then ran all 3168 grating files with local inhibition off, the author
   Sensitivity S1 (maps zeroed) disagrees with the full run, so this assumption is not excluded.
 - The simple-cell set (column 4,4) follows an id convention inferred from the authors'
   notebook; S3 repeats the analysis on neighbouring columns.
-- An unscored diagnostic of the failure is in `prereg/P3_fig3_diagnostic.md`.
+- An unscored diagnostic of the failure is in `prereg/P3_fig3_diagnostic.md`. Wave-2 recovery audit
+  (`diag/DIAG_fig3_sf.md`) confirms both `3c frequency` and `3d frequency` stay `recovery open`.
 
 ## Reproduce
 

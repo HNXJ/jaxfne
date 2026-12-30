@@ -61,8 +61,7 @@ def _json_default(o):
 
 
 def write_json_strict(path: Path, obj: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, allow_nan=False, default=_json_default) + "\n", encoding="utf-8")
+    pfc.write_json_strict(path, obj, default=_json_default)
 
 
 # --------------------------------------------------------------- data loading
