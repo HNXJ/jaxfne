@@ -386,3 +386,29 @@ def test_destexhe_6b_v2_recovery_receipt():
     assert saved["summary"]["c1_dead_of_2"] == 2
     assert saved["summary"]["k_no_rec_dead_of_2"] == 2
     assert saved["panel_verdict"] == "recovery open"
+
+
+def test_soplata_fig5_recovery_receipt():
+    import re
+
+    score_json = (
+        REPO_ROOT
+        / "artifacts"
+        / "etudes"
+        / "papers"
+        / "soplata2017"
+        / "recovery_fig5"
+        / "scores"
+        / "recovery_fig5_score.json"
+    )
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", saved["code_sha"])
+    assert saved["dtype"] == "float64"
+    assert saved["heldout_seeds"] == [201, 202, 203]
+    assert len(saved["baseline_spm1"]) == 3
+    assert all(r["F5_WANE"] and r["F5_REBOUND"] for r in saved["baseline_spm1"])
+    assert len(saved["propofol_spm3"]) == 3
+    assert all(r["F5_PROP_SUST"] for r in saved["propofol_spm3"])
+    assert saved["controls"]["K_no_iH"]["breaks_as_required"] is True
+    assert saved["controls"]["K_no_gabaa"]["breaks_as_required"] is True
+    assert saved["panel_verdict"] == "recovery pass (minimal)"
