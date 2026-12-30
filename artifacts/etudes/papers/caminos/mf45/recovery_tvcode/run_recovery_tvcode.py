@@ -63,7 +63,7 @@ def _run_4b() -> dict:
     ratio1_scan_hits = sum(1 for k in range(20) if runs[f"code_ratio1/scan{k:02d}"]["reaches_200"])
     controls = {
         "K_4B_nopulse": {
-            "peak_E_hz": nopulse["peak_E_hz"],
+            "peak_E_hz": nopulse["peak_hz"]["E"],
             "seizure_like": nopulse["seizure_like"],
             "breaks_as_required": bool(not nopulse["reaches_200_whole_run"]),
         },

@@ -304,3 +304,85 @@ def test_gsdr_fig2_recovery_panel_seeds_reproduce():
         want = saved["panels"][pid]["recovery"]["distance"]
         assert abs(fresh["distance"] - want) < 1e-5, (pid, fresh["distance"], want)
         assert fresh["reach"] == saved["panels"][pid]["recovery"]["reach"], pid
+
+
+def test_caminos_recovery_tvcode_receipt():
+    import re
+
+    score_json = (
+        REPO_ROOT
+        / "artifacts"
+        / "etudes"
+        / "papers"
+        / "caminos"
+        / "mf45"
+        / "recovery_tvcode"
+        / "scores"
+        / "recovery_tvcode_score.json"
+    )
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", saved["code_sha"])
+    assert saved["dtype"] == "float64"
+    assert saved["4B_bottom"]["recovery_pass"] is True
+    assert saved["4B_bottom"]["controls"]["K_4B_nopulse"]["breaks_as_required"] is True
+    assert saved["4B_bottom"]["controls"]["K_4B_ratio1"]["breaks_as_required"] is True
+    assert saved["5A_right"]["recovery_pass"] is True
+    assert saved["5A_right"]["other_panel_5a_left_unchanged"] == "partial"
+    assert saved["5A_right"]["controls"]["K_5A_no_somsom"]["breaks_as_required"] is True
+    assert saved["5A_right"]["controls"]["K_5A_swap_pvsom"]["breaks_as_required"] is True
+    assert all(saved["5B_bottom"]["criteria"].values())
+    assert saved["5B_bottom"]["controls"]["K_5B_nodrive"]["breaks_as_required"] is True
+    assert saved["5B_bottom"]["controls"]["K_5B_nosom"]["breaks_as_required"] is True
+    assert saved["panel_verdicts"] == {
+        "4B bottom": "recovery pass (considerable)",
+        "5A right": "recovery pass (considerable)",
+        "5B bottom left": "recovery pass (considerable)",
+        "5B bottom right": "recovery pass (considerable)",
+    }
+
+
+def test_izhikevich_fig1_fs_recovery_receipt():
+    import re
+
+    score_json = (
+        REPO_ROOT
+        / "artifacts"
+        / "etudes"
+        / "papers"
+        / "izhikevich2003"
+        / "fig1"
+        / "recovery"
+        / "scores"
+        / "fig1_fs_recovery_score.json"
+    )
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", saved["code_sha"])
+    assert saved["primary_fs"]["pass_tail_c4"] is True
+    assert saved["float64_check"]["pass_tail_c4"] is True
+    assert saved["controls"]["K_FS_zeroI"]["breaks_as_required"] is True
+    assert saved["controls"]["K_FS_rs"]["breaks_as_required"] is True
+    assert saved["diagnostics"]["K_FS_slow_a"]["pass_tail_c4"] is False
+    assert saved["panel_verdict"] == "recovery pass (minimal)"
+
+
+def test_destexhe_6b_v2_recovery_receipt():
+    import re
+
+    score_json = (
+        REPO_ROOT
+        / "artifacts"
+        / "etudes"
+        / "papers"
+        / "destexhe2009"
+        / "recovery"
+        / "scores"
+        / "recovery_6b_v2_score.json"
+    )
+    saved = json.loads(score_json.read_text(encoding="utf-8"))
+    assert re.fullmatch(r"[0-9a-f]{40}", saved["code_sha"])
+    assert saved["heldout_seeds"] == [30, 31, 32, 33, 34]
+    assert saved["summary"]["n_alive"] == 3
+    assert saved["summary"]["n_pass"] == 2
+    assert saved["summary"]["c1_dead_of_2"] == 2
+    assert saved["summary"]["k_no_rec_dead_of_2"] == 2
+    assert saved["panel_verdict"] == "recovery open"

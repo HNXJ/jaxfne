@@ -1,0 +1,141 @@
+{
+  "prereg": "artifacts/etudes/papers/izhikevich2003/fig1/recovery/PREREG_fig1_fs_recovery.md",
+  "code_sha": "bbc1e780daae8d04929a316dc1455bdd3e4a90d3",
+  "backend": "cpu",
+  "dtype": "float32",
+  "adjustment": "evaluate eval_c4 isi_ratio after skipping first 3 onset ISIs (size: minimal)",
+  "primary_fs": {
+    "params": {
+      "a": 0.1,
+      "b": 0.2,
+      "c": -65.0,
+      "d": 2.0,
+      "I": 10.0
+    },
+    "dtype": "float32",
+    "n_spikes": 41,
+    "rate_hz": 132.2581,
+    "first_four_isis_ms": [
+      4.2,
+      5.8,
+      7.2,
+      7.6
+    ],
+    "full_isi_ratio": 1.857143,
+    "n_tail_isis": 37,
+    "tail_isi_ratio": 1.026316,
+    "pass_tail_c4": true
+  },
+  "float64_check": {
+    "params": {
+      "a": 0.1,
+      "b": 0.2,
+      "c": -65.0,
+      "d": 2.0,
+      "I": 10.0
+    },
+    "dtype": "float64",
+    "n_spikes": 41,
+    "rate_hz": 132.2581,
+    "first_four_isis_ms": [
+      4.2,
+      5.8,
+      7.2,
+      7.6
+    ],
+    "full_isi_ratio": 1.809524,
+    "n_tail_isis": 37,
+    "tail_isi_ratio": 1.0,
+    "pass_tail_c4": true
+  },
+  "controls": {
+    "K_FS_zeroI": {
+      "params": {
+        "a": 0.1,
+        "b": 0.2,
+        "c": -65.0,
+        "d": 2.0,
+        "I": 0.0
+      },
+      "dtype": "float32",
+      "n_spikes": 0,
+      "rate_hz": 0.0,
+      "first_four_isis_ms": [],
+      "full_isi_ratio": null,
+      "n_tail_isis": 0,
+      "tail_isi_ratio": null,
+      "pass_tail_c4": false,
+      "breaks_as_required": true
+    },
+    "K_FS_rs": {
+      "params": {
+        "a": 0.02,
+        "b": 0.2,
+        "c": -65.0,
+        "d": 8.0,
+        "I": 10.0
+      },
+      "dtype": "float32",
+      "n_spikes": 8,
+      "rate_hz": 25.8065,
+      "first_four_isis_ms": [
+        17.8,
+        45.2,
+        45.1,
+        45.1
+      ],
+      "full_isi_ratio": 2.533708,
+      "n_tail_isis": 4,
+      "tail_isi_ratio": 1.0,
+      "pass_tail_c4": false,
+      "breaks_as_required": true
+    }
+  },
+  "diagnostics": {
+    "K_FS_slow_a": {
+      "params": {
+        "a": 0.02,
+        "b": 0.2,
+        "c": -65.0,
+        "d": 2.0,
+        "I": 10.0
+      },
+      "dtype": "float32",
+      "n_spikes": 19,
+      "rate_hz": 61.2903,
+      "first_four_isis_ms": [
+        3.8,
+        5.0,
+        7.9,
+        15.5
+      ],
+      "full_isi_ratio": 5.026316,
+      "n_tail_isis": 15,
+      "tail_isi_ratio": 1.232258,
+      "pass_tail_c4": false
+    },
+    "K_FS_high_d": {
+      "params": {
+        "a": 0.1,
+        "b": 0.2,
+        "c": -65.0,
+        "d": 8.0,
+        "I": 10.0
+      },
+      "dtype": "float32",
+      "n_spikes": 23,
+      "rate_hz": 74.1935,
+      "first_four_isis_ms": [
+        10.4,
+        14.0,
+        13.9,
+        13.9
+      ],
+      "full_isi_ratio": 1.336538,
+      "n_tail_isis": 19,
+      "tail_isi_ratio": 1.0,
+      "pass_tail_c4": true
+    }
+  },
+  "panel_verdict": "recovery pass (minimal)"
+}
