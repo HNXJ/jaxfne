@@ -5,7 +5,7 @@
     "dated": 68,
     "frozen": 28,
     "legacy": 32,
-    "prereg": 164,
+    "prereg": 165,
     "receipts": 21
   },
   "paths": {
@@ -207,6 +207,7 @@
     "artifacts/etudes/papers/potjans2014/prereg/P3_v2_signed.md": "a18d698ad178553d3ed53b87f87818cb8689662960d4ad1bc50bca2187cfca52",
     "artifacts/etudes/papers/potjans2014/run/p3_v2_rescore_syn_post_hoc_unsigned_2026-12-24.json": "b5c128be059156e36c25efd9a679e9d16fbaeb20fd347bd9a66cf256c3539e00",
     "artifacts/etudes/papers/soplata2017/prereg/P3_v1_prospective.md": "14c48fbdb7ef38410884d39256607814ea90c9f46ccbdf5cd22950835499e55e",
+    "artifacts/etudes/papers/soplata2017/recovery_fig5/PREREG_recovery_fig5.md": "d8889f5198ecbd750fa31e628b43cafda5c022a0b3da16ddbb77888f3dda1798",
     "artifacts/etudes/papers/vogels2011/notes/NOTE_2026-12-24_manuscript_read.md": "bb754d02e3e9f255f7f97573c9b96ff014baf2bb4881d72f8d7f782e3f3f12b0",
     "artifacts/etudes/papers/vogels2011/prereg/P3_template.md": "872c97fe2d0cd64887a1de735f4102660d1844b5bb952962bf3a19f39dcec126",
     "artifacts/etudes/papers/vogels2011/prereg/P3_v2.md": "f673df80ebb42cc582fb1d9c2bf12c9f8f38a689bc187ffa83e46660e4a92cdc",
