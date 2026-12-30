@@ -5,7 +5,7 @@
     "dated": 68,
     "frozen": 28,
     "legacy": 32,
-    "prereg": 163,
+    "prereg": 164,
     "receipts": 21
   },
   "paths": {
@@ -140,6 +140,7 @@
     "artifacts/etudes/papers/destexhe2009/prereg/P3_v3.md": "6c589cc37f07456d9aa5b7c0667a0fa5437eec66ed1372fe35779fb8fe8a21b0",
     "artifacts/etudes/papers/destexhe2009/prereg/P3_v3_signed.md": "b33e5c707abc59c6d46ed103e95650763454eca6115b02a705875ffc6d07c07e",
     "artifacts/etudes/papers/destexhe2009/recovery/PREREG_recovery_1d6b.md": "e93aa24be9ce5570845bdbd8f002dca7b4483dcc2075d07381cb2df703b81c9e",
+    "artifacts/etudes/papers/destexhe2009/recovery/PREREG_recovery_6b_v2.md": "3da67a6ac840f509223a7ed320cdf5a9f87ec00cc4c79c68828189f72a2499e5",
     "artifacts/etudes/papers/gsdr2026/PREREG_P3.md": "c59c021455d8fb663d29e13d98a9dfbf0ccd78a4c8702d1df1a19e83b88e5723",
     "artifacts/etudes/papers/gsdr2026/PREREG_P3_fit.md": "6da4824224fd58f4313354b3ee9aea81b2809861743aa4f907e6920a804b68e4",
     "artifacts/etudes/papers/gsdr2026/PREREG_P3_fit_signed.md": "4dc8c272b9e24d4020104c1031d211c65c23d9dd36e472992568afccea4a5c38",
