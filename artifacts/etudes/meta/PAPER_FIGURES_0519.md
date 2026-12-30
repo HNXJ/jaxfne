@@ -66,7 +66,7 @@ not use it.
 
 ## Not covered
 
-- Fig. S17 compares CPU with GPU. Only its CPU inputs were compared; they are identical.
+- Fig. S17 compares CPU with GPU. Only its CPU inputs were compared in the 2026-12-27 pass; a read-only GPU parity check was run on 2026-12-30 (see below).
 - Panels drawn from stored data: Figs. 2C-E, 3B-E, 4B-D, 5A-F, 6B-F, 7B-E, 8B-D, 9A, 9D, 11A-D, 11F, 12B, 12C, 12E, 12F,
   S1-S13, S14A, S16A, S18A and S20, and the typed benchmark tables of the supplement. A new release does not change them
   until their data are recorded again.
@@ -74,3 +74,12 @@ not use it.
 - Held until HN decides: the derivative comparison of Fig. 12D, and the propofol values with
   `fig_5model_ablation.pdf` (built by `propofol_macaque_multiscale/run_propofol_macaque_suite.py`). No number is given for
   them here.
+
+## Verification on `dev` (2026-12-30)
+
+Read-only checks on `jaxfne 0.5.19` (`jax 0.10.2`), no manuscript PDFs or owner-held figures modified:
+
+| Check | Result |
+|---|---|
+| `paper/source_to_field/verify_manuscript_parity.py` (CPU) | `VERIFY_MANUSCRIPT_PARITY_OK`: style clean (`figS01..figS20` order valid); 35 referenced PDFs `< 500 KB`; worked examples `ex1 spikes=2`, `ex2 soma_depol=37.58 mV`, `ex3 rate=14.6 Hz`; tuning losses `0.247, 0.242, 0.241` (lowest at step `4`, surrogate `7.6 Hz`, spikes `21.25 Hz`); AD errors `10A 9.21e-07`, `10B 2.73e-07`, `AdEx 4.12e-08`, `S19 1.47e-07`; `pdffonts` `0` Type 3 fonts across 37 PDFs; clean checkout (no `.log` files) |
+| Fig. S17 read-only CPU vs GPU parity (`build_supp_figures.py` logic, `JAX_DEFAULT_MATMUL_PRECISION=highest`, `cpu:0` vs `cuda:0`) | Laminar CSD proxy (`project_laminar_sources`, float32, max `|CPU| = 396.56`): max `|GPU - CPU| = 7.25e-05` (max rel `5.20e-05`). Poisson 1D (`experimental_poisson_1d`, float32, max `|CPU| = 0.0500`): max `|GPU - CPU| = 7.45e-09` mV (mean `3.82e-09` mV, max rel `1.49e-07`, inside Panel B's `[5e-11, 1e-7]` axis range) |
