@@ -94,6 +94,7 @@ class RuntimeConfig:
     edge_delivery: str = "all_edges"
     synaptic_kernel: str = "exponential"  # "exponential" | "receptor_exponential"
     recompilation_guard: str = "warning"  # "warning" | "exception" | "off"
+    scan_unroll: int = 1  # lax.scan unroll factor (>= 1); default 1 preserves compiled graphs
     enable_homeostasis: bool = False  # Enable per-neuron homeostatic resource
     homeostasis_params: dict = field(default_factory=lambda: {
         "r_star": 0.05,
@@ -144,6 +145,10 @@ class RuntimeConfig:
             raise ValueError(
                 f"recompilation_guard must be one of {{'warning', 'exception', 'off'}}; "
                 f"got {self.recompilation_guard!r}"
+            )
+        if not isinstance(self.scan_unroll, int) or isinstance(self.scan_unroll, bool) or self.scan_unroll < 1:
+            raise ValueError(
+                f"scan_unroll must be a positive integer (>= 1); got {self.scan_unroll!r}"
             )
         # Validate jit and vmap options
         jit_str = str(self.jit).lower()

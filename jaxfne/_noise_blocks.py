@@ -163,7 +163,14 @@ def as_noise_input(noise_schedule, dtype):
     return jnp.asarray(noise_schedule, dtype=dtype)
 
 
-def scan_with_noise(step, init, xs: tuple, length: "int | None" = None):
+def validate_scan_unroll(unroll: int) -> int:
+    """Validate a ``jax.lax.scan`` unroll factor as a strict positive int (>= 1)."""
+    if not isinstance(unroll, int) or isinstance(unroll, bool) or unroll < 1:
+        raise ValueError(f"unroll must be a positive integer (>= 1); got {unroll!r}")
+    return unroll
+
+
+def scan_with_noise(step, init, xs: tuple, length: "int | None" = None, *, unroll: int = 1):
     """``jax.lax.scan(step, init, xs=xs)`` where one element of ``xs`` may be a ``NoiseChain``.
 
     Without a ``NoiseChain`` this is the plain scan. With one, the steps run as a scan over blocks
@@ -171,15 +178,18 @@ def scan_with_noise(step, init, xs: tuple, length: "int | None" = None):
     so ``step`` sees exactly the row slices of the dense run. Outputs are returned stacked over
     all steps, like the plain scan.
     """
+    unroll = validate_scan_unroll(unroll)
     pos = [i for i, x in enumerate(xs) if isinstance(x, NoiseChain)]
     if not pos:
-        return jax.lax.scan(step, init, xs=xs, length=length)
+        return jax.lax.scan(step, init, xs=xs, length=length, unroll=unroll)
     (p,) = pos
     chain = xs[p]
     n = chain.n_steps
     plan = noise_block_plan(n)
     if plan is None:
-        return jax.lax.scan(step, init, xs=xs[:p] + (chain.dense(),) + xs[p + 1 :], length=length)
+        return jax.lax.scan(
+            step, init, xs=xs[:p] + (chain.dense(),) + xs[p + 1 :], length=length, unroll=unroll
+        )
     block, n_blocks, rem = plan
     head = n_blocks * block
     others = xs[:p] + xs[p + 1 :]
@@ -205,7 +215,9 @@ def scan_with_noise(step, init, xs: tuple, length: "int | None" = None):
 
     def body(carry, blk):
         other_rows, key_rows = blk
-        return jax.lax.scan(step, carry, xs=assemble(other_rows, chain.rows(key_rows)))
+        return jax.lax.scan(
+            step, carry, xs=assemble(other_rows, chain.rows(key_rows)), unroll=unroll
+        )
 
     carry, ys = jax.lax.scan(
         body,
@@ -216,7 +228,10 @@ def scan_with_noise(step, init, xs: tuple, length: "int | None" = None):
     if rem:
         tail = chain.window(head, rem)
         carry, ys_tail = jax.lax.scan(
-            step, carry, xs=assemble(jax.tree_util.tree_map(tail_of, others), tail.dense())
+            step,
+            carry,
+            xs=assemble(jax.tree_util.tree_map(tail_of, others), tail.dense()),
+            unroll=unroll,
         )
         ys = jax.tree_util.tree_map(lambda a, b: jnp.concatenate([a, b], axis=0), ys, ys_tail)
     return carry, ys
