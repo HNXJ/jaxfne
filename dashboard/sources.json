@@ -3264,7 +3264,8 @@
           },
           {
             "id": "8",
-            "status": "not run"
+            "status": "not run",
+            "note": "simulated under unsigned criteria (fig7b/RESULT_FIG8.md, N=500, 5% LTS, 50 s, seeds 401-405: partial — 4/5 alive vs 1/5 K_no_lts, 4/5 above circular-shift null_p99, median search peak lag 36.0 ms vs [40,100] ms), so not scored here"
           },
           {
             "id": "9",

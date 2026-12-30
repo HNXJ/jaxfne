@@ -2,9 +2,9 @@
   "schema": "jaxfne-replications/2",
   "sample": false,
   "generated": {
-    "utc": "2026-12-30T16:57:09Z",
-    "dev_sha": "75bf43225b44bf80de5c94b831826ebb184ec54f",
-    "data_revision": "94748e00f6472bd5afa880198a218744c3ceaf8221c69da3a0a04d234ce9fef2"
+    "utc": "2026-12-30T17:48:38Z",
+    "dev_sha": "e64b9a2e036186a02645723b1005e8c4c8b573aa",
+    "data_revision": "24333d11f806249d02e9033e5cce112dd119b1eea7403dddd10deaac9542bf99"
   },
   "papers": [
     {
@@ -5783,6 +5783,7 @@
           {
             "id": "8",
             "status": "not run",
+            "note": "simulated under unsigned criteria (fig7b/RESULT_FIG8.md, N=500, 5% LTS, 50 s, seeds 401-405: partial — 4/5 alive vs 1/5 K_no_lts, 4/5 above circular-shift null_p99, median search peak lag 36.0 ms vs [40,100] ms), so not scored here",
             "state": "not run"
           },
           {
