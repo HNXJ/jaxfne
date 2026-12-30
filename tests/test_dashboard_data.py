@@ -1568,8 +1568,11 @@ def test_the_ruled_verdicts_are_in_the_sources():
         prs = real_paper(doc, pid)["preregs"]
         assert len(prs) == 1, (pid, prs)
         assert prs[0]["id"] == "v2" and prs[0]["signed"] == "2026-12-25", (pid, prs[0])
+        assert prs[0].get("retrospective") is True, (pid, prs[0])
         assert prs[0]["path"] == f"artifacts/etudes/papers/{pid}/prereg/P3_v2_signed.md", (pid, prs[0])
         assert prs[0]["url"], (pid, prs[0])
+    caminos_prs = real_paper(doc, "caminos")["preregs"]
+    assert caminos_prs and all(not pr.get("retrospective") for pr in caminos_prs), caminos_prs
 
 
 def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_criteria():
