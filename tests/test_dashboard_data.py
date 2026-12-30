@@ -1540,12 +1540,16 @@ def test_the_ruled_verdicts_are_in_the_sources():
     assert [d[k] for k in ("2", "3", "4")] == ["fail"] * 3, "the public code has no thalamic cells"
     assert states["soplata2017"]["Fig5"] == "recovery open", states["soplata2017"]
     assert states["izhikevich2003"]["3 v1(t)"] == "partial"
+    # 1 FS passed independent method review with caveats (METHOD_REVIEW_fig1_fs_recovery.md, 2026-12-30).
     assert (states["izhikevich2003"]["1 RS"], states["izhikevich2003"]["1 IB"],
-            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "recovery open")
+            states["izhikevich2003"]["1 FS"]) == ("partial", "partial", "recovery pass (minimal)")
     c = states["caminos"]
-    assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == ("partial", "recovery open",
-                                                                          "partial", "recovery open"), c
-    assert {c["5B top"], c["5B bottom left"], c["5B bottom right"]} == {"recovery open"}, c
+    # 4B bottom, 5A right, 5B bottom left/right passed independent method review with caveats
+    # (METHOD_REVIEW_recovery_tvcode.md, 2026-12-30); 5A left stays partial, 5B top stays recovery open.
+    assert (c["4B middle"], c["4B bottom"], c["5A left"], c["5A right"]) == (
+        "partial", "recovery pass (considerable)", "partial", "recovery pass (considerable)"), c
+    assert c["5B top"] == "recovery open", c
+    assert {c["5B bottom left"], c["5B bottom right"]} == {"recovery pass (considerable)"}, c
     assert {c["2B"], c["2C"], c["3B"], c["3F"]} == {"fail"}, "no public code of the spiking network was found"
     # 2A and 2B passed independent method review with caveats (METHOD_REVIEW_fig2.md, 2026-12-30).
     assert (states["gsdr2026"]["2A"], states["gsdr2026"]["2B"],

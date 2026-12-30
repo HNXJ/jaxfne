@@ -251,7 +251,14 @@
             "id": "4B bottom",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes. Criteria unsigned, post hoc. Version 1 partial withdrawn."
+            "note": "printed formula: ratio 4 reaches E 0.8 Hz 460 ms after the pulse against 481 Hz in the figure; the authors' code form passes. Criteria unsigned, post hoc. Version 1 partial withdrawn.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "pulse-triggered seizure-like E/SOM/PV excursion at ratio=4 (peak E 482.68 Hz, window end 480.01 Hz, 9/20 scan phases seizure-like, 0/20 still >200 Hz after 4 s) with ratio=1 staying below 200 Hz",
+              "mechanism_check": "K_4B_nopulse (A=0 at ratio=4) peaks at 20.78 Hz (breaks); K_4B_ratio1 (ratio 4->1) reaches 200 Hz on 0/20 phases (breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "5A left",
@@ -263,7 +270,14 @@
             "id": "5A right",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes. Criteria unsigned, post hoc."
+            "note": "printed formula: fixed point off by up to 0.43 Hz and no cycle at 1.5 nS; the authors' code form passes. Criteria unsigned, post hoc.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "SOM->SOM inhibition stabilizing gamma oscillations (A1/A2/A3/G/H/E/F all true, first_stable_ns=1.7 nS, max_dev H=0.0238, E=0.0097, F=0.1024 Hz)",
+              "mechanism_check": "K_5A_no_somsom (g=0 nS) stays oscillating at 35.00 Hz (breaks); K_5A_swap_pvsom (PV->SOM sweep vs SOM->SOM readings) fails H and G (0.8 vs target 1.72 nS, breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "5B top",
@@ -275,13 +289,27 @@
             "id": "5B bottom left",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "reduced system (a=b=0) PV->SOM sweep reproducing 33.50 Hz oscillation, 3.0 ms lag, and first_stable_ns=3.0 nS (13/13 criteria true)",
+              "mechanism_check": "K_5B_nodrive (drive=0) yields no oscillation (0.0 Hz, breaks); K_5B_nosom (Q_SOM->E=Q_SOM->PV=0) yields no oscillation (0.0 Hz, SOM rises to 80.54 Hz, breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "5B bottom right",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/caminos/RESULT_MEANFIELD.md",
-            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc."
+            "note": "printed formula: no cycle, all 13 criteria of Fig. 5B fail; the authors' code form passes them. Criteria unsigned, post hoc.",
+            "recovery": {
+              "adjustment": "tv_form='printed' -> 'code' (matches authors' Zenodo notebook 10.5281/zenodo.20391405; caveats from METHOD_REVIEW_recovery_tvcode.md: dimensionally inconsistent A^2/s beside V^2 s; tv_form='printed' remains library default and strict fail; CRITERIA_MF45_v2/v3.md are unsigned and post hoc with prior exposure before freezing the 6 mechanism-removal controls; 5A left partial and 5B top recovery open are excluded)",
+              "size": "considerable",
+              "mechanism_kept": "reduced system (a=b=0) SOM->SOM sweep reproducing 33.50 Hz oscillation, 3.0 ms lag, and first_stable_ns=0.3 nS (13/13 criteria true)",
+              "mechanism_check": "K_5B_nodrive (drive=0) yields no oscillation (0.0 Hz, breaks); K_5B_nosom (Q_SOM->E=Q_SOM->PV=0) yields no oscillation (0.0 Hz, SOM rises to 80.54 Hz, breaks)",
+              "evidence": "artifacts/etudes/papers/caminos/mf45/recovery_tvcode/RESULT_recovery_tvcode.md"
+            }
           },
           {
             "id": "6A",
@@ -2126,7 +2154,14 @@
             "id": "1 FS",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/RESULT_fig1.md",
-            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs). The run repeats the signed Fig. 2 FS run (same parameters and step), so its outcome was known when these criteria were written."
+            "note": "Option A model trace only (recording unpublished, step I=10 from Fig. 2, unsigned criteria): F1-FS fail (40 spikes, 133.3 Hz, ISI ratio 1.857 > 1.2 due to onset transient; tail ratio 1.026 after 3 ISIs). The run repeats the signed Fig. 2 FS run (same parameters and step), so its outcome was known when these criteria were written.",
+            "recovery": {
+              "adjustment": "evaluate eval_c4 isi_ratio after skipping first 3 onset ISIs (exact same parameters a=0.1, b=0.2, c=-65, d=2, I=10.0; caveats from METHOD_REVIEW_fig1_fs_recovery.md: Option A model trace only, rat motor-cortex recording unpublished and uncompared; Fig. 1 step current unprinted, I=10.0 taken from Fig. 2; skipping 3 onset ISIs is post hoc with prior exposure; one deterministic single cell; strict full-window F1-FS fail isi_ratio=1.857 remains beside this verdict; run_fig1_fs_recovery.py integrates 310 ms / 41 spikes vs izh_analysis.window_rows 300 ms / 40 spikes, same ISI ratios)",
+              "size": "minimal",
+              "mechanism_kept": "fast recovery rate a=0.1 sustaining non-adapting steady-state spiking (tail_isi_ratio 1.026 float32, 1.000 float64, 37 tail ISIs, 132.26 Hz)",
+              "mechanism_check": "K_FS_zeroI (I=0) yields 0 spikes (fails); K_FS_rs (a=0.02, d=8) yields 8 spikes / 25.81 Hz / 4 tail ISIs (fails); diagnostic K_FS_slow_a (a=0.02, d=2) fails tail_isi_ratio=1.232 > 1.2 while K_FS_high_d (a=0.1, d=8) passes at 74.19 Hz (tail_isi_ratio=1.0)",
+              "evidence": "artifacts/etudes/papers/izhikevich2003/fig1/recovery/RESULT_fig1_fs_recovery.md"
+            }
           },
           {
             "id": "2 RS",
@@ -3216,7 +3251,7 @@
             "id": "6B",
             "status": "fail",
             "evidence": "artifacts/etudes/papers/destexhe2009/RESULT_P3.md",
-            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open."
+            "note": "signed P3 v3: 0 of 5 seeds close E1-E3; 3 die, 2 alive at 46 Hz miss CV_ISI by e 0.054-0.055 (band 0.05). Recovery check (recovery/RESULT_recovery_1d6b.md, gi 67->75 nS, held-out seeds 20-24): 4/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B remains recovery open. Recovery v2 (recovery/RESULT_recovery_6b_v2.md, gi 67->78 nS, fresh seeds 30-34): 3/5 alive, 2/5 pass E1-E3 (below 4/5 bar), so 6B stays recovery open."
           },
           {
             "id": "7A",

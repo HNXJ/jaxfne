@@ -26,4 +26,4 @@ Controls (seeds `30, 31`, both pass their negative expectation):
 
 ## Reading
 
-Raising `gi` from `67.0` to `75.0` (v1, seeds `20..24`: `4/5` alive, `2/5` pass) and `78.0 nS` (v2, seeds `30..34`: `3/5` alive, `2/5` pass) reduces the `CV_ISI` bias slightly relative to strict `gi = 67 nS` (`0/5` pass), but stochastic extinction (`1/5`–`2/5` seeds) and `CV_ISI` spread (`2.45`–`2.64` vs `2.47 ± 0.1235`) keep single-parameter `gi` tuning below the `4/5` bar. `6B` remains honestly **`recovery open`**.
+Raising `gi` from `67.0` to `75.0` (v1, seeds `20..24`: `4/5` alive, `2/5` pass) and `78.0 nS` (v2, seeds `30..34`: `3/5` alive, `2/5` pass) reduces the `CV_ISI` bias slightly relative to strict `gi = 67 nS` (`0/5` pass), but stochastic extinction (`1/5`–`2/5` seeds) and `CV_ISI` spread (`2.3999`–`2.6008` on v2 seeds `30..34`, vs `2.47 ± 0.1235`) keep single-parameter `gi` tuning below the `4/5` bar. `6B` remains honestly **`recovery open`**.

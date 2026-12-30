@@ -28,6 +28,9 @@ stays alive under the primary reading (`RESULT_FIGS1_4.md`). Fig. 1 patterns are
 
 ## Deviations and limitations
 
-- The activity exists but is not stable: three of five seeds die before 10 s.
+- The activity exists but is not stable: three of five seeds die before 10 s. Single-parameter
+  `gi` recovery attempts (`67 -> 75 nS` on seeds `20..24`: `4/5` alive, `2/5` pass; `67 -> 78 nS`
+  on fresh seeds `30..34`: `3/5` alive, `2/5` pass, `recovery/RESULT_recovery_6b_v2.md`) both stay
+  below the `4/5` bar, so `6B` remains `recovery open`.
 - The rebound-bursting cells (Fig. 7), Up and Down states and the thalamocortical networks are
   not run.
