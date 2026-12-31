@@ -20,7 +20,7 @@ V_SPIKE_CUT_MV = 30.0
 SYN_TAU_MS = 5.0
 
 def simulate_stdp_euler_step(
-    state: Tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray],
+    state: Tuple[jnp.ndarray, ...],
     inputs: Tuple[float, float, float, float],
     a: jnp.ndarray,
     b: jnp.ndarray,
@@ -33,10 +33,28 @@ def simulate_stdp_euler_step(
     w_min: float,
     w_max: float,
     tau_plus: float,
-    tau_minus: float
-) -> Tuple[Tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray], Tuple[jnp.ndarray, jnp.ndarray]]:
-    """Single ODE Euler step for Izhikevich neurons and STDP trace/weight updates."""
-    v, u, s, trace_pre, trace_post, W = state
+    tau_minus: float,
+    std_u_dep: float = 0.0,
+    std_tau_rec_ms: float = 200.0,
+) -> Tuple[Tuple[jnp.ndarray, ...], Tuple[jnp.ndarray, jnp.ndarray]]:
+    """Single ODE Euler step for Izhikevich neurons and STDP trace/weight updates.
+
+    Accepts either the legacy 6-tuple state ``(v, u, s, trace_pre, trace_post, W)``
+    or a 7-tuple state ``(v, u, s, trace_pre, trace_post, W, x)`` to enable
+    Tsodyks-Markram short-term depression on presynaptic resource ``x``.
+    """
+    if len(state) == 7:
+        v, u, s, trace_pre, trace_post, W, x = state
+        has_std = True
+    elif len(state) == 6:
+        if float(std_u_dep) != 0.0:
+            raise ValueError(
+                f"std_u_dep={std_u_dep} requires a 7-tuple state including presynaptic resource x."
+            )
+        v, u, s, trace_pre, trace_post, W = state
+        has_std = False
+    else:
+        raise ValueError(f"Expected 6- or 7-tuple state, got length {len(state)}.")
     stim_val, noise_val, A_plus, A_minus = inputs
     
     # ODE Euler solver updates for Izhikevich state variables
@@ -51,13 +69,21 @@ def simulate_stdp_euler_step(
     spiked = v_next >= V_SPIKE_CUT_MV
     v_next = jnp.where(spiked, c, v_next)
     u_next = jnp.where(spiked, u_next + d, u_next)
+    spiked_f = spiked.astype(v.dtype)
     
-    # Post-synaptic current decay
-    s_next = s * (1.0 - dt_ms / SYN_TAU_MS) + jnp.dot(W, spiked.astype(jnp.float32))
+    # Post-synaptic current decay (with optional Tsodyks-Markram STD resource x)
+    if has_std:
+        eff_spike = spiked_f * x
+        s_next = s * (1.0 - dt_ms / SYN_TAU_MS) + jnp.dot(W, eff_spike)
+        x_post = jnp.where(spiked, x * (1.0 - std_u_dep), x)
+        rec_decay = jnp.exp(jnp.asarray(-dt_ms / std_tau_rec_ms, dtype=x.dtype))
+        x_next = 1.0 - (1.0 - x_post) * rec_decay
+    else:
+        s_next = s * (1.0 - dt_ms / SYN_TAU_MS) + jnp.dot(W, spiked_f)
     
     # STDP continuous decay
-    trace_pre_next = trace_pre * (1.0 - dt_ms / tau_plus) + spiked.astype(jnp.float32)
-    trace_post_next = trace_post * (1.0 - dt_ms / tau_minus) + spiked.astype(jnp.float32)
+    trace_pre_next = trace_pre * (1.0 - dt_ms / tau_plus) + spiked_f
+    trace_post_next = trace_post * (1.0 - dt_ms / tau_minus) + spiked_f
     
     # Shared STDP weight kernel (see plasticity.stdp_weight_update). Presynaptic columns flagged in
     # inh_mask are frozen even where exc_mask also flags them; complementary masks change nothing.
@@ -66,6 +92,8 @@ def simulate_stdp_euler_step(
         A_plus, A_minus, plasticity_scale, w_min, w_max,
     )
     
+    if has_std:
+        return (v_next, u_next, s_next, trace_pre_next, trace_post_next, W_next, x_next), (v_next, spiked)
     return (v_next, u_next, s_next, trace_pre_next, trace_post_next, W_next), (v_next, spiked)
 
 def run_stdp_stream(
@@ -85,16 +113,23 @@ def run_stdp_stream(
     c: jnp.ndarray,
     d: jnp.ndarray,
     chunk_size_ms: float = 10000.0,
-    downsample_factor: int = 10
+    downsample_factor: int = 10,
+    std_u_dep: float = 0.0,
+    std_tau_rec_ms: float = 200.0,
+    std_x_init: jnp.ndarray | None = None,
 ) -> Tuple[Tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray, STDPState], Dict[str, Any]]:
     """Runs simulation in a chunked, streaming fashion to avoid memory explosion.
 
     STDP updates the outgoing weights (columns of ``W``) of presynaptic neurons in ``exc_mask`` that
     are not in ``inh_mask``; the outgoing weights of every ``inh_mask`` neuron stay fixed.
 
+    Optional Tsodyks-Markram short-term depression (STD) is enabled when ``std_u_dep > 0.0`` or
+    ``std_x_init is not None``. When inactive, the legacy computation is preserved bitwise.
+
     Returns:
         tuple: (v_final, u_final, s_final, final_stdp_state)
-        dict: traj_dict containing downsampled trajectories and chunk statistics.
+        dict: traj_dict containing downsampled trajectories, chunk statistics, and (when STD is
+            active) ``std_x_final`` plus ``std_x_mean`` in each chunk summary.
     """
     dt_ms = solver_config.dt
     if dt_ms > SYN_TAU_MS:
@@ -109,6 +144,31 @@ def run_stdp_stream(
                 f"dt_ms={dt_ms} exceeds {name}={tau}: the STDP trace decay factor "
                 "(1 - dt/tau) would go negative."
             )
+    std_u_dep_f = float(std_u_dep)
+    if not np.isfinite(std_u_dep_f) or std_u_dep_f < 0.0 or std_u_dep_f >= 1.0:
+        raise ValueError(
+            f"std_u_dep={std_u_dep} must be finite and in [0.0, 1.0)."
+        )
+    std_active = (std_u_dep_f > 0.0) or (std_x_init is not None)
+    std_tau_rec_f = float(std_tau_rec_ms)
+    if std_active and (not np.isfinite(std_tau_rec_f) or std_tau_rec_f <= 0.0):
+        raise ValueError(
+            f"std_tau_rec_ms={std_tau_rec_ms} must be finite and > 0.0 when STD is active."
+        )
+    if std_x_init is not None:
+        std_x_np = np.asarray(std_x_init)
+        if std_x_np.ndim != 1 or std_x_np.shape != (v_init.shape[0],):
+            raise ValueError(
+                f"std_x_init must be 1D with shape ({v_init.shape[0]},), got shape {std_x_np.shape}."
+            )
+        if not np.all(np.isfinite(std_x_np)) or np.any(std_x_np < 0.0) or np.any(std_x_np > 1.0):
+            raise ValueError("std_x_init values must all be finite and in [0.0, 1.0].")
+        x: jnp.ndarray | None = jnp.asarray(std_x_init, dtype=v_init.dtype)
+    elif std_active:
+        x = jnp.ones((v_init.shape[0],), dtype=v_init.dtype)
+    else:
+        x = None
+
     total_steps = stim_drive.shape[0]
     from ._signals import _grid_step_index
 
@@ -140,7 +200,8 @@ def run_stdp_stream(
             return simulate_stdp_euler_step(
                 state, inputs, a, b, c, d, exc_mask, inh_mask, dt_ms,
                 plasticity_scale, plasticity_config.w_min, plasticity_config.w_max,
-                plasticity_config.tau_plus, plasticity_config.tau_minus
+                plasticity_config.tau_plus, plasticity_config.tau_minus,
+                std_u_dep=std_u_dep_f, std_tau_rec_ms=std_tau_rec_f,
             )
         return jax.lax.scan(step_wrapper, st, ip)
 
@@ -162,20 +223,27 @@ def run_stdp_stream(
             jnp.full((n_steps_curr,), plasticity_config.A_minus)
         )
 
-        state_init = (v, u, s, trace_pre, trace_post, W)
-
-        state_final, (vm_traj, spk_traj) = run_chunk_scan(state_init, inputs_in)
-        v, u, s, trace_pre, trace_post, W = state_final
+        if std_active:
+            state_init: Tuple[jnp.ndarray, ...] = (v, u, s, trace_pre, trace_post, W, x)  # type: ignore[assignment]
+            state_final, (vm_traj, spk_traj) = run_chunk_scan(state_init, inputs_in)
+            v, u, s, trace_pre, trace_post, W, x = state_final
+        else:
+            state_init = (v, u, s, trace_pre, trace_post, W)
+            state_final, (vm_traj, spk_traj) = run_chunk_scan(state_init, inputs_in)
+            v, u, s, trace_pre, trace_post, W = state_final
         
         # Compute chunk summaries (strictly finite checks)
         chunk_spk_rate = float(jnp.mean(spk_traj) * 1000.0 / dt_ms)
         chunk_w_mean = float(jnp.mean(W))
-        chunk_summaries.append({
+        summary = {
             "chunk_index": chunk_idx,
             "mean_firing_rate_hz": chunk_spk_rate,
             "mean_weight": chunk_w_mean,
             "finite_status": bool(jnp.all(jnp.isfinite(W)))
-        })
+        }
+        if std_active:
+            summary["std_x_mean"] = float(jnp.mean(x))
+        chunk_summaries.append(summary)
         
         # Collect downsampled trajectories to save memory
         vm_collected.append(np.array(vm_traj[::downsample_factor]))
@@ -183,10 +251,12 @@ def run_stdp_stream(
         
     final_state = STDPState(W=W, trace_pre=trace_pre, trace_post=trace_post)
     
-    trajectories = {
+    trajectories: Dict[str, Any] = {
         "vm": np.concatenate(vm_collected, axis=0),
         "spk": np.concatenate(spk_collected, axis=0),
         "chunk_summaries": chunk_summaries
     }
+    if std_active:
+        trajectories["std_x_final"] = np.array(x)
     
     return (v, u, s, final_state), trajectories

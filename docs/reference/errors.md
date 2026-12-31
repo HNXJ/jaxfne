@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3128 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3134 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -3545,8 +3545,14 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 | Class | Message |
 |---|---|
+| `ValueError` | `std_u_dep={...} requires a 7-tuple state including presynaptic resource x.` |
+| `ValueError` | `Expected 6- or 7-tuple state, got length {...}.` |
 | `ValueError` | `dt_ms={...} exceeds SYN_TAU_MS={...} (minor batch): the synaptic decay factor (1 - dt/tau) would go ` |
 | `ValueError` | `dt_ms={...} exceeds {...}={...}: the STDP trace decay factor (1 - dt/tau) would go negative.` |
+| `ValueError` | `std_u_dep={...} must be finite and in [0.0, 1.0).` |
+| `ValueError` | `std_tau_rec_ms={...} must be finite and > 0.0 when STD is active.` |
+| `ValueError` | `std_x_init must be 1D with shape ({...},), got shape {...}.` |
+| `ValueError` | `std_x_init values must all be finite and in [0.0, 1.0].` |
 
 **`jaxfne/tasks/_registry.py`**
 
