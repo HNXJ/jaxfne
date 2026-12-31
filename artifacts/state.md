@@ -1,11 +1,11 @@
 # state
 
-Stamp: jaxfne@dev (posture: active, HN 2026-12-25; sealed 2026-12-28: `main` `d2bdc0ada` / PR `#155`; `v0.5.19` PUBLISHED 2026-12-24: `2a361d86` / PR `#150`, tag `v0.5.19` `e235562f` on `835f816a`, tree `5ad52233`, PyPI `0.5.19` via `publish.yml` `#51614950535`, `release-dist` `17753640415`; `O-FIG05`, `O-ARXIV`, `G-0`, Paper #4, Phase C holds preserved; the next `main` push, tag and PyPI upload are owner-held) · 2026-12-29
-Version: 0.5.19 (published)
+Stamp: jaxfne@dev (posture: active, HN 2026-12-25; `v0.5.20` PUBLISHED 2026-12-31: `main` `e8f28fb5` / PR `#158`, tag `v0.5.20` on `e8f28fb5`, tree `28d72c0b`, PyPI `0.5.20` via `publish.yml` `#52909983598`, `release-dist` `18305148476`; `v0.5.19` predecessor `2a361d86` / `835f816a`; `O-JOSS-PAPER1` & `O-ARXIV` pending OCMA peer review; `O-FIG05`, `G-0`, Paper #4, Phase C holds preserved; next `main` push, tag and PyPI upload are owner-held) · 2026-12-31
+Version: 0.5.20 (published)
 Posture: active
-Target milestone: 0.5.20, recoveries and the replication dashboard (HN 2026-12-25)
+Target milestone: 0.5.21, post-0.5.20 backlog & bounded CI qualification-reuse study (HN 2026-12-31)
 
-Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
+Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_20_release_receipt.json`, `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
 

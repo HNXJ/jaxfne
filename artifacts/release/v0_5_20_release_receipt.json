@@ -1,0 +1,87 @@
+{
+  "schema": "jaxfne.release_receipt.v1",
+  "programme": "v0.5.20",
+  "version": "0.5.20",
+  "status": "published",
+  "seal_verdict": "PUBLISHED",
+  "receipt_timestamp_utc": "2026-12-31T05:42:00Z",
+  "published_predecessor": "v0.5.19",
+  "supersedes": "artifacts/release/v0_5_19_release_receipt.json",
+  "write_once": false,
+  "tested_sha": "e8f28fb5a0eeec173c8030a86bf25c44964696bc",
+  "tested_tree_sha": "28d72c0b7986762736b80173335a19e9cbab337d",
+  "tagged_sha": "e8f28fb5a0eeec173c8030a86bf25c44964696bc",
+  "tagged_tree_sha": "28d72c0b7986762736b80173335a19e9cbab337d",
+  "main_sha": "e8f28fb5a0eeec173c8030a86bf25c44964696bc",
+  "main_tree_sha": "28d72c0b7986762736b80173335a19e9cbab337d",
+  "tree_identity": "tested, tagged, and main all reference e8f28fb5a0eeec173c8030a86bf25c44964696bc (tree 28d72c0b7986762736b80173335a19e9cbab337d)",
+  "branch": "main",
+  "authorization": "HN, 2026-12-30: authorized v0.5.20 release ('go ahead release') and PyPI publication ('Accept the v0.5.20 GitHub release qualification. ... Upon owner authorization, enable it and trigger PyPI publication using the existing validated artifacts from e8f28fb5.'); JOSS/arXiv publication final steps remain pending OCMA peer review.",
+  "scope": "docs/reference/changelog.md, section v0.5.20 (PR #157 promotion of recovery waves, Optax scan & core split, RuntimeConfig.scan_unroll, Destexhe Fig. 8, parity; PR #158 version bump, changelog assembly, canonical atlas manifest refresh)",
+  "gates": {
+    "local_static_and_docs": {
+      "verdict": "16/16 passed (sync_release_metadata.py, release_body.py --check, check_atlas_coverage.py --check, generate_gallery.py --check, mkdocs build --strict, test_docs_version_alignment.py, test_docs_version_currency.py, test_public_docs_hygiene.py, test_atlas_suite.py: 303 passed)"
+    },
+    "local_four_quarter_pytest": {
+      "verdict": "644 files / 10,939 tests on PR #157 preflight; 5 surfaced failures repaired and verified green (Q0 229 passed, Q2 2839 passed, Q1+Q3 targeted 9 passed)"
+    },
+    "wheel_consumer": {
+      "command": "pip install --no-cache-dir jaxfne==0.5.20 && pip check && smoke_import.py in fresh Python 3.15 venv (CPU)",
+      "verdict": "PASS: pip check clean, jaxfne.__version__=='0.5.20', len(jaxfne.__all__)==210, minimal Configuration->construct->simulate produced finite V_m (200,12), spikes (sum=12), lfp (200,16), csd (200,16)"
+    },
+    "independent_reviews": "ACCEPT on PR #157 preflight repairs (06e2fd67d..039b7735d), PR #158 v0.5.20 bump (5cfde2e0..29ab01af), and PR #158 repair (29ab01af..71a4dc39); final PR #158 commit 22fe69cc implemented the reviewer's finding on manifest figure_state/promotion and passed generate_gallery.py --check, 303 pytest tests, and PR #158 CI (52883846927)"
+  },
+  "ci": {
+    "pr_157": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/157",
+      "head": "039b7735d11c735bb4d5eb2669c64881f85a4187",
+      "run_id": 52835976869,
+      "merge_commit": "5cfde2e0200091eaa947287c0b5af17f32beb68e",
+      "post_merge_run_id": 52851727731,
+      "conclusion": "success (PR 5/5; post-merge main success)"
+    },
+    "main_pr": {
+      "pull_request": "https://github.com/HNXJ/jaxfne/pull/158",
+      "head": "22fe69cca61a74002a06bd8900381c5a6affbafd",
+      "run_id": 52883846927,
+      "merge_commit": "e8f28fb5a0eeec173c8030a86bf25c44964696bc",
+      "conclusion": "success (5/5: static-docs 1m8s, release-test 3.11 51m15s, release-test 3.15 1h18m28s, release-build 39s, release-gate 5s)"
+    },
+    "post_merge_main": {
+      "commit": "e8f28fb5a0eeec173c8030a86bf25c44964696bc",
+      "run_id": 52894007119,
+      "conclusion": "success (7/7: paper-lanes 25m31s, release-test 3.11 1h29m19s, release-test 3.15 1h44m55s, static-docs 1m19s, publication 1m24s, release-build 45s, release-gate 2s)",
+      "artifact_id": 18305148476,
+      "artifact": "release-dist (42,801,018 bytes; wheel sha256 3655708cd5632b18b37c6a215f10d25a71d1f79f3dab7cafbf15c2a81a1b4463, sdist sha256 5924ddbae2d7d23f7d0e4f314121f4c7fac9f5576110394093f623513aa0cbda)"
+    }
+  },
+  "distribution": {
+    "tag": "v0.5.20 (lightweight on e8f28fb5a0eeec173c8030a86bf25c44964696bc)",
+    "github_release": "https://github.com/HNXJ/jaxfne/releases/tag/v0.5.20",
+    "publish_workflow": "publish.yml (ID 279583621), confirmed disabled_manually per standing v0.5.19 safety practice (disabled 22 s after v0.5.19 upload 51614950535); enabled for run 52909983598 (release event on e8f28fb5, success in 32 s, fetched release-dist 18305148476 with manifest SHA256 check) and immediately re-disabled afterwards",
+    "pypi": {
+      "uploaded_utc": "2026-12-31T05:39:18.084994Z (wheel), 2026-12-31T05:39:20.529589Z (sdist)",
+      "requires_python": ">=3.11",
+      "license": "MIT",
+      "wheel": {
+        "filename": "jaxfne-0.5.20-py3-none-any.whl",
+        "sha256": "3655708cd5632b18b37c6a215f10d25a71d1f79f3dab7cafbf15c2a81a1b4463",
+        "size_bytes": 1323755
+      },
+      "sdist": {
+        "filename": "jaxfne-0.5.20.tar.gz",
+        "sha256": "5924ddbae2d7d23f7d0e4f314121f4c7fac9f5576110394093f623513aa0cbda",
+        "size_bytes": 41484627
+      },
+      "identical_to": "release-dist artifact 18305148476 and RELEASE_MANIFEST.json, byte for byte",
+      "install_check": "jaxfne==0.5.20 from PyPI in fresh Python 3.15 venv: pip check clean, version/all(210)/site-packages/simulate smoke PASS"
+    }
+  },
+  "boundaries": {
+    "python": "3.11 and 3.15 on hosted CI, 3.15 clean PyPI smoke; 3.12-3.14 not re-run on v0.5.20 PyPI wheel",
+    "platforms": "Linux CPU; GPU acceptance remains the v0.5.19 RTX A4000 qualification (not re-run on v0.5.20); macOS and Windows untested",
+    "documentation": "docs/start/install.md, docs/start/colab.md, and tests/test_docs_version_alignment.py synchronized on dev after PyPI verification; Read the Docs builds stable from tag v0.5.20",
+    "preserved_holds": "O-JOSS-PAPER1 (pending OCMA peer review), O-ARXIV (pending OCMA peer review), O-FIG05, G-0, Paper #4, Phase C, O-0518-DOC0510"
+  },
+  "blockers_to_seal": []
+}
