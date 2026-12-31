@@ -11,6 +11,7 @@ from artifacts.atlas.manuscript_progression import SIM_ORDER, STAGES, check_prog
 from artifacts.atlas.figure_columns import COLUMNS, check_figure_spec
 import artifacts.atlas.at01_at06_052 as A
 import shutil
+import subprocess
 import sys
 from scripts import check_claim_ledger_055
 import math
@@ -192,6 +193,19 @@ def test_checker_fails_on_altered_state_in_temp_copy(tmp_path, capsys):
     out = capsys.readouterr().out
     assert rc == 1
     assert "AT-10-R6" in out and "VALIDATED" in out
+
+
+def test_checker_runs_from_outside_repo_root(tmp_path):
+    script = _CLAIM_LEDGER_055__REPO_ROOT / "scripts" / "check_claim_ledger_055.py"
+    res = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "claim_ledger_055 VALID" in res.stdout
 
 
 # --- Consolidated from tests/test_atlas_g20_055.py ---

@@ -19,6 +19,7 @@ import pathlib
 import re
 import sys
 
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_LEDGER = "artifacts/programme/coverage/claim_ledger_055.md"
 DEFAULT_COVERAGE = "artifacts/programme/coverage/atlas_coverage.json"
 ROW_RE = re.compile(r"^\|\s*(AT-\d{2}-R\d+)\s*\|")
@@ -118,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", default=DEFAULT_LEDGER, help="path to the ledger markdown")
     parser.add_argument("--coverage", default=DEFAULT_COVERAGE, help="path to atlas_coverage.json")
     args = parser.parse_args(argv)
-    root = pathlib.Path.cwd()
+    root = REPO_ROOT
     ledger = pathlib.Path(args.ledger)
     coverage = pathlib.Path(args.coverage)
     if not ledger.is_absolute():
