@@ -9,6 +9,11 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **3-lane post-0.5.20 wave (`2026-12-31`, `_temp_int_wave`, on `dev@64226390`; `main` untouched):**
+  - **Lane J1 (`b60dcd05` — CI fast-fail & reuse design):** Expanded `release_ci.yml` `static-docs` with 5 check-only scripts + 7 fast pytest modules (~34 s local vs 90 min in `release-test`), added `tests/test_release_ci_fast_fail.py`, documented bounded `v0.5.21` tree-SHA qualification reuse in `docs/reference/project/ci_policy.md`.
+  - **Lane J2 (`a1e5e7e4` — `task-0520-compiled-entry-captures`):** Fixed all 3 compiled-entry capture bugs red-first (`simulate_batch` / `simulate_lif_seed_batch` `_private_copy`, `disconnected_null` & `H0` under `jit=True`, `event_plan` concrete `edges_fingerprint` + `params.sign` validation with 2 new `ValueError` guards; `docs/reference/errors.md` rewritten to 3,128 raise sites; `183 passed` in Lane J2 verification).
+  - **Lane J3 (`2bdb287b` — core skills cookbook):** Added `v0.5.20` route/perf cookbook to `jaxfne-model` & `jaxfne-simulate` and Replication-to-Research Bridge + Escalation Ladder to `jaxfne-workflow`; refreshed `scripts/harness/HARNESS_MANIFEST.json`.
+
 - **4-lane parallel mega-wave (`2026-12-30`, `_temp_mega_int`, on `dev@75bf4322`; `main` untouched):**
   - **Lane 1 (`27143dc16` — rulings & dashboard):** Added `lee2025` `~45 %` unexplained-input condition, `retrospective: true` prereg badges (`sources.json`, `build_dashboard_data.py`, `replications.schema.json`, `app.js`), non-mutating `10–14` vs `20–24` seed disclosures in `RESULT_P3_V2.md`, removed stale `qlearning` refs (`ARCHITECTURE_v2.md`, `REPLICATIONS.md`), closed stale `jansenrit1995` todo.
   - **Lane 2 (`ce624fd16` — `task-0518-optax`):** Converted all 3 Python-`for` Optax loops (`_tune_source_scale_optax`, `_run_optax_clipped_loop`, `_tune_matrix_agsdr_optax` with `params=w_cur` for `optax.adamw`) to `jax.jit(jax.lax.scan)`, preserved pinned `"optax_guarded_path_no_loop_v0.0.8"` exits, and split `jaxfne/optim/core.py` (`2348 -> 1006` lines) into `transforms.py` (`524`) and `optax_loops.py` (`972`) with full re-exports.

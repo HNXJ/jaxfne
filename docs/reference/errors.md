@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-3126 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+3128 raise sites in 141 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1301,6 +1301,8 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `event_plan was built for {...} neurons; this run has {...}` |
 | `ValueError` | `event_plan was built for dtype {...}; this run has {...}` |
 | `ValueError` | `event_plan was built for dt_ms={...}; this run has dt_ms={...}` |
+| `ValueError` | `event_plan does not match the supplied edges (weights, delays, time constants or topology differ); r` |
+| `ValueError` | `event_plan does not match the supplied edges and presynaptic signs; rebuild it with _izhikevich_even` |
 | `ValueError` | `noise_schedule must have shape ({...}, {...}), got {...}` |
 | `ValueError` | `edge_delivery must be 'all_edges' or 'event', got {...}` |
 | `ValueError` | `event_plan is read only with edge_delivery='event'` |

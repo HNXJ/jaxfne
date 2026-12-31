@@ -3,7 +3,7 @@
   "harness_version": "2.1.0",
   "task_schema_version": 1,
   "scope": "project",
-  "generated_at": "2026-12-29T15:58:03",
+  "generated_at": "2026-12-31T00:14:28",
   "components": {
     "project_agents": {
       "file": "artifacts/AGENTS.md",
@@ -15,17 +15,17 @@
       "jaxfne-dashboard": "b1b2e72352e4fe156979bc2bd6626f6c225db70630129d682285d2fbad5dd839",
       "jaxfne-fields": "9a8fdd2ad1995fe798de6aa4906cc769a3012aa29344305200fedc9136c5b513",
       "jaxfne-inspect": "546e1abd8d01f59ce8c4f221c12a7d86c9efdc92b922bc4e1a7536e5bcfcbfcd",
-      "jaxfne-model": "49de4e6aba4148967248674979e2b76bda9e1031200db7149a238873a3506c88",
+      "jaxfne-model": "d5ad1cda0c02a72578a9a8dcaeb26b642d741a2f6b7d92de7e1f178cd3f01e40",
       "jaxfne-network": "a2b0b911febcb99bd26f7e94e3affd54c9bd07a3535cd644abbdb022da29154b",
       "jaxfne-plasticity": "c887c04a5b3cd9e95fb9e4871af24f86860b666e5c7ab1f7150727fbeb827105",
       "jaxfne-release": "f9871d4692d5e54f2c622ce76bf3e3f8224f3998cf03f253947605b11c09c010",
       "jaxfne-repo": "cf639d409aff145259475250e5e38bfbf0545b2267f4fd8d2c8ff8b2981b46f2",
       "jaxfne-science": "8355dde9c8a72e3b2bd820c036969a9f533f4ecc9a5796b22680728fc5ca97c5",
       "jaxfne-seal": "a02332b042f9588f476a6984a3781ac73090a689436b55ce61ed049e2354ca61",
-      "jaxfne-simulate": "4c3ca2fd8bd260f053ee8abb204f851b86013cc03e83618bde463155017b18d0",
+      "jaxfne-simulate": "1932b88f6edf6e23d1ba7778c1e4f77af983b7621dfd1314916a6b8e4160ed23",
       "jaxfne-state": "5f74e12e8e31d2af401716b38e3d919f0d6dbbc404aa7d34aa7aac42f4111def",
       "jaxfne-verify": "e2ca03f4bbc9df76ca7e170cc8c6504b67d15ba61fccb72daf7bb7662b3dd8d0",
-      "jaxfne-workflow": "a93b39671f765c06beef0334c190cb9c883262cdbc277354fc09311b9a20e850",
+      "jaxfne-workflow": "f9c23b34ffdff4de9f4dacb92ad0414cf9b0388e3cf17deaba31c1fbcbb7a1ec",
       "vocabulary-audit": "c85336698d1786649660fcac796ece3350b82a45fb32e86958d89e12f1d3bb09"
     },
     "project_config": {
