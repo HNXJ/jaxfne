@@ -362,6 +362,122 @@ def test_private_copy_separates_dicts_lists_and_arrays_and_keeps_the_rest():
     assert out["a"][1] == (1, 2.0) and out["s"] == "x" and out["n"] is None
 
 
+def _batch_v(model, runtime):
+    runtime = dataclasses.replace(runtime, vmap=True)
+    sim = jt.Simulation(duration_ms=40.0, dt_ms=0.5, seed=3, runtime=runtime, record_fields=False)
+    out = np.asarray(model.simulate_batch(sim, n_seeds=2)["V_m"])
+    assert getattr(model, "_compiled_cache", None), "simulate_batch did not populate _compiled_cache"
+    return out
+
+
+def _plain_batch_noise():
+    noise = np.full((N,), 0.2, np.float32)
+    return _rt(hdp_params={"noise_scale": noise}), noise, _fill(0.9)
+
+
+_BATCH_CASES = {
+    "hdp_rule_params": _plain_rule,
+    "hdp_plasticity_mask": _plasticity_mask,
+    "homeostasis_r_star_array": lambda: _homeostasis(key="r_star", value=0.05),
+    "homeostasis_noise_array": lambda: _homeostasis(key="noise_scale", value=0.2),
+    "plain_noise_array": _plain_batch_noise,
+}
+
+
+@pytest.mark.parametrize("case", list(_BATCH_CASES))
+def test_a_retraced_simulate_batch_does_not_read_an_edited_container(case):
+    make = _BATCH_CASES[case]
+    reference = _batch_v(_model(), make()[0])
+    jax.clear_caches()
+    model = _model()
+    runtime, container, edit = make()
+    first = _batch_v(model, runtime)
+    edit(container)
+    assert not np.array_equal(first, _batch_v(model, runtime))  # the edit is a real change
+    jax.clear_caches()
+    np.testing.assert_array_equal(_batch_v(model, make()[0]), reference)
+
+
+def test_a_retraced_lif_seed_batch_does_not_read_an_edited_rule_parameter():
+    from jaxfne._model_simulate import simulate_lif_seed_batch
+    from jaxfne.hdp_rules_pcl import rule_params
+
+    def make():
+        n_edges = int(_lif_model().params["edge_list"].n_edges)
+        params = rule_params(
+            tau=np.full(n_edges, 10.0), w_max=np.full(n_edges, 5.0), eta=np.full(n_edges, 0.5),
+            f=np.full(n_edges, 1.0), lam=np.full(n_edges, 1.0), norm=np.zeros(n_edges),
+            group=np.zeros(n_edges, dtype=np.int32), n_groups=1,
+        )
+        runtime = _rt(enable_hdp=True, hdp_params={"hdp_rule": "pcl_stdp", "hdp_rule_params": params})
+        return runtime, params, lambda p: p.__setitem__("eta", p["eta"] * 0.0 + 2.0)
+
+    def run(model, runtime):
+        sim = jt.Simulation(
+            duration_ms=20.0, dt_ms=0.5, seed=0, poisson_drive={"rate_hz": 50.0, "amplitude": 100.0},
+            runtime=runtime,
+        )
+        return np.asarray(simulate_lif_seed_batch(model, sim, [1, 2])["V_m"])
+
+    reference = run(_lif_model(), make()[0])
+    jax.clear_caches()
+    model = _lif_model()
+    runtime, params, edit = make()
+    first = run(model, runtime)
+    edit(params)
+    assert not np.array_equal(first, run(model, runtime))  # the edit is a real change
+    jax.clear_caches()
+    np.testing.assert_array_equal(run(model, make()[0]), reference)
+
+
+def _outer_jit_cases():
+    return [
+        "homeostasis_disconnected_null",
+        "hdp_disconnected_null",
+        "registered_hdp_disconnected_null",
+        "hdp_with_H0",
+        "registered_hdp_with_H0",
+    ]
+
+
+@pytest.mark.parametrize("case", _outer_jit_cases())
+def test_first_jit_call_does_not_capture_a_tracer_for_later_plain_calls(case):
+    model = _model()
+    ablation = None
+    if case == "homeostasis_disconnected_null":
+        runtime = _rt(enable_homeostasis=True, homeostasis_params={**jt.RuntimeConfig().homeostasis_params, "noise_scale": 0.2})
+        ablation = "disconnected_null"
+    elif case == "hdp_disconnected_null":
+        runtime = _rt(enable_hdp=True, hdp_params=dict(_HDP_BASE))
+        ablation = "disconnected_null"
+    elif case == "registered_hdp_disconnected_null":
+        runtime = _rt(enable_hdp=True, hdp_params=_registered())
+        ablation = "disconnected_null"
+    elif case == "hdp_with_H0":
+        model = model.with_hdp_initial_state(H0=np.full((N,), 1.2, np.float32))
+        runtime = _rt(enable_hdp=True, hdp_params=dict(_HDP_BASE))
+    elif case == "registered_hdp_with_H0":
+        model = model.with_hdp_initial_state(H0=np.full((N,), 1.2, np.float32))
+        runtime = _rt(enable_hdp=True, hdp_params=_registered())
+    else:
+        raise AssertionError(case)
+
+    sim = jt.Simulation(
+        duration_ms=40.0, dt_ms=0.5, seed=3, runtime=runtime, record_fields=False, ablation=ablation
+    )
+    reference = np.asarray(jt.simulate(model, sim).V_m)
+    model = _model()
+    if case in ("hdp_with_H0", "registered_hdp_with_H0"):
+        model = model.with_hdp_initial_state(H0=np.full((N,), 1.2, np.float32))
+    try:
+        jax.jit(lambda s: s * jnp.mean(jt.simulate(model, sim).V_m))(2.0)
+    except jax.errors.ConcretizationTypeError:
+        pass  # homeostasis/HDP metadata reads diagnostics on the host after the run
+    assert getattr(model, "_compiled_cache", None), "the jit run did not populate _compiled_cache"
+    plain = np.asarray(jt.simulate(model, sim).V_m)
+    np.testing.assert_array_equal(plain, reference)
+
+
 # Switching a recording flag off must not change the simulated spikes.
 #
 # Under jit, XLA fuses ``current_native`` into the voltage update differently when the source proxy
