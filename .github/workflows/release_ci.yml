@@ -70,6 +70,24 @@ jobs:
       - name: Docs↔code integrity audit (signatures resolve, examples parse)
         run: PYTHONPATH=. python scripts/audit_doc_code_integrity.py --check
 
+      - name: Record integrity check (fast fail)
+        run: PYTHONPATH=. python scripts/check_record_integrity.py --check
+
+      - name: Dashboard data freshness check (fast fail)
+        run: PYTHONPATH=. python scripts/build_dashboard_data.py --check
+
+      - name: Replications page freshness check (fast fail)
+        run: PYTHONPATH=. python scripts/generate_replications_page.py --check
+
+      - name: Gallery freshness check (fast fail)
+        run: PYTHONPATH=. python scripts/generate_gallery.py --check
+
+      - name: Release metadata consistency check (fast fail)
+        run: PYTHONPATH=. python scripts/sync_release_metadata.py
+
+      - name: Fast static pytest checks (docs, gallery, versions, errors, guards, tree degree)
+        run: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=. python -m pytest -q --tb=short tests/test_public_docs_hygiene.py tests/test_generate_gallery.py tests/test_docs_version_alignment.py tests/test_docs_version_currency.py tests/test_generate_errors_index.py tests/test_script_repo_root_guard.py tests/test_artifacts_tree_degree.py
+
       # F3: each commit with a "Fidelity-fix: <pytest node id>" trailer names a test that
       # fails on its parent commit and passes on the commit itself.
       - name: Fidelity fixes carry a test that fails on the parent (F3)

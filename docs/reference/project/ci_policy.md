@@ -73,7 +73,7 @@ dispatch. `dev` passes `scripts/run_test_gate.py broad` locally.
 
 | Job | Interpreter | Runs |
 |-----|-------------|------|
-| `static-docs` | 3.11 | compileall, ruff, docs-language, atlas, notebook-grammar and tree-size audits, strict docs build, orphan and doc-code checks, F3 fidelity fixes |
+| `static-docs` | 3.11 | compileall, ruff, docs-language, atlas, notebook-grammar and tree-size audits, strict docs build, orphan and doc-code checks, fast-fail repository audits and pytest checks, F3 fidelity fixes |
 | `release-test` | 3.11, 3.15 | the full pytest sweep (`-m "not slow"` on a pull request), per-node JUnit (`-rs --junitxml`); examples on 3.11 |
 | `paper-lanes` | 3.11 | `run_test_gate.py paper-lanes`; push and dispatch only |
 | `release-build` | 3.11 | one build, manifest, twine check, wheel smoke, `release-dist` artifact; needs `static-docs` and `release-test` |
@@ -81,9 +81,50 @@ dispatch. `dev` passes `scripts/run_test_gate.py broad` locally.
 | `release-gate` | none | always runs; fails unless every job above passed (paper lanes and publication may skip on a pull request) |
 
 Test jobs install `.[dev,viz,jaxley,jnwb]` (paper lanes: without `viz`) for parity with the
-RC gate. On dispatch, F3 checks every commit since the last `v*` tag. The repository audit
-families (record integrity, replication, claim ledger, memory and report hygiene, release
-metadata and freeze, vocabulary) run only in the local `dev`, `broad` and `rc` gates.
+RC gate. On dispatch, F3 checks every commit since the last `v*` tag. The remaining repository
+audit families (claim ledger, memory and report hygiene, freeze, vocabulary) run only in the
+local `dev`, `broad` and `rc` gates.
+
+## Fail-fast static checks and qualification reuse
+
+### Fail-fast `static-docs` expansion
+
+The `static-docs` job now runs five repository checks and seven targeted pytest modules that
+finish in under a minute before `release-test` completes its full suite:
+
+- `scripts/check_record_integrity.py --check`
+- `scripts/build_dashboard_data.py --check`
+- `scripts/generate_replications_page.py --check`
+- `scripts/generate_gallery.py --check`
+- `scripts/sync_release_metadata.py`
+- `tests/test_public_docs_hygiene.py`, `tests/test_generate_gallery.py`,
+  `tests/test_docs_version_alignment.py`, `tests/test_docs_version_currency.py`,
+  `tests/test_generate_errors_index.py`, `tests/test_script_repo_root_guard.py`,
+  and `tests/test_artifacts_tree_degree.py`
+
+Errors in those surfaces previously required waiting up to ~90 minutes for `release-test` to
+report them. `release-test`, `release-build`, and `release-gate` remain unchanged and continue
+to execute their full unfiltered checks.
+
+### Proposed `v0.5.21` qualification reuse design
+
+During `v0.5.20` qualification, two pull-request head commits and their corresponding merge
+commits produced identical Git tree SHAs:
+
+- `039b7735` and `5cfde2e0` shared tree `43c209fa6a061bb7efe8dc92ede87c5747feb87b`
+- `22fe69cc` and `e8f28fb5` shared tree `28d72c0b7986762736b80173335a19e9cbab337d`
+
+For `v0.5.21`, a bounded reuse design can avoid redundant full-suite execution when a merge
+commit carries the exact tree already qualified by a green CI run:
+
+1. Compute the merge commit tree SHA and confirm exact equality with the pull-request head tree
+   SHA (or the `git merge-tree` result against the base branch).
+2. Require a prior successful CI run on that exact tree SHA covering every required job result
+   with matching workflow inputs and interpreter matrix.
+3. Fall back to full execution whenever tree SHAs differ, prior evidence is incomplete, or any
+   verification check fails.
+4. Keep `RELEASE_MANIFEST.json` SHA256 verification in `publish.yml` and the required
+   `release-gate` check intact on every release commit.
 
 ## Truth gates on outputs
 
