@@ -13,6 +13,7 @@ import time
 import jax
 import jax.numpy as jnp
 import numpy as np
+import pytest
 
 import jaxfne as jtfne
 from jaxfne.fields.proxy import csd_tensor, project_laminar_sources
@@ -100,33 +101,95 @@ def test_chunked_projection_is_bit_exact():
     assert np.array_equal(np.asarray(whole.kernel), np.asarray(a.kernel))
 
 
+def _project_only_phi_e(
+    sources: jax.Array,
+    positions: jax.Array,
+    *,
+    n_contacts: int = 16,
+    width: float = 0.10,
+    mode: str = "density_preserving",
+) -> jax.Array:
+    """Match project_laminar_sources kernel + matmul logic without calling csd_tensor."""
+    if bool(jax.config.read("jax_enable_x64")) and (
+        jnp.asarray(sources).dtype == jnp.float64 or jnp.asarray(positions).dtype == jnp.float64
+    ):
+        jdtype = jnp.float64
+    else:
+        jdtype = jnp.float32
+    sources = jnp.asarray(sources, dtype=jdtype)
+    positions = jnp.asarray(positions, dtype=jdtype)
+    depth = positions[:, 2]
+    contacts = jnp.linspace(0.0, 1.0, int(n_contacts), dtype=jdtype)
+    width_value = jnp.asarray(width, dtype=jdtype)
+    raw_kernel = jnp.exp(-0.5 * ((contacts[:, None] - depth[None, :]) / width_value) ** 2)
+    if mode == "row_normalize":
+        kernel = raw_kernel / (jnp.sum(raw_kernel, axis=1, keepdims=True) + 1e-8)
+    elif mode == "density_preserving":
+        kernel = raw_kernel
+    else:
+        raise ValueError(
+            f"Invalid projection mode: {mode!r}. Must be 'row_normalize' or 'density_preserving'."
+        )
+    return jnp.matmul(sources, kernel.T, precision=jax.lax.Precision.HIGHEST)
+
+
+def _bench_csd_vs_projection(src, pos, n_contacts, csd_fn, *, repeats=7):
+    """Time CSD-free projection reference against csd_fn (warmed, interleaved min)."""
+    phi_ref = _project_only_phi_e(src, pos, n_contacts=n_contacts)
+    phi = np.asarray(phi_ref)
+    dz = jnp.asarray(1.0 / (n_contacts - 1) if n_contacts > 1 else 1.0, dtype=phi_ref.dtype)
+    paths = {
+        "projection_only": lambda: _project_only_phi_e(src, pos, n_contacts=n_contacts),
+        "csd": lambda: csd_fn(jnp.asarray(phi), dz),
+    }
+    runs = {name: [] for name in paths}
+    for fn in paths.values():
+        jax.block_until_ready(fn())
+    for _ in range(repeats):
+        for name, fn in paths.items():
+            t0 = time.perf_counter()
+            jax.block_until_ready(fn())
+            runs[name].append(time.perf_counter() - t0)
+    return min(runs["projection_only"]), min(runs["csd"])
+
+
 def test_csd_is_negligible_next_to_projection():
     # Both dispatch-bound at canonical scale; CSD (O(T*C) stencil) must never
-    # dominate the O(T*N*C) projection path. Reports the split.
+    # dominate the CSD-free O(T*N*C) projection reference. Reports the split.
     T, N, C = 2000, 800, 16
     src, _ = _synthetic_sources(T, N)
     pos = _positions(N)
     # Interleaved, fastest run of each after one warm call, as in the contact test above
     # (a mean that included the first call failed under load: 17.7 ms against 4.1 ms).
     out = project_laminar_sources(src, pos, n_contacts=C)
-    phi = np.asarray(out.phi_e_proxy)
-    dz = 1.0 / (C - 1)
-    paths = {
-        "projection": lambda: project_laminar_sources(src, pos, n_contacts=C).lfp_proxy,
-        "csd": lambda: csd_tensor(jnp.asarray(phi), dz),
-    }
-    runs = {name: [] for name in paths}
-    for fn in paths.values():
-        jax.block_until_ready(fn())
-    for _ in range(7):
-        for name, fn in paths.items():
-            t0 = time.perf_counter()
-            jax.block_until_ready(fn())
-            runs[name].append(time.perf_counter() - t0)
-    t_full, t_csd = min(runs["projection"]), min(runs["csd"])
-    print(f"\nprojection {t_full * 1e3:.2f}ms vs CSD {t_csd * 1e3:.2f}ms")
-    assert t_csd < t_full  # about 0.25 when run alone
+    phi_ref = _project_only_phi_e(src, pos, n_contacts=C)
+    assert np.array_equal(np.asarray(phi_ref), np.asarray(out.phi_e_proxy))
+    t_proj_only, t_csd = _bench_csd_vs_projection(src, pos, C, csd_tensor)
+    print(f"\nprojection_only {t_proj_only * 1e3:.2f}ms vs CSD {t_csd * 1e3:.2f}ms")
+    assert t_csd < t_proj_only
     assert np.isfinite(np.asarray(out.csd_proxy)).all()
+
+
+def test_csd_speed_guard_catches_planted_slowdown():
+    # Deterministic compute slowdown (no sleep): the CSD-free reference must catch
+    # a slowed csd_tensor instead of inflating along with it.
+    T, N, C = 2000, 800, 16
+    src, _ = _synthetic_sources(T, N)
+    pos = _positions(N)
+
+    def _slow_csd(phi_arr, dz):
+        acc = csd_tensor(phi_arr, dz)
+        for _ in range(120):
+            acc = acc + csd_tensor(phi_arr, dz)
+        return acc
+
+    t_proj_only, t_csd = _bench_csd_vs_projection(src, pos, C, _slow_csd)
+    print(
+        f"\nplanted slowdown: projection_only {t_proj_only * 1e3:.2f}ms "
+        f"vs slow CSD {t_csd * 1e3:.2f}ms"
+    )
+    with pytest.raises(AssertionError):
+        assert t_csd < t_proj_only
 
 
 def test_source_generation_vs_projection_split():
