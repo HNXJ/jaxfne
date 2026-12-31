@@ -899,10 +899,6 @@ def _simulate_arrays(
         _refuse_homeostasis_delays(self)
         # Homeostasis is sparse-edge based; edge_list always exists from construct().
         edges: EdgeList = self.params["edge_list"]
-        if ablation_mode == "disconnected_null":
-            from .emitters import edge_list_per_edge_zeros
-
-            edges = edge_list_per_edge_zeros(edges, jdtype)
         # The compiled function below reads ``hp`` each time it is traced: a private copy, since the
         # caller may edit its own arrays and dicts in place.
         hp = _private_copy(dict(runtime_cfg.homeostasis_params or {}))
@@ -918,9 +914,14 @@ def _simulate_arrays(
 
         def _homeo_packed(k, s):
             """Return (V, spikes, sources, g_bias, r_trace[, w_final, w_trace])."""
+            local_edges = edges
+            if ablation_mode == "disconnected_null":
+                from .emitters import edge_list_per_edge_zeros
+
+                local_edges = edge_list_per_edge_zeros(edges, jdtype)
             V, S, src, diag = simulate_edge_recurrent_izhikevich_homeostatic(
                 emitter,
-                edges,
+                local_edges,
                 sim.n_steps,
                 sim.dt_ms,
                 k,
@@ -1052,10 +1053,6 @@ def _simulate_arrays(
         _refuse_event_delivery(runtime_cfg, "the HDP kernel")
         # HDP is sparse-edge based; edge_list always exists from construct().
         edges: EdgeList = self.params["edge_list"]
-        if ablation_mode == "disconnected_null":
-            from .emitters import edge_list_per_edge_zeros
-
-            edges = edge_list_per_edge_zeros(edges, jdtype)
         # The compiled function below reads ``hp`` each time it is traced: a private copy, since the
         # caller may edit its own nested dicts and arrays in place.
         hp = _private_copy(hp_for_gate)
@@ -1070,19 +1067,6 @@ def _simulate_arrays(
         # (kernel's own equilibrium H=1.0, native edge weight).
         _hdp_H0 = self.params.get("hdp_initial_H")
         _hdp_w0 = self.params.get("hdp_initial_w")
-        init_state = None
-        if _hdp_H0 is not None or _hdp_w0 is not None:
-            _idt = runtime_cfg.compute_dtype
-            init_state = {
-                "v": emitter.v0.astype(_idt),
-                "u": emitter.u0.astype(_idt),
-                "prev_spikes": jnp.zeros_like(emitter.v0, dtype=_idt),
-                "syn_state": jnp.zeros((edges.n_edges,), dtype=_idt),
-            }
-            if _hdp_H0 is not None:
-                init_state["H_final"] = jnp.asarray(_hdp_H0, dtype=_idt)
-            if _hdp_w0 is not None:
-                init_state["w_final"] = jnp.asarray(_hdp_w0, dtype=_idt)
 
         def _hdp_packed(k, s, f):
             """Return (V, spikes, sources, H_final, H_trace, w_final, w_trace).
@@ -1091,6 +1075,24 @@ def _simulate_arrays(
             argument so repeated trials share one compilation; only its
             shape and presence sit in the static cache key.
             """
+            local_edges = edges
+            if ablation_mode == "disconnected_null":
+                from .emitters import edge_list_per_edge_zeros
+
+                local_edges = edge_list_per_edge_zeros(edges, jdtype)
+            init_state = None
+            if _hdp_H0 is not None or _hdp_w0 is not None:
+                _idt = runtime_cfg.compute_dtype
+                init_state = {
+                    "v": emitter.v0.astype(_idt),
+                    "u": emitter.u0.astype(_idt),
+                    "prev_spikes": jnp.zeros_like(emitter.v0, dtype=_idt),
+                    "syn_state": jnp.zeros((local_edges.n_edges,), dtype=_idt),
+                }
+                if _hdp_H0 is not None:
+                    init_state["H_final"] = jnp.asarray(_hdp_H0, dtype=_idt)
+                if _hdp_w0 is not None:
+                    init_state["w_final"] = jnp.asarray(_hdp_w0, dtype=_idt)
             if is_registered_hdp_rule(hp.get("hdp_rule")):
                 from ._hdp_registrable_kernel import (
                     simulate_edge_recurrent_izhikevich_hdp_registered,
@@ -1098,7 +1100,7 @@ def _simulate_arrays(
 
                 V, S, src, diag = simulate_edge_recurrent_izhikevich_hdp_registered(
                     emitter,
-                    edges,
+                    local_edges,
                     sim.n_steps,
                     sim.dt_ms,
                     k,
@@ -1130,7 +1132,7 @@ def _simulate_arrays(
                     kernel_kwargs["noise_scale"] = gauss
                 V, S, src, diag = simulate_edge_recurrent_izhikevich_hdp(
                     emitter,
-                    edges,
+                    local_edges,
                     sim.n_steps,
                     sim.dt_ms,
                     k,
@@ -4226,7 +4228,7 @@ def _simulate_lif(
             "hdp_rule": str(hdp_rule_name),
             "hdp_rule_params": hp.get("hdp_rule_params"),
             "plasticity_mask": hp.get("plasticity_mask"),
-            "H0": self.params.get("hdp_initial_H"),
+            "H0": _private_copy(self.params.get("hdp_initial_H")),
             "key": jax.random.PRNGKey(sim.seed),
         }
 
@@ -4777,8 +4779,8 @@ def simulate_batch(
         if runtime_cfg.synaptic_kernel == "receptor_exponential"
         else simulate_edge_recurrent_izhikevich
     )
-    _hp = dict(runtime_cfg.homeostasis_params or {})
-    _hdp = dict(runtime_cfg.hdp_params or {})
+    _hp = _private_copy(dict(runtime_cfg.homeostasis_params or {}))
+    _hdp = _private_copy(dict(runtime_cfg.hdp_params or {}))
     if _hdp.get("enable_boundary_stabilization", False):
         _hdp.setdefault("K_HDP", 0.0)
         _hdp.setdefault("K_w_ctrl", 0.0)
@@ -5254,7 +5256,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         from ._hdp_family_kernel import check_rule_family_support
         from .hdp_rules_pcl import register as _ensure_pcl_stdp_registered
 
-        hp = dict(runtime_cfg.hdp_params or {})
+        hp = _private_copy(dict(runtime_cfg.hdp_params or {}))
         hdp_rule_name = hp.get("hdp_rule")
         if not is_registered_hdp_rule(hdp_rule_name):
             raise ValueError(
@@ -5279,7 +5281,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
             "hdp_rule": str(hdp_rule_name),
             "hdp_rule_params": hp.get("hdp_rule_params"),
             "plasticity_mask": hp.get("plasticity_mask"),
-            "H0": self.params.get("hdp_initial_H"),
+            "H0": _private_copy(self.params.get("hdp_initial_H")),
             "key": None,
         }
     edge_pre, edge_post = edges["pre"], edges["post"]

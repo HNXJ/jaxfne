@@ -1683,9 +1683,76 @@ class _IzhikevichEventPlan:
     n_tau: int
     bufsize: int
     fingerprint: str
+    edges_fingerprint: str
     dt_ms: float
     dtype: str
     info: dict
+
+
+def _izhikevich_event_edges_fingerprint(
+    edges: EdgeList, n_neurons: int, jdtype: Any, dt_ms: float
+) -> str:
+    """Hash of concrete edge topology, delays, time constants and raw weight fields.
+
+    Independent of ``params.sign`` so a jitted caller that traces ``params`` can
+    still reject an ``event_plan`` built for other edges.
+    """
+    import hashlib
+
+    pre = np.asarray(edges.pre, dtype=np.int64)
+    post = np.asarray(edges.post, dtype=np.int64)
+    tau = np.asarray(
+        jnp.maximum(resolve_edge_tau_ms(edges, jdtype), jnp.asarray(1e-6, dtype=jdtype))
+    )
+    delay = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
+    ws = str(edges.weight_storage)
+    digest = hashlib.sha256(
+        repr((int(n_neurons), jnp.dtype(jdtype).name, float(dt_ms), ws)).encode()
+    )
+    for arr in (pre, post, tau, delay):
+        c = np.ascontiguousarray(arr)
+        digest.update(repr((c.shape, c.dtype.str)).encode())
+        digest.update(c.tobytes())
+    raw_fields: list[Any] = []
+    if ws == "sign_from_receptor":
+        if edges.weight_magnitude is not None:
+            raw_fields.append(jnp.asarray(edges.weight_magnitude, dtype=jdtype).reshape(()))
+        raw_fields.append(resolve_receptor_index(edges))
+    elif ws == "magnitude_times_presynaptic_sign":
+        raw_fields.append(resolve_receptor_index(edges))
+        if edges.mechanism_weight_magnitude_table is not None:
+            raw_fields.append(jnp.asarray(edges.mechanism_weight_magnitude_table, dtype=jdtype))
+        elif edges.weight_magnitude is not None:
+            raw_fields.append(jnp.asarray(edges.weight_magnitude, dtype=jdtype).reshape(()))
+    else:
+        raw_fields.append(edges.weight.astype(jdtype))
+    for field in raw_fields:
+        c = np.ascontiguousarray(np.asarray(field))
+        digest.update(repr((c.shape, c.dtype.str)).encode())
+        digest.update(c.tobytes())
+    return digest.hexdigest()
+
+
+def _izhikevich_event_fingerprint(
+    params: IzhikevichParams, edges: EdgeList, jdtype: Any, dt_ms: float
+) -> str:
+    """Hash of resolved signed weights, topology, delays and time constants."""
+    import hashlib
+
+    n_neurons = int(params.v0.shape[0])
+    pre = np.asarray(edges.pre, dtype=np.int64)
+    post = np.asarray(edges.post, dtype=np.int64)
+    weight = np.asarray(_resolved_edge_weight(edges, jdtype, params))
+    tau = np.asarray(
+        jnp.maximum(resolve_edge_tau_ms(edges, jdtype), jnp.asarray(1e-6, dtype=jdtype))
+    )
+    delay = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
+    digest = hashlib.sha256(
+        repr((n_neurons, jnp.dtype(jdtype).name, float(dt_ms))).encode()
+    )
+    for arr in (pre, post, weight, tau, delay):
+        digest.update(np.ascontiguousarray(arr).tobytes())
+    return digest.hexdigest()
 
 
 def _izhikevich_event_plan(
@@ -1724,8 +1791,6 @@ def _build_izhikevich_event_plan(
     params: IzhikevichParams, edges: EdgeList, dtype: str, dt_ms: float, cache: "dict | None"
 ) -> _IzhikevichEventPlan:
     """The host build of :func:`_izhikevich_event_plan`, for concrete inputs."""
-    import hashlib
-
     from .emitters_adex import _event_delivery
 
     jdtype = _dtype_from_policy(dtype)
@@ -1739,12 +1804,10 @@ def _build_izhikevich_event_plan(
     )
     delay = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int64)
     n_edges = int(pre.size)
-    digest = hashlib.sha256(repr((n_neurons, str(dtype), float(dt_ms))).encode())
-    for arr in (pre, post, weight, tau, delay):
-        digest.update(np.ascontiguousarray(arr).tobytes())
-    fingerprint = digest.hexdigest()
+    fingerprint = _izhikevich_event_fingerprint(params, edges, jdtype, dt_ms)
     if cache is not None and fingerprint in cache:
         return cache[fingerprint]
+    edges_fingerprint = _izhikevich_event_edges_fingerprint(edges, n_neurons, jdtype, dt_ms)
 
     bufsize = int(delay.max()) + 1 if n_edges else 1
     taus, tau_of_edge = np.unique(tau, return_inverse=True)
@@ -1782,6 +1845,7 @@ def _build_izhikevich_event_plan(
         n_tau=n_tau,
         bufsize=bufsize,
         fingerprint=fingerprint,
+        edges_fingerprint=edges_fingerprint,
         dt_ms=float(dt_ms),
         dtype=jnp.dtype(jdtype).name,
         info={
@@ -1860,6 +1924,21 @@ def _simulate_edge_recurrent_izhikevich_event(
             raise ValueError(
                 f"event_plan was built for dt_ms={plan.dt_ms}; this run has dt_ms={float(dt_ms)}"
             )
+        with jax.ensure_compile_time_eval():
+            got_edges_fp = _izhikevich_event_edges_fingerprint(edges, n_neurons, jdtype, dt_ms)
+            if plan.edges_fingerprint != got_edges_fp:
+                raise ValueError(
+                    "event_plan does not match the supplied edges (weights, delays, time "
+                    "constants or topology differ); rebuild it with _izhikevich_event_plan "
+                    "or pass event_plan=None"
+                )
+            if not _holds_tracer(params.sign):
+                got_fp = _izhikevich_event_fingerprint(params, edges, jdtype, dt_ms)
+                if plan.fingerprint != got_fp:
+                    raise ValueError(
+                        "event_plan does not match the supplied edges and presynaptic signs; "
+                        "rebuild it with _izhikevich_event_plan or pass event_plan=None"
+                    )
     a = params.a.astype(jdtype)
     b = params.b.astype(jdtype)
     vq = _v_coefs(params, jdtype)

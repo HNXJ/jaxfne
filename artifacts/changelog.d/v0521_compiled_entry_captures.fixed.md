@@ -1,0 +1,3 @@
+- `simulate_batch` and `simulate_lif_seed_batch` now snapshot nested `homeostasis_params`, `hdp_params`, and `hdp_initial_H` containers with `_private_copy` before compiling so in-place edits by the caller cannot leak into a retraced cached entry.
+- Homeostasis, HDP, and registered-rule routes now construct `disconnected_null` zero-weight edges and initial `H0`/`w0` state inside the compiled closure instead of outside it, so a first call under `jax.jit` no longer caches a tracer that breaks subsequent plain calls.
+- `simulate_edge_recurrent_izhikevich` with `edge_delivery="event"` now verifies a supplied `event_plan` against concrete edge fields (and presynaptic `params.sign` when concrete) and raises `ValueError` on mismatch.

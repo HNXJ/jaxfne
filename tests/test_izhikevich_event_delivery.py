@@ -241,6 +241,36 @@ def test_a_plan_is_not_used_at_another_dtype():
         _run(params, edges, 5, "event", dtype="float32", event_plan=plan)
 
 
+def test_a_plan_is_refused_for_different_edges():
+    params, edges = _net(n=30, dtype=jnp.float32, n_delay=3)
+    plan = _izhikevich_event_plan(params, edges, "float32", DT_MS)
+    other_weight = replace(edges, weight=edges.weight * 1.5)
+    other_delay = replace(edges, delay_steps=(edges.delay_steps + 1) % 3)
+    other_tau = replace(edges, tau_ms=edges.tau_ms * 2.0)
+    other_post = replace(edges, post=(edges.post + 1) % 30)
+    for bad in (other_weight, other_delay, other_tau, other_post):
+        with pytest.raises(ValueError, match="event_plan"):
+            _run(params, bad, 5, "event", dtype="float32", event_plan=plan)
+    ok = _run(params, edges, 5, "event", dtype="float32", event_plan=plan)
+    assert np.array_equal(np.asarray(ok[1]), np.asarray(_run(params, edges, 5, "event", dtype="float32")[1]))
+
+
+def test_a_plan_is_refused_for_different_presynaptic_sign():
+    params, edges = _net(n=30, dtype=jnp.float32)
+    mag_edges = replace(
+        edges,
+        weight=jnp.zeros((0,), jnp.float32),
+        weight_storage="magnitude_times_presynaptic_sign",
+        weight_magnitude=jnp.asarray(1.5, jnp.float32),
+    )
+    plan = _izhikevich_event_plan(params, mag_edges, "float32", DT_MS)
+    flipped = replace(params, sign=-params.sign)
+    with pytest.raises(ValueError, match="event_plan"):
+        _run(flipped, mag_edges, 5, "event", dtype="float32", event_plan=plan)
+    ok = _run(params, mag_edges, 5, "event", dtype="float32", event_plan=plan)
+    assert np.array_equal(np.asarray(ok[1]), np.asarray(_run(params, mag_edges, 5, "event", dtype="float32")[1]))
+
+
 def test_the_plan_builds_under_an_outer_jit_with_concrete_edges():
     """Edges and parameters closed over by a jit are concrete: the tables are built, none a tracer."""
     params, edges = _net(n=40, dtype=jnp.float32, n_delay=3)
