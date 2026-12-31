@@ -346,6 +346,62 @@ def test_run_stdp_stream_std_validation_guards():
             std_u_dep=0.2, std_tau_rec_ms=200.0,
         )
 
+    # Direct simulate_stdp_euler_step with invalid state tuple length must fail closed.
+    for bad_state in (state6[:-1], (*state6, jnp.ones(6, dtype=jnp.float32), jnp.ones(6, dtype=jnp.float32))):
+        with pytest.raises(ValueError, match="Expected 6- or 7-tuple state"):
+            simulate_stdp_euler_step(
+                bad_state, (0.0, 0.0, 0.01, 0.012),
+                inp["a"], inp["b"], inp["c"], inp["d"],
+                inp["exc_mask"], inp["inh_mask"],
+                1.0, 0.1, 0.0, 1.5, 20.0, 20.0,
+            )
+
+
+def test_run_stdp_stream_std_recovery_only():
+    """With std_u_dep=0.0 and std_x_init=0.5, resource recovers exponentially toward 1.0 despite spikes."""
+    n_neurons = 2
+    dt_ms = 1.0
+    n_steps = 100
+    tau_rec = 200.0
+    x_init = 0.5
+    x_expected = 1.0 - (1.0 - x_init) * np.exp(-n_steps * dt_ms / tau_rec)
+
+    with jax.enable_x64():
+        stim_np = np.full((n_steps, n_neurons), 16.0, dtype=np.float64)
+        stim_np[np.arange(0, n_steps, 20), 1] = 115.0  # force neuron 1 to spike 5 times
+        (_, _, _, _), tr = jtfne.run_stdp_stream(
+            v_init=jnp.full(n_neurons, -65.0, dtype=jnp.float64),
+            u_init=jnp.zeros(n_neurons, dtype=jnp.float64),
+            s_init=jnp.zeros(n_neurons, dtype=jnp.float64),
+            stdp_state=jtfne.STDPState(
+                W=jnp.zeros((n_neurons, n_neurons), dtype=jnp.float64),
+                trace_pre=jnp.zeros(n_neurons, dtype=jnp.float64),
+                trace_post=jnp.zeros(n_neurons, dtype=jnp.float64),
+            ),
+            stim_drive=jnp.asarray(stim_np),
+            noise=jnp.zeros((n_steps, n_neurons), dtype=jnp.float64),
+            solver_config=jtfne.SolverConfig(method="euler", dt=dt_ms),
+            plasticity_config=jtfne.STDPPlasticityConfig(A_plus=0.0, A_minus=0.0),
+            plasticity_scale=0.0,
+            exc_mask=jnp.array([True, True]),
+            inh_mask=jnp.array([False, False]),
+            a=jnp.zeros(n_neurons, dtype=jnp.float64),
+            b=jnp.zeros(n_neurons, dtype=jnp.float64),
+            c=jnp.full(n_neurons, -65.0, dtype=jnp.float64),
+            d=jnp.zeros(n_neurons, dtype=jnp.float64),
+            chunk_size_ms=50.0,
+            downsample_factor=1,
+            std_u_dep=0.0,
+            std_tau_rec_ms=tau_rec,
+            std_x_init=jnp.full(n_neurons, x_init, dtype=jnp.float64),
+        )
+        assert tr["spk"][:, 1].sum() == 5
+        assert tr["spk"][:, 0].sum() == 0
+        assert "std_x_final" in tr
+        x_final = np.asarray(tr["std_x_final"], dtype=np.float64)
+        np.testing.assert_allclose(x_final, np.full(n_neurons, x_expected), atol=1e-12, rtol=1e-12)
+        assert np.all(x_final > x_init) and np.all(x_final < 1.0)
+
 
 def test_run_stdp_stream_std_analytical_periodic_oracle_and_parity():
     """Analytical Tsodyks-Markram periodic steady state, legacy bitwise parity, and chunk parity."""

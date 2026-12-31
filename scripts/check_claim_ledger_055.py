@@ -116,16 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Check claim_ledger_055.md against atlas_coverage.json"
     )
-    parser.add_argument("--ledger", default=DEFAULT_LEDGER, help="path to the ledger markdown")
-    parser.add_argument("--coverage", default=DEFAULT_COVERAGE, help="path to atlas_coverage.json")
+    parser.add_argument(
+        "--ledger", default=REPO_ROOT / DEFAULT_LEDGER, help="path to the ledger markdown"
+    )
+    parser.add_argument(
+        "--coverage", default=REPO_ROOT / DEFAULT_COVERAGE, help="path to atlas_coverage.json"
+    )
     args = parser.parse_args(argv)
-    root = REPO_ROOT
     ledger = pathlib.Path(args.ledger)
     coverage = pathlib.Path(args.coverage)
-    if not ledger.is_absolute():
-        ledger = root / ledger
-    if not coverage.is_absolute():
-        coverage = root / coverage
 
     errors = check(ledger, coverage)
     if errors:

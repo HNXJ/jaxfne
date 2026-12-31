@@ -208,6 +208,27 @@ def test_checker_runs_from_outside_repo_root(tmp_path):
     assert "claim_ledger_055 VALID" in res.stdout
 
 
+def test_checker_resolves_relative_cli_overrides_against_cwd():
+    script = _CLAIM_LEDGER_055__REPO_ROOT / "scripts" / "check_claim_ledger_055.py"
+    cov_dir = _CLAIM_LEDGER_055__REPO_ROOT / "artifacts" / "programme" / "coverage"
+    res = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "--ledger",
+            "claim_ledger_055.md",
+            "--coverage",
+            "atlas_coverage.json",
+        ],
+        cwd=cov_dir,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "claim_ledger_055 VALID" in res.stdout
+
+
 # --- Consolidated from tests/test_atlas_g20_055.py ---
 
 
