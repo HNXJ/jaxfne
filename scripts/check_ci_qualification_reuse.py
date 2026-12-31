@@ -72,6 +72,10 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def _load_strict_json_object(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     try:
+        if path.is_symlink():
+            return None, f"{path}: unreadable file: symlink rejected"
+        if not path.is_file():
+            return None, f"{path}: unreadable file: missing or non-regular file"
         raw = path.read_bytes()
     except OSError as exc:
         return None, f"{path}: unreadable file: {exc}"
@@ -214,6 +218,19 @@ def _validate_jobs(obj: dict[str, Any], label: str, reasons: list[str]) -> None:
         reasons.append(f"{label}.jobs: missing required job(s): {', '.join(missing_jobs)}")
 
 
+def _error_result(expected_repo: str, reasons: list[str]) -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "eligible": False,
+        "repository": expected_repo,
+        "pr_commit_sha": None,
+        "candidate_commit_sha": None,
+        "tree_sha": None,
+        "required_jobs": list(REQUIRED_RELEASE_CI_JOBS),
+        "reasons": reasons,
+    }
+
+
 def evaluate_reuse(
     pr_run: dict[str, Any],
     candidate: dict[str, Any],
@@ -228,6 +245,13 @@ def evaluate_reuse(
 
     if type(expected_repo) is not str or not expected_repo or expected_repo != expected_repo.strip():
         reasons.append(f"expected_repo: invalid repository identifier {expected_repo!r}")
+
+    if type(pr_run) is not dict:
+        reasons.append(f"{pr_label}: expected object, got {type(pr_run).__name__}")
+    if type(candidate) is not dict:
+        reasons.append(f"{candidate_label}: expected object, got {type(candidate).__name__}")
+    if type(pr_run) is not dict or type(candidate) is not dict:
+        return _error_result(expected_repo, reasons)
 
     if check_section_keys:
         _check_keys(pr_run, _PR_RUN_KEYS, pr_label, reasons)
@@ -260,13 +284,7 @@ def _evaluate_paths(paths: list[Path], expected_repo: str) -> dict[str, Any]:
     if len(paths) == 1:
         doc, err = _load_strict_json_object(paths[0])
         if err is not None or doc is None:
-            return {
-                "schema_version": SCHEMA_VERSION,
-                "eligible": False,
-                "repository": expected_repo,
-                "required_jobs": list(REQUIRED_RELEASE_CI_JOBS),
-                "reasons": [err or "failed to load evidence file"],
-            }
+            return _error_result(expected_repo, [err or "failed to load evidence file"])
         reasons: list[str] = []
         _check_keys(doc, _COMBINED_KEYS, "evidence", reasons)
         _validate_schema_version(doc, "evidence", reasons)
@@ -277,13 +295,7 @@ def _evaluate_paths(paths: list[Path], expected_repo: str) -> dict[str, Any]:
         if "candidate" in doc and type(candidate) is not dict:
             reasons.append(f"evidence.candidate: expected object, got {type(candidate).__name__}")
         if reasons and (type(pr_run) is not dict or type(candidate) is not dict):
-            return {
-                "schema_version": SCHEMA_VERSION,
-                "eligible": False,
-                "repository": expected_repo,
-                "required_jobs": list(REQUIRED_RELEASE_CI_JOBS),
-                "reasons": reasons,
-            }
+            return _error_result(expected_repo, reasons)
         assert isinstance(pr_run, dict) and isinstance(candidate, dict)
         result = evaluate_reuse(pr_run, candidate, expected_repo=expected_repo)
         if reasons:
@@ -296,13 +308,7 @@ def _evaluate_paths(paths: list[Path], expected_repo: str) -> dict[str, Any]:
     cand_doc, cand_err = _load_strict_json_object(paths[1])
     load_errors = [err for err in (pr_err, cand_err) if err is not None]
     if load_errors or pr_doc is None or cand_doc is None:
-        return {
-            "schema_version": SCHEMA_VERSION,
-            "eligible": False,
-            "repository": expected_repo,
-            "required_jobs": list(REQUIRED_RELEASE_CI_JOBS),
-            "reasons": load_errors or ["failed to load evidence files"],
-        }
+        return _error_result(expected_repo, load_errors or ["failed to load evidence files"])
 
     header_reasons: list[str] = []
     _check_keys(pr_doc, _PR_FILE_KEYS, "pr_run", header_reasons)

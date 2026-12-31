@@ -259,6 +259,8 @@ def test_negative_expected_repo_flag_mismatch(tmp_path: Path) -> None:
         ("pr_run", "tree_sha", TREE_SHA.upper()),
         ("pr_run", "tree_sha", "z" * 40),
         ("pr_run", "tree_sha", f" {TREE_SHA}"),
+        ("pr_run", "tree_sha", f"{TREE_SHA}\n"),
+        ("candidate", "tree_sha", f"{TREE_SHA}\n"),
         ("pr_run", "workflow_sha256", "a" * 63),
         ("candidate", "workflow_sha256", "a" * 65),
         ("pr_run", "workflow_sha256", "A" * 64),
@@ -397,3 +399,157 @@ def test_negative_missing_file_and_bad_cli_arity(tmp_path: Path) -> None:
         str(tmp_path / "c.json"),
     )
     assert res_three.returncode == 2
+
+
+def test_negative_empty_jobs_list(tmp_path: Path) -> None:
+    payload = _valid_payload()
+    payload["pr_run"]["jobs"] = []
+    res = _run_cli("--json", str(_write_json(tmp_path / "empty_jobs.json", payload)))
+    assert res.returncode == 1
+    body = json.loads(res.stdout)
+    assert body["eligible"] is False
+    assert any("must not be empty" in reason for reason in body["reasons"])
+
+
+def test_negative_symlink_and_non_regular_file_rejected(tmp_path: Path) -> None:
+    target = _write_json(tmp_path / "target.json", _valid_payload())
+    link = tmp_path / "link.json"
+    link.symlink_to(target)
+    res_link = _run_cli(str(link))
+    assert res_link.returncode == 1
+    assert "symlink" in res_link.stderr.lower()
+
+    pr_target = _write_json(
+        tmp_path / "pr_run.json",
+        {"schema_version": SCHEMA_VERSION, **_valid_payload()["pr_run"]},
+    )
+    cand_link = tmp_path / "cand_link.json"
+    cand_link.symlink_to(
+        _write_json(
+            tmp_path / "cand_target.json",
+            {"schema_version": SCHEMA_VERSION, **_valid_payload()["candidate"]},
+        )
+    )
+    res_two_link = _run_cli(str(pr_target), str(cand_link))
+    assert res_two_link.returncode == 1
+    assert "symlink" in res_two_link.stderr.lower()
+
+    subdir = tmp_path / "subdir.json"
+    subdir.mkdir()
+    res_dir = _run_cli(str(subdir))
+    assert res_dir.returncode == 1
+    assert "non-regular" in res_dir.stderr.lower()
+
+
+def test_negative_two_file_bad_schema_extra_key_and_missing_second(tmp_path: Path) -> None:
+    payload = _valid_payload()
+    pr_valid = _write_json(
+        tmp_path / "pr_valid.json",
+        {"schema_version": SCHEMA_VERSION, **payload["pr_run"]},
+    )
+    cand_bad_schema = _write_json(
+        tmp_path / "cand_bad_schema.json",
+        {"schema_version": "jaxfne.ci_qualification_reuse.v0", **payload["candidate"]},
+    )
+    res_schema = _run_cli("--json", str(pr_valid), str(cand_bad_schema))
+    assert res_schema.returncode == 1
+    body_schema = json.loads(res_schema.stdout)
+    assert body_schema["eligible"] is False
+    assert any("schema_version" in reason for reason in body_schema["reasons"])
+
+    pr_extra_key = _write_json(
+        tmp_path / "pr_extra.json",
+        {"schema_version": SCHEMA_VERSION, "override": True, **payload["pr_run"]},
+    )
+    cand_valid = _write_json(
+        tmp_path / "cand_valid.json",
+        {"schema_version": SCHEMA_VERSION, **payload["candidate"]},
+    )
+    res_extra = _run_cli("--json", str(pr_extra_key), str(cand_valid))
+    assert res_extra.returncode == 1
+    body_extra = json.loads(res_extra.stdout)
+    assert body_extra["eligible"] is False
+    assert any("override" in reason for reason in body_extra["reasons"])
+
+    res_missing_second = _run_cli("--json", str(pr_valid), str(tmp_path / "missing_cand.json"))
+    assert res_missing_second.returncode == 1
+    body_missing = json.loads(res_missing_second.stdout)
+    assert body_missing["eligible"] is False
+    assert any("missing_cand.json" in reason for reason in body_missing["reasons"])
+
+
+@pytest.mark.parametrize(
+    ("bad_pr", "bad_cand", "expected_substr"),
+    [
+        ([], _valid_payload()["candidate"], "pr_run"),
+        (_valid_payload()["pr_run"], "not-a-dict", "candidate"),
+        (None, 42, "pr_run"),
+    ],
+)
+def test_negative_direct_evaluate_reuse_non_dict_arguments(
+    bad_pr: object, bad_cand: object, expected_substr: str
+) -> None:
+    mod = _load_script_module()
+    result = mod.evaluate_reuse(bad_pr, bad_cand)
+    assert result["eligible"] is False
+    assert result["pr_commit_sha"] is None
+    assert result["candidate_commit_sha"] is None
+    assert result["tree_sha"] is None
+    assert any(expected_substr in reason for reason in result["reasons"])
+
+
+def test_early_return_json_keys_match_full_evaluation_keys(tmp_path: Path) -> None:
+    valid_path = _write_json(tmp_path / "valid.json", _valid_payload())
+    res_ok = _run_cli("--json", str(valid_path))
+    assert res_ok.returncode == 0
+    full_keys = set(json.loads(res_ok.stdout).keys())
+    assert {"pr_commit_sha", "candidate_commit_sha", "tree_sha"}.issubset(full_keys)
+
+    # Single-file load error (missing file)
+    res_missing = _run_cli("--json", str(tmp_path / "nope.json"))
+    assert res_missing.returncode == 1
+    body_missing = json.loads(res_missing.stdout)
+    assert set(body_missing.keys()) == full_keys
+    assert body_missing["pr_commit_sha"] is None
+    assert body_missing["candidate_commit_sha"] is None
+    assert body_missing["tree_sha"] is None
+
+    # Single-file symlink error
+    link = tmp_path / "link.json"
+    link.symlink_to(valid_path)
+    res_link = _run_cli("--json", str(link))
+    assert res_link.returncode == 1
+    body_link = json.loads(res_link.stdout)
+    assert set(body_link.keys()) == full_keys
+    assert body_link["pr_commit_sha"] is None
+    assert body_link["candidate_commit_sha"] is None
+    assert body_link["tree_sha"] is None
+
+    # Combined file with non-dict pr_run / candidate
+    bad_shape = _valid_payload()
+    bad_shape["pr_run"] = []
+    res_shape = _run_cli("--json", str(_write_json(tmp_path / "bad_shape.json", bad_shape)))
+    assert res_shape.returncode == 1
+    body_shape = json.loads(res_shape.stdout)
+    assert set(body_shape.keys()) == full_keys
+    assert body_shape["pr_commit_sha"] is None
+    assert body_shape["candidate_commit_sha"] is None
+    assert body_shape["tree_sha"] is None
+
+    # Two-file load error (missing second file)
+    pr_path = _write_json(
+        tmp_path / "pr_run.json",
+        {"schema_version": SCHEMA_VERSION, **_valid_payload()["pr_run"]},
+    )
+    res_two = _run_cli("--json", str(pr_path), str(tmp_path / "absent.json"))
+    assert res_two.returncode == 1
+    body_two = json.loads(res_two.stdout)
+    assert set(body_two.keys()) == full_keys
+    assert body_two["pr_commit_sha"] is None
+    assert body_two["candidate_commit_sha"] is None
+    assert body_two["tree_sha"] is None
+
+    # Direct non-dict evaluate_reuse call
+    mod = _load_script_module()
+    direct_err = mod.evaluate_reuse(None, None)
+    assert set(direct_err.keys()) == full_keys
