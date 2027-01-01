@@ -11,6 +11,7 @@ See ``docs/theory/memory/protocol_w_hdp_parameter_memory.md`` and
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Literal
 
 import jax
@@ -18,6 +19,26 @@ import jax.numpy as jnp
 import numpy as np
 
 _JDTYPE = jnp.float64
+
+
+def _require_finite_real(value: float, name: str) -> float:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a finite real number, not bool")
+    if isinstance(value, (complex, np.complexfloating)):
+        raise ValueError(f"{name} must be a finite real number, not complex")
+    val = float(value)
+    if not math.isfinite(val):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return val
+
+
+def _require_nonneg_int(value: int, name: str) -> int:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
+    n = int(value)
+    if n < 0:
+        raise ValueError(f"{name} must be >= 0, got {n}")
+    return n
 
 
 @dataclass(frozen=True)
@@ -31,13 +52,18 @@ class W1aConfig:
     dt: float = 1.0
 
     def __post_init__(self) -> None:
-        if self.tau_w <= 0:
+        tau_w = _require_finite_real(self.tau_w, "tau_w")
+        _require_finite_real(self.kappa_w, "kappa_w")
+        lambda_w = _require_finite_real(self.lambda_w, "lambda_w")
+        w0 = _require_finite_real(self.w0, "w0")
+        dt = _require_finite_real(self.dt, "dt")
+        if tau_w <= 0:
             raise ValueError("tau_w must be > 0")
-        if self.w0 <= 0:
+        if w0 <= 0:
             raise ValueError("w0 must be > 0")
-        if self.dt <= 0:
+        if dt <= 0:
             raise ValueError("dt must be > 0")
-        if self.lambda_w < 0:
+        if lambda_w < 0:
             raise ValueError("lambda_w must be >= 0")
 
     @property
@@ -60,16 +86,17 @@ class W1aConfig:
 
 def omega_infinity(delta_h: float, cfg: W1aConfig) -> float:
     """Steady ω under constant drive; only valid when ``λ_W > 0``."""
+    dh = _require_finite_real(delta_h, "delta_h")
     if cfg.lambda_w == 0.0:
         raise ValueError("omega_infinity requires lambda_w > 0")
-    return cfg.kappa_w * float(delta_h) / cfg.lambda_w
+    return cfg.kappa_w * dh / cfg.lambda_w
 
 
 def weight_from_omega(omega: jax.Array | float, cfg: W1aConfig) -> jax.Array:
     """``W = W_0 exp(ω)``: structural positivity for finite ω."""
-    return jnp.asarray(cfg.w0, dtype=jnp.result_type(jnp.asarray(omega))) * jnp.exp(
-        jnp.asarray(omega)
-    )
+    omega_arr = jnp.asarray(omega)
+    dtype = jnp.result_type(omega_arr, jnp.float32)
+    return jnp.asarray(cfg.w0, dtype=dtype) * jnp.exp(omega_arr.astype(dtype))
 
 
 def euler_step_omega(
@@ -97,14 +124,31 @@ def omega_discrete_exact_constant_delta(
     cfg: W1aConfig,
 ) -> float:
     """Exact n-step Euler recurrence under constant ``ΔH=δ`` (bit-exact contract)."""
-    n = int(n_steps)
-    if n < 0:
-        raise ValueError("n_steps must be >= 0")
+    n = _require_nonneg_int(n_steps, "n_steps")
+    dh = _require_finite_real(delta_h, "delta_h")
+    w0 = _require_finite_real(omega_0, "omega_0")
     if cfg.lambda_w == 0.0:
-        return float(omega_0) + n * cfg.kappa_w * float(delta_h) * cfg.dt / cfg.tau_w
+        return w0 + n * cfg.kappa_w * dh * cfg.dt / cfg.tau_w
+    if n == 0:
+        return w0
     a = cfg.euler_a
-    omega_inf = omega_infinity(delta_h, cfg)
-    return float(a**n * omega_0 + omega_inf * (1.0 - a**n))
+    omega_inf = omega_infinity(dh, cfg)
+    if omega_inf == 0.0 and w0 == 0.0:
+        return 0.0
+    diff = w0 - omega_inf
+    if diff == 0.0:
+        return float(omega_inf)
+    try:
+        a_n = float(a) ** n
+    except OverflowError:
+        sign = -1.0 if (a < 0.0 and (n % 2 == 1)) else 1.0
+        return math.copysign(float("inf"), sign * diff)
+    if not math.isfinite(a_n):
+        sign = -1.0 if (a < 0.0 and (n % 2 == 1)) else 1.0
+        return math.copysign(float("inf"), sign * diff)
+    if omega_inf == 0.0:
+        return float(a_n * w0)
+    return float(a_n * w0 + omega_inf * (1.0 - a_n))
 
 
 def omega_continuous_writing(
@@ -115,13 +159,16 @@ def omega_continuous_writing(
     cfg: W1aConfig,
 ) -> float:
     """Continuous solution during constant drive ``ΔH=δ`` for ``t >= 0``."""
-    if t < 0:
+    t_val = _require_finite_real(t, "t")
+    dh = _require_finite_real(delta_h, "delta_h")
+    w0 = _require_finite_real(omega_0, "omega_0")
+    if t_val < 0:
         raise ValueError("t must be >= 0")
     if cfg.lambda_w == 0.0:
-        return float(omega_0) + cfg.kappa_w * float(delta_h) * t / cfg.tau_w
-    omega_inf = omega_infinity(delta_h, cfg)
-    decay = np.exp(-cfg.lambda_w * t / cfg.tau_w)
-    return float(omega_inf + (omega_0 - omega_inf) * decay)
+        return w0 + cfg.kappa_w * dh * t_val / cfg.tau_w
+    omega_inf = omega_infinity(dh, cfg)
+    decay = np.exp(-cfg.lambda_w * t_val / cfg.tau_w)
+    return float(omega_inf + (w0 - omega_inf) * decay)
 
 
 def omega_at_pulse_offset(
@@ -145,12 +192,15 @@ def omega_continuous_forgetting(
     cfg: W1aConfig,
 ) -> float:
     """Continuous solution for ``t >= T_p`` with drive off."""
-    if t < pulse_duration:
+    t_val = _require_finite_real(t, "t")
+    wp = _require_finite_real(omega_p, "omega_p")
+    tp = _require_finite_real(pulse_duration, "pulse_duration")
+    if t_val < tp:
         raise ValueError("t must be >= pulse_duration in forgetting phase")
     if cfg.lambda_w == 0.0:
-        return float(omega_p)
-    dt_forget = t - pulse_duration
-    return float(omega_p * np.exp(-cfg.lambda_w * dt_forget / cfg.tau_w))
+        return wp
+    dt_forget = t_val - tp
+    return float(wp * np.exp(-cfg.lambda_w * dt_forget / cfg.tau_w))
 
 
 def rectangular_delta_h_schedule(
@@ -161,8 +211,11 @@ def rectangular_delta_h_schedule(
     cfg: W1aConfig,
 ) -> jax.Array:
     """Prescribed ``ΔH`` pulse then zero drive."""
-    pulse = jnp.full((int(n_pulse_steps),), float(delta_h), dtype=_JDTYPE)
-    after = jnp.zeros((int(n_after_steps),), dtype=_JDTYPE)
+    n_pulse = _require_nonneg_int(n_pulse_steps, "n_pulse_steps")
+    n_after = _require_nonneg_int(n_after_steps, "n_after_steps")
+    dh = _require_finite_real(delta_h, "delta_h")
+    pulse = jnp.full((n_pulse,), dh, dtype=_JDTYPE)
+    after = jnp.zeros((n_after,), dtype=_JDTYPE)
     return jnp.concatenate([pulse, after], axis=0)
 
 
@@ -173,6 +226,7 @@ def integrate_prescribed_delta_h(
     cfg: W1aConfig,
 ) -> tuple[jax.Array, jax.Array]:
     """Integrate ω over a prescribed ``ΔH(t)`` schedule; return ``(omega_trace, W_trace)``."""
+    w0 = _require_finite_real(omega_0, "omega_0")
     schedule = jnp.asarray(delta_h_schedule, dtype=_JDTYPE)
 
     def step(omega: jax.Array, dh: jax.Array) -> tuple[jax.Array, jax.Array]:
@@ -180,7 +234,7 @@ def integrate_prescribed_delta_h(
         return omega_next, omega_next
 
     omega_final, omega_trace = jax.lax.scan(
-        step, jnp.asarray(float(omega_0), dtype=_JDTYPE), schedule
+        step, jnp.asarray(w0, dtype=_JDTYPE), schedule
     )
     w_trace = weight_from_omega(omega_trace, cfg)
     return omega_trace, w_trace
@@ -195,21 +249,25 @@ def simulate_rectangular_pulse(
     cfg: W1aConfig,
 ) -> dict[str, jax.Array | float | W1aConfig]:
     """Full W1a receipt for a rectangular ``ΔH`` pulse."""
+    n_pulse = _require_nonneg_int(pulse_duration_steps, "pulse_duration_steps")
+    n_post = _require_nonneg_int(post_steps, "post_steps")
+    dh = _require_finite_real(delta_h, "delta_h")
+    w0 = _require_finite_real(omega_0, "omega_0")
     schedule = rectangular_delta_h_schedule(
-        pulse_duration_steps, post_steps, delta_h, cfg=cfg
+        n_pulse, n_post, dh, cfg=cfg
     )
     omega_trace, w_trace = integrate_prescribed_delta_h(
-        schedule, omega_0=omega_0, cfg=cfg
+        schedule, omega_0=w0, cfg=cfg
     )
-    omega_p = float(omega_trace[pulse_duration_steps - 1]) if pulse_duration_steps > 0 else float(omega_0)
+    omega_p = float(omega_trace[n_pulse - 1]) if n_pulse > 0 else w0
     return {
         "config": cfg,
         "delta_h_schedule": schedule,
         "omega_trace": omega_trace,
         "weight_trace": w_trace,
         "omega_pulse_end": omega_p,
-        "pulse_duration_steps": int(pulse_duration_steps),
-        "post_steps": int(post_steps),
-        "delta_h": float(delta_h),
-        "omega_0": float(omega_0),
+        "pulse_duration_steps": n_pulse,
+        "post_steps": n_post,
+        "delta_h": dh,
+        "omega_0": w0,
     }

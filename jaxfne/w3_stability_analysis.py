@@ -316,7 +316,9 @@ def antisymmetric_reduction_blocks(
     t_o[idx["omega_BA"]] = -1.0
 
     modes = np.vstack([t_h, t_o])
-    j_red = modes @ j_full @ modes.T
+    # modes @ modes.T == 2 * I_2, so right-inverse is 0.5 * modes.T
+    modes_pinv = 0.5 * modes.T
+    j_red = modes @ j_full @ modes_pinv
     return {
         "projection_matrix": modes.tolist(),
         "J_red_step": j_red.tolist(),
@@ -341,7 +343,8 @@ def continuous_reduced_from_step(
     t_o[idx["omega_AB"]] = 1.0
     t_o[idx["omega_BA"]] = -1.0
     modes = np.vstack([t_h, t_o])
-    j_red_step = modes @ j_step @ modes.T
+    modes_pinv = 0.5 * modes.T
+    j_red_step = modes @ j_step @ modes_pinv
     j_cont = np.real(logm(j_red_step)) / dt
     a_h = -float(j_cont[0, 0])
     b_hw = float(j_cont[0, 1])
@@ -353,8 +356,9 @@ def continuous_reduced_from_step(
         "b_HW": b_hw,
         "kappa_eff": kappa_block,
         "lambda_eff": lam_block,
+        # kappa_block already equals 2 * kappa_W / tau_W, so det(J_cont) = a_h*lam_block - kappa_block*b_hw
         "stability_inequality_aH_lambda_vs_2kappa_bHW": a_h * lam_block
-        - 2.0 * kappa_block * b_hw,
+        - kappa_block * b_hw,
         "spectral": spectral_summary(j_cont),
     }
 
@@ -382,8 +386,9 @@ def derive_b_hw_symbolic_path(p: W3NominalParameters, z_star: jax.Array) -> dict
 
     grad_ab = jax.grad(lambda oa: delta_h_dot(oa, omega[1]))(omega[0])
     grad_ba = jax.grad(lambda ob: delta_h_dot(omega[0], ob))(omega[1])
-    # antisymmetric Omega = omega_ab - omega_ba
-    b_hw = float(grad_ab - grad_ba)
+    # Antisymmetric Omega = omega_ab - omega_ba (omega_ab = (Sigma+Omega)/2, omega_ba = (Sigma-Omega)/2):
+    # J_red[0, 1] = d(delta_dot)/dOmega = 0.5*(grad_ab - grad_ba) = b_HW / tau_H
+    b_hw = float(0.5 * p.tau_h_ms * (grad_ab - grad_ba))
     return {
         "b_HW_from_autodiff": b_hw,
         "grad_delta_hdot_wrt_omega_ab": float(grad_ab),
@@ -417,8 +422,8 @@ def run_w3_stability_analysis(
     p = p or W3NominalParameters()
     state_labels = [
         "v_A",
-        "u_A",
         "v_B",
+        "u_A",
         "u_B",
         "syn_AB",
         "syn_BA",
@@ -442,15 +447,24 @@ def run_w3_stability_analysis(
     b_hw = b_path["b_HW_from_autodiff"]
     j_red_analytic = analytical_reduced_jacobian_continuous(p, b_hw)
     red_analytic_spec = spectral_summary(j_red_analytic, dt=None)
-    stability_ineq = float(p.tau_h_ms * p.lambda_w - 2.0 * p.kappa_w * b_hw * p.tau_w_ms)
+    a_h = 1.0
+    stability_ineq = float(a_h * p.lambda_w - 2.0 * p.kappa_w * b_hw)
 
     unstable_mode = None
     if not spec_step["discrete_stable"]:
-        ev = spec_step["eigenvalues"][0]
-        eigvecs = np.linalg.eig(j_step_ad)[1]
+        eigvals_raw, eigvecs_raw = np.linalg.eig(j_step_ad)
+        lead_idx = int(np.argmax(np.abs(eigvals_raw)))
+        lead_ev = eigvals_raw[lead_idx]
+        lead_vec = eigvecs_raw[:, lead_idx]
         unstable_mode = {
-            "leading_eigenvalue": ev,
-            "state_vector": eigvecs[:, 0].tolist(),
+            "leading_eigenvalue": {
+                "real": float(np.real(lead_ev)),
+                "imag": float(np.imag(lead_ev)),
+            },
+            "state_vector": [
+                {"real": float(np.real(val)), "imag": float(np.imag(val))}
+                for val in lead_vec
+            ],
             "state_labels": state_labels,
         }
 
@@ -500,7 +514,7 @@ def run_w3_stability_analysis(
                 "a_H": 1.0,
                 "b_HW": b_hw,
                 "spectral": red_analytic_spec,
-                "stability_inequality_aH_tauH_lambdaW_vs_2kappaW_bHW_tauW": stability_ineq,
+                "stability_inequality_aH_lambdaW_vs_2kappaW_bHW": stability_ineq,
                 "stability_inequality_pass": stability_ineq > 0.0,
             },
             "from_full_step_projection": red_step,
@@ -522,7 +536,7 @@ def run_w3_stability_analysis(
             "continuous_from_step_criterion": "max Re((lambda_step - 1)/dt) < 0",
             "continuous_from_step_pass": gate_continuous_from_step,
             "reduced_analytic_continuous_pass": bool(red_analytic_spec["stable"]),
-            "reduced_inequality_form": "a_H * lambda_W * tau_H > 2 * kappa_W * b_HW * tau_W",
+            "reduced_inequality_form": "a_H * lambda_W > 2 * kappa_W * b_HW",
             "reduced_inequality_value": stability_ineq,
             "reduced_inequality_pass": stability_ineq > 0.0,
             "nominal_overall_discrete_gate_pass": gate_discrete_pass,

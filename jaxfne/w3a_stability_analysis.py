@@ -14,6 +14,7 @@ See ``artifacts/protocol_w/w3a_stability/w3a_stability_spec.json``.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import math
 from typing import Any
 
 import jax
@@ -40,8 +41,8 @@ W3_SILENT_REST_SHA = "953d03b60640ed48636f73524f03a6fce6fe92dc"
 
 STATE_LABELS = [
     "v_A",
-    "u_A",
     "v_B",
+    "u_A",
     "u_B",
     "syn_AB",
     "syn_BA",
@@ -164,20 +165,30 @@ def detect_period(
     tol: float,
 ) -> dict[str, Any]:
     """Detect minimal period T of tail trajectory."""
-    n = trace.shape[0]
-    if n < 2 * max_period:
+    if isinstance(max_period, (bool, np.bool_)) or not isinstance(max_period, (int, np.integer)):
+        raise ValueError(f"max_period must be an integer >= 1, got {max_period!r}")
+    max_p = int(max_period)
+    if max_p < 1:
+        raise ValueError(f"max_period must be >= 1, got {max_p}")
+    if isinstance(tol, (bool, np.bool_)) or not math.isfinite(float(tol)) or float(tol) < 0.0:
+        raise ValueError(f"tol must be finite and >= 0, got {tol!r}")
+    tol_f = float(tol)
+    arr = np.asarray(trace, dtype=np.float64)
+    if arr.ndim != 2:
+        raise ValueError(f"trace must be 2D, got shape {arr.shape}")
+    n = arr.shape[0]
+    if n < 2 * max_p:
         return {"found": False, "reason": "trace_too_short"}
-    tail = trace[-max_period:]
-    ref = tail[-1]
-    for period in range(1, max_period + 1):
-        if period >= n:
-            break
-        candidate = trace[-period]
-        if float(np.max(np.abs(candidate - ref))) < tol:
-            # verify full period consistency
+    if not np.all(np.isfinite(arr)):
+        return {"found": False, "reason": "nonfinite_trace"}
+    ref = arr[-1]
+    for period in range(1, max_p + 1):
+        candidate = arr[-1 - period]
+        if float(np.max(np.abs(candidate - ref))) < tol_f:
+            # verify full period consistency against earlier cycle
             ok = True
             for k in range(1, min(period, 5)):
-                if float(np.max(np.abs(trace[-period - k] - trace[-k]))) > 10 * tol:
+                if float(np.max(np.abs(arr[-1 - period - k] - arr[-1 - k]))) > 10.0 * tol_f:
                     ok = False
                     break
             if ok:
@@ -201,14 +212,49 @@ def monodromy_matrix(
     return np.asarray(jax.jacfwd(return_map)(z0), dtype=np.float64)
 
 
-def floquet_summary(m: np.ndarray, *, near_critical: float) -> dict[str, Any]:
-    eigvals = np.linalg.eigvals(m)
-    idx = np.argsort(-np.abs(eigvals))
+def floquet_summary(
+    m: np.ndarray,
+    *,
+    near_critical: float,
+    neutral_tol: float = 0.05,
+) -> dict[str, Any]:
+    m_arr = np.asarray(m, dtype=np.float64)
+    if m_arr.size == 0 or not np.all(np.isfinite(m_arr)):
+        return {
+            "eigenvalues": [],
+            "spectral_radius_all": float("nan"),
+            "spectral_radius_subleading": float("nan"),
+            "floquet_margin_subleading": float("nan"),
+            "stable_subleading": False,
+            "near_critical": False,
+        }
+    eigvals = np.linalg.eigvals(m_arr)
+    mods = np.abs(eigvals)
+    idx = np.argsort(-mods)
     eigvals = eigvals[idx]
-    rho = float(np.max(np.abs(eigvals)))
-    # neutral Floquet multiplier ~1 along periodic orbit; report subleading
-    sorted_mod = np.sort(np.abs(eigvals))[::-1]
-    rho_sub = float(sorted_mod[1]) if sorted_mod.size > 1 else rho
+    mods = mods[idx]
+    if mods.size == 0 or not np.all(np.isfinite(eigvals)):
+        return {
+            "eigenvalues": [
+                {"real": float(np.real(ev)), "imag": float(np.imag(ev))} for ev in eigvals
+            ],
+            "spectral_radius_all": float("nan"),
+            "spectral_radius_subleading": float("nan"),
+            "floquet_margin_subleading": float("nan"),
+            "stable_subleading": False,
+            "near_critical": False,
+        }
+    rho = float(mods[0])
+    # Exclude at most one verified neutral multiplier near 1+0j;
+    # never drop an unstable mode when no multiplier sits near 1.0.
+    dist_to_one = np.abs(eigvals - 1.0)
+    neutral_candidates = np.where(dist_to_one <= neutral_tol)[0]
+    if neutral_candidates.size > 0:
+        drop_idx = int(neutral_candidates[int(np.argmin(dist_to_one[neutral_candidates]))])
+        remaining = np.delete(mods, drop_idx)
+        rho_sub = float(np.max(remaining)) if remaining.size > 0 else rho
+    else:
+        rho_sub = rho
     margin = float(1.0 - rho_sub)
     return {
         "eigenvalues": [
@@ -250,7 +296,8 @@ def reduced_stability_from_b_hw(
 ) -> dict[str, Any]:
     j_red = analytical_reduced_jacobian_continuous(p, b_hw)
     spec = spectral_summary(j_red, dt=None)
-    ineq = float(p.tau_h_ms * p.lambda_w - 2.0 * p.kappa_w * b_hw * p.tau_w_ms)
+    a_h = 1.0
+    ineq = float(a_h * p.lambda_w - 2.0 * p.kappa_w * b_hw)
     det = float(np.linalg.det(j_red))
     return {
         "J_red": j_red.tolist(),
@@ -259,7 +306,7 @@ def reduced_stability_from_b_hw(
         "det_positive": det > 0.0,
         "stability_inequality": ineq,
         "stability_inequality_pass": ineq > 0.0,
-        "gain_bound_form": "a_H * lambda_W * tau_H > 2 * kappa_W * b_HW * tau_W",
+        "gain_bound_form": "a_H * lambda_W > 2 * kappa_W * b_HW",
         "spectral": spec,
     }
 
@@ -340,7 +387,7 @@ def analyze_operating_point(
     syn_active = (mean_syn_ab > 1e-3) or (mean_syn_ba > 1e-3)
     if period_info.get("found") and syn_active:
         period = int(period_info["period"])
-        z_ref = jnp.asarray(tail[-period], dtype=_JDTYPE)
+        z_ref = jnp.asarray(tail[-1 - period], dtype=_JDTYPE)
         m = monodromy_matrix(z_ref, p, period)
         po_block = {
             "activated": True,
@@ -398,7 +445,7 @@ def run_w3a_stability_scan(
         if s["syn_active"] and not s["reduced_stability"]["stability_inequality_pass"]:
             critical_ineq = {
                 "I_tonic_estimate": s["I_tonic"],
-                "criterion": "a_H*lambda_W*tau_H <= 2*kappa_W*b_HW*tau_W",
+                "criterion": "a_H*lambda_W <= 2*kappa_W*b_HW",
                 "b_HW": s["b_HW"],
             }
             break

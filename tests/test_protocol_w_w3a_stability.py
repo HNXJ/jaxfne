@@ -49,9 +49,16 @@ def test_w3a_fp_active_not_found_on_nominal_scan():
 
 
 def test_w3a_po_activated_when_syn_active():
-    out = run_w3a_stability_scan(cfg=_fast_cfg())
+    cfg = W3aScanConfig(
+        i_tonic_grid=(0.0, 20.0),
+        burn_in_steps=400,
+        sample_steps=120,
+        period_search_max=40,
+    )
+    out = run_w3a_stability_scan(cfg=cfg)
     active = [s for s in out["scan_results"] if s["w3a_po"].get("activated")]
     assert len(active) >= 1
+    assert active[0]["w3a_po"]["period_steps"] >= 2
 
 
 def test_preserves_silent_rest_sha_reference():

@@ -23,7 +23,7 @@ from jaxfne.emitters import (
     resolve_edge_weight,
     simulate_edge_recurrent_izhikevich_rbd,
 )
-from jaxfne.w1a_omega_plasticity import weight_from_omega, W1aConfig
+from jaxfne.w1a_omega_plasticity import W1aConfig, _require_finite_real, weight_from_omega
 from jaxfne.w1b_shadow_plasticity import (
     IDX_A,
     IDX_B,
@@ -33,6 +33,30 @@ from jaxfne.w1b_shadow_plasticity import (
 )
 
 Sign = Literal[-1, 1]
+
+
+def _require_sign(sign: int, name: str = "sign") -> int:
+    if isinstance(sign, (bool, np.bool_)) or not isinstance(sign, (int, np.integer)):
+        raise ValueError(f"{name} must be -1 or 1, got {sign!r}")
+    val = int(sign)
+    if val not in (-1, 1):
+        raise ValueError(f"{name} must be -1 or 1, got {val}")
+    return val
+
+
+def _require_int(value: int, name: str) -> int:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    return int(value)
+
+
+def _validate_omega_levels(levels: tuple[float, ...]) -> None:
+    seen: set[float] = set()
+    for level in levels:
+        val = _require_finite_real(level, "omega_levels entry")
+        if val in seen:
+            raise ValueError(f"omega_levels must be unique; duplicate {val!r}")
+        seen.add(val)
 
 
 @dataclass(frozen=True)
@@ -51,10 +75,10 @@ class W2FrozenOmegaState:
         return float(weight_from_omega(self.omega_ba, W1aConfig(w0=self.w0_ba)))
 
     def coupling_ab(self, sign: Sign = 1) -> float:
-        return float(sign) * self.magnitude_ab()
+        return float(_require_sign(sign, "sign")) * self.magnitude_ab()
 
     def coupling_ba(self, sign: Sign = 1) -> float:
-        return float(sign) * self.magnitude_ba()
+        return float(_require_sign(sign, "sign")) * self.magnitude_ba()
 
 
 @dataclass(frozen=True)
@@ -76,6 +100,17 @@ class W2ProtocolConfig:
     delay_steps: int = 0
     w1b_for_memory: W1bConfig = field(default_factory=W1bConfig)
     memory_pick_step: int = 40
+
+    def __post_init__(self) -> None:
+        n_steps = _require_int(self.n_steps, "n_steps")
+        r_start = _require_int(self.response_start, "response_start")
+        r_end = _require_int(self.response_end, "response_end")
+        if not (0 <= r_start < r_end <= n_steps):
+            raise ValueError(
+                f"response window must satisfy 0 <= response_start < response_end <= n_steps, "
+                f"got ({r_start}, {r_end}) for n_steps={n_steps}"
+            )
+        _validate_omega_levels(self.omega_levels)
 
 
 # Prospective frozen W2 protocol (write-once receipt: artifacts/protocol_w/w2_expression/).
@@ -144,8 +179,9 @@ def postsynaptic_response_b(
     v_rest: float = -65.0,
 ) -> float:
     """Primary W2 metric: subthreshold postsynaptic deflection on B."""
+    s = _require_sign(sign_ab, "sign_ab")
     v_b = np.asarray(voltages[cfg.response_start : cfg.response_end, IDX_B], dtype=np.float64)
-    if sign_ab < 0:
+    if s < 0:
         return float(v_rest - np.min(v_b))
     return float(np.max(v_b) - v_rest)
 
@@ -221,14 +257,16 @@ def run_w2_monotonic_sweep(
     sign_ab: Sign = 1,
 ) -> dict[str, Any]:
     """Prescribed ``omega in {-a,0,+a}`` monotonicity receipt on A->B."""
+    s = _require_sign(sign_ab, "sign_ab")
     cfg = cfg or W2ProtocolConfig()
+    _validate_omega_levels(cfg.omega_levels)
     drive = a_pulse_drive_schedule(cfg, seed=seed)
     w0 = cfg.w1b_for_memory.edge_weight
     results: dict[float, dict[str, Any]] = {}
     for level in cfg.omega_levels:
         omega = W2FrozenOmegaState(omega_ab=float(level), omega_ba=0.0, w0_ab=w0, w0_ba=w0)
         results[float(level)] = run_w2_expression(
-            omega, cfg=cfg, seed=seed, sign_ab=sign_ab, drive_schedule=drive
+            omega, cfg=cfg, seed=seed, sign_ab=s, drive_schedule=drive
         )
     return {"config": cfg, "results": results, "drive_schedule": drive}
 
