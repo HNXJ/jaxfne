@@ -36,7 +36,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ..validation import _asarray_fixed, _is_traced
+from ..validation import _asarray_fixed, _is_bool_like, _is_traced
 
 __all__ = [
     "CableCell",
@@ -83,16 +83,16 @@ class CableCell:
         af = np.ones(n) if self.area_factor is None else np.asarray(self.area_factor, np.float64)
         if af.shape != (n,) or not np.all(np.isfinite(af)) or not np.all(af > 0):
             raise ValueError("area_factor must be finite and positive, one per compartment")
-        object.__setattr__(self, "area_factor", af)
+        object.__setattr__(self, "area_factor", af.copy())
         if self.parent[0] != -1 or any(not (0 <= p < k) for k, p in enumerate(self.parent) if k > 0):
             raise ValueError("parent[0] must be -1 and every other parent must precede its child")
         if not (np.all(np.isfinite(z0)) and np.all(np.isfinite(z1))) or np.any(np.abs(z1 - z0) <= 0):
             raise ValueError("every compartment needs finite depths and a nonzero length")
         if not (np.all(np.isfinite(d)) and np.all(d > 0)):
             raise ValueError("every compartment diameter must be finite and positive")
-        object.__setattr__(self, "z0", z0)
-        object.__setattr__(self, "z1", z1)
-        object.__setattr__(self, "diam", d)
+        object.__setattr__(self, "z0", z0.copy())
+        object.__setattr__(self, "z1", z1.copy())
+        object.__setattr__(self, "diam", d.copy())
 
     @property
     def n_comp(self) -> int:
@@ -120,8 +120,11 @@ def cable_cell(sections: Sequence[Mapping]) -> CableCell:
     """
     z0, z1, diam, factor, parent, last = [], [], [], [], [], []
     for s_idx, s in enumerate(sections):
-        n = int(s["n"])
-        p = int(s["parent"])
+        n_raw, p_raw = s["n"], s["parent"]
+        if _is_bool_like(n_raw) or _is_bool_like(p_raw):
+            raise ValueError(f"section {s_idx}: n and parent must not be boolean")
+        n = int(n_raw)
+        p = int(p_raw)
         if n < 1 or (s_idx == 0) != (p == -1) or (s_idx > 0 and not (0 <= p < s_idx)):
             raise ValueError(f"section {s_idx}: n must be >= 1, only section 0 has parent -1, parents precede")
         edges = np.linspace(float(s["z0"]), float(s["z1"]), n + 1)
@@ -182,6 +185,8 @@ def synapse_weights_in_depth_range(cell: CableCell, z_min: float, z_max: float) 
 
 
 def _positive(name: str, v: float) -> float:
+    if _is_bool_like(v):
+        raise ValueError(f"{name} must be finite and positive, not boolean; got {v!r}")
     v = float(v)
     if not (np.isfinite(v) and v > 0):
         raise ValueError(f"{name} must be finite and positive; got {v!r}")
@@ -204,6 +209,8 @@ def passive_membrane_currents(
     at t = 0, split over compartments by ``syn_weights`` (non-negative, summing to 1)."""
     tau, dt = _positive("tau_syn_ms", tau_syn_ms), _positive("dt_ms", dt_ms)
     cm, rm, ra = _positive("cm_uF_cm2", cm_uF_cm2), _positive("rm_ohm_cm2", rm_ohm_cm2), _positive("ra_ohm_cm", ra_ohm_cm)
+    if _is_bool_like(n_steps):
+        raise ValueError(f"n_steps must be an integer >= 1, not boolean; got {n_steps!r}")
     n_steps = int(n_steps)
     if n_steps < 1:
         raise ValueError("n_steps must be >= 1")
@@ -309,7 +316,13 @@ def kernel_lfp(spike_counts: jax.Array, kernels: jax.Array) -> jax.Array:
     """
     from scipy.fft import next_fast_len
 
+    if spike_counts.ndim != 2:
+        raise ValueError(f"spike_counts must be 2D [T, n_classes], got shape {spike_counts.shape}")
+    if kernels.ndim != 3:
+        raise ValueError(f"kernels must be 3D [n_classes, n_contacts, K], got shape {kernels.shape}")
     t, k = spike_counts.shape[0], kernels.shape[-1]
+    if t < 1 or k < 1:
+        raise ValueError(f"spike_counts time length T and kernel length K must be >= 1, got T={t}, K={k}")
     n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
     h = jnp.fft.rfft(kernels, n=n, axis=-1)                     # [C, P, F]
@@ -328,10 +341,25 @@ def coherence_patches(positions_um: np.ndarray, coherence_radius_um: float) -> n
         raise ValueError(f"positions_um must be [n_sources, 2], got shape {xy.shape}")
     if xy.shape[0] == 0:
         raise ValueError("positions_um must be non-empty")
+    if not np.all(np.isfinite(xy)):
+        raise ValueError("positions_um must be finite")
     lo = xy.min(axis=0)
-    n_bins = np.maximum(1, np.ceil((xy.max(axis=0) - lo) / (2.0 * r))).astype(int)
-    ij = np.minimum(np.floor((xy - lo) / (2.0 * r)).astype(int), n_bins - 1)
-    _, idx = np.unique(ij[:, 0] * n_bins[1] + ij[:, 1], return_inverse=True)
+    hi = xy.max(axis=0)
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+        raw_n_bins = np.maximum(1.0, np.ceil((hi - lo) / (2.0 * r)))
+        raw_ij = np.floor((xy - lo) / (2.0 * r))
+    max_i64 = float(2**63)
+    if (
+        not np.all(np.isfinite(raw_n_bins))
+        or not np.all(raw_n_bins < max_i64)
+        or not np.all(np.isfinite(raw_ij))
+        or not np.all(raw_ij >= 0.0)
+        or not np.all(raw_ij < max_i64)
+    ):
+        raise ValueError("positions_um / coherence_radius_um grid indices exceed int64 range")
+    n_bins = raw_n_bins.astype(np.int64)
+    ij = np.minimum(raw_ij.astype(np.int64), n_bins - 1)
+    _, idx = np.unique(ij, axis=0, return_inverse=True)
     return idx.reshape(-1)
 
 
@@ -345,12 +373,18 @@ def coherence_limited_lfp_power(spike_counts: jax.Array, kernels: jax.Array, pos
     under uniform random phases between patches. R_c at the sheet's half span gives
     ``|rfft(kernel_lfp)|^2`` (coherent); R_c below half the source spacing gives the sum of per-source
     powers (incoherent)."""
+    if spike_counts.ndim != 2:
+        raise ValueError(f"spike_counts must be 2D [T, n_sources], got shape {spike_counts.shape}")
+    if kernels.ndim != 3:
+        raise ValueError(f"kernels must be 3D [n_sources, n_contacts, K], got shape {kernels.shape}")
+    t, k = spike_counts.shape[0], kernels.shape[-1]
+    if t < 1 or k < 1:
+        raise ValueError(f"spike_counts time length T and kernel length K must be >= 1, got T={t}, K={k}")
     patch = coherence_patches(positions_um, coherence_radius_um)
     if patch.shape[0] != spike_counts.shape[1] or patch.shape[0] != kernels.shape[0]:
         raise ValueError("positions_um, spike_counts columns and kernels must count the same sources")
     from scipy.fft import next_fast_len
 
-    t, k = spike_counts.shape[0], kernels.shape[-1]
     n = int(next_fast_len(t + k - 1))
     s = jnp.fft.rfft(spike_counts, n=n, axis=0)                 # [F, C]
     h = jnp.fft.rfft(kernels, n=n, axis=-1)                     # [C, P, F]
@@ -427,8 +461,8 @@ def make_dbc_probe(
     name: str = "dbc_linear",
 ) -> ElectrodeProbe:
     """Linear laminar probe (DBC-style) extending upward from ``(x_um, y_um, tip_z_um)``."""
-    if n_contacts < 1:
-        raise ValueError(f"n_contacts must be >= 1, got {n_contacts}")
+    if _is_bool_like(n_contacts) or n_contacts < 1:
+        raise ValueError(f"n_contacts must be >= 1 (not boolean), got {n_contacts!r}")
     pitch = _positive("pitch_um", pitch_um)
     tip = np.array([float(x_um), float(y_um), float(tip_z_um)], dtype=np.float64)
     u, _ = _shank_frame(angle_deg, azimuth_deg)
@@ -463,8 +497,8 @@ def make_neuropixels_probe(
     name: str = "neuropixels_staggered",
 ) -> ElectrodeProbe:
     """Staggered 2-column high-density probe (Neuropixels-style) extending upward from tip."""
-    if n_contacts < 1:
-        raise ValueError(f"n_contacts must be >= 1, got {n_contacts}")
+    if _is_bool_like(n_contacts) or n_contacts < 1:
+        raise ValueError(f"n_contacts must be >= 1 (not boolean), got {n_contacts!r}")
     rp = _positive("row_pitch_um", row_pitch_um)
     cp = _positive("col_pitch_um", col_pitch_um)
     if float(stagger_um) < 0.0 or not np.isfinite(stagger_um):
@@ -572,10 +606,22 @@ def apply_probe_impedance(
     x_raw = _asarray_fixed(signal)
     if x_raw.ndim < 1:
         raise ValueError("signal must have at least 1 dimension")
+    if jnp.issubdtype(x_raw.dtype, jnp.complexfloating):
+        raise ValueError(f"signal must be real-valued, got complex dtype {x_raw.dtype}")
     dt_raw = _asarray_fixed(dt_ms)
     re_raw = _asarray_fixed(contact_impedance_mohm)
     cin_raw = _asarray_fixed(shunt_capacitance_pf)
     rin_raw = _asarray_fixed(input_impedance_mohm)
+    for name, raw in (
+        ("dt_ms", dt_raw),
+        ("contact_impedance_mohm", re_raw),
+        ("shunt_capacitance_pf", cin_raw),
+        ("input_impedance_mohm", rin_raw),
+    ):
+        if jnp.issubdtype(raw.dtype, jnp.bool_):
+            raise ValueError(f"{name} must be real numeric, not boolean (got {raw.dtype})")
+        if jnp.issubdtype(raw.dtype, jnp.complexfloating):
+            raise ValueError(f"{name} must be real-valued, got complex dtype {raw.dtype}")
     dtype = jnp.promote_types(
         jnp.result_type(x_raw, dt_raw, re_raw, cin_raw, rin_raw), jnp.float32
     )
@@ -619,9 +665,11 @@ def apply_probe_impedance(
     safe_c_in = jnp.where(jnp.isfinite(c_in) & (c_in >= zero), c_in, zero)
     safe_r_in = jnp.where(jnp.isfinite(r_in) & (r_in > zero), r_in, one)
 
-    r_sum = safe_r_e + safe_r_in
-    g_dc = safe_r_in / r_sum
-    tau_ms = (safe_r_e * safe_r_in / r_sum) * safe_c_in * jnp.asarray(1e-3, dtype=dtype)
+    r_max = jnp.maximum(safe_r_e, safe_r_in)
+    r_e_scaled = safe_r_e / r_max
+    r_in_scaled = safe_r_in / r_max
+    g_dc = r_in_scaled / (r_e_scaled + r_in_scaled)
+    tau_ms = (safe_r_e * g_dc) * safe_c_in * jnp.asarray(1e-3, dtype=dtype)
     has_cap = tau_ms > jnp.asarray(1e-12, dtype=dtype)
     safe_tau = jnp.where(has_cap, tau_ms, one)
     neg_ratio = -safe_dt / safe_tau

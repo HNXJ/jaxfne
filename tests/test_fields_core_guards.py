@@ -170,6 +170,64 @@ def test_apply_probe_impedance_small_dt_over_tau_precision():
     np.testing.assert_allclose(float(out[1]), expected, rtol=1e-5, atol=0.0)
 
 
+@pytest.mark.parametrize(
+    "r_e,r_in,c_in,dt_ms,expected_tau",
+    [
+        # r_e * r_in overflows float32 (~3.4e38) while r_e + r_in is finite.
+        (1e20, 1e20, 1e-17, 0.5, 0.5),
+        # Both r_e * r_in and r_e + r_in overflow float32.
+        (3e38, 3e38, 1e-35, 1.0, 1.5),
+    ],
+)
+def test_apply_probe_impedance_large_resistances_do_not_overflow(r_e, r_in, c_in, dt_ms, expected_tau):
+    sig = jnp.array([1.0, 2.0, 3.0], dtype=jnp.float32)
+    out = apply_probe_impedance(
+        sig,
+        dt_ms=jnp.float32(dt_ms),
+        contact_impedance_mohm=jnp.float32(r_e),
+        shunt_capacitance_pf=jnp.float32(c_in),
+        input_impedance_mohm=jnp.float32(r_in),
+    )
+    assert out.dtype == jnp.float32
+    assert jnp.all(jnp.isfinite(out))
+    g_dc = 0.5
+    a = np.exp(-dt_ms / expected_tau)
+    one_minus_a = -np.expm1(-dt_ms / expected_tau)
+    y0 = g_dc * 1.0
+    y1 = a * y0 + g_dc * one_minus_a * 2.0
+    y2 = a * y1 + g_dc * one_minus_a * 3.0
+    np.testing.assert_allclose(np.asarray(out), [y0, y1, y2], rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "param",
+    ["dt_ms", "contact_impedance_mohm", "shunt_capacitance_pf", "input_impedance_mohm"],
+)
+@pytest.mark.parametrize("bad_bool", [True, np.bool_(True), np.array(True)])
+def test_apply_probe_impedance_rejects_boolean_scalars(param, bad_bool):
+    sig = jnp.ones((4,), dtype=jnp.float32)
+    kwargs = dict(
+        dt_ms=0.1,
+        contact_impedance_mohm=1.0,
+        shunt_capacitance_pf=10.0,
+        input_impedance_mohm=1000.0,
+    )
+    kwargs[param] = bad_bool
+    with pytest.raises(ValueError):
+        apply_probe_impedance(sig, **kwargs)
+
+
+def test_apply_probe_impedance_rejects_complex_signal():
+    sig = jnp.array([1.0 + 0.5j, 2.0 - 0.5j], dtype=jnp.complex64)
+    with pytest.raises(ValueError, match="complex"):
+        apply_probe_impedance(
+            sig,
+            dt_ms=0.1,
+            contact_impedance_mohm=1.0,
+            shunt_capacitance_pf=10.0,
+        )
+
+
 # ---------------------------------------------------------------------------
 # finite_coherence_ephaptic_calibration coherence validation & RMS dtype
 # ---------------------------------------------------------------------------
