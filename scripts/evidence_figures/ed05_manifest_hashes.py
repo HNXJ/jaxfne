@@ -30,6 +30,7 @@ from matplotlib.patches import FancyBboxPatch
 
 from _figure_common import (
     _load_checklist,
+    _read_json_strict,
     save_matplotlib_figure,
     evidence_checklist_path,
     ensure_evidence_dirs,
@@ -119,8 +120,8 @@ def _json_strict_ok(path: Path | None) -> bool | None:
     if path is None or not path.is_file():
         return None
     try:
-        json.loads(path.read_text(encoding="utf-8"))
-        json.dumps(json.loads(path.read_text(encoding="utf-8")), allow_nan=False)
+        data = _read_json_strict(path)
+        json.dumps(data, allow_nan=False)
         return True
     except (json.JSONDecodeError, ValueError, TypeError):
         return False
@@ -143,6 +144,16 @@ def _resolve_receipt_paths(stem: str) -> list[Path]:
     return [root / rel for rel in candidates]
 
 
+def _resolve_under_root(root: Path, rel: str, label: str) -> Path:
+    if not rel or Path(rel).is_absolute():
+        raise ValueError(f"ED5 {label} path must be relative to repo root: {rel!r}")
+    root_resolved = root.resolve()
+    candidate = (root / rel).resolve()
+    if not candidate.is_relative_to(root_resolved):
+        raise ValueError(f"ED5 {label} path escapes repo root: {rel!r}")
+    return candidate
+
+
 def _ensure_figure_manifest(
     *,
     figure_id: str,
@@ -153,38 +164,26 @@ def _ensure_figure_manifest(
 ) -> tuple[dict | None, bool]:
     """Return manifest data and whether manifest was synthesized from PNG."""
     root = repo_root()
+    root_resolved = root.resolve()
     manifest_path = manifest_path_for(png_path)
     synthesized = False
 
     if manifest_path.is_file():
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        declared = data.get("sha256")
-        actual = sha256_file(png_path) if png_path.is_file() else None
-        if synthesize_if_missing and actual and declared != actual:
-            save_figure_manifest(
-                figure_id=figure_id,
-                title=title,
-                output_path=png_path,
-                source_files=[
-                    str(script_path.relative_to(root)),
-                    "scripts/evidence_figures/_figure_common.py",
-                ],
-                extra={
-                    "scope_status": "manifest_resynchronized_by_ed05_from_committed_png",
-                    "resynchronized_by_ed05": True,
-                    "local_artifact_integrity_receipt_only": True,
-                },
-            )
-            synthesized = True
-            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        data = _read_json_strict(manifest_path)
         return data, synthesized
 
     if synthesize_if_missing and png_path.is_file():
+        resolved_script = script_path.resolve() if script_path.is_absolute() else (root / script_path).resolve()
+        if not resolved_script.is_relative_to(root_resolved):
+            raise ValueError(f"ED5 generator_script path escapes repo root: {script_path!r}")
         save_figure_manifest(
             figure_id=figure_id,
             title=title,
             output_path=png_path,
-            source_files=[str(script_path.relative_to(root)), "scripts/evidence_figures/_figure_common.py"],
+            source_files=[
+                str(resolved_script.relative_to(root_resolved)),
+                "scripts/evidence_figures/_figure_common.py",
+            ],
             extra={
                 "scope_status": "manifest_synthesized_by_ed05_from_committed_png",
                 "synthesized_by_ed05": True,
@@ -192,7 +191,7 @@ def _ensure_figure_manifest(
             },
         )
         synthesized = True
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        data = _read_json_strict(manifest_path)
         return data, synthesized
 
     return None, synthesized
@@ -211,9 +210,13 @@ def _audit_figure_entry(
     manifest_rel = entry.get("manifest_path")
     title = entry.get("purpose") or entry.get("filename", artifact_id)
 
-    png_path = root / png_rel
-    script_path = root / script_rel if script_rel else None
-    manifest_path = root / manifest_rel if manifest_rel else manifest_path_for(png_path)
+    png_path = _resolve_under_root(root, png_rel, "figure_path")
+    script_path = _resolve_under_root(root, script_rel, "generator_script") if script_rel else None
+    manifest_path = (
+        _resolve_under_root(root, manifest_rel, "manifest_path")
+        if manifest_rel
+        else manifest_path_for(png_path)
+    )
 
     receipt_paths = _resolve_receipt_paths(Path(png_rel).stem)
     receipt_path = next((p for p in receipt_paths if p.is_file()), None)
@@ -254,8 +257,8 @@ def _audit_figure_entry(
         "label": Path(png_rel).stem,
         "script_path": script_rel,
         "png_path": png_rel,
-        "manifest_path": str(manifest_path.relative_to(root)) if manifest_exists else manifest_rel,
-        "receipt_path": str(receipt_path.relative_to(root)) if receipt_path else None,
+        "manifest_path": str(manifest_path.resolve().relative_to(root.resolve())) if manifest_exists else manifest_rel,
+        "receipt_path": str(receipt_path.resolve().relative_to(root.resolve())) if receipt_path else None,
         "exists": {
             "script": script_exists,
             "png": png_exists,
@@ -281,7 +284,7 @@ def _audit_figure_entry(
 
 def _audit_metadata_entry(spec: dict) -> dict[str, Any]:
     root = repo_root()
-    path = root / spec["path"]
+    path = _resolve_under_root(root, spec["path"], "metadata")
     exists = path.is_file()
     is_json = spec["kind"] == "json"
     sha = sha256_file(path) if exists else None
@@ -564,7 +567,7 @@ def _validate_rows(rows: list[dict]) -> list[str]:
 
 def main() -> int:
     runtime = _runtime_receipt()
-    rows, summary = build_audit_rows(synthesize_manifests=True)
+    rows, summary = build_audit_rows(synthesize_manifests=False)
 
     failures = _validate_rows(rows)
     if failures:

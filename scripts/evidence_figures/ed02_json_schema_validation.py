@@ -36,6 +36,7 @@ import jaxfne as jtfne
 from jaxfne.neuronal_tensor import Area, Layer, NeuronalTensor, NeuronType
 
 from _figure_common import (
+    _require_repo_jaxfne,
     save_matplotlib_figure,
     ensure_evidence_dirs,
     repo_root,
@@ -46,9 +47,7 @@ from _figure_common import (
     write_json_strict,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_require_repo_jaxfne()
 
 
 SOURCE_FILES = [
@@ -86,7 +85,7 @@ _MINIMAL_TENSOR_DICT = {
 }
 
 VALIDATION_FIXTURES: list[tuple[str, dict, bool, str]] = [
-    ("valid_minimal", _MINIMAL_TENSOR_DICT, True, "baseline NeuronalTensor JSON"),
+    ("valid_minimal", _MINIMAL_TENSOR_DICT, True, ""),
     (
         "missing_areas_key",
         {"schema_version": jtfne.NEURONAL_TENSOR_SCHEMA_VERSION},
@@ -130,9 +129,12 @@ def run_validation_fixtures() -> list[dict]:
                     observed_loadable = False
                     issue_text = str(exc)
                 if caught:
-                    warning_text = "; ".join(str(w.message) for w in caught[:2])
-            message_text = issue_text or warning_text
-            message_ok = expected_message_hint in message_text if message_text else expected_loadable
+                    warning_text = "; ".join(str(w.message) for w in caught)
+            message_text = warning_text if expected_loadable else issue_text
+            if expected_message_hint:
+                message_ok = expected_message_hint in message_text
+            else:
+                message_ok = True
             passed = (observed_loadable is expected_loadable) and message_ok
             rows.append(
                 {

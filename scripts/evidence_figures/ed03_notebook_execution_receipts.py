@@ -34,6 +34,7 @@ from matplotlib.patches import FancyBboxPatch
 
 from _figure_common import (
     _read_json_if_exists,
+    _read_json_strict,
     save_matplotlib_figure,
     ensure_evidence_dirs,
     repo_root,
@@ -110,7 +111,7 @@ def _discover_notebooks(root: Path) -> list[Path]:
 
 
 def _load_nb(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return _read_json_strict(path)
 
 
 def _structural_scan(nb_path: Path) -> dict[str, Any]:
@@ -155,8 +156,11 @@ def _load_aggregate_receipt(root: Path) -> dict[str, dict]:
 
 
 def _find_external_receipt(root: Path, rel_notebook: str) -> tuple[str | None, dict | None]:
+    root_resolved = root.resolve()
     candidates = list(KNOWN_RECEIPT_PATHS.get(rel_notebook, []))
     for rel in candidates:
+        if Path(rel).is_absolute() or not (root / rel).resolve().is_relative_to(root_resolved):
+            raise ValueError(f"External receipt path escapes repo root: {rel!r}")
         data = _read_json_if_exists(root / rel)
         if data is not None:
             return rel, data
@@ -203,7 +207,7 @@ def _portable_kernel_context():
     kernel_name = "jaxfne_ed3_smoke_kernel"
     try:
         spec_path = Path(temp_dir) / "kernel.json"
-        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        spec_path.write_text(json.dumps(spec, allow_nan=False), encoding="utf-8")
         ksm = KernelSpecManager()
         ksm.install_kernel_spec(temp_dir, kernel_name, user=True, replace=True)
         yield kernel_name
@@ -319,7 +323,13 @@ def _build_notebook_row(
             if row["mode"] == "not-run" and cached.get("mode"):
                 row["mode"] = cached["mode"]
             if not row["artifact_receipt_path"] and cached.get("artifact_receipt_path"):
-                row["artifact_receipt_path"] = cached["artifact_receipt_path"]
+                cached_rel = cached["artifact_receipt_path"]
+                if (
+                    Path(cached_rel).is_absolute()
+                    or not (root / cached_rel).resolve().is_relative_to(root.resolve())
+                ):
+                    raise ValueError(f"Cached receipt path escapes repo root: {cached_rel!r}")
+                row["artifact_receipt_path"] = cached_rel
             if not row["last_verified_sha"] and cached.get("last_verified_sha"):
                 row["last_verified_sha"] = cached["last_verified_sha"]
             if not row["last_verified_at_utc"] and cached.get("last_verified_at_utc"):
@@ -347,6 +357,7 @@ def _build_notebook_row(
             row["execution_status"] = "fail"
             row["error_count"] = row.get("error_count", 0) + 1
             row["error_samples"] = [str(exc)[:120]]
+            row["artifact_receipt_path"] = None
             row["last_verified_sha"] = repo_sha()
             row["last_verified_at_utc"] = utc_now_iso()
             row["source"] = "smoke_executed"
@@ -487,13 +498,19 @@ def _write_smoke_receipts(rows: list[dict]) -> None:
     root = repo_root()
     smoke_dir = root / "artifacts" / "_temp" / "outputs" / "evidence" / "smoke_receipts"
     smoke_dir.mkdir(parents=True, exist_ok=True)
+    smoke_dir_resolved = smoke_dir.resolve()
     for row in rows:
         if row.get("source") != "smoke_executed":
             continue
         rel = row.get("artifact_receipt_path")
         if not rel:
             continue
-        path = root / rel
+        rel_path = Path(rel)
+        if rel_path.is_absolute():
+            raise ValueError(f"Smoke receipt path must be relative to smoke_dir: {rel!r}")
+        path = (root / rel_path).resolve()
+        if not path.is_relative_to(smoke_dir_resolved):
+            raise ValueError(f"Smoke receipt path escapes smoke_dir: {rel!r}")
         write_json_strict(
             path,
             {
@@ -612,7 +629,7 @@ def main() -> int:
     print(f"figure_id: {manifest['figure_id']}")
     print(f"notebooks: {summary['notebook_total']}")
     print(f"pass/fail/not-run: {summary['status_pass']}/{summary['status_fail']}/{summary['status_not_run']}")
-    return 0
+    return 1 if summary["status_fail"] > 0 else 0
 
 
 if __name__ == "__main__":

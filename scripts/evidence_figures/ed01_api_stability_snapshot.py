@@ -26,6 +26,7 @@ from matplotlib.patches import FancyBboxPatch
 import jaxfne as jtfne
 
 from _figure_common import (
+    _require_repo_jaxfne,
     save_matplotlib_figure,
     ensure_evidence_dirs,
     repo_root,
@@ -35,9 +36,7 @@ from _figure_common import (
     truth_gates,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_require_repo_jaxfne()
 
 
 SOURCE_FILES = [

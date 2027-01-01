@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
 import os
 import platform
 import subprocess
@@ -30,6 +29,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 
 from _figure_common import (
+    _load_json_strict,
     save_matplotlib_figure,
     ensure_evidence_dirs,
     repo_root,
@@ -87,6 +87,8 @@ def _run_subprocess_json(script: str) -> dict[str, Any]:
         [sys.executable, "-c", script],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        timeout=120,
         env=_SUBPROCESS_ENV,
         check=False,
     )
@@ -94,8 +96,10 @@ def _run_subprocess_json(script: str) -> dict[str, Any]:
         raise RuntimeError(
             f"Subprocess failed (exit {result.returncode}): {result.stderr[-500:]}"
         )
-    stdout = result.stdout.strip().splitlines()[-1]
-    return json.loads(stdout)
+    stdout_lines = result.stdout.strip().splitlines()
+    if not stdout_lines:
+        raise RuntimeError("Subprocess returned empty stdout")
+    return _load_json_strict(stdout_lines[-1])
 
 
 def run_root_import_receipt() -> dict[str, Any]:
@@ -114,7 +118,7 @@ print(json.dumps({{
     "has_vis_module": hasattr(jtfne, "vis"),
     "vis_imported": "jaxfne.vis" in sys.modules,
     "jaxfne_module_sample": jaxfne_modules[:12],
-}}))
+}}, allow_nan=False))
 """
     return _run_subprocess_json(script)
 
@@ -140,7 +144,7 @@ print(json.dumps({
     "matplotlib_after_require": mpl_after_require,
     "matplotlib_available": matplotlib_available,
     "lazy_until_require": (not mpl_before) and (not mpl_after_attr),
-}))
+}, allow_nan=False))
 """
     return _run_subprocess_json(script)
 
@@ -169,7 +173,7 @@ print(json.dumps({
     "jaxley_after_require": jaxley_after_require,
     "jaxley_available": jaxley_available,
     "lazy_until_require": (not jaxley_root) and (not jaxley_after_to_spec),
-}))
+}, allow_nan=False))
 """
     return _run_subprocess_json(script)
 
@@ -188,7 +192,7 @@ print(json.dumps({
     "pynwb_after_json_safe": pynwb_after,
     "json_safe_keys": sorted(payload.keys()),
     "lazy_io_export": (not pynwb_before) and (not pynwb_after),
-}))
+}, allow_nan=False))
 """
     return _run_subprocess_json(script)
 

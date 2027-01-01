@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
 import platform
 import re
 from typing import Any
@@ -29,6 +28,7 @@ import matplotlib.pyplot as plt
 
 from _figure_common import (
     _read_json_if_exists,
+    _read_json_strict,
     save_matplotlib_figure,
     ensure_evidence_dirs,
     repo_root,
@@ -109,7 +109,7 @@ def _scenario_id_from_path(rel_path: str) -> str:
 
 
 def _import_style_notebook(nb_path: Path) -> str:
-    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    nb = _read_json_strict(nb_path)
     has_jtfne = False
     has_jaxfne = False
     for cell in nb.get("cells", []):
@@ -150,7 +150,7 @@ def _notebook_artifact_coverage(root: Path, rel: str, nb_path: Path) -> dict[str
     has_png = any((root / "artifacts" / "tutorials").rglob(f"{stem}*.png")) or any(
         (root / "figures").rglob(f"{stem}*.png")
     )
-    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    nb = _read_json_strict(nb_path)
     has_colab = any(
         "colab.research.google.com" in "".join(c.get("source", []))
         for c in nb.get("cells", [])

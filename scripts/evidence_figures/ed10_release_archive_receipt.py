@@ -29,6 +29,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from _figure_common import (
+    _load_json_strict,
     save_matplotlib_figure,
     evidence_checklist_path,
     ensure_evidence_dirs,
@@ -74,10 +75,12 @@ def _run_git(args: list[str]) -> str | None:
             cwd=_REPO_ROOT,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            timeout=120,
             check=True,
         )
         return result.stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError, OSError):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return None
 
 
@@ -120,7 +123,10 @@ def _checklist_hash() -> dict[str, Any]:
 def _output_inventory_hash(inventory: dict[str, Any]) -> dict[str, Any]:
     path = _REPO_ROOT / "artifacts" / "_temp" / "outputs" / "evidence" / "inventory.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(inventory, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(inventory, indent=2, sort_keys=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
     return {
         "path": str(path.relative_to(_REPO_ROOT)),
         "exists": True,
@@ -210,31 +216,61 @@ def _archive_doi_status() -> dict[str, Any]:
 
 def _root_import_laziness_smoke() -> dict[str, Any]:
     code = """
-import sys
+import json, sys
 mods_before = set(sys.modules)
 import jaxfne
 mods_after = set(sys.modules) - mods_before
+forbidden = {'matplotlib', 'optax', 'pandas', 'plotly', 'jaxley', 'pynwb', 'h5py'}
 optional_hits = sorted(
-    m for m in mods_after if m.split('.')[0] in {'pandas','plotly','jaxley','pynwb','h5py'}
+    m for m in mods_after if m.split('.')[0] in forbidden
 )
-print(jaxfne.__version__)
-print(','.join(optional_hits))
+print(json.dumps({"version": str(jaxfne.__version__), "optional_loaded": optional_hits}, allow_nan=False))
 """
     env = {**os.environ, "PYTHONPATH": str(_REPO_ROOT)}
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=_REPO_ROOT,
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=_REPO_ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "gate_outcome": "fail",
+            "jaxfne_version": "unknown",
+            "optional_loaded": [],
+            "exit_code": -1,
+            "error": "subprocess timeout",
+            "validator": "isolated_subprocess_root_import",
+        }
     lines = [ln.strip() for ln in result.stdout.strip().splitlines() if ln.strip()]
-    version = lines[0] if lines else "unknown"
-    optional = lines[1].split(",") if len(lines) > 1 and lines[1] else []
-    optional = [x for x in optional if x]
+    if result.returncode != 0 or not lines:
+        return {
+            "gate_outcome": "fail",
+            "jaxfne_version": "unknown",
+            "optional_loaded": [],
+            "exit_code": result.returncode,
+            "validator": "isolated_subprocess_root_import",
+        }
+    try:
+        payload = _load_json_strict(lines[-1])
+        version = str(payload["version"])
+        optional = list(payload["optional_loaded"])
+    except (json.JSONDecodeError, ValueError, KeyError, TypeError):
+        return {
+            "gate_outcome": "fail",
+            "jaxfne_version": "unknown",
+            "optional_loaded": [],
+            "exit_code": result.returncode,
+            "error": "invalid structured JSON output",
+            "validator": "isolated_subprocess_root_import",
+        }
     return {
-        "gate_outcome": "pass" if result.returncode == 0 and not optional else "fail",
+        "gate_outcome": "pass" if not optional else "fail",
         "jaxfne_version": version,
         "optional_loaded": optional,
         "exit_code": result.returncode,
@@ -259,13 +295,18 @@ def _mkdocs_status() -> dict[str, Any]:
     for py in candidates:
         if not py.is_file():
             continue
-        result = subprocess.run(
-            [str(py), "-m", "mkdocs", "build", "--strict"],
-            cwd=_REPO_ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                [str(py), "-m", "mkdocs", "build", "--strict"],
+                cwd=_REPO_ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            continue
         if result.returncode == 0:
             return {
                 "gate_outcome": "pass",
@@ -449,6 +490,7 @@ def main() -> int:
 
     # Refresh inventory now that ED10 PNG exists (10/10 Extended Data).
     body = build_receipt_body()
+    _validate_receipt(body)
     write_json_strict(RECEIPT_PATH, body)
 
     root = _REPO_ROOT

@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import json
+import math
 import platform
 from typing import Any
 
@@ -39,10 +40,9 @@ from jaxfne.fields import (
     spk_probe,
     vm_probe,
 )
-from jaxfne.io import json_safe
-
 from _figure_common import (
     _finite_array,
+    _require_repo_jaxfne,
     _two_neuron_config,
     save_matplotlib_figure,
     ensure_evidence_dirs,
@@ -55,9 +55,7 @@ from _figure_common import (
     write_json_strict,
 )
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+_require_repo_jaxfne()
 
 
 SOURCE_FILES = [
@@ -119,9 +117,28 @@ def collect_readouts(signals) -> dict[str, object]:
     return readouts
 
 
+def _to_json_strict_value(value: Any) -> Any:
+    """Convert numpy/JAX containers to Python JSON values without masking NaN/Inf."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"Non-finite float in report: {value!r}")
+        return value
+    if isinstance(value, dict):
+        return {k: _to_json_strict_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_json_strict_value(v) for v in value]
+    if hasattr(value, "tolist"):
+        return _to_json_strict_value(value.tolist())
+    if isinstance(value, Path):
+        return str(value)
+    raise TypeError(f"Unsupported non-JSON type in report: {type(value).__name__}")
+
+
 def _json_strict_ok(report: dict) -> bool:
     try:
-        json.dumps(json_safe(report), allow_nan=False)
+        json.dumps(_to_json_strict_value(report), allow_nan=False)
         return True
     except (TypeError, ValueError):
         return False
