@@ -47,6 +47,8 @@ from typing import Any
 
 import numpy as np
 
+from ._runtime_config import is_finite_real_scalar
+
 #: Transfer functions the rate route consumes (``NeuronType.emitter_params["transfer"]``).
 RATE_TRANSFER_FUNCTIONS: tuple[str, ...] = (
     "threshold_linear",
@@ -77,15 +79,10 @@ RATE_DEFAULTS: dict[str, Any] = {
 
 def _checked_rate_scalar(name: str, value: Any) -> float:
     """Finite non-negative real for a rate numeric field, refusing the rest by name."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if not is_finite_real_scalar(value):
         raise ValueError(
             f"rate emitter param {name}={value!r} is not realized: it takes "
             "a finite real number (bools refused, never coerced)"
-        )
-    if not math.isfinite(float(value)):
-        raise ValueError(
-            f"rate emitter param {name}={value!r} is not realized: it takes "
-            "a finite real number"
         )
     if float(value) < 0.0:
         raise ValueError(

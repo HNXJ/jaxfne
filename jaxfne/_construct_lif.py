@@ -16,7 +16,6 @@ doi:10.1038/s41467-025-64234-z. Per-type LIF rows and defaults live in
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
@@ -24,7 +23,8 @@ from typing import Any
 import jax.numpy as jnp
 import numpy as np
 
-from ._runtime_config import is_real_scalar
+from ._runtime_config import is_finite_real_scalar, is_real_scalar
+from .paradigm import _require_non_bool_int
 
 
 def _position_group_of_neuron(
@@ -40,19 +40,24 @@ def _position_group_of_neuron(
     seen: dict[tuple[float, float], int] = {}
     groups: list[int] = []
     for i, row in enumerate(rows):
-        try:
-            x = float(row["x"])
-            y = float(row["y"])
-        except (KeyError, TypeError, ValueError):
+        if "x" not in row or "y" not in row:
             raise ValueError(
                 f"{label} needs posed (x, y) positions to group competitors; "
                 f"neuron row {i} has none"
             )
-        if not (math.isfinite(x) and math.isfinite(y)):
+        rx, ry = row["x"], row["y"]
+        if not (is_real_scalar(rx) and is_real_scalar(ry)):
+            raise ValueError(
+                f"{label} needs posed (x, y) positions to group competitors; "
+                f"neuron row {i} has none"
+            )
+        if not (is_finite_real_scalar(rx) and is_finite_real_scalar(ry)):
             raise ValueError(
                 f"{label} needs finite posed (x, y) positions; "
-                f"neuron row {i} has ({x}, {y})"
+                f"neuron row {i} has ({rx!r}, {ry!r})"
             )
+        x = float(rx)
+        y = float(ry)
         key = (x, y)
         if key not in seen:
             seen[key] = len(seen)
@@ -75,7 +80,7 @@ def apply_lif_triple_param_overrides(
     non-finite values (bools refused, never coerced) and entries matching no
     neuron are refused. ``None`` (or empty) returns ``params`` unchanged.
     """
-    from .emitters_lif import _PARAM_FIELDS
+    from .emitters_lif import _PARAM_FIELDS, _check_lif_override_fields
 
     if not param_overrides:
         return params
@@ -102,32 +107,13 @@ def apply_lif_triple_param_overrides(
                 f"param_overrides[{key!r}] {fields!r} is not realized: it takes "
                 "a mapping of LIF field name to value"
             )
-        for field, value in fields.items():
+        for field in fields:
             if field not in _PARAM_FIELDS:
                 raise ValueError(
                     f"param_overrides[{key!r}] names unknown LIF parameter field "
                     f"{field!r}; expected one of {list(_PARAM_FIELDS)}"
                 )
-            if field == "t_ref_ms":
-                from .emitters_lif import _check_t_ref_ms as _check_tref
-
-                _check_tref(value, label=f"param_overrides[{key!r}]")
-            if field == "tau_syn_ms":
-                from .emitters_lif import _check_tau_syn_ms as _check_tsyn
-
-                _check_tsyn(value, label=f"param_overrides[{key!r}]")
-            if field == "tau_m_ms":
-                from .emitters_lif import _check_tau_m_ms as _check_taum
-
-                _check_taum(value, label=f"param_overrides[{key!r}]")
-            if (
-                not is_real_scalar(value)
-                or not math.isfinite(value)
-            ):
-                raise ValueError(
-                    f"param_overrides[{key!r}][{field!r}]={value!r} is not "
-                    "realized: it takes a finite real number"
-                )
+        _check_lif_override_fields(fields, label=f"param_overrides[{key!r}]")
         matched = [
             i
             for i, row in enumerate(rows)
@@ -147,10 +133,35 @@ def apply_lif_triple_param_overrides(
             column[matched] = float(value)
     if not columns:
         return params
-    return replace(
-        params,
-        **{field: jnp.asarray(column, dtype=params.drive.dtype) for field, column in columns.items()},
-    )
+    target_dtype = params.drive.dtype
+    cast_columns: dict[str, Any] = {}
+    for field, column in columns.items():
+        cast = jnp.asarray(column, dtype=target_dtype)
+        cast_np = np.asarray(cast, dtype=np.float64)
+        if field == "tau_sra_ms":
+            if bool(np.any(np.isnan(cast_np))) or bool(np.any(cast_np <= 0.0)):
+                raise ValueError(
+                    f"param_overrides field {field!r} loses positivity or finiteness "
+                    f"after cast to {target_dtype}"
+                )
+        else:
+            if not bool(np.all(np.isfinite(cast_np))):
+                raise ValueError(
+                    f"param_overrides field {field!r} overflows to non-finite "
+                    f"after cast to {target_dtype}"
+                )
+            if field in ("tau_m_ms", "tau_syn_ms") and bool(np.any(cast_np <= 0.0)):
+                raise ValueError(
+                    f"param_overrides field {field!r} underflows to <= 0 "
+                    f"after cast to {target_dtype}"
+                )
+            if field in ("t_ref_ms", "tau_rp_ms") and bool(np.any(cast_np < 0.0)):
+                raise ValueError(
+                    f"param_overrides field {field!r} is < 0 "
+                    f"after cast to {target_dtype}"
+                )
+        cast_columns[field] = cast
+    return replace(params, **cast_columns)
 
 
 def _lif_bridge_alias_tensor(
@@ -500,7 +511,9 @@ def construct_lif_tensor_model(
                     "order": str(spec["order"]),
                 }
                 if spec.get("rounds") is not None:
-                    entry["rounds"] = int(spec["rounds"])
+                    entry["rounds"] = _require_non_bool_int(
+                        spec["rounds"], "local_inhibition['rounds']"
+                    )
                 if "resolution" in spec:
                     entry["resolution"] = str(spec["resolution"])
                 declared_inhibition.append(entry)
@@ -515,7 +528,9 @@ def construct_lif_tensor_model(
                 "order": str(spec["order"]),
             }
             if spec.get("rounds") is not None:
-                entry["rounds"] = int(spec["rounds"])
+                entry["rounds"] = _require_non_bool_int(
+                    spec["rounds"], "local_inhibition['rounds']"
+                )
             if "resolution" in spec:
                 entry["resolution"] = str(spec["resolution"])
             declared_inhibition.append(entry)
@@ -573,7 +588,14 @@ def construct_lif_tensor_model(
                     f"connection rule {_row.get('name')!r} declares weight_sharing but its "
                     f"compiled sharing_group_of_edge disagrees with compiled_n_edges ({_n})"
                 )
-            _g = [int(g) for g in _g]
+            _g = [
+                _require_non_bool_int(
+                    g,
+                    f"connection rule {_row.get('name')!r} sharing_group_of_edge",
+                    min_value=0,
+                )
+                for g in _g
+            ]
             _base = _next_singleton
             _remapped = [g + _base for g in _g]
             sharing_groups.extend(_remapped)
@@ -670,16 +692,19 @@ def lif_edge_arrays(model: "Any") -> dict[str, Any]:
         )
     if bool((group < 0).any()):
         raise ValueError("lif route sharing groups must be >= 0")
-    shared = bool((model.static.get("lif", {}) or {}).get("sharing_group_of_edge"))
+    raw_groups = (model.static.get("lif", {}) or {}).get("sharing_group_of_edge")
+    shared = raw_groups is not None and len(raw_groups) > 0
     if shared and pre.shape[0]:
         # One executed weight per group: the group mean (per-edge magnitudes
         # from the compiler differ only by the shared scalar-weight convention,
         # so the mean is the shared row the HDP rule accumulates onto).
-        mean = np.zeros(int(group.max()) + 1, dtype=np.float64)
-        count = np.zeros(int(group.max()) + 1, dtype=np.float64)
-        np.add.at(mean, group, weight)
-        np.add.at(count, group, 1.0)
-        weight = (mean / np.maximum(count, 1.0))[group]
+        _, inv = np.unique(group, return_inverse=True)
+        n_groups = int(inv.max()) + 1
+        mean = np.zeros(n_groups, dtype=np.float64)
+        count = np.zeros(n_groups, dtype=np.float64)
+        np.add.at(mean, inv, weight)
+        np.add.at(count, inv, 1.0)
+        weight = (mean / np.maximum(count, 1.0))[inv]
     floored = int(np.sum(delay < 1))
     return {
         "pre": pre,

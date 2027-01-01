@@ -35,7 +35,9 @@ from ._config import Configuration
 from ._construct_adex import _refuse, _unconsumed
 from ._model import Model
 from ._runtime_config import is_finite_real_scalar as _finite_real
+from ._runtime_config import refuse_float64_without_x64
 from .emitters_jansen_rit import _check_jansen_rit_scalars
+from .paradigm import _require_non_bool_int
 
 FAMILY = "jansen_rit"
 COLUMN_TYPE = "column"
@@ -177,13 +179,21 @@ def jansen_rit_drive_from_config(cfg: Any) -> dict[str, Any]:
 
 def jansen_rit_drive_array(drive: Mapping[str, Any], *, seed: int, column: int, n_steps: int, dt_ms: float) -> np.ndarray:
     """p(t) for one column: one uniform draw per ``hold_ms``, held; ``(n_steps,)`` float64."""
+    if not _finite_real(dt_ms) or float(dt_ms) <= 0.0:
+        raise ValueError(f"jansen_rit_drive_array dt_ms={dt_ms!r} must be a finite real number > 0")
+    hold_raw = drive.get("hold_ms") if isinstance(drive, Mapping) else None
+    if not _finite_real(hold_raw) or float(hold_raw) <= 0.0:
+        raise ValueError(f"jansen_rit_drive hold_ms={hold_raw!r} must be a finite real number > 0")
+    n_steps_i = _require_non_bool_int(n_steps, "n_steps", min_value=1)
+    seed_i = _require_non_bool_int(seed, "seed")
+    column_i = _require_non_bool_int(column, "column", min_value=0)
     dt_s = float(dt_ms) / 1000.0
-    hold_s = float(drive["hold_ms"]) / 1000.0
+    hold_s = float(hold_raw) / 1000.0
     # A hold longer than the run is one draw: cap it so the repeat never allocates beyond n_steps.
-    per = min(max(1, int(round(hold_s / dt_s))), max(1, int(n_steps)))
-    n_draw = -(-int(n_steps) // per)
-    rng = np.random.default_rng(int(seed)) if column == 0 else np.random.default_rng([int(seed), int(column)])
-    return np.repeat(rng.uniform(float(drive["low"]), float(drive["high"]), n_draw), per)[: int(n_steps)]
+    per = min(max(1, int(round(hold_s / dt_s))), n_steps_i)
+    n_draw = -(-n_steps_i // per)
+    rng = np.random.default_rng(seed_i) if column_i == 0 else np.random.default_rng([seed_i, column_i])
+    return np.repeat(rng.uniform(float(drive["low"]), float(drive["high"]), n_draw), per)[:n_steps_i]
 
 
 def _column_count(cfg: Any) -> int:
@@ -194,7 +204,12 @@ def _column_count(cfg: Any) -> int:
     if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or int(n) < 1:
         raise ValueError(f"network(n={n!r}) is not realized for the jansen_rit route: it takes an integer >= 1")
     cell_types = net.get("cell_types")
-    if cell_types is not None and dict(cell_types) != {COLUMN_TYPE: 1.0}:
+    if cell_types is not None and not (
+        isinstance(cell_types, Mapping)
+        and set(cell_types) == {COLUMN_TYPE}
+        and _finite_real(cell_types[COLUMN_TYPE])
+        and float(cell_types[COLUMN_TYPE]) == 1.0
+    ):
         raise ValueError(
             f"network(cell_types={cell_types!r}) is not realized for the jansen_rit route: one unit is one "
             f"column, so cell_types is omitted or {{'{COLUMN_TYPE}': 1.0}}"
@@ -244,10 +259,13 @@ def refuse_jansen_rit_simulation(sim: Any, cfg: Configuration) -> None:
         _refuse(*found[0], family=FAMILY)
     for key, want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
         have = cfg.metadata.get(key)
-        if have is not None and float(have) != float(want):
-            raise ValueError(
-                f"runtime({key}={have!r}) conflicts with Simulation({key}={want!r}): set {key} on Simulation only"
-            )
+        if have is not None:
+            if not _finite_real(have):
+                raise ValueError(f"runtime({key}={have!r}) must be a finite real number")
+            if float(have) != float(want):
+                raise ValueError(
+                    f"runtime({key}={have!r}) conflicts with Simulation({key}={want!r}): set {key} on Simulation only"
+                )
 
 
 def construct_jansen_rit_model(cfg: Configuration) -> Model:
@@ -271,7 +289,9 @@ def construct_jansen_rit_model(cfg: Configuration) -> Model:
         "network": cfg.networks[0].get("name") if cfg.networks else None,
         "network_kind": cfg.networks[0].get("kind") if cfg.networks else None,
     }
-    dtype = jnp.dtype(str(cfg.metadata.get("dtype", "float32")))
+    dtype_name = str(cfg.metadata.get("dtype", "float32"))
+    refuse_float64_without_x64(dtype_name)
+    dtype = jnp.dtype(dtype_name)
     return Model(
         cfg=cfg,
         params={"emitter": params, "positions": jnp.zeros((n, 3), dtype=dtype), "edge_list": None},
