@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -63,8 +64,31 @@ SCORECARD_DIR = REPO_ROOT / "artifacts" / "runs" / "benchmark" / "foundational_r
 def _git_sha() -> str:
     return subprocess.run(
         ["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, timeout=60,
     ).stdout.strip()
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(text)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
 
 
 def run_papers(paper_ids: list[str], trace_dir: Path | None = DEFAULT_TRACE_DIR) -> list[dict]:
@@ -102,8 +126,9 @@ def write_scorecard(rows: list[dict], out_dir: Path = SCORECARD_DIR) -> None:
         "confirmed_stable_count": n_pass,
         "papers": rows,
     })
-    (out_dir / "scorecard.json").write_text(
-        json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+    _atomic_write_text(
+        out_dir / "scorecard.json",
+        json.dumps(payload, indent=2) + "\n",
     )
     lines = [
         "# Foundational Source-to-Field Replications (100/100 Noncompensatory Scorecard)",
@@ -118,7 +143,7 @@ def write_scorecard(rows: list[dict], out_dir: Path = SCORECARD_DIR) -> None:
             f"| {r['paper_id']} | {r['title']} | {r['score']}/100 | {r['status']} | {r['backend']} | {r['wall_s']:.2f} |"
         )
     lines.append("")
-    (out_dir / "SUMMARY.md").write_text("\n".join(lines), encoding="utf-8")
+    _atomic_write_text(out_dir / "SUMMARY.md", "\n".join(lines))
 
 
 def main() -> int:

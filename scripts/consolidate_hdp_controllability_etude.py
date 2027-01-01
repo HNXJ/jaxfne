@@ -55,8 +55,31 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+ETUDE_TIMEOUT_S = 600
+
+
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
 def load_json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object in {path}")
+    return data
 
 
 def ensure_etude_receipt(*, force: bool) -> Path:
@@ -68,6 +91,7 @@ def ensure_etude_receipt(*, force: bool) -> Path:
             [sys.executable, str(RUNNERS["etude_simulation"])],
             cwd=ROOT,
             check=True,
+            timeout=ETUDE_TIMEOUT_S,
         )
     if not etude_json.exists():
         raise FileNotFoundError(f"missing etude receipt: {etude_json}")
@@ -196,8 +220,12 @@ def build_manifest(etude: dict[str, Any]) -> dict[str, Any]:
         "etude_id": "hdp_controllability_reachability",
         "status": "CONSOLIDATED",
         "repository": {
-            "branch": subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip(),
-            "sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+            "branch": subprocess.check_output(
+                ["git", "branch", "--show-current"], cwd=ROOT, text=True, timeout=60
+            ).strip(),
+            "sha": subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=60
+            ).strip(),
         },
         "documentation": str(DOCS_MD.relative_to(ROOT)),
         "artifacts": {

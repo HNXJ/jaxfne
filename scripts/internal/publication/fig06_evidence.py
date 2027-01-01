@@ -7,15 +7,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import json
 from dataclasses import dataclass
 from typing import Any
+
+from scripts.internal.publication.pec_protocol import _load_json_strict
 
 _REPO = Path(__file__).resolve().parents[3]
 
 
 def _load(rel: str) -> dict[str, Any]:
-    return json.loads((_REPO / rel).read_text())
+    return _load_json_strict(_REPO / rel)
 
 
 @dataclass(frozen=True)

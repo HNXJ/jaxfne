@@ -59,6 +59,34 @@ K_UNBOUNDED = 0
 DEFAULT_NS = (100, 1000, 5000, 10000)
 DEFAULT_KS = (25, 50, 100, 200, K_UNBOUNDED)
 DEFAULT_BACKENDS = ("dense", "edge_list")
+DEFAULT_CELL_TIMEOUT_S = 600
+
+
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(text: str) -> dict:
+    lines = text.strip().splitlines()
+    if not lines:
+        raise ValueError("cell subprocess produced empty stdout")
+    data = json.loads(
+        lines[-1],
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object from cell, got {type(data).__name__}")
+    return data
 
 # Component classification of the persistent arrays. walk_arrays yields paths
 # of the form ``model.params['emitter'].W``, so match on the top-level params
@@ -209,7 +237,8 @@ def main(argv=None) -> int:
                            "--dt-ms", str(args.dt_ms), "--seed", str(args.seed)]
                     t0 = time.perf_counter()
                     proc = subprocess.run(cmd, capture_output=True, text=True,
-                                          cwd=str(ROOT), env={**os.environ})
+                                          cwd=str(ROOT), env={**os.environ},
+                                          timeout=DEFAULT_CELL_TIMEOUT_S)
                     if proc.returncode != 0:
                         # A refused cell is evidence, not an interruption: the
                         # refusal message is the measurement for that cell.
@@ -218,7 +247,7 @@ def main(argv=None) -> int:
                                "returncode": proc.returncode,
                                "error": proc.stderr.strip().splitlines()[-1:] or [""]}
                     else:
-                        rec = json.loads(proc.stdout.strip().splitlines()[-1])
+                        rec = _load_json_strict(proc.stdout)
                         rec["status"] = "ok"
                     rec["wall_s"] = time.perf_counter() - t0
                     line = json.dumps(rec)

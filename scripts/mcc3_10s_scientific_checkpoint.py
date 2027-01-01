@@ -105,19 +105,19 @@ def mcc3_runtime(enabled: bool) -> jtfne.RuntimeConfig:
 
 def git_head() -> str:
     return subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=60
     ).strip()
 
 
 def git_branch() -> str:
     return subprocess.check_output(
-        ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True, timeout=60
     ).strip()
 
 
 def git_status() -> str:
     return subprocess.check_output(
-        ["git", "status", "--short"], cwd=ROOT, text=True
+        ["git", "status", "--short"], cwd=ROOT, text=True, timeout=60
     ).strip()
 
 
