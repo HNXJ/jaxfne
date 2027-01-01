@@ -14,6 +14,7 @@ NOT constrain synaptic weights, compartment targeting, or dipole geometry.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from typing import Any, Literal, Sequence
 
 PROVENANCE: dict[str, object] = {
@@ -83,7 +84,11 @@ def chen2023_area_composition(
     schema: Literal["full", "e_pv_sst_vip_other", "e_pv_sst"] = "e_pv_sst_vip_other",
     include_chc_in_pv: bool = False,
 ) -> dict[str, float]:
-    """Return normalized neuronal cell-type fractions (summing to 1.0) for `area`."""
+    """Return normalized neuronal cell-type fractions (summing to 1.0) for `area`.
+
+    When ``include_chc_in_pv=True``, ``CHC`` is added to ``PV`` and zeroed in
+    ``schema='full'`` (or omitted from ``Other_I`` in collapsed schemas).
+    """
     if area in CHEN2023_CONFLICT_7A_AREAS:
         raise ValueError(f"Area {area!r} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)")
     if area not in CHEN2023_AREA_NEURONAL_COMPOSITIONS:
@@ -91,6 +96,9 @@ def chen2023_area_composition(
     raw = dict(CHEN2023_AREA_NEURONAL_COMPOSITIONS[area])
     pv = raw["PV"] + (raw["CHC"] if include_chc_in_pv else 0.0)
     if schema == "full":
+        if include_chc_in_pv:
+            raw["PV"] = pv
+            raw["CHC"] = 0.0
         return raw
     if schema == "e_pv_sst_vip_other":
         other = raw["LAMP5"] + raw["RELN"] + (0.0 if include_chc_in_pv else raw["CHC"])
@@ -329,7 +337,13 @@ def chen2023_layer_cell_types(
     include_chc_in_pv: bool = False,
     four_class: bool = True,
 ) -> dict[str, dict[str, float]]:
-    """Return per-present-layer cell-type fractions for a Chen 2023 area."""
+    """Return per-present-layer cell-type fractions for a Chen 2023 area.
+
+    When ``four_class=True``, ``LAMP5``, ``RELN``, and (when
+    ``include_chc_in_pv=False``) ``CHC`` are folded into ``VIP``. When
+    ``four_class=False``, those subclasses are returned under ``Other_I``.
+    When ``include_chc_in_pv=True``, ``CHC`` is added to ``PV``.
+    """
     if area in CHEN2023_CONFLICT_7A_AREAS:
         raise ValueError(f"Area {area!r} is quarantined under CONFLICT_7A (parcellation conflict; see OPEN-84)")
     if area not in CHEN2023_DERIVED_LAYER_COMPOSITIONS_6L:
@@ -414,12 +428,21 @@ def build_macaque_multi_area_columns(
     p_feedforward: float = 0.3,
     p_feedback: float = 0.2,
 ):
-    """Build a multi-area Configuration with per-area Chen 2023 6-layer populations and compositions."""
+    """Build a multi-area Configuration with per-area Chen 2023 6-layer populations and compositions.
+
+    Note: ``Configuration.layer_fractions`` stores a single global z-band mapping.
+    When all requested areas share the same layer set, ``areas[0]``'s Chen 2023
+    z-bands are applied globally; when layer sets differ (e.g. granular and
+    agranular areas mixed), ``CANONICAL_Z_BANDS`` is applied globally. The chosen
+    source is recorded in ``cfg.metadata["anatomy_preset"]["z_band_source"]``.
+    """
     from .builders import CANONICAL_Z_BANDS, Configuration
 
     area_list = list(areas)
     if not area_list:
         raise ValueError("areas must not be empty")
+    if len(set(area_list)) != len(area_list):
+        raise ValueError(f"areas must not contain duplicates, got {area_list!r}")
     cfg = Configuration().areas(area_list)
     per_area_agranular: dict[str, bool] = {}
     layer_sets: list[tuple[str, ...]] = []
@@ -436,8 +459,10 @@ def build_macaque_multi_area_columns(
         )
 
     if len(set(layer_sets)) == 1:
+        z_band_source = area_list[0]
         cfg = cfg.layer_fractions(chen2023_layer_z_bands(area_list[0]))
     else:
+        z_band_source = "CANONICAL_Z_BANDS"
         cfg = cfg.layer_fractions(dict(CANONICAL_Z_BANDS))
 
     for lo, hi in zip(area_list[:-1], area_list[1:]):
@@ -446,7 +471,7 @@ def build_macaque_multi_area_columns(
             target_area=hi,
             mode="sparse",
             p_feedforward=p_feedforward,
-            p_feedback=p_feedback,
+            p_feedback=0.0,
             feedforward_weight_range=(0.5, 2.0),
             feedback_weight_range=(0.3, 1.5),
         )
@@ -454,7 +479,7 @@ def build_macaque_multi_area_columns(
             source_area=hi,
             target_area=lo,
             mode="sparse",
-            p_feedforward=p_feedforward,
+            p_feedforward=0.0,
             p_feedback=p_feedback,
             feedforward_weight_range=(0.5, 2.0),
             feedback_weight_range=(0.3, 1.5),
@@ -466,6 +491,7 @@ def build_macaque_multi_area_columns(
             "source": "Chen2023",
             "doi": PROVENANCE["doi"],
             "areas": area_list,
+            "z_band_source": z_band_source,
             "per_area_agranular": per_area_agranular,
             "coverage_ratios": {a: CHEN2023_PARTIAL_COVERAGE.get(a, 1.0) for a in area_list},
             "between_animal_status": "UNKNOWN_OPEN84",
@@ -488,8 +514,19 @@ CHEN2023_PRESET_HIERARCHIES: dict[str, tuple[str, ...]] = {
 
 def _largest_remainder_counts(fractions: Mapping[str, float], total: int) -> dict[str, int]:
     """Allocate integer counts summing to ``total`` by Hamilton largest-remainder."""
+    if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+        raise ValueError(f"total must be a non-negative int, got {total!r}")
+    if not fractions:
+        raise ValueError("fractions must not be empty")
     keys = list(fractions.keys())
-    raw = {k: float(fractions[k]) * total for k in keys}
+    vals = [float(fractions[k]) for k in keys]
+    if not all(math.isfinite(v) for v in vals):
+        raise ValueError("fractions must be finite")
+    if any(v < 0.0 for v in vals):
+        raise ValueError("fractions must be non-negative")
+    if not math.isclose(sum(vals), 1.0, abs_tol=1e-9):
+        raise ValueError(f"fractions must sum to 1.0, got {sum(vals)!r}")
+    raw = {k: v * total for k, v in zip(keys, vals)}
     counts = {k: int(raw[k] // 1) for k in keys}
     rem = total - sum(counts.values())
     if rem > 0:
@@ -614,6 +651,8 @@ def chen2023_hierarchy_specs(
     include_chc_in_pv: bool = False,
 ) -> list[dict[str, Any]]:
     """Return ordered per-area population specs for a preset hierarchy or sequence of areas."""
+    if isinstance(preset_or_areas, (bytes, bytearray)):
+        raise TypeError("preset_or_areas must be a preset str or sequence of area str, not bytes")
     if isinstance(preset_or_areas, str):
         if preset_or_areas not in CHEN2023_PRESET_HIERARCHIES:
             raise KeyError(
@@ -625,6 +664,8 @@ def chen2023_hierarchy_specs(
         areas = tuple(preset_or_areas)
         if not areas:
             raise ValueError("areas sequence must not be empty")
+        if not all(isinstance(a, str) for a in areas):
+            raise TypeError("areas sequence elements must be str")
     return [
         chen2023_population_spec(
             a,
