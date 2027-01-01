@@ -1047,6 +1047,59 @@ def simulate_hh(
             record_comp=record_comp, _prevalidated=_prevalidated,
         )
 
+    cfg, consts, carry0, I_all, _, _ = _prepare_hh_single_scan(
+        params, n_steps=n_steps, dt_ms=dt_ms,
+        edge_pre=edge_pre, edge_post=edge_post, edge_weight=edge_weight,
+        edge_receptor=edge_receptor, receptor_e_rev=receptor_e_rev,
+        receptor_tau_r=receptor_tau_r, receptor_tau_d=receptor_tau_d,
+        receptor_slope=receptor_slope, receptor_vth=receptor_vth,
+        receptor_s0=receptor_s0, ou_tau=ou_tau, ou_sigma=ou_sigma,
+        ou_key=ou_key, noise_gain=noise_gain, I_ext=I_ext,
+        V0_mV=V0_mV, gate_init=gate_init, record_v=record_v,
+        _prevalidated=_prevalidated,
+    )
+    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_scan(cfg, consts, carry0, I_all)
+    result = {
+        "spikes": ys[0] if record_v else ys,
+        "v": v,
+        "m": m,
+        "h": h,
+        "n": n,
+        "ou": ou,
+        "s": s,
+        "held_steps": {"s": n_held_s, "ou": n_held_ou},
+    }
+    if record_v:
+        result["V_mV"] = ys[1]
+    return result
+
+
+def _prepare_hh_single_scan(
+    params: HHParams,
+    *,
+    n_steps: int,
+    dt_ms: float,
+    edge_pre=None,
+    edge_post=None,
+    edge_weight=None,
+    edge_receptor=None,
+    receptor_e_rev=(),
+    receptor_tau_r=(),
+    receptor_tau_d=(),
+    receptor_slope=(),
+    receptor_vth=(),
+    receptor_s0: float = HH_GRADED_S0_DEFAULT,
+    ou_tau=None,
+    ou_sigma=None,
+    ou_key=None,
+    noise_gain: float = 1.0,
+    I_ext=None,
+    V0_mV=None,
+    gate_init=None,
+    record_v: bool = True,
+    _prevalidated: bool = False,
+):
+    """Validate single-compartment HH inputs and return scan arguments."""
     N = int(jnp.shape(params.gNa_mS_cm2)[0])
     dtype = jnp.asarray(params.gNa_mS_cm2).dtype
     e_rev = np.asarray(receptor_e_rev, dtype=np.float64).reshape(-1)
@@ -1108,6 +1161,7 @@ def simulate_hh(
         # jnp.asarray above is a tracer under the batch jit.
         if not _prevalidated and not _host_all(ou_sigma, dtype, sig_j, jnp.isfinite):
             raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
+    sig_base = sig_j
     if _prevalidated:
         # Batch path: this element's gain was validated on the host and the
         # slice may be a tracer, so take it as-is without value judgments.
@@ -1239,20 +1293,7 @@ def simulate_hh(
         I_const=I_const,
         thr=thr,
     )
-    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_scan(cfg, consts, carry0, I_all)
-    result = {
-        "spikes": ys[0] if record_v else ys,
-        "v": v,
-        "m": m,
-        "h": h,
-        "n": n,
-        "ou": ou,
-        "s": s,
-        "held_steps": {"s": n_held_s, "ou": n_held_ou},
-    }
-    if record_v:
-        result["V_mV"] = ys[1]
-    return result
+    return cfg, consts, carry0, I_all, sig_base, g_init is None
 
 
 def _simulate_hh_multi(
@@ -1292,6 +1333,69 @@ def _simulate_hh_multi(
     Same split as the single-compartment path, with per-compartment HH
     gates and the reference implicit voltage solve over the axial tree.
     """
+    cfg, consts, carry0, I_all_j, _, _ = _prepare_hh_multi_scan(
+        params, n_steps=n_steps, dt_ms=dt_ms,
+        edge_pre=edge_pre, edge_post=edge_post, edge_weight=edge_weight,
+        edge_receptor=edge_receptor, receptor_e_rev=receptor_e_rev,
+        receptor_tau_r=receptor_tau_r, receptor_tau_d=receptor_tau_d,
+        receptor_slope=receptor_slope, receptor_vth=receptor_vth,
+        receptor_s0=receptor_s0, ou_tau=ou_tau, ou_sigma=ou_sigma,
+        ou_key=ou_key, noise_gain=noise_gain, I_ext=I_ext,
+        I_ext_nA=I_ext_nA, V0_mV=V0_mV, gate_init=gate_init,
+        record_v=record_v, morphology=morphology,
+        edge_pre_comp=edge_pre_comp, edge_post_comp=edge_post_comp,
+        edge_weight_uS=edge_weight_uS, stim_comp=stim_comp,
+        record_comp=record_comp, _prevalidated=_prevalidated,
+    )
+    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_multi_scan(cfg, consts, carry0, I_all_j)
+    result = {
+        "spikes": ys[0] if record_v else ys,
+        "v": v,
+        "m": m,
+        "h": h,
+        "n": n,
+        "ou": ou,
+        "s": s,
+        "held_steps": {"s": n_held_s, "ou": n_held_ou},
+    }
+    if record_v:
+        result["V_mV"] = ys[1]
+    return result
+
+
+def _prepare_hh_multi_scan(
+    params: HHParams,
+    *,
+    n_steps: int,
+    dt_ms: float,
+    edge_pre=None,
+    edge_post=None,
+    edge_weight=None,
+    edge_receptor=None,
+    receptor_e_rev=(),
+    receptor_tau_r=(),
+    receptor_tau_d=(),
+    receptor_slope=(),
+    receptor_vth=(),
+    receptor_s0: float = HH_GRADED_S0_DEFAULT,
+    ou_tau=None,
+    ou_sigma=None,
+    ou_key=None,
+    noise_gain: float = 1.0,
+    I_ext=None,
+    I_ext_nA=None,
+    V0_mV=None,
+    gate_init=None,
+    record_v: bool = True,
+    morphology=None,
+    edge_pre_comp=None,
+    edge_post_comp=None,
+    edge_weight_uS=None,
+    stim_comp=None,
+    record_comp=None,
+    _prevalidated: bool = False,
+):
+    """Validate multi-compartment HH inputs and return scan arguments."""
     if morphology is None:
         raise ValueError(
             "morphology is required when any compartment selection or "
@@ -1337,7 +1441,7 @@ def _simulate_hh_multi(
         if w_us_host is not None and int(w_us_host.shape[0]) == 0:
             # An empty uS list behaves like an empty density list: no edges,
             # even when the cell/post/receptor lists are absent.
-            return _simulate_hh_multi(
+            return _prepare_hh_multi_scan(
                 params, n_steps=n_steps, dt_ms=dt_ms,
                 edge_pre=None, edge_post=None, edge_weight=None,
                 edge_receptor=None, receptor_e_rev=receptor_e_rev,
@@ -1427,6 +1531,7 @@ def _simulate_hh_multi(
         if not bool(np.all(np.isfinite(sig_host))):
             raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
         sig_j = jnp.asarray(ou_sigma, dtype)
+    sig_base = sig_j
     if _prevalidated:
         # Batch path: this element's gain was validated on the host and the
         # slice may be a tracer, so take it as-is without value judgments.
@@ -1651,20 +1756,7 @@ def _simulate_hh_multi(
         hines_levels=hines_levels,
         hines_order=hines_order,
     )
-    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_multi_scan(cfg, consts, carry0, I_all_j)
-    result = {
-        "spikes": ys[0] if record_v else ys,
-        "v": v,
-        "m": m,
-        "h": h,
-        "n": n,
-        "ou": ou,
-        "s": s,
-        "held_steps": {"s": n_held_s, "ou": n_held_ou},
-    }
-    if record_v:
-        result["V_mV"] = ys[1]
-    return result
+    return cfg, consts, carry0, I_all_j, sig_base, onehot_j
 
 
 # Keys that may vary across the leading batch axis of simulate_hh_batch.
@@ -1680,6 +1772,83 @@ _HH_BATCH_KEYS = (
     "V0_mV",
     "noise_gain",
 )
+
+
+class _HHBatchConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_hh_batch`."""
+
+    scan_cfg: _HHScanConfig | _HHMultiScanConfig
+    is_multi: bool
+    gate_init_is_none: bool
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_hh_batch(
+    bcfg: _HHBatchConfig,
+    consts: _HHScanConsts | _HHMultiScanConsts,
+    carry0,
+    I_all,
+    sig_base: jax.Array,
+    onehot_j: jax.Array | None,
+    stacked: dict[str, jax.Array],
+):
+    """Module-level jitted vmap kernel for :func:`simulate_hh_batch`."""
+    scan_cfg = bcfg.scan_cfg
+    is_multi = bcfg.is_multi
+    gate_init_is_none = bcfg.gate_init_is_none
+    dtype = scan_cfg.dtype
+
+    def _single(slices):
+        c_updates: dict[str, Any] = {}
+        i_all_i = I_all
+        c_v, c_m, c_h, c_n, c_ou, c_s, c_prev, c_key, c_hs, c_hou = carry0
+
+        if "edge_weight" in slices:
+            c_updates["w_j"] = jnp.asarray(slices["edge_weight"], dtype)
+        if "noise_gain" in slices:
+            c_updates["sig_j"] = sig_base * jnp.asarray(slices["noise_gain"])
+        if "ou_key" in slices:
+            c_key = slices["ou_key"]
+        if "I_ext" in slices:
+            i_arr = jnp.asarray(slices["I_ext"], dtype)
+            if is_multi:
+                assert onehot_j is not None
+                if i_arr.ndim == 1:
+                    c_updates["I_const_j"] = i_arr[:, None] * onehot_j
+                    i_all_i = None
+                else:
+                    c_updates["I_const_j"] = jnp.zeros((scan_cfg.N, scan_cfg.C), dtype)
+                    i_all_i = i_arr[:, :, None] * onehot_j[None]
+            else:
+                if i_arr.ndim == 1:
+                    c_updates["I_const"] = i_arr
+                    i_all_i = None
+                else:
+                    c_updates["I_const"] = jnp.zeros((scan_cfg.N,), dtype)
+                    i_all_i = i_arr
+        if "V0_mV" in slices:
+            v0_i = jnp.asarray(slices["V0_mV"], dtype)
+            if is_multi:
+                if v0_i.shape == (scan_cfg.N,):
+                    v0_i = jnp.broadcast_to(v0_i[:, None], (scan_cfg.N, scan_cfg.C))
+                c_v = v0_i
+                c_prev = v0_i
+            else:
+                c_v = v0_i
+                c_prev = v0_i
+                if gate_init_is_none:
+                    m0_i, h0_i, n0_i = hh_gate_inf(v0_i)
+                    c_m = jnp.asarray(m0_i, dtype)
+                    c_h = jnp.asarray(h0_i, dtype)
+                    c_n = jnp.asarray(n0_i, dtype)
+
+        consts_i = consts._replace(**c_updates) if c_updates else consts
+        carry0_i = (c_v, c_m, c_h, c_n, c_ou, c_s, c_prev, c_key, c_hs, c_hou)
+        if is_multi:
+            return _run_hh_multi_scan(scan_cfg, consts_i, carry0_i, i_all_i)
+        return _run_hh_scan(scan_cfg, consts_i, carry0_i, i_all_i)
+
+    return jax.vmap(_single)(stacked)
 
 
 def simulate_hh_batch(
@@ -1707,12 +1876,11 @@ def simulate_hh_batch(
     (element 0 through :func:`simulate_hh` itself, the rest against the same
     value rules), and point-process inputs (``edge_weight_uS``,
     ``I_ext_nA``) are converted to density forms on the host per element, so
-    the traced kernel only ever sees the density path. The traced kernel runs
-    with the internal ``_prevalidated`` flag, which skips only those
-    already-done value checks; the public serial path is unchanged for every
-    input, concrete and traced. The batch runs under
-    ``jax.jit(jax.vmap(...))`` with ``n_steps``, ``dt_ms`` and ``morphology``
-    closed over (static). Output leaves match :func:`simulate_hh` with one
+    the traced kernel only ever sees the density path. The batch runs under
+    the hoisted module-level :func:`_run_hh_batch` kernel with static
+    scan configuration (``n_steps``, ``dt_ms``, array shapes, flags,
+    ``dtype``) and all numerical arrays passed as traced arguments.
+    Output leaves match :func:`simulate_hh` with one
     leading batch axis (``spikes`` ``[B, n_steps, N]``, ``V_mV``
     ``[B, n_steps, N]``, final states ``[B, N]``, ``held_steps`` counts
     ``[B]``).
@@ -1845,13 +2013,32 @@ def simulate_hh_batch(
                     f"got {nA.shape}"
                 )
 
-    # Host validation: element 0 runs through simulate_hh itself (exact
-    # shared and per-element errors), the rest against the same value rules
-    # (shapes are static and raise inside the traced call either way).
+    # Host validation: element 0 runs through the same prepare/validate path
+    # as simulate_hh (exact shared and per-element errors), the rest against
+    # the same value rules (shapes are static and raise inside the traced call
+    # either way).
     elem0 = dict(shared)
     for key, arr in stacked.items():
         elem0[key] = arr[0]
-    simulate_hh(params, n_steps=n_steps, dt_ms=dt_ms, **elem0)
+    is_multi = (
+        elem0.get("morphology") is not None
+        or elem0.get("edge_pre_comp") is not None
+        or elem0.get("edge_post_comp") is not None
+        or elem0.get("edge_weight_uS") is not None
+        or elem0.get("stim_comp") is not None
+        or elem0.get("record_comp") is not None
+        or elem0.get("I_ext_nA") is not None
+    )
+    if is_multi:
+        scan_cfg, consts, carry0, I_all, sig_base, onehot_j = _prepare_hh_multi_scan(
+            params, n_steps=n_steps, dt_ms=dt_ms, **elem0
+        )
+        gate_init_is_none = False
+    else:
+        scan_cfg, consts, carry0, I_all, sig_base, gate_init_is_none = _prepare_hh_single_scan(
+            params, n_steps=n_steps, dt_ms=dt_ms, **elem0
+        )
+        onehot_j = None
 
     sig_shared = shared.get("ou_sigma")
     signp = None if sig_shared is None else np.asarray(sig_shared, dtype=np.float64)
@@ -1903,10 +2090,24 @@ def simulate_hh_batch(
         if eff and not key_present_shared and "ou_key" not in stacked:
             raise ValueError("ou_key is required when ou_sigma * noise_gain is nonzero")
 
-    def _single(slices):
-        kw = dict(shared)
-        kw.update(slices)
-        return simulate_hh(params, n_steps=n_steps, dt_ms=dt_ms,
-                           _prevalidated=True, **kw)
-
-    return jax.jit(jax.vmap(_single))(stacked)
+    bcfg = _HHBatchConfig(
+        scan_cfg=scan_cfg,
+        is_multi=is_multi,
+        gate_init_is_none=gate_init_is_none,
+    )
+    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_batch(
+        bcfg, consts, carry0, I_all, sig_base, onehot_j, stacked
+    )
+    result = {
+        "spikes": ys[0] if scan_cfg.record_v else ys,
+        "v": v,
+        "m": m,
+        "h": h,
+        "n": n,
+        "ou": ou,
+        "s": s,
+        "held_steps": {"s": n_held_s, "ou": n_held_ou},
+    }
+    if scan_cfg.record_v:
+        result["V_mV"] = ys[1]
+    return result
