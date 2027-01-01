@@ -187,10 +187,10 @@ def synapse_weights_in_depth_range(cell: CableCell, z_min: float, z_max: float) 
 def _positive(name: str, v: float) -> float:
     if _is_bool_like(v):
         raise ValueError(f"{name} must be finite and positive, not boolean; got {v!r}")
-    v = float(v)
-    if not (np.isfinite(v) and v > 0):
+    fv = _finite_real(name, v)
+    if fv <= 0:
         raise ValueError(f"{name} must be finite and positive; got {v!r}")
-    return v
+    return fv
 
 
 def _finite_real(name: str, v: Any) -> float:
@@ -478,7 +478,11 @@ class ElectrodeProbe:
             raise ValueError("positions_um must be finite")
         angle = _finite_real("angle_deg", self.angle_deg)
         azimuth = _finite_real("azimuth_deg", self.azimuth_deg)
-        if not isinstance(self.tip_um, (tuple, list, np.ndarray, jax.Array)) or len(self.tip_um) != 3:
+        if (
+            not isinstance(self.tip_um, (tuple, list, np.ndarray, jax.Array))
+            or (isinstance(self.tip_um, (np.ndarray, jax.Array)) and self.tip_um.ndim != 1)
+            or len(self.tip_um) != 3
+        ):
             raise ValueError(f"tip_um must be a 3-tuple of finite real scalars, got {self.tip_um!r}")
         tip = tuple(_finite_real("tip_um", x) for x in self.tip_um)
         r_e = _finite_real("contact_impedance_mohm", self.contact_impedance_mohm)

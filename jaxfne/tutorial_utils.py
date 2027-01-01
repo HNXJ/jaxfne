@@ -1253,8 +1253,14 @@ def make_stimulus(
     elif kind == "pulses":
         period_ms = _finite_real_scalar(pulse_period_ms, "pulse_period_ms")
         width_ms = _finite_real_scalar(pulse_width_ms, "pulse_width_ms")
-        pulse_period_dt = int(round(period_ms / dt_ms))
-        pulse_width_dt = int(round(width_ms / dt_ms))
+        try:
+            pulse_period_dt = int(round(period_ms / dt_ms))
+            pulse_width_dt = int(round(width_ms / dt_ms))
+        except OverflowError as exc:
+            raise ValueError(
+                f"pulse_period_ms={period_ms} or pulse_width_ms={width_ms} overflows "
+                f"when divided by dt_ms={dt_ms}"
+            ) from exc
         if pulse_period_dt < 1:
             raise ValueError(
                 f"pulse_period_dt must be >= 1; got {pulse_period_dt} "
@@ -1752,21 +1758,20 @@ def simulate_laminar_trials(
     drive_sched = np.zeros((n_steps, n_neurons), dtype=np.float32)
     if target_cells is not None:
         tc = np.asarray(target_cells)
-        if tc.size > 0:
-            if tc.dtype == np.bool_:
-                if tc.ndim != 1 or tc.shape[0] != n_neurons:
-                    raise ValueError(
-                        f"boolean target_cells mask must have shape ({n_neurons},); got {tc.shape}"
-                    )
-                tc_idx = np.flatnonzero(tc)
-            elif np.issubdtype(tc.dtype, np.integer):
-                tc_idx = tc.astype(int, copy=False).reshape(-1)
-            else:
+        if tc.dtype == np.bool_:
+            if tc.ndim != 1 or tc.shape[0] != n_neurons:
                 raise ValueError(
-                    f"target_cells must contain integer indices or a boolean mask; got dtype {tc.dtype}"
+                    f"boolean target_cells mask must have shape ({n_neurons},); got {tc.shape}"
                 )
-            if tc_idx.size > 0:
-                drive_sched[:, tc_idx] = stim_vec[:, None]
+            tc_idx = np.flatnonzero(tc)
+        elif np.issubdtype(tc.dtype, np.integer):
+            tc_idx = tc.astype(int, copy=False).reshape(-1)
+        else:
+            raise ValueError(
+                f"target_cells must contain integer indices or a boolean mask; got dtype {tc.dtype}"
+            )
+        if tc_idx.size > 0:
+            drive_sched[:, tc_idx] = stim_vec[:, None]
     drive_sched_j = jnp.asarray(drive_sched)
 
     # Output arrays (tensor contract preserved)

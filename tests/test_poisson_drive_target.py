@@ -64,10 +64,10 @@ def test_all_and_default_target_drive_every_neuron():
 
 def test_probability_over_one_raises():
     """rate_hz * dt_ms / 1000 > 1 is refused, not clamped."""
-    with pytest.raises(ValueError, match="exceeds 1"):
+    with pytest.raises(ValueError, match=r"in \[0, 1\]"):
         _make_poisson_drive(10, N, rate_hz=5000.0, amplitude=4.0, dt_ms=DT, seed=1,
                             target="all")
-    with pytest.raises(ValueError, match="exceeds 1"):
+    with pytest.raises(ValueError, match=r"in \[0, 1\]"):
         _simulate(_model(), rate_hz=5000.0)
 
 

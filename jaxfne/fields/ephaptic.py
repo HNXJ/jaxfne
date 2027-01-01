@@ -208,6 +208,10 @@ def kirchhoff_planar_source_matrix(plane_weights: jax.Array | np.ndarray, tol: f
             raise ValueError(f"plane_weights must be real numeric (not bool), got dtype {given.dtype}")
         if np.iscomplexobj(given):
             raise ValueError(f"plane_weights must be real, got dtype {given.dtype}")
+        if given.dtype.kind in ("U", "S", "O"):
+            raise ValueError(
+                f"plane_weights must be finite real numeric, got dtype {given.dtype}"
+            )
         if given.ndim != 2 or given.shape[0] <= 0 or given.shape[1] <= 0:
             raise ValueError(f"plane_weights must be a non-empty 2D array, got shape {given.shape}")
         try:

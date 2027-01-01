@@ -253,7 +253,7 @@ def _tune_matrix_agsdr_optax(
 
     lows = jnp.asarray([b[0] for b in bounds_list], dtype=_wdtype_outer)
     highs = jnp.asarray([b[1] for b in bounds_list], dtype=_wdtype_outer)
-    center_arr = 0.5 * (lows + highs)
+    center_arr = lows + 0.5 * (highs - lows)
 
     best_score = float("inf")
     best_parameters: dict = {}

@@ -241,7 +241,13 @@ def _validate_multinomial_in_degree(label: str, in_degree: Any) -> "float | None
             f"{label} in_degree with sampling='multinomial' must be a finite "
             f"positive number (the mean in-degree); got {in_degree!r}"
         )
-    value = float(in_degree)
+    try:
+        value = float(in_degree)
+    except OverflowError as exc:
+        raise ValueError(
+            f"{label} in_degree with sampling='multinomial' must be a finite "
+            f"positive number (the mean in-degree); got {in_degree!r}"
+        ) from exc
     if not math.isfinite(value) or value <= 0.0:
         raise ValueError(
             f"{label} in_degree with sampling='multinomial' must be a finite "

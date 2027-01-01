@@ -135,6 +135,8 @@ def spectrogram(signals: Any, **kwargs: Any) -> Any:
 
     dt_ms_f = _validate_positive_real(dt_ms, "dt_ms")
     fs = 1000.0 / dt_ms_f
+    if data.ndim > 1 and data.shape[1] == 0:
+        raise ValueError("spectrogram requires a non-empty 1D or 2D signal")
     x = np.asarray(data[:, 0] if data.ndim > 1 else data)
     if x.ndim != 1 or x.size == 0:
         raise ValueError("spectrogram requires a non-empty 1D or 2D signal")

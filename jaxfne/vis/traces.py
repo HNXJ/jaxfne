@@ -486,6 +486,17 @@ def summary(signals: Any, **kwargs: Any) -> Any:
     import matplotlib.pyplot as plt
 
     dt_ms = kwargs.pop("dt_ms", None)
+    if dt_ms is None:
+        meta = (
+            getattr(signals, "metadata", {})
+            if not isinstance(signals, dict)
+            else signals.get("metadata", {})
+        )
+        dt_ms_raw = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
+    else:
+        dt_ms_raw = dt_ms
+    dt_ms = _validate_positive_real(dt_ms_raw, "dt_ms")
+
     fig = plt.figure(figsize=(12, 8), **kwargs)
 
     # 3 Panels
@@ -509,17 +520,6 @@ def summary(signals: Any, **kwargs: Any) -> Any:
 
     if time_ms is None:
         time_ms = np.arange(spikes.shape[0])
-
-    if dt_ms is None:
-        meta = (
-            getattr(signals, "metadata", {})
-            if not isinstance(signals, dict)
-            else signals.get("metadata", {})
-        )
-        dt_ms_raw = meta.get("dt_ms", 0.1) if isinstance(meta, dict) else 0.1
-    else:
-        dt_ms_raw = dt_ms
-    dt_ms = _validate_positive_real(dt_ms_raw, "dt_ms")
 
     t_idx, n_idx = np.where(spikes > 0)
     ax1.scatter(time_ms[t_idx], n_idx, s=1, c="#228be6", marker="|")

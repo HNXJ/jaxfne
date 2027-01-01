@@ -3454,12 +3454,18 @@ def _wire_connection(
                     f"{reversal_mV!r} for mechanism {conn.mechanism!r}"
                 )
             try:
-                mech_params["reversal_mV"] = float(reversal_mV)
+                rev_f = float(reversal_mV)
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValueError(
                     f"P-023: {label} declares non-numeric reversal potential "
                     f"{reversal_mV!r} for mechanism {conn.mechanism!r}"
                 ) from exc
+            if not math.isfinite(rev_f):
+                raise ValueError(
+                    f"P-023: {label} declares non-finite reversal potential "
+                    f"{reversal_mV!r} for mechanism {conn.mechanism!r}"
+                )
+            mech_params["reversal_mV"] = rev_f
         cfg = cfg.mechanisms(name=mech_name, kind=conn.mechanism, params=mech_params)
         declared_mechanisms[mech_key] = mech_name
 

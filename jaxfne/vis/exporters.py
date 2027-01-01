@@ -69,10 +69,8 @@ def export_figure(fig, path, *, formats: tuple = ("html",), dpi: int = 150) -> d
             out = path.with_suffix(f".{fmt}")
             if fmt == "html":
                 fig.write_html(str(out), include_plotlyjs="cdn")
-            elif fmt in ("png", "svg", "pdf"):
-                _write_image(fig, str(out))
             else:
-                raise ValueError(f"unsupported plotly export format: {fmt!r}")
+                _write_image(fig, str(out))
             written[fmt] = str(out)
     else:
         for fmt in validated_formats:

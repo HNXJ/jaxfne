@@ -520,10 +520,10 @@ def project_model_sources(
     return replace(out, diagnostics=diagnostics)
 
 
-def _parse_dt_ms(value: Any, *, allow_zero: bool = False) -> float:
+def _parse_dt_ms(value: Any, *, allow_zero: bool = False, name: str = "dt_ms") -> float:
     """Validate and convert a concrete real scalar ``dt_ms`` to float."""
     op = ">=" if allow_zero else ">"
-    err = f"dt_ms must be finite and {op} 0; got {value!r}"
+    err = f"{name} must be finite and {op} 0; got {value!r}"
     if isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating)):
         raise ValueError(err)
     ndim = getattr(value, "ndim", None)
@@ -941,8 +941,7 @@ def exponential_synaptic_trace(
 ) -> jax.Array:
     """Documented public function `exponential_synaptic_trace`."""
     if not _holds_tracer(tau_ms):
-        if isinstance(tau_ms, bool) or not math.isfinite(float(tau_ms)) or float(tau_ms) <= 0.0:
-            raise ValueError(f"tau_ms must be finite and > 0; got {tau_ms!r}")
+        _parse_dt_ms(tau_ms, name="tau_ms")
     if not _holds_tracer(dt_ms):
         _parse_dt_ms(dt_ms, allow_zero=True)
     jdtype = _infer_proxy_dtype(spikes)
@@ -1045,6 +1044,7 @@ def teaching_control_spectrolaminar_resonance_source(
 
     This source directly injects hard-coded spectrolaminar profiles and is EXCLUDED from default evidence path.
     """
+    dt_ms = _parse_dt_ms(dt_ms)
     if control_params is None:
         control_params = {
             "alpha_beta_gain": 1.0,
