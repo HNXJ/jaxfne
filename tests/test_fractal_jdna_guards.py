@@ -229,6 +229,57 @@ def test_simconfig_allows_max_spikes_zero():
     assert int(np.asarray(out["events"]).sum()) == 0
 
 
+@pytest.mark.parametrize("plasticity", ["byte", "float"])
+def test_simconfig_allows_max_spikes_zero_plastic(plasticity):
+    g = _base_genome(
+        module=(
+            CellType("E", "E", 40, True, i_ext_pA=800.0),
+            CellType("PV", "PV", 20, False, i_ext_pA=100.0),
+        ),
+        conns=(Conn("E", "E", 8, 0.05, plastic=True),),
+    )
+    sim = FractalSim(g, SimConfig(max_spikes=0, block=8, plasticity=plasticity))
+    st0 = sim.init()
+    before = {k: np.array(v) for k, v in st0["W"].items()}
+    st1, out = sim.run(st0, 400)
+    assert int(np.asarray(out["n_spikes"]).sum()) > 0
+    assert int(np.asarray(out["overflow_spikes"]).sum()) == int(np.asarray(out["n_spikes"]).sum())
+    assert int(np.asarray(out["events"]).sum()) == 0
+    assert all(np.array_equal(before[k], np.asarray(st1["W"][k])) for k in before)
+
+
+def test_huge_int_rejected_without_overflow_error():
+    huge = 10**400
+    g = _base_genome()
+    for field in ("dt_ms", "tau_trace_ms", "a_plus", "a_minus", "rho", "w_jitter",
+                  "instar_rate", "instar_gate", "instar_source", "instar_slow"):
+        with pytest.raises(ValueError):
+            fj.compile_genome(_base_genome(**{field: huge}))
+    for field in ("i_ext_pA", "i_jitter", "ext_rate_hz", "ext_weight_nS"):
+        bad_cell = dataclasses.replace(g.module[0], **{field: huge})
+        with pytest.raises(ValueError, match=field):
+            fj.compile_genome(dataclasses.replace(g, module=(bad_cell, g.module[1])))
+    for field in ("k0", "weight_nS", "rho", "w_max_nS"):
+        bad_conn = dataclasses.replace(g.conns[0], **{field: huge})
+        with pytest.raises(ValueError, match=field):
+            fj.compile_genome(dataclasses.replace(g, conns=(bad_conn,)))
+    with pytest.raises(ValueError, match="receptor_tau_ms"):
+        fj.compile_genome(_base_genome(receptor_tau_ms=(huge, 5.0)))
+    with pytest.raises(ValueError, match="receptor_reversal_mV"):
+        fj.compile_genome(_base_genome(receptor_reversal_mV=(0.0, -huge)))
+
+
+def test_huge_weight_jitter_and_empty_conns_frac_bits_overflow():
+    g = _base_genome(frac_bits=0, w_jitter=0.9)
+    huge_static = dataclasses.replace(g.conns[1], weight_nS=1e308)
+    with pytest.raises(ValueError, match="uint32"):
+        fj.compile_genome(dataclasses.replace(g, conns=(huge_static,)))
+    with pytest.raises(ValueError, match="frac_bits"):
+        fj.compile_genome(_base_genome(conns=(), frac_bits=1100))
+    with pytest.raises(ValueError, match="frac_bits"):
+        FractalSim(_base_genome(conns=(), frac_bits=1100))
+
+
 # ---------------------------------------------------------------- M8: initial_weights guard
 def test_initial_weights_refuses_non_plastic_rule():
     sim = FractalSim(_base_genome(), SimConfig(plasticity="byte"))

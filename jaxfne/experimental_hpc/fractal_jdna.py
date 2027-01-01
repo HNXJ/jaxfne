@@ -69,11 +69,12 @@ def _is_int(x: Any) -> bool:
 
 
 def _is_real(x: Any) -> bool:
-    return (
-        isinstance(x, (int, float, np.integer, np.floating))
-        and not isinstance(x, (bool, np.bool_))
-        and math.isfinite(x)
-    )
+    if not isinstance(x, (int, float, np.integer, np.floating)) or isinstance(x, (bool, np.bool_)):
+        return False
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
 
 
 # ----------------------------------------------------------------------------------------------
@@ -388,6 +389,12 @@ def _check_genome(g: FractalGenome) -> None:
         raise ValueError(f"receptor_reversal_mV must have 2 finite values; got {g.receptor_reversal_mV!r}")
     if not _is_int(g.frac_bits) or g.frac_bits < 0:
         raise ValueError(f"frac_bits must be an integer >= 0; got {g.frac_bits!r}")
+    try:
+        scale_ok = math.isfinite(2.0**g.frac_bits)
+    except OverflowError:
+        scale_ok = False
+    if not scale_ok:
+        raise ValueError(f"frac_bits={g.frac_bits} overflows float64 scale")
     if not _is_int(g.rounds) or g.rounds < 1:
         raise ValueError(f"a Feistel network needs integer rounds >= 1 (use >= 6 for random wiring); got {g.rounds!r}")
     if not _is_real(g.w_jitter) or not 0.0 <= g.w_jitter < 1.0:
@@ -482,6 +489,11 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
             wu = int(round(w_scaled))
             if wu < 2:
                 raise ValueError("weight below 2 units: raise frac_bits")
+            if wu >= _U32:
+                raise ValueError(
+                    f"rule {c.src}->{c.dst} level {level}: weight_units={wu} overflows uint32; "
+                    "lower frac_bits or weight_nS"
+                )
             span = max(1, int(round(2 * g.w_jitter * wu)))
             lo = int(round(wu * (1.0 - g.w_jitter)))
             if lo < 0 or lo + span >= _U32:
@@ -853,7 +865,7 @@ class FractalSim:
         return AdExParams(labels=self._base_labels, **cols)
 
     def initial_weights(self, rid: int):
-        """Initial plastic weights of one rule as an array ``[total]`` (uint8; float32 if mode float)."""
+        """Initial plastic weights of one rule as an array ``[total]`` (uint8; self.dtype if mode float)."""
         jax = self.jax
         rule = next(r for r in self.net.rules if r.rid == rid)
         if not rule.plastic:
