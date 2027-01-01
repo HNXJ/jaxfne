@@ -926,3 +926,86 @@ def test_hdp_rule_to_subsystem_node_param_and_shape_guards():
         jms.simulate_coupled_system([node2], [], {}, {"pk2": {"spikes": jnp.zeros((1, 3))}}, 1, 1.0, strict_units=False)
     with pytest.raises(ValueError, match="v_mV"):
         jms.simulate_coupled_system([node2], [], {}, {"pk2": {"v_mV": jnp.zeros((1, 1))}}, 1, 1.0, strict_units=False)
+
+
+def test_simulate_coupled_system_zero_delay_with_delayed_feedback_probe():
+    """Probe defers zero-delay consumers behind delayed-feedback sources in 2- and 3-node loops."""
+    # 2-node loop: A -> B (d=0, B strict-indexes inp["from_a"]), B -> A (d=1, A uses .get())
+    a2 = jms.SubsystemNode(
+        "a",
+        lambda s, inp, dt, p: (s + inp.get("from_b", jnp.array(0.0, dtype=jnp.float32)), {"oa": inp.get("from_b", jnp.array(0.0, dtype=jnp.float32)) + 1.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    b2 = jms.SubsystemNode(
+        "b",
+        lambda s, inp, dt, p: (s + inp["from_a"], {"ob": inp["from_a"] * 2.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    e2 = [
+        jms.CouplingEdge("a", "b", "oa", "from_a", lambda x, p: x, delay_steps=0),
+        jms.CouplingEdge("b", "a", "ob", "from_b", lambda x, p: x, delay_steps=1),
+    ]
+    _, h2 = jms.simulate_coupled_system([a2, b2], e2, {}, {}, 3, 1.0, strict_units=False)
+    np.testing.assert_allclose(h2["a"]["oa"], jnp.array([1.0, 3.0, 7.0], dtype=jnp.float32))
+    np.testing.assert_allclose(h2["b"]["ob"], jnp.array([2.0, 6.0, 14.0], dtype=jnp.float32))
+
+    # 3-node loop: A -> B (d=0), B -> C (d=1), C -> A (d=1)
+    a3 = jms.SubsystemNode(
+        "a",
+        lambda s, inp, dt, p: (s, {"oa": inp.get("from_c", jnp.array(0.0, dtype=jnp.float32)) + 1.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    b3 = jms.SubsystemNode(
+        "b",
+        lambda s, inp, dt, p: (s, {"ob": inp["from_a"] * 2.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    c3 = jms.SubsystemNode(
+        "c",
+        lambda s, inp, dt, p: (s, {"oc": inp["from_b"] + 3.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    e3 = [
+        jms.CouplingEdge("a", "b", "oa", "from_a", lambda x, p: x, delay_steps=0),
+        jms.CouplingEdge("b", "c", "ob", "from_b", lambda x, p: x, delay_steps=1),
+        jms.CouplingEdge("c", "a", "oc", "from_c", lambda x, p: x, delay_steps=1),
+    ]
+    _, h3 = jms.simulate_coupled_system([a3, b3, c3], e3, {}, {}, 4, 1.0, strict_units=False)
+    np.testing.assert_allclose(h3["a"]["oa"], jnp.array([1.0, 4.0, 6.0, 12.0], dtype=jnp.float32))
+    np.testing.assert_allclose(h3["b"]["ob"], jnp.array([2.0, 8.0, 12.0, 24.0], dtype=jnp.float32))
+    np.testing.assert_allclose(h3["c"]["oc"], jnp.array([3.0, 5.0, 11.0, 15.0], dtype=jnp.float32))
+
+    # Strict-indexing 2-node loop: A -> B (d=0), B -> A (d=1), both index inp[...] directly
+    a2_strict = jms.SubsystemNode(
+        "a",
+        lambda s, inp, dt, p: (s, {"oa": inp["from_b"] + 1.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    _, h2s = jms.simulate_coupled_system([a2_strict, b2], e2, {}, {}, 3, 1.0, strict_units=False)
+    np.testing.assert_allclose(h2s["a"]["oa"], jnp.array([1.0, 3.0, 7.0], dtype=jnp.float32))
+    np.testing.assert_allclose(h2s["b"]["ob"], jnp.array([2.0, 6.0, 14.0], dtype=jnp.float32))
+
+    # Reprobe propagation: when delayed source A is reprobed, zero-delay descendant B is reprobed too.
+    b_probe_shapes: list[tuple[int, ...]] = []
+
+    def _a_shape_shift(s, inp, dt, p):
+        out = inp["from_b"] if "from_b" in inp else jnp.zeros((1,), dtype=jnp.float32)
+        return s, {"oa": out}
+
+    def _b_track(s, inp, dt, p):
+        if not isinstance(inp["from_a"], jax.core.Tracer):
+            b_probe_shapes.append(tuple(inp["from_a"].shape))
+        return s, {"ob": jnp.zeros((2,), dtype=jnp.float32)}
+
+    ap = jms.SubsystemNode("a", _a_shape_shift, dt_ms=1.0, init_state=jnp.array(0.0, dtype=jnp.float32))
+    bp = jms.SubsystemNode("b", _b_track, dt_ms=1.0, init_state=jnp.array(0.0, dtype=jnp.float32))
+    _, hp = jms.simulate_coupled_system([ap, bp], e2, {}, {}, 1, 1.0, strict_units=False)
+    assert b_probe_shapes == [(1,), (2,)]
+    assert hp["a"]["oa"].shape == (1, 2)
+    assert hp["b"]["ob"].shape == (1, 2)

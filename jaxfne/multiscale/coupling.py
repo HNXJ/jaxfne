@@ -252,12 +252,15 @@ def simulate_coupled_system(
     probe_obs: dict[str, dict[str, jax.Array]] = {}
     probe_obs_vals: dict[str, dict[str, jax.Array]] = {}
 
-    def _build_probe_inputs(n: SubsystemNode, *, fill_missing_delayed: bool) -> tuple[dict[str, jax.Array], set[str]]:
+    def _build_probe_inputs(
+        n: SubsystemNode, *, fill_missing_delayed: bool
+    ) -> tuple[dict[str, jax.Array], set[str], set[str]]:
         ext_n = {
             k: v[0] if n_macro_steps > 0 else jnp.zeros(v.shape[1:], dtype=v.dtype)
             for k, v in ext_arrs.get(n.name, {}).items()
         }
         missing_delayed: set[str] = set()
+        missing_zero_delay: set[str] = set()
         for _, e in edges_to[n.name]:
             if e.dst_key in ext_n:
                 continue
@@ -271,11 +274,18 @@ def simulate_coupled_system(
                     else probe_obs[e.src][e.src_key]
                 )
                 ext_n[e.dst_key] = jnp.zeros_like(e.transform_fn(src_val, ep)) if e.delay_steps >= 1 else e.transform_fn(src_val, ep)
+            elif e.src in probe_obs:
+                raise KeyError(
+                    f"CouplingEdge {e.src}->{e.dst} references missing src_key {e.src_key!r} "
+                    f"(available: {sorted(probe_obs[e.src])})"
+                )
             elif e.delay_steps >= 1:
                 missing_delayed.add(e.dst_key)
                 if fill_missing_delayed:
                     ext_n[e.dst_key] = jnp.zeros((), dtype=default_dtype)
-        return ext_n, missing_delayed
+            else:
+                missing_zero_delay.add(e.dst_key)
+        return ext_n, missing_delayed, missing_zero_delay
 
     pending = list(node_list)
     needs_reprobe: set[str] = set()
@@ -284,8 +294,8 @@ def simulate_coupled_system(
         ready_next: list[SubsystemNode] = []
         progressed = False
         for n in pending:
-            ext_n, missing_delayed = _build_probe_inputs(n, fill_missing_delayed=False)
-            if missing_delayed:
+            ext_n, missing_delayed, missing_zero_delay = _build_probe_inputs(n, fill_missing_delayed=False)
+            if missing_delayed or missing_zero_delay:
                 ready_next.append(n)
                 continue
             _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
@@ -295,10 +305,13 @@ def simulate_coupled_system(
         if progressed:
             pending = ready_next
             continue
-        # 2. Try nodes with unprobed delayed edges without placeholders (supports inp.get()).
+        # 2. Try zero-delay-ready nodes with unprobed delayed edges without placeholders (supports inp.get()).
         still_pending: list[SubsystemNode] = []
         for n in ready_next:
-            ext_n, missing_delayed = _build_probe_inputs(n, fill_missing_delayed=False)
+            ext_n, missing_delayed, missing_zero_delay = _build_probe_inputs(n, fill_missing_delayed=False)
+            if missing_zero_delay:
+                still_pending.append(n)
+                continue
             try:
                 _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
             except KeyError as exc:
@@ -313,19 +326,28 @@ def simulate_coupled_system(
         if progressed:
             pending = still_pending
             continue
-        # 3. Break mutual delayed cycles whose nodes index delayed inputs directly.
+        # 3. Break mutual delayed cycles by probing zero-delay-ready nodes with placeholders,
+        #    then loop back to pass 1 so their zero-delay consumers receive real outputs.
+        next_pending: list[SubsystemNode] = []
         for n in still_pending:
-            ext_n, _ = _build_probe_inputs(n, fill_missing_delayed=True)
+            ext_n, _, missing_zero_delay = _build_probe_inputs(n, fill_missing_delayed=True)
+            if missing_zero_delay:
+                next_pending.append(n)
+                continue
             _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
             probe_obs_vals[n.name] = obs0
             probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
             needs_reprobe.add(n.name)
-        pending = []
+        pending = next_pending
 
     if needs_reprobe:
         for n in node_list:
+            if n.name not in needs_reprobe and any(
+                e.delay_steps == 0 and e.src in needs_reprobe for _, e in edges_to[n.name]
+            ):
+                needs_reprobe.add(n.name)
             if n.name in needs_reprobe:
-                ext_n, _ = _build_probe_inputs(n, fill_missing_delayed=False)
+                ext_n, _, _ = _build_probe_inputs(n, fill_missing_delayed=False)
                 _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
                 probe_obs_vals[n.name] = obs0
                 probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
