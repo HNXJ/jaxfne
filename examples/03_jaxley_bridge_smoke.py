@@ -67,7 +67,9 @@ def run_mock_bridge():
             "source_calibration_status": "uncalibrated_simulated_proxy"
         }
     }
-    with open("outputs/jaxley_bridge_smoke_manifest.json", "w") as f:
+    out_path = Path("outputs/jaxley_bridge_smoke_manifest.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
     print("Mock bridge manifest exported successfully!")
 
