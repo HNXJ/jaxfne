@@ -434,8 +434,11 @@ class HierarchicalOddballParadigm:
 
     def __post_init__(self):
         """Validate paradigm."""
-        assert self.sequence == ("A", "A", "A", "B"), f"Expected AAAB, got {self.sequence}"
-        assert all(s in self.config.stimulus_map for s in self.sequence)
+        if self.sequence != ("A", "A", "A", "B"):
+            raise ValueError(f"Expected AAAB, got {self.sequence}")
+        missing = [s for s in self.sequence if s not in self.config.stimulus_map]
+        if missing:
+            raise ValueError(f"stimulus_map missing sequence symbols: {missing}")
 
     def make_fixation_gate(
         self,
@@ -700,8 +703,8 @@ class TaskEpisode:
     ) -> TaskEpisode:
         """Validate and extract readouts. Proxy-safe names only."""
         for ro in readouts:
-            assert "_proxy" in ro or ro in ("spk", "vm", "source"), \
-                f"Invalid readout {ro}; must be proxy-safe"
+            if "_proxy" not in ro and ro not in ("spk", "vm", "source"):
+                raise ValueError(f"Invalid readout {ro}; must be proxy-safe")
         return self
 
     def resume(
@@ -782,7 +785,11 @@ class TaskEpisode:
         save: bool = True,
     ) -> TaskEpisode:
         """Create visualization. Package-native only."""
-        assert kind in ("raster", "hierarchy_task_trace", "spectrolaminar_suite")
+        if kind not in ("raster", "hierarchy_task_trace", "spectrolaminar_suite"):
+            raise ValueError(
+                f"Invalid visualization kind {kind!r}; expected one of "
+                "('raster', 'hierarchy_task_trace', 'spectrolaminar_suite')"
+            )
         return self
 
     def export(

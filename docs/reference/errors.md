@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-4407 raise sites in 166 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+4411 raise sites in 166 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -4703,11 +4703,15 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `hierarchy {...} is not realized: the runtime wires only {...}` |
 | `ValueError` | `stimulus_frequency_hz={...} is not realized: the runtime applies no stimulus frequency; only {...} i` |
 | `ValueError` | `Invalid runtime_mode: {...}` |
+| `ValueError` | `Expected AAAB, got {...}` |
+| `ValueError` | `stimulus_map missing sequence symbols: {...}` |
 | `ValueError` | `window_steps must be positive; got {...} (window_ms={...}, dt_ms={...})` |
 | `ValueError` | `Unknown area {...}; expected one of {...}` |
 | `ValueError` | `Unknown layer_group {...}; expected one of ('all', 'superficial', 'deep')` |
 | `ValueError` | `spikes must be 2D with at least {...} neurons for area {...}; got shape {...}` |
+| `ValueError` | `Invalid readout {...}; must be proxy-safe` |
 | `ValueError` | `Unknown segment {...}; valid segments are {...}` |
+| `ValueError` | `Invalid visualization kind {...}; expected one of ('raster', 'hierarchy_task_trace', 'spectrolaminar` |
 
 **`jaxfne/sanity_runtime.py`**
 

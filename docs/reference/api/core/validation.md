@@ -309,20 +309,27 @@ assert jtfne.is_valid_signal(signals), "Signals contain NaN/Inf"
 
 # 3. Validate field relationships (if field was computed) — validate_projection_invariants
 #    operates on the raw proxy arrays, not a FieldOutput, and is keyword-only
-if signals.source is not None and signals.LFP is not None:
+if signals.sources is not None and signals.field is not None:
     report = jtfne.validate_projection_invariants(
-        sources=signals.source, positions=positions, kernel=kernel,
-        source_proxy=signals.source, phi_e_proxy=signals.phi_e,
-        csd_proxy=signals.CSD, lfp_proxy=signals.LFP, mode="density_preserving",
+        sources=signals.sources,
+        positions=model.params["positions"],
+        kernel=signals.field.kernel,
+        source_proxy=signals.field.source_proxy,
+        phi_e_proxy=signals.field.phi_e_proxy,
+        csd_proxy=signals.field.csd_proxy,
+        lfp_proxy=signals.field.lfp_proxy,
+        mode="density_preserving",
     )
     assert not report["warnings"], f"Projection invariants failed: {report['warnings']}"
 
 # 4. Check conservation diagnostics
-if signals.source is not None and signals.LFP is not None:
+if signals.sources is not None and signals.field is not None:
     diag = jtfne.compute_conservation_proxy_diagnostics(
-        source=signals.source, lfp=signals.LFP, csd=signals.CSD,
+        source=signals.sources,
+        lfp=signals.field.lfp_proxy,
+        csd=signals.field.csd_proxy,
     )
-    print(diag["warnings"])
+    print(diag["notes"])
 
 print("✓ All validation checks passed")
 ```

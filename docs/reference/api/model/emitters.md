@@ -225,7 +225,7 @@ and reversal-potential equations undefined for these fields.
 
 ### Standard Receptors
 
-Access via `jaxfne.standard_receptor_specs()` (`jaxfne/emitters.py:66`), which returns a
+Access via `jaxfne.standard_receptor_specs()` (`jaxfne/emitters.py:205`), which returns a
 `dict[str, ReceptorSpec]`:
 
 | Name | `receptor_index` | `sign` | `tau_ms` | `reversal_mV` |

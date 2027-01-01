@@ -5,6 +5,9 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import jax.numpy as jnp
@@ -193,6 +196,89 @@ class TestSanityDeltaFixes:
         backup = model.initialize_backup(paradigm)
         ep = model.run_task(paradigm, paradigm.make_fixation_gate(), backup)
         assert ep.t_ms.shape == (model.n_steps,)
+
+    def test_validation_raises_value_error_under_optimize(self, tmp_path):
+        # All four input-validation guards must raise ValueError even under `python -O`.
+        repo_root = Path(__file__).resolve().parent.parent
+        driver = tmp_path / "check_sanity_delta_opt.py"
+        driver.write_text(
+            "\n".join([
+                "import sys",
+                "from types import SimpleNamespace",
+                f"sys.path.insert(0, {str(repo_root)!r})",
+                "import jaxfne as jtfne",
+                "from jaxfne.sanity_delta import HierarchicalOddballParadigm",
+                "",
+                "assert not __debug__, 'must run under python -O'",
+                "cfg = jtfne.SanityDeltaConfig.hierarchical_global_local_oddball(",
+                "    runtime_mode='scaffold', duration_ms=10.0",
+                ")",
+                "failures = []",
+                "",
+                "# 1. Invalid sequence in HierarchicalOddballParadigm.__post_init__",
+                "try:",
+                "    HierarchicalOddballParadigm(",
+                "        config=cfg, name='bad_seq', sequence=('A', 'B', 'A', 'B'),",
+                "        prefix_ms=0.0, fixation_required_ms=0.0, presentation_ms=1.0,",
+                "        delay_ms=1.0, review_ms=1.0,",
+                "    )",
+                "    failures.append('sequence_no_raise')",
+                "except ValueError as exc:",
+                "    if 'Expected AAAB' not in str(exc):",
+                "        failures.append(f'sequence_msg:{exc}')",
+                "",
+                "# 2. Sequence symbol missing from stimulus_map",
+                "try:",
+                "    HierarchicalOddballParadigm(",
+                "        config=SimpleNamespace(stimulus_map={'A': {}}), name='bad_map',",
+                "        sequence=('A', 'A', 'A', 'B'), prefix_ms=0.0,",
+                "        fixation_required_ms=0.0, presentation_ms=1.0,",
+                "        delay_ms=1.0, review_ms=1.0,",
+                "    )",
+                "    failures.append('stimulus_map_no_raise')",
+                "except ValueError as exc:",
+                "    if 'B' not in str(exc):",
+                "        failures.append(f'stimulus_map_msg:{exc}')",
+                "",
+                "paradigm = cfg.make_paradigm()",
+                "model = cfg.construct()",
+                "backup = model.initialize_backup(paradigm)",
+                "episode = model.run_task(paradigm, paradigm.make_fixation_gate(), backup)",
+                "",
+                "# 3. Invalid readout in TaskEpisode.probe",
+                "try:",
+                "    episode.probe(readouts=('raw_voltage',))",
+                "    failures.append('probe_no_raise')",
+                "except ValueError as exc:",
+                "    if 'Invalid readout' not in str(exc):",
+                "        failures.append(f'probe_msg:{exc}')",
+                "",
+                "# 4. Invalid visualization kind in TaskEpisode.visualize",
+                "try:",
+                "    episode.visualize(kind='unknown_kind')",
+                "    failures.append('visualize_no_raise')",
+                "except ValueError as exc:",
+                "    if 'unknown_kind' not in str(exc):",
+                "        failures.append(f'visualize_msg:{exc}')",
+                "",
+                "if failures:",
+                "    print('FAILURES:', ', '.join(failures), file=sys.stderr)",
+                "    raise SystemExit(1)",
+                "print('OK')",
+            ]) + "\n",
+            encoding="utf-8",
+        )
+        proc = subprocess.run(
+            [sys.executable, "-O", str(driver)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert proc.returncode == 0, (
+            f"python -O validation check failed (rc={proc.returncode}): "
+            f"stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        )
+        assert proc.stdout.strip() == "OK"
 
 
 class TestSanityRuntimeFixes:
