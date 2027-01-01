@@ -25,7 +25,11 @@ if TYPE_CHECKING:
     from .optim import OptimizerSpec
     from ._model import Model
 
-from .emitters import is_placeholder_dense_W, materialize_dense_W_from_edge_list
+from .emitters import (
+    is_placeholder_dense_W,
+    materialize_dense_W_from_edge_list,
+    resolve_edge_weight,
+)
 from .io import json_safe
 from ._param_handles import is_handle_path, set_parameter
 from ._runtime_config import _serialize_bound
@@ -54,14 +58,26 @@ def _dense_recurrent_weight_host(model: "Model", target: str = "W") -> np.ndarra
     )
 
 
-def _scale_edge_list_weights(model: "Model", scale_fn) -> "Model":
-    """Apply ``scale_fn(weight_array)`` to authoritative edge_list weights."""
-    from ._edge_class_storage import materialize_edge_list_arrays
+def _scale_edge_list_weights(
+    model: "Model",
+    scale_fn,
+    *,
+    resolve_signed: bool = False,
+) -> "Model":
+    """Apply ``scale_fn(weight_array)`` to authoritative edge_list weights.
+
+    When ``resolve_signed=True`` (required for sign-dependent transforms such as
+    ``gAMPA``), compact unsigned-magnitude storage is resolved to signed
+    per-edge weights via :func:`resolve_edge_weight` before applying
+    ``scale_fn``, preserving unrelated compact attributes (tau, delay,
+    receptor_index). Sign-invariant transforms (``synaptic_gain``) may keep
+    compact weight storage.
+    """
     from ._model import Model
 
     emitter = model.params["emitter"]
     edges = model.params["edge_list"]
-    if edges.weight_storage == "magnitude_times_presynaptic_sign":
+    if not resolve_signed and edges.weight_storage == "magnitude_times_presynaptic_sign":
         if edges.mechanism_weight_magnitude_table is not None:
             table = scale_fn(np.asarray(edges.mechanism_weight_magnitude_table, dtype=float))
             edges = replace(
@@ -76,17 +92,21 @@ def _scale_edge_list_weights(model: "Model", scale_fn) -> "Model":
             )
         else:
             raise ValueError("compact edge_list weight has no magnitude metadata")
-    elif edges.weight_storage == "sign_from_receptor":
+    elif not resolve_signed and edges.weight_storage == "sign_from_receptor":
+        if edges.weight_magnitude is None:
+            raise ValueError(
+                "edge_list.weight_storage='sign_from_receptor' requires weight_magnitude"
+            )
         mag = scale_fn(np.asarray([float(np.asarray(edges.weight_magnitude))], dtype=float))
         edges = replace(
             edges,
             weight_magnitude=jnp.asarray(mag[0], dtype=edges.weight.dtype),
         )
     else:
-        edges = materialize_edge_list_arrays(
-            edges, presynaptic_sign=np.asarray(emitter.sign, dtype=float)
+        resolved = resolve_edge_weight(
+            edges, edges.weight.dtype, presynaptic_sign=emitter.sign
         )
-        weights = scale_fn(np.asarray(edges.weight, dtype=float))
+        weights = scale_fn(np.asarray(resolved, dtype=float))
         edges = replace(
             edges,
             weight=jnp.asarray(weights, dtype=edges.weight.dtype),
@@ -571,12 +591,27 @@ def tune(
             not is_group_rate_obj or group_rate_spec is not None
         )
         if use_fast_batch_eval:
+            if group_rate_spec is not None:
+                needed_metrics = None
+                # Serial _evaluate_group_rate_targets checks V_m, spikes, and
+                # sources (when sim.record_sources is True) for non-finiteness.
+                req_record_v = True
+                req_record_sources = bool(sim.record_sources)
+            else:
+                needed_metrics = _objective_referenced_metrics(obj_norm)
+                req_record_v = "mean_V_m" in needed_metrics
+                # Generic _compute_metrics_batch never reads sources_b; field
+                # metrics use field_b.source_proxy computed internally when
+                # sim.record_fields=True.
+                req_record_sources = False
             packed = _simulate_scalar_candidate_batch_arrays(
                 self,
                 sim,
                 parameter,
                 [float(c) for c in candidates],
                 candidate_seeds,
+                record_v=req_record_v,
+                record_sources=req_record_sources,
             )
             if packed is not None:
                 time_ms_b, voltages_b, spikes_b, sources_b, field_b, _rt_rep = packed
@@ -633,7 +668,7 @@ def tune(
                             batched_group_results.append((score_val, all_pass))
                     batched_eval_obj = obj_norm
                 else:
-                    needed_metrics = _objective_referenced_metrics(obj_norm)
+                    assert needed_metrics is not None
                     batched_metrics = _compute_metrics_batch(
                         time_ms_b,
                         voltages_b,
@@ -1420,7 +1455,11 @@ def _model_with_scalar_parameter(model: Model, parameter: str, value: float) -> 
         # inputs (verified: scales only W > 0 entries, leaves the rest untouched).
         if is_placeholder_dense_W(emitter.W, emitter.n_neurons) and "edge_list" in model.params:
             scale = float(value)  # host-side edge list: concrete values only
-            return _scale_edge_list_weights(model, lambda w: np.where(w > 0, w * scale, w))
+            return _scale_edge_list_weights(
+                model,
+                lambda w: np.where(w > 0, w * scale, w),
+                resolve_signed=True,
+            )
         W = emitter.W
         scale_arr = jnp.asarray(value, dtype=W.dtype)
         new_W = jnp.where(W > 0, W * scale_arr, W)

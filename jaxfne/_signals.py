@@ -1863,7 +1863,7 @@ def _objective_referenced_metrics(objective: "Objective") -> frozenset[str]:
 
 def _compute_metrics_batch(
     time_ms: jax.Array,
-    voltages_b: jax.Array,
+    voltages_b: Optional[jax.Array],
     spikes_b: jax.Array,
     field_b: Optional[FieldOutput],
     needed_metrics: "frozenset[str]",
@@ -1878,13 +1878,15 @@ def _compute_metrics_batch(
     """
     import numpy as _np
 
-    batch_size = int(voltages_b.shape[0])
+    batch_size = int(spikes_b.shape[0])
     if batch_size == 0 or not needed_metrics:
         return [{} for _ in range(batch_size)]
 
     need_rate = "spike_rate_hz_mean" in needed_metrics and not no_spikes
     need_count = "spike_count_total" in needed_metrics and not no_spikes
     need_vm = "mean_V_m" in needed_metrics
+    if need_vm and voltages_b is None:
+        raise ValueError("voltages_b is required when 'mean_V_m' is requested")
     need_kappa = "kappa_synchrony" in needed_metrics and not no_spikes
     need_src = "source_proxy_abs_mean" in needed_metrics and field_b is not None
     need_csd = "csd_proxy_abs_mean" in needed_metrics and field_b is not None
