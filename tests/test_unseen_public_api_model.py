@@ -91,7 +91,7 @@ def test_unseen_morris_lecar_wilson_cowan_public_api():
         jtfne.hdp_rules_pkpd.PKPD_RULE_NAME,
         dt_ms=1.0,
         init_w=jnp.array([1.0], dtype=jnp.float64),
-        exc_mask=jnp.array([False]),
+        exc_mask=jnp.array([True]),
         output_units={"w_mean": "dimensionless", "ce": "ug/mL"},
         input_units={"infusion_rate": "mg/s"},
     )
@@ -133,7 +133,13 @@ def test_unseen_morris_lecar_wilson_cowan_public_api():
     def _run(inf_rate: float, ec50: jax.Array, w_fb: jax.Array):
         ext = {"pkpd": {"infusion_rate": jnp.full((60,), inf_rate, dtype=jnp.float64)}}
         params = {
-            "pkpd": {"k_e0_per_s": 10.0, "ec50": ec50, "gain_w": 2.5, "volumes_L": [1.0, 1.0, 1.0]},
+            "pkpd": {
+                "k_e0_per_s": 10.0,
+                "ec50": ec50,
+                "gain_w": 2.5,
+                "volumes_L": [1.0, 1.0, 1.0],
+                "target_edge_mask": [True],
+            },
             "ml_pop": {"i_drive": jnp.linspace(45.0, 65.0, 6, dtype=jnp.float64)},
             "edges": {"wc->ml_pop:e0_hz->wc_fb_hz": {"w_fb": w_fb}},
         }

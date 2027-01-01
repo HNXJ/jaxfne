@@ -3,14 +3,68 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any, Callable
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
-from jaxfne.hdp_rule import HDPRuleContext, expected_aux_shape, get_hdp_rule
+from jaxfne.hdp_rule import (
+    apply_registered_rule_update,
+    check_hdp_rule_params,
+    expected_aux_shape,
+    get_hdp_rule,
+)
+
+from .mechanisms import _has_bool_leaf, _has_complex_leaf
 
 _VALID_REDUCERS = frozenset({"mean", "sum", "last"})
+
+
+def _require_positive_finite_float(value: Any, name: str) -> float:
+    if _has_bool_leaf(value):
+        raise ValueError(f"{name} must not be boolean, got {value!r}")
+    if _has_complex_leaf(value):
+        raise ValueError(f"{name} must be a real scalar, got {value!r}")
+    if isinstance(value, (bytes, bytearray, memoryview, str)):
+        raise ValueError(f"{name} must be a finite real scalar > 0, got {value!r}")
+    if isinstance(value, jax.core.Tracer):
+        raise ValueError(f"{name} must be a concrete scalar, got tracer")
+    if hasattr(value, "dtype"):
+        ndim = getattr(value, "ndim", 0)
+        if ndim is not None and ndim != 0:
+            raise ValueError(f"{name} must be a scalar, got shape {value.shape}")
+        if np.dtype(value.dtype).kind not in {"i", "u", "f"}:
+            raise ValueError(f"{name} must be a finite real scalar > 0, got {value!r}")
+    try:
+        val = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real scalar > 0, got {value!r}") from exc
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    return val
+
+
+def _require_non_negative_int(value: Any, name: str) -> int:
+    if _has_bool_leaf(value):
+        raise ValueError(f"{name} must be an integer >= 0, not boolean {value!r}")
+    if isinstance(value, jax.core.Tracer):
+        raise ValueError(f"{name} must be a concrete integer >= 0, got tracer")
+    if isinstance(value, (int, np.integer)):
+        out = int(value)
+    elif (
+        hasattr(value, "ndim")
+        and getattr(value, "ndim", None) == 0
+        and hasattr(value, "dtype")
+        and np.dtype(value.dtype).kind in {"i", "u"}
+    ):
+        out = int(value)
+    else:
+        raise ValueError(f"{name} must be an exact integer >= 0, got {value!r}")
+    if out < 0:
+        raise ValueError(f"{name} must be >= 0, got {out}")
+    return out
 
 
 @dataclass(frozen=True)
@@ -28,8 +82,7 @@ class SubsystemNode:
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("SubsystemNode.name must be non-empty")
-        if self.dt_ms <= 0.0:
-            raise ValueError(f"SubsystemNode {self.name!r} dt_ms must be > 0, got {self.dt_ms}")
+        _require_positive_finite_float(self.dt_ms, f"SubsystemNode {self.name!r} dt_ms")
         for k, red in self.output_reducers.items():
             if red not in _VALID_REDUCERS:
                 raise ValueError(
@@ -51,8 +104,7 @@ class CouplingEdge:
     units_dst: str = ""
 
     def __post_init__(self) -> None:
-        if self.delay_steps < 0:
-            raise ValueError(f"CouplingEdge delay_steps must be >= 0, got {self.delay_steps}")
+        _require_non_negative_int(self.delay_steps, "CouplingEdge delay_steps")
 
 
 def _validate_graph(
@@ -61,14 +113,18 @@ def _validate_graph(
     dt_macro_ms: float,
     strict_units: bool,
 ) -> dict[str, int]:
-    if dt_macro_ms <= 0.0:
-        raise ValueError(f"dt_macro_ms must be > 0, got {dt_macro_ms}")
+    dt_macro = _require_positive_finite_float(dt_macro_ms, "dt_macro_ms")
     node_map: dict[str, SubsystemNode] = {}
     substeps: dict[str, int] = {}
     for n in nodes:
         if n.name in node_map:
             raise ValueError(f"Duplicate SubsystemNode name {n.name!r}")
-        ratio = dt_macro_ms / n.dt_ms
+        dt_n = _require_positive_finite_float(n.dt_ms, f"SubsystemNode {n.name!r} dt_ms")
+        ratio = dt_macro / dt_n
+        if not math.isfinite(ratio):
+            raise ValueError(
+                f"Node {n.name!r} dt_ms={n.dt_ms} does not divide dt_macro_ms={dt_macro_ms} cleanly (ratio={ratio})"
+            )
         n_sub = int(round(ratio))
         if n_sub < 1 or abs(ratio - n_sub) > 1e-6:
             raise ValueError(
@@ -160,12 +216,31 @@ def simulate_coupled_system(
     """
     if coupling_order not in (1, 2):
         raise ValueError(f"coupling_order must be 1 or 2, got {coupling_order!r}")
-    if n_macro_steps < 0:
-        raise ValueError(f"n_macro_steps must be >= 0, got {n_macro_steps}")
+    n_macro_steps = _require_non_negative_int(n_macro_steps, "n_macro_steps")
     substeps = _validate_graph(nodes, edges, dt_macro_ms, strict_units)
     node_list = _toposort_zero_delay_nodes(list(nodes), list(edges))
+    node_map = {n.name: n for n in node_list}
     edge_list = list(edges)
     edge_params = params.get("edges", {})
+
+    ext_arrs: dict[str, dict[str, jax.Array]] = {}
+    for node_name, inp_dict in external_inputs.items():
+        if node_name not in node_map:
+            raise ValueError(f"external_inputs references unknown node {node_name!r}")
+        validated_dict: dict[str, jax.Array] = {}
+        for k, v in inp_dict.items():
+            arr = jnp.asarray(v)
+            if arr.ndim < 1:
+                raise ValueError(
+                    f"external_inputs[{node_name!r}][{k!r}] must have ndim >= 1, got shape {arr.shape}"
+                )
+            if arr.shape[0] != n_macro_steps:
+                raise ValueError(
+                    f"external_inputs[{node_name!r}][{k!r}] leading dimension must equal "
+                    f"n_macro_steps={n_macro_steps}, got {arr.shape[0]}"
+                )
+            validated_dict[k] = arr
+        ext_arrs[node_name] = validated_dict
 
     edges_to: dict[str, list[tuple[int, CouplingEdge]]] = {n.name: [] for n in node_list}
     for idx, e in enumerate(edge_list):
@@ -173,18 +248,87 @@ def simulate_coupled_system(
 
     # Probe initial observables at t=0 via a dry single-substep shape inference
     init_states = {n.name: n.init_state for n in node_list}
+    default_dtype = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
     probe_obs: dict[str, dict[str, jax.Array]] = {}
-    for n in node_list:
+    probe_obs_vals: dict[str, dict[str, jax.Array]] = {}
+
+    def _build_probe_inputs(n: SubsystemNode, *, fill_missing_delayed: bool) -> tuple[dict[str, jax.Array], set[str]]:
         ext_n = {
-            k: v[0] if (n_macro_steps > 0 and v.shape[0] > 0) else jnp.zeros(v.shape[1:], dtype=v.dtype)
-            for k, v in external_inputs.get(n.name, {}).items()
+            k: v[0] if n_macro_steps > 0 else jnp.zeros(v.shape[1:], dtype=v.dtype)
+            for k, v in ext_arrs.get(n.name, {}).items()
         }
+        missing_delayed: set[str] = set()
         for _, e in edges_to[n.name]:
-            if e.dst_key not in ext_n and e.src in probe_obs and e.src_key in probe_obs[e.src]:
+            if e.dst_key in ext_n:
+                continue
+            if e.src in probe_obs and e.src_key in probe_obs[e.src]:
                 ep = edge_params.get(f"{e.src}->{e.dst}:{e.src_key}->{e.dst_key}", params)
-                ext_n[e.dst_key] = jnp.zeros_like(e.transform_fn(probe_obs[e.src][e.src_key], ep))
-        _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
-        probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
+                # Use the actual t=0 source output for zero-delay edges so dry shape
+                # inference does not feed an unphysical 0.0 (e.g. multiplicative scale).
+                src_val = (
+                    probe_obs_vals[e.src][e.src_key]
+                    if (e.delay_steps == 0 and coupling_order == 1)
+                    else probe_obs[e.src][e.src_key]
+                )
+                ext_n[e.dst_key] = jnp.zeros_like(e.transform_fn(src_val, ep)) if e.delay_steps >= 1 else e.transform_fn(src_val, ep)
+            elif e.delay_steps >= 1:
+                missing_delayed.add(e.dst_key)
+                if fill_missing_delayed:
+                    ext_n[e.dst_key] = jnp.zeros((), dtype=default_dtype)
+        return ext_n, missing_delayed
+
+    pending = list(node_list)
+    needs_reprobe: set[str] = set()
+    while pending:
+        # 1. Probe nodes whose incoming edge sources are already known.
+        ready_next: list[SubsystemNode] = []
+        progressed = False
+        for n in pending:
+            ext_n, missing_delayed = _build_probe_inputs(n, fill_missing_delayed=False)
+            if missing_delayed:
+                ready_next.append(n)
+                continue
+            _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
+            probe_obs_vals[n.name] = obs0
+            probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
+            progressed = True
+        if progressed:
+            pending = ready_next
+            continue
+        # 2. Try nodes with unprobed delayed edges without placeholders (supports inp.get()).
+        still_pending: list[SubsystemNode] = []
+        for n in ready_next:
+            ext_n, missing_delayed = _build_probe_inputs(n, fill_missing_delayed=False)
+            try:
+                _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
+            except KeyError as exc:
+                if exc.args and exc.args[0] in missing_delayed:
+                    still_pending.append(n)
+                    continue
+                raise
+            probe_obs_vals[n.name] = obs0
+            probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
+            needs_reprobe.add(n.name)
+            progressed = True
+        if progressed:
+            pending = still_pending
+            continue
+        # 3. Break mutual delayed cycles whose nodes index delayed inputs directly.
+        for n in still_pending:
+            ext_n, _ = _build_probe_inputs(n, fill_missing_delayed=True)
+            _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
+            probe_obs_vals[n.name] = obs0
+            probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
+            needs_reprobe.add(n.name)
+        pending = []
+
+    if needs_reprobe:
+        for n in node_list:
+            if n.name in needs_reprobe:
+                ext_n, _ = _build_probe_inputs(n, fill_missing_delayed=False)
+                _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
+                probe_obs_vals[n.name] = obs0
+                probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
 
     if n_macro_steps == 0:
         empty_hist = {
@@ -232,7 +376,7 @@ def simulate_coupled_system(
 
         def _gather_inputs(n, obs_map):
             n_inp: dict[str, jax.Array] = {}
-            for k, arr in external_inputs.get(n.name, {}).items():
+            for k, arr in ext_arrs.get(n.name, {}).items():
                 n_inp[k] = arr[t_idx]
             for idx, e in edges_to[n.name]:
                 if e.delay_steps == 0:
@@ -335,39 +479,60 @@ def hdp_rule_to_subsystem_node(
         dtype = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
     desc, rule_step = get_hdp_rule(rule_name)
     aux_shape = expected_aux_shape(desc, n_neurons=n_neurons, n_edges=n_edges)
+    h_shape = (n_neurons, *desc.h_shape)
+    edge_shape = (n_edges,)
+    neuron_shape = (n_neurons,)
     aux0 = jnp.zeros(aux_shape, dtype=dtype) if init_aux is None else jnp.asarray(init_aux, dtype=dtype)
-    w0 = jnp.ones((n_edges,), dtype=dtype) if init_w is None else jnp.asarray(init_w, dtype=dtype)
-    h0 = jnp.ones((n_neurons, *desc.h_shape), dtype=dtype) if init_H is None else jnp.asarray(init_H, dtype=dtype)
-    exc = jnp.zeros((n_edges,), dtype=bool) if exc_mask is None else jnp.asarray(exc_mask, dtype=bool)
-    pre_idx = jnp.zeros((n_edges,), dtype=jnp.int32) if pre is None else jnp.asarray(pre, dtype=jnp.int32)
-    post_idx = jnp.zeros((n_edges,), dtype=jnp.int32) if post is None else jnp.asarray(post, dtype=jnp.int32)
+    if aux0.shape != aux_shape:
+        raise ValueError(f"init_aux must have shape {aux_shape}, got {aux0.shape}")
+    w0 = jnp.ones(edge_shape, dtype=dtype) if init_w is None else jnp.asarray(init_w, dtype=dtype)
+    if w0.shape != edge_shape:
+        raise ValueError(f"init_w must have shape {edge_shape}, got {w0.shape}")
+    h0 = jnp.ones(h_shape, dtype=dtype) if init_H is None else jnp.asarray(init_H, dtype=dtype)
+    if h0.shape != h_shape:
+        raise ValueError(f"init_H must have shape {h_shape}, got {h0.shape}")
+    exc = jnp.zeros(edge_shape, dtype=bool) if exc_mask is None else jnp.asarray(exc_mask, dtype=bool)
+    if exc.shape != edge_shape:
+        raise ValueError(f"exc_mask must have shape {edge_shape}, got {exc.shape}")
+    pre_idx = jnp.zeros(edge_shape, dtype=jnp.int32) if pre is None else jnp.asarray(pre, dtype=jnp.int32)
+    if pre_idx.shape != edge_shape:
+        raise ValueError(f"pre must have shape {edge_shape}, got {pre_idx.shape}")
+    post_idx = jnp.zeros(edge_shape, dtype=jnp.int32) if post is None else jnp.asarray(post, dtype=jnp.int32)
+    if post_idx.shape != edge_shape:
+        raise ValueError(f"post must have shape {edge_shape}, got {post_idx.shape}")
 
     init_state = {
         "H": h0,
         "aux": aux0,
         "w": w0,
-        "drive_bias": jnp.zeros((n_neurons,), dtype=dtype),
-        "prev_spikes": jnp.zeros((n_neurons,), dtype=dtype),
+        "drive_bias": jnp.zeros(neuron_shape, dtype=dtype),
+        "prev_spikes": jnp.zeros(neuron_shape, dtype=dtype),
         "key": jax.random.PRNGKey(seed),
     }
 
     def _step(st: dict[str, jax.Array], inp: dict[str, jax.Array], step_dt_ms: float, p: dict[str, Any]):
-        merged_p = dict(desc.default_params)
-        merged_p.update(p)
+        merged_p = check_hdp_rule_params(rule_name, p if p is not None else {})
         for k, v in inp.items():
             if k in desc.default_params:
                 merged_p[k] = v
-        spikes = jnp.asarray(inp.get("spikes", jnp.zeros((n_neurons,), dtype=dtype)), dtype=dtype)
-        v_arr = jnp.asarray(inp.get("v_mV", jnp.zeros((n_neurons,), dtype=dtype)), dtype=dtype)
+        spikes = jnp.asarray(inp.get("spikes", jnp.zeros(neuron_shape, dtype=dtype)), dtype=dtype)
+        if spikes.shape != neuron_shape:
+            raise ValueError(f"inp['spikes'] must have shape {neuron_shape}, got {spikes.shape}")
+        v_arr = jnp.asarray(inp.get("v_mV", jnp.zeros(neuron_shape, dtype=dtype)), dtype=dtype)
+        if v_arr.shape != neuron_shape:
+            raise ValueError(f"inp['v_mV'] must have shape {neuron_shape}, got {v_arr.shape}")
         key_next, subkey = jax.random.split(st["key"])
-        ctx = HDPRuleContext(
+        h_n, w_n, aux_n, b_n = apply_registered_rule_update(
+            descriptor=desc,
+            rule_step=rule_step,
             H=st["H"],
             aux=st["aux"],
+            bias=st["drive_bias"],
             v=v_arr,
-            u=jnp.zeros((n_neurons,), dtype=dtype),
+            u=jnp.zeros(neuron_shape, dtype=dtype),
             spikes=spikes,
             prev_spikes=st["prev_spikes"],
-            syn_state=jnp.zeros((n_neurons,), dtype=dtype),
+            syn_state=jnp.zeros(neuron_shape, dtype=dtype),
             w=st["w"],
             pre=pre_idx,
             post=post_idx,
@@ -376,24 +541,10 @@ def hdp_rule_to_subsystem_node(
             n_neurons=n_neurons,
             rule_params=merged_p,
             key=subkey,
+            pre_sp=None,
+            rule_name=rule_name,
             dt_ms=step_dt_ms,
         )
-        upd = rule_step(ctx)
-        dt_arr = jnp.asarray(step_dt_ms, dtype=dtype)
-        h_n = st["H"] + dt_arr * upd.dH + (upd.jH if upd.jH is not None else 0.0)
-        aux_n = st["aux"] + (dt_arr * upd.d_aux if upd.d_aux is not None else 0.0) + (upd.j_aux if upd.j_aux is not None else 0.0)
-        w_n = st["w"]
-        b_n = st["drive_bias"]
-        if upd.d_theta:
-            if "edge_weight" in upd.d_theta:
-                w_n = w_n + dt_arr * upd.d_theta["edge_weight"]
-            if "drive_bias" in upd.d_theta:
-                b_n = b_n + dt_arr * upd.d_theta["drive_bias"]
-        if upd.j_theta:
-            if "edge_weight" in upd.j_theta:
-                w_n = w_n + upd.j_theta["edge_weight"]
-            if "drive_bias" in upd.j_theta:
-                b_n = b_n + upd.j_theta["drive_bias"]
 
         next_st = {
             "H": h_n,

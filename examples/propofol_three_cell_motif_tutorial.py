@@ -160,7 +160,7 @@ def run_three_cell_motif(
         jtfne.hdp_rules_pkpd.PKPD_RULE_NAME,
         dt_ms=dt_macro,
         init_w=jnp.array([1.0], dtype=jnp.float64),
-        exc_mask=jnp.array([False]),
+        exc_mask=jnp.array([True]),
         output_units={"w_mean": "dimensionless", "ce": "ug/mL"},
         input_units={"infusion_rate": "mg/s"},
     )
@@ -198,7 +198,15 @@ def run_three_cell_motif(
 
     n_macro = int(round(total_ms / dt_macro))
     ext = {"pkpd": {"infusion_rate": jnp.full((n_macro,), infusion_mg_per_s, dtype=jnp.float64)}}
-    params = {"pkpd": {"k_e0_per_s": 2.0, "ec50": 0.5, "gain_w": 1.2, "volumes_L": [1.0, 1.0, 1.0]}}
+    params = {
+        "pkpd": {
+            "k_e0_per_s": 2.0,
+            "ec50": 0.5,
+            "gain_w": 1.2,
+            "volumes_L": [1.0, 1.0, 1.0],
+            "target_edge_mask": [True],
+        }
+    }
     _, hist = jms.simulate_coupled_system([pk_node, tc_node, jr_node], edges, params, ext, n_macro, dt_macro, strict_units=True)
 
     phi_v, _, csd_info = jms.laminar_csd_from_dipole(

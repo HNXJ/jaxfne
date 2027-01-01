@@ -591,7 +591,7 @@ def test_hstate_to_subsystem_equivalence():
         "pkpd_hstate",
         "pkpd_modulation",
         dt_ms=2.0,
-        init_w=jnp.array([3.0], dtype=jnp.float64),
+        init_w=jnp.array([-3.0], dtype=jnp.float64),
         exc_mask=jnp.array([False]),
         output_units={"ce": "ug/mL", "occ": "dimensionless", "w_mean": "nS"},
         input_units={"infusion_rate": "mg/s"},
@@ -602,7 +602,7 @@ def test_hstate_to_subsystem_equivalence():
 
     desc, rule_step = get_hdp_rule("pkpd_modulation")
     aux = jnp.zeros((6,), dtype=jnp.float64)
-    w = jnp.array([3.0], dtype=jnp.float64)
+    w = jnp.array([-3.0], dtype=jnp.float64)
     merged_p = dict(desc.default_params)
     merged_p.update({"k_e0_per_s": 0.5, "ec50": 1.0, "gain_w": 1.5, "infusion_rate": jnp.array(3.0, dtype=jnp.float64)})
     for _ in range(25):
@@ -626,7 +626,8 @@ def test_hstate_to_subsystem_equivalence():
         )
         upd = rule_step(ctx)
         aux = aux + upd.j_aux
-        w = w + upd.j_theta["edge_weight"]
+        mag = jnp.clip(jnp.abs(w) + upd.j_theta["edge_weight"], desc.w_bounds[0], desc.w_bounds[1])
+        w = -mag
 
     np.testing.assert_allclose(float(hist["pkpd_hstate"]["w_mean"][-1]), float(w[0]), rtol=1e-13, atol=1e-15)
     np.testing.assert_allclose(float(st_end["pkpd_hstate"]["aux"][3]), float(aux[3]), rtol=1e-13, atol=1e-15)

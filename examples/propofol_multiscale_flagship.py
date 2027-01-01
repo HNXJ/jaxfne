@@ -187,7 +187,7 @@ def _get_compiled_runner(n_macro: int, spike_mode: str, dt_macro: float = 2.0, d
         jtfne.hdp_rules_pkpd.PKPD_RULE_NAME,
         dt_ms=dt_macro,
         init_w=jnp.array([1.0], dtype=jnp.float64),
-        exc_mask=jnp.array([False]),
+        exc_mask=jnp.array([True]),
         output_units={"w_mean": "dimensionless", "ce": "ug/mL", "occ": "dimensionless"},
         input_units={"infusion_rate": "mg/s"},
     )

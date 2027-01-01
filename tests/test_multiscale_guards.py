@@ -694,3 +694,235 @@ def test_mechanisms_reject_overflow_ints_complex_and_denom_underflow():
     v_cmd = jnp.asarray([-65.0, -45.0])
     with pytest.raises(ValueError, match="g_clamp|r_series_mohm"):
         jms.simulate_voltage_clamp([], v_cmd, 0.1, r_series_mohm=1e-200, area_cm2=1e-200)
+
+
+def test_hdp_rule_to_subsystem_node_preserves_inhibitory_sign_and_clips_bounds():
+    """Inhibitory edges stay strictly negative and obey w_bounds/h_bounds/b_bounds and theta_targets."""
+    import jaxfne.hdp_rules_pkpd  # noqa: F401
+    from jaxfne.hdp_rule import HDPRuleContext, HDPRuleDescriptor, HDPRuleUpdate, get_hdp_rule, is_registered_hdp_rule, register_hdp_rule
+
+    desc, _ = get_hdp_rule("pkpd_modulation")
+    node_hi = jms.hdp_rule_to_subsystem_node(
+        "pk_hi",
+        "pkpd_modulation",
+        dt_ms=2.0,
+        init_w=jnp.array([-3.0], dtype=jnp.float32),
+        exc_mask=jnp.array([False]),
+    )
+    inf_hi = jnp.full((20,), 50.0, dtype=jnp.float32)
+    _, hist_hi = jms.simulate_coupled_system(
+        [node_hi],
+        [],
+        {"pk_hi": {"k_e0_per_s": 20.0, "ec50": 0.01, "gain_w": 100.0}},
+        {"pk_hi": {"infusion_rate": inf_hi}},
+        20,
+        2.0,
+        strict_units=False,
+    )
+    w_hi = np.asarray(hist_hi["pk_hi"]["w_mean"])
+    assert np.all(w_hi < 0.0)
+    np.testing.assert_allclose(w_hi[-1], -desc.w_bounds[1], rtol=1e-6)
+
+    node_lo = jms.hdp_rule_to_subsystem_node(
+        "pk_lo",
+        "pkpd_modulation",
+        dt_ms=2.0,
+        init_w=jnp.array([-1e-6], dtype=jnp.float32),
+        exc_mask=jnp.array([False]),
+    )
+    _, hist_lo = jms.simulate_coupled_system(
+        [node_lo],
+        [],
+        {"pk_lo": {"k_e0_per_s": 20.0, "ec50": 0.01, "gain_w": 1.0}},
+        {"pk_lo": {"infusion_rate": inf_hi[:5]}},
+        5,
+        2.0,
+        strict_units=False,
+    )
+    w_lo = np.asarray(hist_lo["pk_lo"]["w_mean"])
+    assert np.all(w_lo < 0.0)
+    np.testing.assert_allclose(w_lo[-1], -desc.w_bounds[0], rtol=1e-6)
+
+    # Verify h_bounds and b_bounds clipping
+    clip_name = "test_coupling_clip_bounds_rule"
+    if not is_registered_hdp_rule(clip_name):
+        def _clip_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
+            return HDPRuleUpdate(
+                dH=jnp.zeros_like(ctx.H),
+                jH=jnp.full_like(ctx.H, 100.0),
+                j_theta={"drive_bias": jnp.full((ctx.n_neurons,), 100.0, dtype=ctx.H.dtype)},
+            )
+
+        register_hdp_rule(
+            HDPRuleDescriptor(
+                name=clip_name,
+                h_coords=("H",),
+                theta_targets=("drive_bias",),
+                h_bounds=(0.5, 2.5),
+                b_bounds=(-1.0, 3.0),
+                default_params={},
+            ),
+            _clip_step,
+        )
+    clip_node = jms.hdp_rule_to_subsystem_node("clip", clip_name, dt_ms=1.0, n_neurons=2)
+    _, h_clip = jms.simulate_coupled_system([clip_node], [], {}, {}, 1, 1.0, strict_units=False)
+    np.testing.assert_allclose(float(h_clip["clip"]["H_mean"][0]), 2.5, rtol=1e-6)
+    np.testing.assert_allclose(float(h_clip["clip"]["drive_bias_mean"][0]), 3.0, rtol=1e-6)
+
+    # Verify undeclared theta_targets rejected
+    bad_name = "test_coupling_undeclared_theta_rule"
+    if not is_registered_hdp_rule(bad_name):
+        def _bad_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
+            return HDPRuleUpdate(
+                dH=jnp.zeros_like(ctx.H),
+                j_theta={"drive_bias": jnp.ones((ctx.n_neurons,), dtype=ctx.H.dtype)},
+            )
+
+        register_hdp_rule(
+            HDPRuleDescriptor(
+                name=bad_name,
+                h_coords=("H",),
+                theta_targets=("edge_weight",),
+                default_params={},
+            ),
+            _bad_step,
+        )
+    bad_node = jms.hdp_rule_to_subsystem_node("bad", bad_name, dt_ms=1.0, n_neurons=1)
+    with pytest.raises(ValueError, match="undeclared theta_targets"):
+        jms.simulate_coupled_system([bad_node], [], {}, {}, 1, 1.0, strict_units=False)
+
+
+def test_simulate_coupled_system_external_inputs_and_reverse_delayed_probe():
+    """Validate external_inputs keys/ndim/length and probe delayed edges regardless of topo order."""
+    n_a = jms.SubsystemNode(
+        "a",
+        lambda s, inp, dt, p: (s + inp["from_b"], {"y": inp["from_b"]}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+        output_units={"y": "arb"},
+        input_units={"from_b": "arb"},
+    )
+    n_b = jms.SubsystemNode(
+        "b",
+        lambda s, inp, dt, p: (inp["u"], {"z": inp["u"]}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+        output_units={"z": "arb"},
+        input_units={"u": "arb"},
+    )
+    edge_ba = jms.CouplingEdge("b", "a", "z", "from_b", lambda x, p: x, delay_steps=1, units_src="arb", units_dst="arb")
+
+    # Unknown node key
+    with pytest.raises(ValueError, match="unknown"):
+        jms.simulate_coupled_system([n_b], [], {}, {"ghost": {"u": jnp.ones((3,), dtype=jnp.float32)}}, 3, 1.0)
+    # 0-D array
+    with pytest.raises(ValueError, match="ndim|1-D"):
+        jms.simulate_coupled_system([n_b], [], {}, {"b": {"u": jnp.array(1.0, dtype=jnp.float32)}}, 3, 1.0)
+    # Short array (would silently clamp to arr[-1] under JAX indexing)
+    with pytest.raises(ValueError, match="n_macro_steps"):
+        jms.simulate_coupled_system([n_b], [], {}, {"b": {"u": jnp.ones((2,), dtype=jnp.float32)}}, 4, 1.0)
+    # Long array
+    with pytest.raises(ValueError, match="n_macro_steps"):
+        jms.simulate_coupled_system([n_b], [], {}, {"b": {"u": jnp.ones((5,), dtype=jnp.float32)}}, 3, 1.0)
+
+    # Delayed edge where src ("b") follows dst ("a") in node_list, and "a" indexes inp["from_b"] directly
+    u = jnp.array([2.0, 5.0, 7.0], dtype=jnp.float32)
+    _, hist = jms.simulate_coupled_system([n_a, n_b], [edge_ba], {}, {"b": {"u": u}}, 3, 1.0)
+    np.testing.assert_allclose(hist["a"]["y"], jnp.array([0.0, 2.0, 5.0], dtype=jnp.float32))
+
+    # Mutual delayed cycle where both nodes index incoming edge keys directly
+    c1 = jms.SubsystemNode(
+        "c1",
+        lambda s, inp, dt, p: (s + inp["in2"], {"o1": inp["in2"] + 1.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    c2 = jms.SubsystemNode(
+        "c2",
+        lambda s, inp, dt, p: (s + inp["in1"], {"o2": inp["in1"] + 2.0}),
+        dt_ms=1.0,
+        init_state=jnp.array(0.0, dtype=jnp.float32),
+    )
+    cyc_edges = [
+        jms.CouplingEdge("c2", "c1", "o2", "in2", lambda x, p: x, delay_steps=1),
+        jms.CouplingEdge("c1", "c2", "o1", "in1", lambda x, p: x, delay_steps=1),
+    ]
+    _, cyc_hist = jms.simulate_coupled_system([c1, c2], cyc_edges, {}, {}, 3, 1.0, strict_units=False)
+    np.testing.assert_allclose(cyc_hist["c1"]["o1"], jnp.array([1.0, 3.0, 4.0], dtype=jnp.float32))
+    np.testing.assert_allclose(cyc_hist["c2"]["o2"], jnp.array([2.0, 3.0, 5.0], dtype=jnp.float32))
+
+
+def test_coupling_scalar_and_int_domain_guards():
+    """Reject overflow ints, bool arrays, complex, bytes, and non-integer counts on coupling boundaries."""
+    noop = lambda s, inp, dt, p: (s, {"y": s})  # noqa: E731
+    bad_floats = (
+        10**400,
+        True,
+        np.array(True),
+        jnp.bool_(True),
+        1 + 2j,
+        b"12",
+        bytearray(b"12"),
+        np.array(b"12"),
+        0.0,
+        -1.0,
+        float("nan"),
+        float("inf"),
+    )
+    for bad in bad_floats:
+        with pytest.raises(ValueError, match="dt_ms"):
+            jms.SubsystemNode("n", noop, dt_ms=bad, init_state=jnp.array(0.0, dtype=jnp.float32))  # type: ignore[arg-type]
+
+    node = jms.SubsystemNode("n", noop, dt_ms=1.0, init_state=jnp.array(0.0, dtype=jnp.float32))
+    for bad in bad_floats:
+        with pytest.raises(ValueError, match="dt_macro_ms"):
+            jms.simulate_coupled_system([node], [], {}, {}, 1, bad, strict_units=False)  # type: ignore[arg-type]
+
+    bad_ints = (
+        -1,
+        True,
+        np.array(True),
+        jnp.bool_(True),
+        1.0,
+        1.5,
+        1 + 2j,
+        b"12",
+        bytearray(b"12"),
+        np.array(b"12"),
+    )
+    for bad in bad_ints:
+        with pytest.raises(ValueError, match="delay_steps"):
+            jms.CouplingEdge("n", "n", "y", "y", lambda x, p: x, delay_steps=bad)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="n_macro_steps"):
+            jms.simulate_coupled_system([node], [], {}, {}, bad, 1.0, strict_units=False)  # type: ignore[arg-type]
+
+
+def test_hdp_rule_to_subsystem_node_param_and_shape_guards():
+    """Validate rule_params keys via check_hdp_rule_params and input/state array shapes."""
+    import jaxfne.hdp_rules_pkpd  # noqa: F401
+
+    # Typo'd rule parameter key must fail closed
+    node = jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, init_w=jnp.array([-1.0]))
+    with pytest.raises(ValueError, match="unrecognized keys"):
+        jms.simulate_coupled_system([node], [], {"pk": {"ec5": 1.0}}, {}, 1, 1.0, strict_units=False)
+
+    # Mismatched static array shapes
+    with pytest.raises(ValueError, match="init_aux"):
+        jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, init_aux=jnp.zeros((2,)))
+    with pytest.raises(ValueError, match="init_w"):
+        jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, n_edges=2, init_w=jnp.ones((1,)))
+    with pytest.raises(ValueError, match="init_H"):
+        jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, n_neurons=2, init_H=jnp.ones((1,)))
+    with pytest.raises(ValueError, match="exc_mask"):
+        jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, n_edges=2, exc_mask=jnp.zeros((1,), dtype=bool))
+    with pytest.raises(ValueError, match="pre"):
+        jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, n_edges=2, pre=jnp.zeros((1,), dtype=jnp.int32))
+    with pytest.raises(ValueError, match="post"):
+        jms.hdp_rule_to_subsystem_node("pk", "pkpd_modulation", dt_ms=1.0, n_edges=2, post=jnp.zeros((1,), dtype=jnp.int32))
+
+    # Mismatched runtime inp["spikes"] / inp["v_mV"] shapes
+    node2 = jms.hdp_rule_to_subsystem_node("pk2", "pkpd_modulation", dt_ms=1.0, n_neurons=2)
+    with pytest.raises(ValueError, match="spikes"):
+        jms.simulate_coupled_system([node2], [], {}, {"pk2": {"spikes": jnp.zeros((1, 3))}}, 1, 1.0, strict_units=False)
+    with pytest.raises(ValueError, match="v_mV"):
+        jms.simulate_coupled_system([node2], [], {}, {"pk2": {"v_mV": jnp.zeros((1, 1))}}, 1, 1.0, strict_units=False)
