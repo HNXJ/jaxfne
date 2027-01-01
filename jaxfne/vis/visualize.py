@@ -154,7 +154,20 @@ def _edge_info(model: Any) -> Optional[dict[str, Any]]:
 
         pre = _to_numpy(edge.pre)
         post = _to_numpy(edge.post)
-        w = _to_numpy(edge.weight)
+        if getattr(edge, "weight_storage", "per_edge") == "per_edge":
+            w = _to_numpy(edge.weight)
+        else:
+            from jaxfne.emitters import resolve_edge_weight
+
+            _get = getattr(model.params, "get", None)
+            emitter = _get("emitter") if callable(_get) else getattr(model.params, "emitter", None)
+            w = _to_numpy(
+                resolve_edge_weight(
+                    edge,
+                    edge.weight.dtype,
+                    presynaptic_sign=getattr(emitter, "sign", None),
+                )
+            )
         tau = _to_numpy(edge.tau_ms) if hasattr(edge, "tau_ms") else None
         delay = _to_numpy(edge.delay_steps) if hasattr(edge, "delay_steps") else None
         return {"pre": pre, "post": post, "weight": w, "tau_ms": tau, "delay_steps": delay, "n_edges": int(pre.shape[0]) if pre is not None else 0}

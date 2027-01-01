@@ -188,8 +188,11 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
     check) -- neither inspects the actually-built numerical state. This does:
 
     - ``params["edge_list"]`` (when present, sparse/edge_list backend): every
-      ``pre``/``post`` index in bounds for the emitter's neuron count, and
-      ``weight``/``tau_ms`` finite (no NaN/inf).
+      ``pre``/``post`` index in bounds for the emitter's neuron count,
+      ``weight``/``tau_ms`` finite (no NaN/inf), and compact weight metadata
+      (``weight_magnitude`` / ``mechanism_weight_magnitude_table``) present
+      and finite for ``sign_from_receptor`` and
+      ``magnitude_times_presynaptic_sign`` storage.
     - ``params["emitter"].v0`` finite (catches a blown-up/NaN initial state
       before a single simulate() call wastes compute on it).
 

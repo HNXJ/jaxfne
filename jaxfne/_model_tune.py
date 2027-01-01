@@ -2013,21 +2013,19 @@ def _model_with_matrix_parameter(
         mask = _np_matrix.asarray(
             _mask_for_parameter(model, parameter_name, spec.mask, target), dtype=bool
         )
-        from ._edge_class_storage import materialize_edge_list_arrays
-
-        edges = materialize_edge_list_arrays(
-            model.params["edge_list"],
-            presynaptic_sign=_np_matrix.asarray(emitter.sign, dtype=float),
-        )
+        edges = model.params["edge_list"]
         pre = _np_matrix.asarray(edges.pre, dtype=int)
         post = _np_matrix.asarray(edges.post, dtype=int)
-        weights = _np_matrix.asarray(edges.weight, dtype=float).copy()
+        weights = _resolved_edge_weights_host(model).copy()
         edge_mask = mask[post, pre]
         weights[edge_mask] = weights[edge_mask] * value
         params = dict(model.params)
         params["edge_list"] = replace(
             edges,
             weight=jnp.asarray(weights, dtype=edges.weight.dtype),
+            weight_storage="per_edge",
+            weight_magnitude=None,
+            mechanism_weight_magnitude_table=None,
         )
         from ._model import Model
 

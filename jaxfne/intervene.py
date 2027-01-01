@@ -262,7 +262,23 @@ def _build_model(iv: Intervention):
 def _realized_weights(model) -> Any:
     import numpy as np
 
-    return np.asarray(model.params["edge_list"].weight)
+    edges = model.params["edge_list"]
+    if getattr(edges, "weight_storage", "per_edge") == "per_edge":
+        return np.asarray(edges.weight)
+    from jaxfne.emitters import resolve_edge_weight
+
+    emitter = (
+        model.params.get("emitter")
+        if isinstance(model.params, Mapping)
+        else getattr(model.params, "emitter", None)
+    )
+    return np.asarray(
+        resolve_edge_weight(
+            edges,
+            edges.weight.dtype,
+            presynaptic_sign=getattr(emitter, "sign", None),
+        )
+    )
 
 
 def _observe(iv: Intervention, signals, model) -> dict[str, Any]:

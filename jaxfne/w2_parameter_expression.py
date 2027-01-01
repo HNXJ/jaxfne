@@ -17,7 +17,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from jaxfne.emitters import EdgeList, IzhikevichParams, simulate_edge_recurrent_izhikevich_rbd
+from jaxfne.emitters import (
+    EdgeList,
+    IzhikevichParams,
+    resolve_edge_weight,
+    simulate_edge_recurrent_izhikevich_rbd,
+)
 from jaxfne.w1a_omega_plasticity import weight_from_omega, W1aConfig
 from jaxfne.w1b_shadow_plasticity import (
     IDX_A,
@@ -188,11 +193,16 @@ def run_w2_expression(
         dtype="float32",
         noise_scale=0.0,
     )
+    resolved_weights = resolve_edge_weight(
+        edges,
+        edges.weight.dtype,
+        presynaptic_sign=params.sign,
+    )
     return {
         "config": cfg,
         "omega_state": omega,
-        "effective_weight_ab": float(edges.weight[0]),
-        "effective_weight_ba": float(edges.weight[1]),
+        "effective_weight_ab": float(resolved_weights[0]),
+        "effective_weight_ba": float(resolved_weights[1]),
         "voltages": v,
         "spikes": s,
         "sources": q,
