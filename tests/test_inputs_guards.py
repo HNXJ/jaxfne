@@ -618,3 +618,25 @@ def test_xsource_rejects_numpy_bool_for_n_neurons_and_seed(bad_val):
             schedule=(("amplitude", 1.0),),
             seed=bad_val,
         )
+
+
+@pytest.mark.parametrize("constant_hz", [0.1, 0.3, 0.7])
+def test_compile_constant_rate_schedule_round_trips_without_ulp_overflow(constant_hz):
+    drive = _adex_drive()
+    del drive["rate_hz"]
+    drive["rate_schedule_hz"] = np.full(3, constant_hz)
+    (entry,) = compile_poisson_sources(drive, route="adex")
+    sched = dict(entry.schedule)["rate_schedule_hz"]
+    summary = dict(sched)
+    assert summary["min"] <= summary["mean"] <= summary["max"]
+    assert entry.value == summary["mean"]
+    # Re-validating the emitted summary tuple must succeed.
+    rebuilt = XSource(
+        kind="poisson",
+        targets=entry.targets,
+        value=entry.value,
+        unit=entry.unit,
+        schedule=entry.schedule,
+        seed=entry.seed,
+    )
+    assert dict(rebuilt.schedule)["rate_schedule_hz"] == sched

@@ -595,7 +595,7 @@ def _validated_rate_schedule_summary(
                 f"poisson_drive rate_schedule_hz min={summary_dict['min']!r} "
                 f"must be <= max={summary_dict['max']!r}"
             )
-        mean_val = float(summary_dict["mean"])
+        mean_val = summary_dict["mean"]
         if "min" in summary_dict and mean_val < summary_dict["min"]:
             raise ValueError(
                 f"poisson_drive rate_schedule_hz mean={summary_dict['mean']!r} "
@@ -653,11 +653,14 @@ def _validated_rate_schedule_summary(
         raise ValueError(
             f"poisson_drive rate_schedule_hz={raw_sched!r} must hold finite values >= 0"
         )
-    mean_hz = float(arr.mean())
+    min_hz = float(arr.min())
+    max_hz = float(arr.max())
+    # Clamp binary64 rounding in arr.mean() (e.g. constant 0.1 or 0.7 arrays).
+    mean_hz = min(max(float(arr.mean()), min_hz), max_hz)
     summary = (
         ("n_steps", int(arr.shape[0])),
-        ("min", float(arr.min())),
-        ("max", float(arr.max())),
+        ("min", min_hz),
+        ("max", max_hz),
         ("mean", mean_hz),
     )
     return summary, mean_hz
