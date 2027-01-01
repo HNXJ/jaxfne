@@ -437,6 +437,161 @@ def test_optax_named_chain_and_multi_transform_refuse_non_supervised_agsdr() -> 
         assert _resolve_optax_tx(spec) is tx
 
 
+def test_optax_wrapper_combinators_refuse_non_supervised_agsdr() -> None:
+    """Optax 0.2.9 wrapper combinators nesting non-supervised AGSDR must be refused."""
+    optax = pytest.importorskip("optax")
+    from jaxfne.optim import OptimizerSpec
+    from jaxfne.optim.agsdr import agsdr_optax_transform
+    from jaxfne.optim.core import _resolve_optax_tx, _resolve_optimizer
+
+    def _make_spec(tx):
+        return OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="differentiable",
+            surrogate_status="not_applicable",
+            optax_transform=tx,
+        )
+
+    def _wrap_cases(inner):
+        ms = optax.MultiSteps(inner, every_k_schedule=2)
+        return [
+            ("masked", optax.masked(inner, {"a": True})),
+            ("flatten", optax.flatten(inner)),
+            ("apply_if_finite", optax.apply_if_finite(inner, 5)),
+            ("conditionally_transform", optax.conditionally_transform(inner, lambda step: step >= 0)),
+            ("conditionally_mask", optax.conditionally_mask(inner, lambda step: step >= 0)),
+            ("with_extra_args_support", optax.with_extra_args_support(inner)),
+            ("lookahead", optax.lookahead(inner, sync_period=2, slow_step_size=0.5)),
+            ("MultiSteps", ms),
+            ("MultiSteps.gt", ms.gradient_transformation()),
+            ("monitor", optax.monitor({"m": inner})),
+            ("selective_transform", optax.selective_transform(inner, freeze_mask={"a": True})),
+            ("contrib.schedule_free", optax.contrib.schedule_free(inner, learning_rate=1e-2)),
+            ("contrib.mechanize", optax.contrib.mechanize(inner)),
+            ("contrib.sam_opaque_false", optax.contrib.sam(inner, optax.sgd(1e-2), sync_period=2, opaque_mode=False)),
+            ("contrib.sam_opaque_true", optax.contrib.sam(inner, optax.sgd(1e-2), sync_period=2, opaque_mode=True)),
+            ("contrib.sam_adv", optax.contrib.sam(optax.sgd(1e-2), inner, sync_period=2)),
+            ("contrib.split_real_and_imaginary", optax.contrib.split_real_and_imaginary(inner)),
+            ("contrib.galore", optax.contrib.galore(1e-2, base_optimizer=inner)),
+            ("contrib.scale_by_galore", optax.contrib.scale_by_galore(base_optimizer=inner)),
+            ("contrib.sophia", optax.contrib.sophia(1e-2, hessian_diagonal_fn=inner)),
+            ("lbfgs_linesearch", optax.lbfgs(linesearch=inner)),
+            (
+                "inject_hyperparams_closure",
+                optax.inject_hyperparams(lambda lr: optax.chain(optax.scale(lr), inner))(lr=1e-2),
+            ),
+            (
+                "inject_hyperparams_other_hp",
+                optax.inject_hyperparams(lambda base_tx, lr: optax.chain(optax.scale(lr), base_tx))(
+                    base_tx=inner, lr=1e-2
+                ),
+            ),
+            (
+                "inject_stateful_hyperparams_closure",
+                optax.inject_stateful_hyperparams(lambda lr: optax.chain(optax.scale(lr), inner))(lr=1e-2),
+            ),
+            ("supervised_wrapping_inner", agsdr_optax_transform(inner, mode="supervised")),
+            (
+                "nested_wrappers",
+                optax.masked(
+                    optax.flatten(optax.apply_if_finite(optax.chain(optax.clip_by_global_norm(1.0), inner), 3)),
+                    {"a": True},
+                ),
+            ),
+        ]
+
+    ag_tx = agsdr_optax_transform(optax.adam(1e-2), mode="AGSDR-H")
+    bad_cases = _wrap_cases(ag_tx) + [
+        (
+            "inject_hyperparams_direct_factory",
+            optax.inject_hyperparams(agsdr_optax_transform)(inner_optimizer=optax.adam(1e-2), mode="AGSDR-H"),
+        ),
+        (
+            "inject_hyperparams_direct_default_mode",
+            optax.inject_hyperparams(agsdr_optax_transform)(inner_optimizer=optax.adam(1e-2)),
+        ),
+        (
+            "inject_stateful_hyperparams_direct_factory",
+            optax.inject_stateful_hyperparams(agsdr_optax_transform)(
+                inner_optimizer=optax.adam(1e-2), mode="AGSDR-H"
+            ),
+        ),
+    ]
+
+    failures: list[str] = []
+    for label, tx in bad_cases:
+        spec = _make_spec(tx)
+        for path_name, fn in (
+            ("_resolve_optimizer(tx)", lambda tx=tx: _resolve_optimizer(tx)),
+            ("_resolve_optimizer(spec)", lambda spec=spec: _resolve_optimizer(spec)),
+            ("_resolve_optax_tx(spec)", lambda spec=spec: _resolve_optax_tx(spec)),
+        ):
+            try:
+                fn()
+            except ValueError as exc:
+                if "aux_updates" not in str(exc):
+                    failures.append(f"{label} via {path_name}: unexpected ValueError {exc!r}")
+            else:
+                failures.append(f"{label} via {path_name}: did NOT raise ValueError")
+    assert not failures, "Non-supervised AGSDR bypassed guard:\n" + "\n".join(failures)
+
+    # Controls: supervised AGSDR, plain adam/sgd wrapped, and standalone reduce_on_plateau must pass.
+    sup_ag = agsdr_optax_transform(optax.adam(1e-2), mode="supervised")
+    good_cases = (
+        _wrap_cases(sup_ag)
+        + _wrap_cases(optax.adam(1e-2))
+        + [
+            ("plain_sgd", optax.sgd(1e-2)),
+            ("contrib.reduce_on_plateau", optax.contrib.reduce_on_plateau(patience=2)),
+            (
+                "inject_hyperparams_supervised_factory",
+                optax.inject_hyperparams(agsdr_optax_transform)(
+                    inner_optimizer=optax.adam(1e-2), mode="supervised"
+                ),
+            ),
+            (
+                "inject_hyperparams_plain_adam",
+                optax.inject_hyperparams(optax.adam)(learning_rate=1e-2),
+            ),
+        ]
+    )
+    for label, tx in good_cases:
+        resolved = _resolve_optimizer(tx)
+        assert resolved.optimizer == "optax_custom", f"{label}: unexpected optimizer {resolved.optimizer!r}"
+        assert resolved.optax_transform is tx, f"{label}: transform identity changed"
+        spec = _make_spec(tx)
+        assert _resolve_optimizer(spec) is spec, f"{label}: spec identity changed"
+        assert _resolve_optax_tx(spec) is tx, f"{label}: resolved tx identity changed"
+
+    # Plain GradientTransformation wrapped by with_extra_args_support still gets inspected.
+    def _plain_init(params):
+        return ()
+
+    def _plain_update(updates, state, params=None):
+        return updates, state
+
+    _plain_update._is_jaxfne_agsdr = True  # type: ignore[attr-defined]
+    _plain_update._agsdr_mode = "AGSDR-H"  # type: ignore[attr-defined]
+    wrapped_plain = optax.with_extra_args_support(optax.GradientTransformation(_plain_init, _plain_update))
+    with pytest.raises(ValueError, match="aux_updates"):
+        _resolve_optimizer(wrapped_plain)
+
+    # Cycle safety and dict-before-.update handling.
+    from jaxfne.optim.core import _reject_unwired_agsdr_transform
+
+    cyclic: dict[str, object] = {}
+    cyclic["self"] = cyclic
+    cyclic["bad"] = ag_tx
+    with pytest.raises(ValueError, match="aux_updates"):
+        _reject_unwired_agsdr_transform(cyclic)
+
+    cyclic_clean: dict[str, object] = {}
+    cyclic_clean["self"] = cyclic_clean
+    cyclic_clean["ok"] = optax.adam(1e-2)
+    _reject_unwired_agsdr_transform(cyclic_clean)
+
+
 def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> None:
     """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
     import math

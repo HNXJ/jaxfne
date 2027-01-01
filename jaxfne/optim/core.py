@@ -522,16 +522,47 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
     )
 
 
+_OPTAX_WRAPPER_FREEVARS: frozenset[str] = frozenset({
+    "update_fns",
+    "tx",
+    "transforms",
+    "inner",
+    "fast_optimizer",
+    "measures",
+    "base_optimizer",
+    "optimizer",
+    "adv_optimizer",
+    "hessian_diagonal_fn",
+    "other_hps",
+})
+
+
 def _reject_unwired_agsdr_transform(tx: Any) -> None:
     """Refuse non-'supervised' agsdr_optax_transform on Model.tune paths.
 
-    Inspects ``tx`` directly and traverses transforms nested inside
-    ``optax.chain(...)`` / ``optax.named_chain(...)`` / ``optax.partition(...)`` /
-    ``optax.multi_transform(...)`` / ``with_extra_args_support(...)`` closures
-    using cycle detection and bounded depth/node limits.
+    Inspects ``tx`` directly and traverses transforms nested inside Optax
+    wrapper combinators (``chain``, ``named_chain``, ``partition``,
+    ``multi_transform``, ``selective_transform``, ``masked``, ``flatten``,
+    ``apply_if_finite``, ``conditionally_transform``, ``conditionally_mask``,
+    ``lookahead``, ``MultiSteps``, ``monitor``, ``with_extra_args_support``,
+    ``inject_hyperparams`` / ``inject_stateful_hyperparams`` closures and
+    direct factory calls, ``contrib.schedule_free``, ``contrib.mechanize``,
+    ``contrib.sam``, ``contrib.split_real_and_imaginary``, ``contrib.galore``,
+    ``contrib.scale_by_galore``, ``contrib.sophia``, and ``agsdr_optax_transform``)
+    using cycle detection and bounded depth/node limits. Does not execute
+    arbitrary ``inject_hyperparams`` factory callables; a lazy factory that
+    calls ``agsdr_optax_transform`` without capturing a built transform or
+    passing ``agsdr_optax_transform`` directly cannot be seen statically.
     """
     if tx is None:
         return
+
+    def _raise_unwired() -> None:
+        raise ValueError(
+            "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
+            "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
+        )
+
     max_depth = 16
     max_nodes = 256
     seen: set[int] = set()
@@ -541,7 +572,7 @@ def _reject_unwired_agsdr_transform(tx: Any) -> None:
 
     while stack and visited < max_nodes:
         node, depth = stack.pop()
-        if node is None or depth > max_depth:
+        if node is None or depth > max_depth or isinstance(node, (int, float, complex, bool, str, bytes)):
             continue
         node_id = id(node)
         if node_id in seen:
@@ -552,20 +583,50 @@ def _reject_unwired_agsdr_transform(tx: Any) -> None:
 
         if callable(node):
             if getattr(node, "_is_jaxfne_agsdr", False) and getattr(node, "_agsdr_mode", "") != "supervised":
-                raise ValueError(
-                    "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
-                    "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
-                )
+                _raise_unwired()
+            self_obj = getattr(node, "__self__", None)
+            if self_obj is not None and not isinstance(self_obj, (dict, list, tuple, type)):
+                for attr in ("inner_opt", "_opt"):
+                    wrapped = getattr(self_obj, attr, None)
+                    if wrapped is not None:
+                        stack.append((wrapped, depth + 1))
             closure = getattr(node, "__closure__", None)
             code = getattr(node, "__code__", None)
             if closure and code is not None:
-                for name, cell in zip(code.co_freevars, closure):
-                    if name not in {"update_fns", "tx", "transforms"}:
+                freevars = dict(zip(code.co_freevars, closure))
+                for name in _OPTAX_WRAPPER_FREEVARS:
+                    cell = freevars.get(name)
+                    if cell is None:
                         continue
                     try:
                         stack.append((cell.cell_contents, depth + 1))
                     except ValueError:
                         continue
+                if "inner_factory" in freevars:
+                    try:
+                        factory = freevars["inner_factory"].cell_contents
+                    except ValueError:
+                        factory = None
+                    if factory is not None:
+                        from .agsdr import agsdr_optax_transform
+
+                        if factory is agsdr_optax_transform:
+                            other_hps: Any = {}
+                            if "other_hps" in freevars:
+                                try:
+                                    other_hps = freevars["other_hps"].cell_contents
+                                except ValueError:
+                                    other_hps = {}
+                            mode = other_hps.get("mode", "AGSDR-H") if isinstance(other_hps, dict) else "AGSDR-H"
+                            if mode != "supervised":
+                                _raise_unwired()
+                        f_closure = getattr(factory, "__closure__", None)
+                        if f_closure:
+                            for cell in f_closure:
+                                try:
+                                    stack.append((cell.cell_contents, depth + 1))
+                                except ValueError:
+                                    continue
 
         if isinstance(node, dict):
             for item in node.values():
