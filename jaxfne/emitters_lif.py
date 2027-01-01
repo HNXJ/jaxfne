@@ -113,7 +113,12 @@ def _check_t_ref_ms(value: float, *, label: str) -> float:
         raise ValueError(
             f"{label} t_ref_ms must be a finite number >= 0 in ms; got {value!r}"
         )
-    v = float(value)
+    try:
+        v = float(value)
+    except OverflowError:
+        raise ValueError(
+            f"{label} t_ref_ms must be a finite number >= 0 in ms; got {value!r}"
+        ) from None
     if not math.isfinite(v) or v < 0.0:
         raise ValueError(
             f"{label} t_ref_ms must be a finite number >= 0 in ms; got {value!r}"
@@ -132,7 +137,12 @@ def _check_tau_syn_ms(value: float, *, label: str) -> float:
         raise ValueError(
             f"{label} tau_syn_ms must be a finite number > 0 in ms; got {value!r}"
         )
-    v = float(value)
+    try:
+        v = float(value)
+    except OverflowError:
+        raise ValueError(
+            f"{label} tau_syn_ms must be a finite number > 0 in ms; got {value!r}"
+        ) from None
     if not math.isfinite(v) or v <= 0.0:
         raise ValueError(
             f"{label} tau_syn_ms must be a finite number > 0 in ms; got {value!r}"
@@ -146,7 +156,12 @@ def _check_tau_m_ms(value: float, *, label: str) -> float:
         raise ValueError(
             f"{label} tau_m_ms must be a finite number > 0 in ms; got {value!r}"
         )
-    v = float(value)
+    try:
+        v = float(value)
+    except OverflowError:
+        raise ValueError(
+            f"{label} tau_m_ms must be a finite number > 0 in ms; got {value!r}"
+        ) from None
     if not math.isfinite(v) or v <= 0.0:
         raise ValueError(
             f"{label} tau_m_ms must be a finite number > 0 in ms; got {value!r}"
@@ -2997,6 +3012,11 @@ def simulate_lif_edge(
     use_b = descriptor is not None and "drive_bias" in descriptor.theta_targets
 
     if plasticity_mask is not None:
+        if _holds_tracer(plasticity_mask):
+            raise ValueError(
+                "plasticity_mask must be concrete (non-traced) so "
+                "simulate_lif_edge can validate edge_group uniformity"
+            )
         m_raw = np.asarray(plasticity_mask)
         if m_raw.ndim != 1 or m_raw.shape[0] != E:
             raise ValueError(

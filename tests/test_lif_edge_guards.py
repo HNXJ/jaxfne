@@ -163,6 +163,8 @@ def test_uniform_plasticity_mask_per_edge_group_allowed():
         I_ext_pA=jnp.full((3,), 15.0, dtype=jnp.float32),
     )
     w_fin = np.asarray(out["w_final"])
+    assert w_fin[0] == pytest.approx(w_fin[1])
+    assert w_fin[0] != pytest.approx(1.0)
     assert w_fin[2] == pytest.approx(0.75)
     assert w_fin[3] == pytest.approx(0.75)
 
@@ -240,7 +242,7 @@ def test_event_scan_refuses_nonfinite_negative_bool_t_ref_ms():
 
 
 def test_poisson_bg_exact_variance_grad_finite_at_zero_k_and_zero_psi():
-    """Double-where guard keeps reverse-mode AD finite when k == 0 or psi == 0."""
+    """Double-where guard keeps reverse-mode AD finite at k==0 and psi==0, and accurate when >0."""
     key = jax.random.PRNGKey(0)
     g0 = jnp.zeros((4,), dtype=jnp.float32)
 
@@ -251,14 +253,54 @@ def test_poisson_bg_exact_variance_grad_finite_at_zero_k_and_zero_psi():
         return jnp.sum(g_next) + jnp.sum(g_avg)
 
     # rate_hz == 0 forces k == 0 everywhere.
+    k_zero = jax.random.poisson(jax.random.split(key)[0], jnp.float32(0.0), shape=g0.shape)
+    assert bool(jnp.all(k_zero == 0))
     g_dt, g_tau = jax.grad(loss, argnums=(0, 1))(0.5, 5.0, 0.0)
     assert math.isfinite(float(g_dt))
     assert math.isfinite(float(g_tau))
 
-    # Very small dt/tau forces psi == 0 in float32 while k may be nonzero.
-    g_dt_s, g_tau_s = jax.grad(loss, argnums=(0, 1))(1e-7, 1.0, 1.0e10)
+    # dt/tau = 1e-24 underflows x^2 / 12 to exact 0.0 in float32 while lam=1.0 gives k > 0.
+    dt_u, tau_u, rate_u = jnp.float32(1e-24), jnp.float32(1.0), jnp.float32(1e27)
+    x_u = dt_u / tau_u
+    psi_u = jnp.maximum(
+        (x_u * x_u) / 12.0 - (x_u * x_u * x_u) / 12.0 + (17.0 * (x_u**4)) / 360.0,
+        jnp.float32(0.0),
+    )
+    assert float(psi_u) == 0.0
+    k_u = jax.random.poisson(
+        jax.random.split(key)[0], rate_u * jnp.float32(1e-3) * dt_u, shape=g0.shape
+    )
+    assert bool(jnp.any(k_u > 0))
+    g_dt_s, g_tau_s = jax.grad(loss, argnums=(0, 1))(dt_u, tau_u, rate_u)
     assert math.isfinite(float(g_dt_s))
     assert math.isfinite(float(g_tau_s))
+
+    # Positive control: k > 0 and psi > 0 yields non-zero gradients matching central differences
+    # (catches any broken guard that zeros out the variance correction).
+    dt_p, tau_p, rate_p = 0.5, 5.0, 10_000.0
+    lam_p = rate_p * 1e-3 * dt_p
+    k_pois = jax.random.split(key)[0]
+    k_mid = jax.random.poisson(k_pois, jnp.float32(lam_p), shape=g0.shape)
+    assert bool(jnp.any(k_mid > 0))
+    h_dt = 1e-3
+    assert bool(
+        jnp.array_equal(
+            jax.random.poisson(k_pois, jnp.float32(rate_p * 1e-3 * (dt_p + h_dt)), shape=g0.shape),
+            jax.random.poisson(k_pois, jnp.float32(rate_p * 1e-3 * (dt_p - h_dt)), shape=g0.shape),
+        )
+    )
+    g_dt_p, g_tau_p = jax.grad(loss, argnums=(0, 1))(dt_p, tau_p, rate_p)
+    assert math.isfinite(float(g_dt_p)) and abs(float(g_dt_p)) > 1e-3
+    assert math.isfinite(float(g_tau_p)) and abs(float(g_tau_p)) > 1e-3
+    fd_dt = (float(loss(dt_p + h_dt, tau_p, rate_p)) - float(loss(dt_p - h_dt, tau_p, rate_p))) / (
+        2.0 * h_dt
+    )
+    h_tau = 1e-2
+    fd_tau = (
+        float(loss(dt_p, tau_p + h_tau, rate_p)) - float(loss(dt_p, tau_p - h_tau, rate_p))
+    ) / (2.0 * h_tau)
+    np.testing.assert_allclose(float(g_dt_p), fd_dt, rtol=1e-2, atol=1e-3)
+    np.testing.assert_allclose(float(g_tau_p), fd_tau, rtol=1e-2, atol=1e-3)
 
 
 def test_simulate_lif_edge_traced_tau_syn_and_t_ref_raise_value_error():
@@ -269,6 +311,21 @@ def test_simulate_lif_edge_traced_tau_syn_and_t_ref_raise_value_error():
         jax.jit(lambda ts: simulate_lif_edge(p._replace(tau_syn_ms=ts), n_steps=1, dt_ms=0.5))(
             p.tau_syn_ms
         )
+
+    with pytest.raises(ValueError, match="plasticity_mask"):
+        jax.jit(
+            lambda pm: simulate_lif_edge(
+                p,
+                n_steps=1,
+                dt_ms=0.5,
+                edge_pre=np.array([0, 1], dtype=np.int32),
+                edge_post=np.array([1, 0], dtype=np.int32),
+                edge_weight=np.array([1.0, 1.0], dtype=np.float32),
+                edge_delay_steps=np.array([1, 1], dtype=np.int32),
+                edge_group=np.array([0, 0], dtype=np.int32),
+                plasticity_mask=pm,
+            )
+        )(jnp.array([1.0, 1.0], dtype=jnp.float32))
 
     groups = jnp.asarray(np.array([0, 0]))
     blocks = local_inhibition_blocks(
