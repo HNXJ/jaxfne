@@ -878,6 +878,7 @@ def test_mcc2_scalar_ordinary_and_continuation_dispatch_within_fma_bound(
 
 
 def test_mcc2_vector_h_batch_dispatch_forwards_configuration(
+    model: Any,
     vector_h_cases: dict[str, Any],
 ) -> None:
     simulation = jtfne.simulation(
@@ -887,7 +888,9 @@ def test_mcc2_vector_h_batch_dispatch_forwards_configuration(
         runtime=vector_h_cases["runtime"],
         record_fields=False,
     )
-    batch = vector_h_cases["model"].simulate_batch(simulation, n_seeds=2)
+    with pytest.raises(ValueError, match=r"does not consume params\['hdp_initial_H'\]"):
+        vector_h_cases["model"].simulate_batch(simulation, n_seeds=2)
+    batch = model.simulate_batch(simulation, n_seeds=2)
     assert batch["V_m"].shape == (2, 2, EXPECTED_NEURONS)
     assert batch["spikes"].shape == (2, 2, EXPECTED_NEURONS)
     assert batch["metadata"]["hdp_params"]["h_state_dim"] == 2
