@@ -443,6 +443,30 @@ class TestSerializeOptimizationManifestGuards:
         assert manifest["hyperparams"]["z_hp"] == "(1+2j)"
         json.dumps(manifest, allow_nan=False)
 
+    def test_colliding_keys_raise_at_top_level_and_inside_object_array(self):
+        with pytest.raises(ValueError, match="colliding dict key"):
+            serialize_optimization_manifest(None, {1: "a", "1": "b"})
+
+        class _BadState:
+            def __init__(self):
+                self.__dict__.update({1: "a", "1": "b"})
+
+        with pytest.raises(ValueError, match="colliding dict key"):
+            serialize_optimization_manifest(_BadState(), {})
+
+        obj_arr = np.array([{1: "a", "1": "b"}], dtype=object)
+        with pytest.raises(ValueError, match="colliding dict key"):
+            serialize_optimization_manifest(None, {"arr": obj_arr})
+
+    def test_jax_inf_array_serializes_to_none_list(self):
+        manifest = serialize_optimization_manifest(None, {"arr": jnp.array([float("inf")])})
+        assert manifest["hyperparams"]["arr"] == [None]
+        json.dumps(manifest, allow_nan=False)
+
+    def test_callable_filtered_before_top_level_key_collision_check(self):
+        manifest = serialize_optimization_manifest(None, {1: lambda x: x, "1": "ok"})
+        assert manifest["hyperparams"] == {"1": "ok"}
+
 
 # ---------------------------------------------------------------------------
 # bounds.py

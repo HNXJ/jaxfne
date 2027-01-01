@@ -33,14 +33,16 @@ def _serialize_value(value: Any) -> Any:
         return value if math.isfinite(value) else _warn_nonfinite()
     if isinstance(value, (jax.Array, jnp.ndarray, np.ndarray)):
         try:
-            return _serialize_value(value.tolist())
+            raw = value.tolist()
         except Exception:
             return str(value)
+        return _serialize_value(raw)
     if isinstance(value, np.generic):
         try:
-            return _serialize_value(value.item())
+            raw = value.item()
         except (OverflowError, ValueError, TypeError):
             return str(value)
+        return _serialize_value(raw)
     if isinstance(value, str):
         return value
     if isinstance(value, (bytes, bytearray)):
@@ -80,12 +82,9 @@ def serialize_optimization_manifest(state: Any, hyperparams: dict) -> dict[str, 
     bool/int values, substitutes non-finite floats with ``None``, and
     stringifies complex or other non-JSON types.
     """
+    filtered_hyperparams = {k: v for k, v in hyperparams.items() if not callable(v)}
     manifest: dict[str, Any] = {
-        "hyperparams": {
-            str(k): _serialize_value(v)
-            for k, v in hyperparams.items()
-            if not callable(v)
-        },
+        "hyperparams": _serialize_value(filtered_hyperparams),
         "state": {},
     }
 
@@ -99,8 +98,6 @@ def serialize_optimization_manifest(state: Any, hyperparams: dict) -> dict[str, 
         else:
             state_dict = {}
 
-        manifest["state"] = {
-            str(k): _serialize_value(v) for k, v in state_dict.items()
-        }
+        manifest["state"] = _serialize_value(state_dict)
 
     return manifest
