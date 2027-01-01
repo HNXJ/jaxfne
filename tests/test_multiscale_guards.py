@@ -398,3 +398,254 @@ def test_observation_scalars_reject_huge_int_as_value_error(param: str):
         kw[param] = huge
         with pytest.raises(ValueError, match=param):
             jms.onesided_psd_and_bandpower(jnp.ones((8,), dtype=jnp.float32), **kw)
+
+
+def _dummy_channel(name: str = "ch") -> jms.ChannelSpec:
+    return jms.ChannelSpec(
+        name=name,
+        n_gates=1,
+        e_rev_mV=0.0,
+        init_gates=lambda v, p: jnp.zeros(v.shape + (1,), dtype=v.dtype),
+        step_gates=lambda g, v, dt, p: g,
+        conductance=lambda g, v, p: jnp.zeros_like(v),
+    )
+
+
+def test_step_kinetic_synapse_promotes_ints_and_validates_params():
+    """step_kinetic_synapse handles Python scalars/ints without truncation and validates params."""
+    out_py = jms.step_kinetic_synapse(0, 0, 1, 1.5, 0.25, v_half_mV=-0.5, slope_mV=2.5)
+    out_flt = jms.step_kinetic_synapse(jnp.asarray(0.0), jnp.asarray(0.0), 1.0, 1.5, 0.25, v_half_mV=-0.5, slope_mV=2.5)
+    assert jnp.issubdtype(out_py.dtype, jnp.floating)
+    np.testing.assert_allclose(float(out_py), float(out_flt), rtol=1e-6)
+
+    # Negative finite slope_mV is valid (inverted activation curve)
+    out_neg_slope = jms.step_kinetic_synapse(0.0, 0.0, 1.0, 1.5, 0.25, v_half_mV=-0.5, slope_mV=-2.5)
+    assert bool(jnp.isfinite(out_neg_slope))
+
+    # Zero/non-finite/bool slope and negative/non-finite/bool rates and dt
+    for bad in (0.0, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="slope_mV|boolean"):
+            jms.step_kinetic_synapse(0.1, 0.0, 0.1, 1.0, 0.2, slope_mV=bad)
+    for bad in (-0.1, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="alpha_per_ms|boolean"):
+            jms.step_kinetic_synapse(0.1, 0.0, 0.1, bad, 0.2)
+        with pytest.raises(ValueError, match="beta_per_ms|boolean"):
+            jms.step_kinetic_synapse(0.1, 0.0, 0.1, 1.0, bad)
+        with pytest.raises(ValueError, match="dt_ms|boolean"):
+            jms.step_kinetic_synapse(0.1, 0.0, bad, 1.0, 0.2)
+
+    # Fixed invalid params are rejected inside jax.jit too
+    with pytest.raises(ValueError, match="slope_mV"):
+        jax.jit(lambda s: jms.step_kinetic_synapse(s, 0.0, 0.1, 1.0, 0.2, slope_mV=0.0))(jnp.asarray(0.1))
+
+    # Traced parameters work cleanly under jax.jit
+    traced = jax.jit(lambda s, dt, a, b, sl: jms.step_kinetic_synapse(s, 0.0, dt, a, b, slope_mV=sl))(
+        jnp.asarray(0.1), jnp.asarray(0.5), jnp.asarray(1.0), jnp.asarray(0.25), jnp.asarray(5.0)
+    )
+    assert bool(jnp.isfinite(traced))
+
+
+def test_nernst_and_ion_pool_validation_and_jit_safety():
+    """nernst_potential_mV and IonPoolSpec reject bool/non-finite/bad valence and stay JIT/tracer-safe."""
+    # Fixed negative/zero/non-finite concentrations must raise under jax.jit (all-fixed and mixed)
+    for bad in (-1.0, 0.0, float("nan"), float("inf"), 1e40):
+        with pytest.raises(ValueError, match="c_out_mM"):
+            jax.jit(lambda: jms.nernst_potential_mV(bad, 140.0, valence=1))()
+        with pytest.raises(ValueError, match="c_in_mM"):
+            jax.jit(lambda x: jms.nernst_potential_mV(x, bad, valence=1))(jnp.asarray(3.5))
+
+    # Bool concentrations and temperature
+    with pytest.raises(ValueError, match="bool"):
+        jms.nernst_potential_mV(True, 140.0)
+    with pytest.raises(ValueError, match="bool"):
+        jms.nernst_potential_mV(3.5, 140.0, temperature_K=True)
+
+    # Bad valence: bool, float, zero
+    for bad_z in (True, False, np.bool_(True), 1.0, 1.5, 0):
+        with pytest.raises(ValueError, match="valence"):
+            jms.nernst_potential_mV(3.5, 140.0, valence=bad_z)  # type: ignore[arg-type]
+
+    # Bad temperature_K eagerly and under jit
+    for bad_t in (0.0, -10.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="temperature_K"):
+            jms.nernst_potential_mV(3.5, 140.0, temperature_K=bad_t)
+        with pytest.raises(ValueError, match="temperature_K"):
+            jax.jit(lambda: jms.nernst_potential_mV(3.5, 140.0, temperature_K=bad_t))()
+
+    # Traced temperature_K works under jit and grad
+    t0 = jnp.asarray(310.15)
+    e_jit = jax.jit(lambda t: jms.nernst_potential_mV(3.5, 140.0, temperature_K=t))(t0)
+    e_eager = jms.nernst_potential_mV(3.5, 140.0, temperature_K=310.15)
+    np.testing.assert_allclose(e_jit, e_eager, rtol=1e-6)
+    g_t = jax.grad(lambda t: jms.nernst_potential_mV(145.0, 15.0, temperature_K=t))(t0)
+    assert bool(jnp.isfinite(g_t)) and float(g_t) > 0.0
+
+    # IonPoolSpec validation
+    base = dict(
+        ion_name="K+",
+        valence=1,
+        c_rest_mM=3.5,
+        c_other_mM=140.0,
+        is_extracellular=True,
+        tau_clear_ms=100.0,
+        flux_scale_mM_per_uA_cm2_ms=-0.05,  # negative finite flux scale is valid
+    )
+    assert jms.IonPoolSpec(**base).flux_scale_mM_per_uA_cm2_ms == -0.05
+
+    for bad_z in (True, False, np.bool_(True), 1.0, 2.5, 0):
+        with pytest.raises(ValueError, match="valence"):
+            jms.IonPoolSpec(**{**base, "valence": bad_z})  # type: ignore[arg-type]
+    for field_name in ("c_rest_mM", "c_other_mM", "c_min_mM", "tau_clear_ms", "temperature_K"):
+        for bad_v in (0.0, -1.0, float("nan"), float("inf"), True):
+            with pytest.raises(ValueError, match=field_name):
+                jms.IonPoolSpec(**{**base, field_name: bad_v})  # type: ignore[arg-type]
+    for bad_f in (float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="flux_scale"):
+            jms.IonPoolSpec(**{**base, "flux_scale_mM_per_uA_cm2_ms": bad_f})  # type: ignore[arg-type]
+
+
+def test_build_conductance_cell_step_validates_params_channels_and_dt():
+    """build_conductance_cell_step validates scalar params, unique channel names, and step dt_ms."""
+    for kw in ("c_m_uF_cm2", "c_m_d_uF_cm2", "area_cm2", "surrogate_beta"):
+        for bad in (0.0, -1.0, float("nan"), float("inf"), True):
+            with pytest.raises(ValueError, match=kw):
+                jms.build_conductance_cell_step((), **{kw: bad})  # type: ignore[arg-type]
+    for kw in ("g_leak_mS_cm2", "g_leak_d_mS_cm2", "g_axial_mS_cm2"):
+        for bad in (-0.1, float("nan"), float("inf"), True):
+            with pytest.raises(ValueError, match=kw):
+                jms.build_conductance_cell_step((), **{kw: bad})  # type: ignore[arg-type]
+    for kw in ("e_leak_mV", "e_leak_d_mV", "spike_thresh_mV"):
+        for bad in (float("nan"), float("inf"), True):
+            with pytest.raises(ValueError, match=kw):
+                jms.build_conductance_cell_step((), **{kw: bad})  # type: ignore[arg-type]
+
+    # Duplicate channel names rejected
+    ch = _dummy_channel("dup")
+    with pytest.raises(ValueError, match="[Dd]uplicate"):
+        jms.build_conductance_cell_step((ch, ch))
+
+    # dt_ms <= 0 / non-finite / bool rejected in step_fn (eagerly and fixed under jit)
+    for integrator in ("semi_implicit", "exponential_midpoint"):
+        for g_ax in (0.0, 0.5):
+            init_fn, step_fn = jms.build_conductance_cell_step((), g_axial_mS_cm2=g_ax, integrator=integrator)
+            st = init_fn(jnp.asarray(-65.0), {})
+            for bad_dt in (0.0, -0.1, float("nan"), float("inf"), True):
+                with pytest.raises(ValueError, match="dt_ms"):
+                    step_fn(st, {}, bad_dt, {})  # type: ignore[arg-type]
+            with pytest.raises(ValueError, match="dt_ms"):
+                jax.jit(lambda s: step_fn(s, {}, 0.0, {}))(st)
+            st_n, obs_n = jax.jit(lambda s, dt: step_fn(s, {}, dt, {}))(st, jnp.asarray(0.1))
+            assert bool(jnp.isfinite(st_n["v_soma_mV"]))
+            assert bool(jnp.isfinite(obs_n["spike_rate_hz"]))
+
+
+def test_simulate_voltage_clamp_validates_params_channels_and_g_clamp():
+    """simulate_voltage_clamp validates scalar params, unique channels, and finite g_clamp/r_s."""
+    v_cmd = jnp.asarray([-65.0, -45.0])
+    for kw in ("c_m_uF_cm2", "area_cm2"):
+        for bad in (0.0, -1.0, float("nan"), float("inf"), True):
+            with pytest.raises(ValueError, match=kw):
+                jms.simulate_voltage_clamp([], v_cmd, 0.1, **{kw: bad})  # type: ignore[arg-type]
+    for bad in (0.0, -0.1, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="dt_ms"):
+            jms.simulate_voltage_clamp([], v_cmd, bad)  # type: ignore[arg-type]
+    for kw in ("r_series_mohm", "g_leak_mS_cm2"):
+        for bad in (-0.1, float("nan"), float("inf"), True):
+            with pytest.raises(ValueError, match=kw):
+                jms.simulate_voltage_clamp([], v_cmd, 0.1, **{kw: bad})  # type: ignore[arg-type]
+    for bad in (float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="e_leak_mV"):
+            jms.simulate_voltage_clamp([], v_cmd, 0.1, e_leak_mV=bad)  # type: ignore[arg-type]
+
+    ch = _dummy_channel("dup_vc")
+    with pytest.raises(ValueError, match="[Dd]uplicate"):
+        jms.simulate_voltage_clamp([ch, ch], v_cmd, 0.1)
+
+    if not jax.config.read("jax_enable_x64"):
+        # g_clamp overflows to inf in float32
+        with pytest.raises(ValueError, match="g_clamp"):
+            jms.simulate_voltage_clamp([], v_cmd, 0.1, r_series_mohm=1e-38, area_cm2=1e-4)
+        # r_s underflows to 0.0 in float32 when not ideal
+        with pytest.raises(ValueError, match="g_clamp|r_series_mohm"):
+            jms.simulate_voltage_clamp([], v_cmd, 0.1, r_series_mohm=1e-46, area_cm2=1e-4)
+        # r_s overflows to inf in float32
+        with pytest.raises(ValueError, match="g_clamp|r_series_mohm"):
+            jms.simulate_voltage_clamp([], v_cmd, 0.1, r_series_mohm=1e40, area_cm2=1e-4)
+
+
+def test_register_ion_nernst_hdp_rule_collision_tracer_temp_and_tau_guard():
+    """register_ion_nernst_hdp_rule rejects collisions, keeps temperature_K tracer-safe, and guards tau_k_ms."""
+    from jaxfne.hdp_rule import (
+        HDPRuleContext,
+        HDPRuleDescriptor,
+        HDPRuleUpdate,
+        get_hdp_rule,
+        is_registered_hdp_rule,
+        register_hdp_rule,
+    )
+
+    desc = jms.register_ion_nernst_hdp_rule()
+    # Idempotent when registering the same ion-nernst rule again
+    assert jms.register_ion_nernst_hdp_rule() == desc
+
+    # Collision with an unrelated rule name must raise
+    with pytest.raises(ValueError, match="already registered"):
+        jms.register_ion_nernst_hdp_rule("trace_stdp")
+
+    # Collision with a different step_fn carrying an identical descriptor must raise
+    collide_name = "test_ion_nernst_collide_same_desc"
+    if not is_registered_hdp_rule(collide_name):
+        fake_desc = HDPRuleDescriptor(
+            name=collide_name,
+            h_coords=desc.h_coords,
+            theta_targets=desc.theta_targets,
+            aux_coords=desc.aux_coords,
+            aux_layout=desc.aux_layout,
+            scope=desc.scope,
+            b_bounds=desc.b_bounds,
+            default_params=dict(desc.default_params),
+        )
+        register_hdp_rule(fake_desc, lambda ctx: HDPRuleUpdate(dH=jnp.zeros_like(ctx.H)))
+    with pytest.raises(ValueError, match="already registered"):
+        jms.register_ion_nernst_hdp_rule(collide_name)
+
+    reg_desc, step_fn = get_hdp_rule(desc.name)
+
+    def _run(temp_k, tau_k):
+        n = 2
+        ctx = HDPRuleContext(
+            H=jnp.ones((n,)),
+            aux=jnp.stack([jnp.full((n,), 3.5), jnp.zeros((n,))], axis=-1),
+            v=jnp.full((n,), -65.0),
+            u=jnp.zeros((n,)),
+            spikes=jnp.array([1.0, 0.0]),
+            prev_spikes=jnp.zeros((n,)),
+            syn_state=jnp.zeros((n,)),
+            w=jnp.ones((1,)),
+            pre=jnp.array([0], dtype=jnp.int32),
+            post=jnp.array([1], dtype=jnp.int32),
+            exc_mask=jnp.array([True]),
+            dt=jnp.asarray(0.5),
+            n_neurons=n,
+            rule_params={
+                **reg_desc.default_params,
+                "gain_bias_per_mV": 1.0,
+                "temperature_K": temp_k,
+                "tau_k_ms": tau_k,
+            },
+            key=jax.random.PRNGKey(0),
+        )
+        return step_fn(ctx).j_theta["drive_bias"][0]
+
+    # Traced temperature_K works under jit and grad
+    val = jax.jit(lambda t: _run(t, 500.0))(jnp.asarray(310.15))
+    grad_t = jax.grad(lambda t: _run(t, 500.0))(jnp.asarray(310.15))
+    assert bool(jnp.isfinite(val)) and float(val) > 0.0
+    assert bool(jnp.isfinite(grad_t)) and float(grad_t) > 0.0
+
+    # tau_k_ms <= 0 / non-finite / bool rejected eagerly and under jit
+    for bad_tau in (0.0, -5.0, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="tau_k_ms"):
+            _run(310.15, bad_tau)
+        with pytest.raises(ValueError, match="tau_k_ms"):
+            jax.jit(lambda: _run(310.15, bad_tau))()
