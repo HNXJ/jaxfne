@@ -26,6 +26,74 @@ from .io import config_hash
 from ._runtime_config import RuntimeConfig, _validate_fixed_in_degree_value, is_real_scalar
 
 
+def _is_non_bool_integral(value: Any) -> bool:
+    return isinstance(value, numbers.Integral) and not isinstance(value, bool)
+
+
+def _require_non_bool_int(value: Any, label: str, *, min_value: int | None = None) -> int:
+    if not _is_non_bool_integral(value):
+        raise ValueError(f"{label} must be a non-bool integer; got {value!r}")
+    out = int(value)
+    if min_value is not None and out < min_value:
+        raise ValueError(f"{label} must be >= {min_value}; got {value!r}")
+    return out
+
+
+def _require_finite_real(
+    value: Any,
+    label: str,
+    *,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    strict_min: float | None = None,
+) -> float:
+    if not is_real_scalar(value):
+        raise ValueError(f"{label} must be a finite real number; got {value!r}")
+    try:
+        out = float(value)
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError(f"{label} must be a finite real number; got {value!r}") from None
+    if not math.isfinite(out):
+        raise ValueError(f"{label} must be finite; got {value!r}")
+    if min_value is not None and out < min_value:
+        raise ValueError(f"{label} must be >= {min_value}; got {value!r}")
+    if strict_min is not None and out <= strict_min:
+        raise ValueError(f"{label} must be > {strict_min}; got {value!r}")
+    if max_value is not None and out > max_value:
+        raise ValueError(f"{label} must be <= {max_value}; got {value!r}")
+    return out
+
+
+def _check_str_key_collisions(mapping: Mapping[Any, Any], label: str) -> None:
+    seen: dict[str, Any] = {}
+    for key in mapping:
+        skey = str(key)
+        if skey in seen:
+            raise ValueError(
+                f"{label} has colliding stringified keys: {seen[skey]!r} and {key!r} both map to {skey!r}"
+            )
+        seen[skey] = key
+
+
+def _require_pair_bounds(
+    value: Any,
+    label: str,
+    *,
+    strict: bool = False,
+) -> tuple[float, float]:
+    if isinstance(value, (str, bytes, bytearray, Mapping)) or not isinstance(value, Sequence):
+        raise ValueError(f"{label} must be a 2-element sequence (low, high); got {value!r}")
+    if len(value) != 2:
+        raise ValueError(f"{label} must have exactly 2 elements (low, high); got {value!r}")
+    lo = _require_finite_real(value[0], f"{label}[0]")
+    hi = _require_finite_real(value[1], f"{label}[1]")
+    if strict and lo >= hi:
+        raise ValueError(f"{label} requires low < high; got ({lo!r}, {hi!r})")
+    if not strict and lo > hi:
+        raise ValueError(f"{label} reversed: low {lo} > high {hi}")
+    return (lo, hi)
+
+
 def _default_operator_status() -> dict[str, str]:
     return {
         "E_theta": "prototype_api",
@@ -57,6 +125,7 @@ def _circuit_json_safe(value: Any, path: str) -> Any:
             raise ValueError(f"non-finite value at {path}: {value!r}")
         return float(value)
     if isinstance(value, Mapping):
+        _check_str_key_collisions(value, path)
         return {str(k): _circuit_json_safe(v, f"{path}.{k}") for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_circuit_json_safe(v, f"{path}[{i}]") for i, v in enumerate(value)]
@@ -129,33 +198,42 @@ def clamp_truth_gate_metadata(metadata: Mapping[str, Any] | None) -> dict[str, A
 
 
 def _counts_from_fractions(total: int, fractions: Mapping[str, float]) -> dict[str, int]:
-    total = int(total)
-    if total < 0:
-        raise ValueError(
-            f"network(n={total!r}) must be non-negative (>= 0); pass n >= 0"
-        )
+    total = _require_non_bool_int(total, f"network(n={total!r})", min_value=0)
+    _check_str_key_collisions(fractions, "network(cell_types=...)")
     if total == 0:
         return {str(k): 0 for k in fractions}
-    items = [(str(k), float(v)) for k, v in fractions.items()]
-    if not items:
+    if not fractions:
         raise ValueError(
             f"network(cell_types={fractions!r}) fractions must not be empty; "
             "pass at least one cell-type fraction such as {'E': 1.0}"
         )
-    if any((not math.isfinite(v)) or v < 0.0 for _, v in items):
+    items = [
+        (
+            str(k),
+            _require_finite_real(
+                v,
+                f"network(cell_types={fractions!r}) fractions",
+            ),
+        )
+        for k, v in fractions.items()
+    ]
+    if any(v < 0.0 for _, v in items):
         raise ValueError(
             f"network(cell_types={fractions!r}) fractions must be finite and non-negative (>= 0)"
         )
     mass = sum(v for _, v in items)
-    if mass <= 0.0:
+    if not math.isfinite(mass) or mass <= 0.0:
         raise ValueError(
-            f"network(cell_types={fractions!r}) fractions must have positive total mass (> 0)"
+            f"network(cell_types={fractions!r}) fractions must have finite positive total mass (> 0)"
         )
     normalized = [(k, v / mass) for k, v in items]
+    last_pos_idx = max(idx for idx, (_, frac) in enumerate(normalized) if frac > 0.0)
     counts: dict[str, int] = {}
     remaining = total
     for idx, (key, frac) in enumerate(normalized):
-        if idx == len(normalized) - 1:
+        if frac == 0.0:
+            count = 0
+        elif idx == last_pos_idx:
             count = remaining
         else:
             count = int(round(total * frac))
@@ -279,20 +357,38 @@ def edge_seed_from_metadata(metadata: Mapping[str, Any]) -> int:
 
 def _check_cell_type_fractions(fractions: Mapping[str, Any]) -> dict[str, float]:
     """Return ``fractions`` as floats; refuse an empty map, a bool, non-real, non-finite or
-    negative value, and zero total mass."""
+    negative value, colliding stringified keys, and non-finite or zero total mass."""
     if not fractions:
         raise ValueError("cell type fractions must not be empty")
+    _check_str_key_collisions(fractions, "cell type fractions")
     clean: dict[str, float] = {}
     for key, value in fractions.items():
-        if (not is_real_scalar(value)
-                or not math.isfinite(value) or value < 0.0):
-            raise ValueError(
-                f"cell type fraction for {key!r} must be finite and non-negative; got {value!r}"
-            )
-        clean[str(key)] = float(value)
-    if sum(clean.values()) <= 0.0:
-        raise ValueError("cell type fractions must have positive total mass")
+        clean[str(key)] = _require_finite_real(
+            value,
+            f"cell type fraction for {key!r}",
+            min_value=0.0,
+        )
+    mass = sum(clean.values())
+    if not math.isfinite(mass) or mass <= 0.0:
+        raise ValueError("cell type fractions must have finite positive total mass")
     return clean
+
+
+def _validate_layer_cell_types(
+    layer_cell_types: Mapping[Any, Mapping[Any, Any]],
+    label: str,
+) -> dict[str, dict[str, float]]:
+    if not isinstance(layer_cell_types, Mapping):
+        raise ValueError(f"{label} must be a mapping; got {type(layer_cell_types).__name__}")
+    _check_str_key_collisions(layer_cell_types, label)
+    out: dict[str, dict[str, float]] = {}
+    for layer, fracs in layer_cell_types.items():
+        if not isinstance(fracs, Mapping):
+            raise ValueError(
+                f"{label}[{layer!r}] must be a mapping; got {type(fracs).__name__}"
+            )
+        out[str(layer)] = _check_cell_type_fractions(fracs)
+    return out
 
 
 def _check_probe_kwargs(kwargs: Mapping[str, Any]) -> None:
@@ -306,8 +402,30 @@ def _check_probe_kwargs(kwargs: Mapping[str, Any]) -> None:
         elif key in ("contact_depths", "position"):
             if value is None:
                 continue
-            given = [float(v) for v in value]
-            if len(given) != n or any(abs(a - b) > 1e-9 for a, b in zip(given, depths)):
+            if isinstance(value, (str, bytes, bytearray, Mapping)):
+                raise ValueError(f"probe({key}={value!r}) is not realized: contacts sit at "
+                                 f"linspace(0, 1, n_contacts={n})")
+            try:
+                raw_values = list(value)
+            except TypeError:
+                raise ValueError(f"probe({key}={value!r}) is not realized: contacts sit at "
+                                 f"linspace(0, 1, n_contacts={n})") from None
+            given: list[float] = []
+            for v in raw_values:
+                if not is_real_scalar(v):
+                    raise ValueError(
+                        f"probe({key}={value!r}) is not realized: contact values must be "
+                        f"finite real numbers at linspace(0, 1, n_contacts={n})"
+                    )
+                try:
+                    fv = float(v)
+                except (OverflowError, TypeError, ValueError):
+                    raise ValueError(
+                        f"probe({key}={value!r}) is not realized: contact values must be "
+                        f"finite real numbers at linspace(0, 1, n_contacts={n})"
+                    ) from None
+                given.append(fv)
+            if len(given) != n or any((not math.isfinite(a)) or abs(a - b) > 1e-9 for a, b in zip(given, depths)):
                 raise ValueError(f"probe({key}={value!r}) is not realized: contacts sit at "
                                  f"linspace(0, 1, n_contacts={n})")
         elif key in ("reference", "filter_spec"):
@@ -659,12 +777,12 @@ class Configuration:
         """
         if not isinstance(name, str) or not name.strip():
             raise ValueError("column name must be a non-empty string")
+        if isinstance(layers, (str, bytes)):
+            raise ValueError("column layers must be a sequence of layer labels, not a bare string")
         layers_list = [str(layer) for layer in layers]
         if not layers_list:
             raise ValueError("column layers must contain at least one layer label")
-        n_int = int(n)
-        if n_int <= 0:
-            raise ValueError(f"column n must be positive; got {n!r}")
+        n_int = _require_non_bool_int(n, "column n", min_value=1)
         # column() rebuilds networks[0] from the columns; a network() declaration would be dropped.
         if self.networks and self.networks[0].get("kind") not in ("multi_column", "configured"):
             raise ValueError(
@@ -742,13 +860,17 @@ class Configuration:
                 "L5": 0.30,
                 "L6": 0.20,
             }
+        _check_str_key_collisions(layer_thickness, "layer_thickness")
         layers = [str(k) for k in layer_thickness]
         if not layers:
             raise ValueError("layer_thickness must not be empty")
-        values = [float(layer_thickness[k]) for k in layer_thickness]
-        if any((not math.isfinite(v)) or v <= 0.0 for v in values):
-            raise ValueError("layer thicknesses must be finite and positive")
+        values = [
+            _require_finite_real(layer_thickness[k], f"layer thickness for {k!r}", strict_min=0.0)
+            for k in layer_thickness
+        ]
         total = sum(values)
+        if not math.isfinite(total) or total <= 0.0:
+            raise ValueError("layer thicknesses must have finite positive total")
         fractions: dict[str, tuple[float, float]] = {}
         z = 0.0
         for layer, value in zip(layers, values):
@@ -757,12 +879,11 @@ class Configuration:
             z += dz
         metadata = dict(self.metadata)
         metadata["layer_fractions"] = {k: list(v) for k, v in fractions.items()}
-        metadata["layer_thickness"] = {k: float(layer_thickness[k]) for k in layer_thickness}
+        metadata["layer_thickness"] = dict(zip(layers, values))
         if layer_cell_types is not None:
-            metadata["layer_cell_types"] = {
-                str(k): {str(kk): float(vv) for kk, vv in v.items()}
-                for k, v in layer_cell_types.items()
-            }
+            metadata["layer_cell_types"] = _validate_layer_cell_types(
+                layer_cell_types, "layer_cell_types"
+            )
         return replace(self, metadata=metadata)
 
     def population(
@@ -786,23 +907,22 @@ class Configuration:
         ``population(...)`` once per area with distinct ``name`` and ``N``; each
         area's proportions are stored under ``area_layer_count_frac[name]``.
         """
-        n_int = int(N)
-        if n_int <= 0:
-            raise ValueError(f"population N must be positive; got {N!r}")
+        n_int = _require_non_bool_int(N, "population N", min_value=1)
         if not neurons:
             raise ValueError("neurons map must not be empty")
+        _check_str_key_collisions(neurons, "population neurons")
         frac: dict[str, float] = {}
         for key, value in neurons.items():
-            f = float(value)
-            if not math.isfinite(f) or f < 0.0:
-                raise ValueError(
-                    f"neuron share for {key!r} must be finite and non-negative; got {value!r}"
-                )
-            frac[str(key)] = f
-        if sum(frac.values()) <= 0.0:
-            raise ValueError("neurons map must have positive total")
+            frac[str(key)] = _require_finite_real(
+                value, f"neuron share for {key!r}", min_value=0.0
+            )
+        total_frac = sum(frac.values())
+        if not math.isfinite(total_frac) or total_frac <= 0.0:
+            raise ValueError("neurons map must have finite positive total")
         if layers is None:
             layers = list(frac.keys())
+        elif isinstance(layers, (str, bytes)):
+            raise ValueError("population layers must be a sequence of layer labels, not a bare string")
         layers_list = [str(layer) for layer in layers]
         unknown = [key for key in frac if key not in layers_list]
         if unknown:
@@ -957,6 +1077,8 @@ class Configuration:
             params["k_gain"] = rb - 1.0
             params.update(kwargs)
             metadata["homeostasis_params"] = params
+        else:
+            metadata.pop("homeostasis_params", None)
         return replace(self, metadata=metadata)
 
     def hdp(self, relative_baseline: float = 1.0, **kwargs: Any) -> "Configuration":
@@ -984,6 +1106,8 @@ class Configuration:
             params["K_HDP"] = rb - 1.0
             params.update(kwargs)
             metadata["hdp_params"] = params
+        else:
+            metadata.pop("hdp_params", None)
         return replace(self, metadata=metadata)
 
     # ------------------------------------------------------------------
@@ -1165,14 +1289,17 @@ class Configuration:
         _refuse_unrealized("connections", "control_key", control_key, (None,))
         if not isinstance(source, Mapping) or not isinstance(target, Mapping):
             raise ValueError(f"connection {name!r} requires source and target selector mappings")
+        prob_f: Optional[float] = None
         if probability is not None:
-            p = float(probability)
-            if not math.isfinite(p) or not (0.0 <= p <= 1.0):
-                raise ValueError(
-                    f"connection {name!r} probability must be finite in [0, 1]; got {probability!r}"
-                )
-        if weight is not None and not math.isfinite(float(weight)):
-            raise ValueError(f"connection {name!r} weight must be finite; got {weight!r}")
+            prob_f = _require_finite_real(
+                probability,
+                f"connection {name!r} probability",
+                min_value=0.0,
+                max_value=1.0,
+            )
+        weight_f: Optional[float] = None
+        if weight is not None:
+            weight_f = _require_finite_real(weight, f"connection {name!r} weight")
         if sign is not None and sign not in {"excitatory", "inhibitory", "signed"}:
             raise ValueError(
                 f"connection {name!r} sign must be excitatory/inhibitory/signed or None; got {sign!r}"
@@ -1183,34 +1310,36 @@ class Configuration:
                 f"sampling modes -- probability targets an O(n_pre*n_post) density, "
                 f"max_in_degree targets a constant per-post-neuron cap; pick one."
             )
+        max_in_degree_int: Optional[int] = None
+        if max_in_degree is not None:
+            max_in_degree_int = _require_non_bool_int(
+                max_in_degree, f"connection {name!r} max_in_degree", min_value=1
+            )
+        spatial_sigma_f: Optional[float] = None
+        if spatial_sigma is not None:
+            spatial_sigma_f = _require_finite_real(
+                spatial_sigma, f"connection {name!r} spatial_sigma", strict_min=0.0
+            )
+        spatial_radius_f: Optional[float] = None
+        if spatial_radius is not None:
+            spatial_radius_f = _require_finite_real(
+                spatial_radius, f"connection {name!r} spatial_radius", strict_min=0.0
+            )
+        delay_ms_f: Optional[float] = None
         if delay_ms is not None:
-            try:
-                _dms = float(delay_ms)
-            except (TypeError, ValueError):
-                raise ValueError(
-                    f"connection {name!r} delay_ms must be a number in ms; got {delay_ms!r}"
-                )
-            if not math.isfinite(_dms) or _dms < 0.0:
-                raise ValueError(
-                    f"connection {name!r} delay_ms must be finite and >= 0; got {delay_ms!r}"
-                )
-        for _key, _val in (("weight_std", weight_std), ("delay_std_ms", delay_std_ms)):
-            if _val is None:
-                continue
-            if isinstance(_val, bool) or isinstance(_val, str):
-                raise ValueError(
-                    f"connection {name!r} {_key} must be a finite number >= 0; got {_val!r}"
-                )
-            try:
-                _std = float(_val)
-            except (TypeError, ValueError):
-                raise ValueError(
-                    f"connection {name!r} {_key} must be a finite number >= 0; got {_val!r}"
-                )
-            if not math.isfinite(_std) or _std < 0.0:
-                raise ValueError(
-                    f"connection {name!r} {_key} must be finite and >= 0; got {_val!r}"
-                )
+            delay_ms_f = _require_finite_real(
+                delay_ms, f"connection {name!r} delay_ms", min_value=0.0
+            )
+        weight_std_f: Optional[float] = None
+        if weight_std is not None:
+            weight_std_f = _require_finite_real(
+                weight_std, f"connection {name!r} weight_std", min_value=0.0
+            )
+        delay_std_ms_f: Optional[float] = None
+        if delay_std_ms is not None:
+            delay_std_ms_f = _require_finite_real(
+                delay_std_ms, f"connection {name!r} delay_std_ms", min_value=0.0
+            )
         from .connectivity import _validate_weight_range
 
         _range = _validate_weight_range(
@@ -1313,31 +1442,31 @@ class Configuration:
             "name": str(name),
             "source": _circuit_json_safe(dict(source), "connections.source"),
             "target": _circuit_json_safe(dict(target), "connections.target"),
-            "probability": float(probability) if probability is not None else None,
-            "weight": float(weight) if weight is not None else None,
+            "probability": prob_f,
+            "weight": weight_f,
             "sign": sign,
             "mechanism": str(mechanism) if mechanism is not None else None,
             "plasticity": _circuit_json_safe(dict(plasticity), "connections.plasticity")
             if plasticity is not None
             else None,
             "control_key": str(control_key) if control_key is not None else None,
-            "max_in_degree": int(max_in_degree) if max_in_degree is not None else None,
-            "spatial_sigma": float(spatial_sigma) if spatial_sigma is not None else None,
-            "delay_ms": float(delay_ms) if delay_ms is not None else None,
+            "max_in_degree": max_in_degree_int,
+            "spatial_sigma": spatial_sigma_f,
+            "delay_ms": delay_ms_f,
             "status": "declared_not_compiled",
         }
-        if spatial_radius is not None:
+        if spatial_radius_f is not None:
             # Stored only when declared so existing config hashes stay unchanged.
-            entry["spatial_radius"] = float(spatial_radius)
-        if weight_std is not None:
+            entry["spatial_radius"] = spatial_radius_f
+        if weight_std_f is not None:
             # Stored only when declared so existing config hashes stay unchanged.
-            entry["weight_std"] = float(weight_std)
+            entry["weight_std"] = weight_std_f
         if _range is not None:
             # Stored only when declared so existing config hashes stay unchanged.
             entry["weight_range"] = [_range[0], _range[1]]
-        if delay_std_ms is not None:
+        if delay_std_ms_f is not None:
             # Stored only when declared so existing config hashes stay unchanged.
-            entry["delay_std_ms"] = float(delay_std_ms)
+            entry["delay_std_ms"] = delay_std_ms_f
         if intra_step_rounds is not None:
             # Stored only when declared so existing config hashes stay unchanged.
             entry["intra_step_rounds"] = validate_rounds(
@@ -1402,15 +1531,7 @@ class Configuration:
             raise ValueError("trainable requires a non-empty name")
         clean_bounds = None
         if bounds is not None:
-            if len(bounds) != 2:
-                raise ValueError(
-                    f"trainable {name!r} bounds must have exactly 2 elements (low, high); got {bounds!r}"
-                )
-            lo, hi = (float(bounds[0]), float(bounds[1]))
-            if not (math.isfinite(lo) and math.isfinite(hi)):
-                raise ValueError(f"trainable {name!r} bounds must be finite; got {bounds!r}")
-            if lo > hi:
-                raise ValueError(f"trainable {name!r} bounds reversed: low {lo} > high {hi}")
+            lo, hi = _require_pair_bounds(bounds, f"trainable {name!r} bounds")
             clean_bounds = [lo, hi]
         entry = {
             "name": str(name),
@@ -1432,10 +1553,20 @@ class Configuration:
         """Declare an expected objective output schema entry (declaration only)."""
         if not name:
             raise ValueError("objective output requires a non-empty name")
+        clean_shape = None
+        if shape is not None:
+            if isinstance(shape, (str, bytes, bytearray, Mapping)) or not isinstance(shape, Sequence):
+                raise ValueError(
+                    f"objective output {name!r} shape must be a sequence of ints; got {shape!r}"
+                )
+            clean_shape = [
+                _require_non_bool_int(x, f"objective output {name!r} shape[{i}]")
+                for i, x in enumerate(shape)
+            ]
         entry = {
             "name": str(name),
             "dtype": str(dtype),
-            "shape": [int(x) for x in shape] if shape is not None else None,
+            "shape": clean_shape,
             "required": bool(required),
             "status": "declared",
         }
@@ -1513,10 +1644,18 @@ class Configuration:
         """
         if family == "homeostatic_ei":
             extra: dict[str, Any] = {}
+            x_min_f: float | None = None
+            x_max_f: float | None = None
             if x_min is not None:
-                extra["homeostatic_ei_x_min"] = float(x_min)
+                x_min_f = _require_finite_real(x_min, "set_emitter(x_min=...)")
+                extra["homeostatic_ei_x_min"] = x_min_f
             if x_max is not None:
-                extra["homeostatic_ei_x_max"] = float(x_max)
+                x_max_f = _require_finite_real(x_max, "set_emitter(x_max=...)")
+                extra["homeostatic_ei_x_max"] = x_max_f
+            if x_min_f is not None and x_max_f is not None and x_min_f >= x_max_f:
+                raise ValueError(
+                    f"set_emitter requires x_min < x_max; got x_min={x_min_f!r}, x_max={x_max_f!r}"
+                )
             return self.emitter(
                 family=family,
                 homeostatic_ei_rules={
@@ -1642,9 +1781,18 @@ class Configuration:
             }
 
         # Validate layer fractions
-        for layer, (z_min, z_max) in layer_fractions.items():
+        if not layer_fractions:
+            raise ValueError("layer_fractions must not be empty")
+        _check_str_key_collisions(layer_fractions, "layer_fractions")
+        clean_fractions: dict[str, list[float]] = {}
+        for layer, span in layer_fractions.items():
+            if isinstance(span, (str, bytes, bytearray, Mapping)) or not isinstance(span, Sequence) or len(span) != 2:
+                raise ValueError(f"layer {layer!r} has invalid fraction range: {span!r}")
+            z_min = _require_finite_real(span[0], f"layer {layer!r} z_min")
+            z_max = _require_finite_real(span[1], f"layer {layer!r} z_max")
             if not (0.0 <= z_min < z_max <= 1.0):
                 raise ValueError(f"layer {layer!r} has invalid fraction range: ({z_min}, {z_max})")
+            clean_fractions[str(layer)] = [z_min, z_max]
 
         # Use default layer cell-type distributions if not provided
         if layer_cell_types is None:
@@ -1656,10 +1804,11 @@ class Configuration:
                 "L5": {"E": 0.90, "PV": 0.05, "SST": 0.04, "VIP": 0.01},
                 "L6": {"E": 0.90, "PV": 0.05, "SST": 0.04, "VIP": 0.01},
             }
+        clean_cell_types = _validate_layer_cell_types(layer_cell_types, "layer_cell_types")
 
         metadata = dict(self.metadata)
-        metadata["layer_fractions"] = {k: list(v) for k, v in layer_fractions.items()}
-        metadata["layer_cell_types"] = layer_cell_types
+        metadata["layer_fractions"] = clean_fractions
+        metadata["layer_cell_types"] = clean_cell_types
         return replace(self, metadata=metadata)
 
     def area_layer_cell_types(
@@ -1668,10 +1817,9 @@ class Configuration:
         """Set layer-specific cell-type fractions for one declared area."""
         if not area:
             raise ValueError("area must be a non-empty string")
-        clean: dict[str, dict[str, float]] = {}
-        for layer, fracs in layer_cell_types.items():
-            clean[str(layer)] = {str(k): float(v) for k, v in fracs.items()}
-            _counts_from_fractions(1, clean[str(layer)])
+        clean = _validate_layer_cell_types(layer_cell_types, "layer_cell_types")
+        for fracs in clean.values():
+            _counts_from_fractions(1, fracs)
         metadata = dict(self.metadata)
         per_area = {
             str(k): dict(v) for k, v in (metadata.get("area_layer_cell_types", {}) or {}).items()
@@ -1682,12 +1830,12 @@ class Configuration:
 
     def uniform3d(self, *, radius_mm: float = 0.25, height_mm: float = 1.60) -> "Configuration":
         """Mark the current column geometry as a uniformly sampled 3D column."""
-        if radius_mm <= 0.0 or height_mm <= 0.0:
-            raise ValueError("radius_mm and height_mm must be positive")
+        radius_f = _require_finite_real(radius_mm, "uniform3d(radius_mm=...)", strict_min=0.0)
+        height_f = _require_finite_real(height_mm, "uniform3d(height_mm=...)", strict_min=0.0)
         return self.update_metadata(
             uniform_3d=True,
-            column_radius_mm=float(radius_mm),
-            column_height_mm=float(height_mm),
+            column_radius_mm=radius_f,
+            column_height_mm=height_f,
             geometry_mode="declared_uniform_3d_metadata_not_solved_pde_grid",
             dx_mm=0.010,
             dy_mm=0.010,
@@ -1802,6 +1950,20 @@ class Configuration:
             feedforward_weight_range = (0.5, 2.0)
         if feedback_weight_range is None:
             feedback_weight_range = (0.3, 1.5)
+        p_ff = _require_finite_real(
+            p_feedforward, "inter_column_connectivity(p_feedforward=...)", min_value=0.0, max_value=1.0
+        )
+        p_fb = _require_finite_real(
+            p_feedback, "inter_column_connectivity(p_feedback=...)", min_value=0.0, max_value=1.0
+        )
+        ff_range = _require_pair_bounds(
+            feedforward_weight_range, "inter_column_connectivity(feedforward_weight_range=...)"
+        )
+        fb_range = _require_pair_bounds(
+            feedback_weight_range, "inter_column_connectivity(feedback_weight_range=...)"
+        )
+        _check_edge_seed(seed)
+        seed_clean = int(seed) if seed is not None else None
         # layer_to_layer_map intentionally stays None when unset: the construct
         # path then applies the canonical anatomical routing (feedforward
         # L2/3->L4, feedback L6->L1/L5). Passing a map overrides those defaults.
@@ -1821,13 +1983,13 @@ class Configuration:
             else None,
             "cell_type_to_cell_type_map": dict(cell_type_to_cell_type_map),
             "mode": str(mode),
-            "p_feedforward": float(p_feedforward),
-            "p_feedback": float(p_feedback),
-            "feedforward_weight_range": tuple(feedforward_weight_range),
-            "feedback_weight_range": tuple(feedback_weight_range),
+            "p_feedforward": p_ff,
+            "p_feedback": p_fb,
+            "feedforward_weight_range": ff_range,
+            "feedback_weight_range": fb_range,
             "delay_ms_or_status": delay_ms_or_status,
             "sign_policy": str(sign_policy),
-            "seed": seed,
+            "seed": seed_clean,
         }
         # Accumulate specs: each call adds one source->target projection. The
         # construct path (``_apply_connectivity``) already iterates a list of
@@ -2105,6 +2267,7 @@ class Configuration:
             search_space = {}
         if budget is None:
             budget = 50
+        budget_int = _require_non_bool_int(budget, "optimizer budget", min_value=1)
         if hard_gates is None:
             hard_gates = {
                 "claim_level": "computational_scaffold",
@@ -2128,7 +2291,7 @@ class Configuration:
             "differentiability_status": str(differentiability_status),
             "surrogate_status": str(surrogate_status),
             "search_space": dict(search_space),
-            "budget": int(budget),
+            "budget": budget_int,
             "seed": seed,
             "hard_gates": dict(hard_gates),
         }
