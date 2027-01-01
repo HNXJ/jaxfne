@@ -8,9 +8,11 @@ of the 0.4.8-0.4.48 roadmap's Defragmentation wave 1).
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Optional, Sequence
 
 import jax.numpy as jnp
+import numpy as np
 
 from .fields import probe_laminar_modes
 from .io import config_hash, json_safe
@@ -42,7 +44,11 @@ def run_receipt(self, signals: Signals, *, tags: Optional[dict[str, Any]] = None
 
     cfg_h = config_hash(self.cfg)
     # Seed is stored inside the runtime sub-dict (via RuntimeConfig.runtime_report)
-    seed = int(signals.metadata.get("runtime", {}).get("seed", signals.metadata.get("seed", 0)))
+    _rt = signals.metadata.get("runtime") or {}
+    _raw_seed = _rt.get("seed")
+    if _raw_seed is None:
+        _raw_seed = signals.metadata.get("seed")
+    seed = 0 if _raw_seed is None else int(_raw_seed)
 
     sim_meta = signals.metadata
     sim_summary: dict[str, Any] = {
@@ -167,13 +173,20 @@ def compute_readout(
             ))
             continue
 
-        dt_ms = (
-            float(signals.time_ms[1] - signals.time_ms[0])
-            if signals.time_ms.shape[0] > 1
-            else 1.0
-        )
+        if signals.time_ms.shape[0] > 1:
+            dt_ms = float(signals.time_ms[1] - signals.time_ms[0])
+        else:
+            meta_dt = signals.metadata.get("dt_ms")
+            if meta_dt is None:
+                dt_ms = 1.0
+            else:
+                if isinstance(meta_dt, (bool, np.bool_)):
+                    raise ValueError(f"signals dt_ms must be finite and > 0, got {meta_dt!r}")
+                dt_ms = float(meta_dt)
+        if not math.isfinite(dt_ms) or dt_ms <= 0.0:
+            raise ValueError(f"signals dt_ms must be finite and > 0, got {dt_ms!r}")
 
-        # Time slice (optional); negative start is treated as empty window.
+        # Time slice (optional); negative bounds clamp to 0 and empty clamped windows report empty_time_window.
         if spec.time_window_ms is not None:
             start_ms, end_ms = spec.time_window_ms
             t0 = max(0, _grid_step_index(start_ms, dt_ms))
@@ -205,10 +218,34 @@ def compute_readout(
             ))
             continue
         if spec.metric == "spike_rate_hz":
+            if sp_sl.size == 0:
+                results.append(ReadoutResult(
+                    spec_name=spec.name,
+                    metric=spec.metric,
+                    value=None,
+                    status="empty_data",
+                ))
+                continue
             value = float(jnp.mean(sp_sl) * (1000.0 / dt_ms))
         elif spec.metric == "spike_count":
+            if sp_sl.size == 0:
+                results.append(ReadoutResult(
+                    spec_name=spec.name,
+                    metric=spec.metric,
+                    value=None,
+                    status="empty_data",
+                ))
+                continue
             value = float(jnp.sum(sp_sl))
         elif spec.metric == "mean_V_m":
+            if V_m_sl.size == 0:
+                results.append(ReadoutResult(
+                    spec_name=spec.name,
+                    metric=spec.metric,
+                    value=None,
+                    status="empty_data",
+                ))
+                continue
             value = float(jnp.mean(V_m_sl))
         elif spec.metric == "source_abs_mean":
             if src_sl is None:
@@ -217,6 +254,14 @@ def compute_readout(
                     metric=spec.metric,
                     value=None,
                     status="missing_sources",
+                ))
+                continue
+            if src_sl.size == 0:
+                results.append(ReadoutResult(
+                    spec_name=spec.name,
+                    metric=spec.metric,
+                    value=None,
+                    status="empty_data",
                 ))
                 continue
             value = float(jnp.mean(jnp.abs(src_sl)))
@@ -232,9 +277,25 @@ def compute_readout(
             arr = signals.field.csd if spec.metric == "csd_abs_mean" else signals.field.lfp
             # Apply time-window slice first, then contact slice.
             arr = arr[field_t0:field_t1]
+            if arr.size == 0:
+                results.append(ReadoutResult(
+                    spec_name=spec.name,
+                    metric=spec.metric,
+                    value=None,
+                    status="empty_data",
+                ))
+                continue
             if spec.n_contacts_slice is not None:
                 c0, c1 = spec.n_contacts_slice
                 arr = arr[:, c0:c1]
+                if arr.size == 0:
+                    results.append(ReadoutResult(
+                        spec_name=spec.name,
+                        metric=spec.metric,
+                        value=None,
+                        status="empty_contact_slice",
+                    ))
+                    continue
             value = float(jnp.mean(jnp.abs(arr)))
         else:
             value = None

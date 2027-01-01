@@ -82,6 +82,63 @@ ADEx_CELL_FIELDS = (
 
 _CELL_MATCH_KEYS = frozenset({"area", "layer", "cell_type", "type"})
 _EDGE_MATCH_KEYS = frozenset({"receptor", "pre", "post"})
+_REJECTED_VALUE_DTYPE_KINDS = ("b", "c", "U", "S", "O")
+
+
+def _validate_numeric_value(value: Any, path: str, *, allow_tracer: bool) -> Any:
+    """Reject bool, complex, string, bytes, object, and non-finite values.
+
+    Preserves ``jax.core.Tracer`` values when ``allow_tracer=True`` so
+    ``jax.grad`` flows through cell, drive, and dense-``W`` writes.
+    """
+    import jax
+
+    if isinstance(value, jax.core.Tracer):
+        if not allow_tracer:
+            raise ValueError(
+                f"Parameter path {path!r} requires a concrete numeric value, not a tracer"
+            )
+        dtype = getattr(value, "dtype", None)
+        if dtype is not None and np.dtype(dtype).kind in _REJECTED_VALUE_DTYPE_KINDS:
+            raise ValueError(
+                f"Parameter path {path!r} requires a real numeric value, got dtype {dtype!r}"
+            )
+        return value
+    if (
+        value is None
+        or isinstance(value, (bool, np.bool_, str, bytes, bytearray, complex, np.complexfloating))
+    ):
+        raise ValueError(
+            f"Parameter path {path!r} requires a finite real numeric value, got {value!r}"
+        )
+    if isinstance(value, jax.Array):
+        if np.dtype(value.dtype).kind in _REJECTED_VALUE_DTYPE_KINDS:
+            raise ValueError(
+                f"Parameter path {path!r} requires a real numeric value, got dtype {value.dtype!r}"
+            )
+        if not bool(jnp.all(jnp.isfinite(value))):
+            raise ValueError(f"Parameter path {path!r} requires finite numeric values")
+        return value
+    try:
+        raw = np.asarray(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Parameter path {path!r} requires a finite real numeric value, "
+            f"got {type(value).__name__}: {exc}"
+        ) from exc
+    if raw.dtype.kind in _REJECTED_VALUE_DTYPE_KINDS:
+        raise ValueError(
+            f"Parameter path {path!r} requires a real numeric value, got dtype {raw.dtype!r}"
+        )
+    try:
+        arr = np.asarray(raw, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Parameter path {path!r} requires a finite real numeric value: {exc}"
+        ) from exc
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"Parameter path {path!r} requires finite numeric values")
+    return value
 
 
 @dataclass(frozen=True)
@@ -298,9 +355,9 @@ def _resolve_cell_index(
         lo_s, _, hi_s = selector.partition(":")
         lo = 0 if lo_s == "" else int(lo_s)
         hi = n if hi_s == "" else int(hi_s)
-        if not 0 <= lo <= hi <= n:
+        if not 0 <= lo < hi <= n:
             raise ValueError(
-                f"Parameter path {path!r} slice {selector!r} is out of range for {n} neurons"
+                f"Parameter path {path!r} slice {selector!r} is out of range or empty for {n} neurons"
             )
         return np.arange(lo, hi, dtype=np.int64)
     match = _match_dict(selector) if ("=" in selector or "," in selector) else {"cell_type": selector}
@@ -340,7 +397,7 @@ def _edge_store(model: "Model") -> dict[str, Any]:
     from .emitters import is_placeholder_dense_W, resolve_edge_weight, resolve_receptor_index
 
     emitter = model.params["emitter"]
-    if "edge_list" in model.params and is_placeholder_dense_W(emitter.W, emitter.n_neurons):
+    if model.params.get("edge_list") is not None and is_placeholder_dense_W(emitter.W, emitter.n_neurons):
         edges = model.params["edge_list"]
         return {
             "kind": "edge_list",
@@ -388,9 +445,9 @@ def _resolve_edge_index(
         lo_s, _, hi_s = selector.partition(":")
         lo = 0 if lo_s == "" else int(lo_s)
         hi = n_edges if hi_s == "" else int(hi_s)
-        if not 0 <= lo <= hi <= n_edges:
+        if not 0 <= lo < hi <= n_edges:
             raise ValueError(
-                f"Parameter path {path!r} slice {selector!r} is out of range for {n_edges} edges"
+                f"Parameter path {path!r} slice {selector!r} is out of range or empty for {n_edges} edges"
             )
         return np.arange(lo, hi, dtype=np.int64)
     match = _match_dict(selector)
@@ -494,6 +551,7 @@ def set_parameter(model: "Model", path: str, value: Any) -> "Model":
                     f"Parameter path {path!r} selects into a model-wide scalar "
                     f"({handle.field!r}); only '[all]' is supported"
                 )
+            _validate_numeric_value(value, path, allow_tracer=True)
             new_values = jnp.asarray(value, dtype=jnp.asarray(current).dtype)
             if new_values.ndim != 0:
                 raise ValueError(
@@ -536,6 +594,7 @@ def _scatter_values(current: Any, idx: np.ndarray, value: Any, path: str) -> Any
     cur = jnp.asarray(current)
     n = int(cur.shape[0])
     idx_arr = jnp.asarray(np.asarray(idx, dtype=np.int64))
+    _validate_numeric_value(value, path, allow_tracer=True)
     val = jnp.asarray(value, dtype=cur.dtype)
     if val.ndim == 0:
         update = jnp.broadcast_to(val, (int(idx.shape[0]),))
@@ -563,6 +622,7 @@ def _set_edge_parameter(model: "Model", handle: _Handle, path: str, value: Any) 
         from .emitters import IzhikevichParams  # noqa: F401 (family guard)
 
         emitter = model.params["emitter"]
+        _validate_numeric_value(value, path, allow_tracer=True)
         val = jnp.asarray(value, dtype=emitter.W.dtype)
         if val.ndim == 0:
             new_W = emitter.W * val
@@ -583,11 +643,21 @@ def _set_edge_parameter(model: "Model", handle: _Handle, path: str, value: Any) 
         )
     weights = np.asarray(store["weights"], dtype=float).copy()
     selected = weights[np.asarray(idx)]
-    val = np.asarray(value, dtype=float)
+    _validate_numeric_value(value, path, allow_tracer=False)
+    try:
+        val = np.asarray(value, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Parameter path {path!r} requires a finite real numeric value: {exc}"
+        ) from exc
+    if not np.all(np.isfinite(val)):
+        raise ValueError(f"Parameter path {path!r} requires finite numeric values")
     if val.ndim == 0:
         magnitude = float(val)
-        if not np.isfinite(magnitude):
-            raise ValueError(f"Parameter path {path!r} requires a finite magnitude")
+        if not np.isfinite(magnitude) or magnitude < 0.0:
+            raise ValueError(
+                f"Parameter path {path!r} requires a finite non-negative magnitude, got {magnitude!r}"
+            )
         if not np.all(np.isfinite(selected)) or np.any(selected == 0.0):
             raise ValueError(
                 f"Parameter path {path!r} requires finite nonzero signed weights "
@@ -595,8 +665,16 @@ def _set_edge_parameter(model: "Model", handle: _Handle, path: str, value: Any) 
             )
         weights[np.asarray(idx)] = np.sign(selected) * magnitude
     elif val.shape == (int(idx.shape[0]),):
+        if store["kind"] == "adex" and np.any(val < 0.0):
+            raise ValueError(
+                f"Parameter path {path!r} requires non-negative weights (nS) on the adex route"
+            )
         weights[np.asarray(idx)] = val
     elif val.shape == weights.shape:
+        if store["kind"] == "adex" and np.any(val < 0.0):
+            raise ValueError(
+                f"Parameter path {path!r} requires non-negative weights (nS) on the adex route"
+            )
         weights = val.copy()
     else:
         raise ValueError(
@@ -681,7 +759,8 @@ def list_parameters(model: "Model") -> list[dict[str, Any]]:
         entries.append(_entry("edges.weight[all]", "edge", store["kind"], "weight", weights))
         for receptor in sorted(np.unique(store["receptor"]).tolist()):
             names = list(store.get("receptor_names") or ())
-            token = names[int(receptor)] if int(receptor) < len(names) else str(int(receptor))
+            r_idx = int(receptor)
+            token = names[r_idx] if 0 <= r_idx < len(names) else str(r_idx)
             sel = np.nonzero(store["receptor"] == int(receptor))[0]
             entries.append(
                 _entry(
