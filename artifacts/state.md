@@ -1,6 +1,6 @@
 # state
 
-Stamp: jaxfne@dev (base `4230f3fe`; posture: active, HN 2026-12-25; `v0.5.20` PUBLISHED 2026-12-31: `main` `e8f28fb5` / PR `#158`, tag `v0.5.20` on `e8f28fb5`, tree `28d72c0b`, PyPI `0.5.20` via `publish.yml` `#52909983598`, `release-dist` `18305148476`; `v0.5.19` predecessor `2a361d86` / `835f816a`; `O-JOSS-PAPER1` & `O-ARXIV` pending OCMA peer review; `O-FIG05`, `G-0`, Paper #4, Phase C holds preserved; next `main` push, tag and PyPI upload are owner-held) · 2027-01-01
+Stamp: jaxfne@dev (base `c3e6efe6`; posture: active, HN 2026-12-25; `v0.5.20` PUBLISHED 2026-12-31: `main` `e8f28fb5` / PR `#158`, tag `v0.5.20` on `e8f28fb5`, tree `28d72c0b`, PyPI `0.5.20` via `publish.yml` `#52909983598`, `release-dist` `18305148476`; `v0.5.19` predecessor `2a361d86` / `835f816a`; `O-JOSS-PAPER1` & `O-ARXIV` pending OCMA peer review; `O-FIG05`, `G-0`, Paper #4, Phase C holds preserved; next `main` push, tag and PyPI upload are owner-held) · 2027-01-01
 Version: 0.5.20 (published)
 Posture: active
 Target milestone: 0.5.21, post-0.5.20 backlog & bounded CI qualification-reuse study (HN 2026-12-31)
@@ -8,6 +8,11 @@ Target milestone: 0.5.21, post-0.5.20 backlog & bounded CI qualification-reuse s
 Overwritten each session; git and the gates win over this file. Exact receipts: `artifacts/release/v0_5_20_release_receipt.json`, `artifacts/release/v0_5_19_release_receipt.json`, `artifacts/release/v0_5_19_owner_decision_packet.md`, `artifacts/release/v0_5_18_release_receipt.json`, `artifacts/release/v0_5_18_owner_decision_packet.md`, `artifacts/release/v0_5_17_release_receipt.json`, `artifacts/release/v0_5_17_owner_decision_packet.md`, `artifacts/release/v0_5_16_release_receipt.json`, `artifacts/release/v0_5_16_owner_decision_packet.md`, `artifacts/release/v0_5_15_release_receipt.json`, `artifacts/release/v0_5_14_release_receipt.json`, `artifacts/release/v0_5_13_release_receipt.json`.
 
 ## Works (with evidence)
+
+- **Post-`v0.5.20` `dev` base `c3e6efe6bb1e906535781f24da30d554736f9ecf` (`2027-01-01`; `main` untouched at `e8f28fb5`):**
+  - Landed `c6c80786..c3e6efe6` (2 commits: `33060da2`, `c3e6efe6`; `20` files changed, `+1,329 / -179`; `16` unique `scripts/**/*.py` files, `4` test files): fail-closed evidence-figure validator and manifest hardening (`33060da2`, `12` files, `+616 / -103`; `11` `scripts/evidence_figures/*.py` files: `_figure_common.py`, `ed01`–`ed10`) and fail-closed no-resim gate and publication-figure guard hardening (`c3e6efe6`, `8` files, `+713 / -76`; `5` `scripts/**/*.py` files: `gate_etude_no_resim.py`, `publication_figures/{_experiment_a_frozen,_pub_figure_common,equivalence_gate,figures_1_7_cross_audit}.py`).
+  - Owner holds remain intact: `O-JOSS-PAPER1`, `O-ARXIV`, `O-FIG05`, `main` promotion, version bump `0.5.20 -> 0.5.21`, PyPI publish, and JOSS/arXiv metadata and release.
+  - Closing refresh (this commit on top of `c3e6efe6`): added the `c6c80786..c3e6efe6` summary bullet under `## [Unreleased]` in `docs/reference/changelog.md` (CRLF count `766` preserved) and updated this file (`cr=0`).
 
 - **Post-`v0.5.20` `dev` base `4230f3fed6f83d073b9014b3076a9e5802a8df28` (`2027-01-01`; `main` untouched at `e8f28fb5`):**
   - Landed `100b8fcd..4230f3fe` (2 commits: `d753858e`, `4230f3fe`; `16` files changed, `+1,155 / -109`; `8` unique `scripts/*.py` files): fail-closed parity/telemetry/notebook-export hardening (`d753858e`, `10` files, `+467 / -45`: `check_environment_parity.py`, `check_junit_parity.py`, `compare_pytest_junit.py`, `export_dashboard_notebook.py`, `gdss_telemetry.py`) and fail-closed changelog/G-0 LaTeX/docs-asset builder hardening (`4230f3fe`, `6` files, `+688 / -64`: `assemble_changelog.py`, `build_docs_assets.py`, `build_g0_latex.py`).
