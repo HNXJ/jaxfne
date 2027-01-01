@@ -197,7 +197,7 @@ def intervention_from_manifest(d: Mapping[str, Any]) -> Intervention:
         frozenset({"builder", "build", "run", "hdp_params", "spec_digest"}),
         "manifest.network",
     )
-    return Intervention(
+    iv = Intervention(
         name=m["name"],
         network={
             "builder": net["builder"],
@@ -208,6 +208,14 @@ def intervention_from_manifest(d: Mapping[str, Any]) -> Intervention:
         control=dict(m["control"]),
         observation=dict(m["observation"]),
     )
+    if "spec_digest" in net:
+        expected = network_spec_digest(iv)
+        if net["spec_digest"] != expected:
+            raise ValueError(
+                f"manifest network.spec_digest mismatch: got {net['spec_digest']!r}, "
+                f"expected {expected!r}"
+            )
+    return iv
 
 
 def network_spec_digest(iv: Intervention) -> str:
@@ -299,6 +307,10 @@ def _observe(iv: Intervention, signals, model) -> dict[str, Any]:
             )
         keep = mask <= 0.5 if obs["subset"] == "clamped" else mask > 0.5
         arr = arr[keep]
+    if arr.size == 0:
+        raise ValueError(
+            f"observation {obs['signal']!r} with subset {obs['subset']!r} produced an empty array"
+        )
     return {"values": arr.tolist(), "mean": float(arr.mean())}
 
 
@@ -308,12 +320,18 @@ def _verdict(iv: Intervention, base: dict[str, Any], intr: dict[str, Any]) -> st
     expect = iv.observation["expect"]
     a = np.asarray(base["values"], dtype=float)
     b = np.asarray(intr["values"], dtype=float)
+    if a.size == 0 or b.size == 0:
+        raise ValueError("observation values must be non-empty")
+    if not (bool(np.all(np.isfinite(a))) and bool(np.all(np.isfinite(b)))):
+        raise ValueError("observation values must be finite (got NaN/inf)")
     if expect == "equal":
         return "PASS" if np.array_equal(a, b) else "FAIL"
     if expect == "different":
         return "PASS" if not np.array_equal(a, b) else "FAIL"
     tol = float(iv.observation["tolerance"])
     gap = abs(float(a.mean()) - float(b.mean()))
+    if not math.isfinite(gap):
+        raise ValueError("observation mean gap must be finite")
     if expect == "within":
         return "PASS" if gap <= tol else "FAIL"
     return "PASS" if gap > tol else "FAIL"
