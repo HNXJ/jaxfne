@@ -1,0 +1,388 @@
+{
+  "benchmark_config": {
+    "N": 128,
+    "api": "Model.tune",
+    "dt_ms": 0.5,
+    "dtype": "float32",
+    "duration_ms": 200.0,
+    "emitter": "LIFNetworkParams",
+    "end_to_end_timed_runs": 3,
+    "group_burn_in_ms": 40.0,
+    "group_rate_targets_hz": {
+      "E": 12.0,
+      "I": 30.0
+    },
+    "group_rate_weights": {
+      "E": 1.0,
+      "I": 0.5
+    },
+    "group_window_end_ms": 180.0,
+    "lif_drive_bounds": [
+      0.5,
+      2.0
+    ],
+    "lif_drive_mv": 2.5,
+    "lif_synaptic_bounds": [
+      0.5,
+      2.0
+    ],
+    "lif_weight_storage": "per_edge",
+    "multiparam_optimizer": "AGSDR",
+    "n_steps": 400,
+    "scalar_optimizer": "RANDOM_SEARCH",
+    "seed": 7,
+    "warmup_runs": 1
+  },
+  "cpu_parity": {
+    "cpu_device": "cpu:0 (cpu)",
+    "cpu_parity_note": "All CPU jax.lax.map vs serial candidate scores matched bitwise exactly (0 diffs).",
+    "jax_version": "0.10.2",
+    "rows": [
+      {
+        "N": 128,
+        "batch_size": 16,
+        "batched_candidate_batch_mode": "jax_lax_map",
+        "n_candidates_total": 16,
+        "n_edges": 12224,
+        "n_generations": 1,
+        "n_steps": 400,
+        "optimizer": "RANDOM_SEARCH",
+        "parameters": {
+          "drive_gain": [
+            0.5,
+            2.0
+          ]
+        },
+        "parity": {
+          "accepted_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameters_batched": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_parameters_equal": true,
+          "best_parameters_serial": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 47.59694397595478,
+          "best_score_serial": 47.59694397595478,
+          "candidate_parameters_exact_equal": true,
+          "candidate_scores_allclose_1e6": true,
+          "max_abs_score_diff": 0.0,
+          "n_candidates_compared": 16,
+          "n_score_diffs_gt_0": 0,
+          "n_unique_scores_batched": 10,
+          "n_unique_scores_serial": 10
+        },
+        "probe_total_spikes": 3712.0,
+        "record_fields": false,
+        "regime": "lif_scalar_drive_gain_group_rate_targets",
+        "serial_candidate_batch_mode": "serial",
+        "tune_path": "scalar"
+      },
+      {
+        "N": 128,
+        "batch_size": 64,
+        "batched_candidate_batch_mode": "jax_lax_map",
+        "n_candidates_total": 64,
+        "n_edges": 12224,
+        "n_generations": 1,
+        "n_steps": 400,
+        "optimizer": "RANDOM_SEARCH",
+        "parameters": {
+          "drive_gain": [
+            0.5,
+            2.0
+          ]
+        },
+        "parity": {
+          "accepted_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameters_batched": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_parameters_equal": true,
+          "best_parameters_serial": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 47.59694397595478,
+          "best_score_serial": 47.59694397595478,
+          "candidate_parameters_exact_equal": true,
+          "candidate_scores_allclose_1e6": true,
+          "max_abs_score_diff": 0.0,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 0,
+          "n_unique_scores_batched": 13,
+          "n_unique_scores_serial": 13
+        },
+        "probe_total_spikes": 3712.0,
+        "record_fields": false,
+        "regime": "lif_scalar_drive_gain_group_rate_targets",
+        "serial_candidate_batch_mode": "serial",
+        "tune_path": "scalar"
+      },
+      {
+        "N": 128,
+        "batch_size": 16,
+        "batched_candidate_batch_mode": "jax_lax_map",
+        "n_candidates_total": 64,
+        "n_edges": 12224,
+        "n_generations": 4,
+        "n_steps": 400,
+        "optimizer": "AGSDR",
+        "parameters": {
+          "drive_gain": [
+            0.5,
+            2.0
+          ],
+          "synaptic_gain": [
+            0.5,
+            2.0
+          ]
+        },
+        "parity": {
+          "accepted_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameters_batched": {
+            "drive_gain": 0.9485394358634949,
+            "synaptic_gain": 1.3270933628082275
+          },
+          "best_parameters_equal": true,
+          "best_parameters_serial": {
+            "drive_gain": 0.9485394358634949,
+            "synaptic_gain": 1.3270933628082275
+          },
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 125.98980438855244,
+          "best_score_serial": 125.98980438855244,
+          "candidate_parameters_exact_equal": true,
+          "candidate_scores_allclose_1e6": true,
+          "max_abs_score_diff": 0.0,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 0,
+          "n_unique_scores_batched": 5,
+          "n_unique_scores_serial": 5
+        },
+        "probe_total_spikes": 3712.0,
+        "record_fields": false,
+        "regime": "lif_multiparam_drive_synaptic_group_rate_targets",
+        "serial_candidate_batch_mode": "serial",
+        "tune_path": "multiparam_agsdr"
+      }
+    ]
+  },
+  "git_sha_base": "2f5d384a40b6633aea44fe81248d06f86c4d9e06",
+  "hardware": {
+    "active_cpus": 10.0,
+    "active_jobs": 3,
+    "active_ram_gib": 30.0,
+    "active_vram_gib": 6.0,
+    "cpu_device": "cpu:0 (cpu)",
+    "exclusive_lock_state": "free",
+    "gpu_device": "gpu:0 (NVIDIA RTX A4000)",
+    "gpu_vram_free_gib": 8.32,
+    "gpu_vram_total_gib": 15.99,
+    "host_cpus": 24,
+    "host_ram_avail_gib": 120.48,
+    "host_ram_total_gib": 184.13,
+    "queue_state": "empty"
+  },
+  "host_load_note": "Shared host snapshot before launch: 3 active shared jobs (30.0 GiB RAM, 10.0 CPUs, 6.0 GiB VRAM reserved); 120.48/184.13 GiB host RAM available, 8.32/15.99 GiB GPU VRAM free; exclusive lock free, queue empty.",
+  "jax_default_matmul_precision": "highest",
+  "jax_version": "0.10.2",
+  "jaxfne_version": "0.5.20",
+  "schema_version": "jaxfne_workload_defaults_0520_postb51_v1",
+  "tune_lif_batch_candidates": {
+    "gpu_parity_note": "All GPU jax.lax.map vs serial candidate scores matched bitwise exactly (0 diffs).",
+    "rows": [
+      {
+        "N": 128,
+        "batch_size": 16,
+        "batched_amortized_ms_per_candidate": 21.95509200100787,
+        "batched_candidate_batch_mode": "jax_lax_map",
+        "batched_first_call_ms": 1264.091098913923,
+        "batched_steady_median_ms": 351.2814720161259,
+        "batched_steady_samples_ms": [
+          351.2814720161259,
+          417.7130749449134,
+          335.80862800590694
+        ],
+        "gpu_parity": {
+          "accepted_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameters_batched": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_parameters_equal": true,
+          "best_parameters_serial": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 47.59694397595478,
+          "best_score_serial": 47.59694397595478,
+          "candidate_parameters_exact_equal": true,
+          "candidate_scores_allclose_1e6": true,
+          "max_abs_score_diff": 0.0,
+          "n_candidates_compared": 16,
+          "n_score_diffs_gt_0": 0,
+          "n_unique_scores_batched": 10,
+          "n_unique_scores_serial": 10
+        },
+        "n_candidates_total": 16,
+        "n_edges": 12224,
+        "n_generations": 1,
+        "n_steps": 400,
+        "optimizer": "RANDOM_SEARCH",
+        "parameters": {
+          "drive_gain": [
+            0.5,
+            2.0
+          ]
+        },
+        "probe_total_spikes": 3712.0,
+        "record_fields": false,
+        "regime": "lif_scalar_drive_gain_group_rate_targets",
+        "serial_amortized_ms_per_candidate": 509.4353278691415,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 8530.829697847366,
+        "serial_steady_median_ms": 8150.965245906264,
+        "serial_steady_samples_ms": [
+          8043.497230159119,
+          8150.965245906264,
+          8262.005642987788
+        ],
+        "speedup_first_call_batched_vs_serial": 6.748587744330178,
+        "speedup_steady_batched_vs_serial": 23.203515970042638,
+        "tune_path": "scalar"
+      },
+      {
+        "N": 128,
+        "batch_size": 64,
+        "batched_amortized_ms_per_candidate": 11.4712280810636,
+        "batched_candidate_batch_mode": "jax_lax_map",
+        "batched_first_call_ms": 1641.3086538668722,
+        "batched_steady_median_ms": 734.1585971880704,
+        "batched_steady_samples_ms": [
+          734.1585971880704,
+          646.7793108895421,
+          903.6749398801476
+        ],
+        "gpu_parity": {
+          "accepted_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameters_batched": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_parameters_equal": true,
+          "best_parameters_serial": {
+            "drive_gain": 0.6086544300013141
+          },
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 47.59694397595478,
+          "best_score_serial": 47.59694397595478,
+          "candidate_parameters_exact_equal": true,
+          "candidate_scores_allclose_1e6": true,
+          "max_abs_score_diff": 0.0,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 0,
+          "n_unique_scores_batched": 13,
+          "n_unique_scores_serial": 13
+        },
+        "n_candidates_total": 64,
+        "n_edges": 12224,
+        "n_generations": 1,
+        "n_steps": 400,
+        "optimizer": "RANDOM_SEARCH",
+        "parameters": {
+          "drive_gain": [
+            0.5,
+            2.0
+          ]
+        },
+        "probe_total_spikes": 3712.0,
+        "record_fields": false,
+        "regime": "lif_scalar_drive_gain_group_rate_targets",
+        "serial_amortized_ms_per_candidate": 489.2842469853349,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 30834.776188014075,
+        "serial_steady_median_ms": 31314.191807061434,
+        "serial_steady_samples_ms": [
+          30193.35328298621,
+          31314.191807061434,
+          31795.832942938432
+        ],
+        "speedup_first_call_batched_vs_serial": 18.7867017671346,
+        "speedup_steady_batched_vs_serial": 42.653170482507655,
+        "tune_path": "scalar"
+      },
+      {
+        "N": 128,
+        "batch_size": 16,
+        "batched_amortized_ms_per_candidate": 11.298600424197502,
+        "batched_candidate_batch_mode": "jax_lax_map",
+        "batched_first_call_ms": 1212.4714590609074,
+        "batched_steady_median_ms": 723.1104271486402,
+        "batched_steady_samples_ms": [
+          723.721532151103,
+          723.1104271486402,
+          719.1330129280686
+        ],
+        "gpu_parity": {
+          "accepted_exact_equal": true,
+          "all_scores_finite": true,
+          "best_parameters_batched": {
+            "drive_gain": 0.9485394358634949,
+            "synaptic_gain": 1.3270933628082275
+          },
+          "best_parameters_equal": true,
+          "best_parameters_serial": {
+            "drive_gain": 0.9485394358634949,
+            "synaptic_gain": 1.3270933628082275
+          },
+          "best_score_abs_diff": 0.0,
+          "best_score_batched": 125.98980438855244,
+          "best_score_serial": 125.98980438855244,
+          "candidate_parameters_exact_equal": true,
+          "candidate_scores_allclose_1e6": true,
+          "max_abs_score_diff": 0.0,
+          "n_candidates_compared": 64,
+          "n_score_diffs_gt_0": 0,
+          "n_unique_scores_batched": 5,
+          "n_unique_scores_serial": 5
+        },
+        "n_candidates_total": 64,
+        "n_edges": 12224,
+        "n_generations": 4,
+        "n_steps": 400,
+        "optimizer": "AGSDR",
+        "parameters": {
+          "drive_gain": [
+            0.5,
+            2.0
+          ],
+          "synaptic_gain": [
+            0.5,
+            2.0
+          ]
+        },
+        "probe_total_spikes": 3712.0,
+        "record_fields": false,
+        "regime": "lif_multiparam_drive_synaptic_group_rate_targets",
+        "serial_amortized_ms_per_candidate": 467.6449578910251,
+        "serial_candidate_batch_mode": "serial",
+        "serial_first_call_ms": 31009.389044949785,
+        "serial_steady_median_ms": 29929.277305025607,
+        "serial_steady_samples_ms": [
+          30463.590387022123,
+          29929.277305025607,
+          26243.63452102989
+        ],
+        "speedup_first_call_batched_vs_serial": 25.575355867731034,
+        "speedup_steady_batched_vs_serial": 41.389635913621596,
+        "tune_path": "multiparam_agsdr"
+      }
+    ],
+    "timing_note": "first_call_ms measures the first invocation on a fresh Model instance; steady_median_ms is the median of repeated calls after warmup. speedup_steady_batched_vs_serial is computed strictly as serial_steady_median_ms / batched_steady_median_ms."
+  }
+}
