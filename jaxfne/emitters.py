@@ -3423,13 +3423,12 @@ def simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
     ``noise_scale`` is defined at the reference step 0.5 ms (``DT_REF_MS``); the
     realized coefficient is scaled by ``sqrt(0.5 / dt_ms)``.
     """
-    if not _holds_tracer(tau_a_ms, tau_k_ms) and (
-        isinstance(tau_a_ms, (bool, np.bool_))
-        or isinstance(tau_k_ms, (bool, np.bool_))
-        or not (np.isfinite(float(tau_a_ms)) and float(tau_a_ms) > 0)
-        or not (np.isfinite(float(tau_k_ms)) and float(tau_k_ms) > 0)
-    ):
-        raise ValueError("tau_a_ms and tau_k_ms must be > 0")
+    for _name, _val in (("tau_a_ms", tau_a_ms), ("tau_k_ms", tau_k_ms)):
+        if not _holds_tracer(_val) and (
+            isinstance(_val, (bool, np.bool_))
+            or not (np.isfinite(float(_val)) and float(_val) > 0)
+        ):
+            raise ValueError(f"{_name} must be finite and > 0, got {_val!r}")
 
     if _edge_delays_any_positive(edges):
         raise ValueError("activity H_K RBD kernel requires zero edge delays")
@@ -4289,9 +4288,18 @@ def simulate_edge_recurrent_izhikevich_homeostatic(
     # Homeostatic synaptic plasticity engages only when eta != 0; otherwise the
     # existing (byte-identical) non-plastic scan runs. eta is a Python-level kwarg,
     # so this is a trace-time branch (no jit conditional).
+    if not _holds_tracer(eta) and (
+        isinstance(eta, (bool, np.bool_)) or not np.isfinite(float(eta))
+    ):
+        raise ValueError(f"eta must be finite and numeric, got {eta!r}")
     enable_plasticity = float(eta) != 0.0
     if enable_plasticity:
         # A traced bound (jit, grad or vmap over w_min or w_max) has no value to check here.
+        for _bname, _bval in (("w_min", w_min), ("w_max", w_max)):
+            if not _holds_tracer(_bval) and not bool(
+                np.all(np.isfinite(np.asarray(_bval, dtype=np.float64)))
+            ):
+                raise ValueError(f"{_bname} must be finite, got {_bval!r}")
         if not _holds_tracer(w_min, w_max) and np.any(np.asarray(w_min) > np.asarray(w_max)):
             raise ValueError(f"w_min ({w_min}) must be <= w_max ({w_max})")
         if not _holds_tracer(tau_x_ms) and (
@@ -5272,9 +5280,14 @@ def simulate_edge_recurrent_izhikevich_hdp(
             raise ValueError(
                 f"enable_boundary_stabilization=True requires H_max=10.0 (hard-coded barrier); got {H_max!r}"
             )
-        if _holds_tracer(beta) or not bool(
-            np.all(np.isfinite(np.asarray(beta, dtype=np.float64)))
-            and np.all(np.asarray(beta, dtype=np.float64) == 0.0)
+        if (
+            _holds_tracer(beta)
+            or isinstance(beta, (bool, np.bool_))
+            or np.asarray(beta).dtype == np.bool_
+            or not bool(
+                np.all(np.isfinite(np.asarray(beta, dtype=np.float64)))
+                and np.all(np.asarray(beta, dtype=np.float64) == 0.0)
+            )
         ):
             raise ValueError(
                 f"enable_boundary_stabilization=True does not accept nonzero beta (got {beta!r}); "

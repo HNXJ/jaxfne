@@ -199,6 +199,8 @@ def test_h3_hdp_rejects_unknown_hdp_rule_eagerly(enable_bs):
         ({"H_min": 0.2}, "H_min"),
         ({"H_max": 8.0}, "H_max"),
         ({"beta": 0.1}, "beta"),
+        ({"beta": True}, "beta"),
+        ({"beta": False}, "beta"),
         ({"h_state_dim": 2}, "h_state_dim"),
     ],
 )
@@ -342,16 +344,36 @@ def test_m2_rbd_f2_grad_no_nan_leak():
 
 def test_m4_has_plastic_weights_detects_canceling_and_rejects_tracer():
     params, edges = _simple_network(n=3)
+    init_state = {
+        "v": params.v0,
+        "u": params.u0,
+        "prev_spikes": jnp.zeros((3,), dtype=jnp.float32),
+        "syn_state": jnp.zeros((2,), dtype=jnp.float32),
+        "H_final": jnp.array([1.0, 2.0, 0.5], dtype=jnp.float32),
+    }
+    _, _, _, diag_zero = simulate_edge_recurrent_izhikevich_hdp(
+        params,
+        edges,
+        4,
+        0.5,
+        jax.random.PRNGKey(0),
+        init_state=init_state,
+        alpha=0.5,
+        K_HDP=jnp.array([0.0, 0.0], dtype=jnp.float32),
+    )
     _, _, _, diag = simulate_edge_recurrent_izhikevich_hdp(
         params,
         edges,
         4,
         0.5,
         jax.random.PRNGKey(0),
+        init_state=init_state,
         alpha=0.5,
         K_HDP=jnp.array([1.0, -1.0], dtype=jnp.float32),
     )
     assert np.all(np.isfinite(diag["w_final"]))
+    assert not np.allclose(diag["w_final"], diag_zero["w_final"])
+    assert not np.allclose(diag["w_final"], edges.weight)
 
     with pytest.raises(ValueError, match="concrete K_HDP and K_w_ctrl"):
         jax.jit(
@@ -460,6 +482,18 @@ def test_m9_m10_nonfinite_and_nonpositive_guards():
         simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
             params, edges, 2, 0.5, key, h_k0=ones, tau_a_ms=np.nan, tau_k_ms=10.0, kappa_ak=0.0
         )
+    with pytest.raises(ValueError, match="tau_k_ms"):
+        jax.jit(
+            lambda ta: simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
+                params, edges, 2, 0.5, key, h_k0=ones, tau_a_ms=ta, tau_k_ms=np.nan, kappa_ak=0.0
+            )[0]
+        )(jnp.float32(10.0))
+    with pytest.raises(ValueError, match="tau_a_ms"):
+        jax.jit(
+            lambda tk: simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
+                params, edges, 2, 0.5, key, h_k0=ones, tau_a_ms=0.0, tau_k_ms=tk, kappa_ak=0.0
+            )[0]
+        )(jnp.float32(10.0))
     with pytest.raises(ValueError, match="H_A"):
         simulate_edge_recurrent_izhikevich_activity_h_k_rbd(
             params,
@@ -491,6 +525,20 @@ def test_m9_m10_nonfinite_and_nonpositive_guards():
 
     with pytest.raises(ValueError, match="tau_r_ms"):
         simulate_edge_recurrent_izhikevich_homeostatic(params, edges, 2, 0.5, key, tau_r_ms=0.0)
+    with pytest.raises(ValueError, match="eta"):
+        simulate_edge_recurrent_izhikevich_homeostatic(params, edges, 2, 0.5, key, eta=np.nan)
+    with pytest.raises(ValueError, match="eta"):
+        simulate_edge_recurrent_izhikevich_homeostatic(params, edges, 2, 0.5, key, eta=True)
+    with pytest.raises(ValueError, match="w_min"):
+        simulate_edge_recurrent_izhikevich_homeostatic(
+            params, edges, 2, 0.5, key, eta=0.1, w_min=np.nan
+        )
+    with pytest.raises(ValueError, match="w_max"):
+        jax.jit(
+            lambda wlo: simulate_edge_recurrent_izhikevich_homeostatic(
+                params, edges, 2, 0.5, key, eta=0.1, w_min=wlo, w_max=np.nan
+            )[0]
+        )(jnp.float32(-1.0))
     with pytest.raises(ValueError, match="tau_x_ms"):
         simulate_edge_recurrent_izhikevich_homeostatic(
             params, edges, 2, 0.5, key, eta=0.1, tau_x_ms=np.nan
