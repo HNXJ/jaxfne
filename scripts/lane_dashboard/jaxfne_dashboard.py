@@ -22,12 +22,15 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import gzip
 import io
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,9 +55,52 @@ def _utc(ts: float | str) -> str:
     return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path):
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
+def _write_json_atomic(path: Path, obj: object) -> None:
+    payload = json.dumps(obj, allow_nan=False)
+    _atomic_write_text(path, payload)
+
+
 def _git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=false", *args], capture_output=True,
-                          text=True, encoding="utf-8", check=True).stdout
+                          text=True, encoding="utf-8", check=True, timeout=60).stdout
 
 
 def git_dates(prefix: str) -> dict[str, str]:
@@ -152,14 +198,14 @@ def named_by(names: list[str], items) -> list[str]:
 def thumb(png: Path, width: int = 420) -> str:
     from PIL import Image
 
-    im = Image.open(png)
-    if im.mode in ("RGBA", "LA", "P"):
-        im = im.convert("RGBA")
-        bg = Image.new("RGB", im.size, (255, 255, 255))
-        bg.paste(im, mask=im.split()[-1])
-        im = bg
-    else:
-        im = im.convert("RGB")
+    with Image.open(png) as raw:
+        if raw.mode in ("RGBA", "LA", "P"):
+            im = raw.convert("RGBA")
+            bg = Image.new("RGB", im.size, (255, 255, 255))
+            bg.paste(im, mask=im.split()[-1])
+            im = bg
+        else:
+            im = raw.convert("RGB")
     im = im.resize((width, max(1, round(im.height * width / im.width))), Image.LANCZOS)
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=70, optimize=True)
@@ -186,7 +232,7 @@ def registry() -> tuple[dict[str, list[str]], dict[str, dict]]:
         if folder:
             by_lane.setdefault(folder.rsplit("/", 1)[-1], []).append(paper["id"])
     rep = ROOT / "dashboard" / "data" / "replications.json"
-    papers = json.loads(rep.read_text(encoding="utf-8"))["papers"] if rep.is_file() else []
+    papers = _load_json_strict(rep)["papers"] if rep.is_file() else []
     return by_lane, {p["id"]: p for p in papers}
 
 
@@ -200,7 +246,7 @@ def lane_rows() -> list[dict]:
         name = lane.name
         ids = by_lane.get(name, [])
         title, cap, readme = readme_fields(lane)
-        files = [p for p in lane.rglob("*") if p.is_file() and not p.name.startswith("_temp_")
+        files = [p for p in lane.rglob("*") if not p.is_symlink() and p.is_file() and not p.name.startswith("_temp_")
                  and not SKIP_PARTS & set(p.relative_to(lane).parts)]
         pngs = [p for p in files if p.suffix == ".png"]
         if not pngs:
@@ -258,7 +304,7 @@ def analysis_rows() -> list[dict]:
     rows = []
     for p in sorted(ARTIFACTS.rglob("*")):
         rel_a = p.relative_to(ARTIFACTS)
-        if not p.is_file() or SKIP_PARTS & set(rel_a.parts) or not _is_data(p):
+        if p.is_symlink() or not p.is_file() or SKIP_PARTS & set(rel_a.parts) or not _is_data(p):
             continue
         parts = rel_a.parts
         lane = parts[:2] == ("etudes", "papers") and len(parts) > 3
@@ -284,16 +330,16 @@ def analysis_rows() -> list[dict]:
 def stamp(path: Path) -> tuple[str, str]:
     if not path.is_file():
         raise SystemExit(f"{path} is missing: run the generator once without --asset-url or --analyses-asset-url")
-    d = json.loads(path.read_text(encoding="utf-8"))
+    d = _load_json_strict(path)
     return d["commit"], d["read_utc"]
 
 
 def write_doc(out: Path, name: str, title: str, desc: str, url: str, source: str, read_utc: str) -> None:
-    (out / name).write_text(json.dumps({
+    _write_json_atomic(out / name, {
         "title": title, "description": desc,
         "source": {"kind": "file", "url": url, "name": source, "format": "json"},
         "updated": {"at": read_utc, "by": "Claude Code (local read of the repository)"},
-    }), encoding="utf-8")
+    })
 
 
 def lanes_doc(out, head, read_utc, url):
@@ -344,14 +390,12 @@ def main() -> int:
     head = _git("rev-parse", "--short", "HEAD").strip()
     read_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows = lane_rows()
-    (out / "lanes.json").write_text(json.dumps({"rows": rows, "commit": head, "read_utc": read_utc}), encoding="utf-8")
+    _write_json_atomic(out / "lanes.json", {"rows": rows, "commit": head, "read_utc": read_utc})
     arows = analysis_rows()
-    (out / "analyses.json").write_text(json.dumps({"rows": arows, "commit": head, "read_utc": read_utc}),
-                                       encoding="utf-8")
+    _write_json_atomic(out / "analyses.json", {"rows": arows, "commit": head, "read_utc": read_utc})
     page = (TEMPLATE / "index.html").read_text(encoding="utf-8").rstrip() + '\n<script src="app.js"></script>\n'
-    (out / "doc_index.json").write_text(json.dumps({"text": page}), encoding="utf-8")
-    (out / "doc_app.json").write_text(json.dumps({"text": (TEMPLATE / "app.js").read_text(encoding="utf-8")}),
-                                      encoding="utf-8")
+    _write_json_atomic(out / "doc_index.json", {"text": page})
+    _write_json_atomic(out / "doc_app.json", {"text": (TEMPLATE / "app.js").read_text(encoding="utf-8")})
     lanes_doc(out, head, read_utc, "")
     analyses_doc(out, head, read_utc, "")
     bad = check_sizes(out)

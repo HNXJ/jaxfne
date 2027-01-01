@@ -51,8 +51,29 @@ def _first(d: dict, keys: tuple[str, ...]):
     return None
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path):
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def _row(path: Path) -> str:
-    d = json.loads(path.read_text(encoding="utf-8"))
+    d = _load_json_strict(path)
     meta = d.get("_meta", {})
     tol = _first(d, TOL_KEYS)
     seed, seed_path = None, None

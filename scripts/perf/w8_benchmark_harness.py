@@ -21,10 +21,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import platform
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -97,12 +100,35 @@ VOLATILE_FIELDS = (
 )
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
 def _git_field(cmd: list[str]) -> str:
     try:
         return subprocess.run(
-            cmd, cwd=str(ROOT), capture_output=True, text=True, check=True
+            cmd,
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+            timeout=60,
         ).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
         return "unknown"
 
 
@@ -112,7 +138,7 @@ def _provenance(dtype: str = "float32") -> dict[str, Any]:
     try:
         import jaxlib
         jaxlib_version = jaxlib.__version__
-    except Exception:
+    except (ImportError, AttributeError):
         jaxlib_version = "unknown"
     devices = jax.devices()
     return {
@@ -324,10 +350,14 @@ def main(argv=None) -> int:
 
     report = build_report(args.duration_ms, args.dt_ms, args.seed, not args.no_sweep)
     out = Path(args.json)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
+    _atomic_write_text(out, payload)
+    try:
+        shown = str(out.relative_to(ROOT))
+    except ValueError:
+        shown = str(out)
     print(json.dumps({
-        "path": str(out.relative_to(ROOT)),
+        "path": shown,
         "cells": len(report["cells"]),
         "w8_verdict": report["w8_verdict"],
     }))

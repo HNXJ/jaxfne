@@ -33,9 +33,30 @@ PNG_STUB = (
 )
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path):
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def on_files(files, config):
     docs = Path(config["docs_dir"])
-    registry = json.loads((docs / "_static" / "atlas_registry.json").read_text(encoding="utf-8"))
+    registry = _load_json_strict(docs / "_static" / "atlas_registry.json")
     added = 0
     for entry in registry["atlases"] + registry["etudes"]:
         rel_dir = Path(entry["dir"]).relative_to("docs").as_posix()

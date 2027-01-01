@@ -14,7 +14,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import hashlib
-import json
 from datetime import datetime, timezone
 
 import numpy as np
@@ -621,7 +620,7 @@ def main() -> int:
     write_figure_artifacts(rec, "Fig04.EEG_MEG_analysis_only")
     plans["fig04"] = rec
 
-    spec5 = json.loads((REPO / "artifacts/publication/fig05_wave_spec.json").read_text())
+    spec5 = pfc.load_json_strict(REPO / "artifacts/publication/fig05_wave_spec.json")
     rec = run_figure(5, build_fig05(spec5), polish_fig05, audit_fig05, "fig05_traveling_wave_no_wave", FROZEN["artifacts/figures/publication/fig05_traveling_wave_no_wave.png"])
     write_figure_artifacts(rec, "Fig05.protocol_C")
     plans["fig05"] = rec

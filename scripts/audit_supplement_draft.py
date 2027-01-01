@@ -22,10 +22,14 @@ rounded; comparisons use the draft's own rounding).
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import math
+import os
 import pathlib
 import re
 import sys
+import tempfile
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -42,8 +46,90 @@ def check(name: str, ok: bool, detail: str = ""):
         failures.append(f"{name}: {detail}")
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
 def load(p: pathlib.Path):
-    return json.loads(p.read_text())
+    return json.loads(
+        p.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _accept_nan_only(token: str) -> float:
+    if token == "NaN":
+        return float("nan")
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _find_non_finite_paths(obj: object, prefix: str = "") -> list[str]:
+    found: list[str] = []
+    if isinstance(obj, float) and not math.isfinite(obj):
+        found.append(prefix or "<root>")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            sub = f"{prefix}.{k}" if prefix else str(k)
+            found.extend(_find_non_finite_paths(v, sub))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found.extend(_find_non_finite_paths(v, f"{prefix}[{i}]"))
+    return found
+
+
+def load_frozen_a1a_receipt(p: pathlib.Path):
+    """Load the frozen A-1a receipt, permitting only the recorded sync_oscillation phase_velocity NaN."""
+    data = json.loads(
+        p.read_text(encoding="utf-8"),
+        parse_constant=_accept_nan_only,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    allowed: set[str] = set()
+    if isinstance(data, dict) and isinstance(data.get("cases"), list):
+        for i, case in enumerate(data["cases"]):
+            if (
+                isinstance(case, dict)
+                and case.get("kind") == "negative"
+                and case.get("case_id") == "sync_oscillation"
+                and case.get("observed_reason_finding") == "synchronous_oscillation_k_near_zero"
+            ):
+                allowed.add(f"cases[{i}].estimator.phase_velocity")
+    unexpected = [path for path in _find_non_finite_paths(data) if path not in allowed]
+    if unexpected:
+        raise ValueError(f"unexpected non-finite JSON value(s) in {p.name}: {unexpected}")
+    return data
+
+
+def _atomic_write_text(path: pathlib.Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
+def write_receipt(path: pathlib.Path, payload_obj: dict) -> None:
+    payload = json.dumps(payload_obj, indent=1, allow_nan=False)
+    _atomic_write_text(path, payload)
 
 
 def has(section_body: str, needle: str, name: str):
@@ -154,7 +240,7 @@ check(
 
 # ---------------------------------------------------------------- 4. S.7 A-1a / A-1b
 
-a1a = load(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json")
+a1a = load_frozen_a1a_receipt(ROOT / "artifacts/protocol_c/p2v_a1a_synthetic_control/p2v_a1a_receipt.json")
 pos = [c for c in a1a["cases"] if c["kind"] == "positive"]
 neg = [c for c in a1a["cases"] if c["kind"] != "positive"]
 s7 = norm(section(draft, "S.7"))
@@ -460,8 +546,7 @@ out = {
     "checks": checks,
     "failures": failures,
 }
-OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(json.dumps(out, indent=1))
+write_receipt(OUT, out)
 
 print(f"supplement audit: {len(checks)} checks, {len(failures)} failures")
 for f in failures:

@@ -17,9 +17,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import re
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -456,6 +459,23 @@ def build_report() -> dict[str, Any]:
     }
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", type=str, default=str(OUT_DEFAULT))
@@ -463,11 +483,15 @@ def main(argv=None) -> int:
 
     report = build_report()
     out = Path(args.json)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
+    _atomic_write_text(out, payload)
 
+    try:
+        shown = str(out.relative_to(ROOT))
+    except ValueError:
+        shown = str(out)
     print(json.dumps({
-        "path": str(out.relative_to(ROOT)),
+        "path": shown,
         "static_sites": report["static_site_count"],
         "unexplained": report["unexplained_count"],
         "w7_verdict": report["w7_verdict"],
