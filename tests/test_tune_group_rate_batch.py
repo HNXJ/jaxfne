@@ -389,3 +389,190 @@ def test_group_rate_targets_crn_and_winner_reeval_parity():
         rtol=1e-6,
         atol=1e-6,
     )
+
+
+def test_group_rate_targets_overflowing_rate_fails_candidate_matching_serial(monkeypatch):
+    """When state is finite but a group's mean rate overflows to inf (None), fail the candidate."""
+    import jaxfne._model_simulate as sim_mod
+    from jaxfne._signals import Signals
+
+    model = _dense_model(16)
+    sim = jtfne.Simulation(
+        duration_ms=10.0,
+        dt_ms=0.2,
+        seed=3,
+        record_fields=False,
+        record_sources=True,
+    )
+    obj = jtfne.rate_targets(
+        groups={"E": list(range(12)), "I": list(range(12, 16))},
+        targets_hz={"E": 12.0, "I": 25.0},
+        weights={"E": 1.0, "I": 0.5},
+    )
+
+    n_steps = sim.n_steps
+    time_ms = jnp.arange(n_steps, dtype=jnp.float32) * jnp.asarray(sim.dt_ms, dtype=jnp.float32)
+    voltages_b = jnp.zeros((2, n_steps, 16), dtype=jnp.float32)
+    sources_b = jnp.zeros((2, n_steps, 16), dtype=jnp.float32)
+    # Candidate 0: finite float32 spikes whose mean * (1000 / 0.2) overflows float32 to inf for E.
+    spikes_np = np.zeros((2, n_steps, 16), dtype=np.float32)
+    spikes_np[0, :, :12] = np.float32(1e36)
+    spikes_np[0, :, 12:] = np.float32(0.005)
+    spikes_np[1, :, :12] = np.float32(0.002)
+    spikes_np[1, :, 12:] = np.float32(0.005)
+    spikes_b = jnp.asarray(spikes_np, dtype=jnp.float32)
+    assert bool(jnp.all(jnp.isfinite(spikes_b)))
+
+    def fake_arrays(*args, **kwargs):
+        return time_ms, voltages_b, spikes_b, sources_b, None, {"effective_jit": True}
+
+    def fake_sigs_batch(*args, **kwargs):
+        return [
+            Signals(
+                time_ms=time_ms,
+                V_m=voltages_b[i],
+                spikes=spikes_b[i],
+                sources=sources_b[i],
+                field=None,
+                metadata={"dt_ms": float(sim.dt_ms)},
+            )
+            for i in range(2)
+        ]
+
+    # Serial reference via evaluate() directly.
+    sigs = fake_sigs_batch()
+    for test_obj in (
+        obj,
+        jtfne.rate_targets(
+            groups={"E": list(range(12)), "I": list(range(12, 16))},
+            targets_hz={"E": 12.0, "I": 25.0},
+            weights={"E": 0.0, "I": 0.5},
+        ),
+    ):
+        rep0 = model.evaluate(sigs[0], test_obj)
+        assert rep0["total_loss"] is None
+        assert rep0["all_gates_pass"] is False
+
+        monkeypatch.setattr(sim_mod, "_simulate_scalar_candidate_batch_arrays", fake_arrays)
+        monkeypatch.setattr(sim_mod, "_simulate_scalar_candidate_batch", fake_sigs_batch)
+
+        res_bat = model.tune(
+            test_obj,
+            optimizer="RANDOM_SEARCH",
+            steps=2,
+            seed=7,
+            simulation=sim,
+            parameter="drive_gain",
+            batch_candidates=True,
+        )
+        assert res_bat.summary["candidate_batch_mode"] == "jax_vmap"
+        h0, h1 = res_bat.summary["candidate_history"]
+        assert h0["score"] is None
+        assert h0["all_gates_pass"] is False
+        assert h0["accepted_as_best"] is False
+        assert h0["rejection_reasons"] == ["failed_objective_gates", "non_finite_loss"]
+        assert h1["score"] is not None
+        assert h1["all_gates_pass"] is True
+        assert h1["accepted_as_best"] is True
+
+
+def test_group_rate_targets_record_sources_false_parity():
+    model = _dense_model(20)
+    sim = jtfne.Simulation(
+        duration_ms=30.0,
+        dt_ms=0.2,
+        seed=5,
+        record_fields=False,
+        record_sources=False,
+    )
+    obj = jtfne.rate_targets(
+        groups={"E": list(range(16)), "I": list(range(16, 20))},
+        targets_hz={"E": 12.0, "I": 20.0},
+        burn_in_ms=5.0,
+    )
+    r_ser = model.tune(
+        obj, optimizer="RANDOM_SEARCH", steps=6, seed=11, simulation=sim, parameter="drive_gain"
+    )
+    r_bat = model.tune(
+        obj,
+        optimizer="RANDOM_SEARCH",
+        steps=6,
+        seed=11,
+        simulation=sim,
+        parameter="drive_gain",
+        batch_candidates=True,
+    )
+    _assert_tune_parity(r_ser, r_bat)
+
+
+def test_group_rate_targets_oob_negative_and_bool_indices_bypass_arrays(monkeypatch):
+    import jaxfne._model_simulate as sim_mod
+    import jaxfne._signals as sig_mod
+
+    model = _dense_model(16)
+    sim = jtfne.Simulation(duration_ms=15.0, dt_ms=0.2, seed=4, record_fields=False)
+
+    bool_obj = Objective(
+        name="bool_idx",
+        kind="group_rate_targets",
+    ).gate(
+        name="rate_targets_metadata",
+        threshold=0,
+        criterion="below",
+        metadata={
+            "groups": {"bad": [True, False]},
+            "targets_hz": {"bad": 10.0},
+        },
+    )
+    cases = [
+        jtfne.rate_targets(groups={"oob": [0, 99]}, targets_hz={"oob": 10.0}),
+        jtfne.rate_targets(groups={"neg": [-1, 0]}, targets_hz={"neg": 10.0}),
+        bool_obj,
+    ]
+
+    orig_sigs_batch = sim_mod._simulate_scalar_candidate_batch
+    orig_signals_cls = sim_mod.Signals
+    orig_group_rates = sig_mod._compute_group_rates_batch
+
+    for obj in cases:
+        counts = {"signals_batch": 0, "signals_wrap": 0, "group_rates": 0}
+
+        def spy_sigs_batch(*args, _c=counts, **kwargs):
+            _c["signals_batch"] += 1
+            return orig_sigs_batch(*args, **kwargs)
+
+        def spy_signals(*args, _c=counts, **kwargs):
+            _c["signals_wrap"] += 1
+            return orig_signals_cls(*args, **kwargs)
+
+        def spy_group_rates(*args, _c=counts, **kwargs):
+            _c["group_rates"] += 1
+            return orig_group_rates(*args, **kwargs)
+
+        # Note: _simulate_scalar_candidate_batch internally delegates to
+        # _simulate_scalar_candidate_batch_arrays, so verify fallback directly via
+        # signals_batch==1, signals_wrap==steps, and group_rates==0.
+        monkeypatch.setattr(sim_mod, "_simulate_scalar_candidate_batch", spy_sigs_batch)
+        monkeypatch.setattr(sim_mod, "Signals", spy_signals)
+        monkeypatch.setattr(sig_mod, "_compute_group_rates_batch", spy_group_rates)
+
+        # Reset after serial tune so spies measure only the batch_candidates=True call.
+        r_ser = model.tune(
+            obj, optimizer="RANDOM_SEARCH", steps=3, seed=7, simulation=sim, parameter="drive_gain"
+        )
+        counts["signals_batch"] = 0
+        counts["signals_wrap"] = 0
+        counts["group_rates"] = 0
+        r_bat = model.tune(
+            obj,
+            optimizer="RANDOM_SEARCH",
+            steps=3,
+            seed=7,
+            simulation=sim,
+            parameter="drive_gain",
+            batch_candidates=True,
+        )
+        assert counts["signals_batch"] == 1
+        assert counts["signals_wrap"] == 3
+        assert counts["group_rates"] == 0
+        _assert_tune_parity(r_ser, r_bat)

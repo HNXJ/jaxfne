@@ -613,19 +613,21 @@ def tune(
                                 continue
                             total_loss = 0.0
                             all_pass = not has_empty_group
+                            has_loss_value = True
                             for gname, idx_list in groups_map.items():
                                 if not idx_list:
                                     continue
                                 rate_hz = rates_b[idx].get(gname)
                                 if rate_hz is None:
+                                    has_loss_value = False
                                     all_pass = False
-                                    continue
+                                    break
                                 target_hz = targets_map[gname]
                                 raw_loss = (
                                     (rate_hz - target_hz) / max(abs(target_hz), eps)
                                 ) ** 2
                                 total_loss += weights_map[gname] * raw_loss
-                            score_val = _finite_or_none(total_loss)
+                            score_val = _finite_or_none(total_loss) if has_loss_value else None
                             if score_val is None:
                                 all_pass = False
                             batched_group_results.append((score_val, all_pass))
