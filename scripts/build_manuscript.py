@@ -113,25 +113,82 @@ def _split_table_row(line: str) -> list[str]:
     return cells
 
 
+_DOI_CANDIDATE_RE = re.compile(r"(?<![0-9A-Za-z._/])10\.\d+/[^\s\]>\"']+")
+_DOI_VALID_RE = re.compile(r"^10\.\d{4,9}/\S+$")
+_PDF_DATE_RE = re.compile(rb"(/(?:CreationDate|ModDate)\s*\()(D:[^)]+)(\))")
+_PDF_ID_RE = re.compile(rb"(/ID\s*\[\s*<)([0-9A-Fa-f]+)(>\s*<)([0-9A-Fa-f]+)(>\s*\])")
+_FIXED_EPOCH_BYTES = FIXED_EPOCH.encode("ascii")
+_FIXED_EPOCH_TZ_BYTES = b"D:20261206000000+00'00'"
+
+
+def _patch_pdf_determinism(data: bytes) -> bytes:
+    """Patch PDF dates and /ID without changing byte lengths (preserves xref offsets)."""
+
+    def _repl_date(match: re.Match[bytes]) -> bytes:
+        old = match.group(2)
+        if len(old) == len(_FIXED_EPOCH_BYTES):
+            new = _FIXED_EPOCH_BYTES
+        elif len(old) == len(_FIXED_EPOCH_TZ_BYTES):
+            new = _FIXED_EPOCH_TZ_BYTES
+        else:
+            new = old
+        return match.group(1) + new + match.group(3)
+
+    def _repl_id(match: re.Match[bytes]) -> bytes:
+        return (
+            match.group(1)
+            + b"0" * len(match.group(2))
+            + match.group(3)
+            + b"0" * len(match.group(4))
+            + match.group(5)
+        )
+
+    patched = _PDF_DATE_RE.sub(_repl_date, data)
+    patched = _PDF_ID_RE.sub(_repl_id, patched)
+    return patched
+
+
 def verify_figs() -> None:
     for i, p in FIG_MAP.items():
-        receipt = ROOT / f"artifacts/publication/polish/fig{i}_polish_receipt.json"
-        if receipt.exists():
-            want = json.loads(receipt.read_text()).get("png_sha256") or json.loads(receipt.read_text()).get("png_300dpi_sha") or json.loads(receipt.read_text()).get("sha256")
-            # polish receipt stores png_sha256 at top level for some figs
-            data = json.loads(receipt.read_text())
-            want = data.get("png_sha256") or data.get("sha256") or data.get("png_300dpi_sha256")
-            if want and sha256(p) != want:
-                raise SystemExit(f"figure {i} SHA mismatch: {p} vs receipt")
         if not p.exists():
             raise SystemExit(f"missing figure {p}")
+        receipt = ROOT / f"artifacts/publication/polish/fig{i}_polish_receipt.json"
+        if not receipt.exists():
+            raise SystemExit(f"missing polish receipt {receipt}")
+        try:
+            data = json.loads(receipt.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"unreadable polish receipt {receipt}: {exc}") from exc
+        if not isinstance(data, dict):
+            raise SystemExit(f"polish receipt {receipt} is not a JSON object")
+        want = data.get("png_sha256") or data.get("png_300dpi_sha256") or data.get("png_300dpi_sha") or data.get("sha256")
+        if not isinstance(want, str) or not re.fullmatch(r"[0-9a-f]{64}", want):
+            raise SystemExit(f"figure {i} polish receipt {receipt} is missing a valid 64-hex png_sha256")
+        if sha256(p) != want:
+            raise SystemExit(f"figure {i} SHA mismatch: {p} vs receipt")
 
 
 def validate_doi_syntax() -> None:
-    """Validate DOI syntax (regex 10.\\d+/.+); not a bibliography-identity check."""
-    text = (ROOT / "docs/reference/references.md").read_text(encoding="utf-8")
-    dois = re.findall(r"10\.\d+/[^\s\)]+", text)
-    bad = [d for d in dois if not re.match(r"10\.\d+/.+", d)]
+    """Validate DOI syntax (non-vacuous check on references.md); not a bibliography-identity check."""
+    refs_path = ROOT / "docs/reference/references.md"
+    text = refs_path.read_text(encoding="utf-8")
+    dois: list[str] = []
+    for m in _DOI_CANDIDATE_RE.finditer(text):
+        cand = m.group(0)
+        # Strip an enclosing markdown link's closing ')' only for doi.org/ URLs; keep balanced parens inside DOIs.
+        if text[max(0, m.start() - len("doi.org/")):m.start()] == "doi.org/":
+            while cand.endswith(")") and cand.count(")") > cand.count("("):
+                cand = cand[:-1]
+        dois.append(cand)
+    if not dois:
+        raise SystemExit(f"no DOIs found in {refs_path}")
+    bad = [
+        d
+        for d in dois
+        if not _DOI_VALID_RE.fullmatch(d)
+        or d[-1] in ".,;:!?"
+        or d.count("(") != d.count(")")
+    ]
     if bad:
         raise SystemExit(f"malformed DOIs: {bad}")
 
@@ -225,16 +282,11 @@ def build(out: Path, backend: str = "auto") -> Path:
     # Never return .tex when .pdf was requested.
     if want_pdf and backend in ("auto", "pandoc") and pandoc_available:
         if _try_pandoc_pdf(tmp_md, out):
-            # Patch pandoc PDF determinism if possible (best-effort); else return as-is
-            try:
-                data = out.read_bytes()
-                patched = re.sub(rb"/CreationDate\s*\(D:[^\)]+\)", b"/CreationDate (" + FIXED_EPOCH.encode() + b")", data, flags=re.S)
-                patched = re.sub(rb"/ModDate\s*\(D:[^\)]+\)", b"/ModDate (" + FIXED_EPOCH.encode() + b")", patched, flags=re.S)
-                patched = re.sub(rb"/ID\s*\[<[^>]+><[^>]+>\]", b"/ID [<00000000000000000000000000000000000000000000000000000000>]", patched, flags=re.S)
-                if patched != data:
-                    out.write_bytes(patched)
-            except Exception:
-                pass
+            # Patch pandoc PDF determinism without shifting xref byte lengths.
+            data = out.read_bytes()
+            patched = _patch_pdf_determinism(data)
+            if patched != data:
+                out.write_bytes(patched)
             return out
         # Pandoc PDF failed (e.g. no pdf engine). Generate intermediate .tex for provenance
         # but DO NOT return it when .pdf was requested; fall through to reportlab.
@@ -245,13 +297,17 @@ def build(out: Path, backend: str = "auto") -> Path:
             pass
         # fall through to reportlab PDF
 
-    if want_tex and backend in ("auto", "pandoc") and pandoc_available:
-        # Caller explicitly requested .tex; honor it via pandoc
+    if want_tex:
+        if backend == "reportlab":
+            raise SystemExit("backend 'reportlab' cannot produce .tex output")
+        if not pandoc_available:
+            raise SystemExit(f"pandoc is required to produce .tex output ({out})")
         cmd = ["pandoc", str(tmp_md), "-o", str(out)]
-        subprocess.run(cmd, check=False, capture_output=True, timeout=60)
-        if out.exists():
-            return out
-        # if pandoc failed to produce tex, fall through (reportlab path will produce pdf/html)
+        proc = subprocess.run(cmd, check=False, capture_output=True, timeout=60)
+        if proc.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+            err = proc.stderr.decode("utf-8", "replace").strip()
+            raise SystemExit(f"pandoc failed to produce {out} (rc={proc.returncode}): {err}")
+        return out
 
     # Fallback: markdown -> HTML -> reportlab PDF (deterministic canvas)
     # If reportlab is asked explicitly or auto/pandoc fell back, produce PDF for .pdf, else html.
@@ -402,39 +458,38 @@ def build(out: Path, backend: str = "auto") -> Path:
             caption_text = None
             if i + 1 < len(blocks) and blocks[i + 1].strip().startswith("*Figure"):
                 caption_text = blocks[i + 1].strip()
-            if m:
-                img = Path(m.group(1))
-                if img.exists():
-                    try:
-                        w_pt = 450.0
-                        h_pt = 300.0
-                        try:
-                            from PIL import Image as PILImage
-
-                            with PILImage.open(img) as im:
-                                iw, ih = im.size
-                                if iw and ih:
-                                    scale = min(w_pt / iw, h_pt / ih)
-                                    w_pt = iw * scale
-                                    h_pt = ih * scale
-                        except Exception:
-                            pass
-                        img_flow = RLImage(str(img), width=w_pt, height=h_pt)
-                        img_flow.hAlign = 'CENTER'
-                        if caption_text is not None:
-                            cap_inner = caption_text.strip().strip("*").strip()
-                            cap_para = Paragraph(htmlmod.escape(cap_inner), normal_style)
-                            story.append(KeepTogether([img_flow, Spacer(1, 6), cap_para, Spacer(1, 12)]))
-                            i += 2
-                            continue
-                        else:
-                            story.append(KeepTogether([img_flow, Spacer(1, 12)]))
-                            i += 1
-                            continue
-                    except Exception:
-                        pass
-            i += 1
-            continue
+            if not m:
+                raise SystemExit(f"malformed figure embed: {stripped[:120]}")
+            img = Path(m.group(1))
+            if not img.exists():
+                raise SystemExit(f"missing figure image: {img}")
+            try:
+                w_pt = 450.0
+                h_pt = 300.0
+                try:
+                    from PIL import Image as PILImage
+                except ImportError:
+                    PILImage = None
+                if PILImage is not None:
+                    with PILImage.open(img) as im:
+                        iw, ih = im.size
+                        if iw and ih:
+                            scale = min(w_pt / iw, h_pt / ih)
+                            w_pt = iw * scale
+                            h_pt = ih * scale
+                img_flow = RLImage(str(img), width=w_pt, height=h_pt)
+                img_flow.hAlign = 'CENTER'
+                if caption_text is not None:
+                    cap_inner = caption_text.strip().strip("*").strip()
+                    cap_para = Paragraph(htmlmod.escape(cap_inner), normal_style)
+                    story.append(KeepTogether([img_flow, Spacer(1, 6), cap_para, Spacer(1, 12)]))
+                    i += 2
+                    continue
+                story.append(KeepTogether([img_flow, Spacer(1, 12)]))
+                i += 1
+                continue
+            except Exception as exc:
+                raise SystemExit(f"failed to embed figure {img}: {exc}") from exc
         # Headings
         if stripped.startswith("#"):
             level = len(stripped) - len(stripped.lstrip("#"))
@@ -533,17 +588,11 @@ def build(out: Path, backend: str = "auto") -> Path:
         i += 1
 
     doc.build(story)
-    # Determinism fix: patch CreationDate/ModDate/ID with \s* and DOTALL; verify second build hash equals first
-    try:
-        data = pdf_out.read_bytes()
-        # ReportLab embeds CreationDate as D:YYYYMMDDHHmmSS; replace with fixed, allow whitespace/newline between key and value
-        data = re.sub(rb"/CreationDate\s*\(D:[^\)]+\)", b"/CreationDate (" + FIXED_EPOCH.encode() + b")", data, flags=re.S)
-        data = re.sub(rb"/ModDate\s*\(D:[^\)]+\)", b"/ModDate (" + FIXED_EPOCH.encode() + b")", data, flags=re.S)
-        # ID is random 32 hex; replace with fixed, allow newline between /ID and [
-        data = re.sub(rb"/ID\s*\[<[^>]+><[^>]+>\]", b"/ID [<00000000000000000000000000000000000000000000000000000000>]", data, flags=re.S)
-        pdf_out.write_bytes(data)
-    except Exception:
-        pass
+    # Determinism fix: patch CreationDate/ModDate/ID without shifting xref byte lengths.
+    data = pdf_out.read_bytes()
+    patched = _patch_pdf_determinism(data)
+    if patched != data:
+        pdf_out.write_bytes(patched)
     return pdf_out
 
 

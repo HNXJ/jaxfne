@@ -890,7 +890,7 @@ def test_overview_counts_exclude_core_method_rows(tmp_path):
                          "preregs": [{"id": "v1", "signed": "2026-01-01", "path": "prereg.md"}],
                          "stage": "P3", "files": {"main": "scores/main.json"},
                          "criteria": [criterion(value={"file": "main", "key": "val"})]})
-    write_sources(root, [good, core_paper(sha, [core_criterion("meg_radial")])])
+    write_sources(root, [good, {**core_paper(sha, [core_criterion("meg_radial")]), "id": "fixture-core"}])
 
     proc = run(root)
     assert proc.returncode == 0, proc.stderr
@@ -1581,3 +1581,174 @@ def test_a_method_check_row_is_outside_the_replica_score_and_keeps_failing_crite
     assert hh["class"] == "core method" and hh["replica"]["score"] is None
     assert [c["verdict"] for c in hh["criteria"]].count("fail") == 3, [c["verdict"] for c in hh["criteria"]]
     assert doc["overview"]["core_methods"]["rows"] == 9, doc["overview"]["core_methods"]
+
+
+# ---- fail-closed hardening tests ----
+
+
+def test_is_num_rejects_nan_inf_and_handles_large_int():
+    module = load_module(SCRIPT)
+    assert module.is_num(0) is True
+    assert module.is_num(1.5) is True
+    assert module.is_num(10**400) is True
+    assert module.is_num(True) is False
+    assert module.is_num(float("nan")) is False
+    assert module.is_num(float("inf")) is False
+    assert module.is_num(float("-inf")) is False
+    assert module.matches({"x": float("nan")}, {"x": float("nan")}) is False
+    assert module.matches({"x": float("inf")}, {"x": 1.0}) is False
+
+
+def test_strict_json_rejects_nan_inf_dup_keys_and_non_dict_roots(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"ok": True}})
+
+    # Duplicate key in sources.json
+    (root / "dashboard" / "sources.json").write_text(
+        '{"schema": "jaxfne-dashboard-sources/2", "repo_url": "x", "papers": [], "papers": []}',
+        encoding="utf-8",
+    )
+    proc = run(root)
+    assert proc.returncode == 1 and "duplicate" in proc.stderr.lower(), proc.stderr
+
+    # NaN in lane JSON
+    (root / "scores" / "nan.json").write_text('{"x": NaN}', encoding="utf-8")
+    git(root, "add", "--", "scores/nan.json")
+    git(root, "commit", "-q", "-m", "nan json")
+    sha_nan = git(root, "rev-parse", "HEAD")
+    write_sources(root, [paper(sha_nan, files={"nan": "scores/nan.json"},
+                               criteria=[criterion(value={"file": "nan", "key": "x"})])])
+    proc = run(root)
+    assert proc.returncode == 1 and "invalid json constant" in proc.stderr.lower(), proc.stderr
+
+    # Infinity in lane JSON
+    (root / "scores" / "inf.json").write_text('{"x": Infinity}', encoding="utf-8")
+    git(root, "add", "--", "scores/inf.json")
+    git(root, "commit", "-q", "-m", "inf json")
+    sha_inf = git(root, "rev-parse", "HEAD")
+    write_sources(root, [paper(sha_inf, files={"inf": "scores/inf.json"},
+                               criteria=[criterion(value={"file": "inf", "key": "x"})])])
+    proc = run(root)
+    assert proc.returncode == 1 and "invalid json constant" in proc.stderr.lower(), proc.stderr
+
+    # Non-dict sources.json root
+    (root / "dashboard" / "sources.json").write_text("[]", encoding="utf-8")
+    proc = run(root)
+    assert proc.returncode == 1 and "json object" in proc.stderr.lower(), proc.stderr
+
+    # Non-dict schema root
+    write_sources(root, [paper(sha, files={"main": "scores/main.json"})])
+    (root / "dashboard" / "replications.schema.json").write_text("[]", encoding="utf-8")
+    assert run(root).returncode == 0
+    proc = run(root, "--check")
+    assert proc.returncode == 1 and "json object" in proc.stderr.lower(), proc.stderr
+
+    # Non-dict agreement.json root
+    shutil.copy(REPO / "dashboard" / "replications.schema.json", root / "dashboard" / "replications.schema.json")
+    (root / "artifacts/etudes/meta/literature/ocma/council/agreement.json").write_text("[]", encoding="utf-8")
+    proc = run(root)
+    assert proc.returncode == 1 and "json object" in proc.stderr.lower(), proc.stderr
+
+
+@pytest.mark.parametrize("bad_record", [
+    "records/\x00evil.md",
+    "/etc/passwd",
+    "../outside.md",
+    "records/../records/result.md",
+    "records/",
+])
+def test_lesson_record_rejects_bad_paths(tmp_path, bad_record):
+    block = lesson_block([lesson_test("A", evidence={"record": bad_record, "state": "holds", "note": "n"})])
+    proc, _ = lesson_run(tmp_path, block)
+    assert proc.returncode == 1 and "fixture" in proc.stderr, proc.stderr
+
+
+def test_lesson_record_rejects_symlink_leaving_root(tmp_path):
+    outside = tmp_path / "outside.md"
+    outside.write_text("# outside\n", encoding="utf-8")
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"ok": True}})
+    (root / "records").mkdir()
+    (root / "records" / "escape.md").symlink_to(outside)
+    block = lesson_block([lesson_test("A", evidence={"record": "records/escape.md", "state": "holds", "note": "n"})])
+    write_sources(root, [paper(sha, files={"main": "scores/main.json"}, lesson=block)])
+    proc = run(root)
+    assert proc.returncode == 1 and "escape.md" in proc.stderr, proc.stderr
+
+
+def test_model_page_and_notebook_reject_escaping_symlinks(tmp_path):
+    outside_md = tmp_path / "outside.md"
+    outside_md.write_text("# outside\n", encoding="utf-8")
+    outside_html = tmp_path / "outside.html"
+    outside_html.write_text("<html></html>", encoding="utf-8")
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"ok": True}})
+    (root / "dashboard" / "models").mkdir(parents=True)
+    (root / "dashboard" / "models" / "escape.md").symlink_to(outside_md)
+    write_sources(root, [paper(sha, page="models/escape.md")])
+    proc = run(root)
+    assert proc.returncode == 1 and "models/escape.md" in proc.stderr, proc.stderr
+
+    (root / "dashboard" / "notebooks").mkdir(parents=True)
+    (root / "dashboard" / "notebooks" / "escape-nb.html").symlink_to(outside_html)
+    write_sources(root, [paper(sha, notebook="escape-nb")])
+    proc = run(root)
+    assert proc.returncode == 1 and "escape-nb" in proc.stderr, proc.stderr
+
+
+def test_duplicate_paper_id_is_refused(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"ok": True}})
+    write_sources(root, [paper(sha, id="dup"), paper(sha, id="dup")])
+    proc = run(root)
+    assert proc.returncode == 1 and "duplicate paper id 'dup'" in proc.stderr, proc.stderr
+
+
+def test_bar_traces_rejects_non_numeric_y(tmp_path):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"a": 1.0, "b": "nope", "c": True}})
+    for bad_key in ("b", "c"):
+        chart = {
+            "id": "bars", "kind": "bars", "title": "t", "categories": ["c1", "c2"], "y": {"label": "v"},
+            "series": [{"group": "g", "file": "main", "keys": ["a", bad_key]}],
+            "refs": [], "caption": "",
+        }
+        write_sources(root, [paper(sha, files={"main": "scores/main.json"}, charts=[chart])])
+        proc = run(root)
+        assert proc.returncode == 1 and "non-numeric y value" in proc.stderr, (bad_key, proc.stderr)
+
+
+@pytest.mark.parametrize("gen_value", [
+    None,
+    [],
+    {"utc": "2026-01-01T00:00:00Z", "dev_sha": "", "data_revision": "a" * 64},
+    {"utc": "2026-01-01T00:00:00Z", "dev_sha": "a" * 40, "data_revision": ""},
+    {"utc": "2026-01-01T00:00:00Z", "dev_sha": 123, "data_revision": "a" * 64},
+])
+def test_check_requires_valid_generated_block_in_committed_file(tmp_path, gen_value):
+    root = tmp_path / "repo"
+    sha = make_repo(root, {"scores/main.json": {"val": 1.5, "ok": True}})
+    write_sources(root, [paper(sha, files={"main": "scores/main.json"})])
+    assert run(root).returncode == 0
+    doc = load_out(root)
+    if gen_value is None:
+        doc.pop("generated")
+    else:
+        doc["generated"] = gen_value
+    (root / REL_OUT).write_text(json.dumps(doc), encoding="utf-8")
+    proc = run(root, "--check")
+    assert proc.returncode == 1 and "generated" in proc.stderr, proc.stderr
+
+
+def test_git_passes_timeout_and_wraps_timeout_expired(monkeypatch):
+    module = load_module(SCRIPT)
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["timeout"] = kw.get("timeout")
+        raise subprocess.TimeoutExpired(cmd, 60)
+
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+    with pytest.raises(module.BuildError, match="timed out"):
+        module.git(["rev-parse", "HEAD"])
+    assert seen["timeout"] == 60
