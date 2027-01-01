@@ -523,15 +523,55 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
 
 
 def _reject_unwired_agsdr_transform(tx: Any) -> None:
-    """Refuse non-'supervised' agsdr_optax_transform on Model.tune paths."""
+    """Refuse non-'supervised' agsdr_optax_transform on Model.tune paths.
+
+    Inspects ``tx`` directly and traverses transforms nested inside
+    ``optax.chain(...)`` / ``with_extra_args_support(...)`` closures using
+    cycle detection and bounded depth/node limits.
+    """
     if tx is None:
         return
-    upd = getattr(tx, "update", None)
-    if getattr(upd, "_is_jaxfne_agsdr", False) and getattr(upd, "_agsdr_mode", "") != "supervised":
-        raise ValueError(
-            "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
-            "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
-        )
+    max_depth = 16
+    max_nodes = 256
+    seen: set[int] = set()
+    stack: list[tuple[Any, int]] = [(tx, 0)]
+    visited = 0
+
+    while stack and visited < max_nodes:
+        node, depth = stack.pop()
+        if node is None or depth > max_depth:
+            continue
+        node_id = id(node)
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        visited += 1
+
+        if isinstance(node, tuple):
+            for item in node:
+                stack.append((item, depth + 1))
+            continue
+
+        if callable(node):
+            if getattr(node, "_is_jaxfne_agsdr", False) and getattr(node, "_agsdr_mode", "") != "supervised":
+                raise ValueError(
+                    "agsdr_optax_transform requires aux_updates which Model.tune() does not wire; "
+                    "call tx.update(updates, state, params, aux_updates=...) directly or use mode='supervised'."
+                )
+            closure = getattr(node, "__closure__", None)
+            code = getattr(node, "__code__", None)
+            if closure and code is not None:
+                for name, cell in zip(code.co_freevars, closure):
+                    if name not in {"update_fns", "tx"}:
+                        continue
+                    try:
+                        stack.append((cell.cell_contents, depth + 1))
+                    except ValueError:
+                        continue
+
+        upd = getattr(node, "update", None)
+        if callable(upd):
+            stack.append((upd, depth + 1))
 
 
 # Legacy AGSDR class preserved from v0.0.4 for backward compatibility.

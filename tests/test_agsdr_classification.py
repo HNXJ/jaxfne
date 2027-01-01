@@ -326,6 +326,67 @@ def test_optimizer_spec_refuses_non_supervised_agsdr_transform() -> None:
     assert _resolve_optax_tx(spec_sup) is tx_sup
 
 
+def test_optax_chain_refuses_non_supervised_agsdr_transform() -> None:
+    """optax.chain (flat or nested) wrapping non-supervised AGSDR must be refused."""
+    optax = pytest.importorskip("optax")
+    from jaxfne.optim import OptimizerSpec
+    from jaxfne.optim.agsdr import VALID_AGSDR_MODES, agsdr_optax_transform
+    from jaxfne.optim.core import _resolve_optax_tx, _resolve_optimizer
+
+    def _make_spec(tx):
+        return OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="differentiable",
+            surrogate_status="not_applicable",
+            optax_transform=tx,
+        )
+
+    non_supervised = sorted(VALID_AGSDR_MODES - {"supervised"})
+    assert non_supervised
+    for mode in non_supervised:
+        flat_chain = optax.chain(
+            optax.clip_by_global_norm(1.0),
+            agsdr_optax_transform(optax.adam(1e-2), mode=mode),
+        )
+        nested_chain = optax.chain(
+            optax.clip_by_global_norm(1.0),
+            optax.chain(
+                optax.adam(1e-2),
+                agsdr_optax_transform(optax.sgd(1e-2), mode=mode),
+            ),
+        )
+        for tx in (flat_chain, nested_chain):
+            spec = _make_spec(tx)
+            with pytest.raises(ValueError, match="aux_updates"):
+                _resolve_optimizer(tx)
+            with pytest.raises(ValueError, match="aux_updates"):
+                _resolve_optimizer(spec)
+            with pytest.raises(ValueError, match="aux_updates"):
+                _resolve_optax_tx(spec)
+
+    # Controls: supervised chain (flat and nested) and plain optax chain pass unchanged.
+    flat_sup = optax.chain(
+        optax.clip_by_global_norm(1.0),
+        agsdr_optax_transform(optax.adam(1e-2), mode="supervised"),
+    )
+    nested_sup = optax.chain(
+        optax.clip_by_global_norm(1.0),
+        optax.chain(
+            optax.adam(1e-2),
+            agsdr_optax_transform(optax.sgd(1e-2), mode="supervised"),
+        ),
+    )
+    plain_chain = optax.chain(optax.clip_by_global_norm(1.0), optax.adam(1e-2))
+    for tx in (flat_sup, nested_sup, plain_chain):
+        resolved = _resolve_optimizer(tx)
+        assert resolved.optimizer == "optax_custom"
+        assert resolved.optax_transform is tx
+        spec = _make_spec(tx)
+        assert _resolve_optimizer(spec) is spec
+        assert _resolve_optax_tx(spec) is tx
+
+
 def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> None:
     """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
     import math
