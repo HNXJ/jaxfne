@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if not sys.path or sys.path[0] != str(REPO_ROOT):
+    sys.path.insert(0, str(REPO_ROOT))
 
 
 def validate_module_origin(mod, repo_root: Path = REPO_ROOT) -> Path:
