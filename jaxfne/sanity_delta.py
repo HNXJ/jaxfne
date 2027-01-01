@@ -851,7 +851,31 @@ class TaskEpisode:
             step_idx = _grid_step_index(start_ms, self.config.dt_ms)
             if step_idx < len(self.vm):
                 resumed = self.resume(from_segment=seg_id)
-                backup_resume_report = sanity_runtime._compare_backup_resume(self, resumed, step_idx, seg_id)
+                # Compare against the checkpoint state expected at seg_id from
+                # the schedule rather than the episode's initial prefix backup.
+                matched_seg = next(
+                    (s for s in schedule["segments"] if s["segment_id"] == seg_id), None
+                )
+                expected_episode = dataclasses.replace(
+                    self,
+                    backup=dataclasses.replace(
+                        self.backup,
+                        time_ms=start_ms,
+                        task_state={
+                            "trial": self.backup.task_state.get("trial", 0),
+                            "segment": seg_id,
+                        },
+                        reward_state={
+                            "eligible": bool(matched_seg["reward_eligible"])
+                            if matched_seg is not None
+                            else False,
+                            "delivered": False,
+                        },
+                    ),
+                )
+                backup_resume_report = sanity_runtime._compare_backup_resume(
+                    expected_episode, resumed, step_idx, seg_id
+                )
             else:
                 backup_resume_report = {
                     "runtime_mode": self.runtime_mode,

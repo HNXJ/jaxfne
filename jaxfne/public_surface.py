@@ -794,6 +794,7 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                 obj = getattr(jtfne, name, None)
                 if obj is None and name in ADVANCED_NAMESPACE:
                     obj = getattr(importlib.import_module(ADVANCED_NAMESPACE[name]), name, None)
+            # Non-callable data exports (e.g. dict ADEX_CELL_TYPE_DEFAULTS) have no __module__ and intentionally leave module == "".
             module_name = getattr(obj, "__module__", "") if obj is not None else ""
             sig, summary = _symbol_signature_and_doc(obj)
             entries.append(

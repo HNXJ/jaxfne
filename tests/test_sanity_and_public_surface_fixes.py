@@ -258,11 +258,27 @@ class TestSanityRuntimeFixes:
         assert rep_task["task_state_match"] is False
         assert rep_task["status"].startswith("fail")
 
-        # Missing final_weights must report None honestly and not pass_exact.
+        # Missing final_weights must report None honestly and fail_missing_weights.
         ep_now = self._mock_episode(vm, spk, weights=None)
         rep_now = sanity_runtime._compare_backup_resume(ep_ok, ep_now, 0, "d4")
         assert rep_now["weight_max_abs_error"] is None
-        assert rep_now["status"].startswith("fail")
+        assert rep_now["status"] == "fail_missing_weights"
+
+    def test_export_full_mode_backup_resume_report_passes_exact(self, tmp_path):
+        cfg = jtfne.SanityDeltaConfig.hierarchical_global_local_oddball(
+            runtime_mode="full", duration_ms=2600.0
+        )
+        paradigm = cfg.make_paradigm()
+        model = cfg.construct()
+        backup = model.initialize_backup(paradigm)
+        episode = model.run_task(paradigm, paradigm.make_fixation_gate(), backup)
+        episode.export(artifact_dir=tmp_path)
+
+        br = json.loads((tmp_path / "backup_resume_report.json").read_text(encoding="utf-8"))
+        assert br["from_segment"] == "d4"
+        assert br["task_state_match"] is True
+        assert br["reward_state_match"] is True
+        assert br["status"] == "pass_exact"
 
     def test_scan_task_runtime_uses_exponential_decay_and_validates_dt(self):
         n = 2
@@ -291,6 +307,10 @@ class TestSanityRuntimeFixes:
         with pytest.raises(ValueError, match="dt_ms"):
             sanity_runtime._scan_task_runtime(
                 v, u, s, W, stim, noise, base, a, b, c, d, dt_ms=-0.5
+            )
+        with pytest.raises(ValueError, match="dt_ms"):
+            sanity_runtime._scan_task_runtime(
+                v, u, s, W, stim, noise, base, a, b, c, d, dt_ms=np.bool_(True)
             )
 
     def test_make_plasticity_metrics_derives_status_and_int_count(self):

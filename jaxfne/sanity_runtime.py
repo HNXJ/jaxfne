@@ -129,7 +129,7 @@ def _scan_task_runtime(
     v_const: "jnp.ndarray | float" = 140.0,
 ) -> Tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Runs a single segment forward-Euler step scan over time."""
-    if isinstance(dt_ms, bool) or not np.isfinite(float(dt_ms)) or float(dt_ms) <= 0.0:
+    if isinstance(dt_ms, (bool, np.bool_)) or not np.isfinite(float(dt_ms)) or float(dt_ms) <= 0.0:
         raise ValueError(f"dt_ms must be a finite positive scalar; got {dt_ms!r}")
     decay = jnp.exp(-float(dt_ms) / 5.0)
 
@@ -285,7 +285,7 @@ def _compare_backup_resume(episode: Any, resumed: Any, step_idx: int, from_segme
     else:
         w_err = None
         weights_status = "missing_one"
-        weights_finite = False
+        weights_finite = True
         weights_exact = False
         weights_ok = False
 
