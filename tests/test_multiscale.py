@@ -566,11 +566,19 @@ def test_parseval_psd_and_volumetric_si_csd():
         i_ax, dz_bin_m=1e-4, n_bins=21, idx_soma=5, idx_dend=15, sigma_S_m=0.3, column_area_m2=1e-6
     )
     assert info["units"] == "V"
+    assert info["field_units"] == "V/m"
     assert info["csd_units"] == "A/m^3"
-    # Analytical 1D Neumann drop: dV = I * L / (sigma * A)
+    assert info["precision"] == "float64"
+    assert phi_v.dtype == jnp.float64
+    assert field_vm.dtype == jnp.float64
+    assert field_vm.shape == phi_v.shape
+    # Analytical 1D Neumann drop: dV = I * L / (sigma * A), E = -dphi/dz = -I / (sigma * A)
     expected_dv = (2.0 * 1e-9) * (10 * 1e-4) / (0.3 * 1e-6)
     actual_dv = float(phi_v[0, 15] - phi_v[0, 5])
     assert abs(actual_dv - expected_dv) / expected_dv < 1e-6
+    expected_e = -(2.0 * 1e-9) / (0.3 * 1e-6)
+    np.testing.assert_allclose(field_vm[0, 6:15], expected_e, rtol=1e-12, atol=1e-15)
+    np.testing.assert_allclose(field_vm, -np.gradient(np.asarray(phi_v), 1e-4, axis=-1), rtol=1e-12, atol=1e-15)
 
 
 def test_hstate_to_subsystem_equivalence():

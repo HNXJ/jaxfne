@@ -271,3 +271,114 @@ def test_laminar_csd_from_dipole_validates_shape_and_dz():
             jms.laminar_csd_from_dipole(
                 jnp.ones((4,)), dz_bin_m=bad_dz, n_bins=10, idx_soma=2, idx_dend=7, column_area_m2=1e-6
             )
+
+
+def test_laminar_csd_field_matches_negative_potential_gradient():
+    """laminar_csd_from_dipole returns E = -dphi/dz (V/m), not the Poisson residual."""
+    dz = 1e-4
+    area = 1e-6
+    sigma = 0.3
+    i_ax = jnp.ones((3,), dtype=jnp.float32) * 2.0
+    phi_v, field_vm, info = jms.laminar_csd_from_dipole(
+        i_ax, dz_bin_m=dz, n_bins=21, idx_soma=5, idx_dend=15, sigma_S_m=sigma, column_area_m2=area
+    )
+    assert info["field_units"] == "V/m"
+    assert field_vm.shape == phi_v.shape
+    expected_e = -(2.0 * 1e-9) / (sigma * area)
+    np.testing.assert_allclose(field_vm[:, 6:15], expected_e, rtol=1e-5)
+    np.testing.assert_allclose(field_vm, -np.gradient(np.asarray(phi_v), dz, axis=-1), rtol=1e-5, atol=1e-9)
+
+
+def test_laminar_csd_forwards_float64_and_rejects_nonfinite_earlier_step():
+    """Forward float64 precision to Poisson solver and reject NaN/Inf before the last time step."""
+    for bad_val in (float("nan"), float("inf")):
+        i_ax = jnp.array([bad_val, 1.0], dtype=jnp.float32)
+        with pytest.raises(ValueError, match="finite"):
+            jms.laminar_csd_from_dipole(i_ax, dz_bin_m=1e-4, n_bins=10, idx_soma=2, idx_dend=7, column_area_m2=1e-6)
+
+    if jax.config.read("jax_enable_x64"):
+        i_ax64 = jnp.array([1.0, 2.0], dtype=jnp.float64)
+        phi64, field64, info64 = jms.laminar_csd_from_dipole(
+            i_ax64, dz_bin_m=1e-4, n_bins=10, idx_soma=2, idx_dend=7, column_area_m2=1e-6
+        )
+        assert info64["precision"] == "float64"
+        assert phi64.dtype == jnp.float64
+        assert field64.dtype == jnp.float64
+
+
+def test_laminar_csd_guards_area_bool_indices_and_volume_overflow():
+    """Reject non-finite/non-positive/bool column_area_m2, bool indices, and volume overflow/underflow."""
+    i_ax = jnp.ones((4,), dtype=jnp.float32)
+    for bad_area in (0.0, -1e-6, float("nan"), float("inf"), True, np.bool_(True)):
+        with pytest.raises(ValueError, match="column_area_m2"):
+            jms.laminar_csd_from_dipole(i_ax, dz_bin_m=1e-4, n_bins=10, idx_soma=2, idx_dend=7, column_area_m2=bad_area)
+
+    with pytest.raises(ValueError, match="dz_bin_m"):
+        jms.laminar_csd_from_dipole(i_ax, dz_bin_m=True, n_bins=10, idx_soma=2, idx_dend=7)
+    with pytest.raises(ValueError, match="bool"):
+        jms.laminar_csd_from_dipole(i_ax, dz_bin_m=1e-4, n_bins=10, idx_soma=False, idx_dend=7)
+    with pytest.raises(ValueError, match="bool"):
+        jms.laminar_csd_from_dipole(i_ax, dz_bin_m=1e-4, n_bins=10, idx_soma=2, idx_dend=True)
+    with pytest.raises(ValueError, match="bool"):
+        jms.laminar_csd_from_dipole(i_ax, dz_bin_m=1e-4, n_bins=10, idx_soma=2, idx_dend=np.bool_(True))
+
+    # Overflow/underflow of column_area_m2 * dz_bin_m in float32 target dtype
+    for bad_area, bad_dz in ((1e-25, 1e-25), (1e20, 1e20), (1e200, 1e200)):
+        with pytest.raises(ValueError, match="column_area_m2 \\* dz_bin_m|CSD scale"):
+            jms.laminar_csd_from_dipole(
+                i_ax, dz_bin_m=bad_dz, n_bins=10, idx_soma=2, idx_dend=7, column_area_m2=bad_area
+            )
+
+
+def test_onesided_psd_guards_dt_bands_and_complex_signal():
+    """Reject non-finite/non-positive/bool dt_s, invalid bands, and complex signals."""
+    sig = jnp.ones((8,), dtype=jnp.float32)
+    for bad_dt in (0.0, -0.01, float("nan"), float("inf"), True, np.bool_(True)):
+        with pytest.raises(ValueError, match="dt_s"):
+            jms.onesided_psd_and_bandpower(sig, dt_s=bad_dt, f_lo_hz=1.0, f_hi_hz=10.0)
+    for lo, hi in (
+        (float("nan"), 10.0),
+        (1.0, float("nan")),
+        (float("inf"), float("inf")),
+        (-float("inf"), 10.0),
+        (10.0, 5.0),
+        (False, 10.0),
+        (1.0, True),
+    ):
+        with pytest.raises(ValueError, match="f_lo_hz|f_hi_hz"):
+            jms.onesided_psd_and_bandpower(sig, dt_s=0.01, f_lo_hz=lo, f_hi_hz=hi)
+    with pytest.raises(ValueError, match="complex|real"):
+        jms.onesided_psd_and_bandpower(np.array([1.0 + 2.0j, 3.0 - 1.0j, 0.0, 1.0]), dt_s=0.01, f_lo_hz=1.0, f_hi_hz=10.0)
+    with pytest.raises(ValueError, match="complex|real"):
+        jms.onesided_psd_and_bandpower(jnp.array([1.0 + 1.0j, 2.0, 3.0, 4.0]), dt_s=0.01, f_lo_hz=1.0, f_hi_hz=10.0)
+
+
+def test_population_dipole_from_psp_guards_bool_and_shapes():
+    """Reject bool scale/orientation, non-scalar scale, and non-1D orientation_vec."""
+    psp = jnp.ones((4,), dtype=jnp.float32)
+    ori = jnp.array([0.0, 0.0, 1.0], dtype=jnp.float32)
+    for bad_scale in (True, np.bool_(True), jnp.asarray(True)):
+        with pytest.raises(ValueError, match="bool"):
+            jms.population_dipole_from_psp(psp, bad_scale, ori)
+    with pytest.raises(ValueError, match="scalar"):
+        jms.population_dipole_from_psp(psp, jnp.array([1.0, 2.0], dtype=jnp.float32), ori)
+    for bad_ori in (np.array([True, False, False]), [True, 0.0, 0.0]):
+        with pytest.raises(ValueError, match="bool"):
+            jms.population_dipole_from_psp(psp, 1e-9, bad_ori)
+    for bad_ori in (1.0, np.ones((2, 3), dtype=np.float32)):
+        with pytest.raises(ValueError, match="1-D"):
+            jms.population_dipole_from_psp(psp, 1e-9, bad_ori)
+
+
+def test_conserved_dipole_sources_guards_bool_and_nonfinite_depths():
+    """Reject non-finite and bool depths, both eagerly and with traced current under jax.jit."""
+    i_ax = jnp.ones((4,), dtype=jnp.float32)
+    for bad_z in (float("nan"), float("inf"), -float("inf"), True, np.bool_(True), jnp.asarray(False)):
+        with pytest.raises(ValueError, match="finite|bool"):
+            jms.conserved_dipole_sources(i_ax, bad_z, 1e-4)
+        with pytest.raises(ValueError, match="finite|bool"):
+            jms.conserved_dipole_sources(i_ax, 0.0, bad_z)
+    with pytest.raises(ValueError, match="finite"):
+        jms.conserved_dipole_sources(i_ax, float("inf"), float("inf"))
+    with pytest.raises(ValueError, match="finite"):
+        jax.jit(lambda x: jms.conserved_dipole_sources(x, float("nan"), 1e-4)["dipole_Am"])(i_ax)

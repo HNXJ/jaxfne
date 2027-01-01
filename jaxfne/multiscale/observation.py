@@ -16,6 +16,15 @@ from jaxfne.validation import _holds_tracer
 _VALID_SOURCE_CLASSES = frozenset({"physical_dipolar", "neural_mass_dipole_proxy"})
 
 
+def _is_bool_like(value: Any) -> bool:
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, (bool, np.bool_)):
+            return True
+        if hasattr(leaf, "dtype") and bool(jnp.issubdtype(leaf.dtype, jnp.bool_)):
+            return True
+    return False
+
+
 def _as_float_array(value: Any, dtype: Any = None) -> jax.Array:
     arr = jnp.asarray(value)
     if jnp.issubdtype(arr.dtype, jnp.floating):
@@ -40,10 +49,24 @@ def conserved_dipole_sources(
         Dict with ``currents_nA`` (soma ``-I_ax``, dendrite ``+I_ax``, zero net sum),
         ``dipole_Am``, ``net_current_nA``, and ``source_class='physical_dipolar'``.
     """
+    if _is_bool_like(z_soma_m) or _is_bool_like(z_dend_m):
+        raise ValueError("z_soma_m and z_dend_m must not be bool")
     i_ax = _as_float_array(i_axial_nA)
     zs = jnp.asarray(z_soma_m, dtype=i_ax.dtype)
     zd = jnp.asarray(z_dend_m, dtype=i_ax.dtype)
     dz = zd - zs
+    if not _holds_tracer(z_soma_m):
+        with jax.ensure_compile_time_eval():
+            soma_fixed = np.asarray(jnp.asarray(z_soma_m, dtype=i_ax.dtype))
+            soma_nonfinite = not bool(np.all(np.isfinite(soma_fixed)))
+        if soma_nonfinite:
+            raise ValueError("z_soma_m must be finite")
+    if not _holds_tracer(z_dend_m):
+        with jax.ensure_compile_time_eval():
+            dend_fixed = np.asarray(jnp.asarray(z_dend_m, dtype=i_ax.dtype))
+            dend_nonfinite = not bool(np.all(np.isfinite(dend_fixed)))
+        if dend_nonfinite:
+            raise ValueError("z_dend_m must be finite")
     if not _holds_tracer(z_soma_m, z_dend_m):
         # ``dz`` is traced inside ``jax.jit`` even for fixed depths, so the depths are compared at compile time,
         # as NumPy arrays because the two may sit on different devices.
@@ -81,12 +104,22 @@ def laminar_csd_from_dipole(
     When ``column_area_m2 is None``, preserves unscaled ``nA`` proxy semantics and records
     ``units="nA_proxy_unscaled"``.
     """
-    if not (math.isfinite(float(dz_bin_m)) and float(dz_bin_m) > 0.0):
+    if _is_bool_like(dz_bin_m):
+        raise ValueError(f"dz_bin_m must not be bool, got {dz_bin_m!r}")
+    dz_f = float(dz_bin_m)
+    if not (math.isfinite(dz_f) and dz_f > 0.0):
         raise ValueError(f"dz_bin_m must be finite and > 0, got {dz_bin_m}")
+    if _is_bool_like(n_bins) or _is_bool_like(idx_soma) or _is_bool_like(idx_dend):
+        raise ValueError("n_bins, idx_soma, and idx_dend must not be bool")
     if not (0 <= idx_soma < n_bins and 0 <= idx_dend < n_bins and idx_soma != idx_dend):
         raise ValueError("idx_soma and idx_dend must be distinct valid bin indices")
-    if column_area_m2 is not None and column_area_m2 <= 0.0:
-        raise ValueError(f"column_area_m2 must be > 0, got {column_area_m2}")
+    area_f: float | None = None
+    if column_area_m2 is not None:
+        if _is_bool_like(column_area_m2):
+            raise ValueError(f"column_area_m2 must not be bool, got {column_area_m2!r}")
+        area_f = float(column_area_m2)
+        if not (math.isfinite(area_f) and area_f > 0.0):
+            raise ValueError(f"column_area_m2 must be finite and > 0, got {column_area_m2}")
     i_ax = _as_float_array(i_axial_nA)
     if i_ax.ndim not in (1, 2):
         raise ValueError(f"i_axial_nA must be 1-D or 2-D, got shape {i_ax.shape}")
@@ -95,25 +128,49 @@ def laminar_csd_from_dipole(
     if i_ax.ndim == 1:
         i_ax = i_ax[:, None]
     i_sum = jnp.sum(i_ax, axis=1)  # (T,)
-    scale = (1e-9 / (float(column_area_m2) * float(dz_bin_m))) if column_area_m2 is not None else 1.0
+    if area_f is not None:
+        vol_f = area_f * dz_f
+        if not (math.isfinite(vol_f) and vol_f > 0.0):
+            raise ValueError(f"column_area_m2 * dz_bin_m must be finite and > 0, got {vol_f}")
+        scale = 1e-9 / vol_f
+        if not (math.isfinite(scale) and scale > 0.0):
+            raise ValueError(f"CSD scale 1e-9 / (column_area_m2 * dz_bin_m) must be finite and > 0, got {scale}")
+        with jax.ensure_compile_time_eval():
+            vol_t = jnp.asarray(vol_f, dtype=i_sum.dtype)
+            scale_t = jnp.asarray(scale, dtype=i_sum.dtype)
+            vol_bad = not (bool(jnp.isfinite(vol_t)) and float(vol_t) > 0.0)
+            scale_bad = not (bool(jnp.isfinite(scale_t)) and float(scale_t) > 0.0)
+        if vol_bad:
+            raise ValueError(f"column_area_m2 * dz_bin_m must be finite and > 0 in {i_sum.dtype}, got {vol_f}")
+        if scale_bad:
+            raise ValueError(
+                f"CSD scale 1e-9 / (column_area_m2 * dz_bin_m) must be finite and > 0 in {i_sum.dtype}, got {scale}"
+            )
+    else:
+        scale = 1.0
     src_vals = i_sum * jnp.asarray(scale, dtype=i_sum.dtype)
+    if not _holds_tracer(src_vals):
+        if not bool(jnp.all(jnp.isfinite(src_vals))):
+            raise ValueError("laminar_csd_from_dipole sources must be finite")
+    precision = "float64" if src_vals.dtype == jnp.float64 else "float32"
 
     def _solve_one(val: jax.Array) -> tuple[jax.Array, jax.Array]:
         src = jnp.zeros((n_bins,), dtype=val.dtype)
         src = src.at[idx_soma].add(-val).at[idx_dend].add(val)
-        phi, field, _ = experimental_poisson_1d(src, sigma_S_m, dz_bin_m)
+        phi, _res, _ = experimental_poisson_1d(src, sigma_S_m, dz_f, precision=precision)
+        field = -jnp.gradient(phi, jnp.asarray(dz_f, dtype=phi.dtype))
         return phi, field
 
     phi_t, field_t = jax.vmap(_solve_one)(src_vals)
     # Also return exact compatibility check on one representative step
     src_chk = jnp.zeros((n_bins,), dtype=src_vals.dtype).at[idx_soma].add(-src_vals[-1]).at[idx_dend].add(src_vals[-1])
-    _, _, info = experimental_poisson_1d(src_chk, sigma_S_m, dz_bin_m)
+    _, _, info = experimental_poisson_1d(src_chk, sigma_S_m, dz_f, precision=precision)
     info = dict(info)
-    if column_area_m2 is not None:
+    if area_f is not None:
         info["units"] = "V"
         info["field_units"] = "V/m"
         info["csd_units"] = "A/m^3"
-        info["column_area_m2"] = float(column_area_m2)
+        info["column_area_m2"] = area_f
     else:
         info["units"] = "nA_proxy_unscaled"
         info["csd_units"] = "nA_proxy"
@@ -131,12 +188,24 @@ def onesided_psd_and_bandpower(
     Removes the sample mean and applies one-sided weights (1 at DC and even-N Nyquist,
     2 at interior bins) so ``sum(power_bins) == var(signal)`` identically for any ``N`` and ``dt_s``.
     """
-    if dt_s <= 0.0:
-        raise ValueError(f"dt_s must be > 0, got {dt_s}")
-    if f_hi_hz < f_lo_hz:
+    if _is_bool_like(dt_s):
+        raise ValueError(f"dt_s must not be bool, got {dt_s!r}")
+    dt_s_f = float(dt_s)
+    if not (math.isfinite(dt_s_f) and dt_s_f > 0.0):
+        raise ValueError(f"dt_s must be finite and > 0, got {dt_s}")
+    if _is_bool_like(f_lo_hz) or _is_bool_like(f_hi_hz):
+        raise ValueError(f"f_lo_hz and f_hi_hz must not be bool, got {f_lo_hz!r}, {f_hi_hz!r}")
+    f_lo_f = float(f_lo_hz)
+    f_hi_f = float(f_hi_hz)
+    if not (math.isfinite(f_lo_f) and math.isfinite(f_hi_f)):
+        raise ValueError(f"f_lo_hz and f_hi_hz must be finite, got {f_lo_hz}, {f_hi_hz}")
+    if f_hi_f < f_lo_f:
         raise ValueError(f"f_hi_hz ({f_hi_hz}) must be >= f_lo_hz ({f_lo_hz})")
+    raw_signal = jnp.asarray(signal)
+    if jnp.issubdtype(raw_signal.dtype, jnp.complexfloating):
+        raise ValueError(f"signal must be real-valued, got complex dtype {raw_signal.dtype}")
     dt = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
-    x = jnp.asarray(signal, dtype=dt)
+    x = raw_signal.astype(dt)
     if x.ndim != 1:
         raise ValueError(f"signal must be 1-D, got shape {x.shape}")
     n = int(x.shape[0])
@@ -144,14 +213,14 @@ def onesided_psd_and_bandpower(
         raise ValueError(f"signal must have at least 2 samples, got {n}")
     x0 = x - jnp.mean(x)
     spec = jnp.fft.rfft(x0)
-    freqs = jnp.fft.rfftfreq(n, d=float(dt_s))
+    freqs = jnp.fft.rfftfreq(n, d=dt_s_f)
     weights = jnp.full((spec.shape[0],), 2.0, dtype=dt).at[0].set(1.0)
     if n % 2 == 0:
         weights = weights.at[-1].set(1.0)
     power_bins = weights * (jnp.abs(spec) ** 2) / float(n * n)
-    df = 1.0 / (float(n) * float(dt_s))
+    df = 1.0 / (float(n) * dt_s_f)
     psd_per_hz = power_bins / df
-    band_mask = (freqs >= float(f_lo_hz)) & (freqs <= float(f_hi_hz))
+    band_mask = (freqs >= f_lo_f) & (freqs <= f_hi_f)
     band_power = jnp.sum(jnp.where(band_mask, power_bins, 0.0))
     total_power = jnp.sum(power_bins)
     signal_var = jnp.var(x0)
@@ -174,9 +243,17 @@ def population_dipole_from_psp(
     orientation_vec: jax.Array,
 ) -> dict[str, Any]:
     """Explicitly typed phenomenological mapping from neural-mass PSP (mV) to dipole (A*m)."""
+    if _is_bool_like(dipole_moment_scale_Am_per_mV):
+        raise ValueError("dipole_moment_scale_Am_per_mV must not be bool")
+    if _is_bool_like(orientation_vec):
+        raise ValueError("orientation_vec must not be bool")
     psp = _as_float_array(psp_mV)
     scale = jnp.asarray(dipole_moment_scale_Am_per_mV, dtype=psp.dtype)
+    if scale.ndim != 0:
+        raise ValueError(f"dipole_moment_scale_Am_per_mV must be a scalar, got shape {scale.shape}")
     ori = jnp.asarray(orientation_vec, dtype=psp.dtype)
+    if ori.ndim != 1:
+        raise ValueError(f"orientation_vec must be 1-D, got shape {ori.shape}")
     # Inside ``jax.jit`` the converted arrays are traced even when the inputs are fixed: judge those at compile time.
     if not _holds_tracer(dipole_moment_scale_Am_per_mV):
         with jax.ensure_compile_time_eval():
@@ -187,8 +264,13 @@ def population_dipole_from_psp(
     norm = jnp.linalg.norm(ori)
     if not _holds_tracer(orientation_vec):
         with jax.ensure_compile_time_eval():
-            fixed_norm = jnp.linalg.norm(jnp.asarray(orientation_vec, dtype=psp.dtype))
-            norm_refused = not bool(jnp.isfinite(fixed_norm)) or float(fixed_norm) <= 0.0
+            fixed_ori = jnp.asarray(orientation_vec, dtype=psp.dtype)
+            fixed_norm = jnp.linalg.norm(fixed_ori)
+            norm_refused = (
+                not bool(jnp.all(jnp.isfinite(fixed_ori)))
+                or not bool(jnp.isfinite(fixed_norm))
+                or float(fixed_norm) <= 0.0
+            )
         if norm_refused:
             raise ValueError("orientation_vec must be finite with positive norm")
     ori_unit = ori / norm
