@@ -21,7 +21,7 @@ import numbers
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from ._runtime_config import is_finite_real_scalar as _is_finite_real, is_real_scalar
+from ._runtime_config import is_finite_real_scalar as _is_finite_real
 
 
 _CONSTANT_UNITS = ("native_current", "pA")
@@ -39,7 +39,13 @@ DRIVE_VOCABULARY_ORDER = ("E", "PV", "SST", "VIP")
 _POISSON_CURRENT_SCHEDULE_KEYS = ("amplitude", "counts")
 _POISSON_ADEX_SCHEDULE_KEYS = ("n_sources", "weight_nS", "mechanism", "delay_ms")
 _POISSON_WINDOW_KEYS = ("t_start_ms", "t_stop_ms")
-_POISSON_ADEX_OPT_KEYS = ("target_layers",)
+_POISSON_ADEX_OPT_KEYS = (
+    "target_layers",
+    "same_step",
+    "target_compartment",
+    "rate_schedule_hz",
+)
+_RATE_SCHEDULE_SUMMARY_KEYS = ("n_steps", "min", "max", "mean")
 _POISSON_SCHEDULE_KEYS = frozenset(
     (*_POISSON_CURRENT_SCHEDULE_KEYS, *_POISSON_ADEX_SCHEDULE_KEYS, *_POISSON_WINDOW_KEYS, *_POISSON_ADEX_OPT_KEYS)
 )
@@ -127,6 +133,12 @@ class XSource:
                 f"poisson XSource schedule takes (key, value) pairs; got {schedule!r}"
             )
         keys = [pair[0] for pair in schedule]
+        if not keys:
+            raise ValueError(f"poisson XSource schedule must not be empty; got {schedule!r}")
+        if len(keys) != len(set(keys)):
+            seen_keys: set[str] = set()
+            dups = [k for k in keys if k in seen_keys or seen_keys.add(k)]
+            raise ValueError(f"poisson XSource schedule has duplicate keys {dups!r}")
         unknown = [k for k in keys if k not in _POISSON_SCHEDULE_KEYS]
         if unknown:
             raise ValueError(
@@ -154,18 +166,24 @@ class XSource:
                 f"poisson XSource amplitude={table['amplitude']!r} takes a finite real number"
             )
         adex_keys = [k for k in keys if k in _POISSON_ADEX_SCHEDULE_KEYS]
+        adex_opt_keys = [k for k in keys if k in _POISSON_ADEX_OPT_KEYS]
         if adex_keys and set(adex_keys) != set(_POISSON_ADEX_SCHEDULE_KEYS):
             raise ValueError(
                 f"poisson XSource schedule {schedule!r} is not realized: the AdEx mapping "
                 f"carries exactly {list(_POISSON_ADEX_SCHEDULE_KEYS)}"
             )
+        if adex_opt_keys and not adex_keys:
+            raise ValueError(
+                f"poisson XSource schedule {schedule!r} is not realized: AdEx optional keys "
+                f"{adex_opt_keys!r} require {list(_POISSON_ADEX_SCHEDULE_KEYS)}"
+            )
         if adex_keys:
             n_sources = table["n_sources"]
-            if not is_real_scalar(n_sources):
-                raise ValueError(
-                    f"poisson XSource n_sources={n_sources!r} must be an int >= 1"
-                )
-            if float(n_sources) != float(int(n_sources)) or int(n_sources) < 1:
+            if (
+                isinstance(n_sources, bool)
+                or not isinstance(n_sources, numbers.Integral)
+                or int(n_sources) < 1
+            ):
                 raise ValueError(
                     f"poisson XSource n_sources={n_sources!r} must be an int >= 1"
                 )
@@ -174,14 +192,36 @@ class XSource:
                     f"poisson XSource weight_nS={table['weight_nS']!r} must be >= 0"
                 )
             mechanism = table["mechanism"]
-            if not isinstance(mechanism, str) or not mechanism:
+            if not isinstance(mechanism, str) or not mechanism.strip():
                 raise ValueError(
                     f"poisson XSource mechanism={mechanism!r} must be a non-empty string"
                 )
-            if not _is_finite_real(table["delay_ms"]):
+            if not _is_finite_real(table["delay_ms"]) or float(table["delay_ms"]) < 0.0:
                 raise ValueError(
-                    f"poisson XSource delay_ms={table['delay_ms']!r} takes a finite real number"
+                    f"poisson XSource delay_ms={table['delay_ms']!r} takes a finite real number >= 0"
                 )
+        if "target_layers" in table:
+            layers = table["target_layers"]
+            if (
+                not isinstance(layers, tuple)
+                or not layers
+                or any(not isinstance(layer, str) or not layer.strip() for layer in layers)
+            ):
+                raise ValueError(
+                    f"poisson XSource target_layers={layers!r} must be a non-empty tuple of non-empty strings"
+                )
+        if "same_step" in table and table["same_step"] is not True:
+            raise ValueError(
+                f"poisson XSource same_step={table['same_step']!r} must be True when declared"
+            )
+        if "target_compartment" in table:
+            comp = table["target_compartment"]
+            if not isinstance(comp, str) or not comp.strip():
+                raise ValueError(
+                    f"poisson XSource target_compartment={comp!r} must be a non-empty string"
+                )
+        if "rate_schedule_hz" in table:
+            _validate_rate_schedule_tuple(table["rate_schedule_hz"])
         window = [k for k in keys if k in _POISSON_WINDOW_KEYS]
         if window and set(window) != set(_POISSON_WINDOW_KEYS):
             raise ValueError(
@@ -189,21 +229,22 @@ class XSource:
                 "the other; declare t_start_ms and t_stop_ms together"
             )
         if window:
-            start, stop = float(table["t_start_ms"]), float(table["t_stop_ms"])
-            if not (
-                _is_finite_real(table["t_start_ms"])
-                and _is_finite_real(table["t_stop_ms"])
-                and start >= 0.0
-                and stop >= 0.0
-            ):
+            raw_start, raw_stop = table["t_start_ms"], table["t_stop_ms"]
+            if not (_is_finite_real(raw_start) and _is_finite_real(raw_stop)):
                 raise ValueError(
-                    f"poisson XSource window {(table['t_start_ms'], table['t_stop_ms'])!r} "
+                    f"poisson XSource window {(raw_start, raw_stop)!r} "
+                    "takes finite bounds >= 0 in ms"
+                )
+            start, stop = float(raw_start), float(raw_stop)
+            if not (start >= 0.0 and stop >= 0.0):
+                raise ValueError(
+                    f"poisson XSource window {(raw_start, raw_stop)!r} "
                     "takes finite bounds >= 0 in ms"
                 )
             if not start < stop:
                 raise ValueError(
-                    f"poisson XSource t_start_ms={table['t_start_ms']!r} must be below "
-                    f"t_stop_ms={table['t_stop_ms']!r}"
+                    f"poisson XSource t_start_ms={raw_start!r} must be below "
+                    f"t_stop_ms={raw_stop!r}"
                 )
 
     def to_dict(self) -> dict[str, Any]:
@@ -238,6 +279,8 @@ class XSource:
                         pass
                     else:
                         safe[str(k)] = int(v)
+                elif k == "rate_schedule_hz" and isinstance(v, tuple):
+                    safe[str(k)] = {sk: sv for sk, sv in v}
                 else:
                     safe[str(k)] = v
             out["schedule"] = safe
@@ -352,8 +395,10 @@ _CURRENT_POISSON_KEYS = ("rate_hz", "amplitude", "target", "seed", "counts")
 # Run-bookkeeping receipts the simulate path writes into
 # ``signals.metadata["poisson_drive"]`` alongside the declaration; they are
 # not declarations and are stripped before any consumed-key check.
-_POISSON_RECEIPT_KEYS = ("status", "chunk_index", "chunk_seed", "ext_lambda",
-                          "ext_lambda_per_group", "ext_target_group_sizes", "key_derivation")
+_POISSON_RECEIPT_KEYS = (
+    "status", "chunk_index", "chunk_seed", "ext_lambda", "ext_lambda_mean",
+    "ext_lambda_per_group", "ext_target_group_sizes", "key_derivation",
+)
 _ADEX_POISSON_KEYS = (
     "n_sources", "rate_hz", "weight_nS", "mechanism",
     "target_cell_types", "delay_ms", "seed",
@@ -436,6 +481,214 @@ def _validated_target_layers(poisson: Mapping[str, Any]) -> tuple[str, ...] | No
     return tuple(str(x) for x in raw_layers)
 
 
+def _validate_rate_schedule_tuple(raw: Any) -> None:
+    if (
+        not isinstance(raw, tuple)
+        or not raw
+        or any(
+            not isinstance(pair, tuple) or len(pair) != 2 or not isinstance(pair[0], str)
+            for pair in raw
+        )
+    ):
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz={raw!r} must be a non-empty tuple of summary pairs"
+        )
+    keys = [k for k, _ in raw]
+    if len(keys) != len(set(keys)):
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz={raw!r} has duplicate summary keys"
+        )
+    unknown = [k for k in keys if k not in _RATE_SCHEDULE_SUMMARY_KEYS]
+    if unknown:
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz has unknown summary keys {unknown!r}"
+        )
+    table = dict(raw)
+    if "mean" not in table:
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz={raw!r} is missing 'mean'"
+        )
+    if "n_steps" in table:
+        n_steps = table["n_steps"]
+        if (
+            isinstance(n_steps, bool)
+            or not isinstance(n_steps, numbers.Integral)
+            or int(n_steps) < 1
+        ):
+            raise ValueError(
+                f"poisson XSource rate_schedule_hz n_steps={n_steps!r} must be an int >= 1"
+            )
+    for key in ("min", "max", "mean"):
+        if key in table and (not _is_finite_real(table[key]) or float(table[key]) < 0.0):
+            raise ValueError(
+                f"poisson XSource rate_schedule_hz {key}={table[key]!r} must be a finite real number >= 0"
+            )
+    if "min" in table and "max" in table and float(table["min"]) > float(table["max"]):
+        raise ValueError(
+            f"poisson XSource rate_schedule_hz min={table['min']!r} must be <= max={table['max']!r}"
+        )
+
+
+def _validated_rate_schedule_summary(
+    raw_sched: Any,
+) -> tuple[tuple[tuple[str, Any], ...], float]:
+    if isinstance(raw_sched, Mapping):
+        unknown = [k for k in raw_sched if k not in _RATE_SCHEDULE_SUMMARY_KEYS]
+        if unknown:
+            raise ValueError(
+                f"poisson_drive rate_schedule_hz summary has unknown keys {unknown!r}"
+            )
+        if "mean" not in raw_sched:
+            raise ValueError(
+                f"poisson_drive rate_schedule_hz={dict(raw_sched)!r} is missing 'mean'"
+            )
+        pairs: list[tuple[str, Any]] = []
+        if "n_steps" in raw_sched:
+            n_steps = raw_sched["n_steps"]
+            if (
+                isinstance(n_steps, bool)
+                or not isinstance(n_steps, numbers.Integral)
+                or int(n_steps) < 1
+            ):
+                raise ValueError(
+                    f"poisson_drive rate_schedule_hz n_steps={n_steps!r} must be an int >= 1"
+                )
+            pairs.append(("n_steps", int(n_steps)))
+        for key in ("min", "max", "mean"):
+            if key in raw_sched:
+                val = raw_sched[key]
+                if not _is_finite_real(val) or float(val) < 0.0:
+                    raise ValueError(
+                        f"poisson_drive rate_schedule_hz {key}={val!r} must be a finite real number >= 0"
+                    )
+                pairs.append((key, float(val)))
+        summary_dict = dict(pairs)
+        if (
+            "min" in summary_dict
+            and "max" in summary_dict
+            and summary_dict["min"] > summary_dict["max"]
+        ):
+            raise ValueError(
+                f"poisson_drive rate_schedule_hz min={summary_dict['min']!r} "
+                f"must be <= max={summary_dict['max']!r}"
+            )
+        return tuple(pairs), float(summary_dict["mean"])
+    if isinstance(raw_sched, (str, bytes)) or raw_sched is None:
+        raise ValueError(
+            f"poisson_drive rate_schedule_hz={raw_sched!r} must be a non-empty "
+            "schedule array or summary mapping"
+        )
+    # Late import keeps jaxfne.inputs import-light when no raw array is passed.
+    import numpy as np
+
+    try:
+        raw_arr = np.asarray(raw_sched)
+    except Exception as exc:
+        raise ValueError(
+            f"poisson_drive rate_schedule_hz={raw_sched!r} must be a non-empty "
+            "numeric 1-D or 2-D schedule"
+        ) from exc
+    if not (
+        np.issubdtype(raw_arr.dtype, np.floating)
+        or np.issubdtype(raw_arr.dtype, np.integer)
+    ):
+        raise ValueError(
+            f"poisson_drive rate_schedule_hz={raw_sched!r} must hold finite real values >= 0"
+        )
+    arr = np.asarray(raw_arr, dtype=np.float64)
+    if arr.ndim not in (1, 2) or arr.size == 0 or arr.shape[0] < 1:
+        raise ValueError(
+            f"poisson_drive rate_schedule_hz={raw_sched!r} must be a non-empty "
+            "1-D [n_steps] or 2-D [n_steps, M] array"
+        )
+    if not bool(np.isfinite(arr).all()) or bool((arr < 0.0).any()):
+        raise ValueError(
+            f"poisson_drive rate_schedule_hz={raw_sched!r} must hold finite values >= 0"
+        )
+    mean_hz = float(arr.mean())
+    summary = (
+        ("n_steps", int(arr.shape[0])),
+        ("min", float(arr.min())),
+        ("max", float(arr.max())),
+        ("mean", mean_hz),
+    )
+    return summary, mean_hz
+
+
+def _validated_window_pairs(poisson: Mapping[str, Any]) -> list[tuple[str, float]]:
+    has_start = "t_start_ms" in poisson
+    has_stop = "t_stop_ms" in poisson
+    if not has_start and not has_stop:
+        return []
+    if has_start != has_stop:
+        raise ValueError(
+            f"poisson_drive {dict(poisson)!r} declares one window bound without "
+            "the other; declare t_start_ms and t_stop_ms together"
+        )
+    raw_start = poisson["t_start_ms"]
+    raw_stop = poisson["t_stop_ms"]
+    if raw_start is None and raw_stop is None:
+        return []
+    if not _is_finite_real(raw_start) or not _is_finite_real(raw_stop):
+        raise ValueError(
+            f"poisson_drive window {(raw_start, raw_stop)!r} "
+            "takes finite bounds >= 0 in ms"
+        )
+    start, stop = float(raw_start), float(raw_stop)
+    if start < 0.0 or stop < 0.0:
+        raise ValueError(
+            f"poisson_drive window {(raw_start, raw_stop)!r} "
+            "takes finite bounds >= 0 in ms"
+        )
+    if not start < stop:
+        raise ValueError(
+            f"poisson_drive t_start_ms={raw_start!r} must be below "
+            f"t_stop_ms={raw_stop!r}"
+        )
+    return [("t_start_ms", start), ("t_stop_ms", stop)]
+
+
+def _adex_common_schedule_tail(poisson: Mapping[str, Any]) -> list[tuple[str, Any]]:
+    weight_nS = poisson["weight_nS"]
+    if not _is_finite_real(weight_nS) or float(weight_nS) < 0.0:
+        raise ValueError(
+            f"poisson_drive weight_nS={weight_nS!r} must be a finite real number >= 0"
+        )
+    mechanism = poisson["mechanism"]
+    if not isinstance(mechanism, str) or not mechanism.strip():
+        raise ValueError(
+            f"poisson_drive mechanism={mechanism!r} must be a non-empty string"
+        )
+    delay_ms = poisson["delay_ms"]
+    if not _is_finite_real(delay_ms) or float(delay_ms) < 0.0:
+        raise ValueError(
+            f"poisson_drive delay_ms={delay_ms!r} must be a finite real number >= 0"
+        )
+    tail: list[tuple[str, Any]] = [
+        ("weight_nS", float(weight_nS)),
+        ("mechanism", mechanism),
+        ("delay_ms", float(delay_ms)),
+    ]
+    tail.extend(_validated_window_pairs(poisson))
+    layers = _validated_target_layers(poisson)
+    if layers is not None:
+        tail.append(("target_layers", layers))
+    if "same_step" in poisson:
+        if poisson["same_step"] is not True:
+            raise ValueError(
+                f"poisson_drive same_step={poisson['same_step']!r} must be True when declared"
+            )
+        tail.append(("same_step", True))
+    if "target_compartment" in poisson:
+        comp = poisson["target_compartment"]
+        if not isinstance(comp, str) or not comp.strip():
+            raise ValueError(
+                f"poisson_drive target_compartment={comp!r} must be a non-empty string"
+            )
+        tail.append(("target_compartment", comp))
+    return tail
+
+
 def _compile_grouped_adex_sources(
     poisson: Mapping[str, Any], targets: Any, rates: list
 ) -> tuple[XSource, ...]:
@@ -455,8 +708,8 @@ def _compile_grouped_adex_sources(
         raise ValueError(f"poisson_drive seed={seed!r} must be an int")
     total = poisson["n_sources"]
     if (
-        not is_real_scalar(total)
-        or float(total) != float(int(total))
+        isinstance(total, bool)
+        or not isinstance(total, numbers.Integral)
         or int(total) < 1
     ):
         raise ValueError(f"poisson_drive n_sources={total!r} must be an int >= 1")
@@ -467,21 +720,7 @@ def _compile_grouped_adex_sources(
             f"across {len(rates)} rates"
         )
     share = total // len(rates)
-    tail: list[tuple[str, Any]] = [
-        ("weight_nS", float(poisson["weight_nS"])),
-        ("mechanism", str(poisson["mechanism"])),
-        ("delay_ms", float(poisson["delay_ms"])),
-    ]
-    if poisson.get("t_start_ms") is not None or poisson.get("t_stop_ms") is not None:
-        tail.extend(
-            [
-                ("t_start_ms", float(poisson["t_start_ms"])),
-                ("t_stop_ms", float(poisson["t_stop_ms"])),
-            ]
-        )
-    layers = _validated_target_layers(poisson)
-    if layers is not None:
-        tail.append(("target_layers", layers))
+    tail = _adex_common_schedule_tail(poisson)
     return tuple(
         XSource(
             kind="poisson",
@@ -572,41 +811,60 @@ def compile_poisson_sources(
             seed=int(seed),
         )
         return (entry,)
-    # AdEx route: exactly the _DRIVE_KEYS mapping plus the optional window.
+    # AdEx route: exactly the _DRIVE_KEYS mapping (or rate_schedule_hz in place
+    # of rate_hz) plus the optional window and route flags.
+    has_schedule = "rate_schedule_hz" in poisson
+    if has_schedule and "rate_hz" in poisson:
+        raise ValueError(
+            f"poisson_drive {dict(poisson)!r} declares rate_schedule_hz in place of "
+            "rate_hz: pass one or the other, never both"
+        )
     required = ("n_sources", "rate_hz", "weight_nS", "mechanism", "target_cell_types", "delay_ms", "seed")
-    missing = [k for k in required if k not in poisson]
+    missing = [k for k in required if k not in poisson and (k != "rate_hz" or not has_schedule)]
     if missing:
         raise ValueError(f"poisson_drive {dict(poisson)!r} is missing keys {missing}")
     targets = poisson["target_cell_types"]
-    if not isinstance(targets, (list, tuple)) or not targets:
+    if (
+        not isinstance(targets, (list, tuple))
+        or not targets
+        or any(not isinstance(t, str) or not t.strip() for t in targets)
+    ):
         raise ValueError(
             f"poisson_drive target_cell_types={targets!r} must be a non-empty list of cell types"
         )
-    if isinstance(poisson["rate_hz"], (list, tuple)):
+    if not has_schedule and isinstance(poisson["rate_hz"], (list, tuple)):
         return _compile_grouped_adex_sources(poisson, targets, list(poisson["rate_hz"]))
+    n_sources = poisson["n_sources"]
+    if (
+        isinstance(n_sources, bool)
+        or not isinstance(n_sources, numbers.Integral)
+        or int(n_sources) < 1
+    ):
+        raise ValueError(f"poisson_drive n_sources={n_sources!r} must be an int >= 1")
+    seed = poisson["seed"]
+    if isinstance(seed, bool) or not isinstance(seed, numbers.Integral):
+        raise ValueError(f"poisson_drive seed={seed!r} must be an int")
     schedule: list[tuple[str, Any]] = [
-        ("n_sources", int(poisson["n_sources"])),
-        ("weight_nS", float(poisson["weight_nS"])),
-        ("mechanism", str(poisson["mechanism"])),
-        ("delay_ms", float(poisson["delay_ms"])),
+        ("n_sources", int(n_sources)),
+        *_adex_common_schedule_tail(poisson),
     ]
-    if poisson.get("t_start_ms") is not None or poisson.get("t_stop_ms") is not None:
-        schedule.extend(
-            [
-                ("t_start_ms", float(poisson["t_start_ms"])),
-                ("t_stop_ms", float(poisson["t_stop_ms"])),
-            ]
-        )
-    layers = _validated_target_layers(poisson)
-    if layers is not None:
-        schedule.append(("target_layers", layers))
+    if has_schedule:
+        sched_summary, rate_value = _validated_rate_schedule_summary(poisson["rate_schedule_hz"])
+        schedule.append(("rate_schedule_hz", sched_summary))
+    else:
+        raw_rate = poisson["rate_hz"]
+        if not _is_finite_real(raw_rate) or float(raw_rate) < 0.0:
+            raise ValueError(
+                f"poisson_drive rate_hz={raw_rate!r} must be a finite real number >= 0"
+            )
+        rate_value = float(raw_rate)
     entry = XSource(
         kind="poisson",
         targets=tuple(str(t) for t in targets),
-        value=float(poisson["rate_hz"]),
+        value=rate_value,
         unit="Hz",
         schedule=tuple(schedule),
-        seed=int(poisson["seed"]),
+        seed=int(seed),
     )
     return (entry,)
 
@@ -617,7 +875,8 @@ def compile_poisson_sources_from_signals_metadata(
     """Manifest-time Poisson entries from ``signals.metadata["poisson_drive"]``.
 
     Route auto-detection reads the recorded mapping: a ``target_cell_types``
-    key is the AdEx mapping, anything else the current route.
+    key (or an ``entries`` list of AdEx receipts) uses the AdEx route,
+    anything else the current route.
     """
     recorded = (signals_metadata or {}).get("poisson_drive") if isinstance(signals_metadata, Mapping) else None
     if recorded is None:
@@ -635,5 +894,26 @@ def compile_poisson_sources_from_signals_metadata(
         return tuple(entries)
     if not isinstance(recorded, Mapping):
         return ()
+    if "entries" in recorded:
+        extra = [k for k in recorded if k != "entries" and k not in _POISSON_RECEIPT_KEYS]
+        if extra:
+            raise ValueError(
+                f"recorded poisson_drive receipt with 'entries' has unexpected keys {extra!r}"
+            )
+        raw_entries = recorded["entries"]
+        if not isinstance(raw_entries, (list, tuple)) or not raw_entries:
+            raise ValueError(
+                f"recorded poisson_drive 'entries' must be a non-empty list of receipt mappings; "
+                f"got {raw_entries!r}"
+            )
+        entries = []
+        for element in raw_entries:
+            if not isinstance(element, Mapping):
+                raise ValueError(
+                    f"recorded poisson_drive entry {element!r} is not a receipt mapping"
+                )
+            declared = {k: v for k, v in dict(element).items() if k not in _POISSON_RECEIPT_KEYS}
+            entries.extend(compile_poisson_sources(declared, route="adex"))
+        return tuple(entries)
     declared = {k: v for k, v in dict(recorded).items() if k not in _POISSON_RECEIPT_KEYS}
     return compile_poisson_sources(declared, route="auto")
