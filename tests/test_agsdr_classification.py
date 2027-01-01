@@ -387,6 +387,56 @@ def test_optax_chain_refuses_non_supervised_agsdr_transform() -> None:
         assert _resolve_optax_tx(spec) is tx
 
 
+def test_optax_named_chain_and_multi_transform_refuse_non_supervised_agsdr() -> None:
+    """optax.named_chain, partition, and multi_transform wrapping non-supervised AGSDR must be refused."""
+    optax = pytest.importorskip("optax")
+    from jaxfne.optim import OptimizerSpec
+    from jaxfne.optim.agsdr import VALID_AGSDR_MODES, agsdr_optax_transform
+    from jaxfne.optim.core import _resolve_optax_tx, _resolve_optimizer
+
+    def _make_spec(tx):
+        return OptimizerSpec(
+            optimizer="optax_custom",
+            optimizer_class="differentiable",
+            differentiability_status="differentiable",
+            surrogate_status="not_applicable",
+            optax_transform=tx,
+        )
+
+    non_supervised = sorted(VALID_AGSDR_MODES - {"supervised"})
+    assert non_supervised
+    for mode in non_supervised:
+        ag_tx = agsdr_optax_transform(optax.adam(1e-2), mode=mode)
+        named_tx = optax.named_chain(("clip", optax.clip_by_global_norm(1.0)), ("ag", ag_tx))
+        multi_tx = optax.multi_transform({"a": optax.sgd(1e-2), "b": ag_tx}, param_labels="b")
+        part_tx = optax.partition({"a": optax.sgd(1e-2), "b": ag_tx}, param_labels="b")
+        for tx in (named_tx, multi_tx, part_tx):
+            spec = _make_spec(tx)
+            with pytest.raises(ValueError, match="aux_updates"):
+                _resolve_optimizer(tx)
+            with pytest.raises(ValueError, match="aux_updates"):
+                _resolve_optimizer(spec)
+            with pytest.raises(ValueError, match="aux_updates"):
+                _resolve_optax_tx(spec)
+
+    # Controls: supervised mode and plain wrappers pass unchanged.
+    sup_ag = agsdr_optax_transform(optax.adam(1e-2), mode="supervised")
+    controls = (
+        optax.named_chain(("clip", optax.clip_by_global_norm(1.0)), ("ag", sup_ag)),
+        optax.named_chain(("clip", optax.clip_by_global_norm(1.0)), ("adam", optax.adam(1e-2))),
+        optax.multi_transform({"a": optax.sgd(1e-2), "b": sup_ag}, param_labels="b"),
+        optax.multi_transform({"a": optax.sgd(1e-2), "b": optax.adam(1e-2)}, param_labels="b"),
+        optax.partition({"a": optax.sgd(1e-2), "b": sup_ag}, param_labels="b"),
+    )
+    for tx in controls:
+        resolved = _resolve_optimizer(tx)
+        assert resolved.optimizer == "optax_custom"
+        assert resolved.optax_transform is tx
+        spec = _make_spec(tx)
+        assert _resolve_optimizer(spec) is spec
+        assert _resolve_optax_tx(spec) is tx
+
+
 def test_supervised_agsdr_transform_in_documented_spec_runs_in_model_tune() -> None:
     """The spec shown in the docs (with surrogate_status) builds, and Model.tune runs it."""
     import math

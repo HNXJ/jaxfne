@@ -526,14 +526,16 @@ def _reject_unwired_agsdr_transform(tx: Any) -> None:
     """Refuse non-'supervised' agsdr_optax_transform on Model.tune paths.
 
     Inspects ``tx`` directly and traverses transforms nested inside
-    ``optax.chain(...)`` / ``with_extra_args_support(...)`` closures using
-    cycle detection and bounded depth/node limits.
+    ``optax.chain(...)`` / ``optax.named_chain(...)`` / ``optax.partition(...)`` /
+    ``optax.multi_transform(...)`` / ``with_extra_args_support(...)`` closures
+    using cycle detection and bounded depth/node limits.
     """
     if tx is None:
         return
     max_depth = 16
     max_nodes = 256
     seen: set[int] = set()
+    keepalive: list[Any] = []
     stack: list[tuple[Any, int]] = [(tx, 0)]
     visited = 0
 
@@ -545,12 +547,8 @@ def _reject_unwired_agsdr_transform(tx: Any) -> None:
         if node_id in seen:
             continue
         seen.add(node_id)
+        keepalive.append(node)
         visited += 1
-
-        if isinstance(node, tuple):
-            for item in node:
-                stack.append((item, depth + 1))
-            continue
 
         if callable(node):
             if getattr(node, "_is_jaxfne_agsdr", False) and getattr(node, "_agsdr_mode", "") != "supervised":
@@ -562,16 +560,26 @@ def _reject_unwired_agsdr_transform(tx: Any) -> None:
             code = getattr(node, "__code__", None)
             if closure and code is not None:
                 for name, cell in zip(code.co_freevars, closure):
-                    if name not in {"update_fns", "tx"}:
+                    if name not in {"update_fns", "tx", "transforms"}:
                         continue
                     try:
                         stack.append((cell.cell_contents, depth + 1))
                     except ValueError:
                         continue
 
+        if isinstance(node, dict):
+            for item in node.values():
+                stack.append((item, depth + 1))
+            continue
+
         upd = getattr(node, "update", None)
         if callable(upd):
             stack.append((upd, depth + 1))
+            continue
+
+        if isinstance(node, (tuple, list)):
+            for item in node:
+                stack.append((item, depth + 1))
 
 
 # Legacy AGSDR class preserved from v0.0.4 for backward compatibility.
