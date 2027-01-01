@@ -84,3 +84,27 @@ Read-only checks on `jaxfne 0.5.19` (`jax 0.10.2`), no manuscript PDFs or owner-
 | `paper/source_to_field/verify_manuscript_parity.py` (CPU) | `VERIFY_MANUSCRIPT_PARITY_OK`: style clean (`figS01..figS20` order valid); 35 referenced PDFs `< 500 KB`; worked examples `ex1 spikes=2`, `ex2 soma_depol=37.58 mV`, `ex3 rate=14.6 Hz`; tuning losses `0.247, 0.242, 0.241` (lowest at step `4`, surrogate `7.6 Hz`, spikes `21.25 Hz`); AD errors `10A 9.21e-07`, `10B 2.73e-07`, `AdEx 4.12e-08`, `S19 1.47e-07`; `pdffonts` `0` Type 3 fonts across 37 PDFs; clean checkout (no `.log` files) |
 | Fig. S17 read-only CPU vs GPU parity (`build_supp_figures.py` logic, `JAX_DEFAULT_MATMUL_PRECISION=highest`, `cpu:0` vs `cuda:0`) | Laminar CSD proxy (`project_laminar_sources`, float32, max `|CPU| = 396.56`): max `|GPU - CPU| = 7.25e-05` (max rel `5.20e-05`). Poisson 1D (`experimental_poisson_1d`, float32, max `|CPU| = 0.0500`): max `|GPU - CPU| = 7.45e-09` mV (mean `3.82e-09` mV, max rel `1.49e-07`, inside Panel B's `[5e-11, 1e-7]` axis range) |
 | `paper/source_to_field/verify_manuscript_parity.py` (`jaxfne 0.5.20`, `dev@4c19582b`, 2026-12-31, exit 0) | `VERIFY_MANUSCRIPT_PARITY_OK`: style clean (`figS01..figS20` order valid); 35 referenced PDFs `< 500 KB`; worked examples `ex1 spikes=2`, `ex2 soma_depol=37.58 mV`, `ex3 rate=14.6 Hz`; tuning losses `0.247, 0.242, 0.241` (lowest at step `4`, surrogate `7.6 Hz`, spikes `21.25 Hz`); AD errors `10A 9.21e-07`, `10B 2.73e-07`, `AdEx 4.12e-08`, `S19 1.47e-07`; `pdffonts` `0` Type 3 fonts across 37 PDFs; clean checkout (no `.log` files) |
+
+## Check on 0.5.20 (2027-01-01)
+
+The paper still names 0.5.19. Clean clones of the tags `v0.5.19` and `v0.5.20`, one CPU, jax 0.11.2. Nothing here asks for
+a change of its numbers or figures.
+
+| Item | Result |
+|---|---|
+| R01-R13, `run_foundational_suite.py` | 13 of 13 confirmed on 0.5.20. Every stored array is bit-identical to 0.5.19 at the same number of CPU threads; `seg_errs` of R10 changes by about 1e-13 between 1 and 4 threads, in both releases |
+| Five-seed inverse study | identical to 0.5.19, wall time aside |
+| `worked_examples.py` with `jaxfne[opt]==0.5.20` from PyPI | 6 of 6 pass |
+| Figures | the 32 that need no GPU and are not held were rebuilt. At 110 dpi, 31 match the committed ones as the 0.5.19 rebuild did; Fig. 11 matches since its label was corrected |
+
+## Stored benchmark data (2027-01-01)
+
+- **Producers.** No script that wrote the five benchmark files is in this repository. The session on the GPU host reports that it
+  found them there: `run_adex2comp_phase_b_bench.py` (`phase_b_gpu.json`, `phase_b_cpu.json`) and
+  `run_adex2comp_phase_b_closure_qual.py` as originals, `_baseline_v0514.py` (`phase2_benchmarks.json`) and `_bench_hh_multi.py`
+  (`phase2_hh_multi.json`) recovered from session transcripts. None was rerun. The link from script to file is inferred from names, paths and transcripts.
+- **Waiting for the GPU.** The same session reports that `jansen_rit_1000` and `rate_N32_2000` were timed without `block_until_ready`.
+  This does not shorten them: at `0b5a5556`, `4383937a`, `877246a7` and `v0.5.14`, `simulate_jansen_rit` converts its result with
+  `np.asarray`, which waits for the computation, and `simulate_rate_edge` is a NumPy loop on the CPU. The 17.65x of the text and
+  Fig. 11A, and the 1.45x of the rate network, stand on this point.
+- **Repeats.** `phase2_hh_multi.json` holds one warm run per case, as the same session reports; the other files hold the median of three.

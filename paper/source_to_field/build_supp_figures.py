@@ -325,7 +325,7 @@ def build_s16_hines_scaling(out_dir: Path) -> tuple[int, list[str]]:
 
 
 def build_s17_cpu_gpu_parity(out_dir: Path) -> tuple[int, list[str]]:
-    """S17: CPU vs GPU Precision.HIGHEST parity across field and compartmental kernels."""
+    """S17: CPU vs GPU parity of the laminar CSD proxy and the 1D Poisson solver, at the default precision."""
     from jaxfne import project_laminar_sources
     from jaxfne.fields.solvers import experimental_poisson_1d
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.55), constrained_layout=True)
