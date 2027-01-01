@@ -16,8 +16,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import json
-
 import matplotlib
 
 matplotlib.use("Agg")
@@ -26,6 +24,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 from _figure_common import (
     _load_checklist,
+    _read_json_strict,
     save_matplotlib_figure,
     evidence_checklist_path,
     ensure_evidence_dirs,
@@ -34,6 +33,7 @@ from _figure_common import (
     save_figure_manifest,
     sha256_file,
     truth_gates,
+    write_json_strict,
 )
 
 
@@ -91,7 +91,9 @@ def _manifest_entry(root: Path, png_name: str) -> dict | None:
     manifest_path = root / "artifacts" / "_temp" / "outputs" / "evidence" / f"{stem}_manifest.json"
     if not manifest_path.is_file():
         return None
-    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data = _read_json_strict(manifest_path)
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in manifest {manifest_path}")
     return {
         "path": str(manifest_path.relative_to(root)),
         "sha256": sha256_file(manifest_path),
@@ -115,9 +117,6 @@ def build_reproducibility_chain(inventory: dict, checklist: dict) -> dict:
         manifest_figure_sha = (
             manifest_info["figure_sha256"] if manifest_info else None
         )
-        # Fig07 receipt row references this generator output; avoid circular stale mismatch.
-        if filename == "fig07_reproducibility_artifacts.png":
-            manifest_figure_sha = png_sha
         figure_rows.append(
             {
                 "filename": filename,
@@ -237,11 +236,18 @@ def draw_figure(chain: dict) -> None:
         png_prefix = png_sha[:16] if png_sha != "missing" else "missing"
         manifest_path = row.get("manifest_path") or "missing"
         manifest_short = Path(manifest_path).name if manifest_path != "missing" else "missing"
-        match = "ok"
-        if row.get("manifest_figure_sha256") and row.get("png_sha256"):
-            match = "ok" if row["manifest_figure_sha256"] == row["png_sha256"] else "MISMATCH"
-        elif manifest_path == "missing":
+        manifest_fig_sha = row.get("manifest_figure_sha256")
+        row_png_sha = row.get("png_sha256")
+        if manifest_path == "missing":
             match = "no manifest"
+        elif not row_png_sha or not manifest_fig_sha:
+            match = "missing"
+        elif not isinstance(manifest_fig_sha, str) or not isinstance(row_png_sha, str):
+            match = "invalid"
+        elif manifest_fig_sha == row_png_sha:
+            match = "ok"
+        else:
+            match = "MISMATCH"
 
         ax.text(col_x[0], row_y, Path(row["filename"]).stem[:22], fontsize=6, va="top", family="monospace")
         script_short = Path(row.get("generator_script") or "").name
@@ -296,8 +302,7 @@ def main() -> int:
     chain = build_reproducibility_chain(inventory, checklist)
 
     inv_path = repo_root() / "artifacts" / "_temp" / "outputs" / "evidence" / "inventory.json"
-    inv_path.parent.mkdir(parents=True, exist_ok=True)
-    inv_path.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+    write_json_strict(inv_path, inventory)
 
     manifest = save_figure_manifest(
         figure_id="fig07",

@@ -372,3 +372,253 @@ def test_ed04_ed09_subprocess_encoding_and_timeout(monkeypatch):
     assert res["gate_outcome"] == "pass"
     assert seen[-1].get("encoding") == "utf-8"
     assert seen[-1].get("timeout") == 120
+
+
+def test_fig04_fig05_fig06_no_module_level_assert():
+    for fname in (
+        "fig04_minimal_install_run.py",
+        "fig05_runtime_scaling.py",
+        "fig06_readout_family_panel.py",
+    ):
+        text = (EVIDENCE_DIR / fname).read_text(encoding="utf-8")
+        assert '\nassert "site-packages"' not in text, f"{fname} still uses module-level assert"
+
+
+def test_fig04_run_smoke_fails_closed(monkeypatch):
+    fig04 = _load_script("_test_fig04", "fig04_minimal_install_run.py")
+
+    class _FakeSignals:
+        V_m = np.zeros((4, 2), dtype=np.float32)
+        spikes = np.zeros((4, 2), dtype=np.float32)
+
+    def _make_model(readout, manifest):
+        class _FakeModel:
+            def simulate(self, _sim):
+                return _FakeSignals()
+
+            def probe(self, _signals, modes=None):
+                return readout
+
+            def manifest(self, _signals, _readout):
+                return manifest
+
+        return _FakeModel()
+
+    base_readout = {
+        "spikes": np.zeros((4, 2), dtype=np.float32),
+        "V_m": np.zeros((4, 2), dtype=np.float32),
+        "CSD": np.zeros((4, 3), dtype=np.float32),
+        "csd_proxy": np.zeros((4, 3), dtype=np.float32),
+        "LFP": np.zeros((4, 3), dtype=np.float32),
+        "lfp_proxy": np.zeros((4, 3), dtype=np.float32),
+    }
+    base_manifest = {"source_field_status": {"physical_amplitude_calibrated": False}}
+
+    # Missing readout key must raise RuntimeError.
+    missing_ro = dict(base_readout)
+    del missing_ro["CSD"]
+    monkeypatch.setattr(fig04.jtfne, "construct", lambda _cfg: _make_model(missing_ro, base_manifest))
+    with pytest.raises(RuntimeError, match="CSD"):
+        fig04.run_smoke()
+
+    # Non-finite readout must raise RuntimeError.
+    nan_ro = dict(base_readout)
+    nan_ro["LFP"] = np.array([[0.0, np.nan]], dtype=np.float32)
+    monkeypatch.setattr(fig04.jtfne, "construct", lambda _cfg: _make_model(nan_ro, base_manifest))
+    with pytest.raises(RuntimeError, match="LFP"):
+        fig04.run_smoke()
+
+    # Missing / None / True physical_amplitude_calibrated must raise RuntimeError.
+    for bad_manifest in (
+        {},
+        {"source_field_status": {}},
+        {"source_field_status": {"physical_amplitude_calibrated": None}},
+        {"source_field_status": {"physical_amplitude_calibrated": True}},
+    ):
+        monkeypatch.setattr(fig04.jtfne, "construct", lambda _cfg, m=bad_manifest: _make_model(base_readout, m))
+        with pytest.raises(RuntimeError, match="physical_amplitude_calibrated|source_field_status"):
+            fig04.run_smoke()
+
+
+def test_fig05_scaling_grid_rejects_missing_or_1d_csd(monkeypatch):
+    fig05 = _load_script("_test_fig05", "fig05_runtime_scaling.py")
+    monkeypatch.setattr(fig05, "N_NEURONS_GRID", (8,))
+    monkeypatch.setattr(fig05, "N_CONTACTS_GRID", (4,))
+    monkeypatch.setattr(fig05, "SEEDS_GRID", (0,))
+
+    class _FakeSignals:
+        V_m = np.zeros((4, 8), dtype=np.float32)
+        spikes = np.zeros((4, 8), dtype=np.float32)
+
+    for bad_csd in (None, np.zeros((4,), dtype=np.float32)):
+        class _FakeModel:
+            def simulate(self, _sim):
+                return _FakeSignals()
+
+            def probe(self, _signals, modes=None):
+                return {"CSD": bad_csd} if bad_csd is not None else {}
+
+        monkeypatch.setattr(fig05.jtfne, "construct", lambda _cfg: _FakeModel())
+        with pytest.raises(RuntimeError, match="CSD"):
+            fig05.run_scaling_grid()
+
+
+def test_fig06_fail_closed_receipts_and_plot_trace(monkeypatch):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig06 = _load_script("_test_fig06", "fig06_readout_family_panel.py")
+
+    class _FakeReadout:
+        def __init__(self, data, report):
+            self.data = data
+            self.report = report
+
+    class _FakeSignals:
+        time_ms = np.arange(5, dtype=np.float32)
+
+    class _FakeModel:
+        def simulate(self, _sim):
+            return _FakeSignals()
+
+    # Missing READOUT_ORDER family must fail closed in main().
+    monkeypatch.setattr(fig06.jtfne, "construct", lambda _cfg: _FakeModel())
+    monkeypatch.setattr(fig06, "collect_readouts", lambda _sig: {"spk": _FakeReadout(np.zeros((5, 2)), {"physical_amplitude_calibrated": False})})
+    with pytest.raises(RuntimeError, match="Missing"):
+        fig06.main()
+
+    # Missing/None physical_amplitude_calibrated must fail closed in main().
+    def _all_none_cal(_sig):
+        return {
+            name: _FakeReadout(np.zeros((5, 2)), {"physical_amplitude_calibrated": None})
+            for name in fig06.READOUT_ORDER
+        }
+
+    monkeypatch.setattr(fig06, "collect_readouts", _all_none_cal)
+    with pytest.raises(RuntimeError, match="physical_amplitude_calibrated"):
+        fig06.main()
+
+    # draw_figure must not raise StopIteration when a readout and its receipt are missing.
+    monkeypatch.setattr(fig06, "save_matplotlib_figure", lambda fig, *_a, **_kw: plt.close(fig))
+    fig06.draw_figure({}, [], np.arange(5, dtype=np.float32))
+
+    # _plot_trace must handle empty arrays and ndim > 2 without crashing.
+    fig, axes = plt.subplots(1, 3)
+    try:
+        fig06._plot_trace(axes[0], "vm", np.zeros((0, 2)), np.arange(5, dtype=np.float32))
+        fig06._plot_trace(axes[1], "vm", np.ones((2, 3, 4)), np.arange(5, dtype=np.float32))
+        fig06._plot_trace(axes[2], "vm", np.array([1.0]), np.arange(1, dtype=np.float32))
+    finally:
+        plt.close(fig)
+
+
+def test_fig07_strict_json_no_circular_overwrite_and_match_labels(tmp_path, monkeypatch):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig07 = _load_script("_test_fig07", "fig07_reproducibility_artifacts.py")
+
+    # _manifest_entry must reject NaN, duplicate keys, and non-dict JSON.
+    manifest_dir = tmp_path / "artifacts" / "_temp" / "outputs" / "evidence"
+    manifest_dir.mkdir(parents=True)
+    mpath = manifest_dir / "fig04_minimal_install_run_manifest.json"
+    for bad_raw in ('{"sha256": NaN}', '{"a": 1, "a": 2}', '["not", "a", "dict"]'):
+        mpath.write_text(bad_raw, encoding="utf-8")
+        with pytest.raises(ValueError):
+            fig07._manifest_entry(tmp_path, "fig04_minimal_install_run.png")
+
+    # build_reproducibility_chain must NOT overwrite manifest_figure_sha256 for fig07.
+    monkeypatch.setattr(fig07, "repo_root", lambda: tmp_path)
+    monkeypatch.setattr(fig07, "repo_sha", lambda: "a" * 40)
+    monkeypatch.setattr(fig07, "evidence_checklist_path", lambda: tmp_path / "checklist.json")
+    monkeypatch.setattr(
+        fig07,
+        "_manifest_entry",
+        lambda _root, _name: {
+            "path": "artifacts/_temp/outputs/evidence/fig07_reproducibility_artifacts_manifest.json",
+            "sha256": "b" * 64,
+            "figure_sha256": "c" * 64,
+            "figure_id": "fig07",
+        },
+    )
+    inv = {
+        "repo_sha": "a" * 40,
+        "summary": {"main_figures_present": 1, "main_figures_total": 1},
+        "main_figures": [
+            {
+                "filename": "fig07_reproducibility_artifacts.png",
+                "exists": True,
+                "sha256": "d" * 64,
+            }
+        ],
+    }
+    chain = fig07.build_reproducibility_chain(inv, {"repo_sha": "a" * 40})
+    row0 = chain["figure_rows"][0]
+    assert row0["png_sha256"] == "d" * 64
+    assert row0["manifest_figure_sha256"] == "c" * 64
+
+    # draw_figure must NOT default match to "ok" when hashes are missing/invalid.
+    captured_texts: list[str] = []
+
+    def _capture_and_close(fig, *_a, **_kw):
+        for ax in fig.axes:
+            captured_texts.extend(t.get_text() for t in ax.texts)
+        plt.close(fig)
+
+    monkeypatch.setattr(fig07, "save_matplotlib_figure", _capture_and_close)
+    chain_missing = {
+        **chain,
+        "figure_rows": [
+            {
+                "filename": "fig04_minimal_install_run.png",
+                "exists": True,
+                "generator_script": "scripts/evidence_figures/fig04_minimal_install_run.py",
+                "png_sha256": "d" * 64,
+                "manifest_path": "artifacts/_temp/outputs/evidence/fig04_minimal_install_run_manifest.json",
+                "manifest_figure_sha256": None,
+            },
+            {
+                "filename": "fig05_runtime_scaling.png",
+                "exists": True,
+                "generator_script": "scripts/evidence_figures/fig05_runtime_scaling.py",
+                "png_sha256": None,
+                "manifest_path": "artifacts/_temp/outputs/evidence/fig05_runtime_scaling_manifest.json",
+                "manifest_figure_sha256": "d" * 64,
+            },
+            {
+                "filename": "fig06_readout_family_panel.png",
+                "exists": True,
+                "generator_script": "scripts/evidence_figures/fig06_readout_family_panel.py",
+                "png_sha256": "d" * 64,
+                "manifest_path": "artifacts/_temp/outputs/evidence/fig06_readout_family_panel_manifest.json",
+                "manifest_figure_sha256": 12345,
+            },
+        ],
+    }
+    fig07.draw_figure(chain_missing)
+    assert "ok" not in captured_texts
+    assert "missing" in captured_texts
+    assert "invalid" in captured_texts
+
+    # main() must reject NaN when writing inventory.json via write_json_strict.
+    monkeypatch.setattr(fig07, "_load_checklist", lambda: {"repo_sha": "a" * 40})
+    monkeypatch.setattr(fig07, "_load_inventory", lambda: {**inv, "bad_val": float("nan")})
+    monkeypatch.setattr(fig07, "draw_figure", lambda _c: None)
+    with pytest.raises(ValueError):
+        fig07.main()
+
+
+def test_evidence_manifest_repo_sha_timeout(monkeypatch):
+    import jaxfne.vis.evidence_manifest as em
+
+    seen: list[dict] = []
+
+    def _timeout_run(_cmd, **kwargs):
+        seen.append(kwargs)
+        raise subprocess.TimeoutExpired(cmd=_cmd, timeout=kwargs.get("timeout", 60))
+
+    monkeypatch.setattr(em.subprocess, "run", _timeout_run)
+    assert em.repo_sha() == "unknown"
+    assert seen[0].get("timeout") == 60

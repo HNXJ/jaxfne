@@ -43,10 +43,11 @@ def repo_sha() -> str:
             cwd=repo_root(),
             capture_output=True,
             text=True,
+            timeout=60,
             check=True,
         )
         return result.stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError, OSError):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return "unknown"
 
 
