@@ -192,6 +192,52 @@ def _check_tau_m_col(tau_m_ms: Any) -> None:
         raise ValueError("params tau_m_ms must be finite and > 0 in ms")
 
 
+def _check_lif_scalar(value: Any, *, field: str, label: str, mode: str) -> float:
+    """Validate a single LIF override scalar (rejects bool/np.bool_ and non-reals)."""
+    if isinstance(value, (bool, np.bool_)) or not is_real_scalar(value):
+        raise ValueError(f"{label} {field} must be a real number; got {value!r}")
+    try:
+        v = float(value)
+    except OverflowError:
+        raise ValueError(
+            f"{label} {field} must be representable as float; got {value!r}"
+        ) from None
+    if mode == "finite":
+        if not math.isfinite(v):
+            raise ValueError(f"{label} {field} must be finite; got {value!r}")
+    elif mode == "nonneg_finite":
+        if not math.isfinite(v) or v < 0.0:
+            raise ValueError(f"{label} {field} must be finite and >= 0; got {value!r}")
+    elif mode == "pos_or_inf":
+        if math.isnan(v) or v <= 0.0:
+            raise ValueError(f"{label} {field} must be > 0 or +inf; got {value!r}")
+    return v
+
+
+_LIF_FIELD_MODES: dict[str, str] = {
+    "tau_rp_ms": "nonneg_finite",
+    "tau_sra_ms": "pos_or_inf",
+    "v_thresh_mV": "finite",
+    "v_reset_mV": "finite",
+    "v_min_mV": "finite",
+    "eta_rp_mV": "finite",
+    "delta_sra_mV": "finite",
+}
+
+
+def _check_lif_override_fields(fields: Mapping[str, Any], *, label: str) -> None:
+    """Validate all declared LIF parameter override fields."""
+    if "t_ref_ms" in fields:
+        _check_t_ref_ms(fields["t_ref_ms"], label=label)
+    if "tau_syn_ms" in fields:
+        _check_tau_syn_ms(fields["tau_syn_ms"], label=label)
+    if "tau_m_ms" in fields:
+        _check_tau_m_ms(fields["tau_m_ms"], label=label)
+    for field, mode in _LIF_FIELD_MODES.items():
+        if field in fields:
+            _check_lif_scalar(fields[field], field=field, label=label, mode=mode)
+
+
 def make_lif_params(
     labels: Sequence[str],
     overrides: Mapping[str, Mapping[str, float]] | None = None,
@@ -224,21 +270,7 @@ def make_lif_params(
                     f"unknown LIF parameter field {field!r} for cell type {ctype!r}; "
                     f"expected one of {_PARAM_FIELDS}"
                 )
-        if "t_ref_ms" in fields:
-            _check_t_ref_ms(
-                fields["t_ref_ms"],
-                label=f"lif_overrides[{ctype!r}]",
-            )
-        if "tau_syn_ms" in fields:
-            _check_tau_syn_ms(
-                fields["tau_syn_ms"],
-                label=f"lif_overrides[{ctype!r}]",
-            )
-        if "tau_m_ms" in fields:
-            _check_tau_m_ms(
-                fields["tau_m_ms"],
-                label=f"lif_overrides[{ctype!r}]",
-            )
+        _check_lif_override_fields(fields, label=f"lif_overrides[{ctype!r}]")
     columns = {}
     for field in _PARAM_FIELDS:
         values = [
@@ -258,6 +290,8 @@ def _grouped_first_r(raw, group_of, visit, n_rounds):
     the first ``n_rounds`` kept. Pure ``jax.numpy``.
     """
     n = int(raw.shape[0])
+    if n == 0:
+        return raw
     # Visit order inside each group: sort by (group, visit position).
     order = jnp.lexsort((visit, group_of))
     crossed = raw[order].astype(jnp.int32)
@@ -436,20 +470,22 @@ def lif_step(state, I_mV, n_arr, t_ms, params: LIFParams, dt_ms: float,
     has = t_last > HAS_SPIKED
     R = _refractory_trace(has, t_ms, t_last, p.eta_rp_mV, p.tau_rp_ms)
     V_new = jnp.maximum(p.v_min_mV, Vd + I_mV - n_arr * (R + Ad))
-    raw = V_new > p.v_thresh_mV
     # Hard refractory mask: whole steps with t_ms - t_last inside the
     # round(t_ref_ms / dt_ms)-step window. The bound sits half a step below
     # the window edge, so float32 rounding of t_ms - t_last at large t cannot
     # add or drop a step. t_ref_ms = 0.0 is all-False (t_ms - t_last >= 0 >
     # -dt/2), so the path below is today's behaviour bit for bit.
     ref = (t_ms - t_last) < (jnp.round(p.t_ref_ms / dt_ms) - 0.5) * dt_ms
+    # Exclude hard-refractory cells before cap selection so they do not
+    # consume local-inhibition slots and suppress eligible spikes.
+    raw = (V_new > p.v_thresh_mV) & ~ref
     if cap_rounds is None:
         if cap_groups is not None:
             raise ValueError(
                 "cap_groups is set but cap_rounds is None; groups only scope "
                 "a declared local-inhibition cap"
             )
-        spk = raw & ~ref
+        spk = raw
     else:
         from .pcl_topology import LOCAL_INHIBITION_ORDERS, validate_rounds
 
@@ -473,7 +509,7 @@ def lif_step(state, I_mV, n_arr, t_ms, params: LIFParams, dt_ms: float,
                     f"cap_groups must have shape ({n},); got {tuple(g.shape)}"
                 )
             keep = _grouped_first_r(raw, g, visit, n_rounds)
-        spk = raw & keep & ~ref
+        spk = raw & keep
     V_out = jnp.where(spk | ref, p.v_reset_mV, V_new)
     A_out = jnp.where(spk, Ad + p.delta_sra_mV, Ad)
     t_out = jnp.where(spk, t_ms, t_last)
@@ -604,10 +640,22 @@ def lif_network_params_from_labels(
     if layer_labels is not None and len(tuple(layer_labels)) != len(label_tuple):
         raise ValueError("layer_labels length must match labels length")
     jdtype = _lif_dtype(dtype)
-    overrides = {str(k): float(v) for k, v in (drive_overrides or {}).items()}
-    for lab, val in overrides.items():
-        if not math.isfinite(val):
-            raise ValueError(f"drive_overrides[{lab!r}] must be finite; got {val!r}")
+    overrides: dict[str, float] = {}
+    for k, v in (drive_overrides or {}).items():
+        lab = str(k)
+        if isinstance(v, (bool, np.bool_)) or not is_real_scalar(v):
+            raise ValueError(
+                f"drive_overrides[{lab!r}] must be a finite real number; got {v!r}"
+            )
+        try:
+            fv = float(v)
+        except OverflowError:
+            raise ValueError(
+                f"drive_overrides[{lab!r}] must be finite; got {v!r}"
+            ) from None
+        if not math.isfinite(fv):
+            raise ValueError(f"drive_overrides[{lab!r}] must be finite; got {v!r}")
+        overrides[lab] = fv
     lif_overrides = dict(lif_overrides or {})
     for lab, fields in lif_overrides.items():
         if not isinstance(fields, Mapping):
@@ -622,12 +670,7 @@ def lif_network_params_from_labels(
                 raise ValueError(
                     f"unknown LIF parameter field {f!r} for {lab!r}; expected one of {_PARAM_FIELDS}"
                 )
-        if "t_ref_ms" in fields:
-            _check_t_ref_ms(fields["t_ref_ms"], label=f"lif_overrides[{lab!r}]")
-        if "tau_syn_ms" in fields:
-            _check_tau_syn_ms(fields["tau_syn_ms"], label=f"lif_overrides[{lab!r}]")
-        if "tau_m_ms" in fields:
-            _check_tau_m_ms(fields["tau_m_ms"], label=f"lif_overrides[{lab!r}]")
+        _check_lif_override_fields(fields, label=f"lif_overrides[{lab!r}]")
     columns: dict[str, list[float]] = {f: [] for f in _PARAM_FIELDS}
     drive: list[float] = []
     sign: list[float] = []
@@ -2607,27 +2650,69 @@ def _run_event_scan_branch(
             "H0 is set but resolution is 'event_scan'; the replay carries "
             "no rule state"
         )
-    tau_scan = np.asarray(params.tau_syn_ms, dtype=np.float64)
+    if _holds_tracer(params.tau_syn_ms):
+        raise ValueError(
+            "local_inhibition_resolution='event_scan' requires concrete "
+            "tau_syn_ms == 0.0 (got traced tau_syn_ms)"
+        )
+    tau_raw = np.asarray(jax.device_get(params.tau_syn_ms))
+    if tau_raw.dtype == np.bool_:
+        raise ValueError("params tau_syn_ms must be finite and >= 0 (got bool)")
+    tau_scan = np.asarray(tau_raw, dtype=np.float64)
+    if not bool(np.all(np.isfinite(tau_scan))) or bool((tau_scan < 0).any()):
+        raise ValueError("params tau_syn_ms must be finite and >= 0 (0 runs the delta path)")
     if bool((tau_scan > 0).any()):
         raise ValueError(
             "tau_syn_ms is set but resolution is 'event_scan'; the replay "
             "excites cells event by event with exact inter-event decay, no "
             "binned current filter — leave tau_syn_ms undeclared"
         )
+    if _holds_tracer(params.t_ref_ms):
+        raise ValueError(
+            "local_inhibition_resolution='event_scan' requires concrete "
+            "t_ref_ms == 0.0 (got traced t_ref_ms)"
+        )
+    t_ref_raw = np.asarray(jax.device_get(params.t_ref_ms))
+    if t_ref_raw.dtype == np.bool_:
+        raise ValueError(
+            "params t_ref_ms must be finite and >= 0 under resolution 'event_scan' (got bool)"
+        )
+    t_ref_scan = np.asarray(t_ref_raw, dtype=np.float64)
+    if not bool(np.all(np.isfinite(t_ref_scan))) or bool((t_ref_scan < 0).any()):
+        raise ValueError(
+            "params t_ref_ms must be finite and >= 0 under resolution 'event_scan'"
+        )
+    if bool((t_ref_scan > 0).any()):
+        raise ValueError(
+            "t_ref_ms is set but resolution is 'event_scan'; the replay "
+            "does not realize hard refractory t_ref_ms > 0 — leave t_ref_ms=0.0"
+        )
     dt_us_f = float(dt_ms) * 1000.0
-    if dt_us_f != math.floor(dt_us_f) or dt_us_f < 1:
+    if not math.isfinite(dt_us_f):
         raise ValueError(
             "dt_ms must resolve to whole microseconds under resolution "
             f"'event_scan'; got {dt_ms!r}"
         )
-    t0_us_f = t0 * 1000.0
-    if t0_us_f != math.floor(t0_us_f):
+    dt_us_r = round(dt_us_f)
+    if abs(dt_us_f - dt_us_r) > 1e-9 or dt_us_r < 1:
+        raise ValueError(
+            "dt_ms must resolve to whole microseconds under resolution "
+            f"'event_scan'; got {dt_ms!r}"
+        )
+    t0_us_f = float(t0) * 1000.0
+    if not math.isfinite(t0_us_f):
+        raise ValueError(
+            "t0_ms must resolve to whole microseconds under resolution "
+            f"'event_scan'; got {t0!r}"
+        )
+    t0_us_r = round(t0_us_f)
+    if abs(t0_us_f - t0_us_r) > 1e-9:
         raise ValueError(
             "t0_ms must resolve to whole microseconds under resolution "
             f"'event_scan'; got {t0!r}"
         )
     return _run_event_scan(
-        params, N, n_steps, int(t0_us_f), int(dt_us_f),
+        params, N, n_steps, int(t0_us_r), int(dt_us_r),
         local_inhibition_groups, local_inhibition_blocks,
         scan_events, scan_tables, V0_mV, scan_h_update, scan_w_update,
         state=scan_state, boundary=scan_boundary, return_state=scan_return_state,
@@ -2838,14 +2923,16 @@ def simulate_lif_edge(
 
     Raises ``ValueError`` naming the argument for every refused input.
     """
-    if not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
+    if isinstance(n_steps, (bool, np.bool_)) or not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
         raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
     _check_dt_ms(dt_ms)
     _check_tau_m_col(params.tau_m_ms)
+    if isinstance(t0_ms, (bool, np.bool_)) or not is_real_scalar(t0_ms):
+        raise ValueError(f"t0_ms must be a finite real number, got {t0_ms!r}")
     try:
         t0 = float(t0_ms)
-    except (TypeError, ValueError):
-        raise ValueError(f"t0_ms must be a number, got {t0_ms!r}")
+    except OverflowError:
+        raise ValueError(f"t0_ms must be finite, got {t0_ms!r}") from None
     if not math.isfinite(t0):
         raise ValueError(f"t0_ms must be finite, got {t0_ms!r}")
 
@@ -2856,7 +2943,15 @@ def simulate_lif_edge(
         raise ValueError(
             f"params tau_syn_ms must have shape ({N},); got {tuple(tau_col.shape)}"
         )
-    tau_np = np.asarray(tau_col, dtype=np.float64)
+    if _holds_tracer(params.tau_syn_ms):
+        raise ValueError(
+            "params tau_syn_ms must be concrete (non-traced) so simulate_lif_edge "
+            "can select the static synaptic filter path"
+        )
+    tau_raw = np.asarray(jax.device_get(params.tau_syn_ms))
+    if tau_raw.dtype == np.bool_:
+        raise ValueError("params tau_syn_ms must be finite and >= 0 (got bool)")
+    tau_np = np.asarray(tau_raw, dtype=np.float64)
     if not bool(np.all(np.isfinite(tau_np))) or bool((tau_np < 0).any()):
         raise ValueError("params tau_syn_ms must be finite and >= 0 (0 runs the delta path)")
     use_filter = bool((tau_np > 0).any())
@@ -2920,14 +3015,31 @@ def simulate_lif_edge(
     if edge_group is None:
         group_np = np.arange(E, dtype=np.int64)
     else:
-        group_np = np.asarray(edge_group, dtype=np.int64).ravel()
-        if group_np.shape != (E,):
+        g_raw = np.asarray(edge_group)
+        if g_raw.ndim != 1 or g_raw.shape[0] != E:
             raise ValueError(
-                f"edge_group must have shape ({E},); got {group_np.shape}"
+                f"edge_group must have shape ({E},); got {g_raw.shape}"
             )
+        if g_raw.dtype == np.bool_ or not np.issubdtype(g_raw.dtype, np.integer):
+            raise ValueError(
+                f"edge_group must hold non-negative integer ids (got dtype {g_raw.dtype})"
+            )
+        group_np = g_raw.astype(np.int64)
         if E and bool((group_np < 0).any()):
             raise ValueError("edge_group ids must be >= 0")
     n_groups = int(group_np.max() + 1) if E else 0
+    if E and edge_group is not None and plastic_edge is not None:
+        m_bool = m_raw > 0.5
+        g_has_plastic = np.zeros(n_groups, dtype=bool)
+        g_has_frozen = np.zeros(n_groups, dtype=bool)
+        np.logical_or.at(g_has_plastic, group_np, m_bool)
+        np.logical_or.at(g_has_frozen, group_np, ~m_bool)
+        mixed = np.flatnonzero(g_has_plastic & g_has_frozen)
+        if mixed.size > 0:
+            raise ValueError(
+                "plasticity_mask must be uniform within each edge_group; "
+                f"mixed plastic/frozen edges in group(s) {mixed.tolist()}"
+            )
     group_j = jnp.asarray(group_np, dtype=jnp.int32)
     if local_inhibition_rounds is not None:
         from .pcl_topology import LOCAL_INHIBITION_ORDERS, validate_rounds
@@ -3006,7 +3118,18 @@ def simulate_lif_edge(
     blk_j: jax.Array | None = None
     visit_j: jax.Array | None = None
     if use_cascade:
-        if bool(np.any(np.asarray(params.t_ref_ms) > 0.0)):
+        if _holds_tracer(params.t_ref_ms):
+            raise ValueError(
+                "local_inhibition_resolution='event_order' requires concrete "
+                "t_ref_ms == 0.0 (got traced t_ref_ms)"
+            )
+        t_ref_raw = np.asarray(jax.device_get(params.t_ref_ms))
+        if t_ref_raw.dtype == np.bool_:
+            raise ValueError("params t_ref_ms must be finite and >= 0 (got bool)")
+        t_ref_np = np.asarray(t_ref_raw, dtype=np.float64)
+        if not bool(np.all(np.isfinite(t_ref_np))) or bool((t_ref_np < 0.0).any()):
+            raise ValueError("params t_ref_ms must be finite and >= 0")
+        if bool(np.any(t_ref_np > 0.0)):
             raise ValueError(
                 "local_inhibition_resolution='event_order' does not realize "
                 "t_ref_ms > 0; set t_ref_ms=0.0 or use another resolution"
@@ -3055,12 +3178,22 @@ def simulate_lif_edge(
                 f"returned; got {type(init_state).__name__}"
             )
         _lif_init = dict(init_state)
-        try:
-            _lif_start = int(_lif_init.get("step_index", 0))
-        except (TypeError, ValueError):
+        _raw_step = _lif_init.get("step_index", 0)
+        if isinstance(_raw_step, (bool, np.bool_)):
             raise ValueError(
-                f"init_state step_index={_lif_init.get('step_index')!r} must be "
-                "a non-negative integer"
+                f"init_state step_index={_raw_step!r} must be a non-negative integer"
+            )
+        if isinstance(_raw_step, (int, np.integer)):
+            _lif_start = int(_raw_step)
+        elif (
+            isinstance(_raw_step, (np.ndarray, jax.Array))
+            and _raw_step.ndim == 0
+            and np.issubdtype(_raw_step.dtype, np.integer)
+        ):
+            _lif_start = int(_raw_step)
+        else:
+            raise ValueError(
+                f"init_state step_index={_raw_step!r} must be a non-negative integer"
             )
         if _lif_start < 0:
             raise ValueError(
@@ -3202,10 +3335,10 @@ def simulate_lif_edge(
         base_key = jax.random.PRNGKey(0)
     else:
         try:
-            jax.random.split(jnp.asarray(key))
+            base_key = jnp.asarray(key)
+            jax.random.split(base_key)
         except Exception:
             raise ValueError(f"key must be a JAX PRNG key; got {key!r}")
-        base_key = key
     # Per-step rule-noise stream (fold_in of the global step index); the kernel
     # ignores it without a rule, so rule-free runs stay exactly deterministic.
     # A continued segment folds in global steps, matching the whole run.
@@ -3803,7 +3936,12 @@ def delay_ring_push_pop(
     ring_arr = jnp.asarray(ring)
     if ring_arr.ndim < 1 or ring_arr.shape[0] < 1:
         raise ValueError(f"ring must have leading delay dim D >= 1, got shape {ring_arr.shape}")
-    slot = jnp.asarray(step_idx) % ring_arr.shape[0]
+    if isinstance(step_idx, (bool, np.bool_)):
+        raise ValueError(f"step_idx must be an integer, got bool {step_idx!r}")
+    step_arr = jnp.asarray(step_idx)
+    if step_arr.dtype == jnp.bool_:
+        raise ValueError(f"step_idx must be an integer, got bool array {step_idx!r}")
+    slot = step_arr % ring_arr.shape[0]
     delayed = ring_arr[slot]
     next_ring = ring_arr.at[slot].set(jnp.asarray(new_spikes, dtype=ring_arr.dtype))
     return delayed, next_ring
@@ -3865,7 +4003,10 @@ def poisson_bg_conductance_step(
         psi_exact = (-jnp.expm1(-2.0 * safe_x_psi)) / (2.0 * safe_x_psi) - phi * phi
         psi_taylor = (x * x) / 12.0 - (x * x * x) / 12.0 + (17.0 * (x ** 4)) / 360.0
         psi = jnp.maximum(jnp.where(small_psi, psi_taylor, psi_exact), jnp.asarray(0.0, dtype=dtype))
-        g_next = g0 * decay + w * (k * phi + jnp.sqrt(k * psi) * xi)
+        prod = k * psi
+        safe_prod = jnp.where(prod > 0, prod, jnp.asarray(1.0, dtype=dtype))
+        corr = jnp.where(prod > 0, jnp.sqrt(safe_prod), jnp.asarray(0.0, dtype=dtype))
+        g_next = g0 * decay + w * (k * phi + corr * xi)
     else:
         g_next = g0 * decay + w * k * phi
     g_step_avg = g0 * phi + w * k * avg_impulse
