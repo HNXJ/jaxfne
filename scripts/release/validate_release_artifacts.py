@@ -20,11 +20,31 @@ Exit codes:
 """
 
 import argparse
-import re
+import email
+import posixpath
+import stat
 import sys
 import tarfile
+import tomllib
 import zipfile
 from pathlib import Path
+
+
+def _is_top_level_sdist_pyproject(name: str) -> bool:
+    norm = posixpath.normpath(name)
+    parts = norm.split("/")
+    return len(parts) == 2 and parts[0] not in ("", ".", "..") and parts[1] == "pyproject.toml"
+
+
+def _is_dist_info_metadata(name: str) -> bool:
+    norm = posixpath.normpath(name.replace("\\", "/"))
+    parts = norm.split("/")
+    return (
+        len(parts) == 2
+        and parts[0] not in ("", ".", "..")
+        and parts[0].endswith(".dist-info")
+        and parts[1] == "METADATA"
+    )
 
 
 def check_sdist(path: Path, expected_version: str) -> list[str]:
@@ -32,30 +52,35 @@ def check_sdist(path: Path, expected_version: str) -> list[str]:
     errors = []
     try:
         with tarfile.open(path, "r:gz") as tar:
-            members = tar.getnames()
-            has_pyproject = any("pyproject.toml" in m for m in members)
-            if not has_pyproject:
+            matches = [m for m in tar.getmembers() if _is_top_level_sdist_pyproject(m.name)]
+            if not matches:
                 errors.append(f"{path.name}: missing pyproject.toml in sdist")
                 return errors
+            if len(matches) > 1:
+                errors.append(f"{path.name}: multiple pyproject.toml entries in sdist")
+                return errors
 
-            # Extract pyproject.toml content and check version
-            pyproject_member = next(
-                (m for m in members if m.endswith("pyproject.toml")), None
-            )
-            if pyproject_member:
-                f = tar.extractfile(pyproject_member)
-                if f:
-                    content = f.read().decode("utf-8", errors="replace")
-                    m = re.search(r'version\s*=\s*["\']([^"\']+)["\']', content)
-                    if m:
-                        found_version = m.group(1)
-                        if found_version != expected_version:
-                            errors.append(
-                                f"{path.name}: pyproject version {found_version!r} "
-                                f"!= expected {expected_version!r}"
-                            )
-                    else:
-                        errors.append(f"{path.name}: could not find version in pyproject.toml")
+            pyproject_member = matches[0]
+            if not pyproject_member.isfile():
+                errors.append(f"{path.name}: pyproject.toml in sdist is not a regular file")
+                return errors
+
+            f = tar.extractfile(pyproject_member)
+            if f is None:
+                errors.append(f"{path.name}: could not extract pyproject.toml from sdist")
+                return errors
+
+            content = f.read().decode("utf-8")
+            parsed = tomllib.loads(content)
+            project = parsed.get("project")
+            found_version = project.get("version") if isinstance(project, dict) else None
+            if not isinstance(found_version, str) or not found_version:
+                errors.append(f"{path.name}: could not find [project].version in pyproject.toml")
+            elif found_version != expected_version:
+                errors.append(
+                    f"{path.name}: pyproject version {found_version!r} "
+                    f"!= expected {expected_version!r}"
+                )
     except Exception as e:
         errors.append(f"{path.name}: failed to open sdist: {e}")
     return errors
@@ -66,25 +91,33 @@ def check_wheel(path: Path, expected_version: str) -> list[str]:
     errors = []
     try:
         with zipfile.ZipFile(path, "r") as zf:
-            members = zf.namelist()
-            metadata_member = next(
-                (m for m in members if re.search(r"[\\/]METADATA$", m)), None
-            )
-            if not metadata_member:
+            matches = [info for info in zf.infolist() if _is_dist_info_metadata(info.filename)]
+            if not matches:
                 errors.append(f"{path.name}: missing METADATA file in wheel")
                 return errors
+            if len(matches) > 1:
+                errors.append(f"{path.name}: multiple METADATA entries in wheel")
+                return errors
 
-            content = zf.read(metadata_member).decode("utf-8", errors="replace")
-            m = re.search(r"^Version:\s*(.+)$", content, re.MULTILINE)
-            if m:
-                found_version = m.group(1).strip()
+            metadata_member = matches[0]
+            if metadata_member.is_dir() or stat.S_ISLNK(metadata_member.external_attr >> 16):
+                errors.append(f"{path.name}: METADATA in wheel is not a regular file")
+                return errors
+
+            content = zf.read(metadata_member).decode("utf-8")
+            msg = email.message_from_string(content)
+            versions = msg.get_all("Version")
+            if not versions:
+                errors.append(f"{path.name}: could not find Version in METADATA")
+            elif len(versions) > 1:
+                errors.append(f"{path.name}: multiple Version headers in METADATA")
+            else:
+                found_version = versions[0].strip()
                 if found_version != expected_version:
                     errors.append(
                         f"{path.name}: wheel METADATA version {found_version!r} "
                         f"!= expected {expected_version!r}"
                     )
-            else:
-                errors.append(f"{path.name}: could not find Version in METADATA")
     except Exception as e:
         errors.append(f"{path.name}: failed to open wheel: {e}")
     return errors
