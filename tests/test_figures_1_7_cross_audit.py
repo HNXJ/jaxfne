@@ -34,6 +34,7 @@ def test_cross_audit_generator():
         capture_output=True,
         text=True,
         encoding="utf-8",
+        timeout=300,
     )
     assert result.returncode == 0, result.stderr or result.stdout
     validate_cross_figure_audit()

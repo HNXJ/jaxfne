@@ -82,7 +82,7 @@ def test_docs_have_no_x_not_y():
     assert any(p.search(bare) for p in X_NOT_Y_PATTERNS), "emphasis hides a known positive"
     listed = subprocess.run(
         ["git", "ls-files", "--", "README.md", "docs"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        cwd=ROOT, capture_output=True, text=True, check=True, timeout=120,
     ).stdout.split()
     files = sorted(p for p in listed if p.endswith(".md"))
     assert files, "git ls-files found no tracked README.md or docs/*.md"
@@ -303,9 +303,8 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("file_path", PUBLIC_MKDOCS_FILES)
     def test_markdown_no_native_in_prose(self, file_path):
         """Public markdown files must not use 'native' in prose."""
-        path = Path(file_path)
-        if not path.exists():
-            pytest.skip(f"File not found: {file_path}")
+        path = ROOT / file_path
+        assert path.exists(), f"missing repo doc: {file_path}"
 
         text = path.read_text(encoding="utf-8")
         clean_text = self._clean_text_for_scanning(text)
@@ -322,9 +321,8 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("file_path", PUBLIC_MKDOCS_FILES)
     def test_markdown_no_rule_language(self, file_path):
         """Public markdown files must not contain rule/QA language."""
-        path = Path(file_path)
-        if not path.exists():
-            pytest.skip(f"File not found: {file_path}")
+        path = ROOT / file_path
+        assert path.exists(), f"missing repo doc: {file_path}"
 
         text = path.read_text(encoding="utf-8")
         clean_text = self._clean_text_for_scanning(text)
@@ -342,9 +340,8 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("file_path", PUBLIC_MKDOCS_FILES)
     def test_markdown_no_ghost_language(self, file_path):
         """Public markdown files must minimize ghost/negative language."""
-        path = Path(file_path)
-        if not path.exists():
-            pytest.skip(f"File not found: {file_path}")
+        path = ROOT / file_path
+        assert path.exists(), f"missing repo doc: {file_path}"
 
         text = path.read_text(encoding="utf-8")
         clean_text = self._clean_text_for_scanning(text)
@@ -365,9 +362,8 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("file_path", PUBLIC_MKDOCS_FILES)
     def test_markdown_no_forbidden_science_wording(self, file_path):
         """Public markdown files must not use forbidden science phrases."""
-        path = Path(file_path)
-        if not path.exists():
-            pytest.skip(f"File not found: {file_path}")
+        path = ROOT / file_path
+        assert path.exists(), f"missing repo doc: {file_path}"
 
         text = path.read_text(encoding="utf-8")
         clean_text = self._clean_text_for_scanning(text)
@@ -396,9 +392,8 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("file_path", PUBLIC_MKDOCS_FILES)
     def test_markdown_adverb_load(self, file_path):
         """Public markdown prose should minimize banned adverbs."""
-        path = Path(file_path)
-        if not path.exists():
-            pytest.skip(f"File not found: {file_path}")
+        path = ROOT / file_path
+        assert path.exists(), f"missing repo doc: {file_path}"
 
         text = path.read_text(encoding="utf-8")
         clean_text = self._clean_text_for_scanning(text)
@@ -419,11 +414,10 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("notebook_path", PUBLIC_ACTIVE_NOTEBOOKS)
     def test_notebook_markdown_cells_no_native(self, notebook_path):
         """Active notebooks must not use 'native' in markdown prose."""
-        path = Path(notebook_path)
-        if not path.exists():
-            pytest.skip(f"Notebook not found: {notebook_path}")
+        path = ROOT / notebook_path
+        assert path.exists(), f"missing repo notebook: {notebook_path}"
 
-        markdown_text = self._extract_markdown_from_notebook(notebook_path)
+        markdown_text = self._extract_markdown_from_notebook(path)
         clean_text = self._clean_text_for_scanning(markdown_text)
 
         # "native" is banned as anti-rule-language drift, but is legitimate in
@@ -438,11 +432,10 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("notebook_path", PUBLIC_ACTIVE_NOTEBOOKS)
     def test_notebook_markdown_cells_no_rule_language(self, notebook_path):
         """Active notebooks must not contain rule/QA language in markdown."""
-        path = Path(notebook_path)
-        if not path.exists():
-            pytest.skip(f"Notebook not found: {notebook_path}")
+        path = ROOT / notebook_path
+        assert path.exists(), f"missing repo notebook: {notebook_path}"
 
-        markdown_text = self._extract_markdown_from_notebook(notebook_path)
+        markdown_text = self._extract_markdown_from_notebook(path)
         clean_text = self._clean_text_for_scanning(markdown_text)
 
         found = {}
@@ -458,9 +451,8 @@ class TestPublicDocsHardRules:
     @pytest.mark.parametrize("notebook_path", PUBLIC_ACTIVE_NOTEBOOKS)
     def test_notebook_no_old_api_patterns(self, notebook_path):
         """Active notebooks must use current public API only."""
-        path = Path(notebook_path)
-        if not path.exists():
-            pytest.skip(f"Notebook not found: {notebook_path}")
+        path = ROOT / notebook_path
+        assert path.exists(), f"missing repo notebook: {notebook_path}"
 
         try:
             notebook = json.loads(path.read_text(encoding="utf-8"))
@@ -469,8 +461,8 @@ class TestPublicDocsHardRules:
                 for cell in notebook.get('cells', [])
                 if cell.get('cell_type') == 'code'
             )
-        except (json.JSONDecodeError, IOError):
-            pytest.skip(f"Could not parse notebook: {notebook_path}")
+        except (json.JSONDecodeError, IOError) as exc:
+            pytest.fail(f"Could not parse notebook: {notebook_path}: {exc}")
 
         found = {}
         for pattern in self.OLD_API_PATTERNS:
@@ -502,9 +494,8 @@ class TestColabLinkCoverage:
     @pytest.mark.parametrize("doc_path", ACTIVE_MARKDOWN_TUTORIALS)
     def test_markdown_doc_has_colab_link(self, doc_path):
         """Active markdown tutorial docs should have Colab badge link."""
-        doc_file = Path(doc_path)
-        if not doc_file.exists():
-            pytest.skip(f"Doc file not found: {doc_path}")
+        doc_file = ROOT / doc_path
+        assert doc_file.exists(), f"missing repo doc: {doc_path}"
 
         content = doc_file.read_text(encoding="utf-8")
         assert "colab.research.google.com" in content, \
@@ -513,14 +504,13 @@ class TestColabLinkCoverage:
     @pytest.mark.parametrize("notebook_path", ACTIVE_NOTEBOOKS)
     def test_notebook_has_colab_link(self, notebook_path):
         """Active notebooks should have Colab badge in first markdown cell."""
-        notebook_file = Path(notebook_path)
-        if not notebook_file.exists():
-            pytest.skip(f"Notebook not found: {notebook_path}")
+        notebook_file = ROOT / notebook_path
+        assert notebook_file.exists(), f"missing repo notebook: {notebook_path}"
 
         try:
             notebook = json.loads(notebook_file.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            pytest.skip(f"Could not parse notebook: {notebook_path}")
+        except json.JSONDecodeError as exc:
+            pytest.fail(f"Could not parse notebook: {notebook_path}: {exc}")
 
         first_markdown = None
         for cell in notebook.get('cells', []):
@@ -528,8 +518,7 @@ class TestColabLinkCoverage:
                 first_markdown = cell
                 break
 
-        if first_markdown is None:
-            pytest.skip(f"Notebook {notebook_path} has no markdown cell")
+        assert first_markdown is not None, f"Notebook {notebook_path} has no markdown cell"
 
         markdown_text = ''.join(first_markdown.get('source', []))
         assert "colab.research.google.com" in markdown_text, \
@@ -547,9 +536,8 @@ class TestVersionReferences:
     @pytest.mark.parametrize("file_path", ACTIVE_VERSION_DOCS)
     def test_active_docs_no_old_versions(self, file_path):
         """Active docs should not reference v0.2.30 in current content."""
-        file = Path(file_path)
-        if not file.exists():
-            pytest.skip(f"File {file_path} not found")
+        file = ROOT / file_path
+        assert file.exists(), f"missing repo doc: {file_path}"
 
         content = file.read_text(encoding="utf-8")
 
@@ -578,9 +566,8 @@ class TestNotebookJSONValidity:
     @pytest.mark.parametrize("notebook_path", ACTIVE_NOTEBOOKS)
     def test_notebook_valid_json(self, notebook_path):
         """Notebook must be valid JSON."""
-        notebook_file = Path(notebook_path)
-        if not notebook_file.exists():
-            pytest.skip(f"Notebook not found: {notebook_path}")
+        notebook_file = ROOT / notebook_path
+        assert notebook_file.exists(), f"missing repo notebook: {notebook_path}"
 
         try:
             notebook = json.loads(notebook_file.read_text(encoding="utf-8"))

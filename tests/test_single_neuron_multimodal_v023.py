@@ -192,6 +192,7 @@ def test_output_not_tracked():
         capture_output=True,
         text=True,
         encoding="utf-8",
+        timeout=120,
     )
     tracked_outputs = [line for line in result.stdout.strip().split("\n") if line]
     assert len(tracked_outputs) == 0, (

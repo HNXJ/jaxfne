@@ -549,7 +549,7 @@ def test_g04_valid_receipt_and_planted_missing_field_rejections(tmp_path: Path):
     p.write_text(json.dumps(doc), encoding="utf-8")
     sums = update_sha256sums(tmp_path)
     assert "r.json" in sums.read_text(encoding="utf-8")
-    res = subprocess.run([sys.executable, "scripts/gdss_telemetry.py", "--check", str(p)], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "scripts/gdss_telemetry.py", "--check", str(p)], capture_output=True, text=True, timeout=120)
     assert res.returncode == 0
 
 
@@ -591,6 +591,7 @@ def test_g04_strict_validation_and_empty_and_symlink(tmp_path: Path):
             capture_output=True,
             text=True,
             encoding="utf-8",
+            timeout=120,
         )
         assert res.returncode != 0, f"CLI accepted bad JSON: {raw}"
 

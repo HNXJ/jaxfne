@@ -63,6 +63,7 @@ def test_fig01_generator_runs():
         text=True,
         encoding="utf-8",
         check=False,
+        timeout=300,
     )
     assert result.returncode == 0, result.stderr or result.stdout
     assert FIG01_FIGURE_PATH.is_file()

@@ -21,10 +21,11 @@ def create_mock_readout(
     if gamma_vals is None:
         gamma_vals = np.linspace(0.2, 0.6, n_contacts)
 
+    rng = np.random.default_rng(0)
     return {
         "freq_hz": np.linspace(1.0, 150.0, 128),
         "pos_from_l4": np.linspace(-3, 3, n_contacts),
-        "relative_power": np.random.randn(128, n_contacts).astype(np.float32),
+        "relative_power": rng.standard_normal((128, n_contacts)).astype(np.float32),
         "alpha_beta": alpha_beta_vals,
         "gamma": gamma_vals,
         "contact_depths_m": np.linspace(0, 0.5, n_contacts),
@@ -70,15 +71,16 @@ def test_spectrolaminar_similarity_bad_match():
 
 def test_spectrolaminar_similarity_bounds():
     """Test that score is always bounded [0, 100]."""
+    rng = np.random.default_rng(1)
     readout = create_mock_readout()
-    target_alpha = np.random.rand(5)
-    target_gamma = np.random.rand(5)
+    target_alpha = rng.random(5)
+    target_gamma = rng.random(5)
 
     for _ in range(10):
         score = spectrolaminar_similarity(
             readout,
-            target_alpha + np.random.randn(5) * 2.0,  # Random targets
-            target_gamma + np.random.randn(5) * 2.0,
+            target_alpha + rng.standard_normal(5) * 2.0,  # Random targets
+            target_gamma + rng.standard_normal(5) * 2.0,
         )
         assert 0.0 <= score <= 100.0, f"Score {score} out of bounds"
 

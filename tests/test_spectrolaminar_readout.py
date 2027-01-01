@@ -44,7 +44,8 @@ def with_positions(request):
 
 def test_spectrolaminar_psd_shape():
     """Test 1: PSD output has correct shape."""
-    signal = np.random.randn(1000, 5).astype(np.float32)
+    rng = np.random.default_rng(1)
+    signal = rng.standard_normal((1000, 5)).astype(np.float32)
 
     freqs, psd = spectrolaminar_psd(signal, n_freqs=128)
 
@@ -54,7 +55,8 @@ def test_spectrolaminar_psd_shape():
 
 def test_spectrolaminar_psd_1d_signal():
     """Test that PSD handles 1D signals."""
-    signal = np.random.randn(1000).astype(np.float32)
+    rng = np.random.default_rng(2)
+    signal = rng.standard_normal(1000).astype(np.float32)
 
     freqs, psd = spectrolaminar_psd(signal, n_freqs=64)
 
@@ -64,7 +66,8 @@ def test_spectrolaminar_psd_1d_signal():
 
 def test_spectrolaminar_psd_finite():
     """Test that PSD output is finite."""
-    signal = np.random.randn(500, 8).astype(np.float32)
+    rng = np.random.default_rng(3)
+    signal = rng.standard_normal((500, 8)).astype(np.float32)
 
     freqs, psd = spectrolaminar_psd(signal)
 
@@ -74,7 +77,8 @@ def test_spectrolaminar_psd_finite():
 
 def test_spectrolaminar_psd_freq_bounds():
     """Test that frequency axis respects bounds."""
-    signal = np.random.randn(500, 4).astype(np.float32)
+    rng = np.random.default_rng(4)
+    signal = rng.standard_normal((500, 4)).astype(np.float32)
     freq_min, freq_max = 5.0, 100.0
 
     freqs, _ = spectrolaminar_psd(signal, freq_min=freq_min, freq_max=freq_max)
@@ -127,8 +131,9 @@ def test_spectrolaminar_psd_constant_signal():
 
 def test_spectrolaminar_bandpower_shape_and_keys():
     """Test that bandpower returns expected keys."""
+    rng = np.random.default_rng(5)
     freqs = np.linspace(1, 150, 128, dtype=np.float32)
-    psd = np.random.rand(128, 5).astype(np.float32)
+    psd = rng.random((128, 5)).astype(np.float32)
 
     bands = {"alpha_beta": (8, 25), "gamma": (40, 150)}
     bandpower = spectrolaminar_bandpower(psd, freqs, bands=bands)
@@ -141,8 +146,9 @@ def test_spectrolaminar_bandpower_shape_and_keys():
 
 def test_spectrolaminar_bandpower_finite():
     """Test that bandpower values are finite."""
+    rng = np.random.default_rng(6)
     freqs = np.linspace(1, 150, 128, dtype=np.float32)
-    psd = np.random.rand(128, 8).astype(np.float32)
+    psd = rng.random((128, 8)).astype(np.float32)
 
     bandpower = spectrolaminar_bandpower(psd, freqs)
 
@@ -157,8 +163,9 @@ def test_spectrolaminar_bandpower_finite():
 
 def test_spectrolaminar_readout_shape_and_keys(with_positions):
     """Test that readout has correct structure."""
+    rng = np.random.default_rng(7)
     neurons = MockNeuronsDataFrame(n=20, with_positions=with_positions)
-    signal = np.random.randn(500, 20).astype(np.float32)
+    signal = rng.standard_normal((500, 20)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -178,8 +185,9 @@ def test_spectrolaminar_readout_shape_and_keys(with_positions):
 
 def test_spectrolaminar_readout_finite():
     """Test that readout arrays are finite."""
+    rng = np.random.default_rng(8)
     neurons = MockNeuronsDataFrame(n=30, areas=["V1"] * 30)
-    signal = np.random.randn(500, 30).astype(np.float32)
+    signal = rng.standard_normal((500, 30)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -191,8 +199,9 @@ def test_spectrolaminar_readout_finite():
 
 def test_spectrolaminar_readout_no_scoring():
     """Test that readout does not include score or pass/fail judgment."""
+    rng = np.random.default_rng(9)
     neurons = MockNeuronsDataFrame(n=20)
-    signal = np.random.randn(500, 20).astype(np.float32)
+    signal = rng.standard_normal((500, 20)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -205,8 +214,9 @@ def test_spectrolaminar_readout_no_scoring():
 
 def test_spectrolaminar_readout_normalized_power(with_positions):
     """Test that band powers sum to ≤ 1 (relative power)."""
+    rng = np.random.default_rng(10)
     neurons = MockNeuronsDataFrame(n=25, with_positions=with_positions)
-    signal = np.random.randn(500, 25).astype(np.float32)
+    signal = rng.standard_normal((500, 25)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -217,8 +227,9 @@ def test_spectrolaminar_readout_normalized_power(with_positions):
 
 def test_spectrolaminar_readout_missing_area(with_positions):
     """Test that readout handles missing area gracefully."""
+    rng = np.random.default_rng(11)
     neurons = MockNeuronsDataFrame(n=20, areas=["V1"] * 20, with_positions=with_positions)
-    signal = np.random.randn(500, 20).astype(np.float32)
+    signal = rng.standard_normal((500, 20)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="PFC")
 
@@ -230,13 +241,14 @@ def test_spectrolaminar_readout_missing_area(with_positions):
 
 def test_spectrolaminar_readout_layer_specificity(with_positions):
     """Test that readout captures depth information."""
+    rng = np.random.default_rng(12)
     neurons = MockNeuronsDataFrame(
         n=30,
         areas=["V1"] * 30,
         layers=["L1"] * 5 + ["L2"] * 5 + ["L3"] * 5 + ["L4"] * 5 + ["L5"] * 5 + ["L6"] * 5,
         with_positions=with_positions,
     )
-    signal = np.random.randn(500, 30).astype(np.float32)
+    signal = rng.standard_normal((500, 30)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1", n_contacts=6)
 
@@ -247,8 +259,9 @@ def test_spectrolaminar_readout_layer_specificity(with_positions):
 
 def test_spectrolaminar_readout_json_serializable(with_positions):
     """Test that readout is JSON-serializable."""
+    rng = np.random.default_rng(13)
     neurons = MockNeuronsDataFrame(n=20, with_positions=with_positions)
-    signal = np.random.randn(300, 20).astype(np.float32)
+    signal = rng.standard_normal((300, 20)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -268,13 +281,14 @@ def test_spectrolaminar_readout_json_serializable(with_positions):
 
 def test_spectrolaminar_readout_n_contacts_limit(with_positions):
     """Test that n_contacts parameter limits contact number."""
+    rng = np.random.default_rng(14)
     neurons = MockNeuronsDataFrame(
         n=30,
         areas=["V1"] * 30,
         layers=["L1"] * 5 + ["L2"] * 5 + ["L3"] * 5 + ["L4"] * 5 + ["L5"] * 5 + ["L6"] * 5,
         with_positions=with_positions,
     )
-    signal = np.random.randn(500, 30).astype(np.float32)
+    signal = rng.standard_normal((500, 30)).astype(np.float32)
 
     readout_3 = spectrolaminar_readout(signal, neurons, area="V1", n_contacts=3)
     readout_6 = spectrolaminar_readout(signal, neurons, area="V1", n_contacts=6)
@@ -285,13 +299,14 @@ def test_spectrolaminar_readout_n_contacts_limit(with_positions):
 
 def test_spectrolaminar_readout_psd_shape_matches_contacts(with_positions):
     """Test that PSD shape matches number of contacts."""
+    rng = np.random.default_rng(15)
     neurons = MockNeuronsDataFrame(
         n=30,
         areas=["V1"] * 30,
         layers=["L1"] * 5 + ["L2"] * 5 + ["L3"] * 5 + ["L4"] * 5 + ["L5"] * 5 + ["L6"] * 5,
         with_positions=with_positions,
     )
-    signal = np.random.randn(500, 30).astype(np.float32)
+    signal = rng.standard_normal((500, 30)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1", n_freqs=128, n_contacts=5)
 
@@ -337,12 +352,13 @@ def test_readout_pos_fallback_matches_explicit_default():
 
 def test_multi_area_readout_shape(with_positions):
     """Test that multi-area readout covers all areas."""
+    rng = np.random.default_rng(16)
     neurons = MockNeuronsDataFrame(
         n=30,
         areas=["V1"] * 10 + ["V4"] * 10 + ["PFC"] * 10,
         with_positions=with_positions,
     )
-    signal = np.random.randn(500, 30).astype(np.float32)
+    signal = rng.standard_normal((500, 30)).astype(np.float32)
 
     readouts = multi_area_spectrolaminar_readout(signal, neurons)
 
@@ -352,11 +368,12 @@ def test_multi_area_readout_shape(with_positions):
 
 def test_multi_area_readout_finite():
     """Test that multi-area readout has all finite values."""
+    rng = np.random.default_rng(17)
     neurons = MockNeuronsDataFrame(
         n=40,
         areas=["V1"] * 20 + ["PFC"] * 20,
     )
-    signal = np.random.randn(500, 40).astype(np.float32)
+    signal = rng.standard_normal((500, 40)).astype(np.float32)
 
     readouts = multi_area_spectrolaminar_readout(signal, neurons)
 
@@ -373,8 +390,9 @@ def test_multi_area_readout_finite():
 
 def test_readout_does_not_export_score():
     """Test that readout does not compute or export objective scores."""
+    rng = np.random.default_rng(18)
     neurons = MockNeuronsDataFrame(n=10)
-    signal = np.random.randn(200, 10).astype(np.float32)
+    signal = rng.standard_normal((200, 10)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -386,8 +404,9 @@ def test_readout_does_not_export_score():
 
 def test_readout_includes_metadata_dict():
     """Test that readout includes explicit metadata sub-dict."""
+    rng = np.random.default_rng(19)
     neurons = MockNeuronsDataFrame(n=10)
-    signal = np.random.randn(200, 10).astype(np.float32)
+    signal = rng.standard_normal((200, 10)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -398,8 +417,9 @@ def test_readout_includes_metadata_dict():
 
 def test_readout_metadata_score_computed_false():
     """Test that metadata says score_computed=false."""
+    rng = np.random.default_rng(20)
     neurons = MockNeuronsDataFrame(n=10)
-    signal = np.random.randn(200, 10).astype(np.float32)
+    signal = rng.standard_normal((200, 10)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -408,8 +428,9 @@ def test_readout_metadata_score_computed_false():
 
 def test_readout_metadata_proxy_safe():
     """Test that metadata is proxy-safe."""
+    rng = np.random.default_rng(21)
     neurons = MockNeuronsDataFrame(n=10)
-    signal = np.random.randn(200, 10).astype(np.float32)
+    signal = rng.standard_normal((200, 10)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -421,8 +442,9 @@ def test_readout_metadata_proxy_safe():
 
 def test_readout_metadata_json_serializable():
     """Test that readout metadata is JSON-serializable."""
+    rng = np.random.default_rng(22)
     neurons = MockNeuronsDataFrame(n=10)
-    signal = np.random.randn(200, 10).astype(np.float32)
+    signal = rng.standard_normal((200, 10)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 
@@ -441,8 +463,9 @@ def test_readout_metadata_json_serializable():
 
 def test_readout_metadata_bands_defined():
     """Test that metadata includes band definitions."""
+    rng = np.random.default_rng(23)
     neurons = MockNeuronsDataFrame(n=10)
-    signal = np.random.randn(200, 10).astype(np.float32)
+    signal = rng.standard_normal((200, 10)).astype(np.float32)
 
     readout = spectrolaminar_readout(signal, neurons, area="V1")
 

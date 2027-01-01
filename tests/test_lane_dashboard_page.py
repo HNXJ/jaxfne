@@ -24,7 +24,7 @@ def test_page_has_template_shim_and_stamp(tmp_path):
     for n in SETS:
         (dash / f"{n}.json").write_text(json.dumps({"rows": [{"id": n}]}))
     rc = subprocess.run([sys.executable, str(TOOL), "--dash", str(dash), "--out", str(out)],
-                        capture_output=True, text=True)
+                        capture_output=True, text=True, timeout=120)
     assert rc.returncode == 0, rc.stderr
     page = (out / "index.html").read_text(encoding="utf-8")
     tpl = (DIR / "template" / "index.html").read_text(encoding="utf-8")
@@ -41,7 +41,7 @@ def test_page_has_template_shim_and_stamp(tmp_path):
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_app_js_parses():
-    rc = subprocess.run(["node", "--check", str(DIR / "template" / "app.js")], capture_output=True, text=True)
+    rc = subprocess.run(["node", "--check", str(DIR / "template" / "app.js")], capture_output=True, text=True, timeout=120)
     assert rc.returncode == 0, rc.stderr
 
 
