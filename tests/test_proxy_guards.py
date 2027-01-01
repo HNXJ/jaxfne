@@ -12,18 +12,25 @@ from scipy import signal as scipy_signal
 
 from jaxfne.fields.probes import CanonicalSource
 from jaxfne.fields.proxy import (
+    LinearReadout,
+    cable_filter_report,
     cable_filter_sources,
     cable_filter_tau,
+    construct_source_tensor,
     cross_area_coherence,
     csd_tensor,
     exponential_synaptic_trace,
     filtered_spike_source,
+    make_laminar_connectivity,
+    population_rate,
     project_laminar_sources,
     project_model_sources,
     spectrolaminar_bandpower,
     spectrolaminar_psd,
     spectrolaminar_readout,
+    spectrolaminar_similarity,
     synaptic_current,
+    validate_source_field_status,
 )
 from jaxfne.vis import core as vis_core
 
@@ -313,3 +320,224 @@ def test_cross_area_coherence_rejects_non_1d_and_bad_freq_args():
     ):
         with pytest.raises(ValueError, match="freq"):
             cross_area_coherence(x, y, dt_ms=0.5, freq_min=fmin, freq_max=fmax)
+
+
+# ============================================================================
+# construct_source_tensor dtype promotion, shape check, and spike_proxy report
+# ============================================================================
+
+
+@pytest.mark.parametrize("dtype", [jnp.int32, jnp.bool_])
+def test_construct_source_tensor_promotes_int_and_bool_before_scale(dtype):
+    arr = jnp.array([[1, 0], [1, 1]], dtype=dtype)
+    src_a, _ = construct_source_tensor(
+        mode="total_membrane_current_proxy",
+        total_membrane_current=arr,
+        scale=0.5,
+    )
+    assert src_a.dtype == jnp.float32
+    np.testing.assert_allclose(np.asarray(src_a), [[0.5, 0.0], [0.5, 0.5]])
+
+    src_b, _ = construct_source_tensor(
+        mode="decomposed_cap_ion_plus_synaptic_proxy",
+        decomposed_cap_ion=arr,
+        synaptic_current=arr,
+        scale=0.25,
+    )
+    assert src_b.dtype == jnp.float32
+    np.testing.assert_allclose(np.asarray(src_b), [[0.5, 0.0], [0.5, 0.5]])
+
+    src_s, rep_s = construct_source_tensor(
+        mode="spike_proxy",
+        spike_proxy=arr,
+        scale=0.5,
+    )
+    assert src_s.dtype == jnp.float32
+    np.testing.assert_allclose(np.asarray(src_s), [[0.5, 0.0], [0.5, 0.5]])
+    assert rep_s["double_count_evidence"]["synaptic_term"] == "not_applicable_spike_proxy"
+
+
+def test_construct_source_tensor_rejects_decomposed_shape_mismatch():
+    cap_ion = jnp.ones((4, 3), dtype=jnp.float32)
+    syn = jnp.ones((1, 3), dtype=jnp.float32)
+    with pytest.raises(ValueError, match="shape"):
+        construct_source_tensor(
+            mode="decomposed_cap_ion_plus_synaptic_proxy",
+            decomposed_cap_ion=cap_ion,
+            synaptic_current=syn,
+        )
+
+
+# ============================================================================
+# cable_filter_sources tau_s rank check and cable_filter_report edge cases
+# ============================================================================
+
+
+@pytest.mark.parametrize("bad_tau_shape", [(), (3, 1), (1, 3)])
+def test_cable_filter_sources_rejects_non_1d_tau_s(bad_tau_shape):
+    sources = jnp.ones((8, 3), dtype=jnp.float32)
+    tau_s = jnp.full(bad_tau_shape, 0.002, dtype=jnp.float32)
+    with pytest.raises(ValueError, match="1D"):
+        cable_filter_sources(sources, tau_s, dt_ms=0.5)
+
+
+def test_cable_filter_report_handles_empty_and_nonpositive_and_overflow():
+    empty_rep = cable_filter_report(jnp.array([], dtype=jnp.float32))
+    assert empty_rep["tau_s_mean"] is None
+    assert empty_rep["tau_s_min"] is None
+    assert empty_rep["tau_s_max"] is None
+    assert empty_rep["cutoff_hz_mean"] is None
+
+    zero_rep = cable_filter_report(jnp.array([0.0, 0.01], dtype=jnp.float32))
+    assert zero_rep["cutoff_hz_mean"] is None
+
+    neg_rep = cable_filter_report(jnp.array([-0.01, 0.01], dtype=jnp.float32))
+    assert neg_rep["cutoff_hz_mean"] is None
+
+    tiny_rep = cable_filter_report(np.array([1e-320], dtype=np.float64))
+    assert tiny_rep["cutoff_hz_mean"] is None
+
+
+# ============================================================================
+# filtered_spike_source rank and cell_type length checks
+# ============================================================================
+
+
+def test_filtered_spike_source_validates_spikes_ndim_and_cell_types():
+    with pytest.raises(ValueError, match="2D"):
+        filtered_spike_source(jnp.ones((8,), dtype=jnp.float32), {"cell_type": ["E"]})
+    with pytest.raises(ValueError, match="cell_type"):
+        filtered_spike_source(jnp.ones((8, 3), dtype=jnp.float32), {"cell_type": ["E", "PV"]})
+
+
+# ============================================================================
+# population_rate rejects bool and np.bool_ dt_ms
+# ============================================================================
+
+
+@pytest.mark.parametrize("bad_dt", [True, np.bool_(True), False, np.bool_(False)])
+def test_population_rate_rejects_bool_dt_ms(bad_dt):
+    spikes = jnp.ones((10, 2), dtype=jnp.float32)
+    with pytest.raises(ValueError, match="dt_ms"):
+        population_rate(spikes, dt_ms=bad_dt)
+
+
+# ============================================================================
+# LinearReadout __post_init__ validates W.ndim == 2
+# ============================================================================
+
+
+@pytest.mark.parametrize("bad_w_shape", [(4,), (2, 3, 4)])
+def test_linear_readout_rejects_non_2d_weights(bad_w_shape):
+    with pytest.raises(ValueError, match="2D"):
+        LinearReadout(name="bad", W=jnp.ones(bad_w_shape, dtype=jnp.float32))
+
+
+# ============================================================================
+# spectrolaminar_similarity empty gamma and mismatched correlation lengths
+# ============================================================================
+
+
+def test_spectrolaminar_similarity_handles_empty_gamma_and_mismatched_lengths():
+    ro_empty_gamma = {"alpha_beta": np.array([0.8, 0.2]), "gamma": np.array([])}
+    assert spectrolaminar_similarity(ro_empty_gamma) == 50.0
+
+    ro_ok = {"alpha_beta": np.array([0.8, 0.2]), "gamma": np.array([0.2, 0.8])}
+    assert spectrolaminar_similarity(ro_ok, np.array([0.8, 0.2]), np.array([])) == 50.0
+
+    ro_mismatch = {"alpha_beta": np.array([0.8, 0.5, 0.2]), "gamma": np.array([0.2, 0.8])}
+    score = spectrolaminar_similarity(ro_mismatch)
+    assert np.isfinite(score)
+    assert 0.0 <= score <= 100.0
+
+
+# ============================================================================
+# validate_source_field_status negated calibration strings
+# ============================================================================
+
+
+@pytest.mark.parametrize(
+    "status,expected",
+    [
+        ("not_calibrated", False),
+        ("non_calibrated", False),
+        ("not-calibrated", False),
+        ("non calibrated", False),
+        ("un_calibrated", False),
+        ("uncalibrated_izhikevich_native_current", False),
+        ("calibrated_and_uncalibrated", False),
+        ("recalibrated", False),
+        ("calibrated", True),
+        ("calibrated_empirical", True),
+    ],
+)
+def test_validate_source_field_status_calibration_tokens(status, expected):
+    report = validate_source_field_status(
+        None,
+        cfg_metadata={"source_calibration_status": status},
+    )
+    assert report["is_calibrated"] is expected
+
+
+# ============================================================================
+# make_laminar_connectivity local_decay_m and empty-area exclusions
+# ============================================================================
+
+
+@pytest.mark.parametrize("bad_decay", [0.0, -0.001, float("nan"), float("inf"), True])
+def test_make_laminar_connectivity_rejects_invalid_local_decay_m(bad_decay):
+    import pandas as pd
+
+    neurons = pd.DataFrame(
+        {"area": ["V1", "V1"], "layer": ["L2", "L4"], "cell_type": ["E", "E"]}
+    )
+    pos = np.zeros((2, 3), dtype=np.float32)
+    with pytest.raises(ValueError, match="local_decay_m"):
+        make_laminar_connectivity(neurons, pos, local_decay_m=bad_decay)
+
+
+def test_make_laminar_connectivity_excludes_empty_area_from_ff_fb():
+    import pandas as pd
+
+    # Empty-area neuron L2 E -> V2 (rank 1) L4 E would have delta=1 if "" got rank 0.
+    # Also V2 (rank 1) L2 E -> empty-area L5 E would have delta=-1 (FB) if "" got rank 0.
+    neurons = pd.DataFrame(
+        {
+            "area": ["", "V1", "V2"],
+            "layer": ["L2", "L4", "L4"],
+            "cell_type": ["E", "E", "E"],
+        }
+    )
+    pos = np.zeros((3, 3), dtype=np.float32)
+    out = make_laminar_connectivity(
+        neurons, pos, seed=0, p_feedforward=1.0, p_feedback=1.0, p_local_e=0.0
+    )
+    W = np.asarray(out["W"])
+    assert np.all(W[:, 0] == 0.0)
+    assert np.all(W[0, :] == 0.0)
+
+    neurons_fb = pd.DataFrame(
+        {
+            "area": ["", "V1", "V2"],
+            "layer": ["L5", "L4", "L2"],
+            "cell_type": ["E", "E", "E"],
+        }
+    )
+    out_fb = make_laminar_connectivity(
+        neurons_fb, pos, seed=0, p_feedforward=1.0, p_feedback=1.0, p_local_e=0.0
+    )
+    W_fb = np.asarray(out_fb["W"])
+    assert np.all(W_fb[0, :] == 0.0)
+    assert np.all(W_fb[:, 0] == 0.0)
+
+
+# ============================================================================
+# csd_tensor rejects complex inputs
+# ============================================================================
+
+
+@pytest.mark.parametrize("cdtype", [jnp.complex64])
+def test_csd_tensor_rejects_complex_input(cdtype):
+    phi = jnp.array([[1.0 + 2.0j, 2.0 + 1.0j, 3.0 + 0.0j, 4.0 - 1.0j]], dtype=cdtype)
+    with pytest.raises(ValueError, match="complex"):
+        csd_tensor(phi, dz=0.5)
