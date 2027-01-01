@@ -125,12 +125,12 @@ _HILL_GRAD_MODES = ("exact", "regularized", "surrogate_zero")
 
 
 def _is_bool_like(value: Any) -> bool:
-    if isinstance(value, bool):
-        return True
-    if hasattr(value, "dtype"):
-        return bool(jnp.issubdtype(value.dtype, jnp.bool_))
-    with jax.ensure_compile_time_eval():
-        return bool(jnp.issubdtype(jnp.asarray(value).dtype, jnp.bool_))
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, bool):
+            return True
+        if hasattr(leaf, "dtype") and bool(jnp.issubdtype(leaf.dtype, jnp.bool_)):
+            return True
+    return False
 
 
 def _finite_refused(value: Any) -> bool:

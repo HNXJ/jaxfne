@@ -149,6 +149,19 @@ def test_hill_occupancy_rejects_bool_and_float32_overflow_after_cast():
         jms.hill_occupancy(c32, 1.0, 1.0, float("nan"))
 
 
+def test_hill_occupancy_traced_list_and_mixed_bool_under_jit():
+    """Traced elements inside Python lists/tuples work under jax.jit; mixed bool lists are rejected."""
+    c32 = jnp.asarray([1.0, 2.0], dtype=jnp.float32)
+
+    out = jax.jit(lambda ec: jms.hill_occupancy(c32, [ec, 1.0], 1.0, 1.0))(jnp.asarray(1.0, dtype=jnp.float32))
+    np.testing.assert_allclose(out, jnp.asarray([0.5, 2.0 / 3.0], dtype=jnp.float32), rtol=1e-6)
+
+    with pytest.raises(ValueError, match="bool"):
+        jms.hill_occupancy(c32, [True, 1.0], 1.0, 1.0)
+    with pytest.raises(ValueError, match="bool"):
+        jax.jit(lambda ec: jms.hill_occupancy(c32, [ec, True], 1.0, 1.0))(jnp.asarray(1.0, dtype=jnp.float32))
+
+
 def test_mechanisms_and_observation_promote_integer_inputs_to_float():
     """Non-floating inputs promote to default float dtype instead of truncating constants to int."""
     # nernst_potential_mV
