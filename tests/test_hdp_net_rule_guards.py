@@ -13,6 +13,7 @@ from jaxfne.hdp_rule import (
     HDPRuleDescriptor,
     HDPRuleUpdate,
     _trace_decay_dH,
+    _trace_tau,
     apply_registered_rule_update,
     check_hdp_rule_params,
     get_hdp_rule,
@@ -202,6 +203,48 @@ def test_trace_decay_grad_wrt_dt_preserved_when_dt_ms_set():
     assert bool(jnp.isfinite(g_with))
     assert float(jnp.abs(g_with)) > 0.0
     np.testing.assert_allclose(np.asarray(g_with), np.asarray(g_without), rtol=1e-5, atol=1e-7)
+
+    # Finite-diff vs jax.grad at both dt == dt_ms and dt != dt_ms.
+    eps = 1e-3
+    for dt_val in (1.0, 2.5):
+        dt0 = jnp.asarray(dt_val, dtype=jnp.float32)
+        g_ad = float(jax.grad(loss_with_dt_ms)(dt0))
+        fd = float(
+            (loss_with_dt_ms(jnp.asarray(dt_val + eps, dtype=jnp.float32))
+             - loss_with_dt_ms(jnp.asarray(dt_val - eps, dtype=jnp.float32)))
+            / (2.0 * eps)
+        )
+        np.testing.assert_allclose(g_ad, fd, rtol=1e-3, atol=1e-5)
+
+
+def test_trace_decay_jit_and_vmap_respect_dt_when_not_dt_ms():
+    h = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    spk = jnp.array([0.0, 1.0], dtype=jnp.float32)
+    tau = 10.0
+    dts = jnp.array([0.5, 1.0, 2.5], dtype=jnp.float32)
+
+    got_jit = jax.jit(lambda dt: _trace_decay_dH(h, spk, dt, tau, dt_ms=1.0))(
+        jnp.asarray(2.5, dtype=jnp.float32)
+    )
+    ref_jit = _trace_decay_dH(h, spk, jnp.asarray(2.5, dtype=jnp.float32), tau, dt_ms=None)
+    np.testing.assert_allclose(np.asarray(got_jit), np.asarray(ref_jit), rtol=0.0, atol=0.0)
+
+    got_vmap = jax.vmap(lambda dt: _trace_decay_dH(h, spk, dt, tau, dt_ms=1.0))(dts)
+    ref_vmap = jax.vmap(lambda dt: _trace_decay_dH(h, spk, dt, tau, dt_ms=None))(dts)
+    # Off-nominal dt values must match jnp.expm1(-dt / tau) exactly.
+    np.testing.assert_allclose(np.asarray(got_vmap[0]), np.asarray(ref_vmap[0]), rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(np.asarray(got_vmap[2]), np.asarray(ref_vmap[2]), rtol=0.0, atol=0.0)
+    # Nominal dt == dt_ms stays within 1 float32 ulp of jnp.expm1.
+    np.testing.assert_allclose(np.asarray(got_vmap[1]), np.asarray(ref_vmap[1]), rtol=1e-6, atol=1e-7)
+
+
+@pytest.mark.parametrize(
+    "bad_tau",
+    (1e40, 1e-50, True, np.bool_(True), np.array(True), 10**400),
+)
+def test_trace_tau_rejects_float32_overflow_underflow_and_bool(bad_tau):
+    with pytest.raises(ValueError, match="finite and > 0"):
+        _trace_tau(bad_tau, jnp.float32, "tau_plus")
 
 
 def test_trace_ltp_dt_zero_finite():

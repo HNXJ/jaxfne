@@ -608,15 +608,28 @@ _TRACE_H_BOUNDS = (0.0, 1000000.0)
 def _trace_tau(value: Any, dtype: jnp.dtype, name: str) -> float | jnp.ndarray:
     if isinstance(value, jax.core.Tracer):
         return jnp.asarray(value, dtype=dtype)
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be finite and > 0, not bool; got {value!r}")
     try:
-        arr = np.asarray(value)
-    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
+        raw = np.asarray(value)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
         return jnp.asarray(value, dtype=dtype)
-    if not bool(np.all(np.isfinite(arr))) or bool(np.any(arr <= 0)):
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}") from exc
+    if raw.dtype == np.bool_:
+        raise ValueError(f"{name} must be finite and > 0, not bool; got {value!r}")
+    if np.iscomplexobj(raw):
         raise ValueError(f"{name} must be finite and > 0, got {value!r}")
-    if arr.ndim == 0 and not isinstance(value, (bool, np.bool_)):
-        return float(arr)
-    return jnp.asarray(value, dtype=dtype)
+    np_dtype = np.dtype(jnp.dtype(dtype))
+    try:
+        casted = np.asarray(value, dtype=np_dtype)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}") from exc
+    if not bool(np.all(np.isfinite(casted))) or bool(np.any(casted <= 0)):
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if casted.ndim == 0:
+        return float(casted)
+    return jnp.asarray(casted, dtype=dtype)
 
 
 def _trace_decay_dH(
@@ -629,15 +642,23 @@ def _trace_decay_dH(
     tau_arr = jnp.asarray(tau, dtype=H.dtype)
     expm1_jax = jnp.expm1(-dt / tau_arr)
     if dt_ms is not None and not isinstance(tau, jax.core.Tracer):
-        np_dtype = np.dtype(jnp.dtype(H.dtype))
+        np_dtype = np.dtype(jnp.dtype(expm1_jax.dtype))
         try:
             tau_val = np.asarray(tau, dtype=np_dtype)
             expm1_host = jnp.asarray(
                 np.expm1(-np.asarray(dt_ms, dtype=np_dtype) / tau_val),
-                dtype=H.dtype,
+                dtype=expm1_jax.dtype,
             )
-            # Keep bit-identical host expm1 across eager/JIT while preserving AD wrt dt.
-            expm1_v = expm1_host + (expm1_jax - jax.lax.stop_gradient(expm1_jax))
+            # Keep bit-identical host expm1 at dt == dt_ms across eager/JIT
+            # while preserving AD and true dt dependence whenever dt != dt_ms.
+            expm1_st = expm1_host + (expm1_jax - jax.lax.stop_gradient(expm1_jax))
+            expm1_st = jnp.where(jnp.isfinite(expm1_jax), expm1_st, expm1_jax)
+            expm1_v = jnp.where(
+                jnp.asarray(dt, dtype=expm1_jax.dtype)
+                == jnp.asarray(dt_ms, dtype=expm1_jax.dtype),
+                expm1_st,
+                expm1_jax,
+            )
         except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
             expm1_v = expm1_jax
     else:
