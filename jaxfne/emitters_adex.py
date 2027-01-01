@@ -12,6 +12,7 @@ Function-level only. Configuration, construct and simulate wiring is not here.
 
 from __future__ import annotations
 
+import functools
 import math
 import numbers
 from collections.abc import Mapping, Sequence
@@ -882,6 +883,109 @@ EDGE_DELIVERIES = ("all_edges", "event")
 _EVENT_TIER_GROWTH = 8
 
 
+class _EventDeliveryArrays(NamedTuple):
+    """Device arrays backing event-driven delayed-edge delivery (no closures)."""
+
+    src_d: jax.Array
+    seg_d: jax.Array
+    w_d: jax.Array
+    gm_d: jax.Array | None
+    seg_c: jax.Array
+    w_c: jax.Array
+    gm_c: jax.Array | None
+    start_c: jax.Array
+    deg_c: jax.Array
+    off: jax.Array
+    caps_j: jax.Array
+
+
+class _EventDeliverySpec(NamedTuple):
+    """Static metadata for :func:`_event_deliver`."""
+
+    caps: tuple[int, ...]
+    n_src: int
+    E: int
+    n_out: int
+    dtype: Any
+
+
+def _event_deliver(
+    arrays: _EventDeliveryArrays,
+    spec: _EventDeliverySpec,
+    active: jax.Array,
+    g_t: jax.Array | None = None,
+) -> jax.Array:
+    """Apply event-driven delivery using explicit array and static spec arguments."""
+    one = jnp.asarray(1.0, spec.dtype)
+
+    def _all_edges(act, gain):
+        w = arrays.w_d if arrays.gm_d is None else arrays.w_d * jnp.where(arrays.gm_d, gain, one)
+        return jax.ops.segment_sum(
+            jnp.where(act[arrays.src_d], w, 0.0), arrays.seg_d, num_segments=spec.n_out
+        )
+
+    if not spec.caps:
+        return _all_edges(active, g_t)
+
+    def _tier(cap):
+        def run(act, gain):
+            ids = jnp.nonzero(act, size=cap, fill_value=spec.n_src)[0]
+            slot = arrays.start_c[ids][:, None] + arrays.off[None, :]
+            slot = jnp.where(arrays.off[None, :] < arrays.deg_c[ids][:, None], slot, spec.E).reshape(-1)
+            w = arrays.w_c[slot]
+            if arrays.gm_c is not None:
+                w = w * jnp.where(arrays.gm_c[slot], gain, one)
+            return jnp.zeros((spec.n_out,), spec.dtype).at[arrays.seg_c[slot]].add(w, mode="drop")
+
+        return run
+
+    branches = [_tier(c) for c in spec.caps] + [_all_edges]
+    n = jnp.sum(active, dtype=jnp.int32)
+    return jax.lax.switch(jnp.sum(n > arrays.caps_j, dtype=jnp.int32), branches, active, g_t)
+
+
+def _event_delivery_core(src, n_src, seg, absw, gain_mask, n_out, dtype):
+    """Build explicit ``(arrays, spec, info)`` for event-driven delayed-edge delivery."""
+    src = np.asarray(src, dtype=np.int64)
+    seg = np.asarray(seg, dtype=np.int64)
+    absw = np.asarray(absw, dtype=np.float64)
+    E = int(src.size)
+    perm = np.argsort(src, kind="stable")
+    deg = np.bincount(src, minlength=n_src)
+    start = np.zeros(n_src + 1, np.int64)
+    np.cumsum(deg, out=start[1:])
+    D = int(deg.max())
+    by_seg = np.argsort(seg, kind="stable")
+    same = seg[by_seg][1:] == seg[by_seg][:-1]
+    src_by_seg = src[by_seg]
+    order_exact = bool(np.all(src_by_seg[1:][same] >= src_by_seg[:-1][same]))
+    caps: list[int] = []
+    k = _EVENT_TIER_GROWTH
+    while k < n_src and 2 * k * D <= E:
+        caps.append(k)
+        k *= _EVENT_TIER_GROWTH
+
+    arrays = _EventDeliveryArrays(
+        src_d=jnp.asarray(src, jnp.int32),
+        seg_d=jnp.asarray(seg, jnp.int32),
+        w_d=jnp.asarray(absw, dtype),
+        gm_d=None if gain_mask is None else jnp.asarray(gain_mask),
+        # CSR arrays with one pad slot at index E: weight 0, target n_out (dropped).
+        seg_c=jnp.asarray(np.append(seg[perm], n_out), jnp.int32),
+        w_c=jnp.asarray(np.append(absw[perm], 0.0), dtype),
+        gm_c=None if gain_mask is None else jnp.asarray(np.append(np.asarray(gain_mask)[perm], False)),
+        start_c=jnp.asarray(start, jnp.int32),  # start_c[n_src] = E: the fill source's slots pad
+        deg_c=jnp.asarray(np.append(deg, 0), jnp.int32),
+        off=jnp.arange(D, dtype=jnp.int32),
+        caps_j=jnp.asarray(caps, jnp.int32),
+    )
+    spec = _EventDeliverySpec(
+        caps=tuple(caps), n_src=int(n_src), E=E, n_out=int(n_out), dtype=dtype
+    )
+    info = {"tiers": caps, "max_out_degree": D, "n_sources": int(n_src), "order_exact": order_exact}
+    return arrays, spec, info
+
+
 def _event_delivery(src, n_src, seg, absw, gain_mask, n_out, dtype):
     """Per-step synaptic sum over the out-edges of active sources only.
 
@@ -908,64 +1012,11 @@ def _event_delivery(src, n_src, seg, absw, gain_mask, n_out, dtype):
     GPU atomics make neither path deterministic); otherwise they may differ by
     rounding.
     """
-    src = np.asarray(src, dtype=np.int64)
-    seg = np.asarray(seg, dtype=np.int64)
-    absw = np.asarray(absw, dtype=np.float64)
-    E = int(src.size)
-    perm = np.argsort(src, kind="stable")
-    deg = np.bincount(src, minlength=n_src)
-    start = np.zeros(n_src + 1, np.int64)
-    np.cumsum(deg, out=start[1:])
-    D = int(deg.max())
-    by_seg = np.argsort(seg, kind="stable")
-    same = seg[by_seg][1:] == seg[by_seg][:-1]
-    src_by_seg = src[by_seg]
-    order_exact = bool(np.all(src_by_seg[1:][same] >= src_by_seg[:-1][same]))
-    caps: list[int] = []
-    k = _EVENT_TIER_GROWTH
-    while k < n_src and 2 * k * D <= E:
-        caps.append(k)
-        k *= _EVENT_TIER_GROWTH
-
-    one = jnp.asarray(1.0, dtype)
-    src_d = jnp.asarray(src, jnp.int32)
-    seg_d = jnp.asarray(seg, jnp.int32)
-    w_d = jnp.asarray(absw, dtype)
-    gm_d = None if gain_mask is None else jnp.asarray(gain_mask)
-    # CSR arrays with one pad slot at index E: weight 0, target n_out (dropped).
-    seg_c = jnp.asarray(np.append(seg[perm], n_out), jnp.int32)
-    w_c = jnp.asarray(np.append(absw[perm], 0.0), dtype)
-    gm_c = None if gain_mask is None else jnp.asarray(np.append(np.asarray(gain_mask)[perm], False))
-    start_c = jnp.asarray(start, jnp.int32)  # start_c[n_src] = E: the fill source's slots pad
-    deg_c = jnp.asarray(np.append(deg, 0), jnp.int32)
-    off = jnp.arange(D, dtype=jnp.int32)
-
-    def _all_edges(active, g_t):
-        w = w_d if gm_d is None else w_d * jnp.where(gm_d, g_t, one)
-        return jax.ops.segment_sum(jnp.where(active[src_d], w, 0.0), seg_d, num_segments=n_out)
-
-    def _tier(cap):
-        def run(active, g_t):
-            ids = jnp.nonzero(active, size=cap, fill_value=n_src)[0]
-            slot = start_c[ids][:, None] + off[None, :]
-            slot = jnp.where(off[None, :] < deg_c[ids][:, None], slot, E).reshape(-1)
-            w = w_c[slot]
-            if gm_c is not None:
-                w = w * jnp.where(gm_c[slot], g_t, one)
-            return jnp.zeros((n_out,), dtype).at[seg_c[slot]].add(w, mode="drop")
-
-        return run
-
-    branches = [_tier(c) for c in caps] + [_all_edges]
-    caps_j = jnp.asarray(caps, jnp.int32)
+    arrays, spec, info = _event_delivery_core(src, n_src, seg, absw, gain_mask, n_out, dtype)
 
     def deliver(active, g_t=None):
-        if not caps:
-            return _all_edges(active, g_t)
-        n = jnp.sum(active, dtype=jnp.int32)
-        return jax.lax.switch(jnp.sum(n > caps_j, dtype=jnp.int32), branches, active, g_t)
+        return _event_deliver(arrays, spec, active, g_t)
 
-    info = {"tiers": caps, "max_out_degree": D, "n_sources": int(n_src), "order_exact": order_exact}
     return deliver, info
 
 
@@ -1151,6 +1202,403 @@ def _validate_source_feedback(
         "lag_steps": lag_steps,
         "M": sf_M,
     }
+
+
+class _AdExScanConfig(NamedTuple):
+    """Hashable static configuration for the hoisted ``_run_adex_scan`` kernel."""
+
+    N: int
+    R: int
+    L: int
+    M: int
+    E: int
+    n_steps: int
+    dt_ms: float
+    step_order: str
+    record_v: bool
+    has_zero: bool
+    n_rounds: int
+    event_spec: _EventDeliverySpec | None
+    has_gain: bool
+    has_mask: bool
+    onset_j: int
+    has_rep: bool
+    ext_mode: str
+    d_ext: int
+    rec_ext: int
+    grp_G: int
+    grp_sizes: tuple[int, ...]
+    mentry_sizes: tuple[int, ...]
+    mentry_offs: tuple[int, ...]
+    window: tuple[int, int] | None
+    checkpoint_every: int | None
+    sf_mode: str | None
+    sf_lag: int
+    sf_M: int
+    dtype: Any
+
+
+class _AdExScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_adex_scan` (never closed over)."""
+
+    param_arrays: tuple[jax.Array, ...]
+    decay_j: jax.Array
+    rev_j: jax.Array
+    I_const: jax.Array
+    pre_j: jax.Array
+    seg_j: jax.Array
+    absw_j: jax.Array
+    lag_j: jax.Array
+    event_arrays: _EventDeliveryArrays | None
+    src_pre_j: jax.Array | None
+    src_lag_j: jax.Array | None
+    gain_mask_j: jax.Array | None
+    gain_sched_j: jax.Array | None
+    gain0_j: jax.Array | None
+    pre0_j: jax.Array | None
+    seg0_j: jax.Array | None
+    absw0_j: jax.Array | None
+    has_out0_j: jax.Array | None
+    mask_j: jax.Array | None
+    rep_j: jax.Array | None
+    rep_lam_j: jax.Array | None
+    rep_base: Any
+    targets_j: jax.Array | None
+    w_ext_j: jax.Array | None
+    lam_f: jax.Array | None
+    lam_1d: jax.Array | None
+    lam_2d: jax.Array | None
+    grp_unorder_j: jax.Array | None
+    grp_base: Any
+    mt_j: jax.Array | None
+    md_j: jax.Array | None
+    mr_j: jax.Array | None
+    mw_j: jax.Array | None
+    mlam_f: jax.Array | None
+    mlam_v: jax.Array | None
+    mlam_2d: jax.Array | None
+    sf_R_j: jax.Array | None
+    sf_C_j: jax.Array | None
+    sf_D_j: jax.Array | None
+    sf_q_rep_j: jax.Array | None
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_adex_scan(cfg: _AdExScanConfig, consts: _AdExScanConsts, base_carry0, I_all):
+    """Module-level jitted scan kernel for :func:`simulate_adex`.
+
+    Every array input arrives through ``consts``, ``base_carry0``, or ``I_all``, and every
+    control-flow/shape choice lives in the hashable ``cfg``, so repeated calls with identical
+    structure hit JAX's in-memory compilation cache without closing over or retaining arrays.
+    """
+    N = cfg.N
+    R = cfg.R
+    L = cfg.L
+    M = cfg.M
+    E = cfg.E
+    dt_ms = cfg.dt_ms
+    step_order = cfg.step_order
+    record_v = cfg.record_v
+    has_zero = cfg.has_zero
+    n_rounds = cfg.n_rounds
+    dtype = cfg.dtype
+    params = AdExParams(*consts.param_arrays, labels=())
+    has_ext = cfg.ext_mode in ("ext", "ext0")
+    use_grouped = cfg.grp_G > 0
+
+    def _arrivals(ring, t):
+        """Conductance increments ``[N, R]`` from the delayed edges arriving at step ``t``."""
+        if not E:
+            return jnp.zeros((N, R), dtype)
+        if cfg.event_spec is not None:
+            assert consts.event_arrays is not None
+            assert consts.src_pre_j is not None and consts.src_lag_j is not None
+            g_t = None if not cfg.has_gain else consts.gain_sched_j[t]
+            return _event_deliver(
+                consts.event_arrays,
+                cfg.event_spec,
+                ring[(t - consts.src_lag_j) % L, consts.src_pre_j],
+                g_t,
+            ).reshape(N, R)
+        arrived = ring[(t - consts.lag_j) % L, consts.pre_j]
+        if not cfg.has_gain:
+            return jax.ops.segment_sum(
+                jnp.where(arrived, consts.absw_j, 0.0), consts.seg_j, num_segments=N * R
+            ).reshape(N, R)
+        g_t = consts.gain_sched_j[t]
+        w_eff = consts.absw_j * jnp.where(consts.gain_mask_j, g_t, jnp.asarray(1.0, dtype))
+        return jax.ops.segment_sum(
+            jnp.where(arrived, w_eff, 0.0), consts.seg_j, num_segments=N * R
+        ).reshape(N, R)
+
+    def _step_conductance_and_adex(V, w, ref, g, I_t, t, rep_po, I_fb):
+        """Step 4-5: synaptic current (plus optional ``I_fb`` last) and AdEx update."""
+        if not has_zero:
+            V_step4 = V
+            I_tot = jnp.sum(g * (consts.rev_j[None, :] - V[:, None]), axis=1) + I_t
+            if I_fb is not None:
+                I_tot = I_tot + I_fb
+            (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
+            n_unres = n_done = None
+        else:
+            I_tot = jnp.sum(g * (consts.rev_j[None, :] - V[:, None]), axis=1) + I_t
+            if I_fb is not None:
+                I_tot = I_tot + I_fb
+            (V1, w1, ref1), spk0 = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
+            if cfg.has_rep:
+                spk0 = jnp.where(consts.rep_j, rep_po, spk0)
+            if cfg.has_mask:
+                spk0 = spk0 & ~(consts.mask_j & (t >= cfg.onset_j))
+            V_pre, w_pre, ref_pre = V, w, ref
+
+            def _fp_cond(fp_carry):
+                _, _, _, _, _, prev_new, done = fp_carry
+                return (done < n_rounds) & jnp.any(prev_new & consts.has_out0_j)
+
+            def _fp_round(fp_carry):
+                spk_acc, Vc, wc, refc, gc, prev_new, done = fp_carry
+                if consts.gain0_j is None:
+                    add0 = jax.ops.segment_sum(
+                        jnp.where(prev_new[consts.pre0_j], consts.absw0_j, 0.0),
+                        consts.seg0_j,
+                        num_segments=N * R,
+                    ).reshape(N, R)
+                else:
+                    g_t0 = consts.gain_sched_j[t]
+                    w0_eff = consts.absw0_j * jnp.where(
+                        consts.gain0_j, g_t0, jnp.asarray(1.0, dtype)
+                    )
+                    add0 = jax.ops.segment_sum(
+                        jnp.where(prev_new[consts.pre0_j], w0_eff, 0.0),
+                        consts.seg0_j,
+                        num_segments=N * R,
+                    ).reshape(N, R)
+                gc = gc + add0
+                I_2 = jnp.sum(gc * (consts.rev_j[None, :] - V_pre[:, None]), axis=1) + I_t
+                if I_fb is not None:
+                    I_2 = I_2 + I_fb
+                (Vn, wn, refn), spkn = adex_step(
+                    (V_pre, w_pre, ref_pre), I_2, params, dt_ms, step_order
+                )
+                if cfg.has_rep:
+                    spkn = jnp.where(consts.rep_j, rep_po, spkn)
+                if cfg.has_mask:
+                    spkn = spkn & ~(consts.mask_j & (t >= cfg.onset_j))
+                take = ~spk_acc
+                Vc = jnp.where(take, Vn, Vc)
+                wc = jnp.where(take, wn, wc)
+                refc = jnp.where(take, refn, refc)
+                return (spk_acc | spkn, Vc, wc, refc, gc, spkn & ~spk_acc, done + 1)
+
+            spk_acc, V, w, ref, g, _prev, n_done = jax.lax.while_loop(
+                _fp_cond, _fp_round, (spk0, V1, w1, ref1, g, spk0, jnp.int32(0))
+            )
+            spk = spk_acc
+            V_step4 = V_pre
+            n_unres = jnp.sum(_prev & consts.has_out0_j).astype(jnp.int32)
+        if cfg.has_rep:
+            spk = jnp.where(consts.rep_j, rep_po, spk)
+        if cfg.has_mask:
+            spk = spk & ~(consts.mask_j & (t >= cfg.onset_j))
+        return V, w, ref, g, spk, V_step4, n_unres, n_done
+
+    def _pack_out(spk, V, n_unres, n_done):
+        if has_zero:
+            return (spk, V, n_unres, n_done) if record_v else (spk, n_unres, n_done)
+        return (spk, V) if record_v else spk
+
+    def _draw_ext(t, ks):
+        if use_grouped:
+            assert consts.grp_base is not None and consts.grp_unorder_j is not None
+            lam_g = consts.lam_2d[t]
+            segs = [
+                jax.random.poisson(
+                    jax.random.fold_in(jax.random.fold_in(consts.grp_base, g), t),
+                    lam_g[g],
+                    shape=(cfg.grp_sizes[g],),
+                )
+                for g in range(cfg.grp_G)
+            ]
+            extc = jnp.concatenate(segs)[consts.grp_unorder_j].astype(jnp.int32)
+        elif consts.lam_1d is None and consts.lam_2d is None:
+            extc = jax.random.poisson(ks, consts.lam_f, shape=(M,)).astype(jnp.int32)
+        elif consts.lam_2d is None:
+            extc = jax.random.poisson(ks, consts.lam_1d[t], shape=(M,)).astype(jnp.int32)
+        else:
+            extc = jax.random.poisson(ks, consts.lam_2d[t], shape=(M,)).astype(jnp.int32)
+        if cfg.window is not None:
+            t0, t1 = cfg.window
+            extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
+        return extc
+
+    def _body_impl(carry, I_t, I_fb):
+        V, w, ref, g, ring, ering, t, rkey = carry
+        if has_ext:
+            rkey, ks = jax.random.split(rkey)
+        else:
+            ks = None
+        rep_po = (
+            jax.random.poisson(jax.random.fold_in(consts.rep_base, t), consts.rep_lam_j, shape=(N,)) > 0
+            if cfg.has_rep
+            else None
+        )
+        I_t = consts.I_const if I_t is None else I_t
+        g = g * consts.decay_j[None, :] + _arrivals(ring, t)
+        if has_ext:
+            earr = ering[(t - cfg.d_ext) % L]
+            g = g.at[consts.targets_j, cfg.rec_ext].add(consts.w_ext_j * earr.astype(dtype))
+        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
+            V, w, ref, g, I_t, t, rep_po, I_fb
+        )
+        ring = ring.at[t % L].set(spk)
+        if has_ext:
+            extc = _draw_ext(t, ks)
+            ering = ering.at[t % L].set(extc)
+        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
+            spk, V, n_unres, n_done
+        )
+
+    def _body0_impl(carry, I_t, I_fb):
+        V, w, ref, g, ring, ering, t, rkey = carry
+        rkey, ks = jax.random.split(rkey)
+        rep_po = (
+            jax.random.poisson(jax.random.fold_in(consts.rep_base, t), consts.rep_lam_j, shape=(N,)) > 0
+            if cfg.has_rep
+            else None
+        )
+        I_t = consts.I_const if I_t is None else I_t
+        g = g * consts.decay_j[None, :] + _arrivals(ring, t)
+        extc = _draw_ext(t, ks)
+        g = g.at[consts.targets_j, cfg.rec_ext].add(consts.w_ext_j * extc.astype(dtype))
+        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
+            V, w, ref, g, I_t, t, rep_po, I_fb
+        )
+        ring = ring.at[t % L].set(spk)
+        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
+            spk, V, n_unres, n_done
+        )
+
+    def _bodyM_impl(carry, I_t, I_fb):
+        V, w, ref, g, ring, ering, t, rkey = carry
+        split_all = jax.vmap(jax.random.split)(rkey)
+        rep_po = (
+            jax.random.poisson(jax.random.fold_in(consts.rep_base, t), consts.rep_lam_j, shape=(N,)) > 0
+            if cfg.has_rep
+            else None
+        )
+        rkey, kss = split_all[:, 0], split_all[:, 1]
+        I_t = consts.I_const if I_t is None else I_t
+        g = g * consts.decay_j[None, :] + _arrivals(ring, t)
+        rows_m = (t - consts.md_j) % L
+        earr = ering[rows_m, jnp.arange(M)]
+        g = g.at[consts.mt_j, consts.mr_j].add(consts.mw_j * earr.astype(dtype))
+        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
+            V, w, ref, g, I_t, t, rep_po, I_fb
+        )
+        ring = ring.at[t % L].set(spk)
+        segs = []
+        for _e, _size in enumerate(cfg.mentry_sizes):
+            _off = cfg.mentry_offs[_e]
+            if consts.mlam_f is not None:
+                segs.append(
+                    jax.random.poisson(kss[_e], consts.mlam_f, shape=(_size,)).astype(jnp.int32)
+                )
+            elif consts.mlam_v is not None:
+                segs.append(jax.random.poisson(kss[_e], consts.mlam_v[_off:_off + _size]))
+            else:
+                assert consts.mlam_2d is not None
+                segs.append(jax.random.poisson(kss[_e], consts.mlam_2d[t, _off:_off + _size]))
+        extc = jnp.concatenate(segs).astype(jnp.int32)
+        if cfg.window is not None:
+            t0, t1 = cfg.window
+            extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
+        ering = ering.at[t % L].set(extc)
+        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
+            spk, V, n_unres, n_done
+        )
+
+    step_impl = (
+        _body0_impl if cfg.ext_mode == "ext0"
+        else (_bodyM_impl if cfg.ext_mode == "extm" else _body_impl)
+    )
+    if cfg.sf_mode is None:
+        def scan_body(carry, I_t):
+            next_carry, _, _, out = step_impl(carry, I_t, None)
+            return next_carry, out
+
+        if cfg.checkpoint_every is not None:
+            ck = cfg.checkpoint_every
+            n_chunks = cfg.n_steps // ck
+            I_chunks = (
+                None if I_all is None else I_all.reshape((n_chunks, ck, *I_all.shape[1:]))
+            )
+
+            @jax.checkpoint
+            def _chunk_fn(carry, chunk_I):
+                return jax.lax.scan(scan_body, carry, chunk_I, length=ck)
+
+            final_carry, ys_chunks = jax.lax.scan(
+                _chunk_fn, base_carry0, I_chunks, length=n_chunks
+            )
+            ys = jax.tree_util.tree_map(
+                lambda a: a.reshape((cfg.n_steps, *a.shape[2:])), ys_chunks
+            )
+        else:
+            final_carry, ys = jax.lax.scan(
+                scan_body, base_carry0, I_all, length=cfg.n_steps
+            )
+        return final_carry, ys, None
+    if cfg.sf_mode == "record_only":
+        assert consts.sf_R_j is not None
+
+        def scan_body(carry, I_t):
+            next_carry, V_step4, g_step4, out = step_impl(carry, I_t, None)
+            I_jr = g_step4 * (consts.rev_j[None, :] - V_step4[:, None])
+            q_t = jnp.einsum("mnr,nr->m", consts.sf_R_j, I_jr, precision=jax.lax.Precision.HIGHEST)
+            return next_carry, (out, q_t)
+
+        final_carry, (ys, q_trace) = jax.lax.scan(
+            scan_body, base_carry0, I_all, length=cfg.n_steps
+        )
+        return final_carry, ys, q_trace
+    if cfg.sf_mode == "closed_loop":
+        assert consts.sf_R_j is not None and consts.sf_C_j is not None and consts.sf_D_j is not None
+        q_ring0 = jnp.zeros((cfg.sf_lag, cfg.sf_M), dtype)
+        self_ring0 = jnp.zeros((cfg.sf_lag, N), dtype)
+
+        def scan_body(carry, I_t):
+            base_carry, q_ring, self_ring = carry
+            t = base_carry[6]
+            slot = t % cfg.sf_lag
+            I_fb = jnp.matmul(consts.sf_C_j, q_ring[slot], precision=jax.lax.Precision.HIGHEST) - self_ring[slot]
+            next_base, V_step4, g_step4, out = step_impl(base_carry, I_t, I_fb)
+            I_jr = g_step4 * (consts.rev_j[None, :] - V_step4[:, None])
+            q_t = jnp.einsum("mnr,nr->m", consts.sf_R_j, I_jr, precision=jax.lax.Precision.HIGHEST)
+            self_t = jnp.sum(consts.sf_D_j * I_jr, axis=1)
+            q_ring = q_ring.at[slot].set(q_t)
+            self_ring = self_ring.at[slot].set(self_t)
+            return (next_base, q_ring, self_ring), (out, q_t)
+
+        (final_carry, _, _), (ys, q_trace) = jax.lax.scan(
+            scan_body, (base_carry0, q_ring0, self_ring0), I_all, length=cfg.n_steps
+        )
+        return final_carry, ys, q_trace
+    assert cfg.sf_mode == "replay" and consts.sf_C_j is not None and consts.sf_q_rep_j is not None
+    q_ring0 = jnp.zeros((cfg.sf_lag, cfg.sf_M), dtype)
+
+    def scan_body(carry, I_t):
+        base_carry, q_ring = carry
+        t = base_carry[6]
+        slot = t % cfg.sf_lag
+        I_fb = jnp.matmul(consts.sf_C_j, q_ring[slot], precision=jax.lax.Precision.HIGHEST)
+        next_base, _, _, out = step_impl(base_carry, I_t, I_fb)
+        q_ring = q_ring.at[slot].set(consts.sf_q_rep_j[t])
+        return (next_base, q_ring), out
+
+    (final_carry, _), ys = jax.lax.scan(
+        scan_body, (base_carry0, q_ring0), I_all, length=cfg.n_steps
+    )
+    return final_carry, ys, consts.sf_q_rep_j
 
 
 def simulate_adex(
@@ -1755,7 +2203,10 @@ def simulate_adex(
     seg_j = jnp.asarray(edges["post"] * R + edges["receptor"], jnp.int32)
     absw_j = jnp.asarray(np.abs(edges["weight"]), dtype)
     lag_j = jnp.asarray(delay_eff, jnp.int32)
-    deliver = None
+    event_arrays: _EventDeliveryArrays | None = None
+    event_spec: _EventDeliverySpec | None = None
+    src_pre_j: jax.Array | None = None
+    src_lag_j: jax.Array | None = None
     event_info = None
     if edge_delivery == "event" and not E:
         event_info = {"tiers": [], "max_out_degree": 0, "n_sources": 0, "order_exact": True}
@@ -1768,30 +2219,16 @@ def simulate_adex(
         )
         src_pre_j = jnp.asarray(src_key // (L + 1), jnp.int32)
         src_lag_j = jnp.asarray(src_key % (L + 1), jnp.int32)
-        deliver, event_info = _event_delivery(
+        event_arrays, event_spec, event_info = _event_delivery_core(
             src_of_edge.reshape(-1), int(src_key.size), edges["post"] * R + edges["receptor"],
             np.abs(edges["weight"]), None if gain_mask_j is None else np.asarray(gain_mask_j),
             N * R, dtype,
         )
 
-    def _arrivals(ring, t):
-        """Conductance increments ``[N, R]`` from the delayed edges arriving at step ``t``."""
-        if not E:
-            return jnp.zeros((N, R), dtype)
-        if deliver is not None:
-            g_t = None if gain_mask_j is None else gain_sched_j[t]
-            return deliver(ring[(t - src_lag_j) % L, src_pre_j], g_t).reshape(N, R)
-        arrived = ring[(t - lag_j) % L, pre_j]
-        if gain_mask_j is None:
-            return jax.ops.segment_sum(
-                jnp.where(arrived, absw_j, 0.0), seg_j, num_segments=N * R
-            ).reshape(N, R)
-        g_t = gain_sched_j[t]
-        w_eff = absw_j * jnp.where(gain_mask_j, g_t, jnp.asarray(1.0, dtype))
-        return jax.ops.segment_sum(
-            jnp.where(arrived, w_eff, 0.0), seg_j, num_segments=N * R
-        ).reshape(N, R)
-
+    pre0_j: jax.Array | None = None
+    seg0_j: jax.Array | None = None
+    absw0_j: jax.Array | None = None
+    has_out0_j: jax.Array | None = None
     if has_zero:
         assert zero is not None
         pre0_j = jnp.asarray(zero["pre"], jnp.int32)
@@ -1801,21 +2238,24 @@ def simulate_adex(
     decay_r = np.exp(-dt_ms / tau) if decay == "exp" else 1.0 - dt_ms / tau
     decay_j = jnp.asarray(decay_r, dtype)
     rev_j = jnp.asarray(rev, dtype)
+    targets_j: jax.Array | None = None
+    w_ext_j: jax.Array | None = None
+    rec_ext = 0
+    lam_f: jax.Array | None = None
+    lam_1d: jax.Array | None = None
+    lam_2d: jax.Array | None = None
+    grp_G = 0
+    grp_sizes: tuple[int, ...] = ()
+    grp_unorder_j: jax.Array | None = None
+    grp_base: Any = None
     if ext is not None:
         targets_j = jnp.asarray(ext["targets"], jnp.int32)
         w_ext_j = jnp.asarray(ext["weight"], dtype)
         rec_ext = int(ext["receptor"])
         lam_kind, lam_val = ext["lambda"]
-        grp_G = 0
-        grp_sizes: list[int] = []
-        grp_unorder_j = None
-        grp_base = None
         if lam_kind == "scalar":
-            lam_f: Any = float(lam_val)
-            lam_1d = None
-            lam_2d = None
+            lam_f = jnp.asarray(float(lam_val), dtype)
         else:
-            lam_f = None
             sched = np.asarray(lam_val, dtype=np.float64)
             if sched.ndim == 1:
                 if sched.shape[0] != n_steps:
@@ -1824,23 +2264,30 @@ def simulate_adex(
                         f"({n_steps},); got {sched.shape}"
                     )
                 lam_1d = jnp.asarray(sched, dtype)
-                lam_2d = None
             elif grouped is None:
                 if sched.shape != (n_steps, M):
                     raise ValueError(
                         "ext_lambda schedule with per-target rates must have shape "
                         f"({n_steps}, {M}); got {sched.shape}"
                     )
-                lam_1d = None
                 lam_2d = jnp.asarray(sched, dtype)
             else:
                 assert grouped is not None
-                lam_1d = None
                 lam_2d = jnp.asarray(sched, dtype)
                 grp_G = int(grouped["G"])
-                grp_sizes = [int(s) for s in grouped["sizes"]]
+                grp_sizes = tuple(int(s) for s in grouped["sizes"])
                 grp_unorder_j = jnp.asarray(grouped["unorder"])
                 grp_base = ext["key"]
+    mt_j: jax.Array | None = None
+    md_j: jax.Array | None = None
+    mr_j: jax.Array | None = None
+    mw_j: jax.Array | None = None
+    mlam_f: jax.Array | None = None
+    mlam_v: jax.Array | None = None
+    mlam_2d: jax.Array | None = None
+    mentry_sizes: tuple[int, ...] = ()
+    mentry_offs: tuple[int, ...] = ()
+    mkey0: Any = None
     if extm is not None:
         assert ext is None
         mt_j = jnp.asarray(extm["targets"], jnp.int32)
@@ -1856,16 +2303,10 @@ def simulate_adex(
         )
         mlam_kind, mlam_val = extm["lambda"]
         if mlam_kind == "scalar":
-            mlam_f: Any = float(mlam_val)
-            mlam_v = None
-            mlam_2d = None
+            mlam_f = jnp.asarray(float(mlam_val), dtype)
         elif mlam_kind == "vector":
-            mlam_f = None
             mlam_v = jnp.asarray(np.asarray(mlam_val, dtype=np.float64), dtype)
-            mlam_2d = None
         else:
-            mlam_f = None
-            mlam_v = None
             sched_m = np.asarray(mlam_val, dtype=np.float64)
             if sched_m.shape != (n_steps, M):
                 raise ValueError(
@@ -1918,223 +2359,6 @@ def simulate_adex(
         if sf_mode == "closed_loop"
         else None
     )
-
-    def _step_conductance_and_adex(V, w, ref, g, I_t, t, rep_po, I_fb):
-        """Step 4-5: synaptic current (plus optional ``I_fb`` last) and AdEx update."""
-        if not has_zero:
-            V_step4 = V
-            I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-            if I_fb is not None:
-                I_tot = I_tot + I_fb
-            (V, w, ref), spk = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-            n_unres = n_done = None
-        else:
-            # Declared intra-step fixed point: round 0 is the step above, then
-            # further rounds re-step every not-yet-spiked cell from the same
-            # pre-step (V, w, ref) with the delay-0 arrivals folded into g, until
-            # no newly spiked cell owns a delay-0 out-edge (quiescence) or R
-            # rounds have run. A round with no such cell adds no conductance, so
-            # stopping there changes nothing.
-            I_tot = jnp.sum(g * (rev_j[None, :] - V[:, None]), axis=1) + I_t
-            if I_fb is not None:
-                I_tot = I_tot + I_fb
-            (V1, w1, ref1), spk0 = adex_step((V, w, ref), I_tot, params, dt_ms, step_order)
-            if rep_j is not None:
-                spk0 = jnp.where(rep_j, rep_po, spk0)
-            if mask_j is not None:
-                # Silencing acts before the fixed point: a masked cell never
-                # enters spk_acc, so its spike reaches no delay-0 target.
-                spk0 = spk0 & ~(mask_j & (t >= onset_j))
-            V_pre, w_pre, ref_pre = V, w, ref
-
-            def _fp_cond(fp_carry):
-                _, _, _, _, _, prev_new, done = fp_carry
-                return (done < n_rounds) & jnp.any(prev_new & has_out0_j)
-
-            def _fp_round(fp_carry):
-                spk_acc, Vc, wc, refc, gc, prev_new, done = fp_carry
-                if gain0_j is None:
-                    add0 = jax.ops.segment_sum(
-                        jnp.where(prev_new[pre0_j], absw0_j, 0.0),
-                        seg0_j,
-                        num_segments=N * R,
-                    ).reshape(N, R)
-                else:
-                    g_t0 = gain_sched_j[t]
-                    w0_eff = absw0_j * jnp.where(
-                        gain0_j, g_t0, jnp.asarray(1.0, dtype))
-                    add0 = jax.ops.segment_sum(
-                        jnp.where(prev_new[pre0_j], w0_eff, 0.0),
-                        seg0_j,
-                        num_segments=N * R,
-                    ).reshape(N, R)
-                gc = gc + add0
-                I_2 = jnp.sum(gc * (rev_j[None, :] - V_pre[:, None]), axis=1) + I_t
-                if I_fb is not None:
-                    I_2 = I_2 + I_fb
-                (Vn, wn, refn), spkn = adex_step(
-                    (V_pre, w_pre, ref_pre), I_2, params, dt_ms, step_order
-                )
-                if rep_j is not None:
-                    spkn = jnp.where(rep_j, rep_po, spkn)
-                if mask_j is not None:
-                    spkn = spkn & ~(mask_j & (t >= onset_j))
-                take = ~spk_acc
-                Vc = jnp.where(take, Vn, Vc)
-                wc = jnp.where(take, wn, wc)
-                refc = jnp.where(take, refn, refc)
-                return (spk_acc | spkn, Vc, wc, refc, gc, spkn & ~spk_acc, done + 1)
-
-            spk_acc, V, w, ref, g, _prev, n_done = jax.lax.while_loop(
-                _fp_cond, _fp_round, (spk0, V1, w1, ref1, g, spk0, jnp.int32(0))
-            )
-            spk = spk_acc
-            V_step4 = V_pre
-            # Cells that newly spiked in the final round and own delay-0
-            # out-edges: their same-step outputs were never delivered.
-            n_unres = jnp.sum(_prev & has_out0_j).astype(jnp.int32)
-        if rep_j is not None:
-            spk = jnp.where(rep_j, rep_po, spk)
-        if mask_j is not None:
-            spk = spk & ~(mask_j & (t >= onset_j))
-        return V, w, ref, g, spk, V_step4, n_unres, n_done
-
-    def _pack_out(spk, V, n_unres, n_done):
-        if has_zero:
-            return (spk, V, n_unres, n_done) if record_v else (spk, n_unres, n_done)
-        return (spk, V) if record_v else spk
-
-    def _body_impl(carry, I_t, I_fb):
-        V, w, ref, g, ring, ering, t, rkey = carry
-        if ext is not None:
-            rkey, ks = jax.random.split(rkey)
-        rep_po = (
-            jax.random.poisson(jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
-            if rep_j is not None
-            else None
-        )
-        I_t = I_const if I_t is None else I_t
-        g = g * decay_j[None, :] + _arrivals(ring, t)
-        if ext is not None:
-            earr = ering[(t - d_ext) % L]
-            g = g.at[targets_j, rec_ext].add(w_ext_j * earr.astype(dtype))
-        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
-            V, w, ref, g, I_t, t, rep_po, I_fb
-        )
-        ring = ring.at[t % L].set(spk)
-        if ext is not None:
-            if grouped is not None:
-                assert grp_base is not None and grp_unorder_j is not None
-                lam_g = lam_2d[t]
-                segs = [
-                    jax.random.poisson(
-                        jax.random.fold_in(jax.random.fold_in(grp_base, g), t),
-                        lam_g[g],
-                        shape=(grp_sizes[g],),
-                    )
-                    for g in range(grp_G)
-                ]
-                extc = jnp.concatenate(segs)[grp_unorder_j].astype(jnp.int32)
-            elif lam_1d is None and lam_2d is None:
-                lam_t = lam_f
-                extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-            elif lam_2d is None:
-                lam_t = lam_1d[t]
-                extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-            else:
-                lam_t = lam_2d[t]
-                extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-            if window is not None:
-                t0, t1 = window
-                extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
-            ering = ering.at[t % L].set(extc)
-        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
-            spk, V, n_unres, n_done
-        )
-
-    def _body0_impl(carry, I_t, I_fb):
-        """Same-step external drive (``d_ext == 0``): the count drawn for step t acts at t."""
-        V, w, ref, g, ring, ering, t, rkey = carry
-        rkey, ks = jax.random.split(rkey)
-        rep_po = (
-            jax.random.poisson(jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
-            if rep_j is not None
-            else None
-        )
-        I_t = I_const if I_t is None else I_t
-        g = g * decay_j[None, :] + _arrivals(ring, t)
-        if grouped is not None:
-            assert grp_base is not None and grp_unorder_j is not None
-            lam_g = lam_2d[t]
-            segs = [
-                jax.random.poisson(
-                    jax.random.fold_in(jax.random.fold_in(grp_base, g), t),
-                    lam_g[g],
-                    shape=(grp_sizes[g],),
-                )
-                for g in range(grp_G)
-            ]
-            extc = jnp.concatenate(segs)[grp_unorder_j].astype(jnp.int32)
-        elif lam_1d is None and lam_2d is None:
-            lam_t = lam_f
-            extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-        elif lam_2d is None:
-            lam_t = lam_1d[t]
-            extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-        else:
-            lam_t = lam_2d[t]
-            extc = jax.random.poisson(ks, lam_t, shape=(M,)).astype(jnp.int32)
-        if window is not None:
-            t0, t1 = window
-            extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
-        g = g.at[targets_j, rec_ext].add(w_ext_j * extc.astype(dtype))
-        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
-            V, w, ref, g, I_t, t, rep_po, I_fb
-        )
-        ring = ring.at[t % L].set(spk)
-        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
-            spk, V, n_unres, n_done
-        )
-
-    def _bodyM_impl(carry, I_t, I_fb):
-        """Delayed multi-target drive: one Poisson stream per entry."""
-        V, w, ref, g, ring, ering, t, rkey = carry
-        split_all = jax.vmap(jax.random.split)(rkey)
-        rep_po = (
-            jax.random.poisson(jax.random.fold_in(rep_base, t), rep_lam_j, shape=(N,)) > 0
-            if rep_j is not None
-            else None
-        )
-        rkey, kss = split_all[:, 0], split_all[:, 1]
-        I_t = I_const if I_t is None else I_t
-        g = g * decay_j[None, :] + _arrivals(ring, t)
-        rows_m = (t - md_j) % L
-        earr = ering[rows_m, jnp.arange(M)]
-        g = g.at[mt_j, mr_j].add(mw_j * earr.astype(dtype))
-        V, w, ref, g, spk, V_step4, n_unres, n_done = _step_conductance_and_adex(
-            V, w, ref, g, I_t, t, rep_po, I_fb
-        )
-        ring = ring.at[t % L].set(spk)
-        segs = []
-        for _e, _size in enumerate(mentry_sizes):
-            _off = mentry_offs[_e]
-            if mlam_f is not None:
-                segs.append(
-                    jax.random.poisson(kss[_e], mlam_f, shape=(_size,)).astype(jnp.int32)
-                )
-            elif mlam_v is not None:
-                segs.append(jax.random.poisson(kss[_e], mlam_v[_off:_off + _size]))
-            else:
-                assert mlam_2d is not None
-                segs.append(jax.random.poisson(kss[_e], mlam_2d[t, _off:_off + _size]))
-        extc = jnp.concatenate(segs).astype(jnp.int32)
-        if window is not None:
-            t0, t1 = window
-            extc = jnp.where((t >= t0) & (t < t1), extc, jnp.zeros_like(extc))
-        ering = ering.at[t % L].set(extc)
-        return (V, w, ref, g, ring, ering, t + 1, rkey), V_step4, g, _pack_out(
-            spk, V, n_unres, n_done
-        )
 
     if state is not None or return_state:
         if edge_delivery == "event":
@@ -2204,101 +2428,99 @@ def simulate_adex(
             jnp.int32(0),
             rkey0,
         )
-    step_impl = (
-        _body0_impl if (ext is not None and d_ext == 0)
-        else (_bodyM_impl if use_multi else _body_impl)
-    )
-    ringf = eringf = tf = rkeyf = None
     if checkpoint_every is not None and sf_mode is not None:
         raise ValueError("checkpoint_every is currently supported only when source_feedback is None")
-    if sf_mode is None:
-        def scan_body(carry, I_t):
-            next_carry, _, _, out = step_impl(carry, I_t, None)
-            return next_carry, out
-
-        if checkpoint_every is not None:
-            is_int = isinstance(checkpoint_every, (int, np.integer)) and not isinstance(checkpoint_every, bool)
-            ck = int(checkpoint_every) if is_int else 0
-            if ck < 1 or (int(n_steps) % ck) != 0:
-                raise ValueError(
-                    f"checkpoint_every must be a positive divisor of n_steps ({n_steps}); got {checkpoint_every!r}"
-                )
-            if has_zero:
-                raise ValueError("checkpoint_every is not supported with delay-0 fixed-point edges")
-            n_chunks = int(n_steps) // ck
-            I_chunks = (
-                None if I_all is None else I_all.reshape((n_chunks, ck, *I_all.shape[1:]))
+    ck: int | None = None
+    if sf_mode is None and checkpoint_every is not None:
+        is_int = isinstance(checkpoint_every, (int, np.integer)) and not isinstance(checkpoint_every, bool)
+        ck = int(checkpoint_every) if is_int else 0
+        if ck < 1 or (int(n_steps) % ck) != 0:
+            raise ValueError(
+                f"checkpoint_every must be a positive divisor of n_steps ({n_steps}); got {checkpoint_every!r}"
             )
-
-            @jax.checkpoint
-            def _chunk_fn(carry, chunk_I):
-                return jax.lax.scan(scan_body, carry, chunk_I, length=ck)
-
-            (V, w, ref, g, ringf, eringf, tf, rkeyf), ys_chunks = jax.lax.scan(
-                _chunk_fn, base_carry0, I_chunks, length=n_chunks
-            )
-            ys = jax.tree_util.tree_map(
-                lambda a: a.reshape((int(n_steps), *a.shape[2:])), ys_chunks
-            )
-        else:
-            if _scan_cache is not None:
-                # Chunks of one stream pass identical kernel arguments, so the first chunk's body
-                # serves them all and a chunk of a length already run reuses the compiled scan.
-                scan_body = _scan_cache.setdefault("scan_body", scan_body)
-            (V, w, ref, g, ringf, eringf, tf, rkeyf), ys = jax.lax.scan(
-                scan_body, base_carry0, I_all, length=n_steps
-            )
-        q_trace = None
-    elif sf_mode == "record_only":
-        assert sf_R_j is not None
-
-        def scan_body(carry, I_t):
-            next_carry, V_step4, g_step4, out = step_impl(carry, I_t, None)
-            I_jr = g_step4 * (rev_j[None, :] - V_step4[:, None])
-            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr, precision=jax.lax.Precision.HIGHEST)
-            return next_carry, (out, q_t)
-
-        (V, w, ref, g, _, _, _, _), (ys, q_trace) = jax.lax.scan(
-            scan_body, base_carry0, I_all, length=n_steps
-        )
-    elif sf_mode == "closed_loop":
-        assert sf_R_j is not None and sf_C_j is not None and sf_D_j is not None
-        q_ring0 = jnp.zeros((sf_lag, sf_M), dtype)
-        self_ring0 = jnp.zeros((sf_lag, N), dtype)
-
-        def scan_body(carry, I_t):
-            base_carry, q_ring, self_ring = carry
-            t = base_carry[6]
-            slot = t % sf_lag
-            I_fb = jnp.matmul(sf_C_j, q_ring[slot], precision=jax.lax.Precision.HIGHEST) - self_ring[slot]
-            next_base, V_step4, g_step4, out = step_impl(base_carry, I_t, I_fb)
-            I_jr = g_step4 * (rev_j[None, :] - V_step4[:, None])
-            q_t = jnp.einsum("mnr,nr->m", sf_R_j, I_jr, precision=jax.lax.Precision.HIGHEST)
-            self_t = jnp.sum(sf_D_j * I_jr, axis=1)
-            q_ring = q_ring.at[slot].set(q_t)
-            self_ring = self_ring.at[slot].set(self_t)
-            return (next_base, q_ring, self_ring), (out, q_t)
-
-        ((V, w, ref, g, _, _, _, _), _, _), (ys, q_trace) = jax.lax.scan(
-            scan_body, (base_carry0, q_ring0, self_ring0), I_all, length=n_steps
-        )
-    else:
-        assert sf_mode == "replay" and sf_C_j is not None and sf_q_rep_j is not None
-        q_ring0 = jnp.zeros((sf_lag, sf_M), dtype)
-
-        def scan_body(carry, I_t):
-            base_carry, q_ring = carry
-            t = base_carry[6]
-            slot = t % sf_lag
-            I_fb = jnp.matmul(sf_C_j, q_ring[slot], precision=jax.lax.Precision.HIGHEST)
-            next_base, _, _, out = step_impl(base_carry, I_t, I_fb)
-            q_ring = q_ring.at[slot].set(sf_q_rep_j[t])
-            return (next_base, q_ring), out
-
-        ((V, w, ref, g, _, _, _, _), _), ys = jax.lax.scan(
-            scan_body, (base_carry0, q_ring0), I_all, length=n_steps
-        )
-        q_trace = sf_q_rep_j
+        if has_zero:
+            raise ValueError("checkpoint_every is not supported with delay-0 fixed-point edges")
+    del _scan_cache  # kept for signature compatibility; module-level _run_adex_scan reuses compiles
+    ext_mode = (
+        "ext0" if (ext is not None and d_ext == 0)
+        else ("extm" if use_multi else ("ext" if ext is not None else "none"))
+    )
+    scan_cfg = _AdExScanConfig(
+        N=N,
+        R=R,
+        L=L,
+        M=M,
+        E=E,
+        n_steps=int(n_steps),
+        dt_ms=float(dt_ms),
+        step_order=step_order,
+        record_v=bool(record_v),
+        has_zero=has_zero,
+        n_rounds=n_rounds,
+        event_spec=event_spec,
+        has_gain=gain_mask_j is not None,
+        has_mask=mask_j is not None,
+        onset_j=onset_j,
+        has_rep=rep_j is not None,
+        ext_mode=ext_mode,
+        d_ext=d_ext,
+        rec_ext=rec_ext,
+        grp_G=grp_G,
+        grp_sizes=grp_sizes,
+        mentry_sizes=mentry_sizes,
+        mentry_offs=mentry_offs,
+        window=None if window is None else (int(window[0]), int(window[1])),
+        checkpoint_every=ck,
+        sf_mode=sf_mode,
+        sf_lag=sf_lag,
+        sf_M=sf_M,
+        dtype=dtype,
+    )
+    scan_consts = _AdExScanConsts(
+        param_arrays=tuple(params[:-1]),
+        decay_j=decay_j,
+        rev_j=rev_j,
+        I_const=I_const,
+        pre_j=pre_j,
+        seg_j=seg_j,
+        absw_j=absw_j,
+        lag_j=lag_j,
+        event_arrays=event_arrays,
+        src_pre_j=src_pre_j,
+        src_lag_j=src_lag_j,
+        gain_mask_j=gain_mask_j,
+        gain_sched_j=gain_sched_j,
+        gain0_j=gain0_j,
+        pre0_j=pre0_j,
+        seg0_j=seg0_j,
+        absw0_j=absw0_j,
+        has_out0_j=has_out0_j,
+        mask_j=mask_j,
+        rep_j=rep_j,
+        rep_lam_j=rep_lam_j,
+        rep_base=rep_base,
+        targets_j=targets_j,
+        w_ext_j=w_ext_j,
+        lam_f=lam_f,
+        lam_1d=lam_1d,
+        lam_2d=lam_2d,
+        grp_unorder_j=grp_unorder_j,
+        grp_base=grp_base,
+        mt_j=mt_j,
+        md_j=md_j,
+        mr_j=mr_j,
+        mw_j=mw_j,
+        mlam_f=mlam_f,
+        mlam_v=mlam_v,
+        mlam_2d=mlam_2d,
+        sf_R_j=sf_R_j,
+        sf_C_j=sf_C_j,
+        sf_D_j=sf_D_j,
+        sf_q_rep_j=sf_q_rep_j,
+    )
+    (V, w, ref, g, ringf, eringf, tf, rkeyf), ys, q_trace = _run_adex_scan(
+        scan_cfg, scan_consts, base_carry0, I_all
+    )
 
     result = {
         "spikes": ys[0] if (record_v or has_zero) else ys,
