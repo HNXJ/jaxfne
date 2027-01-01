@@ -61,7 +61,9 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     ``v_traces`` is (time, cells) or (batch, time, cells); ``pre``/``post``
     are int edge-index arrays of equal length.
     """
-    if isinstance(shift_steps, bool):
+    if isinstance(shift_steps, bool) or (
+        hasattr(shift_steps, "dtype") and str(shift_steps.dtype) == "bool"
+    ):
         raise ValueError("shift_steps must be a positive int, not bool")
     try:
         shift = int(shift_steps)
@@ -131,11 +133,14 @@ def mcdp_factors(v_traces, pre, post, shift_steps, smooth_k=None):
     pre_ss = (pv ** 2).sum(axis=-2)
     post_ss = (qv ** 2).sum(axis=-2)
     num = (pv * qv).sum(axis=-2)
-    active_ss = (pre_ss > 0.0) & (post_ss > 0.0)
+    overflow_raw = (~jnp.isfinite(pre_ss)) | (~jnp.isfinite(post_ss)) | (~jnp.isfinite(num))
+    undefined_raw = undefined_raw | overflow_raw
+    active_ss = (pre_ss > 0.0) & (post_ss > 0.0) & (~overflow_raw)
     safe_pre = jnp.where(active_ss, pre_ss, jnp.asarray(1.0, dtype=pre_ss.dtype))
     safe_post = jnp.where(active_ss, post_ss, jnp.asarray(1.0, dtype=post_ss.dtype))
+    safe_num = jnp.where(active_ss, num, jnp.asarray(0.0, dtype=num.dtype))
     den = jnp.where(active_ss, jnp.sqrt(safe_pre) * jnp.sqrt(safe_post), jnp.asarray(0.0, dtype=pre_ss.dtype)) + 1e-6
-    corr = (num / den) ** 2
+    corr = (safe_num / den) ** 2
     if corr.ndim == 2:
         undefined = undefined_raw.any(axis=0)
         corr = corr.mean(axis=0)
@@ -318,7 +323,9 @@ def gsdr_mcdp_transform(
         raise ValueError(
             "deselection_threshold must be finite and >= 1, got %r" % (deselection_threshold,)
         )
-    if isinstance(checkpoint_n, bool):
+    if isinstance(checkpoint_n, bool) or (
+        hasattr(checkpoint_n, "dtype") and str(checkpoint_n.dtype) == "bool"
+    ):
         raise ValueError("checkpoint_n must be a positive int, not bool")
     try:
         n_stagnant = int(checkpoint_n)

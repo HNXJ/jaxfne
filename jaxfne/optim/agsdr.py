@@ -135,6 +135,12 @@ def _tree_all_finite(tree: Any) -> jax.Array:
     return jnp.all(jnp.stack(flags))
 
 
+def _is_bool_scalar(value: Any) -> bool:
+    return isinstance(value, bool) or (
+        hasattr(value, "dtype") and str(value.dtype) == "bool"
+    )
+
+
 def _validate_finite_float(
     name: str,
     value: Any,
@@ -144,7 +150,7 @@ def _validate_finite_float(
     max_value: float | None = None,
     max_exclusive: bool = False,
 ) -> float:
-    if isinstance(value, bool):
+    if _is_bool_scalar(value):
         raise ValueError(f"{name} must be a finite float, not bool")
     try:
         fv = float(value)
@@ -162,7 +168,7 @@ def _validate_finite_float(
 
 
 def _validate_pos_int(name: str, value: Any) -> int:
-    if isinstance(value, bool):
+    if _is_bool_scalar(value):
         raise ValueError(f"{name} must be a positive int, not bool")
     try:
         iv = int(value)
@@ -314,8 +320,15 @@ def agsdr_optax_transform(
                 _tree_l2_norm(jax.tree_util.tree_map(lambda a, b: a - b, params, state.w_prev)),
                 0.0,
             )
-            accum_drift = state.accum_w_drift + step_drift
-            w_prev_next = params
+            step_drift_safe = jnp.where(jnp.isfinite(step_drift), step_drift, 0.0)
+            cand_accum_drift = state.accum_w_drift + step_drift_safe
+            accum_drift = jnp.where(
+                jnp.isfinite(cand_accum_drift), cand_accum_drift, state.accum_w_drift
+            )
+            params_finite = _tree_all_finite(params)
+            w_prev_next = jax.tree_util.tree_map(
+                lambda nw, old: jnp.where(params_finite, nw, old), params, state.w_prev
+            )
         else:
             accum_drift = state.accum_w_drift
             w_prev_next = state.w_prev
@@ -332,22 +345,17 @@ def agsdr_optax_transform(
             recompute_aux = is_first | ((state.step % k_aux) == 0)
 
         aux_finite = _tree_all_finite(aux_updates)
-        r_hat = jax.tree_util.tree_map(
-            lambda fresh, old: jnp.where(recompute_aux, fresh, old),
-            aux_updates,
-            state.cached_r,
-        )
-        s_finite = _tree_all_finite(updates)
-        r_finite = _tree_all_finite(r_hat)
-        all_finite = s_finite & r_finite
         update_r_cache = recompute_aux & aux_finite
-        update_anchor = recompute_aux & aux_finite & s_finite
-
         cached_r_next = jax.tree_util.tree_map(
             lambda fresh, old: jnp.where(update_r_cache, fresh, old),
             aux_updates,
             state.cached_r,
         )
+        r_hat = cached_r_next
+        s_finite = _tree_all_finite(updates)
+        r_finite = _tree_all_finite(r_hat)
+        all_finite = s_finite & (~recompute_aux | aux_finite) & r_finite
+        update_anchor = update_r_cache & s_finite
         s_anchor_next = jax.tree_util.tree_map(
             lambda fresh, old: jnp.where(update_anchor, fresh, old),
             updates,
@@ -362,7 +370,6 @@ def agsdr_optax_transform(
         )
 
         do_alpha_update = is_first | ((state.step % k_alpha) == 0)
-        update_stats = do_alpha_update & all_finite
 
         mu_s_next = jax.tree_util.tree_map(
             lambda s, m: jnp.where(is_first, s, d * m + (1.0 - d) * s),
@@ -385,6 +392,18 @@ def agsdr_optax_transform(
         v_s_cand = jnp.where(is_first, jnp.asarray(0.0, dtype=sdtype), v_s_raw_cand / debias)
         v_r_cand = jnp.where(is_first, jnp.asarray(0.0, dtype=sdtype), v_r_raw_cand / debias)
         c_sr_cand = jnp.where(is_first, jnp.asarray(0.0, dtype=sdtype), c_sr_raw_cand / debias)
+
+        moments_finite = (
+            jnp.isfinite(v_s_raw_cand)
+            & jnp.isfinite(v_r_raw_cand)
+            & jnp.isfinite(c_sr_raw_cand)
+            & jnp.isfinite(v_s_cand)
+            & jnp.isfinite(v_r_cand)
+            & jnp.isfinite(c_sr_cand)
+        )
+        mu_finite = _tree_all_finite(mu_s_next) & _tree_all_finite(mu_r_next)
+        stats_valid = all_finite & moments_finite & mu_finite
+        update_stats = do_alpha_update & stats_valid
 
         mu_s_out = jax.tree_util.tree_map(lambda nw, old: jnp.where(update_stats, nw, old), mu_s_next, state.mu_s)
         mu_r_out = jax.tree_util.tree_map(lambda nw, old: jnp.where(update_stats, nw, old), mu_r_next, state.mu_r)
@@ -465,9 +484,9 @@ def agsdr_optax_transform(
                 return s
             a = alpha_t.astype(s.dtype)
             one_minus_a = jnp.asarray(1.0, dtype=s.dtype) - a
-            s_term = jnp.where(a == 0.0, jnp.zeros_like(s), a * s)
-            r_term = jnp.where(one_minus_a == 0.0, jnp.zeros_like(s), one_minus_a * r)
-            return s_term + r_term
+            safe_s = jnp.where(a == 0.0, jnp.zeros_like(s), s)
+            safe_r = jnp.where(one_minus_a == 0.0, jnp.zeros_like(r), r)
+            return a * safe_s + one_minus_a * safe_r
 
         mixed_grad = jax.tree_util.tree_map(_mix_leaf, updates, r_hat)
         inner_updates, next_inner_state = inner.update(mixed_grad, state.inner_state, params)
@@ -485,7 +504,7 @@ def agsdr_optax_transform(
             alpha_hist=alpha_hist_out.astype(sdtype),
             has_alpha_hist=has_hist_out,
             cached_r=cached_r_next,
-            has_cached_r=state.has_cached_r | all_finite,
+            has_cached_r=state.has_cached_r | stats_valid,
             cached_alpha=alpha_t,
             steps_since_aux=steps_since_aux_next,
             aux_evals=aux_evals_next,

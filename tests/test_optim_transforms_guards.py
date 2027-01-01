@@ -161,6 +161,7 @@ def test_agsdr_transform_zero_alpha_weight_does_not_poison_with_inf():
         {"k_alpha": 1.5},
         {"k_min": True},
         {"k_max": 1.5},
+        {"k_aux": np.bool_(True)},
     ],
 )
 def test_agsdr_optax_rejects_invalid_hyperparams(kwargs):
@@ -199,6 +200,7 @@ def test_alpha_helpers_validate_eps_and_handle_nonfinite_inputs():
         {"a_init": float("nan")},
         {"a_step": float("nan")},
         {"checkpoint_n": True},
+        {"checkpoint_n": np.bool_(True)},
     ],
 )
 def test_gsdr_mcdp_rejects_nonfinite_hyperparams(kwargs):
@@ -219,9 +221,14 @@ def test_agsdr_optax_nonfinite_updates_hold_stats_and_zero_weight_guards_inf():
     st = tx.init(p)
     _, st1 = tx.update(g1, st, p, aux_updates=r1)
     _, st2 = tx.update(g2, st1, p, aux_updates=r2)
-    _, st3 = tx.update(g_nan, st2, p, aux_updates=r2)
-    _, st4 = tx.update(g2, st3, p, aux_updates=r_inf)
+    u3, st3 = tx.update(g_nan, st2, p, aux_updates=r2)
+    u4, st4 = tx.update(g2, st3, p, aux_updates=r_inf)
 
+    assert bool(jnp.all(jnp.isfinite(u4)))
+    for leaf in jax.tree_util.tree_leaves(st4.inner_state):
+        if hasattr(leaf, "dtype"):
+            assert bool(jnp.all(jnp.isfinite(leaf)))
+    assert bool(jnp.all(jnp.isfinite(st3.mu_s)))
     for prev, curr in ((st2, st3), (st2, st4)):
         np.testing.assert_allclose(np.asarray(curr.mu_s), np.asarray(prev.mu_s))
         np.testing.assert_allclose(np.asarray(curr.mu_r), np.asarray(prev.mu_r))
@@ -232,24 +239,44 @@ def test_agsdr_optax_nonfinite_updates_hold_stats_and_zero_weight_guards_inf():
         assert int(curr.ema_step) == int(prev.ema_step)
         assert bool(jnp.all(jnp.isfinite(curr.cached_r)))
 
+    # Overflowing finite updates (1e20 float32) and non-finite params must hold stats/drift.
+    g_huge = jnp.array([1e20, -1e20], dtype=jnp.float32)
+    p_nan = jnp.array([float("nan"), 2.0], dtype=jnp.float32)
+    _, st_ov = tx.update(g_huge, st2, p_nan, aux_updates=r2)
+    assert math.isfinite(float(st_ov.v_s))
+    assert math.isfinite(float(st_ov.v_r))
+    assert math.isfinite(float(st_ov.c_sr))
+    assert math.isfinite(float(st_ov.accum_w_drift))
+    assert float(st_ov.v_s) == float(st2.v_s)
+    assert float(st_ov.v_r) == float(st2.v_r)
+    assert float(st_ov.c_sr) == float(st2.c_sr)
+    assert int(st_ov.ema_step) == int(st2.ema_step)
+    assert float(st_ov.accum_w_drift) == float(st2.accum_w_drift)
+    assert bool(jnp.all(jnp.isfinite(st_ov.w_prev)))
+
     # Non-finite aux on step 0 must not leave has_cached_r=True with uninitialized stats.
-    _, st_bad0 = tx.update(g1, tx.init(p), p, aux_updates=r_inf)
+    u_bad0, st_bad0 = tx.update(g1, tx.init(p), p, aux_updates=r_inf)
+    assert bool(jnp.all(jnp.isfinite(u_bad0)))
     assert bool(st_bad0.has_cached_r) is False
     _, st_good1 = tx.update(g1, st_bad0, p, aux_updates=r1)
     assert bool(st_good1.has_cached_r) is True
     np.testing.assert_allclose(np.asarray(st_good1.mu_s), np.asarray(g1))
     np.testing.assert_allclose(np.asarray(st_good1.mu_r), np.asarray(r1))
 
-    # Zero mixing weight prevents 0 * inf / 0 * NaN poisoning.
+    # Zero mixing weight prevents 0 * inf / 0 * NaN poisoning in forward AND reverse-mode AD.
     tx_s = agsdr_optax_transform(optax.sgd(1.0), mode="static_gsdr", static_alpha=1.0)
     u_s, _ = tx_s.update(g1, tx_s.init(p), p, aux_updates=r_inf)
     assert bool(jnp.all(jnp.isfinite(u_s)))
-    np.testing.assert_allclose(np.asarray(u_s), -np.asarray(g1))
+    np.testing.assert_array_equal(np.asarray(u_s), -np.asarray(g1))
+    g_s_ad = jax.grad(lambda r: jnp.sum(tx_s.update(g1, tx_s.init(p), p, aux_updates=r)[0]))(r_inf)
+    assert bool(jnp.all(jnp.isfinite(g_s_ad)))
 
     tx_u = agsdr_optax_transform(optax.sgd(1.0), mode="unsupervised")
     u_u, _ = tx_u.update(g_nan, tx_u.init(p), p, aux_updates=r1)
     assert bool(jnp.all(jnp.isfinite(u_u)))
     np.testing.assert_allclose(np.asarray(u_u), -np.asarray(r1))
+    g_u_ad = jax.grad(lambda s: jnp.sum(tx_u.update(s, tx_u.init(p), p, aux_updates=r1)[0]))(g_nan)
+    assert bool(jnp.all(jnp.isfinite(g_u_ad)))
 
 
 def _passthrough_inner(scale: float = 0.1):
@@ -400,6 +427,21 @@ def test_mcdp_factors_rejects_bad_indices_and_shift():
         mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), 2.5)
     with pytest.raises(ValueError):
         mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), float("nan"))
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), np.bool_(True))
+
+
+def test_mcdp_factors_overflow_float32_traces_ad_safe():
+    rng = np.random.default_rng(13)
+    v = rng.standard_normal((30, 4)).astype(np.float32)
+    v[:, 3] *= np.float32(1e25)
+    pre = np.asarray([0, 1, 0])
+    post = np.asarray([1, 2, 3])
+    z = np.asarray(mcdp_factors(v, pre, post, 3))
+    assert np.all(np.isfinite(z))
+    assert z[2] == pytest.approx(1.0)
+    g = jax.grad(lambda x: jnp.sum(mcdp_factors(x, pre, post, 3)))(jnp.asarray(v))
+    assert np.all(np.isfinite(np.asarray(g)))
 
 
 def test_mcdp_factors_masks_nonfinite_v_traces_without_poisoning():
