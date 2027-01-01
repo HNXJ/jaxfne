@@ -33,6 +33,22 @@ def _has_bool_leaf(value: Any) -> bool:
     return False
 
 
+def _has_complex_leaf(value: Any) -> bool:
+    for leaf in jax.tree_util.tree_leaves(value):
+        if isinstance(leaf, (complex, np.complexfloating)):
+            return True
+        dtype = getattr(leaf, "dtype", None)
+        if dtype is not None:
+            try:
+                if bool(jnp.issubdtype(dtype, jnp.complexfloating)):
+                    return True
+            except TypeError:
+                pass
+        elif np.iscomplexobj(leaf):
+            return True
+    return False
+
+
 def _require_finite_scalar(
     value: Any,
     name: str,
@@ -54,7 +70,10 @@ def _require_finite_scalar(
             raise ValueError(f"{name} must be a real scalar, got {value!r}")
     if isinstance(value, jax.core.Tracer):
         raise ValueError(f"{name} must be a concrete scalar, got tracer")
-    val = float(value)
+    try:
+        val = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real scalar, got {value!r}") from exc
     if not math.isfinite(val):
         raise ValueError(f"{name} must be finite, got {value!r}")
     if gt_zero and val <= 0.0:
@@ -82,6 +101,12 @@ def _require_valence(value: Any, name: str) -> int:
         raise ValueError(f"{name} must be a non-zero integer, got {value!r}")
     if z == 0:
         raise ValueError(f"{name} must be non-zero")
+    try:
+        z_faraday = float(z) * FARADAY_C_MOL
+    except OverflowError as exc:
+        raise ValueError(f"{name} must fit in finite floating point, got {value!r}") from exc
+    if not math.isfinite(z_faraday):
+        raise ValueError(f"{name} must fit in finite floating point, got {value!r}")
     return z
 
 
@@ -94,9 +119,14 @@ def _check_fixed_array(
 ) -> None:
     if _has_bool_leaf(value):
         raise ValueError(f"{name} must not be boolean, got {value!r}")
+    if _has_complex_leaf(value):
+        raise ValueError(f"{name} must not be complex, got {value!r}")
     if _holds_tracer(value):
         return
-    arr = _asarray_fixed(value, dtype=dtype)
+    try:
+        arr = _asarray_fixed(value, dtype=dtype)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be {desc}, got {value!r}") from exc
     with jax.ensure_compile_time_eval():
         if not bool(jnp.all(predicate(arr))):
             raise ValueError(f"{name} must be {desc}, got {value!r}")
@@ -421,8 +451,16 @@ def nernst_potential_mV(
     z = _require_valence(valence, "valence")
     if _has_bool_leaf((c_out_mM, c_in_mM)):
         raise ValueError("concentrations c_out_mM and c_in_mM must not be boolean")
-    c_out = _as_float_array(c_out_mM)
-    c_in = jnp.asarray(c_in_mM, dtype=c_out.dtype)
+    if _has_complex_leaf(c_out_mM):
+        raise ValueError(f"c_out_mM must not be complex, got {c_out_mM!r}")
+    if _has_complex_leaf(c_in_mM):
+        raise ValueError(f"c_in_mM must not be complex, got {c_in_mM!r}")
+    if _has_complex_leaf(temperature_K):
+        raise ValueError(f"temperature_K must not be complex, got {temperature_K!r}")
+    try:
+        c_out = _as_float_array(c_out_mM)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"c_out_mM must be finite and strictly positive, got {c_out_mM!r}") from exc
     _check_fixed_array(
         c_out_mM, "c_out_mM", c_out.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and strictly positive"
     )
@@ -430,6 +468,7 @@ def nernst_potential_mV(
         c_in_mM, "c_in_mM", c_out.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and strictly positive"
     )
     _check_fixed_array(temperature_K, "temperature_K", c_out.dtype, lambda a: jnp.isfinite(a) & (a > 0.0), "finite and > 0")
+    c_in = jnp.asarray(c_in_mM, dtype=c_out.dtype)
     temp_k = jnp.asarray(temperature_K, dtype=c_out.dtype)
     rt_zf_mv = jnp.asarray((GAS_CONSTANT_J_MOL_K / (z * FARADAY_C_MOL)) * 1e3, dtype=c_out.dtype) * temp_k
     return rt_zf_mv * jnp.log(c_out / c_in)
@@ -565,7 +604,16 @@ def simulate_voltage_clamp(
     v0 = v_cmd[0]
     g0 = {ch.name: ch.init_gates(v0, p.get(ch.name, {})) for ch in ch_tuple}
     ideal = rs_val == 0.0
-    g_clamp_val = 0.0 if ideal else 1e-3 / (rs_val * area_val)
+    if ideal:
+        g_clamp_val = 0.0
+    else:
+        denom = rs_val * area_val
+        if not math.isfinite(denom) or denom <= 0.0:
+            raise ValueError(
+                f"g_clamp must be finite with positive r_series_mohm * area_cm2, "
+                f"got r_series_mohm={rs_val!r}, area_cm2={area_val!r}"
+            )
+        g_clamp_val = 1e-3 / denom
     if not math.isfinite(g_clamp_val):
         raise ValueError(
             f"g_clamp must be finite, got {g_clamp_val!r} for r_series_mohm={rs_val!r}, area_cm2={area_val!r}"

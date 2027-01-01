@@ -649,3 +649,48 @@ def test_register_ion_nernst_hdp_rule_collision_tracer_temp_and_tau_guard():
             _run(310.15, bad_tau)
         with pytest.raises(ValueError, match="tau_k_ms"):
             jax.jit(lambda: _run(310.15, bad_tau))()
+
+
+def test_mechanisms_reject_overflow_ints_complex_and_denom_underflow():
+    """Guard against huge ints (10**400), complex values, and rs*area underflow to zero."""
+    huge_int = 10**400
+    base = dict(
+        ion_name="K+",
+        valence=1,
+        c_rest_mM=3.5,
+        c_other_mM=140.0,
+        is_extracellular=True,
+        tau_clear_ms=100.0,
+        flux_scale_mM_per_uA_cm2_ms=0.05,
+    )
+
+    # 1. _require_finite_scalar: huge int and complex array
+    with pytest.raises(ValueError, match="c_rest_mM"):
+        jms.IonPoolSpec(**{**base, "c_rest_mM": huge_int})  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="c_rest_mM"):
+        jms.IonPoolSpec(**{**base, "c_rest_mM": np.asarray(3.5 + 1j)})  # type: ignore[arg-type]
+
+    # 2. _require_valence: huge int (OverflowError or non-finite z * F)
+    with pytest.raises(ValueError, match="valence"):
+        jms.IonPoolSpec(**{**base, "valence": huge_int})
+    with pytest.raises(ValueError, match="valence"):
+        jms.nernst_potential_mV(3.5, 140.0, valence=huge_int)
+
+    # 3. _check_fixed_array & nernst_potential_mV: complex and huge int
+    with pytest.raises(ValueError, match="temperature_K"):
+        jms.nernst_potential_mV(3.5, 140.0, temperature_K=310.15 + 10j)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="c_out_mM"):
+        jms.nernst_potential_mV(3.5 + 1j, 140.0)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="c_in_mM"):
+        jms.nernst_potential_mV(3.5, 140.0 + 1j)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="c_out_mM"):
+        jms.nernst_potential_mV(huge_int, 140.0)
+    with pytest.raises(ValueError, match="slope_mV"):
+        jms.step_kinetic_synapse(0.1, 0.0, 0.1, 1.0, 0.2, slope_mV=5.0 + 1j)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="alpha_per_ms"):
+        jms.step_kinetic_synapse(0.1, 0.0, 0.1, huge_int, 0.2)
+
+    # 4. simulate_voltage_clamp: rs_val * area_val underflows to 0.0 in float64
+    v_cmd = jnp.asarray([-65.0, -45.0])
+    with pytest.raises(ValueError, match="g_clamp|r_series_mohm"):
+        jms.simulate_voltage_clamp([], v_cmd, 0.1, r_series_mohm=1e-200, area_cm2=1e-200)
