@@ -29,6 +29,8 @@ Conventions shared by every function here:
 
 from __future__ import annotations
 
+import math
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -43,10 +45,13 @@ def _check_finite_eager(arr: jax.Array, name: str) -> None:
 
 
 def _inexact(x) -> jax.Array:
-    """Array view of ``x``, with integer and boolean input promoted to floating."""
+    """Array view of ``x``, with integer, boolean, and 16-bit float input promoted to at least float32."""
     arr = _array(x)
     if not jnp.issubdtype(arr.dtype, jnp.inexact):
-        arr = _array(arr, jnp.result_type(float))
+        return _array(arr, jnp.result_type(float))
+    promoted = jnp.promote_types(arr.dtype, jnp.float32)
+    if promoted != arr.dtype:
+        return _array(arr, promoted)
     return arr
 
 
@@ -245,13 +250,18 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
     }
 
 
-def _nonnegative_weights(x, n_cols: int, name: str, what: str) -> jax.Array:
-    """Weights ``x`` as a real ``(rows, n_cols)`` array; refused unless finite, non-negative, one row at least, none all zero."""
+def _nonnegative_weights(x, n_cols: int, name: str, what: str, dtype) -> jax.Array:
+    """Weights ``x`` as a real ``(rows, n_cols)`` array of ``dtype``; refused unless finite, non-negative, one row at least, none all zero."""
     w = _array(x)
-    if not jnp.issubdtype(w.dtype, jnp.floating):
-        w = _array(w, jnp.result_type(float))
+    if jnp.issubdtype(w.dtype, jnp.complexfloating):
+        raise ValueError(f"{name} must be real, got dtype {w.dtype}")
     if w.ndim != 2 or w.shape[0] < 1 or w.shape[1] != n_cols:
         raise ValueError(f"{name} must have shape (n_{what}s >= 1, {n_cols}), got {w.shape}")
+    if not _is_traced(w):
+        w_raw = np.asarray(jax.device_get(w), dtype=np.float64)
+        if np.any(w_raw < 0.0):
+            raise ValueError(f"{name} must be finite and non-negative")
+    w = _array(w, dtype)
     if not _is_traced(w):
         w_np = np.asarray(jax.device_get(w), dtype=np.float64)
         if not np.all(np.isfinite(w_np)) or np.any(w_np < 0.0):
@@ -267,13 +277,26 @@ def _scaled_sums(weights: jax.Array, own: jax.Array, cross: jax.Array, scale: ja
     ``top`` is the largest scale (a power of two) among the terms with a weight and with ``own != 0``, so no term that
     matters leaves the floating-point range; 1 where there is none.
     """
-    used = (weights[:, :, None] != 0) & (own != 0)  # (m, n, k)
+    nonzero_w = weights[:, :, None] != 0
+    used = nonzero_w & (own != 0)  # (m, n, k)
     scale = jnp.where(used, scale, 0.0)
     top = jnp.max(scale, axis=1)
     top = jnp.where(top == 0, jnp.ones_like(top), top)
     share = (scale / top[:, None, :]) ** 2
     prec = jax.lax.Precision.HIGHEST
-    return (*(jnp.einsum("mn,mnk,nk->mk", weights, share, x, precision=prec) for x in (own, cross)), top)
+    return (
+        *(
+            jnp.einsum(
+                "mn,mnk,mnk->mk",
+                weights,
+                share,
+                jnp.where(nonzero_w, x[None, :, :], 0.0),
+                precision=prec,
+            )
+            for x in (own, cross)
+        ),
+        top,
+    )
 
 
 def cross_to_self_power_ratio(
@@ -341,11 +364,11 @@ def cross_to_self_power_ratio(
         if any(dim <= 0 for dim in phi.shape):
             raise ValueError(f"phi_contrib dimensions must all be positive, got {phi.shape}")
         _check_finite_eager(phi, "phi_contrib")
+        rdt = _real_dtype(phi)
         n_chan, n_freq = phi.shape[3], phi.shape[4]
-        wl = _nonnegative_weights(layer_masks, n_chan, "layer_masks", "layer")
-        wb = _nonnegative_weights(band_masks, n_freq, "band_masks", "band")
+        wl = _nonnegative_weights(layer_masks, n_chan, "layer_masks", "layer", rdt)
+        wb = _nonnegative_weights(band_masks, n_freq, "band_masks", "band", rdt)
 
-    rdt = _real_dtype(phi)
     # Powers are built from the field divided by its peak at the same channel and frequency (a power of two, so
     # exact): |phi|^2 of a field in volts, or of a weak layer beside a strong one, can leave the float range
     # although the ratio is fine.
@@ -355,7 +378,6 @@ def cross_to_self_power_ratio(
     eye = jnp.eye(G.shape[-1], dtype=G.dtype)
     P_self_cf = jnp.sum(G * eye, axis=(2, 3))
     P_cross_cf = jnp.sum(G * (1.0 - eye), axis=(2, 3))
-    wl, wb = wl.astype(rdt), wb.astype(rdt)
     # Channels first, then frequencies; each sum is taken relative to its strongest term that carries power.
     S_lf, X_lf, top_lf = _scaled_sums(wl, P_self_cf, P_cross_cf, scale.reshape(n_chan, n_freq))
     S_bl, X_bl, top_bl = _scaled_sums(wb, S_lf.T, X_lf.T, top_lf.T)
@@ -385,8 +407,16 @@ def classify_pair_cancellation(
     * ``"same_projection_antiphase_current"``: ``proj_cos >= 0`` and ``src_cos < 0``.
     * ``"quadrature_phase_interaction"`` for every remaining case.
 
-    Raises ``ValueError`` if any argument is NaN.
+    Raises ``ValueError`` if any argument is boolean or non-finite.
     """
+    raw_args = (p_tot, t_real, t_quad, proj_cos, src_cos)
+    if any(
+        isinstance(v, (bool, np.bool_))
+        or (isinstance(v, np.ndarray) and np.issubdtype(v.dtype, np.bool_))
+        or (isinstance(v, jax.Array) and jnp.issubdtype(v.dtype, jnp.bool_))
+        for v in raw_args
+    ):
+        raise ValueError("classify_pair_cancellation arguments must be real numbers, not bool")
     p_tot, t_real, t_quad, proj_cos, src_cos = (
         float(p_tot),
         float(t_real),
@@ -394,8 +424,8 @@ def classify_pair_cancellation(
         float(proj_cos),
         float(src_cos),
     )
-    if any(v != v for v in (p_tot, t_real, t_quad, proj_cos, src_cos)):
-        raise ValueError("classify_pair_cancellation arguments must not be NaN")
+    if not all(math.isfinite(v) for v in (p_tot, t_real, t_quad, proj_cos, src_cos)):
+        raise ValueError("classify_pair_cancellation arguments must be finite (not NaN or inf)")
     if p_tot >= 0.0:
         return "positive"
     if t_real + t_quad >= 0.0:
@@ -469,7 +499,10 @@ def decompose_population_pair_cross_spectra(
 
     rdt = _real_dtype(K_tr, I_sp)
     if polarity is not None:
-        pol = _array(polarity, rdt)
+        pol = _array(polarity)
+        if jnp.issubdtype(pol.dtype, jnp.complexfloating):
+            raise ValueError(f"polarity must be real, got dtype {pol.dtype}")
+        pol = _array(pol, rdt)
         if pol.shape != (K_tr.shape[0],):
             raise ValueError(f"polarity must have shape ({K_tr.shape[0]},), got {pol.shape}")
         _check_finite_eager(pol, "polarity")
