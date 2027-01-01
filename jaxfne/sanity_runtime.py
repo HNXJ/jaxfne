@@ -129,6 +129,10 @@ def _scan_task_runtime(
     v_const: "jnp.ndarray | float" = 140.0,
 ) -> Tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray, jnp.ndarray]:
     """Runs a single segment forward-Euler step scan over time."""
+    if isinstance(dt_ms, bool) or not np.isfinite(float(dt_ms)) or float(dt_ms) <= 0.0:
+        raise ValueError(f"dt_ms must be a finite positive scalar; got {dt_ms!r}")
+    decay = jnp.exp(-float(dt_ms) / 5.0)
+
     def step_fn(carry, inputs):
         """Documented public function `step_fn`."""
         v_c, u_c, s_c, W_c = carry
@@ -141,7 +145,7 @@ def _scan_task_runtime(
         spiked = v_next >= 30.0
         v_next = jnp.where(spiked, c_jnp, v_next)
         u_next = jnp.where(spiked, u_next + d_jnp, u_next)
-        s_next = s_c * (1.0 - dt_ms / 5.0) + jnp.dot(W_c, spiked.astype(jnp.float32))
+        s_next = s_c * decay + jnp.dot(W_c, spiked.astype(jnp.float32))
         return (v_next, u_next, s_next, W_c), (spiked, v_next, u_next, s_next)
 
     carry_in = (v, u, s, W)
@@ -196,7 +200,7 @@ def _apply_segment_homeostasis(
                 clip_count += int(num_clips)
                 
                 # Count updated connections (which are different from pre_W)
-                updated_connection_count += np.sum(np.abs(clipped - pre_W[i, mask]) > 1e-9)
+                updated_connection_count += int(np.sum(np.abs(clipped - pre_W[i, mask]) > 1e-9))
 
         # Check sign preservation
         exc_sign_preserved = bool(np.all(np.sign(pre_W[:, exc_mask]) * np.sign(W_np[:, exc_mask]) >= 0))
@@ -256,24 +260,55 @@ def _compute_proxy_readouts(vm_jnp: jnp.ndarray, n_neurons: int) -> Dict[str, jn
 def _compare_backup_resume(episode: Any, resumed: Any, step_idx: int, from_segment: str) -> Dict[str, Any]:
     """Performs the full error analysis between the continuous and resumed episodes."""
     vm_err = float(jnp.max(jnp.abs(episode.vm[step_idx:] - resumed.vm[step_idx:])))
-    spk_err = int(jnp.sum(jnp.abs(episode.spikes[step_idx:] - resumed.spikes[step_idx:])))
-    
+    spk_diff = jnp.abs(episode.spikes[step_idx:] - resumed.spikes[step_idx:])
+    spk_finite = bool(jnp.all(jnp.isfinite(spk_diff)))
+    spk_err = int(jnp.sum(spk_diff != 0)) if spk_finite else None
+
     src_err = float(jnp.max(jnp.abs(episode.source_terms["source"][step_idx:] - resumed.source_terms["source"][step_idx:])))
     lfp_err = float(jnp.max(jnp.abs(episode.source_terms["lfp_proxy"][step_idx:] - resumed.source_terms["lfp_proxy"][step_idx:])))
     csd_err = float(jnp.max(jnp.abs(episode.source_terms["csd_proxy"][step_idx:] - resumed.source_terms["csd_proxy"][step_idx:])))
     eeg_err = float(jnp.max(jnp.abs(episode.source_terms["eeg_proxy"][step_idx:] - resumed.source_terms["eeg_proxy"][step_idx:])))
     meg_err = float(jnp.max(jnp.abs(episode.source_terms["meg_proxy"][step_idx:] - resumed.source_terms["meg_proxy"][step_idx:])))
-    
+
     if episode.final_weights is not None and resumed.final_weights is not None:
         w_err = float(np.max(np.abs(episode.final_weights - resumed.final_weights)))
+        weights_status = "compared"
+        weights_finite = bool(np.isfinite(w_err))
+        weights_exact = weights_finite and w_err < 1e-9
+        weights_ok = weights_finite and w_err <= 1e-4
+    elif episode.final_weights is None and resumed.final_weights is None:
+        w_err = None
+        weights_status = "missing_both"
+        weights_finite = True
+        weights_exact = False
+        weights_ok = False
     else:
-        w_err = 0.0
-        
+        w_err = None
+        weights_status = "missing_one"
+        weights_finite = False
+        weights_exact = False
+        weights_ok = False
+
     task_match = bool(episode.backup.task_state == resumed.backup.task_state)
     reward_match = bool(episode.backup.reward_state == resumed.backup.reward_state)
-    
-    status = "pass_exact" if vm_err < 1e-9 else "pass_tolerance"
-    
+
+    all_numeric_errs = (vm_err, src_err, lfp_err, csd_err, eeg_err, meg_err)
+    all_finite = all(np.isfinite(e) for e in all_numeric_errs) and spk_finite and weights_finite
+    if not all_finite:
+        status = "fail_non_finite"
+    elif weights_status != "compared":
+        status = "fail_missing_weights"
+    elif not task_match or not reward_match:
+        status = "fail_state_mismatch"
+    elif spk_err != 0:
+        status = "fail_spike_mismatch"
+    elif all(e < 1e-9 for e in all_numeric_errs) and weights_exact:
+        status = "pass_exact"
+    elif all(e <= 1e-4 for e in all_numeric_errs) and weights_ok:
+        status = "pass_tolerance"
+    else:
+        status = "fail_tolerance"
+
     return {
         "runtime_mode": episode.runtime_mode,
         "from_segment": from_segment,
@@ -286,6 +321,7 @@ def _compare_backup_resume(episode: Any, resumed: Any, step_idx: int, from_segme
         "eeg_proxy_max_abs_error": eeg_err,
         "meg_proxy_max_abs_error": meg_err,
         "weight_max_abs_error": w_err,
+        "weight_comparison_status": weights_status,
         "task_state_match": task_match,
         "reward_state_match": reward_match,
         "status": status,
@@ -332,8 +368,14 @@ def _make_plasticity_metrics(
         post_w_max = float(post_w.max())
         post_w_mean = float(post_w.mean())
         max_abs_delta = float(np.max(np.abs(post_w - pre_w)))
-        finite_status = bool(np.all(np.isfinite(post_w)))
-        status = "pass"
+        finite_status = bool(np.all(np.isfinite(pre_w)) and np.all(np.isfinite(post_w)))
+        checks_ok = (
+            finite_status
+            and bool(exc_preserved)
+            and bool(inh_preserved)
+            and not bool(inh_modified)
+        )
+        status = "pass" if checks_ok else "fail"
         placeholder_values = False
     else:
         # Not measured: plasticity disabled or no weight arrays were provided.
@@ -347,7 +389,12 @@ def _make_plasticity_metrics(
         post_w_mean = 0.01
         max_abs_delta = 0.0
         finite_status = True
-        status = "pass" if enabled else "pass_no_update"
+        if enabled:
+            status = "fail"
+        elif not (bool(exc_preserved) and bool(inh_preserved) and not bool(inh_modified)):
+            status = "fail"
+        else:
+            status = "pass_no_update"
         placeholder_values = True
 
     return {

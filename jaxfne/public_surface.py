@@ -558,14 +558,22 @@ def validate_hdp_params_semantics(
             raise ValueError(f"validate_hdp_params_semantics: {msg}")
         return [msg]
 
+    def _is_hashable(value: Any) -> bool:
+        try:
+            hash(value)
+            return True
+        except TypeError:
+            return False
+
     unknown = set(hdp_params) - KNOWN_HDP_PARAM_KEYS
     if unknown:
         issues.append(
-            f"hdp_params contains unrecognized keys (not in semantic groups): {sorted(unknown)}"
+            f"hdp_params contains unrecognized keys (not in semantic groups): {sorted(unknown, key=str)}"
         )
 
     rule = hdp_params.get("hdp_rule")
-    if rule in INTERNAL_HDP_RULE_IDS:
+    rule_hashable = _is_hashable(rule)
+    if rule_hashable and rule in INTERNAL_HDP_RULE_IDS:
         issues.append(
             f"hdp_rule={rule!r} is an internal dispatch identifier; "
             "public population-H semantics should use "
@@ -573,21 +581,29 @@ def validate_hdp_params_semantics(
         )
 
     locality = hdp_params.get("h_state_locality")
-    if locality is not None and locality not in PUBLIC_H_STATE_LOCALITIES:
+    locality_hashable = _is_hashable(locality)
+    if locality is not None and (not locality_hashable or locality not in PUBLIC_H_STATE_LOCALITIES):
         issues.append(
             f"h_state_locality must be one of {sorted(PUBLIC_H_STATE_LOCALITIES)}; got {locality!r}"
         )
 
-    if locality == "population":
-        missing_theta = sorted(k for k in ("controller_B", "m_ei_edge_mask") if k not in hdp_params)
+    if locality_hashable and locality == "population":
+        missing_theta = sorted(
+            k for k in ("controller_B", "m_ei_edge_mask") if hdp_params.get(k) is None
+        )
         if missing_theta:
             issues.append(
                 f"population h_state_locality requires theta-adaptation keys: {missing_theta}"
             )
 
     node_rules = {"signed_linear", "signed_quadratic", "hebbian_product"}
-    if locality in (None, "node") and rule is not None and rule not in node_rules:
-        if rule not in INTERNAL_HDP_RULE_IDS:
+    if locality_hashable and locality in (None, "node") and rule is not None:
+        if not rule_hashable:
+            issues.append(
+                f"node hdp_rule must be one of {sorted(node_rules)} or a "
+                f"registered rule; got {rule!r}"
+            )
+        elif rule not in node_rules and rule not in INTERNAL_HDP_RULE_IDS:
             # 0.5.3 item 7b: registered public rules are valid node-locality
             # rules; only refuse names neither builtin, nor registered, nor
             # internal-dispatch (lazy import: hdp_rule pulls in emitters).
@@ -776,6 +792,8 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                     continue
             else:
                 obj = getattr(jtfne, name, None)
+                if obj is None and name in ADVANCED_NAMESPACE:
+                    obj = getattr(importlib.import_module(ADVANCED_NAMESPACE[name]), name, None)
             module_name = getattr(obj, "__module__", "") if obj is not None else ""
             sig, summary = _symbol_signature_and_doc(obj)
             entries.append(
@@ -787,7 +805,7 @@ def capability_catalog_diagnostics(*, include_advanced: bool = True) -> dict[str
                     "kind": "type" if isinstance(obj, type) else ("callable" if callable(obj) else "value"),
                     "signature": sig,
                     "summary": summary,
-                    "available": True,
+                    "available": obj is not None,
                     "optional_extra": optional_extra,
                 }
             )
@@ -962,7 +980,7 @@ def list_bundled_skills() -> tuple[str, ...]:
 
 def read_bundled_skill(name: str) -> str:
     """Read the markdown text of a bundled consumer skill by directory name."""
-    if not name or "/" in name or "\\" in name or ".." in name:
+    if not isinstance(name, str) or not name or "/" in name or "\\" in name or ".." in name:
         raise ValueError(f"Invalid skill name: {name!r}")
     found = _bundled_skills_root()
     if found is not None and name in found[1]:
