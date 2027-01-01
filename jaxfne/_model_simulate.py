@@ -5398,28 +5398,50 @@ def _simulate_scalar_candidate_batch_arrays(
     parameter: str,
     candidates: list[float],
     seeds: list[int],
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, Any, dict[str, Any]] | None:
+    *,
+    record_v: bool = True,
+    record_sources: bool = True,
+) -> tuple[jax.Array, jax.Array | None, jax.Array, jax.Array | None, Any, dict[str, Any]] | None:
     """Run a scalar black-box candidate sweep in one compiled jax.vmap call.
 
-    Returns ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)``
+    Supports both dense Izhikevich models and zero-delay placeholder-``W``
+    ``edge_list`` Izhikevich models (``edge_delivery="all_edges"``,
+    ``synaptic_kernel="exponential"``). Returns
+    ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)``
     with batched leading axis ``B = len(candidates)`` and storage-dtype casting,
     PRNG key construction, and optional laminar field projection fused inside the
-    compiled executable. Returns ``None`` when the route is ineligible for vmap.
+    compiled executable. When ``record_v=False`` or ``record_sources=False``, the
+    corresponding returned array is ``None`` (sources are still computed internally
+    when ``sim.record_fields`` requires laminar projection). Returns ``None`` when
+    the route is ineligible for vmap.
     """
+    if not isinstance(record_v, bool):
+        raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
+    if not isinstance(record_sources, bool):
+        raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
     if parameter not in _VMAP_SCALAR_TUNE_PARAMS or not candidates:
         return None
     emitter = self.params.get("emitter")
     if not isinstance(emitter, IzhikevichParams):
         return None
-    from .emitters import is_placeholder_dense_W
+    from .emitters import (
+        _edge_delay_steps_numpy,
+        _edge_delays_all_zero,
+        is_placeholder_dense_W,
+    )
 
-    if is_placeholder_dense_W(emitter.W, emitter.n_neurons):
-        return None
+    is_placeholder = is_placeholder_dense_W(emitter.W, emitter.n_neurons)
+    has_edges = "edge_list" in self.params
+    use_edge_list = bool(is_placeholder and has_edges)
     runtime_cfg = sim.resolved_runtime
-    if runtime_cfg.recurrent_backend not in ("auto", "dense"):
-        return None
+    if use_edge_list:
+        if runtime_cfg.recurrent_backend not in ("auto", "edge_list"):
+            return None
+    else:
+        if is_placeholder or runtime_cfg.recurrent_backend not in ("auto", "dense"):
+            return None
     if (
-        runtime_cfg.edge_delivery != "all_edges"  # the serial route refuses it on the dense backend
+        runtime_cfg.edge_delivery != "all_edges"  # the serial route refuses it on dense; event is ineligible here
         or sim.poisson_drive is not None
         or sim.gaussian_drive is not None
         or sim.background_noise is not None
@@ -5434,6 +5456,43 @@ def _simulate_scalar_candidate_batch_arrays(
     ):
         return None
 
+    edges: EdgeList | None = None
+    if use_edge_list:
+        edges = self.params["edge_list"]
+        if (
+            runtime_cfg.synaptic_kernel != "exponential"
+            or runtime_cfg.surrogate is not None
+            or (runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params)
+        ):
+            return None
+        _decls = getattr(self.cfg, "emitters", None) or []
+        update_order = (
+            (_decls[0].get("izhikevich_update_order", "default") if _decls else "default")
+            or "default"
+        )
+        if update_order != "default":
+            return None
+        _delay_host = _edge_delay_steps_numpy(edges)
+        if _delay_host is not None and _delay_host.size and int(_delay_host.min()) < 0:
+            return None
+        if not _edge_delays_all_zero(edges):
+            return None
+        if parameter == "synaptic_gain":
+            if edges.weight_storage == "magnitude_times_presynaptic_sign":
+                if (
+                    edges.mechanism_weight_magnitude_table is None
+                    and edges.weight_magnitude is None
+                ):
+                    return None
+            elif edges.weight_storage == "sign_from_receptor":
+                if edges.weight_magnitude is None:
+                    return None
+            elif edges.weight_storage != "per_edge":
+                return None
+        elif parameter == "gAMPA" and edges.weight_storage != "per_edge":
+            # Serial compact gAMPA scales unsigned magnitudes (both E and I); fall back honestly.
+            return None
+
     beta = (
         float(runtime_cfg.surrogate.beta)
         if runtime_cfg.surrogate is not None and runtime_cfg.surrogate.method == "sigmoid_beta"
@@ -5444,13 +5503,70 @@ def _simulate_scalar_candidate_batch_arrays(
     dt_ms = float(sim.dt_ms)
     positions = self.params.get("positions")
     do_fields = bool(sim.record_fields and positions is not None)
+    record_sources_kernel = bool(record_sources or do_fields)
     n_contacts = int(self.static.get("n_contacts", 16))
     col_h = self.params.get("column_height_mm")
     col_h_key = None if col_h is None else float(col_h)
     cast_storage = runtime_cfg.jnp_compute_dtype != runtime_cfg.jnp_dtype
+    scan_unroll = int(runtime_cfg.scan_unroll)
 
     def one_candidate(val: jax.Array, seed_u32: jax.Array):
         k = jax.random.PRNGKey(seed_u32)
+        if use_edge_list:
+            assert edges is not None
+            em = emitter
+            ed = edges
+            if parameter == "source_scale":
+                em = replace(
+                    emitter, source_scale=jnp.asarray(val, dtype=emitter.source_scale.dtype)
+                )
+            elif parameter == "drive_gain":
+                em = replace(
+                    emitter, drive=emitter.drive * jnp.asarray(val, dtype=emitter.drive.dtype)
+                )
+            elif parameter == "synaptic_gain":
+                if ed.weight_storage == "magnitude_times_presynaptic_sign":
+                    if ed.mechanism_weight_magnitude_table is not None:
+                        tbl = ed.mechanism_weight_magnitude_table
+                        s = jnp.asarray(val, dtype=tbl.dtype)
+                        ed = replace(ed, mechanism_weight_magnitude_table=tbl * s)
+                    else:
+                        mag = ed.weight_magnitude
+                        assert mag is not None
+                        s = jnp.asarray(val, dtype=mag.dtype)
+                        ed = replace(ed, weight_magnitude=mag * s)
+                elif ed.weight_storage == "sign_from_receptor":
+                    mag = ed.weight_magnitude
+                    assert mag is not None
+                    s = jnp.asarray(val, dtype=mag.dtype)
+                    ed = replace(ed, weight_magnitude=mag * s)
+                else:  # per_edge
+                    w = ed.weight
+                    s = jnp.asarray(val, dtype=w.dtype)
+                    ed = replace(ed, weight=w * s)
+            else:  # gAMPA (per_edge only; guarded above)
+                w = ed.weight
+                s = jnp.asarray(val, dtype=w.dtype)
+                ed = replace(ed, weight=jnp.where(w > 0, w * s, w))
+            noise_sched = _chain_noise_schedule(
+                k,
+                n_steps,
+                em.n_neurons,
+                runtime_cfg.jnp_compute_dtype,
+            )
+            return simulate_edge_recurrent_izhikevich(
+                em,
+                ed,
+                n_steps,
+                dt_ms,
+                k,
+                dtype=compute_dtype,
+                noise_schedule=noise_sched,
+                record_v=record_v,
+                record_sources=record_sources_kernel,
+                unroll=scan_unroll,
+            )[:3]
+
         if parameter == "source_scale":
             em = replace(emitter, source_scale=jnp.asarray(val, dtype=emitter.source_scale.dtype))
         elif parameter == "drive_gain":
@@ -5484,10 +5600,17 @@ def _simulate_scalar_candidate_batch_arrays(
                 )
             )(src_b)
             field_out_b = _store_field(field_out_b, runtime_cfg)
-        if cast_storage:
-            v_b = v_b.astype(runtime_cfg.jnp_dtype)
-            src_b = src_b.astype(runtime_cfg.jnp_dtype)
-        return v_b, spk_b, src_b, field_out_b
+        v_out = (
+            (v_b.astype(runtime_cfg.jnp_dtype) if cast_storage else v_b)
+            if (record_v and v_b is not None)
+            else None
+        )
+        src_out = (
+            (src_b.astype(runtime_cfg.jnp_dtype) if cast_storage else src_b)
+            if (record_sources and src_b is not None)
+            else None
+        )
+        return v_out, spk_b, src_out, field_out_b
 
     _val_np_dtype = _np_host.float64 if emitter.v0.dtype == jnp.float64 else _np_host.float32
     vals = jnp.asarray(_np_host.asarray(candidates, dtype=_val_np_dtype), dtype=emitter.v0.dtype)
@@ -5506,6 +5629,7 @@ def _simulate_scalar_candidate_batch_arrays(
         object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
         "simulate_scalar_candidate_batch",
+        "edge_list" if use_edge_list else "dense",
         len(candidates),
         n_steps,
         dt_ms,
@@ -5516,6 +5640,10 @@ def _simulate_scalar_candidate_batch_arrays(
         do_fields,
         n_contacts if do_fields else 0,
         col_h_key if do_fields else None,
+        record_v,
+        record_sources,
+        scan_unroll if use_edge_list else 1,
+        _pytree_structural_sig(edges) if use_edge_list else None,
     )
     with _device_scope(runtime_cfg.selected_backend):
         if cache_key not in self._compiled_cache:
@@ -5525,7 +5653,8 @@ def _simulate_scalar_candidate_batch_arrays(
     time_ms = jnp.arange(n_steps, dtype=runtime_cfg.jnp_compute_dtype) * jnp.asarray(
         dt_ms, dtype=runtime_cfg.jnp_compute_dtype
     )
-    runtime_report = runtime_cfg.runtime_report(effective_jit=True)
+    runtime_cfg_eff = replace(runtime_cfg, recurrent_backend="edge_list") if use_edge_list else runtime_cfg
+    runtime_report = runtime_cfg_eff.runtime_report(effective_jit=True)
     return time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report
 
 
@@ -5539,8 +5668,9 @@ def _simulate_scalar_candidate_batch(
     """Evaluate a scalar black-box candidate sweep in one compiled jax.vmap call.
 
     Returns ``None`` when the model, parameter, or simulation uses an ineligible
-    route (edge_list, non-Izhikevich emitter, drives, ablations, HDP/homeostasis,
-    or ensemble streams), so ``Model.tune`` falls back cleanly to serial.
+    route (delayed/event/receptor edge_list, non-placeholder dense edge_list,
+    non-Izhikevich emitter, drives, ablations, HDP/homeostasis, or ensemble
+    streams), so ``Model.tune`` falls back cleanly to serial.
     """
     packed = _simulate_scalar_candidate_batch_arrays(self, sim, parameter, candidates, seeds)
     if packed is None:
