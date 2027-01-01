@@ -11,6 +11,7 @@ import numpy as np
 
 from _receipt_hygiene import _assert_no_private_strings, _reject_non_rfc8259_constant
 from jaxfne import RuntimeConfig, Simulation, configuration, construct
+from jaxfne._runtime_config import _device_scope
 from jaxfne.emitters import simulate_edge_recurrent_izhikevich, simulate_eig_izhikevich
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -124,8 +125,9 @@ def test_simulate_batch_noisy_member0_parity_vs_serial_kernel():
         runtime=rt,
     )
     batch_out = model.simulate_batch(sim, n_seeds=batch_size, seed=seed)
-    key0 = jax.random.split(jax.random.PRNGKey(seed), batch_size)[0]
-    sv, ss, ssrc = simulate_eig_izhikevich(emitter, n_steps, dt_ms, key0, dtype="float32")
+    with _device_scope("cpu"):
+        key0 = jax.random.split(jax.random.PRNGKey(seed), batch_size)[0]
+        sv, ss, ssrc = simulate_eig_izhikevich(emitter, n_steps, dt_ms, key0, dtype="float32")
 
     assert batch_out["V_m"].shape == (batch_size, n_steps, n_neurons)
     assert np.all(np.isfinite(np.asarray(batch_out["V_m"])))
