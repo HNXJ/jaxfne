@@ -198,7 +198,7 @@ def test_pk_scalar_traced_passes_and_fixed_inside_jit_matches_eager(field):
         with pytest.raises(ValueError, match=field):
             jax.jit(lambda x, b=bad: (_pk(**{field: b}), x)[1])(1.0)
     for odd in ("a", None, [1.0]):
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError, match=field):
             _pk(**{field: odd})
 
 
