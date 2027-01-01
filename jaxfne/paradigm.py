@@ -82,8 +82,31 @@ class ParadigmCondition:
 
 
 def _is_bool_like(value: Any) -> bool:
-    """Return True for Python or NumPy boolean scalars."""
-    return isinstance(value, (bool, np.bool_))
+    """Return True for Python, NumPy, or 0-d array boolean scalars."""
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    return (
+        isinstance(value, (np.ndarray, jax.Array))
+        and value.ndim == 0
+        and value.dtype == np.bool_
+    )
+
+
+def _contains_bool_leaf(value: Any) -> bool:
+    """Return True if value or any leaf in nested sequences/object arrays is bool-like."""
+    if _is_bool_like(value):
+        return True
+    if isinstance(value, (np.ndarray, jax.Array)):
+        if value.dtype == np.bool_:
+            return True
+        if value.dtype == object:
+            return any(_contains_bool_leaf(item) for item in value.flat)
+        return False
+    if isinstance(value, (str, bytes)):
+        return False
+    if isinstance(value, Sequence):
+        return any(_contains_bool_leaf(item) for item in value)
+    return False
 
 
 def _require_non_bool_int(
@@ -948,6 +971,8 @@ def coop_omission_oddball_paradigm(
     rng = np.random.default_rng(seed)
 
     period_ms = 1000.0 / freq_hz
+    if not math.isfinite(period_ms):
+        raise ValueError(f"freq_hz={freq_hz!r} gives non-finite period_ms={period_ms!r}")
     event_dur_ms = 50.0
     if period_ms < event_dur_ms:
         raise ValueError(
@@ -1121,9 +1146,9 @@ class SailorConfig:
         if self.actuator is None:
             b = jnp.eye(n, d, dtype=_SAILOR_DTYPE)
         else:
-            b_raw = np.asarray(self.actuator)
-            if b_raw.dtype == np.bool_:
+            if _contains_bool_leaf(self.actuator):
                 raise ValueError("actuator must be numeric, not bool")
+            b_raw = np.asarray(self.actuator)
             if b_raw.shape != (n, d):
                 raise ValueError(f"actuator must have shape {(n, d)}, got {b_raw.shape}")
             b = jnp.asarray(b_raw, _SAILOR_DTYPE)
@@ -1132,9 +1157,9 @@ class SailorConfig:
         if self.target is None:
             tgt = jnp.zeros((n,), _SAILOR_DTYPE)
         else:
-            tgt_raw = np.asarray(self.target)
-            if tgt_raw.dtype == np.bool_:
+            if _contains_bool_leaf(self.target):
                 raise ValueError("target must be numeric, not bool")
+            tgt_raw = np.asarray(self.target)
             if tgt_raw.shape != (n,):
                 raise ValueError(f"target must have shape {(n,)}, got {tgt_raw.shape}")
             tgt = jnp.asarray(tgt_raw, _SAILOR_DTYPE)

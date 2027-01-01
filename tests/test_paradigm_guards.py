@@ -103,6 +103,16 @@ def test_general_sequential_empty_sequence_event_labels_refused(empty_labels):
         )
 
 
+def test_general_sequential_bare_str_sequence_event_labels_refused():
+    """Bare string sequence_event_labels must be refused instead of iterating characters."""
+    with pytest.raises(TypeError, match="sequence_event_labels"):
+        jtfne.general_sequential_oddball_paradigm(
+            event_windows={"p1": (0.0, 100.0)},
+            sequence_event_labels="p1",
+            conditions={"A": ("A",)},
+        )
+
+
 def test_general_sequential_fx_label_collision_refused():
     """Sequence label 'fx' collides with reserved fixation code 10 and must be refused."""
     with pytest.raises(ValueError, match="fx"):
@@ -167,6 +177,7 @@ def test_general_sequential_explicit_event_missing_label_refused():
         {"freq_hz": float("inf")},
         {"freq_hz": True},
         {"freq_hz": 25.0},  # period 40ms < event_dur_ms 50ms
+        {"freq_hz": 1e-320},  # 1000.0 / freq_hz overflows to inf
         {"omission_prob": -0.01},
         {"omission_prob": 1.01},
         {"omission_prob": float("nan")},
@@ -295,8 +306,16 @@ def test_sailor_white_noise_refuses_bad_sigma(sigma):
         {"n_dim": 2, "dt": 0.1, "damping": True},
         {"n_dim": 2, "dt": 0.1, "actuator": np.array([[1.0, float("nan")], [0.0, 1.0]])},
         {"n_dim": 2, "dt": 0.1, "actuator": np.array([[True, False], [False, True]])},
+        {"n_dim": 2, "dt": 0.1, "actuator": [[True, 0.0], [0.0, 1.0]]},
+        {"n_dim": 2, "dt": 0.1, "actuator": np.array([[True, 0.0], [0.0, 1.0]], dtype=object)},
+        {"n_dim": 2, "dt": 0.1, "actuator": [[np.array(True), 0.0], [0.0, 1.0]]},
+        {"n_dim": 2, "dt": 0.1, "actuator": [[1e40, 0.0], [0.0, 1.0]]},
         {"n_dim": 2, "dt": 0.1, "target": np.array([0.0, float("inf")])},
         {"n_dim": 2, "dt": 0.1, "target": np.array([True, False])},
+        {"n_dim": 2, "dt": 0.1, "target": [True, 0.0]},
+        {"n_dim": 2, "dt": 0.1, "target": np.array([np.bool_(False), 1.0], dtype=object)},
+        {"n_dim": 2, "dt": 0.1, "target": [1e40, 0.0]},
+        {"n_dim": np.array(True), "dt": 0.1},
     ],
 )
 def test_sailor_config_refuses_bad_params(kwargs):
