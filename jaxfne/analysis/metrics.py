@@ -16,6 +16,16 @@ if TYPE_CHECKING:
     import jax
 
 
+def _is_bool(value) -> bool:
+    return isinstance(value, (bool, np.bool_)) or (
+        isinstance(value, np.ndarray) and value.dtype.kind == "b"
+    )
+
+
+def _is_finite_positive(value) -> bool:
+    return not _is_bool(value) and bool(np.isfinite(value) and value > 0)
+
+
 def _bin_counts(
     spikes: Union[np.ndarray, "jax.Array"],
     bin_ms: float,
@@ -209,7 +219,7 @@ def burst_index(
     if spikes_array.ndim != 2:
         raise ValueError(f"spikes must be 2D array, got {spikes_array.ndim}D")
 
-    if not (0 <= active_fraction_threshold <= 1):
+    if _is_bool(active_fraction_threshold) or not (0 <= active_fraction_threshold <= 1):
         raise ValueError(
             f"active_fraction_threshold must be in [0,1], got {active_fraction_threshold}"
         )
@@ -218,7 +228,9 @@ def burst_index(
     if n_neurons == 0:
         return float("nan")
 
-    binned = _bin_counts(spikes_array, bin_ms, dt_ms)
+    # Binarize per step first: non-positive or NaN entries must not cancel a
+    # spike in the same bin.
+    binned = _bin_counts((spikes_array > 0).astype(float), bin_ms, dt_ms)
 
     if binned.shape[1] == 0:
         return float("nan")
@@ -290,10 +302,10 @@ def fano_factor(
     if spikes_array.ndim != 2:
         raise ValueError(f"spikes must be 2D array, got {spikes_array.ndim}D")
 
-    if not (np.isfinite(bin_size_ms) and bin_size_ms > 0):
+    if not _is_finite_positive(bin_size_ms):
         raise ValueError(f"bin_size_ms must be finite and > 0, got {bin_size_ms}")
 
-    if not (np.isfinite(dt_ms) and dt_ms > 0):
+    if not _is_finite_positive(dt_ms):
         raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
 
     _validate_bin_steps(bin_size_ms, dt_ms, name="bin_size_ms")
@@ -389,7 +401,7 @@ def fleiss_kappa_binary(
     if spikes_array.ndim != 2:
         raise ValueError(f"spikes must be 2D array, got {spikes_array.ndim}D")
 
-    if not (np.isfinite(dt_ms) and dt_ms > 0):
+    if not _is_finite_positive(dt_ms):
         raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
 
     n_neurons, n_time = spikes_array.shape
@@ -460,9 +472,9 @@ def _validate_bin_steps(bin_ms: float, dt_ms: float, name: str = "bin_ms", rel_t
     The message names ``name`` (the caller's bin argument) and the nearest
     valid bin width. ``rel_tol`` is the relative tolerance on ``bin_ms / dt_ms``.
     """
-    if not (np.isfinite(dt_ms) and dt_ms > 0):
+    if not _is_finite_positive(dt_ms):
         raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
-    if not (np.isfinite(bin_ms) and bin_ms > 0):
+    if not _is_finite_positive(bin_ms):
         raise ValueError(f"{name} must be finite and > 0, got {bin_ms}")
     ratio = bin_ms / dt_ms
     if not np.isfinite(ratio):
@@ -571,7 +583,8 @@ def wang_buzsaki_kappa(
     with np.errstate(divide="ignore", invalid="ignore"):
         pairwise = gram / scale
     n_active = active.shape[1]
-    return float((pairwise.sum() - n_active) / (n_active * (n_active - 1)))
+    upper_idx = np.triu_indices(n_active, k=1)
+    return float(np.mean(pairwise[upper_idx]))
 
 
 def _resolve_thresholds(thresholds: Union[dict, None]) -> dict:
@@ -598,7 +611,7 @@ def _spectral_peak_excess(
     n_points = int(population_rate_hz.size)
     try:
         segments = int(nperseg)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return float("nan")
     segments = min(segments, n_points)
     if segments < 8:
@@ -630,7 +643,7 @@ def _spectral_peak_hz(
     n_points = int(population_rate_hz.size)
     try:
         segments = int(nperseg)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return float("nan")
     segments = min(segments, n_points)
     if segments < 8:
@@ -735,7 +748,7 @@ def activity_regime(
             f"spikes must be 2D [n_steps, n_neurons], got {spikes_array.ndim}D"
         )
 
-    if not (np.isfinite(dt_ms) and dt_ms > 0):
+    if not _is_finite_positive(dt_ms):
         raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms}")
 
     n_steps, n_cells = spikes_array.shape
@@ -760,7 +773,8 @@ def activity_regime(
     kept = spikes_array[start:end]
     fired = kept > 0
     window_steps = end - start
-    duration_s = window_steps * dt_ms / 1000.0
+    dt_s = dt_ms / 1000.0
+    duration_s = window_steps * dt_s
     per_cell = fired.sum(axis=0)
 
     if n_cells and duration_s > 0:
@@ -776,8 +790,8 @@ def activity_regime(
     for j in range(n_cells):
         onsets = np.flatnonzero(fired[:, j])
         if onsets.size >= 3:
-            isi_ms = np.diff(onsets).astype(float) * dt_ms
-            cvs.append(float(isi_ms.std() / isi_ms.mean()))
+            isi = np.diff(onsets).astype(float)
+            cvs.append(float(isi.std() / isi.mean()))
     cv_isi = float(np.mean(cvs)) if cvs else float("nan")
 
     half = window_steps // 2
@@ -785,9 +799,9 @@ def activity_regime(
         first_rate = second_rate = float("nan")
         rate_ratio = float("nan")
     else:
-        first_rate = float(fired[:half].sum() / (n_cells * half * dt_ms / 1000.0))
+        first_rate = float(fired[:half].sum() / (n_cells * (half * dt_s)))
         rest = window_steps - half
-        second_rate = float(fired[half:].sum() / (n_cells * rest * dt_ms / 1000.0))
+        second_rate = float(fired[half:].sum() / (n_cells * (rest * dt_s)))
         if first_rate > 0.0:
             rate_ratio = float(second_rate / first_rate)
         elif second_rate > 0.0:
@@ -796,9 +810,7 @@ def activity_regime(
             rate_ratio = float("nan")
 
     if n_cells:
-        population_rate_hz = fired.sum(axis=1).astype(float) / (
-            n_cells * dt_ms / 1000.0
-        )
+        population_rate_hz = fired.sum(axis=1).astype(float) / (n_cells * dt_s)
     else:
         population_rate_hz = np.zeros(window_steps)
     excess = _spectral_peak_excess(
@@ -890,15 +902,18 @@ def activity_regimes(
             f"array, got {populations!r}"
         )
 
-    return {
-        name: activity_regime(
-            spikes_array[:, np.asarray(index)],
+    out = {}
+    for name, index in populations.items():
+        idx = np.asarray(index)
+        if idx.size == 0 and idx.dtype.kind != "b":
+            idx = idx.astype(int)
+        out[name] = activity_regime(
+            spikes_array[:, idx],
             dt_ms,
             kept_window=kept_window,
             thresholds=thresholds,
         )
-        for name, index in populations.items()
-    }
+    return out
 
 
 # --- Destexhe 2009 lane estimators (T-32d stage 1) ---------------------------
@@ -951,15 +966,15 @@ def cv_isi(
         raise ValueError(
             f"spikes must be 2D [n_steps, n_neurons], got {raw.ndim}D"
         )
-    if not (np.isfinite(dt_ms) and dt_ms > 0):
+    if not _is_finite_positive(dt_ms):
         raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
     arr = raw > 0
     cvs = []
     for col in range(arr.shape[1]):
-        t = np.flatnonzero(arr[:, col]).astype(float) * dt_ms
-        if t.size < 3:
+        onsets = np.flatnonzero(arr[:, col])
+        if onsets.size < 3:
             continue
-        isi = np.diff(t)
+        isi = np.diff(onsets).astype(float)
         if isi.mean() <= 0:
             continue
         cvs.append(float(isi.std() / isi.mean()))
@@ -998,17 +1013,40 @@ def isi_ratio(spike_steps) -> Union[float, None]:
     (``artifacts/etudes/papers/izhikevich2003/izh_analysis.py``), which
     imports it in place of its copy.
     """
-    steps = np.asarray(spike_steps, dtype=np.int64)
-    if steps.ndim != 1:
-        raise ValueError(f"spike_steps must be 1D, got {steps.ndim}D")
-    isi = np.diff(steps)
-    if np.any(isi <= 0):
+    raw = np.asarray(spike_steps)
+    if raw.ndim != 1:
+        raise ValueError(f"spike_steps must be 1D, got {raw.ndim}D")
+    if raw.size == 0:
+        return None
+    if isinstance(spike_steps, (list, tuple)) or raw.dtype == object:
+        items = spike_steps if isinstance(spike_steps, (list, tuple)) else raw.tolist()
+        if not all(
+            isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_))
+            for v in items
+        ):
+            raise ValueError("spike_steps must contain non-bool integer indices")
+        if raw.dtype == object:
+            steps = [int(v) for v in items]
+            if any(b <= a for a, b in zip(steps[:-1], steps[1:])):
+                raise ValueError(
+                    "spike_steps must be strictly ascending (all ISIs > 0)"
+                )
+            if len(steps) < 3:
+                return None
+            return float((steps[-1] - steps[-2]) / (steps[1] - steps[0]))
+    elif raw.dtype.kind == "b" or not np.issubdtype(raw.dtype, np.integer):
+        raise ValueError(
+            f"spike_steps must contain non-bool integer indices, got dtype {raw.dtype}"
+        )
+    if np.any(raw[1:] <= raw[:-1]):
         raise ValueError(
             "spike_steps must be strictly ascending (all ISIs > 0)"
         )
-    if isi.size < 2:
+    if raw.size < 3:
         return None
-    return float(isi[-1] / isi[0])
+    first_isi = int(raw[1]) - int(raw[0])
+    last_isi = int(raw[-1]) - int(raw[-2])
+    return float(last_isi / first_isi)
 
 
 def pairwise_cc_binned_disjoint(
@@ -1073,8 +1111,9 @@ def pairwise_cc_binned_disjoint(
         raise ValueError(
             f"spikes must be 2D [n_steps, n_neurons], got {raw.ndim}D"
         )
-    if n_pairs < 0:
-        raise ValueError(f"n_pairs must be >= 0, got {n_pairs!r}")
+    if _is_bool(n_pairs) or not isinstance(n_pairs, (int, np.integer)) or n_pairs < 0:
+        raise ValueError(f"n_pairs must be a non-negative integer, got {n_pairs!r}")
+    n_pairs = int(n_pairs)
     width = _validate_bin_steps(bin_ms, dt_ms)
     n_bins = raw.shape[0] // width
     if n_bins < 2:
@@ -1143,13 +1182,13 @@ def mean_rate_hz(
         raise ValueError(
             f"spikes must be 2D [n_steps, n_neurons], got {raw.ndim}D"
         )
-    if not (np.isfinite(dt_ms) and dt_ms > 0):
+    if not _is_finite_positive(dt_ms):
         raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
     n_steps, n_neurons = raw.shape
     if n_steps == 0 or n_neurons == 0:
         return float("nan")
     arr = raw > 0
-    seconds = n_steps * dt_ms / 1000.0
+    seconds = n_steps * (dt_ms / 1000.0)
     return float(arr.sum() / (n_neurons * seconds))
 
 
@@ -1182,9 +1221,13 @@ def population_rates(counts, *positional, sizes=None, pops=_POP_DEFAULTS, dt_ms=
         raise TypeError("population_rates() missing required argument: 'sizes'")
     if dt_ms is None:
         raise TypeError("population_rates() needs dt_ms")
+    if _is_bool(dt_ms):
+        raise ValueError("dt_ms must be finite and > 0, got %r" % (dt_ms,))
     dt_s = float(dt_ms) / 1000.0
     if not (np.isfinite(dt_s) and dt_s > 0.0):
         raise ValueError("dt_ms must be finite and > 0, got %r" % (dt_ms,))
+    if _is_bool(discard_ms):
+        raise ValueError("discard must be finite and >= 0, got %r" % (discard_ms,))
     discard = float(discard_ms) / 1000.0
     if not (np.isfinite(discard) and discard >= 0.0):
         raise ValueError("discard must be finite and >= 0, got %r" % (discard,))
@@ -1192,7 +1235,7 @@ def population_rates(counts, *positional, sizes=None, pops=_POP_DEFAULTS, dt_ms=
     if arr.ndim != 2 or arr.shape[1] != len(pops):
         raise ValueError("counts must be [steps, %d], got shape %r" % (len(pops), arr.shape))
     for p in pops:
-        if not (np.isfinite(sizes[p]) and sizes[p] > 0):
+        if not _is_finite_positive(sizes[p]):
             raise ValueError("sizes[%r] must be finite and > 0, got %r" % (p, sizes[p]))
     cut_ratio = discard / dt_s
     if not np.isfinite(cut_ratio) or cut_ratio >= arr.shape[0]:
@@ -1216,6 +1259,10 @@ def xcorr_peak_lag(a, b, dt_ms, window_ms=14.0):
     ValueError for invalid arguments or if the cross-correlation is
     non-finite or all zero.
     """
+    if _is_bool(dt_ms):
+        raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+    if _is_bool(window_ms):
+        raise ValueError(f"window_ms must be finite and >= 0, got {window_ms!r}")
     dt = float(dt_ms)
     win = float(window_ms)
     if not (np.isfinite(dt) and dt > 0.0):

@@ -4,8 +4,11 @@ import numpy as np
 import pytest
 
 from jaxfne.analysis.metrics import (
+    _spectral_peak_excess,
+    _spectral_peak_hz,
     _validate_bin_steps,
     activity_regime,
+    activity_regimes,
     burst_index,
     cv_isi,
     fano_factor,
@@ -15,6 +18,7 @@ from jaxfne.analysis.metrics import (
     mean_rate_hz,
     pairwise_cc_binned_disjoint,
     population_rates,
+    wang_buzsaki_kappa,
     xcorr_peak_lag,
 )
 
@@ -250,3 +254,180 @@ class TestBinningDocstringsMatchValidator:
         assert "max(1," not in doc
         assert "round(" not in doc
         assert "1e-9" in doc
+
+
+class TestMetricsRegressions:
+    """Regression tests for edge cases, bool/type guards, and overflow safety."""
+
+    def test_activity_regimes_handles_empty_population(self):
+        spikes = np.zeros((20, 4), dtype=float)
+        spikes[[2, 6, 10, 14], 0] = 1.0
+        out = activity_regimes(
+            spikes, 1.0, {"empty_list": [], "empty_arr": np.array([]), "p0": [0, 1]}
+        )
+        for key in ("empty_list", "empty_arr"):
+            assert out[key]["label"] == "silent"
+            assert np.isnan(out[key]["rate_hz"])
+            assert np.isnan(out[key]["active_fraction"])
+        assert np.isfinite(out["p0"]["rate_hz"])
+        with pytest.raises(IndexError):
+            activity_regimes(spikes, 1.0, {"bad_bool": np.array([True], dtype=bool)})
+
+    @pytest.mark.parametrize(
+        "bad_steps",
+        [
+            [0.0, 2.5, 6.0],
+            [0.0, 2.0, 6.0],
+            np.array([0.0, 2.0, 6.0]),
+            [0.0, float("nan"), 6.0],
+            [0.0, float("inf"), 6.0],
+            [False, True, 3],
+            [0, True, 5],
+            np.array([False, True]),
+            np.array([0, np.bool_(True), 5], dtype=object),
+            ["0", "2", "6"],
+        ],
+    )
+    def test_isi_ratio_rejects_non_integer_bool_and_non_finite(self, bad_steps):
+        with pytest.raises(ValueError):
+            isi_ratio(bad_steps)
+
+    def test_isi_ratio_avoids_int64_diff_overflow_and_handles_uint64_bigint(self):
+        two_far = np.array([-5 * 10**18, 5 * 10**18], dtype=np.int64)
+        assert isi_ratio(two_far) is None
+        three_far = np.array([-5 * 10**18, 5 * 10**18, 9 * 10**18], dtype=np.int64)
+        assert isi_ratio(three_far) == pytest.approx(0.4)
+        assert isi_ratio([0, 10**20, 3 * 10**20]) == pytest.approx(2.0)
+        assert isi_ratio(np.array([0, 2, 6], dtype=np.uint64)) == pytest.approx(2.0)
+        assert isi_ratio([]) is None
+
+    def test_burst_index_binarizes_before_binning(self):
+        # Negative or NaN entries in the same bin as a spike must not cancel it.
+        spikes = np.array(
+            [
+                [1.0, -1.0],
+                [1.0, float("nan")],
+            ],
+            dtype=float,
+        )
+        assert burst_index(spikes, bin_ms=2.0, dt_ms=1.0, active_fraction_threshold=1.0) == 1.0
+
+        silent = np.array(
+            [
+                [-1.0, -2.0],
+                [float("nan"), float("nan")],
+            ],
+            dtype=float,
+        )
+        assert burst_index(silent, bin_ms=2.0, dt_ms=1.0, active_fraction_threshold=0.5) == 0.0
+
+    @pytest.mark.parametrize("flag", [True, False, np.bool_(True), np.bool_(False)])
+    def test_rejects_bool_parameters(self, flag):
+        spikes_nt = np.zeros((4, 20), dtype=float)
+        spikes_tn = np.zeros((20, 4), dtype=float)
+        counts = np.ones((20, 3), dtype=float)
+        sizes = {"E": 10, "PV": 10, "SOM": 10}
+        a = np.array([0.0, 1.0, 0.0, 2.0])
+        b = np.array([0.0, 2.0, 0.0, 1.0])
+
+        with pytest.raises(ValueError, match="active_fraction_threshold"):
+            burst_index(spikes_nt, bin_ms=1.0, dt_ms=1.0, active_fraction_threshold=flag)
+        with pytest.raises(ValueError, match="bin_size_ms"):
+            fano_factor(spikes_nt, bin_size_ms=flag, dt_ms=1.0)
+        with pytest.raises(ValueError, match="dt_ms"):
+            fano_factor(spikes_nt, bin_size_ms=1.0, dt_ms=flag)
+        with pytest.raises(ValueError, match="dt_ms"):
+            fleiss_kappa_binary(spikes_nt, bin_ms=1.0, dt_ms=flag)
+        with pytest.raises(ValueError):
+            _validate_bin_steps(flag, 1.0)
+        with pytest.raises(ValueError):
+            _validate_bin_steps(1.0, flag)
+        with pytest.raises(ValueError, match="dt_ms"):
+            activity_regime(spikes_tn, dt_ms=flag)
+        with pytest.raises(ValueError, match="dt_ms"):
+            cv_isi(spikes_tn, dt_ms=flag)
+        with pytest.raises(ValueError, match="n_pairs"):
+            pairwise_cc_binned_disjoint(spikes_tn, dt_ms=1.0, bin_ms=1.0, n_pairs=flag)
+        with pytest.raises(ValueError, match="dt_ms"):
+            mean_rate_hz(spikes_tn, dt_ms=flag)
+        with pytest.raises(ValueError, match="dt_ms"):
+            population_rates(counts, dt_ms=flag, sizes=sizes, discard_ms=0.0)
+        with pytest.raises(ValueError, match="discard"):
+            population_rates(counts, dt_ms=1.0, sizes=sizes, discard_ms=flag)
+        with pytest.raises(ValueError, match="sizes"):
+            population_rates(
+                counts, dt_ms=1.0, sizes={"E": flag, "PV": 10, "SOM": 10}, discard_ms=0.0
+            )
+        with pytest.raises(ValueError, match="dt_ms"):
+            xcorr_peak_lag(a, b, dt_ms=flag)
+        with pytest.raises(ValueError, match="window_ms"):
+            xcorr_peak_lag(a, b, dt_ms=1.0, window_ms=flag)
+
+    @pytest.mark.parametrize("bad_n_pairs", [1.5, 2.0, float("nan"), "2"])
+    def test_pairwise_cc_disjoint_rejects_non_integral_n_pairs(self, bad_n_pairs):
+        spikes_tn = np.zeros((20, 4), dtype=float)
+        with pytest.raises(ValueError, match="n_pairs"):
+            pairwise_cc_binned_disjoint(spikes_tn, dt_ms=1.0, bin_ms=1.0, n_pairs=bad_n_pairs)
+
+    def test_spectral_helpers_handle_inf_nperseg(self):
+        rate = np.sin(np.linspace(0.0, 4.0 * np.pi, 64))
+        assert np.isnan(_spectral_peak_excess(rate, dt_ms=1.0, nperseg=float("inf")))
+        assert np.isnan(_spectral_peak_hz(rate, dt_ms=1.0, nperseg=float("inf")))
+
+    @pytest.mark.parametrize("extreme_dt", [1e308, 1e-320])
+    def test_cv_isi_is_dt_scale_invariant(self, extreme_dt):
+        spikes = np.zeros((20, 2), dtype=bool)
+        spikes[[0, 2, 7, 15], 0] = True
+        spikes[[1, 4, 7, 10], 1] = True
+        ref_cv = cv_isi(spikes, dt_ms=1.0)
+        assert np.isfinite(ref_cv) and ref_cv > 0.0
+        assert cv_isi(spikes, dt_ms=extreme_dt) == pytest.approx(ref_cv, rel=1e-12)
+
+    @pytest.mark.parametrize("extreme_dt", [1e308, 1e-305])
+    def test_activity_regime_cv_is_dt_scale_invariant(self, extreme_dt):
+        spikes = np.zeros((20, 2), dtype=bool)
+        spikes[[0, 2, 7, 15], 0] = True
+        spikes[[1, 4, 7, 10], 1] = True
+        ref_cv = cv_isi(spikes, dt_ms=1.0)
+        assert np.isfinite(ref_cv) and ref_cv > 0.0
+        res = activity_regime(spikes, dt_ms=extreme_dt, thresholds={"bin_ms": extreme_dt})
+        assert res["cv_isi"] == pytest.approx(ref_cv, rel=1e-12)
+
+    def test_rate_calculations_avoid_early_overflow(self):
+        n_steps, n_cells = 100, 2
+        dt_ms = 1e307
+        spikes = np.zeros((n_steps, n_cells), dtype=bool)
+        spikes[10, 0] = True
+        spikes[60, 1] = True
+        expected_rate = 2.0 / (n_cells * (n_steps * (dt_ms / 1000.0)))
+        assert expected_rate > 0.0 and np.isfinite(expected_rate)
+        assert mean_rate_hz(spikes, dt_ms=dt_ms) == pytest.approx(
+            expected_rate, rel=1e-12, abs=0.0
+        )
+
+        res = activity_regime(spikes, dt_ms=dt_ms, thresholds={"bin_ms": dt_ms})
+        assert res["rate_hz"] == pytest.approx(expected_rate, rel=1e-12, abs=0.0)
+        assert res["rate_ratio"] == pytest.approx(1.0, rel=1e-12)
+
+    def test_wang_buzsaki_kappa_upper_triangle_exact_zero(self):
+        # Disjoint active cells must give exact 0.0 with no diagonal-subtraction drift.
+        n_cells = 100
+        spikes = np.eye(n_cells, dtype=bool)
+        assert wang_buzsaki_kappa(spikes, dt_ms=1.0, bin_ms=1.0) == 0.0
+
+        # Non-trivial 3-cell check against explicit upper-triangle mean.
+        s = np.array(
+            [
+                [1, 1, 0],
+                [1, 0, 1],
+                [0, 1, 0],
+                [0, 0, 0],
+            ],
+            dtype=bool,
+        )
+        expected = np.mean([
+            1.0 / np.sqrt(2.0 * 2.0),
+            1.0 / np.sqrt(2.0 * 1.0),
+            0.0 / np.sqrt(2.0 * 1.0),
+        ])
+        assert wang_buzsaki_kappa(s, dt_ms=1.0, bin_ms=1.0) == pytest.approx(expected, rel=1e-12)
