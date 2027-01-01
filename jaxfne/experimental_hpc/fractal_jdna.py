@@ -64,6 +64,18 @@ __all__: list[str] = []  # experimental: nothing is exported
 _U32 = 2**32
 
 
+def _is_int(x: Any) -> bool:
+    return isinstance(x, (int, np.integer)) and not isinstance(x, (bool, np.bool_))
+
+
+def _is_real(x: Any) -> bool:
+    return (
+        isinstance(x, (int, float, np.integer, np.floating))
+        and not isinstance(x, (bool, np.bool_))
+        and math.isfinite(x)
+    )
+
+
 # ----------------------------------------------------------------------------------------------
 # Genome
 # ----------------------------------------------------------------------------------------------
@@ -129,6 +141,11 @@ class FractalGenome:
 
     @property
     def n_regions(self) -> int:
+        if not _is_int(self.b) or not _is_int(self.region_levels) or self.region_levels < 0:
+            raise ValueError(
+                f"n_regions needs integer b and integer region_levels >= 0; "
+                f"got b={self.b!r}, region_levels={self.region_levels!r}"
+            )
         return self.b**self.region_levels
 
     # ---- JSON ----
@@ -321,27 +338,83 @@ class CompiledNet:
 
 
 def _check_genome(g: FractalGenome) -> None:
-    if g.b < 2 or g.d < 0:
-        raise ValueError(f"fractal genome needs b >= 2 and d >= 0; got b={g.b}, d={g.d}")
-    if not 0 <= g.region_levels <= g.d:
-        raise ValueError(f"region_levels must lie in [0, d]; got {g.region_levels} at d={g.d}")
-    if not 0.0 < g.rho <= 1.0:
-        raise ValueError(f"fractal genome needs 0 < rho <= 1; got {g.rho}")
-    if not g.module or any(c.count < 1 for c in g.module):
-        raise ValueError("fractal genome needs a module with at least one cell of every type")
+    if not _is_int(g.seed):
+        raise ValueError(f"seed must be an integer; got {g.seed!r}")
+    if not _is_int(g.b) or not _is_int(g.d) or g.b < 2 or g.d < 0:
+        raise ValueError(f"fractal genome needs integer b >= 2 and d >= 0; got b={g.b!r}, d={g.d!r}")
+    if not _is_int(g.region_levels) or not 0 <= g.region_levels <= g.d:
+        raise ValueError(f"region_levels must be an integer in [0, d]; got {g.region_levels!r} at d={g.d}")
+    if not _is_real(g.rho) or not 0.0 < g.rho <= 1.0:
+        raise ValueError(f"fractal genome needs 0 < rho <= 1; got {g.rho!r}")
+    if not g.module or any(not _is_int(c.count) or c.count < 1 for c in g.module):
+        raise ValueError("fractal genome needs a module with an integer count >= 1 for every cell type")
     names = [c.name for c in g.module]
     if len(set(names)) != len(names):
         raise ValueError(f"cell type names must be unique; got {names}")
-    if g.delay_base_steps < 1 or g.delay_per_level_steps < 0:
-        raise ValueError("delays must be >= 1 step at level 0 and non-decreasing with level")
-    if g.rounds < 1:
-        raise ValueError("a Feistel network needs at least 1 round (use >= 6 for random wiring)")
-    if not 0.0 <= g.w_jitter < 1.0:
-        raise ValueError(f"w_jitter must lie in [0, 1); got {g.w_jitter}")
-    if not 0.0 <= g.instar_rate <= 1.0 or not 0.0 <= g.instar_gate < math.inf:
-        raise ValueError(f"instar_rate must lie in [0, 1] and instar_gate be finite and >= 0; got {g.instar_rate}, {g.instar_gate}")
-    if not 0.0 <= g.instar_source < math.inf or not 0.0 <= g.instar_slow <= 1.0:
-        raise ValueError(f"instar_source must be finite and >= 0 and instar_slow lie in [0, 1]; got {g.instar_source}, {g.instar_slow}")
+    for c in g.module:
+        if not _is_real(c.i_ext_pA):
+            raise ValueError(f"cell type {c.name}: i_ext_pA must be finite; got {c.i_ext_pA!r}")
+        if not _is_real(c.i_jitter) or c.i_jitter < 0.0:
+            raise ValueError(f"cell type {c.name}: i_jitter must be finite and >= 0; got {c.i_jitter!r}")
+        if not _is_real(c.ext_rate_hz) or c.ext_rate_hz < 0.0:
+            raise ValueError(f"cell type {c.name}: ext_rate_hz must be finite and >= 0; got {c.ext_rate_hz!r}")
+        if not _is_real(c.ext_weight_nS) or c.ext_weight_nS < 0.0:
+            raise ValueError(f"cell type {c.name}: ext_weight_nS must be finite and >= 0; got {c.ext_weight_nS!r}")
+    if (
+        not _is_int(g.delay_base_steps)
+        or not _is_int(g.delay_per_level_steps)
+        or g.delay_base_steps < 1
+        or g.delay_per_level_steps < 0
+    ):
+        raise ValueError(
+            "delays (delay_base_steps, delay_per_level_steps) must be integers >= 1 at level 0 "
+            "and non-decreasing with level"
+        )
+    if not _is_real(g.dt_ms) or g.dt_ms <= 0.0:
+        raise ValueError(f"dt_ms must be finite and > 0; got {g.dt_ms!r}")
+    if not _is_real(g.tau_trace_ms) or g.tau_trace_ms <= 0.0:
+        raise ValueError(f"tau_trace_ms must be finite and > 0; got {g.tau_trace_ms!r}")
+    if (
+        not isinstance(g.receptor_tau_ms, (tuple, list, np.ndarray))
+        or len(g.receptor_tau_ms) != 2
+        or not all(_is_real(x) and x > 0.0 for x in g.receptor_tau_ms)
+    ):
+        raise ValueError(f"receptor_tau_ms must have 2 finite values > 0; got {g.receptor_tau_ms!r}")
+    if (
+        not isinstance(g.receptor_reversal_mV, (tuple, list, np.ndarray))
+        or len(g.receptor_reversal_mV) != 2
+        or not all(_is_real(x) for x in g.receptor_reversal_mV)
+    ):
+        raise ValueError(f"receptor_reversal_mV must have 2 finite values; got {g.receptor_reversal_mV!r}")
+    if not _is_int(g.frac_bits) or g.frac_bits < 0:
+        raise ValueError(f"frac_bits must be an integer >= 0; got {g.frac_bits!r}")
+    if not _is_int(g.rounds) or g.rounds < 1:
+        raise ValueError(f"a Feistel network needs integer rounds >= 1 (use >= 6 for random wiring); got {g.rounds!r}")
+    if not _is_real(g.w_jitter) or not 0.0 <= g.w_jitter < 1.0:
+        raise ValueError(f"w_jitter must lie in [0, 1); got {g.w_jitter!r}")
+    if not _is_real(g.a_plus) or g.a_plus < 0.0:
+        raise ValueError(f"a_plus must be finite and >= 0; got {g.a_plus!r}")
+    if not _is_real(g.a_minus) or g.a_minus < 0.0:
+        raise ValueError(f"a_minus must be finite and >= 0; got {g.a_minus!r}")
+    if not _is_real(g.instar_rate) or not 0.0 <= g.instar_rate <= 1.0 or not _is_real(g.instar_gate) or g.instar_gate < 0.0:
+        raise ValueError(
+            f"instar_rate must lie in [0, 1] and instar_gate be finite and >= 0; got {g.instar_rate!r}, {g.instar_gate!r}"
+        )
+    if not _is_real(g.instar_source) or g.instar_source < 0.0 or not _is_real(g.instar_slow) or not 0.0 <= g.instar_slow <= 1.0:
+        raise ValueError(
+            f"instar_source must be finite and >= 0 and instar_slow lie in [0, 1]; got {g.instar_source!r}, {g.instar_slow!r}"
+        )
+    for c in g.conns:
+        if not _is_real(c.k0) or c.k0 < 0.0:
+            raise ValueError(f"connection {c.src}->{c.dst}: k0 must be finite and >= 0; got {c.k0!r}")
+        if not _is_real(c.weight_nS) or c.weight_nS < 0.0:
+            raise ValueError(f"connection {c.src}->{c.dst}: weight_nS must be finite and >= 0; got {c.weight_nS!r}")
+        if c.rho is not None and (not _is_real(c.rho) or c.rho < 0.0):
+            raise ValueError(f"connection {c.src}->{c.dst}: rho must be finite and >= 0; got {c.rho!r}")
+        if c.w_max_nS is not None and (not _is_real(c.w_max_nS) or c.w_max_nS <= 0.0):
+            raise ValueError(f"connection {c.src}->{c.dst}: w_max_nS must be finite and > 0; got {c.w_max_nS!r}")
+        if not _is_int(c.first_level) or c.first_level < 0:
+            raise ValueError(f"connection {c.src}->{c.dst}: first_level must be an integer >= 0; got {c.first_level!r}")
 
 
 def compile_genome(g: FractalGenome) -> CompiledNet:
@@ -358,8 +431,6 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
         for ci, c in enumerate(g.conns):
             if c.src not in names or c.dst not in names:
                 raise ValueError(f"connection {c.src}->{c.dst} names a cell type not in {names}")
-            if c.first_level < 0:
-                raise ValueError(f"connection {c.src}->{c.dst}: first_level must be >= 0; got {c.first_level}")
             if level < c.first_level:  # reported, not silent
                 rho_c = g.rho if c.rho is None else c.rho
                 report.append(
@@ -397,16 +468,48 @@ def compile_genome(g: FractalGenome) -> CompiledNet:
                 raise ValueError(
                     f"rule {c.src}->{c.dst} level {level} has {total} synapses, >= 2**31 (int32 index)"
                 )
-            wu = int(round(c.weight_nS * 2**g.frac_bits))
+            try:
+                w_scaled = c.weight_nS * 2**g.frac_bits
+            except OverflowError as exc:
+                raise ValueError(
+                    f"rule {c.src}->{c.dst} level {level}: weight_nS={c.weight_nS} with frac_bits={g.frac_bits} "
+                    "overflows uint32"
+                ) from exc
+            if not math.isfinite(w_scaled):
+                raise ValueError(
+                    f"rule {c.src}->{c.dst} level {level}: scaled weight is non-finite; lower frac_bits or weight_nS"
+                )
+            wu = int(round(w_scaled))
             if wu < 2:
                 raise ValueError("weight below 2 units: raise frac_bits")
             span = max(1, int(round(2 * g.w_jitter * wu)))
             lo = int(round(wu * (1.0 - g.w_jitter)))
+            if lo < 0 or lo + span >= _U32:
+                raise ValueError(
+                    f"rule {c.src}->{c.dst} level {level}: weight range [{lo}, {lo + span}) overflows uint32; "
+                    "lower frac_bits or weight_nS"
+                )
             if c.plastic:
                 wmax = (3.0 if c.w_max_nS is None else c.w_max_nS) * (
                     c.weight_nS if c.w_max_nS is None else 1.0
                 )
-                bscale = max(1, int(round(wmax * 2**g.frac_bits / 255.0)))
+                try:
+                    wmax_scaled = wmax * 2**g.frac_bits / 255.0
+                except OverflowError as exc:
+                    raise ValueError(
+                        f"rule {c.src}->{c.dst} level {level}: plastic weight scale overflows uint32"
+                    ) from exc
+                if not math.isfinite(wmax_scaled):
+                    raise ValueError(
+                        f"rule {c.src}->{c.dst} level {level}: plastic weight scale is non-finite; "
+                        "lower frac_bits or w_max_nS"
+                    )
+                bscale = max(1, int(round(wmax_scaled)))
+                if 255 * bscale >= _U32 or lo + span + bscale // 2 >= _U32:
+                    raise ValueError(
+                        f"rule {c.src}->{c.dst} level {level}: plastic byte_scale={bscale} "
+                        "(w_max_units or rounding) overflows uint32; lower frac_bits or w_max_nS"
+                    )
             else:
                 bscale = 0
             rid = level * len(g.conns) + ci
@@ -677,6 +780,16 @@ class FractalSim:
         self.cfg = config
         if config.plasticity not in ("off", "float", "byte"):
             raise ValueError(f"plasticity must be 'off', 'float' or 'byte'; got {config.plasticity!r}")
+        if not _is_int(config.block) or config.block < 1:
+            raise ValueError(f"SimConfig.block must be an integer >= 1; got {config.block!r}")
+        if not _is_int(config.max_spikes) or config.max_spikes < 0:
+            raise ValueError(f"SimConfig.max_spikes must be an integer >= 0; got {config.max_spikes!r}")
+        try:
+            cfg_dtype = np.dtype(config.dtype)
+        except TypeError as exc:
+            raise ValueError(f"SimConfig.dtype must be float32 or float64; got {config.dtype!r}") from exc
+        if cfg_dtype not in (np.dtype("float32"), np.dtype("float64")):
+            raise ValueError(f"SimConfig.dtype must be float32 or float64; got {config.dtype!r}")
         net = self.net = compile_genome(genome)
         self.dtype = jnp.dtype(config.dtype)
         self.N, self.R = net.n_cells, 2
@@ -743,8 +856,9 @@ class FractalSim:
         """Initial plastic weights of one rule as an array ``[total]`` (uint8; float32 if mode float)."""
         jax = self.jax
         rule = next(r for r in self.net.rules if r.rid == rid)
+        if not rule.plastic:
+            raise ValueError(f"rule {rid} is not plastic; initial_weights applies only to plastic rules")
         chunk = 1 << 24
-        out = jnp.zeros((rule.total,), jnp.uint8)
 
         @jax.jit
         def fill(out, start):
@@ -759,7 +873,7 @@ class FractalSim:
             padded = fill(padded, jnp.uint32(s))
         out = padded[: rule.total]
         if self.cfg.plasticity == "float":
-            out = out.astype(jnp.float32 if self.dtype == jnp.float32 else self.dtype) * rule.byte_scale
+            out = out.astype(self.dtype) * rule.byte_scale
         return out
 
     def init(self):
@@ -768,10 +882,7 @@ class FractalSim:
         if self.cfg.plasticity != "off":
             for r in self.net.rules:
                 if r.plastic:
-                    w = self.initial_weights(r.rid)
-                    if self.cfg.plasticity == "float" and self.dtype == jnp.float64:
-                        w = w.astype(jnp.float64)
-                    W[r.rid] = w
+                    W[r.rid] = self.initial_weights(r.rid)
         n_types = len(self.net.type_count)
         if self.cfg.v_init == "spread":
             el = np.asarray(self._param_cols["EL_mV"], np.float64)
@@ -872,12 +983,12 @@ class FractalSim:
             ids = jnp.nonzero(mask, size=cap, fill_value=0)[0].astype(jnp.uint32)
             nb = (n_eff + B - 1) // B
             rules_s = [r for r in net.rules if r.src == s]
-            if rules_s:
+            if rules_s and cap > 0:
                 ring, W, ev = self._pass1(rules_s, ids, n_eff, nb, ring, W, xd, t, mode)
                 events = events + ev
             pending_ltp.append((s, ids, n_eff, nb))
         # potentiation after every delivery and depression
-        if mode != "off":
+        if mode != "off" and cap > 0:
             for s, ids, n_eff, nb in pending_ltp:
                 rules_d = [r for r in net.rules if r.dst == s and r.plastic]
                 if rules_d:
