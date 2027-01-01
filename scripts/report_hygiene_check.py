@@ -60,37 +60,59 @@ ALLOWED_SUFFIXES = {
 }
 
 def get_staged_files(repo_root: Path = REPO_ROOT) -> list[Path]:
-    """Get list of git staged files."""
-    try:
-        res = subprocess.run(
-            ["git", "diff", "--cached", "--name-only"],
-            capture_output=True,
-            text=True,
-            check=True,
-            cwd=str(repo_root)
-        )
-        return [repo_root / line for line in res.stdout.splitlines() if line.strip()]
-    except Exception:
-        return []
+    """Get list of git staged (non-deleted) files using NUL-delimited UTF-8 paths."""
+    res = subprocess.run(
+        [
+            "git",
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "--cached",
+            "--name-only",
+            "--diff-filter=ACMRT",
+            "-z",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        cwd=str(repo_root),
+    )
+    return [repo_root / entry for entry in res.stdout.split("\0") if entry]
 
 
 def staged_renames(repo_root: Path = REPO_ROOT) -> list[tuple[str, str]]:
     """Staged renames as (old, new) repo-relative paths (rename detection on)."""
-    try:
-        res = subprocess.run(
-            ["git", "diff", "--cached", "--name-status", "-M"],
-            capture_output=True,
-            text=True,
-            check=True,
-            cwd=str(repo_root)
-        )
-    except Exception:
-        return []
-    renames = []
-    for line in res.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) == 3 and parts[0].startswith("R"):
-            renames.append((parts[1], parts[2]))
+    res = subprocess.run(
+        [
+            "git",
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "--cached",
+            "--name-status",
+            "-M",
+            "-z",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        cwd=str(repo_root),
+    )
+    tokens = res.stdout.split("\0")
+    renames: list[tuple[str, str]] = []
+    i = 0
+    while i < len(tokens) and tokens[i]:
+        status = tokens[i]
+        if status.startswith(("R", "C")):
+            if i + 2 >= len(tokens):
+                raise RuntimeError(f"Malformed git name-status output near token {i}: {status!r}")
+            if status.startswith("R"):
+                renames.append((tokens[i + 1], tokens[i + 2]))
+            i += 3
+        else:
+            i += 2
     return renames
 
 
@@ -101,10 +123,11 @@ def _blob_id(repo_root: Path, rev: str) -> str | None:
             ["git", "rev-parse", "--verify", rev],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
-            cwd=str(repo_root)
+            cwd=str(repo_root),
         )
-    except Exception:
+    except subprocess.CalledProcessError:
         return None
     return res.stdout.strip()
 
@@ -116,9 +139,9 @@ def _blob_bytes(repo_root: Path, rev: str) -> bytes | None:
             ["git", "show", rev],
             capture_output=True,
             check=True,
-            cwd=str(repo_root)
+            cwd=str(repo_root),
         )
-    except Exception:
+    except subprocess.CalledProcessError:
         return None
     return res.stdout
 
@@ -149,6 +172,11 @@ def pure_rename_targets(repo_root: Path = REPO_ROOT) -> set[Path]:
     return skips
 
 
+def _symlink_escapes(path: Path, repo_root: Path) -> bool:
+    """True when ``path`` is a symlink whose resolved target escapes ``repo_root``."""
+    return path.is_symlink() and not path.resolve().is_relative_to(repo_root.resolve())
+
+
 def collect_scan_paths(repo_root: Path = REPO_ROOT) -> set[Path]:
     """All scan candidates minus unchanged pure renames."""
     scan_paths: set[Path] = set()
@@ -157,7 +185,10 @@ def collect_scan_paths(repo_root: Path = REPO_ROOT) -> set[Path]:
         dir_path = repo_root / dname
         if dir_path.is_dir():
             for p in dir_path.rglob("*"):
-                if p.is_file():
+                if p.is_symlink():
+                    if _symlink_escapes(p, repo_root) or p.is_file():
+                        scan_paths.add(p)
+                elif p.is_file():
                     scan_paths.add(p)
 
     # Gather staged files
@@ -166,13 +197,20 @@ def collect_scan_paths(repo_root: Path = REPO_ROOT) -> set[Path]:
 
     return scan_paths - pure_rename_targets(repo_root)
 
-def is_excluded(path: Path) -> bool:
+
+def is_excluded(path: Path, repo_root: Path = REPO_ROOT) -> bool:
     """Check if the given path is excluded from hygiene scanning."""
+    if _symlink_escapes(path, repo_root):
+        return False
+
     try:
-        rel = path.relative_to(REPO_ROOT)
+        rel = path.relative_to(repo_root)
     except ValueError:
-        return True
-    
+        try:
+            rel = path.resolve().relative_to(repo_root.resolve())
+        except ValueError:
+            return False
+
     rel_posix = rel.as_posix()
     for prefix in EXCLUDED_PREFIXES:
         if rel_posix == prefix or rel_posix.startswith(prefix + "/"):
@@ -182,63 +220,97 @@ def is_excluded(path: Path) -> bool:
     for part in rel.parts[:-1]:
         if part in {".git", ".venv", ".pytest_cache", ".ruff_cache", "site"}:
             return True
-            
+
     if rel in EXCLUDED_FILES:
         return True
-        
+
     return False
 
-def _display_path(path: Path) -> str:
+
+def _display_path(path: Path, repo_root: Path = REPO_ROOT) -> str:
     """Report path relative to the repo, or absolute when outside it."""
     try:
-        return str(path.relative_to(REPO_ROOT))
+        return str(path.relative_to(repo_root))
     except ValueError:
         return str(path)
 
 
-def scan_file(path: Path) -> list[str]:
-    """Scan a single file for forbidden patterns, returning list of violations."""
-    if not path.is_file():
-        return []
-    
-    if path.suffix not in ALLOWED_SUFFIXES:
-        return []
-        
+def _scan_text(content: str, display: str) -> list[str]:
+    """Scan decoded text for forbidden patterns."""
     violations = []
-    try:
-        content = path.read_text(encoding="utf-8", errors="ignore")
-        for pattern, desc in FORBIDDEN:
-            # Search line by line for precise reporting
-            for line_no, line in enumerate(content.splitlines(), 1):
-                if pattern.search(line):
-                    # Do not report lines that are clearly testing or referencing exceptions
-                    if "EXCLUDED_FILES" in line or "FORBIDDEN" in line:
-                        continue
-                    violations.append(
-                        f"{_display_path(path)}:{line_no} - Found {desc}: {line.strip()[:100]}"
-                    )
-    except Exception as e:
-        violations.append(f"{_display_path(path)} - Error reading: {e}")
+    for pattern, desc in FORBIDDEN:
+        for line_no, line in enumerate(content.splitlines(), 1):
+            if pattern.search(line):
+                violations.append(
+                    f"{display}:{line_no} - Found {desc}: {line.strip()[:100]}"
+                )
     return violations
 
-def main() -> int:
-    target_files = [
-        p for p in collect_scan_paths(REPO_ROOT) if not is_excluded(p)
-    ]
-    
-    # Scan all target files
-    all_violations = []
-    for path in sorted(target_files):
-        violations = scan_file(path)
-        all_violations.extend(violations)
 
-    if all_violations:
+def scan_file(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+    """Scan a single worktree file for forbidden patterns, returning violations."""
+    if _symlink_escapes(path, repo_root):
+        return [f"{_display_path(path, repo_root)} - Symlink escapes repository root: {path.resolve()}"]
+
+    if not path.is_file():
+        return []
+
+    if path.suffix.lower() not in ALLOWED_SUFFIXES:
+        return []
+
+    try:
+        content = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError as e:
+        return [f"{_display_path(path, repo_root)} - Error reading: {e}"]
+    return _scan_text(content, _display_path(path, repo_root))
+
+
+def scan_staged_files(repo_root: Path = REPO_ROOT) -> list[str]:
+    """Scan staged git index blobs (``git show :<path>``), skipping pure renames."""
+    pure_skips = pure_rename_targets(repo_root)
+    violations: list[str] = []
+    for staged_path in sorted(get_staged_files(repo_root)):
+        if staged_path in pure_skips or is_excluded(staged_path, repo_root):
+            continue
+        if _symlink_escapes(staged_path, repo_root):
+            violations.append(
+                f"{_display_path(staged_path, repo_root)} - Symlink escapes repository root: {staged_path.resolve()}"
+            )
+            continue
+        if staged_path.suffix.lower() not in ALLOWED_SUFFIXES:
+            continue
+        rel_posix = staged_path.relative_to(repo_root).as_posix()
+        raw = _blob_bytes(repo_root, f":{rel_posix}")
+        if raw is None:
+            violations.append(f"{rel_posix} - Unable to read staged blob")
+            continue
+        content = raw.decode("utf-8", errors="ignore")
+        violations.extend(_scan_text(content, rel_posix))
+    return violations
+
+
+def main() -> int:
+    try:
+        all_violations = list(scan_staged_files(REPO_ROOT))
+        target_files = [
+            p for p in collect_scan_paths(REPO_ROOT) if not is_excluded(p, REPO_ROOT)
+        ]
+        for path in sorted(target_files):
+            all_violations.extend(scan_file(path, REPO_ROOT))
+    except (subprocess.CalledProcessError, OSError, RuntimeError) as e:
+        print("=== REPORT HYGIENE CHECK FAILED ===", file=sys.stderr)
+        print(str(e), file=sys.stderr)
+        return 1
+
+    # Preserve order while deduplicating identical staged+worktree hits.
+    unique_violations = list(dict.fromkeys(all_violations))
+    if unique_violations:
         print("=== REPORT HYGIENE VIOLATIONS DETECTED ===", file=sys.stderr)
-        for v in all_violations:
+        for v in unique_violations:
             print(v, file=sys.stderr)
         print("==========================================", file=sys.stderr)
         return 1
-    
+
     print("Report hygiene check: CLEAN")
     return 0
 

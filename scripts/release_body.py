@@ -15,11 +15,12 @@ never calls the network or ``gh``.
 from __future__ import annotations
 
 import argparse
+import datetime
 import pathlib
 import re
 import sys
 import tomllib
-from typing import List, NamedTuple, Optional
+from typing import Iterator, List, NamedTuple, Optional
 
 
 class ReleaseMetadata(NamedTuple):
@@ -55,28 +56,63 @@ def release_metadata(root: pathlib.Path) -> ReleaseMetadata:
     )
 
 
+_FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
+
+
+def _iter_unfenced_lines(text: str) -> Iterator[tuple[int, int, str]]:
+    """Yield ``(start, end, line_without_newline)`` for lines outside fenced code blocks."""
+    fence_char: Optional[str] = None
+    fence_len = 0
+    offset = 0
+    for raw in text.splitlines(keepends=True):
+        line = raw[:-1] if raw.endswith("\n") else raw
+        start = offset
+        end = start + len(line)
+        offset += len(raw)
+        if fence_char is None:
+            m = _FENCE_OPEN_RE.match(line)
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence_char = m.group(1)[0]
+                fence_len = len(m.group(1))
+                continue
+            yield start, end, line
+        else:
+            if re.match(rf"^[ ]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line):
+                fence_char = None
+                fence_len = 0
+
+
 def changelog_section(changelog: str, version: str) -> Optional[str]:
     """The section headed ``## v<version> ...`` up to the next level-2 heading, or None.
 
     The returned text starts with the heading line itself, so the body shows which
     section it quotes -- including the trailer after the version (a date or
-    ``(candidate)``), which is not constrained. None when the heading is absent or
-    the section holds no text: an empty section would publish notes that say nothing
-    about the release.
+    ``(candidate)``), which is not constrained. Headings inside fenced code blocks
+    are ignored. None when the heading is absent or the section holds no text: an
+    empty section would publish notes that say nothing about the release.
     """
-    heading = re.compile(r"^## v" + re.escape(version) + r"(?=\s|$)[^\n]*", re.MULTILINE)
-    match = heading.search(changelog)
-    if match is None:
+    text = changelog.replace("\r\n", "\n").replace("\r", "\n")
+    heading = re.compile(r"^## v" + re.escape(version) + r"(?=\s|$)[^\n]*$")
+    start: Optional[int] = None
+    heading_end: Optional[int] = None
+    end = len(text)
+    for line_start, line_end, line in _iter_unfenced_lines(text):
+        if start is None:
+            if heading.match(line):
+                start = line_start
+                heading_end = line_end
+        elif line.startswith("## "):
+            end = line_start
+            break
+    if start is None or heading_end is None:
         return None
-    start = match.start()
-    following = re.compile(r"^## ", re.MULTILINE).search(changelog, match.end())
-    section = changelog[start:following.start() if following else len(changelog)]
-    body = section[match.end() - start:].strip("\n")
+    section = text[start:end]
+    body = text[heading_end:end].strip("\n")
     return section.strip("\n") if body.strip() else None
 
 
 def _dated_heading(version: str) -> re.Pattern:
-    return re.compile(r"^## v" + re.escape(version) + r" \(\d{4}-\d{2}-\d{2}\)", re.MULTILINE)
+    return re.compile(r"^## v" + re.escape(version) + r" \((\d{4}-\d{2}-\d{2})\)$")
 
 
 def render_body(metadata: ReleaseMetadata, section: str) -> str:
@@ -111,15 +147,28 @@ def build_body(root: pathlib.Path, tag: str, require_dated: bool = False
     if tag != f"v{metadata.version}":
         return None, [f"tag {tag!r} does not match pyproject version "
                       f"{metadata.version!r} (expected 'v{metadata.version}')"]
-    changelog = (root / "docs" / "reference" / "changelog.md").read_bytes().decode("utf-8").replace("\r\n", "\n")
+    changelog = (
+        (root / "docs" / "reference" / "changelog.md")
+        .read_bytes()
+        .decode("utf-8")
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+    )
     section = changelog_section(changelog, metadata.version)
     if section is None:
         return None, [f"docs/reference/changelog.md has no non-empty section headed "
                       f"'## v{metadata.version} ...'"]
-    if require_dated and _dated_heading(metadata.version).search(changelog) is None:
+    if require_dated:
         heading = section.split("\n", 1)[0]
-        return None, [f"docs/reference/changelog.md carries {heading!r} for v{metadata.version}: "
-                      f"the section must be dated before release"]
+        match = _dated_heading(metadata.version).match(heading)
+        if match is None:
+            return None, [f"docs/reference/changelog.md carries {heading!r} for v{metadata.version}: "
+                          f"the section must be dated before release"]
+        try:
+            datetime.date.fromisoformat(match.group(1))
+        except ValueError:
+            return None, [f"docs/reference/changelog.md carries invalid date {match.group(1)!r} "
+                          f"in {heading!r} for v{metadata.version}: the section must be dated before release"]
     return render_body(metadata, section), []
 
 

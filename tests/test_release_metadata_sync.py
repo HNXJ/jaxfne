@@ -48,3 +48,50 @@ def test_metadata_check_passes_on_this_tree():
     code, out, _ = run_script(SYNC_SCRIPT, [], REPO_ROOT)
     assert code == 0, out
     assert "All versions consistent" in out
+
+
+def test_metadata_check_passes_from_outside_repo_cwd(tmp_path):
+    """Paths resolve relative to REPO_ROOT, not the caller's working directory."""
+    code, out, err = run_script(SYNC_SCRIPT, [], tmp_path)
+    assert code == 0, (out, err)
+    assert "All versions consistent" in out
+
+
+def test_metadata_parsers_use_structured_sources_and_origin_guard(tmp_path, monkeypatch):
+    """TOML/YAML parsing avoids regex decoys, version.md is anchored, import checks origin."""
+    from scripts import sync_release_metadata as srm
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.decoy]\nversion = "9.9.9"\n\n[project]\nversion = "1.2.3"\n',
+        encoding="utf-8",
+    )
+    assert srm.get_version_from_pyproject(tmp_path) == "1.2.3"
+
+    (tmp_path / "mkdocs.yml").write_text(
+        'decoy:\n  jaxfne_version: "9.9.9"\nextra:\n  jaxfne_version: "1.2.3"\n',
+        encoding="utf-8",
+    )
+    assert srm.get_version_from_mkdocs(tmp_path) == "1.2.3"
+
+    doc_dir = tmp_path / "docs" / "_generated"
+    doc_dir.mkdir(parents=True)
+    doc_file = doc_dir / "version.md"
+    doc_file.write_text("Prefix\nCurrent source version: 1.2.3\nSuffix\n", encoding="utf-8")
+    assert srm.get_version_from_doc_version(tmp_path) is None
+    doc_file.write_text("Current source version: 1.2.3\r\n", encoding="utf-8")
+    assert srm.get_version_from_doc_version(tmp_path) == "1.2.3"
+
+    import types
+
+    fake_none = types.SimpleNamespace(__file__=None, __version__="1.2.3")
+    monkeypatch.setitem(sys.modules, "jaxfne", fake_none)
+    with pytest.raises(RuntimeError, match="__file__"):
+        srm.get_version_from_import(tmp_path)
+
+    fake_outside = types.SimpleNamespace(
+        __file__="/nonexistent/site-packages/jaxfne/__init__.py",
+        __version__="1.2.3",
+    )
+    monkeypatch.setitem(sys.modules, "jaxfne", fake_outside)
+    with pytest.raises(RuntimeError, match="expected inside"):
+        srm.get_version_from_import(tmp_path)

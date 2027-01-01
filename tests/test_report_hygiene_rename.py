@@ -10,10 +10,15 @@ scanned.
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from scripts.report_hygiene_check import (
     collect_scan_paths,
+    get_staged_files,
+    is_excluded,
     pure_rename_targets,
     scan_file,
+    scan_staged_files,
 )
 
 
@@ -77,3 +82,57 @@ def test_rename_with_unstaged_edit_is_still_scanned(tmp_path):
     assert (repo / "renamed.md") not in pure_rename_targets(repo)
     assert (repo / "renamed.md") in collect_scan_paths(repo)
     assert any("Found claude" in hit for hit in scan_file(repo / "renamed.md"))
+
+
+def test_forbidden_bypass_words_are_not_exempt(tmp_path):
+    """Lines naming EXCLUDED_FILES or FORBIDDEN must still be scanned."""
+    f = tmp_path / "note.md"
+    f.write_text("EXCLUDED_FILES mentions claude\nFORBIDDEN mentions gemini\n", encoding="utf-8")
+    hits = scan_file(f, repo_root=tmp_path)
+    assert any("Found claude" in h for h in hits), hits
+    assert any("Found gemini" in h for h in hits), hits
+
+
+def test_uppercase_suffix_is_scanned(tmp_path):
+    """Suffix check must be case-insensitive."""
+    f = tmp_path / "NOTE.MD"
+    f.write_text("mentions claude\n", encoding="utf-8")
+    hits = scan_file(f, repo_root=tmp_path)
+    assert any("Found claude" in h for h in hits), hits
+
+
+def test_outside_path_not_excluded_and_escaping_symlink_rejected(tmp_path):
+    """Paths outside repo_root must not be silently excluded, and escaping symlinks fail."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    outside = tmp_path / "outside.md"
+    outside.write_text("mentions claude\n", encoding="utf-8")
+    assert is_excluded(outside, repo_root=repo) is False
+
+    link = repo / "escape.md"
+    link.symlink_to(outside)
+    hits = scan_file(link, repo_root=repo)
+    assert any("Symlink escapes" in h for h in hits), hits
+
+
+def test_get_staged_files_fails_closed_on_git_error(tmp_path):
+    """Non-git directory must raise instead of returning an empty list."""
+    with pytest.raises(subprocess.CalledProcessError):
+        get_staged_files(tmp_path)
+
+
+def test_staged_index_blob_scanned_with_non_ascii_name(tmp_path):
+    """Staged blob containing forbidden text is caught even if worktree is overwritten cleanly."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    fname = "note with caf\u00e9.md"
+    target = repo / fname
+    target.write_text("contains claude in index\n", encoding="utf-8")
+    _git(["add", fname], repo)
+    # Overwrite worktree with clean text; index still holds the leak.
+    target.write_text("clean worktree text\n", encoding="utf-8")
+
+    staged = get_staged_files(repo)
+    assert target in staged, staged
+    hits = scan_staged_files(repo)
+    assert any("Found claude" in h and "caf\u00e9" in h for h in hits), hits
