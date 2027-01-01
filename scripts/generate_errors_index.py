@@ -94,9 +94,20 @@ def render(tables: dict[str, list[Row]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _split(text: str) -> tuple[str, str, str] | None:
-    if START not in text or END not in text:
-        return None
+def _split(text: str) -> tuple[str, str, str]:
+    start_count = text.count(START)
+    end_count = text.count(END)
+    if start_count == 0 or end_count == 0:
+        raise ValueError(
+            f"ERRORS-INDEX markers missing (found START={start_count}, END={end_count})"
+        )
+    if start_count != 1 or end_count != 1:
+        raise ValueError(
+            f"expected exactly one {START} and one {END} marker "
+            f"(found {start_count} and {end_count})"
+        )
+    if text.index(START) >= text.index(END):
+        raise ValueError(f"{END} appears before {START}")
     before, rest = text.split(START, 1)
     inner, after = rest.split(END, 1)
     return before, inner, after
@@ -112,11 +123,11 @@ def main(argv=None) -> int:
     block = render(tables)
     count = f"{sum(len(rows) for rows in tables.values())} raise sites in {len(tables)} modules"
     raw = PAGE.read_bytes()
-    parts = _split(raw.decode("utf-8").replace("\r\n", "\n"))
-    if parts is None:
-        print(f"{PAGE}: ERRORS-INDEX markers missing")
+    try:
+        before, inner, after = _split(raw.decode("utf-8").replace("\r\n", "\n"))
+    except ValueError as exc:
+        print(f"{PAGE}: {exc}")
         return 1
-    before, inner, after = parts
     if args.write:
         if after.startswith("\n"):  # the block ends with END's line break; keep one so writes are idempotent
             after = after[1:]

@@ -82,6 +82,10 @@ def _json_safe(obj):
         return {str(k): _json_safe(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [_json_safe(v) for v in obj]
+    if hasattr(obj, "ndim") and hasattr(obj, "tolist"):
+        if obj.ndim == 0:
+            return _json_safe(obj.item())
+        return _json_safe(obj.tolist())
     if hasattr(obj, "item"):
         return obj.item()
     return obj

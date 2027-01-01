@@ -28,6 +28,7 @@ from .rubric import (  # noqa: E402
     RubricCheck,
     check_canonical_api,
     check_verification_integrity,
+    finite_spread_below,
 )
 
 
@@ -649,7 +650,7 @@ def run_r04_izhikevich_2003(
         ],
         convergence_checks=[
             RubricCheck("rs_first_spike_dt_stability", dt_conv_ok, t_first, "first spike converges across dt=0.5/0.25/0.125", "ms"),
-            RubricCheck("multiseed_network_stability", max(e_rates) - min(e_rates) < 5.0, e_rates, "seed spread < 5 Hz", "Hz"),
+            RubricCheck("multiseed_network_stability", finite_spread_below(e_rates, 5.0), e_rates, "seed spread < 5 Hz", "Hz"),
         ],
         target_checks=[
             RubricCheck("fig2_firing_classes", classes_ok, spk_counts, "CH > RS spikes & FS < RS adaptation"),

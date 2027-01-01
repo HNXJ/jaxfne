@@ -6,6 +6,8 @@ import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+import numpy as np
+
 
 def check_canonical_api(name: str, *objs: Any, criterion: str = "") -> "RubricCheck":
     """Verify at runtime that every operator/class originates from ``jaxfne.*``."""
@@ -20,15 +22,81 @@ def check_canonical_api(name: str, *objs: Any, criterion: str = "") -> "RubricCh
 
 
 def _all_finite(val: Any) -> bool:
-    if isinstance(val, (bool, str)):
+    if val is None:
+        return False
+    if isinstance(val, (bool, np.bool_, str)):
         return True
+    if isinstance(val, complex):
+        return math.isfinite(val.real) and math.isfinite(val.imag)
+    if isinstance(val, np.complexfloating):
+        return bool(np.isfinite(val.real) and np.isfinite(val.imag))
+    if isinstance(val, (np.integer, np.floating)):
+        return bool(np.isfinite(val))
     if isinstance(val, (int, float)):
-        return math.isfinite(float(val))
+        try:
+            return math.isfinite(float(val))
+        except OverflowError:
+            return False
     if isinstance(val, dict):
         return all(_all_finite(v) for v in val.values())
     if isinstance(val, (list, tuple)):
         return all(_all_finite(v) for v in val)
-    return True
+    if hasattr(val, "shape") and hasattr(val, "dtype"):
+        arr = np.asarray(val)
+        if arr.dtype.kind == "b":
+            return True
+        if arr.dtype.kind in ("i", "u", "f", "c"):
+            return bool(np.all(np.isfinite(arr)))
+        if arr.dtype.kind == "O":
+            return all(_all_finite(v) for v in arr.flat)
+        if arr.dtype.kind in ("U", "S"):
+            return True
+        return False
+    return False
+
+
+def _to_finite_real(val: Any) -> float | None:
+    if isinstance(val, (bool, np.bool_, str, bytes, complex, np.complexfloating)):
+        return None
+    if isinstance(val, (list, tuple, dict, set)) or val is None:
+        return None
+    if hasattr(val, "ndim") and val.ndim != 0:
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _finite_real_list(values: Any) -> list[float] | None:
+    if not isinstance(values, (list, tuple)) or not values:
+        return None
+    out: list[float] = []
+    for v in values:
+        num = _to_finite_real(v)
+        if num is None:
+            return None
+        out.append(num)
+    return out
+
+
+def finite_spread_below(values: list[float] | tuple[float, ...], threshold: float) -> bool:
+    """True iff ``values`` is non-empty, all finite reals, and ``max - min < threshold``."""
+    nums = _finite_real_list(values)
+    thr = _to_finite_real(threshold)
+    if nums is None or thr is None:
+        return False
+    return bool(max(nums) - min(nums) < thr)
+
+
+def finite_min_above(values: list[float] | tuple[float, ...], threshold: float) -> bool:
+    """True iff ``values`` is non-empty, all finite reals, and ``min > threshold``."""
+    nums = _finite_real_list(values)
+    thr = _to_finite_real(threshold)
+    if nums is None or thr is None:
+        return False
+    return bool(min(nums) > thr)
 
 
 def check_verification_integrity(metrics: dict[str, Any], test_node_id: str) -> "RubricCheck":

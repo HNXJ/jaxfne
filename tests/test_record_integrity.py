@@ -29,6 +29,8 @@ from scripts.check_record_integrity import (
     NON_RECORD_PATHS,
     _analyze,
     _frozen_paths,
+    _hash_locations_all,
+    _load_pinned,
     add_paths,
     check_tree,
     discover_records_by_class,
@@ -749,3 +751,153 @@ def test_receipt_batches_hold_the_tagged_receipts():
         )
         assert blob.returncode == 0, f"git show failed for {item['path']}: {blob.stderr!r}"
         assert sha256_bytes(blob.stdout) == item["sha256"], f"{item['path']} differs from v0.5.10"
+
+
+def test_unreadable_pinned_file_emits_violation(tmp_path, monkeypatch):
+    """A pinned file that raises OSError on read must emit an unreadable violation."""
+    _build_tree(tmp_path)
+    pinned = _pin_all(tmp_path)
+    rel = CLASS_FILES["archive"]
+    # Move bytes out of discoverable path? No: make it unreadable by replacing with non-record
+    # or keeping it unlisted: here we drop the frozen key so it hits the disk fallback branch.
+    frozen_rel = CLASS_FILES["frozen"]
+    manifest = tmp_path / "artifacts" / "publication" / "frozen_manifest.json"
+    manifest.write_text(json.dumps({"files": {}}), encoding="utf-8")
+    target = tmp_path / frozen_rel
+    orig_read_bytes = Path.read_bytes
+
+    def _boom(self: Path) -> bytes:
+        if self == target:
+            raise OSError("permission denied")
+        return orig_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", _boom)
+    violations = check_tree(tmp_path, pinned)
+    assert any("unreadable" in v and frozen_rel in v for v in violations), violations
+    assert rel not in "\n".join(violations)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "{not valid json",
+        "[]",
+        '{"paths": [], "counts": {}}',
+        '{"paths": {}, "counts": "bad"}',
+        '{"paths": {"a": 123}, "counts": {}}',
+        '{"paths": {}, "counts": {"archive": true}}',
+    ],
+)
+def test_load_pinned_rejects_corrupt_or_invalid_schema(tmp_path, payload):
+    hashes_path = tmp_path / "record_hashes.json"
+    hashes_path.write_text(payload, encoding="utf-8")
+    with pytest.raises(ValueError):
+        _load_pinned(hashes_path)
+    before = hashes_path.read_bytes()
+    repo = tmp_path / "repo"
+    (repo / "artifacts" / "archive").mkdir(parents=True)
+    (repo / "artifacts" / "archive" / "note.md").write_bytes(b"ok\n")
+    assert add_paths(["artifacts/archive/note.md"], repo_root=repo, hashes_path=hashes_path) == 1
+    assert hashes_path.read_bytes() == before
+
+
+def test_load_pinned_missing_fails_closed_unless_allowed(tmp_path):
+    missing = tmp_path / "absent.json"
+    with pytest.raises(ValueError):
+        _load_pinned(missing)
+    assert _load_pinned(missing, allow_missing=True) == {"paths": {}, "counts": {}}
+
+
+def test_main_check_fails_closed_on_corrupt_hashes_file(tmp_path, monkeypatch, capsys):
+    import scripts.check_record_integrity as cri
+
+    bad_hashes = tmp_path / "record_hashes.json"
+    bad_hashes.write_text("{corrupt", encoding="utf-8")
+    monkeypatch.setattr(cri, "HASHES_PATH", bad_hashes)
+    assert cri.main(["--check"]) == 1
+    out = capsys.readouterr().out
+    assert "failed to load" in out
+
+
+@pytest.mark.parametrize(
+    "manifest_body",
+    [
+        "{corrupt json",
+        "[]",
+        json.dumps({"files": ["artifacts/a.json"]}),
+        json.dumps({"files": 123}),
+        json.dumps({"files": "artifacts/a.json"}),
+        json.dumps({"files": {"/etc/passwd": {}}}),
+        json.dumps({"files": {"artifacts/../outside.txt": {}}}),
+        json.dumps({"files": {"artifacts\\..\\outside.txt": {}}}),
+        json.dumps({"files": {".": {}}}),
+        json.dumps({"files": {"./": {}}}),
+        json.dumps({"files": {"a\x00b": {}}}),
+    ],
+)
+def test_invalid_frozen_manifest_fails_closed(tmp_path, manifest_body):
+    repo = tmp_path / "repo"
+    manifest = repo / "artifacts" / "publication" / "frozen_manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(manifest_body, encoding="utf-8")
+    assert _frozen_paths(repo) == set()
+    empty = {"paths": {}, "counts": {name: 0 for name in CLASSES}}
+    violations = check_tree(repo, empty)
+    assert violations, f"expected violation for manifest {manifest_body!r}"
+
+
+def test_receipts_discovery_skips_scratch_and_non_record_paths(tmp_path, monkeypatch):
+    import scripts.check_record_integrity as cri
+
+    scratch_receipt = tmp_path / "artifacts" / "_temp" / "v9_9_9_release_receipt.json"
+    scratch_notes = tmp_path / "artifacts" / "_temp" / "draft_seal_notes.md"
+    for p in (scratch_receipt, scratch_notes):
+        p.parent.mkdir(parents=True, exist_ok=True)
+    scratch_receipt.write_text(json.dumps({"status": "published"}), encoding="utf-8")
+    scratch_notes.write_text("draft\n", encoding="utf-8")
+    excluded_rel = "artifacts/release/excluded_seal_notes.md"
+    excluded = tmp_path / excluded_rel
+    excluded.parent.mkdir(parents=True, exist_ok=True)
+    excluded.write_text("excluded\n", encoding="utf-8")
+    monkeypatch.setattr(cri, "NON_RECORD_PATHS", cri.NON_RECORD_PATHS | {excluded_rel})
+    receipts = discover_records_by_class(tmp_path)["receipts"]
+    assert receipts == []
+
+
+def test_symlinks_rejected_in_discovery_hash_scan_and_check(tmp_path):
+    repo = tmp_path / "repo"
+    _build_tree(repo)
+    pinned = _pin_all(repo)
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"secret outside bytes\n")
+
+    sym_archive = repo / "artifacts" / "archive" / "sym.md"
+    sym_archive.symlink_to(outside)
+    sym_receipt = repo / "artifacts" / "release" / "v8_8_8_release_receipt.json"
+    outside_receipt = tmp_path / "outside_receipt.json"
+    outside_receipt.write_text(json.dumps({"status": "published"}), encoding="utf-8")
+    sym_receipt.symlink_to(outside_receipt)
+
+    by_class = discover_records_by_class(repo)
+    discovered = {p.relative_to(repo).as_posix() for ps in by_class.values() for p in ps}
+    assert "artifacts/archive/sym.md" not in discovered
+    assert "artifacts/release/v8_8_8_release_receipt.json" not in discovered
+
+    locs = _hash_locations_all(repo)
+    assert sha256_bytes(b"secret outside bytes\n") not in locs
+
+    # Replacing a pinned record with a symlink must fail closed.
+    pinned_path = repo / CLASS_FILES["archive"]
+    pinned_path.unlink()
+    pinned_path.symlink_to(outside)
+    violations = check_tree(repo, pinned)
+    assert any("symlink" in v and CLASS_FILES["archive"] in v for v in violations), violations
+
+    # Frozen manifest key pointing to a symlink must also fail closed.
+    manifest = repo / "artifacts" / "publication" / "frozen_manifest.json"
+    manifest.write_text(
+        json.dumps({"files": {CLASS_FILES["frozen"]: {}, "artifacts/archive/sym.md": {}}}),
+        encoding="utf-8",
+    )
+    violations2 = check_tree(repo, pinned)
+    assert any("artifacts/archive/sym.md" in v and "symlink" in v for v in violations2), violations2

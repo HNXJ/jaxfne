@@ -553,3 +553,32 @@ def test_early_return_json_keys_match_full_evaluation_keys(tmp_path: Path) -> No
     mod = _load_script_module()
     direct_err = mod.evaluate_reuse(None, None)
     assert set(direct_err.keys()) == full_keys
+
+
+def test_negative_parent_directory_symlink_rejected(tmp_path: Path, monkeypatch) -> None:
+    real_dir = tmp_path / "real_dir"
+    nested = real_dir / "sub"
+    nested.mkdir(parents=True)
+    _write_json(nested / "evidence.json", _valid_payload())
+    sym_parent = tmp_path / "sym_parent"
+    sym_parent.symlink_to(real_dir)
+
+    res_direct = _run_cli(str(sym_parent / "sub" / "evidence.json"))
+    assert res_direct.returncode == 1
+    assert "symlink" in res_direct.stderr.lower()
+
+    # Also test a symlinked parent strictly below the repository root.
+    mod = _load_script_module()
+    fake_repo = tmp_path / "fake_repo"
+    fake_script = fake_repo / "scripts" / "check_ci_qualification_reuse.py"
+    fake_script.parent.mkdir(parents=True)
+    fake_script.write_text("", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _write_json(outside / "evidence.json", _valid_payload())
+    repo_link = fake_repo / "linked_dir"
+    repo_link.symlink_to(outside)
+    monkeypatch.setattr(mod, "__file__", str(fake_script))
+    doc, err = mod._load_strict_json_object(repo_link / "evidence.json")
+    assert doc is None
+    assert err is not None and "symlink" in err.lower()
