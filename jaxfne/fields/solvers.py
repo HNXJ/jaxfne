@@ -10,7 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 from typing import Any, Mapping, Sequence, Tuple, Dict
 
-from ..validation import _is_traced
+from ..validation import _holds_tracer, _is_traced
 
 # Legacy absolute residual-norm threshold retained for backward import compatibility;
 # convergence_status is now gated by normalized backward error and relative source compatibility.
@@ -113,7 +113,19 @@ def _is_bool_like(val: Any) -> bool:
         return False
 
 
+def _contains_bool_leaf(val: Any) -> bool:
+    if _is_bool_like(val):
+        return True
+    if isinstance(val, (list, tuple)):
+        return any(_contains_bool_leaf(item) for item in val)
+    if isinstance(val, np.ndarray) and val.dtype == object:
+        return any(_contains_bool_leaf(item) for item in val.flat)
+    return False
+
+
 def _check_positive_finite_eager(val: Any, name: str) -> None:
+    if _contains_bool_leaf(val):
+        raise ValueError(f"{name} must be numeric, not boolean")
     raw = np.asarray(jax.device_get(val))
     if raw.dtype == np.bool_:
         raise ValueError(f"{name} must be numeric, not boolean")
@@ -208,14 +220,14 @@ def experimental_poisson_1d(
         )
     solve_dtype = jnp.float64 if precision == "float64" else jnp.float32
 
-    if _is_bool_like(dx):
+    if _contains_bool_leaf(dx):
         raise ValueError("dx must be numeric, not boolean")
-    if not _is_traced(dx):
+    if not _holds_tracer(dx):
         _check_positive_finite_eager(dx, "dx")
     dx_arr = jnp.asarray(dx, dtype=solve_dtype)
     if dx_arr.ndim != 0:
         raise ValueError(f"dx must be a scalar, got shape {dx_arr.shape}")
-    safe_dx = jnp.where(jnp.isfinite(dx_arr) & (dx_arr > 0.0), dx_arr, jnp.nan) if _is_traced(dx) else dx_arr
+    safe_dx = jnp.where(jnp.isfinite(dx_arr) & (dx_arr > 0.0), dx_arr, jnp.nan) if _holds_tracer(dx) else dx_arr
 
     sources_jnp = jnp.asarray(sources, dtype=solve_dtype)
     if sources_jnp.ndim != 1 or sources_jnp.shape[0] < 1:
@@ -225,9 +237,7 @@ def experimental_poisson_1d(
             raise ValueError("sources must be finite")
     N = sources_jnp.shape[0]
 
-    if _is_bool_like(conductivity):
-        raise ValueError("conductivity must be numeric, not boolean")
-    if not _is_traced(conductivity) and np.asarray(jax.device_get(conductivity)).dtype == np.bool_:
+    if _contains_bool_leaf(conductivity):
         raise ValueError("conductivity must be numeric, not boolean")
     cond_arr = jnp.asarray(conductivity, dtype=solve_dtype)
     if cond_arr.ndim not in (0, 1):
@@ -240,7 +250,7 @@ def experimental_poisson_1d(
             f"conductivity array must have shape (N-1,)={N - 1}, got {cond_arr.shape}"
         )
 
-    if not _is_traced(cond_arr):
+    if not _holds_tracer(cond_arr):
         _check_positive_finite_eager(cond_arr, "conductivity")
 
     b = -sources_jnp
@@ -305,8 +315,10 @@ def experimental_poisson_1d(
             relative_residual_norm = 0.0 if residual_norm == 0.0 else None
             source_compatibility_error = 0.0
         else:
-            relative_residual_norm = residual_norm / b_norm
-            source_compatibility_error = float(jnp.linalg.norm(b - b_perp)) / b_norm
+            rel_res = residual_norm / b_norm
+            compat_err = float(jnp.linalg.norm(b - b_perp)) / b_norm
+            relative_residual_norm = rel_res if np.isfinite(rel_res) else None
+            source_compatibility_error = compat_err if np.isfinite(compat_err) else None
         compatibility_residual = float(jnp.abs(jnp.sum(sources_jnp)) * dx_arr)
 
         denom_num = a_frob_f * phi_norm + b_perp_norm if phi_finite else float("nan")
@@ -453,7 +465,7 @@ def experimental_poisson_1d_from_neuron_table(
             "to have a numeric 'z' -- got at least one None (model built without laminar "
             "position metadata?)."
         )
-    if any(_is_bool_like(z) for z in raw_z):
+    if any(_contains_bool_leaf(z) for z in raw_z):
         raise ValueError("neuron_table 'z' values must be numeric, not boolean")
     z_values = np.array(raw_z, dtype=object).astype(np.float64)
     if not np.all(np.isfinite(z_values)):
@@ -465,9 +477,9 @@ def experimental_poisson_1d_from_neuron_table(
             f"{z_values.shape[0]}, got shape {sources_np.shape}"
         )
 
-    if z_min is not None and _is_bool_like(z_min):
+    if z_min is not None and _contains_bool_leaf(z_min):
         raise ValueError("z_min must be numeric, not boolean")
-    if z_max is not None and _is_bool_like(z_max):
+    if z_max is not None and _contains_bool_leaf(z_max):
         raise ValueError("z_max must be numeric, not boolean")
     z_lo = float(z_values.min()) if z_min is None else float(z_min)
     z_hi = float(z_values.max()) if z_max is None else float(z_max)

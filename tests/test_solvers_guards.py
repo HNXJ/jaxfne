@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -121,3 +123,110 @@ def test_poisson_manifest_provenance_handles_non_ascii_digest(bad_digest):
     tampered = dict(man)
     tampered["receipt"] = dict(man["receipt"], digest=bad_digest)
     assert poisson_manifest_provenance(tampered, phi) == "UNKNOWN"
+
+
+def test_poisson_1d_jit_accepts_list_of_float_tracers_conductivity():
+    """jax.jit must trace conductivity passed as a list of scalar float tracers without device_get failure."""
+    sources = jnp.array([1.0, 0.0, -1.0], dtype=jnp.float32)
+    fn = jax.jit(lambda c0, c1: experimental_poisson_1d(sources, [c0, c1], 0.5)[:2])
+    phi, residual = fn(jnp.asarray(1.0, dtype=jnp.float32), jnp.asarray(2.0, dtype=jnp.float32))
+    assert jnp.all(jnp.isfinite(phi))
+    assert jnp.all(jnp.isfinite(residual))
+
+
+def test_poisson_1d_jit_rejects_list_with_bool_tracer_conductivity():
+    """jax.jit must reject conductivity list containing a bool tracer leaf."""
+    sources = jnp.array([1.0, 0.0, -1.0], dtype=jnp.float32)
+    fn = jax.jit(lambda c0, c1: experimental_poisson_1d(sources, [c0, c1], 0.5)[0])
+    with pytest.raises(ValueError, match="boolean"):
+        fn(jnp.asarray(1.0, dtype=jnp.float32), jnp.asarray(True))
+
+
+@pytest.mark.parametrize(
+    "bad_cond",
+    [
+        [1.0, True],
+        (1.0, False),
+        [jnp.array(True), jnp.array(1.0)],
+        np.array([1.0, True], dtype=object),
+        np.array(True, dtype=object),
+    ],
+)
+def test_poisson_1d_rejects_mixed_or_object_bool_conductivity(bad_cond):
+    """Mixed bool/float sequences and object-dtype bool arrays must be rejected for conductivity."""
+    sources = jnp.array([1.0, 0.0, -1.0], dtype=jnp.float32)
+    with pytest.raises(ValueError, match="boolean"):
+        experimental_poisson_1d(sources, bad_cond, 0.1)
+
+
+@pytest.mark.parametrize(
+    "bad_dx",
+    [
+        np.array(True, dtype=object),
+        np.array(False, dtype=object),
+    ],
+)
+def test_poisson_1d_rejects_object_bool_dx(bad_dx):
+    """Object-dtype 0-d bool arrays must be rejected for dx."""
+    sources = jnp.array([1.0, 0.0, -1.0], dtype=jnp.float32)
+    with pytest.raises(ValueError, match="boolean"):
+        experimental_poisson_1d(sources, 1.0, bad_dx)
+
+
+@pytest.mark.parametrize(
+    "bad_z",
+    [
+        np.array(True, dtype=object),
+        np.array(False, dtype=object),
+    ],
+)
+def test_neuron_table_bridge_rejects_object_bool_z(bad_z):
+    """Object-dtype bool arrays in neuron_table z must raise ValueError."""
+    rows = [{"z": bad_z}, {"z": 2.0}]
+    with pytest.raises(ValueError, match="boolean"):
+        experimental_poisson_1d_from_neuron_table(rows, np.array([1.0, -1.0]), 1.0, 4)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"z_min": np.array(False, dtype=object)},
+        {"z_max": np.array(True, dtype=object)},
+    ],
+)
+def test_neuron_table_bridge_rejects_object_bool_z_bounds(kwargs):
+    """Object-dtype bool arrays for z_min/z_max must raise ValueError."""
+    rows = [{"z": 0.2}, {"z": 0.8}]
+    with pytest.raises(ValueError, match="boolean"):
+        experimental_poisson_1d_from_neuron_table(rows, np.array([1.0, -1.0]), 1.0, 4, **kwargs)
+
+
+def test_poisson_1d_sanitizes_nonfinite_relative_metrics_when_b_norm_finite(monkeypatch):
+    """Finite b_norm with overflowed residual must sanitize non-finite relative metrics to None for JSON safety."""
+    orig_norm = jnp.linalg.norm
+    sources = jnp.array([1.0, 0.0, -1.0], dtype=jnp.float32)
+
+    def _fake_norm(x, *args, **kwargs):
+        arr = jnp.asarray(x)
+        # Force residual (first norm call) and b - b_perp (last norm call) to overflow while b_norm stays finite.
+        if _fake_norm.calls in (0, 4):
+            _fake_norm.calls += 1
+            return jnp.asarray(jnp.inf, dtype=arr.dtype)
+        _fake_norm.calls += 1
+        return orig_norm(x, *args, **kwargs)
+
+    _fake_norm.calls = 0
+    monkeypatch.setattr(jnp.linalg, "norm", _fake_norm)
+    _, _, man = experimental_poisson_1d(sources, 1.0, 1.0, precision="float32")
+    assert man["relative_residual_norm"] is None
+    assert man["source_compatibility_error"] is None
+    assert man["source_compatible"] is False
+    assert man["convergence_status"] == "failed"
+    json.dumps(
+        {
+            "relative_residual_norm": man["relative_residual_norm"],
+            "source_compatibility_error": man["source_compatibility_error"],
+            "numerical_backward_error": man["numerical_backward_error"],
+        },
+        allow_nan=False,
+    )
