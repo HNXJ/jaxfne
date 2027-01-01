@@ -11,7 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 
 import jaxfne as jtfne
-from jaxfne.emitters import _edge_delay_steps_host, resolve_edge_weight
+from jaxfne.emitters import _edge_delay_steps_host, resolve_edge_weight, resolve_receptor_index
 from jaxfne.io import _git_head, json_safe
 from jaxfne.protocol_e_integration.e1_execution import (
     build_edge_provenance_table,
@@ -149,7 +149,7 @@ def hierarchy_fingerprint(model: jtfne.Model) -> dict[str, str]:
         ),
         dtype=np.float64,
     )
-    receptor = np.asarray(edges.receptor_index, dtype=np.int64)
+    receptor = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
     edge_topology = [
         {
             "pre": int(p),

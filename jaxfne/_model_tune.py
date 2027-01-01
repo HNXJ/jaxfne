@@ -29,6 +29,7 @@ from .emitters import (
     is_placeholder_dense_W,
     materialize_dense_W_from_edge_list,
     resolve_edge_weight,
+    resolve_receptor_index,
 )
 from .io import json_safe
 from ._param_handles import is_handle_path, set_parameter
@@ -1834,7 +1835,7 @@ def _edge_parameter_mask(
     if spec.receptor_indices is not None:
         constrained = True
         mask &= np.isin(
-            np.asarray(edges.receptor_index),
+            np.asarray(resolve_receptor_index(edges)),
             np.asarray(spec.receptor_indices, dtype=int),
         )
 

@@ -1001,6 +1001,11 @@ def edge_list_with_delay_ms(
     )
 
 
+_VALID_TAU_STORAGE = ("per_edge", "sign_from_receptor", "from_mechanism_table")
+_VALID_DELAY_STORAGE = ("per_edge", "uniform", "uniform_zero")
+_VALID_RECEPTOR_INDEX_STORAGE = ("per_edge_int32", "per_edge_uint8")
+
+
 @jax.tree_util.register_pytree_node_class
 @dataclass(frozen=True)
 class EdgeList:
@@ -1191,6 +1196,21 @@ class EdgeList:
         delay_storage = str(d.get("delay_storage", "per_edge"))
         weight_storage = str(d.get("weight_storage", "per_edge"))
         receptor_index_storage = str(d.get("receptor_index_storage", "per_edge_int32"))
+        if tau_storage not in _VALID_TAU_STORAGE:
+            raise ValueError(
+                f"unsupported EdgeList tau_storage={tau_storage!r}; "
+                "expected 'per_edge', 'sign_from_receptor', or 'from_mechanism_table'"
+            )
+        if delay_storage not in _VALID_DELAY_STORAGE:
+            raise ValueError(
+                f"unsupported EdgeList delay_storage={delay_storage!r}; "
+                "expected 'per_edge', 'uniform', or 'uniform_zero'"
+            )
+        if receptor_index_storage not in _VALID_RECEPTOR_INDEX_STORAGE:
+            raise ValueError(
+                f"unsupported EdgeList receptor_index_storage={receptor_index_storage!r}; "
+                "expected 'per_edge_int32' or 'per_edge_uint8'"
+            )
         expected = {
             "pre": n,
             "post": n,
@@ -1218,6 +1238,15 @@ class EdgeList:
         mechanism_tau_table = d.get("mechanism_tau_table")
         if mechanism_tau_table is not None:
             mechanism_tau_table = jnp.asarray(mechanism_tau_table)
+        if (
+            tau_storage == "from_mechanism_table"
+            and n > 0
+            and (mechanism_tau_table is None or int(mechanism_tau_table.size) == 0)
+        ):
+            raise ValueError(
+                "EdgeList tau_storage='from_mechanism_table' requires a non-empty "
+                "mechanism_tau_table when n_edges > 0"
+            )
         weight_magnitude = d.get("weight_magnitude")
         if weight_magnitude is not None:
             weight_magnitude = jnp.asarray(weight_magnitude)
@@ -1306,6 +1335,11 @@ def resolve_edge_tau_ms(edges: EdgeList, jdtype: Any) -> jax.Array:
             )
         ri = resolve_receptor_index(edges)
         return jnp.take(jnp.asarray(table, dtype=jdtype), ri).astype(jdtype)
+    if edges.tau_storage != "per_edge":
+        raise ValueError(
+            f"unsupported edge_list.tau_storage={edges.tau_storage!r}; "
+            "expected 'per_edge', 'sign_from_receptor', or 'from_mechanism_table'"
+        )
     if int(edges.tau_ms.shape[0]) != int(edges.n_edges):
         raise ValueError(
             f"edge_list.tau_ms has shape {edges.tau_ms.shape}, expected "

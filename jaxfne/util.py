@@ -249,20 +249,40 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                 )
         elif edge_list.weight.size and not bool(jnp.all(jnp.isfinite(edge_list.weight))):
             warnings.append("edge_list.weight contains non-finite values")
-        if edge_list.tau_storage == "from_mechanism_table":
+        from .emitters import _VALID_DELAY_STORAGE, _VALID_TAU_STORAGE
+
+        if edge_list.tau_storage not in _VALID_TAU_STORAGE:
+            warnings.append(
+                f"unsupported edge_list.tau_storage={edge_list.tau_storage!r}; "
+                f"expected one of {_VALID_TAU_STORAGE}"
+            )
+        elif edge_list.tau_storage == "from_mechanism_table":
             if edge_list.mechanism_tau_table is None:
                 if edge_list.n_edges:
                     warnings.append(
                         "edge_list.mechanism_tau_table is missing for "
                         "tau_storage='from_mechanism_table'"
                     )
-            elif not bool(jnp.all(jnp.isfinite(jnp.asarray(edge_list.mechanism_tau_table)))):
-                warnings.append("edge_list.mechanism_tau_table contains non-finite values")
+            else:
+                mech_tau = jnp.asarray(edge_list.mechanism_tau_table)
+                if mech_tau.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.mechanism_tau_table is empty for "
+                            "tau_storage='from_mechanism_table'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(mech_tau))):
+                    warnings.append("edge_list.mechanism_tau_table contains non-finite values")
         elif edge_list.tau_storage == "sign_from_receptor":
             pass
         elif edge_list.tau_ms.size and not bool(jnp.all(jnp.isfinite(edge_list.tau_ms))):
             warnings.append("edge_list.tau_ms contains non-finite values")
-        if edge_list.delay_storage == "uniform" and int(edge_list.uniform_delay_steps) < 0:
+        if edge_list.delay_storage not in _VALID_DELAY_STORAGE:
+            warnings.append(
+                f"unsupported edge_list.delay_storage={edge_list.delay_storage!r}; "
+                f"expected one of {_VALID_DELAY_STORAGE}"
+            )
+        elif edge_list.delay_storage == "uniform" and int(edge_list.uniform_delay_steps) < 0:
             warnings.append(
                 f"edge_list.uniform_delay_steps must be >= 0 for "
                 f"delay_storage='uniform' (got {int(edge_list.uniform_delay_steps)})"

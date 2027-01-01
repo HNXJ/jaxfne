@@ -24,6 +24,7 @@ from .emitters import (
     is_placeholder_dense_W,
     make_edge_list_from_dense,
     make_eig_network,
+    resolve_receptor_index,
 )
 from .emitters_adex import AdExParams
 from .emitters_adex2comp import AdEx2CompParams
@@ -844,7 +845,7 @@ def _reject_duplicate_explicit_edges(edge_list: "EdgeList", *, exempt_ranges=Non
     columns = (
         _np.asarray(edge_list.pre, dtype=_np.int64),
         _np.asarray(edge_list.post, dtype=_np.int64),
-        _np.asarray(edge_list.receptor_index, dtype=_np.int64),
+        _np.asarray(resolve_receptor_index(edge_list), dtype=_np.int64),
     )
     if _packed_identities_are_unique(columns):
         return

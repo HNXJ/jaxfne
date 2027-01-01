@@ -1,4 +1,4 @@
-"""Regression tests for compact tau_storage and delay_storage fixes (Lane B46-J)."""
+"""Regression tests for compact tau_storage and delay_storage fixes."""
 
 from __future__ import annotations
 

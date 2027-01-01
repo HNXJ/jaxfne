@@ -337,7 +337,7 @@ def _edge_store(model: "Model") -> dict[str, Any]:
             "receptor_names": tuple(st.get("receptor_names") or ()),
             "weights": np.asarray(st["weight_nS"], dtype=float),
         }
-    from .emitters import is_placeholder_dense_W, resolve_edge_weight
+    from .emitters import is_placeholder_dense_W, resolve_edge_weight, resolve_receptor_index
 
     emitter = model.params["emitter"]
     if "edge_list" in model.params and is_placeholder_dense_W(emitter.W, emitter.n_neurons):
@@ -346,7 +346,7 @@ def _edge_store(model: "Model") -> dict[str, Any]:
             "kind": "edge_list",
             "pre": np.asarray(edges.pre, dtype=np.int64),
             "post": np.asarray(edges.post, dtype=np.int64),
-            "receptor": np.asarray(edges.receptor_index, dtype=np.int64),
+            "receptor": np.asarray(resolve_receptor_index(edges), dtype=np.int64),
             "receptor_names": (),
             "weights": np.asarray(
                 resolve_edge_weight(edges, edges.weight.dtype, presynaptic_sign=emitter.sign),

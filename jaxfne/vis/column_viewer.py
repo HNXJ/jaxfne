@@ -133,6 +133,7 @@ def collect_column_viewer_data(model, *, max_edges_for_stats: int = 200_000) -> 
         resolve_edge_delay_steps,
         resolve_edge_tau_ms,
         resolve_edge_weight,
+        resolve_receptor_index,
     )
 
     _dtype = getattr(edge_list.weight, "dtype", None)
@@ -142,7 +143,7 @@ def collect_column_viewer_data(model, *, max_edges_for_stats: int = 200_000) -> 
         resolve_edge_weight(edge_list, _dtype, presynaptic_sign=_sign),
         dtype=float,
     )
-    receptor_index = np.asarray(edge_list.receptor_index, dtype=int)
+    receptor_index = np.asarray(resolve_receptor_index(edge_list), dtype=int)
     tau_ms = np.asarray(resolve_edge_tau_ms(edge_list, _dtype), dtype=float)
     delay_steps = np.asarray(resolve_edge_delay_steps(edge_list), dtype=int)
     n_edges = int(pre.shape[0])

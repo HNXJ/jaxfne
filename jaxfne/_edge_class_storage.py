@@ -312,7 +312,19 @@ def tau_ms_matches_declared_mechanism_table(
     if mechanism_tau_table is None or mechanism_tau_table.size == 0:
         return False
     if edges.tau_storage == "from_mechanism_table":
-        return True
+        edge_tbl = edges.mechanism_tau_table
+        if edge_tbl is None or np.asarray(edge_tbl).size == 0:
+            return False
+        actual = np.asarray(edge_tbl, dtype=np.float64)
+        ref = np.asarray(mechanism_tau_table, dtype=np.float64)
+        if actual.shape != ref.shape:
+            return False
+        actual_cmp = _expected_tau_for_storage(edges, actual)
+        ref_cmp = _expected_tau_for_storage(edges, ref)
+        if not np.array_equal(actual_cmp, ref_cmp):
+            return False
+        ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
+        return bool(ri.min() >= 0 and ri.max() < ref.size)
     ri = np.asarray(resolve_receptor_index(edges), dtype=np.int64)
     if ri.min() < 0 or ri.max() >= mechanism_tau_table.size:
         return False
@@ -323,7 +335,7 @@ def tau_ms_matches_declared_mechanism_table(
 
 def delay_steps_are_uniform_zero(edges: EdgeList) -> bool:
     if edges.delay_storage == "uniform_zero":
-        return True
+        return int(edges.uniform_delay_steps) == 0
     if edges.n_edges == 0:
         return True
     ds = np.asarray(resolve_edge_delay_steps(edges), dtype=np.int32)
