@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, replace as dataclass_replace
-from functools import lru_cache
-from typing import Any, Literal, Mapping, Sequence
+from functools import lru_cache, partial
+from typing import Any, Literal, Mapping, NamedTuple, Sequence
 
 import jax
 import jax.numpy as jnp
@@ -738,36 +738,37 @@ def simulate_eig_izhikevich(
             sched = None
         else:
             sched = drive_schedule.astype(jdtype)
-
-        def step_net_m(carry, sched_t):
-            """One net.m-order 1 ms step: test, reset, drive, two v half-steps, one u step."""
-            v, u = carry
-            v_test = v
-            fired = (v >= 30.0) & (s_mask > 0.5)
-            v_r = jnp.where(fired, c, v)
-            u_r = jnp.where(fired, u + d, u)
-            sched_term = 0.0 if sched_t is None else sched_t
-            cur = sched_term + drive + jnp.matmul(weights, fired.astype(jdtype), precision=jax.lax.Precision.HIGHEST)
-            v_lin, v_const = vq
-            v1 = v_r + 0.5 * (0.04 * v_r * v_r + v_lin * v_r + v_const - u_r + cur)
-            v2 = v1 + 0.5 * (0.04 * v1 * v1 + v_lin * v1 + v_const - u_r + cur)
-            u_next = u_r + a * (b * v2 - u_r)
-            spikes = fired.astype(jdtype)
-            source_proxy = _source_proxy_from_components(
-                cur, spikes, source_scale, dtype=jdtype
-            )
-            v_out = jnp.where(s_mask > 0.5, v_test, c)
-            v_carry = jnp.where(s_mask > 0.5, v2, c)
-            return (v_carry, u_next), (v_out, spikes, source_proxy)
-
-        _, (voltages, spikes, sources) = jax.lax.scan(
-            step_net_m,
+        has_custom_vq = params.v_lin is not None
+        cfg = _EIGScanConfig(
+            n_steps=int(n_steps),
+            unroll=unroll,
+            dtype=jnp.dtype(jdtype).name,
+            update_order="net_m",
+            has_custom_vq=has_custom_vq,
+            has_surrogate=False,
+        )
+        consts = _EIGScanConsts(
+            a=a,
+            b=b,
+            v_lin=vq[0] if has_custom_vq else None,
+            v_const=vq[1] if has_custom_vq else None,
+            c=c,
+            d=d,
+            drive=drive,
+            weights=weights,
+            source_scale=source_scale,
+            dt=dt,
+            noise_coef=None,
+            s_mask=s_mask,
+            surrogate_beta=None,
+        )
+        return _run_eig_scan(
+            cfg,
+            consts,
             (params.v0.astype(jdtype), params.u0.astype(jdtype)),
             sched,
-            length=int(n_steps),
-            unroll=unroll,
+            None,
         )
-        return voltages, spikes, sources
 
     noise_coef = _noise_coef(noise_scale, dt_ms, jdtype)
 
@@ -798,41 +799,150 @@ def simulate_eig_izhikevich(
     else:
         sched = drive_schedule.astype(jdtype)
 
+    has_custom_vq = params.v_lin is not None
+    has_surrogate = surrogate_beta is not None
+    cfg = _EIGScanConfig(
+        n_steps=int(n_steps),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        update_order="default",
+        has_custom_vq=has_custom_vq,
+        has_surrogate=has_surrogate,
+    )
+    consts = _EIGScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        weights=weights,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        s_mask=s_mask,
+        surrogate_beta=jnp.asarray(surrogate_beta, dtype=jdtype) if has_surrogate else None,
+    )
+    return _run_eig_scan(cfg, consts, init, sched, bulk_noise)
+
+
+class _EIGScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_eig_scan`."""
+
+    n_steps: int
+    unroll: int
+    dtype: str
+    update_order: str
+    has_custom_vq: bool
+    has_surrogate: bool
+
+
+class _EIGScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_eig_scan` (never closed over)."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    weights: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array | None
+    s_mask: jax.Array
+    surrogate_beta: jax.Array | None
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_eig_scan(
+    cfg: _EIGScanConfig,
+    consts: _EIGScanConsts,
+    init: tuple[jax.Array, ...],
+    sched: jax.Array | None,
+    bulk_noise: jax.Array | None,
+) -> tuple[jax.Array, jax.Array, jax.Array]:
+    """Hoisted scan kernel for :func:`simulate_eig_izhikevich`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+    if cfg.update_order == "net_m":
+
+        def step_net_m(carry, sched_t):
+            v, u = carry
+            v_test = v
+            fired = (v >= 30.0) & (consts.s_mask > 0.5)
+            v_r = jnp.where(fired, consts.c, v)
+            u_r = jnp.where(fired, u + consts.d, u)
+            sched_term = 0.0 if sched_t is None else sched_t
+            cur = (
+                sched_term
+                + consts.drive
+                + jnp.matmul(
+                    consts.weights,
+                    fired.astype(jdtype),
+                    precision=jax.lax.Precision.HIGHEST,
+                )
+            )
+            v_lin, v_const = vq
+            v1 = v_r + 0.5 * (0.04 * v_r * v_r + v_lin * v_r + v_const - u_r + cur)
+            v2 = v1 + 0.5 * (0.04 * v1 * v1 + v_lin * v1 + v_const - u_r + cur)
+            u_next = u_r + consts.a * (consts.b * v2 - u_r)
+            spikes = fired.astype(jdtype)
+            source_proxy = _source_proxy_from_components(
+                cur, spikes, consts.source_scale, dtype=jdtype
+            )
+            v_out = jnp.where(consts.s_mask > 0.5, v_test, consts.c)
+            v_carry = jnp.where(consts.s_mask > 0.5, v2, consts.c)
+            return (v_carry, u_next), (v_out, spikes, source_proxy)
+
+        _, (voltages, spikes, sources) = jax.lax.scan(
+            step_net_m,
+            init,
+            sched,
+            length=cfg.n_steps,
+            unroll=cfg.unroll,
+        )
+        return voltages, spikes, sources
+
     def step(carry, xs_t):
-        """Documented public function `step`."""
         sched_t, noise_t = xs_t
         v, u, prev_spikes = carry
-        syn = jnp.matmul(weights, prev_spikes, precision=jax.lax.Precision.HIGHEST)
+        syn = jnp.matmul(consts.weights, prev_spikes, precision=jax.lax.Precision.HIGHEST)
         sched_term = 0.0 if sched_t is None else sched_t
-        noise_term = 0.0 if noise_t is None else noise_coef * noise_t
-        current_native = drive + sched_term + syn + noise_term
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
+        noise_term = 0.0 if noise_t is None else consts.noise_coef * noise_t
+        current_native = consts.drive + sched_term + syn + noise_term
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
 
         # Apply silence_mask
-        v_next = jnp.where(s_mask > 0.5, v_next, c)
-        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-        if surrogate_beta is None:
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        if not cfg.has_surrogate:
             spikes = spikes_bool.astype(jdtype)
         else:
             spikes = jnp.where(
-                s_mask > 0.5,
-                spike_sigmoid_beta(v_next - 30.0, jnp.asarray(surrogate_beta, dtype=jdtype)),
+                consts.s_mask > 0.5,
+                spike_sigmoid_beta(v_next - 30.0, consts.surrogate_beta),
                 jnp.zeros_like(v_next),
             )
 
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
         source_proxy = _source_proxy_from_components(
-            current_native, spikes, source_scale, dtype=jdtype
+            current_native, spikes, consts.source_scale, dtype=jdtype
         )
         return (v_reset, u_reset, spikes), (v_reset, spikes, source_proxy)
 
     _, (voltages, spikes, sources) = jax.lax.scan(
-        step, init, xs=(sched, bulk_noise), length=int(n_steps), unroll=unroll
+        step, init, xs=(sched, bulk_noise), length=cfg.n_steps, unroll=cfg.unroll
     )
-
     return voltages, spikes, sources
 
 
@@ -1596,44 +1706,39 @@ def _simulate_edge_recurrent_izhikevich_delayed(
     if has_schedule:
         sched = drive_schedule.astype(jdtype)
 
-    def step_delayed(carry, xs_t):
-        if has_schedule:
-            t_idx, sched_t, noise_t = xs_t
-        else:
-            t_idx, noise_t = xs_t
-        v, u, prev_spikes, syn_state, spike_hist = carry
-        edge_current = weight * syn_state
-        syn = _segment_sum(edge_current, post, n_neurons)
-        if has_schedule:
-            current_native = drive + sched_t + syn + noise_coef * noise_t
-        else:
-            current_native = drive + syn + noise_coef * noise_t
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
-        v_next = jnp.where(s_mask > 0.5, v_next, c)
-        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-        spikes = spikes_bool.astype(jdtype)
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-        presyn = _delayed_presynaptic_spikes(spikes, spike_hist, t_idx, pre, delay_steps)
-        syn_next = syn_state * decay + presyn
-        slot = jnp.mod(t_idx, bufsize)
-        spike_hist_next = spike_hist.at[slot].set(spikes)
-        ys: tuple[Any, ...] = (spikes, presyn)
-        if record_v:
-            ys = ys + (v_reset,)
-        if record_sources:
-            source_proxy = _source_proxy_from_components(
-                current_native, spikes, source_scale, dtype=jdtype
-            )
-            ys = ys + (source_proxy,)
-        if record_traces:
-            ys = ys + (edge_current, current_native, u_reset)
-        return (v_reset, u_reset, spikes, syn_next, spike_hist_next), ys
-
+    has_custom_vq = params.v_lin is not None
+    cfg = _EdgeIzhDelayedScanConfig(
+        n_neurons=int(n_neurons),
+        n_steps=int(n_steps),
+        bufsize=int(bufsize),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        has_schedule=has_schedule,
+        has_custom_vq=has_custom_vq,
+        record_v=record_v,
+        record_sources=record_sources,
+        record_traces=record_traces,
+    )
+    consts = _EdgeIzhDelayedScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        pre=pre,
+        post=post,
+        weight=weight,
+        decay=decay,
+        delay_steps=delay_steps,
+        s_mask=s_mask,
+    )
     xs = (step_indices, sched, bulk_noise) if has_schedule else (step_indices, bulk_noise)
-    final, ys = scan_with_noise(step_delayed, init, xs, unroll=unroll)
+    final, ys = _run_edge_izh_delayed_scan(cfg, consts, init, xs)
     spikes, presyn_trace = ys[0], ys[1]
     _idx = 2
     voltages = ys[_idx] if record_v else None
@@ -1665,6 +1770,98 @@ def _simulate_edge_recurrent_izhikevich_delayed(
     return voltages, spikes, sources, final_state
 
 
+class _EdgeIzhDelayedScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_edge_izh_delayed_scan`."""
+
+    n_neurons: int
+    n_steps: int
+    bufsize: int
+    unroll: int
+    dtype: str
+    has_schedule: bool
+    has_custom_vq: bool
+    record_v: bool
+    record_sources: bool
+    record_traces: bool
+
+
+class _EdgeIzhDelayedScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_edge_izh_delayed_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array
+    pre: jax.Array
+    post: jax.Array
+    weight: jax.Array
+    decay: jax.Array
+    delay_steps: jax.Array
+    s_mask: jax.Array
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_edge_izh_delayed_scan(
+    cfg: _EdgeIzhDelayedScanConfig,
+    consts: _EdgeIzhDelayedScanConsts,
+    init: tuple[jax.Array, ...],
+    xs: tuple[Any, ...],
+):
+    """Hoisted scan kernel for :func:`_simulate_edge_recurrent_izhikevich_delayed`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+
+    def step_delayed(carry, xs_t):
+        if cfg.has_schedule:
+            t_idx, sched_t, noise_t = xs_t
+        else:
+            t_idx, noise_t = xs_t
+        v, u, prev_spikes, syn_state, spike_hist = carry
+        edge_current = consts.weight * syn_state
+        syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+        if cfg.has_schedule:
+            current_native = consts.drive + sched_t + syn + consts.noise_coef * noise_t
+        else:
+            current_native = consts.drive + syn + consts.noise_coef * noise_t
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+        presyn = _delayed_presynaptic_spikes(
+            spikes, spike_hist, t_idx, consts.pre, consts.delay_steps
+        )
+        syn_next = syn_state * consts.decay + presyn
+        slot = jnp.mod(t_idx, cfg.bufsize)
+        spike_hist_next = spike_hist.at[slot].set(spikes)
+        ys: tuple[Any, ...] = (spikes, presyn)
+        if cfg.record_v:
+            ys = ys + (v_reset,)
+        if cfg.record_sources:
+            source_proxy = _source_proxy_from_components(
+                current_native, spikes, consts.source_scale, dtype=jdtype
+            )
+            ys = ys + (source_proxy,)
+        if cfg.record_traces:
+            ys = ys + (edge_current, current_native, u_reset)
+        return (v_reset, u_reset, spikes, syn_next, spike_hist_next), ys
+
+    return scan_with_noise(step_delayed, init, xs, length=cfg.n_steps, unroll=cfg.unroll)
+
+
 # ``edge_delivery="event"`` keeps one synaptic state per target neuron and distinct time constant;
 # more distinct time constants than this are refused.
 _EVENT_MAX_TIME_CONSTANTS = 16
@@ -1687,6 +1884,8 @@ class _IzhikevichEventPlan:
     dt_ms: float
     dtype: str
     info: dict
+    delivery_arrays: Any = None
+    delivery_spec: Any = None
 
 
 def _izhikevich_event_edges_fingerprint(
@@ -1791,7 +1990,7 @@ def _build_izhikevich_event_plan(
     params: IzhikevichParams, edges: EdgeList, dtype: str, dt_ms: float, cache: "dict | None"
 ) -> _IzhikevichEventPlan:
     """The host build of :func:`_izhikevich_event_plan`, for concrete inputs."""
-    from .emitters_adex import _event_delivery
+    from .emitters_adex import _event_deliver, _event_delivery_core
 
     jdtype = _dtype_from_policy(dtype)
     _validate_edge_delays_nonnegative_eager(edges)
@@ -1824,13 +2023,20 @@ def _build_izhikevich_event_plan(
     if n_edges:
         src_key, src_of_edge = np.unique(pre * bufsize + delay, return_inverse=True)
         # The weights are the signed ones: the arrival sum adds them as given.
-        deliver, info = _event_delivery(
+        delivery_arrays, delivery_spec, info = _event_delivery_core(
             src_of_edge.reshape(-1), int(src_key.size), post * n_tau + tau_of_edge.reshape(-1),
             weight, None, n_neurons * n_tau, jdtype,
         )
+
+        def deliver(active, g_t=None):
+            return _event_deliver(delivery_arrays, delivery_spec, active, g_t)
+
         src_pre = jnp.asarray(src_key // bufsize, jnp.int32)
         src_lag = jnp.asarray(src_key % bufsize, jnp.int32)
     else:
+        delivery_arrays = None
+        delivery_spec = None
+
         def deliver(active, g_t=None):
             return jnp.zeros((n_neurons * n_tau,), jdtype)
 
@@ -1854,6 +2060,8 @@ def _build_izhikevich_event_plan(
             "n_sources": int(info["n_sources"]),
             "n_time_constants": n_tau,
         },
+        delivery_arrays=delivery_arrays,
+        delivery_spec=delivery_spec,
     )
     if cache is not None:
         while len(cache) >= _EVENT_PLAN_KEEP:
@@ -1968,7 +2176,7 @@ def _simulate_edge_recurrent_izhikevich_event(
     sched = None if drive_schedule is None else drive_schedule.astype(jdtype)
 
     n_tau, bufsize = plan.n_tau, plan.bufsize
-    deliver, src_pre, src_lag, decay = plan.deliver, plan.src_pre, plan.src_lag, plan.decay
+    src_pre, src_lag, decay = plan.src_pre, plan.src_lag, plan.decay
     init = (
         params.v0.astype(jdtype),
         params.u0.astype(jdtype),
@@ -1977,44 +2185,40 @@ def _simulate_edge_recurrent_izhikevich_event(
         jnp.zeros((bufsize if bufsize > 1 else 0, n_neurons), dtype=bool),
     )
 
-    def step(carry, xs_t):
-        t_idx, sched_t, noise_t = xs_t
-        v, u, _prev, syn_state, hist = carry
-        current_native = drive
-        if sched_t is not None:
-            current_native = current_native + sched_t
-        current_native = current_native + jnp.sum(syn_state, axis=1)
-        if noise_t is not None:
-            current_native = current_native + noise_coef * noise_t
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
-        v_next = jnp.where(s_mask > 0.5, v_next, c)
-        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-        spikes = spikes_bool.astype(jdtype)
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-        if bufsize > 1:
-            hist = hist.at[jnp.mod(t_idx, bufsize)].set(spikes_bool)
-            active = hist[jnp.mod(t_idx - src_lag, bufsize), src_pre] & (t_idx >= src_lag)
-        else:
-            active = spikes_bool[src_pre]
-        arrivals = deliver(active, None).reshape(n_neurons, n_tau)
-        syn_next = syn_state * decay[None, :] + arrivals
-        ys: tuple[Any, ...] = (spikes,)
-        if record_v:
-            ys = ys + (v_reset,)
-        if record_sources:
-            ys = ys + (_source_proxy_from_components(current_native, spikes, source_scale, dtype=jdtype),)
-        if record_current_trace:
-            ys = ys + (current_native,)
-        if record_u_trace:
-            ys = ys + (u_reset,)
-        return (v_reset, u_reset, spikes, syn_next, hist), ys
-
     steps = jnp.arange(int(n_steps), dtype=jnp.int32)
-    final, ys = scan_with_noise(
-        step, init, (steps, sched, bulk_noise), length=int(n_steps), unroll=unroll
+    has_custom_vq = params.v_lin is not None
+    cfg = _EdgeIzhEventScanConfig(
+        n_neurons=int(n_neurons),
+        n_tau=int(n_tau),
+        n_steps=int(n_steps),
+        bufsize=int(bufsize),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        has_custom_vq=has_custom_vq,
+        record_v=record_v,
+        record_sources=record_sources,
+        record_current_trace=record_current_trace,
+        record_u_trace=record_u_trace,
+        delivery_spec=plan.delivery_spec,
+    )
+    consts = _EdgeIzhEventScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        s_mask=s_mask,
+        src_pre=src_pre,
+        src_lag=src_lag,
+        decay=decay,
+    )
+    final, ys = _run_edge_izh_event_scan(
+        cfg, consts, plan.delivery_arrays, init, steps, sched, bulk_noise
     )
     spikes = ys[0]
     idx = 1
@@ -2034,6 +2238,114 @@ def _simulate_edge_recurrent_izhikevich_event(
     if record_u_trace:
         final_state["u_trace"] = ys[idx]
     return voltages, spikes, sources, final_state
+
+
+class _EdgeIzhEventScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_edge_izh_event_scan`."""
+
+    n_neurons: int
+    n_tau: int
+    n_steps: int
+    bufsize: int
+    unroll: int
+    dtype: str
+    has_custom_vq: bool
+    record_v: bool
+    record_sources: bool
+    record_current_trace: bool
+    record_u_trace: bool
+    delivery_spec: Any
+
+
+class _EdgeIzhEventScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_edge_izh_event_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array
+    s_mask: jax.Array
+    src_pre: jax.Array
+    src_lag: jax.Array
+    decay: jax.Array
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_edge_izh_event_scan(
+    cfg: _EdgeIzhEventScanConfig,
+    consts: _EdgeIzhEventScanConsts,
+    delivery_arrays: Any,
+    init: tuple[jax.Array, ...],
+    steps: jax.Array,
+    sched: jax.Array | None,
+    bulk_noise: Any,
+):
+    """Hoisted scan kernel for :func:`_simulate_edge_recurrent_izhikevich_event`."""
+    from .emitters_adex import _event_deliver
+
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+
+    def step(carry, xs_t):
+        t_idx, sched_t, noise_t = xs_t
+        v, u, _prev, syn_state, hist = carry
+        current_native = consts.drive
+        if sched_t is not None:
+            current_native = current_native + sched_t
+        current_native = current_native + jnp.sum(syn_state, axis=1)
+        if noise_t is not None:
+            current_native = current_native + consts.noise_coef * noise_t
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+        if cfg.bufsize > 1:
+            hist = hist.at[jnp.mod(t_idx, cfg.bufsize)].set(spikes_bool)
+            active = (
+                hist[jnp.mod(t_idx - consts.src_lag, cfg.bufsize), consts.src_pre]
+                & (t_idx >= consts.src_lag)
+            )
+        else:
+            active = spikes_bool[consts.src_pre]
+        if cfg.delivery_spec is None:
+            arrivals = jnp.zeros((cfg.n_neurons, cfg.n_tau), jdtype)
+        else:
+            arrivals = _event_deliver(delivery_arrays, cfg.delivery_spec, active, None).reshape(
+                cfg.n_neurons, cfg.n_tau
+            )
+        syn_next = syn_state * consts.decay[None, :] + arrivals
+        ys: tuple[Any, ...] = (spikes,)
+        if cfg.record_v:
+            ys = ys + (v_reset,)
+        if cfg.record_sources:
+            ys = ys + (
+                _source_proxy_from_components(
+                    current_native, spikes, consts.source_scale, dtype=jdtype
+                ),
+            )
+        if cfg.record_current_trace:
+            ys = ys + (current_native,)
+        if cfg.record_u_trace:
+            ys = ys + (u_reset,)
+        return (v_reset, u_reset, spikes, syn_next, hist), ys
+
+    return scan_with_noise(
+        step, init, (steps, sched, bulk_noise), length=cfg.n_steps, unroll=cfg.unroll
+    )
 
 
 def simulate_edge_recurrent_izhikevich(
@@ -2229,40 +2541,35 @@ def simulate_edge_recurrent_izhikevich(
         raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
     record_traces = record_edge_current or record_current_trace or record_u_trace
 
-    def step(carry, xs_t):
-        """Documented public function `step`."""
-        sched_t, noise_t = xs_t
-        v, u, prev_spikes, syn_state = carry
-        edge_current = weight * syn_state
-        syn = _segment_sum(edge_current, post, n_neurons)
-        sched_term = 0.0 if sched_t is None else sched_t
-        noise_term = 0.0 if noise_t is None else noise_coef * noise_t
-        current_native = drive + sched_term + syn + noise_term
-        dv, du = _izhikevich_dv_du(v, u, current_native, a, b, vq=vq)
-        v_next = v + dt * dv
-        u_next = u + dt * du
-
-        # Apply silence_mask
-        v_next = jnp.where(s_mask > 0.5, v_next, c)
-        spikes_bool = (v_next >= 30.0) & (s_mask > 0.5)
-        spikes = spikes_bool.astype(jdtype)
-
-        v_reset = jnp.where(spikes_bool, c, v_next)
-        u_reset = jnp.where(spikes_bool, u_next + d, u_next)
-        syn_next = syn_state * decay + spikes[pre]
-        ys: tuple[Any, ...] = (spikes,)
-        if record_v:
-            ys = ys + (v_reset,)
-        if record_sources:
-            source_proxy = _source_proxy_from_components(
-                current_native, spikes, source_scale, dtype=jdtype
-            )
-            ys = ys + (source_proxy,)
-        if record_traces:
-            ys = ys + (edge_current, current_native, u_reset)
-        return (v_reset, u_reset, spikes, syn_next), ys
-
-    final, ys = scan_with_noise(step, init, (sched, bulk_noise), length=int(n_steps), unroll=unroll)
+    has_custom_vq = params.v_lin is not None
+    cfg = _EdgeIzhScanConfig(
+        n_neurons=int(n_neurons),
+        n_steps=int(n_steps),
+        unroll=unroll,
+        dtype=jnp.dtype(jdtype).name,
+        has_custom_vq=has_custom_vq,
+        record_v=record_v,
+        record_sources=record_sources,
+        record_traces=record_traces,
+    )
+    consts = _EdgeIzhScanConsts(
+        a=a,
+        b=b,
+        v_lin=vq[0] if has_custom_vq else None,
+        v_const=vq[1] if has_custom_vq else None,
+        c=c,
+        d=d,
+        drive=drive,
+        source_scale=source_scale,
+        dt=dt,
+        noise_coef=noise_coef,
+        pre=pre,
+        post=post,
+        weight=weight,
+        decay=decay,
+        s_mask=s_mask,
+    )
+    final, ys = _run_edge_izh_scan(cfg, consts, init, sched, bulk_noise)
     spikes = ys[0]
     _idx = 1
     voltages = ys[_idx] if record_v else None
@@ -2287,6 +2594,90 @@ def simulate_edge_recurrent_izhikevich(
     if record_u_trace:
         final_state["u_trace"] = u_trace
     return voltages, spikes, sources, final_state
+
+
+class _EdgeIzhScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_edge_izh_scan`."""
+
+    n_neurons: int
+    n_steps: int
+    unroll: int
+    dtype: str
+    has_custom_vq: bool
+    record_v: bool
+    record_sources: bool
+    record_traces: bool
+
+
+class _EdgeIzhScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_edge_izh_scan`."""
+
+    a: jax.Array
+    b: jax.Array
+    v_lin: jax.Array | None
+    v_const: jax.Array | None
+    c: jax.Array
+    d: jax.Array
+    drive: jax.Array
+    source_scale: jax.Array
+    dt: jax.Array
+    noise_coef: jax.Array
+    pre: jax.Array
+    post: jax.Array
+    weight: jax.Array
+    decay: jax.Array
+    s_mask: jax.Array
+
+
+@partial(jax.jit, static_argnums=(0,))
+def _run_edge_izh_scan(
+    cfg: _EdgeIzhScanConfig,
+    consts: _EdgeIzhScanConsts,
+    init: tuple[jax.Array, ...],
+    sched: jax.Array | None,
+    bulk_noise: Any,
+):
+    """Hoisted scan kernel for zero-delay :func:`simulate_edge_recurrent_izhikevich`."""
+    jdtype = _dtype_from_policy(cfg.dtype)
+    vq = (
+        (consts.v_lin, consts.v_const)
+        if cfg.has_custom_vq
+        else (IZH_V_LIN_STANDARD, IZH_V_CONST_STANDARD)
+    )
+
+    def step(carry, xs_t):
+        sched_t, noise_t = xs_t
+        v, u, prev_spikes, syn_state = carry
+        edge_current = consts.weight * syn_state
+        syn = _segment_sum(edge_current, consts.post, cfg.n_neurons)
+        sched_term = 0.0 if sched_t is None else sched_t
+        noise_term = 0.0 if noise_t is None else consts.noise_coef * noise_t
+        current_native = consts.drive + sched_term + syn + noise_term
+        dv, du = _izhikevich_dv_du(v, u, current_native, consts.a, consts.b, vq=vq)
+        v_next = v + consts.dt * dv
+        u_next = u + consts.dt * du
+
+        # Apply silence_mask
+        v_next = jnp.where(consts.s_mask > 0.5, v_next, consts.c)
+        spikes_bool = (v_next >= 30.0) & (consts.s_mask > 0.5)
+        spikes = spikes_bool.astype(jdtype)
+
+        v_reset = jnp.where(spikes_bool, consts.c, v_next)
+        u_reset = jnp.where(spikes_bool, u_next + consts.d, u_next)
+        syn_next = syn_state * consts.decay + spikes[consts.pre]
+        ys: tuple[Any, ...] = (spikes,)
+        if cfg.record_v:
+            ys = ys + (v_reset,)
+        if cfg.record_sources:
+            source_proxy = _source_proxy_from_components(
+                current_native, spikes, consts.source_scale, dtype=jdtype
+            )
+            ys = ys + (source_proxy,)
+        if cfg.record_traces:
+            ys = ys + (edge_current, current_native, u_reset)
+        return (v_reset, u_reset, spikes, syn_next), ys
+
+    return scan_with_noise(step, init, (sched, bulk_noise), length=cfg.n_steps, unroll=cfg.unroll)
 
 
 def simulate_edge_recurrent_izhikevich_static_h_k_recovery(
