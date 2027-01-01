@@ -244,6 +244,15 @@ def _hdp_kernel_kwargs(hp: Mapping[str, Any]) -> dict[str, Any]:
     from ._hdp_adaptive import normalize_hdp_params_boundary
 
     hp = normalize_hdp_params_boundary(hp)
+
+    def _hdp_float(key: str, default: float) -> float:
+        val = hp.get(key, default)
+        if isinstance(val, (bool, _np_host.bool_)):
+            raise ValueError(
+                f"hdp_params[{key!r}] must be a numeric float, not bool ({val!r})"
+            )
+        return float(val)
+
     return {
         "H_min": hp.get("H_min", 0.1),
         "H_max": hp.get("H_max", 10.0),
@@ -293,16 +302,16 @@ def _hdp_kernel_kwargs(hp: Mapping[str, Any]) -> dict[str, Any]:
         "record_h_subset": hp.get("record_h_subset", None),
         "record_w_subset": hp.get("record_w_subset", None),
         "enable_boundary_stabilization": bool(hp.get("enable_boundary_stabilization", False)),
-        "tau_r_s": float(hp.get("tau_r_s", 0.3)),
-        "tau_H_E_s": float(hp.get("tau_H_E_s", 4.0)),
-        "tau_H_I_s": float(hp.get("tau_H_I_s", 1.0)),
-        "K_H": float(hp.get("K_H", 0.1)),
-        "g_H": float(hp.get("g_H", 0.22)),
-        "k_L": float(hp.get("k_L", 1.0)),
-        "k_H": float(hp.get("k_H", 1.0)),
-        "beta_softplus": float(hp.get("beta_softplus", 25.0)),
-        "r_L": float(hp.get("r_L", 0.5)),
-        "r_H": float(hp.get("r_H", 20.0)),
+        "tau_r_s": _hdp_float("tau_r_s", 0.3),
+        "tau_H_E_s": _hdp_float("tau_H_E_s", 4.0),
+        "tau_H_I_s": _hdp_float("tau_H_I_s", 1.0),
+        "K_H": _hdp_float("K_H", 0.1),
+        "g_H": _hdp_float("g_H", 0.22),
+        "k_L": _hdp_float("k_L", 1.0),
+        "k_H": _hdp_float("k_H", 1.0),
+        "beta_softplus": _hdp_float("beta_softplus", 25.0),
+        "r_L": _hdp_float("r_L", 0.5),
+        "r_H": _hdp_float("r_H", 20.0),
         "r_bar_init": hp.get("r_bar_init", 8.0),
         "record_boundary_components": bool(hp.get("record_boundary_components", False)),
         "plasticity_mask": hp.get("plasticity_mask"),
@@ -929,20 +938,25 @@ def _simulate_arrays(
     # The Model keeps the masks for later calls. They are built from constants, which are tracers
     # under an outer jit unless evaluated eagerly; a kept tracer fails every later plain call.
     with jax.ensure_compile_time_eval():
+        _labels_key = tuple(emitter.labels)
+        _dtype_key = str(jdtype)
         if ablation_mode == "E_silence":
-            if "E_silence" not in self._silence_masks:
+            _mask_key = ("E_silence", _dtype_key, _labels_key)
+            if _mask_key not in self._silence_masks:
                 mask_list = [0.0 if lbl.startswith("E") else 1.0 for lbl in emitter.labels]
-                self._silence_masks["E_silence"] = jnp.array(mask_list, dtype=jdtype)
-            silence_mask = self._silence_masks["E_silence"]
+                self._silence_masks[_mask_key] = jnp.array(mask_list, dtype=jdtype)
+            silence_mask = self._silence_masks[_mask_key]
         elif ablation_mode == "I_silence":
-            if "I_silence" not in self._silence_masks:
+            _mask_key = ("I_silence", _dtype_key, _labels_key)
+            if _mask_key not in self._silence_masks:
                 mask_list = [1.0 if lbl.startswith("E") else 0.0 for lbl in emitter.labels]
-                self._silence_masks["I_silence"] = jnp.array(mask_list, dtype=jdtype)
-            silence_mask = self._silence_masks["I_silence"]
+                self._silence_masks[_mask_key] = jnp.array(mask_list, dtype=jdtype)
+            silence_mask = self._silence_masks[_mask_key]
         else:
-            if "default" not in self._silence_masks:
-                self._silence_masks["default"] = jnp.ones((n_neurons,), dtype=jdtype)
-            silence_mask = self._silence_masks["default"]
+            _mask_key = ("default", _dtype_key, _labels_key)
+            if _mask_key not in self._silence_masks:
+                self._silence_masks[_mask_key] = jnp.ones((n_neurons,), dtype=jdtype)
+            silence_mask = self._silence_masks[_mask_key]
 
     if ablation_mode == "disconnected_null":
         if runtime_cfg.recurrent_backend == "edge_list":
@@ -1347,6 +1361,7 @@ def _simulate_arrays(
                 _forced_key = (
                     "forced_spikes",
                     tuple(int(d) for d in jnp.shape(forced_spikes)),
+                    str(jnp.asarray(forced_spikes).dtype),
                 )
             _silence_sig = (
                 (tuple(int(d) for d in jnp.shape(silence_mask)), str(jnp.asarray(silence_mask).dtype))
@@ -1378,6 +1393,7 @@ def _simulate_arrays(
                 ("hdp_init_sig", _pytree_structural_sig((_hdp_H0, _hdp_w0))),
                 ("member_counts", _mc_sig),
                 ("hetero_delay", _tree_fingerprint(_hetero_delay_val) if _has_hetero_delay else None),
+                ("rule_id", _registered_rule_identity(_entry_hp.get("hdp_rule"))),
             )
             with _device_scope(runtime_cfg.selected_backend):
                 if shared_key not in _SHARED_COMPILED_CACHE:
@@ -2448,6 +2464,10 @@ def simulate(
                 "paradigm/poisson_drive/ablation is not realized for emitter family 'hh': "
                 "drive it via jaxfne.emitters_hh.simulate_hh's I_ext on the kernel directly"
             )
+        _refuse_unconsumed_fixed_route_runtime(
+            runtime_cfg, route="hh", allowed_backends=("auto", "edge_list")
+        )
+        _require_backend_available(runtime_cfg.selected_backend)
         return _simulate_hh(self, sim, runtime_cfg)
 
     if isinstance(self.params["emitter"], LIFNetworkParams):
@@ -2504,6 +2524,9 @@ def simulate(
                 "enable_hdp would be silently ignored; plasticity is intrinsic to the circuit, "
                 "not a RuntimeConfig kernel"
             )
+        _refuse_unconsumed_fixed_route_runtime(
+            runtime_cfg, route="homeostatic_ei", allowed_backends=("auto", "dense")
+        )
         return self._simulate_homeostatic_ei(sim, key, runtime_cfg)
 
     refuse_poisson_drive_list(sim.poisson_drive, "simulate (emitter family 'izhikevich')")
@@ -2602,7 +2625,7 @@ def simulate(
     if ablation_mode == "shuffled_timing" and drive_array is None:
         raise ValueError(
             "ablation='shuffled_timing' shuffles a time-varying drive; this run has "
-            "none (pass a paradigm or poisson_drive)"
+            "none (pass a paradigm, poisson_drive, or background_noise)"
         )
     if ablation_mode == "shuffled_timing":
         shuffle_key = jax.random.PRNGKey(sim.seed + 12345)
@@ -2789,17 +2812,18 @@ def _simulate_homeostatic_ei(
     metadata here is built directly from ``G_history``/``H_history``.
     """
     emitter: HomeostaticEIParams = self.params["emitter"]
-    voltages, spikes, sources, G_history, H_history, diag = simulate_homeostatic_ei(
-        emitter,
-        n_steps=sim.n_steps,
-        dt_ms=sim.dt_ms,
-        key=key,
-        activation_rule=emitter.activation_rule_name,
-        conductance_rule=emitter.conductance_rule_name,
-        homeostasis_rule=emitter.homeostasis_rule_name,
-        dtype=runtime_cfg.compute_dtype,
-        bound_mode=emitter.bound_mode,
-    )
+    with _device_scope(runtime_cfg.selected_backend):
+        voltages, spikes, sources, G_history, H_history, diag = simulate_homeostatic_ei(
+            emitter,
+            n_steps=sim.n_steps,
+            dt_ms=sim.dt_ms,
+            key=key,
+            activation_rule=emitter.activation_rule_name,
+            conductance_rule=emitter.conductance_rule_name,
+            homeostasis_rule=emitter.homeostasis_rule_name,
+            dtype=runtime_cfg.compute_dtype,
+            bound_mode=emitter.bound_mode,
+        )
     time_ms = jnp.arange(sim.n_steps, dtype=runtime_cfg.jnp_compute_dtype) * jnp.asarray(
         sim.dt_ms, dtype=runtime_cfg.jnp_compute_dtype
     )
@@ -3825,6 +3849,31 @@ def _simulate_adex2comp(self: "Model", sim: Simulation, runtime_cfg: RuntimeConf
     )
 
 
+def _refuse_unconsumed_fixed_route_runtime(
+    runtime_cfg: RuntimeConfig, *, route: str, allowed_backends: tuple[str, ...]
+) -> None:
+    """Refuse RuntimeConfig fields not realized on fixed-kernel emitter routes."""
+    _refuse_unrealized_hdp_params(runtime_cfg, consumed=(), route=route)
+    if bool(getattr(runtime_cfg, "enable_homeostasis", False)):
+        raise ValueError(
+            f"RuntimeConfig(enable_homeostasis=True) is not realized on emitter family '{route}'"
+        )
+    if runtime_cfg.synaptic_kernel != "exponential":
+        raise ValueError(
+            f"RuntimeConfig(synaptic_kernel={runtime_cfg.synaptic_kernel!r}) is not realized "
+            f"on emitter family '{route}'"
+        )
+    if str(getattr(runtime_cfg, "vmap", False)).lower() not in {"false", "0"}:
+        raise ValueError(
+            f"RuntimeConfig(vmap={runtime_cfg.vmap!r}) is not realized on emitter family '{route}'"
+        )
+    if runtime_cfg.recurrent_backend not in allowed_backends:
+        raise ValueError(
+            f"RuntimeConfig(recurrent_backend={runtime_cfg.recurrent_backend!r}) is not realized "
+            f"on emitter family '{route}' (allowed: {list(allowed_backends)})"
+        )
+
+
 def _simulate_hh(
     self: "Model",
     sim: Simulation,
@@ -3862,9 +3911,10 @@ def _simulate_hh(
         )
     dtype = runtime_cfg.jnp_compute_dtype
     kwargs = hh_kernel_args(self, sim.dt_ms)
-    out = simulate_hh(
-        **kwargs, n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True
-    )
+    with _device_scope(runtime_cfg.selected_backend):
+        out = simulate_hh(
+            **kwargs, n_steps=sim.n_steps, dt_ms=sim.dt_ms, record_v=True
+        )
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
     hh_metadata: dict[str, Any] = {
         "config_hash": config_hash(self.cfg),
@@ -3963,22 +4013,23 @@ def _simulate_rate(
             target=str(_pd.get("target", "all")),
             counts=int(_pd.get("counts", 1)),
         )
-        ext = drive[None, :] + _np_host.asarray(_poisson_arr, dtype=_np_host.float64)
+        _poisson_input: Any = _np_host.asarray(_poisson_arr, dtype=_np_host.float64)
     else:
-        ext = _np_host.broadcast_to(drive, (sim.n_steps, n_neurons)).copy()
+        _poisson_input = None
 
-    out = simulate_rate_edge(
-        emitter,
-        n_steps=sim.n_steps,
-        dt_ms=sim.dt_ms,
-        edge_pre=edges["pre"],
-        edge_post=edges["post"],
-        edge_weight=edges["weight"],
-        edge_delay_steps=edges["delay_steps"],
-        drive=drive,
-        poisson=ext - drive[None, :],
-        seed=int(sim.seed),
-    )
+    with _device_scope(runtime_cfg.selected_backend):
+        out = simulate_rate_edge(
+            emitter,
+            n_steps=sim.n_steps,
+            dt_ms=sim.dt_ms,
+            edge_pre=edges["pre"],
+            edge_post=edges["post"],
+            edge_weight=edges["weight"],
+            edge_delay_steps=edges["delay_steps"],
+            drive=drive,
+            poisson=_poisson_input,
+            seed=int(sim.seed),
+        )
     time_ms = jnp.arange(sim.n_steps, dtype=dtype) * jnp.asarray(sim.dt_ms, dtype=dtype)
     metadata: dict[str, Any] = {
         "config_hash": config_hash(self.cfg),
@@ -4003,6 +4054,8 @@ def _simulate_rate(
             "seed": int(sim.poisson_drive.get("seed", sim.seed + 7919)),
             "status": "stochastic_drive_applied",
         }
+        if "target" in sim.poisson_drive:
+            metadata["poisson_drive"]["target"] = str(sim.poisson_drive["target"])
         if "counts" in sim.poisson_drive:
             # Recorded only when declared, as on the current-based routes.
             metadata["poisson_drive"]["counts"] = int(sim.poisson_drive["counts"])
@@ -4445,41 +4498,6 @@ def _simulate_lif(
             self, sim, runtime_cfg, paradigm, emitter, edges,
             inhibition_spec)
 
-    drive = jnp.asarray(emitter.drive, dtype=dtype)
-    schedule = self._resolve_stimulus_schedule(paradigm, sim, runtime_cfg)
-    paradigm_arr: Any = None
-    if schedule is not None:
-        if int(schedule.n_neurons) != int(n_neurons):
-            raise ValueError(
-                f"paradigm StimulusSchedule has n_neurons={int(schedule.n_neurons)} "
-                f"but the lif model has {int(n_neurons)} neurons; pass a schedule "
-                "built for this population"
-            )
-        paradigm_arr = schedule.to_array(
-            sim.n_steps, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
-        drive_2d_base = jnp.broadcast_to(drive, (sim.n_steps, n_neurons))
-        drive_2d_sched = drive_2d_base + jnp.asarray(paradigm_arr, dtype=dtype)
-    else:
-        drive_2d_sched = jnp.broadcast_to(drive, (sim.n_steps, n_neurons))
-    if sim.poisson_drive is not None:
-        from ._pipeline import LIFContinuationState as _LCS
-
-        _chunk_index = int(continuation.chunk_index) if isinstance(
-            continuation, _LCS) else 0
-        _poisson_arr = _lif_poisson_drive(
-            _lif_poisson_plan(self, sim.poisson_drive),
-            n_steps=sim.n_steps,
-            n_neurons=n_neurons,
-            dt_ms=sim.dt_ms,
-            default_seed=sim.seed + 7919,
-            chunk_index=_chunk_index,
-        )
-        drive_2d = drive_2d_sched + jnp.asarray(
-            _poisson_arr, dtype=dtype
-        )
-    else:
-        drive_2d = drive_2d_sched
-
     hdp_kwargs: dict[str, Any] = {}
     hdp_rule_name: Any = None
     if bool(getattr(runtime_cfg, "enable_hdp", False)):
@@ -4530,23 +4548,6 @@ def _simulate_lif(
             "key": jax.random.PRNGKey(sim.seed),
         }
 
-    edge_pre = edges["pre"]
-    edge_post = edges["post"]
-    edge_weight = edges["weight"]
-    edge_delay_steps = edges["delay_steps"]
-    edge_group = edges.get("group")
-    inhibition_groups = None
-    if inhibition_spec is not None:
-        inhibition_groups = jnp.asarray(
-            self.static["lif"]["local_inhibition_group_of_neuron"], dtype=jnp.int32)
-        if int(inhibition_groups.shape[0]) != int(n_neurons):
-            raise ValueError(
-                "local_inhibition groups "
-                f"({int(inhibition_groups.shape[0])}) disagree with the lif "
-                f"population ({int(n_neurons)})"
-            )
-    n_steps = sim.n_steps
-    dt_ms = sim.dt_ms
     is_cont = continuation is not None or return_state
     _lif_init_state: dict[str, Any] | None = None
     _lif_base_key = hdp_kwargs.get("key")
@@ -4576,6 +4577,55 @@ def _simulate_lif(
         _lif_base_key = continuation.prng_key
         if "key" in hdp_kwargs:
             hdp_kwargs = {**hdp_kwargs, "key": _lif_base_key}
+
+    drive = jnp.asarray(emitter.drive, dtype=dtype)
+    schedule = self._resolve_stimulus_schedule(paradigm, sim, runtime_cfg)
+    paradigm_arr: Any = None
+    if schedule is not None:
+        if int(schedule.n_neurons) != int(n_neurons):
+            raise ValueError(
+                f"paradigm StimulusSchedule has n_neurons={int(schedule.n_neurons)} "
+                f"but the lif model has {int(n_neurons)} neurons; pass a schedule "
+                "built for this population"
+            )
+        paradigm_arr = schedule.to_array(
+            sim.n_steps, sim.dt_ms, dtype=runtime_cfg.compute_dtype)
+        drive_2d_base = jnp.broadcast_to(drive, (sim.n_steps, n_neurons))
+        drive_2d_sched = drive_2d_base + jnp.asarray(paradigm_arr, dtype=dtype)
+    else:
+        drive_2d_sched = jnp.broadcast_to(drive, (sim.n_steps, n_neurons))
+    if sim.poisson_drive is not None:
+        _poisson_arr = _lif_poisson_drive(
+            _lif_poisson_plan(self, sim.poisson_drive),
+            n_steps=sim.n_steps,
+            n_neurons=n_neurons,
+            dt_ms=sim.dt_ms,
+            default_seed=sim.seed + 7919,
+            chunk_index=_chunk_index,
+        )
+        drive_2d = drive_2d_sched + jnp.asarray(
+            _poisson_arr, dtype=dtype
+        )
+    else:
+        drive_2d = drive_2d_sched
+
+    edge_pre = edges["pre"]
+    edge_post = edges["post"]
+    edge_weight = edges["weight"]
+    edge_delay_steps = edges["delay_steps"]
+    edge_group = edges.get("group")
+    inhibition_groups = None
+    if inhibition_spec is not None:
+        inhibition_groups = jnp.asarray(
+            self.static["lif"]["local_inhibition_group_of_neuron"], dtype=jnp.int32)
+        if int(inhibition_groups.shape[0]) != int(n_neurons):
+            raise ValueError(
+                "local_inhibition groups "
+                f"({int(inhibition_groups.shape[0])}) disagree with the lif "
+                f"population ({int(n_neurons)})"
+            )
+    n_steps = sim.n_steps
+    dt_ms = sim.dt_ms
 
     def _run_lif_kernel(drive_in, key_in):
         kw = dict(hdp_kwargs)
@@ -4666,6 +4716,7 @@ def _simulate_lif(
             ("h0_sig", _pytree_structural_sig(_h0_in)),
             ("hdp_rule_params", _tree_fingerprint(_hdp_rule_params)),
             ("plasticity_mask", _tree_fingerprint(_plasticity_mask)),
+            ("rule_id", _registered_rule_identity(hdp_rule_name)),
         )
         with _device_scope(runtime_cfg.selected_backend):
             if shared_key not in _SHARED_COMPILED_CACHE:
@@ -5079,6 +5130,14 @@ def simulate_batch(
     # Local import: see _simulate_arrays' matching comment above.
     from .core import _resolve_homeostasis_k_gain, _homeostasis_params_cache_fingerprint
 
+    if (
+        isinstance(n_seeds, (bool, _np_host.bool_))
+        or not isinstance(n_seeds, numbers.Integral)
+        or int(n_seeds) < 1
+    ):
+        raise ValueError(
+            f"simulate_batch requires n_seeds >= 1 (int, not bool); got {n_seeds!r}"
+        )
     runtime_cfg = sim.resolved_runtime
     base_seed = sim.seed if seed is None else int(seed)
     keys = jax.random.split(jax.random.PRNGKey(base_seed), int(n_seeds))
@@ -5101,12 +5160,29 @@ def simulate_batch(
     # The batch kernel draws no Poisson drive, applies no ablation, always
     # returns sources and never builds a field.
     refuse_poisson_drive_list(sim.poisson_drive, "simulate_batch")
-    for _name in ("poisson_drive", "ablation", "gaussian_drive", "source_feedback"):
+    for _name in (
+        "poisson_drive",
+        "background_noise",
+        "ablation",
+        "gaussian_drive",
+        "silence",
+        "replace",
+        "edge_gain",
+        "source_feedback",
+        "axial_source_mode",
+    ):
         if getattr(sim, _name) is not None:
             raise ValueError(
                 f"simulate_batch does not consume Simulation.{_name}; use simulate() "
                 "per seed or run_trials()"
             )
+    from .neuronal_tensor import preset_background_noise
+
+    if preset_background_noise(self.cfg) is not None:
+        raise ValueError(
+            "simulate_batch does not consume preset background_noise; use simulate() "
+            "per seed or run_trials()"
+        )
     if not sim.record_sources:
         raise ValueError(
             "simulate_batch does not consume Simulation.record_sources=False; it "
@@ -5133,6 +5209,13 @@ def simulate_batch(
             "synaptic_kernel='receptor_exponential'; use the default "
             "exponential synaptic kernel."
         )
+    if hdp_on:
+        for _init_key in ("hdp_initial_H", "hdp_initial_w"):
+            if self.params.get(_init_key) is not None:
+                raise ValueError(
+                    f"simulate_batch does not consume params[{_init_key!r}] when "
+                    "enable_hdp=True; use simulate() per seed or clear the initial HDP state"
+                )
     _refuse_dense_receptor_kernel(runtime_cfg)
     # P-052: the dense default-order kernel in ``one`` realizes the surrogate;
     # the HDP, homeostasis and edge_list routes refuse it by name.
@@ -5187,9 +5270,7 @@ def simulate_batch(
             # utility -- use simulate() for full diagnostics passthrough).
             from .hdp_rule import is_registered_hdp_rule
 
-            kernel_kwargs = _hdp_kernel_kwargs(hdp_in)
-            kernel_kwargs["record_weight_trace"] = False
-            if is_registered_hdp_rule(kernel_kwargs.get("hdp_rule")):
+            if is_registered_hdp_rule(hdp_in.get("hdp_rule")):
                 from ._hdp_registrable_kernel import (
                     simulate_edge_recurrent_izhikevich_hdp_registered,
                 )
@@ -5201,14 +5282,16 @@ def simulate_batch(
                     _dt_ms,
                     k,
                     dtype=_compute_dtype,
-                    hdp_rule=str(kernel_kwargs["hdp_rule"]),
+                    hdp_rule=str(hdp_in["hdp_rule"]),
                     # P-064: read from the runtime params, as simulate() does;
                     # _hdp_kernel_kwargs never carries this key.
                     hdp_rule_params=hdp_in.get("hdp_rule_params", {}),
-                    plasticity_mask=kernel_kwargs.get("plasticity_mask"),
+                    plasticity_mask=hdp_in.get("plasticity_mask"),
                     record_weight_trace=False,
                     noise_scale=hdp_in.get("noise_scale"),
                 )[:3]
+            kernel_kwargs = _hdp_kernel_kwargs(hdp_in)
+            kernel_kwargs["record_weight_trace"] = False
             return simulate_edge_recurrent_izhikevich_hdp(
                 em_in,
                 ed_in,
@@ -5322,10 +5405,12 @@ def simulate_batch(
                 )
                 shared_key = cache_key + (
                     ("emitter_sig", _pytree_structural_sig(emitter)),
+                    ("emitter_labels", tuple(emitter.labels) if emitter.labels is not None else None),
                     ("edges_sig", _pytree_structural_sig(edges)),
                     ("k_gain_sig", _pytree_structural_sig(_k_gain)),
                     ("hp_fp", _tree_fingerprint(_entry_hp) if homeo_on else ()),
                     ("hdp_fp", _tree_fingerprint(_entry_hdp)),
+                    ("rule_id", _registered_rule_identity(_entry_hdp.get("hdp_rule")) if hdp_on else None),
                     (
                         "hetero_delay_fp",
                         _tree_fingerprint(_entry_delay_val)
@@ -5621,6 +5706,22 @@ def simulate_adex_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict
     seed_list, runtime_cfg = _prepare_seed_batch_common(
         self, sim, seeds, route="simulate_adex_seed_batch", allow_hdp=False
     )
+    if getattr(sim, "axial_source_mode", None) is not None:
+        raise ValueError(
+            "simulate_adex_seed_batch does not consume Simulation.axial_source_mode; "
+            "run serial simulate() on an adex2comp model instead"
+        )
+    if not sim.record_fields:
+        raise ValueError(
+            "simulate_adex_seed_batch does not consume Simulation.record_fields=False; "
+            "the route never builds a field"
+        )
+    if not sim.record_sources:
+        raise ValueError(
+            "simulate_adex_seed_batch does not consume Simulation.record_sources=False; "
+            "the route records no sources"
+        )
+    _require_backend_available(runtime_cfg.selected_backend)
     for _meta_key, _want in (("dt_ms", sim.dt_ms), ("duration_ms", sim.duration_ms)):
         _have = self.cfg.metadata.get(_meta_key)
         if _have is not None and float(_have) != float(_want):
@@ -5925,6 +6026,7 @@ def simulate_lif_seed_batch(self: "Model", sim: Simulation, seeds: Any) -> dict[
         ("drive_static_sig", _pytree_structural_sig(_drive_static)),
         ("hdp_rule_params", _tree_fingerprint(_entry_hdp_rule_params)),
         ("plasticity_mask", _tree_fingerprint(_entry_plasticity_mask)),
+        ("rule_id", _registered_rule_identity(hdp_rule_name)),
     )
     map_xs = (drive_batch, keys) if has_poisson else keys
     batched = _run_cached_lax_map(
@@ -6096,6 +6198,8 @@ def _simulate_lif_param_dict_candidate_batch_arrays(
         if int(inhibition_groups.shape[0]) != n_neurons:
             return None
 
+    if any(isinstance(v, (bool, _np_host.bool_)) for col in col_lists for v in col):
+        return None
     dtype = runtime_cfg.jnp_compute_dtype
     val_np_dtype = _np_host.float64 if dtype == jnp.float64 else _np_host.float32
     vals_np = _np_host.stack(
@@ -6291,6 +6395,8 @@ def _simulate_param_dict_candidate_batch_arrays(
             return None
     if (
         runtime_cfg.edge_delivery != "all_edges"  # the serial route refuses it on dense; event is ineligible here
+        or runtime_cfg.synaptic_kernel != "exponential"
+        or (runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params)
         or sim.poisson_drive is not None
         or sim.gaussian_drive is not None
         or sim.background_noise is not None
@@ -6304,27 +6410,32 @@ def _simulate_param_dict_candidate_batch_arrays(
         or _ensemble_member_counts(self) is not None
     ):
         return None
+    _decls = getattr(self.cfg, "emitters", None) or []
+    update_order = (
+        (_decls[0].get("izhikevich_update_order", "default") if _decls else "default")
+        or "default"
+    )
+    if update_order != "default":
+        return None
+    if not use_edge_list and _n_rule_edges(self) > 0:
+        return None
+    if "edge_list" in self.params:
+        _delay_host = _edge_delay_steps_numpy(self.params["edge_list"])
+        if _delay_host is not None and _delay_host.size and int(_delay_host.min()) < 0:
+            return None
+        if not _edge_delays_all_zero(self.params["edge_list"]):
+            return None
+    if sim.record_fields and self.params.get("positions") is not None:
+        _poses = (
+            (getattr(self.cfg, "metadata", None) or {}).get("tensor_pose") or {}
+        ).get("poses") or {}
+        if any(p.get("plane", "xy") != "xy" for p in _poses.values()):
+            return None
 
     edges: EdgeList | None = None
     if use_edge_list:
         edges = self.params["edge_list"]
-        if (
-            runtime_cfg.synaptic_kernel != "exponential"
-            or runtime_cfg.surrogate is not None
-            or (runtime_cfg.hdp_params and "noise_scale" in runtime_cfg.hdp_params)
-        ):
-            return None
-        _decls = getattr(self.cfg, "emitters", None) or []
-        update_order = (
-            (_decls[0].get("izhikevich_update_order", "default") if _decls else "default")
-            or "default"
-        )
-        if update_order != "default":
-            return None
-        _delay_host = _edge_delay_steps_numpy(edges)
-        if _delay_host is not None and _delay_host.size and int(_delay_host.min()) < 0:
-            return None
-        if not _edge_delays_all_zero(edges):
+        if runtime_cfg.surrogate is not None:
             return None
         if "synaptic_gain" in param_names:
             if edges.weight_storage == "magnitude_times_presynaptic_sign":
@@ -6494,12 +6605,18 @@ def _simulate_param_dict_candidate_batch_arrays(
         )
         return v_out, spk_b, src_out, field_out_b
 
-    _val_np_dtype = _np_host.float64 if emitter.v0.dtype == jnp.float64 else _np_host.float32
+    if any(isinstance(v, (bool, _np_host.bool_)) for col in col_lists for v in col):
+        return None
+    _val_np_dtype = (
+        _np_host.float64 if _jnp_compute_dtype == jnp.float64 else _np_host.float32
+    )
     vals_np = _np_host.stack(
         [_np_host.asarray(col, dtype=_val_np_dtype) for col in col_lists],
         axis=1,
     )
-    vals = jnp.asarray(vals_np, dtype=emitter.v0.dtype)
+    if not bool(_np_host.all(_np_host.isfinite(vals_np))):
+        return None
+    vals = jnp.asarray(vals_np, dtype=_jnp_compute_dtype)
     seed_arr = _validate_candidate_batch_seeds(seeds)
     if not hasattr(self, "_compiled_cache"):
         object.__setattr__(self, "_compiled_cache", _CompiledCache())
