@@ -177,15 +177,21 @@ def step_gsdr_transform(
     (including ``deselection_counter``) is passed through unchanged, never
     read or updated. A separate, more elaborate Genetic SDR implementation
     exists at :func:`jaxfne.optim.core.gsdr_transform` -- but it is NOT what
-    ``Model.tune(optimizer="GSDR", ...)`` calls either (confirmed
-    2026-07-18: that string dispatches through ``_resolve_optimizer`` to a
-    blackbox candidate-proposal path, ``propose_blackbox_candidates``, which
-    never references ``gsdr_transform``; passing the ``gsdr_transform()``
-    object itself as ``optimizer=`` also does not work, since
-    ``_resolve_optimizer`` has no branch for a raw ``GradientTransformation``
-    and silently falls through to the same generic blackbox path instead of
-    calling its ``init``/``update``). ``gsdr_transform`` is exercised only
-    by ``tests/test_optim_tune.py`` directly, not by any confirmed
+    ``Model.tune(optimizer="GSDR", ...)`` calls either (that string dispatches
+    through ``_resolve_optimizer`` to the blackbox candidate-proposal path,
+    ``propose_blackbox_candidates``, which never references
+    ``gsdr_transform``). Passing a raw ``optax.GradientTransformation`` (any
+    object with callable ``init`` and ``update``) to ``_resolve_optimizer``
+    wraps it as ``OptimizerSpec(optimizer="optax_custom",
+    optimizer_class="differentiable", differentiability_status="not_checked",
+    surrogate_status="not_applicable", optax_transform=optimizer)`` after
+    calling ``_reject_unwired_agsdr_transform``; because
+    ``differentiability_status`` defaults to ``"not_checked"``, a bare
+    transform passed to ``Model.tune(optimizer=tx)`` is blocked until wrapped
+    in an ``OptimizerSpec`` that declares ``"differentiable"`` or
+    ``"declared_surrogate"``. ``gsdr_transform`` is exercised directly by
+    tests (such as ``tests/test_optim_tune.py`` and
+    ``tests/test_optim_transform_leaf_noise.py``), not by any confirmed
     production call path. Kept for backward
     compatibility with any caller using the lower-level
     ``step(u_t, grad_l, state, hyperparams)`` signature.
