@@ -7,6 +7,7 @@ and physical amplitude claims remain uncalibrated (amplitude_claim_allowed=False
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace as _replace
 import math
 import numbers
@@ -60,6 +61,8 @@ class CanonicalSource:
             if not finite:
                 raise ValueError("CanonicalSource Q must be finite.")
         object.__setattr__(self, "data", data)
+        if self.provenance is not None:
+            object.__setattr__(self, "provenance", dict(self.provenance))
 
 
 def canonical_source(
@@ -172,8 +175,15 @@ def _real_to_float(value: Any, *, exc_type: type[Exception], name: str) -> float
 
 
 def _declared_number(value: Any, *, name: str, positive: bool) -> None:
+    if isinstance(value, str):
+        if not value.strip():
+            raise EpistemicRefusal(f"CalibrationTransform requires declared {name}.")
+        return  # non-empty string declarations are opaque tags; presence is the gate
     if not _is_real_scalar(value):
-        return  # non-numeric declarations are opaque tags; presence is the gate
+        raise EpistemicRefusal(
+            f"CalibrationTransform {name} must be a real scalar or non-empty string tag; "
+            f"got {value!r}."
+        )
     try:
         fv = float(value)
     except OverflowError as exc:
@@ -240,12 +250,37 @@ class CalibrationTransform:
             raise EpistemicRefusal(f"CalibrationTransform offset must be finite; got {self.offset!r}.")
         object.__setattr__(self, "offset", of)
         if self.quantity_units is not None:
-            items = self.quantity_units.items() if isinstance(self.quantity_units, dict) else self.quantity_units
-            normalized = tuple(sorted((str(k), str(v)) for k, v in items))
-            for k, v in normalized:
-                if not k.strip() or not v.strip():
-                    raise EpistemicRefusal("CalibrationTransform quantity_units entries must be non-empty strings.")
-            object.__setattr__(self, "quantity_units", normalized)
+            if isinstance(self.quantity_units, Mapping):
+                raw_items = self.quantity_units.items()
+            elif isinstance(self.quantity_units, (str, bytes)):
+                raise EpistemicRefusal(
+                    "CalibrationTransform quantity_units must be a mapping or iterable of (key, value) string pairs."
+                )
+            else:
+                try:
+                    raw_items = list(self.quantity_units)
+                except TypeError as exc:
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units must be a mapping or iterable of (key, value) string pairs."
+                    ) from exc
+            pairs: list[tuple[str, str]] = []
+            for entry in raw_items:
+                if isinstance(entry, (str, bytes)):
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units entries must be (key, value) non-empty string pairs."
+                    )
+                try:
+                    k, v = entry
+                except (TypeError, ValueError) as exc:
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units entries must be (key, value) non-empty string pairs."
+                    ) from exc
+                if not isinstance(k, str) or not isinstance(v, str) or not k.strip() or not v.strip():
+                    raise EpistemicRefusal(
+                        "CalibrationTransform quantity_units entries must be non-empty strings."
+                    )
+                pairs.append((k, v))
+            object.__setattr__(self, "quantity_units", tuple(sorted(pairs)))
 
 
 # Private seal: only apply_calibration() in this module mints an
@@ -375,6 +410,11 @@ def apply_calibration(obj: Any, transform: CalibrationTransform) -> Any:
                         f"{type(obj).__name__} with units={transform.units!r} "
                         "matched no scalable field."
                     )
+            else:
+                raise EpistemicRefusal(
+                    "Proxy relabel refused: scale/offset declared for "
+                    f"{type(obj).__name__} matched no scalable field."
+                )
         return _replace(obj, **updates)
     except TypeError as exc:
         raise EpistemicRefusal(
@@ -393,9 +433,13 @@ def sample_phi_at_probe_depths(
     ``probe_contact_depths`` is ``(P,)``. Returns ``(T, P)``.
     """
     phi_e, _ = _unwrap_probe_input(phi_e)
-    coord_dtype = jnp.result_type(phi_e.dtype, jnp.float32)
-    field_z = jnp.asarray(field_contact_depths, dtype=coord_dtype)
-    probe_z = jnp.asarray(probe_contact_depths, dtype=coord_dtype)
+    field_z_raw = jnp.asarray(field_contact_depths)
+    probe_z_raw = jnp.asarray(probe_contact_depths)
+    coord_dtype = jnp.result_type(
+        phi_e.dtype, field_z_raw.dtype, probe_z_raw.dtype, jnp.float32
+    )
+    field_z = jnp.asarray(field_z_raw, dtype=coord_dtype)
+    probe_z = jnp.asarray(probe_z_raw, dtype=coord_dtype)
     if phi_e.ndim != 2:
         raise ValueError(f"phi_e must be 2D (T, C); got shape {phi_e.shape}")
     if field_z.ndim != 1:
@@ -999,8 +1043,10 @@ def emm_proxy_transform(
 
     if spike_rate.ndim == 1:
         spike_rate = spike_rate[:, None]
-    elif spike_rate.ndim != 2:
-        raise ValueError(f"spike_rate must be 1D or 2D, got shape {spike_rate.shape}")
+    elif spike_rate.ndim != 2 or spike_rate.shape[1] != 1:
+        raise ValueError(
+            f"spike_rate must be 1D [T] or 2D [T, 1], got shape {spike_rate.shape}"
+        )
 
     if source.ndim != 2:
         raise ValueError(f"source must be 2D [T, K], got shape {source.shape}")
@@ -1037,11 +1083,14 @@ def emm_proxy_transform(
             f"got ({w_spk}, {w_src}, {w_field})."
         )
 
-    term_spk = w_spk * spike_rate
-    source_l1 = jnp.sum(jnp.abs(source), axis=1, keepdims=True)
-    term_src = w_src * source_l1
-    field_l2_sq = jnp.sum(jnp.square(field_potential), axis=1, keepdims=True)
-    term_field = w_field * field_l2_sq
+    nw_spk = w_spk / total_weight
+    nw_src = w_src / total_weight
+    nw_field = w_field / total_weight
 
-    total_cost = term_spk + term_src + term_field
-    return total_cost / total_weight
+    term_spk = nw_spk * spike_rate
+    source_l1 = jnp.sum(jnp.abs(source), axis=1, keepdims=True)
+    term_src = nw_src * source_l1
+    field_l2_sq = jnp.sum(jnp.square(field_potential), axis=1, keepdims=True)
+    term_field = nw_field * field_l2_sq
+
+    return term_spk + term_src + term_field
