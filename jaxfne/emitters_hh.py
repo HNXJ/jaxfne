@@ -29,9 +29,10 @@ Function-level only. Configuration, construct and simulate wiring is not here.
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 import jax
 import jax.errors
@@ -636,6 +637,287 @@ def _tolerant_asarray(value, dtype):
         return jnp.asarray(value, dtype=dtype)
 
 
+class _HHScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_hh_scan`."""
+
+    N: int
+    n_steps: int
+    n_edges: int
+    dt_ms: float
+    noise_on: bool
+    record_v: bool
+    dtype: Any
+
+
+class _HHScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_hh_scan` (never closed over)."""
+
+    g_na: jax.Array
+    g_k: jax.Array
+    g_l: jax.Array
+    e_na: jax.Array
+    e_k: jax.Array
+    e_l: jax.Array
+    cm: jax.Array
+    pre_j: jax.Array
+    post_j: jax.Array
+    w_j: jax.Array
+    rec_j: jax.Array
+    erev_j: jax.Array
+    taur_j: jax.Array
+    taud_j: jax.Array
+    slope_j: jax.Array
+    vth_j: jax.Array
+    tau_j: jax.Array
+    sig_j: jax.Array
+    I_const: jax.Array
+    thr: jax.Array
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_hh_scan(
+    cfg: _HHScanConfig,
+    consts: _HHScanConsts,
+    carry0,
+    I_all,
+):
+    """Module-level jitted scan kernel for single-compartment :func:`simulate_hh`."""
+    N = cfg.N
+    n_edges = cfg.n_edges
+    dt_ms = cfg.dt_ms
+    noise_on = cfg.noise_on
+    record_v = cfg.record_v
+    dtype = cfg.dtype
+
+    def body(carry, I_t):
+        v, m, h, n, ou, s, prev_v, rkey, n_held_s, n_held_ou = carry
+        if noise_on:
+            rkey, uk = jax.random.split(rkey)
+        I_t = consts.I_const if I_t is None else I_t
+        g_syn = jnp.zeros((N,), dtype)
+        c_syn = jnp.zeros((N,), dtype)
+        if n_edges:
+            v_pre = v[consts.pre_j]
+            act = 0.5 * (1.0 + jnp.tanh((v_pre - consts.vth_j[consts.rec_j]) / consts.slope_j[consts.rec_j]))
+            new_s = s + ((-s / consts.taud_j[consts.rec_j]) + act * (1.0 - s) / consts.taur_j[consts.rec_j]) * dt_ms
+            # The reference float32 barrier: a non-finite update keeps the
+            # old gating; held steps are counted in the scan carry and
+            # reported as held_steps (the GSDR fit maps a NaN loss to inf
+            # and reverts the generation: PORT_SPEC.md section 10).
+            n_held_s = n_held_s + jnp.sum((~jnp.isfinite(new_s)).astype(jnp.int32)).astype(jnp.int32)
+            s = jnp.where(jnp.isfinite(new_s), new_s, s)
+            gs = consts.w_j * s
+            g_syn = jax.ops.segment_sum(gs, consts.post_j, num_segments=N)
+            c_syn = jax.ops.segment_sum(gs * consts.erev_j[consts.rec_j], consts.post_j, num_segments=N)
+        if noise_on:
+            xi = jax.random.normal(uk, shape=(N,), dtype=dtype)
+            new_ou = ou + (0.0 - ou) / consts.tau_j * dt_ms + consts.sig_j * jnp.sqrt(2.0 / consts.tau_j) * xi * jnp.sqrt(dt_ms)
+            # As above: hold the old noise, count the held update.
+            n_held_ou = n_held_ou + jnp.sum((~jnp.isfinite(new_ou)).astype(jnp.int32)).astype(jnp.int32)
+            ou = jnp.where(jnp.isfinite(new_ou), new_ou, ou)
+        i_noise = -ou
+        am, bm, ah, bh, an, bn = _hh_rate_coeffs(v)
+        m = _exp_euler_gate(m, dt_ms, am, bm)
+        h = _exp_euler_gate(h, dt_ms, ah, bh)
+        n = _exp_euler_gate(n, dt_ms, an, bn)
+        g_na = consts.g_na * m ** 3 * h
+        g_k = consts.g_k * n ** 4
+        g_l = consts.g_l
+        g_tot = g_na + g_k + g_l + g_syn
+        c_tot = (g_na * consts.e_na
+                 + g_k * consts.e_k
+                 + g_l * consts.e_l
+                 + c_syn - i_noise + I_t)
+        cm = consts.cm
+        v_new = (v + c_tot / cm * dt_ms) / (1.0 + g_tot / cm * dt_ms)
+        spk = (prev_v < consts.thr) & (v_new >= consts.thr)
+        out = (spk, v_new) if record_v else spk
+        return (v_new, m, h, n, ou, s, v_new, rkey, n_held_s, n_held_ou), out
+
+    return jax.lax.scan(body, carry0, I_all, length=cfg.n_steps)
+
+
+class _HHMultiScanConfig(NamedTuple):
+    """Hashable static configuration for :func:`_run_hh_multi_scan`."""
+
+    N: int
+    C: int
+    n_steps: int
+    n_edges: int
+    n_links: int
+    dt_ms: float
+    noise_on: bool
+    record_v: bool
+    use_hines: bool
+    has_hines_levels: bool
+    root_idx: int
+    dtype: Any
+
+
+class _HHMultiScanConsts(NamedTuple):
+    """Explicit traced array inputs for :func:`_run_hh_multi_scan` (never closed over)."""
+
+    g_na: jax.Array
+    g_k: jax.Array
+    g_l: jax.Array
+    e_na: jax.Array
+    e_k: jax.Array
+    e_l: jax.Array
+    cm: jax.Array
+    pre_j: jax.Array
+    post_j: jax.Array
+    w_j: jax.Array
+    rec_j: jax.Array
+    prec_j: jax.Array
+    postc_j: jax.Array
+    erev_j: jax.Array
+    taur_j: jax.Array
+    taud_j: jax.Array
+    slope_j: jax.Array
+    vth_j: jax.Array
+    tau_j: jax.Array
+    sig_j: jax.Array
+    rec_cj: jax.Array
+    I_const_j: jax.Array
+    thr: jax.Array
+    la: jax.Array
+    lb: jax.Array
+    dt_ax0: jax.Array
+    dt_ax1: jax.Array
+    hines_levels: tuple[tuple[jax.Array, jax.Array, jax.Array], ...] | None
+    hines_order: tuple[jax.Array, jax.Array, jax.Array] | None
+
+
+@functools.partial(jax.jit, static_argnums=(0,))
+def _run_hh_multi_scan(
+    cfg: _HHMultiScanConfig,
+    consts: _HHMultiScanConsts,
+    carry0,
+    I_all_j,
+):
+    """Module-level jitted scan kernel for multi-compartment :func:`_simulate_hh_multi`."""
+    N = cfg.N
+    C = cfg.C
+    n_edges = cfg.n_edges
+    n_links = cfg.n_links
+    dt_ms = cfg.dt_ms
+    noise_on = cfg.noise_on
+    record_v = cfg.record_v
+    use_hines = cfg.use_hines
+    has_hines_levels = cfg.has_hines_levels
+    root_idx = cfg.root_idx
+    dtype = cfg.dtype
+    eye_c = None if use_hines else jnp.eye(C, dtype=dtype)
+
+    def body(carry, I_t):
+        v, m, h, n, ou, s, prev_v, rkey, n_held_s, n_held_ou = carry
+        if noise_on:
+            rkey, uk = jax.random.split(rkey)
+        I_t = consts.I_const_j if I_t is None else I_t
+        g_syn = jnp.zeros((N, C), dtype)
+        c_syn = jnp.zeros((N, C), dtype)
+        if n_edges:
+            v_pre = v[consts.pre_j, consts.prec_j]
+            act = 0.5 * (1.0 + jnp.tanh((v_pre - consts.vth_j[consts.rec_j]) / consts.slope_j[consts.rec_j]))
+            new_s = s + ((-s / consts.taud_j[consts.rec_j]) + act * (1.0 - s) / consts.taur_j[consts.rec_j]) * dt_ms
+            n_held_s = n_held_s + jnp.sum((~jnp.isfinite(new_s)).astype(jnp.int32)).astype(jnp.int32)
+            s = jnp.where(jnp.isfinite(new_s), new_s, s)
+            gs = consts.w_j * s
+            flat = (consts.post_j * C + consts.postc_j).astype(jnp.int32)
+            g_syn = jax.ops.segment_sum(gs, flat, num_segments=N * C).reshape(N, C)
+            c_syn = jax.ops.segment_sum(gs * consts.erev_j[consts.rec_j], flat, num_segments=N * C).reshape(N, C)
+        if noise_on:
+            xi = jax.random.normal(uk, shape=(N, C), dtype=dtype)
+            tau_c = consts.tau_j[:, None]
+            sig_c = consts.sig_j[:, None]
+            new_ou = ou + (0.0 - ou) / tau_c * dt_ms + sig_c * jnp.sqrt(2.0 / tau_c) * xi * jnp.sqrt(dt_ms)
+            n_held_ou = n_held_ou + jnp.sum((~jnp.isfinite(new_ou)).astype(jnp.int32)).astype(jnp.int32)
+            ou = jnp.where(jnp.isfinite(new_ou), new_ou, ou)
+        i_noise = -ou
+        am, bm, ah, bh, an, bn = _hh_rate_coeffs(v)
+        m = _exp_euler_gate(m, dt_ms, am, bm)
+        h = _exp_euler_gate(h, dt_ms, ah, bh)
+        n = _exp_euler_gate(n, dt_ms, an, bn)
+        g_na = consts.g_na[:, None] * m ** 3 * h
+        g_k = consts.g_k[:, None] * n ** 4
+        g_l = consts.g_l[:, None] * jnp.ones((N, C), dtype)
+        g_tot = g_na + g_k + g_l + g_syn
+        cm_c = consts.cm[:, None]
+        c_tot = (g_na * consts.e_na[:, None] + g_k * consts.e_k[:, None]
+                 + g_l * consts.e_l[:, None] + c_syn - i_noise + I_t)
+        # Implicit backward-Euler voltage solve over the axial tree (the
+        # reference ``step_voltage_implicit_with_dhs_solve`` system).
+        diag = 1.0 + dt_ms * g_tot / cm_c
+        if n_links:
+            diag = diag.at[:, consts.la].add(consts.dt_ax0)
+            diag = diag.at[:, consts.lb].add(consts.dt_ax1)
+        rhs = v + dt_ms * c_tot / cm_c
+        if use_hines:
+            if has_hines_levels:
+                assert consts.hines_levels is not None
+                d_work = diag
+                r_work = rhs
+                for cs_d, ps_d, l_idx_d in consts.hines_levels:
+                    a_cp_d = consts.dt_ax0[:, l_idx_d]
+                    a_pc_d = consts.dt_ax1[:, l_idx_d]
+                    fac = a_pc_d / d_work[:, cs_d]
+                    d_work = d_work.at[:, ps_d].add(-fac * a_cp_d)
+                    r_work = r_work.at[:, ps_d].add(fac * r_work[:, cs_d])
+                v_new = jnp.zeros_like(r_work).at[:, root_idx].set(
+                    r_work[:, root_idx] / d_work[:, root_idx]
+                )
+                for cs_d, ps_d, l_idx_d in reversed(consts.hines_levels):
+                    a_cp_d = consts.dt_ax0[:, l_idx_d]
+                    v_new = v_new.at[:, cs_d].set(
+                        (r_work[:, cs_d] + a_cp_d * v_new[:, ps_d]) / d_work[:, cs_d]
+                    )
+            else:
+                assert consts.hines_order is not None
+                cs_ord, ps_ord, l_ord = consts.hines_order
+                a_cp_ord = consts.dt_ax0[:, l_ord].T  # [C-1, N]
+                a_pc_ord = consts.dt_ax1[:, l_ord].T  # [C-1, N]
+
+                def _fwd_hines(carry, link):
+                    d_w, r_w = carry
+                    c_i, p_i, acp, apc = link
+                    fac = apc / d_w[:, c_i]
+                    d_w = d_w.at[:, p_i].add(-fac * acp)
+                    r_w = r_w.at[:, p_i].add(fac * r_w[:, c_i])
+                    return (d_w, r_w), None
+
+                (d_work, r_work), _ = jax.lax.scan(
+                    _fwd_hines, (diag, rhs), (cs_ord, ps_ord, a_cp_ord, a_pc_ord)
+                )
+                v_new = jnp.zeros_like(r_work).at[:, root_idx].set(
+                    r_work[:, root_idx] / d_work[:, root_idx]
+                )
+
+                def _bwd_hines(v_w, link):
+                    c_i, p_i, acp = link
+                    v_w = v_w.at[:, c_i].set(
+                        (r_work[:, c_i] + acp * v_w[:, p_i]) / d_work[:, c_i]
+                    )
+                    return v_w, None
+
+                v_new, _ = jax.lax.scan(
+                    _bwd_hines, v_new, (cs_ord, ps_ord, a_cp_ord), reverse=True
+                )
+        else:
+            assert eye_c is not None
+            mat = eye_c[None, :, :] * diag[:, :, None]
+            if n_links:
+                mat = mat.at[:, consts.la, consts.lb].add(-consts.dt_ax0)
+                mat = mat.at[:, consts.lb, consts.la].add(-consts.dt_ax1)
+            v_new = jnp.linalg.solve(mat, rhs[..., None]).squeeze(-1)
+        rec_v = v_new[jnp.arange(N), consts.rec_cj]
+        rec_prev = prev_v[jnp.arange(N), consts.rec_cj]
+        spk = (rec_prev < consts.thr) & (rec_v >= consts.thr)
+        out = (spk, v_new) if record_v else spk
+        return (v_new, m, h, n, ou, s, v_new, rkey, n_held_s, n_held_ou), out
+
+    return jax.lax.scan(body, carry0, I_all_j, length=cfg.n_steps)
+
+
 def simulate_hh(
     params: HHParams,
     *,
@@ -901,51 +1183,7 @@ def simulate_hh(
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0.shape}")
 
     thr = jnp.asarray(HH_SPIKE_THR_MV, dtype)
-
-    def body(carry, I_t):
-        v, m, h, n, ou, s, prev_v, rkey, n_held_s, n_held_ou = carry
-        if noise_on:
-            rkey, uk = jax.random.split(rkey)
-        I_t = I_const if I_t is None else I_t
-        g_syn = jnp.zeros((N,), dtype)
-        c_syn = jnp.zeros((N,), dtype)
-        if n_edges:
-            v_pre = v[pre_j]
-            act = 0.5 * (1.0 + jnp.tanh((v_pre - vth_j[rec_j]) / slope_j[rec_j]))
-            new_s = s + ((-s / taud_j[rec_j]) + act * (1.0 - s) / taur_j[rec_j]) * dt_ms
-            # The reference float32 barrier: a non-finite update keeps the
-            # old gating; held steps are counted in the scan carry and
-            # reported as held_steps (the GSDR fit maps a NaN loss to inf
-            # and reverts the generation: PORT_SPEC.md section 10).
-            n_held_s = n_held_s + jnp.sum((~jnp.isfinite(new_s)).astype(jnp.int32)).astype(jnp.int32)
-            s = jnp.where(jnp.isfinite(new_s), new_s, s)
-            gs = w_j * s
-            g_syn = jax.ops.segment_sum(gs, post_j, num_segments=N)
-            c_syn = jax.ops.segment_sum(gs * erev_j[rec_j], post_j, num_segments=N)
-        if noise_on:
-            xi = jax.random.normal(uk, shape=(N,), dtype=dtype)
-            new_ou = ou + (0.0 - ou) / tau_j * dt_ms + sig_j * jnp.sqrt(2.0 / tau_j) * xi * jnp.sqrt(dt_ms)
-            # As above: hold the old noise, count the held update.
-            n_held_ou = n_held_ou + jnp.sum((~jnp.isfinite(new_ou)).astype(jnp.int32)).astype(jnp.int32)
-            ou = jnp.where(jnp.isfinite(new_ou), new_ou, ou)
-        i_noise = -ou
-        am, bm, ah, bh, an, bn = _hh_rate_coeffs(v)
-        m = _exp_euler_gate(m, dt_ms, am, bm)
-        h = _exp_euler_gate(h, dt_ms, ah, bh)
-        n = _exp_euler_gate(n, dt_ms, an, bn)
-        g_na = jnp.asarray(params.gNa_mS_cm2, dtype) * m ** 3 * h
-        g_k = jnp.asarray(params.gK_mS_cm2, dtype) * n ** 4
-        g_l = jnp.asarray(params.gL_mS_cm2, dtype)
-        g_tot = g_na + g_k + g_l + g_syn
-        c_tot = (g_na * jnp.asarray(params.ENa_mV, dtype)
-                 + g_k * jnp.asarray(params.EK_mV, dtype)
-                 + g_l * jnp.asarray(params.EL_mV, dtype)
-                 + c_syn - i_noise + I_t)
-        cm = jnp.asarray(params.Cm_uF_cm2, dtype)
-        v_new = (v + c_tot / cm * dt_ms) / (1.0 + g_tot / cm * dt_ms)
-        spk = (prev_v < thr) & (v_new >= thr)
-        out = (spk, v_new) if record_v else spk
-        return (v_new, m, h, n, ou, s, v_new, rkey, n_held_s, n_held_ou), out
+    dt_f = float(dt_ms)
 
     if ou_key is None:
         rkey0 = jnp.zeros((), jnp.int32)
@@ -970,7 +1208,38 @@ def simulate_hh(
         jnp.zeros((), dtype=jnp.int32),
         jnp.zeros((), dtype=jnp.int32),
     )
-    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = jax.lax.scan(body, carry0, I_all, length=n_steps)
+    cfg = _HHScanConfig(
+        N=N,
+        n_steps=int(n_steps),
+        n_edges=n_edges,
+        dt_ms=dt_f,
+        noise_on=noise_on,
+        record_v=bool(record_v),
+        dtype=dtype,
+    )
+    consts = _HHScanConsts(
+        g_na=jnp.asarray(params.gNa_mS_cm2, dtype),
+        g_k=jnp.asarray(params.gK_mS_cm2, dtype),
+        g_l=jnp.asarray(params.gL_mS_cm2, dtype),
+        e_na=jnp.asarray(params.ENa_mV, dtype),
+        e_k=jnp.asarray(params.EK_mV, dtype),
+        e_l=jnp.asarray(params.EL_mV, dtype),
+        cm=jnp.asarray(params.Cm_uF_cm2, dtype),
+        pre_j=pre_j,
+        post_j=post_j,
+        w_j=w_j,
+        rec_j=rec_j,
+        erev_j=erev_j,
+        taur_j=taur_j,
+        taud_j=taud_j,
+        slope_j=slope_j,
+        vth_j=vth_j,
+        tau_j=tau_j,
+        sig_j=sig_j,
+        I_const=I_const,
+        thr=thr,
+    )
+    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_scan(cfg, consts, carry0, I_all)
     result = {
         "spikes": ys[0] if record_v else ys,
         "v": v,
@@ -1276,7 +1545,11 @@ def _simulate_hh_multi(
     ax1 = jnp.asarray(mx["axial_base"][:, 1], dtype) / cm_j[:, None]
     dt_ax0 = dt_ms * ax0
     dt_ax1 = dt_ms * ax1
+    dt_f = float(dt_ms)
     use_hines = C >= 5
+    root_idx = 0
+    hines_levels = None
+    hines_order = None
     if use_hines:
         parents_np = mx["parents"]
         root_idx = int(np.where(parents_np == -1)[0][0])
@@ -1293,129 +1566,23 @@ def _simulate_hh_multi(
         lp_np = mx["link_parent"]
         link_depths = depths[lc_np]
         if max_depth <= 16:
-            hines_levels = []
+            levels = []
             for d in range(max_depth, 0, -1):
                 l_idx = np.where(link_depths == d)[0]
                 if l_idx.size:
-                    hines_levels.append((
+                    levels.append((
                         jnp.asarray(lc_np[l_idx], jnp.int32),
                         jnp.asarray(lp_np[l_idx], jnp.int32),
                         jnp.asarray(l_idx, jnp.int32),
                     ))
-            hines_order = None
+            hines_levels = tuple(levels)
         else:
-            hines_levels = None
             order_np = np.argsort(-link_depths, kind="stable")
             hines_order = (
                 jnp.asarray(lc_np[order_np], jnp.int32),
                 jnp.asarray(lp_np[order_np], jnp.int32),
                 jnp.asarray(order_np, jnp.int32),
             )
-    else:
-        eye_c = jnp.eye(C, dtype=dtype)
-
-    def body(carry, I_t):
-        v, m, h, n, ou, s, prev_v, rkey, n_held_s, n_held_ou = carry
-        if noise_on:
-            rkey, uk = jax.random.split(rkey)
-        I_t = I_const_j if I_t is None else I_t
-        g_syn = jnp.zeros((N, C), dtype)
-        c_syn = jnp.zeros((N, C), dtype)
-        if n_edges:
-            v_pre = v[pre_j, prec_j]
-            act = 0.5 * (1.0 + jnp.tanh((v_pre - vth_j[rec_j]) / slope_j[rec_j]))
-            new_s = s + ((-s / taud_j[rec_j]) + act * (1.0 - s) / taur_j[rec_j]) * dt_ms
-            n_held_s = n_held_s + jnp.sum((~jnp.isfinite(new_s)).astype(jnp.int32)).astype(jnp.int32)
-            s = jnp.where(jnp.isfinite(new_s), new_s, s)
-            gs = w_j * s
-            flat = (post_j * C + postc_j).astype(jnp.int32)
-            g_syn = jax.ops.segment_sum(gs, flat, num_segments=N * C).reshape(N, C)
-            c_syn = jax.ops.segment_sum(gs * erev_j[rec_j], flat, num_segments=N * C).reshape(N, C)
-        if noise_on:
-            xi = jax.random.normal(uk, shape=(N, C), dtype=dtype)
-            tau_c = tau_j[:, None]
-            sig_c = sig_j[:, None]
-            new_ou = ou + (0.0 - ou) / tau_c * dt_ms + sig_c * jnp.sqrt(2.0 / tau_c) * xi * jnp.sqrt(dt_ms)
-            n_held_ou = n_held_ou + jnp.sum((~jnp.isfinite(new_ou)).astype(jnp.int32)).astype(jnp.int32)
-            ou = jnp.where(jnp.isfinite(new_ou), new_ou, ou)
-        i_noise = -ou
-        am, bm, ah, bh, an, bn = _hh_rate_coeffs(v)
-        m = _exp_euler_gate(m, dt_ms, am, bm)
-        h = _exp_euler_gate(h, dt_ms, ah, bh)
-        n = _exp_euler_gate(n, dt_ms, an, bn)
-        g_na = gna_j[:, None] * m ** 3 * h
-        g_k = gk_j[:, None] * n ** 4
-        g_l = gl_j[:, None] * jnp.ones((N, C), dtype)
-        g_tot = g_na + g_k + g_l + g_syn
-        cm_c = cm_j[:, None]
-        c_tot = (g_na * ena_j[:, None] + g_k * ek_j[:, None]
-                 + g_l * el_j[:, None] + c_syn - i_noise + I_t)
-        # Implicit backward-Euler voltage solve over the axial tree (the
-        # reference ``step_voltage_implicit_with_dhs_solve`` system).
-        diag = 1.0 + dt_ms * g_tot / cm_c
-        if int(la.shape[0]):
-            diag = diag.at[:, la].add(dt_ax0)
-            diag = diag.at[:, lb].add(dt_ax1)
-        rhs = v + dt_ms * c_tot / cm_c
-        if use_hines:
-            if hines_levels is not None:
-                d_work = diag
-                r_work = rhs
-                for cs_d, ps_d, l_idx_d in hines_levels:
-                    a_cp_d = dt_ax0[:, l_idx_d]
-                    a_pc_d = dt_ax1[:, l_idx_d]
-                    fac = a_pc_d / d_work[:, cs_d]
-                    d_work = d_work.at[:, ps_d].add(-fac * a_cp_d)
-                    r_work = r_work.at[:, ps_d].add(fac * r_work[:, cs_d])
-                v_new = jnp.zeros_like(r_work).at[:, root_idx].set(
-                    r_work[:, root_idx] / d_work[:, root_idx]
-                )
-                for cs_d, ps_d, l_idx_d in reversed(hines_levels):
-                    a_cp_d = dt_ax0[:, l_idx_d]
-                    v_new = v_new.at[:, cs_d].set(
-                        (r_work[:, cs_d] + a_cp_d * v_new[:, ps_d]) / d_work[:, cs_d]
-                    )
-            else:
-                cs_ord, ps_ord, l_ord = hines_order
-                a_cp_ord = dt_ax0[:, l_ord].T  # [C-1, N]
-                a_pc_ord = dt_ax1[:, l_ord].T  # [C-1, N]
-
-                def _fwd_hines(carry, link):
-                    d_w, r_w = carry
-                    c_i, p_i, acp, apc = link
-                    fac = apc / d_w[:, c_i]
-                    d_w = d_w.at[:, p_i].add(-fac * acp)
-                    r_w = r_w.at[:, p_i].add(fac * r_w[:, c_i])
-                    return (d_w, r_w), None
-
-                (d_work, r_work), _ = jax.lax.scan(
-                    _fwd_hines, (diag, rhs), (cs_ord, ps_ord, a_cp_ord, a_pc_ord)
-                )
-                v_new = jnp.zeros_like(r_work).at[:, root_idx].set(
-                    r_work[:, root_idx] / d_work[:, root_idx]
-                )
-
-                def _bwd_hines(v_w, link):
-                    c_i, p_i, acp = link
-                    v_w = v_w.at[:, c_i].set(
-                        (r_work[:, c_i] + acp * v_w[:, p_i]) / d_work[:, c_i]
-                    )
-                    return v_w, None
-
-                v_new, _ = jax.lax.scan(
-                    _bwd_hines, v_new, (cs_ord, ps_ord, a_cp_ord), reverse=True
-                )
-        else:
-            mat = eye_c[None, :, :] * diag[:, :, None]
-            if int(la.shape[0]):
-                mat = mat.at[:, la, lb].add(-dt_ax0)
-                mat = mat.at[:, lb, la].add(-dt_ax1)
-            v_new = jnp.linalg.solve(mat, rhs[..., None]).squeeze(-1)
-        rec_v = v_new[jnp.arange(N), rec_cj]
-        rec_prev = prev_v[jnp.arange(N), rec_cj]
-        spk = (rec_prev < thr) & (rec_v >= thr)
-        out = (spk, v_new) if record_v else spk
-        return (v_new, m, h, n, ou, s, v_new, rkey, n_held_s, n_held_ou), out
 
     if ou_key is None:
         rkey0 = jnp.zeros((), jnp.int32)
@@ -1439,7 +1606,52 @@ def _simulate_hh_multi(
         jnp.zeros((), dtype=jnp.int32),
         jnp.zeros((), dtype=jnp.int32),
     )
-    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = jax.lax.scan(body, carry0, I_all_j, length=n_steps)
+    cfg = _HHMultiScanConfig(
+        N=N,
+        C=C,
+        n_steps=int(n_steps),
+        n_edges=n_edges,
+        n_links=int(la.shape[0]),
+        dt_ms=dt_f,
+        noise_on=noise_on,
+        record_v=bool(record_v),
+        use_hines=use_hines,
+        has_hines_levels=hines_levels is not None,
+        root_idx=root_idx,
+        dtype=dtype,
+    )
+    consts = _HHMultiScanConsts(
+        g_na=gna_j,
+        g_k=gk_j,
+        g_l=gl_j,
+        e_na=ena_j,
+        e_k=ek_j,
+        e_l=el_j,
+        cm=cm_j,
+        pre_j=pre_j,
+        post_j=post_j,
+        w_j=w_j,
+        rec_j=rec_j,
+        prec_j=prec_j,
+        postc_j=postc_j,
+        erev_j=erev_j,
+        taur_j=taur_j,
+        taud_j=taud_j,
+        slope_j=slope_j,
+        vth_j=vth_j,
+        tau_j=tau_j,
+        sig_j=sig_j,
+        rec_cj=rec_cj,
+        I_const_j=I_const_j,
+        thr=thr,
+        la=la,
+        lb=lb,
+        dt_ax0=dt_ax0,
+        dt_ax1=dt_ax1,
+        hines_levels=hines_levels,
+        hines_order=hines_order,
+    )
+    (v, m, h, n, ou, s, _, _, n_held_s, n_held_ou), ys = _run_hh_multi_scan(cfg, consts, carry0, I_all_j)
     result = {
         "spikes": ys[0] if record_v else ys,
         "v": v,
