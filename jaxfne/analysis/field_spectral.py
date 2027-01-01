@@ -35,7 +35,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from ..validation import _asarray_fixed as _array, _is_traced
+from ..validation import _asarray_fixed as _array, _holds_tracer, _is_traced
 
 
 def _check_finite_eager(arr: jax.Array, name: str) -> None:
@@ -252,15 +252,19 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
 
 def _nonnegative_weights(x, n_cols: int, name: str, what: str, dtype) -> jax.Array:
     """Weights ``x`` as a real ``(rows, n_cols)`` array of ``dtype``; refused unless finite, non-negative, one row at least, none all zero."""
+    if not _holds_tracer(x):
+        raw_np = np.asarray(jax.device_get(x))
+        if np.iscomplexobj(raw_np):
+            raise ValueError(f"{name} must be real, got dtype {raw_np.dtype}")
+        if raw_np.ndim != 2 or raw_np.shape[0] < 1 or raw_np.shape[1] != n_cols:
+            raise ValueError(f"{name} must have shape (n_{what}s >= 1, {n_cols}), got {raw_np.shape}")
+        if np.any(np.asarray(raw_np, dtype=np.float64) < 0.0):
+            raise ValueError(f"{name} must be finite and non-negative")
     w = _array(x)
     if jnp.issubdtype(w.dtype, jnp.complexfloating):
         raise ValueError(f"{name} must be real, got dtype {w.dtype}")
     if w.ndim != 2 or w.shape[0] < 1 or w.shape[1] != n_cols:
         raise ValueError(f"{name} must have shape (n_{what}s >= 1, {n_cols}), got {w.shape}")
-    if not _is_traced(w):
-        w_raw = np.asarray(jax.device_get(w), dtype=np.float64)
-        if np.any(w_raw < 0.0):
-            raise ValueError(f"{name} must be finite and non-negative")
     w = _array(w, dtype)
     if not _is_traced(w):
         w_np = np.asarray(jax.device_get(w), dtype=np.float64)
@@ -417,14 +421,14 @@ def classify_pair_cancellation(
         for v in raw_args
     ):
         raise ValueError("classify_pair_cancellation arguments must be real numbers, not bool")
-    p_tot, t_real, t_quad, proj_cos, src_cos = (
-        float(p_tot),
-        float(t_real),
-        float(t_quad),
-        float(proj_cos),
-        float(src_cos),
-    )
-    if not all(math.isfinite(v) for v in (p_tot, t_real, t_quad, proj_cos, src_cos)):
+    converted = []
+    for v in raw_args:
+        try:
+            converted.append(float(v))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"classify_pair_cancellation arguments must be finite real numbers, got {v!r}") from exc
+    p_tot, t_real, t_quad, proj_cos, src_cos = converted
+    if not all(math.isfinite(v) for v in converted):
         raise ValueError("classify_pair_cancellation arguments must be finite (not NaN or inf)")
     if p_tot >= 0.0:
         return "positive"

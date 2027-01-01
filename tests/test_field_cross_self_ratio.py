@@ -341,6 +341,25 @@ def test_float64_weights_out_of_target_float32_range_are_rejected_under_x64():
                 jax.jit(lambda p, lm=l_mask, bm=b_mask: cross_to_self_power_ratio(p, lm, bm)["M"])(phi)
 
 
+def test_float64_tiny_negative_weight_rejected_under_x64_false():
+    phi = jnp.asarray(_phi(np.random.default_rng(13), dtype=np.complex64))
+    ok_l = LAYERS.astype(np.float64)
+    ok_b = BANDS.astype(np.float64)
+    underflow_neg_l = ok_l.copy()
+    underflow_neg_l[0, 0] = -1e-50
+    underflow_neg_b = ok_b.copy()
+    underflow_neg_b[0, 0] = -1e-50
+    with jax.enable_x64(False):
+        for name, l_mask, b_mask in (
+            ("layer_masks", underflow_neg_l, ok_b),
+            ("band_masks", ok_l, underflow_neg_b),
+        ):
+            with pytest.raises(ValueError, match=name):
+                cross_to_self_power_ratio(phi, l_mask, b_mask)
+            with pytest.raises(ValueError, match=name):
+                jax.jit(lambda p, lm=l_mask, bm=b_mask: cross_to_self_power_ratio(p, lm, bm)["M"])(phi)
+
+
 def test_traced_nan_in_unselected_channel_or_frequency_does_not_poison_other_outputs():
     phi_base = jnp.asarray(_phi(np.random.default_rng(14), dtype=np.complex64))
     phi_bad_c = phi_base.at[:, :, :, 0, :, :].set(jnp.nan)

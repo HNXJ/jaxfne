@@ -2078,7 +2078,7 @@ def test_complex_polarity_is_rejected():
 
 
 def test_classify_pair_cancellation_rejects_nonfinite_and_bool():
-    for bad in (float("inf"), float("-inf")):
+    for bad in (float("inf"), float("-inf"), 10**400, -(10**400)):
         for position in range(5):
             args = [-1.0, -1.0, -1.0, 0.5, 0.5]
             args[position] = bad
