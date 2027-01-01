@@ -806,11 +806,15 @@ def _check_edges(N, R, given):
             w = given[k]
             if len(w.shape) != 1:
                 raise ValueError(f"{k} must be one-dimensional, got shape {w.shape}")
+            if getattr(w, "dtype", None) == np.bool_:
+                raise ValueError(f"{k} must hold numeric values, not bool")
             arrs[k] = w
             continue
         a = np.asarray(given[k])
         if a.ndim != 1:
             raise ValueError(f"{k} must be one-dimensional, got shape {a.shape}")
+        if a.dtype == np.bool_:
+            raise ValueError(f"{k} must hold numeric values, not bool")
         arrs[k] = a
     lengths = {k: a.shape[0] for k, a in arrs.items()}
     if len(set(lengths.values())) > 1:
@@ -834,7 +838,12 @@ def _check_edges(N, R, given):
         raise ValueError(f"edge_delay_steps must be >= 1; got min {delay.min()}")
     if rec.size and (rec.min() < 0 or rec.max() >= R):
         raise ValueError(f"edge_receptor must index receptors in [0, {R}); got min {rec.min()}, max {rec.max()}")
-    weight_out = arrs["edge_weight_nS"] if weight_is_tracer else arrs["edge_weight_nS"].astype(np.float64)
+    if weight_is_tracer:
+        weight_out = arrs["edge_weight_nS"]
+    else:
+        weight_out = arrs["edge_weight_nS"].astype(np.float64)
+        if weight_out.size and not bool(np.all(np.isfinite(weight_out))):
+            raise ValueError("edge_weight_nS must hold finite values")
     return {
         "pre": pre,
         "post": post,
