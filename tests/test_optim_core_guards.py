@@ -1,10 +1,12 @@
 """Regression guards for jaxfne.optim.core and jaxfne.optim.bounds."""
 from __future__ import annotations
 
+import json
 import math
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 import jaxfne as jtfne
@@ -15,7 +17,12 @@ from jaxfne.optim import (
     agsdr,
     apply_parameter_constraints,
     enforce_parameter_bounds,
+    gsdr,
+    gsgd,
+    optax_adam,
+    optax_sgd,
     propose_blackbox_candidates,
+    random_search,
 )
 
 
@@ -344,3 +351,219 @@ class TestProposeBlackboxCandidatesGuards:
         )
         with pytest.raises(ValueError, match="exploration"):
             propose_blackbox_candidates(spec, n_steps=4, seed=0, bounds=(0.0, 1.0))
+
+    @pytest.mark.parametrize(
+        "bad_alpha",
+        [float("nan"), float("inf"), float("-inf"), True, False, np.bool_(True)],
+    )
+    def test_invalid_alpha_raises(self, bad_alpha):
+        spec = OptimizerSpec(
+            optimizer="AGSDR",
+            optimizer_class="blackbox",
+            differentiability_status="non_differentiable",
+            surrogate_status="not_applicable",
+            alpha=bad_alpha,
+        )
+        with pytest.raises(ValueError, match="alpha"):
+            propose_blackbox_candidates(spec, n_steps=6, seed=0, bounds=(0.0, 1.0))
+
+    @pytest.mark.parametrize(
+        "bad_deselect",
+        [float("nan"), float("inf"), float("-inf"), True, False, np.bool_(True)],
+    )
+    @pytest.mark.parametrize("n_steps", [1, 6])
+    def test_invalid_deselect_factor_raises(self, bad_deselect, n_steps):
+        spec = OptimizerSpec(
+            optimizer="AGSDR",
+            optimizer_class="blackbox",
+            differentiability_status="non_differentiable",
+            surrogate_status="not_applicable",
+            deselect_factor=bad_deselect,
+        )
+        with pytest.raises(ValueError, match="deselect_factor"):
+            propose_blackbox_candidates(spec, n_steps=n_steps, seed=0, bounds=(0.0, 1.0))
+
+    @pytest.mark.parametrize("factory", [agsdr, random_search, gsdr])
+    def test_overflowing_bounds_span_raises(self, factory):
+        with pytest.raises(ValueError, match="finite"):
+            propose_blackbox_candidates(factory(), n_steps=6, seed=0, bounds=(-1e308, 1e308))
+
+    @pytest.mark.parametrize("factory", [agsdr, random_search, gsdr])
+    @pytest.mark.parametrize("n_steps", [1, 6])
+    def test_large_same_sign_finite_span_stays_finite(self, factory, n_steps):
+        lo, hi = 1e308, 1.5e308
+        cands = propose_blackbox_candidates(factory(), n_steps=n_steps, seed=0, bounds=(lo, hi))
+        assert len(cands) == n_steps
+        assert all(math.isfinite(c) and lo <= c <= hi for c in cands)
+
+    def test_agsdr_large_zero_based_span_no_uniform_overflow(self):
+        lo, hi = 0.0, 1e308
+        cands = propose_blackbox_candidates(agsdr(), n_steps=8, seed=0, bounds=(lo, hi))
+        assert len(cands) == 8
+        assert all(math.isfinite(c) and lo <= c <= hi for c in cands)
+        # Phase-2 proposals must stay interior instead of collapsing via -inf + inf * rand.
+        assert any(lo < c < hi for c in cands[5:])
+
+
+# ---------------------------------------------------------------------------
+# _run_agsdr_optimization_loop() span overflow in working dtype
+# ---------------------------------------------------------------------------
+
+
+class TestAgsdrBoundsSpanOverflow:
+    def test_overflowing_span_float32_raises(self):
+        orig_x64 = jax.config.read("jax_enable_x64")
+        try:
+            jax.config.update("jax_enable_x64", False)
+            with pytest.raises(ValueError, match="overflow|span|collapse"):
+                _run_agsdr_optimization_loop(
+                    evaluate_fn=_sphere,
+                    parameter_bounds={"x": (-2e38, 2e38)},
+                    n_generations=2,
+                    n_population=4,
+                    exploration=0.0,
+                    seed=0,
+                )
+        finally:
+            jax.config.update("jax_enable_x64", orig_x64)
+
+    def test_overflowing_span_float64_raises(self):
+        orig_x64 = jax.config.read("jax_enable_x64")
+        try:
+            jax.config.update("jax_enable_x64", True)
+            if not jax.config.read("jax_enable_x64"):
+                pytest.skip("Environment does not support JAX x64 mode.")
+            with pytest.raises(ValueError, match="overflow|span|collapse"):
+                _run_agsdr_optimization_loop(
+                    evaluate_fn=_sphere,
+                    parameter_bounds={"x": (-1e308, 1e308)},
+                    n_generations=2,
+                    n_population=4,
+                    exploration=0.0,
+                    seed=0,
+                )
+        finally:
+            jax.config.update("jax_enable_x64", orig_x64)
+
+    def test_large_same_sign_bounds_float32_center_stays_finite(self):
+        orig_x64 = jax.config.read("jax_enable_x64")
+        try:
+            jax.config.update("jax_enable_x64", False)
+            lo, hi = 2e38, 3e38
+            result = _run_agsdr_optimization_loop(
+                evaluate_fn=lambda c: 0.0,
+                parameter_bounds={"x": (lo, hi)},
+                n_generations=1,
+                n_population=3,
+                exploration=0.0,
+                seed=0,
+            )
+            vals = [c["x"] for c in result["all_candidates"]]
+            assert all(math.isfinite(v) and lo < v < hi for v in vals)
+        finally:
+            jax.config.update("jax_enable_x64", orig_x64)
+
+
+# ---------------------------------------------------------------------------
+# n_generations / n_population / generations / population_size validation
+# ---------------------------------------------------------------------------
+
+
+_BAD_POS_INTS = [True, False, np.bool_(True), 1.5, 2.7, float("nan"), float("inf"), 0, -1]
+
+
+class TestAgsdrCountValidation:
+    @pytest.mark.parametrize("bad", _BAD_POS_INTS)
+    def test_loop_rejects_bad_n_generations(self, bad):
+        with pytest.raises(ValueError, match="n_generations"):
+            _run_agsdr_optimization_loop(
+                evaluate_fn=_sphere,
+                parameter_bounds={"x": (0.0, 1.0)},
+                n_generations=bad,
+                n_population=2,
+            )
+
+    @pytest.mark.parametrize("bad", _BAD_POS_INTS)
+    def test_loop_rejects_bad_n_population(self, bad):
+        with pytest.raises(ValueError, match="n_population"):
+            _run_agsdr_optimization_loop(
+                evaluate_fn=_sphere,
+                parameter_bounds={"x": (0.0, 1.0)},
+                n_generations=2,
+                n_population=bad,
+            )
+
+    @pytest.mark.parametrize("bad", _BAD_POS_INTS)
+    def test_agsdr_factory_rejects_bad_generations(self, bad):
+        with pytest.raises(ValueError, match="generations"):
+            agsdr(parameters={"x": (0.0, 1.0)}, generations=bad)
+
+    @pytest.mark.parametrize("bad", _BAD_POS_INTS)
+    def test_agsdr_factory_rejects_bad_population_size(self, bad):
+        with pytest.raises(ValueError, match="population_size"):
+            agsdr(parameters={"x": (0.0, 1.0)}, population_size=bad)
+
+
+# ---------------------------------------------------------------------------
+# _resolve_optimizer() metadata preservation & mask stringification
+# ---------------------------------------------------------------------------
+
+
+class _MaskStub:
+    def __init__(self, mask, bounds):
+        self.mask = mask
+        self.bounds = bounds
+
+
+class TestResolveOptimizerMetadata:
+    def test_preserves_inner_fields_and_stringifies_mask(self):
+        optax = pytest.importorskip("optax")
+        mask_arr = np.array([[True, False], [False, True]])
+        spec = jtfne.agsdr(
+            parameters={"W": _MaskStub(mask=mask_arr, bounds=(0.1, 2.0))},
+            inner_optimizer=optax.adam(1e-2),
+            inner_steps=4,
+            inner_objective="soft_rate_mse",
+        )
+        resolved = _resolve_optimizer(spec)
+        assert resolved.metadata["inner_optimizer"] == "optax_optimizer_object_not_serialized"
+        assert resolved.metadata["inner_steps"] == 4
+        assert resolved.metadata["inner_objective"] == "soft_rate_mse"
+        assert resolved.metadata["parameters"]["W"]["mask"] == str(mask_arr)
+        dumped = json.dumps(resolved.to_dict(), allow_nan=False)
+        assert isinstance(dumped, str)
+
+    def test_preserves_none_inner_fields_when_unset(self):
+        spec = jtfne.agsdr(parameters={"x": (0.1, 2.0)})
+        resolved = _resolve_optimizer(spec)
+        assert resolved.metadata["inner_optimizer"] is None
+        assert resolved.metadata["inner_steps"] == 0
+        assert resolved.metadata["inner_objective"] is None
+
+
+# ---------------------------------------------------------------------------
+# OptimizerSpec factories copy caller metadata dict
+# ---------------------------------------------------------------------------
+
+
+class TestFactoryMetadataCopy:
+    @pytest.mark.parametrize(
+        "factory",
+        [gsdr, agsdr, random_search, optax_adam, optax_sgd, gsgd],
+    )
+    def test_caller_metadata_mutation_does_not_leak(self, factory):
+        meta = {"note": "initial"}
+        spec = factory(metadata=meta)
+        meta["note"] = "mutated"
+        meta["extra"] = 123
+        assert spec.metadata == {"note": "initial"}
+
+    @pytest.mark.parametrize(
+        "factory",
+        [gsdr, agsdr, random_search, optax_adam, optax_sgd, gsgd],
+    )
+    def test_empty_caller_metadata_dict_is_copied(self, factory):
+        meta: dict = {}
+        spec = factory(metadata=meta)
+        meta["injected"] = True
+        assert spec.metadata == {}

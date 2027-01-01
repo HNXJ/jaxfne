@@ -17,6 +17,7 @@ Optimizer grammar:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any, Callable, Optional
 
 import jax
@@ -39,6 +40,36 @@ _VALID_OPTIMIZER_CLASS: frozenset[str] = frozenset({"differentiable", "blackbox"
 # A failing optimizer candidate (divergence, a refused configuration, a JAX runtime error such
 # as XlaRuntimeError) is counted and scored inf; any other exception is a bug and propagates.
 _CANDIDATE_FAILURES: tuple[type[BaseException], ...] = (ArithmeticError, ValueError, RuntimeError)
+
+
+def _is_bool_scalar(value: Any) -> bool:
+    return isinstance(value, bool) or (
+        hasattr(value, "dtype") and str(value.dtype) == "bool"
+    )
+
+
+def _validate_finite_float(name: str, value: Any) -> float:
+    if _is_bool_scalar(value):
+        raise ValueError(f"{name} must be a finite real number, not bool; got {value!r}")
+    try:
+        fv = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a finite real number; got {value!r}") from exc
+    if not math.isfinite(fv):
+        raise ValueError(f"{name} must be finite; got {value!r}")
+    return fv
+
+
+def _validate_pos_int(name: str, value: Any) -> int:
+    if _is_bool_scalar(value):
+        raise ValueError(f"{name} must be a positive int, not bool; got {value!r}")
+    try:
+        iv = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a positive int; got {value!r}") from exc
+    if iv < 1 or iv != value:
+        raise ValueError(f"{name} must be a positive int; got {value!r}")
+    return iv
 
 
 @jax.jit
@@ -178,7 +209,7 @@ def gsdr(
         alpha=alpha,
         exploration=exploration,
         deselect_factor=deselect_factor,
-        metadata=metadata or {},
+        metadata=dict(metadata) if metadata else {},
     )
 
 
@@ -315,8 +346,8 @@ def agsdr(
     if parameters is not None:
         return AGSDROptimizerSpec(
             parameters=parameters,
-            generations=int(generations) if generations is not None else 8,
-            population_size=int(population_size) if population_size is not None else 6,
+            generations=_validate_pos_int("generations", generations) if generations is not None else 8,
+            population_size=_validate_pos_int("population_size", population_size) if population_size is not None else 6,
             alpha=float(alpha) if alpha is not None else 0.65,
             exploration=float(exploration) if exploration is not None else 0.18,
             deselect_factor=float(deselect_factor),
@@ -335,7 +366,7 @@ def agsdr(
         alpha=0.7 if alpha is None else alpha,
         exploration=0.05 if exploration is None else exploration,
         deselect_factor=deselect_factor,
-        metadata=metadata or {},
+        metadata=dict(metadata) if metadata else {},
     )
 
 
@@ -346,7 +377,7 @@ def random_search(metadata: Optional[dict[str, Any]] = None) -> OptimizerSpec:
         optimizer_class="blackbox",
         differentiability_status="non_differentiable",
         surrogate_status="not_applicable",
-        metadata=metadata or {},
+        metadata=dict(metadata) if metadata else {},
     )
 
 
@@ -369,7 +400,7 @@ def optax_adam(
         differentiability_status=differentiability_status,
         surrogate_status=surrogate_status,
         learning_rate=learning_rate,
-        metadata=metadata or {},
+        metadata=dict(metadata) if metadata else {},
     )
 
 
@@ -409,7 +440,7 @@ def optax_sgd(
         differentiability_status=differentiability_status,
         surrogate_status=surrogate_status,
         learning_rate=learning_rate,
-        metadata=metadata or {},
+        metadata=dict(metadata) if metadata else {},
     )
 
 
@@ -433,7 +464,7 @@ def gsgd(
         differentiability_status=differentiability_status,
         surrogate_status=surrogate_status,
         learning_rate=learning_rate,
-        metadata=metadata or {},
+        metadata=dict(metadata) if metadata else {},
     )
 
 
@@ -444,6 +475,11 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
         return optimizer
     if isinstance(optimizer, AGSDROptimizerSpec):
         _reject_unwired_agsdr_transform(optimizer.inner_optimizer)
+        inner_opt_meta: Any = (
+            "optax_optimizer_object_not_serialized"
+            if optimizer.inner_optimizer is not None
+            else None
+        )
         return OptimizerSpec(
             optimizer="AGSDR",
             optimizer_class="multiparameter_blackbox",
@@ -458,7 +494,7 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
                         v.to_dict()
                         if hasattr(v, "to_dict")
                         else (
-                            {"type": "MatrixParameterSpec", "mask": v.mask, "bounds": _serialize_bound(v.bounds)}
+                            {"type": "MatrixParameterSpec", "mask": str(v.mask), "bounds": _serialize_bound(v.bounds)}
                             if hasattr(v, "mask")
                             else _serialize_bound(v)
                         )
@@ -468,6 +504,9 @@ def _resolve_optimizer(optimizer: Any) -> OptimizerSpec:
                 "generations": int(optimizer.generations),
                 "population_size": int(optimizer.population_size),
                 "seed": int(optimizer.seed),
+                "inner_optimizer": inner_opt_meta,
+                "inner_steps": int(optimizer.inner_steps),
+                "inner_objective": optimizer.inner_objective,
             },
         )
     if isinstance(optimizer, str):
@@ -719,7 +758,6 @@ def propose_blackbox_candidates(
     multi-parameter loop is the canonical AGSDR engine used by
     ``Model.tune(optimizer="AGSDR", parameters={...})``.
     """
-    import math
     import random
 
     lo, hi = float(bounds[0]), float(bounds[1])
@@ -727,6 +765,8 @@ def propose_blackbox_candidates(
         raise ValueError(f"bounds must be finite; got {bounds!r}")
     if hi < lo:
         lo, hi = hi, lo
+    if not math.isfinite(hi - lo):
+        raise ValueError(f"bounds span must be finite; got {bounds!r}")
     exploration = float(optimizer.exploration)
     if not (math.isfinite(exploration) and exploration >= 0.0):
         raise ValueError(f"exploration must be finite and >= 0; got {optimizer.exploration!r}")
@@ -740,11 +780,13 @@ def propose_blackbox_candidates(
         # Adaptive Genetic Stochastic Delta Rule (improved two-phase scope).
         # Phase 1: Broad exploration across full bounds.
         # Phase 2: Focused exploitation around promising regions.
-        center = 0.5 * (lo + hi)
+        alpha = _validate_finite_float("alpha", optimizer.alpha)
+        deselect_factor = _validate_finite_float("deselect_factor", optimizer.deselect_factor)
+        center = lo + 0.5 * (hi - lo)
         span = max(0.0, hi - lo)
 
         # Two-phase allocation: exploration_fraction for phase 1, rest for phase 2
-        exploration_fraction = max(0.3, min(0.7, float(optimizer.alpha)))
+        exploration_fraction = max(0.3, min(0.7, alpha))
         phase_1_steps = max(1, int(n * exploration_fraction))
         phase_2_steps = n - phase_1_steps
 
@@ -761,14 +803,14 @@ def propose_blackbox_candidates(
             # Radius shrinks over phase 2 iterations
             step_in_phase = step / max(1.0, phase_2_steps - 1)
             radius_scale = (1.0 - step_in_phase) * (1.0 - exploration) + exploration
-            radius = span * radius_scale * (1.0 / (1.0 + step / max(1.0, optimizer.deselect_factor)))
-            proposal = center + rng.uniform(-radius, radius)
+            radius = span * radius_scale * (1.0 / (1.0 + step / max(1.0, deselect_factor)))
+            proposal = center + radius * (2.0 * rng.random() - 1.0)
             out.append(min(hi, max(lo, proposal)))
 
         return out
     # GSDR and unknown black-box specs use a deterministic sweep with small jitter.
     if n == 1:
-        return [0.5 * (lo + hi)]
+        return [lo + 0.5 * (hi - lo)]
     out = []
     for step in range(n):
         frac = step / max(1, n - 1)
@@ -900,13 +942,11 @@ def _run_agsdr_optimization_loop(
     >>> print(f"Best score: {result['best_score']}")
     >>> print(f"Best params: {result['best_parameters']}")
     """
-    import math
-
     # Validate inputs
     if not parameter_bounds:
         raise ValueError("parameter_bounds must be non-empty dict")
-    if n_generations < 1 or n_population < 1:
-        raise ValueError("n_generations and n_population must be >= 1")
+    n_generations = _validate_pos_int("n_generations", n_generations)
+    n_population = _validate_pos_int("n_population", n_population)
     alpha_f = float(alpha)
     if not (math.isfinite(alpha_f) and 0.0 <= alpha_f <= 1.0):
         raise ValueError(f"alpha must be finite and in [0, 1]; got {alpha!r}")
@@ -1007,7 +1047,8 @@ def _run_agsdr_optimization_loop(
     for i, name in enumerate(param_names):
         lo_w = float(lows[i])
         hi_w = float(highs[i])
-        if not (math.isfinite(lo_w) and math.isfinite(hi_w) and hi_w > lo_w):
+        span_w = float(highs[i] - lows[i])
+        if not (math.isfinite(lo_w) and math.isfinite(hi_w) and math.isfinite(span_w) and hi_w > lo_w):
             raise ValueError(
                 f"bounds for parameter {name!r} collapse to zero span or overflow "
                 f"in {_wdtype}; widen the bounds or enable jax_enable_x64"
@@ -1016,7 +1057,7 @@ def _run_agsdr_optimization_loop(
     # Initialize at the declared theta_0 when provided; midpoint remains the
     # backward-compatible default for scalar callers without an initial state
     # (the geometric mean in theta units for log-scale parameters).
-    center_arr = 0.5 * (lows + highs)
+    center_arr = lows + 0.5 * (highs - lows)
     if initial_parameters:
         mapped: list[float] = []
         for i, name in enumerate(param_names):
