@@ -169,6 +169,68 @@ def test_multiparam_batch_parity_generic_objective(backend, parameters, common_r
 
 
 @pytest.mark.parametrize("backend", ["dense", "edge_list"])
+def test_multiparam_batch_parity_synaptic_gain_gampa(backend):
+    if backend == "dense":
+        base_model = _dense_model(20)
+        em = base_model.params["emitter"]
+        em_driven = replace(em, drive=em.drive * jnp.asarray(2.0, dtype=em.drive.dtype))
+        model = Model(
+            cfg=base_model.cfg,
+            params={**base_model.params, "emitter": em_driven},
+            static=dict(base_model.static),
+        )
+        n_e, n_total = 16, 20
+        duration_ms, window_end_ms = 80.0, 75.0
+    else:
+        model = _placeholder_edge_model(32, weight_storage="per_edge")
+        n_e, n_total = 24, 32
+        duration_ms, window_end_ms = 35.0, 30.0
+    sim = jtfne.Simulation(
+        duration_ms=duration_ms,
+        dt_ms=0.2,
+        seed=5,
+        record_fields=False,
+        record_sources=True,
+    )
+    probe = model.simulate(sim)
+    assert float(np.asarray(probe.spikes).sum()) > 0.0
+
+    obj = jtfne.rate_targets(
+        groups={"E": list(range(n_e)), "I": list(range(n_e, n_total))},
+        targets_hz={"E": 15.0, "I": 30.0},
+        weights={"E": 1.0, "I": 0.5},
+        burn_in_ms=5.0,
+        window_end_ms=window_end_ms,
+    )
+    parameters = {"synaptic_gain": (0.5, 2.0), "gAMPA": (0.5, 2.0)}
+    res_serial = model.tune(
+        obj,
+        optimizer="AGSDR",
+        parameters=parameters,
+        generations=3,
+        population_size=4,
+        seed=19,
+        simulation=sim,
+        batch_candidates=False,
+    )
+    res_batch = model.tune(
+        obj,
+        optimizer="AGSDR",
+        parameters=parameters,
+        generations=3,
+        population_size=4,
+        seed=19,
+        simulation=sim,
+        batch_candidates=True,
+    )
+    _assert_multiparam_parity(res_serial, res_batch)
+    assert res_batch.best_parameters == res_serial.best_parameters
+    assert res_batch.best_score == res_serial.best_score
+    assert res_batch.summary["best_score"] == res_serial.summary["best_score"]
+    assert len(set(res_batch.summary["all_scores"])) > 1
+
+
+@pytest.mark.parametrize("backend", ["dense", "edge_list"])
 def test_multiparam_batch_parity_group_rate_targets_multigroup(backend):
     if backend == "dense":
         model = _dense_model(20)
