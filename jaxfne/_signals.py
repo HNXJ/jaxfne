@@ -26,7 +26,7 @@ import jax.numpy as jnp
 from .fields import FieldOutput
 from .io import config_hash, json_safe
 from .experimental_hpc.contracts import SelectorSpec
-from ._runtime_config import RuntimeConfig, is_real_scalar, refuse_float64_without_x64
+from ._runtime_config import RuntimeConfig, is_finite_real_scalar, is_real_scalar, refuse_float64_without_x64
 from .paradigm import (
     ParadigmEvent,
     ParadigmCondition,
@@ -178,29 +178,46 @@ def _validate_edge_gain(value: Any, n_steps: int) -> None:
     import numpy as _np_gain
 
     raw = value["schedule"]
-    if isinstance(raw, bool):
+    if isinstance(raw, (bool, _np_gain.bool_)):
         raise ValueError(
             "Simulation.edge_gain schedule must be a 1-d array of n_steps "
             f"finite entries >= 0, not bools; got {raw!r}"
+        )
+    if isinstance(raw, (list, tuple)) and any(
+        isinstance(x, (bool, _np_gain.bool_)) for x in raw
+    ):
+        raise ValueError(
+            "Simulation.edge_gain schedule must hold finite entries >= 0, "
+            "not bools"
         )
     try:
         raw_arr = _np_gain.asarray(raw)
     except (TypeError, ValueError) as exc:
         raise ValueError(
             "Simulation.edge_gain schedule must be a 1-d array of n_steps "
-            f"finite entries >= 0 in Hz; got {raw!r}"
+            f"finite entries >= 0; got {raw!r}"
         ) from exc
-    if raw_arr.dtype == _np_gain.bool_:
+    if raw_arr.dtype == _np_gain.bool_ or (
+        raw_arr.dtype == object
+        and any(isinstance(x, (bool, _np_gain.bool_)) for x in raw_arr.flat)
+    ):
         raise ValueError(
             "Simulation.edge_gain schedule must hold finite entries >= 0, "
             "not bools"
+        )
+    if _np_gain.iscomplexobj(raw_arr) or (
+        raw_arr.dtype == object and any(isinstance(x, complex) for x in raw_arr.flat)
+    ):
+        raise ValueError(
+            "Simulation.edge_gain schedule must hold real finite entries >= 0, "
+            f"not complex values; got {raw!r}"
         )
     try:
         sched = _np_gain.asarray(raw, dtype=_np_gain.float64)
     except (TypeError, ValueError) as exc:
         raise ValueError(
             "Simulation.edge_gain schedule must be a 1-d array of n_steps "
-            f"finite entries >= 0 in Hz; got {raw!r}"
+            f"finite entries >= 0; got {raw!r}"
         ) from exc
     if sched.ndim != 1 or sched.shape[0] != int(n_steps):
         raise ValueError(
@@ -792,11 +809,13 @@ class Objective:
         self,
         name: str,
         threshold: Any,
-        criterion: str = "below",
+        criterion: Optional[str] = None,
         metric: Optional[str] = None,
         metadata: Optional[dict[str, Any]] = None,
     ) -> "Objective":
         """Documented public function `gate`."""
+        if criterion is None:
+            criterion = "exact" if metric in _KNOWN_CONFIG_GATE_METRICS else "below"
         spec: dict[str, Any] = {"name": name, "threshold": threshold, "criterion": str(criterion)}
         if metric is not None:
             spec["metric"] = str(metric)
@@ -856,7 +875,10 @@ class DatasetSpec:
             issues.append("dataset_name_missing")
         if self.comparison_code is None:
             issues.append("comparison_code_missing")
-        if self.sampling_rate_hz is not None and self.sampling_rate_hz <= 0:
+        if self.sampling_rate_hz is not None and (
+            not is_finite_real_scalar(self.sampling_rate_hz)
+            or float(self.sampling_rate_hz) <= 0.0
+        ):
             issues.append("sampling_rate_hz_must_be_positive")
         return {
             "valid": not issues,
@@ -1250,23 +1272,12 @@ def _validate_poisson_target_indices(target_indices: Any, n_neurons: int) -> lis
         ) from None
     idx: list[int] = []
     for entry in entries:
-        if isinstance(entry, bool):
+        if isinstance(entry, (bool, _np.bool_)) or not isinstance(entry, numbers.Integral):
             raise ValueError(
                 f"poisson_drive target_indices holds {entry!r}: entries must "
                 "be integer neuron indices"
             )
-        try:
-            as_int = int(entry)
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"poisson_drive target_indices holds {entry!r}: entries must "
-                "be integer neuron indices"
-            ) from None
-        if bool(entry != as_int):
-            raise ValueError(
-                f"poisson_drive target_indices holds {entry!r}: entries must "
-                "be integer neuron indices"
-            )
+        as_int = int(entry)
         if as_int < 0 or as_int >= n_neurons:
             raise ValueError(
                 f"poisson_drive target_indices holds {entry!r}: index out of "
@@ -1341,15 +1352,23 @@ def _make_poisson_drive(
         raise ValueError(
             f"poisson_drive counts={counts!r} must be a positive integer"
         )
-    prob = float(rate_hz) * float(dt_ms) / 1000.0
-    if not float(rate_hz) >= 0:  # also refuses NaN
+    if not is_finite_real_scalar(dt_ms) or float(dt_ms) <= 0.0:
         raise ValueError(
-            f"poisson_drive rate_hz={rate_hz!r} must be >= 0"
+            f"poisson_drive dt_ms={dt_ms!r} must be a finite real scalar > 0"
         )
-    if prob > 1:
+    if not is_finite_real_scalar(rate_hz) or float(rate_hz) < 0.0:
         raise ValueError(
-            "poisson_drive rate_hz * dt_ms / 1000 exceeds 1, "
-            "one event per step at most; lower dt_ms or rate_hz"
+            f"poisson_drive rate_hz={rate_hz!r} must be a finite real scalar >= 0"
+        )
+    if not is_finite_real_scalar(amplitude):
+        raise ValueError(
+            f"poisson_drive amplitude={amplitude!r} must be a finite real scalar"
+        )
+    prob = float(rate_hz) * float(dt_ms) / 1000.0
+    if not math.isfinite(prob) or prob < 0.0 or prob > 1.0:
+        raise ValueError(
+            "poisson_drive rate_hz * dt_ms / 1000 must be finite and in [0, 1]; "
+            f"got {prob!r}"
         )
     n_steps_i = int(n_steps)
     n_neurons_i = int(n_neurons)
@@ -1426,8 +1445,13 @@ class StimulusSchedule:
 
         Supports optional target_indices in event to apply amplitude only to selected neurons.
         """
+        if dtype not in ("float32", "float64"):
+            raise ValueError(
+                f"StimulusSchedule.to_array dtype must be 'float32' or 'float64'; got {dtype!r}"
+            )
         refuse_float64_without_x64(dtype)
-        schedule = _np.zeros((int(n_steps), int(self.n_neurons)), dtype=_np.float32)
+        np_dtype = _np.float64 if dtype == "float64" else _np.float32
+        schedule = _np.zeros((int(n_steps), int(self.n_neurons)), dtype=np_dtype)
         for ev in self.events:
             if not ev.get("is_drive_event", True):
                 continue
@@ -1442,7 +1466,12 @@ class StimulusSchedule:
             end = max(0, min(end, int(n_steps)))
             if start < end:
                 frequency_hz = ev.get("frequency_hz", None)
-                if frequency_hz:
+                if frequency_hz is not None:
+                    if not is_finite_real_scalar(frequency_hz) or float(frequency_hz) < 0.0:
+                        raise ValueError(
+                            "StimulusSchedule event frequency_hz must be a finite "
+                            f"real scalar >= 0; got {frequency_hz!r}"
+                        )
                     t_rel_s = (_np.arange(start, end, dtype=_np.float64) - start) * (dt_ms / 1000.0)
                     values = amp * _np.sin(2.0 * _np.pi * float(frequency_hz) * t_rel_s)
                 else:
@@ -1470,8 +1499,7 @@ class StimulusSchedule:
                     else:
                         # Apply amplitude to all neurons
                         schedule[start:end, :] += amp
-        np_dtype = _np.float64 if dtype == "float64" else _np.float32
-        return jnp.asarray(schedule.astype(np_dtype))
+        return jnp.asarray(schedule, dtype=np_dtype)
 
     def to_array_jax(self, n_steps: int, dt_ms: float, dtype: str = "float32") -> jax.Array:
         """Materialize a ``(n_steps, n_neurons)`` drive schedule array using JAX.
@@ -1773,6 +1801,11 @@ class LaminarSourceGeometry:
         x = 0, y = 0, z linearly spaced within each population's depth range.
         Population order is preserved.  No random sampling.
         """
+        if dtype not in ("float32", "float64"):
+            raise ValueError(
+                f"LaminarSourceGeometry.positions_array dtype must be 'float32' or 'float64'; got {dtype!r}"
+            )
+        refuse_float64_without_x64(dtype)
         np_dtype = _np.float64 if dtype == "float64" else _np.float32
         rows: list[_np.ndarray] = []
         for pop in self.populations:
@@ -1893,13 +1926,10 @@ def _compute_metrics_batch(
     need_lfp = "lfp_proxy_abs_mean" in needed_metrics and field_b is not None
 
     to_fetch: dict[str, Any] = {}
-    if need_rate:
-        dt_arr = (
-            time_ms[1] - time_ms[0]
-            if time_ms.shape[0] > 1
-            else jnp.asarray(0.05, dtype=time_ms.dtype)
-        )
-        to_fetch["spike_rate_hz_mean"] = jnp.mean(spikes_b, axis=(1, 2)) * (1000.0 / dt_arr)
+    if need_rate and time_ms.shape[0] > 1:
+        dt_ms = float(time_ms[1] - time_ms[0])
+        if math.isfinite(dt_ms) and dt_ms > 0.0:
+            to_fetch["spike_rate_hz_mean"] = jnp.mean(spikes_b, axis=(1, 2)) * (1000.0 / dt_ms)
     if need_count:
         to_fetch["spike_count_total"] = jnp.sum(spikes_b, axis=(1, 2))
     if need_vm:
@@ -1971,11 +2001,19 @@ def _parse_group_rate_targets_spec(objective: "Objective") -> Optional[dict[str,
     else:
         return None
 
+    burn_in_raw = rate_meta.get("burn_in_ms", 0.0)
+    window_end_raw = rate_meta.get("window_end_ms")
+    epsilon_raw = rate_meta.get("epsilon", 1e-6)
+    if (
+        isinstance(burn_in_raw, (bool, _np.bool_))
+        or isinstance(epsilon_raw, (bool, _np.bool_))
+        or isinstance(window_end_raw, (bool, _np.bool_))
+    ):
+        return None
     try:
-        burn_in_ms = float(rate_meta.get("burn_in_ms", 0.0))
-        window_end_raw = rate_meta.get("window_end_ms")
+        burn_in_ms = float(burn_in_raw)
         window_end_ms = None if window_end_raw is None else float(window_end_raw)
-        epsilon = float(rate_meta.get("epsilon", 1e-6))
+        epsilon = float(epsilon_raw)
     except (TypeError, ValueError):
         return None
     if not math.isfinite(burn_in_ms) or not math.isfinite(epsilon) or epsilon < 0.0:
@@ -1997,9 +2035,13 @@ def _parse_group_rate_targets_spec(objective: "Objective") -> Optional[dict[str,
             if isinstance(item, (bool, _np.bool_)) or not isinstance(item, numbers.Integral):
                 return None
             idx_list.append(int(item))
+        target_raw = targets_hz_dict.get(group_name, 10.0)
+        weight_raw = weights_dict.get(group_name, 1.0)
+        if isinstance(target_raw, (bool, _np.bool_)) or isinstance(weight_raw, (bool, _np.bool_)):
+            return None
         try:
-            target_hz = float(targets_hz_dict.get(group_name, 10.0))
-            weight = float(weights_dict.get(group_name, 1.0))
+            target_hz = float(target_raw)
+            weight = float(weight_raw)
         except (TypeError, ValueError):
             return None
         if not math.isfinite(target_hz) or not math.isfinite(weight):
@@ -2048,6 +2090,7 @@ def _compute_group_rates_batch(
 
     batch_size = int(spikes_b.shape[0])
     n_steps = int(spikes_b.shape[1])
+    n_neurons = int(spikes_b.shape[2])
     if batch_size == 0:
         return [], []
 
@@ -2058,6 +2101,12 @@ def _compute_group_rates_batch(
         idx_list = [int(i) for i in raw_indices]
         if not idx_list:
             continue
+        for i in idx_list:
+            if i < 0 or i >= n_neurons:
+                raise ValueError(
+                    f"group_indices[{group_name!r}] index {i} out of bounds "
+                    f"for n_neurons={n_neurons}"
+                )
         start_idx, end_idx = window_slices[group_name] if per_group_windows else window_slices
         start_c = max(0, min(int(start_idx), n_steps))
         end_c = max(0, min(int(end_idx), n_steps))
@@ -2102,14 +2151,22 @@ def _compute_group_rates_batch(
 
 def _compute_all_metrics(signals: "Signals", readout: Optional[dict[str, Any]] = None) -> dict[str, Optional[float]]:
     """Compute all known scalar metrics from signals."""
-    dt_ms = float(signals.time_ms[1] - signals.time_ms[0]) if signals.time_ms.shape[0] > 1 else 0.05
     m: dict[str, Optional[float]] = {}
     if emits_no_spikes(signals):
         # The all-False spikes array is a placeholder, not a measurement: no spike metric exists.
         m["spike_rate_hz_mean"] = None
         m["spike_count_total"] = None
     else:
-        m["spike_rate_hz_mean"] = _finite_or_none(float(jnp.mean(signals.spikes) * (1000.0 / dt_ms)))
+        if signals.time_ms.shape[0] > 1:
+            dt_ms = float(signals.time_ms[1] - signals.time_ms[0])
+            if math.isfinite(dt_ms) and dt_ms > 0.0:
+                m["spike_rate_hz_mean"] = _finite_or_none(
+                    float(jnp.mean(signals.spikes) * (1000.0 / dt_ms))
+                )
+            else:
+                m["spike_rate_hz_mean"] = None
+        else:
+            m["spike_rate_hz_mean"] = None
         m["spike_count_total"] = _finite_or_none(float(jnp.sum(signals.spikes)))
     m["mean_V_m"] = _finite_or_none(float(jnp.mean(signals.V_m)))
     m["kappa_synchrony"] = (
@@ -2135,9 +2192,24 @@ def _check_gate_criterion(value: float, threshold: Any, criterion: str) -> bool:
     if criterion == "equal":
         return abs(float(value) - float(threshold)) < 1e-6
     if criterion == "in_range":
+        if (
+            isinstance(threshold, (str, bytes))
+            or not isinstance(threshold, Sequence)
+            or len(threshold) != 2
+        ):
+            raise ValueError(
+                f"in_range threshold must be a 2-element sequence (lo, hi); got {threshold!r}"
+            )
         lo, hi = float(threshold[0]), float(threshold[1])
+        if not (math.isfinite(lo) and math.isfinite(hi)) or lo > hi:
+            raise ValueError(
+                f"in_range threshold bounds must be finite with lo <= hi; got {threshold!r}"
+            )
         return lo <= float(value) <= hi
-    return False
+    raise ValueError(
+        f"unknown gate criterion {criterion!r}; expected one of "
+        "('below', 'above', 'equal', 'in_range')"
+    )
 
 
 def _evaluate_loss_spec(
@@ -2176,13 +2248,14 @@ def _evaluate_loss_spec(
         return result
     value = metrics.get(metric)
     result["metric"] = metric
-    result["value"] = value
-    if value is None:
+    if value is None or not math.isfinite(float(value)):
+        result["value"] = None
         result["weighted_value"] = None
         result["status"] = "metric_unavailable"
         if "metadata" in spec:
             result["metadata"] = spec["metadata"]
         return result
+    result["value"] = value
     if target is not None:
         raw = (value - float(target)) ** 2
     else:
@@ -2228,13 +2301,14 @@ def _evaluate_regularizer_spec(
         return result
     value = metrics.get(metric)
     result["metric"] = metric
-    result["value"] = value
-    if value is None:
+    if value is None or not math.isfinite(float(value)):
+        result["value"] = None
         result["weighted_value"] = None
         result["status"] = "metric_unavailable"
         if "metadata" in spec:
             result["metadata"] = spec["metadata"]
         return result
+    result["value"] = value
     target = float(spec.get("target", 0.0))
     raw = (value - target) ** 2
     weighted = float(spec.get("weight", 1.0)) * raw
@@ -2291,12 +2365,27 @@ def _evaluate_gate_spec(
         result["value"] = value
         threshold = spec.get("threshold")
         criterion = spec.get("criterion", "exact")
+        result["criterion"] = criterion
         if criterion == "exact":
             passes = value == threshold
-        else:
-            passes = _check_gate_criterion(value, threshold, criterion) if value is not None else False
-        result["pass"] = bool(passes)
-        result["status"] = "pass" if passes else "fail"
+            result["pass"] = bool(passes)
+            result["status"] = "pass" if passes else "fail"
+            return result
+        if criterion in ("below", "above", "in_range", "equal"):
+            if not is_finite_real_scalar(value):
+                msg = f"unsupported_criterion_for_config_metric:{criterion}"
+                warnings.append(msg)
+                result["pass"] = False
+                result["status"] = msg
+                return result
+            passes = _check_gate_criterion(value, threshold, criterion)
+            result["pass"] = bool(passes)
+            result["status"] = "pass" if passes else "fail"
+            return result
+        msg = f"unknown_criterion:{criterion}"
+        warnings.append(msg)
+        result["pass"] = False
+        result["status"] = msg
         return result
     if metric not in _KNOWN_METRICS:
         msg = f"unknown_metric:{metric}"
@@ -2308,11 +2397,12 @@ def _evaluate_gate_spec(
         return result
     value = metrics.get(metric)
     result["metric"] = metric
-    result["value"] = value
-    if value is None:
+    if value is None or not math.isfinite(float(value)):
+        result["value"] = None
         result["pass"] = False
         result["status"] = "metric_unavailable"
         return result
+    result["value"] = value
     passes = _check_gate_criterion(value, spec.get("threshold"), spec.get("criterion", "below"))
     result["pass"] = passes
     result["status"] = "pass" if passes else "fail"

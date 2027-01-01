@@ -13,6 +13,7 @@ from dataclasses import fields, replace
 from typing import Any
 
 import math
+import numbers
 
 from .core import Configuration, EdgeList, Model, RuntimeConfig
 from .neuronal_tensor import NeuronalTensor
@@ -162,13 +163,35 @@ def validate_neuronal_tensor(nt: NeuronalTensor, *, strict: bool = False) -> lis
             warnings.append(f"Area {area.name!r}: duplicate Layer names: {sorted(layer_dupes)}")
 
         for layer in area.layers:
-            if layer.n_neurons <= 0:
+            if isinstance(layer.n_neurons, bool) or not isinstance(layer.n_neurons, numbers.Integral):
+                warnings.append(
+                    f"Area {area.name!r} Layer {layer.name!r}: n_neurons={layer.n_neurons!r} "
+                    "must be an integer"
+                )
+            elif layer.n_neurons <= 0:
                 warnings.append(
                     f"Area {area.name!r} Layer {layer.name!r}: n_neurons={layer.n_neurons} <= 0"
                 )
             fractions = [nt_.fraction for nt_ in layer.neuron_types]
-            if fractions and all(f is not None for f in fractions):
-                total = sum(fractions)
+            invalid_fraction = False
+            for nt_ in layer.neuron_types:
+                f = nt_.fraction
+                if f is None:
+                    continue
+                if isinstance(f, bool) or not isinstance(f, numbers.Real) or not math.isfinite(float(f)):
+                    warnings.append(
+                        f"Area {area.name!r} Layer {layer.name!r}: NeuronType {nt_.name!r} "
+                        f"has non-finite or non-numeric fraction={f!r}"
+                    )
+                    invalid_fraction = True
+                elif float(f) < 0.0:
+                    warnings.append(
+                        f"Area {area.name!r} Layer {layer.name!r}: NeuronType {nt_.name!r} "
+                        f"has negative fraction={f!r}"
+                    )
+                    invalid_fraction = True
+            if not invalid_fraction and fractions and all(f is not None for f in fractions):
+                total = sum(float(f) for f in fractions)
                 if total > 1.0 + 1e-6:
                     warnings.append(
                         f"Area {area.name!r} Layer {layer.name!r}: NeuronType fractions "
@@ -227,7 +250,6 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                 val = getattr(emitter, attr)
                 if hasattr(val, "shape") and not bool(jnp.all(jnp.isfinite(jnp.asarray(val)))):
                     warnings.append(f"params['emitter'].{attr} contains non-finite values")
-                break
 
     edge_list = model.params.get("edge_list")
     if isinstance(edge_list, EdgeList):
@@ -245,18 +267,38 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                         "edge_list.weight_magnitude is missing for "
                         "weight_storage='sign_from_receptor'"
                     )
-            elif not bool(jnp.all(jnp.isfinite(jnp.asarray(edge_list.weight_magnitude)))):
-                warnings.append("edge_list.weight_magnitude contains non-finite values")
+            else:
+                wm = jnp.asarray(edge_list.weight_magnitude)
+                if wm.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.weight_magnitude is empty for "
+                            "weight_storage='sign_from_receptor'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(wm))):
+                    warnings.append("edge_list.weight_magnitude contains non-finite values")
         elif edge_list.weight_storage == "magnitude_times_presynaptic_sign":
             if edge_list.mechanism_weight_magnitude_table is not None:
-                if not bool(
-                    jnp.all(jnp.isfinite(jnp.asarray(edge_list.mechanism_weight_magnitude_table)))
-                ):
+                mwt = jnp.asarray(edge_list.mechanism_weight_magnitude_table)
+                if mwt.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.mechanism_weight_magnitude_table is empty for "
+                            "weight_storage='magnitude_times_presynaptic_sign'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(mwt))):
                     warnings.append(
                         "edge_list.mechanism_weight_magnitude_table contains non-finite values"
                     )
             elif edge_list.weight_magnitude is not None:
-                if not bool(jnp.all(jnp.isfinite(jnp.asarray(edge_list.weight_magnitude)))):
+                wm = jnp.asarray(edge_list.weight_magnitude)
+                if wm.size == 0:
+                    if edge_list.n_edges:
+                        warnings.append(
+                            "edge_list.weight_magnitude is empty for "
+                            "weight_storage='magnitude_times_presynaptic_sign'"
+                        )
+                elif not bool(jnp.all(jnp.isfinite(wm))):
                     warnings.append("edge_list.weight_magnitude contains non-finite values")
             elif edge_list.n_edges:
                 warnings.append(
@@ -298,11 +340,17 @@ def validate_model(model: Model, *, strict: bool = False) -> list[str]:
                 f"unsupported edge_list.delay_storage={edge_list.delay_storage!r}; "
                 f"expected one of {_VALID_DELAY_STORAGE}"
             )
-        elif edge_list.delay_storage == "uniform" and int(edge_list.uniform_delay_steps) < 0:
-            warnings.append(
-                f"edge_list.uniform_delay_steps must be >= 0 for "
-                f"delay_storage='uniform' (got {int(edge_list.uniform_delay_steps)})"
-            )
+        elif edge_list.delay_storage == "uniform":
+            if edge_list.uniform_delay_steps is None:
+                warnings.append(
+                    "edge_list.uniform_delay_steps is missing for "
+                    "delay_storage='uniform'"
+                )
+            elif int(edge_list.uniform_delay_steps) < 0:
+                warnings.append(
+                    f"edge_list.uniform_delay_steps must be >= 0 for "
+                    f"delay_storage='uniform' (got {int(edge_list.uniform_delay_steps)})"
+                )
 
     if strict and warnings:
         raise ValueError(f"validate_model: {warnings[0]}")
@@ -765,10 +813,13 @@ def canonical_compact_summary(
             if h_state_dim and h_state_dim > 0:
                 if h_locality == "population":
                     rows = model.neuron_table() if callable(getattr(model, "neuron_table", None)) else []
-                    pops = len({(r.get("layer"), r.get("cell_type")) for r in rows}) if rows else 1
+                    if rows:
+                        pops = len({(r.get("layer"), r.get("cell_type")) for r in rows})
+                    else:
+                        pops = 1
+                        H_size_guessed = True
+                        H_evidence.append("hdp_params fallback: population count unknown, assuming one")
                     H_size = int(h_state_dim * pops)
-                    if not h_locality:
-                        h_locality = "population"
                 else:
                     H_size = int(h_state_dim * n_neurons_realized)
                     if not h_locality:
@@ -1300,7 +1351,12 @@ def format_canonical_text_bundle(summary: dict[str, Any]) -> str:
     H_ev = summary.get("H_evidence") or H.get("evidence") or []
     ev_str = f" evidence={','.join(H_ev[:2])}" if H_ev else ""
     lines.append(f"  H:        {H.get('size')} (h_state_dim={H.get('h_state_dim')} locality={H.get('locality')} H_status={H_status_txt}{ev_str}; RBS exists independently of HDP — HDP is only one F_W(H); 0 when absent)")
-    lines.append(f"  W:        {W.get('n_edges')} weights (+τ catalog {W.get('tau_catalog')})  total Θ size ≈ {N_static + (X.get('per_step') or 0) + (H.get('size') or 0) + (W.get('n_edges') or 0)} scalars per snapshot (positions {Theta.get('positions',{}).get('size')} extra geometry)")
+    total_theta_scalars = (
+        f"{N_static + (X.get('per_step') or 0) + (H.get('size') or 0) + (W.get('n_edges') or 0)}"
+        if isinstance(N_static, (int, float)) and not isinstance(N_static, bool)
+        else "?"
+    )
+    lines.append(f"  W:        {W.get('n_edges')} weights (+τ catalog {W.get('tau_catalog')})  total Θ size ≈ {total_theta_scalars} scalars per snapshot (positions {Theta.get('positions',{}).get('size')} extra geometry)")
     tax = summary.get("taxonomy", {})
     if tax:
         lines.append("")
@@ -1350,13 +1406,6 @@ def format_canonical_text_bundle(summary: dict[str, Any]) -> str:
             if isinstance(block, dict):
                 items = ", ".join(f"{name}{':'+str(v.get('shape')) if v.get('shape') else ''}" for name, v in block.items())
                 lines.append(f"  {k}: {items}")
-    for k in ("STATE", "SOURCE", "FIELD", "PROBE", "DERIVED"):
-        block = ob.get(k, {})
-        if isinstance(block, dict) and k not in (nodes or {}):
-            if nodes:
-                continue
-            items = ", ".join(f"{name}{':'+str(v.get('shape')) if v.get('shape') else ''}" for name, v in block.items())
-            lines.append(f"  {k}: {items}")
     if nodes:
         for k in ("STATE", "SOURCE", "FIELD", "PROBE", "DERIVED"):
             block = ob.get(k, {})
