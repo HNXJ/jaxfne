@@ -96,3 +96,14 @@ def test_recompute_matches_within_rtol_1e_9():
     from scripts import score_emitter_checks as scorer
 
     assert scorer.compare(load_score(SCORE), scorer.compute_all(), rtol=1e-9) == []
+
+
+def test_rate_ou_variance_propagates_nan(monkeypatch):
+    import math
+
+    from scripts import score_emitter_checks as scorer
+
+    monkeypatch.setattr(scorer, "_ou_relative_error", lambda dt: float("nan") if dt == 1.0 else 0.0)
+    row = scorer.check_rate_ou_stationary_variance()
+    assert math.isnan(row["error"])
+    assert row["pass"] is False

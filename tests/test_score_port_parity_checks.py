@@ -91,3 +91,13 @@ def test_recompute_matches_within_rtol_1e_9():
     from scripts import score_port_parity_checks as scorer
 
     assert scorer.compare(load_score(SCORE), fresh_doc(), rtol=1e-9) == []
+
+
+def test_load_test_raises_import_error_when_spec_missing(monkeypatch):
+    import pytest
+
+    from scripts import score_port_parity_checks as scorer
+
+    monkeypatch.setattr(scorer.importlib.util, "spec_from_file_location", lambda *a, **kw: None)
+    with pytest.raises(ImportError, match="cannot load test module"):
+        scorer._load_test("nonexistent_stem")

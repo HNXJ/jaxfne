@@ -125,3 +125,38 @@ def test_tightened_tolerance_flips_a_pass_to_false(monkeypatch):
     monkeypatch.setitem(scorer.TOLERANCES, "gsgd_quadratic_minimum",
                         tuple(v * 1e-6 for v in scorer.TOLERANCES["gsgd_quadratic_minimum"]))
     assert scorer.check_gsgd_quadratic_minimum()["pass"] is False
+
+
+def test_layer_shuffle_null_rejects_unmoved_gamma_or_wrong_perm(monkeypatch):
+    from scripts import score_objective_optimizer_checks as scorer
+
+    monkeypatch.setattr(
+        scorer.ob,
+        "layer_shuffle_null",
+        lambda r, rng=None: {
+            "alpha_beta_shuffled": r["alpha_beta"][::-1].copy(),
+            "gamma_shuffled": r["gamma"].copy(),
+            "null_type": "layer_shuffle",
+        },
+    )
+    with pytest.raises(AssertionError, match="gamma"):
+        scorer.check_layer_shuffle_null_permutes()
+
+
+def test_layer_shuffle_null_rejects_different_permutation_for_gamma(monkeypatch):
+    import numpy as np
+
+    from scripts import score_objective_optimizer_checks as scorer
+
+    def _mismatched(r, rng=None):
+        p1 = rng.permutation(len(r["alpha_beta"]))
+        p2 = np.roll(p1, 1)
+        return {
+            "alpha_beta_shuffled": r["alpha_beta"][p1],
+            "gamma_shuffled": r["gamma"][p2],
+            "null_type": "layer_shuffle",
+        }
+
+    monkeypatch.setattr(scorer.ob, "layer_shuffle_null", _mismatched)
+    row = scorer.check_layer_shuffle_null_permutes()
+    assert row["pass"] is False

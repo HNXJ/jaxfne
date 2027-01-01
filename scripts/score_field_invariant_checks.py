@@ -118,7 +118,7 @@ def check_operator_superposition():
     W64 = W.astype(np.float64)
     ref1 = s1.astype(np.float64) @ W64.T
     ref2 = s2.astype(np.float64) @ W64.T
-    scale = float(max(np.abs(ref1).max(), np.abs(ref2).max()))
+    scale = _score_common.max_err((np.abs(ref1).max(), np.abs(ref2).max()))
     assert scale > 0, "fixture must produce a signal"
     atol, rtol = TOLERANCES["operator_superposition"]
 
@@ -128,7 +128,7 @@ def check_operator_superposition():
 
     error = 0.0
     for op in operators:
-        error = max(error, worst_ratio(op(s1 + s2), ref1 + ref2), worst_ratio(op(a * s1), a * ref1))
+        error = _score_common.max_err((error, worst_ratio(op(s1 + s2), ref1 + ref2), worst_ratio(op(a * s1), a * ref1)))
     tolerance = 1.0
     return _row(error, tolerance,
                 "superposition and scaling against Y = S W^T (float64 numpy hand formula; seed 100)",
@@ -214,7 +214,7 @@ def check_poisson_1d_flux_magnitude():
         dx, src, sink, flux, residual = _poisson_case(n, q)
         assert residual < 1e-3, f"N={n} residual {residual} past the converged threshold"
         inside_mean = float(np.mean(flux[src:sink]))
-        worst = max(worst, abs(inside_mean - (-q * dx)) / (q * dx))
+        worst = _score_common.max_err((worst, abs(inside_mean - (-q * dx)) / (q * dx)))
     (rtol,) = TOLERANCES["poisson_1d_flux_magnitude"]
     return _row(worst, rtol,
                 "Gauss's law: interior flux = -Q dx at N = 21, 41, 81 (signed, relative)",
@@ -227,7 +227,7 @@ def check_poisson_1d_flux_span():
     assert residual < 1e-3, f"N=81 residual {residual} past the converged threshold"
     outside = np.concatenate([flux[:src], flux[sink:]])
     inside = flux[src:sink]
-    error = max(float(np.abs(outside).max()), float(np.std(inside)))
+    error = _score_common.max_err((np.abs(outside).max(), np.std(inside)))
     (atol,) = TOLERANCES["poisson_1d_flux_span"]
     return _row(error, atol,
                 "Gauss's law: flux zero outside [src, sink) and constant inside (N = 81, absolute)",

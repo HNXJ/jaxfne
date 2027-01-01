@@ -111,13 +111,14 @@ def check_spectral_gc_var1():
 
 def check_reverse_direction_near_zero():
     """gc_yx of the same fixture stays below the test's bound at every probe frequency (test line 63)."""
-    got = _pinned_spectra()["gc_yx"]
+    got = np.asarray(_pinned_spectra()["gc_yx"], dtype=float)
     error = float(np.max(got))
     tolerance = TOLERANCES["reverse_direction_near_zero"]
+    passed = bool(np.all(np.isfinite(got)) and float(np.min(got)) >= 0.0 and error < tolerance)
     return _row(error, tolerance,
                 f"y -> x spectrum of the x -> y fixture reads zero: max gc_yx at "
                 f"{', '.join(f'{f:g}' for f in FREQS)} Hz (absolute)",
-                error < tolerance)
+                passed)
 
 
 CHECKS = (

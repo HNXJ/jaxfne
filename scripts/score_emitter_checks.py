@@ -228,7 +228,7 @@ def _ou_relative_error(dt_ms):
 
 def check_rate_ou_stationary_variance():
     """Stationary OU variance at dt 0.1 and 1.0 against sigma^2/(2-dt/tau) (rel 0.05, seed 3)."""
-    error = max(_ou_relative_error(dt) for dt in (0.1, 1.0))
+    error = _score_common.max_err(_ou_relative_error(dt) for dt in (0.1, 1.0))
     (tolerance,) = TOLERANCES["rate_ou_stationary_variance"]
     return _row(error, tolerance,
                 "Euler-Maruyama stationary variance sigma^2/(2-dt/tau), seed 3",
@@ -243,8 +243,8 @@ def check_rate_transfer_functions():
     tl = rate_transfer(np.array([-2.0, -1.0, 0.0, 1.0]), "threshold_linear", 1.0)
     sig = rate_transfer(np.array([-100.0, 0.0, 1.0, 100.0]), "sigmoid", 1.0)
     sig_want = [0.0, 1.0, 2.0 / (1.0 + math.exp(-1.0)), 2.0]
-    error = max(float(np.abs(tl - [0.0, 0.0, 1.0, 2.0]).max()),
-                float(np.abs(sig - sig_want).max()))
+    error = _score_common.max_err((np.abs(tl - [0.0, 0.0, 1.0, 2.0]).max(),
+                                   np.abs(sig - sig_want).max()))
     (tolerance,) = TOLERANCES["rate_transfer_functions"]
     return _row(error, tolerance,
                 "hand transfer values ([0,0,1,2]; sigmoid 0, 1, 2/(1+e^-1), 2)",

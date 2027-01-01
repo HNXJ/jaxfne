@@ -89,13 +89,17 @@ def _relative_error(got, want):
     The tests compare element-wise at rtol with atol 0, so a reference zero
     admits only an exact zero: any nonzero value there yields inf.
     """
+    got_arr = np.asarray(got, dtype=float)
+    want_arr = np.asarray(want, dtype=float)
+    if got_arr.shape != want_arr.shape:
+        raise ValueError(f"shape mismatch: {got_arr.shape} != {want_arr.shape}")
     worst = 0.0
-    for g, w in zip(np.asarray(got, dtype=float).flat, np.asarray(want, dtype=float).flat):
+    for g, w in zip(got_arr.flat, want_arr.flat, strict=True):
         if w == 0.0:
             e = 0.0 if g == 0.0 else float("inf")
         else:
             e = abs(g - w) / abs(w)
-        worst = max(worst, e)
+        worst = _score_common.max_err((worst, e))
     return worst
 
 
@@ -105,7 +109,7 @@ def check_istdp_alpha_paper_value():
         got = float(istdp_alpha())
         resolved = float(resolve_istdp_params({})["alpha"])
     paper = 0.12
-    error = max(abs(got - paper), abs(resolved - paper))
+    error = _score_common.max_err((abs(got - paper), abs(resolved - paper)))
     (rel,) = TOLERANCES["istdp_alpha_paper_value"]
     tolerance = rel * paper
     return _row(error, tolerance, "paper value alpha = 2*rho0*tau = 0.12 (Vogels et al. 2011)",
@@ -143,7 +147,7 @@ def check_istdp_pre_depresses():
         dw = np.asarray(upd.d_theta["edge_weight"], dtype=float)
     want_aux = np.array([[1.0 / DT_MS, 0.0]])
     want_dw = np.array([ETA * (0.0 - ALPHA) / DT_MS])
-    error = max(_relative_error(d_aux, want_aux), _relative_error(dw, want_dw))
+    error = _score_common.max_err((_relative_error(d_aux, want_aux), _relative_error(dw, want_dw)))
     (tolerance,) = TOLERANCES["istdp_pre_depresses"]
     return _row(error, tolerance, "hand pairing update w += (0-alpha)*eta, A += 1 (Vogels et al. 2011)",
                 error <= tolerance)
@@ -158,7 +162,7 @@ def check_istdp_post_potentiates():
         dw = np.asarray(upd.d_theta["edge_weight"], dtype=float)
     want_aux = np.array([[-0.5 / TAU_MS, 1.0 / DT_MS]])
     want_dw = np.array([ETA * 0.5 / DT_MS])
-    error = max(_relative_error(d_aux, want_aux), _relative_error(dw, want_dw))
+    error = _score_common.max_err((_relative_error(d_aux, want_aux), _relative_error(dw, want_dw)))
     (tolerance,) = TOLERANCES["istdp_post_potentiates"]
     return _row(error, tolerance, "hand pairing update w += A_pre*eta with A_pre = 0.5 (Vogels et al. 2011)",
                 error <= tolerance)
@@ -267,7 +271,7 @@ def check_rbd_d2a_analytic_bracket():
     t = np.array([50.0, 500.0, 1500.0])
     analytic = _f1_closed_form(h0, t, tau_k_ms)
     idx = (t / dt_ms).astype(int) - 1
-    error = float(max(abs(traj[ix] - analytic[i]) for i, ix in enumerate(idx)))
+    error = _score_common.max_err(abs(traj[ix] - analytic[i]) for i, ix in enumerate(idx))
     (threshold,) = TOLERANCES["rbd_d2a_analytic_bracket"]
     return _row(error, threshold,
                 "scorer-side closed form H_K(t) = 1 + (H0-1) exp(-t/tau_K) (kernel seed 0)",

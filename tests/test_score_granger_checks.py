@@ -113,3 +113,11 @@ def test_analytic_reference_is_zero_without_coupling():
     from scripts import score_granger_checks as scorer
 
     np.testing.assert_allclose(scorer.analytic_gc_xy(scorer.FREQS, scorer.DT_MS, 0.0), 0.0, atol=1e-15)
+
+
+@pytest.mark.parametrize("bad_vals", [[-0.5, 0.0, 0.001], [float("nan"), 0.0, 0.0], [float("inf"), 0.0, 0.0]])
+def test_reverse_direction_rejects_negative_or_non_finite_values(monkeypatch, bad_vals):
+    from scripts import score_granger_checks as scorer
+
+    monkeypatch.setattr(scorer, "_pinned_spectra", lambda: {"gc_yx": np.array(bad_vals, dtype=float)})
+    assert scorer.check_reverse_direction_near_zero()["pass"] is False

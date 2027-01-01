@@ -121,8 +121,8 @@ def check_polarity_null_flips_sign():
     """source_polarity_flip_null returns minus each profile (its docstring: invert profiles)."""
     r = _readout(11)
     out = ob.source_polarity_flip_null(r)
-    error = max(np.abs(out["alpha_beta_shuffled"] - (-r["alpha_beta"])).max(),
-                np.abs(out["gamma_shuffled"] - (-r["gamma"])).max())
+    error = _score_common.max_err((np.abs(out["alpha_beta_shuffled"] - (-r["alpha_beta"])).max(),
+                                   np.abs(out["gamma_shuffled"] - (-r["gamma"])).max()))
     return _row("polarity_null_flips_sign", error, _profile_scale(r),
                 "minus its input, exact negation of both profiles", "objective")
 
@@ -130,10 +130,16 @@ def check_polarity_null_flips_sign():
 def check_layer_shuffle_null_permutes():
     """layer_shuffle_null returns a permutation of each profile's rows (sorted values equal the input's)."""
     r = _readout(12)
+    perm = np.random.default_rng(13).permutation(len(r["alpha_beta"]))
     out = ob.layer_shuffle_null(r, rng=np.random.default_rng(13))
     assert not np.array_equal(out["alpha_beta_shuffled"], r["alpha_beta"]), "fixture must move rows"
-    error = max(np.abs(np.sort(out["alpha_beta_shuffled"]) - np.sort(r["alpha_beta"])).max(),
-                np.abs(np.sort(out["gamma_shuffled"]) - np.sort(r["gamma"])).max())
+    assert not np.array_equal(out["gamma_shuffled"], r["gamma"]), "fixture must move gamma rows"
+    error = _score_common.max_err((
+        np.abs(np.sort(out["alpha_beta_shuffled"]) - np.sort(r["alpha_beta"])).max(),
+        np.abs(np.sort(out["gamma_shuffled"]) - np.sort(r["gamma"])).max(),
+        np.abs(out["alpha_beta_shuffled"] - r["alpha_beta"][perm]).max(),
+        np.abs(out["gamma_shuffled"] - r["gamma"][perm]).max(),
+    ))
     return _row("layer_shuffle_null_permutes", error, _profile_scale(r),
                 "sorted values of the input, the multiset a permutation keeps", "objective")
 
@@ -149,8 +155,8 @@ def check_uniform_gain_null_scales():
     gain = float(np.random.default_rng(seed).uniform(0.1, 1.0))
     assert 0.1 <= gain <= 1.0, "fixture gain must lie in the documented range"
     out = ob.uniform_gain_null(r, gain_min=0.1, rng=np.random.default_rng(seed))
-    error = max(np.abs(out["alpha_beta_shuffled"] - gain * r["alpha_beta"]).max(),
-                np.abs(out["gamma_shuffled"] - gain * r["gamma"]).max())
+    error = _score_common.max_err((np.abs(out["alpha_beta_shuffled"] - gain * r["alpha_beta"]).max(),
+                                   np.abs(out["gamma_shuffled"] - gain * r["gamma"]).max()))
     return _row("uniform_gain_null_scales", error, _profile_scale(r),
                 "input times the seeded generator's first uniform(0.1, 1) draw", "objective")
 
@@ -163,14 +169,14 @@ def check_synchrony_metric_limits():
     complementary = np.column_stack([col, 1.0 - col])
     got_identical = ob.compute_synchrony_metric(identical, bin_ms=1.0, dt_ms=1.0)
     got_complementary = ob.compute_synchrony_metric(complementary, bin_ms=1.0, dt_ms=1.0)
-    error = max(abs(got_identical - 1.0), abs(got_complementary - 0.0))
+    error = _score_common.max_err((abs(got_identical - 1.0), abs(got_complementary - 0.0)))
     return _row("synchrony_metric_limits", error, 1.0,
                 "closed form: identical channels 1; one complementary pair r = -1, clipped to 0", "objective")
 
 
 def check_null_samples_closed_form():
     """null_samples_for_sigma_precision gives ceil(1 + 1 / (2 rse^2)) at four precisions."""
-    error = max(abs(ob.null_samples_for_sigma_precision(rse) - n) for rse, n in NULL_SAMPLE_CASES)
+    error = _score_common.max_err(abs(ob.null_samples_for_sigma_precision(rse) - n) for rse, n in NULL_SAMPLE_CASES)
     return _row("null_samples_closed_form", error, 1.0,
                 "n = ceil(1 + 1/(2 rse^2)): 3, 5, 9 and 33 samples at rse 0.5, 0.4, 0.25 and 0.125", "objective")
 
@@ -181,8 +187,8 @@ def check_spectrolaminar_score_known_profile():
     ideal = ob.spectrolaminar_profile_score({"alpha_beta": p.copy(), "gamma": p.copy()}, p, p)
     reversed_readout = {"alpha_beta": p[::-1].copy(), "gamma": p[::-1].copy()}
     flipped = ob.spectrolaminar_profile_score(reversed_readout, p, p)
-    error = max(abs(ideal["profile_score_percent"] - 100.0),
-                abs(flipped["profile_score_percent"] - 100.0 * math.exp(-2.4)))
+    error = _score_common.max_err((abs(ideal["profile_score_percent"] - 100.0),
+                                   abs(flipped["profile_score_percent"] - 100.0 * math.exp(-2.4))))
     return _row("spectrolaminar_score_known_profile", error, 100.0,
                 "100 for an ideal readout; 100 exp(-3 x 0.8) for the reversed profile (MSE 0.4 per band)",
                 "objective")

@@ -64,6 +64,8 @@ def _load_test(stem):
     """The pinned test module, loaded by path, so its oracle helpers and inputs are the test's own."""
     path = TESTS / f"{stem}.py"
     spec = importlib.util.spec_from_file_location(f"_pinned_{stem}", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load test module from {path}")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -100,7 +102,7 @@ def check_adex_single_cell_oracle():
         assert spk[:, j].sum() > 0, f"{lab} must spike under 300 pA"
     mismatches = int(np.count_nonzero(spk != spk_o))
     rtol, atol = TOLERANCES["adex_single_cell_oracle"]
-    error = max(_ratio(V_mV, V_o * 1e3, rtol, atol), _ratio(w_pA, w_o * 1e12, rtol, atol), float(mismatches))
+    error = _score_common.max_err((_ratio(V_mV, V_o * 1e3, rtol, atol), _ratio(w_pA, w_o * 1e12, rtol, atol), float(mismatches)))
     return _row(
         error, 1.0, "float64 NumPy transcription of caminos_jax.adex_step (SI units)", error <= 1.0,
         test="tests/test_emitters_adex.py:165",
@@ -133,8 +135,8 @@ def check_adex_network_oracle():
             assert spk.sum(axis=0).min() > 0, "both cells must spike in the network run"
             V_o, spk_o = t._oracle_network(labels, edges, t.N_STEPS_STEP, I_pA * 1e-12, decay, step_order)
             mismatches = int(np.count_nonzero(spk != spk_o))
-            cases[f"{decay}/{step_order}"] = max(_ratio(V_mV, V_o * 1e3, rtol, atol), float(mismatches))
-    error = max(cases.values())
+            cases[f"{decay}/{step_order}"] = _score_common.max_err((_ratio(V_mV, V_o * 1e3, rtol, atol), float(mismatches)))
+    error = _score_common.max_err(cases.values())
     return _row(
         error, 1.0, "float64 NumPy hand-coded loop of the two-cell network (transcription)", error <= 1.0,
         test="tests/test_emitters_adex.py:196", cases=cases,
@@ -145,7 +147,7 @@ def check_multicomp_hh_jaxley():
     """Four-compartment HH cell under a step current against jaxley 0.14.0 jx.integrate (rtol 1e-12, atol 1e-9)."""
     reference = "jaxley 0.14.0 jx.integrate, external"
     try:
-        jaxley = require_jaxley()  # installs the jnp.clip(a_max=) shim jaxley 0.13 needs
+        jaxley = require_jaxley()  # installs the jnp.clip(a_max=) shim jaxley 0.14.0 needs
     except ImportError:
         return _skipped(reference, "jaxley not installed")
     t = _load_test("test_hh_multicompartment")
@@ -172,8 +174,8 @@ def check_multicomp_hh_jaxley():
             gate_init=0.2, record_v=True,
         )
         v_ours = np.asarray(out["V_mV"])[:, 0, :]
-    error = max(_ratio(v_ours[:, i], v_oracle[i, 1:], rtol, atol) for i in range(4))
-    worst_abs = max(float(np.max(np.abs(v_ours[:, i] - v_oracle[i, 1:]))) for i in range(4))
+    error = _score_common.max_err(_ratio(v_ours[:, i], v_oracle[i, 1:], rtol, atol) for i in range(4))
+    worst_abs = _score_common.max_err(np.max(np.abs(v_ours[:, i] - v_oracle[i, 1:])) for i in range(4))
     return _row(error, 1.0, reference, error <= 1.0,
                 test="tests/test_hh_multicompartment.py:44", worst_abs_deviation_mV=worst_abs)
 
@@ -191,10 +193,10 @@ def check_gsdr_mcdp_oracle_zscored():
     want_a = t._oracle_factors(v, pre_a, post_a, 10)
     want_g = t._oracle_factors(v, pre_g, post_g, 10)
     rtol, atol = TOLERANCES["gsdr_mcdp_oracle_zscored"]
-    error = max(_ratio(got_a, want_a, rtol, atol), _ratio(got_g, want_g, rtol, atol))
+    error = _score_common.max_err((_ratio(got_a, want_a, rtol, atol), _ratio(got_g, want_g, rtol, atol)))
     return _row(error, 1.0, "float64 NumPy transcription of the lane oracle (PORT_SPEC section 10)",
                 error <= 1.0, test="tests/test_gsdr_mcdp.py:64", seed=23,
-                worst_abs_deviation=float(max(np.max(np.abs(got_a - want_a)), np.max(np.abs(got_g - want_g)))))
+                worst_abs_deviation=_score_common.max_err((np.max(np.abs(got_a - want_a)), np.max(np.abs(got_g - want_g)))))
 
 
 CHECKS = (

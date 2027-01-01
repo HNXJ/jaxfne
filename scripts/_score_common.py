@@ -9,9 +9,46 @@ arguments; each scorer binds them in thin wrappers that read its module globals 
 import contextlib
 import json
 import math
+import os
 import sys
+import tempfile
 
 import jax
+
+
+def max_err(values):
+    """Maximum of values that propagates NaN instead of dropping it like builtin max."""
+    vals = [float(v) for v in values]
+    if not vals:
+        raise ValueError("max_err() arg is an empty sequence")
+    if any(math.isnan(v) for v in vals):
+        return float("nan")
+    return max(vals)
+
+
+def _reject_non_finite_constant(token):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON key: {k!r}")
+        obj[k] = v
+    return obj
+
+
+def _load_json_strict(path):
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _is_finite_real(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 @contextlib.contextmanager
@@ -36,7 +73,10 @@ def compare(old, new, rtol, noise_fraction, skippable=False):
     for name in old["checks"]:
         o, n = old["checks"][name], new["checks"][name]
         if skippable and "skipped" in n and "skipped" not in o:
-            # This environment lacks the check's optional dependency; the stored row stands.
+            if o.get("pass") is not True:
+                bad.append(f"{name}: stored row did not pass (pass={o.get('pass')!r}) and cannot be skipped")
+                continue
+            # This environment lacks the check's optional dependency; the stored passing row stands.
             continue
         if skippable and ("skipped" in o) != ("skipped" in n):
             bad.append(f"{name}: skipped {('skipped' in o)} != {('skipped' in n)}")
@@ -47,6 +87,9 @@ def compare(old, new, rtol, noise_fraction, skippable=False):
             continue
         if o["pass"] != n["pass"]:
             bad.append(f"{name}.pass: {o['pass']!r} != {n['pass']!r}")
+        if not (_is_finite_real(o["tolerance"]) and _is_finite_real(n["tolerance"])):
+            bad.append(f"{name}.tolerance: non-finite tolerance {o['tolerance']!r} vs {n['tolerance']!r}")
+            continue
         for key in ("error", "tolerance"):
             if math.isclose(o[key], n[key], rel_tol=rtol, abs_tol=1e-15):
                 continue
@@ -64,11 +107,15 @@ def compare(old, new, rtol, noise_fraction, skippable=False):
 def check(doc, score_path, rtol, noise_fraction, skippable=False):
     """Exit status of --check: 0 when the stored score agrees with the fresh document, else 1."""
     try:
-        stored = json.loads(score_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        stored = _load_json_strict(score_path)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
         print(f"error: cannot read {score_path}: {exc}", file=sys.stderr)
         return 1
-    bad = compare(stored, doc, rtol, noise_fraction, skippable)
+    try:
+        bad = compare(stored, doc, rtol, noise_fraction, skippable)
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        print(f"error: invalid score document {score_path}: {exc}", file=sys.stderr)
+        return 1
     if bad:
         for line in bad:
             print(f"mismatch: {line}", file=sys.stderr)
@@ -84,10 +131,26 @@ def check(doc, score_path, rtol, noise_fraction, skippable=False):
     return 0
 
 
+def _atomic_write_text(path, payload):
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+
+
 def write(doc, out_dir, score_path, readme_path, readme_text):
     """Write score.json, and the README beside it when none exists (an existing README is left as is)."""
+    payload = json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    if score_path.is_symlink():
+        raise OSError(f"refusing to write symlink: {score_path}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    with open(score_path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+    _atomic_write_text(score_path, payload)
     if not readme_path.is_file():
-        readme_path.write_text(readme_text, encoding="utf-8", newline="\n")
+        _atomic_write_text(readme_path, readme_text)
