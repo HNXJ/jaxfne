@@ -145,24 +145,46 @@ def line_source_lfp(
     pos = jnp.asarray(positions)
     if q.ndim != 2 or pos.ndim != 2 or pos.shape[1] != 3 or pos.shape[0] != q.shape[1]:
         raise ValueError(f"source [T, N] and positions [N, 3] required, got {q.shape} and {pos.shape}")
+    if _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(positions))), positions) is False:
+        raise ValueError("positions must be finite")
     if axis not in (0, 1, 2):
         raise ValueError(f"axis must be 0, 1 or 2, got {axis}")
-    if not conductivity > 0:
-        raise ValueError(f"conductivity must be > 0, got {conductivity}")
-    if not min_distance > 0:
-        raise ValueError(f"min_distance must be > 0, got {min_distance}")
+    cond_arr = jnp.asarray(conductivity)
+    if cond_arr.ndim != 0 or _host_bool(
+        lambda: jnp.isfinite(jnp.asarray(conductivity)) & (jnp.asarray(conductivity) > 0),
+        conductivity,
+    ) is False:
+        raise ValueError(f"conductivity must be finite and > 0, got {conductivity}")
+    md_arr = jnp.asarray(min_distance)
+    if md_arr.ndim != 0 or _host_bool(
+        lambda: jnp.isfinite(jnp.asarray(min_distance)) & (jnp.asarray(min_distance) > 0),
+        min_distance,
+    ) is False:
+        raise ValueError(f"min_distance must be finite and > 0, got {min_distance}")
     n = pos.shape[0]
     length = _validate_dendrite_length(dendrite_length, n, pos.dtype)
     lateral = [k for k in range(3) if k != axis]
     xy = pos[:, lateral]
-    exy = xy.mean(axis=0) if electrode_xy is None else jnp.asarray(electrode_xy, dtype=pos.dtype)
+    if electrode_xy is None:
+        exy = xy.mean(axis=0)
+    else:
+        exy = jnp.asarray(electrode_xy, dtype=pos.dtype)
+        if exy.shape != (2,):
+            raise ValueError(f"electrode_xy must have shape (2,), got {exy.shape}")
+        if _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(electrode_xy, dtype=pos.dtype))), electrode_xy) is False:
+            raise ValueError("electrode_xy must be finite")
     dxy = xy - exy
     r2 = jnp.sum(dxy * dxy, axis=1)
     safe_r2 = jnp.where(r2 > 0.0, r2, 1.0)
     r_xy = jnp.where(r2 > 0.0, jnp.sqrt(safe_r2), 0.0)
     rho = jnp.maximum(r_xy, min_distance)[None, :]
     z = pos[:, axis][None, :]
-    zc = jnp.asarray(contact_depths, dtype=pos.dtype).reshape(-1, 1)
+    zc_raw = jnp.asarray(contact_depths, dtype=pos.dtype)
+    if zc_raw.ndim > 1 or zc_raw.size == 0:
+        raise ValueError(f"contact_depths must be a non-empty 1D sequence, got shape {zc_raw.shape}")
+    if _host_bool(lambda: jnp.all(jnp.isfinite(jnp.asarray(contact_depths, dtype=pos.dtype))), contact_depths) is False:
+        raise ValueError("contact_depths must be finite")
+    zc = zc_raw.reshape(-1, 1)
     dz = z - zc
     r0 = jnp.sqrt(rho**2 + dz**2)
     soma = 1.0 / r0

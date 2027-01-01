@@ -768,9 +768,14 @@ def finite_coherence_ephaptic_calibration(
     ns = _array(n_sim, out_dtype)
     nb = _array(nb_arg, out_dtype)
     c_s = _array(coherence_sim, out_dtype)
+    if not _is_traced(c_s):
+        cs_np = np.asarray(jax.device_get(c_s), dtype=np.float64)
+        if not np.all(np.isfinite(cs_np)) or not np.all((cs_np >= 0.0) & (cs_np <= 1.0)):
+            raise ValueError("coherence_sim must be finite and in [0, 1]")
 
     # Derive effective biological pairwise coherence BEFORE calling density_conservation_scale
     # so cross_to_self_ratio = c * (n_bio - 1) and coherence_bio = c are strictly identical.
+    valid_m = True
     if cross_to_self_ratio is not None:
         m_bio = _array(cross_to_self_ratio, out_dtype)
         _check_nonneg_finite_eager(m_bio, "cross_to_self_ratio")
@@ -781,6 +786,7 @@ def finite_coherence_ephaptic_calibration(
             if np.any(mb_np > max_m):
                 raise ValueError("cross_to_self_ratio must be <= max(n_bio - 1, 0)")
         c_b_eff = jnp.where(nb > 1.0, m_bio / jnp.maximum(nb - 1.0, 1.0), 0.0)
+        valid_m = jnp.isfinite(m_bio) & (m_bio >= 0.0) & (m_bio <= jnp.maximum(nb - 1.0, 0.0))
     else:
         c_b_eff = c_s if coherence_bio is None else _array(coherence_bio, out_dtype)
         if not _is_traced(c_b_eff):
@@ -789,6 +795,12 @@ def finite_coherence_ephaptic_calibration(
                 raise ValueError("coherence_bio must be finite and in [0, 1]")
         m_bio = c_b_eff * jnp.maximum(nb - 1.0, 0.0)
 
+    valid_coh = (
+        jnp.isfinite(c_s) & (c_s >= 0.0) & (c_s <= 1.0)
+        & jnp.isfinite(c_b_eff) & (c_b_eff >= 0.0) & (c_b_eff <= 1.0)
+        & valid_m
+    )
+
     beta = density_conservation_scale(
         ns,
         nb,
@@ -796,17 +808,23 @@ def finite_coherence_ephaptic_calibration(
         coherence_sim=c_s,
         coherence_bio=c_b_eff,
     )
-    finite_coh_power_ratio = (nb * (1.0 + m_bio)) / (
-        ns * (1.0 + c_s * jnp.maximum(ns - 1.0, 0.0))
+    safe_cs = jnp.where(valid_coh, c_s, jnp.asarray(0.0, dtype=out_dtype))
+    finite_coh_power_ratio = jnp.where(
+        valid_coh,
+        (nb * (1.0 + m_bio)) / (ns * (1.0 + safe_cs * jnp.maximum(ns - 1.0, 0.0))),
+        jnp.asarray(jnp.nan, dtype=out_dtype),
     )
 
     if target_rms_mv_per_mm is not None and model_rms_mv_per_mm is not None:
-        t_rms = _array(target_rms_mv_per_mm, beta.dtype)
-        m_rms = _array(model_rms_mv_per_mm, beta.dtype)
+        t_raw = _array(target_rms_mv_per_mm)
+        m_raw = _array(model_rms_mv_per_mm)
+        rms_dtype = jnp.promote_types(beta.dtype, jnp.result_type(t_raw, m_raw))
+        t_rms = _array(t_raw, rms_dtype)
+        m_rms = _array(m_raw, rms_dtype)
         _check_positive_finite_eager(t_rms, "target_rms_mv_per_mm")
         _check_positive_finite_eager(m_rms, "model_rms_mv_per_mm")
         calibration_mode = "rms_field"
-        alpha_cal = t_rms / m_rms
+        alpha_cal = jnp.where(valid_coh, t_rms / m_rms, jnp.asarray(jnp.nan, dtype=rms_dtype))
         power_factor = alpha_cal * alpha_cal
         rms_factor = alpha_cal
     else:

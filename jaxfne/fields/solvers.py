@@ -193,31 +193,39 @@ def experimental_poisson_1d(
     if not _is_traced(dx):
         _check_positive_finite_eager(dx, "dx")
     dx_arr = jnp.asarray(dx, dtype=solve_dtype)
-    safe_dx = jnp.where(jnp.isfinite(dx_arr) & (dx_arr > 0.0), dx_arr, jnp.nan) if _is_traced(dx) else dx
+    safe_dx = jnp.where(jnp.isfinite(dx_arr) & (dx_arr > 0.0), dx_arr, jnp.nan) if _is_traced(dx) else dx_arr
 
     sources_jnp = jnp.asarray(sources, dtype=solve_dtype)
+    if sources_jnp.ndim != 1 or sources_jnp.shape[0] < 1:
+        raise ValueError(f"sources must be a non-empty 1D array, got shape {sources_jnp.shape}")
     if not _is_traced(sources_jnp):
         if not np.all(np.isfinite(np.asarray(jax.device_get(sources_jnp), dtype=np.float64))):
             raise ValueError("sources must be finite")
     N = sources_jnp.shape[0]
 
     cond_arr = jnp.asarray(conductivity, dtype=solve_dtype)
+    if cond_arr.ndim not in (0, 1):
+        raise ValueError(
+            f"conductivity must be a scalar or 1D array of shape (N-1,)={N - 1}, got shape {cond_arr.shape}"
+        )
     layered = cond_arr.ndim > 0
-    if layered and cond_arr.shape[0] != N - 1:
+    if layered and cond_arr.shape != (N - 1,):
         raise ValueError(
             f"conductivity array must have shape (N-1,)={N - 1}, got {cond_arr.shape}"
         )
 
+    if not _is_traced(cond_arr):
+        _check_positive_finite_eager(cond_arr, "conductivity")
+
     b = -sources_jnp
     sigma_face = cond_arr if layered else jnp.full((max(N - 1, 0),), cond_arr, dtype=solve_dtype)
-    if N > 1 and not _is_traced(sigma_face):
-        _check_positive_finite_eager(sigma_face, "conductivity")
 
     # Unified O(N) telescopic-flux solve for the 1D Neumann Laplacian with mean-zero gauge:
     # A = -(1/dx^2) D^T diag(sigma_face) D. Projecting b onto 1^perp makes the singular
     # system consistent and uniquely solvable by forward flux cumsum + mean-zero centering.
     if N == 1:
-        invalid_1 = (~jnp.isfinite(sources_jnp)) | (~jnp.isfinite(safe_dx)) | (safe_dx <= 0.0)
+        invalid_cond_1 = jnp.asarray(False) if layered else ((~jnp.isfinite(cond_arr)) | (cond_arr <= 0.0))
+        invalid_1 = (~jnp.isfinite(sources_jnp)) | (~jnp.isfinite(safe_dx)) | (safe_dx <= 0.0) | invalid_cond_1
         phi = jnp.where(invalid_1, jnp.nan, jnp.zeros((1,), dtype=solve_dtype))
         b_perp = jnp.zeros((1,), dtype=solve_dtype)
         a_phi = jnp.zeros((1,), dtype=solve_dtype)
@@ -270,7 +278,7 @@ def experimental_poisson_1d(
         else:
             relative_residual_norm = residual_norm / b_norm
             source_compatibility_error = float(jnp.linalg.norm(b - b_perp)) / b_norm
-        compatibility_residual = float(jnp.abs(jnp.sum(sources_jnp)) * dx)
+        compatibility_residual = float(jnp.abs(jnp.sum(sources_jnp)) * dx_arr)
 
         denom_num = a_frob_f * phi_norm + b_perp_norm if phi_finite else float("nan")
         if not phi_finite or not np.isfinite(projected_residual_norm):
@@ -318,7 +326,7 @@ def experimental_poisson_1d(
         "precision": precision,
     }
     if not is_traced:
-        _sign_manifest(manifest, dx=dx, sources=sources_jnp, conductivity=cond_arr, phi=phi, residual=residual)
+        _sign_manifest(manifest, dx=dx_arr, sources=sources_jnp, conductivity=cond_arr, phi=phi, residual=residual)
 
     return phi, residual, manifest
 
@@ -332,6 +340,7 @@ def experimental_poisson_1d_from_neuron_table(
     z_max: "float | None" = None,
     boundary: str = "mean_zero_neumann",
     gauge: str = "mean_zero",
+    precision: str = "float32",
 ) -> Tuple[jax.Array, jax.Array, Dict[str, Any]]:
     """Bridge real per-neuron depth positions and source values into
     :func:`experimental_poisson_1d`'s 1D depth grid -- the first real
@@ -372,8 +381,10 @@ def experimental_poisson_1d_from_neuron_table(
         is not a universal ceiling (see :func:`experimental_poisson_1d`).
     z_min, z_max : float, optional
         Depth range for the grid; default to the min/max ``z`` actually
-        present in ``neuron_table``.
-    boundary, gauge : str
+        present in ``neuron_table``. ``bin_edges`` are the ``n_bins`` nodal
+        coordinates spanning ``[z_min, z_max]``; depths outside this range are
+        clamped to the boundary nodes ``0`` and ``n_bins - 1``.
+    boundary, gauge, precision : str
         Forwarded to :func:`experimental_poisson_1d`.
 
     Returns
@@ -386,6 +397,22 @@ def experimental_poisson_1d_from_neuron_table(
         ``(n_bins,)``, for transparency about how many neurons contributed
         to each bin -- an empty bin gets source value 0, not an error).
     """
+    if precision not in ("float32", "float64"):
+        raise ValueError(
+            f"precision must be 'float32' or 'float64', got {precision!r}"
+        )
+    if precision == "float64" and not jax.config.jax_enable_x64:
+        raise ValueError(
+            "experimental_poisson_1d_from_neuron_table(precision='float64') requires x64 "
+            "to already be enabled -- call jax.config.update('jax_enable_x64', True) "
+            "before creating any array in this process."
+        )
+    if len(neuron_table) < 1:
+        raise ValueError("neuron_table must be non-empty")
+    if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or int(n_bins) < 2:
+        raise ValueError(f"n_bins must be an integer >= 2, got {n_bins!r}")
+    n_bins = int(n_bins)
+
     z_values = np.array([row.get("z") for row in neuron_table], dtype=object)
     if any(z is None for z in z_values):
         raise ValueError(
@@ -394,17 +421,19 @@ def experimental_poisson_1d_from_neuron_table(
             "position metadata?)."
         )
     z_values = z_values.astype(np.float64)
+    if not np.all(np.isfinite(z_values)):
+        raise ValueError("neuron_table 'z' values must be finite")
     sources_np = np.asarray(sources, dtype=np.float64)
-    if sources_np.shape[0] != z_values.shape[0]:
+    if sources_np.ndim != 1 or sources_np.shape[0] != z_values.shape[0]:
         raise ValueError(
-            f"sources length {sources_np.shape[0]} must match neuron_table length "
-            f"{z_values.shape[0]}"
+            f"sources must be 1D with length matching neuron_table length "
+            f"{z_values.shape[0]}, got shape {sources_np.shape}"
         )
 
     z_lo = float(z_values.min()) if z_min is None else float(z_min)
     z_hi = float(z_values.max()) if z_max is None else float(z_max)
-    if z_hi <= z_lo:
-        raise ValueError(f"z_max ({z_hi}) must be greater than z_min ({z_lo})")
+    if not (np.isfinite(z_lo) and np.isfinite(z_hi)) or z_hi <= z_lo:
+        raise ValueError(f"z_max ({z_hi}) must be finite and greater than finite z_min ({z_lo})")
 
     bin_edges = np.linspace(z_lo, z_hi, n_bins)
     dx = float(bin_edges[1] - bin_edges[0])
@@ -417,9 +446,10 @@ def experimental_poisson_1d_from_neuron_table(
     np.add.at(binned_sources, bin_index, sources_np)
     np.add.at(neurons_per_bin, bin_index, 1)
 
+    solve_dtype = jnp.float64 if precision == "float64" else jnp.float32
     phi, residual, manifest = experimental_poisson_1d(
-        jnp.asarray(binned_sources, dtype=jnp.float32), conductivity, dx,
-        boundary=boundary, gauge=gauge,
+        jnp.asarray(binned_sources, dtype=solve_dtype), conductivity, dx,
+        boundary=boundary, gauge=gauge, precision=precision,
     )
     manifest = dict(manifest)
     manifest["bin_edges"] = bin_edges.tolist()

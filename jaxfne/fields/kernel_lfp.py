@@ -36,6 +36,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from ..validation import _asarray_fixed, _is_traced
+
 __all__ = [
     "CableCell",
     "cable_cell",
@@ -120,7 +122,7 @@ def cable_cell(sections: Sequence[Mapping]) -> CableCell:
     for s_idx, s in enumerate(sections):
         n = int(s["n"])
         p = int(s["parent"])
-        if n < 1 or (s_idx == 0) != (p == -1) or p >= s_idx:
+        if n < 1 or (s_idx == 0) != (p == -1) or (s_idx > 0 and not (0 <= p < s_idx)):
             raise ValueError(f"section {s_idx}: n must be >= 1, only section 0 has parent -1, parents precede")
         edges = np.linspace(float(s["z0"]), float(s["z1"]), n + 1)
         for k in range(n):
@@ -567,26 +569,73 @@ def apply_probe_impedance(
     Implemented as an exact exponential-ZOH ``jax.lax.scan`` (unconditionally stable, causal,
     linear, zero wrap-around). Reduces identically to ``G_DC * signal`` when ``tau_eff == 0``.
     """
-    x = jnp.asarray(signal)
-    dtype = x.dtype
-    dt = jnp.asarray(dt_ms, dtype=dtype)
-    r_e = jnp.asarray(contact_impedance_mohm, dtype=dtype)
-    c_in = jnp.asarray(shunt_capacitance_pf, dtype=dtype)
-    r_in = jnp.asarray(input_impedance_mohm, dtype=dtype)
-    g_dc = r_in / (r_e + r_in)
-    tau_ms = (r_e * r_in / (r_e + r_in)) * c_in * jnp.asarray(1e-3, dtype=dtype)
-    has_cap = tau_ms > jnp.asarray(1e-12, dtype=dtype)
-    safe_tau = jnp.where(has_cap, tau_ms, jnp.asarray(1.0, dtype=dtype))
-    a = jnp.exp(-dt / safe_tau)
+    x_raw = _asarray_fixed(signal)
+    if x_raw.ndim < 1:
+        raise ValueError("signal must have at least 1 dimension")
+    dt_raw = _asarray_fixed(dt_ms)
+    re_raw = _asarray_fixed(contact_impedance_mohm)
+    cin_raw = _asarray_fixed(shunt_capacitance_pf)
+    rin_raw = _asarray_fixed(input_impedance_mohm)
+    dtype = jnp.promote_types(
+        jnp.result_type(x_raw, dt_raw, re_raw, cin_raw, rin_raw), jnp.float32
+    )
+    x = _asarray_fixed(x_raw, dtype)
+    dt = _asarray_fixed(dt_raw, dtype)
+    r_e = _asarray_fixed(re_raw, dtype)
+    c_in = _asarray_fixed(cin_raw, dtype)
+    r_in = _asarray_fixed(rin_raw, dtype)
 
     x_moved = jnp.moveaxis(x, axis, 0)
+    if x_moved.shape[0] < 1:
+        raise ValueError(f"signal time axis (axis={axis}) must be non-empty")
+
+    if not _is_traced(dt):
+        dt_np = np.asarray(jax.device_get(dt), dtype=np.float64)
+        if not np.all(np.isfinite(dt_np)) or not np.all(dt_np > 0.0):
+            raise ValueError("dt_ms must be finite and strictly positive (> 0)")
+    if not _is_traced(r_e):
+        re_np = np.asarray(jax.device_get(r_e), dtype=np.float64)
+        if not np.all(np.isfinite(re_np)) or not np.all(re_np >= 0.0):
+            raise ValueError("contact_impedance_mohm must be finite and >= 0")
+    if not _is_traced(c_in):
+        cin_np = np.asarray(jax.device_get(c_in), dtype=np.float64)
+        if not np.all(np.isfinite(cin_np)) or not np.all(cin_np >= 0.0):
+            raise ValueError("shunt_capacitance_pf must be finite and >= 0")
+    if not _is_traced(r_in):
+        rin_np = np.asarray(jax.device_get(r_in), dtype=np.float64)
+        if not np.all(np.isfinite(rin_np)) or not np.all(rin_np > 0.0):
+            raise ValueError("input_impedance_mohm must be finite and strictly positive (> 0)")
+
+    one = jnp.asarray(1.0, dtype=dtype)
+    zero = jnp.asarray(0.0, dtype=dtype)
+    valid = (
+        jnp.isfinite(dt) & (dt > zero)
+        & jnp.isfinite(r_e) & (r_e >= zero)
+        & jnp.isfinite(c_in) & (c_in >= zero)
+        & jnp.isfinite(r_in) & (r_in > zero)
+    )
+    safe_dt = jnp.where(jnp.isfinite(dt) & (dt > zero), dt, one)
+    safe_r_e = jnp.where(jnp.isfinite(r_e) & (r_e >= zero), r_e, zero)
+    safe_c_in = jnp.where(jnp.isfinite(c_in) & (c_in >= zero), c_in, zero)
+    safe_r_in = jnp.where(jnp.isfinite(r_in) & (r_in > zero), r_in, one)
+
+    r_sum = safe_r_e + safe_r_in
+    g_dc = safe_r_in / r_sum
+    tau_ms = (safe_r_e * safe_r_in / r_sum) * safe_c_in * jnp.asarray(1e-3, dtype=dtype)
+    has_cap = tau_ms > jnp.asarray(1e-12, dtype=dtype)
+    safe_tau = jnp.where(has_cap, tau_ms, one)
+    neg_ratio = -safe_dt / safe_tau
+    a = jnp.exp(neg_ratio)
+    one_minus_a = -jnp.expm1(neg_ratio)
+
     y0 = g_dc * x_moved[0]
 
     def _step(y_prev: jax.Array, x_t: jax.Array) -> tuple[jax.Array, jax.Array]:
-        y_rc = a * y_prev + g_dc * (jnp.asarray(1.0, dtype=dtype) - a) * x_t
+        y_rc = a * y_prev + g_dc * one_minus_a * x_t
         y_next = jnp.where(has_cap, y_rc, g_dc * x_t)
         return y_next, y_next
 
     _, y_rest = jax.lax.scan(_step, y0, x_moved[1:])
     y_all = jnp.concatenate([y0[None, ...], y_rest], axis=0)
+    y_all = jnp.where(valid, y_all, jnp.asarray(jnp.nan, dtype=dtype))
     return jnp.moveaxis(y_all, 0, axis)
