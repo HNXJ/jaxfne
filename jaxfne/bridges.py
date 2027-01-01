@@ -114,17 +114,23 @@ def require_jax_fem():
 
 def _validate_positive_finite(value: Any, name: str) -> float:
     """Validate that ``value`` is a finite, positive, non-boolean real scalar."""
-    import math
+    from ._runtime_config import is_finite_real_scalar
 
-    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
-        raise ValueError(f"{name} must be > 0 and finite (not bool), got {value!r}")
-    try:
-        val = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be > 0 and finite, got {value!r}") from exc
-    if not math.isfinite(val) or val <= 0.0:
+    if not is_finite_real_scalar(value):
+        raise ValueError(f"{name} must be > 0 and finite, got {value!r}")
+    val = float(value)
+    if val <= 0.0:
         raise ValueError(f"{name} must be > 0 and finite, got {value!r}")
     return val
+
+
+def _validate_finite_real(value: Any, name: str) -> float:
+    """Validate that ``value`` is a finite, non-boolean real scalar."""
+    from ._runtime_config import is_finite_real_scalar
+
+    if not is_finite_real_scalar(value):
+        raise ValueError(f"{name} must be a finite real scalar, got {value!r}")
+    return float(value)
 
 
 def _matching_recording_rows(recs: Any, record_state: str) -> tuple[list[int] | None, Any]:
@@ -160,7 +166,7 @@ class BridgeSpec:
             "backend": self.backend,
             "status": self.status,
             "source_calibration_status": self.source_calibration_status,
-            "metadata": self.metadata,
+            "metadata": dict(self.metadata),
             "physical_amplitude_calibrated": False,
         }
 
@@ -282,7 +288,13 @@ class JaxleyTraceSpec:
 
     def __post_init__(self) -> None:
         """Validate constraints after initialization."""
-        _validate_positive_finite(self.dt_ms, "dt_ms")
+        object.__setattr__(self, "dt_ms", _validate_positive_finite(self.dt_ms, "dt_ms"))
+        if self.spike_threshold is not None:
+            object.__setattr__(
+                self,
+                "spike_threshold",
+                _validate_finite_real(self.spike_threshold, "spike_threshold"),
+            )
         if self.layout not in {"time_by_unit", "unit_by_time", "recording_by_time"}:
             raise ValueError(
                 f"layout must be 'time_by_unit', 'unit_by_time', or 'recording_by_time', "
@@ -317,7 +329,7 @@ class JaxleyTraceSpec:
         return d
 
 
-def _normalize_trace_layout(x: Any, layout: str) -> Any:
+def _normalize_trace_layout(x: Any, layout: str, *, allow_nonfinite: bool = False) -> Any:
     """Normalize trace array to canonical [T, N] layout.
 
     Parameters
@@ -337,7 +349,7 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
     Raises
     ------
     ValueError
-        If layout is unknown, rank != 2, or array is non-finite.
+        If layout is unknown, rank != 2, dtype is not real numeric, or array is non-finite.
     """
     import jax
     import jax.numpy as jnp
@@ -346,12 +358,15 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
 
     x_jax = jnp.asarray(x)
 
+    if jnp.issubdtype(x_jax.dtype, jnp.complexfloating) or jnp.issubdtype(x_jax.dtype, jnp.bool_):
+        raise ValueError(f"trace must have a real numeric dtype, got {x_jax.dtype}")
+
     if x_jax.ndim != 2:
         raise ValueError(
             f"trace must be 2D array, got shape {x_jax.shape} (rank {x_jax.ndim})"
         )
 
-    if not _holds_tracer(x):
+    if not allow_nonfinite and not _holds_tracer(x):
         # A fixed trace inside ``jax.jit`` is judged at compile time, as it is eagerly.
         with jax.ensure_compile_time_eval():
             finite = bool(jnp.all(jnp.isfinite(jnp.asarray(x))))
@@ -378,6 +393,7 @@ def jaxley_trace_to_signals(
     dt_ms: float | None = None,
     layout: str | None = None,
     source: Any = None,
+    allow_nonfinite: bool = False,
 ) -> Any:
     """Convert Jaxley-style voltage trace array to jaxfne Signals.
 
@@ -440,7 +456,7 @@ def jaxley_trace_to_signals(
     _dt_ms = _validate_positive_finite(dt_ms if dt_ms is not None else spec.dt_ms, "dt_ms")
 
     # Normalize trace to [T, N]
-    trace_canonical = _normalize_trace_layout(trace, _layout)
+    trace_canonical = _normalize_trace_layout(trace, _layout, allow_nonfinite=allow_nonfinite)
     n_time, n_units = trace_canonical.shape
 
     out_dtype = (
@@ -474,18 +490,20 @@ def jaxley_trace_to_signals(
         from .validation import _holds_tracer
 
         sources_raw = jnp.asarray(source)
+        if jnp.issubdtype(sources_raw.dtype, jnp.complexfloating) or jnp.issubdtype(sources_raw.dtype, jnp.bool_):
+            raise ValueError(f"source must have a real numeric dtype, got {sources_raw.dtype}")
         if sources_raw.ndim != 2:
             raise ValueError(
                 f"source must be 2D array, got shape {sources_raw.shape} (rank {sources_raw.ndim})"
             )
-        if not _holds_tracer(source):
+        if not allow_nonfinite and not _holds_tracer(source):
             import jax
 
             with jax.ensure_compile_time_eval():
                 src_finite = bool(jnp.all(jnp.isfinite(jnp.asarray(source))))
             if not src_finite:
                 raise ValueError("source contains non-finite values (NaN/Inf)")
-        if _layout == "unit_by_time" and sources_raw.shape == (n_units, n_time) and n_units != n_time:
+        if _layout == "unit_by_time" and sources_raw.shape == (n_units, n_time):
             sources_raw = sources_raw.T
         if sources_raw.shape != (n_time, n_units):
             raise ValueError(
@@ -493,8 +511,8 @@ def jaxley_trace_to_signals(
             )
         sources = jnp.asarray(sources_raw, dtype=out_dtype)
 
-    # Construct metadata
-    metadata = {
+    # Construct metadata (merge caller spec.metadata first so canonical keys cannot be overwritten)
+    canonical_metadata = {
         "source": "jaxley_array_bridge_v0222",
         "trace_backend": spec.backend,
         "trace_layout_input": _layout,
@@ -512,9 +530,7 @@ def jaxley_trace_to_signals(
         "n_units": int(n_units),
         "spike_threshold": float(spec.spike_threshold) if spec.spike_threshold is not None else None,
     }
-
-    if spec.metadata:
-        metadata.update(spec.metadata)
+    metadata = {**spec.metadata, **canonical_metadata} if spec.metadata else canonical_metadata
 
     from ._config import clamp_truth_gate_metadata
 
@@ -565,6 +581,7 @@ def jaxley_to_signals(
     state: str = "v",
     spec: "JaxleyTraceSpec | None" = None,
     source: Any = None,
+    allow_nonfinite: bool = False,
 ) -> Any:
     """Convert a Jaxley module + ``jaxley.integrate`` output into jaxfne ``Signals``.
 
@@ -627,7 +644,12 @@ def jaxley_to_signals(
 
     spec = _dc_replace(spec, metadata={**spec.metadata, **extra})
     return jaxley_trace_to_signals(
-        rec, spec=spec, dt_ms=dt_ms, layout="unit_by_time", source=source
+        rec,
+        spec=spec,
+        dt_ms=dt_ms,
+        layout="unit_by_time",
+        source=source,
+        allow_nonfinite=allow_nonfinite,
     )
 
 
@@ -1043,13 +1065,36 @@ class JaxleyBridge:
         if n_cells == 0:
             raise ValueError(f"no recordings for state {record_state!r}")
 
-        base = np.broadcast_to(np.asarray(base_current_nA, dtype=float), (n_cells,)).astype(float)
-        dt = float(dt_ms)
+        dt = _validate_positive_finite(dt_ms, "dt_ms")
+        window_ms = _validate_positive_finite(window_ms, "window_ms")
+        duration_ms = _validate_positive_finite(duration_ms, "duration_ms")
+        tau_r_ms = _validate_positive_finite(tau_r_ms, "tau_r_ms")
+        target_rate_hz = _validate_finite_real(target_rate_hz, "target_rate_hz")
+        k_gain = _validate_finite_real(k_gain, "k_gain")
+        g_min = _validate_finite_real(g_min, "g_min")
+        g_max = _validate_finite_real(g_max, "g_max")
+        if g_min > g_max:
+            raise ValueError(f"g_min ({g_min!r}) must be <= g_max ({g_max!r})")
+        bias_current_scale = _validate_finite_real(bias_current_scale, "bias_current_scale")
+        spike_threshold_mV = _validate_finite_real(spike_threshold_mV, "spike_threshold_mV")
+        current_clip_nA = _validate_finite_real(current_clip_nA, "current_clip_nA")
+        if current_clip_nA < 0.0:
+            raise ValueError(f"current_clip_nA must be >= 0 and finite, got {current_clip_nA!r}")
+        if isinstance(base_current_nA, (str, bytes, bytearray)):
+            raise ValueError(f"base_current_nA must be a finite real scalar or array, got {base_current_nA!r}")
+        base_raw = np.asarray(base_current_nA)
+        if base_raw.dtype.kind in ("b", "c", "O", "U", "S", "V"):
+            raise ValueError(
+                f"base_current_nA must be a finite real scalar or array, got dtype {base_raw.dtype}"
+            )
+        base = np.broadcast_to(base_raw.astype(float), (n_cells,)).astype(float)
+        if not bool(np.all(np.isfinite(base))):
+            raise ValueError("base_current_nA must contain only finite values")
         from ._signals import _n_steps_from_grid
-        n_win_steps = _n_steps_from_grid(float(window_ms), dt, owner="simulate_homeostatic window_ms")
+        n_win_steps = _n_steps_from_grid(window_ms, dt, owner="simulate_homeostatic window_ms")
         win_ms_eff = n_win_steps * dt
-        n_windows = _n_steps_from_grid(float(duration_ms), win_ms_eff, owner="simulate_homeostatic duration_ms")
-        decay_r = float(np.exp(-win_ms_eff / float(tau_r_ms)))
+        n_windows = _n_steps_from_grid(duration_ms, win_ms_eff, owner="simulate_homeostatic duration_ms")
+        decay_r = float(np.exp(-win_ms_eff / tau_r_ms))
 
         views = [module.select(nodes=[k]) for k in gidx]
         r = np.zeros(n_cells, dtype=float)  # slow rate trace (Hz)
@@ -1126,7 +1171,14 @@ class JaxleyBridge:
             }
         }
         spec = _dc_replace(spec, metadata=homeo_meta)
-        signals = jaxley_to_signals(module, recordings, dt_ms=dt, state=record_state, spec=spec)
+        signals = jaxley_to_signals(
+            module,
+            recordings,
+            dt_ms=dt,
+            state=record_state,
+            spec=spec,
+            allow_nonfinite=not strict_finite,
+        )
 
         if return_diagnostics:
             diagnostics = {

@@ -79,16 +79,22 @@ def _array(x: Any) -> Optional[np.ndarray]:
 
 
 def _resolve_dt_ms(time_ms: np.ndarray, metadata: dict[str, Any]) -> float:
+    from ._runtime_config import is_finite_real_scalar
+
     n = time_ms.shape[0]
     meta_dt = metadata.get("dt_ms")
     if meta_dt is not None:
+        if not is_finite_real_scalar(meta_dt):
+            raise ValueError(f"to_jnwb: metadata dt_ms must be positive and finite, got {meta_dt!r}")
         dt = float(meta_dt)
-        if not (np.isfinite(dt) and dt > 0):
+        if dt <= 0.0:
             raise ValueError(f"to_jnwb: metadata dt_ms must be positive and finite, got {meta_dt!r}")
     elif n < 2:
         raise ValueError("to_jnwb: one sample and no metadata dt_ms; the sampling rate is unknown")
     else:
         dt = (float(time_ms[-1]) - float(time_ms[0])) / (n - 1)
+        if not (np.isfinite(dt) and dt > 0):
+            raise ValueError(f"to_jnwb: time_ms is not finite and increasing (derived dt_ms={dt!r})")
     if n < 2:
         return dt
     t = time_ms.astype(np.float64)
@@ -136,21 +142,34 @@ def to_jnwb(signals: Any) -> JnwbView:
     n = time_ms.shape[0]
     V_m = _array(signals.V_m)
     for name, arr in (("V_m", V_m), ("spikes", spikes)):
-        if arr.ndim != 2 or arr.shape[0] != n:
+        if arr is None or arr.ndim != 2 or arr.shape[0] != n:
+            shape_desc = "None" if arr is None else str(arr.shape)
             raise ValueError(
-                f"to_jnwb: {name} must be (n_steps={n}, n_units), got shape {arr.shape}; "
+                f"to_jnwb: {name} must be (n_steps={n}, n_units), got shape {shape_desc}; "
                 "trial batches convert one run at a time"
             )
     if spikes.shape != V_m.shape:
         raise ValueError(f"to_jnwb: spikes {spikes.shape} and V_m {V_m.shape} differ in shape")
+    if spikes.dtype.kind not in ("b", "i", "u", "f"):
+        raise ValueError(
+            f"to_jnwb: spikes must have a real numeric or boolean dtype, got {spikes.dtype}"
+        )
     if metadata.get("spike_threshold") is not None or metadata.get("bridge") in _LEVEL_SPIKE_BRIDGES:
         # Threshold levels -> upward crossings (0 -> 1). A trace already above
         # threshold at step 0 has no observed crossing there and gives no event.
-        level = spikes.astype(np.float64)
-        if not np.all(np.isin(level, (0.0, 1.0))):
-            raise ValueError("to_jnwb: threshold-level spikes must be 0 or 1")
-        spikes = np.zeros_like(level)
-        spikes[1:] = (level[1:] == 1.0) & (level[:-1] == 0.0)
+        if spikes.dtype.kind == "b":
+            level_bool = spikes
+        elif spikes.dtype.kind in ("i", "u"):
+            if not np.all((spikes == 0) | (spikes == 1)):
+                raise ValueError("to_jnwb: threshold-level spikes must be 0 or 1")
+            level_bool = spikes == 1
+        else:
+            level = spikes.astype(np.float64)
+            if not np.all(np.isin(level, (0.0, 1.0))):
+                raise ValueError("to_jnwb: threshold-level spikes must be 0 or 1")
+            level_bool = level == 1.0
+        spikes = np.zeros(level_bool.shape, dtype=np.int64)
+        spikes[1:] = level_bool[1:] & ~level_bool[:-1]
         metadata["jnwb_view_spikes"] = "upward_crossings_of_threshold_levels"
 
     dt_ms = _resolve_dt_ms(time_ms, metadata)
@@ -160,13 +179,30 @@ def to_jnwb(signals: Any) -> JnwbView:
             metadata["sources_unit"] = str(sc_unit)
     t0_s = float(time_ms[0]) / 1000.0 if n else 0.0
     dt_s = dt_ms / 1000.0
-    counts = spikes.astype(np.float64)
-    if not np.all(np.isfinite(counts)) or np.any(counts < 0) or np.any(counts != np.rint(counts)):
-        raise ValueError(
-            "to_jnwb: spikes must be non-negative integer counts per step; "
-            "a rate or probability readout has no spike times"
-        )
-    counts = counts.astype(np.int64)
+    i64_max = np.iinfo(np.int64).max
+    if spikes.dtype.kind == "b":
+        counts = spikes.astype(np.int64)
+    elif spikes.dtype.kind == "i":
+        if np.any(spikes < 0):
+            raise ValueError(
+                "to_jnwb: spikes must be non-negative integer counts per step; "
+                "a rate or probability readout has no spike times"
+            )
+        counts = spikes.astype(np.int64, copy=False)
+    elif spikes.dtype.kind == "u":
+        if np.any(spikes > np.uint64(i64_max)):
+            raise ValueError(f"to_jnwb: spike count exceeds int64 max ({i64_max})")
+        counts = spikes.astype(np.int64)
+    else:
+        counts_f = spikes.astype(np.float64)
+        if not np.all(np.isfinite(counts_f)) or np.any(counts_f < 0) or np.any(counts_f != np.rint(counts_f)):
+            raise ValueError(
+                "to_jnwb: spikes must be non-negative integer counts per step; "
+                "a rate or probability readout has no spike times"
+            )
+        if np.any(counts_f >= float(2**63)):
+            raise ValueError(f"to_jnwb: spike count exceeds int64 max ({i64_max})")
+        counts = counts_f.astype(np.int64)
     # A count c at step k becomes c spike times at t0 + k*dt.
     n_units = counts.shape[1]
     t_idx, u_idx = np.nonzero(counts)
@@ -319,16 +355,39 @@ def jnwb_series_units(view: JnwbView) -> dict[str, str]:
     for proxy_key in ("lfp_proxy", "csd_proxy", "phi_e_proxy"):
         if getattr(view, proxy_key, None) is not None:
             cal_obj = view.field_calibration
-            cal_unit = getattr(getattr(cal_obj, "transform", None), "units", None)
-            if cal_unit is None and isinstance(cal_obj, Mapping):
-                tr = cal_obj.get("transform")
-                cal_unit = (
-                    cal_obj.get(f"{proxy_key}_unit")
-                    or (tr.get("units") if isinstance(tr, Mapping) else None)
-                    or cal_obj.get("units")
-                    or cal_obj.get("unit")
-                )
-            unit = meta.get(f"{proxy_key}_unit") or cal_unit or view.field_level
+            tx = getattr(cal_obj, "transform", None)
+            if tx is None and isinstance(cal_obj, Mapping):
+                tx = cal_obj.get("transform")
+            q_units_raw = getattr(tx, "quantity_units", None)
+            if q_units_raw is None and isinstance(tx, Mapping):
+                q_units_raw = tx.get("quantity_units")
+            q_units = dict(q_units_raw or ())
+            tx_units = getattr(tx, "units", None)
+            if tx_units is None and isinstance(tx, Mapping):
+                tx_units = tx.get("units")
+
+            cal_unit: Optional[str] = None
+            if proxy_key in q_units:
+                cal_unit = q_units[proxy_key]
+            elif proxy_key in ("lfp_proxy", "phi_e_proxy") and isinstance(tx_units, str) and tx_units.strip():
+                cal_unit = tx_units
+            elif proxy_key == "csd_proxy" and isinstance(tx_units, str) and "/" in tx_units:
+                cal_unit = tx_units
+            elif isinstance(cal_obj, Mapping):
+                explicit_key = cal_obj.get(f"{proxy_key}_unit")
+                if isinstance(explicit_key, str) and explicit_key.strip():
+                    cal_unit = explicit_key
+                else:
+                    fallback = cal_obj.get("units") or cal_obj.get("unit")
+                    if isinstance(fallback, str) and fallback.strip() and (
+                        proxy_key != "csd_proxy" or "/" in fallback
+                    ):
+                        cal_unit = fallback
+
+            if cal_obj is not None and cal_unit is None:
+                unit = meta.get(f"{proxy_key}_unit") or "RELATIVE_PROXY"
+            else:
+                unit = meta.get(f"{proxy_key}_unit") or cal_unit or view.field_level
             units[proxy_key] = str(unit) if unit is not None else "proxy (uncalibrated)"
     return units
 

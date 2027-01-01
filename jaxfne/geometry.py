@@ -1,9 +1,11 @@
 """Geometry helper functions for jaxfne."""
 
 from __future__ import annotations
+import numbers
 from typing import Tuple
 import jax.numpy as jnp
 import jax.random as jr
+import numpy as np
 
 # E/I split and uniform initial-weight range for the random cloud helper
 # (relative scaffold values, not calibrated biology).
@@ -20,6 +22,13 @@ def make_ei_cloud_network(n_neurons: int = 100, seed: int = 0) -> Tuple[jnp.ndar
         inh_mask: (n_neurons,) boolean mask for inhibitory neurons.
         W: (n_neurons, n_neurons) initial signed weight matrix W[post, pre] (W[dst, src]).
     """
+    if isinstance(n_neurons, (bool, np.bool_)) or not isinstance(n_neurons, numbers.Integral) or int(n_neurons) <= 0:
+        raise ValueError(f"n_neurons must be a positive integer, got {n_neurons!r}")
+    if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, numbers.Integral):
+        raise ValueError(f"seed must be an integer, got {seed!r}")
+    n_neurons = int(n_neurons)
+    seed = int(seed)
+
     key = jr.PRNGKey(seed)
     pos_key, w_key = jr.split(key)
     phi_key, costheta_key, u_key = jr.split(pos_key, 3)
@@ -39,7 +48,7 @@ def make_ei_cloud_network(n_neurons: int = 100, seed: int = 0) -> Tuple[jnp.ndar
     positions = jnp.stack([x, y, z], axis=1)
     
     # Excitatory/Inhibitory split (EXC_FRACTION of neurons excitatory)
-    n_exc = int(EXC_FRACTION * n_neurons)
+    n_exc = (7 * n_neurons) // 10 if EXC_FRACTION == 0.7 else int(EXC_FRACTION * n_neurons)
     exc_mask = jnp.arange(n_neurons) < n_exc
     inh_mask = ~exc_mask
     

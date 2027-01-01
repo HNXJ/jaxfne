@@ -29,6 +29,7 @@ import hashlib
 import json
 import math
 import numbers
+from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from typing import Any, ClassVar, Optional, Sequence
 
@@ -385,6 +386,8 @@ def _check_finite(value: Any, where: str) -> float:
 
 
 def _check_vector3(value: Any, where: str) -> tuple[float, float, float]:
+    if isinstance(value, (Mapping, str, bytes, bytearray)):
+        raise ValueError(f"{where} must be a 3-tuple of finite numbers; got {value!r}")
     try:
         items = tuple(value)
     except TypeError:
@@ -399,6 +402,8 @@ def _check_vector3(value: Any, where: str) -> tuple[float, float, float]:
 
 
 def _check_unit_range(value: Any, where: str) -> tuple[float, float]:
+    if isinstance(value, (Mapping, str, bytes, bytearray)):
+        raise ValueError(f"{where} must be an (lo, hi) pair within [0, 1]; got {value!r}")
     try:
         lo_raw, hi_raw = tuple(value)
     except (TypeError, ValueError):
@@ -581,6 +586,11 @@ class AugmentationSpec:
 
 def _scaled_count(n: int, factor: float) -> int:
     exact = float(n) * factor
+    if not math.isfinite(exact):
+        raise ValueError(
+            f"ScaleN factor {factor!r} maps n_neurons={n} to {exact!r}, "
+            "not a positive integer; refusing (no silent rounding)"
+        )
     nearest = round(exact)
     if nearest < 1 or abs(exact - nearest) > 1e-9 * max(1.0, abs(exact)):
         raise ValueError(
@@ -647,6 +657,7 @@ def _layer_fractions(
 
 
 def _apply_scale_n(tensor: NeuronalTensor, record: ScaleN, changes: list[ProvenanceEntry]) -> None:
+    _refuse_duplicate_area_names(tensor)
     factor = _check_scale_factor(record.factor)
     if factor == 1.0:
         return  # no-op: no scaling, no allocation check, no record entry
