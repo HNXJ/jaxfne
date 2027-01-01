@@ -950,8 +950,12 @@ class Model:
         emitter = self._require_izhikevich_emitter("checkpoint")
         edge_list: EdgeList = self.params["edge_list"]
         positions = self.params["positions"]
-        _np.savez(
-            p.with_suffix(".npz"),
+        wm_np = (
+            _np.asarray(edge_list.weight_magnitude)
+            if edge_list.weight_magnitude is not None
+            else None
+        )
+        npz_payload: dict[str, Any] = {
             **{
                 f"emitter_{f}": _np.asarray(getattr(emitter, f))
                 for f in ("a", "b", "c", "d", "drive", "sign", "W", "v0", "u0", "source_scale")
@@ -969,8 +973,22 @@ class Model:
                 f"edge_{f}": _np.asarray(getattr(edge_list, f))
                 for f in ("pre", "post", "weight", "receptor_index", "tau_ms", "delay_steps")
             },
-            positions=_np.asarray(positions),
-        )
+            "positions": _np.asarray(positions),
+        }
+        if edge_list.mechanism_tau_table is not None:
+            npz_payload["edge_mechanism_tau_table"] = _np.asarray(
+                edge_list.mechanism_tau_table
+            )
+        if wm_np is not None and wm_np.size:
+            npz_payload["edge_weight_magnitude"] = wm_np
+        if edge_list.mechanism_weight_magnitude_table is not None:
+            npz_payload["edge_mechanism_weight_magnitude_table"] = _np.asarray(
+                edge_list.mechanism_weight_magnitude_table
+            )
+        for _k in ("hdp_initial_H", "hdp_initial_w"):
+            if self.params.get(_k) is not None:
+                npz_payload[_k] = _np.asarray(self.params[_k])
+        _np.savez(p.with_suffix(".npz"), **npz_payload)
         _placeholder_w = is_placeholder_dense_W(emitter.W, emitter.n_neurons)
         meta = {
             "schema": "model_checkpoint_v2",
@@ -987,26 +1005,27 @@ class Model:
             "edge_uniform_delay_steps": int(edge_list.uniform_delay_steps),
             "edge_receptor_index_storage": edge_list.receptor_index_storage,
             "edge_mechanism_tau_table": (
-                [float(x) for x in np.asarray(edge_list.mechanism_tau_table)]
+                json_safe(_np.asarray(edge_list.mechanism_tau_table).tolist())
                 if edge_list.mechanism_tau_table is not None
                 else None
             ),
             "edge_weight_storage": edge_list.weight_storage,
             "edge_weight_magnitude": (
-                float(np.asarray(edge_list.weight_magnitude))
-                if edge_list.weight_magnitude is not None
-                and np.asarray(edge_list.weight_magnitude).size
-                else None
+                json_safe(float(wm_np.item()))
+                if wm_np is not None and wm_np.size == 1
+                else (json_safe(wm_np.tolist()) if wm_np is not None and wm_np.size else None)
             ),
             "edge_mechanism_weight_magnitude_table": (
-                [float(x) for x in np.asarray(edge_list.mechanism_weight_magnitude_table)]
+                json_safe(_np.asarray(edge_list.mechanism_weight_magnitude_table).tolist())
                 if edge_list.mechanism_weight_magnitude_table is not None
                 else None
             ),
             "static": json_safe(self.static),
             "cfg_metadata": json_safe(self.cfg.metadata),
         }
-        p.with_suffix(".json").write_text(_json.dumps(meta, indent=2))
+        if self.params.get("column_height_mm") is not None:
+            meta["column_height_mm"] = json_safe(float(self.params["column_height_mm"]))
+        p.with_suffix(".json").write_text(_json.dumps(meta, indent=2, allow_nan=False))
         return p
 
     @classmethod
@@ -1032,6 +1051,13 @@ class Model:
                 f"(supported: {sorted(_CHECKPOINT_SCHEMAS)})"
             )
         with _np.load(p.with_suffix(".npz")) as z:
+            def _restore_compact_table(key: str):
+                if key in z.files:
+                    return jnp.array(z[key])
+                if meta.get(key) is not None:
+                    return jnp.asarray(meta[key])
+                return None
+
             emitter = IzhikevichParams(
                 a=jnp.array(z["emitter_a"]),
                 b=jnp.array(z["emitter_b"]),
@@ -1068,25 +1094,20 @@ class Model:
                 delay_storage=meta.get("edge_delay_storage", "per_edge"),
                 uniform_delay_steps=int(meta.get("edge_uniform_delay_steps", 0)),
                 receptor_index_storage=meta.get("edge_receptor_index_storage", "per_edge_int32"),
-                mechanism_tau_table=(
-                    jnp.asarray(meta["edge_mechanism_tau_table"], dtype=jnp.float32)
-                    if meta.get("edge_mechanism_tau_table") is not None
-                    else None
-                ),
+                mechanism_tau_table=_restore_compact_table("edge_mechanism_tau_table"),
                 weight_storage=meta.get("edge_weight_storage", "per_edge"),
-                weight_magnitude=(
-                    jnp.asarray(meta["edge_weight_magnitude"], dtype=jnp.float32)
-                    if meta.get("edge_weight_magnitude") is not None
-                    else None
-                ),
-                mechanism_weight_magnitude_table=(
-                    jnp.asarray(meta["edge_mechanism_weight_magnitude_table"], dtype=jnp.float32)
-                    if meta.get("edge_mechanism_weight_magnitude_table") is not None
-                    else None
+                weight_magnitude=_restore_compact_table("edge_weight_magnitude"),
+                mechanism_weight_magnitude_table=_restore_compact_table(
+                    "edge_mechanism_weight_magnitude_table"
                 ),
             )
             positions = jnp.array(z["positions"])
-        params = {"emitter": emitter, "positions": positions, "edge_list": edge_list}
+            params = {"emitter": emitter, "positions": positions, "edge_list": edge_list}
+            for _k in ("hdp_initial_H", "hdp_initial_w"):
+                if _k in z.files:
+                    params[_k] = jnp.array(z[_k])
+        if meta.get("column_height_mm") is not None:
+            params["column_height_mm"] = float(meta["column_height_mm"])
         restored_cfg = dataclasses.replace(cfg, metadata=meta["cfg_metadata"])
         return cls(cfg=restored_cfg, params=params, static=meta["static"])
 
