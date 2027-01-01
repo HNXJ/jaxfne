@@ -112,6 +112,37 @@ def require_jax_fem():
     return jax_fem
 
 
+def _validate_positive_finite(value: Any, name: str) -> float:
+    """Validate that ``value`` is a finite, positive, non-boolean real scalar."""
+    import math
+
+    if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
+        raise ValueError(f"{name} must be > 0 and finite (not bool), got {value!r}")
+    try:
+        val = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be > 0 and finite, got {value!r}") from exc
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"{name} must be > 0 and finite, got {value!r}")
+    return val
+
+
+def _matching_recording_rows(recs: Any, record_state: str) -> tuple[list[int] | None, Any]:
+    """Return ``(positional_row_indices, selected_recs)`` matching ``record_state``.
+
+    When ``recs`` exposes a ``"state"`` column, returns positional integer indices
+    for rows where ``recs["state"] == record_state`` and the corresponding slice.
+    Otherwise returns ``(None, recs)``.
+    """
+    if hasattr(recs, "columns") and "state" in recs.columns:
+        import numpy as np
+
+        mask = np.asarray((recs["state"] == record_state).to_numpy(dtype=bool), dtype=bool)
+        sel_rows = [int(i) for i in np.flatnonzero(mask)]
+        return sel_rows, recs.iloc[sel_rows]
+    return None, recs
+
+
 @dataclass(frozen=True)
 class BridgeSpec:
     """JSON-safe optional-backend bridge declaration."""
@@ -251,8 +282,7 @@ class JaxleyTraceSpec:
 
     def __post_init__(self) -> None:
         """Validate constraints after initialization."""
-        if self.dt_ms <= 0:
-            raise ValueError(f"dt_ms must be > 0, got {self.dt_ms}")
+        _validate_positive_finite(self.dt_ms, "dt_ms")
         if self.layout not in {"time_by_unit", "unit_by_time", "recording_by_time"}:
             raise ValueError(
                 f"layout must be 'time_by_unit', 'unit_by_time', or 'recording_by_time', "
@@ -321,14 +351,12 @@ def _normalize_trace_layout(x: Any, layout: str) -> Any:
             f"trace must be 2D array, got shape {x_jax.shape} (rank {x_jax.ndim})"
         )
 
-    if _holds_tracer(x):
-        finite = bool(jnp.all(jnp.isfinite(x_jax)))
-    else:
+    if not _holds_tracer(x):
         # A fixed trace inside ``jax.jit`` is judged at compile time, as it is eagerly.
         with jax.ensure_compile_time_eval():
             finite = bool(jnp.all(jnp.isfinite(jnp.asarray(x))))
-    if not finite:
-        raise ValueError("trace contains non-finite values (NaN/Inf)")
+        if not finite:
+            raise ValueError("trace contains non-finite values (NaN/Inf)")
 
     if layout == "time_by_unit":
         return x_jax
@@ -354,8 +382,10 @@ def jaxley_trace_to_signals(
     """Convert Jaxley-style voltage trace array to jaxfne Signals.
 
     Minimal array-first bridge: accepts voltage-like trace arrays and derives
-    spike proxy via threshold, returning a frozen immutable Signals object with
-    conservative metadata and no field computation.
+    spike proxy via a level-threshold indicator (``V_m >= spec.spike_threshold``;
+    not upward-crossing detection, unlike ``JaxleyBridge.simulate_homeostatic``
+    and ``JaxleyBridge.simulate_laminar_field``), returning a frozen immutable
+    Signals object with conservative metadata and no field computation.
 
     Parameters
     ----------
@@ -407,38 +437,61 @@ def jaxley_trace_to_signals(
 
     # Override spec with explicit arguments
     _layout = layout if layout is not None else spec.layout
-    _dt_ms = dt_ms if dt_ms is not None else spec.dt_ms
+    _dt_ms = _validate_positive_finite(dt_ms if dt_ms is not None else spec.dt_ms, "dt_ms")
 
     # Normalize trace to [T, N]
     trace_canonical = _normalize_trace_layout(trace, _layout)
     n_time, n_units = trace_canonical.shape
 
+    out_dtype = (
+        trace_canonical.dtype
+        if jnp.issubdtype(trace_canonical.dtype, jnp.floating)
+        else jnp.float32
+    )
+    time_dtype = jnp.float64 if out_dtype == jnp.float64 else jnp.float32
+
     # Create time array
-    time_ms = jnp.arange(n_time, dtype=jnp.float32) * float(_dt_ms)
+    time_ms = jnp.arange(n_time, dtype=time_dtype) * _dt_ms
 
     # Voltage is the trace
-    V_m = jnp.asarray(trace_canonical, dtype=jnp.float32)
+    V_m = jnp.asarray(trace_canonical, dtype=out_dtype)
 
-    # Derive spike proxy from threshold
+    # Derive spike proxy via level threshold (V_m >= spec.spike_threshold)
     if spec.spike_threshold is not None:
-        spikes = (V_m >= float(spec.spike_threshold)).astype(jnp.float32)
+        spikes = (V_m >= float(spec.spike_threshold)).astype(out_dtype)
     else:
-        spikes = jnp.zeros((n_time, n_units), dtype=jnp.float32)
+        spikes = jnp.zeros((n_time, n_units), dtype=out_dtype)
 
     # Handle source
     if source is None:
         if spec.source_mode == "voltage_proxy":
             # Use voltage as conservative proxy source
-            sources = jnp.asarray(trace_canonical, dtype=jnp.float32)
+            sources = jnp.asarray(trace_canonical, dtype=out_dtype)
         else:
             sources = None
     else:
-        # User provided explicit source; validate it
-        sources = jnp.asarray(source, dtype=jnp.float32)
-        if sources.shape[0] != n_time:
+        # User provided explicit source; validate rank, finiteness, and shape
+        from .validation import _holds_tracer
+
+        sources_raw = jnp.asarray(source)
+        if sources_raw.ndim != 2:
             raise ValueError(
-                f"source time dimension {sources.shape[0]} != trace {n_time}"
+                f"source must be 2D array, got shape {sources_raw.shape} (rank {sources_raw.ndim})"
             )
+        if not _holds_tracer(source):
+            import jax
+
+            with jax.ensure_compile_time_eval():
+                src_finite = bool(jnp.all(jnp.isfinite(jnp.asarray(source))))
+            if not src_finite:
+                raise ValueError("source contains non-finite values (NaN/Inf)")
+        if _layout == "unit_by_time" and sources_raw.shape == (n_units, n_time) and n_units != n_time:
+            sources_raw = sources_raw.T
+        if sources_raw.shape != (n_time, n_units):
+            raise ValueError(
+                f"source shape {sources_raw.shape} does not match canonical trace shape {(n_time, n_units)}"
+            )
+        sources = jnp.asarray(sources_raw, dtype=out_dtype)
 
     # Construct metadata
     metadata = {
@@ -688,6 +741,9 @@ def hh_numpy_reference_trace(
     """
     import numpy as np
 
+    duration_ms = _validate_positive_finite(duration_ms, "duration_ms")
+    dt_ms = _validate_positive_finite(dt_ms, "dt_ms")
+
     # NumPy high-fidelity Hodgkin-Huxley single-compartment solver
     C_m = 1.0  # uF/cm^2
     g_Na = 120.0  # mS/cm^2
@@ -784,8 +840,8 @@ def _reconstruct_hh_ionic_current(v, m, h, n, params: dict[str, Any]):
 
     All arrays are ``(n_comp, n_time)``; ``params`` holds per-compartment
     ``gNa/gK/gLeak`` (S/cm²) and ``eNa/eK/eLeak`` (mV), each shape ``(n_comp, 1)``.
-    Returns the biphasic ionic current density ``(n_comp, n_time)`` in µA/cm²
-    (proxy units; not amplitude-calibrated).
+    Returns the biphasic ionic current density ``(n_comp, n_time)`` in mA/cm²
+    (S/cm² × mV = mA/cm²; proxy units, not amplitude-calibrated).
     """
     import jax.numpy as jnp
 
@@ -849,11 +905,28 @@ class JaxleyBridge:
         jx = require_jaxley()
         module = self.model
         try:
-            has_rec = len(module.recordings) > 0
+            recs = module.recordings
+            has_rec = len(recs) > 0
         except (AttributeError, TypeError):
+            recs = None
             has_rec = False
         if not has_rec:
             module.record(record_state)
+            try:
+                recs = module.recordings
+            except (AttributeError, TypeError):
+                recs = None
+
+        sel_rows: list[int] | None = None
+        n_total_recs: int | None = None
+        if recs is not None and len(recs) > 0:
+            n_total_recs = len(recs)
+            sel_rows, _ = _matching_recording_rows(recs, record_state)
+            if sel_rows is not None and len(sel_rows) == 0:
+                raise ValueError(
+                    f"no recordings for state {record_state!r}; "
+                    f"call module.record({record_state!r}) or pass a matching record_state."
+                )
 
         kwargs: dict[str, Any] = {
             "delta_t": float(dt_ms),
@@ -863,6 +936,17 @@ class JaxleyBridge:
         if checkpoint_lengths is not None:
             kwargs["checkpoint_lengths"] = checkpoint_lengths
         recordings = jx.integrate(module, **kwargs)
+        if sel_rows is not None and n_total_recs is not None and len(sel_rows) < n_total_recs:
+            import numpy as np
+
+            rec_arr = recordings if hasattr(recordings, "ndim") else np.asarray(recordings)
+            if rec_arr.ndim == 1:
+                rec_arr = rec_arr[None, :]
+            if rec_arr.shape[0] != n_total_recs:
+                raise ValueError(
+                    f"simulate expected {n_total_recs} recording rows, got {rec_arr.shape[0]}"
+                )
+            recordings = rec_arr[np.asarray(sel_rows, dtype=int)]
         signals = jaxley_to_signals(module, recordings, dt_ms=dt_ms, state=record_state)
         if return_recordings:
             return signals, recordings
@@ -952,7 +1036,8 @@ class JaxleyBridge:
                 "simulate_homeostatic requires recordings: call module.record('v') on the "
                 "compartments to control before running the homeostatic controller."
             )
-        sel = recs[recs["state"] == record_state] if "state" in recs.columns else recs
+        n_total_recs = len(recs)
+        sel_rows, sel = _matching_recording_rows(recs, record_state)
         gidx = [int(i) for i in sel["rec_index"].tolist()]
         n_cells = len(gidx)
         if n_cells == 0:
@@ -988,7 +1073,15 @@ class JaxleyBridge:
                 module, delta_t=dt, t_max=win_ms_eff, solver=solver,
                 data_stimuli=data, all_states=states, return_states=True,
             )
-            vw = np.asarray(rec)  # (n_cells, n_win_steps+1)
+            rec_arr = np.asarray(rec)
+            if rec_arr.ndim == 1:
+                rec_arr = rec_arr[None, :]
+            if rec_arr.shape[0] != n_total_recs:
+                raise ValueError(
+                    f"simulate_homeostatic expected {n_total_recs} recording rows, "
+                    f"got {rec_arr.shape[0]}"
+                )
+            vw = rec_arr[sel_rows] if sel_rows is not None else rec_arr  # (n_cells, n_win_steps+1)
             # spike proxy: upward threshold crossings -> per-window firing rate (Hz)
             crossings = ((vw[:, :-1] < spike_threshold_mV) & (vw[:, 1:] >= spike_threshold_mV))
             rate_w = crossings.sum(axis=1) / (win_ms_eff / 1000.0)
@@ -1138,17 +1231,22 @@ class JaxleyBridge:
         n_comp = len(comps)
 
         # Grouped, compartment-aligned recordings: [v]*n, [HH_m]*n, [HH_h]*n, [HH_n]*n.
-        base = len(module.recordings)
-        for st in ("v", "HH_m", "HH_h", "HH_n"):
-            for c in comps:
-                module.select(nodes=[c]).record(st, verbose=False)
+        prev_recs = module.recordings
+        prev_recordings = prev_recs.copy() if hasattr(prev_recs, "copy") else prev_recs
+        base = len(prev_recordings)
+        try:
+            for st in ("v", "HH_m", "HH_h", "HH_n"):
+                for c in comps:
+                    module.select(nodes=[c]).record(st, verbose=False)
 
-        kwargs: dict[str, Any] = {
-            "delta_t": float(dt_ms), "t_max": float(duration_ms), "solver": solver,
-        }
-        if checkpoint_lengths is not None:
-            kwargs["checkpoint_lengths"] = checkpoint_lengths
-        rec = np.asarray(jx.integrate(module, **kwargs))  # (n_recordings, n_time)
+            kwargs: dict[str, Any] = {
+                "delta_t": float(dt_ms), "t_max": float(duration_ms), "solver": solver,
+            }
+            if checkpoint_lengths is not None:
+                kwargs["checkpoint_lengths"] = checkpoint_lengths
+            rec = np.asarray(jx.integrate(module, **kwargs))  # (n_recordings, n_time)
+        finally:
+            module.recordings = prev_recordings
 
         v = rec[base + 0 * n_comp: base + 1 * n_comp]      # (n_comp, n_time)
         m = rec[base + 1 * n_comp: base + 2 * n_comp]
@@ -1175,6 +1273,12 @@ class JaxleyBridge:
                 )
             positions = xyz.to_numpy(dtype=float)
         positions = np.asarray(positions, dtype=float)
+        if positions.ndim != 2 or positions.shape != (n_comp, 3):
+            raise ValueError(
+                f"positions must have shape ({n_comp}, 3), got {positions.shape}"
+            )
+        if not bool(np.all(np.isfinite(positions))):
+            raise ValueError("positions must contain only finite values (NaN/Inf)")
 
         # project_laminar_sources fixes contacts to [0, 1] and reads z as relative
         # depth; rescale the depth axis so arbitrary (µm) geometry maps onto the span.
@@ -1194,8 +1298,16 @@ class JaxleyBridge:
         )
 
         V_m = jnp.asarray(v, dtype=jnp.float32).T   # (n_time, n_comp)
-        spikes = (V_m >= float(spike_threshold_mV)).astype(jnp.float32)
+        thr = float(spike_threshold_mV)
         n_time = V_m.shape[0]
+        if n_time > 1:
+            crossings = (V_m[:-1] < thr) & (V_m[1:] >= thr)
+            spikes = jnp.concatenate(
+                [jnp.zeros((1, n_comp), dtype=V_m.dtype), crossings.astype(V_m.dtype)],
+                axis=0,
+            )
+        else:
+            spikes = jnp.zeros_like(V_m)
         time_ms = jnp.arange(n_time, dtype=jnp.float32) * float(dt_ms)
 
         positions_xyz = [[float(c) for c in row] for row in np.asarray(positions)]
@@ -1203,7 +1315,7 @@ class JaxleyBridge:
             "bridge": "jaxley_hh_laminar_field",
             "source_mode": "hh_ionic_current_reconstructed",
             "source_decomposition": "I_Na+I_K+I_Leak from recorded gating states",
-            "source_units_status": "uA_per_cm2_proxy_uncalibrated",
+            "source_units_status": "mA_per_cm2_proxy_uncalibrated",
             "projection_mode": str(projection_mode),
             "n_contacts": int(n_contacts), "projection_width": float(width),
             "n_hh_compartments": int(n_comp),
