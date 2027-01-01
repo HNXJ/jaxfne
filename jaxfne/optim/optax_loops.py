@@ -796,6 +796,7 @@ def _run_optax_clipped_loop(
     scalar: bool = False,
 ) -> tuple[Any, float, list[dict[str, Any]], int]:
     """Shared clipped Optax value_and_grad loop for scalar and handle soft-rate tuning."""
+    from .._model_evaluate import _InvalidRateWindowError
     from .core import _CANDIDATE_FAILURES, require_optax
 
     optax = require_optax()
@@ -889,6 +890,8 @@ def _run_optax_clipped_loop(
             for step in range(n_steps_int)
         ]
         return best_theta, best_loss, history, fallback_count
+    except _InvalidRateWindowError:
+        raise
     except (
         TypeError,
         jax.errors.JAXTypeError,
@@ -903,6 +906,8 @@ def _run_optax_clipped_loop(
     best_theta = float(theta) if scalar else [float(v) for v in np.asarray(theta).reshape(-1)]
     try:
         init_loss_f = float(loss_fn(theta))
+    except _InvalidRateWindowError:
+        raise
     except _CANDIDATE_FAILURES:
         init_loss_f = _math.inf
     best_loss = init_loss_f if _math.isfinite(init_loss_f) else _math.inf
@@ -918,6 +923,8 @@ def _run_optax_clipped_loop(
             else:
                 grad_val = jnp.asarray(grad, dtype=theta_cur.dtype)
                 grad_norm = float(jnp.sum(jnp.abs(grad_val)))
+        except _InvalidRateWindowError:
+            raise
         except _CANDIDATE_FAILURES:
             fallback_count += 1
             loss_val_f = float("nan")
@@ -955,6 +962,8 @@ def _run_optax_clipped_loop(
                 if scalar
                 else [float(v) for v in jnp.asarray(theta).reshape(-1)]
             )
+    except _InvalidRateWindowError:
+        raise
     except _CANDIDATE_FAILURES:
         pass
     return best_theta, best_loss, history, fallback_count

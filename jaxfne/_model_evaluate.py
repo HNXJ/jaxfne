@@ -443,6 +443,10 @@ def _state_validity_report(
     }
 
 
+class _InvalidRateWindowError(ValueError):
+    """Configuration error for an empty soft-rate evaluation window."""
+
+
 def _soft_rate_options(objective: Any) -> dict[str, Any]:
     """The window and weights a ``rate_targets`` objective declares, as ``_evaluate_soft_rate_targets`` keywords."""
     for gate in getattr(objective, "gates", []):
@@ -510,7 +514,7 @@ def _evaluate_soft_rate_targets(
         start = _grid_step_index(burn_in_ms, dt_ms)
         end = n_steps if window_end_ms is None else min(n_steps, _grid_step_index(window_end_ms, dt_ms))
         if end <= start:
-            raise ValueError(
+            raise _InvalidRateWindowError(
                 f"empty rate window: burn_in_ms={burn_in_ms!r}, window_end_ms={window_end_ms!r} "
                 f"leave no step of a {duration_ms!r} ms run"
             )

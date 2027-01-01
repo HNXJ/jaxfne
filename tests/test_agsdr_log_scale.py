@@ -19,20 +19,23 @@ def _log10_objective(candidate):
     return (math.log10(candidate["x"]) - 0.5) ** 2
 
 
-# Baseline candidates, pinned by running the unmodified loop with
+# Baseline candidates, pinned by running the loop with
 # parameter_bounds={"x": (0.1, 10.0)}, n_generations=2, n_population=4, seed=0.
+# Updated from 0.5 * (lows + highs) after core.py switched center_arr to the
+# overflow-safe form lows + 0.5 * (highs - lows) (1 float32 ULP shift at [2, 8):
+# 5.050000190734863 -> 5.049999713897705; candidate 1 in [8, 16) is unchanged).
 _BASELINE_CANDIDATES = [
-    5.050000190734863,
+    5.049999713897705,
     8.659021377563477,
-    4.277335166931152,
-    4.9099040031433105,
-    4.5477681159973145,
-    2.815505266189575,
-    3.6651458740234375,
-    5.428750514984131,
+    4.277334690093994,
+    4.909903526306152,
+    4.547767639160156,
+    2.815504789352417,
+    3.6651453971862793,
+    5.428750038146973,
 ]
-_BASELINE_BEST = 2.815505266189575
-_BASELINE_BEST_SCORE = 0.0025445624313771343
+_BASELINE_BEST = 2.815504789352417
+_BASELINE_BEST_SCORE = 0.002544569851907777
 
 
 @pytest.mark.recorded_on("cpu")
