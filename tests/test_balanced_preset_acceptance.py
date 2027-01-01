@@ -239,35 +239,46 @@ def test_fields_perturbed_change_output():
 
 def test_caller_argument_overrides_preset():
     """Verify that caller-provided background_noise in simulate overrides preset noise."""
-    tensor = jtfne.load_canonical_neuronal_tensor("canonical-v1-column-1000n-balanced")
-    model = jtfne.construct_neuronal_tensor(tensor, duration_ms=200.0, dt_ms=0.5, seed=0)
+    from jaxfne._runtime_config import _device_scope
 
-    # Preset run
-    preset_signals = jtfne.simulate(model, duration_ms=200.0, dt_ms=0.5, seed=0)
+    # Exact bit-equality compares two edge_list float32 runs; pin CPU to avoid
+    # nondeterministic GPU atomicAdd order across identical calls.
+    with _device_scope("cpu"):
+        tensor = jtfne.load_canonical_neuronal_tensor("canonical-v1-column-1000n-balanced")
+        model = jtfne.construct_neuronal_tensor(tensor, duration_ms=200.0, dt_ms=0.5, seed=0)
 
-    # Caller override via Simulation
-    override_noise = BackgroundNoise(rate_hz=5.0, amplitude=25.0, seed=123, target="all")
-    sim = jtfne.Simulation(duration_ms=200.0, dt_ms=0.5, seed=0, background_noise=override_noise)
-    override_signals = jtfne.simulate(model, sim)
+        # Preset run
+        preset_signals = jtfne.simulate(model, duration_ms=200.0, dt_ms=0.5, seed=0)
 
-    assert not np.array_equal(np.asarray(preset_signals.spikes), np.asarray(override_signals.spikes))
-    assert override_signals.metadata["realized_noise"] == {
-        "rate_hz": 5.0,
-        "amplitude": 25.0,
-        "seed": 123,
-        "target": "all",
-    }
-    manifest = model.manifest(signals=override_signals)
-    assert manifest["realized_noise"] == {
-        "rate_hz": 5.0,
-        "amplitude": 25.0,
-        "seed": 123,
-        "target": "all",
-    }
+        # Caller override via Simulation (match construct_neuronal_tensor's jit=False default)
+        override_noise = BackgroundNoise(rate_hz=5.0, amplitude=25.0, seed=123, target="all")
+        sim = jtfne.Simulation(
+            duration_ms=200.0,
+            dt_ms=0.5,
+            seed=0,
+            background_noise=override_noise,
+            runtime=jtfne.RuntimeConfig(jit=False),
+        )
+        override_signals = jtfne.simulate(model, sim)
 
-    # Direct kwarg override in simulate(model, background_noise=...)
-    kwarg_signals = jtfne.simulate(model, duration_ms=200.0, dt_ms=0.5, seed=0, background_noise=override_noise)
-    assert np.array_equal(np.asarray(override_signals.spikes), np.asarray(kwarg_signals.spikes))
+        assert not np.array_equal(np.asarray(preset_signals.spikes), np.asarray(override_signals.spikes))
+        assert override_signals.metadata["realized_noise"] == {
+            "rate_hz": 5.0,
+            "amplitude": 25.0,
+            "seed": 123,
+            "target": "all",
+        }
+        manifest = model.manifest(signals=override_signals)
+        assert manifest["realized_noise"] == {
+            "rate_hz": 5.0,
+            "amplitude": 25.0,
+            "seed": 123,
+            "target": "all",
+        }
+
+        # Direct kwarg override in simulate(model, background_noise=...)
+        kwarg_signals = jtfne.simulate(model, duration_ms=200.0, dt_ms=0.5, seed=0, background_noise=override_noise)
+        assert np.array_equal(np.asarray(override_signals.spikes), np.asarray(kwarg_signals.spikes))
 
 
 def test_canonical_bit_identical_pins():
