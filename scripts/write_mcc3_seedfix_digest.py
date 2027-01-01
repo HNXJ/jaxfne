@@ -36,17 +36,43 @@ import jaxfne as J  # noqa: E402
 import scripts.mcc3_10s_scientific_checkpoint as M3  # noqa: E402
 from scripts._eol import write_text_keep_eol  # noqa: E402
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 OUT = ROOT / "artifacts" / "runs" / "mcc3_10s_checkpoint" / "mcc3_10s_post_seedfix_digest.json"
 POST_P048 = ROOT / "artifacts" / "runs" / "mcc3_10s_checkpoint" / "mcc3_10s_post_p048_digest.json"
 
 
+def _reject_non_finite_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON key: {k!r}")
+        obj[k] = v
+    return obj
+
+
+def _load_json_strict(path: pathlib.Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def git_head() -> str:
     return subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ["git", "rev-parse", "HEAD"],
+        cwd=ROOT,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
     ).strip()
 
 
@@ -80,7 +106,7 @@ def main() -> int:
     print("Running B (theta_hat, HDP on) 10 s...", flush=True)
     B = M3.run_condition(base, thetah, specs, sim_10s_on, objective, "B")
 
-    post_p048 = json.loads(POST_P048.read_text(encoding="utf-8"))
+    post_p048 = _load_json_strict(POST_P048)
 
     digest = {
         "schema": "jaxfne.mcc3_10s_post_seedfix_digest.v1",

@@ -32,9 +32,10 @@ import subprocess
 
 import jaxfne as jtfne
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -55,20 +56,31 @@ TRUTH_GATES = {
 }
 
 
-def _git(args: list[str]) -> str | None:
+def _git(args: list[str]) -> str:
     try:
-        out = subprocess.run(["git", *args], cwd=REPO_ROOT,
-                             capture_output=True, text=True, check=True)
+        out = subprocess.run(
+            ["git", *args],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+            timeout=60,
+        )
         return out.stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return None
+    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"git {' '.join(args)} failed: {exc}") from exc
 
 
 def _provenance() -> dict:
-    branch = _git(["rev-parse", "--abbrev-ref", "HEAD"]) or "unknown"
-    sha = _git(["rev-parse", "HEAD"]) or "unknown"
+    branch = _git(["rev-parse", "--abbrev-ref", "HEAD"])
+    sha = _git(["rev-parse", "HEAD"])
     status = _git(["status", "--short"])
-    dirty = bool(status) if status is not None else False
+    if not branch or not sha:
+        raise RuntimeError(
+            f"git provenance incomplete: branch={branch!r}, sha={sha!r}"
+        )
+    dirty = bool(status)
     prov = jtfne.provenance_receipt(branch=branch, sha=sha, dirty=dirty)
     return prov
 

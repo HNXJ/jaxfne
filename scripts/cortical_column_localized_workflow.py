@@ -47,10 +47,33 @@ import numpy as np
 import jaxfne as jtfne
 from jaxfne.emitters import EdgeList, IzhikevichParams
 from jaxfne.io import json_safe
+from scripts._eol import write_bytes
 
-assert "site-packages" not in sys.modules["jaxfne"].__file__, (
-    "P-025: expected the repo jaxfne on sys.path, not site-packages"
-)
+if "site-packages" in (getattr(sys.modules["jaxfne"], "__file__", None) or ""):
+    raise RuntimeError(
+        "P-025: expected the repo jaxfne on sys.path, not site-packages"
+    )
+
+
+def _reject_non_finite_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON key: {k!r}")
+        obj[k] = v
+    return obj
+
+
+def _load_json_strict(path: Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
 
 
 def build_config(
@@ -127,7 +150,7 @@ def save_column(model: "jtfne.Model", path: str) -> None:
         "static": json_safe(model.static),
         "cfg_metadata": json_safe(model.cfg.metadata),
     }
-    p.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+    write_bytes(p.with_suffix(".json"), json.dumps(meta, indent=2).encode("utf-8"))
 
 
 def load_column(path: str, cfg: "jtfne.Configuration") -> "jtfne.Model":
@@ -140,7 +163,7 @@ def load_column(path: str, cfg: "jtfne.Configuration") -> "jtfne.Model":
     """
     import dataclasses
     p = Path(path)
-    meta = json.loads(p.with_suffix(".json").read_text())
+    meta = _load_json_strict(p.with_suffix(".json"))
     if meta["schema"] != "column_checkpoint_v1":
         raise ValueError(f"Unknown checkpoint schema: {meta['schema']!r}")
     with np.load(p.with_suffix(".npz")) as z:
@@ -205,7 +228,8 @@ def run(n: int = 2000) -> dict:
     fig_spectro = jtfne.vis.spectrolaminar_suite(sig)                    # 5. spectrolaminar suite
     stats_table = layer_statistics_table(jnt, height_mm=2.0)             # 6. statistics
 
-    assert bool(jnp.all(jnp.isfinite(sig.V_m))), "non-finite V_m -- do not trust this run"
+    if not bool(jnp.all(jnp.isfinite(sig.V_m))):
+        raise RuntimeError("non-finite V_m -- do not trust this run")
     print(stats_table)
     return {
         "model": jnt, "signals": sig,
