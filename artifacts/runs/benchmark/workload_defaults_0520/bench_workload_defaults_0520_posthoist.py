@@ -35,7 +35,7 @@ from typing import Any
 import numpy as np
 
 BENCH_DIR = Path(__file__).resolve().parent
-REPO_ROOT = BENCH_DIR.parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_OUT_JSON = BENCH_DIR / "workload_defaults_0520_posthoist.json"
 
 if str(REPO_ROOT) not in sys.path:
@@ -47,6 +47,10 @@ import bench_workload_defaults_0520 as base_bench  # noqa: E402
 import jax  # noqa: E402
 
 import jaxfne  # noqa: E402
+
+assert "site-packages" not in jaxfne.__file__, (
+    "P-025: expected the repo jaxfne on sys.path, not site-packages"
+)
 from jaxfne import (  # noqa: E402
     RuntimeConfig,
     Simulation,

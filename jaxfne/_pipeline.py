@@ -387,12 +387,6 @@ def dynamic_state_from_model(
     produce a valid DynamicState.
     """
     hp = dict(hdp_params or {})
-    locality, expected_h_shape = _expected_h_shape_for_params(
-        n_neurons=model.params["emitter"].n_neurons,
-        h_state_dim=h_state_dim,
-        h_state_locality=h_state_locality,
-        hdp_params=hp,
-    )
     emitter = model.params["emitter"]
     edges = model.params.get("edge_list")
     if edges is None:
@@ -402,6 +396,12 @@ def dynamic_state_from_model(
             "model was not built with a sparse edge list."
         )
     n_neurons = emitter.n_neurons
+    locality, expected_h_shape = _expected_h_shape_for_params(
+        n_neurons=n_neurons,
+        h_state_dim=h_state_dim,
+        h_state_locality=h_state_locality,
+        hdp_params=hp,
+    )
     n_edges = edges.n_edges
     dtype = emitter.v0.dtype
     H0 = model.params.get("hdp_initial_H")

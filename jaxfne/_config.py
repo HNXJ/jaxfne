@@ -35,6 +35,10 @@ def _require_non_bool_int(value: Any, label: str, *, min_value: int | None = Non
         raise ValueError(f"{label} must be a non-bool integer; got {value!r}")
     out = int(value)
     if min_value is not None and out < min_value:
+        if min_value == 1:
+            raise ValueError(f"{label} must be positive (>= 1); got {value!r}")
+        if min_value == 0:
+            raise ValueError(f"{label} must be non-negative (>= 0); got {value!r}")
         raise ValueError(f"{label} must be >= {min_value}; got {value!r}")
     return out
 
@@ -56,8 +60,12 @@ def _require_finite_real(
     if not math.isfinite(out):
         raise ValueError(f"{label} must be finite; got {value!r}")
     if min_value is not None and out < min_value:
+        if min_value == 0.0:
+            raise ValueError(f"{label} must be non-negative (>= {min_value}); got {value!r}")
         raise ValueError(f"{label} must be >= {min_value}; got {value!r}")
     if strict_min is not None and out <= strict_min:
+        if strict_min == 0.0:
+            raise ValueError(f"{label} must be positive (> {strict_min}); got {value!r}")
         raise ValueError(f"{label} must be > {strict_min}; got {value!r}")
     if max_value is not None and out > max_value:
         raise ValueError(f"{label} must be <= {max_value}; got {value!r}")

@@ -34,7 +34,7 @@ from typing import Any
 import numpy as np
 
 BENCH_DIR = Path(__file__).resolve().parent
-REPO_ROOT = BENCH_DIR.parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_OUT_JSON = BENCH_DIR / "workload_defaults_0520_postb51.json"
 
 if str(REPO_ROOT) not in sys.path:
@@ -47,6 +47,10 @@ import jax  # noqa: E402
 import jax.numpy as jnp  # noqa: E402
 
 import jaxfne  # noqa: E402
+
+assert "site-packages" not in jaxfne.__file__, (
+    "P-025: expected the repo jaxfne on sys.path, not site-packages"
+)
 from jaxfne import RuntimeConfig, Simulation, _JAXFNE_VERSION  # noqa: E402
 from jaxfne import neuronal_tensor as nt  # noqa: E402
 from jaxfne._edge_class_storage import materialize_edge_list_arrays  # noqa: E402
