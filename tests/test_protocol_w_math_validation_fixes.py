@@ -345,6 +345,13 @@ def test_w3a_floquet_summary_does_not_drop_unstable_nonneutral_mode():
     assert out["floquet_margin_subleading"] == pytest.approx(-1.0)
     assert out["stable_subleading"] is False
 
+    out_slightly_unstable = floquet_summary(
+        np.diag([1.03, 0.5]), near_critical=0.01, neutral_tol=0.05
+    )
+    assert out_slightly_unstable["spectral_radius_subleading"] == pytest.approx(1.03)
+    assert out_slightly_unstable["floquet_margin_subleading"] == pytest.approx(-0.03)
+    assert out_slightly_unstable["stable_subleading"] is False
+
     out_neutral = floquet_summary(np.diag([1.0, 0.5]), near_critical=0.01)
     assert out_neutral["spectral_radius_subleading"] == pytest.approx(0.5)
     assert out_neutral["stable_subleading"] is True
@@ -380,6 +387,33 @@ def test_w3b_floquet_margin_nonneutral_keeps_unstable_and_rejects_nan():
     assert math.isnan(out_nan["m_F"])
     assert math.isnan(out_nan["rho_nonneutral"])
     assert out_nan["all_multipliers_neutral"] is False
+
+
+def test_w3b_floquet_margin_nonneutral_excludes_at_most_one_near_plus_one():
+    # Flip mode at -1 must NOT be treated as neutral.
+    out_flip = floquet_margin_nonneutral(np.diag([-1.0, 0.5]), epsilon_neutral=0.05)
+    assert out_flip["rho_nonneutral"] == pytest.approx(1.0)
+    assert out_flip["m_F"] == pytest.approx(0.0)
+    assert out_flip["all_multipliers_neutral"] is False
+
+    # Neimark-Sacker pair exp(+-i*pi/3) must NOT be treated as neutral.
+    theta = math.pi / 3.0
+    c, s = math.cos(theta), math.sin(theta)
+    m_ns = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 0.5]])
+    out_ns = floquet_margin_nonneutral(m_ns, epsilon_neutral=0.05)
+    assert out_ns["rho_nonneutral"] == pytest.approx(1.0)
+    assert out_ns["m_F"] == pytest.approx(0.0)
+    assert out_ns["all_multipliers_neutral"] is False
+
+    # Single near-unit multiplier at 0.99 IS excluded as neutral.
+    out_one = floquet_margin_nonneutral(np.diag([0.99, 0.5]), epsilon_neutral=0.05)
+    assert out_one["rho_nonneutral"] == pytest.approx(0.5)
+    assert out_one["m_F"] == pytest.approx(0.5)
+
+    # At most one near-1+0j candidate is dropped when multiple sit near 1.
+    out_two = floquet_margin_nonneutral(np.diag([0.99, 0.98, 0.5]), epsilon_neutral=0.05)
+    assert out_two["rho_nonneutral"] == pytest.approx(0.98)
+    assert out_two["m_F"] == pytest.approx(0.02)
 
 
 def test_w3b_classify_regime_returns_unclassified_on_nonfinite():

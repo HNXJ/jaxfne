@@ -246,9 +246,9 @@ def floquet_summary(
         }
     rho = float(mods[0])
     # Exclude at most one verified neutral multiplier near 1+0j;
-    # never drop an unstable mode when no multiplier sits near 1.0.
+    # never drop an unstable mode (> 1 + 1e-9) or any mode far from 1+0j.
     dist_to_one = np.abs(eigvals - 1.0)
-    neutral_candidates = np.where(dist_to_one <= neutral_tol)[0]
+    neutral_candidates = np.where((dist_to_one <= neutral_tol) & (mods <= 1.0 + 1e-9))[0]
     if neutral_candidates.size > 0:
         drop_idx = int(neutral_candidates[int(np.argmin(dist_to_one[neutral_candidates]))])
         remaining = np.delete(mods, drop_idx)

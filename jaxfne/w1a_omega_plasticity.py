@@ -148,7 +148,7 @@ def omega_discrete_exact_constant_delta(
         return math.copysign(float("inf"), sign * diff)
     if omega_inf == 0.0:
         return float(a_n * w0)
-    return float(a_n * w0 + omega_inf * (1.0 - a_n))
+    return float(omega_inf + a_n * diff)
 
 
 def omega_continuous_writing(

@@ -137,9 +137,15 @@ def floquet_margin_nonneutral(
             "all_multipliers_neutral": False,
         }
     mods = np.abs(eigvals)
-    # Never exclude unstable multipliers outside the unit disk (mods > 1 + 1e-9).
-    is_neutral = (np.abs(mods - 1.0) <= eps) & (mods <= 1.0 + 1e-9)
-    nonneutral = mods[~is_neutral]
+    # Exclude at most one verified neutral multiplier near 1+0j (never flip -1,
+    # Neimark-Sacker exp(+-i*theta), unstable modes > 1 + 1e-9, or multiple modes).
+    dist_to_one = np.abs(eigvals - 1.0)
+    neutral_candidates = np.where((dist_to_one <= eps) & (mods <= 1.0 + 1e-9))[0]
+    if neutral_candidates.size > 0:
+        drop_idx = int(neutral_candidates[int(np.argmin(dist_to_one[neutral_candidates]))])
+        nonneutral = np.delete(mods, drop_idx)
+    else:
+        nonneutral = mods
     if nonneutral.size == 0:
         return {
             "rho_nonneutral": 1.0,
