@@ -87,7 +87,7 @@ Read-only checks on `jaxfne 0.5.19` (`jax 0.10.2`), no manuscript PDFs or owner-
 
 ## Check on 0.5.20 (2027-01-01)
 
-The paper still names 0.5.19. Clean clones of the tags `v0.5.19` and `v0.5.20`, one CPU, jax 0.11.2. Nothing here asks for
+The paper still names 0.5.19. Clean clones of the tags `v0.5.19` and `v0.5.20`, CPU only, jax 0.11.2. Nothing here asks for
 a change of its numbers or figures.
 
 | Item | Result |
@@ -95,16 +95,21 @@ a change of its numbers or figures.
 | R01-R13, `run_foundational_suite.py` | 13 of 13 confirmed on 0.5.20. Every stored array is bit-identical to 0.5.19 at the same number of CPU threads; `seg_errs` of R10 changes by about 1e-13 between 1 and 4 threads, in both releases |
 | Five-seed inverse study | identical to 0.5.19, wall time aside |
 | `worked_examples.py` with `jaxfne[opt]==0.5.20` from PyPI | 6 of 6 pass |
-| Figures | the 32 that need no GPU and are not held were rebuilt. At 110 dpi, 31 match the committed ones as the 0.5.19 rebuild did; Fig. 11 matches since its label was corrected |
+| Figures | the 32 that need no GPU and are not held were rebuilt. At 110 dpi, 31 are pixel-identical to the 0.5.19 rebuild, so they differ from the committed ones only as described above; Fig. 11 matches the committed one, whose label was corrected since |
 
 ## Stored benchmark data (2027-01-01)
 
-- **Producers.** No script that wrote the five benchmark files is in this repository. The session on the GPU host reports that it
-  found them there: `run_adex2comp_phase_b_bench.py` (`phase_b_gpu.json`, `phase_b_cpu.json`) and
-  `run_adex2comp_phase_b_closure_qual.py` as originals, `_baseline_v0514.py` (`phase2_benchmarks.json`) and `_bench_hh_multi.py`
-  (`phase2_hh_multi.json`) recovered from session transcripts. None was rerun. The link from script to file is inferred from names, paths and transcripts.
+- **Producers.** `paper/source_to_field/data/` holds seven benchmark files; no script that wrote them is in this repository. The
+  session on the GPU host reports that it found the scripts of five there: `run_adex2comp_phase_b_bench.py`
+  (`phase_b_gpu.json`, `phase_b_cpu.json`) and `run_adex2comp_phase_b_closure_qual.py` (`phase_b_closure_qual.json`) as originals,
+  `_baseline_v0514.py` (`phase2_benchmarks.json`) and `_bench_hh_multi.py` (`phase2_hh_multi.json`) recovered from session
+  transcripts. None was rerun, and the link from script to file is inferred from names, paths and transcripts. The producer of
+  `baseline_0b5a5556.json` and `baseline_hh_multi.json`, the "before" side of every speedup, has not been looked for.
 - **Waiting for the GPU.** The same session reports that `jansen_rit_1000` and `rate_N32_2000` were timed without `block_until_ready`.
-  This does not shorten them: at `0b5a5556`, `4383937a`, `877246a7` and `v0.5.14`, `simulate_jansen_rit` converts its result with
-  `np.asarray`, which waits for the computation, and `simulate_rate_edge` is a NumPy loop on the CPU. The 17.65x of the text and
-  Fig. 11A, and the 1.45x of the rate network, stand on this point.
-- **Repeats.** `phase2_hh_multi.json` holds one warm run per case, as the same session reports; the other files hold the median of three.
+  If the keys mean `simulate_jansen_rit` and `simulate_rate_edge`, as their names say, this does not shorten them: at `0b5a5556`,
+  `4383937a`, `877246a7` and `v0.5.14` the first converts its result with `np.asarray`, which waits for the computation, and the
+  second is a NumPy loop on the CPU. The uncommitted code of the optimized run (see above) cannot be checked; the commits on both
+  sides of it agree. So this is no reason to doubt the 17.65x of the text and Fig. 11A or the 1.45x of the rate network.
+- **Repeats.** `phase_b_cpu.json` and `phase_b_gpu.json` store three runs and their median. `phase2_benchmarks.json` and
+  `baseline_0b5a5556.json` store a warm median without the number of runs (three in the first, as the same session reports).
+  `phase2_hh_multi.json` and `baseline_hh_multi.json` store one warm value per case, `phase_b_closure_qual.json` single measurements.
