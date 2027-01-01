@@ -1934,7 +1934,13 @@ class _Resolver:
         if raw_p is not None:
             if not (isinstance(raw_p, Mapping) and "map" in raw_p):
                 raise TFNEInvalidProportion(f"{where}: P must be a {{type: p, ...}} map")
-            proportions = {k: float(v) for k, v in raw_p["map"].items()}
+            proportions = {}
+            for k, v in raw_p["map"].items():
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    raise TFNEInvalidProportion(
+                        f"{where}: P[{k!r}] must be numeric; got {v!r}"
+                    )
+                proportions[k] = float(v)
         raw_n = props.get("N")
         total: Any = None
         if raw_n is not None:
@@ -3554,23 +3560,11 @@ def to_configuration(
         dtype=dtype,
     )
 
-    # Synaptic kinetics are not a TFNE-declared parameter: the realized
-    # mechanism table carries `tau_ms: None` and `declared_not_simulated`.
-    # Inherit whatever the structural bridge declared for each mechanism kind
-    # (it derives tau from the connection's own `static.dT_ms`, P-023-required)
-    # rather than inventing a value here. In particular it must NOT come from
-    # `dt_ms`: tying synaptic decay to the integration timestep would make a
-    # refined timestep silently change the synapse model, so the model would
-    # not converge under dt-refinement.
-    #
-    # P-023: every realized mechanism is present in the bridge table by
-    # construction; the specs below and the tensor above both iterate the
-    # same `explicit.relations` with the same mechanism-name function
-    # (`_relation_mechanism` here, `params["mechanism"]` in `realize`), and
-    # exclusions can only remove specs (the tensor ignores exclusions, so it
-    # is a superset), never add one. `_connection_static` raises before any
-    # None-tau entry reaches the bridge. A direct index therefore fails
-    # loudly (KeyError) on explicit/realization skew instead of defaulting.
+    # Resolve each connection spec's kinetics directly from its originating
+    # relation via `_resolve_relation_mechanism` (matching `_to_adex_configuration`)
+    # and key `declared` by `(mech, tau_ms)` so distinct `tau_ms` values sharing
+    # a custom mechanism name remain separate entries. Never derive `tau_ms`
+    # from `dt_ms`, which would change synapse dynamics under timestep refinement.
     rel_by_key = {rel.key: rel for rel in explicit.relations}
     mechanisms: list[dict[str, Any]] = []
     declared: dict[tuple[str, float], str] = {}
@@ -3732,17 +3726,6 @@ def _scope_pairs(rel: RelationRecord) -> list[tuple[str, str]]:
     return pairs
 
 
-def _leaves_under(explicit: ExplicitModel, scope: str, leaves: Sequence[str]) -> list[str]:
-    if scope in explicit.nodes and explicit.nodes[scope].kind == "object":
-        return [scope]
-    if "." in scope and scope.rpartition(".")[0] in explicit.nodes:
-        head = scope.rpartition(".")[0]
-        if scope.rpartition(".")[2] in explicit.nodes[head].counts:
-            # member selection: owning leaf only
-            return [head]
-    return [lf for lf in leaves if lf == scope or lf.startswith(scope + ".")]
-
-
 def _scope_leaf_types(
     explicit: ExplicitModel, scope: str, leaves: Sequence[str]
 ) -> list[tuple[str, tuple[str, ...]]]:
@@ -3775,24 +3758,32 @@ def _check_projection_redundancy(resolver: Any) -> None:
     """
     leaves = [p for p in resolver.order if resolver.nodes[p].kind == "object"]
 
-    def scope_leaves(scope: str) -> list[str]:
+    def scope_endpoints(scope: str) -> list[tuple[str, Optional[str]]]:
         node = resolver.nodes.get(scope)
         if node is not None and node.kind == "object":
-            return [scope]
+            return [(scope, None)]
         if "." in scope:
             head, _, member = scope.rpartition(".")
             hnode = resolver.nodes.get(head)
             if hnode is not None and hnode.kind == "object" and member in hnode.counts:
-                return [head]
-        return [lf for lf in leaves if lf == scope or lf.startswith(scope + ".")]
+                return [(head, member)]
+        return [(lf, None) for lf in leaves if lf == scope or lf.startswith(scope + ".")]
 
-    def leaf_routes(rel: Any) -> list[tuple[str, str]]:
-        out: list[tuple[str, str]] = []
+    def leaf_routes(
+        rel: Any,
+    ) -> list[tuple[tuple[str, Optional[str]], tuple[str, Optional[str]]]]:
+        out: list[tuple[tuple[str, Optional[str]], tuple[str, Optional[str]]]] = []
         for pre, post in _scope_pairs(rel):
-            pres = scope_leaves(pre)
-            posts = scope_leaves(post)
+            pres = scope_endpoints(pre)
+            posts = scope_endpoints(post)
             out.extend((a, b) for a in pres for b in posts)
         return out
+
+    def members_overlap(m1: Optional[str], m2: Optional[str]) -> bool:
+        return m1 is None or m2 is None or m1 == m2
+
+    def fmt_ep(ep: tuple[str, Optional[str]]) -> str:
+        return f"{ep[0]}.{ep[1]}" if ep[1] is not None else ep[0]
 
     def effective_mech(rel: Any) -> str:
         if rel.mechanism is not None:
@@ -3805,24 +3796,29 @@ def _check_projection_redundancy(resolver: Any) -> None:
         raw = ruledef.params.get("mechanism", DIRECT_MECHANISM)
         return raw if isinstance(raw, str) else DIRECT_MECHANISM
 
-    generated: set[tuple[str, str, str]] = set()
+    generated: dict[tuple[str, str, str], set[tuple[Optional[str], Optional[str]]]] = {}
     for rel in resolver.relations:
         if rel.form != "rule":
             continue
         mech = effective_mech(rel)
-        for route in leaf_routes(rel):
-            generated.add((route[0], route[1], mech))
+        for (src_leaf, src_m), (dst_leaf, dst_m) in leaf_routes(rel):
+            generated.setdefault((src_leaf, dst_leaf, mech), set()).add((src_m, dst_m))
     for rel in resolver.relations:
         if rel.form != "projection":
             continue
-        for route in leaf_routes(rel):
-            identity = (route[0], route[1], DIRECT_MECHANISM)
-            if identity in generated:
+        for src_ep, dst_ep in leaf_routes(rel):
+            src_leaf, src_m = src_ep
+            dst_leaf, dst_m = dst_ep
+            existing = generated.get((src_leaf, dst_leaf, DIRECT_MECHANISM))
+            if existing and any(
+                members_overlap(src_m, g_src_m) and members_overlap(dst_m, g_dst_m)
+                for g_src_m, g_dst_m in existing
+            ):
                 raise TFNEProjectionRedundant(
                     f"E_PROJECTION_REDUNDANT: explicit projection "
                     f"{rel.key!r} reproduces the canonically generated "
-                    f"({identity[0]!r}, {identity[1]!r}, "
-                    f"{identity[2]!r}); identical output is invalid"
+                    f"({fmt_ep(src_ep)!r}, {fmt_ep(dst_ep)!r}, "
+                    f"{DIRECT_MECHANISM!r}); identical output is invalid"
                 )
 
 
