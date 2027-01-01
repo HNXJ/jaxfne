@@ -41,12 +41,33 @@ class ExperimentAFrozenBundle:
     b2_invariants: dict[str, Any]
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path) -> Any:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def load_experiment_a_bundle() -> ExperimentAFrozenBundle:
     spec = load_protocol_spec()
     dataset = load_frozen_canonical_dataset(npz_path=CANONICAL_NPZ, receipt_path=B1_RECEIPT)
     q_hash = array_sha256(dataset.Q)
-    b1 = json.loads(B1_RECEIPT.read_text())
-    b2 = json.loads(B2_RECEIPT.read_text())
+    b1 = _load_json_strict(B1_RECEIPT)
+    b2 = _load_json_strict(B2_RECEIPT)
     field = materialize_field(dataset, "lfp_ref", spec=spec)
     shallow = apply_independent_probe(dataset, field, "lfp_contact_shallow", spec)
     deep = apply_independent_probe(dataset, field, "lfp_contact_deep", spec)

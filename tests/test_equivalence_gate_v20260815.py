@@ -161,3 +161,47 @@ def test_gate_refuses_unverified_renderer_with_a_named_version():
             module.check_renderer()
     message = str(excinfo.value)
     assert "3.11.1" in message and "known-incompatible" in message
+
+
+def _load_gate_module():
+    spec = importlib.util.spec_from_file_location("_equivalence_gate_test", GATE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["_equivalence_gate_test"] = module
+    sys.path.insert(0, str(GATE.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(GATE.parent))
+    return module
+
+
+def test_gate_check_renderer_fails_closed_on_missing_or_empty(tmp_path, monkeypatch):
+    module = _load_gate_module()
+    manifest = tmp_path / "frozen_manifest.json"
+    monkeypatch.setattr(module, "FROZEN_MANIFEST", manifest)
+    for payload in ("{}", '{"renderer": {}}', '{"renderer": null}'):
+        manifest.write_text(payload, encoding="utf-8")
+        with pytest.raises(SystemExit):
+            module.check_renderer()
+
+
+def test_gate_strict_json_rejects_duplicate_and_nan(tmp_path, monkeypatch):
+    module = _load_gate_module()
+    manifest = tmp_path / "frozen_manifest.json"
+    monkeypatch.setattr(module, "FROZEN_MANIFEST", manifest)
+    for payload in ('{"files": {}, "files": {}}', '{"files": {"a": NaN}}'):
+        manifest.write_text(payload, encoding="utf-8")
+        with pytest.raises(ValueError):
+            module.check_frozen_manifest()
+
+
+def test_gate_exit_status_empty_results_fails_and_preserves_non_darwin():
+    module = _load_gate_module()
+    assert module.exit_status([], pinned=False) == 1
+    assert module.exit_status([], pinned=True) == 1
+    # Non-darwin dimension-only O-FIG05 behavior preserved.
+    dims_ok = [{"H_equal": True, "W_equal": True, "decoded_pixel_equal": False}]
+    dims_bad = [{"H_equal": True, "W_equal": False, "decoded_pixel_equal": False}]
+    assert module.exit_status(dims_ok, pinned=False) == 0
+    assert module.exit_status(dims_bad, pinned=False) == 1
+    assert module.exit_status(dims_ok, pinned=True) == 1

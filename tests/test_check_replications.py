@@ -1478,3 +1478,52 @@ def test_load_registry_non_dict_root_fails_closed(tmp_path):
     with pytest.raises(SystemExit) as exc:
         cr.load_registry(tmp_path)
     assert "object" in str(exc.value) or "papers" in str(exc.value)
+
+
+def test_gate_etude_no_resim_fail_closed(tmp_path, monkeypatch):
+    from scripts import gate_etude_no_resim as gn
+
+    assert "main" not in gn.SIM_ENTRY_PREFIXES
+    assert gn._is_entry("main") is True
+    assert gn._is_entry("main_helper") is False
+    assert "fi_curve" in gn.SIM_ENTRY_EXACT
+    assert "ensure_etude_receipt" in gn.SIM_ENTRY_EXACT
+
+    cases = {
+        "alias.py": "from jaxfne import construct as build_net\ndef helper():\n    return build_net()\n",
+        "getattr_sim.py": "def helper(m):\n    return getattr(m, 'simulate')()\n",
+        "subproc_alias.py": "import subprocess as sp\ndef helper():\n    return sp.run(['python', 'x.py'])\n",
+        "subproc_from.py": "from subprocess import check_output as co\ndef helper():\n    return co(['ls'])\n",
+        "subproc_shell.py": "import subprocess\ndef helper():\n    return subprocess.run(['git', 'status'], shell=True)\n",
+        "transitive.py": "def outer():\n    return inner()\ndef inner():\n    return model.simulate()\n",
+        "mod_level.py": "x = model.simulate()\n",
+        "class_body.py": "class C:\n    x = model.simulate()\n",
+        "default_arg.py": "def helper(x=model.simulate()):\n    return x\n",
+    }
+    for name, src in cases.items():
+        (tmp_path / name).write_text(src, encoding="utf-8")
+        monkeypatch.setattr(gn, "ROOT", tmp_path)
+        monkeypatch.setattr(gn, "SCRIPTS", [name])
+        violations = gn.audit()
+        assert violations, f"expected violation for {name}"
+        if name == "transitive.py":
+            assert {v["function"] for v in violations} >= {"outer", "inner"}
+        # Violations must exit non-zero even without --check.
+        assert gn.main([]) == 1
+
+    # Allowed patterns: git subprocess without shell=True and if __name__ == "__main__": main().
+    ok = tmp_path / "ok.py"
+    ok.write_text(
+        "import subprocess\n"
+        "def _git_head():\n"
+        "    return subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True)\n"
+        "def main():\n"
+        "    return model.simulate()\n"
+        "if __name__ == '__main__':\n"
+        "    raise SystemExit(main())\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(gn, "ROOT", tmp_path)
+    monkeypatch.setattr(gn, "SCRIPTS", ["ok.py"])
+    assert gn.audit() == []
+    assert gn.main([]) == 0
