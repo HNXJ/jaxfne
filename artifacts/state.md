@@ -9,6 +9,23 @@ Overwritten each session; git and the gates win over this file. Exact receipts: 
 
 ## Works (with evidence)
 
+- **Post-`v0.5.20` `dev` base `0f5ff1e9e0762ad500f230cf6bcdbfb5f59b1097` (`2027-01-01`; `main` untouched at `e8f28fb5`):**
+  - Landed `c450b86b..0f5ff1e9` (5 commits after `26b3c945`, `28` files changed, `+809 / -92`): scalar/array/overflow guards and `test_poisson_drive_target.py` regex alignment (`c450b86b`), `runs/benchmark` tree exemptions plus `experiment_a` and `optim/optax_loops.py` guards (`f0903175`), `experiment_a` receipt/canonical and `optim/{core,optax_loops}.py` midpoint/span edge cases (`31f29f63`), `LIFNetworkParams` normalization in `simulate_lif_edge` fixing `R06` (`821eaf6c`), and `test_mcc.py` / `v0310` tutorial notebook `n_sensors` fixes (`0f5ff1e9`).
+  - **Full 12/12 fresh-process CPU sweep (`739/739` unique test files; `16,336 passed, 12 failed, 82 skipped` across `16,430` items; `99.927%` pass rate; all 12 repaired and targeted-verified green):**
+    - `s00` (`3caac0e8`): `1,449 passed, 1 failed, 6 skipped` (`test_artifacts_tree_degree.py` -> fixed in `f0903175`)
+    - `s01` (`6ff2eb9d`): `1,420 passed, 1 failed, 4 skipped` (`test_compact_facade_v034.py` -> fixed in `3caac0e8`)
+    - `s02` (`6ff2eb9d`): `1,311 passed, 0 failed, 8 skipped`
+    - `s03` (`3caac0e8`): `1,643 passed, 1 failed, 9 skipped` (`test_experiment_a_b3_receipt.py` -> fixed in `f0903175`)
+    - `s04` (`3caac0e8`): `1,554 passed, 3 failed, 5 skipped` (`test_foundational_replications.py[R06]` -> fixed in `821eaf6c`; `test_generate_errors_index.py` x2 -> refreshed in `bd8a6e31` and this commit)
+    - `s05` (`6ff2eb9d`): `1,409 passed, 0 failed, 1 skipped`
+    - `s06` (`3caac0e8`): `1,316 passed, 2 failed, 20 skipped` (`test_mcc.py::test_mcc2_vector_h_batch_dispatch_forwards_configuration` and `test_notebook_execution_suite.py[v0310_eeg_meg_emm_proxy_bundle.ipynb]` -> fixed in `0f5ff1e9`)
+    - `s07` (`6ff2eb9d`): `1,879 passed, 1 failed, 1 skipped` (`test_poisson_drive_target.py` -> fixed in `c450b86b`)
+    - `s08` (`6ff2eb9d`): `1,407 passed, 0 failed, 1 skipped`
+    - `s09` (`6ff2eb9d`): `779 passed, 2 failed, 2 skipped` (`test_script_repo_root_guard.py` x2 -> fixed in `3caac0e8`)
+    - `s10` (`6ff2eb9d`): `967 passed, 1 failed, 2 skipped` (`test_sync_skills_check.py` -> fixed in `3caac0e8`)
+    - `s11` (`6ff2eb9d`): `1,202 passed, 0 failed, 23 skipped`
+  - Closing refresh (this commit on top of `0f5ff1e9`): regenerated `docs/reference/errors.md` (`4,396/165 -> 4,407/166`), added the `c450b86b..0f5ff1e9` summary bullet under `## [Unreleased]` in `docs/reference/changelog.md` (CRLF count `766` preserved), and checked LF line endings (`cr=0`) on `artifacts/state.md`. Owner holds remain untouched: `main` promotion, version bump `0.5.20 -> 0.5.21`, PyPI publish, and JOSS/arXiv metadata and release.
+
 - **Post-`v0.5.20` `dev` base `3caac0e860c2842d1fa3c499712b50055773b620` (`2027-01-01`; `main` untouched at `e8f28fb5`):**
   - Landed `c46da6e1^..3caac0e8` (14 commits inclusive after `a630e091`): 47 `jaxfne/` modules (`+2,189 / -657`), 14 `tests/` files (`+3,667 / -3`), plus benchmark/skill/inventory updates in `3caac0e8` (overall `72` files, `+5,897 / -673`), covering unit/validation/overflow/AD/math hardening (`c46da6e1`..`15dd5767`), 13 `vis/` modules (`6e1823c4`), and 6 sweep test fixes (`3caac0e8`: validation wording, `P-025` guards, operator inventory, `dynamic_state` order, `gsdr` import).
   - Sweep status (no full-suite pass claimed here): shards `s01`/`s02`/`s05`/`s08`/`s09`/`s10`/`s11` passed `8,495/4` at `6ff2eb9d` (all 4 plus 2 pre-existing failures fixed in `3caac0e8`) and `s07` finished `1,879 passed, 1 failed` (`test_poisson_drive_target.py`); `8/12` shards done (`10,374 passed, 5 failed`); `s00`/`s03`/`s04`/`s06` re-running with `--max-s 1800`.

@@ -24,7 +24,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 
 <!-- ERRORS-INDEX:START -->
 
-4396 raise sites in 165 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
+4407 raise sites in 166 modules. Generated from `jaxfne/**/*.py` by `python scripts/generate_errors_index.py --write`; do not edit by hand.
 
 **`jaxfne/_config.py`**
 
@@ -1512,6 +1512,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} selector 'ids' entries must be integers (never floats, bools, or strings); got {...}` |
 | `ValueError` | `{...} in_degree with sampling='multinomial' must be a finite positive number (the mean in-degree); g` |
 | `ValueError` | `{...} in_degree with sampling='multinomial' must be a finite positive number (the mean in-degree); g` |
+| `ValueError` | `{...} in_degree with sampling='multinomial' must be a finite positive number (the mean in-degree); g` |
 | `ValueError` | `dt_ms must be a finite positive number; got {...}` |
 | `ValueError` | `dt_ms must be a finite positive number; got {...}` |
 | `ValueError` | `dt_ms must be finite and positive; got {...}` |
@@ -2516,6 +2517,18 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `canonical {...} hash mismatch: disk={...} receipt={...}` |
 
+**`jaxfne/experiment_a/receipt.py`**
+
+| Class | Message |
+|---|---|
+| `ValueError` | `positions must have shape (n, 3); got {...}` |
+| `ValueError` | `column_height_mm must be finite and > 0; got {...}` |
+| `ValueError` | `column_height_mm must be finite and > 0; got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `dt_ms must be finite and > 0; got {...}` |
+| `ValueError` | `burn-in ratio must be finite for BURN_IN_MS={...}, dt_ms={...}` |
+| `ValueError` | `burn-in slice out of range: burn={...} ({...} ms at dt_ms={...}) for Q with {...} steps` |
+
 **`jaxfne/experimental_hpc/contracts.py`**
 
 | Class | Message |
@@ -2629,6 +2642,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `tol must be finite and >= 0, got {...}` |
 | `ValueError` | `plane_weights must be real numeric (not bool), got dtype {...}` |
 | `ValueError` | `plane_weights must be real, got dtype {...}` |
+| `ValueError` | `plane_weights must be finite real numeric, got dtype {...}` |
 | `ValueError` | `plane_weights must be a non-empty 2D array, got shape {...}` |
 | `ValueError` | `plane_weights must be finite real numeric, got dtype {...}` |
 | `ValueError` | `plane_weights must be finite` |
@@ -2884,7 +2898,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `non-finite diagnostic value: {...}` |
 | `ValueError` | `compute_conservation_proxy_diagnostics got a non-finite {...} array; non-finite inputs are invalid (` |
 | `ValueError` | `local_decay_m must be finite and > 0; got {...}` |
-| `ValueError` | `tau_ms must be finite and > 0; got {...}` |
 | `ValueError` | `filtered_spike_source: spikes must be 2D [T, N], got shape {...}` |
 | `ValueError` | `filtered_spike_source: cell_type length {...} does not match spikes width {...}` |
 | `ValueError` | `filtered_spike_source: cell types {...} have no sign; pass cell_signs= with a sign for each (known: ` |
@@ -3779,6 +3792,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `{...} declares allow_self=True but no self pair can exist ({...}.{...}.{...}->{...}.{...}.{...}): se` |
 | `ValueError` | `P-023: {...} declares non-numeric reversal potential {...} for mechanism {...}` |
 | `ValueError` | `P-023: {...} declares non-numeric reversal potential {...} for mechanism {...}` |
+| `ValueError` | `P-023: {...} declares non-finite reversal potential {...} for mechanism {...}` |
 | `ValueError` | `{...} declares spatial_radius={...} without max_in_degree; spatial_radius needs max_in_degree (local` |
 | `ValueError` | `{...} declares spatial_sigma={...} without max_in_degree; spatial_sigma needs max_in_degree (localiz` |
 | `ValueError` | `{...} declares both max_in_degree={...} and in_degree={...}; exact fixed in-degree and localized (di` |
@@ -4034,6 +4048,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `matrix tune with an inner optimizer only supports target='W'; parameter {...} declares target={...}` |
 | `ValueError` | `declared matrix parameter bounds yield non-finite entry limits; the refined W cannot honour them` |
 | `ValueError` | `declared matrix parameters overlap on entries whose scale bounds have no common value; the refined W` |
+| `ValueError` | `scalar bounds overflow to non-finite values in {...}; narrow the bounds or enable jax_enable_x64` |
 | `ValueError` | `learning_rate must be finite and > 0; got {...}: a zero step returns the initial value as tuned and ` |
 | `ValueError` | `weight_decay must be finite and >= 0; got {...}` |
 | `ValueError` | `source_scale gradient loop reads no seed of its own: seed={...} applies only to the default simulati` |
@@ -4917,6 +4932,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `cell_types must be non-empty` |
 | `ValueError` | `{...}.noise must be nonnegative; got {...}` |
 | `ValueError` | `area_x_rel length ({...}) must match areas length ({...})` |
+| `ValueError` | `pulse_period_ms={...} or pulse_width_ms={...} overflows when divided by dt_ms={...}` |
 | `ValueError` | `pulse_period_dt must be >= 1; got {...} (pulse_period_ms={...}, dt_ms={...})` |
 | `ValueError` | `pulse_width_dt must be >= 0; got {...} (pulse_width_ms={...}, dt_ms={...})` |
 | `ValueError` | `Unsupported stimulus kind {...}; expected one of ('constant', 'sine', 'step', 'pulses', 'noise')` |
@@ -5029,7 +5045,6 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 |---|---|
 | `ValueError` | `unsupported export format: {...}` |
 | `ValueError` | `invalid figure name: {...}` |
-| `ValueError` | `unsupported plotly export format: {...}` |
 | `ValueError` | `matplotlib figures cannot export to html` |
 | `ValueError` | `invalid figure name: {...}` |
 
@@ -5150,6 +5165,7 @@ Every `raise ValueError(...)`, `raise TFNEError(...)` and `raise EpistemicRefusa
 | `ValueError` | `lfp_signals_tensor must be non-empty and finite` |
 | `ValueError` | `time_steps must contain at least 2 finite samples` |
 | `ValueError` | `time_steps must have positive median step dt_ms, got {...}` |
+| `ValueError` | `spectrogram requires a non-empty 1D or 2D signal` |
 | `ValueError` | `spectrogram requires a non-empty 1D or 2D signal` |
 | `ValueError` | `spectrogram signal must be finite` |
 | `ValueError` | `spectrogram requires at least 2 samples` |
