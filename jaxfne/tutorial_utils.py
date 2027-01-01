@@ -1972,7 +1972,7 @@ def tune_laminar_agsdr(
     if np.any(lo > hi):
         raise ValueError(
             "Parameter bounds must satisfy lo <= hi for every key; "
-            f"got { {k: (float(l), float(h)) for k, l, h in zip(keys, lo, hi)} }"
+            f"got { {k: (float(lo_v), float(hi_v)) for k, lo_v, hi_v in zip(keys, lo, hi)} }"
         )
     base = dict(cfg.base_control)
     x = np.clip(np.array([float(base.get(k, 1.0)) for k in keys], dtype=float), lo, hi)
