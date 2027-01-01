@@ -374,6 +374,37 @@ def test_internal_pub_evidence_loaders_accept_valid_dict(monkeypatch, tmp_path: 
     assert mod._load("receipt.json") == {"ok": True}
 
 
+def test_fig06_evidence_legacy_w3_stability_write_once_carve_out(monkeypatch, tmp_path: Path):
+    rel = "artifacts/protocol_w/w3_stability/w3_stability_receipt.json"
+    legacy_path = tmp_path / rel
+    legacy_path.parent.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(fig06_evidence, "_REPO", tmp_path)
+
+    # (1) Identical "write_once": true passes for the exact legacy frozen receipt.
+    legacy_path.write_text('{"write_once": true, "ok": 1, "write_once": true}', encoding="utf-8")
+    assert fig06_evidence._load(rel) == {"write_once": True, "ok": 1}
+
+    # (2) Conflicting "write_once" values still fail.
+    legacy_path.write_text('{"write_once": true, "ok": 1, "write_once": false}', encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        fig06_evidence._load(rel)
+
+    # (3) Any other duplicate key in the legacy receipt still fails.
+    legacy_path.write_text('{"write_once": true, "ok": 1, "ok": 2}', encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        fig06_evidence._load(rel)
+
+    # (4) Identical "write_once": true fails for any other receipt path.
+    other_rel = "artifacts/protocol_w/w3_stability/other_receipt.json"
+    _write_payload(
+        tmp_path,
+        other_rel,
+        '{"write_once": true, "ok": 1, "write_once": true}',
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        fig06_evidence._load(other_rel)
+
+
 def test_w11_scaling_atlas_propagates_timeout_expired(monkeypatch, tmp_path: Path):
     mod = _load_script("w11_scaling_atlas_timeout_exc_test", "scripts/perf/w11_scaling_atlas.py")
 

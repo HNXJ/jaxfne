@@ -7,16 +7,43 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
-from scripts.internal.publication.pec_protocol import _load_json_strict
+from scripts.internal.publication.pec_protocol import (
+    _load_json_strict,
+    _reject_non_finite_constant,
+)
 
 _REPO = Path(__file__).resolve().parents[3]
+_LEGACY_W3_STABILITY_REL = "artifacts/protocol_w/w3_stability/w3_stability_receipt.json"
+
+
+def _reject_dup_except_legacy_write_once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            if key == "write_once" and out[key] is True and val is True:
+                continue
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
 
 
 def _load(rel: str) -> dict[str, Any]:
-    return _load_json_strict(_REPO / rel)
+    path = _REPO / rel
+    # Legacy frozen receipt repeats identical `"write_once": true`; do not edit it.
+    if path.resolve() == (_REPO / _LEGACY_W3_STABILITY_REL).resolve():
+        data = json.loads(
+            path.read_text(encoding="utf-8"),
+            parse_constant=_reject_non_finite_constant,
+            object_pairs_hook=_reject_dup_except_legacy_write_once,
+        )
+        if not isinstance(data, dict):
+            raise ValueError(f"expected JSON object in {path}")
+        return data
+    return _load_json_strict(path)
 
 
 @dataclass(frozen=True)
