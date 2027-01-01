@@ -356,6 +356,12 @@ def run(
     from .hdp_rule import reject_unknown_hdp_kwargs
 
     reject_unknown_hdp_kwargs(kw, kernel="hdp")
+    if "hdp_rule_params" in kw:
+        raise ValueError(
+            "hdp_network.run forwards to simulate_edge_recurrent_izhikevich_hdp, "
+            "which does not accept 'hdp_rule_params'; use "
+            "simulate_edge_recurrent_izhikevich_hdp_registered or jaxfne.simulate"
+        )
     from ._signals import _n_steps_from_grid
 
     n_steps = _n_steps_from_grid(duration_ms, cfg.dt_ms, owner="hdp run")
@@ -381,6 +387,7 @@ def run(
 # frozen by these controls (H != W separation).
 
 PLASTICITY_CONTROL_MODES = ("enable", "disable", "clamp")
+_LEGACY_HDP_RULES = ("signed_linear", "signed_quadratic", "hebbian_product")
 
 
 def projection_mask(n_edges: int, include=None, *, values=None) -> "np.ndarray":
@@ -404,10 +411,21 @@ def projection_mask(n_edges: int, include=None, *, values=None) -> "np.ndarray":
         if not bool(np.all(np.isfinite(arr))):
             raise ValueError("projection values must be finite (got NaN/inf)")
         return arr > 0.5
-    idx = np.asarray(include, dtype=np.int64).reshape(-1)
-    if idx.ndim != 1:
-        raise ValueError(f"projection include must be 1-D, got shape {idx.shape}")
-    if idx.size and (bool((idx < 0).any()) or bool((idx >= n).any())):
+    raw_idx = np.asarray(include)
+    if raw_idx.ndim != 1:
+        raise ValueError(f"projection include must be 1-D, got shape {raw_idx.shape}")
+    if raw_idx.size == 0:
+        if raw_idx.dtype == np.bool_:
+            raise ValueError(
+                f"projection include must have integer dtype, got {raw_idx.dtype}"
+            )
+        return np.zeros(n, dtype=bool)
+    if not np.issubdtype(raw_idx.dtype, np.integer):
+        raise ValueError(
+            f"projection include must have integer dtype, got {raw_idx.dtype}"
+        )
+    idx = raw_idx.astype(np.int64, copy=False)
+    if bool((idx < 0).any()) or bool((idx >= n).any()):
         raise ValueError(f"projection indices out of range for n_edges={n}")
     mask = np.zeros(n, dtype=bool)
     mask[idx] = True
@@ -420,7 +438,7 @@ def _validated_mask(mask) -> "np.ndarray":
         raise ValueError(f"plasticity_mask must be 1-D, got shape {arr.shape}")
     if not bool(np.all(np.isfinite(arr))):
         raise ValueError("plasticity_mask must be finite (got NaN/inf)")
-    return arr
+    return (arr > 0.5).astype(float)
 
 
 def enable_plasticity(hdp_kwargs: "Mapping[str, Any]") -> dict:
@@ -464,21 +482,23 @@ def disable_plasticity(
     if mask is None:
         kw.pop("plasticity_mask", None)
         rule = kw.get("hdp_rule")
-        if rule is not None:
+        if rule is not None and rule not in _LEGACY_HDP_RULES:
             try:
                 descriptor, _ = get_hdp_rule(str(rule))
             except ValueError:
-                descriptor = None
-            if descriptor is not None:
-                if "k_w" not in descriptor.default_params:
-                    raise ValueError(
-                        f"disable_plasticity: registered rule {rule!r} has no "
-                        "'k_w' coefficient; pass an explicit all-zero mask"
-                    )
-                rp = dict(kw.get("hdp_rule_params") or {})
-                rp["k_w"] = 0.0
-                kw["hdp_rule_params"] = rp
-                return kw
+                raise ValueError(
+                    f"disable_plasticity: unknown hdp_rule {rule!r}; expected one of "
+                    f"{list(_LEGACY_HDP_RULES)} or a registered rule"
+                ) from None
+            if "k_w" not in descriptor.default_params:
+                raise ValueError(
+                    f"disable_plasticity: registered rule {rule!r} has no "
+                    "'k_w' coefficient; pass an explicit all-zero mask"
+                )
+            rp = dict(kw.get("hdp_rule_params") or {})
+            rp["k_w"] = 0.0
+            kw["hdp_rule_params"] = rp
+            return kw
         kw["K_HDP"] = 0.0
         kw["K_w_ctrl"] = 0.0
         return kw
@@ -532,9 +552,12 @@ def pin_projection_weights(weights, mask, value: float):
     if not np.isfinite(v):
         raise ValueError(f"clamp value must be a finite float, got {value!r}")
     w = jnp.asarray(weights)
-    m = np.asarray(mask, dtype=bool)
-    if w.ndim != 1 or m.ndim != 1 or w.shape[0] != m.shape[0]:
+    m_raw = np.asarray(mask, dtype=float)
+    if w.ndim != 1 or m_raw.ndim != 1 or w.shape[0] != m_raw.shape[0]:
         raise ValueError(
-            f"weights {w.shape} and mask {m.shape} must both be 1-D with equal length"
+            f"weights {w.shape} and mask {m_raw.shape} must both be 1-D with equal length"
         )
+    if not bool(np.all(np.isfinite(m_raw))):
+        raise ValueError("mask must be finite (got NaN/inf)")
+    m = m_raw > 0.5
     return w.at[~m].set(v)

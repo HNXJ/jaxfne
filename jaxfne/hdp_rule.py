@@ -236,8 +236,18 @@ def apply_registered_rule_update(
     h_max_arr = jnp.asarray(descriptor.h_bounds[1], dtype=H.dtype)
     w_floor_arr = jnp.asarray(descriptor.w_bounds[0], dtype=w.dtype)
     w_ceiling_arr = jnp.asarray(descriptor.w_bounds[1], dtype=w.dtype)
+    if upd.dH.shape != H.shape:
+        raise ValueError(
+            f"hdp_rule {rule_name!r} returned dH with shape {upd.dH.shape}, "
+            f"expected {H.shape}"
+        )
     H_drift = H + dt * upd.dH
     if upd.jH is not None:
+        if upd.jH.shape != H.shape:
+            raise ValueError(
+                f"hdp_rule {rule_name!r} returned jH with shape {upd.jH.shape}, "
+                f"expected {H.shape}"
+            )
         H_drift = H_drift + upd.jH
     H_next = jnp.clip(H_drift, h_min_arr, h_max_arr)
     aux_next = aux
@@ -328,34 +338,60 @@ def list_registered_hdp_rules() -> tuple[str, ...]:
     return tuple(sorted(_REGISTRY))
 
 
+def _merge_and_check_params(
+    defaults: Mapping[str, Any],
+    overrides: Mapping[str, Any],
+    *,
+    label: str,
+) -> dict[str, Any]:
+    if not isinstance(overrides, _Mapping):
+        raise ValueError(
+            f"hdp_rule_params for {label} must be a mapping, "
+            f"got {type(overrides).__name__}"
+        )
+    unknown = [k for k in overrides if k not in defaults]
+    if unknown:
+        raise ValueError(
+            f"hdp_rule_params for {label} contains unrecognized keys "
+            f"{sorted(unknown, key=repr)}; declared params: "
+            f"{sorted(defaults)}"
+        )
+    merged = {
+        k: (dict(v) if isinstance(v, _Mapping) else v)
+        for k, v in defaults.items()
+    }
+    for k, v in overrides.items():
+        if isinstance(defaults[k], _Mapping):
+            merged[k] = _merge_and_check_params(
+                defaults[k], v, label=f"{label} component {k!r}"
+            )
+        else:
+            merged[k] = v
+    return merged
+
+
 def check_hdp_rule_params(
     rule_name: str, rule_params: Mapping[str, Any] | None
 ) -> dict[str, Any]:
     """Fail-closed validation of per-rule parameters (0.5.3 item 7b, H7).
 
-    Returns ``{**descriptor.default_params, **rule_params}``. Unknown keys
-    (not in the rule's ``default_params``) raise ``ValueError`` instead of
-    merging silently into ``ctx.rule_params`` where ``.get()`` reads would
-    ignore them: a typo'd gain must never simulate as the default.
-    Non-mapping ``rule_params`` also fails closed (``None`` means
-    "defaults"). Unknown ``rule_name`` raises via :func:`get_hdp_rule`.
+    Returns ``{**descriptor.default_params, **rule_params}`` (recursively
+    merged for nested component defaults). Unknown keys (not in the rule's
+    ``default_params``) raise ``ValueError`` instead of merging silently into
+    ``ctx.rule_params`` where ``.get()`` reads would ignore them: a typo'd
+    gain must never simulate as the default. Non-mapping ``rule_params`` also
+    fails closed (``None`` means "defaults"). Unknown ``rule_name`` raises
+    via :func:`get_hdp_rule`.
     """
     descriptor, _ = get_hdp_rule(rule_name)
     if rule_params is None:
-        return dict(descriptor.default_params)
-    if not isinstance(rule_params, _Mapping):
-        raise ValueError(
-            f"hdp_rule_params for rule {rule_name!r} must be a mapping, "
-            f"got {type(rule_params).__name__}"
-        )
-    unknown = [k for k in rule_params if k not in descriptor.default_params]
-    if unknown:
-        raise ValueError(
-            f"hdp_rule_params for rule {rule_name!r} contains unrecognized keys "
-            f"{sorted(unknown, key=repr)}; declared params: "
-            f"{sorted(descriptor.default_params)}"
-        )
-    return {**dict(descriptor.default_params), **dict(rule_params)}
+        return {
+            k: (dict(v) if isinstance(v, _Mapping) else v)
+            for k, v in descriptor.default_params.items()
+        }
+    return _merge_and_check_params(
+        descriptor.default_params, rule_params, label=f"rule {rule_name!r}"
+    )
 
 
 def reject_unknown_hdp_kwargs(
@@ -462,6 +498,19 @@ def hdp_params_are_identity(hp: Mapping[str, Any] | None) -> bool:
     return True
 
 
+def _stable_euler_decay(
+    delta: jnp.ndarray, rate: jnp.ndarray, dt: jnp.ndarray
+) -> jnp.ndarray:
+    """Forward-Euler decay ``-rate * delta`` clamped at ``1 / dt`` to avoid overshoot.
+
+    Bit-exact Euler O(dt) on ``rate * dt <= 1``; for ``rate * dt > 1`` decays
+    to equilibrium in one step without oscillation or blowup.
+    """
+    one = jnp.asarray(1.0, dtype=delta.dtype)
+    dt_safe = jnp.maximum(dt, jnp.asarray(1e-9, dtype=delta.dtype))
+    return jnp.where(rate * dt_safe > one, -delta / dt_safe, -rate * delta)
+
+
 def _synthetic_presyn_gain_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     """Qualification rule: event-coupled H and multiplicative edge-weight drive.
 
@@ -477,7 +526,7 @@ def _synthetic_presyn_gain_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     # Zero-delay path passes pre_sp=None -> falls back to spikes[pre],
     # preserving the qualified HDP-01 discrete equations bit-exactly.
     pre_sp = ctx.pre_sp if ctx.pre_sp is not None else ctx.spikes[ctx.pre]
-    dH = -gamma * (ctx.H - 1.0)
+    dH = _stable_euler_decay(ctx.H - jnp.asarray(1.0, dtype=ctx.H.dtype), gamma, ctx.dt)
     jH = _segment_sum(k_h * pre_sp, ctx.post, ctx.n_neurons)
     H_post = ctx.H[ctx.post]
     jw = k_w * H_post * pre_sp * jnp.abs(ctx.w)
@@ -512,9 +561,12 @@ def _eligibility_trace_gain_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
     tau_e = jnp.asarray(ctx.rule_params.get("tau_e", 20.0), dtype=ctx.H.dtype)
     pre_sp = ctx.pre_sp if ctx.pre_sp is not None else ctx.spikes[ctx.pre]
     post_sp = ctx.spikes[ctx.post]
-    dH = -gamma * (ctx.H - 1.0)
+    one = jnp.asarray(1.0, dtype=ctx.H.dtype)
+    tau_safe = jnp.maximum(tau_e, jnp.asarray(1e-6, dtype=ctx.H.dtype))
+    dt_safe = jnp.maximum(ctx.dt, jnp.asarray(1e-9, dtype=ctx.H.dtype))
+    dH = _stable_euler_decay(ctx.H - one, gamma, ctx.dt)
     jH = _segment_sum(k_h * pre_sp, ctx.post, ctx.n_neurons)
-    dE = -ctx.aux / jnp.maximum(tau_e, jnp.asarray(1e-6, dtype=ctx.H.dtype))
+    dE = jnp.where(dt_safe > tau_safe, -ctx.aux / dt_safe, -ctx.aux / tau_safe)
     jE = pre_sp * post_sp
     H_post = ctx.H[ctx.post]
     dw = k_w * H_post * ctx.aux * jnp.abs(ctx.w)
@@ -553,30 +605,48 @@ _TRACE_A_MINUS = 0.00525
 _TRACE_H_BOUNDS = (0.0, 1000000.0)
 
 
+def _trace_tau(value: Any, dtype: jnp.dtype, name: str) -> jnp.ndarray:
+    tau = jnp.asarray(value, dtype=dtype)
+    try:
+        arr = np.asarray(tau)
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
+        return tau
+    if not bool(np.all(np.isfinite(arr))) or bool(np.any(arr <= 0)):
+        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    return tau
+
+
 def _trace_decay_dH(
     H: jnp.ndarray,
     spikes: jnp.ndarray,
     dt: jnp.ndarray,
-    tau: float,
+    tau: float | jnp.ndarray,
     dt_ms: Optional[float] = None,
 ) -> jnp.ndarray:
+    tau_arr = jnp.asarray(tau, dtype=H.dtype)
     if dt_ms is not None:
         np_dtype = np.dtype(jnp.dtype(H.dtype))
         try:
+            # Verify both dt and tau are concrete before using host-side dt_ms
+            # so jax.grad wrt ctx.dt / tau is never severed.
+            np.asarray(dt)
+            tau_val = np.asarray(tau_arr, dtype=np_dtype)
             expm1_v = jnp.asarray(
-                np.expm1(-np.asarray(dt_ms, dtype=np_dtype) / np.asarray(tau, dtype=np_dtype)),
+                np.expm1(-np.asarray(dt_ms, dtype=np_dtype) / tau_val),
                 dtype=H.dtype,
             )
         except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
-            expm1_v = jnp.expm1(-dt / jnp.asarray(tau, dtype=H.dtype))
+            expm1_v = jnp.expm1(-dt / tau_arr)
     else:
-        expm1_v = jnp.expm1(-dt / jnp.asarray(tau, dtype=H.dtype))
+        expm1_v = jnp.expm1(-dt / tau_arr)
     one = jnp.asarray(1.0, dtype=H.dtype)
-    return (expm1_v * H + (one + expm1_v) * spikes) / jnp.maximum(dt, jnp.asarray(1e-9, dtype=H.dtype))
+    # 1e-9 floor prevents 0/0 or inf when dt == 0 while leaving physical dt untouched.
+    dt_safe = jnp.maximum(dt, jnp.asarray(1e-9, dtype=H.dtype))
+    return (expm1_v * H + (one + expm1_v) * spikes) / dt_safe
 
 
 def _trace_ltp_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
-    tau = float(ctx.rule_params.get("tau_plus", _TRACE_TAU_PLUS))
+    tau = _trace_tau(ctx.rule_params.get("tau_plus", _TRACE_TAU_PLUS), ctx.H.dtype, "tau_plus")
     a = jnp.asarray(ctx.rule_params.get("A_plus", _TRACE_A_PLUS), dtype=ctx.H.dtype)
     dt_safe = jnp.maximum(ctx.dt, jnp.asarray(1e-9, dtype=ctx.H.dtype))
     dH = _trace_decay_dH(ctx.H, ctx.spikes, ctx.dt, tau, dt_ms=ctx.dt_ms)
@@ -598,7 +668,7 @@ register_hdp_rule(
 
 
 def _trace_ltd_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
-    tau = float(ctx.rule_params.get("tau_minus", _TRACE_TAU_MINUS))
+    tau = _trace_tau(ctx.rule_params.get("tau_minus", _TRACE_TAU_MINUS), ctx.H.dtype, "tau_minus")
     a = jnp.asarray(ctx.rule_params.get("A_minus", _TRACE_A_MINUS), dtype=ctx.H.dtype)
     dt_safe = jnp.maximum(ctx.dt, jnp.asarray(1e-9, dtype=ctx.H.dtype))
     dH = _trace_decay_dH(ctx.H, ctx.spikes, ctx.dt, tau, dt_ms=ctx.dt_ms)
@@ -621,8 +691,8 @@ register_hdp_rule(
 
 
 def _trace_stdp_step(ctx: HDPRuleContext) -> HDPRuleUpdate:
-    tau_p = float(ctx.rule_params.get("tau_plus", _TRACE_TAU_PLUS))
-    tau_m = float(ctx.rule_params.get("tau_minus", _TRACE_TAU_MINUS))
+    tau_p = _trace_tau(ctx.rule_params.get("tau_plus", _TRACE_TAU_PLUS), ctx.H.dtype, "tau_plus")
+    tau_m = _trace_tau(ctx.rule_params.get("tau_minus", _TRACE_TAU_MINUS), ctx.H.dtype, "tau_minus")
     a_p = jnp.asarray(ctx.rule_params.get("A_plus", _TRACE_A_PLUS), dtype=ctx.H.dtype)
     a_m = jnp.asarray(ctx.rule_params.get("A_minus", _TRACE_A_MINUS), dtype=ctx.H.dtype)
     pre_trace = ctx.H[..., 0]
@@ -791,7 +861,7 @@ def superpose_hdp_rules(
             upd = step_fn(sub)
             if int(jnp.size(upd.dH)) != n_ctx * width:
                 raise ValueError(
-                    f"hdp_rule {name!r}: component returned dH of size "
+                    f"hdp_rule {name!r}: component {comp_name!r} returned dH of size "
                     f"{int(jnp.size(upd.dH))}, expected {n_ctx * width}"
                 )
             got = jnp.reshape(upd.dH, (n_ctx, width))
@@ -799,8 +869,22 @@ def superpose_hdp_rules(
             if upd.jH is None:
                 jH_parts.append(jnp.zeros_like(got))
             else:
+                if int(jnp.size(upd.jH)) != n_ctx * width:
+                    raise ValueError(
+                        f"hdp_rule {name!r}: component {comp_name!r} returned jH of size "
+                        f"{int(jnp.size(upd.jH))}, expected {n_ctx * width}"
+                    )
                 jH_used = True
                 jH_parts.append(jnp.reshape(upd.jH, (n_ctx, width)))
+            undeclared = [
+                k for k in (*(upd.d_theta or {}), *(upd.j_theta or {}))
+                if k not in desc.theta_targets
+            ]
+            if undeclared:
+                raise ValueError(
+                    f"hdp_rule {name!r}: component {comp_name!r} returned undeclared "
+                    f"theta_targets {undeclared!r}; declared: {list(desc.theta_targets)}"
+                )
             for target, drive in (upd.d_theta or {}).items():
                 if target in dw_accum and dw_accum[target].shape != drive.shape:
                     raise ValueError(
