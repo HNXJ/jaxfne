@@ -39,7 +39,7 @@ import jax.errors
 import jax.numpy as jnp
 import numpy as np
 
-from .validation import _holds_tracer
+from .validation import _holds_tracer, _is_bool_like
 
 # PORT_SPEC.md A1: reference HH values (jaxley channels/hh.py, read as data).
 HH_CELL_TYPE_DEFAULTS: dict[str, dict[str, float]] = {
@@ -172,16 +172,78 @@ def _exp_euler_gate(x, dt_ms, alpha, beta):
     return x * e + x_inf * one_minus_e
 
 
+_DISALLOWED_DTYPE_KINDS = ("b", "U", "S", "O", "c")
+
+
+def _is_nonreal_scalar(value: Any) -> bool:
+    """Return True for bool-like, string/bytes, bytearray, complex, or 0-D non-real arrays."""
+    if _is_bool_like(value) or isinstance(value, (str, bytes, bytearray, complex, np.complexfloating)):
+        return True
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(value, "ndim", None) == 0:
+        try:
+            return np.dtype(dtype).kind in _DISALLOWED_DTYPE_KINDS
+        except TypeError:
+            return False
+    return False
+
+
+def _check_real_array_input(value: Any, name: str, *, msg: str | None = None) -> np.ndarray:
+    """Convert concrete real array-like ``value`` to float64, refusing non-real dtypes/elements."""
+    err = msg or f"{name} must hold real numbers; got {value!r}"
+    if isinstance(value, (np.ndarray, jax.Array)):
+        if np.dtype(value.dtype).kind in _DISALLOWED_DTYPE_KINDS:
+            raise ValueError(err)
+    else:
+        stack = [value]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, (list, tuple)):
+                stack.extend(item)
+            elif isinstance(item, (np.ndarray, jax.Array)):
+                if np.dtype(item.dtype).kind in _DISALLOWED_DTYPE_KINDS:
+                    raise ValueError(err)
+            elif _is_nonreal_scalar(item):
+                raise ValueError(err)
+    raw = np.asarray(value)
+    if raw.dtype.kind in _DISALLOWED_DTYPE_KINDS:
+        raise ValueError(err)
+    try:
+        return raw.astype(np.float64)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(err)
+
+
+def _exact_int(value: Any, name: str) -> int:
+    """Validate and return a non-bool, non-string exact integer."""
+    if _is_nonreal_scalar(value):
+        raise ValueError(f"{name} must hold integers; got {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(value, "ndim", None) == 0:
+        try:
+            if np.dtype(dtype).kind in ("i", "u"):
+                return int(value)
+        except TypeError:
+            pass
+    raise ValueError(f"{name} must hold integers; got {value!r}")
+
+
 def _host_all(given: Any, dtype: Any, converted: jax.Array, predicate) -> bool:
-    """``bool(all(predicate(x)))`` for a concrete input of ``simulate_hh``.
+    """``bool(all(predicate(x)))`` for a concrete or concrete-primal input of ``simulate_hh``.
 
     A fixed ``given`` is converted and judged at compile time, so inside ``jax.jit`` it gets the answer it gets
-    eagerly (``converted`` is traced there). A traced input skips host evaluation and returns ``True``.
+    eagerly (``converted`` is traced there). A tracer with a concrete primal (e.g. eager ``jax.jvp``) is
+    checked on ``converted``; an abstract tracer (e.g. ``jax.jit``) skips host evaluation and returns ``True``.
     """
-    if _holds_tracer(given):
+    if not _holds_tracer(given):
+        with jax.ensure_compile_time_eval():
+            return bool(jnp.all(predicate(jnp.asarray(given, dtype))))
+    try:
+        return bool(jnp.all(predicate(converted)))
+    except jax.errors.ConcretizationTypeError:
         return True
-    with jax.ensure_compile_time_eval():
-        return bool(jnp.all(predicate(jnp.asarray(given, dtype))))
 
 
 def _require_finite_dt(value: Any, name: str) -> None:
@@ -190,14 +252,22 @@ def _require_finite_dt(value: Any, name: str) -> None:
     Under ``jit`` the ``float()`` conversion fails loudly instead of
     validating; jitted use validates ``dt`` once at the entry point
     (:func:`simulate_hh` refuses a non-finite or non-positive ``dt_ms``).
-    A ``str`` or ``bytes`` value is refused with ``TypeError``, since
-    ``float()`` would parse ``"0.1"`` silently.
+    A ``str``, ``bytes``, ``bytearray``, or bool-like value is refused with
+    ``TypeError``, since ``float()`` would parse or coerce it silently.
     """
-    if isinstance(value, (str, bytes)):
+    if isinstance(value, (str, bytes, bytearray)) or _is_bool_like(value):
         raise TypeError(f"{name} must be a real number; got {value!r}")
+    dtype = getattr(value, "dtype", None)
+    if dtype is not None and getattr(value, "ndim", None) == 0:
+        try:
+            bad_kind = np.dtype(dtype).kind in ("U", "S", "O")
+        except TypeError:
+            bad_kind = False
+        if bad_kind:
+            raise TypeError(f"{name} must be a real number; got {value!r}")
     try:
         dt = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"{name} must be finite and > 0; got {value!r}")
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(f"{name} must be finite and > 0; got {value!r}")
@@ -213,9 +283,13 @@ def _check_gate_init(value: Any) -> float | None:
     """Validate the ``gate_init`` kernel argument; return a float or None."""
     if value is None:
         return None
+    if _is_nonreal_scalar(value):
+        raise ValueError(
+            f"gate_init must be a finite number or None; got {value!r}"
+        )
     try:
         g = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(
             f"gate_init must be a finite number or None; got {value!r}"
         )
@@ -289,11 +363,26 @@ def _check_receptors(
     receptor_s0,
 ):
     """Validate receptor arrays and initial gating ``s0`` on the host."""
-    e_rev = np.asarray(receptor_e_rev, dtype=np.float64).reshape(-1)
-    tau_r = np.asarray(receptor_tau_r, dtype=np.float64).reshape(-1)
-    tau_d = np.asarray(receptor_tau_d, dtype=np.float64).reshape(-1)
-    slope = np.asarray(receptor_slope, dtype=np.float64).reshape(-1)
-    vth = np.asarray(receptor_vth, dtype=np.float64).reshape(-1)
+    e_rev = _check_real_array_input(
+        receptor_e_rev, "receptor_e_rev",
+        msg=f"receptor_e_rev must hold finite real numbers; got {receptor_e_rev!r}",
+    ).reshape(-1)
+    tau_r = _check_real_array_input(
+        receptor_tau_r, "receptor_tau_r",
+        msg=f"receptor_tau_r must hold finite real numbers; got {receptor_tau_r!r}",
+    ).reshape(-1)
+    tau_d = _check_real_array_input(
+        receptor_tau_d, "receptor_tau_d",
+        msg=f"receptor_tau_d must hold finite real numbers; got {receptor_tau_d!r}",
+    ).reshape(-1)
+    slope = _check_real_array_input(
+        receptor_slope, "receptor_slope",
+        msg=f"receptor_slope must hold finite real numbers; got {receptor_slope!r}",
+    ).reshape(-1)
+    vth = _check_real_array_input(
+        receptor_vth, "receptor_vth",
+        msg=f"receptor_vth must hold finite real numbers; got {receptor_vth!r}",
+    ).reshape(-1)
     if not (e_rev.shape == tau_r.shape == tau_d.shape == slope.shape == vth.shape):
         raise ValueError(
             "receptor_e_rev, receptor_tau_r, receptor_tau_d, receptor_slope and "
@@ -314,11 +403,11 @@ def _check_receptors(
         raise ValueError(f"receptor_tau_d must be > 0 for every receptor; got {tau_d.tolist()}")
     if np.any(slope <= 0):
         raise ValueError(f"receptor_slope must be > 0 for every receptor; got {slope.tolist()}")
-    if isinstance(receptor_s0, (bool, np.bool_)):
+    if _is_nonreal_scalar(receptor_s0):
         raise ValueError(f"receptor_s0 must be a number; got {receptor_s0!r}")
     try:
         s0 = float(receptor_s0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"receptor_s0 must be a number; got {receptor_s0!r}")
     if not math.isfinite(s0):
         raise ValueError(f"receptor_s0 must be finite; got {receptor_s0!r}")
@@ -457,13 +546,16 @@ def graded_syn_current(g, s, v_post, e_rev):
 
 
 def _ou_raw(n, xi, mean, sigma, tau, dt, dtype, exact: bool):
+    mean_j = jnp.asarray(mean, dtype=dtype)
+    sigma_j = jnp.asarray(sigma, dtype=dtype)
+    tau_j = jnp.asarray(tau, dtype=dtype)
+    dt_j = jnp.asarray(dt, dtype=dtype)
     if exact:
-        x = jnp.asarray(dt, dtype=dtype) / jnp.asarray(tau, dtype=dtype)
+        x = dt_j / tau_j
         decay = jnp.exp(-x)
-        std = jnp.asarray(sigma, dtype=dtype) * jnp.sqrt(jnp.maximum(-jnp.expm1(-2.0 * x), 0.0))
-        mean_j = jnp.asarray(mean, dtype=dtype)
+        std = sigma_j * jnp.sqrt(jnp.maximum(-jnp.expm1(-2.0 * x), 0.0))
         return mean_j + (n - mean_j) * decay + std * xi
-    return n + (mean - n) / tau * dt + sigma * jnp.sqrt(2.0 / tau) * xi * jnp.sqrt(dt)
+    return n + (mean_j - n) / tau_j * dt_j + sigma_j * jnp.sqrt(2.0 / tau_j) * xi * jnp.sqrt(dt_j)
 
 
 def _ou_step_held(n, xi, mean, sigma, tau, dt, dtype, exact: bool = False):
@@ -548,7 +640,7 @@ def _check_edges(N, R, given):
         raise ValueError(f"edge arrays must have equal lengths; got {lengths}")
 
     def _ints(name):
-        a = arrs[name].astype(np.float64)
+        a = _check_real_array_input(given[name], name, msg=f"{name} must hold integers")
         if not np.all(np.isfinite(a)) or np.any(a != np.round(a)):
             raise ValueError(f"{name} must hold integers")
         return a.astype(np.int64)
@@ -566,7 +658,11 @@ def _check_edges(N, R, given):
     if abstract_weight:
         # Static checks only; finiteness and sign need concrete values.
         return {"pre": pre, "post": post, "weight": weight, "receptor": rec}
-    weight = weight.astype(np.float64)
+    weight = _check_real_array_input(
+        given["edge_weight"],
+        "edge_weight",
+        msg=f"edge_weight must be finite real numbers; got {given['edge_weight']!r}",
+    )
     if not np.all(np.isfinite(weight)):
         raise ValueError(f"edge_weight must be finite; got {weight}")
     if np.any(weight < 0.0):
@@ -630,7 +726,7 @@ class HHMorphology:
     """
 
     def __init__(self, parents, length_um, radius_um, ra_ohmcm=5000.0) -> None:
-        self.parents = tuple(int(p) for p in parents)
+        self.parents = tuple(_exact_int(p, "morphology parents") for p in parents)
         self.length_um = tuple(float(v) for v in length_um)
         self.radius_um = tuple(float(v) for v in radius_um)
         self.ra_ohmcm = float(ra_ohmcm)
@@ -746,7 +842,7 @@ def _comp_index_array(values, n, lo_name: str) -> np.ndarray:
     """Broadcast-or-check an integer compartment selection of length ``n``."""
     if values is None:
         return np.zeros((n,), dtype=np.int64)
-    a = np.asarray(values, dtype=np.float64)
+    a = _check_real_array_input(values, lo_name, msg=f"{lo_name} must hold integers; got {values!r}")
     if a.ndim == 0:
         a = np.full((n,), float(a))
     if a.ndim != 1 or a.shape[0] != n:
@@ -1163,15 +1259,20 @@ def simulate_hh(
 
     Gradients: ``edge_weight`` is read as a JAX array and carries a gradient
     through the full scan (``tests/test_hh_full_kernel_grad.py``). The
-    receptor arrays and ``receptor_s0`` are read as host numbers for
-    validation, as is ``noise_gain`` here (:func:`simulate_hh_batch` takes it
-    as a traced value), so none of them carries a gradient.
+    receptor arrays, ``receptor_s0``, and ``noise_gain`` are read as host
+    numbers for validation, so none of them carries a gradient (in
+    :func:`simulate_hh_batch`, ``noise_gain`` is likewise validated on the
+    host via ``float()`` per element).
 
     Raises ``ValueError`` naming the argument for every refused input
     (``dt_ms`` must be finite and > 0; ``ou_tau`` is required when noise is
     live and must be finite and > 0; ``ou_sigma`` must be finite).
     """
-    if not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
+    if not (
+        isinstance(n_steps, (int, np.integer))
+        and not isinstance(n_steps, (bool, np.bool_))
+        and n_steps >= 1
+    ):
         raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
     _require_finite_dt(dt_ms, "dt_ms")
 
@@ -1277,6 +1378,12 @@ def _prepare_hh_single_scan(
     pre_j = jnp.asarray(edges["pre"], jnp.int32)
     post_j = jnp.asarray(edges["post"], jnp.int32)
     w_j = jnp.asarray(edges["weight"], dtype)
+    if (
+        not _prevalidated
+        and not _holds_tracer(edges["weight"])
+        and not _host_all(edges["weight"], dtype, w_j, jnp.isfinite)
+    ):
+        raise ValueError(f"edge_weight must be finite; got {edges['weight']}")
     rec_j = jnp.asarray(edges["receptor"], jnp.int32)
     erev_j = jnp.asarray(e_rev, dtype)
     taur_j = jnp.asarray(tau_r, dtype)
@@ -1293,7 +1400,7 @@ def _prepare_hh_single_scan(
         # Shared input: with _prevalidated its finiteness was checked on the
         # host (element 0 runs the full serial validation), and the
         # jnp.asarray above is a tracer under the batch jit.
-        if not _prevalidated and not _holds_tracer(ou_sigma) and not _host_all(ou_sigma, dtype, sig_j, jnp.isfinite):
+        if not _prevalidated and not _host_all(ou_sigma, dtype, sig_j, jnp.isfinite):
             raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
     sig_base = sig_j
     if _prevalidated:
@@ -1305,9 +1412,11 @@ def _prepare_hh_single_scan(
         sig_j = sig_j * gain_arr
         eff_nonzero = None
     else:
+        if _is_nonreal_scalar(noise_gain):
+            raise ValueError(f"noise_gain must be a number; got {noise_gain!r}")
         try:
             gain = float(noise_gain)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ValueError(f"noise_gain must be a number; got {noise_gain!r}")
         if not math.isfinite(gain) or gain < 0.0:
             raise ValueError(f"noise_gain must be finite and >= 0; got {noise_gain!r}")
@@ -1334,7 +1443,7 @@ def _prepare_hh_single_scan(
         if tau_j.shape != (N,):
             raise ValueError(f"ou_tau must be None or shape ({N},); got {tau_j.shape}")
         # Shared input, same batch rationale as ou_sigma above.
-        if not _prevalidated and not _holds_tracer(ou_tau) and not (
+        if not _prevalidated and not (
             _host_all(ou_tau, dtype, tau_j, jnp.isfinite) and _host_all(ou_tau, dtype, tau_j, lambda t: t > 0.0)
         ):
             raise ValueError(f"ou_tau must be finite and > 0; got {ou_tau!r}")
@@ -1363,7 +1472,10 @@ def _prepare_hh_single_scan(
                 f"I_ext must be None, shape ({N},) or ({n_steps}, {N}); got {I_arr.shape}"
             )
         if not _prevalidated and not _holds_tracer(I_ext):
-            if not bool(np.all(np.isfinite(np.asarray(I_ext, dtype=np.float64)))):
+            if (
+                not bool(np.all(np.isfinite(np.asarray(I_ext, dtype=np.float64))))
+                or not _host_all(I_ext, dtype, I_arr, jnp.isfinite)
+            ):
                 raise ValueError(f"I_ext must be finite; got {I_ext!r}")
 
     if V0_mV is None:
@@ -1373,7 +1485,10 @@ def _prepare_hh_single_scan(
         if V0.shape != (N,):
             raise ValueError(f"V0_mV must be None or shape ({N},); got {V0.shape}")
         if not _prevalidated and not _holds_tracer(V0_mV):
-            if not bool(np.all(np.isfinite(np.asarray(V0_mV, dtype=np.float64)))):
+            if (
+                not bool(np.all(np.isfinite(np.asarray(V0_mV, dtype=np.float64))))
+                or not _host_all(V0_mV, dtype, V0, jnp.isfinite)
+            ):
                 raise ValueError(f"V0_mV must be finite; got {V0_mV!r}")
 
     thr = jnp.asarray(HH_SPIKE_THR_MV, dtype)
@@ -1605,7 +1720,10 @@ def _prepare_hh_multi_scan(
             _check_comp_range(post_c, C, "edge_post_comp")
             pre_c = _comp_index_array(edge_pre_comp, int(w_us.shape[0]), "edge_pre_comp")
             _check_comp_range(pre_c, C, "edge_pre_comp")
-            if not np.all(np.isfinite(w_us)):
+            if (
+                not np.all(np.isfinite(w_us))
+                or (not _prevalidated and not _host_all(w_us, dtype, w_us, jnp.isfinite))
+            ):
                 raise ValueError(f"edge_weight_uS must be finite; got {w_us}")
             if np.any(w_us < 0.0):
                 raise ValueError(
@@ -1642,6 +1760,14 @@ def _prepare_hh_multi_scan(
     pre_j = jnp.asarray(edges["pre"], jnp.int32)
     post_j = jnp.asarray(edges["post"], jnp.int32)
     w_j = jnp.asarray(edges["weight"], dtype)
+    if (
+        not _prevalidated
+        and not _holds_tracer(edges["weight"])
+        and not _host_all(edges["weight"], dtype, w_j, jnp.isfinite)
+    ):
+        raise ValueError(
+            f"{'edge_weight_uS' if use_uS else 'edge_weight'} must be finite; got {edges['weight']}"
+        )
     rec_j = jnp.asarray(edges["receptor"], jnp.int32)
     erev_j = jnp.asarray(e_rev, dtype)
     taur_j = jnp.asarray(tau_r, dtype)
@@ -1670,7 +1796,10 @@ def _prepare_hh_multi_scan(
         sig_host = np.asarray(ou_sigma, dtype=np.float64)
         if sig_host.shape != (N,):
             raise ValueError(f"ou_sigma must be None or shape ({N},); got {sig_host.shape}")
-        if not bool(np.all(np.isfinite(sig_host))):
+        if (
+            not bool(np.all(np.isfinite(sig_host)))
+            or not _host_all(ou_sigma, dtype, sig_host, jnp.isfinite)
+        ):
             raise ValueError(f"ou_sigma must be finite; got {ou_sigma!r}")
         sig_j = jnp.asarray(ou_sigma, dtype)
     sig_base = sig_j
@@ -1683,9 +1812,11 @@ def _prepare_hh_multi_scan(
         sig_j = sig_j * gain_arr
         eff_nonzero = None
     else:
+        if _is_nonreal_scalar(noise_gain):
+            raise ValueError(f"noise_gain must be a number; got {noise_gain!r}")
         try:
             gain = float(noise_gain)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ValueError(f"noise_gain must be a number; got {noise_gain!r}")
         if not math.isfinite(gain) or gain < 0.0:
             raise ValueError(f"noise_gain must be finite and >= 0; got {noise_gain!r}")
@@ -1698,8 +1829,10 @@ def _prepare_hh_multi_scan(
         elif sig_traced:
             eff_nonzero = gain != 0.0
         else:
-            assert sig_host is not None
-            eff_nonzero = bool(np.any(sig_host * float(np.asarray(gain, dtype=np.float64)) != 0.0))
+            with jax.ensure_compile_time_eval():
+                eff_nonzero = bool(
+                    jnp.any(jnp.asarray(ou_sigma, dtype) * jnp.asarray(gain, dtype) != 0.0)
+                )
     if ou_tau is None:
         if ou_key is not None and eff_nonzero:
             raise ValueError(
@@ -1715,7 +1848,12 @@ def _prepare_hh_multi_scan(
         tau_host = np.asarray(ou_tau, dtype=np.float64)
         if tau_host.shape != (N,):
             raise ValueError(f"ou_tau must be None or shape ({N},); got {tau_host.shape}")
-        if not bool(np.all(np.isfinite(tau_host))) or bool(np.any(tau_host <= 0.0)):
+        if (
+            not bool(np.all(np.isfinite(tau_host)))
+            or bool(np.any(tau_host <= 0.0))
+            or not _host_all(ou_tau, dtype, tau_host, jnp.isfinite)
+            or not _host_all(ou_tau, dtype, tau_host, lambda t: t > 0.0)
+        ):
             raise ValueError(f"ou_tau must be finite and > 0; got {ou_tau!r}")
         tau_j = jnp.asarray(ou_tau, dtype)
     if eff_nonzero and ou_key is None:
@@ -1751,7 +1889,10 @@ def _prepare_hh_multi_scan(
                 f"I_ext_nA must be None, shape ({N},) or ({n_steps}, {N}); got {nA.shape}"
             )
         if not _prevalidated and not i_traced:
-            if not bool(np.all(np.isfinite(nA))):
+            if not bool(np.all(np.isfinite(nA))) or not _host_all(nA, dtype, nA, jnp.isfinite):
+                raise ValueError(f"I_ext_nA must be finite; got {I_ext_nA!r}")
+            conv = I_const if I_const is not None else I_all
+            if conv is not None and not _host_all(conv, dtype, conv, jnp.isfinite):
                 raise ValueError(f"I_ext_nA must be finite; got {I_ext_nA!r}")
     elif I_ext is not None:
         I_arr = host_array(I_ext, dtype=arr_dtype)
@@ -1764,7 +1905,7 @@ def _prepare_hh_multi_scan(
                 f"I_ext must be None, shape ({N},) or ({n_steps}, {N}); got {I_arr.shape}"
             )
         if not _prevalidated and not i_traced:
-            if not bool(np.all(np.isfinite(I_arr))):
+            if not bool(np.all(np.isfinite(I_arr))) or not _host_all(I_arr, dtype, I_arr, jnp.isfinite):
                 raise ValueError(f"I_ext must be finite; got {I_ext!r}")
     onehot = np.zeros((N, C), dtype=np.float64)
     onehot[np.arange(N), stim_c] = 1.0
@@ -1787,7 +1928,10 @@ def _prepare_hh_multi_scan(
         if V0.shape != (N, C):
             raise ValueError(f"V0_mV must be None, shape ({N},) or ({N}, {C}); got {V0.shape}")
         if not _prevalidated and not _holds_tracer(V0_mV):
-            if not bool(np.all(np.isfinite(np.asarray(V0_mV, dtype=np.float64)))):
+            if (
+                not bool(np.all(np.isfinite(np.asarray(V0_mV, dtype=np.float64))))
+                or not _host_all(V0_mV, dtype, V0, jnp.isfinite)
+            ):
                 raise ValueError(f"V0_mV must be finite; got {V0_mV!r}")
 
     thr = jnp.asarray(HH_SPIKE_THR_MV, dtype)
@@ -2043,7 +2187,11 @@ def simulate_hh_batch(
     ``[B, n_steps, N]``, final states ``[B, N]``, ``held_steps`` counts
     ``[B]``).
     """
-    if not (isinstance(n_steps, (int, np.integer)) and n_steps >= 1):
+    if not (
+        isinstance(n_steps, (int, np.integer))
+        and not isinstance(n_steps, (bool, np.bool_))
+        and n_steps >= 1
+    ):
         raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
     _require_finite_dt(dt_ms, "dt_ms")
     if not isinstance(batch, Mapping) or not batch:
@@ -2064,12 +2212,18 @@ def simulate_hh_batch(
     stacked: dict[str, Any] = {}
     B = None
     for key, value in batch.items():
+        if key == "noise_gain" and not _holds_tracer(value):
+            _check_real_array_input(
+                value, "noise_gain", msg=f"noise_gain must be a number; got {value!r}"
+            )
         arr = jnp.asarray(value)
         if arr.ndim < 1:
             raise ValueError(
                 f"batch[{key!r}] must stack B elements along a leading axis; "
                 f"got shape {arr.shape}"
             )
+        if key == "noise_gain" and arr.ndim != 1:
+            raise ValueError(f"batch['noise_gain'] must have shape (B,); got {arr.shape}")
         if B is None:
             B = int(arr.shape[0])
             if B < 1:
@@ -2090,6 +2244,7 @@ def simulate_hh_batch(
             and ("I_ext" in stacked or shared.get("I_ext") is not None)):
         raise ValueError("I_ext and I_ext_nA are alternative input forms; got both")
     N = int(jnp.shape(params.gNa_mS_cm2)[0])
+    p_dtype = jnp.asarray(params.gNa_mS_cm2).dtype
 
     if ("edge_weight_uS" in stacked or shared.get("edge_weight_uS") is not None
             or "I_ext_nA" in stacked or shared.get("I_ext_nA") is not None):
@@ -2145,35 +2300,52 @@ def simulate_hh_batch(
                     stacked["edge_weight"] = jnp.asarray(dens)
         if shared.get("edge_weight_uS") is not None:
             w_us_raw = shared.pop("edge_weight_uS")
-            if _holds_tracer(w_us_raw):
-                w_us = jnp.asarray(w_us_raw)
-                if w_us.ndim != 1:
+            w_us_traced = _holds_tracer(w_us_raw)
+            if w_us_traced:
+                w_us_shape = jnp.asarray(w_us_raw).shape
+            else:
+                w_us = _check_real_array_input(
+                    w_us_raw,
+                    "edge_weight_uS",
+                    msg=f"edge_weight_uS must be finite real numbers; got {w_us_raw!r}",
+                )
+                w_us_shape = w_us.shape
+            if len(w_us_shape) != 1:
+                raise ValueError(
+                    f"edge_weight_uS must be one-dimensional, got shape {w_us_shape}"
+                )
+            if int(w_us_shape[0]) == 0 and all(
+                shared.get(k) is None for k in ("edge_pre", "edge_post", "edge_receptor")
+            ):
+                empty_i = np.zeros((0,), dtype=np.int64)
+                shared["edge_pre"] = empty_i
+                shared["edge_post"] = empty_i
+                shared["edge_receptor"] = empty_i
+                shared["edge_weight"] = (
+                    jnp.zeros((0,), dtype=jnp.asarray(w_us_raw).dtype)
+                    if w_us_traced
+                    else np.zeros((0,), dtype=np.float64)
+                )
+            elif w_us_traced:
+                w_us_j = jnp.asarray(w_us_raw)
+                post_c = _comp_index_array(
+                    shared.get("edge_post_comp"), int(w_us_j.shape[0]), "edge_post_comp"
+                )
+                _check_comp_range(post_c, n_comp, "edge_post_comp")
+                shared["edge_weight"] = point_process_to_distributed(w_us_j, area[post_c])
+            else:
+                if not np.all(np.isfinite(w_us)) or not _host_all(w_us, p_dtype, w_us, jnp.isfinite):
+                    raise ValueError(f"edge_weight_uS must be finite; got {w_us}")
+                if np.any(w_us < 0.0):
                     raise ValueError(
-                        f"edge_weight_uS must be one-dimensional, got shape {w_us.shape}"
+                        "edge_weight_uS must be >= 0 (the reversal sets the sign); "
+                        f"got min {w_us.min()}"
                     )
-                post_c = _comp_index_array(shared.get("edge_post_comp"), int(w_us.shape[0]),
-                                           "edge_post_comp")
+                post_c = _comp_index_array(
+                    shared.get("edge_post_comp"), int(w_us.shape[0]), "edge_post_comp"
+                )
                 _check_comp_range(post_c, n_comp, "edge_post_comp")
                 shared["edge_weight"] = point_process_to_distributed(w_us, area[post_c])
-            else:
-                w_us = np.asarray(w_us_raw, dtype=np.float64)
-                if w_us.ndim != 1:
-                    raise ValueError(
-                        f"edge_weight_uS must be one-dimensional, got shape {w_us.shape}"
-                    )
-                if int(w_us.shape[0]) == 0 and all(
-                    shared.get(k) is None for k in ("edge_pre", "edge_post", "edge_receptor")
-                ):
-                    empty_i = np.zeros((0,), dtype=np.int64)
-                    shared["edge_pre"] = empty_i
-                    shared["edge_post"] = empty_i
-                    shared["edge_receptor"] = empty_i
-                    shared["edge_weight"] = np.zeros((0,), dtype=np.float64)
-                else:
-                    post_c = _comp_index_array(shared.get("edge_post_comp"), int(w_us.shape[0]),
-                                               "edge_post_comp")
-                    _check_comp_range(post_c, n_comp, "edge_post_comp")
-                    shared["edge_weight"] = point_process_to_distributed(w_us, area[post_c])
         stim_c = _comp_index_array(shared.get("stim_comp"), N, "stim_comp")
         _check_comp_range(stim_c, n_comp, "stim_comp")
         if "I_ext_nA" in stacked:
@@ -2269,14 +2441,14 @@ def simulate_hh_batch(
 
     sig_shared = shared.get("ou_sigma")
     sig_traced = _holds_tracer(sig_shared)
-    signp = None if (sig_shared is None or sig_traced) else np.asarray(sig_shared, dtype=np.float64)
     if shared.get("noise_gain") is not None and "noise_gain" not in stacked:
+        raw_sg = shared["noise_gain"]
+        if _is_nonreal_scalar(raw_sg):
+            raise ValueError(f"noise_gain must be a number; got {raw_sg!r}")
         try:
-            shared_gain = float(shared["noise_gain"])
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"noise_gain must be a number; got {shared['noise_gain']!r}"
-            )
+            shared_gain = float(raw_sg)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"noise_gain must be a number; got {raw_sg!r}")
     else:
         shared_gain = 1.0
     key_present_shared = shared.get("ou_key") is not None
@@ -2287,7 +2459,7 @@ def simulate_hh_batch(
     for b in range(1, B):
         if "edge_weight" in stacked and not w_traced:
             wb = np.asarray(stacked["edge_weight"][b], dtype=np.float64)
-            if not np.all(np.isfinite(wb)):
+            if not np.all(np.isfinite(wb)) or not _host_all(wb, scan_cfg.dtype, wb, jnp.isfinite):
                 raise ValueError(f"edge_weight must be finite; got {wb}")
             if np.any(wb < 0.0):
                 raise ValueError(
@@ -2296,11 +2468,11 @@ def simulate_hh_batch(
                 )
         if "I_ext" in stacked and not i_ext_traced:
             ib = np.asarray(stacked["I_ext"][b], dtype=np.float64)
-            if not np.all(np.isfinite(ib)):
+            if not np.all(np.isfinite(ib)) or not _host_all(ib, scan_cfg.dtype, ib, jnp.isfinite):
                 raise ValueError(f"I_ext must be finite; got {ib!r}")
         if "V0_mV" in stacked and not v0_traced:
             vb = np.asarray(stacked["V0_mV"][b], dtype=np.float64)
-            if not np.all(np.isfinite(vb)):
+            if not np.all(np.isfinite(vb)) or not _host_all(vb, scan_cfg.dtype, vb, jnp.isfinite):
                 raise ValueError(f"V0_mV must be finite; got {vb!r}")
         if "ou_key" in stacked:
             try:
@@ -2311,9 +2483,11 @@ def simulate_hh_batch(
                 )
         if "noise_gain" in stacked:
             gb = stacked["noise_gain"][b]
+            if _is_nonreal_scalar(gb):
+                raise ValueError(f"noise_gain must be a number; got {gb!r}")
             try:
                 g = float(gb)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ValueError(f"noise_gain must be a number; got {gb!r}")
             if not math.isfinite(g) or g < 0.0:
                 raise ValueError(f"noise_gain must be finite and >= 0; got {gb!r}")
@@ -2321,8 +2495,17 @@ def simulate_hh_batch(
             g = shared_gain
         if sig_traced:
             eff = g != 0.0
+        elif sig_shared is None:
+            eff = False
         else:
-            eff = False if signp is None else bool(np.any(signp * g != 0.0))
+            with jax.ensure_compile_time_eval():
+                eff = bool(
+                    jnp.any(
+                        jnp.asarray(sig_shared, scan_cfg.dtype)
+                        * jnp.asarray(g, scan_cfg.dtype)
+                        != 0.0
+                    )
+                )
         if not tau_present and (key_present_shared or "ou_key" in stacked) and eff:
             raise ValueError(
                 "ou_tau is required when OU noise is live (ou_key given and "

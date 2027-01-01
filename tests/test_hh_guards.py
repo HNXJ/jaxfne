@@ -604,3 +604,386 @@ def test_emitters_hh_serial_traced_gain_still_refuses():
                 params, n_steps=10, dt_ms=DT_MS, noise_gain=g, **REC
             )
         )(1.0)
+
+
+# --- Finding 0: fixed and JVP-traced ou_sigma / ou_tau checks inside jit/jvp ---
+
+
+def test_fixed_ou_sigma_and_tau_checked_inside_jit():
+    base = _single_kwargs(params=_float32_params(), ou_key=jax.random.PRNGKey(0))
+    drive = jnp.asarray([8.0, 0.0], dtype=jnp.float32)
+    bad_sigma = jnp.asarray([jnp.nan, 0.0], dtype=jnp.float32)
+    good_sigma = jnp.asarray([0.02, 0.02], dtype=jnp.float32)
+    bad_tau = jnp.asarray([0.0, 20.0], dtype=jnp.float32)
+    good_tau = jnp.asarray([20.0, 20.0], dtype=jnp.float32)
+
+    with pytest.raises(ValueError, match="ou_sigma must be finite"):
+        jax.jit(
+            lambda i: simulate_hh(
+                **{**base, "I_ext": i},
+                ou_sigma=bad_sigma,
+                ou_tau=good_tau,
+            )["V_mV"]
+        )(drive)
+
+    with pytest.raises(ValueError, match="ou_tau must be finite and > 0"):
+        jax.jit(
+            lambda i: simulate_hh(
+                **{**base, "I_ext": i},
+                ou_sigma=good_sigma,
+                ou_tau=bad_tau,
+            )["V_mV"]
+        )(drive)
+
+
+def test_jvp_checks_concrete_primal_ou_sigma_and_tau():
+    base = _single_kwargs(params=_float32_params(), ou_key=jax.random.PRNGKey(0))
+
+    with pytest.raises(ValueError, match="ou_sigma must be finite"):
+        jax.jvp(
+            lambda s: jnp.sum(
+                simulate_hh(
+                    **base,
+                    ou_sigma=s,
+                    ou_tau=jnp.asarray([20.0, 20.0], dtype=jnp.float32),
+                )["V_mV"]
+            ),
+            (jnp.asarray([np.nan, 0.0], dtype=jnp.float32),),
+            (jnp.ones(2, dtype=jnp.float32),),
+        )
+
+    with pytest.raises(ValueError, match="ou_tau must be finite and > 0"):
+        jax.jvp(
+            lambda t: jnp.sum(
+                simulate_hh(
+                    **base,
+                    ou_sigma=jnp.asarray([0.02, 0.02], dtype=jnp.float32),
+                    ou_tau=t,
+                )["V_mV"]
+            ),
+            (jnp.asarray([0.0, 20.0], dtype=jnp.float32),),
+            (jnp.ones(2, dtype=jnp.float32),),
+        )
+
+
+# --- Finding 1: bool/string/bytes/complex/overflow scalar and array guards ---
+
+
+_BAD_SCALARS_DT = [
+    True,
+    False,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    "0.1",
+    b"0.1",
+    bytearray(b"0.1"),
+    1 + 2j,
+    10**400,
+]
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.array(True), jnp.bool_(True)])
+def test_n_steps_rejects_bool_like(bad):
+    with pytest.raises(ValueError, match="n_steps"):
+        simulate_hh(**_single_kwargs(n_steps=bad))
+    with pytest.raises(ValueError, match="n_steps"):
+        simulate_hh_batch(
+            make_hh_params(["E", "Ig"]),
+            n_steps=bad,
+            dt_ms=DT_MS,
+            batch={"I_ext": np.zeros((2, 2))},
+            **REC,
+        )
+
+
+@pytest.mark.parametrize("bad", _BAD_SCALARS_DT)
+def test_dt_ms_rejects_nonreal_and_overflow(bad):
+    with pytest.raises((TypeError, ValueError), match="dt_ms"):
+        simulate_hh(**_single_kwargs(dt_ms=bad))
+
+
+@pytest.mark.parametrize("bad", _BAD_SCALARS_DT)
+def test_gate_init_rejects_nonreal_and_overflow(bad):
+    with pytest.raises(ValueError, match="gate_init"):
+        simulate_hh(**_single_kwargs(gate_init=bad))
+
+
+@pytest.mark.parametrize("bad", _BAD_SCALARS_DT)
+def test_receptor_s0_rejects_nonreal_and_overflow(bad):
+    with pytest.raises(ValueError, match="receptor_s0"):
+        simulate_hh(**_single_kwargs(receptor_s0=bad))
+
+
+@pytest.mark.parametrize(
+    "bad_arr",
+    [
+        [True],
+        [np.bool_(True)],
+        np.array([True]),
+        jnp.array([True]),
+        [1.0, True],
+        ["1.0"],
+        [b"12"],
+        [bytearray(b"12")],
+        [1 + 2j],
+        [10**400],
+    ],
+)
+def test_receptors_reject_nonreal_dtypes_and_mixed_lists(bad_arr):
+    with pytest.raises(ValueError, match="receptor_e_rev"):
+        simulate_hh(**_single_kwargs(receptor_e_rev=bad_arr))
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["edge_pre", "edge_post", "edge_receptor", "edge_weight"],
+)
+@pytest.mark.parametrize(
+    "bad_arr",
+    [
+        [True],
+        np.array([True]),
+        jnp.array([True]),
+        [1.0, True],
+        ["0"],
+        [b"12"],
+        [bytearray(b"12")],
+        [1 + 2j],
+        [10**400],
+    ],
+)
+def test_edges_reject_nonreal_dtypes_and_mixed_lists(field, bad_arr):
+    with pytest.raises(ValueError, match=field):
+        simulate_hh(**_single_kwargs(**{field: bad_arr}))
+
+
+@pytest.mark.parametrize(
+    "bad_comp",
+    [
+        True,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        [0, True],
+        "0",
+        b"12",
+        bytearray(b"12"),
+        1 + 2j,
+        10**400,
+    ],
+)
+def test_comp_index_rejects_nonreal_dtypes_and_mixed_lists(bad_comp):
+    with pytest.raises(ValueError, match="stim_comp"):
+        simulate_hh(**_multi_kwargs(stim_comp=bad_comp))
+
+
+# --- Finding 2: validate finiteness/positivity in params dtype (float32) ---
+
+
+@pytest.mark.x64
+def test_float32_params_reject_float64_only_overflow_and_underflow():
+    p32 = _float32_params()
+    key = jax.random.PRNGKey(0)
+
+    # Single-compartment path
+    with pytest.raises(ValueError, match="edge_weight must be finite"):
+        simulate_hh(**_single_kwargs(params=p32, edge_weight=[1e40]))
+    with pytest.raises(ValueError, match="I_ext must be finite"):
+        simulate_hh(**_single_kwargs(params=p32, I_ext=np.asarray([1e40, 0.0], dtype=np.float64)))
+    with pytest.raises(ValueError, match="V0_mV must be finite"):
+        simulate_hh(**_single_kwargs(params=p32, V0_mV=np.asarray([1e40, -70.0], dtype=np.float64)))
+
+    # Multi-compartment path
+    with pytest.raises(ValueError, match="ou_sigma must be finite"):
+        simulate_hh(
+            **_multi_kwargs(
+                params=p32,
+                ou_key=key,
+                ou_sigma=[1e40, 0.0],
+                ou_tau=[20.0, 20.0],
+            )
+        )
+    with pytest.raises(ValueError, match="ou_tau must be finite and > 0"):
+        simulate_hh(
+            **_multi_kwargs(
+                params=p32,
+                ou_key=key,
+                ou_sigma=[0.02, 0.0],
+                ou_tau=[1e-46, 20.0],
+            )
+        )
+    with pytest.raises(ValueError, match="ou_tau must be finite and > 0"):
+        simulate_hh(
+            **_multi_kwargs(
+                params=p32,
+                ou_key=key,
+                ou_sigma=[0.02, 0.0],
+                ou_tau=[1e40, 20.0],
+            )
+        )
+    with pytest.raises(ValueError, match="edge_weight_uS must be finite"):
+        simulate_hh(
+            **_multi_kwargs(
+                params=p32,
+                edge_pre=[0],
+                edge_post=[1],
+                edge_receptor=[0],
+                edge_weight_uS=[1e40],
+            )
+        )
+    with pytest.raises(ValueError, match="edge_weight must be finite"):
+        simulate_hh(
+            **_multi_kwargs(
+                params=p32,
+                edge_pre=[0],
+                edge_post=[1],
+                edge_receptor=[0],
+                edge_weight=[1e40],
+            )
+        )
+    kw_na = _multi_kwargs(params=p32)
+    kw_na.pop("I_ext")
+    with pytest.raises(ValueError, match="I_ext_nA must be finite"):
+        simulate_hh(**kw_na, I_ext_nA=np.asarray([1e40, 0.0], dtype=np.float64))
+    with pytest.raises(ValueError, match="I_ext must be finite"):
+        simulate_hh(**_multi_kwargs(params=p32, I_ext=np.asarray([1e40, 0.0], dtype=np.float64)))
+    with pytest.raises(ValueError, match="V0_mV must be finite"):
+        simulate_hh(**_multi_kwargs(params=p32, V0_mV=np.asarray([1e40, -70.0], dtype=np.float64)))
+
+
+# --- Finding 3: simulate_hh_batch shared edge_weight_uS ---
+
+
+def test_batch_shared_traced_empty_edge_weight_uS_matches_serial():
+    kw = _multi_kwargs(params=_float32_params())
+    params = kw.pop("params")
+    n_steps = kw.pop("n_steps")
+    dt_ms = kw.pop("dt_ms")
+    kw.pop("I_ext")
+    i_ext_b = np.asarray([[8.0, 0.0], [4.0, 0.0]], dtype=np.float32)
+
+    ref = simulate_hh_batch(
+        params, n_steps=n_steps, dt_ms=dt_ms, batch={"I_ext": i_ext_b}, **kw
+    )
+
+    def run(w_us):
+        return simulate_hh_batch(
+            params,
+            n_steps=n_steps,
+            dt_ms=dt_ms,
+            batch={"I_ext": i_ext_b},
+            edge_weight_uS=w_us,
+            **kw,
+        )["V_mV"]
+
+    got = jax.jit(run)(jnp.zeros((0,), dtype=jnp.float32))
+    np.testing.assert_array_equal(np.asarray(got), np.asarray(ref["V_mV"]))
+
+
+@pytest.mark.parametrize(
+    ("bad_w", "match"),
+    [
+        ([np.nan], "edge_weight_uS must be finite"),
+        ([np.inf], "edge_weight_uS must be finite"),
+        ([-0.5], "edge_weight_uS must be >= 0"),
+    ],
+)
+def test_batch_shared_edge_weight_uS_validated_before_conversion(bad_w, match):
+    kw = _multi_kwargs(params=_float32_params())
+    params = kw.pop("params")
+    n_steps = kw.pop("n_steps")
+    dt_ms = kw.pop("dt_ms")
+    kw.pop("I_ext")
+    with pytest.raises(ValueError, match=match):
+        simulate_hh_batch(
+            params,
+            n_steps=n_steps,
+            dt_ms=dt_ms,
+            batch={"I_ext": np.zeros((2, 2), dtype=np.float32)},
+            edge_pre=[0],
+            edge_post=[1],
+            edge_receptor=[0],
+            edge_weight_uS=bad_w,
+            **kw,
+        )
+
+
+# --- Finding 4: HHMorphology.__init__ exact int parents ---
+
+
+@pytest.mark.parametrize(
+    "bad_parent",
+    [0.5, True, np.bool_(True), np.array(True), jnp.bool_(True), "0", b"0", bytearray(b"0"), 1 + 2j],
+)
+def test_hh_morphology_rejects_non_exact_int_parents(bad_parent):
+    with pytest.raises(ValueError, match="parents"):
+        emitters_hh.HHMorphology(
+            parents=(-1, bad_parent),
+            length_um=(10.0, 10.0),
+            radius_um=(1.0, 1.0),
+        )
+
+
+# --- Finding 5: _ou_raw(..., exact=False) casts inputs to dtype ---
+
+
+@pytest.mark.x64
+def test_ou_raw_non_exact_respects_float32_dtype():
+    n = jnp.zeros((2,), dtype=jnp.float32)
+    xi = jnp.ones((2,), dtype=jnp.float32)
+    out = emitters_hh._ou_raw(
+        n,
+        xi,
+        np.float64(0.0),
+        np.float64(0.05),
+        np.float64(20.0),
+        np.float64(0.1),
+        jnp.float32,
+        False,
+    )
+    assert out.dtype == jnp.float32
+
+
+# --- Finding 6: simulate_hh_batch liveness dtype, noise_gain ndim, docstring ---
+
+
+@pytest.mark.x64
+def test_batch_liveness_judged_in_params_dtype():
+    p32 = _float32_params()
+    keys = jax.random.split(jax.random.PRNGKey(0), 2)
+    # 1e-40 * 1e-10 = 1e-50: nonzero in float64, underflows to 0.0 in float32.
+    out = simulate_hh_batch(
+        p32,
+        n_steps=10,
+        dt_ms=DT_MS,
+        batch={"ou_key": keys, "noise_gain": np.asarray([0.0, 1e-10], dtype=np.float64)},
+        ou_sigma=np.asarray([1e-40, 1e-40], dtype=np.float64),
+        **REC,
+    )
+    assert out["V_mV"].dtype == jnp.float32
+
+
+def test_batch_noise_gain_rejects_wrong_ndim_and_bool():
+    params = make_hh_params(["E", "Ig"])
+    with pytest.raises(ValueError, match="noise_gain"):
+        simulate_hh_batch(
+            params,
+            n_steps=10,
+            dt_ms=DT_MS,
+            batch={"noise_gain": np.ones((2, 2))},
+            **REC,
+        )
+    with pytest.raises(ValueError, match="noise_gain"):
+        simulate_hh_batch(
+            params,
+            n_steps=10,
+            dt_ms=DT_MS,
+            batch={"noise_gain": [1.0, True]},
+            **REC,
+        )
+
+
+def test_simulate_hh_docstring_noise_gain_not_stale():
+    doc = " ".join(simulate_hh.__doc__.split())
+    assert "takes it as a traced value" not in doc
