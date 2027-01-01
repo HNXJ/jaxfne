@@ -114,6 +114,85 @@ def _get_field(signals: Any) -> Any:
     return field
 
 
+def _get_metadata(signals: Any) -> dict[str, Any]:
+    meta = signals.get("metadata") if isinstance(signals, dict) else getattr(signals, "metadata", None)
+    return meta if isinstance(meta, dict) else {}
+
+
+def _infer_dt_ms(signals: Any, time_ms: Any, *, default: float | None = None) -> float | None:
+    """Derive positive finite dt_ms from metadata, else time_ms[1] - time_ms[0], else default."""
+    import math
+
+    meta = _get_metadata(signals)
+    raw = meta.get("dt_ms")
+    if raw is not None and not isinstance(raw, bool):
+        try:
+            dt = float(raw)
+            if math.isfinite(dt) and dt > 0.0:
+                return dt
+        except Exception:
+            pass
+    if time_ms is not None:
+        try:
+            import numpy as _np
+
+            t = _np.asarray(time_ms)
+            if t.ndim == 1 and t.size >= 2:
+                dt = float(t[1] - t[0])
+                if math.isfinite(dt) and dt > 0.0:
+                    return dt
+        except Exception:
+            pass
+    return default
+
+
+def _trace_time_axis(time_ms: Any, n_steps: int) -> tuple[Any, str]:
+    """Return (x, xlabel) matching n_steps without slicing time_ms or mislabeling indices."""
+    import numpy as _np
+
+    if time_ms is None:
+        return _np.arange(n_steps), "Time step index"
+    t = _np.asarray(time_ms)
+    if t.ndim != 1 or t.size == 0:
+        return _np.arange(n_steps), "Time step index"
+    if t.size == n_steps:
+        return t, "Time (ms)"
+    if t.size >= 2:
+        return _np.linspace(float(t[0]), float(t[-1]), n_steps), "Time (ms, uniform grid)"
+    return _np.arange(n_steps), "Time step index"
+
+
+def _plotly_fallback_figure(title: str, message: str, cause: BaseException | None = None) -> Any:
+    """Return a placeholder Plotly figure, or raise ImportError if Plotly is absent."""
+    try:
+        import plotly.graph_objects as go
+    except ImportError as import_exc:
+        if cause is not None:
+            raise ImportError(
+                f"{title}: Plotly backend unavailable ({import_exc}); original error: {cause}"
+            ) from cause
+        raise ImportError(f"{title}: Plotly backend unavailable ({import_exc})") from import_exc
+    fig = go.Figure()
+    fig.add_annotation(text=message.replace("\n", "<br>"), showarrow=False)
+    fig.update_layout(title=title)
+    return fig
+
+
+def _close_mpl_figures(figures: Dict[str, Any]) -> None:
+    mpl_figs = [f for f in figures.values() if f is not None and type(f).__module__.startswith("matplotlib.")]
+    if not mpl_figs:
+        return
+    try:
+        import matplotlib.pyplot as plt
+    except Exception:
+        return
+    for fig in mpl_figs:
+        try:
+            plt.close(fig)
+        except Exception:
+            pass
+
+
 def _neuron_rows(model: Any, signals: Any) -> list[dict[str, Any]]:
     """Resolve neuron metadata rows, preferring model.neuron_table, then signals.metadata."""
     # model path
@@ -132,11 +211,9 @@ def _neuron_rows(model: Any, signals: Any) -> list[dict[str, Any]]:
                 return [dict(r) for r in rows]
         except Exception:
             pass
-    meta = getattr(signals, "metadata", {}) if not isinstance(signals, dict) else signals.get("metadata", {})
-    if isinstance(meta, dict):
-        rows = meta.get("neuron_metadata")
-        if rows:
-            return [dict(r) for r in rows]
+    rows = _get_metadata(signals).get("neuron_metadata")
+    if rows:
+        return [dict(r) for r in rows]
     return []
 
 
@@ -226,8 +303,8 @@ def _hdp_diagnostics(model: Any, signals: Any) -> dict[str, Any]:
                     out.setdefault(k, v)
         except Exception:
             pass
-    meta = getattr(signals, "metadata", {}) if not isinstance(signals, dict) else signals.get("metadata", {})
-    if isinstance(meta, dict) and "hdp" in meta and isinstance(meta["hdp"], dict):
+    meta = _get_metadata(signals)
+    if "hdp" in meta and isinstance(meta["hdp"], dict):
         for k, v in meta["hdp"].items():
             out.setdefault(k, _to_numpy(v) if hasattr(v, "shape") else v)
     # convert any JAX arrays
@@ -271,15 +348,11 @@ def _panel_network_structure(model: Any, signals: Any, *, backend: str = "static
                     return fig
                 return visualize_network_3d(model if hasattr(model, "neuron_table") else signals)
             except Exception as exc:
-                from jaxfne.vis.core import require_matplotlib
-
-                require_matplotlib()
-                import matplotlib.pyplot as plt
-
-                fig, ax = plt.subplots(figsize=(8, 4))
-                ax.text(0.5, 0.5, f"Network structure (plotly unavailable):\n{exc}", ha="center", va="center")
-                ax.set_title("Network structure — fallback")
-                return fig
+                return _plotly_fallback_figure(
+                    "Network structure — fallback",
+                    f"Network structure (plotly unavailable):\n{exc}",
+                    cause=exc,
+                )
     # static
     from jaxfne.vis.core import require_matplotlib
 
@@ -297,7 +370,7 @@ def _panel_network_structure(model: Any, signals: Any, *, backend: str = "static
         from jaxfne.vis.network3d import geometry3d
 
         # geometry3d can take either signals or model; pass whichever has rows
-        obj = signals if (getattr(signals, "metadata", {}).get("neuron_metadata") if isinstance(getattr(signals, "metadata", None), dict) else False) else model
+        obj = signals if _get_metadata(signals).get("neuron_metadata") else model
         # large-N cap: pass a truncated row list via transient object
         if len(rows) > LARGE_N_GEOMETRY:
             # Build a lightweight signals-like holder with truncated rows
@@ -339,14 +412,11 @@ def _panel_connectivity(model: Any, signals: Any, *, backend: str = "static") ->
                 return plot_connectivity(model, backend="plotly", max_neurons=LARGE_N_CONNECTIVITY)
             return plot_connectivity(model, backend="plotly")
         except Exception as exc:
-            from jaxfne.vis.core import require_matplotlib
-
-            require_matplotlib()
-            import matplotlib.pyplot as plt
-
-            fig, ax = plt.subplots()
-            ax.text(0.5, 0.5, f"Plotly connectivity unavailable:\n{exc}", ha="center", va="center")
-            return fig
+            return _plotly_fallback_figure(
+                "Connectivity — fallback",
+                f"Plotly connectivity unavailable:\n{exc}",
+                cause=exc,
+            )
     # static: handle dense vs sparse without O(N^2) alloc
     from jaxfne.vis.core import require_matplotlib
 
@@ -381,43 +451,47 @@ def _panel_connectivity(model: Any, signals: Any, *, backend: str = "static") ->
             pre = edge["pre"][sel]
             post = edge["post"][sel]
             w = edge["weight"][sel]
-            tau = edge["tau_ms"][sel] if edge["tau_ms"] is not None else None
-            delay = edge["delay_steps"][sel] if edge["delay_steps"] is not None else None
             subtitle = f"sparse scatter — sampled {MAX_CONNECTIVITY_EDGES}/{n_edges} edges (N={n_neurons})"
         else:
             pre, post, w = edge["pre"], edge["post"], edge["weight"]
-            tau, delay = edge["tau_ms"], edge["delay_steps"]
             subtitle = f"sparse scatter — {n_edges} edges (N={n_neurons})"
+        tau = edge["tau_ms"]
+        delay = edge["delay_steps"]
         fig, axes = plt.subplots(1, 2, figsize=(12, 5), gridspec_kw={"width_ratios": [3, 1]})
         ax0, ax1 = axes
-        sc = ax0.scatter(pre, post, c=w, s=6, cmap="RdBu_r", alpha=0.8, edgecolors="none")
-        # symmetric v limits around zero
-        try:
-            vmax = float(_np.nanmax(_np.abs(w))) or 1.0
-            sc.set_clim(-vmax, vmax)
-        except Exception:
-            pass
+        w_finite = w[_np.isfinite(w)]
+        vmax = float(_np.max(_np.abs(w_finite))) if w_finite.size else 1.0
+        if not _np.isfinite(vmax) or vmax == 0.0:
+            vmax = 1.0
+        sc = ax0.scatter(pre, post, c=w, s=6, cmap="RdBu_r", vmin=-vmax, vmax=vmax, alpha=0.8, edgecolors="none")
         ax0.set_xlabel("Pre neuron")
         ax0.set_ylabel("Post neuron")
         ax0.set_title(f"Connectivity (edge-list) — {subtitle}", fontsize=10)
         fig.colorbar(sc, ax=ax0, label="Weight (proxy, native units)")
         ax0.grid(True, alpha=0.2)
         # weight histogram
-        ax1.hist(w, bins=40, color="steelblue", alpha=0.8, edgecolor="white")
+        if w_finite.size:
+            ax1.hist(w_finite, bins=40, color="steelblue", alpha=0.8, edgecolor="white")
+        else:
+            ax1.text(0.5, 0.5, "no finite weights", ha="center", va="center", transform=ax1.transAxes)
         ax1.set_title("Weight distribution", fontsize=10)
         ax1.set_xlabel("Weight")
         ax1.set_ylabel("Count")
         ax1.grid(True, alpha=0.2)
-        # annotate tau/delay summaries if present
+        # annotate tau/delay summaries from full arrays if present
         extra = []
         if tau is not None:
             try:
-                extra.append(f"tau_ms: mean={float(_np.mean(tau)):.2f} [{float(_np.min(tau)):.1f},{float(_np.max(tau)):.1f}]")
+                tau_fin = tau[_np.isfinite(tau)]
+                if tau_fin.size:
+                    extra.append(f"tau_ms: mean={float(_np.mean(tau_fin)):.2f} [{float(_np.min(tau_fin)):.1f},{float(_np.max(tau_fin)):.1f}]")
             except Exception:
                 pass
         if delay is not None:
             try:
-                extra.append(f"delay_steps: max={int(_np.max(delay))}  nonzero={int(_np.count_nonzero(delay))}")
+                delay_fin = delay[_np.isfinite(delay)]
+                if delay_fin.size:
+                    extra.append(f"delay_steps: max={int(_np.max(delay_fin))}  nonzero={int(_np.count_nonzero(delay_fin))}")
             except Exception:
                 pass
         if extra:
@@ -428,23 +502,28 @@ def _panel_connectivity(model: Any, signals: Any, *, backend: str = "static") ->
     if W is not None:
         n = W.shape[0]
         if n > LARGE_N_CONNECTIVITY:
-            # downsample matrix via strided sampling for display
-            step = max(1, n // LARGE_N_CONNECTIVITY)
-            idx = _np.arange(0, n, step)[:LARGE_N_CONNECTIVITY]
+            # downsample matrix uniformly across [0, n-1] so tail neurons are retained
+            idx = _np.linspace(0, n - 1, LARGE_N_CONNECTIVITY, dtype=int)
             W_disp = W[_np.ix_(idx, idx)]
-            subtitle = f"dense heatmap — downsampled {W_disp.shape[0]}x{W_disp.shape[0]} of {n}x{n} (stride {step})"
+            subtitle = f"dense heatmap — downsampled {W_disp.shape[0]}x{W_disp.shape[0]} of {n}x{n} (uniform)"
         else:
             W_disp = W
             subtitle = f"dense heatmap — {n}x{n}"
         fig, axes = plt.subplots(1, 2, figsize=(12, 5), gridspec_kw={"width_ratios": [3, 1]})
         ax0, ax1 = axes
-        vmax = float(_np.nanmax(_np.abs(W_disp))) or 1.0
+        w_finite = W_disp[_np.isfinite(W_disp)]
+        vmax = float(_np.max(_np.abs(w_finite))) if w_finite.size else 1.0
+        if not _np.isfinite(vmax) or vmax == 0.0:
+            vmax = 1.0
         im = ax0.imshow(W_disp, cmap="RdBu_r", vmin=-vmax, vmax=vmax, aspect="auto", origin="upper")
         ax0.set_title(f"Connectivity — {subtitle}", fontsize=10)
         ax0.set_xlabel("Pre (sampled)" if n > LARGE_N_CONNECTIVITY else "Pre")
         ax0.set_ylabel("Post (sampled)" if n > LARGE_N_CONNECTIVITY else "Post")
         fig.colorbar(im, ax=ax0, label="Weight (proxy)")
-        ax1.hist(W_disp.ravel(), bins=40, color="steelblue", alpha=0.8, edgecolor="white")
+        if w_finite.size:
+            ax1.hist(w_finite, bins=40, color="steelblue", alpha=0.8, edgecolor="white")
+        else:
+            ax1.text(0.5, 0.5, "no finite weights", ha="center", va="center", transform=ax1.transAxes)
         ax1.set_title("Weight distribution", fontsize=10)
         ax1.set_xlabel("Weight")
         fig.tight_layout()
@@ -479,30 +558,39 @@ def _panel_parameter_summary(model: Any, signals: Any, *, backend: str = "static
         static = {}
 
     # counts
-    n_neurons = len(rows) if rows else (int(W.shape[0]) if W is not None else (int(_get_vm(signals).shape[1]) if _get_vm(signals) is not None and _get_vm(signals).ndim > 1 else 0))
+    vm = _get_vm(signals)
+    n_neurons = len(rows) if rows else (int(W.shape[0]) if W is not None else (int(vm.shape[1]) if vm is not None and vm.ndim > 1 else 0))
     n_steps = int(time_ms.shape[0]) if time_ms is not None else 0
-    try:
-        dt_ms = float((getattr(signals, "metadata", {}) or {}).get("dt_ms", 0.05)) if not isinstance(signals, dict) else float((signals.get("metadata", {}) or {}).get("dt_ms", 0.05))
-    except Exception:
-        dt_ms = 0.05
-    n_contacts = int(static.get("n_contacts", 16)) if isinstance(static, dict) else 16
-    n_edges = int(edge["n_edges"]) if edge is not None else (int(_np.count_nonzero(W)) if W is not None else 0)
+    dt_ms = _infer_dt_ms(signals, time_ms, default=None)
+    raw_contacts = static.get("n_contacts") if isinstance(static, dict) else None
+    n_contacts = int(raw_contacts) if raw_contacts is not None else None
+    n_edges = int(edge["n_edges"]) if edge is not None else (int(_np.count_nonzero(_np.isfinite(W) & (W != 0))) if W is not None else 0)
 
     weight_stats = None
+    w_hist_source = _np.array([])
     if edge is not None and edge["weight"] is not None and edge["weight"].size:
-        w = edge["weight"]
-        weight_stats = {"mean": float(_np.mean(w)), "std": float(_np.std(w)), "min": float(_np.min(w)), "max": float(_np.max(w)), "source": "edge_list"}
+        w_fin = edge["weight"][_np.isfinite(edge["weight"])]
+        w_hist_source = w_fin
+        if w_fin.size:
+            weight_stats = {"mean": float(_np.mean(w_fin)), "std": float(_np.std(w_fin)), "min": float(_np.min(w_fin)), "max": float(_np.max(w_fin)), "source": "edge_list"}
     elif W is not None and W.size:
-        weight_stats = {"mean": float(_np.mean(W)), "std": float(_np.std(W)), "min": float(_np.min(W)), "max": float(_np.max(W)), "source": "dense W"}
+        w_fin = W[_np.isfinite(W)]
+        w_hist_source = w_fin
+        if w_fin.size:
+            weight_stats = {"mean": float(_np.mean(w_fin)), "std": float(_np.std(w_fin)), "min": float(_np.min(w_fin)), "max": float(_np.max(w_fin)), "source": "dense W"}
 
     # delay / tau
     tau_summary = None
     delay_summary = None
     if edge is not None:
         if edge["tau_ms"] is not None and edge["tau_ms"].size:
-            tau_summary = f"{float(_np.mean(edge['tau_ms'])):.2f} ms (range {float(_np.min(edge['tau_ms'])):.1f}..{float(_np.max(edge['tau_ms'])):.1f})"
+            tau_fin = edge["tau_ms"][_np.isfinite(edge["tau_ms"])]
+            if tau_fin.size:
+                tau_summary = f"{float(_np.mean(tau_fin)):.2f} ms (range {float(_np.min(tau_fin)):.1f}..{float(_np.max(tau_fin)):.1f})"
         if edge["delay_steps"] is not None and edge["delay_steps"].size:
-            delay_summary = f"max {int(_np.max(edge['delay_steps']))}, nonzero {int(_np.count_nonzero(edge['delay_steps']))}, mean {float(_np.mean(edge['delay_steps'])):.2f} steps"
+            delay_fin = edge["delay_steps"][_np.isfinite(edge["delay_steps"])]
+            if delay_fin.size:
+                delay_summary = f"max {int(_np.max(delay_fin))}, nonzero {int(_np.count_nonzero(delay_fin))}, mean {float(_np.mean(delay_fin)):.2f} steps"
 
     # cell-type / layer breakdown
     ct_counts: dict[str, int] = {}
@@ -533,12 +621,12 @@ def _panel_parameter_summary(model: Any, signals: Any, *, backend: str = "static
             claim_level = meta_model.get("claim_level")
     except Exception:
         pass
-    try:
-        sig_meta = getattr(signals, "metadata", {}) if not isinstance(signals, dict) else signals.get("metadata", {})
-        if isinstance(sig_meta, dict):
-            src_calib = sig_meta.get("source_calibration_status") or src_calib
-    except Exception:
-        pass
+    sig_meta = _get_metadata(signals)
+    src_calib = sig_meta.get("source_calibration_status") or src_calib
+
+    dt_str = f"{dt_ms} ms" if dt_ms is not None else "—"
+    dur_str = f"{n_steps * dt_ms:.1f} ms" if dt_ms is not None else "—"
+    contacts_str = str(n_contacts) if n_contacts is not None else "—"
 
     if backend == "plotly":
         try:
@@ -551,8 +639,8 @@ def _panel_parameter_summary(model: Any, signals: Any, *, backend: str = "static
                 cells_a.append(k)
                 cells_b.append(v)
             add("n_neurons", str(n_neurons))
-            add("n_steps / dt_ms / duration", f"{n_steps} / {dt_ms} ms / {n_steps*dt_ms:.1f} ms")
-            add("n_contacts", str(n_contacts))
+            add("n_steps / dt_ms / duration", f"{n_steps} / {dt_str} / {dur_str}")
+            add("n_contacts", contacts_str)
             add("n_edges", str(n_edges))
             add("weight", f"{weight_stats}" if weight_stats else "—")
             add("tau_ms", tau_summary or "—")
@@ -567,8 +655,12 @@ def _panel_parameter_summary(model: Any, signals: Any, *, backend: str = "static
             fig = go.Figure(data=[go.Table(header=dict(values=header, fill_color="black", font=dict(color="white")), cells=dict(values=[cells_a, cells_b], fill_color="lavender"))])
             fig.update_layout(title="Parameter summary — state ownership & calibration (proxy, no physical claim)")
             return fig
-        except Exception:
-            backend = "static"  # fall through to matplotlib path
+        except Exception as exc:
+            return _plotly_fallback_figure(
+                "Parameter summary — fallback",
+                f"Plotly parameter summary unavailable:\n{exc}",
+                cause=exc,
+            )
 
     # static matplotlib path
     from jaxfne.vis.core import require_matplotlib
@@ -584,7 +676,7 @@ def _panel_parameter_summary(model: Any, signals: Any, *, backend: str = "static
     ax_top.set_title(title, fontsize=11, fontweight="bold", pad=12)
     # Build text block
     lines: list[str] = []
-    lines.append(f"Network:  N={n_neurons}  |  edges={n_edges}  |  steps={n_steps}  dt={dt_ms} ms  |  contacts={n_contacts}")
+    lines.append(f"Network:  N={n_neurons}  |  edges={n_edges}  |  steps={n_steps}  dt={dt_str}  |  contacts={contacts_str}")
     if weight_stats:
         lines.append(f"Weights ({weight_stats['source']}):  mean {weight_stats['mean']:+.3f}  std {weight_stats['std']:.3f}  range [{weight_stats['min']:+.2f}, {weight_stats['max']:+.2f}]")
     else:
@@ -610,17 +702,13 @@ def _panel_parameter_summary(model: Any, signals: Any, *, backend: str = "static
     ax_bl = fig.add_subplot(gs[1, 0])
     ax_br = fig.add_subplot(gs[1, 1])
     if weight_stats is not None:
-        if edge is not None and edge["weight"].size:
-            w = edge["weight"]
-        else:
-            w = W.ravel() if W is not None else _np.array([])
-        if w.size:
-            ax_bl.hist(w, bins=40, color="steelblue", alpha=0.8, edgecolor="white")
+        if w_hist_source.size:
+            ax_bl.hist(w_hist_source, bins=40, color="steelblue", alpha=0.8, edgecolor="white")
             ax_bl.set_title("Weight distribution", fontsize=10)
             ax_bl.set_xlabel("Weight (proxy)")
             ax_bl.grid(True, alpha=0.2)
         else:
-            ax_bl.text(0.5, 0.5, "no weights", ha="center", va="center")
+            ax_bl.text(0.5, 0.5, "no finite weights", ha="center", va="center")
     else:
         ax_bl.text(0.5, 0.5, "no weight payload", ha="center", va="center")
         ax_bl.set_title("Weight distribution")
@@ -651,9 +739,12 @@ def _panel_raster(model: Any, signals: Any, *, backend: str = "static") -> Any:
             from jaxfne.vis.canonical import plot_raster
 
             return plot_raster(signals, model, backend="plotly")
-        except Exception:
-            backend = "static"
-    # static
+        except Exception as exc:
+            return _plotly_fallback_figure(
+                "Raster — fallback",
+                f"Plotly raster unavailable:\n{exc}",
+                cause=exc,
+            )
     from jaxfne.vis.core import require_matplotlib
 
     require_matplotlib()
@@ -670,10 +761,16 @@ def _panel_raster(model: Any, signals: Any, *, backend: str = "static") -> Any:
     # Large handling: random cap on rendered points (spike dots), deterministic
     # Keep the underlying rate truth intact; only rendering is subsampled.
     if spikes.size > 0:
-        n_neurons = spikes.shape[1] if spikes.ndim > 1 else 1
-        total_dots = int(_np.count_nonzero(spikes))
+        spikes_arr = _np.asarray(spikes)
+        n_neurons = spikes_arr.shape[1] if spikes_arr.ndim > 1 else 1
+        spike_mask = _np.isfinite(spikes_arr) & (spikes_arr > 0)
+        total_dots = int(_np.count_nonzero(spike_mask))
         if total_dots > MAX_RASTER_POINTS or n_neurons > LARGE_N_RASTER:
-            t_idx, n_idx = _np.where(spikes > 0)
+            if spikes_arr.ndim == 1:
+                t_idx = _np.where(spike_mask)[0]
+                n_idx = _np.zeros_like(t_idx)
+            else:
+                t_idx, n_idx = _np.where(spike_mask)
             if len(t_idx) > MAX_RASTER_POINTS:
                 rng = _np.random.default_rng(DEFAULT_SAMPLE_SEED)
                 sel = rng.choice(len(t_idx), size=MAX_RASTER_POINTS, replace=False)
@@ -686,10 +783,12 @@ def _panel_raster(model: Any, signals: Any, *, backend: str = "static") -> Any:
             # Build a minimal holder and call raster with subsampled spikes matrix reconstructed as
             # sparse scatter here rather than reconstructing dense matrix.
             fig, ax = plt.subplots(figsize=(10, 4))
-            if time_ms is not None and len(time_ms) == spikes.shape[0]:
-                x = time_ms[t_idx]
+            if time_ms is not None and _np.asarray(time_ms).ndim == 1 and len(time_ms) == spikes_arr.shape[0]:
+                x = _np.asarray(time_ms)[t_idx]
+                xlabel = "Time (ms)"
             else:
                 x = t_idx
+                xlabel = "Time step index"
             rows = _neuron_rows(model, signals)
             if len(rows) == n_neurons:
                 order = _np.argsort([float(r.get("z", i)) for i, r in enumerate(rows)])
@@ -702,7 +801,7 @@ def _panel_raster(model: Any, signals: Any, *, backend: str = "static") -> Any:
                 ylabel = "Neuron index"
             ax.scatter(x, y, s=2, marker="|", alpha=0.6)
             ax.set_title(f"Spike raster (proxy) — {note}" if note else "Spike raster (proxy)")
-            ax.set_xlabel("Time (ms)")
+            ax.set_xlabel(xlabel)
             ax.set_ylabel(ylabel)
             ax.grid(True, alpha=0.2)
             return fig
@@ -725,8 +824,12 @@ def _panel_population_rates(model: Any, signals: Any, *, backend: str = "static"
             from jaxfne.vis.canonical import plot_population_rate
 
             return plot_population_rate(signals, model, backend="plotly")
-        except Exception:
-            backend = "static"
+        except Exception as exc:
+            return _plotly_fallback_figure(
+                "Population rates — fallback",
+                f"Plotly population rates unavailable:\n{exc}",
+                cause=exc,
+            )
     from jaxfne.vis.core import require_matplotlib
 
     require_matplotlib()
@@ -740,42 +843,57 @@ def _panel_population_rates(model: Any, signals: Any, *, backend: str = "static"
         ax.text(0.5, 0.5, "spikes/time_ms not available", ha="center", va="center")
         ax.set_title("Population rates — no data")
         return fig
-    try:
-        meta = getattr(signals, "metadata", {}) if not isinstance(signals, dict) else signals.get("metadata", {})
-        dt_ms = float(meta.get("dt_ms", 0.05)) if isinstance(meta, dict) else 0.05
-    except Exception:
-        dt_ms = 0.05
+    spikes = _np.asarray(spikes)
+    time_ms = _np.asarray(time_ms)
+    if spikes.ndim != 2 or time_ms.ndim != 1 or len(time_ms) != spikes.shape[0]:
+        fig, ax = plt.subplots()
+        ax.text(
+            0.5,
+            0.5,
+            f"Population rates — invalid shape: spikes must be 2D and match time_ms length "
+            f"(got spikes={spikes.shape}, time_ms={time_ms.shape})",
+            ha="center",
+            va="center",
+        )
+        ax.set_title("Population rates — invalid input")
+        return fig
+    dt_ms = _infer_dt_ms(signals, time_ms, default=0.1)
+    assert dt_ms is not None
     # Try per-cell-type rates if small and metadata present
     rows = _neuron_rows(model, signals)
+    fig = None
     if rows and len(rows) == spikes.shape[1] and len(rows) <= LARGE_N_RASTER:
-        # Use vis.traces.rate for the mean (handles binning), then overlay per-type if needed
+        # Use vis.traces.rate for the mean (handles binning), then overlay binned per-type rates
         try:
+            from jaxfne.vis.core import binned_population_rate_hz
             from jaxfne.vis.traces import rate
 
-            fig = rate(signals)
+            fig = rate(signals, dt_ms=dt_ms, bin_ms=10.0)
             ax = fig.axes[0] if fig.axes else None
             if ax is not None and len(rows) <= 800:
+                t0 = float(time_ms[0]) if time_ms.size else 0.0
                 ct_vals = [str(r.get("cell_type", "unknown")) for r in rows]
                 uniq = sorted(set(ct_vals))
                 for ct in uniq:
                     mask = _np.asarray([v == ct for v in ct_vals])
                     if not _np.any(mask):
                         continue
-                    r = _np.mean(spikes[:, mask], axis=1) * (1000.0 / dt_ms)
-                    ax.plot(time_ms, r, label=ct, alpha=0.7, linewidth=1.0)
+                    centers_ms, r_hz = binned_population_rate_hz(spikes[:, mask], dt_ms, bin_ms=10.0)
+                    ax.plot(centers_ms + t0, r_hz, label=ct, alpha=0.7, linewidth=1.0)
                 ax.legend(fontsize=8, title="Cell type")
                 ax.set_title("Population rates — mean + per-type (proxy Hz)")
             return fig
         except Exception:
-            pass
+            if fig is not None:
+                plt.close(fig)
     # fallback: mean rate only
     try:
         from jaxfne.vis.traces import rate
 
-        return rate(signals)
+        return rate(signals, dt_ms=dt_ms, bin_ms=10.0)
     except Exception:
         fig, ax = plt.subplots()
-        mean_rate = _np.mean(spikes, axis=1) * (1000.0 / dt_ms) if spikes.ndim > 1 else spikes * (1000.0 / dt_ms)
+        mean_rate = _np.mean(spikes, axis=1) * (1000.0 / dt_ms)
         ax.plot(time_ms, mean_rate, color="#c0392b")
         ax.set_title("Population mean rate (Hz, proxy)")
         ax.set_xlabel("Time (ms)")
@@ -784,60 +902,99 @@ def _panel_population_rates(model: Any, signals: Any, *, backend: str = "static"
 
 
 def _panel_state_traces(model: Any, signals: Any, *, backend: str = "static") -> Any:
-    # State traces panel is static-first; plotly path reuses the same matplotlib grid
-    # exported as Plotly via mpl-to-plotly would be opaque; instead we produce
-    # plotly traces explicitly when backend==plotly.
+    # State traces panel is static-first; plotly path builds traces explicitly.
     diag = _hdp_diagnostics(model, signals)
-    has_H = any(k in diag for k in ("H_trace", "H_final", "H"))
-    has_W = any(k in diag for k in ("w_trace", "w_final", "G_trace"))
+    has_H = any(diag.get(k) is not None for k in ("H_trace", "H", "H_final"))
+    has_W = any(diag.get(k) is not None for k in ("w_trace", "G_trace", "w_final", "W"))
     Vm = _get_vm(signals)
     time_ms = _get_time_ms(signals)
 
+    # Resolve H and W payloads identically across backends.
+    h_key = next((k for k in ("H_trace", "H", "H_final") if diag.get(k) is not None), None)
+    h_arr = _to_numpy(diag[h_key]) if h_key is not None else None
+    h_is_hist = h_key == "H_final" and h_arr is not None
+
+    w_key = next((k for k in ("w_trace", "G_trace", "w_final", "W") if diag.get(k) is not None), None)
+    w_arr = _to_numpy(diag[w_key]) if w_key is not None else None
+    w_is_trace = w_key in ("w_trace", "G_trace") and w_arr is not None and w_arr.ndim >= 1
+    w_is_hist = has_W and not w_is_trace
+
     if backend == "plotly":
         try:
+            import numpy as _np
             import plotly.graph_objects as go
             from plotly.subplots import make_subplots
 
-            rows_plot = 3 if (has_H or has_W) else 1
-            fig = make_subplots(rows=rows_plot, cols=1, shared_xaxes=True, vertical_spacing=0.08,
-                                subplot_titles=("V_m (proxy mV)", "H (control state, proxy)" if has_H else "H — not enabled", "W (edge weights, proxy)" if has_W else "W — not enabled"))
-            if Vm is not None and time_ms is not None:
-                import numpy as _np
-                t = _np.asarray(time_ms)
-                cols = min(MAX_TRACE_NEURONS, Vm.shape[1] if Vm.ndim > 1 else 1)
-                idx = _np.linspace(0, Vm.shape[1] - 1, cols, dtype=int) if Vm.ndim > 1 else [0]
-                for j, c in enumerate(idx):
-                    y = Vm[:, c] if Vm.ndim > 1 else Vm
+            rows_plot = 1 + int(has_H) + int(has_W)
+            titles = ["V_m (proxy mV)"]
+            if has_H:
+                titles.append("H — final distribution (proxy)" if h_is_hist else "H (control state, proxy)")
+            if has_W:
+                titles.append(f"{w_key} — mean evolution (proxy)" if w_is_trace else "W (edge weights, proxy)")
+            any_hist = h_is_hist or w_is_hist
+            fig = make_subplots(
+                rows=rows_plot,
+                cols=1,
+                shared_xaxes=not any_hist,
+                vertical_spacing=0.08,
+                subplot_titles=tuple(titles),
+            )
+            v_xlabel = "Time (ms)" if time_ms is not None else "Time step index"
+            if Vm is not None:
+                Vm_arr = _np.asarray(Vm)
+                t, v_xlabel = _trace_time_axis(time_ms, Vm_arr.shape[0])
+                cols = min(MAX_TRACE_NEURONS, Vm_arr.shape[1] if Vm_arr.ndim > 1 else 1)
+                idx = _np.linspace(0, Vm_arr.shape[1] - 1, cols, dtype=int) if Vm_arr.ndim > 1 else [0]
+                for c in idx:
+                    y = Vm_arr[:, c] if Vm_arr.ndim > 1 else Vm_arr
                     fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name=f"V[{c}]"), row=1, col=1)
-            # H trace
-            if has_H and rows_plot >= 2:
-                import numpy as _np
-                Ht = diag.get("H_trace")
-                if Ht is None:
-                    Ht = diag.get("H")
-                if Ht is not None:
-                    Ht = _to_numpy(Ht)
-                    if Ht.ndim == 2:
-                        # (steps, neurons) -> mean
-                        fig.add_trace(go.Scatter(x=_np.asarray(time_ms)[:Ht.shape[0]], y=_np.mean(Ht, axis=1), mode="lines", name="H mean"), row=2, col=1)
-                    elif Ht.ndim == 3:
-                        fig.add_trace(go.Scatter(x=_np.asarray(time_ms)[:Ht.shape[0]], y=_np.mean(Ht, axis=(1,2)), mode="lines", name="H mean"), row=2, col=1)
-            # W trace: histogram of final weights
-            if has_W and rows_plot >= 2:
-                w = diag.get("w_final")
-                if w is None:
-                    w = diag.get("W")
-                if w is None:
-                    w = diag.get("G_trace")
-                if w is not None:
-                    import numpy as _np
-                    wf = _np.asarray(_to_numpy(w)).ravel()
-                    fig.add_trace(go.Histogram(x=wf, name="W final"), row=rows_plot, col=1)
+            fig.update_xaxes(title_text=v_xlabel, row=1, col=1)
+
+            cur_row = 2
+            if has_H:
+                h_xlabel = "H final (proxy)" if h_is_hist else v_xlabel
+                if h_arr is not None:
+                    ha = _np.asarray(h_arr)
+                    if h_is_hist:
+                        hf = ha.ravel()
+                        hf = hf[_np.isfinite(hf)]
+                        if hf.size:
+                            fig.add_trace(go.Histogram(x=hf, name="H final"), row=cur_row, col=1)
+                    elif ha.ndim == 1:
+                        th, h_xlabel = _trace_time_axis(time_ms, ha.shape[0])
+                        fig.add_trace(go.Scatter(x=th, y=ha, mode="lines", name="H"), row=cur_row, col=1)
+                    elif ha.ndim == 2:
+                        th, h_xlabel = _trace_time_axis(time_ms, ha.shape[0])
+                        fig.add_trace(go.Scatter(x=th, y=_np.mean(ha, axis=1), mode="lines", name="H mean"), row=cur_row, col=1)
+                    elif ha.ndim == 3:
+                        th, h_xlabel = _trace_time_axis(time_ms, ha.shape[0])
+                        fig.add_trace(go.Scatter(x=th, y=_np.mean(ha, axis=(1, 2)), mode="lines", name="H mean"), row=cur_row, col=1)
+                fig.update_xaxes(title_text=h_xlabel, row=cur_row, col=1)
+                cur_row += 1
+
+            if has_W:
+                w_xlabel = "Weight (proxy)" if w_is_hist else v_xlabel
+                if w_arr is not None:
+                    wa = _np.asarray(w_arr)
+                    if w_is_trace:
+                        tw, w_xlabel = _trace_time_axis(time_ms, wa.shape[0])
+                        wy = wa if wa.ndim == 1 else _np.mean(wa, axis=tuple(range(1, wa.ndim)))
+                        fig.add_trace(go.Scatter(x=tw, y=wy, mode="lines", name=f"{w_key} mean"), row=cur_row, col=1)
+                    else:
+                        wf = wa.ravel()
+                        wf = wf[_np.isfinite(wf)]
+                        if wf.size:
+                            fig.add_trace(go.Histogram(x=wf, name="W final"), row=cur_row, col=1)
+                fig.update_xaxes(title_text=w_xlabel, row=cur_row, col=1)
+
             fig.update_layout(title="State traces — V, H, W (proxy, uncalibrated)", height=260 * rows_plot)
-            fig.update_xaxes(title_text="Time (ms)", row=rows_plot, col=1)
             return fig
-        except Exception:
-            backend = "static"
+        except Exception as exc:
+            return _plotly_fallback_figure(
+                "State traces — fallback",
+                f"Plotly state traces unavailable:\n{exc}",
+                cause=exc,
+            )
 
     # static matplotlib
     from jaxfne.vis.core import require_matplotlib
@@ -846,61 +1003,74 @@ def _panel_state_traces(model: Any, signals: Any, *, backend: str = "static") ->
     import matplotlib.pyplot as plt
     import numpy as _np
 
-    # Decide grid
+    # Decide grid (do not share x-axis when any subplot is a histogram)
     show_H = has_H
     show_W = has_W
     n_rows = 1 + int(show_H) + int(show_W)
-    fig, axes = plt.subplots(n_rows, 1, figsize=(10, 3.0 * n_rows), sharex=True, squeeze=False)
+    any_hist = h_is_hist or w_is_hist
+    fig, axes = plt.subplots(n_rows, 1, figsize=(10, 3.0 * n_rows), sharex=not any_hist, squeeze=False)
     axes = axes[:, 0].tolist()
 
     # Row 0: V traces
     ax = axes[0]
-    if Vm is not None and time_ms is not None:
-        if Vm.ndim == 1:
-            ax.plot(_np.asarray(time_ms), _np.asarray(Vm), linewidth=0.8)
+    v_xlabel = "Time (ms)" if time_ms is not None else "Time step index"
+    if Vm is not None:
+        Vm_arr = _np.asarray(Vm)
+        t_v, v_xlabel = _trace_time_axis(time_ms, Vm_arr.shape[0])
+        if Vm_arr.ndim == 1:
+            ax.plot(t_v, Vm_arr, linewidth=0.8)
         else:
-            cols = min(MAX_TRACE_NEURONS, Vm.shape[1])
-            idx = _np.linspace(0, Vm.shape[1] - 1, cols, dtype=int)
-            for j, c in enumerate(idx):
-                ax.plot(_np.asarray(time_ms), Vm[:, c], label=f"n{c}", alpha=0.85, linewidth=0.8)
+            cols = min(MAX_TRACE_NEURONS, Vm_arr.shape[1])
+            idx = _np.linspace(0, Vm_arr.shape[1] - 1, cols, dtype=int)
+            for c in idx:
+                ax.plot(t_v, Vm_arr[:, c], label=f"n{c}", alpha=0.85, linewidth=0.8)
             if cols <= 8:
                 ax.legend(fontsize=7, ncol=4)
             else:
-                ax.text(0.02, 0.95, f"showing {cols}/{Vm.shape[1]} neurons (sampled)", transform=ax.transAxes, fontsize=8, va="top", color="dimgray")
+                ax.text(0.02, 0.95, f"showing {cols}/{Vm_arr.shape[1]} neurons (sampled)", transform=ax.transAxes, fontsize=8, va="top", color="dimgray")
         ax.set_ylabel("V_m (proxy mV)")
         ax.grid(True, alpha=0.2)
         ax.set_title("State traces — V / H / W (proxy, uncalibrated)", fontsize=11)
     else:
         ax.text(0.5, 0.5, "V_m not available", ha="center", va="center", transform=ax.transAxes)
         ax.set_title("State traces — V / H / W (proxy)")
+    ax.set_xlabel(v_xlabel)
 
     # Row 1: H
     if show_H:
         ax_h = axes[1]
-        Ht = diag.get("H_trace")
-        if Ht is None:
-            Ht = diag.get("H")
-        if Ht is None:
-            Ht = diag.get("H_final")
-        if Ht is not None:
-            Ht = _to_numpy(Ht)
-            t = _np.asarray(time_ms)[:Ht.shape[0]] if Ht.ndim >= 1 else _np.asarray(time_ms)
+        if h_arr is not None:
+            ha = _np.asarray(h_arr)
             try:
-                if Ht.ndim == 1:
-                    ax_h.plot(t, Ht, color="teal")
-                elif Ht.ndim == 2:
-                    # (steps, neurons) -> mean + std band
-                    mean = _np.mean(Ht, axis=1)
-                    std = _np.std(Ht, axis=1)
-                    ax_h.plot(t, mean, color="teal", label="H mean")
-                    ax_h.fill_between(t, mean - std, mean + std, color="teal", alpha=0.18)
-                    ax_h.legend(fontsize=8)
-                elif Ht.ndim == 3:
-                    mean = _np.mean(Ht, axis=(1, 2))
-                    ax_h.plot(t, mean, color="teal", label="H mean (pop)")
-                    ax_h.legend(fontsize=8)
-                ax_h.set_ylabel("H (proxy)")
-                ax_h.grid(True, alpha=0.2)
+                if h_is_hist:
+                    hf = ha.ravel()
+                    hf = hf[_np.isfinite(hf)]
+                    if hf.size:
+                        ax_h.hist(hf, bins=min(40, max(5, hf.size)), color="teal", alpha=0.8, edgecolor="white")
+                    else:
+                        ax_h.text(0.5, 0.5, "no finite H values", ha="center", va="center", transform=ax_h.transAxes)
+                    ax_h.set_title("H — final distribution", fontsize=9)
+                    ax_h.set_xlabel("H final (proxy)")
+                    ax_h.set_ylabel("Count")
+                    ax_h.grid(True, alpha=0.2)
+                else:
+                    t_h, h_xlabel = _trace_time_axis(time_ms, ha.shape[0] if ha.ndim >= 1 else 0)
+                    if ha.ndim == 1:
+                        ax_h.plot(t_h, ha, color="teal")
+                    elif ha.ndim == 2:
+                        # (steps, neurons) -> mean + std band
+                        mean = _np.mean(ha, axis=1)
+                        std = _np.std(ha, axis=1)
+                        ax_h.plot(t_h, mean, color="teal", label="H mean")
+                        ax_h.fill_between(t_h, mean - std, mean + std, color="teal", alpha=0.18)
+                        ax_h.legend(fontsize=8)
+                    elif ha.ndim == 3:
+                        mean = _np.mean(ha, axis=(1, 2))
+                        ax_h.plot(t_h, mean, color="teal", label="H mean (pop)")
+                        ax_h.legend(fontsize=8)
+                    ax_h.set_ylabel("H (proxy)")
+                    ax_h.set_xlabel(h_xlabel)
+                    ax_h.grid(True, alpha=0.2)
             except Exception as exc:
                 ax_h.text(0.5, 0.5, f"H plot failed: {exc}", ha="center", va="center", transform=ax_h.transAxes)
         else:
@@ -910,35 +1080,33 @@ def _panel_state_traces(model: Any, signals: Any, *, backend: str = "static") ->
     # Row 2: W
     if show_W:
         ax_w = axes[-1]
-        w_final = diag.get("w_final")
-        w_trace = diag.get("w_trace")
-        # Prefer trace mean evolution if available; otherwise histogram of final
-        if w_trace is not None:
-            wt = _to_numpy(w_trace)
+        if w_arr is not None:
+            wa = _np.asarray(w_arr)
             try:
-                if wt.ndim == 2:
-                    # (steps, edges)
-                    mean = _np.mean(wt, axis=1)
-                    ax_w.plot(_np.asarray(time_ms)[:mean.shape[0]], mean, color="purple")
+                if w_is_trace:
+                    t_w, w_xlabel = _trace_time_axis(time_ms, wa.shape[0])
+                    wy = wa if wa.ndim == 1 else _np.mean(wa, axis=tuple(range(1, wa.ndim)))
+                    ax_w.plot(t_w, wy, color="purple")
                     ax_w.set_ylabel("W mean (proxy)")
+                    ax_w.set_xlabel(w_xlabel)
                     ax_w.grid(True, alpha=0.2)
-                    ax_w.set_title("W trace — mean weight evolution", fontsize=9)
+                    ax_w.set_title(f"{w_key} — mean evolution", fontsize=9)
                 else:
-                    ax_w.hist(_np.asarray(wt).ravel(), bins=40, color="purple", alpha=0.8, edgecolor="white")
-                    ax_w.set_title("W — distribution (trace)", fontsize=9)
+                    wf = wa.ravel()
+                    wf = wf[_np.isfinite(wf)]
+                    if wf.size:
+                        ax_w.hist(wf, bins=40, color="purple", alpha=0.8, edgecolor="white")
+                    else:
+                        ax_w.text(0.5, 0.5, "no finite weights", ha="center", va="center", transform=ax_w.transAxes)
+                    ax_w.set_title("W — final weight distribution", fontsize=9)
+                    ax_w.set_xlabel("Weight (proxy)")
+                    ax_w.set_ylabel("Count")
+                    ax_w.grid(True, alpha=0.2)
             except Exception as exc:
                 ax_w.text(0.5, 0.5, f"W trace plot failed: {exc}", ha="center", va="center", transform=ax_w.transAxes)
-        elif w_final is not None:
-            wf = _np.asarray(_to_numpy(w_final)).ravel()
-            ax_w.hist(wf, bins=40, color="purple", alpha=0.8, edgecolor="white")
-            ax_w.set_title("W — final weight distribution", fontsize=9)
-            ax_w.set_xlabel("Weight (proxy)")
-            ax_w.grid(True, alpha=0.2)
         else:
             ax_w.text(0.5, 0.5, "W trace/final not available (enable_hdp/record_weight_trace)", ha="center", va="center", transform=ax_w.transAxes)
             ax_w.set_ylabel("W (proxy)")
-    # x label
-    axes[-1].set_xlabel("Time (ms)")
     fig.tight_layout()
     return fig
 
@@ -964,7 +1132,7 @@ def _panel_source(model: Any, signals: Any, *, backend: str = "static") -> Any:
                 fig.add_trace(go.Scatter(x=t, y=mean, mode="lines", name="mean source"))
                 fig.add_trace(go.Scatter(x=t, y=mean + std, mode="lines", line=dict(width=0), showlegend=False))
                 fig.add_trace(go.Scatter(x=t, y=mean - std, mode="lines", fill="tonexty", line=dict(width=0), name="±1 std"))
-                fig.update_layout(title=f"Source proxy — mean ± std (N={src.shape[1]}, sampled band)", xaxis_title="Time (ms)", yaxis_title="Source (proxy)")
+                fig.update_layout(title=f"Source proxy — mean ± std (N={src.shape[1]})", xaxis_title="Time (ms)", yaxis_title="Source (proxy)")
                 return fig
             # small: per-neuron
             fig = go.Figure()
@@ -974,8 +1142,12 @@ def _panel_source(model: Any, signals: Any, *, backend: str = "static") -> Any:
                 fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name=f"src[{i}]"))
             fig.update_layout(title="Source proxy Q(t) — per-neuron (proxy, uncalibrated)", xaxis_title="Time (ms)", yaxis_title="Source (proxy)")
             return fig
-        except Exception:
-            backend = "static"
+        except Exception as exc:
+            return _plotly_fallback_figure(
+                "Source proxy — fallback",
+                f"Plotly source unavailable:\n{exc}",
+                cause=exc,
+            )
     # static
     from jaxfne.vis.core import require_matplotlib
 
@@ -990,8 +1162,7 @@ def _panel_source(model: Any, signals: Any, *, backend: str = "static") -> Any:
         ax.text(0.5, 0.5, "sources not recorded\n(run with record_sources=True)", ha="center", va="center")
         ax.set_title("Source Q — unavailable")
         return fig
-    if t is None:
-        t = _np.arange(src.shape[0])
+    t, xlabel = _trace_time_axis(t, src.shape[0])
     fig, axes = plt.subplots(2, 1, figsize=(10, 5), gridspec_kw={"height_ratios": [3, 1]}, sharex=True)
     ax_top, ax_bot = axes
     # Top: traces (mean +/- std for large, sampled for small large)
@@ -1032,7 +1203,7 @@ def _panel_source(model: Any, signals: Any, *, backend: str = "static") -> Any:
         ax_bot.grid(True, alpha=0.2)
     except Exception:
         pass
-    ax_bot.set_xlabel("Time (ms)")
+    ax_bot.set_xlabel(xlabel)
     fig.tight_layout()
     return fig
 
@@ -1043,15 +1214,10 @@ def _panel_field_probe(model: Any, signals: Any, *, backend: str = "static") -> 
     if field is None:
         # Try to provide a helpful static placeholder
         if backend == "plotly":
-            try:
-                import plotly.graph_objects as go
-
-                fig = go.Figure()
-                fig.add_annotation(text="field not recorded (record_fields=True) — no LFP/CSD proxy available<br>Probe readout requires a laminar source projection", showarrow=False)
-                fig.update_layout(title="Field / probe (LFP-like) — unavailable")
-                return fig
-            except Exception:
-                pass
+            return _plotly_fallback_figure(
+                "Field / probe (LFP-like) — unavailable",
+                "field not recorded (record_fields=True) — no LFP/CSD proxy available\nProbe readout requires a laminar source projection",
+            )
         from jaxfne.vis.core import require_matplotlib
 
         require_matplotlib()
@@ -1066,9 +1232,12 @@ def _panel_field_probe(model: Any, signals: Any, *, backend: str = "static") -> 
             from jaxfne.vis.canonical import plot_lfp
 
             return plot_lfp(signals, backend="plotly")
-        except Exception:
-            # Fall back to matplotlib -> still return something
-            backend = "static"
+        except Exception as exc:
+            return _plotly_fallback_figure(
+                "Field / probe (LFP-like) — fallback",
+                f"Plotly field probe unavailable:\n{exc}",
+                cause=exc,
+            )
     # static: delegate to existing vis, but also handle stacking for readability
     try:
         from jaxfne.vis.traces import lfp as _lfp_static
@@ -1087,7 +1256,6 @@ def _panel_field_probe(model: Any, signals: Any, *, backend: str = "static") -> 
 
         require_matplotlib()
         import matplotlib.pyplot as plt
-        import numpy as _np
 
         # manual fallback: heatmap of lfp_proxy
         try:
@@ -1095,11 +1263,10 @@ def _panel_field_probe(model: Any, signals: Any, *, backend: str = "static") -> 
             if lfp_arr is None:
                 raise ValueError("no lfp_proxy")
             fig, ax = plt.subplots(figsize=(10, 4))
-            if t is None:
-                t = _np.arange(lfp_arr.shape[0])
+            t, xlabel = _trace_time_axis(t, lfp_arr.shape[0])
             im = ax.imshow(lfp_arr.T, cmap="viridis", aspect="auto", origin="upper", extent=[float(t[0]), float(t[-1]), lfp_arr.shape[1], 0])
             ax.set_title("Field / probe — LFP proxy heatmap (proxy, uncalibrated)", fontsize=11)
-            ax.set_xlabel("Time (ms)")
+            ax.set_xlabel(xlabel)
             ax.set_ylabel("Contact (depth)")
             fig.colorbar(im, ax=ax, label="LFP proxy")
             return fig
@@ -1183,28 +1350,38 @@ def visualize(
     """
     if backend not in ("static", "plotly", "both"):
         raise ValueError(f"backend must be 'static', 'plotly', or 'both', got {backend!r}")
+    if isinstance(dpi, bool) or not isinstance(dpi, int) or dpi <= 0:
+        raise ValueError(f"dpi must be a positive integer, got {dpi!r}")
 
     # Build dispatch
-    if backend == "both":
-        static_figs = _visualize_static(model, signals)
-        plotly_figs = _visualize_plotly(model, signals)
-        figures: Dict[str, Any] = {}
-        for k in PANEL_KEYS:
-            figures[f"{k}_static"] = static_figs[k]
-            figures[f"{k}_plotly"] = plotly_figs[k]
-    elif backend == "plotly":
-        figures = _visualize_plotly(model, signals)
-    else:
-        figures = _visualize_static(model, signals)
+    figures: Dict[str, Any] = {}
+    try:
+        if backend == "both":
+            static_figs = _visualize_static(model, signals)
+            figures.update({f"{k}_static": v for k, v in static_figs.items()})
+            plotly_figs = _visualize_plotly(model, signals)
+            figures.update({f"{k}_plotly": v for k, v in plotly_figs.items()})
+            figures = {
+                key: figures[key]
+                for k in PANEL_KEYS
+                for key in (f"{k}_static", f"{k}_plotly")
+            }
+        elif backend == "plotly":
+            figures = _visualize_plotly(model, signals)
+        else:
+            figures = _visualize_static(model, signals)
 
-    from jaxfne.vis.exporters import FigureBundle
+        from jaxfne.vis.exporters import FigureBundle
 
-    bundle = FigureBundle(figures)
+        bundle = FigureBundle(figures)
 
-    if save_dir is not None:
-        # Export may raise if formats include "html" for static figs; export_figures
-        # already skips html for matplotlib figures, so this is safe.
-        bundle.export(save_dir, formats=tuple(formats), dpi=int(dpi))
+        if save_dir is not None:
+            # Export may raise if formats include "html" for static figs; export_figures
+            # already skips html for matplotlib figures, so this is safe.
+            bundle.export(save_dir, formats=tuple(formats), dpi=dpi)
+    except BaseException:
+        _close_mpl_figures(figures)
+        raise
 
     if show:
         if backend in ("static", "both"):
@@ -1225,16 +1402,24 @@ def visualize(
 
 
 def _visualize_static(model: Any, signals: Any) -> Dict[str, Any]:
-    return {
-        "01_network_structure": _panel_network_structure(model, signals, backend="static"),
-        "02_connectivity": _panel_connectivity(model, signals, backend="static"),
-        "03_parameter_summary": _panel_parameter_summary(model, signals, backend="static"),
-        "04_raster": _panel_raster(model, signals, backend="static"),
-        "05_population_rates": _panel_population_rates(model, signals, backend="static"),
-        "06_state_traces": _panel_state_traces(model, signals, backend="static"),
-        "07_source": _panel_source(model, signals, backend="static"),
-        "08_field_probe": _panel_field_probe(model, signals, backend="static"),
-    }
+    builders = (
+        ("01_network_structure", _panel_network_structure),
+        ("02_connectivity", _panel_connectivity),
+        ("03_parameter_summary", _panel_parameter_summary),
+        ("04_raster", _panel_raster),
+        ("05_population_rates", _panel_population_rates),
+        ("06_state_traces", _panel_state_traces),
+        ("07_source", _panel_source),
+        ("08_field_probe", _panel_field_probe),
+    )
+    built: Dict[str, Any] = {}
+    try:
+        for key, builder in builders:
+            built[key] = builder(model, signals, backend="static")
+    except BaseException:
+        _close_mpl_figures(built)
+        raise
+    return built
 
 
 def _visualize_plotly(model: Any, signals: Any) -> Dict[str, Any]:
