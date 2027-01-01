@@ -14,6 +14,36 @@ if TYPE_CHECKING:
     from .core import OptimizerSpec
 
 
+def _as_finite_real(value: Any, name: str) -> float:
+    """Convert value to a finite float, rejecting booleans."""
+    if isinstance(value, (bool, np.bool_)) or (
+        isinstance(value, jax.Array) and jnp.issubdtype(value.dtype, jnp.bool_)
+    ):
+        raise ValueError(f"{name} must be a finite real number, not bool; got {value!r}")
+    try:
+        out = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite real number; got {value!r}") from exc
+    if not _math.isfinite(out):
+        raise ValueError(f"{name} must be finite; got {value!r}")
+    return out
+
+
+def _as_finite_bounds(bounds: Any, name: str = "bounds") -> tuple[float, float]:
+    """Validate a (lower, upper) pair of finite non-bool reals with lower <= upper."""
+    if isinstance(bounds, (str, bytes)):
+        raise ValueError(f"{name} must be a (lower, upper) pair; got {bounds!r}")
+    try:
+        lo_raw, hi_raw = bounds
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a (lower, upper) pair; got {bounds!r}") from exc
+    lo = _as_finite_real(lo_raw, f"{name}[0]")
+    hi = _as_finite_real(hi_raw, f"{name}[1]")
+    if not (lo <= hi):
+        raise ValueError(f"{name} must satisfy lower <= upper; got {name}={bounds!r}")
+    return lo, hi
+
+
 def _fallback_key(base_key: jax.Array, gen: int, row: int, inner_step: int) -> jax.Array:
     """Key of the flat-gradient fallback at one inner step (nested fold_in: no index packing)."""
     return jax.random.fold_in(
@@ -134,13 +164,25 @@ def _tune_matrix_agsdr_optax(
     w_hi = np.full(W0.shape, np.inf)
     w_free = np.zeros(W0.shape, dtype=bool)
     for _name, _spec in param_specs.items():
-        if not isinstance(_spec, MatrixParameterSpec) or getattr(_spec, "target", "W") != "W":
+        if not isinstance(_spec, MatrixParameterSpec):
             continue
+        _target = getattr(_spec, "target", "W")
+        if _target != "W":
+            raise ValueError(
+                f"matrix tune with an inner optimizer only supports target='W'; "
+                f"parameter {_name!r} declares target={_target!r}"
+            )
+        _lo_s, _hi_s = _as_finite_bounds(_spec.bounds, name=f"bounds for {_name!r}")
         _mask = np.asarray(_mask_for_parameter(model, _name, _spec.mask), dtype=bool)
-        _a, _b = float(_spec.bounds[0]) * W0, float(_spec.bounds[1]) * W0
+        _a, _b = _lo_s * W0, _hi_s * W0
         w_lo[_mask] = np.maximum(w_lo[_mask], np.minimum(_a, _b)[_mask])
         w_hi[_mask] = np.minimum(w_hi[_mask], np.maximum(_a, _b)[_mask])
         w_free |= _mask
+    if (w_free & (~np.isfinite(w_lo) | ~np.isfinite(w_hi))).any():
+        raise ValueError(
+            "declared matrix parameter bounds yield non-finite entry limits; "
+            "the refined W cannot honour them"
+        )
     if (w_free & (w_lo > w_hi)).any():
         raise ValueError(
             "declared matrix parameters overlap on entries whose scale bounds have no common value; "
@@ -179,7 +221,7 @@ def _tune_matrix_agsdr_optax(
             fast_ms = rate_options.get("burn_in_ms", 0.0) + 50.0
             fast_sim = _replace(simulation, duration_ms=min(float(simulation.duration_ms), fast_ms))
             sigs = candidate_model.simulate(fast_sim)
-            if groups_for_inner:
+            if groups_for_inner and targets_hz_for_inner:
                 loss = _evaluate_soft_rate_targets(
                     V_m=sigs.V_m,
                     groups=groups_for_inner,
@@ -255,7 +297,7 @@ def _tune_matrix_agsdr_optax(
             candidate_model = _model_with_parameters(model, candidate_scalars, param_specs)
 
             # INNER LOOP: Optax refinement on soft-rate surrogate (JIT lax.scan)
-            if inner_steps > 0 and groups_for_inner:
+            if inner_steps > 0 and groups_for_inner and targets_hz_for_inner:
                 try:
                     emitter = candidate_model.params["emitter"]
                     edges = candidate_model.params.get("edge_list")
@@ -435,11 +477,12 @@ def _tune_matrix_agsdr_optax(
                     param_spec = param_specs[matrix_name]
                     if isinstance(param_spec, MatrixParameterSpec):
                         try:
-                            tuned_W = np.asarray(candidate_model.params["emitter"].W, dtype=np.float32)
+                            target_attr = getattr(param_spec, "target", "W")
+                            tuned_W = np.asarray(getattr(candidate_model.params["emitter"], target_attr))
                             # Convert to JSON-safe nested list
                             best_parameters[matrix_name] = tuned_W.tolist()
                         except (KeyError, AttributeError):
-                            # No dense emitter W (edge-list placeholder): keep scalar as placeholder
+                            # No dense emitter matrix (edge-list placeholder): keep scalar as placeholder
                             fallback_counts["matrix_extraction_failed"] += 1
                 best_model = candidate_model
 
@@ -457,9 +500,9 @@ def _tune_matrix_agsdr_optax(
 
         generation_records.append({
             "generation": int(gen),
-            "generation_best_score": gen_best_score,
+            "generation_best_score": gen_best_score if _math.isfinite(gen_best_score) else None,
             "generation_best_parameters": dict(gen_best_params),
-            "best_score": best_score,
+            "best_score": best_score if _math.isfinite(best_score) else None,
             "best_parameters": dict(best_parameters),
         })
 
@@ -472,15 +515,17 @@ def _tune_matrix_agsdr_optax(
         if isinstance(param_spec, MatrixParameterSpec) and matrix_name in best_parameters:
             try:
                 W_values = best_parameters[matrix_name]
-                W_array = np.asarray(W_values, dtype=np.float32)
+                W_array = np.asarray(W_values)
+                all_finite = bool(np.isfinite(W_array).all())
+                has_finite_values = W_array.size > 0 and all_finite
                 matrix_parameters_meta[matrix_name] = {
                     "shape": list(W_array.shape),
                     "mask": param_specs[matrix_name].mask,
                     "bounds": list(param_specs[matrix_name].bounds),
-                    "finite": bool(np.isfinite(W_array).all()),
-                    "min": float(np.min(W_array)) if np.isfinite(W_array).all() else None,
-                    "max": float(np.max(W_array)) if np.isfinite(W_array).all() else None,
-                    "mean": float(np.mean(W_array)) if np.isfinite(W_array).all() else None,
+                    "finite": all_finite,
+                    "min": float(np.min(W_array)) if has_finite_values else None,
+                    "max": float(np.max(W_array)) if has_finite_values else None,
+                    "mean": float(np.mean(W_array)) if has_finite_values else None,
                     "nonzero": int(np.count_nonzero(W_array)),
                 }
             except (AttributeError, KeyError, TypeError, ValueError):
@@ -555,7 +600,10 @@ def _resolve_optax_tx(spec: OptimizerSpec) -> Any:
     if spec.optimizer == "optax_adam":
         return optax.adam(lr)
     if spec.optimizer == "optax_adamw":
-        wd = float((spec.metadata or {}).get("weight_decay", 1e-4))
+        wd_raw = (spec.metadata or {}).get("weight_decay", 1e-4)
+        wd = _as_finite_real(wd_raw, "weight_decay")
+        if wd < 0.0:
+            raise ValueError(f"weight_decay must be finite and >= 0; got {wd_raw!r}")
         return optax.adamw(lr, weight_decay=wd)
     return optax.sgd(lr)
 
@@ -597,6 +645,14 @@ def _tune_source_scale_optax(
 
     from jaxfne.core import TuneResult, json_safe, _model_with_scalar_parameter
 
+    lo_f, hi_f = _as_finite_bounds(bounds, name="bounds")
+    loss_spec = objective.losses[0]
+    target = _as_finite_real(loss_spec["target"], "target")
+    weight_raw = loss_spec.get("weight", 1.0)
+    weight = _as_finite_real(weight_raw, "weight")
+    if weight < 0.0:
+        raise ValueError(f"weight must be finite and >= 0; got {weight_raw!r}")
+
     signals = model.simulate(simulation)
     if signals.field is None or signals.field.source_proxy is None:
         report = {
@@ -607,17 +663,18 @@ def _tune_source_scale_optax(
         }
         return TuneResult(best_parameters={}, best_score=float("inf"), history=[], summary=json_safe(report), model=model)
 
-    loss_spec = objective.losses[0]
-    target = float(loss_spec["target"])
-    weight = float(loss_spec.get("weight", 1.0))
-
     old_scale = float(jnp.asarray(model.params["emitter"].source_scale))
-    if old_scale == 0.0:
+    if not _math.isfinite(old_scale) or old_scale == 0.0:
+        warning = (
+            "source_scale_zero_cannot_recover_raw_proxy"
+            if old_scale == 0.0
+            else "source_scale_nonfinite_cannot_recover_raw_proxy"
+        )
         report = {
             **base_report,
             "tuning_status": "differentiable_source_scale_unavailable",
             "acceptance_decision": "REVISE",
-            "warnings": ["source_scale_zero_cannot_recover_raw_proxy"],
+            "warnings": [warning],
         }
         return TuneResult(best_parameters={}, best_score=float("inf"), history=[], summary=json_safe(report), model=model)
 
@@ -628,12 +685,12 @@ def _tune_source_scale_optax(
         value = jnp.mean(jnp.abs(proxy))
         return weight * (value - target) ** 2
 
-    scale = jnp.asarray(old_scale, dtype=raw.dtype)
+    lo = jnp.asarray(lo_f, dtype=raw.dtype)
+    hi = jnp.asarray(hi_f, dtype=raw.dtype)
+    scale = jnp.clip(jnp.asarray(old_scale, dtype=raw.dtype), lo, hi)
     tx = _resolve_optax_tx(spec)
     opt_state = tx.init(scale)
 
-    lo = jnp.asarray(float(bounds[0]), dtype=scale.dtype)
-    hi = jnp.asarray(float(bounds[1]), dtype=scale.dtype)
     n_steps_int = int(n_steps)
     val_and_grad = jax.value_and_grad(loss_fn)
 
@@ -841,8 +898,11 @@ def _run_optax_clipped_loop(
 
     # Eager fallback path for non-traceable loss_fn or runtime candidate failures.
     history = []
-    best_theta = float(theta) if scalar else [float(v) for v in theta]
-    init_loss_f = float(loss_fn(theta))
+    best_theta = float(theta) if scalar else [float(v) for v in np.asarray(theta).reshape(-1)]
+    try:
+        init_loss_f = float(loss_fn(theta))
+    except _CANDIDATE_FAILURES:
+        init_loss_f = _math.inf
     best_loss = init_loss_f if _math.isfinite(init_loss_f) else _math.inf
     fallback_count = 0
     for step in range(n_steps_int):
@@ -868,7 +928,7 @@ def _run_optax_clipped_loop(
                 grad_in = jnp.asarray(grad_val, dtype=theta_cur.dtype) if scalar else grad_val
                 updates, opt_state = tx.update(grad_in, opt_state, params=theta_cur)
                 theta = optax.apply_updates(theta_cur, updates)
-                theta = jnp.clip(theta, lo, hi)
+                theta = jnp.clip(theta, lo_arr, hi_arr)
         if _math.isfinite(loss_val_f) and loss_val_f < best_loss:
             best_loss = loss_val_f
             best_theta = (
@@ -992,9 +1052,7 @@ def _tune_scalar_soft_rate_optax(
             **rate_options,
         )
 
-    lo, hi = float(bounds[0]), float(bounds[1])
-    if not (lo <= hi):
-        raise ValueError(f"bounds must satisfy lower <= upper; got bounds={bounds!r}")
+    lo, hi = _as_finite_bounds(bounds, name="bounds")
     # The start is 1.0 clipped to the declared bounds (it is returned when no step improves).
     init_value = min(max(1.0, lo), hi)
     value = jnp.asarray(init_value, dtype=jnp.float32)
