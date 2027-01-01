@@ -21,9 +21,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import argparse  # noqa: E402
+import contextlib  # noqa: E402
 import json  # noqa: E402
+import os  # noqa: E402
 import pathlib  # noqa: E402
 import subprocess  # noqa: E402
+import tempfile  # noqa: E402
 
 import jaxfne as _J  # noqa: E402
 
@@ -70,6 +73,43 @@ CONTRACT_FILES = [
     "validation_report.json",
     "asset_hashes.json",
 ]
+
+
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: pathlib.Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
+def _atomic_write_text(path: pathlib.Path, payload: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
 
 
 def validate_tutorial_output(tutorial_dir: pathlib.Path, tutorial_name: str,
@@ -137,13 +177,9 @@ def validate_tutorial_output(tutorial_dir: pathlib.Path, tutorial_name: str,
     for contract_file in ["manifest.json", "validation_report.json"]:
         try:
             json_path = tutorial_dir / contract_file
-            json_str = json_path.read_text()
-
-            # Check for NaN/Inf
-            if "NaN" in json_str or "Infinity" in json_str or "-Infinity" in json_str:
-                raise ValueError(f"JSON contains non-safe values (NaN/Inf): {contract_file}")
-
-            data = json.loads(json_str)
+            data = _load_json_strict(json_path)
+            if not isinstance(data, dict):
+                raise ValueError(f"JSON root must be an object: {contract_file}")
 
             # Validate status checks; the legacy name is read only from receipts that predate claim_level
             claim_key = "claim_level" if "claim_level" in data else "model_status"
@@ -173,16 +209,15 @@ def validate_tutorial_output(tutorial_dir: pathlib.Path, tutorial_name: str,
                         f"(expected: proxy_readout)"
                     )
 
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Invalid JSON in {contract_file}: {e}")
+        except (OSError, UnicodeDecodeError, ValueError) as e:
+            raise ValueError(f"Invalid JSON in {contract_file}: {e}") from e
 
     # Validate asset hashes structure
     try:
         asset_hashes_path = tutorial_dir / "asset_hashes.json"
-        asset_hashes_str = asset_hashes_path.read_text()
-        if "NaN" in asset_hashes_str or "Infinity" in asset_hashes_str:
-            raise ValueError("asset_hashes.json contains non-safe values")
-        asset_hashes = json.loads(asset_hashes_str)
+        asset_hashes = _load_json_strict(asset_hashes_path)
+        if not isinstance(asset_hashes, dict):
+            raise ValueError("asset_hashes.json root must be an object")
 
         # Verify figure hashes are present
         for figure in expected_figures:
@@ -191,8 +226,8 @@ def validate_tutorial_output(tutorial_dir: pathlib.Path, tutorial_name: str,
             if fig_name not in asset_hashes and f"figures/{fig_name}" not in asset_hashes:
                 raise ValueError(f"Figure hash missing from asset_hashes.json: {figure}")
 
-    except json.JSONDecodeError as e:
-        raise ValueError(f"Invalid JSON in asset_hashes.json: {e}")
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        raise ValueError(f"Invalid JSON in asset_hashes.json: {e}") from e
 
     return results
 
@@ -222,12 +257,14 @@ def _generate_plotly_html(
         return result
 
     try:
-        import json
         import hashlib
 
         # Load source data
-        with open(source_data_path, "r") as f:
-            source_data = json.load(f)
+        source_data = _load_json_strict(source_data_path)
+        if not isinstance(source_data, dict):
+            result["reason"] = "source_data.json root must be an object"
+            result["status"] = "error"
+            return result
 
         # Try to import Plotly (jaxfne.vis script_reports helpers require it)
         try:
@@ -380,21 +417,20 @@ def run_tutorial(
             asset_hashes_path = tutorial_output_dir / "asset_hashes.json"
             if asset_hashes_path.exists():
                 try:
-                    import json
-
-                    with open(asset_hashes_path, "r") as f:
-                        asset_hashes = json.load(f)
+                    asset_hashes = _load_json_strict(asset_hashes_path)
+                    if not isinstance(asset_hashes, dict):
+                        raise ValueError("asset_hashes.json root must be an object")
 
                     # Add HTML hash
                     html_filename = pathlib.Path(interactive_result["html_path"]).name
                     asset_hashes[f"figures/{html_filename}"] = interactive_result["html_sha256"]
 
-                    # Write back
-                    with open(asset_hashes_path, "w") as f:
-                        json.dump(asset_hashes, f, indent=2)
+                    # Write back atomically
+                    payload = json.dumps(asset_hashes, indent=2, allow_nan=False) + "\n"
+                    _atomic_write_text(asset_hashes_path, payload)
 
-                except Exception as e:
-                    result["interactive"]["update_asset_hashes_error"] = str(e)
+                except (OSError, UnicodeDecodeError, ValueError, TypeError) as e:
+                    raise ValueError(f"Failed to update asset_hashes.json: {e}") from e
 
     return result
 
@@ -473,7 +509,7 @@ def main():
 
     # Print JSON report
     print("\n=== JSON Report ===")
-    print(json.dumps(all_results, indent=2))
+    print(json.dumps(all_results, indent=2, allow_nan=False))
 
     # Return appropriate exit code
     if all_results["status"] == "failed":

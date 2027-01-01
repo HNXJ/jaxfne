@@ -37,10 +37,38 @@ PROXY_OVERCLAIM = re.compile(
 )
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _load_json_strict(path: Path) -> object:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def read_notebook_text(path: Path) -> str:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _load_json_strict(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: notebook root must be a JSON object")
+    cells = data.get("cells")
+    if not isinstance(cells, list):
+        raise ValueError(f"{path}: notebook must contain a 'cells' list")
     parts: list[str] = []
-    for cell in data.get("cells", []):
+    for idx, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            raise ValueError(f"{path}: cell #{idx} must be a JSON object")
         src = cell.get("source", [])
         if isinstance(src, list):
             parts.append("".join(src))

@@ -53,8 +53,23 @@ class GitFailure(Exception):
     """A git command failed: exit 2."""
 
 
+class TimeoutFailure(Exception):
+    """A subprocess timed out: exit 2."""
+
+
+SUBPROCESS_TIMEOUT_S = 60
+
+
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            timeout=SUBPROCESS_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired as exc:
+        cmd = args[0] if args else "command"
+        raise GitFailure(f"git {cmd} timed out after {SUBPROCESS_TIMEOUT_S}s") from exc
 
 
 def _git_out(repo: Path, *args: str) -> bytes:
@@ -112,12 +127,18 @@ def _run_tree(
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(_git_out(repo, "show", f"{overlay_rev}:{path}"))
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
-        proc = subprocess.run(
-            [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *nodes],
-            cwd=tmp,
-            capture_output=True,
-            env=env,
-        )
+        try:
+            proc = subprocess.run(
+                [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *nodes],
+                cwd=tmp,
+                capture_output=True,
+                env=env,
+                timeout=SUBPROCESS_TIMEOUT_S,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise TimeoutFailure(
+                f"pytest timed out after {SUBPROCESS_TIMEOUT_S}s for {', '.join(nodes)}"
+            ) from exc
         return proc.returncode
     finally:
         _rmtree(tmp)
@@ -249,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     _force_utf8()
     try:
         return _check(args)
-    except (UsageError, GitFailure) as exc:
+    except (UsageError, GitFailure, TimeoutFailure) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

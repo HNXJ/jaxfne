@@ -22,10 +22,34 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 
+def _reject_non_finite_constant(token: str):
+    raise ValueError(f"non-finite JSON constant: {token!r}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _loads_json_strict(text: str) -> object:
+    return json.loads(
+        text,
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+
+
 def git_sha(repo_root):
     """Git SHA via ``git rev-parse HEAD`` at ``repo_root`` (``"unknown"`` when git fails)."""
-    out = subprocess.run(["git", "-C", str(repo_root), "rev-parse", "HEAD"],
-                         capture_output=True, text=True)
+    try:
+        out = subprocess.run(["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+                             capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except (subprocess.TimeoutExpired, OSError):
+        return "unknown"
     if out.returncode != 0:
         return "unknown"
     return out.stdout.strip()
@@ -63,7 +87,13 @@ def refuse_existing(out_dir, fname, sha, *, signed=False):
     out = Path(out_dir)
     prior = None
     if (out / "manifest.json").exists():
-        prior = json.loads((out / "manifest.json").read_text())
+        manifest_path = out / "manifest.json"
+        try:
+            prior = _loads_json_strict(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            raise SystemExit("error: unreadable manifest %s: %s" % (manifest_path, exc)) from exc
+        if not isinstance(prior, dict):
+            raise SystemExit("error: manifest must be a JSON object: %s" % manifest_path)
         if prior.get("git_sha") != sha:
             raise SystemExit("error: %s holds runs from code %s; this run is %s (one code SHA "
                              "per directory)" % (out, prior.get("git_sha"), sha))
@@ -100,6 +130,6 @@ def write_manifest(out_dir, fname, payload, *, sha):
     except Exception:
         pass
     tmp = out / (fname + ".tmp")
-    tmp.write_text(json.dumps(doc, indent=2, sort_keys=True))
+    tmp.write_text(json.dumps(doc, indent=2, sort_keys=True, allow_nan=False), encoding="utf-8")
     os.replace(tmp, out / fname)
     return out / fname
