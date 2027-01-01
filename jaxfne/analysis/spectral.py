@@ -61,15 +61,28 @@ def spectrolaminar_psd_jax(
     jax.Array
         PSD heatmap of shape ``(n_freqs, n_contacts)``.
     """
-    out_dtype = signal.dtype if jnp.issubdtype(signal.dtype, jnp.floating) else jnp.float32
+    if jnp.issubdtype(signal.dtype, jnp.floating):
+        out_dtype = signal.dtype
+    elif jnp.issubdtype(signal.dtype, jnp.complexfloating):
+        out_dtype = jnp.zeros((), dtype=signal.dtype).real.dtype
+    else:
+        out_dtype = jnp.float32
+    n_steps = jnp.shape(signal)[1]
+    if n_steps <= 0:
+        raise ValueError(f"signal must have at least 1 timestep, got n_steps={n_steps}")
     if window == "rectangular":
         tapered = signal
     elif window == "hann":
-        n_steps = jnp.shape(signal)[1]
         # periodic Hann: w[k] = 0.5 - 0.5 cos(2 pi k / N), as scipy's
         # ``hann`` with ``fftbins=True`` (the ``welch_*`` convention)
-        taper = jnp.hanning(n_steps + 1)[:-1].astype(out_dtype)[None, :, None]
-        tapered = signal.astype(out_dtype) * taper
+        if n_steps == 1:
+            taper = jnp.ones((1, 1, 1), dtype=out_dtype)
+        else:
+            taper = jnp.hanning(n_steps + 1)[:-1].astype(out_dtype)[None, :, None]
+        if jnp.issubdtype(signal.dtype, jnp.inexact):
+            tapered = signal * taper
+        else:
+            tapered = signal.astype(out_dtype) * taper
     else:
         raise ValueError(
             f"unsupported spectral window {window!r}; "
@@ -93,8 +106,7 @@ def spectrolaminar_psd_jax(
     # DFT projection: (n_freqs, n_steps) @ (n_trials, n_steps, n_contacts) -> (n_trials, n_freqs, n_contacts)
     spec = jnp.einsum("fs,tsc->tfc", basis, tapered, precision=jax.lax.Precision.HIGHEST)
     # Average magnitude across trials, normalized by timesteps (double-where guards AD at spec==0)
-    mag_sq = spec.real * spec.real + spec.imag * spec.imag
-    nz = mag_sq > 0.0
+    nz = (spec.real != 0.0) | (spec.imag != 0.0)
     safe_spec = jnp.where(nz, spec, jnp.asarray(1.0 + 0.0j, dtype=spec.dtype))
     mag = jnp.where(nz, jnp.abs(safe_spec), jnp.asarray(0.0, dtype=out_dtype))
     psd = jnp.mean(mag, axis=0) / float(n_steps)
@@ -124,17 +136,18 @@ def bandpower_jax(
         Normalized band power profile of shape (n_contacts,).
     """
     mask = (freqs >= band_range[0]) & (freqs <= band_range[1])
-    mask_float = mask.astype(psd.dtype)
-    sum_mask = jnp.sum(mask_float)
+    sum_mask = jnp.sum(mask.astype(psd.dtype))
     safe_sum = jnp.where(sum_mask > 0.0, sum_mask, jnp.asarray(1.0, dtype=psd.dtype))
+    masked_psd = jnp.where(mask[:, None], psd, jnp.asarray(0.0, dtype=psd.dtype))
     band_power = jnp.where(
         sum_mask > 0.0,
-        jnp.sum(psd * mask_float[:, None], axis=0) / safe_sum,
+        jnp.sum(masked_psd, axis=0) / safe_sum,
         jnp.asarray(0.0, dtype=psd.dtype),
     )
     max_bp = jnp.max(band_power)
-    safe_max = jnp.where(max_bp > 0.0, max_bp, jnp.asarray(1.0, dtype=psd.dtype))
-    return jnp.where(max_bp > 0.0, band_power / safe_max, jnp.asarray(0.0, dtype=psd.dtype))
+    nonpos = max_bp <= 0.0
+    safe_max = jnp.where(nonpos, jnp.asarray(1.0, dtype=psd.dtype), max_bp)
+    return jnp.where(nonpos, jnp.asarray(0.0, dtype=psd.dtype), band_power / safe_max)
 
 
 @jax.jit
@@ -163,7 +176,9 @@ def spectrolaminar_readout_kernel_jax(
         Dictionary containing relative power, alpha_beta profile, and gamma profile.
     """
     depth_sum = jnp.sum(psd, axis=1, keepdims=True)
-    relative_power = psd / (depth_sum + 1e-12)
+    nonpos = depth_sum <= 0.0
+    safe_sum = jnp.where(nonpos, jnp.asarray(1.0, dtype=psd.dtype), depth_sum)
+    relative_power = jnp.where(nonpos, jnp.asarray(0.0, dtype=psd.dtype), psd / safe_sum)
     
     ab_profile = bandpower_jax(psd, freqs, alpha_beta_range)
     gm_profile = bandpower_jax(psd, freqs, gamma_range)
@@ -231,9 +246,15 @@ def welch_numpy(x, fs, nperseg, noverlap):
     are not detrended, scale ``1 / (fs * sum(win**2))``, one-sided doubling off
     DC/Nyquist.
     """
+    if _np.iscomplexobj(x):
+        raise ValueError("welch_numpy supports real-valued signals only")
+    if nperseg < 1:
+        raise ValueError(f"nperseg must be >= 1, got {nperseg}")
+    if not (0 <= noverlap < nperseg):
+        raise ValueError(f"noverlap must satisfy 0 <= noverlap < nperseg ({nperseg}), got {noverlap}")
     x = _np.asarray(x, dtype=float)
     step = nperseg - noverlap
-    win = _np.hanning(nperseg + 1)[:-1]
+    win = _np.ones(1, dtype=float) if nperseg == 1 else _np.hanning(nperseg + 1)[:-1]
     scale = 1.0 / (fs * float(_np.sum(win**2)))
     acc = None
     n = 0
@@ -314,6 +335,9 @@ def aperiodic_spectral_peak(freqs, pxx, *, fit_lo_hz=10.0, fit_hi_hz=150.0,
     pk_idx = _np.flatnonzero((freqs >= band_lo_hz) & (freqs <= band_hi_hz))
     if pk_idx.size == 0:
         raise ValueError("no frequency bins in %g-%g Hz" % (band_lo_hz, band_hi_hz))
+    pk_idx = pk_idx[_np.isfinite(pxx[pk_idx])]
+    if pk_idx.size == 0:
+        raise ValueError("no finite power bins in %g-%g Hz" % (band_lo_hz, band_hi_hz))
     pars1 = fit_aperiodic(freqs, pxx, fit_band)
     resid = (
         _np.log10(_np.maximum(pxx[pk_idx], _np.finfo(float).tiny))
@@ -346,9 +370,18 @@ def oscillation_call(peak_excess, edge_ok, pe_threshold=4.0):
 
 def _ref42_window(n_steps, dt_s, drop_s=2.0, keep_s=10.0):
     """Row bounds (first, end) of the analysed window."""
-    fs = 1.0 / float(dt_s)
-    i0 = int(round(float(drop_s) * fs))
-    i1 = i0 + int(round(float(keep_s) * fs))
+    dt_f = float(dt_s)
+    drop_f = float(drop_s)
+    keep_f = float(keep_s)
+    if not _np.isfinite(dt_f) or dt_f <= 0.0:
+        raise ValueError(f"dt_s must be finite and > 0, got {dt_s!r}")
+    if not _np.isfinite(drop_f) or drop_f < 0.0:
+        raise ValueError(f"drop_s must be finite and >= 0, got {drop_s!r}")
+    if not _np.isfinite(keep_f) or keep_f <= 0.0:
+        raise ValueError(f"keep_s must be finite and > 0, got {keep_s!r}")
+    fs = 1.0 / dt_f
+    i0 = int(round(drop_f * fs))
+    i1 = i0 + int(round(keep_f * fs))
     if n_steps < i1:
         raise ValueError("run has %d steps; the ref. 42 window needs %d" % (n_steps, i1))
     return i0, i1

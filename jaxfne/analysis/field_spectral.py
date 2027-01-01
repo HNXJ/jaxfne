@@ -248,9 +248,7 @@ def decompose_extracellular_power_4comp(phi_contrib: jax.Array) -> dict[str, jax
 def _nonnegative_weights(x, n_cols: int, name: str, what: str) -> jax.Array:
     """Weights ``x`` as a real ``(rows, n_cols)`` array; refused unless finite, non-negative, one row at least, none all zero."""
     w = _array(x)
-    if w.dtype == jnp.bool_:
-        w = w.astype(jnp.result_type(float))
-    elif not jnp.issubdtype(w.dtype, jnp.floating):
+    if not jnp.issubdtype(w.dtype, jnp.floating):
         w = _array(w, jnp.result_type(float))
     if w.ndim != 2 or w.shape[0] < 1 or w.shape[1] != n_cols:
         raise ValueError(f"{name} must have shape (n_{what}s >= 1, {n_cols}), got {w.shape}")
@@ -671,6 +669,10 @@ def spectral_field_observation(
         )
     if G.ndim == 3 and G.shape[2] != S.shape[0]:
         raise ValueError(f"G_sigma frequency axis {G.shape[2]} != S_I {S.shape[0]}")
+    if any(dim <= 0 for dim in (*G.shape, *B_mat.shape, *S.shape)):
+        raise ValueError(
+            f"Input dimensions must all be positive, got G={G.shape}, B={B_mat.shape}, S_I={S.shape}"
+        )
 
     _check_finite_eager(G, "G_sigma")
     _check_finite_eager(B_mat, "B")
