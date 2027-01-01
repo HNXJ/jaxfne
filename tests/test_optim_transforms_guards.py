@@ -15,7 +15,11 @@ from jaxfne.optim.agsdr import (  # noqa: E402
     _alpha_var_opt_jax,
     agsdr_optax_transform,
 )
-from jaxfne.optim.gsdr import gsdr_mcdp_transform, mcdp_factors  # noqa: E402
+from jaxfne.optim.gsdr import (  # noqa: E402
+    gsdr_mcdp_transform,
+    mcdp_factors,
+    step_gsdr_transform,
+)
 from jaxfne.optim.transforms import agsdr_transform, gsdr_transform, sdr_transform  # noqa: E402
 
 
@@ -469,3 +473,238 @@ def test_mcdp_factors_masks_nonfinite_v_traces_without_poisoning():
         lambda x: jnp.sum(mcdp_factors(x, np.asarray([0, 1, 0]), np.asarray([1, 2, 3]), 3))
     )(jnp.asarray(v))
     assert np.all(np.isfinite(np.asarray(g)))
+
+
+# --- Additional gsdr.py guards, tracer safety, and numerical edges ---
+
+
+_BAD_FLOAT_SCALARS = [
+    True,
+    np.bool_(True),
+    np.array(True),
+    jnp.bool_(True),
+    "12",
+    b"12",
+    bytearray(b"12"),
+    1 + 2j,
+    10**400,
+    float("nan"),
+    float("inf"),
+]
+
+
+@pytest.mark.parametrize(
+    "param",
+    [
+        "a_init",
+        "deselection_threshold",
+        "lambda_d",
+        "stochastic_scale",
+        "a_step",
+        "w_max",
+        "lambda_tau",
+    ],
+)
+@pytest.mark.parametrize("bad", _BAD_FLOAT_SCALARS + [None])
+def test_gsdr_mcdp_rejects_bad_scalar_hyperparams(param, bad):
+    if param == "w_max" and bad is None:
+        assert gsdr_mcdp_transform(w_max=None) is not None
+        return
+    with pytest.raises(ValueError):
+        gsdr_mcdp_transform(**{param: bad})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        "2",
+        b"12",
+        bytearray(b"12"),
+        1 + 2j,
+        float("nan"),
+        float("inf"),
+        0,
+        -1,
+        1.5,
+        None,
+    ],
+)
+def test_gsdr_mcdp_rejects_bad_checkpoint_n(bad):
+    with pytest.raises(ValueError):
+        gsdr_mcdp_transform(checkpoint_n=bad)
+
+
+def test_mcdp_factors_rejects_zero_cells_oob_indices_and_bad_v_dtype():
+    v = np.random.default_rng(0).standard_normal((20, 4)).astype(np.float32)
+    with pytest.raises(ValueError):
+        mcdp_factors(np.zeros((20, 0), dtype=np.float32), np.asarray([0]), np.asarray([0]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(np.zeros((2, 20, 0), dtype=np.float32), np.asarray([0]), np.asarray([0]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([-1, 0]), np.asarray([1, 2]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 4]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v.astype(np.complex64), np.asarray([0, 1]), np.asarray([1, 2]), 2)
+    with pytest.raises(ValueError):
+        mcdp_factors(v > 0.0, np.asarray([0, 1]), np.asarray([1, 2]), 2)
+
+    # Traced indices skip concrete host bounds checks under jit.
+    fn = jax.jit(lambda x, pre, post: mcdp_factors(x, pre, post, 2))
+    out = fn(jnp.asarray(v), jnp.asarray([0, 1]), jnp.asarray([1, 2]))
+    assert bool(jnp.all(jnp.isfinite(out)))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.array(True),
+        jnp.bool_(True),
+        "2",
+        b"12",
+        bytearray(b"12"),
+        1 + 2j,
+        float("nan"),
+        float("inf"),
+        0,
+        -1,
+        1.5,
+    ],
+)
+def test_mcdp_factors_rejects_bad_smooth_k(bad):
+    v = np.random.default_rng(0).standard_normal((20, 4)).astype(np.float32)
+    with pytest.raises(ValueError, match="smooth_k"):
+        mcdp_factors(v, np.asarray([0, 1]), np.asarray([1, 2]), 2, smooth_k=bad)
+
+
+def test_mcdp_factors_float16_smooth_all_invalid_has_finite_grad():
+    # All-constant traces force den_c == 0.0 during smoothing; float16(1e-12) == 0.0
+    # would cause 0/0 NaN reverse-mode gradients without a dtype-safe floor.
+    v = jnp.full((20, 3), 2.0, dtype=jnp.float16)
+    pre = jnp.asarray([0, 1])
+    post = jnp.asarray([1, 2])
+    out = mcdp_factors(v, pre, post, 2, smooth_k=1)
+    assert bool(jnp.all(jnp.isfinite(out)))
+    np.testing.assert_allclose(np.asarray(out), np.ones(2, dtype=np.float16))
+    g = jax.grad(lambda x: jnp.sum(mcdp_factors(x, pre, post, 2, smooth_k=1)))(v)
+    assert bool(jnp.all(jnp.isfinite(g)))
+
+
+@pytest.mark.parametrize("bad_eta", _BAD_FLOAT_SCALARS + [-0.1, None])
+def test_step_gsdr_transform_rejects_bad_eta(bad_eta):
+    u = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.array([0.5, -0.5], dtype=jnp.float32)
+    with pytest.raises(ValueError):
+        step_gsdr_transform(u, g, None, {"eta": bad_eta})
+
+
+def test_step_gsdr_transform_checks_shape_dtype_and_allows_traced_eta():
+    u = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.array([0.5, -0.5], dtype=jnp.float32)
+    with pytest.raises(ValueError):
+        step_gsdr_transform(u, g[:1], None, {"eta": 0.1})
+    with pytest.raises(ValueError):
+        step_gsdr_transform(jnp.array([1, 2], dtype=jnp.int32), jnp.array([1, 1], dtype=jnp.int32), None, {"eta": 0.1})
+    with pytest.raises(ValueError):
+        step_gsdr_transform(jnp.array([True, False]), jnp.array([True, False]), None, {"eta": 0.1})
+    with pytest.raises(ValueError):
+        step_gsdr_transform(jnp.array([1 + 0j, 2 + 0j]), jnp.array([1 + 0j, 1 + 0j]), None, {"eta": 0.1})
+
+    fn = jax.jit(lambda u_, g_, eta_: step_gsdr_transform(u_, g_, None, {"eta": eta_})[0])
+    out = fn(u, g, jnp.asarray(0.2, dtype=jnp.float32))
+    np.testing.assert_allclose(np.asarray(out), np.asarray(u - 0.2 * g))
+
+
+def test_gsdr_mcdp_none_preserves_nonarray_leaves():
+    tx = gsdr_mcdp_transform(inner_optimizer=_passthrough_inner(0.1))
+    ptree = {"w": jnp.array([1.0, 2.0], dtype=jnp.float32), "tag": "meta"}
+    gtree = {"w": jnp.array([0.1, 0.2], dtype=jnp.float32), "tag": "meta"}
+    st = tx.init(ptree)
+    upd, st2 = tx.update(gtree, st, params=ptree, loss=1.0, key=jax.random.PRNGKey(0), mcdp=None)
+    assert upd["tag"] == "meta"
+    np.testing.assert_array_equal(np.asarray(upd["w"]), np.zeros(2, dtype=np.float32))
+    assert st2[0].step == st[0].step
+
+
+@pytest.mark.parametrize("a_rule", ["legacy", "authors"])
+@pytest.mark.parametrize("bad_loss", [float("nan"), float("inf")])
+def test_gsdr_mcdp_nonfinite_loss_does_not_advance_or_accept_a(a_rule, bad_loss):
+    tx = gsdr_mcdp_transform(a_rule=a_rule, a_init=0.4, a_dynamic=True, a_step=0.2)
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    g = jnp.zeros(2, dtype=jnp.float32)
+    key = jax.random.PRNGKey(7)
+    _, s1 = tx.update(g, tx.init(p), params=p, loss=5.0, key=key, mcdp=jnp.ones(2))
+    _, s2 = tx.update(
+        g, s1, params=p, loss=bad_loss, key=jax.random.fold_in(key, 1), mcdp=jnp.ones(2)
+    )
+    assert s2[0].a == s1[0].a
+    if a_rule == "legacy":
+        assert s2[0].a_proposed == s1[0].a_proposed
+    else:
+        assert s2[0].a_proposed == s1[0].a
+    assert s2[0].reset_counter == s1[0].reset_counter + 1
+
+
+def test_gsdr_mcdp_authors_lambda_expm1_accuracy_and_overflow_guard():
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    zero = jnp.zeros(2, dtype=jnp.float32)
+    ones = jnp.ones(2, dtype=jnp.float32)
+    key = jax.random.PRNGKey(11)
+
+    tx_ref = gsdr_mcdp_transform(a_init=1.0, a_dynamic=False)
+    delta = np.asarray(
+        tx_ref.update(zero, tx_ref.init(p), params=p, loss=5.0, key=key, mcdp=ones)[0]
+    )
+
+    tau = 1e16
+    tx = gsdr_mcdp_transform(
+        a_init=1.0, a_dynamic=False, lambda_schedule="authors", lambda_tau=tau
+    )
+    _, s1 = tx.update(zero, tx.init(p), params=p, loss=5.0, key=key, mcdp=ones)
+    upd, _ = tx.update(zero, s1, params=p, loss=6.0, key=key, mcdp=ones)
+    want = 1.0 * (-math.expm1(-1.0 / tau)) * delta
+    np.testing.assert_allclose(np.asarray(upd), want, rtol=1e-5)
+    assert bool(np.any(np.asarray(upd) != 0.0))
+
+    tx_ov = gsdr_mcdp_transform(
+        a_init=1.0, a_dynamic=False, lambda_schedule="authors", lambda_d=1e308, lambda_tau=1.0
+    )
+    _, s1_ov = tx_ov.update(zero, tx_ov.init(p), params=p, loss=5.0, key=key, mcdp=ones)
+    _, s2_ov = tx_ov.update(zero, s1_ov, params=p, loss=6.0, key=key, mcdp=ones)
+    with pytest.raises(ValueError, match="overflow"):
+        tx_ov.update(zero, s2_ov, params=p, loss=6.0, key=key, mcdp=ones)
+
+
+def test_gsdr_mcdp_best_loss_times_thresh_overflow_safe_and_zero_stochastic_scale():
+    p = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    zero = jnp.zeros(2, dtype=jnp.float32)
+    key = jax.random.PRNGKey(3)
+
+    tx = gsdr_mcdp_transform(deselection_threshold=3.0, checkpoint_n=5)
+    _, s1 = tx.update(zero, tx.init(p), params=p, loss=1e308, key=key, mcdp=jnp.ones(2))
+    _, s2 = tx.update(
+        zero, s1, params=p, loss=1.5e308, key=jax.random.fold_in(key, 1), mcdp=jnp.ones(2)
+    )
+    assert s2[0].reset_counter == 0
+    _, s3 = tx.update(
+        zero, s2, params=p, loss=float("inf"), key=jax.random.fold_in(key, 2), mcdp=jnp.ones(2)
+    )
+    assert s3[0].reset_counter == 1
+
+    tx_zero = gsdr_mcdp_transform(a_init=1.0, a_dynamic=False, stochastic_scale=0.0)
+    upd_z, _ = tx_zero.update(
+        zero,
+        tx_zero.init(p),
+        params=p,
+        loss=1.0,
+        key=key,
+        mcdp=jnp.array([float("inf"), float("nan")], dtype=jnp.float32),
+    )
+    assert bool(jnp.all(jnp.isfinite(upd_z)))
+    np.testing.assert_array_equal(np.asarray(upd_z), np.zeros(2, dtype=np.float32))
