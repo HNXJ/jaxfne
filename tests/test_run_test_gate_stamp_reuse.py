@@ -151,7 +151,9 @@ def gates(repo, monkeypatch, tmp_path):
             now = rtg._utcnow()
             rtg.record_execution(family, list(cmd), now, now, 0)
         if cmd[1:3] == ["-m", "build"]:
-            _write(Path(cmd[cmd.index("--outdir") + 1]) / "fixture-0.0.0-py3-none-any.whl", "wheel")
+            outdir = Path(cmd[cmd.index("--outdir") + 1])
+            _write(outdir / "fixture-0.0.0-py3-none-any.whl", "wheel")
+            _write(outdir / "fixture-0.0.0.tar.gz", "sdist")
 
     def fake_lanes(lanes=None):
         calls.append("pytest_lanes")
@@ -629,3 +631,138 @@ def test_failed_slow_collection_is_not_reused(tmp_path, fixed_suite, monkeypatch
     monkeypatch.setattr(rtg, "_slow_node_ids", collection_failed)
     problem = rtg._release_ci_junit_problem(_leg_junit(tmp_path, BROAD_CASE + SLOW_CASE + NOTEBOOK_CASE))
     assert problem is not None and "slow-test node ids unavailable" in problem
+
+
+@pytest.mark.parametrize("damage", ["nan", "duplicate-key"])
+def test_stamp_rejects_nonstandard_json(repo, gates, damage):
+    _broad(gates)
+    stamp = repo / STAMP_RELPATH
+    assert stamp.exists(), "fixture must write a stamp first"
+    if damage == "nan":
+        _write(stamp, '{"schema": "jaxfne.broad_gate_stamp.v1", "key": NaN}\n')
+        msg = rtg._stamp_mismatch(rtg._code_tree_key())
+        assert msg is not None and "non-standard JSON constant" in msg
+    else:
+        key = rtg._code_tree_key()
+        _write(
+            stamp,
+            f'{{"schema": "jaxfne.broad_gate_stamp.v1", "key": "bad", "key": "{key}"}}\n',
+        )
+        msg = rtg._stamp_mismatch(key)
+        assert msg is not None and "duplicate JSON key" in msg
+
+
+def test_changed_files_for_impact_fails_closed_on_git_error(repo, monkeypatch):
+    def fake_run(cmd, **kwargs):
+        return _Proc(128, "", "fatal: bad revision")
+
+    monkeypatch.setattr(rtg.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="fatal: bad revision"):
+        rtg._changed_files_for_impact("no-such-ref")
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        ("fixture-0.0.0-py3-none-any.whl",),
+        ("fixture-0.0.0.tar.gz",),
+        ("fixture-0.0.0-py3-none-any.whl", "other-0.0.0-py3-none-any.whl", "fixture-0.0.0.tar.gz"),
+        ("fixture-0.0.0-py3-none-any.whl", "fixture-0.0.0.tar.gz", "other-0.0.0.tar.gz"),
+    ],
+    ids=["missing-sdist", "missing-wheel", "two-wheels", "two-sdists"],
+)
+def test_gate_rc_requires_exactly_one_wheel_and_one_sdist(repo, gates, monkeypatch, files):
+    def fake_run(cmd, *, cwd=None, env=None, family=None):
+        if family is not None:
+            now = rtg._utcnow()
+            rtg.record_execution(family, list(cmd), now, now, 0)
+        if cmd[1:3] == ["-m", "build"]:
+            outdir = Path(cmd[cmd.index("--outdir") + 1])
+            for name in files:
+                _write(outdir / name, "artifact")
+
+    monkeypatch.setattr(rtg, "_run", fake_run)
+    monkeypatch.setattr(rtg, "_release_ci_reuse", lambda: (None, "test"))
+    with pytest.raises(RuntimeError, match="Expected exactly 1"):
+        rtg.gate_rc()
+
+
+def test_gate_rc_fails_closed_on_dirty_working_tree(repo, gates, monkeypatch):
+    def fake_run(cmd, *, cwd=None, env=None, family=None):
+        if family is not None:
+            now = rtg._utcnow()
+            rtg.record_execution(family, list(cmd), now, now, 0)
+        if cmd[1:3] == ["-m", "build"]:
+            outdir = Path(cmd[cmd.index("--outdir") + 1])
+            _write(outdir / "fixture-0.0.0-py3-none-any.whl", "wheel")
+            _write(outdir / "fixture-0.0.0.tar.gz", "sdist")
+
+    monkeypatch.setattr(rtg, "_run", fake_run)
+    monkeypatch.setattr(rtg, "_release_ci_reuse", lambda: (None, "test"))
+    _write(repo / "jaxfne" / "__init__.py", "VALUE = 999\n")
+    with pytest.raises(RuntimeError, match="RC GATE FAIL"):
+        rtg.gate_rc()
+    att = json.loads(rtg.attestation_path().read_text(encoding="utf-8"))
+    assert att["working_tree_clean"] is False
+    assert att["status"] == "FAIL"
+
+
+@pytest.mark.parametrize(
+    "xml_body, expected",
+    [
+        (
+            '<testsuites><testsuite name="pytest" tests="0" errors="1"/></testsuites>',
+            "errors=1",
+        ),
+        (
+            '<testsuites><testsuite name="pytest" tests="1" failures="1">'
+            + BROAD_CASE + SLOW_CASE + NOTEBOOK_CASE
+            + "</testsuite></testsuites>",
+            "failures=1",
+        ),
+        (
+            '<testsuite name="pytest" tests="1" errors="2">'
+            + BROAD_CASE + SLOW_CASE + NOTEBOOK_CASE
+            + "</testsuite>",
+            "errors=2",
+        ),
+    ],
+)
+def test_junit_problem_catches_testsuite_error_and_failure_attrs(tmp_path, fixed_suite, xml_body, expected):
+    paths = []
+    for leg in LEGS:
+        path = tmp_path / f"pytest-results-{leg}.xml"
+        _write(path, xml_body)
+        paths.append(path)
+    problem = rtg._release_ci_junit_problem(paths)
+    assert problem is not None and expected in problem
+
+
+@pytest.mark.parametrize("raw", ["0", "-1", "nan", "inf", "-inf"])
+def test_parse_gate_step_timeout_rejects_invalid_values(raw):
+    with pytest.raises(ValueError, match="JAXFNE_GATE_STEP_TIMEOUT_S"):
+        rtg._parse_gate_step_timeout(raw)
+
+
+def test_wheel_smoke_code_checks_path_parts_and_excludes_repo_package(repo, monkeypatch):
+    import types
+
+    code = rtg.wheel_smoke_code("0.0.0")
+    # Extract only the prefix assertions (stop before jtfne.configuration()).
+    prefix = code.split("cfg =", 1)[0]
+
+    def _run_prefix(file_value):
+        fake = types.ModuleType("jaxfne")
+        fake.__file__ = file_value
+        fake.__version__ = "0.0.0"
+        monkeypatch.setitem(__import__("sys").modules, "jaxfne", fake)
+        exec(compile(prefix, "<wheel_smoke_prefix>", "exec"), {})
+
+    with pytest.raises(AssertionError):
+        _run_prefix(None)
+    with pytest.raises(AssertionError):
+        _run_prefix(str(repo / "jaxfne" / "__init__.py"))
+    with pytest.raises(AssertionError):
+        _run_prefix("/tmp/my-site-packages-checkout/jaxfne/__init__.py")
+    _run_prefix("/tmp/venv/lib/python3.14/site-packages/jaxfne/__init__.py")
+    _run_prefix("/usr/lib/python3/dist-packages/jaxfne/__init__.py")
