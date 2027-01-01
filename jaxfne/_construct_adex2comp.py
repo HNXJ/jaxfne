@@ -44,7 +44,7 @@ from .emitters_adex2comp import (
     _ADEX2COMP_PARAM_FIELDS,
     AdEx2CompParams,
 )
-from .paradigm import _require_non_bool_int
+from .paradigm import _contains_bool_leaf, _require_non_bool_int
 
 _ADEX2COMP_UNSUPPORTED = frozenset({
     ("Simulation", "silence"),
@@ -505,6 +505,8 @@ def construct_adex2comp_model(
             )
         area_names = sorted({str(row["area"]) for row in rows})
         layer_names = sorted({str(row["layer"]) for row in rows})
+        if _contains_bool_leaf(positions):
+            raise ValueError("positions must contain finite real numbers, not booleans")
         pos_raw = np.asarray(positions)
         if (
             pos_raw.dtype == np.bool_

@@ -50,6 +50,12 @@ BAD_SCALARS = (
     jnp.bool_(True),
     np.array(True),
     np.array([1.0]),
+    [1.0, True],
+    np.str_("12"),
+    np.bytes_(b"12"),
+    np.array("12"),
+    np.array(b"12"),
+    np.array(1.0, dtype=object),
     10**400,
     1 + 2j,
     b"12",
@@ -316,6 +322,12 @@ def test_adex2comp_positions_target_compartment_dtype_and_copy():
         construct_adex2comp_model(cfg, neuron_rows=rows, positions=np.zeros((4, 3), dtype=bool))
     with pytest.raises(ValueError):
         construct_adex2comp_model(cfg, neuron_rows=rows, positions=np.zeros((4, 3), dtype=np.complex128))
+    with pytest.raises(ValueError):
+        construct_adex2comp_model(
+            cfg,
+            neuron_rows=rows,
+            positions=[[1.0, True, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        )
 
     # Bypass Configuration.connections validation to exercise _construct_adex2comp.py directly.
     base_meta = dict(cfg.metadata)
