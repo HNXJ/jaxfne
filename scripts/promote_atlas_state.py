@@ -29,34 +29,86 @@ from scripts._eol import write_text_keep_eol  # noqa: E402
 VALID = ("validated", "canonical")
 
 
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(path: Path) -> dict:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"manifest JSON must be an object: {path}")
+    return data
+
+
+def _panels_sha256(panels: list) -> str:
+    return hashlib.sha256(
+        json.dumps(panels, sort_keys=True, allow_nan=False).encode("utf-8")
+    ).hexdigest()[:16]
+
+
+def _resolve_manifest_path(d: Path) -> Path:
+    if "\x00" in str(d):
+        raise ValueError(f"atlas directory contains NUL byte: {str(d)!r}")
+    base = d.resolve()
+    manifest_path = base / "manifest.json"
+    resolved = manifest_path.resolve()
+    if manifest_path.is_symlink() or not resolved.is_relative_to(base):
+        raise ValueError(f"manifest path escapes atlas directory: {manifest_path}")
+    return resolved
+
+
 def _git_head(root: Path) -> str:
     try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root,
-                                       text=True).strip()
-    except Exception:
-        return "unknown"
+        head = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            text=True,
+            timeout=60,
+        ).strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"failed to resolve git HEAD in {root}: {exc}") from exc
+    if not head:
+        raise RuntimeError(f"git rev-parse HEAD returned empty output in {root}")
+    return head
 
 
 def promote(d: Path, to: str, reason: str) -> dict:
-    manifest_path = d / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_path = _resolve_manifest_path(d)
+    manifest = _load_json_strict(manifest_path)
     order = {"generated": 0, "validated": 1, "canonical": 2}
-    cur = str(manifest.get("figure_state", "generated"))
+    cur_raw = manifest.get("figure_state", "generated")
+    if not isinstance(cur_raw, str) or cur_raw not in order:
+        raise SystemExit(f"unknown figure_state: {cur_raw!r}")
+    cur = cur_raw
     if to not in VALID:
         raise SystemExit(f"target must be one of {VALID}")
-    if order.get(cur, 0) >= order[to]:
+    if order[cur] >= order[to]:
         raise SystemExit(f"cannot promote {cur} -> {to} (no downgrades, no repeats)")
     if to == "canonical" and cur != "validated":
         raise SystemExit("canonical requires validated first")
     panels = manifest.get("panels", [])
+    if not isinstance(panels, list):
+        raise SystemExit("manifest panels must be a list")
     bad = [p.get("file") for p in panels
-           if p.get("status") not in ("AVAILABLE", "OMITTED")]
+           if not isinstance(p, dict) or p.get("status") not in ("AVAILABLE", "OMITTED")]
     if not panels or bad:
         raise SystemExit(
             "all panels must be AVAILABLE or OMITTED "
             f"(blocking: {bad})")
-    recomputed = hashlib.sha256(
-        json.dumps(panels, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    recomputed = _panels_sha256(panels)
     if recomputed != manifest.get("sha256"):
         raise SystemExit("manifest sha256 does not match panels (hand-edit suspected)")
     if not reason.strip():

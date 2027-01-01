@@ -34,17 +34,56 @@ PEC_INDEX = "artifacts/publication/publication_evidence_index.json"
 AUDIT_ARTIFACT = "artifacts/publication/figures_1_7_cross_figure_audit.json"
 
 
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(path: Path) -> dict[str, Any]:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object in {path}")
+    return data
+
+
+def _resolve_repo_file(rel: str) -> Path:
+    if "\x00" in rel:
+        raise ValueError(f"path contains NUL byte: {rel!r}")
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        raise ValueError(f"path escapes repository root: {rel!r}")
+    repo_resolved = _REPO.resolve()
+    resolved = (repo_resolved / rel_path).resolve()
+    if not resolved.is_relative_to(repo_resolved):
+        raise ValueError(f"path escapes repository root via symlink: {rel!r}")
+    return resolved
+
+
 def _load(rel: str) -> dict[str, Any]:
-    return json.loads((_REPO / rel).read_text())
+    return _load_json_strict(_resolve_repo_file(rel))
 
 
 def _figure_png_exists(receipt: dict[str, Any]) -> bool:
     path = receipt.get("figure_path")
     if not path:
         return False
+    if not isinstance(path, str):
+        raise ValueError(f"figure_path must be a string, got {type(path).__name__}")
     # Check both old and new paths (relocation: figures/publication -> artifacts/figures/publication)
-    old_path = _REPO / path
-    new_path = _REPO / path.replace("figures/publication/", "artifacts/figures/publication/", 1)
+    old_path = _resolve_repo_file(path)
+    new_path = _resolve_repo_file(path.replace("figures/publication/", "artifacts/figures/publication/", 1))
     return old_path.is_file() or new_path.is_file()
 
 
@@ -73,6 +112,17 @@ def run_cross_figure_audit(*, repo_head: str | None = None) -> dict[str, Any]:
     fig_receipts = {n: _load(p) for n, p in FIGURE_RECEIPTS.items()}
     cross_234 = _load(CROSS_234_AUDIT)
 
+    fig05_audit = fig_audits[5]
+    fig06_audit = fig_audits[6]
+    fig07_audit = fig_audits[7]
+    fig01_elements = {el.get("id"): el for el in fig_audits[1].get("elements", []) if isinstance(el, dict)}
+    hk_refinement_ids = (
+        "C.refinement.H_gK",
+        "C.refinement.H_Ki",
+        "C.refinement.H_Ko",
+        "C.refinement.H_avail",
+    )
+
     frozen_boundaries = {
         "H4_demonstrated_negative": (
             h4["primary_endpoint_results"]["M_X_long_heterogeneous"] == 0.0
@@ -86,26 +136,42 @@ def run_cross_figure_audit(*, repo_head: str | None = None) -> dict[str, Any]:
         and w3b["counts"]["N_S"] == 0
         and w3b["counts"]["N_X"] == 1944
         and w3b["counts"]["U"] == 0,
-        "X_not_U_preserved": w3b["counts"]["U"] == 0 and c4.get("frozen_counts", {}).get("N_U", 0) == 0
-        if "frozen_counts" in c4
-        else w3b["counts"]["U"] == 0,
-        "W1_W2_not_closed_loop_HDP": True,  # verified per-figure in fig06 audit
+        "X_not_U_preserved": fig05_audit["frozen_quantities_verified"]["N_U"] == 0 and w3b["counts"]["U"] == 0,
+        "W1_W2_not_closed_loop_HDP": fig06_audit["checks"].get("w1_w2_not_closed_loop") is True,
         "E5_HIERARCHICAL_PROPAGATION": e5["aggregate_classification"] == "HIERARCHICAL_PROPAGATION",
         "EEG_MEG_analysis_only": cross_234["semantic_statuses"]["Fig04.EEG_MEG_analysis_only"]
         == "analysis_only (EEG/MEG); local demonstrated",
         "CSD_relative_proxy": "finite-difference" in cross_234["semantic_statuses"]["Fig03.lfp_csd_proxy"].lower(),
-        "no_ephaptic_field_feedback_claim": True,
-        "no_predictive_coding_claim": True,
-        "H_K_not_explicit_K_physics": True,
-        "FF_FB_structural_not_functional_predictive": True,
-        "C3_and_H4_separate_falsifications": True,
+        "no_ephaptic_field_feedback_claim": (
+            fig05_audit["checks"].get("no_wave_field_feedback_conflation") is True
+            and c4.get("evidence_level", {}).get("field_mediation") == "NOT_CLAIMED"
+        ),
+        "no_predictive_coding_claim": (
+            "predictive coding" in fig06_audit.get("excluded_content_verified", [])
+            and fig07_audit["checks"].get("no_predictive_coding") is True
+            and "predictive coding" in fig07_audit.get("excluded_content_verified", [])
+        ),
+        "H_K_not_explicit_K_physics": (
+            "C.refinement.H_K" in fig01_elements
+            and all(
+                eid in fig01_elements and fig01_elements[eid].get("claim_level") == "REPRESENTATIONAL"
+                for eid in hk_refinement_ids
+            )
+            and fig07_audit["checks"].get("h_k_n1_equals_d_all_seeds") is True
+        ),
+        "FF_FB_structural_not_functional_predictive": (
+            fig07_audit["checks"].get("a1_structural_fb_only") is True
+            and "functional FF/FB spectral claim" in fig07_audit.get("excluded_content_verified", [])
+        ),
+        "C3_and_H4_separate_falsifications": (
+            c4["outcome_letter"] == "C"
+            and c4.get("protocol_c_closed") is True
+            and h4["status"] == "FROZEN_NEGATIVE_RESULT"
+            and bool(c4.get("execution_receipt"))
+            and bool(h4.get("prospective_receipt"))
+            and c4.get("execution_receipt") != h4.get("prospective_receipt")
+        ),
     }
-
-    # C3 N_U from fig05 audit frozen quantities
-    fig05_audit = fig_audits[5]
-    frozen_boundaries["X_not_U_preserved"] = (
-        fig05_audit["frozen_quantities_verified"]["N_U"] == 0 and w3b["counts"]["U"] == 0
-    )
 
     figure_provenance: dict[str, Any] = {}
     for fig_num in range(1, 8):
@@ -159,10 +225,10 @@ def run_cross_figure_audit(*, repo_head: str | None = None) -> dict[str, Any]:
             and fig_audits[7]["checks"]["no_d3_adaptation"]
         ),
         "main_figure_evidence_set_complete": fig_receipts[7].get("main_figure_evidence_set") == "COMPLETE",
-        "no_contradictions_detected": True,
+        "no_contradictions_detected": all(v is True for v in frozen_boundaries.values()),
     }
 
-    status = "PASSED" if all(checks.values()) else "FAILED"
+    status = "PASSED" if all(v is True for v in checks.values()) else "FAILED"
 
     return {
         "schema": "jaxfne.publication.figures_1_7_cross_figure_audit.v1",
@@ -199,9 +265,9 @@ def validate_cross_figure_audit(audit: dict[str, Any] | None = None) -> None:
     if not audit["checks"].get("main_figure_evidence_set_complete"):
         raise ValueError("main figure evidence set must be COMPLETE")
     for key, val in audit["frozen_scientific_boundaries"].items():
-        if not val:
+        if val is not True:
             raise ValueError(f"frozen boundary failed: {key}")
 
 
 def load_cross_figure_audit(path: Path | None = None) -> dict[str, Any]:
-    return json.loads((path or (_REPO / AUDIT_ARTIFACT)).read_text())
+    return _load_json_strict(path or (_REPO / AUDIT_ARTIFACT))

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +27,59 @@ _CLAIM_LEVELS = (
 _POLARITIES = ("POSITIVE", "NEGATIVE", "UNRESOLVED")
 
 
+def _reject_non_finite_constant(val: str) -> None:
+    raise ValueError(f"non-finite JSON constant rejected: {val}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key rejected: {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_json_strict(path: Path) -> dict[str, Any]:
+    data = json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+        object_pairs_hook=_reject_duplicate_keys,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object in {path}")
+    return data
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(text)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+
+
 def load_pec_spec(path: Path | None = None) -> dict[str, Any]:
-    return json.loads((path or PEC_SPEC_PATH).read_text())
+    return _load_json_strict(path or PEC_SPEC_PATH)
 
 
 def load_publication_evidence_index(path: Path | None = None) -> dict[str, Any]:
-    return json.loads((path or PUBLICATION_EVIDENCE_INDEX_PATH).read_text())
+    return _load_json_strict(path or PUBLICATION_EVIDENCE_INDEX_PATH)
 
 
 def panel_ids(index: dict[str, Any] | None = None) -> tuple[str, ...]:
@@ -39,16 +88,31 @@ def panel_ids(index: dict[str, Any] | None = None) -> tuple[str, ...]:
 
 
 def _git_head() -> str:
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=_REPO_ROOT, text=True).strip()
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd=_REPO_ROOT,
+        text=True,
+        timeout=60,
+    ).strip()
 
 
 def _resolve_receipt_path(ref: str | None) -> Path | None:
     if ref is None:
         return None
+    if "\x00" in ref:
+        raise ValueError(f"receipt ref contains NUL byte: {ref!r}")
     if "#" in ref:
         ref = ref.split("#", 1)[0]
-    path = _REPO_ROOT / ref
-    return path if path.is_file() else None
+    if not ref:
+        raise ValueError("receipt ref must not be empty")
+    ref_path = Path(ref)
+    if ref_path.is_absolute() or ".." in ref_path.parts:
+        raise ValueError(f"receipt ref escapes repository root: {ref!r}")
+    repo_resolved = _REPO_ROOT.resolve()
+    resolved = (repo_resolved / ref_path).resolve()
+    if not resolved.is_relative_to(repo_resolved):
+        raise ValueError(f"receipt ref escapes repository root via symlink: {ref!r}")
+    return resolved if resolved.is_file() else None
 
 
 def validate_pec_spec(spec: dict[str, Any] | None = None) -> None:
@@ -110,9 +174,18 @@ def write_pec_consolidation_receipt(*, artifact_commit_sha: str | None = None) -
         "next_checkpoint": "figure_1_generation",
         "figure_rendering_authorized": False,
     }
-    PEC_CONSOLIDATION_RECEIPT_PATH.write_text(json.dumps(receipt, indent=2) + "\n")
+    if PEC_CONSOLIDATION_RECEIPT_PATH.exists():
+        existing = _load_json_strict(PEC_CONSOLIDATION_RECEIPT_PATH)
+        if existing.get("write_once") is True:
+            raise FileExistsError(
+                f"refusing to overwrite write-once PEC receipt: {PEC_CONSOLIDATION_RECEIPT_PATH}"
+            )
+    _atomic_write_text(
+        PEC_CONSOLIDATION_RECEIPT_PATH,
+        json.dumps(receipt, indent=2, allow_nan=False) + "\n",
+    )
     return receipt
 
 
 def load_pec_consolidation_receipt() -> dict[str, Any]:
-    return json.loads(PEC_CONSOLIDATION_RECEIPT_PATH.read_text())
+    return _load_json_strict(PEC_CONSOLIDATION_RECEIPT_PATH)
