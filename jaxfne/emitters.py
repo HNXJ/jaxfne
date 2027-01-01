@@ -19,6 +19,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from ._hdp_adaptive import (
+    INTERNAL_HDP_RULE_POPULATION,
     PopulationRestoringLayout,
     ThetaChannelSpec,
     bind_theta_to_plant,
@@ -5118,11 +5119,6 @@ def simulate_edge_recurrent_izhikevich_hdp(
     resolved_edge_weight = _resolved_edge_weight(edges, jdtype, params)
     exc_mask = _excitatory_edges(resolved_edge_weight, resolve_receptor_index(edges))
 
-    if hdp_rule not in ("signed_linear", "signed_quadratic", "hebbian_product"):
-        raise ValueError(
-            f"Unknown hdp_rule: {hdp_rule!r}. Must be one of: "
-            "signed_linear, signed_quadratic, hebbian_product"
-        )
     if isinstance(h_state_dim, bool) or not isinstance(h_state_dim, (int, np.integer)):
         raise ValueError("h_state_dim must be a positive integer")
     h_dim = int(h_state_dim)
@@ -5148,6 +5144,17 @@ def simulate_edge_recurrent_izhikevich_hdp(
         "theta_eta_a_bounds": theta_eta_a_bounds,
     }
     locality = resolve_h_state_locality(_adaptive_hp)
+    _valid_node_hdp_rules = ("signed_linear", "signed_quadratic", "hebbian_product")
+    _valid_hdp_rules = (
+        _valid_node_hdp_rules + (INTERNAL_HDP_RULE_POPULATION,)
+        if locality == "population" and not enable_boundary_stabilization
+        else _valid_node_hdp_rules
+    )
+    if hdp_rule not in _valid_hdp_rules:
+        raise ValueError(
+            f"Unknown hdp_rule: {hdp_rule!r}. Must be one of: "
+            "signed_linear, signed_quadratic, hebbian_product"
+        )
     # 0.5.3 item 5: refused before the population layout parse so the error
     # names the control boundary, not a missing population key.
     if plasticity_mask is not None and locality == "population":

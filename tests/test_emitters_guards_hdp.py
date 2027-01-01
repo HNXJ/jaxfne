@@ -190,6 +190,33 @@ def test_h3_hdp_rejects_unknown_hdp_rule_eagerly(enable_bs):
         )
 
 
+@pytest.mark.parametrize(
+    "h_state_locality,enable_bs,hdp_rule",
+    [
+        ("node", False, "population_vector_restoring"),
+        ("node", True, "population_vector_restoring"),
+        ("population", True, "population_vector_restoring"),
+        (None, True, "population_vector_restoring"),
+        ("population", False, "not_a_rule"),
+    ],
+)
+def test_h3_hdp_population_rule_locality_and_boundary_guards(
+    h_state_locality, enable_bs, hdp_rule
+):
+    params, edges = _simple_network(n=3)
+    with pytest.raises(ValueError, match="Unknown hdp_rule"):
+        simulate_edge_recurrent_izhikevich_hdp(
+            params,
+            edges,
+            3,
+            0.5,
+            jax.random.PRNGKey(0),
+            h_state_locality=h_state_locality,
+            enable_boundary_stabilization=enable_bs,
+            hdp_rule=hdp_rule,
+        )
+
+
 # --- H4 & M3: boundary stabilization guards ---
 
 
