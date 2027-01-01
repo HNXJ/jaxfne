@@ -15,7 +15,7 @@ from __future__ import annotations
 import numbers
 import threading
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional, Sequence
 
 import jax
 import jax.numpy as jnp
@@ -5392,35 +5392,44 @@ def run_trials(
 _VMAP_SCALAR_TUNE_PARAMS = frozenset({"source_scale", "drive_gain", "synaptic_gain", "gAMPA"})
 
 
-def _simulate_scalar_candidate_batch_arrays(
+def _simulate_param_dict_candidate_batch_arrays(
     self: "Model",
     sim: Simulation,
-    parameter: str,
-    candidates: list[float],
+    param_names: tuple[str, ...],
+    values_b: Mapping[str, Sequence[float]],
     seeds: list[int],
     *,
     record_v: bool = True,
     record_sources: bool = True,
 ) -> tuple[jax.Array, jax.Array | None, jax.Array, jax.Array | None, Any, dict[str, Any]] | None:
-    """Run a scalar black-box candidate sweep in one compiled jax.vmap call.
+    """Run a multi-parameter scalar candidate batch in one compiled jax.vmap call.
 
-    Supports both dense Izhikevich models and zero-delay placeholder-``W``
-    ``edge_list`` Izhikevich models (``edge_delivery="all_edges"``,
-    ``synaptic_kernel="exponential"``). Returns
-    ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)``
-    with batched leading axis ``B = len(candidates)`` and storage-dtype casting,
-    PRNG key construction, and optional laminar field projection fused inside the
-    compiled executable. When ``record_v=False`` or ``record_sources=False``, the
-    corresponding returned array is ``None`` (sources are still computed internally
-    when ``sim.record_fields`` requires laminar projection). Returns ``None`` when
-    the route is ineligible for vmap.
+    Applies all distinct ``param_names`` (each in ``_VMAP_SCALAR_TUNE_PARAMS``) in
+    tuple order inside a single ``jax.vmap`` call on either dense Izhikevich models
+    or zero-delay placeholder-``W`` ``edge_list`` Izhikevich models
+    (``edge_delivery="all_edges"``, ``synaptic_kernel="exponential"``). Returns
+    ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)`` with
+    leading batch axis ``B``, or ``None`` when ineligible for vmap.
     """
     if not isinstance(record_v, bool):
         raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
     if not isinstance(record_sources, bool):
         raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
-    if parameter not in _VMAP_SCALAR_TUNE_PARAMS or not candidates:
+    param_names = tuple(param_names)
+    if not param_names or len(set(param_names)) != len(param_names):
         return None
+    if any(p not in _VMAP_SCALAR_TUNE_PARAMS for p in param_names):
+        return None
+    if any(p not in values_b for p in param_names):
+        return None
+    col_lists = [list(values_b[p]) for p in param_names]
+    batch_size = len(col_lists[0])
+    if batch_size == 0 or any(len(col) != batch_size for col in col_lists):
+        return None
+    if len(seeds) != batch_size:
+        raise ValueError(
+            f"seeds length ({len(seeds)}) must match candidate batch size ({batch_size})"
+        )
     emitter = self.params.get("emitter")
     if not isinstance(emitter, IzhikevichParams):
         return None
@@ -5477,7 +5486,7 @@ def _simulate_scalar_candidate_batch_arrays(
             return None
         if not _edge_delays_all_zero(edges):
             return None
-        if parameter == "synaptic_gain":
+        if "synaptic_gain" in param_names:
             if edges.weight_storage == "magnitude_times_presynaptic_sign":
                 if (
                     edges.mechanism_weight_magnitude_table is None
@@ -5489,7 +5498,7 @@ def _simulate_scalar_candidate_batch_arrays(
                     return None
             elif edges.weight_storage != "per_edge":
                 return None
-        elif parameter == "gAMPA" and edges.weight_storage != "per_edge":
+        if "gAMPA" in param_names and edges.weight_storage != "per_edge":
             # Compact gAMPA resolves signed per-edge weights on serial path; batch falls back cleanly.
             return None
 
@@ -5510,44 +5519,46 @@ def _simulate_scalar_candidate_batch_arrays(
     cast_storage = runtime_cfg.jnp_compute_dtype != runtime_cfg.jnp_dtype
     scan_unroll = int(runtime_cfg.scan_unroll)
 
-    def one_candidate(val: jax.Array, seed_u32: jax.Array):
+    def one_candidate(vals_row: jax.Array, seed_u32: jax.Array):
         k = jax.random.PRNGKey(seed_u32)
         if use_edge_list:
             assert edges is not None
             em = emitter
             ed = edges
-            if parameter == "source_scale":
-                em = replace(
-                    emitter, source_scale=jnp.asarray(val, dtype=emitter.source_scale.dtype)
-                )
-            elif parameter == "drive_gain":
-                em = replace(
-                    emitter, drive=emitter.drive * jnp.asarray(val, dtype=emitter.drive.dtype)
-                )
-            elif parameter == "synaptic_gain":
-                if ed.weight_storage == "magnitude_times_presynaptic_sign":
-                    if ed.mechanism_weight_magnitude_table is not None:
-                        tbl = ed.mechanism_weight_magnitude_table
-                        s = jnp.asarray(val, dtype=tbl.dtype)
-                        ed = replace(ed, mechanism_weight_magnitude_table=tbl * s)
-                    else:
+            for idx, parameter in enumerate(param_names):
+                val = vals_row[idx]
+                if parameter == "source_scale":
+                    em = replace(
+                        em, source_scale=jnp.asarray(val, dtype=em.source_scale.dtype)
+                    )
+                elif parameter == "drive_gain":
+                    em = replace(
+                        em, drive=em.drive * jnp.asarray(val, dtype=em.drive.dtype)
+                    )
+                elif parameter == "synaptic_gain":
+                    if ed.weight_storage == "magnitude_times_presynaptic_sign":
+                        if ed.mechanism_weight_magnitude_table is not None:
+                            tbl = ed.mechanism_weight_magnitude_table
+                            s = jnp.asarray(val, dtype=tbl.dtype)
+                            ed = replace(ed, mechanism_weight_magnitude_table=tbl * s)
+                        else:
+                            mag = ed.weight_magnitude
+                            assert mag is not None
+                            s = jnp.asarray(val, dtype=mag.dtype)
+                            ed = replace(ed, weight_magnitude=mag * s)
+                    elif ed.weight_storage == "sign_from_receptor":
                         mag = ed.weight_magnitude
                         assert mag is not None
                         s = jnp.asarray(val, dtype=mag.dtype)
                         ed = replace(ed, weight_magnitude=mag * s)
-                elif ed.weight_storage == "sign_from_receptor":
-                    mag = ed.weight_magnitude
-                    assert mag is not None
-                    s = jnp.asarray(val, dtype=mag.dtype)
-                    ed = replace(ed, weight_magnitude=mag * s)
-                else:  # per_edge
+                    else:  # per_edge
+                        w = ed.weight
+                        s = jnp.asarray(val, dtype=w.dtype)
+                        ed = replace(ed, weight=w * s)
+                else:  # gAMPA (per_edge only; guarded above)
                     w = ed.weight
                     s = jnp.asarray(val, dtype=w.dtype)
-                    ed = replace(ed, weight=w * s)
-            else:  # gAMPA (per_edge only; guarded above)
-                w = ed.weight
-                s = jnp.asarray(val, dtype=w.dtype)
-                ed = replace(ed, weight=jnp.where(w > 0, w * s, w))
+                    ed = replace(ed, weight=jnp.where(w > 0, w * s, w))
             noise_sched = _chain_noise_schedule(
                 k,
                 n_steps,
@@ -5567,16 +5578,19 @@ def _simulate_scalar_candidate_batch_arrays(
                 unroll=scan_unroll,
             )[:3]
 
-        if parameter == "source_scale":
-            em = replace(emitter, source_scale=jnp.asarray(val, dtype=emitter.source_scale.dtype))
-        elif parameter == "drive_gain":
-            em = replace(emitter, drive=emitter.drive * jnp.asarray(val, dtype=emitter.drive.dtype))
-        elif parameter == "synaptic_gain":
-            em = replace(emitter, W=emitter.W * jnp.asarray(val, dtype=emitter.v0.dtype))
-        else:  # gAMPA
-            w = emitter.W
-            s = jnp.asarray(val, dtype=w.dtype)
-            em = replace(emitter, W=jnp.where(w > 0, w * s, w))
+        em = emitter
+        for idx, parameter in enumerate(param_names):
+            val = vals_row[idx]
+            if parameter == "source_scale":
+                em = replace(em, source_scale=jnp.asarray(val, dtype=em.source_scale.dtype))
+            elif parameter == "drive_gain":
+                em = replace(em, drive=em.drive * jnp.asarray(val, dtype=em.drive.dtype))
+            elif parameter == "synaptic_gain":
+                em = replace(em, W=em.W * jnp.asarray(val, dtype=em.v0.dtype))
+            else:  # gAMPA
+                w = em.W
+                s = jnp.asarray(val, dtype=w.dtype)
+                em = replace(em, W=jnp.where(w > 0, w * s, w))
         return simulate_eig_izhikevich(
             em,
             n_steps,
@@ -5613,7 +5627,11 @@ def _simulate_scalar_candidate_batch_arrays(
         return v_out, spk_b, src_out, field_out_b
 
     _val_np_dtype = _np_host.float64 if emitter.v0.dtype == jnp.float64 else _np_host.float32
-    vals = jnp.asarray(_np_host.asarray(candidates, dtype=_val_np_dtype), dtype=emitter.v0.dtype)
+    vals_np = _np_host.stack(
+        [_np_host.asarray(col, dtype=_val_np_dtype) for col in col_lists],
+        axis=1,
+    )
+    vals = jnp.asarray(vals_np, dtype=emitter.v0.dtype)
     validated_seeds: list[int] = []
     for idx, s in enumerate(seeds):
         if isinstance(s, (bool, _np_host.bool_)) or not isinstance(s, numbers.Integral):
@@ -5628,12 +5646,12 @@ def _simulate_scalar_candidate_batch_arrays(
     if not hasattr(self, "_compiled_cache"):
         object.__setattr__(self, "_compiled_cache", _CompiledCache())
     cache_key = (
-        "simulate_scalar_candidate_batch",
+        "simulate_param_dict_candidate_batch",
         "edge_list" if use_edge_list else "dense",
-        len(candidates),
+        batch_size,
         n_steps,
         dt_ms,
-        parameter,
+        param_names,
         runtime_cfg.actual_dtype,
         runtime_cfg.selected_backend,
         beta,
@@ -5656,6 +5674,46 @@ def _simulate_scalar_candidate_batch_arrays(
     runtime_cfg_eff = replace(runtime_cfg, recurrent_backend="edge_list") if use_edge_list else runtime_cfg
     runtime_report = runtime_cfg_eff.runtime_report(effective_jit=True)
     return time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report
+
+
+def _simulate_scalar_candidate_batch_arrays(
+    self: "Model",
+    sim: Simulation,
+    parameter: str,
+    candidates: list[float],
+    seeds: list[int],
+    *,
+    record_v: bool = True,
+    record_sources: bool = True,
+) -> tuple[jax.Array, jax.Array | None, jax.Array, jax.Array | None, Any, dict[str, Any]] | None:
+    """Run a scalar black-box candidate sweep in one compiled jax.vmap call.
+
+    Supports both dense Izhikevich models and zero-delay placeholder-``W``
+    ``edge_list`` Izhikevich models (``edge_delivery="all_edges"``,
+    ``synaptic_kernel="exponential"``). Returns
+    ``(time_ms, voltages_b, spikes_b, sources_b, field_b, runtime_report)``
+    with batched leading axis ``B = len(candidates)`` and storage-dtype casting,
+    PRNG key construction, and optional laminar field projection fused inside the
+    compiled executable. When ``record_v=False`` or ``record_sources=False``, the
+    corresponding returned array is ``None`` (sources are still computed internally
+    when ``sim.record_fields`` requires laminar projection). Returns ``None`` when
+    the route is ineligible for vmap.
+    """
+    if not isinstance(record_v, bool):
+        raise TypeError(f"record_v must be a bool, got {type(record_v).__name__}")
+    if not isinstance(record_sources, bool):
+        raise TypeError(f"record_sources must be a bool, got {type(record_sources).__name__}")
+    if parameter not in _VMAP_SCALAR_TUNE_PARAMS or not candidates:
+        return None
+    return _simulate_param_dict_candidate_batch_arrays(
+        self,
+        sim,
+        (parameter,),
+        {parameter: candidates},
+        seeds,
+        record_v=record_v,
+        record_sources=record_sources,
+    )
 
 
 def _simulate_scalar_candidate_batch(

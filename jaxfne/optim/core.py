@@ -780,6 +780,7 @@ def _run_agsdr_optimization_loop(
     seed: int = 0,
     rejections_map: Optional[dict] = None,
     initial_parameters: Optional[dict[str, float]] = None,
+    evaluate_batch_fn: Optional[Callable[[list[dict[str, float]]], list[float]]] = None,
 ) -> dict[str, Any]:
     """Run a stateful multi-parameter AGSDR (Adaptive Genetic Stochastic Delta Rule) loop.
 
@@ -819,6 +820,12 @@ def _run_agsdr_optimization_loop(
         Random seed for reproducibility (default 0).
     rejections_map : dict, optional
         Thread-local or context dictionary mapping candidate tuple-keys to lists of rejection reasons.
+    evaluate_batch_fn : Callable[[list[dict[str, float]]], list[float]], optional
+        Optional vectorized scoring callback receiving all candidate dicts for a
+        generation at once and returning their scores in matching order. When
+        provided, each generation is evaluated in one call while selection,
+        rejection bookkeeping, best tracking, and delta-rule updates match the
+        sequential loop.
 
     Returns
     -------
@@ -1040,11 +1047,24 @@ def _run_agsdr_optimization_loop(
         )
 
         # Evaluate population for this generation
-        for row in range(int(n_population)):
-            values = candidate_matrix[row]
-            candidate = _to_theta(values)
+        if evaluate_batch_fn is not None:
+            gen_candidates = [_to_theta(candidate_matrix[row]) for row in range(int(n_population))]
+            gen_scores = [float(s) for s in evaluate_batch_fn(gen_candidates)]
+            if len(gen_scores) != len(gen_candidates):
+                raise ValueError(
+                    f"evaluate_batch_fn returned {len(gen_scores)} scores for "
+                    f"{len(gen_candidates)} candidates"
+                )
+            gen_pairs = zip(gen_candidates, gen_scores)
+        else:
+            gen_pairs = (
+                (cand, float(evaluate_fn(cand)))
+                for cand in (
+                    _to_theta(candidate_matrix[row]) for row in range(int(n_population))
+                )
+            )
 
-            score = float(evaluate_fn(candidate))
+        for candidate, score in gen_pairs:
             all_scores.append(score)
             all_candidates.append(dict(candidate))
 
