@@ -99,9 +99,9 @@ def test_proxy_spectrolaminar_differs_from_jnwb_by_float32_interp_grid():
 
 
 def test_proxy_spectrolaminar_fallback_differs_from_jnwb_by_periodogram(monkeypatch):
-    # jaxfne/fields/proxy.py:929-931 except-branch periodogram: |rfft(x - mean)|**2 / T
-    # on the raw grid, interpolated onto the linspace grid. No window, no
-    # segment averaging, no density scaling: not a Welch PSD.
+    # jaxfne/fields/proxy.py except-branch one-sided periodogram density:
+    # |rfft(x - mean)|**2 / (T * fs) with interior bins doubled, interpolated
+    # onto the linspace grid. No window, no segment averaging: not a Welch PSD.
     from jaxfne.fields import proxy as _proxy
 
     def _raise(x, fs_hz, *, nperseg=256, freq_max_hz=None):
@@ -121,7 +121,9 @@ def test_proxy_spectrolaminar_fallback_differs_from_jnwb_by_periodogram(monkeypa
         col = sig[:, ch].astype(np.float32)
         fft_vals = np.abs(np.fft.rfft(col - col.mean())) ** 2
         fft_freqs = np.fft.rfftfreq(t, dt_s)
-        expect.append(np.interp(grid, fft_freqs, fft_vals / t))
+        pxx = fft_vals / (t * fs)
+        pxx[1:-1] *= 2.0
+        expect.append(np.interp(grid, fft_freqs, pxx))
     np.testing.assert_array_equal(np.asarray(psd), np.stack(expect, axis=1).astype(np.float32))
     assert np.asarray(psd).sum() > 0, "fixture must carry nonzero power"
     assert np.asarray(psd).shape[0] > 10, "compared arrays must have more than 10 bins"

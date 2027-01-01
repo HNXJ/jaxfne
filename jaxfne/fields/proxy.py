@@ -268,10 +268,44 @@ def project_laminar_sources(
         jdtype = _resolve_proxy_dtype(dtype, name="project_laminar_sources")
     sources = jnp.asarray(sources, dtype=jdtype)
     positions = jnp.asarray(positions, dtype=jdtype)
+    if positions.ndim != 2 or int(positions.shape[1]) != 3:
+        raise ValueError(
+            f"positions must have shape (N, 3); got {tuple(positions.shape)}"
+        )
+    if sources.ndim != 2 or int(sources.shape[1]) != int(positions.shape[0]):
+        raise ValueError(
+            f"sources must have shape (T, N) matching positions N={int(positions.shape[0])}; "
+            f"got {tuple(sources.shape)}"
+        )
+    if (
+        isinstance(n_contacts, bool)
+        or not isinstance(n_contacts, (int, np.integer))
+        or int(n_contacts) < 1
+    ):
+        raise ValueError(f"n_contacts must be a positive integer; got {n_contacts!r}")
+    n_contacts = int(n_contacts)
+    if not _holds_tracer(width):
+        if isinstance(width, bool):
+            raise ValueError(f"width must be finite and > 0; got {width!r}")
+        width_f = float(width)
+        if not math.isfinite(width_f) or width_f <= 0.0:
+            raise ValueError(f"width must be finite and > 0; got {width!r}")
     depth = positions[:, 2]
     if column_height_mm is not None:
-        depth = depth / jnp.asarray(float(column_height_mm), dtype=jdtype)
-    contacts = jnp.linspace(0.0, 1.0, int(n_contacts), dtype=jdtype)
+        if not _holds_tracer(column_height_mm):
+            if isinstance(column_height_mm, bool):
+                raise ValueError(
+                    f"column_height_mm must be finite and > 0; got {column_height_mm!r}"
+                )
+            col_h_f = float(column_height_mm)
+            if not math.isfinite(col_h_f) or col_h_f <= 0.0:
+                raise ValueError(
+                    f"column_height_mm must be finite and > 0; got {column_height_mm!r}"
+                )
+            depth = depth / jnp.asarray(col_h_f, dtype=jdtype)
+        else:
+            depth = depth / jnp.asarray(column_height_mm, dtype=jdtype)
+    contacts = jnp.linspace(0.0, 1.0, n_contacts, dtype=jdtype)
     width_value = jnp.asarray(width, dtype=jdtype)
     raw_kernel = jnp.exp(-0.5 * ((contacts[:, None] - depth[None, :]) / width_value) ** 2)
 
@@ -292,7 +326,7 @@ def project_laminar_sources(
     dz = contacts[1] - contacts[0] if n_contacts > 1 else jnp.asarray(1.0, dtype=jdtype)
     csd_proxy = csd_tensor(phi_e_proxy, dz)
 
-    if isinstance(sources, jax.core.Tracer) or isinstance(positions, jax.core.Tracer):
+    if _holds_tracer(sources, positions, width, column_height_mm):
         # JAX jit output validation permits array leaves only; the diagnostics
         # dict (including observation provenance) cannot be a traced return
         # value. Under jit the arrays above are unchanged and diagnostics is
@@ -462,6 +496,7 @@ def project_model_sources(
         raise ValueError(
             f"positions must have shape (N, 3); got {tuple(use_arr.shape)}"
         )
+    column_height_mm = model.params.get("column_height_mm")
     out = project_laminar_sources(
         sources,
         use_positions,
@@ -469,9 +504,9 @@ def project_model_sources(
         width=width,
         mode=mode,
         dtype=dtype,
-        column_height_mm=model.params.get("column_height_mm"),
+        column_height_mm=column_height_mm,
     )
-    if isinstance(sources, jax.core.Tracer) or isinstance(use_positions, jax.core.Tracer):
+    if _holds_tracer(sources_unwrapped, use_positions, width, column_height_mm):
         return out
     diagnostics = dict(out.diagnostics)
     diagnostics["positions_source"] = positions_source
@@ -863,8 +898,15 @@ def exponential_synaptic_trace(
     dt_ms: float,
 ) -> jax.Array:
     """Documented public function `exponential_synaptic_trace`."""
-    alpha = jnp.exp(-dt_ms / tau_ms)
-    spikes_arr = jnp.asarray(spikes, dtype=jnp.float32)
+    if not _holds_tracer(tau_ms):
+        if isinstance(tau_ms, bool) or not math.isfinite(float(tau_ms)) or float(tau_ms) <= 0.0:
+            raise ValueError(f"tau_ms must be finite and > 0; got {tau_ms!r}")
+    if not _holds_tracer(dt_ms):
+        if isinstance(dt_ms, bool) or not math.isfinite(float(dt_ms)) or float(dt_ms) < 0.0:
+            raise ValueError(f"dt_ms must be finite and >= 0; got {dt_ms!r}")
+    jdtype = _infer_proxy_dtype(spikes)
+    alpha = jnp.exp(-jnp.asarray(dt_ms, dtype=jdtype) / jnp.asarray(tau_ms, dtype=jdtype))
+    spikes_arr = jnp.asarray(spikes, dtype=jdtype)
 
     def body_fun(carry, step_spikes):
         """Documented public function `body_fun`."""
@@ -872,10 +914,10 @@ def exponential_synaptic_trace(
         return next_carry, next_carry
 
     if spikes_arr.ndim == 1:
-        init_carry = jnp.zeros((), dtype=jnp.float32)
+        init_carry = jnp.zeros((), dtype=jdtype)
     else:
         T, N = spikes_arr.shape  # 2D only: other ranks are refused by the unpack
-        init_carry = jnp.zeros(N, dtype=jnp.float32)
+        init_carry = jnp.zeros(N, dtype=jdtype)
     _, trace = jax.lax.scan(body_fun, init_carry, spikes_arr)
     return trace
 
@@ -887,8 +929,9 @@ def synaptic_current(
     dt_ms: float,
 ) -> jax.Array:
     """Documented public function `synaptic_current`."""
-    trace = exponential_synaptic_trace(spikes, tau_ms, dt_ms)
-    return jnp.dot(trace, W.T, precision=jax.lax.Precision.HIGHEST)
+    jdtype = _infer_proxy_dtype(spikes, W)
+    trace = jnp.asarray(exponential_synaptic_trace(spikes, tau_ms, dt_ms), dtype=jdtype)
+    return jnp.dot(trace, jnp.asarray(W, dtype=jdtype).T, precision=jax.lax.Precision.HIGHEST)
 
 
 def filtered_spike_source(
@@ -914,9 +957,10 @@ def filtered_spike_source(
     if unsigned:
         raise ValueError(f"filtered_spike_source: cell types {unsigned} have no sign; "
                          f"pass cell_signs= with a sign for each (known: {sorted(cell_signs)})")
+    jdtype = _infer_proxy_dtype(spikes)
     trace = exponential_synaptic_trace(spikes, tau_ms, dt_ms)
 
-    signs = jnp.array([cell_signs[ct] for ct in cell_types], dtype=jnp.float32)
+    signs = jnp.array([cell_signs[ct] for ct in cell_types], dtype=jdtype)
     source = trace * signs[None, :]
 
     metadata = {
@@ -937,7 +981,7 @@ def filtered_spike_source(
         "dt_ms": float(dt_ms),
     }
 
-    return jnp.asarray(source, dtype=jnp.float32), metadata
+    return jnp.asarray(source, dtype=jdtype), metadata
 
 
 def teaching_control_spectrolaminar_resonance_source(
@@ -1036,12 +1080,19 @@ def spectrolaminar_psd(
     freq_max: float = 150.0,
 ) -> tuple[jax.Array, jax.Array]:
     """Documented public function `spectrolaminar_psd`."""
-    signal_arr = np.asarray(signal_arr, dtype=np.float32)
+    if isinstance(dt_ms, bool):
+        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
+    dt = float(dt_ms)
+    if not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
+    jdtype = _infer_proxy_dtype(signal_arr)
+    np_dtype = np.float64 if jdtype == jnp.float64 else np.float32
+    signal_arr = np.asarray(signal_arr, dtype=np_dtype)
     if signal_arr.ndim == 1:
         signal_arr = signal_arr.reshape(-1, 1)
 
     T, n_ch = signal_arr.shape
-    dt_s = dt_ms / 1000.0
+    dt_s = dt / 1000.0
     fs = 1.0 / dt_s
 
     freqs = np.linspace(freq_min, freq_max, n_freqs)
@@ -1056,12 +1107,18 @@ def spectrolaminar_psd(
         except (ImportError, ValueError):
             fft_vals = np.abs(np.fft.rfft(signal_arr[:, ch] - signal_arr[:, ch].mean())) ** 2
             fft_freqs = np.fft.rfftfreq(T, dt_s)
-            pxx_interp = np.interp(freqs, fft_freqs, fft_vals / T)
+            pxx_fallback = fft_vals / (T * fs)
+            if T % 2 == 0:
+                if pxx_fallback.shape[0] > 2:
+                    pxx_fallback[1:-1] *= 2.0
+            elif pxx_fallback.shape[0] > 1:
+                pxx_fallback[1:] *= 2.0
+            pxx_interp = np.interp(freqs, fft_freqs, pxx_fallback)
 
         psd_list.append(pxx_interp)
 
     psd = np.stack(psd_list, axis=1)
-    return jnp.asarray(freqs, dtype=jnp.float32), jnp.asarray(psd, dtype=jnp.float32)
+    return jnp.asarray(freqs, dtype=jdtype), jnp.asarray(psd, dtype=jdtype)
 
 
 def spectrolaminar_bandpower(
@@ -1076,12 +1133,14 @@ def spectrolaminar_bandpower(
             "gamma": (40.0, 150.0),
         }
 
-    freqs_arr = jnp.asarray(freqs, dtype=jnp.float32)
-    psd_arr = jnp.asarray(psd, dtype=jnp.float32)
+    jdtype = _infer_proxy_dtype(psd, freqs)
+    np_dtype = np.float64 if jdtype == jnp.float64 else np.float32
+    freqs_arr = jnp.asarray(freqs, dtype=jdtype)
+    psd_arr = jnp.asarray(psd, dtype=jdtype)
     # Fixed frequencies give the masks on the host, so a traced ``psd`` can be jitted and differentiated.
     host_freqs = None
     if not _holds_tracer(freqs):
-        host_freqs = np.asarray(freqs, dtype=np.float32)
+        host_freqs = np.asarray(freqs, dtype=np_dtype)
 
     bandpower = {}
     for band_name, (f_min, f_max) in bands.items():
@@ -1091,9 +1150,9 @@ def spectrolaminar_bandpower(
             mask = (host_freqs >= f_min) & (host_freqs <= f_max)
         if mask.any():
             power = jnp.mean(psd_arr[mask, :], axis=0)
-            bandpower[band_name] = jnp.asarray(power, dtype=jnp.float32)
+            bandpower[band_name] = jnp.asarray(power, dtype=jdtype)
         else:
-            bandpower[band_name] = jnp.zeros(psd_arr.shape[1], dtype=jnp.float32)
+            bandpower[band_name] = jnp.zeros(psd_arr.shape[1], dtype=jdtype)
 
     return bandpower
 
@@ -1112,7 +1171,17 @@ def spectrolaminar_readout(
     a stated factor of 0.5 that halves the layer-4-relative position. The factor is not calibrated, so the
     depths are not physical distances in metres.
     """
-    signal_arr = np.asarray(signal_arr, dtype=np.float32)
+    if n_contacts is not None:
+        if (
+            isinstance(n_contacts, bool)
+            or not isinstance(n_contacts, (int, np.integer))
+            or int(n_contacts) < 1
+        ):
+            raise ValueError(f"n_contacts must be a positive integer or None; got {n_contacts!r}")
+        n_contacts = int(n_contacts)
+    jdtype = _infer_proxy_dtype(signal_arr)
+    np_dtype = np.float64 if jdtype == jnp.float64 else np.float32
+    signal_arr = np.asarray(signal_arr, dtype=np_dtype)
     T, N = signal_arr.shape
 
     area_indices = []
@@ -1130,10 +1199,10 @@ def spectrolaminar_readout(
             "area": area,
             "n_neurons": 0,
             "n_contacts": 0,
-            "freq_hz": np.array([], dtype=np.float32),
-            "relative_power": np.array([], dtype=np.float32),
-            "alpha_beta": np.array([], dtype=np.float32),
-            "gamma": np.array([], dtype=np.float32),
+            "freq_hz": np.array([], dtype=np_dtype),
+            "relative_power": np.array([], dtype=np_dtype),
+            "alpha_beta": np.array([], dtype=np_dtype),
+            "gamma": np.array([], dtype=np_dtype),
             "pos_from_l4": np.array([], dtype=np.float32),
             "contact_depths_m": np.array([], dtype=np.float32),
             "metadata": _spectrolaminar_readout_metadata(),
@@ -1145,8 +1214,8 @@ def spectrolaminar_readout(
 
     if n_contacts is not None and len(area_indices) > n_contacts:
         pos_sorted = np.argsort(pos_from_l4_list)
-        contact_indices = pos_sorted[:: len(pos_sorted) // n_contacts][:n_contacts]
-        contact_indices = sorted(contact_indices)
+        sel = np.linspace(0, len(pos_sorted) - 1, n_contacts).round().astype(int)
+        contact_indices = pos_sorted[sel].tolist()
         psd_pooled = psd[:, contact_indices]
         pos_contacts = [pos_from_l4_list[i] for i in contact_indices]
     else:
@@ -1160,13 +1229,13 @@ def spectrolaminar_readout(
         "area": area,
         "n_neurons": int(len(area_indices)),
         "n_contacts": int(psd_pooled.shape[1]),
-        "freq_hz": np.asarray(freqs, dtype=np.float32),
-        "relative_power": np.asarray(psd_norm[:, contact_indices], dtype=np.float32),
+        "freq_hz": np.asarray(freqs, dtype=np_dtype),
+        "relative_power": np.asarray(psd_norm[:, contact_indices], dtype=np_dtype),
         "alpha_beta": np.asarray(
-            bandpower.get("alpha_beta", np.zeros(len(contact_indices))), dtype=np.float32
+            bandpower.get("alpha_beta", np.zeros(len(contact_indices))), dtype=np_dtype
         ),
         "gamma": np.asarray(
-            bandpower.get("gamma", np.zeros(len(contact_indices))), dtype=np.float32
+            bandpower.get("gamma", np.zeros(len(contact_indices))), dtype=np_dtype
         ),
         "pos_from_l4": np.asarray(pos_contacts, dtype=np.float32),
         "contact_depths_m": np.asarray(pos_contacts, dtype=np.float32) * 0.5,
@@ -1254,11 +1323,17 @@ def cross_area_coherence(
     declared refusal, never a silent NaN. Inputs must be finite 1D series
     of equal length; violations fail closed. ``nperseg`` is returned.
     """
+    if isinstance(dt_ms, bool):
+        raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
     dt = float(dt_ms)
     if not np.isfinite(dt) or dt <= 0.0:
         raise ValueError(f"dt_ms must be finite and > 0; got {dt_ms!r}")
-    xa = np.asarray(x, dtype=np.float64).ravel()
-    ya = np.asarray(y, dtype=np.float64).ravel()
+    xa = np.asarray(x, dtype=np.float64)
+    ya = np.asarray(y, dtype=np.float64)
+    if xa.ndim != 1 or ya.ndim != 1:
+        raise ValueError(
+            f"x and y must be 1D series; got shapes {xa.shape} vs {ya.shape}"
+        )
     if xa.shape != ya.shape:
         raise ValueError(f"x and y must have equal length; got {xa.shape} vs {ya.shape}")
     t = int(xa.shape[0])
@@ -1269,8 +1344,22 @@ def cross_area_coherence(
             f"cross_area_coherence inputs x and y (len={t}) must be finite; "
             "remove NaN/Inf samples before computing coherence"
         )
+    if isinstance(n_freqs, bool) or not isinstance(n_freqs, (int, np.integer)) or int(n_freqs) < 1:
+        raise ValueError(f"n_freqs must be a positive integer; got {n_freqs!r}")
     fs = 1000.0 / dt
-    freqs = np.linspace(float(freq_min), float(freq_max), int(n_freqs))
+    if isinstance(freq_min, bool) or isinstance(freq_max, bool):
+        raise ValueError(
+            f"freq_min and freq_max must be finite real numbers; got {freq_min!r}, {freq_max!r}"
+        )
+    fmin = float(freq_min)
+    fmax = float(freq_max)
+    nyquist = fs / 2.0
+    if not (math.isfinite(fmin) and math.isfinite(fmax) and 0.0 <= fmin < fmax <= nyquist):
+        raise ValueError(
+            f"freq bounds must satisfy 0 <= freq_min < freq_max <= fs / 2 ({nyquist}); "
+            f"got freq_min={freq_min!r}, freq_max={freq_max!r}"
+        )
+    freqs = np.linspace(fmin, fmax, int(n_freqs))
 
     # At least 8 half-overlapping segments (K = 2T/seg - 1): one segment gives
     # coherence 1 at every bin, K segments bias independent signals by ~1/K (T-12).
@@ -1401,12 +1490,24 @@ def csd_tensor(phi_e_proxy: jax.Array | CanonicalSource, dz: jax.Array | float) 
     ``n_contacts < 3`` (the stencil is undefined with fewer than 3 points).
     """
     phi_e_proxy, _ = _unwrap_probe_input(phi_e_proxy)
-    n_contacts = phi_e_proxy.shape[-1]
+    phi_arr = jnp.asarray(phi_e_proxy)
+    if phi_arr.ndim < 1:
+        raise ValueError(f"phi_e_proxy must have at least 1 dimension; got shape {phi_arr.shape}")
+    if not jnp.issubdtype(phi_arr.dtype, jnp.floating):
+        phi_arr = phi_arr.astype(jnp.float32)
+    if not _holds_tracer(dz):
+        if isinstance(dz, bool):
+            raise ValueError(f"dz must be finite and nonzero; got {dz!r}")
+        dz_f = float(dz)
+        if not math.isfinite(dz_f) or dz_f == 0.0:
+            raise ValueError(f"dz must be finite and nonzero; got {dz!r}")
+    n_contacts = phi_arr.shape[-1]
     if n_contacts < 3:
-        return jnp.zeros_like(phi_e_proxy)
-    dz = jnp.asarray(dz, dtype=phi_e_proxy.dtype)
-    padded = jnp.pad(phi_e_proxy, ((0, 0), (1, 1)), mode="edge")
-    return -(padded[:, 2:] - 2.0 * padded[:, 1:-1] + padded[:, :-2]) / (dz * dz)
+        return jnp.zeros_like(phi_arr)
+    dz_arr = jnp.asarray(dz, dtype=phi_arr.dtype)
+    pad_width = ((0, 0),) * (phi_arr.ndim - 1) + ((1, 1),)
+    padded = jnp.pad(phi_arr, pad_width, mode="edge")
+    return -(padded[..., 2:] - 2.0 * padded[..., 1:-1] + padded[..., :-2]) / (dz_arr * dz_arr)
 
 
 def cable_filter_tau(
@@ -1454,7 +1555,8 @@ def cable_filter_tau(
     tau_ms[cell_type_arr == "SST"] = tau_sst_ms
     tau_ms[cell_type_arr == "VIP"] = tau_vip_ms
 
-    return jnp.asarray(tau_ms / 1000.0, dtype=jnp.float32)
+    jdtype = _infer_proxy_dtype(depth_z)
+    return jnp.asarray(tau_ms / 1000.0, dtype=jdtype)
 
 
 def cable_filter_sources(
@@ -1536,17 +1638,25 @@ def cable_filter_sources(
         raise ValueError(
             f"tau_s length {tau_s.shape[0]} does not match sources width {sources.shape[1]}"
         )
-    if int(order) != order or order < 1:
+    if isinstance(order, bool) or not isinstance(order, (int, np.integer)) or int(order) < 1:
         raise ValueError(f"order must be a positive integer, got {order!r}")
-    if not isinstance(tau_s, jax.core.Tracer):
+    order = int(order)
+    if not _holds_tracer(tau_s):
         tau_s_np = np.asarray(tau_s)
-        if np.any(tau_s_np <= 0):
+        if tau_s_np.size > 0 and (not np.all(np.isfinite(tau_s_np)) or np.any(tau_s_np <= 0)):
             raise ValueError(
-                f"tau_s must be strictly positive, got range "
+                f"tau_s must be finite and strictly positive, got range "
                 f"[{float(tau_s_np.min())}, {float(tau_s_np.max())}]"
             )
-
-    dt_s = dt_ms / 1000.0
+    if not _holds_tracer(dt_ms):
+        if isinstance(dt_ms, bool):
+            raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+        dt_ms_f = float(dt_ms)
+        if not math.isfinite(dt_ms_f) or dt_ms_f <= 0.0:
+            raise ValueError(f"dt_ms must be finite and > 0, got {dt_ms!r}")
+        dt_s = dt_ms_f / 1000.0
+    else:
+        dt_s = dt_ms / 1000.0
     x_ratio = jnp.asarray(dt_s, dtype=jdtype) / tau_s
     alpha = jnp.where(x_ratio < 1e-4, -jnp.expm1(-x_ratio), 1.0 - jnp.exp(-x_ratio))
 
