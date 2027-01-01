@@ -98,24 +98,37 @@ def hessian_conditioning(
     loss_fn: Callable[[jax.Array], jax.Array],
     theta,
     *,
-    rank_tol: float = 1e-10,
+    rank_tol: float | None = None,
 ) -> HessianConditionReport:
     """Compute the symmetrized exact Hessian spectrum and ill-conditioned directions.
 
     ``effective_rank`` counts eigenvalues with ``|lambda| > rank_tol * max(|lambda|)``.
     ``condition_number`` is ``lambda_max / lambda_min`` when strictly positive definite
     (all eigenvalues positive and above tolerance), else ``inf``.
+    When ``rank_tol`` is ``None``, defaults to ``p * eps`` using the machine epsilon of
+    the Hessian's output dtype (e.g. float32 unless x64 is enabled).
     """
-    tol = float(rank_tol)
-    if not np.isfinite(tol) or tol < 0.0:
-        raise ValueError(f"rank_tol must be finite and non-negative; got {rank_tol!r}")
+    tol_override: float | None = None
+    if rank_tol is not None:
+        tol_override = float(rank_tol)
+        if not np.isfinite(tol_override) or tol_override < 0.0:
+            raise ValueError(f"rank_tol must be finite and non-negative; got {rank_tol!r}")
 
     th_np = _as_finite_1d(theta, "theta")
     th = jnp.asarray(th_np)
-    hess = np.asarray(jax.hessian(loss_fn)(th), dtype=float)
+    hess_raw = np.asarray(jax.hessian(loss_fn)(th))
+    if np.iscomplexobj(hess_raw):
+        raise ValueError("Hessian must be real-valued")
+    eps = (
+        float(np.finfo(hess_raw.dtype).eps)
+        if np.issubdtype(hess_raw.dtype, np.floating)
+        else float(np.finfo(float).eps)
+    )
+    hess = hess_raw.astype(float)
     if hess.shape != (th_np.size, th_np.size) or not np.all(np.isfinite(hess)):
         raise ValueError(f"Hessian must be finite with shape ({th_np.size}, {th_np.size}); got {hess.shape}")
     hess_sym = 0.5 * (hess + hess.T)
+    tol = tol_override if tol_override is not None else float(th_np.size * eps)
 
     # eigh returns ascending order; reverse to descending
     evals_asc, evecs_asc = np.linalg.eigh(hess_sym)
@@ -201,7 +214,8 @@ def cluster_bootstrap_ci(
 
     Resamples whole clusters or contiguous time blocks with replacement to preserve
     within-cluster or temporal autocorrelation. ``variance_inflation_factor`` is
-    ``(se_cluster / se_iid) ** 2`` when ``compare_iid=True`` and ``se_iid > 0``.
+    ``(se_cluster / se_iid) ** 2`` when ``compare_iid=True`` and ``se_iid > 0``,
+    else ``None``. Raises ``ValueError`` if any bootstrap replicate is non-finite.
     """
     a = _validate_alpha(alpha)
     if not isinstance(n_boot, (int, np.integer)) or n_boot < 2:
@@ -226,7 +240,10 @@ def cluster_bootstrap_ci(
     for b in range(int(n_boot)):
         draw = rng.integers(0, n_clusters, size=n_clusters)
         idx = np.concatenate([blocks[k] for k in draw])
-        boot_cluster[b] = float(fit_fn(arr[idx]))
+        val = float(fit_fn(arr[idx]))
+        if not np.isfinite(val):
+            raise ValueError(f"fit_fn returned non-finite cluster bootstrap replicate at draw {b}: {val!r}")
+        boot_cluster[b] = val
 
     q_lo, q_hi = 100.0 * (0.5 * a), 100.0 * (1.0 - 0.5 * a)
     se_cluster = float(np.std(boot_cluster, ddof=1))
@@ -241,10 +258,13 @@ def cluster_bootstrap_ci(
         boot_iid = np.empty(int(n_boot), dtype=float)
         for b in range(int(n_boot)):
             idx = rng.integers(0, n, size=n)
-            boot_iid[b] = float(fit_fn(arr[idx]))
+            val = float(fit_fn(arr[idx]))
+            if not np.isfinite(val):
+                raise ValueError(f"fit_fn returned non-finite i.i.d. bootstrap replicate at draw {b}: {val!r}")
+            boot_iid[b] = val
         se_iid = float(np.std(boot_iid, ddof=1))
         ci_iid_lo, ci_iid_hi = (float(x) for x in np.percentile(boot_iid, [q_lo, q_hi]))
-        vif = float((se_cluster / se_iid) ** 2) if se_iid > 0.0 else float("inf")
+        vif = float((se_cluster / se_iid) ** 2) if se_iid > 0.0 else None
 
     return ClusterBootstrapCIReport(
         estimate=est,
@@ -267,6 +287,18 @@ def _interpolate_crossings(
     threshold: float,
     theta_hat: float,
 ) -> tuple[float | None, float | None, bool, bool]:
+    if not np.isfinite(threshold) or not np.isfinite(theta_hat):
+        raise ValueError(f"threshold and theta_hat must be finite; got {threshold!r}, {theta_hat!r}")
+    if not np.all(np.isfinite(profile_loss)):
+        bad = np.flatnonzero(~np.isfinite(profile_loss)).tolist()
+        raise ValueError(f"profile_loss must contain only finite values; non-finite at indices {bad}")
+    nearest = int(np.argmin(np.abs(grid - theta_hat)))
+    if profile_loss[nearest] > threshold:
+        raise ValueError(
+            f"profile_loss at nearest grid point to theta_hat ({grid[nearest]!r}) "
+            f"exceeds threshold ({profile_loss[nearest]!r} > {threshold!r})"
+        )
+
     above = profile_loss > threshold
     left_mask = grid <= theta_hat
     right_mask = grid >= theta_hat
@@ -278,8 +310,12 @@ def _interpolate_crossings(
         i = int(left_idx[-1])
         bounded_low = True
         if i + 1 < grid.size and profile_loss[i + 1] <= threshold:
-            frac = (threshold - profile_loss[i]) / (profile_loss[i + 1] - profile_loss[i])
-            ci_low = float(grid[i] + frac * (grid[i + 1] - grid[i]))
+            denom = profile_loss[i + 1] - profile_loss[i]
+            if np.isfinite(denom) and denom != 0.0:
+                frac = (threshold - profile_loss[i]) / denom
+                ci_low = float(grid[i] + frac * (grid[i + 1] - grid[i]))
+            else:
+                ci_low = float(grid[i])
         else:
             ci_low = float(grid[i])
 
@@ -290,10 +326,17 @@ def _interpolate_crossings(
         j = int(right_idx[0])
         bounded_high = True
         if j - 1 >= 0 and profile_loss[j - 1] <= threshold:
-            frac = (threshold - profile_loss[j - 1]) / (profile_loss[j] - profile_loss[j - 1])
-            ci_high = float(grid[j - 1] + frac * (grid[j] - grid[j - 1]))
+            denom = profile_loss[j] - profile_loss[j - 1]
+            if np.isfinite(denom) and denom != 0.0:
+                frac = (threshold - profile_loss[j - 1]) / denom
+                ci_high = float(grid[j - 1] + frac * (grid[j] - grid[j - 1]))
+            else:
+                ci_high = float(grid[j])
         else:
             ci_high = float(grid[j])
+
+    if ci_low is not None and ci_high is not None and ci_low > ci_high:
+        raise ValueError(f"Interpolated CI is inverted: ci_low ({ci_low!r}) > ci_high ({ci_high!r})")
 
     return ci_low, ci_high, bounded_low, bounded_high
 
@@ -346,7 +389,7 @@ def profile_likelihood_ci(
     if optimize_nuisance and nuisance_idx.size > 0:
         def _build_full(val: float, nuis: jax.Array) -> jax.Array:
             full = jnp.zeros((p,), dtype=nuis.dtype)
-            full = full.at[idx].set(val)
+            full = full.at[idx].set(jnp.asarray(val, dtype=nuis.dtype))
             return full.at[nuisance_idx].set(nuis)
 
         vg_cache = jax.jit(jax.value_and_grad(lambda nuis, val: loss_fn(_build_full(val, nuis))))
@@ -355,19 +398,26 @@ def profile_likelihood_ci(
             lv, gv = vg_cache(jnp.asarray(nuis_np), float(val))
             return float(lv), np.asarray(gv, dtype=float)
 
-        nuis_init = th_hat[nuisance_idx].copy()
-        for k, val in enumerate(g):
-            res = minimize(
-                _val_and_grad,
-                nuis_init,
-                args=(float(val),),
-                method="BFGS",
-                jac=True,
-                options={"maxiter": int(maxiter)},
-            )
-            profile_loss[k] = float(res.fun)
-            if np.all(np.isfinite(res.x)):
-                nuis_init = res.x.copy()
+        th_val = float(th_hat[idx])
+        right_indices = np.flatnonzero(g >= th_val)
+        left_indices = np.flatnonzero(g < th_val)[::-1]
+        for branch in (right_indices, left_indices):
+            nuis_init = th_hat[nuisance_idx].copy()
+            for k in branch:
+                res = minimize(
+                    _val_and_grad,
+                    nuis_init,
+                    args=(float(g[k]),),
+                    method="BFGS",
+                    jac=True,
+                    options={"maxiter": int(maxiter)},
+                )
+                if res.success and np.isfinite(res.fun) and np.all(np.isfinite(res.x)):
+                    profile_loss[k] = float(res.fun)
+                    nuis_init = res.x.copy()
+                else:
+                    profile_loss[k] = float("nan")
+                    nuis_init = th_hat[nuisance_idx].copy()
     else:
         for k, val in enumerate(g):
             th_eval = th_hat.copy()

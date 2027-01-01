@@ -69,6 +69,8 @@ def _raw_jacobian(observable: Callable, th: jax.Array) -> np.ndarray:
     jac = np.asarray(jax.jacfwd(lambda t: jnp.ravel(observable(t)))(th))
     if jac.ndim != 2 or jac.shape[1] != th.size:
         raise ValueError(f"observable must map theta [{th.size}] to an array; got Jacobian shape {jac.shape}")
+    if np.iscomplexobj(jac):
+        raise ValueError("observable must be real-valued; got complex Jacobian")
     if not np.all(np.isfinite(jac)):
         raise ValueError("observable Jacobian is not finite at theta")
     return jac
@@ -80,7 +82,10 @@ def whitened_jacobian(observable: Callable, theta, *, noise_sigma=1.0) -> np.nda
     ``noise_sigma`` is a positive scalar or a length-``m`` vector (per-output std).
     """
     jac = _raw_jacobian(observable, _theta(theta))
-    return jac / _sigma(noise_sigma, jac.shape[0])[:, None]
+    whitened = jac / _sigma(noise_sigma, jac.shape[0])[:, None]
+    if not np.all(np.isfinite(whitened)):
+        raise ValueError("whitened Jacobian is not finite after dividing by noise_sigma")
+    return whitened
 
 
 def fisher_report(
@@ -94,7 +99,8 @@ def fisher_report(
 
     ``noise_sigma``: positive scalar (all rows) or a vector over the stacked rows.
     ``rank_tol``: absolute singular-value threshold; default ``max(m, p) * eps * s_max`` with ``eps`` of
-    the observables' Jacobian dtype (float32 unless x64 is enabled), so a float32 run uses ``~1e-7``.
+    the coarsest observable Jacobian dtype (float32 unless all observables are float64), so a float32
+    run uses ``~1e-7``.
     """
     obs = list(observables)
     if not obs or not all(callable(f) for f in obs):
@@ -103,9 +109,11 @@ def fisher_report(
         raise ValueError(f"rank_tol must be a finite value >= 0; got {rank_tol!r}")
     th = _theta(theta)
     raw = [_raw_jacobian(f, th) for f in obs]
-    eps = float(np.finfo(np.result_type(*[j.dtype for j in raw])).eps)  # observable precision, not sigma's
+    eps = max(float(np.finfo(j.dtype).eps) for j in raw)  # coarsest observable precision, not sigma's
     stacked = np.vstack(raw)
     stacked = stacked / _sigma(noise_sigma, stacked.shape[0])[:, None]
+    if not np.all(np.isfinite(stacked)):
+        raise ValueError("whitened Jacobian is not finite after dividing by noise_sigma")
     m, p = stacked.shape
     _, s, vh = np.linalg.svd(stacked, full_matrices=True)
     tol = float(rank_tol) if rank_tol is not None else float(max(m, p) * eps * (s[0] if s.size else 0.0))
