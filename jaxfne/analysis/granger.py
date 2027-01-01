@@ -22,13 +22,17 @@ from typing import Any
 import numpy as np
 
 
+_MAX_AF_COND = 1e12
+_MAX_SPECTRAL_RADIUS = 1.0 - 1e-12
+
+
 def _checked_trace(name: str, values: Any, n: int | None = None) -> np.ndarray:
     """Finite 1-D float trace, refusing the rest by name."""
-    arr = np.asarray(values, dtype=float).ravel()
+    arr = np.asarray(values, dtype=float)
     if arr.ndim != 1 or arr.size == 0:
         raise ValueError(
             f"granger {name} is not realized: it takes a non-empty 1-D trace; "
-            f"got shape {np.asarray(values).shape!r}"
+            f"got shape {arr.shape!r}"
         )
     if not bool(np.isfinite(arr).all()):
         raise ValueError(f"granger {name} must stay finite")
@@ -49,18 +53,21 @@ def granger_spectral(
 ) -> dict[str, np.ndarray]:
     """Spectral Granger causality between two traces (Geweke 1982).
 
-    Fits a bivariate ``VAR(order)`` by least squares, forms the spectral
-    transfer ``H(f) = A(f)^{-1}`` with
+    Fits a bivariate ``VAR(order)`` by least squares to demeaned traces, forms
+    the spectral transfer ``H(f) = A(f)^{-1}`` with
     ``A(f) = I - sum_k A_k exp(-2j pi f k dt)`` and the spectral density
     ``S(f) = H(f) Sigma H(f)*``, then::
 
         gc_{x->y}(f) = ln(S_yy / (S_yy - (Sigma_xx - Sigma_xy^2/Sigma_yy) |H_yx|^2)).
 
-    ``dt_ms`` is finite and > 0; ``order`` is an int >= 1; the traces need
-    at least ``3 * order`` samples after the lag window (fewer leave the
+    ``dt_ms`` is finite and > 0; ``order`` is an int >= 1; traces are 1-D and
+    need at least ``3 * order`` samples after the lag window (fewer leave the
     least-squares fit underdetermined and are refused); every ``freqs_hz``
-    entry lies in ``(0, Nyquist]`` (anything else is refused, never
-    clipped). Returns ``{"freqs_hz", "gc_xy", "gc_yx"}`` float arrays
+    entry lies in ``(0, Nyquist]`` in a 1-D array (anything else is refused,
+    never clipped). Rank-deficient design matrices, non-stationary VAR fits
+    (companion spectral radius >= 1), singular residual covariances,
+    ill-conditioned transfers, and non-positive Geweke denominators are
+    refused. Returns ``{"freqs_hz", "gc_xy", "gc_yx"}`` float arrays
     (``gc_xy`` is ``x -> y``). Non-negative up to least-squares noise:
     tiny negative values from an exactly uncoupled fit clip at 0.0.
     """
@@ -92,15 +99,20 @@ def granger_spectral(
             "granger_spectral: a constant series (zero variance) has no directed spectrum; "
             "the spectra are undefined, not zero"
         )
-    freqs = np.asarray(freqs_hz, dtype=float).ravel()
-    if freqs.size == 0 or not bool(np.isfinite(freqs).all()):
-        raise ValueError("granger freqs_hz takes a non-empty finite array")
+    freqs = np.asarray(freqs_hz, dtype=float)
+    if freqs.ndim != 1 or freqs.size == 0 or not bool(np.isfinite(freqs).all()):
+        raise ValueError(
+            f"granger freqs_hz takes a non-empty 1-D finite array; got shape {freqs.shape!r}"
+        )
     nyquist = 1000.0 / (2.0 * dt)
     if bool((freqs <= 0.0).any()) or bool((freqs > nyquist).any()):
         raise ValueError(
             f"granger freqs_hz={freqs!r} is not realized: every entry lies in "
             f"(0, Nyquist] with Nyquist={nyquist} Hz at dt_ms={dt}"
         )
+    # Demean so DC offsets are not absorbed into autoregressive lags.
+    xa = xa - float(np.mean(xa))
+    ya = ya - float(np.mean(ya))
     # VAR(order) by least squares: Y = Z @ B, Z rows are the 2*order lags.
     cols = []
     for k in range(1, order + 1):
@@ -108,7 +120,12 @@ def granger_spectral(
         cols.append(ya[order - k : n - k])
     Z = np.column_stack(cols)
     Y = np.column_stack([xa[order:], ya[order:]])
-    coef, _, _, _ = np.linalg.lstsq(Z, Y, rcond=None)
+    coef, _, rank, _ = np.linalg.lstsq(Z, Y, rcond=None)
+    if rank < 2 * order:
+        raise ValueError(
+            f"granger VAR({order}) design matrix is rank-deficient "
+            f"(rank={rank} < {2 * order})"
+        )
     resid = Y - Z @ coef
     dof = resid.shape[0] - 2 * order
     sigma = (resid.T @ resid) / dof
@@ -119,14 +136,40 @@ def granger_spectral(
         Aks[k, 0, 1] = coef[2 * k + 1, 0]
         Aks[k, 1, 0] = coef[2 * k, 1]
         Aks[k, 1, 1] = coef[2 * k + 1, 1]
-    sxx, sxy, syy = sigma[0, 0], sigma[0, 1], sigma[1, 1]
+    dim = 2 * order
+    companion = np.zeros((dim, dim), dtype=float)
+    for k in range(order):
+        companion[:2, 2 * k : 2 * (k + 1)] = Aks[k]
+    if order > 1:
+        companion[2:, : dim - 2] = np.eye(dim - 2)
+    spectral_radius = float(np.max(np.abs(np.linalg.eigvals(companion))))
+    if not math.isfinite(spectral_radius) or spectral_radius >= _MAX_SPECTRAL_RADIUS:
+        raise ValueError(
+            f"granger VAR({order}) fit is non-stationary "
+            f"(companion spectral radius={spectral_radius:.6g} >= 1.0)"
+        )
+    sxx, sxy, syy = float(sigma[0, 0]), float(sigma[0, 1]), float(sigma[1, 1])
+    if not (math.isfinite(sxx) and math.isfinite(sxy) and math.isfinite(syy)):
+        raise ValueError(
+            "granger_spectral: residual covariance under the VAR fit is non-finite"
+        )
     if not (sxx > 0.0 and syy > 0.0):
         raise ValueError(
             "granger_spectral: a series has zero residual variance under the VAR fit "
             "(constant or exactly predicted), so its directed spectra are undefined, not zero"
         )
-    cond_xx = sxx - sxy * sxy / syy if syy > 0.0 else 0.0
-    cond_yy = syy - sxy * sxy / sxx if sxx > 0.0 else 0.0
+    cond_xx = sxx - sxy * sxy / syy
+    cond_yy = syy - sxy * sxy / sxx
+    if not (
+        math.isfinite(cond_xx)
+        and math.isfinite(cond_yy)
+        and cond_xx > 1e-12 * sxx
+        and cond_yy > 1e-12 * syy
+    ):
+        raise ValueError(
+            "granger_spectral: residual covariance is singular (collinear innovations), "
+            "so the directed spectra are undefined"
+        )
     gc_xy = np.zeros_like(freqs)
     gc_yx = np.zeros_like(freqs)
     eye = np.eye(2)
@@ -136,6 +179,12 @@ def granger_spectral(
             Aks[k] * complex(math.cos(phase * (k + 1)), math.sin(phase * (k + 1)))
             for k in range(order)
         )
+        cond_af = float(np.linalg.cond(Af))
+        if not math.isfinite(cond_af) or cond_af >= _MAX_AF_COND:
+            raise ValueError(
+                f"granger VAR({order}) transfer is ill-conditioned or singular at f={f} Hz "
+                f"(cond={cond_af:.3e}): the fit is degenerate there; pass a smaller order"
+            )
         try:
             H = np.linalg.inv(Af)
         except np.linalg.LinAlgError:
@@ -146,12 +195,29 @@ def granger_spectral(
             )
         S = H @ sigma @ H.conj().T
         s_yy, s_xx = float(S[1, 1].real), float(S[0, 0].real)
-        if cond_xx > 0.0 and s_yy > 0.0:
-            den_xy = syy * abs(H[1, 1] + (sxy / syy) * H[1, 0]) ** 2
-            gc_xy[i] = math.log1p(cond_xx * abs(H[1, 0]) ** 2 / max(den_xy, 1e-300))
-        if cond_yy > 0.0 and s_xx > 0.0:
-            den_yx = sxx * abs(H[0, 0] + (sxy / sxx) * H[0, 1]) ** 2
-            gc_yx[i] = math.log1p(cond_yy * abs(H[0, 1]) ** 2 / max(den_yx, 1e-300))
+        if not (math.isfinite(s_yy) and math.isfinite(s_xx) and s_yy > 0.0 and s_xx > 0.0):
+            raise ValueError(
+                f"granger VAR({order}) spectral density is non-positive or non-finite at f={f} Hz"
+            )
+        den_xy = syy * abs(H[1, 1] + (sxy / syy) * H[1, 0]) ** 2
+        den_yx = sxx * abs(H[0, 0] + (sxy / sxx) * H[0, 1]) ** 2
+        if not (
+            math.isfinite(den_xy)
+            and den_xy > 0.0
+            and math.isfinite(den_yx)
+            and den_yx > 0.0
+        ):
+            raise ValueError(
+                f"granger VAR({order}) Geweke denominator is non-positive or non-finite at f={f} Hz"
+            )
+        val_xy = math.log1p(cond_xx * abs(H[1, 0]) ** 2 / den_xy)
+        val_yx = math.log1p(cond_yy * abs(H[0, 1]) ** 2 / den_yx)
+        if not (math.isfinite(val_xy) and math.isfinite(val_yx)):
+            raise ValueError(
+                f"granger VAR({order}) produced non-finite spectral causality at f={f} Hz"
+            )
+        gc_xy[i] = val_xy
+        gc_yx[i] = val_yx
     return {
         "freqs_hz": freqs.copy(),
         "gc_xy": np.maximum(gc_xy, 0.0),
@@ -164,7 +230,7 @@ def directionality_index(gc_xy: Any, gc_yx: Any) -> np.ndarray:
 
     Elementwise ``(gc_xy - gc_yx) / (gc_xy + gc_yx)`` over scalars or
     broadcastable arrays; ``0/0`` (no coupling either way) reads as 0.0,
-    never NaN. Finite inputs only.
+    never NaN. Finite, non-negative inputs only.
     """
     a = np.asarray(gc_xy, dtype=float)
     b = np.asarray(gc_yx, dtype=float)
@@ -176,6 +242,8 @@ def directionality_index(gc_xy: Any, gc_yx: Any) -> np.ndarray:
         )
     if not bool(np.isfinite(a).all()) or not bool(np.isfinite(b).all()):
         raise ValueError("directionality inputs must stay finite")
+    if bool((a < 0.0).any()) or bool((b < 0.0).any()):
+        raise ValueError("directionality inputs must be non-negative")
     denom = a + b
     out = np.zeros_like(denom)
     nz = denom != 0.0
