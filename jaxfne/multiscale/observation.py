@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import jax
@@ -13,6 +14,14 @@ from jaxfne.fields.solvers import experimental_poisson_1d
 from jaxfne.validation import _holds_tracer
 
 _VALID_SOURCE_CLASSES = frozenset({"physical_dipolar", "neural_mass_dipole_proxy"})
+
+
+def _as_float_array(value: Any, dtype: Any = None) -> jax.Array:
+    arr = jnp.asarray(value)
+    if jnp.issubdtype(arr.dtype, jnp.floating):
+        return arr if dtype is None else arr.astype(dtype)
+    target = (jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32) if dtype is None else dtype
+    return arr.astype(target)
 
 
 def conserved_dipole_sources(
@@ -31,7 +40,7 @@ def conserved_dipole_sources(
         Dict with ``currents_nA`` (soma ``-I_ax``, dendrite ``+I_ax``, zero net sum),
         ``dipole_Am``, ``net_current_nA``, and ``source_class='physical_dipolar'``.
     """
-    i_ax = jnp.asarray(i_axial_nA)
+    i_ax = _as_float_array(i_axial_nA)
     zs = jnp.asarray(z_soma_m, dtype=i_ax.dtype)
     zd = jnp.asarray(z_dend_m, dtype=i_ax.dtype)
     dz = zd - zs
@@ -72,11 +81,17 @@ def laminar_csd_from_dipole(
     When ``column_area_m2 is None``, preserves unscaled ``nA`` proxy semantics and records
     ``units="nA_proxy_unscaled"``.
     """
+    if not (math.isfinite(float(dz_bin_m)) and float(dz_bin_m) > 0.0):
+        raise ValueError(f"dz_bin_m must be finite and > 0, got {dz_bin_m}")
     if not (0 <= idx_soma < n_bins and 0 <= idx_dend < n_bins and idx_soma != idx_dend):
         raise ValueError("idx_soma and idx_dend must be distinct valid bin indices")
     if column_area_m2 is not None and column_area_m2 <= 0.0:
         raise ValueError(f"column_area_m2 must be > 0, got {column_area_m2}")
-    i_ax = jnp.asarray(i_axial_nA)
+    i_ax = _as_float_array(i_axial_nA)
+    if i_ax.ndim not in (1, 2):
+        raise ValueError(f"i_axial_nA must be 1-D or 2-D, got shape {i_ax.shape}")
+    if i_ax.shape[0] < 1:
+        raise ValueError(f"i_axial_nA must have at least 1 time step, got shape {i_ax.shape}")
     if i_ax.ndim == 1:
         i_ax = i_ax[:, None]
     i_sum = jnp.sum(i_ax, axis=1)  # (T,)
@@ -122,6 +137,8 @@ def onesided_psd_and_bandpower(
         raise ValueError(f"f_hi_hz ({f_hi_hz}) must be >= f_lo_hz ({f_lo_hz})")
     dt = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
     x = jnp.asarray(signal, dtype=dt)
+    if x.ndim != 1:
+        raise ValueError(f"signal must be 1-D, got shape {x.shape}")
     n = int(x.shape[0])
     if n < 2:
         raise ValueError(f"signal must have at least 2 samples, got {n}")
@@ -157,7 +174,7 @@ def population_dipole_from_psp(
     orientation_vec: jax.Array,
 ) -> dict[str, Any]:
     """Explicitly typed phenomenological mapping from neural-mass PSP (mV) to dipole (A*m)."""
-    psp = jnp.asarray(psp_mV)
+    psp = _as_float_array(psp_mV)
     scale = jnp.asarray(dipole_moment_scale_Am_per_mV, dtype=psp.dtype)
     ori = jnp.asarray(orientation_vec, dtype=psp.dtype)
     # Inside ``jax.jit`` the converted arrays are traced even when the inputs are fixed: judge those at compile time.
@@ -199,15 +216,34 @@ def combine_multiscale_eeg(
     ``neural_mass_dipole_proxy_V`` subtotals so model provenance is never conflated.
     """
     n_src = len(dipoles_Am)
+    if n_src == 0:
+        raise ValueError("dipoles_Am must be non-empty")
     if len(source_classes) != n_src:
         raise ValueError("dipoles_Am and source_classes must have matching length")
     for sc in source_classes:
         if sc not in _VALID_SOURCE_CLASSES:
             raise ValueError(f"Unknown source_class {sc!r}; expected one of {sorted(_VALID_SOURCE_CLASSES)}")
 
+    first = _as_float_array(dipoles_Am[0])
+    if first.ndim != 1:
+        raise ValueError(f"each entry in dipoles_Am must be 1-D (T,), got shape {first.shape} at index 0")
+    t_len = first.shape[0]
+    dip_arrays = [first]
+    for idx, dip in enumerate(dipoles_Am[1:], start=1):
+        d_arr = jnp.asarray(dip, dtype=first.dtype)
+        if d_arr.ndim != 1 or d_arr.shape[0] != t_len:
+            raise ValueError(
+                f"each entry in dipoles_Am must have matching 1-D shape ({t_len},), got {d_arr.shape} at index {idx}"
+            )
+        dip_arrays.append(d_arr)
+
     pos_np = jnp.asarray(positions_m)
     ori_np = jnp.asarray(orientations)
     sens_np = jnp.asarray(sensor_positions_m)
+    if pos_np.ndim < 1 or pos_np.shape[0] != n_src:
+        raise ValueError(f"positions_m must have first dimension {n_src}, got shape {pos_np.shape}")
+    if ori_np.ndim < 1 or ori_np.shape[0] != n_src:
+        raise ValueError(f"orientations must have first dimension {n_src}, got shape {ori_np.shape}")
     lead = eeg_sphere_leadfield(
         sens_np,
         pos_np,
@@ -217,14 +253,12 @@ def combine_multiscale_eeg(
     )
     # lead shape: (n_sensors, n_sources)
 
-    first = jnp.asarray(dipoles_Am[0])
-    total = jnp.zeros((first.shape[0], sens_np.shape[0]), dtype=first.dtype)
+    total = jnp.zeros((t_len, sens_np.shape[0]), dtype=first.dtype)
     phys = jnp.zeros_like(total)
     proxy = jnp.zeros_like(total)
 
-    for idx, (dip, sc) in enumerate(zip(dipoles_Am, source_classes)):
-        d_arr = jnp.asarray(dip, dtype=first.dtype)[:, None]  # (T, 1)
-        contrib = d_arr * lead[:, idx][None, :]  # (T, n_sensors)
+    for idx, (d_arr, sc) in enumerate(zip(dip_arrays, source_classes)):
+        contrib = d_arr[:, None] * lead[:, idx][None, :]  # (T, n_sensors)
         total = total + contrib
         if sc == "physical_dipolar":
             phys = phys + contrib

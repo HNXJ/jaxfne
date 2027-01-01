@@ -8,7 +8,7 @@ from typing import Any, Callable
 import jax
 import jax.numpy as jnp
 
-from jaxfne.hdp_rule import HDPRuleContext, get_hdp_rule
+from jaxfne.hdp_rule import HDPRuleContext, expected_aux_shape, get_hdp_rule
 
 _VALID_REDUCERS = frozenset({"mean", "sum", "last"})
 
@@ -160,17 +160,38 @@ def simulate_coupled_system(
     """
     if coupling_order not in (1, 2):
         raise ValueError(f"coupling_order must be 1 or 2, got {coupling_order!r}")
+    if n_macro_steps < 0:
+        raise ValueError(f"n_macro_steps must be >= 0, got {n_macro_steps}")
     substeps = _validate_graph(nodes, edges, dt_macro_ms, strict_units)
     node_list = _toposort_zero_delay_nodes(list(nodes), list(edges))
     edge_list = list(edges)
+    edge_params = params.get("edges", {})
+
+    edges_to: dict[str, list[tuple[int, CouplingEdge]]] = {n.name: [] for n in node_list}
+    for idx, e in enumerate(edge_list):
+        edges_to[e.dst].append((idx, e))
 
     # Probe initial observables at t=0 via a dry single-substep shape inference
     init_states = {n.name: n.init_state for n in node_list}
     probe_obs: dict[str, dict[str, jax.Array]] = {}
     for n in node_list:
-        ext_n = {k: v[0] for k, v in external_inputs.get(n.name, {}).items()}
+        ext_n = {
+            k: v[0] if (n_macro_steps > 0 and v.shape[0] > 0) else jnp.zeros(v.shape[1:], dtype=v.dtype)
+            for k, v in external_inputs.get(n.name, {}).items()
+        }
+        for _, e in edges_to[n.name]:
+            if e.dst_key not in ext_n and e.src in probe_obs and e.src_key in probe_obs[e.src]:
+                ep = edge_params.get(f"{e.src}->{e.dst}:{e.src_key}->{e.dst_key}", params)
+                ext_n[e.dst_key] = jnp.zeros_like(e.transform_fn(probe_obs[e.src][e.src_key], ep))
         _, obs0 = n.step_fn(n.init_state, ext_n, n.dt_ms, params.get(n.name, {}))
         probe_obs[n.name] = {k: jnp.zeros_like(val) for k, val in obs0.items()}
+
+    if n_macro_steps == 0:
+        empty_hist = {
+            n.name: {k: jnp.zeros((0, *val.shape), dtype=val.dtype) for k, val in probe_obs[n.name].items()}
+            for n in node_list
+        }
+        return init_states, empty_hist
 
     # Previous-step macro outputs for symmetric Strang midpoint coupling (coupling_order=2)
     prev_obs0 = {n.name: dict(probe_obs[n.name]) for n in node_list}
@@ -180,10 +201,6 @@ def simulate_coupled_system(
         for e in edge_list
     ]
     step_idx0 = jnp.asarray(0, dtype=jnp.int32)
-
-    edges_to: dict[str, list[tuple[int, CouplingEdge]]] = {n.name: [] for n in node_list}
-    for idx, e in enumerate(edge_list):
-        edges_to[e.dst].append((idx, e))
 
     def _macro_step(carry: tuple[dict[str, Any], list[jax.Array], jax.Array, dict[str, dict[str, jax.Array]]], t_idx: jax.Array):
         states, rings, step_idx, prev_obs = carry
@@ -317,8 +334,8 @@ def hdp_rule_to_subsystem_node(
     if dtype is None:
         dtype = jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32
     desc, rule_step = get_hdp_rule(rule_name)
-    aux_len = max(1, len(desc.aux_coords)) if desc.aux_coords else 1
-    aux0 = jnp.zeros((aux_len,), dtype=dtype) if init_aux is None else jnp.asarray(init_aux, dtype=dtype)
+    aux_shape = expected_aux_shape(desc, n_neurons=n_neurons, n_edges=n_edges)
+    aux0 = jnp.zeros(aux_shape, dtype=dtype) if init_aux is None else jnp.asarray(init_aux, dtype=dtype)
     w0 = jnp.ones((n_edges,), dtype=dtype) if init_w is None else jnp.asarray(init_w, dtype=dtype)
     h0 = jnp.ones((n_neurons, *desc.h_shape), dtype=dtype) if init_H is None else jnp.asarray(init_H, dtype=dtype)
     exc = jnp.zeros((n_edges,), dtype=bool) if exc_mask is None else jnp.asarray(exc_mask, dtype=bool)
@@ -391,8 +408,11 @@ def hdp_rule_to_subsystem_node(
             "w_mean": jnp.mean(w_n),
             "drive_bias_mean": jnp.mean(b_n),
         }
-        for idx, coord in enumerate(desc.aux_coords):
-            obs[coord] = aux_n[idx]
+        if len(desc.aux_coords) == 1:
+            obs[desc.aux_coords[0]] = aux_n
+        else:
+            for idx, coord in enumerate(desc.aux_coords):
+                obs[coord] = aux_n[..., idx]
         return next_st, obs
 
     return SubsystemNode(

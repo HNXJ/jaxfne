@@ -12,6 +12,14 @@ _VALID_SPIKE_MODES = frozenset({"hard", "ste", "smooth"})
 _VALID_INTEGRATORS = frozenset({"semi_implicit", "exponential_midpoint"})
 
 
+def _as_float_array(value: Any, dtype: Any = None) -> jax.Array:
+    arr = jnp.asarray(value)
+    if jnp.issubdtype(arr.dtype, jnp.floating):
+        return arr if dtype is None else arr.astype(dtype)
+    target = (jnp.float64 if jax.config.read("jax_enable_x64") else jnp.float32) if dtype is None else dtype
+    return arr.astype(target)
+
+
 @dataclass(frozen=True)
 class ChannelSpec:
     """Pure-JAX specification for an arbitrary ionic or synaptic conductance channel.
@@ -159,11 +167,11 @@ def build_conductance_cell_step(
     ch_tuple = tuple(channels)
 
     def init_fn(v_init_mV: jax.Array, params: dict[str, Any]) -> dict[str, Any]:
-        v_s = jnp.asarray(v_init_mV)
+        v_s = _as_float_array(v_init_mV)
         gates = {ch.name: ch.init_gates(v_s, params.get(ch.name, {})) for ch in ch_tuple}
         state: dict[str, Any] = {"v_soma_mV": v_s, "gates": gates}
         if g_axial_mS_cm2 > 0.0:
-            state["v_dend_mV"] = jnp.asarray(v_init_mV)
+            state["v_dend_mV"] = _as_float_array(v_init_mV, dtype=v_s.dtype)
         return state
 
     def step_fn(
@@ -172,7 +180,7 @@ def build_conductance_cell_step(
         dt_ms: float,
         params: dict[str, Any],
     ) -> tuple[dict[str, Any], dict[str, jax.Array]]:
-        v_s = state["v_soma_mV"]
+        v_s = _as_float_array(state["v_soma_mV"])
         dt = jnp.asarray(dt_ms, dtype=v_s.dtype)
         i_ext_s = inputs.get("i_ext_uA_cm2", jnp.zeros_like(v_s))
 
@@ -209,7 +217,7 @@ def build_conductance_cell_step(
                 v_d_next = None
                 i_ax_nA = jnp.zeros_like(v_s_next)
             else:
-                v_d = state["v_dend_mV"]
+                v_d = jnp.asarray(state["v_dend_mV"], dtype=v_s.dtype)
                 i_ext_d = inputs.get("i_ext_dend_uA_cm2", jnp.zeros_like(v_d))
                 g_tot_d = jnp.full_like(v_d, g_leak_d_mS_cm2)
                 g_e_d = jnp.full_like(v_d, g_leak_d_mS_cm2 * e_leak_d_mV)
@@ -257,7 +265,7 @@ def build_conductance_cell_step(
                 v_d_next = None
                 i_ax_nA = jnp.zeros_like(v_s_next)
             else:
-                v_d = state["v_dend_mV"]
+                v_d = jnp.asarray(state["v_dend_mV"], dtype=v_s.dtype)
                 i_ext_d = inputs.get("i_ext_dend_uA_cm2", jnp.zeros_like(v_d))
                 g_tot_d = jnp.full_like(v_d, g_leak_d_mS_cm2)
                 g_e_d = jnp.full_like(v_d, g_leak_d_mS_cm2 * e_leak_d_mV)
@@ -309,7 +317,7 @@ def nernst_potential_mV(
         raise ValueError("valence must be non-zero")
     if float(temperature_K) <= 0.0:
         raise ValueError(f"temperature_K must be > 0, got {temperature_K}")
-    c_out = jnp.asarray(c_out_mM)
+    c_out = _as_float_array(c_out_mM)
     c_in = jnp.asarray(c_in_mM, dtype=c_out.dtype)
     if not isinstance(c_out, jax.core.Tracer) and not isinstance(c_in, jax.core.Tracer):
         with jax.ensure_compile_time_eval():
@@ -353,7 +361,7 @@ def step_ion_concentration(
     spec: IonPoolSpec,
 ) -> tuple[jax.Array, jax.Array]:
     """Exact exponential step for an ionic pool returning ``(c_next_mM, e_rev_mV)``."""
-    c = jnp.asarray(c_mM)
+    c = _as_float_array(c_mM)
     dtype = c.dtype
     dt = jnp.asarray(dt_ms, dtype=dtype)
     tau = jnp.asarray(spec.tau_clear_ms, dtype=dtype)
@@ -387,7 +395,7 @@ def step_neurotransmitter_pool(
 
     Returns ``(nt_next_mM, r_next)`` with ``r_next`` unconditionally bounded in ``[0, 1]``.
     """
-    nt = jnp.asarray(nt_mM)
+    nt = _as_float_array(nt_mM)
     dtype = nt.dtype
     r = jnp.asarray(r_occ, dtype=dtype)
     dt = jnp.asarray(dt_ms, dtype=dtype)
@@ -436,7 +444,7 @@ def simulate_voltage_clamp(
     if float(r_series_mohm) < 0.0:
         raise ValueError(f"r_series_mohm must be >= 0, got {r_series_mohm}")
 
-    v_cmd = jnp.asarray(v_cmd_mV)
+    v_cmd = _as_float_array(v_cmd_mV)
     if v_cmd.ndim != 1 or v_cmd.shape[0] < 1:
         raise ValueError(f"v_cmd_mV must be non-empty 1D [T], got shape {v_cmd.shape}")
     dtype = v_cmd.dtype

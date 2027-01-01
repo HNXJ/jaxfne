@@ -124,6 +124,35 @@ def step_compartment_pk(
 _HILL_GRAD_MODES = ("exact", "regularized", "surrogate_zero")
 
 
+def _is_bool_like(value: Any) -> bool:
+    if isinstance(value, bool):
+        return True
+    if hasattr(value, "dtype"):
+        return bool(jnp.issubdtype(value.dtype, jnp.bool_))
+    with jax.ensure_compile_time_eval():
+        return bool(jnp.issubdtype(jnp.asarray(value).dtype, jnp.bool_))
+
+
+def _finite_refused(value: Any) -> bool:
+    """True when a scalar or array parameter has any non-finite entry."""
+    if _holds_tracer(value):
+        try:
+            arr = jnp.asarray(value)
+            return not bool(jnp.all(jnp.isfinite(arr)))
+        except jax.errors.ConcretizationTypeError:
+            return False
+    arr = _asarray_fixed(value)
+    with jax.ensure_compile_time_eval():
+        return not bool(jnp.all(jnp.isfinite(arr)))
+
+
+def _cast_for_check(value: Any, dtype: Any) -> Any:
+    if _holds_tracer(value):
+        return jnp.asarray(value, dtype=dtype)
+    with jax.ensure_compile_time_eval():
+        return _asarray_fixed(value).astype(dtype)
+
+
 def _positive_finite_refused(value: Any) -> bool:
     """True when a scalar or array parameter has any non-finite or non-positive entry.
 
@@ -223,7 +252,10 @@ def _hill_regularized_impl(
         eps = jnp.asarray(eps_val, dtype=dtype)
         pos = c_pos > zero
         u = c_pos + eps
-        neg_delta = -n_in * jnp.log1p(c_pos / eps)
+        use_diff = c_pos > eps
+        safe_c_over_eps = jnp.where(use_diff, zero, c_pos) / eps
+        log_u_minus_eps = jnp.where(use_diff, jnp.log(u) - jnp.log(eps), jnp.log1p(safe_c_over_eps))
+        neg_delta = -n_in * log_u_minus_eps
         factor = -jnp.expm1(neg_delta)
         safe_factor = jnp.where(pos, factor, one)
         logit = n_in * (jnp.log(u) - jnp.log(ec)) + jnp.log(safe_factor)
@@ -246,7 +278,9 @@ def _hill_regularized_impl(
         eps = jnp.asarray(eps_val, dtype=dtype)
 
         u = c_pos + eps
-        log_u_minus_eps = jnp.log1p(c_pos / eps)
+        use_diff = c_pos > eps
+        safe_c_over_eps = jnp.where(use_diff, zero, c_pos) / eps
+        log_u_minus_eps = jnp.where(use_diff, jnp.log(u) - jnp.log(eps), jnp.log1p(safe_c_over_eps))
         log_u_minus_ec = jnp.log(u) - jnp.log(ec)
         neg_delta = -n_in * log_u_minus_eps
         q = jnp.exp(neg_delta)
@@ -263,9 +297,10 @@ def _hill_regularized_impl(
 
         df_dc = jnp.where(nonneg, em_in * one_minus_p * (n_in / u) * p_over_factor, zero)
         df_dec = jnp.where(nonneg & ec_active, -em_in * n_in * p * one_minus_p / ec, zero)
+        q_log = jnp.where(q > zero, q * log_u_minus_eps, zero)
         df_dn = jnp.where(
             nonneg,
-            em_in * one_minus_p * (p * log_u_minus_ec + p_over_factor * q * log_u_minus_eps),
+            em_in * one_minus_p * (p * log_u_minus_ec + p_over_factor * q_log),
             zero,
         )
         df_dem = p
@@ -318,16 +353,28 @@ def hill_occupancy(
     if grad_mode != "regularized" and eps_f != 0.0:
         raise ValueError(f"c_eps must be 0.0 when grad_mode={grad_mode!r}, got {c_eps!r}")
 
-    if _positive_finite_refused(ec50):
-        raise ValueError(f"ec50 must be finite and strictly positive, got {ec50!r}")
-    if _positive_finite_refused(hill_n):
-        raise ValueError(f"hill_n must be finite and strictly positive, got {hill_n!r}")
+    if _is_bool_like(c_e):
+        raise ValueError(f"c_e must be numeric, not bool, got {c_e!r}")
+    if _is_bool_like(ec50):
+        raise ValueError(f"ec50 must be numeric, not bool, got {ec50!r}")
+    if _is_bool_like(hill_n):
+        raise ValueError(f"hill_n must be numeric, not bool, got {hill_n!r}")
+    if _is_bool_like(e_max):
+        raise ValueError(f"e_max must be numeric, not bool, got {e_max!r}")
 
     c_arr = jnp.asarray(c_e)
     dtype = c_arr.dtype if jnp.issubdtype(c_arr.dtype, jnp.floating) else (
         jnp.float64 if jax.config.jax_enable_x64 else jnp.float32
     )
     c_arr = c_arr.astype(dtype)
+
+    if _positive_finite_refused(_cast_for_check(ec50, dtype)):
+        raise ValueError(f"ec50 must be finite and strictly positive in {dtype}, got {ec50!r}")
+    if _positive_finite_refused(_cast_for_check(hill_n, dtype)):
+        raise ValueError(f"hill_n must be finite and strictly positive in {dtype}, got {hill_n!r}")
+    if _finite_refused(_cast_for_check(e_max, dtype)):
+        raise ValueError(f"e_max must be finite in {dtype}, got {e_max!r}")
+
     ec_arr = jnp.asarray(ec50, dtype=dtype)
     n_arr = jnp.asarray(hill_n, dtype=dtype)
     em_arr = jnp.asarray(e_max, dtype=dtype)
