@@ -5490,7 +5490,7 @@ def _simulate_scalar_candidate_batch_arrays(
             elif edges.weight_storage != "per_edge":
                 return None
         elif parameter == "gAMPA" and edges.weight_storage != "per_edge":
-            # Serial compact gAMPA scales unsigned magnitudes (both E and I); fall back honestly.
+            # Compact gAMPA resolves signed per-edge weights on serial path; batch falls back cleanly.
             return None
 
     beta = (
