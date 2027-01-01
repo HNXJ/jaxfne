@@ -235,12 +235,37 @@ def _unit_float(rule_ref: str, name: str, value: Any, lo: float, hi: float,
     return v
 
 
+def _check_xy_range(ref: str, key: str, value: Any) -> tuple[float, float]:
+    """Validate a geometry x_range/y_range as a 2-element finite list/tuple with lo <= hi."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        raise ValueError(f"{ref}: {key} must be a 2-element list or tuple; got {value!r}")
+    lo = _finite(f"{ref}: {key}[0]", value[0])
+    hi = _finite(f"{ref}: {key}[1]", value[1])
+    if lo > hi:
+        raise ValueError(f"{ref}: {key} must satisfy lo <= hi; got {(lo, hi)!r}")
+    return (lo, hi)
+
+
+def _str_keyed_mapping(ref: str, raw: Mapping[Any, Any], value_fn: Any) -> dict[str, Any]:
+    """Copy a mapping keyed by ``str(k)``, rejecting colliding keys."""
+    out: dict[str, Any] = {}
+    for k, v in raw.items():
+        sk = str(k)
+        if sk in out:
+            raise ValueError(f"{ref}: colliding key {sk!r}")
+        out[sk] = value_fn(k, v)
+    return out
+
+
 def _positive_gain(ref: str, value: Any) -> float:
     """A projection gain: a real number (not bool/str), finite and > 0."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) \
-            or not (math.isfinite(value) and value > 0.0):
+    try:
+        v = _finite(f"{ref}: w_mech", value)
+    except ValueError:
+        raise ValueError(f"{ref}: w_mech must be finite and > 0; got {value!r}") from None
+    if v <= 0.0:
         raise ValueError(f"{ref}: w_mech must be finite and > 0; got {value!r}")
-    return float(value)
+    return v
 
 
 def _validate_connection_rule_fields(
@@ -252,6 +277,8 @@ def _validate_connection_rule_fields(
     in_degree: Any,
 ) -> None:
     """Validate optional rule sampler/timing fields matching tensor connection contracts."""
+    if probability is not None:
+        probability = _finite(f"{ref}: probability", probability)
     checked_prob = _check_connection_probability(probability, label=ref)
     if delay_ms is not None:
         ms = _finite(f"{ref}: delay_ms", delay_ms)
@@ -336,7 +363,7 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
             raise ValueError(f"{ref}.source must be a mapping; got {type(src_raw).__name__}")
         src = dict(src_raw)
         targets_raw = rule["targets"]
-        if isinstance(targets_raw, (str, bytes)) or not isinstance(targets_raw, Sequence) or not targets_raw:
+        if isinstance(targets_raw, (str, bytes, bytearray)) or not isinstance(targets_raw, Sequence) or not targets_raw:
             raise ValueError(f"{ref}.targets must be a non-empty sequence of mappings")
         targets: list[dict[str, Any]] = []
         for t in targets_raw:
@@ -354,7 +381,7 @@ def expand_area_connection_rules(genome: "PseudoGenome") -> list[dict[str, Any]]
                     continue
                 d = abs(positions[a] - positions[b])
                 p = p_max * math.exp(-d / decay)
-                if p < p_min:
+                if p <= 0.0 or p < p_min:
                     continue
                 for tgt in targets:
                     out.append({
@@ -413,7 +440,11 @@ def genome_rules_hash(genome: PseudoGenome) -> str:
     if genome.area_connection_rules:  # absent key keeps rule-free genomes' hashes stable
         payload["area_connection_rules"] = [dict(r) for r in genome.area_connection_rules]
     if genome.mechanism_tau_ms:  # absent key keeps tau-free genomes' hashes stable
-        payload["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
+        payload["mechanism_tau_ms"] = _str_keyed_mapping(
+            "mechanism_tau_ms",
+            genome.mechanism_tau_ms,
+            lambda k, v: _finite(f"mechanism_tau_ms[{k!r}]", v),
+        )
     payload.update(_declared_optional_fields(genome))
     blob = json.dumps(
         _canonical(payload), sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -435,14 +466,21 @@ def _declared_optional_fields(genome: PseudoGenome) -> dict[str, Any]:
     """Optional genome fields, present only when declared (stable hashes)."""
     out: dict[str, Any] = {}
     if genome.mechanism_reversal_mV:
-        out["mechanism_reversal_mV"] = {
-            str(k): float(v) for k, v in genome.mechanism_reversal_mV.items()}
+        out["mechanism_reversal_mV"] = _str_keyed_mapping(
+            "mechanism_reversal_mV",
+            genome.mechanism_reversal_mV,
+            lambda k, v: _finite(f"mechanism_reversal_mV[{k!r}]", v),
+        )
     if genome.emitter is not None:
         out["emitter"] = genome.emitter
     if genome.emitter_params:
-        out["emitter_params"] = {str(k): dict(v) for k, v in genome.emitter_params.items()}
+        out["emitter_params"] = _str_keyed_mapping(
+            "emitter_params",
+            genome.emitter_params,
+            lambda _k, v: dict(v),
+        )
     if genome.weight_reference_n is not None:
-        out["weight_reference_n"] = float(genome.weight_reference_n)
+        out["weight_reference_n"] = _finite("weight_reference_n", genome.weight_reference_n)
     if genome.connection_streams is not None:
         out["connection_streams"] = genome.connection_streams
     return out
@@ -468,7 +506,7 @@ def _area_to_dict(area: AreaGenome) -> dict[str, Any]:
                 },
                 "geometry": dict(layer.geometry),
                 "relative_sizes": dict(layer.relative_sizes),
-                **({"drive": {k: float(v) for k, v in layer.drive.items()}}
+                **({"drive": {k: _finite(f"layer {layer.name!r}: drive[{k!r}]", v) for k, v in layer.drive.items()}}
                    if layer.drive else {}),
             }
             for layer in area.layers
@@ -492,7 +530,7 @@ def _parse_layer(raw: Mapping[str, Any]) -> LayerGenome:
     _refuse_unknown_keys(f"layer {raw.get('name')!r}", raw, _field_names(LayerGenome))
     n_neurons = _strict_int(f"layer {lname!r}: n_neurons", raw["n_neurons"])
     raw_band = raw["depth_band"]
-    if isinstance(raw_band, (str, bytes)) or not isinstance(raw_band, Sequence) or len(raw_band) != 2:
+    if isinstance(raw_band, (str, bytes, bytearray)) or not isinstance(raw_band, Sequence) or len(raw_band) != 2:
         raise ValueError(f"layer {lname!r}: depth_band must be a 2-element sequence; got {raw_band!r}")
     depth_band = (
         _finite(f"layer {lname!r}: depth_band[0]", raw_band[0]),
@@ -500,7 +538,7 @@ def _parse_layer(raw: Mapping[str, Any]) -> LayerGenome:
     )
     fraction_tolerance: dict[str, tuple[float, float]] = {}
     for k, v in raw.get("fraction_tolerance", {}).items():
-        if isinstance(v, (str, bytes)) or not isinstance(v, Sequence) or len(v) != 2:
+        if isinstance(v, (str, bytes, bytearray)) or not isinstance(v, Sequence) or len(v) != 2:
             raise ValueError(
                 f"layer {lname!r}: tolerance band {k!r} must be a 2-element sequence; got {v!r}"
             )
@@ -598,6 +636,11 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
         )
     mechanism_tau_ms: dict[str, float] = {}
     for kind, tau in tau_raw.items():
+        skind = str(kind)
+        if skind in mechanism_tau_ms:
+            raise ValueError(
+                f"PseudoGenome mechanism_tau_ms: colliding key {skind!r}"
+            )
         try:
             tau_ms = _finite(f"PseudoGenome mechanism_tau_ms[{kind!r}]", tau)
         except ValueError:
@@ -610,7 +653,7 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
                 f"PseudoGenome mechanism_tau_ms[{kind!r}] must be finite and > 0; "
                 f"got {tau!r}"
             )
-        mechanism_tau_ms[str(kind)] = tau_ms
+        mechanism_tau_ms[skind] = tau_ms
     return PseudoGenome(
         name=str(raw["name"]),
         schema_version=declared,
@@ -620,9 +663,17 @@ def pseudogenome_from_dict(raw: Mapping[str, Any]) -> PseudoGenome:
         development_parameters=dict(raw.get("development_parameters", {})),
         area_connection_rules=tuple(dict(r) for r in raw.get("area_connection_rules", [])),
         mechanism_tau_ms=mechanism_tau_ms,
-        mechanism_reversal_mV=dict(raw.get("mechanism_reversal_mV", {})),
+        mechanism_reversal_mV=_str_keyed_mapping(
+            "PseudoGenome mechanism_reversal_mV",
+            raw.get("mechanism_reversal_mV", {}),
+            lambda _k, v: v,
+        ),
         emitter=raw.get("emitter"),
-        emitter_params={str(k): dict(v) for k, v in raw.get("emitter_params", {}).items()},
+        emitter_params=_str_keyed_mapping(
+            "PseudoGenome emitter_params",
+            raw.get("emitter_params", {}),
+            lambda _k, v: dict(v),
+        ),
         weight_reference_n=raw.get("weight_reference_n"),
         connection_streams=raw.get("connection_streams"),
     )
@@ -682,7 +733,11 @@ def _area_to_dict_outer(genome: PseudoGenome) -> dict[str, Any]:
     if genome.area_connection_rules:
         out["area_connection_rules"] = [dict(r) for r in genome.area_connection_rules]
     if genome.mechanism_tau_ms:
-        out["mechanism_tau_ms"] = {str(k): float(v) for k, v in genome.mechanism_tau_ms.items()}
+        out["mechanism_tau_ms"] = _str_keyed_mapping(
+            "mechanism_tau_ms",
+            genome.mechanism_tau_ms,
+            lambda k, v: _finite(f"mechanism_tau_ms[{k!r}]", v),
+        )
     out.update(_declared_optional_fields(genome))
     return out
 
@@ -733,7 +788,7 @@ def validate_genome(genome: PseudoGenome) -> None:
                 raise ValueError(
                     f"layer {layer.name!r}: n_neurons must be positive, got {layer.n_neurons}"
                 )
-            if isinstance(layer.depth_band, (str, bytes)) or not isinstance(layer.depth_band, Sequence) or len(layer.depth_band) != 2:
+            if isinstance(layer.depth_band, (str, bytes, bytearray)) or not isinstance(layer.depth_band, Sequence) or len(layer.depth_band) != 2:
                 raise ValueError(
                     f"layer {layer.name!r}: depth_band must be a 2-element sequence, got {layer.depth_band!r}"
                 )
@@ -764,7 +819,7 @@ def validate_genome(genome: PseudoGenome) -> None:
                     raise ValueError(
                         f"layer {layer.name!r}: tolerance for undeclared cell type {ct!r}"
                     )
-                if isinstance(band, (str, bytes)) or not isinstance(band, Sequence) or len(band) != 2:
+                if isinstance(band, (str, bytes, bytearray)) or not isinstance(band, Sequence) or len(band) != 2:
                     raise ValueError(
                         f"layer {layer.name!r}: tolerance band {ct!r} must be a 2-element sequence, got {band!r}"
                     )
@@ -783,6 +838,9 @@ def validate_genome(genome: PseudoGenome) -> None:
                     )
                 parsed_tols[ct] = (tlo, thi)
             _check_placement(f"layer {layer.name!r} geometry", layer.geometry, _GEOMETRY_KEYS)
+            for key in ("x_range", "y_range"):
+                if key in layer.geometry:
+                    _check_xy_range(f"layer {layer.name!r} geometry", key, layer.geometry[key])
             for what, table in (("relative_sizes", layer.relative_sizes), ("drive", layer.drive)):
                 for ct in table:
                     if ct not in parsed_fracs:
@@ -840,6 +898,7 @@ def validate_genome(genome: PseudoGenome) -> None:
                 in_degree=rule.in_degree,
             )
 
+    _str_keyed_mapping("genome mechanism_tau_ms", genome.mechanism_tau_ms, lambda _k, v: v)
     for kind, tau in dict(genome.mechanism_tau_ms).items():
         try:
             tau_ms = _finite(f"genome mechanism_tau_ms[{kind!r}]", tau)
@@ -852,6 +911,7 @@ def validate_genome(genome: PseudoGenome) -> None:
                 f"genome mechanism_tau_ms[{kind!r}] must be finite and > 0; got {tau!r}"
             )
 
+    _str_keyed_mapping("genome mechanism_reversal_mV", genome.mechanism_reversal_mV, lambda _k, v: v)
     for kind, reversal in genome.mechanism_reversal_mV.items():
         _finite(f"genome mechanism_reversal_mV[{kind!r}]", reversal)
         if kind not in genome.mechanism_tau_ms:
@@ -859,6 +919,7 @@ def validate_genome(genome: PseudoGenome) -> None:
                 f"genome mechanism_reversal_mV names {kind!r}, which has no "
                 f"mechanism_tau_ms entry; declared: {sorted(genome.mechanism_tau_ms)}")
 
+    _str_keyed_mapping("genome emitter_params", genome.emitter_params, lambda _k, v: v)
     if genome.emitter is None and genome.emitter_params:
         raise ValueError("genome declares emitter_params without an emitter")
     if genome.emitter is not None:
@@ -954,6 +1015,34 @@ def declared_constraints(genome: PseudoGenome) -> dict[str, Any]:
 # --------------------------------------------------------------------------- #
 
 
+def _bisect_box_simplex(
+    z: Sequence[float],
+    lo: Sequence[float],
+    hi: Sequence[float],
+    target: float,
+) -> list[float]:
+    """Solve clip(z_i - mu, lo_i, hi_i) summing to ``target`` for one bounded cluster."""
+    n = len(z)
+    shift = 0.5 * min(z) + 0.5 * max(z)
+    z_s = [x - shift for x in z]
+
+    def f(mu: float) -> float:
+        return sum(min(max(z_s[i] - mu, lo[i]), hi[i]) for i in range(n)) - target
+
+    mu_lo = min(z_s[i] - hi[i] for i in range(n))
+    mu_hi = max(z_s[i] - lo[i] for i in range(n))
+    for _ in range(200):
+        mid = 0.5 * mu_lo + 0.5 * mu_hi
+        if mid == mu_lo or mid == mu_hi:
+            break
+        if f(mid) > 0.0:
+            mu_lo = mid
+        else:
+            mu_hi = mid
+    mu = 0.5 * mu_lo + 0.5 * mu_hi
+    return [min(max(z_s[i] - mu, lo[i]), hi[i]) for i in range(n)]
+
+
 def _project_box_simplex(
     z: Sequence[float],
     lo: Sequence[float],
@@ -968,11 +1057,15 @@ def _project_box_simplex(
         p_i = clip(z_i - mu, lo_i, hi_i),   sum(p) = 1.
 
     ``p`` is non-increasing in ``mu``, so a simple bisection on ``f(mu) =
-    sum(clip(z - mu, lo, hi)) - 1`` converges deterministically. Requires
-    ``sum(lo) <= 1 <= sum(hi)`` (joint feasibility, enforced by
-    ``validate_genome``); raises ``ValueError`` otherwise.
+    sum(clip(z - mu, lo, hi)) - 1`` converges deterministically. Coordinates
+    separated by more than ``max(hi) - min(lo)`` cannot be simultaneously
+    interior, so partitioning by that span keeps bisection well-conditioned
+    even for huge finite ``z``. Requires ``sum(lo) <= 1 <= sum(hi)`` (joint
+    feasibility, enforced by ``validate_genome``); raises ``ValueError``
+    otherwise.
     """
     n = len(z)
+    z_f = [_finite("box-simplex z", x) for x in z]
     lo_f = [float(x) for x in lo]
     hi_f = [float(x) for x in hi]
     if sum(lo_f) > 1.0 + 1e-9 or sum(hi_f) < 1.0 - 1e-9:
@@ -981,19 +1074,41 @@ def _project_box_simplex(
             f"sum(hi)={sum(hi_f):.4f}"
         )
 
-    def f(mu: float) -> float:
-        return sum(min(max(z[i] - mu, lo_f[i]), hi_f[i]) for i in range(n)) - 1.0
-
-    mu_lo = min(z) - max(hi_f)
-    mu_hi = max(z) - min(lo_f)
-    for _ in range(200):
-        mid = 0.5 * (mu_lo + mu_hi)
-        if f(mid) > 0.0:
-            mu_lo = mid
+    order = sorted(range(n), key=z_f.__getitem__)
+    max_span = max(hi_f) - min(lo_f)
+    clusters: list[list[int]] = [[order[0]]]
+    for idx in order[1:]:
+        prev = clusters[-1][-1]
+        if (z_f[idx] - z_f[prev]) <= max_span:
+            clusters[-1].append(idx)
         else:
-            mu_hi = mid
-    mu = 0.5 * (mu_lo + mu_hi)
-    p = [min(max(z[i] - mu, lo_f[i]), hi_f[i]) for i in range(n)]
+            clusters.append([idx])
+
+    p = list(lo_f)
+    above_hi = 0.0
+    below_lo = sum(lo_f)
+    for cluster in reversed(clusters):
+        c_lo = sum(lo_f[i] for i in cluster)
+        c_hi = sum(hi_f[i] for i in cluster)
+        below_lo -= c_lo
+        target = 1.0 - above_hi - below_lo
+        if target >= c_hi:
+            for i in cluster:
+                p[i] = hi_f[i]
+            above_hi += c_hi
+        elif target <= c_lo:
+            above_hi += c_lo
+        else:
+            solved = _bisect_box_simplex(
+                [z_f[i] for i in cluster],
+                [lo_f[i] for i in cluster],
+                [hi_f[i] for i in cluster],
+                target,
+            )
+            for i, val in zip(cluster, solved):
+                p[i] = val
+            break
+
     s = sum(p)
     if abs(s - 1.0) > 1e-9:
         raise ValueError(f"box-simplex projection did not converge (sum={s:.12f})")
@@ -1034,7 +1149,14 @@ def _allocate_counts(
         hi = [
             bands[ct][1] if ct in bands else float(base[ct]) for ct in types
         ]
-        jittered = [base[ct] + sigma * float(z[i]) for i, ct in enumerate(types)]
+        z_vals = [float(z[i]) for i in range(len(types))]
+        max_abs_z = max((abs(v) for v in z_vals), default=0.0)
+        eff_sigma = (
+            min(sigma, 1e150 / max_abs_z)
+            if max_abs_z > 0.0 and sigma > 1e150 / max_abs_z
+            else sigma
+        )
+        jittered = [base[ct] + eff_sigma * z_vals[i] for i, ct in enumerate(types)]
         p = _project_box_simplex(jittered, lo, hi)
         weighted = {ct: n * p[i] for i, ct in enumerate(types)}
     else:
@@ -1156,7 +1278,11 @@ def develop(
     ``RuntimeConfiguration`` naming the same emitter.
     """
     validate_genome(genome)
-    tau_table = {str(k): float(v) for k, v in dict(genome.mechanism_tau_ms).items()}
+    tau_table = _str_keyed_mapping(
+        "mechanism_tau_ms",
+        genome.mechanism_tau_ms,
+        lambda k, v: _finite(f"mechanism_tau_ms[{k!r}]", v),
+    )
 
     def _tau_for(mechanism: str, ref: str) -> float:
         if mechanism not in tau_table:
@@ -1244,8 +1370,12 @@ def develop(
                 for ct, count in counts.items()
             ]
             geom_raw = dict(layer.geometry)
-            x_range = tuple(float(v) for v in geom_raw.get("x_range", (0.0, 1.0)))
-            y_range = tuple(float(v) for v in geom_raw.get("y_range", (0.0, 1.0)))
+            x_range = _check_xy_range(
+                f"layer {layer.name!r} geometry", "x_range", geom_raw.get("x_range", (0.0, 1.0))
+            )
+            y_range = _check_xy_range(
+                f"layer {layer.name!r} geometry", "y_range", geom_raw.get("y_range", (0.0, 1.0))
+            )
             layers.append(
                 Layer(
                     name=layer.name,
@@ -1385,9 +1515,9 @@ def compress_to_jdna(
     Does **not** serialize individual synaptic edges bit-for-bit; evaluate round-trip fidelity
     with :func:`jdna_compression_report`.
     """
-    margin = float(fraction_tolerance_margin)
-    if margin < 0.0 or margin > 1.0 or not math.isfinite(margin):
-        raise ValueError(f"fraction_tolerance_margin must be in [0, 1], got {fraction_tolerance_margin}")
+    margin = _finite("fraction_tolerance_margin", fraction_tolerance_margin)
+    if margin < 0.0 or margin > 1.0:
+        raise ValueError(f"fraction_tolerance_margin must be in [0, 1], got {fraction_tolerance_margin!r}")
 
     tensor = _unwrap_neuronal_tensor(source)
     mech_tau: dict[str, float] = {}
@@ -1628,22 +1758,34 @@ def jdna_compression_report(
     max_frac_err = 0.0
     for k in all_layer_keys:
         fs = (
-            {nt.name: float(nt.fraction or 0.0) for nt in src_layers[k].neuron_types}
+            {
+                nt.name: 0.0 if nt.fraction is None else _finite(
+                    f"layer {k[1]!r} cell type {nt.name!r} fraction", nt.fraction
+                )
+                for nt in src_layers[k].neuron_types
+            }
             if k in src_layers
             else {}
         )
         fr = (
-            {nt.name: float(nt.fraction or 0.0) for nt in rec_layers[k].neuron_types}
+            {
+                nt.name: 0.0 if nt.fraction is None else _finite(
+                    f"layer {k[1]!r} cell type {nt.name!r} fraction", nt.fraction
+                )
+                for nt in rec_layers[k].neuron_types
+            }
             if k in rec_layers
             else {}
         )
         for ct in set(fs) | set(fr):
             max_frac_err = max(max_frac_err, abs(fs.get(ct, 0.0) - fr.get(ct, 0.0)))
 
+    _RuleEntry = tuple[float | None, float, float | None, str | None, float | None, float]
+
     def _rule_map(
         t: NeuronalTensor,
-    ) -> dict[tuple[str, ...], list[tuple[float | None, float, float | None]]]:
-        rm: dict[tuple[str, ...], list[tuple[float | None, float, float | None]]] = {}
+    ) -> dict[tuple[str, ...], list[_RuleEntry]]:
+        rm: dict[tuple[str, ...], list[_RuleEntry]] = {}
         for a in t.areas:
             for c in a.inter_connections:
                 key = ("inter", a.name, c.source_layer, c.source_neuron_type, a.name, c.target_layer, c.target_neuron_type, c.mechanism)
@@ -1651,6 +1793,9 @@ def jdna_compression_report(
                     None if c.probability is None else float(c.probability),
                     float(c.plastic.w_mech),
                     None if c.delay_ms is None else float(c.delay_ms),
+                    None if c.sampling is None else str(c.sampling),
+                    None if c.in_degree is None else float(c.in_degree),
+                    float(c.static.dT_ms),
                 ))
         for ac in t.area_connections:
             key = ("area", ac.source_area, ac.source_layer, ac.source_neuron_type, ac.target_area, ac.target_layer, ac.target_neuron_type, ac.mechanism)
@@ -1658,25 +1803,40 @@ def jdna_compression_report(
                 None if ac.probability is None else float(ac.probability),
                 float(ac.plastic.w_mech),
                 None if ac.delay_ms is None else float(ac.delay_ms),
+                None if ac.sampling is None else str(ac.sampling),
+                None if ac.in_degree is None else float(ac.in_degree),
+                float(ac.static.dT_ms),
             ))
         return rm
 
-    def _rule_sort_key(entry: tuple[float | None, float, float | None]) -> tuple[bool, float, float, bool, float]:
-        p, w, d = entry
-        return (p is None, 0.0 if p is None else p, w, d is None, 0.0 if d is None else d)
+    def _rule_sort_key(
+        entry: _RuleEntry,
+    ) -> tuple[bool, float, float, bool, float, bool, str, bool, float, float]:
+        p, w, d, samp, deg, dt = entry
+        return (
+            p is None, 0.0 if p is None else p,
+            w,
+            d is None, 0.0 if d is None else d,
+            samp is None, "" if samp is None else samp,
+            deg is None, 0.0 if deg is None else deg,
+            dt,
+        )
 
     src_rm = _rule_map(source_tensor)
     rec_rm = _rule_map(reconstructed)
     max_prob_err = 0.0
     max_w_err = 0.0
     max_delay_err = 0.0
+    max_in_degree_err = 0.0
+    max_dt_err = 0.0
+    sampling_mismatches = 0
     rule_count_mismatches = 0
     for k in set(src_rm) | set(rec_rm):
         s_list = sorted(src_rm.get(k, ()), key=_rule_sort_key)
         r_list = sorted(rec_rm.get(k, ()), key=_rule_sort_key)
         if len(s_list) != len(r_list):
             rule_count_mismatches += abs(len(s_list) - len(r_list))
-        for (sp, sw, sd), (rp, rw, rd) in zip(s_list, r_list):
+        for (sp, sw, sd, ssamp, sdeg, sdt), (rp, rw, rd, rsamp, rdeg, rdt) in zip(s_list, r_list):
             if (sp is None) != (rp is None):
                 max_prob_err = math.inf
             elif sp is not None and rp is not None:
@@ -1686,6 +1846,13 @@ def jdna_compression_report(
                 max_delay_err = math.inf
             elif sd is not None and rd is not None:
                 max_delay_err = max(max_delay_err, abs(sd - rd))
+            if ssamp != rsamp:
+                sampling_mismatches += 1
+            if (sdeg is None) != (rdeg is None):
+                max_in_degree_err = math.inf
+            elif sdeg is not None and rdeg is not None:
+                max_in_degree_err = max(max_in_degree_err, abs(sdeg - rdeg))
+            max_dt_err = max(max_dt_err, abs(sdt - rdt))
 
     return {
         "compression_kind": "structural_statistical_lossy",
@@ -1703,11 +1870,19 @@ def jdna_compression_report(
             rule_count_mismatches == 0
             and math.isfinite(max_prob_err)
             and math.isfinite(max_delay_err)
+            and sampling_mismatches == 0
+            and math.isfinite(max_in_degree_err)
+            and max_in_degree_err <= 1e-12
+            and math.isfinite(max_dt_err)
+            and max_dt_err <= 1e-12
         ),
         "rule_count_mismatches": int(rule_count_mismatches),
+        "sampling_mismatches": int(sampling_mismatches),
         "max_layer_count_err": int(max_layer_count_err),
         "max_cell_type_fraction_err": float(max_frac_err),
         "max_prob_err": float(max_prob_err),
         "max_weight_err": float(max_w_err),
         "max_delay_err": float(max_delay_err),
+        "max_in_degree_err": float(max_in_degree_err),
+        "max_dt_ms_err": float(max_dt_err),
     }
